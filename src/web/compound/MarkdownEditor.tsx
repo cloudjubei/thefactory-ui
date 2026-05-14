@@ -36,9 +36,21 @@ export type MarkdownEditorProps = {
   allowHtml?: boolean
   /** Initial pane visibility. Defaults to `'both'`. */
   initialView?: MarkdownEditorPaneView
+  /**
+   * Controlled pane visibility. When provided, the internal state is ignored
+   * and the consumer drives view changes via `onViewChange`. Useful when the
+   * pane toggle lives in a host-provided header.
+   */
+  view?: MarkdownEditorPaneView
+  onViewChange?: (next: MarkdownEditorPaneView) => void
+  /**
+   * Skips rendering the internal header (title + pane toggle + save button).
+   * Used when the host (e.g. a file pane) provides those controls itself.
+   */
+  hideHeader?: boolean
 }
 
-const PANE_OPTIONS = [
+export const MARKDOWN_PANE_OPTIONS = [
   {
     value: 'edit',
     label: 'Edit only',
@@ -80,8 +92,16 @@ export default function MarkdownEditor({
   loading = false,
   allowHtml,
   initialView = 'both',
+  view: controlledView,
+  onViewChange,
+  hideHeader = false,
 }: MarkdownEditorProps) {
-  const [view, setView] = useState<MarkdownEditorPaneView>(initialView)
+  const [internalView, setInternalView] = useState<MarkdownEditorPaneView>(initialView)
+  const view = controlledView ?? internalView
+  const setView = (next: MarkdownEditorPaneView) => {
+    if (onViewChange) onViewChange(next)
+    if (controlledView === undefined) setInternalView(next)
+  }
 
   const showEdit = view === 'edit' || view === 'both'
   const showPreview = view === 'preview' || view === 'both'
@@ -93,38 +113,44 @@ export default function MarkdownEditor({
 
   return (
     <div className="flex flex-col h-full">
-      <header
-        className="flex items-center gap-3 px-3 py-2 border-b shrink-0 text-xs"
-        style={{ borderColor: 'var(--border-subtle)' }}
-      >
-        <div className="flex flex-1 min-w-0 items-center gap-2">
-          {title && (
-            <span className="truncate font-semibold text-(--text-primary)">{title}</span>
-          )}
-        </div>
-        <div className="flex items-center gap-2 shrink-0">
-          <SegmentedControl
-            size="sm"
-            ariaLabel="Pane visibility"
-            value={view}
-            onChange={(v) => setView(v as MarkdownEditorPaneView)}
-            options={PANE_OPTIONS.map((o) => ({ value: o.value, label: o.label, icon: o.icon }))}
-            hideLabels
-          />
-          {onSave && (
-            <Button
-              variant="secondary"
-              size="icon"
-              onClick={handleSave}
-              disabled={!isDirty}
-              aria-label="Save"
-              title={isDirty ? 'Save (Cmd/Ctrl+S)' : 'No unsaved changes'}
-            >
-              <IconSave className="w-4 h-4" />
-            </Button>
-          )}
-        </div>
-      </header>
+      {!hideHeader && (
+        <header
+          className="flex items-center gap-3 px-3 py-2 border-b shrink-0 text-xs"
+          style={{ borderColor: 'var(--border-subtle)' }}
+        >
+          <div className="flex flex-1 min-w-0 items-center gap-2">
+            {title && (
+              <span className="truncate font-semibold text-(--text-primary)">{title}</span>
+            )}
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <SegmentedControl
+              size="sm"
+              ariaLabel="Pane visibility"
+              value={view}
+              onChange={(v) => setView(v as MarkdownEditorPaneView)}
+              options={MARKDOWN_PANE_OPTIONS.map((o) => ({
+                value: o.value,
+                label: o.label,
+                icon: o.icon,
+              }))}
+              hideLabels
+            />
+            {onSave && (
+              <Button
+                variant="secondary"
+                size="icon"
+                onClick={handleSave}
+                disabled={!isDirty}
+                aria-label="Save"
+                title={isDirty ? 'Save (Cmd/Ctrl+S)' : 'No unsaved changes'}
+              >
+                <IconSave className="w-4 h-4" />
+              </Button>
+            )}
+          </div>
+        </header>
+      )}
 
       {loading ? (
         <div className="flex-1 grid place-items-center">
