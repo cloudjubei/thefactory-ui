@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { Text, View } from 'react-native'
 import type { WsConnectionState } from '../../headless/api/WsClient'
 
@@ -8,22 +9,30 @@ export interface DisconnectedBannerProps {
    *  on whether the user is past the login screen (token present + URL set);
    *  before that, the LoginScreen owns the user's attention. */
   visible?: boolean
+  /** Show the banner only after the WS has been non-`open` continuously for
+   *  this many ms — collapses transient flickers (e.g. a refetch that briefly
+   *  drops the socket). Default `3000`. */
+  graceMs?: number
 }
 
 /**
  * Native peer of desktop's `DisconnectedBanner`
  * (overseer-local/src/renderer/src/ui/components/shell/DisconnectedBanner.tsx).
- * Persistent strip surfaced when the WebSocket is not `open`. Informational
- * only — reconnect is handled by `WsClient`'s reconnecting-websocket logic.
+ * Persistent strip surfaced when the WebSocket is not `open` for longer than
+ * `graceMs`. Informational only — reconnect is handled by `WsClient`'s
+ * reconnecting-websocket logic.
  *
- * Presentational by design: it takes `wsState` + `visible` and lets the
- * consumer decide when to render based on its own auth shape (web's
- * `useAuth.token`-only vs desktop's `token + baseUrl` vs mobile's
- * future URL-aware variant).
+ * The grace window exists so flickering states during a normal refetch don't
+ * paint a banner; only genuine drops surface.
  */
-export default function DisconnectedBanner({ wsState, visible = true }: DisconnectedBannerProps) {
+export default function DisconnectedBanner({
+  wsState,
+  visible = true,
+  graceMs = 3000,
+}: DisconnectedBannerProps) {
+  const stableDown = useStableNonOpen(wsState, graceMs)
   if (!visible) return null
-  if (wsState === 'open') return null
+  if (!stableDown) return null
 
   const { label, sublabel } = describe(wsState)
 
@@ -85,4 +94,19 @@ function describe(state: WsConnectionState): { label: string; sublabel: string }
 function dotColor(state: WsConnectionState): string {
   if (state === 'connecting') return '#f59e0b'
   return '#9ca3af'
+}
+
+/** Returns true only after `wsState` has been non-`open` continuously for
+ *  `graceMs`. Resets immediately when the socket recovers. */
+function useStableNonOpen(wsState: WsConnectionState, graceMs: number): boolean {
+  const [down, setDown] = useState(false)
+  useEffect(() => {
+    if (wsState === 'open') {
+      setDown(false)
+      return
+    }
+    const t = setTimeout(() => setDown(true), graceMs)
+    return () => clearTimeout(t)
+  }, [wsState, graceMs])
+  return down
 }
