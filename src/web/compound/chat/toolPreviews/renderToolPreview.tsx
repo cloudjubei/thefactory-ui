@@ -12,7 +12,7 @@ import {
 import { PatchPreview, SmallBadge } from './FieldDiff'
 import { WriteMultiToolsPreview } from './WriteMultiToolsPreview'
 import { WriteToolsPreview, type ToolPreview } from './WriteToolsPreview'
-import { extract, tryString } from './utils'
+import { extract, tryString } from '../../../../headless/utils/toolPreview'
 
 export type StoryShape = {
   id: string

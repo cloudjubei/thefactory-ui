@@ -3,7 +3,12 @@ import Code from '../../Code'
 import Spinner from '../../../primitives/Spinner'
 import { StructuredUnifiedDiff } from '../../diff/diffUtils'
 import type { ToolCall, ToolResultType } from '../ToolCall'
-import { buildUnifiedDiffIfPresent, extract, isCompletelyNewFile, tryString } from './utils'
+import {
+  buildUnifiedDiffIfPresent,
+  extract,
+  isCompletelyNewFile,
+  tryString,
+} from '../../../../headless/utils/toolPreview'
 
 export type ToolPreview =
   | { status: 'pending' }

@@ -7,7 +7,7 @@ export {
   tryString,
   asArray,
   asRecord,
-} from './utils'
+} from '../../../../headless/utils/toolPreview'
 
 export {
   InlineOldNew,
