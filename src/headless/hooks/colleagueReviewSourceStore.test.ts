@@ -149,7 +149,7 @@ describe('ColleagueReviewSourceStore', () => {
     await store.refresh('orb')
     expect(store.snapshot('orb')).toMatchObject({
       status: WATCHING,
-      readError: 'Could not read the watched thread.',
+      readError: 'Could not read what is watched.',
     })
   })
 
@@ -206,7 +206,7 @@ describe('ColleagueReviewSourceStore', () => {
     const again = store.watch('orb', { connectionId: 'slack-1', permalink: THREAD })
     expect(store.snapshot('orb').actionError).toBeUndefined()
     await again
-    expect(store.snapshot('orb').actionError).toBe('The thread is not watched.')
+    expect(store.snapshot('orb').actionError).toBe('That link is not watched.')
   })
 
   it('clears a thread at once, and brings it back when the backend refuses', async () => {
@@ -228,7 +228,7 @@ describe('ColleagueReviewSourceStore', () => {
     await store.clear('orb')
     expect(store.snapshot('orb')).toMatchObject({
       status: WATCHING,
-      actionError: 'The thread is still watched.',
+      actionError: 'It is still watched.',
     })
   })
 
