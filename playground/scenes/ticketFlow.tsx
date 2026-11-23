@@ -89,7 +89,7 @@ function part(projectId: string, projectTitle: string, step: number): GroupStory
     status: 'pending',
     featuresDone: 0,
     featuresTotal: 2,
-    needs: step > 1 ? ['cornice-be'] : [],
+    needs: step > 1 ? ['story-cornice-be'] : [],
     step,
   }
 }
@@ -112,7 +112,8 @@ function groupStory(
     createdAt: AT,
     updatedAt: AT,
     partViews,
-    steps: [['cornice-be'], ['cornice-web']],
+    linkViews: [],
+    steps: [['story-cornice-be'], ['story-cornice-web']],
     problems: [],
     status: 'pending',
     ...(key
@@ -268,9 +269,9 @@ const previewOf = (ticketMove?: TicketLaunchMove): GroupStoryRunPreview => ({
   groupTitle: 'ORB',
   legs: [
     leg('cornice-be', 'Cornice BE', []),
-    { ...leg('cornice-web', 'Cornice Web', ['cornice-be']), isPrerequisite: false },
+    { ...leg('cornice-web', 'Cornice Web', ['story-cornice-be']), isPrerequisite: false },
   ],
-  waves: [['cornice-be'], ['cornice-web']],
+  waves: [['story-cornice-be'], ['story-cornice-web']],
   problems: [],
   buildMode: 'on-branch',
   ...(ticketMove ? { ticketMove } : {}),
