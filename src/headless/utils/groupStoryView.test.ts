@@ -51,6 +51,7 @@ function part(projectId: string, over: Partial<GroupStoryPartView> = {}): GroupS
     featuresTotal: 2,
     needs: [],
     step: 1,
+    features: [],
     ...over,
   }
 }

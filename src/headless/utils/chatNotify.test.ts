@@ -25,6 +25,7 @@ const request = { type: 'FEATURE_REQUEST', projectId: 'p', featureRequestId: 'r'
 const project = { type: 'PROJECT', projectId: 'p' }
 const group = { type: 'GROUP', groupId: 'g' }
 const groupTopic = { type: 'GROUP_TOPIC', groupId: 'g', topicId: 't' }
+const groupStory = { type: 'GROUP_STORY', groupId: 'g', groupStoryId: 'gs' }
 const general = { type: 'GENERAL' }
 
 const levels: ChatNotifyLevels = {
@@ -46,6 +47,7 @@ describe('chatNotifyKind', () => {
     [topic, 'project'],
     [group, 'group'],
     [groupTopic, 'group'],
+    [groupStory, 'group'],
   ] as const)('reads %o as a %s chat', (context, kind) => {
     expect(chatNotifyKind(context)).toBe(kind)
   })

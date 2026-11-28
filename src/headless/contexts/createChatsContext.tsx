@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import type { JSX, ReactNode } from 'react'
+import type { JSX, ReactNode, SetStateAction } from 'react'
 import {
   abortChatCompletion,
   abortCliAgentRun,
@@ -59,7 +59,7 @@ import type { ChatListNotice } from '../utils/chatListTypes'
 import {
   chatHoldsSentMessage,
   isChatLoaded,
-  withAppendedMessage,
+  withSentMessages,
   withSummary,
   type ChatListEntry,
   type ChatSummaryLike,
@@ -442,12 +442,59 @@ export function createChatsContext(deps: CreateChatsContextDeps): {
     const { getStory, getFeature } = useStories()
     const { getGroupById } = useProjectsGroups()
 
-    const [chats, setChats] = useState<ChatListEntry[]>([])
-    // Mirror of `chats` kept in sync SYNCHRONOUSLY (in `refresh`), so code that `await`s a refresh
-    // — e.g. createProjectTopic → updateChatSettings → refresh, then sends — reads the just-persisted
-    // per-chat system prompt immediately, instead of the stale render-state (which lagged the prompt
-    // to the SECOND message).
+    const [chats, setChatsState] = useState<ChatListEntry[]>([])
+    // The list as it is NOW: every write goes through `setChats`, which updates it at once. Reads
+    // made between a write and the render it causes — an open chat's effect, a chat update off
+    // the socket, a send after an awaited read — see what was written, never the list before it.
     const chatsRef = useRef<ChatListEntry[]>([])
+    // The user messages each chat's sends are still carrying, by chat key: every write keeps them
+    // in their loaded chat until the stored chat holds them, so a read that lands mid-send — the
+    // update the chat's creation sends, a re-read before the message is stored — never hides one.
+    const sentRef = useRef(new Map<string, SentChatMessage[]>())
+    const setChats = useCallback((next: SetStateAction<ChatListEntry[]>) => {
+      const written = typeof next === 'function' ? next(chatsRef.current) : next
+      const sent = sentRef.current
+      const kept =
+        sent.size === 0
+          ? written
+          : written.map((c) => {
+              const carried = sent.get(chatKeyOf(c))
+              return carried ? withSentMessages(c, carried) : c
+            })
+      chatsRef.current = kept
+      setChatsState(kept)
+    }, [])
+    /** Show a message sent from here in its chat from now until the stored chat holds it. */
+    const carrySent = useCallback(
+      (ctx: ChatCtx, message: SentChatMessage) => {
+        const key = getChatContextKey(ctx)
+        sentRef.current.set(key, [...(sentRef.current.get(key) ?? []), message])
+        setChats((prev) => prev)
+      },
+      [setChats],
+    )
+    /**
+     * The send is over: stop carrying its message and take down the copy shown for it. Whether
+     * the chat now holds the stored copy — when it does not, it is read again.
+     */
+    const releaseSent = useCallback(
+      (ctx: ChatCtx, message: SentChatMessage): boolean => {
+        const key = getChatContextKey(ctx)
+        const left = (sentRef.current.get(key) ?? []).filter((m) => m !== message)
+        if (left.length > 0) sentRef.current.set(key, left)
+        else sentRef.current.delete(key)
+        setChats((prev) =>
+          prev.map((c) =>
+            sameContext(c.context, ctx) && c.messages?.includes(message)
+              ? { ...c, messages: c.messages.filter((m) => m !== message) }
+              : c,
+          ),
+        )
+        const entry = chatsRef.current.find((c) => sameContext(c.context, ctx))
+        return entry ? chatHoldsSentMessage(entry, message) : false
+      },
+      [setChats],
+    )
     const [chatSettings, setChatSettings] = useState<GetChatsSettingsResponse | null>(null)
     const [isLoaded, setIsLoaded] = useState(false)
     const [loadError, setLoadError] = useState<Error | null>(null)
@@ -608,12 +655,6 @@ export function createChatsContext(deps: CreateChatsContextDeps): {
         if (!controller.signal.aborted) setIsLoaded(true)
       }
     }, [token])
-
-    // Keep the ref synced for the optimistic setChats paths (message sends, deletes) too, so reads
-    // never see a chat the state has since dropped/added.
-    useEffect(() => {
-      chatsRef.current = chats
-    }, [chats])
 
     useEffect(() => {
       if (!token) {
@@ -1083,8 +1124,8 @@ export function createChatsContext(deps: CreateChatsContextDeps): {
         // call resolves — the finally then leaves the live state (isSending /
         // cliRunId) for the run's terminal `cli:run-update` to clear.
         let detachedCli = false
+        const userMessage = buildUserMessage(trimmed, attachments, videoMarks, appNotes)
         try {
-          const userMessage = buildUserMessage(trimmed, attachments, videoMarks, appNotes)
           const { settings, systemPrompt } = buildToolSettings(ctx)
 
           // CLI-backed chat: the fast route persists the user message, STARTS the
@@ -1103,11 +1144,7 @@ export function createChatsContext(deps: CreateChatsContextDeps): {
             })
             // Optimistically show the user's message right away (the route also
             // persists it; `reloadChat` reconciles the copy).
-            setChats((prev) =>
-              prev.map((c) =>
-                sameContext(c.context, ctx) ? withAppendedMessage(c, userMessage) : c,
-              ),
-            )
+            carrySent(ctx, userMessage)
             const { data } = await whileCliRunStarts(ctx, () =>
               sendChatWithCli({
                 body: {
@@ -1149,14 +1186,10 @@ export function createChatsContext(deps: CreateChatsContextDeps): {
           if (!activeLLMConfig) throw new Error('Configure an LLM before sending messages')
 
           // Optimistically show the user's message immediately (mirrors the CLI
-          // path) so the list never flashes empty / the system-prompt bubble in
-          // the window before the persisted copy is pulled in by `reloadChat`.
+          // path) — from before the chat is read, and through every read until
+          // the stored chat holds it — so the list never flashes empty.
+          carrySent(ctx, userMessage)
           await ensureChatLoaded(ctx)
-          setChats((prev) =>
-            prev.map((c) =>
-              sameContext(c.context, ctx) ? withAppendedMessage(c, userMessage) : c,
-            ),
-          )
 
           await addChatMessages({
             body: { context: ctx, messages: [userMessage] },
@@ -1192,6 +1225,7 @@ export function createChatsContext(deps: CreateChatsContextDeps): {
           })
           return delivered
         } finally {
+          if (!releaseSent(ctx, userMessage) && delivered) void reloadChat(ctx).catch(() => {})
           const superseded = sendSeqRef.current.get(sendKey) !== sendSeq
           if (inFlightSendsRef.current.get(sendKey) === sending) {
             inFlightSendsRef.current.delete(sendKey)
@@ -1219,9 +1253,11 @@ export function createChatsContext(deps: CreateChatsContextDeps): {
       [
         activeLLMConfig,
         buildToolSettings,
+        carrySent,
         ensureChatLoaded,
         fetchChat,
         getChat,
+        releaseSent,
         reloadChat,
         registerDetachedCliRun,
         updateLiveState,

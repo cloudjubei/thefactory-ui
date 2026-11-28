@@ -515,7 +515,7 @@ function PageState({
       onEdit={noop}
       onDelete={asyncNoop}
       onOpenPartStory={noop}
-      {...(withBack ? { onBack: noop } : {})}
+      {...(withBack ? { onBack: noop } : { onOpenChat: noop })}
       {...(folds ? { initialFolds: folds } : {})}
     />
   )
@@ -657,7 +657,7 @@ export const GROUP_STORY_SCENES: Scene[] = [
         id: 'phone',
         title: 'At a phone’s width',
         description:
-          '390 px wide: the title on its own lines, panels edge to edge, steps stacked, 44 px heading rows, each folded heading’s size before its summary. The mobile app draws the same page natively.',
+          '390 px wide: the title on its own lines, panels edge to edge, steps stacked, 44 px heading rows, each folded heading’s size before its summary. Chat opens the group story’s chat in a bottom sheet. The mobile app draws the same page natively.',
         render: () => (
           <div style={{ width: 390, height: 844, border: '1px solid var(--border-default)' }}>
             <PageState story={contextFresh('phone')} withBack={false} folds={{ sections: ['1'] }} />
@@ -668,7 +668,7 @@ export const GROUP_STORY_SCENES: Scene[] = [
         id: 'small-screen',
         title: 'On a small screen — back is the app bar’s',
         description:
-          'Below the desktop width the page has no back button of its own: the app bar’s back arrow returns to the group’s Stories, as on a story page.',
+          'Below the desktop width the page has no back button of its own: the app bar’s back arrow returns to the group’s Stories, as on a story page. Its chat has no room to dock, so the Chat button opens it in a bottom sheet; on a wide screen the chat sits docked beside the page, collapsible, as on a story page, and the button is not shown.',
         render: () => <PageState story={EMPTY_FOLDERS} withBack={false} />,
       },
     ],

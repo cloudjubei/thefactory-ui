@@ -85,6 +85,7 @@ describe('chatKindOf', () => {
       [{ type: 'FEATURE_REQUEST', projectId: 'p', featureRequestId: 'r' }, 'request'],
       [{ type: 'GROUP', groupId: 'g' }, 'group'],
       [{ type: 'GROUP_TOPIC', groupId: 'g', topicId: 't' }, 'group'],
+      [{ type: 'GROUP_STORY', groupId: 'g', groupStoryId: 'gs' }, 'group'],
       [{ type: 'GENERAL', timestamp: 't' }, 'assistant'],
     ]
     for (const [context, kind] of cases) expect(chatKindOf(context), context.type).toBe(kind)
@@ -402,6 +403,17 @@ describe('chatHeaderView — the other chats', () => {
       }),
     )
     expect(view).toMatchObject({ title: 'Release train', context: 'TheFactory' })
+  })
+
+  it('reads a group story’s chat by the group story’s name, under its group', () => {
+    const view = chatHeaderView(
+      input({
+        context: { type: 'GROUP_STORY', groupId: 'g', groupStoryId: 'gs' },
+        chatTitle: 'Chat on group stories',
+        groupName: 'TheFactory',
+      }),
+    )
+    expect(view).toMatchObject({ title: 'Chat on group stories', context: 'TheFactory' })
   })
 
   it('reads an incoming request by its stored title', () => {

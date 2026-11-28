@@ -139,6 +139,8 @@ export function featureRequestViaLabel(context: ChatContext): string {
     case 'GROUP':
     case 'GROUP_TOPIC':
       return 'a group chat'
+    case 'GROUP_STORY':
+      return 'a group story chat'
     case 'GENERAL':
       return 'the assistant'
   }

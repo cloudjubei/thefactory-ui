@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { useChats } from '../../../headless'
 import { useStories } from '../../../headless'
 import { useActiveProject } from '../../../headless'
-import { useProjectsGroups } from '../../../headless'
+import { useGroupStoryPromptLookup, useProjectsGroups } from '../../../headless'
 import { buildChatPromptVariables, interpolatePrompt } from '../../../headless'
 import type { ChatContext } from '../../../headless/api'
 import { SystemPromptViewerModal } from '../..'
@@ -29,6 +29,7 @@ export default function SystemPromptViewerConnected({
   const { project } = useActiveProject()
   const { getStory, getFeature } = useStories()
   const { getGroupById } = useProjectsGroups()
+  const getGroupStory = useGroupStoryPromptLookup(context)
 
   const prompt = useMemo(() => {
     if (!isOpen) return ''
@@ -36,9 +37,24 @@ export default function SystemPromptViewerConnected({
     if (!template) return ''
     // Share the exact variable resolution the send path (`buildToolSettings`) uses, so the viewer can
     // never drift from what the agent actually receives.
-    const vars = buildChatPromptVariables(context, { project, getStory, getFeature, getGroupById })
+    const vars = buildChatPromptVariables(context, {
+      project,
+      getStory,
+      getFeature,
+      getGroupById,
+      getGroupStory,
+    })
     return interpolatePrompt(template, vars)
-  }, [isOpen, context, getEffectiveChatSettings, project, getStory, getFeature, getGroupById])
+  }, [
+    isOpen,
+    context,
+    getEffectiveChatSettings,
+    project,
+    getStory,
+    getFeature,
+    getGroupById,
+    getGroupStory,
+  ])
 
   if (!isOpen) return null
   return <SystemPromptViewerModal isOpen onClose={onClose} title="System Prompt" prompt={prompt} />

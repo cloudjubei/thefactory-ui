@@ -248,9 +248,13 @@ export function chatTitleFromContextId(
   if (!context) return undefined
   const projectId = 'projectId' in context ? context.projectId : undefined
   const projectName = projectId ? projectTitle?.(projectId) : undefined
-  // A topic's name lives on the chat record, not in its key: without it the
-  // formatter's bare "Topic" would name nothing.
-  if (context.type === 'PROJECT_TOPIC' || context.type === 'GROUP_TOPIC') {
+  // A topic's or group story's name lives on the chat record, not in its key:
+  // without it the formatter's bare "Topic" would name nothing.
+  if (
+    context.type === 'PROJECT_TOPIC' ||
+    context.type === 'GROUP_TOPIC' ||
+    context.type === 'GROUP_STORY'
+  ) {
     return projectName ? `a topic in ${projectName}` : undefined
   }
   return formatChatTitle({ context, ...(projectName ? { projectName } : {}) })

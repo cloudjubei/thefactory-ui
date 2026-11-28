@@ -11,6 +11,7 @@
 //   - AGENT_RUN_FEAT.  → `Agent Run · Feature #${storyIndex}.${featureIndex}`
 //   - GROUP            → `${groupName} Chat`
 //   - GROUP_TOPIC      → topic name (chat title) verbatim
+//   - GROUP_STORY      → group story name (chat title) verbatim
 //   - GENERAL          → `General Chat`
 
 import type { ChatContextLike } from './chatTypes'
@@ -72,6 +73,8 @@ export function formatChatTitle(input: ChatTitleInputs): string {
       return `${groupName ?? 'Group'} Chat`
     case 'GROUP_TOPIC':
       return chatTitle?.trim() || 'Topic'
+    case 'GROUP_STORY':
+      return chatTitle?.trim() || 'Group story'
     case 'GENERAL':
       return 'General Chat'
     default:

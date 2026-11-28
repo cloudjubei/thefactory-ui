@@ -26,7 +26,7 @@ import {
 } from '../../../headless'
 import { nativeRadii, nativeSpace } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
-import { IconChevronDown, IconChevronRight, IconDelete, IconEdit } from '../../icons'
+import { IconChat, IconChevronDown, IconChevronRight, IconDelete, IconEdit } from '../../icons'
 import { Button } from '../../primitives/Button'
 import { ConfirmDialog } from '../../primitives/Modal'
 import TicketChip from '../chips/TicketChip'
@@ -46,6 +46,8 @@ export type GroupStoryPageProps = {
   initialFolds?: Partial<GroupStoryFolds>
   /** The ticket it works, opening it in Jira. */
   ticket?: TicketChipView
+  /** Open its chat; no Chat button when unset. */
+  onOpenChat?: () => void
 }
 
 const ROW_MIN_HEIGHT = 44
@@ -53,7 +55,7 @@ const ROW_MIN_HEIGHT = 44
 /**
  * Native peer of
  * [web's `GroupStoryPage`](../../../web/compound/groupStories/GroupStoryPage.tsx):
- * the title on its own lines, then its status and Run, Edit and Delete as the
+ * the title on its own lines, then its status and Run, Chat, Edit and Delete as the
  * icon buttons of a story (the Parts heading counts the parts); then its Parts by step and its Overview, the
  * description folded at its headings — edge-to-edge sections that fold to one
  * line, every heading a full-width touch row. Back is the screen header's.
@@ -67,6 +69,7 @@ export default function GroupStoryPage({
   onOpenPartStory,
   initialFolds,
   ticket,
+  onOpenChat,
 }: GroupStoryPageProps) {
   const { theme, status } = useNativeTheme()
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -138,6 +141,16 @@ export default function GroupStoryPage({
               disabled={runButton.disabled}
               accessibilityLabel={runButton.label}
             />
+          ) : null}
+          {onOpenChat ? (
+            <Button
+              variant="secondary"
+              size="icon"
+              onPress={onOpenChat}
+              accessibilityLabel={GROUP_STORY_ACTION_LABELS.chat}
+            >
+              <IconChat size={18} />
+            </Button>
           ) : null}
           <Button
             variant="secondary"

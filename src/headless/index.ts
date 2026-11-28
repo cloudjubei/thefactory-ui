@@ -1809,8 +1809,9 @@ export {
   interpolatePrompt,
   interpolateChatSystemPrompt,
   buildChatPromptVariables,
+  groupStoryPromptOf,
 } from 'thefactory-tools/utils'
-export type { PromptVariables } from 'thefactory-tools/types'
+export type { PromptGroupStory, PromptVariables } from 'thefactory-tools/types'
 
 // Pure git/diff helpers single-sourced in `thefactory-tools/utils`, re-exported
 // here so apps consume them through `thefactory-ui` rather than importing
@@ -3277,6 +3278,7 @@ export { useGroupStories, type UseGroupStories } from './hooks/useGroupStories'
 export { useGroupStoryListFilter } from './hooks/useGroupStoryListFilter'
 export { useGroupStoryFolds } from './hooks/useGroupStoryFolds'
 export { useGroupStory, type UseGroupStory } from './hooks/useGroupStory'
+export { useGroupStoryPromptLookup } from './hooks/useGroupStoryPromptLookup'
 export { useGroupStoryRun, type UseGroupStoryRun } from './hooks/useGroupStoryRun'
 export { useStoryGroupStories } from './hooks/useStoryGroupStories'
 export { useChatContextTickets } from './hooks/useChatContextTickets'

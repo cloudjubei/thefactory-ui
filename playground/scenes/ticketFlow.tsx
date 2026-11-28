@@ -91,6 +91,7 @@ function part(projectId: string, projectTitle: string, step: number): GroupStory
     featuresTotal: 2,
     needs: step > 1 ? ['story-compass-be'] : [],
     step,
+    features: [],
   }
 }
 

@@ -140,6 +140,8 @@ export type GroupStoryScreenProps = {
   /** Back to the group's Stories from the header; no back button when unset. */
   onBack?: () => void
   renderModelChip?: (picked: LaunchModelChipSlot) => ReactNode
+  /** Open the group story's chat from the header; no Chat button when unset. */
+  onOpenChat?: () => void
 }
 
 /** One group story's page, with its Edit and Run dialogs. */
@@ -152,6 +154,7 @@ export function GroupStoryScreen({
   onDeleted,
   onBack,
   renderModelChip,
+  onOpenChat,
 }: GroupStoryScreenProps) {
   const { story, isLoaded, loadError, updateStory, deleteStory, run } = useGroupStory(
     groupId,
@@ -197,6 +200,7 @@ export function GroupStoryScreen({
         onOpenPartStory={onOpenPartStory}
         {...(onBack ? { onBack } : {})}
         {...(ticket ? { ticket } : {})}
+        {...(onOpenChat ? { onOpenChat } : {})}
       />
       <GroupStoryFormDialog
         isOpen={editing}

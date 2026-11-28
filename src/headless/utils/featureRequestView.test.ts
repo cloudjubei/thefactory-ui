@@ -146,6 +146,7 @@ describe('featureRequestViaLabel', () => {
     [{ type: 'FEATURE_REQUEST', projectId: 'a', featureRequestId: 'r' }, 'a request it took on'],
     [{ type: 'GROUP', groupId: 'g' }, 'a group chat'],
     [{ type: 'GROUP_TOPIC', groupId: 'g', topicId: 't' }, 'a group chat'],
+    [{ type: 'GROUP_STORY', groupId: 'g', groupStoryId: 'gs' }, 'a group story chat'],
     [{ type: 'GENERAL' }, 'the assistant'],
   ] as const)('names %o', (context, label) => {
     expect(featureRequestViaLabel(context as never)).toBe(label)

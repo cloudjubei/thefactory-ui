@@ -24,6 +24,7 @@ export function part(
     featuresTotal: 2,
     needs: [],
     step: 1,
+    features: [],
     ...over,
   }
 }

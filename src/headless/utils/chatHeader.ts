@@ -50,6 +50,7 @@ export function chatKindOf(context: ChatContext): ChatKind {
       return 'request'
     case 'GROUP':
     case 'GROUP_TOPIC':
+    case 'GROUP_STORY':
       return 'group'
     default:
       return 'assistant'
@@ -151,7 +152,9 @@ function headerContext(input: ChatHeaderInput, kind: ChatKind): string {
       return story ? `${ref} · ${story.title}` : ref
     }
     case 'group':
-      if (context.type === 'GROUP_TOPIC') return input.groupName ?? CHAT_KIND_VIEW.group.label
+      if (context.type === 'GROUP_TOPIC' || context.type === 'GROUP_STORY') {
+        return input.groupName ?? CHAT_KIND_VIEW.group.label
+      }
       return input.groupProjectCount === undefined
         ? CHAT_KIND_VIEW.group.label
         : `Group · ${input.groupProjectCount} project${input.groupProjectCount === 1 ? '' : 's'}`
