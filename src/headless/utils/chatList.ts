@@ -70,9 +70,9 @@ function rowTitle(input: ChatListRowInput, kind: ChatKind): string {
     case 'request':
       return stored ?? CHAT_KIND_VIEW.request.label
     case 'group':
-      return chat.context.type === 'GROUP'
-        ? CHAT_LIST_GROUP_MAIN_TITLE
-        : (stored ?? CHAT_LIST_SUBS.topic)
+      if (chat.context.type === 'GROUP') return CHAT_LIST_GROUP_MAIN_TITLE
+      if (chat.context.type === 'GROUP_STORY') return stored ?? CHAT_LIST_SUBS.groupStory
+      return stored ?? CHAT_LIST_SUBS.topic
     default:
       return formatChatTitle({
         context: chat.context,
@@ -103,9 +103,9 @@ function rowSub(input: ChatListRowInput, kind: ChatKind): string {
     case 'request':
       return CHAT_LIST_SUBS.request
     case 'group':
-      return chat.context.type === 'GROUP'
-        ? CHAT_LIST_SUBS.group(input.groupName)
-        : CHAT_LIST_SUBS.groupTopic
+      if (chat.context.type === 'GROUP') return CHAT_LIST_SUBS.group(input.groupName)
+      if (chat.context.type === 'GROUP_STORY') return CHAT_LIST_SUBS.groupStory
+      return CHAT_LIST_SUBS.groupTopic
     case 'topic':
       return CHAT_LIST_SUBS.topic
     default:

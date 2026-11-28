@@ -47,6 +47,7 @@ export const CHAT_LIST_SUBS = {
   topic: 'Topic',
   request: 'Incoming request',
   groupTopic: 'Group topic',
+  groupStory: 'Group story',
   group: (groupName: string | undefined) => `${groupName ?? 'Group'} group chat`,
   story: (ref: string) => `Story ${ref}`,
   feature: (ref: string) => `Feature ${ref}`,

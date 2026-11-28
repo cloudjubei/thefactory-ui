@@ -167,6 +167,11 @@ describe('chatTitleFromContextId', () => {
   })
 
   it('leaves an id that is not a chat key, or none, unnamed', () => {
+    expect(
+      chatTitleFromContextId(
+        getChatContextKey({ type: 'GROUP_STORY', groupId: 'g1', groupStoryId: 'gs1' } as never),
+      ),
+    ).toBeUndefined()
     expect(chatTitleFromContextId('not/a/chat/key')).toBeUndefined()
     expect(chatTitleFromContextId(undefined)).toBeUndefined()
   })

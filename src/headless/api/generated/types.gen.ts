@@ -3251,6 +3251,7 @@ export type ChatContextType =
   | 'GENERAL'
   | 'GROUP'
   | 'GROUP_TOPIC'
+  | 'GROUP_STORY'
   | 'PROJECT'
   | 'STORY'
   | 'FEATURE'
@@ -3274,6 +3275,12 @@ export type ChatContextGroupTopic = {
   type: 'GROUP_TOPIC'
   groupId: string
   topicId: string
+}
+
+export type ChatContextGroupStory = {
+  type: 'GROUP_STORY'
+  groupId: string
+  groupStoryId: string
 }
 
 export type ChatContextProject = {
@@ -3311,6 +3318,7 @@ export type ChatContext = {
     | 'GENERAL'
     | 'GROUP'
     | 'GROUP_TOPIC'
+    | 'GROUP_STORY'
     | 'PROJECT'
     | 'STORY'
     | 'FEATURE'
@@ -3326,6 +3334,7 @@ export type ChatContext = {
   agentRunId?: string
   topicId?: string
   featureRequestId?: string
+  groupStoryId?: string
   timestamp?: string
 }
 
@@ -4062,6 +4071,7 @@ export type ChatsSettings = {
   GENERAL: ChatSettings
   GROUP: ChatSettings
   GROUP_TOPIC: ChatSettings
+  GROUP_STORY: ChatSettings
   PROJECT: ChatSettings
   STORY: ChatSettings
   FEATURE: ChatSettings
@@ -4070,10 +4080,45 @@ export type ChatsSettings = {
   PROJECT_TOPIC: ChatSettings
 }
 
+export type PromptGroupStory = {
+  id?: string
+  title?: string
+  description?: string
+  parts?: Array<{
+    projectId: string
+    storyId: string
+    title?: string
+    status?: string
+    features?: Array<{
+      id: string
+      title?: string
+      status?: string
+    }>
+  }>
+}
+
+export type GroupStoryPromptSource = {
+  id: string
+  title?: string
+  description?: string
+  partViews: Array<{
+    projectId: string
+    storyId: string
+    storyTitle?: string
+    status?: string
+    features?: Array<{
+      id: string
+      title?: string
+      status?: string
+    }>
+  }>
+}
+
 export type ChatPromptScope = {
   storyId?: string
   featureId?: string
   groupId?: string
+  groupStoryId?: string
 }
 
 export type ProjectsGroupType = 'MAIN' | 'SCOPE'
@@ -4805,6 +4850,7 @@ export type ChatContextArguments = {
     | 'GENERAL'
     | 'GROUP'
     | 'GROUP_TOPIC'
+    | 'GROUP_STORY'
     | 'PROJECT'
     | 'STORY'
     | 'FEATURE'
@@ -4820,6 +4866,7 @@ export type ChatContextArguments = {
   agentRunId?: string
   topicId?: string
   featureRequestId?: string
+  groupStoryId?: string
   timestamp?: string
   projectsGroup?: {
     id: string
@@ -4864,6 +4911,22 @@ export type ChatContextArguments = {
     ticketTabs?: Array<GroupTicketTab>
     createdAt: string
     updatedAt: string
+  }
+  groupStory?: {
+    id?: string
+    title?: string
+    description?: string
+    parts?: Array<{
+      projectId: string
+      storyId: string
+      title?: string
+      status?: string
+      features?: Array<{
+        id: string
+        title?: string
+        status?: string
+      }>
+    }>
   }
   project?: ProjectRegistryEntry & ProjectConfig
   story?: {
@@ -5047,6 +5110,72 @@ export type ChatContextArgumentsGroupTopic = {
     ticketTabs?: Array<GroupTicketTab>
     createdAt: string
     updatedAt: string
+  }
+}
+
+export type ChatContextArgumentsGroupStory = {
+  type: 'GROUP_STORY'
+  groupId: string
+  groupStoryId: string
+  projectsGroup: {
+    id: string
+    title: string
+    type: ProjectsGroupType
+    active: boolean
+    projects: Array<string>
+    ticketConnection?: {
+      connectionId: string
+      access: TicketConnectionAccess
+      projectKeys?: Array<string>
+      signOffTransition?: string
+    }
+    mcpServers?: Array<McpServerConnection>
+    signOffOutputs?: Array<SignOffOutputDefinition>
+    capabilities?: {
+      connectorWriteBack?: boolean
+      autoMerge?: boolean
+      autoFollowUp?: boolean
+    }
+    serveStack?: {
+      entry: string
+      parts: Array<UiStackPart>
+      start?: UiStackStartCommand | UiStackStartRequest
+      buildTimeoutMs?: number
+      dataEnvironment?: string
+    }
+    delivery?: {
+      branchTemplate?: string
+      baseBranch?: string
+      prFirst?: boolean
+      mergeMethod?: 'squash' | 'merge' | 'rebase'
+      prTitleTemplate?: string
+    }
+    checkAllowedHosts?: Array<string>
+    startCheck?: {
+      command?: string
+      readyPattern?: string
+      timeoutSec?: number
+      envFile?: string
+    }
+    ticketTabs?: Array<GroupTicketTab>
+    createdAt: string
+    updatedAt: string
+  }
+  groupStory: {
+    id?: string
+    title?: string
+    description?: string
+    parts?: Array<{
+      projectId: string
+      storyId: string
+      title?: string
+      status?: string
+      features?: Array<{
+        id: string
+        title?: string
+        status?: string
+      }>
+    }>
   }
 }
 
@@ -14054,6 +14183,7 @@ export type InferenceRequest = {
     agentRunId?: string
     topicId?: string
     featureRequestId?: string
+    groupStoryId?: string
     timestamp?: string
   }
   abortSignal?: unknown
@@ -14618,6 +14748,7 @@ export type CostLedgerPlacement = {
     agentRunId?: string
     topicId?: string
     featureRequestId?: string
+    groupStoryId?: string
     timestamp?: string
   }
   source: 'api' | 'cli'
@@ -24632,6 +24763,7 @@ export type DiscoverSuppliersParams = {
     agentRunId?: string
     topicId?: string
     featureRequestId?: string
+    groupStoryId?: string
     timestamp?: string
   }
   abortSignal?: unknown
@@ -24666,6 +24798,7 @@ export type FindMoreReviewsParams = {
     agentRunId?: string
     topicId?: string
     featureRequestId?: string
+    groupStoryId?: string
     timestamp?: string
   }
   abortSignal?: unknown
@@ -24869,6 +25002,7 @@ export type RecommendProductsParams = {
     agentRunId?: string
     topicId?: string
     featureRequestId?: string
+    groupStoryId?: string
     timestamp?: string
   }
   abortSignal?: unknown
@@ -24897,6 +25031,7 @@ export type StockFromLibraryParams = {
     agentRunId?: string
     topicId?: string
     featureRequestId?: string
+    groupStoryId?: string
     timestamp?: string
   }
   abortSignal?: unknown
@@ -25564,6 +25699,7 @@ export type ResolveProductGoalParams = {
     agentRunId?: string
     topicId?: string
     featureRequestId?: string
+    groupStoryId?: string
     timestamp?: string
   }
   abortSignal?: unknown
@@ -25600,6 +25736,7 @@ export type RankProductCandidatesParams = {
     agentRunId?: string
     topicId?: string
     featureRequestId?: string
+    groupStoryId?: string
     timestamp?: string
   }
   abortSignal?: unknown
@@ -26025,6 +26162,7 @@ export type ResearchParams = {
     agentRunId?: string
     topicId?: string
     featureRequestId?: string
+    groupStoryId?: string
     timestamp?: string
   }
   abortSignal?: unknown
@@ -63354,6 +63492,7 @@ export type SendChatWithCliData = {
         | 'GENERAL'
         | 'GROUP'
         | 'GROUP_TOPIC'
+        | 'GROUP_STORY'
         | 'PROJECT'
         | 'STORY'
         | 'FEATURE'
@@ -63369,6 +63508,7 @@ export type SendChatWithCliData = {
       agentRunId?: string
       topicId?: string
       featureRequestId?: string
+      groupStoryId?: string
       timestamp?: string
     }
     message: {
@@ -66013,6 +66153,7 @@ export type ListChatToolCatalogData = {
       | 'GENERAL'
       | 'GROUP'
       | 'GROUP_TOPIC'
+      | 'GROUP_STORY'
       | 'PROJECT'
       | 'STORY'
       | 'FEATURE'
@@ -69221,6 +69362,14 @@ export type ListGroupStoriesResponses = {
        * The step it runs in, 1 first.
        */
       step?: number
+      /**
+       * Its story’s features in order, as the group story’s chat names them.
+       */
+      features: Array<{
+        id: string
+        title: string
+        status: Status
+      }>
     }>
     /**
      * The stories it links: tracked only, never run.
@@ -69393,6 +69542,14 @@ export type CreateGroupStoryResponses = {
        * The step it runs in, 1 first.
        */
       step?: number
+      /**
+       * Its story’s features in order, as the group story’s chat names them.
+       */
+      features: Array<{
+        id: string
+        title: string
+        status: Status
+      }>
     }>
     /**
      * The stories it links: tracked only, never run.
@@ -69549,6 +69706,14 @@ export type GetGroupStoryResponses = {
        * The step it runs in, 1 first.
        */
       step?: number
+      /**
+       * Its story’s features in order, as the group story’s chat names them.
+       */
+      features: Array<{
+        id: string
+        title: string
+        status: Status
+      }>
     }>
     /**
      * The stories it links: tracked only, never run.
@@ -69722,6 +69887,14 @@ export type UpdateGroupStoryResponses = {
        * The step it runs in, 1 first.
        */
       step?: number
+      /**
+       * Its story’s features in order, as the group story’s chat names them.
+       */
+      features: Array<{
+        id: string
+        title: string
+        status: Status
+      }>
     }>
     /**
      * The stories it links: tracked only, never run.
@@ -71085,6 +71258,7 @@ export type StartColleagueReviewResponses = {
         | 'GENERAL'
         | 'GROUP'
         | 'GROUP_TOPIC'
+        | 'GROUP_STORY'
         | 'PROJECT'
         | 'STORY'
         | 'FEATURE'
@@ -71100,6 +71274,7 @@ export type StartColleagueReviewResponses = {
       agentRunId?: string
       topicId?: string
       featureRequestId?: string
+      groupStoryId?: string
       timestamp?: string
     }
     /**

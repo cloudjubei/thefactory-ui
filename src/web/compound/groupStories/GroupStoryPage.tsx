@@ -23,7 +23,7 @@ import {
   type MarkdownSection,
   type TicketChipView,
 } from '../../../headless'
-import { IconChevron, IconDelete, IconEdit } from '../../icons'
+import { IconChat, IconChevron, IconDelete, IconEdit } from '../../icons'
 import { Button } from '../../primitives/Button'
 import { ConfirmDialog } from '../../primitives/Modal'
 import TicketChip from '../chips/TicketChip'
@@ -49,6 +49,8 @@ export type GroupStoryPageProps = {
   initialFolds?: Partial<GroupStoryFolds>
   /** The ticket it works, opening it in Jira. */
   ticket?: TicketChipView
+  /** Open its chat; no Chat button when unset (a wide screen docks the chat beside the page). */
+  onOpenChat?: () => void
 }
 
 /**
@@ -68,6 +70,7 @@ export default function GroupStoryPage({
   onBack,
   initialFolds,
   ticket,
+  onOpenChat,
 }: GroupStoryPageProps) {
   const [confirmDelete, setConfirmDelete] = useState(false)
   const { folds, toggleParts, toggleOverview, toggleSection, setSections } = useGroupStoryFolds(
@@ -98,6 +101,17 @@ export default function GroupStoryPage({
         <div className="flex items-center gap-2">
           {runButton ? (
             <RunAgentButton onClick={onRun} title={runButton.label} disabled={runButton.disabled} />
+          ) : null}
+          {onOpenChat ? (
+            <Button
+              variant="secondary"
+              size="icon"
+              onClick={onOpenChat}
+              aria-label={GROUP_STORY_ACTION_LABELS.chat}
+              title={GROUP_STORY_ACTION_LABELS.chat}
+            >
+              <IconChat className="w-4 h-4" />
+            </Button>
           ) : null}
           <Button
             variant="secondary"

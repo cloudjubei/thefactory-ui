@@ -11,7 +11,7 @@ import {
   openChatRead,
   type ChatListEntry,
   type ChatSummaryLike,
-  withAppendedMessage,
+  withSentMessages,
   withSummary,
 } from './chatListEntry'
 
@@ -71,16 +71,39 @@ describe('withSummary', () => {
   })
 })
 
-describe('withAppendedMessage', () => {
-  const message = { role: 'user' as const, content: 'new' }
+describe('withSentMessages — messages sent from here, shown until the stored chat holds them', () => {
+  const sent = { role: 'user' as const, content: 'new', startedAt: 's9' }
 
-  it('appends to a loaded chat', () => {
-    expect(withAppendedMessage(loaded(1), message).messages).toHaveLength(2)
+  it('appends a sent message to a loaded chat', () => {
+    const next = withSentMessages(loaded(1), [sent])
+    expect(next.messages?.map((m) => m.content)).toEqual(['m0', 'new'])
+  })
+
+  it('appends each, in the order they were sent', () => {
+    const later = { ...sent, content: 'newer', startedAt: 's10' }
+    expect(withSentMessages(loaded(0), [sent, later]).messages).toEqual([sent, later])
+  })
+
+  it('does not append one the stored chat holds', () => {
+    const stored = loaded(2)
+    expect(withSentMessages(stored, [{ role: 'user', content: 'm1', startedAt: 's1' }])).toBe(
+      stored,
+    )
+  })
+
+  it('does not append one it already shows', () => {
+    const shown = withSentMessages(loaded(1), [sent])
+    expect(withSentMessages(shown, [sent])).toBe(shown)
   })
 
   it('leaves a summary alone — one message is not the chat', () => {
     const entry = summary(4)
-    expect(withAppendedMessage(entry, message)).toBe(entry)
+    expect(withSentMessages(entry, [sent])).toBe(entry)
+  })
+
+  it('leaves a chat alone when nothing was sent', () => {
+    const entry = loaded(1)
+    expect(withSentMessages(entry, [])).toBe(entry)
   })
 })
 

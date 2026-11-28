@@ -55,6 +55,7 @@ export const GROUP_STORY_VIEWS: NativeView[] = [
           onEdit={noop}
           onDelete={asyncNoop}
           onOpenPartStory={noop}
+          onOpenChat={noop}
         />
       </Phone>
     ),

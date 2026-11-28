@@ -80,6 +80,7 @@ export const FAKE_CHAT_SETTINGS: Record<ChatContext['type'], ChatSettings> = {
   GENERAL: settingsOf('You are the Overseer’s assistant.', ['webSearch', 'startGroupWork']),
   GROUP: GROUP_SETTINGS,
   GROUP_TOPIC: GROUP_SETTINGS,
+  GROUP_STORY: GROUP_SETTINGS,
   PROJECT: PROJECT_SETTINGS,
   PROJECT_TOPIC: PROJECT_SETTINGS,
   STORY: PROJECT_SETTINGS,

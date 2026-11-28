@@ -22,6 +22,10 @@ vi.mock('../../../native/compound/chat/ChatInput', () => ({
   },
 }))
 vi.mock('./MessageList', () => ({ default: () => null }))
+vi.mock('../../../headless/hooks/useProcessRun', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../headless/hooks/useProcessRun')>()),
+  useProcessRun: () => ({ run: undefined }),
+}))
 vi.mock('../../../native/compound/chat/MessageList', () => ({ default: () => null }))
 vi.mock('./PendingMessagesStack', () => ({ default: () => null }))
 vi.mock('../../../native/compound/chat/PendingMessagesStack', () => ({ default: () => null }))

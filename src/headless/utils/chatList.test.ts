@@ -78,6 +78,7 @@ const FEATURE: ChatContext = { type: 'FEATURE', projectId: 'p1', storyId: 's3', 
 const REQUEST: ChatContext = { type: 'FEATURE_REQUEST', projectId: 'p1', featureRequestId: 'r1' }
 const GROUP: ChatContext = { type: 'GROUP', groupId: 'g1' }
 const GROUP_TOPIC: ChatContext = { type: 'GROUP_TOPIC', groupId: 'g1', topicId: 'gt' }
+const GROUP_STORY: ChatContext = { type: 'GROUP_STORY', groupId: 'g1', groupStoryId: 'gs' }
 const RUN_CHAT = processRunChatContext(run())
 
 const NOW = 1_000
@@ -87,7 +88,7 @@ function row(input: Partial<ChatListRowInput> & { chat: ChatListRowInput['chat']
 }
 
 describe('isChatInChatList', () => {
-  it.each([PROJECT, TOPIC, STORY, FEATURE, REQUEST, GROUP, GROUP_TOPIC, RUN_CHAT])(
+  it.each([PROJECT, TOPIC, STORY, FEATURE, REQUEST, GROUP, GROUP_TOPIC, GROUP_STORY, RUN_CHAT])(
     'lists a %o chat',
     (context) => {
       expect(isChatInChatList(context)).toBe(true)
@@ -237,6 +238,15 @@ describe('chatListRow — what a row says', () => {
       title: 'Release train',
       sub: 'Group topic',
     })
+  })
+
+  it('names a group story’s chat by the group story, Group story before it has a name', () => {
+    expect(row({ chat: { context: GROUP_STORY, title: 'Chat on group stories' } })).toMatchObject({
+      kind: 'group',
+      title: 'Chat on group stories',
+      sub: 'Group story',
+    })
+    expect(row({ chat: { context: GROUP_STORY } }).title).toBe('Group story')
   })
 
   it('carries the project it belongs to', () => {

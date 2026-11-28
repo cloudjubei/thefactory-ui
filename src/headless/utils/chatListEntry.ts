@@ -146,15 +146,19 @@ export function withSummary(
 }
 
 /**
- * The chat with a message appended, shown before the server has it. Only to a
- * loaded chat: the summary of one holds no messages, and one appended there
- * would pass for the whole conversation.
+ * The chat with the messages sent from here that it does not hold yet, shown
+ * from the moment they are sent until the stored chat holds them — whatever
+ * reads of the chat land in between. Only to a loaded chat: the summary of one
+ * holds no messages, and one appended there would pass for the whole conversation.
  */
-export function withAppendedMessage(
+export function withSentMessages(
   entry: ChatListEntry,
-  message: NonNullable<ChatListEntry['messages']>[number],
+  sent: readonly NonNullable<ChatListEntry['messages']>[number][],
 ): ChatListEntry {
-  return entry.messages ? { ...entry, messages: [...entry.messages, message] } : entry
+  const messages = entry.messages
+  if (!messages) return entry
+  const missing = sent.filter((m) => !messages.includes(m) && !chatHoldsSentMessage(entry, m))
+  return missing.length > 0 ? { ...entry, messages: [...messages, ...missing] } : entry
 }
 
 /**

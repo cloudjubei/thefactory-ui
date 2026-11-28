@@ -138,6 +138,8 @@ export type GroupStoryScreenProps = {
   onOpenRun: (groupRunId: string) => void
   onDeleted: () => void
   renderModelChip?: (picked: LaunchModelChipSlot) => ReactNode
+  /** Open the group story's chat (pushed as its own screen); no Chat button when unset. */
+  onOpenChat?: () => void
 }
 
 /** Native peer of web's `GroupStoryScreen`: one group story's page, with its Edit and Run dialogs. */
@@ -149,6 +151,7 @@ export function GroupStoryScreen({
   onOpenRun,
   onDeleted,
   renderModelChip,
+  onOpenChat,
 }: GroupStoryScreenProps) {
   const { theme } = useNativeTheme()
   const { story, isLoaded, loadError, updateStory, deleteStory, run } = useGroupStory(
@@ -185,6 +188,7 @@ export function GroupStoryScreen({
         }}
         onOpenPartStory={onOpenPartStory}
         {...(ticket ? { ticket } : {})}
+        {...(onOpenChat ? { onOpenChat } : {})}
       />
       <GroupStoryFormDialog
         isOpen={editing}

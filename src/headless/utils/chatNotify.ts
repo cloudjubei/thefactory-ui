@@ -41,6 +41,7 @@ export function chatNotifyKind(context: ChatNotifyContext): ChatNotifyKind | und
       return 'project'
     case 'GROUP':
     case 'GROUP_TOPIC':
+    case 'GROUP_STORY':
       return 'group'
     default:
       return undefined

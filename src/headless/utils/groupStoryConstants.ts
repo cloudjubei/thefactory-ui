@@ -48,6 +48,7 @@ export const GROUP_STORY_ACTION_LABELS = {
   run: 'Run every part as one group run',
   edit: 'Edit group story',
   delete: 'Delete group story',
+  chat: 'Chat',
 } as const
 
 /** A group story page as first opened: Parts and Overview open, every Overview section folded. */

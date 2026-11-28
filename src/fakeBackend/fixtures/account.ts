@@ -201,6 +201,7 @@ export const FAKE_GROUP_STORIES: ListGroupStoriesResponse = [
         featuresTotal: STORY.features.length,
         needs: [],
         step: 1,
+        features: STORY.features.map(({ id, title, status }) => ({ id, title, status })),
       },
     ],
     linkViews: [],

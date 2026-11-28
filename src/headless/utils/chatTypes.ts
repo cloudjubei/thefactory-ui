@@ -36,6 +36,7 @@ export type ChatContextLike = {
     | 'AGENT_RUN_FEATURE'
     | 'GROUP'
     | 'GROUP_TOPIC'
+    | 'GROUP_STORY'
     | 'GENERAL'
     | string
   projectId?: string
@@ -44,6 +45,7 @@ export type ChatContextLike = {
   agentRunId?: string
   groupId?: string
   groupTopicId?: string
+  groupStoryId?: string
   projectTopic?: string
 }
 
