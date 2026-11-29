@@ -1,7 +1,6 @@
 import { Fragment, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { processRunEntryOf } from '../../../headless/utils/processRunEntry'
 import type { ProcessStepRecovery } from 'thefactory-tools/types'
-import { chatNotifyLevel } from '../../../headless/utils/chatNotify'
 import {
   accessRecordProjectNames,
   runThroughIssueReviewEntry,
@@ -19,7 +18,6 @@ import {
   processParkStuckView,
   processStepCirclingView,
   processStepStuckView,
-  computeChatRowStatus,
   useProcessRunAlreadyLanded,
   type ProcessAlreadyMergedAction,
   parkNoteCopy,
@@ -208,7 +206,8 @@ import RunDiagnosticsView from './RunDiagnosticsView'
 import RunChatButton, { type RunChatButtonProps } from './RunChatButton'
 import WaitingDelegated from './WaitingDelegated'
 import RunChatDock from './RunChatDock'
-import { readChatsSeen, useChatsSeen, writeChatsSeen } from '../notifications/chatsSeen'
+import { useRunChatUnread } from './useRunChatUnread'
+import { readChatsSeen, writeChatsSeen } from '../notifications/chatsSeen'
 import StorySignoffReview from './StorySignoffReview'
 import ProcessVariantLanes from './ProcessVariantLanes'
 import ProcessVariantReport, { ProcessVariantPage } from './ProcessVariantReport'
@@ -410,7 +409,7 @@ function ProcessPipelineAt({
   )
   const integrationModes = run ? processRunIntegrationModes(run, group) : undefined
   const { projects } = useProjects()
-  const { getChat, setDraft, sendMessage } = useChats()
+  const { setDraft, sendMessage } = useChats()
   const [chat, setChat] = useState<{ context: ChatContext; version: number } | null>(null)
   const [chatOpening, setChatOpening] = useState(false)
   const [chatWidth, setChatWidth] = useState<number | undefined>()
@@ -418,23 +417,8 @@ function ProcessPipelineAt({
   const runChat = useProcessRunChat(stack.length > 0 ? drilledRoot : run)
   const runChatContext = runChat.context
   const runChatKey = runChatContext ? getChatContextKey(runChatContext) : undefined
-  const chatsSeen = useChatsSeen()
   const pendingAsksByChat = usePendingAsksByChat()
-  const runChatUnread =
-    runChatContext && runChatKey
-      ? computeChatRowStatus({
-          context: runChatContext,
-          contextKey: runChatKey,
-          chat: getChat(runChatContext),
-          isSending: false,
-          seen: chatsSeen,
-          pendingAsks: pendingAsksByChat.get(runChatKey) ?? 0,
-          level: chatNotifyLevel(
-            getChat(runChatContext) ?? { context: runChatContext },
-            settings.notifications.chatNotifyLevels,
-          ),
-        }).isUnread
-      : false
+  const runChatUnread = useRunChatUnread(runChatContext)
   const canChat = runChatContext !== undefined && (!!renderChat || !!onOpenChat)
   const atTop = stack.length === 0 && !run?.parentRunId
   const actionError = runActionError ?? runChat.error

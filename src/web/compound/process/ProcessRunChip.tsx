@@ -92,7 +92,7 @@ export default function ProcessRunChip({ processRunId, onOpen }: ProcessRunChipP
 function ToneBadge({ tone, children }: { tone: ProcessStatusTone; children: string }) {
   return (
     <span
-      className="inline-flex items-center rounded-full px-2 py-px text-[10px]"
+      className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2 py-px text-[10px]"
       style={{
         background: `var(--status-${tone}-soft-bg)`,
         color: `var(--status-${tone}-soft-fg)`,

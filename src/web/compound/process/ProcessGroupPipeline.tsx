@@ -1,4 +1,5 @@
-import { useCallback, useState, type ReactNode } from 'react'
+import { Fragment, useCallback, useEffect, useState, type ReactNode } from 'react'
+import { getChatContext } from 'thefactory-tools/utils'
 
 import {
   type RunModelChipSlot,
@@ -19,6 +20,7 @@ import {
   processGroupWorkMs,
   PROCESS_GROUP_MARK_LANDED_LABEL,
   PROCESS_GROUP_RESUME_LABEL,
+  PROCESS_GROUP_RUN_KIND_LABEL,
   PROCESS_GROUP_STOP_CONFIRM_COPY,
   useDurationTimer,
   useProcessGroupRebuildPlans,
@@ -46,16 +48,32 @@ import { MergeProgressRowView } from './MergeProgressList'
 import ProcessGroupParkReview from './ProcessGroupParkReview'
 import PublicationChip from './PublicationChip'
 import PublishCard from './PublishCard'
-import ProcessGroupRunChatButton from './ProcessGroupRunChatButton'
+import HeaderBar from '../HeaderBar'
+import StatusPill from '../chips/ToneBadge'
+import OverflowMenu, { type OverflowMenuItem } from '../OverflowMenu'
+import ChatKindTile from '../chat/ChatKindTile'
+import { IconCopy, IconDelete } from '../../icons'
+import RunChatButton from './RunChatButton'
+import { useRunChatUnread } from './useRunChatUnread'
 import GroupSignOffSection from './signoff/GroupSignOffSection'
+import RunChatDock from './RunChatDock'
 import RunWaitCard from './RunWaitCard'
+import type { ChatContext } from '../../../headless/api'
 
 export type ProcessGroupPipelineProps = {
   groupRunId: string
   /** Open one project's own pipeline — where it is signed off and its asks are answered. */
   onOpenLegRun: (runId: string, projectId: string) => void
-  /** Open a chat for the whole group on the run; no Chat button without it. */
+  /** Open a chat for the whole group on the run elsewhere — used when `renderChat` is not given. */
   onOpenChat?: (opened: ProcessRunChatOpened) => void
+  /**
+   * Render the group run's chat docked beside the run, as a project run's and a story's chat
+   * are: open from the start on a wide screen when the run has its chat, behind Chat otherwise,
+   * a bottom sheet on a small one. No Chat button without it or `onOpenChat`.
+   */
+  renderChat?: (context: ChatContext, onClose: () => void) => ReactNode
+  /** Small screens: the chat opens in a sheet over the run instead of beside it. */
+  narrow?: boolean
   /** The host's model chip, for the agent the sign-off's "Test with me" helper runs on. */
   renderModelChip?: (slot: RunModelChipSlot) => ReactNode
 }
@@ -77,9 +95,33 @@ export default function ProcessGroupPipeline({
   groupRunId,
   onOpenLegRun,
   onOpenChat,
+  renderChat,
+  narrow = false,
   renderModelChip,
 }: ProcessGroupPipelineProps) {
   const chat = useProcessGroupRunChat(groupRunId)
+  const [docked, setDocked] = useState<{ context: ChatContext; version: number } | null>(null)
+  const [chatOpening, setChatOpening] = useState(false)
+  const [chatWidth, setChatWidth] = useState<number | undefined>()
+  const [autoOpenedFor, setAutoOpenedFor] = useState<string | undefined>()
+  const showChat = useCallback(
+    (opened: ProcessRunChatOpened) => {
+      if (renderChat) {
+        setDocked((prev) => ({ context: opened.context, version: (prev?.version ?? 0) + 1 }))
+      } else {
+        onOpenChat?.(opened)
+      }
+    },
+    [renderChat, onOpenChat],
+  )
+  const openChat = useCallback(async () => {
+    setChatOpening(true)
+    const opened = await chat.open()
+    setChatOpening(false)
+    if (opened) showChat(opened)
+  }, [chat, showChat])
+  const closeChat = useCallback(() => setDocked(null), [])
+  const canChat = !!renderChat || !!onOpenChat
   const {
     isLoaded,
     loadError,
@@ -137,6 +179,17 @@ export default function ProcessGroupPipeline({
       .finally(() => setDeleting(false))
   }, [deleteGroupRun, alsoBranches])
 
+  const runChatKey = group?.chatContextId
+  const chatUnread = useRunChatUnread(
+    runChatKey ? (getChatContext(runChatKey) as ChatContext | undefined) : undefined,
+  )
+  useEffect(() => {
+    if (!renderChat || narrow || !runChatKey || autoOpenedFor === groupRunId) return
+    setAutoOpenedFor(groupRunId)
+    const context = getChatContext(runChatKey)
+    if (context) setDocked((prev) => prev ?? { context: context as ChatContext, version: 1 })
+  }, [renderChat, narrow, runChatKey, autoOpenedFor, groupRunId])
+
   if (deleted) {
     return (
       <div className="p-4">
@@ -158,51 +211,82 @@ export default function ProcessGroupPipeline({
   const spend = costChipLabel(group.totals)
   const resumeView = processGroupResumeView(group, resumePlans)
 
-  return (
+  const menu: OverflowMenuItem[] = [
+    ...(typeof navigator !== 'undefined' && navigator.clipboard
+      ? [
+          {
+            key: 'copy-link',
+            label: 'Copy run link',
+            icon: <IconCopy className="size-4" />,
+            onSelect: () => void navigator.clipboard.writeText(window.location.href),
+          },
+        ]
+      : []),
+    ...(ended
+      ? [
+          {
+            key: 'delete',
+            label: 'Delete group run…',
+            icon: <IconDelete className="size-4" />,
+            destructive: true,
+            onSelect: openDelete,
+          },
+        ]
+      : []),
+  ]
+
+  const page = (
     <div className="flex h-full min-h-0 flex-col overflow-y-auto">
-      <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2 border-b border-(--border-subtle) bg-(--surface-raised) px-3 py-2.5">
-        <span className="min-w-0 truncate text-[12px] font-semibold text-(--text-primary)">
-          {group.title}
-        </span>
-        <span className="text-[11px] text-(--text-muted)">
-          {total} project{total === 1 ? '' : 's'} · {merged} merged
-        </span>
-        <span className="grow" />
-        <ToneBadge tone={badge.tone}>{badge.label}</ToneBadge>
-        {workMs !== undefined ? (
-          <DurationChip
-            label={formatProcessDuration(workMs)}
-            title="Time every project spent working, summed"
-          />
-        ) : null}
-        {spend ? (
-          <CostChip label={spend} cost={group.totals} title="Every project, summed" />
-        ) : null}
-        {onOpenChat ? (
-          <ProcessGroupRunChatButton
-            busy={chat.busy}
-            onOpen={() => {
-              void chat.open().then((opened) => {
-                if (opened) onOpenChat(opened)
-              })
-            }}
-          />
-        ) : null}
-        {resumeView?.canResume ? (
-          <Button size="sm" variant="primary" onClick={() => setConfirmResume(true)}>
-            {PROCESS_GROUP_RESUME_LABEL}
-          </Button>
-        ) : null}
-        {ended ? (
-          <Button size="sm" variant="ghost" onClick={openDelete}>
-            Delete
-          </Button>
-        ) : (
-          <Button size="sm" variant="secondary" onClick={() => setConfirmStop(true)}>
-            Stop
-          </Button>
-        )}
-      </div>
+      <HeaderBar
+        sticky
+        leading={<ChatKindTile kind="run" label={PROCESS_GROUP_RUN_KIND_LABEL} />}
+        title={group.title}
+        pill={<StatusPill tone={badge.tone}>{badge.label}</StatusPill>}
+        meta={
+          <>
+            <span className="min-w-0 truncate">
+              {total} project{total === 1 ? '' : 's'} · {merged} merged
+            </span>
+            {workMs !== undefined ? (
+              <DurationChip
+                label={formatProcessDuration(workMs)}
+                title="Time every project spent working, summed"
+              />
+            ) : null}
+            {spend ? (
+              <CostChip label={spend} cost={group.totals} title="Every project, summed" />
+            ) : null}
+          </>
+        }
+        trailing={
+          <>
+            {resumeView?.canResume ? (
+              <Button size="sm" variant="primary" onClick={() => setConfirmResume(true)}>
+                {PROCESS_GROUP_RESUME_LABEL}
+              </Button>
+            ) : null}
+            {canChat ? (
+              <RunChatButton onOpen={() => void openChat()} unread={!docked && chatUnread} />
+            ) : null}
+            {ended ? null : (
+              <button
+                type="button"
+                onClick={() => setConfirmStop(true)}
+                aria-label="Stop the group run"
+                title="Stop the group run"
+                className="inline-flex size-8 items-center justify-center rounded-md border border-(--border-default) bg-(--surface-raised) hover:bg-(--surface-hover)"
+              >
+                <span
+                  aria-hidden
+                  className="size-3 rounded-[2px]"
+                  style={{ background: 'var(--status-stuck-bg)' }}
+                />
+              </button>
+            )}
+            {menu.length > 0 ? <OverflowMenu items={menu} /> : null}
+          </>
+        }
+      />
 
       {chat.error ? (
         <div className="px-3 pt-3">
@@ -247,7 +331,7 @@ export default function ProcessGroupPipeline({
             group={group}
             onOpenLegRun={onOpenLegRun}
             {...(renderModelChip ? { renderModelChip } : {})}
-            {...(onOpenChat ? { onOpenChat } : {})}
+            {...(canChat ? { onOpenChat: showChat } : {})}
           />
         </div>
       ) : null}
@@ -425,6 +509,24 @@ export default function ProcessGroupPipeline({
       ) : null}
     </div>
   )
+
+  if (!renderChat) return page
+  return (
+    <RunChatDock
+      open={!!docked || chatOpening}
+      narrow={narrow}
+      onClose={closeChat}
+      {...(chatWidth !== undefined ? { initialWidth: chatWidth } : {})}
+      onWidthChange={setChatWidth}
+      {...(docked
+        ? {
+            chat: <Fragment key={docked.version}>{renderChat(docked.context, closeChat)}</Fragment>,
+          }
+        : {})}
+    >
+      {page}
+    </RunChatDock>
+  )
 }
 
 /**
@@ -564,7 +666,7 @@ export function ProcessGroupLegCard({
 function ToneBadge({ tone, children }: { tone: ProcessStatusTone; children: string }) {
   return (
     <span
-      className="inline-flex items-center rounded-full px-2 py-px text-[10px]"
+      className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2 py-px text-[10px]"
       style={{
         background: `var(--status-${tone}-soft-bg)`,
         color: `var(--status-${tone}-soft-fg)`,

@@ -5,6 +5,7 @@ import {
   isResumeParkChoice,
   processAlreadyOnBaseSignOff,
   processNothingToMergeSignOff,
+  processAnswerPendingLine,
   processParkAnswersView,
   processVariantReport,
   requestProofChoices,
@@ -29,6 +30,7 @@ import {
 } from '../../../headless'
 import { VerdictBadge } from '../chat/signoff'
 import IntegrationChooser from './IntegrationChooser'
+import AnswerPendingLine from './AnswerPendingLine'
 import ParkAnswers from './ParkAnswers'
 import ParkNoteComposer from './ParkNoteComposer'
 import ProcessVariantReport from './ProcessVariantReport'
@@ -121,7 +123,8 @@ export function RunReportDecision({
   runThrough?: RunThroughReportView
 }) {
   const [step, setStep] = useState<DecisionStep>('idle')
-  const [busy, setBusy] = useState(false)
+  const [sending, setSending] = useState<ProcessResumeChoice | undefined>()
+  const busy = sending !== undefined
   const [selected, setSelected] = useState<string | undefined>()
   const reads = workBranch && !workBranch.shadow
   const { options, error: optionsError } = useProcessIntegrationOptions(reads ? run.id : undefined)
@@ -142,12 +145,12 @@ export function RunReportDecision({
     requestedProof?: readonly ProofKind[],
   ) => {
     if (!onChoose) return
-    setBusy(true)
+    setSending(choice)
     void onChoose(choice, note, decision, requestedProof)
       .then((ok) => {
         if (ok) setStep('idle')
       })
-      .finally(() => setBusy(false))
+      .finally(() => setSending(undefined))
   }
   const offered = (choices ?? []).filter(isResumeParkChoice).map((c) =>
     c.choice === 'approve'
@@ -202,7 +205,10 @@ export function RunReportDecision({
         />
       ) : null}
       {manager ? <ManagerLine view={manager} /> : null}
-      {canDecide && step === 'idle' ? (
+      {sending ? (
+        <AnswerPendingLine line={processAnswerPendingLine({ choice: sending }, {})} />
+      ) : null}
+      {canDecide && !sending && step === 'idle' ? (
         <ParkAnswers
           view={answers}
           busy={busy}
@@ -211,7 +217,7 @@ export function RunReportDecision({
           onOwnAnswer={() => setStep('note')}
         />
       ) : null}
-      {canDecide && step === 'note' ? (
+      {canDecide && !sending && step === 'note' ? (
         <ParkNoteComposer
           proofChoices={requestProofChoices(proofUnavailable)}
           onSend={(note, requestedProof) =>
@@ -220,7 +226,7 @@ export function RunReportDecision({
           onCancel={() => setStep('idle')}
         />
       ) : null}
-      {canDecide && step === 'integration' && workBranch ? (
+      {canDecide && !sending && step === 'integration' && workBranch ? (
         <div className="rounded-lg border border-(--status-review-soft-border) bg-(--status-review-soft-bg) p-3">
           <IntegrationChooser
             runId={run.id}

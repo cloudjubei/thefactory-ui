@@ -290,7 +290,7 @@ export const PROCESS_SCENES: Scene[] = [
     component: 'RunHead (ProcessPipeline)',
     group: 'Process',
     description:
-      'The header of every page of a process run. The chat button is on the top run and on a nested run at any depth — each opens the one chat of the whole run tree; its dot says that chat has news.',
+      'The header of every page of a process run. The chat button is on the top run and on a nested run at any depth — each opens the one chat of the whole run tree; its dot says that chat has news. A group run’s header follows the same layout on the same HeaderBar: the run tile named “Group run”, the title and status pill over a line of its projects merged, time and spend; on the right Resume when it can, the same chat button with its dot, the red Stop square while it runs, and ⋯ for copying the link and deleting an ended run.',
     states: [
       headState(
         'top-level',
@@ -360,7 +360,7 @@ export const PROCESS_SCENES: Scene[] = [
     group: 'Process',
     kind: 'screen',
     description:
-      'The run chat docked beside the run, the same sidebar a story’s chat uses: flush against the page, no strip between them, dragged at its left edge to open wider. Beside its run the chat’s header is one slim row — collapse, “Run chat”, the chat’s own model chip and maximize — since the run’s title, status and steps are already on screen. Small screens get the story chat’s sheet with the same slim header.',
+      'The run chat docked beside the run, the same sidebar a story’s chat uses: flush against the page, no strip between them, dragged at its left edge to open wider. Beside its run the chat’s header is one slim row — collapse, “Run chat”, the chat’s own model chip and maximize — since the run’s title, status and steps are already on screen. Small screens get the story chat’s sheet with the same slim header. A group run’s page docks its chat the same way — open from the start on a wide screen once the run has its chat, its Chat button and sign-off opening it there rather than on a page of its own.',
     states: [
       dockState(
         'closed',

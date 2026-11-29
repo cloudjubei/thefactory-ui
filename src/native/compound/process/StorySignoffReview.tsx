@@ -22,6 +22,7 @@ import {
   overlayPairsFor,
   processAlreadyOnBaseSignOff,
   processNothingToMergeSignOff,
+  processAnswerPendingLine,
   processParkAnswersView,
   ranReviewChecks,
   requestChangesProofPreset,
@@ -116,6 +117,7 @@ import FeatureReviewSection from './FeatureReviewSection'
 import SupersededFilings from './SupersededFilings'
 import SignoffCarriedCard from './signoff/SignoffCarriedCard'
 import IntegrationChooser from './IntegrationChooser'
+import AnswerPendingLine from './AnswerPendingLine'
 import ParkAnswers from './ParkAnswers'
 import ParkNoteComposer from './ParkNoteComposer'
 import RunNeedsYouCard, { ManagerLine } from './RunNeedsYouCard'
@@ -352,7 +354,8 @@ function StorySignoffPanel({
   const rendering = useReferenceRendering()
   const [openPairKey, setOpenPairKey] = useState<string | undefined>()
   const [step, setStep] = useState<DecisionStep>('idle')
-  const [busy, setBusy] = useState(false)
+  const [sending, setSending] = useState<ProcessResumeChoice | undefined>()
+  const busy = sending !== undefined
   const [openRows, setOpenRows] = useState<ReadonlySet<string>>(new Set())
   const [focusRow, setFocusRow] = useState<string | undefined>()
   const [chipKey, setChipKey] = useState<string | undefined>()
@@ -724,12 +727,12 @@ function StorySignoffPanel({
     requestedProof?: readonly ProofKind[],
   ) => {
     if (!onChoose) return
-    setBusy(true)
+    setSending(choice)
     void onChoose(choice, note, integration, requestedProof)
       .then((ok) => {
         if (ok) setStep('idle')
       })
-      .finally(() => setBusy(false))
+      .finally(() => setSending(undefined))
   }
 
   const offered = (choices ?? [])
@@ -993,7 +996,10 @@ function StorySignoffPanel({
 
         {manager ? <ManagerLine view={manager} /> : null}
 
-        {canDecide && step === 'idle' ? (
+        {sending ? (
+          <AnswerPendingLine line={processAnswerPendingLine({ choice: sending }, {})} />
+        ) : null}
+        {canDecide && !sending && step === 'idle' ? (
           <ParkAnswers
             view={answers}
             busy={busy}
@@ -1003,7 +1009,7 @@ function StorySignoffPanel({
           />
         ) : null}
 
-        {canDecide && step === 'note' ? (
+        {canDecide && !sending && step === 'note' ? (
           <ParkNoteComposer
             proofChoices={requestProofChoices(proofUnavailable)}
             proofPreset={proofPreset}
@@ -1014,7 +1020,7 @@ function StorySignoffPanel({
           />
         ) : null}
 
-        {canDecide && step === 'integration' && workBranch ? (
+        {canDecide && !sending && step === 'integration' && workBranch ? (
           <IntegrationChooser
             runId={storyRunId}
             workBranch={workBranch}
