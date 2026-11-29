@@ -17,11 +17,7 @@ import {
 } from '../utils/processViewCacheConstants'
 import type { ReviewEvidenceSnapshot } from '../utils/processViewCacheTypes'
 import { isProofFiling, toEvidenceTile } from '../utils/reviewEvidenceView'
-import {
-  isChatUpdateForProject,
-  isRunStateUpdate,
-  isRunUpdateForProject,
-} from '../utils/runUpdateRefresh'
+import { connectReviewEvidenceRefresh } from '../utils/reviewEvidenceRefresh'
 import type { EvidenceTile } from '../utils/reviewEvidenceViewTypes'
 import { EvidenceContentCache } from './evidenceContentCache'
 import { EvidenceImageLoader, evidenceDataUri } from './evidenceImageLoader'
@@ -92,32 +88,19 @@ const stores = new WeakMap<WsLike, LiveResourceStore<ReviewEvidenceSnapshot>>()
 /**
  * One listing per query for the whole app, kept live by one subscription: the
  * auto-review verifier files evidence in a SEPARATE run, so nothing in a
- * panel's own run stream announces it — any run state change, or a chat of
- * this project, re-reads it (folded into one read however many arrive). A
- * streamed transcript entry files nothing and is ignored.
+ * panel's own run stream announces it — the backend's word that the project's
+ * evidence changed, or a state change of its runs, re-reads it (folded into
+ * one read however many arrive). See {@link connectReviewEvidenceRefresh}.
  */
 function reviewEvidenceStoreFor(ws: WsLike): LiveResourceStore<ReviewEvidenceSnapshot> {
   const existing = stores.get(ws)
   if (existing) return existing
   const store = new LiveResourceStore<ReviewEvidenceSnapshot>({
     load: readEvidenceListing,
-    connect: (key, handle) => {
-      const { projectId } = evidenceQueryOfKey(key)
-      const offRun = ws.on('cli:run-update', (data: unknown) => {
-        if (isRunStateUpdate(data) && isRunUpdateForProject(data, projectId)) {
-          void handle.refresh()
-        }
-      })
-      const offChat = ws.on('chats:updated', (data: unknown) => {
-        if (isChatUpdateForProject(data, projectId)) void handle.refresh()
-      })
-      const offReconnect = ws.onReconnect(() => void handle.refresh())
-      return () => {
-        offRun()
-        offChat()
-        offReconnect()
-      }
-    },
+    connect: (key, handle) =>
+      connectReviewEvidenceRefresh(ws, evidenceQueryOfKey(key).projectId, () => {
+        void handle.refresh()
+      }),
     lingerMs: REVIEW_EVIDENCE_LINGER_MS,
     recall: (key) => reviewEvidenceCache.get(key),
     remember: (key, snapshot) => reviewEvidenceCache.set(key, snapshot),
@@ -292,16 +275,9 @@ function runEvidenceStoreFor(ws: WsLike): LiveResourceStore<ProcessRunEvidenceSn
     load: readRunEvidence,
     connect: (key, handle) => {
       const [projectId = ''] = key.split('|')
-      const offRun = ws.on('cli:run-update', (data: unknown) => {
-        if (isRunStateUpdate(data) && isRunUpdateForProject(data, projectId)) {
-          void handle.refresh()
-        }
+      return connectReviewEvidenceRefresh(ws, projectId, () => {
+        void handle.refresh()
       })
-      const offReconnect = ws.onReconnect(() => void handle.refresh())
-      return () => {
-        offRun()
-        offReconnect()
-      }
     },
     lingerMs: REVIEW_EVIDENCE_LINGER_MS,
   })

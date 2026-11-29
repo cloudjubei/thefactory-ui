@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Pressable, Text, View } from 'react-native'
+import { useEffect, useRef, useState } from 'react'
+import { AccessibilityInfo, findNodeHandle, Pressable, Text, View } from 'react-native'
 
 import {
   PROCESS_CHANGES_TEXT,
@@ -24,6 +24,7 @@ import {
 } from '../../../headless'
 import { nativeFontFamilies, nativeRadii, nativeSpace } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
+import { useScrollReveal } from '../ScrollRevealContext'
 import { Button } from '../../primitives/Button'
 import { Input } from '../../primitives/Input'
 import {
@@ -59,8 +60,10 @@ export type IntegrationChooserProps = {
 /**
  * How approved work lands, decided by the person: the way, then who it is made
  * as and the words it lands with (or the account a pull request is opened as
- * and what it says), with a preview of how it will read on the host. The native
- * peer of the web `IntegrationChooser`.
+ * and what it says), with a preview of how it will read on the host. It scrolls
+ * into view and takes the screen reader's focus as it opens, again as the way
+ * is picked and as its details load. The native peer of the web
+ * `IntegrationChooser`.
  */
 export default function IntegrationChooser({
   runId,
@@ -80,11 +83,27 @@ export default function IntegrationChooser({
     initialMode ?? (choices.length === 1 && !workBranch.shadow ? choices[0]!.mode : undefined)
   const [mode, setMode] = useState<ProcessIntegrationMode | undefined>(fixed)
   const { options, error } = useProcessIntegrationOptions(mode ? runId : undefined)
+  const { reveal } = useScrollReveal()
+  const rootRef = useRef<View>(null)
+  const headRef = useRef<Text>(null)
+  const loaded = options !== undefined
+
+  useEffect(() => {
+    reveal?.(rootRef.current)
+    const node = headRef.current ? findNodeHandle(headRef.current) : null
+    if (node) AccessibilityInfo.setAccessibilityFocus(node)
+  }, [reveal, mode, loaded])
 
   if (!mode) {
     return (
-      <View accessibilityLabel={head} style={{ width: '100%', gap: nativeSpace[2] }}>
-        <Text style={{ fontSize: 13, fontWeight: '600', color: theme.text.primary }}>{head}</Text>
+      <View ref={rootRef} accessibilityLabel={head} style={{ width: '100%', gap: nativeSpace[2] }}>
+        <Text
+          ref={headRef}
+          accessibilityRole="header"
+          style={{ fontSize: 13, fontWeight: '600', color: theme.text.primary }}
+        >
+          {head}
+        </Text>
         {changes ? (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', gap: 6 }}>
             <Text
@@ -146,10 +165,15 @@ export default function IntegrationChooser({
 
   return (
     <View
+      ref={rootRef}
       accessibilityLabel={PROCESS_INTEGRATION_DETAILS_HEAD[mode]}
       style={{ width: '100%', gap: nativeSpace[2] }}
     >
-      <Text style={{ fontSize: 13, fontWeight: '600', color: theme.text.primary }}>
+      <Text
+        ref={headRef}
+        accessibilityRole="header"
+        style={{ fontSize: 13, fontWeight: '600', color: theme.text.primary }}
+      >
         {PROCESS_INTEGRATION_DETAILS_HEAD[mode]}
       </Text>
       {options ? (

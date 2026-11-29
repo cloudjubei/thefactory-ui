@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import {
   PROCESS_CHANGES_TEXT,
@@ -52,7 +52,9 @@ export type IntegrationChooserProps = {
  * and whether its result is built and type-checked first (or the account a
  * pull request is opened as and what it says), with a preview of how it will
  * read on the host. A project with no git of its own
- * has one way and nothing more to decide.
+ * has one way and nothing more to decide. It comes into view whole and takes
+ * the focus as it opens, again as the way is picked and as its details load,
+ * so the next thing to decide is never off screen.
  */
 export default function IntegrationChooser({
   runId,
@@ -71,10 +73,25 @@ export default function IntegrationChooser({
     initialMode ?? (choices.length === 1 && !workBranch.shadow ? choices[0]!.mode : undefined)
   const [mode, setMode] = useState<ProcessIntegrationMode | undefined>(fixed)
   const { options, error } = useProcessIntegrationOptions(mode ? runId : undefined)
+  const rootRef = useRef<HTMLDivElement>(null)
+  const loaded = options !== undefined
+
+  useEffect(() => {
+    const root = rootRef.current
+    if (!root) return
+    root.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+    root.focus({ preventScroll: true })
+  }, [mode, loaded])
 
   if (!mode) {
     return (
-      <div role="group" aria-label={head} className="flex w-full flex-col gap-2">
+      <div
+        ref={rootRef}
+        tabIndex={-1}
+        role="group"
+        aria-label={head}
+        className="flex w-full scroll-my-4 flex-col gap-2 outline-none"
+      >
         <span className="text-[12.5px] font-semibold text-(--text-primary)">{head}</span>
         {changes ? (
           <span className="flex flex-wrap items-baseline gap-1.5 text-[12px] text-(--text-secondary)">
@@ -125,9 +142,11 @@ export default function IntegrationChooser({
 
   return (
     <div
+      ref={rootRef}
+      tabIndex={-1}
       role="group"
       aria-label={PROCESS_INTEGRATION_DETAILS_HEAD[mode]}
-      className="flex w-full flex-col gap-2"
+      className="flex w-full scroll-my-4 flex-col gap-2 outline-none"
     >
       <span className="text-[12.5px] font-semibold text-(--text-primary)">
         {PROCESS_INTEGRATION_DETAILS_HEAD[mode]}

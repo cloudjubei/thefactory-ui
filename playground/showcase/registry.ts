@@ -31,6 +31,7 @@ import { CHAT_CHANGES_DOCK_SCENES } from '../scenes/chatChangesDock'
 import { CHECK_RUN_SCENES } from '../scenes/checkRun'
 import { SUPERVISOR_QUEUE_SCENES } from '../scenes/supervisorQueue'
 import { CHECKS_UNFINISHED_SCENES } from '../scenes/checksUnfinished'
+import { SIGNOFF_ANSWER_IN_VIEW_SCENES } from '../scenes/signoffAnswerInView'
 import { COMMIT_CHECKS_SCENES } from '../scenes/commitChecks'
 import { COMMIT_RECEIPT_SCENES } from '../scenes/commitReceipt'
 import { CHAT_TICKET_SCENES } from '../scenes/chatTicketContext'
@@ -193,6 +194,7 @@ export const SCENES: readonly Scene[] = [
   ...CHAT_CHANGES_SCENES,
   ...CHAT_CHANGES_DOCK_SCENES,
   ...CHECKS_UNFINISHED_SCENES,
+  ...SIGNOFF_ANSWER_IN_VIEW_SCENES,
   ...CHECK_RUN_SCENES,
   ...SUPERVISOR_QUEUE_SCENES,
   ...COMMIT_RECEIPT_SCENES,

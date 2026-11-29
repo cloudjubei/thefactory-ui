@@ -135,13 +135,15 @@ export default function ProcessGroupRunsView({
         </div>
       </div>
     ) : (
-      <div className="h-full min-h-0 flex-1 overflow-y-auto">
+      <div className="h-full min-h-0 min-w-0 flex-1">
         <ProcessGroupPipeline
           key={selectedGroupRunId}
           groupRunId={selectedGroupRunId}
           onOpenLegRun={(runId) => setOpenLeg({ groupRunId: selectedGroupRunId, runId })}
           {...(onOpenChat ? { onOpenChat: (opened) => onOpenChat(opened.context) } : {})}
+          {...(renderChat ? { renderChat } : {})}
           {...(renderModelChip ? { renderModelChip } : {})}
+          narrow={narrow}
         />
       </div>
     )

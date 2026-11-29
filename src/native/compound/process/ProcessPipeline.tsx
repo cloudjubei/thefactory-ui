@@ -169,6 +169,7 @@ import { nativeRadii, nativeSpace } from '../../../tokens/native'
 import type { ProcessRunBranch } from '../../../headless'
 import Alert from '../../primitives/Alert'
 import ActionMenu, { type ActionMenuItem } from '../ActionMenu'
+import { ScrollRevealProvider } from '../ScrollRevealContext'
 import RichText from '../files/RichText'
 import LiveCheckWatchHeader from './LiveCheckWatchHeader'
 import AlreadyMergedOffer from './AlreadyMergedOffer'
@@ -432,6 +433,21 @@ function ProcessPipelineAt({
   const cleanup = useProcessCleanup(stack.length === 0 ? runId : undefined)
   const scrollRef = useRef<ScrollView>(null)
   const needsYouY = useRef(0)
+  const scrollReveal = useMemo(
+    () => ({
+      reveal: (target: View | null) => {
+        const scroll = scrollRef.current
+        const inner = scroll?.getInnerViewNode()
+        if (!scroll || !inner || !target) return
+        target.measureLayout(
+          inner,
+          (_x, y) => scroll.scrollTo({ y: Math.max(0, y - nativeSpace[4]), animated: true }),
+          () => undefined,
+        )
+      },
+    }),
+    [],
+  )
   const modelChip = useRunModelChip(run, setModel)
   const { settings } = useAppSettings()
   const showDiagnostics = settings.userPreferences.showRunDiagnostics === true
@@ -775,298 +791,265 @@ function ProcessPipelineAt({
 
   return (
     <RunChatDraftScope open={openDraft}>
-      <ScrollView ref={scrollRef} contentContainerStyle={{ paddingBottom: nativeSpace[5] }}>
-        <RunHead
-          run={run}
-          stopHolder={stopHolder}
-          {...(projectName ? { projectName } : {})}
-          depth={stack.length}
-          now={now}
-          onCrumb={popTo}
-          onCancel={() => setConfirmStop(true)}
-          onDelete={openDelete}
-          onSetTurnLimit={setTurnLimit}
-          {...(modelChip
-            ? {
-                model: {
-                  view: modelChip.view,
-                  ...(renderModelChip && modelChip.view.editable
-                    ? {
-                        chip: renderModelChip({
-                          ...modelChip.slot,
-                          chatContext: processRunChatContext(run),
-                          note: modelChip.view.note,
-                        }),
-                      }
-                    : {}),
-                },
-              }
-            : {})}
-          {...(managerView ? { manager: { view: managerView, onSwitch: setManager } } : {})}
-          {...(signoff && reportText && onSaveFile
-            ? {
-                onDownloadReport: () =>
-                  void onSaveFile({
-                    name: `${fileNameSlug(run.title, 'report')}.md`,
-                    dataUri: `data:text/markdown;charset=utf-8,${encodeURIComponent(reportText)}`,
-                  }),
-              }
-            : {})}
-          {...(run.groupRunId && onOpenGroupRun
-            ? { onOpenGroup: () => onOpenGroupRun(run.groupRunId!) }
-            : {})}
-          {...(chatButton ? { chat: chatButton } : {})}
-        />
-        {actionError && !signoff ? (
-          <View
-            accessibilityRole="alert"
-            style={{
-              marginHorizontal: nativeSpace[3],
-              marginTop: nativeSpace[3],
-              paddingHorizontal: nativeSpace[2],
-              paddingVertical: nativeSpace[2],
-              borderRadius: nativeRadii[2],
-              borderWidth: 1,
-              backgroundColor: status.stuck.softBg,
-              borderColor: status.stuck.softBorder,
-            }}
-          >
-            <Text style={{ fontSize: 12, color: status.stuck.softFg }}>{actionError}</Text>
-          </View>
-        ) : null}
-        {conversation?.due ? (
-          <RunConversationCard
-            view={conversation}
-            {...(canChat ? { onOpen: openConversation } : {})}
+      <ScrollRevealProvider value={scrollReveal}>
+        <ScrollView ref={scrollRef} contentContainerStyle={{ paddingBottom: nativeSpace[5] }}>
+          <RunHead
+            run={run}
+            stopHolder={stopHolder}
+            {...(projectName ? { projectName } : {})}
+            depth={stack.length}
+            now={now}
+            onCrumb={popTo}
+            onCancel={() => setConfirmStop(true)}
+            onDelete={openDelete}
+            onSetTurnLimit={setTurnLimit}
+            {...(modelChip
+              ? {
+                  model: {
+                    view: modelChip.view,
+                    ...(renderModelChip && modelChip.view.editable
+                      ? {
+                          chip: renderModelChip({
+                            ...modelChip.slot,
+                            chatContext: processRunChatContext(run),
+                            note: modelChip.view.note,
+                          }),
+                        }
+                      : {}),
+                  },
+                }
+              : {})}
+            {...(managerView ? { manager: { view: managerView, onSwitch: setManager } } : {})}
+            {...(signoff && reportText && onSaveFile
+              ? {
+                  onDownloadReport: () =>
+                    void onSaveFile({
+                      name: `${fileNameSlug(run.title, 'report')}.md`,
+                      dataUri: `data:text/markdown;charset=utf-8,${encodeURIComponent(reportText)}`,
+                    }),
+                }
+              : {})}
+            {...(run.groupRunId && onOpenGroupRun
+              ? { onOpenGroup: () => onOpenGroupRun(run.groupRunId!) }
+              : {})}
+            {...(chatButton ? { chat: chatButton } : {})}
           />
-        ) : null}
-        <WorkBranchChangesNote run={run} />
-        <DroppedChangesNote run={run} />
-        {waitView ? (
-          <View style={{ marginHorizontal: nativeSpace[3], marginTop: nativeSpace[3] }}>
-            <RunWaitCard
-              view={waitView}
-              confirmOf={(action) => processWaitConfirmView(action, run)}
-              onDecide={decideWait}
-            />
-          </View>
-        ) : null}
-        <View
-          onLayout={(e) => {
-            needsYouY.current = e.nativeEvent.layout.y
-          }}
-        >
-          {showStopCard && stopRun.park ? (
-            <RunNeedsYouCard
-              where={
-                <>
-                  {stopFeatureRef ? (
-                    <DependencyRef
-                      dependency={stopFeatureRef}
-                      projectId={run.projectId}
-                      interactive
-                    />
-                  ) : null}
-                  {stopVariant ? <ToneBadge tone={stopTone} label={stopVariant.label} /> : null}
-                  {stopStepName ? <ToneBadge tone={stopTone} label={stopStepName} /> : null}
-                </>
-              }
-              tone={stopTone}
-              {...(answering
-                ? { label: PARK_ANSWERS_COPY.answerSent }
-                : isOutsideWaitPending(stopRun.park)
-                  ? { label: PROCESS_OUTSIDE_WAIT_COPY.onHold }
-                  : {})}
-              {...(canChat ? { onAskManager: () => void openRunChat() } : {})}
+          {actionError && !signoff ? (
+            <View
+              accessibilityRole="alert"
+              style={{
+                marginHorizontal: nativeSpace[3],
+                marginTop: nativeSpace[3],
+                paddingHorizontal: nativeSpace[2],
+                paddingVertical: nativeSpace[2],
+                borderRadius: nativeRadii[2],
+                borderWidth: 1,
+                backgroundColor: status.stuck.softBg,
+                borderColor: status.stuck.softBorder,
+              }}
             >
-              <ParkBlock
-                run={stopRun}
-                root={run}
-                managerLine={undefined}
-                {...(stopManager ? { manager: stopManager } : {})}
-                embedded
-                {...(answering ? { answering } : {})}
-                answerFiles={nested.run ? nestedAnswerFiles : answerFiles}
-                {...(alreadyMerged && !nested.run ? { alreadyMerged } : {})}
-                onChoose={(choice, note, integration, requestedProof, retry, files, recovery) =>
-                  void stopActions.resume(
-                    choice,
-                    note,
-                    integration,
-                    requestedProof,
-                    retry,
-                    files,
-                    recovery,
-                  )
-                }
-                onAnswer={(choice) => stopActions.resume(choice)}
-                onAnswerGate={stopActions.answerGate}
-                onStopRun={() => setConfirmStop(true)}
-                onChangeProof={(draft) => void stopActions.changeProof(draft)}
-                onSplitFollowUp={(draft) => void stopActions.splitFollowUp(draft)}
-                onAnswerRequest={(actionId, choice) =>
-                  void stopActions.answerWaitingRequest(actionId, choice)
-                }
-                onDelegate={(note) => stopActions.delegate(note).then((d) => d !== undefined)}
-                {...(canChat && atTop && !nested.run ? { onAskAgent: askAgentAboutStep } : {})}
-                {...(onOpenChat ? { onOpenChat } : {})}
-                onDrill={drillTo}
-                {...((renderAgentRun || onOpenAgentRun) && stopState
-                  ? {
-                      onOpenTranscript: (ref: ProcessNodeRunRef) => {
-                        if (!renderAgentRun) return onOpenAgentRun?.(ref)
-                        const entryId = stopState.entries.find(
-                          (e) => e.runRef?.runId === ref.runId,
-                        )?.id
-                        openPanel({
-                          runId: stopRun.id,
-                          stepId: stopState.step.id,
-                          ...(entryId ? { entryId } : {}),
-                        })
-                      },
-                    }
-                  : {})}
-              />
-            </RunNeedsYouCard>
-          ) : managerStatus ? (
-            <RunManagerBar
-              status={managerStatus}
-              {...(stopRun.park ? { headline: stopRun.park.message } : {})}
-              {...(canChat ? { onOpenChat: () => void openRunChat() } : {})}
+              <Text style={{ fontSize: 12, color: status.stuck.softFg }}>{actionError}</Text>
+            </View>
+          ) : null}
+          {conversation?.due ? (
+            <RunConversationCard
+              view={conversation}
+              {...(canChat ? { onOpen: openConversation } : {})}
             />
           ) : null}
-        </View>
-        <ReviewRunClose run={run} />
-        {signoff ? null : <RunMergeProgress run={run} onResolve={resolveIntegrationConflict} />}
-        {stack.length === 0 ? <RunReviewMergeProgress run={run} /> : null}
-        {signoff ? null : (
-          <IntegrationResult
-            run={run}
-            {...(integrationModes ? { modes: integrationModes } : {})}
-            onRetry={retryIntegration}
-            onResolve={resolveIntegrationConflict}
-            error={actionError}
-          />
-        )}
-        {stack.length === 0 ? (
-          <RunPendingChanges run={run} onStart={startChanges} onRemove={withdrawChange} />
-        ) : null}
-        {stack.length === 0 && signoff ? <RunCarriedOutChanges run={run} /> : null}
-        {stack.length === 0 && !signoff && run.issueReview ? (
+          <WorkBranchChangesNote run={run} />
+          <DroppedChangesNote run={run} />
+          {waitView ? (
+            <View style={{ marginHorizontal: nativeSpace[3], marginTop: nativeSpace[3] }}>
+              <RunWaitCard
+                view={waitView}
+                confirmOf={(action) => processWaitConfirmView(action, run)}
+                onDecide={decideWait}
+              />
+            </View>
+          ) : null}
           <View
-            style={{
-              marginHorizontal: 12,
-              marginTop: 12,
-              paddingHorizontal: 16,
-              paddingVertical: 12,
-              borderRadius: 12,
-              borderWidth: 1,
-              borderColor: status.done.softBorder,
-              backgroundColor: status.done.softBg,
+            onLayout={(e) => {
+              needsYouY.current = e.nativeEvent.layout.y
             }}
           >
-            <RunThroughIssueReviewEntry
-              entry={runThroughIssueReviewEntry(run, 0)}
-              {...(projectName ? { projectName } : {})}
-            />
-          </View>
-        ) : null}
-        {variantLanes && shownView === 'lanes' ? (
-          <>
-            {signoff && variantReport ? (
+            {showStopCard && stopRun.park ? (
               <RunNeedsYouCard
-                tone="review"
                 where={
-                  <VerdictBadge
-                    verdict={variantReport.verdict}
-                    {...(variantReport.tally ? { tally: variantReport.tally } : {})}
-                  />
+                  <>
+                    {stopFeatureRef ? (
+                      <DependencyRef
+                        dependency={stopFeatureRef}
+                        projectId={run.projectId}
+                        interactive
+                      />
+                    ) : null}
+                    {stopVariant ? <ToneBadge tone={stopTone} label={stopVariant.label} /> : null}
+                    {stopStepName ? <ToneBadge tone={stopTone} label={stopStepName} /> : null}
+                  </>
                 }
+                tone={stopTone}
+                {...(answering
+                  ? { label: PARK_ANSWERS_COPY.answerSent }
+                  : isOutsideWaitPending(stopRun.park)
+                    ? { label: PROCESS_OUTSIDE_WAIT_COPY.onHold }
+                    : {})}
+                {...(canChat ? { onAskManager: () => void openRunChat() } : {})}
               >
-                <Text style={{ fontSize: 17, fontWeight: '600', color: theme.text.primary }}>
-                  {PROCESS_VARIANT_COPY.reportReady}
-                </Text>
-                <Button size="sm" onPress={() => setVariantView('report')}>
-                  {PROCESS_VARIANT_COPY.readReport}
-                </Button>
-              </RunNeedsYouCard>
-            ) : null}
-            <ProcessVariantLanes
-              view={variantLanes}
-              onOpen={openVariant}
-              onOpenReport={() => setVariantView('report')}
-            />
-            {stepsCard()}
-            {runDetails()}
-          </>
-        ) : variantLanes && !signoff && variantReport ? (
-          <View style={{ paddingHorizontal: nativeSpace[3], paddingTop: nativeSpace[3] }}>
-            <ProcessVariantReport
-              view={variantReport}
-              projectId={run.projectId}
-              onOpenVariant={openVariant}
-              onOpenSteps={() => setVariantView('lanes')}
-              {...(isProcessReportAccepted(run)
-                ? {
-                    top: (
-                      <Text style={{ fontSize: 13, color: theme.text.primary }}>
-                        {PROCESS_ACCEPT_REPORT_COPY.accepted}
-                      </Text>
-                    ),
+                <ParkBlock
+                  run={stopRun}
+                  root={run}
+                  managerLine={undefined}
+                  {...(stopManager ? { manager: stopManager } : {})}
+                  embedded
+                  {...(answering ? { answering } : {})}
+                  answerFiles={nested.run ? nestedAnswerFiles : answerFiles}
+                  {...(alreadyMerged && !nested.run ? { alreadyMerged } : {})}
+                  onChoose={(choice, note, integration, requestedProof, retry, files, recovery) =>
+                    void stopActions.resume(
+                      choice,
+                      note,
+                      integration,
+                      requestedProof,
+                      retry,
+                      files,
+                      recovery,
+                    )
                   }
-                : {})}
-              {...(onCopy ? { onCopy } : {})}
-              {...(onSaveFile ? { onSaveFile } : {})}
-            />
-            {runDetails(flush)}
+                  onAnswer={(choice) => stopActions.resume(choice)}
+                  onAnswerGate={stopActions.answerGate}
+                  onStopRun={() => setConfirmStop(true)}
+                  onChangeProof={(draft) => void stopActions.changeProof(draft)}
+                  onSplitFollowUp={(draft) => void stopActions.splitFollowUp(draft)}
+                  onAnswerRequest={(actionId, choice) =>
+                    void stopActions.answerWaitingRequest(actionId, choice)
+                  }
+                  onDelegate={(note) => stopActions.delegate(note).then((d) => d !== undefined)}
+                  {...(canChat && atTop && !nested.run ? { onAskAgent: askAgentAboutStep } : {})}
+                  {...(onOpenChat ? { onOpenChat } : {})}
+                  onDrill={drillTo}
+                  {...((renderAgentRun || onOpenAgentRun) && stopState
+                    ? {
+                        onOpenTranscript: (ref: ProcessNodeRunRef) => {
+                          if (!renderAgentRun) return onOpenAgentRun?.(ref)
+                          const entryId = stopState.entries.find(
+                            (e) => e.runRef?.runId === ref.runId,
+                          )?.id
+                          openPanel({
+                            runId: stopRun.id,
+                            stepId: stopState.step.id,
+                            ...(entryId ? { entryId } : {}),
+                          })
+                        },
+                      }
+                    : {})}
+                />
+              </RunNeedsYouCard>
+            ) : managerStatus ? (
+              <RunManagerBar
+                status={managerStatus}
+                {...(stopRun.park ? { headline: stopRun.park.message } : {})}
+                {...(canChat ? { onOpenChat: () => void openRunChat() } : {})}
+              />
+            ) : null}
           </View>
-        ) : signoff && !run.storyId ? (
-          <View style={{ paddingHorizontal: nativeSpace[3], paddingTop: nativeSpace[3] }}>
-            <RunReportReview
+          <ReviewRunClose run={run} />
+          {signoff ? null : <RunMergeProgress run={run} onResolve={resolveIntegrationConflict} />}
+          {stack.length === 0 ? <RunReviewMergeProgress run={run} /> : null}
+          {signoff ? null : (
+            <IntegrationResult
               run={run}
-              now={now}
-              choices={processRunParkChoices(run)}
-              {...(stopManager ? { manager: stopManager } : {})}
-              {...(canChat ? { onAskManager: () => void openRunChat() } : {})}
-              {...(run.workBranch && isIntegratingApproval(run, 'approve')
-                ? { workBranch: run.workBranch }
-                : {})}
-              {...(integrationModes ? { integrationModes } : {})}
-              {...(run.proofUnavailable ? { proofUnavailable: run.proofUnavailable } : {})}
-              integration={
-                <>
-                  <SignoffPublication run={run} />
-                  <IntegrationResult
-                    run={run}
-                    embedded
-                    {...(integrationModes ? { modes: integrationModes } : {})}
-                    onRetry={retryIntegration}
-                    onResolve={resolveIntegrationConflict}
-                  />
-                </>
-              }
-              steps={stepsCard(flush)}
-              details={signoffDetails(flush, signoffCarriedView([run]))}
-              onChoose={choose}
+              {...(integrationModes ? { modes: integrationModes } : {})}
+              onRetry={retryIntegration}
+              onResolve={resolveIntegrationConflict}
               error={actionError}
-              onOpenVariant={openVariant}
-              {...(variantLanes ? { onOpenSteps: () => setVariantView('lanes') } : {})}
-              onReportText={setReportText}
-              {...(onCopy ? { onCopy } : {})}
-              {...(onSaveFile ? { onSaveFile } : {})}
             />
-          </View>
-        ) : signoff && run.storyId ? (
-          <View style={{ paddingHorizontal: nativeSpace[3], paddingTop: nativeSpace[3] }}>
-            <NeedsYouScope value={needsYouActions}>
-              <StorySignoffReview
+          )}
+          {stack.length === 0 ? (
+            <RunPendingChanges run={run} onStart={startChanges} onRemove={withdrawChange} />
+          ) : null}
+          {stack.length === 0 && signoff ? <RunCarriedOutChanges run={run} /> : null}
+          {stack.length === 0 && !signoff && run.issueReview ? (
+            <View
+              style={{
+                marginHorizontal: 12,
+                marginTop: 12,
+                paddingHorizontal: 16,
+                paddingVertical: 12,
+                borderRadius: 12,
+                borderWidth: 1,
+                borderColor: status.done.softBorder,
+                backgroundColor: status.done.softBg,
+              }}
+            >
+              <RunThroughIssueReviewEntry
+                entry={runThroughIssueReviewEntry(run, 0)}
+                {...(projectName ? { projectName } : {})}
+              />
+            </View>
+          ) : null}
+          {variantLanes && shownView === 'lanes' ? (
+            <>
+              {signoff && variantReport ? (
+                <RunNeedsYouCard
+                  tone="review"
+                  where={
+                    <VerdictBadge
+                      verdict={variantReport.verdict}
+                      {...(variantReport.tally ? { tally: variantReport.tally } : {})}
+                    />
+                  }
+                >
+                  <Text style={{ fontSize: 17, fontWeight: '600', color: theme.text.primary }}>
+                    {PROCESS_VARIANT_COPY.reportReady}
+                  </Text>
+                  <Button size="sm" onPress={() => setVariantView('report')}>
+                    {PROCESS_VARIANT_COPY.readReport}
+                  </Button>
+                </RunNeedsYouCard>
+              ) : null}
+              <ProcessVariantLanes
+                view={variantLanes}
+                onOpen={openVariant}
+                onOpenReport={() => setVariantView('report')}
+              />
+              {stepsCard()}
+              {runDetails()}
+            </>
+          ) : variantLanes && !signoff && variantReport ? (
+            <View style={{ paddingHorizontal: nativeSpace[3], paddingTop: nativeSpace[3] }}>
+              <ProcessVariantReport
+                view={variantReport}
                 projectId={run.projectId}
-                storyId={run.storyId}
-                storyRunId={run.id}
-                {...(run.featureSplits ? { featureSplits: run.featureSplits } : {})}
+                onOpenVariant={openVariant}
+                onOpenSteps={() => setVariantView('lanes')}
+                {...(isProcessReportAccepted(run)
+                  ? {
+                      top: (
+                        <Text style={{ fontSize: 13, color: theme.text.primary }}>
+                          {PROCESS_ACCEPT_REPORT_COPY.accepted}
+                        </Text>
+                      ),
+                    }
+                  : {})}
+                {...(onCopy ? { onCopy } : {})}
+                {...(onSaveFile ? { onSaveFile } : {})}
+              />
+              {runDetails(flush)}
+            </View>
+          ) : signoff && !run.storyId ? (
+            <View style={{ paddingHorizontal: nativeSpace[3], paddingTop: nativeSpace[3] }}>
+              <RunReportReview
+                run={run}
+                now={now}
                 choices={processRunParkChoices(run)}
                 {...(stopManager ? { manager: stopManager } : {})}
                 {...(canChat ? { onAskManager: () => void openRunChat() } : {})}
+                {...(run.workBranch && isIntegratingApproval(run, 'approve')
+                  ? { workBranch: run.workBranch }
+                  : {})}
+                {...(integrationModes ? { integrationModes } : {})}
+                {...(run.proofUnavailable ? { proofUnavailable: run.proofUnavailable } : {})}
                 integration={
                   <>
                     <SignoffPublication run={run} />
@@ -1080,158 +1063,193 @@ function ProcessPipelineAt({
                   </>
                 }
                 steps={stepsCard(flush)}
-                details={signoffDetails(flush)}
-                droppedAccepted={processDroppedChangeRows(run)}
-                {...(run.proofUnavailable ? { proofUnavailable: run.proofUnavailable } : {})}
-                {...(run.changeUiPaths ? { changeUiPaths: run.changeUiPaths } : {})}
-                {...(run.changeScreensDecision
-                  ? { changeScreensDecision: run.changeScreensDecision }
-                  : {})}
-                {...(run.workBranch && isIntegratingApproval(run, 'approve')
-                  ? { workBranch: run.workBranch }
-                  : {})}
-                {...(integrationModes ? { integrationModes } : {})}
+                details={signoffDetails(flush, signoffCarriedView([run]))}
                 onChoose={choose}
                 error={actionError}
-                {...(mergeHold
-                  ? {
-                      mergeHold: {
-                        ...mergeHold,
-                        ...(onOpenGroupRun
-                          ? { onOpenGroup: () => onOpenGroupRun(run.groupRunId!) }
-                          : {}),
-                      },
-                    }
-                  : {})}
+                onOpenVariant={openVariant}
+                {...(variantLanes ? { onOpenSteps: () => setVariantView('lanes') } : {})}
                 onReportText={setReportText}
-                onOpenStep={openPanel}
-                {...(onSaveFile ? { onSaveFile } : {})}
-                {...(pickAnswerFiles ? { pickLoomVideo: pickAnswerFiles } : {})}
-                extraChips={groupSignOff.outputs.map((chip) => ({
-                  key: chip.key,
-                  row: chip.row,
-                  content: (
-                    <SignOffOutputPanel
-                      view={chip.panel}
-                      actions={groupSignOff.outputActions}
-                      {...(onCopy ? { onCopy } : {})}
-                    />
-                  ),
-                }))}
-              />
-            </NeedsYouScope>
-          </View>
-        ) : (
-          <>
-            {variantSection ? (
-              <ProcessVariantPage
-                section={variantSection}
-                projectId={run.projectId}
+                {...(onCopy ? { onCopy } : {})}
                 {...(onSaveFile ? { onSaveFile } : {})}
               />
-            ) : null}
-            {stepsCard()}
-            {runDetails()}
-          </>
-        )}
-
-        <RunDiagnosticsView runId={currentId} enabled={showDiagnostics} />
-
-        <RunEnding run={run} onSendBack={sendBack} onRevive={revive} />
-        {stack.length === 0 ? <RunClosurePanel run={run} /> : null}
-        {stack.length === 0 ? <RunNamedLandingPanel run={run} /> : null}
-
-        {confirmStop ? (
-          <Modal
-            isOpen
-            onClose={() => setConfirmStop(false)}
-            title={PROCESS_STOP_CONFIRM_COPY.title}
-          >
-            <View style={{ gap: nativeSpace[3] }}>
-              <Text style={{ fontSize: 13, color: theme.text.secondary }}>
-                {PROCESS_STOP_CONFIRM_COPY.body}
-              </Text>
-              <View
-                style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: nativeSpace[2] }}
-              >
-                <Button size="sm" variant="ghost" onPress={() => setConfirmStop(false)}>
-                  {PROCESS_STOP_CONFIRM_COPY.cancel}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="danger"
-                  onPress={() => {
-                    setConfirmStop(false)
-                    void cancel()
-                  }}
-                >
-                  {PROCESS_STOP_CONFIRM_COPY.confirm}
-                </Button>
-              </View>
             </View>
-          </Modal>
-        ) : null}
+          ) : signoff && run.storyId ? (
+            <View style={{ paddingHorizontal: nativeSpace[3], paddingTop: nativeSpace[3] }}>
+              <NeedsYouScope value={needsYouActions}>
+                <StorySignoffReview
+                  projectId={run.projectId}
+                  storyId={run.storyId}
+                  storyRunId={run.id}
+                  {...(run.featureSplits ? { featureSplits: run.featureSplits } : {})}
+                  choices={processRunParkChoices(run)}
+                  {...(stopManager ? { manager: stopManager } : {})}
+                  {...(canChat ? { onAskManager: () => void openRunChat() } : {})}
+                  integration={
+                    <>
+                      <SignoffPublication run={run} />
+                      <IntegrationResult
+                        run={run}
+                        embedded
+                        {...(integrationModes ? { modes: integrationModes } : {})}
+                        onRetry={retryIntegration}
+                        onResolve={resolveIntegrationConflict}
+                      />
+                    </>
+                  }
+                  steps={stepsCard(flush)}
+                  details={signoffDetails(flush)}
+                  droppedAccepted={processDroppedChangeRows(run)}
+                  {...(run.proofUnavailable ? { proofUnavailable: run.proofUnavailable } : {})}
+                  {...(run.changeUiPaths ? { changeUiPaths: run.changeUiPaths } : {})}
+                  {...(run.changeScreensDecision
+                    ? { changeScreensDecision: run.changeScreensDecision }
+                    : {})}
+                  {...(run.workBranch && isIntegratingApproval(run, 'approve')
+                    ? { workBranch: run.workBranch }
+                    : {})}
+                  {...(integrationModes ? { integrationModes } : {})}
+                  onChoose={choose}
+                  error={actionError}
+                  {...(mergeHold
+                    ? {
+                        mergeHold: {
+                          ...mergeHold,
+                          ...(onOpenGroupRun
+                            ? { onOpenGroup: () => onOpenGroupRun(run.groupRunId!) }
+                            : {}),
+                        },
+                      }
+                    : {})}
+                  onReportText={setReportText}
+                  onOpenStep={openPanel}
+                  {...(onSaveFile ? { onSaveFile } : {})}
+                  {...(pickAnswerFiles ? { pickLoomVideo: pickAnswerFiles } : {})}
+                  extraChips={groupSignOff.outputs.map((chip) => ({
+                    key: chip.key,
+                    row: chip.row,
+                    content: (
+                      <SignOffOutputPanel
+                        view={chip.panel}
+                        actions={groupSignOff.outputActions}
+                        {...(onCopy ? { onCopy } : {})}
+                      />
+                    ),
+                  }))}
+                />
+              </NeedsYouScope>
+            </View>
+          ) : (
+            <>
+              {variantSection ? (
+                <ProcessVariantPage
+                  section={variantSection}
+                  projectId={run.projectId}
+                  {...(onSaveFile ? { onSaveFile } : {})}
+                />
+              ) : null}
+              {stepsCard()}
+              {runDetails()}
+            </>
+          )}
 
-        {confirmDelete ? (
-          <Modal isOpen onClose={() => setConfirmDelete(false)} title="Delete this process run?">
-            <View style={{ gap: nativeSpace[3] }}>
-              <Text style={{ fontSize: 13, color: theme.text.secondary }}>
-                This removes the run and everything it produced — every step’s agent-run chat and
-                its record. This cannot be undone.
-              </Text>
-              {shadowWork ? null : branches.length > 0 ? (
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'flex-start',
-                    gap: nativeSpace[2],
-                    borderRadius: nativeRadii[2],
-                    borderWidth: 1,
-                    borderColor: theme.border.subtle,
-                    backgroundColor: theme.surface.muted,
-                    padding: nativeSpace[3],
-                  }}
-                >
-                  <Switch value={alsoBranches} onValueChange={setAlsoBranches} />
-                  <View style={{ flex: 1 }}>
-                    <Text style={{ fontSize: 13, fontWeight: '600', color: theme.text.primary }}>
-                      {`Also delete ${branches.length} git branch${branches.length === 1 ? '' : 'es'}`}
-                    </Text>
-                    {branches.map((b) => (
-                      <Text
-                        key={`${b.projectId}:${b.branch}`}
-                        numberOfLines={1}
-                        style={{ fontSize: 11, color: theme.text.muted }}
-                      >
-                        {b.branch}
-                      </Text>
-                    ))}
-                  </View>
-                </View>
-              ) : (
-                <Text style={{ fontSize: 12, color: theme.text.muted }}>
-                  No review branches were found for this run.
+          <RunDiagnosticsView runId={currentId} enabled={showDiagnostics} />
+
+          <RunEnding run={run} onSendBack={sendBack} onRevive={revive} />
+          {stack.length === 0 ? <RunClosurePanel run={run} /> : null}
+          {stack.length === 0 ? <RunNamedLandingPanel run={run} /> : null}
+
+          {confirmStop ? (
+            <Modal
+              isOpen
+              onClose={() => setConfirmStop(false)}
+              title={PROCESS_STOP_CONFIRM_COPY.title}
+            >
+              <View style={{ gap: nativeSpace[3] }}>
+                <Text style={{ fontSize: 13, color: theme.text.secondary }}>
+                  {PROCESS_STOP_CONFIRM_COPY.body}
                 </Text>
-              )}
-              <View
-                style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: nativeSpace[2] }}
-              >
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onPress={() => setConfirmDelete(false)}
-                  disabled={deleting}
+                <View
+                  style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: nativeSpace[2] }}
                 >
-                  Cancel
-                </Button>
-                <Button size="sm" variant="danger" onPress={runDelete} disabled={deleting}>
-                  {deleting ? 'Deleting…' : 'Delete run'}
-                </Button>
+                  <Button size="sm" variant="ghost" onPress={() => setConfirmStop(false)}>
+                    {PROCESS_STOP_CONFIRM_COPY.cancel}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="danger"
+                    onPress={() => {
+                      setConfirmStop(false)
+                      void cancel()
+                    }}
+                  >
+                    {PROCESS_STOP_CONFIRM_COPY.confirm}
+                  </Button>
+                </View>
               </View>
-            </View>
-          </Modal>
-        ) : null}
-      </ScrollView>
+            </Modal>
+          ) : null}
+
+          {confirmDelete ? (
+            <Modal isOpen onClose={() => setConfirmDelete(false)} title="Delete this process run?">
+              <View style={{ gap: nativeSpace[3] }}>
+                <Text style={{ fontSize: 13, color: theme.text.secondary }}>
+                  This removes the run and everything it produced — every step’s agent-run chat and
+                  its record. This cannot be undone.
+                </Text>
+                {shadowWork ? null : branches.length > 0 ? (
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'flex-start',
+                      gap: nativeSpace[2],
+                      borderRadius: nativeRadii[2],
+                      borderWidth: 1,
+                      borderColor: theme.border.subtle,
+                      backgroundColor: theme.surface.muted,
+                      padding: nativeSpace[3],
+                    }}
+                  >
+                    <Switch value={alsoBranches} onValueChange={setAlsoBranches} />
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ fontSize: 13, fontWeight: '600', color: theme.text.primary }}>
+                        {`Also delete ${branches.length} git branch${branches.length === 1 ? '' : 'es'}`}
+                      </Text>
+                      {branches.map((b) => (
+                        <Text
+                          key={`${b.projectId}:${b.branch}`}
+                          numberOfLines={1}
+                          style={{ fontSize: 11, color: theme.text.muted }}
+                        >
+                          {b.branch}
+                        </Text>
+                      ))}
+                    </View>
+                  </View>
+                ) : (
+                  <Text style={{ fontSize: 12, color: theme.text.muted }}>
+                    No review branches were found for this run.
+                  </Text>
+                )}
+                <View
+                  style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: nativeSpace[2] }}
+                >
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onPress={() => setConfirmDelete(false)}
+                    disabled={deleting}
+                  >
+                    Cancel
+                  </Button>
+                  <Button size="sm" variant="danger" onPress={runDelete} disabled={deleting}>
+                    {deleting ? 'Deleting…' : 'Delete run'}
+                  </Button>
+                </View>
+              </View>
+            </Modal>
+          ) : null}
+        </ScrollView>
+      </ScrollRevealProvider>
     </RunChatDraftScope>
   )
 }

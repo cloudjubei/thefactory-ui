@@ -85,3 +85,6 @@ export const PROCESS_GROUP_RESUME_AGENT = 'the group run’s agent'
 /** What marking a leg of an ended group run as landed leads to for the legs that need it. */
 export const PROCESS_GROUP_LANDED_RESUME_NEXT = (names: string): string =>
   `The group run has ended — resume it to start ${names}.`
+
+/** What a group run's header tile is named, beside a project run's "Process run". */
+export const PROCESS_GROUP_RUN_KIND_LABEL = 'Group run'

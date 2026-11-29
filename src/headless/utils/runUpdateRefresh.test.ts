@@ -1,10 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import {
-  createCoalescedRefresh,
-  isChatUpdateForProject,
-  isRunStateUpdate,
-  isRunUpdateForProject,
-} from './runUpdateRefresh'
+import { createCoalescedRefresh, isRunStateUpdate, isRunUpdateForProject } from './runUpdateRefresh'
 
 describe('isRunStateUpdate', () => {
   it('ignores a streamed transcript entry — it never changes a run’s status, review or evidence', () => {
@@ -15,44 +10,6 @@ describe('isRunStateUpdate', () => {
     for (const type of ['started', 'statusChanged', 'finished', 'reviewUpdated', 'actionDecided'])
       expect(isRunStateUpdate({ runId: 'r', type }), type).toBe(true)
     expect(isRunStateUpdate(undefined)).toBe(true)
-  })
-})
-
-describe('isChatUpdateForProject', () => {
-  it('passes over a chat of another project, whatever kind of chat it is', () => {
-    for (const context of [
-      { type: 'PROJECT', projectId: 'other' },
-      { type: 'STORY', projectId: 'other', storyId: 's' },
-      { type: 'AGENT_RUN_FEATURE', projectId: 'other', storyId: 's', featureId: 'f' },
-    ]) {
-      expect(isChatUpdateForProject({ action: 'messages_added', context }, 'mine')).toBe(false)
-    }
-    expect(
-      isChatUpdateForProject({ action: 'data_location_changed', projectId: 'other' }, 'mine'),
-    ).toBe(false)
-  })
-
-  it('reacts to a chat of this project', () => {
-    expect(
-      isChatUpdateForProject(
-        { action: 'created', context: { type: 'PROJECT', projectId: 'mine' } },
-        'mine',
-      ),
-    ).toBe(true)
-    expect(
-      isChatUpdateForProject({ action: 'data_location_changed', projectId: 'mine' }, 'mine'),
-    ).toBe(true)
-  })
-
-  it('reacts to a chat that names no project, and to an update of unknown shape', () => {
-    expect(
-      isChatUpdateForProject(
-        { action: 'created', context: { type: 'GROUP', groupId: 'g' } },
-        'mine',
-      ),
-    ).toBe(true)
-    expect(isChatUpdateForProject(undefined, 'mine')).toBe(true)
-    expect(isChatUpdateForProject({ action: 'updated' }, 'mine')).toBe(true)
   })
 })
 
