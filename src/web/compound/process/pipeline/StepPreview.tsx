@@ -23,6 +23,7 @@ import type { ProcessStepState } from 'thefactory-tools/types'
 import { IconExternalLink } from '../../../icons'
 import ProcessCheckList from '../ProcessCheckList'
 import { PROCESS_TONE_BADGE, REVIEW_TONE_BADGE, REVIEW_TONE_TEXT } from '../signoff/tones'
+import ProcessGroupRunChip from '../ProcessGroupRunChip'
 import SignoffRecord from './SignoffRecord'
 import type { StepPanelTarget } from './StepSidePanel'
 
@@ -35,6 +36,8 @@ export type StepPreviewProps = {
   onOpen: (target: StepPanelTarget) => void
   /** Open a feature's own pipeline in place — its full page. */
   onDrill: (childRunId: string) => void
+  /** Open the group run a group's step runs its legs as. */
+  onOpenGroupRun?: (groupRunId: string) => void
 }
 
 /** A card that previews what a step produced; the whole card opens its full view in the side panel. */
@@ -72,6 +75,7 @@ export default function StepPreview({
   stopHolder,
   onOpen,
   onDrill,
+  onOpenGroupRun,
 }: StepPreviewProps) {
   const target = (entryId?: string): StepPanelTarget => ({
     runId: run.id,
@@ -92,6 +96,9 @@ export default function StepPreview({
         onDrill={onDrill}
       />
     )
+  }
+  if (kind === 'legs' && state.latest?.legsGroupRunId && onOpenGroupRun) {
+    return <ProcessGroupRunChip groupRunId={state.latest.legsGroupRunId} onOpen={onOpenGroupRun} />
   }
   if (kind === 'signoff') return <SignoffRecord run={run} state={state} onOpen={onOpen} />
   if (kind === 'checks') {

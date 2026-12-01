@@ -1,13 +1,14 @@
-import type { ProcessGroupRun, ProcessRun } from 'thefactory-tools/types'
+import type { ProcessGroupRun, ProcessRun, WorkScope } from 'thefactory-tools/types'
 import type { ProcessStatusTone } from './processView'
 
 /** What a run working a ticket is: its review, its group story's group run, or a part story's own run. */
 export type TicketRunKind = 'review' | 'group' | 'story'
 
-/** What opening a ticket's run opens: a project's run, or a group story's group run. */
+/** What opening a ticket's run opens: a run — its group's or its project's — a group story's group run, or the ticket's review chat. */
 export type TicketRunOpen =
-  | { kind: 'run'; projectId: string; runId: string }
+  | { kind: 'run'; scope: WorkScope; runId: string }
   | { kind: 'group-run'; groupRunId: string; groupStoryId: string }
+  | { kind: 'review-chat'; ticketKey: string }
 
 /** The run working a ticket, as its row and its page say it. */
 export interface TicketRunState {

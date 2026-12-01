@@ -1,3 +1,4 @@
+import type { ProcessRun } from 'thefactory-tools/types'
 import type { ExternalRef } from '../api'
 import { reviewOfferRowView } from './colleagueReviewSource'
 import { reviewStartLabel } from './colleagueReviewStart'
@@ -5,12 +6,14 @@ import {
   CHAT_TICKET_METADATA_KEY,
   GROUP_TICKETS_TEXT,
   JIRA_TICKET_PROVIDER,
+  REVIEWED_VERDICT_WORDS,
   TICKET_CHIP_TEXT,
 } from './groupTicketConstants'
 import type {
   GroupRunStartedWords,
   GroupTicket,
   GroupTicketReviewNews,
+  GroupTicketReviewStage,
   GroupTicketRow,
   GroupTicketRowGroup,
   GroupTicketSection,
@@ -35,9 +38,11 @@ import { reviewReplyLine } from './reviewReply'
 import { REVIEW_REPLY_TEXT } from './reviewReplyConstants'
 import type { ReviewCommitsView } from './reviewCommitsTypes'
 import type { ReviewMergeJob } from './colleagueReviewMergeTypes'
+import { isProcessRunCurrent } from './processRunCurrent'
+import { REVIEW_VERDICT_VIEW } from './colleagueReviewCardConstants'
 import { ticketRunState } from './ticketRunState'
-import { NO_TICKET_RUNS } from './ticketRunStateConstants'
-import type { TicketRunIndex } from './ticketRunStateTypes'
+import { NO_TICKET_RUNS, TICKET_RUN_TEXT } from './ticketRunStateConstants'
+import type { TicketRunIndex, TicketRunState } from './ticketRunStateTypes'
 import { ticketStatusTone } from './ticketStatus'
 import { timeAgo } from './time'
 
@@ -155,6 +160,55 @@ function reviewNewsOf(
   return commits && commits.tone !== 'quiet' ? { commits, line: commits.label } : undefined
 }
 
+/**
+ * Where a ticket's review stands, in either mode: `reviewing` while its review
+ * chat is open, a review run of its (`reviews`) is current, or its latest
+ * recorded round asked for changes and the review is open; `reviewed` once
+ * that round approved and no update came after it; `undefined`, still to
+ * review. Pure.
+ */
+export function ticketReviewStage(
+  ticket: Pick<GroupTicket, 'reviewOpen' | 'reviewRound' | 'reviewOffer'>,
+  reviews: readonly ProcessRun[] = [],
+): GroupTicketReviewStage | undefined {
+  const round = ticket.reviewRound
+  if (ticket.reviewOpen || reviews.some(isProcessRunCurrent)) return 'reviewing'
+  if (!round) return undefined
+  if (round.verdict === 'changes-requested') return round.closed ? undefined : 'reviewing'
+  const offer = ticket.reviewOffer
+  return offer && Date.parse(offer.postedAt) > Date.parse(round.recordedAt) ? undefined : 'reviewed'
+}
+
+/** A reviewed ticket's round as its run line says it, opening its newest review run, else its review chat. */
+function reviewedRunState(
+  key: string,
+  round: NonNullable<GroupTicket['reviewRound']>,
+  reviews: readonly ProcessRun[] | undefined,
+  now: number,
+): TicketRunState | undefined {
+  if (round.verdict === 'changes-requested') return undefined
+  const name = GROUP_TICKETS_TEXT.review
+  const state = GROUP_TICKETS_TEXT.reviewedRound(
+    round.n,
+    REVIEWED_VERDICT_WORDS[round.verdict],
+    round.merged,
+  )
+  const run = reviews?.[0]
+  return {
+    kind: 'review',
+    name,
+    state,
+    label: TICKET_RUN_TEXT.line(name, state),
+    hint: GROUP_TICKETS_TEXT.reviewedHint(state, timeAgo(now, Date.parse(round.recordedAt))),
+    tone: REVIEW_VERDICT_VIEW[round.verdict].tone,
+    asks: false,
+    live: false,
+    open: run
+      ? { kind: 'run', scope: run.scope, runId: run.id }
+      : { kind: 'review-chat', ticketKey: key },
+  }
+}
+
 /** The runs a list reads its rows' runs from, and the merges of the tickets whose review run works. */
 interface RowRuns {
   index: TicketRunIndex
@@ -174,7 +228,13 @@ function ticketRow(
   const actions = groupTicketRowActions(ticket, tab)
   const { starting } = state
   const news = reviewNewsOf(ticket, commits, now)
-  const run = ticketRunState(ticket, runs.index, now, runs.merges)
+  const reviews = runs.index.reviews.get(key.toUpperCase())
+  const stage = ticketReviewStage(ticket, reviews)
+  const run =
+    ticketRunState(ticket, runs.index, now, runs.merges) ??
+    (stage === 'reviewed' && ticket.reviewRound
+      ? reviewedRunState(key, ticket.reviewRound, reviews, now)
+      : undefined)
   return {
     key,
     summary,
@@ -192,6 +252,7 @@ function ticketRow(
     ...(starting?.key === key ? { starting: starting.action } : {}),
     hint: GROUP_TICKET_TAB_ROW_TEXT.openTicket(key),
     ...(news ? { reviewNews: news } : {}),
+    ...(stage ? { reviewStage: stage } : {}),
     ...(run ? { run } : {}),
   }
 }
@@ -208,9 +269,10 @@ function oneGroup(rows: GroupTicketRow[]): GroupTicketRowGroup[] {
 }
 
 /**
- * Everyone else's rows, split once some are under review: those first, the
- * ones with a reply waiting on top, newest reply first, then the rest. One
- * list, as before, while none is.
+ * Everyone else's rows, split once some are reviewing or reviewed: the ones
+ * reviewing first, those with a reply waiting on top, newest reply first, then
+ * the ones to review, then the reviewed ones. One list, as before, while none
+ * is reviewing or reviewed.
  */
 function othersGroups(
   rows: GroupTicketRow[],
@@ -221,21 +283,22 @@ function othersGroups(
     const offer = waitingReply(ticket)
     if (offer && ticket.reviewOpen) replied.set(ticket.key, Date.parse(offer.postedAt))
   }
-  const reviewing = rows.filter((r) => r.reviewOpen)
-  if (reviewing.length === 0) return oneGroup(rows)
-  const toReview = rows.filter((r) => !r.reviewOpen)
+  const reviewing = rows.filter((r) => r.reviewStage === 'reviewing')
+  const reviewed = rows.filter((r) => r.reviewStage === 'reviewed')
+  if (reviewing.length === 0 && reviewed.length === 0) return oneGroup(rows)
+  const toReview = rows.filter((r) => !r.reviewStage)
   const sorted = [
     ...reviewing
       .filter((r) => replied.has(r.key))
       .sort((a, b) => replied.get(b.key)! - replied.get(a.key)!),
     ...reviewing.filter((r) => !replied.has(r.key)),
   ]
-  return [
+  const groups: GroupTicketRowGroup[] = [
     { id: 'reviewing', heading: GROUP_TICKETS_TEXT.reviewing, rows: sorted },
-    ...(toReview.length > 0
-      ? [{ id: 'to-review' as const, heading: GROUP_TICKETS_TEXT.toReview, rows: toReview }]
-      : []),
+    { id: 'to-review', heading: GROUP_TICKETS_TEXT.toReview, rows: toReview },
+    { id: 'reviewed', heading: GROUP_TICKETS_TEXT.reviewed, rows: reviewed },
   ]
+  return groups.filter((group) => group.rows.length > 0)
 }
 
 function listLine(rows: readonly GroupTicketRow[]): string {

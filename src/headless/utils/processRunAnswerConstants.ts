@@ -32,6 +32,7 @@ export const PROCESS_ANSWER_PENDING_LINES: Partial<Record<ProcessResumeChoice, s
   reject: 'Rejecting…',
   'request-changes': 'Sending it back…',
   'send-to-developer': 'Sending it to the developer…',
+  'send-to-code-review': 'Sending it to code review…',
   'resolve-base-conflict': 'Sending the conflict to a developer…',
   'more-info': 'Sending your answer…',
   resolved: 'Sending your answer…',
@@ -50,3 +51,9 @@ export const PROCESS_ANSWER_PENDING_BASE_UNNAMED = 'the base'
 
 /** What the card says for an answer with no words of its own. */
 export const PROCESS_ANSWER_PENDING_FALLBACK = 'Carrying on…'
+
+/** The answer of a person who finished the stopped step themselves, as the answer on its way names it. */
+export const PROCESS_FINISH_BY_HAND = 'finish-by-hand'
+
+/** What the stop's card says while a step finished by hand is sent. */
+export const PROCESS_ANSWER_PENDING_BY_HAND = 'Moving on…'

@@ -220,6 +220,7 @@ export function groupSignOffScreen(
       (row) => data.repos.find((r) => r.legId === row.legId)?.status === 'at-sign-off',
     ),
     canRetry: data.canRetry,
+    canBringInPushed: data.canBringInPushed === true,
     attachments: data.attachments.map((a) => attachmentRow(a, state, nameOf)),
     loomLeft: data.walkthrough.filter((item) => !item.result).length,
     unsaved: [...new Set(unsaved)],

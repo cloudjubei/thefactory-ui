@@ -39,9 +39,12 @@ export function StatusChip({
   awaitingDecision = false,
   slowLabel,
   alreadyHandled = false,
+  label,
 }: {
   resultType?: ToolResultType
   timeLabel?: string
+  /** What the row's own state says in place of the chip it would show — a background job's end. */
+  label?: string
   /** The call waits on the user's decision elsewhere: say so rather than spin. */
   awaitingDecision?: boolean
   /** A running call that has run a while: where it waits, and for how long. */
@@ -57,6 +60,7 @@ export function StatusChip({
       </span>
     )
   }
+  if (label) return <span className={chip}>{label}</span>
   if (awaitingDecision && (resultType === 'running' || resultType === 'pending')) {
     return (
       <span className="inline-flex items-center text-[11px] font-medium text-teal-700 dark:text-teal-300 bg-teal-500/15 rounded-full px-2 py-0.5 shrink-0">

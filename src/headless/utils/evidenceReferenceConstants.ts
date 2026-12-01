@@ -37,6 +37,7 @@ export const EVIDENCE_KIND_CAPTION: Record<ReviewEvidenceKind, string> = {
   log: 'Log',
   file: 'File',
   trace: 'Trace',
+  'try-it': 'Page to try',
 }
 
 /** An issue's severity as a pill's tone — the run-through tab's colours. */

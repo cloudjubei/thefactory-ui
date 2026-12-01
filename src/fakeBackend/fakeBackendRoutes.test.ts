@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs'
+import { FAKE_GROUPS } from './fixtures/projects'
 import { describe, expect, it } from 'vitest'
+import { FAKE_BACKEND_HAND_WRITTEN_ROUTES } from './fakeBackendConstants'
 import { fakeBackendRoutes } from './fakeBackendRoutes'
 import { answerFakeRequest, matchFakeRoute } from './fakeBackendUtils'
 import { FAKE_CHATS } from './fixtures/chats'
@@ -10,6 +12,11 @@ import {
   FAKE_PROJECT_ID,
 } from './fixtures/projects'
 import { FAKE_RUN_THROUGH_RUN_ID } from './fixtures/runThroughRun'
+import {
+  FAKE_GROUP_LAUNCH_VALUES,
+  FAKE_GROUP_LEGS_RUN_ID,
+  FAKE_GROUP_PROCESS_RUN_ID,
+} from './fixtures/groupProcessLaunch'
 import { STORY } from './fixtures/stories'
 import { FAKE_VARIANT_RUN_ID } from './fixtures/variantRun'
 
@@ -55,9 +62,45 @@ describe('fakeBackendRoutes', () => {
   it('holds only operations the generated client knows, on their own method', () => {
     const operations = sdkOperations()
     const unknown = FAKE_BACKEND_ROUTES.map((route) => `${route.method} ${route.path}`).filter(
-      (route) => route !== 'GET /health/startup' && !operations.has(route),
+      (route) =>
+        route !== 'GET /health/startup' &&
+        !FAKE_BACKEND_HAND_WRITTEN_ROUTES.includes(route) &&
+        !operations.has(route),
     )
     expect(unknown).toEqual([])
+  })
+
+  it('names as hand-written only routes the generated client does not know, each one served', () => {
+    const operations = sdkOperations()
+    const served = new Set(FAKE_BACKEND_ROUTES.map((route) => `${route.method} ${route.path}`))
+    expect(FAKE_BACKEND_HAND_WRITTEN_ROUTES.filter((route) => operations.has(route))).toEqual([])
+    expect(FAKE_BACKEND_HAND_WRITTEN_ROUTES.filter((route) => !served.has(route))).toEqual([])
+  })
+
+  it('walks a deployment through its routes, refusing as the backend does', () => {
+    const answer = (method: string, pathname: string, body?: unknown) =>
+      answerFakeRequest(
+        { method, pathname, query: new URLSearchParams(), authorization: `Bearer ${TOKEN}`, body },
+        { routes: FAKE_BACKEND_ROUTES, token: TOKEN },
+      )
+    const started = answer('POST', '/api/v1/projects/thefactory-overseer-web/deployments', {})
+    expect(started.body).toMatchObject({ status: 'succeeded' })
+    const id = (started.body as { id: string }).id
+    expect(answer('GET', `/api/v1/deployments/${id}`).status).toBe(200)
+    expect(answer('GET', `/api/v1/deployments/${id}/steps/deploy/log`).body).toMatchObject({
+      attempt: 1,
+    })
+    expect(answer('GET', '/api/v1/deployments/missing').status).toBe(404)
+    expect(answer('POST', `/api/v1/deployments/${id}/stop`, {})).toEqual({
+      status: 409,
+      body: { error: 'That deployment has already ended.' },
+    })
+    expect(
+      answer('PUT', '/api/v1/projects/thefactory-ui/deployment-recipe', { steps: [] }),
+    ).toEqual({
+      status: 400,
+      body: { error: 'A deployment recipe needs at least one step.' },
+    })
   })
 
   it('lists each route once', () => {
@@ -103,6 +146,107 @@ describe('fakeBackendRoutes', () => {
     expect(
       resolve(`reference=%26${FAKE_PROJECT_ID}/evidence/0b6f5a52-6c1e-4d0c-9a51-3f2f6a1d9e10`),
     ).toBe(404)
+  })
+
+  it('reads a group’s launch form where the run starts, and starts it in the group', () => {
+    const group = { kind: 'group', groupId: 'g1' }
+    const form = post('/api/v1/process-runs/preview', {
+      scope: group,
+      processId: 'survey-group',
+      inputValues: FAKE_GROUP_LAUNCH_VALUES,
+    })
+    expect(form.status).toBe(200)
+    expect(form.body).toMatchObject({ proposal: { name: 'Survey the group' } })
+    expect((form.body as { problem?: string }).problem).toBeUndefined()
+    expect(
+      (
+        post('/api/v1/process-runs/preview', { scope: group, processId: 'survey-group' }).body as {
+          problem?: string
+        }
+      ).problem,
+    ).toBeDefined()
+    const started = post('/api/v1/process-runs', {
+      scope: group,
+      processId: 'survey-group',
+      inputValues: FAKE_GROUP_LAUNCH_VALUES,
+    })
+    expect(started.body).toMatchObject({ id: FAKE_GROUP_PROCESS_RUN_ID, scope: group })
+    expect((started.body as { projectId?: string }).projectId).toBeUndefined()
+    expect(get(`/api/v1/process-runs/${FAKE_GROUP_PROCESS_RUN_ID}`).status).toBe(200)
+  })
+
+  it('names the step a group cannot run, and refuses to start it', () => {
+    const launch = {
+      scope: { kind: 'group', groupId: 'g1' },
+      processId: 'fix-across',
+      inputValues: FAKE_GROUP_LAUNCH_VALUES,
+    }
+    expect(post('/api/v1/process-runs/preview', launch).body).toMatchObject({
+      problem:
+        'Process "Fix across projects" cannot run for a group: step "Build the fix" works in a project\'s checkout. A group\'s run changes code only through a nested process step, run as one leg per member project.',
+    })
+    expect(post('/api/v1/process-runs', launch).status).toBe(400)
+    expect(post('/api/v1/process-runs/preview', { ...launch, processId: 'gone' }).status).toBe(404)
+  })
+
+  it('names the steps a group runs as legs, with a group story picked or for its planner to write', () => {
+    const launch = {
+      scope: { kind: 'group', groupId: 'g1' },
+      processId: 'build-across',
+      inputValues: FAKE_GROUP_LAUNCH_VALUES,
+    }
+    const form = post('/api/v1/process-runs/preview', launch).body as {
+      legSteps?: string[]
+      problem?: string
+    }
+    expect(form.legSteps).toEqual(['Build in each project'])
+    expect(form.problem).toBeUndefined()
+    expect(post('/api/v1/process-runs', launch).status).toBe(200)
+    const picked = { ...launch, groupStoryId: 'group-story-1' }
+    expect(
+      (post('/api/v1/process-runs/preview', picked).body as { problem?: string }).problem,
+    ).toBeUndefined()
+    expect(post('/api/v1/process-runs', picked).status).toBe(200)
+  })
+
+  it('stops a group’s run with no group story on its legs step, and goes on once one is attached', () => {
+    const run = get(`/api/v1/process-runs/${FAKE_GROUP_LEGS_RUN_ID}`).body as {
+      status: string
+      park?: { stepId: string }
+    }
+    expect(run).toMatchObject({ status: 'parked', park: { stepId: 'build' } })
+    const attached = post(`/api/v1/process-runs/${FAKE_GROUP_LEGS_RUN_ID}/group-story`, {
+      groupStoryId: 'group-story-1',
+      decidedVia: 'web',
+    })
+    expect(attached.body).toMatchObject({ status: 'running', groupStoryId: 'group-story-1' })
+    expect(
+      post(`/api/v1/process-runs/${FAKE_GROUP_LEGS_RUN_ID}/group-story`, {
+        groupStoryId: 'gone',
+        decidedVia: 'web',
+      }).status,
+    ).toBe(400)
+    expect(
+      post('/api/v1/process-runs/other/group-story', { groupStoryId: 'group-story-1' }).status,
+    ).toBe(404)
+  })
+
+  it('keeps a project’s launch on the variant form it always read', () => {
+    const launch = { scope: { kind: 'project', projectId: FAKE_PROJECT_ID }, processId: 'x' }
+    expect(post('/api/v1/process-runs/preview', launch).body).toMatchObject({
+      proposal: { processId: 'try-variants' },
+    })
+    expect(post('/api/v1/process-runs', launch).body).toMatchObject({ id: FAKE_VARIANT_RUN_ID })
+  })
+
+  it('lists a group’s own processes for the group alone, over the shared library', () => {
+    const ids = (search: string) =>
+      (get('/api/v1/processes', search).body as { id: string }[]).map((one) => one.id)
+    expect(ids('groupId=g1')).toEqual(
+      expect.arrayContaining(['survey-group', 'fix-across', 'try-variants']),
+    )
+    expect(ids('')).not.toContain('survey-group')
+    expect(ids(`projectId=${FAKE_PROJECT_ID}`)).not.toContain('survey-group')
   })
 
   it('answers a tester’s run-through, and the issues it flagged by run', () => {
@@ -424,6 +568,25 @@ describe('fakeBackendRoutes', () => {
 
   it('gives a project with no stories an empty list, not an error', () => {
     expect(get('/api/v1/projects/wargames/stories')).toEqual({ status: 200, body: [] })
+  })
+
+  it('reads a group’s members for its Files, Git, Knowledge and Search tabs', () => {
+    type Members = { members: { projectId: string; result?: unknown; error?: string }[] }
+    for (const path of ['files', 'git/status', 'knowledge/overview']) {
+      const { status, body } = get(`/api/v1/groups/overseer/${path}`)
+      expect(status).toBe(200)
+      const { members } = body as Members
+      expect(members.map((m) => m.projectId)).toEqual(FAKE_GROUPS[0]?.projects)
+      expect(members.find((m) => m.projectId === 'thefactory-overseer-mobile')?.error).toBe(
+        'Project thefactory-overseer-mobile has no checkout here.',
+      )
+    }
+    const found = post('/api/v1/groups/overseer/files/search', { query: 'routes' }).body as Members
+    expect(found.members.find((m) => m.projectId === 'thefactory-backend')?.result).toHaveLength(1)
+    expect(found.members.find((m) => m.projectId === 'thefactory-tools')?.result).toEqual([])
+    expect(post('/api/v1/groups/overseer/files/search', {}).status).toBe(400)
+    expect(get('/api/v1/groups/nope/git/status').status).toBe(404)
+    expect(post('/api/v1/groups/nope/files/search', { query: 'x' }).status).toBe(404)
   })
 
   it('reads no log when the screen shows none', () => {

@@ -12,6 +12,7 @@ export const SIGNOFF_TAB_METHOD: Record<ReviewTabId, CheckMethodId> = {
   screens: 'screens',
   walkthrough: 'walkthrough',
   runthrough: 'runthrough',
+  'try-it': 'try-it',
   loom: 'walkthrough',
   tests: 'tests',
   build: 'build',

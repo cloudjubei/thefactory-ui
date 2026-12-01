@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { MemoryRouter } from 'react-router-dom'
-import { runThroughIssueReviewEntry } from 'thefactory-ui/headless'
+import { evidenceHomeOf, runThroughIssueReviewEntry } from 'thefactory-ui/headless'
 // Not on the package's public surface as used here: the sign-off draws the review itself. The
 // showcase reaches into the source for its parts, as the playground renders from source.
 import ToneBadge from '../../src/web/compound/chips/ToneBadge'
@@ -65,7 +65,7 @@ function RunPage({ state }: { state: IssueReviewState }) {
       )}
       <RunThroughIssueReviewPanel
         review={review}
-        projectId={run.projectId}
+        projectId={evidenceHomeOf(run)}
         projectName={projectName}
         {...(ISSUE_REVIEW_REPORT.recording ? { recording: ISSUE_REVIEW_REPORT.recording } : {})}
         onDiscuss={() => undefined}

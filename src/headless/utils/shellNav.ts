@@ -26,10 +26,12 @@ export type NavIconKey =
   | 'processes'
   | 'stories'
   | 'tickets'
+  | 'deployment'
 
 /** Per-project shell surface keys. Map to URL segments `/projects/:id/{key}`. */
 export type ShellTabKey =
   | 'stories'
+  | 'deployment'
   | 'search'
   | 'files'
   | 'design'
@@ -61,6 +63,7 @@ export type ShellTabDef = {
 export const SHELL_TAB_DEFS: readonly ShellTabDef[] = [
   { key: 'app', label: 'App', icon: 'app' },
   { key: 'stories', label: 'Home', icon: 'home' },
+  { key: 'deployment', label: 'Deployment', icon: 'deployment' },
   { key: 'search', label: 'Search', icon: 'search' },
   { key: 'files', label: 'Files', icon: 'files' },
   { key: 'design', label: 'Design', icon: 'design' },
@@ -118,9 +121,14 @@ export const ASSISTANT_NAV_DEF = {
 export type GroupTabKey =
   | 'home'
   | 'stories'
+  | 'deployment'
   | 'tickets'
-  | 'chat'
+  | 'search'
+  | 'files'
   | 'notes'
+  | 'knowledge'
+  | 'chat'
+  | 'git'
   | 'tools'
   | 'processes'
   | 'settings'
@@ -134,18 +142,23 @@ export type GroupTabDef = {
 }
 
 /**
- * Per-group shell surfaces — only those that make sense at the group scope (a
- * group spans multiple repos, so no Files / Git / etc.). Its Stories are its
- * group stories — a feature across several of its projects, one story each —
- * its Tickets what Jira holds for it, and its Processes the group runs that
- * carry them out.
+ * Per-group shell surfaces. Its Stories are its group stories — a feature
+ * across several of its projects, one story each — its Tickets what Jira holds
+ * for it, and its Processes the group runs that carry them out. Search, Files,
+ * Knowledge and Git are its projects' own, all of them at once: each lists the
+ * members, and opens a member's tab inside the group.
  */
 export const GROUP_TAB_DEFS: readonly GroupTabDef[] = [
   { key: 'home', label: 'Home', icon: 'home' },
   { key: 'stories', label: 'Stories', icon: 'stories' },
+  { key: 'deployment', label: 'Deployment', icon: 'deployment' },
   { key: 'tickets', label: 'Tickets', icon: 'tickets' },
-  { key: 'chat', label: 'Chat', icon: 'chat' },
+  { key: 'search', label: 'Search', icon: 'search' },
+  { key: 'files', label: 'Files', icon: 'files' },
   { key: 'notes', label: 'Notes', icon: 'notes' },
+  { key: 'knowledge', label: 'Knowledge', icon: 'knowledge' },
+  { key: 'chat', label: 'Chat', icon: 'chat' },
+  { key: 'git', label: 'Git', icon: 'git' },
   { key: 'tools', label: 'Tools', icon: 'tools' },
   { key: 'processes', label: 'Processes', icon: 'processes' },
   { key: 'settings', label: 'Settings', icon: 'settings', hiddenInSidebar: true },
@@ -169,32 +182,40 @@ export function isGroupTabKey(v: string | undefined): v is GroupTabKey {
   return GROUP_TAB_DEFS.some((t) => t.key === v)
 }
 
+/** The surfaces a project and a group both have, under the same key. */
+const SHARED_TAB_KEYS = [
+  'deployment',
+  'search',
+  'files',
+  'notes',
+  'knowledge',
+  'chat',
+  'git',
+  'tools',
+  'processes',
+  'settings',
+] as const satisfies readonly (ShellTabKey & GroupTabKey)[]
+
+function isSharedTabKey(tab: string | undefined): tab is (typeof SHARED_TAB_KEYS)[number] {
+  return (SHARED_TAB_KEYS as readonly string[]).includes(tab ?? '')
+}
+
 /**
  * Map a project tab to its closest group equivalent — used when switching
- * from a project to a group. Surfaces with a group counterpart (`chat`,
- * `tools`, `processes`) carry over; everything else falls back to `home`.
+ * from a project to a group. Surfaces a group has too carry over; everything
+ * else falls back to `home`.
  */
 export function projectTabToGroupTab(tab: ShellTabKey | undefined): GroupTabKey {
-  if (tab === 'chat') return 'chat'
-  if (tab === 'notes') return 'notes'
-  if (tab === 'tools') return 'tools'
-  if (tab === 'processes') return 'processes'
-  if (tab === 'settings') return 'settings'
-  return 'home'
+  return isSharedTabKey(tab) ? tab : 'home'
 }
 
 /**
  * Map a group tab to its closest project equivalent — used when switching
  * from a group to a project. `home` becomes the project landing page
- * (`stories`); `chat`/`tools`/`processes` carry over verbatim.
+ * (`stories`); surfaces a project has too carry over verbatim.
  */
 export function groupTabToProjectTab(tab: GroupTabKey | undefined): ShellTabKey {
-  if (tab === 'chat') return 'chat'
-  if (tab === 'notes') return 'notes'
-  if (tab === 'tools') return 'tools'
-  if (tab === 'processes') return 'processes'
-  if (tab === 'settings') return 'settings'
-  return 'stories'
+  return isSharedTabKey(tab) ? tab : 'stories'
 }
 
 /** Minimal structural shape of a project for nav grouping. */

@@ -45,6 +45,7 @@ import DurationChip from '../chips/DurationChip'
 import ProcessGroupLegLandingDialog from './ProcessGroupLegLandingDialog'
 import GroupPublishCard from './GroupPublishCard'
 import { MergeProgressRowView } from './MergeProgressList'
+import GroupPlanGate from './GroupPlanGate'
 import ProcessGroupParkReview from './ProcessGroupParkReview'
 import PublicationChip from './PublicationChip'
 import PublishCard from './PublishCard'
@@ -57,6 +58,7 @@ import RunChatButton from './RunChatButton'
 import { useRunChatUnread } from './useRunChatUnread'
 import GroupSignOffSection from './signoff/GroupSignOffSection'
 import RunChatDock from './RunChatDock'
+import ProcessGroupParentLink from './ProcessGroupParentLink'
 import RunWaitCard from './RunWaitCard'
 import type { ChatContext } from '../../../headless/api'
 
@@ -76,6 +78,8 @@ export type ProcessGroupPipelineProps = {
   narrow?: boolean
   /** The host's model chip, for the agent the sign-off's "Test with me" helper runs on. */
   renderModelChip?: (slot: RunModelChipSlot) => ReactNode
+  /** Open the group's run whose step this group run carries out; no link back without it. */
+  onOpenParentRun?: (runId: string, groupId: string) => void
 }
 
 const ENDED = ['succeeded', 'failed', 'cancelled']
@@ -98,6 +102,7 @@ export default function ProcessGroupPipeline({
   renderChat,
   narrow = false,
   renderModelChip,
+  onOpenParentRun,
 }: ProcessGroupPipelineProps) {
   const chat = useProcessGroupRunChat(groupRunId)
   const [docked, setDocked] = useState<{ context: ChatContext; version: number } | null>(null)
@@ -288,6 +293,8 @@ export default function ProcessGroupPipeline({
         }
       />
 
+      {onOpenParentRun ? <ProcessGroupParentLink group={group} onOpen={onOpenParentRun} /> : null}
+
       {chat.error ? (
         <div className="px-3 pt-3">
           <Alert variant="error">{chat.error}</Alert>
@@ -309,6 +316,16 @@ export default function ProcessGroupPipeline({
 
       {resumeView && !resumeView.canResume ? (
         <div className="mx-3 mt-3 text-[11.5px] text-(--text-secondary)">{resumeView.reason}</div>
+      ) : null}
+
+      {group.planHold ? (
+        <div className="mx-3 mt-3">
+          <GroupPlanGate
+            groupRunId={group.id}
+            revision={group.updatedAt}
+            onOpenRun={onOpenLegRun}
+          />
+        </div>
       ) : null}
 
       {group.park && isGroupPublishPark(group) ? (

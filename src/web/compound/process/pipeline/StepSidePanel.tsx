@@ -1,3 +1,4 @@
+import { evidenceHomeOf } from '../../../../headless/utils/evidenceHome'
 import { useEffect, useState, type ReactNode } from 'react'
 
 import {
@@ -212,7 +213,7 @@ function StepOutput({
   if (leafReview) {
     return (
       <VerificationReview
-        projectId={run.projectId}
+        projectId={evidenceHomeOf(run)}
         review={leafReview.scope}
         entry={leafReview.entry}
         title={state.step.name}
@@ -245,14 +246,14 @@ function ReviewOutput({ run, entry }: { run: ProcessRun; entry: ProcessLedgerEnt
 }
 
 function ScriptOutput({ run, entry }: { run: ProcessRun; entry: ProcessLedgerEntry | undefined }) {
-  const { groups, loaded } = useProcessRunEvidence(run.projectId, run.id)
+  const { groups, loaded } = useProcessRunEvidence(run)
   const tiles = groups.find((group) => group.runId === run.id)?.tiles ?? []
   if (!loaded) {
     return (
       <div className="p-4 text-[13px] text-(--text-secondary)">{SCRIPT_STEP_LOG_COPY.loading}</div>
     )
   }
-  return <ScriptStepLog projectId={run.projectId} view={scriptStepLogView(tiles, entry)} />
+  return <ScriptStepLog projectId={evidenceHomeOf(run)} view={scriptStepLogView(tiles, entry)} />
 }
 
 function ReportOutput({ run, entry }: { run: ProcessRun; entry: ProcessLedgerEntry | undefined }) {

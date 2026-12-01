@@ -17,6 +17,7 @@ import SegmentedControl from '../../src/native/primitives/SegmentedControl'
 import {
   IN_PROGRESS_TICKETS,
   orbTickets,
+  REVIEWED_TICKETS,
   REVIEWING_COMMITS,
   REVIEWING_TICKETS,
   TABS_NOW,
@@ -50,6 +51,8 @@ function Phone({ children }: { children: ReactNode }) {
 
 const TABS: Record<string, () => GroupTicketsState> = {
   'in-progress-group-run': () => orbTickets('in-progress', IN_PROGRESS_TICKETS),
+  'in-review-reviewed': () => orbTickets('in-review', REVIEWED_TICKETS),
+  'in-review-reviewed-phone': () => orbTickets('in-review', REVIEWED_TICKETS),
 }
 
 const layoutOf = (id: string): TicketRunLayout | undefined =>

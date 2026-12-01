@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 
+import type { ProcessRun } from 'thefactory-tools/types'
+
 import {
+  getGroupReviewEvidenceContent,
   getProcessRunEvidence,
   getReviewEvidenceContent,
+  listGroupReviewEvidenceTexts,
   listReviewEvidence,
   listReviewEvidenceTexts,
   type ReviewEvidenceRef,
@@ -23,6 +27,7 @@ import { EvidenceContentCache } from './evidenceContentCache'
 import { EvidenceImageLoader, evidenceDataUri } from './evidenceImageLoader'
 import type { ProcessRunEvidenceGroupView } from '../utils/processVariantViewTypes'
 import { reviewEvidenceCache } from './processViewCache'
+import { evidenceHomeOf, groupOfEvidenceHome } from '../utils/evidenceHome'
 
 type EvidenceQuery = { runId?: string; storyId?: string; featureId?: string }
 
@@ -42,28 +47,40 @@ function evidenceQueryOfKey(key: string): { projectId: string; query: EvidenceQu
   }
 }
 
+/** An image's bytes from the store `home` names — a project's, or a group's ({@link evidenceHomeOf}). */
 async function fetchEvidenceImage(
-  projectId: string,
+  home: string,
   evidenceId: string,
   mediaType: string,
 ): Promise<string | undefined> {
-  const res = await getReviewEvidenceContent({
-    path: { projectId, evidenceId },
-    responseType: 'arraybuffer',
-    throwOnError: true,
-  } as never)
+  const groupId = groupOfEvidenceHome(home)
+  const res = groupId
+    ? await getGroupReviewEvidenceContent({
+        path: { groupId, evidenceId },
+        responseType: 'arraybuffer',
+        throwOnError: true,
+      } as never)
+    : await getReviewEvidenceContent({
+        path: { projectId: home, evidenceId },
+        responseType: 'arraybuffer',
+        throwOnError: true,
+      } as never)
   return evidenceDataUri((res as { data?: unknown }).data, mediaType)
 }
 
+/** Notes' text from the store `home` names — a project's, or a group's. */
 async function fetchEvidenceTexts(
-  projectId: string,
+  home: string,
   ids: string[],
 ): Promise<{ id: string; text: string }[]> {
-  const { data } = await listReviewEvidenceTexts({
-    path: { projectId },
-    body: { ids },
-    throwOnError: true,
-  })
+  const groupId = groupOfEvidenceHome(home)
+  const { data } = groupId
+    ? await listGroupReviewEvidenceTexts({ path: { groupId }, body: { ids }, throwOnError: true })
+    : await listReviewEvidenceTexts({
+        path: { projectId: home },
+        body: { ids },
+        throwOnError: true,
+      })
   return data ?? []
 }
 
@@ -305,12 +322,11 @@ export type UseProcessRunEvidence = {
  * report's text read in one request.
  */
 export function useProcessRunEvidence(
-  projectId: string | undefined,
-  runId: string | undefined,
+  run: Pick<ProcessRun, 'id' | 'scope' | 'projectId'> | undefined,
 ): UseProcessRunEvidence {
   const { ws } = useApi()
   const store = runEvidenceStoreFor(ws)
-  const key = projectId && runId ? `${projectId}|${runId}` : undefined
+  const key = run ? `${evidenceHomeOf(run)}|${run.id}` : undefined
 
   useEffect(() => (key ? store.retain(key) : undefined), [store, key])
 

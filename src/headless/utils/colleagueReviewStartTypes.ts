@@ -1,4 +1,4 @@
-import type { ColleagueReview } from 'thefactory-tools/types'
+import type { ColleagueReview, WorkScope } from 'thefactory-tools/types'
 import type { ChatContext } from '../api'
 import type { ChatAttachmentFile } from '../api/chatAttachmentUploadTypes'
 import type { TicketPlanBody } from './groupTicketTypes'
@@ -41,17 +41,17 @@ export interface ColleagueReviewStartedInRun extends ColleagueReviewRoundStarted
   mode: 'process'
   /** The run the round is reviewed in. */
   runId: string
-  /** The run's home project: where the run is opened. */
-  projectId: string
+  /** Who the run is for — the group — where the run is opened. */
+  scope: WorkScope
 }
 
 /** A round started, the way it is reviewed. */
 export type ColleagueReviewStarted = ColleagueReviewStartedInline | ColleagueReviewStartedInRun
 
-/** Where a started round opens: the run it is reviewed in, in the run's project, or its review chat. */
+/** Where a started round opens: the run it is reviewed in, under its group, or its review chat. */
 export type ReviewStartedDestination =
   | { kind: 'chat'; context: ChatContext }
-  | { kind: 'run'; projectId: string; runId: string }
+  | { kind: 'run'; scope: WorkScope; runId: string }
 
 /** A file the person attached to an update; `path` once it is uploaded, so a retry sends it once. */
 export interface ReviewDraftFile {

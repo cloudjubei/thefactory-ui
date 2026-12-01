@@ -41,6 +41,7 @@ const STOP: ScopeStop = {
   detail: 'The base branch fails its own checks.',
   signature: 'sig',
   managerHandling: false,
+  scope: { kind: 'project', projectId: 'tools' },
   projectId: 'tools',
   title: 'Queue panel',
   forPerson: {

@@ -635,6 +635,10 @@ export {
   type WriteToolsPreviewProps,
   type WriteMultiToolsPreviewProps,
 } from './compound/chat'
+export {
+  default as BackgroundJobLine,
+  type BackgroundJobLineProps,
+} from './compound/chat/ToolCall/BackgroundJobLine'
 
 // Tests view (lifted from web + desktop's TestsView)
 export {
@@ -958,6 +962,18 @@ export {
 } from './compound/knowledge/ProjectKnowledgeViewConnected'
 // Search — a project's files, stories, features and notes in one search.
 export {
+  default as GroupMemberTabList,
+  type GroupMemberTabListProps,
+} from './compound/groupMemberTabs/GroupMemberTabList'
+export {
+  default as GroupMemberTabListConnected,
+  type GroupMemberTabListConnectedProps,
+} from './compound/groupMemberTabs/GroupMemberTabListConnected'
+export {
+  default as GroupMemberSwitch,
+  type GroupMemberSwitchProps,
+} from './compound/groupMemberTabs/GroupMemberSwitch'
+export {
   default as ProjectSearchView,
   type ProjectSearchViewProps,
 } from './compound/search/ProjectSearchView'
@@ -1151,8 +1167,23 @@ export {
 export {
   GroupTicketsScreen,
   openStartedReview,
+  openTicketRun,
   type GroupTicketsScreenProps,
 } from './compound/groupStories/GroupTicketsScreen'
+export {
+  GroupTicketsSidebar,
+  GroupTicketsSidebarList,
+  GroupTicketsSplit,
+  TicketsSplitLayout,
+  type GroupTicketsSidebarListProps,
+  type GroupTicketsSidebarProps,
+  type GroupTicketsSplitProps,
+  type TicketsSplitLayoutProps,
+} from './compound/groupStories/GroupTicketsSidebar'
+export {
+  default as ListDetailSplit,
+  type ListDetailSplitProps,
+} from './compound/shell/ListDetailSplit'
 export {
   default as GroupTicketPage,
   type GroupTicketPageActions,
@@ -1300,6 +1331,11 @@ export {
   type ProcessLaunchDockProps,
 } from './compound/chat/ProcessLaunchDock'
 export {
+  default as ProcessLaunchButton,
+  type ProcessLaunchButtonProps,
+  type ProcessLaunchOffer,
+} from './compound/process/ProcessLaunchButton'
+export {
   default as ProcessRunLaunchPanel,
   type ProcessRunLaunchPanelProps,
 } from './compound/chat/ProcessRunLaunchPanel'
@@ -1365,3 +1401,34 @@ export {
   default as StoryReadinessBadge,
   type StoryReadinessBadgeProps,
 } from './compound/stories/StoryReadinessBadge'
+export {
+  default as DeploymentProjectPage,
+  type DeploymentProjectPageProps,
+} from './compound/deployment/DeploymentProjectPage'
+export {
+  default as DeploymentProjectScreen,
+  type DeploymentProjectScreenProps,
+} from './compound/deployment/DeploymentProjectScreen'
+export {
+  default as DeploymentGroupPage,
+  type DeploymentGroupPageProps,
+} from './compound/deployment/DeploymentGroupPage'
+export {
+  default as DeploymentGroupScreen,
+  type DeploymentGroupScreenProps,
+} from './compound/deployment/DeploymentGroupScreen'
+export { default as PlanGatePanel, type PlanGatePanelProps } from './compound/process/PlanGatePanel'
+export { default as PlanGateBlock, type PlanGateBlockProps } from './compound/process/PlanGateBlock'
+export {
+  default as StoryPlanCallout,
+  type StoryPlanCalloutProps,
+} from './compound/process/StoryPlanCallout'
+export {
+  default as PlanGateDecisions,
+  type PlanGateDecisionsProps,
+} from './compound/process/PlanGateDecisions'
+export {
+  default as GroupPlanGatePanel,
+  type GroupPlanGatePanelProps,
+} from './compound/process/GroupPlanGatePanel'
+export { default as GroupPlanGate, type GroupPlanGateProps } from './compound/process/GroupPlanGate'

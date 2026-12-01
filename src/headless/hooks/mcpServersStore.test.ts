@@ -11,6 +11,8 @@ const api = vi.hoisted(() => ({
   editMcpServer: vi.fn(),
   startMcpServerSignIn: vi.fn(),
   testMcpServer: vi.fn(),
+  setMcpServerClient: vi.fn(),
+  clearMcpServerClient: vi.fn(),
 }))
 
 vi.mock('../api/mcpServersApi', () => api)
@@ -524,5 +526,155 @@ describe('McpServersStore test', () => {
     status.resolve([standing('s1')])
     await read
     expect(s.getState().tests.s1?.status).toBe('unreachable')
+  })
+})
+
+describe('McpServersStore client', () => {
+  const read = async () => {
+    const s = store()
+    await s.refresh()
+    return s
+  }
+  const CLIENT = { clientId: 'abc', hasClientSecret: true }
+
+  it('shows the client at once, saving, then the row the backend answered', async () => {
+    const answer = deferred<McpServerRow>()
+    api.setMcpServerClient.mockReturnValue(answer.promise)
+    const s = await read()
+    const done = s.setClient('s1', { clientId: 'abc', clientSecret: 'shh' })
+    expect(s.getState().rows?.[0]?.client).toEqual({ clientId: 'abc', hasClientSecret: true })
+    expect(s.getState().savingClient).toEqual(['s1'])
+    answer.resolve(row('s1', { client: { ...CLIENT, redirectUrl: 'https://example.com/back' } }))
+    expect(await done).toBe(true)
+    expect(api.setMcpServerClient).toHaveBeenCalledWith(OWNER, 's1', {
+      clientId: 'abc',
+      clientSecret: 'shh',
+    })
+    expect(s.getState()).toMatchObject({ savingClient: [], error: null })
+    expect(s.getState().rows?.[0]?.client).toMatchObject({
+      redirectUrl: 'https://example.com/back',
+    })
+  })
+
+  it('keeps a stored secret shown while the id stays and no new one is typed', async () => {
+    api.listMcpServers.mockResolvedValue([row('s1', { client: CLIENT })])
+    api.setMcpServerClient.mockReturnValue(new Promise(() => {}))
+    const s = await read()
+    void s.setClient('s1', { clientId: 'abc', redirectUrl: 'https://example.com/back' })
+    expect(s.getState().rows?.[0]?.client).toEqual({
+      clientId: 'abc',
+      redirectUrl: 'https://example.com/back',
+      hasClientSecret: true,
+    })
+  })
+
+  it('shows no secret once the id changes without one', async () => {
+    api.listMcpServers.mockResolvedValue([row('s1', { client: CLIENT })])
+    api.setMcpServerClient.mockReturnValue(new Promise(() => {}))
+    const s = await read()
+    void s.setClient('s1', { clientId: 'other' })
+    expect(s.getState().rows?.[0]?.client).toEqual({ clientId: 'other', hasClientSecret: false })
+  })
+
+  it('rolls back with the backend’s reason when it is refused', async () => {
+    api.listMcpServers.mockResolvedValue([row('s1', { client: CLIENT }), row('s2')])
+    api.setMcpServerClient.mockRejectedValue(backendError('That return address is not http(s).'))
+    const s = await read()
+    expect(await s.setClient('s1', { clientId: 'new', redirectUrl: 'x' })).toBe(false)
+    expect(s.getState().rows?.[0]?.client).toEqual(CLIENT)
+    expect(s.getState()).toMatchObject({
+      savingClient: [],
+      error: 'That return address is not http(s).',
+    })
+  })
+
+  it('falls back to its own words for a refusal it cannot read', async () => {
+    api.setMcpServerClient.mockRejectedValue({})
+    const s = await read()
+    await s.setClient('s1', { clientId: 'abc' })
+    expect(s.getState().error).toBe('Could not save the client.')
+  })
+
+  it('sends a press repeated while one is on its way once', async () => {
+    api.setMcpServerClient.mockReturnValue(new Promise(() => {}))
+    const s = await read()
+    void s.setClient('s1', { clientId: 'abc' })
+    expect(await s.setClient('s1', { clientId: 'abc' })).toBe(false)
+    expect(api.setMcpServerClient).toHaveBeenCalledTimes(1)
+  })
+
+  it('never sends a blank client id', async () => {
+    const s = await read()
+    expect(await s.setClient('s1', { clientId: '  ' })).toBe(false)
+    expect(api.setMcpServerClient).not.toHaveBeenCalled()
+  })
+
+  it('forgets the client at once, then shows the row the backend answered', async () => {
+    api.listMcpServers.mockResolvedValue([row('s1', { client: CLIENT, hasCredential: true })])
+    const answer = deferred<McpServerRow>()
+    api.clearMcpServerClient.mockReturnValue(answer.promise)
+    const s = await read()
+    const done = s.clearClient('s1')
+    expect(s.getState().rows?.[0]).not.toHaveProperty('client')
+    expect(s.getState().savingClient).toEqual(['s1'])
+    answer.resolve(row('s1'))
+    expect(await done).toBe(true)
+    expect(api.clearMcpServerClient).toHaveBeenCalledWith(OWNER, 's1')
+    expect(s.getState().rows?.[0]).toMatchObject({ hasCredential: false })
+    expect(s.getState().savingClient).toEqual([])
+  })
+
+  it('puts the client back with why when forgetting it is refused', async () => {
+    api.listMcpServers.mockResolvedValue([row('s1', { client: CLIENT })])
+    api.clearMcpServerClient.mockRejectedValue(backendError('Server s1 not found'))
+    const s = await read()
+    expect(await s.clearClient('s1')).toBe(false)
+    expect(s.getState().rows?.[0]?.client).toEqual(CLIENT)
+    expect(s.getState().error).toBe('Server s1 not found')
+  })
+
+  it('sends a repeated forget once', async () => {
+    api.listMcpServers.mockResolvedValue([row('s1', { client: CLIENT })])
+    api.clearMcpServerClient.mockReturnValue(new Promise(() => {}))
+    const s = await read()
+    void s.clearClient('s1')
+    expect(await s.clearClient('s1')).toBe(false)
+    expect(api.clearMcpServerClient).toHaveBeenCalledTimes(1)
+  })
+
+  it('adds a server with its client: added first, then the client set on the new row', async () => {
+    api.addMcpServer.mockResolvedValue(row('s9'))
+    api.setMcpServerClient.mockResolvedValue(row('s9', { client: CLIENT }))
+    api.listMcpServers.mockResolvedValue([row('s9')])
+    const s = await read()
+    const added = await s.add(
+      { name: 's9', url: 'https://s9.example.com', authType: 'oauth' },
+      { clientId: 'abc', clientSecret: 'shh' },
+    )
+    expect(added?.id).toBe('s9')
+    expect(api.setMcpServerClient).toHaveBeenCalledWith(OWNER, 's9', {
+      clientId: 'abc',
+      clientSecret: 'shh',
+    })
+    expect(s.getState().rows?.[0]?.client).toEqual(CLIENT)
+  })
+
+  it('sets no client when the add was refused', async () => {
+    api.addMcpServer.mockRejectedValue(backendError('Name taken'))
+    const s = await read()
+    expect(
+      await s.add(
+        { name: 's1', url: 'https://x.example.com', authType: 'oauth' },
+        { clientId: 'a' },
+      ),
+    ).toBeUndefined()
+    expect(api.setMcpServerClient).not.toHaveBeenCalled()
+  })
+
+  it('reads again on a sign-in that failed: the row says why', async () => {
+    const s = await read()
+    api.listMcpServers.mockResolvedValue([row('s1', { signInFailure: 'invalid_client' })])
+    await s.onEvent({ action: 'sign-in-failed' })
+    expect(s.getState().rows?.[0]?.signInFailure).toBe('invalid_client')
   })
 })

@@ -312,6 +312,7 @@ describe('processStepRowView', () => {
     expect(kind({ kind: 'check' })).toBe('checks')
     expect(kind({ kind: 'process' }, entry({ childRunId: 'c' }))).toBe('stages')
     expect(kind({ kind: 'process' })).toBe('none')
+    expect(kind({ kind: 'process' }, entry({ legsGroupRunId: 'g' }))).toBe('legs')
     expect(kind({ kind: 'agent' }, entry({ runRef: { runId: 'r' } }))).toBe('attempt')
     expect(kind({ kind: 'agent' })).toBe('none')
   })

@@ -11,6 +11,9 @@ export const COLLEAGUE_REVIEW_FILES_MAX = 50
 /** The event the backend sends when a ticket's review changes, whoever changed it. */
 export const COLLEAGUE_REVIEWS_EVENT = 'colleagueReviews:updated'
 
+/** A group's watched thread was read in the background: its read health as it now stands. */
+export const REVIEW_SOURCE_HEALTH_EVENT = 'colleagueReviews:sourceHealth'
+
 export const REVIEW_START_TEXT = {
   review: 'Review',
   nextRound: 'Next round',

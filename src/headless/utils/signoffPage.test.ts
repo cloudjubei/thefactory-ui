@@ -19,6 +19,7 @@ import {
   signoffRecordingsProofLine,
   signoffRowsWithRecordings,
   signoffRunThrough,
+  signoffTryIt,
 } from './signoffPage'
 import type { ScreenPair } from './reviewEvidenceViewTypes'
 
@@ -308,6 +309,27 @@ describe('signoffProofRecordings', () => {
   it('counts no typed note as a recording', () => {
     const sections = new Map([['', { recordings: [tile('a', { inline: true })] }]])
     expect(signoffProofRecordings(sections)).toEqual([])
+  })
+})
+
+describe('signoffTryIt', () => {
+  const page = (id: string, createdAt: number) =>
+    ({
+      caption: id,
+      ref: { id, runId: 'dev', createdAt, kind: 'try-it', mediaType: 'text/html', label: id },
+    }) as never
+
+  it('reads every section’s pages once, newest first', () => {
+    const shared = page('shared', 1)
+    const sections = new Map([
+      ['', { tryIt: [shared] }],
+      ['feature', { tryIt: [shared, page('newer', 2)] }],
+    ])
+    expect(signoffTryIt(sections)?.pages.map((p) => p.id)).toEqual(['newer', 'shared'])
+  })
+
+  it('is absent when no page to try was filed', () => {
+    expect(signoffTryIt(new Map([['', { tryIt: [] }]]))).toBeUndefined()
   })
 })
 

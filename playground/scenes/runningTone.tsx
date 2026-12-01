@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import type { ProcessLedgerEntry, ProcessRun } from 'thefactory-tools/types'
+import type { ProcessLedgerEntry, ProcessOutsideArrival, ProcessRun } from 'thefactory-tools/types'
 import { StepsStrip, ToneBadge } from 'thefactory-ui/web'
 import {
   chatListRow,
@@ -63,6 +63,7 @@ function run(id: string, title: string, over: Partial<ProcessRun>): ProcessRun {
   return {
     id,
     projectId: 'p1',
+    scope: { kind: 'project' as const, projectId: 'p1' },
     title,
     status: 'running',
     loopCounts: {},
@@ -125,6 +126,36 @@ const NEEDS_YOU = run('run-auth', 'Single sign-on', {
   status: 'parked',
   park: { reason: 'step-failed', stepId: 'model', message: 'Data model failed.', parkedAt: 0 },
   ledger: [...passed(['plan', 'spec']), entry('model', { outcome: 'failed' })],
+})
+
+const awaitingReply = (id: string, title: string, arrived?: ProcessOutsideArrival): ProcessRun =>
+  run(id, title, {
+    status: 'parked',
+    park: {
+      reason: 'step-waiting',
+      stepId: 'review',
+      message: 'Waiting for a reply in Ana’s thread',
+      parkedAt: 0,
+      ask: {
+        kind: 'blocker',
+        agent: 'host',
+        title: 'Waiting for a reply in Ana’s thread',
+        detail: 'Your reply is posted. The run waits for Ana to answer in the update’s thread.',
+        outside: { awaits: 'a reply in Ana’s thread', ...(arrived ? { arrived } : {}) },
+      },
+    },
+    ledger: passed(['plan', 'spec', 'model', 'rules', 'checks']),
+  })
+
+/** A review run whose reply is posted: it waits on the colleague, nothing for the person yet. */
+const AWAITING_COLLEAGUE = awaitingReply('run-review-745', 'Review of ENG-745, round 1')
+
+/** A review run whose colleague answered: the person starts the next round. */
+const COLLEAGUE_REPLIED = awaitingReply('run-review-804', 'Review of ENG-804, round 1', {
+  title: 'ENG-804: Ana replied',
+  detail: 'Fixed in 702e241e: the row is deleted first now, with a test.',
+  carryOnLabel: 'Start round 2',
+  at: 1,
 })
 
 /** Signed off; the host is merging its work. */
@@ -253,7 +284,15 @@ function List({
 
 function Processes() {
   const sections = processRunAttentionSections(
-    [RUNNING, MANAGER_ON_IT, AT_SIGN_OFF, NEEDS_YOU, MERGING],
+    [
+      RUNNING,
+      MANAGER_ON_IT,
+      AT_SIGN_OFF,
+      NEEDS_YOU,
+      COLLEAGUE_REPLIED,
+      MERGING,
+      AWAITING_COLLEAGUE,
+    ],
     NOW,
   )
   return (
@@ -413,7 +452,7 @@ export const RUNNING_TONE_SCENES: Scene[] = [
         id: 'processes-list',
         title: 'Processes list',
         description:
-          'The Current tab: Needs you in purple, Sign off in gold, then Running — its heading, dots and spinners in blue, the manager’s stop among them — and Merging in orange.',
+          'The Current tab: Needs you in purple, Sign off in gold, then Running — its heading, dots and spinners in blue, the manager’s stop among them — Merging in orange, and Waiting. A review run waiting on the colleague’s reply sits under Waiting, saying whose reply; once they answered it moves to Needs you, saying what came and how to carry on (“ENG-804: Ana replied · Start round 2”).',
         render: () => <Processes />,
       },
     ],

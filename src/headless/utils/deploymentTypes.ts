@@ -1,0 +1,272 @@
+import type {
+  DeploymentGroupRun,
+  DeploymentRecipe,
+  DeploymentRun,
+  DeploymentStep,
+  DeploymentStepKind,
+  ProcessDecisionClient,
+} from 'thefactory-tools/types'
+import type { ProcessStatusTone } from './processView'
+
+/** Whose deployments a page shows: one project's, or every project of a group. */
+export type DeploymentOwner =
+  | { kind: 'project'; projectId: string }
+  | { kind: 'group'; groupId: string; projectIds: readonly string[] }
+
+/** The agent a start asks to fix failures with, named as the backend's launch fields. */
+export interface DeploymentAgentFields {
+  runner?: 'api' | 'cli'
+  cliTool?: string
+  model?: string
+  cliCredentialId?: string
+  effort?: string
+}
+
+/** The agent a run was started with, when one was picked. */
+export type DeploymentRunAgent = DeploymentAgentFields
+
+/** A run as the backend sends it, with the agent picked at its start. */
+export type DeploymentRunRecord = DeploymentRun & { agent?: DeploymentRunAgent }
+
+export interface DeploymentStartBody extends DeploymentAgentFields {
+  skipStepIds?: string[]
+  decidedVia: ProcessDecisionClient
+}
+
+export interface DeploymentGroupStartProject {
+  projectId: string
+  skipStepIds?: string[]
+}
+
+export interface DeploymentGroupStartBody extends DeploymentAgentFields {
+  projects: DeploymentGroupStartProject[]
+  decidedVia: ProcessDecisionClient
+}
+
+/** A project a group start could not start, and why. */
+export interface DeploymentNotStarted {
+  projectId: string
+  reason: string
+}
+
+/** A group deployment, with the projects it could not start. */
+export type DeploymentGroupRunRecord = DeploymentGroupRun & { notStarted?: DeploymentNotStarted[] }
+
+export interface DeploymentGroupStarted {
+  groupRun: DeploymentGroupRunRecord
+  runs: DeploymentRunRecord[]
+  notStarted?: DeploymentNotStarted[]
+}
+
+/** One read of a step attempt's output. */
+export interface DeploymentStepLog {
+  attempt: number
+  from: number
+  size: number
+  text: string
+}
+
+/** The output of one step attempt held so far, and where the log reads on from. */
+export interface DeploymentLogState {
+  text: string
+  size: number
+}
+
+/** What a `deployment:group-run-update` carries. */
+export interface DeploymentGroupRunUpdate {
+  groupRun: DeploymentGroupRunRecord
+}
+
+/** What a step shows, on the recipe or in a run. */
+export type DeploymentStepState =
+  | 'queued'
+  | 'running'
+  | 'checks'
+  | 'needs'
+  | 'done'
+  | 'failed'
+  | 'stopped'
+  | 'skipped'
+  | 'carried'
+
+/** A divider before a step: the branch the steps under it work on. */
+export interface DeploymentStageView {
+  label: string
+}
+
+export interface DeploymentStepRowView {
+  id: string
+  number: number
+  title: string
+  /** The command it runs, or the branch it works on, in mono. */
+  detail?: string
+  tags: string[]
+  state: DeploymentStepState
+  stateLabel: string
+  /** The time its last attempt took. */
+  duration?: string
+  /** The divider drawn above it, when its stage starts here. */
+  stage?: DeploymentStageView
+  optional: boolean
+  /** The step the run is at. */
+  current: boolean
+  /** It has output to show. */
+  hasOutput: boolean
+  /** Its last attempt's number, from 1; 0 before it ran. */
+  attempt: number
+}
+
+export interface DeploymentConfirmView {
+  stepId: string
+  question: string
+  what: string
+  branch: string
+  sha: string
+  shortSha: string
+  commits: Array<{ sha: string; shortSha: string; subject: string }>
+  button: string
+}
+
+export interface DeploymentCarryOnAskView {
+  question: string
+  error: string
+  next: string
+}
+
+export interface DeploymentFailureView {
+  stepId: string
+  reason: string
+  /** Only a failed optional step can be carried on past. */
+  canCarryOn: boolean
+  /** The ask after the first Carry on, waiting for the second. */
+  ask?: DeploymentCarryOnAskView
+  hint: string
+}
+
+export interface DeploymentRunView {
+  id: string
+  projectId: string
+  title: string
+  statusLabel: string
+  tone: ProcessStatusTone
+  /** When it started, in words. */
+  started: string
+  /** How long it ran or has run. */
+  duration?: string
+  doneCount: number
+  total: number
+  /** The step it is at, or that it ended. */
+  progress: string
+  /** It still runs or waits: one more cannot start. */
+  active: boolean
+  needsYou: boolean
+  canStop: boolean
+  steps: DeploymentStepRowView[]
+  confirm?: DeploymentConfirmView
+  failure?: DeploymentFailureView
+  /** Why a stopped run ended, where it stopped. */
+  stoppedAt?: string
+  /** The step to open first: the one it is at. */
+  currentStepId?: string
+}
+
+/** A row of the past deployments. */
+export interface DeploymentPastRowView {
+  id: string
+  when: string
+  summary: string
+  duration?: string
+  statusLabel: string
+  tone: ProcessStatusTone
+  /** A group deployment's result per project. */
+  perProject?: Array<{ projectId: string; title: string; state: DeploymentStepState }>
+}
+
+/** The start form's recipe: what runs, and which optional steps are off. */
+export interface DeploymentRecipeView {
+  steps: DeploymentStepRowView[]
+  stepCount: number
+  /** How many steps run with the skips picked. */
+  runCount: number
+  startLabel: string
+  canStart: boolean
+  /** Why Start is off, when it is. */
+  blocked?: string
+}
+
+/** One step of the recipe as the editor holds it while typing. */
+export type DeploymentStepDraft = DeploymentStep
+
+/** The fields a step kind takes in the editor, beyond the ones every step has. */
+export type DeploymentStepFieldKey = keyof Pick<
+  DeploymentStep,
+  'branch' | 'from' | 'command' | 'folder' | 'message' | 'timeoutMinutes'
+>
+
+export interface DeploymentStepFieldView {
+  key: DeploymentStepFieldKey
+  label: string
+  value: string
+  placeholder: string
+  mono: boolean
+}
+
+export interface DeploymentStepEditorView {
+  id: string
+  number: number
+  kind: DeploymentStepKind
+  label: string
+  fields: DeploymentStepFieldView[]
+  optional: boolean
+  fixWithAgent: boolean
+  confirm: boolean
+  /** Which flags the kind takes. */
+  takesFixWithAgent: boolean
+  takesConfirm: boolean
+  problems: string[]
+}
+
+/** A decision on a run while it is on its way: shown at once, undone when refused. */
+export type DeploymentAction =
+  | { kind: 'confirm'; runId: string; stepId: string }
+  | { kind: 'retry'; runId: string; stepId: string }
+  | { kind: 'ask-carry-on'; runId: string; stepId: string }
+  | { kind: 'carry-on'; runId: string; stepId: string }
+  | { kind: 'stop'; runId: string }
+
+export interface DeploymentState {
+  /** Each project's recipe; null when it has none, absent until read. */
+  recipes: Readonly<Record<string, DeploymentRecipe | null>>
+  /** Every run read or heard, by id, as the backend last sent it. */
+  runs: Readonly<Record<string, DeploymentRunRecord>>
+  /** Starts on their way, shown at once. */
+  starting: readonly DeploymentRunRecord[]
+  groupRuns: readonly DeploymentGroupRunRecord[]
+  /** The projects the last group start could not start. */
+  notStarted: readonly DeploymentNotStarted[]
+  /** Decisions on their way, shown at once. */
+  pending: readonly DeploymentAction[]
+  /** Output read so far, by `runId:stepId:attempt`. */
+  logs: Readonly<Record<string, DeploymentLogState>>
+  /** The run whose Stop asks to be confirmed. */
+  stopAsked?: string
+  /** Runs seen going on here: they stay current once they end. */
+  watched: readonly string[]
+  loaded: boolean
+  error: string | null
+  /** Why the last recipe save was refused, problem by problem. */
+  recipeProblems: readonly string[]
+  savingRecipe: boolean
+}
+
+/** What opens under a step of a run. */
+export type DeploymentStepBodyKind =
+  | 'confirm'
+  | 'failure'
+  | 'carry-on-ask'
+  | 'stopped'
+  | 'queued'
+  | 'skipped'
+  | 'carried'
+  | 'confirmed'
+  | 'output'

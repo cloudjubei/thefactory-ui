@@ -23,6 +23,7 @@ export function reviewGapRun(over: Partial<ProcessRun> = {}): ProcessRun {
   return {
     id: '3c1d7a52-0e94-4b6f-a8d2-5f7e1c9b4a60',
     projectId: 'mobile-app',
+    scope: { kind: 'project' as const, projectId: 'mobile-app' },
     title: 'Keep long profile text visible while editing',
     storyId: '8e2f4b17-6c3a-4d59-b0e1-7a9c2d5f3b84',
     status: 'parked',

@@ -65,6 +65,7 @@ export const FAKE_SUPERVISOR_STOP = {
   detail: 'main fails its own checks.',
   signature: 'sig',
   managerHandling: false,
+  scope: { kind: 'project', projectId: 'tools' },
   projectId: 'tools',
   title: 'Queue panel',
   forPerson: {

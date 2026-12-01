@@ -206,6 +206,7 @@ const STOP_BASE = {
   rootRunId: 'run-queue-panel',
   signature: 'sig',
   managerHandling: false,
+  scope: { kind: 'project', projectId: PROJECT },
   projectId: PROJECT,
   manager: { on: true, handling: false, escalated: false },
 }

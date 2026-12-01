@@ -1,3 +1,4 @@
+import type { WorkScope } from 'thefactory-tools/types'
 import type { ReactNode } from 'react'
 import { Pressable, ScrollView, Text, View } from 'react-native'
 import {
@@ -36,7 +37,7 @@ export interface GroupHomeProps {
   /** Why the status is not shown yet, or could not be read. */
   statusNote?: string
   /** A run listed on a member, or for the group, was selected: its id and its home project. */
-  onSelectRun?: (runId: string, projectId: string) => void
+  onSelectRun?: (runId: string, scope: WorkScope) => void
   /** A group run was selected. */
   onSelectGroupRun?: (groupRunId: string) => void
   /** Slot rendered beneath the project list (e.g. the dependency map, a group-level chat preview). */

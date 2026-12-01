@@ -22,6 +22,8 @@ export interface ProcessIntegrationView {
   link?: { url: string; label: string }
   /** The work conflicts with its base branch in these files — an agent can be sent to resolve them. */
   conflict?: { baseRef: string; paths: string[] }
+  /** Someone else pushed to the published branch: their commits can be brought in first. */
+  moved?: boolean
   /** The files a conflict on landing is being, or was, resolved in. */
   files?: string[]
   /** How the merged result's build and type check went, when the landing asked for them. */

@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { SearchHit, SearchRecord } from '../api'
-import type { ProjectSearchRecordRow } from './projectSearchTypes'
+import type { ProjectSearchHit, ProjectSearchRecordRow } from './projectSearchTypes'
 import {
   fileHitLines,
+  filterSearchHits,
+  groupSearchHits,
   isSearchableQuery,
+  projectSearchMembers,
   projectSearchGroups,
   projectSearchRows,
   projectSearchStatus,
@@ -77,15 +80,18 @@ describe('fileHitLines', () => {
   })
 })
 
+const inP1 = (hits: SearchHit[]): ProjectSearchHit[] =>
+  hits.map((hit) => ({ projectId: 'p1', hit }))
+
 describe('projectSearchGroups', () => {
-  const hits: SearchHit[] = [
+  const hits = inP1([
     { record: groupNote, reference: '&group:g1/gn1', text: 'staging login' },
     { record: note, reference: '&n1', text: 'user qa@example.com, password in the vault' },
     { path: 'src/login.ts', startLine: 3, endLine: 9, snippet: { line: 5, text: 'login()' } },
     { record: story, reference: '#s1', text: 'Login\nLet people sign in' },
     { path: 'README.md' },
     { record: feature, reference: '#s1.f1' },
-  ]
+  ])
 
   it('lists files, stories, features, notes then group notes, each as the search ranked them', () => {
     const groups = projectSearchGroups(hits, 'login')
@@ -96,54 +102,135 @@ describe('projectSearchGroups', () => {
       ['note', 'Notes', 1],
       ['groupNote', 'Group notes', 1],
     ])
-    expect(groups[0].rows.map((r) => r.key)).toEqual(['file:src/login.ts', 'file:README.md'])
+    expect(groups[0].rows.map((r) => r.key)).toEqual(['file:p1:src/login.ts', 'file:p1:README.md'])
   })
 
   it('opens a file at the line that matched, else at the start of its passage', () => {
     const [files] = projectSearchGroups(
-      [...hits, { path: 'docs/a.md', startLine: 12, endLine: 20 }],
+      [...hits, { projectId: 'p2', hit: { path: 'docs/a.md', startLine: 12, endLine: 20 } }],
       'login',
     )
     expect(files.rows.map((r) => r.target)).toEqual([
-      { type: 'file', path: 'src/login.ts', line: 5 },
-      { type: 'file', path: 'README.md' },
-      { type: 'file', path: 'docs/a.md', line: 12 },
+      { type: 'file', projectId: 'p1', path: 'src/login.ts', line: 5 },
+      { type: 'file', projectId: 'p1', path: 'README.md' },
+      { type: 'file', projectId: 'p2', path: 'docs/a.md', line: 12 },
     ])
+    expect(files.rows.map((r) => r.projectId)).toEqual(['p1', 'p1', 'p2'])
     expect(files.rows[0]).toMatchObject({ kind: 'file', lines: 'Line 5', snippet: { line: 5 } })
   })
 
   it('opens a record by its link and shows its status and the text around the query', () => {
     const rows = projectSearchGroups(hits, 'password').flatMap((g) => g.rows)
-    expect(rows.find((r) => r.key === 'record:#s1')).toMatchObject({
+    expect(rows.find((r) => r.key === 'record:p1:#s1')).toMatchObject({
       kind: 'record',
       status: 'in_progress',
       target: { type: 'resource', link: { kind: 'story', projectId: 'p1', storyId: 's1' } },
     })
-    expect(rows.find((r) => r.key === 'record:&n1')).toMatchObject({
+    expect(rows.find((r) => r.key === 'record:p1:&n1')).toMatchObject({
       excerpt: 'user qa@example.com, password in the vault',
     })
-    const noteRow = rows.find((r) => r.key === 'record:&n1')
+    const noteRow = rows.find((r) => r.key === 'record:p1:&n1')
     expect(noteRow && 'status' in noteRow).toBe(false)
-    const featureRow = rows.find((r) => r.key === 'record:#s1.f1')
+    const featureRow = rows.find((r) => r.key === 'record:p1:#s1.f1')
     expect(featureRow && 'excerpt' in featureRow).toBe(false)
   })
 
   it('leaves out headings with nothing under them', () => {
     expect(
-      projectSearchGroups([{ record: note, reference: '&n1' }], 'qa').map((g) => g.key),
+      projectSearchGroups(inP1([{ record: note, reference: '&n1' }]), 'qa').map((g) => g.key),
     ).toEqual(['note'])
     expect(projectSearchGroups([], 'qa')).toEqual([])
   })
 
   it('flattens the groups into the rows the keyboard moves through', () => {
     expect(projectSearchRows(projectSearchGroups(hits, 'login')).map((r) => r.key)).toEqual([
-      'file:src/login.ts',
-      'file:README.md',
-      'record:#s1',
-      'record:#s1.f1',
-      'record:&n1',
+      'file:p1:src/login.ts',
+      'file:p1:README.md',
+      'record:p1:#s1',
+      'record:p1:#s1.f1',
+      'record:p1:&n1',
       'record:&group:g1/gn1',
     ])
+  })
+
+  it('tells apart the same story reference in two members, and ties a group note to none', () => {
+    const rows = projectSearchRows(
+      projectSearchGroups(
+        [
+          { projectId: 'p1', hit: { record: story, reference: '#s1' } },
+          { projectId: 'p2', hit: { record: { ...story, projectId: 'p2' }, reference: '#s1' } },
+          { projectId: 'p2', hit: { record: groupNote, reference: '&group:g1/gn1' } },
+        ],
+        'login',
+      ),
+    )
+    expect(rows.map((r) => [r.key, r.projectId])).toEqual([
+      ['record:p1:#s1', 'p1'],
+      ['record:p2:#s1', 'p2'],
+      ['record:&group:g1/gn1', undefined],
+    ])
+  })
+})
+
+describe('groupSearchHits', () => {
+  it('tags each member’s hits with it, in the group’s order, skipping members that failed', () => {
+    expect(
+      groupSearchHits([
+        { projectId: 'web', result: [{ path: 'a.ts' }, { path: 'b.ts' }] },
+        { projectId: 'api', error: 'index busy' },
+        { projectId: 'admin', result: [{ path: 'a.ts' }] },
+        { projectId: 'docs' },
+      ]),
+    ).toEqual([
+      { projectId: 'web', hit: { path: 'a.ts' } },
+      { projectId: 'web', hit: { path: 'b.ts' } },
+      { projectId: 'admin', hit: { path: 'a.ts' } },
+    ])
+  })
+
+  it('keeps one of a group note every member found', () => {
+    const shared = { record: groupNote, reference: '&group:g1/gn1' }
+    expect(
+      groupSearchHits([
+        { projectId: 'web', result: [shared] },
+        { projectId: 'api', result: [shared, { record: note, reference: '&n1' }] },
+      ]),
+    ).toEqual([
+      { projectId: 'web', hit: shared },
+      { projectId: 'api', hit: { record: note, reference: '&n1' } },
+    ])
+  })
+})
+
+describe('projectSearchMembers / filterSearchHits', () => {
+  const hits: ProjectSearchHit[] = [
+    { projectId: 'web', hit: { path: 'a.ts' } },
+    { projectId: 'web', hit: { record: groupNote, reference: '&group:g1/gn1' } },
+    { projectId: 'admin', hit: { record: story, reference: '#s1' } },
+  ]
+
+  it('counts each member’s results in the group’s order, carrying why one was not searched', () => {
+    expect(
+      projectSearchMembers(
+        [
+          { projectId: 'web', result: [] },
+          { projectId: 'api', error: 'index busy' },
+          { projectId: 'admin', result: [] },
+        ],
+        hits,
+      ),
+    ).toEqual([
+      { projectId: 'web', count: 1 },
+      { projectId: 'api', count: 0, error: 'index busy' },
+      { projectId: 'admin', count: 1 },
+    ])
+  })
+
+  it('keeps every hit for all members, and only that member’s own hits for one', () => {
+    expect(filterSearchHits(hits, undefined)).toBe(hits)
+    expect(filterSearchHits(hits, 'web')).toEqual([hits[0]])
+    expect(filterSearchHits(hits, 'admin')).toEqual([hits[2]])
+    expect(filterSearchHits(hits, 'gone')).toEqual([])
   })
 })
 
@@ -226,13 +313,17 @@ describe('isSearchableQuery', () => {
 
 describe('projectSearchSummary', () => {
   it('counts the results', () => {
-    const groups = projectSearchGroups([{ path: 'a' }, { record: note, reference: '&n1' }], 'qa')
+    const groups = projectSearchGroups(
+      inP1([{ path: 'a' }, { record: note, reference: '&n1' }]),
+      'qa',
+    )
     expect(projectSearchSummary(groups, 'qa')).toBe('2 results for “qa”')
     expect(projectSearchSummary(groups.slice(1), 'qa')).toBe('1 result for “qa”')
   })
 
   it('says when nothing matched', () => {
     expect(projectSearchSummary([], ' qa ')).toBe('Nothing in this project matches “qa”.')
+    expect(projectSearchSummary([], 'qa', 'group')).toBe('Nothing in this group matches “qa”.')
   })
 })
 
@@ -255,9 +346,9 @@ describe('projectSearchStatus', () => {
 })
 
 describe('searchRecordChip', () => {
-  const [storyRow] = projectSearchGroups([{ record: story, reference: '#s1' }], 'login')[0]
+  const [storyRow] = projectSearchGroups(inP1([{ record: story, reference: '#s1' }]), 'login')[0]
     .rows as ProjectSearchRecordRow[]
-  const [noteRow] = projectSearchGroups([{ record: note, reference: '&n1' }], 'qa')[0]
+  const [noteRow] = projectSearchGroups(inP1([{ record: note, reference: '&n1' }]), 'qa')[0]
     .rows as ProjectSearchRecordRow[]
 
   it('shows the chip as described, with the title beside a chip that does not name it', () => {

@@ -72,6 +72,10 @@ describe('isReadableNote', () => {
   it('is false for images (those render as pictures, not text)', () => {
     expect(isReadableNote(ref({ mediaType: 'image/png' }))).toBe(false)
   })
+  it('is false for a page to try, whose HTML is never fetched as text', () => {
+    expect(isReadableNote(ref({ mediaType: 'text/html', kind: 'try-it' }))).toBe(false)
+    expect(isReadableNote(ref({ mediaType: 'text/html', kind: 'file' }))).toBe(true)
+  })
 })
 
 describe('toEvidenceTile', () => {

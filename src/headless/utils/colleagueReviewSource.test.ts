@@ -26,6 +26,7 @@ import type {
 } from './colleagueReviewSourceTypes'
 
 const NOW = Date.parse('2026-11-17T12:00:00.000Z')
+const NOW_ISO = new Date(NOW).toISOString()
 const THREAD = 'https://acme.slack.com/archives/C07REVIEWS/p1763380000123456'
 
 const slack = (over: Partial<SlackConnectionEntry> = {}): SlackConnectionEntry => ({
@@ -515,6 +516,109 @@ describe('reviewThreadView', () => {
       'Read 1 hour ago: the link changed meanwhile, it is read again',
       undefined,
     ])
+  })
+
+  it('says how the reads go from the watch’s health, with what the latest read brought', () => {
+    const view = reviewThreadView(
+      snapshot({
+        status: {
+          ...WATCHING,
+          health: { lastReadAt: WATCHING.lastPoll!.at, failuresInRow: 0 },
+        },
+      }),
+      NOW,
+    )
+    expect(view).toMatchObject({ lastRead: 'Last read 2 minutes ago · 3 messages · 1 new update' })
+    expect(view).not.toHaveProperty('lastReadFailing')
+    expect(view).not.toHaveProperty('signInAgain')
+  })
+
+  it('leaves out what a read brought when the latest read is not the last success', () => {
+    const view = reviewThreadView(
+      snapshot({
+        status: {
+          ...WATCHING,
+          lastPoll: { at: '2026-11-17T11:59:00.000Z', outcome: 'not-offering' },
+          health: { lastReadAt: '2026-11-17T11:50:00.000Z', failuresInRow: 0 },
+        },
+      }),
+      NOW,
+    )
+    expect(view).toMatchObject({ lastRead: 'Last read 10 minutes ago' })
+  })
+
+  it('says since when reads fail, and why, in the one line, flagged as failing', () => {
+    const failedAt = '2026-11-17T11:59:00.000Z'
+    const view = reviewThreadView(
+      snapshot({
+        status: {
+          ...WATCHING,
+          lastPoll: {
+            at: failedAt,
+            outcome: 'failed',
+            error: 'Slack conversations.replies: ratelimited',
+          },
+          health: {
+            lastReadAt: '2026-11-17T11:00:00.000Z',
+            lastFailure: { at: failedAt, error: 'Slack conversations.replies: ratelimited' },
+            failuresInRow: 3,
+            failingSince: '2026-11-17T11:10:00.000Z',
+          },
+        },
+      }),
+      NOW,
+    )
+    expect(view).toMatchObject({
+      lastRead: expect.stringMatching(
+        /^Not read since .+ — Slack conversations\.replies: ratelimited$/,
+      ),
+      lastReadFailing: true,
+    })
+    expect(view).not.toHaveProperty('lastReadError')
+    expect(view).not.toHaveProperty('signInAgain')
+  })
+
+  it('offers a new sign-in on the line when only that gets reads through', () => {
+    const failedAt = '2026-11-17T11:59:00.000Z'
+    const view = reviewThreadView(
+      snapshot({
+        status: {
+          ...WATCHING,
+          lastPoll: { at: failedAt, outcome: 'sign-in-again' },
+          health: {
+            lastFailure: { at: failedAt, error: 'Slack needs a new sign-in', signInAgain: true },
+            failuresInRow: 1,
+            failingSince: failedAt,
+          },
+        },
+      }),
+      NOW,
+    )
+    expect(view).toMatchObject({ lastReadFailing: true, signInAgain: true })
+  })
+
+  it('drops the old thread’s health while another link is on its way', () => {
+    const next = 'https://acme.slack.com/archives/C99/p1763390000000001'
+    const view = reviewThreadView(
+      snapshot({
+        status: {
+          ...WATCHING,
+          health: {
+            lastFailure: { at: NOW_ISO, error: 'x', signInAgain: true },
+            failuresInRow: 2,
+            failingSince: NOW_ISO,
+          },
+        },
+        pending: { kind: 'watch', connectionId: 'slack-1', permalink: next },
+      }),
+      NOW,
+    )
+    expect(view).toMatchObject({ lastRead: 'Not read yet' })
+    expect(view).not.toHaveProperty('lastReadFailing')
+    expect(view).not.toHaveProperty('signInAgain')
+    expect(
+      reviewSourceShown({ ...WATCHING, health: { failuresInRow: 0 } }, { kind: 'clear' }, 0),
+    ).not.toHaveProperty('health')
   })
 
   it('shows the person’s change on its way as saving', () => {

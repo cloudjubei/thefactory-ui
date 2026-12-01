@@ -52,6 +52,10 @@ export const PROCESS_RUN_NEED_DECISIONS = {
 export const PROCESS_RUN_NEED_FAILED_TIMES = (times: number, step: string): string =>
   `failed ${times === 2 ? 'twice' : `${times} times`} on ${step}`
 
+/** A wait on someone outside the run once their answer came: what came, then how to carry on. */
+export const PROCESS_RUN_NEED_OUTSIDE_ARRIVED = (title: string, carryOn: string): string =>
+  `${title} · ${carryOn}`
+
 /** A park on a conflict with the base branch — after "Decide:". */
 export const PROCESS_RUN_NEED_BASE_CONFLICT = (baseRef: string): string =>
   `conflicts with ${baseRef}`

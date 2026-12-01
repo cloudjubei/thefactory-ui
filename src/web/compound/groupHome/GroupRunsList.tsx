@@ -1,3 +1,4 @@
+import type { WorkScope } from 'thefactory-tools/types'
 import { GROUP_STATUS_COPY, type GroupRunRow, type GroupSharedRunRow } from '../../../headless'
 import ProjectChip from '../chips/ProjectChip'
 import ToneBadge from '../chips/ToneBadge'
@@ -9,7 +10,7 @@ export type GroupRunsListProps = {
   nameOf: (projectId: string) => string
   onSelect?: (groupRunId: string) => void
   /** A shared run was selected: it opens as its home project's run. */
-  onSelectRun?: (runId: string, projectId: string) => void
+  onSelectRun?: (runId: string, scope: WorkScope) => void
 }
 
 /**
@@ -53,7 +54,7 @@ export default function GroupRunsList({
             <button
               type="button"
               aria-label={`${run.title} · ${run.line}`}
-              onClick={() => onSelectRun?.(run.id, run.projectId)}
+              onClick={() => onSelectRun?.(run.id, run.scope)}
               className="absolute inset-0 rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-(--accent-primary)"
             />
             <div className="pointer-events-none flex min-w-0 items-center gap-2">

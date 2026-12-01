@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Pressable, ScrollView, Text, View } from 'react-native'
+import type { WorkScope } from 'thefactory-tools/types'
 
 import {
   processGroupCardView,
@@ -10,6 +11,7 @@ import {
 import { nativeRadii, nativeSpace } from '../../tokens/native'
 import SegmentedControl from '../primitives/SegmentedControl'
 import { useNativeTheme } from '../hooks/useNativeTheme'
+import ProcessLaunchRows from '../compound/process/ProcessLaunchRows'
 import type { ChatContext } from '../../headless/api'
 
 export type ProcessGroupRunsViewProps = {
@@ -27,6 +29,8 @@ export type ProcessGroupRunsViewProps = {
   onOpenChat?: (context: ChatContext) => void
   /** Accepted for parity; mobile is always single-pane (push-nav). */
   narrow?: boolean
+  /** Push a process's launch screen for the group; without it no Start a run is offered. */
+  onStartRun?: (processId: string) => void
 }
 
 type Mode = 'current' | 'history'
@@ -41,8 +45,10 @@ export default function ProcessGroupRunsView({
   groupId,
   selectedGroupRunId,
   onSelectGroupRun,
+  onStartRun,
 }: ProcessGroupRunsViewProps) {
   const { theme } = useNativeTheme()
+  const scope = useMemo((): WorkScope => ({ kind: 'group', groupId }), [groupId])
   const { isLoaded, current, history } = useProcessGroupRuns(groupId)
 
   const selectedIsHistory = useMemo(
@@ -81,6 +87,8 @@ export default function ProcessGroupRunsView({
           />
         </View>
       </View>
+
+      {onStartRun ? <ProcessLaunchRows scope={scope} onStartRun={onStartRun} /> : null}
 
       {!isLoaded ? (
         <Text style={{ padding: nativeSpace[3], fontSize: 12, color: theme.text.muted }}>

@@ -33,12 +33,13 @@ export type UseProcesses = {
 }
 
 /**
- * The process library as one project sees it.
+ * The process library as one project sees it — or, with `groupId` and no
+ * project, as a group sees it: its own over the shared library.
  *
  * Standalone hook rather than a context: the list is per-project and read by
  * one screen. Pass `projectId === undefined` to read the shared library alone.
  */
-export function useProcesses(projectId: string | undefined): UseProcesses {
+export function useProcesses(projectId: string | undefined, groupId?: string): UseProcesses {
   const { token } = useAuth()
   const [processes, setProcesses] = useState<ProcessDefinition[]>([])
   const [kinds, setKinds] = useState<ProcessStepKind[]>([])
@@ -59,7 +60,10 @@ export function useProcesses(projectId: string | undefined): UseProcesses {
   const refresh = useCallback(async () => {
     try {
       const [list, caps] = await Promise.all([
-        listProcesses({ query: scope, throwOnError: true }),
+        listProcesses({
+          query: !projectId && groupId ? { groupId } : scope,
+          throwOnError: true,
+        }),
         getProcessCapabilities({ throwOnError: true }),
       ])
       setProcesses(list.data as ProcessDefinition[])
@@ -71,7 +75,7 @@ export function useProcesses(projectId: string | undefined): UseProcesses {
     } finally {
       setIsLoaded(true)
     }
-  }, [scope])
+  }, [scope, projectId, groupId])
 
   useEffect(() => {
     if (!token) return

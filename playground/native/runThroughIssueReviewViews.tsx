@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { ScrollView, Text, View } from 'react-native'
-import { runThroughIssueReviewEntry } from 'thefactory-ui/headless'
+import { evidenceHomeOf, runThroughIssueReviewEntry } from 'thefactory-ui/headless'
 import { useRunThroughIssueReviewOnPage } from '../../src/native/compound/process/RunThroughIssueReview'
 import RunThroughIssueReviewEntry from '../../src/native/compound/process/RunThroughIssueReviewEntry'
 import RunThroughIssueReviewPanel from '../../src/native/compound/process/RunThroughIssueReviewPanel'
@@ -71,7 +71,7 @@ function RunScreen({ state }: { state: IssueReviewState }) {
       </View>
       <RunThroughIssueReviewPanel
         review={review}
-        projectId={run.projectId}
+        projectId={evidenceHomeOf(run)}
         projectName={projectName}
         {...(ISSUE_REVIEW_REPORT.recording ? { recording: ISSUE_REVIEW_REPORT.recording } : {})}
         onDiscuss={() => undefined}

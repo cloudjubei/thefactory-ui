@@ -14,7 +14,13 @@ import { formatDurationMs } from '../../../../headless/utils/time'
 import { toolRowFellShort, toolRowMilestone } from '../../../../headless/utils/gitSetupApproval'
 import { commitReceiptView } from '../../../../headless/utils/gitChangeApproval'
 import { slowToolLabel } from '../../../../headless/utils/backgroundJobs'
-import { TOOL_SLOW_TICK_MS } from '../../../../headless/utils/backgroundJobsConstants'
+import {
+  BACKGROUND_TOOL_RESULT_TYPE,
+  TOOL_SLOW_TICK_MS,
+} from '../../../../headless/utils/backgroundJobsConstants'
+import { backgroundJobIconOf } from '../../../../headless/utils/backgroundJobRow'
+import { useBackgroundJobRow } from '../../../../headless/hooks/useBackgroundJob'
+import BackgroundJobLine from './BackgroundJobLine'
 import StatusIcon, { StatusChip } from './StatusIcon'
 import ToolArgInline from './ToolArgInline'
 import ToolCallHoverCard from './ToolCallHoverCard'
@@ -45,6 +51,7 @@ import ToolAskRowCard from '../ToolAskRowCard'
 import type { ResourceLink } from 'thefactory-tools/types'
 import type { PendingToolGrant } from '../../../../headless/utils/chatTypes'
 import { toolAskRowView } from '../../../../headless/utils/toolAskRow'
+import { findToolsRowView } from '../../../../headless/utils/toolCatalogueUtils'
 
 // Web small-screen breakpoint mirrors the rest of the package
 // (`FileSelector`, `CollapsibleSidebar`) so a single CSS-media-query value
@@ -179,6 +186,13 @@ function ToolCallCardInner({
         : undefined,
     [toolCall.name, toolCall.arguments, result, resultType],
   )
+  const lookup = useMemo(
+    () => findToolsRowView(toolCall, result, resultType),
+    [toolCall, result, resultType],
+  )
+  const job = useBackgroundJobRow({ name: toolCall.name, args: toolCall.arguments, result })
+  const inBackground = resultType === BACKGROUND_TOOL_RESULT_TYPE
+  const jobIcon = inBackground && job.view ? backgroundJobIconOf(job.view) : undefined
 
   const hasArgs = useMemo(() => {
     const a = toolCall.arguments
@@ -211,7 +225,7 @@ function ToolCallCardInner({
   const receipt = commitReceiptView(toolCall.name, result, resultType, toolCall.changeFiles)
   if (receipt) return <CommitReceiptConnected view={receipt} runId={toolCall.runId} />
 
-  const hasPopup = resultType !== 'aborted'
+  const hasPopup = resultType !== 'aborted' && !lookup
   const isRequireConfirm = resultType === 'require_confirmation'
   const alreadyHandled = toolCall.alreadyHandled
   const reason = alreadyHandled ?? toolRowReason(resultType, result)
@@ -220,17 +234,19 @@ function ToolCallCardInner({
   const reviewTool = colleagueReviewToolOf(toolCall.name)
   const ownCard = ticketMove || ticketStory || reviewTool !== undefined
   const detail =
-    resultType === 'errored'
-      ? { code: jsonString(result), language: 'text' as const, label: 'View error' }
-      : resultType === 'success'
-        ? { code: jsonString(result), language: 'json' as const, label: 'View result' }
-        : resultType === 'not_allowed' && result !== undefined && reason === undefined
-          ? {
-              code: toolNotRunReason(result),
-              language: 'text' as const,
-              label: 'Why it did not run',
-            }
-          : null
+    lookup?.names !== undefined
+      ? null
+      : resultType === 'errored'
+        ? { code: jsonString(result), language: 'text' as const, label: 'View error' }
+        : resultType === 'success'
+          ? { code: jsonString(result), language: 'json' as const, label: 'View result' }
+          : resultType === 'not_allowed' && result !== undefined && reason === undefined
+            ? {
+                code: toolNotRunReason(result),
+                language: 'text' as const,
+                label: 'Why it did not run',
+              }
+            : null
 
   const anchorClassName = [
     'block w-full rounded-md border text-sm text-(--text-primary)',
@@ -248,11 +264,11 @@ function ToolCallCardInner({
       <div className="@container">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2">
           <StatusIcon
-            resultType={resultType}
-            fellShort={toolRowFellShort(resultType, milestone)}
+            resultType={jobIcon?.resultType ?? resultType}
+            fellShort={jobIcon?.fellShort ?? toolRowFellShort(resultType, milestone)}
             alreadyHandled={alreadyHandled !== undefined}
           />
-          <span className="min-w-0 truncate font-semibold">{toolCall.name}</span>
+          <span className="min-w-0 truncate font-semibold">{lookup?.label ?? toolCall.name}</span>
           <ToolOriginBadge origin={toolCall.origin} />
           {askView ? (
             <>
@@ -280,6 +296,7 @@ function ToolCallCardInner({
             timeLabel={timeLabel}
             awaitingDecision={toolCall.awaitingDecision === true}
             alreadyHandled={alreadyHandled !== undefined}
+            {...(inBackground && job.view?.label ? { label: job.view.label } : {})}
             slowLabel={
               resultType === 'running'
                 ? slowToolLabel({
@@ -359,6 +376,21 @@ function ToolCallCardInner({
             title={reason}
           >
             {reason}
+          </p>
+        </div>
+      ) : null}
+
+      {job.view ? (
+        <BackgroundJobLine view={job.view} onCancel={job.cancel} showLabel={!inBackground} />
+      ) : null}
+
+      {lookup?.foundLine && !reason ? (
+        <div className="-mt-1 px-3 pb-2">
+          <p
+            className="line-clamp-2 text-xs leading-snug break-words text-(--text-secondary)"
+            title={lookup.foundLine}
+          >
+            {lookup.foundLine}
           </p>
         </div>
       ) : null}

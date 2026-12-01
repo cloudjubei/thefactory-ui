@@ -8,6 +8,24 @@ export type McpServerAuthType = 'none' | 'bearer' | 'oauth'
 
 export type McpServerStatus = 'connected' | 'needs-sign-in' | 'unreachable'
 
+/** A server's hand-registered client: whether a secret is stored, never the secret. */
+export type McpServerClient = {
+  clientId: string
+  /** The return address registered with the client. */
+  redirectUrl?: string
+  hasClientSecret: boolean
+}
+
+/** What setting a hand-registered client sends. A secret left out keeps the stored one while the id stays. */
+export type McpServerClientInput = {
+  clientId: string
+  clientSecret?: string
+  redirectUrl?: string
+}
+
+/** The client form as typed. */
+export type McpServerClientDraft = { clientId: string; clientSecret: string; redirectUrl: string }
+
 /** A server as the backend lists it. It names no credential: `hasCredential` is all a client learns. */
 export type McpServerRow = {
   id: string
@@ -17,6 +35,10 @@ export type McpServerRow = {
   hasCredential: boolean
   /** The person says it only reads: its tools run without asking, and runs get them. */
   onlyReads: boolean
+  /** The client the person registered with the server, on an oauth server. */
+  client?: McpServerClient
+  /** Why its last sign-in failed, until the next one starts. */
+  signInFailure?: string
   source: 'project' | 'group'
   groupId?: string
 }
@@ -51,9 +73,9 @@ export type McpServerInput = { name: string; url: string; authType: McpServerAut
 /** What a server's edit may change. */
 export type McpServerEdit = Partial<McpServerInput> & { onlyReads?: boolean }
 
-/** The event `mcpServers:updated` carries. `signed-in` names no owner: refetch whatever is showing. */
+/** The event `mcpServers:updated` carries. `signed-in` and `sign-in-failed` name no owner: refetch whatever is showing. */
 export type McpServersEvent =
-  | { action: 'signed-in' }
+  | { action: 'signed-in' | 'sign-in-failed' }
   | {
       action: 'added' | 'updated' | 'removed'
       serverId: string
@@ -82,6 +104,8 @@ export type McpServersState = {
   testing: readonly string[]
   /** Sign-ins started here and not ended, by server. */
   signIns: McpServerSignIns
+  /** The servers whose client change is on its way. */
+  savingClient: readonly string[]
   busy: boolean
   /** Why the last read or change failed, in the backend's words. */
   error: string | null
@@ -116,6 +140,16 @@ export type McpServerView = {
   reason?: string
   /** What the person can do about it, when nothing here can fix it. */
   note?: string
+  /** Why its last sign-in failed, as the server said. */
+  signInFailure?: string
+  /** "Client: abc · secret set", while it signs in with a client the person registered. */
+  clientLine?: string
+  /** The client as stored, to fill the form when it is changed. */
+  client?: McpServerClient
+  /** A client the person registered can be set here: an oauth server kept here. */
+  canSetClient: boolean
+  /** Its client change is on its way. */
+  savingClient: boolean
   /** It is changed on its group: this project can only look and test. */
   readOnly: boolean
   /** The person says it only reads. Changed only where `readOnly` is false. */

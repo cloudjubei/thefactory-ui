@@ -1,0 +1,108 @@
+import { Pressable, Text, View } from 'react-native'
+
+import {
+  GROUP_PLAN_COPY,
+  GROUP_PLAN_PHASE_LINES,
+  type GroupPlanLegRow,
+  type GroupPlanPhase,
+  type StoryPlanDecision,
+  type StoryPlanLayout,
+} from '../../../headless'
+import { nativeRadii } from '../../../tokens/native'
+import { useNativeTheme } from '../../hooks/useNativeTheme'
+import PlanGateDecisions from './PlanGateDecisions'
+import PlanGatePanel from './PlanGatePanel'
+
+export type GroupPlanGatePanelProps = {
+  phase: GroupPlanPhase
+  rows: GroupPlanLegRow[]
+  decisions: StoryPlanDecision[]
+  onDecide: (choice: StoryPlanDecision['choice'], note?: string) => void
+  onAnswer?: (legId: string, questionId: string, answer: string) => void
+  onOpenRun?: (row: GroupPlanLegRow) => void
+  initialLayout?: StoryPlanLayout
+  error?: string | null
+}
+
+/** Native peer of the web `GroupPlanGatePanel`. */
+export default function GroupPlanGatePanel({
+  phase,
+  rows,
+  decisions,
+  onDecide,
+  onAnswer,
+  onOpenRun,
+  initialLayout,
+  error,
+}: GroupPlanGatePanelProps) {
+  const { theme, status } = useNativeTheme()
+  return (
+    <View style={{ gap: 12 }} testID={`group-plan-gate-${phase}`}>
+      <Text style={{ fontSize: 13, fontWeight: '600', color: theme.text.primary }}>
+        {GROUP_PLAN_COPY.title}
+      </Text>
+      <Text style={{ fontSize: 12.5, color: theme.text.primary }}>
+        {GROUP_PLAN_PHASE_LINES[phase]}
+      </Text>
+      {rows.map((row) => (
+        <View
+          key={row.legId}
+          style={{
+            gap: 8,
+            padding: 10,
+            borderRadius: nativeRadii[2],
+            borderWidth: 1,
+            borderColor: theme.border.subtle,
+          }}
+        >
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+            <Text
+              style={{
+                fontSize: 11,
+                fontWeight: '500',
+                color: theme.text.secondary,
+                backgroundColor: theme.surface.raised,
+                borderRadius: nativeRadii.round,
+                paddingHorizontal: 8,
+                paddingVertical: 1,
+                overflow: 'hidden',
+              }}
+            >
+              {row.projectName}
+            </Text>
+            <Text style={{ flex: 1, fontSize: 12.5, fontWeight: '500', color: theme.text.primary }}>
+              {row.title}
+            </Text>
+            {onOpenRun ? (
+              <Pressable accessibilityRole="button" onPress={() => onOpenRun(row)}>
+                <Text
+                  style={{
+                    fontSize: 11.5,
+                    color: theme.text.secondary,
+                    textDecorationLine: 'underline',
+                  }}
+                >
+                  {GROUP_PLAN_COPY.openRun}
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
+          {row.stopped ? (
+            <Text style={{ fontSize: 12, color: status.stuck.softFg }}>{row.stopped}</Text>
+          ) : null}
+          {row.view ? (
+            <PlanGatePanel
+              view={row.view}
+              {...(onAnswer
+                ? { onAnswer: (q: string, a: string) => onAnswer(row.legId, q, a) }
+                : {})}
+              {...(initialLayout ? { initialLayout } : {})}
+            />
+          ) : null}
+        </View>
+      ))}
+      <PlanGateDecisions decisions={decisions} onDecide={onDecide} />
+      {error ? <Text style={{ fontSize: 12, color: status.stuck.softFg }}>{error}</Text> : null}
+    </View>
+  )
+}

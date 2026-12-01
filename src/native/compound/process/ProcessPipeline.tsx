@@ -1,3 +1,4 @@
+import { evidenceHomeOf } from '../../../headless/utils/evidenceHome'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { processRunEntryOf } from '../../../headless/utils/processRunEntry'
 import { chatNotifyLevel } from '../../../headless/utils/chatNotify'
@@ -34,6 +35,7 @@ import {
   computeChatRowStatus,
   parkNoteCopy,
   liveCheckWatchView,
+  isPlanGateStep,
   RunChatDraftProvider,
   RunNeedsYouProvider,
   runNeedsYouDiscussDraft,
@@ -110,6 +112,7 @@ import {
   useAppSettings,
   useProcessGroupRun,
   useProcessRun,
+  useRunTitle,
   useProcessRunChat,
   useProcessStopClock,
   useProjects,
@@ -137,6 +140,8 @@ import {
   parkPendingAnswerKey,
   processAnswerPendingLine,
   processParkAnswersView,
+  processHandFinishView,
+  parkAnswerRetryPickStart,
   type ProcessAnswerInFlight,
   useProcessCleanup,
   type ProcessRunStopHolder,
@@ -171,7 +176,9 @@ import Alert from '../../primitives/Alert'
 import ActionMenu, { type ActionMenuItem } from '../ActionMenu'
 import { ScrollRevealProvider } from '../ScrollRevealContext'
 import RichText from '../files/RichText'
+import { HandFinishOffer } from './HandFinishOffer'
 import LiveCheckWatchHeader from './LiveCheckWatchHeader'
+import PlanGateBlock from './PlanGateBlock'
 import AlreadyMergedOffer from './AlreadyMergedOffer'
 import CloseUnmergedConfirm from './CloseUnmergedConfirm'
 import WorkBranchChangesNote from './WorkBranchChangesNote'
@@ -231,6 +238,7 @@ import { isProcessActionsGate } from '../../../headless/utils/colleagueReviewDec
 import type { ReviewGateAnswer } from '../../../headless/utils/colleagueReviewDecisionTypes'
 import { RunPushApprovalCard, RunReviewDecisionCard } from '../chat/ColleagueReviewDecisionCard'
 import RunOutsideWaitCard from './RunOutsideWaitCard'
+import RunGroupStoryAttach from './RunGroupStoryAttach'
 import RunWaitCard from './RunWaitCard'
 import {
   isProcessRunWaitingOnWork,
@@ -380,7 +388,7 @@ function ProcessPipelineAt({
     : own.run && isProcessVariantRun(own.run)
       ? own.run
       : undefined
-  const variantEvidence = useProcessRunEvidence(variantRoot?.projectId, variantRoot?.id)
+  const variantEvidence = useProcessRunEvidence(variantRoot)
   const [variantView, setVariantView] = useState<ProcessVariantRunView | undefined>()
   const {
     isLoaded,
@@ -389,6 +397,7 @@ function ProcessPipelineAt({
     run: heldRun,
     resume,
     setTurnLimit,
+    attachGroupStory,
     setManager,
     setModel,
     retryIntegration,
@@ -534,6 +543,7 @@ function ProcessPipelineAt({
   const now = useDurationTimer(run?.totals?.ticking === true)
   const stopNow = useProcessStopClock()
   const parkAlreadyLanded = useProcessRunAlreadyLanded(run, 'stop')
+  const runTitle = useRunTitle(run)
 
   const drillTo = useCallback((childId: string) => {
     setPanel(null)
@@ -635,7 +645,7 @@ function ProcessPipelineAt({
       : signoff && group
         ? signoffMergeHold(
             group,
-            run.projectId,
+            evidenceHomeOf(run),
             (id) => projects.find((p) => p.id === id)?.title ?? id,
           )
         : undefined
@@ -660,6 +670,7 @@ function ProcessPipelineAt({
   const stopActions = nested.run ? nested : own
   const answering = stopActions.answering
   const stopRun = answering?.stopped ?? nested.run ?? run
+  const handFinish = processHandFinishView(stopRun)
   const escalation = managerView?.escalation
   const stopManager =
     escalation && (escalation.runId === stopRun.id || escalation.runId === run.id)
@@ -745,6 +756,7 @@ function ProcessPipelineAt({
           addedTag={amendments.addedSteps[state.step.id]}
           onDrill={drillTo}
           onOpenPanel={openPanel}
+          {...(onOpenGroupRun ? { onOpenGroupRun } : {})}
           onChooseAtTop={chooseAtTop}
           {...(agentPause.step?.stepId === state.step.id
             ? { agentPause: { view: agentPause.step, onDecide: agentPause.decide } }
@@ -795,6 +807,7 @@ function ProcessPipelineAt({
         <ScrollView ref={scrollRef} contentContainerStyle={{ paddingBottom: nativeSpace[5] }}>
           <RunHead
             run={run}
+            {...(runTitle ? { title: runTitle } : {})}
             stopHolder={stopHolder}
             {...(projectName ? { projectName } : {})}
             depth={stack.length}
@@ -858,6 +871,7 @@ function ProcessPipelineAt({
             />
           ) : null}
           <WorkBranchChangesNote run={run} />
+          <RunGroupStoryAttach run={run} onAttach={attachGroupStory} />
           <DroppedChangesNote run={run} />
           {waitView ? (
             <View style={{ marginHorizontal: nativeSpace[3], marginTop: nativeSpace[3] }}>
@@ -880,7 +894,7 @@ function ProcessPipelineAt({
                     {stopFeatureRef ? (
                       <DependencyRef
                         dependency={stopFeatureRef}
-                        projectId={run.projectId}
+                        projectId={evidenceHomeOf(run)}
                         interactive
                       />
                     ) : null}
@@ -944,6 +958,14 @@ function ProcessPipelineAt({
                       }
                     : {})}
                 />
+                {handFinish ? (
+                  <HandFinishOffer
+                    key={stopPark?.parkedAt}
+                    view={handFinish}
+                    busy={answering !== undefined}
+                    onSend={stopActions.finishByHand}
+                  />
+                ) : null}
               </RunNeedsYouCard>
             ) : managerStatus ? (
               <RunManagerBar
@@ -1020,7 +1042,7 @@ function ProcessPipelineAt({
             <View style={{ paddingHorizontal: nativeSpace[3], paddingTop: nativeSpace[3] }}>
               <ProcessVariantReport
                 view={variantReport}
-                projectId={run.projectId}
+                projectId={evidenceHomeOf(run)}
                 onOpenVariant={openVariant}
                 onOpenSteps={() => setVariantView('lanes')}
                 {...(isProcessReportAccepted(run)
@@ -1077,7 +1099,7 @@ function ProcessPipelineAt({
             <View style={{ paddingHorizontal: nativeSpace[3], paddingTop: nativeSpace[3] }}>
               <NeedsYouScope value={needsYouActions}>
                 <StorySignoffReview
-                  projectId={run.projectId}
+                  projectId={evidenceHomeOf(run)}
                   storyId={run.storyId}
                   storyRunId={run.id}
                   {...(run.featureSplits ? { featureSplits: run.featureSplits } : {})}
@@ -1143,7 +1165,7 @@ function ProcessPipelineAt({
               {variantSection ? (
                 <ProcessVariantPage
                   section={variantSection}
-                  projectId={run.projectId}
+                  projectId={evidenceHomeOf(run)}
                   {...(onSaveFile ? { onSaveFile } : {})}
                 />
               ) : null}
@@ -1322,6 +1344,7 @@ function HeadAction({
  */
 function RunHead({
   run,
+  title = run.title,
   stopHolder,
   depth,
   now,
@@ -1337,6 +1360,8 @@ function RunHead({
   chat,
 }: {
   run: ProcessRun
+  /** The run's title as the header says it; the run's own when left out. */
+  title?: string
   /** Who has the stop the run waits at — its agent manager, or the person. */
   stopHolder: ProcessRunStopHolder | undefined
   depth: number
@@ -1436,13 +1461,13 @@ function RunHead({
               numberOfLines={1}
               style={{ flexShrink: 1, fontSize: 15, fontWeight: '600', color: theme.text.primary }}
             >
-              {run.title}
+              {title}
             </Text>
             <ToneBadge tone={badge.tone} label={badge.label} />
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
             {run.storyId ? (
-              <DependencyRef dependency={run.storyId} projectId={run.projectId} interactive />
+              <DependencyRef dependency={run.storyId} projectId={evidenceHomeOf(run)} interactive />
             ) : null}
             {publication ? <PublicationChip view={publication} /> : null}
             {where ? (
@@ -1619,6 +1644,7 @@ function PipelineNode({
   addedTag,
   onDrill,
   onOpenPanel,
+  onOpenGroupRun,
   onChooseAtTop,
   waitLine,
   agentPause,
@@ -1634,6 +1660,8 @@ function PipelineNode({
   addedTag: string | undefined
   onDrill: (childRunId: string) => void
   onOpenPanel: (target: StepPanelTarget) => void
+  /** Open the group run a group's step runs its legs as. */
+  onOpenGroupRun?: (groupRunId: string) => void
   /** Bring the "Needs you" card at the top of the run into view. */
   onChooseAtTop: () => void
   /** What a step says while it waits for the run's variants. */
@@ -1700,7 +1728,7 @@ function PipelineNode({
         <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
             {featureRef && resolves ? (
-              <DependencyRef dependency={featureRef} projectId={run.projectId} />
+              <DependencyRef dependency={featureRef} projectId={evidenceHomeOf(run)} />
             ) : (
               <Text
                 style={{
@@ -1811,6 +1839,7 @@ function PipelineNode({
             kind={row.preview}
             onOpen={onOpenPanel}
             onDrill={onDrill}
+            {...(onOpenGroupRun ? { onOpenGroupRun } : {})}
           />
         </View>
       ) : null}
@@ -2049,7 +2078,10 @@ function ParkBlock({
   const noteOffer = offered.find((c) => c.choice === noteFor)
   const definitions = retryChoice ? processRetryDefinitionsOf(retryChoice) : undefined
   const pick =
-    retryPick ?? (retryChoice ? processRetryPickStart(retryChoice, manager?.moreTries) : undefined)
+    retryPick ??
+    (retryChoice
+      ? parkAnswerRetryPickStart(retryChoice, answers.lead, manager?.moreTries)
+      : undefined)
   const send = (answer: ParkAnswerView, note: string | undefined) => {
     if (answer.choice === 'change-proof') return setChangingProof(true)
     if (answer.choice === 'split-follow-up') return setSplitting(true)
@@ -2057,8 +2089,12 @@ function ParkBlock({
     if (parkAnswerOpensNote(answer.offer, note)) {
       return setNoteFor(answer.choice as ProcessResumeChoice)
     }
-    if (answer.choice === 'retry' && pick) {
-      const sent = processRetryAnswerPick(answer.offer, pick, manager?.moreTries)
+    if (answer.choice === 'retry' && retryChoice) {
+      const sent = processRetryAnswerPick(
+        answer.offer,
+        retryPick ?? parkAnswerRetryPickStart(retryChoice, answer, manager?.moreTries),
+        manager?.moreTries,
+      )
       if (!processRetrySpendReady(answer.offer, sent)) return
       return onChoose('retry', note, undefined, undefined, sent)
     }
@@ -2115,6 +2151,9 @@ function ParkBlock({
             {managerLine ? PROCESS_NESTED_RUN_OPEN.quiet : PROCESS_NESTED_RUN_OPEN.decide}
           </Text>
         </Pressable>
+      ) : null}
+      {!reflected && isPlanGateStep(run.plan.steps.find((s) => s.id === park.stepId)) ? (
+        <PlanGateBlock run={run} />
       ) : null}
       {manager && !reflected ? <ManagerLine view={manager} /> : null}
       {noteFor ? (
@@ -2236,7 +2275,7 @@ function ParkBlock({
             </View>
           ) : null}
           {alreadyMerged && !reflected ? (
-            <AlreadyMergedOffer projectId={run.projectId} {...alreadyMerged} />
+            <AlreadyMergedOffer projectId={evidenceHomeOf(run)} {...alreadyMerged} />
           ) : null}
         </>
       )}

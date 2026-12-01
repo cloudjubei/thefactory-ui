@@ -1,3 +1,4 @@
+import type { WorkScope } from 'thefactory-tools/types'
 import type { ReactNode } from 'react'
 import {
   GROUP_HOME_DEFAULT_LAYOUT,
@@ -41,7 +42,7 @@ export type GroupHomeProps = {
   /** Why the status is not shown yet, or could not be read. */
   statusNote?: string
   /** A run listed on a member, or for the group, was selected: its id and its home project. */
-  onSelectRun?: (runId: string, projectId: string) => void
+  onSelectRun?: (runId: string, scope: WorkScope) => void
   /** A group run was selected. */
   onSelectGroupRun?: (groupRunId: string) => void
   /** Optional renderer for additional content beneath the project grid

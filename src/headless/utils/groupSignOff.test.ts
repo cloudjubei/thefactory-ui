@@ -469,6 +469,22 @@ describe('groupSignOffScreen', () => {
     expect(groupSignOffScreen(failed, state(), nameOf).canRetry).toBe(false)
   })
 
+  it('offers bringing their commits in only when someone else pushed to a repo’s branch', () => {
+    const failed = data({
+      canDecide: false,
+      canEditOutputs: false,
+      canRetry: true,
+      repos: [repo('be', { pullRequest: { state: 'failed', error: 'no', moved: true } })],
+    })
+    expect(
+      groupSignOffScreen({ ...failed, canBringInPushed: true }, state(), nameOf),
+    ).toMatchObject({
+      canRetry: true,
+      canBringInPushed: true,
+    })
+    expect(groupSignOffScreen(failed, state(), nameOf).canBringInPushed).toBe(false)
+  })
+
   it('counts a by-hand repo among the pull requests still to open', () => {
     const screen = groupSignOffScreen(
       data({

@@ -1,3 +1,4 @@
+import type { WorkScope } from 'thefactory-tools/types'
 import type { ReactNode } from 'react'
 import { Linking, Pressable, Text, View } from 'react-native'
 
@@ -39,7 +40,7 @@ export type GroupTicketPageActions = {
   /** Open one part's story of the group story. */
   onOpenPartStory: (projectId: string, storyId: string) => void
   /** Open a review run's page. */
-  onOpenRun: (projectId: string, runId: string) => void
+  onOpenRun: (scope: WorkScope, runId: string) => void
   onOpenChat: (context: ChatContext) => void
   onRetry: () => void
   /** Approve the round's pull requests and merge them. */
@@ -116,7 +117,7 @@ export default function GroupTicketPage({
       starting={props.reviewing}
       expanded={replyExpanded}
       onStart={props.onReview}
-      {...(liveRun ? { onOpenRun: () => props.onOpenRun(liveRun.projectId, liveRun.id) } : {})}
+      {...(liveRun ? { onOpenRun: () => props.onOpenRun(liveRun.scope, liveRun.id) } : {})}
       {...(reviewChat ? { onOpenChat: () => props.onOpenChat(reviewChat) } : {})}
     />
   )
@@ -133,11 +134,11 @@ export default function GroupTicketPage({
         <TicketRunStrip
           run={run}
           card={runCard}
-          onOpen={(open) =>
-            open.kind === 'run'
-              ? props.onOpenRun(open.projectId, open.runId)
-              : props.onOpenStory(open.groupStoryId)
-          }
+          onOpen={(open) => {
+            if (open.kind === 'run') props.onOpenRun(open.scope, open.runId)
+            else if (open.kind === 'group-run') props.onOpenStory(open.groupStoryId)
+            else if (reviewChat) props.onOpenChat(reviewChat)
+          }}
         />
       ) : null}
       {replyLayout === 'strip' ? banner : null}
@@ -299,11 +300,7 @@ function PageButtons({
     <View style={ROW}>
       {actions.map(button)}
       {reviewRun ? (
-        <Button
-          size="sm"
-          variant="ghost"
-          onPress={() => onOpenRun(reviewRun.projectId, reviewRun.id)}
-        >
+        <Button size="sm" variant="ghost" onPress={() => onOpenRun(reviewRun.scope, reviewRun.id)}>
           {REVIEW_REPLY_TEXT.openRun}
         </Button>
       ) : reviewChat ? (
@@ -445,7 +442,7 @@ function ReviewPart({
   close,
 }: {
   page: GroupTicketPageView
-  onOpenRun: (projectId: string, runId: string) => void
+  onOpenRun: (scope: WorkScope, runId: string) => void
   close?: ReactNode
 }) {
   const { theme } = useNativeTheme()
@@ -477,7 +474,13 @@ function ReviewPart({
                 )
               ) : null}
               {round.merged ? (
-                <Text style={{ fontSize: 12, color: theme.text.secondary }}>{round.merged}</Text>
+                round.merged.permalink ? (
+                  <ExternalLink href={round.merged.permalink}>{round.merged.label}</ExternalLink>
+                ) : (
+                  <Text style={{ fontSize: 12, color: theme.text.secondary }}>
+                    {round.merged.label}
+                  </Text>
+                )
               ) : null}
             </Card>
           ))}
@@ -489,7 +492,7 @@ function ReviewPart({
                   <Pressable
                     key={run.id}
                     accessibilityRole="button"
-                    onPress={() => onOpenRun(run.projectId, run.id)}
+                    onPress={() => onOpenRun(run.scope, run.id)}
                     style={({ pressed }) => ({
                       flexDirection: 'row',
                       alignItems: 'center',

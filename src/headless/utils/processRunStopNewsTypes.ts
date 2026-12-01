@@ -1,7 +1,8 @@
+import type { WorkScope } from 'thefactory-tools/types'
 import type { ChatNotifyLevel } from './chatNotifyTypes'
 
 /** A run that came to need the person: the run to open, in its home project. */
-export type ProcessRunStopNews = { runId: string; projectId: string; title: string }
+export type ProcessRunStopNews = { runId: string; scope: WorkScope; title: string }
 
 /** What each run needed the person for when last looked at (`processRunStopKey`), by run id. */
 export type ProcessRunStopMarks = ReadonlyMap<string, string>

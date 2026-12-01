@@ -726,6 +726,7 @@ export function reviewTabs(input: ReviewTabsInput): ReviewTab[] {
     screens: input.screensProof ?? input.screens,
     walkthrough: undefined,
     runthrough: undefined,
+    'try-it': undefined,
     loom: input.loom && input.loom.left > 0 ? input.loom.left : undefined,
     tests: input.testCount > 0 ? input.testCount : undefined,
     build: undefined,
@@ -737,6 +738,7 @@ export function reviewTabs(input: ReviewTabsInput): ReviewTab[] {
     screens: input.screens > 0,
     walkthrough: input.walkthroughs > 0,
     runthrough: input.runThrough !== undefined,
+    'try-it': input.tryIt !== undefined,
     loom: (input.loom?.total ?? 0) > 0,
     tests: input.testChecks > 0,
     build: input.buildChecks > 0,
@@ -753,6 +755,9 @@ export function reviewTabs(input: ReviewTabsInput): ReviewTab[] {
       ...(id === 'loom' && input.loom ? { chip: loomTabChip(input.loom.left) } : {}),
       ...(id === 'runthrough' && input.runThrough
         ? { chip: { label: REVIEW_TAB_LABELS.runthrough, state: input.runThrough } }
+        : {}),
+      ...(id === 'try-it' && input.tryIt
+        ? { chip: { label: REVIEW_TAB_LABELS['try-it'], state: input.tryIt } }
         : {}),
       ...(id === 'changes' && input.changes
         ? {

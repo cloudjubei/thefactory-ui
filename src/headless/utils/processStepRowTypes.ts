@@ -29,6 +29,7 @@ export type ProcessStepPreviewKind =
   | 'code-review'
   | 'report'
   | 'stages'
+  | 'legs'
   | 'checks'
   | 'attempt'
   | 'signoff'

@@ -1,3 +1,4 @@
+import type { WorkScope } from 'thefactory-tools/types'
 import { useState, type ReactNode } from 'react'
 
 import {
@@ -38,7 +39,7 @@ export type GroupTicketPageActions = {
   /** Open one part's story of the group story. */
   onOpenPartStory: (projectId: string, storyId: string) => void
   /** Open a review run's page. */
-  onOpenRun: (projectId: string, runId: string) => void
+  onOpenRun: (scope: WorkScope, runId: string) => void
   onOpenChat: (context: ChatContext) => void
   onRetry: () => void
   /** Back to the Tickets tab; without it the app bar's back stands in. */
@@ -134,7 +135,7 @@ export default function GroupTicketPage({
       starting={props.reviewing}
       expanded={replyExpanded}
       onStart={props.onReview}
-      {...(liveRun ? { onOpenRun: () => props.onOpenRun(liveRun.projectId, liveRun.id) } : {})}
+      {...(liveRun ? { onOpenRun: () => props.onOpenRun(liveRun.scope, liveRun.id) } : {})}
       {...(reviewChat ? { onOpenChat: () => props.onOpenChat(reviewChat) } : {})}
     />
   )
@@ -143,11 +144,11 @@ export default function GroupTicketPage({
     <TicketRunStrip
       run={run}
       card={props.runCard}
-      onOpen={(open) =>
-        open.kind === 'run'
-          ? props.onOpenRun(open.projectId, open.runId)
-          : props.onOpenStory(open.groupStoryId)
-      }
+      onOpen={(open) => {
+        if (open.kind === 'run') props.onOpenRun(open.scope, open.runId)
+        else if (open.kind === 'group-run') props.onOpenStory(open.groupStoryId)
+        else if (reviewChat) props.onOpenChat(reviewChat)
+      }}
     />
   ) : null
   const parts: Record<PagePart, ReactNode> = {
@@ -329,7 +330,7 @@ function PageButtons({
         <Button
           size="sm"
           variant="secondary"
-          onClick={() => onOpenRun(reviewRun.projectId, reviewRun.id)}
+          onClick={() => onOpenRun(reviewRun.scope, reviewRun.id)}
         >
           {REVIEW_REPLY_TEXT.openRun}
         </Button>
@@ -488,7 +489,7 @@ function ReviewPart({
   close,
 }: {
   page: GroupTicketPageView
-  onOpenRun: (projectId: string, runId: string) => void
+  onOpenRun: (scope: WorkScope, runId: string) => void
   close?: ReactNode
 }) {
   const { review } = page
@@ -517,9 +518,11 @@ function ReviewPart({
                   )
                 ) : null}
                 {round.merged ? (
-                  <span className="basis-full text-[12px] text-(--text-secondary)">
-                    {round.merged}
-                  </span>
+                  round.merged.permalink ? (
+                    <ExternalLink href={round.merged.permalink}>{round.merged.label}</ExternalLink>
+                  ) : (
+                    <span className="text-(--text-secondary)">{round.merged.label}</span>
+                  )
                 ) : null}
               </li>
             ))}
@@ -532,7 +535,7 @@ function ReviewPart({
                   <li key={run.id}>
                     <button
                       type="button"
-                      onClick={() => onOpenRun(run.projectId, run.id)}
+                      onClick={() => onOpenRun(run.scope, run.id)}
                       className="inline-flex items-center gap-1.5 rounded-md border border-(--border-subtle) bg-(--surface-raised) px-2 py-1 text-[12px] text-(--text-primary) hover:bg-(--surface-hover)"
                     >
                       {run.label}

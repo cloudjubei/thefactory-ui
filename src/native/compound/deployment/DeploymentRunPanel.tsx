@@ -1,0 +1,267 @@
+import { useState } from 'react'
+import { Text, View, type ViewStyle } from 'react-native'
+import {
+  DEPLOYMENT_AT_COMMIT,
+  DEPLOYMENT_CARRY_ON,
+  DEPLOYMENT_COMMITS,
+  DEPLOYMENT_PROGRESS,
+  DEPLOYMENT_RETRY,
+  DEPLOYMENT_STARTED_BY,
+  DEPLOYMENT_STEP_CARRIED,
+  DEPLOYMENT_STEP_CONFIRMED,
+  DEPLOYMENT_STEP_NO_OUTPUT,
+  DEPLOYMENT_STEP_NOT_STARTED,
+  DEPLOYMENT_STEP_SKIPPED,
+  DEPLOYMENT_STOP,
+  DEPLOYMENT_STOP_DEPLOYMENT,
+  DEPLOYMENT_STOPPED_NOTE,
+  deploymentStepBody,
+  foldDeploymentSteps,
+  useDeploymentOpenSteps,
+  type DeploymentRunActions,
+  type DeploymentRunView,
+  type DeploymentStepBodyKind,
+  type DeploymentStepRowView,
+} from '../../../headless'
+import { nativeFontFamilies, nativeRadii } from '../../../tokens/native'
+import { useNativeTheme } from '../../hooks/useNativeTheme'
+import { Button } from '../../primitives/Button'
+import DurationChip from '../chips/DurationChip'
+import ToneBadge from '../chips/ToneBadge'
+import { TerminalOutput } from '../TerminalOutput'
+import DeploymentStepList from './DeploymentStepList'
+
+export type DeploymentRunPanelProps = {
+  run: DeploymentRunView
+  actions: DeploymentRunActions
+  heading?: string
+  folded?: boolean
+}
+
+const QUIET_WORDS: Partial<Record<DeploymentStepBodyKind, string>> = {
+  queued: DEPLOYMENT_STEP_NOT_STARTED,
+  skipped: DEPLOYMENT_STEP_SKIPPED,
+  confirmed: DEPLOYMENT_STEP_CONFIRMED,
+}
+
+/** Native peer of web's `DeploymentRunPanel`: one deployment as its steps, decisions on their step. */
+export default function DeploymentRunPanel({
+  run,
+  actions,
+  heading,
+  folded = false,
+}: DeploymentRunPanelProps) {
+  const { theme, status } = useNativeTheme()
+  const { open, toggle } = useDeploymentOpenSteps(run, actions.openStep)
+  const [unfolded, setUnfolded] = useState(false)
+  const acting = actions.acting(run.id)
+
+  const callout = (tone: 'on_hold' | 'stuck' | 'empty'): ViewStyle => ({
+    gap: 6,
+    padding: 12,
+    borderWidth: 1,
+    borderRadius: nativeRadii[3],
+    borderColor: tone === 'empty' ? theme.border.default : status[tone].softBorder,
+    backgroundColor: tone === 'empty' ? theme.surface.base : status[tone].softBg,
+  })
+  const title = (text: string) => (
+    <Text style={{ fontSize: 13, fontWeight: '600', color: theme.text.primary }}>{text}</Text>
+  )
+  const line = (text: string) => (
+    <Text style={{ fontSize: 12, color: theme.text.secondary }}>{text}</Text>
+  )
+  const muted = (text: string) => (
+    <Text style={{ fontSize: 12, color: theme.text.muted }}>{text}</Text>
+  )
+  const output = (text: string | undefined) =>
+    text === undefined ? null : text ? (
+      <TerminalOutput text={text} />
+    ) : (
+      muted(DEPLOYMENT_STEP_NO_OUTPUT)
+    )
+  const stopButton = (label: string) =>
+    run.canStop ? (
+      <Button variant="ghost" size="sm" onPress={() => actions.requestStop(run.id)}>
+        {label}
+      </Button>
+    ) : null
+  const buttons = {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 6,
+  } as const
+
+  const body = (row: DeploymentStepRowView) => {
+    if (!open.has(row.id)) return null
+    const log = row.attempt > 0 ? actions.logOf(run.id, row.id, row.attempt) : undefined
+    const kind = deploymentStepBody(run, row)
+    const confirm = run.confirm
+    const failure = run.failure
+    if (kind === 'confirm' && confirm) {
+      return (
+        <View style={callout('on_hold')}>
+          {title(confirm.question)}
+          {line(confirm.what)}
+          <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
+            {line(DEPLOYMENT_AT_COMMIT)}
+            <Text
+              style={{
+                fontFamily: nativeFontFamilies.mono,
+                fontSize: 11.5,
+                color: theme.text.primary,
+              }}
+            >
+              {confirm.shortSha}
+            </Text>
+          </View>
+          {confirm.commits.length > 0 ? (
+            <View style={{ gap: 4 }}>
+              {line(DEPLOYMENT_COMMITS(confirm.commits.length))}
+              {confirm.commits.map((c) => (
+                <View key={c.sha} style={{ flexDirection: 'row', gap: 8 }}>
+                  <Text
+                    style={{
+                      fontFamily: nativeFontFamilies.mono,
+                      fontSize: 11,
+                      color: theme.text.muted,
+                    }}
+                  >
+                    {c.shortSha}
+                  </Text>
+                  <Text style={{ flex: 1, fontSize: 12, color: theme.text.primary }}>
+                    {c.subject}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          ) : null}
+          <View style={buttons}>
+            <Button
+              size="sm"
+              disabled={acting}
+              onPress={() => void actions.confirm(run.id, confirm.stepId)}
+            >
+              {confirm.button}
+            </Button>
+            {stopButton(DEPLOYMENT_STOP_DEPLOYMENT)}
+          </View>
+        </View>
+      )
+    }
+    if (kind === 'carry-on-ask' && failure?.ask) {
+      return (
+        <View style={{ gap: 8 }}>
+          {output(log)}
+          <View style={callout('stuck')}>
+            {title(failure.ask.question)}
+            {line(failure.ask.error)}
+            {line(failure.ask.next)}
+            <View style={buttons}>
+              <Button
+                variant="danger"
+                size="sm"
+                disabled={acting}
+                onPress={() => void actions.carryOn(run.id, failure.stepId)}
+              >
+                {DEPLOYMENT_CARRY_ON}
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={acting}
+                onPress={() => void actions.retry(run.id, failure.stepId)}
+              >
+                {DEPLOYMENT_RETRY}
+              </Button>
+              {stopButton(DEPLOYMENT_STOP_DEPLOYMENT)}
+            </View>
+          </View>
+        </View>
+      )
+    }
+    if (kind === 'failure' && failure) {
+      return (
+        <View style={{ gap: 8 }}>
+          {output(log)}
+          <View style={callout('stuck')}>
+            {title(failure.reason)}
+            <View style={buttons}>
+              <Button
+                size="sm"
+                disabled={acting}
+                onPress={() => void actions.retry(run.id, failure.stepId)}
+              >
+                {DEPLOYMENT_RETRY}
+              </Button>
+              {failure.canCarryOn ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={acting}
+                  onPress={() => void actions.askCarryOn(run.id, failure.stepId)}
+                >
+                  {DEPLOYMENT_CARRY_ON}
+                </Button>
+              ) : null}
+              {stopButton(DEPLOYMENT_STOP_DEPLOYMENT)}
+            </View>
+            <Text style={{ fontSize: 11, color: theme.text.muted }}>{failure.hint}</Text>
+          </View>
+        </View>
+      )
+    }
+    if (kind === 'stopped') {
+      return (
+        <View style={{ gap: 8 }}>
+          {output(log)}
+          <View style={callout('empty')}>
+            {title(run.stoppedAt ?? '')}
+            {line(DEPLOYMENT_STOPPED_NOTE)}
+          </View>
+        </View>
+      )
+    }
+    if (kind === 'output') return output(log)
+    if (kind === 'carried') {
+      return (
+        <View style={{ gap: 8 }}>
+          {muted(DEPLOYMENT_STEP_CARRIED)}
+          {output(log)}
+        </View>
+      )
+    }
+    return muted(QUIET_WORDS[kind] ?? '')
+  }
+
+  const shown = foldDeploymentSteps(run.steps, run.currentStepId, !folded || unfolded)
+  return (
+    <View style={{ gap: 10 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+        {heading ? (
+          <Text style={{ fontSize: 13, fontWeight: '600', color: theme.text.primary }}>
+            {heading}
+          </Text>
+        ) : null}
+        <ToneBadge tone={run.tone} label={run.statusLabel} />
+        {run.duration ? <DurationChip label={run.duration} /> : null}
+        <View style={{ flex: 1 }} />
+        {stopButton(DEPLOYMENT_STOP)}
+      </View>
+      <Text style={{ fontSize: 12, color: theme.text.muted }}>
+        {folded
+          ? `${DEPLOYMENT_PROGRESS(run.doneCount, run.total)} · ${run.progress}`
+          : DEPLOYMENT_STARTED_BY(run.started)}
+      </Text>
+      <DeploymentStepList
+        rows={shown.rows}
+        earlier={shown.earlier}
+        later={shown.later}
+        onUnfold={() => setUnfolded(true)}
+        onToggle={(row) => toggle(row.id)}
+        renderBody={body}
+      />
+    </View>
+  )
+}

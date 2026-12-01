@@ -34,6 +34,7 @@ import {
   reviewTabs,
   runReports,
   runThroughReport,
+  tryItView,
   withoutRunThroughFilings,
   runReviewFacts,
   screenPairFileStem,
@@ -93,6 +94,7 @@ import {
   ReviewTabBar,
   ScreensTab,
   RunThroughTab,
+  TryItTab,
   WalkthroughTab,
   WorkBar,
   type ChangeFile,
@@ -384,6 +386,7 @@ export default function CliRunArtifactPanel({
     () => runThroughReport(currentFilings, currentFilings),
     [currentFilings],
   )
+  const tryIt = useMemo(() => tryItView(currentFilings), [currentFilings])
   const evidenceGroups = useMemo(
     () => groupEvidence(shownFilings, { baseSha: review?.baseSha }),
     [shownFilings, review?.baseSha],
@@ -539,6 +542,7 @@ export default function CliRunArtifactPanel({
     buildChecks: ranReviewChecks(buildChecks).length,
     changedFiles: changesKnown ? changeFiles.length : files.length > 0 ? files.length : undefined,
     ...(runThrough ? { runThrough: runThrough.state } : {}),
+    ...(tryIt ? { tryIt: tryIt.state } : {}),
   })
   const currentTab: ReviewTabId =
     activeTab && tabs.some((t) => t.id === activeTab) ? activeTab : (tabs[0]?.id ?? 'changes')
@@ -933,6 +937,8 @@ export default function CliRunArtifactPanel({
                   />
                 ) : currentTab === 'walkthrough' ? (
                   <WalkthroughTab projectId={projectId} recordings={recordings} />
+                ) : currentTab === 'try-it' && tryIt ? (
+                  <TryItTab projectId={projectId} view={tryIt} />
                 ) : currentTab === 'runthrough' && runThrough ? (
                   <RunThroughTab projectId={projectId} view={runThrough} />
                 ) : currentTab === 'tests' ? (

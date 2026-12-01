@@ -134,6 +134,7 @@ export default function GroupSignOffSection({
         actionError={signOff.actionError}
         onDecide={signOff.decide}
         onRetry={signOff.retry}
+        onBringInPushed={signOff.bringInPushed}
         {...(onSaveFile ? { onDownload: download } : {})}
         {...(onCopy ? { onCopy } : {})}
         onOpenRun={onOpenLegRun}
@@ -166,7 +167,7 @@ export default function GroupSignOffSection({
                     ...slot,
                     chatContext: processRunChatContext({
                       id: testRepo.runId!,
-                      projectId: testRepo.projectId,
+                      scope: { kind: 'project', projectId: testRepo.projectId },
                     }),
                     note: TEST_SESSION_COPY.chipNote,
                   }),

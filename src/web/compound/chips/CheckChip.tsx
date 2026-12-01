@@ -12,6 +12,7 @@ import {
   IconMobile,
   IconMonitor,
   IconPlay,
+  IconPointer,
   IconRoute,
   IconTests,
 } from '../../icons'
@@ -29,6 +30,7 @@ const GLYPH: Record<CheckMethodId, ComponentType<{ className?: string }>> = {
   report: IconDocument,
   diff: IconDiff,
   runthrough: IconRoute,
+  'try-it': IconPointer,
 }
 
 export type CheckChipProps = {

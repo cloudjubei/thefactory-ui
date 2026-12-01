@@ -24,6 +24,7 @@ import {
   IconMobile,
   IconMonitor,
   IconPlay,
+  IconPointer,
   IconRoute,
   IconTests,
 } from '../../icons'
@@ -41,6 +42,7 @@ const GLYPH: Record<CheckMethodId, ComponentType<{ size?: number; color?: string
   report: IconDocument,
   diff: IconDiff,
   runthrough: IconRoute,
+  'try-it': IconPointer,
 }
 
 export type CheckChipPalette = { bg: string; border: string; fg: string; dashed: boolean }

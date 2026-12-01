@@ -1,4 +1,4 @@
-import type { ProcessParkAction, ProcessWaitingKind } from 'thefactory-tools/types'
+import type { ProcessParkAction, ProcessWaitingKind, ProofKind } from 'thefactory-tools/types'
 
 import type { ParkNoteCopy, RequestProofChoice } from './processParkNoteTypes'
 
@@ -61,10 +61,14 @@ export const ACCEPT_DROPPED_NOTE_COPY: ParkNoteCopy = {
 
 export const PARK_NOTE_CANCEL = 'Cancel'
 
+/** The proof kind of a page to try. */
+export const TRY_IT_PROOF_KIND: ProofKind = 'try-it'
+
 /** What a request for changes can require of its fix, in the order the composer offers it. */
 export const REQUEST_PROOF_CHOICES: readonly RequestProofChoice[] = [
   { kind: 'ui-before-after', label: 'Require on-screen proof (before/after screens)' },
   { kind: 'ui-video', label: 'Require a before/after video' },
+  { kind: TRY_IT_PROOF_KIND, label: 'Require a page to try at sign-off' },
   { kind: 'unit-tests', label: 'Require tests that cover the change' },
   { kind: 'live-backend', label: 'Require a check against the live backend' },
 ]

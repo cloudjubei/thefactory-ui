@@ -102,6 +102,7 @@ export const GROUP_SIGN_OFF_TEXT = {
   readFailed: 'The sign-off could not be read.',
   decideFailed: 'The decision did not go through.',
   retryFailed: 'The pull requests could not be tried again.',
+  bringInFailed: 'Their commits could not be brought in.',
   loading: 'Reading the sign-off…',
   held: 'Decided once for all repos, at the group sign-off',
   heldBadge: 'Group sign-off',

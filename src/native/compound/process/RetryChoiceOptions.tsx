@@ -4,6 +4,7 @@ import {
   PROCESS_RETRY_MODE_HEADING,
   PROCESS_RETRY_MODE_LABELS,
   processRetryDefinitionsView,
+  processRetryModeShown,
   processTurnLimitOfView,
   type ProcessRetryDefinitionsOffer,
   type ProcessRetryOffer,
@@ -134,7 +135,7 @@ export function RetryChoiceOptions({
                 value: mode,
                 label: PROCESS_RETRY_MODE_LABELS[mode],
               }))}
-              value={pick.retryMode ?? 'continue'}
+              value={processRetryModeShown(retry, pick)}
               onChange={(mode) => onPick({ ...pick, retryMode: mode as ProcessRetryMode })}
             />
           ) : (
@@ -143,7 +144,7 @@ export function RetryChoiceOptions({
             </Text>
           )}
           <Text style={{ fontSize: 10, color: theme.text.muted }}>
-            {pick.retryMode ? PROCESS_RETRY_MODE_DETAILS[pick.retryMode] : ''} {retry.reason}
+            {PROCESS_RETRY_MODE_DETAILS[processRetryModeShown(retry, pick)]} {retry.reason}
           </Text>
         </View>
       ) : null}

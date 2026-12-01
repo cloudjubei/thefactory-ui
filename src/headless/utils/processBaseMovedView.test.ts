@@ -8,6 +8,7 @@ const moved = { baseRef: 'main', baseSha: 'c'.repeat(40), commits: 2 }
 const run = (over: Partial<ProcessRun> = {}): ProcessRun => ({
   id: 'r',
   projectId: 'p',
+  scope: { kind: 'project' as const, projectId: 'p' },
   title: 'Run',
   plan: {
     definitionId: 'feature-default',

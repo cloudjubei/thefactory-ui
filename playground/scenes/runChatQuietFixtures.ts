@@ -4,6 +4,7 @@ import {
   fakeProcessRunsMatching,
   FAKE_REVIEW_RUN,
 } from '../../src/fakeBackend/fixtures/processRuns'
+import { FAKE_GROUP_ID } from '../../src/fakeBackend/fixtures/projects'
 import type { FixtureRoutes } from './onFixtures'
 
 /**
@@ -38,10 +39,13 @@ export const RUN_CHAT_STANDINGS: readonly {
   },
 ]
 
-/** The project the review is filed under: its runs list and its chat list show it. */
-export const RUN_CHAT_PROJECT_ID = FAKE_REVIEW_RUN.projectId
+/** A project the group's review also belongs to: its runs list shows the run. */
+export const RUN_CHAT_PROJECT_ID = FAKE_REVIEW_RUN.alsoProjectIds![0]!
 
-const RUNNING: ProcessRun = { ...FAKE_REVIEW_RUN, alsoProjectIds: [] }
+/** The group that owns the review: its chat list shows the run's chat. */
+export const RUN_CHAT_GROUP_ID = FAKE_GROUP_ID
+
+const RUNNING: ProcessRun = { ...FAKE_REVIEW_RUN }
 
 const STOPPED: ProcessRun = {
   ...RUNNING,

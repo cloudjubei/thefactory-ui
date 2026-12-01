@@ -1,0 +1,144 @@
+import type { ReactNode } from 'react'
+import { DEPLOYMENT_EARLIER, DEPLOYMENT_LATER, type DeploymentStepRowView } from '../../../headless'
+import DurationChip from '../chips/DurationChip'
+import ToneBadge from '../chips/ToneBadge'
+import DeploymentStepIcon from './DeploymentStepIcon'
+
+export type DeploymentStepListProps = {
+  rows: DeploymentStepRowView[]
+  /** Steps hidden above and below a folded list; a press shows them all. */
+  earlier?: number
+  later?: number
+  onUnfold?: () => void
+  /** A row's own control at its right, in place of its state: the start form's switch. */
+  renderControl?: (row: DeploymentStepRowView) => ReactNode
+  /** What opens under a row. */
+  renderBody?: (row: DeploymentStepRowView) => ReactNode
+  /** A row press: rows open on click. */
+  onToggle?: (row: DeploymentStepRowView) => void
+  /** Without its own frame, inside a card that has one. */
+  bare?: boolean
+}
+
+const ROW_TINT: Partial<Record<DeploymentStepRowView['state'], string>> = {
+  running: 'bg-(--status-running-soft-bg)/40',
+  checks: 'bg-(--status-running-soft-bg)/40',
+  needs: 'bg-(--status-on_hold-soft-bg)/50',
+  failed: 'bg-(--status-stuck-soft-bg)/50',
+}
+
+function StepState({ row }: { row: DeploymentStepRowView }) {
+  if (row.state === 'needs') return <ToneBadge tone="on_hold">{row.stateLabel}</ToneBadge>
+  if (row.state === 'failed') return <ToneBadge tone="stuck">{row.stateLabel}</ToneBadge>
+  if (row.duration && row.state === 'done') return <DurationChip label={row.duration} />
+  if (row.state === 'running' || row.state === 'checks') {
+    return (
+      <DurationChip label={row.duration ? `${row.stateLabel} · ${row.duration}` : row.stateLabel} />
+    )
+  }
+  return <span className="text-[11px] text-(--text-muted)">{row.stateLabel}</span>
+}
+
+function Fold({ label, onPress }: { label: string; onPress?: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onPress}
+      className="block w-full border-t border-(--border-subtle) py-1.5 pr-3.5 pl-10 text-left text-xs text-(--text-muted) first:border-t-0 hover:text-(--text-secondary)"
+    >
+      {label}
+    </button>
+  )
+}
+
+/**
+ * A deployment's steps as one numbered list, like the run pipeline: a divider
+ * where the branch changes, each step's state at its right, and what belongs
+ * to a step — its output, its confirmation, its failure — open under it.
+ */
+export default function DeploymentStepList({
+  rows,
+  earlier = 0,
+  later = 0,
+  onUnfold,
+  renderControl,
+  renderBody,
+  onToggle,
+  bare = false,
+}: DeploymentStepListProps) {
+  return (
+    <div
+      className={
+        bare
+          ? 'overflow-hidden'
+          : 'overflow-hidden rounded-[10px] border border-(--border-subtle) bg-(--surface-raised)'
+      }
+    >
+      {earlier > 0 ? <Fold label={DEPLOYMENT_EARLIER(earlier)} onPress={onUnfold} /> : null}
+      {rows.map((row) => {
+        const body = renderBody?.(row)
+        const control = renderControl?.(row)
+        const muted = row.state === 'skipped' || row.state === 'carried'
+        return (
+          <div key={row.id}>
+            {row.stage && earlier === 0 ? (
+              <div className="border-t border-(--border-subtle) bg-(--surface-base) px-3.5 py-1.5 text-[10.5px] font-bold tracking-[.07em] text-(--text-muted) uppercase first:border-t-0">
+                {row.stage.label}
+              </div>
+            ) : null}
+            <div
+              className={`border-t border-(--border-subtle) px-3.5 py-2 ${ROW_TINT[row.state] ?? ''}`}
+            >
+              <div
+                role={onToggle ? 'button' : undefined}
+                tabIndex={onToggle ? 0 : undefined}
+                onClick={onToggle ? () => onToggle(row) : undefined}
+                onKeyDown={
+                  onToggle
+                    ? (e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault()
+                          onToggle(row)
+                        }
+                      }
+                    : undefined
+                }
+                className={`flex items-center gap-2.5 ${onToggle ? 'cursor-pointer' : ''}`}
+              >
+                <span className="w-[18px] shrink-0 text-right text-[11px] text-(--text-muted) tabular-nums">
+                  {row.number}
+                </span>
+                <DeploymentStepIcon state={row.state} />
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span
+                      className={`text-[13px] font-medium ${muted ? 'text-(--text-muted)' : 'text-(--text-primary)'}`}
+                    >
+                      {row.title}
+                    </span>
+                    {row.tags.map((tag) => (
+                      <span
+                        key={tag}
+                        className="inline-flex h-5 items-center rounded-full border border-(--border-default) bg-(--surface-base) px-1.5 text-[10.5px] whitespace-nowrap text-(--text-secondary)"
+                      >
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
+                  {row.detail ? (
+                    <div className="truncate font-mono text-[11px] text-(--text-muted)">
+                      {row.detail}
+                    </div>
+                  ) : null}
+                </div>
+                {control ?? <StepState row={row} />}
+              </div>
+              {body ? <div className="mt-2 mb-0.5 ml-7">{body}</div> : null}
+            </div>
+          </div>
+        )
+      })}
+      {later > 0 ? <Fold label={DEPLOYMENT_LATER(later)} onPress={onUnfold} /> : null}
+    </div>
+  )
+}

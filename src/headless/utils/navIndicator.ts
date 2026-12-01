@@ -1,3 +1,4 @@
+import { DEPLOYMENT_NEEDS_YOU_TITLE } from './deploymentConstants'
 import type { BadgeCounts } from '../hooks/useBadgeCountsCore'
 import { formatBadgeCount } from './badgeAggregation'
 import { REVIEW_OFFER_TEXT, REVIEW_OFFERS_CHANNEL } from './colleagueReviewSourceConstants'
@@ -158,9 +159,11 @@ export function scopeRowIndicator(state: BadgeState, inFlightRequests = 0): NavR
 export function shellTabIndicator(
   tab: ShellTabKey,
   counts: BadgeCounts,
-  { viewing }: { viewing: boolean },
+  { viewing, deploymentsWaiting = 0 }: { viewing: boolean; deploymentsWaiting?: number },
 ): NavRowIndicator {
   switch (tab) {
+    case 'deployment':
+      return deploymentTabIndicator(deploymentsWaiting)
     case 'chat':
       return chatTabIndicator(
         { unread: counts.chat, waiting: counts.chatWaiting, thinking: counts.chatThinking },
@@ -205,7 +208,8 @@ export function shellTabIndicator(
  * chat clears it; `expiredSignIns` names the expired sign-ins those chats use.
  * Processes counts the group runs waiting at their one sign-off (`signOffs`).
  * Tickets counts the updates its watched Slack thread brought that wait for the
- * person (`reviewOffers`).
+ * person (`reviewOffers`). Deployment counts its projects' deployments that wait
+ * on the person (`deploymentsWaiting`).
  */
 export function groupTabIndicator(
   tab: GroupTabKey,
@@ -213,8 +217,10 @@ export function groupTabIndicator(
   expiredSignIns: readonly string[] = [],
   signOffs = 0,
   reviewOffers = 0,
+  deploymentsWaiting = 0,
 ): NavRowIndicator {
   if (tab === 'chat') return chatTabIndicator(groupChats, expiredSignIns)
+  if (tab === 'deployment') return deploymentTabIndicator(deploymentsWaiting)
   if (tab === 'tickets' && reviewOffers > 0) {
     return {
       kind: 'ink',
@@ -226,6 +232,16 @@ export function groupTabIndicator(
     return navRowIndicator({ parts: [{ channel: 'processes', count: signOffs }], rollup: false })
   }
   return { kind: 'none' }
+}
+
+/** The Deployment row: the deployments that wait on the person, in the needs-you count. */
+function deploymentTabIndicator(waiting: number): NavRowIndicator {
+  if (waiting <= 0) return { kind: 'none' }
+  return {
+    kind: 'ink',
+    badge: { parts: [{ channel: 'processes', count: waiting }], rollup: false },
+    title: DEPLOYMENT_NEEDS_YOU_TITLE(waiting),
+  }
 }
 
 function chatTabIndicator(

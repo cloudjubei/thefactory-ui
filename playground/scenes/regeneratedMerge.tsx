@@ -27,6 +27,7 @@ const SIGN_OFF: ProcessLedgerEntry = {
 const RUN: ProcessRun = {
   id: '6c6248e5-1f0e-4d6a-9d5b-6a1e2f3c4b5a',
   projectId: 'thefactory-tools',
+  scope: { kind: 'project' as const, projectId: 'thefactory-tools' },
   title: 'Restore safe cross-project read-only inspection for process agents',
   status: 'succeeded',
   loopCounts: {},

@@ -24,14 +24,19 @@ import type {
   ScreenPair,
   ScreenPairClass,
 } from './reviewEvidenceViewTypes'
+import { isTryItFiling } from './tryItView'
 
 /** Whether this item is something a reviewer can actually LOOK at inline. */
 export function isViewableImage(ref: Pick<ReviewEvidenceRef, 'mediaType'>): boolean {
   return ref.mediaType.startsWith('image/')
 }
 
-/** Whether this item is a written note/report whose TEXT should be shown inline. */
-export function isReadableNote(ref: Pick<ReviewEvidenceRef, 'mediaType'>): boolean {
+/**
+ * Whether this item is a written note/report whose TEXT should be shown inline.
+ * A page to try is HTML only ever drawn in a sandboxed frame, never read as text.
+ */
+export function isReadableNote(ref: Pick<ReviewEvidenceRef, 'mediaType' | 'kind'>): boolean {
+  if (isTryItFiling(ref)) return false
   return (
     ref.mediaType.startsWith('text/') ||
     ref.mediaType === 'application/json' ||

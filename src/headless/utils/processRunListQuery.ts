@@ -145,7 +145,8 @@ export interface ProcessRunListUpdate {
   /** The further projects the run belongs to, as the event names them beside the run. */
   alsoProjectIds?: readonly string[]
   run?: {
-    projectId: string
+    /** Absent for a group's run that works in no project's checkout: it belongs through its group. */
+    projectId?: string
     groupId?: string
     alsoProjectIds?: readonly string[]
     parentRunId?: string | null

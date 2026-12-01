@@ -1,3 +1,4 @@
+import type { WorkScope } from 'thefactory-tools/types'
 import type { ReactNode } from 'react'
 import { GROUP_MEMBER_RUNS_SHOWN, GROUP_STATUS_COPY, type GroupMemberView } from '../../../headless'
 import { BranchChip } from '../BranchChip'
@@ -9,7 +10,7 @@ export type GroupMemberCardProps = {
   icon: ReactNode
   member: GroupMemberView
   onSelect: () => void
-  onSelectRun?: (runId: string, projectId: string) => void
+  onSelectRun?: (runId: string, scope: WorkScope) => void
 }
 
 /** A bar of how much of a member's work is done. */
@@ -118,7 +119,7 @@ export default function GroupMemberCard({
             <li key={run.id}>
               <button
                 type="button"
-                onClick={() => onSelectRun?.(run.id, run.projectId)}
+                onClick={() => onSelectRun?.(run.id, run.scope)}
                 className="relative flex w-full min-w-0 items-baseline gap-2 rounded px-1 py-0.5 text-left hover:bg-(--surface-muted)"
               >
                 <span

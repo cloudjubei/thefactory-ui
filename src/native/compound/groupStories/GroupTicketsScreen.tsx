@@ -1,8 +1,10 @@
+import type { WorkScope } from 'thefactory-tools/types'
 import type { ReactNode } from 'react'
 import { ScrollView } from 'react-native'
 
 import {
   launchAgentPickMetadata,
+  reviewChatContext,
   reviewStartedDestination,
   useGroupTickets,
   useLaunchAgentPick,
@@ -22,7 +24,7 @@ export type GroupTicketsScreenProps = {
   onOpenChat: (context: ChatContext) => void
   onOpenSettings: () => void
   /** Open a run's page in its project: the run working a ticket, or the run a round started as a run is reviewed in. */
-  onOpenRun: (projectId: string, runId: string) => void
+  onOpenRun: (scope: WorkScope, runId: string) => void
   /** The app's file picker, for a review's screenshots and files; without it only the text goes. */
   pickFiles?: () => Promise<ChatAttachmentFile[]>
   /** Open a ticket's page: what a press on its row does. */
@@ -35,21 +37,26 @@ export type GroupTicketsScreenProps = {
 export function openStartedReview(
   started: ColleagueReviewStarted,
   onOpenChat: (context: ChatContext) => void,
-  onOpenRun: (projectId: string, runId: string) => void,
+  onOpenRun: (scope: WorkScope, runId: string) => void,
 ): void {
   const to = reviewStartedDestination(started)
-  if (to.kind === 'run') onOpenRun(to.projectId, to.runId)
+  if (to.kind === 'run') onOpenRun(to.scope, to.runId)
   else onOpenChat(to.context)
 }
 
-/** Open the run working a ticket: a project's run on its page, a group run on its group story. */
+/** Open what a ticket's run line opens: a project's run on its page, a group run on its group story, a reviewed ticket's review chat. */
 export function openTicketRun(
   open: TicketRunOpen,
-  onOpenStory: (groupStoryId: string) => void,
-  onOpenRun: (projectId: string, runId: string) => void,
+  groupId: string,
+  on: {
+    onOpenStory: (groupStoryId: string) => void
+    onOpenRun: (scope: WorkScope, runId: string) => void
+    onOpenChat: (context: ChatContext) => void
+  },
 ): void {
-  if (open.kind === 'group-run') onOpenStory(open.groupStoryId)
-  else onOpenRun(open.projectId, open.runId)
+  if (open.kind === 'group-run') on.onOpenStory(open.groupStoryId)
+  else if (open.kind === 'review-chat') on.onOpenChat(reviewChatContext(groupId, open.ticketKey))
+  else on.onOpenRun(open.scope, open.runId)
 }
 
 /** Native peer of web's `GroupTicketsScreen`: a group's Jira tickets by tab, to open, discuss, take or review, each saying the run working it, live. */
@@ -101,7 +108,7 @@ export function GroupTicketsScreen({
           onReview={openReview}
           onDismissOffer={dismissOffer}
           onOpenStory={onOpenStory}
-          onOpenRun={(open) => openTicketRun(open, onOpenStory, onOpenRun)}
+          onOpenRun={(open) => openTicketRun(open, groupId, { onOpenStory, onOpenRun, onOpenChat })}
           onOpenSettings={onOpenSettings}
           onRetry={() => void refresh()}
           onLoadMore={(name) => void loadMore(name)}

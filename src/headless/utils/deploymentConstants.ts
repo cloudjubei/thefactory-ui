@@ -1,0 +1,170 @@
+import type { DeploymentRunStatus, DeploymentStepKind } from 'thefactory-tools/types'
+import type { DeploymentStepFieldKey, DeploymentStepState } from './deploymentTypes'
+import type { ProcessStatusTone } from './processView'
+
+export const DEPLOYMENT_RUN_UPDATE_EVENT = 'deployment:run-update'
+export const DEPLOYMENT_OUTPUT_EVENT = 'deployment:output'
+export const DEPLOYMENT_GROUP_RUN_UPDATE_EVENT = 'deployment:group-run-update'
+
+/** A run's status, in the run words and tones. */
+export const DEPLOYMENT_RUN_STATUS_VIEW: Record<
+  DeploymentRunStatus,
+  { label: string; tone: ProcessStatusTone }
+> = {
+  running: { label: 'Running', tone: 'running' },
+  'awaiting-confirmation': { label: 'Needs you', tone: 'on_hold' },
+  failed: { label: 'Failed', tone: 'stuck' },
+  succeeded: { label: 'Done', tone: 'done' },
+  stopped: { label: 'Cancelled', tone: 'empty' },
+}
+
+export const DEPLOYMENT_STEP_STATE_LABEL: Record<DeploymentStepState, string> = {
+  queued: 'Queued',
+  running: 'Running',
+  checks: 'Waiting for checks',
+  needs: 'Needs you',
+  done: 'Done',
+  failed: 'Failed',
+  stopped: 'Stopped',
+  skipped: 'Skipped',
+  carried: 'Carried on',
+}
+
+export const DEPLOYMENT_KIND_LABEL: Record<DeploymentStepKind, string> = {
+  checkout: 'Check out',
+  command: 'Command',
+  commit: 'Commit',
+  push: 'Push',
+  'wait-ci': 'Wait for checks',
+  merge: 'Merge',
+}
+
+export const DEPLOYMENT_TAG_AGENT = 'Agent'
+export const DEPLOYMENT_TAG_CHECKS = 'Checks'
+export const DEPLOYMENT_TAG_CONFIRM = 'You confirm'
+export const DEPLOYMENT_TAG_OPTIONAL = 'Optional'
+
+/** The fields each kind takes in the editor, in order. */
+export const DEPLOYMENT_KIND_FIELDS: Record<DeploymentStepKind, readonly DeploymentStepFieldKey[]> =
+  {
+    checkout: ['branch'],
+    command: ['command', 'folder', 'timeoutMinutes'],
+    commit: ['message'],
+    push: ['branch'],
+    'wait-ci': ['branch', 'timeoutMinutes'],
+    merge: ['from', 'branch'],
+  }
+
+export const DEPLOYMENT_KIND_TAKES_FIX: readonly DeploymentStepKind[] = ['command']
+export const DEPLOYMENT_KIND_TAKES_CONFIRM: readonly DeploymentStepKind[] = ['push', 'merge']
+
+export const DEPLOYMENT_FIELD_COPY: Record<
+  DeploymentStepFieldKey,
+  { label: string; placeholder: string; mono: boolean }
+> = {
+  branch: { label: 'Branch', placeholder: 'dev', mono: true },
+  from: { label: 'From', placeholder: 'dev', mono: true },
+  command: { label: 'Command', placeholder: 'npm run release:prepare', mono: true },
+  folder: { label: 'Folder', placeholder: 'In the clone', mono: true },
+  message: { label: 'Message', placeholder: 'Release v{file:VERSION}', mono: false },
+  timeoutMinutes: { label: 'Time limit (min)', placeholder: '60', mono: false },
+}
+
+export const DEPLOYMENT_TITLE = 'Deployment'
+export const DEPLOYMENT_RECIPE_HEADING = 'Recipe'
+export const DEPLOYMENT_RECIPE_INTRO =
+  'Runs top to bottom in a clone Overseer keeps. Turn optional steps on or off for this deployment.'
+export const DEPLOYMENT_CURRENT_HEADING = 'Current deployment'
+export const DEPLOYMENT_PAST_HEADING = 'Past deployments'
+export const DEPLOYMENT_PAST_EMPTY = 'No deployments yet.'
+export const DEPLOYMENT_EMPTY_RECIPE = 'No recipe yet. Add the steps a deployment runs.'
+export const DEPLOYMENT_ADD_STEP = 'Add step'
+export const DEPLOYMENT_EDIT_RECIPE = 'Edit'
+export const DEPLOYMENT_SAVE_RECIPE = 'Save'
+export const DEPLOYMENT_CANCEL_EDIT = 'Cancel'
+export const DEPLOYMENT_REMOVE_STEP = 'Remove'
+export const DEPLOYMENT_MOVE_UP = 'Move up'
+export const DEPLOYMENT_MOVE_DOWN = 'Move down'
+export const DEPLOYMENT_STEP_LABEL_FIELD = 'Name'
+export const DEPLOYMENT_STEP_KIND_FIELD = 'Kind'
+export const DEPLOYMENT_FLAG_OPTIONAL = 'Optional'
+export const DEPLOYMENT_FLAG_FIX = 'Agent fixes failures'
+export const DEPLOYMENT_FLAG_CONFIRM = 'You confirm'
+export const DEPLOYMENT_ONE_AT_A_TIME = 'One deployment at a time'
+export const DEPLOYMENT_NO_RECIPE_BLOCK = 'Add a recipe first'
+export const DEPLOYMENT_START = (count: number): string =>
+  `Start · ${count} step${count === 1 ? '' : 's'}`
+export const DEPLOYMENT_GROUP_START = (count: number): string =>
+  count === 1 ? 'Start 1 deployment' : `Start ${count} deployments`
+export const DEPLOYMENT_GROUP_INTRO =
+  'They run at the same time, each on its own. You confirm each project’s steps.'
+export const DEPLOYMENT_GROUP_START_HEADING = 'Start a deployment'
+export const DEPLOYMENT_NEEDS_YOU = (count: number): string => `Needs you · ${count}`
+export const DEPLOYMENT_NEEDS_YOU_TITLE = (count: number): string =>
+  count === 1 ? '1 deployment needs you' : `${count} deployments need you`
+export const DEPLOYMENT_NOT_STARTED = 'Not started'
+export const DEPLOYMENT_PROJECT_NO_RECIPE = 'No recipe'
+export const DEPLOYMENT_PROGRESS = (done: number, total: number): string =>
+  `${done} of ${total} done`
+export const DEPLOYMENT_ALL_DONE = 'All steps done'
+export const DEPLOYMENT_SHOW_RECIPE = 'Show'
+export const DEPLOYMENT_HIDE_RECIPE = 'Hide'
+export const DEPLOYMENT_RECIPE_COUNT = (count: number): string =>
+  `Recipe · ${count} step${count === 1 ? '' : 's'}`
+export const DEPLOYMENT_BACK = 'Deployment'
+export const DEPLOYMENT_EARLIER = (count: number): string =>
+  `${count} earlier step${count === 1 ? '' : 's'} · show all`
+export const DEPLOYMENT_LATER = (count: number): string =>
+  `${count} more step${count === 1 ? '' : 's'} to go · show all`
+export const DEPLOYMENT_STEP_NOT_STARTED = 'Not started yet.'
+export const DEPLOYMENT_STEP_SKIPPED = 'Turned off for this deployment.'
+export const DEPLOYMENT_STEP_CARRIED = 'Failed, and carried on past.'
+export const DEPLOYMENT_STEP_NO_OUTPUT = 'No output.'
+export const DEPLOYMENT_STEP_CONFIRMED = 'Confirmed.'
+export const DEPLOYMENT_STARTED_BY = (when: string): string => `Started ${when}`
+
+export const DEPLOYMENT_STOP = 'Stop'
+export const DEPLOYMENT_STOP_DEPLOYMENT = 'Stop deployment'
+export const DEPLOYMENT_STOP_TITLE = (title: string): string => `Stop ${title}’s deployment?`
+export const DEPLOYMENT_STOP_BODY = (step: string): string =>
+  `It stops at ${step}. Steps already done stay done; pushes are not undone.`
+export const DEPLOYMENT_KEEP_GOING = 'Keep going'
+export const DEPLOYMENT_STOPPED_AT = (step: string): string => `Stopped at ${step}`
+export const DEPLOYMENT_STOPPED_NOTE = 'Steps already done stay done; nothing is undone.'
+
+export const DEPLOYMENT_CONFIRM_PUSH_QUESTION = (branch: string): string =>
+  `Push ${branch} to GitHub?`
+export const DEPLOYMENT_CONFIRM_MERGE_QUESTION = (from: string, into: string): string =>
+  `Merge ${from} into ${into}?`
+export const DEPLOYMENT_CONFIRM_PUSH_BUTTON = (branch: string): string => `Push ${branch}`
+export const DEPLOYMENT_CONFIRM_MERGE_BUTTON = 'Merge and push'
+export const DEPLOYMENT_COMMITS = (count: number): string =>
+  `${count} commit${count === 1 ? '' : 's'}`
+export const DEPLOYMENT_AT_COMMIT = 'At commit'
+
+export const DEPLOYMENT_RETRY = 'Retry'
+export const DEPLOYMENT_CARRY_ON = 'Carry on'
+export const DEPLOYMENT_CARRY_ON_QUESTION = 'Carry on anyway?'
+export const DEPLOYMENT_CARRY_ON_NEXT = (next: string): string => `${next} runs next.`
+export const DEPLOYMENT_CARRY_ON_LAST = 'Nothing runs after it: the deployment ends.'
+export const DEPLOYMENT_FAIL_HINT_CARRY = (next: string): string =>
+  `Retry runs it again. Carry on goes to ${next} with this step failed.`
+export const DEPLOYMENT_FAIL_HINT_RETRY = 'Retry runs it again.'
+export const DEPLOYMENT_FAILED_FALLBACK = 'The step failed.'
+
+export const DEPLOYMENT_READ_FAILED = 'Could not read the deployments.'
+export const DEPLOYMENT_SAVE_FAILED = 'The recipe was not saved.'
+export const DEPLOYMENT_START_FAILED = 'The deployment did not start.'
+export const DEPLOYMENT_DECISION_FAILED = 'That did not go through.'
+export const DEPLOYMENT_LOG_FAILED = 'Could not read the output.'
+
+/** How a new step starts in the editor. */
+export const DEPLOYMENT_NEW_STEP_KIND: DeploymentStepKind = 'command'
+
+/** Starts shown before the backend answers carry ids with this prefix. */
+export const DEPLOYMENT_STARTING_ID_PREFIX = 'starting-'
+
+/** The group page shows the step before the current one, it, and the next. */
+export const DEPLOYMENT_FOLD_AROUND = 1
+
+export const DEPLOYMENT_SHORT_SHA_LENGTH = 7

@@ -53,6 +53,7 @@ function answered(state: IssueReviewState): RunThroughIssueAnswers {
 const PARKED: ProcessRun = {
   id: RUN_ID,
   projectId: RUN_THROUGH_PROJECT,
+  scope: { kind: 'project' as const, projectId: RUN_THROUGH_PROJECT },
   title: RUN_TITLE,
   status: 'parked',
   park: { reason: 'gate', stepId: 'sign-off', message: 'Sign off.', parkedAt: 0 },

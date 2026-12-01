@@ -41,6 +41,7 @@ const entry = (over: Partial<ProcessLedgerEntry> & Pick<ProcessLedgerEntry, 'id'
 const stopped = (over: Partial<ProcessRun>): ProcessRun => ({
   id: ANSWER_RUN_ID,
   projectId: 'thefactory-tools',
+  scope: { kind: 'project' as const, projectId: 'thefactory-tools' },
   title: 'One large-file storage interface, local disk first',
   input: { [PROCESS_MANAGER_INPUT_KEY]: { enabled: false } },
   status: 'parked',

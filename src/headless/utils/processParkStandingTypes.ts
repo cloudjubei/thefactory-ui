@@ -3,7 +3,7 @@ import type { ProcessRun } from 'thefactory-tools/types'
 /** What a park's standing reads of a run. */
 export type ParkStandingRun = Pick<
   ProcessRun,
-  'id' | 'projectId' | 'status' | 'park' | 'ledger' | 'manager' | 'needsYouResolutions'
+  'id' | 'scope' | 'projectId' | 'status' | 'park' | 'ledger' | 'manager' | 'needsYouResolutions'
 >
 
 /** Which park: the run that stopped, and when. */

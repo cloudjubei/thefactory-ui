@@ -22,6 +22,7 @@ const entry = (over: Partial<ProcessLedgerEntry> = {}): ProcessLedgerEntry => ({
 
 const run = (over: Partial<ParkStandingRun> = {}): ParkStandingRun => ({
   id: 'leaf',
+  scope: { kind: 'project', projectId: 'p1' },
   projectId: 'p1',
   status: 'running',
   ledger: [],
@@ -113,7 +114,7 @@ describe('processParkStanding', () => {
             decidedBy: 'agent',
             decidedVia: 'tool',
             chatContextId: getChatContextKey(
-              processRunChatContext({ id: 'root', projectId: 'p1' }),
+              processRunChatContext({ id: 'root', scope: { kind: 'project', projectId: 'p1' } }),
             ),
           },
         }),
@@ -268,7 +269,7 @@ describe('processParkClosure', () => {
             at: ANSWERED,
             decidedBy: 'agent',
             chatContextId: getChatContextKey(
-              processRunChatContext({ id: 'root', projectId: 'p1' }),
+              processRunChatContext({ id: 'root', scope: { kind: 'project', projectId: 'p1' } }),
             ),
           },
         }),

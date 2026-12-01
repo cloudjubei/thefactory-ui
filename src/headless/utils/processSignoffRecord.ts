@@ -26,7 +26,7 @@ import type {
  * the earlier ones, newest first. `undefined` while no attempt was decided.
  */
 export function processSignoffRecord(
-  run: Pick<ProcessRun, 'id' | 'projectId' | 'workBranch' | 'integration'>,
+  run: Pick<ProcessRun, 'id' | 'scope' | 'workBranch' | 'integration'>,
   state: Pick<ProcessStepState, 'entries'>,
 ): ProcessSignoffRecordView | undefined {
   const decisions: ProcessSignoffDecisionView[] = []
@@ -63,7 +63,7 @@ export function processSignoffRecord(
 
 /** Who took a decision and where, in words; none when the decision does not say. */
 function decidedByText(
-  run: Pick<ProcessRun, 'id' | 'projectId'>,
+  run: Pick<ProcessRun, 'id' | 'scope'>,
   override: NonNullable<ProcessLedgerEntry['override']>,
 ): string | undefined {
   if (override.decidedBy === 'person') {

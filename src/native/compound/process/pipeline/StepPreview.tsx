@@ -25,6 +25,7 @@ import { IconExternalLink } from '../../../icons'
 import ProcessCheckList from '../ProcessCheckList'
 import Pill from '../signoff/Pill'
 import { reviewToneVariant } from '../signoff/tones'
+import ProcessGroupRunChip from '../ProcessGroupRunChip'
 import SignoffRecord from './SignoffRecord'
 import type { StepPanelTarget } from './StepScreen'
 
@@ -36,6 +37,8 @@ export type StepPreviewProps = {
   stopHolder?: ProcessRunStopHolder
   onOpen: (target: StepPanelTarget) => void
   onDrill: (childRunId: string) => void
+  /** Open the group run a group's step runs its legs as. */
+  onOpenGroupRun?: (groupRunId: string) => void
 }
 
 function PeekCard({
@@ -82,6 +85,7 @@ export default function StepPreview({
   stopHolder,
   onOpen,
   onDrill,
+  onOpenGroupRun,
 }: StepPreviewProps) {
   const { theme, status } = useNativeTheme()
   const target = (entryId?: string): StepPanelTarget => ({
@@ -105,6 +109,9 @@ export default function StepPreview({
         onDrill={onDrill}
       />
     )
+  }
+  if (kind === 'legs' && state.latest?.legsGroupRunId && onOpenGroupRun) {
+    return <ProcessGroupRunChip groupRunId={state.latest.legsGroupRunId} onOpen={onOpenGroupRun} />
   }
   if (kind === 'signoff') return <SignoffRecord run={run} state={state} onOpen={onOpen} />
   if (kind === 'checks') {

@@ -147,3 +147,31 @@ export const MCP_SERVER_SIGN_IN_FAILED = 'Could not start the sign-in.'
 export const MCP_SERVER_TEST_FAILED = 'Could not test the server.'
 
 export const MCP_SERVER_EDIT_FAILED = 'Could not change the setting.'
+
+export const MCP_SERVER_CLIENT_TEXT = {
+  use: 'Use a client you registered',
+  hint: 'For a server that lets no app register itself: sign-in then uses the client you registered with it.',
+  clientId: 'Client ID',
+  clientSecret: 'Client secret (optional)',
+  secretHint: 'Stored safely. It is never shown again.',
+  secretKeptHint: 'A secret is set. Leave blank to keep it.',
+  redirectUrl: 'Return address (optional)',
+  redirectHint: 'The address registered with the client, when it is not this app’s own.',
+  redirectPlaceholder: 'https://example.com/callback',
+  save: 'Save client',
+  change: 'Change',
+  cancel: 'Cancel',
+  forget: 'Forget',
+  forgetTitle: 'Forget the client?',
+  forgetBody:
+    'Sign-in goes back to registering a client itself. Its sign-in is forgotten, so it needs signing in again.',
+  idProblem: 'Add the client ID.',
+  redirectProblem: 'Use a return address starting https:// or http://',
+  line: (clientId: string, secretSet: boolean): string =>
+    secretSet ? `Client: ${clientId} · secret set` : `Client: ${clientId}`,
+  signInFailed: (why: string): string => `Sign-in failed: ${why}`,
+} as const
+
+export const MCP_SERVER_CLIENT_FAILED = 'Could not save the client.'
+
+export const MCP_SERVER_CLIENT_CLEAR_FAILED = 'Could not forget the client.'

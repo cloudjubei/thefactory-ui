@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 
 import {
   PROCESS_VARIANT_COPY,
+  TRY_IT_TEXT,
   processVariantChildView,
   useProcessRun,
   type EvidenceTile,
@@ -13,6 +14,7 @@ import {
 import { IconChevronRight, IconCopy, IconDocument } from '../../icons'
 import { Button } from '../../primitives/Button'
 import SegmentedControl from '../../primitives/SegmentedControl'
+import TryItTab from '../chat/signoff/TryItTab'
 import WalkthroughTab from '../chat/signoff/WalkthroughTab'
 import CheckChip from '../chips/CheckChip'
 import CostChip from '../chips/CostChip'
@@ -169,11 +171,12 @@ function VariantBody({
           <VariantRecordings projectId={projectId} recordings={section.recordings} />
           <VariantFindings section={section} />
         </div>
-      ) : (
+      ) : section.tryIt ? null : (
         <span className="text-[12.5px] text-(--text-muted)">
           {PROCESS_VARIANT_COPY.nothingFiled}
         </span>
       )}
+      {section.tryIt ? <TryItTab projectId={projectId} view={section.tryIt} /> : null}
       <VariantStepLogs section={section} projectId={projectId} />
     </div>
   )
@@ -384,6 +387,18 @@ export default function ProcessVariantReport({
           </div>
           <div className="px-4 pb-4 sm:px-5">
             <VariantRecordings projectId={projectId} recordings={view.recordings} />
+          </div>
+        </section>
+      ) : null}
+      {view.tryIt ? (
+        <section aria-label={TRY_IT_TEXT.label} className={CARD}>
+          <div className={CARD_HEAD}>
+            <h3 className="m-0 text-[14px] font-semibold text-(--text-primary)">
+              {TRY_IT_TEXT.label}
+            </h3>
+          </div>
+          <div className="px-4 pb-4 sm:px-5">
+            <TryItTab projectId={projectId} view={view.tryIt} />
           </div>
         </section>
       ) : null}

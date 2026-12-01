@@ -5,7 +5,7 @@ import type { ProcessRunTreeLink } from './processRunChatRootTypes'
 
 const link = (id: string, parentRunId?: string | null, projectId = 'p1'): ProcessRunTreeLink => ({
   id,
-  projectId,
+  scope: { kind: 'project', projectId },
   ...(parentRunId !== undefined ? { parentRunId } : {}),
 })
 

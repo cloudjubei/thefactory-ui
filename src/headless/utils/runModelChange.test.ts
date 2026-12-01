@@ -37,6 +37,7 @@ function run(over: Partial<ProcessRun> = {}): ProcessRun {
   return {
     id: 'r1',
     projectId: 'p1',
+    scope: { kind: 'project' as const, projectId: 'p1' },
     title: 'Fonts',
     plan: {
       definitionId: 'd',

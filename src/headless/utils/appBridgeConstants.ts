@@ -22,6 +22,37 @@ export const TOOL_CALL_SLIP_STATS_MESSAGE = 'toolCalls.stats'
 
 export const TOOL_CALL_SLIP_KINDS = ['invalid-args', 'unknown-tool', 'failed', 'corrected'] as const
 
+/** `overseer:toolCalls.misses`: the tools chats reached outside their core list, newest first. */
+export const TOOL_MISSES_MESSAGE = 'toolCalls.misses'
+
+/** `overseer:toolCalls.missStats`: those misses counted per tool, flagged for the core list. */
+export const TOOL_MISS_STATS_MESSAGE = 'toolCalls.missStats'
+
+export const TOOL_MISS_VIAS = ['findTools', 'useTool'] as const
+
+/** `overseer:efficiency.stats`: agent-run waste totalled by kind, model and role. */
+export const EFFICIENCY_STATS_MESSAGE = 'efficiency.stats'
+
+/** `overseer:efficiency.findings`: the wasteful turns and calls behind it, newest first. */
+export const EFFICIENCY_FINDINGS_MESSAGE = 'efficiency.findings'
+
+/** `overseer:efficiency.turns`: one agent run turn by turn, by its chat. */
+export const EFFICIENCY_TURNS_MESSAGE = 'efficiency.turns'
+
+export const EFFICIENCY_FINDING_KINDS = [
+  'idle-cache-miss',
+  'history-rewrite',
+  'uncached-input',
+  'cold-start',
+  'resume-rewrite',
+  'oversized-result',
+  'repeat-read',
+  'poll-only-turn',
+  'turn-limit-stop',
+  'long-wait',
+  'job-overran',
+] as const
+
 export const WORK_START_MESSAGE = 'work.start'
 
 export const FEATURE_REQUEST_MESSAGE = 'feature.request'

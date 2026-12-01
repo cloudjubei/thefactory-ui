@@ -275,6 +275,85 @@ export const REVIEWING_TICKETS: GroupTicket[] = [
   ),
 ]
 
+/** A review's latest recorded round, `minutesAgo` before the scenes' time. */
+const recordedRound = (
+  minutesAgo: number,
+  over: Partial<NonNullable<GroupTicket['reviewRound']>> = {},
+): NonNullable<GroupTicket['reviewRound']> => ({
+  n: 1,
+  verdict: 'approve',
+  recordedAt: AGO(minutesAgo),
+  merged: false,
+  closed: false,
+  ...over,
+})
+
+/**
+ * In review with everyone else's tickets in all three groups: reviewing in its
+ * chat, in a run, and waiting on the colleague's changes; to review, one of
+ * them reviewed before but updated since; reviewed in a run and merged, and
+ * reviewed in its chat.
+ */
+export const REVIEWED_TICKETS: GroupTicket[] = [
+  ticket(
+    'ORB-398',
+    'Streak counter resets at midnight in the wrong time zone',
+    inReview({ mine: false, assignee: 'Tom Reid', tabId: 'in-review', reviewOpen: true }),
+  ),
+  ticket(
+    'ORB-402',
+    'Weekly review email has the wrong week number',
+    inReview({ priority: 'Medium', mine: false, assignee: 'Priya Shah', tabId: 'in-review' }),
+  ),
+  ticket(
+    'ORB-404',
+    'Coach dashboard counts paused clients as active',
+    inReview({
+      mine: false,
+      assignee: 'Astrid Parks',
+      tabId: 'in-review',
+      reviewRound: recordedRound(180, { verdict: 'changes-requested' }),
+    }),
+  ),
+  ticket(
+    'ORB-414',
+    'Sign-up form keeps the old email after a typo is fixed',
+    inReview({ mine: false, assignee: 'Tom Reid', tabId: 'in-review' }),
+  ),
+  ticket(
+    'ORB-390',
+    'Plan export drops the last week',
+    inReview({
+      mine: false,
+      assignee: 'Seth Kerr',
+      tabId: 'in-review',
+      reviewRound: recordedRound(300, { verdict: 'approve-with-notes' }),
+      reviewOffer: replyOffer('offer-seth-2', 'Seth Kerr', 30),
+    }),
+  ),
+  ticket(
+    'ORB-396',
+    'Billing page shows last month’s invoice twice',
+    inReview({
+      priority: 'High',
+      mine: false,
+      assignee: 'Priya Shah',
+      tabId: 'in-review',
+      reviewRound: recordedRound(60, { verdict: 'approve-with-notes', merged: true }),
+    }),
+  ),
+  ticket(
+    'ORB-393',
+    'Goal names cut off on small phones',
+    inReview({
+      mine: false,
+      assignee: 'Tom Reid',
+      tabId: 'in-review',
+      reviewRound: recordedRound(240, { n: 2, closed: true }),
+    }),
+  ),
+]
+
 /** What each reviewed ticket's pull requests did since its last round, as the list reads it. */
 export const REVIEWING_COMMITS: Readonly<Record<string, ReviewCommitsView>> = {
   'ORB-402': { label: '3 new commits', tone: 'news' },
@@ -390,8 +469,8 @@ export const OVERVIEW_FULL: GroupTicketOverview = {
     ],
     openFindings: 1,
     runs: [
-      { id: 'run-r1', status: 'succeeded', round: 1, projectId: 'coach-be' },
-      { id: 'run-r2', status: 'parked', round: 2, projectId: 'coach-be' },
+      { id: 'run-r1', status: 'succeeded', round: 1, scope: { kind: 'group', groupId: 'g-coach' } },
+      { id: 'run-r2', status: 'parked', round: 2, scope: { kind: 'group', groupId: 'g-coach' } },
     ],
   },
   pullRequests: [

@@ -21,6 +21,7 @@ import {
   CLI_RUN_FAILED_FALLBACK_NOTICE,
 } from './cliRunActivityConstants'
 import type { CliDecidedAsk, CliHostCallOutcome, CliPendingAsk } from './cliRunActivityTypes'
+import { displayToolCallOf } from './toolCatalogueUtils'
 import {
   ASK_CANCELLED_REASON,
   ASK_CARRIED_OUT_NOTE,
@@ -236,6 +237,12 @@ export type CliTranscriptStep =
   | { kind: 'raw'; at: number; durationMs?: number; raw: string }
 
 type CliToolStep = Extract<CliTranscriptStep, { kind: 'tool' }>
+
+function shownCliStep(step: CliTranscriptStep): CliTranscriptStep {
+  if (step.kind !== 'tool') return step
+  const shown = displayToolCallOf({ name: step.toolName, arguments: step.input })
+  return shown.viaCatalogue ? { ...step, toolName: shown.name, input: shown.arguments } : step
+}
 
 function firstKey(obj: Record<string, unknown> | undefined): string | undefined {
   if (!obj) return undefined
@@ -950,7 +957,7 @@ export function cliTranscriptToMessages(
   },
 ): ChatMessageLike[] {
   const showThinking = opts?.showThinking ?? true
-  const steps = normalizeCliTranscript(entries)
+  const steps = normalizeCliTranscript(entries).map(shownCliStep)
   const askByStep = tieAsksToSteps(steps, opts?.pendingAsks ?? [])
   const endedOpen = leftOpenAtTurnEnd(steps, askByStep)
   const decidedById = new Map((opts?.decidedAsks ?? []).map((a) => [a.id, a]))

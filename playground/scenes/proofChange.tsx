@@ -9,6 +9,7 @@ import {
   launchProofPlanRows,
   proofPlanMarkRows,
   requestProofChoices,
+  TRY_IT_PROOF_KIND,
   type ProofChangeKeptLook,
 } from 'thefactory-ui/headless'
 import { SegmentedControl, ToneBadge } from 'thefactory-ui/web'
@@ -50,6 +51,7 @@ const FIXER_BLOCKED = {
 const BLOCKED_FIX: ProcessRun = {
   id: '477a44ba',
   projectId: 'thefactory-tools',
+  scope: { kind: 'project' as const, projectId: 'thefactory-tools' },
   storyId: '77268f48',
   parentRunId: '47f485cf',
   parentStepId: 'fix',
@@ -429,7 +431,7 @@ export const PROOF_CHANGE_SCENES: Scene[] = [
     component: 'RequestProofSwitches (ParkNoteComposer)',
     group: 'Process',
     description:
-      'Proof the run can’t produce here is held off with why — never chosen only to fail later.',
+      'Proof the run can’t produce here is held off with why — never chosen only to fail later. “Require a page to try at sign-off” asks the fix for a page to try beside the video.',
     states: [
       {
         id: 'all-producible',
@@ -439,6 +441,19 @@ export const PROOF_CHANGE_SCENES: Scene[] = [
             <RequestProofSwitches
               choices={requestProofChoices()}
               picked={['unit-tests']}
+              onToggle={noop}
+            />,
+          ),
+      },
+      {
+        id: 'try-it-picked',
+        title: 'A page to try required',
+        description: 'The fix must file a page the person tries at sign-off.',
+        render: () =>
+          frame(
+            <RequestProofSwitches
+              choices={requestProofChoices()}
+              picked={['unit-tests', TRY_IT_PROOF_KIND]}
               onToggle={noop}
             />,
           ),

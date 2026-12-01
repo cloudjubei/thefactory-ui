@@ -1,6 +1,8 @@
+import type { WorkScope } from 'thefactory-tools/types'
 import type { ReactNode } from 'react'
 import {
   launchAgentPickMetadata,
+  reviewChatContext,
   reviewStartedDestination,
   useGroupTickets,
   useLaunchAgentPick,
@@ -19,8 +21,8 @@ export type GroupTicketsScreenProps = {
   onOpenChat: (context: ChatContext) => void
   /** Open Settings → Group, for a group with no Jira. */
   onOpenSettings: () => void
-  /** Open a run's page in its project: the run working a ticket, or the run a round started as a run is reviewed in. */
-  onOpenRun: (projectId: string, runId: string) => void
+  /** Open a run's page: the run working a ticket, or the run a round started as a run is reviewed in — with the ticket's key. */
+  onOpenRun: (scope: WorkScope, runId: string, ticketKey?: string) => void
   /** Open a ticket's page: what a press on its row does. */
   onOpenTicket: (ticketKey: string) => void
   /** The app's model chip — the agent a review round runs on. */
@@ -31,21 +33,27 @@ export type GroupTicketsScreenProps = {
 export function openStartedReview(
   started: ColleagueReviewStarted,
   onOpenChat: (context: ChatContext) => void,
-  onOpenRun: (projectId: string, runId: string) => void,
+  onOpenRun: (scope: WorkScope, runId: string, ticketKey?: string) => void,
 ): void {
   const to = reviewStartedDestination(started)
-  if (to.kind === 'run') onOpenRun(to.projectId, to.runId)
+  if (to.kind === 'run') onOpenRun(to.scope, to.runId, started.review.ticketKey)
   else onOpenChat(to.context)
 }
 
-/** Open the run working a ticket: a project's run on its page, a group run on its group story. */
+/** Open what a ticket's run line opens: a run on its page, with the ticket's key, a group run on its group story, a reviewed ticket's review chat. */
 export function openTicketRun(
   open: TicketRunOpen,
-  onOpenStory: (groupStoryId: string) => void,
-  onOpenRun: (projectId: string, runId: string) => void,
+  groupId: string,
+  on: {
+    onOpenStory: (groupStoryId: string) => void
+    onOpenRun: (scope: WorkScope, runId: string, ticketKey?: string) => void
+    onOpenChat: (context: ChatContext) => void
+  },
+  ticketKey?: string,
 ): void {
-  if (open.kind === 'group-run') onOpenStory(open.groupStoryId)
-  else onOpenRun(open.projectId, open.runId)
+  if (open.kind === 'group-run') on.onOpenStory(open.groupStoryId)
+  else if (open.kind === 'review-chat') on.onOpenChat(reviewChatContext(groupId, open.ticketKey))
+  else on.onOpenRun(open.scope, open.runId, ticketKey)
 }
 
 /**
@@ -100,7 +108,9 @@ export function GroupTicketsScreen({
         onReview={openReview}
         onDismissOffer={dismissOffer}
         onOpenStory={onOpenStory}
-        onOpenRun={(open) => openTicketRun(open, onOpenStory, onOpenRun)}
+        onOpenRun={(open, ticketKey) =>
+          openTicketRun(open, groupId, { onOpenStory, onOpenRun, onOpenChat }, ticketKey)
+        }
         onOpenSettings={onOpenSettings}
         onRetry={() => void refresh()}
         onLoadMore={(name) => void loadMore(name)}

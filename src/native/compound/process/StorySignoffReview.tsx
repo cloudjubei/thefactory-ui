@@ -44,6 +44,7 @@ import {
   signoffRecordingsProofLine,
   signoffRowsWithRecordings,
   signoffRunThrough,
+  signoffTryIt,
   signoffReportView,
   signoffRequestOutcome,
   signoffSectionProps,
@@ -106,6 +107,7 @@ import {
   IdChip,
   ScreensTab,
   RunThroughTab,
+  TryItTab,
   VerdictBadge,
   WalkthroughTab,
   type SaveFileHandler,
@@ -618,6 +620,7 @@ function StorySignoffPanel({
   const proofRecordings = signoffProofRecordings(sections)
   const overallRows = signoffRowsWithRecordings(overall?.rows ?? [], proofRecordings.length)
   const runThrough = signoffRunThrough(sections)
+  const tryIt = signoffTryIt(sections)
   const issueReview = useRunThroughIssueReviewOnPage(storyRun, runThrough)
   const issueEntry = (
     <RunThroughIssueReviewEntry
@@ -639,6 +642,7 @@ function StorySignoffPanel({
     ...(overallSection.leadTab ? { lead: overallSection.leadTab } : {}),
     ...(loom.view ? { loom: { total: loom.view.rows.length, left: loom.view.left } } : {}),
     ...(runThrough ? { runThrough: runThrough.state } : {}),
+    ...(tryIt ? { tryIt: tryIt.state } : {}),
   })
   const tabOrder = reviewTabOrder(overallSection.leadTab ?? 'report')
   const chips = signoffEvidenceChips(overallRows, tabs, tabOrder)
@@ -860,6 +864,8 @@ function StorySignoffPanel({
           />
         ) : current?.target.tab === 'walkthrough' ? (
           <WalkthroughTab projectId={projectId} recordings={proofRecordings} {...save} />
+        ) : current?.target.tab === 'try-it' && tryIt ? (
+          <TryItTab projectId={projectId} view={tryIt} />
         ) : current?.target.tab === 'runthrough' && runThrough ? (
           <RunThroughTab projectId={projectId} view={runThrough} top={issueEntry} />
         ) : current?.target.tab === 'changes' ? (

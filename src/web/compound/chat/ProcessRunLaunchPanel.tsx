@@ -1,4 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react'
+import type { WorkScope } from 'thefactory-tools/types'
+import { workScopeKey } from 'thefactory-tools/utils'
 
 import {
   LAUNCH_HOW_IT_RUNS_HEADING,
@@ -44,13 +46,17 @@ import { TurnLimitField } from '../TurnLimitField'
 import BaseBranchChooser from './BaseBranchChooser'
 import LaunchCapsFields from './LaunchCapsFields'
 import LaunchFakeDataChoice from './LaunchFakeDataChoice'
+import LaunchGroupStoryChooser from './LaunchGroupStoryChooser'
 import ProcessLaunchFields from './ProcessLaunchFields'
 import ToolAskCard from './ToolAskCard'
 
 export type ProcessRunLaunchPanelProps = {
   /** The pending `startProcessRun` ask, or a page's launch of a process. */
   grant: PendingToolGrant
-  projectId?: string
+  /** Where the run would start: a project, or a group. */
+  scope?: WorkScope
+  /** Why this launch was refused when it was last started, for the card to say. */
+  refused?: string
   /** The app's model chip, so the run's agent can be picked before it starts. */
   renderModelChip?: (picked: LaunchModelChipSlot) => ReactNode
   /** Leave the ask waiting; a page's own launch has nothing to come back to, and omits it. */
@@ -66,22 +72,25 @@ export type ProcessRunLaunchPanelProps = {
  */
 export default function ProcessRunLaunchPanel({
   grant,
-  projectId,
+  scope,
+  refused,
   renderModelChip,
   onDecideLater,
   onDecided,
 }: ProcessRunLaunchPanelProps) {
   const summary = startProcessRunGrantSummary(grant)
   const asked = useMemo(() => summary.inputValues, [JSON.stringify(summary.inputValues)]) // eslint-disable-line react-hooks/exhaustive-deps
-  const key = `${projectId ?? ''}:${grant.id}`
+  const key = `${scope ? workScopeKey(scope) : ''}:${grant.id}`
+  const [groupStoryPick, setGroupStoryPick] = useState<string | undefined>(undefined)
   const launch = useProcessRunLaunch({
     key,
-    projectId,
+    scope,
     processId: summary.processId,
     asked,
+    ...(groupStoryPick ? { groupStoryId: groupStoryPick } : {}),
   })
   const { form, refusal, repos, draft, setDraft, inputValues, problem } = launch
-  const { notes } = useProjectNotes(projectId)
+  const { notes } = useProjectNotes(scope?.kind === 'project' ? scope.projectId : undefined)
   const { pick: agentPick, slot: chipSlot } = useLaunchAgentPick()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -133,6 +142,7 @@ export default function ProcessRunLaunchPanel({
               ...capsMeta,
               ...baseBranchMetadata(baseBranch),
               ...launchFakeDataMetadata(fakeData),
+              ...(groupStoryPick ? { groupStoryId: groupStoryPick } : {}),
             }
           : undefined,
       )
@@ -152,7 +162,7 @@ export default function ProcessRunLaunchPanel({
       <ToolAskCard
         view={view}
         busy={busy}
-        error={error}
+        error={error ?? refused ?? null}
         ready={draft !== undefined && launchCapsValid(capFields)}
         {...(cardProblem !== undefined ? { problem: cardProblem } : {})}
         onApprove={() => decide('once')}
@@ -209,6 +219,16 @@ export default function ProcessRunLaunchPanel({
             onChange={(capKey, text) => setCapsTyped((prev) => ({ ...prev, [capKey]: text }))}
           />
         </div>
+
+        {scope?.kind === 'group' && form?.legSteps?.length ? (
+          <LaunchGroupStoryChooser
+            groupId={scope.groupId}
+            legSteps={form.legSteps}
+            picked={groupStoryPick}
+            busy={busy}
+            onPick={setGroupStoryPick}
+          />
+        ) : null}
 
         {fakeData ? (
           <LaunchFakeDataChoice value={fakeData} busy={busy} onChange={setFakeDataPick} />

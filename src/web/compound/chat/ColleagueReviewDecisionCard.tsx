@@ -140,6 +140,9 @@ export default function ColleagueReviewDecisionCard({
         {verdict ? (
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             <span className="font-medium text-(--text-primary)">{verdict.title}</span>
+            {verdict.fromLabel ? (
+              <span className="text-(--text-secondary)">{verdict.fromLabel}</span>
+            ) : null}
             {verdict.verdictLabel && verdict.tone ? (
               <ToneBadge tone={verdict.tone}>{verdict.verdictLabel}</ToneBadge>
             ) : null}
@@ -161,6 +164,9 @@ export default function ColleagueReviewDecisionCard({
             className="max-h-[40vh] min-h-[140px] resize-y text-[13px]"
           />
           <span className="text-[11.5px] text-(--text-muted)">{sendProblem ?? TEXT.replyHint}</span>
+          {verdict?.mentionHint ? (
+            <span className="text-[11.5px] text-(--text-muted)">{verdict.mentionHint}</span>
+          ) : null}
         </label>
       ) : null}
       {error ? <Alert>{error}</Alert> : null}

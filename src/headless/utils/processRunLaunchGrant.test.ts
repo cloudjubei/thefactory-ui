@@ -2,8 +2,10 @@ import { describe, expect, it, vi } from 'vitest'
 
 import {
   isStartProcessRunGrant,
+  processLaunchScopeOf,
   processRunAskView,
   processRunLaunchGrant,
+  processRunPreviewBody,
   processRunStartBody,
   startProcessRunGrantSummary,
 } from './processRunLaunchGrant'
@@ -119,10 +121,13 @@ describe('processRunLaunchGrant', () => {
   })
 })
 
+const PROJECT = { kind: 'project', projectId: 'p' } as const
+const GROUP = { kind: 'group', groupId: 'g' } as const
+
 describe('processRunStartBody', () => {
   it('sends what the route takes and nothing it would refuse', () => {
     expect(
-      processRunStartBody('p', 'x', {
+      processRunStartBody(PROJECT, 'x', {
         inputValues: { rounds: 7 },
         mode: 'process',
         runner: 'cli',
@@ -130,7 +135,7 @@ describe('processRunStartBody', () => {
         spendCapUsd: 5,
       }),
     ).toEqual({
-      projectId: 'p',
+      scope: PROJECT,
       processId: 'x',
       inputValues: { rounds: 7 },
       runner: 'cli',
@@ -138,12 +143,90 @@ describe('processRunStartBody', () => {
     })
   })
 
-  it('sends the fake-data choice confirmed on the card', () => {
-    expect(processRunStartBody('p', 'x', { fakeDataInProduct: 'keep-out' })).toEqual({
-      projectId: 'p',
+  it('sends the fake-data choice and base branch confirmed on a project’s card', () => {
+    expect(
+      processRunStartBody(PROJECT, 'x', { fakeDataInProduct: 'keep-out', baseBranch: 'dev' }),
+    ).toEqual({
+      scope: PROJECT,
       processId: 'x',
       fakeDataInProduct: 'keep-out',
+      baseBranch: 'dev',
     })
+  })
+
+  it('starts a group’s run on the model picked, with nothing of a checkout', () => {
+    expect(
+      processRunStartBody(GROUP, 'survey', {
+        runner: 'api',
+        llmConfigId: 'cfg',
+        effort: 'high',
+        baseBranch: 'main',
+        fakeDataInProduct: 'ship',
+        turnLimit: { limitTurns: true, maxTurns: 30 },
+      }),
+    ).toEqual({
+      scope: GROUP,
+      processId: 'survey',
+      runner: 'api',
+      llmConfigId: 'cfg',
+      effort: 'high',
+      turnLimit: { limitTurns: true, maxTurns: 30 },
+    })
+  })
+
+  it('sends a group story for a group’s run only', () => {
+    expect(processRunStartBody(GROUP, 'across', { groupStoryId: 'gs1' })).toEqual({
+      scope: GROUP,
+      processId: 'across',
+      groupStoryId: 'gs1',
+    })
+    expect(processRunStartBody(PROJECT, 'x', { groupStoryId: 'gs1' })).toEqual({
+      scope: PROJECT,
+      processId: 'x',
+    })
+  })
+
+  it('names the scope alone, never a project beside a group', () => {
+    const body = processRunStartBody(GROUP, 'survey', { projectId: 'p' })
+    expect(body).toEqual({ scope: GROUP, processId: 'survey' })
+  })
+})
+
+describe('processLaunchScopeOf', () => {
+  it('starts a chat’s run in its project, as the backend carries the tool out', () => {
+    expect(processLaunchScopeOf({ projectId: 'p', groupId: 'g' })).toEqual(PROJECT)
+    expect(processLaunchScopeOf({ projectId: 'p' })).toEqual(PROJECT)
+  })
+
+  it('starts a group chat’s run in its group, and nowhere for a chat of neither', () => {
+    expect(processLaunchScopeOf({ groupId: 'g' })).toEqual(GROUP)
+    expect(processLaunchScopeOf({ projectId: '', groupId: 'g' })).toEqual(GROUP)
+    expect(processLaunchScopeOf({})).toBeUndefined()
+  })
+})
+
+describe('processRunPreviewBody', () => {
+  it('reads the form where the run would start', () => {
+    expect(processRunPreviewBody(GROUP, 'survey', { focus: 'Logs' })).toEqual({
+      scope: GROUP,
+      processId: 'survey',
+      inputValues: { focus: 'Logs' },
+    })
+    expect(processRunPreviewBody(PROJECT, 'x', {})).toEqual({
+      scope: PROJECT,
+      processId: 'x',
+      inputValues: {},
+    })
+  })
+
+  it('reads a group’s form with the group story its legs would run, never a project’s', () => {
+    expect(processRunPreviewBody(GROUP, 'across', {}, 'gs1')).toEqual({
+      scope: GROUP,
+      processId: 'across',
+      inputValues: {},
+      groupStoryId: 'gs1',
+    })
+    expect(processRunPreviewBody(PROJECT, 'x', {}, 'gs1')).not.toHaveProperty('groupStoryId')
   })
 })
 

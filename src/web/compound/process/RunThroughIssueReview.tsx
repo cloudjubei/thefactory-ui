@@ -1,3 +1,4 @@
+import { evidenceHomeOf } from '../../../headless/utils/evidenceHome'
 import { useCallback } from 'react'
 
 import {
@@ -62,7 +63,7 @@ export default function RunThroughIssueReview({
       {report ? (
         <RunThroughIssueReviewPanel
           review={review}
-          projectId={run.projectId}
+          projectId={evidenceHomeOf(run)}
           projectName={projectName}
           {...(report.recording ? { recording: report.recording } : {})}
           {...(onDiscuss ? { onDiscuss } : {})}

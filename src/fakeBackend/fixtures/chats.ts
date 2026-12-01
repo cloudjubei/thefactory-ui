@@ -89,6 +89,7 @@ export const FAKE_CHAT_SETTINGS: Record<ChatContext['type'], ChatSettings> = {
   AGENT_RUN_STORY: RUN_SETTINGS,
   AGENT_RUN_FEATURE: RUN_SETTINGS,
   AGENT_RUN_TASK: RUN_SETTINGS,
+  GROUP_AGENT_RUN_TASK: RUN_SETTINGS,
 }
 
 const PROJECT_CONTEXT: ChatContext = { type: 'PROJECT', projectId: FAKE_PROJECT_ID }

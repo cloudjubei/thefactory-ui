@@ -2,12 +2,14 @@ import { useState } from 'react'
 import { Linking, Pressable, Text, View } from 'react-native'
 
 import {
+  PROCESS_INTEGRATION_BRING_IN,
   PROCESS_INTEGRATION_CONFLICT,
   PROCESS_INTEGRATION_FORM_LABELS,
   PROCESS_INTEGRATION_RETRY,
   PROCESS_INTEGRATION_RETRY_HEAD,
   processIntegrationView,
   useProcessRunAlreadyLanded,
+  useProcessRunBringInPushed,
   type ProcessIntegrationDecision,
   type ProcessIntegrationMode,
   type ProcessRun,
@@ -57,8 +59,10 @@ export default function IntegrationResult({
   const [sending, setSending] = useState(false)
   const alreadyLanded = useProcessRunAlreadyLanded(run)
   const offer = alreadyLanded.offer
+  const bringIn = useProcessRunBringInPushed(run)
   const view = processIntegrationView(run)
-  if (!view || !run.workBranch) return null
+  const { projectId } = run
+  if (!view || !run.workBranch || !projectId) return null
   const workBranch = run.workBranch
   const variant = status[view.tone]
   const link = view.link
@@ -100,7 +104,7 @@ export default function IntegrationResult({
     >
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
         <Text style={{ fontSize: 13, fontWeight: '600', color: variant.softFg }}>{view.title}</Text>
-        {view.sha ? <CommitChip projectId={run.projectId} sha={view.sha} /> : null}
+        {view.sha ? <CommitChip projectId={projectId} sha={view.sha} /> : null}
       </View>
       {view.detail ? (
         <Text style={{ fontSize: 12, color: theme.text.secondary }}>{view.detail}</Text>
@@ -141,9 +145,12 @@ export default function IntegrationResult({
         </Pressable>
       ) : null}
       {error ? <Text style={{ fontSize: 12, color: status.stuck.softFg }}>{error}</Text> : null}
+      {bringIn.actionError ? (
+        <Text style={{ fontSize: 12, color: status.stuck.softFg }}>{bringIn.actionError}</Text>
+      ) : null}
       {offer && !choosing ? (
         <AlreadyMergedOffer
-          projectId={run.projectId}
+          projectId={projectId}
           offer={offer}
           busy={alreadyLanded.busy || sending}
           error={alreadyLanded.actionError}
@@ -170,7 +177,23 @@ export default function IntegrationResult({
                 {PROCESS_INTEGRATION_CONFLICT.resolveDetail}
               </Text>
             ) : null}
+            {bringIn.offered ? (
+              <Text style={{ fontSize: 11.5, color: theme.text.secondary }}>
+                {PROCESS_INTEGRATION_BRING_IN.detail}
+              </Text>
+            ) : null}
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: nativeSpace[2] }}>
+              {bringIn.offered ? (
+                <Button
+                  size="sm"
+                  variant="primary"
+                  loading={bringIn.busy}
+                  disabled={sending || bringIn.busy}
+                  onPress={() => void bringIn.bringIn()}
+                >
+                  {PROCESS_INTEGRATION_BRING_IN.label}
+                </Button>
+              ) : null}
               {view.conflict ? (
                 <Button
                   size="sm"
@@ -183,8 +206,8 @@ export default function IntegrationResult({
               ) : null}
               <Button
                 size="sm"
-                variant={view.conflict || offer ? 'ghost' : 'primary'}
-                disabled={sending}
+                variant={view.conflict || offer || bringIn.offered ? 'ghost' : 'primary'}
+                disabled={sending || bringIn.busy}
                 onPress={() =>
                   workBranch.shadow ? settle(onRetry({ mode: 'merge' })) : setChoosing({})
                 }

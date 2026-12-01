@@ -903,6 +903,26 @@ describe('normalizeCliTranscript', () => {
     expect(row.toolCall?.approvalId).toBe('a1')
   })
 
+  it('shows a catalogue call as the tool it called, tied to that tool ask', () => {
+    const [row] = cliTranscriptToMessages(
+      [
+        call('t1', 'mcp__thefactory__useTool', {
+          name: 'addStory',
+          arguments: { title: 'T' },
+        }),
+      ],
+      {
+        pendingAsks: [{ id: 'a1', toolName: 'addStory', args: { title: 'T' }, decidedOnRow: true }],
+      },
+    )
+    expect(row.toolCall).toMatchObject({
+      name: 'addStory',
+      arguments: { title: 'T' },
+      approvalId: 'a1',
+    })
+    expect(row.toolResult?.type).toBe('require_confirmation')
+  })
+
   it('does not tie an in-flight call to an ask for different arguments', () => {
     const [row] = cliTranscriptToMessages([call('t1', 'addStory', { title: 'Other' })], {
       pendingAsks: [{ id: 'a1', toolName: 'addStory', args: { title: 'T' }, decidedOnRow: true }],

@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from 'react'
+import { useCallback, useMemo, useState, type ReactNode } from 'react'
+import type { WorkScope } from 'thefactory-tools/types'
 
 import {
   processGroupCardView,
@@ -13,6 +14,9 @@ import SegmentedControl from '../primitives/SegmentedControl'
 import { IconChevronLeft, IconWorkflow } from '../icons'
 import ProcessGroupPipeline from '../compound/process/ProcessGroupPipeline'
 import ProcessPipeline from '../compound/process/ProcessPipeline'
+import ProcessLaunchButton, {
+  type ProcessLaunchOffer,
+} from '../compound/process/ProcessLaunchButton'
 
 export type ProcessGroupRunsViewProps = {
   /** The group whose group runs to list. */
@@ -33,6 +37,10 @@ export type ProcessGroupRunsViewProps = {
   renderModelChip?: (slot: RunModelChipSlot) => ReactNode
   /** One pane at a time (small screens). */
   narrow?: boolean
+  /** Offer Start a run for the processes the group starts from a form, on the person's agent. */
+  launch?: ProcessLaunchOffer
+  /** Open a run the group started — the host navigates to its page. */
+  onOpenRun?: (runId: string, scope: WorkScope) => void
 }
 
 type Mode = 'current' | 'history'
@@ -52,6 +60,8 @@ export default function ProcessGroupRunsView({
   renderChat,
   renderModelChip,
   narrow = false,
+  launch,
+  onOpenRun,
 }: ProcessGroupRunsViewProps) {
   const { isLoaded, current, history } = useProcessGroupRuns(groupId)
   const selectedIsHistory = history.some((r) => r.id === selectedGroupRunId)
@@ -62,6 +72,11 @@ export default function ProcessGroupRunsView({
     undefined,
   )
   const legRunId = openLeg?.groupRunId === selectedGroupRunId ? openLeg?.runId : undefined
+  const scope = useMemo((): WorkScope => ({ kind: 'group', groupId }), [groupId])
+  const onStarted = useCallback(
+    (runId: string, runScope: WorkScope) => onOpenRun?.(runId, runScope),
+    [onOpenRun],
+  )
 
   const sidebar = (
     <div
@@ -80,6 +95,7 @@ export default function ProcessGroupRunsView({
           ]}
           className="flex-1"
         />
+        {launch ? <ProcessLaunchButton scope={scope} {...launch} onStarted={onStarted} /> : null}
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto p-2">
         {!isLoaded ? (
@@ -143,6 +159,12 @@ export default function ProcessGroupRunsView({
           {...(onOpenChat ? { onOpenChat: (opened) => onOpenChat(opened.context) } : {})}
           {...(renderChat ? { renderChat } : {})}
           {...(renderModelChip ? { renderModelChip } : {})}
+          {...(onOpenRun
+            ? {
+                onOpenParentRun: (runId: string, groupId: string) =>
+                  onOpenRun(runId, { kind: 'group', groupId }),
+              }
+            : {})}
           narrow={narrow}
         />
       </div>

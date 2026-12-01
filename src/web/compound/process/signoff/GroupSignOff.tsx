@@ -4,6 +4,7 @@ import {
   GROUP_SIGN_OFF_DEFAULT_LAYOUT,
   GROUP_SIGN_OFF_SUBMITTED_DEFAULT_LAYOUT,
   GROUP_SIGN_OFF_TEXT,
+  PROCESS_INTEGRATION_BRING_IN,
   groupSignOffAnswers,
   requestProofChoices,
   type GroupSignOffAttachmentRow,
@@ -39,6 +40,8 @@ export type GroupSignOffProps = {
   actionError?: string | null
   onDecide: (decision: GroupSignOffDecision) => Promise<boolean>
   onRetry: () => Promise<boolean>
+  /** Bring in what someone else pushed to a repo's branch, then try again what failed. */
+  onBringInPushed?: () => Promise<boolean>
   onDownload: (row: GroupSignOffAttachmentRow) => void
   /** Open a repo's own run. */
   onOpenRun: (runId: string, projectId: string) => void
@@ -354,6 +357,7 @@ function Submitted({
   acting,
   actionError,
   onRetry,
+  onBringInPushed,
   onDownload,
   onOpenRun,
   loom,
@@ -361,22 +365,35 @@ function Submitted({
   submittedLayout = GROUP_SIGN_OFF_SUBMITTED_DEFAULT_LAYOUT,
 }: GroupSignOffProps) {
   const posts = outputs.filter((o) => !o.panel.perRepo)
+  const bringIn = screen.canBringInPushed ? onBringInPushed : undefined
   const pullRequests = (
     <Card title={GROUP_SIGN_OFF_TEXT.pullRequests}>
       <RepoRows repos={screen.repos} onOpenRun={onOpenRun} />
       {screen.goingLive ? <GoingLive words={screen.goingLive} /> : null}
       {screen.canRetry ? (
         <div className="flex flex-wrap items-center gap-2">
+          {bringIn ? (
+            <Button
+              size="sm"
+              variant="primary"
+              loading={acting === 'bring-in-pushed'}
+              disabled={acting !== undefined}
+              onClick={() => void bringIn()}
+            >
+              {PROCESS_INTEGRATION_BRING_IN.label}
+            </Button>
+          ) : null}
           <Button
             size="sm"
-            variant="primary"
+            variant={bringIn ? 'ghost' : 'primary'}
             loading={acting === 'retry'}
+            disabled={acting !== undefined}
             onClick={() => void onRetry()}
           >
             {GROUP_SIGN_OFF_TEXT.retry}
           </Button>
           <span className="text-[12px] text-(--text-secondary)">
-            {GROUP_SIGN_OFF_TEXT.retryLine}
+            {bringIn ? PROCESS_INTEGRATION_BRING_IN.detail : GROUP_SIGN_OFF_TEXT.retryLine}
           </span>
         </div>
       ) : null}

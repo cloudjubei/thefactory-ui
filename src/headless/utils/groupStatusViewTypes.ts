@@ -1,3 +1,4 @@
+import type { WorkScope } from 'thefactory-tools/types'
 import type { GetProjectsGroupStatusResponse } from '../api/generated/types.gen'
 import type { CheckMethodRow } from './checkMethodTypes'
 import type { ProcessStatusTone } from './processView'
@@ -27,8 +28,8 @@ export interface GroupStatusBadge {
 /** A current run on a member, as its row in the Processes list reads. */
 export interface GroupMemberRunRow {
   id: string
-  /** The run's home project, which it opens under: not always the member it is listed on. */
-  projectId: string
+  /** Who the run is for, which its page opens under: not always the member it is listed on. */
+  scope: WorkScope
   title: string
   line: string
   tone: ProcessStatusTone

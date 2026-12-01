@@ -1,5 +1,5 @@
 import type { TicketRunState } from './ticketRunStateTypes'
-import type { ProcessRun, ReviewVerdict } from 'thefactory-tools/types'
+import type { ProcessRun, ReviewVerdict, WorkScope } from 'thefactory-tools/types'
 import type { ChatContext } from '../api'
 import type { ColleagueReviewOfferKind, ColleagueReviewOfferState } from '../api/generated'
 import type { TicketChipView } from './groupTicketTypes'
@@ -30,7 +30,7 @@ export interface GroupTicketReviewRound {
   startedAt: string
   recordedAt?: string
   postedReply?: { permalink: string; postedAt: string }
-  mergedMessage?: string
+  mergedMessage?: { permalink: string; postedAt: string }
 }
 
 /** A run a round was reviewed in. */
@@ -38,7 +38,8 @@ export interface GroupTicketReviewRun {
   id: string
   status: ProcessRun['status']
   round: number
-  projectId: string
+  /** Who the run is for — its group — where its page is. */
+  scope: WorkScope
   /** What the run was closed as, when its review was closed. */
   closedAs?: NonNullable<ProcessRun['closedAs']>['kind']
 }
@@ -135,13 +136,13 @@ export interface GroupTicketRoundView {
   /** "Started 2 hours ago" or "Recorded 1 hour ago". */
   when: string
   reply?: { label: string; permalink?: string }
-  merged?: string
+  merged?: { label: string; permalink?: string }
 }
 
 /** A review run on the page. */
 export interface GroupTicketRunView {
   id: string
-  projectId: string
+  scope: WorkScope
   label: string
   status: GroupTicketToneLabel
 }
@@ -192,9 +193,9 @@ export interface GroupTicketPageView {
   /** An inline review's chat, once a round opened it; never beside `reviewRun`. */
   reviewChat?: ChatContext
   /** The run a review going as a run is in: the one still going, else its latest round's. */
-  reviewRun?: { id: string; projectId: string }
+  reviewRun?: { id: string; scope: WorkScope }
   /** The review run still going, which starts its next round itself. */
-  liveRun?: { id: string; projectId: string }
+  liveRun?: { id: string; scope: WorkScope }
   /** The run working the ticket now, as its row says it. */
   run?: TicketRunState
   /** The parts that could not be read, each in a quiet line. */

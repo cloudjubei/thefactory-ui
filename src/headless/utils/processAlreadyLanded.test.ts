@@ -30,6 +30,7 @@ describe('processAlreadyLandedAsked', () => {
   const stopped = {
     id: 'ed34ace8',
     projectId: 'thefactory-tools',
+    scope: { kind: 'project' as const, projectId: 'thefactory-tools' },
     storyId: 'c6df09da',
     title: 'Story',
     workBranch,

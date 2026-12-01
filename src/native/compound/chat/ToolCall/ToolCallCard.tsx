@@ -1,6 +1,12 @@
 import { memo, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { slowToolLabel } from '../../../../headless/utils/backgroundJobs'
-import { TOOL_SLOW_TICK_MS } from '../../../../headless/utils/backgroundJobsConstants'
+import {
+  BACKGROUND_TOOL_RESULT_TYPE,
+  TOOL_SLOW_TICK_MS,
+} from '../../../../headless/utils/backgroundJobsConstants'
+import { backgroundJobIconOf } from '../../../../headless/utils/backgroundJobRow'
+import { useBackgroundJobRow } from '../../../../headless/hooks/useBackgroundJob'
+import BackgroundJobLine from './BackgroundJobLine'
 import { Pressable, Text, View } from 'react-native'
 import type { ResourceLink } from 'thefactory-tools/types'
 import Code from '../../Code'
@@ -20,6 +26,7 @@ import type {
   ToolResultTypeLike,
 } from '../../../../headless/utils/chatTypes'
 import { toolAskRowView } from '../../../../headless/utils/toolAskRow'
+import { findToolsRowView } from '../../../../headless/utils/toolCatalogueUtils'
 import ToolAskRowCard from '../ToolAskRowCard'
 import { alwaysAllowChoiceView } from '../../../../headless/utils/alwaysAllow'
 import {
@@ -153,6 +160,13 @@ function ToolCallCardInner({
         : undefined,
     [toolCall.name, toolCall.arguments, result, resultType],
   )
+  const lookup = useMemo(
+    () => findToolsRowView(toolCall, result, resultType),
+    [toolCall, result, resultType],
+  )
+  const job = useBackgroundJobRow({ name: toolCall.name, args: toolCall.arguments, result })
+  const inBackground = resultType === BACKGROUND_TOOL_RESULT_TYPE
+  const jobIcon = inBackground && job.view ? backgroundJobIconOf(job.view) : undefined
   const [resultOpen, setResultOpen] = useState(false)
   // A running call's row counts how long it has waited; nothing else re-renders
   // a memoised card while its call is open.
@@ -195,7 +209,7 @@ function ToolCallCardInner({
   const receipt = commitReceiptView(toolCall.name, result, resultType, toolCall.changeFiles)
   if (receipt) return <CommitReceiptConnected view={receipt} runId={toolCall.runId} />
 
-  const status = statusVisual(resultType)
+  const status = statusVisual(jobIcon?.resultType ?? resultType)
   const isRequireConfirm = resultType === 'require_confirmation'
   const alreadyHandled = toolCall.alreadyHandled
   const reason = alreadyHandled ?? toolRowReason(resultType, result)
@@ -204,17 +218,19 @@ function ToolCallCardInner({
   const reviewTool = colleagueReviewToolOf(toolCall.name)
   const ownCard = ticketMove || ticketStory || reviewTool !== undefined
   const detail =
-    resultType === 'errored'
-      ? { code: jsonString(result), language: 'text' as const, label: 'View error' }
-      : resultType === 'success'
-        ? { code: jsonString(result), language: 'json' as const, label: 'View result' }
-        : resultType === 'not_allowed' && result !== undefined && reason === undefined
-          ? {
-              code: toolNotRunReason(result),
-              language: 'text' as const,
-              label: 'Why it did not run',
-            }
-          : null
+    lookup?.names !== undefined
+      ? null
+      : resultType === 'errored'
+        ? { code: jsonString(result), language: 'text' as const, label: 'View error' }
+        : resultType === 'success'
+          ? { code: jsonString(result), language: 'json' as const, label: 'View result' }
+          : resultType === 'not_allowed' && result !== undefined && reason === undefined
+            ? {
+                code: toolNotRunReason(result),
+                language: 'text' as const,
+                label: 'Why it did not run',
+              }
+            : null
 
   // sendChatMessage already surfaces its preview (or a host renderResult) above.
   const custom =
@@ -234,7 +250,7 @@ function ToolCallCardInner({
   // pressable for any tap), so tapping near either of those does NOT
   // bubble to the card-level preview handler — matches the user's spec
   // for item 7.
-  const onPress = askView ? () => setCardOpen((v) => !v) : onPreview
+  const onPress = askView ? () => setCardOpen((v) => !v) : lookup ? undefined : onPreview
   return (
     <Pressable
       onPress={onPress}
@@ -245,7 +261,7 @@ function ToolCallCardInner({
           ? cardOpen
             ? 'Hide details'
             : 'Show details'
-          : onPreview
+          : onPress
             ? `Show preview for ${toolCall.name}`
             : undefined
       }
@@ -272,7 +288,7 @@ function ToolCallCardInner({
         {alreadyHandled !== undefined ? (
           <StatusIcon kind="success" color={nativePalette.gray[500]} />
         ) : status ? (
-          toolRowFellShort(resultType, milestone) ? (
+          (jobIcon?.fellShort ?? toolRowFellShort(resultType, milestone)) ? (
             <StatusIcon kind="fell_short" color={nativePalette.gold[600]} />
           ) : (
             <StatusIcon kind={status.kind} color={status.iconColor} />
@@ -282,7 +298,7 @@ function ToolCallCardInner({
           style={{ flexShrink: 1, fontSize: 13, fontWeight: '600', color: theme.text.primary }}
           numberOfLines={1}
         >
-          {toolCall.name}
+          {lookup?.label ?? toolCall.name}
         </Text>
         <ToolOriginBadge origin={toolCall.origin} />
         <View style={{ flex: 1 }} />
@@ -291,6 +307,7 @@ function ToolCallCardInner({
           timeLabel={timeLabel}
           awaitingDecision={toolCall.awaitingDecision === true}
           alreadyHandled={alreadyHandled !== undefined}
+          {...(inBackground && job.view?.label ? { label: job.view.label } : {})}
           slowLabel={
             resultType === 'running'
               ? slowToolLabel({
@@ -404,6 +421,26 @@ function ToolCallCardInner({
           }}
         >
           {reason}
+        </Text>
+      ) : null}
+
+      {job.view ? (
+        <BackgroundJobLine view={job.view} onCancel={job.cancel} showLabel={!inBackground} />
+      ) : null}
+
+      {lookup?.foundLine && !reason ? (
+        <Text
+          numberOfLines={2}
+          style={{
+            marginTop: -nativeSpace[2],
+            paddingHorizontal: PAD,
+            paddingBottom: PAD,
+            fontSize: 12,
+            lineHeight: 16,
+            color: theme.text.secondary,
+          }}
+        >
+          {lookup.foundLine}
         </Text>
       ) : null}
 

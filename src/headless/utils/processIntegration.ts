@@ -164,7 +164,8 @@ export function processIntegrationView(run: ProcessRun): ProcessIntegrationView 
       title: MODE_FAILED[integration.mode](workBranch.baseRef),
       ...(integration.error ? { detail: integration.error } : {}),
       ...checks,
-      ...(integration.conflict
+      ...(integration.moved ? { moved: true } : {}),
+      ...(integration.conflict && !integration.moved
         ? {
             conflict: {
               baseRef: integration.conflict.baseRef,

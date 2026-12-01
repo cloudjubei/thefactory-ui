@@ -1,15 +1,23 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { extractErrorMessage, searchFiles, type SearchHit } from '../api'
+import type { WorkScope } from 'thefactory-tools/types'
+import { workScopeKey, workScopeOfKey } from 'thefactory-tools/utils'
+import { extractErrorMessage, searchFiles, searchGroupFiles } from '../api'
 import { useAuth } from '../api/AuthContext'
 import {
+  filterSearchHits,
+  groupSearchHits,
   isSearchableQuery,
   projectSearchGroups,
+  projectSearchMembers,
   projectSearchRows,
   projectSearchStatus,
 } from '../utils/projectSearch'
 import { PROJECT_SEARCH_DEBOUNCE_MS, PROJECT_SEARCH_TEXT } from '../utils/projectSearchConstants'
 import type {
   ProjectSearchGroup,
+  ProjectSearchHit,
+  ProjectSearchMember,
+  ProjectSearchMemberRead,
   ProjectSearchRow,
   ProjectSearchStatus,
 } from '../utils/projectSearchTypes'
@@ -21,22 +29,57 @@ export type UseProjectSearch = {
   /** The query the results answer — lags `query` while a search is out. */
   searched: string
   status: ProjectSearchStatus
-  /** The last results, kept while a new search is out. */
+  /** The last results, kept while a new search is out — only the picked member's when one is. */
   groups: ProjectSearchGroup[]
   rows: ProjectSearchRow[]
   error: string | undefined
   retry: () => void
+  /** A group search's members, each with its count of results or why it was not searched; none for a project. */
+  members: ProjectSearchMember[]
+  /** The member whose results alone are shown; undefined for all of them. */
+  member: string | undefined
+  setMember: (projectId: string | undefined) => void
 }
 
-type Answer = { projectId: string; query: string; hits: SearchHit[]; error?: string }
+type Answer = {
+  scopeKey: string
+  query: string
+  hits: ProjectSearchHit[]
+  members: ProjectSearchMemberRead[]
+  error?: string
+}
+
+async function search(scope: WorkScope, query: string): Promise<Omit<Answer, 'scopeKey'>> {
+  if (scope.kind === 'project') {
+    const { data } = await searchFiles({
+      path: { projectId: scope.projectId },
+      body: { query },
+      throwOnError: true,
+    })
+    return { query, hits: data.map((hit) => ({ projectId: scope.projectId, hit })), members: [] }
+  }
+  const { data } = await searchGroupFiles({
+    path: { groupId: scope.groupId },
+    body: { query },
+    throwOnError: true,
+  })
+  const failed = data.members.length > 0 && data.members.every((m) => m.error !== undefined)
+  return {
+    query,
+    hits: groupSearchHits(data.members),
+    members: data.members,
+    ...(failed ? { error: data.members[0]?.error ?? PROJECT_SEARCH_TEXT.failed } : {}),
+  }
+}
 
 /**
- * The person's search of a project — its files with the lines that matched, its stories, features
- * and notes — run once typing pauses, its results grouped for the Search tab. `initialQuery` is
- * searched at once, so a link (or Back) to a search shows its results.
+ * The person's search of a project — or of a group's projects all at once — its files with the
+ * lines that matched, its stories, features and notes, run once typing pauses, its results grouped
+ * for the Search tab. A group search tags every result with its member and can show one member's
+ * alone. `initialQuery` is searched at once, so a link (or Back) to a search shows its results.
  */
 export function useProjectSearch(
-  projectId: string | undefined,
+  scope: WorkScope | undefined,
   initialQuery = '',
 ): UseProjectSearch {
   const { token } = useAuth()
@@ -44,6 +87,8 @@ export function useProjectSearch(
   const [settled, setSettled] = useState(initialQuery.trim())
   const [answer, setAnswer] = useState<Answer | undefined>(undefined)
   const [attempt, setAttempt] = useState(0)
+  const [member, setMember] = useState<string | undefined>(undefined)
+  const scopeKey = scope ? workScopeKey(scope) : undefined
 
   useEffect(() => {
     const timer = setTimeout(() => setSettled(query.trim()), PROJECT_SEARCH_DEBOUNCE_MS)
@@ -51,18 +96,24 @@ export function useProjectSearch(
   }, [query])
 
   useEffect(() => {
-    if (!token || !projectId || !isSearchableQuery(settled)) return
+    setMember(undefined)
+  }, [scopeKey])
+
+  useEffect(() => {
+    const target = scopeKey ? workScopeOfKey(scopeKey) : undefined
+    if (!token || !scopeKey || !target || !isSearchableQuery(settled)) return
     let live = true
-    searchFiles({ path: { projectId }, body: { query: settled }, throwOnError: true }).then(
-      ({ data }) => {
-        if (live) setAnswer({ projectId, query: settled, hits: data })
+    search(target, settled).then(
+      (found) => {
+        if (live) setAnswer({ scopeKey, ...found })
       },
       (err: unknown) => {
         if (live)
           setAnswer({
-            projectId,
+            scopeKey,
             query: settled,
             hits: [],
+            members: [],
             error: extractErrorMessage(err, PROJECT_SEARCH_TEXT.failed),
           })
       },
@@ -70,12 +121,17 @@ export function useProjectSearch(
     return () => {
       live = false
     }
-  }, [token, projectId, settled, attempt])
+  }, [token, scopeKey, settled, attempt])
 
-  const current = answer?.projectId === projectId ? answer : undefined
-  const groups = useMemo(
-    () => (current ? projectSearchGroups(current.hits, current.query) : []),
+  const current = answer?.scopeKey === scopeKey ? answer : undefined
+  const members = useMemo(
+    () => (current ? projectSearchMembers(current.members, current.hits) : []),
     [current],
+  )
+  const groups = useMemo(
+    () =>
+      current ? projectSearchGroups(filterSearchHits(current.hits, member), current.query) : [],
+    [current, member],
   )
   const rows = useMemo(() => projectSearchRows(groups), [groups])
   const retry = useCallback(() => {
@@ -95,5 +151,8 @@ export function useProjectSearch(
     rows,
     error: current?.error,
     retry,
+    members,
+    member,
+    setMember,
   }
 }

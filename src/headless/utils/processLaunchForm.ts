@@ -1,4 +1,9 @@
-import type { ProcessInput, ProcessInputField, UiStackSetting } from 'thefactory-tools/types'
+import type {
+  ProcessInput,
+  ProcessInputField,
+  UiStackSetting,
+  WorkScope,
+} from 'thefactory-tools/types'
 import { processInputConditionHolds, processInputsProblem } from 'thefactory-tools/utils'
 import { PROCESS_INPUT_VALUES_KEY } from 'thefactory-tools/constants'
 
@@ -38,15 +43,18 @@ export function processLaunchVariantId(label: string): string {
 }
 
 /**
- * What a refs value asks for in this project: a ref for each part of how its
- * product is served, as the launch names them to the host, or the project's
- * own when it serves nothing yet. One ref can stand for them all only when
- * every part comes from the project itself. Pure.
+ * What a refs value asks for where the run starts: for a project, a ref for
+ * each part of how its product is served, as the launch names them to the
+ * host, or the project's own when it serves nothing yet. One ref can stand for
+ * them all only when every part comes from the project itself. A group's run
+ * works in no checkout, so it asks for none. Pure.
  */
 export function processLaunchRepos(
-  projectId: string,
+  scope: WorkScope,
   stack: Pick<UiStackSetting, 'parts'> | undefined,
 ): ProcessLaunchRepos {
+  if (scope.kind === 'group') return { repos: [] }
+  const { projectId } = scope
   const whole: ProcessLaunchRepo = {
     key: `project:${projectId}`,
     label: PROCESS_LAUNCH_COPY.ref,

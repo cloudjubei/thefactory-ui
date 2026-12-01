@@ -15,6 +15,11 @@ import {
 } from 'thefactory-ui/headless'
 import { McpServerSettingsPanel, SegmentedControl } from 'thefactory-ui/web'
 import type { Scene, SceneState } from '../showcase/types'
+import {
+  MCP_CLIENT_STATES,
+  mcpClientPanelData,
+  type McpClientStateId,
+} from './mcpServerClientFixtures'
 
 const noop = () => {}
 const refused = async () => undefined
@@ -186,6 +191,8 @@ function panel({
       onSignIn={noop}
       onTest={noop}
       onSetOnlyReads={onSetOnlyReads ?? noop}
+      onSetClient={kept}
+      onClearClient={kept}
       {...(layout ? { layout } : {})}
       {...(openId ? { initialOpenId: openId } : {})}
       {...(draft ? { initialDraft: draft } : {})}
@@ -234,6 +241,82 @@ function OnlyReads({ initial = true }: { initial?: boolean }) {
     onSetOnlyReads: (_id, on) => setOnlyReads(on),
   })
 }
+
+/** One client state on the same section, from the fixtures the phone shows too. */
+function clientPanel(id: McpClientStateId) {
+  const state = MCP_CLIENT_STATES[id]
+  const data = mcpClientPanelData(state)
+  return (
+    <McpServerSettingsPanel
+      {...data}
+      error={'error' in state ? state.error : null}
+      busy={false}
+      onAdd={refused}
+      onRemove={kept}
+      onSetToken={kept}
+      onSignIn={noop}
+      onTest={noop}
+      onSetOnlyReads={noop}
+      onSetClient={kept}
+      onClearClient={kept}
+      {...('openId' in state ? { initialOpenId: state.openId } : {})}
+      {...('draft' in state ? { initialDraft: state.draft } : {})}
+      {...('clientDraft' in state ? { initialClientDraft: state.clientDraft } : {})}
+      {...('editingClient' in state ? { initialEditingClient: state.editingClient } : {})}
+      {...('forgettingClient' in state ? { initialForgettingClient: state.forgettingClient } : {})}
+    />
+  )
+}
+
+const CLIENT_STATE_TEXT: Record<McpClientStateId, [string, string]> = {
+  'client-add': [
+    'Add: with a client you registered',
+    'In a browser only: “Use a client you registered” unfolds the client ID, its secret and the return address registered with it. Added, then the client is set on the new server.',
+  ],
+  'client-add-bad-return': [
+    'Add: a return address that is not a web address',
+    'Said on its field before anything is sent; Add waits.',
+  ],
+  'client-none': [
+    'No client yet',
+    'The server registers a client itself at sign-in; “Use a client you registered” is folded away for one that lets none register.',
+  ],
+  'client-form': ['Setting a client', 'Client ID, an optional secret and return address.'],
+  'client-set': [
+    'Signs in with a client you registered',
+    '“Client: <id> · secret set”: the secret is never shown. Change or Forget beside it.',
+  ],
+  'client-change': [
+    'Changing the client',
+    'The stored id and return address filled in; the secret blank keeps the one stored while the id stays.',
+  ],
+  'client-saving': [
+    'A client on its way',
+    'Shown at once, faded until the backend keeps it; rolled back with its reason if refused.',
+  ],
+  'client-refused': [
+    'A client the backend refused',
+    'Rolled back to what was there, with the backend’s reason above.',
+  ],
+  'client-forget': [
+    'Forget the client, confirmed first',
+    'Its sign-in goes with it, so the server needs signing in again.',
+  ],
+  'client-sign-in-failed': [
+    'The server turned the sign-in down',
+    'The server’s reason in the row’s error line, with Sign in again.',
+  ],
+}
+
+const clientStates: SceneState[] = (Object.keys(MCP_CLIENT_STATES) as McpClientStateId[]).map(
+  (id) => ({
+    id,
+    title: CLIENT_STATE_TEXT[id][0],
+    description: CLIENT_STATE_TEXT[id][1],
+    overlay: true,
+    render: () => clientPanel(id),
+  }),
+)
 
 const LAYOUT_DESCRIPTIONS: Record<McpServersLayout, string> = {
   rows: 'The default that ships. One short row per server, the same as Agent types below it: a click opens the server in a window, so a long tool list never pushes the rest of Settings away.',
@@ -415,6 +498,7 @@ export const MCP_SERVER_SCENES: Scene[] = [
       opened('remove', 'Remove, confirmed first', 'It stays until this is confirmed.', {
         removingId: 'linear',
       }),
+      ...clientStates,
     ],
     controls: [
       {

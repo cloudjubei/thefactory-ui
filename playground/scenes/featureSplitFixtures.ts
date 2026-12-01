@@ -23,6 +23,7 @@ const POINTS = [
 export const SPLIT_FEATURE_RUN: ProcessRun = {
   id: '59d1109e-feature',
   projectId: 'cotterly',
+  scope: { kind: 'project' as const, projectId: 'cotterly' },
   storyId: 'c0f1a2b3',
   featureId: 'f-brand-fonts',
   parentRunId: '59d1109e',

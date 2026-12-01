@@ -1,4 +1,4 @@
-import type { ChatContext, ResourceLink } from 'thefactory-tools/types'
+import type { ChatContext, ResourceLink, WorkScope } from 'thefactory-tools/types'
 import { EVIDENCE_MOMENT_LINK_PARAM } from './evidenceLinkConstants'
 import { FEATURE_LINK_PARAM } from './featureLinkConstants'
 import { fileLocationPath } from './fileLocation'
@@ -48,7 +48,7 @@ export function resolveResourceNav(link: ResourceLink): ResourceNav {
         path: `/groups/${enc(link.groupId)}/notes?${NOTE_LINK_PARAM}=${enc(link.noteId)}`,
       }
     case 'file':
-      return { type: 'path', path: fileLocationPath(link.projectId, link.path) }
+      return { type: 'path', path: fileLocationPath({ projectId: link.projectId }, link.path) }
     case 'design': {
       const query = buildQuery(undefined, {
         ...(link.screenId !== undefined ? { screen: link.screenId } : {}),
@@ -58,15 +58,24 @@ export function resolveResourceNav(link: ResourceLink): ResourceNav {
       const base = `/projects/${enc(link.projectId)}/design`
       return { type: 'path', path: query ? `${base}?${query}` : base }
     }
-    case 'run': {
-      const path = `/projects/${enc(link.projectId)}/process-runs/${enc(link.runId)}`
+    case 'run':
       return {
         type: 'path',
-        path: link.needsYouItemId
-          ? `${path}?${NEEDS_YOU_LINK_PARAM}=${enc(link.needsYouItemId)}`
-          : path,
+        path: processRunPath(
+          { kind: 'project', projectId: link.projectId },
+          link.runId,
+          link.needsYouItemId,
+        ),
       }
-    }
+    case 'groupProcessRun':
+      return {
+        type: 'path',
+        path: processRunPath(
+          { kind: 'group', groupId: link.groupId },
+          link.runId,
+          link.needsYouItemId,
+        ),
+      }
     case 'evidence': {
       const path = `/projects/${enc(link.projectId)}/evidence/${enc(link.evidenceId)}`
       return {
@@ -79,6 +88,40 @@ export function resolveResourceNav(link: ResourceLink): ResourceNav {
     case 'chat':
       return { type: 'chat', context: link.context }
   }
+}
+
+/**
+ * Where a process run's page is, in every client: under its group for a run
+ * the group owns, under its project for a project's — opened on one "Needs
+ * you" item of its final report when one is named. Pure.
+ */
+export function processRunPath(scope: WorkScope, runId: string, needsYouItemId?: string): string {
+  const owner =
+    scope.kind === 'group' ? `/groups/${enc(scope.groupId)}` : `/projects/${enc(scope.projectId)}`
+  const path = `${owner}/process-runs/${enc(runId)}`
+  return needsYouItemId ? `${path}?${NEEDS_YOU_LINK_PARAM}=${enc(needsYouItemId)}` : path
+}
+
+/**
+ * Where a process's launch screen is pushed on a phone: under the project or
+ * the group the run would start in, a variant's own screen below it. Pure.
+ */
+export function processRunStartPath(
+  scope: WorkScope,
+  processId: string,
+  variant?: { inputName: string; variantKey: string },
+): string {
+  const owner =
+    scope.kind === 'group' ? `/groups/${enc(scope.groupId)}` : `/projects/${enc(scope.projectId)}`
+  const path = `${owner}/process-runs/start/${enc(processId)}`
+  return variant ? `${path}/variant/${enc(variant.inputName)}/${enc(variant.variantKey)}` : path
+}
+
+/** The link to a process run's page, its group's or its project's. Pure. */
+export function processRunLink(scope: WorkScope, runId: string): ResourceLink {
+  return scope.kind === 'group'
+    ? { kind: 'groupProcessRun', groupId: scope.groupId, runId }
+    : { kind: 'run', projectId: scope.projectId, runId }
 }
 
 function enc(segment: string): string {

@@ -161,10 +161,10 @@ export function reviewStartMode(
 /** Where a started round opens: the run it is reviewed in, which has no chat of the ticket's, else its review chat. Pure. */
 export function reviewStartedDestination(
   started:
-    | Pick<ColleagueReviewStartedInRun, 'mode' | 'runId' | 'projectId'>
+    | Pick<ColleagueReviewStartedInRun, 'mode' | 'runId' | 'scope'>
     | Pick<ColleagueReviewStartedInline, 'mode' | 'context'>,
 ): ReviewStartedDestination {
   return started.mode === 'process'
-    ? { kind: 'run', projectId: started.projectId, runId: started.runId }
+    ? { kind: 'run', scope: started.scope, runId: started.runId }
     : { kind: 'chat', context: started.context }
 }

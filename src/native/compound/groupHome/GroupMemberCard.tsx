@@ -1,3 +1,4 @@
+import type { WorkScope } from 'thefactory-tools/types'
 import type { ReactNode } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import { GROUP_MEMBER_RUNS_SHOWN, GROUP_STATUS_COPY, type GroupMemberView } from '../../../headless'
@@ -12,7 +13,7 @@ export interface GroupMemberCardProps {
   icon: ReactNode
   member: GroupMemberView
   onSelect: () => void
-  onSelectRun?: (runId: string, projectId: string) => void
+  onSelectRun?: (runId: string, scope: WorkScope) => void
 }
 
 /** A bar of how much of a member's work is done. */
@@ -123,7 +124,7 @@ export default function GroupMemberCard({
           key={run.id}
           accessibilityRole="button"
           accessibilityLabel={`${run.title} · ${run.line}`}
-          onPress={() => onSelectRun?.(run.id, run.projectId)}
+          onPress={() => onSelectRun?.(run.id, run.scope)}
           style={{ gap: 1 }}
         >
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: nativeSpace[2] }}>

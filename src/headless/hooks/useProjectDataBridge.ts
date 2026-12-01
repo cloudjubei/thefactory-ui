@@ -10,6 +10,7 @@ import { dispatchWorkBridge } from '../api/workBridge'
 import { dispatchRunBridge } from '../api/runBridge'
 import { dispatchUserBridge } from '../api/userBridge'
 import { dispatchToolCallsBridge } from '../api/toolCallsBridge'
+import { dispatchEfficiencyBridge } from '../api/efficiencyBridge'
 import { useStories } from '../contexts/StoriesContext'
 import { useProjects } from '../contexts/ProjectsContext'
 import { useLLMConfigs } from '../contexts/LLMConfigsContext'
@@ -81,6 +82,8 @@ export function useProjectDataBridge(
       if (user !== undefined) return user
       const toolCalls = await dispatchToolCallsBridge(req)
       if (toolCalls !== undefined) return toolCalls
+      const efficiency = await dispatchEfficiencyBridge(req)
+      if (efficiency !== undefined) return efficiency
       const work = await dispatchWorkBridge(
         projectId,
         req,

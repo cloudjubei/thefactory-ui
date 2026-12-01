@@ -67,7 +67,7 @@ function Launch({ state }: { state: string }) {
             onLaunch: async () => {},
             onCancel: noop,
           })}
-          projectId={FAKE_PROJECT_ID}
+          scope={{ kind: 'project', projectId: FAKE_PROJECT_ID }}
           launchKey={key}
           onDecideLater={noop}
         />

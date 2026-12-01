@@ -1583,6 +1583,7 @@ export {
   signoffEvidenceChips,
   signoffProofRecordings,
   signoffRunThrough,
+  signoffTryIt,
   signoffRecordingsProofLine,
   signoffRowsWithRecordings,
   signoffFeatureRow,
@@ -1840,7 +1841,14 @@ export {
   type AppDeepLink,
 } from './utils/appDeepLink'
 export type { NavCurrentReply } from './utils/appDeepLinkTypes'
-export { resolveResourceNav, type ResourceNav } from './utils/resourceNav'
+export {
+  processRunLink,
+  processRunPath,
+  processRunStartPath,
+  resolveResourceNav,
+  type ResourceNav,
+} from './utils/resourceNav'
+export { evidenceHomeOf } from './utils/evidenceHome'
 export { linkedFeatureStep } from './utils/featureLink'
 export { FEATURE_LINK_PARAM } from './utils/featureLinkConstants'
 export { PROCESS_LINK_PARAM } from './utils/processLinkConstants'
@@ -2050,9 +2058,30 @@ export type { ContextInfoStoryRef } from './utils/contextInfoTypes'
 export { fileLineParam, fileLocationPath, textLineRange } from './utils/fileLocation'
 export { FILE_LINE_PARAM } from './utils/fileLocationConstants'
 export type { TextLineRange } from './utils/fileLocationTypes'
+export { memberOptions, memberTabKey, projectTabBase } from './utils/memberTab'
+export { ALL_MEMBERS, MEMBER_SWITCH_ALL_LABEL } from './utils/memberTabConstants'
+export type { MemberOption, MemberTabKey, ProjectTabPlace } from './utils/memberTabTypes'
+export { useMemberProject } from './hooks/useMemberProject'
+export { groupFilesRows, groupGitRows, groupKnowledgeRows } from './utils/groupMemberTabs'
+export {
+  GROUP_FILES_ENTRIES_SHOWN,
+  GROUP_MEMBER_TAB_LINGER_MS,
+  GROUP_MEMBER_TAB_TEXT,
+} from './utils/groupMemberTabsConstants'
+export type {
+  GroupFilesRead,
+  GroupGitRead,
+  GroupKnowledgeRead,
+  GroupMemberTabRow,
+  GroupMemberTabTone,
+} from './utils/groupMemberTabsTypes'
+export { useGroupMemberTab, type UseGroupMemberTab } from './hooks/useGroupMemberTab'
 export {
   fileHitLines,
+  filterSearchHits,
+  groupSearchHits,
   isSearchableQuery,
+  projectSearchMembers,
   projectSearchGroups,
   projectSearchRows,
   projectSearchStatus,
@@ -2075,6 +2104,9 @@ export type {
   ProjectSearchFileRow,
   ProjectSearchGroup,
   ProjectSearchGroupKey,
+  ProjectSearchHit,
+  ProjectSearchMember,
+  ProjectSearchMemberRead,
   ProjectSearchRecordRow,
   ProjectSearchRow,
   ProjectSearchStatus,
@@ -2695,6 +2727,14 @@ export {
 } from './utils/toolAskCard'
 export { toolAskRowView } from './utils/toolAskRow'
 export {
+  displayToolCallOf,
+  displayToolMessageOf,
+  displayToolMessagesOf,
+  findToolsRowView,
+} from './utils/toolCatalogueUtils'
+export { FIND_TOOLS_COPY, FIND_TOOLS_NAME, USE_TOOL_NAME } from './utils/toolCatalogueConstants'
+export type { DisplayToolCall, FindToolsRowView } from './utils/toolCatalogueTypes'
+export {
   FEATURE_WORK_ASK,
   GIT_SETUP_ASK,
   GROUP_WORK_ASK,
@@ -2979,6 +3019,33 @@ export type {
 } from './utils/deliverySettingsTypes'
 export { useProcessDelivery, type UseProcessDelivery } from './hooks/useProcessDelivery'
 export { ProcessDeliveryStore } from './hooks/processDeliveryStore'
+export { useStoryPlan, type UseStoryPlan } from './hooks/useStoryPlan'
+export { StoryPlanStore } from './hooks/storyPlanStore'
+export { useGroupPlan, type UseGroupPlan } from './hooks/useGroupPlan'
+export { GroupPlanStore } from './hooks/groupPlanStore'
+export { readGroupPlan, sendGroupPlanDecision } from './api/groupPlanApi'
+export {
+  groupPlanDecisions,
+  groupPlanLegRows,
+  groupPlanMovedBy,
+  groupPlanPhase,
+  withGroupPlanAnswer,
+} from './utils/groupPlanGate'
+export * from './utils/groupPlanGateConstants'
+export type * from './utils/groupPlanGateTypes'
+export { readStoryPlan, saveStoryPlanAnswer } from './api/storyPlanApi'
+export {
+  isPlanGateStep,
+  isStoryPlanningRun,
+  storyPlanDecisions,
+  storyPlanningRunOf,
+  storyPlanGateView,
+  storyPlanPhaseReads,
+  storyPlanRunPhase,
+  withPlanQuestionAnswer,
+} from './utils/storyPlanGate'
+export * from './utils/storyPlanGateConstants'
+export type * from './utils/storyPlanGateTypes'
 export {
   publishProcessGroup,
   readProcessDelivery,
@@ -3473,10 +3540,15 @@ export {
   type UseProcessRunAlreadyLanded,
 } from './hooks/useProcessRunAlreadyLanded'
 export {
+  useProcessRunBringInPushed,
+  type UseProcessRunBringInPushed,
+} from './hooks/useProcessRunBringInPushed'
+export {
   processGrantTurnLimitView,
   processLaunchTurnLimitView,
   processRetryAnswerPick,
   processRetryChoiceOf,
+  processRetryModeShown,
   processRetryPickStart,
   processRetryTurnLimitView,
   processRunTurnLimitView,
@@ -3870,6 +3942,7 @@ export {
   REQUEST_PROOF_CHOICES,
   REQUEST_PROOF_HEADING,
   RETRY_NOTE_COPY,
+  TRY_IT_PROOF_KIND,
   SEND_TO_DEVELOPER_NOTE_COPY,
   SEND_TO_DEVELOPER_UNCHECKED_NOTE_COPY,
   WAITING_NOTE_COPY,
@@ -3901,6 +3974,7 @@ export type {
 } from './utils/processParkNoteTypes'
 export {
   parkAnswerIsMinor,
+  parkAnswerRetryPickStart,
   parkAnswerTakesOptionalNote,
   parkOwnAnswerChoice,
   processParkAnswersView,
@@ -3940,7 +4014,21 @@ export {
   processRunShownWhileAnswering,
 } from './utils/processRunAnswer'
 export { PROCESS_ANSWER_PENDING_FALLBACK } from './utils/processRunAnswerConstants'
-export type { ProcessAnswerInFlight, ProcessRunAnswering } from './utils/processRunAnswerTypes'
+export {
+  processHandFinishConfirm,
+  processHandFinishProblem,
+  processHandFinishView,
+} from './utils/processHandFinishView'
+export { PROCESS_HAND_FINISH_COPY } from './utils/processHandFinishViewConstants'
+export type {
+  ProcessHandFinishDraft,
+  ProcessHandFinishView,
+} from './utils/processHandFinishViewTypes'
+export type {
+  ProcessAnswerChoice,
+  ProcessAnswerInFlight,
+  ProcessRunAnswering,
+} from './utils/processRunAnswerTypes'
 export {
   processCirclingRecommendation,
   processCirclingView,
@@ -3959,6 +4047,7 @@ export {
 } from './utils/processIntegration'
 export {
   PROCESS_INTEGRATION_BADGE,
+  PROCESS_INTEGRATION_BRING_IN,
   PROCESS_INTEGRATION_CANCEL,
   PROCESS_INTEGRATION_CHOOSER_HEAD,
   PROCESS_INTEGRATION_CHOOSER_NOTE,
@@ -4160,6 +4249,7 @@ export {
   groupTicketStatuses,
   groupTicketsView,
   reviewOpenTicketKeys,
+  ticketReviewStage,
   ticketChipView,
   ticketLink,
   ticketMoveDecisionOf,
@@ -4170,6 +4260,7 @@ export {
   GROUP_TICKETS_LAYOUT_LABELS,
   GROUP_TICKETS_LAYOUTS,
   GROUP_TICKETS_TEXT,
+  REVIEWED_VERDICT_WORDS,
   TICKET_CHIP_DEFAULT_LAYOUT,
   TICKET_CHIP_LAYOUT_LABELS,
   TICKET_CHIP_LAYOUTS,
@@ -4185,6 +4276,8 @@ export type {
   GroupTicketList,
   GroupTicketListName,
   GroupTicketReviewNews,
+  GroupTicketRoundSummary,
+  GroupTicketReviewStage,
   GroupTicketRow,
   GroupTicketRowGroup,
   GroupTicketRowGroupId,
@@ -4489,6 +4582,68 @@ export {
   type UseColleagueReviewSource,
 } from './hooks/useColleagueReviewSource'
 export { useGroupSlackSettings, type UseGroupSlackSettings } from './hooks/useGroupSlackSettings'
+export {
+  useSlackThreadKnowledge,
+  type UseSlackThreadKnowledge,
+} from './hooks/useSlackThreadKnowledge'
+export {
+  slackThreadKnowledgeBody,
+  slackThreadKnowledgeView,
+  slackThreadLinkProblem,
+  slackThreadProjects,
+  slackThreadStartLink,
+} from './utils/slackThreadKnowledge'
+export type {
+  SlackThreadAction,
+  SlackThreadKnowledgeBody,
+  SlackThreadKnowledgeInput,
+  SlackThreadKnowledgeState,
+  SlackThreadKnowledgeView,
+  SlackThreadProject,
+  SlackThreadSave,
+  SlackThreadSaved,
+  SlackThreadSavedView,
+  SlackThreadSaveFailure,
+} from './utils/slackThreadKnowledgeTypes'
+export {
+  useBackgroundJob,
+  useBackgroundJobRow,
+  type UseBackgroundJob,
+  type UseBackgroundJobRow,
+} from './hooks/useBackgroundJob'
+export { BackgroundJobsStore } from './hooks/backgroundJobsStore'
+export { cancelRunningBackgroundJob, readBackgroundJobs } from './api/backgroundJobsApi'
+export {
+  backgroundJobEndedByOf,
+  backgroundJobIconOf,
+  backgroundJobOfToolRow,
+  backgroundJobOwnerKeyOf,
+  backgroundJobRowView,
+  endsInSpan,
+  reportedBackgroundJobOf,
+} from './utils/backgroundJobRow'
+export {
+  BACKGROUND_JOB_DEFAULT_CANCEL_REASON,
+  BACKGROUND_JOB_DEFAULT_LINE_LAYOUT,
+  BACKGROUND_JOB_LINE_LAYOUT_LABELS,
+  BACKGROUND_JOB_LINE_LAYOUTS,
+  BACKGROUND_JOB_TEXT,
+  BACKGROUND_JOB_TICK_MS,
+  BACKGROUND_JOB_UNKNOWN_ENTRY,
+  BACKGROUND_JOBS_POLL_MS,
+} from './utils/backgroundJobRowConstants'
+export type {
+  BackgroundJobCancelOutcome,
+  BackgroundJobCancelState,
+  BackgroundJobEndedTone,
+  BackgroundJobEntry,
+  BackgroundJobLineLayout,
+  BackgroundJobOwnerKey,
+  BackgroundJobRowState,
+  BackgroundJobRowView,
+  BackgroundJobView,
+  ReportedBackgroundJob,
+} from './utils/backgroundJobRowTypes'
 export { useReviewMergeChecks, type UseReviewMergeChecks } from './hooks/useReviewMergeChecks'
 export {
   reviewCheckChangeNeeded,
@@ -4604,17 +4759,21 @@ export {
   SLACK_SETTINGS_LAYOUT_LABELS,
   SLACK_SETTINGS_LAYOUTS,
   SLACK_SETTINGS_TEXT,
+  SLACK_THREAD_KNOWLEDGE_TEXT,
 } from './utils/colleagueReviewSourceConstants'
+export { clockTime, reviewReadHealthView } from './utils/reviewSourceHealth'
 export type {
   ReviewOffer,
   ReviewOfferLayout,
   ReviewOfferRowView,
+  ReviewReadHealthView,
   ReviewReplyPost,
   ReviewReplyPostView,
   ReviewReplyToPost,
   ReviewSettingsChange,
   ReviewSettingsView,
   ReviewSourceConnection,
+  ReviewSourceHealth,
   ReviewSourcePending,
   ReviewSourcePoll,
   ReviewSourceSettings,
@@ -4699,8 +4858,14 @@ export type {
 } from './utils/runWalkthroughTypes'
 export { useMcpServers, type UseMcpServers } from './hooks/useMcpServers'
 export {
+  mcpServerClientDraftOf,
+  mcpServerClientDraftProblem,
+  mcpServerClientInputOf,
+  mcpServerClientLine,
+  mcpServerClientToSend,
   mcpServerDraftProblem,
   mcpServerHost,
+  mcpServerRedirectProblem,
   mcpServerInputOf,
   mcpServersIntro,
   mcpServerViews,
@@ -4712,6 +4877,7 @@ export {
   MCP_SERVER_AUTH_HINTS,
   MCP_SERVER_AUTH_LABELS,
   MCP_SERVER_AUTH_ORDER,
+  MCP_SERVER_CLIENT_TEXT,
   MCP_SERVER_EMPTY_DRAFT,
   MCP_SERVER_FIELD_LABELS,
   MCP_SERVER_NAME_HINT,
@@ -4733,6 +4899,9 @@ export {
 export type {
   McpServerAccess,
   McpServerAuthType,
+  McpServerClient,
+  McpServerClientDraft,
+  McpServerClientInput,
   McpServerDraft,
   McpServerEdit,
   McpServerSignIn,
@@ -5855,6 +6024,7 @@ export {
   startStoryWorkRequest,
   useLaunchSuggestion,
   useProjectWorkLaunch,
+  useWorkLaunchAgent,
   type LaunchSuggestionState,
   type StoryWorkStarted,
 } from './hooks/useWorkLaunch'
@@ -5944,19 +6114,44 @@ export type {
 } from './utils/processVariantViewTypes'
 export {
   isStartProcessRunGrant,
+  processLaunchScopeOf,
   processRunAskView,
   processRunLaunchGrant,
+  processRunPreviewBody,
   processRunStartBody,
   startProcessRunGrantSummary,
 } from './utils/processRunLaunchGrant'
 export type {
+  ProcessLaunchStart,
   ProcessRunGrantSummary,
   ProcessRunLaunchGrantInput,
+  ProcessRunPreviewBody,
   ProcessRunStartBody,
 } from './utils/processRunLaunchGrantTypes'
+export {
+  PROCESS_RUN_START_BODY_KEYS,
+  PROCESS_RUN_START_CHECKOUT_KEYS,
+  PROCESS_RUN_START_GROUP_KEYS,
+} from './utils/processRunLaunchGrantConstants'
+export { launchGroupStoryOptions } from './utils/launchGroupStory'
+export { processGroupParentLink } from './utils/processGroupParent'
+export { processRunGroupStoryStep } from './utils/processRunGroupStory'
+export { PROCESS_RUN_GROUP_STORY_COPY } from './utils/processRunGroupStoryConstants'
+export { PROCESS_GROUP_PARENT_COPY } from './utils/processGroupParentConstants'
+export type { ProcessGroupParentLink } from './utils/processGroupParentTypes'
+export {
+  LAUNCH_GROUP_STORY_COPY,
+  LAUNCH_GROUP_STORY_PLANNER_VALUE,
+} from './utils/launchGroupStoryConstants'
+export type { LaunchGroupStoryOption } from './utils/launchGroupStoryTypes'
 export { processLaunchDrafts } from './hooks/processLaunchDrafts'
-export { useProcessRunLaunch, useProcessRunStart } from './hooks/useProcessRunLaunch'
-export type { UseProcessRunLaunch } from './hooks/useProcessRunLaunch'
+export { processLaunchStarts } from './hooks/processLaunchStarts'
+export {
+  useLaunchableProcesses,
+  useProcessLaunchStart,
+  useProcessRunLaunch,
+} from './hooks/useProcessRunLaunch'
+export type { UseProcessLaunchStart, UseProcessRunLaunch } from './hooks/useProcessRunLaunch'
 export { START_PROCESS_RUN_TOOL_NAME } from './utils/pendingToolGrantsConstants'
 export {
   blankProcessInput,
@@ -6002,6 +6197,8 @@ export { reviewChatSlotKind } from './utils/reviewChatSlot'
 export type { ReviewChatSlotKind } from './utils/reviewChatSlotTypes'
 export {
   reviewRunFollowsMerge,
+  reviewRunRoundNow,
+  reviewRunTitle,
   reviewRunWorkingView,
   ticketReviewLiveRun,
   ticketReviewRunCardKind,
@@ -6013,6 +6210,26 @@ export type {
   TicketReviewRunCardKind,
 } from './utils/ticketReviewRunTypes'
 export { useTicketReviewRun, type UseTicketReviewRun } from './hooks/useTicketReviewRun'
+export { useRunTitle } from './hooks/useRunTitle'
+export { reviewRunRoundSuffix } from './utils/ticketReviewRunConstants'
+export {
+  groupTicketPath,
+  groupTicketRunPath,
+  groupTicketSidebarView,
+  groupTicketsPath,
+} from './utils/groupTicketSidebar'
+export {
+  GROUP_TICKET_SIDEBAR_DEFAULT_ROW_LOOK,
+  GROUP_TICKET_SIDEBAR_ROW_LOOK_LABELS,
+  GROUP_TICKET_SIDEBAR_ROW_LOOKS,
+  GROUP_TICKET_SIDEBAR_TEXT,
+} from './utils/groupTicketSidebarConstants'
+export type {
+  GroupTicketSidebarGroup,
+  GroupTicketSidebarRowLook,
+  GroupTicketSidebarSection,
+  GroupTicketSidebarView,
+} from './utils/groupTicketSidebarTypes'
 export {
   isRunChatStep,
   runConversationOpenKey,
@@ -6020,7 +6237,12 @@ export {
 } from './utils/processRunConversation'
 export { RUN_CONVERSATION_COPY } from './utils/processRunConversationConstants'
 export type { RunConversationState, RunConversationView } from './utils/processRunConversationTypes'
-export { ticketRunIndex, ticketRunMergeKeys, ticketRunState } from './utils/ticketRunState'
+export {
+  ticketRunIndex,
+  ticketRunMergeKeys,
+  ticketRunOpenWords,
+  ticketRunState,
+} from './utils/ticketRunState'
 export { useReviewMergeJobs, useTicketRuns, type UseTicketRuns } from './hooks/useTicketRuns'
 export {
   NO_TICKET_RUNS,
@@ -6125,3 +6347,22 @@ export type * from './utils/launchPlanningTypes'
 export * from './utils/storyReadinessView'
 export * from './utils/storyReadinessViewConstants'
 export type * from './utils/storyReadinessViewTypes'
+export * from './utils/tryItView'
+export * from './utils/tryItViewConstants'
+export type * from './utils/tryItViewTypes'
+export { useTryItUrl, type UseTryItUrl } from './hooks/useTryItUrl'
+export {
+  useEvidenceGrantUrl,
+  type EvidenceGrantMint,
+  type UseEvidenceGrantUrl,
+} from './hooks/useEvidenceGrantUrl'
+export * from './utils/deployment'
+export * from './utils/deploymentConstants'
+export type * from './utils/deploymentTypes'
+export * from './utils/deploymentPage'
+export type * from './utils/deploymentPageTypes'
+export * from './hooks/useDeployments'
+export { DeploymentStore } from './hooks/deploymentStore'
+export * from './hooks/useDeploymentOpenSteps'
+export * from './hooks/useDeploymentRecipeDraft'
+export * from './hooks/useDeploymentNeedsYouCount'

@@ -6,6 +6,7 @@ import {
   readSignOffAttachment,
   readSignOffOutput,
   retryGroupSignOff,
+  bringInGroupSignOffPushed,
   saveSignOffOutput,
 } from '../api/groupSignOffApi'
 import { settleSignOffDrafts, signOffOutputProblem, signOffSectionKey } from '../utils/groupSignOff'
@@ -267,6 +268,13 @@ export class GroupSignOffStore {
 
   retry = (): Promise<boolean> =>
     this._act('retry', () => retryGroupSignOff(this._groupRunId), GROUP_SIGN_OFF_TEXT.retryFailed)
+
+  bringInPushed = (): Promise<boolean> =>
+    this._act(
+      'bring-in-pushed',
+      () => bringInGroupSignOffPushed(this._groupRunId),
+      GROUP_SIGN_OFF_TEXT.bringInFailed,
+    )
 
   /** An attachment's bytes, for a client to save. */
   readAttachment = async (attachment: GroupSignOffAttachment): Promise<ArrayBuffer | undefined> => {

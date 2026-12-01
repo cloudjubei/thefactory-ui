@@ -1,3 +1,4 @@
+import { evidenceHomeOf } from '../../../headless/utils/evidenceHome'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Text, View } from 'react-native'
 
@@ -76,7 +77,7 @@ export default function RunReportReview(props: RunReportReviewProps) {
   const { run, now, steps, details, onOpenSteps, onReportText, onOpenVariant, onCopy, onSaveFile } =
     props
   const { theme } = useNativeTheme()
-  const evidence = useProcessRunEvidence(run.projectId, run.id)
+  const evidence = useProcessRunEvidence(run)
   const view = processVariantReport(run, evidence.groups, now)
   const runThrough = runThroughReportOfRun(evidence.groups)
   const reportText = view.reportTile?.text
@@ -94,7 +95,7 @@ export default function RunReportReview(props: RunReportReviewProps) {
     <View style={{ gap: nativeSpace[3] }}>
       <ProcessVariantReport
         view={view}
-        projectId={run.projectId}
+        projectId={evidenceHomeOf(run)}
         top={top}
         onOpenVariant={onOpenVariant}
         {...(steps ? { steps } : {})}

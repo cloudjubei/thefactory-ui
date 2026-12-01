@@ -1,3 +1,4 @@
+import { evidenceHomeOf } from '../../../../headless/utils/evidenceHome'
 import {
   formatDateTime,
   formatFriendlyTimestamp,
@@ -140,7 +141,7 @@ export default function SignoffRecord({ run, state, onOpen }: SignoffRecordProps
             {PROCESS_SIGNOFF_RECORD_TEXT.review}
           </span>
           <StorySignoffReview
-            projectId={run.projectId}
+            projectId={evidenceHomeOf(run)}
             storyId={run.storyId}
             storyRunId={run.id}
             droppedAccepted={processDroppedChangeRows(run)}

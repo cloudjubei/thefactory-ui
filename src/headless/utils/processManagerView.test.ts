@@ -13,6 +13,7 @@ function run(over: Partial<ProcessRun> = {}, manager?: ProcessRunManager): Proce
   return {
     id: 'run-1',
     projectId: 'p',
+    scope: { kind: 'project' as const, projectId: 'p' },
     title: 'Story',
     plan: {
       definitionId: 'd',

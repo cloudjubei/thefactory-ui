@@ -1,10 +1,11 @@
-import type { ChatContextBoundary, ReferenceTarget } from 'thefactory-tools/types'
+import type { ChatContextBoundary, ReferenceTarget, WorkScope } from 'thefactory-tools/types'
 import type { ToolPreviewResult } from '../../../headless/api/sdkTypes'
 import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import type { LaunchModelChipSlot } from '../../../headless/utils/launchAgentPickTypes'
 import { useProjectsOptional } from '../../../headless/contexts/ProjectsContext'
 import { chatTitleFromContextId } from '../../../headless/utils/sendChatMessageView'
 import { chatSentVideoMarks } from '../../../headless/utils/videoMarks'
+import { processRunLink } from '../../../headless/utils/resourceNav'
 import Alert from '../../primitives/Alert'
 import AgentQuestionCard from './AgentQuestionCard'
 import StuckCard from './StuckCard'
@@ -684,8 +685,8 @@ function ChatBodyInner({
                   renderModelChip={renderApprovalModelChip}
                   {...(onResourceLink
                     ? {
-                        onOpenRun: (projectId: string, runId: string) =>
-                          onResourceLink({ kind: 'run', projectId, runId }),
+                        onOpenRun: (scope: WorkScope, runId: string) =>
+                          onResourceLink(processRunLink(scope, runId)),
                       }
                     : {})}
                 />

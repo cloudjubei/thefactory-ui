@@ -1,3 +1,4 @@
+import type { WorkScope } from 'thefactory-tools/types'
 import type { ReactNode } from 'react'
 
 import {
@@ -14,7 +15,7 @@ export type ReviewChatSlotProps = {
   /** The app's model chip for this chat: the agent an inline round runs on. */
   renderModelChip?: ((picked: LaunchModelChipSlot) => ReactNode) | undefined
   /** Open the run's page. */
-  onOpenRun?: ((projectId: string, runId: string) => void) | undefined
+  onOpenRun?: (scope: WorkScope, runId: string) => void | undefined
 }
 
 /**
@@ -35,7 +36,7 @@ export default function ReviewChatSlot({ slot, renderModelChip, onOpenRun }: Rev
           {...(onOpenRun
             ? {
                 onOpen: (open) => {
-                  if (open.kind === 'run') onOpenRun(open.projectId, open.runId)
+                  if (open.kind === 'run') onOpenRun(open.scope, open.runId)
                 },
               }
             : {})}

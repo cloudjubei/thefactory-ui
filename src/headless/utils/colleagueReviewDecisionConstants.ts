@@ -36,7 +36,7 @@ export const INLINE_REVIEW_DECISION_ACTIONS: readonly ReviewDecisionAction[] = [
     id: REVIEW_DECISION_APPROVE_AND_MERGE,
     label: REVIEW_DECISION_LABELS[REVIEW_DECISION_APPROVE_AND_MERGE]!,
     primary: false,
-    editsText: false,
+    editsText: true,
     noteRequired: false,
   },
   {
@@ -60,6 +60,8 @@ export const REVIEW_DECISION_TEXT = {
   titleNoTicket: 'Your call on the review',
   reply: 'Reply',
   replyHint: 'Edit it before it is sent, if you like.',
+  from: (name: string) => `From ${name}`,
+  mentionHint: (name: string) => `@${name} becomes a mention.`,
   note: 'What to look at next',
   notePlaceholder: 'e.g. Check the Monday-start locale too.',
   emptyReply: 'The reply is empty.',

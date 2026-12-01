@@ -1,5 +1,5 @@
 /** The methods the fake answers on; every other one is an unknown route. */
-export type FakeRouteMethod = 'GET' | 'POST'
+export type FakeRouteMethod = 'GET' | 'POST' | 'PUT'
 
 /** What a route's answer reads from the request it was matched on. */
 export interface FakeRouteRequest {
@@ -12,6 +12,8 @@ export interface FakeRouteRequest {
   missing: (message: string) => never
   /** Ends the answer as a 400 saying what the request gets wrong. */
   invalid: (message: string) => never
+  /** Ends the answer with the status and error the real backend refuses with, word for word. */
+  refuse: (status: 400 | 409, message: string) => never
 }
 
 /** One API route the fake answers. */

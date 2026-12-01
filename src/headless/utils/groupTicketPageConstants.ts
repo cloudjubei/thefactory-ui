@@ -103,6 +103,7 @@ export const GROUP_TICKET_PAGE_TEXT = {
   started: (when: string) => `Started ${when}`,
   recorded: (when: string) => `Recorded ${when}`,
   replyPosted: 'Reply posted',
+  mergePosted: 'Merge posted',
   openFindings: (n: number) =>
     n === 0 ? 'No open findings' : `${n} open finding${n === 1 ? '' : 's'}`,
   runs: 'Review runs',

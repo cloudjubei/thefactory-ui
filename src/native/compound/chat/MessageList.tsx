@@ -1,6 +1,7 @@
 import type { ChatContextBoundary, ReferenceTarget } from 'thefactory-tools/types'
 import { isCompletionErrorNotice } from 'thefactory-tools/utils'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { displayToolMessagesOf } from '../../../headless/utils/toolCatalogueUtils'
 import { Pressable, ScrollView, Text, View } from 'react-native'
 import type {
   NativeScrollEvent,
@@ -205,7 +206,7 @@ export interface MessageListProps {
 
 export default function MessageList({
   chatId,
-  messages,
+  messages: madeMessages,
   isThinking = false,
   isSending = false,
   isDeleting = false,
@@ -248,6 +249,7 @@ export default function MessageList({
   tailContent,
   thinkingLabel,
 }: MessageListProps) {
+  const messages = useMemo(() => displayToolMessagesOf(madeMessages), [madeMessages])
   const { theme } = useNativeTheme()
   const scrollRef = useRef<RNScrollView>(null)
   const [atBottom, setAtBottom] = useState(true)

@@ -1,3 +1,4 @@
+import type { ReviewVerdict } from 'thefactory-tools/types'
 import type { GroupTicketsLayout, TicketChipLayout, TicketMoveLayout } from './groupTicketTypes'
 
 /** The `provider` of a Jira ticket's link. */
@@ -58,6 +59,11 @@ export const GROUP_TICKETS_TEXT = {
   othersShort: 'Others',
   reviewing: 'Reviewing',
   toReview: 'To review',
+  reviewed: 'Reviewed',
+  review: 'Review',
+  reviewedRound: (n: number, verdict: string, merged: boolean) =>
+    [`Round ${n}`, verdict, ...(merged ? ['merged'] : [])].join(' · '),
+  reviewedHint: (line: string, ago: string) => `${line} · recorded ${ago}`,
   noneYours: 'Nothing is assigned to you in the open sprint.',
   noneOthers: 'Nobody else has tickets in the open sprint.',
   take: 'Take ticket',
@@ -87,3 +93,11 @@ export const TICKET_MOVE_TEXT = {
   leaveIt: (key: string) => `Leave ${key} as it is`,
   moveIt: (change: string) => `Move the ticket: ${change}`,
 } as const
+
+/** How an approving verdict reads on a reviewed ticket's row. */
+export const REVIEWED_VERDICT_WORDS: Readonly<
+  Record<Exclude<ReviewVerdict, 'changes-requested'>, string>
+> = {
+  approve: 'Approved',
+  'approve-with-notes': 'Approved with notes',
+}

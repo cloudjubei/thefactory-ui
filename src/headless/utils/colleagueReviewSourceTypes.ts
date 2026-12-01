@@ -26,6 +26,19 @@ export type ReviewSourceConnection = NonNullable<ReviewSourceStatus['connection'
 /** The latest read of the watched thread. */
 export type ReviewSourcePoll = NonNullable<ReviewSourceStatus['lastPoll']>
 
+/** How the reads of the watched thread have gone since the server started. */
+export type ReviewSourceHealth = NonNullable<ReviewSourceStatus['health']>
+
+/** The watch's health in one quiet line. */
+export interface ReviewReadHealthView {
+  /** `failing` once reads fail in a row; `reading` while they succeed. */
+  state: 'reading' | 'failing'
+  /** "Last read 2 minutes ago", or "Not read since 06:06 — why". */
+  line: string
+  /** Only a new Slack sign-in gets reads through again. */
+  signInAgain: boolean
+}
+
 /** A change to the group's review settings: what is left out stays, an empty value clears; `null` clears the merged status. */
 export type ReviewSettingsChange = SetColleagueReviewSourceSettingsData['body'] & {
   mergedTicketStatus?: string | null
@@ -115,6 +128,10 @@ export type ReviewThreadView =
       lastRead: string
       /** What went wrong on the latest read. */
       lastReadError?: string
+      /** Reads fail in a row: the line says since when and why. */
+      lastReadFailing?: true
+      /** Only a new Slack sign-in gets reads through again: offered on the line. */
+      signInAgain?: true
       /** What it brought, in a line; absent while it brought nothing. */
       offers?: string
     }

@@ -58,6 +58,7 @@ const PLAN: ProcessRun['plan'] = {
 const storyRun = (over: Partial<ProcessRun>): ProcessRun => ({
   id: 'run-story',
   projectId: 'p1',
+  scope: { kind: 'project' as const, projectId: 'p1' },
   storyId: 's1',
   title: 'Army builder',
   status: 'running',
@@ -182,6 +183,7 @@ const implementEntry = (over: Partial<ProcessLedgerEntry>): ProcessLedgerEntry =
 const featureRun = (entry: ProcessLedgerEntry): ProcessRun => ({
   id: 'run-feature',
   projectId: 'p1',
+  scope: { kind: 'project' as const, projectId: 'p1' },
   storyId: 's1',
   featureId: 'f1',
   parentRunId: 'run-story',

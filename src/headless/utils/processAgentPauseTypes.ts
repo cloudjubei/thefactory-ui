@@ -1,11 +1,17 @@
-import type { ProcessRun } from 'thefactory-tools/types'
+import type { ProcessHandFinishTarget, ProcessRun } from 'thefactory-tools/types'
 import type { ProcessAgentPauseView } from '../api/generated'
 
 /** Why a step's agent paused, what a person can do, and when — as the run view carries it. */
 export type ProcessAgentPause = ProcessAgentPauseView
 
-/** A run as the backend's run view gives it: the run, and its paused agent when one is. */
-export type ProcessRunWithPause = ProcessRun & { agentPause?: ProcessAgentPause }
+/**
+ * A run as the backend's run view gives it: the run, its paused agent when one
+ * is, and at a stop on a step the later steps finishing it by hand may move it to.
+ */
+export type ProcessRunWithPause = ProcessRun & {
+  agentPause?: ProcessAgentPause
+  handFinishTargets?: ProcessHandFinishTarget[]
+}
 
 /** What a person can do with a paused agent. */
 export type AgentPauseAction = ProcessAgentPause['actions'][number]

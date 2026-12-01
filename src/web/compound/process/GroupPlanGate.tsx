@@ -1,0 +1,45 @@
+import { useMemo } from 'react'
+
+import {
+  groupPlanDecisions,
+  groupPlanLegRows,
+  groupPlanPhase,
+  useGroupPlan,
+  useProjectsOptional,
+} from '../../../headless'
+import GroupPlanGatePanel from './GroupPlanGatePanel'
+
+export type GroupPlanGateProps = {
+  groupRunId: string
+  /** Read the plan again when this moves on — the group run's update time. */
+  revision?: string | number
+  /** Opens one story's planning run, where an apply that failed is answered. */
+  onOpenRun?: (runId: string, projectId: string) => void
+}
+
+/**
+ * A group run planned first, at its one plan gate: every story, in every
+ * project, read and decided through the group's plan route, a decision shown
+ * at once and taken back when refused.
+ */
+export default function GroupPlanGate({ groupRunId, revision, onOpenRun }: GroupPlanGateProps) {
+  const plan = useGroupPlan(groupRunId, revision)
+  const projects = useProjectsOptional()?.projects
+  const names = useMemo(
+    () => Object.fromEntries((projects ?? []).map((p) => [p.id, p.title])),
+    [projects],
+  )
+  if (!plan.view) return null
+  const phase = groupPlanPhase(plan.view)
+  return (
+    <GroupPlanGatePanel
+      phase={phase}
+      rows={groupPlanLegRows(plan.view, names)}
+      decisions={groupPlanDecisions(phase, plan.deciding)}
+      onDecide={(choice, note) => void plan.decide(choice, note)}
+      onAnswer={(legId, q, a) => void plan.answer(legId, q, a)}
+      {...(onOpenRun ? { onOpenRun: (row) => onOpenRun(row.runId, row.projectId) } : {})}
+      error={plan.error}
+    />
+  )
+}

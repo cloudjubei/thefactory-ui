@@ -159,6 +159,7 @@ export const EMPTY_SIGNOFF_SECTION: SignoffSection = {
   reports: [],
   codeReviews: [],
   runThrough: [],
+  tryIt: [],
   notes: [],
   leadTab: undefined,
   superseded: [],

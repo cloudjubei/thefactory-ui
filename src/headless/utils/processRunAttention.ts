@@ -19,6 +19,7 @@ import { GROUP_SIGN_OFF_TEXT } from './groupSignOffConstants'
 import { isHeldForGroupSignOff } from './groupSignOffHold'
 import { latestProcessChecks } from './processChecksView'
 import { processIntegrationView } from './processIntegration'
+import { isOutsideWaitPending } from './processOutsideWait'
 import { isProcessRunCurrent } from './processRunCurrent'
 import {
   PROCESS_RUN_ATTENTION_SECTIONS,
@@ -28,6 +29,7 @@ import {
   PROCESS_RUN_NEED_DECISIONS,
   PROCESS_RUN_NEED_FAILED_TIMES,
   PROCESS_RUN_NEED_NOT_MERGED,
+  PROCESS_RUN_NEED_OUTSIDE_ARRIVED,
   PROCESS_RUN_NEED_PERMISSIONS,
   PROCESS_RUN_NEED_SEND_BACK_NO_NOTE,
   PROCESS_RUN_NEED_SIGN_OFF,
@@ -47,10 +49,12 @@ import { ledgerCodeReview } from './storySignoff'
 /**
  * Where a run sits in the Processes list's Current tab: stopped for the person
  * (`needs-you` — a question, an approval, a failure, work that was not merged,
- * changes to send back, or an ask waiting in its own chat), at its sign-off
+ * changes to send back, an answer from outside the run it carries on from,
+ * or an ask waiting in its own chat), at its sign-off
  * (`sign-off`), working (`running` — a stop its agent manager has included,
  * per `processRunStopHolder`), or merging approved work (`merging`). A leg held
- * for its group's one sign-off only waits: the person decides on the group.
+ * for its group's one sign-off only waits: the person decides on the group,
+ * and so does a run waiting on someone outside it whose answer has not come.
  * `undefined` for a run that is history with nothing waiting in its chat. Pure.
  */
 export function processRunAttentionSection(
@@ -62,7 +66,11 @@ export function processRunAttentionSection(
   if (!isProcessRunCurrent(run)) return asks ? 'needs-you' : undefined
   if (run.integration?.status === 'integrating') return 'merging'
   if (run.status === 'parked') {
-    if (isProcessParkWaitingElsewhere(run.park) || isHeldForGroupSignOff(run)) {
+    if (
+      isProcessParkWaitingElsewhere(run.park) ||
+      isOutsideWaitPending(run.park) ||
+      isHeldForGroupSignOff(run)
+    ) {
       return asks ? 'needs-you' : 'waiting'
     }
     if (processRunStopHolder(run, now) === 'manager') return asks ? 'needs-you' : 'running'
@@ -97,7 +105,10 @@ export function processRunNeedLine(
       return processIntegrationView(run)?.title ?? PROCESS_RUN_WORDS.merging
     case 'waiting':
       if (isHeldForGroupSignOff(run)) return GROUP_SIGN_OFF_TEXT.heldLine
-      return processRunWaitingLine(run)
+      return (
+        (isOutsideWaitPending(run.park) ? run.park?.ask?.title : undefined) ??
+        processRunWaitingLine(run)
+      )
     default:
       return undefined
   }
@@ -203,6 +214,8 @@ function notMergedWhat(run: ProcessRun): string {
 }
 
 function askLine(ask: ProcessWaitingAsk): string {
+  const arrived = ask.outside?.arrived
+  if (arrived) return PROCESS_RUN_NEED_OUTSIDE_ARRIVED(arrived.title, arrived.carryOnLabel)
   if (ask.kind === 'question') {
     const asked = ask.request?.args?.question
     return need(

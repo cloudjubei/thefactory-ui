@@ -34,6 +34,7 @@ import { reportBodyView } from './signoffReport'
 import { REPORT_PROOF_MARK, REPORT_TILE_LABELS } from './signoffReportConstants'
 import type { ReportProofRow, ReportTile } from './signoffReportTypes'
 import { plainMarkdownLine } from './textLine'
+import { tryItView } from './tryItView'
 
 type VariantStep = ProcessPlanStep & { fanOut: string }
 
@@ -249,6 +250,7 @@ function sectionOf(
   return {
     lane,
     recordings: recordingsOf(group).map(recordingView),
+    tryIt: tryItView(group?.tiles ?? []),
     findings: findingsOf(reviews),
     findingsNote: findingsNote(lane, reviews),
     tiles: group?.tiles ?? [],
@@ -348,6 +350,7 @@ export function processVariantReport(
   const rest = groups.filter((group) => !group.replaced && !inLanes.has(group.runId))
   const sections = lanes.lanes.map((lane) => sectionOf(lane, liveGroupFor(groups, lane.stepId)))
   const recordings = rest.flatMap((group) => recordingsOf(group).map(recordingView))
+  const tryIt = tryItView(rest.flatMap((group) => group.tiles))
   const filed = reviewsOf(root)
   const post = filed.filter(isPost).at(-1)
   const reportTile = filed.filter((tile) => !isPost(tile)).at(-1)
@@ -383,6 +386,7 @@ export function processVariantReport(
     proof,
     sections,
     recordings,
+    tryIt,
     headline: body?.outcome?.body.headline ?? run.title,
     verdict: verdictOf(proof),
     tally: proof.total > 0 ? { label: `${proof.count}/${proof.total}`, title: summary } : undefined,

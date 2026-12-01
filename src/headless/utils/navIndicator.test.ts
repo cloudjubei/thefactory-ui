@@ -688,3 +688,28 @@ describe('groupTabIndicator', () => {
     expect(groupTabIndicator('chat', NO_CHATS, [], 2)).toEqual({ kind: 'none' })
   })
 })
+
+describe('the Deployment row', () => {
+  const NO_CHATS = { unread: 0, waiting: 0, thinking: false }
+
+  it('counts the deployments that wait on the person, in a project and a group', () => {
+    const one = {
+      kind: 'ink',
+      badge: { parts: [{ channel: 'processes', count: 1 }], rollup: false },
+      title: '1 deployment needs you',
+    }
+    expect(
+      shellTabIndicator('deployment', counts(), { viewing: false, deploymentsWaiting: 1 }),
+    ).toEqual(one)
+    expect(groupTabIndicator('deployment', NO_CHATS, [], 0, 0, 2)).toEqual({
+      ...one,
+      badge: { parts: [{ channel: 'processes', count: 2 }], rollup: false },
+      title: '2 deployments need you',
+    })
+  })
+
+  it('shows nothing when none waits', () => {
+    expect(shellTabIndicator('deployment', counts(), { viewing: true })).toEqual({ kind: 'none' })
+    expect(groupTabIndicator('deployment', NO_CHATS)).toEqual({ kind: 'none' })
+  })
+})

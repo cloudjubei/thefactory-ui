@@ -140,6 +140,9 @@ export default function ColleagueReviewDecisionCard({
             <Text style={{ fontSize: 13, fontWeight: '500', color: theme.text.primary }}>
               {verdict.title}
             </Text>
+            {verdict.fromLabel ? (
+              <Text style={{ fontSize: 13, color: theme.text.secondary }}>{verdict.fromLabel}</Text>
+            ) : null}
             {verdict.verdictLabel && verdict.tone ? (
               <ToneBadge tone={verdict.tone} label={verdict.verdictLabel} />
             ) : null}
@@ -162,6 +165,7 @@ export default function ColleagueReviewDecisionCard({
             style={{ fontSize: 13, maxHeight: 320 }}
           />
           <Text style={small}>{sendProblem ?? TEXT.replyHint}</Text>
+          {verdict?.mentionHint ? <Text style={small}>{verdict.mentionHint}</Text> : null}
         </View>
       ) : null}
       {error ? <Alert>{error}</Alert> : null}

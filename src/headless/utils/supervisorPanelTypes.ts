@@ -1,4 +1,4 @@
-import type { ProcessManagerInterventionCard } from 'thefactory-tools/types'
+import type { ProcessManagerInterventionCard, WorkScope } from 'thefactory-tools/types'
 
 import type { GetProjectSupervisorResponse, ListStopsResponse } from '../api/generated'
 import type { ManagerInterventionStanding } from './managerCardsTypes'
@@ -35,7 +35,10 @@ export interface SupervisorAskView {
   key: string
   runId: string
   rootRunId: string
-  projectId: string
+  /** Who the stopped run is for: where its page is. */
+  scope: WorkScope
+  /** That scope in a word: the project's id, or the group's run. */
+  scopeLabel: string
   title: string
   /** Where it stopped: the step, else the stop's reason. */
   where: string

@@ -1,3 +1,4 @@
+import type { ReviewVerdict } from 'thefactory-tools/types'
 import type { ReviewCommitsView } from './reviewCommitsTypes'
 import type { ChatContext, ExternalRef } from '../api'
 import type {
@@ -37,6 +38,8 @@ export interface GroupTicket {
   reviewOpen: boolean
   /** The latest update the group's watched Slack thread brought for it, waiting for the person. */
   reviewOffer?: TicketReviewOffer
+  /** Its review's latest recorded round; absent while none is. */
+  reviewRound?: GroupTicketRoundSummary
   /** The tab it falls in; none when it matches no tab. */
   tabId?: string
   /** It is the person's. */
@@ -45,6 +48,20 @@ export interface GroupTicket {
   /** Replies to the person's own update and comments on their pull requests, on their rows of a tab that shows them. */
   replies?: GroupTicketReplies
 }
+
+/** A ticket review's latest recorded round, as its row sums it up. */
+export interface GroupTicketRoundSummary {
+  n: number
+  verdict: ReviewVerdict
+  recordedAt: string
+  /** The round's merged message was posted. */
+  merged: boolean
+  /** The review was closed since. */
+  closed: boolean
+}
+
+/** Where a ticket's review stands on its row: under way, or done with the latest round approved. Absent, it is still to review. */
+export type GroupTicketReviewStage = 'reviewing' | 'reviewed'
 
 /** The person's in the open sprint, the tab on screen, or a search. */
 export type GroupTicketListName = 'mine' | 'tab' | 'search'
@@ -186,7 +203,9 @@ export interface GroupTicketRow {
   hint: string
   /** On a ticket under review: the reply waiting on it and what was pushed since the last round. */
   reviewNews?: GroupTicketReviewNews
-  /** The run working it now: its review run, its group run or a part story's run. */
+  /** Where its review stands; absent while it is still to review. */
+  reviewStage?: GroupTicketReviewStage
+  /** The run working it now: its review run, its group run or a part story's run; on a reviewed ticket with none, its reviewed round, opening the review. */
   run?: TicketRunState
 }
 
@@ -201,12 +220,13 @@ export interface GroupTicketReviewNews {
 }
 
 /** Which part of a list a group of rows is. */
-export type GroupTicketRowGroupId = 'all' | 'reviewing' | 'to-review'
+export type GroupTicketRowGroupId = 'all' | 'reviewing' | 'to-review' | 'reviewed'
 
 /**
  * A part of a list, under its own heading when it has one: a list not split is
- * one group, `all`; everyone else's tickets, once some are under review, are
- * `reviewing` above `to-review`. An empty group is left out.
+ * one group, `all`; everyone else's tickets, once some are reviewing or
+ * reviewed, are `reviewing`, then `to-review`, then `reviewed`. An empty group
+ * is left out.
  */
 export interface GroupTicketRowGroup {
   id: GroupTicketRowGroupId

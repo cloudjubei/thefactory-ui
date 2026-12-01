@@ -6,6 +6,7 @@ const api = vi.hoisted(() => ({
   readGroupSignOff: vi.fn(),
   decideGroupSignOff: vi.fn(),
   retryGroupSignOff: vi.fn(),
+  bringInGroupSignOffPushed: vi.fn(),
   readSignOffOutput: vi.fn(),
   saveSignOffOutput: vi.fn(),
   readSignOffAttachment: vi.fn(),
@@ -433,6 +434,17 @@ describe('the decision', () => {
     api.readGroupSignOff.mockResolvedValueOnce(view('a'))
     expect(await s.retry()).toBe(false)
     expect(s.getState().actionError).toBe('Nothing failed.')
+  })
+
+  it('brings their commits in on the sign-off’s route, and says why not', async () => {
+    const s = await opened()
+    api.bringInGroupSignOffPushed.mockResolvedValueOnce(view('a', { canRetry: false }))
+    expect(await s.bringInPushed()).toBe(true)
+    expect(api.bringInGroupSignOffPushed).toHaveBeenCalledWith('g1')
+    api.bringInGroupSignOffPushed.mockRejectedValueOnce(refused(400, 'No push was refused.'))
+    api.readGroupSignOff.mockResolvedValueOnce(view('a'))
+    expect(await s.bringInPushed()).toBe(false)
+    expect(s.getState().actionError).toBe('No push was refused.')
   })
 })
 

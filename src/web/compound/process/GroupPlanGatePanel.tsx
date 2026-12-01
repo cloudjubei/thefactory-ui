@@ -1,0 +1,83 @@
+import {
+  GROUP_PLAN_COPY,
+  GROUP_PLAN_PHASE_LINES,
+  type GroupPlanLegRow,
+  type GroupPlanPhase,
+  type StoryPlanDecision,
+  type StoryPlanLayout,
+} from '../../../headless'
+import PlanGateDecisions from './PlanGateDecisions'
+import PlanGatePanel from './PlanGatePanel'
+
+export type GroupPlanGatePanelProps = {
+  phase: GroupPlanPhase
+  rows: GroupPlanLegRow[]
+  decisions: StoryPlanDecision[]
+  onDecide: (choice: StoryPlanDecision['choice'], note?: string) => void
+  onAnswer?: (legId: string, questionId: string, answer: string) => void
+  onOpenRun?: (row: GroupPlanLegRow) => void
+  initialLayout?: StoryPlanLayout
+  error?: string | null
+}
+
+/**
+ * A group's one plan gate: every story of the group, in every project, as its
+ * plan would leave it — each with the same panel a single story's gate shows —
+ * and one set of answers for the whole group. A story whose plan could not be
+ * applied says so and opens its run, where it is answered.
+ * Native peer: `native/compound/process/GroupPlanGatePanel`.
+ */
+export default function GroupPlanGatePanel({
+  phase,
+  rows,
+  decisions,
+  onDecide,
+  onAnswer,
+  onOpenRun,
+  initialLayout,
+  error,
+}: GroupPlanGatePanelProps) {
+  return (
+    <div className="flex min-w-0 flex-col gap-3" data-group-plan-gate={phase}>
+      <span className="text-[13px] font-semibold text-(--text-primary)">
+        {GROUP_PLAN_COPY.title}
+      </span>
+      <span className="text-[12.5px] text-(--text-primary)">{GROUP_PLAN_PHASE_LINES[phase]}</span>
+      {rows.map((row) => (
+        <div
+          key={row.legId}
+          className="flex min-w-0 flex-col gap-2 rounded-md p-2.5"
+          style={{ border: '1px solid var(--border-subtle)' }}
+        >
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="rounded-full bg-(--surface-raised) px-2 py-px text-[11px] font-medium text-(--text-secondary)">
+              {row.projectName}
+            </span>
+            <span className="text-[12.5px] font-medium text-(--text-primary)">{row.title}</span>
+            {onOpenRun ? (
+              <button
+                type="button"
+                className="ml-auto text-[11.5px] underline text-(--text-secondary)"
+                onClick={() => onOpenRun(row)}
+              >
+                {GROUP_PLAN_COPY.openRun}
+              </button>
+            ) : null}
+          </div>
+          {row.stopped ? (
+            <span className="text-[12px] text-(--status-stuck-soft-fg)">{row.stopped}</span>
+          ) : null}
+          {row.view ? (
+            <PlanGatePanel
+              view={row.view}
+              {...(onAnswer ? { onAnswer: (q, a) => onAnswer(row.legId, q, a) } : {})}
+              {...(initialLayout ? { initialLayout } : {})}
+            />
+          ) : null}
+        </div>
+      ))}
+      <PlanGateDecisions decisions={decisions} onDecide={onDecide} />
+      {error ? <span className="text-[12px] text-(--status-stuck-soft-fg)">{error}</span> : null}
+    </div>
+  )
+}

@@ -82,6 +82,9 @@ export const SLACK_SETTINGS_TEXT = {
   connectionGoneWhy: 'The Slack connection it was read through is gone.',
   notReadYet: 'Not read yet',
   readAgo: (ago: string) => `Read ${ago}`,
+  lastReadAgo: (ago: string) => `Last read ${ago}`,
+  notReadSince: (when: string, why: string) => `Not read since ${when} — ${why}`,
+  readFailedWhy: 'the read failed',
   replies: (n: number) => `${n} ${n === 1 ? 'message' : 'messages'}`,
   newUpdates: (n: number) => `${n} new ${n === 1 ? 'update' : 'updates'}`,
   failedAgo: (ago: string) => `Last read failed ${ago}`,
@@ -113,6 +116,47 @@ export const SLACK_SETTINGS_TEXT = {
   reactionError: (why: string) => `Could not add the reaction: ${why}`,
   settingsFailed: 'The setting was not saved.',
 } as const
+
+export const SLACK_THREAD_KNOWLEDGE_TEXT = {
+  step: 'Bring a thread in',
+  intro: 'Keep a Slack thread in a project’s knowledge, or make a story from it.',
+  link: 'Message link',
+  linkHint: 'In Slack: a message’s ⋯ menu → Copy link. Any message of the thread.',
+  linkPlaceholder: 'https://your-team.slack.com/archives/C0…/p…',
+  notMessageLink: 'That is not a link to a Slack message.',
+  project: 'Project',
+  noProjects: 'This group has no project to keep it in.',
+  addToKnowledge: 'Add to knowledge',
+  makeStory: 'Make a story',
+  saving: 'Saving…',
+  saved: (project: string) => `Saved to ${project} knowledge`,
+  updated: (project: string) => `Updated in ${project} knowledge`,
+  document: (title: string, messages: number) =>
+    `${title} · ${messages} ${messages === 1 ? 'message' : 'messages'}`,
+  story: 'Story',
+  openInSlack: 'Open in Slack',
+  signInAgain: 'Sign in again',
+  failed: 'The thread was not saved.',
+} as const
+
+/** How often the Slack block's read line is brought up to date while a thread is watched. */
+export const SLACK_HEALTH_TICK_MS = 30_000
+
+/** Month names a clock time on another day starts with. */
+export const CLOCK_MONTHS = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+] as const
 
 export const REVIEW_OFFER_TEXT = {
   update: (author: string) => `Update from ${author}`,

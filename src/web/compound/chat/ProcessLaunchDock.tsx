@@ -1,4 +1,5 @@
 import { useMemo, type ReactNode } from 'react'
+import type { WorkScope } from 'thefactory-tools/types'
 
 import { processRunLaunchGrant } from '../../../headless'
 import type { LaunchModelChipSlot } from '../../../headless/utils/launchAgentPickTypes'
@@ -7,8 +8,11 @@ import ProcessRunLaunchPanel from './ProcessRunLaunchPanel'
 
 export type ProcessLaunchDockProps = {
   isOpen: boolean
-  projectId: string
+  /** Where the run starts: a project, or a group. */
+  scope: WorkScope
   processId: string
+  /** Why this launch was refused when it was last started. */
+  refused?: string
   /** The agent the person's chats run on: what the run uses unless picked on the card. */
   chatRunner: 'api' | 'cli'
   /** That agent as a launch carries it. */
@@ -20,13 +24,15 @@ export type ProcessLaunchDockProps = {
 }
 
 /**
- * The launch card for a process started from a page: the same card an agent's
- * `startProcessRun` raises, over the page it opened from.
+ * The launch card for a process started from a page — a project's or a
+ * group's: the same card an agent's `startProcessRun` raises, over the page it
+ * opened from.
  */
 export default function ProcessLaunchDock({
   isOpen,
-  projectId,
+  scope,
   processId,
+  refused,
   chatRunner,
   agent,
   onLaunch,
@@ -49,7 +55,8 @@ export default function ProcessLaunchDock({
     <Modal isOpen={isOpen} onClose={onClose} hideHeader size="lg">
       <ProcessRunLaunchPanel
         grant={grant}
-        projectId={projectId}
+        scope={scope}
+        {...(refused ? { refused } : {})}
         {...(renderModelChip ? { renderModelChip } : {})}
       />
     </Modal>

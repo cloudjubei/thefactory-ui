@@ -23,6 +23,15 @@ class FakeRecordMissing extends Error {}
 
 class FakeRequestInvalid extends Error {}
 
+class FakeRefusal extends Error {
+  readonly status: number
+
+  constructor(status: number, message: string) {
+    super(message)
+    this.status = status
+  }
+}
+
 function matchPath(pattern: string, pathname: string): Record<string, string> | undefined {
   const wanted = pattern.split('/')
   const actual = pathname.split('/')
@@ -108,10 +117,14 @@ export function answerFakeRequest(
       invalid: (message) => {
         throw new FakeRequestInvalid(message)
       },
+      refuse: (status, message) => {
+        throw new FakeRefusal(status, message)
+      },
     })
     return { status: 200, body: answer }
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
+    if (err instanceof FakeRefusal) return { status: err.status, body: { error: message } }
     if (err instanceof FakeRequestInvalid) {
       return refusal(400, FAKE_BACKEND_BAD_REQUEST_CODE, named, `${message} (${named})`)
     }

@@ -23,6 +23,8 @@ export type CheckMethodId =
   | 'diff'
   /** A tester used the app as a person would, flagging what it met — a tab's chip, never a check row. */
   | 'runthrough'
+  /** A page the run built from the project's real pieces, tried by the person at sign-off — a tab's chip, never a check row. */
+  | 'try-it'
 
 /**
  * Six states. Two of them are ABSENCE and must never read as a verdict:
@@ -64,6 +66,8 @@ export type CheckMethodFill = 'run' | 'agent'
 export type ReviewTabId =
   | 'screens'
   | 'walkthrough'
+  /** The pages a run filed for the person to try. */
+  | 'try-it'
   /** A tester's run-through: its record, its issues and its recording. */
   | 'runthrough'
   /** What a person still has to record: a run's Loom walkthrough. */
@@ -230,6 +234,8 @@ export type ReviewTabsInput = {
   loom?: { total: number; left: number }
   /** How a tester's run-through went, when one filed anything — its tab's chip. */
   runThrough?: CheckMethodState
+  /** How the pages filed to try stand, when any were — its tab's chip. */
+  tryIt?: CheckMethodState
 }
 
 /**

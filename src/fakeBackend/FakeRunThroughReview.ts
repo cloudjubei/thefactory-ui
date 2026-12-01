@@ -75,7 +75,7 @@ export class FakeRunThroughReview {
     }
     const fixes = FAKE_RUN_THROUGH_ISSUES.filter((ref) => answers[ref.id]?.answer === 'fix')
     const at = this._tick()
-    const { projectId, title = '' } = this._run
+    const { projectId = '', title = '' } = this._run
     if (fixes.length > 0) {
       this._story = {
         id: FAKE_RUN_THROUGH_FIXES_STORY_ID,

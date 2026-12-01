@@ -9,6 +9,7 @@ import { processRunBadge } from './processView'
 import { PROCESS_RUN_WORDS } from './processViewConstants'
 import { ticketRunIndex, ticketRunState } from './ticketRunState'
 import { TICKET_RUN_NAMES } from './ticketRunStateConstants'
+import { reviewRunRoundSuffix } from './ticketReviewRunConstants'
 import type { TicketRunState } from './ticketRunStateTypes'
 import type {
   ReviewedTicket,
@@ -98,8 +99,9 @@ export function reviewRunWorkingView(
   job: ReviewMergeJob | null | undefined,
   now: number,
 ): ReviewRunWorkingView {
+  const from = run.ticketReview?.round
   const ours =
-    job && job.round === run.ticketReview?.round && Date.parse(job.startedAt) >= passStart(run)
+    job && from !== undefined && job.round >= from && Date.parse(job.startedAt) >= passStart(run)
   const view = ours ? reviewMergeView({ job, prs: [] }) : undefined
   return {
     name: TICKET_RUN_NAMES.review,
@@ -107,4 +109,40 @@ export function reviewRunWorkingView(
     badge: processRunBadge(run, now),
     ...(view ? { merge: { prs: [], view, starting: false } } : {}),
   }
+}
+
+type ReviewRounds = { rounds: readonly { n: number; startedAt: string }[] } | null | undefined
+
+/**
+ * The round a review run is on: it takes on each next round of its ticket's
+ * review while it goes, so it is the latest round started before it ended —
+ * a round after that is another run's — and never below the round it
+ * started at. None for a run that reviews no ticket. Pure.
+ */
+export function reviewRunRoundNow(
+  run: Pick<ProcessRun, 'ticketReview' | 'endedAt'>,
+  review: ReviewRounds,
+): number | undefined {
+  const subject = run.ticketReview
+  if (!subject) return undefined
+  const end = run.endedAt ?? Number.POSITIVE_INFINITY
+  const taken = (review?.rounds ?? []).filter((r) => Date.parse(r.startedAt) <= end).map((r) => r.n)
+  return Math.max(subject.round, ...taken)
+}
+
+/**
+ * A run's title as its header says it: a review run's title is given at its
+ * first round, so once it took on a later one, its round is the one it is on
+ * now. Any other title stays as given. Pure.
+ */
+export function reviewRunTitle(
+  run: Pick<ProcessRun, 'title' | 'ticketReview' | 'endedAt'>,
+  review: ReviewRounds,
+): string {
+  const subject = run.ticketReview
+  const now = reviewRunRoundNow(run, review)
+  if (!subject || now === undefined || now === subject.round) return run.title
+  const given = reviewRunRoundSuffix(subject.round)
+  if (!run.title.endsWith(given)) return run.title
+  return `${run.title.slice(0, -given.length)}${reviewRunRoundSuffix(now)}`
 }

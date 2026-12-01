@@ -1,3 +1,4 @@
+import { processRunLink } from '../../../headless/utils/resourceNav'
 import type { ReferenceDescription, ResourceLink } from 'thefactory-tools/types'
 import {
   RUN_PREVIEW_OPEN_CHAT,
@@ -44,8 +45,8 @@ export default function RunReferenceChip({
       />
     )
   }
-  const link: ResourceLink = { kind: 'run', projectId: run.projectId, runId: run.id }
-  const story = run.storyId ? storyLabel?.(run.projectId, run.storyId) : undefined
+  const link: ResourceLink = processRunLink(run.scope, run.id)
+  const story = run.storyId && run.projectId ? storyLabel?.(run.projectId, run.storyId) : undefined
   const view = runReferencePreview(run, { now: Date.now(), ...(story ? { story } : {}) })
   const chat =
     view.offersChat && onOpen

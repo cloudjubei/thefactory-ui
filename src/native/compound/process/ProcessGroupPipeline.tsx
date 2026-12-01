@@ -48,12 +48,14 @@ import DurationChip from '../chips/DurationChip'
 import ProcessGroupLegLandingDialog from './ProcessGroupLegLandingDialog'
 import GroupPublishCard from './GroupPublishCard'
 import { MergeProgressRowView } from './MergeProgressList'
+import GroupPlanGate from './GroupPlanGate'
 import ProcessGroupParkReview from './ProcessGroupParkReview'
 import PublicationChip from './PublicationChip'
 import PublishCard from './PublishCard'
 import ProcessGroupRunChatButton from './ProcessGroupRunChatButton'
 import GroupSignOffSection from './signoff/GroupSignOffSection'
 import RunWaitCard from './RunWaitCard'
+import ProcessGroupParentLink from './ProcessGroupParentLink'
 
 export type ProcessGroupPipelineProps = {
   groupRunId: string
@@ -69,6 +71,8 @@ export type ProcessGroupPipelineProps = {
   pickLoomVideo?: () => Promise<ChatAttachmentFile[]>
   /** The host's model chip, for the agent the sign-off's "Test with me" helper runs on. */
   renderModelChip?: (slot: RunModelChipSlot) => ReactNode
+  /** Open the group's run whose step this group run carries out; no link back without it. */
+  onOpenParentRun?: (runId: string, groupId: string) => void
 }
 
 const ENDED = ['succeeded', 'failed', 'cancelled']
@@ -94,6 +98,7 @@ export default function ProcessGroupPipeline({
   onCopy,
   pickLoomVideo,
   renderModelChip,
+  onOpenParentRun,
 }: ProcessGroupPipelineProps) {
   const { theme, status } = useNativeTheme()
   const chat = useProcessGroupRunChat(groupRunId)
@@ -239,6 +244,8 @@ export default function ProcessGroupPipeline({
         )}
       </View>
 
+      {onOpenParentRun ? <ProcessGroupParentLink group={group} onOpen={onOpenParentRun} /> : null}
+
       {chat.error ? (
         <View style={{ marginHorizontal: nativeSpace[3], marginTop: nativeSpace[3] }}>
           <Alert variant="error">{chat.error}</Alert>
@@ -273,6 +280,16 @@ export default function ProcessGroupPipeline({
         >
           {resumeView.reason}
         </Text>
+      ) : null}
+
+      {group.planHold ? (
+        <View style={{ marginHorizontal: nativeSpace[3], marginTop: nativeSpace[3] }}>
+          <GroupPlanGate
+            groupRunId={group.id}
+            revision={group.updatedAt}
+            onOpenRun={onOpenLegRun}
+          />
+        </View>
       ) : null}
 
       {group.park && isGroupPublishPark(group) ? (

@@ -3585,6 +3585,25 @@ describe('signoffSections', () => {
     expect(section.reports.map((t) => t.ref.id)).toEqual(['plain'])
     expect(section.pairs).toEqual([])
   })
+  it('keeps pages to try apart from the reports and recordings, a replaced one folded', () => {
+    const page = (id: string, over: Partial<ReviewEvidenceRef> = {}) =>
+      tileOf({
+        id,
+        runId: 'dev',
+        kind: 'try-it',
+        mediaType: 'text/html',
+        createdAt: T,
+        ...over,
+      })
+    const replaced = page('old', {
+      supersededBy: { processRunId: 'retry', entryId: 'e', stepId: 'verify' },
+    })
+    const section = signoffSections(story, [page('now'), replaced]).get('')!
+    expect(section.tryIt.map((t) => t.ref.id)).toEqual(['now'])
+    expect(section.superseded.map((t) => t.ref.id)).toEqual(['old'])
+    expect(section.reports).toEqual([])
+    expect(section.recordings).toEqual([])
+  })
   const verifierReport = (over: Partial<ReviewEvidenceRef> = {}) =>
     tileOf({ id: 'ver', runId: 'dev', kind: 'report', createdAt: T, ...over })
   const final = (over: Partial<ReviewEvidenceRef> = {}) =>
@@ -3802,6 +3821,23 @@ describe('signoffSections', () => {
     it('hands the Overall the tab it leads with', () => {
       const section = signoffSections(story, [final()]).get('')!
       expect(signoffSectionProps(section, undefined).leadTab).toBe('report')
+    })
+
+    it('hands a feature the pages it filed to try, verified or not', () => {
+      const page = tileOf({
+        id: 'page',
+        runId: 'dev',
+        featureId: 'f1',
+        kind: 'try-it',
+        mediaType: 'text/html',
+        createdAt: T,
+      })
+      const section = signoffSections(story, [page]).get('f1')!
+      expect(signoffSectionProps(section, undefined).tryIt?.pages.map((p) => p.id)).toEqual([
+        'page',
+      ])
+      const none = signoffSections(story, [featureReport()]).get('f1')!
+      expect(signoffSectionProps(none, undefined)).not.toHaveProperty('tryIt')
     })
   })
 })

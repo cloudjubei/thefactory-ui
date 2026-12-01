@@ -10,6 +10,7 @@ import {
   processLaunchTurnLimitView,
   processRetryAnswerPick,
   processRetryChoiceOf,
+  processRetryModeShown,
   processRetryPickStart,
   processRetryTurnLimitView,
   processRunTurnLimitView,
@@ -206,5 +207,27 @@ describe('processRetryAnswerPick', () => {
       retryMode: 'fresh',
       turnLimit: { limitTurns: true, maxTurns: 100 },
     })
+  })
+})
+
+describe('processRetryModeShown', () => {
+  const offer = (canContinue: boolean, defaultMode: 'continue' | 'fresh') => ({
+    canContinue,
+    defaultMode,
+    reason: 'r',
+  })
+
+  it('shows the offer’s default while the pick names no mode — what answering would send', () => {
+    expect(processRetryModeShown(offer(true, 'fresh'), {})).toBe('fresh')
+    expect(processRetryModeShown(offer(true, 'continue'), {})).toBe('continue')
+  })
+
+  it('shows the person’s pick over the default', () => {
+    expect(processRetryModeShown(offer(true, 'fresh'), { retryMode: 'continue' })).toBe('continue')
+    expect(processRetryModeShown(offer(true, 'continue'), { retryMode: 'fresh' })).toBe('fresh')
+  })
+
+  it('shows a clean agent when the agent cannot carry on, whatever the pick', () => {
+    expect(processRetryModeShown(offer(false, 'fresh'), { retryMode: 'continue' })).toBe('fresh')
   })
 })
