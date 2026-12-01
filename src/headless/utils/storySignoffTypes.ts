@@ -29,6 +29,7 @@ import type {
   VerifyReviewerVerdict,
   VerifyVerdictNote,
 } from './verifyProofTypes'
+import type { TryItView } from './tryItViewTypes'
 
 /** A story's feature, reduced to what the sign-off needs from it. */
 export type StoryFeatureRef = { id: string; title: string }
@@ -419,6 +420,8 @@ export type SignoffSection = {
   codeReviews: EvidenceTile[]
   /** A tester's run-through: the record it ended with and every issue it flagged. */
   runThrough: EvidenceTile[]
+  /** The pages filed for the person to try, current ones only. */
+  tryIt: EvidenceTile[]
   /**
    * A feature's code review verdict, in the reviewer-verdict style. Empty on the
    * Overall, whose code review is said among its step notes.
@@ -446,4 +449,6 @@ export type SignoffSectionProps = Pick<
     Pick<FeatureVerifySectionProps, 'uncountedRecordings' | 'emptyLabel' | 'proof' | 'attemptLabel'>
   > & {
     leadTab?: ReviewTabId
+    /** The pages the section filed to try; absent when it filed none. */
+    tryIt?: TryItView
   }

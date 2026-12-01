@@ -1,0 +1,951 @@
+import { describe, expect, it } from 'vitest'
+import type { DeploymentRun, DeploymentStep } from 'thefactory-tools/types'
+import {
+  addDeploymentStep,
+  appendDeploymentOutput,
+  applyDeploymentAction,
+  changeDeploymentStepKind,
+  currentDeploymentRun,
+  deploymentAgentFields,
+  deploymentConfirmView,
+  deploymentDraftProblems,
+  deploymentFailureView,
+  deploymentGroupPastRows,
+  deploymentLogKey,
+  deploymentNeedsYouCount,
+  deploymentPastRows,
+  deploymentProblemsByStep,
+  deploymentRecipeView,
+  deploymentRunView,
+  deploymentStages,
+  deploymentStepBody,
+  deploymentStepEditorViews,
+  deploymentStepRows,
+  deploymentStepState,
+  deploymentValidSkips,
+  deploymentWhen,
+  foldDeploymentSteps,
+  isDeploymentNeedsYou,
+  isStartingDeploymentRun,
+  moveDeploymentStep,
+  removeDeploymentStep,
+  setDeploymentStepField,
+  setDeploymentStepFlag,
+  shortSha,
+  sortDeploymentRuns,
+  splitDeploymentProblems,
+  startingDeploymentRun,
+  toggleDeploymentSkip,
+  upsertDeploymentRun,
+  utf8ByteLength,
+} from './deployment'
+import type { DeploymentStepState } from './deploymentTypes'
+import { pickLaunchApi, pickLaunchCli } from './launchAgentPick'
+import { NO_LAUNCH_AGENT_PICK } from './launchAgentPickConstants'
+import { ONE_STEP_RECIPE, OSC_RECIPE, OSC_STEPS, T0, runAt } from './testUtils/deploymentFakes'
+
+const SHA = 'f03b7d1c2e4a5b6c7d8e9f00112233445566778899'
+const MIN = 60_000
+
+const awaiting = (stepIndex = 4): DeploymentRun =>
+  runAt(stepIndex, 'waiting', {
+    status: 'awaiting-confirmation',
+    pendingConfirmation: {
+      stepId: OSC_STEPS[stepIndex]!.id,
+      what: 'Pushes dev to GitHub with 2 new commits.',
+      branch: OSC_STEPS[stepIndex]!.branch!,
+      sha: SHA,
+      commits: [
+        { sha: SHA, subject: 'Release v4.18.0' },
+        { sha: 'b'.repeat(40), subject: 'fix(auth): refresh token race' },
+      ],
+    },
+  })
+
+const failedAt = (index: number, over: Partial<DeploymentRun> = {}): DeploymentRun =>
+  runAt(index, 'failed', { status: 'failed', ...over })
+
+describe('deploymentAgentFields', () => {
+  it('names the CLI model as the start body does, and sends nothing for no pick', () => {
+    expect(deploymentAgentFields(NO_LAUNCH_AGENT_PICK)).toEqual({})
+    expect(deploymentAgentFields(pickLaunchCli('claude', 'cred-1', 'opus', 'high'))).toEqual({
+      runner: 'cli',
+      cliTool: 'claude',
+      model: 'opus',
+      cliCredentialId: 'cred-1',
+      effort: 'high',
+    })
+    expect(deploymentAgentFields(pickLaunchApi('low'))).toEqual({ runner: 'api', effort: 'low' })
+  })
+})
+
+describe('deploymentWhen and shortSha', () => {
+  it('says minutes, then hours, then yesterday and days', () => {
+    expect(deploymentWhen(T0 + 5 * MIN, T0)).toBe('5 minutes ago')
+    expect(deploymentWhen(T0 + 25 * 60 * MIN, T0)).toBe('yesterday')
+    expect(deploymentWhen(T0 + 3 * 24 * 60 * MIN, T0)).toBe('3 days ago')
+    expect(deploymentWhen(T0, T0 + MIN)).toBe('just now')
+  })
+
+  it('keeps seven characters of a commit', () => {
+    expect(shortSha(SHA)).toBe('f03b7d1')
+  })
+})
+
+describe('deploymentStepState', () => {
+  const at = (run: DeploymentRun, i: number) => deploymentStepState(run, run.recipe.steps[i]!)
+
+  it('reads each stored status as the step words', () => {
+    const run = runAt(2, 'running')
+    expect([at(run, 0), at(run, 2), at(run, 3)]).toEqual(['done', 'running', 'queued'])
+    expect(at(awaiting(), 4)).toBe('needs')
+    expect(at(runAt(5, 'waiting'), 5)).toBe('checks')
+    expect(at(failedAt(1), 1)).toBe('failed')
+  })
+
+  it('tells a step stopped by a person from one that failed', () => {
+    const run = runAt(2, 'failed', { status: 'stopped' })
+    run.steps.release!.attempts[0]!.error = 'Stopped by a person.'
+    expect(at(run, 2)).toBe('stopped')
+    const pendingStop = runAt(3, 'pending', { status: 'stopped' })
+    expect(at(pendingStop, 3)).toBe('stopped')
+    expect(at(pendingStop, 4)).toBe('queued')
+  })
+
+  it('tells a step carried on past from one turned off', () => {
+    const run = runAt(2, 'running')
+    run.steps['slack-tests'] = { status: 'skipped', attempts: [] }
+    expect(at(run, 1)).toBe('skipped')
+    run.decisions.push({
+      action: 'skip',
+      stepId: 'slack-tests',
+      decidedBy: 'person',
+      decidedVia: 'web',
+      at: T0,
+    })
+    expect(at(run, 1)).toBe('carried')
+  })
+})
+
+describe('deploymentStages', () => {
+  it('starts a stage at the checkout and at each merge', () => {
+    expect(deploymentStages(OSC_STEPS).map((s) => s?.label)).toEqual([
+      'On dev',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      'Into staging',
+      undefined,
+    ])
+  })
+
+  it('draws no divider when every step works in one place', () => {
+    expect(deploymentStages(ONE_STEP_RECIPE.steps)).toEqual([undefined])
+    expect(deploymentStages(OSC_STEPS.slice(0, 3))).toEqual([undefined, undefined, undefined])
+  })
+})
+
+describe('deploymentStepRows', () => {
+  it('shows the recipe with tags, details and the skips picked', () => {
+    const rows = deploymentStepRows(OSC_STEPS, { skips: ['slack-tests'], now: T0 })
+    expect(rows[1]).toMatchObject({
+      number: 2,
+      title: 'Prepare Slack tests',
+      detail: 'npm run prepare_slack_tests',
+      tags: ['Optional', 'Agent'],
+      state: 'skipped',
+      stateLabel: 'Skipped',
+      optional: true,
+      current: false,
+    })
+    expect(rows[2]).toMatchObject({ title: 'npm run release:prepare', state: 'queued' })
+    expect(rows[2]!.detail).toBeUndefined()
+    expect(rows[4]!.tags).toEqual(['You confirm'])
+    expect(rows[5]!.tags).toEqual(['Checks'])
+    expect(rows[0]!.stage).toEqual({ label: 'On dev' })
+  })
+
+  it('names the folder a label-less command runs in', () => {
+    expect(deploymentStepRows(ONE_STEP_RECIPE.steps, { now: T0 })[0]!.detail).toBe(
+      'in /srv/hosting',
+    )
+  })
+
+  it('in a run, shows the time a step took or has taken and which one is current', () => {
+    const run = runAt(2, 'running')
+    const rows = deploymentStepRows(run.recipe.steps, { run, now: T0 + 2 * MIN })
+    expect(rows[0]).toMatchObject({ state: 'done', duration: '1m 5s', hasOutput: true, attempt: 1 })
+    expect(rows[2]).toMatchObject({ state: 'running', duration: '2m', current: true })
+    expect(rows[3]).toMatchObject({ state: 'queued', current: false, hasOutput: false, attempt: 0 })
+    expect(rows[3]!.duration).toBeUndefined()
+  })
+
+  it('marks no step current once a run ended', () => {
+    const run = runAt(2, 'passed', { status: 'succeeded' })
+    expect(deploymentStepRows(run.recipe.steps, { run, now: T0 }).some((r) => r.current)).toBe(
+      false,
+    )
+  })
+})
+
+describe('deploymentConfirmView', () => {
+  it('asks to push the branch, with the exact commit and what it carries', () => {
+    expect(deploymentConfirmView(awaiting())).toEqual({
+      stepId: 'push-dev',
+      question: 'Push dev to GitHub?',
+      what: 'Pushes dev to GitHub with 2 new commits.',
+      branch: 'dev',
+      sha: SHA,
+      shortSha: 'f03b7d1',
+      commits: [
+        { sha: SHA, shortSha: 'f03b7d1', subject: 'Release v4.18.0' },
+        { sha: 'b'.repeat(40), shortSha: 'bbbbbbb', subject: 'fix(auth): refresh token race' },
+      ],
+      button: 'Push dev',
+    })
+  })
+
+  it('asks to merge for a merge step', () => {
+    expect(deploymentConfirmView(awaiting(6))).toMatchObject({
+      question: 'Merge dev into staging?',
+      button: 'Merge and push',
+    })
+  })
+
+  it('is absent unless the run waits for a confirmation', () => {
+    expect(deploymentConfirmView(runAt(2, 'running'))).toBeUndefined()
+    const { pendingConfirmation: _gone, ...noPending } = awaiting()
+    expect(deploymentConfirmView(noPending)).toBeUndefined()
+  })
+})
+
+describe('deploymentFailureView', () => {
+  it('offers Carry on only on a failed optional step, naming what runs next', () => {
+    expect(deploymentFailureView(failedAt(1))).toEqual({
+      stepId: 'slack-tests',
+      reason: 'Tests: 4 failing',
+      canCarryOn: true,
+      hint: 'Retry runs it again. Carry on goes to npm run release:prepare with this step failed.',
+    })
+    expect(deploymentFailureView(failedAt(2))).toEqual({
+      stepId: 'release',
+      reason: 'Tests: 4 failing',
+      canCarryOn: false,
+      hint: 'Retry runs it again.',
+    })
+  })
+
+  it('shows the ask once the backend asked to carry on', () => {
+    const run = failedAt(1, {
+      pendingSkip: {
+        stepId: 'slack-tests',
+        error: 'Tests: 4 failing',
+        next: 'npm run release:prepare',
+        askedAt: T0,
+      },
+    })
+    expect(deploymentFailureView(run)!.ask).toEqual({
+      question: 'Carry on anyway?',
+      error: 'Tests: 4 failing',
+      next: 'npm run release:prepare runs next.',
+    })
+    const last = failedAt(1, { pendingSkip: { stepId: 'slack-tests', error: 'x', askedAt: T0 } })
+    expect(deploymentFailureView(last)!.ask!.next).toBe(
+      'Nothing runs after it: the deployment ends.',
+    )
+  })
+
+  it('shows no ask for a required step or another step', () => {
+    const asked = { stepId: 'release', error: 'x', askedAt: T0 }
+    expect(deploymentFailureView(failedAt(2, { pendingSkip: asked }))!.ask).toBeUndefined()
+    const other = { stepId: 'other', error: 'x', askedAt: T0 }
+    expect(deploymentFailureView(failedAt(1, { pendingSkip: other }))!.ask).toBeUndefined()
+  })
+
+  it('falls back when the attempt has no error, and is absent off a failure', () => {
+    const run = failedAt(1)
+    run.steps['slack-tests']!.attempts = []
+    expect(deploymentFailureView(run)!.reason).toBe('The step failed.')
+    expect(deploymentFailureView(runAt(1, 'running'))).toBeUndefined()
+    expect(deploymentFailureView(failedAt(99))).toBeUndefined()
+  })
+})
+
+describe('deploymentRunView', () => {
+  it('shows a run going on: status, progress, time and that it can stop', () => {
+    const view = deploymentRunView(runAt(2, 'running'), T0 + 3 * MIN)
+    expect(view).toMatchObject({
+      id: 'run-1',
+      statusLabel: 'Running',
+      tone: 'running',
+      started: '3 minutes ago',
+      duration: '3m',
+      doneCount: 2,
+      total: 8,
+      progress: 'npm run release:prepare',
+      active: true,
+      needsYou: false,
+      canStop: true,
+      currentStepId: 'release',
+    })
+    expect(view.confirm).toBeUndefined()
+    expect(view.failure).toBeUndefined()
+  })
+
+  it('shows a run waiting on the person with its confirmation', () => {
+    const view = deploymentRunView(awaiting(), T0)
+    expect(view).toMatchObject({ statusLabel: 'Needs you', tone: 'on_hold', needsYou: true })
+    expect(view.confirm?.stepId).toBe('push-dev')
+  })
+
+  it('lets a failed run be stopped and decided on', () => {
+    const view = deploymentRunView(failedAt(1), T0)
+    expect(view).toMatchObject({
+      statusLabel: 'Failed',
+      active: false,
+      needsYou: true,
+      canStop: true,
+    })
+    expect(view.failure?.stepId).toBe('slack-tests')
+  })
+
+  it('ends a finished run at all steps done, timed to its last change', () => {
+    const run = runAt(8, 'pending', { status: 'succeeded', updatedAt: T0 + 41 * MIN })
+    const view = deploymentRunView(run, T0 + 90 * MIN)
+    expect(view).toMatchObject({
+      statusLabel: 'Done',
+      progress: 'All steps done',
+      duration: '41m',
+      canStop: false,
+    })
+    expect(view.currentStepId).toBeUndefined()
+  })
+
+  it('says where a stopped run stopped', () => {
+    const view = deploymentRunView(runAt(4, 'pending', { status: 'stopped' }), T0)
+    expect(view).toMatchObject({
+      statusLabel: 'Cancelled',
+      stoppedAt: 'Stopped at Push dev',
+      canStop: false,
+    })
+  })
+
+  it('says nothing of progress at an end with no step', () => {
+    expect(deploymentRunView(runAt(8, 'pending', { status: 'failed' }), T0).progress).toBe('')
+    expect(
+      deploymentRunView(runAt(8, 'pending', { status: 'stopped' }), T0).stoppedAt,
+    ).toBeUndefined()
+  })
+
+  it('leaves the time out when there is none', () => {
+    expect(deploymentRunView(runAt(0, 'pending', { createdAt: T0 }), T0).duration).toBeUndefined()
+  })
+})
+
+describe('foldDeploymentSteps', () => {
+  const rows = deploymentStepRows(OSC_STEPS, { now: T0 })
+
+  it('keeps the step before, the current one and the next', () => {
+    const folded = foldDeploymentSteps(rows, 'commit', false)
+    expect(folded.rows.map((r) => r.id)).toEqual(['release', 'commit', 'push-dev'])
+    expect([folded.earlier, folded.later]).toEqual([2, 3])
+  })
+
+  it('folds nothing at the ends past the list', () => {
+    expect(foldDeploymentSteps(rows, 'checkout-dev', false)).toMatchObject({ earlier: 0, later: 6 })
+    expect(foldDeploymentSteps(rows, 'ci-staging', false)).toMatchObject({ earlier: 6, later: 0 })
+  })
+
+  it('shows every step unfolded or with none current', () => {
+    expect(foldDeploymentSteps(rows, 'commit', true).rows).toHaveLength(8)
+    expect(foldDeploymentSteps(rows, undefined, false)).toMatchObject({ earlier: 0, later: 0 })
+  })
+})
+
+describe('deploymentRecipeView', () => {
+  it('counts the steps that run and labels Start with them', () => {
+    expect(
+      deploymentRecipeView(OSC_RECIPE, ['slack-tests'], { active: false, now: T0 }),
+    ).toMatchObject({
+      stepCount: 8,
+      runCount: 7,
+      startLabel: 'Start · 7 steps',
+      canStart: true,
+    })
+    expect(deploymentRecipeView(ONE_STEP_RECIPE, [], { active: false, now: T0 }).startLabel).toBe(
+      'Start · 1 step',
+    )
+  })
+
+  it('keeps Start off while one runs or with no recipe', () => {
+    expect(deploymentRecipeView(OSC_RECIPE, [], { active: true, now: T0 })).toMatchObject({
+      canStart: false,
+      blocked: 'One deployment at a time',
+    })
+    expect(deploymentRecipeView(null, [], { active: false, now: T0 })).toMatchObject({
+      canStart: false,
+      blocked: 'Add a recipe first',
+      stepCount: 0,
+    })
+  })
+
+  it('keeps Start off when every step is off', () => {
+    const recipe = {
+      ...ONE_STEP_RECIPE,
+      steps: [{ ...ONE_STEP_RECIPE.steps[0]!, optional: true as const }],
+    }
+    expect(deploymentRecipeView(recipe, ['deploy'], { active: false, now: T0 }).canStart).toBe(
+      false,
+    )
+  })
+})
+
+describe('the skips', () => {
+  it('keeps only optional steps the recipe still has', () => {
+    expect(deploymentValidSkips(OSC_RECIPE, ['slack-tests', 'release', 'gone'])).toEqual([
+      'slack-tests',
+    ])
+    expect(deploymentValidSkips(undefined, ['slack-tests'])).toEqual([])
+  })
+
+  it('turns a step off and on again', () => {
+    expect(toggleDeploymentSkip([], 'a')).toEqual(['a'])
+    expect(toggleDeploymentSkip(['a', 'b'], 'a')).toEqual(['b'])
+  })
+})
+
+describe('deploymentPastRows', () => {
+  it('lists runs newest first with what happened', () => {
+    const done = runAt(8, 'pending', {
+      id: 'done',
+      status: 'succeeded',
+      createdAt: T0 - 60 * MIN,
+      updatedAt: T0 - 20 * MIN,
+    })
+    done.steps['slack-tests'] = { status: 'skipped', attempts: [] }
+    const failed = failedAt(5, { id: 'failed', createdAt: T0 - 30 * MIN, updatedAt: T0 - 10 * MIN })
+    const stopped = runAt(4, 'pending', {
+      id: 'stopped',
+      status: 'stopped',
+      createdAt: T0 - 90 * MIN,
+      updatedAt: T0 - 80 * MIN,
+    })
+    const going = runAt(2, 'running', { id: 'going', createdAt: T0 - 5 * MIN })
+    const rows = deploymentPastRows([done, stopped, failed, going], T0)
+    expect(rows.map((r) => [r.id, r.summary, r.statusLabel, r.duration])).toEqual([
+      ['going', 'npm run release:prepare', 'Running', '5m'],
+      ['failed', 'Failed at Wait for CI on dev', 'Failed', '20m'],
+      ['done', '8 steps · Prepare Slack tests skipped', 'Done', '40m'],
+      ['stopped', 'Stopped at Push dev', 'Cancelled', '10m'],
+    ])
+    expect(rows[0]!.when).toBe('5 minutes ago')
+  })
+
+  it('says a step count alone when nothing was skipped, and nothing for an end with no step', () => {
+    const one = runAt(1, 'pending', { status: 'succeeded' }, ONE_STEP_RECIPE)
+    expect(deploymentPastRows([one], T0)[0]!.summary).toBe('1 step')
+    const ended = runAt(8, 'pending', { status: 'failed', createdAt: T0, updatedAt: T0 })
+    expect(deploymentPastRows([ended], T0)[0]).toMatchObject({ summary: '' })
+    expect(deploymentPastRows([ended], T0)[0]!.duration).toBeUndefined()
+  })
+})
+
+describe('deploymentGroupPastRows', () => {
+  it('shows each project’s result and the worst as the row’s status', () => {
+    const be = runAt(8, 'pending', {
+      id: 'be',
+      projectId: 'be',
+      status: 'succeeded',
+      updatedAt: T0 + 40 * MIN,
+    })
+    const web = failedAt(3, { id: 'web', projectId: 'web', updatedAt: T0 + 20 * MIN })
+    const rows = deploymentGroupPastRows(
+      [
+        { id: 'g-old', groupId: 'osc', runIds: ['be'], createdAt: T0 - 10 * MIN },
+        { id: 'g-new', groupId: 'osc', runIds: ['be', 'web', 'missing'], createdAt: T0 },
+      ],
+      { be, web },
+      { be: 'compass-be' },
+      T0 + 60 * MIN,
+    )
+    expect(rows[0]).toMatchObject({
+      id: 'g-new',
+      statusLabel: 'Failed',
+      duration: '40m',
+      perProject: [
+        { projectId: 'be', title: 'compass-be', state: 'done' },
+        { projectId: 'web', title: 'web', state: 'failed' },
+      ],
+    })
+    expect(rows[1]).toMatchObject({ id: 'g-old', statusLabel: 'Done' })
+  })
+
+  it('counts time to now while a project still runs, and Done for none read', () => {
+    const going = runAt(2, 'running', { id: 'go', projectId: 'be' })
+    const [row] = deploymentGroupPastRows(
+      [{ id: 'g', groupId: 'osc', runIds: ['go'], createdAt: T0 }],
+      { go: going },
+      {},
+      T0 + 2 * MIN,
+    )
+    expect(row).toMatchObject({ statusLabel: 'Running', duration: '2m' })
+    const [empty] = deploymentGroupPastRows(
+      [{ id: 'g', groupId: 'osc', runIds: [], createdAt: T0 }],
+      {},
+      {},
+      T0,
+    )
+    expect(empty).toMatchObject({ statusLabel: 'Done', perProject: [] })
+    expect(empty!.duration).toBeUndefined()
+  })
+})
+
+describe('currentDeploymentRun', () => {
+  const ended = runAt(8, 'pending', { id: 'old', status: 'succeeded', createdAt: T0 })
+
+  it('is the newest run while it goes on or failed', () => {
+    const going = runAt(1, 'running', { id: 'new', createdAt: T0 + 1 })
+    expect(currentDeploymentRun([ended, going], [])?.id).toBe('new')
+    expect(currentDeploymentRun([failedAt(1, { id: 'f' })], [])?.id).toBe('f')
+  })
+
+  it('keeps an ended run only when it was seen going on here', () => {
+    expect(currentDeploymentRun([ended], [])).toBeUndefined()
+    expect(currentDeploymentRun([ended], ['old'])?.id).toBe('old')
+    expect(currentDeploymentRun([], [])).toBeUndefined()
+  })
+})
+
+describe('needs you', () => {
+  it('counts each project’s newest run that waits on the person', () => {
+    const runs = [
+      failedAt(1, { id: 'a-old', projectId: 'a', createdAt: T0 }),
+      runAt(1, 'running', { id: 'a-new', projectId: 'a', createdAt: T0 + 1 }),
+      { ...awaiting(), id: 'b', projectId: 'b' },
+      failedAt(1, { id: 'c', projectId: 'c' }),
+    ]
+    expect(deploymentNeedsYouCount(runs)).toBe(2)
+    expect(isDeploymentNeedsYou({ status: 'running' })).toBe(false)
+  })
+})
+
+describe('upsertDeploymentRun and sortDeploymentRuns', () => {
+  it('keeps what is newer', () => {
+    const held = { r: runAt(1, 'running', { id: 'r', updatedAt: T0 + 5 }) }
+    expect(upsertDeploymentRun(held, runAt(2, 'running', { id: 'r', updatedAt: T0 + 1 }))).toBe(
+      held,
+    )
+    expect(
+      upsertDeploymentRun(held, runAt(2, 'running', { id: 'r', updatedAt: T0 + 5 })).r!.cursor,
+    ).toBe(2)
+    expect(Object.keys(upsertDeploymentRun(held, runAt(0, 'running', { id: 's' })))).toEqual([
+      'r',
+      's',
+    ])
+  })
+
+  it('sorts newest first', () => {
+    const a = { createdAt: 1 }
+    const b = { createdAt: 2 }
+    expect(sortDeploymentRuns([a, b])).toEqual([b, a])
+  })
+})
+
+describe('the output', () => {
+  it('keys a log by run, step and attempt', () => {
+    expect(deploymentLogKey('r', 's', 2)).toBe('r:s:2')
+  })
+
+  it('counts bytes as UTF-8 does', () => {
+    expect(utf8ByteLength('ab')).toBe(2)
+    expect(utf8ByteLength('é')).toBe(2)
+    expect(utf8ByteLength('✓')).toBe(3)
+    expect(utf8ByteLength('😀')).toBe(4)
+  })
+
+  it('appends what follows on, keeps what was read, and asks again across a gap', () => {
+    const log = { text: 'ab', size: 2 }
+    expect(appendDeploymentOutput(log, { offset: 2, chunk: '✓' })).toEqual({ text: 'ab✓', size: 5 })
+    expect(appendDeploymentOutput(log, { offset: 0, chunk: 'ab' })).toBe(log)
+    expect(appendDeploymentOutput(log, { offset: 1, chunk: 'bc' })).toBe('gap')
+    expect(appendDeploymentOutput(log, { offset: 3, chunk: 'd' })).toBe('gap')
+  })
+})
+
+describe('applyDeploymentAction', () => {
+  const now = T0 + MIN
+
+  it('confirms the step waited on and leaves any other', () => {
+    const run = awaiting()
+    const done = applyDeploymentAction(
+      run,
+      { kind: 'confirm', runId: 'run-1', stepId: 'push-dev' },
+      now,
+    )
+    expect(done.status).toBe('running')
+    expect(done.pendingConfirmation).toBeUndefined()
+    expect(done.steps['push-dev']!.status).toBe('running')
+    expect(
+      applyDeploymentAction(run, { kind: 'confirm', runId: 'run-1', stepId: 'other' }, now),
+    ).toBe(run)
+    expect(
+      applyDeploymentAction(run, { kind: 'confirm', runId: 'other', stepId: 'push-dev' }, now),
+    ).toBe(run)
+  })
+
+  it('retries only the failed step', () => {
+    const run = failedAt(1, { pendingSkip: { stepId: 'slack-tests', error: 'x', askedAt: T0 } })
+    const retried = applyDeploymentAction(
+      run,
+      { kind: 'retry', runId: 'run-1', stepId: 'slack-tests' },
+      now,
+    )
+    expect(retried).toMatchObject({ status: 'running' })
+    expect(retried.pendingSkip).toBeUndefined()
+    expect(retried.steps['slack-tests']!.status).toBe('running')
+    expect(
+      applyDeploymentAction(run, { kind: 'retry', runId: 'run-1', stepId: 'release' }, now),
+    ).toBe(run)
+    const going = runAt(1, 'running')
+    expect(
+      applyDeploymentAction(going, { kind: 'retry', runId: 'run-1', stepId: 'slack-tests' }, now),
+    ).toBe(going)
+  })
+
+  it('asks to carry on past a failed optional step, naming the next', () => {
+    const run = failedAt(1)
+    expect(
+      applyDeploymentAction(
+        run,
+        { kind: 'ask-carry-on', runId: 'run-1', stepId: 'slack-tests' },
+        now,
+      ).pendingSkip,
+    ).toEqual({
+      stepId: 'slack-tests',
+      error: 'Tests: 4 failing',
+      next: 'npm run release:prepare',
+      askedAt: now,
+    })
+    const bare = failedAt(1)
+    bare.steps['slack-tests']!.attempts = []
+    const last = { ...bare, recipe: { ...bare.recipe, steps: bare.recipe.steps.slice(0, 2) } }
+    expect(
+      applyDeploymentAction(
+        last,
+        { kind: 'ask-carry-on', runId: 'run-1', stepId: 'slack-tests' },
+        now,
+      ).pendingSkip,
+    ).toEqual({
+      stepId: 'slack-tests',
+      error: 'The step failed.',
+      askedAt: now,
+    })
+  })
+
+  it('never asks to carry on past a required step or a step not failed', () => {
+    const required = failedAt(2)
+    expect(
+      applyDeploymentAction(
+        required,
+        { kind: 'ask-carry-on', runId: 'run-1', stepId: 'release' },
+        now,
+      ),
+    ).toBe(required)
+    const going = runAt(1, 'running')
+    expect(
+      applyDeploymentAction(
+        going,
+        { kind: 'ask-carry-on', runId: 'run-1', stepId: 'slack-tests' },
+        now,
+      ),
+    ).toBe(going)
+    expect(
+      applyDeploymentAction(
+        failedAt(1),
+        { kind: 'ask-carry-on', runId: 'run-1', stepId: 'release' },
+        now,
+      ).pendingSkip,
+    ).toBeUndefined()
+  })
+
+  it('carries on only where the ask was made', () => {
+    const asked = failedAt(1, { pendingSkip: { stepId: 'slack-tests', error: 'x', askedAt: T0 } })
+    const on = applyDeploymentAction(
+      asked,
+      { kind: 'carry-on', runId: 'run-1', stepId: 'slack-tests' },
+      now,
+    )
+    expect(on).toMatchObject({ status: 'running', cursor: 2 })
+    expect(on.pendingSkip).toBeUndefined()
+    expect(on.steps['slack-tests']!.status).toBe('skipped')
+    const unasked = failedAt(1)
+    expect(
+      applyDeploymentAction(
+        unasked,
+        { kind: 'carry-on', runId: 'run-1', stepId: 'slack-tests' },
+        now,
+      ),
+    ).toBe(unasked)
+    const moved = { ...asked, cursor: 2 }
+    expect(
+      applyDeploymentAction(
+        moved,
+        { kind: 'carry-on', runId: 'run-1', stepId: 'slack-tests' },
+        now,
+      ),
+    ).toBe(moved)
+  })
+
+  it('stops a run going on, failing the step at work', () => {
+    const stopped = applyDeploymentAction(awaiting(), { kind: 'stop', runId: 'run-1' }, now)
+    expect(stopped.status).toBe('stopped')
+    expect(stopped.pendingConfirmation).toBeUndefined()
+    expect(stopped.steps['push-dev']!.status).toBe('failed')
+    const atPending = applyDeploymentAction(
+      runAt(2, 'pending'),
+      { kind: 'stop', runId: 'run-1' },
+      now,
+    )
+    expect(atPending.steps.release!.status).toBe('pending')
+    const failed = applyDeploymentAction(failedAt(1), { kind: 'stop', runId: 'run-1' }, now)
+    expect(failed.status).toBe('stopped')
+    const pastEnd = applyDeploymentAction(
+      runAt(8, 'pending'),
+      { kind: 'stop', runId: 'run-1' },
+      now,
+    )
+    expect(pastEnd.status).toBe('stopped')
+    const done = runAt(8, 'pending', { status: 'succeeded' })
+    expect(applyDeploymentAction(done, { kind: 'stop', runId: 'run-1' }, now)).toBe(done)
+  })
+
+  it('leaves a step it does not hold alone', () => {
+    const run = awaiting()
+    delete (run.steps as Record<string, unknown>)['push-dev']
+    expect(
+      applyDeploymentAction(run, { kind: 'confirm', runId: 'run-1', stepId: 'push-dev' }, now)
+        .steps,
+    ).toBe(run.steps)
+  })
+})
+
+describe('startingDeploymentRun', () => {
+  it('shows a start at its first step that runs, the skipped ones off', () => {
+    const run = startingDeploymentRun({
+      projectId: 'p',
+      title: 'P',
+      recipe: { ...OSC_RECIPE, steps: [OSC_STEPS[1]!, OSC_STEPS[0]!] },
+      skipStepIds: ['slack-tests'],
+      now: T0,
+      seq: 3,
+    })
+    expect(run).toMatchObject({
+      id: 'starting-p-3',
+      status: 'running',
+      cursor: 1,
+      skippedStepIds: ['slack-tests'],
+    })
+    expect(run.steps['slack-tests']!.status).toBe('skipped')
+    expect(run.steps['checkout-dev']!.status).toBe('running')
+    expect(isStartingDeploymentRun(run)).toBe(true)
+    expect(isStartingDeploymentRun({ id: 'run-1' })).toBe(false)
+  })
+
+  it('starts at the first step when every step is off', () => {
+    const run = startingDeploymentRun({
+      projectId: 'p',
+      title: 'P',
+      recipe: ONE_STEP_RECIPE,
+      skipStepIds: ['deploy'],
+      now: T0,
+      seq: 1,
+    })
+    expect(run.cursor).toBe(0)
+  })
+})
+
+describe('the recipe problems', () => {
+  it('splits a refusal into its problems', () => {
+    expect(
+      splitDeploymentProblems(
+        'Step "a": a push step needs "branch". Step "b": needs a checkout step before it. A deployment recipe needs v1.',
+      ),
+    ).toEqual([
+      'Step "a": a push step needs "branch".',
+      'Step "b": needs a checkout step before it.',
+      'A deployment recipe needs v1.',
+    ])
+    expect(splitDeploymentProblems('')).toEqual([])
+  })
+
+  it('sorts problems to the step they name', () => {
+    expect(deploymentProblemsByStep(['Step "a": x.', 'Step "a": y.', 'Whole.'])).toEqual({
+      recipe: ['Whole.'],
+      steps: { a: ['Step "a": x.', 'Step "a": y.'] },
+    })
+  })
+
+  it('checks a draft as the backend does', () => {
+    expect(deploymentDraftProblems(OSC_STEPS)).toEqual([])
+    expect(deploymentDraftProblems([{ id: 'p', kind: 'push', branch: 'dev' }])).toEqual([
+      'Step "p": needs a checkout step before it.',
+    ])
+  })
+})
+
+describe('editing the recipe', () => {
+  const steps: DeploymentStep[] = [
+    { id: 'command-1', kind: 'command', command: 'a' },
+    { id: 'b', kind: 'push', branch: 'dev' },
+  ]
+
+  it('adds a command step with a free id', () => {
+    expect(addDeploymentStep(steps).at(-1)).toEqual({
+      id: 'command-2',
+      kind: 'command',
+      command: '',
+    })
+    expect(addDeploymentStep([])).toEqual([{ id: 'command-1', kind: 'command', command: '' }])
+  })
+
+  it('removes and moves steps, staying put at an end', () => {
+    expect(removeDeploymentStep(steps, 0).map((s) => s.id)).toEqual(['b'])
+    expect(moveDeploymentStep(steps, 1, -1).map((s) => s.id)).toEqual(['b', 'command-1'])
+    expect(moveDeploymentStep(steps, 0, 1).map((s) => s.id)).toEqual(['b', 'command-1'])
+    expect(moveDeploymentStep(steps, 0, -1).map((s) => s.id)).toEqual(['command-1', 'b'])
+    expect(moveDeploymentStep(steps, 1, 1).map((s) => s.id)).toEqual(['command-1', 'b'])
+    expect(moveDeploymentStep(steps, 5, -1).map((s) => s.id)).toEqual(['command-1', 'b'])
+  })
+
+  it('changes a kind keeping only what it takes', () => {
+    const full: DeploymentStep = {
+      id: 'x',
+      kind: 'command',
+      label: 'Tests',
+      command: 'npm test',
+      folder: 'app',
+      optional: true,
+      fixWithAgent: true,
+      timeoutMinutes: 5,
+    }
+    expect(changeDeploymentStepKind(full, 'wait-ci')).toEqual({
+      id: 'x',
+      kind: 'wait-ci',
+      label: 'Tests',
+      optional: true,
+      timeoutMinutes: 5,
+    })
+    expect(
+      changeDeploymentStepKind({ id: 'y', kind: 'push', branch: 'dev', confirm: true }, 'merge'),
+    ).toEqual({
+      id: 'y',
+      kind: 'merge',
+      confirm: true,
+      branch: 'dev',
+    })
+    expect(
+      changeDeploymentStepKind({ id: 'y', kind: 'push', branch: 'dev', confirm: true }, 'checkout'),
+    ).toEqual({
+      id: 'y',
+      kind: 'checkout',
+      branch: 'dev',
+    })
+    expect(changeDeploymentStepKind(full, 'command')).toEqual(full)
+  })
+
+  it('sets a field as typed: empty leaves it out, a time limit is a number', () => {
+    const step: DeploymentStep = { id: 'x', kind: 'command', command: 'a', folder: 'f' }
+    expect(setDeploymentStepField(step, 'folder', ' ')).toEqual({
+      id: 'x',
+      kind: 'command',
+      command: 'a',
+    })
+    expect(setDeploymentStepField(step, 'command', '')).toEqual({
+      id: 'x',
+      kind: 'command',
+      command: '',
+      folder: 'f',
+    })
+    expect(setDeploymentStepField(step, 'timeoutMinutes', '15').timeoutMinutes).toBe(15)
+    expect(setDeploymentStepField(step, 'timeoutMinutes', 'abc').timeoutMinutes).toBe(0)
+    expect(setDeploymentStepField(step, 'label', 'Tests').label).toBe('Tests')
+  })
+
+  it('turns a flag on as true and off by leaving it out', () => {
+    const step: DeploymentStep = { id: 'x', kind: 'push', branch: 'dev' }
+    expect(setDeploymentStepFlag(step, 'confirm', true)).toEqual({ ...step, confirm: true })
+    expect(setDeploymentStepFlag({ ...step, confirm: true }, 'confirm', false)).toEqual(step)
+  })
+
+  it('shows each step’s fields, flags and the problems naming it', () => {
+    const [command, push] = deploymentStepEditorViews(
+      [
+        {
+          id: 'c',
+          kind: 'command',
+          label: 'Tests',
+          command: 'npm test',
+          timeoutMinutes: 5,
+          fixWithAgent: true,
+        },
+        { id: 'p', kind: 'push', branch: 'dev', confirm: true, optional: true },
+      ],
+      { p: ['Step "p": needs a checkout step before it.'] },
+    )
+    expect(command).toMatchObject({
+      number: 1,
+      label: 'Tests',
+      fixWithAgent: true,
+      takesFixWithAgent: true,
+      takesConfirm: false,
+      problems: [],
+    })
+    expect(command!.fields.map((f) => [f.key, f.value, f.mono])).toEqual([
+      ['command', 'npm test', true],
+      ['folder', '', true],
+      ['timeoutMinutes', '5', false],
+    ])
+    expect(push).toMatchObject({
+      label: '',
+      confirm: true,
+      optional: true,
+      takesConfirm: true,
+      problems: ['Step "p": needs a checkout step before it.'],
+    })
+  })
+})
+
+describe('deploymentStepBody', () => {
+  const row = (
+    over: Partial<{ id: string; state: DeploymentStepState; attempt: number }> = {},
+  ) => ({
+    id: 's',
+    state: 'done' as DeploymentStepState,
+    attempt: 1,
+    ...over,
+  })
+  const failure = { stepId: 's', reason: 'x', canCarryOn: true, hint: '' }
+
+  it('opens the confirmation, the failure or the ask on their own step', () => {
+    const confirm = deploymentConfirmView(awaiting())!
+    expect(deploymentStepBody({ confirm }, row({ id: 'push-dev' }))).toBe('confirm')
+    expect(deploymentStepBody({ failure }, row())).toBe('failure')
+    const ask = { question: 'q', error: 'e', next: 'n' }
+    expect(deploymentStepBody({ failure: { ...failure, ask } }, row())).toBe('carry-on-ask')
+    expect(deploymentStepBody({ failure }, row({ id: 'other' }))).toBe('output')
+  })
+
+  it('says what a step that is not decided on shows', () => {
+    expect(deploymentStepBody({ stoppedAt: 'Stopped at x' }, row({ state: 'stopped' }))).toBe(
+      'stopped',
+    )
+    expect(deploymentStepBody({}, row({ state: 'stopped' }))).toBe('output')
+    expect(deploymentStepBody({}, row({ state: 'queued', attempt: 0 }))).toBe('queued')
+    expect(deploymentStepBody({}, row({ state: 'skipped', attempt: 0 }))).toBe('skipped')
+    expect(deploymentStepBody({}, row({ state: 'carried' }))).toBe('carried')
+    expect(deploymentStepBody({}, row({ attempt: 0 }))).toBe('confirmed')
+    expect(deploymentStepBody({}, row())).toBe('output')
+  })
+})

@@ -71,7 +71,10 @@ import {
   SOURCE_SETTINGS_SET,
   SOURCE_SIGN_IN_AGAIN,
   slackSettings,
+  THREAD_KNOWLEDGE_STATES,
   THREAD_LINK,
+  threadKnowledge,
+  type ThreadKnowledgeStateId,
 } from './slackReviewFixtures'
 
 const noop = () => {}
@@ -86,6 +89,8 @@ const frame = (width: Width, children: ReactNode) => (
 
 type SettingsOptions = {
   state?: SlackReviewSettingsState
+  /** Bring a thread in, in one of its states. */
+  knowledge?: ThreadKnowledgeStateId
   layout?: SlackSettingsLayout
   width?: Width
   editingThread?: boolean
@@ -111,6 +116,7 @@ function Settings({
   editingThread,
   typedLink,
   confirmingClear,
+  knowledge,
 }: SettingsOptions) {
   const [shown, setShown] = useState(state)
   return frame(
@@ -121,6 +127,17 @@ function Settings({
       {...(editingThread ? { editingThread } : {})}
       {...(typedLink ? { typedLink } : {})}
       {...(confirmingClear ? { confirmingClear } : {})}
+      {...(knowledge
+        ? {
+            knowledge: {
+              view: threadKnowledge(knowledge),
+              onLinkChange: noop,
+              onProjectChange: noop,
+              onSave: noop,
+              onOpenStory: noop,
+            },
+          }
+        : {})}
       onClientIdChange={(clientId) => setShown({ ...shown, clientId })}
       onSignIn={noop}
       onSignInAgain={noop}
@@ -164,6 +181,57 @@ function ChooseSettingsLayout({ state }: { state: SlackReviewSettingsState }) {
     </div>
   )
 }
+
+const THREAD_KNOWLEDGE_TEXT: Record<ThreadKnowledgeStateId, [string, string]> = {
+  'thread-in-ready': [
+    'Bring a thread in',
+    'The last step once Slack is connected: a message link, starting from the watched thread when that is a message’s, the group project to keep it in (its first until another is picked), then Add to knowledge or Make a story, which does both.',
+  ],
+  'thread-in-link-wrong': [
+    'Bring in: a link that is not a message’s',
+    'A channel link names no thread: said on the field, both actions wait.',
+  ],
+  'thread-in-saving': [
+    'Bring in: saving',
+    'The pressed action spins at once and both wait; a second press sends nothing.',
+  ],
+  'thread-in-saved': [
+    'Bring in: saved',
+    'Where it went, the document’s title and size, and the thread in Slack.',
+  ],
+  'thread-in-story': [
+    'Bring in: a story made too',
+    'The story beside the document opens where the app shows stories.',
+  ],
+  'thread-in-updated': [
+    'Bring in: saved again',
+    'The same thread updates its document rather than adding one.',
+  ],
+  'thread-in-sign-in': [
+    'Bring in: Slack wants a new sign-in',
+    'The backend’s reason, with Sign in again: the in-app sign-in the connection uses.',
+  ],
+  'thread-in-failed': ['Bring in: Slack could not read it', 'The backend’s reason; nothing kept.'],
+  'thread-in-no-projects': [
+    'Bring in: no project in the group',
+    'There is nowhere to keep it, so it says so and the actions wait.',
+  ],
+}
+
+const threadKnowledgeStates: SceneState[] = (
+  Object.keys(THREAD_KNOWLEDGE_STATES) as ThreadKnowledgeStateId[]
+).map((id) => ({
+  id,
+  title: THREAD_KNOWLEDGE_TEXT[id][0],
+  description: THREAD_KNOWLEDGE_TEXT[id][1],
+  render: () =>
+    settings({
+      knowledge: id,
+      ...(id === 'thread-in-sign-in'
+        ? { state: slackSettings({ status: SOURCE_SIGN_IN_AGAIN }) }
+        : {}),
+    }),
+}))
 
 const SETTINGS_LAYOUT_DESCRIPTIONS: Record<SlackSettingsLayout, string> = {
   steps:
@@ -409,13 +477,29 @@ type DecisionOptions = {
   typedReply?: string
   noting?: boolean
   confirming?: 'stop' | 'merge'
+  from?: { name: string; slackUserId?: string }
 }
+
+const postedBy = (
+  review: ColleagueReview,
+  from: { name: string; slackUserId?: string },
+): ColleagueReview => ({
+  ...review,
+  rounds: review.rounds.map((r) => ({ ...r, submission: { ...r.submission, from } })),
+})
 
 const RUN_ACTIONS: ReviewDecisionAction[] = runReviewDecisionActions(REVIEW_RUN_CHOICES)
 
 /** The decision card in the composer's place, or inside a run's "Needs you" frame. */
-function Decision({ run = false, width = 'page', loading = false, ...rest }: DecisionOptions) {
-  const verdict = loading ? undefined : reviewDecisionVerdict(ROUND_TWO_WITH_PRS)
+function Decision({
+  run = false,
+  width = 'page',
+  loading = false,
+  from,
+  ...rest
+}: DecisionOptions) {
+  const review = from ? postedBy(ROUND_TWO_WITH_PRS, from) : ROUND_TWO_WITH_PRS
+  const verdict = loading ? undefined : reviewDecisionVerdict(review)
   const body = (
     <ColleagueReviewDecisionCard
       ticketKey={REVIEW_TICKET}
@@ -562,8 +646,9 @@ export const SLACK_REVIEW_SCENES: Scene[] = [
       },
       {
         id: 'thread-ready',
-        title: 'Watching a thread: ready',
-        description: 'Read two minutes ago; what it brought so far.',
+        title: 'Watching a thread: reading fine',
+        description:
+          'One quiet line from the watch’s health: last read two minutes ago, with what that read brought; the time keeps itself current.',
         render: () => settings(),
       },
       {
@@ -598,15 +683,19 @@ export const SLACK_REVIEW_SCENES: Scene[] = [
       },
       {
         id: 'thread-read-failed',
-        title: 'The last read failed',
+        title: 'Reads failing',
+        description:
+          'Reads fail in a row: the same line, in the stuck colour, says since when nothing was read and why. It reads what it missed once it gets through.',
         render: () => settings({ state: slackSettings({ status: SOURCE_READ_FAILED }) }),
       },
       {
         id: 'sign-in-again',
-        title: 'Slack asked to sign in again',
-        description: 'The connection and the thread both say so; Sign in again renews it in place.',
+        title: 'Sign-in needed',
+        description:
+          'Only a new sign-in gets reads through: the read line says so and offers Sign in again, which opens the in-app sign-in like the connection’s own.',
         render: () => settings({ state: slackSettings({ status: SOURCE_SIGN_IN_AGAIN }) }),
       },
+      ...threadKnowledgeStates,
       {
         id: 'settings-set',
         title: 'Review settings filled in',
@@ -851,12 +940,29 @@ export const SLACK_REVIEW_SCENES: Scene[] = [
     component: 'ColleagueReviewDecisionCard · ColleagueReviewDecisionPanel · RunReviewDecisionCard',
     group: 'Chat',
     description:
-      'The end of a review round, the same card in two places: in the review chat, in the composer’s place, when the agent asks with its draft; and at a review run’s approval. The round’s verdict, the reply in a box to edit, and the choice: Send in Slack, Approve & merge (asks first, listing the pull requests), Keep reviewing (asks for a note), Stop (asks first). The choice shows at once; a refusal hands the card back with why.',
+      'The end of a review round, the same card in two places: in the review chat, in the composer’s place, when the agent asks with its draft; and at a review run’s approval. The round’s verdict and who posted the update (From <name>; under the reply, “@<name> becomes a mention.” when their Slack id is known, so typing @<name> notifies them), the reply in a box to edit, and the choice: Send in Slack, Approve & merge (asks first, listing the pull requests), Keep reviewing (asks for a note), Stop (asks first). The choice shows at once; a refusal hands the card back with why.',
     states: [
       {
         id: 'inline',
         title: 'In the review chat',
         render: () => decision(),
+      },
+      {
+        id: 'from-mention',
+        title: 'Who posted the update',
+        description:
+          'From <name> beside the round; their Slack id is known, so @<name> in the reply goes out as a mention.',
+        render: () =>
+          decision({
+            from: { name: 'Priya', slackUserId: 'U0PRIYA' },
+            typedReply: '@Priya thanks, all good now. Merging once the checks pass.',
+          }),
+      },
+      {
+        id: 'from-no-id',
+        title: 'Who posted it, no Slack id',
+        description: 'The name only: no mention hint, @<name> goes out as written.',
+        render: () => decision({ from: { name: 'Priya' } }),
       },
       {
         id: 'inline-edited',
@@ -910,7 +1016,7 @@ export const SLACK_REVIEW_SCENES: Scene[] = [
         title: 'At a review run’s approval',
         description:
           'The run’s gate actions as the card’s choices, in its words; only a person answers.',
-        render: () => decision({ run: true }),
+        render: () => decision({ run: true, from: { name: 'Priya', slackUserId: 'U0PRIYA' } }),
       },
       {
         id: 'run-keep-reviewing',

@@ -10,10 +10,12 @@ import type {
 } from 'thefactory-tools/types'
 import {
   answerProcessRunWaitingRequest,
+  attachProcessRunGroupStory,
   cancelProcessRun,
   continueProcessRunWaitNow,
   delegateProcessRunAsk,
   deleteProcessRun,
+  finishProcessRunStepByHand,
   getProcessRun,
   listProcessRunBranches,
   askAgentAboutProcessRunPark,
@@ -39,6 +41,7 @@ import type { ChatContext } from '../api'
 import type { ResumeProcessRunData } from '../api/generated'
 import { processRunChatContext } from 'thefactory-tools/utils'
 import { loadProjectFilePaths } from '../contexts/FilesContext'
+import { PROCESS_RUN_GROUP_STORY_COPY } from '../utils/processRunGroupStoryConstants'
 import { cachedProcessRun, processRunCache } from './processViewCache'
 import { processRetryUseCurrentDefinitions } from '../utils/processRetryDefinitions'
 import type { ProcessRetryPick } from '../utils/processTurnLimitViewTypes'
@@ -60,6 +63,9 @@ import {
   processRunShownWhileAnswering,
 } from '../utils/processRunAnswer'
 import type { ProcessAnswerInFlight, ProcessRunAnswering } from '../utils/processRunAnswerTypes'
+import { PROCESS_FINISH_BY_HAND } from '../utils/processRunAnswerConstants'
+import { PROCESS_HAND_FINISH_COPY } from '../utils/processHandFinishViewConstants'
+import type { ProcessHandFinishDraft } from '../utils/processHandFinishViewTypes'
 
 /** A review branch a run tree owns — shown in the delete confirm's list. */
 export type ProcessRunBranch = { projectId: string; branch: string }
@@ -121,6 +127,13 @@ export type UseProcessRun = {
    */
   answerGate: (answer: ReviewGateAnswer) => Promise<boolean>
   /**
+   * Say the person finished the stopped step themselves: the work is at the
+   * commit, and the run moves on from the later step chosen. Shown going on
+   * from there at once and taken back when refused: resolves `false` then, the
+   * server's reason in `actionError`. Shares the one-answer-at-a-time slot.
+   */
+  finishByHand: (draft: ProcessHandFinishDraft) => Promise<boolean>
+  /**
    * Upload a file to hand the run's waiting agent with an answer — kept with the
    * run's chat attachments — resolving the project path the answer names it by.
    */
@@ -149,6 +162,12 @@ export type UseProcessRun = {
    * Resolves `false` when it was refused; the reason is in `actionError`.
    */
   setTurnLimit: (limit: ProcessTurnLimit) => Promise<boolean>
+  /**
+   * Attach one of the group's group stories to a group's run that has none: a
+   * run stopped on its legs step for want of one tries it again. Resolves
+   * `false` when it was refused; the reason is in `actionError`.
+   */
+  attachGroupStory: (groupStoryId: string) => Promise<boolean>
   /**
    * Switch the run's agent manager on or off. Resolves `false` when it was
    * refused; the reason is in `actionError`.
@@ -312,10 +331,10 @@ export function useProcessRun(runId: string | undefined): UseProcessRun {
     [runId],
   )
 
-  const sendAnswer = useCallback(
+  const sendInFlight = useCallback(
     async (
-      answer: Pick<ProcessAnswerInFlight, 'choice' | 'recovery'>,
-      fields: Omit<ResumeProcessRunData['body'], 'choice' | 'decidedVia'>,
+      answer: Omit<ProcessAnswerInFlight, 'parkedAt'>,
+      send: (runId: string, stop: { parkedAt?: number }) => Promise<ProcessRun>,
       refused: string,
     ) => {
       if (!runId) return false
@@ -323,12 +342,7 @@ export function useProcessRun(runId: string | undefined): UseProcessRun {
       if (!processRunAnswersInFlight.begin(runId, { ...answer, ...stop })) return false
       setActionError(null)
       try {
-        const { data } = await resumeProcessRun({
-          path: { runId },
-          body: { choice: answer.choice, ...fields, decidedVia: client, ...stop },
-          throwOnError: true,
-        })
-        setRun(data as ProcessRun)
+        setRun(await send(runId, stop))
         return true
       } catch (err) {
         setActionError(extractErrorMessage(err, refused))
@@ -337,7 +351,52 @@ export function useProcessRun(runId: string | undefined): UseProcessRun {
         processRunAnswersInFlight.end(runId)
       }
     },
-    [runId, client, parkedAt, setRun],
+    [runId, parkedAt, setRun],
+  )
+
+  const sendAnswer = useCallback(
+    (
+      answer: { choice: ProcessResumeChoice; recovery?: string },
+      fields: Omit<ResumeProcessRunData['body'], 'choice' | 'decidedVia'>,
+      refused: string,
+    ) =>
+      sendInFlight(
+        answer,
+        async (id, stop) => {
+          const { data } = await resumeProcessRun({
+            path: { runId: id },
+            body: { choice: answer.choice, ...fields, decidedVia: client, ...stop },
+            throwOnError: true,
+          })
+          return data as ProcessRun
+        },
+        refused,
+      ),
+    [sendInFlight, client],
+  )
+
+  const finishByHand = useCallback(
+    (draft: ProcessHandFinishDraft) =>
+      sendInFlight(
+        { choice: PROCESS_FINISH_BY_HAND, toStepId: draft.toStepId },
+        async (id, stop) => {
+          if (stop.parkedAt === undefined) throw new Error(PROCESS_HAND_FINISH_COPY.refused)
+          const { data } = await finishProcessRunStepByHand({
+            path: { runId: id },
+            body: {
+              commit: draft.commit,
+              toStepId: draft.toStepId,
+              ...(draft.note ? { note: draft.note } : {}),
+              parkedAt: stop.parkedAt,
+              decidedVia: client,
+            },
+            throwOnError: true,
+          })
+          return data as ProcessRun
+        },
+        PROCESS_HAND_FINISH_COPY.refused,
+      ),
+    [sendInFlight, client],
   )
 
   useEffect(() => {
@@ -429,12 +488,13 @@ export function useProcessRun(runId: string | undefined): UseProcessRun {
   )
 
   const projectId = run?.projectId
+  const runScope = run?.scope
   const uploadAnswerFile = useCallback(
     async (file: ChatAttachmentFile) => {
-      if (!runId || !projectId) throw new Error('The run is not loaded yet.')
-      return uploadChatFile(processRunChatContext({ id: runId, projectId }), file)
+      if (!runId || !runScope) throw new Error('The run is not loaded yet.')
+      return uploadChatFile(processRunChatContext({ id: runId, scope: runScope }), file)
     },
-    [runId, projectId, uploadChatFile],
+    [runId, runScope, uploadChatFile],
   )
 
   const loadAnswerProjectFiles = useCallback(
@@ -585,6 +645,26 @@ export function useProcessRun(runId: string | undefined): UseProcessRun {
       }
     },
     [runId, setRun],
+  )
+
+  const attachGroupStory = useCallback(
+    async (groupStoryId: string) => {
+      if (!runId) return false
+      setActionError(null)
+      try {
+        const { data } = await attachProcessRunGroupStory({
+          path: { runId },
+          body: { groupStoryId, decidedVia: client },
+          throwOnError: true,
+        })
+        setRun(data as ProcessRun)
+        return true
+      } catch (err) {
+        setActionError(extractErrorMessage(err, PROCESS_RUN_GROUP_STORY_COPY.failed))
+        return false
+      }
+    },
+    [runId, client, setRun],
   )
 
   const setManager = useCallback(
@@ -782,12 +862,14 @@ export function useProcessRun(runId: string | undefined): UseProcessRun {
       refresh,
       resume,
       answerGate,
+      finishByHand,
       uploadAnswerFile,
       loadAnswerProjectFiles,
       changeProof,
       splitFollowUp,
       answerWaitingRequest,
       setTurnLimit,
+      attachGroupStory,
       setManager,
       setModel,
       retryIntegration,
@@ -815,12 +897,14 @@ export function useProcessRun(runId: string | undefined): UseProcessRun {
       refresh,
       resume,
       answerGate,
+      finishByHand,
       uploadAnswerFile,
       loadAnswerProjectFiles,
       changeProof,
       splitFollowUp,
       answerWaitingRequest,
       setTurnLimit,
+      attachGroupStory,
       setManager,
       setModel,
       retryIntegration,

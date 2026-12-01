@@ -14,12 +14,16 @@ import {
 import { SLACK_SETTINGS_TEXT } from '../utils/colleagueReviewSourceConstants'
 import type {
   ReviewSettingsChange,
+  ReviewSourceHealth,
   ReviewSourcePending,
   ReviewSourceSnapshot,
   ReviewSourceStatus,
   ReviewThreadWatch,
 } from '../utils/colleagueReviewSourceTypes'
-import { COLLEAGUE_REVIEWS_EVENT } from '../utils/colleagueReviewStartConstants'
+import {
+  COLLEAGUE_REVIEWS_EVENT,
+  REVIEW_SOURCE_HEALTH_EVENT,
+} from '../utils/colleagueReviewStartConstants'
 import { PROVIDER_CONNECTIONS_EVENT } from '../utils/credentialStoreEventConstants'
 
 type Entry = {
@@ -52,7 +56,8 @@ const EMPTY: ReviewSourceSnapshot = {
  * Each group's watched Slack thread, shared by every view that shows it — the
  * Settings block, the review card's Post in thread, the Tickets tab's badge.
  * Read once however many hold it, again when the group's thread changes, a
- * connection changes, or the socket comes back. Watching, clearing and the
+ * connection changes, or the socket comes back; its read health follows each
+ * background read as it comes, with no read. Watching, clearing and the
  * review settings show at once and roll back with why; updates the person settled leave the waiting
  * count at once, until a read begun after the backend had them.
  */
@@ -90,6 +95,12 @@ export class ColleagueReviewSourceStore {
     for (const listener of [...entry.listeners]) listener()
   }
 
+  private _takeHealth(entry: Entry, health: ReviewSourceHealth | undefined): void {
+    if (!entry.status) return
+    const { health: _held, ...status } = entry.status
+    this._tell(entry, { status: health ? { ...status, health } : status })
+  }
+
   /** Hold a group's thread live; returns the release. */
   retain = (groupId: string): (() => void) => {
     const entry = this._entry(groupId)
@@ -102,10 +113,15 @@ export class ColleagueReviewSourceStore {
       const offConnections = this._ws.on(PROVIDER_CONNECTIONS_EVENT, () => {
         void this.refresh(groupId)
       })
+      const offHealth = this._ws.on(REVIEW_SOURCE_HEALTH_EVENT, (data: unknown) => {
+        const update = data as { groupId?: string; health?: ReviewSourceHealth } | undefined
+        if (update?.groupId === groupId) this._takeHealth(entry, update.health)
+      })
       const offReconnect = this._ws.onReconnect(() => void this.refresh(groupId))
       entry.disconnect = () => {
         offUpdate()
         offConnections()
+        offHealth()
         offReconnect()
       }
       void this.refresh(groupId)

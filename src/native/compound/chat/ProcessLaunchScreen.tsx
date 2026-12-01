@@ -1,5 +1,7 @@
 import { useMemo, type ReactNode } from 'react'
 import { ScrollView } from 'react-native'
+import type { WorkScope } from 'thefactory-tools/types'
+import { workScopeKey } from 'thefactory-tools/utils'
 
 import {
   PROCESS_LAUNCH_COPY,
@@ -16,12 +18,15 @@ import { ProcessLaunchVariantForm } from './ProcessLaunchFields'
 import ProcessRunLaunchPanel from './ProcessRunLaunchPanel'
 
 /** Where a process's form is kept while it is filled on a phone. */
-export const processLaunchKey = (projectId: string, processId: string): string =>
-  `screen:${projectId}:${processId}`
+export const processLaunchKey = (scope: WorkScope, processId: string): string =>
+  `screen:${workScopeKey(scope)}:${processId}`
 
 export type ProcessLaunchScreenProps = {
-  projectId: string
+  /** Where the run starts: a project, or a group. */
+  scope: WorkScope
   processId: string
+  /** Why this launch was refused when it was last started. */
+  refused?: string
   /** The agent the person's chats run on: what the run uses unless picked on the card. */
   chatRunner: 'api' | 'cli'
   agent?: Record<string, unknown>
@@ -34,12 +39,14 @@ export type ProcessLaunchScreenProps = {
 }
 
 /**
- * The launch of a process from a page, as a screen of its own: the same card an
- * agent's `startProcessRun` raises, each variant pushing a screen of its own.
+ * The launch of a process from a page — a project's or a group's — as a screen
+ * of its own: the same card an agent's `startProcessRun` raises, each variant
+ * pushing a screen of its own.
  */
 export default function ProcessLaunchScreen({
-  projectId,
+  scope,
   processId,
+  refused,
   chatRunner,
   agent,
   onLaunch,
@@ -63,8 +70,9 @@ export default function ProcessLaunchScreen({
     <ScrollView keyboardShouldPersistTaps="handled">
       <ProcessRunLaunchPanel
         grant={grant}
-        projectId={projectId}
-        launchKey={processLaunchKey(projectId, processId)}
+        scope={scope}
+        {...(refused ? { refused } : {})}
+        launchKey={processLaunchKey(scope, processId)}
         onOpenVariant={onOpenVariant}
         {...(renderModelChip ? { renderModelChip } : {})}
       />
@@ -73,7 +81,7 @@ export default function ProcessLaunchScreen({
 }
 
 export type ProcessLaunchVariantScreenProps = {
-  projectId: string
+  scope: WorkScope
   processId: string
   inputName: string
   variantKey: string
@@ -83,19 +91,19 @@ export type ProcessLaunchVariantScreenProps = {
 
 /** One variant of a launch, pushed over the form: the same draft, edited on its own screen. */
 export function ProcessLaunchVariantScreen({
-  projectId,
+  scope,
   processId,
   inputName,
   variantKey,
   onDone,
 }: ProcessLaunchVariantScreenProps) {
-  const key = processLaunchKey(projectId, processId)
+  const key = processLaunchKey(scope, processId)
   const { form, repos, draft, setDraft, problem } = useProcessRunLaunch({
     key,
-    projectId,
+    scope,
     processId,
   })
-  const { notes } = useProjectNotes(projectId)
+  const { notes } = useProjectNotes(scope.kind === 'project' ? scope.projectId : undefined)
   const input = form?.inputs.find((one) => one.name === inputName)
   const variant = draft
     ? processLaunchVariants(draft, inputName).find((one) => one.key === variantKey)

@@ -30,6 +30,11 @@ import ToneBadge from '../chips/ToneBadge'
 import { useChatsSeen } from '../notifications/chatsSeen'
 import InkBadge from '../shell/InkBadge'
 import ChatKindTile from './ChatKindTile'
+import {
+  LIST_ROW_ACTIVE_STYLE,
+  LIST_ROW_IDLE_STYLE,
+  LIST_SECTION_HEADING_CLASS,
+} from './chatListRowConstants'
 
 export type ChatListProps = {
   scope: ChatListScope
@@ -260,7 +265,7 @@ export function ChatListSectionView({
     <div className="flex flex-col gap-px">
       {section.label ? (
         <div
-          className="px-2 pt-2.5 pb-1 text-[10px] font-semibold uppercase tracking-[0.08em]"
+          className={LIST_SECTION_HEADING_CLASS}
           style={{ color: SECTION_COLOR[section.tone ?? 'neutral'] }}
         >
           {section.label}
@@ -310,14 +315,7 @@ function ChatListRowButton({
       aria-current={active ? 'true' : undefined}
       title={row.title}
       className="flex w-full items-start gap-2.5 rounded-[9px] border p-2 text-left transition-colors"
-      style={
-        active
-          ? {
-              background: 'color-mix(in srgb, var(--color-brand-500) 12%, transparent)',
-              borderColor: 'var(--color-brand-200)',
-            }
-          : { background: 'transparent', borderColor: 'transparent' }
-      }
+      style={active ? LIST_ROW_ACTIVE_STYLE : LIST_ROW_IDLE_STYLE}
     >
       <ChatKindTile kind={row.kind} label={row.kindLabel} size="sm" />
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">

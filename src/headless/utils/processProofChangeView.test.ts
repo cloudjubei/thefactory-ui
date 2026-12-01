@@ -102,6 +102,7 @@ describe('proofChangeView', () => {
       'code-review',
       'ui-before-after',
       'ui-video',
+      'try-it',
       'live-backend',
       'live-check',
       'manual',

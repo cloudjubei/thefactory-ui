@@ -91,6 +91,7 @@ function featureRun(
   return {
     id: 'run-feature',
     projectId: 'thefactory-tools',
+    scope: { kind: 'project' as const, projectId: 'thefactory-tools' },
     storyId: 'story-1',
     featureId: 'feature-1',
     title: 'Reasoning effort per model',

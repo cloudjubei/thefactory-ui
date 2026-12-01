@@ -60,7 +60,7 @@ describe('SupervisorPanel (native)', () => {
     expect(screen.getByText('main fails its own checks. Fix main first, or carry on?')).toBeTruthy()
     expect(screen.getByText('Recommended')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Open Queue panel' }))
-    expect(onOpenRun).toHaveBeenCalledWith('r2', 'tools')
+    expect(onOpenRun).toHaveBeenCalledWith('r2', { kind: 'project', projectId: 'tools' })
   })
 
   it('answers with a ready answer when the host takes one', () => {

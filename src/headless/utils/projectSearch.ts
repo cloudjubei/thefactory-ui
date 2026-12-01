@@ -1,5 +1,5 @@
 import type { ReferenceDescription, ResourceLink } from 'thefactory-tools/types'
-import type { FileSearchHit, RecordSearchHit, SearchHit, SearchRecord } from '../api'
+import type { FileSearchHit, RecordSearchHit, SearchRecord } from '../api'
 import {
   PROJECT_SEARCH_EXCERPT_MAX_CHARS,
   PROJECT_SEARCH_GROUP_LABELS,
@@ -9,6 +9,9 @@ import type {
   ProjectSearchFileRow,
   ProjectSearchGroup,
   ProjectSearchGroupKey,
+  ProjectSearchHit,
+  ProjectSearchMember,
+  ProjectSearchMemberRead,
   ProjectSearchRecordRow,
   ProjectSearchRow,
   ProjectSearchStatus,
@@ -84,12 +87,12 @@ export function fileHitLines(hit: FileSearchHit): string | undefined {
  * in the order the search ranked its hits; a heading with none is left out.
  */
 export function projectSearchGroups(
-  hits: readonly SearchHit[],
+  hits: readonly ProjectSearchHit[],
   query: string,
 ): ProjectSearchGroup[] {
   const byKey = new Map<ProjectSearchGroupKey, ProjectSearchRow[]>()
-  for (const hit of hits) {
-    const row = 'path' in hit ? fileRow(hit) : recordRow(hit, query)
+  for (const { projectId, hit } of hits) {
+    const row = 'path' in hit ? fileRow(hit, projectId) : recordRow(hit, query)
     const key: ProjectSearchGroupKey = row.kind === 'file' ? 'file' : row.record.kind
     byKey.set(key, [...(byKey.get(key) ?? []), row])
   }
@@ -112,11 +115,57 @@ export function stepSearchCursor(cursor: number, count: number, delta: 1 | -1): 
   return (cursor + delta + count) % count
 }
 
-/** The line above the results: how many matched, or that nothing did. */
-export function projectSearchSummary(groups: readonly ProjectSearchGroup[], query: string): string {
+/**
+ * A group search's hits, each tagged with the member that found it, in the group's order; a
+ * member that could not be searched adds none, and a group note every member found is kept once.
+ */
+export function groupSearchHits(members: readonly ProjectSearchMemberRead[]): ProjectSearchHit[] {
+  const seenGroupNotes = new Set<string>()
+  return members.flatMap(({ projectId, result }) =>
+    (result ?? []).flatMap((hit) => {
+      if ('record' in hit && hit.record.kind === 'groupNote') {
+        if (seenGroupNotes.has(hit.reference)) return []
+        seenGroupNotes.add(hit.reference)
+      }
+      return [{ projectId, hit }]
+    }),
+  )
+}
+
+/** The project a hit belongs to: the member that found it, or none for a group note. */
+function hitProjectId({ projectId, hit }: ProjectSearchHit): string | undefined {
+  return 'record' in hit && hit.record.kind === 'groupNote' ? undefined : projectId
+}
+
+/** Each member a group search covered, in the group's order: how many results are its own, or why it was not searched. */
+export function projectSearchMembers(
+  members: readonly ProjectSearchMemberRead[],
+  hits: readonly ProjectSearchHit[],
+): ProjectSearchMember[] {
+  return members.map(({ projectId, error }) => ({
+    projectId,
+    count: hits.filter((h) => hitProjectId(h) === projectId).length,
+    ...(error !== undefined ? { error } : {}),
+  }))
+}
+
+/** The hits one member owns, or every hit when no member is picked. */
+export function filterSearchHits(
+  hits: readonly ProjectSearchHit[],
+  projectId: string | undefined,
+): readonly ProjectSearchHit[] {
+  return projectId === undefined ? hits : hits.filter((h) => hitProjectId(h) === projectId)
+}
+
+/** The line above the results: how many matched, or that nothing in the project or group did. */
+export function projectSearchSummary(
+  groups: readonly ProjectSearchGroup[],
+  query: string,
+  scope: 'project' | 'group' = 'project',
+): string {
   const shown = `“${query.trim()}”`
   const count = groups.reduce((n, g) => n + g.rows.length, 0)
-  if (count === 0) return `Nothing in this project matches ${shown}.`
+  if (count === 0) return `Nothing in this ${scope} matches ${shown}.`
   return `${count} ${count === 1 ? 'result' : 'results'} for ${shown}`
 }
 
@@ -152,25 +201,28 @@ export function searchMatchSegments(text: string, query: string): SearchTextSegm
   return segments
 }
 
-function fileRow(hit: FileSearchHit): ProjectSearchFileRow {
+function fileRow(hit: FileSearchHit, projectId: string): ProjectSearchFileRow {
   const line = hit.snippet?.line ?? hit.startLine
   const lines = fileHitLines(hit)
   return {
     kind: 'file',
-    key: `file:${hit.path}`,
+    key: `file:${projectId}:${hit.path}`,
+    projectId,
     path: hit.path,
     ...(lines ? { lines } : {}),
     ...(hit.snippet ? { snippet: hit.snippet } : {}),
-    target: { type: 'file', path: hit.path, ...(line !== undefined ? { line } : {}) },
+    target: { type: 'file', projectId, path: hit.path, ...(line !== undefined ? { line } : {}) },
   }
 }
 
 function recordRow(hit: RecordSearchHit, query: string): ProjectSearchRecordRow {
   const link = searchRecordLink(hit.record)
   const excerpt = hit.text ? searchExcerpt(hit.text, query) : ''
+  const projectId = 'projectId' in hit.record ? hit.record.projectId : undefined
   return {
     kind: 'record',
-    key: `record:${hit.reference}`,
+    key: projectId ? `record:${projectId}:${hit.reference}` : `record:${hit.reference}`,
+    ...(projectId ? { projectId } : {}),
     record: hit.record,
     link,
     ...('status' in hit.record ? { status: hit.record.status } : {}),

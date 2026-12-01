@@ -6,12 +6,18 @@ import {
   slackReviewSettingsView,
   startReactionName,
 } from '../utils/colleagueReviewSource'
-import { SLACK_CONNECTION_NAME, SLACK_PROVIDER } from '../utils/colleagueReviewSourceConstants'
+import {
+  SLACK_CONNECTION_NAME,
+  SLACK_HEALTH_TICK_MS,
+  SLACK_PROVIDER,
+} from '../utils/colleagueReviewSourceConstants'
 import type { SlackReviewSettingsState } from '../utils/colleagueReviewSourceTypes'
 import type { ColleagueReviewMode } from '../utils/colleagueReviewStartTypes'
 import { providerOAuthReconnectBody } from '../utils/providerConnectionForm'
 import { useColleagueReviewSource } from './useColleagueReviewSource'
+import { useDurationTimer } from './useDurationTimer'
 import { useProviderOAuthFlow } from './useProviderOAuthFlow'
+import { useSlackThreadKnowledge, type UseSlackThreadKnowledge } from './useSlackThreadKnowledge'
 
 export type UseGroupSlackSettings = SlackReviewSettingsState & {
   setClientId: (clientId: string) => void
@@ -33,11 +39,14 @@ export type UseGroupSlackSettings = SlackReviewSettingsState & {
   setDefaultMode: (mode: ColleagueReviewMode) => void
   /** The Jira status a ticket moves to once its review merged; empty leaves its status be. */
   setMergedTicketStatus: (text: string) => void
+  /** A Slack thread brought into one of the group's projects: Add to knowledge, Make a story. */
+  knowledge: UseSlackThreadKnowledge
 }
 
 /**
  * The group's Slack block in Settings: the person's own Slack app signed in
- * inside the app, the review thread the group watches, kept live, and
+ * inside the app, the review thread the group watches, kept live with how
+ * its reads go (the line's time kept current), and
  * the group's review settings.
  */
 export function useGroupSlackSettings(groupId: string): UseGroupSlackSettings {
@@ -46,6 +55,7 @@ export function useGroupSlackSettings(groupId: string): UseGroupSlackSettings {
   const { source, watch: watchThread, clear, setSettings } = useColleagueReviewSource(groupId)
   const flow = useProviderOAuthFlow(oauth)
   const [clientId, setClientId] = useState('')
+  const now = useDurationTimer(source.status?.source !== undefined, SLACK_HEALTH_TICK_MS)
 
   const view = useMemo(
     () =>
@@ -54,9 +64,9 @@ export function useGroupSlackSettings(groupId: string): UseGroupSlackSettings {
         oauthSetup: oauth.setup,
         source,
         apiBaseUrl,
-        now: Date.now(),
+        now,
       }),
-    [connections, oauth.setup, source, apiBaseUrl],
+    [connections, oauth.setup, source, apiBaseUrl, now],
   )
 
   const { start, ...signIn } = flow
@@ -65,6 +75,11 @@ export function useGroupSlackSettings(groupId: string): UseGroupSlackSettings {
     [start, clientId],
   )
   const { connection } = view
+  const knowledge = useSlackThreadKnowledge(
+    groupId,
+    connection,
+    view.thread.kind === 'watching' ? view.thread.permalink : undefined,
+  )
   const signInAgain = useCallback(() => {
     if (connection.kind === 'not-connected') return
     const held = connections.find((c) => c.id === connection.connectionId)
@@ -119,5 +134,6 @@ export function useGroupSlackSettings(groupId: string): UseGroupSlackSettings {
     setRunChecksUnasked,
     setDefaultMode,
     setMergedTicketStatus,
+    knowledge,
   }
 }

@@ -1,18 +1,28 @@
 import type { ReferenceDescription, ResourceLink } from 'thefactory-tools/types'
-import type { FileSearchSnippet, SearchRecord, Status } from '../api'
+import type { FileSearchSnippet, SearchHit, SearchRecord, Status } from '../api'
 
 /** A kind of result a project search lists under its own heading. */
 export type ProjectSearchGroupKey = 'file' | SearchRecord['kind']
 
-/** Where a result opens: a story, feature or note by its link; a file at a line. */
+/** A search hit, and the project whose search found it. */
+export type ProjectSearchHit = { projectId: string; hit: SearchHit }
+
+/** One member's part of a group search: what it found, or why it could not be searched. */
+export type ProjectSearchMemberRead = { projectId: string; result?: SearchHit[]; error?: string }
+
+/** A member a group search covered: how many of the results are its own, or why it was not searched. */
+export type ProjectSearchMember = { projectId: string; count: number; error?: string }
+
+/** Where a result opens: a story, feature or note by its link; a project's file at a line. */
 export type ProjectSearchTarget =
   | { type: 'resource'; link: ResourceLink }
-  | { type: 'file'; path: string; line?: number }
+  | { type: 'file'; projectId: string; path: string; line?: number }
 
 /** A file the search found, as its row shows it. */
 export type ProjectSearchFileRow = {
   kind: 'file'
   key: string
+  projectId: string
   path: string
   /** Where in the file it matched — "Line 3", "Lines 40–58" — when the search said. */
   lines?: string
@@ -24,6 +34,8 @@ export type ProjectSearchFileRow = {
 export type ProjectSearchRecordRow = {
   kind: 'record'
   key: string
+  /** The project it belongs to; none for a group note. */
+  projectId?: string
   record: SearchRecord
   /** The link its reference chip is described by and opens. */
   link: ResourceLink

@@ -90,6 +90,7 @@ const CONFLICT = {
 const RESOLUTION_UNDER_REVIEW: ProcessRun = {
   id: 'bfcf0aa2',
   projectId: 'thefactory-tools',
+  scope: { kind: 'project' as const, projectId: 'thefactory-tools' },
   title: 'Agent types as data',
   status: 'running',
   startedAt: 0,

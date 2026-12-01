@@ -21,6 +21,7 @@ import { CHAT_LIST_CLOSED_SCENES } from '../scenes/chatListClosed'
 import { CHAT_LIST_RUN_CHAT_SCENES } from '../scenes/chatListRunChat'
 import { CHAT_STOP_SCENES } from '../scenes/chatStop'
 import { CHAT_TOOL_STEP_SCENES } from '../scenes/chatToolSteps'
+import { BACKGROUND_JOB_SCENES } from '../scenes/backgroundJobs'
 import { CIRCLING_SCENES } from '../scenes/circling'
 import { MERGE_RECOVERY_SCENES } from '../scenes/mergeRecoveries'
 import { MERGE_BASE_STOP_SCENES } from '../scenes/mergeBaseStop'
@@ -40,11 +41,13 @@ import { PLAN_WINDOW_SCENES } from '../scenes/planWindow'
 import { COST_CHIP_SCENES } from '../scenes/costChip'
 import { CHAT_PAUSED_RUN_SCENES } from '../scenes/chatPausedRun'
 import { CROSS_PROJECT_RESUME_SCENES } from '../scenes/crossProjectResume'
+import { DEPLOYMENT_SCENES } from '../scenes/deployment'
 import { DESIGN_SCENES } from '../scenes/design'
 import { DOCUMENT_REPORT_SCENES } from '../scenes/documentReport'
 import { DROPPED_CHANGE_SCENES } from '../scenes/droppedChange'
 import { SEND_TO_DEVELOPER_UNCHECKED_SCENES } from '../scenes/sendToDeveloperUnchecked'
 import { READY_ANSWER_SCENES } from '../scenes/readyAnswers'
+import { HAND_FINISH_SCENES } from '../scenes/handFinish'
 import { REVIEW_GAP_SCENES } from '../scenes/reviewGap'
 import { RUN_WAITS_FOR_SCENES } from '../scenes/runWaitsFor'
 import { FEATURE_POOL_SCENES } from '../scenes/featurePool'
@@ -63,6 +66,7 @@ import { GIT_STASH_SCENES } from '../scenes/gitStash'
 import { GIT_REAUTHORIZATION_SCENES } from '../scenes/gitReauthorization'
 import { GITHUB_SIGN_IN_SCENES } from '../scenes/githubSignIn'
 import { GROUP_HOME_SCENES } from '../scenes/groupHome'
+import { GROUP_MEMBER_TAB_SCENES } from '../scenes/groupMemberTabs'
 import { PROJECT_RUNS_SCENES } from '../scenes/projectRuns'
 import { GROUP_SIGN_OFF_SCENES } from '../scenes/groupSignOff'
 import { GROUP_STORY_SCENES } from '../scenes/groupStories'
@@ -101,10 +105,13 @@ import { PROOF_CHANGE_SCENES } from '../scenes/proofChange'
 import { FEATURE_SPLIT_SCENES } from '../scenes/featureSplit'
 import { FAKE_DATA_IN_PRODUCT_SCENES } from '../scenes/fakeDataInProduct'
 import { LIVE_CHECK_SCENES } from '../scenes/liveCheck'
+import { GROUP_PLAN_GATE_SCENES } from '../scenes/groupPlanGate'
+import { PLAN_GATE_SCENES } from '../scenes/planGate'
 import { REGENERATED_MERGE_SCENES } from '../scenes/regeneratedMerge'
 import { NEEDS_YOU_REFERENCE_SCENES } from '../scenes/needsYouReferences'
 import { RUN_ACCESS_SCENES } from '../scenes/runAccess'
 import { RUN_THROUGH_SCENES } from '../scenes/runThrough'
+import { TRY_IT_SCENES } from '../scenes/tryIt'
 import { RUN_THROUGH_ISSUE_REVIEW_SCENES } from '../scenes/runThroughIssueReview'
 import { EVIDENCE_LINK_SCENES } from '../scenes/evidenceLinks'
 import { AGENT_PAUSE_SCENES } from '../scenes/agentPause'
@@ -133,11 +140,14 @@ import { REVIEW_RUN_ROUNDS_SCENES } from '../scenes/reviewRunRounds'
 import { REVIEW_RUN_PAGE_SCENES } from '../scenes/reviewRunPage'
 import { REVIEW_CHAT_SLOT_SCENES } from '../scenes/reviewChatSlot'
 import { TICKET_RUN_SCENES } from '../scenes/ticketRuns'
+import { TICKETS_SIDEBAR_SCENES } from '../scenes/ticketsSidebar'
 import { TICKET_SCENES } from '../scenes/ticketFlow'
 import { TICKET_NEW_ITEMS_SCENES } from '../scenes/ticketNewItems'
 import { UI_IMPACT_SCENES } from '../scenes/uiImpact'
 import { USAGE_SCENES } from '../scenes/usage'
 import { VARIANT_RUN_SCENES } from '../scenes/variantRun'
+import { GROUP_PROCESS_LAUNCH_SCENES } from '../scenes/groupProcessLaunch'
+import { GROUP_RUN_LEGS_SCENES } from '../scenes/groupRunLegs'
 import { SCRIPT_STEP_SCENES } from '../scenes/scriptStep'
 import { VIDEO_ATTACHMENT_SCENES } from '../scenes/videoAttachments'
 import { VIDEO_TIMELINE_SCENES } from '../scenes/videoTimeline'
@@ -189,6 +199,7 @@ export const SCENES: readonly Scene[] = [
   ...CHAT_HIDDEN_TAIL_SCENES,
   ...CHAT_LAST_ROW_SCENES,
   ...CHAT_TOOL_STEP_SCENES,
+  ...BACKGROUND_JOB_SCENES,
   ...ACTIVITY_STOP_SCENES,
   ...TRAINER_SUGGESTION_SCENES,
   ...CHAT_CHANGES_SCENES,
@@ -207,6 +218,8 @@ export const SCENES: readonly Scene[] = [
   ...RUN_TIME_DETAILS_SCENES,
   ...PROCESS_LAUNCH_SCENES,
   ...VARIANT_RUN_SCENES,
+  ...GROUP_PROCESS_LAUNCH_SCENES,
+  ...GROUP_RUN_LEGS_SCENES,
   ...SCRIPT_STEP_SCENES,
   ...COST_CHIP_SCENES,
   ...PROCESS_CHECKS_SCENES,
@@ -218,6 +231,8 @@ export const SCENES: readonly Scene[] = [
   ...FEATURE_SPLIT_SCENES,
   ...FAKE_DATA_IN_PRODUCT_SCENES,
   ...LIVE_CHECK_SCENES,
+  ...PLAN_GATE_SCENES,
+  ...GROUP_PLAN_GATE_SCENES,
   ...BEFORE_AFTER_VIDEO_SCENES,
   ...ANSWER_FILES_SCENES,
   ...VIDEO_SETTINGS_SCENES,
@@ -232,6 +247,7 @@ export const SCENES: readonly Scene[] = [
   ...DROPPED_CHANGE_SCENES,
   ...SEND_TO_DEVELOPER_UNCHECKED_SCENES,
   ...READY_ANSWER_SCENES,
+  ...HAND_FINISH_SCENES,
   ...REVIEW_GAP_SCENES,
   ...CIRCLING_SCENES,
   ...MERGE_RECOVERY_SCENES,
@@ -244,6 +260,7 @@ export const SCENES: readonly Scene[] = [
   ...REGENERATED_MERGE_SCENES,
   ...RUN_ACCESS_SCENES,
   ...RUN_THROUGH_SCENES,
+  ...TRY_IT_SCENES,
   ...RUN_THROUGH_ISSUE_REVIEW_SCENES,
   ...EVIDENCE_LINK_SCENES,
   ...AGENT_PAUSE_SCENES,
@@ -276,6 +293,8 @@ export const SCENES: readonly Scene[] = [
   ...WORKFLOW_GUARD_SCENES,
   ...KNOWLEDGE_SCENES,
   ...GROUP_HOME_SCENES,
+  ...DEPLOYMENT_SCENES,
+  ...GROUP_MEMBER_TAB_SCENES,
   ...PROJECT_RUNS_SCENES,
   ...PROJECT_EDITOR_LIMIT_SCENES,
   ...CREATE_FROM_TEMPLATE_SCENES,
@@ -294,6 +313,7 @@ export const SCENES: readonly Scene[] = [
   ...REVIEW_RUN_PAGE_SCENES,
   ...REVIEW_CHAT_SLOT_SCENES,
   ...TICKET_RUN_SCENES,
+  ...TICKETS_SIDEBAR_SCENES,
   ...TICKET_SCENES,
   ...TICKET_NEW_ITEMS_SCENES,
   ...GROUP_SIGN_OFF_SCENES,

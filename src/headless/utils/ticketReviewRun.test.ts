@@ -4,6 +4,8 @@ import { REVIEW_PUSH_APPROVAL_STEP_ID } from './colleagueReviewBranchUpdatesCons
 import type { ReviewMergeJob } from './colleagueReviewMergeTypes'
 import {
   reviewRunFollowsMerge,
+  reviewRunRoundNow,
+  reviewRunTitle,
   reviewRunWorkingView,
   ticketReviewLiveRun,
   ticketReviewRunCardKind,
@@ -126,11 +128,11 @@ describe('ticketReviewRunCardKind', () => {
 })
 
 describe('ticketReviewRunLine', () => {
-  it('says the run in one line, as the ticket’s row does, with the run to open in its project', () => {
+  it('says the run in one line, as the ticket’s row does, with the run to open under its group', () => {
     const line = ticketReviewRunLine(
       run({
         ...atGate,
-        projectId: 'osc-be',
+        scope: { kind: 'group', groupId: 'osc' },
         updatedAt: 5,
         ledger: [],
         loopCounts: {},
@@ -142,7 +144,7 @@ describe('ticketReviewRunLine', () => {
       name: 'Review run',
       state: 'Waiting for you: Your approval',
       asks: true,
-      open: { kind: 'run', projectId: 'osc-be', runId: 'run-1' },
+      open: { kind: 'run', scope: { kind: 'group', groupId: 'osc' }, runId: 'run-1' },
     })
   })
 
@@ -239,7 +241,79 @@ describe('reviewRunWorkingView', () => {
     expect(reviewRunWorkingView(merging, null, 3_000).merge).toBeUndefined()
   })
 
+  it('follows the merge of a later round the same run took on', () => {
+    expect(reviewRunWorkingView(merging, job({ round: 3 }), 3_000).merge?.view?.label).toBe(
+      'Merging',
+    )
+  })
+
   it('says the run is starting before it is on a step', () => {
     expect(reviewRunWorkingView(run({ status: 'running' }), undefined, 3_000).step).toBe('Starting')
+  })
+})
+
+describe('reviewRunRoundNow', () => {
+  const at = (iso: string) => Date.parse(iso)
+  const rounds = [
+    { n: 1, startedAt: '2026-11-20T09:00:00.000Z' },
+    { n: 2, startedAt: '2026-11-24T09:00:00.000Z' },
+    { n: 3, startedAt: '2026-11-27T09:00:00.000Z' },
+  ]
+  const from1 = { ticketReview: { groupId: 'g1', ticketKey: 'ZNR-804', round: 1 } }
+
+  it('is the latest round of the review while the run goes', () => {
+    expect(reviewRunRoundNow(from1, { rounds })).toBe(3)
+  })
+
+  it('is the last round started before the run ended: a later one is another run’s', () => {
+    expect(
+      reviewRunRoundNow({ ...from1, endedAt: at('2026-11-25T09:00:00.000Z') }, { rounds }),
+    ).toBe(2)
+  })
+
+  it('never goes below the round the run started at', () => {
+    const from2 = { ticketReview: { groupId: 'g1', ticketKey: 'ZNR-804', round: 2 } }
+    expect(reviewRunRoundNow(from2, { rounds: rounds.slice(0, 1) })).toBe(2)
+    expect(reviewRunRoundNow(from2, null)).toBe(2)
+    expect(reviewRunRoundNow(from2, undefined)).toBe(2)
+  })
+
+  it('is none for a run that reviews no ticket', () => {
+    expect(reviewRunRoundNow({}, { rounds })).toBeUndefined()
+  })
+})
+
+describe('reviewRunTitle', () => {
+  const subject = { groupId: 'g1', ticketKey: 'ZNR-804', round: 1 }
+  const rounds = [
+    { n: 1, startedAt: '2026-11-20T09:00:00.000Z' },
+    { n: 2, startedAt: '2026-11-24T09:00:00.000Z' },
+  ]
+
+  it('says the round the run is on now, not the one it started at', () => {
+    expect(
+      reviewRunTitle({ title: 'Review of ZNR-804, round 1', ticketReview: subject }, { rounds }),
+    ).toBe('Review of ZNR-804, round 2')
+    expect(
+      reviewRunTitle(
+        { title: 'Resolve and merge ZNR-804, round 1', ticketReview: subject },
+        { rounds },
+      ),
+    ).toBe('Resolve and merge ZNR-804, round 2')
+  })
+
+  it('keeps the title while the run is still on its first round, or the review is not read', () => {
+    const title = 'Review of ZNR-804, round 1'
+    expect(reviewRunTitle({ title, ticketReview: subject }, { rounds: rounds.slice(0, 1) })).toBe(
+      title,
+    )
+    expect(reviewRunTitle({ title, ticketReview: subject }, undefined)).toBe(title)
+  })
+
+  it('keeps a title that does not end in its round, and any run that reviews no ticket', () => {
+    expect(reviewRunTitle({ title: 'ZNR-804 review', ticketReview: subject }, { rounds })).toBe(
+      'ZNR-804 review',
+    )
+    expect(reviewRunTitle({ title: 'Build the plan page' }, { rounds })).toBe('Build the plan page')
   })
 })

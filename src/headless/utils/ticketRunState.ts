@@ -49,7 +49,7 @@ export function ticketRunIndex(
   for (const run of runs) {
     const ticketKey = reviewedTicket(run, groupId)
     if (ticketKey) add(reviews, ticketKey, run)
-    else if (ticketKey === undefined && run.storyId && !run.groupRunId) {
+    else if (ticketKey === undefined && run.storyId && run.projectId && !run.groupRunId) {
       add(stories, storyKey(run.projectId, run.storyId), run)
     }
   }
@@ -184,7 +184,7 @@ function runCandidate(
   const run = shownOf(runs, isProcessRunCurrent, done)
   if (!run) return []
   const said = merging(run, merge) ?? saidOfRun(run, now)
-  const open: TicketRunOpen = { kind: 'run', projectId: run.projectId, runId: run.id }
+  const open: TicketRunOpen = { kind: 'run', scope: run.scope, runId: run.id }
   return [
     {
       state: stateOf(kind, said, processRunNeedLine(run, now) ?? said.state, open),
@@ -247,4 +247,14 @@ export function ticketRunMergeKeys(index: TicketRunIndex): string[] {
   return [...index.reviews].flatMap(([key, runs]) =>
     runs.find(isProcessRunCurrent)?.status === 'running' ? [key] : [],
   )
+}
+
+/** What a ticket run's open link says, and its hint naming the run's `label`: the run, or the review chat. Pure. */
+export function ticketRunOpenWords(
+  open: TicketRunOpen,
+  label: string,
+): { label: string; hint: string } {
+  return open.kind === 'review-chat'
+    ? { label: TICKET_RUN_TEXT.openChat, hint: TICKET_RUN_TEXT.openChatHint(label) }
+    : { label: TICKET_RUN_TEXT.openRun, hint: TICKET_RUN_TEXT.openRunHint(label) }
 }

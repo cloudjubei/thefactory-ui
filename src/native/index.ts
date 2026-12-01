@@ -508,6 +508,7 @@ export {
   default as RunThroughTab,
   type RunThroughTabProps,
 } from './compound/chat/signoff/RunThroughTab'
+export { default as TryItTab, type TryItTabProps } from './compound/chat/signoff/TryItTab'
 export { ChatChangesBar, type ChatChangesBarProps } from './compound/chat/ChatChangesBar'
 export {
   ChatChangesBarConnected,
@@ -632,6 +633,10 @@ export {
   default as ToolCallCard,
   type ToolCallCardProps,
 } from './compound/chat/ToolCall/ToolCallCard'
+export {
+  default as BackgroundJobLine,
+  type BackgroundJobLineProps,
+} from './compound/chat/ToolCall/BackgroundJobLine'
 export {
   default as SendChatMessagePreview,
   type SendChatMessagePreviewProps,
@@ -760,6 +765,18 @@ export { ClipboardHostProvider, useClipboardHost } from './compound/ClipboardHos
 export type { ClipboardHost } from './compound/clipboardHostTypes'
 
 // Search — a project's files, stories, features and notes in one search.
+export {
+  default as GroupMemberTabList,
+  type GroupMemberTabListProps,
+} from './compound/groupMemberTabs/GroupMemberTabList'
+export {
+  default as GroupMemberTabListConnected,
+  type GroupMemberTabListConnectedProps,
+} from './compound/groupMemberTabs/GroupMemberTabListConnected'
+export {
+  default as GroupMemberSwitch,
+  type GroupMemberSwitchProps,
+} from './compound/groupMemberTabs/GroupMemberSwitch'
 export {
   default as ProjectSearchView,
   type ProjectSearchViewProps,
@@ -1005,6 +1022,8 @@ export {
 } from './compound/projects/TicketTransitionField'
 export {
   default as McpServerSettings,
+  McpServerSettingsPanel,
+  type McpServerSettingsPanelProps,
   type McpServerSettingsProps,
 } from './compound/settings/McpServerSettings'
 export {
@@ -1218,6 +1237,10 @@ export {
   type ProcessLaunchVariantScreenProps,
 } from './compound/chat/ProcessLaunchScreen'
 export {
+  default as ProcessLaunchRows,
+  type ProcessLaunchRowsProps,
+} from './compound/process/ProcessLaunchRows'
+export {
   default as ProcessRunLaunchPanel,
   type ProcessRunLaunchPanelProps,
 } from './compound/chat/ProcessRunLaunchPanel'
@@ -1285,3 +1308,34 @@ export {
   default as StoryReadinessBadge,
   type StoryReadinessBadgeProps,
 } from './compound/stories/StoryReadinessBadge'
+export {
+  default as DeploymentProjectPage,
+  type DeploymentProjectPageProps,
+} from './compound/deployment/DeploymentProjectPage'
+export {
+  default as DeploymentProjectScreen,
+  type DeploymentProjectScreenProps,
+} from './compound/deployment/DeploymentProjectScreen'
+export {
+  default as DeploymentGroupPage,
+  type DeploymentGroupPageProps,
+} from './compound/deployment/DeploymentGroupPage'
+export {
+  default as DeploymentGroupScreen,
+  type DeploymentGroupScreenProps,
+} from './compound/deployment/DeploymentGroupScreen'
+export { default as PlanGatePanel, type PlanGatePanelProps } from './compound/process/PlanGatePanel'
+export { default as PlanGateBlock, type PlanGateBlockProps } from './compound/process/PlanGateBlock'
+export {
+  default as StoryPlanCallout,
+  type StoryPlanCalloutProps,
+} from './compound/process/StoryPlanCallout'
+export {
+  default as PlanGateDecisions,
+  type PlanGateDecisionsProps,
+} from './compound/process/PlanGateDecisions'
+export {
+  default as GroupPlanGatePanel,
+  type GroupPlanGatePanelProps,
+} from './compound/process/GroupPlanGatePanel'
+export { default as GroupPlanGate, type GroupPlanGateProps } from './compound/process/GroupPlanGate'

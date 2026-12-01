@@ -1,0 +1,139 @@
+import type {
+  DeploymentRecipe,
+  DeploymentStep,
+  ProcessDecisionClient,
+} from 'thefactory-tools/types'
+import type {
+  DeploymentGroupRunRecord,
+  DeploymentGroupStartBody,
+  DeploymentGroupStarted,
+  DeploymentRunRecord,
+  DeploymentStartBody,
+  DeploymentStepLog,
+} from '../utils/deploymentTypes'
+import { client } from './generated/client.gen'
+
+const JSON_HEADERS = { 'Content-Type': 'application/json' }
+
+const projectBase = (projectId: string): string =>
+  `/api/v1/projects/${encodeURIComponent(projectId)}`
+
+const runBase = (runId: string): string => `/api/v1/deployments/${encodeURIComponent(runId)}`
+
+async function post<T>(url: string, body: unknown): Promise<T> {
+  const { data } = await client.post({ url, body, headers: JSON_HEADERS, throwOnError: true })
+  return data as T
+}
+
+/** A project's recipe; null when it has none. Written by hand until the SDK is generated from these routes. */
+export async function getDeploymentRecipe(projectId: string): Promise<DeploymentRecipe | null> {
+  const { data } = await client.get({
+    url: `${projectBase(projectId)}/deployment-recipe`,
+    throwOnError: true,
+  })
+  return (data as { recipe: DeploymentRecipe | null }).recipe
+}
+
+/** Save a recipe's steps; a recipe that cannot run is refused (400) with every problem. */
+export async function saveDeploymentRecipe(
+  projectId: string,
+  steps: DeploymentStep[],
+): Promise<DeploymentRecipe> {
+  const { data } = await client.put({
+    url: `${projectBase(projectId)}/deployment-recipe`,
+    body: { steps },
+    headers: JSON_HEADERS,
+    throwOnError: true,
+  })
+  return data as DeploymentRecipe
+}
+
+export async function listDeployments(projectId: string): Promise<DeploymentRunRecord[]> {
+  const { data } = await client.get({
+    url: `${projectBase(projectId)}/deployments`,
+    throwOnError: true,
+  })
+  return (data as { runs: DeploymentRunRecord[] }).runs
+}
+
+export function startDeployment(
+  projectId: string,
+  body: DeploymentStartBody,
+): Promise<DeploymentRunRecord> {
+  return post(`${projectBase(projectId)}/deployments`, body)
+}
+
+export async function getDeployment(runId: string): Promise<DeploymentRunRecord> {
+  const { data } = await client.get({ url: runBase(runId), throwOnError: true })
+  return data as DeploymentRunRecord
+}
+
+/** A step attempt's output from byte `from` on; the latest attempt when none is named. */
+export async function getDeploymentStepLog(
+  runId: string,
+  stepId: string,
+  query: { attempt?: number; from?: number } = {},
+): Promise<DeploymentStepLog> {
+  const { data } = await client.get({
+    url: `${runBase(runId)}/steps/${encodeURIComponent(stepId)}/log`,
+    query,
+    throwOnError: true,
+  })
+  return data as DeploymentStepLog
+}
+
+/** Confirm the promotion the run waits on, naming the exact commit the person saw. */
+export function confirmDeploymentStep(
+  runId: string,
+  body: { stepId: string; sha: string; decidedVia: ProcessDecisionClient },
+): Promise<DeploymentRunRecord> {
+  return post(`${runBase(runId)}/confirm`, body)
+}
+
+export function retryDeploymentStep(
+  runId: string,
+  body: { stepId: string; decidedVia: ProcessDecisionClient },
+): Promise<DeploymentRunRecord> {
+  return post(`${runBase(runId)}/retry`, body)
+}
+
+/** Carry on past a failed step: the first call only asks, a second for the same step carries on. */
+export function skipDeploymentStep(
+  runId: string,
+  body: { stepId: string; decidedVia: ProcessDecisionClient },
+): Promise<DeploymentRunRecord> {
+  return post(`${runBase(runId)}/skip`, body)
+}
+
+export function stopDeployment(
+  runId: string,
+  body: { decidedVia: ProcessDecisionClient },
+): Promise<DeploymentRunRecord> {
+  return post(`${runBase(runId)}/stop`, body)
+}
+
+export async function listGroupDeployments(groupId: string): Promise<DeploymentGroupRunRecord[]> {
+  const { data } = await client.get({
+    url: `/api/v1/groups/${encodeURIComponent(groupId)}/deployments`,
+    throwOnError: true,
+  })
+  return (data as { groupRuns: DeploymentGroupRunRecord[] }).groupRuns
+}
+
+/** Start the projects of a group that can start; the ones that cannot come back in `notStarted`. */
+export function startGroupDeployment(
+  groupId: string,
+  body: DeploymentGroupStartBody,
+): Promise<DeploymentGroupStarted> {
+  return post(`/api/v1/groups/${encodeURIComponent(groupId)}/deployments`, body)
+}
+
+export async function getDeploymentGroupRun(
+  groupRunId: string,
+): Promise<{ groupRun: DeploymentGroupRunRecord; runs: DeploymentRunRecord[] }> {
+  const { data } = await client.get({
+    url: `/api/v1/deployment-group-runs/${encodeURIComponent(groupRunId)}`,
+    throwOnError: true,
+  })
+  return data as { groupRun: DeploymentGroupRunRecord; runs: DeploymentRunRecord[] }
+}

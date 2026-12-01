@@ -113,6 +113,7 @@ export default function GroupSignOffSection({
         actionError={signOff.actionError}
         onDecide={signOff.decide}
         onRetry={signOff.retry}
+        onBringInPushed={signOff.bringInPushed}
         onDownload={download}
         onOpenRun={onOpenLegRun}
         renderEvidence={renderEvidence}
@@ -142,7 +143,7 @@ export default function GroupSignOffSection({
                     ...slot,
                     chatContext: processRunChatContext({
                       id: testRepo.runId!,
-                      projectId: testRepo.projectId,
+                      scope: { kind: 'project', projectId: testRepo.projectId },
                     }),
                     note: TEST_SESSION_COPY.chipNote,
                   }),

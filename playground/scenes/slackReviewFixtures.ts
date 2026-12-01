@@ -4,6 +4,7 @@ import {
   reviewCardMerge,
   reviewDecisionPullRequests,
   slackReviewSettingsView,
+  slackThreadKnowledgeView,
   type GroupTicket,
   type GroupTicketsState,
   type ProcessParkChoice,
@@ -17,6 +18,8 @@ import {
   type ReviewSourceStatus,
   type SlackConnectionEntry,
   type SlackReviewSettingsState,
+  type SlackThreadKnowledgeInput,
+  type SlackThreadKnowledgeView,
   type TicketReviewOffer,
 } from 'thefactory-ui/headless'
 import { ROUND_TWO } from './colleagueReviewFixtures'
@@ -63,6 +66,7 @@ export const SOURCE_READY: ReviewSourceStatus = {
   connection: { id: 'slack-1', status: 'connected', name: 'Slack', teamName: 'Acme' },
   offering: 'ready',
   lastPoll: { at: '2026-11-17T11:58:00.000Z', outcome: 'read', replies: 3, offers: 2 },
+  health: { lastReadAt: '2026-11-17T11:58:00.000Z', failuresInRow: 0 },
   offers: { new: 2, started: 4, dismissed: 1 },
   settings: NO_SETTINGS,
 }
@@ -71,6 +75,7 @@ export const SOURCE_NO_BINDING: ReviewSourceStatus = {
   ...SOURCE_READY,
   offering: 'no-ticket-binding',
   lastPoll: { at: '2026-11-17T11:58:00.000Z', outcome: 'not-offering' },
+  health: { failuresInRow: 0 },
   offers: NO_OFFERS,
 }
 
@@ -79,7 +84,16 @@ export const SOURCE_READ_FAILED: ReviewSourceStatus = {
   lastPoll: {
     at: '2026-11-17T11:40:00.000Z',
     outcome: 'failed',
-    error: 'conversations.replies: ratelimited',
+    error: 'Slack conversations.replies: ratelimited',
+  },
+  health: {
+    lastReadAt: '2026-11-17T11:06:00.000Z',
+    lastFailure: {
+      at: '2026-11-17T11:40:00.000Z',
+      error: 'Slack conversations.replies: ratelimited',
+    },
+    failuresInRow: 6,
+    failingSince: '2026-11-17T11:08:00.000Z',
   },
 }
 
@@ -87,6 +101,16 @@ export const SOURCE_SIGN_IN_AGAIN: ReviewSourceStatus = {
   ...SOURCE_READY,
   connection: { id: 'slack-1', status: 'sign-in-again', name: 'Slack', teamName: 'Acme' },
   lastPoll: { at: '2026-11-17T11:30:00.000Z', outcome: 'sign-in-again' },
+  health: {
+    lastReadAt: '2026-11-17T10:42:00.000Z',
+    lastFailure: {
+      at: '2026-11-17T11:30:00.000Z',
+      error: 'Slack needs a new sign-in',
+      signInAgain: true,
+    },
+    failuresInRow: 3,
+    failingSince: '2026-11-17T10:45:00.000Z',
+  },
 }
 
 /** A thread with every review setting set: two statuses skipped, a reaction, checks run unasked. */
@@ -449,3 +473,70 @@ export const REVIEW_RUN_CHOICES: ProcessParkChoice[] = [
 
 /** Round 2's drafted reply. */
 export const ROUND_TWO_REPLY = ROUND_TWO.rounds.find((r) => r.n === 2)?.reply ?? ''
+
+const THREAD_MESSAGE = 'https://acme.slack.com/archives/C07REVIEWS/p1763380000123456'
+
+const THREAD_PROJECTS = [
+  { id: 'osc-web', title: 'OSC web' },
+  { id: 'osc-api', title: 'OSC API' },
+]
+
+const THREAD_DOCUMENT = {
+  id: 'slack-thread-c07reviews-1763380000-123456',
+  projectId: 'osc-web',
+  title: 'Login fails on Safari after the cookie change',
+  permalink: THREAD_MESSAGE,
+  messageCount: 14,
+  created: true,
+}
+
+const SLACK_CONNECTED = { kind: 'connected' as const, connectionId: 'slack-1', workspace: 'Acme' }
+
+/** Each state of Bring a thread in, the same on web and on the phone. */
+export const THREAD_KNOWLEDGE_STATES = {
+  'thread-in-ready': {},
+  'thread-in-link-wrong': { link: 'https://acme.slack.com/archives/C07REVIEWS' },
+  'thread-in-saving': { state: { saving: 'knowledge' } },
+  'thread-in-saved': { state: { saved: { document: THREAD_DOCUMENT } } },
+  'thread-in-story': {
+    projectId: 'osc-api',
+    state: {
+      saved: {
+        document: { ...THREAD_DOCUMENT, projectId: 'osc-api' },
+        story: { id: 'story-41', projectId: 'osc-api', title: 'Fix the Safari login' },
+      },
+    },
+  },
+  'thread-in-updated': {
+    state: { saved: { document: { ...THREAD_DOCUMENT, created: false, messageCount: 17 } } },
+  },
+  'thread-in-sign-in': {
+    connection: { kind: 'sign-in-again', connectionId: 'slack-1', workspace: 'Acme' },
+    state: {
+      failure: {
+        status: 409,
+        message: 'This Slack connection needs you to sign in again before it can read the thread.',
+      },
+    },
+  },
+  'thread-in-failed': {
+    state: {
+      failure: { status: 502, message: 'Slack could not read the thread: thread_not_found' },
+    },
+  },
+  'thread-in-no-projects': { projects: [] },
+} satisfies Record<string, Partial<SlackThreadKnowledgeInput>>
+
+export type ThreadKnowledgeStateId = keyof typeof THREAD_KNOWLEDGE_STATES
+
+/** Bring a thread in, as one of its states draws it. */
+export function threadKnowledge(id: ThreadKnowledgeStateId): SlackThreadKnowledgeView {
+  return slackThreadKnowledgeView({
+    link: THREAD_MESSAGE,
+    projectId: undefined,
+    projects: THREAD_PROJECTS,
+    state: {},
+    connection: SLACK_CONNECTED,
+    ...THREAD_KNOWLEDGE_STATES[id],
+  })
+}

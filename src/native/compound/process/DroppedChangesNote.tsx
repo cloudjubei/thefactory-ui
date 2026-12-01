@@ -15,7 +15,8 @@ export type DroppedChangesNoteProps = { run: ProcessRun }
 export default function DroppedChangesNote({ run }: DroppedChangesNoteProps) {
   const { theme } = useNativeTheme()
   const rows = processDroppedChangeRows(run)
-  if (rows.length === 0) return null
+  const { projectId } = run
+  if (rows.length === 0 || !projectId) return null
   return (
     <View
       style={{
@@ -43,7 +44,7 @@ export default function DroppedChangesNote({ run }: DroppedChangesNoteProps) {
       </Text>
       {rows.map((row) => (
         <View key={row.key} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 6 }}>
-          <CommitChip projectId={run.projectId} sha={row.mergeSha} />
+          <CommitChip projectId={projectId} sha={row.mergeSha} />
           <Text style={{ flex: 1, fontSize: 12, color: theme.text.secondary }}>{row.text}</Text>
         </View>
       ))}

@@ -169,10 +169,19 @@ describe('groupTicketPageView', () => {
                 postedAt: HOURS_AGO(4),
               },
             },
-            { n: 2, startedAt: HOURS_AGO(1), mergedMessage: 'Merged coach-be #418' },
+            {
+              n: 2,
+              startedAt: HOURS_AGO(1),
+              mergedMessage: {
+                permalink: 'https://acme.slack.com/archives/C1/p3',
+                postedAt: HOURS_AGO(1),
+              },
+            },
           ],
           openFindings: 1,
-          runs: [{ id: 'r1', status: 'succeeded', round: 1, projectId: 'coach-be' }],
+          runs: [
+            { id: 'r1', status: 'succeeded', round: 1, scope: { kind: 'group', groupId: 'g1' } },
+          ],
         },
       }),
       TABS,
@@ -180,7 +189,12 @@ describe('groupTicketPageView', () => {
     )
     expect(page.review).toEqual({
       rounds: [
-        { n: 2, label: 'Round 2', when: 'Started 1 hour ago', merged: 'Merged coach-be #418' },
+        {
+          n: 2,
+          label: 'Round 2',
+          when: 'Started 1 hour ago',
+          merged: { label: 'Merge posted', permalink: 'https://acme.slack.com/archives/C1/p3' },
+        },
         {
           n: 1,
           label: 'Round 1',
@@ -193,7 +207,7 @@ describe('groupTicketPageView', () => {
       runs: [
         {
           id: 'r1',
-          projectId: 'coach-be',
+          scope: { kind: 'group', groupId: 'g1' },
           label: 'Round 1 run',
           status: { label: 'Done', tone: 'done' },
         },
@@ -449,8 +463,8 @@ describe('groupTicketPageView: a reply waiting on the review', () => {
           rounds: [{ n: 1, startedAt: HOURS_AGO(3) }],
           openFindings: 0,
           runs: [
-            { id: 'done', status: 'succeeded', round: 1, projectId: 'p1' },
-            { id: 'live', status: 'parked', round: 1, projectId: 'p1' },
+            { id: 'done', status: 'succeeded', round: 1, scope: { kind: 'group', groupId: 'g1' } },
+            { id: 'live', status: 'parked', round: 1, scope: { kind: 'group', groupId: 'g1' } },
           ],
         },
       }),
@@ -460,7 +474,7 @@ describe('groupTicketPageView: a reply waiting on the review', () => {
     )
     expect(page).not.toHaveProperty('reply')
     expect(page.commits).toEqual({ label: 'Rewritten since review', tone: 'warn' })
-    expect(page.liveRun).toEqual({ id: 'live', projectId: 'p1' })
+    expect(page.liveRun).toEqual({ id: 'live', scope: { kind: 'group', groupId: 'g1' } })
   })
 
   it('links a review going as a run to its run, and offers no review chat for it even when one is there', () => {
@@ -471,15 +485,15 @@ describe('groupTicketPageView: a reply waiting on the review', () => {
           rounds: [{ n: 1, startedAt: HOURS_AGO(3) }],
           openFindings: 0,
           runs: [
-            { id: 'done', status: 'succeeded', round: 1, projectId: 'p1' },
-            { id: 'live', status: 'parked', round: 1, projectId: 'p2' },
+            { id: 'done', status: 'succeeded', round: 1, scope: { kind: 'group', groupId: 'g1' } },
+            { id: 'live', status: 'parked', round: 1, scope: { kind: 'group', groupId: 'g1' } },
           ],
         },
       }),
       TABS,
       NOW,
     )
-    expect(page.reviewRun).toEqual({ id: 'live', projectId: 'p2' })
+    expect(page.reviewRun).toEqual({ id: 'live', scope: { kind: 'group', groupId: 'g1' } })
     expect(page).not.toHaveProperty('reviewChat')
   })
 
@@ -494,15 +508,20 @@ describe('groupTicketPageView: a reply waiting on the review', () => {
           ],
           openFindings: 0,
           runs: [
-            { id: 'first', status: 'succeeded', round: 1, projectId: 'p1' },
-            { id: 'second', status: 'succeeded', round: 2, projectId: 'p1' },
+            { id: 'first', status: 'succeeded', round: 1, scope: { kind: 'group', groupId: 'g1' } },
+            {
+              id: 'second',
+              status: 'succeeded',
+              round: 2,
+              scope: { kind: 'group', groupId: 'g1' },
+            },
           ],
         },
       }),
       TABS,
       NOW,
     )
-    expect(page.reviewRun).toEqual({ id: 'second', projectId: 'p1' })
+    expect(page.reviewRun).toEqual({ id: 'second', scope: { kind: 'group', groupId: 'g1' } })
     expect(page).not.toHaveProperty('reviewChat')
     expect(page).not.toHaveProperty('liveRun')
   })
@@ -517,7 +536,9 @@ describe('groupTicketPageView: a reply waiting on the review', () => {
             { n: 2, startedAt: HOURS_AGO(20) },
           ],
           openFindings: 0,
-          runs: [{ id: 'first', status: 'succeeded', round: 1, projectId: 'p1' }],
+          runs: [
+            { id: 'first', status: 'succeeded', round: 1, scope: { kind: 'group', groupId: 'g1' } },
+          ],
         },
       }),
       TABS,
@@ -553,7 +574,7 @@ describe('groupTicketPageView: the run working the ticket', () => {
   const live = (status: string, over: object = {}) =>
     ({
       id: 'live',
-      projectId: 'p1',
+      scope: { kind: 'group', groupId: 'g1' },
       title: 'Review of ZNR-1, round 1',
       status,
       ticketReview: { groupId: 'g1', ticketKey: 'ZNR-1', round: 1 },
@@ -570,7 +591,7 @@ describe('groupTicketPageView: the run working the ticket', () => {
     review: {
       rounds: [{ n: 1, startedAt: HOURS_AGO(3) }],
       openFindings: 0,
-      runs: [{ id: 'live', status: 'parked', round: 1, projectId: 'p1' }],
+      runs: [{ id: 'live', status: 'parked', round: 1, scope: { kind: 'group', groupId: 'g1' } }],
     },
   })
 
@@ -586,9 +607,9 @@ describe('groupTicketPageView: the run working the ticket', () => {
     expect(page.run).toMatchObject({
       label: 'Review run · Merge',
       live: true,
-      open: { kind: 'run', projectId: 'p1', runId: 'live' },
+      open: { kind: 'run', scope: { kind: 'group', groupId: 'g1' }, runId: 'live' },
     })
-    expect(page.liveRun).toEqual({ id: 'live', projectId: 'p1' })
+    expect(page.liveRun).toEqual({ id: 'live', scope: { kind: 'group', groupId: 'g1' } })
     expect(page.review?.runs[0]?.status).toEqual({ label: 'Running', tone: 'running' })
   })
 
@@ -637,7 +658,13 @@ describe('groupTicketPageView: the run working the ticket', () => {
           rounds: [{ n: 1, startedAt: HOURS_AGO(3) }],
           openFindings: 0,
           runs: [
-            { id: 'live', status: 'cancelled', round: 1, projectId: 'p1', closedAs: 'resolved' },
+            {
+              id: 'live',
+              status: 'cancelled',
+              round: 1,
+              scope: { kind: 'group', groupId: 'g1' },
+              closedAs: 'resolved',
+            },
           ],
         },
       }),
@@ -657,7 +684,13 @@ describe('groupTicketPageView: the run working the ticket', () => {
           rounds: [{ n: 1, startedAt: HOURS_AGO(3) }],
           openFindings: 0,
           runs: [
-            { id: 'gone', status: 'cancelled', round: 1, projectId: 'p1', closedAs: 'not-needed' },
+            {
+              id: 'gone',
+              status: 'cancelled',
+              round: 1,
+              scope: { kind: 'group', groupId: 'g1' },
+              closedAs: 'not-needed',
+            },
           ],
         },
       }),

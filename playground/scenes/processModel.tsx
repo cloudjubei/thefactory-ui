@@ -54,6 +54,7 @@ function totals(workingModels: ProcessRunModel[]): ProcessRunTotals {
 const BASE_RUN: ProcessRun = {
   id: 'run-story',
   projectId: 'p1',
+  scope: { kind: 'project' as const, projectId: 'p1' },
   title: 'Let unit tests watch their files',
   status: 'running',
   input: { runner: 'cli', cliRunner: { cli: 'claude-code', model: 'claude-opus-5-5' } },

@@ -15,6 +15,7 @@ const TITLE = 'Run through sign-up as a new user'
 export const FAKE_RUN_THROUGH_RUN = {
   id: FAKE_RUN_THROUGH_RUN_ID,
   projectId: FAKE_PROJECT_ID,
+  scope: { kind: 'project', projectId: FAKE_PROJECT_ID },
   title: TITLE,
   status: 'parked',
   park: { reason: 'gate', stepId: 'sign-off', message: 'Sign off.', parkedAt: 22 },

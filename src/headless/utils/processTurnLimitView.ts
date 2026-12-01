@@ -13,6 +13,8 @@ import {
 import type {
   ProcessManagerMoreTries,
   ProcessParkChoice,
+  ProcessRetryMode,
+  ProcessRetryOffer,
   ProcessRun,
   ProcessTurnLimit,
 } from 'thefactory-tools/types'
@@ -107,6 +109,19 @@ export function processRetryPickStart(
         }
       : {}),
   }
+}
+
+/**
+ * How the retried agent starts as the card shows it — what answering would
+ * send: the person's pick, else the offer's default, and a clean agent when
+ * the agent cannot carry on.
+ */
+export function processRetryModeShown(
+  offer: ProcessRetryOffer,
+  pick: Pick<ProcessRetryPick, 'retryMode'>,
+): ProcessRetryMode {
+  if (!offer.canContinue) return 'fresh'
+  return pick.retryMode ?? offer.defaultMode
 }
 
 /**

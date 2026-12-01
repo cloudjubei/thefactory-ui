@@ -495,6 +495,31 @@ describe('processVariantReport', () => {
     expect(view.proof).toEqual({ count: 2, total: 2 })
   })
 
+  it('offers the pages to try under the variant that filed them, and the rest apart, none counted as proof', () => {
+    const page = (id: string) =>
+      ref(id, {
+        kind: 'try-it',
+        mediaType: 'text/html',
+        label: id,
+      })
+    const view = processVariantReport(
+      run(),
+      [
+        group('root', undefined, 'parked', [page('r50')]),
+        group('c1', 'variants:a', 'succeeded', [ref('r1'), page('r51'), page('r52')]),
+        group('c2', 'variants:b', 'succeeded', [ref('r2')]),
+        group('gone', 'final-review', 'failed', [page('r53')], { replaced: true }),
+      ],
+      0,
+    )
+    expect(view.sections.map((one) => one.tryIt?.pages.map((p) => p.id))).toEqual([
+      ['r52', 'r51'],
+      undefined,
+    ])
+    expect(view.tryIt?.pages.map((p) => p.id)).toEqual(['r50'])
+    expect(view.proof).toEqual({ count: 2, total: 2 })
+  })
+
   it('says what was asked and what was proven on its tiles', () => {
     const view = processVariantReport(run(), groups, 0)
     expect(view.tiles.map((t) => [t.label, t.value, t.sub])).toEqual([

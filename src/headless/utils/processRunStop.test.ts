@@ -10,6 +10,7 @@ import { processRunManagerLine } from './processRunStop'
 const run = (over: Partial<ProcessRun> = {}, park?: Partial<ProcessPark> | null): ProcessRun => ({
   id: 'r',
   projectId: 'p',
+  scope: { kind: 'project' as const, projectId: 'p' },
   title: 'Watch files',
   status: park === null ? 'running' : 'parked',
   loopCounts: {},

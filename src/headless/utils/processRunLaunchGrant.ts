@@ -1,9 +1,18 @@
+import type { WorkScope } from 'thefactory-tools/types'
+
 import type { PendingToolGrant, PendingToolGrantDecision } from './chatTypes'
 import { START_PROCESS_RUN_TOOL_NAME } from './pendingToolGrantsConstants'
 import { PROCESS_LAUNCH_COPY } from './processLaunchFormConstants'
+import type { ProcessLaunchInputValues } from './processLaunchFormTypes'
+import {
+  PROCESS_RUN_START_BODY_KEYS,
+  PROCESS_RUN_START_CHECKOUT_KEYS,
+  PROCESS_RUN_START_GROUP_KEYS,
+} from './processRunLaunchGrantConstants'
 import type {
   ProcessRunGrantSummary,
   ProcessRunLaunchGrantInput,
+  ProcessRunPreviewBody,
   ProcessRunStartBody,
 } from './processRunLaunchGrantTypes'
 import { runProposalArgs } from './runProposalView'
@@ -70,37 +79,54 @@ export function processRunLaunchGrant(input: ProcessRunLaunchGrantInput): Pendin
   }
 }
 
-const START_BODY_KEYS: readonly string[] = [
-  'inputValues',
-  'title',
-  'note',
-  'baseBranch',
-  'runner',
-  'cliTool',
-  'cliModel',
-  'cliCredentialId',
-  'llmConfigId',
-  'effort',
-  'turnLimit',
-  'spendCapUsd',
-  'stepSpendCapUsd',
-  'wallClockMs',
-  'maxIterations',
-  'questionCap',
-  'checkTimeoutMs',
-  'fakeDataInProduct',
-]
-
-/** What `POST /process-runs` takes of a card's decision: nothing it would refuse. Pure. */
+/**
+ * What `POST /process-runs` takes of a card's decision where the run starts:
+ * nothing it would refuse — for a group nothing of a checkout, for a project
+ * no group story. Pure.
+ */
 export function processRunStartBody(
-  projectId: string,
+  scope: WorkScope,
   processId: string,
   metadata: Readonly<Record<string, unknown>>,
 ): ProcessRunStartBody {
-  const picked = START_BODY_KEYS.flatMap((key) =>
-    metadata[key] !== undefined ? [[key, metadata[key]] as const] : [],
+  const refused =
+    scope.kind === 'group' ? PROCESS_RUN_START_CHECKOUT_KEYS : PROCESS_RUN_START_GROUP_KEYS
+  const picked = PROCESS_RUN_START_BODY_KEYS.flatMap((key) =>
+    metadata[key] !== undefined && !refused.includes(key) ? [[key, metadata[key]] as const] : [],
   )
-  return { projectId, processId, ...Object.fromEntries(picked) }
+  return { scope, processId, ...Object.fromEntries(picked) }
+}
+
+/**
+ * Where a launch starts from the ids at hand — a chat's, or a screen's route:
+ * the project when one is named, as the backend carries a chat's
+ * `startProcessRun` out in its project, else the group. Pure.
+ */
+export function processLaunchScopeOf(at: {
+  projectId?: string | undefined
+  groupId?: string | undefined
+}): WorkScope | undefined {
+  if (at.projectId) return { kind: 'project', projectId: at.projectId }
+  if (at.groupId) return { kind: 'group', groupId: at.groupId }
+  return undefined
+}
+
+/**
+ * What `POST /process-runs/preview` reads a form from where the run would
+ * start — for a group, with the group story its legs would run. Pure.
+ */
+export function processRunPreviewBody(
+  scope: WorkScope,
+  processId: string,
+  inputValues: ProcessLaunchInputValues,
+  groupStoryId?: string,
+): ProcessRunPreviewBody {
+  return {
+    scope,
+    processId,
+    inputValues,
+    ...(scope.kind === 'group' && groupStoryId ? { groupStoryId } : {}),
+  }
 }
 
 /** The card a process launch shows: what it starts, and its verb. Pure. */

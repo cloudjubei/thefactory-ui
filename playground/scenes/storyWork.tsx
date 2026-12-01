@@ -141,6 +141,7 @@ function storyRun(over: Partial<ProcessRun> = {}): ProcessRun {
   return {
     id: '53fe8274-536b-41e1-8803-f51f94a79d70',
     projectId: 'wargames',
+    scope: { kind: 'project' as const, projectId: 'wargames' },
     storyId: STORY_ID,
     title: 'Phase 6b — hot-seat play',
     input: { runner: 'cli' },
@@ -187,6 +188,7 @@ function storyRun(over: Partial<ProcessRun> = {}): ProcessRun {
 const DESIGN_RUN: ProcessRun = {
   id: 'a7c2e914-0b3d-4f5e-9d68-2c1b7e4f0a93',
   projectId: 'wargames',
+  scope: { kind: 'project' as const, projectId: 'wargames' },
   storyId: STORY_ID,
   parentRunId: '53fe8274-536b-41e1-8803-f51f94a79d70',
   title: 'Hot-seat handover screen',

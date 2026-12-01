@@ -1,3 +1,5 @@
+import { PROCESS_RUN_ENDED_ACTION_COPY } from 'thefactory-tools/constants'
+
 import { PROCESS_RUN_WORDS } from './processViewConstants'
 
 /** Heads the three choices Approve reveals. */
@@ -34,6 +36,12 @@ export const PROCESS_INTEGRATION_CONFLICT = {
 export const PROCESS_INTEGRATION_CANCEL = 'Cancel'
 
 export const PROCESS_INTEGRATION_RETRY = 'Try again'
+
+/** Offered when someone else pushed to the published branch: their commits brought in first. */
+export const PROCESS_INTEGRATION_BRING_IN = PROCESS_RUN_ENDED_ACTION_COPY['bring-in-pushed']
+
+/** Why bringing in what someone else pushed did not go on. */
+export const PROCESS_INTEGRATION_BRING_IN_FAILED = 'Their commits could not be brought in.'
 
 /** Heads the choices a retry offers. */
 export const PROCESS_INTEGRATION_RETRY_HEAD = 'Try again — how should the work come in?'

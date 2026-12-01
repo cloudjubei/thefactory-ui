@@ -220,6 +220,22 @@ describe('answerFakeRequest', () => {
       error: expect.stringContaining('Name the item.'),
     })
   })
+
+  it('refuses as the real backend does, with its status and its words alone', () => {
+    const routes: FakeRoute[] = [
+      {
+        method: 'PUT',
+        path: '/api/v1/recipe',
+        answer: ({ refuse }) => refuse(409, 'Already deploying.'),
+      },
+    ]
+    expect(
+      answerFakeRequest(request({ method: 'PUT', pathname: '/api/v1/recipe' }), {
+        routes,
+        token: TOKEN,
+      }),
+    ).toEqual({ status: 409, body: { error: 'Already deploying.' } })
+  })
 })
 
 describe('readFakeBackendOptions', () => {

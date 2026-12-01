@@ -1,3 +1,4 @@
+import { evidenceHomeOf } from '../../../headless/utils/evidenceHome'
 import { useEffect, useState, type ReactNode } from 'react'
 
 import {
@@ -76,7 +77,7 @@ type DecisionStep = 'idle' | 'note' | 'integration'
  */
 export default function RunReportReview(props: RunReportReviewProps) {
   const { run, now, steps, details, onOpenSteps, onReportText } = props
-  const evidence = useProcessRunEvidence(run.projectId, run.id)
+  const evidence = useProcessRunEvidence(run)
   const view = processVariantReport(run, evidence.groups, now)
   const runThrough = runThroughReportOfRun(evidence.groups)
   const reportText = view.reportTile?.text
@@ -94,7 +95,7 @@ export default function RunReportReview(props: RunReportReviewProps) {
     <div className="flex flex-col gap-3">
       <ProcessVariantReport
         view={view}
-        projectId={run.projectId}
+        projectId={evidenceHomeOf(run)}
         top={top}
         {...(steps ? { steps } : {})}
         {...(onOpenSteps ? { onOpenSteps } : {})}

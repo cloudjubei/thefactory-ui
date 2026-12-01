@@ -1,3 +1,4 @@
+import type { WorkScope } from 'thefactory-tools/types'
 import type { UseSupervisor } from '../../../headless/hooks/useSupervisor'
 import { SUPERVISOR_PANEL_COPY } from '../../../headless/utils/supervisorPanelConstants'
 import type {
@@ -11,7 +12,7 @@ import { Switch } from '../../primitives/Switch'
 export type SupervisorPanelProps = {
   supervisor: Pick<UseSupervisor, 'view' | 'loading' | 'error' | 'setEnabled'>
   /** Open a run's page. */
-  onOpenRun?: (runId: string, projectId: string) => void
+  onOpenRun?: (runId: string, scope: WorkScope) => void
   /** Open the supervisor's chat. */
   onOpenChat?: () => void
   /** Answer a handed-over stop with one of its ready answers; without it the answers only show. */
@@ -32,14 +33,14 @@ function AskCard({
 }) {
   return (
     <div
-      onClick={() => onOpenRun?.(ask.runId, ask.projectId)}
+      onClick={() => onOpenRun?.(ask.runId, ask.scope)}
       className={`flex flex-col gap-2 rounded-xl border bg-(--surface-raised) px-3.5 py-3 ${onOpenRun ? 'cursor-pointer hover:bg-(--surface-hover)' : ''}`}
       style={{ borderColor: 'var(--status-on_hold-soft-border)' }}
     >
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-[14px] font-semibold text-(--text-primary)">{ask.title}</span>
         <span className="text-[12px] text-(--text-secondary)">
-          {ask.projectId} · {ask.where}
+          {ask.scopeLabel} · {ask.where}
         </span>
       </div>
       <div className="text-[13px] text-(--text-primary)">{ask.question}</div>
@@ -165,7 +166,7 @@ export default function SupervisorPanel({
                   key={action.id}
                   onClick={() =>
                     action.runId && action.projectId
-                      ? onOpenRun?.(action.runId, action.projectId)
+                      ? onOpenRun?.(action.runId, { kind: 'project', projectId: action.projectId })
                       : undefined
                   }
                   className={action.runId && onOpenRun ? 'cursor-pointer' : ''}

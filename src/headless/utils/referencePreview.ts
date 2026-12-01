@@ -1,3 +1,4 @@
+import { processRunLink } from './resourceNav'
 import { isProcessParkWaitingElsewhere, processRunWaitingLine } from './processRunWait'
 import { PROCESS_RUN_WORDS } from './processViewConstants'
 import type { ProcessRun, ReferenceDescription, ResourceLink } from 'thefactory-tools/types'
@@ -121,7 +122,7 @@ export function runReferencePreview(
   const time = [processRunWorkLabel(run, options.now), processRunSpend(run)?.label]
     .filter((part): part is string => !!part)
     .join(' · ')
-  const link: ResourceLink = { kind: 'run', projectId: run.projectId, runId: run.id }
+  const link: ResourceLink = processRunLink(run.scope, run.id)
   const parked = run.status === 'parked' && run.park
   const open =
     !parked || isHeldForGroupSignOff(run) || isProcessParkWaitingElsewhere(run.park)

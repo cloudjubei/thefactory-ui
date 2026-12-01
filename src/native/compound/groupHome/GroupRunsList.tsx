@@ -1,3 +1,4 @@
+import type { WorkScope } from 'thefactory-tools/types'
 import { Pressable, Text, View } from 'react-native'
 import { GROUP_STATUS_COPY, type GroupRunRow, type GroupSharedRunRow } from '../../../headless'
 import { nativeRadii, nativeSpace } from '../../../tokens/native'
@@ -12,7 +13,7 @@ export interface GroupRunsListProps {
   nameOf: (projectId: string) => string
   onSelect?: (groupRunId: string) => void
   /** A shared run was selected: it opens as its home project's run. */
-  onSelectRun?: (runId: string, projectId: string) => void
+  onSelectRun?: (runId: string, scope: WorkScope) => void
 }
 
 /** What runs for the group as a whole, once each. Native peer of web's `GroupRunsList`. */
@@ -63,7 +64,7 @@ export default function GroupRunsList({
           key={run.id}
           accessibilityRole="button"
           accessibilityLabel={`${run.title} · ${run.line}`}
-          onPress={() => onSelectRun?.(run.id, run.projectId)}
+          onPress={() => onSelectRun?.(run.id, run.scope)}
           style={({ pressed }) => ({
             gap: nativeSpace[2],
             padding: nativeSpace[4],

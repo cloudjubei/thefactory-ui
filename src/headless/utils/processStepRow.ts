@@ -48,7 +48,7 @@ function previewKind(
     case 'report':
       return 'report'
     case 'process':
-      return state.latest?.childRunId ? 'stages' : 'none'
+      return state.latest?.legsGroupRunId ? 'legs' : state.latest?.childRunId ? 'stages' : 'none'
     case 'check':
       return 'checks'
     case 'gate':

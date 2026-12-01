@@ -1,6 +1,7 @@
 import {
   MCP_SERVER_AUTH_LABELS,
   MCP_SERVER_AUTH_ORDER,
+  MCP_SERVER_CLIENT_TEXT,
   MCP_SERVER_FIELD_LABELS,
   MCP_SERVER_URL_PLACEHOLDER,
 } from './mcpServersConstants'
@@ -266,6 +267,30 @@ export const CREDENTIAL_CAPTURE_FIELDS: Record<
       placeholder: 'Token',
       type: 'secret',
       shownWhen: { field: 'authType', in: ['bearer'] },
+    },
+    {
+      name: 'clientId',
+      label: `${MCP_SERVER_CLIENT_TEXT.clientId} (optional)`,
+      placeholder: 'Only for a client you registered',
+      type: 'text',
+      optional: true,
+      shownWhen: { field: 'authType', in: ['oauth'] },
+    },
+    {
+      name: 'clientSecret',
+      label: MCP_SERVER_CLIENT_TEXT.clientSecret,
+      placeholder: 'Client secret',
+      type: 'secret',
+      optional: true,
+      shownWhen: { field: 'authType', in: ['oauth'] },
+    },
+    {
+      name: 'redirectUrl',
+      label: MCP_SERVER_CLIENT_TEXT.redirectUrl,
+      placeholder: MCP_SERVER_CLIENT_TEXT.redirectPlaceholder,
+      type: 'text',
+      optional: true,
+      shownWhen: { field: 'authType', in: ['oauth'] },
     },
   ],
 }

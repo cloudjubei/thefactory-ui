@@ -101,6 +101,22 @@ export function useLaunchSuggestion(input: LaunchSuggestionInput): LaunchSuggest
   return { suggestion, answeredBy, busy, error, ask, dismiss }
 }
 
+/** The agent work started from a page runs on: the person's active one, as a launch carries it. */
+export function useWorkLaunchAgent(): {
+  chatRunner: 'api' | 'cli'
+  chatAgent: Record<string, unknown>
+} {
+  const { activeRunnerKind, activeAgentRunCliModel, activeAgentRunApiEffort } = useLLMConfigs()
+  return {
+    chatRunner: activeRunnerKind,
+    chatAgent: workLaunchChatAgent(
+      activeRunnerKind,
+      activeAgentRunCliModel,
+      activeAgentRunApiEffort,
+    ),
+  }
+}
+
 /** How a project starts work: the way it last went there, and the agent the person's chats run on. */
 export function useProjectWorkLaunch(projectId: string | undefined): {
   defaultMode: WorkLaunchMode
@@ -109,17 +125,12 @@ export function useProjectWorkLaunch(projectId: string | undefined): {
   chatAgent: Record<string, unknown>
 } {
   const { projects } = useProjects()
-  const { activeRunnerKind, activeAgentRunCliModel, activeAgentRunApiEffort } = useLLMConfigs()
+  const agent = useWorkLaunchAgent()
   const project = projectId ? projects.find((p) => p.id === projectId) : undefined
   return {
     defaultMode: projectWorkLaunchMode(
       project?.metadata as { workLaunchMode?: unknown } | undefined,
     ),
-    chatRunner: activeRunnerKind,
-    chatAgent: workLaunchChatAgent(
-      activeRunnerKind,
-      activeAgentRunCliModel,
-      activeAgentRunApiEffort,
-    ),
+    ...agent,
   }
 }

@@ -1,4 +1,5 @@
 import type {
+  McpServerClientInput,
   McpServerEdit,
   McpServerInput,
   McpServerOwner,
@@ -72,6 +73,33 @@ export async function setMcpServerToken(
     headers: JSON_HEADERS,
     throwOnError: true,
   })
+}
+
+/** Set the client the person registered with the server; a secret left out keeps the stored one while the id stays. */
+export async function setMcpServerClient(
+  owner: McpServerOwner,
+  serverId: string,
+  input: McpServerClientInput,
+): Promise<McpServerRow> {
+  const { data } = await client.put({
+    url: `${serverBase(owner, serverId)}/client`,
+    body: input,
+    headers: JSON_HEADERS,
+    throwOnError: true,
+  })
+  return data as McpServerRow
+}
+
+/** Go back to registering a client at sign-in: the client, its secret and its tokens go. */
+export async function clearMcpServerClient(
+  owner: McpServerOwner,
+  serverId: string,
+): Promise<McpServerRow> {
+  const { data } = await client.delete({
+    url: `${serverBase(owner, serverId)}/client`,
+    throwOnError: true,
+  })
+  return data as McpServerRow
 }
 
 /** Open a server's sign-in inside the app, or the one already open; answers the session the app shows. */

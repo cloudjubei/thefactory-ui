@@ -13,9 +13,12 @@ import {
   MCP_SERVERS_HEADING,
   MCP_SERVERS_LOADING,
   MCP_SERVERS_NONE_YET,
+  mcpServerClientToSend,
   mcpServerDraftProblem,
   mcpServerInputOf,
   type McpServerAuthType,
+  type McpServerClientDraft,
+  type McpServerClientInput,
   type McpServerDraft,
   type McpServerInput,
   type McpServerRow,
@@ -31,6 +34,7 @@ import { Input } from '../../primitives/Input'
 import { ConfirmDialog, Modal } from '../../primitives/Modal'
 import SegmentedControl from '../../primitives/SegmentedControl'
 import Surface from '../../primitives/Surface'
+import { McpServerClientFields, McpServerClientFold } from './McpServerClient'
 import McpServerDetails, { McpServerStatusChip, type McpServerActions } from './McpServerDetails'
 
 export interface McpServerSettingsPanelProps {
@@ -43,8 +47,8 @@ export interface McpServerSettingsPanelProps {
   /** Why the last read or change failed. */
   error: string | null
   busy: boolean
-  /** Add a server; resolves its row when it was kept. */
-  onAdd: (input: McpServerInput) => Promise<McpServerRow | undefined>
+  /** Add a server, with the client the person registered when given; resolves its row when it was kept. */
+  onAdd: (input: McpServerInput, client?: McpServerClientInput) => Promise<McpServerRow | undefined>
   /** Remove a server; resolves `true` when it is gone. */
   onRemove: (serverId: string) => Promise<boolean>
   onSetToken: (serverId: string, token: string) => Promise<boolean>
@@ -53,12 +57,20 @@ export interface McpServerSettingsPanelProps {
   onTest: (serverId: string) => void | Promise<void>
   /** Turn "This server only reads" on or off. */
   onSetOnlyReads: (serverId: string, onlyReads: boolean) => void | Promise<unknown>
+  onSetClient: McpServerActions['onSetClient']
+  onClearClient: McpServerActions['onClearClient']
   /** How the servers are laid out. */
   layout?: McpServersLayout
   /** A server to show opened first. */
   initialOpenId?: string
   /** Start on the add form, with this in it. */
   initialDraft?: McpServerDraft
+  /** Start the add form with its client fields open, with this in them. */
+  initialClientDraft?: McpServerClientDraft
+  /** Start the opened server on its client form. */
+  initialEditingClient?: boolean
+  /** Start the opened server on Forget's confirm. */
+  initialForgettingClient?: boolean
   /** Start on the confirm to remove this server. */
   initialRemovingId?: string
 }
@@ -86,11 +98,17 @@ function AddServerForm({
   problem,
   error,
   onChange,
+  client,
+  clientProblem,
+  onClientChange,
 }: {
   draft: McpServerDraft
   problem: string | undefined
   error: string | null
   onChange: (next: McpServerDraft) => void
+  client: McpServerClientDraft | undefined
+  clientProblem: string | undefined
+  onClientChange: (next: McpServerClientDraft | undefined) => void
 }) {
   return (
     <div className="flex flex-col gap-3">
@@ -123,6 +141,22 @@ function AddServerForm({
         />
         <span className="text-xs opacity-60">{MCP_SERVER_AUTH_HINTS[draft.authType]}</span>
       </div>
+      {draft.authType === 'oauth' ? (
+        <McpServerClientFold
+          open={client !== undefined}
+          onToggle={() =>
+            onClientChange(client ? undefined : { clientId: '', clientSecret: '', redirectUrl: '' })
+          }
+        >
+          {client ? (
+            <McpServerClientFields
+              draft={client}
+              {...(clientProblem ? { problem: clientProblem } : {})}
+              onChange={onClientChange}
+            />
+          ) : null}
+        </McpServerClientFold>
+      ) : null}
     </div>
   )
 }
@@ -145,15 +179,25 @@ export default function McpServerSettingsPanel({
   onSignIn,
   onTest,
   onSetOnlyReads,
+  onSetClient,
+  onClearClient,
   layout = MCP_SERVERS_DEFAULT_LAYOUT,
   initialOpenId,
   initialDraft,
+  initialClientDraft,
+  initialEditingClient = false,
+  initialForgettingClient = false,
   initialRemovingId,
 }: McpServerSettingsPanelProps) {
   const [draft, setDraft] = useState<McpServerDraft | undefined>(initialDraft)
+  const [clientDraft, setClientDraft] = useState<McpServerClientDraft | undefined>(
+    initialClientDraft,
+  )
+  const client = mcpServerClientToSend(draft?.authType === 'oauth' ? clientDraft : undefined)
   const [openId, setOpenId] = useState<string | undefined>(initialOpenId)
   const [removingId, setRemovingId] = useState<string | undefined>(initialRemovingId)
   const problem = draft ? mcpServerDraftProblem(draft, ownRows) : undefined
+  const blocked = problem !== undefined || client.problem !== undefined
   const opened = views?.find((view) => view.id === openId)
   const removing = views?.find((view) => view.id === removingId)
 
@@ -163,14 +207,17 @@ export default function McpServerSettingsPanel({
     onSetToken,
     onTest,
     onSetOnlyReads,
+    onSetClient,
+    onClearClient,
     onRemove: setRemovingId,
   }
 
   const saveDraft = async () => {
-    if (!draft || problem) return
-    const added = await onAdd(mcpServerInputOf(draft))
+    if (!draft || blocked) return
+    const added = await onAdd(mcpServerInputOf(draft), client.input)
     if (!added) return
     setDraft(undefined)
+    setClientDraft(undefined)
     setOpenId(added.id)
   }
 
@@ -185,7 +232,10 @@ export default function McpServerSettingsPanel({
           variant="secondary"
           size="sm"
           className="shrink-0"
-          onClick={() => setDraft(MCP_SERVER_EMPTY_DRAFT)}
+          onClick={() => {
+            setDraft(MCP_SERVER_EMPTY_DRAFT)
+            setClientDraft(undefined)
+          }}
         >
           {MCP_SERVER_ACTIONS.add}
         </Button>
@@ -252,7 +302,13 @@ export default function McpServerSettingsPanel({
         >
           <div className="flex flex-col gap-3">
             {error ? <Alert>{error}</Alert> : null}
-            <McpServerDetails view={opened} showUrl {...actions} />
+            <McpServerDetails
+              view={opened}
+              showUrl
+              editingClient={initialEditingClient}
+              forgettingClient={initialForgettingClient}
+              {...actions}
+            />
           </div>
         </Modal>
       ) : null}
@@ -267,17 +323,21 @@ export default function McpServerSettingsPanel({
               <Button variant="ghost" onClick={() => setDraft(undefined)}>
                 {MCP_SERVER_ACTIONS.cancel}
               </Button>
-              <Button
-                onClick={() => void saveDraft()}
-                loading={busy}
-                disabled={problem !== undefined || busy}
-              >
+              <Button onClick={() => void saveDraft()} loading={busy} disabled={blocked || busy}>
                 {MCP_SERVER_ACTIONS.add}
               </Button>
             </div>
           }
         >
-          <AddServerForm draft={draft} problem={problem} error={error} onChange={setDraft} />
+          <AddServerForm
+            draft={draft}
+            problem={problem}
+            error={error}
+            onChange={setDraft}
+            client={clientDraft}
+            clientProblem={client.problem}
+            onClientChange={setClientDraft}
+          />
         </Modal>
       ) : null}
 

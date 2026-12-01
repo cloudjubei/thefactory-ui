@@ -144,12 +144,15 @@ function VariantPage({ state }: { state: FakeVariantRunState }) {
   )
 }
 
-const REPOS = processLaunchRepos(FAKE_PROJECT_ID, {
-  parts: [
-    { role: 'backend', serve: ['serve'] },
-    { role: 'web', serve: ['serve'] },
-  ],
-})
+const REPOS = processLaunchRepos(
+  { kind: 'project', projectId: FAKE_PROJECT_ID },
+  {
+    parts: [
+      { role: 'backend', serve: ['serve'] },
+      { role: 'web', serve: ['serve'] },
+    ],
+  },
+)
 const NOTES = FAKE_VARIANT_NOTES
 
 function Form({ filled, bad }: { filled: boolean; bad: boolean }) {
@@ -229,7 +232,7 @@ function Card() {
             onLaunch: async () => {},
             onCancel: noop,
           })}
-          projectId={FAKE_PROJECT_ID}
+          scope={{ kind: 'project', projectId: FAKE_PROJECT_ID }}
           launchKey="native-card"
           onDecideLater={noop}
         />

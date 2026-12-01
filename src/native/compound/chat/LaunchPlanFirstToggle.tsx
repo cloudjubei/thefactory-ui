@@ -9,6 +9,8 @@ export type LaunchPlanFirstToggleProps = {
   value: boolean
   onChange: (value: boolean) => void
   busy?: boolean
+  /** Where the toggle started: off for a story that is already ready. */
+  defaultOn?: boolean
 }
 
 /** Native peer of the web `LaunchPlanFirstToggle`. */
@@ -16,6 +18,7 @@ export default function LaunchPlanFirstToggle({
   value,
   onChange,
   busy = false,
+  defaultOn = true,
 }: LaunchPlanFirstToggleProps) {
   const { theme } = useNativeTheme()
   return (
@@ -27,7 +30,7 @@ export default function LaunchPlanFirstToggle({
         label={LAUNCH_PLANNING_COPY.title}
       />
       <Text style={{ fontSize: 11.5, color: theme.text.secondary }}>
-        {launchPlanningLine(value)}
+        {launchPlanningLine(value, defaultOn)}
       </Text>
     </View>
   )

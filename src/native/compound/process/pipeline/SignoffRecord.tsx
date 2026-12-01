@@ -1,3 +1,4 @@
+import { evidenceHomeOf } from '../../../../headless/utils/evidenceHome'
 import { Text, View } from 'react-native'
 import type { ProcessStepState } from 'thefactory-tools/types'
 
@@ -157,7 +158,7 @@ export default function SignoffRecord({ run, state, onOpen }: SignoffRecordProps
         <View style={{ gap: 6 }}>
           <Text style={caption}>{PROCESS_SIGNOFF_RECORD_TEXT.review}</Text>
           <StorySignoffReview
-            projectId={run.projectId}
+            projectId={evidenceHomeOf(run)}
             storyId={run.storyId}
             storyRunId={run.id}
             droppedAccepted={processDroppedChangeRows(run)}

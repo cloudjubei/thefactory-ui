@@ -44,6 +44,7 @@ export function sendToDeveloperRun(over: Partial<ProcessRun> = {}): ProcessRun {
   return {
     id: '6f17e130-4b2d-4c8e-9a71-3d5f0e2b8c64',
     projectId: 'covision-android',
+    scope: { kind: 'project' as const, projectId: 'covision-android' },
     title: 'Live occupancy on the dashboard',
     featureId: 'a41c7e09-5d3b-4f2a-8e6c-1b9d0f7a2e53',
     input: { runner: 'cli' },

@@ -3,7 +3,12 @@ import type { ProcessGroupRun, ProcessRun } from 'thefactory-tools/types'
 import { getChatContextKey } from 'thefactory-tools/utils'
 import { reviewChatContext } from './colleagueReviewStart'
 import type { ReviewMergeJob } from './colleagueReviewMergeTypes'
-import { ticketRunIndex, ticketRunMergeKeys, ticketRunState } from './ticketRunState'
+import {
+  ticketRunIndex,
+  ticketRunMergeKeys,
+  ticketRunOpenWords,
+  ticketRunState,
+} from './ticketRunState'
 
 const GROUP = 'g1'
 const NOW = 1_000_000
@@ -19,7 +24,7 @@ const STEPS = [
 const run = (over: Partial<ProcessRun> = {}): ProcessRun =>
   ({
     id: 'r1',
-    projectId: 'osc-be',
+    scope: { kind: 'group', groupId: GROUP },
     title: 'Review of ZNR-756, round 2',
     status: 'running',
     chatContextId: getChatContextKey(reviewChatContext(GROUP, 'ZNR-756')),
@@ -149,7 +154,7 @@ describe('ticketRunState', () => {
       tone: 'review',
       asks: true,
       live: false,
-      open: { kind: 'run', projectId: 'osc-be', runId: 'r1' },
+      open: { kind: 'run', scope: { kind: 'group', groupId: GROUP }, runId: 'r1' },
     })
   })
 
@@ -242,7 +247,11 @@ describe('ticketRunState', () => {
       run({ id: 'older', ...parkedAt('approval') }),
     ])
     expect(state).toMatchObject({ state: 'Waiting for you: Your approval' })
-    expect(state?.open).toEqual({ kind: 'run', projectId: 'osc-be', runId: 'older' })
+    expect(state?.open).toEqual({
+      kind: 'run',
+      scope: { kind: 'group', groupId: GROUP },
+      runId: 'older',
+    })
   })
 
   it('says a group story’s group run, which opens on the group run', () => {
@@ -296,6 +305,7 @@ describe('ticketRunState', () => {
     const own = run({
       id: 'own',
       projectId: 'osc-ui',
+      scope: { kind: 'project', projectId: 'osc-ui' },
       storyId: 's-ui',
       ticketReview: undefined,
       chatContextId: undefined,
@@ -305,7 +315,7 @@ describe('ticketRunState', () => {
     expect(stateOf([own], WORKED)).toMatchObject({
       kind: 'story',
       label: 'Story run · Merge',
-      open: { kind: 'run', projectId: 'osc-ui', runId: 'own' },
+      open: { kind: 'run', scope: { kind: 'project', projectId: 'osc-ui' }, runId: 'own' },
     })
   })
 
@@ -325,6 +335,7 @@ describe('ticketRunState', () => {
     const ownWorking = run({
       id: 'own',
       projectId: 'osc-ui',
+      scope: { kind: 'project', projectId: 'osc-ui' },
       storyId: 's-ui',
       ticketReview: undefined,
       chatContextId: undefined,
@@ -402,5 +413,29 @@ describe('ticketRunMergeKeys', () => {
       [],
     )
     expect(ticketRunMergeKeys(index)).toEqual(['ZNR-756'])
+  })
+})
+
+describe('ticketRunOpenWords', () => {
+  it('says opening a run for a run or a group run, and the chat for a review chat', () => {
+    expect(
+      ticketRunOpenWords(
+        { kind: 'run', scope: { kind: 'group', groupId: GROUP }, runId: 'r' },
+        'Review run · Merge',
+      ),
+    ).toEqual({
+      label: 'Open run',
+      hint: 'Open the run — Review run · Merge',
+    })
+    expect(
+      ticketRunOpenWords({ kind: 'group-run', groupRunId: 'gr', groupStoryId: 'gs' }, 'Group run')
+        .label,
+    ).toBe('Open run')
+    expect(
+      ticketRunOpenWords({ kind: 'review-chat', ticketKey: 'A-1' }, 'Review · Round 1'),
+    ).toEqual({
+      label: 'Open chat',
+      hint: 'Open the review chat — Review · Round 1',
+    })
   })
 })

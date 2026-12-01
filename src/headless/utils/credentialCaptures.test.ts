@@ -777,6 +777,9 @@ describe('a server card', () => {
       authType: 'oauth',
       token: '',
       scope: 'project',
+      clientId: '',
+      clientSecret: '',
+      redirectUrl: '',
     })
   })
 
@@ -819,6 +822,59 @@ describe('a server card', () => {
     const errors = captureFormErrors(card(), { ...emptyCaptureForm(card()), ...change })
     expect(Object.keys(errors)).toEqual([field])
     expect(errors[field]).not.toContain('me:pw')
+  })
+
+  it('offers a client the person registered only for a browser sign-in, its secret masked', () => {
+    const form = emptyCaptureForm(card())
+    expect(names(card(), form)).toEqual(
+      expect.arrayContaining(['clientId', 'clientSecret', 'redirectUrl']),
+    )
+    expect(names(card(), { ...form, authType: 'bearer' })).not.toContain('clientId')
+    expect(names(card(), { ...form, authType: 'none' })).not.toContain('redirectUrl')
+    expect(isCaptureSecretField(card(), 'clientSecret')).toBe(true)
+    expect(isCaptureSecretField(card(), 'clientId')).toBe(false)
+  })
+
+  it('needs no client: it is optional', () => {
+    expect(isCaptureFormValid(card(), emptyCaptureForm(card()))).toBe(true)
+  })
+
+  it('holds back a return address that is not a web address, on its field', () => {
+    const errors = captureFormErrors(card(), {
+      ...emptyCaptureForm(card()),
+      clientId: 'abc',
+      redirectUrl: 'myapp://callback',
+    })
+    expect(errors).toEqual({ redirectUrl: 'Use a return address starting https:// or http://' })
+  })
+
+  it('ignores a return address left over once the sign-in is no longer a browser one', () => {
+    const form = { ...emptyCaptureForm(card()), redirectUrl: 'myapp://callback' }
+    expect(captureFormErrors(card(), { ...form, authType: 'bearer', token: SECRET })).toEqual({})
+    expect(captureFormErrors(card(), { ...form, authType: 'none' })).toEqual({})
+  })
+
+  it('sends the client with a browser sign-in, never with a token one', () => {
+    const client = {
+      clientId: 'abc',
+      clientSecret: 'client-secret-only-the-store-sees',
+      redirectUrl: 'https://example.com/back',
+    }
+    expect(captureSubmitBody(card(), { ...emptyCaptureForm(card()), ...client })).toEqual({
+      kind: 'mcp-server',
+      name: 'Linear',
+      url: 'https://mcp.linear.app/mcp',
+      authType: 'oauth',
+      ...client,
+    })
+    const bearer = captureSubmitBody(card(), {
+      ...emptyCaptureForm(card()),
+      ...client,
+      authType: 'bearer',
+      token: SECRET,
+    })
+    expect(JSON.stringify(bearer)).not.toContain('client-secret-only-the-store-sees')
+    expect(bearer).not.toHaveProperty('clientId')
   })
 
   it('takes a local address over plain http', () => {

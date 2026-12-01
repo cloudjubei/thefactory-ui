@@ -1,6 +1,61 @@
 import { describe, it, expect } from 'vitest'
-import { resolveResourceNav } from './resourceNav'
+import {
+  processRunLink,
+  processRunPath,
+  processRunStartPath,
+  resolveResourceNav,
+} from './resourceNav'
 import type { ResourceLink } from 'thefactory-tools/types'
+
+describe('processRunPath', () => {
+  it("puts a group's run under its group and a project's under its project", () => {
+    expect(processRunPath({ kind: 'group', groupId: 'g 1' }, 'r/1')).toBe(
+      '/groups/g%201/process-runs/r%2F1',
+    )
+    expect(processRunPath({ kind: 'project', projectId: 'p 1' }, 'r1')).toBe(
+      '/projects/p%201/process-runs/r1',
+    )
+  })
+
+  it("opens on a 'Needs you' item when one is named", () => {
+    expect(processRunPath({ kind: 'group', groupId: 'g' }, 'r', 'ny 1')).toMatch(
+      /^\/groups\/g\/process-runs\/r\?.+=ny%201$/,
+    )
+  })
+})
+
+describe('processRunStartPath', () => {
+  it('pushes a launch under the group or the project it starts in', () => {
+    expect(processRunStartPath({ kind: 'group', groupId: 'g 1' }, 'survey/x')).toBe(
+      '/groups/g%201/process-runs/start/survey%2Fx',
+    )
+    expect(processRunStartPath({ kind: 'project', projectId: 'p' }, 'x')).toBe(
+      '/projects/p/process-runs/start/x',
+    )
+  })
+
+  it("pushes a variant's own screen below its launch", () => {
+    expect(
+      processRunStartPath({ kind: 'group', groupId: 'g' }, 'x', {
+        inputName: 'variants',
+        variantKey: 'v 2',
+      }),
+    ).toBe('/groups/g/process-runs/start/x/variant/variants/v%202')
+  })
+})
+
+describe('processRunLink', () => {
+  it("links a group's run and a project's, each to its page", () => {
+    const group = processRunLink({ kind: 'group', groupId: 'g' }, 'r')
+    expect(group).toEqual({ kind: 'groupProcessRun', groupId: 'g', runId: 'r' })
+    expect(resolveResourceNav(group)).toEqual({ type: 'path', path: '/groups/g/process-runs/r' })
+    expect(processRunLink({ kind: 'project', projectId: 'p' }, 'r')).toEqual({
+      kind: 'run',
+      projectId: 'p',
+      runId: 'r',
+    })
+  })
+})
 
 describe('resolveResourceNav', () => {
   it('maps a design link to the project’s Design tab, on its screen and item', () => {

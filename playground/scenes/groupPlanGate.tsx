@@ -1,0 +1,127 @@
+import type { ReactNode } from 'react'
+import {
+  groupPlanDecisions,
+  groupPlanLegRows,
+  groupPlanPhase,
+  parkNoteCopy,
+  parkNoteRequired,
+  type GroupPlanView,
+} from 'thefactory-ui/headless'
+import GroupPlanGatePanel from '../../src/web/compound/process/GroupPlanGatePanel'
+import ParkNoteComposer from '../../src/web/compound/process/ParkNoteComposer'
+import type { Scene } from '../showcase/types'
+import { Gate as PlanGateFrame } from './planGate'
+import {
+  GROUP_APPLY_FAILED,
+  GROUP_APPROVED,
+  GROUP_PLANNING,
+  GROUP_PROJECT_NAMES,
+  GROUP_READY,
+  GROUP_REVISING,
+} from './groupPlanGateFixtures'
+
+const noop = () => {}
+
+function Gate({
+  view,
+  deciding,
+  width,
+  after,
+}: {
+  view: GroupPlanView
+  deciding?: string
+  width?: number
+  after?: ReactNode
+}) {
+  const phase = groupPlanPhase(view)
+  return (
+    <PlanGateFrame width={width}>
+      <GroupPlanGatePanel
+        phase={phase}
+        rows={groupPlanLegRows(view, GROUP_PROJECT_NAMES)}
+        decisions={after ? [] : groupPlanDecisions(phase, deciding)}
+        onDecide={noop}
+        onAnswer={noop}
+        onOpenRun={noop}
+      />
+      {after}
+    </PlanGateFrame>
+  )
+}
+
+export const GROUP_PLAN_GATE_SCENES: Scene[] = [
+  {
+    id: 'group-plan-gate',
+    title: 'Group plan gate: every story planned first',
+    component: 'GroupPlanGatePanel · PlanGatePanel · PlanGateDecisions',
+    group: 'Process',
+    description:
+      'Start on a group story plans every story of the group that is not ready, in every project, before anything is built; one gate answers for them all. Each story shows with its project and the same panel a single story’s gate shows. Approve & start applies every plan and then starts the group’s implementation; Request changes sends the note to every planner and the gate comes back; Reject discards every plan. Stories already ready are skipped, and when every story is ready the group starts its implementation at once; Plan first overrides. If a story’s plan cannot be applied nothing starts: that story’s run asks Try again or Start without the plan. The same gate shows on the group run and on the group story.',
+    states: [
+      {
+        id: 'planning',
+        title: 'Planning',
+        description:
+          'One story already waits at the gate; the other is still planned. No answers yet.',
+        render: () => <Gate view={GROUP_PLANNING} />,
+      },
+      {
+        id: 'ready',
+        title: 'Ready: two projects',
+        description:
+          'Both stories, each in its own project, with their changes and questions — one set of answers for the group.',
+        render: () => <Gate view={GROUP_READY} />,
+      },
+      {
+        id: 'approving',
+        title: 'Approve on its way',
+        description: 'Approve shows at once; every answer is held while it goes.',
+        render: () => <Gate view={GROUP_READY} deciding="approve" />,
+      },
+      {
+        id: 'request-changes',
+        title: 'Request changes: the note',
+        description:
+          'The note goes to every story’s planner; the gate comes back after their next pass.',
+        render: () => (
+          <Gate
+            view={GROUP_READY}
+            after={
+              <ParkNoteComposer
+                copy={parkNoteCopy('request-changes')}
+                required={parkNoteRequired('request-changes')}
+                onSend={noop}
+                onCancel={noop}
+              />
+            }
+          />
+        ),
+      },
+      {
+        id: 'revising',
+        title: 'Revising after the note',
+        description: 'Every planner works the note in; it shows above each plan.',
+        render: () => <Gate view={GROUP_REVISING} />,
+      },
+      {
+        id: 'approved',
+        title: 'Approved',
+        description: 'Every plan is applied; the group’s implementation starts.',
+        render: () => <Gate view={GROUP_APPROVED} />,
+      },
+      {
+        id: 'apply-failed',
+        title: 'A plan could not be applied',
+        description:
+          'Nothing has started. The story whose plan failed says why and opens its run, which asks Try again or Start without the plan.',
+        render: () => <Gate view={GROUP_APPLY_FAILED} />,
+      },
+      {
+        id: 'phone',
+        title: 'Phone width',
+        description: 'The group gate at a phone’s width.',
+        render: () => <Gate view={GROUP_READY} width={375} />,
+      },
+    ],
+  },
+]

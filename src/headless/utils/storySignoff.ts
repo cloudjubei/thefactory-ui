@@ -123,6 +123,7 @@ import type {
 import { signoffCarriedView } from './processSignoffCarriedView'
 import type { SignoffCarriedView } from './processSignoffCarriedViewTypes'
 import { isRunThroughFiling, withoutRunThroughFilings } from './runThroughReport'
+import { isTryItFiling, tryItView } from './tryItView'
 import {
   acceptedVerifyAttempt,
   codeReviewVerdictNote,
@@ -1458,6 +1459,7 @@ function signoffSection(
     ],
     codeReviews: newestOnly(reviews),
     runThrough: filed.filter((t) => isRunThroughFiling(t.ref)),
+    tryIt: current.filter((t) => isTryItFiling(t.ref)),
     notes:
       !isStory && reading.state === 'concluded' ? [codeReviewVerdictNote(reading.verdict)] : [],
     leadTab: isStory && stepReport.length > 0 ? 'report' : undefined,
@@ -1504,9 +1506,11 @@ export function signoffSectionProps(
   view: FeatureVerifyView | undefined,
   codeReview?: SectionCodeReview,
 ): SignoffSectionProps {
+  const tryIt = tryItView(section.tryIt)
   const tabs = {
     codeReviews: section.codeReviews,
     ...(section.leadTab ? { leadTab: section.leadTab } : {}),
+    ...(tryIt ? { tryIt } : {}),
   }
   const reviewNotes = !codeReview
     ? section.notes

@@ -33,6 +33,7 @@ const entry = (stepId: string, over: Partial<ProcessLedgerEntry> = {}): ProcessL
 const run = (over: Partial<ProcessRun> = {}): ProcessRun => ({
   id: 'r',
   projectId: 'p',
+  scope: { kind: 'project' as const, projectId: 'p' },
   title: 'Let unit tests watch their files',
   status: 'running',
   loopCounts: {},
@@ -196,6 +197,48 @@ describe('processRunAttentionSection', () => {
     ['finished with nothing to bring in', run({ status: 'succeeded', workBranch: undefined })],
   ])('has no section for a run that is %s — it is history', (_, r) => {
     expect(processRunAttentionSection(r, NOW)).toBeUndefined()
+  })
+})
+
+describe('processRunAttentionSection — a wait on someone outside the run', () => {
+  const awaiting = (arrived?: { title: string; detail: string; carryOnLabel: string }) =>
+    parked({
+      reason: 'step-waiting',
+      message: 'Waiting on you: Waiting for a reply in Saif’s thread',
+      ask: ask({
+        kind: 'blocker',
+        agent: 'host',
+        title: 'Waiting for a reply in Saif’s thread',
+        detail: 'Your reply is posted. The run waits for Saif to answer.',
+        outside: {
+          awaits: 'a reply in Saif’s thread',
+          ...(arrived ? { arrived: { ...arrived, at: 5 } } : {}),
+        },
+      }),
+    })
+  const replied = () =>
+    awaiting({
+      title: 'ZNR-804: Saif replied',
+      detail: 'Fixed in 702e241e.\nAdded the test.',
+      carryOnLabel: 'Start round 2',
+    })
+
+  it('puts a run still waiting on someone outside it under Waiting, saying who it waits on', () => {
+    const r = awaiting()
+    expect(processRunAttentionSection(r, NOW)).toBe('waiting')
+    expect(processRunNeedLine(r, NOW)).toBe('Waiting for a reply in Saif’s thread')
+    expect(processRunWaitingCount([r], NOW)).toBe(0)
+  })
+
+  it('keeps it under Needs you while its own chat asks the person something', () => {
+    expect(processRunAttentionSection(awaiting(), NOW, { asks: 1, unread: 0 })).toBe('needs-you')
+  })
+
+  it('puts a run whose answer came under Needs you, saying what came and how to carry on', () => {
+    const r = replied()
+    expect(processRunAttentionSection(r, NOW)).toBe('needs-you')
+    expect(processRunNeedLine(r, NOW)).toBe('ZNR-804: Saif replied · Start round 2')
+    expect(processRunWaitingCount([r], NOW)).toBe(1)
   })
 })
 

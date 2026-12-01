@@ -3,10 +3,12 @@ import type { ProcessResumeChoice, ProcessRun, ProcessRunCursor } from 'thefacto
 import type { ParkAnswerView, ParkAnswersView } from './processParkAnswersTypes'
 import {
   PROCESS_ANSWER_CONTINUES,
+  PROCESS_ANSWER_PENDING_BY_HAND,
   PROCESS_ANSWER_PENDING_BASE,
   PROCESS_ANSWER_PENDING_BASE_UNNAMED,
   PROCESS_ANSWER_PENDING_FALLBACK,
   PROCESS_ANSWER_PENDING_LINES,
+  PROCESS_FINISH_BY_HAND,
 } from './processRunAnswerConstants'
 import type { ProcessAnswerInFlight, ProcessRunAnswering } from './processRunAnswerTypes'
 
@@ -55,6 +57,19 @@ export function processRunAnswering<T extends ProcessRun>(
 }
 
 /**
+ * A stopped run as it reads the moment a person says they finished its step
+ * themselves: going on from the later step they chose, its stop gone.
+ * `undefined` for a run not stopped at a step of its own. Pure.
+ */
+export function optimisticHandFinishedRun<T extends ProcessRun>(
+  run: T,
+  toStepId: string,
+): T | undefined {
+  if (run.status !== 'parked' || !run.park?.stepId || run.park.childRunId) return undefined
+  return goingOn(run, toStepId)
+}
+
+/**
  * The run to show while an answer is on its way: going on where that can be
  * assumed, else the record as it is. Pure.
  */
@@ -63,6 +78,9 @@ export function processRunShownWhileAnswering<T extends ProcessRun>(
   answering: ProcessRunAnswering<T> | undefined,
 ): T | undefined {
   if (!run || !answering) return run
+  if (answering.choice === PROCESS_FINISH_BY_HAND) {
+    return answering.toStepId ? (optimisticHandFinishedRun(run, answering.toStepId) ?? run) : run
+  }
   return optimisticAnsweredRun(run, answering.choice) ?? run
 }
 
@@ -85,6 +103,7 @@ export function processAnswerPendingLine(
   run: Pick<ProcessRun, 'workBranch'>,
 ): string {
   if (answer.recovery) return PROCESS_ANSWER_PENDING_FALLBACK
+  if (answer.choice === PROCESS_FINISH_BY_HAND) return PROCESS_ANSWER_PENDING_BY_HAND
   if (answer.choice === 'update-base') {
     return PROCESS_ANSWER_PENDING_BASE(
       run.workBranch?.baseRef ?? PROCESS_ANSWER_PENDING_BASE_UNNAMED,
@@ -113,9 +132,9 @@ export function parkPendingAnswerKey(
   return all.find(sends)?.key
 }
 
-function goingOn<T extends ProcessRun>(run: T): T {
-  const { park, ...rest } = run
-  const cursor = cursorAt(run, park?.stepId)
+function goingOn<T extends ProcessRun>(run: T, stepId = run.park?.stepId): T {
+  const { park: _park, ...rest } = run
+  const cursor = cursorAt(run, stepId)
   return { ...rest, status: 'running', ...(cursor ? { cursor } : {}) } as T
 }
 

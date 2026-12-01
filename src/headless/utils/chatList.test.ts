@@ -38,6 +38,7 @@ const QUIET = {
 function run(over: Partial<ProcessRun> = {}): ProcessRun {
   return {
     id: 'run-1',
+    scope: { kind: 'project', projectId: 'p1' },
     projectId: 'p1',
     storyId: 's7',
     title: 'Let unit tests watch their files',

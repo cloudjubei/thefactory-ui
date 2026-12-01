@@ -13,8 +13,10 @@ import type { ToolAskDecidedLine } from './toolAskCardTypes'
 import {
   ASK_COLLEAGUE_REVIEW_DECISION_TOOL_NAME,
   INLINE_REVIEW_DECISION_ACTIONS,
+  REVIEW_DECISION_APPROVE_AND_MERGE,
   REVIEW_DECISION_KEEP_REVIEWING,
   REVIEW_DECISION_LABELS,
+  REVIEW_DECISION_SEND_REPLY,
   REVIEW_DECISION_STOP,
   REVIEW_DECISION_TEXT,
 } from './colleagueReviewDecisionConstants'
@@ -79,25 +81,30 @@ export function runReviewDecisionActions(
   })
 }
 
-/** Why the choice cannot go yet: an empty reply to send, or no note to review on with. Pure. */
+/** Why the choice cannot go yet: an empty reply to send, or no note to review on with. An emptied box may approve and merge: the group's merged message goes. Pure. */
 export function reviewDecisionProblem(
   action: ReviewDecisionAction,
   text: string,
   note: string,
 ): string | undefined {
-  if (action.editsText && text.trim() === '') return REVIEW_DECISION_TEXT.emptyReply
+  if (action.id === REVIEW_DECISION_SEND_REPLY && action.editsText && text.trim() === '') {
+    return REVIEW_DECISION_TEXT.emptyReply
+  }
   if (action.noteRequired && note.trim() === '') return REVIEW_DECISION_TEXT.noteNeeded
   return undefined
 }
 
 function editedReply(action: ReviewDecisionAction, draft: string, text: string) {
   const typed = text.trim()
-  return action.editsText && typed !== '' && typed !== draft.trim() ? typed : undefined
+  if (!action.editsText || typed === '') return undefined
+  return action.id === REVIEW_DECISION_SEND_REPLY && typed === draft.trim() ? undefined : typed
 }
 
 /**
- * What approving the decision card's ask carries: the choice, the reply only
- * when the person changed it, the note only when reviewing on. Pure.
+ * What approving the decision card's ask carries: the choice, the reply to
+ * send only when the person changed it, the box as the merged message on
+ * approving and merging — emptied, an empty one, so the agent's draft the
+ * ask carries is not taken for it — the note only when reviewing on. Pure.
  */
 export function reviewDecisionMetadata(
   action: ReviewDecisionAction,
@@ -106,10 +113,11 @@ export function reviewDecisionMetadata(
   note: string,
 ): { args: ReviewDecisionArgs } {
   const reply = editedReply(action, draft, text)
+  const emptied = action.id === REVIEW_DECISION_APPROVE_AND_MERGE && reply === undefined
   return {
     args: {
       choice: action.id,
-      ...(reply ? { reply } : {}),
+      ...(reply ? { reply } : emptied ? { reply: '' } : {}),
       ...(action.noteRequired ? { note: note.trim() } : {}),
     },
   }
@@ -117,8 +125,9 @@ export function reviewDecisionMetadata(
 
 /**
  * How a review run's actions gate is answered from the card: an approval
- * naming the action, its text only for one that edits text and only when
- * changed; sending back with the note; or stopping. Pure.
+ * naming the action, its text only for one that edits text — a reply only
+ * when changed, the merged message whenever the box holds one; sending back
+ * with the note; or stopping. Pure.
  */
 export function reviewGateAnswer(
   action: ReviewDecisionAction,
@@ -146,7 +155,11 @@ export function isProcessActionsGate(
   return step?.kind === 'gate' && step.gateKind === 'actions'
 }
 
-/** The latest recorded round as the decision card's head reads it; nothing before one is recorded. Pure. */
+/**
+ * The latest recorded round as the decision card's head reads it, naming who
+ * posted its update when known, and that their `@name` becomes a mention when
+ * their Slack id is known; nothing before one is recorded. Pure.
+ */
 export function reviewDecisionVerdict(
   review: ColleagueReview | null | undefined,
 ): ReviewDecisionVerdict | undefined {
@@ -154,12 +167,15 @@ export function reviewDecisionVerdict(
   const recorded = review.rounds.filter((r) => r.recordedAt).at(-1)
   if (!recorded) return undefined
   const round = reviewRoundView(review, recorded.n)
+  const from = recorded.submission.from
   return {
     round: round.n,
     title: round.title,
     ...(round.verdictLabel ? { verdictLabel: round.verdictLabel } : {}),
     ...(round.verdictTone ? { tone: round.verdictTone } : {}),
     summary: round.summary,
+    ...(from ? { fromLabel: REVIEW_DECISION_TEXT.from(from.name) } : {}),
+    ...(from?.slackUserId ? { mentionHint: REVIEW_DECISION_TEXT.mentionHint(from.name) } : {}),
   }
 }
 

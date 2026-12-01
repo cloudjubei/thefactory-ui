@@ -47,6 +47,7 @@ function stuckRun(over: Partial<ProcessRun> = {}): ProcessRun {
   return {
     id: 'ed34ace8-4e0e-482d-93c5-e340fcfeefbd',
     projectId: 'thefactory-tools',
+    scope: { kind: 'project' as const, projectId: 'thefactory-tools' },
     storyId: '9aec9d1c-9bcf-4678-b7f1-160cde330836',
     title: 'Provenance-aware LLM usage accounting with daily summaries',
     input: { runner: 'cli' },

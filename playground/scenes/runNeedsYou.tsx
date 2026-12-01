@@ -67,6 +67,7 @@ function featureRun(over: Partial<ProcessRun>): ProcessRun {
   return {
     id: 'fe951c01',
     projectId: 'thefactory-tools',
+    scope: { kind: 'project' as const, projectId: 'thefactory-tools' },
     storyId: 'b8b0d1c4',
     parentRunId: 'ce191781',
     parentStepId: 'features:98f3d22d',
@@ -222,6 +223,7 @@ const OUT_OF_TURNS_MANAGER = escalation({
     {
       choice: 'retry',
       label: 'Raise the limit and carry on from the handover',
+      turnLimit: { limitTurns: true, maxTurns: 250 },
       note: 'Carry on from your handover note: the storage interface and the local backend are done. Finish the Design integration and its tests; don’t rework FileStorage again.',
       why: 'It finished two of the three parts in its first 100 turns.',
     },
@@ -279,6 +281,7 @@ const MAIN_HAS_IT_MANAGER = escalation({
     {
       choice: 'retry',
       label: 'Raise the limit and carry on',
+      turnLimit: { limitTurns: true, maxTurns: 200 },
       why: 'Only if the helper must differ from main’s.',
     },
   ],
@@ -517,7 +520,7 @@ export const RUN_NEEDS_YOU_SCENES: Scene[] = [
         id: 'feature-out-of-turns',
         title: 'An agent ran out of turns inside a feature',
         description:
-          'Implement on #37.1 used all 100 turns. The manager says more tries would help — it was making real progress — and its pick raises the limit and has it carry on from its handover note; how many turns, and whether it carries on or starts fresh, sit under the pick.',
+          'Implement on #37.1 used all 100 turns. The manager says more tries would help — it was making real progress — and its pick raises the limit to the 250 turns it names and has it carry on from its handover note; how many turns (starting on the manager’s 250), and whether it carries on or starts fresh, sit under the pick.',
         render: () =>
           card(OUT_OF_TURNS, { feature: '#37.1', step: 'Implement' }, OUT_OF_TURNS_MANAGER),
       },

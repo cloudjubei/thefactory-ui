@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Pressable, Text, View } from 'react-native'
 
-import { TICKET_RUN_TEXT, type TicketRunOpen, type TicketRunState } from '../../../headless'
+import { ticketRunOpenWords, type TicketRunOpen, type TicketRunState } from '../../../headless'
 import { nativeRadii, nativeSpace } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
 import { Button } from '../../primitives/Button'
@@ -74,12 +74,12 @@ export function TicketRunLine({ run, onOpen }: Opens) {
       {onOpen ? (
         <Pressable
           accessibilityRole="link"
-          accessibilityLabel={TICKET_RUN_TEXT.openRunHint(run.label)}
+          accessibilityLabel={ticketRunOpenWords(run.open, run.label).hint}
           style={{ marginLeft: 'auto' }}
           onPress={() => onOpen(run.open)}
         >
           <Text style={{ fontSize: 12, color: theme.accent.primary }}>
-            {TICKET_RUN_TEXT.openRun} ›
+            {ticketRunOpenWords(run.open, run.label).label} ›
           </Text>
         </Pressable>
       ) : null}
@@ -114,7 +114,7 @@ export function TicketRunChip({ run, onOpen }: Opens) {
   return onOpen ? (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${run.hint} — ${TICKET_RUN_TEXT.openRun}`}
+      accessibilityLabel={`${run.hint} — ${ticketRunOpenWords(run.open, run.label).label}`}
       style={style}
       onPress={() => onOpen(run.open)}
     >
@@ -144,7 +144,7 @@ export function TicketRunWords({ run, onOpen }: Opens) {
   return onOpen ? (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${run.hint} — ${TICKET_RUN_TEXT.openRun}`}
+      accessibilityLabel={`${run.hint} — ${ticketRunOpenWords(run.open, run.label).label}`}
       style={style}
       onPress={() => onOpen(run.open)}
     >
@@ -180,7 +180,7 @@ export function TicketRunStrip({ run, onOpen, card }: Opens & { card?: ReactNode
         </View>
         {onOpen ? (
           <Button size="sm" variant="secondary" onPress={() => onOpen(run.open)}>
-            {TICKET_RUN_TEXT.openRun}
+            {ticketRunOpenWords(run.open, run.label).label}
           </Button>
         ) : null}
       </View>

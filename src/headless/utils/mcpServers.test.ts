@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
+  mcpServerClientDraftOf,
+  mcpServerClientDraftProblem,
+  mcpServerClientInputOf,
+  mcpServerClientLine,
+  mcpServerClientToSend,
+  mcpServerRedirectProblem,
   mcpServerDraftProblem,
   mcpServerHost,
   mcpServerInputOf,
@@ -472,5 +478,180 @@ describe('mcpServerViews', () => {
 
   it('shows the address short', () => {
     expect(views({ rows: [row()] })[0]?.host).toBe('mcp.getzenor.com')
+  })
+})
+
+describe('mcpServerClientLine', () => {
+  it('names the client and says a secret is set, never the secret', () => {
+    expect(mcpServerClientLine({ clientId: 'abc-123', hasClientSecret: true })).toBe(
+      'Client: abc-123 · secret set',
+    )
+    expect(
+      mcpServerClientLine({
+        clientId: 'public',
+        redirectUrl: 'https://example.com/back',
+        hasClientSecret: false,
+      }),
+    ).toBe('Client: public')
+  })
+})
+
+describe('mcpServerClientDraftProblem', () => {
+  const draft = (over: Partial<Parameters<typeof mcpServerClientDraftProblem>[0]> = {}) => ({
+    clientId: 'abc',
+    clientSecret: '',
+    redirectUrl: '',
+    ...over,
+  })
+
+  it('passes a client id alone, or with an http(s) return address', () => {
+    expect(mcpServerClientDraftProblem(draft())).toBeUndefined()
+    expect(
+      mcpServerClientDraftProblem(draft({ redirectUrl: ' https://example.com/back ' })),
+    ).toBeUndefined()
+    expect(
+      mcpServerClientDraftProblem(draft({ redirectUrl: 'http://localhost:7001/cb' })),
+    ).toBeUndefined()
+  })
+
+  it('wants a client id, spaces not counting', () => {
+    expect(mcpServerClientDraftProblem(draft({ clientId: '  ' }))).toBe('Add the client ID.')
+  })
+
+  it('wants a return address that is a web address', () => {
+    for (const redirectUrl of ['ftp://example.com/back', 'example.com/back', 'https://']) {
+      expect(mcpServerClientDraftProblem(draft({ redirectUrl }))).toBe(
+        'Use a return address starting https:// or http://',
+      )
+    }
+  })
+})
+
+describe('mcpServerClientInputOf', () => {
+  it('trims what was typed and leaves blanks out, so a blank secret keeps the stored one', () => {
+    expect(
+      mcpServerClientInputOf({ clientId: ' abc ', clientSecret: '  ', redirectUrl: '' }),
+    ).toEqual({ clientId: 'abc' })
+    expect(
+      mcpServerClientInputOf({
+        clientId: 'abc',
+        clientSecret: ' shh ',
+        redirectUrl: ' https://example.com/back ',
+      }),
+    ).toEqual({ clientId: 'abc', clientSecret: 'shh', redirectUrl: 'https://example.com/back' })
+  })
+})
+
+describe('mcpServerClientDraftOf', () => {
+  it('starts the form from the stored client, the secret always blank', () => {
+    expect(mcpServerClientDraftOf(undefined)).toEqual({
+      clientId: '',
+      clientSecret: '',
+      redirectUrl: '',
+    })
+    expect(
+      mcpServerClientDraftOf({
+        clientId: 'abc',
+        redirectUrl: 'https://example.com/back',
+        hasClientSecret: true,
+      }),
+    ).toEqual({ clientId: 'abc', clientSecret: '', redirectUrl: 'https://example.com/back' })
+  })
+})
+
+describe('mcpServerViews: a client the person registered', () => {
+  it('shows the client on an oauth server, with the form offered where it is kept', () => {
+    const [shown] = views({
+      owner: GROUP,
+      rows: [row({ source: 'group', client: { clientId: 'abc', hasClientSecret: true } })],
+    })
+    expect(shown).toMatchObject({
+      clientLine: 'Client: abc · secret set',
+      client: { clientId: 'abc', hasClientSecret: true },
+      canSetClient: true,
+      savingClient: false,
+    })
+  })
+
+  it('offers the form on an oauth server with no client yet', () => {
+    const [shown] = views({ rows: [row()] })
+    expect(shown).toMatchObject({ canSetClient: true })
+    expect(shown).not.toHaveProperty('clientLine')
+    expect(shown).not.toHaveProperty('client')
+  })
+
+  it('offers no client where it cannot be set: token and open servers, a group’s on a project', () => {
+    const shown = views({
+      rows: [
+        row({ id: 'b', authType: 'bearer' }),
+        row({ id: 'n', authType: 'none' }),
+        row({
+          id: 'g',
+          source: 'group',
+          groupId: 'osc',
+          client: { clientId: 'abc', hasClientSecret: false },
+        }),
+      ],
+    })
+    expect(shown.map((view) => view.canSetClient)).toEqual([false, false, false])
+    expect(shown[2]).toMatchObject({ clientLine: 'Client: abc' })
+  })
+
+  it('marks a client change on its way', () => {
+    const [shown] = views({ rows: [row()], savingClient: ['s1'] })
+    expect(shown).toMatchObject({ savingClient: true })
+  })
+
+  it('says why the last sign-in failed and offers it again', () => {
+    const [shown] = views({
+      rows: [row({ signInFailure: 'invalid_client: unknown client' })],
+      standings: [standing({ status: 'needs-sign-in' })],
+    })
+    expect(shown).toMatchObject({
+      signInFailure: 'invalid_client: unknown client',
+      access: { kind: 'sign-in', label: 'Sign in again' },
+    })
+  })
+
+  it('says nothing of a sign-in failure on a group’s server shown on a project', () => {
+    const [shown] = views({
+      rows: [row({ source: 'group', groupId: 'osc', signInFailure: 'invalid_client' })],
+    })
+    expect(shown).not.toHaveProperty('signInFailure')
+  })
+})
+
+describe('mcpServerClientToSend', () => {
+  it('sends no client while the fields are closed or left empty', () => {
+    expect(mcpServerClientToSend(undefined)).toEqual({})
+    expect(mcpServerClientToSend({ clientId: ' ', clientSecret: '', redirectUrl: '  ' })).toEqual(
+      {},
+    )
+  })
+
+  it('sends the client once an id is typed', () => {
+    expect(
+      mcpServerClientToSend({ clientId: 'abc', clientSecret: 'shh', redirectUrl: '' }),
+    ).toEqual({ input: { clientId: 'abc', clientSecret: 'shh' } })
+  })
+
+  it('holds the add back while what was typed is not a client', () => {
+    expect(mcpServerClientToSend({ clientId: '', clientSecret: 'shh', redirectUrl: '' })).toEqual({
+      problem: 'Add the client ID.',
+    })
+    expect(
+      mcpServerClientToSend({ clientId: 'abc', clientSecret: '', redirectUrl: 'ftp://x' }),
+    ).toEqual({ problem: 'Use a return address starting https:// or http://' })
+  })
+})
+
+describe('mcpServerRedirectProblem', () => {
+  it('passes a blank or an http(s) address, and names anything else', () => {
+    expect(mcpServerRedirectProblem('  ')).toBeUndefined()
+    expect(mcpServerRedirectProblem('HTTPS://example.com/cb')).toBeUndefined()
+    expect(mcpServerRedirectProblem('http://127.0.0.1:7001/cb')).toBeUndefined()
+    expect(mcpServerRedirectProblem('tracker://callback')).toBe(
+      'Use a return address starting https:// or http://',
+    )
   })
 })

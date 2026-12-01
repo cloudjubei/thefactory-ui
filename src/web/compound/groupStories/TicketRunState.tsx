@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-import { TICKET_RUN_TEXT, type TicketRunOpen, type TicketRunState } from '../../../headless'
+import { ticketRunOpenWords, type TicketRunOpen, type TicketRunState } from '../../../headless'
 import { Button } from '../../primitives/Button'
 
 type Opens = {
@@ -63,10 +63,10 @@ export function TicketRunLine({ run, onOpen }: Opens) {
         <button
           type="button"
           className="ml-auto shrink-0 text-(--accent-primary) hover:underline"
-          title={TICKET_RUN_TEXT.openRunHint(run.label)}
+          title={ticketRunOpenWords(run.open, run.label).hint}
           onClick={stop(() => onOpen(run.open))}
         >
-          {TICKET_RUN_TEXT.openRun} ›
+          {ticketRunOpenWords(run.open, run.label).label} ›
         </button>
       ) : null}
     </div>
@@ -91,7 +91,7 @@ export function TicketRunChip({ run, onOpen }: Opens) {
   return onOpen ? (
     <button
       type="button"
-      title={`${run.hint} — ${TICKET_RUN_TEXT.openRun}`}
+      title={`${run.hint} — ${ticketRunOpenWords(run.open, run.label).label}`}
       className={`${className} hover:brightness-95`}
       style={style}
       onClick={stop(() => onOpen(run.open))}
@@ -116,7 +116,7 @@ export function TicketRunWords({ run, onOpen }: Opens) {
   return onOpen ? (
     <button
       type="button"
-      title={`${run.hint} — ${TICKET_RUN_TEXT.openRun}`}
+      title={`${run.hint} — ${ticketRunOpenWords(run.open, run.label).label}`}
       className="inline-flex min-w-0 items-center gap-1.5 text-left text-[11.5px] hover:underline"
       onClick={stop(() => onOpen(run.open))}
     >
@@ -150,7 +150,7 @@ export function TicketRunStrip({ run, onOpen, card }: Opens & { card?: ReactNode
         {onOpen ? (
           <span className="ml-auto shrink-0">
             <Button size="sm" variant="secondary" onClick={() => onOpen(run.open)}>
-              {TICKET_RUN_TEXT.openRun}
+              {ticketRunOpenWords(run.open, run.label).label}
             </Button>
           </span>
         ) : null}

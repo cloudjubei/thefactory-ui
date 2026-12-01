@@ -27,6 +27,7 @@ describe('SHELL_TAB_DEFS', () => {
     expect(SHELL_TAB_DEFS.map((t) => t.key)).toEqual([
       'app',
       'stories',
+      'deployment',
       'search',
       'files',
       'design',
@@ -76,7 +77,7 @@ describe('SHELL_TAB_DEFS', () => {
     })
     expect(isShellTabKey('knowledge')).toBe(true)
     expect(projectShowsShellTab('knowledge', { isUiApp: false, hasApp: false })).toBe(true)
-    expect(projectTabToGroupTab('knowledge')).toBe('home')
+    expect(projectTabToGroupTab('knowledge')).toBe('knowledge')
   })
 
   it('gives each tab an icon key', () => {
@@ -89,13 +90,27 @@ describe('GROUP_TAB_DEFS', () => {
     expect(GROUP_TAB_DEFS.map((t) => t.key)).toEqual([
       'home',
       'stories',
+      'deployment',
       'tickets',
-      'chat',
+      'search',
+      'files',
       'notes',
+      'knowledge',
+      'chat',
+      'git',
       'tools',
       'processes',
       'settings',
     ])
+  })
+
+  it('gives a group the Search, Files, Knowledge and Git a project has, labelled and drawn the same', () => {
+    for (const key of ['search', 'files', 'knowledge', 'git'] as const) {
+      const project = SHELL_TAB_DEFS.find((t) => t.key === key)
+      expect(GROUP_TAB_DEFS.find((t) => t.key === key)).toEqual(project)
+      expect(isGroupTabKey(key)).toBe(true)
+      expect(groupShowsTab(key, undefined)).toBe(true)
+    }
   })
 
   it('routes the group’s settings without listing them among its tabs — the footer row reaches them', () => {
@@ -124,7 +139,7 @@ describe('isGroupTabKey', () => {
   })
 
   it('rejects unknown values and undefined', () => {
-    expect(isGroupTabKey('git')).toBe(false)
+    expect(isGroupTabKey('tests')).toBe(false)
     expect(isGroupTabKey(undefined)).toBe(false)
   })
 })
@@ -136,6 +151,11 @@ describe('projectTabToGroupTab', () => {
     expect(projectTabToGroupTab('processes')).toBe('processes')
   })
 
+  it('keeps the person on Deployment across a switch: a project and a group both deploy', () => {
+    expect(projectTabToGroupTab('deployment')).toBe('deployment')
+    expect(groupTabToProjectTab('deployment')).toBe('deployment')
+  })
+
   it('keeps the user in Notes when they switch to a group — a group keeps notes too', () => {
     expect(projectTabToGroupTab('notes')).toBe('notes')
     expect(groupTabToProjectTab('notes')).toBe('notes')
@@ -145,9 +165,17 @@ describe('projectTabToGroupTab', () => {
     expect(projectTabToGroupTab('settings')).toBe('settings')
   })
 
+  it('keeps the user in Search, Files, Knowledge or Git — a group has them too', () => {
+    for (const key of ['search', 'files', 'knowledge', 'git'] as const) {
+      expect(projectTabToGroupTab(key)).toBe(key)
+      expect(groupTabToProjectTab(key)).toBe(key)
+    }
+  })
+
   it('falls back to "home" for project-only surfaces', () => {
     expect(projectTabToGroupTab('stories')).toBe('home')
-    expect(projectTabToGroupTab('files')).toBe('home')
+    expect(projectTabToGroupTab('tests')).toBe('home')
+    expect(projectTabToGroupTab('design')).toBe('home')
     expect(projectTabToGroupTab(undefined)).toBe('home')
   })
 })

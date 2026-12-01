@@ -1,4 +1,4 @@
-import type { ProcessParkAction, ProcessParkChoice } from 'thefactory-tools/types'
+import type { ProcessParkAction, ProcessParkChoice, ProcessTurnLimit } from 'thefactory-tools/types'
 
 /** One answer a stop offers the person: one of its choices, and what it sends when the manager wrote it. */
 export interface ParkAnswerView {
@@ -15,6 +15,8 @@ export interface ParkAnswerView {
   noteLabel?: string
   /** The answer can go with a note the person adds: the caption of its field. */
   optionalNote?: string
+  /** A manager's raise of the turn limit: the limit it sends. */
+  turnLimit?: ProcessTurnLimit
   /** The manager's pick. */
   pick: boolean
   /** An ending answer asks first: what the question says, and its button. */

@@ -1,11 +1,14 @@
 import { Pressable, ScrollView, Text, View } from 'react-native'
-import type { ResourceLink } from 'thefactory-tools/types'
+import type { ResourceLink, WorkScope } from 'thefactory-tools/types'
 import {
+  ALL_MEMBERS,
   PROJECT_SEARCH_TEXT,
+  memberOptions,
   projectSearchSummary,
   searchMatchSegments,
   searchRecordChip,
   useProjectSearch,
+  useProjectsOptional,
   useReferences,
   type ProjectSearchFileRow,
   type ProjectSearchRecordRow,
@@ -14,8 +17,10 @@ import {
 import Alert from '../../primitives/Alert'
 import { Button } from '../../primitives/Button'
 import { Input } from '../../primitives/Input'
+import SegmentedControl from '../../primitives/SegmentedControl'
 import Spinner from '../../primitives/Spinner'
 import { IconClose, IconSearch } from '../../icons'
+import ProjectChip from '../chips/ProjectChip'
 import ReferenceChip from '../chips/ReferenceChip'
 import StatusControl from '../StatusControl'
 import FileTypeIcon from '../files/FileTypeIcon'
@@ -26,32 +31,50 @@ import { useNativeTheme } from '../../hooks/useNativeTheme'
 const MATCH_BACKGROUND = 'rgba(251, 191, 36, 0.35)'
 
 export interface ProjectSearchViewProps {
-  projectId: string | undefined
+  /** The project searched, or the group whose projects are searched all at once. */
+  scope: WorkScope | undefined
   /** Opens a story, feature or note a result names. */
   onOpenResource: (link: ResourceLink) => void
-  /** Opens a file a result names, at the line it matched when the search said. */
-  onOpenFile: (path: string, line?: number) => void
+  /** Opens a project's file a result names, at the line it matched when the search said. */
+  onOpenFile: (projectId: string, path: string, line?: number) => void
 }
 
 /**
  * Native peer of [web's `ProjectSearchView`](../../../web/compound/search/ProjectSearchView.tsx):
- * one box that finds a project's files (with the lines that matched), stories,
- * features and notes, listed under a heading per kind with its count. A tap
- * opens a result; the host pushes its screen, so Back returns to the search.
+ * one box that finds a project's — or a group's projects' — files (with the
+ * lines that matched), stories, features and notes, listed under a heading per
+ * kind with its count. In a group each result names its project, and a switch
+ * shows one project's results alone. A tap opens a result; the host pushes its
+ * screen, so Back returns to the search.
  */
 export default function ProjectSearchView({
-  projectId,
+  scope,
   onOpenResource,
   onOpenFile,
 }: ProjectSearchViewProps) {
   const { theme } = useNativeTheme()
-  const search = useProjectSearch(projectId)
-  const { describeLink } = useReferences({ scope: projectId ? { projectId } : undefined })
+  const search = useProjectSearch(scope)
+  const projects = useProjectsOptional()?.projects
+  const groupId = scope?.kind === 'group' ? scope.groupId : undefined
+  const titleOf = (projectId: string) =>
+    projects?.find((p) => p.id === projectId)?.title ?? projectId
+  const { describeLink } = useReferences({
+    scope:
+      scope?.kind === 'group'
+        ? { groupId: scope.groupId }
+        : scope
+          ? { projectId: scope.projectId }
+          : undefined,
+  })
   const { groups, status, searched, query, rows } = search
+  const summary = () => projectSearchSummary(groups, searched, groupId ? 'group' : 'project')
+  const unsearched = search.members
+    .filter((m) => m.error !== undefined)
+    .map((m) => titleOf(m.projectId))
 
   const open = (target: ProjectSearchTarget) => {
     if (target.type === 'resource') onOpenResource(target.link)
-    else onOpenFile(target.path, target.line)
+    else onOpenFile(target.projectId, target.path, target.line)
   }
 
   const hint = (text: string) => (
@@ -92,7 +115,7 @@ export default function ProjectSearchView({
             autoCorrect={false}
             returnKeyType="search"
             clearButtonMode="never"
-            disabled={!projectId}
+            disabled={!scope}
             style={{ paddingLeft: 36, paddingRight: 40 }}
           />
           {query ? (
@@ -110,9 +133,31 @@ export default function ProjectSearchView({
         {status === 'searching' ? (
           <Spinner size={12} label={PROJECT_SEARCH_TEXT.searching} />
         ) : status === 'done' && rows.length > 0 ? (
-          <Text style={{ fontSize: 12, color: theme.text.secondary }}>
-            {projectSearchSummary(groups, searched)}
+          <Text style={{ fontSize: 12, color: theme.text.secondary }}>{summary()}</Text>
+        ) : null}
+        {status === 'done' && unsearched.length > 0 ? (
+          <Text style={{ fontSize: 12, color: theme.text.muted }}>
+            {PROJECT_SEARCH_TEXT.unsearched(unsearched)}
           </Text>
+        ) : null}
+        {groupId && search.members.length > 0 && (status === 'done' || status === 'searching') ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+            <SegmentedControl
+              size="sm"
+              ariaLabel={PROJECT_SEARCH_TEXT.membersLabel}
+              value={search.member ?? ALL_MEMBERS}
+              onChange={(value) => search.setMember(value === ALL_MEMBERS ? undefined : value)}
+              options={memberOptions(
+                search.members,
+                titleOf,
+                search.members.reduce((n, m) => n + m.count, 0),
+              ).map((o) => ({
+                value: o.value,
+                label: o.label,
+                ...(o.count !== undefined ? { badge: o.count } : {}),
+              }))}
+            />
+          </ScrollView>
         ) : null}
       </View>
 
@@ -122,16 +167,16 @@ export default function ProjectSearchView({
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
       >
-        {!projectId ? (
+        {!scope ? (
           hint(PROJECT_SEARCH_TEXT.noProject)
         ) : status === 'idle' ? (
-          hint(PROJECT_SEARCH_TEXT.idle)
+          hint(groupId ? PROJECT_SEARCH_TEXT.idleGroup : PROJECT_SEARCH_TEXT.idle)
         ) : status === 'short' ? (
           hint(PROJECT_SEARCH_TEXT.short)
         ) : status === 'error' ? (
           <Alert variant="error">{search.error ?? PROJECT_SEARCH_TEXT.failed}</Alert>
         ) : status === 'done' && rows.length === 0 ? (
-          hint(projectSearchSummary(groups, searched))
+          hint(summary())
         ) : null}
         {status === 'error' ? (
           <Button variant="secondary" onPress={search.retry}>
@@ -191,6 +236,11 @@ export default function ProjectSearchView({
                         backgroundColor: pressed ? theme.surface.muted : theme.surface.raised,
                       })}
                     >
+                      {groupId && row.projectId ? (
+                        <View style={{ flexDirection: 'row' }}>
+                          <ProjectChip label={titleOf(row.projectId)} nonActionable />
+                        </View>
+                      ) : null}
                       {row.kind === 'file' ? (
                         <FileRow row={row} query={searched} />
                       ) : (

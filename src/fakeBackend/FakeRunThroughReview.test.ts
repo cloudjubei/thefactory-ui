@@ -50,7 +50,7 @@ describe('FakeRunThroughReview', () => {
       issueReview: { storyId: FAKE_RUN_THROUGH_FIXES_STORY_ID, fixes: 2, notIssues: 1 },
     })
     expect(result.ok && result.run.park).toBeUndefined()
-    const [story] = review.stories(review.run().projectId)
+    const [story] = review.stories(review.run().projectId!)
     expect(story?.title).toBe('Fix what “Run through sign-up as a new user” met')
     expect(story?.features).toHaveLength(2)
     expect(story?.features[1]?.acceptance).toContain('Show the rules from the start')
@@ -64,7 +64,7 @@ describe('FakeRunThroughReview', () => {
     const result = review.finish()
     expect(result.ok && result.run.issueReview).toMatchObject({ fixes: 0, notIssues: 3 })
     expect(result.ok && result.run.issueReview?.storyId).toBeUndefined()
-    expect(review.stories(review.run().projectId)).toEqual([])
+    expect(review.stories(review.run().projectId!)).toEqual([])
     expect(review.stories('elsewhere')).toEqual([])
   })
 })

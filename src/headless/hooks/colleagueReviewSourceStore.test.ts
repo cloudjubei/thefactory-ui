@@ -132,6 +132,46 @@ describe('ColleagueReviewSourceStore', () => {
     await vi.waitFor(() => expect(api.readColleagueReviewSource).toHaveBeenCalledTimes(4))
   })
 
+  it('follows the read health a background read reports, without reading again', async () => {
+    api.readColleagueReviewSource.mockResolvedValue(WATCHING)
+    const ws = fakeWs()
+    const store = new ColleagueReviewSourceStore(ws)
+    await ready(store)
+    const listener = vi.fn()
+    store.listen('osc', listener)
+    const failing = {
+      lastReadAt: '2026-11-17T11:58:00.000Z',
+      lastFailure: {
+        at: '2026-11-17T12:10:00.000Z',
+        error: 'Slack needs a new sign-in',
+        signInAgain: true,
+      },
+      failuresInRow: 3,
+      failingSince: '2026-11-17T12:00:00.000Z',
+    }
+    ws.emit('colleagueReviews:sourceHealth', { groupId: 'other', health: failing })
+    expect(store.snapshot('osc').status?.health).toBeUndefined()
+    ws.emit('colleagueReviews:sourceHealth', { groupId: 'osc', health: failing })
+    expect(store.snapshot('osc').status).toEqual({ ...WATCHING, health: failing })
+    expect(listener).toHaveBeenCalledTimes(1)
+    ws.emit('colleagueReviews:sourceHealth', { groupId: 'osc' })
+    expect(store.snapshot('osc').status).toEqual(WATCHING)
+    expect(store.snapshot('osc').status).not.toHaveProperty('health')
+    expect(api.readColleagueReviewSource).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps a health that comes before the first read out, and takes the read', async () => {
+    const first = deferred<ReviewSourceStatus>()
+    api.readColleagueReviewSource.mockReturnValue(first.promise)
+    const ws = fakeWs()
+    const store = new ColleagueReviewSourceStore(ws)
+    store.retain('osc')
+    ws.emit('colleagueReviews:sourceHealth', { groupId: 'osc', health: { failuresInRow: 0 } })
+    expect(store.snapshot('osc').status).toBeUndefined()
+    first.resolve(WATCHING)
+    await vi.waitFor(() => expect(store.snapshot('osc').status).toBe(WATCHING))
+  })
+
   it('stops listening once the last holder lets go', async () => {
     api.readColleagueReviewSource.mockResolvedValue(WATCHING)
     const ws = fakeWs()

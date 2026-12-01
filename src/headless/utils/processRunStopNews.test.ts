@@ -16,6 +16,7 @@ const run = (over: Partial<ProcessRun> = {}): ProcessRun =>
   ({
     id: 'r1',
     projectId: 'p1',
+    scope: { kind: 'project', projectId: 'p1' },
     title: 'Review the invoice export',
     status: 'running',
     loopCounts: {},
@@ -107,9 +108,16 @@ describe('processRunStopsSince', () => {
   })
 
   it('tells a run stopping for the person once, pointing at the run in its home project', () => {
-    const first = since([parked({}, { projectId: 'home' })], NONE)
+    const first = since(
+      [parked({}, { projectId: 'home', scope: { kind: 'project', projectId: 'home' } })],
+      NONE,
+    )
     expect(first.arrived).toEqual([
-      { runId: 'r1', projectId: 'home', title: 'Review the invoice export' },
+      {
+        runId: 'r1',
+        scope: { kind: 'project', projectId: 'home' },
+        title: 'Review the invoice export',
+      },
     ])
     const again = since([parked({}, { projectId: 'home' })], first.marks)
     expect(again.arrived).toEqual([])
@@ -213,7 +221,11 @@ describe('processRunStopsSince', () => {
 
 describe('processRunStopNotification', () => {
   it('is short, tagged by its run, and carries the run to open', () => {
-    const stop = { runId: 'r1', projectId: 'home', title: 'Review the invoice export' }
+    const stop = {
+      runId: 'r1',
+      scope: { kind: 'project', projectId: 'home' } as const,
+      title: 'Review the invoice export',
+    }
     expect(processRunStopNotification(stop)).toEqual({
       title: RUN_NEEDS_YOU_NOTIFICATION_TITLE,
       tag: 'run-needs-you:r1',

@@ -13,6 +13,58 @@ import {
 import type { Scene } from './types'
 
 describe('showcase registry', () => {
+  it('shows the Deployment page in every state design B decided, on a project and a group', () => {
+    const scene = (id: string) => SCENES.find((s) => s.id === id)
+    const markup = (id: string, state: string) =>
+      renderToStaticMarkup(
+        <>
+          {scene(id)
+            ?.states.find((s) => s.id === state)
+            ?.render()}
+        </>,
+      )
+    expect(scene('deployment-project')?.states.map((s) => s.id)).toEqual([
+      'empty-recipe',
+      'recipe-problems',
+      'start',
+      'running',
+      'waiting-confirm',
+      'failed',
+      'failed-required',
+      'carry-on-asked',
+      'done',
+      'stopped',
+      'stop-asked',
+    ])
+    expect(scene('deployment-group')?.states.map((s) => s.id)).toEqual([
+      'start',
+      'two-projects',
+      'not-started',
+    ])
+    expect(markup('deployment-project', 'empty-recipe')).toMatch(/No recipe yet/)
+    expect(markup('deployment-project', 'recipe-problems')).toMatch(
+      /needs a checkout step before it/,
+    )
+    expect(markup('deployment-project', 'start')).toMatch(/Start · 9 steps/)
+    expect(markup('deployment-project', 'running')).toMatch(/One deployment at a time|Running/)
+    expect(markup('deployment-project', 'waiting-confirm')).toMatch(
+      /Push dev to GitHub\?[\s\S]*f03b7d1/,
+    )
+    expect(markup('deployment-project', 'failed')).toMatch(/Carry on/)
+    expect(markup('deployment-project', 'failed-required')).not.toMatch(/Carry on/)
+    expect(markup('deployment-project', 'failed-required')).toMatch(/Retry/)
+    expect(markup('deployment-project', 'carry-on-asked')).toMatch(/Carry on anyway\?/)
+    expect(markup('deployment-project', 'done')).toMatch(/Done/)
+    expect(markup('deployment-project', 'stopped')).toMatch(/Stopped at/)
+    expect(markup('deployment-group', 'two-projects')).toMatch(/Needs you · 1/)
+    expect(markup('deployment-group', 'not-started')).toMatch(/It has no deployment recipe yet\./)
+    for (const id of ['deployment-project', 'deployment-group']) {
+      for (const state of (scene(id)?.states ?? []).filter((s) => !s.overlay)) {
+        expect(markup(id, state.id)).not.toMatch(/\bland(ed|ing|s)?\b/i)
+      }
+    }
+  })
+
   it('has well-formed, unique scene and state ids', () => {
     expect(sceneProblems(SCENES)).toEqual([])
   })
@@ -61,6 +113,76 @@ describe('showcase registry', () => {
       'not-offered',
       'group-dialog',
     ])
+  })
+
+  it('shows a background job on its row in every state, and both line layouts', () => {
+    const states = (id: string) => SCENES.find((s) => s.id === id)?.states ?? []
+    const markup = (id: string, state: string) =>
+      renderToStaticMarkup(
+        <>
+          {states(id)
+            .find((s) => s.id === state)
+            ?.render()}
+        </>,
+      )
+    expect(states('background-job-row').map((s) => s.id)).toEqual([
+      'running',
+      'confirm',
+      'cancelling',
+      'cancelled-by-you',
+      'ended-by-guard',
+      'already-ended',
+      'cancel-failed',
+      'wait-running',
+      'wait-ended-by-guard',
+      'phone',
+      'choose-layout',
+      'layout-chips',
+      'layout-bar',
+    ])
+    const chips = markup('background-job-row', 'layout-chips')
+    for (const part of ['Try 2', '3 of 12', 'Ends in 25 min', '41 done', '>Cancel<'])
+      expect(chips).toContain(part)
+    const bar = markup('background-job-row', 'layout-bar')
+    expect(bar).toContain('role="progressbar"')
+    expect(bar).toContain('Try 2 · 3 of 12 · Ends in 25 min')
+    expect(markup('background-job-row', 'cancel-failed')).toContain('Could not cancel: ')
+    expect(markup('background-job-row', 'wait-ended-by-guard')).toContain(
+      'Ended: no output for 10 min',
+    )
+  })
+
+  it('shows the Try it tab in every state the design names, and the request row for it', () => {
+    const states = (id: string) => SCENES.find((s) => s.id === id)?.states ?? []
+    const markup = (id: string, state: string) =>
+      renderToStaticMarkup(
+        <>
+          {states(id)
+            .find((s) => s.id === state)
+            ?.render()}
+        </>,
+      )
+    expect(states('try-it-tab').map((s) => s.id)).toEqual([
+      'loaded',
+      'several',
+      'did-not-load',
+      'not-checked',
+      'opening',
+      'open-failed',
+      'phone',
+      'full-screen',
+    ])
+    expect(markup('try-it-tab', 'loaded')).toContain('Loaded without errors')
+    expect(markup('try-it-tab', 'did-not-load')).toContain(
+      'Did not load: ReferenceError: endTurn is not defined',
+    )
+    expect(markup('try-it-tab', 'not-checked')).toContain('Not checked')
+    const several = markup('try-it-tab', 'several')
+    for (const label of ['End turn', 'Board', 'Result screen']) expect(several).toContain(label)
+    expect(states('try-it-tab').find((s) => s.id === 'full-screen')?.overlay).toBe(true)
+    expect(markup('request-changes-proof', 'try-it-picked')).toContain(
+      'Require a page to try at sign-off',
+    )
   })
 
   it('lists every scene under a group the index shows', () => {

@@ -21,6 +21,7 @@ import {
   type SignoffAgent,
   type StoryStepLine,
   type StoryStepTone,
+  type TryItView,
   type VerifyProofView,
   type VerifyVerdictNote,
 } from '../../../headless'
@@ -38,6 +39,7 @@ import {
   ReviewTabBar,
   RunModelChip,
   ScreensTab,
+  TryItTab,
   WalkthroughTab,
   type SaveFileHandler,
 } from '../chat/signoff'
@@ -99,6 +101,8 @@ export type FeatureReviewSectionProps = {
   developerChecks?: DeveloperChecksNote
   /** The feature's proof plan, kind by kind, met or not — absent for a run launched without one. */
   proofPlan?: readonly ProofPlanMarkRow[]
+  /** The pages filed to try — the Try it tab, after the walkthrough. */
+  tryIt?: TryItView
 }
 
 const TEST_METHODS: readonly CheckMethodId[] = ['tests']
@@ -229,6 +233,7 @@ export default function FeatureReviewSection({
   developerChecks,
   proofPlan,
   onSetUp,
+  tryIt,
 }: FeatureReviewSectionProps) {
   const { theme, status } = useNativeTheme()
   const [activeTab, setActiveTab] = useState<ReviewTabId | undefined>()
@@ -251,6 +256,7 @@ export default function FeatureReviewSection({
     changedFiles: undefined,
     codeReviews: codeReviews.length,
     ...(leadTab ? { lead: leadTab } : {}),
+    ...(tryIt ? { tryIt: tryIt.state } : {}),
   })
   const currentTab: ReviewTabId | undefined =
     activeTab && tabs.some((t) => t.id === activeTab) ? activeTab : tabs[0]?.id
@@ -499,6 +505,8 @@ export default function FeatureReviewSection({
                 </View>
               ) : null}
             </View>
+          ) : currentTab === 'try-it' && tryIt ? (
+            <TryItTab projectId={projectId} view={tryIt} />
           ) : currentTab === 'tests' ? (
             <ChecksTab
               methods={rows.filter((r) => TEST_METHODS.includes(r.id))}

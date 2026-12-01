@@ -13,7 +13,8 @@ export type WorkBranchChangesNoteProps = { run: ProcessRun }
  */
 export default function WorkBranchChangesNote({ run }: WorkBranchChangesNoteProps) {
   const rows = processWorkBranchChangeRows(run)
-  if (rows.length === 0) return null
+  const { projectId } = run
+  if (rows.length === 0 || !projectId) return null
   return (
     <div className="mx-3 mt-3 flex flex-col gap-1 rounded-md border border-(--border-subtle) bg-(--surface-base) px-2.5 py-2">
       <span className="text-[10px] font-semibold uppercase tracking-wider text-(--text-muted)">
@@ -21,7 +22,7 @@ export default function WorkBranchChangesNote({ run }: WorkBranchChangesNoteProp
       </span>
       {rows.map((row) => (
         <div key={row.id} className="flex min-w-0 items-center gap-2 text-[12px]">
-          <CommitChip projectId={run.projectId} sha={row.sha} />
+          <CommitChip projectId={projectId} sha={row.sha} />
           <span className="min-w-0 flex-1 truncate text-(--text-secondary)" title={row.summary}>
             {row.summary}
           </span>

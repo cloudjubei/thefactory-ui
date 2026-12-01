@@ -6,6 +6,7 @@ import { useProjectsGroups } from '../contexts/ProjectsGroupsContext'
 import { mcpServersIntro, mcpServerViews } from '../utils/mcpServers'
 import { MCP_SERVERS_EVENT } from '../utils/mcpServersConstants'
 import type {
+  McpServerClientInput,
   McpServerInput,
   McpServerOwner,
   McpServerRow,
@@ -23,10 +24,15 @@ export type UseMcpServers = {
   intro: string
   error: string | null
   busy: boolean
-  add: (input: McpServerInput) => Promise<McpServerRow | undefined>
+  /** Add a server, with the client the person registered when given. */
+  add: (input: McpServerInput, client?: McpServerClientInput) => Promise<McpServerRow | undefined>
   remove: (serverId: string) => Promise<boolean>
   setToken: (serverId: string, token: string) => Promise<boolean>
   setOnlyReads: (serverId: string, onlyReads: boolean) => Promise<boolean>
+  /** Set the client the person registered: shown at once, rolled back with why. */
+  setClient: (serverId: string, input: McpServerClientInput) => Promise<boolean>
+  /** Forget it, after the person confirmed: its sign-in goes too. */
+  clearClient: (serverId: string) => Promise<boolean>
   /** Open a server's sign-in inside the app, or show the one open again. */
   signIn: (serverId: string) => Promise<void>
   test: (serverId: string) => Promise<void>
@@ -87,6 +93,7 @@ export function useMcpServers(owner: McpServerOwner): UseMcpServers {
         tests: state.tests,
         testing: state.testing,
         signIns: state.signIns,
+        savingClient: state.savingClient,
         groupTitles,
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -112,6 +119,8 @@ export function useMcpServers(owner: McpServerOwner): UseMcpServers {
     remove: store.remove,
     setToken: store.setToken,
     setOnlyReads: store.setOnlyReads,
+    setClient: store.setClient,
+    clearClient: store.clearClient,
     signIn: store.signIn,
     test: store.test,
     refresh,

@@ -12,6 +12,7 @@ function run(over: Partial<ProcessRun> = {}): ProcessRun {
   return {
     id: 'run-1',
     projectId: 'p',
+    scope: { kind: 'project' as const, projectId: 'p' },
     storyId: 's7',
     title: 'Project- and group-defined agent types',
     plan: {
@@ -44,7 +45,10 @@ function run(over: Partial<ProcessRun> = {}): ProcessRun {
   }
 }
 
-const runChat: ChatContext = processRunChatContext({ id: 'run-1', projectId: 'p' })
+const runChat: ChatContext = processRunChatContext({
+  id: 'run-1',
+  scope: { kind: 'project', projectId: 'p' },
+})
 const index = (id: string) => (id === 's7' ? 7 : undefined)
 const featureIndex = (_s: string, f: string) => (f === 'f2' ? 2 : undefined)
 

@@ -9,6 +9,7 @@ import {
   groupTicketsView,
   chatContextTickets,
   reviewOpenTicketKeys,
+  ticketReviewStage,
   ticketChipView,
   ticketLink,
   ticketMoveDecisionOf,
@@ -836,7 +837,7 @@ describe('the tickets whose commits since review are read', () => {
 describe('the run working a ticket, on its row', () => {
   const reviewRun = {
     id: 'r1',
-    projectId: 'osc-be',
+    scope: { kind: 'group', groupId: 'g1' },
     title: 'Review of P-1',
     status: 'parked',
     ticketReview: { groupId: 'g1', ticketKey: 'P-1', round: 1 },
@@ -869,10 +870,234 @@ describe('the run working a ticket, on its row', () => {
     const mineRow = rowsOf(withRuns.mine).find((r) => r.key === 'P-1')
     expect(mineRow?.run).toMatchObject({
       label: 'Review run · Waiting for you: Approve the push',
-      open: { kind: 'run', projectId: 'osc-be', runId: 'r1' },
+      open: { kind: 'run', scope: { kind: 'group', groupId: 'g1' }, runId: 'r1' },
     })
     expect(rowsOf(withRuns.others).find((r) => r.key === 'P-2')).not.toHaveProperty('run')
     expect(rowsOf(withRuns.search!).find((r) => r.key === 'P-1')?.run?.asks).toBe(true)
     expect(rowsOf(view.mine).find((r) => r.key === 'P-1')).not.toHaveProperty('run')
+  })
+})
+
+describe('everyone else’s tickets by where their review stands', () => {
+  const NOW = Date.parse('2026-11-30T14:00:00.000Z')
+  const RECORDED = '2026-11-30T12:48:14.012Z'
+  const round = (
+    over: Partial<NonNullable<GroupTicket['reviewRound']>> = {},
+  ): NonNullable<GroupTicket['reviewRound']> => ({
+    n: 1,
+    verdict: 'approve-with-notes',
+    recordedAt: RECORDED,
+    merged: false,
+    closed: false,
+    ...over,
+  })
+  const reviewRun = (key: string, id: string, status: ProcessRun['status'], updatedAt = 1) =>
+    ({
+      id,
+      scope: { kind: 'group', groupId: 'g1' },
+      title: `Review of ${key}`,
+      status,
+      ticketReview: { groupId: 'g1', ticketKey: key, round: 1 },
+      plan: { steps: [{ id: 'merge', name: 'Merge', kind: 'action' }], loops: [] },
+      loopCounts: {},
+      ledger: [],
+      startedAt: 1,
+      updatedAt,
+    }) as unknown as ProcessRun
+  const offer = (postedAt: string): NonNullable<GroupTicket['reviewOffer']> => ({
+    id: 'o1',
+    kind: 'next-round',
+    author: 'Aashan',
+    postedAt,
+    permalink: 'https://acme.slack.com/archives/C1/p1',
+    state: 'new',
+    files: 0,
+  })
+  const others = (tickets: GroupTicket[], runs: readonly ProcessRun[] = []) => {
+    const view = groupTicketsView(
+      state({ tab: 'review', byTab: { review: read(tickets) } }),
+      NOW,
+      {},
+      ticketRunIndex('g1', runs, []),
+    )
+    if (view.kind !== 'tickets') throw new Error(view.kind)
+    return view.others
+  }
+  const groupsOf = (side: ReturnType<typeof others>) =>
+    side.groups.map((g) => [g.id, g.heading, keys(g.rows)])
+
+  it('are reviewing while a review run of theirs is current, with no review chat', () => {
+    const side = others(
+      [ticket('A-1'), ticket('A-2'), ticket('A-3')],
+      [reviewRun('A-2', 'r2', 'parked'), reviewRun('A-3', 'r3', 'cancelled')],
+    )
+    expect(groupsOf(side)).toEqual([
+      ['reviewing', 'Reviewing', ['A-2']],
+      ['to-review', 'To review', ['A-1', 'A-3']],
+    ])
+  })
+
+  it('are reviewing while the latest round asked for changes and the review is open', () => {
+    const side = others([
+      ticket('A-1', { reviewRound: round({ verdict: 'changes-requested' }) }),
+      ticket('A-2', { reviewRound: round({ verdict: 'changes-requested', closed: true }) }),
+    ])
+    expect(groupsOf(side)).toEqual([
+      ['reviewing', 'Reviewing', ['A-1']],
+      ['to-review', 'To review', ['A-2']],
+    ])
+  })
+
+  it('are reviewed once the latest round approved, last, after To review', () => {
+    const side = others([
+      ticket('A-1', { reviewRound: round({ verdict: 'approve', closed: true }) }),
+      ticket('A-2'),
+      ticket('A-3', { reviewOpen: true }),
+      ticket('A-4', { reviewRound: round({ merged: true }) }),
+    ])
+    expect(groupsOf(side)).toEqual([
+      ['reviewing', 'Reviewing', ['A-3']],
+      ['to-review', 'To review', ['A-2']],
+      ['reviewed', 'Reviewed', ['A-1', 'A-4']],
+    ])
+    expect(rowsOf(side).map((r) => [r.key, r.reviewStage])).toEqual([
+      ['A-3', 'reviewing'],
+      ['A-2', undefined],
+      ['A-1', 'reviewed'],
+      ['A-4', 'reviewed'],
+    ])
+  })
+
+  it('split off the reviewed ones with nothing reviewing, and leave out an empty To review', () => {
+    expect(groupsOf(others([ticket('A-1', { reviewRound: round() }), ticket('A-2')]))).toEqual([
+      ['to-review', 'To review', ['A-2']],
+      ['reviewed', 'Reviewed', ['A-1']],
+    ])
+    expect(groupsOf(others([ticket('A-1', { reviewRound: round() })]))).toEqual([
+      ['reviewed', 'Reviewed', ['A-1']],
+    ])
+  })
+
+  it('are reviewing again, not reviewed, while a new round works', () => {
+    const side = others(
+      [
+        ticket('A-1', { reviewRound: round() }),
+        ticket('A-2', { reviewRound: round(), reviewOpen: true }),
+      ],
+      [reviewRun('A-1', 'r1', 'running')],
+    )
+    expect(groupsOf(side)).toEqual([['reviewing', 'Reviewing', ['A-1', 'A-2']]])
+  })
+
+  it('go back to To review once an update came after the reviewed round, not before it', () => {
+    const side = others([
+      ticket('A-1', { reviewRound: round(), reviewOffer: offer('2026-11-30T13:00:00.000Z') }),
+      ticket('A-2', { reviewRound: round(), reviewOffer: offer('2026-11-30T11:00:00.000Z') }),
+      ticket('A-3', {
+        reviewRound: round(),
+        reviewOffer: { ...offer('2026-11-30T13:30:00.000Z'), state: 'dismissed' },
+      }),
+    ])
+    expect(groupsOf(side)).toEqual([
+      ['to-review', 'To review', ['A-1', 'A-3']],
+      ['reviewed', 'Reviewed', ['A-2']],
+    ])
+  })
+
+  it('stay one list while none is reviewing or reviewed', () => {
+    expect(others([ticket('A-1'), ticket('A-2')]).groups.map((g) => g.id)).toEqual(['all'])
+  })
+
+  it('say the reviewed round on the row, opening the newest review run however it ended', () => {
+    const side = others(
+      [ticket('A-1', { reviewRound: round({ merged: true }) })],
+      [reviewRun('A-1', 'r-new', 'succeeded', 9), reviewRun('A-1', 'r-old', 'succeeded', 5)],
+    )
+    expect(rowsOf(side)[0]!.run).toMatchObject({
+      kind: 'review',
+      name: 'Review',
+      state: 'Round 1 · Approved with notes · merged',
+      label: 'Review · Round 1 · Approved with notes · merged',
+      asks: false,
+      live: false,
+      open: { kind: 'run', scope: { kind: 'group', groupId: 'g1' }, runId: 'r-new' },
+    })
+    expect(rowsOf(side)[0]!.run!.hint).toContain('1 hour ago')
+  })
+
+  it('open the review chat for a round reviewed with no run, and say no merge it has not had', () => {
+    const side = others([ticket('A-1', { reviewRound: round({ n: 2, verdict: 'approve' }) })])
+    expect(rowsOf(side)[0]!.run).toMatchObject({
+      label: 'Review · Round 2 · Approved',
+      open: { kind: 'review-chat', ticketKey: 'A-1' },
+    })
+  })
+
+  it('say a newer review run that failed over the reviewed round', () => {
+    const side = others(
+      [ticket('A-1', { reviewRound: round() })],
+      [reviewRun('A-1', 'r-failed', 'failed', 9)],
+    )
+    expect(rowsOf(side)[0]!.run).toMatchObject({
+      name: 'Review run',
+      open: { kind: 'run', runId: 'r-failed' },
+    })
+  })
+
+  it('say no reviewed round on a row that is not reviewed', () => {
+    const side = others([
+      ticket('A-1', { reviewRound: round({ verdict: 'changes-requested' }) }),
+      ticket('A-2', { reviewRound: round(), reviewOffer: offer('2026-11-30T13:00:00.000Z') }),
+    ])
+    expect(rowsOf(side).map((r) => r.run)).toEqual([undefined, undefined])
+  })
+})
+
+describe('ticketReviewStage', () => {
+  const ROUND = {
+    n: 3,
+    verdict: 'approve' as const,
+    recordedAt: '2026-11-30T12:00:00.000Z',
+    merged: true,
+    closed: true,
+  }
+  const run = (status: ProcessRun['status']) =>
+    ({ status, plan: { steps: [], loops: [] }, ledger: [] }) as unknown as ProcessRun
+
+  it.each<[string, Parameters<typeof ticketReviewStage>[0], ProcessRun[], string | undefined]>([
+    ['nothing of a review', { reviewOpen: false }, [], undefined],
+    ['its review chat open', { reviewOpen: true }, [], 'reviewing'],
+    ['a review run working', { reviewOpen: false }, [run('running')], 'reviewing'],
+    [
+      'only ended review runs',
+      { reviewOpen: false },
+      [run('succeeded'), run('cancelled')],
+      undefined,
+    ],
+    ['an approved round', { reviewOpen: false, reviewRound: ROUND }, [], 'reviewed'],
+    [
+      'an approved round, reviewed again in a run',
+      { reviewOpen: false, reviewRound: ROUND },
+      [run('parked')],
+      'reviewing',
+    ],
+    [
+      'changes asked for, still open',
+      { reviewOpen: false, reviewRound: { ...ROUND, verdict: 'changes-requested', closed: false } },
+      [],
+      'reviewing',
+    ],
+    [
+      'changes asked for, then closed',
+      { reviewOpen: false, reviewRound: { ...ROUND, verdict: 'changes-requested' } },
+      [],
+      undefined,
+    ],
+  ])('with %s', (_name, ticket, runs, stage) => {
+    expect(ticketReviewStage(ticket, runs)).toBe(stage)
+  })
+
+  it('reads no runs as none', () => {
+    expect(ticketReviewStage({ reviewOpen: false, reviewRound: ROUND })).toBe('reviewed')
   })
 })

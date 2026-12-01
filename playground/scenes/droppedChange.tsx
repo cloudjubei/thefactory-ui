@@ -61,6 +61,7 @@ function run(over: Partial<ProcessRun> = {}): ProcessRun {
   return {
     id: '614dc6cf-2b7e-4d1a-9c3f-8a5e0b7d2c41',
     projectId: 'thefactory-backend',
+    scope: { kind: 'project' as const, projectId: 'thefactory-backend' },
     title: 'Approval details on completions',
     input: { runner: 'cli' },
     status: 'parked',

@@ -106,6 +106,7 @@ function feature(over: Partial<ProcessRun>): ProcessRun {
   return {
     id: '3c9e1f04-7a2b-4d6e-9f18-5b0c2a7e4d91',
     projectId: 'covision-ios',
+    scope: { kind: 'project' as const, projectId: 'covision-ios' },
     title: 'Long profile text',
     featureId: 'b7d2e5a1-0c4f-4e93-8a6b-2f1d9c3e7a50',
     input: { runner: 'cli' },

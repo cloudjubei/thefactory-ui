@@ -8,6 +8,7 @@ const KIND_WORDS: Record<string, readonly [string, string]> = {
   log: ['log', 'logs'],
   file: ['file', 'files'],
   trace: ['trace', 'traces'],
+  'try-it': ['page to try', 'pages to try'],
 }
 
 /**

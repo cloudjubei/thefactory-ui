@@ -32,9 +32,12 @@ export function StatusChip({
   awaitingDecision = false,
   slowLabel,
   alreadyHandled = false,
+  label,
 }: {
   resultType?: ToolResultTypeLike
   timeLabel?: string
+  /** What the row's own state says in place of the chip it would show — a background job's end. */
+  label?: string
   /** The call waits on the user's decision elsewhere: say so rather than spin. */
   awaitingDecision?: boolean
   /** A running call that has run a while: where it waits, and for how long. */
@@ -54,6 +57,22 @@ export function StatusChip({
       >
         <Text style={{ fontSize: 10, fontWeight: '600', color: nativePalette.gray[600] }}>
           {TOOL_ALREADY_HANDLED_LABEL}
+        </Text>
+      </View>
+    )
+  }
+  if (label) {
+    return (
+      <View
+        style={{
+          backgroundColor: 'rgba(59,130,246,0.12)',
+          borderRadius: nativeRadii.round,
+          paddingHorizontal: 6,
+          paddingVertical: 2,
+        }}
+      >
+        <Text style={{ fontSize: 10, fontWeight: '600', color: nativePalette.blue[600] }}>
+          {label}
         </Text>
       </View>
     )

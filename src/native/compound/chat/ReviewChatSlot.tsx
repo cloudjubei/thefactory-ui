@@ -1,3 +1,4 @@
+import type { WorkScope } from 'thefactory-tools/types'
 import type { ReactNode } from 'react'
 import { ScrollView, View } from 'react-native'
 
@@ -14,7 +15,7 @@ import ReviewReplyComposerCard from './ReviewReplyComposerCard'
 export type ReviewChatSlotProps = {
   slot: UseReviewChatSlot
   renderModelChip?: ((picked: LaunchModelChipSlot) => ReactNode) | undefined
-  onOpenRun?: ((projectId: string, runId: string) => void) | undefined
+  onOpenRun?: (scope: WorkScope, runId: string) => void | undefined
 }
 
 /**
@@ -43,7 +44,7 @@ export default function ReviewChatSlot({ slot, renderModelChip, onOpenRun }: Rev
           {...(onOpenRun
             ? {
                 onOpen: (open) => {
-                  if (open.kind === 'run') onOpenRun(open.projectId, open.runId)
+                  if (open.kind === 'run') onOpenRun(open.scope, open.runId)
                 },
               }
             : {})}

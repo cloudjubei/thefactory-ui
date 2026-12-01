@@ -103,6 +103,45 @@ const OTHER_CHAT: ChatMessageLike[] = [
   toolStep('readFile', { path: 'src/native/compound/chat/MessageList.tsx' }),
 ]
 
+const LOOKED_UP: ChatMessageLike = toolStep('findTools', { query: 'delete story' }, [
+  { name: 'deleteStory', description: 'Delete a story', parameters: {} },
+  { name: 'archiveStory', description: 'Archive a story', parameters: {} },
+])
+
+const CATALOGUE_READ: ChatMessageLike = toolStep('useTool', {
+  name: 'readPaths',
+  arguments: { paths: ['src/headless/utils/toolCatalogueUtils.ts'] },
+})
+
+const CATALOGUE_ASK: ChatMessageLike = {
+  id: 't-catalogue-delete',
+  role: 'tool',
+  content: '',
+  toolCall: {
+    toolCallId: 't-catalogue-delete',
+    name: 'useTool',
+    arguments: { name: 'deleteStory', arguments: { storyId: 's1' } },
+    awaitingDecision: true,
+  },
+  toolResult: { type: 'require_confirmation' },
+}
+
+const NOTHING_FOUND: ChatMessageLike = {
+  ...toolStep('findTools', { query: 'fax a ticket' }, { tools: [] }),
+  id: 't-findTools-none',
+}
+
+const CATALOGUE_CHAT: ChatMessageLike[] = [
+  { ...ASK, id: 'catalogue-ask', content: 'Delete the old story.' },
+  LOOKED_UP,
+  { ...BETWEEN, id: 'catalogue-read-first', content: 'Reading it first.' },
+  CATALOGUE_READ,
+  { ...BETWEEN, id: 'catalogue-then-delete', content: 'Deleting it.' },
+  CATALOGUE_ASK,
+  { ...BETWEEN, id: 'catalogue-fax', content: 'And faxing the ticket.' },
+  NOTHING_FOUND,
+]
+
 function Frame({ children, height = 'h-[560px]' }: { children: ReactNode; height?: string }) {
   return (
     <AppSettingsProvider storage={MEMORY}>
@@ -225,6 +264,27 @@ export const CHAT_TOOL_STEP_SCENES: Scene[] = [
         description:
           'A fold opened in one chat does not open the fold at the same place in the next one.',
         render: () => <TwoChats />,
+      },
+    ],
+  },
+  {
+    id: 'chat-tool-catalogue',
+    title: 'Tool catalogue calls',
+    component: 'MessageList',
+    group: 'Chat',
+    description:
+      'A chat offered a core tool list reaches the rest through findTools and useTool. A useTool call reads exactly as a direct call of the tool it named: that name, its arguments, its card and its decision on the row. A findTools call reads “Looked up tools” with the query, and the names it returned under it. Web and mobile read the same.',
+    states: [
+      {
+        id: 'lookup-and-calls',
+        title: 'Lookup and calls',
+        description:
+          'A lookup with what it found, a catalogue read shown as readPaths, a catalogue delete waiting on the person as deleteStory, and a lookup that found nothing.',
+        render: () => (
+          <Frame height="h-[640px]">
+            <MessageList chatId="project_p1" messages={CATALOGUE_CHAT} />
+          </Frame>
+        ),
       },
     ],
   },

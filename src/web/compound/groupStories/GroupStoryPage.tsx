@@ -28,6 +28,7 @@ import { Button } from '../../primitives/Button'
 import { ConfirmDialog } from '../../primitives/Modal'
 import TicketChip from '../chips/TicketChip'
 import Markdown from '../Markdown'
+import GroupPlanGate from '../process/GroupPlanGate'
 import RunAgentButton from '../RunAgentButton'
 import StatusControl from '../StatusControl'
 import { GroupStoryBackButton, GroupStoryRunStatus, GroupStoryStoryChip } from './GroupStoryBits'
@@ -81,6 +82,7 @@ export default function GroupStoryPage({
   const partsText = groupStoryPartsText(story)
   const linksText = groupStoryLinksText(story)
   const runButton = groupStoryRunButton(story)
+  const planningRunId = story.latestRun?.planning ? story.latestRun.groupRunId : undefined
   const description = story.description ?? ''
   const doc = useMemo(() => markdownSections(description), [description])
   const sectionKeys = markdownSectionKeys(doc.sections)
@@ -135,6 +137,21 @@ export default function GroupStoryPage({
       </div>
 
       <div className="flex flex-col gap-3 p-4 @max-3xl:gap-0 @max-3xl:p-0">
+        {planningRunId ? (
+          <div
+            className="rounded-lg p-3 @max-3xl:m-3"
+            style={{
+              background: 'var(--status-review-soft-bg)',
+              border: '1px solid var(--status-review-soft-border)',
+            }}
+          >
+            <GroupPlanGate
+              groupRunId={planningRunId}
+              revision={story.updatedAt}
+              onOpenRun={() => onOpenRun(planningRunId)}
+            />
+          </div>
+        ) : null}
         {story.problems.length > 0 ? (
           <div
             role="alert"

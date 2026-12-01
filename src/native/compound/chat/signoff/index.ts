@@ -21,3 +21,4 @@ export { default as WalkthroughTab, type WalkthroughTabProps } from './Walkthrou
 export { default as WorkBar, type WorkBarProps } from './WorkBar'
 export { toneChip, toneText, type ToneChip } from './tones'
 export type { SaveFileHandler, SaveFileRequest } from './signoffTypes'
+export { default as TryItTab, type TryItTabProps } from './TryItTab'

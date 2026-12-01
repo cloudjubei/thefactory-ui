@@ -31,6 +31,7 @@ const run = (id: string, projectId: string, over: Partial<ProcessRun> = {}): Pro
   ({
     id,
     projectId,
+    scope: { kind: 'project', projectId },
     title: `Run ${id}`,
     status: 'running',
     loopCounts: {},
@@ -445,7 +446,7 @@ describe('groupStatusView: runs that belong to the group or to several members',
     expect(view.sharedRuns).toEqual([
       {
         id: 'review',
-        projectId: 'b',
+        scope: { kind: 'project', projectId: 'b' },
         projectIds: ['b', 'a'],
         title: 'Run review',
         line: expect.any(String),
@@ -480,9 +481,9 @@ describe('groupStatusView: runs that belong to the group or to several members',
       NOW,
     )
 
-    expect(view.sharedRuns.map((row) => [row.id, row.projectId, row.projectIds])).toEqual([
-      ['one', 'a', ['a']],
-      ['outside', 'x', ['x', 'y']],
+    expect(view.sharedRuns.map((row) => [row.id, row.scope, row.projectIds])).toEqual([
+      ['one', { kind: 'project', projectId: 'a' }, ['a']],
+      ['outside', { kind: 'project', projectId: 'x' }, ['x', 'y']],
     ])
     expect(view.members[0]?.runs).toEqual([])
     expect(labels(view.members[0]?.badges ?? [])).toEqual(['Running 1'])
@@ -500,9 +501,9 @@ describe('groupStatusView: runs that belong to the group or to several members',
     )
 
     expect(view.sharedRuns).toEqual([])
-    expect(view.members.map((m) => m.runs.map((row) => [row.id, row.projectId]))).toEqual([
-      [['other-group', 'a']],
-      [['elsewhere', 'x']],
+    expect(view.members.map((m) => m.runs.map((row) => [row.id, row.scope]))).toEqual([
+      [['other-group', { kind: 'project', projectId: 'a' }]],
+      [['elsewhere', { kind: 'project', projectId: 'x' }]],
     ])
     expect(labels(view.headline)).toEqual(['Running 2'])
   })

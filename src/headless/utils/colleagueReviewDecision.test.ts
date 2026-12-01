@@ -28,7 +28,7 @@ const action = (id: string, over: Partial<ReviewDecisionAction> = {}): ReviewDec
 })
 
 const SEND = action('send-reply', { primary: true, editsText: true })
-const MERGE = action('approve-and-merge')
+const MERGE = action('approve-and-merge', { editsText: true })
 const KEEP = action('request-changes', { noteRequired: true })
 const STOP = action('abandon')
 
@@ -75,7 +75,7 @@ describe('inlineReviewDecisionActions', () => {
         id: 'approve-and-merge',
         label: 'Approve & merge',
         primary: false,
-        editsText: false,
+        editsText: true,
         noteRequired: false,
       },
       {
@@ -169,6 +169,10 @@ describe('reviewDecisionProblem', () => {
     expect(reviewDecisionProblem(KEEP, '', 'Check the Monday locale.')).toBeUndefined()
   })
 
+  it('lets approving and merging go with an empty box: the group’s merged message goes then', () => {
+    expect(reviewDecisionProblem(MERGE, ' ', '')).toBeUndefined()
+  })
+
   it('lets the rest go as they are', () => {
     expect(reviewDecisionProblem(MERGE, '', '')).toBeUndefined()
     expect(reviewDecisionProblem(STOP, '', '')).toBeUndefined()
@@ -189,11 +193,27 @@ describe('reviewDecisionMetadata', () => {
     expect(reviewDecisionMetadata(KEEP, DRAFT, 'edited', ' Check the locale. ')).toEqual({
       args: { choice: 'request-changes', note: 'Check the locale.' },
     })
-    expect(reviewDecisionMetadata(MERGE, DRAFT, 'edited', 'note')).toEqual({
-      args: { choice: 'approve-and-merge' },
-    })
     expect(reviewDecisionMetadata(STOP, DRAFT, 'edited', 'note')).toEqual({
       args: { choice: 'abandon' },
+    })
+  })
+})
+
+describe('reviewDecisionMetadata — approve and merge', () => {
+  it('carries the box as the merged message, the untouched draft too', () => {
+    expect(
+      reviewDecisionMetadata(MERGE, DRAFT, ' Thanks Saif, now it’s all great :) ', ''),
+    ).toEqual({
+      args: { choice: 'approve-and-merge', reply: 'Thanks Saif, now it’s all great :)' },
+    })
+    expect(reviewDecisionMetadata(MERGE, DRAFT, DRAFT, '')).toEqual({
+      args: { choice: 'approve-and-merge', reply: DRAFT },
+    })
+  })
+
+  it('carries an emptied box as empty, so the agent’s draft is not taken for it', () => {
+    expect(reviewDecisionMetadata(MERGE, DRAFT, '  \n', '')).toEqual({
+      args: { choice: 'approve-and-merge', reply: '' },
     })
   })
 })
@@ -208,7 +228,15 @@ describe('reviewGateAnswer', () => {
       choice: 'approve',
       gateAction: { id: 'send-reply', text: 'Thanks, all good.' },
     })
-    expect(reviewGateAnswer(MERGE, DRAFT, 'edited', '')).toEqual({
+    expect(reviewGateAnswer(MERGE, DRAFT, ' Thanks Saif ', '')).toEqual({
+      choice: 'approve',
+      gateAction: { id: 'approve-and-merge', text: 'Thanks Saif' },
+    })
+    expect(reviewGateAnswer(MERGE, DRAFT, DRAFT, '')).toEqual({
+      choice: 'approve',
+      gateAction: { id: 'approve-and-merge', text: DRAFT },
+    })
+    expect(reviewGateAnswer(MERGE, DRAFT, '', '')).toEqual({
       choice: 'approve',
       gateAction: { id: 'approve-and-merge' },
     })
@@ -286,6 +314,47 @@ describe('reviewDecisionVerdict', () => {
       tone: 'done',
       summary: 'Nothing to fix.',
     })
+  })
+
+  const from = (who: Record<string, string> | undefined, r: ColleagueReview = review) =>
+    ({
+      ...r,
+      rounds: r.rounds.map((x) => ({
+        ...x,
+        submission: { ...x.submission, ...(who ? { from: who } : {}) },
+      })),
+    }) as ColleagueReview
+
+  it('names who posted the update, and says their @name becomes a mention when their Slack id is known', () => {
+    expect(reviewDecisionVerdict(from({ name: 'Saif', slackUserId: 'U0ACUKRS9TJ' }))).toMatchObject(
+      { fromLabel: 'From Saif', mentionHint: '@Saif becomes a mention.' },
+    )
+  })
+
+  it('names who posted it without a hint when no Slack id is known', () => {
+    const verdict = reviewDecisionVerdict(from({ name: 'Adrian Sule' }))
+    expect(verdict?.fromLabel).toBe('From Adrian Sule')
+    expect(verdict).not.toHaveProperty('mentionHint')
+  })
+
+  it('names the latest recorded round’s poster, and no one when the round names none', () => {
+    const two = {
+      ...review,
+      rounds: [
+        {
+          ...review.rounds[0]!,
+          submission: { ...review.rounds[0]!.submission, from: { name: 'Saif' } },
+        },
+        {
+          ...review.rounds[0]!,
+          n: 2,
+          submission: { ...review.rounds[0]!.submission, from: { name: 'Bo' } },
+        },
+        { ...review.rounds[0]!, n: 3, recordedAt: undefined },
+      ],
+    } as unknown as ColleagueReview
+    expect(reviewDecisionVerdict(two)?.fromLabel).toBe('From Bo')
+    expect(reviewDecisionVerdict(review)).not.toHaveProperty('fromLabel')
   })
 
   it('is nothing before a round is recorded, or without a review', () => {

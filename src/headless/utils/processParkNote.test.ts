@@ -22,6 +22,7 @@ import {
   PARK_NOTE_COUNTER_FROM,
   PARK_NOTE_MAX_LENGTH,
   REQUEST_PROOF_CHOICES,
+  TRY_IT_PROOF_KIND,
   RETRY_NOTE_COPY,
   SEND_TO_DEVELOPER_NOTE_COPY,
   SEND_TO_DEVELOPER_UNCHECKED_NOTE_COPY,
@@ -207,6 +208,15 @@ describe('toggleRequestedProof', () => {
     expect(toggleRequestedProof(['unit-tests'], 'unit-tests', true)).toEqual(['unit-tests'])
   })
 
+  it('keeps a page to try when it is switched on, after the video', () => {
+    expect(toggleRequestedProof(['ui-video', 'unit-tests'], TRY_IT_PROOF_KIND, true)).toEqual([
+      'unit-tests',
+      'ui-video',
+      'try-it',
+    ])
+    expect(toggleRequestedProof(['try-it'], TRY_IT_PROOF_KIND, false)).toEqual([])
+  })
+
   it('switches a kind off', () => {
     expect(toggleRequestedProof(['unit-tests', 'ui-before-after'], 'unit-tests', false)).toEqual([
       'ui-before-after',
@@ -225,6 +235,12 @@ describe('requestProofChoices', () => {
     )
   })
 
+  it('offers a page to try at sign-off after the video', () => {
+    expect(requestProofChoices().find((c) => c.kind === TRY_IT_PROOF_KIND)?.label).toBe(
+      'Require a page to try at sign-off',
+    )
+  })
+
   it('holds off a kind the run cannot produce, saying why', () => {
     const choices = requestProofChoices([
       { kind: 'ui-before-after', reason: 'No runnable browser app.' },
@@ -233,6 +249,7 @@ describe('requestProofChoices', () => {
     expect(choices.map((c) => [c.kind, c.unavailable])).toEqual([
       ['ui-before-after', 'No runnable browser app.'],
       ['ui-video', undefined],
+      ['try-it', undefined],
       ['unit-tests', undefined],
       ['live-backend', undefined],
     ])

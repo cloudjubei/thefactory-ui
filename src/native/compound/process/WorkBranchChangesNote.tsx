@@ -15,7 +15,8 @@ export type WorkBranchChangesNoteProps = { run: ProcessRun }
 export default function WorkBranchChangesNote({ run }: WorkBranchChangesNoteProps) {
   const { theme } = useNativeTheme()
   const rows = processWorkBranchChangeRows(run)
-  if (rows.length === 0) return null
+  const { projectId } = run
+  if (rows.length === 0 || !projectId) return null
   return (
     <View
       style={{
@@ -43,7 +44,7 @@ export default function WorkBranchChangesNote({ run }: WorkBranchChangesNoteProp
       </Text>
       {rows.map((row) => (
         <View key={row.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <CommitChip projectId={run.projectId} sha={row.sha} />
+          <CommitChip projectId={projectId} sha={row.sha} />
           <Text numberOfLines={2} style={{ flex: 1, fontSize: 12, color: theme.text.secondary }}>
             {row.summary}
           </Text>

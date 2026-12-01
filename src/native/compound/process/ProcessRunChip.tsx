@@ -1,3 +1,4 @@
+import type { WorkScope } from 'thefactory-tools/types'
 import { Pressable, Text, View } from 'react-native'
 
 import {
@@ -18,7 +19,7 @@ import { useNativeTheme } from '../../hooks/useNativeTheme'
 export type ProcessRunChipProps = {
   processRunId: string
   /** Open the pipeline — in the run's own project, which need not be the chat's. The card's only action, by design. */
-  onOpen: (processRunId: string, projectId: string) => void
+  onOpen: (processRunId: string, scope: WorkScope) => void
 }
 
 /**
@@ -79,7 +80,7 @@ export default function ProcessRunChip({ processRunId, onOpen }: ProcessRunChipP
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: nativeSpace[2] }}>
         <Pressable
           accessibilityRole="button"
-          onPress={() => onOpen(processRunId, run.projectId)}
+          onPress={() => onOpen(processRunId, run.scope)}
           style={{
             borderWidth: 1,
             borderColor: theme.border.default,

@@ -67,6 +67,7 @@ function storyRun(fix: ProcessLedgerEntry): ProcessRun {
   return {
     id: 'ff1aa45c-afc7-4324-b8e2-2fe05de1f874',
     projectId: 'thefactory-ui',
+    scope: { kind: 'project' as const, projectId: 'thefactory-ui' },
     storyId: STORY_ID,
     title: 'Agent-to-agent chat messaging: approval preview',
     status: 'parked',
@@ -158,6 +159,7 @@ function fixRun(verify: ProcessLedgerEntry[], report: ProcessLedgerEntry): Proce
   return {
     id: FIX_RUN_ID,
     projectId: 'thefactory-ui',
+    scope: { kind: 'project' as const, projectId: 'thefactory-ui' },
     title: 'Fix',
     parentRunId: 'ff1aa45c-afc7-4324-b8e2-2fe05de1f874',
     parentStepId: 'fix',

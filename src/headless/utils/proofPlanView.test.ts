@@ -49,10 +49,20 @@ describe('proofKindOptions', () => {
       'code-review',
       'ui-before-after',
       'ui-video',
+      'try-it',
       'live-backend',
       'live-check',
       'manual',
     ])
+  })
+
+  it('offers a page to try after the video, saying what it asks for', () => {
+    expect(proofKindOptions().find((o) => o.kind === 'try-it')).toEqual({
+      kind: 'try-it',
+      label: 'Try it',
+      meaning:
+        "A small page built from the project's real pieces that you try yourself at sign-off",
+    })
   })
 
   it('says what each kind asks for', () => {

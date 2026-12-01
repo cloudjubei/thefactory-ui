@@ -1,3 +1,4 @@
+import type { WorkScope } from 'thefactory-tools/types'
 import type { ReactNode } from 'react'
 import {
   launchAgentPickMetadata,
@@ -20,7 +21,7 @@ export type GroupTicketPageScreenProps = {
   onOpenStory: (groupStoryId: string) => void
   onOpenPartStory: (projectId: string, storyId: string) => void
   /** Open a run's page in its project: a review run, or the run a round started as a run is reviewed in. */
-  onOpenRun: (projectId: string, runId: string) => void
+  onOpenRun: (scope: WorkScope, runId: string) => void
   /** Open a ticket's chat once it has started, or one of its chats. */
   onOpenChat: (context: ChatContext) => void
   /** The app's model chip — the agent a review round runs on. */

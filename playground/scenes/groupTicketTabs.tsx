@@ -472,7 +472,7 @@ export const GROUP_TICKET_TAB_SCENES: Scene[] = [
         id: 'in-review-reviewing',
         title: 'In review: Reviewing and To review',
         description:
-          'Everyone else’s tickets under review stand apart above the ones not reviewed yet, in any tab. A reply waiting on one puts it on top, newest first, saying who replied, when and what was pushed since the last round: 3 new commits, or No new commits (nothing changed: the round can wait). A ticket with no reply but history rewritten since review says so; a ticket where nothing came stays plain. To review keeps board order. With nothing under review the list shows as before, no headings.',
+          'Everyone else’s tickets under review stand apart above the ones not reviewed yet, in any tab. A reply waiting on one puts it on top, newest first, saying who replied, when and what was pushed since the last round: 3 new commits, or No new commits (nothing changed: the round can wait). A ticket with no reply but history rewritten since review says so; a ticket where nothing came stays plain. To review keeps board order. A ticket whose latest round approved goes under Reviewed, last (Tickets tab — the run working a ticket shows it). With nothing reviewing or reviewed the list shows as before, no headings.',
         render: () => tabs({ state: REVIEWING_TAB(), commits: REVIEWING_COMMITS }),
       },
       {

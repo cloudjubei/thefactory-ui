@@ -59,7 +59,7 @@ export function processTallyByProject(
 ): ReadonlyMap<string, ProcessTally> {
   const out = new Map<string, ProcessTally>()
   for (const r of runs) {
-    if (r.parentRunId) continue
+    if (r.parentRunId || !r.projectId) continue
     const news = chatNews?.get(r.id)
     const asks = (news?.asks ?? 0) > 0
     const unread = (news?.unread ?? 0) > 0

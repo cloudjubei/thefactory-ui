@@ -39,8 +39,10 @@ const INPUTS: ProcessInput[] = [
   { name: 'focus', label: 'What to check', kind: 'text', required: true },
 ]
 
-const ONE_REPO = processLaunchRepos('app', undefined)
-const STACK = processLaunchRepos('app', {
+const APP = { kind: 'project', projectId: 'app' } as const
+
+const ONE_REPO = processLaunchRepos(APP, undefined)
+const STACK = processLaunchRepos(APP, {
   parts: [
     { role: 'backend', serve: ['serve'] },
     { role: 'web', serve: ['serve'] },
@@ -76,7 +78,7 @@ describe('processLaunchRepos', () => {
   })
 
   it('asks for the project alone for a stack of one part', () => {
-    const repos = processLaunchRepos('app', { parts: [{ role: 'web', serve: ['s'] }] })
+    const repos = processLaunchRepos(APP, { parts: [{ role: 'web', serve: ['s'] }] })
     expect(repos.repos.map((r) => r.project)).toEqual(['app'])
   })
 
@@ -86,13 +88,26 @@ describe('processLaunchRepos', () => {
   })
 
   it('offers no single ref when a part comes from another project', () => {
-    const repos = processLaunchRepos('app', {
+    const repos = processLaunchRepos(APP, {
       parts: [
         { role: 'backend', project: 'api', serve: ['s'] },
         { role: 'web', serve: ['s'] },
       ],
     })
     expect(repos.one).toBeUndefined()
+  })
+
+  it('asks a group for no ref at all, whatever it serves', () => {
+    const group = { kind: 'group', groupId: 'app' } as const
+    expect(processLaunchRepos(group, undefined)).toEqual({ repos: [] })
+    expect(
+      processLaunchRepos(group, {
+        parts: [
+          { role: 'backend', project: 'api', serve: ['s'] },
+          { role: 'web', project: 'app', serve: ['s'] },
+        ],
+      }),
+    ).toEqual({ repos: [] })
   })
 })
 

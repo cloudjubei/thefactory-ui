@@ -26,6 +26,10 @@ export const PROJECT_SEARCH_TEXT = {
   title: 'Search',
   placeholder: 'Search files, stories, features and notes',
   idle: 'Find anything in this project — a file and the lines that match, a story, a feature or a note.',
+  idleGroup:
+    'Find anything in this group’s projects — a file and the lines that match, a story, a feature or a note.',
+  membersLabel: 'Projects',
+  unsearched: (titles: readonly string[]) => `Couldn’t search ${titles.join(', ')}.`,
   short: `Type at least ${PROJECT_SEARCH_MIN_QUERY_CHARS} characters to search.`,
   searching: 'Searching…',
   failed: 'The search failed.',

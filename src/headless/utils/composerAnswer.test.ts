@@ -63,7 +63,9 @@ describe('composerMessageRoute', () => {
 
 describe('composerRunIdOfChat', () => {
   it('is the run whose own chat the person types in', () => {
-    const own = getChatContextKey(processRunChatContext({ id: 'run-1', projectId: 'osc-be' }))
+    const own = getChatContextKey(
+      processRunChatContext({ id: 'run-1', scope: { kind: 'project', projectId: 'osc-be' } }),
+    )
     expect(composerRunIdOfChat(own)).toBe('run-1')
   })
 

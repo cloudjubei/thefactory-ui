@@ -135,6 +135,14 @@ export const RUN_WAITING_DEVELOPER = reviewRun('OSC-405', {
   },
 } as Partial<ProcessRun>)
 
+/** OSC-396: reviewed in a run that went well, its round approved with notes and merged. */
+export const RUN_REVIEWED = reviewRun('OSC-396', {
+  status: 'succeeded',
+  endedAt: MINUTES_AGO(50),
+  updatedAt: MINUTES_AGO(50),
+  ledger: [...DONE_TO_MERGE, entry('merge', 55, 'passed')],
+} as Partial<ProcessRun>)
+
 /** OSC-412's group story building, both projects going. */
 export const GROUP_RUN_BUILDING = {
   id: 'group-run-renewal',
@@ -215,7 +223,7 @@ export const MERGE_DONE = mergeJob({
 /** OSC's runs as the Tickets tab reads them once for the list. */
 export const TICKET_RUNS: TicketRunIndex = ticketRunIndex(
   GROUP,
-  [RUN_AT_PUSH, RUN_MERGING, RUN_BRINGING_BASE, RUN_FAILED, RUN_WAITING_DEVELOPER],
+  [RUN_AT_PUSH, RUN_MERGING, RUN_BRINGING_BASE, RUN_FAILED, RUN_WAITING_DEVELOPER, RUN_REVIEWED],
   [GROUP_RUN_BUILDING],
 )
 

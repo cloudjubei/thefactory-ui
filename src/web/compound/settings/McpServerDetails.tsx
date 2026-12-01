@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import {
   MCP_SERVER_ACTIONS,
+  MCP_SERVER_CLIENT_TEXT,
   MCP_SERVER_ASKS_TAG,
   MCP_SERVER_FIELD_LABELS,
   MCP_SERVER_ONLY_READS_HINT,
@@ -17,6 +18,7 @@ import { Button } from '../../primitives/Button'
 import Field from '../../primitives/Field'
 import { Switch } from '../../primitives/Switch'
 import { SecretInput } from '../SecretInput'
+import { McpServerClientSection, type McpServerClientActions } from './McpServerClient'
 
 const TONE_CLASS: Record<McpServerStatusTone, string> = {
   done: 'badge--done',
@@ -33,7 +35,7 @@ export function McpServerStatusChip({ view }: { view: McpServerView }) {
   )
 }
 
-export type McpServerActions = {
+export type McpServerActions = McpServerClientActions & {
   busy: boolean
   /** Open the server's sign-in inside the app, or show the one open again. */
   onSignIn: (serverId: string) => void | Promise<void>
@@ -116,7 +118,18 @@ export default function McpServerDetails({
   onTest,
   onSetOnlyReads,
   onRemove,
-}: { view: McpServerView; showUrl?: boolean } & McpServerActions) {
+  onSetClient,
+  onClearClient,
+  editingClient = false,
+  forgettingClient = false,
+}: {
+  view: McpServerView
+  showUrl?: boolean
+  /** Start on the client form — for a fixed showcase state. */
+  editingClient?: boolean
+  /** Start on Forget's confirm — for a fixed showcase state. */
+  forgettingClient?: boolean
+} & McpServerActions) {
   const access = view.access
   return (
     <div className="flex flex-col gap-3">
@@ -127,6 +140,11 @@ export default function McpServerDetails({
         <span className="text-[12px] break-words text-(--text-secondary)">{view.reason}</span>
       ) : null}
       {view.note ? <span className="text-sm text-(--text-secondary)">{view.note}</span> : null}
+      {view.signInFailure ? (
+        <span className="text-[12px] break-words text-(--status-stuck-soft-fg)">
+          {MCP_SERVER_CLIENT_TEXT.signInFailed(view.signInFailure)}
+        </span>
+      ) : null}
 
       {access?.kind === 'sign-in' ? (
         <Button
@@ -143,6 +161,14 @@ export default function McpServerDetails({
       {access?.kind === 'token' ? (
         <TokenField view={view} saved={access.saved} busy={busy} onSetToken={onSetToken} />
       ) : null}
+      <McpServerClientSection
+        view={view}
+        busy={busy}
+        onSetClient={onSetClient}
+        onClearClient={onClearClient}
+        initialEditing={editingClient}
+        initialForgetting={forgettingClient}
+      />
 
       <div className="flex flex-col gap-1">
         <Switch

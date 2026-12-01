@@ -72,6 +72,9 @@ import type {
   AnswerSignInSessionData,
   AnswerSignInSessionErrors,
   AnswerSignInSessionResponses,
+  AnswerStoryPlanQuestionData,
+  AnswerStoryPlanQuestionErrors,
+  AnswerStoryPlanQuestionResponses,
   ApplyCliAgentArtifactData,
   ApplyCliAgentArtifactErrors,
   ApplyCliAgentArtifactResponses,
@@ -105,6 +108,15 @@ import type {
   AttachRunWalkthroughLinkData,
   AttachRunWalkthroughLinkErrors,
   AttachRunWalkthroughLinkResponses,
+  BringInProcessGroupPushedCommitsData,
+  BringInProcessGroupPushedCommitsErrors,
+  BringInProcessGroupPushedCommitsResponses,
+  BringInProcessRunPushedCommitsData,
+  BringInProcessRunPushedCommitsErrors,
+  BringInProcessRunPushedCommitsResponses,
+  CancelBackgroundJobData,
+  CancelBackgroundJobErrors,
+  CancelBackgroundJobResponses,
   CancelCliAgentActionData,
   CancelCliAgentActionErrors,
   CancelCliAgentActionResponses,
@@ -148,6 +160,12 @@ import type {
   ClearDbDockerSpaceData,
   ClearDbDockerSpaceErrors,
   ClearDbDockerSpaceResponses,
+  ClearGroupMcpServerClientData,
+  ClearGroupMcpServerClientErrors,
+  ClearGroupMcpServerClientResponses,
+  ClearProjectMcpServerClientData,
+  ClearProjectMcpServerClientErrors,
+  ClearProjectMcpServerClientResponses,
   CloneOverseerData,
   CloneOverseerErrors,
   CloneOverseerResponses,
@@ -254,6 +272,9 @@ import type {
   CreateReviewEvidenceMediaUrlData,
   CreateReviewEvidenceMediaUrlErrors,
   CreateReviewEvidenceMediaUrlResponses,
+  CreateReviewEvidenceTryItUrlData,
+  CreateReviewEvidenceTryItUrlErrors,
+  CreateReviewEvidenceTryItUrlResponses,
   CreateRunnerPairingData,
   CreateRunnerPairingResponses,
   CreateStoryData,
@@ -267,6 +288,9 @@ import type {
   DecideDesignTidyMoveData,
   DecideDesignTidyMoveErrors,
   DecideDesignTidyMoveResponses,
+  DecideProcessGroupPlanData,
+  DecideProcessGroupPlanErrors,
+  DecideProcessGroupPlanResponses,
   DelegateProcessRunAskData,
   DelegateProcessRunAskErrors,
   DelegateProcessRunAskResponses,
@@ -417,6 +441,9 @@ import type {
   FinishMcpServerSignInData,
   FinishMcpServerSignInErrors,
   FinishMcpServerSignInResponses,
+  FinishProcessRunStepByHandData,
+  FinishProcessRunStepByHandErrors,
+  FinishProcessRunStepByHandResponses,
   FinishProviderOAuthData,
   FinishProviderOAuthErrors,
   FinishProviderOAuthResponses,
@@ -524,6 +551,14 @@ import type {
   GetDocumentData,
   GetDocumentErrors,
   GetDocumentResponses,
+  GetEfficiencyBackfillData,
+  GetEfficiencyBackfillResponses,
+  GetEfficiencyStatsData,
+  GetEfficiencyStatsErrors,
+  GetEfficiencyStatsResponses,
+  GetEfficiencyTurnsData,
+  GetEfficiencyTurnsErrors,
+  GetEfficiencyTurnsResponses,
   GetEntityData,
   GetEntityErrors,
   GetEntityResponses,
@@ -557,9 +592,17 @@ import type {
   GetGitTextRecoveryData,
   GetGitTextRecoveryErrors,
   GetGitTextRecoveryResponses,
+  GetGroupGitStatusData,
+  GetGroupGitStatusErrors,
+  GetGroupGitStatusResponses,
+  GetGroupKnowledgeOverviewData,
+  GetGroupKnowledgeOverviewErrors,
+  GetGroupKnowledgeOverviewResponses,
   GetGroupQueueData,
   GetGroupQueueErrors,
   GetGroupQueueResponses,
+  GetGroupReviewEvidenceContentData,
+  GetGroupReviewEvidenceContentResponses,
   GetGroupStoryData,
   GetGroupStoryErrors,
   GetGroupStoryResponses,
@@ -620,6 +663,9 @@ import type {
   GetProcessGroupOutputData,
   GetProcessGroupOutputErrors,
   GetProcessGroupOutputResponses,
+  GetProcessGroupPlanData,
+  GetProcessGroupPlanErrors,
+  GetProcessGroupPlanResponses,
   GetProcessGroupRunData,
   GetProcessGroupRunDeliveryData,
   GetProcessGroupRunDeliveryErrors,
@@ -719,6 +765,8 @@ import type {
   GetReviewEvidenceContentResponses,
   GetReviewEvidenceDiffData,
   GetReviewEvidenceDiffResponses,
+  GetReviewEvidenceTryItFileData,
+  GetReviewEvidenceTryItFileResponses,
   GetReviewEvidenceVideoComparisonPictureData,
   GetReviewEvidenceVideoComparisonPictureResponses,
   GetRunDiagnosticsData,
@@ -730,10 +778,16 @@ import type {
   GetStoriesOrderResponses,
   GetStoryData,
   GetStoryErrors,
+  GetStoryPlanData,
+  GetStoryPlanErrors,
+  GetStoryPlanResponses,
   GetStoryResponses,
   GetToolCallSlipStatsData,
   GetToolCallSlipStatsErrors,
   GetToolCallSlipStatsResponses,
+  GetToolMissStatsData,
+  GetToolMissStatsErrors,
+  GetToolMissStatsResponses,
   GetUserSettingData,
   GetUserSettingErrors,
   GetUserSettingResponses,
@@ -847,6 +901,9 @@ import type {
   ListActivitiesData,
   ListActivitiesErrors,
   ListActivitiesResponses,
+  ListBackgroundJobsData,
+  ListBackgroundJobsErrors,
+  ListBackgroundJobsResponses,
   ListChatsData,
   ListChatsResponses,
   ListChatSummariesData,
@@ -900,6 +957,9 @@ import type {
   ListDocumentsData,
   ListDocumentsErrors,
   ListDocumentsResponses,
+  ListEfficiencyFindingsData,
+  ListEfficiencyFindingsErrors,
+  ListEfficiencyFindingsResponses,
   ListEntitiesData,
   ListEntitiesErrors,
   ListEntitiesResponses,
@@ -920,6 +980,9 @@ import type {
   ListGroupAgentTypesData,
   ListGroupAgentTypesErrors,
   ListGroupAgentTypesResponses,
+  ListGroupFilesData,
+  ListGroupFilesErrors,
+  ListGroupFilesResponses,
   ListGroupMcpServersData,
   ListGroupMcpServersErrors,
   ListGroupMcpServersResponses,
@@ -929,6 +992,12 @@ import type {
   ListGroupNotesData,
   ListGroupNotesErrors,
   ListGroupNotesResponses,
+  ListGroupReviewEvidenceData,
+  ListGroupReviewEvidenceErrors,
+  ListGroupReviewEvidenceResponses,
+  ListGroupReviewEvidenceTextsData,
+  ListGroupReviewEvidenceTextsErrors,
+  ListGroupReviewEvidenceTextsResponses,
   ListGroupStoriesData,
   ListGroupStoriesErrors,
   ListGroupStoriesResponses,
@@ -946,6 +1015,7 @@ import type {
   ListPendingCliAgentActionsData,
   ListPendingCliAgentActionsResponses,
   ListProcessesData,
+  ListProcessesErrors,
   ListProcessesResponses,
   ListProcessGroupRunBranchesData,
   ListProcessGroupRunBranchesErrors,
@@ -1037,6 +1107,9 @@ import type {
   ListToolCallSlipsData,
   ListToolCallSlipsErrors,
   ListToolCallSlipsResponses,
+  ListToolMissesData,
+  ListToolMissesErrors,
+  ListToolMissesResponses,
   ListToolsData,
   ListToolsErrors,
   ListToolsResponses,
@@ -1424,6 +1497,9 @@ import type {
   SaveProjectAgentTypeSlotsData,
   SaveProjectAgentTypeSlotsErrors,
   SaveProjectAgentTypeSlotsResponses,
+  SaveSlackThreadToKnowledgeData,
+  SaveSlackThreadToKnowledgeErrors,
+  SaveSlackThreadToKnowledgeResponses,
   ScanCodeIntelData,
   ScanCodeIntelErrors,
   ScanCodeIntelResponses,
@@ -1439,6 +1515,9 @@ import type {
   SearchFilesData,
   SearchFilesErrors,
   SearchFilesResponses,
+  SearchGroupFilesData,
+  SearchGroupFilesErrors,
+  SearchGroupFilesResponses,
   SendBackDesignProposalData,
   SendBackDesignProposalErrors,
   SendBackDesignProposalResponses,
@@ -1498,6 +1577,9 @@ import type {
   SetColleagueReviewSourceSettingsData,
   SetColleagueReviewSourceSettingsErrors,
   SetColleagueReviewSourceSettingsResponses,
+  SetGroupMcpServerClientData,
+  SetGroupMcpServerClientErrors,
+  SetGroupMcpServerClientResponses,
   SetGroupMcpServerTokenData,
   SetGroupMcpServerTokenErrors,
   SetGroupMcpServerTokenResponses,
@@ -1527,6 +1609,9 @@ import type {
   SetProcessRunSlotCapData,
   SetProcessRunSlotCapErrors,
   SetProcessRunSlotCapResponses,
+  AttachProcessRunGroupStoryData,
+  AttachProcessRunGroupStoryErrors,
+  AttachProcessRunGroupStoryResponses,
   SetProcessRunTurnLimitData,
   SetProcessRunTurnLimitErrors,
   SetProcessRunTurnLimitResponses,
@@ -1539,6 +1624,9 @@ import type {
   SetProjectDeviceAutomationData,
   SetProjectDeviceAutomationErrors,
   SetProjectDeviceAutomationResponses,
+  SetProjectMcpServerClientData,
+  SetProjectMcpServerClientErrors,
+  SetProjectMcpServerClientResponses,
   SetProjectMcpServerTokenData,
   SetProjectMcpServerTokenErrors,
   SetProjectMcpServerTokenResponses,
@@ -1575,6 +1663,8 @@ import type {
   StartDbData,
   StartDbErrors,
   StartDbResponses,
+  StartEfficiencyBackfillData,
+  StartEfficiencyBackfillResponses,
   StartFeatureRequestAgainData,
   StartFeatureRequestAgainErrors,
   StartFeatureRequestAgainResponses,
@@ -2299,7 +2389,7 @@ export const removeGroupMcpServer = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * A new `url` or `authType` removes the stored credential, so the server needs signing in again. `onlyReads: true` is the person saying the server only reads: its tools run unasked in chats and runs get them, except one the server marks destructive. A new `url` turns it off unless the same edit sets it.
+ * A new `url` or `authType` removes the stored credential and any hand-registered client, so the server needs signing in again. `onlyReads: true` is the person saying the server only reads: its tools run unasked in chats and runs get them, except one the server marks destructive. A new `url` turns it off unless the same edit sets it.
  */
 export const editGroupMcpServer = <ThrowOnError extends boolean = false>(
   options: Options<EditGroupMcpServerData, ThrowOnError>,
@@ -2338,7 +2428,45 @@ export const setGroupMcpServerToken = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * Open the server’s sign-in page inside the app, in the person’s sign-in profile on the machine this backend runs on, as a sign-in session: the answer is the session to show. The page comes back to this backend’s own callback, `http://localhost:<PORT>/api/v1/mcp-servers/oauth/callback`. The session finishes once the credential is kept there, and `mcpServers:updated` arrives with `action: "signed-in"`; it closes when the person declined or it failed. Asking again while the server’s sign-in is open answers the open one. 422 when the server cannot start a sign-in, 502 when the page could not be opened.
+ * Go back to registering a client at sign-in: the hand-registered client, its secret and every token issued to it are removed, so the server needs signing in again.
+ */
+export const clearGroupMcpServerClient = <ThrowOnError extends boolean = false>(
+  options: Options<ClearGroupMcpServerClientData, ThrowOnError>,
+) =>
+  (options.client ?? client).delete<
+    ClearGroupMcpServerClientResponses,
+    ClearGroupMcpServerClientErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects-groups/{id}/mcp-servers/{serverId}/client',
+    ...options,
+  })
+
+/**
+ * Set the client the person registered with the server’s authorization server, for one that lets no client register: sign-in then uses it and never registers. The secret is kept encrypted and never answered back (`client.hasClientSecret`). A different `clientId` or secret removes the tokens the old client was issued; a new `redirectUrl` alone keeps them. 400 for a server that does not sign in, an empty client id or a return address that is not http(s).
+ */
+export const setGroupMcpServerClient = <ThrowOnError extends boolean = false>(
+  options: Options<SetGroupMcpServerClientData, ThrowOnError>,
+) =>
+  (options.client ?? client).put<
+    SetGroupMcpServerClientResponses,
+    SetGroupMcpServerClientErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects-groups/{id}/mcp-servers/{serverId}/client',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+/**
+ * Open the server’s sign-in page inside the app, in the person’s sign-in profile on the machine this backend runs on, as a sign-in session: the answer is the session to show. The page comes back to this backend’s own callback, `http://localhost:<PORT>/api/v1/mcp-servers/oauth/callback`, or to the return address of the server’s hand-registered client, which the page watches for. A server with a hand-registered client signs in with it and registers none. The session finishes once the credential is kept there, and `mcpServers:updated` arrives with `action: "signed-in"`; it closes when the person declined or it failed. When the server turned the sign-in down (an unknown client or a wrong secret among others), `mcpServers:updated` arrives with `action: "sign-in-failed"` and the server’s row says why in `signInFailure`. Asking again while the server’s sign-in is open answers the open one. 422 when the server cannot start a sign-in, 502 when the page could not be opened.
  */
 export const startGroupMcpServerSignIn = <ThrowOnError extends boolean = false>(
   options: Options<StartGroupMcpServerSignInData, ThrowOnError>,
@@ -2437,7 +2565,7 @@ export const removeProjectMcpServer = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * A new `url` or `authType` removes the stored credential, so the server needs signing in again. `onlyReads: true` is the person saying the server only reads: its tools run unasked in chats and runs get them, except one the server marks destructive. A new `url` turns it off unless the same edit sets it.
+ * A new `url` or `authType` removes the stored credential and any hand-registered client, so the server needs signing in again. `onlyReads: true` is the person saying the server only reads: its tools run unasked in chats and runs get them, except one the server marks destructive. A new `url` turns it off unless the same edit sets it.
  */
 export const editProjectMcpServer = <ThrowOnError extends boolean = false>(
   options: Options<EditProjectMcpServerData, ThrowOnError>,
@@ -2476,7 +2604,45 @@ export const setProjectMcpServerToken = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * Open the server’s sign-in page inside the app, in the person’s sign-in profile on the machine this backend runs on, as a sign-in session: the answer is the session to show. The page comes back to this backend’s own callback, `http://localhost:<PORT>/api/v1/mcp-servers/oauth/callback`. The session finishes once the credential is kept there, and `mcpServers:updated` arrives with `action: "signed-in"`; it closes when the person declined or it failed. Asking again while the server’s sign-in is open answers the open one. 422 when the server cannot start a sign-in, 502 when the page could not be opened.
+ * Go back to registering a client at sign-in: the hand-registered client, its secret and every token issued to it are removed, so the server needs signing in again.
+ */
+export const clearProjectMcpServerClient = <ThrowOnError extends boolean = false>(
+  options: Options<ClearProjectMcpServerClientData, ThrowOnError>,
+) =>
+  (options.client ?? client).delete<
+    ClearProjectMcpServerClientResponses,
+    ClearProjectMcpServerClientErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects/{id}/mcp-servers/{serverId}/client',
+    ...options,
+  })
+
+/**
+ * Set the client the person registered with the server’s authorization server, for one that lets no client register: sign-in then uses it and never registers. The secret is kept encrypted and never answered back (`client.hasClientSecret`). A different `clientId` or secret removes the tokens the old client was issued; a new `redirectUrl` alone keeps them. 400 for a server that does not sign in, an empty client id or a return address that is not http(s).
+ */
+export const setProjectMcpServerClient = <ThrowOnError extends boolean = false>(
+  options: Options<SetProjectMcpServerClientData, ThrowOnError>,
+) =>
+  (options.client ?? client).put<
+    SetProjectMcpServerClientResponses,
+    SetProjectMcpServerClientErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects/{id}/mcp-servers/{serverId}/client',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+/**
+ * Open the server’s sign-in page inside the app, in the person’s sign-in profile on the machine this backend runs on, as a sign-in session: the answer is the session to show. The page comes back to this backend’s own callback, `http://localhost:<PORT>/api/v1/mcp-servers/oauth/callback`, or to the return address of the server’s hand-registered client, which the page watches for. A server with a hand-registered client signs in with it and registers none. The session finishes once the credential is kept there, and `mcpServers:updated` arrives with `action: "signed-in"`; it closes when the person declined or it failed. When the server turned the sign-in down (an unknown client or a wrong secret among others), `mcpServers:updated` arrives with `action: "sign-in-failed"` and the server’s row says why in `signInFailure`. Asking again while the server’s sign-in is open answers the open one. 422 when the server cannot start a sign-in, 502 when the page could not be opened.
  */
 export const startProjectMcpServerSignIn = <ThrowOnError extends boolean = false>(
   options: Options<StartProjectMcpServerSignInData, ThrowOnError>,
@@ -2728,7 +2894,7 @@ export const updateStoryNote = <ThrowOnError extends boolean = false>(
 export const listProcesses = <ThrowOnError extends boolean = false>(
   options?: Options<ListProcessesData, ThrowOnError>,
 ) =>
-  (options?.client ?? client).get<ListProcessesResponses, unknown, ThrowOnError>({
+  (options?.client ?? client).get<ListProcessesResponses, ListProcessesErrors, ThrowOnError>({
     responseType: 'json',
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/processes',
@@ -2823,7 +2989,7 @@ export const listProcessRuns = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * Start a process with no story, from its id, a project and the values its form asks for, on the agent named. The run is returned at once; follow it on its updates.
+ * Start a process with no story, from its id, a project — or a `scope`, a group’s to run it as a whole, in no checkout — and the values its form asks for, on the agent named. The run is returned at once; follow it on its updates.
  */
 export const startProcessRun = <ThrowOnError extends boolean = false>(
   options: Options<StartProcessRunData, ThrowOnError>,
@@ -2840,7 +3006,7 @@ export const startProcessRun = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * The form a process with no story starts from: where the process comes from for the project (`scope`), what it asks for, the steps these values would run, and the first thing wrong with them. Nothing starts.
+ * The form a process with no story starts from — for a project, or for a group as a whole when the body names a group `scope` — where the process comes from (`scope`), what it asks for, the steps these values would run, and the first thing wrong with them, a step a group’s run cannot take included. Nothing starts.
  */
 export const previewProcessRun = <ThrowOnError extends boolean = false>(
   options: Options<PreviewProcessRunData, ThrowOnError>,
@@ -3214,6 +3380,24 @@ export const resolveProcessRunIntegrationConflict = <ThrowOnError extends boolea
     ...options,
   })
 
+export const bringInProcessRunPushedCommits = <ThrowOnError extends boolean = false>(
+  options: Options<BringInProcessRunPushedCommitsData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    BringInProcessRunPushedCommitsResponses,
+    BringInProcessRunPushedCommitsErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-runs/{runId}/bring-in-pushed',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
 export const sendProcessRunBackForChanges = <ThrowOnError extends boolean = false>(
   options: Options<SendProcessRunBackForChangesData, ThrowOnError>,
 ) =>
@@ -3238,6 +3422,24 @@ export const reviveProcessRun = <ThrowOnError extends boolean = false>(
     ...options,
   })
 
+export const finishProcessRunStepByHand = <ThrowOnError extends boolean = false>(
+  options: Options<FinishProcessRunStepByHandData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    FinishProcessRunStepByHandResponses,
+    FinishProcessRunStepByHandErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-runs/{runId}/finish-by-hand',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
 export const setProcessRunManager = <ThrowOnError extends boolean = false>(
   options: Options<SetProcessRunManagerData, ThrowOnError>,
 ) =>
@@ -3249,6 +3451,24 @@ export const setProcessRunManager = <ThrowOnError extends boolean = false>(
     responseType: 'json',
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/process-runs/{runId}/manager',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+export const attachProcessRunGroupStory = <ThrowOnError extends boolean = false>(
+  options: Options<AttachProcessRunGroupStoryData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    AttachProcessRunGroupStoryResponses,
+    AttachProcessRunGroupStoryErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-runs/{runId}/group-story',
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -3832,6 +4052,20 @@ export const retryProcessGroupPullRequests = <ThrowOnError extends boolean = fal
     responseType: 'json',
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/process-group-runs/{groupRunId}/sign-off/retry',
+    ...options,
+  })
+
+export const bringInProcessGroupPushedCommits = <ThrowOnError extends boolean = false>(
+  options: Options<BringInProcessGroupPushedCommitsData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    BringInProcessGroupPushedCommitsResponses,
+    BringInProcessGroupPushedCommitsErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-group-runs/{groupRunId}/sign-off/bring-in-pushed',
     ...options,
   })
 
@@ -4594,6 +4828,38 @@ export const createReviewEvidenceMediaUrl = <ThrowOnError extends boolean = fals
     ...options,
   })
 
+/**
+ * A short-lived URL of a page to try’s entry, for a sandboxed frame: its own files load by relative path under the same grant. Relative to the server and scoped to this item only. 404 for an item that is no page to try.
+ */
+export const createReviewEvidenceTryItUrl = <ThrowOnError extends boolean = false>(
+  options: Options<CreateReviewEvidenceTryItUrlData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    CreateReviewEvidenceTryItUrlResponses,
+    CreateReviewEvidenceTryItUrlErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects/{projectId}/review-evidence/{evidenceId}/try-it-url',
+    ...options,
+  })
+
+/**
+ * A file of a page to try, sandboxed (scripts only, an opaque origin) and never cached. 403 for a grant that is not for this item; 404 for an item that is no page to try, or a file it was not filed with or whose bytes changed.
+ */
+export const getReviewEvidenceTryItFile = <ThrowOnError extends boolean = false>(
+  options: Options<GetReviewEvidenceTryItFileData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<GetReviewEvidenceTryItFileResponses, unknown, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects/{projectId}/review-evidence/{evidenceId}/try-it/{token}/{*}',
+    ...options,
+  })
+
+/**
+ * The filed file’s bytes. 409 for a page to try, which opens only sandboxed at the URL createReviewEvidenceTryItUrl mints.
+ */
 export const getReviewEvidenceContent = <ThrowOnError extends boolean = false>(
   options: Options<GetReviewEvidenceContentData, ThrowOnError>,
 ) =>
@@ -4625,6 +4891,53 @@ export const getReviewEvidenceDiff = <ThrowOnError extends boolean = false>(
   (options.client ?? client).get<GetReviewEvidenceDiffResponses, unknown, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/projects/{projectId}/review-evidence/diff',
+    ...options,
+  })
+
+/**
+ * What the group’s own runs filed, newest first; one run’s with `runId`.
+ */
+export const listGroupReviewEvidence = <ThrowOnError extends boolean = false>(
+  options: Options<ListGroupReviewEvidenceData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<
+    ListGroupReviewEvidenceResponses,
+    ListGroupReviewEvidenceErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/groups/{groupId}/review-evidence',
+    ...options,
+  })
+
+export const listGroupReviewEvidenceTexts = <ThrowOnError extends boolean = false>(
+  options: Options<ListGroupReviewEvidenceTextsData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    ListGroupReviewEvidenceTextsResponses,
+    ListGroupReviewEvidenceTextsErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/groups/{groupId}/review-evidence/texts',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+/**
+ * The bytes of a file one of the group’s own runs filed.
+ */
+export const getGroupReviewEvidenceContent = <ThrowOnError extends boolean = false>(
+  options: Options<GetGroupReviewEvidenceContentData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<GetGroupReviewEvidenceContentResponses, unknown, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/groups/{groupId}/review-evidence/{evidenceId}/content',
     ...options,
   })
 
@@ -6281,6 +6594,9 @@ export const discardHeldAgentMessage = <ThrowOnError extends boolean = false>(
     },
   })
 
+/**
+ * Start a topic chat on a project or group. `guidance`, when given, is kept in the chat’s prompt for its agent and never shown as a message.
+ */
 export const createTopicChat = <ThrowOnError extends boolean = false>(
   options: Options<CreateTopicChatData, ThrowOnError>,
 ) =>
@@ -7971,6 +8287,125 @@ export const getToolCallSlipStats = <ThrowOnError extends boolean = false>(
   })
 
 /**
+ * Agent runs that ended over the last `sinceDays` days (default 7): runs, turns, cost, read share and waste, the waste by kind, and runs by model and role, most waste first.
+ */
+export const getEfficiencyStats = <ThrowOnError extends boolean = false>(
+  options?: Options<GetEfficiencyStatsData, ThrowOnError>,
+) =>
+  (options?.client ?? client).get<
+    GetEfficiencyStatsResponses,
+    GetEfficiencyStatsErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/efficiency/stats',
+    ...options,
+  })
+
+/**
+ * The wasteful turns and calls of those runs, newest first, each with its kind, tokens, dollars and time wasted, and the run and chat it came from.
+ */
+export const listEfficiencyFindings = <ThrowOnError extends boolean = false>(
+  options?: Options<ListEfficiencyFindingsData, ThrowOnError>,
+) =>
+  (options?.client ?? client).get<
+    ListEfficiencyFindingsResponses,
+    ListEfficiencyFindingsErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/efficiency/findings',
+    ...options,
+  })
+
+/**
+ * One agent run turn by turn, from its chat on disk: usage, gaps, calls and findings per turn.
+ */
+export const getEfficiencyTurns = <ThrowOnError extends boolean = false>(
+  options: Options<GetEfficiencyTurnsData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<
+    GetEfficiencyTurnsResponses,
+    GetEfficiencyTurnsErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/efficiency/turns',
+    ...options,
+  })
+
+/**
+ * Where filling the records from transcripts on disk stands.
+ */
+export const getEfficiencyBackfill = <ThrowOnError extends boolean = false>(
+  options?: Options<GetEfficiencyBackfillData, ThrowOnError>,
+) =>
+  (options?.client ?? client).get<GetEfficiencyBackfillResponses, unknown, ThrowOnError>({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/efficiency/backfill',
+    ...options,
+  })
+
+/**
+ * Fill the records from the agent-run transcripts on disk changed in the last `sinceDays` days (default 14), in the background; a fill already running is joined. Each run is kept once.
+ */
+export const startEfficiencyBackfill = <ThrowOnError extends boolean = false>(
+  options: Options<StartEfficiencyBackfillData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<StartEfficiencyBackfillResponses, unknown, ThrowOnError>({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/efficiency/backfill',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+/**
+ * Background jobs of every running agent, newest first: each with its owner (route, agent run, chat, project), status, how long it ran, its limit, how long until the guard ends it, its progress, and who ended it.
+ */
+export const listBackgroundJobs = <ThrowOnError extends boolean = false>(
+  options?: Options<ListBackgroundJobsData, ThrowOnError>,
+) =>
+  (options?.client ?? client).get<
+    ListBackgroundJobsResponses,
+    ListBackgroundJobsErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/background-jobs',
+    ...options,
+  })
+
+/**
+ * Cancel a running background job for a person, with their reason: its work is told to stop, and the agent that started it is told who cancelled it and why. `already-ended` hands back the job as it ended; a job no owner named has is 404.
+ */
+export const cancelBackgroundJob = <ThrowOnError extends boolean = false>(
+  options: Options<CancelBackgroundJobData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    CancelBackgroundJobResponses,
+    CancelBackgroundJobErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/background-jobs/{jobId}/cancel',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+/**
  * Video uses over the last `sinceDays` days (default 30), newest first: digests built or reused, agent reads of a video, digests staged into a CLI agent’s workspace, and the usage of the runs and API turns that carried video. Never the video, its text or its path: a video is told apart by a hash.
  */
 export const listVideoUse = <ThrowOnError extends boolean = false>(
@@ -9306,6 +9741,9 @@ export const requestCliRunReview = <ThrowOnError extends boolean = false>(
     },
   })
 
+/**
+ * Sign a CLI agent in inside the app, as a sign-in session: the answer is the session, whose prompt the app shows and whose page the person signs in on (`remoteBrowser:watch` under the sign-in scope), driven and closed through the `sign-in-sessions` routes. Once the login is saved `cli:auth-status-changed` tells it, the sign-in card named by `captureId` is answered, and the session ends (`signInSessions:changed`). Asking again while it is open opens nothing more and answers the open session. 409 when the card named does not ask for this sign-in, 502 when the sign-in could not be opened, 503 at once when Docker is not reachable (every CLI login runs in the sandbox container).
+ */
 export const startCliAuthLogin = <ThrowOnError extends boolean = false>(
   options: Options<StartCliAuthLoginData, ThrowOnError>,
 ) =>
@@ -9499,6 +9937,68 @@ export const revealGroupNote = <ThrowOnError extends boolean = false>(
     responseType: 'json',
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/groups/{groupId}/notes/{noteId}/reveal',
+    ...options,
+  })
+
+/**
+ * Each member project's entries in a folder (its top when none is named).
+ */
+export const listGroupFiles = <ThrowOnError extends boolean = false>(
+  options: Options<ListGroupFilesData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<ListGroupFilesResponses, ListGroupFilesErrors, ThrowOnError>({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/groups/{groupId}/files',
+    ...options,
+  })
+
+/**
+ * Search every member project's files, stories, features and notes, as its own Search tab does.
+ */
+export const searchGroupFiles = <ThrowOnError extends boolean = false>(
+  options: Options<SearchGroupFilesData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<SearchGroupFilesResponses, SearchGroupFilesErrors, ThrowOnError>({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/groups/{groupId}/files/search',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+/**
+ * Each member project's git status and the branch it is on.
+ */
+export const getGroupGitStatus = <ThrowOnError extends boolean = false>(
+  options: Options<GetGroupGitStatusData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<GetGroupGitStatusResponses, GetGroupGitStatusErrors, ThrowOnError>(
+    {
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }],
+      url: '/api/v1/groups/{groupId}/git/status',
+      ...options,
+    },
+  )
+
+/**
+ * Each member project's stored overview, as its own Knowledge tab shows it.
+ */
+export const getGroupKnowledgeOverview = <ThrowOnError extends boolean = false>(
+  options: Options<GetGroupKnowledgeOverviewData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<
+    GetGroupKnowledgeOverviewResponses,
+    GetGroupKnowledgeOverviewErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/groups/{groupId}/knowledge/overview',
     ...options,
   })
 
@@ -10114,6 +10614,27 @@ export const dismissColleagueReviewOffer = <ThrowOnError extends boolean = false
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/groups/{groupId}/review-offers/{offerId}/dismiss',
     ...options,
+  })
+
+/**
+ * Save a Slack thread as a knowledge document of one of the group’s projects, titled from its first message, every message with its author, time, link, text and files, kept as outside content. Saving the same thread again updates its document (`created: false`). With `story`, also makes a story in a project of the group whose description links the document and the thread. 400 for a project outside the group, a link that is not a Slack message’s, a connection that is not Slack’s, a link of another workspace than the connection signs in to, or several Slack connections and none named; 404 for an unknown group; 409 when no Slack connection exists, the connection must sign in again, or the project has no folder on this machine; 502 when Slack cannot read the thread.
+ */
+export const saveSlackThreadToKnowledge = <ThrowOnError extends boolean = false>(
+  options: Options<SaveSlackThreadToKnowledgeData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    SaveSlackThreadToKnowledgeResponses,
+    SaveSlackThreadToKnowledgeErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/groups/{groupId}/slack-thread-knowledge',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
   })
 
 /**
@@ -10959,4 +11480,96 @@ export const getOverseerGitDiffSummary = <ThrowOnError extends boolean = false>(
       'Content-Type': 'application/json',
       ...options.headers,
     },
+  })
+
+/**
+ * The plan a planning run drafted for the story, with the story as it would be after it: each feature new, changed, dropped or unchanged, and the questions with their ready answers. Nothing on the story changes until the plan is approved at its gate.
+ */
+export const getStoryPlan = <ThrowOnError extends boolean = false>(
+  options: Options<GetStoryPlanData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<GetStoryPlanResponses, GetStoryPlanErrors, ThrowOnError>({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects/{projectId}/stories/{storyId}/plan',
+    ...options,
+  })
+
+/**
+ * Answer one of the plan’s questions, with one of its ready answers or the person’s own. The answer is applied with the plan when it is approved.
+ */
+export const answerStoryPlanQuestion = <ThrowOnError extends boolean = false>(
+  options: Options<AnswerStoryPlanQuestionData, ThrowOnError>,
+) =>
+  (options.client ?? client).put<
+    AnswerStoryPlanQuestionResponses,
+    AnswerStoryPlanQuestionErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects/{projectId}/stories/{storyId}/plan/questions/{questionId}',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+export const getProcessGroupPlan = <ThrowOnError extends boolean = false>(
+  options: Options<GetProcessGroupPlanData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<
+    GetProcessGroupPlanResponses,
+    GetProcessGroupPlanErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-group-runs/{groupRunId}/plan',
+    ...options,
+  })
+
+export const decideProcessGroupPlan = <ThrowOnError extends boolean = false>(
+  options: Options<DecideProcessGroupPlanData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    DecideProcessGroupPlanResponses,
+    DecideProcessGroupPlanErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-group-runs/{groupRunId}/plan',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+/**
+ * Tools chat turns reached past the ones they were offered over the last `sinceDays` days (default 7), newest first: each tool a `findTools` lookup found (a nameless one when it found none) and each tool a `useTool` call ran.
+ */
+export const listToolMisses = <ThrowOnError extends boolean = false>(
+  options?: Options<ListToolMissesData, ThrowOnError>,
+) =>
+  (options?.client ?? client).get<ListToolMissesResponses, ListToolMissesErrors, ThrowOnError>({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/tool-misses',
+    ...options,
+  })
+
+/**
+ * The same misses counted overall and per tool: calls, lookups, the chats and chat kinds that missed it, when last, and whether it belongs among the tools offered up front.
+ */
+export const getToolMissStats = <ThrowOnError extends boolean = false>(
+  options?: Options<GetToolMissStatsData, ThrowOnError>,
+) =>
+  (options?.client ?? client).get<GetToolMissStatsResponses, GetToolMissStatsErrors, ThrowOnError>({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/tool-misses/stats',
+    ...options,
   })

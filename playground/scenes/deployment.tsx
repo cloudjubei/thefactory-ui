@@ -1,0 +1,273 @@
+import { DeploymentGroupPage, DeploymentProjectPage, ModelChip } from 'thefactory-ui/web'
+import type {
+  UseDeploymentRecipeDraft,
+  UseGroupDeployment,
+  UseProjectDeployment,
+} from 'thefactory-ui/headless'
+import type { Scene, SceneState } from '../showcase/types'
+import {
+  CARRY_ON_ASKED,
+  DONE,
+  FAILED_OPTIONAL,
+  FAILED_REQUIRED,
+  GROUP_LIVE,
+  GROUP_LIVE_RUNS,
+  GROUP_PARTLY,
+  GROUP_PAST,
+  GROUP_PAST_RUNS,
+  NO_TESTS_RECIPE,
+  PAST,
+  REFUSED_PROBLEMS,
+  REFUSED_STEPS,
+  RELEASE_RECIPE,
+  RUNNING,
+  STOPPED,
+  WAITING_CONFIRM,
+  groupDeployment,
+  projectDeployment,
+  recipeDraft,
+} from './deploymentFixtures'
+
+const noop = () => {}
+
+function Chip() {
+  return (
+    <ModelChip
+      editable
+      model="claude-opus-5-5"
+      activeConfig={{
+        id: 'cfg-1',
+        name: 'Claude Opus',
+        provider: 'anthropic',
+        model: 'claude-opus-5-5',
+      }}
+      recents={[]}
+      configs={[]}
+      onPick={noop}
+      onOpenSettings={noop}
+      getPrice={async () => undefined}
+      useCli
+      onToggleUseCli={noop}
+      enabledClis={['claude-code']}
+      activeCli="claude-code"
+      onPickCli={noop}
+      cliModels={[{ id: 'claude-opus-5-5', label: 'Opus 5.5', cli: 'claude-code' }]}
+      onPickCliModel={noop}
+    />
+  )
+}
+
+function Project({
+  deployment,
+  draft = recipeDraft(undefined),
+  runId,
+}: {
+  deployment: UseProjectDeployment
+  draft?: UseDeploymentRecipeDraft
+  runId?: string
+}) {
+  return (
+    <DeploymentProjectPage
+      deployment={deployment}
+      draft={draft}
+      renderModelChip={() => <Chip />}
+      {...(runId ? { runId } : {})}
+      onOpenRun={noop}
+      onBack={noop}
+    />
+  )
+}
+
+function Group({
+  deployment,
+  groupRunId,
+}: {
+  deployment: UseGroupDeployment
+  groupRunId?: string
+}) {
+  return (
+    <DeploymentGroupPage
+      deployment={deployment}
+      renderModelChip={() => <Chip />}
+      {...(groupRunId ? { groupRunId } : {})}
+      onOpenGroupRun={noop}
+      onBack={noop}
+    />
+  )
+}
+
+const live = (run: typeof RUNNING) =>
+  projectDeployment({ recipe: RELEASE_RECIPE, runs: [run, ...PAST], skips: ['slack-tests'] })
+
+/** Every decided state of a project's Deployment page, as design B draws them. */
+export const DEPLOYMENT_PROJECT_STATES: SceneState[] = [
+  {
+    id: 'empty-recipe',
+    title: 'No recipe yet',
+    description: 'A project with no recipe: nothing to start until steps are added.',
+    render: () => <Project deployment={projectDeployment({ recipe: null })} />,
+  },
+  {
+    id: 'recipe-problems',
+    title: 'Recipe refused',
+    description: 'The editor open on steps the backend refused, each problem on the step it names.',
+    render: () => (
+      <Project
+        deployment={projectDeployment({ recipe: null })}
+        draft={recipeDraft(REFUSED_STEPS, REFUSED_PROBLEMS)}
+      />
+    ),
+  },
+  {
+    id: 'start',
+    title: 'Ready to start',
+    description: 'The recipe with its optional tests step turned off, the agent chip and Start.',
+    render: () => (
+      <Project
+        deployment={projectDeployment({
+          recipe: RELEASE_RECIPE,
+          runs: PAST,
+          skips: ['slack-tests'],
+        })}
+      />
+    ),
+  },
+  {
+    id: 'running',
+    title: 'Running, output streaming',
+    description: 'The current step open with its output as it streams in; Start off while it runs.',
+    render: () => <Project deployment={live(RUNNING)} />,
+  },
+  {
+    id: 'waiting-confirm',
+    title: 'Waiting for you to confirm',
+    description:
+      'Push dev, on its own step: what it does, the exact commit, the commits it carries.',
+    render: () => <Project deployment={live(WAITING_CONFIRM)} />,
+  },
+  {
+    id: 'failed',
+    title: 'Failed at an optional step',
+    description: 'The output, why it failed, Retry, Carry on and Stop deployment.',
+    render: () => <Project deployment={live(FAILED_OPTIONAL)} />,
+  },
+  {
+    id: 'failed-required',
+    title: 'Failed at a required step',
+    description: 'No Carry on past a required step: Retry or Stop only.',
+    render: () => (
+      <Project
+        deployment={projectDeployment({ recipe: NO_TESTS_RECIPE, runs: [FAILED_REQUIRED] })}
+      />
+    ),
+  },
+  {
+    id: 'carry-on-asked',
+    title: 'Carry on asked',
+    description: 'The first Carry on asks once more, naming the error and what runs next.',
+    render: () => <Project deployment={live(CARRY_ON_ASKED)} />,
+  },
+  {
+    id: 'done',
+    title: 'Done',
+    description: 'A finished deployment opened from the past list.',
+    render: () => (
+      <Project
+        deployment={projectDeployment({ recipe: RELEASE_RECIPE, runs: [DONE] })}
+        runId={DONE.id}
+      />
+    ),
+  },
+  {
+    id: 'stopped',
+    title: 'Stopped',
+    description: 'A stopped deployment opened: where it stopped, and that nothing is undone.',
+    render: () => (
+      <Project
+        deployment={projectDeployment({ recipe: RELEASE_RECIPE, runs: [STOPPED] })}
+        runId={STOPPED.id}
+      />
+    ),
+  },
+  {
+    id: 'stop-asked',
+    title: 'Stop asks first',
+    overlay: true,
+    description: 'Stop always confirms: Keep going or Stop.',
+    render: () => (
+      <Project
+        deployment={projectDeployment({
+          recipe: RELEASE_RECIPE,
+          runs: [WAITING_CONFIRM, ...PAST],
+          stopAsked: WAITING_CONFIRM.id,
+        })}
+      />
+    ),
+  },
+]
+
+/** Every decided state of a group's Deployment page. */
+export const DEPLOYMENT_GROUP_STATES: SceneState[] = [
+  {
+    id: 'start',
+    title: 'Start several projects',
+    description:
+      'Pick projects, each with its own optional steps; one without a recipe cannot be picked.',
+    render: () => (
+      <Group deployment={groupDeployment({ runs: GROUP_PAST_RUNS, groupRuns: [GROUP_PAST] })} />
+    ),
+  },
+  {
+    id: 'two-projects',
+    title: 'Two projects in different states',
+    description:
+      'One waits for its own confirmation, the other runs; each folded around where it is.',
+    render: () => (
+      <Group
+        deployment={groupDeployment({
+          runs: [...GROUP_LIVE_RUNS, ...GROUP_PAST_RUNS],
+          groupRuns: [GROUP_LIVE, GROUP_PAST],
+        })}
+      />
+    ),
+  },
+  {
+    id: 'not-started',
+    title: 'One project not started',
+    description:
+      'A group start that started the projects it could, naming the one it could not and why.',
+    render: () => (
+      <Group
+        deployment={groupDeployment({
+          runs: [...GROUP_LIVE_RUNS, ...GROUP_PAST_RUNS],
+          groupRuns: [GROUP_PARTLY, GROUP_PAST],
+        })}
+      />
+    ),
+  },
+]
+
+export const DEPLOYMENT_SCENES: Scene[] = [
+  {
+    id: 'deployment-project',
+    title: 'Deployment · project',
+    component: 'DeploymentProjectPage',
+    group: 'Project',
+    kind: 'screen',
+    wide: true,
+    description:
+      'A project’s Deployment page (design B, step list): the recipe and start, the run live with its decisions on the step they belong to, and the deployments before.',
+    states: DEPLOYMENT_PROJECT_STATES,
+  },
+  {
+    id: 'deployment-group',
+    title: 'Deployment · group',
+    component: 'DeploymentGroupPage',
+    group: 'Project',
+    kind: 'screen',
+    wide: true,
+    description:
+      'A group’s Deployment page: each project’s steps with its own confirmations and Stop, the projects it could not start, and the start of several at once.',
+    states: DEPLOYMENT_GROUP_STATES,
+  },
+]

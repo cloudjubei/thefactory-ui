@@ -1,15 +1,18 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import type { ResourceLink } from 'thefactory-tools/types'
+import type { ResourceLink, WorkScope } from 'thefactory-tools/types'
 import {
+  ALL_MEMBERS,
   PROJECT_SEARCH_QUERY_PARAM,
   PROJECT_SEARCH_TEXT,
   fileLocationPath,
+  memberOptions,
   projectSearchSummary,
   searchMatchSegments,
   searchRecordChip,
   stepSearchCursor,
   useProjectSearch,
+  useProjectsOptional,
   useReferences,
   type ProjectSearchFileRow,
   type ProjectSearchRecordRow,
@@ -18,30 +21,46 @@ import {
 import Alert from '../../primitives/Alert'
 import { Button } from '../../primitives/Button'
 import { Input } from '../../primitives/Input'
+import SegmentedControl from '../../primitives/SegmentedControl'
 import Spinner from '../../primitives/Spinner'
 import { IconClose, IconSearch } from '../../icons'
+import ProjectChip from '../chips/ProjectChip'
 import ReferenceChip from '../chips/ReferenceChip'
 import StatusControl from '../StatusControl'
 import { FileTypeIcon } from '../files/FileTypeIcon'
 import { PathDisplay } from '../PathDisplay'
 
 export type ProjectSearchViewProps = {
-  projectId: string | undefined
+  /** The project searched, or the group whose projects are searched all at once. */
+  scope: WorkScope | undefined
   /** Opens a story, feature or note a result names. */
   onOpenResource: (link: ResourceLink) => void
 }
 
 /**
- * A project's Search tab: one box that finds its files (with the lines that
- * matched), stories, features and notes, listed under a heading per kind with
- * its count. Arrow keys move through the results, Enter opens one, Escape
- * clears the box; the query lives in `?q=` so Back returns to it.
+ * A project's Search tab — or a group's, over all its projects at once: one box
+ * that finds files (with the lines that matched), stories, features and notes,
+ * listed under a heading per kind with its count. In a group each result names
+ * its project, and a switch shows one project's results alone. Arrow keys move
+ * through the results, Enter opens one, Escape clears the box; the query lives
+ * in `?q=` so Back returns to it.
  */
-export default function ProjectSearchView({ projectId, onOpenResource }: ProjectSearchViewProps) {
+export default function ProjectSearchView({ scope, onOpenResource }: ProjectSearchViewProps) {
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
-  const search = useProjectSearch(projectId, params.get(PROJECT_SEARCH_QUERY_PARAM) ?? '')
-  const { describeLink } = useReferences({ scope: projectId ? { projectId } : undefined })
+  const search = useProjectSearch(scope, params.get(PROJECT_SEARCH_QUERY_PARAM) ?? '')
+  const projects = useProjectsOptional()?.projects
+  const groupId = scope?.kind === 'group' ? scope.groupId : undefined
+  const titleOf = (projectId: string) =>
+    projects?.find((p) => p.id === projectId)?.title ?? projectId
+  const { describeLink } = useReferences({
+    scope:
+      scope?.kind === 'group'
+        ? { groupId: scope.groupId }
+        : scope
+          ? { projectId: scope.projectId }
+          : undefined,
+  })
   const [cursor, setCursor] = useState(-1)
   const listId = useId()
   const rowRefs = useRef(new Map<string, HTMLDivElement>())
@@ -70,8 +89,15 @@ export default function ProjectSearchView({ projectId, onOpenResource }: Project
 
   const open = (target: ProjectSearchTarget) => {
     if (target.type === 'resource') onOpenResource(target.link)
-    else if (projectId) navigate(fileLocationPath(projectId, target.path, target.line))
+    else {
+      const place = { projectId: target.projectId, ...(groupId ? { groupId } : {}) }
+      navigate(fileLocationPath(place, target.path, target.line))
+    }
   }
+  const summary = () => projectSearchSummary(groups, searched, groupId ? 'group' : 'project')
+  const unsearched = search.members
+    .filter((m) => m.error !== undefined)
+    .map((m) => titleOf(m.projectId))
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -110,7 +136,7 @@ export default function ProjectSearchView({ projectId, onOpenResource }: Project
             {...(activeKey ? { 'aria-activedescendant': rowId(listId, activeKey) } : {})}
             placeholder={PROJECT_SEARCH_TEXT.placeholder}
             value={query}
-            disabled={!projectId}
+            disabled={!scope}
             onChange={(e) => search.setQuery(e.target.value)}
             onKeyDown={onKeyDown}
             className="pl-9 pr-10 [&::-webkit-search-cancel-button]:hidden"
@@ -131,18 +157,40 @@ export default function ProjectSearchView({ projectId, onOpenResource }: Project
           {status === 'searching' ? (
             <Spinner size={12} label={PROJECT_SEARCH_TEXT.searching} />
           ) : null}
-          {status === 'done' && rows.length > 0 ? (
-            <span>{projectSearchSummary(groups, searched)}</span>
+          {status === 'done' && rows.length > 0 ? <span>{summary()}</span> : null}
+          {status === 'done' && unsearched.length > 0 ? (
+            <span className="text-(--text-muted)">
+              {PROJECT_SEARCH_TEXT.unsearched(unsearched)}
+            </span>
           ) : null}
         </div>
+        {groupId && search.members.length > 0 && (status === 'done' || status === 'searching') ? (
+          <div className="mx-auto mt-2 max-w-4xl overflow-x-auto">
+            <SegmentedControl
+              size="sm"
+              ariaLabel={PROJECT_SEARCH_TEXT.membersLabel}
+              value={search.member ?? ALL_MEMBERS}
+              onChange={(value) => search.setMember(value === ALL_MEMBERS ? undefined : value)}
+              options={memberOptions(
+                search.members,
+                titleOf,
+                search.members.reduce((n, m) => n + m.count, 0),
+              ).map((o) => ({
+                value: o.value,
+                label: o.label,
+                ...(o.count !== undefined ? { badge: o.count } : {}),
+              }))}
+            />
+          </div>
+        ) : null}
       </div>
 
       <div className="min-h-0 flex-1 overflow-auto">
         <div className="mx-auto max-w-4xl p-4">
-          {!projectId ? (
+          {!scope ? (
             <Hint>{PROJECT_SEARCH_TEXT.noProject}</Hint>
           ) : status === 'idle' ? (
-            <Hint>{PROJECT_SEARCH_TEXT.idle}</Hint>
+            <Hint>{groupId ? PROJECT_SEARCH_TEXT.idleGroup : PROJECT_SEARCH_TEXT.idle}</Hint>
           ) : status === 'short' ? (
             <Hint>{PROJECT_SEARCH_TEXT.short}</Hint>
           ) : status === 'error' ? (
@@ -192,13 +240,20 @@ export default function ProjectSearchView({ projectId, onOpenResource }: Project
                         }`}
                       >
                         {row.kind === 'file' ? (
-                          <FileRow row={row} query={searched} />
+                          <FileRow
+                            row={row}
+                            query={searched}
+                            {...(groupId ? { member: titleOf(row.projectId) } : {})}
+                          />
                         ) : (
                           <RecordRow
                             row={row}
                             query={searched}
                             chip={searchRecordChip(row, describeLink(row.link))}
                             onOpen={onOpenResource}
+                            {...(groupId && row.projectId
+                              ? { member: titleOf(row.projectId) }
+                              : {})}
                           />
                         )}
                       </div>
@@ -208,7 +263,7 @@ export default function ProjectSearchView({ projectId, onOpenResource }: Project
               ))}
             </div>
           ) : status === 'done' ? (
-            <Hint>{projectSearchSummary(groups, searched)}</Hint>
+            <Hint>{summary()}</Hint>
           ) : null}
         </div>
       </div>
@@ -240,12 +295,30 @@ function Highlighted({ text, query }: { text: string; query: string }) {
   )
 }
 
-function FileRow({ row, query }: { row: ProjectSearchFileRow; query: string }) {
+/** The project a result belongs to, named on its row in a group's search. */
+function MemberTag({ title }: { title: string }) {
+  return (
+    <span className="shrink-0">
+      <ProjectChip label={title} nonActionable />
+    </span>
+  )
+}
+
+function FileRow({
+  row,
+  query,
+  member,
+}: {
+  row: ProjectSearchFileRow
+  query: string
+  member?: string
+}) {
   const name = row.path.split('/').pop() ?? row.path
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <div className="flex min-w-0 items-center gap-2">
         <FileTypeIcon name={name} size={16} className="shrink-0" />
+        {member ? <MemberTag title={member} /> : null}
         <div className="min-w-0 flex-1">
           <PathDisplay path={row.path} />
         </div>
@@ -276,15 +349,18 @@ function RecordRow({
   query,
   chip,
   onOpen,
+  member,
 }: {
   row: ProjectSearchRecordRow
   query: string
   chip: ReturnType<typeof searchRecordChip>
   onOpen: (link: ResourceLink) => void
+  member?: string
 }) {
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <div className="flex min-w-0 items-center gap-2">
+        {member ? <MemberTag title={member} /> : null}
         <span className="shrink-0">
           <ReferenceChip description={chip.description} onOpen={onOpen} />
         </span>

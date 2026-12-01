@@ -44,6 +44,7 @@ const PROJECT: ChatContext = { type: 'PROJECT', projectId: 'p1' }
 const FINISHED_RUN = {
   id: 'run-export',
   projectId: 'p1',
+  scope: { kind: 'project', projectId: 'p1' },
   title: 'CSV export for invoices',
   status: 'succeeded',
   loopCounts: {},

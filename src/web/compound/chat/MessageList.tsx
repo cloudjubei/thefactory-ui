@@ -10,6 +10,7 @@ import {
   type ReactNode,
   type UIEventHandler,
 } from 'react'
+import { displayToolMessagesOf } from '../../../headless/utils/toolCatalogueUtils'
 import SystemPromptBubble from './SystemPromptBubble'
 import ThinkingRow from './ThinkingRow'
 import MessageRow from './MessageRow'
@@ -224,7 +225,7 @@ const NEAR_BOTTOM_PX = 80
 
 export default function MessageList({
   chatId,
-  messages,
+  messages: madeMessages,
   isThinking = false,
   pending = null,
   pendingCliRunId,
@@ -264,6 +265,7 @@ export default function MessageList({
   leadingContent,
   tailContent,
 }: MessageListProps) {
+  const messages = useMemo(() => displayToolMessagesOf(madeMessages), [madeMessages])
   const messageListRef = useRef<HTMLDivElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
   const lastMessageRef = useRef<HTMLDivElement | null>(null)

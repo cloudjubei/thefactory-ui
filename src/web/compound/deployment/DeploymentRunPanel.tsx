@@ -1,0 +1,246 @@
+import { useState } from 'react'
+import {
+  DEPLOYMENT_AT_COMMIT,
+  DEPLOYMENT_CARRY_ON,
+  DEPLOYMENT_COMMITS,
+  DEPLOYMENT_PROGRESS,
+  DEPLOYMENT_RETRY,
+  DEPLOYMENT_STARTED_BY,
+  DEPLOYMENT_STEP_CARRIED,
+  DEPLOYMENT_STEP_CONFIRMED,
+  DEPLOYMENT_STEP_NO_OUTPUT,
+  DEPLOYMENT_STEP_NOT_STARTED,
+  DEPLOYMENT_STEP_SKIPPED,
+  DEPLOYMENT_STOP,
+  DEPLOYMENT_STOP_DEPLOYMENT,
+  DEPLOYMENT_STOPPED_NOTE,
+  deploymentStepBody,
+  foldDeploymentSteps,
+  useDeploymentOpenSteps,
+  type DeploymentRunActions,
+  type DeploymentRunView,
+  type DeploymentStepBodyKind,
+  type DeploymentStepRowView,
+} from '../../../headless'
+import { Button } from '../../primitives/Button'
+import DurationChip from '../chips/DurationChip'
+import ToneBadge from '../chips/ToneBadge'
+import { TerminalOutput } from '../TerminalOutput'
+import DeploymentStepList from './DeploymentStepList'
+
+export type DeploymentRunPanelProps = {
+  run: DeploymentRunView
+  actions: DeploymentRunActions
+  /** A heading of its own: the project's name on a group page. */
+  heading?: string
+  /** Folded to the step before the current one, it and the next: the group page. */
+  folded?: boolean
+}
+
+const CALLOUT = 'flex flex-col gap-1.5 rounded-[10px] border p-3'
+const NEEDS = `${CALLOUT} border-(--status-on_hold-soft-border) bg-(--status-on_hold-soft-bg)`
+const BAD = `${CALLOUT} border-(--status-stuck-soft-border) bg-(--status-stuck-soft-bg)`
+const QUIET = `${CALLOUT} border-(--border-default) bg-(--surface-base)`
+
+const QUIET_WORDS: Partial<Record<DeploymentStepBodyKind, string>> = {
+  queued: DEPLOYMENT_STEP_NOT_STARTED,
+  skipped: DEPLOYMENT_STEP_SKIPPED,
+  confirmed: DEPLOYMENT_STEP_CONFIRMED,
+}
+
+function Output({ text }: { text: string | undefined }) {
+  if (text === undefined) return null
+  return text ? (
+    <TerminalOutput text={text} />
+  ) : (
+    <div className="text-xs text-(--text-muted)">{DEPLOYMENT_STEP_NO_OUTPUT}</div>
+  )
+}
+
+/**
+ * One deployment as its steps: a header with its status, when it started and
+ * Stop; each step open on a press with its output streaming in; the step that
+ * waits on the person open with its confirmation — the exact commit shown —
+ * and a failed step with Retry, and Carry on where it is optional, which asks
+ * once more before it goes on.
+ */
+export default function DeploymentRunPanel({
+  run,
+  actions,
+  heading,
+  folded = false,
+}: DeploymentRunPanelProps) {
+  const { open, toggle } = useDeploymentOpenSteps(run, actions.openStep)
+  const [unfolded, setUnfolded] = useState(false)
+  const acting = actions.acting(run.id)
+
+  const stopButton = (label: string) =>
+    run.canStop ? (
+      <Button variant="ghost" size="sm" onClick={() => actions.requestStop(run.id)}>
+        {label}
+      </Button>
+    ) : null
+
+  const body = (row: DeploymentStepRowView) => {
+    if (!open.has(row.id)) return null
+    const log = row.attempt > 0 ? actions.logOf(run.id, row.id, row.attempt) : undefined
+    const kind = deploymentStepBody(run, row)
+    const confirm = run.confirm
+    const failure = run.failure
+    if (kind === 'confirm' && confirm) {
+      return (
+        <div className={NEEDS}>
+          <div className="text-[13px] font-semibold text-(--text-primary)">{confirm.question}</div>
+          <div className="text-xs text-(--text-secondary)">{confirm.what}</div>
+          <div className="flex items-center gap-1.5 text-xs text-(--text-secondary)">
+            <span>{DEPLOYMENT_AT_COMMIT}</span>
+            <code className="font-mono text-[11.5px] text-(--text-primary)" title={confirm.sha}>
+              {confirm.shortSha}
+            </code>
+          </div>
+          {confirm.commits.length > 0 ? (
+            <details open>
+              <summary className="cursor-pointer text-xs text-(--text-secondary)">
+                {DEPLOYMENT_COMMITS(confirm.commits.length)}
+              </summary>
+              <ul className="mt-1.5 flex flex-col gap-1 text-xs">
+                {confirm.commits.map((c) => (
+                  <li key={c.sha} className="flex items-baseline gap-2">
+                    <code className="font-mono text-[11px] text-(--text-muted)">{c.shortSha}</code>
+                    <span className="text-(--text-primary)">{c.subject}</span>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ) : null}
+          <div className="mt-1.5 flex flex-wrap items-center gap-2">
+            <Button
+              variant="primary"
+              size="sm"
+              disabled={acting}
+              onClick={() => void actions.confirm(run.id, confirm.stepId)}
+            >
+              {confirm.button}
+            </Button>
+            {stopButton(DEPLOYMENT_STOP_DEPLOYMENT)}
+          </div>
+        </div>
+      )
+    }
+    if (kind === 'carry-on-ask' && failure?.ask) {
+      return (
+        <div className="flex flex-col gap-2">
+          <Output text={log} />
+          <div className={BAD}>
+            <div className="text-[13px] font-semibold text-(--text-primary)">
+              {failure.ask.question}
+            </div>
+            <div className="text-xs text-(--text-secondary)">{failure.ask.error}</div>
+            <div className="text-xs text-(--text-secondary)">{failure.ask.next}</div>
+            <div className="mt-1.5 flex flex-wrap items-center gap-2">
+              <Button
+                variant="danger"
+                size="sm"
+                disabled={acting}
+                onClick={() => void actions.carryOn(run.id, failure.stepId)}
+              >
+                {DEPLOYMENT_CARRY_ON}
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={acting}
+                onClick={() => void actions.retry(run.id, failure.stepId)}
+              >
+                {DEPLOYMENT_RETRY}
+              </Button>
+              {stopButton(DEPLOYMENT_STOP_DEPLOYMENT)}
+            </div>
+          </div>
+        </div>
+      )
+    }
+    if (kind === 'failure' && failure) {
+      return (
+        <div className="flex flex-col gap-2">
+          <Output text={log} />
+          <div className={BAD}>
+            <div className="text-[13px] font-semibold text-(--text-primary)">{failure.reason}</div>
+            <div className="mt-1 flex flex-wrap items-center gap-2">
+              <Button
+                variant="primary"
+                size="sm"
+                disabled={acting}
+                onClick={() => void actions.retry(run.id, failure.stepId)}
+              >
+                {DEPLOYMENT_RETRY}
+              </Button>
+              {failure.canCarryOn ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={acting}
+                  onClick={() => void actions.askCarryOn(run.id, failure.stepId)}
+                >
+                  {DEPLOYMENT_CARRY_ON}
+                </Button>
+              ) : null}
+              {stopButton(DEPLOYMENT_STOP_DEPLOYMENT)}
+            </div>
+            <div className="text-[11px] text-(--text-muted)">{failure.hint}</div>
+          </div>
+        </div>
+      )
+    }
+    if (kind === 'stopped') {
+      return (
+        <div className="flex flex-col gap-2">
+          <Output text={log} />
+          <div className={QUIET}>
+            <div className="text-[13px] font-semibold text-(--text-primary)">{run.stoppedAt}</div>
+            <div className="text-xs text-(--text-secondary)">{DEPLOYMENT_STOPPED_NOTE}</div>
+          </div>
+        </div>
+      )
+    }
+    if (kind === 'output') return <Output text={log} />
+    if (kind === 'carried') {
+      return (
+        <div className="flex flex-col gap-2">
+          <div className="text-xs text-(--text-muted)">{DEPLOYMENT_STEP_CARRIED}</div>
+          <Output text={log} />
+        </div>
+      )
+    }
+    return <div className="text-xs text-(--text-muted)">{QUIET_WORDS[kind]}</div>
+  }
+
+  const shown = foldDeploymentSteps(run.steps, run.currentStepId, !folded || unfolded)
+  return (
+    <div className="flex flex-col gap-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          {heading ? (
+            <h3 className="text-[13px] font-semibold text-(--text-primary)">{heading}</h3>
+          ) : null}
+          <ToneBadge tone={run.tone}>{run.statusLabel}</ToneBadge>
+          <span className="text-xs text-(--text-muted)">
+            {folded
+              ? `${DEPLOYMENT_PROGRESS(run.doneCount, run.total)} · ${run.progress}`
+              : DEPLOYMENT_STARTED_BY(run.started)}
+          </span>
+          {run.duration ? <DurationChip label={run.duration} /> : null}
+        </div>
+        {stopButton(DEPLOYMENT_STOP)}
+      </div>
+      <DeploymentStepList
+        rows={shown.rows}
+        earlier={shown.earlier}
+        later={shown.later}
+        onUnfold={() => setUnfolded(true)}
+        onToggle={(row) => toggle(row.id)}
+        renderBody={body}
+      />
+    </div>
+  )
+}

@@ -1,12 +1,14 @@
 import { useState } from 'react'
 
 import {
+  PROCESS_INTEGRATION_BRING_IN,
   PROCESS_INTEGRATION_CONFLICT,
   PROCESS_INTEGRATION_FORM_LABELS,
   PROCESS_INTEGRATION_RETRY,
   PROCESS_INTEGRATION_RETRY_HEAD,
   processIntegrationView,
   useProcessRunAlreadyLanded,
+  useProcessRunBringInPushed,
   type ProcessIntegrationDecision,
   type ProcessIntegrationMode,
   type ProcessRun,
@@ -52,8 +54,10 @@ export default function IntegrationResult({
   const [sending, setSending] = useState(false)
   const alreadyLanded = useProcessRunAlreadyLanded(run)
   const offer = alreadyLanded.offer
+  const bringIn = useProcessRunBringInPushed(run)
   const view = processIntegrationView(run)
-  if (!view || !run.workBranch) return null
+  const { projectId } = run
+  if (!view || !run.workBranch || !projectId) return null
   const workBranch = run.workBranch
   const pullRequestOffered = !workBranch.shadow && (!modes || modes.includes('pull-request'))
 
@@ -90,7 +94,7 @@ export default function IntegrationResult({
         >
           {view.title}
         </span>
-        {view.sha ? <CommitChip projectId={run.projectId} sha={view.sha} /> : null}
+        {view.sha ? <CommitChip projectId={projectId} sha={view.sha} /> : null}
       </div>
       {view.detail ? (
         <span className="max-w-[72ch] whitespace-pre-wrap text-[12px] text-(--text-secondary)">
@@ -118,9 +122,12 @@ export default function IntegrationResult({
         </a>
       ) : null}
       {error ? <span className="text-[12px] text-(--status-stuck-soft-fg)">{error}</span> : null}
+      {bringIn.actionError ? (
+        <span className="text-[12px] text-(--status-stuck-soft-fg)">{bringIn.actionError}</span>
+      ) : null}
       {offer && !choosing ? (
         <AlreadyMergedOffer
-          projectId={run.projectId}
+          projectId={projectId}
           offer={offer}
           busy={alreadyLanded.busy || sending}
           error={alreadyLanded.actionError}
@@ -147,7 +154,23 @@ export default function IntegrationResult({
                 {PROCESS_INTEGRATION_CONFLICT.resolveDetail}
               </span>
             ) : null}
+            {bringIn.offered ? (
+              <span className="max-w-[72ch] text-[11.5px] text-(--text-secondary)">
+                {PROCESS_INTEGRATION_BRING_IN.detail}
+              </span>
+            ) : null}
             <div className="flex flex-wrap gap-2">
+              {bringIn.offered ? (
+                <Button
+                  size="sm"
+                  variant="primary"
+                  loading={bringIn.busy}
+                  disabled={sending || bringIn.busy}
+                  onClick={() => void bringIn.bringIn()}
+                >
+                  {PROCESS_INTEGRATION_BRING_IN.label}
+                </Button>
+              ) : null}
               {view.conflict ? (
                 <Button
                   size="sm"
@@ -160,8 +183,8 @@ export default function IntegrationResult({
               ) : null}
               <Button
                 size="sm"
-                variant={view.conflict || offer ? 'ghost' : 'primary'}
-                disabled={sending}
+                variant={view.conflict || offer || bringIn.offered ? 'ghost' : 'primary'}
+                disabled={sending || bringIn.busy}
                 onClick={() =>
                   workBranch.shadow ? settle(onRetry({ mode: 'merge' })) : setChoosing({})
                 }

@@ -43,6 +43,15 @@ export async function retryGroupSignOff(groupRunId: string): Promise<GroupSignOf
   return data as GroupSignOffData
 }
 
+/** Try again what failed, what someone else pushed to a repo's branch brought in first. */
+export async function bringInGroupSignOffPushed(groupRunId: string): Promise<GroupSignOffData> {
+  const { data } = await client.post({
+    url: `${signOffUrl(groupRunId)}/bring-in-pushed`,
+    throwOnError: true,
+  })
+  return data as GroupSignOffData
+}
+
 export async function readSignOffOutput(
   groupRunId: string,
   evidenceId: string,

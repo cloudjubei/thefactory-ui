@@ -3,6 +3,7 @@ import {
   COLLEAGUE_REVIEW_MODES,
   REVIEW_START_TEXT,
   SLACK_SETTINGS_DEFAULT_LAYOUT,
+  SLACK_THREAD_KNOWLEDGE_TEXT,
   SLACK_SETTINGS_TEXT as TEXT,
   slackClientIdProblem,
   slackWatchLinkProblem,
@@ -24,6 +25,7 @@ import { Switch } from '../../primitives/Switch'
 import ToneBadge from '../chips/ToneBadge'
 import { CopyButton } from '../CopyButton'
 import { ReviewMergeChecksPanel } from './ReviewMergeChecks'
+import { SlackThreadKnowledge, type SlackThreadKnowledgeProps } from './SlackThreadKnowledge'
 
 export type SlackReviewSettingsActions = {
   onClientIdChange: (clientId: string) => void
@@ -49,6 +51,8 @@ export type SlackReviewSettingsPanelProps = SlackReviewSettingsActions & {
   state: SlackReviewSettingsState
   /** The checks the group's approve-and-merge waits for, per repository. */
   mergeChecks?: ReviewMergeChecksView
+  /** A thread brought into a project's knowledge, once Slack is connected; without it, not offered. */
+  knowledge?: Omit<SlackThreadKnowledgeProps, 'onSignInAgain'>
   layout?: SlackSettingsLayout
   /** Start with the thread link being changed — for a fixed showcase state. */
   editingThread?: boolean
@@ -74,6 +78,7 @@ export function SlackReviewSettingsPanel({
   typedLink = '',
   confirmingClear = false,
   mergeChecks,
+  knowledge,
   ...actions
 }: SlackReviewSettingsPanelProps) {
   const { view } = state
@@ -92,6 +97,10 @@ export function SlackReviewSettingsPanel({
   const settings = view.settings ? (
     <SettingsPart settings={view.settings} actions={actions} mergeChecks={mergeChecks} />
   ) : null
+  const bringIn =
+    knowledge && view.canWatch ? (
+      <SlackThreadKnowledge {...knowledge} onSignInAgain={actions.onSignInAgain} />
+    ) : null
   const notes = (
     <>
       {view.readError ? <Alert>{view.readError}</Alert> : null}
@@ -120,6 +129,14 @@ export function SlackReviewSettingsPanel({
               </div>
             </div>
           ) : null}
+          {bringIn ? (
+            <div className="border-t border-(--border-subtle) px-4 py-3">
+              <div className="flex flex-col gap-2">
+                <span className={LABEL}>{SLACK_THREAD_KNOWLEDGE_TEXT.step}</span>
+                {bringIn}
+              </div>
+            </div>
+          ) : null}
         </div>
       </section>
     )
@@ -134,6 +151,7 @@ export function SlackReviewSettingsPanel({
           <Row label={TEXT.heading}>{connection}</Row>
           <Row label={TEXT.threadLink}>{thread}</Row>
           {settings ? <Row label={TEXT.settingsStep}>{settings}</Row> : null}
+          {bringIn ? <Row label={SLACK_THREAD_KNOWLEDGE_TEXT.step}>{bringIn}</Row> : null}
         </div>
       </section>
     )
@@ -152,6 +170,11 @@ export function SlackReviewSettingsPanel({
       {settings ? (
         <Step n={3} title={TEXT.settingsStep}>
           {settings}
+        </Step>
+      ) : null}
+      {bringIn ? (
+        <Step n={settings ? 4 : 3} title={SLACK_THREAD_KNOWLEDGE_TEXT.step}>
+          {bringIn}
         </Step>
       ) : null}
     </section>
@@ -361,7 +384,25 @@ function ThreadPart({
         </span>
       </div>
       {thread.why ? <p className={MUTED}>{thread.why}</p> : null}
-      <p className="m-0 text-[12px] text-(--text-muted)">{thread.lastRead}</p>
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <p
+          className={`m-0 min-w-0 break-words text-[12px] ${
+            thread.lastReadFailing ? 'text-(--status-stuck-soft-fg)' : 'text-(--text-muted)'
+          }`}
+        >
+          {thread.lastRead}
+        </p>
+        {thread.signInAgain ? (
+          <Button
+            size="sm"
+            variant="secondary"
+            loading={state.signIn.step === 'starting'}
+            onClick={actions.onSignInAgain}
+          >
+            {TEXT.signInAgain}
+          </Button>
+        ) : null}
+      </div>
       {thread.offers ? (
         <p className="m-0 text-[12px] text-(--text-muted)">{TEXT.updatesLine(thread.offers)}</p>
       ) : null}
@@ -577,6 +618,13 @@ export default function GroupSlackSettings({ groupId, layout }: GroupSlackSettin
       onMergedTicketStatus={slack.setMergedTicketStatus}
       mergeChecks={checks.view}
       onCheckRequired={checks.setRequired}
+      knowledge={{
+        view: slack.knowledge.view,
+        onLinkChange: slack.knowledge.setLink,
+        onProjectChange: slack.knowledge.setProjectId,
+        onSave: slack.knowledge.save,
+        ...(slack.knowledge.openStory ? { onOpenStory: slack.knowledge.openStory } : {}),
+      }}
     />
   )
 }

@@ -1,0 +1,136 @@
+import { describe, expect, it } from 'vitest'
+
+import {
+  groupPlanDecisions,
+  groupPlanLegRows,
+  groupPlanMovedBy,
+  groupPlanPhase,
+  withGroupPlanAnswer,
+} from './groupPlanGate'
+import type { GroupPlanView } from './groupPlanGateTypes'
+
+const plan = (storyId: string) => ({
+  storyId,
+  runId: `run-${storyId}`,
+  spec: [],
+  features: [{ id: 'f1', title: 'F', mark: 'new' as const, changed: [] }],
+  questions: [{ id: 'q1', question: 'Keep?', answers: ['Yes', 'No'] }],
+  changeRequests: [],
+  notReady: [],
+})
+
+const leg = (legId: string, projectId: string, status: string, park?: object) => ({
+  legId,
+  projectId,
+  storyId: `${projectId}-story`,
+  title: `${projectId} story`,
+  runId: `run-${legId}`,
+  status,
+  ...(park ? { park } : {}),
+  plan: plan(`${projectId}-story`),
+})
+
+const AT_GATE = { reason: 'gate', stepId: 'plan-gate', message: 'Decide' }
+const APPLY_FAILED = { reason: 'step-failed', stepId: 'apply-plan', message: 'Could not apply' }
+
+const view = (legs: object[]): GroupPlanView =>
+  ({ groupRunId: 'g1', groupId: 'factory', title: 'Dark mode', legs }) as GroupPlanView
+
+describe('groupPlanPhase', () => {
+  it('is ready once every story waits at its plan gate', () => {
+    expect(
+      groupPlanPhase(
+        view([leg('a', 'web', 'parked', AT_GATE), leg('b', 'api', 'parked', AT_GATE)]),
+      ),
+    ).toBe('ready')
+  })
+
+  it('is planning while any story still plans', () => {
+    expect(
+      groupPlanPhase(view([leg('a', 'web', 'parked', AT_GATE), leg('b', 'api', 'running')])),
+    ).toBe('planning')
+  })
+
+  it('is revising while a planner works a requested change in', () => {
+    const asked = {
+      ...leg('b', 'api', 'running'),
+      plan: { ...plan('api-story'), changeRequests: [{ note: 'Split it', at: 'now' }] },
+    }
+    expect(groupPlanPhase(view([leg('a', 'web', 'parked', AT_GATE), asked]))).toBe('revising')
+    expect(
+      groupPlanPhase(
+        view([leg('a', 'web', 'parked', AT_GATE), { ...asked, status: 'parked', park: AT_GATE }]),
+      ),
+    ).toBe('ready')
+  })
+
+  it('says a story’s plan could not be applied, before anything starts', () => {
+    expect(
+      groupPlanPhase(view([leg('a', 'web', 'succeeded'), leg('b', 'api', 'parked', APPLY_FAILED)])),
+    ).toBe('apply-failed')
+  })
+
+  it('is approved once every plan is applied, and rejected once any ended without it', () => {
+    expect(groupPlanPhase(view([leg('a', 'web', 'succeeded'), leg('b', 'api', 'succeeded')]))).toBe(
+      'approved',
+    )
+    expect(groupPlanPhase(view([leg('a', 'web', 'succeeded'), leg('b', 'api', 'running')]))).toBe(
+      'planning',
+    )
+    expect(
+      groupPlanPhase(view([leg('a', 'web', 'failed'), leg('b', 'api', 'parked', AT_GATE)])),
+    ).toBe('rejected')
+  })
+})
+
+describe('groupPlanDecisions', () => {
+  it('offers the three answers only once the whole group waits at its gate', () => {
+    expect(groupPlanDecisions('ready', undefined).map((d) => d.choice)).toEqual([
+      'approve',
+      'request-changes',
+      'reject',
+    ])
+    expect(groupPlanDecisions('planning', undefined)).toEqual([])
+    expect(groupPlanDecisions('apply-failed', undefined)).toEqual([])
+    expect(groupPlanDecisions('ready', 'reject').every((d) => d.disabled)).toBe(true)
+  })
+})
+
+describe('groupPlanLegRows', () => {
+  it('shows every story, in every project, with its project’s name and its plan', () => {
+    const rows = groupPlanLegRows(
+      view([leg('a', 'web', 'parked', AT_GATE), leg('b', 'api', 'parked', APPLY_FAILED)]),
+      { web: 'Web app', api: 'API' },
+    )
+    expect(rows.map((r) => [r.legId, r.projectName, r.title, r.stopped])).toEqual([
+      ['a', 'Web app', 'web story', undefined],
+      ['b', 'API', 'api story', 'Could not apply'],
+    ])
+    expect(rows[0]?.view?.summary).toBe('1 new')
+    expect(groupPlanLegRows(view([leg('c', 'cli', 'running')]), {})[0]?.projectName).toBe('cli')
+  })
+})
+
+describe('withGroupPlanAnswer', () => {
+  it('shows a story’s answer at once, leaving the other stories', () => {
+    const before = view([leg('a', 'web', 'parked', AT_GATE), leg('b', 'api', 'parked', AT_GATE)])
+    const after = withGroupPlanAnswer(before, 'a', 'q1', 'No')
+    expect(after.legs.map((l) => l.plan?.questions[0]?.answer)).toEqual(['No', undefined])
+  })
+})
+
+describe('groupPlanMovedBy', () => {
+  const planned = view([leg('a', 'web', 'parked', AT_GATE), leg('b', 'api', 'running')])
+
+  it('is moved by its own group run or any story’s planning run', () => {
+    expect(groupPlanMovedBy(planned, 'g1', { groupRunId: 'g1' })).toBe(true)
+    expect(groupPlanMovedBy(planned, 'g1', { runId: 'run-b' })).toBe(true)
+  })
+
+  it('is not moved by another run, another group, or nothing', () => {
+    expect(groupPlanMovedBy(planned, 'g1', { runId: 'run-other' })).toBe(false)
+    expect(groupPlanMovedBy(planned, 'g1', { groupRunId: 'g2' })).toBe(false)
+    expect(groupPlanMovedBy(undefined, 'g1', { runId: 'run-b' })).toBe(false)
+    expect(groupPlanMovedBy(planned, 'g1', null)).toBe(false)
+  })
+})

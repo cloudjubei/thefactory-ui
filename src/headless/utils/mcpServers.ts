@@ -1,5 +1,6 @@
 import {
   MCP_SERVER_CHANGE_ON_GROUP,
+  MCP_SERVER_CLIENT_TEXT,
   MCP_SERVER_DRAFT_PROBLEMS,
   MCP_SERVER_FROM_GROUP,
   MCP_SERVER_NAME_MAX,
@@ -16,6 +17,9 @@ import {
 } from './mcpServersConstants'
 import type {
   McpServerAccess,
+  McpServerClient,
+  McpServerClientDraft,
+  McpServerClientInput,
   McpServerDraft,
   McpServerInput,
   McpServerOwner,
@@ -88,6 +92,58 @@ export function mcpServerInputOf(draft: McpServerDraft): McpServerInput {
   return { name: draft.name.trim(), url: draft.url.trim(), authType: draft.authType }
 }
 
+/** "Client: abc · secret set": the client a server signs in with, never its secret. Pure. */
+export function mcpServerClientLine(client: McpServerClient): string {
+  return MCP_SERVER_CLIENT_TEXT.line(client.clientId, client.hasClientSecret)
+}
+
+/** Why a client's return address is not a web address, or `undefined` when it is one or blank. Pure. */
+export function mcpServerRedirectProblem(text: string): string | undefined {
+  const redirect = text.trim()
+  if (!redirect) return undefined
+  const [, scheme = '', authority = ''] = WEB_ADDRESS.exec(redirect) ?? []
+  const web = scheme.toLowerCase() === 'https' || scheme.toLowerCase() === 'http'
+  return web && authority ? undefined : MCP_SERVER_CLIENT_TEXT.redirectProblem
+}
+
+/** What stops a client being set: no id, or a return address that is not a web address. Pure. */
+export function mcpServerClientDraftProblem(draft: McpServerClientDraft): string | undefined {
+  if (!draft.clientId.trim()) return MCP_SERVER_CLIENT_TEXT.idProblem
+  return mcpServerRedirectProblem(draft.redirectUrl)
+}
+
+/** What setting the client sends: trimmed, blanks left out, so a blank secret keeps the stored one. Pure. */
+export function mcpServerClientInputOf(draft: McpServerClientDraft): McpServerClientInput {
+  const clientSecret = draft.clientSecret.trim()
+  const redirectUrl = draft.redirectUrl.trim()
+  return {
+    clientId: draft.clientId.trim(),
+    ...(clientSecret ? { clientSecret } : {}),
+    ...(redirectUrl ? { redirectUrl } : {}),
+  }
+}
+
+/** The client form as it opens: the stored id and return address, the secret always blank. Pure. */
+export function mcpServerClientDraftOf(client: McpServerClient | undefined): McpServerClientDraft {
+  return {
+    clientId: client?.clientId ?? '',
+    clientSecret: '',
+    redirectUrl: client?.redirectUrl ?? '',
+  }
+}
+
+/** The client a new server is added with: none while the fields are closed or empty, else it or what is wrong. Pure. */
+export function mcpServerClientToSend(draft: McpServerClientDraft | undefined): {
+  input?: McpServerClientInput
+  problem?: string
+} {
+  if (!draft) return {}
+  const typed = [draft.clientId, draft.clientSecret, draft.redirectUrl].some((text) => text.trim())
+  if (!typed) return {}
+  const problem = mcpServerClientDraftProblem(draft)
+  return problem ? { problem } : { input: mcpServerClientInputOf(draft) }
+}
+
 /** How many tools there are and how many ask. */
 export function mcpToolsSummary(tools: readonly McpToolView[]): string {
   const total = tools.length
@@ -133,7 +189,8 @@ function accessOf(row: McpServerRow, status: McpServerStatusView, signIn?: McpSe
     return { kind: 'token', saved: row.hasCredential } satisfies McpServerAccess
   }
   if (row.authType === 'none') return undefined
-  const signedIn = row.hasCredential && status !== 'needs-sign-in'
+  const signedIn =
+    (row.hasCredential && status !== 'needs-sign-in') || row.signInFailure !== undefined
   return {
     kind: 'sign-in',
     label: signedIn ? MCP_SERVER_ACTIONS.signInAgain : MCP_SERVER_ACTIONS.signIn,
@@ -164,6 +221,8 @@ export type McpServerViewsInput = {
   tests?: Readonly<Record<string, McpServerTestResult>>
   testing?: readonly string[]
   signIns?: McpServerSignIns
+  /** The servers whose client change is on its way. */
+  savingClient?: readonly string[]
   /** Group titles by id, for the servers a project gets from its group. */
   groupTitles?: Readonly<Record<string, string>>
 }
@@ -177,6 +236,7 @@ export function mcpServerViews({
   tests = {},
   testing = [],
   signIns = {},
+  savingClient = [],
   groupTitles = {},
 }: McpServerViewsInput): McpServerView[] {
   return rows.map((row) => {
@@ -195,6 +255,7 @@ export function mcpServerViews({
         ? MCP_SERVER_NOT_SIGNED_IN_NOTE
         : undefined
     const omittedNote = status === 'connected' ? omittedNoteOf(standing?.omittedTools) : undefined
+    const signInFailure = readOnly ? undefined : row.signInFailure
     return {
       id: row.id,
       name: row.name,
@@ -209,9 +270,13 @@ export function mcpServerViews({
       readOnly,
       onlyReads: row.onlyReads === true,
       testing: testing.includes(row.id),
+      canSetClient: row.authType === 'oauth' && !readOnly,
+      savingClient: savingClient.includes(row.id),
       tools,
       ...(answer?.reason ? { reason: answer.reason } : {}),
       ...(note ? { note } : {}),
+      ...(signInFailure ? { signInFailure } : {}),
+      ...(row.client ? { client: row.client, clientLine: mcpServerClientLine(row.client) } : {}),
       ...(readOnly ? { sourceLabel: MCP_SERVER_FROM_GROUP(group) } : {}),
       ...(access ? { access } : {}),
       ...(status === 'connected'

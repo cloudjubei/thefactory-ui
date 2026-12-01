@@ -63,6 +63,7 @@ import {
   VISIBLE_VIDEO_CHANGE_OFFER,
   VISIBLE_VIDEO_STAYS_OFFER,
 } from '../scenes/proofChangeFixtures'
+import { DEPLOYMENT_VIEWS } from './deploymentViews'
 import { FAKE_DATA_VIEWS } from './fakeDataViews'
 import { LIVE_CHECK_VIEWS } from './liveCheckViews'
 import { PR_FIRST_DELIVERY_VIEWS } from './prFirstDeliveryViews'
@@ -90,8 +91,11 @@ import { SHOWN_FILE_VIEWS } from './shownFileViews'
 import { PLAN_WINDOW_VIEWS } from './planWindowViews'
 import { SEND_TO_DEVELOPER_VIEWS } from './sendToDeveloperViews'
 import { READY_ANSWER_VIEWS } from './readyAnswerViews'
+import { HAND_FINISH_VIEWS } from './handFinishViews'
+import { BACKGROUND_JOB_VIEWS } from './backgroundJobViews'
 import { COLLEAGUE_REVIEW_VIEWS } from './colleagueReviewViews'
 import { SLACK_REVIEW_VIEWS } from './slackReviewViews'
+import { MCP_SERVER_CLIENT_VIEWS } from './mcpServerClientViews'
 import { REVIEW_MERGE_CHECKS_VIEWS } from './reviewMergeChecksViews'
 import { RECORDING_SITES_VIEWS } from './recordingSitesViews'
 import { SIGN_IN_SESSION_VIEWS } from './signInSessionViews'
@@ -108,7 +112,9 @@ import { TICKET_RUN_VIEWS } from './ticketRunViews'
 import { TEST_WITH_ME_VIEWS } from './testWithMeViews'
 import { TRY_ON_PHONE_VIEWS } from './tryOnPhoneViews'
 import { VARIANT_VIEWS } from './variantViews'
+import { GROUP_PROCESS_LAUNCH_VIEWS } from './groupProcessLaunchViews'
 import { APP_NOTE_VIEWS } from './appNotesViews'
+import { GROUP_MEMBER_TAB_VIEWS } from './groupMemberTabsViews'
 import { SCREENSHOT_ANNOTATION_VIEWS } from './screenshotAnnotationViews'
 import { REMOTE_BROWSER_VIEWS } from './remoteBrowserViews'
 import { ALREADY_HANDLED_VIEWS } from './alreadyHandledViews'
@@ -116,6 +122,7 @@ import { GROUP_STORY_VIEWS } from './groupStoryViews'
 import { CHAT_MESSAGING_VIEWS } from './chatMessagingViews'
 import { VIDEO_TIMELINE_VIEWS } from './videoTimelineViews'
 import { RUN_THROUGH_VIEWS } from './runThroughViews'
+import { TRY_IT_VIEWS } from './tryItViews'
 import { CHECK_RUN_VIEWS } from './checkRunViews'
 import { SUPERVISOR_QUEUE_VIEWS } from './supervisorQueueViews'
 import { RUN_THROUGH_ISSUE_REVIEW_VIEWS } from './runThroughIssueReviewViews'
@@ -701,10 +708,12 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
     render: () => <RequestVideo />,
   },
   ...VARIANT_VIEWS,
+  ...GROUP_PROCESS_LAUNCH_VIEWS,
   ...TRY_ON_PHONE_VIEWS,
   ...TEST_WITH_ME_VIEWS,
   ...SCRIPT_STEP_VIEWS,
   ...SPEND_LIMIT_VIEWS,
+  ...DEPLOYMENT_VIEWS,
   ...MERGE_RECOVERY_VIEWS,
   ...MERGE_BASE_STOP_VIEWS,
   ...PROJECT_SERVE_SETTINGS_VIEWS,
@@ -730,8 +739,11 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...TICKET_VIEWS,
   ...SEND_TO_DEVELOPER_VIEWS,
   ...READY_ANSWER_VIEWS,
+  ...HAND_FINISH_VIEWS,
+  ...BACKGROUND_JOB_VIEWS,
   ...COLLEAGUE_REVIEW_VIEWS,
   ...SLACK_REVIEW_VIEWS,
+  ...MCP_SERVER_CLIENT_VIEWS,
   ...REVIEW_MERGE_CHECKS_VIEWS,
   ...RECORDING_SITES_VIEWS,
   ...SIGN_IN_SESSION_VIEWS,
@@ -748,12 +760,14 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...ALREADY_HANDLED_VIEWS,
   ...GROUP_STORY_VIEWS,
   ...RUN_THROUGH_VIEWS,
+  ...TRY_IT_VIEWS,
   ...CHECK_RUN_VIEWS,
   ...SUPERVISOR_QUEUE_VIEWS,
   ...RUN_THROUGH_ISSUE_REVIEW_VIEWS,
   ...EVIDENCE_LINK_VIEWS,
   ...AGENT_PAUSE_VIEWS,
   ...APP_NOTE_VIEWS,
+  ...GROUP_MEMBER_TAB_VIEWS,
   ...SCREENSHOT_ANNOTATION_VIEWS,
   ...REMOTE_BROWSER_VIEWS,
   ...CHAT_MESSAGING_VIEWS,

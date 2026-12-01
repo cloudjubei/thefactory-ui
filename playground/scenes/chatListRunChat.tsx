@@ -1,10 +1,19 @@
 import { ChatList } from 'thefactory-ui/web'
 import { OnFixtures } from './onFixtures'
-import { RUN_CHAT_PROJECT_ID, RUN_CHAT_STANDINGS, runChatRoutes } from './runChatQuietFixtures'
+import {
+  RUN_CHAT_GROUP_ID,
+  RUN_CHAT_PROJECT_ID,
+  RUN_CHAT_STANDINGS,
+  runChatRoutes,
+} from './runChatQuietFixtures'
 import type { Scene } from '../showcase/types'
 
 const noop = () => {}
-const SCOPE = { kind: 'project', projectId: RUN_CHAT_PROJECT_ID } as const
+const SCOPE = {
+  kind: 'group',
+  groupId: RUN_CHAT_GROUP_ID,
+  projectIds: [RUN_CHAT_PROJECT_ID],
+} as const
 
 export const CHAT_LIST_RUN_CHAT_SCENES: Scene[] = [
   {

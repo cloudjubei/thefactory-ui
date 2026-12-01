@@ -203,6 +203,7 @@ function featureRun(
   return {
     id: '7c2d9f41-1b5e-4a8c-9d3f-6e0a2b4c8d17',
     projectId: 'thefactory-overseer-web',
+    scope: { kind: 'project' as const, projectId: 'thefactory-overseer-web' },
     title: 'Reply in thread',
     featureId: 'f2',
     input: { runner: 'cli' },

@@ -130,6 +130,7 @@ const WALK_JUDGED = entry({
 const run = (ledger: ProcessLedgerEntry[]): ProcessRun => ({
   id: 'run-feature',
   projectId: 'wargames',
+  scope: { kind: 'project' as const, projectId: 'wargames' },
   title: 'Points totals per faction',
   status: 'running',
   loopCounts: {},

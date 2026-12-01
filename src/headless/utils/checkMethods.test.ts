@@ -1313,6 +1313,36 @@ describe('reviewTabs › a run-through', () => {
   })
 })
 
+describe('reviewTabs › pages to try', () => {
+  const base = {
+    screens: 0,
+    walkthroughs: 1,
+    reports: 1,
+    testCount: 0,
+    testChecks: 0,
+    buildChecks: 0,
+    changedFiles: undefined,
+  }
+
+  it('has no tab when no page to try was filed', () => {
+    expect(reviewTabs(base).map((t) => t.id)).not.toContain('try-it')
+  })
+
+  it.each(['passed', 'failed', 'unchecked'] as const)(
+    'sits right after the walkthrough, its chip %s as the pages stand',
+    (state) => {
+      const tabs = reviewTabs({ ...base, runThrough: 'passed', tryIt: state })
+      expect(tabs.map((t) => t.id)).toEqual(['walkthrough', 'try-it', 'runthrough', 'report'])
+      expect(tabs[1]).toEqual({
+        id: 'try-it',
+        label: 'Try it',
+        count: undefined,
+        chip: { label: 'Try it', state },
+      })
+    },
+  )
+})
+
 describe('reviewTabOrder', () => {
   it('is the tab order, with a lead tab moved to the front', () => {
     expect(reviewTabOrder()).toEqual(REVIEW_TAB_ORDER)

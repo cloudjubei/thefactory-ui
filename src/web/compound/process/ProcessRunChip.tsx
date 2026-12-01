@@ -1,3 +1,4 @@
+import type { WorkScope } from 'thefactory-tools/types'
 import {
   PROCESS_RUN_CHIP_GONE,
   PROCESS_RUN_CHIP_LOADING,
@@ -14,7 +15,7 @@ import CostChip from '../chips/CostChip'
 export type ProcessRunChipProps = {
   processRunId: string
   /** Open the pipeline — in the run's own project, which need not be the chat's. The card's only action, by design. */
-  onOpen: (processRunId: string, projectId: string) => void
+  onOpen: (processRunId: string, scope: WorkScope) => void
 }
 
 /**
@@ -74,7 +75,7 @@ export default function ProcessRunChip({ processRunId, onOpen }: ProcessRunChipP
         <button
           type="button"
           className="rounded-md border border-(--border-default) bg-(--surface-base) px-2.5 py-1 text-[11px] font-medium text-(--text-primary) hover:border-(--border-strong)"
-          onClick={() => onOpen(processRunId, run.projectId)}
+          onClick={() => onOpen(processRunId, run.scope)}
         >
           {view.cta} ›
         </button>

@@ -6,6 +6,8 @@ import ProjectKnowledgeView from './ProjectKnowledgeView'
 
 export type ProjectKnowledgeViewConnectedProps = {
   projectId: string
+  /** The group it is shown inside, as one of its members: its files then open inside the group too. */
+  groupId?: string
   className?: string
 }
 
@@ -20,6 +22,7 @@ const renderWork = (row: KnowledgeWorkRow) => (
  */
 export default function ProjectKnowledgeViewConnected({
   projectId,
+  groupId,
   className,
 }: ProjectKnowledgeViewConnectedProps) {
   const navigate = useNavigate()
@@ -32,8 +35,9 @@ export default function ProjectKnowledgeViewConnected({
   }, [refresh])
 
   const openFile = useCallback(
-    (path: string, line?: number) => navigate(fileLocationPath(projectId, path, line)),
-    [navigate, projectId],
+    (path: string, line?: number) =>
+      navigate(fileLocationPath({ projectId, ...(groupId ? { groupId } : {}) }, path, line)),
+    [navigate, projectId, groupId],
   )
 
   return (

@@ -21,6 +21,7 @@ const approval = (choice: 'approve' | 'reject' | 'request-changes'): ProcessLedg
 const run = (over: Partial<ProcessRun> = {}): ProcessRun => ({
   id: 'r',
   projectId: 'p',
+  scope: { kind: 'project' as const, projectId: 'p' },
   title: 'File tools',
   status: 'succeeded',
   loopCounts: {},

@@ -34,6 +34,8 @@ export default function McpServerSettings({ owner }: McpServerSettingsProps) {
       onSignIn={signIn}
       onTest={servers.test}
       onSetOnlyReads={servers.setOnlyReads}
+      onSetClient={servers.setClient}
+      onClearClient={servers.clearClient}
     />
   )
 }

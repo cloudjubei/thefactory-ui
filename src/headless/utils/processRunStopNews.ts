@@ -64,7 +64,7 @@ export function processRunStopsSince<T extends ProcessRun>(
     if (told) continue
     arrived.push({
       runId: run.id,
-      projectId: run.projectId,
+      scope: run.scope,
       title: run.title.trim() || run.plan.name,
     })
   }

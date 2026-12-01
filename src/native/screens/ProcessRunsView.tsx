@@ -1,3 +1,4 @@
+import type { WorkScope } from 'thefactory-tools/types'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Pressable, ScrollView, Text, View } from 'react-native'
 
@@ -20,9 +21,6 @@ import {
   useProcessRuns,
   useProcessStopClock,
   useProjectsOptional,
-  PROCESS_LAUNCH_COPY,
-  processStartsFromForm,
-  useProcesses,
   type BadgeColor,
   type ChatsSeenMap,
   type ProcessNodeRunRef,
@@ -38,7 +36,8 @@ import { DurCostChips } from '../compound/chat/signoff'
 import CostChip from '../compound/chips/CostChip'
 import ProjectChip from '../compound/chips/ProjectChip'
 import NotificationBadge from '../compound/NotificationBadge'
-import { IconPlay, IconSettings } from '../icons'
+import { IconSettings } from '../icons'
+import ProcessLaunchRows from '../compound/process/ProcessLaunchRows'
 import { useNativeTheme } from '../hooks/useNativeTheme'
 import type { ChatContext } from '../../headless/api'
 
@@ -48,7 +47,7 @@ export type ProcessRunsViewProps = {
   /** The run currently open (for row highlight), from the route. */
   selectedRunId?: string
   /** Select a run — the host pushes its pipeline screen. The second argument is the run's project. */
-  onSelectRun: (runId: string, projectId: string) => void
+  onSelectRun: (runId: string, scope: WorkScope) => void
   /** Open the process blueprints (Settings → Processes). The header cog. */
   onOpenSettings: () => void
   /** Accepted for parity with the web peer; the pipeline detail is a pushed screen on mobile. */
@@ -110,8 +109,7 @@ export default function ProcessRunsView({
     if (selectedIsHistory) setMode('history')
   }, [selectedIsHistory])
   const rows = mode === 'current' ? current : history
-  const { processes } = useProcesses(onStartRun ? projectId : undefined)
-  const launchable = useMemo(() => processes.filter(processStartsFromForm), [processes])
+  const scope = useMemo((): WorkScope => ({ kind: 'project', projectId }), [projectId])
   // One clock for the list — ticks while any run has a step working, so its
   // row's time advances; every other row is fixed at its ledger total.
   const now = useDurationTimer(current.some((r) => r.totals?.ticking === true))
@@ -175,33 +173,7 @@ export default function ProcessRunsView({
         </Pressable>
       </View>
 
-      {onStartRun
-        ? launchable.map((definition) => (
-            <Pressable
-              key={definition.id}
-              accessibilityRole="button"
-              accessibilityLabel={`${PROCESS_LAUNCH_COPY.ask}: ${definition.name}`}
-              onPress={() => onStartRun(definition.id)}
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: nativeSpace[2],
-                paddingHorizontal: nativeSpace[3],
-                paddingVertical: nativeSpace[2],
-                borderBottomWidth: 1,
-                borderBottomColor: theme.border.subtle,
-              }}
-            >
-              <IconPlay size={14} color={theme.accent.primary} />
-              <Text style={{ flex: 1, fontSize: 13, color: theme.text.primary }}>
-                {definition.name}
-              </Text>
-              <Text style={{ fontSize: 12, color: theme.accent.primary }}>
-                {PROCESS_LAUNCH_COPY.ask}
-              </Text>
-            </Pressable>
-          ))
-        : null}
+      {onStartRun ? <ProcessLaunchRows scope={scope} onStartRun={onStartRun} /> : null}
 
       {!isLoaded ? (
         <Text style={{ padding: nativeSpace[3], fontSize: 12, color: theme.text.muted }}>
@@ -238,7 +210,7 @@ export default function ProcessRunsView({
                   chatNews={chatNews.get(run.id)}
                   selected={run.id === selectedRunId}
                   home={homeOf(run)}
-                  onPress={() => onSelectRun(run.id, run.projectId)}
+                  onPress={() => onSelectRun(run.id, run.scope)}
                 />
               ))}
         </ScrollView>
@@ -265,7 +237,7 @@ function RunSection({
   /** What each run's own chat holds for the person, by run id. */
   chatNews: ReadonlyMap<string, ProcessRunChatNews>
   selectedRunId: string | undefined
-  onSelectRun: (runId: string, projectId: string) => void
+  onSelectRun: (runId: string, scope: WorkScope) => void
   /** The home project a run names on its row: one listed here from another project. */
   homeOf: (run: ProcessRun) => string | undefined
 }) {
@@ -306,7 +278,7 @@ function RunSection({
           chatNews={chatNews.get(run.id)}
           selected={run.id === selectedRunId}
           home={homeOf(run)}
-          onPress={() => onSelectRun(run.id, run.projectId)}
+          onPress={() => onSelectRun(run.id, run.scope)}
         />
       ))}
     </View>

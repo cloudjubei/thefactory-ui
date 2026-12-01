@@ -47,6 +47,7 @@ const plan: ProcessRun['plan'] = {
 const run = (ledger: ProcessLedgerEntry[], park: NonNullable<ProcessRun['park']>): ProcessRun => ({
   id: MERGE_RECOVERIES_RUN_ID,
   projectId: 'web-user',
+  scope: { kind: 'project' as const, projectId: 'web-user' },
   title: 'Review of ENG-756, round 2',
   input: { runner: 'api' },
   status: 'parked',

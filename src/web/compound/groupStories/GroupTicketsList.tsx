@@ -52,8 +52,8 @@ export type TicketActions = {
   onDismissOffer?: (ticketKey: string) => void
   /** How a waiting update from Slack shows on its row. */
   offerLayout?: ReviewOfferLayout
-  /** Open the run working a ticket. Without it the run is only said. */
-  onOpenRun?: (open: TicketRunOpen) => void
+  /** Open the run working a ticket, given the ticket's key. Without it the run is only said. */
+  onOpenRun?: (open: TicketRunOpen, ticketKey: string) => void
   /** How the run working a ticket shows on its row. */
   runLayout?: TicketRunLayout
 }
@@ -295,14 +295,20 @@ function SideTabs({ tabs, active, onPick }: TabPick) {
   )
 }
 
-function TabMenu({ tabs, active, onPick }: TabPick) {
+/** The tabs in a menu, each with its count. */
+export function TabMenu({
+  tabs,
+  active,
+  onPick,
+  className = 'self-start sm:w-64',
+}: TabPick & { className?: string }) {
   return (
     <NativeSelect
       size="sm"
       aria-label={GROUP_TICKETS_TEXT.heading}
       value={active}
       onChange={(e) => onPick(e.target.value)}
-      className="self-start sm:w-64"
+      className={className}
     >
       {tabs.map((tab) => (
         <option key={tab.id} value={tab.id}>
@@ -418,7 +424,7 @@ function TicketSection({
 }
 
 /** A press on the row itself opens its page: one on a chip or a button inside it stays with that. */
-function rowPress(row: GroupTicketRow, onOpen: (ticketKey: string) => void) {
+export function rowPress(row: GroupTicketRow, onOpen: (ticketKey: string) => void) {
   const press = () => onOpen(row.key)
   return {
     role: 'button',
@@ -735,10 +741,11 @@ function RowRun({
 }: Pick<TicketActions, 'runLayout' | 'onOpenRun'> & { row: GroupTicketRow; at: 'chips' | 'line' }) {
   const { run } = row
   if (!run) return null
+  const onOpen = onOpenRun ? (open: TicketRunOpen) => onOpenRun(open, row.key) : undefined
   if (at === 'line')
-    return runLayout === 'line' ? <TicketRunLine run={run} onOpen={onOpenRun} /> : null
-  if (runLayout === 'chip') return <TicketRunChip run={run} onOpen={onOpenRun} />
-  return runLayout === 'dot' ? <TicketRunWords run={run} onOpen={onOpenRun} /> : null
+    return runLayout === 'line' ? <TicketRunLine run={run} onOpen={onOpen} /> : null
+  if (runLayout === 'chip') return <TicketRunChip run={run} onOpen={onOpen} />
+  return runLayout === 'dot' ? <TicketRunWords run={run} onOpen={onOpen} /> : null
 }
 
 function NextTicket({

@@ -1,3 +1,4 @@
+import type { WorkScope } from 'thefactory-tools/types'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 
 import {
@@ -11,19 +12,14 @@ import {
   processRunSpend,
   processRunWaitingCount,
   processRunWorkLabel,
-  processStartsFromForm,
-  PROCESS_LAUNCH_COPY,
   useAppSettings,
   useDurationTimer,
   PROCESS_RUN_LIST_COPY,
   useProcessRunChatNews,
   useProcessRuns,
-  useProcessRunStart,
-  useProcesses,
   useProcessStopClock,
   useProjectsOptional,
   type BadgeColor,
-  type LaunchModelChipSlot,
   type ProcessNodeRunRef,
   type RunModelChipSlot,
   type ProcessRun,
@@ -36,14 +32,15 @@ import { useChatsSeen } from '../compound/notifications/chatsSeen'
 import SegmentedControl from '../primitives/SegmentedControl'
 import Spinner from '../primitives/Spinner'
 import Tooltip from '../primitives/Tooltip'
-import { IconPlay, IconSettings, IconWorkflow } from '../icons'
+import { IconSettings, IconWorkflow } from '../icons'
 import CostChip from '../compound/chips/CostChip'
 import ProjectChip from '../compound/chips/ProjectChip'
 import NotificationBadge from '../compound/NotificationBadge'
 import { DURATION_CHIP_CLASS } from '../compound/chat/ToolCall/StatusIcon'
 import ProcessPipeline from '../compound/process/ProcessPipeline'
-import OverflowMenu from '../compound/OverflowMenu'
-import ProcessLaunchDock from '../compound/chat/ProcessLaunchDock'
+import ProcessLaunchButton, {
+  type ProcessLaunchOffer,
+} from '../compound/process/ProcessLaunchButton'
 import type { ChatContext } from '../../headless/api'
 
 export type ProcessRunsViewProps = {
@@ -52,7 +49,7 @@ export type ProcessRunsViewProps = {
   /** The run whose pipeline fills the detail pane, from the route. */
   selectedRunId?: string
   /** Select a run — the host navigates to its pipeline route. The second argument is the run's project. */
-  onSelectRun: (runId: string, projectId: string) => void
+  onSelectRun: (runId: string, scope: WorkScope) => void
   /** Open the process blueprints (Settings → Processes). The header cog. */
   onOpenSettings: () => void
   /** A leaf hands off to its agent-run chat — threaded to the pipeline. */
@@ -76,11 +73,7 @@ export type ProcessRunsViewProps = {
    */
   narrow?: boolean
   /** Offer Start a run for the processes that start from a form, on the person's agent. */
-  launch?: {
-    chatRunner: 'api' | 'cli'
-    agent?: Record<string, unknown>
-    renderModelChip?: (picked: LaunchModelChipSlot) => ReactNode
-  }
+  launch?: ProcessLaunchOffer
 }
 
 type Mode = 'current' | 'history'
@@ -116,19 +109,7 @@ export default function ProcessRunsView({
     (run: ProcessRun) => processRunHomeLabel(run, projectId, projects),
     [projectId, projects],
   )
-  const { processes } = useProcesses(launch ? projectId : undefined)
-  const launchable = useMemo(() => processes.filter(processStartsFromForm), [processes])
-  const [launching, setLaunching] = useState<string | undefined>()
-  const startRun = useProcessRunStart(projectId, launching ?? '')
-  const closeLaunch = useCallback(() => setLaunching(undefined), [])
-  const onLaunch = useCallback(
-    async (metadata: Record<string, unknown>) => {
-      const run = await startRun(metadata)
-      setLaunching(undefined)
-      onSelectRun(run.id, run.projectId)
-    },
-    [startRun, onSelectRun],
-  )
+  const scope = useMemo((): WorkScope => ({ kind: 'project', projectId }), [projectId])
   const { settings } = useAppSettings()
   const badgeColor = settings.notifications.badgeColors.processes
   const stopNow = useProcessStopClock()
@@ -185,32 +166,7 @@ export default function ProcessRunsView({
           ]}
           className="flex-1"
         />
-        {launch && launchable.length === 1 ? (
-          <Tooltip
-            placement="bottom"
-            content={<span className="text-xs">{PROCESS_LAUNCH_COPY.ask}</span>}
-          >
-            <button
-              type="button"
-              aria-label={PROCESS_LAUNCH_COPY.ask}
-              onClick={() => setLaunching(launchable[0]!.id)}
-              className="grid h-7 w-7 shrink-0 place-items-center rounded-md border border-(--border-default) bg-(--surface-raised) text-(--text-secondary) hover:border-(--border-strong) hover:text-(--text-primary)"
-            >
-              <IconPlay className="h-4 w-4" />
-            </button>
-          </Tooltip>
-        ) : launch && launchable.length > 1 ? (
-          <OverflowMenu
-            label={PROCESS_LAUNCH_COPY.ask}
-            icon={<IconPlay className="h-4 w-4" />}
-            items={launchable.map((definition) => ({
-              key: definition.id,
-              label: definition.name,
-              icon: <IconPlay className="size-4" />,
-              onSelect: () => setLaunching(definition.id),
-            }))}
-          />
-        ) : null}
+        {launch ? <ProcessLaunchButton scope={scope} {...launch} onStarted={onSelectRun} /> : null}
         <Tooltip
           placement="bottom"
           content={<span className="text-xs">Process blueprints (Settings → Processes)</span>}
@@ -285,34 +241,12 @@ export default function ProcessRunsView({
     <EmptyDetail />
   )
 
-  const dock =
-    launch && launching ? (
-      <ProcessLaunchDock
-        isOpen
-        projectId={projectId}
-        processId={launching}
-        chatRunner={launch.chatRunner}
-        {...(launch.agent ? { agent: launch.agent } : {})}
-        onLaunch={onLaunch}
-        onClose={closeLaunch}
-        {...(launch.renderModelChip ? { renderModelChip: launch.renderModelChip } : {})}
-      />
-    ) : null
-
-  if (narrow) {
-    return (
-      <>
-        {selectedRunId ? <div className="h-full min-h-0">{detail}</div> : sidebar}
-        {dock}
-      </>
-    )
-  }
+  if (narrow) return selectedRunId ? <div className="h-full min-h-0">{detail}</div> : sidebar
 
   return (
     <div className="flex h-full min-h-0 w-full">
       {sidebar}
       {detail}
-      {dock}
     </div>
   )
 }
@@ -334,7 +268,7 @@ export function RunSection({
   stopNow: number
   chatNews: ReadonlyMap<string, ProcessRunChatNews>
   selectedRunId: string | undefined
-  onSelectRun: (runId: string, projectId: string) => void
+  onSelectRun: (runId: string, scope: WorkScope) => void
   /** The home project a run names on its row: one listed here from another project. */
   homeOf?: (run: ProcessRun) => string | undefined
 }) {
@@ -393,7 +327,7 @@ function RunList({
   /** What each run's own chat holds for the person, by run id. */
   chatNews: ReadonlyMap<string, ProcessRunChatNews>
   selectedRunId: string | undefined
-  onSelectRun: (runId: string, projectId: string) => void
+  onSelectRun: (runId: string, scope: WorkScope) => void
   homeOf?: (run: ProcessRun) => string | undefined
 }) {
   return (
@@ -407,7 +341,7 @@ function RunList({
             chatNews={chatNews.get(run.id)}
             selected={run.id === selectedRunId}
             home={homeOf?.(run)}
-            onClick={() => onSelectRun(run.id, run.projectId)}
+            onClick={() => onSelectRun(run.id, run.scope)}
           />
         </li>
       ))}

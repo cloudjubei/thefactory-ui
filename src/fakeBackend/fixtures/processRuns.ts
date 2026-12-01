@@ -7,6 +7,7 @@ import { STORY } from './stories'
 export const STORY_RUN = {
   id: 'run-story',
   projectId: 'p1',
+  scope: { kind: 'project', projectId: 'p1' },
   title: 'Let unit tests watch their files',
   status: 'running',
   loopCounts: {},
@@ -35,6 +36,7 @@ export const STORY_RUN = {
 export const FEATURE_RUN = {
   id: 'run-feature',
   projectId: 'p1',
+  scope: { kind: 'project', projectId: 'p1' },
   parentRunId: 'run-story',
   parentStepId: 'features',
   title: 'Watch mode for the test runner',
@@ -82,18 +84,28 @@ const memberRun = (
   title: string,
   status: ProcessRun['status'],
   storyId: string,
-): ProcessRun => ({ ...STORY_RUN, id, projectId, title, status, storyId })
+): ProcessRun => ({
+  ...STORY_RUN,
+  id,
+  projectId,
+  scope: { kind: 'project', projectId },
+  title,
+  status,
+  storyId,
+})
 
 /**
- * A review of one ticket whose change spans two repos: filed under the backend,
- * it also belongs to the UI project and to the group both are in.
+ * A review of one ticket whose change spans two repos: the group both are in
+ * owns it, in no project's checkout, and it also belongs to both projects.
  */
+const { projectId: _storyProject, ...STORY_RUN_OF_NO_PROJECT } = STORY_RUN
+
 export const FAKE_REVIEW_RUN: ProcessRun = {
-  ...STORY_RUN,
+  ...STORY_RUN_OF_NO_PROJECT,
   id: 'run-review-ticket',
-  projectId: 'thefactory-backend',
+  scope: { kind: 'group', groupId: FAKE_GROUP_ID },
   groupId: FAKE_GROUP_ID,
-  alsoProjectIds: ['thefactory-ui'],
+  alsoProjectIds: ['thefactory-backend', 'thefactory-ui'],
   ticketReview: { groupId: FAKE_GROUP_ID, ticketKey: 'OVR-212', round: 1 },
   title: 'Review of OVR-212, round 1',
   ledger: [],
@@ -116,8 +128,19 @@ export const FAKE_REVIEW_RUN_STOPPED: ProcessRun = {
 }
 
 export const FAKE_PROCESS_RUNS: ProcessRun[] = [
-  { ...STORY_RUN, projectId: FAKE_PROJECT_ID, storyId: STORY.id },
-  { ...FEATURE_RUN, projectId: FAKE_PROJECT_ID, storyId: STORY.id, featureId: 'f2' },
+  {
+    ...STORY_RUN,
+    projectId: FAKE_PROJECT_ID,
+    scope: { kind: 'project' as const, projectId: FAKE_PROJECT_ID },
+    storyId: STORY.id,
+  },
+  {
+    ...FEATURE_RUN,
+    projectId: FAKE_PROJECT_ID,
+    scope: { kind: 'project' as const, projectId: FAKE_PROJECT_ID },
+    storyId: STORY.id,
+    featureId: 'f2',
+  },
   memberRun(
     'run-ui-request',
     'thefactory-ui',

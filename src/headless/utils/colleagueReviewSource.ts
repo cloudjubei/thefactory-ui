@@ -22,6 +22,7 @@ import type {
   TicketReviewOffer,
 } from './colleagueReviewSourceTypes'
 import type { ProcessStatusTone } from './processView'
+import { reviewReadHealthView } from './reviewSourceHealth'
 import { timeAgo } from './time'
 
 const SLACK_WATCH_LINK =
@@ -165,7 +166,7 @@ export function reviewSourceShown(
     settingChanges.length > 0
       ? reviewSettingsShown(status.settings, settingChanges)
       : status.settings
-  const { source, connection, lastPoll: _read, ...rest } = status
+  const { source, connection, lastPoll: _read, health: _health, ...rest } = status
   if (pending?.kind === 'clear') return { ...rest, offers, settings }
   if (pending?.kind === 'watch') {
     const { connectionId, permalink } = pending
@@ -240,19 +241,33 @@ function threadStanding(status: ReviewSourceStatus): {
   return { label: TEXT.ready, tone: 'done' }
 }
 
-function lastReadLine(
-  poll: ReviewSourcePoll | undefined,
-  now: number,
-): { line: string; error?: string } {
+function readBrought(line: string, poll: ReviewSourcePoll): string {
+  const parts = [line]
+  if (poll.replies) parts.push(TEXT.replies(poll.replies))
+  if (poll.offers) parts.push(TEXT.newUpdates(poll.offers))
+  return parts.join(' · ')
+}
+
+type LastReadLine = { line: string; error?: string; failing?: true; signInAgain?: true }
+
+function lastReadLine(status: ReviewSourceStatus, now: number): LastReadLine {
+  const poll = status.lastPoll
+  const health = reviewReadHealthView(status.health, now)
+  if (health?.state === 'failing') {
+    return {
+      line: health.line,
+      failing: true,
+      ...(health.signInAgain ? { signInAgain: true } : {}),
+    }
+  }
+  if (health) {
+    return { line: poll?.outcome === 'read' ? readBrought(health.line, poll) : health.line }
+  }
   if (!poll) return { line: TEXT.notReadYet }
   const ago = timeAgo(now, Date.parse(poll.at))
   switch (poll.outcome) {
-    case 'read': {
-      const parts = [TEXT.readAgo(ago)]
-      if (poll.replies) parts.push(TEXT.replies(poll.replies))
-      if (poll.offers) parts.push(TEXT.newUpdates(poll.offers))
-      return { line: parts.join(' · ') }
-    }
+    case 'read':
+      return { line: readBrought(TEXT.readAgo(ago), poll) }
     case 'failed':
       return { line: TEXT.failedAgo(ago), ...(poll.error ? { error: poll.error } : {}) }
     case 'sign-in-again':
@@ -279,7 +294,7 @@ function offersLine(offers: ReviewSourceStatus['offers']): string | undefined {
 export function reviewThreadView(source: ReviewSourceSnapshot, now: number): ReviewThreadView {
   const status = reviewSourceShown(source.status, source.pending, 0)
   if (!status?.source) return { kind: 'none' }
-  const read = lastReadLine(status.lastPoll, now)
+  const read = lastReadLine(status, now)
   const offers = offersLine(status.offers)
   return {
     kind: 'watching',
@@ -288,6 +303,8 @@ export function reviewThreadView(source: ReviewSourceSnapshot, now: number): Rev
     ...threadStanding(status),
     lastRead: read.line,
     ...(read.error ? { lastReadError: read.error } : {}),
+    ...(read.failing ? { lastReadFailing: true as const } : {}),
+    ...(read.signInAgain ? { signInAgain: true as const } : {}),
     ...(offers ? { offers } : {}),
   }
 }

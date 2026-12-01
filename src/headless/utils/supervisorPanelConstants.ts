@@ -2,6 +2,8 @@ import type { SupervisorAction } from './supervisorPanelTypes'
 
 export const SUPERVISOR_PANEL_COPY = {
   title: 'Supervisor',
+  /** Where a group's own run stopped, in place of a project's id. */
+  group: 'Group',
   switchLabel: 'Supervisor',
   on: 'On: answers routine stops and starts queued work; hands you the rest with an answer ready.',
   off: 'Off: every stop waits for you.',

@@ -4,6 +4,7 @@ import { AppState, Pressable, ScrollView, Text, View } from 'react-native'
 import {
   MCP_SERVER_ACTIONS,
   MCP_SERVER_ASKS_TAG,
+  MCP_SERVER_CLIENT_TEXT,
   MCP_SERVER_AUTH_HINTS,
   MCP_SERVER_AUTH_LABELS,
   MCP_SERVER_AUTH_ORDER,
@@ -22,12 +23,17 @@ import {
   MCP_SERVERS_HEADING,
   MCP_SERVERS_LOADING,
   MCP_SERVERS_NONE_YET,
+  mcpServerClientToSend,
   mcpServerDraftProblem,
   mcpServerInputOf,
   useMcpServers,
   type McpServerAuthType,
+  type McpServerClientDraft,
+  type McpServerClientInput,
   type McpServerDraft,
+  type McpServerInput,
   type McpServerOwner,
+  type McpServerRow,
   type McpServersLayout,
   type McpServerStatusTone,
   type McpServerView,
@@ -44,6 +50,12 @@ import { ConfirmDialog, Modal } from '../../primitives/Modal'
 import { SecretInput } from '../../primitives/SecretInput'
 import SegmentedControl from '../../primitives/SegmentedControl'
 import { Switch } from '../../primitives/Switch'
+import {
+  McpServerClientFields,
+  McpServerClientFold,
+  McpServerClientSection,
+  type McpServerClientActions,
+} from './McpServerClient'
 
 export interface McpServerSettingsProps {
   /** The project or the group whose servers these are. */
@@ -159,7 +171,7 @@ function ToolRow({ tool, first }: { tool: McpToolView; first: boolean }) {
   )
 }
 
-type DetailsActions = {
+type DetailsActions = McpServerClientActions & {
   busy: boolean
   onSignIn: (serverId: string) => void
   onSetToken: (serverId: string, token: string) => Promise<boolean>
@@ -178,8 +190,17 @@ function ServerDetails({
   onTest,
   onSetOnlyReads,
   onRemove,
-}: { view: McpServerView; showUrl?: boolean } & DetailsActions) {
-  const { theme } = useNativeTheme()
+  onSetClient,
+  onClearClient,
+  editingClient = false,
+  forgettingClient = false,
+}: {
+  view: McpServerView
+  showUrl?: boolean
+  editingClient?: boolean
+  forgettingClient?: boolean
+} & DetailsActions) {
+  const { theme, status } = useNativeTheme()
   const muted = { fontSize: 12, color: theme.text.secondary }
   const access = view.access
   return (
@@ -192,6 +213,11 @@ function ServerDetails({
       {view.reason ? <Text style={muted}>{view.reason}</Text> : null}
       {view.note ? (
         <Text style={{ fontSize: 13, color: theme.text.secondary }}>{view.note}</Text>
+      ) : null}
+      {view.signInFailure ? (
+        <Text selectable style={{ fontSize: 12, color: status.stuck.softFg }}>
+          {MCP_SERVER_CLIENT_TEXT.signInFailed(view.signInFailure)}
+        </Text>
       ) : null}
 
       {access?.kind === 'sign-in' ? (
@@ -214,6 +240,14 @@ function ServerDetails({
           onSave={(token) => onSetToken(view.id, token)}
         />
       ) : null}
+      <McpServerClientSection
+        view={view}
+        busy={busy}
+        onSetClient={onSetClient}
+        onClearClient={onClearClient}
+        initialEditing={editingClient}
+        initialForgetting={forgettingClient}
+      />
 
       <View style={{ gap: nativeSpace[1] }}>
         <Switch
@@ -311,48 +345,93 @@ function ServerSummary({ view, address }: { view: McpServerView; address: string
   )
 }
 
+export type McpServerSettingsPanelProps = {
+  /** What to show of each server; nothing is listed until they are read. */
+  views: McpServerView[] | undefined
+  /** The servers kept here, which a new one must not repeat. */
+  ownRows: readonly McpServerRow[]
+  /** Who gets the tools. */
+  intro: string
+  error: string | null
+  busy: boolean
+  /** Add a server, with the client the person registered when given; resolves its row when kept. */
+  onAdd: (input: McpServerInput, client?: McpServerClientInput) => Promise<McpServerRow | undefined>
+  /** Remove a server; resolves `true` when it is gone. */
+  onRemove: (serverId: string) => Promise<boolean>
+  onSetToken: (serverId: string, token: string) => Promise<boolean>
+  onSignIn: (serverId: string) => void
+  onTest: (serverId: string) => void
+  onSetOnlyReads: (serverId: string, onlyReads: boolean) => void
+  onSetClient: McpServerClientActions['onSetClient']
+  onClearClient: McpServerClientActions['onClearClient']
+  layout?: McpServersLayout
+  /** A server to show opened first. */
+  initialOpenId?: string
+  /** Start on the add form, with this in it. */
+  initialDraft?: McpServerDraft
+  /** Start the add form with its client fields open, with this in them. */
+  initialClientDraft?: McpServerClientDraft
+  /** Start the opened server on its client form. */
+  initialEditingClient?: boolean
+  /** Start the opened server on Forget's confirm. */
+  initialForgettingClient?: boolean
+}
+
 /**
- * Native peer of [web's `McpServerSettings`](../../../web/compound/settings/McpServerSettings.tsx):
- * add a server by its URL, sign in or set its token, see how it stands and the
- * tools it offers, test it, remove it. A sign-in opens the system browser and the
- * backend reports it over the socket; there is no word of one that failed, so
- * coming back to the app reads the servers again.
+ * Native peer of web's `McpServerSettingsPanel`: the servers as given, with
+ * the person's changes handed back. `McpServerSettings` gives it the live ones.
  */
-export default function McpServerSettings({
-  owner,
+export function McpServerSettingsPanel({
+  views,
+  ownRows,
+  intro,
+  error,
+  busy,
+  onAdd,
+  onRemove,
+  onSetToken,
+  onSignIn,
+  onTest,
+  onSetOnlyReads,
+  onSetClient,
+  onClearClient,
   layout = MCP_SERVERS_DEFAULT_LAYOUT,
-}: McpServerSettingsProps) {
+  initialOpenId,
+  initialDraft,
+  initialClientDraft,
+  initialEditingClient = false,
+  initialForgettingClient = false,
+}: McpServerSettingsPanelProps) {
   const { theme } = useNativeTheme()
-  const servers = useMcpServers(owner)
-  const { views, ownRows, error, busy, refresh } = servers
-  const [draft, setDraft] = useState<McpServerDraft | undefined>(undefined)
-  const [openId, setOpenId] = useState<string | undefined>(undefined)
+  const [draft, setDraft] = useState<McpServerDraft | undefined>(initialDraft)
+  const [clientDraft, setClientDraft] = useState<McpServerClientDraft | undefined>(
+    initialClientDraft,
+  )
+  const [openId, setOpenId] = useState<string | undefined>(initialOpenId)
   const [removingId, setRemovingId] = useState<string | undefined>(undefined)
   const problem = draft ? mcpServerDraftProblem(draft, ownRows) : undefined
+  const client = mcpServerClientToSend(draft?.authType === 'oauth' ? clientDraft : undefined)
+  const blocked = problem !== undefined || client.problem !== undefined
   const opened = views?.find((view) => view.id === openId)
   const removing = views?.find((view) => view.id === removingId)
 
-  useEffect(() => {
-    const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void refresh()
-    })
-    return () => subscription.remove()
-  }, [refresh])
-
   const saveDraft = async () => {
-    if (!draft || problem) return
-    const added = await servers.add(mcpServerInputOf(draft))
+    if (!draft || blocked) return
+    const added = await onAdd(mcpServerInputOf(draft), client.input)
     if (!added) return
     setDraft(undefined)
+    setClientDraft(undefined)
     setOpenId(added.id)
   }
 
   const actions: DetailsActions = {
     busy,
-    onSignIn: (serverId) => void servers.signIn(serverId),
-    onSetToken: servers.setToken,
-    onTest: (serverId) => void servers.test(serverId),
-    onSetOnlyReads: (serverId, onlyReads) => void servers.setOnlyReads(serverId, onlyReads),
+    onSignIn,
+    onSetToken,
+    onTest,
+    onSetOnlyReads,
+    onSetClient,
+    onClearClient,
     onRemove: setRemovingId,
   }
 
@@ -371,9 +450,16 @@ export default function McpServerSettings({
           <Text style={{ fontSize: 16, fontWeight: '600', color: theme.text.primary }}>
             {MCP_SERVERS_HEADING}
           </Text>
-          <Text style={muted}>{servers.intro}</Text>
+          <Text style={muted}>{intro}</Text>
         </View>
-        <Button variant="secondary" size="sm" onPress={() => setDraft(MCP_SERVER_EMPTY_DRAFT)}>
+        <Button
+          variant="secondary"
+          size="sm"
+          onPress={() => {
+            setDraft(MCP_SERVER_EMPTY_DRAFT)
+            setClientDraft(undefined)
+          }}
+        >
           {MCP_SERVER_ACTIONS.add}
         </Button>
       </View>
@@ -455,7 +541,13 @@ export default function McpServerSettings({
             keyboardShouldPersistTaps="handled"
           >
             {error ? <Alert>{error}</Alert> : null}
-            <ServerDetails view={opened} showUrl {...actions} />
+            <ServerDetails
+              view={opened}
+              showUrl
+              editingClient={initialEditingClient}
+              forgettingClient={initialForgettingClient}
+              {...actions}
+            />
           </ScrollView>
         </Modal>
       ) : null}
@@ -476,11 +568,7 @@ export default function McpServerSettings({
               <Button variant="ghost" onPress={() => setDraft(undefined)}>
                 {MCP_SERVER_ACTIONS.cancel}
               </Button>
-              <Button
-                onPress={() => void saveDraft()}
-                loading={busy}
-                disabled={problem !== undefined || busy}
-              >
+              <Button onPress={() => void saveDraft()} loading={busy} disabled={blocked || busy}>
                 {MCP_SERVER_ACTIONS.add}
               </Button>
             </View>
@@ -524,6 +612,24 @@ export default function McpServerSettings({
                 }))}
               />
             </Field>
+            {draft.authType === 'oauth' ? (
+              <McpServerClientFold
+                open={clientDraft !== undefined}
+                onToggle={() =>
+                  setClientDraft(
+                    clientDraft ? undefined : { clientId: '', clientSecret: '', redirectUrl: '' },
+                  )
+                }
+              >
+                {clientDraft ? (
+                  <McpServerClientFields
+                    draft={clientDraft}
+                    {...(client.problem ? { problem: client.problem } : {})}
+                    onChange={setClientDraft}
+                  />
+                ) : null}
+              </McpServerClientFold>
+            ) : null}
           </View>
         </Modal>
       ) : null}
@@ -537,11 +643,48 @@ export default function McpServerSettings({
           confirmLabel={MCP_SERVER_ACTIONS.remove}
           destructive
           onConfirm={async () => {
-            if (await servers.remove(removing.id)) setOpenId(undefined)
+            if (await onRemove(removing.id)) setOpenId(undefined)
             setRemovingId(undefined)
           }}
         />
       ) : null}
     </View>
+  )
+}
+
+/**
+ * Native peer of [web's `McpServerSettings`](../../../web/compound/settings/McpServerSettings.tsx):
+ * add a server by its URL, sign in or set its token, set a client the person
+ * registered, see how it stands and the tools it offers, test it, remove it.
+ * The sign-in shows inside the app; coming back to the app reads the servers again.
+ */
+export default function McpServerSettings({ owner, layout }: McpServerSettingsProps) {
+  const servers = useMcpServers(owner)
+  const { refresh } = servers
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void refresh()
+    })
+    return () => subscription.remove()
+  }, [refresh])
+
+  return (
+    <McpServerSettingsPanel
+      views={servers.views}
+      ownRows={servers.ownRows}
+      intro={servers.intro}
+      error={servers.error}
+      busy={servers.busy}
+      onAdd={servers.add}
+      onRemove={servers.remove}
+      onSetToken={servers.setToken}
+      onSignIn={(serverId) => void servers.signIn(serverId)}
+      onTest={(serverId) => void servers.test(serverId)}
+      onSetOnlyReads={(serverId, onlyReads) => void servers.setOnlyReads(serverId, onlyReads)}
+      onSetClient={servers.setClient}
+      onClearClient={servers.clearClient}
+      {...(layout ? { layout } : {})}
+    />
   )
 }

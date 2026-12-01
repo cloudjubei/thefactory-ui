@@ -265,10 +265,14 @@ describe('reviewStartMode', () => {
 describe('reviewStartedDestination', () => {
   const context = { type: 'GROUP_TOPIC' as const, groupId: 'osc', topicId: 'review-OSC-1' }
 
-  it('is the run a round started as a run is reviewed in, in the run’s own project, never a chat', () => {
+  it('is the run a round started as a run is reviewed in, under its group, never a chat', () => {
     expect(
-      reviewStartedDestination({ mode: 'process', runId: 'run-1', projectId: 'osc-be' }),
-    ).toEqual({ kind: 'run', projectId: 'osc-be', runId: 'run-1' })
+      reviewStartedDestination({
+        mode: 'process',
+        runId: 'run-1',
+        scope: { kind: 'group', groupId: 'osc' },
+      }),
+    ).toEqual({ kind: 'run', scope: { kind: 'group', groupId: 'osc' }, runId: 'run-1' })
   })
 
   it('is the review chat for a round reviewed inline', () => {

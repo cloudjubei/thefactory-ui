@@ -8,6 +8,7 @@ import {
   type AccessRecordSectionView,
   type ProcessBaseMovedView,
   type ProcessManagerPreReadView,
+  type ProcessAnswerChoice,
   type ProcessResumeChoice,
   type UseProcessCleanup,
 } from '../../../headless'
@@ -33,7 +34,7 @@ export type RunDetailsProps = {
   /** Takes the base section's choice — bringing the base in and re-checking. */
   onChooseBase?: (choice: ProcessResumeChoice) => void
   /** The answer to the run's stop that is on its way: the base section's choice shows it, or waits for it. */
-  answering?: ProcessResumeChoice
+  answering?: ProcessAnswerChoice
   className?: string
 }
 

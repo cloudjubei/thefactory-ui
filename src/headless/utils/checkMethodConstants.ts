@@ -13,6 +13,7 @@ import type {
 import { LOOM_WALKTHROUGH_TEXT } from './runWalkthroughConstants'
 import { RUN_THROUGH_TEXT } from './runThroughReportConstants'
 import type { ReviewTone } from './runReviewTypes'
+import { TRY_IT_TEXT } from './tryItViewConstants'
 
 /**
  * Every method the vocabulary knows, in display order.
@@ -49,6 +50,7 @@ export const CHECK_METHOD_LABELS: Record<CheckMethodId, string> = {
   report: 'Report',
   diff: 'Code review',
   runthrough: RUN_THROUGH_TEXT.label,
+  'try-it': TRY_IT_TEXT.label,
 }
 
 export const CHECK_METHOD_NOUNS: Record<CheckMethodId, string> = {
@@ -64,6 +66,7 @@ export const CHECK_METHOD_NOUNS: Record<CheckMethodId, string> = {
   report: 'a written report',
   diff: 'a code review',
   runthrough: 'a run-through',
+  'try-it': 'a page to try',
 }
 
 /**
@@ -86,6 +89,7 @@ export const CHECK_METHOD_ABSENT_NOUNS: Record<CheckMethodId, string> = {
   report: 'written report',
   diff: 'code review',
   runthrough: 'run-through',
+  'try-it': 'page to try',
 }
 
 /**
@@ -106,6 +110,7 @@ export const CHECK_METHOD_CAPTURE_VERBS: Record<CheckMethodId, string> = {
   report: 'write up what changed',
   diff: 'review the code',
   runthrough: 'run through the app',
+  'try-it': 'build a page to try',
 }
 
 export const CHECK_METHOD_SETUP_VERBS: Record<CheckMethodId, string> = {
@@ -121,6 +126,7 @@ export const CHECK_METHOD_SETUP_VERBS: Record<CheckMethodId, string> = {
   report: 'write a report',
   diff: 'review the code',
   runthrough: 'run through the app',
+  'try-it': 'build a page to try',
 }
 
 /**
@@ -143,6 +149,7 @@ export const CHECK_METHOD_FILL: Record<CheckMethodId, CheckMethodFill> = {
   report: 'agent',
   diff: 'agent',
   runthrough: 'agent',
+  'try-it': 'agent',
 }
 
 /** Where a method's proof lives when it has some. */
@@ -161,6 +168,7 @@ export const CHECK_METHOD_TAB: Record<CheckMethodId, ReviewTabId> = {
   report: 'report',
   diff: 'changes',
   runthrough: 'runthrough',
+  'try-it': 'try-it',
 }
 
 /** The verification approach that produces each evidence method, when one does. */
@@ -289,6 +297,7 @@ export const SIGNOFF_VERDICT_TONES: Record<SignoffVerdictKey, ReviewTone> = {
 export const REVIEW_TAB_ORDER: readonly ReviewTabId[] = [
   'screens',
   'walkthrough',
+  'try-it',
   'runthrough',
   'loom',
   'tests',
@@ -308,6 +317,7 @@ export const REVIEW_TAB_LABELS: Record<ReviewTabId, string> = {
   'code-review': 'Code review',
   changes: 'Changes',
   runthrough: RUN_THROUGH_TEXT.label,
+  'try-it': TRY_IT_TEXT.label,
 }
 
 /** Shown beside a disabled hand-off — both clients must give the same reason. */

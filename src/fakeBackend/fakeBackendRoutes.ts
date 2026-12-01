@@ -1,4 +1,4 @@
-import type { ProcessRun } from 'thefactory-tools/types'
+import type { DeploymentStep, ProcessRun } from 'thefactory-tools/types'
 import type {
   AnswerRunThroughIssueData,
   AnswerRunThroughIssueResponse,
@@ -74,6 +74,10 @@ import type {
   GetProcessRunEvidenceResponse,
   PreviewProcessRunData,
   PreviewProcessRunResponse,
+  StartProcessRunData,
+  AttachProcessRunGroupStoryData,
+  AttachProcessRunGroupStoryResponse,
+  StartProcessRunResponse,
   GetProcessRunStatisticsData,
   GetProcessRunStatisticsResponse,
   GetProcessRunResponse,
@@ -143,6 +147,14 @@ import type {
   ListGroupMcpServerStatusResponse,
   ListGroupNotesData,
   ListGroupNotesResponse,
+  ListGroupFilesData,
+  ListGroupFilesResponse,
+  SearchGroupFilesData,
+  SearchGroupFilesResponse,
+  GetGroupGitStatusData,
+  GetGroupGitStatusResponse,
+  GetGroupKnowledgeOverviewData,
+  GetGroupKnowledgeOverviewResponse,
   ListGroupStoriesData,
   ListGroupStoriesResponse,
   ListLlmConfigsData,
@@ -288,6 +300,21 @@ import {
   FAKE_PROJECTS,
 } from './fixtures/projects'
 import { FAKE_GROUP_CONSTELLATION, FAKE_GROUP_STATUS } from './fixtures/projectsGroups'
+import {
+  fakeGroupFiles,
+  fakeGroupGitStatus,
+  fakeGroupKnowledge,
+  fakeGroupSearch,
+} from './fixtures/groupMemberReads'
+import {
+  FAKE_GROUP_LAUNCH_PROCESSES,
+  FAKE_GROUP_PROCESS_RUN_ID,
+  fakeGroupLaunchForm,
+  fakeGroupProcessRun,
+  fakeGroupLegsRun,
+  FAKE_GROUP_LEGS_RUN_ID,
+  type FakeProcessLaunchBody,
+} from './fixtures/groupProcessLaunch'
 import { FAKE_EVIDENCE_NOT_FOUND } from './fixtures/resolvedEvidenceConstants'
 import { fakeReviewEvidenceList } from './fixtures/reviewEvidence'
 import { FAKE_RUN_THROUGH_RUN_ID, fakeRunThroughEvidence } from './fixtures/runThroughRun'
@@ -296,6 +323,7 @@ import { FAKE_AT } from './fixtures/stamps'
 import { FAKE_STORIES_BY_PROJECT } from './fixtures/stories'
 import { FAKE_TICKET_CONNECTION } from './fixtures/ticketConnections'
 import { FakeRunThroughReview, type FakeRunThroughReviewAnswer } from './FakeRunThroughReview'
+import { FakeDeployments } from './FakeDeployments'
 import { FakeTicketInbox } from './FakeTicketInbox'
 
 const FAKE_JIRA_CLOUD_ID = '11111111-2222-4333-8444-555555555555'
@@ -700,6 +728,29 @@ const READS: readonly FakeRoute[] = [
   read<ListGroupNotesData, ListGroupNotesResponse>('/api/v1/groups/{groupId}/notes', ({ params }) =>
     FAKE_GROUP_NOTES.filter((note) => note.groupId === params.groupId),
   ),
+  read<ListGroupFilesData, ListGroupFilesResponse>(
+    '/api/v1/groups/{groupId}/files',
+    ({ params, missing }) =>
+      fakeGroupFiles(params.groupId ?? '') ?? missing(`No group ${params.groupId}.`),
+  ),
+  readByPost<SearchGroupFilesData, SearchGroupFilesResponse>(
+    '/api/v1/groups/{groupId}/files/search',
+    ({ params, body, missing, invalid }) => {
+      const { query } = (body ?? {}) as { query?: unknown }
+      if (typeof query !== 'string') return invalid('The search names no query.')
+      return fakeGroupSearch(params.groupId ?? '', query) ?? missing(`No group ${params.groupId}.`)
+    },
+  ),
+  read<GetGroupGitStatusData, GetGroupGitStatusResponse>(
+    '/api/v1/groups/{groupId}/git/status',
+    ({ params, missing }) =>
+      fakeGroupGitStatus(params.groupId ?? '') ?? missing(`No group ${params.groupId}.`),
+  ),
+  read<GetGroupKnowledgeOverviewData, GetGroupKnowledgeOverviewResponse>(
+    '/api/v1/groups/{groupId}/knowledge/overview',
+    ({ params, missing }) =>
+      fakeGroupKnowledge(params.groupId ?? '') ?? missing(`No group ${params.groupId}.`),
+  ),
   read<ListGroupStoriesData, ListGroupStoriesResponse>(
     '/api/v1/groups/{groupId}/group-stories',
     ({ params }) => FAKE_GROUP_STORIES.filter((story) => story.groupId === params.groupId),
@@ -854,12 +905,41 @@ const READS: readonly FakeRoute[] = [
   },
   readByPost<PreviewProcessRunData, PreviewProcessRunResponse>(
     '/api/v1/process-runs/preview',
-    () => fakeVariantPreview() as PreviewProcessRunResponse,
+    ({ body, missing }) => {
+      const launch = (body ?? {}) as FakeProcessLaunchBody
+      if (launch.scope?.kind !== 'group') return fakeVariantPreview() as PreviewProcessRunResponse
+      return (
+        fakeGroupLaunchForm(launch) ??
+        missing(`No process '${launch.processId}' for group '${launch.scope.groupId}'.`)
+      )
+    },
   ),
-  { method: 'POST', path: '/api/v1/process-runs', answer: () => fakeVariantRun('running') },
-  read<ListProcessesData, ListProcessesResponse>('/api/v1/processes', () => [
+  write<AttachProcessRunGroupStoryData, AttachProcessRunGroupStoryResponse>(
+    '/api/v1/process-runs/{runId}/group-story',
+    ({ params, body, missing, invalid }) => {
+      if (params.runId !== FAKE_GROUP_LEGS_RUN_ID) return missing(`No fake run '${params.runId}'.`)
+      const groupStoryId = (body as { groupStoryId?: string } | undefined)?.groupStoryId
+      if (!FAKE_GROUP_STORIES.some((story) => story.id === groupStoryId)) {
+        return invalid(`There is no group story ${groupStoryId} in this group.`)
+      }
+      return fakeGroupLegsRun(groupStoryId) as AttachProcessRunGroupStoryResponse
+    },
+  ),
+  write<StartProcessRunData, StartProcessRunResponse>(
+    '/api/v1/process-runs',
+    ({ body, missing, invalid }) => {
+      const launch = (body ?? {}) as FakeProcessLaunchBody
+      if (launch.scope?.kind !== 'group') return fakeVariantRun('running')
+      const form =
+        fakeGroupLaunchForm(launch) ??
+        missing(`No process '${launch.processId}' for group '${launch.scope.groupId}'.`)
+      return form.problem ? invalid(form.problem) : fakeGroupProcessRun(launch.scope.groupId)
+    },
+  ),
+  read<ListProcessesData, ListProcessesResponse>('/api/v1/processes', ({ query }) => [
     ...FAKE_PROCESSES,
     FAKE_VARIANT_PROCESS,
+    ...(query.get('groupId') && !query.get('projectId') ? FAKE_GROUP_LAUNCH_PROCESSES : []),
   ]),
   read<GetProcessCapabilitiesData, GetProcessCapabilitiesResponse>(
     '/api/v1/processes/capabilities',
@@ -941,6 +1021,8 @@ function runThroughReviewRoutes(review: FakeRunThroughReview): FakeRoute[] {
       ({ params, missing }) =>
         (params.runId === FAKE_VARIANT_RUN_ID ? fakeVariantRun('done') : undefined) ??
         (params.runId === FAKE_RUN_THROUGH_RUN_ID ? review.run() : undefined) ??
+        (params.runId === FAKE_GROUP_PROCESS_RUN_ID ? fakeGroupProcessRun() : undefined) ??
+        (params.runId === FAKE_GROUP_LEGS_RUN_ID ? fakeGroupLegsRun() : undefined) ??
         FAKE_PROCESS_RUNS.find((run) => run.id === params.runId) ??
         missing(`No fake run '${params.runId}'.`),
     ),
@@ -964,15 +1046,107 @@ function runThroughReviewRoutes(review: FakeRunThroughReview): FakeRoute[] {
   ]
 }
 
+type DeploymentStepBody = { stepId: string; sha: string }
+
+/**
+ * Deployments, written by hand as the SDK is until it is generated from these
+ * routes: each answer the shape the backend's routes send.
+ */
+function deploymentRoutes(fake: FakeDeployments): FakeRoute[] {
+  const step = (body: unknown) => body as DeploymentStepBody
+  return [
+    {
+      method: 'GET',
+      path: '/api/v1/projects/{id}/deployment-recipe',
+      answer: ({ params }) => fake.recipe(params.id ?? ''),
+    },
+    {
+      method: 'PUT',
+      path: '/api/v1/projects/{id}/deployment-recipe',
+      answer: ({ params, body, refuse }) =>
+        fake.saveRecipe(params.id ?? '', (body as { steps: DeploymentStep[] }).steps ?? [], refuse),
+    },
+    {
+      method: 'GET',
+      path: '/api/v1/projects/{id}/deployments',
+      answer: ({ params }) => fake.runs(params.id ?? ''),
+    },
+    {
+      method: 'POST',
+      path: '/api/v1/projects/{id}/deployments',
+      answer: ({ params, body, refuse }) =>
+        fake.start(params.id ?? '', body as { skipStepIds?: string[] }, refuse),
+    },
+    {
+      method: 'GET',
+      path: '/api/v1/deployments/{runId}',
+      answer: ({ params, missing }) =>
+        fake.run(params.runId ?? '') ?? missing('No deployment with that id.'),
+    },
+    {
+      method: 'GET',
+      path: '/api/v1/deployments/{runId}/steps/{stepId}/log',
+      answer: ({ params, query, missing }) =>
+        fake.log(
+          params.runId ?? '',
+          params.stepId ?? '',
+          Number(query.get('attempt')) || undefined,
+        ) ?? missing('No deployment with that id.'),
+    },
+    {
+      method: 'POST',
+      path: '/api/v1/deployments/{runId}/confirm',
+      answer: ({ params, body, refuse }) => fake.confirm(params.runId ?? '', step(body), refuse),
+    },
+    {
+      method: 'POST',
+      path: '/api/v1/deployments/{runId}/retry',
+      answer: ({ params, body, refuse }) => fake.retry(params.runId ?? '', step(body), refuse),
+    },
+    {
+      method: 'POST',
+      path: '/api/v1/deployments/{runId}/skip',
+      answer: ({ params, body, refuse }) => fake.skip(params.runId ?? '', step(body), refuse),
+    },
+    {
+      method: 'POST',
+      path: '/api/v1/deployments/{runId}/stop',
+      answer: ({ params, refuse }) => fake.stop(params.runId ?? '', refuse),
+    },
+    {
+      method: 'GET',
+      path: '/api/v1/groups/{id}/deployments',
+      answer: ({ params }) => fake.groupRuns(params.id ?? ''),
+    },
+    {
+      method: 'POST',
+      path: '/api/v1/groups/{id}/deployments',
+      answer: ({ params, body, refuse }) =>
+        fake.startGroup(
+          params.id ?? '',
+          body as { projects: Array<{ projectId: string; skipStepIds?: string[] }> },
+          refuse,
+        ),
+    },
+    {
+      method: 'GET',
+      path: '/api/v1/deployment-group-runs/{id}',
+      answer: ({ params, missing }) =>
+        fake.groupRun(params.id ?? '') ?? missing('No deployment with that id.'),
+    },
+  ]
+}
+
 /**
  * The route table one fake server answers from: every read, the tickets it
- * has shown, which start new for each table, and the run-through's issues,
- * which start unanswered for each table.
+ * has shown, which start new for each table, the run-through's issues, which
+ * start unanswered for each table, and the deployments, which start as seeded.
  */
 export function fakeBackendRoutes(): readonly FakeRoute[] {
   return [
     ...READS,
     ...runThroughReviewRoutes(new FakeRunThroughReview()),
     ...ticketRoutes(new FakeTicketInbox()),
+    ...deploymentRoutes(new FakeDeployments()),
   ]
 }

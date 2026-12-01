@@ -14,6 +14,7 @@ import type { Scene } from '../showcase/types'
 import {
   IN_PROGRESS_TICKETS,
   oscTickets,
+  REVIEWED_TICKETS,
   REVIEWING_COMMITS,
   REVIEWING_TICKETS,
   TABS_NOW,
@@ -39,6 +40,7 @@ const framed = (width: Width, node: ReactNode) =>
 
 const REVIEWING = () => oscTickets('in-review', REVIEWING_TICKETS)
 const BUILDING = () => oscTickets('in-progress', IN_PROGRESS_TICKETS)
+const REVIEWED = () => oscTickets('in-review', REVIEWED_TICKETS)
 
 /** The Tickets tab on fixed data, each row saying the run working it in `runLayout`. */
 function Tabs({
@@ -161,6 +163,18 @@ export const TICKET_RUN_SCENES: Scene[] = [
         id: 'in-review-phone',
         title: 'In review on a phone, a line under the row',
         render: () => <Tabs state={REVIEWING()} width="phone" />,
+      },
+      {
+        id: 'in-review-reviewed',
+        title: 'In review: Reviewing, To review, Reviewed',
+        description:
+          'Everyone else’s tickets by where their review stands, whichever way it was reviewed. Reviewing: its review chat is open (OSC-398), a review run of its is current (OSC-402, no chat of its own), or its latest round asked for changes and waits on the colleague (OSC-404). Reviewed, last: its latest round approved, no review run is current and no update came after it — the row says the round in one line, “Review · Round 1 · Approved with notes · merged” (merged only once the round’s merge is recorded), with a link to the review itself: its newest review run however it ended (OSC-396, Open run), else its review chat (OSC-393, Open chat). An update after the reviewed round puts the ticket back in To review (OSC-390). With nothing reviewing or reviewed the list stays one list, no headings.',
+        render: () => <Tabs state={REVIEWED()} />,
+      },
+      {
+        id: 'in-review-reviewed-phone',
+        title: 'Reviewing, To review, Reviewed, on a phone',
+        render: () => <Tabs state={REVIEWED()} width="phone" />,
       },
       {
         id: 'in-progress-group-run',

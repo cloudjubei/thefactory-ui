@@ -23,6 +23,9 @@ export const PROCESS_LAUNCH_COPY = {
   noNotes: 'This project has no notes yet.',
   loading: 'Reading the form…',
   notSet: 'Not set',
+  starting: 'Starting…',
+  refused: 'The run did not start.',
+  noPlace: 'No project or group selected.',
 } as const
 
 /** How long a form rests before it is checked again. */

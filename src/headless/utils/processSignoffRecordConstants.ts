@@ -20,6 +20,7 @@ export const PROCESS_SIGNOFF_DECISION_VIEW: Record<
   'resolve-base-conflict': { label: 'Sent to resolve the conflict', tone: 'empty' },
   'change-proof': { label: 'Proof changed', tone: 'empty' },
   'send-to-developer': { label: 'Sent to the developer', tone: 'empty' },
+  'send-to-code-review': { label: 'Sent to code review', tone: 'empty' },
   recheck: { label: 'Checks run again', tone: 'empty' },
   'accept-dropped-change': { label: 'Dropped change accepted', tone: 'empty' },
   'accept-with-follow-ups': { label: 'Accepted — follow-ups filed', tone: 'empty' },

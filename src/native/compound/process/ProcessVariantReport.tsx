@@ -3,6 +3,7 @@ import { Pressable, Text, View } from 'react-native'
 
 import {
   PROCESS_VARIANT_COPY,
+  TRY_IT_TEXT,
   processVariantChildView,
   useProcessRun,
   type EvidenceTile,
@@ -18,6 +19,7 @@ import { IconChevronRight, IconCopy, IconDocument } from '../../icons'
 import { Button } from '../../primitives/Button'
 import SegmentedControl from '../../primitives/SegmentedControl'
 import type { SaveFileHandler } from '../chat/signoff'
+import TryItTab from '../chat/signoff/TryItTab'
 import WalkthroughTab from '../chat/signoff/WalkthroughTab'
 import DurationChip from '../chips/DurationChip'
 import RefChip from '../chips/RefChip'
@@ -239,6 +241,14 @@ export function ProcessVariantPage({
           <VariantFindings section={section} />
         </View>
       </Card>
+      {section.tryIt ? (
+        <Card label={TRY_IT_TEXT.label}>
+          <CardHead title={TRY_IT_TEXT.label} />
+          <View style={{ padding: nativeSpace[4], paddingTop: 0 }}>
+            <TryItTab projectId={projectId} view={section.tryIt} />
+          </View>
+        </Card>
+      ) : null}
       <VariantStepLogs
         section={section}
         projectId={projectId}
@@ -403,6 +413,14 @@ export default function ProcessVariantReport({
               recordings={view.recordings}
               {...(onSaveFile ? { onSaveFile } : {})}
             />
+          </View>
+        </Card>
+      ) : null}
+      {view.tryIt ? (
+        <Card label={TRY_IT_TEXT.label}>
+          <CardHead title={TRY_IT_TEXT.label} />
+          <View style={{ padding: nativeSpace[4], paddingTop: 0 }}>
+            <TryItTab projectId={projectId} view={view.tryIt} />
           </View>
         </Card>
       ) : null}

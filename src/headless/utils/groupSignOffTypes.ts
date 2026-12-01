@@ -37,6 +37,8 @@ export interface GroupSignOffPullRequest {
   url?: string
   compareUrl?: string
   error?: string
+  /** Its push was refused because someone else pushed to its branch. */
+  moved?: true
 }
 
 export interface GroupSignOffRepo {
@@ -83,6 +85,8 @@ export interface GroupSignOffData {
   status: ProcessRunStatus
   canDecide: boolean
   canRetry: boolean
+  /** A failed pull request's push was refused because someone else pushed: their commits can be brought in. */
+  canBringInPushed?: boolean
   canEditOutputs: boolean
   tickets: ExternalRef[]
   repos: GroupSignOffRepo[]
@@ -141,7 +145,7 @@ export interface GroupSignOffState {
   data: GroupSignOffData | undefined
   readError: string | null
   /** The decision or retry being sent. */
-  acting: GroupSignOffDecision['choice'] | 'retry' | undefined
+  acting: GroupSignOffDecision['choice'] | 'retry' | 'bring-in-pushed' | undefined
   actionError: string | null
   /** Each document read, by the version it is. */
   documents: Readonly<Record<string, SignOffOutputDocument>>
@@ -219,6 +223,7 @@ export interface GroupSignOffScreen {
   /** The repos changes can be requested of. */
   sendBack: GroupSignOffRepoRow[]
   canRetry: boolean
+  canBringInPushed: boolean
   attachments: GroupSignOffAttachmentRow[]
   /** How many Loom walkthrough items wait for a recording. */
   loomLeft: number

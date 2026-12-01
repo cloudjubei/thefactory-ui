@@ -35,3 +35,24 @@ export const FAKE_BACKEND_BAD_REQUEST_CODE = 'FAKE_BACKEND_BAD_REQUEST'
 export const FAKE_BACKEND_FAILED_CODE = 'FAKE_BACKEND_FAILED'
 
 export const FAKE_BACKEND_UNAUTHORIZED_CODE = 'FAKE_BACKEND_UNAUTHORIZED'
+
+/**
+ * The routes the fake answers that the generated client does not know yet: the
+ * UI calls them through hand-written requests until the SDK is generated from
+ * the backend that serves them.
+ */
+export const FAKE_BACKEND_HAND_WRITTEN_ROUTES: readonly string[] = [
+  'GET /api/v1/projects/{id}/deployment-recipe',
+  'PUT /api/v1/projects/{id}/deployment-recipe',
+  'GET /api/v1/projects/{id}/deployments',
+  'POST /api/v1/projects/{id}/deployments',
+  'GET /api/v1/deployments/{runId}',
+  'GET /api/v1/deployments/{runId}/steps/{stepId}/log',
+  'POST /api/v1/deployments/{runId}/confirm',
+  'POST /api/v1/deployments/{runId}/retry',
+  'POST /api/v1/deployments/{runId}/skip',
+  'POST /api/v1/deployments/{runId}/stop',
+  'GET /api/v1/groups/{id}/deployments',
+  'POST /api/v1/groups/{id}/deployments',
+  'GET /api/v1/deployment-group-runs/{id}',
+]

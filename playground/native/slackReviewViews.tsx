@@ -48,6 +48,9 @@ import {
   SOURCE_SETTINGS_SET,
   SOURCE_SIGN_IN_AGAIN,
   slackSettings,
+  THREAD_KNOWLEDGE_STATES,
+  threadKnowledge,
+  type ThreadKnowledgeStateId,
 } from '../scenes/slackReviewFixtures'
 import type { NativeView } from './views'
 
@@ -98,14 +101,31 @@ function withSettings(
     : state
 }
 
+const isThreadKnowledgeState = (id: string): id is ThreadKnowledgeStateId =>
+  Object.hasOwn(THREAD_KNOWLEDGE_STATES, id)
+
 function Settings({ address }: { address: URLSearchParams }) {
+  const asked = address.get('state') ?? 'thread-ready'
+  const knowledge = isThreadKnowledgeState(asked) ? asked : undefined
   const [state, setState] = useState(
-    SETTINGS[address.get('state') ?? 'thread-ready'] ?? slackSettings(),
+    SETTINGS[asked] ??
+      slackSettings(knowledge === 'thread-in-sign-in' ? { status: SOURCE_SIGN_IN_AGAIN } : {}),
   )
   return (
     <Phone>
       <SlackReviewSettingsPanel
         state={state}
+        {...(knowledge
+          ? {
+              knowledge: {
+                view: threadKnowledge(knowledge),
+                onLinkChange: noop,
+                onProjectChange: noop,
+                onSave: noop,
+                onOpenStory: noop,
+              },
+            }
+          : {})}
         onClientIdChange={(clientId) => setState({ ...state, clientId })}
         onSignIn={noop}
         onSignInAgain={noop}
@@ -215,21 +235,37 @@ const DECISIONS: Record<
     confirming?: 'stop' | 'merge'
     choosing?: string
     error?: string
+    from?: { name: string; slackUserId?: string }
   }
 > = {
   inline: {},
+  'from-mention': {
+    from: { name: 'Priya', slackUserId: 'U0PRIYA' },
+    typedReply: '@Priya thanks, all good now. Merging once the checks pass.',
+  },
+  'from-no-id': { from: { name: 'Priya' } },
   'inline-edited': { typedReply: 'Thanks Priya, all good now. Merging once the checks pass.' },
   'keep-reviewing': { noting: true },
   'merge-confirm': { confirming: 'merge' },
   'stop-confirm': { confirming: 'stop' },
   sending: { choosing: 'send-reply' },
   refused: { error: 'That ask was already answered on another device.' },
-  run: { run: true },
+  run: { run: true, from: { name: 'Priya', slackUserId: 'U0PRIYA' } },
 }
+
+const postedBy = (
+  review: ColleagueReview,
+  from: { name: string; slackUserId?: string },
+): ColleagueReview => ({
+  ...review,
+  rounds: review.rounds.map((r) => ({ ...r, submission: { ...r.submission, from } })),
+})
 
 function Decision({ address }: { address: URLSearchParams }) {
   const shown = DECISIONS[address.get('state') ?? 'inline'] ?? {}
-  const verdict = reviewDecisionVerdict(ROUND_TWO_WITH_PRS)
+  const verdict = reviewDecisionVerdict(
+    shown.from ? postedBy(ROUND_TWO_WITH_PRS, shown.from) : ROUND_TWO_WITH_PRS,
+  )
   return (
     <Phone>
       <ColleagueReviewDecisionCard

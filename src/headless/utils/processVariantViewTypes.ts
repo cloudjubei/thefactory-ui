@@ -7,6 +7,7 @@ import type { ScriptStepLogView } from './scriptStepLogViewTypes'
 import type { ReportProofRow, ReportTile, SignoffReportView } from './signoffReportTypes'
 import type { StepsStripEntry } from './stepsStripTypes'
 import type { SignoffTally } from './storySignoffTypes'
+import type { TryItView } from './tryItViewTypes'
 
 /** What one run of a tree filed, as `GET /process-runs/:runId/evidence` says, ready to draw. */
 export type ProcessRunEvidenceGroupView = {
@@ -80,6 +81,8 @@ export type ProcessVariantSection = {
   lane: ProcessVariantLane
   /** Its recordings, in the order filed. */
   recordings: readonly ProcessVariantRecording[]
+  /** The pages it filed to try; absent when it filed none. */
+  tryIt: TryItView | undefined
   /** Its reports, in the order filed. */
   findings: readonly ProcessVariantFindings[]
   /** Why no reports are there. */
@@ -117,6 +120,8 @@ export type ProcessVariantReportView = {
   sections: readonly ProcessVariantSection[]
   /** Recordings a run filed under no variant, whatever step filed them. */
   recordings: readonly ProcessVariantRecording[]
+  /** Pages to try a run filed under no variant; absent when there is none. */
+  tryIt: TryItView | undefined
   /** The headline of the decision: what the report concluded, else the run's name. */
   headline: string
   /** The badge of the decision, over the recordings that count. */

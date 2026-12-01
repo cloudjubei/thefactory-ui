@@ -27,7 +27,7 @@ import {
 } from './credentialCaptureConstants'
 import { extractErrorMessage } from '../api/errorMessage'
 import { cliLabel } from './cliRunner'
-import { mcpServerUrlProblem } from './mcpServers'
+import { mcpServerRedirectProblem, mcpServerUrlProblem } from './mcpServers'
 import { MCP_SERVER_DRAFT_PROBLEMS, MCP_SERVER_NAME_MAX } from './mcpServersConstants'
 import type { McpServerOwner } from './mcpServersTypes'
 import { isJiraCloudId, isJiraSiteUrl } from './providerConnectionForm'
@@ -249,9 +249,12 @@ function mcpServerFieldErrors(values: CredentialCaptureFormValues): CredentialCa
   const name = (values.name ?? '').trim()
   const url = (values.url ?? '').trim()
   const urlProblem = url ? mcpServerUrlProblem(url) : undefined
+  const redirectUrl = values.authType === 'oauth' ? (values.redirectUrl ?? '').trim() : ''
+  const redirectProblem = mcpServerRedirectProblem(redirectUrl)
   return {
     ...(name.length > MCP_SERVER_NAME_MAX ? { name: MCP_SERVER_DRAFT_PROBLEMS.nameTooLong } : {}),
     ...(urlProblem ? { url: urlProblem } : {}),
+    ...(redirectProblem ? { redirectUrl: redirectProblem } : {}),
   }
 }
 

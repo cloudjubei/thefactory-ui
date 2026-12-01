@@ -8,6 +8,7 @@ function run(over: Partial<ProcessRun> = {}): ProcessRun {
   return {
     id: 'b205ae55-0000-4000-8000-000000000000',
     projectId: 'tools',
+    scope: { kind: 'project', projectId: 'tools' },
     title: 'Test-fixture rework',
     plan: {
       definitionId: 'd',

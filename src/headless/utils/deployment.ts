@@ -1,0 +1,774 @@
+import type {
+  DeploymentOutputEvent,
+  DeploymentRecipe,
+  DeploymentRun,
+  DeploymentStep,
+  DeploymentStepKind,
+} from 'thefactory-tools/types'
+import { DEPLOYMENT_STOPPED_SUMMARY } from 'thefactory-tools/constants'
+import {
+  deploymentRecipeProblems,
+  deploymentStepTitle,
+  isDeploymentRunActive,
+} from 'thefactory-tools/utils'
+import {
+  DEPLOYMENT_ALL_DONE,
+  DEPLOYMENT_CARRY_ON_LAST,
+  DEPLOYMENT_CARRY_ON_NEXT,
+  DEPLOYMENT_CARRY_ON_QUESTION,
+  DEPLOYMENT_CONFIRM_MERGE_BUTTON,
+  DEPLOYMENT_CONFIRM_MERGE_QUESTION,
+  DEPLOYMENT_CONFIRM_PUSH_BUTTON,
+  DEPLOYMENT_CONFIRM_PUSH_QUESTION,
+  DEPLOYMENT_FAIL_HINT_CARRY,
+  DEPLOYMENT_FAIL_HINT_RETRY,
+  DEPLOYMENT_FAILED_FALLBACK,
+  DEPLOYMENT_FIELD_COPY,
+  DEPLOYMENT_FOLD_AROUND,
+  DEPLOYMENT_KIND_FIELDS,
+  DEPLOYMENT_KIND_TAKES_CONFIRM,
+  DEPLOYMENT_KIND_TAKES_FIX,
+  DEPLOYMENT_NEW_STEP_KIND,
+  DEPLOYMENT_NO_RECIPE_BLOCK,
+  DEPLOYMENT_ONE_AT_A_TIME,
+  DEPLOYMENT_RUN_STATUS_VIEW,
+  DEPLOYMENT_SHORT_SHA_LENGTH,
+  DEPLOYMENT_START,
+  DEPLOYMENT_STARTING_ID_PREFIX,
+  DEPLOYMENT_STEP_STATE_LABEL,
+  DEPLOYMENT_STOPPED_AT,
+  DEPLOYMENT_TAG_AGENT,
+  DEPLOYMENT_TAG_CHECKS,
+  DEPLOYMENT_TAG_CONFIRM,
+  DEPLOYMENT_TAG_OPTIONAL,
+} from './deploymentConstants'
+import type {
+  DeploymentAction,
+  DeploymentAgentFields,
+  DeploymentConfirmView,
+  DeploymentFailureView,
+  DeploymentGroupRunRecord,
+  DeploymentLogState,
+  DeploymentPastRowView,
+  DeploymentRecipeView,
+  DeploymentRunRecord,
+  DeploymentRunView,
+  DeploymentStageView,
+  DeploymentStepBodyKind,
+  DeploymentStepEditorView,
+  DeploymentStepFieldKey,
+  DeploymentStepRowView,
+  DeploymentStepState,
+} from './deploymentTypes'
+import type { LaunchAgentPick } from './launchAgentPickTypes'
+import { launchAgentPickMetadata } from './launchAgentPick'
+import { formatDurationMs, timeAgo } from './time'
+
+const DAY_MS = 24 * 60 * 60 * 1000
+const SECOND_MS = 1000
+
+/** A time as its chip shows it; none under a second. Pure. */
+function deploymentDuration(ms: number): string | undefined {
+  return ms < SECOND_MS ? undefined : formatDurationMs(ms)
+}
+
+/** The agent fields a start sends for the chip's pick, named as the backend's launches. Pure. */
+export function deploymentAgentFields(pick: LaunchAgentPick): DeploymentAgentFields {
+  const { cliModel, ...rest } = launchAgentPickMetadata(pick)
+  return { ...rest, ...(cliModel ? { model: cliModel } : {}) }
+}
+
+/** When something happened, from `now`: minutes, hours, then days ago. Pure. */
+export function deploymentWhen(now: number, then: number): string {
+  const days = Math.floor(Math.max(0, now - then) / DAY_MS)
+  if (days === 0) return timeAgo(now, then)
+  return days === 1 ? 'yesterday' : `${days} days ago`
+}
+
+export function shortSha(sha: string): string {
+  return sha.slice(0, DEPLOYMENT_SHORT_SHA_LENGTH)
+}
+
+/** Whether a run waits on the person: a confirmation, or a failed step to decide on. Pure. */
+export function isDeploymentNeedsYou(run: Pick<DeploymentRun, 'status'>): boolean {
+  return run.status === 'awaiting-confirmation' || run.status === 'failed'
+}
+
+function stepCarriedOn(run: DeploymentRun, stepId: string): boolean {
+  return run.decisions.some((d) => d.action === 'skip' && d.stepId === stepId)
+}
+
+/** What a step of a run shows. Pure. */
+export function deploymentStepState(run: DeploymentRun, step: DeploymentStep): DeploymentStepState {
+  const state = run.steps[step.id]
+  switch (state?.status) {
+    case 'running':
+      return 'running'
+    case 'waiting':
+      return step.kind === 'wait-ci' ? 'checks' : 'needs'
+    case 'passed':
+      return 'done'
+    case 'failed':
+      return state.attempts.at(-1)?.error === DEPLOYMENT_STOPPED_SUMMARY ? 'stopped' : 'failed'
+    case 'skipped':
+      return stepCarriedOn(run, step.id) ? 'carried' : 'skipped'
+    default:
+      return run.status === 'stopped' && run.recipe.steps[run.cursor]?.id === step.id
+        ? 'stopped'
+        : 'queued'
+  }
+}
+
+/** The branch each step works on, as a divider where it changes: "On dev", "Into staging". Pure. */
+export function deploymentStages(
+  steps: readonly DeploymentStep[],
+): Array<DeploymentStageView | undefined> {
+  const stages: Array<DeploymentStageView | undefined> = []
+  let branch: string | undefined
+  let count = 0
+  for (const step of steps) {
+    const next = step.kind === 'checkout' || step.kind === 'merge' ? step.branch : branch
+    if (next !== undefined && next !== branch) {
+      stages.push({ label: count === 0 ? `On ${next}` : `Into ${next}` })
+      count += 1
+    } else {
+      stages.push(undefined)
+    }
+    branch = next
+  }
+  return count > 1 ? stages : stages.map(() => undefined)
+}
+
+function stepTags(step: DeploymentStep): string[] {
+  const tags: string[] = []
+  if (step.optional) tags.push(DEPLOYMENT_TAG_OPTIONAL)
+  if (step.fixWithAgent) tags.push(DEPLOYMENT_TAG_AGENT)
+  if (step.kind === 'wait-ci') tags.push(DEPLOYMENT_TAG_CHECKS)
+  if (step.confirm) tags.push(DEPLOYMENT_TAG_CONFIRM)
+  return tags
+}
+
+function stepDetail(step: DeploymentStep): string | undefined {
+  if (step.kind === 'command') {
+    if (step.label) return step.command
+    return step.folder ? `in ${step.folder}` : undefined
+  }
+  return undefined
+}
+
+function attemptDuration(run: DeploymentRun, stepId: string, now: number): string | undefined {
+  const attempt = run.steps[stepId]?.attempts.at(-1)
+  if (!attempt) return undefined
+  return deploymentDuration((attempt.endedAt ?? now) - attempt.startedAt)
+}
+
+/**
+ * A recipe's steps as rows: on the start form (`run` absent, `skips` the steps
+ * turned off) or in a run, each with its state, time and stage divider. Pure.
+ */
+export function deploymentStepRows(
+  steps: readonly DeploymentStep[],
+  input: { run?: DeploymentRun; skips?: readonly string[]; now: number },
+): DeploymentStepRowView[] {
+  const stages = deploymentStages(steps)
+  const { run, now } = input
+  const skips = new Set(input.skips ?? [])
+  return steps.map((step, index) => {
+    const state: DeploymentStepState = run
+      ? deploymentStepState(run, step)
+      : skips.has(step.id)
+        ? 'skipped'
+        : 'queued'
+    const attempts = run?.steps[step.id]?.attempts ?? []
+    const duration =
+      run && (state === 'done' || state === 'running' || state === 'checks')
+        ? attemptDuration(run, step.id, now)
+        : undefined
+    const detail = stepDetail(step)
+    const stage = stages[index]
+    return {
+      id: step.id,
+      number: index + 1,
+      title: deploymentStepTitle(step),
+      ...(detail ? { detail } : {}),
+      tags: stepTags(step),
+      state,
+      stateLabel: DEPLOYMENT_STEP_STATE_LABEL[state],
+      ...(duration ? { duration } : {}),
+      ...(stage ? { stage } : {}),
+      optional: step.optional === true,
+      current: run !== undefined && isDeploymentRunActiveOrFailed(run) && run.cursor === index,
+      hasOutput: attempts.some((a) => a.logBytes > 0),
+      attempt: attempts.length,
+    }
+  })
+}
+
+function isDeploymentRunActiveOrFailed(run: DeploymentRun): boolean {
+  return isDeploymentRunActive(run.status) || run.status === 'failed'
+}
+
+function nextStepTitle(run: DeploymentRun): string | undefined {
+  const next = run.recipe.steps
+    .slice(run.cursor + 1)
+    .find((s) => run.steps[s.id]?.status !== 'skipped')
+  return next ? deploymentStepTitle(next) : undefined
+}
+
+/** The confirmation a run waits on: the question, what it does and the exact commit. Pure. */
+export function deploymentConfirmView(run: DeploymentRun): DeploymentConfirmView | undefined {
+  const pending = run.pendingConfirmation
+  if (run.status !== 'awaiting-confirmation' || !pending) return undefined
+  const step = run.recipe.steps.find((s) => s.id === pending.stepId)
+  const merge = step?.kind === 'merge' && step.from
+  return {
+    stepId: pending.stepId,
+    question: merge
+      ? DEPLOYMENT_CONFIRM_MERGE_QUESTION(step.from!, pending.branch)
+      : DEPLOYMENT_CONFIRM_PUSH_QUESTION(pending.branch),
+    what: pending.what,
+    branch: pending.branch,
+    sha: pending.sha,
+    shortSha: shortSha(pending.sha),
+    commits: pending.commits.map((c) => ({ ...c, shortSha: shortSha(c.sha) })),
+    button: merge
+      ? DEPLOYMENT_CONFIRM_MERGE_BUTTON
+      : DEPLOYMENT_CONFIRM_PUSH_BUTTON(pending.branch),
+  }
+}
+
+/** The failed step a run stopped at: why, the choices, and the carry-on ask when made. Pure. */
+export function deploymentFailureView(run: DeploymentRun): DeploymentFailureView | undefined {
+  if (run.status !== 'failed') return undefined
+  const step = run.recipe.steps[run.cursor]
+  if (!step) return undefined
+  const reason = run.steps[step.id]?.attempts.at(-1)?.error ?? DEPLOYMENT_FAILED_FALLBACK
+  const canCarryOn = step.optional === true
+  const next = nextStepTitle(run)
+  const ask =
+    canCarryOn && run.pendingSkip?.stepId === step.id
+      ? {
+          question: DEPLOYMENT_CARRY_ON_QUESTION,
+          error: run.pendingSkip.error,
+          next: run.pendingSkip.next
+            ? DEPLOYMENT_CARRY_ON_NEXT(run.pendingSkip.next)
+            : DEPLOYMENT_CARRY_ON_LAST,
+        }
+      : undefined
+  return {
+    stepId: step.id,
+    reason,
+    canCarryOn,
+    ...(ask ? { ask } : {}),
+    hint: canCarryOn && next ? DEPLOYMENT_FAIL_HINT_CARRY(next) : DEPLOYMENT_FAIL_HINT_RETRY,
+  }
+}
+
+function runDuration(run: DeploymentRun, now: number): string | undefined {
+  const end = isDeploymentRunActive(run.status) ? now : run.updatedAt
+  return deploymentDuration(end - run.createdAt)
+}
+
+function countedDone(state: DeploymentStepState): boolean {
+  return state === 'done' || state === 'skipped' || state === 'carried'
+}
+
+/** Everything a run's panel shows. Pure. */
+export function deploymentRunView(run: DeploymentRunRecord, now: number): DeploymentRunView {
+  const status = DEPLOYMENT_RUN_STATUS_VIEW[run.status]
+  const steps = deploymentStepRows(run.recipe.steps, { run, now })
+  const at = run.recipe.steps[run.cursor]
+  const confirm = deploymentConfirmView(run)
+  const failure = deploymentFailureView(run)
+  const duration = runDuration(run, now)
+  const active = isDeploymentRunActive(run.status)
+  return {
+    id: run.id,
+    projectId: run.projectId,
+    title: run.title,
+    statusLabel: status.label,
+    tone: status.tone,
+    started: deploymentWhen(now, run.createdAt),
+    ...(duration ? { duration } : {}),
+    doneCount: steps.filter((s) => countedDone(s.state)).length,
+    total: steps.length,
+    progress: run.status === 'succeeded' ? DEPLOYMENT_ALL_DONE : at ? deploymentStepTitle(at) : '',
+    active,
+    needsYou: isDeploymentNeedsYou(run),
+    canStop: active || run.status === 'failed',
+    steps,
+    ...(confirm ? { confirm } : {}),
+    ...(failure ? { failure } : {}),
+    ...(run.status === 'stopped' && at
+      ? { stoppedAt: DEPLOYMENT_STOPPED_AT(deploymentStepTitle(at)) }
+      : {}),
+    ...(at && run.status !== 'succeeded' ? { currentStepId: at.id } : {}),
+  }
+}
+
+/**
+ * The steps a folded list shows: the one before the current step, it, and the
+ * next; with how many are hidden above and below. Everything when unfolded or
+ * when no step is current. Pure.
+ */
+export function foldDeploymentSteps(
+  rows: readonly DeploymentStepRowView[],
+  currentStepId: string | undefined,
+  unfolded: boolean,
+): { rows: DeploymentStepRowView[]; earlier: number; later: number } {
+  const at = rows.findIndex((r) => r.id === currentStepId)
+  if (unfolded || at < 0) return { rows: [...rows], earlier: 0, later: 0 }
+  const from = Math.max(0, at - DEPLOYMENT_FOLD_AROUND)
+  const to = Math.min(rows.length, at + DEPLOYMENT_FOLD_AROUND + 1)
+  return { rows: rows.slice(from, to), earlier: from, later: rows.length - to }
+}
+
+/** The start form: the recipe's rows with the skips picked, and whether Start is on. Pure. */
+export function deploymentRecipeView(
+  recipe: DeploymentRecipe | null | undefined,
+  skips: readonly string[],
+  input: { active: boolean; now: number },
+): DeploymentRecipeView {
+  const steps = recipe ? deploymentStepRows(recipe.steps, { skips, now: input.now }) : []
+  const runCount = steps.filter((s) => s.state !== 'skipped').length
+  const blocked =
+    steps.length === 0
+      ? DEPLOYMENT_NO_RECIPE_BLOCK
+      : input.active
+        ? DEPLOYMENT_ONE_AT_A_TIME
+        : undefined
+  return {
+    steps,
+    stepCount: steps.length,
+    runCount,
+    startLabel: DEPLOYMENT_START(runCount),
+    canStart: blocked === undefined && runCount > 0,
+    ...(blocked ? { blocked } : {}),
+  }
+}
+
+/** The optional steps a person turned off that the recipe still has as optional. Pure. */
+export function deploymentValidSkips(
+  recipe: DeploymentRecipe | null | undefined,
+  skips: readonly string[],
+): string[] {
+  const optional = new Set((recipe?.steps ?? []).filter((s) => s.optional).map((s) => s.id))
+  return skips.filter((id) => optional.has(id))
+}
+
+/** Turn an optional step off for the next start, or back on. Pure. */
+export function toggleDeploymentSkip(skips: readonly string[], stepId: string): string[] {
+  return skips.includes(stepId) ? skips.filter((id) => id !== stepId) : [...skips, stepId]
+}
+
+function runSummary(run: DeploymentRun): string {
+  const at = run.recipe.steps[run.cursor]
+  const total = run.recipe.steps.length
+  const skipped = run.recipe.steps.filter((s) => run.steps[s.id]?.status === 'skipped')
+  if (run.status === 'succeeded') {
+    const base = `${total} step${total === 1 ? '' : 's'}`
+    return skipped.length > 0
+      ? `${base} · ${skipped.map((s) => deploymentStepTitle(s)).join(', ')} skipped`
+      : base
+  }
+  if (!at) return ''
+  if (run.status === 'failed') return `Failed at ${deploymentStepTitle(at)}`
+  if (run.status === 'stopped') return `Stopped at ${deploymentStepTitle(at)}`
+  return deploymentStepTitle(at)
+}
+
+/** A project's past deployments as rows, newest first. Pure. */
+export function deploymentPastRows(
+  runs: readonly DeploymentRun[],
+  now: number,
+): DeploymentPastRowView[] {
+  return sortDeploymentRuns(runs).map((run) => {
+    const status = DEPLOYMENT_RUN_STATUS_VIEW[run.status]
+    const duration = runDuration(run, now)
+    return {
+      id: run.id,
+      when: deploymentWhen(now, run.createdAt),
+      summary: runSummary(run),
+      ...(duration ? { duration } : {}),
+      statusLabel: status.label,
+      tone: status.tone,
+    }
+  })
+}
+
+const RUN_RESULT_STATE: Record<DeploymentRun['status'], DeploymentStepState> = {
+  running: 'running',
+  'awaiting-confirmation': 'needs',
+  failed: 'failed',
+  succeeded: 'done',
+  stopped: 'stopped',
+}
+
+/** The worst of a group's runs: what its row's badge says. */
+const GROUP_STATUS_ORDER: readonly DeploymentRun['status'][] = [
+  'failed',
+  'awaiting-confirmation',
+  'running',
+  'stopped',
+  'succeeded',
+]
+
+/** A group's past deployments as rows, each with every project's result. Pure. */
+export function deploymentGroupPastRows(
+  groupRuns: readonly DeploymentGroupRunRecord[],
+  runs: Readonly<Record<string, DeploymentRun>>,
+  titles: Readonly<Record<string, string>>,
+  now: number,
+): DeploymentPastRowView[] {
+  return [...groupRuns]
+    .sort((a, b) => b.createdAt - a.createdAt)
+    .map((group) => {
+      const members = group.runIds.flatMap((id) => (runs[id] ? [runs[id]] : []))
+      const worst =
+        GROUP_STATUS_ORDER.find((s) => members.some((r) => r.status === s)) ?? 'succeeded'
+      const status = DEPLOYMENT_RUN_STATUS_VIEW[worst]
+      const end = members.some((r) => isDeploymentRunActive(r.status))
+        ? now
+        : Math.max(group.createdAt, ...members.map((r) => r.updatedAt))
+      const duration = deploymentDuration(end - group.createdAt)
+      return {
+        id: group.id,
+        when: deploymentWhen(now, group.createdAt),
+        summary: '',
+        ...(duration ? { duration } : {}),
+        statusLabel: status.label,
+        tone: status.tone,
+        perProject: members.map((r) => ({
+          projectId: r.projectId,
+          title: titles[r.projectId] ?? r.projectId,
+          state: RUN_RESULT_STATE[r.status],
+        })),
+      }
+    })
+}
+
+/** Runs newest first. Pure. */
+export function sortDeploymentRuns<R extends Pick<DeploymentRun, 'createdAt'>>(
+  runs: readonly R[],
+): R[] {
+  return [...runs].sort((a, b) => b.createdAt - a.createdAt)
+}
+
+/**
+ * The run a project page shows live: its newest, while it goes on, failed, or
+ * was seen going on here (it stays once it ends). Pure.
+ */
+export function currentDeploymentRun<R extends DeploymentRun>(
+  runs: readonly R[],
+  watched: readonly string[],
+): R | undefined {
+  const newest = sortDeploymentRuns(runs)[0]
+  if (!newest) return undefined
+  if (isDeploymentRunActiveOrFailed(newest) || watched.includes(newest.id)) return newest
+  return undefined
+}
+
+/** How many of the given runs wait on the person, counting each project's newest only. Pure. */
+export function deploymentNeedsYouCount(runs: readonly DeploymentRun[]): number {
+  const newest = new Map<string, DeploymentRun>()
+  for (const run of sortDeploymentRuns(runs))
+    if (!newest.has(run.projectId)) newest.set(run.projectId, run)
+  return [...newest.values()].filter(isDeploymentNeedsYou).length
+}
+
+/** The runs with one put in, unless what is held is newer. Pure. */
+export function upsertDeploymentRun<R extends DeploymentRun>(
+  runs: Readonly<Record<string, R>>,
+  run: R,
+): Readonly<Record<string, R>> {
+  const held = runs[run.id]
+  if (held && held.updatedAt > run.updatedAt) return runs
+  return { ...runs, [run.id]: run }
+}
+
+export function deploymentLogKey(runId: string, stepId: string, attempt: number): string {
+  return `${runId}:${stepId}:${attempt}`
+}
+
+/** The UTF-8 size of text, as the log's byte offsets count it. Pure. */
+export function utf8ByteLength(text: string): number {
+  let bytes = 0
+  for (const char of text) {
+    const code = char.codePointAt(0) ?? 0
+    bytes += code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4
+  }
+  return bytes
+}
+
+/**
+ * A step's output with one streamed chunk added: appended where it follows on,
+ * the same output back when it was already read, and `gap` when output is
+ * missing between the two — read the log again. Pure.
+ */
+export function appendDeploymentOutput(
+  log: DeploymentLogState,
+  event: Pick<DeploymentOutputEvent, 'offset' | 'chunk'>,
+): DeploymentLogState | 'gap' {
+  const bytes = utf8ByteLength(event.chunk)
+  if (event.offset === log.size) return { text: log.text + event.chunk, size: log.size + bytes }
+  if (event.offset + bytes <= log.size) return log
+  return 'gap'
+}
+
+function withoutPendingSkip(run: DeploymentRun): DeploymentRun {
+  const { pendingSkip: _gone, ...rest } = run
+  return rest
+}
+
+function withStep(
+  run: DeploymentRun,
+  stepId: string,
+  status: DeploymentRun['steps'][string]['status'],
+): DeploymentRun['steps'] {
+  const state = run.steps[stepId]
+  return state ? { ...run.steps, [stepId]: { ...state, status } } : run.steps
+}
+
+/**
+ * A run as it will be once a decision goes through, to show at once: the same
+ * run back when the decision no longer fits it. Pure.
+ */
+export function applyDeploymentAction<R extends DeploymentRun>(
+  run: R,
+  action: DeploymentAction,
+  now: number,
+): R {
+  if (action.runId !== run.id) return run
+  const step = run.recipe.steps[run.cursor]
+  switch (action.kind) {
+    case 'confirm': {
+      if (run.pendingConfirmation?.stepId !== action.stepId) return run
+      const { pendingConfirmation: _gone, ...rest } = run
+      return { ...rest, status: 'running', steps: withStep(run, action.stepId, 'running') } as R
+    }
+    case 'retry':
+      if (run.status !== 'failed' || step?.id !== action.stepId) return run
+      return {
+        ...withoutPendingSkip(run),
+        status: 'running',
+        steps: withStep(run, action.stepId, 'running'),
+      } as R
+    case 'ask-carry-on': {
+      if (run.status !== 'failed' || step?.id !== action.stepId || !step.optional) return run
+      const next = nextStepTitle(run)
+      return {
+        ...run,
+        pendingSkip: {
+          stepId: step.id,
+          error: run.steps[step.id]?.attempts.at(-1)?.error ?? DEPLOYMENT_FAILED_FALLBACK,
+          ...(next ? { next } : {}),
+          askedAt: now,
+        },
+      }
+    }
+    case 'carry-on':
+      if (run.pendingSkip?.stepId !== action.stepId || step?.id !== action.stepId) return run
+      return {
+        ...withoutPendingSkip(run),
+        status: 'running',
+        cursor: run.cursor + 1,
+        steps: withStep(run, action.stepId, 'skipped'),
+      } as R
+    case 'stop': {
+      if (!isDeploymentRunActive(run.status) && run.status !== 'failed') return run
+      const { pendingConfirmation: _c, pendingSkip: _s, ...rest } = run
+      const state = step ? run.steps[step.id] : undefined
+      const stopping = state && (state.status === 'running' || state.status === 'waiting')
+      return {
+        ...rest,
+        status: 'stopped',
+        steps: stopping && step ? withStep(run, step.id, 'failed') : run.steps,
+      } as R
+    }
+  }
+}
+
+/** A start shown before the backend answers: the recipe at its first step. Pure. */
+export function startingDeploymentRun(input: {
+  projectId: string
+  title: string
+  recipe: DeploymentRecipe
+  skipStepIds: readonly string[]
+  now: number
+  seq: number
+}): DeploymentRunRecord {
+  const skipped = new Set(input.skipStepIds)
+  const cursor = Math.max(
+    0,
+    input.recipe.steps.findIndex((s) => !skipped.has(s.id)),
+  )
+  return {
+    id: `${DEPLOYMENT_STARTING_ID_PREFIX}${input.projectId}-${input.seq}`,
+    projectId: input.projectId,
+    title: input.title,
+    recipe: input.recipe,
+    skippedStepIds: [...skipped],
+    status: 'running',
+    cursor,
+    steps: Object.fromEntries(
+      input.recipe.steps.map((s, i) => [
+        s.id,
+        {
+          status: skipped.has(s.id) ? 'skipped' : i === cursor ? 'running' : 'pending',
+          attempts: [],
+        },
+      ]),
+    ),
+    decisions: [],
+    createdAt: input.now,
+    updatedAt: input.now,
+  }
+}
+
+export function isStartingDeploymentRun(run: Pick<DeploymentRun, 'id'>): boolean {
+  return run.id.startsWith(DEPLOYMENT_STARTING_ID_PREFIX)
+}
+
+/** A refusal's problems one by one: the backend joins them into one sentence after another. Pure. */
+export function splitDeploymentProblems(error: string): string[] {
+  const parts = error.split(/\.\s+(?=[A-Z])/)
+  return parts.map((p, i) => (i < parts.length - 1 ? `${p}.` : p).trim()).filter(Boolean)
+}
+
+/** Problems sorted to the step each names, the rest kept for the whole recipe. Pure. */
+export function deploymentProblemsByStep(problems: readonly string[]): {
+  recipe: string[]
+  steps: Record<string, string[]>
+} {
+  const recipe: string[] = []
+  const steps: Record<string, string[]> = {}
+  for (const problem of problems) {
+    const id = /^Step "([^"]+)"/.exec(problem)?.[1]
+    if (id) (steps[id] ??= []).push(problem)
+    else recipe.push(problem)
+  }
+  return { recipe, steps }
+}
+
+/** Why the steps as typed cannot be saved, checked as the backend checks them. Pure. */
+export function deploymentDraftProblems(steps: readonly DeploymentStep[]): string[] {
+  return deploymentRecipeProblems({ version: 1, steps, updatedAt: 0 })
+}
+
+function freeStepId(steps: readonly DeploymentStep[], kind: DeploymentStepKind): string {
+  const ids = new Set(steps.map((s) => s.id))
+  for (let n = 1; ; n++) {
+    const id = `${kind}-${n}`
+    if (!ids.has(id)) return id
+  }
+}
+
+/** A new step at the end of the recipe, its id free. Pure. */
+export function addDeploymentStep(steps: readonly DeploymentStep[]): DeploymentStep[] {
+  const kind = DEPLOYMENT_NEW_STEP_KIND
+  return [...steps, { id: freeStepId(steps, kind), kind, command: '' }]
+}
+
+export function removeDeploymentStep(
+  steps: readonly DeploymentStep[],
+  index: number,
+): DeploymentStep[] {
+  return steps.filter((_, i) => i !== index)
+}
+
+/** A step moved up (`-1`) or down (`1`); the same steps at an end. Pure. */
+export function moveDeploymentStep(
+  steps: readonly DeploymentStep[],
+  index: number,
+  by: -1 | 1,
+): DeploymentStep[] {
+  const to = index + by
+  if (index < 0 || index >= steps.length || to < 0 || to >= steps.length) return [...steps]
+  const next = [...steps]
+  const [step] = next.splice(index, 1)
+  next.splice(to, 0, step!)
+  return next
+}
+
+/** A step changed to another kind, keeping only the fields and flags the kind takes. Pure. */
+export function changeDeploymentStepKind(
+  step: DeploymentStep,
+  kind: DeploymentStepKind,
+): DeploymentStep {
+  const kept: DeploymentStep = { id: step.id, kind, ...(step.label ? { label: step.label } : {}) }
+  if (step.optional) kept.optional = true
+  if (step.fixWithAgent && DEPLOYMENT_KIND_TAKES_FIX.includes(kind)) kept.fixWithAgent = true
+  if (step.confirm && DEPLOYMENT_KIND_TAKES_CONFIRM.includes(kind)) kept.confirm = true
+  for (const key of DEPLOYMENT_KIND_FIELDS[kind]) {
+    const value = step[key]
+    if (value !== undefined) (kept as unknown as Record<string, unknown>)[key] = value
+  }
+  return kept
+}
+
+/** A field as typed: empty text leaves it out, a time limit is a number. Pure. */
+export function setDeploymentStepField(
+  step: DeploymentStep,
+  key: DeploymentStepFieldKey | 'label',
+  value: string,
+): DeploymentStep {
+  const { [key]: _old, ...rest } = step
+  if (value.trim() === '' && key !== 'command') return rest as DeploymentStep
+  if (key === 'timeoutMinutes') {
+    const minutes = Number(value)
+    return { ...rest, timeoutMinutes: Number.isFinite(minutes) ? minutes : 0 } as DeploymentStep
+  }
+  return { ...rest, [key]: value } as DeploymentStep
+}
+
+export type DeploymentStepFlag = 'optional' | 'fixWithAgent' | 'confirm'
+
+/** A flag turned on (set to true) or off (left out). Pure. */
+export function setDeploymentStepFlag(
+  step: DeploymentStep,
+  flag: DeploymentStepFlag,
+  on: boolean,
+): DeploymentStep {
+  const { [flag]: _old, ...rest } = step
+  return on ? { ...rest, [flag]: true } : (rest as DeploymentStep)
+}
+
+/** The editor's rows: each step's kind, fields and flags, and the problems that name it. Pure. */
+export function deploymentStepEditorViews(
+  steps: readonly DeploymentStep[],
+  problems: Readonly<Record<string, readonly string[]>>,
+): DeploymentStepEditorView[] {
+  return steps.map((step, index) => ({
+    id: step.id,
+    number: index + 1,
+    kind: step.kind,
+    label: step.label ?? '',
+    fields: DEPLOYMENT_KIND_FIELDS[step.kind].map((key) => ({
+      key,
+      label: DEPLOYMENT_FIELD_COPY[key].label,
+      value: step[key] === undefined ? '' : String(step[key]),
+      placeholder: DEPLOYMENT_FIELD_COPY[key].placeholder,
+      mono: DEPLOYMENT_FIELD_COPY[key].mono,
+    })),
+    optional: step.optional === true,
+    fixWithAgent: step.fixWithAgent === true,
+    confirm: step.confirm === true,
+    takesFixWithAgent: DEPLOYMENT_KIND_TAKES_FIX.includes(step.kind),
+    takesConfirm: DEPLOYMENT_KIND_TAKES_CONFIRM.includes(step.kind),
+    problems: [...(problems[step.id] ?? [])],
+  }))
+}
+
+/** What opens under a step of a run when pressed. Pure. */
+export function deploymentStepBody(
+  run: Pick<DeploymentRunView, 'confirm' | 'failure' | 'stoppedAt'>,
+  row: Pick<DeploymentStepRowView, 'id' | 'state' | 'attempt'>,
+): DeploymentStepBodyKind {
+  if (run.confirm?.stepId === row.id) return 'confirm'
+  if (run.failure?.stepId === row.id) return run.failure.ask ? 'carry-on-ask' : 'failure'
+  if (row.state === 'stopped' && run.stoppedAt) return 'stopped'
+  if (row.state === 'queued') return 'queued'
+  if (row.state === 'skipped') return 'skipped'
+  if (row.state === 'carried') return 'carried'
+  return row.attempt === 0 ? 'confirmed' : 'output'
+}

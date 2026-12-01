@@ -10,7 +10,7 @@ describe('LaunchPlanFirstToggle', () => {
     render(<LaunchPlanFirstToggle value onChange={onChange} />)
     const sw = screen.getByRole('switch', { name: 'Plan first' })
     expect(sw.getAttribute('aria-checked')).toBe('true')
-    expect(screen.getByText(/planner writes/)).toBeTruthy()
+    expect(screen.getByText(/planner drafts/)).toBeTruthy()
     fireEvent.click(sw)
     expect(onChange).toHaveBeenCalledWith(false)
   })

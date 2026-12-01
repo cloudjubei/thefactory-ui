@@ -11,9 +11,11 @@ vi.mock('./generated/client.gen', () => ({ client }))
 
 import {
   addMcpServer,
+  clearMcpServerClient,
   listMcpServers,
   listMcpServerStatus,
   removeMcpServer,
+  setMcpServerClient,
   setMcpServerToken,
   startMcpServerSignIn,
   testMcpServer,
@@ -89,6 +91,30 @@ describe('the MCP server calls', () => {
     await testMcpServer(PROJECT, 's1')
     expect(client.post).toHaveBeenCalledWith({
       url: '/api/v1/projects/web%20app/mcp-servers/s1/test',
+      throwOnError: true,
+    })
+  })
+
+  it('set a hand-registered client on its own route, answering the row', async () => {
+    expect(
+      await setMcpServerClient(PROJECT, 's1', {
+        clientId: 'abc',
+        clientSecret: 'shh',
+        redirectUrl: 'https://example.com/back',
+      }),
+    ).toBe('answer')
+    expect(client.put).toHaveBeenCalledWith({
+      url: '/api/v1/projects/web%20app/mcp-servers/s1/client',
+      body: { clientId: 'abc', clientSecret: 'shh', redirectUrl: 'https://example.com/back' },
+      headers: { 'Content-Type': 'application/json' },
+      throwOnError: true,
+    })
+  })
+
+  it('clear the client with no body, answering the row', async () => {
+    expect(await clearMcpServerClient(GROUP, 's/1')).toBe('answer')
+    expect(client.delete).toHaveBeenCalledWith({
+      url: '/api/v1/projects-groups/osc/mcp-servers/s%2F1/client',
       throwOnError: true,
     })
   })

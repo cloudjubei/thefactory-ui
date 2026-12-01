@@ -89,6 +89,7 @@ function updateView(offer: GroupTicketUpdate, now: number): GroupTicketUpdateVie
 function roundView(round: GroupTicketReviewRound, now: number): GroupTicketRoundView {
   const { n, verdict, startedAt, recordedAt, postedReply, mergedMessage } = round
   const permalink = slackMessageLink(postedReply?.permalink)
+  const mergedLink = slackMessageLink(mergedMessage?.permalink)
   return {
     n,
     label: TEXT.round(n),
@@ -99,7 +100,9 @@ function roundView(round: GroupTicketReviewRound, now: number): GroupTicketRound
     ...(postedReply
       ? { reply: { label: TEXT.replyPosted, ...(permalink ? { permalink } : {}) } }
       : {}),
-    ...(mergedMessage ? { merged: mergedMessage } : {}),
+    ...(mergedMessage
+      ? { merged: { label: TEXT.mergePosted, ...(mergedLink ? { permalink: mergedLink } : {}) } }
+      : {}),
   }
 }
 
@@ -165,8 +168,8 @@ function replyParts(
     ...(waiting ? { reply: reviewReplyView(waiting, latestRound, now, commits) } : {}),
     ...(!waiting && commits && commits.tone !== 'quiet' ? { commits } : {}),
     ...(reviewChat ? { reviewChat } : {}),
-    ...(liveRun ? { liveRun: { id: liveRun.id, projectId: liveRun.projectId } } : {}),
-    ...(reviewRun ? { reviewRun: { id: reviewRun.id, projectId: reviewRun.projectId } } : {}),
+    ...(liveRun ? { liveRun: { id: liveRun.id, scope: liveRun.scope } } : {}),
+    ...(reviewRun ? { reviewRun: { id: reviewRun.id, scope: reviewRun.scope } } : {}),
   }
 }
 
@@ -229,7 +232,7 @@ export function groupTicketPageView(
             findings: TEXT.openFindings(review.openFindings),
             runs: reviewRuns.map((run) => ({
               id: run.id,
-              projectId: run.projectId,
+              scope: run.scope,
               label: TEXT.runOf(run.round),
               status: run.closedAs
                 ? PROCESS_RUN_CLOSED_AS_VIEW[run.closedAs]

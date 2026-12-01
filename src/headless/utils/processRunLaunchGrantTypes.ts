@@ -1,4 +1,4 @@
-import type { StartProcessRunData } from '../api/generated'
+import type { PreviewProcessRunData, StartProcessRunData } from '../api/generated'
 
 /** What an agent's `startProcessRun` names. */
 export type ProcessRunGrantSummary = {
@@ -29,3 +29,13 @@ export type ProcessRunLaunchGrantInput = {
 
 /** The body of `POST /process-runs`. */
 export type ProcessRunStartBody = StartProcessRunData['body']
+
+/** The body of `POST /process-runs/preview`. */
+export type ProcessRunPreviewBody = PreviewProcessRunData['body']
+
+/** A launch started from a page, by where it starts: still on its way, or refused with why. */
+export type ProcessLaunchStart = {
+  processId: string
+  /** Why it was refused; absent while it is starting. */
+  error?: string
+}

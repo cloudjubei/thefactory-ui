@@ -1,3 +1,4 @@
+import type { WorkScope } from 'thefactory-tools/types'
 import { Pressable, Text, View } from 'react-native'
 
 import type { UseSupervisor } from '../../../headless/hooks/useSupervisor'
@@ -13,7 +14,7 @@ import { ManagerOutcomeCardView, type ManagerCardLinks } from '../chat/ManagerCa
 
 export type SupervisorPanelProps = {
   supervisor: Pick<UseSupervisor, 'view' | 'loading' | 'error' | 'setEnabled'>
-  onOpenRun?: (runId: string, projectId: string) => void
+  onOpenRun?: (runId: string, scope: WorkScope) => void
   onOpenChat?: () => void
   onAnswer?: (ask: SupervisorAskView, answer: SupervisorAnswerView) => void
   links?: ManagerCardLinks
@@ -45,14 +46,14 @@ function AskCard({
         accessibilityLabel={`Open ${ask.title}`}
         accessibilityRole="button"
         disabled={!onOpenRun}
-        onPress={() => onOpenRun?.(ask.runId, ask.projectId)}
+        onPress={() => onOpenRun?.(ask.runId, ask.scope)}
         style={{ gap: 4 }}
       >
         <Text style={{ fontSize: 14, fontWeight: '600', color: theme.text.primary }}>
           {ask.title}
         </Text>
         <Text style={{ fontSize: 12, color: theme.text.secondary }}>
-          {ask.projectId} · {ask.where}
+          {ask.scopeLabel} · {ask.where}
         </Text>
         <Text style={{ fontSize: 13, color: theme.text.primary }}>{ask.question}</Text>
       </Pressable>

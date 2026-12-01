@@ -52,6 +52,7 @@ export function fakeSpendLimitRun(state: FakeSpendLimitState): ProcessRun {
   return {
     id: FAKE_SPEND_LIMIT_RUN_ID,
     projectId: FAKE_PROJECT_ID,
+    scope: { kind: 'project' as const, projectId: FAKE_PROJECT_ID },
     storyId: 's7',
     title: 'Compass: web user sign-off',
     input: { runner: 'cli', cliTool: 'claude-code' },

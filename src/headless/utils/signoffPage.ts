@@ -37,6 +37,8 @@ import type { EvidenceTile, ScreenPair } from './reviewEvidenceViewTypes'
 import { runThroughReport } from './runThroughReport'
 import type { RunThroughReportView } from './runThroughReportTypes'
 import type { FixSignoff, SignoffSection } from './storySignoffTypes'
+import { tryItView } from './tryItView'
+import type { TryItView } from './tryItViewTypes'
 import type { VerifyAttemptStanding } from './verifyProofTypes'
 import type { RunReviewFacts } from './runReviewTypes'
 import type { VerifyReviewStatus } from './processView'
@@ -167,6 +169,16 @@ export function signoffRunThrough(
     all.flatMap((section) => section.runThrough),
     all.flatMap((section) => section.recordings),
   )
+}
+
+/**
+ * The pages filed to try across the sign-off, from whichever section they were
+ * filed under, each once. Absent when none was. Pure.
+ */
+export function signoffTryIt(
+  sections: ReadonlyMap<string, Pick<SignoffSection, 'tryIt'>>,
+): TryItView | undefined {
+  return tryItView([...sections.values()].flatMap((section) => section.tryIt))
 }
 
 /** The Walkthrough check as the recordings that count stand it: passed once there is one. Pure. */

@@ -66,7 +66,7 @@ function currentRunRow(run: ProcessRun, now: number): GroupMemberRunRow | undefi
   if (!row.section) return undefined
   return {
     id: run.id,
-    projectId: run.projectId,
+    scope: run.scope,
     title: row.title,
     line: row.line,
     tone: row.tone,
@@ -100,7 +100,9 @@ function sharedRunRows(
     if (!row) continue
     rows.push({
       ...row,
-      projectIds: [...new Set([run.projectId, ...(run.alsoProjectIds ?? [])])],
+      projectIds: [
+        ...new Set([...(run.projectId ? [run.projectId] : []), ...(run.alsoProjectIds ?? [])]),
+      ],
       label: SECTION_LABELS[row.section],
     })
   }

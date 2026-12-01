@@ -1,5 +1,10 @@
+import { PROCESS_TURN_LIMIT_RAISE_DETAIL } from 'thefactory-tools/constants'
 import { processManagerOfferedAnswers } from 'thefactory-tools/utils'
-import type { ProcessManagerAnswer, ProcessParkChoice } from 'thefactory-tools/types'
+import type {
+  ProcessManagerAnswer,
+  ProcessManagerMoreTries,
+  ProcessParkChoice,
+} from 'thefactory-tools/types'
 
 import {
   PARK_ANSWER_CONFIRM,
@@ -10,6 +15,8 @@ import {
   PARK_RAISE_KEY,
 } from './processParkAnswersConstants'
 import type { ParkAnswerView, ParkAnswersView } from './processParkAnswersTypes'
+import { processRetryPickStart } from './processTurnLimitView'
+import type { ProcessRetryPick } from './processTurnLimitViewTypes'
 
 /**
  * A stop's answers for the "Needs you" card. The manager's answers come first,
@@ -32,10 +39,10 @@ export function processParkAnswersView(
   const written = processManagerOfferedAnswers(manager?.answers, choices)
   const pickIndex = written.findIndex((a) => a.choice === manager?.recommendedChoice)
   const fromManager: ParkAnswerView[] = written.flatMap((answer, i) => {
-    const offer = choices.find((c) => choiceKey(c) === offerKey(answer.choice, answer.recovery))
+    const offer = choices.find((c) => choiceKey(c) === writtenKey(answer))
     return offer ? [answerView(offer, `${answer.choice}:${i}`, i === pickIndex, answer)] : []
   })
-  const answered = new Set(written.map((a) => offerKey(a.choice, a.recovery)))
+  const answered = new Set(written.map(writtenKey))
   const plain = choices
     .filter((c) => !answered.has(choiceKey(c)))
     .map((c) => answerView(c, choiceKey(c), fromManager.length === 0 && c.primary === true))
@@ -76,15 +83,34 @@ export function parkOwnAnswerChoice(
 /**
  * The offered choice an answer is on: its choice, for a way on which one by its
  * id, and a retry that raises the turn limit told apart from trying again on
- * the same limit — a manager's answer is never a raise.
+ * the same limit.
  */
 function offerKey(choice: string, recovery: string | undefined, raises = false): string {
   if (recovery) return `${choice}:${recovery}`
   return raises ? `${choice}:${PARK_RAISE_KEY}` : choice
 }
 
+/** The offered choice a manager's answer is on: a retry carrying a turn limit is the raise. */
+function writtenKey(answer: ProcessManagerAnswer): string {
+  return offerKey(
+    answer.choice,
+    answer.recovery,
+    answer.choice === 'retry' && answer.turnLimit !== undefined,
+  )
+}
+
 function choiceKey(offer: ProcessParkChoice): string {
   return offerKey(offer.choice, offer.recovery?.id, offer.choice === 'retry' && !!offer.turnLimit)
+}
+
+function raisedTo(
+  offer: ProcessParkChoice,
+  written: ProcessManagerAnswer | undefined,
+): string | undefined {
+  const to = written?.turnLimit
+  const from = offer.turnLimit?.current
+  if (!to?.limitTurns || !from) return undefined
+  return PROCESS_TURN_LIMIT_RAISE_DETAIL(from.maxTurns, to.maxTurns)
 }
 
 function answerView(
@@ -98,10 +124,11 @@ function answerView(
     key,
     choice: offer.choice,
     label: written?.label ?? offer.label,
-    does: offer.detail,
+    does: raisedTo(offer, written) ?? offer.detail,
     pick,
     offer,
     ...(written?.why ? { why: written.why } : {}),
+    ...(written?.turnLimit && offer.turnLimit ? { turnLimit: written.turnLimit } : {}),
     ...(written?.note
       ? {
           note: written.note,
@@ -124,4 +151,18 @@ export function parkAnswerTakesOptionalNote(
   offer: Pick<ProcessParkChoice, 'choice' | 'recovery'>,
 ): boolean {
   return offer.choice === 'recover' && !!offer.recovery && !offer.recovery.decidesGate
+}
+
+/**
+ * The retry pick an answer starts from before the person changes anything:
+ * the stop's own start, on the limit a manager's raise names when the answer
+ * is one. Pure.
+ */
+export function parkAnswerRetryPickStart(
+  retryChoice: ProcessParkChoice,
+  answer: Pick<ParkAnswerView, 'turnLimit'> | undefined,
+  moreTries?: ProcessManagerMoreTries,
+): ProcessRetryPick {
+  const start = processRetryPickStart(retryChoice, moreTries)
+  return answer?.turnLimit ? { ...start, turnLimit: answer.turnLimit } : start
 }

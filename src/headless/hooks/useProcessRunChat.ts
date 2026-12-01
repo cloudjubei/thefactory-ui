@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { processRunChatContext } from 'thefactory-tools/utils'
+import { processRunChatContext, workScopeKey, workScopeOfKey } from 'thefactory-tools/utils'
 import type { ProcessRun } from 'thefactory-tools/types'
 
 import { extractErrorMessage, getProcessRun, openProcessRunChat } from '../api'
@@ -37,15 +37,17 @@ async function readTreeLink(runId: string): Promise<ProcessRunTreeLink | undefin
  */
 export function useProcessRunChat(run: ProcessRunTreeLink | undefined): UseProcessRunChat {
   const runId = run?.id
-  const projectId = run?.projectId
+  const scope = run?.scope
+  const scopeKey = scope ? workScopeKey(scope) : undefined
   const parentRunId = run?.parentRunId ?? undefined
   const [climbed, setClimbed] = useState<{ runId: string; root: ProcessRunTreeLink | undefined }>()
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    if (!runId || !projectId || !parentRunId) return
+    const asked = scopeKey ? workScopeOfKey(scopeKey) : undefined
+    if (!runId || !asked || !parentRunId) return
     let live = true
-    void resolveProcessRunChatRoot({ id: runId, projectId, parentRunId }, readTreeLink).then(
+    void resolveProcessRunChatRoot({ id: runId, scope: asked, parentRunId }, readTreeLink).then(
       (root) => {
         if (live) setClimbed({ runId, root })
       },
@@ -53,15 +55,16 @@ export function useProcessRunChat(run: ProcessRunTreeLink | undefined): UseProce
     return () => {
       live = false
     }
-  }, [runId, projectId, parentRunId])
+  }, [runId, scopeKey, parentRunId])
 
   const climbedRoot = climbed?.runId === runId ? climbed?.root : undefined
-  const rootId = !runId || !projectId ? undefined : parentRunId ? climbedRoot?.id : runId
-  const rootProjectId = parentRunId ? climbedRoot?.projectId : projectId
-  const root = useMemo(
-    () => (rootId && rootProjectId ? { id: rootId, projectId: rootProjectId } : undefined),
-    [rootId, rootProjectId],
-  )
+  const rootId = !runId || !scope ? undefined : parentRunId ? climbedRoot?.id : runId
+  const rootScope = parentRunId ? climbedRoot?.scope : scope
+  const rootScopeKey = rootScope ? workScopeKey(rootScope) : undefined
+  const root = useMemo(() => {
+    const ownScope = rootScopeKey ? workScopeOfKey(rootScopeKey) : undefined
+    return rootId && ownScope ? { id: rootId, scope: ownScope } : undefined
+  }, [rootId, rootScopeKey])
   const context = useMemo(() => (root ? processRunChatContext(root) : undefined), [root])
 
   const open = useCallback(async (): Promise<ProcessRunChatOpened | undefined> => {

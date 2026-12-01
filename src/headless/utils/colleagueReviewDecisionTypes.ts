@@ -23,6 +23,10 @@ export interface ReviewDecisionVerdict {
   tone?: ProcessStatusTone
   /** What the round came to: "2 fixed · 1 still open". */
   summary: string
+  /** "From Saif": who posted the round's update, when known. */
+  fromLabel?: string
+  /** "@Saif becomes a mention.": shown under the reply when their Slack id is known. */
+  mentionHint?: string
 }
 
 /** What a review chat's decision card answers the agent with: the person's choice and edits. */

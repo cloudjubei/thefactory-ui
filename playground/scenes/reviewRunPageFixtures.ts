@@ -58,8 +58,9 @@ const working = (stepId: string, at: number): ProcessLedgerEntry =>
 const run = (over: Partial<ProcessRun>): ProcessRun =>
   ({
     id: REVIEW_RUN_PAGE_ID,
-    projectId: 'coach-be',
+    scope: { kind: 'group', groupId: REVIEW_GROUP },
     groupId: REVIEW_GROUP,
+    alsoProjectIds: ['coach-be'],
     title: `Review of ${REVIEW_TICKET}, round 2`,
     input: { runner: 'api', [PROCESS_MANAGER_INPUT_KEY]: { enabled: false } },
     ticketReview: { groupId: REVIEW_GROUP, ticketKey: REVIEW_TICKET, round: 2 },
@@ -336,7 +337,10 @@ export const REVIEW_RUN_PAGE_CLICKS: Partial<Record<ReviewRunPageCase, readonly 
 }
 
 const RUN_CHAT_KEY = getChatContextKey(
-  processRunChatContext({ id: REVIEW_RUN_PAGE_ID, projectId: 'coach-be' }),
+  processRunChatContext({
+    id: REVIEW_RUN_PAGE_ID,
+    scope: { kind: 'group', groupId: REVIEW_GROUP },
+  }),
 )
 
 /** What the run's page reads in each state: the run, its review, its merge and the asks waiting in its chat. */

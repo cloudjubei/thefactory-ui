@@ -196,7 +196,7 @@ export const REVIEW_RUN_PAGE_SCENES: Scene[] = [
     kind: 'screen',
     wide: true,
     description:
-      'A review started as a process is all on its run’s page — no chat of the ticket’s is opened for it. The review agent’s conversation is the run’s own chat, shown beside the run while it works or asks; every stop is a card on the page: the approval with the reply to edit, bringing the base in failing with Resolve it here / Ask the developer / Stop, the push to approve — of a conflict resolved or of a checks fix — the wait for the developer, and the merge followed pull request by pull request.',
+      'A review started as a process is all on its run’s page — no chat of the ticket’s is opened for it. The group owns the run, never one of its projects: its page sits under the group (/groups/:groupId/process-runs/:runId), its chat is a topic of the group’s, and its report is filed in the group’s own store. The review agent’s conversation is the run’s own chat, shown beside the run while it works or asks; every stop is a card on the page: the approval with the reply to edit, bringing the base in failing with Resolve it here / Ask the developer / Stop, the push to approve — of a conflict resolved or of a checks fix — the wait for the developer, and the merge followed pull request by pull request.',
     states,
   },
 ]

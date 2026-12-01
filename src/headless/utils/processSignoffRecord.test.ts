@@ -5,7 +5,7 @@ import { getChatContextKey, processRunChatContext } from 'thefactory-tools/utils
 import { processSignoffDiscussDraft, processSignoffRecord } from './processSignoffRecord'
 
 const workBranch = { name: 'factory/x-1', baseRef: 'system-scope', baseSha: 'a'.repeat(40) }
-const ids = { id: 'run-1', projectId: 'p' }
+const ids = { id: 'run-1', scope: { kind: 'project', projectId: 'p' } } as const
 
 const entry = (id: string, overrides: Partial<ProcessLedgerEntry> = {}): ProcessLedgerEntry => ({
   id,

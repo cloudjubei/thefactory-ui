@@ -1,3 +1,4 @@
+import { evidenceHomeOf } from '../../../../headless/utils/evidenceHome'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Pressable, ScrollView, Text, View } from 'react-native'
 import type { ProcessLedgerEntry, ProcessStepState } from 'thefactory-tools/types'
@@ -240,7 +241,7 @@ function StepOutput({
     return (
       <ScrollView contentContainerStyle={{ paddingBottom: nativeSpace[5] }}>
         <VerificationReview
-          projectId={run.projectId}
+          projectId={evidenceHomeOf(run)}
           review={leafReview.scope}
           entry={leafReview.entry}
           title={state.step.name}
@@ -294,7 +295,7 @@ function ScriptOutput({
   onSaveFile?: SaveFileHandler
 }) {
   const { theme } = useNativeTheme()
-  const { groups, loaded } = useProcessRunEvidence(run.projectId, run.id)
+  const { groups, loaded } = useProcessRunEvidence(run)
   const tiles = groups.find((group) => group.runId === run.id)?.tiles ?? []
   if (!loaded) {
     return (
@@ -305,7 +306,7 @@ function ScriptOutput({
   }
   return (
     <ScriptStepLog
-      projectId={run.projectId}
+      projectId={evidenceHomeOf(run)}
       view={scriptStepLogView(tiles, entry)}
       {...(onSaveFile ? { onSaveFile } : {})}
     />

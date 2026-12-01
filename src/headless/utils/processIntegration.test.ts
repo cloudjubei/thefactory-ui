@@ -30,6 +30,7 @@ const approved: ProcessLedgerEntry = {
 const run = (over: Partial<ProcessRun> = {}): ProcessRun => ({
   id: 'r',
   projectId: 'p',
+  scope: { kind: 'project' as const, projectId: 'p' },
   storyId: 's',
   title: 'Fonts',
   status: 'succeeded',
@@ -450,6 +451,35 @@ describe('processIntegrationView', () => {
       title: 'Not merged into main',
       detail: 'The work conflicts with main in src/file/fileConstants.ts',
       conflict: { baseRef: 'main', paths: ['src/file/fileConstants.ts'] },
+      canRetry: true,
+      busy: false,
+    })
+  })
+
+  it('offers bringing in what someone else pushed, and no agent, when that refused the push', () => {
+    expect(
+      processIntegrationView(
+        run({
+          integration: {
+            mode: 'squash',
+            status: 'failed',
+            error: 'Their commits conflict with the work in src/file/fileConstants.ts',
+            conflict: {
+              baseRef: 'feature/x',
+              baseSha: SHA,
+              commits: 1,
+              paths: ['src/file/fileConstants.ts'],
+            },
+            moved: true,
+            at: 1,
+          },
+        }),
+      ),
+    ).toEqual({
+      tone: 'stuck',
+      title: 'Not merged into main',
+      detail: 'Their commits conflict with the work in src/file/fileConstants.ts',
+      moved: true,
       canRetry: true,
       busy: false,
     })

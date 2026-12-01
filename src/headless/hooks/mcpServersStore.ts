@@ -2,16 +2,20 @@ import type { SignInSessionState } from 'thefactory-tools/types'
 import { extractErrorMessage } from '../api/errorMessage'
 import {
   addMcpServer,
+  clearMcpServerClient,
   editMcpServer,
   listMcpServers,
   listMcpServerStatus,
   removeMcpServer,
+  setMcpServerClient,
   setMcpServerToken,
   startMcpServerSignIn,
   testMcpServer,
 } from '../api/mcpServersApi'
 import {
   MCP_SERVER_ADD_FAILED,
+  MCP_SERVER_CLIENT_CLEAR_FAILED,
+  MCP_SERVER_CLIENT_FAILED,
   MCP_SERVER_EDIT_FAILED,
   MCP_SERVER_READ_FAILED,
   MCP_SERVER_REMOVE_FAILED,
@@ -20,6 +24,8 @@ import {
   MCP_SERVER_TOKEN_FAILED,
 } from '../utils/mcpServersConstants'
 import type {
+  McpServerClient,
+  McpServerClientInput,
   McpServerInput,
   McpServerOwner,
   McpServerRow,
@@ -37,6 +43,7 @@ const EMPTY: McpServersState = {
   tests: {},
   testing: [],
   signIns: {},
+  savingClient: [],
   busy: false,
   error: null,
 }
@@ -174,9 +181,82 @@ export class McpServersStore {
     }
   }
 
-  /** Add a server; answers its row, or nothing when it was refused. */
-  add = (input: McpServerInput): Promise<McpServerRow | undefined> =>
-    this._change(() => addMcpServer(this._owner, input), MCP_SERVER_ADD_FAILED)
+  /** Add a server, then set the client the person registered when given; answers its row, or nothing when it was refused. */
+  add = async (
+    input: McpServerInput,
+    client?: McpServerClientInput,
+  ): Promise<McpServerRow | undefined> => {
+    const added = await this._change(() => addMcpServer(this._owner, input), MCP_SERVER_ADD_FAILED)
+    if (added && client) await this.setClient(added.id, client)
+    return added
+  }
+
+  private _patchRow(serverId: string, patch: (row: McpServerRow) => McpServerRow): void {
+    const rows = this._state.rows?.map((row) => (row.id === serverId ? patch(row) : row))
+    if (rows) this._set({ rows })
+  }
+
+  private _putRow(answer: McpServerRow): void {
+    const rows = this._state.rows
+    this._set({
+      rows: rows?.some((row) => row.id === answer.id)
+        ? rows.map((row) => (row.id === answer.id ? answer : row))
+        : [...(rows ?? []), answer],
+    })
+  }
+
+  /** A client change shown at once, sent once, rolled back with why when refused; answers whether it was kept. */
+  private async _clientChange(
+    serverId: string,
+    shown: (row: McpServerRow) => McpServerRow,
+    send: () => Promise<McpServerRow>,
+    fallback: string,
+  ): Promise<boolean> {
+    if (this._state.savingClient.includes(serverId)) return false
+    const before = this._state.rows?.find((row) => row.id === serverId)
+    this._set({ savingClient: [...this._state.savingClient, serverId], error: null })
+    this._patchRow(serverId, shown)
+    const done = () => this._state.savingClient.filter((id) => id !== serverId)
+    try {
+      const answer = await send()
+      this._set({ savingClient: done() })
+      this._putRow(answer)
+      return true
+    } catch (err) {
+      if (before) this._patchRow(serverId, () => before)
+      this._set({ savingClient: done(), error: extractErrorMessage(err, fallback) })
+      return false
+    }
+  }
+
+  /** Set the client the person registered; a secret left out keeps the stored one while the id stays. */
+  setClient = async (serverId: string, input: McpServerClientInput): Promise<boolean> => {
+    const clientId = input.clientId.trim()
+    if (!clientId) return false
+    return this._clientChange(
+      serverId,
+      (row) => {
+        const kept = row.client?.clientId === clientId && row.client.hasClientSecret
+        const client: McpServerClient = {
+          clientId,
+          ...(input.redirectUrl ? { redirectUrl: input.redirectUrl } : {}),
+          hasClientSecret: input.clientSecret ? true : kept === true,
+        }
+        return { ...row, client }
+      },
+      () => setMcpServerClient(this._owner, serverId, input),
+      MCP_SERVER_CLIENT_FAILED,
+    )
+  }
+
+  /** Forget the client: sign-in goes back to registering one, and its tokens go. */
+  clearClient = (serverId: string): Promise<boolean> =>
+    this._clientChange(
+      serverId,
+      ({ client: _gone, ...row }) => row,
+      () => clearMcpServerClient(this._owner, serverId),
+      MCP_SERVER_CLIENT_CLEAR_FAILED,
+    )
 
   remove = async (serverId: string): Promise<boolean> => {
     const done = await this._change(async () => {

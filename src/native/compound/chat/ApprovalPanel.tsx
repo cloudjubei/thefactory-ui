@@ -48,6 +48,7 @@ import {
   isRunProposalGrant,
   isStartGroupWorkGrant,
   isStartProcessRunGrant,
+  processLaunchScopeOf,
   LAUNCH_HOW_IT_RUNS_HEADING,
   launchFeaturePickMetadata,
   launchFeaturePickOffered,
@@ -72,6 +73,7 @@ import {
   launchFakeDataOffered,
   launchPlanningAsked,
   launchPlanningChoice,
+  launchPlanningDefault,
   launchPlanningMetadata,
   launchPlanningOffered,
   launchWorstCaseLine,
@@ -186,10 +188,11 @@ export default function ApprovalPanel(props: ApprovalPanelProps) {
   // Putting a project on GitHub names an account, a repository and a
   // visibility the user must see and may change — it has its own card.
   if (isStartProcessRunGrant(props.grant)) {
+    const scope = processLaunchScopeOf(props)
     return (
       <ProcessRunLaunchPanel
         grant={props.grant}
-        {...(props.projectId !== undefined ? { projectId: props.projectId } : {})}
+        {...(scope ? { scope } : {})}
         {...(props.renderModelChip ? { renderModelChip: props.renderModelChip } : {})}
         onDecideLater={props.onDecideLater}
         {...(props.onDecided ? { onDecided: props.onDecided } : {})}
@@ -365,9 +368,6 @@ function ToolApprovalPanel({
     ...(summary.agentTypeSlots ? { agentTypeSlots: summary.agentTypeSlots } : {}),
     ...(askedIterations !== undefined ? { maxIterations: askedIterations } : {}),
     ...(!inChat && waitsForSent.length > 0 ? { waitsFor: waitsForSent } : {}),
-    ...(!inChat && (planningPick ?? launchPlanningAsked(runProposalArgs(grant))) === false
-      ? { planning: false }
-      : {}),
   })
   const waitProblem = inChat
     ? undefined
@@ -434,14 +434,16 @@ function ToolApprovalPanel({
     : launchFakeDataChoice(launchFakeDataOffered(proposal), fakeDataPick)
   const fakeDataMeta = launchFakeDataMetadata(fakeData)
   const planningAsked = launchPlanningAsked(runProposalArgs(grant))
+  const planningDefault = launchPlanningDefault(proposal) ?? true
   const planning = joinsOpenRun
     ? undefined
     : launchPlanningChoice(
-        launchPlanningOffered(proposal) || (planningPick ?? planningAsked) === false,
+        launchPlanningOffered(proposal) || planningAsked !== undefined,
         planningPick,
         planningAsked,
+        planningDefault,
       )
-  const planningMeta = launchPlanningMetadata(planning, planningAsked)
+  const planningMeta = launchPlanningMetadata(planning, planningAsked, planningDefault)
   const worstCase = launchWorstCaseLine({
     attempts:
       capsMeta.maxIterations ?? Math.max(0, ...featureRows.map((r) => r.maxIterations ?? 0)),
@@ -860,7 +862,12 @@ function ToolApprovalPanel({
         ) : null}
 
         {!inChat && planning !== undefined ? (
-          <LaunchPlanFirstToggle value={planning} busy={busy} onChange={setPlanningPick} />
+          <LaunchPlanFirstToggle
+            value={planning}
+            busy={busy}
+            defaultOn={planningDefault}
+            onChange={setPlanningPick}
+          />
         ) : null}
 
         {isLaunch && !inChat ? (

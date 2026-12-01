@@ -16,6 +16,8 @@ export const TICKET_RUN_TEXT = {
   failedAt: (step: string) => `Failed at ${step}`,
   openRun: 'Open run',
   openRunHint: (label: string) => `Open the run — ${label}`,
+  openChat: 'Open chat',
+  openChatHint: (label: string) => `Open the review chat — ${label}`,
 } as const
 
 /** No runs read yet: every ticket shows none. */

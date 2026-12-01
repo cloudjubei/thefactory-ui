@@ -122,6 +122,7 @@ function run(over: Partial<ProcessRun> = {}): ProcessRun {
   return {
     id: 'r',
     projectId: 'p',
+    scope: { kind: 'project' as const, projectId: 'p' },
     title: 'Story',
     plan: {
       definitionId: 'd',

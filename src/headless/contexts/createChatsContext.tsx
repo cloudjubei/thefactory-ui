@@ -298,10 +298,16 @@ export type ChatsContextValue = {
    * THIS project + the item under discussion, overriding the generic per-type
    * template for that topic only.
    */
+  /**
+   * Start a topic chat on a project. `guidance` is kept in the chat's prompt for
+   * its agent, never shown as a message: an app that starts a chat says how the
+   * agent should work there, and keeps the message the person sees short.
+   */
   createProjectTopic: (
     projectId: string,
     title: string,
     systemPrompt?: string,
+    guidance?: string,
   ) => Promise<GetChatResponse>
   createGroupTopic: (groupId: string, title: string) => Promise<GetChatResponse>
 
@@ -1674,11 +1680,17 @@ export function createChatsContext(deps: CreateChatsContextDeps): {
     )
 
     const createProjectTopic = useCallback(
-      async (entityProjectId: string, title: string, systemPrompt?: string) => {
+      async (entityProjectId: string, title: string, systemPrompt?: string, guidance?: string) => {
         const trimmed = title.trim()
         if (trimmed.length === 0) throw new Error('Title required')
+        const kept = guidance?.trim()
         const { data } = await createTopicChat({
-          body: { type: 'project', entityId: entityProjectId, title: trimmed },
+          body: {
+            type: 'project',
+            entityId: entityProjectId,
+            title: trimmed,
+            ...(kept ? { guidance: kept } : {}),
+          },
           throwOnError: true,
         })
         // The backend broadcasts `chats:updated`, but the new chat goes in the

@@ -73,4 +73,11 @@ describe('supersededFilingsSummary', () => {
       `${SUPERSEDED_FILINGS_LABEL} · 1 report · 1 screenshot`,
     )
   })
+
+  it('says how many pages to try a later try replaced', () => {
+    expect(supersededFilingsSummary([item('a', 1, 'try-it', 'attempt-2')])).toBe('1 page to try')
+    expect(
+      supersededFilingsSummary([item('a', 2, 'try-it', 'x'), item('b', 1, 'try-it', 'x')]),
+    ).toBe('2 pages to try')
+  })
 })
