@@ -127,7 +127,7 @@ export const GROUP_PLAN_GATE_SCENES: Scene[] = [
         id: 'group-approved',
         title: 'Approved: on the group story',
         description:
-          'Once approved and released, the gate gives way to one compact line while the group’s implementation runs: who approved it and when, Open the run (the group run) and Dismiss. Read from the group run keeping its planning runs and their gate decision — no timer — and gone once the group run ends or the person dismisses it.',
+          'Once approved and released, the gate gives way to one compact line while the group’s implementation runs: who approved it and when, Open the run (the group run) and Dismiss. Read from the group run keeping its planning runs and their gate decision — no timer — and gone once the group run ends or the person dismisses it. A dismissal is kept on the group run, so it stays gone after a reload, on every device, on both the group story and the group run.',
         render: () => (
           <div className="flex max-w-[640px] flex-col gap-3">
             <PlanApprovedLine view={RELEASED} onOpenRun={noop} onDismiss={noop} />

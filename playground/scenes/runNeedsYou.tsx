@@ -36,6 +36,7 @@ import {
   runAnswerRoutes,
   type RunAnswerCase,
 } from './runAnswerFixtures'
+import { CANNOT_PRODUCE_MANAGER, CANNOT_PRODUCE_RUN } from './readyAnswersFixtures'
 
 const noop = () => {}
 const resolved = async () => {}
@@ -506,7 +507,7 @@ export const RUN_NEEDS_YOU_SCENES: Scene[] = [
     component: 'RunNeedsYouCard · ParkBlock · ParkAnswers · ManagerLine · RunManagerBar',
     group: 'Process',
     description:
-      'The one thing that needs the person leads the run page: where it stopped, what happened, the manager’s word on it in one line (its reasons behind “Why”) and its prepared answers — its pick shown whole with the words it sends, the other answers one click away under “Or:”, accepting and the endings as quiet links under “Also:”, and “Write my own answer” as the last resort. A stop inside a feature is answered here too; the feature’s row only points up to it. Until the manager has its answers, nothing is asked: a slim line says it is looking.',
+      'The one thing that needs the person leads the run page: where it stopped, what happened, the manager’s word on it in one line (its reasons behind “Why”) and its prepared answers — its pick shown whole with the words it sends, the other answers one click away under “Or:” — accepting and carrying on among them, after the manager’s own — the endings as quiet links under “Also:”, and “Write my own answer” as the last resort. A stop inside a feature is answered here too; the feature’s row only points up to it. Until the manager has its answers, nothing is asked: a slim line says it is looking.',
     states: [
       {
         id: 'feature-checks-failed',
@@ -538,6 +539,21 @@ export const RUN_NEEDS_YOU_SCENES: Scene[] = [
           'Out of turns is offered “Bring in main” too. The manager weighs it every time: here the developer spent its turns writing a helper main already has, so its pick brings main in and tells the developer to use it — raising the limit is the other answer.',
         render: () =>
           card(OUT_OF_TURNS, { feature: '#37.1', step: 'Implement' }, MAIN_HAS_IT_MANAGER),
+      },
+      {
+        id: 'carry-on-answer',
+        title: 'Carrying on is a normal answer',
+        description:
+          'Whenever the stop offers “Accept and carry on”, it is a normal answer button under “Or:”, after the manager’s own answers (here “Bring in main” and “Try again with a note”) and the stop’s other choices — never a quiet link. Only the endings (“Stop here”, closing unmerged, rejecting) stay quiet links under “Also:”.',
+        render: () =>
+          card(CHECKS_FAILED, { feature: '#37.1', step: 'Checks' }, CHECKS_FAILED_MANAGER),
+      },
+      {
+        id: 'proof-cannot-be-produced',
+        title: 'The prover says the proof cannot be produced',
+        description:
+          'Verify filed no screens because its prover reports the share sheet cannot be captured. The manager’s card leads with “Accept and carry on”, its why naming the missing proof in the prover’s words; trying again another way and sending it to the developer stay offered below it, and the manager’s reason still says which proof is missing.',
+        render: () => card(CANNOT_PRODUCE_RUN, { step: 'Verify' }, CANNOT_PRODUCE_MANAGER),
       },
       {
         id: 'agent-blocked',

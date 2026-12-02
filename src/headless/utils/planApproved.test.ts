@@ -61,7 +61,17 @@ describe('storyPlanApprovedOf', () => {
       meta: 'by you · at 5',
       runId: 'impl-1',
       projectId: 'web',
+      on: 'run',
     })
+  })
+
+  it('is gone once the person dismissed it on the implementation run', () => {
+    const dismissed = {
+      ...(implementation('impl-1', 'running', 'plan-1') as object),
+      planApprovedDismissedAt: 9,
+    }
+    const runs = [planning('plan-1', approval), dismissed as never]
+    expect(storyPlanApprovedOf(runs, 's1', at)).toBeUndefined()
   })
 
   it('keeps showing while the implementation waits on a person', () => {
@@ -104,8 +114,14 @@ describe('groupPlanApprovedOf', () => {
       line: PLAN_APPROVED_LINE,
       meta: 'by you · at 8',
       runId: 'g1',
+      on: 'group-run',
     })
     expect(groupPlanApprovedOf(view({}), at)?.meta).toBe('')
+  })
+
+  it('is gone once the person dismissed it on the group run', () => {
+    const dismissed = { ...view({ at: 8 }), planApprovedDismissedAt: 9 }
+    expect(groupPlanApprovedOf(dismissed, at)).toBeUndefined()
   })
 
   it('is nothing while the plan is decided, or before it is read', () => {

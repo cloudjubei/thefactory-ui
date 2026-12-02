@@ -8,10 +8,11 @@ export type PlanApprovedProps = {
 
 /**
  * The approved line until the person dismisses it: gone at once, on every
- * screen showing it. Native peer: `native/compound/process/PlanApproved`.
+ * screen showing it, and kept on its run so it stays gone on every device;
+ * it comes back when that could not be kept. Native peer: `native/compound/process/PlanApproved`.
  */
 export default function PlanApproved({ view, onOpenRun }: PlanApprovedProps) {
-  const { dismissed, dismiss } = usePlanApprovedDismissed(view.key)
+  const { dismissed, dismiss } = usePlanApprovedDismissed(view)
   if (dismissed) return null
   return <PlanApprovedLine view={view} {...(onOpenRun ? { onOpenRun } : {})} onDismiss={dismiss} />
 }

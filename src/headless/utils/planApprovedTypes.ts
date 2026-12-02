@@ -13,4 +13,9 @@ export type PlanApprovedView = {
   runId: string
   /** The project of a story's implementation run; absent for a group run. */
   projectId?: string
+  /** Where a dismissal is kept: on the story's implementation run, or on the group run. */
+  on: 'run' | 'group-run'
 }
+
+/** What a dismissal names: the line, by key, and the run it is kept on. */
+export type PlanApprovedDismissal = Pick<PlanApprovedView, 'key' | 'runId' | 'on'>

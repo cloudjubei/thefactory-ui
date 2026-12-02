@@ -3005,6 +3005,7 @@ export { StoryPlanStore } from './hooks/storyPlanStore'
 export { useGroupPlan, type UseGroupPlan } from './hooks/useGroupPlan'
 export { GroupPlanStore } from './hooks/groupPlanStore'
 export { readGroupPlan, sendGroupPlanDecision } from './api/groupPlanApi'
+export { sendPlanApprovedDismissal } from './api/planApprovedApi'
 export {
   groupPlanDecisions,
   groupPlanLegRows,

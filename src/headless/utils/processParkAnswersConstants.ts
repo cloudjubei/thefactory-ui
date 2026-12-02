@@ -2,9 +2,8 @@ import type { ProcessParkAction } from 'thefactory-tools/types'
 
 import { SIGNOFF_REJECT_CONFIRM, SIGNOFF_REJECT_CONFIRM_LABEL } from './signoffPageConstants'
 
-/** The answers shown as quiet links unless the manager picked one: carrying on unchecked, and the endings. */
+/** The answers shown as quiet links unless the manager picked one: the endings. */
 export const PARK_MINOR_CHOICES: ReadonlySet<ProcessParkAction> = new Set([
-  'continue',
   'abandon',
   'reject',
   'close-unmerged',
