@@ -4008,6 +4008,7 @@ export {
 export { PROCESS_ANSWER_PENDING_FALLBACK } from './utils/processRunAnswerConstants'
 export {
   processHandFinishConfirm,
+  processHandFinishFollowTip,
   processHandFinishProblem,
   processHandFinishView,
 } from './utils/processHandFinishView'

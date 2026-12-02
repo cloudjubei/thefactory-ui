@@ -1,5 +1,4 @@
 import { PROCESS_HAND_FINISH_COMMIT } from 'thefactory-tools/constants'
-import { processSignOffGateId } from 'thefactory-tools/utils'
 
 import type { ProcessRunWithPause } from './processAgentPauseTypes'
 import { PROCESS_HAND_FINISH_COPY } from './processHandFinishViewConstants'
@@ -7,8 +6,8 @@ import type { ProcessHandFinishDraft, ProcessHandFinishView } from './processHan
 
 /**
  * The "Finished it myself" offer at a run's stop: the later steps its view
- * lists, starting on the sign-off when it is one of them, else the last, and
- * on the work branch's tip. None for a run its view lists no later step for. Pure.
+ * lists, starting on the nearest one, and on the work branch's tip. None for a
+ * run its view lists no later step for. Pure.
  */
 export function processHandFinishView(
   run: Pick<
@@ -18,10 +17,8 @@ export function processHandFinishView(
 ): ProcessHandFinishView | undefined {
   const targets = run.handFinishTargets ?? []
   const stepId = run.status === 'parked' ? run.park?.stepId : undefined
-  const last = targets.at(-1)
-  if (!stepId || !last) return undefined
-  const signOff = processSignOffGateId(run.plan)
-  const start = targets.find((t) => t.stepId === signOff) ?? last
+  const start = targets[0]
+  if (!stepId || !start) return undefined
   return {
     stepName: run.plan.steps.find((s) => s.id === stepId)?.name ?? stepId,
     targets,
@@ -55,4 +52,18 @@ export function processHandFinishConfirm(
     target,
     Math.max(at, 0),
   )
+}
+
+/**
+ * A "Finished it myself" draft once the work branch's tip moved from
+ * `offered` to `tip`: its commit follows the tip while the person left it as
+ * offered; one they typed is kept. The same draft when the tip did not move. Pure.
+ */
+export function processHandFinishFollowTip(
+  draft: ProcessHandFinishDraft,
+  offered: string,
+  tip: string,
+): ProcessHandFinishDraft {
+  if (tip === offered || draft.commit.trim() !== offered) return draft
+  return { ...draft, commit: tip }
 }

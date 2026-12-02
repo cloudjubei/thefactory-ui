@@ -4,6 +4,7 @@ import { Text, View } from 'react-native'
 import {
   PROCESS_HAND_FINISH_COPY,
   processHandFinishConfirm,
+  processHandFinishFollowTip,
   processHandFinishProblem,
   type ProcessHandFinishDraft,
   type ProcessHandFinishView,
@@ -46,6 +47,11 @@ export function HandFinishOffer({ view, busy = false, onSend, start }: HandFinis
     commit: view.commit,
     toStepId: view.toStepId,
   })
+  const [offered, setOffered] = useState(view.commit)
+  if (offered !== view.commit) {
+    setOffered(view.commit)
+    setDraft(processHandFinishFollowTip(draft, offered, view.commit))
+  }
   const [tried, setTried] = useState(false)
   const problem = processHandFinishProblem(draft)
 
