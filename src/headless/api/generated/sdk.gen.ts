@@ -102,9 +102,15 @@ import type {
   AttachChatCliRunnerData,
   AttachChatCliRunnerErrors,
   AttachChatCliRunnerResponses,
+  AttachProcessGroupLegPullRequestData,
+  AttachProcessGroupLegPullRequestErrors,
+  AttachProcessGroupLegPullRequestResponses,
   AttachProcessRunGroupStoryData,
   AttachProcessRunGroupStoryErrors,
   AttachProcessRunGroupStoryResponses,
+  AttachProcessRunPullRequestData,
+  AttachProcessRunPullRequestErrors,
+  AttachProcessRunPullRequestResponses,
   AttachRunWalkthroughFileData,
   AttachRunWalkthroughFileErrors,
   AttachRunWalkthroughFileResponses,
@@ -424,6 +430,12 @@ import type {
   DismissDesignTidyPlanData,
   DismissDesignTidyPlanErrors,
   DismissDesignTidyPlanResponses,
+  DismissProcessGroupRunPlanApprovedData,
+  DismissProcessGroupRunPlanApprovedErrors,
+  DismissProcessGroupRunPlanApprovedResponses,
+  DismissProcessRunPlanApprovedData,
+  DismissProcessRunPlanApprovedErrors,
+  DismissProcessRunPlanApprovedResponses,
   DownloadVideoSetupModelsData,
   DownloadVideoSetupModelsResponses,
   DropColleagueReviewFindingData,
@@ -622,12 +634,6 @@ import type {
   GetGitTextRecoveryData,
   GetGitTextRecoveryErrors,
   GetGitTextRecoveryResponses,
-  GetGroupGitStatusData,
-  GetGroupGitStatusErrors,
-  GetGroupGitStatusResponses,
-  GetGroupKnowledgeOverviewData,
-  GetGroupKnowledgeOverviewErrors,
-  GetGroupKnowledgeOverviewResponses,
   GetGroupQueueData,
   GetGroupQueueErrors,
   GetGroupQueueResponses,
@@ -785,9 +791,6 @@ import type {
   GetProjectsGroupData,
   GetProjectsGroupErrors,
   GetProjectsGroupResponses,
-  GetProjectsGroupStatusData,
-  GetProjectsGroupStatusErrors,
-  GetProjectsGroupStatusResponses,
   GetProjectStorageUsageData,
   GetProjectStorageUsageErrors,
   GetProjectStorageUsageResponses,
@@ -1025,9 +1028,6 @@ import type {
   ListGroupDeploymentsData,
   ListGroupDeploymentsErrors,
   ListGroupDeploymentsResponses,
-  ListGroupFilesData,
-  ListGroupFilesErrors,
-  ListGroupFilesResponses,
   ListGroupMcpServersData,
   ListGroupMcpServersErrors,
   ListGroupMcpServersResponses,
@@ -1438,6 +1438,12 @@ import type {
   ResolveColleagueReviewMergeHereData,
   ResolveColleagueReviewMergeHereErrors,
   ResolveColleagueReviewMergeHereResponses,
+  ResolveProcessGroupLegBaseData,
+  ResolveProcessGroupLegBaseErrors,
+  ResolveProcessGroupLegBaseResponses,
+  ResolveProcessRunBaseData,
+  ResolveProcessRunBaseErrors,
+  ResolveProcessRunBaseResponses,
   ResolveProcessRunIntegrationConflictData,
   ResolveProcessRunIntegrationConflictErrors,
   ResolveProcessRunIntegrationConflictResponses,
@@ -1666,12 +1672,6 @@ import type {
   SetProcessRunSlotCapData,
   SetProcessRunSlotCapErrors,
   SetProcessRunSlotCapResponses,
-  DismissProcessRunPlanApprovedData,
-  DismissProcessRunPlanApprovedErrors,
-  DismissProcessRunPlanApprovedResponses,
-  DismissProcessGroupRunPlanApprovedData,
-  DismissProcessGroupRunPlanApprovedErrors,
-  DismissProcessGroupRunPlanApprovedResponses,
   SetProcessRunTurnLimitData,
   SetProcessRunTurnLimitErrors,
   SetProcessRunTurnLimitResponses,
@@ -2311,23 +2311,6 @@ export const createProjectsGroup = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * Roll-up of each member: running and parked runs, open group runs, story progress, failing checks, git divergence, open feature requests, and last activity. Refetch when `projects-group:status-updated` arrives.
- */
-export const getProjectsGroupStatus = <ThrowOnError extends boolean = false>(
-  options: Options<GetProjectsGroupStatusData, ThrowOnError>,
-) =>
-  (options.client ?? client).get<
-    GetProjectsGroupStatusResponses,
-    GetProjectsGroupStatusErrors,
-    ThrowOnError
-  >({
-    responseType: 'json',
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/projects-groups/{id}/status',
-    ...options,
-  })
-
-/**
  * Dependency constellation of this group’s members: each member project and the package edges among them. A member with no checkout is still listed and contributes no edges. Nothing is rebuilt to answer this.
  */
 export const getProjectsGroupConstellation = <ThrowOnError extends boolean = false>(
@@ -2561,7 +2544,7 @@ export const setGroupMcpServerClient = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * Start signing in to the server as a sign-in session: the answer is the session to show, a prompt whose `url` (the server’s sign-in page) the client opens in the person’s own default browser. The page comes back to this backend’s own callback, `http://localhost:<PORT>/api/v1/mcp-servers/oauth/callback`, or to the return address of the server’s hand-registered client; when the browser cannot reach that address, the person pastes the address they landed on (`answerSignInSession`) or a page served there hands it over (`handOverSignInReturn`). A server with a hand-registered client signs in with it and registers none. The session finishes once the credential is kept there, and `mcpServers:updated` arrives with `action: "signed-in"`; it closes when the person declined or it failed. When the server turned the sign-in down (an unknown client or a wrong secret among others), `mcpServers:updated` arrives with `action: "sign-in-failed"` and the server’s row says why in `signInFailure`. Asking again while the server’s sign-in is open answers the open one. 422 when the server cannot start a sign-in, 502 when the sign-in could not be opened.
+ * Start signing in to the server as a sign-in session: the answer is the session to show, a prompt whose `url` (the server’s sign-in page) the client opens in the person’s own default browser. The page comes back to this backend’s own callback, `http://localhost:<PORT>/api/v1/mcp-servers/oauth/callback`, or to the return address of the server’s hand-registered client; when the browser cannot reach that address, the person pastes the address they ended up on (`answerSignInSession`) or a page served there hands it over (`handOverSignInReturn`). A server with a hand-registered client signs in with it and registers none. The session finishes once the credential is kept there, and `mcpServers:updated` arrives with `action: "signed-in"`; it closes when the person declined or it failed. When the server turned the sign-in down (an unknown client or a wrong secret among others), `mcpServers:updated` arrives with `action: "sign-in-failed"` and the server’s row says why in `signInFailure`. Asking again while the server’s sign-in is open answers the open one. 422 when the server cannot start a sign-in, 502 when the sign-in could not be opened.
  */
 export const startGroupMcpServerSignIn = <ThrowOnError extends boolean = false>(
   options: Options<StartGroupMcpServerSignInData, ThrowOnError>,
@@ -2737,7 +2720,7 @@ export const setProjectMcpServerClient = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * Start signing in to the server as a sign-in session: the answer is the session to show, a prompt whose `url` (the server’s sign-in page) the client opens in the person’s own default browser. The page comes back to this backend’s own callback, `http://localhost:<PORT>/api/v1/mcp-servers/oauth/callback`, or to the return address of the server’s hand-registered client; when the browser cannot reach that address, the person pastes the address they landed on (`answerSignInSession`) or a page served there hands it over (`handOverSignInReturn`). A server with a hand-registered client signs in with it and registers none. The session finishes once the credential is kept there, and `mcpServers:updated` arrives with `action: "signed-in"`; it closes when the person declined or it failed. When the server turned the sign-in down (an unknown client or a wrong secret among others), `mcpServers:updated` arrives with `action: "sign-in-failed"` and the server’s row says why in `signInFailure`. Asking again while the server’s sign-in is open answers the open one. 422 when the server cannot start a sign-in, 502 when the sign-in could not be opened.
+ * Start signing in to the server as a sign-in session: the answer is the session to show, a prompt whose `url` (the server’s sign-in page) the client opens in the person’s own default browser. The page comes back to this backend’s own callback, `http://localhost:<PORT>/api/v1/mcp-servers/oauth/callback`, or to the return address of the server’s hand-registered client; when the browser cannot reach that address, the person pastes the address they ended up on (`answerSignInSession`) or a page served there hands it over (`handOverSignInReturn`). A server with a hand-registered client signs in with it and registers none. The session finishes once the credential is kept there, and `mcpServers:updated` arrives with `action: "signed-in"`; it closes when the person declined or it failed. When the server turned the sign-in down (an unknown client or a wrong secret among others), `mcpServers:updated` arrives with `action: "sign-in-failed"` and the server’s row says why in `signInFailure`. Asking again while the server’s sign-in is open answers the open one. 422 when the server cannot start a sign-in, 502 when the sign-in could not be opened.
  */
 export const startProjectMcpServerSignIn = <ThrowOnError extends boolean = false>(
   options: Options<StartProjectMcpServerSignInData, ThrowOnError>,
@@ -3527,6 +3510,42 @@ export const bringInProcessRunPushedCommits = <ThrowOnError extends boolean = fa
     },
   })
 
+export const attachProcessRunPullRequest = <ThrowOnError extends boolean = false>(
+  options: Options<AttachProcessRunPullRequestData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    AttachProcessRunPullRequestResponses,
+    AttachProcessRunPullRequestErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-runs/{runId}/publication/attach',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+export const resolveProcessRunBase = <ThrowOnError extends boolean = false>(
+  options: Options<ResolveProcessRunBaseData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    ResolveProcessRunBaseResponses,
+    ResolveProcessRunBaseErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-runs/{runId}/sign-off/resolve-base',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
 export const sendProcessRunBackForChanges = <ThrowOnError extends boolean = false>(
   options: Options<SendProcessRunBackForChangesData, ThrowOnError>,
 ) =>
@@ -3587,6 +3606,20 @@ export const setProcessRunManager = <ThrowOnError extends boolean = false>(
     },
   })
 
+export const dismissProcessRunPlanApproved = <ThrowOnError extends boolean = false>(
+  options: Options<DismissProcessRunPlanApprovedData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    DismissProcessRunPlanApprovedResponses,
+    DismissProcessRunPlanApprovedErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-runs/{runId}/plan-approved/dismiss',
+    ...options,
+  })
+
 export const attachProcessRunGroupStory = <ThrowOnError extends boolean = false>(
   options: Options<AttachProcessRunGroupStoryData, ThrowOnError>,
 ) =>
@@ -3603,20 +3636,6 @@ export const attachProcessRunGroupStory = <ThrowOnError extends boolean = false>
       'Content-Type': 'application/json',
       ...options.headers,
     },
-  })
-
-export const dismissProcessRunPlanApproved = <ThrowOnError extends boolean = false>(
-  options: Options<DismissProcessRunPlanApprovedData, ThrowOnError>,
-) =>
-  (options.client ?? client).post<
-    DismissProcessRunPlanApprovedResponses,
-    DismissProcessRunPlanApprovedErrors,
-    ThrowOnError
-  >({
-    responseType: 'json',
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/process-runs/{runId}/plan-approved/dismiss',
-    ...options,
   })
 
 export const setProcessRunTurnLimit = <ThrowOnError extends boolean = false>(
@@ -4080,20 +4099,6 @@ export const getProcessGroupRun = <ThrowOnError extends boolean = false>(
     ...options,
   })
 
-export const dismissProcessGroupRunPlanApproved = <ThrowOnError extends boolean = false>(
-  options: Options<DismissProcessGroupRunPlanApprovedData, ThrowOnError>,
-) =>
-  (options.client ?? client).post<
-    DismissProcessGroupRunPlanApprovedResponses,
-    DismissProcessGroupRunPlanApprovedErrors,
-    ThrowOnError
-  >({
-    responseType: 'json',
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/process-group-runs/{groupRunId}/plan-approved/dismiss',
-    ...options,
-  })
-
 export const openProcessGroupRunChat = <ThrowOnError extends boolean = false>(
   options: Options<OpenProcessGroupRunChatData, ThrowOnError>,
 ) =>
@@ -4105,6 +4110,20 @@ export const openProcessGroupRunChat = <ThrowOnError extends boolean = false>(
     responseType: 'json',
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/process-group-runs/{groupRunId}/chat',
+    ...options,
+  })
+
+export const dismissProcessGroupRunPlanApproved = <ThrowOnError extends boolean = false>(
+  options: Options<DismissProcessGroupRunPlanApprovedData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    DismissProcessGroupRunPlanApprovedResponses,
+    DismissProcessGroupRunPlanApprovedErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-group-runs/{groupRunId}/plan-approved/dismiss',
     ...options,
   })
 
@@ -4417,6 +4436,42 @@ export const markProcessGroupLegLanded = <ThrowOnError extends boolean = false>(
     responseType: 'json',
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/process-group-runs/{groupRunId}/legs/{legId}/landed',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+export const attachProcessGroupLegPullRequest = <ThrowOnError extends boolean = false>(
+  options: Options<AttachProcessGroupLegPullRequestData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    AttachProcessGroupLegPullRequestResponses,
+    AttachProcessGroupLegPullRequestErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-group-runs/{groupRunId}/legs/{legId}/publication/attach',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+export const resolveProcessGroupLegBase = <ThrowOnError extends boolean = false>(
+  options: Options<ResolveProcessGroupLegBaseData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    ResolveProcessGroupLegBaseResponses,
+    ResolveProcessGroupLegBaseErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-group-runs/{groupRunId}/legs/{legId}/resolve-base',
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -6009,7 +6064,7 @@ export const readProviderOAuthSetup = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * Start signing in to a provider as a sign-in session: the answer is the `signInId` and the session to show, a prompt whose `url` (the provider’s sign-in page) the client opens in the person’s own default browser. The page comes back to this backend’s own callback, `http://localhost:<PORT>/api/v1/provider-connections/oauth/callback`, or to the address registered with the provider; the session finishes once the connection is kept there and closes when the person declined or it failed. When the browser cannot reach that address, the person pastes the address they landed on (`answerSignInSession`) or a page served there hands it over (`handOverSignInReturn`). and `providerConnections:signIn` says how it ended. Asking again while a sign-in to the same provider is open opens nothing more and answers the open one. `github`, `jira` and `slack`; Slack takes the person’s own app’s `clientId` and signs in with PKCE, no secret. 400 when it cannot start, 502 when the page could not be opened.
+ * Start signing in to a provider as a sign-in session: the answer is the `signInId` and the session to show, a prompt whose `url` (the provider’s sign-in page) the client opens in the person’s own default browser. The page comes back to this backend’s own callback, `http://localhost:<PORT>/api/v1/provider-connections/oauth/callback`, or to the address registered with the provider; the session finishes once the connection is kept there and closes when the person declined or it failed. When the browser cannot reach that address, the person pastes the address they ended up on (`answerSignInSession`) or a page served there hands it over (`handOverSignInReturn`); `providerConnections:signIn` says how it ended. Asking again while a sign-in to the same provider is open opens nothing more and answers the open one. `github`, `jira` and `slack`; Slack takes the person’s own app’s `clientId` and signs in with PKCE, no secret. 400 when it cannot start, 502 when the sign-in could not be opened.
  */
 export const startProviderOAuth = <ThrowOnError extends boolean = false>(
   options: Options<StartProviderOAuthData, ThrowOnError>,
@@ -10013,7 +10068,7 @@ export const requestCliRunReview = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * Sign a CLI agent in, as a sign-in session: the answer is the session, whose prompt the app shows. Its `url` is the CLI’s sign-in page, which the client opens in the person’s own default browser; Claude Code then asks for the code its page shows, Codex shows its device code to type there, and a CLI whose page returns only to a callback on this machine asks for the address the browser landed on, which this backend opens on its own machine so the CLI’s listener gets it. Answered and closed through the `sign-in-sessions` routes. Once the login is saved `cli:auth-status-changed` tells it, the sign-in card named by `captureId` is answered, and the session ends (`signInSessions:changed`). Asking again while it is open opens nothing more and answers the open session. 409 when the card named does not ask for this sign-in, 502 when the sign-in could not be opened, 503 at once when Docker is not reachable (every CLI login runs in the sandbox container).
+ * Sign a CLI agent in, as a sign-in session: the answer is the session, whose prompt the app shows. Its `url` is the CLI’s sign-in page, which the client opens in the person’s own default browser; Claude Code then asks for the code its page shows, Codex shows its device code to type there, and a CLI whose page returns only to a callback on this machine asks for the address the browser ended up on, which this backend opens on its own machine so the CLI’s listener gets it. Answered and closed through the `sign-in-sessions` routes. Once the login is saved `cli:auth-status-changed` tells it, the sign-in card named by `captureId` is answered, and the session ends (`signInSessions:changed`). Asking again while it is open opens nothing more and answers the open session. 409 when the card named does not ask for this sign-in, 502 when the sign-in could not be opened, 503 at once when Docker is not reachable (every CLI login runs in the sandbox container).
  */
 export const startCliAuthLogin = <ThrowOnError extends boolean = false>(
   options: Options<StartCliAuthLoginData, ThrowOnError>,
@@ -10496,19 +10551,6 @@ export const getDeploymentCheckout = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * Each member project's entries in a folder (its top when none is named).
- */
-export const listGroupFiles = <ThrowOnError extends boolean = false>(
-  options: Options<ListGroupFilesData, ThrowOnError>,
-) =>
-  (options.client ?? client).get<ListGroupFilesResponses, ListGroupFilesErrors, ThrowOnError>({
-    responseType: 'json',
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/groups/{groupId}/files',
-    ...options,
-  })
-
-/**
  * Search every member project's files, stories, features and notes, as its own Search tab does.
  */
 export const searchGroupFiles = <ThrowOnError extends boolean = false>(
@@ -10523,38 +10565,6 @@ export const searchGroupFiles = <ThrowOnError extends boolean = false>(
       'Content-Type': 'application/json',
       ...options.headers,
     },
-  })
-
-/**
- * Each member project's git status and the branch it is on.
- */
-export const getGroupGitStatus = <ThrowOnError extends boolean = false>(
-  options: Options<GetGroupGitStatusData, ThrowOnError>,
-) =>
-  (options.client ?? client).get<GetGroupGitStatusResponses, GetGroupGitStatusErrors, ThrowOnError>(
-    {
-      responseType: 'json',
-      security: [{ scheme: 'bearer', type: 'http' }],
-      url: '/api/v1/groups/{groupId}/git/status',
-      ...options,
-    },
-  )
-
-/**
- * Each member project's stored overview, as its own Knowledge tab shows it.
- */
-export const getGroupKnowledgeOverview = <ThrowOnError extends boolean = false>(
-  options: Options<GetGroupKnowledgeOverviewData, ThrowOnError>,
-) =>
-  (options.client ?? client).get<
-    GetGroupKnowledgeOverviewResponses,
-    GetGroupKnowledgeOverviewErrors,
-    ThrowOnError
-  >({
-    responseType: 'json',
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/groups/{groupId}/knowledge/overview',
-    ...options,
   })
 
 export const listGroupStories = <ThrowOnError extends boolean = false>(
@@ -11295,7 +11305,7 @@ export const resizeSignInSession = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * Give a sign-in session the value its prompt asks for: a code the outside service showed, or the whole address the person’s browser landed on when it did not come back to Overseer by itself (only its code and state are used, and only for this sign-in). It goes to whatever opened the session and is kept nowhere. 404 for a session that is not open, 409 when it asks for nothing or does not take the value.
+ * Give a sign-in session the value its prompt asks for: a code the outside service showed, or the whole address the person’s browser ended up on when it did not come back to Overseer by itself (only its code and state are used, and only for this sign-in). It goes to whatever opened the session and is kept nowhere. 404 for a session that is not open, 409 when it asks for nothing or does not take the value.
  */
 export const answerSignInSession = <ThrowOnError extends boolean = false>(
   options: Options<AnswerSignInSessionData, ThrowOnError>,

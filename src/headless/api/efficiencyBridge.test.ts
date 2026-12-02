@@ -125,6 +125,9 @@ describe('efficiencyQueryOf', () => {
     expect(efficiencyQueryOf({ limit: 0 })).toEqual({})
     expect(efficiencyQueryOf({ kind: 'uncached-input' })).toEqual({ kind: 'uncached-input' })
     expect(efficiencyQueryOf({ kind: 'job-overran' })).toEqual({ kind: 'job-overran' })
+    expect(efficiencyQueryOf({ kind: 'provider-cache-miss' })).toEqual({
+      kind: 'provider-cache-miss',
+    })
     expect(efficiencyQueryOf(null)).toEqual({})
     expect(efficiencyQueryOf('x')).toEqual({})
   })

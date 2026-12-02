@@ -42,6 +42,7 @@ export const EFFICIENCY_TURNS_MESSAGE = 'efficiency.turns'
 export const EFFICIENCY_FINDING_KINDS = [
   'idle-cache-miss',
   'history-rewrite',
+  'provider-cache-miss',
   'uncached-input',
   'cold-start',
   'resume-rewrite',

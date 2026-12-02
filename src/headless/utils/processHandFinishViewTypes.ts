@@ -15,6 +15,6 @@ export interface ProcessHandFinishView {
   targets: ProcessHandFinishTarget[]
   /** The commit the form starts from: the work branch's tip, when the run view read it. */
   commit: string
-  /** The step the form starts on: the sign-off when listed, else the last. */
+  /** The step the form starts on: the nearest one listed. */
   toStepId: string
 }

@@ -11001,6 +11001,12 @@ export type SlackDownloadedFile = {
   contentType?: string
 }
 
+export type SlackUploadFile = {
+  name: string
+  bytes: unknown
+  contentType?: string
+}
+
 export type SlackPostedMessage = {
   channel: string
   ts: string
@@ -12709,6 +12715,7 @@ export type RunDiagnostics = {
 export type EfficiencyFindingKind =
   | 'idle-cache-miss'
   | 'history-rewrite'
+  | 'provider-cache-miss'
   | 'uncached-input'
   | 'cold-start'
   | 'resume-rewrite'
@@ -12925,6 +12932,7 @@ export type EfficiencyFinding = {
   tagOf?:
     | 'idle-cache-miss'
     | 'history-rewrite'
+    | 'provider-cache-miss'
     | 'uncached-input'
     | 'cold-start'
     | 'resume-rewrite'
@@ -12981,6 +12989,7 @@ export type EfficiencyQuery = {
   kind?:
     | 'idle-cache-miss'
     | 'history-rewrite'
+    | 'provider-cache-miss'
     | 'uncached-input'
     | 'cold-start'
     | 'resume-rewrite'
@@ -18428,6 +18437,7 @@ export type ProcessRunPublication = {
   localBranch: string
   sha: string
   onto: string
+  adopted?: true
   broughtInSha?: string
   pullRequest?: {
     url: string
@@ -18436,6 +18446,55 @@ export type ProcessRunPublication = {
   }
   status: ProcessRunPublicationStatus
   at: number
+}
+
+export type ProcessGroupLegBranch = {
+  legId: string
+  projectId: string
+  runId: string
+  branch: string
+  baseRef: string
+  tip?: string
+  change?: string
+  heldAt: number
+}
+
+export type ProcessGroupContractTarget = {
+  ref: string
+  sha: string
+}
+
+export type ProcessGroupContractMissing = {
+  count: number
+  commits: Array<{
+    sha: string
+    subject: string
+  }>
+}
+
+export type ProcessGroupContractRefresh = {
+  key: string
+  provider: ProcessGroupLegBranch & {
+    tip: string
+  }
+  target: ProcessGroupContractTarget
+  missing: ProcessGroupContractMissing
+}
+
+export type ProcessGroupContractRefreshRecord = {
+  refresh: ProcessGroupContractRefresh
+  by: 'person' | 'policy'
+  at: number
+  acknowledgedAt?: number
+  error?: string
+}
+
+export type ProcessRunContractRefresh = {
+  authorization: ProcessGroupContractRefreshRecord
+  checkStepId: string
+  mergedSha?: string
+  generatedSha?: string
+  checkedSha?: string
 }
 
 export type ProcessRunAlreadyMet = {
@@ -19596,6 +19655,7 @@ export type ProcessResumeOptions = {
   }
   recovery?: string
   parkedAt?: number
+  resolveBaseConflict?: true
 }
 
 export type ProcessRunRevival = {
@@ -19910,6 +19970,31 @@ export type ProjectCheckNotCausedReport = {
   cause: ProjectCheckNotCausedCause
   evidence: string
   reportedAt: number
+}
+
+export type ProcessContractRef = {
+  ref: string
+  sha: string
+}
+
+export type ProcessContractPin = {
+  ref: string
+  sha: string
+  projectId: string
+}
+
+export type ProcessContractMismatch = {
+  key: string
+  consumer: ProcessContractPin
+  consumerHead: ProcessContractPin
+  provider: ProcessContractPin
+  generator: string
+  missingSymbols: Array<string>
+  alternate?: {
+    ref: string
+    sha: string
+  }
+  searchedRefs: Array<ProcessContractRef>
 }
 
 export type ProcessBaseUpdate = {
@@ -20287,6 +20372,19 @@ export type ProcessLedgerEntry = {
     headline: string
     tests?: Array<string>
     failedAgainAlone?: Array<string>
+  }
+  contractMismatch?: {
+    key: string
+    consumer: ProcessContractPin
+    consumerHead: ProcessContractPin
+    provider: ProcessContractPin
+    generator: string
+    missingSymbols: Array<string>
+    alternate?: {
+      ref: string
+      sha: string
+    }
+    searchedRefs: Array<ProcessContractRef>
   }
   baseUpdate?: {
     baseRef: string
@@ -21082,6 +21180,7 @@ export type ProcessRun = {
     localBranch: string
     sha: string
     onto: string
+    adopted?: true
     broughtInSha?: string
     pullRequest?: {
       url: string
@@ -21090,6 +21189,13 @@ export type ProcessRun = {
     }
     status: ProcessRunPublicationStatus
     at: number
+  }
+  contractRefresh?: {
+    authorization: ProcessGroupContractRefreshRecord
+    checkStepId: string
+    mergedSha?: string
+    generatedSha?: string
+    checkedSha?: string
   }
   alreadyMet?: {
     baseRef: string
@@ -21218,6 +21324,7 @@ export type ProcessRun = {
         chatContextId?: string
       }
   )
+  planApprovedDismissedAt?: number
   ledger: Array<ProcessLedgerEntry>
   park?: {
     reason: ProcessParkReason
@@ -21335,10 +21442,6 @@ export type ProcessRun = {
       at: number
     }
   }
-  /**
-   * When a person dismissed the line saying the plan that started this run was approved (epoch ms): it stays dismissed everywhere.
-   */
-  planApprovedDismissedAt?: number
   startedAt: number
   updatedAt: number
   endedAt?: number
@@ -24367,10 +24470,63 @@ export type ProjectGeneratorInputSource = {
   label?: string
 }
 
+export type ProjectGeneratorSupplyingBranch = {
+  projectId: string
+  branch: string
+  baseRef?: string
+  tip?: string
+}
+
+export type ProjectGeneratorSourceChoice =
+  | {
+      projectId: string
+      from: 'leg'
+      branch: string
+      ref: string
+      baseRef?: string
+    }
+  | {
+      projectId: string
+      from: 'base'
+      branch: string
+      ref: string
+    }
+
+export type ProjectGeneratorSourceFacts = {
+  builtOn?: Array<ProjectGeneratorSupplyingBranch>
+  baseBranches: {
+    [key: string]: string | unknown
+  }
+}
+
+export type ProjectGeneratorSourceProject = {
+  repoPath: string
+  baseBranch?: string
+}
+
+export type ResolveProjectGeneratorSourcesInput = {
+  generators: Array<ProjectGeneratorSetting>
+  builtOn?: Array<ProjectGeneratorSupplyingBranch>
+  projects: {
+    [key: string]: ProjectGeneratorSourceProject | unknown
+  }
+}
+
+export type ProjectGeneratorInputProvenance = {
+  projectId: string
+  path: string
+  inputPath: string
+  source: string
+  commit: string
+}
+
 export type ProjectGeneratorsRunSetting = {
   generators: Array<ProjectGeneratorSetting>
   sources: {
     [key: string]: ProjectGeneratorInputSource
+  }
+  unresolved?: {
+    [key: string]: string
   }
 }
 
@@ -24392,10 +24548,12 @@ export type ProjectGeneratorRun =
       passed: boolean
       summary: string
       changes: Array<ProjectGeneratorOutputChange>
+      inputs?: Array<ProjectGeneratorInputProvenance>
     }
   | {
       ran: false
       reason: string
+      inputs?: Array<ProjectGeneratorInputProvenance>
     }
 
 export type ProjectGeneratorRegenerationStatus = 'regenerated' | 'unchanged' | 'failed' | 'not-run'
@@ -24405,6 +24563,7 @@ export type ProjectGeneratorRegeneration = {
   status: ProjectGeneratorRegenerationStatus
   summary: string
   changes: Array<ProjectGeneratorOutputChange>
+  inputs?: Array<ProjectGeneratorInputProvenance>
 }
 
 export type ProjectGeneratorsRegenerationResult = {
@@ -24431,6 +24590,9 @@ export type RunProjectGeneratorInput = {
   generator: ProjectGeneratorSetting
   sources: {
     [key: string]: ProjectGeneratorInputSource
+  }
+  unresolved?: {
+    [key: string]: string
   }
   leaveOutIgnored?: boolean
   writeBackTo?: string
@@ -27954,6 +28116,7 @@ export type SignInSessionStatus = 'open' | 'finished' | 'closed' | 'timed-out' |
 export type SignInPromptInput = {
   label: string
   secret?: boolean
+  fallback?: boolean
 }
 
 export type SignInSurface =
@@ -27968,6 +28131,7 @@ export type SignInSurface =
       input?: {
         label: string
         secret?: boolean
+        fallback?: boolean
       }
       alternative?: string
     }
@@ -32628,6 +32792,7 @@ export type SignInPrompt = {
   input?: {
     label: string
     secret?: boolean
+    fallback?: boolean
   }
   alternative?: string
 }
@@ -33649,6 +33814,12 @@ export type StoryPlanView = {
 }
 
 export type StoryPlanStart = 'plan' | 'implement'
+
+export type StoryPlanApproval = {
+  at: number
+  decidedBy?: 'person' | 'agent' | 'manager'
+  decidedVia?: ProcessPersonDecisionVia | 'tool' | 'manager'
+}
 
 export type StoryPlanReading = {
   draft: StoryPlanDraft
@@ -36985,6 +37156,33 @@ export type CloseRun = {
   groupRunId?: string
 }
 
+export type ProcessContractCheckRun = {
+  passed: boolean
+  output: string
+}
+
+export type ProcessContractProbe = {
+  generator: ProjectGeneratorRun
+  check?: {
+    passed: boolean
+    output: string
+  }
+}
+
+export type ConfirmProcessContractMismatchInput = {
+  consumerHead: ProcessContractPin
+  provider: ProcessContractPin
+  generator: {
+    name: string
+    inputs: Array<ProjectGeneratorInput>
+    outputs: Array<string>
+  }
+  aliases?: {
+    [key: string]: string
+  }
+  previous?: Array<ProcessContractMismatch>
+}
+
 export type ProcessDeveloperChecksReuse = {
   entryId: string
   checks: Array<VerificationCheckResult>
@@ -37223,6 +37421,7 @@ export type ProcessGroupLegLandingSource =
   | 'story-run'
   | 'agent-run'
   | 'history'
+  | 'pull-request'
 
 export type ProcessGroupLegLanding = {
   commit: string
@@ -37230,18 +37429,9 @@ export type ProcessGroupLegLanding = {
   subject?: string
   runId?: string
   source: ProcessGroupLegLandingSource
+  pullRequestUrl?: string
   note?: string
   at: number
-}
-
-export type ProcessGroupLegBranch = {
-  legId: string
-  projectId: string
-  runId: string
-  branch: string
-  baseRef: string
-  tip?: string
-  heldAt: number
 }
 
 export type ProcessGroupLegLeftOut = {
@@ -37279,6 +37469,7 @@ export type ProcessGroupLeg = {
     subject?: string
     runId?: string
     source: ProcessGroupLegLandingSource
+    pullRequestUrl?: string
     note?: string
     at: number
   }
@@ -37289,6 +37480,7 @@ export type ProcessGroupLeg = {
     branch: string
     baseRef: string
     tip?: string
+    change?: string
     heldAt: number
   }
   builtOn?: Array<ProcessGroupLegBranch>
@@ -37377,7 +37569,91 @@ export type ProcessGroupSignOffRecord = {
   }
 }
 
+export type ProcessGroupHandoffRole = 'required' | 'covered' | 'excluded'
+
+export type ProcessGroupHandoffLegInput = {
+  role: ProcessGroupHandoffRole
+  reason?: string
+}
+
+export type ProcessGroupHandoffLeg = {
+  role: 'required' | 'covered' | 'excluded'
+  reason?: string
+  pullRequest?: {
+    url: string
+    number: number
+    provider: string
+  }
+  baseRef?: string
+  coveredBy?: string
+}
+
+export type ProcessGroupHandoffDeliveryInput = {
+  outcome: 'delivered' | 'failed' | 'skipped'
+  channel?: string
+  detail?: string
+}
+
+export type ProcessGroupHandoffDelivery = {
+  outcome: 'delivered' | 'failed' | 'skipped'
+  channel?: string
+  detail?: string
+  at: number
+}
+
+export type ProcessGroupPullRequestState = 'open' | 'approved' | 'merged' | 'closed'
+
+export type ProcessGroupHandoffObservation = {
+  state: ProcessGroupPullRequestState | 'unknown'
+  mergeCommit?: string
+  baseRef?: string
+  verified: boolean
+  at: number
+}
+
+export type ProcessGroupReviewHandoff = {
+  id: string
+  by: 'person'
+  at: number
+  note?: string
+  decision?:
+    | {
+        decidedBy: 'person'
+        decidedVia: ProcessPersonDecisionVia
+      }
+    | {
+        decidedBy: 'agent'
+        decidedVia: 'tool'
+        toolName: string
+        chatContextId: string
+      }
+    | {
+        decidedBy: 'manager'
+        decidedVia: 'manager'
+        toolName: string
+        chatContextId: string
+      }
+  legs: {
+    [key: string]: ProcessGroupHandoffLeg
+  }
+  held: {
+    [key: string]: number
+  }
+  delivery?: {
+    outcome: 'delivered' | 'failed' | 'skipped'
+    channel?: string
+    detail?: string
+    at: number
+  }
+  observations: {
+    [key: string]: ProcessGroupHandoffObservation
+  }
+  status: 'awaiting-review' | 'complete'
+  completedAt?: number
+}
+
 export type ProcessGroupParkReason =
+  | 'contract-not-ready'
   | 'prerequisite-build-failed'
   | 'leg-failed'
   | 'leg-start-failed'
@@ -37385,6 +37661,36 @@ export type ProcessGroupParkReason =
   | 'publish'
   | 'sign-off'
   | 'sign-off-failed'
+  | 'awaiting-review'
+
+export type ProcessGroupContractBlock = {
+  consumerId: string
+  sourceProjectId?: string
+  providerLegIds?: Array<string>
+  provider?: {
+    legId: string
+    projectId: string
+    runId: string
+    branch: string
+    baseRef: string
+    tip?: string
+    change?: string
+    heldAt: number
+  }
+  target?: {
+    ref?: string
+    sha?: string
+  }
+  refresh?: {
+    key: string
+    provider: ProcessGroupLegBranch & {
+      tip: string
+    }
+    target: ProcessGroupContractTarget
+    missing: ProcessGroupContractMissing
+  }
+  canRequestRefresh?: boolean
+}
 
 export type ProcessGroupPark = {
   reason: ProcessGroupParkReason
@@ -37392,6 +37698,34 @@ export type ProcessGroupPark = {
   message: string
   moved?: true
   parkedAt: number
+  contract?: {
+    consumerId: string
+    sourceProjectId?: string
+    providerLegIds?: Array<string>
+    provider?: {
+      legId: string
+      projectId: string
+      runId: string
+      branch: string
+      baseRef: string
+      tip?: string
+      change?: string
+      heldAt: number
+    }
+    target?: {
+      ref?: string
+      sha?: string
+    }
+    refresh?: {
+      key: string
+      provider: ProcessGroupLegBranch & {
+        tip: string
+      }
+      target: ProcessGroupContractTarget
+      missing: ProcessGroupContractMissing
+    }
+    canRequestRefresh?: boolean
+  }
 }
 
 export type ProcessGroupRunTotals = {
@@ -37444,18 +37778,84 @@ export type ProcessGroupRun = {
       runId: string
     }>
   }
-  /**
-   * When a person dismissed the line saying its plan was approved (epoch ms): it stays dismissed everywhere.
-   */
   planApprovedDismissedAt?: number
   legs: Array<ProcessGroupLeg>
   signOffs?: Array<ProcessGroupSignOffRecord>
+  contractRefreshes?: Array<ProcessGroupContractRefreshRecord>
+  reviewHandoff?: {
+    id: string
+    by: 'person'
+    at: number
+    note?: string
+    decision?:
+      | {
+          decidedBy: 'person'
+          decidedVia: ProcessPersonDecisionVia
+        }
+      | {
+          decidedBy: 'agent'
+          decidedVia: 'tool'
+          toolName: string
+          chatContextId: string
+        }
+      | {
+          decidedBy: 'manager'
+          decidedVia: 'manager'
+          toolName: string
+          chatContextId: string
+        }
+    legs: {
+      [key: string]: ProcessGroupHandoffLeg
+    }
+    held: {
+      [key: string]: number
+    }
+    delivery?: {
+      outcome: 'delivered' | 'failed' | 'skipped'
+      channel?: string
+      detail?: string
+      at: number
+    }
+    observations: {
+      [key: string]: ProcessGroupHandoffObservation
+    }
+    status: 'awaiting-review' | 'complete'
+    completedAt?: number
+  }
   park?: {
     reason: ProcessGroupParkReason
     legId?: string
     message: string
     moved?: true
     parkedAt: number
+    contract?: {
+      consumerId: string
+      sourceProjectId?: string
+      providerLegIds?: Array<string>
+      provider?: {
+        legId: string
+        projectId: string
+        runId: string
+        branch: string
+        baseRef: string
+        tip?: string
+        change?: string
+        heldAt: number
+      }
+      target?: {
+        ref?: string
+        sha?: string
+      }
+      refresh?: {
+        key: string
+        provider: ProcessGroupLegBranch & {
+          tip: string
+        }
+        target: ProcessGroupContractTarget
+        missing: ProcessGroupContractMissing
+      }
+      canRequestRefresh?: boolean
+    }
   }
   parkedMs?: number
   startedAt: number
@@ -37490,6 +37890,10 @@ export type ProcessGroupRun = {
 
 export type GroupLegs = {
   legs: Array<ProcessGroupLeg>
+}
+
+export type LegRoles = {
+  [key: string]: ProcessGroupHandoffLegInput | unknown
 }
 
 export type ProcessHandFinishInput = {
@@ -38549,10 +38953,6 @@ export type ClosureRun = {
     features?: Array<ProcessSubject>
     inputs?: Array<ProcessInput>
   }
-  /**
-   * When a person dismissed the line saying the plan that started this run was approved (epoch ms): it stays dismissed everywhere.
-   */
-  planApprovedDismissedAt?: number
   ledger: Array<ProcessLedgerEntry>
   integration?: {
     mode: ProcessIntegrationMode
@@ -38777,6 +39177,292 @@ export type SendToDeveloperRun = {
     [key: string]: number
   }
   ledger?: Array<ProcessLedgerEntry>
+}
+
+export type ProcessPublicationAdoption = {
+  remoteBranch: string
+  localBranch: string
+  sha: string
+  onto: string
+} & {
+  pullRequest: ProcessRunPullRequest
+}
+
+export type ProcessBaseStandingState = 'clean' | 'behind' | 'conflicts' | 'unknown'
+
+export type ProcessBaseStanding = {
+  state: ProcessBaseStandingState
+  baseRef: string
+  baseSha?: string
+  headSha?: string
+  behindBy?: number
+  files?: Array<string>
+  readAt: number
+}
+
+export type ProcessBaseStandingView = {
+  state: ProcessBaseStandingState
+  badge: string
+  text: string
+  approveWarning?: string
+  resolve?: {
+    label: string
+    detail: string
+  }
+}
+
+export type ProcessSignOffBaseResolveAnswer = {
+  choice: 'update-base' | 'resolve-base-conflict'
+  options: {
+    resolveBaseConflict?: true
+  }
+}
+
+export type ProcessGroupLegBaseResolveInput = {
+  note?: string
+  decision?:
+    | {
+        decidedBy: 'person'
+        decidedVia: ProcessPersonDecisionVia
+      }
+    | {
+        decidedBy: 'agent'
+        decidedVia: 'tool'
+        toolName: string
+        chatContextId: string
+      }
+    | {
+        decidedBy: 'manager'
+        decidedVia: 'manager'
+        toolName: string
+        chatContextId: string
+      }
+}
+
+export type HeldRun = {
+  status: 'pending' | 'running' | 'parked' | 'succeeded' | 'failed' | 'cancelled'
+  park?: {
+    reason: ProcessParkReason
+    stepId?: string
+    loopId?: string
+    message: string
+    parkedAt: number
+    pending?: {
+      cursor: ProcessRunCursor
+      viaLoopId?: string
+      continuesEntryId?: string
+      retryMode?: 'continue' | 'fresh'
+      resumesEntryId?: string
+      rechecksEntryId?: string
+      checksScope?: 'full'
+      readinessOnly?: true
+    }
+    ask?: {
+      kind: ProcessWaitingKind
+      agent: string
+      title: string
+      detail: string
+      request?: {
+        actionId: string
+        actionKind: string
+        toolName?: string
+        host?: string
+        packageName?: string
+        ecosystem?: string
+        url?: string
+        args?: {
+          [key: string]: unknown
+        }
+      }
+      items?: Array<ProcessWaitingItem>
+      featureQuestionId?: string
+      runRef?: {
+        runId: string
+        agentRunId?: string
+        chatContextId?: string
+        runner?: 'api' | 'cli'
+      }
+      delegatedTo?: {
+        chatContextId: string
+        topicId: string
+        at: number
+      }
+      agentFailed?: true
+      preExistingBreak?: {
+        source: ProcessPreExistingBreakSource
+        checks: Array<string>
+        files: Array<string>
+        baseRef: string
+        baseSha?: string
+        headline: string
+        tests?: Array<string>
+        failedAgainAlone?: Array<string>
+      }
+      outside?: {
+        awaits: string
+        arrived?: {
+          title: string
+          detail: string
+          carryOnLabel: string
+          at: number
+        }
+      }
+    }
+    questionGrantId?: string
+    stepInFlight?: boolean
+    childRunId?: string
+    baseConflict?: {
+      baseRef: string
+      baseSha: string
+      commits: number
+      paths: Array<string>
+      workSha?: string
+      keptOneSide?: Array<ProcessKeptOneSide>
+      lostExports?: Array<CodeIntelExportedSymbol>
+      notRebuilt?: {
+        paths: Array<string>
+        reason: string
+      }
+    }
+    waitingOn?: Array<string>
+    circling?: {
+      summary: string
+      signals: Array<ProcessCirclingSignal>
+      ranOut: boolean
+      turnsUsed?: number
+      maxTurns?: number
+      changed?: boolean
+      repeatedActions?: Array<ProcessCirclingRepeat>
+      flipFlopFiles?: Array<string>
+      sameFailures?: Array<string>
+      streak: number
+      afterRaise?: true
+      afterRetry?: true
+      afterManager?: true
+      tip?: string
+      at: number
+    }
+    waitsOnQuestions?: Array<string>
+    handover?: {
+      said?: Array<string>
+      wrote?: Array<string>
+      tools?: Array<ProcessHandoverToolResult>
+      leftOpen?: Array<string>
+      running?: Array<string>
+    }
+    answerFailed?: {
+      choice: ProcessResumeChoice
+      error: string
+      message: string
+      at: number
+    }
+  }
+  plan: {
+    definitionId: string
+    definitionScope: ProcessScope
+    definitionVersion: number
+    name: string
+    steps: Array<ProcessPlanStep>
+    loops: Array<ProcessLoop>
+    frozenAt: number
+    amendments?: Array<ProcessPlanAmendment>
+    signOff?: 'automatic'
+    unreadWhenDone?: true
+    features?: Array<ProcessSubject>
+    inputs?: Array<ProcessInput>
+  }
+  workBranch?: {
+    name: string
+    baseSha: string
+    baseRef: string
+    stackedOn?: {
+      runId: string
+      branch: string
+    }
+    shadow?: boolean
+  }
+  parentRunId?: string
+  integration?: {
+    mode: ProcessIntegrationMode
+    status: 'integrating' | 'integrated' | 'already-landed' | 'failed'
+    landing?: {
+      identity?: {
+        name: string
+        email: string
+        credentialId: string
+      }
+      message?: string
+      checkMerge?: boolean
+      credentialId?: string
+      pullRequest?: {
+        title: string
+        body: string
+      }
+    }
+    sha?: string
+    pushedSha?: string
+    onto?: string
+    landedBy?: {
+      commit: string
+      subject?: string
+      settledBy?:
+        | {
+            decidedBy: 'person'
+            decidedVia: ProcessPersonDecisionVia
+          }
+        | {
+            decidedBy: 'agent'
+            decidedVia: 'tool'
+            toolName: string
+            chatContextId: string
+          }
+        | {
+            decidedBy: 'manager'
+            decidedVia: 'manager'
+            toolName: string
+            chatContextId: string
+          }
+      byRunId?: string
+      pullRequestUrl?: string
+      named?: true
+    }
+    pullRequestUrl?: string
+    compareUrl?: string
+    branch?: string
+    error?: string
+    conflict?: {
+      baseRef: string
+      baseSha: string
+      commits: number
+      paths: Array<string>
+      workSha?: string
+      keptOneSide?: Array<ProcessKeptOneSide>
+      lostExports?: Array<CodeIntelExportedSymbol>
+      notRebuilt?: {
+        paths: Array<string>
+        reason: string
+      }
+    }
+    moved?: true
+    broughtInSha?: string
+    checks?: {
+      status: MergeChecksStatus
+      summary: string
+      sha?: string
+      checks: Array<VerificationCheckResult>
+    }
+    regenerated?: Array<string>
+    broughtInRunIds?: Array<string>
+    keptWork?: Array<string>
+    checkoutMove?: {
+      kind: GitBranchMoveFailureKind
+      branch: string
+      worktreePath?: string
+      paths: Array<string>
+      blocking?: Array<GitBranchMoveBlockingPath>
+    }
+    at: number
+  }
 }
 
 export type WhenStep = {
@@ -39552,6 +40238,7 @@ export type ProcessRunChatState = {
       localBranch: string
       sha: string
       onto: string
+      adopted?: true
       broughtInSha?: string
       pullRequest?: {
         url: string
@@ -39560,6 +40247,13 @@ export type ProcessRunChatState = {
       }
       status: ProcessRunPublicationStatus
       at: number
+    }
+    contractRefresh?: {
+      authorization: ProcessGroupContractRefreshRecord
+      checkStepId: string
+      mergedSha?: string
+      generatedSha?: string
+      checkedSha?: string
     }
     alreadyMet?: {
       baseRef: string
@@ -39688,6 +40382,7 @@ export type ProcessRunChatState = {
           chatContextId?: string
         }
     )
+    planApprovedDismissedAt?: number
     ledger: Array<ProcessLedgerEntry>
     park?: {
       reason: ProcessParkReason
@@ -39805,10 +40500,6 @@ export type ProcessRunChatState = {
         at: number
       }
     }
-    /**
-     * When a person dismissed the line saying the plan that started this run was approved (epoch ms): it stays dismissed everywhere.
-     */
-    planApprovedDismissedAt?: number
     startedAt: number
     updatedAt: number
     endedAt?: number
@@ -40844,6 +41535,7 @@ export type ProcessRunSummary = {
     localBranch: string
     sha: string
     onto: string
+    adopted?: true
     broughtInSha?: string
     pullRequest?: {
       url: string
@@ -40852,6 +41544,13 @@ export type ProcessRunSummary = {
     }
     status: ProcessRunPublicationStatus
     at: number
+  }
+  contractRefresh?: {
+    authorization: ProcessGroupContractRefreshRecord
+    checkStepId: string
+    mergedSha?: string
+    generatedSha?: string
+    checkedSha?: string
   }
   alreadyMet?: {
     baseRef: string
@@ -40978,6 +41677,7 @@ export type ProcessRunSummary = {
         chatContextId?: string
       }
   )
+  planApprovedDismissedAt?: number
   ledger: Array<ProcessLedgerEntry>
   park?: {
     reason: ProcessParkReason
@@ -41095,10 +41795,6 @@ export type ProcessRunSummary = {
       at: number
     }
   }
-  /**
-   * When a person dismissed the line saying the plan that started this run was approved (epoch ms): it stays dismissed everywhere.
-   */
-  planApprovedDismissedAt?: number
   startedAt: number
   updatedAt: number
   endedAt?: number
@@ -41432,6 +42128,19 @@ export type ProcessCursorState = {
     iteration: number
   }
   lastOutcome?: 'passed' | 'failed' | 'unchecked' | 'waiting' | 'skipped' | 'errored'
+  lastContractMismatch?: {
+    key: string
+    consumer: ProcessContractPin
+    consumerHead: ProcessContractPin
+    provider: ProcessContractPin
+    generator: string
+    missingSymbols: Array<string>
+    alternate?: {
+      ref: string
+      sha: string
+    }
+    searchedRefs: Array<ProcessContractRef>
+  }
   lastAgentStop?: 'turn-limit' | 'spend-limit' | 'interrupted' | 'stuck'
   lastSpendStop?: {
     cap: 'step' | 'run'
@@ -41597,6 +42306,7 @@ export type ProcessStepResult = {
     by: 'developer' | 'developer-verifier' | 'fixer' | 'verifier'
   }
   checks?: Array<VerificationCheckResult>
+  noProjectChecks?: true
   regenerated?: {
     files: Array<string>
     sha: string
@@ -41628,6 +42338,19 @@ export type ProcessStepResult = {
     headline: string
     tests?: Array<string>
     failedAgainAlone?: Array<string>
+  }
+  contractMismatch?: {
+    key: string
+    consumer: ProcessContractPin
+    consumerHead: ProcessContractPin
+    provider: ProcessContractPin
+    generator: string
+    missingSymbols: Array<string>
+    alternate?: {
+      ref: string
+      sha: string
+    }
+    searchedRefs: Array<ProcessContractRef>
   }
   baseUpdate?: {
     baseRef: string
@@ -42195,6 +42918,19 @@ export type ProcessStepState = {
       tests?: Array<string>
       failedAgainAlone?: Array<string>
     }
+    contractMismatch?: {
+      key: string
+      consumer: ProcessContractPin
+      consumerHead: ProcessContractPin
+      provider: ProcessContractPin
+      generator: string
+      missingSymbols: Array<string>
+      alternate?: {
+        ref: string
+        sha: string
+      }
+      searchedRefs: Array<ProcessContractRef>
+    }
     baseUpdate?: {
       baseRef: string
       baseSha: string
@@ -42395,6 +43131,42 @@ export type ProcessGroupLegMergeGate =
       waitingOn: Array<ProcessGroupLegRef>
     }
 
+export type ProcessGroupReviewHandoffInput = {
+  legs: {
+    [key: string]: ProcessGroupHandoffLegInput
+  }
+  note?: string
+  decision?:
+    | {
+        decidedBy: 'person'
+        decidedVia: ProcessPersonDecisionVia
+      }
+    | {
+        decidedBy: 'agent'
+        decidedVia: 'tool'
+        toolName: string
+        chatContextId: string
+      }
+    | {
+        decidedBy: 'manager'
+        decidedVia: 'manager'
+        toolName: string
+        chatContextId: string
+      }
+}
+
+export type ProcessGroupPullRequestRead = {
+  state: ProcessGroupPullRequestState
+  mergeCommit?: string
+}
+
+export type ProcessGroupHandoffJudgement = {
+  complete: boolean
+  merged: Array<string>
+  waiting: Array<string>
+  closed: Array<string>
+}
+
 export type ProcessGroupGoingLiveStep = {
   legId: string
   projectId: string
@@ -42461,6 +43233,7 @@ export type ProcessGroupLegLandingCheck = {
     subject?: string
     runId?: string
     source: ProcessGroupLegLandingSource
+    pullRequestUrl?: string
   }
   facts?: {
     projectId: string
@@ -42603,6 +43376,21 @@ export type ProcessGroupRebuildResult =
       error: string
     }
 
+export type ProcessGroupContractStanding =
+  | {
+      kind: 'compared'
+      target: ProcessGroupContractTarget
+      missing: ProcessGroupContractMissing
+    }
+  | {
+      kind: 'unreadable'
+      target?: {
+        ref?: string
+        sha?: string
+      }
+      reason: string
+    }
+
 export type ProcessGroupResumeChoice =
   | 'bring-in-pushed'
   | 'retry-leg'
@@ -42611,6 +43399,8 @@ export type ProcessGroupResumeChoice =
   | 'skip-rebuild'
   | 'retry-integration'
   | 'retry-sign-off'
+  | 'refresh-contract'
+  | 'recheck-contract'
   | 'abandon'
 
 export type ProcessGroupParkChoice = {
@@ -42626,6 +43416,7 @@ export type ProcessGroupResumeInput = {
   integration?: {
     [key: string]: ProcessIntegrationMode
   }
+  contractRefreshKey?: string
 }
 
 export type StartProcessGroupRunInput = {
@@ -42706,6 +43497,34 @@ export type ProcessGroupAction =
       reason: ProcessGroupParkReason
       legId?: string
       message?: string
+      contract?: {
+        consumerId: string
+        sourceProjectId?: string
+        providerLegIds?: Array<string>
+        provider?: {
+          legId: string
+          projectId: string
+          runId: string
+          branch: string
+          baseRef: string
+          tip?: string
+          change?: string
+          heldAt: number
+        }
+        target?: {
+          ref?: string
+          sha?: string
+        }
+        refresh?: {
+          key: string
+          provider: ProcessGroupLegBranch & {
+            tip: string
+          }
+          target: ProcessGroupContractTarget
+          missing: ProcessGroupContractMissing
+        }
+        canRequestRefresh?: boolean
+      }
       moved?: true
     }
   | {
@@ -45401,143 +46220,6 @@ export type CreateProjectsGroupResponses = {
 
 export type CreateProjectsGroupResponse =
   CreateProjectsGroupResponses[keyof CreateProjectsGroupResponses]
-
-export type GetProjectsGroupStatusData = {
-  body?: never
-  path: {
-    id: string
-  }
-  query?: never
-  url: '/api/v1/projects-groups/{id}/status'
-}
-
-export type GetProjectsGroupStatusErrors = {
-  /**
-   * Default Response
-   */
-  404: {
-    error: string
-    code?: string
-    requestId?: string
-    reason?: 're-authorize'
-    credentialId?: string
-  }
-}
-
-export type GetProjectsGroupStatusError =
-  GetProjectsGroupStatusErrors[keyof GetProjectsGroupStatusErrors]
-
-export type GetProjectsGroupStatusResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    groupId: string
-    /**
-     * ISO-8601 time this roll-up was read.
-     */
-    generatedAt: string
-    members: Array<{
-      projectId: string
-      runs: {
-        /**
-         * Ids of runs whose status is running.
-         */
-        running: Array<string>
-        /**
-         * Ids of runs whose status is parked.
-         */
-        parked: Array<string>
-      }
-      /**
-       * Group runs of this group that are still open (pending, running, or parked) and include this project as a leg.
-       */
-      groupRuns: Array<{
-        id: string
-        title: string
-        status: 'pending' | 'running' | 'parked'
-        /**
-         * ISO-8601 time the group run was last updated.
-         */
-        updatedAt: string
-      }>
-      storyProgress: {
-        stories: {
-          pending: number
-          in_progress: number
-          reviewable: number
-          done: number
-          blocked: number
-          deferred: number
-        }
-        features: {
-          pending: number
-          in_progress: number
-          reviewable: number
-          done: number
-          blocked: number
-          deferred: number
-        }
-      }
-      /**
-       * Checks whose last recorded run failed or errored. Nothing is run to answer this.
-       */
-      failingChecks: Array<{
-        kind: ProjectCheckKind
-        status: 'failed' | 'error'
-        summary: string
-        /**
-         * ISO-8601 time this check last ran.
-         */
-        ranAt: string
-      }>
-      git: {
-        /**
-         * False when the checkout could not be read. True when git answered.
-         */
-        available: boolean
-        /**
-         * The branch that is checked out.
-         */
-        branch?: string
-        /**
-         * Commits the branch is ahead of its upstream.
-         */
-        ahead?: number
-        /**
-         * Commits the branch is behind its upstream.
-         */
-        behind?: number
-      }
-      /**
-       * Feature requests aimed at this project that are still open.
-       */
-      openRequests: Array<{
-        id: string
-        title: string
-        status: 'pending' | 'accepted' | 'in_progress' | 'in_review' | 'blocked'
-        /**
-         * ISO-8601 time the request was last updated.
-         */
-        updatedAt: string
-      }>
-      lastActivity?: {
-        /**
-         * ISO-8601 time of the newest signal on this member.
-         */
-        at: string
-        kind: 'run' | 'group-run' | 'story' | 'check' | 'request' | 'activity'
-        /**
-         * Id of the run, group run, story, request, or activity. The check kind when kind is check.
-         */
-        id: string
-      }
-    }>
-  }
-}
-
-export type GetProjectsGroupStatusResponse =
-  GetProjectsGroupStatusResponses[keyof GetProjectsGroupStatusResponses]
 
 export type GetProjectsGroupConstellationData = {
   body?: never
@@ -49224,6 +49906,7 @@ export type GetProcessRunDeliveryResponses = {
         localBranch: string
         sha: string
         onto: string
+        adopted?: true
         broughtInSha?: string
         pullRequest?: {
           url: string
@@ -49256,6 +49939,38 @@ export type GetProcessRunDeliveryResponses = {
        * What the person should look at before publishing, each in a sentence: nothing stops the publish.
        */
       notices?: Array<string>
+      /**
+       * While it waits at its own sign-off: where its branch under review stands against its base, read off the request and kept briefly (`unknown` while first read).
+       */
+      baseStanding?: {
+        state: 'clean' | 'behind' | 'conflicts' | 'unknown'
+        baseRef: string
+        baseSha?: string
+        headSha?: string
+        behindBy?: number
+        files?: Array<string>
+        readAt: number
+      }
+      /**
+       * What the sign-off shows of `baseStanding`: a badge, a sentence, a warning beside Approve, and the resolve step when it calls for one.
+       */
+      baseStandingView?: {
+        state: 'clean' | 'behind' | 'conflicts' | 'unknown'
+        badge: string
+        text: string
+        approveWarning?: string
+        resolve?: {
+          label: string
+          detail: string
+        }
+      }
+      /**
+       * Offered while it waits at its own sign-off with no open pull request: attaching one a person opened, which approving then merges as it stands.
+       */
+      attachPullRequest?: {
+        label: string
+        detail: string
+      }
     }>
   }
 }
@@ -49359,6 +50074,7 @@ export type UpdateProcessRunDeliveryResponses = {
         localBranch: string
         sha: string
         onto: string
+        adopted?: true
         broughtInSha?: string
         pullRequest?: {
           url: string
@@ -49391,6 +50107,38 @@ export type UpdateProcessRunDeliveryResponses = {
        * What the person should look at before publishing, each in a sentence: nothing stops the publish.
        */
       notices?: Array<string>
+      /**
+       * While it waits at its own sign-off: where its branch under review stands against its base, read off the request and kept briefly (`unknown` while first read).
+       */
+      baseStanding?: {
+        state: 'clean' | 'behind' | 'conflicts' | 'unknown'
+        baseRef: string
+        baseSha?: string
+        headSha?: string
+        behindBy?: number
+        files?: Array<string>
+        readAt: number
+      }
+      /**
+       * What the sign-off shows of `baseStanding`: a badge, a sentence, a warning beside Approve, and the resolve step when it calls for one.
+       */
+      baseStandingView?: {
+        state: 'clean' | 'behind' | 'conflicts' | 'unknown'
+        badge: string
+        text: string
+        approveWarning?: string
+        resolve?: {
+          label: string
+          detail: string
+        }
+      }
+      /**
+       * Offered while it waits at its own sign-off with no open pull request: attaching one a person opened, which approving then merges as it stands.
+       */
+      attachPullRequest?: {
+        label: string
+        detail: string
+      }
     }>
   }
 }
@@ -50163,6 +50911,114 @@ export type BringInProcessRunPushedCommitsResponses = {
 export type BringInProcessRunPushedCommitsResponse =
   BringInProcessRunPushedCommitsResponses[keyof BringInProcessRunPushedCommitsResponses]
 
+export type AttachProcessRunPullRequestData = {
+  body: {
+    /**
+     * The pull request’s page, on the project’s own repository, into the work’s base.
+     */
+    pullRequestUrl: string
+    /**
+     * The app the person asked on; `web` when left out.
+     */
+    decidedVia?: 'web' | 'desktop' | 'mobile'
+  }
+  path: {
+    runId: string
+  }
+  query?: never
+  url: '/api/v1/process-runs/{runId}/publication/attach'
+}
+
+export type AttachProcessRunPullRequestErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type AttachProcessRunPullRequestError =
+  AttachProcessRunPullRequestErrors[keyof AttachProcessRunPullRequestErrors]
+
+export type AttachProcessRunPullRequestResponses = {
+  /**
+   * Default Response
+   */
+  200: ProcessRun
+}
+
+export type AttachProcessRunPullRequestResponse =
+  AttachProcessRunPullRequestResponses[keyof AttachProcessRunPullRequestResponses]
+
+export type ResolveProcessRunBaseData = {
+  body: {
+    /**
+     * What the agent should know resolving it.
+     */
+    note?: string
+    /**
+     * The app the person asked on; `web` when left out.
+     */
+    decidedVia?: 'web' | 'desktop' | 'mobile'
+  }
+  path: {
+    runId: string
+  }
+  query?: never
+  url: '/api/v1/process-runs/{runId}/sign-off/resolve-base'
+}
+
+export type ResolveProcessRunBaseErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type ResolveProcessRunBaseError =
+  ResolveProcessRunBaseErrors[keyof ResolveProcessRunBaseErrors]
+
+export type ResolveProcessRunBaseResponses = {
+  /**
+   * Default Response
+   */
+  200: ProcessRun
+}
+
+export type ResolveProcessRunBaseResponse =
+  ResolveProcessRunBaseResponses[keyof ResolveProcessRunBaseResponses]
+
 export type SendProcessRunBackForChangesData = {
   body?: never
   path: {
@@ -50363,6 +51219,41 @@ export type SetProcessRunManagerResponses = {
 export type SetProcessRunManagerResponse =
   SetProcessRunManagerResponses[keyof SetProcessRunManagerResponses]
 
+export type DismissProcessRunPlanApprovedData = {
+  body?: never
+  path: {
+    runId: string
+  }
+  query?: never
+  url: '/api/v1/process-runs/{runId}/plan-approved/dismiss'
+}
+
+export type DismissProcessRunPlanApprovedErrors = {
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type DismissProcessRunPlanApprovedError =
+  DismissProcessRunPlanApprovedErrors[keyof DismissProcessRunPlanApprovedErrors]
+
+export type DismissProcessRunPlanApprovedResponses = {
+  /**
+   * Default Response
+   */
+  200: ProcessRun
+}
+
+export type DismissProcessRunPlanApprovedResponse =
+  DismissProcessRunPlanApprovedResponses[keyof DismissProcessRunPlanApprovedResponses]
+
 export type AttachProcessRunGroupStoryData = {
   body: {
     /**
@@ -50416,39 +51307,6 @@ export type AttachProcessRunGroupStoryResponses = {
 
 export type AttachProcessRunGroupStoryResponse =
   AttachProcessRunGroupStoryResponses[keyof AttachProcessRunGroupStoryResponses]
-
-export type DismissProcessRunPlanApprovedData = {
-  body?: never
-  path: {
-    runId: string
-  }
-  query?: never
-  url: '/api/v1/process-runs/{runId}/plan-approved/dismiss'
-}
-
-export type DismissProcessRunPlanApprovedErrors = {
-  /**
-   * Default Response
-   */
-  404: {
-    error: string
-    code?: string
-    requestId?: string
-    reason?: 're-authorize'
-    credentialId?: string
-  }
-}
-
-export type DismissProcessRunPlanApprovedError = DismissProcessRunPlanApprovedErrors[keyof DismissProcessRunPlanApprovedErrors]
-
-export type DismissProcessRunPlanApprovedResponses = {
-  /**
-   * Default Response
-   */
-  200: ProcessRun
-}
-
-export type DismissProcessRunPlanApprovedResponse = DismissProcessRunPlanApprovedResponses[keyof DismissProcessRunPlanApprovedResponses]
 
 export type SetProcessRunTurnLimitData = {
   body: {
@@ -52025,39 +52883,6 @@ export type GetProcessGroupRunResponses = {
 export type GetProcessGroupRunResponse =
   GetProcessGroupRunResponses[keyof GetProcessGroupRunResponses]
 
-export type DismissProcessGroupRunPlanApprovedData = {
-  body?: never
-  path: {
-    groupRunId: string
-  }
-  query?: never
-  url: '/api/v1/process-group-runs/{groupRunId}/plan-approved/dismiss'
-}
-
-export type DismissProcessGroupRunPlanApprovedErrors = {
-  /**
-   * Default Response
-   */
-  404: {
-    error: string
-    code?: string
-    requestId?: string
-    reason?: 're-authorize'
-    credentialId?: string
-  }
-}
-
-export type DismissProcessGroupRunPlanApprovedError = DismissProcessGroupRunPlanApprovedErrors[keyof DismissProcessGroupRunPlanApprovedErrors]
-
-export type DismissProcessGroupRunPlanApprovedResponses = {
-  /**
-   * Default Response
-   */
-  200: ProcessGroupRun
-}
-
-export type DismissProcessGroupRunPlanApprovedResponse = DismissProcessGroupRunPlanApprovedResponses[keyof DismissProcessGroupRunPlanApprovedResponses]
-
 export type OpenProcessGroupRunChatData = {
   body?: never
   path: {
@@ -52118,6 +52943,41 @@ export type OpenProcessGroupRunChatResponses = {
 
 export type OpenProcessGroupRunChatResponse =
   OpenProcessGroupRunChatResponses[keyof OpenProcessGroupRunChatResponses]
+
+export type DismissProcessGroupRunPlanApprovedData = {
+  body?: never
+  path: {
+    groupRunId: string
+  }
+  query?: never
+  url: '/api/v1/process-group-runs/{groupRunId}/plan-approved/dismiss'
+}
+
+export type DismissProcessGroupRunPlanApprovedErrors = {
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type DismissProcessGroupRunPlanApprovedError =
+  DismissProcessGroupRunPlanApprovedErrors[keyof DismissProcessGroupRunPlanApprovedErrors]
+
+export type DismissProcessGroupRunPlanApprovedResponses = {
+  /**
+   * Default Response
+   */
+  200: ProcessGroupRun
+}
+
+export type DismissProcessGroupRunPlanApprovedResponse =
+  DismissProcessGroupRunPlanApprovedResponses[keyof DismissProcessGroupRunPlanApprovedResponses]
 
 export type PreviewProcessGroupRunData = {
   body: {
@@ -52606,6 +53466,10 @@ export type GetProcessGroupSignOffResponses = {
          * Its push was refused because someone else pushed to its published branch: `bringInProcessGroupPushedCommits` brings their commits in.
          */
         moved?: true
+        /**
+         * A person opened it and attached it at the sign-off: approving merges it as it stands, never squashed or force-pushed.
+         */
+        adopted?: true
       }
       ticketPost?: {
         tickets: Array<{
@@ -52668,6 +53532,38 @@ export type GetProcessGroupSignOffResponses = {
          * How the wait was settled, once it was.
          */
         settled?: 'on-base' | 'continued' | 'dropped'
+      }
+      /**
+       * While it waits at its own sign-off: where its branch under review stands against its base, read off the request and kept briefly (`unknown` while first read).
+       */
+      baseStanding?: {
+        state: 'clean' | 'behind' | 'conflicts' | 'unknown'
+        baseRef: string
+        baseSha?: string
+        headSha?: string
+        behindBy?: number
+        files?: Array<string>
+        readAt: number
+      }
+      /**
+       * What the sign-off shows of `baseStanding`: a badge, a sentence, a warning beside Approve, and the resolve step when it calls for one.
+       */
+      baseStandingView?: {
+        state: 'clean' | 'behind' | 'conflicts' | 'unknown'
+        badge: string
+        text: string
+        approveWarning?: string
+        resolve?: {
+          label: string
+          detail: string
+        }
+      }
+      /**
+       * Offered while it waits at its own sign-off with no open pull request: attaching one a person opened, which approving then merges as it stands.
+       */
+      attachPullRequest?: {
+        label: string
+        detail: string
       }
     }>
     outputs: Array<SignOffOutputView>
@@ -52851,6 +53747,10 @@ export type SignOffProcessGroupRunResponses = {
          * Its push was refused because someone else pushed to its published branch: `bringInProcessGroupPushedCommits` brings their commits in.
          */
         moved?: true
+        /**
+         * A person opened it and attached it at the sign-off: approving merges it as it stands, never squashed or force-pushed.
+         */
+        adopted?: true
       }
       ticketPost?: {
         tickets: Array<{
@@ -52913,6 +53813,38 @@ export type SignOffProcessGroupRunResponses = {
          * How the wait was settled, once it was.
          */
         settled?: 'on-base' | 'continued' | 'dropped'
+      }
+      /**
+       * While it waits at its own sign-off: where its branch under review stands against its base, read off the request and kept briefly (`unknown` while first read).
+       */
+      baseStanding?: {
+        state: 'clean' | 'behind' | 'conflicts' | 'unknown'
+        baseRef: string
+        baseSha?: string
+        headSha?: string
+        behindBy?: number
+        files?: Array<string>
+        readAt: number
+      }
+      /**
+       * What the sign-off shows of `baseStanding`: a badge, a sentence, a warning beside Approve, and the resolve step when it calls for one.
+       */
+      baseStandingView?: {
+        state: 'clean' | 'behind' | 'conflicts' | 'unknown'
+        badge: string
+        text: string
+        approveWarning?: string
+        resolve?: {
+          label: string
+          detail: string
+        }
+      }
+      /**
+       * Offered while it waits at its own sign-off with no open pull request: attaching one a person opened, which approving then merges as it stands.
+       */
+      attachPullRequest?: {
+        label: string
+        detail: string
       }
     }>
     outputs: Array<SignOffOutputView>
@@ -53024,6 +53956,7 @@ export type GetProcessGroupRunDeliveryResponses = {
         localBranch: string
         sha: string
         onto: string
+        adopted?: true
         broughtInSha?: string
         pullRequest?: {
           url: string
@@ -53056,6 +53989,38 @@ export type GetProcessGroupRunDeliveryResponses = {
        * What the person should look at before publishing, each in a sentence: nothing stops the publish.
        */
       notices?: Array<string>
+      /**
+       * While it waits at its own sign-off: where its branch under review stands against its base, read off the request and kept briefly (`unknown` while first read).
+       */
+      baseStanding?: {
+        state: 'clean' | 'behind' | 'conflicts' | 'unknown'
+        baseRef: string
+        baseSha?: string
+        headSha?: string
+        behindBy?: number
+        files?: Array<string>
+        readAt: number
+      }
+      /**
+       * What the sign-off shows of `baseStanding`: a badge, a sentence, a warning beside Approve, and the resolve step when it calls for one.
+       */
+      baseStandingView?: {
+        state: 'clean' | 'behind' | 'conflicts' | 'unknown'
+        badge: string
+        text: string
+        approveWarning?: string
+        resolve?: {
+          label: string
+          detail: string
+        }
+      }
+      /**
+       * Offered while it waits at its own sign-off with no open pull request: attaching one a person opened, which approving then merges as it stands.
+       */
+      attachPullRequest?: {
+        label: string
+        detail: string
+      }
     }>
   }
 }
@@ -53159,6 +54124,7 @@ export type UpdateProcessGroupRunDeliveryResponses = {
         localBranch: string
         sha: string
         onto: string
+        adopted?: true
         broughtInSha?: string
         pullRequest?: {
           url: string
@@ -53191,6 +54157,38 @@ export type UpdateProcessGroupRunDeliveryResponses = {
        * What the person should look at before publishing, each in a sentence: nothing stops the publish.
        */
       notices?: Array<string>
+      /**
+       * While it waits at its own sign-off: where its branch under review stands against its base, read off the request and kept briefly (`unknown` while first read).
+       */
+      baseStanding?: {
+        state: 'clean' | 'behind' | 'conflicts' | 'unknown'
+        baseRef: string
+        baseSha?: string
+        headSha?: string
+        behindBy?: number
+        files?: Array<string>
+        readAt: number
+      }
+      /**
+       * What the sign-off shows of `baseStanding`: a badge, a sentence, a warning beside Approve, and the resolve step when it calls for one.
+       */
+      baseStandingView?: {
+        state: 'clean' | 'behind' | 'conflicts' | 'unknown'
+        badge: string
+        text: string
+        approveWarning?: string
+        resolve?: {
+          label: string
+          detail: string
+        }
+      }
+      /**
+       * Offered while it waits at its own sign-off with no open pull request: attaching one a person opened, which approving then merges as it stands.
+       */
+      attachPullRequest?: {
+        label: string
+        detail: string
+      }
     }>
   }
 }
@@ -53306,6 +54304,7 @@ export type PublishProcessGroupRunResponses = {
         localBranch: string
         sha: string
         onto: string
+        adopted?: true
         broughtInSha?: string
         pullRequest?: {
           url: string
@@ -53338,6 +54337,38 @@ export type PublishProcessGroupRunResponses = {
        * What the person should look at before publishing, each in a sentence: nothing stops the publish.
        */
       notices?: Array<string>
+      /**
+       * While it waits at its own sign-off: where its branch under review stands against its base, read off the request and kept briefly (`unknown` while first read).
+       */
+      baseStanding?: {
+        state: 'clean' | 'behind' | 'conflicts' | 'unknown'
+        baseRef: string
+        baseSha?: string
+        headSha?: string
+        behindBy?: number
+        files?: Array<string>
+        readAt: number
+      }
+      /**
+       * What the sign-off shows of `baseStanding`: a badge, a sentence, a warning beside Approve, and the resolve step when it calls for one.
+       */
+      baseStandingView?: {
+        state: 'clean' | 'behind' | 'conflicts' | 'unknown'
+        badge: string
+        text: string
+        approveWarning?: string
+        resolve?: {
+          label: string
+          detail: string
+        }
+      }
+      /**
+       * Offered while it waits at its own sign-off with no open pull request: attaching one a person opened, which approving then merges as it stands.
+       */
+      attachPullRequest?: {
+        label: string
+        detail: string
+      }
     }>
   }
 }
@@ -53479,6 +54510,10 @@ export type RetryProcessGroupPullRequestsResponses = {
          * Its push was refused because someone else pushed to its published branch: `bringInProcessGroupPushedCommits` brings their commits in.
          */
         moved?: true
+        /**
+         * A person opened it and attached it at the sign-off: approving merges it as it stands, never squashed or force-pushed.
+         */
+        adopted?: true
       }
       ticketPost?: {
         tickets: Array<{
@@ -53541,6 +54576,38 @@ export type RetryProcessGroupPullRequestsResponses = {
          * How the wait was settled, once it was.
          */
         settled?: 'on-base' | 'continued' | 'dropped'
+      }
+      /**
+       * While it waits at its own sign-off: where its branch under review stands against its base, read off the request and kept briefly (`unknown` while first read).
+       */
+      baseStanding?: {
+        state: 'clean' | 'behind' | 'conflicts' | 'unknown'
+        baseRef: string
+        baseSha?: string
+        headSha?: string
+        behindBy?: number
+        files?: Array<string>
+        readAt: number
+      }
+      /**
+       * What the sign-off shows of `baseStanding`: a badge, a sentence, a warning beside Approve, and the resolve step when it calls for one.
+       */
+      baseStandingView?: {
+        state: 'clean' | 'behind' | 'conflicts' | 'unknown'
+        badge: string
+        text: string
+        approveWarning?: string
+        resolve?: {
+          label: string
+          detail: string
+        }
+      }
+      /**
+       * Offered while it waits at its own sign-off with no open pull request: attaching one a person opened, which approving then merges as it stands.
+       */
+      attachPullRequest?: {
+        label: string
+        detail: string
       }
     }>
     outputs: Array<SignOffOutputView>
@@ -53712,6 +54779,10 @@ export type BringInProcessGroupPushedCommitsResponses = {
          * Its push was refused because someone else pushed to its published branch: `bringInProcessGroupPushedCommits` brings their commits in.
          */
         moved?: true
+        /**
+         * A person opened it and attached it at the sign-off: approving merges it as it stands, never squashed or force-pushed.
+         */
+        adopted?: true
       }
       ticketPost?: {
         tickets: Array<{
@@ -53774,6 +54845,38 @@ export type BringInProcessGroupPushedCommitsResponses = {
          * How the wait was settled, once it was.
          */
         settled?: 'on-base' | 'continued' | 'dropped'
+      }
+      /**
+       * While it waits at its own sign-off: where its branch under review stands against its base, read off the request and kept briefly (`unknown` while first read).
+       */
+      baseStanding?: {
+        state: 'clean' | 'behind' | 'conflicts' | 'unknown'
+        baseRef: string
+        baseSha?: string
+        headSha?: string
+        behindBy?: number
+        files?: Array<string>
+        readAt: number
+      }
+      /**
+       * What the sign-off shows of `baseStanding`: a badge, a sentence, a warning beside Approve, and the resolve step when it calls for one.
+       */
+      baseStandingView?: {
+        state: 'clean' | 'behind' | 'conflicts' | 'unknown'
+        badge: string
+        text: string
+        approveWarning?: string
+        resolve?: {
+          label: string
+          detail: string
+        }
+      }
+      /**
+       * Offered while it waits at its own sign-off with no open pull request: attaching one a person opened, which approving then merges as it stands.
+       */
+      attachPullRequest?: {
+        label: string
+        detail: string
       }
     }>
     outputs: Array<SignOffOutputView>
@@ -54386,6 +55489,564 @@ export type MarkProcessGroupLegLandedResponses = {
 
 export type MarkProcessGroupLegLandedResponse =
   MarkProcessGroupLegLandedResponses[keyof MarkProcessGroupLegLandedResponses]
+
+export type AttachProcessGroupLegPullRequestData = {
+  body: {
+    /**
+     * The pull request’s page, on the project’s own repository, into the work’s base.
+     */
+    pullRequestUrl: string
+    /**
+     * The app the person asked on; `web` when left out.
+     */
+    decidedVia?: 'web' | 'desktop' | 'mobile'
+  }
+  path: {
+    groupRunId: string
+    legId: string
+  }
+  query?: never
+  url: '/api/v1/process-group-runs/{groupRunId}/legs/{legId}/publication/attach'
+}
+
+export type AttachProcessGroupLegPullRequestErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type AttachProcessGroupLegPullRequestError =
+  AttachProcessGroupLegPullRequestErrors[keyof AttachProcessGroupLegPullRequestErrors]
+
+export type AttachProcessGroupLegPullRequestResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    groupRunId: string
+    title: string
+    status: ProcessRunStatus
+    /**
+     * The group waits for its one decision.
+     */
+    canDecide: boolean
+    /**
+     * A pull request failed and can be tried again.
+     */
+    canRetry: boolean
+    /**
+     * A pull request failed because someone else pushed to its branch: `bringInProcessGroupPushedCommits` brings their commits in, then tries it again.
+     */
+    canBringInPushed: boolean
+    /**
+     * Outputs can still be changed.
+     */
+    canEditOutputs: boolean
+    tickets: Array<ExternalRef>
+    ticketPost: {
+      tickets: Array<{
+        provider: string
+        externalId: string
+        title?: string
+        url?: string
+        /**
+         * Approving posts the comment here.
+         */
+        posts: boolean
+        /**
+         * What stops the post, when it does not.
+         */
+        why?: string
+      }>
+      /**
+       * The comment, word for word. Absent when no ticket gets one.
+       */
+      comment?: string
+      /**
+       * The move made on each ticket once its comment is sent.
+       */
+      transition?: string
+      /**
+       * Why the story's own tickets are left out, when they are.
+       */
+      waiting?: string
+    }
+    repos: Array<{
+      legId: string
+      projectId: string
+      title: string
+      status: ProcessGroupLegStatus
+      runId?: string
+      branch?: string
+      baseRef?: string
+      /**
+       * The proof its sign-off shows: outputs and walkthrough filings left out.
+       */
+      evidence: Array<FiledReviewEvidence>
+      pullRequest: {
+        /**
+         * Where it stands: `to-open` before approving, `opened` or `failed` after.
+         */
+        state:
+          | 'waiting'
+          | 'unread'
+          | 'to-open'
+          | 'left-out'
+          | 'opening'
+          | 'opened'
+          | 'failed'
+          | 'by-hand'
+          | 'merged'
+        /**
+         * Its title, split out of its PR Text.
+         */
+        title?: string
+        /**
+         * Why this repo gets none.
+         */
+        leftOut?: string
+        files?: Array<string>
+        generated?: Array<string>
+        url?: string
+        /**
+         * Where to open it by hand, on a host with no API.
+         */
+        compareUrl?: string
+        error?: string
+        /**
+         * Its push was refused because someone else pushed to its published branch: `bringInProcessGroupPushedCommits` brings their commits in.
+         */
+        moved?: true
+        /**
+         * A person opened it and attached it at the sign-off: approving merges it as it stands, never squashed or force-pushed.
+         */
+        adopted?: true
+      }
+      ticketPost?: {
+        tickets: Array<{
+          provider: string
+          externalId: string
+          title?: string
+          url?: string
+          /**
+           * Approving posts the comment here.
+           */
+          posts: boolean
+          /**
+           * What stops the post, when it does not.
+           */
+          why?: string
+        }>
+        /**
+         * The comment, word for word. Absent when no ticket gets one.
+         */
+        comment?: string
+        /**
+         * The move made on each ticket once its comment is sent.
+         */
+        transition?: string
+        /**
+         * Why the story's own tickets are left out, when they are.
+         */
+        waiting?: string
+      }
+      /**
+       * What a leg’s run still leaves for the person at the sign-off.
+       */
+      leftForYou: {
+        /**
+         * Its final report’s "Needs you" items nobody has settled.
+         */
+        needsYou: number
+        /**
+         * Its story’s code-review follow-ups still pending.
+         */
+        followUps: number
+      }
+      /**
+       * Its run waits for other work before its proof.
+       */
+      wait?: {
+        /**
+         * Every entry it waits for, by label.
+         */
+        waitsFor: Array<string>
+        /**
+         * Those not on the base yet.
+         */
+        waitingOn: Array<string>
+        /**
+         * When it stopped at its wait step, while it waits there.
+         */
+        since?: number
+        /**
+         * How the wait was settled, once it was.
+         */
+        settled?: 'on-base' | 'continued' | 'dropped'
+      }
+      /**
+       * While it waits at its own sign-off: where its branch under review stands against its base, read off the request and kept briefly (`unknown` while first read).
+       */
+      baseStanding?: {
+        state: 'clean' | 'behind' | 'conflicts' | 'unknown'
+        baseRef: string
+        baseSha?: string
+        headSha?: string
+        behindBy?: number
+        files?: Array<string>
+        readAt: number
+      }
+      /**
+       * What the sign-off shows of `baseStanding`: a badge, a sentence, a warning beside Approve, and the resolve step when it calls for one.
+       */
+      baseStandingView?: {
+        state: 'clean' | 'behind' | 'conflicts' | 'unknown'
+        badge: string
+        text: string
+        approveWarning?: string
+        resolve?: {
+          label: string
+          detail: string
+        }
+      }
+      /**
+       * Offered while it waits at its own sign-off with no open pull request: attaching one a person opened, which approving then merges as it stands.
+       */
+      attachPullRequest?: {
+        label: string
+        detail: string
+      }
+    }>
+    outputs: Array<SignOffOutputView>
+    goingLive: ProcessGroupGoingLive
+    walkthrough: Array<LoomWalkthroughItem>
+    attachments: Array<{
+      evidenceId: string
+      projectId: string
+      kind: 'screenshot' | 'recording' | 'file' | 'link'
+      name: string
+      mediaType?: string
+      /**
+       * Where its file downloads from; absent for a link.
+       */
+      downloadPath?: string
+      /**
+       * A walkthrough a person gave as a link.
+       */
+      url?: string
+    }>
+    /**
+     * What every leg still leaves for the person, added up.
+     */
+    leftForYou: {
+      needsYou: number
+      followUps: number
+      /**
+       * Nothing is left on any leg.
+       */
+      clean: boolean
+    }
+  }
+}
+
+export type AttachProcessGroupLegPullRequestResponse =
+  AttachProcessGroupLegPullRequestResponses[keyof AttachProcessGroupLegPullRequestResponses]
+
+export type ResolveProcessGroupLegBaseData = {
+  body: {
+    /**
+     * What the agent should know resolving it.
+     */
+    note?: string
+    /**
+     * The app the person asked on; `web` when left out.
+     */
+    decidedVia?: 'web' | 'desktop' | 'mobile'
+  }
+  path: {
+    groupRunId: string
+    legId: string
+  }
+  query?: never
+  url: '/api/v1/process-group-runs/{groupRunId}/legs/{legId}/resolve-base'
+}
+
+export type ResolveProcessGroupLegBaseErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type ResolveProcessGroupLegBaseError =
+  ResolveProcessGroupLegBaseErrors[keyof ResolveProcessGroupLegBaseErrors]
+
+export type ResolveProcessGroupLegBaseResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    groupRunId: string
+    title: string
+    status: ProcessRunStatus
+    /**
+     * The group waits for its one decision.
+     */
+    canDecide: boolean
+    /**
+     * A pull request failed and can be tried again.
+     */
+    canRetry: boolean
+    /**
+     * A pull request failed because someone else pushed to its branch: `bringInProcessGroupPushedCommits` brings their commits in, then tries it again.
+     */
+    canBringInPushed: boolean
+    /**
+     * Outputs can still be changed.
+     */
+    canEditOutputs: boolean
+    tickets: Array<ExternalRef>
+    ticketPost: {
+      tickets: Array<{
+        provider: string
+        externalId: string
+        title?: string
+        url?: string
+        /**
+         * Approving posts the comment here.
+         */
+        posts: boolean
+        /**
+         * What stops the post, when it does not.
+         */
+        why?: string
+      }>
+      /**
+       * The comment, word for word. Absent when no ticket gets one.
+       */
+      comment?: string
+      /**
+       * The move made on each ticket once its comment is sent.
+       */
+      transition?: string
+      /**
+       * Why the story's own tickets are left out, when they are.
+       */
+      waiting?: string
+    }
+    repos: Array<{
+      legId: string
+      projectId: string
+      title: string
+      status: ProcessGroupLegStatus
+      runId?: string
+      branch?: string
+      baseRef?: string
+      /**
+       * The proof its sign-off shows: outputs and walkthrough filings left out.
+       */
+      evidence: Array<FiledReviewEvidence>
+      pullRequest: {
+        /**
+         * Where it stands: `to-open` before approving, `opened` or `failed` after.
+         */
+        state:
+          | 'waiting'
+          | 'unread'
+          | 'to-open'
+          | 'left-out'
+          | 'opening'
+          | 'opened'
+          | 'failed'
+          | 'by-hand'
+          | 'merged'
+        /**
+         * Its title, split out of its PR Text.
+         */
+        title?: string
+        /**
+         * Why this repo gets none.
+         */
+        leftOut?: string
+        files?: Array<string>
+        generated?: Array<string>
+        url?: string
+        /**
+         * Where to open it by hand, on a host with no API.
+         */
+        compareUrl?: string
+        error?: string
+        /**
+         * Its push was refused because someone else pushed to its published branch: `bringInProcessGroupPushedCommits` brings their commits in.
+         */
+        moved?: true
+        /**
+         * A person opened it and attached it at the sign-off: approving merges it as it stands, never squashed or force-pushed.
+         */
+        adopted?: true
+      }
+      ticketPost?: {
+        tickets: Array<{
+          provider: string
+          externalId: string
+          title?: string
+          url?: string
+          /**
+           * Approving posts the comment here.
+           */
+          posts: boolean
+          /**
+           * What stops the post, when it does not.
+           */
+          why?: string
+        }>
+        /**
+         * The comment, word for word. Absent when no ticket gets one.
+         */
+        comment?: string
+        /**
+         * The move made on each ticket once its comment is sent.
+         */
+        transition?: string
+        /**
+         * Why the story's own tickets are left out, when they are.
+         */
+        waiting?: string
+      }
+      /**
+       * What a leg’s run still leaves for the person at the sign-off.
+       */
+      leftForYou: {
+        /**
+         * Its final report’s "Needs you" items nobody has settled.
+         */
+        needsYou: number
+        /**
+         * Its story’s code-review follow-ups still pending.
+         */
+        followUps: number
+      }
+      /**
+       * Its run waits for other work before its proof.
+       */
+      wait?: {
+        /**
+         * Every entry it waits for, by label.
+         */
+        waitsFor: Array<string>
+        /**
+         * Those not on the base yet.
+         */
+        waitingOn: Array<string>
+        /**
+         * When it stopped at its wait step, while it waits there.
+         */
+        since?: number
+        /**
+         * How the wait was settled, once it was.
+         */
+        settled?: 'on-base' | 'continued' | 'dropped'
+      }
+      /**
+       * While it waits at its own sign-off: where its branch under review stands against its base, read off the request and kept briefly (`unknown` while first read).
+       */
+      baseStanding?: {
+        state: 'clean' | 'behind' | 'conflicts' | 'unknown'
+        baseRef: string
+        baseSha?: string
+        headSha?: string
+        behindBy?: number
+        files?: Array<string>
+        readAt: number
+      }
+      /**
+       * What the sign-off shows of `baseStanding`: a badge, a sentence, a warning beside Approve, and the resolve step when it calls for one.
+       */
+      baseStandingView?: {
+        state: 'clean' | 'behind' | 'conflicts' | 'unknown'
+        badge: string
+        text: string
+        approveWarning?: string
+        resolve?: {
+          label: string
+          detail: string
+        }
+      }
+      /**
+       * Offered while it waits at its own sign-off with no open pull request: attaching one a person opened, which approving then merges as it stands.
+       */
+      attachPullRequest?: {
+        label: string
+        detail: string
+      }
+    }>
+    outputs: Array<SignOffOutputView>
+    goingLive: ProcessGroupGoingLive
+    walkthrough: Array<LoomWalkthroughItem>
+    attachments: Array<{
+      evidenceId: string
+      projectId: string
+      kind: 'screenshot' | 'recording' | 'file' | 'link'
+      name: string
+      mediaType?: string
+      /**
+       * Where its file downloads from; absent for a link.
+       */
+      downloadPath?: string
+      /**
+       * A walkthrough a person gave as a link.
+       */
+      url?: string
+    }>
+    /**
+     * What every leg still leaves for the person, added up.
+     */
+    leftForYou: {
+      needsYou: number
+      followUps: number
+      /**
+       * Nothing is left on any leg.
+       */
+      clean: boolean
+    }
+  }
+}
+
+export type ResolveProcessGroupLegBaseResponse =
+  ResolveProcessGroupLegBaseResponses[keyof ResolveProcessGroupLegBaseResponses]
 
 export type ReopenProcessGroupRunData = {
   body?: never
@@ -69288,6 +70949,7 @@ export type GetEfficiencyStatsData = {
     kind?:
       | 'idle-cache-miss'
       | 'history-rewrite'
+      | 'provider-cache-miss'
       | 'uncached-input'
       | 'cold-start'
       | 'resume-rewrite'
@@ -69341,6 +71003,7 @@ export type ListEfficiencyFindingsData = {
     kind?:
       | 'idle-cache-miss'
       | 'history-rewrite'
+      | 'provider-cache-miss'
       | 'uncached-input'
       | 'cold-start'
       | 'resume-rewrite'
@@ -73843,6 +75506,9 @@ export type ApproveCliRunReviewData = {
   body: {
     projectId: string
     action: CliRunApproveAction
+    message?: string
+    mergeAs?: 'merge-commit' | 'squash' | 'fast-forward'
+    expectedTargetBranch?: string
     reason?: string
   }
   path: {
@@ -75681,57 +77347,6 @@ export type GetDeploymentCheckoutResponses = {
 export type GetDeploymentCheckoutResponse =
   GetDeploymentCheckoutResponses[keyof GetDeploymentCheckoutResponses]
 
-export type ListGroupFilesData = {
-  body?: never
-  path: {
-    groupId: string
-  }
-  query?: {
-    path?: string
-  }
-  url: '/api/v1/groups/{groupId}/files'
-}
-
-export type ListGroupFilesErrors = {
-  /**
-   * Default Response
-   */
-  404: {
-    error: string
-    code?: string
-    requestId?: string
-    reason?: 're-authorize'
-    credentialId?: string
-  }
-  /**
-   * Default Response
-   */
-  500: {
-    error: string
-    code?: string
-    requestId?: string
-    reason?: 're-authorize'
-    credentialId?: string
-  }
-}
-
-export type ListGroupFilesError = ListGroupFilesErrors[keyof ListGroupFilesErrors]
-
-export type ListGroupFilesResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    members: Array<{
-      projectId: string
-      result?: Array<string>
-      error?: string
-    }>
-  }
-}
-
-export type ListGroupFilesResponse = ListGroupFilesResponses[keyof ListGroupFilesResponses]
-
 export type SearchGroupFilesData = {
   body: {
     query: string
@@ -75783,291 +77398,6 @@ export type SearchGroupFilesResponses = {
 }
 
 export type SearchGroupFilesResponse = SearchGroupFilesResponses[keyof SearchGroupFilesResponses]
-
-export type GetGroupGitStatusData = {
-  body?: never
-  path: {
-    groupId: string
-  }
-  query?: never
-  url: '/api/v1/groups/{groupId}/git/status'
-}
-
-export type GetGroupGitStatusErrors = {
-  /**
-   * Default Response
-   */
-  404: {
-    error: string
-    code?: string
-    requestId?: string
-    reason?: 're-authorize'
-    credentialId?: string
-  }
-  /**
-   * Default Response
-   */
-  500: {
-    error: string
-    code?: string
-    requestId?: string
-    reason?: 're-authorize'
-    credentialId?: string
-  }
-}
-
-export type GetGroupGitStatusError = GetGroupGitStatusErrors[keyof GetGroupGitStatusErrors]
-
-export type GetGroupGitStatusResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    members: Array<{
-      projectId: string
-      result?: GitOpResult & {
-        status?: {
-          staged: Array<string>
-          unstaged: Array<string>
-          untracked: Array<string>
-          merging?: {
-            source?: string
-            message: string
-            conflictedFiles: Array<string>
-          }
-        }
-      } & {
-        branch?: string
-      }
-      error?: string
-    }>
-  }
-}
-
-export type GetGroupGitStatusResponse = GetGroupGitStatusResponses[keyof GetGroupGitStatusResponses]
-
-export type GetGroupKnowledgeOverviewData = {
-  body?: never
-  path: {
-    groupId: string
-  }
-  query?: never
-  url: '/api/v1/groups/{groupId}/knowledge/overview'
-}
-
-export type GetGroupKnowledgeOverviewErrors = {
-  /**
-   * Default Response
-   */
-  404: {
-    error: string
-    code?: string
-    requestId?: string
-    reason?: 're-authorize'
-    credentialId?: string
-  }
-  /**
-   * Default Response
-   */
-  500: {
-    error: string
-    code?: string
-    requestId?: string
-    reason?: 're-authorize'
-    credentialId?: string
-  }
-}
-
-export type GetGroupKnowledgeOverviewError =
-  GetGroupKnowledgeOverviewErrors[keyof GetGroupKnowledgeOverviewErrors]
-
-export type GetGroupKnowledgeOverviewResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    members: Array<{
-      projectId: string
-      result?: {
-        overview?: {
-          formatVersion: number
-          projectId: string
-          purpose: {
-            text: string
-            label: 'observed' | 'derived' | 'ranked-guess' | 'abstain'
-            citations: Array<string>
-          }
-          purposeModelWritten?: {
-            refreshedAt: string
-            stale: boolean
-          }
-          capabilities: Array<{
-            id: string
-            name: string
-            claim: {
-              text: string
-              label: 'observed' | 'derived' | 'ranked-guess' | 'abstain'
-              citations: Array<string>
-            }
-            modelWritten?: {
-              refreshedAt: string
-              stale: boolean
-            }
-          }>
-          modules: Array<{
-            id: string
-            name: string
-            claim: {
-              text: string
-              label: 'observed' | 'derived' | 'ranked-guess' | 'abstain'
-              citations: Array<string>
-            }
-            modelWritten?: {
-              refreshedAt: string
-              stale: boolean
-            }
-          }>
-          recordedWork?: {
-            stories: Array<{
-              id: string
-              name: string
-              claim: {
-                text: string
-                label: 'observed' | 'derived' | 'ranked-guess' | 'abstain'
-                citations: Array<string>
-              }
-              modelWritten?: {
-                refreshedAt: string
-                stale: boolean
-              }
-              status: string
-              features: Array<{
-                id: string
-                name: string
-                claim: {
-                  text: string
-                  label: 'observed' | 'derived' | 'ranked-guess' | 'abstain'
-                  citations: Array<string>
-                }
-                modelWritten?: {
-                  refreshedAt: string
-                  stale: boolean
-                }
-                status: string
-              }>
-              openFeatures: number
-            }>
-            openStories: number
-            totalStories: number
-          }
-          documentWork: Array<{
-            id: string
-            name: string
-            claim: {
-              text: string
-              label: 'observed' | 'derived' | 'ranked-guess' | 'abstain'
-              citations: Array<string>
-            }
-            modelWritten?: {
-              refreshedAt: string
-              stale: boolean
-            }
-            parentId?: string
-            source: {
-              attachmentId: string
-              reference?: string
-              line?: number
-            }
-          }>
-          documentWorkStatus: {
-            text: string
-            label: 'observed' | 'derived' | 'ranked-guess' | 'abstain'
-            citations: Array<string>
-          }
-          omitted?: {
-            capabilities: number
-            modules: number
-            documentWork: number
-          }
-          citations?: {
-            [key: string]: {
-              itemId: string
-              name: string
-              level: number
-              path?: string
-              line?: number
-              summary?: string
-              score?: number
-              files?: Array<string>
-              filesTruncated?: {
-                shown: number
-                total: number
-              }
-              hierarchyPath: Array<string>
-              sourceKind?: 'code' | 'attachment' | 'recorded-work'
-            }
-          }
-          sections?: {
-            purpose?: {
-              refreshedAt: string
-              contentKey: string
-              currentContentKey: string
-              stale: boolean
-            }
-            capabilities?: {
-              refreshedAt: string
-              contentKey: string
-              currentContentKey: string
-              stale: boolean
-            }
-            modules?: {
-              refreshedAt: string
-              contentKey: string
-              currentContentKey: string
-              stale: boolean
-            }
-            recordedWork?: {
-              refreshedAt: string
-              contentKey: string
-              currentContentKey: string
-              stale: boolean
-            }
-            documentWork?: {
-              refreshedAt: string
-              contentKey: string
-              currentContentKey: string
-              stale: boolean
-            }
-          }
-          provenance: {
-            source: 'llm' | 'heuristic' | 'error'
-            refreshedAt: string
-            contentKey: string
-          }
-        }
-        map?: {
-          projectId: string
-          state: 'queued' | 'building' | 'idle' | 'failed'
-          queuePosition?: number
-          startedAt?: string
-          elapsedMs?: number
-          percent?: number
-          stage?: string
-          expectedMs?: number
-          lastOutcome?: 'built' | 'refreshed' | 'fresh' | 'kept-llm-map'
-          lastFinishedAt?: string
-          lastDurationMs?: number
-          lastError?: string
-        }
-        hasCheckout: boolean
-      }
-      error?: string
-    }>
-  }
-}
-
-export type GetGroupKnowledgeOverviewResponse =
-  GetGroupKnowledgeOverviewResponses[keyof GetGroupKnowledgeOverviewResponses]
 
 export type ListGroupStoriesData = {
   body?: never
