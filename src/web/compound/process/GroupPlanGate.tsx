@@ -40,8 +40,9 @@ export default function GroupPlanGate({
     [projects],
   )
   if (!plan.view) return null
-  const approved = groupPlanApprovedOf(plan.view)
-  if (approved) {
+  if (plan.view.approved) {
+    const approved = groupPlanApprovedOf(plan.view)
+    if (!approved) return null
     return (
       <PlanApproved view={approved} {...(onOpenGroupRun ? { onOpenRun: onOpenGroupRun } : {})} />
     )

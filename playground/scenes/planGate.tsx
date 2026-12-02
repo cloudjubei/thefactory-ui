@@ -19,6 +19,7 @@ import LaunchPlanFirstToggle from '../../src/web/compound/chat/LaunchPlanFirstTo
 import ParkAnswers from '../../src/web/compound/process/ParkAnswers'
 import ParkNoteComposer from '../../src/web/compound/process/ParkNoteComposer'
 import PlanApprovedLine from '../../src/web/compound/process/PlanApprovedLine'
+import { PlanApprovedDismissDemo } from './planApprovedDismissDemo'
 import PlanGateDecisions from '../../src/web/compound/process/PlanGateDecisions'
 import PlanGatePanel from '../../src/web/compound/process/PlanGatePanel'
 import type { Scene } from '../showcase/types'
@@ -196,10 +197,32 @@ export const PLAN_GATE_SCENES: Scene[] = [
         id: 'story-page-approved',
         title: 'On the story: approved, implementation running',
         description:
-          'Once approved, the gate gives way to one compact line that stays while the implementation runs: who approved it and when, Open the run (the implementation run) and Dismiss. It is read from the implementation run naming its planning run and that run’s gate decision — no timer — and goes away when the implementation ends or the person dismisses it; Dismiss hides it at once on every screen.',
+          'Once approved, the gate gives way to one compact line that stays while the implementation runs: who approved it and when, Open the run (the implementation run) and Dismiss. It is read from the implementation run naming its planning run and that run’s gate decision — no timer — and goes away when the implementation ends or the person dismisses it; Dismiss hides it at once on every screen and is kept on the implementation run, so it stays dismissed after a reload and on every device.',
         render: () => (
           <div className="flex max-w-[640px] flex-col gap-3">
             <PlanApprovedLine view={APPROVED_ON_STORY} onOpenRun={noop} onDismiss={noop} />
+          </div>
+        ),
+      },
+      {
+        id: 'story-page-approved-dismiss',
+        title: 'On the story: Dismiss',
+        description:
+          'Press Dismiss: the line goes at once, before the host answers, and the dismissal is kept on the implementation run, so a reload or another device never shows it again. A second press sends nothing more. The same holds on the group story and the group run, kept on the group run.',
+        render: () => (
+          <div className="flex max-w-[640px] flex-col gap-3">
+            <PlanApprovedDismissDemo view={APPROVED_ON_STORY} fails={false} onOpenRun={noop} />
+          </div>
+        ),
+      },
+      {
+        id: 'story-page-approved-dismiss-refused',
+        title: 'On the story: Dismiss refused',
+        description:
+          'When the host cannot keep the dismissal, the line goes at once and comes back once the refusal arrives, so it never looks dismissed when it is not; pressing Dismiss again tries again.',
+        render: () => (
+          <div className="flex max-w-[640px] flex-col gap-3">
+            <PlanApprovedDismissDemo view={APPROVED_ON_STORY} fails onOpenRun={noop} />
           </div>
         ),
       },

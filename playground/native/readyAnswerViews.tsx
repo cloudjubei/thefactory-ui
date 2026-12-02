@@ -24,6 +24,8 @@ import SignoffCarriedCard from '../../src/native/compound/process/signoff/Signof
 import { ProcessTryBuildPanel } from '../../src/native/compound/process/signoff/ProcessTryBuildCard'
 import { useNativeTheme } from '../../src/native/hooks/useNativeTheme'
 import {
+  CANNOT_PRODUCE_MANAGER,
+  CANNOT_PRODUCE_RUN,
   CARRIED_SIGNOFF_RUN,
   CARRIED_TRY_BUILD,
   CHECKS_BREAK_RUN,
@@ -79,6 +81,34 @@ function Stop({ run, answering }: { run: ProcessRun; answering?: ProcessAnswerIn
   )
 }
 
+/**
+ * A stop with the manager's answers: `withContinue` false drops its own
+ * carry-on answer, so the stop's one shows as a plain answer after its others.
+ */
+function ManagerStop({ withContinue }: { withContinue: boolean }) {
+  const { theme } = useNativeTheme()
+  const [selected, setSelected] = useState<string>()
+  const choices = processRunParkChoices(CANNOT_PRODUCE_RUN).filter(isResumeParkChoice)
+  const manager = withContinue
+    ? CANNOT_PRODUCE_MANAGER
+    : {
+        answers: CANNOT_PRODUCE_MANAGER.answers.filter((a) => a.choice !== 'continue'),
+        recommendedChoice: 'retry',
+      }
+  const answers = processParkAnswersView(choices, manager, selected)
+  return (
+    <Phone>
+      <Text style={{ fontSize: 16, fontWeight: '600', color: theme.text.primary }}>
+        {CANNOT_PRODUCE_RUN.park?.message}
+      </Text>
+      <Text style={{ fontSize: 13, color: theme.text.secondary }}>
+        {CANNOT_PRODUCE_MANAGER.found}
+      </Text>
+      <ParkAnswers view={answers} busy={false} onSelect={setSelected} onSend={noop} />
+    </Phone>
+  )
+}
+
 function VerifyRow() {
   const view = verifyProofView(PARTIAL_PROOF, PARTIAL_PROOF_TILES, { standing: 'unchecked' })
   return (
@@ -99,7 +129,11 @@ function Carried({ run, phone }: { run: ProcessRun; phone: boolean }) {
   )
 }
 
-/** The ready answers on mobile, at `?view=<id>&state=…`, the same states as the web scenes. */
+/**
+ * The ready answers on mobile, at `?view=<id>&state=…`, the same states as the
+ * web scenes; `manager-answers` is `?state=proof-cannot-be-produced` (the
+ * default) or `carry-on-answer`.
+ */
 export const READY_ANSWER_VIEWS: readonly NativeView[] = [
   {
     id: 'partial-proof-stop',
@@ -117,6 +151,11 @@ export const READY_ANSWER_VIEWS: readonly NativeView[] = [
       }
       return <Stop run={state === 'developer' ? DEVELOPER_BREAK_RUN : CHECKS_BREAK_RUN} />
     },
+  },
+  {
+    id: 'manager-answers',
+    title: 'The manager’s answers: carrying on is a normal answer',
+    render: (address) => <ManagerStop withContinue={address.get('state') !== 'carry-on-answer'} />,
   },
   {
     id: 'signoff-carried',

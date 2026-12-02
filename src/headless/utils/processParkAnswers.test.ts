@@ -57,8 +57,8 @@ describe('processParkAnswersView', () => {
     expect(view.fromManager).toBe(false)
     expect(view.lead).toMatchObject({ key: 'retry', pick: true, does: 'retry detail' })
     expect(view.lead?.note).toBeUndefined()
-    expect(view.others.map((a) => a.key)).toEqual(['update-base'])
-    expect(view.minor.map((a) => a.key)).toEqual(['continue', 'abandon'])
+    expect(view.others.map((a) => a.key)).toEqual(['update-base', 'continue'])
+    expect(view.minor.map((a) => a.key)).toEqual(['abandon'])
   })
 
   it('keeps each way on a failed step offers as its own answer, beside trying again', () => {
@@ -75,6 +75,7 @@ describe('processParkAnswersView', () => {
     expect(view.others.map((a) => [a.key, a.label])).toEqual([
       ['recover:rerun-failed-checks', 'Re-run failed checks'],
       ['recover:merge-anyway', 'Merge anyway'],
+      ['continue', 'continue label'],
     ])
     expect(view.others[1]?.offer.recovery).toEqual(anyway)
   })
@@ -177,8 +178,11 @@ describe('processParkAnswersView', () => {
       why: 'It was stuck on that.',
       pick: true,
     })
-    expect(view.others.map((a) => [a.key, a.pick])).toEqual([['retry:1', false]])
-    expect(view.minor.map((a) => a.key)).toEqual(['continue', 'abandon'])
+    expect(view.others.map((a) => [a.key, a.pick])).toEqual([
+      ['retry:1', false],
+      ['continue', false],
+    ])
+    expect(view.minor.map((a) => a.key)).toEqual(['abandon'])
   })
 
   it('marks no pick when the manager recommends none, and leads with its first answer', () => {
@@ -199,7 +203,7 @@ describe('processParkAnswersView', () => {
       'retry:1',
     )
     expect(view.lead?.key).toBe('retry:1')
-    expect(view.others.map((a) => a.key)).toEqual(['update-base:0'])
+    expect(view.others.map((a) => a.key)).toEqual(['update-base:0', 'continue'])
   })
 
   it('drops an answer on a choice the stop does not offer', () => {
@@ -230,7 +234,31 @@ describe('processParkAnswersView', () => {
     ])
   })
 
-  it('leads with a quiet choice when the manager picked it', () => {
+  it('makes carrying on a normal answer after the manager’s own, wherever the stop lists it', () => {
+    const view = processParkAnswersView(
+      [
+        choice('continue'),
+        choice('retry', { primary: true }),
+        choice('update-base'),
+        choice('abandon'),
+      ],
+      {
+        recommendedChoice: 'update-base',
+        answers: [{ choice: 'update-base', why: 'main has it.' }],
+      },
+    )
+    expect(view.lead?.key).toBe('update-base:0')
+    expect(view.others.map((a) => a.key)).toEqual(['retry', 'continue'])
+    expect(view.minor.map((a) => a.key)).toEqual(['abandon'])
+  })
+
+  it('never leads with carrying on the stop lists first unless it is picked', () => {
+    const view = processParkAnswersView([choice('continue'), choice('retry'), choice('abandon')])
+    expect(view.lead?.key).toBe('retry')
+    expect(view.others.map((a) => a.key)).toEqual(['continue'])
+  })
+
+  it('leads with carrying on when the manager picked it', () => {
     const view = processParkAnswersView(turnLimit, {
       recommendedChoice: 'continue',
       answers: [{ choice: 'continue', why: 'It is done.' }],
@@ -288,14 +316,15 @@ const brk = {
 }
 
 describe('parkAnswerIsMinor', () => {
-  it('keeps carrying on and the endings quiet', () => {
-    for (const c of ['continue', 'abandon', 'reject', 'close-unmerged'] as const) {
+  it('keeps the endings quiet, and carrying on a normal answer', () => {
+    for (const c of ['abandon', 'reject', 'close-unmerged'] as const) {
       expect(parkAnswerIsMinor(choice(c))).toBe(true)
     }
+    expect(parkAnswerIsMinor(choice('continue'))).toBe(false)
     expect(parkAnswerIsMinor(choice('retry'))).toBe(false)
   })
 
-  it('makes leaving a break out a button, while its stop stays a quiet link', () => {
+  it('keeps a break’s leaving-out a button, while its stop stays a quiet link', () => {
     expect(parkAnswerIsMinor(choice('continue', { preExistingBreak: brk }))).toBe(false)
     expect(parkAnswerIsMinor(choice('abandon', { preExistingBreak: brk }))).toBe(true)
     expect(parkAnswerIsMinor(choice('send-to-developer', { preExistingBreak: brk }))).toBe(false)

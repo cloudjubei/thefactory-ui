@@ -21335,6 +21335,10 @@ export type ProcessRun = {
       at: number
     }
   }
+  /**
+   * When a person dismissed the line saying the plan that started this run was approved (epoch ms): it stays dismissed everywhere.
+   */
+  planApprovedDismissedAt?: number
   startedAt: number
   updatedAt: number
   endedAt?: number
@@ -37440,6 +37444,10 @@ export type ProcessGroupRun = {
       runId: string
     }>
   }
+  /**
+   * When a person dismissed the line saying its plan was approved (epoch ms): it stays dismissed everywhere.
+   */
+  planApprovedDismissedAt?: number
   legs: Array<ProcessGroupLeg>
   signOffs?: Array<ProcessGroupSignOffRecord>
   park?: {
@@ -38541,6 +38549,10 @@ export type ClosureRun = {
     features?: Array<ProcessSubject>
     inputs?: Array<ProcessInput>
   }
+  /**
+   * When a person dismissed the line saying the plan that started this run was approved (epoch ms): it stays dismissed everywhere.
+   */
+  planApprovedDismissedAt?: number
   ledger: Array<ProcessLedgerEntry>
   integration?: {
     mode: ProcessIntegrationMode
@@ -39793,6 +39805,10 @@ export type ProcessRunChatState = {
         at: number
       }
     }
+    /**
+     * When a person dismissed the line saying the plan that started this run was approved (epoch ms): it stays dismissed everywhere.
+     */
+    planApprovedDismissedAt?: number
     startedAt: number
     updatedAt: number
     endedAt?: number
@@ -41079,6 +41095,10 @@ export type ProcessRunSummary = {
       at: number
     }
   }
+  /**
+   * When a person dismissed the line saying the plan that started this run was approved (epoch ms): it stays dismissed everywhere.
+   */
+  planApprovedDismissedAt?: number
   startedAt: number
   updatedAt: number
   endedAt?: number
@@ -50397,6 +50417,39 @@ export type AttachProcessRunGroupStoryResponses = {
 export type AttachProcessRunGroupStoryResponse =
   AttachProcessRunGroupStoryResponses[keyof AttachProcessRunGroupStoryResponses]
 
+export type DismissProcessRunPlanApprovedData = {
+  body?: never
+  path: {
+    runId: string
+  }
+  query?: never
+  url: '/api/v1/process-runs/{runId}/plan-approved/dismiss'
+}
+
+export type DismissProcessRunPlanApprovedErrors = {
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type DismissProcessRunPlanApprovedError = DismissProcessRunPlanApprovedErrors[keyof DismissProcessRunPlanApprovedErrors]
+
+export type DismissProcessRunPlanApprovedResponses = {
+  /**
+   * Default Response
+   */
+  200: ProcessRun
+}
+
+export type DismissProcessRunPlanApprovedResponse = DismissProcessRunPlanApprovedResponses[keyof DismissProcessRunPlanApprovedResponses]
+
 export type SetProcessRunTurnLimitData = {
   body: {
     turnLimit: ProcessTurnLimit
@@ -51972,6 +52025,39 @@ export type GetProcessGroupRunResponses = {
 export type GetProcessGroupRunResponse =
   GetProcessGroupRunResponses[keyof GetProcessGroupRunResponses]
 
+export type DismissProcessGroupRunPlanApprovedData = {
+  body?: never
+  path: {
+    groupRunId: string
+  }
+  query?: never
+  url: '/api/v1/process-group-runs/{groupRunId}/plan-approved/dismiss'
+}
+
+export type DismissProcessGroupRunPlanApprovedErrors = {
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type DismissProcessGroupRunPlanApprovedError = DismissProcessGroupRunPlanApprovedErrors[keyof DismissProcessGroupRunPlanApprovedErrors]
+
+export type DismissProcessGroupRunPlanApprovedResponses = {
+  /**
+   * Default Response
+   */
+  200: ProcessGroupRun
+}
+
+export type DismissProcessGroupRunPlanApprovedResponse = DismissProcessGroupRunPlanApprovedResponses[keyof DismissProcessGroupRunPlanApprovedResponses]
+
 export type OpenProcessGroupRunChatData = {
   body?: never
   path: {
@@ -52297,6 +52383,7 @@ export type GetProcessGroupPlanResponses = {
       decidedBy?: string
       decidedVia?: string
     }
+    planApprovedDismissedAt?: number
   }
 }
 
@@ -52378,6 +52465,7 @@ export type DecideProcessGroupPlanResponses = {
       decidedBy?: string
       decidedVia?: string
     }
+    planApprovedDismissedAt?: number
   }
 }
 

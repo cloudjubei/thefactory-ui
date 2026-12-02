@@ -22,11 +22,11 @@ import type { ProcessRetryPick } from './processTurnLimitViewTypes'
  * A stop's answers for the "Needs you" card. The manager's answers come first,
  * in its order, each with the words it sends; every choice the stop offers that
  * the manager did not answer with — a way on told apart by its id — follows as
- * plain, so no choice is ever lost,
+ * plain, carrying on unchecked last of them, so no choice is ever lost,
  * and with no manager answers the card offers the plain choices. The one in
  * front is the one the person picked (`selectedKey`), else the manager's pick
  * (the first answer on its `recommendedChoice`), else the stop's primary choice,
- * else the first. Carrying on unchecked and the endings are links unless picked. Pure.
+ * else the first. The endings are links unless picked. Pure.
  */
 export function processParkAnswersView(
   choices: readonly ProcessParkChoice[],
@@ -43,9 +43,11 @@ export function processParkAnswersView(
     return offer ? [answerView(offer, `${answer.choice}:${i}`, i === pickIndex, answer)] : []
   })
   const answered = new Set(written.map(writtenKey))
-  const plain = choices
-    .filter((c) => !answered.has(choiceKey(c)))
-    .map((c) => answerView(c, choiceKey(c), fromManager.length === 0 && c.primary === true))
+  const unanswered = choices.filter((c) => !answered.has(choiceKey(c)))
+  const plain = [
+    ...unanswered.filter((c) => c.choice !== 'continue'),
+    ...unanswered.filter((c) => c.choice === 'continue'),
+  ].map((c) => answerView(c, choiceKey(c), fromManager.length === 0 && c.primary === true))
   const all = [...fromManager, ...plain]
   const lead =
     all.find((a) => a.key === selectedKey) ??
@@ -61,16 +63,9 @@ export function processParkAnswersView(
   }
 }
 
-/**
- * Whether an answer is a quiet link rather than a button: carrying on
- * unchecked and the endings — except a ready answer about a break already at
- * the base, whose leaving-out is one of its buttons. Pure.
- */
-export function parkAnswerIsMinor(
-  offer: Pick<ProcessParkChoice, 'choice' | 'preExistingBreak'>,
-): boolean {
-  if (!PARK_MINOR_CHOICES.has(offer.choice)) return false
-  return !offer.preExistingBreak || offer.choice === 'abandon'
+/** Whether an answer is a quiet link rather than a button: the endings. Pure. */
+export function parkAnswerIsMinor(offer: Pick<ProcessParkChoice, 'choice'>): boolean {
+  return PARK_MINOR_CHOICES.has(offer.choice)
 }
 
 /** The choice an answer in the person's own words goes with at a stop — none when the stop takes no words. Pure. */

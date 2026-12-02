@@ -5,11 +5,15 @@ import type {
   ProcessRun,
   ProcessVerifyProof,
 } from 'thefactory-tools/types'
-import { PROCESS_PRE_EXISTING_BREAK_TEXT } from 'thefactory-tools/constants'
+import {
+  PROCESS_MANAGER_CANNOT_PRODUCE_CONTINUE_WHY,
+  PROCESS_PRE_EXISTING_BREAK_TEXT,
+} from 'thefactory-tools/constants'
 import { processPreExistingBreakAsk } from 'thefactory-tools/utils'
 import {
   PROCESS_TRY_BUILD_NOT_SHOWN_TITLE,
   type EvidenceTile,
+  type ProcessManagerEscalationView,
   type ProcessTryBuildView,
 } from 'thefactory-ui/headless'
 
@@ -244,6 +248,65 @@ export const CARRIED_TRY_BUILD: ProcessTryBuildView = {
     {
       title: PROCESS_TRY_BUILD_NOT_SHOWN_TITLE,
       steps: ['Long paste wraps inside the box', 'Text selection handles stay on screen'],
+    },
+  ],
+}
+
+/** The prover's own words: the screens asked of it cannot be produced. */
+const CANNOT_PRODUCE = {
+  reason:
+    'The share sheet is drawn by iOS, outside the app: no simulator capture shows it, on fake data or otherwise.',
+  screens: true,
+}
+
+/** Verify stopped because its prover says the before/after screens of the share sheet cannot be produced. */
+export const CANNOT_PRODUCE_RUN: ProcessRun = feature({
+  ledger: [
+    done('implement-1', 'implement', 0),
+    done('checks-1', 'checks', 1),
+    done('review-1', 'code-review', 2),
+    verifyEntry({
+      summary: 'No screens filed: the prover says the share sheet cannot be captured.',
+      proof: {
+        pairs: [],
+        newScreenIds: [],
+        recordingIds: [],
+        outcome: 'unchecked',
+        cannotProduce: CANNOT_PRODUCE,
+      },
+    }),
+  ],
+  park: {
+    reason: 'step-unchecked',
+    stepId: 'verify',
+    message: 'Verify could not show the share sheet: no screens were filed.',
+    parkedAt: 4,
+  },
+})
+
+/** The manager's card at that stop: carrying on leads, trying again and the developer below it. */
+export const CANNOT_PRODUCE_MANAGER: ProcessManagerEscalationView = {
+  reason: 'It is a choice about scope or the product',
+  what: [],
+  found:
+    'Missing proof: before/after screens of the share sheet. The prover reports they cannot be produced — iOS draws the sheet outside the app, so no capture shows it.',
+  tried: [],
+  recommendation:
+    'Carry on without the share-sheet screens: the prover itself says they cannot be produced. Try again or send it to the developer only if a capture can be made another way.',
+  recommendedChoice: 'continue',
+  runId: CANNOT_PRODUCE_RUN.id,
+  answers: [
+    { choice: 'continue', why: PROCESS_MANAGER_CANNOT_PRODUCE_CONTINUE_WHY(CANNOT_PRODUCE.reason) },
+    {
+      choice: 'retry',
+      label: 'Try again on the app’s own share preview',
+      note: 'Capture the in-app share preview before and after on fake data, instead of the system sheet.',
+      why: 'Only if the in-app preview shows the change.',
+    },
+    {
+      choice: 'send-to-developer',
+      note: 'Add an in-app preview of what the share sheet receives, so it can be captured.',
+      why: 'Only if a capturable preview is worth building.',
     },
   ],
 }

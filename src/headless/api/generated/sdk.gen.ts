@@ -1666,6 +1666,12 @@ import type {
   SetProcessRunSlotCapData,
   SetProcessRunSlotCapErrors,
   SetProcessRunSlotCapResponses,
+  DismissProcessRunPlanApprovedData,
+  DismissProcessRunPlanApprovedErrors,
+  DismissProcessRunPlanApprovedResponses,
+  DismissProcessGroupRunPlanApprovedData,
+  DismissProcessGroupRunPlanApprovedErrors,
+  DismissProcessGroupRunPlanApprovedResponses,
   SetProcessRunTurnLimitData,
   SetProcessRunTurnLimitErrors,
   SetProcessRunTurnLimitResponses,
@@ -3599,6 +3605,20 @@ export const attachProcessRunGroupStory = <ThrowOnError extends boolean = false>
     },
   })
 
+export const dismissProcessRunPlanApproved = <ThrowOnError extends boolean = false>(
+  options: Options<DismissProcessRunPlanApprovedData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    DismissProcessRunPlanApprovedResponses,
+    DismissProcessRunPlanApprovedErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-runs/{runId}/plan-approved/dismiss',
+    ...options,
+  })
+
 export const setProcessRunTurnLimit = <ThrowOnError extends boolean = false>(
   options: Options<SetProcessRunTurnLimitData, ThrowOnError>,
 ) =>
@@ -4057,6 +4077,20 @@ export const getProcessGroupRun = <ThrowOnError extends boolean = false>(
     responseType: 'json',
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/process-group-runs/{groupRunId}',
+    ...options,
+  })
+
+export const dismissProcessGroupRunPlanApproved = <ThrowOnError extends boolean = false>(
+  options: Options<DismissProcessGroupRunPlanApprovedData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    DismissProcessGroupRunPlanApprovedResponses,
+    DismissProcessGroupRunPlanApprovedErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-group-runs/{groupRunId}/plan-approved/dismiss',
     ...options,
   })
 
