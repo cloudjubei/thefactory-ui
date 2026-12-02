@@ -1,8 +1,13 @@
 import { useState, type ReactNode } from 'react'
-import { recordingSitesView, type SignInSessionView } from 'thefactory-ui/headless'
+import {
+  recordingSitesView,
+  type SignInReturnState,
+  type SignInSessionView,
+} from 'thefactory-ui/headless'
 import {
   Button,
   RecordingSitesPanel,
+  SignInReturnPage,
   SignInSessionDialog,
   SignInSessionPage,
   SignInSessionPanel,
@@ -46,19 +51,38 @@ function PageScene({ device, step = 'live' }: { device: Device; step?: SignInPag
       page={<LivePage device={device} step={step} />}
       onClose={noop}
       onAnswer={noop}
+      onOpenPage={noop}
+      onAlternative={noop}
     />,
   )
 }
 
+const CARD: Record<Device, string> = {
+  desktop: 'h-[460px] w-[512px]',
+  phone: 'h-[640px] w-[390px]',
+}
+
 function PromptScene({ view, device = 'desktop' }: { view: SignInSessionView; device?: Device }) {
-  return frame(
-    device,
-    <SignInSessionPanel
-      view={view}
-      page={view.page ? <LivePage device={device} step="live" /> : undefined}
-      onClose={noop}
-      onAnswer={noop}
-    />,
+  return (
+    <div
+      className={`${CARD[device]} flex max-w-full flex-col overflow-hidden rounded-lg border border-(--border-subtle)`}
+    >
+      <SignInSessionPanel
+        view={view}
+        onClose={noop}
+        onAnswer={noop}
+        onOpenPage={noop}
+        onAlternative={noop}
+      />
+    </div>
+  )
+}
+
+function ReturnScene({ state }: { state: SignInReturnState }) {
+  return (
+    <div className="flex h-[320px] w-[640px] max-w-full overflow-hidden rounded-lg border border-(--border-subtle)">
+      <SignInReturnPage state={state} />
+    </div>
   )
 }
 
@@ -105,6 +129,8 @@ function Flow({ start }: { start: Stage }) {
           }
           onClose={() => setStage('hidden')}
           onAnswer={noop}
+          onOpenPage={noop}
+          onAlternative={noop}
         />
       ) : null}
     </div>
@@ -114,12 +140,13 @@ function Flow({ start }: { start: Stage }) {
 export const SIGN_IN_SESSION_SCENES: Scene[] = [
   {
     id: 'sign-in-session',
-    title: 'Sign in inside the app',
-    component: 'SignInSessionPanel, SignInSessionPage, SignInSessionDialog (SignInSessionHost)',
+    title: 'Sign in through the device’s own browser',
+    component:
+      'SignInSessionPanel, SignInSessionPage, SignInSessionDialog (SignInSessionHost), SignInReturnPage',
     group: 'Settings',
     wide: true,
     description:
-      'One way to sign in to an outside service, used wherever the app needs one; a recording site is its first user. Pressing a sign-in button opens the service’s own sign-in inside the app, over whatever the person was on, and the app never opens a browser window on the machine running the backend. It shows one of two things. A live page: the site’s own sign-in page, opened out of sight in the person’s browser profile on the backend and shown here as it paints; clicks, scrolling and typing go to that page, so a password is typed into the site’s own field and is kept nowhere by the app. It has no address bar and no pick or mark tools: a sign-in shows only its own page. Or a prompt, for a sign-in run by something else, such as a command-line tool that names an address and waits: a line saying what to do, the live page of that address beside it (above it on a phone), its address over the page, a code to enter there shown large with Copy for a device sign-in, and a field for the code the service shows, with Send. Nothing ever opens in the person’s own browser. Above either: what is being signed in to, the line "This closes by itself once you’re signed in", and Close. When the service shows the person signed in, the view goes by itself and they are back on the row they pressed, which now reads Signed in. Close ends the sign-in by hand and the row keeps what was last seen. A press beside the dialog or Escape does not close it: both are easy to make while typing a password. Nobody signing in for 15 minutes closes it too, and the row then says so. Pressing the row’s button while its sign-in is open shows the same one again. On a phone it is a screen of its own, pushed over Settings, and a line under the page types into the field the person tapped.',
+      'One way to sign in to an outside service, used wherever the app needs one. Pressing a sign-in button opens the provider’s page in the device’s own default browser, from that same press: a new tab on the web, the system browser on the desktop and the phone. Saved passwords, passkeys, autocomplete, existing sessions and copying all work there. The app keeps a small card open: "Finish signing in in your browser", Open sign-in page to open it again, a code to type there shown large with Copy (copied as the page opened), a field for a code the page gives back, and under "Not back in Overseer?" the way back when the browser cannot reach this machine: the provider’s own other way when it has one, else a field for the address the browser ended on, with Paste. When the provider sends the browser back, the backend keeps the sign-in and the browser goes back into the app (overseer:// on the desktop, thefactory-overseer:// on the phone; on the web the tab closes itself); the card closes by itself, with nothing to press. A recording site is the one exception: the backend fetches recordings through its own browser profile, so its sign-in stays inside the app as a live page, opened out of sight on the backend and shown here as it paints; clicks, scrolling and typing go to that page, with no address bar and no pick or mark tools. Above either: what is being signed in to, the line "This closes by itself once you’re signed in", and Close. Close ends the sign-in by hand. A press beside the dialog or Escape does not close it. Nobody signing in for 15 minutes closes it too, and whoever started it says so. On a phone it is a screen of its own, pushed over the screen pressed on.',
     states: [
       {
         id: 'page',
@@ -142,46 +169,67 @@ export const SIGN_IN_SESSION_SCENES: Scene[] = [
       },
       {
         id: 'prompt-starting',
-        title: 'A prompt: starting',
-        description: 'A sign-in with no page of its own, before it has said what to do.',
+        title: 'In the browser: starting',
+        description: 'Shown at once on the press, before the provider has said where to sign in.',
         render: () => <PromptScene view={SIGN_IN_PROMPTS.starting!} />,
       },
       {
-        id: 'prompt-page-and-code',
-        title: 'A prompt: its page beside it, a code to paste',
+        id: 'prompt-waiting',
+        title: 'In the browser: waiting',
         description:
-          'The address opens inside the app, in the person’s sign-in profile, with its address above it; the field takes the code the page shows. Nothing opens in their own browser.',
-        render: () => <PromptScene view={SIGN_IN_PROMPTS['page-and-code']!} />,
-      },
-      {
-        id: 'prompt-answering',
-        title: 'A prompt: the code is on its way',
-        render: () => <PromptScene view={SIGN_IN_PROMPTS.answering!} />,
-      },
-      {
-        id: 'prompt-refused',
-        title: 'A prompt: the code was not taken',
-        description: 'Why, under the field; the field is empty again for another try.',
-        render: () => <PromptScene view={SIGN_IN_PROMPTS.refused!} />,
+          'The provider’s page opened in the device’s own browser on the press, where saved passwords, passkeys and copying work. The card waits for it and offers it again. Under "Not back in Overseer?" is the way back when the browser cannot reach this machine, from a phone or another computer: the field the sign-in asks for, here the address the browser ended on. Paste reads the clipboard and sends an address at once; once the app is back in front, Paste is the button to press.',
+        render: () => <PromptScene view={SIGN_IN_PROMPTS.waiting!} />,
       },
       {
         id: 'prompt-device-code',
-        title: 'A prompt: a code to enter on the page',
+        title: 'In the browser: a code to copy',
         description:
-          'For a device sign-in: the code shows large with Copy, to paste into the page beside it.',
+          'For a device sign-in: the code shows large with Copy, and was copied as the page opened, so it only needs pasting there. It finishes by itself, so there is nothing to paste back.',
         render: () => <PromptScene view={SIGN_IN_PROMPTS['device-code']!} />,
       },
       {
-        id: 'prompt-page-only',
-        title: 'A prompt: only its page',
-        description: 'For a service that needs nothing given back.',
-        render: () => <PromptScene view={SIGN_IN_PROMPTS['page-only']!} />,
+        id: 'prompt-paste-code',
+        title: 'In the browser: a code to bring back',
+        description:
+          'For a provider whose page shows a code to give back, such as a command-line tool’s: its field sits under "Not back in Overseer?", named as the sign-in names it, with Paste.',
+        render: () => <PromptScene view={SIGN_IN_PROMPTS['paste-code']!} />,
+      },
+      {
+        id: 'prompt-code-asked',
+        title: 'A value asked for, with no page',
+        description:
+          'A sign-in that opens no page and only asks for a value: the field, with Send.',
+        render: () => <PromptScene view={SIGN_IN_PROMPTS['code-asked']!} />,
       },
       {
         id: 'prompt-finishing',
-        title: 'A prompt: finishing',
-        description: 'No page, nothing to give: it waits for the service.',
-        render: () => <PromptScene view={SIGN_IN_PROMPTS['code-only']!} />,
+        title: 'Finishing',
+        description: 'No page, nothing to give: it waits for the provider.',
+        render: () => <PromptScene view={SIGN_IN_PROMPTS.finishing!} />,
+      },
+      {
+        id: 'prompt-alternative',
+        title: 'Not back: the provider’s other way',
+        description:
+          'When the provider has a way of its own to finish without coming back, such as a code, the fallback is its button in place of the field, named as the sign-in names it. Pressing it switches the sign-in over and shows what it asks next.',
+        render: () => <PromptScene view={SIGN_IN_PROMPTS.alternative!} />,
+      },
+      {
+        id: 'prompt-switching',
+        title: 'Not back: switching to the other way',
+        description: 'Busy at once on the press; pressing again sends nothing more.',
+        render: () => <PromptScene view={SIGN_IN_PROMPTS.switching!} />,
+      },
+      {
+        id: 'prompt-paste',
+        title: 'Not back: the pasted address on its way',
+        render: () => <PromptScene view={SIGN_IN_PROMPTS.paste!} />,
+      },
+      {
+        id: 'prompt-failed',
+        title: 'Not back: the address was not taken',
+        description: 'Why, under the field; the field is empty again for another try.',
+        render: () => <PromptScene view={SIGN_IN_PROMPTS.failed!} />,
       },
       {
         id: 'phone-page',
@@ -190,8 +238,28 @@ export const SIGN_IN_SESSION_SCENES: Scene[] = [
       },
       {
         id: 'phone-prompt',
-        title: 'A prompt, at a phone’s width',
-        render: () => <PromptScene view={SIGN_IN_PROMPTS['device-code']!} device="phone" />,
+        title: 'In the browser, at a phone’s width',
+        render: () => <PromptScene view={SIGN_IN_PROMPTS.waiting!} device="phone" />,
+      },
+      {
+        id: 'return-sending',
+        title: 'Back on the app’s own address: handing it over',
+        description:
+          'The page a provider sends the browser back to, in the tab the sign-in opened, when it was registered to come back to the app’s own address. It hands the address to the backend.',
+        render: () => <ReturnScene state="sending" />,
+      },
+      {
+        id: 'return-signed-in',
+        title: 'Back on the app’s own address: signed in',
+        description:
+          'The tab closes itself; where the browser keeps it open it says so. The card in the app has already closed.',
+        render: () => <ReturnScene state="signed-in" />,
+      },
+      {
+        id: 'return-unmatched',
+        title: 'Back on the app’s own address: nothing waiting',
+        description: 'No open sign-in matched the address, so the tab stays.',
+        render: () => <ReturnScene state="unmatched" />,
       },
       {
         id: 'flow',

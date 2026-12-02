@@ -513,6 +513,213 @@ export type StandaloneTask = {
   contextFiles?: Array<string>
 }
 
+export type Status = 'pending' | 'in_progress' | 'reviewable' | 'done' | 'blocked' | 'deferred'
+
+export type FeatureSetup = 'fake-data' | 'dev-simulation'
+
+export type ProofKind =
+  | 'unit-tests'
+  | 'checks'
+  | 'code-review'
+  | 'ui-before-after'
+  | 'ui-video'
+  | 'try-it'
+  | 'live-backend'
+  | 'live-check'
+  | 'manual'
+
+export type LiveCheckMode = 'required' | 'ask-me'
+
+export type LiveCheckOptions = {
+  mode: LiveCheckMode
+  beforeAndAfter?: boolean
+}
+
+export type ProofPlan = {
+  kinds: Array<ProofKind>
+  notes?: string
+  liveCheck?: {
+    mode: LiveCheckMode
+    beforeAndAfter?: boolean
+  }
+}
+
+export type FeatureQuestionKind = 'question' | 'blocker'
+
+export type AwaitedWork =
+  | {
+      projectId: string
+      kind: 'feature'
+      storyId: string
+      featureId?: string
+    }
+  | {
+      projectId: string
+      kind: 'feature-request'
+      requestId: string
+    }
+  | {
+      projectId: string
+      kind: 'run'
+      runId: string
+    }
+  | {
+      projectId: string
+      kind: 'base-fix'
+      sha: string
+    }
+  | {
+      projectId: string
+      kind: 'commit'
+      sha: string
+    }
+  | {
+      projectId: string
+      kind: 'symbol'
+      name: string
+      path?: string
+    }
+
+export type FeatureQuestionAnsweredBy = 'user' | 'system'
+
+export type FeatureQuestion = {
+  id: string
+  admission?: 'preparing' | 'ready'
+  question: string
+  kind?: 'question' | 'blocker'
+  waitsOn?:
+    | {
+        projectId: string
+        kind: 'feature'
+        storyId: string
+        featureId?: string
+      }
+    | {
+        projectId: string
+        kind: 'feature-request'
+        requestId: string
+      }
+    | {
+        projectId: string
+        kind: 'run'
+        runId: string
+      }
+    | {
+        projectId: string
+        kind: 'base-fix'
+        sha: string
+      }
+    | {
+        projectId: string
+        kind: 'commit'
+        sha: string
+      }
+    | {
+        projectId: string
+        kind: 'symbol'
+        name: string
+        path?: string
+      }
+  answer?: string
+  askedAt: string
+  answeredAt?: string
+  answeredBy?: 'user' | 'system'
+}
+
+export type ExternalRef = {
+  provider: string
+  externalId: string
+  sourceTenant?: string
+  sourceItemId?: string
+  url?: string
+  title?: string
+}
+
+export type StoryNoteAuthor = 'user' | 'agent'
+
+export type StoryNote = {
+  id: string
+  label: string
+  value: string
+  author: StoryNoteAuthor
+  createdAt: string
+  updatedAt: string
+}
+
+export type Feature = {
+  id: string
+  status: Status
+  title: string
+  description: string
+  context: Array<string>
+  files?: Array<string>
+  plan?: string
+  kind?: 'design' | 'code'
+  followUp?: 'code-review'
+  setup?: 'fake-data' | 'dev-simulation'
+  acceptance?: string
+  proofPlan?: {
+    kinds: Array<
+      | 'unit-tests'
+      | 'checks'
+      | 'code-review'
+      | 'ui-before-after'
+      | 'ui-video'
+      | 'try-it'
+      | 'live-backend'
+      | 'live-check'
+      | 'manual'
+    >
+    notes?: string
+    liveCheck?: {
+      mode: 'required' | 'ask-me'
+      beforeAndAfter?: boolean
+    }
+  }
+  blockers?: Array<string>
+  rejection?: string
+  questions?: Array<FeatureQuestion>
+  externalIds?: Array<ExternalRef>
+  notes?: Array<StoryNote>
+  createdAt: string
+  updatedAt: string
+  completedAt?: string
+}
+
+export type Story = {
+  id: string
+  title: string
+  description: string
+  status: Status
+  features: Array<Feature>
+  blockers?: Array<string>
+  rejection?: string
+  proofPlan?: {
+    kinds: Array<
+      | 'unit-tests'
+      | 'checks'
+      | 'code-review'
+      | 'ui-before-after'
+      | 'ui-video'
+      | 'try-it'
+      | 'live-backend'
+      | 'live-check'
+      | 'manual'
+    >
+    notes?: string
+    liveCheck?: {
+      mode: 'required' | 'ask-me'
+      beforeAndAfter?: boolean
+    }
+  }
+  plan?: string
+  externalIds?: Array<ExternalRef>
+  notes?: Array<StoryNote>
+  createdAt: string
+  updatedAt: string
+  completedAt?: string
+}
+
 export type AgentTypeId = string
 
 export type ChatContextAgentRun = {
@@ -571,6 +778,39 @@ export type GitWorkBranch = {
 }
 
 export type AgentRunParams = {
+  plannedStory?: {
+    id: string
+    title: string
+    description: string
+    status: Status
+    features: Array<Feature>
+    blockers?: Array<string>
+    rejection?: string
+    proofPlan?: {
+      kinds: Array<
+        | 'unit-tests'
+        | 'checks'
+        | 'code-review'
+        | 'ui-before-after'
+        | 'ui-video'
+        | 'try-it'
+        | 'live-backend'
+        | 'live-check'
+        | 'manual'
+      >
+      notes?: string
+      liveCheck?: {
+        mode: 'required' | 'ask-me'
+        beforeAndAfter?: boolean
+      }
+    }
+    plan?: string
+    externalIds?: Array<ExternalRef>
+    notes?: Array<StoryNote>
+    createdAt: string
+    updatedAt: string
+    completedAt?: string
+  }
   agentType: AgentTypeId
   chatContext: AgentRunChatContext
   standaloneTask?: {
@@ -594,6 +834,7 @@ export type AgentRunParams = {
   workBranchStartSha?: string
   acceptUnchangedFinish?: boolean
   workspaceFiles?: Array<string>
+  repoFolder?: string
   agentRole?:
     | 'developer'
     | 'developer-verifier'
@@ -1178,33 +1419,6 @@ export type AgentRunWorkScope = {
 
 export type CapturePlatform = 'android' | 'ios' | 'web'
 
-export type ProofKind =
-  | 'unit-tests'
-  | 'checks'
-  | 'code-review'
-  | 'ui-before-after'
-  | 'ui-video'
-  | 'try-it'
-  | 'live-backend'
-  | 'live-check'
-  | 'manual'
-
-export type LiveCheckMode = 'required' | 'ask-me'
-
-export type LiveCheckOptions = {
-  mode: LiveCheckMode
-  beforeAndAfter?: boolean
-}
-
-export type ProofPlan = {
-  kinds: Array<ProofKind>
-  notes?: string
-  liveCheck?: {
-    mode: LiveCheckMode
-    beforeAndAfter?: boolean
-  }
-}
-
 export type AgentRunCaptureAccess = {
   deviceAutomation: boolean
   platforms: Array<CapturePlatform>
@@ -1554,6 +1768,7 @@ export type ProcessManagerEscalationReason =
   | 'destructive'
   | 'repeated-failure'
   | 'guard-limit'
+  | 'out-of-turns'
   | 'judgement'
   | 'hold-timeout'
   | 'no-decision'
@@ -1593,17 +1808,20 @@ export type ProcessManagerEscalation = {
     | 'destructive'
     | 'repeated-failure'
     | 'guard-limit'
+    | 'out-of-turns'
     | 'judgement'
     | 'hold-timeout'
     | 'no-decision'
     | 'not-started'
     | 'circling'
+    | 'cross-project'
   what: string
   found: string
   tried: Array<string>
   recommendation: string
   recommendedChoice?: ProcessResumeChoice | 'delegate' | 'recover'
   answers?: Array<ProcessManagerAnswer>
+  hostAnswers?: true
   moreTries?: {
     verdict: 'helps' | 'pointless'
     why: string
@@ -1874,6 +2092,7 @@ export type CompletionUserMessage = {
   images?: Array<CompletionImage>
   appNotes?: Array<ChatAppNote>
   handoffFrom?: string
+  startsContext?: true
   backgroundResults?: Array<ChatBackgroundJobResult>
   restartedAfter?: {
     cause: CompletionStopCause
@@ -1886,11 +2105,38 @@ export type CompletionUserMessage = {
   requestOnly?: boolean
 }
 
+export type CompletionPromptPrefixParts = {
+  sharedTools: string
+  specificTools: string
+  system: string
+  systemTail?: string
+  sharedToolsTokens: number
+  prefixTokens: number
+}
+
+export type CompletionPromptPrefixWarmth = {
+  part: 'prefix' | 'shared-tools'
+  sinceMs: number
+}
+
+export type CompletionPromptPrefix = CompletionPromptPrefixParts & {
+  warm?: {
+    part: 'prefix' | 'shared-tools'
+    sinceMs: number
+  }
+}
+
 export type CompletionRequestShape = {
   items: number
   images: number
   firstChangedItem?: number
   fixedChanged?: true
+  prefix?: CompletionPromptPrefixParts & {
+    warm?: {
+      part: 'prefix' | 'shared-tools'
+      sinceMs: number
+    }
+  }
 }
 
 export type UsageTokenField = 'input' | 'output' | 'cacheRead' | 'cacheWrite'
@@ -1957,6 +2203,12 @@ export type CompletionUsage = {
     images: number
     firstChangedItem?: number
     fixedChanged?: true
+    prefix?: CompletionPromptPrefixParts & {
+      warm?: {
+        part: 'prefix' | 'shared-tools'
+        sinceMs: number
+      }
+    }
   }
   reasoningTokens?: number
   cost?: number
@@ -2026,6 +2278,12 @@ export type CompletionAssistantMessage = {
       images: number
       firstChangedItem?: number
       fixedChanged?: true
+      prefix?: CompletionPromptPrefixParts & {
+        warm?: {
+          part: 'prefix' | 'shared-tools'
+          sinceMs: number
+        }
+      }
     }
     reasoningTokens?: number
     cost?: number
@@ -3113,6 +3371,8 @@ export type ToolName =
   | 'addStoryNote'
   | 'updateStoryNote'
   | 'removeStoryNote'
+  | 'askPlanQuestion'
+  | 'dropPlanFeature'
   | 'listTests'
   | 'runTests'
   | 'runAllTests'
@@ -3288,6 +3548,7 @@ export type CompletionSettings = {
   maxTurns: number
   numberMessagesToSend: number
   availableTools: Array<string>
+  sharedToolNames?: Array<string>
   forceFinishTools: Array<string>
   toolCatalogue?: boolean
   cliAvailableTools?: Array<string>
@@ -3416,6 +3677,44 @@ export type TranscriptFallbackDecision = {
   reason: 'off' | 'session-present' | 'below-threshold' | 'recent-checkpoint' | 'summarize'
 }
 
+export type ChatMessageWho = 'person' | 'handoff' | 'agent' | 'card' | 'tool'
+
+export type ChatSearchQuery = {
+  query: string
+  who?: 'person' | 'handoff' | 'agent' | 'card' | 'tool'
+  limit?: number
+}
+
+export type ChatSearchMatch = {
+  n: number
+  who: ChatMessageWho
+  tool?: string
+  snippet: string
+}
+
+export type ChatSearchResult = {
+  total: number
+  matches: Array<ChatSearchMatch>
+}
+
+export type ChatReadRange = {
+  from: number
+  to: number
+}
+
+export type ChatReadMessage = {
+  n: number
+  who: ChatMessageWho
+  tool?: string
+  text: string
+  cut?: true
+}
+
+export type ChatReadResult = {
+  total: number
+  messages: Array<ChatReadMessage>
+}
+
 export type ChatContextCheckpointOutcome = 'finished' | 'skipped' | 'cancelled' | 'failed'
 
 export type ChatContextCheckpointEvent = {
@@ -3429,6 +3728,16 @@ export type ChatContextCheckpointEvent = {
 export type ChatContextBoundary = {
   messageId: string
   at: string
+}
+
+export type ContextBoundaryMessage = {
+  id?: string
+  role: string
+  content?: unknown
+  startedAt?: string
+  handoffFrom?: string
+  backgroundResults?: Array<unknown>
+  startsContext?: true
 }
 
 export type ChatContextType =
@@ -3642,7 +3951,7 @@ export type ChatApiTurn = {
 export type ChatNotifyLevel = 'everything' | 'needs-me' | 'nothing'
 
 export type ChatAboutRun = {
-  projectId: string
+  projectId?: string
   runId: string
 }
 
@@ -3687,6 +3996,12 @@ export type Chat = {
         images: number
         firstChangedItem?: number
         fixedChanged?: true
+        prefix?: CompletionPromptPrefixParts & {
+          warm?: {
+            part: 'prefix' | 'shared-tools'
+            sinceMs: number
+          }
+        }
       }
       reasoningTokens?: number
       cost?: number
@@ -3719,6 +4034,7 @@ export type Chat = {
     processRunParkedAt?: number
     processGroupRunId?: string
     handoffFrom?: string
+    startsContext?: true
     appNotes?: Array<ChatAppNote>
     videoMarks?: Array<VideoMarkedMoment>
     answersHandoffFrom?: string
@@ -3799,7 +4115,7 @@ export type Chat = {
   listShownAt?: string
   notifyLevel?: 'everything' | 'needs-me' | 'nothing'
   aboutRun?: {
-    projectId: string
+    projectId?: string
     runId: string
   }
   createdAt?: string
@@ -3808,19 +4124,6 @@ export type Chat = {
 
 export type ChatSummary = {
   title?: string
-  dynamicContext?: {
-    task: string
-    plan: string
-    pending: Array<string>
-    done: Array<string>
-    contextFiles: Array<ChatDynamicContextContextFile>
-    constraints: Array<string>
-    assumptions: Array<string>
-    risks: Array<string>
-    openQuestions: Array<string>
-    repoMap: Array<ChatDynamicContextRepoMapEntry>
-    lastUpdated: string
-  }
   contextBoundary?: {
     messageId: string
     at: string
@@ -3872,7 +4175,7 @@ export type ChatSummary = {
   listShownAt?: string
   notifyLevel?: 'everything' | 'needs-me' | 'nothing'
   aboutRun?: {
-    projectId: string
+    projectId?: string
     runId: string
   }
   createdAt: string
@@ -3932,6 +4235,12 @@ export type ChatCreateInput = {
         images: number
         firstChangedItem?: number
         fixedChanged?: true
+        prefix?: CompletionPromptPrefixParts & {
+          warm?: {
+            part: 'prefix' | 'shared-tools'
+            sinceMs: number
+          }
+        }
       }
       reasoningTokens?: number
       cost?: number
@@ -3964,6 +4273,7 @@ export type ChatCreateInput = {
     processRunParkedAt?: number
     processGroupRunId?: string
     handoffFrom?: string
+    startsContext?: true
     appNotes?: Array<ChatAppNote>
     videoMarks?: Array<VideoMarkedMoment>
     answersHandoffFrom?: string
@@ -4064,6 +4374,12 @@ export type ChatEditInput = {
         images: number
         firstChangedItem?: number
         fixedChanged?: true
+        prefix?: CompletionPromptPrefixParts & {
+          warm?: {
+            part: 'prefix' | 'shared-tools'
+            sinceMs: number
+          }
+        }
       }
       reasoningTokens?: number
       cost?: number
@@ -4096,6 +4412,7 @@ export type ChatEditInput = {
     processRunParkedAt?: number
     processGroupRunId?: string
     handoffFrom?: string
+    startsContext?: true
     appNotes?: Array<ChatAppNote>
     videoMarks?: Array<VideoMarkedMoment>
     answersHandoffFrom?: string
@@ -4166,7 +4483,7 @@ export type ChatTopicCreateInput = {
   entityId: string
   title?: string
   aboutRun?: {
-    projectId: string
+    projectId?: string
     runId: string
   }
 }
@@ -4251,7 +4568,7 @@ export type ChatUpdate = {
     listShownAt?: string
     notifyLevel?: 'everything' | 'needs-me' | 'nothing'
     aboutRun?: {
-      projectId: string
+      projectId?: string
       runId: string
     }
     createdAt: string
@@ -4934,186 +5251,6 @@ export type ProjectRegistryEntry = {
 }
 
 export type ProjectSpec = ProjectRegistryEntry & ProjectConfig
-
-export type Status = 'pending' | 'in_progress' | 'reviewable' | 'done' | 'blocked' | 'deferred'
-
-export type FeatureSetup = 'fake-data' | 'dev-simulation'
-
-export type FeatureQuestionKind = 'question' | 'blocker'
-
-export type AwaitedWork =
-  | {
-      projectId: string
-      kind: 'feature'
-      storyId: string
-      featureId?: string
-    }
-  | {
-      projectId: string
-      kind: 'feature-request'
-      requestId: string
-    }
-  | {
-      projectId: string
-      kind: 'run'
-      runId: string
-    }
-  | {
-      projectId: string
-      kind: 'base-fix'
-      sha: string
-    }
-  | {
-      projectId: string
-      kind: 'commit'
-      sha: string
-    }
-  | {
-      projectId: string
-      kind: 'symbol'
-      name: string
-      path?: string
-    }
-
-export type FeatureQuestionAnsweredBy = 'user' | 'system'
-
-export type FeatureQuestion = {
-  id: string
-  admission?: 'preparing' | 'ready'
-  question: string
-  kind?: 'question' | 'blocker'
-  waitsOn?:
-    | {
-        projectId: string
-        kind: 'feature'
-        storyId: string
-        featureId?: string
-      }
-    | {
-        projectId: string
-        kind: 'feature-request'
-        requestId: string
-      }
-    | {
-        projectId: string
-        kind: 'run'
-        runId: string
-      }
-    | {
-        projectId: string
-        kind: 'base-fix'
-        sha: string
-      }
-    | {
-        projectId: string
-        kind: 'commit'
-        sha: string
-      }
-    | {
-        projectId: string
-        kind: 'symbol'
-        name: string
-        path?: string
-      }
-  answer?: string
-  askedAt: string
-  answeredAt?: string
-  answeredBy?: 'user' | 'system'
-}
-
-export type ExternalRef = {
-  provider: string
-  externalId: string
-  sourceTenant?: string
-  sourceItemId?: string
-  url?: string
-  title?: string
-}
-
-export type StoryNoteAuthor = 'user' | 'agent'
-
-export type StoryNote = {
-  id: string
-  label: string
-  value: string
-  author: StoryNoteAuthor
-  createdAt: string
-  updatedAt: string
-}
-
-export type Feature = {
-  id: string
-  status: Status
-  title: string
-  description: string
-  context: Array<string>
-  files?: Array<string>
-  plan?: string
-  kind?: 'design' | 'code'
-  followUp?: 'code-review'
-  setup?: 'fake-data' | 'dev-simulation'
-  acceptance?: string
-  proofPlan?: {
-    kinds: Array<
-      | 'unit-tests'
-      | 'checks'
-      | 'code-review'
-      | 'ui-before-after'
-      | 'ui-video'
-      | 'try-it'
-      | 'live-backend'
-      | 'live-check'
-      | 'manual'
-    >
-    notes?: string
-    liveCheck?: {
-      mode: 'required' | 'ask-me'
-      beforeAndAfter?: boolean
-    }
-  }
-  blockers?: Array<string>
-  rejection?: string
-  questions?: Array<FeatureQuestion>
-  externalIds?: Array<ExternalRef>
-  notes?: Array<StoryNote>
-  createdAt: string
-  updatedAt: string
-  completedAt?: string
-}
-
-export type Story = {
-  id: string
-  title: string
-  description: string
-  status: Status
-  features: Array<Feature>
-  blockers?: Array<string>
-  rejection?: string
-  proofPlan?: {
-    kinds: Array<
-      | 'unit-tests'
-      | 'checks'
-      | 'code-review'
-      | 'ui-before-after'
-      | 'ui-video'
-      | 'try-it'
-      | 'live-backend'
-      | 'live-check'
-      | 'manual'
-    >
-    notes?: string
-    liveCheck?: {
-      mode: 'required' | 'ask-me'
-      beforeAndAfter?: boolean
-    }
-  }
-  plan?: string
-  externalIds?: Array<ExternalRef>
-  notes?: Array<StoryNote>
-  createdAt: string
-  updatedAt: string
-  completedAt?: string
-}
 
 export type ChatContextArguments = {
   type:
@@ -8619,6 +8756,11 @@ export type ReviewRecordingRef = {
   to?: string
 }
 
+export type ReviewSubmissionFrom = {
+  name: string
+  slackUserId?: string
+}
+
 export type ReviewSubmission = {
   text: string
   pastedAt: string
@@ -8628,6 +8770,10 @@ export type ReviewSubmission = {
   links: Array<string>
   attachments: Array<string>
   settings: Array<string>
+  from?: {
+    name: string
+    slackUserId?: string
+  }
 }
 
 export type ReviewRecordingChecked = {
@@ -8820,6 +8966,10 @@ export type StartColleagueReviewRoundInput = {
     links: Array<string>
     attachments: Array<string>
     settings: Array<string>
+    from?: {
+      name: string
+      slackUserId?: string
+    }
   }
 }
 
@@ -9029,6 +9179,10 @@ export type ColleagueReviewMode = 'inline' | 'process'
 export type ParseReviewSubmissionOptions = {
   attachments?: Array<string>
   now: string
+  from?: {
+    name: string
+    slackUserId?: string
+  }
 }
 
 export type ColleagueReviewSource = {
@@ -9335,6 +9489,11 @@ export type CompletionRequestFingerprint = {
   items: Array<string>
 }
 
+export type CompletionPromptPrefixLives = {
+  prefixMs: number
+  sharedToolsMs: number
+}
+
 export type CompletionUsageSource = {
   source?: 'api' | 'cli'
   cliTool?: string
@@ -9541,9 +9700,15 @@ export type ModelListResponse = {
   models?: Array<ListedModel>
 }
 
+export type AnthropicCacheMark = {
+  type: 'ephemeral'
+  ttl?: '1h'
+}
+
 export type AnthropicCacheControl = {
   cache_control?: {
     type: 'ephemeral'
+    ttl?: '1h'
   }
 }
 
@@ -9593,10 +9758,25 @@ export type AnthropicMessage = {
   content: Array<AnthropicContentBlock>
 }
 
-export type AnthropicTool = {
+export type AnthropicTool = AnthropicCacheControl & {
   name: string
   description: string
   input_schema: JsonSchema
+}
+
+export type AgentToolSchema = {
+  category?: string
+  name: string
+  description: string
+  examples?: Array<string>
+  parameters: JsonValue
+  returns?: unknown
+  source?: string
+}
+
+export type OrderedToolSchemas = {
+  shared: Array<AgentToolSchema>
+  specific: Array<AgentToolSchema>
 }
 
 export type AnthropicRequestBody = {
@@ -10039,6 +10219,95 @@ export type SpawnStreamingCommandExit = {
   timedOut: boolean
 }
 
+export type AwsCredentials = {
+  accessKeyId: string
+  secretAccessKey: string
+  sessionToken?: string
+}
+
+export type AwsSigV4Request = {
+  method: string
+  url: string
+  headers?: {
+    [key: string]: string
+  }
+  body?: string
+}
+
+export type AwsSigV4Scope = {
+  region: string
+  service: string
+  now: unknown
+}
+
+export type AwsCanonicalRequest = {
+  canonical: string
+  signedHeaders: string
+  headers: {
+    [key: string]: string
+  }
+}
+
+export type AwsSignInWay = 'same-device' | 'cross-device'
+
+export type AwsAuthorizeInput = {
+  way: AwsSignInWay
+  region: string
+  state: string
+  codeChallenge: string
+  redirectUri?: string
+}
+
+export type AwsCodeExchangeInput = {
+  way: AwsSignInWay
+  region: string
+  code: string
+  codeVerifier: string
+  redirectUri: string
+}
+
+export type AwsTokenOutput = {
+  credentials: {
+    accessKeyId: string
+    secretAccessKey: string
+    sessionToken: string
+  }
+  refreshToken: string
+  expiresInSeconds: number
+  idToken?: string
+}
+
+export type AwsSignedIn = {
+  token: string
+  refreshToken: string
+  expiresAt: string
+  signInEndsAt: string
+  secrets: {
+    [key: string]: string
+  }
+  config: {
+    [key: string]: string
+  }
+}
+
+export type AwsVerificationCode = {
+  state: string
+  code: string
+}
+
+export type AmplifyJobsQuery = {
+  app: string
+  branch: string
+  region: string
+}
+
+export type AmplifyJobSummary = {
+  jobId: string
+  commitId: string
+  status: string
+  startTime?: number | string
+}
+
 export type ExternalItem = {
   provider: string
   externalId: string
@@ -10060,6 +10329,7 @@ export type ConnectorHttpRequest = {
   body?: string | unknown
   responseType?: 'text' | 'bytes'
   signal?: unknown
+  refuseRedirect?: boolean
 }
 
 export type ConnectorHttpResponse = {
@@ -10127,6 +10397,10 @@ export type ProviderConnectionEntry = {
     redirectUri: string
   }
   expiresAt?: string
+  signInEndsAt?: string
+  secrets?: {
+    [key: string]: string
+  }
   scopes?: Array<string>
   baseUrl?: string
   config?: {
@@ -10289,6 +10563,9 @@ export type ProviderOAuthTokens = {
   refreshToken?: string
   expiresAt: string
   scopes?: Array<string>
+  secrets?: {
+    [key: string]: string
+  }
 }
 
 export type PkcePair = {
@@ -10665,6 +10942,10 @@ export type ProviderConnectionCreateInput = {
     redirectUri: string
   }
   expiresAt?: string
+  signInEndsAt?: string
+  secrets?: {
+    [key: string]: string
+  }
   scopes?: Array<string>
   baseUrl?: string
   config?: {
@@ -10935,6 +11216,7 @@ export type RedactedProviderConnectionEntry = {
   username?: string
   tokenSource?: 'api-key' | 'oauth'
   expiresAt?: string
+  signInEndsAt?: string
   scopes?: Array<string>
   baseUrl?: string
   config?: {
@@ -11193,6 +11475,12 @@ export type ResearchTraceEvent = {
       images: number
       firstChangedItem?: number
       fixedChanged?: true
+      prefix?: CompletionPromptPrefixParts & {
+        warm?: {
+          part: 'prefix' | 'shared-tools'
+          sinceMs: number
+        }
+      }
     }
     reasoningTokens?: number
     cost?: number
@@ -11303,6 +11591,451 @@ export type ProcessPublishBranchNameInput = {
   ticket?: string
   short?: string
   runId: string
+}
+
+export type DeploymentRemote = {
+  remoteUrl: string
+  username: string
+  token: string
+}
+
+export type DeploymentClone = {
+  clonePath: string
+  remote: DeploymentRemote
+}
+
+export type DeploymentStepKind =
+  | 'checkout'
+  | 'command'
+  | 'commit'
+  | 'push'
+  | 'wait-ci'
+  | 'wait-deploy'
+  | 'merge'
+
+export type DeploymentDeployService = 'amplify'
+
+export type DeploymentStep = {
+  id: string
+  kind: DeploymentStepKind
+  label?: string
+  branch?: string
+  from?: string
+  command?: string
+  folder?: string
+  optional?: true
+  fixWithAgent?: true
+  confirm?: true
+  message?: string
+  timeoutMinutes?: number
+  service?: 'amplify'
+  app?: string
+  region?: string
+  slackChannel?: string
+}
+
+export type DeploymentRecipe = {
+  version: 1
+  steps: Array<DeploymentStep>
+  updatedAt: number
+}
+
+export type DeploymentRunStatus =
+  | 'running'
+  | 'awaiting-confirmation'
+  | 'failed'
+  | 'succeeded'
+  | 'stopped'
+
+export type DeploymentStepStatus =
+  | 'pending'
+  | 'running'
+  | 'waiting'
+  | 'passed'
+  | 'failed'
+  | 'skipped'
+
+export type DeploymentCiState = 'pending' | 'passed' | 'failed'
+
+export type DeploymentCiRun = {
+  name: string
+  url: string
+  status: string
+  conclusion?: string
+}
+
+export type DeploymentCiReport = {
+  state: DeploymentCiState
+  runs: Array<{
+    name: string
+    url: string
+    conclusion?: string
+  }>
+  noneRan?: true
+}
+
+export type DeploymentDeployJob = {
+  id: string
+  sha: string
+  status: string
+  startedAt?: number
+}
+
+export type DeploymentDeployReport = {
+  state: DeploymentCiState
+  url: string
+  jobId?: string
+  status?: string
+}
+
+export type DeploymentSlackState = 'looking' | 'found' | 'not-found' | 'no-connection'
+
+export type DeploymentSlackReport = {
+  channel: string
+  state: DeploymentSlackState
+  permalink?: string
+  line?: string
+  reason?: string
+}
+
+export type DeploymentStepAttempt = {
+  startedAt: number
+  endedAt?: number
+  exitCode?: number
+  summary?: string
+  error?: string
+  logBytes: number
+  sha?: string
+  message?: string
+  ci?: {
+    state: DeploymentCiState
+    runs: Array<{
+      name: string
+      url: string
+      conclusion?: string
+    }>
+    noneRan?: true
+  }
+  deploy?: {
+    state: DeploymentCiState
+    url: string
+    jobId?: string
+    status?: string
+  }
+  needsSignIn?: string
+  slack?: {
+    channel: string
+    state: DeploymentSlackState
+    permalink?: string
+    line?: string
+    reason?: string
+  }
+  agentRunIds?: Array<string>
+}
+
+export type DeploymentStepState = {
+  status: DeploymentStepStatus
+  attempts: Array<DeploymentStepAttempt>
+}
+
+export type DeploymentPendingCommit = {
+  sha: string
+  subject: string
+}
+
+export type DeploymentPendingSkip = {
+  stepId: string
+  error: string
+  next?: string
+  askedAt: number
+}
+
+export type DeploymentPendingConfirmation = {
+  stepId: string
+  what: string
+  branch: string
+  sha: string
+  commits: Array<DeploymentPendingCommit>
+}
+
+export type DeploymentDecisionAction =
+  | 'start'
+  | 'confirm'
+  | 'retry'
+  | 'skip-requested'
+  | 'skip'
+  | 'stop'
+
+export type DeploymentDecision = {
+  stepId?: string
+  action: DeploymentDecisionAction
+  decidedBy: 'person'
+  decidedVia: string
+  sha?: string
+  at: number
+}
+
+export type DeploymentCheckout = {
+  path: string
+  branch: string
+  sha: string
+}
+
+export type DeploymentAgentPick = {
+  runner?: 'api' | 'cli'
+  cliTool?: string
+  model?: string
+  cliCredentialId?: string
+  effort?: string
+}
+
+export type DeploymentRun = {
+  id: string
+  projectId: string
+  groupRunId?: string
+  title: string
+  recipe: DeploymentRecipe
+  skippedStepIds: Array<string>
+  status: DeploymentRunStatus
+  cursor: number
+  steps: {
+    [key: string]: DeploymentStepState
+  }
+  pendingConfirmation?: {
+    stepId: string
+    what: string
+    branch: string
+    sha: string
+    commits: Array<DeploymentPendingCommit>
+  }
+  pendingSkip?: {
+    stepId: string
+    error: string
+    next?: string
+    askedAt: number
+  }
+  decisions: Array<DeploymentDecision>
+  checkout?: {
+    path: string
+    branch: string
+    sha: string
+  }
+  agent?: {
+    runner?: 'api' | 'cli'
+    cliTool?: string
+    model?: string
+    cliCredentialId?: string
+    effort?: string
+  }
+  costUsd?: number
+  createdAt: number
+  updatedAt: number
+}
+
+export type DeploymentNotStarted = {
+  projectId: string
+  reason: string
+}
+
+export type DeploymentGroupRun = {
+  id: string
+  groupId: string
+  runIds: Array<string>
+  notStarted?: Array<DeploymentNotStarted>
+  createdAt: number
+}
+
+export type DeploymentRunQuery = {
+  projectId?: string
+  groupRunId?: string
+  limit?: number
+}
+
+export type DeploymentOutputEvent = {
+  runId: string
+  stepId: string
+  attempt: number
+  offset: number
+  chunk: string
+}
+
+export type DeploymentStepFailure = {
+  error: string
+}
+
+export type DeploymentCommandResult = {
+  exitCode: number
+  timedOut?: boolean
+  aborted?: boolean
+  outputTail: string
+}
+
+export type DeploymentAgentResult = {
+  agentRunId?: string
+  committed: boolean
+  error?: string
+  costUsd?: number
+}
+
+export type DeploymentMergeResult =
+  | {
+      ok: true
+      sha: string
+    }
+  | {
+      ok: false
+      conflicts: Array<string>
+    }
+  | {
+      ok: false
+      error: string
+    }
+
+export type DeploymentPushResult =
+  | {
+      ok: true
+    }
+  | {
+      ok: false
+      error: string
+      moved?: true
+    }
+
+export type DeploymentSlackMessage = {
+  ts: string
+  text: string
+}
+
+export type DeploymentSlackFind =
+  | {
+      connected: false
+    }
+  | {
+      connected: true
+      message?: DeploymentSlackMessage & {
+        permalink: string
+      }
+    }
+
+export type DeploymentDeployQuery = {
+  service: DeploymentDeployService
+  app: string
+  region?: string
+  branch: string
+}
+
+export type StartDeploymentInput = {
+  projectId: string
+  recipe: DeploymentRecipe
+  title: string
+  skipStepIds?: Array<string>
+  decidedVia: string
+  groupRunId?: string
+  agent?: {
+    runner?: 'api' | 'cli'
+    cliTool?: string
+    model?: string
+    cliCredentialId?: string
+    effort?: string
+  }
+}
+
+export type StartDeploymentGroupInput = {
+  groupId: string
+  decidedVia: string
+  agent?: {
+    runner?: 'api' | 'cli'
+    cliTool?: string
+    model?: string
+    cliCredentialId?: string
+    effort?: string
+  }
+  notStarted?: Array<DeploymentNotStarted>
+  projects: Array<{
+    projectId: string
+    recipe: DeploymentRecipe
+    title: string
+    skipStepIds?: Array<string>
+  }>
+}
+
+export type DeploymentRefusal = {
+  ok: false
+  status: 400 | 404 | 409
+  error: string
+}
+
+export type DeploymentGroupOutcome =
+  | {
+      ok: true
+      groupRun: DeploymentGroupRun
+      runs: Array<DeploymentRun>
+      notStarted: Array<DeploymentNotStarted>
+    }
+  | DeploymentRefusal
+
+export type DeploymentStepDecisionInput = {
+  runId: string
+  stepId: string
+  decidedVia: string
+}
+
+export type ConfirmDeploymentStepInput = {
+  runId: string
+  stepId: string
+  decidedVia: string
+  sha: string
+}
+
+export type DeploymentDecisionOutcome =
+  | {
+      ok: true
+      run: DeploymentRun
+    }
+  | DeploymentRefusal
+
+export type DeploymentCiVerdict =
+  | {
+      state: 'pending'
+    }
+  | {
+      state: 'passed'
+      noneRan?: true
+    }
+  | {
+      state: 'failed'
+      reason: string
+    }
+
+export type DeploymentDeployVerdict =
+  | {
+      state: 'pending'
+      job?: {
+        id: string
+        sha: string
+        status: string
+        startedAt?: number
+      }
+    }
+  | {
+      state: 'passed'
+      job: DeploymentDeployJob
+    }
+  | {
+      state: 'failed'
+      reason: string
+      job?: {
+        id: string
+        sha: string
+        status: string
+        startedAt?: number
+      }
+    }
+
+export type DeploymentReleaseMarks = {
+  sha: string
+  version?: string
+  sinceMs: number
 }
 
 export type Raw = {
@@ -11951,6 +12684,7 @@ export type RunDiagnosticsPhase =
   | 'landing'
   | 'git-change'
   | 'manager'
+  | 'job'
 
 export type RunDiagnosticsLevel = 'info' | 'warn' | 'error'
 
@@ -11987,6 +12721,19 @@ export type EfficiencyFindingKind =
 
 export type EfficiencyCause = 'uncached'
 
+export type EfficiencyPromptPrefixInput = {
+  sharedTools?: string
+  specificTools?: string
+  system?: string
+  systemTail?: string
+  sharedToolsTokens?: number
+  prefixTokens?: number
+  warm?: {
+    part?: 'prefix' | 'shared-tools'
+    sinceMs?: number
+  }
+}
+
 export type EfficiencyUsageInput = {
   inputTokens?: number
   promptTokens?: number
@@ -12000,6 +12747,18 @@ export type EfficiencyUsageInput = {
     items?: number
     firstChangedItem?: number
     fixedChanged?: boolean
+    prefix?: {
+      sharedTools?: string
+      specificTools?: string
+      system?: string
+      systemTail?: string
+      sharedToolsTokens?: number
+      prefixTokens?: number
+      warm?: {
+        part?: 'prefix' | 'shared-tools'
+        sinceMs?: number
+      }
+    }
   }
   source?: string
 }
@@ -12020,6 +12779,18 @@ export type EfficiencyMessageInput = {
       items?: number
       firstChangedItem?: number
       fixedChanged?: boolean
+      prefix?: {
+        sharedTools?: string
+        specificTools?: string
+        system?: string
+        systemTail?: string
+        sharedToolsTokens?: number
+        prefixTokens?: number
+        warm?: {
+          part?: 'prefix' | 'shared-tools'
+          sinceMs?: number
+        }
+      }
     }
     source?: string
   }
@@ -12067,6 +12838,8 @@ export type EfficiencyRunIds = {
   role?: string
   retryMode?: string
   agentStop?: string
+  resumedStop?: string
+  offeredRetryMode?: string
   attemptId?: string
   attempt?: number
 }
@@ -12079,6 +12852,8 @@ export type EfficiencyStepAttempt = {
   attempt?: number
   retryMode?: string
   agentStop?: string
+  resumedStop?: string
+  offeredRetryMode?: string
   startedAt?: number
   endedAt?: number
 }
@@ -12118,6 +12893,8 @@ export type EfficiencyRunSummary = {
   ended: string
   retryMode?: string
   agentStop?: string
+  resumedStop?: string
+  offeredRetryMode?: string
   attemptId?: string
   attempt?: number
   firstApiPromptTokens?: number
@@ -12240,9 +13017,14 @@ export type EfficiencyGroupStats = {
   wastedUsd: number
 }
 
+export type EfficiencyRetryAfter = 'turn-limit' | 'restart' | 'other'
+
 export type EfficiencyRetryStats = {
   role: string
   retryMode: string
+  after?: 'turn-limit' | 'restart' | 'other'
+  offerKept?: number
+  offerChanged?: number
   runs: number
   turns: number
   costPerTurnUsd: number
@@ -14908,6 +15690,19 @@ export type InferenceResult = {
       images: number
       firstChangedItem?: number
       fixedChanged?: true
+      prefix?: {
+        sharedTools: string
+        specificTools: string
+        system: string
+        systemTail?: string
+        sharedToolsTokens: number
+        prefixTokens: number
+      } & {
+        warm?: {
+          part: 'prefix' | 'shared-tools'
+          sinceMs: number
+        }
+      }
     }
     reasoningTokens?: number
     cost?: number
@@ -18520,6 +19315,7 @@ export type ProcessEntryOverride = {
   }
   requestedProof?: Array<ProofKind>
   retryMode?: 'continue' | 'fresh'
+  offeredRetryMode?: 'continue' | 'fresh'
   turnLimit?: {
     limitTurns: boolean
     maxTurns: number
@@ -19324,6 +20120,7 @@ export type ProcessLedgerEntry = {
     }
     requestedProof?: Array<ProofKind>
     retryMode?: 'continue' | 'fresh'
+    offeredRetryMode?: 'continue' | 'fresh'
     turnLimit?: {
       limitTurns: boolean
       maxTurns: number
@@ -20091,17 +20888,20 @@ export type ProcessRunManager = {
       | 'destructive'
       | 'repeated-failure'
       | 'guard-limit'
+      | 'out-of-turns'
       | 'judgement'
       | 'hold-timeout'
       | 'no-decision'
       | 'not-started'
       | 'circling'
+      | 'cross-project'
     what: string
     found: string
     tried: Array<string>
     recommendation: string
     recommendedChoice?: ProcessResumeChoice | 'delegate' | 'recover'
     answers?: Array<ProcessManagerAnswer>
+    hostAnswers?: true
     moreTries?: {
       verdict: 'helps' | 'pointless'
       why: string
@@ -20779,17 +21579,20 @@ export type ProcessRun = {
         | 'destructive'
         | 'repeated-failure'
         | 'guard-limit'
+        | 'out-of-turns'
         | 'judgement'
         | 'hold-timeout'
         | 'no-decision'
         | 'not-started'
         | 'circling'
+        | 'cross-project'
       what: string
       found: string
       tried: Array<string>
       recommendation: string
       recommendedChoice?: ProcessResumeChoice | 'delegate' | 'recover'
       answers?: Array<ProcessManagerAnswer>
+      hostAnswers?: true
       moreTries?: {
         verdict: 'helps' | 'pointless'
         why: string
@@ -20907,17 +21710,20 @@ export type ProcessManagerReleasedHoldInput = {
           | 'destructive'
           | 'repeated-failure'
           | 'guard-limit'
+          | 'out-of-turns'
           | 'judgement'
           | 'hold-timeout'
           | 'no-decision'
           | 'not-started'
           | 'circling'
+          | 'cross-project'
         what: string
         found: string
         tried: Array<string>
         recommendation: string
         recommendedChoice?: ProcessResumeChoice | 'delegate' | 'recover'
         answers?: Array<ProcessManagerAnswer>
+        hostAnswers?: true
         moreTries?: {
           verdict: 'helps' | 'pointless'
           why: string
@@ -21188,17 +21994,20 @@ export type ProcessManagerHoldRun = {
         | 'destructive'
         | 'repeated-failure'
         | 'guard-limit'
+        | 'out-of-turns'
         | 'judgement'
         | 'hold-timeout'
         | 'no-decision'
         | 'not-started'
         | 'circling'
+        | 'cross-project'
       what: string
       found: string
       tried: Array<string>
       recommendation: string
       recommendedChoice?: ProcessResumeChoice | 'delegate' | 'recover'
       answers?: Array<ProcessManagerAnswer>
+      hostAnswers?: true
       moreTries?: {
         verdict: 'helps' | 'pointless'
         why: string
@@ -21550,17 +22359,20 @@ export type ProcessManagerRun = {
         | 'destructive'
         | 'repeated-failure'
         | 'guard-limit'
+        | 'out-of-turns'
         | 'judgement'
         | 'hold-timeout'
         | 'no-decision'
         | 'not-started'
         | 'circling'
+        | 'cross-project'
       what: string
       found: string
       tried: Array<string>
       recommendation: string
       recommendedChoice?: ProcessResumeChoice | 'delegate' | 'recover'
       answers?: Array<ProcessManagerAnswer>
+      hostAnswers?: true
       moreTries?: {
         verdict: 'helps' | 'pointless'
         why: string
@@ -21865,17 +22677,20 @@ export type ProcessManagerCardStandingRun = {
         | 'destructive'
         | 'repeated-failure'
         | 'guard-limit'
+        | 'out-of-turns'
         | 'judgement'
         | 'hold-timeout'
         | 'no-decision'
         | 'not-started'
         | 'circling'
+        | 'cross-project'
       what: string
       found: string
       tried: Array<string>
       recommendation: string
       recommendedChoice?: ProcessResumeChoice | 'delegate' | 'recover'
       answers?: Array<ProcessManagerAnswer>
+      hostAnswers?: true
       moreTries?: {
         verdict: 'helps' | 'pointless'
         why: string
@@ -21997,17 +22812,20 @@ export type ProcessManagerBriefInput = {
           | 'destructive'
           | 'repeated-failure'
           | 'guard-limit'
+          | 'out-of-turns'
           | 'judgement'
           | 'hold-timeout'
           | 'no-decision'
           | 'not-started'
           | 'circling'
+          | 'cross-project'
         what: string
         found: string
         tried: Array<string>
         recommendation: string
         recommendedChoice?: ProcessResumeChoice | 'delegate' | 'recover'
         answers?: Array<ProcessManagerAnswer>
+        hostAnswers?: true
         moreTries?: {
           verdict: 'helps' | 'pointless'
           why: string
@@ -22918,6 +23736,16 @@ export type ProjectCheckRerunInput = {
   failing: Array<string>
   rerun: Array<string>
   againFailing?: Array<string>
+}
+
+export type ProjectCheckHostLoad = {
+  load: number
+  cores: number
+}
+
+export type ProjectCheckTimeoutResume = {
+  remaining: number
+  total: number
 }
 
 export type NodePackageManager = 'npm' | 'pnpm' | 'yarn' | 'bun'
@@ -25911,6 +26739,12 @@ export type RecommendTraceEvent = {
       images: number
       firstChangedItem?: number
       fixedChanged?: true
+      prefix?: CompletionPromptPrefixParts & {
+        warm?: {
+          part: 'prefix' | 'shared-tools'
+          sinceMs: number
+        }
+      }
     }
     reasoningTokens?: number
     cost?: number
@@ -27023,6 +27857,37 @@ export type RecordingStep = {
   name: string
   anyOf: Array<RecordingLocator>
   optional?: boolean
+  within?: Array<RecordingLocator>
+}
+
+export type RecordingFileKind = 'video' | 'transcript'
+
+export type RecordingStepsOutcome =
+  | {
+      saved: string
+    }
+  | {
+      step: RecordingStep
+      why: 'not-offered' | 'not-found' | 'no-file'
+    }
+  | {
+      none: true
+    }
+
+export type RecordingFetchFailureReason =
+  | 'unknown-site'
+  | 'not-a-share-link'
+  | 'signed-out'
+  | 'not-allowed'
+  | 'download-not-offered'
+  | 'step-failed'
+  | 'sign-in-open'
+  | 'browser-failed'
+
+export type RecordingFileMissing = {
+  reason: RecordingFetchFailureReason
+  step?: string
+  error: string
 }
 
 export type RecordingSite = {
@@ -27054,16 +27919,6 @@ export type RecordingSiteState = {
   checkedAt?: string
 }
 
-export type RecordingFetchFailureReason =
-  | 'unknown-site'
-  | 'not-a-share-link'
-  | 'signed-out'
-  | 'not-allowed'
-  | 'download-not-offered'
-  | 'step-failed'
-  | 'sign-in-open'
-  | 'browser-failed'
-
 export type RecordingFetchFailure = {
   ok: false
   reason: RecordingFetchFailureReason
@@ -27076,7 +27931,8 @@ export type RecordingFetched = {
   ok: true
   site: string
   url: string
-  video: string
+  video?: string
+  videoMissing?: string
   transcript?: string
   transcriptMissing?: string
 }
@@ -27109,6 +27965,7 @@ export type SignInSurface =
         label: string
         secret?: boolean
       }
+      alternative?: string
     }
 
 export type SignInSessionState = {
@@ -27979,7 +28836,7 @@ export type ReportSectionName = 'outcome' | 'howProven' | 'decisions' | 'needsYo
 
 export type CitedReviewEvidence = {
   runId: string
-  projectId: string
+  projectId?: string
   storyId?: string
   featureId?: string
   chatContextId?: string
@@ -28685,6 +29542,8 @@ export type CaptureToolSet = {
     | 'addStoryNote'
     | 'updateStoryNote'
     | 'removeStoryNote'
+    | 'askPlanQuestion'
+    | 'dropPlanFeature'
     | 'listTests'
     | 'runTests'
     | 'runAllTests'
@@ -29270,6 +30129,8 @@ export type CaptureToolSet = {
     | 'addStoryNote'
     | 'updateStoryNote'
     | 'removeStoryNote'
+    | 'askPlanQuestion'
+    | 'dropPlanFeature'
     | 'listTests'
     | 'runTests'
     | 'runAllTests'
@@ -29862,6 +30723,8 @@ export type CaptureToolSet = {
     | 'addStoryNote'
     | 'updateStoryNote'
     | 'removeStoryNote'
+    | 'askPlanQuestion'
+    | 'dropPlanFeature'
     | 'listTests'
     | 'runTests'
     | 'runAllTests'
@@ -30447,6 +31310,8 @@ export type CaptureToolSet = {
     | 'addStoryNote'
     | 'updateStoryNote'
     | 'removeStoryNote'
+    | 'askPlanQuestion'
+    | 'dropPlanFeature'
     | 'listTests'
     | 'runTests'
     | 'runAllTests'
@@ -31033,6 +31898,8 @@ export type CaptureToolSet = {
     | 'addStoryNote'
     | 'updateStoryNote'
     | 'removeStoryNote'
+    | 'askPlanQuestion'
+    | 'dropPlanFeature'
     | 'listTests'
     | 'runTests'
     | 'runAllTests'
@@ -31758,6 +32625,7 @@ export type SignInPrompt = {
     label: string
     secret?: boolean
   }
+  alternative?: string
 }
 
 export type SignInSessionStarted = {
@@ -31984,7 +32852,7 @@ export type StoredChatHeader = {
   listShownAt?: string
   notifyLevel?: 'everything' | 'needs-me' | 'nothing'
   aboutRun?: {
-    projectId: string
+    projectId?: string
     runId: string
   }
   createdAt: string
@@ -32040,10 +32908,15 @@ export type CliRunFileStat = {
   size: number
 }
 
+export type CliRunRecordStamp = CliRunFileStat & {
+  ctimeMs: number
+}
+
 export type CliRunSummaryFile = {
   version: number
   mtimeMs: number
   size: number
+  ctimeMs?: number
   summary: CliRunSummary
   checksum?: string
 }
@@ -32626,6 +33499,166 @@ export type WorkableFeature = {
   blockers?: Array<string>
   kind?: 'design' | 'code'
 }
+
+export type StoryPlanStoryFields = {
+  description?: string
+  plan?: string
+  proofPlan?: {
+    kinds: Array<
+      | 'unit-tests'
+      | 'checks'
+      | 'code-review'
+      | 'ui-before-after'
+      | 'ui-video'
+      | 'try-it'
+      | 'live-backend'
+      | 'live-check'
+      | 'manual'
+    >
+    notes?: string
+    liveCheck?: {
+      mode: 'required' | 'ask-me'
+      beforeAndAfter?: boolean
+    }
+  }
+  blockers?: Array<string>
+}
+
+export type StoryPlanFeatureFields = {
+  title?: string
+  description?: string
+  context?: Array<string>
+} & {
+  acceptance?: string
+  plan?: string
+  proofPlan?: {
+    kinds: Array<
+      | 'unit-tests'
+      | 'checks'
+      | 'code-review'
+      | 'ui-before-after'
+      | 'ui-video'
+      | 'try-it'
+      | 'live-backend'
+      | 'live-check'
+      | 'manual'
+    >
+    notes?: string
+    liveCheck?: {
+      mode: 'required' | 'ask-me'
+      beforeAndAfter?: boolean
+    }
+  }
+  blockers?: Array<string>
+}
+
+export type StoryPlanFeatureField =
+  | 'title'
+  | 'description'
+  | 'context'
+  | 'acceptance'
+  | 'plan'
+  | 'proofPlan'
+  | 'blockers'
+
+export type StoryPlanStoryField = 'description' | 'plan' | 'proofPlan' | 'blockers'
+
+export type StoryPlanDraftFeature = {
+  id: string
+  fields?: {
+    title?: string
+    description?: string
+    context?: Array<string>
+  } & {
+    acceptance?: string
+    plan?: string
+    proofPlan?: {
+      kinds: Array<
+        | 'unit-tests'
+        | 'checks'
+        | 'code-review'
+        | 'ui-before-after'
+        | 'ui-video'
+        | 'try-it'
+        | 'live-backend'
+        | 'live-check'
+        | 'manual'
+      >
+      notes?: string
+      liveCheck?: {
+        mode: 'required' | 'ask-me'
+        beforeAndAfter?: boolean
+      }
+    }
+    blockers?: Array<string>
+  }
+  drop?: true
+}
+
+export type StoryPlanQuestion = {
+  id: string
+  question: string
+  answers: Array<string>
+  featureId?: string
+  answer?: string
+}
+
+export type StoryPlanChangeRequest = {
+  note: string
+  at: string
+}
+
+export type StoryPlanDraft = {
+  storyId: string
+  runId: string
+  story: StoryPlanStoryFields
+  features: Array<StoryPlanDraftFeature>
+  questions: Array<StoryPlanQuestion>
+  changeRequests: Array<StoryPlanChangeRequest>
+  createdAt: string
+  updatedAt: string
+}
+
+export type StoryPlanFeatureMark = 'new' | 'changed' | 'dropped' | 'unchanged'
+
+export type StoryPlanSpecChange = {
+  field: StoryPlanStoryField
+  before?: unknown
+  after?: unknown
+}
+
+export type StoryPlanFeatureView = {
+  id: string
+  title: string
+  mark: StoryPlanFeatureMark
+  changed: Array<StoryPlanFeatureField>
+}
+
+export type StoryPlanView = {
+  storyId: string
+  runId: string
+  spec: Array<StoryPlanSpecChange>
+  features: Array<StoryPlanFeatureView>
+  questions: Array<StoryPlanQuestion>
+  changeRequests: Array<StoryPlanChangeRequest>
+  notReady: Array<StoryReadinessProblem>
+}
+
+export type StoryPlanStart = 'plan' | 'implement'
+
+export type StoryPlanReading = {
+  draft: StoryPlanDraft
+  view: StoryPlanView
+  planned: Story
+}
+
+export type Drafted =
+  | {
+      draft: StoryPlanDraft
+    }
+  | {
+      error: string
+    }
 
 export type StuckCallOutcome = 'succeeded' | 'failed' | 'neutral'
 
@@ -33490,16 +34523,6 @@ export type ToolMissStats = {
 
 export type Args = {
   [key: string]: unknown
-}
-
-export type AgentToolSchema = {
-  category?: string
-  name: string
-  description: string
-  examples?: Array<string>
-  parameters: JsonValue
-  returns?: unknown
-  source?: string
 }
 
 export type ToolArgCorrected = {
@@ -36175,6 +37198,13 @@ export type LegStatuses = {
 
 export type ProcessGroupBuildMode = 'merge-first' | 'on-branch'
 
+export type ProcessGroupPlanHold = {
+  legs: Array<{
+    legId: string
+    runId: string
+  }>
+}
+
 export type ProcessGroupAnswerer = 'person' | 'agent'
 
 export type ProcessGroupRebuildSkip = {
@@ -38381,6 +39411,7 @@ export type ProcessRunChatState = {
     parentStepId?: string
     groupRunId?: string
     groupLegId?: string
+    groupStoryId?: string
     title: string
     input?: {
       [key: string]: unknown
@@ -39000,17 +40031,20 @@ export type ProcessRunChatState = {
           | 'destructive'
           | 'repeated-failure'
           | 'guard-limit'
+          | 'out-of-turns'
           | 'judgement'
           | 'hold-timeout'
           | 'no-decision'
           | 'not-started'
           | 'circling'
+          | 'cross-project'
         what: string
         found: string
         tried: Array<string>
         recommendation: string
         recommendedChoice?: ProcessResumeChoice | 'delegate' | 'recover'
         answers?: Array<ProcessManagerAnswer>
+        hostAnswers?: true
         moreTries?: {
           verdict: 'helps' | 'pointless'
           why: string
@@ -39669,13 +40703,10 @@ export type ProcessRunSummary = {
   parentStepId?: string
   groupRunId?: string
   groupLegId?: string
+  groupStoryId?: string
   title: string
   input?: {
     [key: string]: unknown
-  }
-  standaloneTask?: {
-    prompt: string
-    contextFiles?: Array<string>
   }
   variant?: {
     kind: 'variant'
@@ -40277,17 +41308,20 @@ export type ProcessRunSummary = {
         | 'destructive'
         | 'repeated-failure'
         | 'guard-limit'
+        | 'out-of-turns'
         | 'judgement'
         | 'hold-timeout'
         | 'no-decision'
         | 'not-started'
         | 'circling'
+        | 'cross-project'
       what: string
       found: string
       tried: Array<string>
       recommendation: string
       recommendedChoice?: ProcessResumeChoice | 'delegate' | 'recover'
       answers?: Array<ProcessManagerAnswer>
+      hostAnswers?: true
       moreTries?: {
         verdict: 'helps' | 'pointless'
         why: string
@@ -40308,14 +41342,6 @@ export type ProcessRunSummary = {
     relooked?: {
       runId: string
       parkedAt: number
-    }
-    turnCosts?: Array<ProcessManagerTurnCost>
-    preRead?: {
-      runId: string
-      parkedAt: number
-      at: number
-      summary: string
-      items: Array<ProcessManagerNeedsYouFinding>
     }
     off?: {
       at: number
@@ -40790,6 +41816,7 @@ export type StartProcessRunInput = {
   parentStepId?: string
   groupRunId?: string
   groupLegId?: string
+  groupStoryId?: string
   modelOverride?: {
     runner: 'cli' | 'api'
     cli?: string
@@ -40885,6 +41912,7 @@ export type ProcessStepState = {
       runner?: 'api' | 'cli'
     }
     childRunId?: string
+    legsGroupRunId?: string
     viaLoopId?: string
     ask?: {
       kind: ProcessWaitingKind
@@ -40973,6 +42001,7 @@ export type ProcessStepState = {
       }
       requestedProof?: Array<ProofKind>
       retryMode?: 'continue' | 'fresh'
+      offeredRetryMode?: 'continue' | 'fresh'
       turnLimit?: {
         limitTurns: boolean
         maxTurns: number
@@ -41585,6 +42614,8 @@ export type StartProcessGroupRunInput = {
   title: string
   chatContextId?: string
   groupStoryId?: string
+  parentRunId?: string
+  parentStepId?: string
   input?: {
     [key: string]: unknown
   }
@@ -42233,6 +43264,12 @@ export type AddMessagesInput = {
         images: number
         firstChangedItem?: number
         fixedChanged?: true
+        prefix?: CompletionPromptPrefixParts & {
+          warm?: {
+            part: 'prefix' | 'shared-tools'
+            sinceMs: number
+          }
+        }
       }
       reasoningTokens?: number
       cost?: number
@@ -42265,6 +43302,7 @@ export type AddMessagesInput = {
     processRunParkedAt?: number
     processGroupRunId?: string
     handoffFrom?: string
+    startsContext?: true
     appNotes?: Array<ChatAppNote>
     videoMarks?: Array<VideoMarkedMoment>
     answersHandoffFrom?: string
@@ -42354,6 +43392,7 @@ export type UpdateCompletionSettingsInput = {
       maxTurns: number
       numberMessagesToSend: number
       availableTools: Array<string>
+      sharedToolNames?: Array<string>
       forceFinishTools: Array<string>
       toolCatalogue?: boolean
       cliAvailableTools?: Array<string>
@@ -43050,165 +44089,6 @@ export type ProcessAgentPauseView = {
   actions: Array<'resume' | 'retry' | 'stop'>
 }
 
-export type StoryPlanStoryFields = {
-  description?: string
-  plan?: string
-  proofPlan?: {
-    kinds: Array<
-      | 'unit-tests'
-      | 'checks'
-      | 'code-review'
-      | 'ui-before-after'
-      | 'ui-video'
-      | 'try-it'
-      | 'live-backend'
-      | 'live-check'
-      | 'manual'
-    >
-    notes?: string
-    liveCheck?: {
-      mode: 'required' | 'ask-me'
-      beforeAndAfter?: boolean
-    }
-  }
-  blockers?: Array<string>
-}
-
-export type StoryPlanFeatureFields = {
-  title?: string
-  description?: string
-  context?: Array<string>
-} & {
-  acceptance?: string
-  plan?: string
-  proofPlan?: {
-    kinds: Array<
-      | 'unit-tests'
-      | 'checks'
-      | 'code-review'
-      | 'ui-before-after'
-      | 'ui-video'
-      | 'try-it'
-      | 'live-backend'
-      | 'live-check'
-      | 'manual'
-    >
-    notes?: string
-    liveCheck?: {
-      mode: 'required' | 'ask-me'
-      beforeAndAfter?: boolean
-    }
-  }
-  blockers?: Array<string>
-}
-
-export type StoryPlanFeatureField =
-  | 'title'
-  | 'description'
-  | 'context'
-  | 'acceptance'
-  | 'plan'
-  | 'proofPlan'
-  | 'blockers'
-
-export type StoryPlanStoryField = 'description' | 'plan' | 'proofPlan' | 'blockers'
-
-export type StoryPlanDraftFeature = {
-  id: string
-  fields?: {
-    title?: string
-    description?: string
-    context?: Array<string>
-  } & {
-    acceptance?: string
-    plan?: string
-    proofPlan?: {
-      kinds: Array<
-        | 'unit-tests'
-        | 'checks'
-        | 'code-review'
-        | 'ui-before-after'
-        | 'ui-video'
-        | 'try-it'
-        | 'live-backend'
-        | 'live-check'
-        | 'manual'
-      >
-      notes?: string
-      liveCheck?: {
-        mode: 'required' | 'ask-me'
-        beforeAndAfter?: boolean
-      }
-    }
-    blockers?: Array<string>
-  }
-  drop?: true
-}
-
-export type StoryPlanQuestion = {
-  id: string
-  question: string
-  answers: Array<string>
-  featureId?: string
-  answer?: string
-}
-
-export type StoryPlanChangeRequest = {
-  note: string
-  at: string
-}
-
-export type StoryPlanDraft = {
-  storyId: string
-  runId: string
-  story: StoryPlanStoryFields
-  features: Array<StoryPlanDraftFeature>
-  questions: Array<StoryPlanQuestion>
-  changeRequests: Array<StoryPlanChangeRequest>
-  createdAt: string
-  updatedAt: string
-}
-
-export type StoryPlanFeatureMark = 'new' | 'changed' | 'dropped' | 'unchanged'
-
-export type StoryPlanSpecChange = {
-  field: StoryPlanStoryField
-  before?: unknown
-  after?: unknown
-}
-
-export type StoryPlanFeatureView = {
-  id: string
-  title: string
-  mark: StoryPlanFeatureMark
-  changed: Array<StoryPlanFeatureField>
-}
-
-export type StoryPlanView = {
-  storyId: string
-  runId: string
-  spec: Array<StoryPlanSpecChange>
-  features: Array<StoryPlanFeatureView>
-  questions: Array<StoryPlanQuestion>
-  changeRequests: Array<StoryPlanChangeRequest>
-  notReady: Array<StoryReadinessProblem>
-}
-
-export type StoryPlanStart = 'plan' | 'implement'
-
-export type StoryPlanReading = {
-  draft: StoryPlanDraft
-  view: StoryPlanView
-  planned: Story
-}
-
-export type ProcessGroupPlanHold = {
-  legs: Array<{
-    legId: string
-    runId: string
-  }>
-}
-
 export type HealthData = {
   body?: never
   path?: never
@@ -43347,6 +44227,37 @@ export type HealthStartupResponses = {
 }
 
 export type HealthStartupResponse = HealthStartupResponses[keyof HealthStartupResponses]
+
+export type FinishLoopbackSignInData = {
+  body?: never
+  path?: never
+  query: {
+    state: string
+    code?: string
+    error?: string
+    error_description?: string
+  }
+  url: '/oauth/callback'
+}
+
+export type FinishLoopbackSignInErrors = {
+  /**
+   * Default Response
+   */
+  400: string
+}
+
+export type FinishLoopbackSignInError = FinishLoopbackSignInErrors[keyof FinishLoopbackSignInErrors]
+
+export type FinishLoopbackSignInResponses = {
+  /**
+   * Default Response
+   */
+  200: string
+}
+
+export type FinishLoopbackSignInResponse =
+  FinishLoopbackSignInResponses[keyof FinishLoopbackSignInResponses]
 
 export type MetricsData = {
   body?: never
@@ -46548,6 +47459,92 @@ export type UpdateStoryResponses = {
 
 export type UpdateStoryResponse = UpdateStoryResponses[keyof UpdateStoryResponses]
 
+export type GetStoryPlanData = {
+  body?: never
+  path: {
+    projectId: string
+    storyId: string
+  }
+  query?: never
+  url: '/api/v1/projects/{projectId}/stories/{storyId}/plan'
+}
+
+export type GetStoryPlanErrors = {
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type GetStoryPlanError = GetStoryPlanErrors[keyof GetStoryPlanErrors]
+
+export type GetStoryPlanResponses = {
+  /**
+   * Default Response
+   */
+  200: StoryPlanReading
+}
+
+export type GetStoryPlanResponse = GetStoryPlanResponses[keyof GetStoryPlanResponses]
+
+export type AnswerStoryPlanQuestionData = {
+  body: {
+    /**
+     * One of the ready answers, or the person’s own.
+     */
+    answer: string
+  }
+  path: {
+    projectId: string
+    storyId: string
+    questionId: string
+  }
+  query?: never
+  url: '/api/v1/projects/{projectId}/stories/{storyId}/plan/questions/{questionId}'
+}
+
+export type AnswerStoryPlanQuestionErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type AnswerStoryPlanQuestionError =
+  AnswerStoryPlanQuestionErrors[keyof AnswerStoryPlanQuestionErrors]
+
+export type AnswerStoryPlanQuestionResponses = {
+  /**
+   * Default Response
+   */
+  200: StoryPlanReading
+}
+
+export type AnswerStoryPlanQuestionResponse =
+  AnswerStoryPlanQuestionResponses[keyof AnswerStoryPlanQuestionResponses]
+
 export type ReorderStoriesData = {
   body: ReorderPayload
   path: {
@@ -49346,6 +50343,9 @@ export type AttachProcessRunGroupStoryData = {
      * One of the run’s group’s group stories.
      */
     groupStoryId: string
+    /**
+     * The app the person decided on — recorded on the decision with `decidedBy: person`. Required: a decision nobody can attribute is refused.
+     */
     decidedVia: 'web' | 'desktop' | 'mobile'
   }
   path: {
@@ -49771,6 +50771,10 @@ export type GetProcessRunTicketUpdateResponses = {
      * Why it cannot be posted now; empty when it can, or once it was.
      */
     problems: Array<string>
+    /**
+     * The files that go with the post, by name: each file its text names in backticks, attached to the one message.
+     */
+    attachments?: Array<string>
     posted?: {
       /**
        * The conversation id it was posted in.
@@ -49863,6 +50867,10 @@ export type PostProcessRunTicketUpdateResponses = {
      * Why it cannot be posted now; empty when it can, or once it was.
      */
     problems: Array<string>
+    /**
+     * The files that go with the post, by name: each file its text names in backticks, attached to the one message.
+     */
+    attachments?: Array<string>
     posted?: {
       /**
        * The conversation id it was posted in.
@@ -49877,6 +50885,150 @@ export type PostProcessRunTicketUpdateResponses = {
 
 export type PostProcessRunTicketUpdateResponse =
   PostProcessRunTicketUpdateResponses[keyof PostProcessRunTicketUpdateResponses]
+
+export type GetProcessRunTicketMoveData = {
+  body?: never
+  path: {
+    runId: string
+  }
+  query?: never
+  url: '/api/v1/process-runs/{runId}/ticket-move'
+}
+
+export type GetProcessRunTicketMoveErrors = {
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type GetProcessRunTicketMoveError =
+  GetProcessRunTicketMoveErrors[keyof GetProcessRunTicketMoveErrors]
+
+export type GetProcessRunTicketMoveResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    /**
+     * The ticket it moved, once tried.
+     */
+    ticketKey?: string
+    /**
+     * When the move was last tried.
+     */
+    at?: string
+    move?: {
+      moved: boolean
+      /**
+       * The status it was to move to.
+       */
+      status: string
+      /**
+       * The status it left, when it moved.
+       */
+      from?: string
+      /**
+       * One line: moved, or there already.
+       */
+      detail?: string
+      /**
+       * Why it was not moved.
+       */
+      error?: string
+    }
+    /**
+     * Jira refused the move: trying it again is offered.
+     */
+    canRetry: boolean
+  }
+}
+
+export type GetProcessRunTicketMoveResponse =
+  GetProcessRunTicketMoveResponses[keyof GetProcessRunTicketMoveResponses]
+
+export type RetryProcessRunTicketMoveData = {
+  body?: never
+  path: {
+    runId: string
+  }
+  query?: never
+  url: '/api/v1/process-runs/{runId}/ticket-move/retry'
+}
+
+export type RetryProcessRunTicketMoveErrors = {
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type RetryProcessRunTicketMoveError =
+  RetryProcessRunTicketMoveErrors[keyof RetryProcessRunTicketMoveErrors]
+
+export type RetryProcessRunTicketMoveResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    /**
+     * The ticket it moved, once tried.
+     */
+    ticketKey?: string
+    /**
+     * When the move was last tried.
+     */
+    at?: string
+    move?: {
+      moved: boolean
+      /**
+       * The status it was to move to.
+       */
+      status: string
+      /**
+       * The status it left, when it moved.
+       */
+      from?: string
+      /**
+       * One line: moved, or there already.
+       */
+      detail?: string
+      /**
+       * Why it was not moved.
+       */
+      error?: string
+    }
+    /**
+     * Jira refused the move: trying it again is offered.
+     */
+    canRetry: boolean
+  }
+}
+
+export type RetryProcessRunTicketMoveResponse =
+  RetryProcessRunTicketMoveResponses[keyof RetryProcessRunTicketMoveResponses]
 
 export type ContinueProcessRunWaitNowData = {
   body: {
@@ -51078,6 +52230,141 @@ export type ResumeProcessGroupRunResponses = {
 
 export type ResumeProcessGroupRunResponse =
   ResumeProcessGroupRunResponses[keyof ResumeProcessGroupRunResponses]
+
+export type GetProcessGroupPlanData = {
+  body?: never
+  path: {
+    groupRunId: string
+  }
+  query?: never
+  url: '/api/v1/process-group-runs/{groupRunId}/plan'
+}
+
+export type GetProcessGroupPlanErrors = {
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type GetProcessGroupPlanError = GetProcessGroupPlanErrors[keyof GetProcessGroupPlanErrors]
+
+export type GetProcessGroupPlanResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    groupRunId: string
+    groupId: string
+    title: string
+    legs: Array<{
+      legId: string
+      projectId: string
+      storyId: string
+      title: string
+      runId: string
+      status: string
+      park?: {
+        reason: string
+        stepId?: string
+        message: string
+      }
+      plan?: {
+        storyId: string
+        runId: string
+        spec: Array<StoryPlanSpecChange>
+        features: Array<StoryPlanFeatureView>
+        questions: Array<StoryPlanQuestion>
+        changeRequests: Array<StoryPlanChangeRequest>
+        notReady: Array<StoryReadinessProblem>
+      }
+    }>
+  }
+}
+
+export type GetProcessGroupPlanResponse =
+  GetProcessGroupPlanResponses[keyof GetProcessGroupPlanResponses]
+
+export type DecideProcessGroupPlanData = {
+  body: {
+    choice: 'approve' | 'request-changes' | 'reject'
+    note?: string
+    decidedVia?: string
+  }
+  path: {
+    groupRunId: string
+  }
+  query?: never
+  url: '/api/v1/process-group-runs/{groupRunId}/plan'
+}
+
+export type DecideProcessGroupPlanErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type DecideProcessGroupPlanError =
+  DecideProcessGroupPlanErrors[keyof DecideProcessGroupPlanErrors]
+
+export type DecideProcessGroupPlanResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    groupRunId: string
+    groupId: string
+    title: string
+    legs: Array<{
+      legId: string
+      projectId: string
+      storyId: string
+      title: string
+      runId: string
+      status: string
+      park?: {
+        reason: string
+        stepId?: string
+        message: string
+      }
+      plan?: {
+        storyId: string
+        runId: string
+        spec: Array<StoryPlanSpecChange>
+        features: Array<StoryPlanFeatureView>
+        questions: Array<StoryPlanQuestion>
+        changeRequests: Array<StoryPlanChangeRequest>
+        notReady: Array<StoryReadinessProblem>
+      }
+    }>
+  }
+}
+
+export type DecideProcessGroupPlanResponse =
+  DecideProcessGroupPlanResponses[keyof DecideProcessGroupPlanResponses]
 
 export type GetProcessGroupSignOffData = {
   body?: never
@@ -52475,6 +53762,10 @@ export type GetProcessGroupRunTicketUpdateResponses = {
      * Why it cannot be posted now; empty when it can, or once it was.
      */
     problems: Array<string>
+    /**
+     * The files that go with the post, by name: each file its text names in backticks, attached to the one message.
+     */
+    attachments?: Array<string>
     posted?: {
       /**
        * The conversation id it was posted in.
@@ -52567,6 +53858,10 @@ export type PostProcessGroupRunTicketUpdateResponses = {
      * Why it cannot be posted now; empty when it can, or once it was.
      */
     problems: Array<string>
+    /**
+     * The files that go with the post, by name: each file its text names in backticks, attached to the one message.
+     */
+    attachments?: Array<string>
     posted?: {
       /**
        * The conversation id it was posted in.
@@ -52581,6 +53876,150 @@ export type PostProcessGroupRunTicketUpdateResponses = {
 
 export type PostProcessGroupRunTicketUpdateResponse =
   PostProcessGroupRunTicketUpdateResponses[keyof PostProcessGroupRunTicketUpdateResponses]
+
+export type GetProcessGroupRunTicketMoveData = {
+  body?: never
+  path: {
+    groupRunId: string
+  }
+  query?: never
+  url: '/api/v1/process-group-runs/{groupRunId}/ticket-move'
+}
+
+export type GetProcessGroupRunTicketMoveErrors = {
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type GetProcessGroupRunTicketMoveError =
+  GetProcessGroupRunTicketMoveErrors[keyof GetProcessGroupRunTicketMoveErrors]
+
+export type GetProcessGroupRunTicketMoveResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    /**
+     * The ticket it moved, once tried.
+     */
+    ticketKey?: string
+    /**
+     * When the move was last tried.
+     */
+    at?: string
+    move?: {
+      moved: boolean
+      /**
+       * The status it was to move to.
+       */
+      status: string
+      /**
+       * The status it left, when it moved.
+       */
+      from?: string
+      /**
+       * One line: moved, or there already.
+       */
+      detail?: string
+      /**
+       * Why it was not moved.
+       */
+      error?: string
+    }
+    /**
+     * Jira refused the move: trying it again is offered.
+     */
+    canRetry: boolean
+  }
+}
+
+export type GetProcessGroupRunTicketMoveResponse =
+  GetProcessGroupRunTicketMoveResponses[keyof GetProcessGroupRunTicketMoveResponses]
+
+export type RetryProcessGroupRunTicketMoveData = {
+  body?: never
+  path: {
+    groupRunId: string
+  }
+  query?: never
+  url: '/api/v1/process-group-runs/{groupRunId}/ticket-move/retry'
+}
+
+export type RetryProcessGroupRunTicketMoveErrors = {
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type RetryProcessGroupRunTicketMoveError =
+  RetryProcessGroupRunTicketMoveErrors[keyof RetryProcessGroupRunTicketMoveErrors]
+
+export type RetryProcessGroupRunTicketMoveResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    /**
+     * The ticket it moved, once tried.
+     */
+    ticketKey?: string
+    /**
+     * When the move was last tried.
+     */
+    at?: string
+    move?: {
+      moved: boolean
+      /**
+       * The status it was to move to.
+       */
+      status: string
+      /**
+       * The status it left, when it moved.
+       */
+      from?: string
+      /**
+       * One line: moved, or there already.
+       */
+      detail?: string
+      /**
+       * Why it was not moved.
+       */
+      error?: string
+    }
+    /**
+     * Jira refused the move: trying it again is offered.
+     */
+    canRetry: boolean
+  }
+}
+
+export type RetryProcessGroupRunTicketMoveResponse =
+  RetryProcessGroupRunTicketMoveResponses[keyof RetryProcessGroupRunTicketMoveResponses]
 
 export type GetProcessGroupOutputData = {
   body?: never
@@ -58474,6 +59913,10 @@ export type ReadProviderOAuthSetupResponses = {
      * Always: each person signs in on their own Slack app, with its client id.
      */
     slack: boolean
+    /**
+     * Always: AWS console sign-in is a public client, with nothing for this backend to hold.
+     */
+    aws: boolean
   }
 }
 
@@ -58492,6 +59935,10 @@ export type StartProviderOAuthData = {
      * Slack: the client id of the person’s own Slack app (Basic Information → App Credentials). A reconnect uses the connection’s own when none is given. No secret is ever asked for.
      */
     clientId?: string
+    /**
+     * AWS: the region to sign in to, such as `eu-west-2`; `us-east-1` when absent.
+     */
+    region?: string
   }
   path: {
     provider: string
@@ -58634,6 +60081,10 @@ export type ReadProviderSignInResponses = {
     signInId: string
     status: 'waiting' | 'signed-in' | 'declined' | 'failed'
     connectionId?: string
+    /**
+     * Why it failed, in the provider’s words for the person; only a plugged-in provider such as AWS says.
+     */
+    error?: string
   }
 }
 
@@ -58821,6 +60272,10 @@ export type UpdateProviderConnectionData = {
       redirectUri: string
     }
     expiresAt?: string
+    signInEndsAt?: string
+    secrets?: {
+      [key: string]: string
+    }
     scopes?: Array<string>
     baseUrl?: string
     config?: {
@@ -60835,7 +62290,7 @@ export type ListChatSummariesResponses = {
     listShownAt?: string
     notifyLevel?: 'everything' | 'needs-me' | 'nothing'
     aboutRun?: {
-      projectId: string
+      projectId?: string
       runId: string
     }
     createdAt?: string
@@ -60920,7 +62375,7 @@ export type GetChatSummaryResponses = {
     listShownAt?: string
     notifyLevel?: 'everything' | 'needs-me' | 'nothing'
     aboutRun?: {
-      projectId: string
+      projectId?: string
       runId: string
     }
     createdAt?: string
@@ -61131,7 +62586,7 @@ export type CreateTopicChatData = {
     entityId: string
     title?: string
     aboutRun?: {
-      projectId: string
+      projectId?: string
       runId: string
     }
     /**
@@ -66448,6 +67903,12 @@ export type SendCompletionWithToolsResponses = {
               images: number
               firstChangedItem?: number
               fixedChanged?: true
+              prefix?: CompletionPromptPrefixParts & {
+                warm?: {
+                  part: 'prefix' | 'shared-tools'
+                  sinceMs: number
+                }
+              }
             }
             reasoningTokens?: number
             cost?: number
@@ -66480,6 +67941,7 @@ export type SendCompletionWithToolsResponses = {
           processRunParkedAt?: number
           processGroupRunId?: string
           handoffFrom?: string
+          startsContext?: true
           appNotes?: Array<ChatAppNote>
           videoMarks?: Array<VideoMarkedMoment>
           answersHandoffFrom?: string
@@ -66599,6 +68061,12 @@ export type SendChatCompletionWithToolsData = {
           images: number
           firstChangedItem?: number
           fixedChanged?: true
+          prefix?: CompletionPromptPrefixParts & {
+            warm?: {
+              part: 'prefix' | 'shared-tools'
+              sinceMs: number
+            }
+          }
         }
         reasoningTokens?: number
         cost?: number
@@ -66631,6 +68099,7 @@ export type SendChatCompletionWithToolsData = {
       processRunParkedAt?: number
       processGroupRunId?: string
       handoffFrom?: string
+      startsContext?: true
       appNotes?: Array<ChatAppNote>
       videoMarks?: Array<VideoMarkedMoment>
       answersHandoffFrom?: string
@@ -66757,6 +68226,12 @@ export type SendChatCompletionWithToolsResponses = {
               images: number
               firstChangedItem?: number
               fixedChanged?: true
+              prefix?: CompletionPromptPrefixParts & {
+                warm?: {
+                  part: 'prefix' | 'shared-tools'
+                  sinceMs: number
+                }
+              }
             }
             reasoningTokens?: number
             cost?: number
@@ -66789,6 +68264,7 @@ export type SendChatCompletionWithToolsResponses = {
           processRunParkedAt?: number
           processGroupRunId?: string
           handoffFrom?: string
+          startsContext?: true
           appNotes?: Array<ChatAppNote>
           videoMarks?: Array<VideoMarkedMoment>
           answersHandoffFrom?: string
@@ -66917,6 +68393,12 @@ export type SendChatWithCliData = {
           images: number
           firstChangedItem?: number
           fixedChanged?: true
+          prefix?: CompletionPromptPrefixParts & {
+            warm?: {
+              part: 'prefix' | 'shared-tools'
+              sinceMs: number
+            }
+          }
         }
         reasoningTokens?: number
         cost?: number
@@ -66949,6 +68431,7 @@ export type SendChatWithCliData = {
       processRunParkedAt?: number
       processGroupRunId?: string
       handoffFrom?: string
+      startsContext?: true
       appNotes?: Array<ChatAppNote>
       videoMarks?: Array<VideoMarkedMoment>
       answersHandoffFrom?: string
@@ -67008,6 +68491,7 @@ export type SendChatWithCliData = {
       maxTurns: number
       numberMessagesToSend: number
       availableTools: Array<string>
+      sharedToolNames?: Array<string>
       forceFinishTools: Array<string>
       toolCatalogue?: boolean
       cliAvailableTools?: Array<string>
@@ -67258,6 +68742,12 @@ export type ResumeCompletionResponses = {
               images: number
               firstChangedItem?: number
               fixedChanged?: true
+              prefix?: CompletionPromptPrefixParts & {
+                warm?: {
+                  part: 'prefix' | 'shared-tools'
+                  sinceMs: number
+                }
+              }
             }
             reasoningTokens?: number
             cost?: number
@@ -67290,6 +68780,7 @@ export type ResumeCompletionResponses = {
           processRunParkedAt?: number
           processGroupRunId?: string
           handoffFrom?: string
+          startsContext?: true
           appNotes?: Array<ChatAppNote>
           videoMarks?: Array<VideoMarkedMoment>
           answersHandoffFrom?: string
@@ -73063,6 +74554,1027 @@ export type RevealGroupNoteResponses = {
 
 export type RevealGroupNoteResponse = RevealGroupNoteResponses[keyof RevealGroupNoteResponses]
 
+export type GetDeploymentRecipeData = {
+  body?: never
+  path: {
+    projectId: string
+  }
+  query?: never
+  url: '/api/v1/projects/{projectId}/deployment-recipe'
+}
+
+export type GetDeploymentRecipeErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type GetDeploymentRecipeError = GetDeploymentRecipeErrors[keyof GetDeploymentRecipeErrors]
+
+export type GetDeploymentRecipeResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    recipe: DeploymentRecipe | unknown
+  }
+}
+
+export type GetDeploymentRecipeResponse =
+  GetDeploymentRecipeResponses[keyof GetDeploymentRecipeResponses]
+
+export type SaveDeploymentRecipeData = {
+  body: {
+    steps: Array<DeploymentStep>
+  }
+  path: {
+    projectId: string
+  }
+  query?: never
+  url: '/api/v1/projects/{projectId}/deployment-recipe'
+}
+
+export type SaveDeploymentRecipeErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type SaveDeploymentRecipeError = SaveDeploymentRecipeErrors[keyof SaveDeploymentRecipeErrors]
+
+export type SaveDeploymentRecipeResponses = {
+  /**
+   * Default Response
+   */
+  200: DeploymentRecipe
+}
+
+export type SaveDeploymentRecipeResponse =
+  SaveDeploymentRecipeResponses[keyof SaveDeploymentRecipeResponses]
+
+export type ListDeploymentsData = {
+  body?: never
+  path: {
+    projectId: string
+  }
+  query?: never
+  url: '/api/v1/projects/{projectId}/deployments'
+}
+
+export type ListDeploymentsErrors = {
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type ListDeploymentsError = ListDeploymentsErrors[keyof ListDeploymentsErrors]
+
+export type ListDeploymentsResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    runs: Array<DeploymentRun>
+  }
+}
+
+export type ListDeploymentsResponse = ListDeploymentsResponses[keyof ListDeploymentsResponses]
+
+export type StartDeploymentData = {
+  body: {
+    skipStepIds?: Array<string>
+    /**
+     * Where the person decided: their client (e.g. `overseer-web`) or the chat card they approved.
+     */
+    decidedVia: string
+    runner?: 'api' | 'cli'
+    /**
+     * The CLI picked on the launch.
+     */
+    cliTool?: string
+    /**
+     * The model picked on the launch.
+     */
+    model?: string
+    /**
+     * The CLI sign-in picked on the launch.
+     */
+    cliCredentialId?: string
+    /**
+     * The reasoning effort picked on the launch.
+     */
+    effort?: string
+  }
+  path: {
+    projectId: string
+  }
+  query?: never
+  url: '/api/v1/projects/{projectId}/deployments'
+}
+
+export type StartDeploymentErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type StartDeploymentError = StartDeploymentErrors[keyof StartDeploymentErrors]
+
+export type StartDeploymentResponses = {
+  /**
+   * Default Response
+   */
+  200: DeploymentRun
+}
+
+export type StartDeploymentResponse = StartDeploymentResponses[keyof StartDeploymentResponses]
+
+export type DeleteDeploymentData = {
+  body?: never
+  path: {
+    runId: string
+  }
+  query?: never
+  url: '/api/v1/deployments/{runId}'
+}
+
+export type DeleteDeploymentErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type DeleteDeploymentError = DeleteDeploymentErrors[keyof DeleteDeploymentErrors]
+
+export type DeleteDeploymentResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    deleted: boolean
+  }
+}
+
+export type DeleteDeploymentResponse = DeleteDeploymentResponses[keyof DeleteDeploymentResponses]
+
+export type GetDeploymentData = {
+  body?: never
+  path: {
+    runId: string
+  }
+  query?: never
+  url: '/api/v1/deployments/{runId}'
+}
+
+export type GetDeploymentErrors = {
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type GetDeploymentError = GetDeploymentErrors[keyof GetDeploymentErrors]
+
+export type GetDeploymentResponses = {
+  /**
+   * Default Response
+   */
+  200: DeploymentRun
+}
+
+export type GetDeploymentResponse = GetDeploymentResponses[keyof GetDeploymentResponses]
+
+export type GetDeploymentStepLogData = {
+  body?: never
+  path: {
+    runId: string
+    stepId: string
+  }
+  query?: {
+    attempt?: number
+    from?: number
+  }
+  url: '/api/v1/deployments/{runId}/steps/{stepId}/log'
+}
+
+export type GetDeploymentStepLogErrors = {
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type GetDeploymentStepLogError = GetDeploymentStepLogErrors[keyof GetDeploymentStepLogErrors]
+
+export type GetDeploymentStepLogResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    attempt: number
+    from: number
+    /**
+     * The whole log’s size in bytes; read on from here.
+     */
+    size: number
+    text: string
+  }
+}
+
+export type GetDeploymentStepLogResponse =
+  GetDeploymentStepLogResponses[keyof GetDeploymentStepLogResponses]
+
+export type ConfirmDeploymentStepData = {
+  body: {
+    stepId: string
+    /**
+     * The commit the person saw and confirms; another is refused.
+     */
+    sha: string
+    /**
+     * Where the person decided: their client (e.g. `overseer-web`) or the chat card they approved.
+     */
+    decidedVia: string
+  }
+  path: {
+    runId: string
+  }
+  query?: never
+  url: '/api/v1/deployments/{runId}/confirm'
+}
+
+export type ConfirmDeploymentStepErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type ConfirmDeploymentStepError =
+  ConfirmDeploymentStepErrors[keyof ConfirmDeploymentStepErrors]
+
+export type ConfirmDeploymentStepResponses = {
+  /**
+   * Default Response
+   */
+  200: DeploymentRun
+}
+
+export type ConfirmDeploymentStepResponse =
+  ConfirmDeploymentStepResponses[keyof ConfirmDeploymentStepResponses]
+
+export type RetryDeploymentStepData = {
+  body: {
+    stepId: string
+    /**
+     * Where the person decided: their client (e.g. `overseer-web`) or the chat card they approved.
+     */
+    decidedVia: string
+  }
+  path: {
+    runId: string
+  }
+  query?: never
+  url: '/api/v1/deployments/{runId}/retry'
+}
+
+export type RetryDeploymentStepErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type RetryDeploymentStepError = RetryDeploymentStepErrors[keyof RetryDeploymentStepErrors]
+
+export type RetryDeploymentStepResponses = {
+  /**
+   * Default Response
+   */
+  200: DeploymentRun
+}
+
+export type RetryDeploymentStepResponse =
+  RetryDeploymentStepResponses[keyof RetryDeploymentStepResponses]
+
+export type SkipDeploymentStepData = {
+  body: {
+    stepId: string
+    /**
+     * Where the person decided: their client (e.g. `overseer-web`) or the chat card they approved.
+     */
+    decidedVia: string
+  }
+  path: {
+    runId: string
+  }
+  query?: never
+  url: '/api/v1/deployments/{runId}/skip'
+}
+
+export type SkipDeploymentStepErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type SkipDeploymentStepError = SkipDeploymentStepErrors[keyof SkipDeploymentStepErrors]
+
+export type SkipDeploymentStepResponses = {
+  /**
+   * Default Response
+   */
+  200: DeploymentRun
+}
+
+export type SkipDeploymentStepResponse =
+  SkipDeploymentStepResponses[keyof SkipDeploymentStepResponses]
+
+export type StopDeploymentData = {
+  body: {
+    /**
+     * Where the person decided: their client (e.g. `overseer-web`) or the chat card they approved.
+     */
+    decidedVia: string
+  }
+  path: {
+    runId: string
+  }
+  query?: never
+  url: '/api/v1/deployments/{runId}/stop'
+}
+
+export type StopDeploymentErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type StopDeploymentError = StopDeploymentErrors[keyof StopDeploymentErrors]
+
+export type StopDeploymentResponses = {
+  /**
+   * Default Response
+   */
+  200: DeploymentRun
+}
+
+export type StopDeploymentResponse = StopDeploymentResponses[keyof StopDeploymentResponses]
+
+export type ListGroupDeploymentsData = {
+  body?: never
+  path: {
+    groupId: string
+  }
+  query?: never
+  url: '/api/v1/groups/{groupId}/deployments'
+}
+
+export type ListGroupDeploymentsErrors = {
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type ListGroupDeploymentsError = ListGroupDeploymentsErrors[keyof ListGroupDeploymentsErrors]
+
+export type ListGroupDeploymentsResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    groupRuns: Array<DeploymentGroupRun>
+  }
+}
+
+export type ListGroupDeploymentsResponse =
+  ListGroupDeploymentsResponses[keyof ListGroupDeploymentsResponses]
+
+export type StartGroupDeploymentData = {
+  body: {
+    projects: Array<{
+      projectId: string
+      skipStepIds?: Array<string>
+    }>
+    /**
+     * Where the person decided: their client (e.g. `overseer-web`) or the chat card they approved.
+     */
+    decidedVia: string
+    runner?: 'api' | 'cli'
+    /**
+     * The CLI picked on the launch.
+     */
+    cliTool?: string
+    /**
+     * The model picked on the launch.
+     */
+    model?: string
+    /**
+     * The CLI sign-in picked on the launch.
+     */
+    cliCredentialId?: string
+    /**
+     * The reasoning effort picked on the launch.
+     */
+    effort?: string
+  }
+  path: {
+    groupId: string
+  }
+  query?: never
+  url: '/api/v1/groups/{groupId}/deployments'
+}
+
+export type StartGroupDeploymentErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type StartGroupDeploymentError = StartGroupDeploymentErrors[keyof StartGroupDeploymentErrors]
+
+export type StartGroupDeploymentResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    groupRun: DeploymentGroupRun
+    runs: Array<DeploymentRun>
+    /**
+     * The projects that could not start, each with why; the rest started.
+     */
+    notStarted: Array<DeploymentNotStarted>
+  }
+}
+
+export type StartGroupDeploymentResponse =
+  StartGroupDeploymentResponses[keyof StartGroupDeploymentResponses]
+
+export type GetDeploymentGroupRunData = {
+  body?: never
+  path: {
+    groupRunId: string
+  }
+  query?: never
+  url: '/api/v1/deployment-group-runs/{groupRunId}'
+}
+
+export type GetDeploymentGroupRunErrors = {
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type GetDeploymentGroupRunError =
+  GetDeploymentGroupRunErrors[keyof GetDeploymentGroupRunErrors]
+
+export type GetDeploymentGroupRunResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    groupRun: DeploymentGroupRun
+    runs: Array<DeploymentRun>
+  }
+}
+
+export type GetDeploymentGroupRunResponse =
+  GetDeploymentGroupRunResponses[keyof GetDeploymentGroupRunResponses]
+
+export type DeleteDeploymentCheckoutData = {
+  body?: never
+  path: {
+    projectId: string
+  }
+  query?: never
+  url: '/api/v1/projects/{projectId}/deployment-checkout'
+}
+
+export type DeleteDeploymentCheckoutErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type DeleteDeploymentCheckoutError =
+  DeleteDeploymentCheckoutErrors[keyof DeleteDeploymentCheckoutErrors]
+
+export type DeleteDeploymentCheckoutResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    deleted: boolean
+  }
+}
+
+export type DeleteDeploymentCheckoutResponse =
+  DeleteDeploymentCheckoutResponses[keyof DeleteDeploymentCheckoutResponses]
+
+export type GetDeploymentCheckoutData = {
+  body?: never
+  path: {
+    projectId: string
+  }
+  query?: never
+  url: '/api/v1/projects/{projectId}/deployment-checkout'
+}
+
+export type GetDeploymentCheckoutErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type GetDeploymentCheckoutError =
+  GetDeploymentCheckoutErrors[keyof GetDeploymentCheckoutErrors]
+
+export type GetDeploymentCheckoutResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    path: string
+    exists: boolean
+    sha?: string
+    /**
+     * A deployment of the project is going on in it.
+     */
+    busy: boolean
+  }
+}
+
+export type GetDeploymentCheckoutResponse =
+  GetDeploymentCheckoutResponses[keyof GetDeploymentCheckoutResponses]
+
 export type ListGroupFilesData = {
   body?: never
   path: {
@@ -74598,6 +77110,22 @@ export type ListGroupTicketsResponses = {
         files: number
       }
       /**
+       * Its review’s latest recorded round; absent while none is.
+       */
+      reviewRound?: {
+        n: number
+        verdict: 'approve' | 'approve-with-notes' | 'changes-requested'
+        recordedAt: string
+        /**
+         * The round’s merged message was posted.
+         */
+        merged: boolean
+        /**
+         * The review was closed since.
+         */
+        closed: boolean
+      }
+      /**
        * It is assigned to the person.
        */
       mine: boolean
@@ -74757,6 +77285,22 @@ export type PlanGroupTicketResponses = {
         files: number
       }
       /**
+       * Its review’s latest recorded round; absent while none is.
+       */
+      reviewRound?: {
+        n: number
+        verdict: 'approve' | 'approve-with-notes' | 'changes-requested'
+        recordedAt: string
+        /**
+         * The round’s merged message was posted.
+         */
+        merged: boolean
+        /**
+         * The review was closed since.
+         */
+        closed: boolean
+      }
+      /**
        * It is assigned to the person.
        */
       mine: boolean
@@ -74912,6 +77456,22 @@ export type DiscussGroupTicketResponses = {
          * How many files came with it.
          */
         files: number
+      }
+      /**
+       * Its review’s latest recorded round; absent while none is.
+       */
+      reviewRound?: {
+        n: number
+        verdict: 'approve' | 'approve-with-notes' | 'changes-requested'
+        recordedAt: string
+        /**
+         * The round’s merged message was posted.
+         */
+        merged: boolean
+        /**
+         * The review was closed since.
+         */
+        closed: boolean
       }
       /**
        * It is assigned to the person.
@@ -77864,6 +80424,134 @@ export type AnswerSignInSessionResponses = {
 export type AnswerSignInSessionResponse =
   AnswerSignInSessionResponses[keyof AnswerSignInSessionResponses]
 
+export type SwitchSignInSessionAlternativeData = {
+  body?: never
+  path: {
+    sessionId: string
+  }
+  query?: never
+  url: '/api/v1/sign-in-sessions/{sessionId}/alternative'
+}
+
+export type SwitchSignInSessionAlternativeErrors = {
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type SwitchSignInSessionAlternativeError =
+  SwitchSignInSessionAlternativeErrors[keyof SwitchSignInSessionAlternativeErrors]
+
+export type SwitchSignInSessionAlternativeResponses = {
+  /**
+   * Default Response
+   */
+  204: void
+}
+
+export type SwitchSignInSessionAlternativeResponse =
+  SwitchSignInSessionAlternativeResponses[keyof SwitchSignInSessionAlternativeResponses]
+
+export type SetSignInSessionReturnLinkData = {
+  body: {
+    url: string
+  }
+  path: {
+    sessionId: string
+  }
+  query?: never
+  url: '/api/v1/sign-in-sessions/{sessionId}/return-link'
+}
+
+export type SetSignInSessionReturnLinkErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type SetSignInSessionReturnLinkError =
+  SetSignInSessionReturnLinkErrors[keyof SetSignInSessionReturnLinkErrors]
+
+export type SetSignInSessionReturnLinkResponses = {
+  /**
+   * Default Response
+   */
+  204: void
+}
+
+export type SetSignInSessionReturnLinkResponse =
+  SetSignInSessionReturnLinkResponses[keyof SetSignInSessionReturnLinkResponses]
+
+export type HandOverSignInReturnData = {
+  body: {
+    address: string
+  }
+  path?: never
+  query?: never
+  url: '/api/v1/sign-in-returns'
+}
+
+export type HandOverSignInReturnErrors = {
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type HandOverSignInReturnError = HandOverSignInReturnErrors[keyof HandOverSignInReturnErrors]
+
+export type HandOverSignInReturnResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    outcome: 'signed-in' | 'declined' | 'failed'
+  }
+}
+
+export type HandOverSignInReturnResponse =
+  HandOverSignInReturnResponses[keyof HandOverSignInReturnResponses]
+
 export type ReadGroupTicketPreviewData = {
   body?: never
   path: {
@@ -80615,224 +83303,3 @@ export type GetOverseerGitDiffSummaryResponses = {
 
 export type GetOverseerGitDiffSummaryResponse =
   GetOverseerGitDiffSummaryResponses[keyof GetOverseerGitDiffSummaryResponses]
-
-export type GetStoryPlanData = {
-  body?: never
-  path: {
-    projectId: string
-    storyId: string
-  }
-  query?: never
-  url: '/api/v1/projects/{projectId}/stories/{storyId}/plan'
-}
-
-export type GetStoryPlanErrors = {
-  /**
-   * Default Response
-   */
-  404: {
-    error: string
-    code?: string
-    requestId?: string
-    reason?: 're-authorize'
-    credentialId?: string
-  }
-}
-
-export type GetStoryPlanError = GetStoryPlanErrors[keyof GetStoryPlanErrors]
-
-export type GetStoryPlanResponses = {
-  /**
-   * Default Response
-   */
-  200: StoryPlanReading
-}
-
-export type GetStoryPlanResponse = GetStoryPlanResponses[keyof GetStoryPlanResponses]
-
-export type AnswerStoryPlanQuestionData = {
-  body: {
-    /**
-     * One of the ready answers, or the person’s own.
-     */
-    answer: string
-  }
-  path: {
-    projectId: string
-    storyId: string
-    questionId: string
-  }
-  query?: never
-  url: '/api/v1/projects/{projectId}/stories/{storyId}/plan/questions/{questionId}'
-}
-
-export type AnswerStoryPlanQuestionErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string
-    code?: string
-    requestId?: string
-    reason?: 're-authorize'
-    credentialId?: string
-  }
-  /**
-   * Default Response
-   */
-  404: {
-    error: string
-    code?: string
-    requestId?: string
-    reason?: 're-authorize'
-    credentialId?: string
-  }
-}
-
-export type AnswerStoryPlanQuestionError =
-  AnswerStoryPlanQuestionErrors[keyof AnswerStoryPlanQuestionErrors]
-
-export type AnswerStoryPlanQuestionResponses = {
-  /**
-   * Default Response
-   */
-  200: StoryPlanReading
-}
-
-export type AnswerStoryPlanQuestionResponse =
-  AnswerStoryPlanQuestionResponses[keyof AnswerStoryPlanQuestionResponses]
-
-export type GetProcessGroupPlanData = {
-  body?: never
-  path: {
-    groupRunId: string
-  }
-  query?: never
-  url: '/api/v1/process-group-runs/{groupRunId}/plan'
-}
-
-export type GetProcessGroupPlanErrors = {
-  /**
-   * Default Response
-   */
-  404: {
-    error: string
-    code?: string
-    requestId?: string
-    reason?: 're-authorize'
-    credentialId?: string
-  }
-}
-
-export type GetProcessGroupPlanError = GetProcessGroupPlanErrors[keyof GetProcessGroupPlanErrors]
-
-export type GetProcessGroupPlanResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    groupRunId: string
-    groupId: string
-    title: string
-    legs: Array<{
-      legId: string
-      projectId: string
-      storyId: string
-      title: string
-      runId: string
-      status: string
-      park?: {
-        reason: string
-        stepId?: string
-        message: string
-      }
-      plan?: {
-        storyId: string
-        runId: string
-        spec: Array<StoryPlanSpecChange>
-        features: Array<StoryPlanFeatureView>
-        questions: Array<StoryPlanQuestion>
-        changeRequests: Array<StoryPlanChangeRequest>
-        notReady: Array<StoryReadinessProblem>
-      }
-    }>
-  }
-}
-
-export type GetProcessGroupPlanResponse =
-  GetProcessGroupPlanResponses[keyof GetProcessGroupPlanResponses]
-
-export type DecideProcessGroupPlanData = {
-  body: {
-    choice: 'approve' | 'request-changes' | 'reject'
-    note?: string
-    decidedVia?: string
-  }
-  path: {
-    groupRunId: string
-  }
-  query?: never
-  url: '/api/v1/process-group-runs/{groupRunId}/plan'
-}
-
-export type DecideProcessGroupPlanErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string
-    code?: string
-    requestId?: string
-    reason?: 're-authorize'
-    credentialId?: string
-  }
-  /**
-   * Default Response
-   */
-  404: {
-    error: string
-    code?: string
-    requestId?: string
-    reason?: 're-authorize'
-    credentialId?: string
-  }
-}
-
-export type DecideProcessGroupPlanError =
-  DecideProcessGroupPlanErrors[keyof DecideProcessGroupPlanErrors]
-
-export type DecideProcessGroupPlanResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    groupRunId: string
-    groupId: string
-    title: string
-    legs: Array<{
-      legId: string
-      projectId: string
-      storyId: string
-      title: string
-      runId: string
-      status: string
-      park?: {
-        reason: string
-        stepId?: string
-        message: string
-      }
-      plan?: {
-        storyId: string
-        runId: string
-        spec: Array<StoryPlanSpecChange>
-        features: Array<StoryPlanFeatureView>
-        questions: Array<StoryPlanQuestion>
-        changeRequests: Array<StoryPlanChangeRequest>
-        notReady: Array<StoryReadinessProblem>
-      }
-    }>
-  }
-}
-
-export type DecideProcessGroupPlanResponse =
-  DecideProcessGroupPlanResponses[keyof DecideProcessGroupPlanResponses]

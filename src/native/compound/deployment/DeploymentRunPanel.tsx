@@ -17,7 +17,9 @@ import {
   DEPLOYMENT_STOPPED_NOTE,
   deploymentStepBody,
   foldDeploymentSteps,
+  needsProviderSignIn,
   useDeploymentOpenSteps,
+  useProviderSignIn,
   type DeploymentRunActions,
   type DeploymentRunView,
   type DeploymentStepBodyKind,
@@ -55,6 +57,9 @@ export default function DeploymentRunPanel({
   const { open, toggle } = useDeploymentOpenSteps(run, actions.openStep)
   const [unfolded, setUnfolded] = useState(false)
   const acting = actions.acting(run.id)
+  const wanted = run.failure?.signIn
+  const signIn = useProviderSignIn(wanted?.provider ?? '')
+  const asksSignIn = !!signIn.spec && signIn.available && needsProviderSignIn(signIn.view)
 
   const callout = (tone: 'on_hold' | 'stuck' | 'empty'): ViewStyle => ({
     gap: 6,
@@ -188,7 +193,17 @@ export default function DeploymentRunPanel({
           <View style={callout('stuck')}>
             {title(failure.reason)}
             <View style={buttons}>
+              {asksSignIn && signIn.spec ? (
+                <Button
+                  size="sm"
+                  loading={signIn.starting}
+                  onPress={() => signIn.signIn(wanted?.region)}
+                >
+                  {signIn.spec.action}
+                </Button>
+              ) : null}
               <Button
+                variant={asksSignIn ? 'secondary' : 'primary'}
                 size="sm"
                 disabled={acting}
                 onPress={() => void actions.retry(run.id, failure.stepId)}
@@ -207,6 +222,9 @@ export default function DeploymentRunPanel({
               ) : null}
               {stopButton(DEPLOYMENT_STOP_DEPLOYMENT)}
             </View>
+            {asksSignIn && signIn.error ? (
+              <Text style={{ fontSize: 12, color: status.stuck.softFg }}>{signIn.error}</Text>
+            ) : null}
             <Text style={{ fontSize: 11, color: theme.text.muted }}>{failure.hint}</Text>
           </View>
         </View>

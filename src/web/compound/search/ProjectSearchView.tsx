@@ -89,10 +89,7 @@ export default function ProjectSearchView({ scope, onOpenResource }: ProjectSear
 
   const open = (target: ProjectSearchTarget) => {
     if (target.type === 'resource') onOpenResource(target.link)
-    else {
-      const place = { projectId: target.projectId, ...(groupId ? { groupId } : {}) }
-      navigate(fileLocationPath(place, target.path, target.line))
-    }
+    else navigate(fileLocationPath(target.projectId, target.path, target.line))
   }
   const summary = () => projectSearchSummary(groups, searched, groupId ? 'group' : 'project')
   const unsearched = search.members

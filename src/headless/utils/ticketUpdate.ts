@@ -37,6 +37,7 @@ export function ticketUpdateCard(state: TicketUpdateState): TicketUpdateCardView
   const channel = data.channel
   const posted = data.posted
   const named = place ?? TICKET_UPDATE_COPY.watchedChannel
+  const attached = data.attachments ?? []
   return {
     phase,
     title: TICKET_UPDATE_COPY.title,
@@ -55,6 +56,9 @@ export function ticketUpdateCard(state: TicketUpdateState): TicketUpdateCardView
           },
         }
       : {}),
+    ...(attached.length > 0
+      ? { attachments: { label: TICKET_UPDATE_COPY.attached, names: attached } }
+      : {}),
     problems: data.problems,
     canPost: phase === 'ready',
     button: phase === 'posting' ? TICKET_UPDATE_COPY.posting : TICKET_UPDATE_COPY.post,
@@ -65,7 +69,10 @@ export function ticketUpdateCard(state: TicketUpdateState): TicketUpdateCardView
     ...(state.error ? { error: state.error } : {}),
     confirm: {
       title: TICKET_UPDATE_COPY.confirmTitle(named),
-      body: TICKET_UPDATE_COPY.confirmBody,
+      body:
+        attached.length > 0
+          ? TICKET_UPDATE_COPY.confirmBodyWith(attached)
+          : TICKET_UPDATE_COPY.confirmBody,
       confirm: TICKET_UPDATE_COPY.confirm,
       cancel: TICKET_UPDATE_COPY.cancel,
     },

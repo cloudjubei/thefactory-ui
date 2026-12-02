@@ -766,18 +766,6 @@ export type { ClipboardHost } from './compound/clipboardHostTypes'
 
 // Search — a project's files, stories, features and notes in one search.
 export {
-  default as GroupMemberTabList,
-  type GroupMemberTabListProps,
-} from './compound/groupMemberTabs/GroupMemberTabList'
-export {
-  default as GroupMemberTabListConnected,
-  type GroupMemberTabListConnectedProps,
-} from './compound/groupMemberTabs/GroupMemberTabListConnected'
-export {
-  default as GroupMemberSwitch,
-  type GroupMemberSwitchProps,
-} from './compound/groupMemberTabs/GroupMemberSwitch'
-export {
   default as ProjectSearchView,
   type ProjectSearchViewProps,
 } from './compound/search/ProjectSearchView'
@@ -1108,6 +1096,10 @@ export {
   default as ProviderConnectionsForm,
   type ProviderConnectionsFormProps,
 } from './compound/settings/ProviderConnectionsForm'
+export {
+  default as ProviderSignInRow,
+  type ProviderSignInRowProps,
+} from './compound/settings/ProviderSignInRow'
 export {
   default as ImportTicketsModal,
   type ImportTicketsModalProps,

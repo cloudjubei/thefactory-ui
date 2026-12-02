@@ -3,14 +3,21 @@ import type {
   DeploymentRecipe,
   DeploymentRun,
   DeploymentStep,
+  DeploymentStepAttempt,
 } from 'thefactory-tools/types'
 import {
+  FAKE_AMPLIFY_JOB_ID,
+  FAKE_AMPLIFY_RELEASE_STEPS,
+  FAKE_AMPLIFY_URL,
+  FAKE_AWS_SIGN_IN_ERROR,
   FAKE_DEPLOY_AT,
   FAKE_DEPLOY_SHA,
   FAKE_ONE_COMMAND_STEPS,
   FAKE_PENDING_COMMITS,
   FAKE_RELEASE_NO_TESTS_STEPS,
   FAKE_RELEASE_STEPS,
+  FAKE_SLACK_DEPLOY_LINE,
+  FAKE_SLACK_PERMALINK,
   FAKE_STEP_OUTPUT,
   fakeAttempt,
   fakeEndedRun,
@@ -33,8 +40,11 @@ const NEEDS: Record<DeploymentStep['kind'], Array<keyof DeploymentStep>> = {
   commit: ['message'],
   push: ['branch'],
   'wait-ci': ['branch'],
+  'wait-deploy': ['service', 'app', 'branch'],
   merge: ['from', 'branch'],
 }
+
+const waits = (step: DeploymentStep) => step.kind === 'wait-ci' || step.kind === 'wait-deploy'
 
 /** Why steps cannot run, worded as the real backend words it. */
 export function fakeRecipeProblems(steps: readonly DeploymentStep[]): string[] {
@@ -50,12 +60,12 @@ export function fakeRecipeProblems(steps: readonly DeploymentStep[]): string[] {
         problems.push(`${at}: a ${step.kind} step needs "${key}".`)
     }
     const absolute = step.kind === 'command' && step.folder?.startsWith('/')
-    if (step.kind !== 'checkout' && step.kind !== 'wait-ci' && !absolute && !checkedOut) {
+    if (step.kind !== 'checkout' && !waits(step) && !absolute && !checkedOut) {
       problems.push(`${at}: needs a checkout step before it.`)
     }
     if (step.kind === 'checkout') checkedOut = true
     if ((step.kind === 'push' || step.kind === 'merge') && step.branch) placed.add(step.branch)
-    if (step.kind === 'wait-ci' && step.branch && !placed.has(step.branch)) {
+    if (waits(step) && step.branch && !placed.has(step.branch)) {
       problems.push(
         `${at}: waits on ${step.branch}, but no push or merge before it puts anything there.`,
       )
@@ -69,7 +79,9 @@ export function fakeRecipeProblems(steps: readonly DeploymentStep[]): string[] {
  * recipe and runs, walked by the same rules the real driver keeps — a run goes
  * on by itself until a step to confirm, which waits for the exact commit, or a
  * step set to fail once, which waits for Retry, Carry on (asked twice, optional
- * steps only) or Stop. One per route table, so each fake server starts fresh.
+ * steps only) or Stop. A deploy step shows its Amplify job running until the
+ * run is read again, then passes; a wait step with a Slack channel then shows
+ * the release's message. One per route table, so each fake server starts fresh.
  */
 export class FakeDeployments {
   private readonly _recipes = new Map<string, DeploymentRecipe>()
@@ -84,7 +96,7 @@ export class FakeDeployments {
     this._recipes.set(tools!, fakeRecipe(FAKE_RELEASE_STEPS))
     this._recipes.set(backend!, fakeRecipe(FAKE_RELEASE_NO_TESTS_STEPS))
     this._recipes.set(web!, fakeRecipe(FAKE_ONE_COMMAND_STEPS))
-    this._recipes.set(local!, fakeRecipe(FAKE_RELEASE_STEPS))
+    this._recipes.set(local!, fakeRecipe(FAKE_AMPLIFY_RELEASE_STEPS))
     this._failsOnce.set(tools!, {
       stepId: 'slack-tests',
       error: '4 tests still fail after the agent’s 2 tries.',
@@ -132,6 +144,17 @@ export class FakeDeployments {
         ending: 'stopped',
       }),
       fakeEndedRun({
+        id: 'deploy-local-sign-in',
+        projectId: local!,
+        title: title(local!),
+        steps: FAKE_AMPLIFY_RELEASE_STEPS,
+        createdAt: FAKE_DEPLOY_AT - DAY / 2,
+        endAt: FAKE_AMPLIFY_RELEASE_STEPS.length - 1,
+        ending: 'failed',
+        error: FAKE_AWS_SIGN_IN_ERROR,
+        needsSignIn: 'aws',
+      }),
+      fakeEndedRun({
         id: 'deploy-web-1',
         projectId: web!,
         title: title(web!),
@@ -161,6 +184,7 @@ export class FakeDeployments {
   }
 
   runs(projectId: string): { runs: DeploymentRun[] } {
+    for (const run of this._runs.values()) if (run.projectId === projectId) this._deployed(run)
     return {
       runs: [...this._runs.values()]
         .filter((r) => r.projectId === projectId)
@@ -169,7 +193,9 @@ export class FakeDeployments {
   }
 
   run(runId: string): DeploymentRun | undefined {
-    return this._runs.get(runId)
+    const run = this._runs.get(runId)
+    if (run) this._deployed(run)
+    return run
   }
 
   log(runId: string, stepId: string, attempt: number | undefined) {
@@ -410,6 +436,50 @@ export class FakeDeployments {
     const state = run.steps[step.id]!
     state.status = 'passed'
     state.attempts.push(fakeAttempt(step.id, this._at(run)))
+    this._slackSeen(step, state.attempts.at(-1)!)
+  }
+
+  private _slackSeen(step: DeploymentStep, attempt: DeploymentStepAttempt): void {
+    if (!step.slackChannel) return
+    attempt.slack = {
+      channel: step.slackChannel,
+      state: 'found',
+      permalink: FAKE_SLACK_PERMALINK,
+      line: FAKE_SLACK_DEPLOY_LINE,
+    }
+  }
+
+  /** A deploy step's Amplify job, started: it runs until the run is read again. */
+  private _deploying(run: DeploymentRun, step: DeploymentStep): void {
+    const state = run.steps[step.id]!
+    state.status = 'waiting'
+    state.attempts.push({
+      startedAt: this._at(run),
+      logBytes: 0,
+      sha: FAKE_DEPLOY_SHA,
+      deploy: {
+        state: 'pending',
+        url: FAKE_AMPLIFY_URL,
+        jobId: FAKE_AMPLIFY_JOB_ID,
+        status: 'RUNNING',
+      },
+    })
+  }
+
+  /** Read again: a deploy that was running has deployed, and the run goes on. */
+  private _deployed(run: DeploymentRun): void {
+    const step = run.recipe.steps[run.cursor]
+    const state = step ? run.steps[step.id] : undefined
+    if (run.status !== 'running' || step?.kind !== 'wait-deploy' || state?.status !== 'waiting')
+      return
+    const attempt = state.attempts.at(-1)!
+    state.status = 'passed'
+    attempt.endedAt = this._at(run)
+    attempt.summary = `Amplify job ${FAKE_AMPLIFY_JOB_ID} deployed.`
+    attempt.deploy = { ...attempt.deploy!, state: 'passed', status: 'SUCCEED' }
+    this._slackSeen(step, attempt)
+    run.cursor += 1
+    this._walk(run)
   }
 
   /** Go on step by step: through what runs by itself, up to a confirmation, a failure or the end. */
@@ -434,6 +504,10 @@ export class FakeDeployments {
           sha: FAKE_DEPLOY_SHA,
           commits: FAKE_PENDING_COMMITS,
         }
+        return
+      }
+      if (step.kind === 'wait-deploy' && state.attempts.length === 0) {
+        this._deploying(run, step)
         return
       }
       const fails = this._failsOnce.get(run.projectId)

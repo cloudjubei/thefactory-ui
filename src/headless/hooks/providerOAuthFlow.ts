@@ -19,17 +19,18 @@ const READY: ProviderOAuthState = { step: 'ready', error: null }
  * provider's page goes back to the backend, not here, so how it ended reaches
  * this flow as a report, as the session's own ending, and as a read when the
  * socket comes back, since what goes out while it is down is lost. A report
- * of a decline or a failure comes before the session closes, and its words stay.
+ * of a decline or a failure comes before the session closes, and its words stay:
+ * a failure's own words, where the provider gave them.
  */
 export class ProviderOAuthFlow {
   private _state: ProviderOAuthState
-  private readonly _actions: Pick<ProviderOAuthActions, 'start' | 'read' | 'show'>
+  private readonly _actions: Pick<ProviderOAuthActions, 'start' | 'read' | 'show' | 'reserve'>
   /** Endings heard while a start is on its way: its session may be among them. */
   private _heard: SignInSessionState[] = []
   private readonly _listeners = new Set<() => void>()
 
   constructor(
-    actions: Pick<ProviderOAuthActions, 'start' | 'read' | 'show'>,
+    actions: Pick<ProviderOAuthActions, 'start' | 'read' | 'show' | 'reserve'>,
     initial: ProviderOAuthState = READY,
   ) {
     this._actions = actions
@@ -51,6 +52,7 @@ export class ProviderOAuthFlow {
       this._actions.show(now.session)
       return
     }
+    const release = this._actions.reserve()
     this._heard = []
     this._set({ step: 'starting', error: null })
     try {
@@ -58,9 +60,12 @@ export class ProviderOAuthFlow {
       const endedFirst = this._heard.find((heard) => heard.id === session.id)
       this._heard = []
       this._set({ step: 'open', signInId, session, error: null })
-      if (endedFirst) this.onEnded(endedFirst)
-      else this._actions.show(session)
+      if (endedFirst) {
+        release()
+        this.onEnded(endedFirst)
+      } else this._actions.show(session)
     } catch (err) {
+      release()
       this._heard = []
       this._set({
         step: 'ready',
@@ -70,14 +75,14 @@ export class ProviderOAuthFlow {
   }
 
   /** How a sign-in stands. One this flow is not waiting on is someone else's. */
-  onReport = ({ signInId, status }: ProviderSignInReport): void => {
+  onReport = ({ signInId, status, error }: ProviderSignInReport): void => {
     const now = this._state
     if (now.step !== 'open' || now.signInId !== signInId) return
     if (status === 'waiting') return
     if (status === 'signed-in') this._set({ step: 'done', error: null })
     else if (status === 'declined')
       this._set({ step: 'ready', error: PROVIDER_OAUTH_COPY.declined })
-    else this._set({ step: 'ready', error: PROVIDER_OAUTH_COPY.finishFailed })
+    else this._set({ step: 'ready', error: error ?? PROVIDER_OAUTH_COPY.finishFailed })
   }
 
   /** A sign-in session ended. One this flow is not waiting on is someone else's. */

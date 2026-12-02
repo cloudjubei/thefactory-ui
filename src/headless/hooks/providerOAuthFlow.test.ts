@@ -32,11 +32,15 @@ const deferred = <T>() => {
   return { promise, resolve }
 }
 
+const released = vi.fn()
+
 function flow(over: Partial<ConstructorParameters<typeof ProviderOAuthFlow>[0]> = {}) {
+  released.mockReset()
   const actions = {
     start: vi.fn(async () => STARTED),
     read: vi.fn(async () => ({ signInId: 'in-1', status: 'waiting' as const })),
     show: vi.fn(),
+    reserve: vi.fn(() => released),
     ...over,
   }
   return { flow: new ProviderOAuthFlow(actions), actions }
@@ -101,6 +105,8 @@ describe('ProviderOAuthFlow', () => {
     await f.start('github', { name: 'Acme' })
     expect(f.getState()).toEqual({ step: 'ready', error: PROVIDER_OAUTH_COPY.notSetUp })
     expect(actions.show).not.toHaveBeenCalled()
+    expect(actions.reserve).toHaveBeenCalledTimes(1)
+    expect(released).toHaveBeenCalledTimes(1)
   })
 
   it('notifies whoever listens, until they stop', async () => {
@@ -124,6 +130,20 @@ describe('how a sign-in ends, as the backend reports it', () => {
     const { flow: f } = await open()
     f.onReport({ signInId: 'in-1', status })
     expect(f.getState()).toEqual(state)
+  })
+
+  it('shows the provider’s own words for a failure, when the report has them', async () => {
+    const { flow: f } = await open()
+    const error = 'AWS refused the sign-in: attach the SignInLocalDevelopmentAccess managed policy.'
+    f.onReport({ signInId: 'in-1', status: 'failed', error })
+    expect(f.getState()).toEqual({ step: 'ready', error })
+  })
+
+  it('keeps a failed report’s words over the session failing after it', async () => {
+    const { flow: f } = await open()
+    f.onReport({ signInId: 'in-1', status: 'failed', error: 'AWS refused the sign-in.' })
+    f.onEnded(ended('failed'))
+    expect(f.getState()).toEqual({ step: 'ready', error: 'AWS refused the sign-in.' })
   })
 
   it('keeps a declined report’s words over the session closing after it', async () => {
@@ -207,6 +227,7 @@ describe('how a sign-in ends, as its session ends', () => {
     answer.resolve(STARTED)
     await going
     expect(actions.show).not.toHaveBeenCalled()
+    expect(released).toHaveBeenCalledTimes(1)
     expect(f.getState()).toEqual({ step: 'ready', error: SIGN_IN_SESSION_TEXT.timedOut })
   })
 

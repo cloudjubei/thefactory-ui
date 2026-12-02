@@ -26,9 +26,12 @@ export class CliSignInStore {
   private _shown: CliSignInSnapshot | undefined = undefined
 
   private readonly _deps: CliSignInDeps
-  private readonly _signIn: Pick<SignInSessionsStore, 'show' | 'onEnded'>
+  private readonly _signIn: Pick<SignInSessionsStore, 'show' | 'onEnded' | 'reserve'>
 
-  constructor(deps: CliSignInDeps, signIn: Pick<SignInSessionsStore, 'show' | 'onEnded'>) {
+  constructor(
+    deps: CliSignInDeps,
+    signIn: Pick<SignInSessionsStore, 'show' | 'onEnded' | 'reserve'>,
+  ) {
     this._deps = deps
     this._signIn = signIn
   }
@@ -72,6 +75,7 @@ export class CliSignInStore {
   /** Start the sign-in, or show the open one again: busy at once, sent only while no press is on its way. */
   start = async (request: CliSignInStart): Promise<void> => {
     if (this._starting) return
+    const release = this._signIn.reserve()
     this._starting = true
     this._pending = request
     this._error = undefined
@@ -84,6 +88,7 @@ export class CliSignInStore {
       const early = this._endedEarly.get(session.id)
       if (early) this._settle(early)
     } catch (err) {
+      release()
       this._pending = undefined
       this._sessionId = undefined
       this._error = extractErrorMessage(err, CLI_SIGN_IN_TEXT.startFailed)

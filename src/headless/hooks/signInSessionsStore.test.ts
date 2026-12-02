@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { SignInSessionState } from 'thefactory-tools/types'
 import { SIGN_IN_SESSIONS_EVENT, SIGN_IN_SESSION_TEXT } from '../utils/signInSessionConstants'
-import type { SignInSessionsApi } from '../utils/signInSessionTypes'
+import type {
+  SignInPageOpener,
+  SignInPageTab,
+  SignInSessionsApi,
+} from '../utils/signInSessionTypes'
 import { SignInSessionsStore } from './signInSessionsStore'
 
 const PAGE: SignInSessionState = {
@@ -70,6 +74,8 @@ function setup(open: SignInSessionState[] = []) {
     input: vi.fn(),
     resize: vi.fn(),
     answer: vi.fn(async () => {}),
+    alternative: vi.fn(async () => {}),
+    returnLink: vi.fn(async () => {}),
   } satisfies SignInSessionsApi
   const store = new SignInSessionsStore(ws, api)
   const release = store.retain()
@@ -81,7 +87,12 @@ function setup(open: SignInSessionState[] = []) {
 describe('SignInSessionsStore', () => {
   it('shows nothing until a session is handed to it', () => {
     const { store, api } = setup()
-    expect(store.snapshot()).toEqual({ shown: undefined, answering: false, error: undefined })
+    expect(store.snapshot()).toEqual({
+      shown: undefined,
+      answering: false,
+      switching: false,
+      error: undefined,
+    })
     expect(api.list).not.toHaveBeenCalled()
   })
 
@@ -183,7 +194,12 @@ describe('SignInSessionsStore', () => {
     expect(api.close).toHaveBeenCalledWith('s1')
     closing.resolve()
     await closed
-    expect(store.snapshot()).toEqual({ shown: undefined, answering: false, error: undefined })
+    expect(store.snapshot()).toEqual({
+      shown: undefined,
+      answering: false,
+      switching: false,
+      error: undefined,
+    })
   })
 
   it('closing with nothing shown asks nothing', async () => {
@@ -200,6 +216,7 @@ describe('SignInSessionsStore', () => {
     expect(store.snapshot()).toEqual({
       shown: PAGE,
       answering: false,
+      switching: false,
       error: 'The backend is not answering.',
     })
   })
@@ -209,7 +226,12 @@ describe('SignInSessionsStore', () => {
     api.close.mockRejectedValueOnce(refusal(404, 'No sign-in s1 is open.'))
     store.show(PAGE)
     await store.close()
-    expect(store.snapshot()).toEqual({ shown: undefined, answering: false, error: undefined })
+    expect(store.snapshot()).toEqual({
+      shown: undefined,
+      answering: false,
+      switching: false,
+      error: undefined,
+    })
   })
 
   it('stays closed when closing fails and the sessions cannot be read either', async () => {
@@ -245,7 +267,12 @@ describe('SignInSessionsStore', () => {
     await Promise.all([first, second])
     expect(api.answer).toHaveBeenCalledTimes(1)
     expect(api.answer).toHaveBeenCalledWith('s2', 'code-123')
-    expect(store.snapshot()).toEqual({ shown: PROMPT, answering: false, error: undefined })
+    expect(store.snapshot()).toEqual({
+      shown: PROMPT,
+      answering: false,
+      switching: false,
+      error: undefined,
+    })
     expect(JSON.stringify(store.snapshot())).not.toContain('code-123')
   })
 
@@ -257,6 +284,7 @@ describe('SignInSessionsStore', () => {
     expect(store.snapshot()).toEqual({
       shown: PROMPT,
       answering: false,
+      switching: false,
       error: 'That code is not right.',
     })
     const retry = store.answer('code-123')
@@ -334,5 +362,300 @@ describe('SignInSessionsStore', () => {
     off()
     store.show(PAGE)
     expect(drawn).not.toHaveBeenCalled()
+  })
+})
+
+const OAUTH: SignInSessionState = {
+  ...PROMPT,
+  id: 's3',
+  surface: { kind: 'prompt', url: 'https://auth.example/authorize' },
+}
+const DEVICE: SignInSessionState = {
+  ...PROMPT,
+  id: 's4',
+  surface: { kind: 'prompt', url: 'https://auth.example/device', code: 'AB-12' },
+}
+
+function fakeTab() {
+  return { open: vi.fn<SignInPageTab['open']>(), drop: vi.fn<SignInPageTab['drop']>() }
+}
+
+function withOpener(over: Partial<SignInPageOpener> = {}) {
+  const made = setup()
+  const tabs: ReturnType<typeof fakeTab>[] = []
+  const opener = {
+    open: vi.fn(),
+    reserve: vi.fn(() => {
+      const tab = fakeTab()
+      tabs.push(tab)
+      return tab
+    }),
+    ...over,
+  }
+  const unset = made.store.setOpener(opener)
+  return { ...made, opener, tabs, unset }
+}
+
+describe('SignInSessionsStore, opening pages in the device’s browser', () => {
+  it('opens a prompt’s page with its code once it shows, and once only for the same address', () => {
+    const { store, opener, ws } = withOpener()
+    store.show(DEVICE)
+    expect(opener.open).toHaveBeenCalledWith({ url: 'https://auth.example/device', code: 'AB-12' })
+    ws.emit({ session: { ...DEVICE, surface: { ...DEVICE.surface, message: 'Still here.' } } })
+    expect(opener.open).toHaveBeenCalledTimes(1)
+    ws.emit({
+      session: { ...DEVICE, surface: { kind: 'prompt', url: 'https://auth.example/next' } },
+    })
+    expect(opener.open).toHaveBeenLastCalledWith({ url: 'https://auth.example/next' })
+  })
+
+  it('opens nothing for a recording site, which shows inside the app', () => {
+    const { store, opener } = withOpener()
+    store.show(PAGE)
+    expect(opener.open).not.toHaveBeenCalled()
+  })
+
+  it('opens nothing without an opener, and nothing once the opener let go', () => {
+    const { store, unset, opener } = withOpener()
+    unset()
+    store.show(OAUTH)
+    store.openPage()
+    expect(opener.open).not.toHaveBeenCalled()
+    expect(store.snapshot().shown).toEqual(OAUTH)
+  })
+
+  it('keeps the opener a newer one replaced when the older lets go', () => {
+    const { store, unset } = withOpener()
+    const newer = { open: vi.fn() }
+    store.setOpener(newer)
+    unset()
+    store.show(OAUTH)
+    expect(newer.open).toHaveBeenCalledTimes(1)
+  })
+
+  it('opens the page again on the press, however often', () => {
+    const { store, opener } = withOpener()
+    store.openPage()
+    expect(opener.open).not.toHaveBeenCalled()
+    store.show(OAUTH)
+    store.openPage()
+    store.openPage()
+    expect(opener.open).toHaveBeenCalledTimes(3)
+  })
+
+  it('opens nothing again for a session with no page', () => {
+    const { store, opener } = withOpener()
+    store.show(PROMPT)
+    store.openPage()
+    expect(opener.open).not.toHaveBeenCalled()
+  })
+
+  it('sends the page a press readied to the address once its session shows', () => {
+    const { store, opener, tabs } = withOpener()
+    store.reserve()
+    store.reserve()
+    expect(opener.reserve).toHaveBeenCalledTimes(1)
+    store.show(OAUTH)
+    expect(tabs[0]!.open).toHaveBeenCalledWith({ url: 'https://auth.example/authorize' })
+    expect(opener.open).not.toHaveBeenCalled()
+  })
+
+  it('keeps a readied page while the prompt has said nothing yet, and sends it once the address comes', () => {
+    const { store, tabs, ws } = withOpener()
+    store.reserve()
+    const starting = { ...OAUTH, surface: { kind: 'prompt' as const } }
+    store.show(starting)
+    expect(tabs[0]!.open).not.toHaveBeenCalled()
+    expect(tabs[0]!.drop).not.toHaveBeenCalled()
+    ws.emit({ session: OAUTH })
+    expect(tabs[0]!.open).toHaveBeenCalledWith({ url: 'https://auth.example/authorize' })
+  })
+
+  it('closes a readied page a recording site or a prompt with no page leaves unused', () => {
+    const { store, tabs, ws } = withOpener()
+    store.reserve()
+    store.show(PAGE)
+    expect(tabs[0]!.drop).toHaveBeenCalledTimes(1)
+    store.reserve()
+    store.show({ ...OAUTH, surface: { kind: 'prompt' } })
+    ws.emit({ session: { ...OAUTH, surface: { kind: 'prompt', input: { label: 'Code' } } } })
+    expect(tabs[1]!.drop).toHaveBeenCalledTimes(1)
+  })
+
+  it('closes a readied page when the press fails, but not one its session took', () => {
+    const { store, tabs } = withOpener()
+    store.reserve()()
+    expect(tabs[0]!.drop).toHaveBeenCalledTimes(1)
+    const release = store.reserve()
+    store.show(OAUTH)
+    release()
+    expect(tabs[1]!.drop).not.toHaveBeenCalled()
+  })
+
+  it('closes a readied page handed a session that is not open', () => {
+    const { store, tabs } = withOpener()
+    store.reserve()
+    store.show({ ...OAUTH, status: 'finished' })
+    expect(tabs[0]!.drop).toHaveBeenCalledTimes(1)
+  })
+
+  it('sends a readied page to the shown session’s page when it is asked for again', () => {
+    const { store, tabs, opener } = withOpener()
+    store.show(OAUTH)
+    store.reserve()
+    store.show(OAUTH)
+    expect(opener.open).toHaveBeenCalledTimes(1)
+    expect(tabs[0]!.open).toHaveBeenCalledWith({ url: 'https://auth.example/authorize' })
+  })
+
+  it('readies nothing for an opener that needs no press', () => {
+    const { store, opener } = withOpener({ reserve: undefined })
+    const release = store.reserve()
+    release()
+    store.show(OAUTH)
+    expect(opener.open).toHaveBeenCalledTimes(1)
+  })
+
+  it('closes a readied page when its session ends, is closed, or the opener lets go', async () => {
+    const { store, tabs, ws, unset } = withOpener()
+    store.show({ ...OAUTH, surface: { kind: 'prompt' } })
+    store.reserve()
+    ws.emit({ session: { ...OAUTH, status: 'failed' } })
+    expect(tabs[0]!.drop).toHaveBeenCalledTimes(1)
+    store.show({ ...DEVICE, surface: { kind: 'prompt' } })
+    store.reserve()
+    await store.close()
+    expect(tabs[1]!.drop).toHaveBeenCalledTimes(1)
+    store.reserve()
+    unset()
+    expect(tabs[2]!.drop).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps a page readied for another sign-in when a session not shown ends', () => {
+    const { store, tabs, ws } = withOpener()
+    store.show(OAUTH)
+    store.reserve()
+    ws.emit({ session: { ...DEVICE, status: 'failed' } })
+    expect(tabs[0]!.drop).not.toHaveBeenCalled()
+  })
+
+  it('opens the page again for a session shown again after the socket comes back reading a new address', async () => {
+    const moved = { ...OAUTH, surface: { kind: 'prompt' as const, url: 'https://auth.example/v2' } }
+    const ws = fakeWs()
+    const api = {
+      list: vi.fn(async () => [moved]),
+      close: vi.fn(async () => {}),
+      input: vi.fn(),
+      resize: vi.fn(),
+      answer: vi.fn(async () => {}),
+      alternative: vi.fn(async () => {}),
+      returnLink: vi.fn(async () => {}),
+    } satisfies SignInSessionsApi
+    const store = new SignInSessionsStore(ws, api)
+    store.retain()
+    const opener = { open: vi.fn() }
+    store.setOpener(opener)
+    store.show(OAUTH)
+    ws.reconnect()
+    await vi.waitFor(() =>
+      expect(opener.open).toHaveBeenLastCalledWith({ url: 'https://auth.example/v2' }),
+    )
+  })
+
+  it('closes a readied page when the socket comes back and the session is gone', async () => {
+    const { store, tabs, ws } = withOpener()
+    store.show({ ...OAUTH, surface: { kind: 'prompt' } })
+    store.reserve()
+    ws.reconnect()
+    await vi.waitFor(() => expect(tabs[0]!.drop).toHaveBeenCalledTimes(1))
+  })
+})
+
+describe('SignInSessionsStore, the return link', () => {
+  it('registers the host’s return link once for each prompt it shows, and none for a recording site', () => {
+    const { store, api, ws } = withOpener({ returnLink: 'overseer://sign-in' })
+    store.show(OAUTH)
+    ws.emit({ session: { ...OAUTH, surface: { ...OAUTH.surface, message: 'x' } } })
+    expect(api.returnLink).toHaveBeenCalledTimes(1)
+    expect(api.returnLink).toHaveBeenCalledWith('s3', 'overseer://sign-in')
+    ws.emit({ session: { ...OAUTH, status: 'finished' } })
+    store.show(PAGE)
+    expect(api.returnLink).toHaveBeenCalledTimes(1)
+  })
+
+  it('registers it for a session already shown when the opener comes', () => {
+    const { store, api } = setup()
+    store.show(OAUTH)
+    store.setOpener({ open: vi.fn(), returnLink: 'thefactory-overseer://sign-in' })
+    expect(api.returnLink).toHaveBeenCalledWith('s3', 'thefactory-overseer://sign-in')
+  })
+
+  it('registers nothing where the browser tab closes itself, and shrugs off a refused registration', async () => {
+    const { store, api } = withOpener()
+    store.show(OAUTH)
+    expect(api.returnLink).not.toHaveBeenCalled()
+    const other = withOpener({ returnLink: 'overseer://sign-in' })
+    other.api.returnLink.mockRejectedValueOnce(new Error('refused'))
+    other.store.show(OAUTH)
+    await Promise.resolve()
+    expect(other.store.snapshot().error).toBeUndefined()
+  })
+})
+
+describe('SignInSessionsStore, the provider’s other way', () => {
+  it('switches once however often pressed, busy until the backend took it, from a page the press readied', async () => {
+    const { store, api, tabs, ws } = withOpener()
+    store.show(OAUTH)
+    const asked = deferred<void>()
+    api.alternative.mockReturnValueOnce(asked.promise)
+    const first = store.alternative()
+    void store.alternative()
+    expect(api.alternative).toHaveBeenCalledTimes(1)
+    expect(api.alternative).toHaveBeenCalledWith('s3')
+    expect(store.snapshot().switching).toBe(true)
+    asked.resolve()
+    await first
+    expect(store.snapshot().switching).toBe(false)
+    expect(store.snapshot().error).toBeUndefined()
+    ws.emit({ session: { ...OAUTH, surface: DEVICE.surface } })
+    expect(tabs[0]!.open).toHaveBeenCalledWith({
+      url: 'https://auth.example/device',
+      code: 'AB-12',
+    })
+  })
+
+  it('says why a switch failed and closes the page it readied', async () => {
+    const { store, api, tabs } = withOpener()
+    store.show(OAUTH)
+    api.alternative.mockRejectedValueOnce(refusal(409, 'No other way now.'))
+    await store.alternative()
+    expect(store.snapshot()).toMatchObject({ switching: false, error: 'No other way now.' })
+    expect(tabs[0]!.drop).toHaveBeenCalledTimes(1)
+    api.alternative.mockRejectedValueOnce({})
+    await store.alternative()
+    expect(store.snapshot().error).toBe(SIGN_IN_SESSION_TEXT.alternativeFailed)
+  })
+
+  it('switches nothing with no session shown', async () => {
+    const { store, api } = withOpener()
+    await store.alternative()
+    expect(api.alternative).not.toHaveBeenCalled()
+  })
+
+  it('leaves alone a sign-in that ended while its switch was on its way', async () => {
+    const { store, api, ws } = withOpener()
+    store.show(OAUTH)
+    const asked = deferred<void>()
+    api.alternative.mockReturnValueOnce(asked.promise)
+    const pressed = store.alternative()
+    ws.emit({ session: { ...OAUTH, status: 'finished' } })
+    asked.resolve()
+    await pressed
+    expect(store.snapshot()).toEqual({
+      shown: undefined,
+      answering: false,
+      switching: false,
+      error: undefined,
+    })
   })
 })

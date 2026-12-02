@@ -66,7 +66,7 @@ import { GIT_STASH_SCENES } from '../scenes/gitStash'
 import { GIT_REAUTHORIZATION_SCENES } from '../scenes/gitReauthorization'
 import { GITHUB_SIGN_IN_SCENES } from '../scenes/githubSignIn'
 import { GROUP_HOME_SCENES } from '../scenes/groupHome'
-import { GROUP_MEMBER_TAB_SCENES } from '../scenes/groupMemberTabs'
+import { GROUP_SEARCH_SCENES } from '../scenes/groupSearch'
 import { PROJECT_RUNS_SCENES } from '../scenes/projectRuns'
 import { GROUP_SIGN_OFF_SCENES } from '../scenes/groupSignOff'
 import { GROUP_STORY_SCENES } from '../scenes/groupStories'
@@ -143,6 +143,7 @@ import { TICKET_RUN_SCENES } from '../scenes/ticketRuns'
 import { TICKETS_SIDEBAR_SCENES } from '../scenes/ticketsSidebar'
 import { TICKET_SCENES } from '../scenes/ticketFlow'
 import { TICKET_NEW_ITEMS_SCENES } from '../scenes/ticketNewItems'
+import { AWS_SIGN_IN_SCENES } from '../scenes/awsSignIn'
 import { UI_IMPACT_SCENES } from '../scenes/uiImpact'
 import { USAGE_SCENES } from '../scenes/usage'
 import { VARIANT_RUN_SCENES } from '../scenes/variantRun'
@@ -294,7 +295,7 @@ export const SCENES: readonly Scene[] = [
   ...KNOWLEDGE_SCENES,
   ...GROUP_HOME_SCENES,
   ...DEPLOYMENT_SCENES,
-  ...GROUP_MEMBER_TAB_SCENES,
+  ...GROUP_SEARCH_SCENES,
   ...PROJECT_RUNS_SCENES,
   ...PROJECT_EDITOR_LIMIT_SCENES,
   ...CREATE_FROM_TEMPLATE_SCENES,
@@ -316,6 +317,7 @@ export const SCENES: readonly Scene[] = [
   ...TICKETS_SIDEBAR_SCENES,
   ...TICKET_SCENES,
   ...TICKET_NEW_ITEMS_SCENES,
+  ...AWS_SIGN_IN_SCENES,
   ...GROUP_SIGN_OFF_SCENES,
   ...DESIGN_SCENES,
   ...LEAVE_GUARD_SCENES,

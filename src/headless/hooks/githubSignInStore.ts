@@ -32,7 +32,7 @@ function startFailure(err: unknown): string {
 export class GithubSignInStore {
   private _state: GithubSignInState = READY
   private readonly _actions: GithubSignInActions
-  private readonly _signIn: Pick<SignInSessionsStore, 'show' | 'onEnded'>
+  private readonly _signIn: Pick<SignInSessionsStore, 'show' | 'onEnded' | 'reserve'>
   private readonly _ws: Pick<WsClient, 'onReconnect'>
   /** Endings heard while a start is on its way: its session may be among them. */
   private _heard: SignInSessionState[] = []
@@ -42,7 +42,7 @@ export class GithubSignInStore {
 
   constructor(
     actions: GithubSignInActions,
-    signIn: Pick<SignInSessionsStore, 'show' | 'onEnded'>,
+    signIn: Pick<SignInSessionsStore, 'show' | 'onEnded' | 'reserve'>,
     ws: Pick<WsClient, 'onReconnect'>,
   ) {
     this._actions = actions
@@ -90,18 +90,21 @@ export class GithubSignInStore {
       this._signIn.show(now.session)
       return
     }
+    const release = this._signIn.reserve()
     this._heard = []
     this._set({ step: 'starting', error: null })
     let session: SignInSessionState
     try {
       session = await this._actions.start()
     } catch (err) {
+      release()
       this._set({ step: 'ready', error: startFailure(err) })
       return
     }
     const endedFirst = this._heard.find((heard) => heard.id === session.id)
     this._heard = []
     if (endedFirst) {
+      release()
       this._set({ step: 'open', session, error: null })
       this._ended(endedFirst)
       return

@@ -24,7 +24,7 @@ function Card({ id }: { id: TicketUpdateStateId }) {
 
 /**
  * Post the ticket update on a phone, at `?view=ticket-update&state=` one of the
- * web scene's: ready, blocked, no-channel, not-written, thread, posting, posted or refused.
+ * web scene's: ready, blocked, no-channel, not-written, thread, attached, not-filed, posting, posted or refused.
  */
 export const TICKET_UPDATE_VIEWS: NativeView[] = [
   {

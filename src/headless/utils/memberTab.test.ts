@@ -1,36 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { memberOptions, memberTabKey, projectTabBase } from './memberTab'
-
-describe('projectTabBase', () => {
-  it('opens a project’s own tab under the project', () => {
-    expect(projectTabBase('git', { projectId: 'p1' })).toBe('/projects/p1/git')
-  })
-
-  it('opens a member’s tab inside its group, under the group’s tab', () => {
-    expect(projectTabBase('files', { projectId: 'p 1', groupId: 'g/1' })).toBe(
-      '/groups/g%2F1/files/p%201',
-    )
-    expect(projectTabBase('knowledge', { projectId: 'api', groupId: 'shop' })).toBe(
-      '/groups/shop/knowledge/api',
-    )
-  })
-
-  it('treats a blank group as none', () => {
-    expect(projectTabBase('git', { projectId: 'p1', groupId: '' })).toBe('/projects/p1/git')
-  })
-})
-
-describe('memberTabKey', () => {
-  it('names the group tabs that open a member inside the group', () => {
-    expect(['files', 'git', 'knowledge'].map(memberTabKey)).toEqual(['files', 'git', 'knowledge'])
-  })
-
-  it('is undefined for any other tab', () => {
-    for (const tab of ['search', 'home', 'chat', undefined, '']) {
-      expect(memberTabKey(tab)).toBeUndefined()
-    }
-  })
-})
+import { memberOptions } from './memberTab'
 
 describe('memberOptions', () => {
   const titleOf = (id: string) => id.toUpperCase()

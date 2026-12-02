@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Pressable, Text, View } from 'react-native'
+import { Linking, Pressable, Text, View } from 'react-native'
 import { DEPLOYMENT_EARLIER, DEPLOYMENT_LATER, type DeploymentStepRowView } from '../../../headless'
 import { nativeAlpha, nativeFontFamilies, nativeRadii } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
@@ -28,6 +28,37 @@ function StepState({ row }: { row: DeploymentStepRowView }) {
     )
   }
   return <Text style={{ fontSize: 11, color: theme.text.muted }}>{row.stateLabel}</Text>
+}
+
+function StepLines({ row }: { row: DeploymentStepRowView }) {
+  const { theme } = useNativeTheme()
+  if (row.lines.length === 0) return null
+  return (
+    <View style={{ gap: 2 }}>
+      {row.lines.map((line) => {
+        const style = {
+          fontSize: 11.5,
+          color: line.quiet ? theme.text.muted : theme.text.secondary,
+        }
+        const url = line.url
+        return url ? (
+          <Pressable
+            key={line.kind}
+            accessibilityRole="link"
+            onPress={() => void Linking.openURL(url)}
+          >
+            <Text numberOfLines={1} style={style}>
+              {line.text} ↗
+            </Text>
+          </Pressable>
+        ) : (
+          <Text key={line.kind} numberOfLines={1} style={style}>
+            {line.text}
+          </Text>
+        )
+      })}
+    </View>
+  )
 }
 
 /** Native peer of web's `DeploymentStepList`: the numbered steps, each opening on a press. */
@@ -158,6 +189,7 @@ export default function DeploymentStepList({
                       {row.detail}
                     </Text>
                   ) : null}
+                  <StepLines row={row} />
                 </View>
                 {control ?? <StepState row={row} />}
               </Pressable>

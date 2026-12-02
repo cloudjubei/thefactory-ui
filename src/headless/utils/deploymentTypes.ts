@@ -94,6 +94,18 @@ export interface DeploymentStageView {
   label: string
 }
 
+/**
+ * A line under a step of a run: the deploy job it watches, or the release's
+ * Slack message. Linked when there is somewhere to see it.
+ */
+export interface DeploymentStepLineView {
+  kind: 'deploy' | 'slack'
+  text: string
+  url?: string
+  /** Still looking, or nothing to show: drawn quieter. */
+  quiet: boolean
+}
+
 export interface DeploymentStepRowView {
   id: string
   number: number
@@ -114,6 +126,8 @@ export interface DeploymentStepRowView {
   hasOutput: boolean
   /** Its last attempt's number, from 1; 0 before it ran. */
   attempt: number
+  /** What its last attempt saw of the deploy and the Slack message. */
+  lines: DeploymentStepLineView[]
 }
 
 export interface DeploymentConfirmView {
@@ -133,9 +147,17 @@ export interface DeploymentCarryOnAskView {
   next: string
 }
 
+/** A sign-in a failed step waits on: the provider, and the region the step works in. */
+export interface DeploymentSignInView {
+  provider: string
+  region?: string
+}
+
 export interface DeploymentFailureView {
   stepId: string
   reason: string
+  /** The person has to sign in before Retry can work. */
+  signIn?: DeploymentSignInView
   /** Only a failed optional step can be carried on past. */
   canCarryOn: boolean
   /** The ask after the first Carry on, waiting for the second. */
@@ -200,7 +222,15 @@ export type DeploymentStepDraft = DeploymentStep
 /** The fields a step kind takes in the editor, beyond the ones every step has. */
 export type DeploymentStepFieldKey = keyof Pick<
   DeploymentStep,
-  'branch' | 'from' | 'command' | 'folder' | 'message' | 'timeoutMinutes'
+  | 'branch'
+  | 'from'
+  | 'command'
+  | 'folder'
+  | 'message'
+  | 'timeoutMinutes'
+  | 'app'
+  | 'region'
+  | 'slackChannel'
 >
 
 export interface DeploymentStepFieldView {

@@ -10,6 +10,7 @@ import {
 } from 'thefactory-ui/headless'
 import { Button, SignInSessionHost } from 'thefactory-ui/web'
 import { OnFixtures, type FixtureRoutes } from './onFixtures'
+import { SHOWCASE_SIGN_IN_OPENER } from './signInSessionFixtures'
 
 type ListenedSocket = { onMessage: (message: { data: string }) => void }
 
@@ -69,7 +70,7 @@ export function WithSignInView({
   return (
     <OnFixtures routes={routes}>
       {children}
-      <SignInSessionHost />
+      <SignInSessionHost opener={SHOWCASE_SIGN_IN_OPENER} />
       <EndBar {...(onFinished ? { onFinished } : {})} />
     </OnFixtures>
   )
@@ -88,6 +89,7 @@ export function useFakeProviderOAuth(
       start: async () => ({ signInId: `report-${session.id}`, session }),
       read: async (signInId) => ({ signInId, status: 'waiting' }),
       show: sessions.show,
+      reserve: sessions.reserve,
       onReport: (listener) => ws.on<ProviderSignInReport>('providerConnections:signIn', listener),
       onEnded: sessions.onEnded,
       onReconnect: (listener) => ws.onReconnect(listener),

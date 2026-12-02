@@ -39,8 +39,11 @@ const refusal = (status: number, error?: string) => ({
 function fakes(over: Partial<GithubSignInActions> = {}) {
   const endings = new Set<(session: SignInSessionState) => void>()
   const reconnects = new Set<() => void>()
+  const released = vi.fn()
   const signIn = {
     show: vi.fn(),
+    reserve: vi.fn(() => released),
+    released,
     onEnded: (listener: (session: SignInSessionState) => void) => {
       endings.add(listener)
       return () => {
@@ -129,6 +132,8 @@ describe('GithubSignInStore', () => {
     await store.start()
     expect(store.getState()).toEqual({ step: 'ready', error: 'GitHub could not be reached.' })
     expect(signIn.show).not.toHaveBeenCalled()
+    expect(signIn.reserve).toHaveBeenCalledTimes(1)
+    expect(signIn.released).toHaveBeenCalledTimes(1)
   })
 
   it('says sign-in is not set up when the backend says so without words', async () => {
@@ -223,6 +228,7 @@ describe('GithubSignInStore', () => {
     answer.resolve(SESSION)
     await going
     expect(signIn.show).not.toHaveBeenCalled()
+    expect(signIn.released).toHaveBeenCalledTimes(1)
     expect(store.getState()).toEqual({ step: 'ready', error: SIGN_IN_SESSION_TEXT.timedOut })
   })
 

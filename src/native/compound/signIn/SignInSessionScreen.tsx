@@ -17,10 +17,12 @@ function LivePage({ session }: { session: SignInSessionState }) {
 /**
  * Native peer of web's `SignInSessionHost`: the sign-in the app has open, as a
  * screen the app pushes. Once the sign-in ends, or the person closes it, it
- * asks to be left, and the person is back where they pressed.
+ * asks to be left, and the person is back where they pressed. The host hands
+ * its way to open a page in the device's browser to `useSignInPageOpener`
+ * where it pushes this screen.
  */
 export default function SignInSessionScreen({ onClosed }: SignInSessionScreenProps) {
-  const { view, session, close, answer } = useSignInSession()
+  const { view, session, close, answer, openPage, alternative } = useSignInSession()
   const leave = useRef(onClosed)
   leave.current = onClosed
   const shown = !!view && !!session
@@ -33,13 +35,11 @@ export default function SignInSessionScreen({ onClosed }: SignInSessionScreenPro
   return (
     <SignInSessionPanel
       view={view}
-      page={
-        view.surface === 'browser' || view.page ? (
-          <LivePage key={session.id} session={session} />
-        ) : null
-      }
+      page={view.surface === 'browser' ? <LivePage key={session.id} session={session} /> : null}
       onClose={close}
       onAnswer={answer}
+      onOpenPage={openPage}
+      onAlternative={alternative}
     />
   )
 }

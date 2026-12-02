@@ -69,8 +69,11 @@ const session = (id: string, over: Partial<SignInSessionState> = {}): SignInSess
 
 function fakeSignIn() {
   const endings = new Set<(ended: SignInSessionState) => void>()
+  const released = vi.fn()
   return {
     show: vi.fn(),
+    reserve: vi.fn(() => released),
+    released,
     onEnded: (listener: (ended: SignInSessionState) => void) => {
       endings.add(listener)
       return () => {
@@ -337,6 +340,8 @@ describe('McpServersStore sign-in', () => {
     await s.signIn('s1')
     expect(s.getState()).toMatchObject({ error: 'The server has no sign-in', signIns: {} })
     expect(signIn.show).not.toHaveBeenCalled()
+    expect(signIn.reserve).toHaveBeenCalledTimes(1)
+    expect(signIn.released).toHaveBeenCalledTimes(1)
   })
 
   it('falls back to its own words for a refusal it cannot read', async () => {
@@ -395,6 +400,7 @@ describe('McpServersStore sign-in', () => {
     answer.resolve(session('a'))
     await going
     expect(signIn.show).not.toHaveBeenCalled()
+    expect(signIn.released).toHaveBeenCalledTimes(1)
     expect(s.getState()).toMatchObject({ signIns: {}, error: SIGN_IN_SESSION_TEXT.timedOut })
   })
 

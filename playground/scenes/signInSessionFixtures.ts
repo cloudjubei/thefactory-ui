@@ -8,9 +8,13 @@ import {
   type RemoteBrowserSocket,
   type RemoteBrowserState,
   type RemoteBrowserStore,
+  type SignInPageOpener,
   type SignInSessionView,
   type SignInSessionsApi,
 } from 'thefactory-ui/headless'
+
+/** The showcase's way to open a sign-in's page: it opens none, so no made-up address is ever visited. */
+export const SHOWCASE_SIGN_IN_OPENER: SignInPageOpener = { open: () => {} }
 
 /** A made-up recording site: the showcase draws no real site's sign-in page. */
 export const CLIPS_SESSION: SignInSessionState = {
@@ -34,53 +38,61 @@ const TOOL = {
 
 const SIGN_IN_PAGE = 'https://auth.builder.example/oauth/authorize?client_id=builder&state=x'
 const DEVICE_PAGE = 'https://auth.builder.example/device'
-const PASTE = 'Sign in on the page. If it shows a code, paste it here.'
+const PASTE_CODE = 'Sign in on the page, then paste the code it shows.'
+
+type PromptFixture = Extract<SignInSessionState['surface'], { kind: 'prompt' }>
+
+const prompt = (surface: Omit<PromptFixture, 'kind'>): SignInSessionState => ({
+  ...TOOL,
+  surface: { kind: 'prompt', ...surface },
+})
+
+const IN_BROWSER = 'Finish signing in in your browser.'
+const PASTE_ADDRESS = { label: 'Paste the address your browser ended up on', fallback: true }
+const BROWSER = prompt({ message: IN_BROWSER, url: SIGN_IN_PAGE, input: PASTE_ADDRESS })
+const WITH_ALTERNATIVE = prompt({
+  message: IN_BROWSER,
+  url: SIGN_IN_PAGE,
+  input: PASTE_ADDRESS,
+  alternative: 'Use a code instead',
+})
 
 /** Every state of a sign-in that shows a prompt, by the id its scene state and its mobile view share. */
 export const SIGN_IN_PROMPTS: Record<string, SignInSessionView> = {
-  starting: view({ ...TOOL, surface: { kind: 'prompt', message: 'Starting the sign-in…' } }),
-  'page-and-code': view({
-    ...TOOL,
-    surface: { kind: 'prompt', message: PASTE, url: SIGN_IN_PAGE, input: { label: 'Code' } },
-  }),
-  answering: view(
-    {
-      ...TOOL,
-      surface: { kind: 'prompt', message: PASTE, url: SIGN_IN_PAGE, input: { label: 'Code' } },
-    },
-    { answering: true },
-  ),
-  refused: view(
-    {
-      ...TOOL,
-      surface: { kind: 'prompt', message: PASTE, url: SIGN_IN_PAGE, input: { label: 'Code' } },
-    },
-    { error: 'That code is not right, or it has run out. Start the sign-in again for a new one.' },
-  ),
-  'device-code': view({
-    ...TOOL,
-    surface: {
-      kind: 'prompt',
-      message: 'Sign in on the page, then enter this code there.',
+  starting: view(prompt({ message: 'Starting the sign-in…' })),
+  waiting: view(BROWSER),
+  'device-code': view(
+    prompt({
+      message: 'Enter this code on the page.',
       url: DEVICE_PAGE,
       code: 'WDJB-MJHT',
-    },
+    }),
+  ),
+  'paste-code': view(
+    prompt({ message: PASTE_CODE, url: SIGN_IN_PAGE, input: { label: 'Paste the code' } }),
+  ),
+  'code-asked': view(
+    prompt({ message: 'Enter the code from your email.', input: { label: 'Code' } }),
+  ),
+  alternative: view(WITH_ALTERNATIVE),
+  switching: view(WITH_ALTERNATIVE, { switching: true }),
+  paste: view(BROWSER, { answering: true }),
+  failed: view(BROWSER, {
+    error: 'That address is not from this sign-in. Paste the one your browser ended on.',
   }),
-  'page-only': view({
-    ...TOOL,
-    surface: { kind: 'prompt', message: 'Sign in on the page.', url: SIGN_IN_PAGE },
-  }),
-  'code-only': view({
-    ...TOOL,
-    surface: { kind: 'prompt', message: 'Finishing…' },
-  }),
+  finishing: view(prompt({ message: 'Finishing…' })),
 }
 
 function view(
   shown: SignInSessionState,
-  over: { answering?: boolean; error?: string } = {},
+  over: { answering?: boolean; switching?: boolean; error?: string } = {},
 ): SignInSessionView {
-  return signInSessionView({ shown, answering: !!over.answering, error: over.error })!
+  return signInSessionView({
+    shown,
+    answering: !!over.answering,
+    switching: !!over.switching,
+    error: over.error,
+  })!
 }
 
 /** The page's session as its view draws it. */
@@ -179,6 +191,8 @@ export class FakeSignInPage {
       return this.result(sessionId)
     },
     answer: async () => {},
+    alternative: async () => {},
+    returnLink: async () => {},
   }
 
   private result(sessionId: string) {

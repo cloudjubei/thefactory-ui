@@ -14,7 +14,10 @@ import {
 import GroupConstellation from './groupHome/GroupConstellation'
 import GroupHome, { type GroupHomeProps } from './GroupHome'
 
-export type GroupHomeConnectedProps = Omit<GroupHomeProps, 'view' | 'statusNote' | 'footer'> & {
+export type GroupHomeConnectedProps = Omit<
+  GroupHomeProps,
+  'view' | 'statusNote' | 'loading' | 'footer'
+> & {
   groupId: string
   /** How the dependencies are drawn. */
   constellationLayout?: GroupConstellationLayout
@@ -70,6 +73,7 @@ export default function GroupHomeConnected({
       {...home}
       {...(view ? { view } : {})}
       {...(statusNote ? { statusNote } : {})}
+      loading={!status && !loadError && !isLoaded}
       footer={
         projects.length > 0 ? (
           <section aria-label={GROUP_CONSTELLATION_COPY.title} className="mt-8">

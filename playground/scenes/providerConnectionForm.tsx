@@ -44,6 +44,7 @@ const OAUTH: ProviderOAuthActions = {
   start: async () => ({ signInId: 'sign-in-1', session: JIRA_SESSION }),
   read: async () => ({ signInId: 'sign-in-1', status: 'waiting' }),
   show: noop,
+  reserve: () => noop,
   onReport: () => noop,
   onEnded: () => noop,
   onReconnect: () => noop,

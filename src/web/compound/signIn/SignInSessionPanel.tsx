@@ -1,5 +1,11 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
-import { SIGN_IN_SESSION_TEXT as TEXT, type SignInSessionView } from '../../../headless'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import {
+  pastedAddressOf,
+  SIGN_IN_SESSION_TEXT as TEXT,
+  type SignInSessionInputView,
+  type SignInSessionView,
+} from '../../../headless'
+import { IconExternalLink } from '../../icons/IconExternalLink'
 import Alert from '../../primitives/Alert'
 import { Button } from '../../primitives/Button'
 import { Input } from '../../primitives/Input'
@@ -8,17 +14,62 @@ import { CopyButton } from '../CopyButton'
 
 export type SignInSessionPanelProps = {
   view: SignInSessionView
-  /** The live page, for a session that shows one: its own, or its prompt's address. */
+  /** A recording site's live page, for a session that shows one. */
   page?: ReactNode
   onClose: () => void
-  /** Takes the value a prompt asks for. */
+  /** Takes the value a prompt asks for, or the address the browser ended on. */
   onAnswer: (text: string) => void
+  /** Opens the provider's page in the device's browser again. */
+  onOpenPage: () => void
+  /** Switches to the provider's other way to finish. */
+  onAlternative: () => void
   className?: string
 }
 
-function Fields({ view, onAnswer }: Pick<SignInSessionPanelProps, 'view' | 'onAnswer'>) {
+type FieldsProps = Pick<
+  SignInSessionPanelProps,
+  'view' | 'onAnswer' | 'onOpenPage' | 'onAlternative'
+>
+
+function useBackInApp(): boolean {
+  const [back, setBack] = useState(false)
+  useEffect(() => {
+    const seen = () => {
+      if (document.visibilityState === 'visible') setBack(true)
+    }
+    const blurred = () => setBack(false)
+    window.addEventListener('focus', seen)
+    window.addEventListener('blur', blurred)
+    document.addEventListener('visibilitychange', seen)
+    return () => {
+      window.removeEventListener('focus', seen)
+      window.removeEventListener('blur', blurred)
+      document.removeEventListener('visibilitychange', seen)
+    }
+  }, [])
+  return back
+}
+
+function Code({ code }: { code: string }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-1">
+      <span className="text-[12.5px] text-(--text-secondary)">{TEXT.codeLabel}</span>
+      <div className="flex min-w-0 items-center gap-2">
+        <code
+          aria-label={TEXT.codeLabel}
+          className="min-w-0 select-all break-all rounded-md border border-(--border-subtle) bg-(--surface-muted) px-3 py-1.5 font-mono text-xl font-semibold tracking-wider text-(--text-primary)"
+        >
+          {code}
+        </code>
+        <CopyButton text={code} label={TEXT.copyCode} title={TEXT.copyCode} />
+      </div>
+    </div>
+  )
+}
+
+function AnswerField({ view, onAnswer }: Pick<FieldsProps, 'view' | 'onAnswer'>) {
   const [typed, setTyped] = useState('')
-  const waiting = !view.page && !view.input && !view.code
+  if (!view.input) return null
   const submit = (event: FormEvent) => {
     event.preventDefault()
     if (!typed || view.answering) return
@@ -26,90 +77,164 @@ function Fields({ view, onAnswer }: Pick<SignInSessionPanelProps, 'view' | 'onAn
     setTyped('')
   }
   return (
+    <form className="flex min-w-0 items-end gap-2" onSubmit={submit}>
+      <label className="flex min-w-0 flex-1 flex-col gap-1 text-[12.5px] text-(--text-secondary)">
+        {view.input.label}
+        <Input
+          type={view.input.secret ? 'password' : 'text'}
+          autoComplete="off"
+          spellCheck={false}
+          value={typed}
+          onChange={(event) => setTyped(event.target.value)}
+        />
+      </label>
+      <Button
+        type="submit"
+        variant="primary"
+        loading={!!view.answering}
+        disabled={!typed || !!view.answering}
+      >
+        {TEXT.send}
+      </Button>
+    </form>
+  )
+}
+
+function PasteField({
+  view,
+  input,
+  onAnswer,
+}: Pick<FieldsProps, 'view' | 'onAnswer'> & { input: SignInSessionInputView }) {
+  const [typed, setTyped] = useState('')
+  const back = useBackInApp()
+  const send = (text: string) => {
+    if (!text || view.answering) return
+    onAnswer(text)
+    setTyped('')
+  }
+  const paste = async () => {
+    const pasted = await navigator.clipboard.readText().catch(() => '')
+    const address = pastedAddressOf(pasted)
+    if (address) send(address)
+    else setTyped(pasted.trim())
+  }
+  return (
+    <form
+      className="flex min-w-0 flex-col gap-1"
+      onSubmit={(event) => {
+        event.preventDefault()
+        send(typed.trim())
+      }}
+    >
+      <label htmlFor={`${view.id}-paste`} className="text-[12.5px] text-(--text-secondary)">
+        {input.label}
+      </label>
+      <div className="flex min-w-0 items-center gap-2">
+        <Input
+          id={`${view.id}-paste`}
+          type={input.secret ? 'password' : 'text'}
+          autoComplete="off"
+          spellCheck={false}
+          className="min-w-0 flex-1"
+          value={typed}
+          onChange={(event) => setTyped(event.target.value)}
+        />
+        {typed ? (
+          <Button type="submit" variant="primary" loading={!!view.answering}>
+            {TEXT.send}
+          </Button>
+        ) : (
+          <Button
+            type="button"
+            variant={back ? 'primary' : 'secondary'}
+            loading={!!view.answering}
+            onClick={() => void paste()}
+          >
+            {TEXT.paste}
+          </Button>
+        )}
+      </div>
+    </form>
+  )
+}
+
+function Fallback({ view, onAnswer, onAlternative }: Omit<FieldsProps, 'onOpenPage'>) {
+  const { fallback } = view
+  if (!fallback) return null
+  return (
+    <div className="flex min-w-0 flex-col gap-2 border-t border-(--border-subtle) pt-3">
+      <span className="text-[12.5px] font-medium text-(--text-secondary)">{TEXT.notBack}</span>
+      {fallback.kind === 'alternative' ? (
+        <div>
+          <Button
+            variant="secondary"
+            loading={!!view.switching}
+            disabled={!!view.switching}
+            onClick={onAlternative}
+          >
+            {fallback.label}
+          </Button>
+        </div>
+      ) : (
+        <PasteField view={view} input={fallback.input} onAnswer={onAnswer} />
+      )}
+    </div>
+  )
+}
+
+function Fields({ view, onAnswer, onOpenPage, onAlternative }: FieldsProps) {
+  const waiting = !view.input && !view.code
+  return (
     <div className="flex w-full min-w-0 flex-col gap-3">
-      {view.message ? (
+      {view.url ? (
+        <div className="flex min-w-0 flex-col gap-2">
+          <p className="m-0 flex items-center gap-2 text-sm font-semibold text-(--text-primary)">
+            {waiting ? <Spinner size={16} className="shrink-0 text-(--text-muted)" /> : null}
+            {TEXT.inBrowser}
+          </p>
+          {view.message ? (
+            <p className="m-0 whitespace-pre-wrap break-words text-[13px] text-(--text-secondary)">
+              {view.message}
+            </p>
+          ) : null}
+          <div>
+            <Button variant="secondary" onClick={onOpenPage}>
+              <IconExternalLink className="h-3.5 w-3.5" />
+              {TEXT.openPage}
+            </Button>
+          </div>
+        </div>
+      ) : view.message ? (
         <p className="m-0 flex items-center gap-2 text-sm text-(--text-primary)">
           {waiting ? <Spinner size={16} className="shrink-0 text-(--text-muted)" /> : null}
           <span className="min-w-0 whitespace-pre-wrap break-words">{view.message}</span>
         </p>
       ) : null}
-      {view.code ? (
-        <div className="flex min-w-0 flex-col gap-1">
-          <span className="text-[12.5px] text-(--text-secondary)">{TEXT.codeLabel}</span>
-          <div className="flex min-w-0 items-center gap-2">
-            <code
-              aria-label={TEXT.codeLabel}
-              className="min-w-0 select-all break-all rounded-md border border-(--border-subtle) bg-(--surface-muted) px-3 py-1.5 font-mono text-xl font-semibold tracking-wider text-(--text-primary)"
-            >
-              {view.code}
-            </code>
-            <CopyButton text={view.code} label={TEXT.copyCode} title={TEXT.copyCode} />
-          </div>
-        </div>
-      ) : null}
-      {view.input ? (
-        <form className="flex min-w-0 items-end gap-2" onSubmit={submit}>
-          <label className="flex min-w-0 flex-1 flex-col gap-1 text-[12.5px] text-(--text-secondary)">
-            {view.input.label}
-            <Input
-              type={view.input.secret ? 'password' : 'text'}
-              autoComplete="off"
-              spellCheck={false}
-              value={typed}
-              onChange={(event) => setTyped(event.target.value)}
-            />
-          </label>
-          <Button
-            type="submit"
-            variant="primary"
-            loading={!!view.answering}
-            disabled={!typed || !!view.answering}
-          >
-            {TEXT.send}
-          </Button>
-        </form>
-      ) : null}
+      {view.code ? <Code code={view.code} /> : null}
+      <AnswerField view={view} onAnswer={onAnswer} />
+      <Fallback view={view} onAnswer={onAnswer} onAlternative={onAlternative} />
       {view.error ? <Alert>{view.error}</Alert> : null}
     </div>
   )
 }
 
-function PromptWithPage({
-  view,
-  page,
-  onAnswer,
-}: Pick<SignInSessionPanelProps, 'view' | 'page' | 'onAnswer'>) {
-  return (
-    <div className="flex min-h-0 flex-1 flex-col sm:flex-row">
-      <aside className="flex shrink-0 flex-col gap-3 overflow-y-auto border-b border-(--border-subtle) p-3 sm:order-2 sm:w-80 sm:border-b-0 sm:border-l sm:p-4">
-        <Fields view={view} onAnswer={onAnswer} />
-      </aside>
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col sm:order-1">
-        <div
-          title={view.address}
-          className="shrink-0 truncate border-b border-(--border-subtle) bg-(--surface-muted) px-3 py-1 font-mono text-[11.5px] text-(--text-muted)"
-        >
-          {view.address}
-        </div>
-        <div className="flex min-h-0 flex-1 flex-col">{page}</div>
-      </div>
-    </div>
-  )
-}
-
 /**
- * A sign-in to an outside service, shown inside the app: what is being signed
- * in to, that it closes by itself once the person is signed in, a way to
- * close it by hand, and what the session shows — its live page, or a prompt
- * with the live page of its address beside it, a code to copy onto that page
- * and a value to give back. The same for every sign-in; nothing opens outside
- * the app.
+ * A sign-in to an outside service: what is being signed in to, that it
+ * closes by itself once the person is signed in, a way to close it by hand,
+ * and what the session shows. A recording site shows its live page here. Any
+ * other sign-in finishes in the device's own browser, where saved passwords
+ * and passkeys work: the card says so, opens the page again, shows a code to
+ * type there with Copy and a value to give back, and, for a browser that does
+ * not come back by itself, the provider's other way or a field for the
+ * address the browser ended on, with Paste. The same for every sign-in.
  */
 export default function SignInSessionPanel({
   view,
   page,
   onClose,
   onAnswer,
+  onOpenPage,
+  onAlternative,
   className,
 }: SignInSessionPanelProps) {
   return (
@@ -128,12 +253,15 @@ export default function SignInSessionPanel({
       </header>
       {view.surface === 'browser' ? (
         <div className="flex min-h-0 flex-1 flex-col">{page}</div>
-      ) : view.page ? (
-        <PromptWithPage view={view} page={page} onAnswer={onAnswer} />
       ) : (
-        <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto p-6">
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto p-5">
           <div className="flex w-full max-w-md">
-            <Fields view={view} onAnswer={onAnswer} />
+            <Fields
+              view={view}
+              onAnswer={onAnswer}
+              onOpenPage={onOpenPage}
+              onAlternative={onAlternative}
+            />
           </div>
         </div>
       )}

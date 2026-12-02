@@ -1,5 +1,11 @@
 import { useState } from 'react'
-import { providerConnectionLine, useAppSettings, useProviderConnections } from '../../../headless'
+import {
+  providerConnectionLine,
+  providerSignInsShown,
+  useAppSettings,
+  useProviderConnections,
+  withoutProviderSignIns,
+} from '../../../headless'
 import type { GetProviderConnectionResponse } from '../../../headless/api'
 import { connectorNewItemsIndicator } from '../../../headless/utils/connectorNewItems'
 import { inkBadgeLook } from '../../../headless/utils/inkBadge'
@@ -9,6 +15,7 @@ import { IconDelete, IconEdit, IconPlus } from '../../icons'
 import NavIndicator from '../shell/NavIndicator'
 import ProviderConnectionsForm from './ProviderConnectionsForm'
 import ImportTicketsModal from './ImportTicketsModal'
+import ProviderSignInRow from './ProviderSignInRow'
 
 type ModalRoute =
   | { kind: 'create' }
@@ -18,7 +25,8 @@ type ModalRoute =
 
 /**
  * Manage ticket-provider connections (GitHub Issues / Jira / Azure DevOps) and import items
- * assigned to you into a project as Stories. Mirrors `GitCredentialsSettings`.
+ * assigned to you into a project as Stories, and the providers signed in to as you (AWS).
+ * Mirrors `GitCredentialsSettings`.
  */
 export default function ProviderConnectionsSettings() {
   const {
@@ -34,6 +42,7 @@ export default function ProviderConnectionsSettings() {
   const { settings } = useAppSettings()
   const look = inkBadgeLook(settings.userPreferences)
   const [modal, setModal] = useState<ModalRoute | null>(null)
+  const ticketConnections = withoutProviderSignIns(connections)
 
   return (
     <div className="max-w-4xl">
@@ -53,12 +62,12 @@ export default function ProviderConnectionsSettings() {
       <div className="border rounded-md divide-y border-(--border-subtle) divide-(--border-subtle)">
         {!isLoaded ? (
           <div className="p-4 text-sm text-(--text-secondary)">Loading…</div>
-        ) : connections.length === 0 ? (
+        ) : ticketConnections.length === 0 ? (
           <div className="p-4 text-sm text-(--text-secondary)">
             No connections yet. Click the + button to connect Jira, GitHub Issues or Azure DevOps.
           </div>
         ) : (
-          connections.map((c) => {
+          ticketConnections.map((c) => {
             const badge = connectorNewItemsIndicator(newItems[c.id])
             return (
               <div key={c.id} className="p-3 flex flex-row items-center gap-2 justify-between">
@@ -107,6 +116,11 @@ export default function ProviderConnectionsSettings() {
             )
           })
         )}
+        {isLoaded
+          ? providerSignInsShown(oauth.setup, connections).map((provider) => (
+              <ProviderSignInRow key={provider} provider={provider} />
+            ))
+          : null}
       </div>
 
       <div className="text-[12px] text-(--text-secondary) mt-2">

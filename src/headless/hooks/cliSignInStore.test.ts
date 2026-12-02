@@ -36,8 +36,11 @@ const deferred = <T>() => {
 
 function fakeSignIn() {
   const endings = new Set<(session: SignInSessionState) => void>()
+  const released = vi.fn()
   return {
     show: vi.fn(),
+    reserve: vi.fn(() => released),
+    released,
     onEnded: (listener: (session: SignInSessionState) => void) => {
       endings.add(listener)
       return () => {
@@ -68,6 +71,8 @@ describe('CliSignInStore', () => {
     await pressed
     expect(start).toHaveBeenCalledWith(CODEX)
     expect(signIn.show).toHaveBeenCalledWith(SESSION)
+    expect(signIn.reserve).toHaveBeenCalledTimes(1)
+    expect(signIn.released).not.toHaveBeenCalled()
     expect(store.snapshot()).toEqual({ pending: CODEX, starting: false, error: undefined })
   })
 
@@ -99,6 +104,8 @@ describe('CliSignInStore', () => {
     await store.start(CODEX)
     expect(store.snapshot()).toEqual({ pending: undefined, starting: false, error: 'no browser' })
     expect(signIn.show).not.toHaveBeenCalled()
+    expect(signIn.reserve).toHaveBeenCalledTimes(1)
+    expect(signIn.released).toHaveBeenCalledTimes(1)
   })
 
   it('falls back to its own words when the refusal names no reason', async () => {

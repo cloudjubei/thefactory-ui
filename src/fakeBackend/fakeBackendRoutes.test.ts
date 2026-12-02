@@ -509,11 +509,51 @@ describe('fakeBackendRoutes', () => {
     })
   })
 
-  it('offers no provider sign-in, as the fake can finish none', () => {
+  it('offers the AWS sign-in alone, as the fake can finish no other', () => {
     expect(get('/api/v1/provider-connections/oauth/setup')).toEqual({
       status: 200,
-      body: { github: false, jira: false, slack: false },
+      body: { github: false, jira: false, slack: false, aws: true },
     })
+  })
+
+  it('signs in to AWS with a code, lists the connection, and signs out, on that table only', () => {
+    const routes = fakeBackendRoutes()
+    const answer = (method: string, pathname: string, body?: unknown) =>
+      answerFakeRequest(
+        { method, pathname, query: new URLSearchParams(), authorization: `Bearer ${TOKEN}`, body },
+        { routes, token: TOKEN },
+      )
+    const providers = () =>
+      (answer('GET', '/api/v1/provider-connections').body as { provider: string }[]).map(
+        (c) => c.provider,
+      )
+    expect(providers()).toEqual(['jira'])
+    const started = answer('POST', '/api/v1/provider-connections/oauth/aws/start', {
+      name: 'AWS',
+      region: 'eu-west-2',
+    }).body as { signInId: string; session: { id: string } }
+    const session = `/api/v1/sign-in-sessions/${started.session.id}`
+    expect(answer('PUT', `${session}/return-link`, { link: 'overseer://sign-in' }).status).toBe(200)
+    expect(answer('GET', '/api/v1/sign-in-sessions').body).toEqual({ sessions: [started.session] })
+    expect(answer('POST', `${session}/alternative`, {}).status).toBe(200)
+    expect(answer('POST', `${session}/answer`, { text: 'ABCD-1234' }).body).toEqual({
+      accepted: true,
+    })
+    expect(
+      answer('GET', `/api/v1/provider-connections/oauth/sign-ins/${started.signInId}`).body,
+    ).toEqual({ signInId: started.signInId, status: 'signed-in', connectionId: 'conn-aws' })
+    expect(providers()).toEqual(['jira', 'aws'])
+    expect(get('/api/v1/provider-connections').body).toHaveLength(1)
+    expect(answer('DELETE', '/api/v1/provider-connections/conn-aws').status).toBe(200)
+    expect(providers()).toEqual(['jira'])
+    expect(answer('DELETE', '/api/v1/provider-connections/conn-aws').status).toBe(404)
+  })
+
+  it('holds a deploy that asks for the AWS sign-in before Retry', () => {
+    const { body } = get('/api/v1/deployments/deploy-local-sign-in')
+    const run = body as { status: string; steps: Record<string, { attempts: unknown[] }> }
+    expect(run.status).toBe('failed')
+    expect(run.steps['deploy-main']!.attempts.at(-1)).toMatchObject({ needsSignIn: 'aws' })
   })
 
   it('answers a CLI run it holds, and 404s one it does not', () => {

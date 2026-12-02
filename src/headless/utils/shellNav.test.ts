@@ -9,6 +9,7 @@ import {
   isGroupTabKey,
   isShellTabKey,
   projectShowsShellTab,
+  projectTabBase,
   projectTabToGroupTab,
   shellTabForProject,
   splitGroupsAndProjects,
@@ -77,7 +78,6 @@ describe('SHELL_TAB_DEFS', () => {
     })
     expect(isShellTabKey('knowledge')).toBe(true)
     expect(projectShowsShellTab('knowledge', { isUiApp: false, hasApp: false })).toBe(true)
-    expect(projectTabToGroupTab('knowledge')).toBe('knowledge')
   })
 
   it('gives each tab an icon key', () => {
@@ -93,23 +93,25 @@ describe('GROUP_TAB_DEFS', () => {
       'deployment',
       'tickets',
       'search',
-      'files',
       'notes',
-      'knowledge',
       'chat',
-      'git',
       'tools',
       'processes',
       'settings',
     ])
   })
 
-  it('gives a group the Search, Files, Knowledge and Git a project has, labelled and drawn the same', () => {
-    for (const key of ['search', 'files', 'knowledge', 'git'] as const) {
-      const project = SHELL_TAB_DEFS.find((t) => t.key === key)
-      expect(GROUP_TAB_DEFS.find((t) => t.key === key)).toEqual(project)
-      expect(isGroupTabKey(key)).toBe(true)
-      expect(groupShowsTab(key, undefined)).toBe(true)
+  it('gives a group the Search a project has, labelled and drawn the same', () => {
+    const project = SHELL_TAB_DEFS.find((t) => t.key === 'search')
+    expect(GROUP_TAB_DEFS.find((t) => t.key === 'search')).toEqual(project)
+    expect(isGroupTabKey('search')).toBe(true)
+    expect(groupShowsTab('search', undefined)).toBe(true)
+  })
+
+  it('has no Files, Git or Knowledge tab: those stay each project’s own', () => {
+    for (const key of ['files', 'git', 'knowledge']) {
+      expect(GROUP_TAB_DEFS.map((t) => t.key)).not.toContain(key)
+      expect(isGroupTabKey(key)).toBe(false)
     }
   })
 
@@ -165,10 +167,14 @@ describe('projectTabToGroupTab', () => {
     expect(projectTabToGroupTab('settings')).toBe('settings')
   })
 
-  it('keeps the user in Search, Files, Knowledge or Git — a group has them too', () => {
-    for (const key of ['search', 'files', 'knowledge', 'git'] as const) {
-      expect(projectTabToGroupTab(key)).toBe(key)
-      expect(groupTabToProjectTab(key)).toBe(key)
+  it('keeps the user in Search — a group has it too', () => {
+    expect(projectTabToGroupTab('search')).toBe('search')
+    expect(groupTabToProjectTab('search')).toBe('search')
+  })
+
+  it('lands on the group’s Home from Files, Git or Knowledge — a group has none of them', () => {
+    for (const key of ['files', 'git', 'knowledge'] as const) {
+      expect(projectTabToGroupTab(key)).toBe('home')
     }
   })
 
@@ -283,5 +289,12 @@ describe('shellTabForProject', () => {
     expect(shellTabForProject('design', { isUiApp: false })).toBe('stories')
     expect(shellTabForProject('app', {})).toBe('stories')
     expect(shellTabForProject('git', { isUiApp: false })).toBe('git')
+  })
+})
+
+describe('projectTabBase', () => {
+  it('is the project’s own tab route, its id encoded', () => {
+    expect(projectTabBase('git', 'p1')).toBe('/projects/p1/git')
+    expect(projectTabBase('files', 'p 1/x')).toBe('/projects/p%201%2Fx/files')
   })
 })

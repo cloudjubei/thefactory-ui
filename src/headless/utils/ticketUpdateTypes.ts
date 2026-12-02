@@ -28,6 +28,8 @@ export interface TicketUpdateData {
   channel?: TicketUpdateChannel
   /** Why it cannot be posted now; empty when it can, or once it was. */
   problems: string[]
+  /** The files that go with the post, by name: those its text names in backticks. */
+  attachments?: string[]
   posted?: TicketUpdatePosted
 }
 
@@ -56,6 +58,8 @@ export interface TicketUpdateCardView {
   /** Where it goes, in a line. */
   where: string
   channelLink?: ProcessDeliveryLink
+  /** The files attached to the post, when any are. */
+  attachments?: { label: string; names: string[] }
   problems: string[]
   canPost: boolean
   button: string

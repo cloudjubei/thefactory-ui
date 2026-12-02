@@ -1,5 +1,5 @@
 /** The methods the fake answers on; every other one is an unknown route. */
-export type FakeRouteMethod = 'GET' | 'POST' | 'PUT'
+export type FakeRouteMethod = 'GET' | 'POST' | 'PUT' | 'DELETE'
 
 /** What a route's answer reads from the request it was matched on. */
 export interface FakeRouteRequest {

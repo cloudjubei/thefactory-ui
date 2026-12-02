@@ -1,12 +1,17 @@
-import type { SignInSessionState, SignInSurface } from 'thefactory-tools/types'
+import type { SignInPromptInput, SignInSessionState, SignInSurface } from 'thefactory-tools/types'
 import type {
   RemoteBrowserActionResult,
   RemoteBrowserApi,
   RemoteBrowserInput,
   RemoteBrowserSession,
 } from './remoteBrowserTypes'
-import { SIGN_IN_SESSION_TEXT } from './signInSessionConstants'
+import { SIGN_IN_PAGE_LINK, SIGN_IN_SESSION_TEXT } from './signInSessionConstants'
 import type {
+  SignInFallbackView,
+  SignInPage,
+  SignInReturnOutcome,
+  SignInReturnState,
+  SignInSessionInputView,
   SignInSessionView,
   SignInSessionsApi,
   SignInSessionsSnapshot,
@@ -20,13 +25,13 @@ const STATUSES: readonly SignInSessionState['status'][] = [
   'failed',
 ]
 
-const WEB_LINK = /^https?:\/\//i
+type PromptSurface = Extract<SignInSurface, { kind: 'prompt' }>
 
 const text = (value: unknown): value is string => typeof value === 'string'
 
 function surfaceOf(told: unknown): SignInSurface | undefined {
   if (!told || typeof told !== 'object') return undefined
-  const { kind, message, url, code, input } = told as Record<string, unknown>
+  const { kind, message, url, code, input, alternative } = told as Record<string, unknown>
   if (kind === 'browser') return { kind }
   if (kind !== 'prompt') return undefined
   const field = (input ?? undefined) as { label?: unknown; secret?: unknown } | undefined
@@ -43,6 +48,7 @@ function surfaceOf(told: unknown): SignInSurface | undefined {
           },
         }
       : {}),
+    ...(text(alternative) && alternative !== '' ? { alternative } : {}),
   }
 }
 
@@ -154,27 +160,103 @@ export function signInEndedNotice(session: SignInSessionState): string | undefin
   return undefined
 }
 
+/** The page a session's prompt opens in the device's own browser, with its code; `undefined` for a session that opens none. Pure. */
+export function signInPageOf(session: SignInSessionState): SignInPage | undefined {
+  const { surface } = session
+  if (surface.kind !== 'prompt' || !surface.url || !SIGN_IN_PAGE_LINK.test(surface.url)) {
+    return undefined
+  }
+  return { url: surface.url, ...(surface.code ? { code: surface.code } : {}) }
+}
+
+/**
+ * What a page readied by a click does once its session shows: `open` its
+ * page, `wait` while the prompt has said nothing yet, or `drop` for a session
+ * that opens no page. Pure.
+ */
+export function signInTabFate(session: SignInSessionState): 'open' | 'wait' | 'drop' {
+  if (signInPageOf(session)) return 'open'
+  const { surface } = session
+  if (surface.kind !== 'prompt') return 'drop'
+  return !surface.message && !surface.url && !surface.input && !surface.code ? 'wait' : 'drop'
+}
+
+/** A pasted text as the web address it holds, trimmed; `undefined` for anything else. Pure. */
+export function pastedAddressOf(pasted: string): string | undefined {
+  const address = pasted.trim()
+  if (!SIGN_IN_PAGE_LINK.test(address) || /\s/.test(address)) return undefined
+  try {
+    new URL(address)
+    return address
+  } catch {
+    return undefined
+  }
+}
+
+function fallbackOf(surface: PromptSurface, page: boolean): SignInFallbackView | undefined {
+  if (surface.alternative) return { kind: 'alternative', label: surface.alternative }
+  return page && surface.input?.fallback
+    ? { kind: 'paste', input: inputViewOf(surface.input) }
+    : undefined
+}
+
+function inputViewOf({ label, secret }: SignInPromptInput): SignInSessionInputView {
+  return secret ? { label, secret } : { label }
+}
+
+const sentence = (line: string) =>
+  line
+    .trim()
+    .replace(/[.!…]+$/, '')
+    .toLowerCase()
+
 /** The shown sign-in as its view draws it; `undefined` while none is shown. Pure. */
 export function signInSessionView(snapshot: SignInSessionsSnapshot): SignInSessionView | undefined {
   const { shown } = snapshot
   if (!shown) return undefined
   const base = { id: shown.id, title: shown.title, hint: SIGN_IN_SESSION_TEXT.closesItself }
-  const { surface } = shown
+  const surface: SignInSurface = shown.surface
   if (surface.kind === 'browser') return { ...base, surface: 'browser' }
   const nothingYet = !surface.message && !surface.url && !surface.input && !surface.code
-  const address = surface.url && WEB_LINK.test(surface.url) ? surface.url : undefined
+  const page = signInPageOf(shown)
+  const fallback = fallbackOf(surface, !!page)
+  const repeatsHeading =
+    !!page &&
+    !!surface.message &&
+    sentence(surface.message) === sentence(SIGN_IN_SESSION_TEXT.inBrowser)
   return {
     ...base,
     surface: 'prompt',
-    ...(surface.message
+    ...(surface.message && !repeatsHeading
       ? { message: surface.message }
       : nothingYet
         ? { message: SIGN_IN_SESSION_TEXT.starting }
         : {}),
-    ...(address ? { page: true, address } : {}),
+    ...(page ? { url: page.url } : {}),
     ...(surface.code ? { code: surface.code } : {}),
-    ...(surface.input ? { input: surface.input } : {}),
+    ...(surface.input && !(page && surface.input.fallback)
+      ? { input: inputViewOf(surface.input) }
+      : {}),
+    ...(fallback ? { fallback } : {}),
     answering: snapshot.answering,
+    switching: snapshot.switching,
     ...(snapshot.error ? { error: snapshot.error } : {}),
   }
+}
+
+/** How handing the backend the address a provider sent the browser back to went: `unsent` when the backend was not reached. */
+export async function signInReturnOf(
+  send: (address: string) => Promise<SignInReturnOutcome>,
+  address: string,
+): Promise<SignInReturnState> {
+  try {
+    return await send(address)
+  } catch {
+    return 'unsent'
+  }
+}
+
+/** Whether the return page's tab may close itself: the app already shows how the sign-in went. Pure. */
+export function signInReturnCloses(state: SignInReturnState): boolean {
+  return state === 'signed-in' || state === 'declined' || state === 'failed'
 }

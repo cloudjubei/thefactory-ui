@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { FakeDeployments, fakeRecipeProblems } from './FakeDeployments'
-import { FAKE_DEPLOY_SHA, FAKE_ONE_COMMAND_STEPS } from './fixtures/deployments'
+import {
+  FAKE_AWS_SIGN_IN_ERROR,
+  FAKE_DEPLOY_SHA,
+  FAKE_ONE_COMMAND_STEPS,
+} from './fixtures/deployments'
 import { FAKE_GROUP_ID } from './fixtures/projects'
 
 class Refused extends Error {
@@ -104,6 +108,56 @@ describe('FakeDeployments', () => {
     expect(required).toMatchObject({ status: 'failed', cursor: 1 })
     expect(refusal(() => fake.skip(required.id, { stepId: 'release' }, refuse)).status).toBe(400)
     expect(refusal(() => fake.retry(required.id, { stepId: 'commit' }, refuse)).status).toBe(409)
+  })
+
+  it('shows the Amplify job running, then the deploy passed with the release’s Slack message', () => {
+    const fake = new FakeDeployments()
+    const run = fake.start('overseer-local', {}, refuse)
+    for (const stepId of ['push-dev', 'merge-staging', 'merge-main']) {
+      expect(run.pendingConfirmation?.stepId).toBe(stepId)
+      fake.confirm(run.id, { stepId, sha: FAKE_DEPLOY_SHA }, refuse)
+    }
+    expect(run.status).toBe('running')
+    expect(run.recipe.steps[run.cursor]!.id).toBe('deploy-main')
+    expect(run.steps['deploy-main']).toMatchObject({
+      status: 'waiting',
+      attempts: [{ deploy: { state: 'pending', jobId: '214', status: 'RUNNING' } }],
+    })
+    expect(run.steps['ci-dev']!.attempts[0]!.slack).toBeUndefined()
+    const read = fake.run(run.id)!
+    expect(read.status).toBe('succeeded')
+    expect(read.steps['deploy-main']!.attempts[0]).toMatchObject({
+      summary: 'Amplify job 214 deployed.',
+      deploy: { state: 'passed', status: 'SUCCEED' },
+      slack: { channel: '#deploys', state: 'found', line: expect.stringContaining('v4.18.0') },
+    })
+    expect(fake.runs('overseer-local').runs[0]!.status).toBe('succeeded')
+  })
+
+  it('holds a deploy that waits on an AWS sign-in, which goes on once retried', () => {
+    const fake = new FakeDeployments()
+    const run = fake.run('deploy-local-sign-in')!
+    expect(run).toMatchObject({ projectId: 'overseer-local', status: 'failed' })
+    expect(run.recipe.steps[run.cursor]!.id).toBe('deploy-main')
+    expect(run.steps['deploy-main']!.attempts.at(-1)).toMatchObject({
+      error: FAKE_AWS_SIGN_IN_ERROR,
+      needsSignIn: 'aws',
+    })
+    fake.retry(run.id, { stepId: 'deploy-main' }, refuse)
+    expect(run.status).toBe('succeeded')
+    expect(run.steps['deploy-main']!.attempts.at(-1)!.needsSignIn).toBeUndefined()
+  })
+
+  it('lets a deploy wait only after its branch was pushed', () => {
+    expect(
+      fakeRecipeProblems([
+        { id: 'c', kind: 'checkout', branch: 'main' },
+        { id: 'd', kind: 'wait-deploy', service: 'amplify', branch: 'main' },
+      ]),
+    ).toEqual([
+      'Step "d": a wait-deploy step needs "app".',
+      'Step "d": waits on main, but no push or merge before it puts anything there.',
+    ])
   })
 
   it('confirms only the commit it waits on, then waits at the next promotion and ends', () => {

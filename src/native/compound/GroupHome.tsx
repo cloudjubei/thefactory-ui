@@ -11,6 +11,7 @@ import {
 import { nativeRadii, nativeSpace } from '../../tokens/native'
 import { useNativeTheme } from '../hooks/useNativeTheme'
 import GroupMemberCard from './groupHome/GroupMemberCard'
+import GroupMemberCardPlaceholder from './groupHome/GroupMemberCardPlaceholder'
 import GroupMemberRow from './groupHome/GroupMemberRow'
 import GroupRunsList from './groupHome/GroupRunsList'
 import GroupStatusBadges from './groupHome/GroupStatusBadges'
@@ -36,6 +37,8 @@ export interface GroupHomeProps {
   layout?: GroupHomeLayout
   /** Why the status is not shown yet, or could not be read. */
   statusNote?: string
+  /** The status is still being read: each member shows as a placeholder card until it is. */
+  loading?: boolean
   /** A run listed on a member, or for the group, was selected: its id and its home project. */
   onSelectRun?: (runId: string, scope: WorkScope) => void
   /** A group run was selected. */
@@ -60,6 +63,7 @@ export default function GroupHome({
   view,
   layout = GROUP_HOME_DEFAULT_LAYOUT,
   statusNote,
+  loading = false,
   onSelectRun,
   onSelectGroupRun,
   footer,
@@ -216,6 +220,17 @@ export default function GroupHome({
               </Text>
               {memberCards(section.members)}
             </View>
+          ))}
+        </View>
+      ) : loading ? (
+        <View style={{ gap: nativeSpace[6] }}>
+          {projects.map((p) => (
+            <GroupMemberCardPlaceholder
+              key={p.id}
+              title={p.title}
+              icon={iconOf(p.id)}
+              onSelect={() => onSelectProject(p)}
+            />
           ))}
         </View>
       ) : (

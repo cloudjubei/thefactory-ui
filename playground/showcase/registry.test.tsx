@@ -34,6 +34,12 @@ describe('showcase registry', () => {
       'carry-on-asked',
       'done',
       'stopped',
+      'deploy-waiting',
+      'deploy-passed',
+      'deploy-failed',
+      'deploy-sign-in',
+      'deploy-signed-in',
+      'deploy-edit',
       'stop-asked',
     ])
     expect(scene('deployment-group')?.states.map((s) => s.id)).toEqual([
