@@ -120,13 +120,6 @@ export const FAKE_REVIEW_RUN: ProcessRun = {
   },
 }
 
-/** The same review stopped for the person. */
-export const FAKE_REVIEW_RUN_STOPPED: ProcessRun = {
-  ...FAKE_REVIEW_RUN,
-  status: 'parked',
-  park: { reason: 'step-failed', stepId: 'review', message: 'Review failed.', parkedAt: 0 },
-}
-
 export const FAKE_PROCESS_RUNS: ProcessRun[] = [
   {
     ...STORY_RUN,

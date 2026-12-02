@@ -134,38 +134,12 @@ export type {
   FeatureRequestStatusView,
 } from './utils/featureRequestViewTypes'
 export { crossProjectNotification, type CrossProjectNotification } from './utils/crossProjectNotify'
-export { useProjectsGroupStatus, type UseProjectsGroupStatus } from './hooks/useProjectsGroupStatus'
 export {
+  isProjectsGroupSignal,
   useProjectsGroupConstellation,
   type UseProjectsGroupConstellation,
 } from './hooks/useProjectsGroupConstellation'
-export { groupMemberProgress, groupStatusView, isGroupSharedRun } from './utils/groupStatusView'
 export { processRunHomeLabel } from './utils/processRunHome'
-export {
-  GROUP_HOME_CLOCK_MS,
-  GROUP_HOME_DEFAULT_LAYOUT,
-  GROUP_HOME_LAYOUT_LABELS,
-  GROUP_HOME_LAYOUTS,
-  GROUP_MEMBER_ATTENTION_TONE,
-  GROUP_MEMBER_RUNS_SHOWN,
-  GROUP_STATUS_COPY,
-} from './utils/groupStatusViewConstants'
-export type {
-  GroupHomeLayout,
-  GroupMemberAttention,
-  GroupMemberCheck,
-  GroupMemberGit,
-  GroupMemberProgress,
-  GroupMemberRunRow,
-  GroupMemberView,
-  GroupRunRow,
-  GroupSharedRunRow,
-  GroupStatusBadge,
-  GroupStatusSection,
-  GroupStatusView,
-  ProjectsGroupMemberStatus,
-  ProjectsGroupStatus,
-} from './utils/groupStatusViewTypes'
 export { groupConstellationLinks, groupConstellationMap } from './utils/groupConstellationView'
 export {
   GROUP_CONSTELLATION_COPY,
@@ -3053,6 +3027,16 @@ export {
 } from './utils/storyPlanGate'
 export * from './utils/storyPlanGateConstants'
 export type * from './utils/storyPlanGateTypes'
+export {
+  groupPlanApprovedOf,
+  groupPlanShows,
+  planApprovedMeta,
+  storyPlanApprovedOf,
+} from './utils/planApproved'
+export * from './utils/planApprovedConstants'
+export type * from './utils/planApprovedTypes'
+export { PlanApprovedDismissals } from './hooks/planApprovedDismissals'
+export { usePlanApprovedDismissed } from './hooks/usePlanApprovedDismissed'
 export {
   publishProcessGroup,
   readProcessDelivery,

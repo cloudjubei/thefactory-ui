@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 
 import {
+  groupPlanApprovedOf,
   groupPlanDecisions,
   groupPlanLegRows,
   groupPlanPhase,
@@ -8,6 +9,7 @@ import {
   useProjectsOptional,
 } from '../../../headless'
 import GroupPlanGatePanel from './GroupPlanGatePanel'
+import PlanApproved from './PlanApproved'
 
 export type GroupPlanGateProps = {
   groupRunId: string
@@ -15,14 +17,22 @@ export type GroupPlanGateProps = {
   revision?: string | number
   /** Opens one story's planning run, where an apply that failed is answered. */
   onOpenRun?: (runId: string, projectId: string) => void
+  /** Opens the group run; unset on the group run itself. */
+  onOpenGroupRun?: () => void
 }
 
 /**
  * A group run planned first, at its one plan gate: every story, in every
  * project, read and decided through the group's plan route, a decision shown
- * at once and taken back when refused.
+ * at once and taken back when refused. Once approved and released, a compact
+ * approved line while the group's implementation runs, until dismissed.
  */
-export default function GroupPlanGate({ groupRunId, revision, onOpenRun }: GroupPlanGateProps) {
+export default function GroupPlanGate({
+  groupRunId,
+  revision,
+  onOpenRun,
+  onOpenGroupRun,
+}: GroupPlanGateProps) {
   const plan = useGroupPlan(groupRunId, revision)
   const projects = useProjectsOptional()?.projects
   const names = useMemo(
@@ -30,6 +40,12 @@ export default function GroupPlanGate({ groupRunId, revision, onOpenRun }: Group
     [projects],
   )
   if (!plan.view) return null
+  const approved = groupPlanApprovedOf(plan.view)
+  if (approved) {
+    return (
+      <PlanApproved view={approved} {...(onOpenGroupRun ? { onOpenRun: onOpenGroupRun } : {})} />
+    )
+  }
   const phase = groupPlanPhase(plan.view)
   return (
     <GroupPlanGatePanel
@@ -39,6 +55,7 @@ export default function GroupPlanGate({ groupRunId, revision, onOpenRun }: Group
       onDecide={(choice, note) => void plan.decide(choice, note)}
       onAnswer={(legId, q, a) => void plan.answer(legId, q, a)}
       {...(onOpenRun ? { onOpenRun: (row) => onOpenRun(row.runId, row.projectId) } : {})}
+      {...(onOpenGroupRun ? { onOpenGroupRun } : {})}
       error={plan.error}
     />
   )

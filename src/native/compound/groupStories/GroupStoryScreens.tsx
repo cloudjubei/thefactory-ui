@@ -136,6 +136,7 @@ export type GroupStoryScreenProps = {
   members: readonly GroupStoryMemberProject[]
   onOpenPartStory: (projectId: string, storyId: string) => void
   onOpenRun: (groupRunId: string) => void
+  onOpenLegRun: (runId: string, projectId: string) => void
   onDeleted: () => void
   renderModelChip?: (picked: LaunchModelChipSlot) => ReactNode
   /** Open the group story's chat (pushed as its own screen); no Chat button when unset. */
@@ -149,6 +150,7 @@ export function GroupStoryScreen({
   members,
   onOpenPartStory,
   onOpenRun,
+  onOpenLegRun,
   onDeleted,
   renderModelChip,
   onOpenChat,
@@ -181,6 +183,7 @@ export function GroupStoryScreen({
         story={story}
         onRun={() => setRunning(true)}
         onOpenRun={onOpenRun}
+        onOpenLegRun={onOpenLegRun}
         onEdit={() => setEditing(true)}
         onDelete={async () => {
           await deleteStory(story.id)

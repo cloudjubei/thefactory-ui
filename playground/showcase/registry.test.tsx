@@ -590,6 +590,28 @@ describe('showcase registry', () => {
     expect(stash?.states.map((s) => s.id)).toEqual(['tracked-only', 'include-untracked'])
   })
 
+  it('shows a group’s home as its header, its projects and their map, nothing more', () => {
+    const scene = SCENES.find((s) => s.id === 'group-home')
+    expect(scene?.states.map((s) => s.id)).toEqual([
+      'group',
+      'empty',
+      'map-reading',
+      'map-not-read',
+    ])
+    const markup = (id: string) =>
+      renderToStaticMarkup(<>{scene?.states.find((s) => s.id === id)?.render()}</>)
+    for (const id of ['group', 'map-reading', 'map-not-read']) {
+      expect(markup(id), id).toContain('MAIN')
+      expect(markup(id), id).toContain('6 projects')
+      expect(markup(id), id).toContain('Dependencies')
+      expect(markup(id), id).not.toContain('Needs you')
+    }
+    expect(markup('empty')).toContain('0 projects')
+    expect(markup('empty')).toContain('This group has no projects yet.')
+    expect(markup('empty')).not.toContain('Dependencies')
+    expect(scene?.controls?.map((c) => c.id)).toEqual(['dependencies'])
+  })
+
   it('reports a duplicate or badly formed id', () => {
     const scene: Scene = {
       id: 'Bad Id',

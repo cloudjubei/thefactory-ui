@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import {
+  groupPlanApprovedOf,
   groupPlanDecisions,
   groupPlanLegRows,
   groupPlanPhase,
@@ -9,6 +10,7 @@ import {
 } from 'thefactory-ui/headless'
 import GroupPlanGatePanel from '../../src/web/compound/process/GroupPlanGatePanel'
 import ParkNoteComposer from '../../src/web/compound/process/ParkNoteComposer'
+import PlanApprovedLine from '../../src/web/compound/process/PlanApprovedLine'
 import type { Scene } from '../showcase/types'
 import { Gate as PlanGateFrame } from './planGate'
 import {
@@ -17,21 +19,25 @@ import {
   GROUP_PLANNING,
   GROUP_PROJECT_NAMES,
   GROUP_READY,
+  GROUP_RELEASED,
   GROUP_REVISING,
 } from './groupPlanGateFixtures'
 
 const noop = () => {}
+const RELEASED = groupPlanApprovedOf(GROUP_RELEASED)!
 
 function Gate({
   view,
   deciding,
   width,
   after,
+  onGroupStory,
 }: {
   view: GroupPlanView
   deciding?: string
   width?: number
   after?: ReactNode
+  onGroupStory?: boolean
 }) {
   const phase = groupPlanPhase(view)
   return (
@@ -43,6 +49,7 @@ function Gate({
         onDecide={noop}
         onAnswer={noop}
         onOpenRun={noop}
+        {...(onGroupStory ? { onOpenGroupRun: noop } : {})}
       />
       {after}
     </PlanGateFrame>
@@ -108,6 +115,35 @@ export const GROUP_PLAN_GATE_SCENES: Scene[] = [
         title: 'Approved',
         description: 'Every plan is applied; the group’s implementation starts.',
         render: () => <Gate view={GROUP_APPROVED} />,
+      },
+      {
+        id: 'on-group-story',
+        title: 'On the group story: links',
+        description:
+          'On the group story page each story’s row opens THAT story’s planning run, in its project, where its own gate waits; Open the group run, beside the title, opens the group run. On the group run itself the title has no group-run link.',
+        render: () => <Gate view={GROUP_READY} onGroupStory />,
+      },
+      {
+        id: 'group-approved',
+        title: 'Approved: on the group story',
+        description:
+          'Once approved and released, the gate gives way to one compact line while the group’s implementation runs: who approved it and when, Open the run (the group run) and Dismiss. Read from the group run keeping its planning runs and their gate decision — no timer — and gone once the group run ends or the person dismisses it.',
+        render: () => (
+          <div className="flex max-w-[640px] flex-col gap-3">
+            <PlanApprovedLine view={RELEASED} onOpenRun={noop} onDismiss={noop} />
+          </div>
+        ),
+      },
+      {
+        id: 'group-approved-run-view',
+        title: 'Approved: on the group run',
+        description:
+          'The same line on the group run, without Open the run: the page already is that run, and each story’s run opens from its row below.',
+        render: () => (
+          <div className="flex max-w-[640px] flex-col gap-3">
+            <PlanApprovedLine view={RELEASED} onDismiss={noop} />
+          </div>
+        ),
       },
       {
         id: 'apply-failed',

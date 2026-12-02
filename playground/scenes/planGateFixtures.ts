@@ -119,3 +119,30 @@ export const PLAN_REVISING: StoryPlanReading = {
     changeRequests: [{ note: 'Keep the hand-picked palette: design signed it off.', at: T }],
   },
 }
+
+const APPROVAL_AT = Date.UTC(2026, 11, 2, 9, 41)
+
+/** The story's planning run, approved at its gate, and the implementation it started. */
+export const PLAN_APPROVED_RUNS = [
+  {
+    id: PLAN_READY.view.runId,
+    projectId: 'overseer-web',
+    storyId: PLAN_READY.view.storyId,
+    status: 'succeeded' as const,
+    input: {},
+    ledger: [
+      {
+        stepId: 'plan-gate',
+        override: { choice: 'approve' as const, at: APPROVAL_AT, decidedBy: 'person' as const },
+      },
+    ],
+  },
+  {
+    id: 'run-build-dark-mode-app',
+    projectId: 'overseer-web',
+    storyId: PLAN_READY.view.storyId,
+    status: 'running' as const,
+    input: { plannedBy: PLAN_READY.view.runId },
+    ledger: [],
+  },
+] as never[]

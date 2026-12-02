@@ -6,12 +6,10 @@ import {
   GROUP_CONSTELLATION_DEFAULT_LAYOUT,
   GROUP_CONSTELLATION_FALLBACK_WIDTH,
   GROUP_CONSTELLATION_NODE,
-  GROUP_MEMBER_ATTENTION_TONE,
   groupConstellationLinks,
   groupConstellationMap,
   type GroupConstellationLayout,
   type GroupConstellationLink,
-  type GroupMemberAttention,
   type ProjectsGroupConstellation,
 } from '../../../headless'
 import { nativeRadii, nativeSpace } from '../../../tokens/native'
@@ -22,8 +20,6 @@ export interface GroupConstellationProps {
   constellation: ProjectsGroupConstellation
   layout?: GroupConstellationLayout
   nameOf: (projectId: string) => string
-  /** What a project wants from the person, which its box's dot says. */
-  attentionOf?: (projectId: string) => GroupMemberAttention | undefined
   onSelectProject: (projectId: string) => void
 }
 
@@ -106,10 +102,9 @@ function ConstellationMap({
   constellation,
   layout,
   nameOf,
-  attentionOf,
   onSelectProject,
 }: GroupConstellationProps & { layout: Exclude<GroupConstellationLayout, 'list'> }) {
-  const { theme, status } = useNativeTheme()
+  const { theme } = useNativeTheme()
   const [width, setWidth] = useState(GROUP_CONSTELLATION_FALLBACK_WIDTH)
   const map = useMemo(
     () => groupConstellationMap(constellation, layout, width),
@@ -142,54 +137,43 @@ function ConstellationMap({
               />
             ))}
           </Svg>
-          {map.nodes.map((node) => {
-            const attention = attentionOf?.(node.projectId) ?? 'quiet'
-            return (
-              <Pressable
-                key={node.projectId}
-                accessibilityRole="button"
-                accessibilityLabel={nameOf(node.projectId)}
-                onPress={() => onSelectProject(node.projectId)}
-                style={{
-                  position: 'absolute',
-                  left: node.x,
-                  top: node.y,
-                  width: GROUP_CONSTELLATION_NODE.width,
-                  height: GROUP_CONSTELLATION_NODE.height,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: nativeSpace[2],
-                  paddingHorizontal: nativeSpace[3],
-                  borderRadius: nativeRadii[2],
-                  borderWidth: 1,
-                  borderColor: theme.border.subtle,
-                  backgroundColor: theme.surface.raised,
-                }}
-              >
-                <View
-                  style={{
-                    width: 8,
-                    height: 8,
-                    borderRadius: 4,
-                    backgroundColor: status[GROUP_MEMBER_ATTENTION_TONE[attention]].bg,
-                  }}
-                />
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text
-                    numberOfLines={1}
-                    style={{ fontSize: 12, fontWeight: '500', color: theme.text.primary }}
-                  >
-                    {nameOf(node.projectId)}
+          {map.nodes.map((node) => (
+            <Pressable
+              key={node.projectId}
+              accessibilityRole="button"
+              accessibilityLabel={nameOf(node.projectId)}
+              onPress={() => onSelectProject(node.projectId)}
+              style={{
+                position: 'absolute',
+                left: node.x,
+                top: node.y,
+                width: GROUP_CONSTELLATION_NODE.width,
+                height: GROUP_CONSTELLATION_NODE.height,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: nativeSpace[2],
+                paddingHorizontal: nativeSpace[3],
+                borderRadius: nativeRadii[2],
+                borderWidth: 1,
+                borderColor: theme.border.subtle,
+                backgroundColor: theme.surface.raised,
+              }}
+            >
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text
+                  numberOfLines={1}
+                  style={{ fontSize: 12, fontWeight: '500', color: theme.text.primary }}
+                >
+                  {nameOf(node.projectId)}
+                </Text>
+                {node.note ? (
+                  <Text numberOfLines={1} style={{ fontSize: 10.5, color: theme.text.muted }}>
+                    {node.note}
                   </Text>
-                  {node.note ? (
-                    <Text numberOfLines={1} style={{ fontSize: 10.5, color: theme.text.muted }}>
-                      {node.note}
-                    </Text>
-                  ) : null}
-                </View>
-              </Pressable>
-            )
-          })}
+                ) : null}
+              </View>
+            </Pressable>
+          ))}
         </View>
       </ScrollView>
     </View>

@@ -4,12 +4,10 @@ import {
   GROUP_CONSTELLATION_DEFAULT_LAYOUT,
   GROUP_CONSTELLATION_FALLBACK_WIDTH,
   GROUP_CONSTELLATION_NODE,
-  GROUP_MEMBER_ATTENTION_TONE,
   groupConstellationLinks,
   groupConstellationMap,
   type GroupConstellationLayout,
   type GroupConstellationLink,
-  type GroupMemberAttention,
   type ProjectsGroupConstellation,
 } from '../../../headless'
 import ProjectChip from '../chips/ProjectChip'
@@ -18,8 +16,6 @@ export type GroupConstellationProps = {
   constellation: ProjectsGroupConstellation
   layout?: GroupConstellationLayout
   nameOf: (projectId: string) => string
-  /** What a project wants from the person, which its box's dot says. */
-  attentionOf?: (projectId: string) => GroupMemberAttention | undefined
   onSelectProject: (projectId: string) => void
 }
 
@@ -103,7 +99,6 @@ function ConstellationMap({
   constellation,
   layout,
   nameOf,
-  attentionOf,
   onSelectProject,
 }: GroupConstellationProps & { layout: Exclude<GroupConstellationLayout, 'list'> }) {
   const { ref, width } = useMeasuredWidth()
@@ -136,37 +131,27 @@ function ConstellationMap({
             </g>
           ))}
         </svg>
-        {map.nodes.map((node) => {
-          const attention = attentionOf?.(node.projectId)
-          return (
-            <button
-              key={node.projectId}
-              type="button"
-              onClick={() => onSelectProject(node.projectId)}
-              style={{
-                left: node.x,
-                top: node.y,
-                width: GROUP_CONSTELLATION_NODE.width,
-                height: GROUP_CONSTELLATION_NODE.height,
-              }}
-              className="absolute flex items-center gap-1.5 rounded-md border border-(--border-subtle) bg-(--surface-raised) px-2 text-left hover:border-(--border-default) hover:bg-(--surface-overlay)"
-            >
-              <span
-                className="h-2 w-2 shrink-0 rounded-full"
-                style={{
-                  background: `var(--status-${GROUP_MEMBER_ATTENTION_TONE[attention ?? 'quiet']}-bg)`,
-                }}
-                aria-hidden
-              />
-              <span className="flex min-w-0 flex-col">
-                <span className="truncate text-[12px] font-medium">{nameOf(node.projectId)}</span>
-                {node.note ? (
-                  <span className="truncate text-[10.5px] text-(--text-muted)">{node.note}</span>
-                ) : null}
-              </span>
-            </button>
-          )
-        })}
+        {map.nodes.map((node) => (
+          <button
+            key={node.projectId}
+            type="button"
+            onClick={() => onSelectProject(node.projectId)}
+            style={{
+              left: node.x,
+              top: node.y,
+              width: GROUP_CONSTELLATION_NODE.width,
+              height: GROUP_CONSTELLATION_NODE.height,
+            }}
+            className="absolute flex items-center gap-1.5 rounded-md border border-(--border-subtle) bg-(--surface-raised) px-2 text-left hover:border-(--border-default) hover:bg-(--surface-overlay)"
+          >
+            <span className="flex min-w-0 flex-col">
+              <span className="truncate text-[12px] font-medium">{nameOf(node.projectId)}</span>
+              {node.note ? (
+                <span className="truncate text-[10.5px] text-(--text-muted)">{node.note}</span>
+              ) : null}
+            </span>
+          </button>
+        ))}
       </div>
     </div>
   )

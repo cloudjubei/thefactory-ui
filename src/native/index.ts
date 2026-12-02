@@ -1322,6 +1322,11 @@ export {
   default as StoryPlanCallout,
   type StoryPlanCalloutProps,
 } from './compound/process/StoryPlanCallout'
+export { default as PlanApproved, type PlanApprovedProps } from './compound/process/PlanApproved'
+export {
+  default as PlanApprovedLine,
+  type PlanApprovedLineProps,
+} from './compound/process/PlanApprovedLine'
 export {
   default as PlanGateDecisions,
   type PlanGateDecisionsProps,

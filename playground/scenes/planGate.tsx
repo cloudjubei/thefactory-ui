@@ -11,16 +11,18 @@ import {
   parkNoteCopy,
   parkNoteRequired,
   processParkAnswersView,
+  storyPlanApprovedOf,
   storyPlanDecisions,
   storyPlanGateView,
 } from 'thefactory-ui/headless'
 import LaunchPlanFirstToggle from '../../src/web/compound/chat/LaunchPlanFirstToggle'
 import ParkAnswers from '../../src/web/compound/process/ParkAnswers'
 import ParkNoteComposer from '../../src/web/compound/process/ParkNoteComposer'
+import PlanApprovedLine from '../../src/web/compound/process/PlanApprovedLine'
 import PlanGateDecisions from '../../src/web/compound/process/PlanGateDecisions'
 import PlanGatePanel from '../../src/web/compound/process/PlanGatePanel'
 import type { Scene } from '../showcase/types'
-import { PLAN_DRAFTING, PLAN_READY, PLAN_REVISING } from './planGateFixtures'
+import { PLAN_APPROVED_RUNS, PLAN_DRAFTING, PLAN_READY, PLAN_REVISING } from './planGateFixtures'
 
 const noop = () => {}
 const MEMORY: SyncKVStorage = { get: () => null, set: noop }
@@ -29,6 +31,7 @@ const READY = storyPlanGateView(PLAN_READY)
 const DRAFTING = storyPlanGateView(PLAN_DRAFTING)
 const REVISING = storyPlanGateView(PLAN_REVISING)
 const ANSWERS = processParkAnswersView(PROCESS_PLAN_GATE_CHOICES)
+const APPROVED_ON_STORY = storyPlanApprovedOf(PLAN_APPROVED_RUNS, PLAN_READY.view.storyId)!
 
 export function Gate({ children, width }: { children: ReactNode; width?: number }) {
   return (
@@ -187,6 +190,28 @@ export const PLAN_GATE_SCENES: Scene[] = [
           <Gate>
             <PlanGatePanel view={undefined} phase="approved" />
           </Gate>
+        ),
+      },
+      {
+        id: 'story-page-approved',
+        title: 'On the story: approved, implementation running',
+        description:
+          'Once approved, the gate gives way to one compact line that stays while the implementation runs: who approved it and when, Open the run (the implementation run) and Dismiss. It is read from the implementation run naming its planning run and that run’s gate decision — no timer — and goes away when the implementation ends or the person dismisses it; Dismiss hides it at once on every screen.',
+        render: () => (
+          <div className="flex max-w-[640px] flex-col gap-3">
+            <PlanApprovedLine view={APPROVED_ON_STORY} onOpenRun={noop} onDismiss={noop} />
+          </div>
+        ),
+      },
+      {
+        id: 'story-page-approved-phone',
+        title: 'On the story: approved, phone width',
+        description:
+          'The approved line wraps at a phone’s width; Open the run and Dismiss stay on it.',
+        render: () => (
+          <div className="flex max-w-[375px] flex-col gap-3">
+            <PlanApprovedLine view={APPROVED_ON_STORY} onOpenRun={noop} onDismiss={noop} />
+          </div>
         ),
       },
       {

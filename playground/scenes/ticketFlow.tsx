@@ -201,6 +201,7 @@ function storyPage(statuses: Record<string, string> = STATUSES) {
       story={PAGE_STORY}
       onRun={noop}
       onOpenRun={noop}
+      onOpenLegRun={noop}
       onEdit={noop}
       onDelete={asyncNoop}
       onOpenPartStory={noop}

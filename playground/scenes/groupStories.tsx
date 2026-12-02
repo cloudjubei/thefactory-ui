@@ -512,6 +512,7 @@ function PageState({
       story={story}
       onRun={noop}
       onOpenRun={noop}
+      onOpenLegRun={noop}
       onEdit={noop}
       onDelete={asyncNoop}
       onOpenPartStory={noop}

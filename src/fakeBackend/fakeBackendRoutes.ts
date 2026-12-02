@@ -63,8 +63,6 @@ import type {
   GetPricingResponse,
   GetProjectsGroupConstellationData,
   GetProjectsGroupConstellationResponse,
-  GetProjectsGroupStatusData,
-  GetProjectsGroupStatusResponse,
   GetProcessCapabilitiesData,
   GetProcessCapabilitiesResponse,
   FinishRunThroughIssueReviewData,
@@ -147,14 +145,8 @@ import type {
   ListGroupMcpServerStatusResponse,
   ListGroupNotesData,
   ListGroupNotesResponse,
-  ListGroupFilesData,
-  ListGroupFilesResponse,
   SearchGroupFilesData,
   SearchGroupFilesResponse,
-  GetGroupGitStatusData,
-  GetGroupGitStatusResponse,
-  GetGroupKnowledgeOverviewData,
-  GetGroupKnowledgeOverviewResponse,
   ListGroupStoriesData,
   ListGroupStoriesResponse,
   ListLlmConfigsData,
@@ -313,13 +305,8 @@ import {
   FAKE_GROUPS,
   FAKE_PROJECTS,
 } from './fixtures/projects'
-import { FAKE_GROUP_CONSTELLATION, FAKE_GROUP_STATUS } from './fixtures/projectsGroups'
-import {
-  fakeGroupFiles,
-  fakeGroupGitStatus,
-  fakeGroupKnowledge,
-  fakeGroupSearch,
-} from './fixtures/groupMemberReads'
+import { FAKE_GROUP_CONSTELLATION } from './fixtures/projectsGroups'
+import { fakeGroupSearch } from './fixtures/groupMemberReads'
 import {
   FAKE_GROUP_LAUNCH_PROCESSES,
   FAKE_GROUP_PROCESS_RUN_ID,
@@ -501,11 +488,6 @@ const READS: readonly FakeRoute[] = [
   read<ListProjectsGroupsData, ListProjectsGroupsResponse>(
     '/api/v1/projects-groups',
     () => FAKE_GROUPS,
-  ),
-  read<GetProjectsGroupStatusData, GetProjectsGroupStatusResponse>(
-    '/api/v1/projects-groups/{id}/status',
-    ({ params, missing }) =>
-      params.id === FAKE_GROUP_ID ? FAKE_GROUP_STATUS : missing(`No fake group '${params.id}'.`),
   ),
   read<GetProjectsGroupConstellationData, GetProjectsGroupConstellationResponse>(
     '/api/v1/projects-groups/{id}/constellation',
@@ -738,11 +720,6 @@ const READS: readonly FakeRoute[] = [
   read<ListGroupNotesData, ListGroupNotesResponse>('/api/v1/groups/{groupId}/notes', ({ params }) =>
     FAKE_GROUP_NOTES.filter((note) => note.groupId === params.groupId),
   ),
-  read<ListGroupFilesData, ListGroupFilesResponse>(
-    '/api/v1/groups/{groupId}/files',
-    ({ params, missing }) =>
-      fakeGroupFiles(params.groupId ?? '') ?? missing(`No group ${params.groupId}.`),
-  ),
   readByPost<SearchGroupFilesData, SearchGroupFilesResponse>(
     '/api/v1/groups/{groupId}/files/search',
     ({ params, body, missing, invalid }) => {
@@ -750,16 +727,6 @@ const READS: readonly FakeRoute[] = [
       if (typeof query !== 'string') return invalid('The search names no query.')
       return fakeGroupSearch(params.groupId ?? '', query) ?? missing(`No group ${params.groupId}.`)
     },
-  ),
-  read<GetGroupGitStatusData, GetGroupGitStatusResponse>(
-    '/api/v1/groups/{groupId}/git/status',
-    ({ params, missing }) =>
-      fakeGroupGitStatus(params.groupId ?? '') ?? missing(`No group ${params.groupId}.`),
-  ),
-  read<GetGroupKnowledgeOverviewData, GetGroupKnowledgeOverviewResponse>(
-    '/api/v1/groups/{groupId}/knowledge/overview',
-    ({ params, missing }) =>
-      fakeGroupKnowledge(params.groupId ?? '') ?? missing(`No group ${params.groupId}.`),
   ),
   read<ListGroupStoriesData, ListGroupStoriesResponse>(
     '/api/v1/groups/{groupId}/group-stories',

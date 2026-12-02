@@ -37434,6 +37434,12 @@ export type ProcessGroupRun = {
       runId: string
     }>
   }
+  plannedBy?: {
+    legs: Array<{
+      legId: string
+      runId: string
+    }>
+  }
   legs: Array<ProcessGroupLeg>
   signOffs?: Array<ProcessGroupSignOffRecord>
   park?: {
@@ -52284,7 +52290,13 @@ export type GetProcessGroupPlanResponses = {
         changeRequests: Array<StoryPlanChangeRequest>
         notReady: Array<StoryReadinessProblem>
       }
+      implementationRunId?: string
     }>
+    approved?: {
+      at?: number
+      decidedBy?: string
+      decidedVia?: string
+    }
   }
 }
 
@@ -52359,7 +52371,13 @@ export type DecideProcessGroupPlanResponses = {
         changeRequests: Array<StoryPlanChangeRequest>
         notReady: Array<StoryReadinessProblem>
       }
+      implementationRunId?: string
     }>
+    approved?: {
+      at?: number
+      decidedBy?: string
+      decidedVia?: string
+    }
   }
 }
 
@@ -76068,6 +76086,7 @@ export type ListGroupStoriesResponses = {
       }
       waitingOn?: string
       planning?: true
+      planned?: true
       legs: Array<{
         legId: string
         projectId: string
@@ -76249,6 +76268,7 @@ export type CreateGroupStoryResponses = {
       }
       waitingOn?: string
       planning?: true
+      planned?: true
       legs: Array<{
         legId: string
         projectId: string
@@ -76414,6 +76434,7 @@ export type GetGroupStoryResponses = {
       }
       waitingOn?: string
       planning?: true
+      planned?: true
       legs: Array<{
         legId: string
         projectId: string
@@ -76596,6 +76617,7 @@ export type UpdateGroupStoryResponses = {
       }
       waitingOn?: string
       planning?: true
+      planned?: true
       legs: Array<{
         legId: string
         projectId: string

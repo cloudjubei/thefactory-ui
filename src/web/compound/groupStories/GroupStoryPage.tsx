@@ -4,6 +4,7 @@ import {
   GROUP_STORY_ACTION_LABELS,
   GROUP_STORY_PAGE_LABELS,
   groupStoryLinksText,
+  groupPlanShows,
   groupStoryNeedTitles,
   groupStoryPartName,
   groupStoryPartPlace,
@@ -39,6 +40,8 @@ export type GroupStoryPageProps = {
   onRun: () => void
   /** Open its live or last group run. */
   onOpenRun: (groupRunId: string) => void
+  /** Open one story's run in its project: a part's planning run, from the group's plan gate. */
+  onOpenLegRun: (runId: string, projectId: string) => void
   onEdit: () => void
   /** Delete it, after the person confirms; its part stories stay. */
   onDelete: () => Promise<void>
@@ -65,6 +68,7 @@ export default function GroupStoryPage({
   story,
   onRun,
   onOpenRun,
+  onOpenLegRun,
   onEdit,
   onDelete,
   onOpenPartStory,
@@ -82,7 +86,16 @@ export default function GroupStoryPage({
   const partsText = groupStoryPartsText(story)
   const linksText = groupStoryLinksText(story)
   const runButton = groupStoryRunButton(story)
-  const planningRunId = story.latestRun?.planning ? story.latestRun.groupRunId : undefined
+  const latest = story.latestRun
+  const planRunId =
+    latest &&
+    groupPlanShows({
+      held: Boolean(latest.planning),
+      planned: Boolean(latest.planned),
+      status: latest.status,
+    })
+      ? latest.groupRunId
+      : undefined
   const description = story.description ?? ''
   const doc = useMemo(() => markdownSections(description), [description])
   const sectionKeys = markdownSectionKeys(doc.sections)
@@ -137,18 +150,23 @@ export default function GroupStoryPage({
       </div>
 
       <div className="flex flex-col gap-3 p-4 @max-3xl:gap-0 @max-3xl:p-0">
-        {planningRunId ? (
+        {planRunId ? (
           <div
-            className="rounded-lg p-3 @max-3xl:m-3"
-            style={{
-              background: 'var(--status-review-soft-bg)',
-              border: '1px solid var(--status-review-soft-border)',
-            }}
+            className={latest?.planning ? 'rounded-lg p-3 @max-3xl:m-3' : '@max-3xl:m-3'}
+            style={
+              latest?.planning
+                ? {
+                    background: 'var(--status-review-soft-bg)',
+                    border: '1px solid var(--status-review-soft-border)',
+                  }
+                : undefined
+            }
           >
             <GroupPlanGate
-              groupRunId={planningRunId}
+              groupRunId={planRunId}
               revision={story.updatedAt}
-              onOpenRun={() => onOpenRun(planningRunId)}
+              onOpenRun={onOpenLegRun}
+              onOpenGroupRun={() => onOpenRun(planRunId)}
             />
           </div>
         ) : null}
