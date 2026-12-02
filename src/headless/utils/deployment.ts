@@ -3,9 +3,15 @@ import type {
   DeploymentRecipe,
   DeploymentRun,
   DeploymentStep,
+  DeploymentStepAttempt,
   DeploymentStepKind,
 } from 'thefactory-tools/types'
-import { DEPLOYMENT_STOPPED_SUMMARY } from 'thefactory-tools/constants'
+import {
+  DEPLOYMENT_CI_DEFAULT_TIMEOUT_MINUTES,
+  DEPLOYMENT_COMMAND_DEFAULT_TIMEOUT_MINUTES,
+  DEPLOYMENT_DEPLOY_DEFAULT_TIMEOUT_MINUTES,
+  DEPLOYMENT_STOPPED_SUMMARY,
+} from 'thefactory-tools/constants'
 import {
   deploymentRecipeProblems,
   deploymentStepTitle,
@@ -20,11 +26,15 @@ import {
   DEPLOYMENT_CONFIRM_MERGE_QUESTION,
   DEPLOYMENT_CONFIRM_PUSH_BUTTON,
   DEPLOYMENT_CONFIRM_PUSH_QUESTION,
+  DEPLOYMENT_DEFAULT_DEPLOY_SERVICE,
+  DEPLOYMENT_DEPLOYING,
   DEPLOYMENT_FAIL_HINT_CARRY,
   DEPLOYMENT_FAIL_HINT_RETRY,
   DEPLOYMENT_FAILED_FALLBACK,
   DEPLOYMENT_FIELD_COPY,
   DEPLOYMENT_FOLD_AROUND,
+  DEPLOYMENT_JOB_LINE,
+  DEPLOYMENT_JOB_WAITING,
   DEPLOYMENT_KIND_FIELDS,
   DEPLOYMENT_KIND_TAKES_CONFIRM,
   DEPLOYMENT_KIND_TAKES_FIX,
@@ -33,6 +43,9 @@ import {
   DEPLOYMENT_ONE_AT_A_TIME,
   DEPLOYMENT_RUN_STATUS_VIEW,
   DEPLOYMENT_SHORT_SHA_LENGTH,
+  DEPLOYMENT_SLACK_LOOKING,
+  DEPLOYMENT_SLACK_NO_CONNECTION,
+  DEPLOYMENT_SLACK_NOT_FOUND,
   DEPLOYMENT_START,
   DEPLOYMENT_STARTING_ID_PREFIX,
   DEPLOYMENT_STEP_STATE_LABEL,
@@ -40,7 +53,9 @@ import {
   DEPLOYMENT_TAG_AGENT,
   DEPLOYMENT_TAG_CHECKS,
   DEPLOYMENT_TAG_CONFIRM,
+  DEPLOYMENT_TAG_DEPLOY,
   DEPLOYMENT_TAG_OPTIONAL,
+  DEPLOYMENT_TAG_SLACK,
 } from './deploymentConstants'
 import type {
   DeploymentAction,
@@ -57,6 +72,7 @@ import type {
   DeploymentStepBodyKind,
   DeploymentStepEditorView,
   DeploymentStepFieldKey,
+  DeploymentStepLineView,
   DeploymentStepRowView,
   DeploymentStepState,
 } from './deploymentTypes'
@@ -105,7 +121,7 @@ export function deploymentStepState(run: DeploymentRun, step: DeploymentStep): D
     case 'running':
       return 'running'
     case 'waiting':
-      return step.kind === 'wait-ci' ? 'checks' : 'needs'
+      return step.kind === 'wait-ci' || step.kind === 'wait-deploy' ? 'checks' : 'needs'
     case 'passed':
       return 'done'
     case 'failed':
@@ -144,6 +160,8 @@ function stepTags(step: DeploymentStep): string[] {
   if (step.optional) tags.push(DEPLOYMENT_TAG_OPTIONAL)
   if (step.fixWithAgent) tags.push(DEPLOYMENT_TAG_AGENT)
   if (step.kind === 'wait-ci') tags.push(DEPLOYMENT_TAG_CHECKS)
+  if (step.kind === 'wait-deploy') tags.push(DEPLOYMENT_TAG_DEPLOY)
+  if (step.slackChannel) tags.push(DEPLOYMENT_TAG_SLACK)
   if (step.confirm) tags.push(DEPLOYMENT_TAG_CONFIRM)
   return tags
 }
@@ -153,7 +171,51 @@ function stepDetail(step: DeploymentStep): string | undefined {
     if (step.label) return step.command
     return step.folder ? `in ${step.folder}` : undefined
   }
+  if (step.kind === 'wait-deploy') return [step.app, step.region].filter(Boolean).join(' · ')
   return undefined
+}
+
+/** What a step's attempt saw of its deploy and its Slack message, as lines under it. Pure. */
+export function deploymentStepLines(
+  attempt: DeploymentStepAttempt | undefined,
+): DeploymentStepLineView[] {
+  const lines: DeploymentStepLineView[] = []
+  const deploy = attempt?.deploy
+  if (deploy) {
+    lines.push(
+      deploy.jobId
+        ? {
+            kind: 'deploy',
+            text: DEPLOYMENT_JOB_LINE(deploy.jobId, deploy.status ?? ''),
+            url: deploy.url,
+            quiet: false,
+          }
+        : { kind: 'deploy', text: DEPLOYMENT_JOB_WAITING, url: deploy.url, quiet: true },
+    )
+  }
+  const slack = attempt?.slack
+  if (slack) {
+    switch (slack.state) {
+      case 'found':
+        lines.push({
+          kind: 'slack',
+          text: slack.line || slack.channel,
+          ...(slack.permalink ? { url: slack.permalink } : {}),
+          quiet: false,
+        })
+        break
+      case 'looking':
+        lines.push({ kind: 'slack', text: DEPLOYMENT_SLACK_LOOKING(slack.channel), quiet: true })
+        break
+      case 'not-found':
+        lines.push({ kind: 'slack', text: DEPLOYMENT_SLACK_NOT_FOUND(slack.channel), quiet: true })
+        break
+      case 'no-connection':
+        lines.push({ kind: 'slack', text: DEPLOYMENT_SLACK_NO_CONNECTION, quiet: true })
+        break
+    }
+  }
+  return lines
 }
 
 function attemptDuration(run: DeploymentRun, stepId: string, now: number): string | undefined {
@@ -193,13 +255,17 @@ export function deploymentStepRows(
       ...(detail ? { detail } : {}),
       tags: stepTags(step),
       state,
-      stateLabel: DEPLOYMENT_STEP_STATE_LABEL[state],
+      stateLabel:
+        state === 'checks' && step.kind === 'wait-deploy'
+          ? DEPLOYMENT_DEPLOYING
+          : DEPLOYMENT_STEP_STATE_LABEL[state],
       ...(duration ? { duration } : {}),
       ...(stage ? { stage } : {}),
       optional: step.optional === true,
       current: run !== undefined && isDeploymentRunActiveOrFailed(run) && run.cursor === index,
       hasOutput: attempts.some((a) => a.logBytes > 0),
       attempt: attempts.length,
+      lines: deploymentStepLines(attempts.at(-1)),
     }
   })
 }
@@ -242,7 +308,11 @@ export function deploymentFailureView(run: DeploymentRun): DeploymentFailureView
   if (run.status !== 'failed') return undefined
   const step = run.recipe.steps[run.cursor]
   if (!step) return undefined
-  const reason = run.steps[step.id]?.attempts.at(-1)?.error ?? DEPLOYMENT_FAILED_FALLBACK
+  const last = run.steps[step.id]?.attempts.at(-1)
+  const reason = last?.error ?? DEPLOYMENT_FAILED_FALLBACK
+  const signIn = last?.needsSignIn
+    ? { provider: last.needsSignIn, ...(step.region ? { region: step.region } : {}) }
+    : undefined
   const canCarryOn = step.optional === true
   const next = nextStepTitle(run)
   const ask =
@@ -258,6 +328,7 @@ export function deploymentFailureView(run: DeploymentRun): DeploymentFailureView
   return {
     stepId: step.id,
     reason,
+    ...(signIn ? { signIn } : {}),
     canCarryOn,
     ...(ask ? { ask } : {}),
     hint: canCarryOn && next ? DEPLOYMENT_FAIL_HINT_CARRY(next) : DEPLOYMENT_FAIL_HINT_RETRY,
@@ -699,6 +770,7 @@ export function changeDeploymentStepKind(
   if (step.optional) kept.optional = true
   if (step.fixWithAgent && DEPLOYMENT_KIND_TAKES_FIX.includes(kind)) kept.fixWithAgent = true
   if (step.confirm && DEPLOYMENT_KIND_TAKES_CONFIRM.includes(kind)) kept.confirm = true
+  if (kind === 'wait-deploy') kept.service = DEPLOYMENT_DEFAULT_DEPLOY_SERVICE
   for (const key of DEPLOYMENT_KIND_FIELDS[kind]) {
     const value = step[key]
     if (value !== undefined) (kept as unknown as Record<string, unknown>)[key] = value
@@ -733,6 +805,13 @@ export function setDeploymentStepFlag(
   return on ? { ...rest, [flag]: true } : (rest as DeploymentStep)
 }
 
+function fieldPlaceholder(kind: DeploymentStepKind, key: DeploymentStepFieldKey): string {
+  if (key !== 'timeoutMinutes') return DEPLOYMENT_FIELD_COPY[key].placeholder
+  if (kind === 'wait-deploy') return String(DEPLOYMENT_DEPLOY_DEFAULT_TIMEOUT_MINUTES)
+  if (kind === 'wait-ci') return String(DEPLOYMENT_CI_DEFAULT_TIMEOUT_MINUTES)
+  return String(DEPLOYMENT_COMMAND_DEFAULT_TIMEOUT_MINUTES)
+}
+
 /** The editor's rows: each step's kind, fields and flags, and the problems that name it. Pure. */
 export function deploymentStepEditorViews(
   steps: readonly DeploymentStep[],
@@ -747,7 +826,7 @@ export function deploymentStepEditorViews(
       key,
       label: DEPLOYMENT_FIELD_COPY[key].label,
       value: step[key] === undefined ? '' : String(step[key]),
-      placeholder: DEPLOYMENT_FIELD_COPY[key].placeholder,
+      placeholder: fieldPlaceholder(step.kind, key),
       mono: DEPLOYMENT_FIELD_COPY[key].mono,
     })),
     optional: step.optional === true,

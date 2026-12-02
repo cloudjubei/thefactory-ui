@@ -102,6 +102,11 @@ export function shellTabForProject(tab: ShellTabKey, metadata: ShellTabProjectFl
   return projectShowsShellTab(tab, metadata) ? tab : 'stories'
 }
 
+/** Where a project's tab lives, the same on every client; a tab's own pages (a file, a branch) hang under it. */
+export function projectTabBase(tab: ShellTabKey, projectId: string): string {
+  return `/projects/${encodeURIComponent(projectId)}/${tab}`
+}
+
 /**
  * The Assistant: the first nav item in every scope — a project's, a group's, or
  * none — above the scope's own tabs. Its page lists the Assistant's
@@ -124,11 +129,8 @@ export type GroupTabKey =
   | 'deployment'
   | 'tickets'
   | 'search'
-  | 'files'
   | 'notes'
-  | 'knowledge'
   | 'chat'
-  | 'git'
   | 'tools'
   | 'processes'
   | 'settings'
@@ -144,9 +146,9 @@ export type GroupTabDef = {
 /**
  * Per-group shell surfaces. Its Stories are its group stories — a feature
  * across several of its projects, one story each — its Tickets what Jira holds
- * for it, and its Processes the group runs that carry them out. Search, Files,
- * Knowledge and Git are its projects' own, all of them at once: each lists the
- * members, and opens a member's tab inside the group.
+ * for it, and its Processes the group runs that carry them out. Search covers
+ * every one of its projects at once. Files, Git and Knowledge stay each
+ * project's own: a group has no such tabs.
  */
 export const GROUP_TAB_DEFS: readonly GroupTabDef[] = [
   { key: 'home', label: 'Home', icon: 'home' },
@@ -154,11 +156,8 @@ export const GROUP_TAB_DEFS: readonly GroupTabDef[] = [
   { key: 'deployment', label: 'Deployment', icon: 'deployment' },
   { key: 'tickets', label: 'Tickets', icon: 'tickets' },
   { key: 'search', label: 'Search', icon: 'search' },
-  { key: 'files', label: 'Files', icon: 'files' },
   { key: 'notes', label: 'Notes', icon: 'notes' },
-  { key: 'knowledge', label: 'Knowledge', icon: 'knowledge' },
   { key: 'chat', label: 'Chat', icon: 'chat' },
-  { key: 'git', label: 'Git', icon: 'git' },
   { key: 'tools', label: 'Tools', icon: 'tools' },
   { key: 'processes', label: 'Processes', icon: 'processes' },
   { key: 'settings', label: 'Settings', icon: 'settings', hiddenInSidebar: true },
@@ -186,11 +185,8 @@ export function isGroupTabKey(v: string | undefined): v is GroupTabKey {
 const SHARED_TAB_KEYS = [
   'deployment',
   'search',
-  'files',
   'notes',
-  'knowledge',
   'chat',
-  'git',
   'tools',
   'processes',
   'settings',

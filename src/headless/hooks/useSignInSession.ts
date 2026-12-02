@@ -7,7 +7,11 @@ import { RemoteBrowserStore } from '../utils/remoteBrowserStore'
 import type { RemoteBrowserSocket, RemoteBrowserState } from '../utils/remoteBrowserTypes'
 import { signInBrowserApi, signInSessionView } from '../utils/signInSession'
 import { SIGN_IN_BROWSER_CONTEXT, SIGN_IN_STREAM_SCOPE } from '../utils/signInSessionConstants'
-import type { SignInSessionView, SignInSessionsApi } from '../utils/signInSessionTypes'
+import type {
+  SignInPageOpener,
+  SignInSessionView,
+  SignInSessionsApi,
+} from '../utils/signInSessionTypes'
 import { SignInSessionsStore } from './signInSessionsStore'
 
 type WsLike = ReturnType<typeof useApi>['ws']
@@ -32,14 +36,18 @@ export type UseSignInSession = {
   show: (session: SignInSessionState) => void
   /** Close the shown sign-in by hand: hidden at once, its session ended. */
   close: () => void
-  /** Give the shown sign-in the value its prompt asks for. */
+  /** Give the shown sign-in the value its prompt asks for, or the address the browser ended on. */
   answer: (text: string) => void
+  /** Open the shown sign-in's page in the device's browser again. */
+  openPage: () => void
+  /** Switch the shown sign-in to the provider's other way. */
+  alternative: () => void
 }
 
 /**
- * The sign-in the app shows inside itself, whatever it signs in to: what
- * starts a sign-in calls `show` with its session, what hosts the view draws
- * `view`, and the view goes by itself once the session ends.
+ * The sign-in the app shows, whatever it signs in to: what starts a sign-in
+ * calls `show` with its session, what hosts the view draws `view`, and the
+ * view goes by itself once the session ends.
  */
 export function useSignInSession(): UseSignInSession {
   const { token } = useAuth()
@@ -62,10 +70,31 @@ export function useSignInSession(): UseSignInSession {
     },
     [store],
   )
+  const alternative = useCallback(() => {
+    void store.alternative()
+  }, [store])
   return useMemo(
-    () => ({ view, session: snapshot.shown, show: store.show, close, answer }),
-    [view, snapshot.shown, store, close, answer],
+    () => ({
+      view,
+      session: snapshot.shown,
+      show: store.show,
+      close,
+      answer,
+      openPage: store.openPage,
+      alternative,
+    }),
+    [view, snapshot.shown, store, close, answer, alternative],
   )
+}
+
+/**
+ * Hands the app's sign-ins the host's way to open a page in the device's own
+ * browser, while mounted. Mounted once, where the host mounts its sign-in view.
+ */
+export function useSignInPageOpener(opener: SignInPageOpener): void {
+  const { ws } = useApi()
+  const store = signInSessionsStoreFor(ws)
+  useEffect(() => store.setOpener(opener), [store, opener])
 }
 
 export type UseSignInBrowserOptions = {

@@ -227,6 +227,20 @@ import type {
   ListRecordingSitesResponse,
   ListSignInSessionsData,
   ListSignInSessionsResponse,
+  StartProviderOAuthData,
+  StartProviderOAuthResponse,
+  ReadProviderSignInData,
+  ReadProviderSignInResponse,
+  DeleteProviderConnectionData,
+  DeleteProviderConnectionResponse,
+  CloseSignInSessionData,
+  CloseSignInSessionResponse,
+  SwitchSignInSessionAlternativeData,
+  SwitchSignInSessionAlternativeResponse,
+  AnswerSignInSessionData,
+  AnswerSignInSessionResponse,
+  SetSignInSessionReturnLinkData,
+  SetSignInSessionReturnLinkResponse,
   ListWebSearchKeysData,
   ListWebSearchKeysResponse,
 } from '../headless/api/generated/types.gen'
@@ -325,6 +339,7 @@ import { FAKE_TICKET_CONNECTION } from './fixtures/ticketConnections'
 import { FakeRunThroughReview, type FakeRunThroughReviewAnswer } from './FakeRunThroughReview'
 import { FakeDeployments } from './FakeDeployments'
 import { FakeTicketInbox } from './FakeTicketInbox'
+import { FakeProviderSignIns } from './FakeProviderSignIns'
 
 const FAKE_JIRA_CLOUD_ID = '11111111-2222-4333-8444-555555555555'
 
@@ -345,6 +360,8 @@ const route =
 const read = route('GET')
 const readByPost = route('POST')
 const write = route('POST')
+const put = route('PUT')
+const remove = route('DELETE')
 
 const publicRead = <TData extends ContractData, TResponse>(
   path: TData['url'],
@@ -470,18 +487,11 @@ const READS: readonly FakeRoute[] = [
     '/api/v1/overseer/github/sign-in',
     () => ({ session: fakeGithubSignIn('bootstrap') }),
   ),
-  read<ListSignInSessionsData, ListSignInSessionsResponse>('/api/v1/sign-in-sessions', () => ({
-    sessions: [],
-  })),
   {
     method: 'GET',
     path: '/api/v1/provider-connections/jira-cloud-id',
     answer: () => ({ cloudId: FAKE_JIRA_CLOUD_ID }),
   },
-  read<ReadProviderOAuthSetupData, ReadProviderOAuthSetupResponse>(
-    '/api/v1/provider-connections/oauth/setup',
-    () => ({ github: false, jira: false, slack: false }),
-  ),
   read<GetOverseerData, GetOverseerResponse>('/api/v1/overseer', () => FAKE_OVERSEER),
   read<ListOverseerAuthProvidersData, ListOverseerAuthProvidersResponse>(
     '/api/v1/overseer/auth-providers',
@@ -951,12 +961,65 @@ const READS: readonly FakeRoute[] = [
   ),
 ]
 
+/** The AWS sign-in through the generic sign-in session routes, and signing out, held by `signIns`. */
+function providerSignInRoutes(signIns: FakeProviderSignIns): FakeRoute[] {
+  return [
+    read<ReadProviderOAuthSetupData, ReadProviderOAuthSetupResponse>(
+      '/api/v1/provider-connections/oauth/setup',
+      () => signIns.setup(),
+    ),
+    write<StartProviderOAuthData, StartProviderOAuthResponse>(
+      '/api/v1/provider-connections/oauth/{provider}/start',
+      ({ params, body, refuse }) =>
+        signIns.start(
+          params.provider ?? '',
+          (body ?? {}) as Partial<StartProviderOAuthData['body']>,
+          refuse,
+        ),
+    ),
+    read<ReadProviderSignInData, ReadProviderSignInResponse>(
+      '/api/v1/provider-connections/oauth/sign-ins/{signInId}',
+      ({ params, missing }) =>
+        signIns.read(params.signInId ?? '') ?? missing(`No fake sign-in '${params.signInId}'.`),
+    ),
+    remove<DeleteProviderConnectionData, DeleteProviderConnectionResponse>(
+      '/api/v1/provider-connections/{id}',
+      ({ params, missing }) => signIns.signOut(params.id ?? '', missing),
+    ),
+    read<ListSignInSessionsData, ListSignInSessionsResponse>('/api/v1/sign-in-sessions', () => ({
+      sessions: signIns.sessions(),
+    })),
+    remove<CloseSignInSessionData, CloseSignInSessionResponse>(
+      '/api/v1/sign-in-sessions/{sessionId}',
+      ({ params, missing }) => signIns.close(params.sessionId ?? '', missing),
+    ),
+    write<SwitchSignInSessionAlternativeData, SwitchSignInSessionAlternativeResponse>(
+      '/api/v1/sign-in-sessions/{sessionId}/alternative',
+      ({ params, missing }) => signIns.alternative(params.sessionId ?? '', missing),
+    ),
+    write<AnswerSignInSessionData, AnswerSignInSessionResponse>(
+      '/api/v1/sign-in-sessions/{sessionId}/answer',
+      ({ params, body, refuse, missing }) =>
+        signIns.answer(
+          params.sessionId ?? '',
+          String((body as { text?: unknown } | undefined)?.text ?? ''),
+          refuse,
+          missing,
+        ),
+    ),
+    put<SetSignInSessionReturnLinkData, SetSignInSessionReturnLinkResponse>(
+      '/api/v1/sign-in-sessions/{sessionId}/return-link',
+      () => undefined,
+    ),
+  ]
+}
+
 /** The ticket connection, its tickets, and marking them seen: the one write, held by `inbox`. */
-function ticketRoutes(inbox: FakeTicketInbox): FakeRoute[] {
+function ticketRoutes(inbox: FakeTicketInbox, signIns: FakeProviderSignIns): FakeRoute[] {
   return [
     read<ListProviderConnectionsData, ListProviderConnectionsResponse>(
       '/api/v1/provider-connections',
-      () => [FAKE_TICKET_CONNECTION],
+      () => [FAKE_TICKET_CONNECTION, ...signIns.connections()],
     ),
     read<ListConnectionNewItemsData, ListConnectionNewItemsResponse>(
       '/api/v1/provider-connections/new-items',
@@ -1143,10 +1206,12 @@ function deploymentRoutes(fake: FakeDeployments): FakeRoute[] {
  * start unanswered for each table, and the deployments, which start as seeded.
  */
 export function fakeBackendRoutes(): readonly FakeRoute[] {
+  const signIns = new FakeProviderSignIns()
   return [
     ...READS,
     ...runThroughReviewRoutes(new FakeRunThroughReview()),
-    ...ticketRoutes(new FakeTicketInbox()),
+    ...ticketRoutes(new FakeTicketInbox(), signIns),
+    ...providerSignInRoutes(signIns),
     ...deploymentRoutes(new FakeDeployments()),
   ]
 }

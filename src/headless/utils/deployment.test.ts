@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { DeploymentRun, DeploymentStep } from 'thefactory-tools/types'
+import type { DeploymentRun, DeploymentStep, DeploymentStepAttempt } from 'thefactory-tools/types'
 import {
   addDeploymentStep,
   appendDeploymentOutput,
@@ -20,6 +20,7 @@ import {
   deploymentStages,
   deploymentStepBody,
   deploymentStepEditorViews,
+  deploymentStepLines,
   deploymentStepRows,
   deploymentStepState,
   deploymentValidSkips,
@@ -182,6 +183,56 @@ describe('deploymentStepRows', () => {
     expect(rows[3]!.duration).toBeUndefined()
   })
 
+  it('shows a deploy step as Deploying on Amplify, with its job and Slack message as lines', () => {
+    const recipe = {
+      ...OSC_RECIPE,
+      steps: [
+        ...OSC_STEPS.slice(0, 5),
+        {
+          id: 'deploy-dev',
+          kind: 'wait-deploy' as const,
+          service: 'amplify' as const,
+          app: 'd1abc',
+          region: 'eu-west-2',
+          branch: 'dev',
+          slackChannel: '#deploys',
+        },
+      ],
+    }
+    const run = runAt(5, 'waiting', {}, recipe)
+    run.steps['deploy-dev']!.attempts[0]!.deploy = {
+      state: 'pending',
+      url: 'https://amplify/deploys',
+      jobId: '12',
+      status: 'RUNNING',
+    }
+    const rows = deploymentStepRows(recipe.steps, { run, now: T0 + MIN })
+    expect(rows[5]).toMatchObject({
+      title: 'Deploy dev on Amplify',
+      detail: 'd1abc · eu-west-2',
+      tags: ['Amplify', 'Slack'],
+      state: 'checks',
+      stateLabel: 'Deploying',
+      lines: [
+        {
+          kind: 'deploy',
+          text: 'Amplify job 12 · Running',
+          url: 'https://amplify/deploys',
+          quiet: false,
+        },
+      ],
+    })
+    expect(rows[0]!.lines).toEqual([])
+    const ci = deploymentStepRows(OSC_STEPS, { run: runAt(5, 'waiting'), now: T0 })[5]!
+    expect(ci.stateLabel).toBe('Waiting for checks')
+    expect(
+      deploymentStepRows(
+        [{ id: 'd', kind: 'wait-deploy', service: 'amplify', app: 'd1', branch: 'dev' }],
+        { now: T0 },
+      )[0]!.detail,
+    ).toBe('d1')
+  })
+
   it('marks no step current once a run ended', () => {
     const run = runAt(2, 'passed', { status: 'succeeded' })
     expect(deploymentStepRows(run.recipe.steps, { run, now: T0 }).some((r) => r.current)).toBe(
@@ -262,6 +313,29 @@ describe('deploymentFailureView', () => {
     expect(deploymentFailureView(failedAt(2, { pendingSkip: asked }))!.ask).toBeUndefined()
     const other = { stepId: 'other', error: 'x', askedAt: T0 }
     expect(deploymentFailureView(failedAt(1, { pendingSkip: other }))!.ask).toBeUndefined()
+  })
+
+  it('asks for the sign-in the step waits on, with the step’s region where it has one', () => {
+    const run = failedAt(2)
+    const attempt = run.steps.release!.attempts.at(-1)!
+    attempt.error = 'Sign in to AWS to check this deploy, then retry.'
+    attempt.needsSignIn = 'aws'
+    expect(deploymentFailureView(run)).toMatchObject({
+      reason: 'Sign in to AWS to check this deploy, then retry.',
+      signIn: { provider: 'aws' },
+    })
+    run.recipe = {
+      ...run.recipe,
+      steps: run.recipe.steps.map((s, i) => (i === 2 ? { ...s, region: 'eu-west-2' } : s)),
+    }
+    expect(deploymentFailureView(run)!.signIn).toEqual({ provider: 'aws', region: 'eu-west-2' })
+  })
+
+  it('asks for no sign-in when only an earlier attempt needed one', () => {
+    const run = failedAt(2)
+    const attempts = run.steps.release!.attempts
+    attempts.unshift({ ...attempts[0]!, needsSignIn: 'aws' })
+    expect(deploymentFailureView(run)!.signIn).toBeUndefined()
   })
 
   it('falls back when the attempt has no error, and is absent off a failure', () => {
@@ -853,6 +927,60 @@ describe('editing the recipe', () => {
       branch: 'dev',
     })
     expect(changeDeploymentStepKind(full, 'command')).toEqual(full)
+    expect(
+      changeDeploymentStepKind(
+        { id: 'z', kind: 'wait-ci', branch: 'main', slackChannel: '#deploys', timeoutMinutes: 9 },
+        'wait-deploy',
+      ),
+    ).toEqual({
+      id: 'z',
+      kind: 'wait-deploy',
+      service: 'amplify',
+      branch: 'main',
+      slackChannel: '#deploys',
+      timeoutMinutes: 9,
+    })
+    expect(
+      changeDeploymentStepKind(
+        {
+          id: 'z',
+          kind: 'wait-deploy',
+          service: 'amplify',
+          app: 'd1',
+          region: 'eu-west-2',
+          branch: 'main',
+          slackChannel: '#d',
+        },
+        'push',
+      ),
+    ).toEqual({ id: 'z', kind: 'push', branch: 'main' })
+  })
+
+  it('edits a deploy step’s app, region, branch, time limit and Slack channel', () => {
+    const [view] = deploymentStepEditorViews(
+      [{ id: 'd', kind: 'wait-deploy', service: 'amplify', app: 'd1', branch: 'main' }],
+      {},
+    )
+    expect(view!.fields.map((f) => [f.key, f.label, f.value, f.placeholder])).toEqual([
+      ['app', 'Amplify app', 'd1', 'd1a2b3c4d5e6f7'],
+      ['region', 'Region', '', 'eu-west-2'],
+      ['branch', 'Branch', 'main', 'dev'],
+      ['timeoutMinutes', 'Time limit (min)', '', '45'],
+      ['slackChannel', 'Slack channel', '', '#deploys'],
+    ])
+    expect(view!.takesConfirm).toBe(false)
+    expect(
+      setDeploymentStepField(
+        { id: 'd', kind: 'wait-deploy', service: 'amplify', app: 'd1', branch: 'main' },
+        'slackChannel',
+        '#deploys',
+      ),
+    ).toMatchObject({ slackChannel: '#deploys' })
+    const ci = deploymentStepEditorViews([{ id: 'c', kind: 'wait-ci', branch: 'main' }], {})[0]!
+    expect(ci.fields.map((f) => f.key)).toEqual(['branch', 'timeoutMinutes', 'slackChannel'])
+    expect(ci.fields[1]!.placeholder).toBe('60')
+    const command = deploymentStepEditorViews([{ id: 'x', kind: 'command', command: 'ls' }], {})[0]!
+    expect(command.fields.find((f) => f.key === 'timeoutMinutes')!.placeholder).toBe('60')
   })
 
   it('sets a field as typed: empty leaves it out, a time limit is a number', () => {
@@ -947,5 +1075,69 @@ describe('deploymentStepBody', () => {
     expect(deploymentStepBody({}, row({ state: 'carried' }))).toBe('carried')
     expect(deploymentStepBody({}, row({ attempt: 0 }))).toBe('confirmed')
     expect(deploymentStepBody({}, row())).toBe('output')
+  })
+})
+
+describe('deploymentStepLines', () => {
+  const url = 'https://amplify/deploys'
+  const at = (over: Partial<DeploymentStepAttempt>): DeploymentStepAttempt => ({
+    startedAt: T0,
+    logBytes: 0,
+    ...over,
+  })
+
+  it('shows nothing for a step that watches nothing', () => {
+    expect(deploymentStepLines(undefined)).toEqual([])
+    expect(deploymentStepLines(at({}))).toEqual([])
+  })
+
+  it('shows the deploy waiting for its job, then the job and how it ended, linked', () => {
+    expect(deploymentStepLines(at({ deploy: { state: 'pending', url } }))).toEqual([
+      { kind: 'deploy', text: 'Waiting for the Amplify job', url, quiet: true },
+    ])
+    expect(
+      deploymentStepLines(at({ deploy: { state: 'passed', url, jobId: '7', status: 'SUCCEED' } })),
+    ).toEqual([{ kind: 'deploy', text: 'Amplify job 7 · Deployed', url, quiet: false }])
+    expect(
+      deploymentStepLines(
+        at({ deploy: { state: 'failed', url, jobId: '7', status: 'CANCELLED' } }),
+      )[0]!.text,
+    ).toBe('Amplify job 7 · Cancelled')
+    expect(
+      deploymentStepLines(at({ deploy: { state: 'pending', url, jobId: '7', status: 'ODD' } }))[0]!
+        .text,
+    ).toBe('Amplify job 7 · ODD')
+    expect(
+      deploymentStepLines(at({ deploy: { state: 'pending', url, jobId: '7' } }))[0]!.text,
+    ).toBe('Amplify job 7 · ')
+  })
+
+  it('shows the Slack message once seen, and quietly while looking or when there is none', () => {
+    const slack = (over: Partial<NonNullable<DeploymentStepAttempt['slack']>>) =>
+      deploymentStepLines(at({ slack: { channel: '#deploys', state: 'looking', ...over } }))
+    expect(
+      slack({ state: 'found', permalink: 'https://slack/p1', line: 'Release v1.2.3 is live' }),
+    ).toEqual([
+      { kind: 'slack', text: 'Release v1.2.3 is live', url: 'https://slack/p1', quiet: false },
+    ])
+    expect(slack({ state: 'found' })).toEqual([{ kind: 'slack', text: '#deploys', quiet: false }])
+    expect(slack({})).toEqual([{ kind: 'slack', text: 'Looking in #deploys', quiet: true }])
+    expect(slack({ state: 'not-found', reason: 'x' })).toEqual([
+      { kind: 'slack', text: 'No message in #deploys', quiet: true },
+    ])
+    expect(slack({ state: 'no-connection' })).toEqual([
+      { kind: 'slack', text: 'No Slack connection', quiet: true },
+    ])
+  })
+
+  it('shows the deploy before the Slack message', () => {
+    expect(
+      deploymentStepLines(
+        at({
+          deploy: { state: 'passed', url, jobId: '7', status: 'SUCCEED' },
+          slack: { channel: '#d', state: 'looking' },
+        }),
+      ).map((l) => l.kind),
+    ).toEqual(['deploy', 'slack'])
   })
 })

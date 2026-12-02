@@ -135,10 +135,32 @@ describe('ticketUpdateCard', () => {
     })
   })
 
+  it('lists the files that go with the post, and says so on the confirm', () => {
+    const card = ticketUpdateCard(
+      state({ data: data({ attachments: ['PROOF_ABC-1.md', 'after.png'] }) }),
+    )
+    expect(card?.attachments).toEqual({
+      label: TICKET_UPDATE_COPY.attached,
+      names: ['PROOF_ABC-1.md', 'after.png'],
+    })
+    expect(card?.confirm.body).toBe(
+      TICKET_UPDATE_COPY.confirmBodyWith(['PROOF_ABC-1.md', 'after.png']),
+    )
+    expect(card?.confirm.body).toContain('PROOF_ABC-1.md and after.png')
+  })
+
+  it('lists no files for a post that goes alone', () => {
+    expect(ticketUpdateCard(state())).not.toHaveProperty('attachments')
+    expect(ticketUpdateCard(state({ data: data({ attachments: [] }) }))).not.toHaveProperty(
+      'attachments',
+    )
+  })
+
   it('never says land in any of its words', () => {
     const words = JSON.stringify([
       ticketUpdateCard(state()),
       ticketUpdateCard(state({ data: data({ posted: POSTED }) })),
+      ticketUpdateCard(state({ data: data({ attachments: ['a.md'] }) })),
       TICKET_UPDATE_COPY,
     ])
     expect(words).not.toMatch(/\bland(ed|ing)?\b/i)

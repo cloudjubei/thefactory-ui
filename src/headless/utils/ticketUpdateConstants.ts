@@ -13,6 +13,11 @@ export const TICKET_UPDATE_COPY = {
   blocked: 'Before it can go:',
   confirmTitle: (where: string) => `Post to ${where}?`,
   confirmBody: 'It goes out as you, word for word, so colleagues can review the pull requests.',
+  confirmBodyWith: (names: readonly string[]) =>
+    `It goes out as you, word for word, with ${
+      names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]
+    } attached, so colleagues can review the pull requests.`,
+  attached: 'Attached',
   confirm: 'Post',
   cancel: 'Not yet',
   posted: (where: string) => `Posted to ${where}.`,

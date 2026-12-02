@@ -5,6 +5,7 @@ import {
   type ProcessDeliveryLink,
   type TicketUpdateCardView,
 } from '../../../headless'
+import { IconAttach } from '../../icons'
 import Alert from '../../primitives/Alert'
 import { Button } from '../../primitives/Button'
 import { ConfirmDialog } from '../../primitives/Modal'
@@ -59,6 +60,20 @@ export default function TicketUpdateCard({
         {view.channelLink ? <OutLink link={view.channelLink} /> : null}
       </div>
       {view.text !== undefined ? <SignOffOutputText segments={view.segments} /> : null}
+      {view.attachments ? (
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-[12px]">
+          <span className="text-(--text-muted)">{view.attachments.label}</span>
+          {view.attachments.names.map((name) => (
+            <span
+              key={name}
+              className="inline-flex min-w-0 items-center gap-1 rounded-md border border-(--border-subtle) bg-(--surface-raised) px-1.5 py-0.5 font-medium text-(--text-primary)"
+            >
+              <IconAttach className="size-3.5 shrink-0 text-(--text-muted)" />
+              <span className="min-w-0 break-all">{name}</span>
+            </span>
+          ))}
+        </div>
+      ) : null}
       {view.phase === 'blocked' ? (
         <div className="flex flex-col gap-1 text-[12px] text-(--status-on_hold-soft-fg)">
           <span className="font-medium">{TICKET_UPDATE_COPY.blocked}</span>

@@ -1,14 +1,10 @@
-import { projectTabBase } from './memberTab'
-import type { ProjectTabPlace } from './memberTabTypes'
 import { FILE_LINE_PARAM } from './fileLocationConstants'
 import type { TextLineRange } from './fileLocationTypes'
+import { projectTabBase } from './shellNav'
 
-/**
- * A project file's in-app route, the same on every client — inside its group when the place names
- * one — opened at `line` when it names one.
- */
-export function fileLocationPath(place: ProjectTabPlace, path: string, line?: number): string {
-  const base = `${projectTabBase('files', place)}/${path.split('/').map(encodeURIComponent).join('/')}`
+/** A project file's in-app route, the same on every client, opened at `line` when it names one. */
+export function fileLocationPath(projectId: string, path: string, line?: number): string {
+  const base = `${projectTabBase('files', projectId)}/${path.split('/').map(encodeURIComponent).join('/')}`
   return isLine(line) ? `${base}?${FILE_LINE_PARAM}=${line}` : base
 }
 

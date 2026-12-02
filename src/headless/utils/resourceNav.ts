@@ -48,7 +48,7 @@ export function resolveResourceNav(link: ResourceLink): ResourceNav {
         path: `/groups/${enc(link.groupId)}/notes?${NOTE_LINK_PARAM}=${enc(link.noteId)}`,
       }
     case 'file':
-      return { type: 'path', path: fileLocationPath({ projectId: link.projectId }, link.path) }
+      return { type: 'path', path: fileLocationPath(link.projectId, link.path) }
     case 'design': {
       const query = buildQuery(undefined, {
         ...(link.screenId !== undefined ? { screen: link.screenId } : {}),

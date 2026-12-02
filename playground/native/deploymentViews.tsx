@@ -9,7 +9,13 @@ import { RunModelChip } from '../../src/native/compound/chat/signoff'
 import DeploymentGroupPage from '../../src/native/compound/deployment/DeploymentGroupPage'
 import DeploymentProjectPage from '../../src/native/compound/deployment/DeploymentProjectPage'
 import {
+  AMPLIFY_RECIPE,
   CARRY_ON_ASKED,
+  DEPLOY_EDIT_STEPS,
+  DEPLOY_FAILED,
+  DEPLOY_PASSED,
+  DEPLOY_SIGN_IN,
+  DEPLOY_WAITING,
   DONE,
   FAILED_OPTIONAL,
   FAILED_REQUIRED,
@@ -30,6 +36,7 @@ import {
   projectDeployment,
   recipeDraft,
 } from '../scenes/deploymentFixtures'
+import { OnAwsSignIn } from '../scenes/awsSignInFixtures'
 import type { NativeView } from './views'
 
 const noop = () => {}
@@ -105,6 +112,34 @@ const PROJECT_STATES: Record<string, () => ReactNode> = {
     <Project
       deployment={projectDeployment({ recipe: RELEASE_RECIPE, runs: [STOPPED] })}
       runId={STOPPED.id}
+    />
+  ),
+  'deploy-waiting': () => (
+    <Project deployment={projectDeployment({ recipe: AMPLIFY_RECIPE, runs: [DEPLOY_WAITING] })} />
+  ),
+  'deploy-passed': () => (
+    <Project
+      deployment={projectDeployment({ recipe: AMPLIFY_RECIPE, runs: [DEPLOY_PASSED] })}
+      runId={DEPLOY_PASSED.id}
+    />
+  ),
+  'deploy-failed': () => (
+    <Project deployment={projectDeployment({ recipe: AMPLIFY_RECIPE, runs: [DEPLOY_FAILED] })} />
+  ),
+  'deploy-sign-in': () => (
+    <OnAwsSignIn standing="not-connected">
+      <Project deployment={projectDeployment({ recipe: AMPLIFY_RECIPE, runs: [DEPLOY_SIGN_IN] })} />
+    </OnAwsSignIn>
+  ),
+  'deploy-signed-in': () => (
+    <OnAwsSignIn standing="signed-in">
+      <Project deployment={projectDeployment({ recipe: AMPLIFY_RECIPE, runs: [DEPLOY_SIGN_IN] })} />
+    </OnAwsSignIn>
+  ),
+  'deploy-edit': () => (
+    <Project
+      deployment={projectDeployment({ recipe: AMPLIFY_RECIPE })}
+      draft={recipeDraft(DEPLOY_EDIT_STEPS)}
     />
   ),
   'stop-asked': () => (

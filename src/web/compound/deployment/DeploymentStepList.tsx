@@ -39,6 +39,33 @@ function StepState({ row }: { row: DeploymentStepRowView }) {
   return <span className="text-[11px] text-(--text-muted)">{row.stateLabel}</span>
 }
 
+function StepLines({ row }: { row: DeploymentStepRowView }) {
+  if (row.lines.length === 0) return null
+  return (
+    <div className="mt-0.5 flex flex-col gap-0.5">
+      {row.lines.map((line) => {
+        const tone = line.quiet ? 'text-(--text-muted)' : 'text-(--text-secondary)'
+        return line.url ? (
+          <a
+            key={line.kind}
+            href={line.url}
+            target="_blank"
+            rel="noreferrer"
+            onClick={(e) => e.stopPropagation()}
+            className={`truncate text-[11.5px] hover:text-(--accent-primary) hover:underline ${tone}`}
+          >
+            {line.text} ↗
+          </a>
+        ) : (
+          <span key={line.kind} className={`truncate text-[11.5px] ${tone}`}>
+            {line.text}
+          </span>
+        )
+      })}
+    </div>
+  )
+}
+
 function Fold({ label, onPress }: { label: string; onPress?: () => void }) {
   return (
     <button
@@ -130,6 +157,7 @@ export default function DeploymentStepList({
                       {row.detail}
                     </div>
                   ) : null}
+                  <StepLines row={row} />
                 </div>
                 {control ?? <StepState row={row} />}
               </div>

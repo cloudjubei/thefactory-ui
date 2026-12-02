@@ -31,6 +31,35 @@ export const FAKE_RELEASE_STEPS: DeploymentStep[] = [
   { id: 'ci-main', kind: 'wait-ci', branch: 'main' },
 ]
 
+/** The Amplify app the fake's web deploys watch. */
+export const FAKE_AMPLIFY_APP = 'd2x7kq9ampl1fy'
+
+export const FAKE_AMPLIFY_URL = `https://eu-west-2.console.aws.amazon.com/amplify/apps/${FAKE_AMPLIFY_APP}/branches/main/deployments`
+
+export const FAKE_SLACK_CHANNEL = '#deploys'
+
+/** A release that ends with the Amplify deploy of main, announced in Slack. */
+export const FAKE_AMPLIFY_RELEASE_STEPS: DeploymentStep[] = [
+  ...FAKE_RELEASE_STEPS.filter((s) => s.id !== 'ci-main' && s.id !== 'slack-tests'),
+  {
+    id: 'deploy-main',
+    kind: 'wait-deploy',
+    service: 'amplify',
+    app: FAKE_AMPLIFY_APP,
+    region: 'eu-west-2',
+    branch: 'main',
+    slackChannel: FAKE_SLACK_CHANNEL,
+  },
+]
+
+/** The Amplify job that deploys the fake's release. */
+export const FAKE_AMPLIFY_JOB_ID = '214'
+
+/** The deploy message the fake's Slack channel shows for its release. */
+export const FAKE_SLACK_DEPLOY_LINE = 'Release v4.18.0 is live on app.example.com'
+
+export const FAKE_SLACK_PERMALINK = 'https://example.slack.com/archives/C0DEPLOYS/p1761386400000100'
+
 /** The same without its tests: like compass-web-admin's. */
 export const FAKE_RELEASE_NO_TESTS_STEPS = FAKE_RELEASE_STEPS.filter((s) => s.id !== 'slack-tests')
 
@@ -65,6 +94,7 @@ export const FAKE_STEP_OUTPUT: Record<string, string> = {
   'ci-staging': 'lint            ✓ 51s\nunit tests      ✓ 3m 02s\ne2e             ✓ 4m 40s\n',
   'merge-main': 'Merge made by the ort strategy.\n   7be3e19..c2d4e61  main -> main\n',
   'ci-main': 'lint            ✓ 49s\nunit tests      ✓ 3m 05s\n',
+  'deploy-main': '',
   deploy: '> deploy\nBuilding bundle… done\nUploading 214 files\n',
 }
 
@@ -91,7 +121,13 @@ export function fakeAttempt(stepId: string, startedAt: number, error?: string) {
   }
 }
 
-/** A finished run of `steps`: every step passed but `skipped`; `endAt` stops it there with `ending`. */
+/** Why a deploy step failed when it could not read the deploy without an AWS sign-in. */
+export const FAKE_AWS_SIGN_IN_ERROR = 'Sign in to AWS to check this deploy, then retry.'
+
+/**
+ * A finished run of `steps`: every step passed but `skipped`; `endAt` stops it
+ * there with `ending`, its attempt asking for the `needsSignIn` provider's sign-in.
+ */
 export function fakeEndedRun(input: {
   id: string
   projectId: string
@@ -102,6 +138,7 @@ export function fakeEndedRun(input: {
   endAt?: number
   ending?: 'failed' | 'stopped'
   error?: string
+  needsSignIn?: string
   groupRunId?: string
 }): DeploymentRun {
   const skipped = new Set(input.skipped ?? [])
@@ -112,9 +149,11 @@ export function fakeEndedRun(input: {
     if (skipped.has(step.id)) steps[step.id] = { status: 'skipped', attempts: [] }
     else if (index < end)
       steps[step.id] = { status: 'passed', attempts: [fakeAttempt(step.id, at)] }
-    else if (index === end && input.ending === 'failed')
-      steps[step.id] = { status: 'failed', attempts: [fakeAttempt(step.id, at, input.error)] }
-    else steps[step.id] = { status: 'pending', attempts: [] }
+    else if (index === end && input.ending === 'failed') {
+      const attempt = fakeAttempt(step.id, at, input.error)
+      const needs = input.needsSignIn ? { needsSignIn: input.needsSignIn } : {}
+      steps[step.id] = { status: 'failed', attempts: [{ ...attempt, ...needs }] }
+    } else steps[step.id] = { status: 'pending', attempts: [] }
   })
   return {
     id: input.id,

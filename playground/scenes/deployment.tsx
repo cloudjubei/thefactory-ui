@@ -5,8 +5,15 @@ import type {
   UseProjectDeployment,
 } from 'thefactory-ui/headless'
 import type { Scene, SceneState } from '../showcase/types'
+import { OnAwsSignIn } from './awsSignInFixtures'
 import {
+  AMPLIFY_RECIPE,
   CARRY_ON_ASKED,
+  DEPLOY_EDIT_STEPS,
+  DEPLOY_FAILED,
+  DEPLOY_PASSED,
+  DEPLOY_SIGN_IN,
+  DEPLOY_WAITING,
   DONE,
   FAILED_OPTIONAL,
   FAILED_REQUIRED,
@@ -186,6 +193,73 @@ export const DEPLOYMENT_PROJECT_STATES: SceneState[] = [
       <Project
         deployment={projectDeployment({ recipe: RELEASE_RECIPE, runs: [STOPPED] })}
         runId={STOPPED.id}
+      />
+    ),
+  },
+  {
+    id: 'deploy-waiting',
+    title: 'Deploy on Amplify, still running',
+    description:
+      'The deploy step waits on the Amplify job of the commit this run put on main: the job, its status and a link to it.',
+    render: () => (
+      <Project deployment={projectDeployment({ recipe: AMPLIFY_RECIPE, runs: [DEPLOY_WAITING] })} />
+    ),
+  },
+  {
+    id: 'deploy-passed',
+    title: 'Deployed, Slack message seen',
+    description:
+      'The job deployed; the release’s message in the Slack channel is linked under the step, with its first line.',
+    render: () => (
+      <Project
+        deployment={projectDeployment({ recipe: AMPLIFY_RECIPE, runs: [DEPLOY_PASSED] })}
+        runId={DEPLOY_PASSED.id}
+      />
+    ),
+  },
+  {
+    id: 'deploy-failed',
+    title: 'Deploy failed',
+    description:
+      'The Amplify job failed: the step fails naming the job, linked; Retry waits again.',
+    render: () => (
+      <Project deployment={projectDeployment({ recipe: AMPLIFY_RECIPE, runs: [DEPLOY_FAILED] })} />
+    ),
+  },
+  {
+    id: 'deploy-sign-in',
+    title: 'Deploy waits on an AWS sign-in',
+    description:
+      'The deploy step cannot read Amplify without an AWS sign-in: Sign in to AWS in place, in the step’s region, then Retry.',
+    render: () => (
+      <OnAwsSignIn standing="not-connected">
+        <Project
+          deployment={projectDeployment({ recipe: AMPLIFY_RECIPE, runs: [DEPLOY_SIGN_IN] })}
+        />
+      </OnAwsSignIn>
+    ),
+  },
+  {
+    id: 'deploy-signed-in',
+    title: 'Signed in, Retry left',
+    description: 'Once signed in to AWS the sign-in gives way: Retry is all that is left to press.',
+    render: () => (
+      <OnAwsSignIn standing="signed-in">
+        <Project
+          deployment={projectDeployment({ recipe: AMPLIFY_RECIPE, runs: [DEPLOY_SIGN_IN] })}
+        />
+      </OnAwsSignIn>
+    ),
+  },
+  {
+    id: 'deploy-edit',
+    title: 'Editing a deploy step',
+    description:
+      'Deploy on Amplify in the editor: the app, region, branch, time limit and the Slack channel to link the release from.',
+    render: () => (
+      <Project
+        deployment={projectDeployment({ recipe: AMPLIFY_RECIPE })}
+        draft={recipeDraft(DEPLOY_EDIT_STEPS)}
       />
     ),
   },

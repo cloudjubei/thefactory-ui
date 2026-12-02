@@ -30,6 +30,7 @@ export function useProviderOAuthFlow(
             return latest.current.read(signInId)
           },
           show: (session) => latest.current?.show(session),
+          reserve: () => latest.current?.reserve() ?? (() => {}),
         },
         initial,
       ),

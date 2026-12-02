@@ -51,6 +51,18 @@ const states: SceneState[] = [
     render: () => phone(<TicketUpdateDemo id="ready" />),
   },
   {
+    id: 'attached-confirm',
+    title: 'The confirm, with a file attached',
+    description: 'The confirm names the files that go with the post.',
+    overlay: true,
+    render: () => page(<TicketUpdateDemo id="attached" confirming />),
+  },
+  {
+    id: 'attached-phone',
+    title: 'With a file attached, on a phone',
+    render: () => phone(<TicketUpdateDemo id="attached" />),
+  },
+  {
     id: 'posted-phone',
     title: 'Posted, on a phone',
     render: () => phone(<TicketUpdateDemo id="posted" />),
@@ -64,7 +76,7 @@ export const TICKET_UPDATE_SCENES: Scene[] = [
     component: 'TicketUpdateCard',
     group: 'Process',
     description:
-      'On a run’s or a group run’s sign-off, once every repo of the ticket is at its sign-off with its pull request open: the shared post word for word, the Slack channel it goes to, what holds it back, a confirm, and where it went. It posts as the person, once. Never shown for one repo early.',
+      'On a run’s or a group run’s sign-off, once every repo of the ticket is at its sign-off with its pull request open: the shared post word for word, the Slack channel it goes to, what holds it back, a confirm, and where it went. It posts as the person, once, with each file its text names in backticks attached from what was filed for the ticket. Never shown for one repo early.',
     states,
   },
 ]

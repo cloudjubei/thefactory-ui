@@ -55,13 +55,14 @@ export type ProviderConnectionSpec = {
 
 /**
  * What starting a sign-in sends. `connectionId` renews that connection in place;
- * `clientId` is the person's own Slack app's.
+ * `clientId` is the person's own Slack app's; `region` is the region an AWS sign-in goes to.
  */
 export type ProviderOAuthStartBody = {
   name: string
   cloudId?: string
   connectionId?: string
   clientId?: string
+  region?: string
 }
 
 /** A sign-in the backend opened: what its end is told under, and the session the app shows. */
@@ -72,6 +73,8 @@ export type ProviderSignInReport = {
   signInId: string
   status: 'waiting' | 'signed-in' | 'declined' | 'failed'
   connectionId?: string
+  /** Why it failed, in the provider's words, where it gave them. */
+  error?: string
 }
 
 /** Where a sign-in stands here. The provider's page shows inside the app; the code goes from it to the backend. */
@@ -87,8 +90,10 @@ export type ProviderOAuthActions = {
   start: (provider: string, body: ProviderOAuthStartBody) => Promise<ProviderOAuthStarted>
   /** Where a sign-in stands; `undefined` when the backend no longer holds it. */
   read: (signInId: string) => Promise<ProviderSignInReport | undefined>
-  /** Show a sign-in's session inside the app. */
+  /** Show a sign-in's session. */
   show: (session: SignInSessionState) => void
+  /** Ready the browser page from the press itself, before the session is known; answers the release for a start that fails. */
+  reserve: () => () => void
   /** Told when a sign-in ends. Answers how to stop listening. */
   onReport: (listener: (report: ProviderSignInReport) => void) => () => void
   /** Told when any sign-in session ends, with how. Answers how to stop listening. */

@@ -45,6 +45,8 @@ function Flow() {
         page={<LivePage step="live" />}
         onClose={() => setStage('closed')}
         onAnswer={noop}
+        onOpenPage={noop}
+        onAlternative={noop}
       />
     )
   return (
@@ -73,9 +75,10 @@ function SignIn({ address }: { address: URLSearchParams }) {
       ) : prompt ? (
         <SignInSessionPanel
           view={prompt}
-          page={prompt.page ? <LivePage step="live" /> : undefined}
           onClose={noop}
           onAnswer={noop}
+          onOpenPage={noop}
+          onAlternative={noop}
         />
       ) : (
         <SignInSessionPanel
@@ -83,6 +86,8 @@ function SignIn({ address }: { address: URLSearchParams }) {
           page={<LivePage step={PAGE_STEPS[state] ?? 'live'} />}
           onClose={noop}
           onAnswer={noop}
+          onOpenPage={noop}
+          onAlternative={noop}
         />
       )}
     </View>
@@ -90,15 +95,16 @@ function SignIn({ address }: { address: URLSearchParams }) {
 }
 
 /**
- * A sign-in inside the app on mobile, at `?view=sign-in-session&state=…`: page, page-opening,
- * page-reconnecting, prompt-starting, prompt-page-and-code, prompt-answering, prompt-refused,
- * prompt-device-code, prompt-page-only, prompt-finishing, flow — as the web scene. It is a screen of its own, and the line under the
- * page types into the field the person tapped.
+ * A sign-in on mobile, at `?view=sign-in-session&state=…`: page, page-opening, page-reconnecting,
+ * prompt-starting, prompt-waiting, prompt-device-code, prompt-paste-code, prompt-code-asked,
+ * prompt-finishing, prompt-alternative, prompt-switching, prompt-paste, prompt-failed, flow — as the web scene. It is a screen of its
+ * own; a recording site's line under the page types into the field the person tapped, and every
+ * other sign-in finishes in the phone's own browser.
  */
 export const SIGN_IN_SESSION_VIEWS: readonly NativeView[] = [
   {
     id: 'sign-in-session',
-    title: 'Sign in inside the app',
+    title: 'Sign in through the device’s own browser',
     render: (a) => <SignIn address={a} />,
   },
 ]

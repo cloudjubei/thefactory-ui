@@ -1732,6 +1732,7 @@ export {
   isGroupTabKey,
   isShellTabKey,
   projectShowsShellTab,
+  projectTabBase,
   projectTabToGroupTab,
   shellTabForProject,
   splitGroupsAndProjects,
@@ -2058,24 +2059,9 @@ export type { ContextInfoStoryRef } from './utils/contextInfoTypes'
 export { fileLineParam, fileLocationPath, textLineRange } from './utils/fileLocation'
 export { FILE_LINE_PARAM } from './utils/fileLocationConstants'
 export type { TextLineRange } from './utils/fileLocationTypes'
-export { memberOptions, memberTabKey, projectTabBase } from './utils/memberTab'
+export { memberOptions } from './utils/memberTab'
 export { ALL_MEMBERS, MEMBER_SWITCH_ALL_LABEL } from './utils/memberTabConstants'
-export type { MemberOption, MemberTabKey, ProjectTabPlace } from './utils/memberTabTypes'
-export { useMemberProject } from './hooks/useMemberProject'
-export { groupFilesRows, groupGitRows, groupKnowledgeRows } from './utils/groupMemberTabs'
-export {
-  GROUP_FILES_ENTRIES_SHOWN,
-  GROUP_MEMBER_TAB_LINGER_MS,
-  GROUP_MEMBER_TAB_TEXT,
-} from './utils/groupMemberTabsConstants'
-export type {
-  GroupFilesRead,
-  GroupGitRead,
-  GroupKnowledgeRead,
-  GroupMemberTabRow,
-  GroupMemberTabTone,
-} from './utils/groupMemberTabsTypes'
-export { useGroupMemberTab, type UseGroupMemberTab } from './hooks/useGroupMemberTab'
+export type { MemberOption } from './utils/memberTabTypes'
 export {
   fileHitLines,
   filterSearchHits,
@@ -2944,6 +2930,27 @@ export type {
   ProviderSignInReport,
 } from './utils/providerConnectionFormTypes'
 export { useProviderOAuthFlow, type UseProviderOAuthFlow } from './hooks/useProviderOAuthFlow'
+export { useProviderSignIn, type UseProviderSignIn } from './hooks/useProviderSignIn'
+export {
+  awsIdentityOf,
+  clockOf,
+  hasSignInEnded,
+  needsProviderSignIn,
+  providerSignInConnectionOf,
+  providerSignInSpec,
+  providerSignInStartBody,
+  providerSignInView,
+  providerSignInWho,
+  providerSignInsShown,
+  withoutProviderSignIns,
+} from './utils/providerSignIn'
+export {
+  AWS_PROVIDER,
+  PROVIDER_SIGN_IN_COPY,
+  PROVIDER_SIGN_IN_TICK_MS,
+  PROVIDER_SIGN_INS,
+} from './utils/providerSignInConstants'
+export type * from './utils/providerSignInTypes'
 export { useTicketStatuses } from './hooks/useTicketStatuses'
 export { useJiraCloudIdLookup } from './hooks/useJiraCloudIdLookup'
 // What approving a sign-off would post to its tickets.
@@ -4665,30 +4672,46 @@ export {
   type RecordingSiteSignIn,
 } from './api/recordingSitesApi'
 export { RecordingSitesStore } from './hooks/recordingSitesStore'
-export { SIGN_IN_SESSION_ROUTES } from './api/signInSessionsApi'
+export { SIGN_IN_SESSION_ROUTES, sendSignInReturn } from './api/signInSessionsApi'
 export { SignInSessionsStore } from './hooks/signInSessionsStore'
+export { useSignInReturn } from './hooks/useSignInReturn'
 export {
   signInSessionsStoreFor,
   useSignInBrowser,
+  useSignInPageOpener,
   useSignInSession,
   type UseSignInBrowser,
   type UseSignInBrowserOptions,
   type UseSignInSession,
 } from './hooks/useSignInSession'
 export {
+  pastedAddressOf,
   signInBrowserApi,
   signInBrowserSessionOf,
   signInEndedNotice,
+  signInPageOf,
+  signInReturnCloses,
+  signInReturnOf,
   signInSessionChangeOf,
   signInSessionView,
+  signInTabFate,
 } from './utils/signInSession'
 export {
   SIGN_IN_BROWSER_CONTEXT,
+  SIGN_IN_PAGE_LINK,
+  SIGN_IN_RETURN_PATHS,
+  SIGN_IN_RETURN_TEXT,
   SIGN_IN_SESSIONS_EVENT,
   SIGN_IN_SESSION_TEXT,
   SIGN_IN_STREAM_SCOPE,
 } from './utils/signInSessionConstants'
 export type {
+  SignInFallbackView,
+  SignInPage,
+  SignInPageOpener,
+  SignInPageTab,
+  SignInReturnOutcome,
+  SignInReturnState,
   SignInSessionInputView,
   SignInSessionView,
   SignInSessionsApi,

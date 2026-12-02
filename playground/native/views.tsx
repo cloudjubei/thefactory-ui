@@ -100,6 +100,7 @@ import { REVIEW_MERGE_CHECKS_VIEWS } from './reviewMergeChecksViews'
 import { RECORDING_SITES_VIEWS } from './recordingSitesViews'
 import { SIGN_IN_SESSION_VIEWS } from './signInSessionViews'
 import { CLI_SIGN_IN_VIEWS } from './cliSignInViews'
+import { AWS_SIGN_IN_VIEWS } from './awsSignInViews'
 import { REVIEW_CLOSE_VIEWS } from './reviewCloseViews'
 import { REVIEW_RUN_ROUNDS_VIEWS } from './reviewRunRoundsViews'
 import { REVIEW_RUN_PAGE_VIEWS } from './reviewRunPageViews'
@@ -114,7 +115,7 @@ import { TRY_ON_PHONE_VIEWS } from './tryOnPhoneViews'
 import { VARIANT_VIEWS } from './variantViews'
 import { GROUP_PROCESS_LAUNCH_VIEWS } from './groupProcessLaunchViews'
 import { APP_NOTE_VIEWS } from './appNotesViews'
-import { GROUP_MEMBER_TAB_VIEWS } from './groupMemberTabsViews'
+import { GROUP_SEARCH_VIEWS } from './groupSearchViews'
 import { SCREENSHOT_ANNOTATION_VIEWS } from './screenshotAnnotationViews'
 import { REMOTE_BROWSER_VIEWS } from './remoteBrowserViews'
 import { ALREADY_HANDLED_VIEWS } from './alreadyHandledViews'
@@ -346,6 +347,7 @@ function SwitchTokenForm() {
 
 const OAUTH: ProviderOAuthActions = {
   setup: { github: true, jira: true },
+  reserve: () => noop,
   start: async () => ({
     signInId: 'sign-in-1',
     session: {
@@ -748,6 +750,7 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...RECORDING_SITES_VIEWS,
   ...SIGN_IN_SESSION_VIEWS,
   ...CLI_SIGN_IN_VIEWS,
+  ...AWS_SIGN_IN_VIEWS,
   ...IN_APP_SIGN_IN_VIEWS,
   ...REVIEW_RUN_ROUNDS_VIEWS,
   ...REVIEW_CLOSE_VIEWS,
@@ -767,7 +770,7 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...EVIDENCE_LINK_VIEWS,
   ...AGENT_PAUSE_VIEWS,
   ...APP_NOTE_VIEWS,
-  ...GROUP_MEMBER_TAB_VIEWS,
+  ...GROUP_SEARCH_VIEWS,
   ...SCREENSHOT_ANNOTATION_VIEWS,
   ...REMOTE_BROWSER_VIEWS,
   ...CHAT_MESSAGING_VIEWS,

@@ -102,6 +102,9 @@ import type {
   AttachChatCliRunnerData,
   AttachChatCliRunnerErrors,
   AttachChatCliRunnerResponses,
+  AttachProcessRunGroupStoryData,
+  AttachProcessRunGroupStoryErrors,
+  AttachProcessRunGroupStoryResponses,
   AttachRunWalkthroughFileData,
   AttachRunWalkthroughFileErrors,
   AttachRunWalkthroughFileResponses,
@@ -184,6 +187,9 @@ import type {
   CompactChatNowData,
   CompactChatNowErrors,
   CompactChatNowResponses,
+  ConfirmDeploymentStepData,
+  ConfirmDeploymentStepErrors,
+  ConfirmDeploymentStepResponses,
   ConfirmOverseerLocalOnlyData,
   ConfirmOverseerLocalOnlyResponses,
   ConsolidateChatData,
@@ -306,6 +312,12 @@ import type {
   DeleteDataSourceData,
   DeleteDataSourceErrors,
   DeleteDataSourceResponses,
+  DeleteDeploymentCheckoutData,
+  DeleteDeploymentCheckoutErrors,
+  DeleteDeploymentCheckoutResponses,
+  DeleteDeploymentData,
+  DeleteDeploymentErrors,
+  DeleteDeploymentResponses,
   DeleteDesignAppData,
   DeleteDesignAppErrors,
   DeleteDesignAppResponses,
@@ -438,6 +450,9 @@ import type {
   FinishGithubSignInData,
   FinishGithubSignInErrors,
   FinishGithubSignInResponses,
+  FinishLoopbackSignInData,
+  FinishLoopbackSignInErrors,
+  FinishLoopbackSignInResponses,
   FinishMcpServerSignInData,
   FinishMcpServerSignInErrors,
   FinishMcpServerSignInResponses,
@@ -542,6 +557,21 @@ import type {
   GetDbDockerDiskResponses,
   GetDbHealthData,
   GetDbHealthResponses,
+  GetDeploymentCheckoutData,
+  GetDeploymentCheckoutErrors,
+  GetDeploymentCheckoutResponses,
+  GetDeploymentData,
+  GetDeploymentErrors,
+  GetDeploymentGroupRunData,
+  GetDeploymentGroupRunErrors,
+  GetDeploymentGroupRunResponses,
+  GetDeploymentRecipeData,
+  GetDeploymentRecipeErrors,
+  GetDeploymentRecipeResponses,
+  GetDeploymentResponses,
+  GetDeploymentStepLogData,
+  GetDeploymentStepLogErrors,
+  GetDeploymentStepLogResponses,
   GetDesignPlaygroundData,
   GetDesignPlaygroundResponses,
   GetDesignProposalEntryContentData,
@@ -672,6 +702,9 @@ import type {
   GetProcessGroupRunDeliveryResponses,
   GetProcessGroupRunErrors,
   GetProcessGroupRunResponses,
+  GetProcessGroupRunTicketMoveData,
+  GetProcessGroupRunTicketMoveErrors,
+  GetProcessGroupRunTicketMoveResponses,
   GetProcessGroupRunTicketUpdateData,
   GetProcessGroupRunTicketUpdateErrors,
   GetProcessGroupRunTicketUpdateResponses,
@@ -711,6 +744,9 @@ import type {
   GetProcessRunTestSessionData,
   GetProcessRunTestSessionErrors,
   GetProcessRunTestSessionResponses,
+  GetProcessRunTicketMoveData,
+  GetProcessRunTicketMoveErrors,
+  GetProcessRunTicketMoveResponses,
   GetProcessRunTicketPostData,
   GetProcessRunTicketPostErrors,
   GetProcessRunTicketPostResponses,
@@ -868,6 +904,9 @@ import type {
   HandOverFeatureRequestData,
   HandOverFeatureRequestErrors,
   HandOverFeatureRequestResponses,
+  HandOverSignInReturnData,
+  HandOverSignInReturnErrors,
+  HandOverSignInReturnResponses,
   HealthData,
   HealthResponses,
   HealthStartupData,
@@ -954,6 +993,9 @@ import type {
   ListDataSourcesResponses,
   ListDecidedCliAgentActionsData,
   ListDecidedCliAgentActionsResponses,
+  ListDeploymentsData,
+  ListDeploymentsErrors,
+  ListDeploymentsResponses,
   ListDocumentsData,
   ListDocumentsErrors,
   ListDocumentsResponses,
@@ -980,6 +1022,9 @@ import type {
   ListGroupAgentTypesData,
   ListGroupAgentTypesErrors,
   ListGroupAgentTypesResponses,
+  ListGroupDeploymentsData,
+  ListGroupDeploymentsErrors,
+  ListGroupDeploymentsResponses,
   ListGroupFilesData,
   ListGroupFilesErrors,
   ListGroupFilesResponses,
@@ -1423,15 +1468,24 @@ import type {
   ResumeProcessRunData,
   ResumeProcessRunErrors,
   ResumeProcessRunResponses,
+  RetryDeploymentStepData,
+  RetryDeploymentStepErrors,
+  RetryDeploymentStepResponses,
   RetryProcessGroupPullRequestsData,
   RetryProcessGroupPullRequestsErrors,
   RetryProcessGroupPullRequestsResponses,
+  RetryProcessGroupRunTicketMoveData,
+  RetryProcessGroupRunTicketMoveErrors,
+  RetryProcessGroupRunTicketMoveResponses,
   RetryProcessRunAgentPauseData,
   RetryProcessRunAgentPauseErrors,
   RetryProcessRunAgentPauseResponses,
   RetryProcessRunIntegrationData,
   RetryProcessRunIntegrationErrors,
   RetryProcessRunIntegrationResponses,
+  RetryProcessRunTicketMoveData,
+  RetryProcessRunTicketMoveErrors,
+  RetryProcessRunTicketMoveResponses,
   RevealDatabaseCredentialsData,
   RevealDatabaseCredentialsErrors,
   RevealDatabaseCredentialsResponses,
@@ -1482,6 +1536,9 @@ import type {
   SaveChatFileToProjectData,
   SaveChatFileToProjectErrors,
   SaveChatFileToProjectResponses,
+  SaveDeploymentRecipeData,
+  SaveDeploymentRecipeErrors,
+  SaveDeploymentRecipeResponses,
   SaveGroupAgentTypeData,
   SaveGroupAgentTypeErrors,
   SaveGroupAgentTypeResponses,
@@ -1609,9 +1666,6 @@ import type {
   SetProcessRunSlotCapData,
   SetProcessRunSlotCapErrors,
   SetProcessRunSlotCapResponses,
-  AttachProcessRunGroupStoryData,
-  AttachProcessRunGroupStoryErrors,
-  AttachProcessRunGroupStoryResponses,
   SetProcessRunTurnLimitData,
   SetProcessRunTurnLimitErrors,
   SetProcessRunTurnLimitResponses,
@@ -1636,6 +1690,9 @@ import type {
   SetProjectSupervisorData,
   SetProjectSupervisorErrors,
   SetProjectSupervisorResponses,
+  SetSignInSessionReturnLinkData,
+  SetSignInSessionReturnLinkErrors,
+  SetSignInSessionReturnLinkResponses,
   SettleProcessRunAlreadyLandedData,
   SettleProcessRunAlreadyLandedErrors,
   SettleProcessRunAlreadyLandedResponses,
@@ -1645,6 +1702,9 @@ import type {
   SignOffProcessGroupRunData,
   SignOffProcessGroupRunErrors,
   SignOffProcessGroupRunResponses,
+  SkipDeploymentStepData,
+  SkipDeploymentStepErrors,
+  SkipDeploymentStepResponses,
   StartCliAuthLoginData,
   StartCliAuthLoginErrors,
   StartCliAuthLoginResponses,
@@ -1663,6 +1723,9 @@ import type {
   StartDbData,
   StartDbErrors,
   StartDbResponses,
+  StartDeploymentData,
+  StartDeploymentErrors,
+  StartDeploymentResponses,
   StartEfficiencyBackfillData,
   StartEfficiencyBackfillResponses,
   StartFeatureRequestAgainData,
@@ -1674,6 +1737,9 @@ import type {
   StartGitCredentialGithubSignInData,
   StartGitCredentialGithubSignInErrors,
   StartGitCredentialGithubSignInResponses,
+  StartGroupDeploymentData,
+  StartGroupDeploymentErrors,
+  StartGroupDeploymentResponses,
   StartGroupMcpServerSignInData,
   StartGroupMcpServerSignInErrors,
   StartGroupMcpServerSignInResponses,
@@ -1710,6 +1776,9 @@ import type {
   StopActivityData,
   StopActivityErrors,
   StopActivityResponses,
+  StopDeploymentData,
+  StopDeploymentErrors,
+  StopDeploymentResponses,
   StopProcessRunAgentPauseData,
   StopProcessRunAgentPauseErrors,
   StopProcessRunAgentPauseResponses,
@@ -1733,6 +1802,9 @@ import type {
   SuggestLaunchSetupData,
   SuggestLaunchSetupErrors,
   SuggestLaunchSetupResponses,
+  SwitchSignInSessionAlternativeData,
+  SwitchSignInSessionAlternativeErrors,
+  SwitchSignInSessionAlternativeResponses,
   TakeOverScriptHostData,
   TakeOverScriptHostErrors,
   TakeOverScriptHostResponses,
@@ -1896,6 +1968,23 @@ export const healthStartup = <ThrowOnError extends boolean = false>(
     responseType: 'json',
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/health/startup',
+    ...options,
+  })
+
+/**
+ * Where a provider whose sign-in only returns to the loopback sends the person’s browser back to (AWS: `http://127.0.0.1:<PORT>/oauth/callback`). Needs no bearer token and does what the provider sign-in callback does: keeps the connection and answers its fixed page.
+ */
+export const finishLoopbackSignIn = <ThrowOnError extends boolean = false>(
+  options: Options<FinishLoopbackSignInData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<
+    FinishLoopbackSignInResponses,
+    FinishLoopbackSignInErrors,
+    ThrowOnError
+  >({
+    responseType: 'text',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/oauth/callback',
     ...options,
   })
 
@@ -2466,7 +2555,7 @@ export const setGroupMcpServerClient = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * Open the server’s sign-in page inside the app, in the person’s sign-in profile on the machine this backend runs on, as a sign-in session: the answer is the session to show. The page comes back to this backend’s own callback, `http://localhost:<PORT>/api/v1/mcp-servers/oauth/callback`, or to the return address of the server’s hand-registered client, which the page watches for. A server with a hand-registered client signs in with it and registers none. The session finishes once the credential is kept there, and `mcpServers:updated` arrives with `action: "signed-in"`; it closes when the person declined or it failed. When the server turned the sign-in down (an unknown client or a wrong secret among others), `mcpServers:updated` arrives with `action: "sign-in-failed"` and the server’s row says why in `signInFailure`. Asking again while the server’s sign-in is open answers the open one. 422 when the server cannot start a sign-in, 502 when the page could not be opened.
+ * Start signing in to the server as a sign-in session: the answer is the session to show, a prompt whose `url` (the server’s sign-in page) the client opens in the person’s own default browser. The page comes back to this backend’s own callback, `http://localhost:<PORT>/api/v1/mcp-servers/oauth/callback`, or to the return address of the server’s hand-registered client; when the browser cannot reach that address, the person pastes the address they landed on (`answerSignInSession`) or a page served there hands it over (`handOverSignInReturn`). A server with a hand-registered client signs in with it and registers none. The session finishes once the credential is kept there, and `mcpServers:updated` arrives with `action: "signed-in"`; it closes when the person declined or it failed. When the server turned the sign-in down (an unknown client or a wrong secret among others), `mcpServers:updated` arrives with `action: "sign-in-failed"` and the server’s row says why in `signInFailure`. Asking again while the server’s sign-in is open answers the open one. 422 when the server cannot start a sign-in, 502 when the sign-in could not be opened.
  */
 export const startGroupMcpServerSignIn = <ThrowOnError extends boolean = false>(
   options: Options<StartGroupMcpServerSignInData, ThrowOnError>,
@@ -2642,7 +2731,7 @@ export const setProjectMcpServerClient = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * Open the server’s sign-in page inside the app, in the person’s sign-in profile on the machine this backend runs on, as a sign-in session: the answer is the session to show. The page comes back to this backend’s own callback, `http://localhost:<PORT>/api/v1/mcp-servers/oauth/callback`, or to the return address of the server’s hand-registered client, which the page watches for. A server with a hand-registered client signs in with it and registers none. The session finishes once the credential is kept there, and `mcpServers:updated` arrives with `action: "signed-in"`; it closes when the person declined or it failed. When the server turned the sign-in down (an unknown client or a wrong secret among others), `mcpServers:updated` arrives with `action: "sign-in-failed"` and the server’s row says why in `signInFailure`. Asking again while the server’s sign-in is open answers the open one. 422 when the server cannot start a sign-in, 502 when the page could not be opened.
+ * Start signing in to the server as a sign-in session: the answer is the session to show, a prompt whose `url` (the server’s sign-in page) the client opens in the person’s own default browser. The page comes back to this backend’s own callback, `http://localhost:<PORT>/api/v1/mcp-servers/oauth/callback`, or to the return address of the server’s hand-registered client; when the browser cannot reach that address, the person pastes the address they landed on (`answerSignInSession`) or a page served there hands it over (`handOverSignInReturn`). A server with a hand-registered client signs in with it and registers none. The session finishes once the credential is kept there, and `mcpServers:updated` arrives with `action: "signed-in"`; it closes when the person declined or it failed. When the server turned the sign-in down (an unknown client or a wrong secret among others), `mcpServers:updated` arrives with `action: "sign-in-failed"` and the server’s row says why in `signInFailure`. Asking again while the server’s sign-in is open answers the open one. 422 when the server cannot start a sign-in, 502 when the sign-in could not be opened.
  */
 export const startProjectMcpServerSignIn = <ThrowOnError extends boolean = false>(
   options: Options<StartProjectMcpServerSignInData, ThrowOnError>,
@@ -2676,7 +2765,7 @@ export const testProjectMcpServer = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * Where an authorization server sends the sign-in page back to, on the machine this backend runs on. Needs no bearer token, keeps the credential, and answers a fixed page the sign-in closes over.
+ * Where an authorization server sends the person’s browser back to, when it reaches this backend. Needs no bearer token, keeps the credential, and answers a fixed page: it sends the person back to the app’s registered return link once signed in, else tries to close its own tab.
  */
 export const finishMcpServerSignIn = <ThrowOnError extends boolean = false>(
   options: Options<FinishMcpServerSignInData, ThrowOnError>,
@@ -2752,6 +2841,40 @@ export const updateStory = <ThrowOnError extends boolean = false>(
     responseType: 'json',
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/projects/{projectId}/stories/{storyId}',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+/**
+ * The plan a planning run drafted for the story, with the story as it would be after it: each feature new, changed, dropped or unchanged, and the questions with their ready answers. Nothing on the story changes until the plan is approved at its gate.
+ */
+export const getStoryPlan = <ThrowOnError extends boolean = false>(
+  options: Options<GetStoryPlanData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<GetStoryPlanResponses, GetStoryPlanErrors, ThrowOnError>({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects/{projectId}/stories/{storyId}/plan',
+    ...options,
+  })
+
+/**
+ * Answer one of the plan’s questions, with one of its ready answers or the person’s own. The answer is applied with the plan when it is approved.
+ */
+export const answerStoryPlanQuestion = <ThrowOnError extends boolean = false>(
+  options: Options<AnswerStoryPlanQuestionData, ThrowOnError>,
+) =>
+  (options.client ?? client).put<
+    AnswerStoryPlanQuestionResponses,
+    AnswerStoryPlanQuestionErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects/{projectId}/stories/{storyId}/plan/questions/{questionId}',
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -3604,6 +3727,34 @@ export const postProcessRunTicketUpdate = <ThrowOnError extends boolean = false>
     ...options,
   })
 
+export const getProcessRunTicketMove = <ThrowOnError extends boolean = false>(
+  options: Options<GetProcessRunTicketMoveData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<
+    GetProcessRunTicketMoveResponses,
+    GetProcessRunTicketMoveErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-runs/{runId}/ticket-move',
+    ...options,
+  })
+
+export const retryProcessRunTicketMove = <ThrowOnError extends boolean = false>(
+  options: Options<RetryProcessRunTicketMoveData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    RetryProcessRunTicketMoveResponses,
+    RetryProcessRunTicketMoveErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-runs/{runId}/ticket-move/retry',
+    ...options,
+  })
+
 export const continueProcessRunWaitNow = <ThrowOnError extends boolean = false>(
   options: Options<ContinueProcessRunWaitNowData, ThrowOnError>,
 ) =>
@@ -3959,6 +4110,38 @@ export const resumeProcessGroupRun = <ThrowOnError extends boolean = false>(
     },
   })
 
+export const getProcessGroupPlan = <ThrowOnError extends boolean = false>(
+  options: Options<GetProcessGroupPlanData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<
+    GetProcessGroupPlanResponses,
+    GetProcessGroupPlanErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-group-runs/{groupRunId}/plan',
+    ...options,
+  })
+
+export const decideProcessGroupPlan = <ThrowOnError extends boolean = false>(
+  options: Options<DecideProcessGroupPlanData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    DecideProcessGroupPlanResponses,
+    DecideProcessGroupPlanErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-group-runs/{groupRunId}/plan',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
 export const getProcessGroupSignOff = <ThrowOnError extends boolean = false>(
   options: Options<GetProcessGroupSignOffData, ThrowOnError>,
 ) =>
@@ -4094,6 +4277,34 @@ export const postProcessGroupRunTicketUpdate = <ThrowOnError extends boolean = f
     responseType: 'json',
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/process-group-runs/{groupRunId}/ticket-update',
+    ...options,
+  })
+
+export const getProcessGroupRunTicketMove = <ThrowOnError extends boolean = false>(
+  options: Options<GetProcessGroupRunTicketMoveData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<
+    GetProcessGroupRunTicketMoveResponses,
+    GetProcessGroupRunTicketMoveErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-group-runs/{groupRunId}/ticket-move',
+    ...options,
+  })
+
+export const retryProcessGroupRunTicketMove = <ThrowOnError extends boolean = false>(
+  options: Options<RetryProcessGroupRunTicketMoveData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    RetryProcessGroupRunTicketMoveResponses,
+    RetryProcessGroupRunTicketMoveErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-group-runs/{groupRunId}/ticket-move/retry',
     ...options,
   })
 
@@ -5764,7 +5975,7 @@ export const readProviderOAuthSetup = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * Open the provider’s sign-in page inside the app, in the person’s sign-in profile on the machine this backend runs on, as a sign-in session: the answer is the `signInId` and the session to show. The page comes back to this backend’s own callback, `http://localhost:<PORT>/api/v1/provider-connections/oauth/callback`; the session finishes once the connection is kept there and closes when the person declined or it failed, and `providerConnections:signIn` says how it ended. Asking again while a sign-in to the same provider is open opens nothing more and answers the open one. `github`, `jira` and `slack`; Slack takes the person’s own app’s `clientId` and signs in with PKCE, no secret. 400 when it cannot start, 502 when the page could not be opened.
+ * Start signing in to a provider as a sign-in session: the answer is the `signInId` and the session to show, a prompt whose `url` (the provider’s sign-in page) the client opens in the person’s own default browser. The page comes back to this backend’s own callback, `http://localhost:<PORT>/api/v1/provider-connections/oauth/callback`, or to the address registered with the provider; the session finishes once the connection is kept there and closes when the person declined or it failed. When the browser cannot reach that address, the person pastes the address they landed on (`answerSignInSession`) or a page served there hands it over (`handOverSignInReturn`). and `providerConnections:signIn` says how it ended. Asking again while a sign-in to the same provider is open opens nothing more and answers the open one. `github`, `jira` and `slack`; Slack takes the person’s own app’s `clientId` and signs in with PKCE, no secret. 400 when it cannot start, 502 when the page could not be opened.
  */
 export const startProviderOAuth = <ThrowOnError extends boolean = false>(
   options: Options<StartProviderOAuthData, ThrowOnError>,
@@ -5785,7 +5996,7 @@ export const startProviderOAuth = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * Where a provider sends the sign-in page back to, on the machine this backend runs on. Needs no bearer token, keeps the connection, and answers a fixed page the sign-in closes over.
+ * Where a provider sends the person’s browser back to, when it reaches this backend. Needs no bearer token, keeps the connection, and answers a fixed page: it sends the person back to the app’s registered return link once signed in, else tries to close its own tab.
  */
 export const finishProviderOAuth = <ThrowOnError extends boolean = false>(
   options: Options<FinishProviderOAuthData, ThrowOnError>,
@@ -6114,7 +6325,7 @@ export const setAgentRunLlmConfig = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * Sign in to GitHub inside the app for a new git credential: the answer is the session to show. The credential is kept once the sign-in finishes (`gitCredentials:updated`), and the session ends. With the OAuth app’s secret it is GitHub’s own page, coming back to `http://localhost:<PORT>/api/v1/github/oauth/callback`; with the client id alone the device flow, GitHub’s device page beside the code to copy. Asking again while one is open answers the open one. 502 when GitHub or the page could not be reached, 503 when GitHub sign-in is not set up.
+ * Sign in to GitHub for a new git credential: the answer is the session to show, a prompt whose `url` the client opens in the person’s own default browser. The credential is kept once the sign-in finishes (`gitCredentials:updated`), and the session ends. With the OAuth app’s secret it is GitHub’s own page, coming back to `http://localhost:<PORT>/api/v1/github/oauth/callback` (or the address registered with the app), with ‘Use a code instead’ as its `alternative`, which switches to the device flow; with the client id alone the device flow, GitHub’s device page and the code to copy. Asking again while one is open answers the open one. 502 when GitHub could not be reached, 503 when GitHub sign-in is not set up.
  */
 export const startGitCredentialGithubSignIn = <ThrowOnError extends boolean = false>(
   options: Options<StartGitCredentialGithubSignInData, ThrowOnError>,
@@ -6135,7 +6346,7 @@ export const startGitCredentialGithubSignIn = <ThrowOnError extends boolean = fa
   })
 
 /**
- * Sign in to GitHub inside the app for the overseer’s own repo: the answer is the session to show. Once it finished, `GET /overseer/github/sign-ins/:sessionId` answers the `tokenId` for `createOverseerGithubRepo`, and a `default` git credential is kept. The same flows as a git credential’s sign-in. 502 when GitHub or the page could not be reached, 503 when GitHub sign-in is not set up.
+ * Sign in to GitHub for the overseer’s own repo: the answer is the session to show. Once it finished, `GET /overseer/github/sign-ins/:sessionId` answers the `tokenId` for `createOverseerGithubRepo`, and a `default` git credential is kept. The same flows as a git credential’s sign-in. 502 when GitHub could not be reached, 503 when GitHub sign-in is not set up.
  */
 export const startOverseerGithubSignIn = <ThrowOnError extends boolean = false>(
   options?: Options<StartOverseerGithubSignInData, ThrowOnError>,
@@ -6169,7 +6380,7 @@ export const readOverseerGithubSignIn = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * Where GitHub sends the sign-in page back to, on the machine this backend runs on. Needs no bearer token, keeps what the sign-in brought, and answers a fixed page the sign-in closes over.
+ * Where GitHub sends the person’s browser back to, when it reaches this backend. Needs no bearer token, keeps what the sign-in brought, and answers a fixed page: it sends the person back to the app’s registered return link once signed in, else tries to close its own tab.
  */
 export const finishGithubSignIn = <ThrowOnError extends boolean = false>(
   options: Options<FinishGithubSignInData, ThrowOnError>,
@@ -8287,6 +8498,32 @@ export const getToolCallSlipStats = <ThrowOnError extends boolean = false>(
   })
 
 /**
+ * Tools chat turns reached past the ones they were offered over the last `sinceDays` days (default 7), newest first: each tool a `findTools` lookup found (a nameless one when it found none) and each tool a `useTool` call ran.
+ */
+export const listToolMisses = <ThrowOnError extends boolean = false>(
+  options?: Options<ListToolMissesData, ThrowOnError>,
+) =>
+  (options?.client ?? client).get<ListToolMissesResponses, ListToolMissesErrors, ThrowOnError>({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/tool-misses',
+    ...options,
+  })
+
+/**
+ * The same misses counted overall and per tool: calls, lookups, the chats and chat kinds that missed it, when last, and whether it belongs among the tools offered up front.
+ */
+export const getToolMissStats = <ThrowOnError extends boolean = false>(
+  options?: Options<GetToolMissStatsData, ThrowOnError>,
+) =>
+  (options?.client ?? client).get<GetToolMissStatsResponses, GetToolMissStatsErrors, ThrowOnError>({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/tool-misses/stats',
+    ...options,
+  })
+
+/**
  * Agent runs that ended over the last `sinceDays` days (default 7): runs, turns, cost, read share and waste, the waste by kind, and runs by model and role, most waste first.
  */
 export const getEfficiencyStats = <ThrowOnError extends boolean = false>(
@@ -9742,7 +9979,7 @@ export const requestCliRunReview = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * Sign a CLI agent in inside the app, as a sign-in session: the answer is the session, whose prompt the app shows and whose page the person signs in on (`remoteBrowser:watch` under the sign-in scope), driven and closed through the `sign-in-sessions` routes. Once the login is saved `cli:auth-status-changed` tells it, the sign-in card named by `captureId` is answered, and the session ends (`signInSessions:changed`). Asking again while it is open opens nothing more and answers the open session. 409 when the card named does not ask for this sign-in, 502 when the sign-in could not be opened, 503 at once when Docker is not reachable (every CLI login runs in the sandbox container).
+ * Sign a CLI agent in, as a sign-in session: the answer is the session, whose prompt the app shows. Its `url` is the CLI’s sign-in page, which the client opens in the person’s own default browser; Claude Code then asks for the code its page shows, Codex shows its device code to type there, and a CLI whose page returns only to a callback on this machine asks for the address the browser landed on, which this backend opens on its own machine so the CLI’s listener gets it. Answered and closed through the `sign-in-sessions` routes. Once the login is saved `cli:auth-status-changed` tells it, the sign-in card named by `captureId` is answered, and the session ends (`signInSessions:changed`). Asking again while it is open opens nothing more and answers the open session. 409 when the card named does not ask for this sign-in, 502 when the sign-in could not be opened, 503 at once when Docker is not reachable (every CLI login runs in the sandbox container).
  */
 export const startCliAuthLogin = <ThrowOnError extends boolean = false>(
   options: Options<StartCliAuthLoginData, ThrowOnError>,
@@ -9937,6 +10174,290 @@ export const revealGroupNote = <ThrowOnError extends boolean = false>(
     responseType: 'json',
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/groups/{groupId}/notes/{noteId}/reveal',
+    ...options,
+  })
+
+/**
+ * The project’s deployment recipe, kept in its Overseer data; null when it has none yet.
+ */
+export const getDeploymentRecipe = <ThrowOnError extends boolean = false>(
+  options: Options<GetDeploymentRecipeData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<
+    GetDeploymentRecipeResponses,
+    GetDeploymentRecipeErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects/{projectId}/deployment-recipe',
+    ...options,
+  })
+
+/**
+ * Save the project’s deployment recipe: ordered steps of one shape (checkout, command, commit, push, wait-ci, merge). A recipe that cannot run — a missing field, a field its kind does not take, a push before a checkout, a command folder that is a project’s checkout — is refused with every problem.
+ */
+export const saveDeploymentRecipe = <ThrowOnError extends boolean = false>(
+  options: Options<SaveDeploymentRecipeData, ThrowOnError>,
+) =>
+  (options.client ?? client).put<
+    SaveDeploymentRecipeResponses,
+    SaveDeploymentRecipeErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects/{projectId}/deployment-recipe',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+/**
+ * The project’s deployment runs, newest first.
+ */
+export const listDeployments = <ThrowOnError extends boolean = false>(
+  options: Options<ListDeploymentsData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<ListDeploymentsResponses, ListDeploymentsErrors, ThrowOnError>({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects/{projectId}/deployments',
+    ...options,
+  })
+
+/**
+ * Start deploying the project with its recipe. `skipStepIds` may name only optional steps. The launch chip’s pick (`runner`, `cliTool`, `model`, `cliCredentialId`, `effort`) is kept on the run as `agent` and runs its fixer and conflict resolver; with none picked, the agent the person runs agents on. One deployment per project at a time: another while one runs → 409.
+ */
+export const startDeployment = <ThrowOnError extends boolean = false>(
+  options: Options<StartDeploymentData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<StartDeploymentResponses, StartDeploymentErrors, ThrowOnError>({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects/{projectId}/deployments',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+/**
+ * Delete an ended deployment run and its logs; one still going → 409.
+ */
+export const deleteDeployment = <ThrowOnError extends boolean = false>(
+  options: Options<DeleteDeploymentData, ThrowOnError>,
+) =>
+  (options.client ?? client).delete<
+    DeleteDeploymentResponses,
+    DeleteDeploymentErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/deployments/{runId}',
+    ...options,
+  })
+
+/**
+ * One deployment run: every step, its attempts, and what waits for confirmation.
+ */
+export const getDeployment = <ThrowOnError extends boolean = false>(
+  options: Options<GetDeploymentData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<GetDeploymentResponses, GetDeploymentErrors, ThrowOnError>({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/deployments/{runId}',
+    ...options,
+  })
+
+/**
+ * A step attempt’s output from byte `from` on (default 0); `attempt` defaults to the latest. Read on from `size`; WS `deployment:output` streams what follows.
+ */
+export const getDeploymentStepLog = <ThrowOnError extends boolean = false>(
+  options: Options<GetDeploymentStepLogData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<
+    GetDeploymentStepLogResponses,
+    GetDeploymentStepLogErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/deployments/{runId}/steps/{stepId}/log',
+    ...options,
+  })
+
+/**
+ * Confirm the promotion the run waits on — the step and the exact commit the person saw. Any other commit or step is refused (409); nothing is ever pushed without this.
+ */
+export const confirmDeploymentStep = <ThrowOnError extends boolean = false>(
+  options: Options<ConfirmDeploymentStepData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    ConfirmDeploymentStepResponses,
+    ConfirmDeploymentStepErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/deployments/{runId}/confirm',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+/**
+ * Run the step the deployment failed at again (a push someone overtook re-syncs from its checkout).
+ */
+export const retryDeploymentStep = <ThrowOnError extends boolean = false>(
+  options: Options<RetryDeploymentStepData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    RetryDeploymentStepResponses,
+    RetryDeploymentStepErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/deployments/{runId}/retry',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+/**
+ * Carry on past an optional step the deployment failed at; a required step is refused (400) — retry it or stop the deployment. The first call only asks: the run comes back still failed with `pendingSkip` (why it failed, what runs next); a second call for the same step carries on.
+ */
+export const skipDeploymentStep = <ThrowOnError extends boolean = false>(
+  options: Options<SkipDeploymentStepData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    SkipDeploymentStepResponses,
+    SkipDeploymentStepErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/deployments/{runId}/skip',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+/**
+ * Stop a deployment that is going on: its command or agent is stopped and the run ends.
+ */
+export const stopDeployment = <ThrowOnError extends boolean = false>(
+  options: Options<StopDeploymentData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<StopDeploymentResponses, StopDeploymentErrors, ThrowOnError>({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/deployments/{runId}/stop',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+/**
+ * The group’s deployments of several projects at once, newest first.
+ */
+export const listGroupDeployments = <ThrowOnError extends boolean = false>(
+  options: Options<ListGroupDeploymentsData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<
+    ListGroupDeploymentsResponses,
+    ListGroupDeploymentsErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/groups/{groupId}/deployments',
+    ...options,
+  })
+
+/**
+ * Deploy several of the group’s projects at once, each on its own run with its own recipe and the one agent picked. Every project is checked; the ones that pass start and each that cannot is named in `notStarted` (kept on the group run too). Refused only when none can start: 409 when each was already deploying, else 400.
+ */
+export const startGroupDeployment = <ThrowOnError extends boolean = false>(
+  options: Options<StartGroupDeploymentData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    StartGroupDeploymentResponses,
+    StartGroupDeploymentErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/groups/{groupId}/deployments',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+/**
+ * One group deployment and each of its project runs.
+ */
+export const getDeploymentGroupRun = <ThrowOnError extends boolean = false>(
+  options: Options<GetDeploymentGroupRunData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<
+    GetDeploymentGroupRunResponses,
+    GetDeploymentGroupRunErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/deployment-group-runs/{groupRunId}',
+    ...options,
+  })
+
+/**
+ * Remove the project’s deployment clone; the next checkout step makes it again. Refused while a deployment runs (409).
+ */
+export const deleteDeploymentCheckout = <ThrowOnError extends boolean = false>(
+  options: Options<DeleteDeploymentCheckoutData, ThrowOnError>,
+) =>
+  (options.client ?? client).delete<
+    DeleteDeploymentCheckoutResponses,
+    DeleteDeploymentCheckoutErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects/{projectId}/deployment-checkout',
+    ...options,
+  })
+
+/**
+ * Where the project’s deployment clone is, the commit it is at, and whether a deployment works in it now.
+ */
+export const getDeploymentCheckout = <ThrowOnError extends boolean = false>(
+  options: Options<GetDeploymentCheckoutData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<
+    GetDeploymentCheckoutResponses,
+    GetDeploymentCheckoutErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects/{projectId}/deployment-checkout',
     ...options,
   })
 
@@ -10740,7 +11261,7 @@ export const resizeSignInSession = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * Give a sign-in session the value its prompt asks for, such as a code the outside service showed. It goes to whatever opened the session and is kept nowhere. 404 for a session that is not open, 409 when it asks for nothing or does not take the value.
+ * Give a sign-in session the value its prompt asks for: a code the outside service showed, or the whole address the person’s browser landed on when it did not come back to Overseer by itself (only its code and state are used, and only for this sign-in). It goes to whatever opened the session and is kept nowhere. 404 for a session that is not open, 409 when it asks for nothing or does not take the value.
  */
 export const answerSignInSession = <ThrowOnError extends boolean = false>(
   options: Options<AnswerSignInSessionData, ThrowOnError>,
@@ -10753,6 +11274,63 @@ export const answerSignInSession = <ThrowOnError extends boolean = false>(
     responseType: 'json',
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/sign-in-sessions/{sessionId}/answer',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+/**
+ * Switch a sign-in session to the other way its prompt offers to finish (the prompt’s `alternative`, such as ‘Use a code instead’). The session then shows that way’s prompt, told on `signInSessions:changed`. 404 for a session that is not open, 409 when it offers no other way or the switch failed.
+ */
+export const switchSignInSessionAlternative = <ThrowOnError extends boolean = false>(
+  options: Options<SwitchSignInSessionAlternativeData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    SwitchSignInSessionAlternativeResponses,
+    SwitchSignInSessionAlternativeErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/sign-in-sessions/{sessionId}/alternative',
+    ...options,
+  })
+
+/**
+ * The app’s own address the sign-in’s return page sends the person back to once they signed in in their browser: `overseer://…` (desktop) or `thefactory-overseer://…` (phone). Kept in memory until the session ends; a page with none tries to close its own tab. 400 for any other scheme, 404 for a session that is not open.
+ */
+export const setSignInSessionReturnLink = <ThrowOnError extends boolean = false>(
+  options: Options<SetSignInSessionReturnLinkData, ThrowOnError>,
+) =>
+  (options.client ?? client).put<
+    SetSignInSessionReturnLinkResponses,
+    SetSignInSessionReturnLinkErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/sign-in-sessions/{sessionId}/return-link',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+/**
+ * A page served at an address registered with a provider for its sign-in to come back to (the web app, say) hands over the whole address it was opened on. The open sign-in with that address’s `state` runs its code on this backend’s own callback, and the answer says how it came back; the session finishes or closes as it would on a direct return. 404 when no open sign-in has that state.
+ */
+export const handOverSignInReturn = <ThrowOnError extends boolean = false>(
+  options: Options<HandOverSignInReturnData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    HandOverSignInReturnResponses,
+    HandOverSignInReturnErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/sign-in-returns',
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -11480,96 +12058,4 @@ export const getOverseerGitDiffSummary = <ThrowOnError extends boolean = false>(
       'Content-Type': 'application/json',
       ...options.headers,
     },
-  })
-
-/**
- * The plan a planning run drafted for the story, with the story as it would be after it: each feature new, changed, dropped or unchanged, and the questions with their ready answers. Nothing on the story changes until the plan is approved at its gate.
- */
-export const getStoryPlan = <ThrowOnError extends boolean = false>(
-  options: Options<GetStoryPlanData, ThrowOnError>,
-) =>
-  (options.client ?? client).get<GetStoryPlanResponses, GetStoryPlanErrors, ThrowOnError>({
-    responseType: 'json',
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/projects/{projectId}/stories/{storyId}/plan',
-    ...options,
-  })
-
-/**
- * Answer one of the plan’s questions, with one of its ready answers or the person’s own. The answer is applied with the plan when it is approved.
- */
-export const answerStoryPlanQuestion = <ThrowOnError extends boolean = false>(
-  options: Options<AnswerStoryPlanQuestionData, ThrowOnError>,
-) =>
-  (options.client ?? client).put<
-    AnswerStoryPlanQuestionResponses,
-    AnswerStoryPlanQuestionErrors,
-    ThrowOnError
-  >({
-    responseType: 'json',
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/projects/{projectId}/stories/{storyId}/plan/questions/{questionId}',
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      ...options.headers,
-    },
-  })
-
-export const getProcessGroupPlan = <ThrowOnError extends boolean = false>(
-  options: Options<GetProcessGroupPlanData, ThrowOnError>,
-) =>
-  (options.client ?? client).get<
-    GetProcessGroupPlanResponses,
-    GetProcessGroupPlanErrors,
-    ThrowOnError
-  >({
-    responseType: 'json',
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/process-group-runs/{groupRunId}/plan',
-    ...options,
-  })
-
-export const decideProcessGroupPlan = <ThrowOnError extends boolean = false>(
-  options: Options<DecideProcessGroupPlanData, ThrowOnError>,
-) =>
-  (options.client ?? client).post<
-    DecideProcessGroupPlanResponses,
-    DecideProcessGroupPlanErrors,
-    ThrowOnError
-  >({
-    responseType: 'json',
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/process-group-runs/{groupRunId}/plan',
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      ...options.headers,
-    },
-  })
-
-/**
- * Tools chat turns reached past the ones they were offered over the last `sinceDays` days (default 7), newest first: each tool a `findTools` lookup found (a nameless one when it found none) and each tool a `useTool` call ran.
- */
-export const listToolMisses = <ThrowOnError extends boolean = false>(
-  options?: Options<ListToolMissesData, ThrowOnError>,
-) =>
-  (options?.client ?? client).get<ListToolMissesResponses, ListToolMissesErrors, ThrowOnError>({
-    responseType: 'json',
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/tool-misses',
-    ...options,
-  })
-
-/**
- * The same misses counted overall and per tool: calls, lookups, the chats and chat kinds that missed it, when last, and whether it belongs among the tools offered up front.
- */
-export const getToolMissStats = <ThrowOnError extends boolean = false>(
-  options?: Options<GetToolMissStatsData, ThrowOnError>,
-) =>
-  (options?.client ?? client).get<GetToolMissStatsResponses, GetToolMissStatsErrors, ThrowOnError>({
-    responseType: 'json',
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/tool-misses/stats',
-    ...options,
   })

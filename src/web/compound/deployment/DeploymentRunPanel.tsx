@@ -16,7 +16,9 @@ import {
   DEPLOYMENT_STOPPED_NOTE,
   deploymentStepBody,
   foldDeploymentSteps,
+  needsProviderSignIn,
   useDeploymentOpenSteps,
+  useProviderSignIn,
   type DeploymentRunActions,
   type DeploymentRunView,
   type DeploymentStepBodyKind,
@@ -62,7 +64,8 @@ function Output({ text }: { text: string | undefined }) {
  * Stop; each step open on a press with its output streaming in; the step that
  * waits on the person open with its confirmation — the exact commit shown —
  * and a failed step with Retry, and Carry on where it is optional, which asks
- * once more before it goes on.
+ * once more before it goes on. A step that waits on a sign-in offers it in
+ * place, before Retry, until the person is signed in.
  */
 export default function DeploymentRunPanel({
   run,
@@ -73,6 +76,9 @@ export default function DeploymentRunPanel({
   const { open, toggle } = useDeploymentOpenSteps(run, actions.openStep)
   const [unfolded, setUnfolded] = useState(false)
   const acting = actions.acting(run.id)
+  const wanted = run.failure?.signIn
+  const signIn = useProviderSignIn(wanted?.provider ?? '')
+  const asksSignIn = !!signIn.spec && signIn.available && needsProviderSignIn(signIn.view)
 
   const stopButton = (label: string) =>
     run.canStop ? (
@@ -167,8 +173,18 @@ export default function DeploymentRunPanel({
           <div className={BAD}>
             <div className="text-[13px] font-semibold text-(--text-primary)">{failure.reason}</div>
             <div className="mt-1 flex flex-wrap items-center gap-2">
+              {asksSignIn && signIn.spec ? (
+                <Button
+                  variant="primary"
+                  size="sm"
+                  loading={signIn.starting}
+                  onClick={() => signIn.signIn(wanted?.region)}
+                >
+                  {signIn.spec.action}
+                </Button>
+              ) : null}
               <Button
-                variant="primary"
+                variant={asksSignIn ? 'secondary' : 'primary'}
                 size="sm"
                 disabled={acting}
                 onClick={() => void actions.retry(run.id, failure.stepId)}
@@ -187,6 +203,9 @@ export default function DeploymentRunPanel({
               ) : null}
               {stopButton(DEPLOYMENT_STOP_DEPLOYMENT)}
             </div>
+            {asksSignIn && signIn.error ? (
+              <div className="text-xs text-(--status-stuck-soft-fg)">{signIn.error}</div>
+            ) : null}
             <div className="text-[11px] text-(--text-muted)">{failure.hint}</div>
           </div>
         </div>

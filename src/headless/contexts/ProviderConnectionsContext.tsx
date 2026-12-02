@@ -184,6 +184,7 @@ export function ProviderConnectionsProvider({ children }: { children: ReactNode 
         }
       },
       show: signInSessionsStoreFor(ws).show,
+      reserve: signInSessionsStoreFor(ws).reserve,
       onReport: (listener) => ws.on<ProviderSignInReport>(PROVIDER_SIGN_IN_EVENT, listener),
       onEnded: signInSessionsStoreFor(ws).onEnded,
       onReconnect: (listener) => ws.onReconnect(listener),

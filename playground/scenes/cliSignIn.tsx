@@ -8,6 +8,7 @@ import type { Scene } from '../showcase/types'
 import { Dock } from './askRows'
 import { EndsLater } from './cliSignInEndsLater'
 import { cliSignInRoutes, type CliSignInEnding } from './cliSignInFixtures'
+import { SHOWCASE_SIGN_IN_OPENER } from './signInSessionFixtures'
 import { Acted, OnFixtures, type SceneStep } from './onFixtures'
 
 const never = () => new Promise<void>(() => {})
@@ -29,7 +30,7 @@ function Connected({
       <CliConfigsProvider>
         <EndsLater ending={steps.length ? ending : 'open'} request={request}>
           <Acted steps={steps}>{children}</Acted>
-          <SignInSessionHost />
+          <SignInSessionHost opener={SHOWCASE_SIGN_IN_OPENER} />
         </EndsLater>
       </CliConfigsProvider>
     </OnFixtures>

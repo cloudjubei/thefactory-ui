@@ -8,6 +8,7 @@ import {
   type GroupStatusView,
 } from '../../headless'
 import GroupMemberCard from './groupHome/GroupMemberCard'
+import GroupMemberCardPlaceholder from './groupHome/GroupMemberCardPlaceholder'
 import GroupMembersTable from './groupHome/GroupMembersTable'
 import GroupRunsList from './groupHome/GroupRunsList'
 import GroupStatusBadges from './groupHome/GroupStatusBadges'
@@ -41,6 +42,8 @@ export type GroupHomeProps = {
   layout?: GroupHomeLayout
   /** Why the status is not shown yet, or could not be read. */
   statusNote?: string
+  /** The status is still being read: each member shows as a placeholder card until it is. */
+  loading?: boolean
   /** A run listed on a member, or for the group, was selected: its id and its home project. */
   onSelectRun?: (runId: string, scope: WorkScope) => void
   /** A group run was selected. */
@@ -75,6 +78,7 @@ export default function GroupHome({
   view,
   layout = GROUP_HOME_DEFAULT_LAYOUT,
   statusNote,
+  loading = false,
   onSelectRun,
   onSelectGroupRun,
   footer,
@@ -118,7 +122,7 @@ export default function GroupHome({
 
   return (
     <div
-      className={`flex flex-col flex-1 overflow-y-auto bg-(--surface-default) text-(--text-primary) p-4 md:p-8 ${className}`}
+      className={`flex flex-col flex-1 h-full min-h-0 overflow-y-auto bg-(--surface-default) text-(--text-primary) p-4 md:p-8 ${className}`}
     >
       <div className="max-w-4xl mx-auto w-full">
         {typeTag ? <p className="text-xs uppercase tracking-wide opacity-60">{typeTag}</p> : null}
@@ -166,6 +170,17 @@ export default function GroupHome({
                 </h2>
                 {memberCards(section.members)}
               </section>
+            ))}
+          </div>
+        ) : loading ? (
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {projects.map((p) => (
+              <GroupMemberCardPlaceholder
+                key={p.id}
+                title={p.title}
+                icon={projectIcon(p)}
+                onSelect={() => onSelectProject(p)}
+              />
             ))}
           </div>
         ) : (

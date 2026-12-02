@@ -36,11 +36,14 @@ export const DEPLOYMENT_KIND_LABEL: Record<DeploymentStepKind, string> = {
   commit: 'Commit',
   push: 'Push',
   'wait-ci': 'Wait for checks',
+  'wait-deploy': 'Deploy on Amplify',
   merge: 'Merge',
 }
 
 export const DEPLOYMENT_TAG_AGENT = 'Agent'
 export const DEPLOYMENT_TAG_CHECKS = 'Checks'
+export const DEPLOYMENT_TAG_DEPLOY = 'Amplify'
+export const DEPLOYMENT_TAG_SLACK = 'Slack'
 export const DEPLOYMENT_TAG_CONFIRM = 'You confirm'
 export const DEPLOYMENT_TAG_OPTIONAL = 'Optional'
 
@@ -51,7 +54,8 @@ export const DEPLOYMENT_KIND_FIELDS: Record<DeploymentStepKind, readonly Deploym
     command: ['command', 'folder', 'timeoutMinutes'],
     commit: ['message'],
     push: ['branch'],
-    'wait-ci': ['branch', 'timeoutMinutes'],
+    'wait-ci': ['branch', 'timeoutMinutes', 'slackChannel'],
+    'wait-deploy': ['app', 'region', 'branch', 'timeoutMinutes', 'slackChannel'],
     merge: ['from', 'branch'],
   }
 
@@ -67,8 +71,33 @@ export const DEPLOYMENT_FIELD_COPY: Record<
   command: { label: 'Command', placeholder: 'npm run release:prepare', mono: true },
   folder: { label: 'Folder', placeholder: 'In the clone', mono: true },
   message: { label: 'Message', placeholder: 'Release v{file:VERSION}', mono: false },
-  timeoutMinutes: { label: 'Time limit (min)', placeholder: '60', mono: false },
+  timeoutMinutes: { label: 'Time limit (min)', placeholder: '', mono: false },
+  app: { label: 'Amplify app', placeholder: 'd1a2b3c4d5e6f7', mono: true },
+  region: { label: 'Region', placeholder: 'eu-west-2', mono: true },
+  slackChannel: { label: 'Slack channel', placeholder: '#deploys', mono: false },
 }
+
+/** The deploy service a new deploy step watches. */
+export const DEPLOYMENT_DEFAULT_DEPLOY_SERVICE = 'amplify'
+
+/** A deploy step's state while it waits, in place of the checks' words. */
+export const DEPLOYMENT_DEPLOYING = 'Deploying'
+
+export const DEPLOYMENT_JOB_STATUS: Record<string, string> = {
+  PENDING: 'Queued',
+  PROVISIONING: 'Starting',
+  RUNNING: 'Running',
+  CANCELLING: 'Cancelling',
+  SUCCEED: 'Deployed',
+  FAILED: 'Failed',
+  CANCELLED: 'Cancelled',
+}
+export const DEPLOYMENT_JOB_LINE = (jobId: string, status: string): string =>
+  `Amplify job ${jobId} · ${DEPLOYMENT_JOB_STATUS[status] ?? status}`
+export const DEPLOYMENT_JOB_WAITING = 'Waiting for the Amplify job'
+export const DEPLOYMENT_SLACK_LOOKING = (channel: string): string => `Looking in ${channel}`
+export const DEPLOYMENT_SLACK_NOT_FOUND = (channel: string): string => `No message in ${channel}`
+export const DEPLOYMENT_SLACK_NO_CONNECTION = 'No Slack connection'
 
 export const DEPLOYMENT_TITLE = 'Deployment'
 export const DEPLOYMENT_RECIPE_HEADING = 'Recipe'

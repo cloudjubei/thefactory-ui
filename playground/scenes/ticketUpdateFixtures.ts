@@ -69,6 +69,25 @@ export const TICKET_UPDATE_STATES = {
       permalink: 'https://example.slack.com/archives/C0SHOP/p1763630000000100',
     },
   }),
+  attached: held({
+    ...READY,
+    text: POST.replace(
+      'Loom: https://www.loom.com/share/5e1f0a',
+      '*Proof:*\nAttached `PROOF_ABC-123.md`: one person replayed before and after.',
+    ),
+    attachments: ['PROOF_ABC-123.md'],
+  }),
+  'not-filed': held({
+    ...READY,
+    text: POST.replace(
+      'Loom: https://www.loom.com/share/5e1f0a',
+      '*Proof:*\nAttached `PROOF_ABC-123.md` and `after.png`.',
+    ),
+    attachments: ['PROOF_ABC-123.md'],
+    problems: [
+      'The Slack Message names `after.png` to attach, but nothing filed for this ticket has that name.',
+    ],
+  }),
   posting: held(READY, { posting: true }),
   posted: held({
     ...READY,
@@ -112,6 +131,16 @@ export const TICKET_UPDATE_STATE_TEXT: Record<
   thread: {
     title: 'A watched thread',
     description: 'The group watches one thread: the update goes there as a reply.',
+  },
+  attached: {
+    title: 'With a file attached',
+    description:
+      'The post names `PROOF_ABC-123.md` in backticks and a file of that name was filed for the ticket: it goes out attached to the one message, and the confirm says so.',
+  },
+  'not-filed': {
+    title: 'A named file not filed',
+    description:
+      'The post names a file nothing filed has: the files it can attach are listed, the missing one is named, and nothing posts until the text or the filing is fixed.',
   },
   posting: {
     title: 'Posting',

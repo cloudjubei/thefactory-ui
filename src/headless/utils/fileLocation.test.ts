@@ -3,26 +3,16 @@ import { fileLineParam, fileLocationPath, textLineRange } from './fileLocation'
 
 describe('fileLocationPath', () => {
   it('opens the file, each path segment encoded', () => {
-    expect(fileLocationPath({ projectId: 'p 1' }, 'src/a b.ts')).toBe(
-      '/projects/p%201/files/src/a%20b.ts',
-    )
+    expect(fileLocationPath('p 1', 'src/a b.ts')).toBe('/projects/p%201/files/src/a%20b.ts')
   })
 
   it('names the line to open at', () => {
-    expect(fileLocationPath({ projectId: 'p1' }, 'a.ts', 12)).toBe(
-      '/projects/p1/files/a.ts?line=12',
-    )
+    expect(fileLocationPath('p1', 'a.ts', 12)).toBe('/projects/p1/files/a.ts?line=12')
   })
 
   it('names no line it cannot open at', () => {
-    expect(fileLocationPath({ projectId: 'p1' }, 'a.ts', 0)).toBe('/projects/p1/files/a.ts')
-    expect(fileLocationPath({ projectId: 'p1' }, 'a.ts', 2.5)).toBe('/projects/p1/files/a.ts')
-  })
-
-  it('opens a member’s file inside its group', () => {
-    expect(fileLocationPath({ projectId: 'api', groupId: 'shop' }, 'src/x.ts', 4)).toBe(
-      '/groups/shop/files/api/src/x.ts?line=4',
-    )
+    expect(fileLocationPath('p1', 'a.ts', 0)).toBe('/projects/p1/files/a.ts')
+    expect(fileLocationPath('p1', 'a.ts', 2.5)).toBe('/projects/p1/files/a.ts')
   })
 })
 

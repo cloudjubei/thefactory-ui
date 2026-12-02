@@ -1,11 +1,16 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { SignInSessionState } from 'thefactory-tools/types'
 import {
+  pastedAddressOf,
   signInBrowserApi,
   signInBrowserSessionOf,
   signInEndedNotice,
+  signInPageOf,
+  signInReturnCloses,
+  signInReturnOf,
   signInSessionChangeOf,
   signInSessionView,
+  signInTabFate,
 } from './signInSession'
 import {
   SIGN_IN_BROWSER_CONTEXT,
@@ -59,6 +64,18 @@ describe('signInSessionChangeOf', () => {
     ).toEqual({ kind: 'prompt' })
   })
 
+  it('reads the label of a prompt’s other way to finish, and drops one that is not a label', () => {
+    const told = { ...PROMPT, surface: { ...PROMPT.surface, alternative: 'Use a code instead' } }
+    expect(signInSessionChangeOf({ session: told })).toEqual(told)
+    for (const alternative of [4, '']) {
+      expect(
+        signInSessionChangeOf({
+          session: { ...PROMPT, surface: { ...PROMPT.surface, alternative } },
+        }),
+      ).toEqual(PROMPT)
+    }
+  })
+
   it('reads a prompt with nothing shown yet', () => {
     expect(signInSessionChangeOf({ session: { ...PROMPT, surface: { kind: 'prompt' } } })).toEqual({
       ...PROMPT,
@@ -108,6 +125,8 @@ function fakeApi(): SignInSessionsApi {
     input: vi.fn(async (id) => ({ sessionId: id, ok: true, url: 'u', title: 't' })),
     resize: vi.fn(async (id) => ({ sessionId: id, ok: true, url: 'u', title: 't' })),
     answer: vi.fn(async () => {}),
+    alternative: vi.fn(async () => {}),
+    returnLink: vi.fn(async () => {}),
   }
 }
 
@@ -242,15 +261,31 @@ describe('signInEndedNotice', () => {
   })
 })
 
+const OAUTH: SignInSessionState = {
+  ...PROMPT,
+  id: 's3',
+  surface: { kind: 'prompt', url: 'https://auth.example/authorize?state=x' },
+}
+
+const withAlternative = (session: SignInSessionState, alternative: string): SignInSessionState => ({
+  ...session,
+  surface: { ...session.surface, kind: 'prompt', alternative },
+})
+
+const snapshot = (shown: SignInSessionState | undefined) => ({
+  shown,
+  answering: false,
+  switching: false,
+  error: undefined,
+})
+
 describe('signInSessionView', () => {
   it('shows nothing while no session is shown', () => {
-    expect(
-      signInSessionView({ shown: undefined, answering: false, error: undefined }),
-    ).toBeUndefined()
+    expect(signInSessionView(snapshot(undefined))).toBeUndefined()
   })
 
-  it('shows a page’s session as a live page', () => {
-    expect(signInSessionView({ shown: PAGE, answering: false, error: undefined })).toEqual({
+  it('shows a recording site’s session as its live page', () => {
+    expect(signInSessionView(snapshot(PAGE))).toEqual({
       id: 's1',
       title: 'Sign in to Loom',
       hint: TEXT.closesItself,
@@ -258,49 +293,78 @@ describe('signInSessionView', () => {
     })
   })
 
-  it('shows a prompt’s message, its page beside it and its field, busy while an answer is on its way', () => {
-    expect(signInSessionView({ shown: PROMPT, answering: true, error: 'Wrong code.' })).toEqual({
+  it('shows a prompt’s message, its page to open again, and the code it asks for as its own step, busy while an answer is on its way', () => {
+    expect(
+      signInSessionView({ shown: PROMPT, answering: true, switching: false, error: 'Wrong code.' }),
+    ).toEqual({
       id: 's2',
       title: 'Sign in to Some Tool',
       hint: TEXT.closesItself,
       surface: 'prompt',
       message: 'Open the link, then paste the code.',
-      page: true,
-      address: 'https://auth.example/device',
+      url: 'https://auth.example/device',
       input: { label: 'Code', secret: true },
       answering: true,
+      switching: false,
       error: 'Wrong code.',
     })
   })
 
-  it('shows a prompt with nothing yet as waiting', () => {
-    expect(
-      signInSessionView({
-        shown: { ...PROMPT, surface: { kind: 'prompt' } },
-        answering: false,
-        error: undefined,
+  it('offers a field needed only when the browser does not come back as the way back, never as a step', () => {
+    const view = signInSessionView(
+      snapshot({
+        ...PROMPT,
+        surface: {
+          kind: 'prompt',
+          url: 'https://auth.example/authorize?state=x',
+          input: { label: 'Paste the address', fallback: true },
+        },
       }),
-    ).toEqual({
+    )
+    expect(view?.input).toBeUndefined()
+    expect(view?.fallback).toEqual({ kind: 'paste', input: { label: 'Paste the address' } })
+  })
+
+  it('shows a way-back field of a prompt with no page as its own step', () => {
+    const view = signInSessionView(
+      snapshot({
+        ...PROMPT,
+        surface: { kind: 'prompt', input: { label: 'Address', fallback: true } },
+      }),
+    )
+    expect(view?.input).toEqual({ label: 'Address' })
+    expect(view?.fallback).toBeUndefined()
+  })
+
+  it('shows the field of a prompt with no page as its own step', () => {
+    const view = signInSessionView(
+      snapshot({ ...PROMPT, surface: { kind: 'prompt', input: { label: 'Code' } } }),
+    )
+    expect(view?.input).toEqual({ label: 'Code' })
+    expect(view?.fallback).toBeUndefined()
+  })
+
+  it('shows a prompt with nothing yet as starting', () => {
+    expect(signInSessionView(snapshot({ ...PROMPT, surface: { kind: 'prompt' } }))).toEqual({
       id: 's2',
       title: 'Sign in to Some Tool',
       hint: TEXT.closesItself,
       surface: 'prompt',
       message: TEXT.starting,
       answering: false,
+      switching: false,
     })
   })
 
-  it('shows a page only for a web address', () => {
-    const shown: SignInSessionState = {
-      ...PROMPT,
-      surface: { kind: 'prompt', url: 'javascript:alert(1)' },
-    }
-    const view = signInSessionView({ shown, answering: false, error: undefined })
-    expect(view?.page).toBeUndefined()
-    expect(view?.address).toBeUndefined()
+  it('opens only a web address, and offers no way back for one it does not open', () => {
+    const view = signInSessionView(
+      snapshot({ ...PROMPT, surface: { kind: 'prompt', url: 'javascript:alert(1)' } }),
+    )
+    expect(view?.url).toBeUndefined()
+    expect(view?.fallback).toBeUndefined()
   })
 
-  it('shows a code to copy onto the page', () => {
+  it('shows a code to copy onto the page, and no way back for a page that finishes by itself', () => {
     const shown: SignInSessionState = {
       ...PROMPT,
       surface: {
@@ -310,16 +374,164 @@ describe('signInSessionView', () => {
         code: 'WDJB-MJHT',
       },
     }
-    expect(signInSessionView({ shown, answering: false, error: undefined })).toEqual({
+    expect(signInSessionView(snapshot(shown))).toEqual({
       id: 's2',
       title: 'Sign in to Some Tool',
       hint: TEXT.closesItself,
       surface: 'prompt',
       message: 'Enter this code there.',
-      page: true,
-      address: 'https://auth.example/device',
+      url: 'https://auth.example/device',
       code: 'WDJB-MJHT',
       answering: false,
+      switching: false,
     })
+  })
+
+  it('offers no way back for a page with nothing asked', () => {
+    expect(signInSessionView(snapshot(OAUTH))).toEqual({
+      id: 's3',
+      title: 'Sign in to Some Tool',
+      hint: TEXT.closesItself,
+      surface: 'prompt',
+      url: 'https://auth.example/authorize?state=x',
+      answering: false,
+      switching: false,
+    })
+  })
+
+  it('drops a message that only repeats the heading', () => {
+    const shown: SignInSessionState = {
+      ...OAUTH,
+      surface: {
+        kind: 'prompt',
+        message: ' Finish signing in in your browser. ',
+        url: 'https://auth.example/authorize?state=x',
+        input: { label: 'Paste the address your browser ended up on', fallback: true },
+      },
+    }
+    expect(signInSessionView(snapshot(shown))).toEqual({
+      id: 's3',
+      title: 'Sign in to Some Tool',
+      hint: TEXT.closesItself,
+      surface: 'prompt',
+      url: 'https://auth.example/authorize?state=x',
+      fallback: { kind: 'paste', input: { label: 'Paste the address your browser ended up on' } },
+      answering: false,
+      switching: false,
+    })
+    const noPage = signInSessionView(
+      snapshot({
+        ...OAUTH,
+        surface: { kind: 'prompt', message: 'Finish signing in in your browser' },
+      }),
+    )
+    expect(noPage?.message).toBe('Finish signing in in your browser')
+  })
+
+  it('offers the provider’s other way in place of the way-back field, busy while the switch is on its way', () => {
+    const view = signInSessionView({
+      ...snapshot(
+        withAlternative(
+          {
+            ...PROMPT,
+            surface: {
+              kind: 'prompt',
+              url: 'https://auth.example/authorize?state=x',
+              input: { label: 'Paste the address', fallback: true },
+            },
+          },
+          'Use a code instead',
+        ),
+      ),
+      switching: true,
+    })
+    expect(view?.fallback).toEqual({ kind: 'alternative', label: 'Use a code instead' })
+    expect(view?.input).toBeUndefined()
+    expect(view?.switching).toBe(true)
+    const required = signInSessionView(snapshot(withAlternative(PROMPT, 'Use a code instead')))
+    expect(required?.fallback).toEqual({ kind: 'alternative', label: 'Use a code instead' })
+    expect(required?.input).toEqual({ label: 'Code', secret: true })
+    const noPage = signInSessionView(
+      snapshot(
+        withAlternative(
+          { ...PROMPT, surface: { kind: 'prompt', input: { label: 'Code' } } },
+          'Other',
+        ),
+      ),
+    )
+    expect(noPage?.fallback).toEqual({ kind: 'alternative', label: 'Other' })
+    expect(noPage?.input).toEqual({ label: 'Code' })
+  })
+})
+
+describe('signInPageOf', () => {
+  it('is a prompt’s web page with its code, or nothing', () => {
+    expect(signInPageOf(OAUTH)).toEqual({ url: 'https://auth.example/authorize?state=x' })
+    expect(
+      signInPageOf({ ...OAUTH, surface: { kind: 'prompt', url: 'http://a.example', code: 'AB' } }),
+    ).toEqual({ url: 'http://a.example', code: 'AB' })
+    expect(signInPageOf(PAGE)).toBeUndefined()
+    expect(signInPageOf({ ...OAUTH, surface: { kind: 'prompt' } })).toBeUndefined()
+    expect(
+      signInPageOf({ ...OAUTH, surface: { kind: 'prompt', url: 'file:///x' } }),
+    ).toBeUndefined()
+  })
+})
+
+describe('signInTabFate', () => {
+  it('opens a page, waits on a prompt that has said nothing yet, and drops the rest', () => {
+    expect(signInTabFate(OAUTH)).toBe('open')
+    expect(signInTabFate({ ...OAUTH, surface: { kind: 'prompt' } })).toBe('wait')
+    expect(signInTabFate(PAGE)).toBe('drop')
+    expect(signInTabFate({ ...OAUTH, surface: { kind: 'prompt', message: 'Finishing…' } })).toBe(
+      'drop',
+    )
+    expect(signInTabFate({ ...OAUTH, surface: { kind: 'prompt', input: { label: 'Code' } } })).toBe(
+      'drop',
+    )
+    expect(signInTabFate({ ...OAUTH, surface: { kind: 'prompt', code: 'AB' } })).toBe('drop')
+    expect(signInTabFate({ ...OAUTH, surface: { kind: 'prompt', url: 'ftp://x' } })).toBe('drop')
+  })
+})
+
+describe('pastedAddressOf', () => {
+  it('is the web address pasted, trimmed', () => {
+    expect(pastedAddressOf('  http://localhost:7001/api/v1/cb?code=1&state=2\n')).toBe(
+      'http://localhost:7001/api/v1/cb?code=1&state=2',
+    )
+  })
+
+  it.each([
+    ['plain text', 'my password'],
+    ['nothing', ''],
+    ['another scheme', 'overseer://sign-in'],
+    ['two lines', 'https://a.example\nhttps://b.example'],
+    ['an unreadable address', 'https://'],
+  ])('is nothing for %s', (_what, pasted) => {
+    expect(pastedAddressOf(pasted)).toBeUndefined()
+  })
+})
+
+describe('signInReturnOf', () => {
+  it('answers how the sign-in went, and unsent when the backend was not reached', async () => {
+    const send = vi.fn(async () => 'signed-in' as const)
+    await expect(signInReturnOf(send, 'http://localhost:5173/cb')).resolves.toBe('signed-in')
+    expect(send).toHaveBeenCalledWith('http://localhost:5173/cb')
+    await expect(
+      signInReturnOf(async () => Promise.reject(new Error('down')), 'http://x'),
+    ).resolves.toBe('unsent')
+  })
+})
+
+describe('signInReturnCloses', () => {
+  it.each([
+    ['signed-in', true],
+    ['declined', true],
+    ['failed', true],
+    ['unmatched', false],
+    ['unsent', false],
+    ['sending', false],
+  ] as const)('closes the tab once %s: %s', (state, closes) => {
+    expect(signInReturnCloses(state)).toBe(closes)
   })
 })

@@ -6,6 +6,7 @@ import {
   GROUP_HOME_DEFAULT_LAYOUT,
   GROUP_HOME_LAYOUT_LABELS,
   GROUP_HOME_LAYOUTS,
+  GROUP_STATUS_COPY,
   PROCESS_RUN_WORDS,
   groupStatusView,
   type GroupConstellationLayout,
@@ -289,6 +290,22 @@ export const GROUP_HOME_SCENES: Scene[] = [
         title: 'Nothing going on',
         description: 'A quiet group says so, and every project sits in Quiet.',
         render: () => <Home routes={QUIET} />,
+      },
+      {
+        id: 'reading',
+        title: 'Status still reading',
+        description:
+          'The roll-up can take a while on a busy machine. Until it comes back every project already shows as its card, named and opening the project, with its status lines pulsing where they will appear.',
+        render: () => (
+          <GroupHome
+            title="Overseer"
+            typeTag="MAIN"
+            projects={PROJECTS}
+            statusNote={GROUP_STATUS_COPY.reading}
+            loading
+            onSelectProject={noop}
+          />
+        ),
       },
       {
         id: 'not-read',

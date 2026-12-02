@@ -8,6 +8,7 @@ import {
 } from '../../../headless'
 import { nativeRadii, nativeSpace } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
+import { IconAttach } from '../../icons'
 import Alert from '../../primitives/Alert'
 import { Button } from '../../primitives/Button'
 import { ConfirmDialog } from '../../primitives/Modal'
@@ -83,6 +84,39 @@ export default function TicketUpdateCard({
         {view.channelLink ? <OutLink link={view.channelLink} /> : null}
       </View>
       {view.text !== undefined ? <SignOffOutputText segments={view.segments} /> : null}
+      {view.attachments ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+          <Text style={{ fontSize: 12, color: theme.text.muted }}>{view.attachments.label}</Text>
+          {view.attachments.names.map((name) => (
+            <View
+              key={name}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 4,
+                paddingHorizontal: 6,
+                paddingVertical: 2,
+                borderRadius: nativeRadii[2],
+                borderWidth: 1,
+                borderColor: theme.border.subtle,
+                backgroundColor: theme.surface.raised,
+              }}
+            >
+              <IconAttach size={14} color={theme.text.muted} />
+              <Text
+                style={{
+                  flexShrink: 1,
+                  fontSize: 12,
+                  fontWeight: '500',
+                  color: theme.text.primary,
+                }}
+              >
+                {name}
+              </Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
       {view.phase === 'blocked' ? (
         <View style={{ gap: 2 }}>
           <Text style={{ fontSize: 12, fontWeight: '600', color: status.on_hold.softFg }}>

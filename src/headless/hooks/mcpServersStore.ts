@@ -67,13 +67,16 @@ export class McpServersStore {
   private _reads = 0
   private readonly _listeners = new Set<() => void>()
   private readonly _owner: McpServerOwner
-  private readonly _signIn: Pick<SignInSessionsStore, 'show' | 'onEnded'> | undefined
+  private readonly _signIn: Pick<SignInSessionsStore, 'show' | 'onEnded' | 'reserve'> | undefined
   /** Endings heard while a start is on its way: its session may be among them. */
   private _heard: SignInSessionState[] = []
   private _holders = 0
   private _disconnect: (() => void) | undefined = undefined
 
-  constructor(owner: McpServerOwner, signIn?: Pick<SignInSessionsStore, 'show' | 'onEnded'>) {
+  constructor(
+    owner: McpServerOwner,
+    signIn?: Pick<SignInSessionsStore, 'show' | 'onEnded' | 'reserve'>,
+  ) {
     this._owner = owner
     this._signIn = signIn
   }
@@ -304,6 +307,7 @@ export class McpServersStore {
       this._signIn?.show(now.session)
       return
     }
+    const release = this._signIn?.reserve()
     if (!this._starting()) this._heard = []
     this._set({
       signIns: { ...this._state.signIns, [serverId]: { step: 'starting' } },
@@ -313,6 +317,7 @@ export class McpServersStore {
     try {
       session = await startMcpServerSignIn(this._owner, serverId)
     } catch (err) {
+      release?.()
       this._set({
         signIns: without(this._state.signIns, serverId),
         error: extractErrorMessage(err, MCP_SERVER_SIGN_IN_FAILED),
@@ -322,8 +327,10 @@ export class McpServersStore {
     const endedFirst = this._heard.find((heard) => heard.id === session.id)
     this._set({ signIns: { ...this._state.signIns, [serverId]: { step: 'open', session } } })
     if (!this._starting()) this._heard = []
-    if (endedFirst) this._ended(endedFirst)
-    else this._signIn?.show(session)
+    if (endedFirst) {
+      release?.()
+      this._ended(endedFirst)
+    } else this._signIn?.show(session)
   }
 
   private _starting(): boolean {
