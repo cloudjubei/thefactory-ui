@@ -1,20 +1,7 @@
-import type { WorkScope } from 'thefactory-tools/types'
 import type { ReactNode } from 'react'
 import { Pressable, ScrollView, Text, View } from 'react-native'
-import {
-  GROUP_HOME_DEFAULT_LAYOUT,
-  GROUP_STATUS_COPY,
-  type GroupHomeLayout,
-  type GroupMemberView,
-  type GroupStatusView,
-} from '../../headless'
 import { nativeRadii, nativeSpace } from '../../tokens/native'
 import { useNativeTheme } from '../hooks/useNativeTheme'
-import GroupMemberCard from './groupHome/GroupMemberCard'
-import GroupMemberCardPlaceholder from './groupHome/GroupMemberCardPlaceholder'
-import GroupMemberRow from './groupHome/GroupMemberRow'
-import GroupRunsList from './groupHome/GroupRunsList'
-import GroupStatusBadges from './groupHome/GroupStatusBadges'
 
 export interface GroupHomeProjectCard {
   id: string
@@ -31,19 +18,7 @@ export interface GroupHomeProps {
   subtitle?: string
   projects: ReadonlyArray<GroupHomeProjectCard>
   onSelectProject: (project: GroupHomeProjectCard) => void
-  /** The group's status for this render. Left out, the projects are plain cards. */
-  view?: GroupStatusView
-  /** How the status arranges its members. */
-  layout?: GroupHomeLayout
-  /** Why the status is not shown yet, or could not be read. */
-  statusNote?: string
-  /** The status is still being read: each member shows as a placeholder card until it is. */
-  loading?: boolean
-  /** A run listed on a member, or for the group, was selected: its id and its home project. */
-  onSelectRun?: (runId: string, scope: WorkScope) => void
-  /** A group run was selected. */
-  onSelectGroupRun?: (groupRunId: string) => void
-  /** Slot rendered beneath the project list (e.g. the dependency map, a group-level chat preview). */
+  /** Content beneath the project list: the group's dependency map. */
   footer?: ReactNode
   emptyLabel?: string
   missingLabel?: string
@@ -54,18 +29,13 @@ export interface GroupHomeProps {
   className?: string
 }
 
+/** A project group's home. Native peer of web's `GroupHome`. */
 export default function GroupHome({
   title,
   typeTag,
   subtitle,
   projects,
   onSelectProject,
-  view,
-  layout = GROUP_HOME_DEFAULT_LAYOUT,
-  statusNote,
-  loading = false,
-  onSelectRun,
-  onSelectGroupRun,
   footer,
   emptyLabel = 'This group has no projects yet.',
   missingLabel = 'Group not found.',
@@ -95,31 +65,6 @@ export default function GroupHome({
 
   const subtitleText =
     subtitle ?? `${projects.length} ${projects.length === 1 ? 'project' : 'projects'}`
-
-  const projectOf = (projectId: string) => projects.find((p) => p.id === projectId)
-  const titleOf = (projectId: string) => projectOf(projectId)?.title ?? projectId
-  const select = (projectId: string) =>
-    onSelectProject(projectOf(projectId) ?? { id: projectId, title: projectId })
-  const iconOf = (projectId: string) =>
-    renderProjectIcon ? (
-      renderProjectIcon(projectOf(projectId)?.iconKey ?? 'folder')
-    ) : (
-      <Text style={{ fontSize: 18 }}>📁</Text>
-    )
-  const memberCards = (members: readonly GroupMemberView[]) => (
-    <View style={{ gap: nativeSpace[6] }}>
-      {members.map((member) => (
-        <GroupMemberCard
-          key={member.projectId}
-          title={titleOf(member.projectId)}
-          icon={iconOf(member.projectId)}
-          member={member}
-          onSelect={() => select(member.projectId)}
-          {...(onSelectRun ? { onSelectRun } : {})}
-        />
-      ))}
-    </View>
-  )
 
   return (
     <ScrollView
@@ -160,84 +105,11 @@ export default function GroupHome({
         >
           {subtitleText}
         </Text>
-        {statusNote ? (
-          <Text style={{ marginTop: nativeSpace[2], fontSize: 13, color: theme.text.muted }}>
-            {statusNote}
-          </Text>
-        ) : null}
-        {view ? (
-          <View
-            style={{
-              marginTop: nativeSpace[3],
-              flexDirection: 'row',
-              flexWrap: 'wrap',
-              gap: nativeSpace[2],
-            }}
-          >
-            {view.headline.length > 0 ? (
-              <GroupStatusBadges badges={view.headline} />
-            ) : (
-              <Text style={{ fontSize: 13, color: theme.text.muted }}>
-                {GROUP_STATUS_COPY.allQuiet}
-              </Text>
-            )}
-          </View>
-        ) : null}
       </View>
-
-      {view && (view.groupRuns.length > 0 || view.sharedRuns.length > 0) ? (
-        <GroupRunsList
-          runs={view.groupRuns}
-          shared={view.sharedRuns}
-          nameOf={titleOf}
-          {...(onSelectGroupRun ? { onSelect: onSelectGroupRun } : {})}
-          {...(onSelectRun ? { onSelectRun } : {})}
-        />
-      ) : null}
 
       {projects.length === 0 ? (
         <Text style={{ fontSize: 13, color: theme.text.muted }}>{emptyLabel}</Text>
-      ) : view && layout === 'table' ? (
-        <View>
-          {view.members.map((member) => (
-            <GroupMemberRow
-              key={member.projectId}
-              title={titleOf(member.projectId)}
-              icon={iconOf(member.projectId)}
-              member={member}
-              onSelect={() => select(member.projectId)}
-            />
-          ))}
-        </View>
-      ) : view && layout === 'cards' ? (
-        memberCards(view.members)
-      ) : view ? (
-        <View style={{ gap: nativeSpace[8] }}>
-          {view.sections.map((section) => (
-            <View key={section.id} style={{ gap: nativeSpace[3] }}>
-              <Text style={{ fontSize: 12, fontWeight: '600', color: theme.text.secondary }}>
-                {section.label}
-              </Text>
-              {memberCards(section.members)}
-            </View>
-          ))}
-        </View>
-      ) : loading ? (
-        <View style={{ gap: nativeSpace[6] }}>
-          {projects.map((p) => (
-            <GroupMemberCardPlaceholder
-              key={p.id}
-              title={p.title}
-              icon={iconOf(p.id)}
-              onSelect={() => onSelectProject(p)}
-            />
-          ))}
-        </View>
       ) : (
-        // Card grid spacing mirrors web's `gap-4` (16px between cards), with
-        // each card matching `p-4 gap-3 rounded-lg` exactly. Keep these in
-        // lockstep with `src/web/compound/GroupHome.tsx` so the same
-        // user-picked project icon sits in the same-sized card across clients.
         <View style={{ gap: nativeSpace[8] }}>
           {projects.map((p) => (
             <Pressable

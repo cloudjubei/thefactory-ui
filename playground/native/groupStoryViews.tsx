@@ -52,6 +52,7 @@ export const GROUP_STORY_VIEWS: NativeView[] = [
           story={PAGES[address.get('state') ?? ''] ?? TWO_IN_UI}
           onRun={noop}
           onOpenRun={noop}
+          onOpenLegRun={noop}
           onEdit={noop}
           onDelete={asyncNoop}
           onOpenPartStory={noop}

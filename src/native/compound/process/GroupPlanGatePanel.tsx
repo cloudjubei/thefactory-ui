@@ -20,6 +20,7 @@ export type GroupPlanGatePanelProps = {
   onDecide: (choice: StoryPlanDecision['choice'], note?: string) => void
   onAnswer?: (legId: string, questionId: string, answer: string) => void
   onOpenRun?: (row: GroupPlanLegRow) => void
+  onOpenGroupRun?: () => void
   initialLayout?: StoryPlanLayout
   error?: string | null
 }
@@ -32,15 +33,31 @@ export default function GroupPlanGatePanel({
   onDecide,
   onAnswer,
   onOpenRun,
+  onOpenGroupRun,
   initialLayout,
   error,
 }: GroupPlanGatePanelProps) {
   const { theme, status } = useNativeTheme()
   return (
     <View style={{ gap: 12 }} testID={`group-plan-gate-${phase}`}>
-      <Text style={{ fontSize: 13, fontWeight: '600', color: theme.text.primary }}>
-        {GROUP_PLAN_COPY.title}
-      </Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+        <Text style={{ flex: 1, fontSize: 13, fontWeight: '600', color: theme.text.primary }}>
+          {GROUP_PLAN_COPY.title}
+        </Text>
+        {onOpenGroupRun ? (
+          <Pressable accessibilityRole="button" onPress={onOpenGroupRun}>
+            <Text
+              style={{
+                fontSize: 11.5,
+                color: theme.text.secondary,
+                textDecorationLine: 'underline',
+              }}
+            >
+              {GROUP_PLAN_COPY.openGroupRun}
+            </Text>
+          </Pressable>
+        ) : null}
+      </View>
       <Text style={{ fontSize: 12.5, color: theme.text.primary }}>
         {GROUP_PLAN_PHASE_LINES[phase]}
       </Text>

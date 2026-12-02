@@ -91,3 +91,14 @@ export const GROUP_APPLY_FAILED = group([
   { ...appLeg, status: 'succeeded' },
   { ...apiLeg, status: 'parked', park: APPLY_FAILED, plan: API_PLAN },
 ])
+
+const APPROVAL_AT = Date.UTC(2026, 11, 2, 9, 41)
+
+/** Approved and released: the group's implementation runs, each story on its own run. */
+export const GROUP_RELEASED: GroupPlanView = {
+  ...group([
+    { ...appLeg, status: 'succeeded', implementationRunId: 'run-build-dark-mode-app' },
+    { ...apiLeg, status: 'succeeded', implementationRunId: 'run-build-dark-mode-api' },
+  ]),
+  approved: { at: APPROVAL_AT, decidedBy: 'person', decidedVia: 'web' },
+}

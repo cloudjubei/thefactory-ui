@@ -13,7 +13,8 @@ export const GROUP_PLAN_PHASE_LINES: Record<GroupPlanPhase, string> = {
 
 export const GROUP_PLAN_COPY = {
   title: 'The group’s plan',
-  openRun: 'Open the run',
+  openRun: 'Open the planning run',
+  openGroupRun: 'Open the group run',
   decideFailed: 'The decision did not go through. Try again.',
   readFailed: 'The group’s plan could not be read.',
 } as const

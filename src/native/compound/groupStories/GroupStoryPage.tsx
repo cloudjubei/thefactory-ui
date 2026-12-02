@@ -5,6 +5,7 @@ import {
   GROUP_STORY_ACTION_LABELS,
   GROUP_STORY_PAGE_LABELS,
   groupStoryLinksText,
+  groupPlanShows,
   groupStoryNeedTitles,
   groupStoryPartName,
   groupStoryPartPlace,
@@ -40,6 +41,7 @@ export type GroupStoryPageProps = {
   story: GroupStoryView
   onRun: () => void
   onOpenRun: (groupRunId: string) => void
+  onOpenLegRun: (runId: string, projectId: string) => void
   onEdit: () => void
   onDelete: () => Promise<void>
   onOpenPartStory: (projectId: string, storyId: string) => void
@@ -65,6 +67,7 @@ export default function GroupStoryPage({
   story,
   onRun,
   onOpenRun,
+  onOpenLegRun,
   onEdit,
   onDelete,
   onOpenPartStory,
@@ -82,7 +85,16 @@ export default function GroupStoryPage({
   const partsText = groupStoryPartsText(story)
   const linksText = groupStoryLinksText(story)
   const runButton = groupStoryRunButton(story)
-  const planningRunId = story.latestRun?.planning ? story.latestRun.groupRunId : undefined
+  const latest = story.latestRun
+  const planRunId =
+    latest &&
+    groupPlanShows({
+      held: Boolean(latest.planning),
+      planned: Boolean(latest.planned),
+      status: latest.status,
+    })
+      ? latest.groupRunId
+      : undefined
   const description = story.description ?? ''
   const doc = useMemo(() => markdownSections(description), [description])
   const sectionKeys = markdownSectionKeys(doc.sections)
@@ -176,21 +188,26 @@ export default function GroupStoryPage({
         ) : null}
       </View>
 
-      {planningRunId ? (
+      {planRunId ? (
         <View
-          style={{
-            margin: nativeSpace[3],
-            padding: nativeSpace[3],
-            borderRadius: nativeRadii[3],
-            borderWidth: 1,
-            backgroundColor: status.review.softBg,
-            borderColor: status.review.softBorder,
-          }}
+          style={
+            latest?.planning
+              ? {
+                  margin: nativeSpace[3],
+                  padding: nativeSpace[3],
+                  borderRadius: nativeRadii[3],
+                  borderWidth: 1,
+                  backgroundColor: status.review.softBg,
+                  borderColor: status.review.softBorder,
+                }
+              : { margin: nativeSpace[3] }
+          }
         >
           <GroupPlanGate
-            groupRunId={planningRunId}
+            groupRunId={planRunId}
             revision={story.updatedAt}
-            onOpenRun={() => onOpenRun(planningRunId)}
+            onOpenRun={onOpenLegRun}
+            onOpenGroupRun={() => onOpenRun(planRunId)}
           />
         </View>
       ) : null}

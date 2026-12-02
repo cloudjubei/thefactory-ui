@@ -446,12 +446,9 @@ describe('fakeBackendRoutes', () => {
     expect((body as { id: string }[]).map((run) => run.id)).toEqual(['run-story', 'run-feature'])
   })
 
-  it('answers a group’s roll-up and dependency map, and 404s another group’s', () => {
-    const status = get('/api/v1/projects-groups/overseer/status')
-    expect((status.body as { members: unknown[] }).members).toHaveLength(6)
+  it('answers a group’s dependency map, and 404s another group’s', () => {
     const map = get('/api/v1/projects-groups/overseer/constellation')
     expect((map.body as { projects: unknown[] }).projects).toHaveLength(6)
-    expect(get('/api/v1/projects-groups/nothing/status').status).toBe(404)
     expect(get('/api/v1/projects-groups/nothing/constellation').status).toBe(404)
   })
 
@@ -610,22 +607,16 @@ describe('fakeBackendRoutes', () => {
     expect(get('/api/v1/projects/wargames/stories')).toEqual({ status: 200, body: [] })
   })
 
-  it('reads a group’s members for its Files, Git, Knowledge and Search tabs', () => {
+  it('searches a group’s members', () => {
     type Members = { members: { projectId: string; result?: unknown; error?: string }[] }
-    for (const path of ['files', 'git/status', 'knowledge/overview']) {
-      const { status, body } = get(`/api/v1/groups/overseer/${path}`)
-      expect(status).toBe(200)
-      const { members } = body as Members
-      expect(members.map((m) => m.projectId)).toEqual(FAKE_GROUPS[0]?.projects)
-      expect(members.find((m) => m.projectId === 'thefactory-overseer-mobile')?.error).toBe(
-        'Project thefactory-overseer-mobile has no checkout here.',
-      )
-    }
     const found = post('/api/v1/groups/overseer/files/search', { query: 'routes' }).body as Members
+    expect(found.members.map((m) => m.projectId)).toEqual(FAKE_GROUPS[0]?.projects)
+    expect(found.members.find((m) => m.projectId === 'thefactory-overseer-mobile')?.error).toBe(
+      'Project thefactory-overseer-mobile has no checkout here.',
+    )
     expect(found.members.find((m) => m.projectId === 'thefactory-backend')?.result).toHaveLength(1)
     expect(found.members.find((m) => m.projectId === 'thefactory-tools')?.result).toEqual([])
     expect(post('/api/v1/groups/overseer/files/search', {}).status).toBe(400)
-    expect(get('/api/v1/groups/nope/git/status').status).toBe(404)
     expect(post('/api/v1/groups/nope/files/search', { query: 'x' }).status).toBe(404)
   })
 

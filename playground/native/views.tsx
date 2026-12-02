@@ -12,7 +12,6 @@ import {
   ticketPostView,
   signOffTemplateChoices,
   type GroupConstellationLayout,
-  type GroupHomeLayout,
   type GroupTicketsLayout,
   type ProcessProofChangeOffer,
   type ProofChangeKeptLook,
@@ -43,7 +42,6 @@ import { Button } from '../../src/native/primitives/Button'
 import Field from '../../src/native/primitives/Field'
 import { Input } from '../../src/native/primitives/Input'
 import { FAKE_GROUP_ID, MEMBERS } from '../../src/fakeBackend/fixtures/projects'
-import { FAKE_GROUP_STATUS_AT } from '../../src/fakeBackend/fixtures/projectsGroups'
 import {
   RECORDING_ROUTES,
   TRACE_TILE,
@@ -56,7 +54,6 @@ import {
 } from '../scenes/beforeAfterVideoFixtures'
 import { ticketsState } from '../scenes/groupTicketsFixtures'
 import { OnFixtures, type FixtureRoutes } from '../scenes/onFixtures'
-import { SHARED_RUN_STANDINGS, sharedRunGroupRoutes } from '../scenes/sharedRunFixtures'
 import {
   KEPT_LOOKS,
   VISIBLE_CHANGE_OFFER,
@@ -120,6 +117,7 @@ import { SCREENSHOT_ANNOTATION_VIEWS } from './screenshotAnnotationViews'
 import { REMOTE_BROWSER_VIEWS } from './remoteBrowserViews'
 import { ALREADY_HANDLED_VIEWS } from './alreadyHandledViews'
 import { GROUP_STORY_VIEWS } from './groupStoryViews'
+import { PLAN_APPROVED_VIEWS } from './planApprovedViews'
 import { CHAT_MESSAGING_VIEWS } from './chatMessagingViews'
 import { VIDEO_TIMELINE_VIEWS } from './videoTimelineViews'
 import { RUN_THROUGH_VIEWS } from './runThroughViews'
@@ -137,13 +135,24 @@ import { RUN_CHAT_QUIET_VIEWS } from './runChatQuietViews'
 import { SHARED_RUN_VIEWS } from './sharedRunViews'
 
 const noop = () => {}
-const AT = Date.parse(FAKE_GROUP_STATUS_AT)
 const PROJECTS = MEMBERS.map(({ id, title }) => ({ id, title }))
 
-/** `&review=running` or `&review=stopped`: the group with only the review that spans two repos. */
-function sharedRunRoutesAt(address: URLSearchParams): { routes?: FixtureRoutes } {
-  const standing = SHARED_RUN_STANDINGS.find((id) => id === address.get('review'))
-  return standing ? { routes: sharedRunGroupRoutes(standing) } : {}
+const GROUP_MAP_PATH = '/api/v1/projects-groups/{id}/constellation'
+
+/** `&map=reading` or `&map=unread`: the group's dependency map still reading, or not read. */
+function groupMapRoutesAt(address: URLSearchParams): { routes?: FixtureRoutes } {
+  const map = address.get('map')
+  if (map === 'reading') return { routes: { [GROUP_MAP_PATH]: () => new Promise(noop) } }
+  if (map === 'unread') {
+    return {
+      routes: {
+        [GROUP_MAP_PATH]: () => {
+          throw new Error('Not read.')
+        },
+      },
+    }
+  }
+  return {}
 }
 
 /** A native panel at its address: `?view=<id>`, on the same fixtures as the showcase. */
@@ -562,18 +571,14 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
     id: 'group-home',
     title: 'Group home',
     render: (address) => (
-      <OnFixtures {...sharedRunRoutesAt(address)}>
+      <OnFixtures {...groupMapRoutesAt(address)}>
         <GroupHomeConnected
           groupId={FAKE_GROUP_ID}
           title="Overseer"
           typeTag="MAIN"
-          projects={PROJECTS}
-          layout={(address.get('layout') ?? 'needs-you-first') as GroupHomeLayout}
+          projects={address.get('empty') === '1' ? [] : PROJECTS}
           constellationLayout={(address.get('deps') ?? 'layers') as GroupConstellationLayout}
-          now={AT}
           onSelectProject={noop}
-          onSelectRun={noop}
-          onSelectGroupRun={noop}
         />
       </OnFixtures>
     ),
@@ -762,6 +767,7 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...REVIEW_GAP_VIEWS,
   ...ALREADY_HANDLED_VIEWS,
   ...GROUP_STORY_VIEWS,
+  ...PLAN_APPROVED_VIEWS,
   ...RUN_THROUGH_VIEWS,
   ...TRY_IT_VIEWS,
   ...CHECK_RUN_VIEWS,

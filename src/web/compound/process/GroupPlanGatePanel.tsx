@@ -15,7 +15,10 @@ export type GroupPlanGatePanelProps = {
   decisions: StoryPlanDecision[]
   onDecide: (choice: StoryPlanDecision['choice'], note?: string) => void
   onAnswer?: (legId: string, questionId: string, answer: string) => void
+  /** Opens a story's own planning run. */
   onOpenRun?: (row: GroupPlanLegRow) => void
+  /** Opens the group run; no link when unset — the page already is the group run. */
+  onOpenGroupRun?: () => void
   initialLayout?: StoryPlanLayout
   error?: string | null
 }
@@ -23,8 +26,9 @@ export type GroupPlanGatePanelProps = {
 /**
  * A group's one plan gate: every story of the group, in every project, as its
  * plan would leave it — each with the same panel a single story's gate shows —
- * and one set of answers for the whole group. A story whose plan could not be
- * applied says so and opens its run, where it is answered.
+ * and one set of answers for the whole group. Each story opens its own
+ * planning run — where a plan that could not be applied is answered — and,
+ * off the group run, the gate opens the group run too.
  * Native peer: `native/compound/process/GroupPlanGatePanel`.
  */
 export default function GroupPlanGatePanel({
@@ -34,14 +38,26 @@ export default function GroupPlanGatePanel({
   onDecide,
   onAnswer,
   onOpenRun,
+  onOpenGroupRun,
   initialLayout,
   error,
 }: GroupPlanGatePanelProps) {
   return (
     <div className="flex min-w-0 flex-col gap-3" data-group-plan-gate={phase}>
-      <span className="text-[13px] font-semibold text-(--text-primary)">
-        {GROUP_PLAN_COPY.title}
-      </span>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-[13px] font-semibold text-(--text-primary)">
+          {GROUP_PLAN_COPY.title}
+        </span>
+        {onOpenGroupRun ? (
+          <button
+            type="button"
+            className="ml-auto text-[11.5px] underline text-(--text-secondary)"
+            onClick={onOpenGroupRun}
+          >
+            {GROUP_PLAN_COPY.openGroupRun}
+          </button>
+        ) : null}
+      </div>
       <span className="text-[12.5px] text-(--text-primary)">{GROUP_PLAN_PHASE_LINES[phase]}</span>
       {rows.map((row) => (
         <div

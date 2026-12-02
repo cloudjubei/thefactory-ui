@@ -135,6 +135,8 @@ export type GroupStoryScreenProps = {
   members: readonly GroupStoryMemberProject[]
   onOpenPartStory: (projectId: string, storyId: string) => void
   onOpenRun: (groupRunId: string) => void
+  /** Open one story's run in its project: a part's planning run, from the group's plan gate. */
+  onOpenLegRun: (runId: string, projectId: string) => void
   /** After it was deleted — back to the group's Stories. */
   onDeleted: () => void
   /** Back to the group's Stories from the header; no back button when unset. */
@@ -151,6 +153,7 @@ export function GroupStoryScreen({
   members,
   onOpenPartStory,
   onOpenRun,
+  onOpenLegRun,
   onDeleted,
   onBack,
   renderModelChip,
@@ -192,6 +195,7 @@ export function GroupStoryScreen({
         story={story}
         onRun={() => setRunning(true)}
         onOpenRun={onOpenRun}
+        onOpenLegRun={onOpenLegRun}
         onEdit={() => setEditing(true)}
         onDelete={async () => {
           await deleteStory(story.id)

@@ -17,10 +17,7 @@ import { FAKE_CLI_RUN } from '../../src/fakeBackend/fixtures/cliRuns'
 import { FAKE_LLM_CONFIGS } from '../../src/fakeBackend/fixtures/models'
 import { FAKE_PROCESSES, fakeProcessRunsMatching } from '../../src/fakeBackend/fixtures/processRuns'
 import { FAKE_GROUPS, FAKE_PROJECTS } from '../../src/fakeBackend/fixtures/projects'
-import {
-  FAKE_GROUP_CONSTELLATION,
-  FAKE_GROUP_STATUS,
-} from '../../src/fakeBackend/fixtures/projectsGroups'
+import { FAKE_GROUP_CONSTELLATION } from '../../src/fakeBackend/fixtures/projectsGroups'
 import { FAKE_STORIES_BY_PROJECT } from '../../src/fakeBackend/fixtures/stories'
 
 const noop = () => {}
@@ -45,7 +42,6 @@ const FIXTURE_ROUTES: FixtureRoutes = {
   '/health/startup': () => ({ serving: true, ready: true }),
   '/api/v1/projects': () => FAKE_PROJECTS,
   '/api/v1/projects-groups': () => FAKE_GROUPS,
-  '/api/v1/projects-groups/{id}/status': () => FAKE_GROUP_STATUS,
   '/api/v1/projects-groups/{id}/constellation': () => FAKE_GROUP_CONSTELLATION,
   '/api/v1/projects/{projectId}/stories': ({ projectId }) =>
     FAKE_STORIES_BY_PROJECT[projectId ?? ''] ?? [],

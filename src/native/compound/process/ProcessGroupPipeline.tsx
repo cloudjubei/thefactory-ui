@@ -5,6 +5,7 @@ import {
   type RunModelChipSlot,
   costChipLabel,
   formatProcessDuration,
+  groupPlanShows,
   isGroupPublishPark,
   isGroupSignOffPark,
   isProcessGroupOnBranch,
@@ -282,7 +283,11 @@ export default function ProcessGroupPipeline({
         </Text>
       ) : null}
 
-      {group.planHold ? (
+      {groupPlanShows({
+        held: Boolean(group.planHold),
+        planned: Boolean(group.plannedBy),
+        status: group.status,
+      }) ? (
         <View style={{ marginHorizontal: nativeSpace[3], marginTop: nativeSpace[3] }}>
           <GroupPlanGate
             groupRunId={group.id}

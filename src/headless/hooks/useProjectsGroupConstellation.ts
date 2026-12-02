@@ -1,12 +1,18 @@
 import { useCallback, useEffect, useState } from 'react'
 import { getProjectsGroupConstellation, useApi, useAuth } from '../api'
 import type { ProjectsGroupConstellation } from '../utils/groupConstellationViewTypes'
-import { isProjectsGroupStatusSignal } from './useProjectsGroupStatus'
 
 export type UseProjectsGroupConstellation = {
   isLoaded: boolean
   loadError: Error | null
   constellation: ProjectsGroupConstellation | undefined
+}
+
+/** Whether a signal names this group. Pure. */
+export function isProjectsGroupSignal(data: unknown, groupId: string): boolean {
+  return (
+    typeof data === 'object' && data !== null && (data as { groupId?: unknown }).groupId === groupId
+  )
 }
 
 /**
@@ -47,7 +53,7 @@ export function useProjectsGroupConstellation(groupId: string): UseProjectsGroup
   useEffect(() => {
     if (!token) return
     return ws.on('projects:updated', (data: unknown) => {
-      if (isProjectsGroupStatusSignal(data, groupId)) void refresh()
+      if (isProjectsGroupSignal(data, groupId)) void refresh()
     })
   }, [ws, token, groupId, refresh])
 
