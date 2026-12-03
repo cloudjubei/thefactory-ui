@@ -1,4 +1,5 @@
 import type { SignInSessionState } from 'thefactory-tools/types'
+import type { HandOverSignInReturnResponse } from '../api/generated'
 import type {
   RemoteBrowserActionResult,
   RemoteBrowserInput,
@@ -21,7 +22,7 @@ export interface SignInSessionsApi {
 }
 
 /** How a sign-in that came back to the app's own address went; `unmatched` when no open sign-in was waiting for it. */
-export type SignInReturnOutcome = 'signed-in' | 'declined' | 'failed' | 'unmatched'
+export type SignInReturnOutcome = HandOverSignInReturnResponse['outcome'] | 'unmatched'
 
 /** Where the app's own return page stands: handing the address over, how it went, or the backend not reached. */
 export type SignInReturnState = 'sending' | SignInReturnOutcome | 'unsent'

@@ -14,6 +14,8 @@ import {
   settleSignOffDrafts,
 } from './groupSignOff'
 import {
+  GROUP_SIGN_OFF_CHOICE_TEXT,
+  GROUP_SIGN_OFF_COMPLETE_TEXT,
   GROUP_SIGN_OFF_TEXT,
   SIGN_OFF_OUTPUT_MAX_CHARS,
   SIGN_OFF_OUTPUT_TEXT,
@@ -634,6 +636,114 @@ describe('groupSignOffScreen', () => {
       nameOf,
     )
     expect(screen.unsaved).toEqual(['PR Text'])
+  })
+})
+
+describe('groupSignOffScreen — Complete', () => {
+  const opened = (projectId: string) =>
+    repo(projectId, {
+      pullRequest: { state: 'opened', url: `https://github.com/a/${projectId}/pull/1` },
+    })
+  const ready = (complete: GroupSignOffData['complete'] = { pullRequests: 2 }) =>
+    data({ repos: [opened('be'), opened('web')], ...(complete ? { complete } : {}) })
+
+  it('leads with Complete, saying what it merges and where the ticket moves', () => {
+    const screen = groupSignOffScreen(
+      ready({ pullRequests: 2, ticketKey: 'ZNR-821', moveTo: 'In QA' }),
+      state(),
+      nameOf,
+    )
+    expect(screen.completes).toBe(true)
+    expect(screen.choices).toEqual([
+      {
+        choice: 'approve',
+        label: 'Complete',
+        detail: 'Merges 2 pull requests, then moves ZNR-821 to In QA',
+        primary: true,
+      },
+      {
+        choice: 'request-changes',
+        label: GROUP_SIGN_OFF_CHOICE_TEXT.requestChanges,
+        detail: GROUP_SIGN_OFF_CHOICE_TEXT.requestChangesDoes,
+      },
+      {
+        choice: 'reject',
+        label: GROUP_SIGN_OFF_CHOICE_TEXT.reject,
+        detail: GROUP_SIGN_OFF_CHOICE_TEXT.rejectDoes,
+      },
+    ])
+    expect(screen.plan).toBe('Merges 2 pull requests, then moves ZNR-821 to In QA')
+  })
+
+  it('says only the merges when the group names no status to move to', () => {
+    const screen = groupSignOffScreen(
+      ready({ pullRequests: 1, ticketKey: 'ZNR-821' }),
+      state(),
+      nameOf,
+    )
+    expect(screen.choices[0]?.detail).toBe('Merges 1 pull request')
+  })
+
+  it('keeps Approve exactly as it was without Complete', () => {
+    const without = groupSignOffScreen(ready(null as never), state(), nameOf)
+    const before = groupSignOffScreen(
+      data({ repos: [opened('be'), opened('web')] }),
+      state(),
+      nameOf,
+    )
+    expect(without).toEqual(before)
+    expect(before.completes).toBeUndefined()
+    expect(before.choices[0]).toMatchObject({ choice: 'approve', label: 'Approve' })
+  })
+
+  it('shows Completing… at once while the request is on its way', () => {
+    const screen = groupSignOffScreen(
+      ready({ pullRequests: 2, completing: true }),
+      state({ acting: 'complete' }),
+      nameOf,
+    )
+    expect(screen.phase).toBe('completing')
+    expect(screen.badge).toEqual({ label: GROUP_SIGN_OFF_COMPLETE_TEXT.badge, tone: 'working' })
+    expect(screen.line).toBe('Completing…')
+    expect(screen.choices).toEqual([])
+  })
+
+  it('names the repos being resolved before the merge', () => {
+    const screen = groupSignOffScreen(
+      data({
+        canDecide: false,
+        status: 'running',
+        repos: [opened('be'), opened('web')],
+        complete: { pullRequests: 2, completing: true, resolving: ['be', 'web'] },
+      }),
+      state(),
+      nameOf,
+    )
+    expect(screen.phase).toBe('completing')
+    expect(screen.line).toBe('Resolving conflicts in Backend and web, then merging…')
+  })
+
+  it('says it is merging once nothing is left to resolve', () => {
+    const screen = groupSignOffScreen(
+      data({
+        canDecide: false,
+        status: 'running',
+        repos: [opened('be'), opened('web')],
+        complete: { pullRequests: 2, ticketKey: 'ZNR-821', moveTo: 'In QA', completing: true },
+      }),
+      state(),
+      nameOf,
+    )
+    expect(screen.line).toBe('Merging 2 pull requests, then moving ZNR-821 to In QA…')
+  })
+
+  it('never says land, landed or landing', () => {
+    const words =
+      JSON.stringify(GROUP_SIGN_OFF_COMPLETE_TEXT) +
+      GROUP_SIGN_OFF_COMPLETE_TEXT.does(2, 'A-1', 'Done') +
+      GROUP_SIGN_OFF_COMPLETE_TEXT.resolving('be') +
+      GROUP_SIGN_OFF_COMPLETE_TEXT.merging(2, 'A-1', 'Done')
+    expect(words).not.toMatch(/\bland/i)
   })
 })
 

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import {
   TICKET_UPDATE_COPY,
   useTicketUpdate,
@@ -135,14 +135,28 @@ export function RunTicketUpdatePanel({
   return card ? <TicketUpdateCard view={card} onPost={post} /> : null
 }
 
-/** A group run's ticket update on its one sign-off; nothing while it is not offered. */
+/**
+ * A group run's ticket update on its one sign-off; nothing while it is not
+ * offered. `posted` shows under the card once the update was posted.
+ */
 export function GroupTicketUpdatePanel({
   groupRunId,
   revision,
+  posted,
 }: {
   groupRunId: string
   revision?: string | number
+  posted?: ReactNode
 }) {
   const { card, post } = useTicketUpdate({ kind: 'group', groupRunId }, revision)
-  return card ? <TicketUpdateCard view={card} onPost={post} /> : null
+  if (!card) return null
+  const update = <TicketUpdateCard view={card} onPost={post} />
+  return card.phase === 'posted' && posted ? (
+    <div className="flex min-w-0 flex-col gap-2">
+      {update}
+      {posted}
+    </div>
+  ) : (
+    update
+  )
 }

@@ -43,6 +43,7 @@ import {
 } from 'thefactory-ui/web'
 import type { StorySignoffExtraChip } from '../../src/web/compound/process/StorySignoffReview'
 import type { Scene, SceneState } from '../showcase/types'
+import { TicketFeedbackDemo } from './ticketFeedback'
 import { TicketUpdateDemo } from './ticketUpdate'
 
 const noop = () => {}
@@ -399,6 +400,7 @@ function signOffBoard({
       outputs={chipsOf(view, held)}
       outputActions={actions}
       onDecide={refused}
+      onComplete={refused}
       onRetry={refused}
       onDownload={noop}
       onOpenRun={noop}
@@ -537,6 +539,22 @@ const ATTACHMENTS: GroupSignOffData['attachments'] = [
     url: 'https://www.loom.com/share/8c1d2f',
   },
 ]
+
+const COMPLETE_OFFER = { pullRequests: 2, ticketKey: 'ENG-214', moveTo: 'In QA' }
+const COMPLETE_READY = data({
+  repos: [
+    { ...BE_OPENED, status: 'at-sign-off' },
+    { ...WEB_OPENED, status: 'at-sign-off' },
+  ],
+  complete: COMPLETE_OFFER,
+})
+const completing = (over: Partial<NonNullable<GroupSignOffData['complete']>> = {}) =>
+  data({
+    status: 'running',
+    canDecide: false,
+    repos: COMPLETE_READY.repos,
+    complete: { ...COMPLETE_OFFER, completing: true, ...over },
+  })
 
 const submitted = (over: Partial<GroupSignOffData> = {}) =>
   data({
@@ -939,6 +957,23 @@ export const GROUP_SIGN_OFF_SCENES: Scene[] = [
         render: () => page(signOffBoard({ ticketUpdate: <TicketUpdateDemo id="ready" /> })),
       },
       {
+        id: 'ticket-feedback',
+        title: 'Feedback under the posted ticket update',
+        description:
+          'Once the update is posted, Slack replies and pull request comments show right under it, each with Ask for changes.',
+        render: () =>
+          page(
+            signOffBoard({
+              ticketUpdate: (
+                <div className="flex min-w-0 flex-col gap-2">
+                  <TicketUpdateDemo id="posted" />
+                  <TicketFeedbackDemo id="mixed" />
+                </div>
+              ),
+            }),
+          ),
+      },
+      {
         id: 'ticket-update-missing-link',
         title: 'The ticket update held back by a missing link',
         description:
@@ -968,6 +1003,32 @@ export const GROUP_SIGN_OFF_SCENES: Scene[] = [
               actionError: 'This group run is not ready for its sign-off — waiting on acme-web.',
             }),
           ),
+      },
+      {
+        id: 'complete-ready',
+        title: 'Complete, with every pull request open',
+        description:
+          'Every repo’s pull request is open, so the decision leads with Complete: it resolves any conflicts, merges every pull request through GitHub, then moves the ticket to the group’s merged status. Request changes and Reject stay.',
+        render: () => page(signOffBoard({ view: COMPLETE_READY })),
+      },
+      {
+        id: 'completing-resolving',
+        title: 'Completing: resolving conflicts first',
+        description:
+          'A repo’s branch conflicts with its base: an agent resolves it on its branch and its checks run, then every pull request is merged.',
+        render: () =>
+          page(
+            signOffBoard({
+              view: completing({ resolving: ['acme-be'] }),
+            }),
+          ),
+      },
+      {
+        id: 'completing-merging',
+        title: 'Completing: merging',
+        description:
+          'Every repo is back at its sign-off, so the pull requests are being merged; the ticket moves once they all are.',
+        render: () => page(signOffBoard({ view: completing() })),
       },
       {
         id: 'building',

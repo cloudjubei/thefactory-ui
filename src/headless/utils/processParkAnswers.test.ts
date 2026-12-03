@@ -302,6 +302,17 @@ describe('parkOwnAnswerChoice', () => {
     expect(parkOwnAnswerChoice(turnLimit)).toBe('retry')
   })
 
+  it('sends words with the answer the person picked, an accept included (SHORTBACKS 5)', () => {
+    const offered = [choice('retry'), choice('continue'), choice('abandon')]
+    expect(parkOwnAnswerChoice(offered, 'continue')).toBe('continue')
+  })
+
+  it('never sends words with an ending the person picked, or a choice not offered', () => {
+    const offered = [choice('retry'), choice('continue'), choice('abandon')]
+    expect(parkOwnAnswerChoice(offered, 'abandon')).toBe('retry')
+    expect(parkOwnAnswerChoice(offered, 'approve')).toBe('retry')
+  })
+
   it('offers none where no choice takes words', () => {
     expect(parkOwnAnswerChoice([choice('continue'), choice('abandon')])).toBeUndefined()
   })
@@ -343,5 +354,29 @@ describe('processParkAnswersView at a break already at the base', () => {
     expect(view.minor.map((a) => [a.choice, a.label, !!a.confirm])).toEqual([
       ['abandon', 'Stop', true],
     ])
+  })
+})
+
+describe('processParkAnswersView — the manager’s accept beside the plain one (SHORTBACKS 5)', () => {
+  const offered: ProcessParkChoice[] = [
+    { choice: 'retry', label: 'Try again', detail: 'Run it again.' },
+    { choice: 'continue', label: 'Accept and carry on', detail: 'Move on.' },
+  ]
+
+  it('keeps the plain accept when the manager answered it in its own words', () => {
+    const view = processParkAnswersView(offered, {
+      answers: [{ choice: 'continue', label: 'Continue after the Loom and stills are filed' }],
+      recommendedChoice: 'continue',
+    })
+    expect(view.lead?.label).toBe('Continue after the Loom and stills are filed')
+    expect(view.others.map((a) => a.label)).toContain('Accept and carry on')
+  })
+
+  it('shows one accept when the manager used the plain words', () => {
+    const view = processParkAnswersView(offered, {
+      answers: [{ choice: 'continue', label: 'Accept and carry on' }],
+    })
+    const labels = [view.lead, ...view.others, ...view.minor].map((a) => a?.label)
+    expect(labels.filter((l) => l === 'Accept and carry on')).toHaveLength(1)
   })
 })

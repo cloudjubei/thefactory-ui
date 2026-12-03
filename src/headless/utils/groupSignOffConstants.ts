@@ -125,6 +125,22 @@ export const GROUP_SIGN_OFF_CHOICE_TEXT = {
   rejectConfirmLabel: 'Reject all of it',
 } as const
 
+export const GROUP_SIGN_OFF_COMPLETE_TEXT = {
+  label: 'Complete',
+  does: (pullRequests: number, ticketKey?: string, moveTo?: string) =>
+    ticketKey && moveTo
+      ? `Merges ${plural(pullRequests, 'pull request')}, then moves ${ticketKey} to ${moveTo}`
+      : `Merges ${plural(pullRequests, 'pull request')}`,
+  badge: 'Completing',
+  starting: 'Completing…',
+  resolving: (repos: string) => `Resolving conflicts in ${repos}, then merging…`,
+  merging: (pullRequests: number, ticketKey?: string, moveTo?: string) =>
+    ticketKey && moveTo
+      ? `Merging ${plural(pullRequests, 'pull request')}, then moving ${ticketKey} to ${moveTo}…`
+      : `Merging ${plural(pullRequests, 'pull request')}…`,
+  failed: 'Complete did not go through.',
+} as const
+
 export const GROUP_SIGN_OFF_PR_BADGE = {
   waiting: { label: 'Not finished', tone: 'queued' },
   unread: { label: 'Could not read', tone: 'stuck' },

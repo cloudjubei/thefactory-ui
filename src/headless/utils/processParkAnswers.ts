@@ -22,7 +22,8 @@ import type { ProcessRetryPick } from './processTurnLimitViewTypes'
  * A stop's answers for the "Needs you" card. The manager's answers come first,
  * in its order, each with the words it sends; every choice the stop offers that
  * the manager did not answer with — a way on told apart by its id — follows as
- * plain, carrying on unchecked last of them, so no choice is ever lost,
+ * plain, carrying on unchecked last of them, so no choice is ever lost — and
+ * the plain accept stays beside a manager's accept in its own words,
  * and with no manager answers the card offers the plain choices. The one in
  * front is the one the person picked (`selectedKey`), else the manager's pick
  * (the first answer on its `recommendedChoice`), else the stop's primary choice,
@@ -43,7 +44,12 @@ export function processParkAnswersView(
     return offer ? [answerView(offer, `${answer.choice}:${i}`, i === pickIndex, answer)] : []
   })
   const answered = new Set(written.map(writtenKey))
-  const unanswered = choices.filter((c) => !answered.has(choiceKey(c)))
+  const reworded = written.some(
+    (a) => a.choice === 'continue' && a.label !== undefined && a.label !== acceptOf(choices)?.label,
+  )
+  const unanswered = choices.filter(
+    (c) => !answered.has(choiceKey(c)) || (c.choice === 'continue' && reworded),
+  )
   const plain = [
     ...unanswered.filter((c) => c.choice !== 'continue'),
     ...unanswered.filter((c) => c.choice === 'continue'),
@@ -68,10 +74,18 @@ export function parkAnswerIsMinor(offer: Pick<ProcessParkChoice, 'choice'>): boo
   return PARK_MINOR_CHOICES.has(offer.choice)
 }
 
-/** The choice an answer in the person's own words goes with at a stop — none when the stop takes no words. Pure. */
+/**
+ * The choice an answer in the person's own words goes with at a stop: the one
+ * they picked (`picked`), when the stop offers it and it is no ending; else the
+ * first the stop offers that takes words — none when none does. Pure.
+ */
 export function parkOwnAnswerChoice(
   choices: readonly Pick<ProcessParkChoice, 'choice'>[],
+  picked?: ProcessParkChoice['choice'],
 ): ProcessParkChoice['choice'] | undefined {
+  if (picked && !PARK_MINOR_CHOICES.has(picked) && choices.some((c) => c.choice === picked)) {
+    return picked
+  }
   return PARK_OWN_ANSWER_CHOICES.find((c) => choices.some((offer) => offer.choice === c))
 }
 
@@ -92,6 +106,10 @@ function writtenKey(answer: ProcessManagerAnswer): string {
     answer.recovery,
     answer.choice === 'retry' && answer.turnLimit !== undefined,
   )
+}
+
+function acceptOf(choices: readonly ProcessParkChoice[]): ProcessParkChoice | undefined {
+  return choices.find((c) => c.choice === 'continue')
 }
 
 function choiceKey(offer: ProcessParkChoice): string {

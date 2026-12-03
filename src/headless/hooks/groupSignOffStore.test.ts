@@ -10,6 +10,7 @@ const api = vi.hoisted(() => ({
   readSignOffOutput: vi.fn(),
   saveSignOffOutput: vi.fn(),
   readSignOffAttachment: vi.fn(),
+  completeGroupSignOff: vi.fn(),
 }))
 
 vi.mock('../api/groupSignOffApi', () => api)
@@ -445,6 +446,70 @@ describe('the decision', () => {
     api.readGroupSignOff.mockResolvedValueOnce(view('a'))
     expect(await s.bringInPushed()).toBe(false)
     expect(s.getState().actionError).toBe('No push was refused.')
+  })
+})
+
+describe('Complete', () => {
+  const offered = { pullRequests: 2, ticketKey: 'ZNR-821', moveTo: 'In QA' }
+  const ready = async () => {
+    api.readGroupSignOff.mockResolvedValueOnce(view('a', { complete: offered }))
+    const s = store()
+    await s.refresh()
+    return s
+  }
+
+  it('shows it completing at once, before the answer, and sends who took it', async () => {
+    const s = await ready()
+    const completing = deferred<unknown>()
+    api.completeGroupSignOff.mockReturnValueOnce(completing.promise)
+    api.readGroupSignOff.mockResolvedValueOnce(
+      view('a', {
+        canDecide: false,
+        complete: { ...offered, completing: true, resolving: ['be'] },
+      }),
+    )
+    const sent = s.complete()
+    expect(s.getState().acting).toBe('complete')
+    expect(s.getState().data).toMatchObject({
+      canDecide: false,
+      complete: { ...offered, completing: true },
+    })
+    completing.resolve({ id: 'g1' })
+    expect(await sent).toBe(true)
+    expect(api.completeGroupSignOff).toHaveBeenCalledWith('g1', { decidedVia: 'web' })
+    expect(s.getState().data?.complete?.resolving).toEqual(['be'])
+    expect(s.getState().acting).toBeUndefined()
+  })
+
+  it('rolls back and says why when it is refused', async () => {
+    const s = await ready()
+    api.completeGroupSignOff.mockRejectedValueOnce(refused(400, 'web has no open pull request.'))
+    api.readGroupSignOff.mockResolvedValueOnce(view('a', { complete: offered }))
+    expect(await s.complete()).toBe(false)
+    expect(s.getState().actionError).toBe('web has no open pull request.')
+    expect(s.getState().data).toMatchObject({ canDecide: true, complete: offered })
+    expect(s.getState().data?.complete?.completing).toBeUndefined()
+  })
+
+  it('sends it once, however often it is pressed', async () => {
+    const s = await ready()
+    const completing = deferred<unknown>()
+    api.completeGroupSignOff.mockReturnValueOnce(completing.promise)
+    api.readGroupSignOff.mockResolvedValue(
+      view('a', { complete: { ...offered, completing: true } }),
+    )
+    const sent = s.complete()
+    expect(await s.complete()).toBe(false)
+    completing.resolve({ id: 'g1' })
+    await sent
+    expect(await s.complete()).toBe(false)
+    expect(api.completeGroupSignOff).toHaveBeenCalledTimes(1)
+  })
+
+  it('sends nothing when the sign-off does not offer it', async () => {
+    const s = await opened()
+    expect(await s.complete()).toBe(false)
+    expect(api.completeGroupSignOff).not.toHaveBeenCalled()
   })
 })
 

@@ -107,7 +107,12 @@ export function fakeCliSignIn({
   }
 }
 
-/** The session a fake GitHub sign-in answers with, for a git credential or the overseer. No browser runs behind it, so it never ends. */
+/**
+ * The session a fake GitHub sign-in answers with, for a git credential or the
+ * overseer, as the backend's own prompt reads: the authorize page to open in the
+ * person's own browser, the address it ended up on as the way back, and a code
+ * instead. No provider comes back to it, so it never ends.
+ */
 export function fakeGithubSignIn(subject: 'git-credential' | 'bootstrap'): SignInSessionState {
   return {
     id: `fake-sign-in-github-${subject}`,
@@ -115,7 +120,13 @@ export function fakeGithubSignIn(subject: 'git-credential' | 'bootstrap'): SignI
     subject,
     title: 'Sign in to GitHub',
     status: 'open',
-    surface: { kind: 'browser' },
+    surface: {
+      kind: 'prompt',
+      message: 'Finish signing in in your browser.',
+      url: `https://github.example/login/oauth/authorize?state=fake-github-${subject}`,
+      input: { label: 'Paste the address your browser ended up on', fallback: true },
+      alternative: 'Use a code instead',
+    },
     startedAt: '2026-01-05T09:00:00.000Z',
     expiresAt: '2026-01-05T09:15:00.000Z',
   }

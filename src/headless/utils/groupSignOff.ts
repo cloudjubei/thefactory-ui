@@ -4,6 +4,7 @@ import type { ProcessParkChoice } from 'thefactory-tools/types'
 import {
   GROUP_SIGN_OFF_ATTACHMENT_KINDS,
   GROUP_SIGN_OFF_CHOICE_TEXT,
+  GROUP_SIGN_OFF_COMPLETE_TEXT,
   GROUP_SIGN_OFF_PR_BADGE,
   GROUP_SIGN_OFF_PR_TEXT,
   GROUP_SIGN_OFF_TEXT,
@@ -14,6 +15,7 @@ import { ticketPostView } from './ticketPost'
 import type {
   GroupSignOffAttachment,
   GroupSignOffAttachmentRow,
+  GroupSignOffComplete,
   GroupSignOffData,
   GroupSignOffPhase,
   GroupSignOffPullRequestState,
@@ -53,6 +55,7 @@ export const signOffSectionKey = (label: string, projectId: string): string =>
 
 /** Where a group run's one sign-off stands. Pure. */
 export function groupSignOffPhase(data: GroupSignOffData): GroupSignOffPhase {
+  if (data.complete?.completing) return 'completing'
   if (data.canDecide) return 'deciding'
   if (data.repos.some((r) => SUBMITTED_STATES.includes(r.pullRequest.state))) return 'submitted'
   const stopped = data.status === 'cancelled' || data.status === 'failed'
@@ -126,10 +129,21 @@ function attachmentRow(
   }
 }
 
-function decisionChoices(toOpen: number): ProcessParkChoice[] {
+const completeDoes = ({ pullRequests, ticketKey, moveTo }: GroupSignOffComplete): string =>
+  GROUP_SIGN_OFF_COMPLETE_TEXT.does(pullRequests, ticketKey, moveTo)
+
+function decisionChoices(toOpen: number, complete?: GroupSignOffComplete): ProcessParkChoice[] {
   const text = GROUP_SIGN_OFF_CHOICE_TEXT
+  const lead: ProcessParkChoice = complete
+    ? {
+        choice: 'approve',
+        label: GROUP_SIGN_OFF_COMPLETE_TEXT.label,
+        detail: completeDoes(complete),
+        primary: true,
+      }
+    : { choice: 'approve', label: text.approve, detail: text.approveDoes(toOpen), primary: true }
   return [
-    { choice: 'approve', label: text.approve, detail: text.approveDoes(toOpen), primary: true },
+    lead,
     { choice: 'request-changes', label: text.requestChanges, detail: text.requestChangesDoes },
     { choice: 'reject', label: text.reject, detail: text.rejectDoes },
   ]
@@ -153,11 +167,33 @@ function submittedLine(repos: readonly GroupSignOffRepo[]): string {
   return GROUP_SIGN_OFF_TEXT.submittedLine(opened, total)
 }
 
+function completingLine(data: GroupSignOffData, state: GroupSignOffState, nameOf: NameOf): string {
+  const text = GROUP_SIGN_OFF_COMPLETE_TEXT
+  const complete = data.complete
+  if (state.acting === 'complete' || !complete) return text.starting
+  const resolving = (complete.resolving ?? []).map((legId) => {
+    const repo = data.repos.find((r) => r.legId === legId)
+    return nameOf(repo?.projectId ?? legId)
+  })
+  if (resolving.length > 0) return text.resolving(listWords(resolving))
+  return text.merging(complete.pullRequests, complete.ticketKey, complete.moveTo)
+}
+
+const listWords = (words: readonly string[]): string =>
+  words.length <= 1
+    ? (words[0] ?? '')
+    : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`
+
 function headOf(
   phase: GroupSignOffPhase,
   repos: readonly GroupSignOffRepo[],
 ): Pick<GroupSignOffScreen, 'badge' | 'line'> {
   switch (phase) {
+    case 'completing':
+      return {
+        badge: { label: GROUP_SIGN_OFF_COMPLETE_TEXT.badge, tone: 'working' },
+        line: GROUP_SIGN_OFF_COMPLETE_TEXT.starting,
+      }
     case 'deciding':
       return {
         badge: { label: GROUP_SIGN_OFF_TEXT.badge, tone: 'review' },
@@ -204,18 +240,23 @@ export function groupSignOffScreen(
   const unsaved = outputSections(data).flatMap(({ output, key }) =>
     state.drafts[key] ? [output.label] : [],
   )
+  const complete = deciding ? data.complete : undefined
   return {
     phase,
     ...headOf(phase, data.repos),
+    ...(phase === 'completing' ? { line: completingLine(data, state, nameOf) } : {}),
     title: data.title,
     tickets: data.tickets.map((ref) =>
       ticketChipView({ key: ref.externalId, title: ref.title, url: ref.url }),
     ),
     repos,
     ...(ticketPost ? { ticketPost } : {}),
-    ...(deciding ? { plan: GROUP_SIGN_OFF_TEXT.plan(toOpen) } : {}),
+    ...(deciding
+      ? { plan: complete ? completeDoes(complete) : GROUP_SIGN_OFF_TEXT.plan(toOpen) }
+      : {}),
     ...(data.goingLive.words ? { goingLive: data.goingLive.words } : {}),
-    choices: deciding ? decisionChoices(toOpen) : [],
+    choices: deciding ? decisionChoices(toOpen, complete) : [],
+    ...(complete ? { completes: true as const } : {}),
     sendBack: repos.filter(
       (row) => data.repos.find((r) => r.legId === row.legId)?.status === 'at-sign-off',
     ),

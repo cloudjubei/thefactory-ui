@@ -530,7 +530,13 @@ describe('fakeBackendRoutes', () => {
       region: 'eu-west-2',
     }).body as { signInId: string; session: { id: string } }
     const session = `/api/v1/sign-in-sessions/${started.session.id}`
-    expect(answer('PUT', `${session}/return-link`, { link: 'overseer://sign-in' }).status).toBe(200)
+    expect(answer('PUT', `${session}/return-link`, { url: 'overseer://sign-in' }).status).toBe(200)
+    expect(answer('PUT', `${session}/return-link`, { url: 'https://example.com' })).toEqual({
+      status: 400,
+      body: {
+        error: 'A return link must be the app’s own: overseer:// or thefactory-overseer://.',
+      },
+    })
     expect(answer('GET', '/api/v1/sign-in-sessions').body).toEqual({ sessions: [started.session] })
     expect(answer('POST', `${session}/alternative`, {}).status).toBe(200)
     expect(answer('POST', `${session}/answer`, { text: 'ABCD-1234' }).body).toEqual({
@@ -544,6 +550,32 @@ describe('fakeBackendRoutes', () => {
     expect(answer('DELETE', '/api/v1/provider-connections/conn-aws').status).toBe(200)
     expect(providers()).toEqual(['jira'])
     expect(answer('DELETE', '/api/v1/provider-connections/conn-aws').status).toBe(404)
+  })
+
+  it('signs in to AWS from the address its browser came back to, and 404s one no sign-in waits for', () => {
+    const routes = fakeBackendRoutes()
+    const answer = (method: string, pathname: string, body?: unknown) =>
+      answerFakeRequest(
+        { method, pathname, query: new URLSearchParams(), authorization: `Bearer ${TOKEN}`, body },
+        { routes, token: TOKEN },
+      )
+    const started = answer('POST', '/api/v1/provider-connections/oauth/aws/start', {
+      name: 'AWS',
+    }).body as { signInId: string; session: { surface: { url: string } } }
+    const state = new URL(started.session.surface.url).searchParams.get('state')
+    const address = `http://localhost:5173/sign-in?code=abc&state=${state}`
+    expect(answer('POST', '/api/v1/sign-in-returns', { address })).toEqual({
+      status: 200,
+      body: { outcome: 'signed-in' },
+    })
+    expect(answer('GET', '/api/v1/sign-in-sessions').body).toEqual({ sessions: [] })
+    expect(
+      answer('GET', `/api/v1/provider-connections/oauth/sign-ins/${started.signInId}`).body,
+    ).toEqual({ signInId: started.signInId, status: 'signed-in', connectionId: 'conn-aws' })
+    expect(answer('POST', '/api/v1/sign-in-returns', { address })).toEqual({
+      status: 404,
+      body: { error: 'No open sign-in has this address’s state.' },
+    })
   })
 
   it('holds a deploy that asks for the AWS sign-in before Retry', () => {
@@ -810,14 +842,20 @@ describe('fakeBackendRoutes', () => {
     })
   })
 
-  it('answers a GitHub sign-in, for a git credential or the overseer, with a session it never ends', () => {
+  it('answers a GitHub sign-in, for a git credential or the overseer, with the page to open in the person’s own browser, a way back and a code instead, never ending', () => {
     const session = (subject: string) => ({
       id: `fake-sign-in-github-${subject}`,
       kind: 'github',
       subject,
       title: 'Sign in to GitHub',
       status: 'open',
-      surface: { kind: 'browser' },
+      surface: {
+        kind: 'prompt',
+        message: 'Finish signing in in your browser.',
+        url: `https://github.example/login/oauth/authorize?state=fake-github-${subject}`,
+        input: { label: 'Paste the address your browser ended up on', fallback: true },
+        alternative: 'Use a code instead',
+      },
       startedAt: '2026-01-05T09:00:00.000Z',
       expiresAt: '2026-01-05T09:15:00.000Z',
     })

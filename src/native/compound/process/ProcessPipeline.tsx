@@ -703,7 +703,6 @@ function ProcessPipelineAt({
     (run.status === 'parked' || answering !== undefined) &&
     !signoff &&
     !isProcessRunWaitingOnWork(stopRun) &&
-    stopHolder !== 'manager' &&
     !!stopPark &&
     (!nestedStopId || !!nested.run)
   const managerStatus =
@@ -2074,7 +2073,10 @@ function ParkBlock({
   const answers = processParkAnswersView(offered, manager, selected)
   const pendingLine = answering ? processAnswerPendingLine(answering, run) : undefined
   const pendingKey = parkPendingAnswerKey(answers, answering)
-  const ownChoice = parkOwnAnswerChoice(offered)
+  const ownChoice = parkOwnAnswerChoice(
+    offered,
+    selected !== undefined ? answers.lead?.choice : undefined,
+  )
   const noteOffer = offered.find((c) => c.choice === noteFor)
   const definitions = retryChoice ? processRetryDefinitionsOf(retryChoice) : undefined
   const pick =
@@ -2442,7 +2444,10 @@ export function WaitingCard({
     view.delegated ?? (handingOn ? processWaitingDelegatedView(undefined) : undefined)
   const answers = processParkAnswersView(choices, manager, selected)
   const pendingKey = parkPendingAnswerKey(answers, answering)
-  const ownChoice = parkOwnAnswerChoice(choices)
+  const ownChoice = parkOwnAnswerChoice(
+    choices,
+    selected !== undefined ? answers.lead?.choice : undefined,
+  )
   // The pick a retry note sends. It stays above the composer: that note goes
   // with the versions that are selected, and the card shows them together.
   const retryOptions =

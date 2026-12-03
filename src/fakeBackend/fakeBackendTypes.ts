@@ -13,7 +13,7 @@ export interface FakeRouteRequest {
   /** Ends the answer as a 400 saying what the request gets wrong. */
   invalid: (message: string) => never
   /** Ends the answer with the status and error the real backend refuses with, word for word. */
-  refuse: (status: 400 | 409, message: string) => never
+  refuse: (status: 400 | 404 | 409, message: string) => never
 }
 
 /** One API route the fake answers. */

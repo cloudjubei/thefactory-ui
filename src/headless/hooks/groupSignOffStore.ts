@@ -1,6 +1,7 @@
 import type { ProcessDecisionClient } from 'thefactory-tools/types'
 import { errorStatus, extractErrorMessage } from '../api/errorMessage'
 import {
+  completeGroupSignOff,
   decideGroupSignOff,
   readGroupSignOff,
   readSignOffAttachment,
@@ -10,7 +11,11 @@ import {
   saveSignOffOutput,
 } from '../api/groupSignOffApi'
 import { settleSignOffDrafts, signOffOutputProblem, signOffSectionKey } from '../utils/groupSignOff'
-import { GROUP_SIGN_OFF_TEXT, SIGN_OFF_OUTPUT_TEXT } from '../utils/groupSignOffConstants'
+import {
+  GROUP_SIGN_OFF_COMPLETE_TEXT,
+  GROUP_SIGN_OFF_TEXT,
+  SIGN_OFF_OUTPUT_TEXT,
+} from '../utils/groupSignOffConstants'
 import type {
   GroupSignOffAttachment,
   GroupSignOffData,
@@ -265,6 +270,36 @@ export class GroupSignOffStore {
       () => decideGroupSignOff(this._groupRunId, { ...decision, decidedVia: this._client() }),
       GROUP_SIGN_OFF_TEXT.decideFailed,
     )
+
+  /**
+   * Complete, shown at once: the view says it is completing before the answer
+   * comes, and goes back to how it was, with why, when it is refused. Sent once
+   * however often it is pressed; nothing is sent unless the sign-off offers it.
+   */
+  complete = async (): Promise<boolean> => {
+    const before = this._state.data
+    if (this._state.acting || !before?.complete || before.complete.completing) return false
+    this._set({
+      acting: 'complete',
+      actionError: null,
+      data: { ...before, canDecide: false, complete: { ...before.complete, completing: true } },
+    })
+    this._version += 1
+    try {
+      await completeGroupSignOff(this._groupRunId, { decidedVia: this._client() })
+      await this.refresh()
+      return true
+    } catch (err) {
+      this._set({
+        data: before,
+        actionError: extractErrorMessage(err, GROUP_SIGN_OFF_COMPLETE_TEXT.failed),
+      })
+      await this.refresh()
+      return false
+    } finally {
+      this._set({ acting: undefined })
+    }
+  }
 
   retry = (): Promise<boolean> =>
     this._act('retry', () => retryGroupSignOff(this._groupRunId), GROUP_SIGN_OFF_TEXT.retryFailed)

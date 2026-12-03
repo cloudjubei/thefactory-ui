@@ -41,6 +41,8 @@ export type GroupSignOffProps = {
   acting?: string | undefined
   actionError?: string | null
   onDecide: (decision: GroupSignOffDecision) => Promise<boolean>
+  /** Complete, when the sign-off leads with it: merges every pull request and moves the ticket. */
+  onComplete?: () => Promise<boolean>
   onRetry: () => Promise<boolean>
   /** Bring in what someone else pushed to a repo's branch, then try again what failed. */
   onBringInPushed?: () => Promise<boolean>
@@ -235,9 +237,13 @@ function Decision({
   acting,
   actionError,
   onDecide,
+  onComplete,
   repoRows,
   ticketUpdate,
-}: Pick<GroupSignOffProps, 'screen' | 'acting' | 'actionError' | 'onDecide' | 'ticketUpdate'> & {
+}: Pick<
+  GroupSignOffProps,
+  'screen' | 'acting' | 'actionError' | 'onDecide' | 'onComplete' | 'ticketUpdate'
+> & {
   repoRows: ReactNode
 }) {
   const { theme } = useNativeTheme()
@@ -248,6 +254,7 @@ function Decision({
   const answers = groupSignOffAnswers(screen.choices, selected)
   const send = (answer: ParkAnswerView) => {
     if (answer.choice === 'request-changes') return setNoting(true)
+    if (answer.choice === 'approve' && screen.completes && onComplete) return void onComplete()
     void onDecide({ choice: answer.choice as 'approve' | 'reject' })
   }
   return (
@@ -580,6 +587,7 @@ export default function GroupSignOff(props: GroupSignOffProps) {
     acting,
     actionError,
     onDecide,
+    onComplete,
     onCopy,
     onOpenRun,
     renderEvidence,
@@ -601,7 +609,7 @@ export default function GroupSignOff(props: GroupSignOffProps) {
       />
     </View>
   )
-  if (screen.phase === 'building' || screen.phase === 'ended') {
+  if (screen.phase === 'building' || screen.phase === 'completing' || screen.phase === 'ended') {
     return (
       <View
         style={{
@@ -638,6 +646,7 @@ export default function GroupSignOff(props: GroupSignOffProps) {
         acting={acting}
         actionError={actionError ?? null}
         onDecide={onDecide}
+        {...(onComplete ? { onComplete } : {})}
         {...(ticketUpdate ? { ticketUpdate } : {})}
         repoRows={
           layout === 'decision-first' ? (
