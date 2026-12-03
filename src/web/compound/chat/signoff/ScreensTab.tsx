@@ -1,9 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 
-import { screenPairMeta, type ScreenPair } from '../../../../headless'
+import {
+  SCREEN_PAIR_MOTION_LABEL,
+  screenPairMeta,
+  screenPairOpenLabel,
+  type ScreenPair,
+} from '../../../../headless'
 import SegmentedControl from '../../../primitives/SegmentedControl'
 import Tooltip from '../../../primitives/Tooltip'
-import { IconChevronLeft, IconChevronRight, IconDownload } from '../../../icons'
+import { IconChevronLeft, IconChevronRight, IconDownload, IconVideo } from '../../../icons'
 import { Button } from '../../../primitives/Button'
 
 export type ScreensTabProps = {
@@ -166,9 +171,7 @@ export default function ScreensTab({
                   // it does.
                   disabled={capturing}
                   onClick={() => onOpen(pair.key)}
-                  aria-label={
-                    capturing ? `${pair.title} — still capturing` : `Compare ${pair.title}`
-                  }
+                  aria-label={screenPairOpenLabel(pair, { capturing })}
                   className="group relative block h-[196px] w-[110px] rounded-lg text-left disabled:cursor-default"
                 >
                   {hasBack ? (
@@ -190,6 +193,14 @@ export default function ScreensTab({
                   ) : null}
                   <span className="absolute left-1.5 top-1.5 block h-[184px] w-[96px] overflow-hidden rounded-md border border-(--border-default) bg-(--surface-muted) shadow-sm transition-shadow group-hover:shadow-md group-hover:border-(--accent-primary)">
                     <Frame src={front?.dataUri} alt={`${pair.title} — ${mode}`} />
+                    {pair.recording ? (
+                      <span
+                        title={SCREEN_PAIR_MOTION_LABEL}
+                        className="absolute bottom-1.5 left-1.5 z-10 grid size-5 place-items-center rounded-full bg-black/70 text-white"
+                      >
+                        <IconVideo className="size-3" />
+                      </span>
+                    ) : null}
                   </span>
                 </button>
                 {/* Per-screen download — a sibling of the tile button (a button

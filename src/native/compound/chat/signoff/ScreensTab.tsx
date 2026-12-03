@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Image, Pressable, ScrollView, Text, View } from 'react-native'
 
-import { screenPairMeta, type ScreenPair } from '../../../../headless'
+import { screenPairMeta, screenPairOpenLabel, type ScreenPair } from '../../../../headless'
 import { nativeRadii, nativeShadows } from '../../../../tokens/native'
 import { useNativeTheme } from '../../../hooks/useNativeTheme'
 import SegmentedControl from '../../../primitives/SegmentedControl'
 import { Button } from '../../../primitives/Button'
-import { IconDownload } from '../../../icons'
+import { IconDownload, IconVideo } from '../../../icons'
 
 export type ScreensTabProps = {
   pairs: readonly ScreenPair[]
@@ -132,9 +132,7 @@ export default function ScreensTab({
               <Pressable
                 accessibilityRole="button"
                 disabled={capturing}
-                accessibilityLabel={
-                  capturing ? `${pair.title} — still capturing` : `Compare ${pair.title}`
-                }
+                accessibilityLabel={screenPairOpenLabel(pair, { capturing })}
                 onPress={() => onOpen(pair.key)}
                 style={({ pressed }) => ({
                   width: TILE_WIDTH,
@@ -173,6 +171,26 @@ export default function ScreensTab({
                   }}
                 >
                   <Frame src={front?.dataUri} />
+                  {pair.recording ? (
+                    <View
+                      accessible={false}
+                      accessibilityElementsHidden
+                      importantForAccessibility="no-hide-descendants"
+                      style={{
+                        position: 'absolute',
+                        left: 6,
+                        bottom: 6,
+                        width: 20,
+                        height: 20,
+                        borderRadius: 10,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        backgroundColor: 'rgba(0,0,0,0.7)',
+                      }}
+                    >
+                      <IconVideo size={12} color="#ffffff" />
+                    </View>
+                  ) : null}
                 </View>
                 {/* No CONCLUSION while the capture is still running — see the
                     web peer. */}

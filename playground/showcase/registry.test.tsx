@@ -417,6 +417,15 @@ describe('showcase registry', () => {
     expect(markup('new-screen')).toContain('recorded on the change alone')
     expect(markup('new-screen')).not.toContain('>Before<')
     expect(markup('narrow')).toContain('@md:grid-cols-2')
+    const beats = markup('beats')
+    expect(beats).toContain('data-testid="before-after-video-frame"')
+    expect(beats).toContain('Recording beats')
+    expect(beats.indexOf('Opens the chats list')).toBeLessThan(
+      beats.indexOf('Scrolls back to the earlier place'),
+    )
+    expect(beats.indexOf('Scrolls back to the earlier place')).toBeLessThan(
+      beats.indexOf('The list is where it was'),
+    )
     expect(markup('request-video')).toContain('Require a before/after video')
   })
 

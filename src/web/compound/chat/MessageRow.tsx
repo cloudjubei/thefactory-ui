@@ -22,7 +22,12 @@ import type { MessageDeleteControl } from '../../../headless/utils/chatMessageDe
 import type { MessageRestartControl } from '../../../headless/utils/chatMessageRestartTypes'
 import { cliDotColor, cliLabel, parseCliAgentModelTag } from '../../../headless/utils/cliRunner'
 import { modelDisplayName } from '../../../headless/utils/runModel'
-import { costDetailsView, messageUsageCost } from '../../../headless/utils/costDetails'
+import {
+  costDetailsView,
+  messageUsageCost,
+  messageUsageSourceLabel,
+} from '../../../headless/utils/costDetails'
+import { USAGE_SOURCE_LABELS } from '../../../headless/utils/costDetailsConstants'
 import CostDetailsPanel from '../chips/CostDetailsPanel'
 import { ManagerCardView } from './ManagerCards'
 import { RunParkClosure } from './ParkClosureLine'
@@ -108,15 +113,18 @@ function CollapsibleContent({
 /**
  * The per-message `$` chip. Hover (or a click, which pins it) opens the same
  * cost details every cost chip opens, so a CLI turn covered by a subscription
- * reads as included — not as `$0.0000`, and never as a missing price.
+ * reads as included — not as `$0.0000`, and never as a missing price. When the
+ * message stored where its tokens were spent, the chip says API or CLI.
  */
 function UsageChip({ message }: { message: ChatMessageLike }) {
   const usage = message.usage
-  const view = useMemo(
-    () => (usage ? costDetailsView(messageUsageCost(usage, message.model)) : undefined),
+  const cost = useMemo(
+    () => (usage ? messageUsageCost(usage, message.model) : undefined),
     [usage, message.model],
   )
+  const view = useMemo(() => costDetailsView(cost), [cost])
   if (!view) return null
+  const sourceLabel = cost?.source ? USAGE_SOURCE_LABELS[cost.source] : undefined
   return (
     <Tooltip
       content={<CostDetailsPanel view={view} title="Message usage" />}
@@ -126,9 +134,14 @@ function UsageChip({ message }: { message: ChatMessageLike }) {
       <button
         type="button"
         className="text-[11px] text-(--text-secondary) inline-flex items-center gap-1 border border-(--border-subtle) bg-(--surface-overlay) rounded-full px-2 py-[2px] hover:bg-(--surface-raised) transition-colors"
-        aria-label="Show message usage"
+        aria-label={sourceLabel ? `Show ${sourceLabel} message usage` : 'Show message usage'}
       >
         <span className="font-medium">$</span>
+        {sourceLabel ? (
+          <span className="text-[10px] leading-tight font-semibold tracking-wide">
+            {sourceLabel}
+          </span>
+        ) : null}
       </button>
     </Tooltip>
   )
@@ -460,6 +473,7 @@ function MessageRow({
       : cliLabel(cliTag.cli)
     : rawModelStr && modelDisplayName(rawModelStr)
   const modelDotColor = cliTag ? cliDotColor(cliTag.cli) : undefined
+  const usageSource = messageUsageSourceLabel(msg.usage, msg.model)
 
   return (
     <div
@@ -533,7 +547,7 @@ function MessageRow({
                     <span className="truncate">{modelLabel}</span>
                   </div>
                 ) : null}
-                {msg.showModel && modelLabel ? (
+                {msg.showModel && modelLabel && !usageSource ? (
                   <span className="text-[10px] leading-tight font-semibold tracking-wide rounded-full px-1.5 py-[2px] border border-(--border-subtle) bg-(--surface-overlay) text-(--text-secondary) shrink-0">
                     {cliTag ? 'CLI' : 'API'}
                   </span>

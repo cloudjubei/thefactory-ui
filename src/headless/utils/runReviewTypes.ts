@@ -152,9 +152,13 @@ export type ReviewChangeCounts = {
   total: number
 }
 
-/** One of the three ways to approve, fully described for a button and its confirm dialog. */
+/**
+ * One way to approve, fully described for a button and its confirm dialog.
+ * The three newer actions (`merge-when-green`, `reword`, `merge-as`) sit beside
+ * the original three; a project with no git of its own still offers only `merge`.
+ */
 export type ApproveActionDescriptor = {
-  action: 'leave-branch' | 'create-pr' | 'merge'
+  action: 'leave-branch' | 'create-pr' | 'merge' | 'merge-when-green' | 'reword' | 'merge-as'
   /** Button text. */
   label: string
   /** Hover callout — one line on what this does that the label cannot say. */
@@ -171,6 +175,21 @@ export type ApproveActionDescriptor = {
   safest?: boolean
   /** Carries a "not proven" marker in the menu on any verdict but `proven`. */
   warnUnlessProven?: boolean
+  /**
+   * The confirm dialog must collect a commit message before this can run.
+   * `reword` sends it as the merge's `message`, separate from the optional note.
+   */
+  needsMessage?: boolean
+  /**
+   * The confirm dialog must collect a merge shape before this can run.
+   * `merge-as` sends it as `mergeAs`.
+   */
+  needsMergeShape?: boolean
+  /**
+   * The approve call must name the checked-out branch it merges into.
+   * `merge-when-green` sends it as `expectedTargetBranch`.
+   */
+  needsDestination?: boolean
 }
 
 /** One file of a run's diff the user marked as viewed, at the commit it was read at. */

@@ -43,6 +43,7 @@ import Field from '../../src/native/primitives/Field'
 import { Input } from '../../src/native/primitives/Input'
 import { FAKE_GROUP_ID, MEMBERS } from '../../src/fakeBackend/fixtures/projects'
 import {
+  BEATS_TILE,
   RECORDING_ROUTES,
   TRACE_TILE,
   VIDEO_COUNTED,
@@ -86,6 +87,7 @@ import { MERGE_RECOVERY_VIEWS } from './mergeRecoveriesViews'
 import { MERGE_BASE_STOP_VIEWS } from './mergeBaseStopViews'
 import { FILE_PANE_INCOMING_VIEW } from './filePaneIncomingView'
 import { SHOWN_FILE_VIEWS } from './shownFileViews'
+import { USAGE_SOURCE_VIEWS } from './usageSourceViews'
 import { PLAN_WINDOW_VIEWS } from './planWindowViews'
 import { SEND_TO_DEVELOPER_VIEWS } from './sendToDeveloperViews'
 import { READY_ANSWER_VIEWS } from './readyAnswerViews'
@@ -121,7 +123,7 @@ import { GROUP_STORY_VIEWS } from './groupStoryViews'
 import { PLAN_APPROVED_VIEWS } from './planApprovedViews'
 import { CHAT_MESSAGING_VIEWS } from './chatMessagingViews'
 import { VIDEO_TIMELINE_VIEWS } from './videoTimelineViews'
-import { RUN_THROUGH_VIEWS } from './runThroughViews'
+import { RUN_THROUGH_PLAYER, RUN_THROUGH_VIEWS } from './runThroughViews'
 import { TRY_IT_VIEWS } from './tryItViews'
 import { CHECK_RUN_VIEWS } from './checkRunViews'
 import { SUPERVISOR_QUEUE_VIEWS } from './supervisorQueueViews'
@@ -475,6 +477,21 @@ const VIDEO_PAIR_STATES = {
   'new-screen': [VIDEO_NEW_SCREEN],
 }
 
+/** The same path, with the moments it was filed with marked on the scrubber. */
+function BeatRecording() {
+  return (
+    <OnFixtures routes={RECORDING_ROUTES}>
+      <MediaHostProvider value={RUN_THROUGH_PLAYER}>
+        <ScrollView>
+          <View style={{ padding: 16, width: 390, maxWidth: '100%' }}>
+            <WalkthroughTab projectId={VIDEO_PROJECT} recordings={[BEATS_TILE]} />
+          </View>
+        </ScrollView>
+      </MediaHostProvider>
+    </OnFixtures>
+  )
+}
+
 function VideoPairs({ state }: { state: string | null }) {
   const pairs =
     VIDEO_PAIR_STATES[(state ?? 'counted') as keyof typeof VIDEO_PAIR_STATES] ??
@@ -706,6 +723,8 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
     render: (address) =>
       address.get('state') === 'save-retry' ? (
         <RecordingSaveRetry />
+      ) : address.get('state') === 'beats' ? (
+        <BeatRecording />
       ) : (
         <VideoPairs state={address.get('state')} />
       ),
@@ -744,6 +763,7 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...GIT_CREDENTIAL_VIEWS,
   ...FILE_TREE_VIEWS,
   ...SHOWN_FILE_VIEWS,
+  ...USAGE_SOURCE_VIEWS,
   FILE_PANE_INCOMING_VIEW,
   ...TICKET_VIEWS,
   ...SEND_TO_DEVELOPER_VIEWS,

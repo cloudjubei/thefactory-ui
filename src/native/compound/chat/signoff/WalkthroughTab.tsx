@@ -1,5 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Text, View } from 'react-native'
+import {
+  PanResponder,
+  Pressable,
+  Text,
+  View,
+  type GestureResponderEvent,
+  type LayoutChangeEvent,
+} from 'react-native'
 
 import {
   fileNameSlug,
@@ -7,8 +14,14 @@ import {
   useReviewEvidenceImage,
   useReviewEvidenceMediaUrl,
   VIDEO_PAIRS_COPY,
+  WALKTHROUGH_SCRUBBER_TEXT,
+  walkthroughScrubber,
+  walkthroughScrubSeconds,
+  walkthroughScrubStep,
   type EvidenceTile,
   type ProofVideoPairView,
+  type WalkthroughBeat,
+  type WalkthroughScrubber,
 } from '../../../../headless'
 import { nativeRadii } from '../../../../tokens/native'
 import { useNativeTheme } from '../../../hooks/useNativeTheme'
@@ -61,11 +74,265 @@ function StageNote({ children }: { children: string }) {
   )
 }
 
+type SeekHandler = (atSec: number, play: boolean) => void
+
+/**
+ * The bar itself. Its own responder, so a press on a beat mark — drawn above
+ * it — is not taken as a scrub.
+ */
+function ScrubTrack({
+  view,
+  onSeek,
+  onScrubStart,
+  onScrubEnd,
+}: {
+  view: WalkthroughScrubber & { durationSec: number; playheadPercent: number }
+  onSeek: SeekHandler
+  onScrubStart?: () => void
+  onScrubEnd?: () => void
+}) {
+  const { theme } = useNativeTheme()
+  const widthRef = useRef(0)
+  const seekFromX = (x: number) => {
+    const width = widthRef.current
+    const seconds = walkthroughScrubSeconds(width > 0 ? x / width : 0, view.durationSec)
+    if (seconds !== undefined) onSeek(seconds, false)
+  }
+  const seekFromXRef = useRef(seekFromX)
+  const startRef = useRef(onScrubStart)
+  const endRef = useRef(onScrubEnd)
+  seekFromXRef.current = seekFromX
+  startRef.current = onScrubStart
+  endRef.current = onScrubEnd
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => true,
+        onMoveShouldSetPanResponder: () => true,
+        onPanResponderGrant: (event: GestureResponderEvent) => {
+          startRef.current?.()
+          seekFromXRef.current(event.nativeEvent.locationX)
+        },
+        onPanResponderMove: (event: GestureResponderEvent) => {
+          seekFromXRef.current(event.nativeEvent.locationX)
+        },
+        onPanResponderRelease: () => endRef.current?.(),
+        onPanResponderTerminate: () => endRef.current?.(),
+      }),
+    [],
+  )
+  const onLayout = (event: LayoutChangeEvent) => {
+    widthRef.current = event.nativeEvent.layout.width
+  }
+  const step = (direction: -1 | 1) => {
+    const next = walkthroughScrubStep(view.atSec, view.durationSec, direction, false)
+    if (next !== undefined) onSeek(next, false)
+  }
+
+  return (
+    <View style={{ flex: 1, height: 22 }}>
+      <View
+        {...panResponder.panHandlers}
+        onLayout={onLayout}
+        accessibilityRole="adjustable"
+        accessibilityLabel={WALKTHROUGH_SCRUBBER_TEXT.scrubber}
+        accessibilityValue={{ min: 0, max: view.durationSec, now: view.atSec }}
+        accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+        onAccessibilityAction={(event) =>
+          step(event.nativeEvent.actionName === 'increment' ? 1 : -1)
+        }
+        style={{
+          position: 'absolute',
+          left: 0,
+          right: 0,
+          top: 0,
+          bottom: 0,
+          justifyContent: 'center',
+        }}
+      >
+        <View
+          style={{
+            height: 4,
+            borderRadius: 2,
+            backgroundColor: theme.border.default,
+          }}
+        >
+          <View
+            style={{
+              position: 'absolute',
+              left: 0,
+              top: 0,
+              bottom: 0,
+              width: `${view.playheadPercent}%`,
+              borderRadius: 2,
+              backgroundColor: theme.accent.primary,
+            }}
+          />
+        </View>
+        <View
+          pointerEvents="none"
+          style={{
+            position: 'absolute',
+            left: `${view.playheadPercent}%`,
+            top: 5,
+            width: 12,
+            height: 12,
+            marginLeft: -6,
+            borderRadius: 6,
+            borderWidth: 2,
+            borderColor: theme.surface.raised,
+            backgroundColor: theme.accent.primary,
+          }}
+        />
+      </View>
+      {view.marks.map((mark) =>
+        mark.percent === undefined ? null : (
+          <Pressable
+            key={mark.key}
+            // The chip under the bar names this moment. The mark only seeks
+            // from a press, so a screen reader does not hear it twice.
+            accessible={false}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+            hitSlop={6}
+            onPress={() => onSeek(mark.atSec, true)}
+            style={{
+              position: 'absolute',
+              left: `${mark.percent}%`,
+              top: 2,
+              width: 12,
+              height: 18,
+              marginLeft: -6,
+              alignItems: 'center',
+            }}
+          >
+            <View
+              style={{
+                width: 4,
+                height: 14,
+                borderRadius: 2,
+                backgroundColor: mark.current ? theme.accent.primary : theme.text.muted,
+              }}
+            />
+          </Pressable>
+        ),
+      )}
+    </View>
+  )
+}
+
+/**
+ * The filed beats, on our own bar. A host player's own controls already scrub,
+ * and they cannot show a mark for each moment the recording was filed with.
+ */
+function BeatScrubber({
+  beats,
+  atSec,
+  durationSec,
+  onSeek,
+  onScrubStart,
+  onScrubEnd,
+}: {
+  beats: readonly WalkthroughBeat[] | undefined
+  atSec: number
+  durationSec: number
+  /** Plays from a moment. Absent when this host's player cannot seek. */
+  onSeek?: SeekHandler
+  onScrubStart?: () => void
+  onScrubEnd?: () => void
+}) {
+  const { theme } = useNativeTheme()
+  const view = walkthroughScrubber(beats, atSec, durationSec)
+  if (!view) return null
+  const time = { fontSize: 12, fontVariant: ['tabular-nums' as const], color: theme.text.secondary }
+  const chip = (current: boolean) => ({
+    maxWidth: 220,
+    flexDirection: 'row' as const,
+    alignItems: 'baseline' as const,
+    gap: 6,
+    borderWidth: 1,
+    borderColor: current ? theme.accent.primary : theme.border.subtle,
+    backgroundColor: current ? 'transparent' : theme.surface.muted,
+    borderRadius: nativeRadii[2],
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+  })
+
+  return (
+    <View accessibilityLabel={WALKTHROUGH_SCRUBBER_TEXT.beats} style={{ gap: 6 }}>
+      {onSeek && view.durationSec !== undefined && view.playheadPercent !== undefined ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <Text style={time}>{view.atTime}</Text>
+          <ScrubTrack
+            view={{ ...view, durationSec: view.durationSec, playheadPercent: view.playheadPercent }}
+            onSeek={onSeek}
+            {...(onScrubStart ? { onScrubStart } : {})}
+            {...(onScrubEnd ? { onScrubEnd } : {})}
+          />
+          <Text style={time}>{view.durationTime}</Text>
+        </View>
+      ) : null}
+      {view.current ? (
+        <Text style={{ fontSize: 12.5, color: theme.text.primary }}>
+          <Text style={{ fontVariant: ['tabular-nums'], color: theme.text.secondary }}>
+            {view.current.time}
+          </Text>
+          {` ${view.current.label}`}
+        </Text>
+      ) : null}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
+        {view.marks.map((mark) =>
+          onSeek ? (
+            <Pressable
+              key={mark.key}
+              accessibilityRole="button"
+              accessibilityLabel={WALKTHROUGH_SCRUBBER_TEXT.playFrom(mark.time, mark.label)}
+              accessibilityState={{ selected: mark.current }}
+              onPress={() => onSeek(mark.atSec, true)}
+              style={chip(mark.current)}
+            >
+              <Text
+                style={{ fontSize: 12, fontVariant: ['tabular-nums'], color: theme.text.secondary }}
+              >
+                {mark.time}
+              </Text>
+              <Text
+                numberOfLines={1}
+                style={{
+                  flexShrink: 1,
+                  fontSize: 12,
+                  color: mark.current ? theme.text.primary : theme.text.secondary,
+                }}
+              >
+                {mark.label}
+              </Text>
+            </Pressable>
+          ) : (
+            <View key={mark.key} style={chip(false)}>
+              <Text
+                style={{ fontSize: 12, fontVariant: ['tabular-nums'], color: theme.text.secondary }}
+              >
+                {mark.time}
+              </Text>
+              <Text
+                numberOfLines={1}
+                style={{ flexShrink: 1, fontSize: 12, color: theme.text.secondary }}
+              >
+                {mark.label}
+              </Text>
+            </View>
+          ),
+        )}
+      </View>
+    </View>
+  )
+}
+
 export type WalkthroughRecordingProps = {
   projectId: string
   /** The recording: its item's id and media type, its size when known, and what it is called. */
   tile: {
-    ref: Pick<EvidenceTile['ref'], 'id' | 'mediaType'> & { bytes?: number }
+    ref: Pick<EvidenceTile['ref'], 'id' | 'mediaType' | 'beats'> & { bytes?: number }
     caption: string
   }
   /** Shown in place of the recording's own caption — a pair's "Before" or "After". */
@@ -96,21 +363,38 @@ export function WalkthroughRecording({
 }: WalkthroughRecordingProps) {
   const { theme } = useNativeTheme()
   const { renderVideo, renderInlineVideo } = useMediaHost()
+  const hasBeats = (tile.ref.beats?.length ?? 0) > 0
+  // Beats need a player that can jump to them, the same one a caller asks to seek.
   const seekable =
-    (seekRef || startAt !== undefined) && renderInlineVideo ? renderInlineVideo : undefined
+    (seekRef || startAt !== undefined || hasBeats) && renderInlineVideo
+      ? renderInlineVideo
+      : undefined
   const startRef = useRef(startAt)
   const playable = Boolean(seekable ?? renderVideo)
   const { url, loading } = useReviewEvidenceMediaUrl(playable ? projectId : undefined, tile.ref.id)
   const [failed, setFailed] = useState(false)
   const handleRef = useRef<InlineVideoHandle | null>(null)
-  const progressRef = useRef({ atSec: 0, durationSec: 0 })
+  const [progress, setProgress] = useState({ atSec: startAt ?? 0, durationSec: 0 })
+  const progressRef = useRef({ atSec: startAt ?? 0, durationSec: 0 })
+  const scrubbingRef = useRef(false)
+  const hasBeatsRef = useRef(hasBeats)
+  hasBeatsRef.current = hasBeats
   const progressHandler = useRef(onProgress)
   useEffect(() => {
     progressHandler.current = onProgress
   }, [onProgress])
+  const seekTo = (atSec: number) => {
+    const clamped = Math.max(0, atSec)
+    progressRef.current = { ...progressRef.current, atSec: clamped }
+    if (hasBeatsRef.current) setProgress({ ...progressRef.current })
+    // The host's seek plays on from that moment.
+    handleRef.current?.seek?.(clamped)
+  }
+  const seekToRef = useRef(seekTo)
+  seekToRef.current = seekTo
   useEffect(() => {
     if (!seekRef) return
-    seekRef.current = (atSec) => handleRef.current?.seek?.(atSec)
+    seekRef.current = (atSec) => seekToRef.current(atSec)
     return () => {
       seekRef.current = null
     }
@@ -120,6 +404,7 @@ export function WalkthroughRecording({
     if (seekable) {
       const report = (next: Partial<{ atSec: number; durationSec: number }>) => {
         progressRef.current = { ...progressRef.current, ...next }
+        if (hasBeatsRef.current && !scrubbingRef.current) setProgress({ ...progressRef.current })
         progressHandler.current?.(progressRef.current.atSec, progressRef.current.durationSec)
       }
       return seekable({
@@ -233,6 +518,22 @@ export function WalkthroughRecording({
           </StageNote>
         </Stage>
       )}
+      <BeatScrubber
+        beats={tile.ref.beats}
+        atSec={progress.atSec}
+        durationSec={progress.durationSec}
+        {...(seekable && player && !failed
+          ? {
+              onSeek: (atSec: number, _play: boolean) => seekToRef.current(atSec),
+              onScrubStart: () => {
+                scrubbingRef.current = true
+              },
+              onScrubEnd: () => {
+                scrubbingRef.current = false
+              },
+            }
+          : {})}
+      />
       {saveFailed ? (
         <Text accessibilityRole="alert" style={{ fontSize: 12, color: theme.text.secondary }}>
           The recording could not be saved. Try again.

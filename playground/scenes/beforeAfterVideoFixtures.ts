@@ -35,6 +35,7 @@ const RECORDING_FILES: Record<string, string> = {
   'rec-other-before': BEFORE_VIDEO,
   'rec-other-after': AFTER_VIDEO,
   'rec-new-after': AFTER_VIDEO,
+  'rec-beats': AFTER_VIDEO,
 }
 
 export const RECORDING_ROUTES: FixtureRoutes = {
@@ -96,6 +97,26 @@ export const VIDEO_NOT_COUNTED: ProcessProofVideoPair = {
   counted: false,
   reason:
     'Recorded on different devices (Pixel 8 · factory-capture vs Pixel Tablet · factory-capture), so the two recordings compare two devices, not two builds.',
+}
+
+/**
+ * A walkthrough recording filed with the moments of one path.
+ * Once settled the player rests at the start, so the current beat reads
+ * "00:00 Opens the chats list", and the scrubber — once the recording's length
+ * is known — marks 00:00, 00:04 and 00:09. Nothing plays until a beat or the
+ * bar is pressed.
+ */
+const BEAT_BASE = recording('rec-beats', 'after', 'Chats list — the path', 'web · playground')
+export const BEATS_TILE: EvidenceTile = {
+  caption: 'Chats list — the path',
+  ref: {
+    ...BEAT_BASE.ref,
+    beats: [
+      { atSec: 0, label: 'Opens the chats list' },
+      { atSec: 4, label: 'Scrolls back to the earlier place' },
+      { atSec: 9, label: 'The list is where it was' },
+    ],
+  },
 }
 
 export const VIDEO_NEW_SCREEN: ProcessProofVideoPair = {

@@ -1,4 +1,10 @@
-import type { BillingBasis } from 'thefactory-tools/types'
+import type { BillingBasis, LLMCostSourceKind } from 'thefactory-tools/types'
+
+/** Where a message's tokens were spent, as its usage chip and the By-executor split say it. */
+export const USAGE_SOURCE_LABELS: Record<LLMCostSourceKind, string> = {
+  api: 'API',
+  cli: 'CLI',
+}
 
 /** A price catalogue provider (or, on an older CLI run, the CLI itself) in words. */
 export const COST_PROVIDER_NAMES: Record<string, string> = {

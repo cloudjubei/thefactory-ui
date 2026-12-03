@@ -37,6 +37,7 @@ import {
   COST_PLAN_NAMES,
   COST_PROVIDER_NAMES,
   COST_TOKENS_NOT_REPORTED,
+  USAGE_SOURCE_LABELS,
 } from './costDetailsConstants'
 import type { CostSpend } from './costDetailsTypes'
 import {
@@ -410,9 +411,7 @@ export function unavailableLedgerRows(): UsageTableRow[] {
 export function sourceUsageRows(agg: UsageModalCostAggregate): UsageTableRow[] | undefined {
   const rows = (['api', 'cli'] as const).flatMap((source) => {
     const b = agg.bySource?.[source]
-    return b
-      ? [tableRow(`source:${source}`, source === 'api' ? 'API' : 'CLI', breakdownSums(b))]
-      : []
+    return b ? [tableRow(`source:${source}`, USAGE_SOURCE_LABELS[source], breakdownSums(b))] : []
   })
   return rows.length > 0 ? rows : undefined
 }

@@ -19,8 +19,15 @@ const AT = Date.parse('2026-11-18T09:00:00.000Z')
  * Capture order: Account (identical), Checkout (changed), Gallery (unavailable),
  * Legacy (no comparison). Both phases are loaded at once. The settled strip
  * must be derived by product code, never arranged or classified by the fixture.
+ *
+ * Once settled the strip is Checkout changed, Account unchanged, Gallery
+ * unavailable, Legacy pair. Account also carries a phase-less recording
+ * (`Account-motion`): a motion icon, bottom-left, titled "Motion clip", and the
+ * button name "Compare Account — Motion clip". The clip is not its own tile and
+ * does not play. Checkout, Gallery and Legacy have no clip, so each stays
+ * "Compare {title}".
  */
-export const SCREEN_PAIR_TILES: EvidenceTile[] = SUBJECTS.flatMap((subject, index) => {
+const SCREENSHOT_TILES: EvidenceTile[] = SUBJECTS.flatMap((subject, index) => {
   const beforeId = `${subject}-before`
   const beforeImage = image(subject, '#38bdf8')
   const afterImage = subject === 'Checkout' ? image(subject, '#fbbf24') : beforeImage
@@ -53,6 +60,34 @@ export const SCREEN_PAIR_TILES: EvidenceTile[] = SUBJECTS.flatMap((subject, inde
     return { ref, caption: ref.label!, dataUri: phase === 'before' ? beforeImage : afterImage }
   })
 })
+
+/**
+ * A recording of Account with no phase, filed between its stills. groupEvidence
+ * keeps it as a loose single; screenPairs attaches it to Account.
+ * buildAwareScreenPairs stamps a non-before tile with sha head-current, which
+ * is Account's after, so the builds state matches the strip.
+ */
+const ACCOUNT_MOTION: EvidenceTile = {
+  ref: {
+    id: 'Account-motion',
+    runId: 'synthetic-run',
+    projectId: SCREEN_PAIRS_PROJECT,
+    kind: 'recording',
+    path: 'Account-motion.mp4',
+    mediaType: 'video/mp4',
+    bytes: 1200,
+    createdAt: AT + 1500,
+    subject: 'Account',
+    label: 'Account — motion',
+  },
+  caption: 'Account — motion',
+}
+
+export const SCREEN_PAIR_TILES: EvidenceTile[] = [
+  ...SCREENSHOT_TILES.slice(0, 2),
+  ACCOUNT_MOTION,
+  ...SCREENSHOT_TILES.slice(2),
+]
 
 /**
  * Settled build-aware fixture: Account has two head attempts (the old one folds),

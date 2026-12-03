@@ -835,8 +835,11 @@ const READS: readonly FakeRoute[] = [
     '/api/v1/process-runs/statistics',
     () => FAKE_PROCESS_RUN_STATISTICS,
   ),
-  read<ListProcessRunsData, ListProcessRunsResponse>('/api/v1/process-runs', ({ query }) =>
-    fakeProcessRunsMatching(query),
+  // Fixtures are the tools' ProcessRun. The generated client is behind that type
+  // (escalation reasons the tools already have), so the boundary asserts it.
+  read<ListProcessRunsData, ListProcessRunsResponse>(
+    '/api/v1/process-runs',
+    ({ query }) => fakeProcessRunsMatching(query) as ListProcessRunsResponse,
   ),
   {
     method: 'GET',
@@ -909,11 +912,14 @@ const READS: readonly FakeRoute[] = [
     '/api/v1/process-runs',
     ({ body, missing, invalid }) => {
       const launch = (body ?? {}) as FakeProcessLaunchBody
-      if (launch.scope?.kind !== 'group') return fakeVariantRun('running')
+      if (launch.scope?.kind !== 'group')
+        return fakeVariantRun('running') as StartProcessRunResponse
       const form =
         fakeGroupLaunchForm(launch) ??
         missing(`No process '${launch.processId}' for group '${launch.scope.groupId}'.`)
-      return form.problem ? invalid(form.problem) : fakeGroupProcessRun(launch.scope.groupId)
+      return form.problem
+        ? invalid(form.problem)
+        : (fakeGroupProcessRun(launch.scope.groupId) as StartProcessRunResponse)
     },
   ),
   read<ListProcessesData, ListProcessesResponse>('/api/v1/processes', ({ query }) => [
@@ -1074,12 +1080,12 @@ function runThroughReviewRoutes(review: FakeRunThroughReview): FakeRoute[] {
     read<GetProcessRunData, GetProcessRunResponse>(
       '/api/v1/process-runs/{runId}',
       ({ params, missing }) =>
-        (params.runId === FAKE_VARIANT_RUN_ID ? fakeVariantRun('done') : undefined) ??
-        (params.runId === FAKE_RUN_THROUGH_RUN_ID ? review.run() : undefined) ??
-        (params.runId === FAKE_GROUP_PROCESS_RUN_ID ? fakeGroupProcessRun() : undefined) ??
-        (params.runId === FAKE_GROUP_LEGS_RUN_ID ? fakeGroupLegsRun() : undefined) ??
-        FAKE_PROCESS_RUNS.find((run) => run.id === params.runId) ??
-        missing(`No fake run '${params.runId}'.`),
+        ((params.runId === FAKE_VARIANT_RUN_ID ? fakeVariantRun('done') : undefined) ??
+          (params.runId === FAKE_RUN_THROUGH_RUN_ID ? review.run() : undefined) ??
+          (params.runId === FAKE_GROUP_PROCESS_RUN_ID ? fakeGroupProcessRun() : undefined) ??
+          (params.runId === FAKE_GROUP_LEGS_RUN_ID ? fakeGroupLegsRun() : undefined) ??
+          FAKE_PROCESS_RUNS.find((run) => run.id === params.runId) ??
+          missing(`No fake run '${params.runId}'`)) as GetProcessRunResponse,
     ),
     write<AnswerRunThroughIssueData, AnswerRunThroughIssueResponse>(
       '/api/v1/process-runs/{runId}/issues/{issueId}/answer',

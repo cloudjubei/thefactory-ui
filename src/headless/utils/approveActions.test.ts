@@ -1,21 +1,33 @@
 import { describe, expect, it } from 'vitest'
-import { approveActionDescriptors, earnedApproveActions } from './approveActions'
+import {
+  approveActionDescriptors,
+  approveActionRequest,
+  checkedOutBranchName,
+  earnedApproveActions,
+  mergeWhenGreenNotice,
+} from './approveActions'
 
 const base = { branch: 'run/abc', baseBranch: 'main', hasRemote: true, fileCount: 3 }
 
 describe('approveActionDescriptors', () => {
-  it('offers exactly the three ways to approve, in escalating order', () => {
-    // Least-committal first: the rightmost button is the one that changes the
-    // working tree, so a mis-click lands on the safest option.
+  it('offers each way to approve, least committal first', () => {
+    // Least-committal first: the last option is the merge that changes the
+    // working tree straight away, so a mis-click lands on the safest option.
     expect(approveActionDescriptors(base).map((d) => d.action)).toEqual([
       'leave-branch',
       'create-pr',
+      'merge-when-green',
+      'reword',
+      'merge-as',
       'merge',
     ])
   })
 
   it('says where the work ends up, naming the actual branches', () => {
-    const [leave, pr, merge] = approveActionDescriptors(base)
+    const all = approveActionDescriptors(base)
+    const leave = all.find((d) => d.action === 'leave-branch')
+    const pr = all.find((d) => d.action === 'create-pr')
+    const merge = all.find((d) => d.action === 'merge')
     expect(leave?.effects.join(' ')).toContain('run/abc')
     expect(pr?.effects.join(' ')).toContain('run/abc')
     expect(merge?.effects.join(' ')).toContain('main')
@@ -90,14 +102,26 @@ describe('earnedApproveActions', () => {
   it('lets a proven run merge from the front', () => {
     const earned = earnedApproveActions(all, 'proven')
     expect(earned?.primary.action).toBe('merge')
-    expect(earned?.rest.map((d) => d.action)).toEqual(['leave-branch', 'create-pr'])
+    expect(earned?.rest.map((d) => d.action)).toEqual([
+      'leave-branch',
+      'create-pr',
+      'merge-when-green',
+      'reword',
+      'merge-as',
+    ])
   })
 
   it('puts leave-branch in front of anything less than proven', () => {
     for (const key of ['partly', 'failed', 'not-run'] as const) {
       const earned = earnedApproveActions(all, key)
       expect(earned?.primary.action).toBe('leave-branch')
-      expect(earned?.rest.map((d) => d.action)).toEqual(['create-pr', 'merge'])
+      expect(earned?.rest.map((d) => d.action)).toEqual([
+        'create-pr',
+        'merge-when-green',
+        'reword',
+        'merge-as',
+        'merge',
+      ])
     }
   })
 
@@ -153,7 +177,148 @@ describe('earnedApproveActions — three earned tiers', () => {
     expect(keep?.safest).toBe(true)
   })
 
-  it('marks merge as the option that needs proof', () => {
-    expect(ds.find((d) => d.action === 'merge')?.warnUnlessProven).toBe(true)
+  it('marks every merge as the option that needs proof', () => {
+    for (const action of ['merge', 'merge-when-green', 'reword', 'merge-as'] as const) {
+      expect(ds.find((d) => d.action === action)?.warnUnlessProven).toBe(true)
+    }
+  })
+})
+
+describe('the newer approve actions', () => {
+  const all = approveActionDescriptors(base)
+
+  it('says merge-when-green waits, and merges now only when verification already passed', () => {
+    const armed = all.find((d) => d.action === 'merge-when-green')
+    const text = armed?.effects.join(' ')
+    expect(text).toMatch(/waits and merges once it does/)
+    expect(text).toMatch(/already passed/)
+    expect(text).toMatch(/refuses it, changing nothing/)
+    expect(text).toMatch(/when that merge lands/)
+    expect(text).toMatch(/fast-forwards the checkout/)
+    expect(text).not.toMatch(/stash/)
+    expect(text).toContain('run/abc')
+    expect(text).toContain('main')
+    expect(armed?.needsMessage).toBeUndefined()
+    expect(armed?.needsMergeShape).toBeUndefined()
+    expect(armed?.needsDestination).toBe(true)
+  })
+
+  it('says reword squashes into one commit and will not run without a message', () => {
+    const reword = all.find((d) => d.action === 'reword')
+    expect(reword?.needsMessage).toBe(true)
+    expect(reword?.effects.join(' ')).toMatch(/one commit on main/)
+    expect(reword?.hint).toMatch(/message you write/)
+  })
+
+  it('says merge-as lands in the chosen shape and refuses a fast-forward that cannot', () => {
+    const mergeAs = all.find((d) => d.action === 'merge-as')
+    expect(mergeAs?.needsMergeShape).toBe(true)
+    expect(mergeAs?.effects.join(' ')).toMatch(/shape you choose/)
+    expect(mergeAs?.effects.join(' ')).toMatch(/fast-forward is refused/)
+  })
+
+  it('mentions how many files each new merge would apply', () => {
+    const described = approveActionDescriptors({ ...base, fileCount: 7 })
+    for (const action of ['merge-when-green', 'reword', 'merge-as'] as const) {
+      expect(described.find((d) => d.action === action)?.effects.join(' ')).toContain('7 file')
+    }
+  })
+})
+
+describe('approveActionRequest', () => {
+  const byAction = (action: string) =>
+    approveActionDescriptors(base).find((d) => d.action === action)!
+
+  it('sends reword’s message and keeps the note as the reason', () => {
+    expect(
+      approveActionRequest(byAction('reword'), { note: ' looks good ', message: ' Ship the fix ' }),
+    ).toEqual({
+      ok: true,
+      body: { action: 'reword', reason: 'looks good', message: 'Ship the fix' },
+    })
+  })
+
+  it('refuses reword with a blank message and sends nothing', () => {
+    const refused = approveActionRequest(byAction('reword'), { message: '   ', note: 'a note' })
+    expect(refused.ok).toBe(false)
+    if (!refused.ok) expect(refused.reason).toMatch(/commit message/i)
+  })
+
+  it('sends merge-as only with a real shape', () => {
+    expect(approveActionRequest(byAction('merge-as'), { mergeAs: 'squash' })).toEqual({
+      ok: true,
+      body: { action: 'merge-as', mergeAs: 'squash' },
+    })
+    expect(approveActionRequest(byAction('merge-as'), { mergeAs: 'rebase' }).ok).toBe(false)
+    expect(approveActionRequest(byAction('merge-as'), {}).ok).toBe(false)
+  })
+
+  it('sends merge-when-green only with a named destination, and drops a leftover message', () => {
+    const missing = approveActionRequest(byAction('merge-when-green'), {
+      note: 'after checks',
+      message: 'should not ride along',
+      mergeAs: 'squash',
+    })
+    expect(missing.ok).toBe(false)
+    if (!missing.ok) expect(missing.reason).toMatch(/destination branch/i)
+
+    expect(
+      approveActionRequest(byAction('merge-when-green'), {
+        note: 'after checks',
+        message: 'should not ride along',
+        mergeAs: 'squash',
+        expectedTargetBranch: '  main  ',
+      }),
+    ).toEqual({
+      ok: true,
+      body: { action: 'merge-when-green', reason: 'after checks', expectedTargetBranch: 'main' },
+    })
+  })
+
+  it('does not attach a commit message or a destination to keeping the branch', () => {
+    expect(
+      approveActionRequest(byAction('leave-branch'), {
+        message: 'nope',
+        mergeAs: 'squash',
+        expectedTargetBranch: 'main',
+      }),
+    ).toEqual({ ok: true, body: { action: 'leave-branch' } })
+  })
+})
+
+describe('checkedOutBranchName', () => {
+  it('is the branch that is checked out', () => {
+    expect(
+      checkedOutBranchName([
+        { name: 'dev', current: false },
+        { name: ' release/next ', current: true },
+      ]),
+    ).toBe('release/next')
+  })
+
+  it('is absent when nothing is checked out', () => {
+    expect(checkedOutBranchName([{ name: 'main' }])).toBeUndefined()
+    expect(checkedOutBranchName([{ name: '  ', current: true }])).toBeUndefined()
+    expect(checkedOutBranchName(undefined)).toBeUndefined()
+  })
+})
+
+describe('mergeWhenGreenNotice', () => {
+  it('says the merge is waiting, and names a refusal', () => {
+    expect(mergeWhenGreenNotice({ mergeWhenGreen: { settleRefused: undefined } })).toEqual({
+      tone: 'neutral',
+      message: 'Set to merge once verification passes. Nothing is merged until then.',
+    })
+    expect(
+      mergeWhenGreenNotice({
+        mergeWhenGreen: { settleRefused: { reason: 'Verification failed.' } },
+      }),
+    ).toEqual({ tone: 'warning', message: 'Verification failed.' })
+  })
+
+  it('says nothing once merged, or when the review was never armed', () => {
+    expect(mergeWhenGreenNotice({ mergedAt: 1, mergeWhenGreen: {} })).toBeUndefined()
+    expect(mergeWhenGreenNotice({})).toBeUndefined()
+    expect(mergeWhenGreenNotice(undefined)).toBeUndefined()
   })
 })

@@ -81,6 +81,11 @@ export type ScreenPair = {
   earlier?: boolean
   before?: EvidenceTile
   after?: EvidenceTile
+  /**
+   * A motion clip of this screen: a recording filed under the same subject, with
+   * no phase, so it is not itself a before/after. Absent when the screen has none.
+   */
+  recording?: EvidenceTile
   /** What the verify gate made of this pair, said in place of the class's generic line. */
   note?: string
   /**

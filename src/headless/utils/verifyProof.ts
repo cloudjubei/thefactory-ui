@@ -23,6 +23,7 @@ import { partialProofView } from './processPartialProofView'
 import { PROCESS_ACCEPTED_UNCHECKED_LABEL } from './processAcceptedUncheckedConstants'
 import { formatProcessDuration, verifyReviewStatus, type VerifyReviewStatus } from './processView'
 import {
+  attachMotionClips,
   evidenceFiledWithin,
   groupEvidence,
   isVerifierFiling,
@@ -554,33 +555,36 @@ export function verifyProofView(
     ...(header?.baseSha ? { expectedBaseSha: header.baseSha } : {}),
     ...(header?.headSha ? { expectedHeadSha: header.headSha } : {}),
   }
-  const screens: ScreenPair[] = [
-    ...counted.map((p) => pairScreen(p, shas)),
-    ...newScreens.map(
-      (s): ScreenPair => ({
-        key: s.key,
-        index: s.index,
-        title: s.title,
-        class: 'new',
-        ...(s.entryPoint ? { before: s.entryPoint } : {}),
-        ...(s.tile ? { after: s.tile } : {}),
-        note: entryPairOf.has(s.id) ? NEW_SCREEN_ENTRY_NOTE : NEW_SCREEN_NOTE,
-        ...shas,
-      }),
-    ),
-    ...uncounted.map((p) => pairScreen(p, shas)),
-    ...unpaired.map(
-      (u): ScreenPair => ({
-        key: u.key,
-        index: u.index,
-        title: u.subject,
-        class: 'new',
-        ...(u.after ? { after: u.after } : {}),
-        note: u.reason,
-        ...shas,
-      }),
-    ),
-  ]
+  const screens: ScreenPair[] = attachMotionClips(
+    [
+      ...counted.map((p) => pairScreen(p, shas)),
+      ...newScreens.map(
+        (s): ScreenPair => ({
+          key: s.key,
+          index: s.index,
+          title: s.title,
+          class: 'new',
+          ...(s.entryPoint ? { before: s.entryPoint } : {}),
+          ...(s.tile ? { after: s.tile } : {}),
+          note: entryPairOf.has(s.id) ? NEW_SCREEN_ENTRY_NOTE : NEW_SCREEN_NOTE,
+          ...shas,
+        }),
+      ),
+      ...uncounted.map((p) => pairScreen(p, shas)),
+      ...unpaired.map(
+        (u): ScreenPair => ({
+          key: u.key,
+          index: u.index,
+          title: u.subject,
+          class: 'new',
+          ...(u.after ? { after: u.after } : {}),
+          note: u.reason,
+          ...shas,
+        }),
+      ),
+    ],
+    tiles,
+  )
   return {
     header,
     pairs: [...counted, ...uncounted],

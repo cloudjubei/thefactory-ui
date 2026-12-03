@@ -9,6 +9,7 @@ import {
   requestCliRunReview,
   getCliRunVerificationPlan,
   getGitBranchDiffSummary,
+  listGitBranches,
   setCliRunFileViewed,
   mergeCliRunReview,
   previewCliAgentArtifact,
@@ -34,6 +35,11 @@ import {
   type VerificationApproachOption,
   type VerifyCliRunReviewData,
 } from '../api/generated'
+import {
+  checkedOutBranchName,
+  MERGE_WHEN_GREEN_NEEDS_TARGET,
+  type ApproveMergeShape,
+} from '../utils/approveActions'
 import { verifyReviewBody } from '../utils/verifyReviewRequest'
 import { useApi } from '../api/ApiContext'
 import {
@@ -252,10 +258,23 @@ export type UseCliRunArtifact = {
   /** When the in-flight verify started, so its elapsed time counts from the press, not the run. */
   verifyStartedAtMs: number | undefined
   /**
-   * Approve the run: keep the branch, open a pull request, or merge. A refusal
-   * lands in {@link approveResult} with a reason rather than throwing.
+   * Approve the run: keep the branch, open a pull request, merge, merge once
+   * verification passes, reword, or merge in a chosen shape. A refusal lands in
+   * {@link approveResult} with a reason rather than throwing. An armed
+   * merge-when-green is not a refusal: the review is reloaded so the wait shows.
+   * Returns the result, or `undefined` when it could not be asked.
    */
-  approve: (action: CliRunApproveAction, notes?: string) => Promise<void>
+  /**
+   * The checked-out short branch a merge-when-green approval names as its
+   * destination — the approval plan's target. Absent until the branch list is
+   * read, and on a project with no git of its own.
+   */
+  destinationBranch: string | undefined
+  approve: (
+    action: CliRunApproveAction,
+    notes?: string,
+    extra?: { message?: string; mergeAs?: ApproveMergeShape; expectedTargetBranch?: string },
+  ) => Promise<CliRunApproveResult | undefined>
   /** True while an approval is in flight. */
   approving: boolean
   /** The last approval's outcome — including a refusal and why. */
@@ -363,6 +382,8 @@ export function useCliRunArtifact(
   const [requestingReview, setRequestingReview] = useState<string | undefined>(undefined)
   const [approving, setApproving] = useState(false)
   const [approveResult, setApproveResult] = useState<CliRunApproveResult | undefined>(undefined)
+  /** The checkout's short name, read once a git review is on screen. */
+  const [destinationBranch, setDestinationBranch] = useState<string | undefined>(undefined)
   const [rejecting, setRejecting] = useState(false)
   const [requestingChanges, setRequestingChanges] = useState(false)
   const [error, setError] = useState<string | undefined>(undefined)
@@ -514,6 +535,7 @@ export function useCliRunArtifact(
     setStatus(undefined)
     setAbortReason(undefined)
     setReview(undefined)
+    setDestinationBranch(undefined)
     setVerification(undefined)
     setVerdict(undefined)
     setDiffReview(undefined)
@@ -783,33 +805,80 @@ export function useCliRunArtifact(
     }
   }, [runId])
 
+  // The branch a merge-when-green approval must name: the checkout's short
+  // name, which is the approval plan's target. A shadow project has no git.
+  useEffect(() => {
+    if (!projectId || !review || review.shadow) {
+      setDestinationBranch(undefined)
+      return
+    }
+    let alive = true
+    void listGitBranches({ path: { projectId }, throwOnError: true })
+      .then(({ data }) => {
+        if (alive) setDestinationBranch(checkedOutBranchName(data.branches))
+      })
+      .catch(() => {
+        if (alive) setDestinationBranch(undefined)
+      })
+    return () => {
+      alive = false
+    }
+  }, [projectId, review])
+
   /**
-   * Approve the run one of three ways. A refused approval (policy gate, missing
-   * remote, failed merge) comes back as a RESULT rather than an error — it is a
-   * normal answer the surface has to show, not a fault.
+   * Approve the run. A refused approval (policy gate, missing remote, failed
+   * merge, a reword with no message the caller still sent, merge-when-green
+   * with no destination) comes back as a RESULT rather than an error — it is
+   * a normal answer the surface has to show, not a fault. Arming a
+   * merge-when-green reloads like an approval, so the review shows that it is
+   * waiting. That action names the checked-out branch as expectedTargetBranch.
    */
   const approve = useCallback(
-    async (action: CliRunApproveAction, notes?: string) => {
-      if (!runId || !projectId) return
+    async (
+      action: CliRunApproveAction,
+      notes?: string,
+      extra?: { message?: string; mergeAs?: ApproveMergeShape; expectedTargetBranch?: string },
+    ): Promise<CliRunApproveResult | undefined> => {
+      if (!runId || !projectId) return undefined
+      const named = extra?.expectedTargetBranch?.trim() || undefined
+      const destination = action === 'merge-when-green' ? named || destinationBranch : undefined
+      if (action === 'merge-when-green' && !destination) {
+        const refused: CliRunApproveResult = {
+          action,
+          approved: false,
+          blockedReason: MERGE_WHEN_GREEN_NEEDS_TARGET,
+        }
+        setApproveResult(refused)
+        return refused
+      }
       const epoch = epochRef.current
       setApproving(true)
       setError(undefined)
       try {
         const { data } = await approveCliRunReview({
           path: { runId },
-          body: { projectId, action, ...(notes ? { reason: notes } : {}) },
+          body: {
+            projectId,
+            action,
+            ...(notes ? { reason: notes } : {}),
+            ...(extra?.message ? { message: extra.message } : {}),
+            ...(extra?.mergeAs ? { mergeAs: extra.mergeAs } : {}),
+            ...(destination ? { expectedTargetBranch: destination } : {}),
+          },
           throwOnError: true,
         })
-        if (epoch !== epochRef.current) return
+        if (epoch !== epochRef.current) return data
         setApproveResult(data)
-        if (data?.approved) await reload()
+        if (data?.approved || data?.armed) await reload()
+        return data
       } catch (err: unknown) {
         if (epoch === epochRef.current) setError(err instanceof Error ? err.message : String(err))
+        return undefined
       } finally {
         setApproving(false)
       }
     },
-    [runId, projectId, reload],
+    [runId, projectId, reload, destinationBranch],
   )
 
   /**
@@ -1032,6 +1101,7 @@ export function useCliRunArtifact(
     mergeResult,
     approve,
     approving,
+    destinationBranch,
     approveResult,
     verify,
     verifying,
