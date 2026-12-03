@@ -1,11 +1,18 @@
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-const api = vi.hoisted(() => ({ getRun: vi.fn(), verify: vi.fn() }))
+const api = vi.hoisted(() => ({
+  getRun: vi.fn(),
+  verify: vi.fn(),
+  branches: vi.fn(),
+  approve: vi.fn(),
+}))
 vi.mock('../api/generated', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/generated')>()),
   getCliAgentRun: api.getRun,
   verifyCliRunReview: api.verify,
+  listGitBranches: api.branches,
+  approveCliRunReview: api.approve,
 }))
 vi.mock('../api/ApiContext', () => ({
   useApi: () => ({ ws: { on: () => () => {}, onReconnect: () => () => {} } }),
@@ -154,5 +161,93 @@ describe('useCliRunArtifact verify', () => {
     expect(result.current.verifying).toBe(false)
     expect(result.current.verifyingCheckIds).toBeUndefined()
     expect(result.current.verification).toMatchObject({ status: 'passed' })
+  })
+})
+
+describe('useCliRunArtifact merge when green', () => {
+  const reviewed = {
+    ...RUN,
+    review: { branch: 'run/abc', baseSha: 'abc123' },
+  }
+
+  it('names the checked-out branch on the approve body', async () => {
+    api.branches.mockResolvedValue({
+      data: {
+        branches: [
+          { name: 'dev', current: false },
+          { name: 'main', current: true },
+        ],
+      },
+    })
+    api.approve.mockResolvedValue({
+      data: { action: 'merge-when-green', approved: false, armed: true },
+    })
+    api.getRun.mockResolvedValue({ data: reviewed })
+    const hook = renderHook(() => useCliRunArtifact('run-1', 'proj'))
+    await waitFor(() => expect(hook.result.current.destinationBranch).toBe('main'))
+
+    await act(async () => {
+      await hook.result.current.approve('merge-when-green', 'after checks')
+    })
+
+    expect(api.approve).toHaveBeenCalledWith(
+      expect.objectContaining({
+        path: { runId: 'run-1' },
+        body: {
+          projectId: 'proj',
+          action: 'merge-when-green',
+          reason: 'after checks',
+          expectedTargetBranch: 'main',
+        },
+      }),
+    )
+  })
+
+  it('sends the destination the dialog named', async () => {
+    api.branches.mockResolvedValue({
+      data: { branches: [{ name: 'main', current: true }] },
+    })
+    api.approve.mockResolvedValue({
+      data: { action: 'merge-when-green', approved: false, armed: false },
+    })
+    api.getRun.mockResolvedValue({ data: reviewed })
+    const hook = renderHook(() => useCliRunArtifact('run-1', 'proj'))
+    await waitFor(() => expect(hook.result.current.destinationBranch).toBe('main'))
+
+    await act(async () => {
+      await hook.result.current.approve('merge-when-green', undefined, {
+        expectedTargetBranch: 'release/next',
+      })
+    })
+
+    expect(api.approve).toHaveBeenCalledWith(
+      expect.objectContaining({
+        body: {
+          projectId: 'proj',
+          action: 'merge-when-green',
+          expectedTargetBranch: 'release/next',
+        },
+      }),
+    )
+  })
+
+  it('does not post merge-when-green when no branch is checked out', async () => {
+    api.branches.mockResolvedValue({ data: { branches: [{ name: 'main', current: false }] } })
+    api.getRun.mockResolvedValue({ data: reviewed })
+    const hook = renderHook(() => useCliRunArtifact('run-1', 'proj'))
+    await waitFor(() => expect(hook.result.current.loading).toBe(false))
+    await waitFor(() => expect(api.branches).toHaveBeenCalled())
+    await act(async () => {
+      await Promise.resolve()
+    })
+
+    let result: unknown
+    await act(async () => {
+      result = await hook.result.current.approve('merge-when-green')
+    })
+
+    expect(api.approve).not.toHaveBeenCalled()
+    expect(result).toMatchObject({ approved: false })
+    expect(hook.result.current.approveResult?.blockedReason).toMatch(/destination branch/i)
   })
 })

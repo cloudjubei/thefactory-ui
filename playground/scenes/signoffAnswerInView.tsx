@@ -5,11 +5,29 @@ import { processAnswerPendingLine } from 'thefactory-ui/headless'
 import AnswerPendingLine from '../../src/web/compound/process/AnswerPendingLine'
 import IntegrationChooser from '../../src/web/compound/process/IntegrationChooser'
 import type { Scene } from '../showcase/types'
+import { OnFixtures, type FixtureRoutes } from './onFixtures'
 
 const noop = () => {}
+const RUN_ID = '5db1f3c1-2d6c-4a47-9814-5fe2bd529d5f'
 const WORK_BRANCH = {
   name: 'factory/review-evidence-knowledge-media-and-sign-off-5db1f3c1',
   baseRef: 'main',
+}
+const TITLE = 'Review evidence: knowledge, media and sign-off detail'
+
+const CHOOSER_ROUTES: FixtureRoutes = {
+  '/api/v1/process-runs/{runId}/integration-options': () => ({
+    title: TITLE,
+    commits: ['Beat-labelled scrubber for the walkthrough — developer, attempt 1'],
+    fastForward: true,
+    identities: [],
+    accounts: [],
+    defaults: {
+      merge: `Merge ${WORK_BRANCH.name}: ${TITLE}`,
+      squash: TITLE,
+      pullRequest: { title: TITLE, body: '' },
+    },
+  }),
 }
 
 function ReviewCard({ children }: { children: ReactNode }) {
@@ -25,21 +43,23 @@ function ReviewCard({ children }: { children: ReactNode }) {
 
 function ChooserBelowTheFold() {
   return (
-    <div className="mx-auto h-[420px] w-[600px] max-w-full overflow-y-auto rounded-lg border border-(--border-subtle) bg-(--surface-base) p-4">
-      <div className="flex h-[520px] items-start text-[12.5px] text-(--text-muted)">
-        The review’s evidence, above the answers.
-      </div>
-      <ReviewCard>
-        <div className="rounded-lg border border-(--status-review-soft-border) bg-(--status-review-soft-bg) p-3">
-          <IntegrationChooser
-            runId="5db1f3c1-2d6c-4a47-9814-5fe2bd529d5f"
-            workBranch={WORK_BRANCH}
-            onChoose={noop}
-            onCancel={noop}
-          />
+    <OnFixtures routes={CHOOSER_ROUTES}>
+      <div className="mx-auto h-[420px] w-[600px] max-w-full overflow-y-auto rounded-lg border border-(--border-subtle) bg-(--surface-base) p-4">
+        <div className="flex h-[520px] items-start text-[12.5px] text-(--text-muted)">
+          The review’s evidence, above the answers.
         </div>
-      </ReviewCard>
-    </div>
+        <ReviewCard>
+          <div className="rounded-lg border border-(--status-review-soft-border) bg-(--status-review-soft-bg) p-3">
+            <IntegrationChooser
+              runId={RUN_ID}
+              workBranch={WORK_BRANCH}
+              onChoose={noop}
+              onCancel={noop}
+            />
+          </div>
+        </ReviewCard>
+      </div>
+    </OnFixtures>
   )
 }
 

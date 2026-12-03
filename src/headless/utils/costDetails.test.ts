@@ -18,6 +18,7 @@ import {
   isListPartial,
   isUnreported,
   messageUsageCost,
+  messageUsageSourceLabel,
   notReportedBy,
   pickCost,
   reportingToolOf,
@@ -1472,6 +1473,8 @@ describe('cliRunMessageUsage', () => {
       billing: 'subscription',
       listCostUsd: 0.0066657,
       byModel: [composerSpend],
+      source: 'cli',
+      cliTool: 'cursor-agent',
     })
   })
 
@@ -1494,6 +1497,8 @@ describe('cliRunMessageUsage', () => {
     expect(usage).toEqual({
       billing: 'subscription',
       byModel: cliRunCost(cursorAcpTurn)?.byModel,
+      source: 'cli',
+      cliTool: 'cursor-agent',
     })
     expect(usage).not.toHaveProperty('cost')
     const view = costDetailsView(messageUsageCost(usage!, 'cli-agent/cursor-agent/auto'))
@@ -1513,6 +1518,8 @@ describe('cliRunMessageUsage', () => {
       cost: 0,
       billing: 'subscription',
       byModel: [claudeCutShortSpend],
+      source: 'cli',
+      cliTool: 'claude-code',
     })
   })
 
@@ -1526,6 +1533,13 @@ describe('cliRunMessageUsage', () => {
 
   it('is undefined for a run that recorded nothing', () => {
     expect(cliRunMessageUsage({ cli: { tool: 'codex', version: '' } })).toBeUndefined()
+  })
+
+  it('marks the turn cli, and names the tool only when the run recorded one', () => {
+    expect(cliRunMessageUsage(cursorRun)).toMatchObject({ source: 'cli', cliTool: 'cursor-agent' })
+    const unnamed = cliRunMessageUsage({ ...cursorRun, cli: undefined })
+    expect(unnamed?.source).toBe('cli')
+    expect(unnamed).not.toHaveProperty('cliTool')
   })
 })
 
@@ -1576,6 +1590,10 @@ describe('messageUsageCost', () => {
     expect(view?.rows.map((r) => r.billingLabel)).toEqual(['Included in your Cursor subscription'])
     expect(view?.rows.map((r) => r.model)).toEqual(['Composer 2.5'])
     expect(view?.charged).toBe('$?')
+    expect(messageUsageCost(usage, 'cli-agent/cursor-agent/composer-2.5')).toMatchObject({
+      source: 'cli',
+      cliTool: 'cursor-agent',
+    })
   })
 
   it("names the row after the message's model over an older turn's model kept on its usage", () => {
@@ -1613,5 +1631,54 @@ describe('messageUsageCost', () => {
 
   it('is undefined for usage with neither tokens nor a charge', () => {
     expect(messageUsageCost({}, undefined)).toBeUndefined()
+  })
+
+  it("carries an API turn's source and drops a CLI name that does not belong on it", () => {
+    const cost = messageUsageCost(
+      {
+        promptTokens: 10,
+        completionTokens: 2,
+        cost: 0.001,
+        source: 'api',
+        cliTool: 'claude-code',
+      },
+      { provider: 'openai', model: 'gpt-5.5' },
+    )
+    expect(cost?.source).toBe('api')
+    expect(cost).not.toHaveProperty('cliTool')
+    expect(
+      messageUsageSourceLabel(
+        { promptTokens: 10, completionTokens: 2, cost: 0.001, source: 'api' },
+        'gpt-5.5',
+      ),
+    ).toBe('API')
+  })
+
+  it("carries a CLI turn's source and tool onto the cost the chip reads", () => {
+    const usage = {
+      promptTokens: 10,
+      completionTokens: 2,
+      cost: 0,
+      billing: 'subscription' as const,
+      source: 'cli' as const,
+      cliTool: 'claude-code',
+    }
+    expect(messageUsageCost(usage, 'cli-agent/claude-code/claude-sonnet-5')).toMatchObject({
+      source: 'cli',
+      cliTool: 'claude-code',
+    })
+    expect(messageUsageSourceLabel(usage, 'cli-agent/claude-code/claude-sonnet-5')).toBe('CLI')
+  })
+
+  it('names no source when the message stored none, or measured nothing', () => {
+    const stored = { promptTokens: 10, completionTokens: 2, cost: 0 }
+    expect(messageUsageCost(stored, 'gpt-5.5')).not.toHaveProperty('source')
+    expect(messageUsageSourceLabel(stored, 'gpt-5.5')).toBeUndefined()
+    expect(
+      messageUsageSourceLabel(
+        { promptTokens: 0, completionTokens: 0, cost: 0, source: 'cli', cliTool: 'codex' },
+        'cli-agent/cursor-agent/auto',
+      ),
+    ).toBeUndefined()
   })
 })

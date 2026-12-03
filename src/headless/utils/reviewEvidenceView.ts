@@ -10,6 +10,7 @@ import {
   REPORT_AUTHOR_BY_APPROACH,
   REPORT_PROVENANCE,
   SCREEN_PAIR_CAPTURING_META,
+  SCREEN_PAIR_MOTION_LABEL,
   STEP_REPORT_AUTHORS,
   SCREEN_PAIR_FACT,
   SCREEN_PAIR_META,
@@ -256,6 +257,119 @@ function earliestCreatedAt(group: EvidenceGroup): number {
   return times.length > 0 ? Math.min(...times) : Number.MAX_SAFE_INTEGER
 }
 
+function groupTiles(groups: readonly EvidenceGroup[]): EvidenceTile[] {
+  const tiles: EvidenceTile[] = []
+  for (const group of groups) {
+    if (group.before) tiles.push(group.before)
+    if (group.after) tiles.push(group.after)
+    for (const single of group.singles) tiles.push(single)
+  }
+  return tiles
+}
+
+/**
+ * A short clip of one screen: a recording filed under that screen's subject,
+ * with no phase, so it is not a before/after of its own.
+ *
+ * The story walkthrough is a recording too. It attaches only when its subject
+ * is that screen's — a story title does not match a page name.
+ */
+function isMotionClip(tile: EvidenceTile): boolean {
+  const subject = tile.ref.subject
+  return (
+    tile.ref.kind === 'recording' &&
+    tile.ref.phase === undefined &&
+    subject !== undefined &&
+    subject.trim().length > 0
+  )
+}
+
+/** Equal when either side never recorded the field — a legacy filing is not a mismatch. */
+function sameWhenSet(a: string | undefined, b: string | undefined): boolean {
+  return a === undefined || b === undefined || a === b
+}
+
+/**
+ * The still this clip has to agree with.
+ *
+ * The after is the screen on the branch. A before is that screen only when it
+ * names the same subject — a removed screen, or a pair. A new screen's before
+ * is the entry point it opens from, and with the capture missing that still is
+ * a different subject: matching it would badge the thumbnail with the entry
+ * point's clip and miss a clip of the new screen.
+ */
+function motionHead(
+  pair: Pick<ScreenPair, 'before' | 'after' | 'title' | 'class'>,
+): EvidenceTile | undefined {
+  const after = pair.after
+  if (after && after.ref.kind !== 'recording') return after
+  if (pair.class === 'new') return undefined
+  const before = pair.before
+  if (!before || before.ref.kind === 'recording') return undefined
+  if (pair.title && before.ref.subject && before.ref.subject !== pair.title) return undefined
+  return before
+}
+
+/**
+ * The clip belongs to this pair when it names the same screen and, where both
+ * recorded a build, the same platform, variant and head commit. The head side
+ * is the after — the clip is of the branch, not the base. A new screen whose
+ * capture is missing is matched by its own title, never by the entry point.
+ */
+function motionClipMatches(
+  clip: EvidenceTile,
+  pair: Pick<ScreenPair, 'before' | 'after' | 'title' | 'class'>,
+): boolean {
+  if (pair.after?.ref.id === clip.ref.id || pair.before?.ref.id === clip.ref.id) return false
+  const head = motionHead(pair)
+  const subject = (
+    head?.ref.subject ?? (pair.class === 'new' && !pair.after ? pair.title : '')
+  ).trim()
+  if (!subject || subject !== clip.ref.subject) return false
+  if (!head) return true
+  return (
+    sameWhenSet(clip.ref.build?.platform, head.ref.build?.platform) &&
+    sameWhenSet(clip.ref.build?.variant, head.ref.build?.variant) &&
+    sameWhenSet(clip.ref.build?.sha, head.ref.build?.sha)
+  )
+}
+
+function newestClip(clips: readonly EvidenceTile[]): EvidenceTile {
+  return clips.reduce((best, clip) => (clip.ref.createdAt >= best.ref.createdAt ? clip : best))
+}
+
+/**
+ * Put each screen's motion clip on the pair. A clip that matches nothing is
+ * left where it was — the caller still has it among the recordings.
+ */
+export function attachMotionClips<
+  T extends Pick<ScreenPair, 'before' | 'after' | 'title' | 'class'>,
+>(pairs: readonly T[], tiles: readonly EvidenceTile[]): T[] {
+  const clips = tiles.filter(isMotionClip)
+  if (clips.length === 0) return pairs as T[]
+  let changed = false
+  const next = pairs.map((pair) => {
+    const matches = clips.filter((clip) => motionClipMatches(clip, pair))
+    if (matches.length === 0) return pair
+    changed = true
+    // `recording` is already on ScreenPair. The assertion keeps the pair's own
+    // fields (a proof screen, or a strip tile that has no index yet).
+    return { ...pair, recording: newestClip(matches) } as T
+  })
+  return changed ? next : (pairs as T[])
+}
+
+/** The accessible name of a screen tile. A motion clip is part of the name, not only a picture. */
+export function screenPairOpenLabel(
+  pair: Pick<ScreenPair, 'title' | 'recording'>,
+  opts: { capturing: boolean },
+): string {
+  if (opts.capturing) return `${pair.title} — still capturing`
+  return pair.recording
+    ? `Compare ${pair.title} — ${SCREEN_PAIR_MOTION_LABEL}`
+    : `Compare ${pair.title}`
+}
+
 function pairedScreenClass(before: EvidenceTile, after: EvidenceTile): ScreenPairClass {
   const comparison = after.ref.comparison
   if (!comparison) return 'pair'
@@ -272,9 +386,11 @@ function pairedScreenClass(before: EvidenceTile, after: EvidenceTile): ScreenPai
  * The Screens strip, changed pairs first, then the rest in walkthrough order.
  *
  * Only images take part: a written report is not a screen. Paired groups become
- * one tile; each unpaired image becomes its own. Order is by first capture time,
- * so the index reads as "where in the walkthrough this was", and it is assigned
- * once here — filtering the strip later must not shift it.
+ * one tile; each unpaired image becomes its own. A recording filed under a
+ * screen's subject, with no phase, is that screen's motion clip — it rides on
+ * the pair instead of becoming a tile of its own. Order is by first capture
+ * time, so the index reads as "where in the walkthrough this was", and it is
+ * assigned once here — filtering the strip later must not shift it.
  */
 export function screenPairs(groups: readonly EvidenceGroup[]): ScreenPair[] {
   const raw: Omit<ScreenPair, 'index'>[] = []
@@ -313,10 +429,20 @@ export function screenPairs(groups: readonly EvidenceGroup[]): ScreenPair[] {
       timed.push(single.ref.createdAt)
     }
   }
-  return raw
+  const annotated = attachMotionClips(raw, groupTiles(groups))
+  const attached = new Set(
+    annotated.flatMap((pair) => (pair.recording ? [pair.recording.ref.id] : [])),
+  )
+  // A gif clip is an image, so the loop above would give it a tile of its own.
+  // Once it is attached to its screen, that tile is the clip, not a screen.
+  return annotated
     .map((pair, i) => ({ pair, at: timed[i] }))
+    .filter(
+      ({ pair }) =>
+        !attached.has(pair.after?.ref.id ?? '') && !attached.has(pair.before?.ref.id ?? ''),
+    )
     .sort((a, b) => a.at - b.at)
-    .map(({ pair }, i) => ({ index: i + 1, ...pair }))
+    .map(({ pair }, i) => ({ ...pair, index: i + 1 }))
     .sort((a, b) => Number(b.class === 'changed') - Number(a.class === 'changed'))
 }
 

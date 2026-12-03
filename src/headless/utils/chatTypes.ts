@@ -14,6 +14,7 @@ import type {
   ChatOpenChangesCard,
   ChatOpenQuestionsCard,
   ProcessManagerChatCard,
+  LLMCostSourceKind,
   UsageCompletenessReason,
   UsageTokenFields,
   VideoMarkedMoment,
@@ -134,6 +135,13 @@ export type MessageUsageLike = {
   tokenFields?: Partial<UsageTokenFields>
   /** Why the turn's counts fall short of, or only estimate, what was spent; absent when nothing is missing. */
   incompleteReasons?: UsageCompletenessReason[]
+  /**
+   * Where the message's tokens were spent: an API call (`api`) or a CLI agent's
+   * turn (`cli`). Absent on messages stored before it was kept.
+   */
+  source?: LLMCostSourceKind
+  /** The CLI that ran a `cli` turn (e.g. `claude-code`), when known. Absent for `api`. */
+  cliTool?: string
 }
 
 export type ChatMessageLike = {

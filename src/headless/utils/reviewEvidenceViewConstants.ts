@@ -33,6 +33,9 @@ export const SCREEN_PAIR_META: Record<ScreenPairClass, string> = {
 /** The strip's line under a tile while its capture is still running. */
 export const SCREEN_PAIR_CAPTURING_META = 'capturing…'
 
+/** The mark on a screen tile that has a same-subject motion clip. */
+export const SCREEN_PAIR_MOTION_LABEL = 'Motion clip'
+
 /** What a pair IS, said under the comparison when the gate left no note on it. */
 export const SCREEN_PAIR_FACT: Record<ScreenPairClass, string> = {
   pair: 'Captured on both the base and the branch.',

@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 
 import {
+  SCREEN_PAIR_MOTION_LABEL,
   proofScreensPane,
   proofThumbnailFrame,
+  screenPairOpenLabel,
   type EvidenceTile,
   type ProofPairView,
   type ProofThumbnail,
@@ -12,7 +14,7 @@ import {
   type VerifyProofTone,
   type VerifyProofView,
 } from '../../../headless'
-import { IconChevronRight, IconDownload } from '../../icons'
+import { IconChevronRight, IconDownload, IconVideo } from '../../icons'
 import { Button } from '../../primitives/Button'
 import SegmentedControl from '../../primitives/SegmentedControl'
 import { NotShownList, ShownTitle } from './PartialProofLists'
@@ -187,7 +189,10 @@ function Thumbnail({
       <button
         type="button"
         onClick={() => onOpen(thumb.key)}
-        aria-label={`Compare ${thumb.subject}`}
+        aria-label={screenPairOpenLabel(
+          { title: thumb.subject, recording: thumb.screen.recording },
+          { capturing: false },
+        )}
         className="relative block w-[92px] overflow-hidden rounded-md border border-(--border-default) bg-(--surface-muted) text-left leading-none transition hover:border-(--accent-primary) hover:shadow-md"
       >
         {frame.tile?.dataUri ? (
@@ -203,6 +208,14 @@ function Thumbnail({
             {frame.absent}
           </span>
         )}
+        {thumb.screen.recording ? (
+          <span
+            title={SCREEN_PAIR_MOTION_LABEL}
+            className="absolute bottom-1 left-1 z-10 grid size-5 place-items-center rounded-full bg-black/70 text-white"
+          >
+            <IconVideo className="size-3" />
+          </span>
+        ) : null}
         {thumb.marker ? (
           <span className="absolute bottom-1 right-1 rounded bg-(--accent-primary) px-1 text-[10px] font-bold leading-[1.4] tabular-nums text-white">
             {thumb.marker}

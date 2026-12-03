@@ -2569,6 +2569,123 @@ describe('verifyProofView — before/after recordings', () => {
     expect(verifyProofView(proof(), tiles).videoPairs).toEqual([])
   })
 
+  it('does not badge a missing new screen with a clip of its entry point', () => {
+    const base = { sha: 'base', platform: 'web' as const, variant: 'desktop', dirty: false }
+    const head = { sha: 'head', platform: 'web' as const, variant: 'desktop', dirty: false }
+    const clip = (
+      id: string,
+      subject: string,
+      createdAt: number,
+      build?: { sha: string; platform: 'web'; variant: string; dirty: boolean },
+    ) =>
+      tile({
+        id,
+        kind: 'recording',
+        mediaType: 'video/mp4',
+        path: `${id}.mp4`,
+        subject,
+        createdAt,
+        ...(build ? { build } : {}),
+      })
+    // The new screen's capture is absent. The before is the entry point, a
+    // different subject. A clip of that entry point must not ride on the
+    // thumbnail — including one that omits its sha — and a clip of the new
+    // screen must.
+    const v = verifyProofView(
+      proof({
+        pairs: [
+          pair({
+            subject: 'roles',
+            beforeId: 'menu',
+            afterId: 'roles-missing',
+            counted: true,
+            newScreen: true,
+          }),
+        ],
+        newScreenIds: ['roles-missing'],
+        recordingIds: ['entry-clip', 'branch-entry', 'screen-clip'],
+      }),
+      [
+        tile({ id: 'menu', phase: 'before', subject: 'home', createdAt: 1, build: base }),
+        clip('entry-clip', 'home', 40),
+        clip('branch-entry', 'home', 30, head),
+        clip('screen-clip', 'roles', 20, head),
+      ],
+      { standing: 'passed' },
+    )
+    const screen = v.screens.find((s) => s.key.endsWith('new:roles-missing'))
+    expect(screen?.after).toBeUndefined()
+    expect(screen?.before?.ref.subject).toBe('home')
+    expect(screen?.title).toBe('roles')
+    expect(screen?.recording?.ref.id).toBe('screen-clip')
+  })
+
+  it('keeps the match on a new screen once its capture is there', () => {
+    const base = { sha: 'base', platform: 'web' as const, variant: 'desktop', dirty: false }
+    const head = { sha: 'head', platform: 'web' as const, variant: 'desktop', dirty: false }
+    const clip = (id: string, subject: string, createdAt: number, sha: string) =>
+      tile({
+        id,
+        kind: 'recording',
+        mediaType: 'video/mp4',
+        path: `${id}.mp4`,
+        subject,
+        createdAt,
+        build: { ...head, sha },
+      })
+    const v = verifyProofView(
+      proof({
+        pairs: [
+          pair({
+            subject: 'roles',
+            beforeId: 'menu',
+            afterId: 'roles-after',
+            counted: true,
+            newScreen: true,
+          }),
+        ],
+        newScreenIds: ['roles-after'],
+        recordingIds: ['entry-clip', 'screen-clip', 'other-head'],
+      }),
+      [
+        tile({ id: 'menu', phase: 'before', subject: 'home', createdAt: 1, build: base }),
+        tile({ id: 'roles-after', phase: 'after', subject: 'roles', createdAt: 2, build: head }),
+        clip('entry-clip', 'home', 50, 'base'),
+        clip('other-head', 'roles', 40, 'other'),
+        clip('screen-clip', 'roles', 30, 'head'),
+      ],
+      { standing: 'passed' },
+    )
+    const screen = v.screens.find((s) => s.after?.ref.id === 'roles-after')
+    expect(screen?.before?.ref.id).toBe('menu')
+    expect(screen?.recording?.ref.id).toBe('screen-clip')
+  })
+
+  it('puts a same-subject clip with no phase on that screen', () => {
+    const clip = tile({
+      id: 'motion',
+      kind: 'recording',
+      mediaType: 'video/mp4',
+      subject: 'feed',
+      createdAt: 50,
+    })
+    const still = tile({ id: 'feed-after', phase: 'after', subject: 'feed', createdAt: 10 })
+    const v = verifyProofView(
+      proof({
+        pairs: [
+          pair({ subject: 'feed', beforeId: 'missing', afterId: 'feed-after', counted: true }),
+        ],
+        recordingIds: ['motion'],
+      }),
+      [still, clip],
+      { standing: 'passed' },
+    )
+    expect(v.screens.find((s) => s.after?.ref.id === 'feed-after')?.recording?.ref.id).toBe(
+      'motion',
+    )
+    expect(v.videoPairs).toEqual([])
+  })
+
   it('keeps a recording a pair shows out of the ones the gate did not cover, too', () => {
     const ev = verifyAttemptEvidence(
       {

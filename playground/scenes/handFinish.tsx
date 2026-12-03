@@ -193,6 +193,7 @@ export const HAND_FINISH_SCENES: Scene[] = [
         title: 'Asked first',
         description:
           'It skips steps, so it asks: the step marked done at the commit, the step moved to, and how many in between are skipped.',
+        overlay: true,
         render: () => frame(<Stop run={HAND_FINISH_RUN} start="confirm" />),
       },
       {

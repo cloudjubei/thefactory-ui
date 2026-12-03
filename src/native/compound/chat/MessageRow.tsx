@@ -24,7 +24,8 @@ import {
   nativeShadows,
   nativeSpace,
 } from '../../../tokens/native'
-import { messageUsageCost } from '../../../headless/utils/costDetails'
+import { messageUsageCost, messageUsageSourceLabel } from '../../../headless/utils/costDetails'
+import { USAGE_SOURCE_LABELS } from '../../../headless/utils/costDetailsConstants'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
 import { cliDotColor, cliLabel, parseCliAgentModelTag } from '../../../headless/utils/cliRunner'
 import { modelDisplayName } from '../../../headless/utils/runModel'
@@ -123,33 +124,44 @@ function CollapsibleContent({
 }
 
 /**
- * Compact per-message usage chip — pressable. Just shows `$` (matches web).
- * Web reveals the cost details in a hover tooltip; touch has no hover, so on
- * tap the host opens a `MessageUsageSheet` with them. Shown, like its web
- * peer, only when the message measured something: a stored CLI turn's
- * zero-token placeholder has no details to open.
+ * Compact per-message usage chip — pressable. Shows `$`, and API or CLI when
+ * the message stored where its tokens were spent (matches web). Web reveals
+ * the cost details in a hover tooltip; touch has no hover, so on tap the host
+ * opens a `MessageUsageSheet` with them. Shown, like its web peer, only when
+ * the message measured something: a stored CLI turn's zero-token placeholder
+ * has no details to open.
  */
 function UsageChip({ msg, onPress }: { msg: ChatMessageLike; onPress?: () => void }) {
   const { theme } = useNativeTheme()
   const usage = msg.usage
-  const measured = useMemo(
-    () => (usage ? messageUsageCost(usage, msg.model) !== undefined : false),
+  const cost = useMemo(
+    () => (usage ? messageUsageCost(usage, msg.model) : undefined),
     [usage, msg.model],
   )
-  if (!measured) return null
+  if (!cost) return null
+  const sourceLabel = cost.source ? USAGE_SOURCE_LABELS[cost.source] : undefined
   return (
     <Pressable
       onPress={onPress}
       disabled={!onPress}
       hitSlop={6}
       accessibilityRole={onPress ? 'button' : undefined}
-      accessibilityLabel={onPress ? 'View message usage details' : undefined}
+      accessibilityLabel={
+        onPress
+          ? sourceLabel
+            ? `View ${sourceLabel} message usage details`
+            : 'View message usage details'
+          : undefined
+      }
     >
       <View
         // Bumped padding so the `$` chip matches the model chip's height
         // (4px vert + 6px horiz = ~22-24px tall) and sits visually centred
         // with the AI avatar. Matches web's chip dimensions.
         style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 4,
           paddingHorizontal: 6,
           paddingVertical: 3,
           borderRadius: nativeRadii.round,
@@ -167,6 +179,18 @@ function UsageChip({ msg, onPress }: { msg: ChatMessageLike; onPress?: () => voi
         >
           $
         </Text>
+        {sourceLabel ? (
+          <Text
+            style={{
+              fontSize: 10,
+              fontWeight: '600',
+              letterSpacing: 0.4,
+              color: theme.text.secondary,
+            }}
+          >
+            {sourceLabel}
+          </Text>
+        ) : null}
       </View>
     </Pressable>
   )
@@ -525,6 +549,7 @@ function MessageRow({
       : cliLabel(cliTag.cli)
     : rawModelStr && modelDisplayName(rawModelStr)
   const modelDotColor = cliTag ? cliDotColor(cliTag.cli) : theme.accent.primary
+  const usageSource = messageUsageSourceLabel(msg.usage, msg.model)
   const files = msg.files
 
   return (
@@ -616,7 +641,7 @@ function MessageRow({
                   </Text>
                 </View>
               ) : null}
-              {modelLabel ? (
+              {modelLabel && !usageSource ? (
                 <View
                   style={{
                     paddingHorizontal: nativeSpace[3],

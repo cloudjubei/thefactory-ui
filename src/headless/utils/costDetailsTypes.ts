@@ -1,4 +1,10 @@
-import type { BillingBasis, CliRun, ModelSpend, ProcessEntryCost } from 'thefactory-tools/types'
+import type {
+  BillingBasis,
+  CliRun,
+  LLMCostSourceKind,
+  ModelSpend,
+  ProcessEntryCost,
+} from 'thefactory-tools/types'
 
 /**
  * One model's spend as a cost's details read it.
@@ -35,6 +41,18 @@ export type CostSpend = Omit<ModelSpend, 'billing'> & {
  * surface opens the same details view.
  */
 export type CostSource = Omit<ProcessEntryCost, 'byModel'> & { byModel?: CostSpend[] }
+
+/**
+ * A chat message's usage as a cost, with where those tokens were spent when the
+ * message stored it. The `$` chip reads {@link MessageUsageCost.source} for its
+ * API/CLI pill; a pipeline cost never carries one.
+ */
+export type MessageUsageCost = CostSource & {
+  /** Where this message's tokens were spent. Absent when the message stored none. */
+  source?: LLMCostSourceKind
+  /** The CLI that ran a `cli` message, when known. */
+  cliTool?: string
+}
 
 /**
  * The CLI-run fields a cost is read from. Structural, so both the tools

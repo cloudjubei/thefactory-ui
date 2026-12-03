@@ -14,6 +14,9 @@ import { answerFeatureQuestion } from '../../../headless/api'
 import {
   aggregateTestCounts,
   approveActionDescriptors,
+  approveActionRequest,
+  mergeWhenGreenNotice,
+  MERGE_SHAPE_CHOICES,
   PROCESS_INTEGRATION_SHADOW,
   censusFeatures,
   capabilitySetupHandler,
@@ -77,6 +80,13 @@ import { useNativeTheme } from '../../hooks/useNativeTheme'
 import Alert from '../../primitives/Alert'
 import { Button } from '../../primitives/Button'
 import { Input } from '../../primitives/Input'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '../../primitives/Select'
 import { Modal } from '../../primitives/Modal'
 import Tooltip from '../../primitives/Tooltip'
 import CostChip from '../chips/CostChip'
@@ -246,6 +256,7 @@ export default function CliRunArtifactPanel({
     approve,
     approving,
     approveResult,
+    destinationBranch,
     reject,
     rejecting,
     requestChanges,
@@ -275,6 +286,22 @@ export default function CliRunArtifactPanel({
   const [answering, setAnswering] = useState<string | undefined>()
   const [pendingApprove, setPendingApprove] = useState<ApproveActionDescriptor | undefined>()
   const [approveNote, setApproveNote] = useState('')
+  const [approveMessage, setApproveMessage] = useState('')
+  const [mergeAs, setMergeAs] = useState('')
+  const openApprove = (action: ApproveActionDescriptor) => {
+    setApproveNote('')
+    setApproveMessage('')
+    setMergeAs('')
+    setPendingApprove(action)
+  }
+  const approveRequest = pendingApprove
+    ? approveActionRequest(pendingApprove, {
+        note: approveNote,
+        message: approveMessage,
+        mergeAs,
+        ...(destinationBranch ? { expectedTargetBranch: destinationBranch } : {}),
+      })
+    : undefined
   const [pendingHandoff, setPendingHandoff] = useState<
     { row: CheckMethodRow; request: HandoffRequest } | undefined
   >()
@@ -563,13 +590,17 @@ export default function CliRunArtifactPanel({
   const approveOptions = approveActionDescriptors({
     shadow: review?.shadow === true,
     branch: review?.branch ?? 'the review branch',
-    baseBranch: 'the working branch',
+    baseBranch: destinationBranch ?? 'the working branch',
     hasRemote: true,
     fileCount: counts.total,
   })
+  const confirming =
+    pendingApprove &&
+    (approveOptions.find((option) => option.action === pendingApprove.action) ?? pendingApprove)
   const earned = earnedApproveActions(approveOptions, headline.key)
   const facts = runReviewFacts({ cost, durationMs })
   const notice = mergeNotice(mergeResult, { shadow: review?.shadow === true })
+  const armedNotice = mergeWhenGreenNotice(review)
   const decided = verdict ? verdictSummary(verdict) : undefined
   const landing = landFailure ? landFailureSummary(landFailure) : undefined
   const actionMode = reviewActionMode({
@@ -1177,11 +1208,7 @@ export default function CliRunArtifactPanel({
                   <Text style={{ fontSize: 12, color: theme.text.secondary }}>
                     {mergeAfterApproval.hint}
                   </Text>
-                  <Button
-                    size="sm"
-                    disabled={busy}
-                    onPress={() => setPendingApprove(mergeAfterApproval)}
-                  >
+                  <Button size="sm" disabled={busy} onPress={() => openApprove(mergeAfterApproval)}>
                     {mergeAfterApproval.label}
                   </Button>
                 </View>
@@ -1208,6 +1235,10 @@ export default function CliRunArtifactPanel({
                 {notice ? (
                   <Text style={{ fontSize: 12, color: toneText(notice.tone, theme) }}>
                     {notice.message}
+                  </Text>
+                ) : armedNotice ? (
+                  <Text style={{ fontSize: 12, color: toneText(armedNotice.tone, theme) }}>
+                    {armedNotice.message}
                   </Text>
                 ) : actionMode === 'actions' && isMerged ? (
                   <Text style={{ fontSize: 12, color: theme.text.secondary }}>
@@ -1245,7 +1276,7 @@ export default function CliRunArtifactPanel({
                   isMerged={isMerged}
                   requestingChanges={requestingChanges}
                   rejecting={rejecting}
-                  onApprove={setPendingApprove}
+                  onApprove={openApprove}
                   onRequestChanges={() => openReason('changes-requested')}
                   onReject={() => openReason('rejected')}
                 />
@@ -1320,16 +1351,16 @@ export default function CliRunArtifactPanel({
         </View>
       ) : null}
 
-      {pendingApprove ? (
+      {confirming ? (
         <Modal
           isOpen
           onClose={() => setPendingApprove(undefined)}
-          title={pendingApprove.title}
+          title={confirming.title}
           size="sm"
         >
           <View style={{ gap: 12 }}>
             <View style={{ gap: 6 }}>
-              {pendingApprove.effects.map((effect) => (
+              {confirming.effects.map((effect) => (
                 <View key={effect} style={{ flexDirection: 'row', gap: 8 }}>
                   <Text style={{ fontSize: 13, color: theme.text.secondary }}>—</Text>
                   <Text style={{ flex: 1, fontSize: 13, color: theme.text.secondary }}>
@@ -1338,17 +1369,51 @@ export default function CliRunArtifactPanel({
                 </View>
               ))}
             </View>
+            {confirming.needsMessage ? (
+              <View style={{ gap: 4 }}>
+                <Text style={{ fontSize: 12, color: theme.text.secondary }}>Commit message</Text>
+                <Input
+                  size="sm"
+                  autoFocus
+                  value={approveMessage}
+                  placeholder="The one commit this squash will carry"
+                  onChangeText={setApproveMessage}
+                />
+              </View>
+            ) : null}
+            {confirming.needsMergeShape ? (
+              <View style={{ gap: 4 }}>
+                <Text style={{ fontSize: 12, color: theme.text.secondary }}>Merge as</Text>
+                <Select value={mergeAs} onValueChange={setMergeAs}>
+                  <SelectTrigger size="sm">
+                    <SelectValue placeholder="Choose how to merge" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {MERGE_SHAPE_CHOICES.map((choice) => (
+                      <SelectItem key={choice.value} value={choice.value}>
+                        {choice.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </View>
+            ) : null}
             <View style={{ gap: 4 }}>
               <Text style={{ fontSize: 12, color: theme.text.secondary }}>Note (optional)</Text>
               <Input
                 size="sm"
-                autoFocus
+                autoFocus={!confirming.needsMessage}
                 value={approveNote}
                 placeholder="Anything worth recording with this approval"
                 onChangeText={setApproveNote}
               />
             </View>
-            {approveResult && !approveResult.approved ? (
+            {approveRequest && !approveRequest.ok && confirming.needsDestination ? (
+              <Text style={{ fontSize: 12, color: theme.text.secondary }}>
+                {approveRequest.reason}
+              </Text>
+            ) : null}
+            {approveResult && !approveResult.approved && !approveResult.armed ? (
               <Alert variant="error">
                 {approveResult.blockedReason ?? 'The approval was refused.'}
               </Alert>
@@ -1364,17 +1429,30 @@ export default function CliRunArtifactPanel({
               </Button>
               <Button
                 size="sm"
-                disabled={approving}
+                disabled={approving || !approveRequest?.ok}
                 onPress={() => {
-                  const action = pendingApprove.action
-                  const note = approveNote.trim()
-                  void approve(action, note.length > 0 ? note : undefined).then(() => {
+                  if (!approveRequest?.ok) return
+                  const {
+                    action,
+                    reason,
+                    message,
+                    mergeAs: shape,
+                    expectedTargetBranch,
+                  } = approveRequest.body
+                  void approve(action, reason, {
+                    ...(message ? { message } : {}),
+                    ...(shape ? { mergeAs: shape } : {}),
+                    ...(expectedTargetBranch ? { expectedTargetBranch } : {}),
+                  }).then((result) => {
+                    if (result && !result.approved && !result.armed) return
                     setPendingApprove(undefined)
                     setApproveNote('')
+                    setApproveMessage('')
+                    setMergeAs('')
                   })
                 }}
               >
-                {approving ? 'Working…' : pendingApprove.confirmLabel}
+                {approving ? 'Working…' : confirming.confirmLabel}
               </Button>
             </View>
           </View>

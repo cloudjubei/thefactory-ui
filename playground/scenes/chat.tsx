@@ -90,6 +90,40 @@ const ERRORED: Msg = {
   error: 'The model provider returned 529 Overloaded. Try again in a moment.',
 }
 
+const API_USAGE: Msg = {
+  id: 'usage-api',
+  role: 'assistant',
+  showModel: true,
+  model: 'gpt-5.5',
+  content: 'An API turn names where its tokens were spent, on the usage chip.',
+  usage: { promptTokens: 1200, completionTokens: 300, cost: 0.0102, source: 'api' },
+}
+
+const CLI_USAGE: Msg = {
+  id: 'usage-cli',
+  role: 'assistant',
+  showModel: true,
+  model: 'cli-agent/claude-code/claude-sonnet-5',
+  content: 'A CLI turn names the executor on its usage chip.',
+  usage: {
+    promptTokens: 5825,
+    completionTokens: 860,
+    cost: 0,
+    billing: 'subscription',
+    source: 'cli',
+    cliTool: 'claude-code',
+  },
+}
+
+const STORED_BEFORE_SOURCE: Msg = {
+  id: 'usage-before',
+  role: 'assistant',
+  showModel: true,
+  model: 'gpt-5',
+  content: 'A message stored before source was kept still shows only the charge.',
+  usage: { promptTokens: 100, completionTokens: 20, cost: 0.001 },
+}
+
 // ---------------------------------------------------------------------------------------------
 // Tool call rows
 
@@ -397,6 +431,13 @@ export const CHAT_SCENES: Scene[] = [
         id: 'assistant-with-model',
         title: 'Assistant with its model',
         render: () => <Conversation messages={[ASSISTANT_WITH_MODEL]} />,
+      },
+      {
+        id: 'usage-source',
+        title: 'Usage chip, API or CLI',
+        description:
+          'The per-message $ chip says API or CLI when the message stored where its tokens were spent. A message stored before that still shows only $.',
+        render: () => <Conversation messages={[API_USAGE, CLI_USAGE, STORED_BEFORE_SOURCE]} />,
       },
       {
         id: 'agent-handoff',

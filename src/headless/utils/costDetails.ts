@@ -52,6 +52,7 @@ import {
   CURSOR_AUTO_MODEL,
   CURSOR_PROVIDERS,
   UNREPORTED_MODEL,
+  USAGE_SOURCE_LABELS,
 } from './costDetailsConstants'
 import type {
   CliRunCostSource,
@@ -61,6 +62,7 @@ import type {
   CostDetailsView,
   CostSource,
   CostSpend,
+  MessageUsageCost,
 } from './costDetailsTypes'
 
 const TOKENS = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 })
@@ -338,7 +340,8 @@ export function cliRunSpendRecord<T extends CliRunSpendRecord>(
  * CLI and model it was asked for, and the rows name what ran. A count the CLI
  * never reported is left off rather than passed on as 0 — no counts for a turn
  * that reported none, no output when no model reported its output — and the
- * rows say which. Undefined when the run recorded nothing.
+ * rows say which. Its source is `cli`, and `cliTool` names the CLI when the run
+ * recorded one. Undefined when the run recorded nothing.
  */
 export function cliRunMessageUsage(run: CliRunCostSource): MessageUsageLike | undefined {
   const cost = cliRunCost(run)
@@ -362,6 +365,8 @@ export function cliRunMessageUsage(run: CliRunCostSource): MessageUsageLike | un
     ...(run.billing ? { billing: run.billing } : {}),
     ...(cost.listCostUsd !== undefined ? { listCostUsd: cost.listCostUsd } : {}),
     byModel: rows,
+    source: 'cli',
+    ...(run.cli?.tool ? { cliTool: run.cli.tool } : {}),
   }
 }
 
@@ -370,13 +375,14 @@ export function cliRunMessageUsage(run: CliRunCostSource): MessageUsageLike | un
  * API turn is one row under the billing it stored — metered when it stored
  * none, as every API turn was before billing was kept. A message that reports
  * no tokens measured nothing: a stored CLI turn's placeholder carries zeros and
- * a $0 that is no charge.
+ * a $0 that is no charge. `source`, and for a CLI turn `cliTool`, are carried
+ * through when the message stored them.
  */
 export function messageUsageCost(
   usage: MessageUsageLike,
   model: string | { model?: string; provider?: string } | undefined,
-): CostSource | undefined {
-  if (usage.byModel?.length) return costOfSpends(usage.byModel)
+): MessageUsageCost | undefined {
+  if (usage.byModel?.length) return withUsageSource(costOfSpends(usage.byModel), usage)
   const named = typeof model === 'string' ? { model } : (model ?? {})
   const spend: CostSpend = {
     provider: named.provider ?? usage.provider ?? '',
@@ -389,7 +395,49 @@ export function messageUsageCost(
     ...(usage.cost !== undefined ? { costUsd: usage.cost } : {}),
     ...(usage.listCostUsd !== undefined ? { listCostUsd: usage.listCostUsd } : {}),
   }
-  return costOfSpends([spend])
+  return withUsageSource(costOfSpends([spend]), usage)
+}
+
+/**
+ * The API/CLI word the per-message `$` chip shows. Absent when the message stored no source, or
+ * when it measured nothing and the chip stays hidden — a stored CLI turn's zero placeholder is
+ * not a place to guess an executor.
+ */
+export function messageUsageSourceLabel(
+  usage: MessageUsageLike | undefined,
+  model: string | { model?: string; provider?: string } | undefined,
+): string | undefined {
+  const source = usage ? messageUsageCost(usage, model)?.source : undefined
+  return source ? USAGE_SOURCE_LABELS[source] : undefined
+}
+
+/** Keep a message's stored executor on its cost. A CLI name belongs only on a `cli` turn. */
+function withUsageSource(
+  cost: CostSource | undefined,
+  usage: MessageUsageLike,
+): MessageUsageCost | undefined {
+  if (!cost) return undefined
+  const source = usage.source === 'api' || usage.source === 'cli' ? usage.source : undefined
+  if (!source) return cost
+  const cliTool = source === 'cli' && usage.cliTool ? usage.cliTool : undefined
+  return { ...cost, source, ...(cliTool ? { cliTool } : {}) }
+}
+
+/**
+ * The charge a sum states. A one-sided sum used to return that side unchanged,
+ * so a chat of one measured message kept its executor (`source`, `cliTool`) on
+ * the header cost. Those keys are not a charge: two messages already dropped
+ * them by rebuilding from the money fields, and one message does the same.
+ */
+function statedCost(cost: CostSource): CostSource {
+  const { costUsd, unpricedTokens, includedTokens, listCostUsd, byModel } = cost
+  return {
+    ...(costUsd !== undefined ? { costUsd } : {}),
+    ...(unpricedTokens !== undefined ? { unpricedTokens } : {}),
+    ...(includedTokens !== undefined ? { includedTokens } : {}),
+    ...(listCostUsd !== undefined ? { listCostUsd } : {}),
+    ...(byModel?.length ? { byModel } : {}),
+  }
 }
 
 /**
@@ -397,14 +445,14 @@ export function messageUsageCost(
  * `sumProcessEntryCosts` sums them (held alike by the parity tests). Every
  * field is stated when either side states it; rows merge by {@link spendKey},
  * so a model used on a plan and on a key stays two rows, and so do its priced
- * and unpriced tokens.
+ * and unpriced tokens. A one-sided sum is still only that charge.
  */
 export function addCost(
   a: CostSource | undefined,
   b: CostSource | undefined,
 ): CostSource | undefined {
-  if (!a) return b
-  if (!b) return a
+  if (!a) return b ? statedCost(b) : undefined
+  if (!b) return statedCost(a)
   const costUsd = addMoney(a.costUsd, b.costUsd)
   const unpricedTokens = addOptional(a.unpricedTokens, b.unpricedTokens)
   const includedTokens = addOptional(a.includedTokens, b.includedTokens)

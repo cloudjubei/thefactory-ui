@@ -56,10 +56,32 @@ const tile = (id: string, subject: string, phase: 'before' | 'after', color: str
     dataUri: SVG(color, phase),
   }) as unknown as EvidenceTile
 
-/** The captures the partial proof's two counted pairs rest on. */
+/**
+ * The captures the partial proof's two counted pairs rest on, plus one
+ * phase-less recording of "Bio grows on first edit".
+ *
+ * Once settled, that thumbnail shows a motion icon, bottom-left, titled
+ * "Motion clip". Its button name is
+ * "Compare Bio grows on first edit — Motion clip".
+ * Character count has no clip, so it stays "Compare Character count".
+ * The clip is not listed in PARTIAL_PROOF.recordingIds, so the walkthrough
+ * gains no row. proof-observed-before is left alone.
+ */
+const BIO_MOTION = {
+  ref: {
+    id: 'bio-motion',
+    subject: 'Bio grows on first edit',
+    kind: 'recording',
+    mediaType: 'video/mp4',
+    createdAt: 1,
+  },
+  caption: 'Bio grows on first edit — motion',
+} as unknown as EvidenceTile
+
 export const PARTIAL_PROOF_TILES: EvidenceTile[] = [
   tile('b-grow', 'Bio grows on first edit', 'before', '#64748b'),
   tile('a-grow', 'Bio grows on first edit', 'after', '#0f766e'),
+  BIO_MOTION,
   tile('b-count', 'Character count', 'before', '#64748b'),
   tile('a-count', 'Character count', 'after', '#0f766e'),
 ]

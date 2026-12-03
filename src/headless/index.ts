@@ -905,6 +905,7 @@ export {
   costDetailsView,
   formatCostUSD,
   messageUsageCost,
+  messageUsageSourceLabel,
   pickCost,
   probeCostLabel,
 } from './utils/costDetails'
@@ -916,6 +917,7 @@ export type {
   CostDetailsView,
   CostSource,
   CostSpend,
+  MessageUsageCost,
 } from './utils/costDetailsTypes'
 
 // Where a time chip's time went — agent thinking, tools & commands, setup, and
@@ -983,8 +985,18 @@ export {
 } from './utils/approvalGrant'
 export type { GrantDetailView } from './utils/approvalGrantTypes'
 export type { StartFeatureWorkGrantSummary, StartFeatureWorkRunner } from './utils/approvalGrant'
-export { approveActionDescriptors, earnedApproveActions } from './utils/approveActions'
-export type { EarnedApproveActions } from './utils/approveActions'
+export {
+  MERGE_SHAPE_CHOICES,
+  approveActionDescriptors,
+  approveActionRequest,
+  earnedApproveActions,
+  mergeWhenGreenNotice,
+} from './utils/approveActions'
+export type {
+  ApproveActionBody,
+  ApproveMergeShape,
+  EarnedApproveActions,
+} from './utils/approveActions'
 export {
   checkActionOffer,
   checkCallout,
@@ -1156,6 +1168,7 @@ export {
   capturedOnLabel,
   comparisonPairFacts,
   screenPairMeta,
+  screenPairOpenLabel,
   screenPairs,
   screenPairFileStem,
   fileNameSlug,
@@ -1174,6 +1187,7 @@ export {
 export {
   REPORT_PROVENANCE,
   REVIEWER_VERDICT_LABEL,
+  SCREEN_PAIR_MOTION_LABEL,
   STEP_REPORT_AUTHORS,
 } from './utils/reviewEvidenceViewConstants'
 export type { DecisionExplainer } from './utils/checkMethodConstants'
@@ -6297,6 +6311,9 @@ export type * from './utils/runThroughReportTypes'
 export * from './utils/runThroughIssueReview'
 export * from './utils/runThroughIssueReviewConstants'
 export type * from './utils/runThroughIssueReviewTypes'
+export * from './utils/walkthroughScrubber'
+export * from './utils/walkthroughScrubberConstants'
+export type * from './utils/walkthroughScrubberTypes'
 export {
   useRunThroughIssueReview,
   type UseRunThroughIssueReview,

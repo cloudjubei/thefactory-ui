@@ -4,6 +4,7 @@ import { Image, Pressable, Text, View } from 'react-native'
 import {
   proofScreensPane,
   proofThumbnailFrame,
+  screenPairOpenLabel,
   type EvidenceTile,
   type ProofPairView,
   type ProofThumbnail,
@@ -14,7 +15,7 @@ import {
 } from '../../../headless'
 import { nativeRadii } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
-import { IconChevronRight, IconDownload } from '../../icons'
+import { IconChevronRight, IconDownload, IconVideo } from '../../icons'
 import { Button } from '../../primitives/Button'
 import SegmentedControl from '../../primitives/SegmentedControl'
 import { NotShownList, ShownTitle } from './PartialProofLists'
@@ -214,7 +215,10 @@ function Thumbnail({
     <View style={{ width: THUMB_WIDTH, gap: 6 }}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`Compare ${thumb.subject}`}
+        accessibilityLabel={screenPairOpenLabel(
+          { title: thumb.subject, recording: thumb.screen.recording },
+          { capturing: false },
+        )}
         onPress={() => onOpen(thumb.key)}
         style={({ pressed }) => ({
           width: THUMB_WIDTH,
@@ -255,6 +259,26 @@ function Thumbnail({
             )}
           </View>
         )}
+        {thumb.screen.recording ? (
+          <View
+            accessible={false}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+            style={{
+              position: 'absolute',
+              left: 4,
+              bottom: 4,
+              width: 20,
+              height: 20,
+              borderRadius: 10,
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: 'rgba(0,0,0,0.7)',
+            }}
+          >
+            <IconVideo size={12} color="#ffffff" />
+          </View>
+        ) : null}
         {thumb.marker ? (
           <View
             style={{

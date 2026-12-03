@@ -110,6 +110,25 @@ describe('chatMessagesCost', () => {
     expect(chatMessagesCost([])).toBeUndefined()
     expect(chatMessagesCost([{}, {}])).toBeUndefined()
   })
+
+  it('does not keep one message’s source or CLI name on the header sum', () => {
+    const cost = chatMessagesCost([
+      {
+        model: 'cli-agent/claude-code/claude-sonnet-5',
+        usage: {
+          promptTokens: 10,
+          completionTokens: 2,
+          cost: 0,
+          billing: 'subscription',
+          source: 'cli',
+          cliTool: 'claude-code',
+        },
+      },
+    ])
+    expect(cost?.costUsd).toBe(0)
+    expect(cost).not.toHaveProperty('source')
+    expect(cost).not.toHaveProperty('cliTool')
+  })
 })
 
 describe('chatHeaderView — a process run chat', () => {

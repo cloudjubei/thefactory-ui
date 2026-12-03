@@ -8,6 +8,7 @@ import { RequestProofSwitches } from '../../src/web/compound/process/ParkNoteCom
 import type { Scene } from '../showcase/types'
 import {
   RECORDING_ROUTES,
+  BEATS_TILE,
   TRACE_TILE,
   VIDEO_COUNTED,
   VIDEO_NEW_SCREEN,
@@ -22,7 +23,9 @@ import MediaRenewal from './mediaRenewal'
 const noop = () => {}
 
 const frame = (node: ReactNode, width = 'w-[720px]') => (
-  <div className={`${width} max-w-full p-4`}>{node}</div>
+  <div data-testid="before-after-video-frame" className={`${width} max-w-full p-4`}>
+    {node}
+  </div>
 )
 
 function Walkthrough({ videoPairs }: { videoPairs: ProcessProofVideoPair[] }) {
@@ -72,6 +75,18 @@ export const BEFORE_AFTER_VIDEO_SCENES: Scene[] = [
         description:
           'A screen the change adds has no before: its After plays alone, with a note saying so.',
         render: () => frame(<Walkthrough videoPairs={[VIDEO_NEW_SCREEN]} />),
+      },
+      {
+        id: 'beats',
+        title: 'Beat markers on the scrubber',
+        description:
+          'A recording filed with the moments of the path. The playhead rests at the start, on “Opens the chats list”; once the recording’s length is known each moment is a mark on the scrubber. Pressing a mark plays from there.',
+        render: () =>
+          frame(
+            <OnFixtures routes={RECORDING_ROUTES}>
+              <WalkthroughTab projectId={VIDEO_PROJECT} recordings={[BEATS_TILE]} />
+            </OnFixtures>,
+          ),
       },
       {
         id: 'narrow',

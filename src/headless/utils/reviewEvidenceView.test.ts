@@ -21,6 +21,7 @@ import {
   latestReport,
   screenPairFileStem,
   screenPairMeta,
+  screenPairOpenLabel,
   screenPairs,
   summarizeEvidence,
   toEvidenceTile,
@@ -38,6 +39,7 @@ import {
   SCREEN_PAIR_CAPTURING_META,
   SCREEN_PAIR_FACT,
   SCREEN_PAIR_META,
+  SCREEN_PAIR_MOTION_LABEL,
 } from './reviewEvidenceViewConstants'
 import type { ScreenPair } from './reviewEvidenceViewTypes'
 import type { ReviewEvidenceRef } from '../api/generated'
@@ -499,6 +501,132 @@ describe('screenPairs', () => {
   })
 })
 
+describe('screenPairs — a motion clip filed under a screen', () => {
+  const tiles = (...refs: ReviewEvidenceRef[]) => groupEvidence(refs.map(toEvidenceTile))
+  const clip = (over: Partial<ReviewEvidenceRef> = {}): ReviewEvidenceRef =>
+    ref({
+      id: 'clip',
+      kind: 'recording',
+      mediaType: 'video/mp4',
+      path: 'clip.mp4',
+      subject: 'login',
+      createdAt: 30,
+      ...over,
+    })
+
+  it('attaches a same-subject recording with no phase to that screen', () => {
+    const [pair] = screenPairs(
+      tiles(
+        ref({ id: 'b', subject: 'login', phase: 'before', createdAt: 1 }),
+        ref({ id: 'a', subject: 'login', phase: 'after', createdAt: 2 }),
+        clip(),
+      ),
+    )
+    expect(pair.recording?.ref.id).toBe('clip')
+    expect(pair.before?.ref.id).toBe('b')
+    expect(pair.after?.ref.id).toBe('a')
+    expect(screenPairOpenLabel(pair, { capturing: false })).toBe(
+      `Compare login — ${SCREEN_PAIR_MOTION_LABEL}`,
+    )
+  })
+
+  it('leaves a recording of another subject off the pair', () => {
+    const [pair] = screenPairs(
+      tiles(
+        ref({ id: 'a', subject: 'login', phase: 'after', createdAt: 1 }),
+        clip({ subject: 'The story' }),
+      ),
+    )
+    expect(pair.recording).toBeUndefined()
+    expect(screenPairOpenLabel(pair, { capturing: false })).toBe('Compare login')
+  })
+
+  it('does not treat a before/after recording as a motion clip', () => {
+    const [pair] = screenPairs(
+      tiles(
+        ref({ id: 'a', subject: 'login', phase: 'after', createdAt: 1 }),
+        clip({ phase: 'after' }),
+      ),
+    )
+    expect(pair.recording).toBeUndefined()
+  })
+
+  it('keeps a clip of another platform, variant or head commit off the pair', () => {
+    const build = { sha: 'head', platform: 'web' as const, variant: 'desktop', dirty: false }
+    // Each mismatch is newer than the clip that belongs. Dropping one comparison
+    // would hand that pair the newer clip, so the case locks the check itself.
+    const pairs = screenPairs(
+      tiles(
+        ref({ id: 'web', subject: 'login', phase: 'after', createdAt: 1, build }),
+        ref({
+          id: 'android',
+          subject: 'login',
+          phase: 'after',
+          createdAt: 2,
+          build: { ...build, platform: 'android' },
+        }),
+        ref({
+          id: 'phone',
+          subject: 'login',
+          phase: 'after',
+          createdAt: 3,
+          build: { ...build, variant: 'phone' },
+        }),
+        clip({ id: 'match', createdAt: 10, build }),
+        clip({
+          id: 'other-head',
+          createdAt: 40,
+          build: { ...build, sha: 'other' },
+        }),
+        clip({
+          id: 'other-platform',
+          createdAt: 50,
+          build: { ...build, platform: 'android' },
+        }),
+        clip({
+          id: 'other-variant',
+          createdAt: 60,
+          build: { ...build, variant: 'phone' },
+        }),
+      ),
+    )
+    expect(pairs.find((p) => p.after?.ref.id === 'web')?.recording?.ref.id).toBe('match')
+    expect(pairs.find((p) => p.after?.ref.id === 'android')?.recording?.ref.id).toBe(
+      'other-platform',
+    )
+    expect(pairs.find((p) => p.after?.ref.id === 'phone')?.recording?.ref.id).toBe('other-variant')
+  })
+
+  it('keeps the newest clip when two name the same screen', () => {
+    const [pair] = screenPairs(
+      tiles(
+        ref({ id: 'a', subject: 'login', phase: 'after', createdAt: 1 }),
+        clip({ id: 'old', createdAt: 2 }),
+        clip({ id: 'new', createdAt: 3 }),
+      ),
+    )
+    expect(pair.recording?.ref.id).toBe('new')
+  })
+
+  it('does not give a gif of the screen a tile of its own', () => {
+    const pairs = screenPairs(
+      tiles(
+        ref({ id: 'a', subject: 'login', phase: 'after', createdAt: 1 }),
+        clip({ id: 'gif', mediaType: 'image/gif', path: 'clip.gif', createdAt: 2 }),
+        clip({ id: 'loose', subject: 'nowhere', mediaType: 'image/gif', path: 'other.gif' }),
+      ),
+    )
+    expect(pairs.map((p) => p.after?.ref.id)).toEqual(['a', 'loose'])
+    expect(pairs[0]?.recording?.ref.id).toBe('gif')
+    expect(pairs.map((p) => p.index)).toEqual([1, 2])
+  })
+
+  it('still names a tile that is being captured, clip or not', () => {
+    const [pair] = screenPairs(tiles(ref({ id: 'a', subject: 'login', phase: 'after' }), clip()))
+    expect(screenPairOpenLabel(pair, { capturing: true })).toBe('login — still capturing')
+  })
+})
+
 describe('screenPairFileStem', () => {
   it('leads with the zero-padded index so a saved set sorts in walkthrough order', () => {
     expect(screenPairFileStem({ index: 3, title: 'Login' })).toBe('03-login')
@@ -750,6 +878,10 @@ describe('screenPairMeta', () => {
     expect(screenPairMeta(pair({ class: 'new' }), { capturing: true })).toBe(
       SCREEN_PAIR_CAPTURING_META,
     )
+  })
+
+  it('names a tile with no motion clip the way it always has', () => {
+    expect(screenPairOpenLabel(pair(), { capturing: false })).toBe('Compare login')
   })
 })
 

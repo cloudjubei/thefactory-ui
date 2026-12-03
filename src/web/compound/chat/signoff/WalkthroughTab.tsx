@@ -1,10 +1,22 @@
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type PointerEvent,
+  type ReactNode,
+} from 'react'
 
 import {
   useReviewEvidenceMediaUrl,
   VIDEO_PAIRS_COPY,
+  WALKTHROUGH_SCRUBBER_TEXT,
+  walkthroughScrubber,
+  walkthroughScrubSeconds,
+  walkthroughScrubStep,
   type EvidenceTile,
   type ProofVideoPairView,
+  type WalkthroughBeat,
 } from '../../../../headless'
 import { Button } from '../../../primitives/Button'
 import { IconDownload, IconMaximize } from '../../../icons'
@@ -20,10 +32,188 @@ export type WalkthroughTabProps = {
   renderFooter?: (tile: EvidenceTile) => ReactNode
 }
 
+type SeekHandler = (atSec: number, play: boolean) => void
+
+/**
+ * The filed beats, on our own bar. The browser's control strip already scrubs,
+ * and it cannot show a mark for each moment the recording was filed with.
+ */
+function BeatScrubber({
+  beats,
+  atSec,
+  durationSec,
+  onSeek,
+  onScrubStart,
+  onScrubEnd,
+}: {
+  beats: readonly WalkthroughBeat[] | undefined
+  atSec: number
+  durationSec: number
+  /** Plays from a moment. Absent until the recording can be seeked. */
+  onSeek?: SeekHandler
+  onScrubStart?: () => void
+  onScrubEnd?: () => void
+}) {
+  const view = walkthroughScrubber(beats, atSec, durationSec)
+  const trackRef = useRef<HTMLDivElement>(null)
+  if (!view) return null
+  const bar =
+    onSeek && view.durationSec !== undefined && view.playheadPercent !== undefined
+      ? view
+      : undefined
+
+  const seekAt = (ratio: number) => {
+    if (!onSeek || view.durationSec === undefined) return
+    const seconds = walkthroughScrubSeconds(ratio, view.durationSec)
+    if (seconds !== undefined) onSeek(seconds, false)
+  }
+  const onTrackPointer = (event: PointerEvent<HTMLDivElement>) => {
+    const rect = trackRef.current?.getBoundingClientRect()
+    const ratio = rect && rect.width > 0 ? (event.clientX - rect.left) / rect.width : 0
+    seekAt(ratio)
+  }
+
+  return (
+    <div
+      role="group"
+      aria-label={WALKTHROUGH_SCRUBBER_TEXT.beats}
+      className="flex flex-col gap-1.5"
+    >
+      {bar ? (
+        <div className="flex items-center gap-2.5 text-[12px] tabular-nums text-(--text-secondary)">
+          <span>{bar.atTime}</span>
+          <div className="relative h-[18px] flex-1">
+            <div
+              ref={trackRef}
+              role="slider"
+              tabIndex={0}
+              aria-label={WALKTHROUGH_SCRUBBER_TEXT.scrubber}
+              aria-valuemin={0}
+              aria-valuemax={bar.durationSec}
+              aria-valuenow={bar.atSec}
+              aria-valuetext={WALKTHROUGH_SCRUBBER_TEXT.position(
+                bar.atTime,
+                bar.durationTime ?? bar.atTime,
+                bar.current?.label,
+              )}
+              onPointerDown={(event) => {
+                onScrubStart?.()
+                event.currentTarget.setPointerCapture(event.pointerId)
+                onTrackPointer(event)
+              }}
+              onPointerMove={(event) => {
+                if (event.currentTarget.hasPointerCapture(event.pointerId)) onTrackPointer(event)
+              }}
+              onPointerUp={() => onScrubEnd?.()}
+              onPointerCancel={() => onScrubEnd?.()}
+              onKeyDown={(event) => {
+                if (bar.durationSec === undefined) return
+                const direction =
+                  event.key === 'ArrowRight' || event.key === 'ArrowUp'
+                    ? 1
+                    : event.key === 'ArrowLeft' || event.key === 'ArrowDown'
+                      ? -1
+                      : undefined
+                if (direction) {
+                  event.preventDefault()
+                  const next = walkthroughScrubStep(
+                    bar.atSec,
+                    bar.durationSec,
+                    direction,
+                    event.shiftKey,
+                  )
+                  if (next !== undefined) onSeek?.(next, false)
+                  return
+                }
+                if (event.key === 'Home') {
+                  event.preventDefault()
+                  onSeek?.(0, false)
+                } else if (event.key === 'End') {
+                  event.preventDefault()
+                  onSeek?.(bar.durationSec, false)
+                }
+              }}
+              className="absolute inset-0 cursor-pointer outline-none focus-visible:outline-2 focus-visible:outline-(--focus-ring)"
+            >
+              <span className="absolute inset-x-0 top-[7px] h-1 rounded-sm bg-(--border-default)" />
+              <span
+                className="absolute left-0 top-[7px] h-1 rounded-sm bg-(--accent-primary)"
+                style={{ width: `${bar.playheadPercent}%` }}
+              />
+              <span
+                aria-hidden
+                className="pointer-events-none absolute top-[3px] size-3 -translate-x-1/2 rounded-full bg-(--accent-primary) shadow-[0_0_0_2px_var(--surface-raised)]"
+                style={{ left: `${bar.playheadPercent}%` }}
+              />
+            </div>
+            {bar.marks.map((mark) =>
+              mark.percent === undefined ? null : (
+                // The chip under the bar names this moment. The mark only seeks
+                // from a pointer, so a screen reader does not hear it twice.
+                <button
+                  key={mark.key}
+                  type="button"
+                  tabIndex={-1}
+                  aria-hidden
+                  title={`${mark.time} · ${mark.label}`}
+                  onPointerDown={(event) => event.stopPropagation()}
+                  onClick={() => onSeek?.(mark.atSec, true)}
+                  className="absolute top-0 z-10 h-[18px] w-3 -translate-x-1/2 cursor-pointer border-0 bg-transparent p-0"
+                  style={{ left: `${mark.percent}%` }}
+                >
+                  <span
+                    className={`mx-auto mt-0.5 block h-3.5 w-1 rounded-sm ${mark.current ? 'bg-(--accent-primary)' : 'bg-(--text-muted)'}`}
+                  />
+                </button>
+              ),
+            )}
+          </div>
+          <span>{bar.durationTime}</span>
+        </div>
+      ) : null}
+      {view.current ? (
+        <span className="text-[12.5px] text-(--text-primary)">
+          <span className="tabular-nums text-(--text-secondary)">{view.current.time}</span>{' '}
+          {view.current.label}
+        </span>
+      ) : null}
+      <div className="flex flex-wrap gap-1">
+        {view.marks.map((mark) =>
+          onSeek ? (
+            <button
+              key={mark.key}
+              type="button"
+              aria-label={WALKTHROUGH_SCRUBBER_TEXT.playFrom(mark.time, mark.label)}
+              aria-current={mark.current ? 'true' : undefined}
+              onClick={() => onSeek(mark.atSec, true)}
+              className={`inline-flex max-w-[220px] items-baseline gap-1.5 rounded-md border px-2 py-0.5 text-left text-[12px] focus-visible:outline-2 focus-visible:outline-(--focus-ring) ${
+                mark.current
+                  ? 'border-(--accent-primary) text-(--text-primary)'
+                  : 'border-(--border-subtle) bg-(--surface-sunken) text-(--text-secondary)'
+              }`}
+            >
+              <span className="shrink-0 tabular-nums">{mark.time}</span>
+              <span className="truncate">{mark.label}</span>
+            </button>
+          ) : (
+            <span
+              key={mark.key}
+              className="inline-flex max-w-[220px] items-baseline gap-1.5 rounded-md border border-(--border-subtle) bg-(--surface-sunken) px-2 py-0.5 text-[12px] text-(--text-secondary)"
+            >
+              <span className="shrink-0 tabular-nums">{mark.time}</span>
+              <span className="truncate">{mark.label}</span>
+            </span>
+          ),
+        )}
+      </div>
+    </div>
+  )
+}
+
 export type WalkthroughRecordingProps = {
   projectId: string
   /** The recording: its item's id and media type, and what it is called. */
-  tile: { ref: Pick<EvidenceTile['ref'], 'id' | 'mediaType'>; caption: string }
+  tile: { ref: Pick<EvidenceTile['ref'], 'id' | 'mediaType' | 'beats'>; caption: string }
   /** Shown in place of the recording's own caption — a pair's "Before" or "After". */
   label?: string
   footer?: ReactNode
@@ -50,15 +240,39 @@ export function WalkthroughRecording({
   const positionRef = useRef(startAt ?? 0)
   const playingRef = useRef(startAt !== undefined)
   const restoringRef = useRef(false)
+  const scrubbingRef = useRef(false)
+  const hasBeats = (tile.ref.beats?.length ?? 0) > 0
+  const [progress, setProgress] = useState({ atSec: startAt ?? 0, durationSec: 0 })
+
+  const seekTo = (atSec: number, play: boolean) => {
+    const video = videoRef.current
+    const clamped = Math.max(0, atSec)
+    positionRef.current = clamped
+    if (hasBeats) setProgress((prev) => ({ ...prev, atSec: clamped }))
+    if (!video) return
+    video.currentTime = clamped
+    if (play) {
+      playingRef.current = true
+      void video.play().catch(() => {})
+    }
+  }
+  const seekToRef = useRef(seekTo)
+  seekToRef.current = seekTo
+
+  const reportProgress = (atSec: number, durationSec: number) => {
+    if (hasBeats && !scrubbingRef.current) {
+      setProgress((prev) => ({
+        atSec: Number.isFinite(atSec) ? atSec : prev.atSec,
+        durationSec:
+          Number.isFinite(durationSec) && durationSec > 0 ? durationSec : prev.durationSec,
+      }))
+    }
+    onProgress?.(atSec, durationSec)
+  }
 
   useEffect(() => {
     if (!seekRef) return
-    seekRef.current = (atSec) => {
-      const video = videoRef.current
-      if (!video) return
-      video.currentTime = atSec
-      void video.play().catch(() => {})
-    }
+    seekRef.current = (atSec) => seekToRef.current(atSec, true)
     return () => {
       seekRef.current = null
     }
@@ -116,12 +330,20 @@ export function WalkthroughRecording({
           preload="metadata"
           onTimeUpdate={(event) => {
             const video = event.currentTarget
-            if (!restoringRef.current) positionRef.current = video.currentTime
-            onProgress?.(video.currentTime, video.duration)
+            // A new grant resets the transport to 0 until the restoring seek
+            // lands. Publishing that 0 moves the beat label to the start for
+            // the length of the seek.
+            if (restoringRef.current) return
+            positionRef.current = video.currentTime
+            reportProgress(video.currentTime, video.duration)
           }}
-          onDurationChange={(event) =>
-            onProgress?.(event.currentTarget.currentTime, event.currentTarget.duration)
-          }
+          onDurationChange={(event) => {
+            const video = event.currentTarget
+            reportProgress(
+              restoringRef.current ? positionRef.current : video.currentTime,
+              video.duration,
+            )
+          }}
           onPlay={() => {
             if (!restoringRef.current) playingRef.current = true
           }}
@@ -150,6 +372,22 @@ export function WalkthroughRecording({
           {loading ? 'Loading the recording…' : 'The recording could not be loaded.'}
         </div>
       )}
+      <BeatScrubber
+        beats={tile.ref.beats}
+        atSec={progress.atSec}
+        durationSec={progress.durationSec}
+        {...(url
+          ? {
+              onSeek: (atSec: number, play: boolean) => seekToRef.current(atSec, play),
+              onScrubStart: () => {
+                scrubbingRef.current = true
+              },
+              onScrubEnd: () => {
+                scrubbingRef.current = false
+              },
+            }
+          : {})}
+      />
       {footer}
     </section>
   )
