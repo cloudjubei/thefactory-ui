@@ -78,6 +78,22 @@ export interface GroupSignOffAttachment {
   url?: string
 }
 
+/**
+ * Complete at the sign-off: every pull request merged by its host, the repos
+ * in conflict with their base resolved first, then the ticket moved. Offered
+ * only while every repo still to merge has its pull request open.
+ */
+export interface GroupSignOffComplete {
+  pullRequests: number
+  ticketKey?: string
+  /** The status the group names for merged tickets. */
+  moveTo?: string
+  /** A Complete was asked and is being carried out. */
+  completing?: true
+  /** While completing: the repos being resolved before the merge, by leg id. */
+  resolving?: string[]
+}
+
 /** What `GET /process-group-runs/:id/sign-off` answers. */
 export interface GroupSignOffData {
   groupRunId: string
@@ -98,6 +114,7 @@ export interface GroupSignOffData {
   attachments: GroupSignOffAttachment[]
   /** What every repo still leaves for the person, added up; clean only when none leaves anything. */
   leftForYou: GroupSignOffLeftForYou & { clean: boolean }
+  complete?: GroupSignOffComplete
 }
 
 /** The one decision, as a person takes it. */
@@ -145,7 +162,7 @@ export interface GroupSignOffState {
   data: GroupSignOffData | undefined
   readError: string | null
   /** The decision or retry being sent. */
-  acting: GroupSignOffDecision['choice'] | 'retry' | 'bring-in-pushed' | undefined
+  acting: GroupSignOffDecision['choice'] | 'complete' | 'retry' | 'bring-in-pushed' | undefined
   actionError: string | null
   /** Each document read, by the version it is. */
   documents: Readonly<Record<string, SignOffOutputDocument>>
@@ -160,7 +177,7 @@ export interface GroupSignOffState {
 }
 
 /** Where a group run's one sign-off stands. */
-export type GroupSignOffPhase = 'building' | 'deciding' | 'submitted' | 'ended'
+export type GroupSignOffPhase = 'building' | 'deciding' | 'completing' | 'submitted' | 'ended'
 
 /** A link safe to open, with its words. */
 export interface GroupSignOffLink {
@@ -220,6 +237,8 @@ export interface GroupSignOffScreen {
   goingLive?: string
   /** The decision's answers; empty but at `deciding`. */
   choices: ProcessParkChoice[]
+  /** The lead answer is Complete: sending it completes the work instead of approving it. */
+  completes?: true
   /** The repos changes can be requested of. */
   sendBack: GroupSignOffRepoRow[]
   canRetry: boolean

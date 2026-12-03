@@ -16,6 +16,7 @@ import {
 } from '../../../../headless'
 import Alert from '../../../primitives/Alert'
 import StorySignoffReview, { type StorySignoffExtraChip } from '../StorySignoffReview'
+import { GroupTicketFeedbackPanel } from '../TicketFeedbackCard'
 import { GroupTicketUpdatePanel } from '../TicketUpdateCard'
 import GroupSignOff from './GroupSignOff'
 import TestWithMeCard from './TestWithMeCard'
@@ -112,6 +113,7 @@ export default function GroupSignOffSection({
         acting={signOff.acting}
         actionError={signOff.actionError}
         onDecide={signOff.decide}
+        onComplete={signOff.complete}
         onRetry={signOff.retry}
         onBringInPushed={signOff.bringInPushed}
         onDownload={download}
@@ -123,6 +125,13 @@ export default function GroupSignOffSection({
             revision={`${group.updatedAt}:${signOff.outputs
               .flatMap((output) => output.panel.sections.map((section) => section.text ?? ''))
               .join('\u0000')}`}
+            posted={
+              <GroupTicketFeedbackPanel
+                groupRunId={group.id}
+                legs={screen.sendBack}
+                revision={group.updatedAt}
+              />
+            }
           />
         }
         {...(screen.loomLeft > 0

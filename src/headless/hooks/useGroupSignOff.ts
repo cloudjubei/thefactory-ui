@@ -24,6 +24,8 @@ export type UseGroupSignOff = {
   actionError: string | null
   acting: GroupSignOffState['acting']
   decide: (decision: GroupSignOffDecision) => Promise<boolean>
+  /** Complete: shown completing at once, rolled back with why when refused. */
+  complete: () => Promise<boolean>
   retry: () => Promise<boolean>
   bringInPushed: () => Promise<boolean>
   readAttachment: (attachment: GroupSignOffAttachment) => Promise<ArrayBuffer | undefined>
@@ -84,6 +86,7 @@ export function useGroupSignOff(groupRunId: string | undefined): UseGroupSignOff
       actionError: state.actionError,
       acting: state.acting,
       decide: store.decide,
+      complete: store.complete,
       retry: store.retry,
       bringInPushed: store.bringInPushed,
       readAttachment: store.readAttachment,

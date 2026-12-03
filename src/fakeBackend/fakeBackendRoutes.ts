@@ -233,10 +233,13 @@ import type {
   AnswerSignInSessionResponse,
   SetSignInSessionReturnLinkData,
   SetSignInSessionReturnLinkResponse,
+  HandOverSignInReturnData,
+  HandOverSignInReturnResponse,
   ListWebSearchKeysData,
   ListWebSearchKeysResponse,
 } from '../headless/api/generated/types.gen'
-import { FAKE_BACKEND_VERSION } from './fakeBackendConstants'
+import type { TicketFeedbackData } from '../headless/utils/ticketFeedbackTypes'
+import { FAKE_BACKEND_VERSION, FAKE_SIGN_IN_REFUSED } from './fakeBackendConstants'
 import type { FakeRoute, FakeRouteMethod, FakeRouteRequest } from './fakeBackendTypes'
 import { fakeChatToolCatalog } from './fakeChatToolCatalog'
 import {
@@ -926,6 +929,14 @@ const READS: readonly FakeRoute[] = [
     '/api/v1/process-group-runs',
     () => [],
   ),
+  read<{ url: '/api/v1/process-group-runs/{groupRunId}/ticket-feedback' }, TicketFeedbackData>(
+    '/api/v1/process-group-runs/{groupRunId}/ticket-feedback',
+    () => ({ items: [], problems: [] }),
+  ),
+  write<{ url: '/api/v1/process-group-runs/{groupRunId}/ticket-feedback/ask-for-changes' }, never>(
+    '/api/v1/process-group-runs/{groupRunId}/ticket-feedback/ask-for-changes',
+    ({ params, missing }) => missing(`No fake group run '${params.groupRunId}'.`),
+  ),
 ]
 
 /** The AWS sign-in through the generic sign-in session routes, and signing out, held by `signIns`. */
@@ -962,7 +973,7 @@ function providerSignInRoutes(signIns: FakeProviderSignIns): FakeRoute[] {
     ),
     write<SwitchSignInSessionAlternativeData, SwitchSignInSessionAlternativeResponse>(
       '/api/v1/sign-in-sessions/{sessionId}/alternative',
-      ({ params, missing }) => signIns.alternative(params.sessionId ?? '', missing),
+      ({ params, refuse, missing }) => signIns.alternative(params.sessionId ?? '', refuse, missing),
     ),
     write<AnswerSignInSessionData, AnswerSignInSessionResponse>(
       '/api/v1/sign-in-sessions/{sessionId}/answer',
@@ -976,7 +987,21 @@ function providerSignInRoutes(signIns: FakeProviderSignIns): FakeRoute[] {
     ),
     put<SetSignInSessionReturnLinkData, SetSignInSessionReturnLinkResponse>(
       '/api/v1/sign-in-sessions/{sessionId}/return-link',
-      () => undefined,
+      ({ params, body, refuse, missing }) =>
+        signIns.returnLink(
+          params.sessionId ?? '',
+          String((body as { url?: unknown } | undefined)?.url ?? ''),
+          refuse,
+          missing,
+        ),
+    ),
+    write<HandOverSignInReturnData, HandOverSignInReturnResponse>(
+      '/api/v1/sign-in-returns',
+      ({ body, refuse }) => {
+        const address = String((body as { address?: unknown } | undefined)?.address ?? '')
+        const outcome = signIns.returned(address)
+        return outcome ? { outcome } : refuse(404, FAKE_SIGN_IN_REFUSED.noSignInForAddress)
+      },
     ),
   ]
 }

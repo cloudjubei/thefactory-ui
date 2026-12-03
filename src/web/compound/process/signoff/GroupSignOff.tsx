@@ -39,6 +39,8 @@ export type GroupSignOffProps = {
   acting?: string | undefined
   actionError?: string | null
   onDecide: (decision: GroupSignOffDecision) => Promise<boolean>
+  /** Complete, when the sign-off leads with it: merges every pull request and moves the ticket. */
+  onComplete?: () => Promise<boolean>
   onRetry: () => Promise<boolean>
   /** Bring in what someone else pushed to a repo's branch, then try again what failed. */
   onBringInPushed?: () => Promise<boolean>
@@ -224,13 +226,21 @@ function Decision({
   acting,
   actionError,
   onDecide,
+  onComplete,
   repoRows,
   requesting,
   ticketPost,
   ticketUpdate,
 }: Pick<
   GroupSignOffProps,
-  'screen' | 'acting' | 'actionError' | 'onDecide' | 'requesting' | 'ticketPost' | 'ticketUpdate'
+  | 'screen'
+  | 'acting'
+  | 'actionError'
+  | 'onDecide'
+  | 'onComplete'
+  | 'requesting'
+  | 'ticketPost'
+  | 'ticketUpdate'
 > & {
   repoRows: ReactNode
 }) {
@@ -241,6 +251,7 @@ function Decision({
   const answers = groupSignOffAnswers(screen.choices, selected)
   const send = (answer: ParkAnswerView) => {
     if (answer.choice === 'request-changes') return setNoting(true)
+    if (answer.choice === 'approve' && screen.completes && onComplete) return void onComplete()
     void onDecide({ choice: answer.choice as 'approve' | 'reject' })
   }
   return (
@@ -608,6 +619,7 @@ export default function GroupSignOff(props: GroupSignOffProps) {
     acting,
     actionError,
     onDecide,
+    onComplete,
     onOpenRun,
     renderEvidence,
     layout = GROUP_SIGN_OFF_DEFAULT_LAYOUT,
@@ -627,7 +639,7 @@ export default function GroupSignOff(props: GroupSignOffProps) {
       layout={layout}
     />
   )
-  if (screen.phase === 'building' || screen.phase === 'ended') {
+  if (screen.phase === 'building' || screen.phase === 'completing' || screen.phase === 'ended') {
     return (
       <div className="flex flex-col gap-1 rounded-lg border border-(--border-subtle) bg-(--surface-raised) px-3 py-2.5">
         <div className="flex items-center gap-2">
@@ -655,6 +667,7 @@ export default function GroupSignOff(props: GroupSignOffProps) {
         acting={acting}
         actionError={actionError ?? null}
         onDecide={onDecide}
+        {...(onComplete ? { onComplete } : {})}
         requesting={requesting === true}
         {...(ticketPost ? { ticketPost } : {})}
         {...(ticketUpdate ? { ticketUpdate } : {})}

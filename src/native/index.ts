@@ -979,6 +979,11 @@ export {
   type TicketUpdateCardProps,
 } from './compound/process/TicketUpdateCard'
 export {
+  default as TicketFeedbackCard,
+  GroupTicketFeedbackPanel,
+  type TicketFeedbackCardProps,
+} from './compound/process/TicketFeedbackCard'
+export {
   default as NamedLandingForm,
   RunNamedLandingPanel,
   type NamedLandingFormProps,

@@ -47,7 +47,7 @@ export default function ProviderConnectionsSettings() {
   return (
     <div className="max-w-4xl">
       <div className="flex items-center justify-between mb-3">
-        <h2 className="text-xl font-semibold">Ticket Connections</h2>
+        <h2 className="text-xl font-semibold">Connections</h2>
         <Button
           onClick={() => setModal({ kind: 'create' })}
           title="Add connection"
@@ -64,7 +64,7 @@ export default function ProviderConnectionsSettings() {
           <div className="p-4 text-sm text-(--text-secondary)">Loading…</div>
         ) : ticketConnections.length === 0 ? (
           <div className="p-4 text-sm text-(--text-secondary)">
-            No connections yet. Click the + button to connect Jira, GitHub Issues or Azure DevOps.
+            No ticket connections yet. Click + to connect Jira, GitHub Issues or Azure DevOps.
           </div>
         ) : (
           ticketConnections.map((c) => {
@@ -124,9 +124,9 @@ export default function ProviderConnectionsSettings() {
       </div>
 
       <div className="text-[12px] text-(--text-secondary) mt-2">
-        Connect a provider, then “Import tickets” turns an item assigned to you into a Story in a
-        project — ready to build. A connection a project or group uses is checked every few minutes,
-        and Import tickets shows how many are new.
+        Ticket connections: “Import tickets” turns an item assigned to you into a Story in a project
+        — ready to build. One a project or group uses is checked every few minutes, and Import
+        tickets shows how many are new. Sign-ins such as AWS are used by features like deployments.
       </div>
 
       {modal?.kind === 'create' && (

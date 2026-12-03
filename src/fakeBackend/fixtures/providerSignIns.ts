@@ -42,8 +42,8 @@ export const FAKE_AWS_ENDED_CONNECTION = fakeAwsConnection(FAKE_AWS_SIGN_IN_ENDE
 const AWS_SIGN_IN_URL = 'https://us-east-1.signin.aws.amazon.com/v1/authorize?fake=1'
 const AWS_CODE_URL = 'https://us-east-1.signin.aws.amazon.com/v1/authorize?fake=1&cross-device=1'
 
-/** The AWS sign-in's prompt: its page opens in the device's own browser, or a code from any browser. */
-export function fakeAwsSignIn(id: string, withCode = false): SignInSessionState {
+/** The AWS sign-in's prompt: its page, carrying the sign-in's `state`, opens in the device's own browser, or a code from any browser. */
+export function fakeAwsSignIn(id: string, state: string, withCode = false): SignInSessionState {
   return {
     id,
     kind: 'provider-connection',
@@ -60,7 +60,7 @@ export function fakeAwsSignIn(id: string, withCode = false): SignInSessionState 
       : {
           kind: 'prompt',
           message: 'Finish signing in in your browser.',
-          url: AWS_SIGN_IN_URL,
+          url: `${AWS_SIGN_IN_URL}&state=${encodeURIComponent(state)}`,
           alternative: 'Use a code instead',
         },
     startedAt: FAKE_AT,

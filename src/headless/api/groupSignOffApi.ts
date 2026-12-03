@@ -1,3 +1,4 @@
+import type { ProcessDecisionClient, ProcessGroupRun } from 'thefactory-tools/types'
 import type {
   GroupSignOffData,
   GroupSignOffDecisionBody,
@@ -32,6 +33,20 @@ export async function decideGroupSignOff(
     throwOnError: true,
   })
   return data as GroupSignOffData
+}
+
+/** Complete a group run at its sign-off: the conflicts resolved first, every pull request merged, the ticket moved. */
+export async function completeGroupSignOff(
+  groupRunId: string,
+  body: { decidedVia: ProcessDecisionClient },
+): Promise<ProcessGroupRun> {
+  const { data } = await client.post({
+    url: `${groupRunUrl(groupRunId)}/complete`,
+    body,
+    headers: JSON_HEADERS,
+    throwOnError: true,
+  })
+  return data as ProcessGroupRun
 }
 
 /** Try again what failed of an approved sign-off. */
