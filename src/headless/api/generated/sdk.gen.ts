@@ -96,6 +96,9 @@ import type {
   AskColleagueReviewDeveloperData,
   AskColleagueReviewDeveloperErrors,
   AskColleagueReviewDeveloperResponses,
+  AskForProcessGroupRunTicketFeedbackChangesData,
+  AskForProcessGroupRunTicketFeedbackChangesErrors,
+  AskForProcessGroupRunTicketFeedbackChangesResponses,
   AskScriptHostData,
   AskScriptHostErrors,
   AskScriptHostResponses,
@@ -193,6 +196,9 @@ import type {
   CompactChatNowData,
   CompactChatNowErrors,
   CompactChatNowResponses,
+  CompleteProcessGroupRunData,
+  CompleteProcessGroupRunErrors,
+  CompleteProcessGroupRunResponses,
   ConfirmDeploymentStepData,
   ConfirmDeploymentStepErrors,
   ConfirmDeploymentStepResponses,
@@ -708,6 +714,9 @@ import type {
   GetProcessGroupRunDeliveryResponses,
   GetProcessGroupRunErrors,
   GetProcessGroupRunResponses,
+  GetProcessGroupRunTicketFeedbackData,
+  GetProcessGroupRunTicketFeedbackErrors,
+  GetProcessGroupRunTicketFeedbackResponses,
   GetProcessGroupRunTicketMoveData,
   GetProcessGroupRunTicketMoveErrors,
   GetProcessGroupRunTicketMoveResponses,
@@ -4227,6 +4236,24 @@ export const signOffProcessGroupRun = <ThrowOnError extends boolean = false>(
     },
   })
 
+export const completeProcessGroupRun = <ThrowOnError extends boolean = false>(
+  options: Options<CompleteProcessGroupRunData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    CompleteProcessGroupRunResponses,
+    CompleteProcessGroupRunErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-group-runs/{groupRunId}/complete',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
 export const getProcessGroupRunDelivery = <ThrowOnError extends boolean = false>(
   options: Options<GetProcessGroupRunDeliveryData, ThrowOnError>,
 ) =>
@@ -4519,6 +4546,38 @@ export const listProcessGroupRunBranches = <ThrowOnError extends boolean = false
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/process-group-runs/{groupRunId}/branches',
     ...options,
+  })
+
+export const getProcessGroupRunTicketFeedback = <ThrowOnError extends boolean = false>(
+  options: Options<GetProcessGroupRunTicketFeedbackData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<
+    GetProcessGroupRunTicketFeedbackResponses,
+    GetProcessGroupRunTicketFeedbackErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-group-runs/{groupRunId}/ticket-feedback',
+    ...options,
+  })
+
+export const askForProcessGroupRunTicketFeedbackChanges = <ThrowOnError extends boolean = false>(
+  options: Options<AskForProcessGroupRunTicketFeedbackChangesData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    AskForProcessGroupRunTicketFeedbackChangesResponses,
+    AskForProcessGroupRunTicketFeedbackChangesErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-group-runs/{groupRunId}/ticket-feedback/ask-for-changes',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
   })
 
 export const getProcessRunSlots = <ThrowOnError extends boolean = false>(
@@ -8677,7 +8736,7 @@ export const getEfficiencyBackfill = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * Fill the records from the agent-run transcripts on disk changed in the last `sinceDays` days (default 14), in the background; a fill already running is joined. Each run is kept once.
+ * Fill the records from the agent-run transcripts on disk changed in the last `sinceDays` days (default 14), in the background; a fill already running is joined. Each run is kept once; `force` re-derives every run whose record the current detectors derive differently, and `projectIds` keeps to those projects' runs.
  */
 export const startEfficiencyBackfill = <ThrowOnError extends boolean = false>(
   options: Options<StartEfficiencyBackfillData, ThrowOnError>,

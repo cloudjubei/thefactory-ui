@@ -36,6 +36,7 @@ export const PROCESS_SIGNOFF_DECIDED_VIA_TEXT: Record<ProcessPersonDecisionVia, 
   chat: 'in the agent’s chat',
   'feature-question': 'on the feature’s question',
   design: 'in the Design view',
+  settings: 'in Settings, by saving a fixed key',
 }
 
 /** The words of a decided sign-off's record. */

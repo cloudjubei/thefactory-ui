@@ -138,6 +138,7 @@ describe('processSignoffRecord', () => {
       ['mobile', 'by you · on mobile'],
       ['chat', 'by you · in the agent’s chat'],
       ['feature-question', 'by you · on the feature’s question'],
+      ['settings', 'by you · in Settings, by saving a fixed key'],
     ] as const)('names the person and where they decided — %s', (decidedVia, words) => {
       expect(decided({ decidedBy: 'person', decidedVia })).toBe(words)
     })
