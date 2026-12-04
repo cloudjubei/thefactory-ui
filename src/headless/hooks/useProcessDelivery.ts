@@ -37,6 +37,10 @@ export type UseProcessDelivery = {
   legPublish: (projectId: string) => ProcessLegPublishCard | undefined
   /** Publish one leg of a group run on its own. Resolves `false` when refused. */
   publishLeg: (projectId: string) => Promise<boolean>
+  /** Publish a run's repo once the work it was started on top of allows. Resolves `false` when refused. */
+  publishWhenReady: (runId: string) => Promise<boolean>
+  /** Forget the choice to publish a run's repo once it can. Resolves `false` when refused. */
+  withdrawPublishWhenReady: (runId: string) => Promise<boolean>
 }
 
 const NO_ROWS: ProcessMergeRow[] = []
@@ -96,6 +100,8 @@ export function useProcessDelivery(
           ? processLegPublishCard(state.data, state.edits, projectId, state.legs[projectId])
           : undefined,
       publishLeg: store?.publishLeg ?? NO_PUBLISH,
+      publishWhenReady: store?.publishWhenReady ?? NO_PUBLISH,
+      withdrawPublishWhenReady: store?.withdrawPublishWhenReady ?? NO_PUBLISH,
     }),
     [state, store],
   )

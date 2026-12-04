@@ -17,6 +17,27 @@ export interface TicketUpdatePosted {
   postedAt: string
 }
 
+/** A file that goes with a ticket update: its name, and what its bytes are read by. */
+export interface TicketUpdateAttachment {
+  name: string
+  mediaType?: string
+  /** The store it is filed in. */
+  projectId: string
+  evidenceId: string
+  /** Where its bytes are downloaded, relative to `/api/v1`. */
+  downloadPath: string
+}
+
+/** One file on the ticket update card. */
+export interface TicketUpdateCardFile {
+  key: string
+  name: string
+  projectId: string
+  evidenceId: string
+  /** A picture, drawn small beside its name. */
+  thumbnail?: { mediaType: string }
+}
+
 /** The ticket update a sign-off offers, as `GET …/ticket-update` answers it. */
 export interface TicketUpdateData {
   /** The sign-off shows it: offered now, or posted already. */
@@ -28,9 +49,26 @@ export interface TicketUpdateData {
   channel?: TicketUpdateChannel
   /** Why it cannot be posted now; empty when it can, or once it was. */
   problems: string[]
-  /** The files that go with the post, by name: those its text names in backticks. */
-  attachments?: string[]
+  /** The files that go with the post — those its text names in backticks — before it is posted and after. */
+  attachments?: TicketUpdateAttachment[]
   posted?: TicketUpdatePosted
+  /** A person may post their own words now: where they start from. */
+  edit?: TicketUpdateEdit
+}
+
+/** The note a ticket update is written from: a group's note, or a project's. */
+export interface TicketUpdateTemplate {
+  label: string
+  noteId: string
+  groupId?: string
+  projectId?: string
+}
+
+/** What a person's own post starts from: the written output, else its template filled in so far. */
+export interface TicketUpdateEdit {
+  text: string
+  draft: boolean
+  template?: TicketUpdateTemplate
 }
 
 /** One work's ticket update, as `TicketUpdateStore` keeps it. */
@@ -41,6 +79,28 @@ export interface TicketUpdateState {
   posting: boolean
   /** Why the last post failed. */
   error: string | null
+  /** The person's own words, once they typed any. */
+  draft?: string
+}
+
+/** The ticket update a person writes and posts themselves, before the sign-off. */
+export interface TicketUpdateDraftView {
+  title: string
+  label: string
+  /** The words to post: what the person typed, else where they start from. */
+  text: string
+  /** Where the words start from, in a line. */
+  from?: string
+  templateLink?: { label: string; path: string }
+  where: string
+  channelLink?: ProcessDeliveryLink
+  canPost: boolean
+  posting: boolean
+  button: string
+  postedLine?: string
+  postedLink?: ProcessDeliveryLink
+  error?: string
+  confirm: { title: string; body: string; confirm: string; cancel: string }
 }
 
 /** Where the card stands: ready to post, held back, on its way, or posted. */
@@ -58,8 +118,8 @@ export interface TicketUpdateCardView {
   /** Where it goes, in a line. */
   where: string
   channelLink?: ProcessDeliveryLink
-  /** The files attached to the post, when any are. */
-  attachments?: { label: string; names: string[] }
+  /** The files attached to the post, when any are: before posting and after. */
+  attachments?: { label: string; files: TicketUpdateCardFile[] }
   problems: string[]
   canPost: boolean
   button: string

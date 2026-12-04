@@ -60,6 +60,8 @@ export const GROUP_SIGN_OFF_TEXT = {
   building: 'Building',
   ended: 'Ended',
   decidingLine: 'Every repo is finished. One decision covers them all.',
+  changesLine: (repos: string, many: boolean) =>
+    `${repos} ${many ? 'have' : 'has'} changes waiting to start. Start or withdraw them, then decide.`,
   buildingLine: (finished: number, total: number) =>
     `${finished} of ${total} repos finished. The sign-off opens once they all are.`,
   endedLine: 'This work ended without a sign-off.',
@@ -78,6 +80,7 @@ export const GROUP_SIGN_OFF_TEXT = {
       : `Still left for you — ${repos.join('; ')}.`,
   leftNeedsYou: (count: number) => plural(count, 'Needs-you item'),
   leftFollowUps: (count: number) => plural(count, 'code-review follow-up'),
+  leftChanges: (count: number) => `${plural(count, 'change')} waiting to start`,
   goingLive: 'Going live',
   repos: 'Repos',
   evidence: 'Evidence',

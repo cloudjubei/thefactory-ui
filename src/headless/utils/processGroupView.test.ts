@@ -8,6 +8,7 @@ import {
   processGroupLiveState,
   processGroupCardView,
   processGroupLandingCheckView,
+  processGroupDraftsTicketUpdate,
   processGroupLegRows,
   processGroupParkView,
   processGroupProgress,
@@ -182,6 +183,35 @@ describe('processGroupLegRows', () => {
     )
     expect(ready).toMatchObject({ label: 'Ready for PR', tone: 'review', publishes: true })
     expect(building!.publishes).toBeUndefined()
+  })
+
+  it.each(['needs-you', 'waiting', 'at-sign-off'] as const)(
+    'offers publishing the work as it stands of an on-branch leg whose run stopped: %s',
+    (status) => {
+      const [[row]] = processGroupLegRows(
+        group({ buildMode: 'on-branch', legs: [leg('docs', { status, runId: 'r-docs' })] }),
+      )
+      expect(row!.publishesNow).toBe(true)
+    },
+  )
+
+  it.each([
+    ['a running leg', { status: 'running', runId: 'r' }, 'on-branch'],
+    [
+      'a leg at its publish gate, whose card publishes it',
+      { status: 'at-publish', runId: 'r' },
+      'on-branch',
+    ],
+    ['a leg with no run yet', { status: 'waiting' }, 'on-branch'],
+    ['a leg of a group not built on branches', { status: 'needs-you', runId: 'r' }, undefined],
+  ] as const)('offers nothing for %s', (_label, over, buildMode) => {
+    const [[row]] = processGroupLegRows(
+      group({
+        ...(buildMode ? { buildMode } : {}),
+        legs: [leg('docs', over as Partial<ProcessGroupLeg>)],
+      }),
+    )
+    expect(row!.publishesNow).toBeUndefined()
   })
 
   it('leaves a leg’s pull request to the group’s own card while the group waits to publish', () => {
@@ -875,5 +905,36 @@ describe('groupSignOffCounts', () => {
   it('has no entry for a group with nothing waiting at sign-off', () => {
     expect(groupSignOffCounts([])).toEqual(new Map())
     expect(groupSignOffCounts([group({ groupId: 'g', status: 'running' })])).toEqual(new Map())
+  })
+})
+
+describe('processGroupDraftsTicketUpdate', () => {
+  it.each([
+    ['running', group({ status: 'running' })],
+    [
+      'stopped for the person away from its sign-off',
+      group({ status: 'parked', park: { reason: 'leg-failed', parkedAt: 1 } as never }),
+    ],
+    [
+      'waiting to publish',
+      group({ status: 'parked', park: { reason: 'publish', parkedAt: 1 } as never }),
+    ],
+  ])('offers writing the ticket update on a group run %s', (_label, g) => {
+    expect(processGroupDraftsTicketUpdate(g)).toBe(true)
+  })
+
+  it.each([
+    [
+      'at its sign-off',
+      group({ status: 'parked', park: { reason: 'sign-off', parkedAt: 1 } as never }),
+    ],
+    [
+      'trying its sign-off again',
+      group({ status: 'parked', park: { reason: 'sign-off-failed', parkedAt: 1 } as never }),
+    ],
+    ['done', group({ status: 'done' as never })],
+    ['cancelled', group({ status: 'cancelled' as never })],
+  ])('leaves it to the sign-off, or offers nothing, on a group run %s', (_label, g) => {
+    expect(processGroupDraftsTicketUpdate(g)).toBe(false)
   })
 })

@@ -131,7 +131,7 @@ const repo = (
     files: ['a.ts', 'b.ts', 'c.ts', 'd.ts'],
     generated: [],
   },
-  leftForYou: { needsYou: 0, followUps: 0 },
+  leftForYou: { needsYou: 0, followUps: 0, changes: 0 },
   ...over,
 })
 
@@ -249,7 +249,7 @@ const data = (over: Partial<GroupSignOffData> = {}): GroupSignOffData => ({
   },
   walkthrough: [],
   attachments: [],
-  leftForYou: { needsYou: 0, followUps: 0, clean: true },
+  leftForYou: { needsYou: 0, followUps: 0, changes: 0, clean: true },
   ...over,
 })
 
@@ -832,8 +832,23 @@ export const GROUP_SIGN_OFF_SCENES: Scene[] = [
           page(
             signOffBoard({
               view: data({
-                repos: [BE, { ...WEB, leftForYou: { needsYou: 1, followUps: 1 } }],
-                leftForYou: { needsYou: 1, followUps: 1, clean: false },
+                repos: [BE, { ...WEB, leftForYou: { needsYou: 1, followUps: 1, changes: 0 } }],
+                leftForYou: { needsYou: 1, followUps: 1, changes: 0, clean: false },
+              }),
+            }),
+          ),
+      },
+      {
+        id: 'changes-waiting',
+        title: 'A repo holds changes not started',
+        description:
+          'A leg with approved changes that have not started keeps the group from approving: the headline names it instead of saying every repo is finished, the left-for-you line counts them, and the group page shows that leg’s changes with Start and ✕ above the decision.',
+        render: () =>
+          page(
+            signOffBoard({
+              view: data({
+                repos: [BE, { ...WEB, leftForYou: { needsYou: 0, followUps: 0, changes: 2 } }],
+                leftForYou: { needsYou: 0, followUps: 0, changes: 2, clean: false },
               }),
             }),
           ),

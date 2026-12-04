@@ -7,6 +7,7 @@ import type {
 import { PROCESS_PUBLISH_STEP_ID } from 'thefactory-tools/constants'
 import { isProcessPublicationOpen, processPublishBranchName } from 'thefactory-tools/utils'
 import {
+  PROCESS_PUBLISH_BRANCH_INPUT_KEY,
   PROCESS_DELIVERY_LEG_STATUSES,
   PROCESS_MERGE_ACTIVE_PHASES,
   PROCESS_MERGE_CHECKS_LINK,
@@ -111,6 +112,7 @@ function publishRow(repo: ProcessDeliveryRepo, edit: ProcessPublishEdit): Proces
     runId: repo.runId,
   })
   return {
+    runId: repo.runId,
     projectId: repo.projectId,
     name: repo.name,
     baseBranch: repo.baseBranch,
@@ -121,6 +123,8 @@ function publishRow(repo: ProcessDeliveryRepo, edit: ProcessPublishEdit): Proces
     ...(repo.account ? { account: repo.account } : {}),
     changed: repo.changed,
     ...(repo.notices?.length ? { notices: repo.notices } : {}),
+    ...(repo.error ? { blocked: repo.error } : {}),
+    ...(repo.whenReady ? { whenReady: repo.whenReady } : {}),
   }
 }
 
@@ -128,7 +132,7 @@ function publishRow(repo: ProcessDeliveryRepo, edit: ProcessPublishEdit): Proces
  * The publish card: each repo with the branch name its short name makes and
  * its pull request's title, who it is pushed as, and whether Publish can be
  * pressed — some repo has changes and every one that does names a branch and
- * a title. Pure.
+ * a title and none waits on something. Pure.
  */
 export function processPublishView(
   data: ProcessDeliveryData,
@@ -140,7 +144,8 @@ export function processPublishView(
   const accounts = [...new Set(changed.map((row) => row.account))]
   const account = accounts.length === 1 ? accounts[0] : undefined
   const noAccount = changed.some((row) => !row.account)
-  const ready = changed.length > 0 && changed.every((row) => row.branch && !row.titleError)
+  const ready =
+    changed.length > 0 && changed.every((row) => row.branch && !row.titleError && !row.blocked)
   return {
     title: PROCESS_PUBLISH_COPY.title,
     line: PROCESS_PUBLISH_COPY.line(changed.length),
@@ -151,6 +156,23 @@ export function processPublishView(
     canPublish: ready && !noAccount && !opts.publishing,
     ...(opts.error ? { error: opts.error } : {}),
   }
+}
+
+/**
+ * Whether a run's work can be published as it stands, leaving it at its stop:
+ * a stopped pull-request-first run, away from its publish gate, whose card
+ * publishes it there. Pure.
+ */
+export function processRunPublishesNow(
+  run: Pick<ProcessRun, 'status' | 'park' | 'input'> & {
+    plan: { steps: readonly Pick<ProcessStep, 'id' | 'kind' | 'gateKind'>[] }
+  },
+): boolean {
+  return (
+    run.status === 'parked' &&
+    !!run.input?.[PROCESS_PUBLISH_BRANCH_INPUT_KEY] &&
+    !isProcessPublishGate(run)
+  )
 }
 
 /** Whether the person changed any field the host proposed. Pure. */

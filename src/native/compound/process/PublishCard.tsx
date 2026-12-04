@@ -26,6 +26,10 @@ export interface PublishCardProps {
   onStop?: () => void
   /** Start on the confirm to stop. */
   initialStopping?: boolean
+  /** Publish a run's repo once the work beneath allows; no offer without it. */
+  onPublishWhenReady?: (runId: string) => void
+  /** Forget that choice. */
+  onWithdrawWhenReady?: (runId: string) => void
 }
 
 function RepoRow({
@@ -33,12 +37,16 @@ function RepoRow({
   busy,
   showAccount,
   onEdit,
+  onPublishWhenReady,
+  onWithdrawWhenReady,
 }: {
   row: ProcessPublishRow
   busy: boolean
   /** Repos are pushed as different accounts, so each names its own. */
   showAccount: boolean
   onEdit: PublishCardProps['onEdit']
+  onPublishWhenReady: PublishCardProps['onPublishWhenReady']
+  onWithdrawWhenReady: PublishCardProps['onWithdrawWhenReady']
 }) {
   const { theme, status } = useNativeTheme()
   return (
@@ -127,6 +135,41 @@ function RepoRow({
           ))}
         </View>
       ) : null}
+      {row.blocked ? (
+        <View
+          accessibilityLabel={PROCESS_PUBLISH_COPY.waiting}
+          style={{
+            gap: 6,
+            padding: nativeSpace[2],
+            borderRadius: nativeRadii[2],
+            borderWidth: 1,
+            borderColor: status.on_hold.softBorder,
+            backgroundColor: status.on_hold.softBg,
+          }}
+        >
+          <Text style={{ fontSize: 12, lineHeight: 17, color: status.on_hold.softFg }}>
+            {row.blocked}
+          </Text>
+          {row.whenReady === 'chosen' ? (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+              <Text style={{ fontSize: 12, fontWeight: '500', color: theme.text.primary }}>
+                {PROCESS_PUBLISH_COPY.whenReadyChosen}
+              </Text>
+              {onWithdrawWhenReady ? (
+                <Button size="sm" variant="ghost" onPress={() => onWithdrawWhenReady(row.runId)}>
+                  {PROCESS_PUBLISH_COPY.whenReadyWithdraw}
+                </Button>
+              ) : null}
+            </View>
+          ) : row.whenReady === 'offered' && onPublishWhenReady ? (
+            <View style={{ flexDirection: 'row' }}>
+              <Button size="sm" variant="secondary" onPress={() => onPublishWhenReady(row.runId)}>
+                {PROCESS_PUBLISH_COPY.whenReady}
+              </Button>
+            </View>
+          ) : null}
+        </View>
+      ) : null}
     </View>
   )
 }
@@ -145,6 +188,8 @@ export default function PublishCard({
   onPublish,
   onStop,
   initialStopping = false,
+  onPublishWhenReady,
+  onWithdrawWhenReady,
 }: PublishCardProps) {
   const { theme, status } = useNativeTheme()
   const [stopping, setStopping] = useState(initialStopping)
@@ -196,6 +241,8 @@ export default function PublishCard({
               busy={busy}
               showAccount={!view.account}
               onEdit={onEdit}
+              onPublishWhenReady={onPublishWhenReady}
+              onWithdrawWhenReady={onWithdrawWhenReady}
             />
           ))}
           {view.account ? (

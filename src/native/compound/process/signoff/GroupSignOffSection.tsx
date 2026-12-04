@@ -4,10 +4,14 @@ import { Text, View } from 'react-native'
 import {
   evidenceDataUri,
   GROUP_SIGN_OFF_TEXT,
+  groupSignOffFilePlaces,
   signOffAttachmentFileName,
   processRunChatContext,
   TEST_SESSION_COPY,
   useGroupSignOff,
+  useSignOffFiles,
+  type SignOffFileTarget,
+  type UseSignOffFiles,
   type LaunchModelChipSlot,
   type ProcessRunChatOpened,
   type RunModelChipSlot,
@@ -23,6 +27,8 @@ import type { SaveFileHandler } from '../../chat/signoff'
 import StorySignoffReview, { type StorySignoffExtraChip } from '../StorySignoffReview'
 import { GroupTicketFeedbackPanel } from '../TicketFeedbackCard'
 import { GroupTicketUpdatePanel } from '../TicketUpdateCard'
+import GroupLegChanges from './GroupLegChanges'
+import SignOffFileAdd from './SignOffFileAdd'
 import GroupSignOff from './GroupSignOff'
 import TestWithMeCard from './TestWithMeCard'
 import LoomWalkthroughPanel from './LoomWalkthroughPanel'
@@ -78,6 +84,23 @@ export default function GroupSignOffSection({
   const testRepo = signOff.screen?.repos.find((repo) => repo.runId)
   const { screen, readAttachment } = signOff
   const storyOf = useMemo(() => new Map(group.legs.map((l) => [l.id, l.storyId])), [group.legs])
+  const signOffFiles = useSignOffFiles()
+  const { refresh } = signOff
+  const addFile = useCallback(
+    async (target: SignOffFileTarget, file: Parameters<UseSignOffFiles['add']>[1]) => {
+      const added = await signOffFiles.add(target, file)
+      if (added) void refresh()
+      return added
+    },
+    [signOffFiles, refresh],
+  )
+  const filePlaces = useMemo(
+    () =>
+      screen && (screen.phase === 'deciding' || screen.phase === 'submitted')
+        ? groupSignOffFilePlaces(group.id, screen.repos)
+        : [],
+    [screen, group.id],
+  )
 
   const download = useCallback(
     (row: GroupSignOffAttachmentRow) => {
@@ -127,6 +150,11 @@ export default function GroupSignOffSection({
   return (
     <View style={{ gap: 12 }}>
       {signOff.readError ? <Alert variant="error">{signOff.readError}</Alert> : null}
+      {screen.repos.map((repo) =>
+        repo.changesWaiting && repo.runId ? (
+          <GroupLegChanges key={repo.legId} runId={repo.runId} name={repo.name} />
+        ) : null,
+      )}
       <GroupSignOff
         screen={screen}
         outputs={signOff.outputs}
@@ -142,19 +170,26 @@ export default function GroupSignOffSection({
         onOpenRun={onOpenLegRun}
         renderEvidence={renderEvidence}
         ticketUpdate={
-          <GroupTicketUpdatePanel
-            groupRunId={group.id}
-            revision={`${group.updatedAt}:${signOff.outputs
-              .flatMap((output) => output.panel.sections.map((section) => section.text ?? ''))
-              .join('\u0000')}`}
-            posted={
-              <GroupTicketFeedbackPanel
-                groupRunId={group.id}
-                legs={screen.sendBack}
-                revision={group.updatedAt}
-              />
-            }
-          />
+          <View style={{ gap: 8 }}>
+            <SignOffFileAdd
+              places={filePlaces}
+              files={{ ...signOffFiles, add: addFile }}
+              {...(pickLoomVideo ? { pickFiles: pickLoomVideo } : {})}
+            />
+            <GroupTicketUpdatePanel
+              groupRunId={group.id}
+              revision={`${group.updatedAt}:${signOffFiles.added.length}:${signOff.outputs
+                .flatMap((output) => output.panel.sections.map((section) => section.text ?? ''))
+                .join('\u0000')}`}
+              posted={
+                <GroupTicketFeedbackPanel
+                  groupRunId={group.id}
+                  legs={screen.sendBack}
+                  revision={group.updatedAt}
+                />
+              }
+            />
+          </View>
         }
         {...(screen.loomLeft > 0
           ? {

@@ -4,6 +4,7 @@ import { runPendingChangesView } from './runPendingChangesView'
 import {
   RUN_PENDING_CHANGES_START_HINT,
   RUN_PENDING_CHANGE_ADDED,
+  RUN_PENDING_CHANGE_MAYBE_MET,
   RUN_PENDING_CHANGE_RERUN,
   RUN_PENDING_CHANGE_REWORKED,
 } from './runPendingChangesViewConstants'
@@ -39,6 +40,8 @@ const run = (over: Partial<ProcessRun> = {}): ProcessRun =>
   ({
     id: 'r1',
     projectId: 'p',
+    scope: { kind: 'project', projectId: 'p' },
+    storyId: 's1',
     title: 'Run',
     status: 'parked',
     park: { reason: 'gate', stepId: 'sign-off', message: 'Waiting at Sign-off.', parkedAt: 0 },
@@ -66,14 +69,14 @@ describe('runPendingChangesView', () => {
       items: [
         {
           id: 'c1',
-          featureId: 'f1',
+          dependency: 'p/s1.f1',
           name: 'Dashboard',
           kindWord: RUN_PENDING_CHANGE_REWORKED,
           summary: reworked.summary,
         },
         {
           id: 'c2',
-          featureId: 'f3',
+          dependency: 'p/s1.f3',
           name: 'Gap links',
           kindWord: RUN_PENDING_CHANGE_ADDED,
           summary: added.summary,
@@ -90,7 +93,7 @@ describe('runPendingChangesView', () => {
     const view = runPendingChangesView(run({ pendingChanges: [reworked, rerun] }))!
     expect(view.items[1]).toEqual({
       id: 'c3',
-      featureId: undefined,
+      dependency: undefined,
       name: RUN_PENDING_CHANGE_RERUN('Code review'),
       kindWord: undefined,
       summary: rerun.summary,
@@ -98,6 +101,36 @@ describe('runPendingChangesView', () => {
     expect(view.items[1].name).toBe('Re-run Code review')
     expect(view.changeIds).toEqual(['c1', 'c3'])
     expect(view.startLabel).toBe('Start work on 2 changes')
+  })
+
+  it("names each feature in the run's own project, and none for a run on no story", () => {
+    const leg = runPendingChangesView(
+      run({ projectId: 'docs', scope: { kind: 'group', groupId: 'g1' } }),
+    )!
+    expect(leg.items.map((i) => i.dependency)).toEqual(['docs/s1.f1', 'docs/s1.f3'])
+    const storyless = runPendingChangesView(run({ storyId: undefined }))!
+    expect(storyless.items.map((i) => i.dependency)).toEqual([undefined, undefined])
+  })
+
+  it('says of a rework the branch was changed after that it may already be met', () => {
+    const withWords = { ...reworked, note: 'Use the approved copy.' }
+    const fixed = run({
+      pendingChanges: [withWords, added],
+      plan: {
+        ...run().plan,
+        steps: [
+          { id: 'fix', name: 'Fix', kind: 'process' },
+          { id: 'sign-off', name: 'Sign-off', kind: 'gate' },
+        ],
+      },
+      ledger: [
+        { id: 'x', stepId: 'fix', iteration: 1, status: 'done', outcome: 'passed', startedAt: 5 },
+      ],
+    })
+    const view = runPendingChangesView(fixed)!
+    expect(view.items[0].summary).toBe(`${reworked.summary} ${RUN_PENDING_CHANGE_MAYBE_MET('Fix')}`)
+    expect(view.items[1].summary).toBe(added.summary)
+    expect(RUN_PENDING_CHANGE_MAYBE_MET('Fix')).toContain('remove it')
   })
 
   it('names one change in the singular', () => {

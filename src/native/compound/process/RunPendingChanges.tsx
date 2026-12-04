@@ -47,8 +47,8 @@ export default function RunPendingChanges({ run, onStart, onRemove }: RunPending
         </Text>
         {view.items.map((item) => (
           <View key={item.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-            {run.storyId && item.featureId ? (
-              <DependencyRef dependency={`${run.storyId}.${item.featureId}`} />
+            {item.dependency ? (
+              <DependencyRef dependency={item.dependency} />
             ) : (
               <Text style={{ fontSize: 12, color: theme.text.primary }}>{item.name}</Text>
             )}

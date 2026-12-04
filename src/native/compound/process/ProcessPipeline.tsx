@@ -1,4 +1,5 @@
 import { evidenceHomeOf } from '../../../headless/utils/evidenceHome'
+import { runStoryRef } from '../../../headless/utils/runStoryRef'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { processRunEntryOf } from '../../../headless/utils/processRunEntry'
 import { chatNotifyLevel } from '../../../headless/utils/chatNotify'
@@ -207,6 +208,7 @@ import RunThroughIssueReviewEntry from './RunThroughIssueReviewEntry'
 import RunClosurePanel from './RunClosurePanel'
 import { RunNamedLandingPanel } from './NamedLandingForm'
 import RunTurnLimitChip from './RunTurnLimitChip'
+import RunPublishNow from './RunPublishNow'
 import RunStepSpendChip from './RunStepSpendChip'
 import RunModelControl from './RunModelControl'
 import { RunManagerChip } from './RunManagerChip'
@@ -233,7 +235,11 @@ import { IconChevronLeft, IconChevronRight, IconDotsVertical, IconGroup } from '
 import { getChatContextKey } from 'thefactory-tools/utils'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
 import WaitingDelegated from './WaitingDelegated'
-import { isProcessPublishGate, processPublicationView } from '../../../headless'
+import {
+  isProcessPublishGate,
+  processPublicationView,
+  processRunPublishesNow,
+} from '../../../headless'
 import { isProcessActionsGate } from '../../../headless/utils/colleagueReviewDecision'
 import type { ReviewGateAnswer } from '../../../headless/utils/colleagueReviewDecisionTypes'
 import { RunPushApprovalCard, RunReviewDecisionCard } from '../chat/ColleagueReviewDecisionCard'
@@ -685,9 +691,7 @@ function ProcessPipelineAt({
     ? states.find((st) => st.step.id === ownRun?.park?.stepId)?.step
     : undefined
   const stopFeatureRef =
-    featureStep?.subject?.kind === 'feature' && run.storyId
-      ? `${run.storyId}.${featureStep.subject.id}`
-      : undefined
+    featureStep?.subject?.kind === 'feature' ? runStoryRef(run, featureStep.subject.id) : undefined
   const stopTone = stopPark?.reason === 'gate' ? 'review' : 'on_hold'
   const stopVariant =
     featureStep?.subject?.kind === 'variant'
@@ -1387,6 +1391,7 @@ function RunHead({
   const spend = processRunSpend(run)
   const workMs = processRunWorkMs(run, now)
   const publication = processPublicationView(run.publication)
+  const storyRef = runStoryRef(run)
   const modelView = model?.view ?? processRunModelChipView(run)
   const steps = useMemo(() => processRunStripEntries(run, stopHolder), [run, stopHolder])
   const stoppable = run.status === 'running' || run.status === 'pending' || run.status === 'parked'
@@ -1465,8 +1470,8 @@ function RunHead({
             <ToneBadge tone={badge.tone} label={badge.label} />
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
-            {run.storyId ? (
-              <DependencyRef dependency={run.storyId} projectId={evidenceHomeOf(run)} interactive />
+            {storyRef ? (
+              <DependencyRef dependency={storyRef} projectId={evidenceHomeOf(run)} interactive />
             ) : null}
             {publication ? <PublicationChip view={publication} /> : null}
             {where ? (
@@ -1508,6 +1513,9 @@ function RunHead({
             {...(stoppable && onSetTurnLimit ? { onSet: onSetTurnLimit } : {})}
           />
           <RunStepSpendChip run={run} />
+          {depth === 0 && processRunPublishesNow(run) ? (
+            <RunPublishNow runId={run.id} align="end" />
+          ) : null}
           {onOpenGroup && depth === 0 ? (
             <HeadAction label={SIGNOFF_GROUP_CHIP_TITLE} onPress={onOpenGroup}>
               <IconGroup size={16} color={theme.text.secondary} />
@@ -1689,8 +1697,8 @@ function PipelineNode({
   const cost = processStepCostLabel(run, state.step.id)
   const stepModel = processStepModelChip(state.latest, run)
   const featureRef =
-    isFeature && run.storyId && state.step.subject?.kind === 'feature'
-      ? `${run.storyId}.${state.step.subject.id}`
+    isFeature && state.step.subject?.kind === 'feature'
+      ? runStoryRef(run, state.step.subject.id)
       : undefined
   const resolves = featureRef ? !('code' in resolveDependency(featureRef)) : false
   const signoffGate = parked && isStorySignoff(run)
@@ -2162,6 +2170,7 @@ function ParkBlock({
         <ParkNoteComposer
           copy={parkNoteCopy(noteFor, noteOffer, watch !== undefined)}
           required={parkNoteRequired(noteFor, noteOffer)}
+          {...(noteFor === 'retry' && noteOffer?.detailWithNote ? { detail: noteOffer } : {})}
           {...(noteFor === 'request-changes'
             ? { proofChoices: requestProofChoices(run.proofUnavailable) }
             : {})}

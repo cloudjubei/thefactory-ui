@@ -15,11 +15,13 @@ import {
   REMOVE_PROCESS_GROUP_RUN_TOOL_NAME,
   REMOVE_PROCESS_TOOL_NAME,
   RESUME_ENDED_GROUP_RUN_TOOL_NAME,
+  ADD_GROUP_RUN_LEG_TOOL_NAME,
   RUN_PROPOSAL_GROUP_DELETE,
   RUN_PROPOSAL_GROUP_LANDED,
   RUN_PROPOSAL_GROUP_PARK,
   RUN_PROPOSAL_GROUP_SIGN_OFF,
   RUN_PROPOSAL_GROUP_RESUME,
+  RUN_PROPOSAL_GROUP_ADD_LEG,
   RUN_PROPOSAL_GROUP_STOP,
   RUN_PROPOSAL_LANDING_MODE_LABELS,
   RUN_PROPOSAL_REMOVE_PROCESS,
@@ -895,6 +897,24 @@ function groupAndDefinitionView(
       ],
       effect: effect ?? RUN_PROPOSAL_GROUP_RESUME.effect,
       approveLabel: RUN_PROPOSAL_GROUP_RESUME.approveLabel,
+    }
+  }
+  if (toolName === ADD_GROUP_RUN_LEG_TOOL_NAME) {
+    const leg = record(hostDetail.leg)
+    const repo = text(leg, 'projectTitle') ?? text(args, 'projectId') ?? ''
+    const story = text(leg, 'title')
+    return {
+      ...base,
+      kind: 'group-add-leg',
+      kindLabel: RUN_PROPOSAL_GROUP_ADD_LEG.kindLabel,
+      tone: 'working',
+      title: groupTitle,
+      sections: [
+        ...wordsSection('leg', RUN_PROPOSAL_LINE_LABELS.repo, story ? `${repo} · ${story}` : repo),
+        ...itemsSection('needs', RUN_PROPOSAL_LINE_LABELS.needs, strings(leg.needs)),
+      ],
+      effect: effect ?? RUN_PROPOSAL_GROUP_ADD_LEG.effect,
+      approveLabel: RUN_PROPOSAL_GROUP_ADD_LEG.approveLabel,
     }
   }
   if (toolName === REMOVE_PROCESS_TOOL_NAME) {

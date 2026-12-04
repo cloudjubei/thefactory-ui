@@ -28,6 +28,7 @@ import { MERGE_BASE_STOP_SCENES } from '../scenes/mergeBaseStop'
 import { CAPABILITY_SETTINGS_SCENES } from '../scenes/capabilitySettings'
 import { CLI_CAPABILITY_CARD_SCENES } from '../scenes/cliCapabilityCard'
 import { CHAT_CHANGES_SCENES } from '../scenes/chatChanges'
+import { GROUP_ADD_REPO_SCENES } from '../scenes/groupAddRepo'
 import { CHAT_CHANGES_DOCK_SCENES } from '../scenes/chatChangesDock'
 import { CHECK_RUN_SCENES } from '../scenes/checkRun'
 import { SUPERVISOR_QUEUE_SCENES } from '../scenes/supervisorQueue'
@@ -46,6 +47,7 @@ import { DESIGN_SCENES } from '../scenes/design'
 import { DOCUMENT_REPORT_SCENES } from '../scenes/documentReport'
 import { DROPPED_CHANGE_SCENES } from '../scenes/droppedChange'
 import { SEND_TO_DEVELOPER_UNCHECKED_SCENES } from '../scenes/sendToDeveloperUnchecked'
+import { RETRY_NOTE_DETAIL_SCENES } from '../scenes/retryNoteDetail'
 import { READY_ANSWER_SCENES } from '../scenes/readyAnswers'
 import { HAND_FINISH_SCENES } from '../scenes/handFinish'
 import { REVIEW_GAP_SCENES } from '../scenes/reviewGap'
@@ -205,6 +207,7 @@ export const SCENES: readonly Scene[] = [
   ...ACTIVITY_STOP_SCENES,
   ...TRAINER_SUGGESTION_SCENES,
   ...CHAT_CHANGES_SCENES,
+  ...GROUP_ADD_REPO_SCENES,
   ...CHAT_CHANGES_DOCK_SCENES,
   ...CHECKS_UNFINISHED_SCENES,
   ...SIGNOFF_ANSWER_IN_VIEW_SCENES,
@@ -248,6 +251,7 @@ export const SCENES: readonly Scene[] = [
   ...PARK_CLOSING_SCENES,
   ...DROPPED_CHANGE_SCENES,
   ...SEND_TO_DEVELOPER_UNCHECKED_SCENES,
+  ...RETRY_NOTE_DETAIL_SCENES,
   ...READY_ANSWER_SCENES,
   ...HAND_FINISH_SCENES,
   ...REVIEW_GAP_SCENES,

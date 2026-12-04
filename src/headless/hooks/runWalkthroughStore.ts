@@ -4,8 +4,8 @@ import {
   attachRunWalkthroughFile,
   attachRunWalkthroughLink,
   readRunWalkthrough,
-  type AttachRunWalkthroughFileOptions,
 } from '../api/runWalkthroughApi'
+import type { RawFileUploadOptions } from '../api/rawFileUpload'
 import { loomLinkProblem } from '../utils/runWalkthrough'
 import { LOOM_WALKTHROUGH_TEXT } from '../utils/runWalkthroughConstants'
 import type {
@@ -21,7 +21,7 @@ const without = <T>(map: Readonly<Record<string, T>>, key: string): Record<strin
   return rest
 }
 
-type FileSender = () => Omit<AttachRunWalkthroughFileOptions, 'onProgress'>
+type FileSender = () => Omit<RawFileUploadOptions, 'onProgress'>
 
 /**
  * One run's Loom walkthrough, as its sign-off shows it: what is left to record

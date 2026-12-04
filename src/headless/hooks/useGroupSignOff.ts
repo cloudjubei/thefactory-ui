@@ -29,6 +29,8 @@ export type UseGroupSignOff = {
   retry: () => Promise<boolean>
   bringInPushed: () => Promise<boolean>
   readAttachment: (attachment: GroupSignOffAttachment) => Promise<ArrayBuffer | undefined>
+  /** Read it again now — after a file was added to a leg's run, which no group update tells. */
+  refresh: () => Promise<void>
 }
 
 const NO_OUTPUTS: SignOffOutputChipView[] = []
@@ -90,6 +92,7 @@ export function useGroupSignOff(groupRunId: string | undefined): UseGroupSignOff
       retry: store.retry,
       bringInPushed: store.bringInPushed,
       readAttachment: store.readAttachment,
+      refresh: store.refresh,
     }),
     [state, store, nameOf],
   )

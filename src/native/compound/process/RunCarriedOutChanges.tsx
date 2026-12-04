@@ -36,9 +36,9 @@ export default function RunCarriedOutChanges({ run }: RunCarriedOutChangesProps)
       </Text>
       {view.items.map((item) => (
         <View key={item.id} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 4 }}>
-          {run.storyId ? <DependencyRef dependency={`${run.storyId}.${item.featureId}`} /> : null}
+          {item.dependency ? <DependencyRef dependency={item.dependency} /> : null}
           <Text style={{ flex: 1, fontSize: 12, color: theme.text.secondary }}>
-            {run.storyId ? null : (
+            {item.dependency ? null : (
               <Text
                 style={{ fontWeight: '600', color: theme.text.primary }}
               >{`${item.name} `}</Text>

@@ -14,6 +14,7 @@ import {
   RUN_PROPOSAL_GROUP_DELETE,
   RUN_PROPOSAL_GROUP_PARK,
   RUN_PROPOSAL_GROUP_LANDED,
+  RUN_PROPOSAL_GROUP_ADD_LEG,
   RUN_PROPOSAL_GROUP_RESUME,
   RUN_PROPOSAL_GROUP_STOP,
   RUN_PROPOSAL_REMOVE_PROCESS,
@@ -710,6 +711,7 @@ describe('runProposalView — a group run’s buttons, and deleting a process', 
       'removeProcessGroupRun',
       'markGroupLegLanded',
       'resumeEndedGroupRun',
+      'addGroupRunLeg',
       'removeProcess',
     ]) {
       expect(isRunProposalGrant({ toolName })).toBe(true)
@@ -838,6 +840,48 @@ describe('runProposalView — a group run’s buttons, and deleting a process', 
     expect(runProposalView('resumeEndedGroupRun', { groupRunId: 'g1' })).toMatchObject({
       effect: RUN_PROPOSAL_GROUP_RESUME.effect,
       sections: [],
+    })
+  })
+
+  it('shows adding a repo to a group run by the repo, its story and what it waits for', () => {
+    const view = runProposalView(
+      'addGroupRunLeg',
+      { groupRunId: 'g1', projectId: 'site', storyId: 's9' },
+      undefined,
+      {
+        groupRunTitle: 'Dark mode everywhere',
+        leg: {
+          projectId: 'site',
+          projectTitle: 'Marketing site',
+          storyId: 's9',
+          title: 'Dark card',
+          needs: ['api', 'ui'],
+        },
+        joinsGroup: true,
+        effect: 'Add Marketing site to “Dark mode everywhere”, working on “Dark card”.',
+      },
+    )!
+    expect(view).toMatchObject({
+      kind: 'group-add-leg',
+      kindLabel: RUN_PROPOSAL_GROUP_ADD_LEG.kindLabel,
+      title: 'Dark mode everywhere',
+      effect: 'Add Marketing site to “Dark mode everywhere”, working on “Dark card”.',
+      approveLabel: RUN_PROPOSAL_GROUP_ADD_LEG.approveLabel,
+      sections: [
+        { key: 'leg', summary: 'Marketing site · Dark card' },
+        { key: 'needs', summary: 'api, ui' },
+      ],
+    })
+  })
+
+  it('shows adding a repo before the host read it by what the chat named', () => {
+    expect(
+      runProposalView('addGroupRunLeg', { groupRunId: 'g1', projectId: 'site', storyId: 's9' }),
+    ).toMatchObject({
+      kind: 'group-add-leg',
+      title: 'g1',
+      effect: RUN_PROPOSAL_GROUP_ADD_LEG.effect,
+      sections: [{ key: 'leg', summary: 'site' }],
     })
   })
 

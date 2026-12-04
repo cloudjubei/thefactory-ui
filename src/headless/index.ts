@@ -1838,6 +1838,7 @@ export {
   type ResourceNav,
 } from './utils/resourceNav'
 export { evidenceHomeOf } from './utils/evidenceHome'
+export { runStoryRef, storyRefIn } from './utils/runStoryRef'
 export { linkedFeatureStep } from './utils/featureLink'
 export { FEATURE_LINK_PARAM } from './utils/featureLinkConstants'
 export { PROCESS_LINK_PARAM } from './utils/processLinkConstants'
@@ -3014,6 +3015,8 @@ export type {
 } from './utils/deliverySettingsTypes'
 export { useProcessDelivery, type UseProcessDelivery } from './hooks/useProcessDelivery'
 export { ProcessDeliveryStore } from './hooks/processDeliveryStore'
+export { useProcessPublishNow, type UseProcessPublishNow } from './hooks/useProcessPublishNow'
+export { ProcessPublishNowStore } from './hooks/processPublishNowStore'
 export { useStoryPlan, type UseStoryPlan } from './hooks/useStoryPlan'
 export { StoryPlanStore } from './hooks/storyPlanStore'
 export { useGroupPlan, type UseGroupPlan } from './hooks/useGroupPlan'
@@ -3073,6 +3076,7 @@ export {
   processPublishEdits,
   processPublishEditsChanged,
   processPublishView,
+  processRunPublishesNow,
 } from './utils/processDelivery'
 export {
   PROCESS_DELIVERY_LEG_STATUSES,
@@ -3086,6 +3090,7 @@ export {
   PROCESS_PUBLICATION_BADGES,
   PROCESS_PUBLICATION_LINK,
   PROCESS_PUBLISH_COPY,
+  PROCESS_PUBLISH_NOW_COPY,
 } from './utils/processDeliveryConstants'
 export type {
   ProcessDeliveryData,
@@ -3105,6 +3110,8 @@ export type {
   ProcessPublishEdit,
   ProcessPublishRepoBody,
   ProcessPublishRow,
+  ProcessPublishWhenReady,
+  ProcessPublishNowState,
   ProcessPublishView,
 } from './utils/processDeliveryTypes'
 
@@ -3669,10 +3676,15 @@ export type {
   ProcessNothingToMergeSignOff,
   ProcessRunLandingPreview,
 } from './utils/processAlreadyLandedTypes'
-export { ticketUpdateCard } from './utils/ticketUpdate'
+export { ticketUpdateCard, ticketUpdateDraftCard } from './utils/ticketUpdate'
 export { TICKET_UPDATE_COPY } from './utils/ticketUpdateConstants'
 export type {
+  TicketUpdateAttachment,
+  TicketUpdateCardFile,
   TicketUpdateCardView,
+  TicketUpdateDraftView,
+  TicketUpdateEdit,
+  TicketUpdateTemplate,
   TicketUpdateChannel,
   TicketUpdateData,
   TicketUpdatePhase,
@@ -3681,6 +3693,15 @@ export type {
 } from './utils/ticketUpdateTypes'
 export { TicketUpdateStore } from './hooks/ticketUpdateStore'
 export { useTicketUpdate, type UseTicketUpdate } from './hooks/useTicketUpdate'
+export { groupSignOffFilePlaces, signOffFileUrl } from './utils/signOffFile'
+export { SIGN_OFF_FILE_TEXT } from './utils/signOffFileConstants'
+export type {
+  SignOffFile,
+  SignOffFilePlace,
+  SignOffFilesState,
+  SignOffFileTarget,
+} from './utils/signOffFileTypes'
+export { useSignOffFiles, type UseSignOffFiles } from './hooks/useSignOffFiles'
 export { ticketFeedbackCard, ticketFeedbackPick, ticketFeedbackTime } from './utils/ticketFeedback'
 export { TICKET_FEEDBACK_COPY, TICKET_FEEDBACK_SOURCE } from './utils/ticketFeedbackConstants'
 export type {
@@ -3785,6 +3806,7 @@ export {
   groupSignOffCounts,
   isGroupRunAtSignOff,
   isGroupSignOffPark,
+  processGroupDraftsTicketUpdate,
   processGroupBadge,
   processGroupLiveState,
   processGroupCardView,
@@ -3939,6 +3961,7 @@ export {
   answerTakesFiles,
   choiceTakesNote,
   parkAnswerOpensNote,
+  parkDetailForNote,
   parkNoteCopy,
   parkNoteCounter,
   parkNoteRequired,
@@ -5676,7 +5699,7 @@ export type {
   ResolvedRef,
   ResolvedStoryRef,
 } from './utils/storyDependencyTypes'
-export { dependencyChipOf, featureShownStatus } from './utils/storyDependency'
+export { dependencyChipOf, featureShownStatus, storyOfResolution } from './utils/storyDependency'
 
 // Web-search API key store (per-provider). Token-gated initial load; CRUD
 // goes through `/web-search/keys` endpoints. Shared across all clients.

@@ -28,6 +28,7 @@ import type {
   ProcessNothingToMergeSignOff,
   ProcessRunLandingPreview,
 } from './processAlreadyLandedTypes'
+import { runStoryRef } from './runStoryRef'
 
 /**
  * Whether a run's page asks the server whether its base already holds its
@@ -51,7 +52,7 @@ export function processAlreadyLandedAsked(
  * finishing does. `undefined` unless the server read the base as holding it. Pure.
  */
 export function processAlreadyLandedOffer(
-  run: Pick<ProcessRun, 'storyId' | 'workBranch'>,
+  run: Pick<ProcessRun, 'storyId' | 'scope' | 'projectId' | 'workBranch'>,
   preview: ProcessRunLandingPreview | undefined,
 ): ProcessAlreadyLandedOffer | undefined {
   const branch = run.workBranch
@@ -61,7 +62,7 @@ export function processAlreadyLandedOffer(
     text: processAlreadyLandedText(branch.baseRef, landedBy),
     sha: landedBy.commit,
     features: preview.features.map((f) => ({
-      dependency: run.storyId ? `${run.storyId}.${f.id}` : f.id,
+      dependency: runStoryRef(run, f.id) ?? f.id,
       title: f.title,
       becomesDone: f.after === 'done' && f.status !== 'done',
     })),

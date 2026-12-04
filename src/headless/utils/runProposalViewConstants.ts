@@ -58,6 +58,9 @@ export const MARK_GROUP_LEG_LANDED_TOOL_NAME = 'markGroupLegLanded'
 /** Resume an ended group run whose skipped legs can now start. */
 export const RESUME_ENDED_GROUP_RUN_TOOL_NAME = 'resumeEndedGroupRun'
 
+/** Add a repo the work turns out to need to a group run still going. */
+export const ADD_GROUP_RUN_LEG_TOOL_NAME = 'addGroupRunLeg'
+
 /** Delete one of a project's own process definitions. */
 export const REMOVE_PROCESS_TOOL_NAME = 'removeProcess'
 
@@ -118,6 +121,7 @@ export const RUN_PROPOSAL_TOOL_NAMES: readonly string[] = [
   REMOVE_PROCESS_GROUP_RUN_TOOL_NAME,
   MARK_GROUP_LEG_LANDED_TOOL_NAME,
   RESUME_ENDED_GROUP_RUN_TOOL_NAME,
+  ADD_GROUP_RUN_LEG_TOOL_NAME,
   REMOVE_PROCESS_TOOL_NAME,
   SET_RUN_TURN_LIMIT_TOOL_NAME,
   SET_RUN_MODEL_TOOL_NAME,
@@ -299,6 +303,12 @@ export const RUN_PROPOSAL_GROUP_RESUME = {
   approveLabel: 'Resume',
 } as const
 
+export const RUN_PROPOSAL_GROUP_ADD_LEG = {
+  kindLabel: 'Add a repo',
+  effect: 'Adds the repo to the group run on its story: it starts once what it needs is ready.',
+  approveLabel: 'Add',
+} as const
+
 export const RUN_PROPOSAL_REMOVE_PROCESS = {
   kindLabel: 'Delete a process',
   effect:
@@ -361,6 +371,8 @@ export const RUN_PROPOSAL_LINE_LABELS = {
   landedBy: 'Already on its base',
   marksDone: 'Becomes done',
   waitsFor: 'Waits for',
+  repo: 'Repo',
+  needs: 'Starts after',
 } as const
 
 /** The longest one-line summary a closed section shows. */

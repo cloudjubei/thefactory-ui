@@ -9,10 +9,11 @@ import type { SignoffSpecCriteriaGroup } from './signoffSpecTypes'
  * story's order — what the story spec card's checklist chip opens — each with
  * what its run moved out of it into which follow-up (`splits`, the run's
  * `featureSplits`). A feature that lists none and had nothing moved is left
- * out. Pure.
+ * out. `storyRef` is the story as a reference — qualified with its project
+ * when it is not the one in view — and each chip extends it. Pure.
  */
 export function signoffSpecCriteria(
-  storyId: string,
+  storyRef: string,
   features: readonly { id: string; title: string; acceptance: string | undefined }[],
   splits: readonly ProcessRunFeatureSplit[] = [],
 ): SignoffSpecCriteriaGroup[] {
@@ -25,7 +26,7 @@ export function signoffSpecCriteria(
     return [
       {
         key: f.id,
-        dependency: `${storyId}.${f.id}`,
+        dependency: `${storyRef}.${f.id}`,
         title: f.title,
         criteria,
         ...(moved.length > 0 ? { moved } : {}),

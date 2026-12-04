@@ -17,6 +17,7 @@ import {
   processPublishEdits,
   processPublishEditsChanged,
   processPublishView,
+  processRunPublishesNow,
 } from './processDelivery'
 import {
   PROCESS_MERGE_PHASE_VIEW,
@@ -245,6 +246,7 @@ describe('processPublishView', () => {
     })
     expect(view.rows).toEqual([
       {
+        runId: '9e36e753-36eb-4fcc-81b6-381974fae2b2',
         projectId: 'web',
         name: 'Web',
         baseBranch: 'main',
@@ -334,6 +336,43 @@ describe('processPublishView', () => {
     expect(
       processPublishView(data(repo()), {}, { publishing: false, error: null }),
     ).not.toHaveProperty('error')
+  })
+
+  it('shows why a repo waits before any press, and cannot publish it while it does', () => {
+    const waits =
+      'Started on top of factory/api-1, whose work has not been approved and brought in yet.'
+    const view = processPublishView(
+      data(repo({ error: waits, whenReady: 'offered' })),
+      {},
+      { publishing: false },
+    )
+    expect(view.rows[0]).toMatchObject({ blocked: waits, whenReady: 'offered' })
+    expect(view.canPublish).toBe(false)
+  })
+
+  it('carries the person’s choice to publish once the work beneath allows', () => {
+    const view = processPublishView(
+      data(repo({ error: 'Waits.', whenReady: 'chosen' })),
+      {},
+      { publishing: false },
+    )
+    expect(view.rows[0]!.whenReady).toBe('chosen')
+  })
+
+  it('publishes the repos with changes though one without any cannot be read', () => {
+    const view = processPublishView(
+      data(repo(), repo({ projectId: 'docs', changed: false, error: 'No checkout.' })),
+      {},
+      { publishing: false },
+    )
+    expect(view.rows[1]!.blocked).toBe('No checkout.')
+    expect(view.canPublish).toBe(true)
+  })
+
+  it('offers nothing to wait for on a repo that can publish now', () => {
+    const [row] = processPublishView(data(repo()), {}, { publishing: false }).rows
+    expect(row).not.toHaveProperty('blocked')
+    expect(row).not.toHaveProperty('whenReady')
   })
 
   it('names a branch without a ticket by the run', () => {
@@ -473,5 +512,39 @@ describe('the merge after Accept', () => {
       data(merging('waiting-for-checks', { checksUrl: 'file:///etc' })),
     )
     expect(row).not.toHaveProperty('checksLink')
+  })
+})
+
+describe('processRunPublishesNow', () => {
+  const plan = {
+    steps: [
+      { id: 'review', kind: 'gate' },
+      { id: 'publish', kind: 'gate', gateKind: 'publish' },
+    ],
+  }
+  const run = (over: Record<string, unknown> = {}) =>
+    ({
+      status: 'parked',
+      plan,
+      park: { reason: 'gate', stepId: 'review', parkedAt: 1 },
+      input: { publishBranch: { template: 'feature/{short}', short: 'fonts' } },
+      ...over,
+    }) as unknown as Parameters<typeof processRunPublishesNow>[0]
+
+  it('offers publishing a stopped pull-request-first run’s work as it stands', () => {
+    expect(processRunPublishesNow(run())).toBe(true)
+  })
+
+  it.each([
+    [
+      'a run at its publish gate, whose card publishes it',
+      run({ park: { reason: 'gate', stepId: 'publish', parkedAt: 1 } }),
+    ],
+    ['a running run', run({ status: 'running', park: undefined })],
+    ['an ended run', run({ status: 'done', park: undefined })],
+    ['a run that does not publish first', run({ input: {} })],
+    ['a run with no input', run({ input: undefined })],
+  ])('offers nothing for %s', (_label, r) => {
+    expect(processRunPublishesNow(r)).toBe(false)
   })
 })

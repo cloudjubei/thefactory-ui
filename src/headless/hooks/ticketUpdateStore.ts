@@ -55,10 +55,32 @@ export class TicketUpdateStore {
     return this._posting
   }
 
-  private async _send(): Promise<boolean> {
+  /** Keep what the person typed as their own words. */
+  setDraft = (text: string): void => {
+    this._set({ draft: text })
+  }
+
+  /**
+   * Post the person's own words — what they typed, else where they start
+   * from — once confirmed. Resolves `false` when refused, the words kept.
+   */
+  postOwn = (): Promise<boolean> => {
+    const { data, draft } = this._state
+    if (!data) return Promise.resolve(false)
+    if (data.posted) return Promise.resolve(true)
+    const text = draft ?? data.edit?.text ?? ''
+    this._posting ??= this._send(text).finally(() => {
+      this._posting = undefined
+    })
+    return this._posting
+  }
+
+  private async _send(text?: string): Promise<boolean> {
     this._set({ posting: true, error: null })
     try {
-      const data = await postTicketUpdate(this._target)
+      const data = await postTicketUpdate(this._target, text)
+      const { draft: _sent, ...kept } = this._state
+      this._state = kept
       this._set({ data, posting: false })
       return true
     } catch (err) {

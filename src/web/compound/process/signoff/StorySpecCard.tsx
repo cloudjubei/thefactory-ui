@@ -13,7 +13,8 @@ import Markdown from '../../Markdown'
 import DependencyBullet from '../../stories/DependencyBullet'
 
 export type StorySpecCardProps = {
-  storyId: string
+  /** The story as a reference, qualified with its project so it resolves in any view. */
+  storyRef: string
   title: string
   description: string | undefined
   features: readonly { id: string; title: string; acceptance?: string }[]
@@ -32,7 +33,7 @@ const LINE_HEIGHT_EM = 1.5
  * and a small chevron under it only when it is longer than that.
  */
 export default function StorySpecCard({
-  storyId,
+  storyRef,
   title,
   description,
   features,
@@ -46,11 +47,11 @@ export default function StorySpecCard({
   const groups = useMemo(
     () =>
       signoffSpecCriteria(
-        storyId,
+        storyRef,
         features.map((f) => ({ id: f.id, title: f.title, acceptance: f.acceptance })),
         featureSplits,
       ),
-    [storyId, features, featureSplits],
+    [storyRef, features, featureSplits],
   )
   const text = description?.trim()
 
@@ -69,7 +70,7 @@ export default function StorySpecCard({
   return (
     <div className="flex flex-col gap-2.5">
       <div className="flex flex-wrap items-center gap-2">
-        <DependencyBullet dependency={storyId} interactive />
+        <DependencyBullet dependency={storyRef} interactive />
         {onOpenStory ? (
           <button
             type="button"

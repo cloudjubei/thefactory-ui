@@ -8,6 +8,7 @@ import {
   groupPlanShows,
   isGroupPublishPark,
   isGroupSignOffPark,
+  processGroupDraftsTicketUpdate,
   isProcessGroupOnBranch,
   processDeliveryRepoOf,
   processGroupReadsDelivery,
@@ -53,8 +54,10 @@ import GroupPlanGate from './GroupPlanGate'
 import ProcessGroupParkReview from './ProcessGroupParkReview'
 import PublicationChip from './PublicationChip'
 import PublishCard from './PublishCard'
+import RunPublishNow from './RunPublishNow'
 import ProcessGroupRunChatButton from './ProcessGroupRunChatButton'
 import GroupSignOffSection from './signoff/GroupSignOffSection'
+import { GroupTicketUpdateDraftPanel } from './TicketUpdateCard'
 import RunWaitCard from './RunWaitCard'
 import ProcessGroupParentLink from './ProcessGroupParentLink'
 
@@ -311,6 +314,15 @@ export default function ProcessGroupPipeline({
         </View>
       ) : null}
 
+      {processGroupDraftsTicketUpdate(group) ? (
+        <View style={{ marginHorizontal: nativeSpace[3], marginTop: nativeSpace[3] }}>
+          <GroupTicketUpdateDraftPanel
+            groupRunId={group.id}
+            revision={`${group.status}:${group.park?.parkedAt ?? ''}`}
+          />
+        </View>
+      ) : null}
+
       {isProcessGroupOnBranch(group) ? (
         <View style={{ marginHorizontal: nativeSpace[3], marginTop: nativeSpace[3] }}>
           <GroupSignOffSection
@@ -359,6 +371,9 @@ export default function ProcessGroupPipeline({
                   now={now}
                   onOpen={onOpenLegRun}
                   onMarkLanded={setLandingLeg}
+                  {...(row.publishesNow && row.leg.runId
+                    ? { publish: <RunPublishNow runId={row.leg.runId} /> }
+                    : {})}
                   {...(legPublish
                     ? {
                         publish: (
@@ -367,6 +382,10 @@ export default function ProcessGroupPipeline({
                             readError={delivery.readError}
                             onEdit={delivery.setEdit}
                             onPublish={() => void delivery.publishLeg(row.leg.projectId)}
+                            onPublishWhenReady={(runId) => void delivery.publishWhenReady(runId)}
+                            onWithdrawWhenReady={(runId) =>
+                              void delivery.withdrawPublishWhenReady(runId)
+                            }
                           />
                         ),
                       }

@@ -19,14 +19,23 @@ export async function readTicketUpdate(target: ProcessDeliveryTarget): Promise<T
   return data as TicketUpdateData
 }
 
-/** Post the ticket update as the person; the answer says where it went. */
-export async function postTicketUpdate(target: ProcessDeliveryTarget): Promise<TicketUpdateData> {
+/** Post the ticket update as the person — their own words when given; the answer says where it went. */
+export async function postTicketUpdate(
+  target: ProcessDeliveryTarget,
+  text?: string,
+): Promise<TicketUpdateData> {
+  const body = { body: text !== undefined ? { text } : {} }
   const { data } =
     target.kind === 'group'
       ? await postProcessGroupRunTicketUpdate({
           path: { groupRunId: target.groupRunId },
+          ...body,
           throwOnError: true,
         })
-      : await postProcessRunTicketUpdate({ path: { runId: target.runId }, throwOnError: true })
+      : await postProcessRunTicketUpdate({
+          path: { runId: target.runId },
+          ...body,
+          throwOnError: true,
+        })
   return data as TicketUpdateData
 }

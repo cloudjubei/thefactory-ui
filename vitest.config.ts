@@ -1,6 +1,9 @@
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitest/config'
 
+import { linkedPackagePatterns } from './vitest.linkedPackages'
+import { memoryCappedWorkers } from './vitest.workers'
+
 const src = (path: string) => fileURLToPath(new URL(`./src/${path}`, import.meta.url))
 
 export default defineConfig({
@@ -13,6 +16,10 @@ export default defineConfig({
     ],
   },
   test: {
+    maxWorkers: memoryCappedWorkers({ suiteMemoryMb: 3200, workerMemoryMb: 800 }),
+    server: {
+      deps: { external: linkedPackagePatterns(fileURLToPath(new URL('.', import.meta.url))) },
+    },
     projects: [
       {
         extends: true,

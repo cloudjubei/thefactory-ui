@@ -36,6 +36,14 @@ describe('signoffSpecCriteria', () => {
     ).toEqual(['3.3'])
   })
 
+  it("puts a qualified story's project before each feature's chip", () => {
+    expect(
+      signoffSpecCriteria('docs/s1', [{ id: 'f1', title: 'A', acceptance: '- Works' }]).map(
+        (g) => g.dependency,
+      ),
+    ).toEqual(['docs/s1.f1'])
+  })
+
   it('is empty for a story with no features', () => {
     expect(signoffSpecCriteria('3', [])).toEqual([])
   })

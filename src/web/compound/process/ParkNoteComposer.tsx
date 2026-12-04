@@ -5,11 +5,13 @@ import {
   PARK_NOTE_COPY,
   PARK_NOTE_MAX_LENGTH,
   REQUEST_PROOF_HEADING,
+  parkDetailForNote,
   parkNoteCounter,
   parkNoteToSend,
   toggleRequestedProof,
   type AnswerFilesSource,
   type ParkNoteCopy,
+  type ProcessParkChoice,
   type ProofKind,
   type RequestProofChoice,
 } from '../../../headless'
@@ -34,6 +36,8 @@ export type ParkNoteComposerProps = {
   initialFiles?: readonly string[]
   /** What the field starts with — a drafted message to edit. */
   initialDraft?: string
+  /** What the choice does, when a note changes it: shown under the field, following the note as it is typed. */
+  detail?: Pick<ProcessParkChoice, 'detail' | 'detailWithNote'>
   onSend: (note: string | undefined, requestedProof?: ProofKind[], files?: string[]) => void
   onCancel: () => void
   /** The note was sent and is not answered yet: Send shows it, and nothing more is sent. */
@@ -86,6 +90,7 @@ export default function ParkNoteComposer({
   answerFiles,
   initialFiles,
   initialDraft,
+  detail,
   onSend,
   onCancel,
   busy = false,
@@ -110,6 +115,11 @@ export default function ParkNoteComposer({
         ariaLabel={copy.prompt}
         className="text-[12.5px]"
       />
+      {detail ? (
+        <span className="text-[12px] leading-snug text-(--text-secondary)" aria-live="polite">
+          {parkDetailForNote(detail.detail, detail, draft)}
+        </span>
+      ) : null}
       {answerFiles ? <AnswerFiles source={answerFiles} files={files} onChange={setFiles} /> : null}
       {proofChoices && proofChoices.length > 0 ? (
         <RequestProofSwitches

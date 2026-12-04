@@ -149,8 +149,12 @@ export function chatChangesBarView(
   const waitedMs = now - open.openSince
   return {
     runId: open.runId,
-    title: CHAT_CHANGES_DOCK_COPY.barTitle(count),
-    shortTitle: CHAT_CHANGES_DOCK_COPY.barShortTitle(count),
+    title: input.approved
+      ? CHAT_CHANGES_DOCK_COPY.barApprovedTitle(count)
+      : CHAT_CHANGES_DOCK_COPY.barTitle(count),
+    shortTitle: input.approved
+      ? CHAT_CHANGES_DOCK_COPY.barApprovedShortTitle(count)
+      : CHAT_CHANGES_DOCK_COPY.barShortTitle(count),
     ...(input.verdict ? { verdict: chatChangesVerdictTag(input.verdict) } : {}),
     ...(open.changed.length > 0 ? { unfit: CHAT_CHANGES_DOCK_COPY.unfit } : {}),
     ...(waitedMs >= HOUR_MS ? { waited: openChangesWaitWords(waitedMs) } : {}),

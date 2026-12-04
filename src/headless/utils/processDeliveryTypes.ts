@@ -33,6 +33,9 @@ export interface ProcessMergeProgress {
   at: number
 }
 
+/** Publishing once the work beneath allows: offered, or chosen by a person. */
+export type ProcessPublishWhenReady = 'offered' | 'chosen'
+
 /**
  * One repo of a run's delivery, as `GET …/delivery` answers it: what the
  * publish card shows and edits, what was published, and how its merge goes.
@@ -60,6 +63,10 @@ export interface ProcessDeliveryRepo {
   merge?: ProcessMergeProgress
   /** What to look at before publishing, each a sentence; they never stop Publish. */
   notices?: string[]
+  /** Why it cannot be published as it stands. */
+  error?: string
+  /** Held back only by the work it was started on top of: publishing once that allows is offered, or chosen. */
+  whenReady?: ProcessPublishWhenReady
 }
 
 /** A run's or a group run's delivery. */
@@ -118,6 +125,8 @@ export interface ProcessDeliveryLink {
 
 /** One repo on the publish card. */
 export interface ProcessPublishRow {
+  /** The run its repo's work is published from. */
+  runId: string
   projectId: string
   name: string
   baseBranch: string
@@ -132,6 +141,10 @@ export interface ProcessPublishRow {
   changed: boolean
   /** What to look at before publishing, each a sentence; absent when there is nothing. */
   notices?: string[]
+  /** Why it cannot be published now: Publish stays off while a repo with changes has one. */
+  blocked?: string
+  /** Publishing once the work beneath allows: offered, or chosen. */
+  whenReady?: ProcessPublishWhenReady
 }
 
 /** The publish gate as its card shows it. */
@@ -183,4 +196,10 @@ export interface ProcessDeliveryState {
   actionError: string | null
   /** Each leg published on its own, by project id. */
   legs: Readonly<Record<string, ProcessLegPublish>>
+}
+
+/** Where a press of Publish now stands: not pressed, on its way, sent, or refused with why. */
+export interface ProcessPublishNowState {
+  phase: 'idle' | 'publishing' | 'sent' | 'refused'
+  error?: string
 }

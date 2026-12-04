@@ -36,6 +36,7 @@ import {
   PROCESS_GROUP_LANDING_FEATURES_DONE,
   PROCESS_GROUP_LEG_FOLLOWS_OPEN_RUN,
   PROCESS_GROUP_LEG_OPEN_LABEL,
+  PROCESS_GROUP_LEG_PUBLISHES_NOW,
   PROCESS_GROUP_LEG_OPEN_LABELS,
   PROCESS_GROUP_LEG_STATUS_VIEW,
   PROCESS_GROUP_MOVING_LEG_STATUSES,
@@ -69,6 +70,18 @@ export function isGroupSignOffPark(
   park: Pick<NonNullable<ProcessGroupRun['park']>, 'reason'>,
 ): boolean {
   return park.reason === 'sign-off' || park.reason === 'sign-off-failed'
+}
+
+/**
+ * Whether a group run's page offers writing and posting its ticket update
+ * now: while it still goes and is not at its sign-off, whose card offers it
+ * there. Pure.
+ */
+export function processGroupDraftsTicketUpdate(
+  group: Pick<ProcessGroupRun, 'status' | 'park'>,
+): boolean {
+  if (group.status !== 'running' && group.status !== 'parked') return false
+  return !group.park || !isGroupSignOffPark(group.park)
 }
 
 /** Whether a group run waits on the person at its one sign-off, or to try its decision again. Pure. */
@@ -180,9 +193,18 @@ export function processGroupLegRows(group: ProcessGroupRun): ProcessGroupLegRow[
           ...(leg.landedBy ? { landed: landedText(leg.landedBy) } : {}),
           ...(leg.followsOpenRun ? { follows: PROCESS_GROUP_LEG_FOLLOWS_OPEN_RUN } : {}),
           ...(leg.status === 'at-publish' && !groupPublishes ? { publishes: true as const } : {}),
+          ...(publishesNow(group, leg) ? { publishesNow: true as const } : {}),
         },
       ]
     }),
+  )
+}
+
+function publishesNow(group: ProcessGroupRun, leg: ProcessGroupLeg): boolean {
+  return (
+    isProcessGroupOnBranch(group) &&
+    !!leg.runId &&
+    PROCESS_GROUP_LEG_PUBLISHES_NOW.includes(leg.status)
   )
 }
 

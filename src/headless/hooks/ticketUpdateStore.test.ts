@@ -104,3 +104,75 @@ describe('TicketUpdateStore', () => {
     expect(store.getState().error).toBe(TICKET_UPDATE_COPY.failed)
   })
 })
+
+describe('TicketUpdateStore — the person’s own words', () => {
+  const EARLY: TicketUpdateData = {
+    offered: false,
+    label: 'Slack Message',
+    channel: READY.channel!,
+    problems: ['The group run is not at its sign-off.'],
+    edit: { text: 'Draft', draft: true },
+  }
+
+  it('keeps what the person typed', () => {
+    const store = new TicketUpdateStore(GROUP)
+    store.setDraft('Mine')
+    expect(store.getState().draft).toBe('Mine')
+  })
+
+  it('posts what they typed, else the draft as it stands', async () => {
+    api.readTicketUpdate.mockResolvedValue(EARLY)
+    const store = new TicketUpdateStore(GROUP)
+    await store.refresh()
+    await store.postOwn()
+    expect(api.postTicketUpdate).toHaveBeenLastCalledWith(GROUP, 'Draft')
+
+    const typed = new TicketUpdateStore(GROUP)
+    await typed.refresh()
+    typed.setDraft('Mine')
+    await typed.postOwn()
+    expect(api.postTicketUpdate).toHaveBeenLastCalledWith(GROUP, 'Mine')
+  })
+
+  it('shows the post going at once and takes where it went, forgetting the typed words', async () => {
+    api.readTicketUpdate.mockResolvedValue(EARLY)
+    const answer = deferred<TicketUpdateData>()
+    api.postTicketUpdate.mockReturnValue(answer.promise)
+    const store = new TicketUpdateStore(GROUP)
+    await store.refresh()
+    store.setDraft('Mine')
+
+    const going = store.postOwn()
+    expect(store.getState().posting).toBe(true)
+    answer.resolve(POSTED)
+
+    expect(await going).toBe(true)
+    expect(store.getState()).toMatchObject({ data: POSTED, posting: false })
+    expect(store.getState().draft).toBeUndefined()
+  })
+
+  it('keeps the typed words and says why when the post is refused', async () => {
+    api.readTicketUpdate.mockResolvedValue(EARLY)
+    api.postTicketUpdate.mockRejectedValue(new Error('Empty.'))
+    const store = new TicketUpdateStore(GROUP)
+    await store.refresh()
+    store.setDraft('Mine')
+
+    expect(await store.postOwn()).toBe(false)
+    expect(store.getState()).toMatchObject({ draft: 'Mine', posting: false, error: 'Empty.' })
+  })
+
+  it('posts nothing once the update was posted', async () => {
+    api.readTicketUpdate.mockResolvedValue(POSTED)
+    const store = new TicketUpdateStore(GROUP)
+    await store.refresh()
+    expect(await store.postOwn()).toBe(true)
+    expect(api.postTicketUpdate).not.toHaveBeenCalled()
+  })
+
+  it('posts nothing before the update is read', async () => {
+    const store = new TicketUpdateStore(GROUP)
+    expect(await store.postOwn()).toBe(false)
+    expect(api.postTicketUpdate).not.toHaveBeenCalled()
+  })
+})

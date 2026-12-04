@@ -107,6 +107,7 @@ function repoRow(repo: GroupSignOffRepo, nameOf: NameOf, deciding: boolean): Gro
     busy: state === 'opening',
     ...(ticketPost ? { ticketPost } : {}),
     ...(waitLine ? { waitLine } : {}),
+    ...(deciding && repo.leftForYou.changes > 0 ? { changesWaiting: true as const } : {}),
   }
 }
 
@@ -184,9 +185,18 @@ const listWords = (words: readonly string[]): string =>
     ? (words[0] ?? '')
     : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`
 
+/** The deciding line: every repo finished, or — while some hold changes not started, which approving waits for — those repos. */
+function decidingLine(repos: readonly GroupSignOffRepo[], nameOf: NameOf): string {
+  const waiting = repos.filter((r) => r.leftForYou.changes > 0).map((r) => nameOf(r.projectId))
+  return waiting.length === 0
+    ? GROUP_SIGN_OFF_TEXT.decidingLine
+    : GROUP_SIGN_OFF_TEXT.changesLine(listWords(waiting), waiting.length > 1)
+}
+
 function headOf(
   phase: GroupSignOffPhase,
   repos: readonly GroupSignOffRepo[],
+  nameOf: NameOf,
 ): Pick<GroupSignOffScreen, 'badge' | 'line'> {
   switch (phase) {
     case 'completing':
@@ -197,7 +207,7 @@ function headOf(
     case 'deciding':
       return {
         badge: { label: GROUP_SIGN_OFF_TEXT.badge, tone: 'review' },
-        line: GROUP_SIGN_OFF_TEXT.decidingLine,
+        line: decidingLine(repos, nameOf),
       }
     case 'submitted':
       return { badge: submittedBadge(repos), line: submittedLine(repos) }
@@ -243,7 +253,7 @@ export function groupSignOffScreen(
   const complete = deciding ? data.complete : undefined
   return {
     phase,
-    ...headOf(phase, data.repos),
+    ...headOf(phase, data.repos, nameOf),
     ...(phase === 'completing' ? { line: completingLine(data, state, nameOf) } : {}),
     title: data.title,
     tickets: data.tickets.map((ref) =>
@@ -281,6 +291,7 @@ function leftForYouOf(data: GroupSignOffData, nameOf: NameOf): GroupSignOffScree
       ...(leftForYou.followUps > 0
         ? [GROUP_SIGN_OFF_TEXT.leftFollowUps(leftForYou.followUps)]
         : []),
+      ...(leftForYou.changes > 0 ? [GROUP_SIGN_OFF_TEXT.leftChanges(leftForYou.changes)] : []),
     ]
     return parts.length > 0 ? [`${nameOf(projectId)}: ${parts.join(', ')}`] : []
   })

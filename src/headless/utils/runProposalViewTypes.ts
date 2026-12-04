@@ -33,6 +33,7 @@ export type RunProposalKind =
   | 'group-delete'
   | 'group-landed'
   | 'group-resume'
+  | 'group-add-leg'
   | 'remove-process'
   | 'turn-limit'
   | 'model'

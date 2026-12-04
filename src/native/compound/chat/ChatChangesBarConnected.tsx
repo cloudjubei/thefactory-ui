@@ -21,11 +21,15 @@ export function ChatChangesBarConnected({
   onReview,
 }: ChatChangesBarConnectedProps) {
   const verdict = useRunSignoffVerdict(openChanges.openChanges?.runId, projectId)
-  const { landFailure } = useCliRunArtifact(openChanges.openChanges?.runId, projectId)
+  const { landFailure, verdict: runVerdict } = useCliRunArtifact(
+    openChanges.openChanges?.runId,
+    projectId,
+  )
   const view = chatChangesBarView(
     {
       openChanges: openChanges.openChanges,
       ...(verdict ? { verdict } : {}),
+      ...(runVerdict?.decision === 'approved' ? { approved: true } : {}),
       ...(openChanges.busy ? { busy: openChanges.busy } : {}),
       ...(openChanges.error ? { error: openChanges.error } : {}),
       ...(landFailure?.reason === 'already-on-base' ? { alreadyOnBase: true } : {}),

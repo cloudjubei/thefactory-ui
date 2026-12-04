@@ -6110,9 +6110,20 @@ export type RunVerification = {
   changedPaths?: Array<string>
 }
 
+export type VerificationTestWorkers = {
+  env?: Array<string>
+  flag?: string
+  memoryMb?: number
+}
+
 export type VerificationConfig = {
   policy: VerificationPolicy
   checks: Array<VerificationCheck>
+  testWorkers?: {
+    env?: Array<string>
+    flag?: string
+    memoryMb?: number
+  }
 }
 
 export type SignOffDecision = {
@@ -9779,7 +9790,6 @@ export type AgentToolSchema = {
   description: string
   examples?: Array<string>
   parameters: JsonValue
-  returns?: unknown
   source?: string
 }
 
@@ -17596,6 +17606,49 @@ export type MobileCaptureRouteResult = {
   summary: string
 }
 
+export type MobileCaptureRouteLog = {
+  steps: Array<MobileCaptureRouteStep>
+  gap?: {
+    reason: string
+    at: number
+  }
+}
+
+export type MobileCaptureRouteAction =
+  | {
+      kind: 'tap'
+      selector: MobileNodeSelector
+    }
+  | {
+      kind: 'key'
+      key: string
+    }
+  | {
+      kind: 'swipe'
+      direction: 'up' | 'down' | 'left' | 'right'
+    }
+  | {
+      kind: 'shot'
+    }
+  | {
+      kind: 'typed'
+      text: string
+    }
+  | {
+      kind: 'unreplayable'
+      reason: string
+    }
+
+export type MobileCaptureRouteFromLog =
+  | {
+      ok: true
+      route: MobileCaptureRoute
+    }
+  | {
+      ok: false
+      reason: string
+    }
+
 export type MobileActionResult = {
   sessionId: string
   ok: boolean
@@ -17805,6 +17858,10 @@ export type ReviewEvidenceScreen = {
   texts: Array<string>
   activity?: string
   playgroundScene?: string
+  playgroundValues?: {
+    [key: string]: string
+  }
+  playgroundTheme?: string
 }
 
 export type MobileTappedField =
@@ -17816,7 +17873,12 @@ export type MobileTappedField =
         texts: Array<string>
         activity?: string
         playgroundScene?: string
+        playgroundValues?: {
+          [key: string]: string
+        }
+        playgroundTheme?: string
       }
+      password?: true
     }
   | {
       kind: 'point'
@@ -18623,6 +18685,7 @@ export type ProcessStep = {
     phase: 'before' | 'after'
     steps: Array<MobileCaptureRouteStep>
   }
+  saveRoute?: boolean
   description?: string
   enabled?: boolean
   agentType?: string
@@ -18696,6 +18759,7 @@ export type ProcessPlanStep = {
     phase: 'before' | 'after'
     steps: Array<MobileCaptureRouteStep>
   }
+  saveRoute?: boolean
   description?: string
   enabled?: boolean
   agentType?: string
@@ -23615,7 +23679,7 @@ export type ProjectCheckQueueEntry = {
 
 export type ProjectCheckHostLimits = {
   heavyAtOnce: number
-  testWorkers: number
+  testMemoryMb: number
 }
 
 export type ProjectCheckExpectedScope = 'whole' | 'narrowed'
@@ -24114,6 +24178,11 @@ export type ProjectChecksScan = {
   }
   notes: Array<string>
   testRunners?: Array<ProjectTestRunner>
+  testWorkers?: {
+    env?: Array<string>
+    flag?: string
+    memoryMb?: number
+  }
   generatorScripts?: Array<ProjectGeneratorScript>
   scannedAt: number
 }
@@ -24164,6 +24233,11 @@ export type FingerprintedProjectChecksScan = {
   }
   notes: Array<string>
   testRunners?: Array<ProjectTestRunner>
+  testWorkers?: {
+    env?: Array<string>
+    flag?: string
+    memoryMb?: number
+  }
   generatorScripts?: Array<ProjectGeneratorScript>
   scannedAt: number
   head: string
@@ -24233,6 +24307,11 @@ export type ProjectChecksRecord = {
   }
   notes: Array<string>
   testRunners?: Array<ProjectTestRunner>
+  testWorkers?: {
+    env?: Array<string>
+    flag?: string
+    memoryMb?: number
+  }
   generatorScripts?: Array<ProjectGeneratorScript>
   scannedAt: number
   head: string
@@ -24263,6 +24342,11 @@ export type ProjectChecksListing = {
   }
   notes: Array<string>
   testRunners?: Array<ProjectTestRunner>
+  testWorkers?: {
+    env?: Array<string>
+    flag?: string
+    memoryMb?: number
+  }
   generatorScripts?: Array<ProjectGeneratorScript>
   scannedAt: number
   head: string
@@ -24348,6 +24432,20 @@ export type ProjectCheckGatePass = {
   targets: Array<ProjectCheck>
   tier?: 'compile' | 'unit' | 'integration' | 'live' | 'e2e'
   tests?: Array<string>
+}
+
+export type ProjectCheckArgvRequest = {
+  variant?: string
+  tests?: Array<string>
+} & {
+  iosSimulator?: string
+  report?: {
+    path?: string
+  }
+  related?: Array<string>
+  exactTestRoot?: string
+  exactTestExcludes?: Array<string>
+  testWorkers?: number
 }
 
 export type NestStartSpec = {
@@ -28519,6 +28617,10 @@ export type ReviewEvidenceCaptureDescription = {
     texts: Array<string>
     activity?: string
     playgroundScene?: string
+    playgroundValues?: {
+      [key: string]: string
+    }
+    playgroundTheme?: string
   }
 }
 
@@ -28841,6 +28943,10 @@ export type ReviewEvidenceRef = {
     texts: Array<string>
     activity?: string
     playgroundScene?: string
+    playgroundValues?: {
+      [key: string]: string
+    }
+    playgroundTheme?: string
   }
   checkRun?: {
     check: ProjectCheckKind
@@ -29170,6 +29276,10 @@ export type CitedReviewEvidence = {
     texts: Array<string>
     activity?: string
     playgroundScene?: string
+    playgroundValues?: {
+      [key: string]: string
+    }
+    playgroundTheme?: string
   }
   checkRun?: {
     check: ProjectCheckKind
@@ -35514,6 +35624,14 @@ export type UiNoteTargetResult = {
   screenshotPath?: string
 }
 
+export type UiPlaygroundAddress = {
+  scene: string
+  values: {
+    [key: string]: string
+  }
+  theme?: string
+}
+
 export type VideoProbe = {
   durationSec: number
   width: number
@@ -40193,6 +40311,11 @@ export type ProcessRunChatState = {
     }
     notes: Array<string>
     testRunners?: Array<ProjectTestRunner>
+    testWorkers?: {
+      env?: Array<string>
+      flag?: string
+      memoryMb?: number
+    }
     generatorScripts?: Array<ProjectGeneratorScript>
     scannedAt: number
     head: string
@@ -44912,6 +45035,10 @@ export type FiledReviewEvidence = {
     texts: Array<string>
     activity?: string
     playgroundScene?: string
+    playgroundValues?: {
+      [key: string]: string
+    }
+    playgroundTheme?: string
   }
   checkRun?: {
     check: ProjectCheckKind
@@ -50069,6 +50196,10 @@ export type GetProcessRunDeliveryResponses = {
        * Its last publish was refused because someone else pushed to its branch: publishing with `bringInPushed` merges their commits into the work first.
        */
       moved?: true
+      /**
+       * At its publish gate and held back only by the work it was started on top of: publishing once that allows is offered (`POST …/publish-when-ready`), or a person chose it.
+       */
+      whenReady?: 'offered' | 'chosen'
       publication?: {
         remoteBranch: string
         localBranch: string
@@ -50237,6 +50368,10 @@ export type UpdateProcessRunDeliveryResponses = {
        * Its last publish was refused because someone else pushed to its branch: publishing with `bringInPushed` merges their commits into the work first.
        */
       moved?: true
+      /**
+       * At its publish gate and held back only by the work it was started on top of: publishing once that allows is offered (`POST …/publish-when-ready`), or a person chose it.
+       */
+      whenReady?: 'offered' | 'chosen'
       publication?: {
         remoteBranch: string
         localBranch: string
@@ -50313,6 +50448,480 @@ export type UpdateProcessRunDeliveryResponses = {
 
 export type UpdateProcessRunDeliveryResponse =
   UpdateProcessRunDeliveryResponses[keyof UpdateProcessRunDeliveryResponses]
+
+export type WithdrawProcessRunPublishWhenReadyData = {
+  body?: never
+  path: {
+    runId: string
+  }
+  query?: never
+  url: '/api/v1/process-runs/{runId}/publish-when-ready'
+}
+
+export type WithdrawProcessRunPublishWhenReadyErrors = {
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type WithdrawProcessRunPublishWhenReadyError =
+  WithdrawProcessRunPublishWhenReadyErrors[keyof WithdrawProcessRunPublishWhenReadyErrors]
+
+export type WithdrawProcessRunPublishWhenReadyResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    repos: Array<{
+      runId: string
+      projectId: string
+      legId?: string
+      /**
+       * The project’s name.
+       */
+      name: string
+      /**
+       * The ticket key its branch is named from.
+       */
+      ticket?: string
+      branchTemplate: string
+      /**
+       * The 2–4 word short name filled into `{short}`.
+       */
+      short: string
+      prTitle: string
+      baseBranch: string
+      /**
+       * The account it is pushed and opened as.
+       */
+      account?: string
+      /**
+       * Whether its work holds real changes for a pull request.
+       */
+      changed: boolean
+      /**
+       * The branch it is (or would be) pushed under.
+       */
+      branch?: string
+      /**
+       * Why it cannot be published as it stands.
+       */
+      error?: string
+      /**
+       * Its last publish was refused because someone else pushed to its branch: publishing with `bringInPushed` merges their commits into the work first.
+       */
+      moved?: true
+      /**
+       * At its publish gate and held back only by the work it was started on top of: publishing once that allows is offered (`POST …/publish-when-ready`), or a person chose it.
+       */
+      whenReady?: 'offered' | 'chosen'
+      publication?: {
+        remoteBranch: string
+        localBranch: string
+        sha: string
+        onto: string
+        adopted?: true
+        broughtInSha?: string
+        pullRequest?: {
+          url: string
+          number: number
+          provider: string
+        }
+        status: ProcessRunPublicationStatus
+        at: number
+      }
+      merge?: {
+        phase:
+          | 'bringing-in-base'
+          | 'waiting-for-checks'
+          | 'merging'
+          | 'merged'
+          | 'already-merged'
+          | 'conflict'
+          | 'checks-failed'
+          | 'failed'
+        method?: string
+        checksUrl?: string
+        failedChecks?: Array<{
+          name: string
+          url?: string
+        }>
+        error?: string
+        at: number
+      }
+      /**
+       * What the person should look at before publishing, each in a sentence: nothing stops the publish.
+       */
+      notices?: Array<string>
+      /**
+       * While it waits at its own sign-off: where its branch under review stands against its base, read off the request and kept briefly (`unknown` while first read).
+       */
+      baseStanding?: {
+        state: 'clean' | 'behind' | 'conflicts' | 'unknown'
+        baseRef: string
+        baseSha?: string
+        headSha?: string
+        behindBy?: number
+        files?: Array<string>
+        readAt: number
+      }
+      /**
+       * What the sign-off shows of `baseStanding`: a badge, a sentence, a warning beside Approve, and the resolve step when it calls for one.
+       */
+      baseStandingView?: {
+        state: 'clean' | 'behind' | 'conflicts' | 'unknown'
+        badge: string
+        text: string
+        approveWarning?: string
+        resolve?: {
+          label: string
+          detail: string
+        }
+      }
+      /**
+       * Offered while it waits at its own sign-off with no open pull request: attaching one a person opened, which approving then merges as it stands.
+       */
+      attachPullRequest?: {
+        label: string
+        detail: string
+      }
+    }>
+  }
+}
+
+export type WithdrawProcessRunPublishWhenReadyResponse =
+  WithdrawProcessRunPublishWhenReadyResponses[keyof WithdrawProcessRunPublishWhenReadyResponses]
+
+export type PublishProcessRunWhenReadyData = {
+  body: {
+    /**
+     * The app the person chose on, recorded on the publish gate’s decision.
+     */
+    decidedVia: 'web' | 'desktop' | 'mobile'
+  }
+  path: {
+    runId: string
+  }
+  query?: never
+  url: '/api/v1/process-runs/{runId}/publish-when-ready'
+}
+
+export type PublishProcessRunWhenReadyErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type PublishProcessRunWhenReadyError =
+  PublishProcessRunWhenReadyErrors[keyof PublishProcessRunWhenReadyErrors]
+
+export type PublishProcessRunWhenReadyResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    repos: Array<{
+      runId: string
+      projectId: string
+      legId?: string
+      /**
+       * The project’s name.
+       */
+      name: string
+      /**
+       * The ticket key its branch is named from.
+       */
+      ticket?: string
+      branchTemplate: string
+      /**
+       * The 2–4 word short name filled into `{short}`.
+       */
+      short: string
+      prTitle: string
+      baseBranch: string
+      /**
+       * The account it is pushed and opened as.
+       */
+      account?: string
+      /**
+       * Whether its work holds real changes for a pull request.
+       */
+      changed: boolean
+      /**
+       * The branch it is (or would be) pushed under.
+       */
+      branch?: string
+      /**
+       * Why it cannot be published as it stands.
+       */
+      error?: string
+      /**
+       * Its last publish was refused because someone else pushed to its branch: publishing with `bringInPushed` merges their commits into the work first.
+       */
+      moved?: true
+      /**
+       * At its publish gate and held back only by the work it was started on top of: publishing once that allows is offered (`POST …/publish-when-ready`), or a person chose it.
+       */
+      whenReady?: 'offered' | 'chosen'
+      publication?: {
+        remoteBranch: string
+        localBranch: string
+        sha: string
+        onto: string
+        adopted?: true
+        broughtInSha?: string
+        pullRequest?: {
+          url: string
+          number: number
+          provider: string
+        }
+        status: ProcessRunPublicationStatus
+        at: number
+      }
+      merge?: {
+        phase:
+          | 'bringing-in-base'
+          | 'waiting-for-checks'
+          | 'merging'
+          | 'merged'
+          | 'already-merged'
+          | 'conflict'
+          | 'checks-failed'
+          | 'failed'
+        method?: string
+        checksUrl?: string
+        failedChecks?: Array<{
+          name: string
+          url?: string
+        }>
+        error?: string
+        at: number
+      }
+      /**
+       * What the person should look at before publishing, each in a sentence: nothing stops the publish.
+       */
+      notices?: Array<string>
+      /**
+       * While it waits at its own sign-off: where its branch under review stands against its base, read off the request and kept briefly (`unknown` while first read).
+       */
+      baseStanding?: {
+        state: 'clean' | 'behind' | 'conflicts' | 'unknown'
+        baseRef: string
+        baseSha?: string
+        headSha?: string
+        behindBy?: number
+        files?: Array<string>
+        readAt: number
+      }
+      /**
+       * What the sign-off shows of `baseStanding`: a badge, a sentence, a warning beside Approve, and the resolve step when it calls for one.
+       */
+      baseStandingView?: {
+        state: 'clean' | 'behind' | 'conflicts' | 'unknown'
+        badge: string
+        text: string
+        approveWarning?: string
+        resolve?: {
+          label: string
+          detail: string
+        }
+      }
+      /**
+       * Offered while it waits at its own sign-off with no open pull request: attaching one a person opened, which approving then merges as it stands.
+       */
+      attachPullRequest?: {
+        label: string
+        detail: string
+      }
+    }>
+  }
+}
+
+export type PublishProcessRunWhenReadyResponse =
+  PublishProcessRunWhenReadyResponses[keyof PublishProcessRunWhenReadyResponses]
+
+export type PublishProcessRunNowData = {
+  body?: never
+  path: {
+    runId: string
+  }
+  query?: never
+  url: '/api/v1/process-runs/{runId}/publish-now'
+}
+
+export type PublishProcessRunNowErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type PublishProcessRunNowError = PublishProcessRunNowErrors[keyof PublishProcessRunNowErrors]
+
+export type PublishProcessRunNowResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    repos: Array<{
+      runId: string
+      projectId: string
+      legId?: string
+      /**
+       * The project’s name.
+       */
+      name: string
+      /**
+       * The ticket key its branch is named from.
+       */
+      ticket?: string
+      branchTemplate: string
+      /**
+       * The 2–4 word short name filled into `{short}`.
+       */
+      short: string
+      prTitle: string
+      baseBranch: string
+      /**
+       * The account it is pushed and opened as.
+       */
+      account?: string
+      /**
+       * Whether its work holds real changes for a pull request.
+       */
+      changed: boolean
+      /**
+       * The branch it is (or would be) pushed under.
+       */
+      branch?: string
+      /**
+       * Why it cannot be published as it stands.
+       */
+      error?: string
+      /**
+       * Its last publish was refused because someone else pushed to its branch: publishing with `bringInPushed` merges their commits into the work first.
+       */
+      moved?: true
+      /**
+       * At its publish gate and held back only by the work it was started on top of: publishing once that allows is offered (`POST …/publish-when-ready`), or a person chose it.
+       */
+      whenReady?: 'offered' | 'chosen'
+      publication?: {
+        remoteBranch: string
+        localBranch: string
+        sha: string
+        onto: string
+        adopted?: true
+        broughtInSha?: string
+        pullRequest?: {
+          url: string
+          number: number
+          provider: string
+        }
+        status: ProcessRunPublicationStatus
+        at: number
+      }
+      merge?: {
+        phase:
+          | 'bringing-in-base'
+          | 'waiting-for-checks'
+          | 'merging'
+          | 'merged'
+          | 'already-merged'
+          | 'conflict'
+          | 'checks-failed'
+          | 'failed'
+        method?: string
+        checksUrl?: string
+        failedChecks?: Array<{
+          name: string
+          url?: string
+        }>
+        error?: string
+        at: number
+      }
+      /**
+       * What the person should look at before publishing, each in a sentence: nothing stops the publish.
+       */
+      notices?: Array<string>
+      /**
+       * While it waits at its own sign-off: where its branch under review stands against its base, read off the request and kept briefly (`unknown` while first read).
+       */
+      baseStanding?: {
+        state: 'clean' | 'behind' | 'conflicts' | 'unknown'
+        baseRef: string
+        baseSha?: string
+        headSha?: string
+        behindBy?: number
+        files?: Array<string>
+        readAt: number
+      }
+      /**
+       * What the sign-off shows of `baseStanding`: a badge, a sentence, a warning beside Approve, and the resolve step when it calls for one.
+       */
+      baseStandingView?: {
+        state: 'clean' | 'behind' | 'conflicts' | 'unknown'
+        badge: string
+        text: string
+        approveWarning?: string
+        resolve?: {
+          label: string
+          detail: string
+        }
+      }
+      /**
+       * Offered while it waits at its own sign-off with no open pull request: attaching one a person opened, which approving then merges as it stands.
+       */
+      attachPullRequest?: {
+        label: string
+        detail: string
+      }
+    }>
+  }
+}
+
+export type PublishProcessRunNowResponse =
+  PublishProcessRunNowResponses[keyof PublishProcessRunNowResponses]
 
 export type AnswerProcessRunWaitingRequestData = {
   body: {
@@ -51879,6 +52488,31 @@ export type GetProcessRunTicketUpdateResponses = {
       permalink: string
       postedAt: string
     }
+    edit?: {
+      /**
+       * The written output, else its template filled with what is known so far.
+       */
+      text: string
+      /**
+       * It is the template filled in, not the written output.
+       */
+      draft: boolean
+      template?: {
+        /**
+         * The note’s name.
+         */
+        label: string
+        noteId: string
+        /**
+         * The group whose note it is.
+         */
+        groupId?: string
+        /**
+         * The project whose note it is.
+         */
+        projectId?: string
+      }
+    }
   }
 }
 
@@ -51886,7 +52520,12 @@ export type GetProcessRunTicketUpdateResponse =
   GetProcessRunTicketUpdateResponses[keyof GetProcessRunTicketUpdateResponses]
 
 export type PostProcessRunTicketUpdateData = {
-  body?: never
+  body: {
+    /**
+     * The person’s own words, posted as they are at any point a channel is there to take them. Absent: the written output, once the update is offered.
+     */
+    text?: string
+  }
   path: {
     runId: string
   }
@@ -51974,6 +52613,31 @@ export type PostProcessRunTicketUpdateResponses = {
       ts: string
       permalink: string
       postedAt: string
+    }
+    edit?: {
+      /**
+       * The written output, else its template filled with what is known so far.
+       */
+      text: string
+      /**
+       * It is the template filled in, not the written output.
+       */
+      draft: boolean
+      template?: {
+        /**
+         * The note’s name.
+         */
+        label: string
+        noteId: string
+        /**
+         * The group whose note it is.
+         */
+        groupId?: string
+        /**
+         * The project whose note it is.
+         */
+        projectId?: string
+      }
     }
   }
 }
@@ -54229,6 +54893,10 @@ export type GetProcessGroupRunDeliveryResponses = {
        * Its last publish was refused because someone else pushed to its branch: publishing with `bringInPushed` merges their commits into the work first.
        */
       moved?: true
+      /**
+       * At its publish gate and held back only by the work it was started on top of: publishing once that allows is offered (`POST …/publish-when-ready`), or a person chose it.
+       */
+      whenReady?: 'offered' | 'chosen'
       publication?: {
         remoteBranch: string
         localBranch: string
@@ -54397,6 +55065,10 @@ export type UpdateProcessGroupRunDeliveryResponses = {
        * Its last publish was refused because someone else pushed to its branch: publishing with `bringInPushed` merges their commits into the work first.
        */
       moved?: true
+      /**
+       * At its publish gate and held back only by the work it was started on top of: publishing once that allows is offered (`POST …/publish-when-ready`), or a person chose it.
+       */
+      whenReady?: 'offered' | 'chosen'
       publication?: {
         remoteBranch: string
         localBranch: string
@@ -54577,6 +55249,10 @@ export type PublishProcessGroupRunResponses = {
        * Its last publish was refused because someone else pushed to its branch: publishing with `bringInPushed` merges their commits into the work first.
        */
       moved?: true
+      /**
+       * At its publish gate and held back only by the work it was started on top of: publishing once that allows is offered (`POST …/publish-when-ready`), or a person chose it.
+       */
+      whenReady?: 'offered' | 'chosen'
       publication?: {
         remoteBranch: string
         localBranch: string
@@ -55312,6 +55988,31 @@ export type GetProcessGroupRunTicketUpdateResponses = {
       permalink: string
       postedAt: string
     }
+    edit?: {
+      /**
+       * The written output, else its template filled with what is known so far.
+       */
+      text: string
+      /**
+       * It is the template filled in, not the written output.
+       */
+      draft: boolean
+      template?: {
+        /**
+         * The note’s name.
+         */
+        label: string
+        noteId: string
+        /**
+         * The group whose note it is.
+         */
+        groupId?: string
+        /**
+         * The project whose note it is.
+         */
+        projectId?: string
+      }
+    }
   }
 }
 
@@ -55319,7 +56020,12 @@ export type GetProcessGroupRunTicketUpdateResponse =
   GetProcessGroupRunTicketUpdateResponses[keyof GetProcessGroupRunTicketUpdateResponses]
 
 export type PostProcessGroupRunTicketUpdateData = {
-  body?: never
+  body: {
+    /**
+     * The person’s own words, posted as they are at any point a channel is there to take them. Absent: the written output, once the update is offered.
+     */
+    text?: string
+  }
   path: {
     groupRunId: string
   }
@@ -55407,6 +56113,31 @@ export type PostProcessGroupRunTicketUpdateResponses = {
       ts: string
       permalink: string
       postedAt: string
+    }
+    edit?: {
+      /**
+       * The written output, else its template filled with what is known so far.
+       */
+      text: string
+      /**
+       * It is the template filled in, not the written output.
+       */
+      draft: boolean
+      template?: {
+        /**
+         * The note’s name.
+         */
+        label: string
+        noteId: string
+        /**
+         * The group whose note it is.
+         */
+        groupId?: string
+        /**
+         * The project whose note it is.
+         */
+        projectId?: string
+      }
     }
   }
 }

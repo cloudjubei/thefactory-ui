@@ -205,6 +205,7 @@ import RunThroughIssueReviewEntry from './RunThroughIssueReviewEntry'
 import RunClosurePanel from './RunClosurePanel'
 import { RunNamedLandingPanel } from './NamedLandingForm'
 import RunTurnLimitChip from './RunTurnLimitChip'
+import RunPublishNow from './RunPublishNow'
 import RunStepSpendChip from './RunStepSpendChip'
 import RunModelControl from './RunModelControl'
 import { RunManagerChip } from './RunManagerChip'
@@ -226,7 +227,11 @@ import NeedsYouLinkParam from './signoff/NeedsYouLinkParam'
 import LiveCheckWatchHeader from './LiveCheckWatchHeader'
 import PlanGateBlock from './PlanGateBlock'
 import { type ProcessRunBranch } from '../../../headless'
-import { isProcessPublishGate, processPublicationView } from '../../../headless'
+import {
+  isProcessPublishGate,
+  processPublicationView,
+  processRunPublishesNow,
+} from '../../../headless'
 import { isProcessActionsGate } from '../../../headless/utils/colleagueReviewDecision'
 import type { ReviewGateAnswer } from '../../../headless/utils/colleagueReviewDecisionTypes'
 import { RunPushApprovalCard, RunReviewDecisionCard } from '../chat/ColleagueReviewDecisionCard'
@@ -263,6 +268,7 @@ import {
   type AgentPauseStepView,
 } from '../../../headless'
 import type { ChatContext } from '../../../headless/api'
+import { runStoryRef } from '../../../headless/utils/runStoryRef'
 import { getChatContextKey } from 'thefactory-tools/utils'
 
 export type ProcessPipelineProps = {
@@ -626,9 +632,7 @@ function ProcessPipelineAt({
     ? states.find((st) => st.step.id === ownRun?.park?.stepId)?.step
     : undefined
   const stopFeatureRef =
-    featureStep?.subject?.kind === 'feature' && run.storyId
-      ? `${run.storyId}.${featureStep.subject.id}`
-      : undefined
+    featureStep?.subject?.kind === 'feature' ? runStoryRef(run, featureStep.subject.id) : undefined
   const stopTone = stopPark?.reason === 'gate' ? 'review' : 'on_hold'
   const stopVariant =
     featureStep?.subject?.kind === 'variant'
@@ -1260,6 +1264,7 @@ export function RunHead({
   const spend = processRunSpend(run)
   const workMs = processRunWorkMs(run, now)
   const publication = processPublicationView(run.publication)
+  const storyRef = runStoryRef(run)
   const modelView = model?.view ?? processRunModelChipView(run)
   const steps = useMemo(() => processRunStripEntries(run, stopHolder), [run, stopHolder])
   const stoppable = run.status === 'running' || run.status === 'pending' || run.status === 'parked'
@@ -1338,7 +1343,7 @@ export function RunHead({
         pill={<ToneBadge tone={badge.tone}>{badge.label}</ToneBadge>}
         meta={
           <>
-            {run.storyId ? <DependencyBullet dependency={run.storyId} interactive /> : null}
+            {storyRef ? <DependencyBullet dependency={storyRef} interactive /> : null}
             {publication ? <PublicationChip view={publication} /> : null}
             {where ? <span className="min-w-0 truncate">{where}</span> : null}
             {workMs !== undefined ? (
@@ -1365,6 +1370,9 @@ export function RunHead({
               {...(stoppable && onSetTurnLimit ? { onSet: onSetTurnLimit } : {})}
             />
             <RunStepSpendChip run={run} />
+            {depth === 0 && processRunPublishesNow(run) ? (
+              <RunPublishNow runId={run.id} align="end" />
+            ) : null}
             {onOpenGroup && depth === 0 ? (
               <button
                 type="button"
@@ -1506,8 +1514,8 @@ export function PipelineNode({
   const cost = processStepCostLabel(run, state.step.id)
   const stepModel = processStepModelChip(state.latest, run)
   const featureRef =
-    isFeature && run.storyId && state.step.subject?.kind === 'feature'
-      ? `${run.storyId}.${state.step.subject.id}`
+    isFeature && state.step.subject?.kind === 'feature'
+      ? runStoryRef(run, state.step.subject.id)
       : undefined
   const resolves = featureRef ? !('code' in resolveDependency(featureRef)) : false
   const signoffGate = parked && isStorySignoff(run) && !isReflectedPark(run.park!)
@@ -1935,6 +1943,7 @@ export function ParkBlock({
         <ParkNoteComposer
           copy={parkNoteCopy(noteFor, noteOffer, watch !== undefined)}
           required={parkNoteRequired(noteFor, noteOffer)}
+          {...(noteFor === 'retry' && noteOffer?.detailWithNote ? { detail: noteOffer } : {})}
           {...(noteFor === 'request-changes'
             ? { proofChoices: requestProofChoices(run.proofUnavailable) }
             : {})}

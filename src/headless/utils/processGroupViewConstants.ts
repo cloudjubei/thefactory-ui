@@ -88,3 +88,10 @@ export const PROCESS_GROUP_LANDED_RESUME_NEXT = (names: string): string =>
 
 /** What a group run's header tile is named, beside a project run's "Process run". */
 export const PROCESS_GROUP_RUN_KIND_LABEL = 'Group run'
+
+/** The leg statuses whose run stopped away from its publish gate, so its work can be published as it stands. */
+export const PROCESS_GROUP_LEG_PUBLISHES_NOW: readonly ProcessGroupLegStatus[] = [
+  'needs-you',
+  'waiting',
+  'at-sign-off',
+]

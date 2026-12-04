@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { ticketUpdateCard } from './ticketUpdate'
+import { ticketUpdateCard, ticketUpdateDraftCard } from './ticketUpdate'
 import { TICKET_UPDATE_COPY } from './ticketUpdateConstants'
 import type { TicketUpdateData, TicketUpdateState } from './ticketUpdateTypes'
 
@@ -135,18 +135,59 @@ describe('ticketUpdateCard', () => {
     })
   })
 
-  it('lists the files that go with the post, and says so on the confirm', () => {
+  const file = (name: string, mediaType?: string) => ({
+    name,
+    ...(mediaType ? { mediaType } : {}),
+    projectId: 'api',
+    evidenceId: `ev-${name}`,
+    downloadPath: `/projects/api/review-evidence/ev-${name}/content?download=true`,
+  })
+
+  it('lists the files that go with the post, a picture with its thumbnail, and says so on the confirm', () => {
     const card = ticketUpdateCard(
-      state({ data: data({ attachments: ['PROOF_ABC-1.md', 'after.png'] }) }),
+      state({
+        data: data({
+          attachments: [file('PROOF_ABC-1.md', 'text/markdown'), file('after.png', 'image/png')],
+        }),
+      }),
     )
     expect(card?.attachments).toEqual({
       label: TICKET_UPDATE_COPY.attached,
-      names: ['PROOF_ABC-1.md', 'after.png'],
+      files: [
+        {
+          key: 'ev-PROOF_ABC-1.md',
+          name: 'PROOF_ABC-1.md',
+          projectId: 'api',
+          evidenceId: 'ev-PROOF_ABC-1.md',
+        },
+        {
+          key: 'ev-after.png',
+          name: 'after.png',
+          projectId: 'api',
+          evidenceId: 'ev-after.png',
+          thumbnail: { mediaType: 'image/png' },
+        },
+      ],
     })
     expect(card?.confirm.body).toBe(
       TICKET_UPDATE_COPY.confirmBodyWith(['PROOF_ABC-1.md', 'after.png']),
     )
     expect(card?.confirm.body).toContain('PROOF_ABC-1.md and after.png')
+  })
+
+  it('shows no thumbnail for a file with no media type, or one that is no picture', () => {
+    const card = ticketUpdateCard(
+      state({ data: data({ attachments: [file('notes'), file('walk.mp4', 'video/mp4')] }) }),
+    )
+    expect(card?.attachments?.files.map((f) => f.thumbnail)).toEqual([undefined, undefined])
+  })
+
+  it('still lists the files once the post went', () => {
+    const card = ticketUpdateCard(
+      state({ data: data({ posted: POSTED, attachments: [file('after.png', 'image/png')] }) }),
+    )
+    expect(card?.phase).toBe('posted')
+    expect(card?.attachments?.files.map((f) => f.name)).toEqual(['after.png'])
   })
 
   it('lists no files for a post that goes alone', () => {
@@ -160,10 +201,102 @@ describe('ticketUpdateCard', () => {
     const words = JSON.stringify([
       ticketUpdateCard(state()),
       ticketUpdateCard(state({ data: data({ posted: POSTED }) })),
-      ticketUpdateCard(state({ data: data({ attachments: ['a.md'] }) })),
+      ticketUpdateCard(state({ data: data({ attachments: [file('a.md')] }) })),
       TICKET_UPDATE_COPY,
     ])
     expect(words).not.toMatch(/\bland(ed|ing)?\b/i)
     expect(words).not.toMatch(/\bAI\b|Claude/)
+  })
+})
+
+describe('ticketUpdateDraftCard', () => {
+  const TEMPLATE = { label: 'Slack post template', noteId: 'n1', groupId: 'factory' }
+  const early = (over: Partial<TicketUpdateData> = {}): TicketUpdateData => ({
+    offered: false,
+    label: 'Slack Message',
+    channel: CHANNEL,
+    problems: ['The group run is not at its sign-off.'],
+    edit: { text: 'ABC-1 {{loom}}', draft: true, template: TEMPLATE },
+    ...over,
+  })
+
+  it('offers the draft from its template to edit and post, linking the template', () => {
+    expect(ticketUpdateDraftCard(state({ data: early() }))).toEqual({
+      title: TICKET_UPDATE_COPY.title,
+      label: 'Slack Message',
+      text: 'ABC-1 {{loom}}',
+      from: TICKET_UPDATE_COPY.draftedFrom,
+      templateLink: {
+        label: 'Slack post template',
+        path: '/groups/factory/notes?note=n1',
+      },
+      where: TICKET_UPDATE_COPY.to('#proj-team'),
+      channelLink: { label: TICKET_UPDATE_COPY.openChannel, url: CHANNEL.permalink },
+      canPost: true,
+      posting: false,
+      button: TICKET_UPDATE_COPY.post,
+      confirm: {
+        title: TICKET_UPDATE_COPY.confirmTitle('#proj-team'),
+        body: TICKET_UPDATE_COPY.confirmBody,
+        confirm: TICKET_UPDATE_COPY.confirm,
+        cancel: TICKET_UPDATE_COPY.cancel,
+      },
+    })
+  })
+
+  it('links a project’s template note by its project', () => {
+    const card = ticketUpdateDraftCard(
+      state({
+        data: early({
+          edit: {
+            text: 'x',
+            draft: true,
+            template: { label: 'T', noteId: 'n2', projectId: 'api' },
+          },
+        }),
+      }),
+    )
+    expect(card?.templateLink).toEqual({ label: 'T', path: '/projects/api/notes?note=n2' })
+  })
+
+  it('says it starts from the written output once there is one, with no template to link', () => {
+    const card = ticketUpdateDraftCard(
+      state({ data: early({ edit: { text: 'Written', draft: false } }) }),
+    )
+    expect(card).toMatchObject({
+      text: 'Written',
+      from: TICKET_UPDATE_COPY.writtenFrom('Slack Message'),
+    })
+    expect(card).not.toHaveProperty('templateLink')
+  })
+
+  it('keeps the person’s own words over the draft, and holds Post while they are empty', () => {
+    expect(ticketUpdateDraftCard(state({ data: early(), draft: 'Mine' }))?.text).toBe('Mine')
+    expect(ticketUpdateDraftCard(state({ data: early(), draft: '  ' }))?.canPost).toBe(false)
+  })
+
+  it('shows the post on its way at once, and why it failed', () => {
+    expect(ticketUpdateDraftCard(state({ data: early(), posting: true }))).toMatchObject({
+      posting: true,
+      canPost: false,
+      button: TICKET_UPDATE_COPY.posting,
+    })
+    expect(ticketUpdateDraftCard(state({ data: early(), error: 'No.' }))?.error).toBe('No.')
+  })
+
+  it('says where it went once posted', () => {
+    const card = ticketUpdateDraftCard(
+      state({ data: { ...early(), offered: true, edit: undefined, posted: POSTED } }),
+    )
+    expect(card).toMatchObject({
+      canPost: false,
+      postedLine: TICKET_UPDATE_COPY.posted('#proj-team'),
+      postedLink: { label: TICKET_UPDATE_COPY.openPost, url: POSTED.permalink },
+    })
+  })
+
+  it('shows nothing until read, or where no one may post their own words', () => {
+    expect(ticketUpdateDraftCard(state({ data: undefined }))).toBeUndefined()
+    expect(ticketUpdateDraftCard(state({ data: early({ edit: undefined }) }))).toBeUndefined()
   })
 })

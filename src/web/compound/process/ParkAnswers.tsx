@@ -1,6 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react'
 
-import { PARK_ANSWERS_COPY, type ParkAnswerView, type ParkAnswersView } from '../../../headless'
+import {
+  PARK_ANSWERS_COPY,
+  parkDetailForNote,
+  type ParkAnswerView,
+  type ParkAnswersView,
+} from '../../../headless'
 import { Button } from '../../primitives/Button'
 import { Textarea } from '../../primitives/Textarea'
 
@@ -62,7 +67,9 @@ export default function ParkAnswers({
           <span className="text-[14.5px] font-semibold text-(--text-primary)">{lead.label}</span>
           {lead.pick && view.fromManager ? <PickTag /> : null}
         </div>
-        <span className="text-[12.5px] leading-snug text-(--text-secondary)">{lead.does}</span>
+        <span className="text-[12.5px] leading-snug text-(--text-secondary)">
+          {parkDetailForNote(lead.does, lead.offer, leadNote)}
+        </span>
         {lead.why ? (
           <span className="text-[12.5px] leading-snug text-(--text-muted)">{lead.why}</span>
         ) : null}

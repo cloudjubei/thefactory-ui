@@ -1297,6 +1297,12 @@ import type {
   PublishProcessGroupRunData,
   PublishProcessGroupRunErrors,
   PublishProcessGroupRunResponses,
+  PublishProcessRunNowData,
+  PublishProcessRunNowErrors,
+  PublishProcessRunNowResponses,
+  PublishProcessRunWhenReadyData,
+  PublishProcessRunWhenReadyErrors,
+  PublishProcessRunWhenReadyResponses,
   PublishProjectAsTemplateData,
   PublishProjectAsTemplateErrors,
   PublishProjectAsTemplateResponses,
@@ -1937,6 +1943,9 @@ import type {
   WithdrawProcessRunChangeData,
   WithdrawProcessRunChangeErrors,
   WithdrawProcessRunChangeResponses,
+  WithdrawProcessRunPublishWhenReadyData,
+  WithdrawProcessRunPublishWhenReadyErrors,
+  WithdrawProcessRunPublishWhenReadyResponses,
   WriteFileData,
   WriteFileErrors,
   WriteFileExactReplacesData,
@@ -3277,6 +3286,52 @@ export const updateProcessRunDelivery = <ThrowOnError extends boolean = false>(
     },
   })
 
+export const withdrawProcessRunPublishWhenReady = <ThrowOnError extends boolean = false>(
+  options: Options<WithdrawProcessRunPublishWhenReadyData, ThrowOnError>,
+) =>
+  (options.client ?? client).delete<
+    WithdrawProcessRunPublishWhenReadyResponses,
+    WithdrawProcessRunPublishWhenReadyErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-runs/{runId}/publish-when-ready',
+    ...options,
+  })
+
+export const publishProcessRunWhenReady = <ThrowOnError extends boolean = false>(
+  options: Options<PublishProcessRunWhenReadyData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    PublishProcessRunWhenReadyResponses,
+    PublishProcessRunWhenReadyErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-runs/{runId}/publish-when-ready',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+export const publishProcessRunNow = <ThrowOnError extends boolean = false>(
+  options: Options<PublishProcessRunNowData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    PublishProcessRunNowResponses,
+    PublishProcessRunNowErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-runs/{runId}/publish-now',
+    ...options,
+  })
+
 export const answerProcessRunWaitingRequest = <ThrowOnError extends boolean = false>(
   options: Options<AnswerProcessRunWaitingRequestData, ThrowOnError>,
 ) =>
@@ -3773,6 +3828,10 @@ export const postProcessRunTicketUpdate = <ThrowOnError extends boolean = false>
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/process-runs/{runId}/ticket-update',
     ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
   })
 
 export const getProcessRunTicketMove = <ThrowOnError extends boolean = false>(
@@ -4358,6 +4417,10 @@ export const postProcessGroupRunTicketUpdate = <ThrowOnError extends boolean = f
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/process-group-runs/{groupRunId}/ticket-update',
     ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
   })
 
 export const getProcessGroupRunTicketMove = <ThrowOnError extends boolean = false>(
