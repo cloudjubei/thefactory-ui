@@ -2461,6 +2461,15 @@ export type AgentRunPrompt = {
   brief: string
 }
 
+export type ApiAgentKeyVerdict =
+  | {
+      refused: false
+    }
+  | {
+      refused: true
+      message: string
+    }
+
 export type CrossProjectGuidanceInput = {
   resolverPresent: boolean
   exposedToolNames: Array<string>
@@ -13058,6 +13067,12 @@ export type EfficiencyStats = {
   byRetry: Array<EfficiencyRetryStats>
 }
 
+export type EfficiencyBackfillOptions = {
+  sinceDays?: number
+  force?: boolean
+  projectIds?: Array<string>
+}
+
 export type EfficiencyBackfillResult = {
   scanned: number
   recorded: number
@@ -13963,8 +13978,9 @@ export type ReadFileRangesResult =
     }
 
 export type GrepFilesQuery = {
-  path: string
+  path?: string
   pattern: string
+  glob?: string
 }
 
 export type GrepFilesResult =
@@ -16834,6 +16850,13 @@ export type McpHostJobView =
       result: string
     }
 
+export type FinishedJob = {
+  jobId: string
+  call: string
+  status: 'succeeded' | 'failed' | 'cancelled'
+  result: string
+}
+
 export type McpCarriedOutApproval = {
   ok: boolean
   text: string
@@ -18267,6 +18290,7 @@ export type ProcessPersonDecisionVia =
   | 'chat'
   | 'feature-question'
   | 'design'
+  | 'settings'
 
 export type ProcessDecisionAttribution =
   | {
@@ -18525,7 +18549,7 @@ export type ProcessRunClosedAs = {
 } & (
   | {
       decidedBy?: 'person'
-      decidedVia?: ProcessDecisionClient | 'chat' | 'feature-question' | 'design'
+      decidedVia?: ProcessDecisionClient | 'chat' | 'feature-question' | 'design' | 'settings'
     }
   | {
       decidedBy?: 'agent'
@@ -19156,7 +19180,7 @@ export type ProcessWaitingItemAnswer = {
 } & (
   | {
       decidedBy?: 'person'
-      decidedVia?: ProcessDecisionClient | 'chat' | 'feature-question' | 'design'
+      decidedVia?: ProcessDecisionClient | 'chat' | 'feature-question' | 'design' | 'settings'
     }
   | {
       decidedBy?: 'agent'
@@ -19183,7 +19207,7 @@ export type ProcessWaitingItem = {
   } & (
     | {
         decidedBy?: 'person'
-        decidedVia?: ProcessDecisionClient | 'chat' | 'feature-question' | 'design'
+        decidedVia?: ProcessDecisionClient | 'chat' | 'feature-question' | 'design' | 'settings'
       }
     | {
         decidedBy?: 'agent'
@@ -19335,6 +19359,7 @@ export type ProcessDecidedBy = 'person' | 'agent' | 'manager'
 
 export type ProcessHostDecision = {
   because: string
+  recheck?: 'built-on'
 }
 
 export type ProcessDecidedVia = ProcessPersonDecisionVia | 'tool' | 'manager'
@@ -19414,6 +19439,7 @@ export type ProcessEntryOverride = {
   decidedBy?: 'person' | 'agent' | 'manager'
   byHost?: {
     because: string
+    recheck?: 'built-on'
   }
   decidedVia?: ProcessPersonDecisionVia | 'tool' | 'manager'
   toolName?: string
@@ -19628,6 +19654,7 @@ export type ProcessResumeOptions = {
       }
   byHost?: {
     because: string
+    recheck?: 'built-on'
   }
   retryMode?: 'continue' | 'fresh'
   turnLimit?: {
@@ -19709,7 +19736,7 @@ export type ProcessRunClosure = {
 } & (
   | {
       decidedBy?: 'person'
-      decidedVia?: ProcessDecisionClient | 'chat' | 'feature-question' | 'design'
+      decidedVia?: ProcessDecisionClient | 'chat' | 'feature-question' | 'design' | 'settings'
     }
   | {
       decidedBy?: 'agent'
@@ -19970,6 +19997,14 @@ export type ProjectCheckNotCausedReport = {
   cause: ProjectCheckNotCausedCause
   evidence: string
   reportedAt: number
+}
+
+export type ProcessLeftOutTarget = {
+  runId: string
+  stepId: string
+  entryId: string
+  at: number
+  break: ProcessPreExistingBreak
 }
 
 export type ProcessContractRef = {
@@ -20245,6 +20280,7 @@ export type ProcessLedgerEntry = {
     decidedBy?: 'person' | 'agent' | 'manager'
     byHost?: {
       because: string
+      recheck?: 'built-on'
     }
     decidedVia?: ProcessPersonDecisionVia | 'tool' | 'manager'
     toolName?: string
@@ -20372,6 +20408,13 @@ export type ProcessLedgerEntry = {
     headline: string
     tests?: Array<string>
     failedAgainAlone?: Array<string>
+  }
+  leftOut?: {
+    runId: string
+    stepId: string
+    entryId: string
+    at: number
+    break: ProcessPreExistingBreak
   }
   contractMismatch?: {
     key: string
@@ -20649,11 +20692,12 @@ export type ProcessWaitDecision = {
   note?: string
   byHost?: {
     because: string
+    recheck?: 'built-on'
   }
 } & (
   | {
       decidedBy?: 'person'
-      decidedVia?: ProcessDecisionClient | 'chat' | 'feature-question' | 'design'
+      decidedVia?: ProcessDecisionClient | 'chat' | 'feature-question' | 'design' | 'settings'
     }
   | {
       decidedBy?: 'agent'
@@ -20680,7 +20724,7 @@ export type ProcessRunWait = {
   } & (
     | {
         decidedBy?: 'person'
-        decidedVia?: ProcessDecisionClient | 'chat' | 'feature-question' | 'design'
+        decidedVia?: ProcessDecisionClient | 'chat' | 'feature-question' | 'design' | 'settings'
       }
     | {
         decidedBy?: 'agent'
@@ -21216,7 +21260,7 @@ export type ProcessRun = {
   } & (
     | {
         decidedBy?: 'person'
-        decidedVia?: ProcessDecisionClient | 'chat' | 'feature-question' | 'design'
+        decidedVia?: ProcessDecisionClient | 'chat' | 'feature-question' | 'design' | 'settings'
       }
     | {
         decidedBy?: 'agent'
@@ -21309,7 +21353,14 @@ export type ProcessRun = {
   } & (
     | {
         decidedBy?: 'person'
-        decidedVia?: 'web' | 'desktop' | 'mobile' | 'chat' | 'feature-question' | 'design'
+        decidedVia?:
+          | 'web'
+          | 'desktop'
+          | 'mobile'
+          | 'chat'
+          | 'feature-question'
+          | 'design'
+          | 'settings'
       }
     | {
         decidedBy?: 'agent'
@@ -21502,7 +21553,7 @@ export type ProcessRun = {
     } & (
       | {
           decidedBy?: 'person'
-          decidedVia?: ProcessDecisionClient | 'chat' | 'feature-question' | 'design'
+          decidedVia?: ProcessDecisionClient | 'chat' | 'feature-question' | 'design' | 'settings'
         }
       | {
           decidedBy?: 'agent'
@@ -34608,6 +34659,14 @@ export type ToolCatalogue = {
   core: Array<string>
   chatKind?: string
   groupId?: string
+  withheld?: {
+    [key: string]: string
+  }
+}
+
+export type WithheldTool = {
+  name: string
+  why: string
 }
 
 export type FoundTool = {
@@ -34619,6 +34678,7 @@ export type FoundTool = {
 export type FindToolsResult = {
   tools: Array<FoundTool>
   more: number
+  withheld?: Array<WithheldTool>
 }
 
 export type UseToolTarget =
@@ -37652,6 +37712,30 @@ export type ProcessGroupReviewHandoff = {
   completedAt?: number
 }
 
+export type ProcessGroupCompleting = {
+  at: number
+  by: ProcessGroupAnswerer
+  decision?:
+    | {
+        decidedBy: 'person'
+        decidedVia: ProcessPersonDecisionVia
+      }
+    | {
+        decidedBy: 'agent'
+        decidedVia: 'tool'
+        toolName: string
+        chatContextId: string
+      }
+    | {
+        decidedBy: 'manager'
+        decidedVia: 'manager'
+        toolName: string
+        chatContextId: string
+      }
+  resolveLegIds: Array<string>
+  approvedAt?: number
+}
+
 export type ProcessGroupParkReason =
   | 'contract-not-ready'
   | 'prerequisite-build-failed'
@@ -37821,6 +37905,29 @@ export type ProcessGroupRun = {
     }
     status: 'awaiting-review' | 'complete'
     completedAt?: number
+  }
+  completing?: {
+    at: number
+    by: ProcessGroupAnswerer
+    decision?:
+      | {
+          decidedBy: 'person'
+          decidedVia: ProcessPersonDecisionVia
+        }
+      | {
+          decidedBy: 'agent'
+          decidedVia: 'tool'
+          toolName: string
+          chatContextId: string
+        }
+      | {
+          decidedBy: 'manager'
+          decidedVia: 'manager'
+          toolName: string
+          chatContextId: string
+        }
+    resolveLegIds: Array<string>
+    approvedAt?: number
   }
   park?: {
     reason: ProcessGroupParkReason
@@ -38124,14 +38231,6 @@ export type Titled = {
 } & {
   source?: 'checks' | 'developer' | 'known-flake'
   tests?: Array<string>
-}
-
-export type ProcessLeftOutTarget = {
-  runId: string
-  stepId: string
-  entryId: string
-  at: number
-  break: ProcessPreExistingBreak
 }
 
 export type ProcessDeveloperBreakConfirmation =
@@ -38923,7 +39022,14 @@ export type ClosureRun = {
   } & (
     | {
         decidedBy?: 'person'
-        decidedVia?: 'web' | 'desktop' | 'mobile' | 'chat' | 'feature-question' | 'design'
+        decidedVia?:
+          | 'web'
+          | 'desktop'
+          | 'mobile'
+          | 'chat'
+          | 'feature-question'
+          | 'design'
+          | 'settings'
       }
     | {
         decidedBy?: 'agent'
@@ -39947,6 +40053,7 @@ export type ProcessWaitingItemChoice = 'allow' | 'allow-site' | 'decline'
 
 export type ProcessChangeRequest = {
   from: 'sign-off' | 'checks' | 'code-review' | 'report'
+  recheckOf?: 'built-on'
   note?: string
   proofKinds?: Array<ProofKind>
   chosenProofKinds?: Array<ProofKind>
@@ -40274,7 +40381,7 @@ export type ProcessRunChatState = {
     } & (
       | {
           decidedBy?: 'person'
-          decidedVia?: ProcessDecisionClient | 'chat' | 'feature-question' | 'design'
+          decidedVia?: ProcessDecisionClient | 'chat' | 'feature-question' | 'design' | 'settings'
         }
       | {
           decidedBy?: 'agent'
@@ -40367,7 +40474,14 @@ export type ProcessRunChatState = {
     } & (
       | {
           decidedBy?: 'person'
-          decidedVia?: 'web' | 'desktop' | 'mobile' | 'chat' | 'feature-question' | 'design'
+          decidedVia?:
+            | 'web'
+            | 'desktop'
+            | 'mobile'
+            | 'chat'
+            | 'feature-question'
+            | 'design'
+            | 'settings'
         }
       | {
           decidedBy?: 'agent'
@@ -40560,7 +40674,7 @@ export type ProcessRunChatState = {
       } & (
         | {
             decidedBy?: 'person'
-            decidedVia?: ProcessDecisionClient | 'chat' | 'feature-question' | 'design'
+            decidedVia?: ProcessDecisionClient | 'chat' | 'feature-question' | 'design' | 'settings'
           }
         | {
             decidedBy?: 'agent'
@@ -40875,7 +40989,7 @@ export type ProcessLaunchGateDecision = {
   gate: string
   action: string
   text?: string
-  decidedVia: ProcessDecisionClient | 'chat' | 'feature-question' | 'design'
+  decidedVia: ProcessDecisionClient | 'chat' | 'feature-question' | 'design' | 'settings'
 }
 
 export type ProcessParkSentAnswer = {
@@ -41198,6 +41312,7 @@ export type ProcessWorkHeldCheck =
 export type ProcessIntegrationOutcome = {
   status: 'integrated' | 'already-landed' | 'failed'
   sha?: string
+  pushedSha?: string
   onto?: string
   landedBy?: {
     commit: string
@@ -41571,7 +41686,7 @@ export type ProcessRunSummary = {
   } & (
     | {
         decidedBy?: 'person'
-        decidedVia?: ProcessDecisionClient | 'chat' | 'feature-question' | 'design'
+        decidedVia?: ProcessDecisionClient | 'chat' | 'feature-question' | 'design' | 'settings'
       }
     | {
         decidedBy?: 'agent'
@@ -41662,7 +41777,14 @@ export type ProcessRunSummary = {
   } & (
     | {
         decidedBy?: 'person'
-        decidedVia?: 'web' | 'desktop' | 'mobile' | 'chat' | 'feature-question' | 'design'
+        decidedVia?:
+          | 'web'
+          | 'desktop'
+          | 'mobile'
+          | 'chat'
+          | 'feature-question'
+          | 'design'
+          | 'settings'
       }
     | {
         decidedBy?: 'agent'
@@ -41854,7 +41976,7 @@ export type ProcessRunSummary = {
     } & (
       | {
           decidedBy?: 'person'
-          decidedVia?: ProcessDecisionClient | 'chat' | 'feature-question' | 'design'
+          decidedVia?: ProcessDecisionClient | 'chat' | 'feature-question' | 'design' | 'settings'
         }
       | {
           decidedBy?: 'agent'
@@ -42339,6 +42461,13 @@ export type ProcessStepResult = {
     tests?: Array<string>
     failedAgainAlone?: Array<string>
   }
+  leftOut?: {
+    runId: string
+    stepId: string
+    entryId: string
+    at: number
+    break: ProcessPreExistingBreak
+  }
   contractMismatch?: {
     key: string
     consumer: ProcessContractPin
@@ -42589,7 +42718,7 @@ export type StartProcessRunInput = {
     gate: string
     action: string
     text?: string
-    decidedVia: ProcessDecisionClient | 'chat' | 'feature-question' | 'design'
+    decidedVia: ProcessDecisionClient | 'chat' | 'feature-question' | 'design' | 'settings'
   }
 }
 
@@ -42790,6 +42919,7 @@ export type ProcessStepState = {
       decidedBy?: 'person' | 'agent' | 'manager'
       byHost?: {
         because: string
+        recheck?: 'built-on'
       }
       decidedVia?: ProcessPersonDecisionVia | 'tool' | 'manager'
       toolName?: string
@@ -42917,6 +43047,13 @@ export type ProcessStepState = {
       headline: string
       tests?: Array<string>
       failedAgainAlone?: Array<string>
+    }
+    leftOut?: {
+      runId: string
+      stepId: string
+      entryId: string
+      at: number
+      break: ProcessPreExistingBreak
     }
     contractMismatch?: {
       key: string
@@ -43130,6 +43267,37 @@ export type ProcessGroupLegMergeGate =
       reason: string
       waitingOn: Array<ProcessGroupLegRef>
     }
+
+export type ProcessGroupCompleteInput = {
+  resolveLegIds: Array<string>
+  decision?:
+    | {
+        decidedBy: 'person'
+        decidedVia: ProcessPersonDecisionVia
+      }
+    | {
+        decidedBy: 'agent'
+        decidedVia: 'tool'
+        toolName: string
+        chatContextId: string
+      }
+    | {
+        decidedBy: 'manager'
+        decidedVia: 'manager'
+        toolName: string
+        chatContextId: string
+      }
+}
+
+export type ProcessGroupCompleteLeg = {
+  legId: string
+  projectId: string
+  pullRequest?: {
+    url: string
+    number: number
+    provider: string
+  }
+}
 
 export type ProcessGroupReviewHandoffInput = {
   legs: {
@@ -51168,6 +51336,16 @@ export type FinishProcessRunStepByHandErrors = {
     reason?: 're-authorize'
     credentialId?: string
   }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
 }
 
 export type FinishProcessRunStepByHandError =
@@ -53595,6 +53773,31 @@ export type GetProcessGroupSignOffResponses = {
        */
       clean: boolean
     }
+    /**
+     * Complete: every pull request merged by its host, conflicting legs resolved first, then the ticket moved. Offered only while every leg still to merge has its pull request open.
+     */
+    complete?: {
+      /**
+       * How many pull requests it merges.
+       */
+      pullRequests: number
+      /**
+       * The group story’s ticket it moves.
+       */
+      ticketKey?: string
+      /**
+       * The status the group names for merged tickets.
+       */
+      moveTo?: string
+      /**
+       * A Complete was asked and the group run is carrying it out.
+       */
+      completing?: true
+      /**
+       * While completing: the legs being resolved before the merge, by leg id.
+       */
+      resolving?: Array<string>
+    }
   }
 }
 
@@ -53876,11 +54079,86 @@ export type SignOffProcessGroupRunResponses = {
        */
       clean: boolean
     }
+    /**
+     * Complete: every pull request merged by its host, conflicting legs resolved first, then the ticket moved. Offered only while every leg still to merge has its pull request open.
+     */
+    complete?: {
+      /**
+       * How many pull requests it merges.
+       */
+      pullRequests: number
+      /**
+       * The group story’s ticket it moves.
+       */
+      ticketKey?: string
+      /**
+       * The status the group names for merged tickets.
+       */
+      moveTo?: string
+      /**
+       * A Complete was asked and the group run is carrying it out.
+       */
+      completing?: true
+      /**
+       * While completing: the legs being resolved before the merge, by leg id.
+       */
+      resolving?: Array<string>
+    }
   }
 }
 
 export type SignOffProcessGroupRunResponse =
   SignOffProcessGroupRunResponses[keyof SignOffProcessGroupRunResponses]
+
+export type CompleteProcessGroupRunData = {
+  body: {
+    /**
+     * The app the person decided on, recorded on the decision.
+     */
+    decidedVia: 'web' | 'desktop' | 'mobile'
+  }
+  path: {
+    groupRunId: string
+  }
+  query?: never
+  url: '/api/v1/process-group-runs/{groupRunId}/complete'
+}
+
+export type CompleteProcessGroupRunErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type CompleteProcessGroupRunError =
+  CompleteProcessGroupRunErrors[keyof CompleteProcessGroupRunErrors]
+
+export type CompleteProcessGroupRunResponses = {
+  /**
+   * Default Response
+   */
+  200: ProcessGroupRun
+}
+
+export type CompleteProcessGroupRunResponse =
+  CompleteProcessGroupRunResponses[keyof CompleteProcessGroupRunResponses]
 
 export type GetProcessGroupRunDeliveryData = {
   body?: never
@@ -54639,6 +54917,31 @@ export type RetryProcessGroupPullRequestsResponses = {
        */
       clean: boolean
     }
+    /**
+     * Complete: every pull request merged by its host, conflicting legs resolved first, then the ticket moved. Offered only while every leg still to merge has its pull request open.
+     */
+    complete?: {
+      /**
+       * How many pull requests it merges.
+       */
+      pullRequests: number
+      /**
+       * The group story’s ticket it moves.
+       */
+      ticketKey?: string
+      /**
+       * The status the group names for merged tickets.
+       */
+      moveTo?: string
+      /**
+       * A Complete was asked and the group run is carrying it out.
+       */
+      completing?: true
+      /**
+       * While completing: the legs being resolved before the merge, by leg id.
+       */
+      resolving?: Array<string>
+    }
   }
 }
 
@@ -54907,6 +55210,31 @@ export type BringInProcessGroupPushedCommitsResponses = {
        * Nothing is left on any leg.
        */
       clean: boolean
+    }
+    /**
+     * Complete: every pull request merged by its host, conflicting legs resolved first, then the ticket moved. Offered only while every leg still to merge has its pull request open.
+     */
+    complete?: {
+      /**
+       * How many pull requests it merges.
+       */
+      pullRequests: number
+      /**
+       * The group story’s ticket it moves.
+       */
+      ticketKey?: string
+      /**
+       * The status the group names for merged tickets.
+       */
+      moveTo?: string
+      /**
+       * A Complete was asked and the group run is carrying it out.
+       */
+      completing?: true
+      /**
+       * While completing: the legs being resolved before the merge, by leg id.
+       */
+      resolving?: Array<string>
     }
   }
 }
@@ -55763,6 +56091,31 @@ export type AttachProcessGroupLegPullRequestResponses = {
        */
       clean: boolean
     }
+    /**
+     * Complete: every pull request merged by its host, conflicting legs resolved first, then the ticket moved. Offered only while every leg still to merge has its pull request open.
+     */
+    complete?: {
+      /**
+       * How many pull requests it merges.
+       */
+      pullRequests: number
+      /**
+       * The group story’s ticket it moves.
+       */
+      ticketKey?: string
+      /**
+       * The status the group names for merged tickets.
+       */
+      moveTo?: string
+      /**
+       * A Complete was asked and the group run is carrying it out.
+       */
+      completing?: true
+      /**
+       * While completing: the legs being resolved before the merge, by leg id.
+       */
+      resolving?: Array<string>
+    }
   }
 }
 
@@ -56042,6 +56395,31 @@ export type ResolveProcessGroupLegBaseResponses = {
        */
       clean: boolean
     }
+    /**
+     * Complete: every pull request merged by its host, conflicting legs resolved first, then the ticket moved. Offered only while every leg still to merge has its pull request open.
+     */
+    complete?: {
+      /**
+       * How many pull requests it merges.
+       */
+      pullRequests: number
+      /**
+       * The group story’s ticket it moves.
+       */
+      ticketKey?: string
+      /**
+       * The status the group names for merged tickets.
+       */
+      moveTo?: string
+      /**
+       * A Complete was asked and the group run is carrying it out.
+       */
+      completing?: true
+      /**
+       * While completing: the legs being resolved before the merge, by leg id.
+       */
+      resolving?: Array<string>
+    }
   }
 }
 
@@ -56165,6 +56543,388 @@ export type ListProcessGroupRunBranchesResponses = {
 
 export type ListProcessGroupRunBranchesResponse =
   ListProcessGroupRunBranchesResponses[keyof ListProcessGroupRunBranchesResponses]
+
+export type GetProcessGroupRunTicketFeedbackData = {
+  body?: never
+  path: {
+    groupRunId: string
+  }
+  query?: never
+  url: '/api/v1/process-group-runs/{groupRunId}/ticket-feedback'
+}
+
+export type GetProcessGroupRunTicketFeedbackErrors = {
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type GetProcessGroupRunTicketFeedbackError =
+  GetProcessGroupRunTicketFeedbackErrors[keyof GetProcessGroupRunTicketFeedbackErrors]
+
+export type GetProcessGroupRunTicketFeedbackResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    items: Array<{
+      /**
+       * Stable across reads: `slack:<ts>` or `github:<comment link>`.
+       */
+      id: string
+      source: 'slack' | 'github'
+      /**
+       * Their Slack name, or their GitHub login.
+       */
+      author: string
+      text: string
+      /**
+       * When it was written, as an ISO time.
+       */
+      at: string
+      link: string
+      /**
+       * The repo whose pull request it is on; none for Slack.
+       */
+      projectId?: string
+    }>
+    /**
+     * Where the update went; absent before it was posted.
+     */
+    posted?: {
+      permalink: string
+    }
+    /**
+     * What could not be read, each in a sentence.
+     */
+    problems: Array<string>
+  }
+}
+
+export type GetProcessGroupRunTicketFeedbackResponse =
+  GetProcessGroupRunTicketFeedbackResponses[keyof GetProcessGroupRunTicketFeedbackResponses]
+
+export type AskForProcessGroupRunTicketFeedbackChangesData = {
+  body: {
+    itemId: string
+    /**
+     * The leg sent back; the item’s repo’s when absent. Needed for Slack feedback in a group of more than one leg.
+     */
+    legId?: string
+    note?: string
+    /**
+     * The app the person decided on, recorded on the decision.
+     */
+    decidedVia: 'web' | 'desktop' | 'mobile'
+  }
+  path: {
+    groupRunId: string
+  }
+  query?: never
+  url: '/api/v1/process-group-runs/{groupRunId}/ticket-feedback/ask-for-changes'
+}
+
+export type AskForProcessGroupRunTicketFeedbackChangesErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type AskForProcessGroupRunTicketFeedbackChangesError =
+  AskForProcessGroupRunTicketFeedbackChangesErrors[keyof AskForProcessGroupRunTicketFeedbackChangesErrors]
+
+export type AskForProcessGroupRunTicketFeedbackChangesResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    groupRunId: string
+    title: string
+    status: ProcessRunStatus
+    /**
+     * The group waits for its one decision.
+     */
+    canDecide: boolean
+    /**
+     * A pull request failed and can be tried again.
+     */
+    canRetry: boolean
+    /**
+     * A pull request failed because someone else pushed to its branch: `bringInProcessGroupPushedCommits` brings their commits in, then tries it again.
+     */
+    canBringInPushed: boolean
+    /**
+     * Outputs can still be changed.
+     */
+    canEditOutputs: boolean
+    tickets: Array<ExternalRef>
+    ticketPost: {
+      tickets: Array<{
+        provider: string
+        externalId: string
+        title?: string
+        url?: string
+        /**
+         * Approving posts the comment here.
+         */
+        posts: boolean
+        /**
+         * What stops the post, when it does not.
+         */
+        why?: string
+      }>
+      /**
+       * The comment, word for word. Absent when no ticket gets one.
+       */
+      comment?: string
+      /**
+       * The move made on each ticket once its comment is sent.
+       */
+      transition?: string
+      /**
+       * Why the story's own tickets are left out, when they are.
+       */
+      waiting?: string
+    }
+    repos: Array<{
+      legId: string
+      projectId: string
+      title: string
+      status: ProcessGroupLegStatus
+      runId?: string
+      branch?: string
+      baseRef?: string
+      /**
+       * The proof its sign-off shows: outputs and walkthrough filings left out.
+       */
+      evidence: Array<FiledReviewEvidence>
+      pullRequest: {
+        /**
+         * Where it stands: `to-open` before approving, `opened` or `failed` after.
+         */
+        state:
+          | 'waiting'
+          | 'unread'
+          | 'to-open'
+          | 'left-out'
+          | 'opening'
+          | 'opened'
+          | 'failed'
+          | 'by-hand'
+          | 'merged'
+        /**
+         * Its title, split out of its PR Text.
+         */
+        title?: string
+        /**
+         * Why this repo gets none.
+         */
+        leftOut?: string
+        files?: Array<string>
+        generated?: Array<string>
+        url?: string
+        /**
+         * Where to open it by hand, on a host with no API.
+         */
+        compareUrl?: string
+        error?: string
+        /**
+         * Its push was refused because someone else pushed to its published branch: `bringInProcessGroupPushedCommits` brings their commits in.
+         */
+        moved?: true
+        /**
+         * A person opened it and attached it at the sign-off: approving merges it as it stands, never squashed or force-pushed.
+         */
+        adopted?: true
+      }
+      ticketPost?: {
+        tickets: Array<{
+          provider: string
+          externalId: string
+          title?: string
+          url?: string
+          /**
+           * Approving posts the comment here.
+           */
+          posts: boolean
+          /**
+           * What stops the post, when it does not.
+           */
+          why?: string
+        }>
+        /**
+         * The comment, word for word. Absent when no ticket gets one.
+         */
+        comment?: string
+        /**
+         * The move made on each ticket once its comment is sent.
+         */
+        transition?: string
+        /**
+         * Why the story's own tickets are left out, when they are.
+         */
+        waiting?: string
+      }
+      /**
+       * What a leg’s run still leaves for the person at the sign-off.
+       */
+      leftForYou: {
+        /**
+         * Its final report’s "Needs you" items nobody has settled.
+         */
+        needsYou: number
+        /**
+         * Its story’s code-review follow-ups still pending.
+         */
+        followUps: number
+      }
+      /**
+       * Its run waits for other work before its proof.
+       */
+      wait?: {
+        /**
+         * Every entry it waits for, by label.
+         */
+        waitsFor: Array<string>
+        /**
+         * Those not on the base yet.
+         */
+        waitingOn: Array<string>
+        /**
+         * When it stopped at its wait step, while it waits there.
+         */
+        since?: number
+        /**
+         * How the wait was settled, once it was.
+         */
+        settled?: 'on-base' | 'continued' | 'dropped'
+      }
+      /**
+       * While it waits at its own sign-off: where its branch under review stands against its base, read off the request and kept briefly (`unknown` while first read).
+       */
+      baseStanding?: {
+        state: 'clean' | 'behind' | 'conflicts' | 'unknown'
+        baseRef: string
+        baseSha?: string
+        headSha?: string
+        behindBy?: number
+        files?: Array<string>
+        readAt: number
+      }
+      /**
+       * What the sign-off shows of `baseStanding`: a badge, a sentence, a warning beside Approve, and the resolve step when it calls for one.
+       */
+      baseStandingView?: {
+        state: 'clean' | 'behind' | 'conflicts' | 'unknown'
+        badge: string
+        text: string
+        approveWarning?: string
+        resolve?: {
+          label: string
+          detail: string
+        }
+      }
+      /**
+       * Offered while it waits at its own sign-off with no open pull request: attaching one a person opened, which approving then merges as it stands.
+       */
+      attachPullRequest?: {
+        label: string
+        detail: string
+      }
+    }>
+    outputs: Array<SignOffOutputView>
+    goingLive: ProcessGroupGoingLive
+    walkthrough: Array<LoomWalkthroughItem>
+    attachments: Array<{
+      evidenceId: string
+      projectId: string
+      kind: 'screenshot' | 'recording' | 'file' | 'link'
+      name: string
+      mediaType?: string
+      /**
+       * Where its file downloads from; absent for a link.
+       */
+      downloadPath?: string
+      /**
+       * A walkthrough a person gave as a link.
+       */
+      url?: string
+    }>
+    /**
+     * What every leg still leaves for the person, added up.
+     */
+    leftForYou: {
+      needsYou: number
+      followUps: number
+      /**
+       * Nothing is left on any leg.
+       */
+      clean: boolean
+    }
+    /**
+     * Complete: every pull request merged by its host, conflicting legs resolved first, then the ticket moved. Offered only while every leg still to merge has its pull request open.
+     */
+    complete?: {
+      /**
+       * How many pull requests it merges.
+       */
+      pullRequests: number
+      /**
+       * The group story’s ticket it moves.
+       */
+      ticketKey?: string
+      /**
+       * The status the group names for merged tickets.
+       */
+      moveTo?: string
+      /**
+       * A Complete was asked and the group run is carrying it out.
+       */
+      completing?: true
+      /**
+       * While completing: the legs being resolved before the merge, by leg id.
+       */
+      resolving?: Array<string>
+    }
+  }
+}
+
+export type AskForProcessGroupRunTicketFeedbackChangesResponse =
+  AskForProcessGroupRunTicketFeedbackChangesResponses[keyof AskForProcessGroupRunTicketFeedbackChangesResponses]
 
 export type GetProcessRunSlotsData = {
   body?: never
@@ -71111,6 +71871,8 @@ export type GetEfficiencyBackfillResponses = {
   200: {
     running: boolean
     sinceDays?: number
+    force?: boolean
+    projectIds?: Array<string>
     startedAt?: number
     finishedAt?: number
     result?: {
@@ -71130,6 +71892,14 @@ export type GetEfficiencyBackfillResponse =
 export type StartEfficiencyBackfillData = {
   body: {
     sinceDays?: number
+    /**
+     * Re-derive with the current detectors: keep a fresh record for every run whose record now derives differently, even one kept with as many turns.
+     */
+    force?: boolean
+    /**
+     * Only runs of these projects; every project unless named.
+     */
+    projectIds?: Array<string>
   }
   path?: never
   query?: never
@@ -71143,6 +71913,8 @@ export type StartEfficiencyBackfillResponses = {
   202: {
     running: boolean
     sinceDays?: number
+    force?: boolean
+    projectIds?: Array<string>
     startedAt?: number
     finishedAt?: number
     result?: {
