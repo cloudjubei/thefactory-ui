@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import { useAuth } from '../api/AuthContext'
-import { ticketUpdateCard } from '../utils/ticketUpdate'
+import { ticketUpdateCard, ticketUpdateDraftCard } from '../utils/ticketUpdate'
 import type { ProcessDeliveryTarget } from '../utils/processDeliveryTypes'
-import type { TicketUpdateCardView } from '../utils/ticketUpdateTypes'
+import type { TicketUpdateCardView, TicketUpdateDraftView } from '../utils/ticketUpdateTypes'
 import { TicketUpdateStore } from './ticketUpdateStore'
 
 export type UseTicketUpdate = {
@@ -10,6 +10,11 @@ export type UseTicketUpdate = {
   card: TicketUpdateCardView | undefined
   /** Post the update, once confirmed. Resolves `false` when refused. */
   post: () => Promise<boolean>
+  /** The update a person writes and posts themselves before the sign-off; undefined while none can be. */
+  draft: TicketUpdateDraftView | undefined
+  setDraft: (text: string) => void
+  /** Post the person's own words, once confirmed. Resolves `false` when refused. */
+  postOwn: () => Promise<boolean>
 }
 
 /**
@@ -36,7 +41,13 @@ export function useTicketUpdate(
   }, [token, store, revision])
 
   return useMemo(
-    () => ({ card: state ? ticketUpdateCard(state) : undefined, post: store?.post ?? NO_POST }),
+    () => ({
+      card: state ? ticketUpdateCard(state) : undefined,
+      post: store?.post ?? NO_POST,
+      draft: state ? ticketUpdateDraftCard(state) : undefined,
+      setDraft: store?.setDraft ?? NO_DRAFT,
+      postOwn: store?.postOwn ?? NO_POST,
+    }),
     [state, store],
   )
 }
@@ -44,3 +55,4 @@ export function useTicketUpdate(
 const NO_SUBSCRIBE = () => () => undefined
 const NO_STATE = () => undefined
 const NO_POST = async () => false
+const NO_DRAFT = () => undefined

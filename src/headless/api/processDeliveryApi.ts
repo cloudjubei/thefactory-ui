@@ -1,4 +1,5 @@
 import { processDeliveryPath } from '../utils/processDelivery'
+import type { ProcessDecisionClient } from 'thefactory-tools/types'
 import type {
   ProcessDeliveryData,
   ProcessDeliveryTarget,
@@ -43,6 +44,38 @@ export async function publishProcessGroup(
     url: `/api/v1${processDeliveryPath({ kind: 'group', groupRunId })}/publish`,
     body,
     headers: JSON_HEADERS,
+    throwOnError: true,
+  })
+  return data as ProcessDeliveryData
+}
+
+const whenReadyUrl = (runId: string): string =>
+  `/api/v1${processDeliveryPath({ kind: 'run', runId })}/publish-when-ready`
+
+/** Publish a run once the work it was started on top of allows, as the person on their app; at once when nothing holds it back. */
+export async function publishProcessRunWhenReady(
+  runId: string,
+  decidedVia: ProcessDecisionClient,
+): Promise<ProcessDeliveryData> {
+  const { data } = await client.post({
+    url: whenReadyUrl(runId),
+    body: { decidedVia },
+    headers: JSON_HEADERS,
+    throwOnError: true,
+  })
+  return data as ProcessDeliveryData
+}
+
+/** Forget the choice to publish a run once it can. */
+export async function withdrawProcessRunWhenReady(runId: string): Promise<ProcessDeliveryData> {
+  const { data } = await client.delete({ url: whenReadyUrl(runId), throwOnError: true })
+  return data as ProcessDeliveryData
+}
+
+/** Publish a stopped run's work as it stands, leaving it at its stop; the answer is its delivery. */
+export async function publishProcessRunNow(runId: string): Promise<ProcessDeliveryData> {
+  const { data } = await client.post({
+    url: `/api/v1${processDeliveryPath({ kind: 'run', runId })}/publish-now`,
     throwOnError: true,
   })
   return data as ProcessDeliveryData

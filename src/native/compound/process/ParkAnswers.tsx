@@ -1,7 +1,12 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Pressable, Text, View } from 'react-native'
 
-import { PARK_ANSWERS_COPY, type ParkAnswerView, type ParkAnswersView } from '../../../headless'
+import {
+  PARK_ANSWERS_COPY,
+  parkDetailForNote,
+  type ParkAnswerView,
+  type ParkAnswersView,
+} from '../../../headless'
 import { nativeRadii, nativeSpace } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
 import { Button } from '../../primitives/Button'
@@ -88,7 +93,7 @@ export default function ParkAnswers({
           {lead.pick && view.fromManager ? <PickTag /> : null}
         </View>
         <Text style={{ fontSize: 12.5, lineHeight: 17, color: theme.text.secondary }}>
-          {lead.does}
+          {parkDetailForNote(lead.does, lead.offer, leadNote)}
         </Text>
         {lead.why ? (
           <Text style={{ fontSize: 12.5, lineHeight: 17, color: theme.text.muted }}>

@@ -2,8 +2,10 @@ import type { ProcessDecisionClient } from 'thefactory-tools/types'
 import { extractErrorMessage } from '../api/errorMessage'
 import {
   publishProcessGroup,
+  publishProcessRunWhenReady,
   readProcessDelivery,
   saveProcessPublishEdits,
+  withdrawProcessRunWhenReady,
 } from '../api/processDeliveryApi'
 import {
   mergeProcessPublishEdits,
@@ -18,6 +20,7 @@ import type {
   ProcessDeliveryTarget,
   ProcessLegPublish,
   ProcessPublishEdit,
+  ProcessPublishWhenReady,
 } from '../utils/processDeliveryTypes'
 
 const EMPTY: ProcessDeliveryState = {
@@ -140,6 +143,49 @@ export class ProcessDeliveryStore {
       })
       return false
     }
+  }
+
+  /**
+   * Publish a run's repo once the work it was started on top of allows — shown
+   * chosen at once, put back with why when refused. Resolves `false` when refused.
+   */
+  publishWhenReady = (runId: string): Promise<boolean> =>
+    this._whenReady(runId, 'chosen', 'offered', () =>
+      publishProcessRunWhenReady(runId, this._client()),
+    )
+
+  /** Forget the choice to publish a run's repo once it can — shown at once, put back when refused. */
+  withdrawPublishWhenReady = (runId: string): Promise<boolean> =>
+    this._whenReady(runId, 'offered', 'chosen', () => withdrawProcessRunWhenReady(runId))
+
+  private async _whenReady(
+    runId: string,
+    shown: ProcessPublishWhenReady,
+    was: ProcessPublishWhenReady,
+    send: () => Promise<ProcessDeliveryData>,
+  ): Promise<boolean> {
+    if (!this._state.data) return false
+    this._setWhenReady(runId, shown)
+    this._set({ actionError: null })
+    try {
+      this._take(await send())
+      return true
+    } catch (err) {
+      this._setWhenReady(runId, was)
+      this._set({ actionError: extractErrorMessage(err, PROCESS_PUBLISH_COPY.publishFailed) })
+      return false
+    }
+  }
+
+  private _setWhenReady(runId: string, whenReady: ProcessPublishWhenReady): void {
+    const data = this._state.data
+    if (!data) return
+    this._set({
+      data: {
+        ...data,
+        repos: data.repos.map((repo) => (repo.runId === runId ? { ...repo, whenReady } : repo)),
+      },
+    })
   }
 
   private _setLeg(projectId: string, leg: ProcessLegPublish): void {

@@ -13,8 +13,8 @@ import {
   attachRunWalkthroughFile,
   attachRunWalkthroughLink,
   readRunWalkthrough,
-  RunWalkthroughFileError,
 } from './runWalkthroughApi'
+import { RawFileUploadError } from './rawFileUpload'
 
 beforeEach(() => {
   client.get.mockReset().mockResolvedValue({ data: 'answer' })
@@ -146,7 +146,7 @@ describe('the walkthrough calls', () => {
       { name: 'a.mp4', uri: 'file:///a.mp4' },
       noSender,
     )
-    await expect(attempt).rejects.toBeInstanceOf(RunWalkthroughFileError)
+    await expect(attempt).rejects.toBeInstanceOf(RawFileUploadError)
     await expect(attempt).rejects.toMatchObject({
       message: 'This app cannot upload a video from here. Add a Loom link instead.',
     })

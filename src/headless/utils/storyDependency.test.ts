@@ -9,6 +9,7 @@ import {
   storyLookup,
   withoutOwnProject,
   featureShownStatus,
+  storyOfResolution,
 } from './storyDependency'
 import { DEPENDENCY_LOADING_DISPLAY } from './storyDependencyConstants'
 import type { DependencyResolution, ForeignStoriesState } from './storyDependencyTypes'
@@ -237,6 +238,30 @@ describe('dependencyChipOf', () => {
       projectId: BACKEND,
       project: 'Backend',
     })
+  })
+})
+
+describe('storyOfResolution', () => {
+  it('gives the story a story or feature reference found, wherever it lives', () => {
+    const own = resolveInLookup(storyLookup([story(STORY, [FEATURE])]), STORY, undefined, STORY)
+    expect(storyOfResolution(own)?.id).toBe(STORY)
+    const elsewhere = resolveForeignDependency(
+      { projectId: BACKEND, storyId: BACKEND_STORY, featureId: BACKEND_FEATURE },
+      loaded,
+      'Backend',
+    )
+    expect(storyOfResolution(elsewhere)?.id).toBe(BACKEND_STORY)
+  })
+
+  it('gives nothing while loading or when it was not found', () => {
+    expect(
+      storyOfResolution(
+        resolveForeignDependency({ projectId: BACKEND, storyId: STORY }, undefined, 'Backend'),
+      ),
+    ).toBeUndefined()
+    expect(
+      storyOfResolution(resolveInLookup(storyLookup([]), UNKNOWN, undefined, UNKNOWN)),
+    ).toBeUndefined()
   })
 })
 

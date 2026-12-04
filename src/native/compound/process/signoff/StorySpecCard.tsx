@@ -18,7 +18,8 @@ import DependencyRef from '../../stories/DependencyRef'
 
 export type StorySpecCardProps = {
   projectId: string
-  storyId: string
+  /** The story as a reference, qualified with its project so it resolves in any view. */
+  storyRef: string
   title: string
   description: string | undefined
   features: readonly { id: string; title: string; acceptance?: string }[]
@@ -39,7 +40,7 @@ const FADE_HEIGHT = 28
  */
 export default function StorySpecCard({
   projectId,
-  storyId,
+  storyRef,
   title,
   description,
   features,
@@ -53,11 +54,11 @@ export default function StorySpecCard({
   const groups = useMemo(
     () =>
       signoffSpecCriteria(
-        storyId,
+        storyRef,
         features.map((f) => ({ id: f.id, title: f.title, acceptance: f.acceptance })),
         featureSplits,
       ),
-    [storyId, features, featureSplits],
+    [storyRef, features, featureSplits],
   )
   const text = description?.trim()
   const maxHeight = SIGNOFF_SPEC_DESCRIPTION_LINES * LINE_HEIGHT
@@ -70,7 +71,7 @@ export default function StorySpecCard({
   return (
     <View style={{ gap: 10 }}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-        <DependencyRef dependency={storyId} projectId={projectId} />
+        <DependencyRef dependency={storyRef} projectId={projectId} />
         <Pressable
           accessibilityRole="link"
           disabled={!onOpenStory}

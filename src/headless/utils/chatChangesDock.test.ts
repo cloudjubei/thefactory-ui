@@ -246,6 +246,16 @@ describe('chatChangesBarView', () => {
     })
   })
 
+  it('says changes approved but kept on their branch are approved, not waiting for a decision', () => {
+    const view = chatChangesBarView({ openChanges: open(), approved: true }, SINCE)
+    expect(view?.title).toBe('10 files approved, still on their branch')
+    expect(view?.shortTitle).toBe('10 files approved')
+    expect(
+      chatChangesBarView({ openChanges: open({ files: [open().files[0]] }), approved: true }, SINCE)
+        ?.title,
+    ).toBe('1 file approved, still on its branch')
+  })
+
   it('says one file waits in the singular', () => {
     const view = chatChangesBarView({ openChanges: open({ files: [open().files[0]] }) }, SINCE)
     expect(view?.title).toBe('1 file waits for your decision')

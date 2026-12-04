@@ -1,8 +1,8 @@
 /** One change waiting on a run, as the sign-off lists it. */
 export type RunPendingChangeItem = {
   id: string
-  /** The feature it changes, shown by its number; `undefined` for a step re-run. */
-  featureId: string | undefined
+  /** The feature it changes as a reference in the run's project, shown by its number; `undefined` for a step re-run or a run on no story. */
+  dependency: string | undefined
   /** How it reads without a feature number: the feature's title, or "Re-run Code review". */
   name: string
   /** `reworked` or `added`, after the feature's number or name; `undefined` for a re-run, whose name says it. */

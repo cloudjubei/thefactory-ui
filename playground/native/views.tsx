@@ -69,6 +69,7 @@ import { GROUP_LEG_PUBLISH_VIEWS } from './groupLegPublishViews'
 import { TICKET_FEEDBACK_VIEWS } from './ticketFeedbackViews'
 import { TICKET_UPDATE_VIEWS } from './ticketUpdateViews'
 import { NAMED_LANDING_VIEWS } from './namedLandingViews'
+import { GROUP_ADD_REPO_VIEWS } from './groupAddRepoViews'
 import { FILE_PREVIEW_VIEWS } from './filePreviewViews'
 import { GIT_CREDENTIAL_VIEWS } from './gitCredentialViews'
 import { IN_APP_SIGN_IN_VIEWS } from './inAppSignInViews'
@@ -90,6 +91,7 @@ import { SHOWN_FILE_VIEWS } from './shownFileViews'
 import { USAGE_SOURCE_VIEWS } from './usageSourceViews'
 import { PLAN_WINDOW_VIEWS } from './planWindowViews'
 import { SEND_TO_DEVELOPER_VIEWS } from './sendToDeveloperViews'
+import { RETRY_NOTE_DETAIL_VIEWS } from './retryNoteDetailViews'
 import { READY_ANSWER_VIEWS } from './readyAnswerViews'
 import { HAND_FINISH_VIEWS } from './handFinishViews'
 import { BACKGROUND_JOB_VIEWS } from './backgroundJobViews'
@@ -759,6 +761,7 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...TICKET_UPDATE_VIEWS,
   ...TICKET_FEEDBACK_VIEWS,
   ...NAMED_LANDING_VIEWS,
+  ...GROUP_ADD_REPO_VIEWS,
   ...FILE_PREVIEW_VIEWS,
   ...GIT_CREDENTIAL_VIEWS,
   ...FILE_TREE_VIEWS,
@@ -767,6 +770,7 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   FILE_PANE_INCOMING_VIEW,
   ...TICKET_VIEWS,
   ...SEND_TO_DEVELOPER_VIEWS,
+  ...RETRY_NOTE_DETAIL_VIEWS,
   ...READY_ANSWER_VIEWS,
   ...HAND_FINISH_VIEWS,
   ...BACKGROUND_JOB_VIEWS,

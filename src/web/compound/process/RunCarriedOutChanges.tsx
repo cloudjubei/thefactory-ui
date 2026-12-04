@@ -26,8 +26,8 @@ export default function RunCarriedOutChanges({ run }: RunCarriedOutChangesProps)
             key={item.id}
             className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[12px] text-(--text-secondary)"
           >
-            {run.storyId ? (
-              <DependencyBullet dependency={`${run.storyId}.${item.featureId}`} interactive />
+            {item.dependency ? (
+              <DependencyBullet dependency={item.dependency} interactive />
             ) : (
               <span className="font-medium text-(--text-primary)">{item.name}</span>
             )}

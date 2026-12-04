@@ -45,6 +45,22 @@ export const PROCESS_PUBLISH_COPY = {
   publishFailed: 'The work could not be published.',
   noTitle: 'Give it a title.',
   notices: 'Worth a look',
+  waiting: 'Waiting',
+  whenReady: 'Publish when ready',
+  whenReadyChosen: 'Opens by itself once the work underneath is ready.',
+  whenReadyWithdraw: 'Don’t wait',
+} as const
+
+/** The run input key a pull-request-first run's branch plan is kept under. */
+export const PROCESS_PUBLISH_BRANCH_INPUT_KEY = 'publishBranch'
+
+/** Publishing a stopped run's work as it stands, without leaving its stop. */
+export const PROCESS_PUBLISH_NOW_COPY = {
+  action: 'Publish now',
+  publishing: 'Publishing…',
+  sent: 'Published',
+  hint: 'Opens or updates its pull request with the work as it is now. The run stays where it is.',
+  failed: 'The work could not be published.',
 } as const
 
 export const PROCESS_PUBLICATION_BADGES: Record<

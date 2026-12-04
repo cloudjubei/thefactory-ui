@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import type { ProcessRunFeatureSplit } from 'thefactory-tools/types'
 
@@ -64,6 +64,12 @@ import {
   useReviewEvidence,
   useRunChatDraft,
   useRunWalkthrough,
+  storyOfResolution,
+  storyRefIn,
+  SIGN_OFF_FILE_TEXT,
+  useSignOffFiles,
+  type SignOffFileTarget,
+  type UseSignOffFiles,
   useStories,
   useStorySignoff,
   type AcceptanceJudgement,
@@ -134,6 +140,7 @@ import Pill from './signoff/Pill'
 import SignoffDecisionList from './signoff/SignoffDecisionList'
 import { RunTicketPostNote } from './signoff/TicketPostNote'
 import { RunTicketUpdatePanel } from './TicketUpdateCard'
+import SignOffFileAdd from './signoff/SignOffFileAdd'
 import SignoffReportPanel from './signoff/SignoffReportPanel'
 import StorySpecCard from './signoff/StorySpecCard'
 
@@ -276,8 +283,9 @@ function SignoffFrame({
   line: string
 }) {
   const { theme } = useNativeTheme()
-  const { getStory } = useStories()
-  const features = getStory(storyId)?.features ?? []
+  const { resolveDependency } = useStories()
+  const features =
+    storyOfResolution(resolveDependency(storyRefIn(projectId, storyId)))?.features ?? []
   return (
     <View style={{ gap: 8 }}>
       <Text style={{ fontSize: 12, color: theme.text.secondary }}>{line}</Text>
@@ -293,7 +301,7 @@ function SignoffFrame({
             borderBottomColor: theme.border.subtle,
           }}
         >
-          <DependencyRef dependency={`${storyId}.${f.id}`} projectId={projectId} />
+          <DependencyRef dependency={storyRefIn(projectId, storyId, f.id)} projectId={projectId} />
           <Text
             numberOfLines={1}
             style={{ flex: 1, fontSize: 13.5, fontWeight: '600', color: theme.text.secondary }}
@@ -351,8 +359,18 @@ function StorySignoffPanel({
     inRun: true,
   })
   const { theme, status } = useNativeTheme()
-  const { getStory } = useStories()
+  const { resolveDependency } = useStories()
   const { projects } = useProjects()
+  const signOffFiles = useSignOffFiles()
+  const { reload: reloadEvidence } = evidence
+  const addFile = useCallback(
+    async (target: SignOffFileTarget, file: Parameters<UseSignOffFiles['add']>[1]) => {
+      const added = await signOffFiles.add(target, file)
+      if (added) void reloadEvidence()
+      return added
+    },
+    [signOffFiles, reloadEvidence],
+  )
   const rendering = useReferenceRendering()
   const [openPairKey, setOpenPairKey] = useState<string | undefined>()
   const [step, setStep] = useState<DecisionStep>('idle')
@@ -377,7 +395,8 @@ function StorySignoffPanel({
       ? processAlreadyOnBaseSignOff(workBranch, landingOptions?.alreadyOnBase, integrationModes)
       : undefined
 
-  const story = getStory(storyId)
+  const storyRef = storyRefIn(projectId, storyId)
+  const story = storyOfResolution(resolveDependency(storyRef))
   const features = story?.features ?? []
   const proofPreset = requestChangesProofPreset({
     features,
@@ -489,7 +508,7 @@ function StorySignoffPanel({
     ...signoff.features.map((f) => ({
       view: signoffFeatureRow({
         key: f.featureId,
-        dependency: `${storyId}.${f.featureId}`,
+        dependency: storyRefIn(projectId, storyId, f.featureId),
         label: f.title,
         title: f.title,
         proofPlan: f.proofPlan,
@@ -525,7 +544,7 @@ function StorySignoffPanel({
     ...evidenceOnly.map((f) => ({
       view: signoffFeatureRow({
         key: f.id,
-        dependency: `${storyId}.${f.id}`,
+        dependency: storyRefIn(projectId, storyId, f.id),
         label: f.title,
         title: f.title,
         proofPlan: undefined,
@@ -563,7 +582,7 @@ function StorySignoffPanel({
       ...signoff.fixes.map((f) => ({ id: f.sectionId, dependency: undefined, label: f.label })),
       ...signoff.features.map((f) => ({
         id: f.featureId,
-        dependency: `${storyId}.${f.featureId}`,
+        dependency: storyRefIn(projectId, storyId, f.featureId),
         label: f.title,
       })),
     ].flatMap((s) => {
@@ -974,9 +993,22 @@ function StorySignoffPanel({
           />
           {canDecide ? <RunTicketPostNote runId={storyRunId} /> : null}
           {canDecide ? (
+            <SignOffFileAdd
+              places={[
+                {
+                  key: storyRunId,
+                  label: SIGN_OFF_FILE_TEXT.add,
+                  target: { kind: 'run', runId: storyRunId },
+                },
+              ]}
+              files={{ ...signOffFiles, add: addFile }}
+              {...(pickLoomVideo ? { pickFiles: pickLoomVideo } : {})}
+            />
+          ) : null}
+          {canDecide ? (
             <RunTicketUpdatePanel
               runId={storyRunId}
-              revision={evidence.refs.map((ref) => ref.id).join(',')}
+              revision={`${evidence.refs.map((ref) => ref.id).join(',')}:${signOffFiles.added.length}`}
             />
           ) : null}
         </View>
@@ -1115,7 +1147,7 @@ function StorySignoffPanel({
       <View accessibilityLabel={SIGNOFF_SECTION_TITLES.what} style={card}>
         <StorySpecCard
           projectId={projectId}
-          storyId={storyId}
+          storyRef={storyRef}
           title={story?.title ?? 'Story'}
           description={story?.description}
           features={features}

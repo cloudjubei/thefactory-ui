@@ -25,4 +25,7 @@ export const TICKET_UPDATE_COPY = {
   postedBadge: 'Posted',
   failed: 'The update could not be posted.',
   readFailed: 'The ticket update could not be read.',
+  draftedFrom: 'Drafted from',
+  writtenFrom: (label: string) => `Started from the written ${label}.`,
+  editLabel: 'Words to post',
 } as const

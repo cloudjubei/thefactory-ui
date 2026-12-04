@@ -18,6 +18,8 @@ import {
   type ProcessDeliveryRepo,
   type ProcessMergeProgress,
   type ProcessPublishEdit,
+  type ProcessPublishWhenReady,
+  type ProcessPublishNowState,
   type UseProcessCleanup,
 } from 'thefactory-ui/headless'
 
@@ -180,6 +182,9 @@ export type PublishState = {
   error?: string
 }
 
+const STACKED_WAIT =
+  'This run was started on top of factory/shop-api-tokens, whose work has not been approved and brought in yet. Sign that run off and bring its work in first, then try again — this approval stands.'
+
 export const PUBLISH_STATES: Record<string, PublishState> = {
   ready: { data: { repos: [WEB] } },
   group: { data: { repos: [API, WEB, DOCS] } },
@@ -214,6 +219,27 @@ export const PUBLISH_STATES: Record<string, PublishState> = {
       ],
     },
   },
+  'waits-offered': {
+    data: { repos: [{ ...WEB, error: STACKED_WAIT, whenReady: 'offered' }] },
+  },
+  'waits-chosen': {
+    data: { repos: [{ ...WEB, error: STACKED_WAIT, whenReady: 'chosen' }] },
+  },
+}
+
+/** A publish card's state with the person's choice to publish once ready, by run. */
+export function withWhenReady(
+  state: PublishState,
+  chosen: Readonly<Record<string, ProcessPublishWhenReady>>,
+): PublishState {
+  return {
+    ...state,
+    data: {
+      repos: state.data.repos.map((repo) =>
+        chosen[repo.runId] ? { ...repo, whenReady: chosen[repo.runId]! } : repo,
+      ),
+    },
+  }
 }
 
 export function publishCardView(state: PublishState) {
@@ -325,3 +351,11 @@ export const CONTEXT_DOC_CLEANUP = cleanupOf({
     },
   ],
 })
+
+/** Publish now, as each press stands. */
+export const PUBLISH_NOW_STATES: Record<string, ProcessPublishNowState> = {
+  idle: { phase: 'idle' },
+  publishing: { phase: 'publishing' },
+  sent: { phase: 'sent' },
+  refused: { phase: 'refused', error: STACKED_WAIT },
+}

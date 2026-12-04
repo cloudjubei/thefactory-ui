@@ -37,6 +37,22 @@ const held = (
 })
 
 /** The ticket update card's states, by id, as the store would hold them. */
+const PROOF_FILE = {
+  name: 'PROOF_ABC-123.md',
+  mediaType: 'text/markdown',
+  projectId: 'shop-api',
+  evidenceId: 'ev-proof',
+  downloadPath: '/projects/shop-api/review-evidence/ev-proof/content?download=true',
+}
+
+const EMAIL_RENDER = {
+  name: 'email-render.png',
+  mediaType: 'image/png',
+  projectId: 'shop-api',
+  evidenceId: 'ev-email',
+  downloadPath: '/projects/shop-api/review-evidence/ev-email/content?download=true',
+}
+
 export const TICKET_UPDATE_STATES = {
   ready: held(READY),
   blocked: held({
@@ -75,7 +91,7 @@ export const TICKET_UPDATE_STATES = {
       'Loom: https://www.loom.com/share/5e1f0a',
       '*Proof:*\nAttached `PROOF_ABC-123.md`: one person replayed before and after.',
     ),
-    attachments: ['PROOF_ABC-123.md'],
+    attachments: [PROOF_FILE],
   }),
   'not-filed': held({
     ...READY,
@@ -83,7 +99,7 @@ export const TICKET_UPDATE_STATES = {
       'Loom: https://www.loom.com/share/5e1f0a',
       '*Proof:*\nAttached `PROOF_ABC-123.md` and `after.png`.',
     ),
-    attachments: ['PROOF_ABC-123.md'],
+    attachments: [PROOF_FILE],
     problems: [
       'The Slack Message names `after.png` to attach, but nothing filed for this ticket has that name.',
     ],
@@ -96,6 +112,20 @@ export const TICKET_UPDATE_STATES = {
       ts: '1763640000.000200',
       permalink: 'https://example.slack.com/archives/C0SHOP/p1763640000000200',
       postedAt: '2026-11-20T12:00:00.000Z',
+    },
+  }),
+  'posted-with-files': held({
+    ...READY,
+    text: POST.replace(
+      'Loom: https://www.loom.com/share/5e1f0a',
+      '*Proof:*\nAttached `PROOF_ABC-123.md` and `email-render.png`.',
+    ),
+    attachments: [PROOF_FILE, EMAIL_RENDER],
+    posted: {
+      channel: 'C0SHOP',
+      ts: '1763640000.000300',
+      permalink: 'https://example.slack.com/archives/C0SHOP/p1763640000000300',
+      postedAt: '2026-11-20T12:05:00.000Z',
     },
   }),
   refused: held(READY, {
@@ -150,8 +180,82 @@ export const TICKET_UPDATE_STATE_TEXT: Record<
     title: 'Posted',
     description: 'Where it went, with the link to the message. The group then follows its thread.',
   },
+  'posted-with-files': {
+    title: 'Posted, with its files',
+    description:
+      'Once posted the card still lists what went with the message — a picture with its thumbnail, any other file by name — so the person sees what colleagues got.',
+  },
   refused: {
     title: 'Slack refused it',
     description: 'Back to ready with Slack’s reason. Press again to retry.',
+  },
+}
+
+const DRAFT = `:rocket: *ABC-123 Add dark mode* is ready for review
+
+API PR: ${API_PR}
+Web PR: {{pr:shop-web}}
+Loom: {{loom}}`
+
+const EARLY: TicketUpdateData = {
+  offered: false,
+  label: 'Slack Message',
+  channel: CHANNEL,
+  problems: ['The group run is not at its sign-off.'],
+  edit: {
+    text: DRAFT,
+    draft: true,
+    template: { label: 'Slack post template', noteId: 'note-slack', groupId: 'shop' },
+  },
+}
+
+/** The ticket update a person writes before the sign-off, by id, as the store would hold them. */
+export const TICKET_UPDATE_DRAFT_STATES = {
+  drafted: held(EARLY),
+  written: held({ ...EARLY, edit: { text: POST, draft: false } }),
+  edited: held(EARLY, { draft: POST }),
+  emptied: held(EARLY, { draft: '' }),
+  posting: held(EARLY, { draft: POST, posting: true }),
+  refused: held(EARLY, {
+    draft: POST,
+    error: 'Slack did not post the update (Slack chat.postMessage: not_in_channel).',
+  }),
+  posted: held({
+    ...READY,
+    text: POST,
+    posted: {
+      channel: 'C0SHOP',
+      ts: '1700000500.000100',
+      permalink: 'https://example.slack.com/archives/C0SHOP/p1700000500000100',
+      postedAt: '2026-12-04T10:00:00.000Z',
+    },
+  }),
+} satisfies Record<string, TicketUpdateState>
+
+export type TicketUpdateDraftStateId = keyof typeof TICKET_UPDATE_DRAFT_STATES
+
+export const TICKET_UPDATE_DRAFT_STATE_TEXT: Record<
+  TicketUpdateDraftStateId,
+  { title: string; description: string }
+> = {
+  drafted: {
+    title: 'Drafted from the template',
+    description:
+      'The group run is still going and nothing is written yet: the group’s template with the ticket and the pull requests known so far filled in, placeholders still to come left as they are, the template to open, and Post the ticket update.',
+  },
+  written: {
+    title: 'Started from the written post',
+    description: 'The outputs step wrote the post already: the person edits that instead.',
+  },
+  edited: { title: 'The person’s own words', description: 'What they typed is what goes.' },
+  emptied: { title: 'Nothing to post', description: 'With every word cleared, Post waits.' },
+  posting: { title: 'Posting', description: 'Shown at once on the confirm; the words lock.' },
+  refused: {
+    title: 'Slack refused it',
+    description: 'Back to the words with why, nothing lost, to try again.',
+  },
+  posted: {
+    title: 'Posted early',
+    description: 'Where it went; the sign-off later shows it posted and posts nothing again.',
   },
 }

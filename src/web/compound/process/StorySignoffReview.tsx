@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import {
@@ -63,6 +63,12 @@ import {
   useReviewEvidence,
   useRunChatDraft,
   useRunWalkthrough,
+  storyOfResolution,
+  storyRefIn,
+  SIGN_OFF_FILE_TEXT,
+  useSignOffFiles,
+  type SignOffFileTarget,
+  type UseSignOffFiles,
   useStories,
   useStorySignoff,
   type AcceptanceJudgement,
@@ -132,6 +138,7 @@ import SignoffReportPanel from './signoff/SignoffReportPanel'
 import StorySpecCard from './signoff/StorySpecCard'
 import { RunTicketPostNote } from './signoff/TicketPostNote'
 import { RunTicketUpdatePanel } from './TicketUpdateCard'
+import SignOffFileAdd from './signoff/SignOffFileAdd'
 import { PROCESS_TONE_BADGE, REVIEW_TONE_BADGE } from './signoff/tones'
 
 /** A group leg that cannot merge yet, and the way to its group run. */
@@ -235,6 +242,7 @@ export default function StorySignoffReview(props: StorySignoffReviewProps) {
     return (
       <div className="flex flex-col gap-4">
         <SignoffFrame
+          projectId={projectId}
           storyId={storyId}
           line={
             status === 'failed'
@@ -262,9 +270,18 @@ export default function StorySignoffReview(props: StorySignoffReviewProps) {
  * What a sign-off shows while it is still being read: the story's features as
  * rows, and which of its sources are on their way — never a verdict.
  */
-function SignoffFrame({ storyId, line }: { storyId: string; line: string }) {
-  const { getStory } = useStories()
-  const features = getStory(storyId)?.features ?? []
+function SignoffFrame({
+  projectId,
+  storyId,
+  line,
+}: {
+  projectId: string
+  storyId: string
+  line: string
+}) {
+  const { resolveDependency } = useStories()
+  const features =
+    storyOfResolution(resolveDependency(storyRefIn(projectId, storyId)))?.features ?? []
   return (
     <div className="flex flex-col gap-2">
       <div className="text-[12px] text-(--text-secondary)">{line}</div>
@@ -275,7 +292,7 @@ function SignoffFrame({ storyId, line }: { storyId: string; line: string }) {
               key={f.id}
               className="flex items-center gap-2 border-b border-(--border-subtle) py-2.5 last:border-b-0"
             >
-              <DependencyBullet dependency={`${storyId}.${f.id}`} interactive />
+              <DependencyBullet dependency={storyRefIn(projectId, storyId, f.id)} interactive />
               <span className="min-w-0 truncate text-[13.5px] font-semibold text-(--text-secondary)">
                 {f.title}
               </span>
@@ -329,8 +346,18 @@ function StorySignoffPanel({
   })
   const loom = useRunWalkthrough(storyRunId)
   const storyRun = useProcessRun(storyRunId).run
-  const { getStory } = useStories()
+  const { resolveDependency } = useStories()
   const { projects } = useProjects()
+  const signOffFiles = useSignOffFiles()
+  const { reload: reloadEvidence } = evidence
+  const addFile = useCallback(
+    async (target: SignOffFileTarget, file: Parameters<UseSignOffFiles['add']>[1]) => {
+      const added = await signOffFiles.add(target, file)
+      if (added) void reloadEvidence()
+      return added
+    },
+    [signOffFiles, reloadEvidence],
+  )
   const navigate = useNavigate()
   const [openPairKey, setOpenPairKey] = useState<string | undefined>()
   const [step, setStep] = useState<DecisionStep>('idle')
@@ -357,7 +384,8 @@ function StorySignoffPanel({
       ? processAlreadyOnBaseSignOff(workBranch, landingOptions?.alreadyOnBase, integrationModes)
       : undefined
 
-  const story = getStory(storyId)
+  const storyRef = storyRefIn(projectId, storyId)
+  const story = storyOfResolution(resolveDependency(storyRef))
   const features = story?.features ?? []
   const proofPreset = requestChangesProofPreset({
     features,
@@ -467,7 +495,7 @@ function StorySignoffPanel({
     ...signoff.features.map((f) => ({
       view: signoffFeatureRow({
         key: f.featureId,
-        dependency: `${storyId}.${f.featureId}`,
+        dependency: storyRefIn(projectId, storyId, f.featureId),
         label: f.title,
         title: f.title,
         proofPlan: f.proofPlan,
@@ -502,7 +530,7 @@ function StorySignoffPanel({
     ...evidenceOnly.map((f) => ({
       view: signoffFeatureRow({
         key: f.id,
-        dependency: `${storyId}.${f.id}`,
+        dependency: storyRefIn(projectId, storyId, f.id),
         label: f.title,
         title: f.title,
         proofPlan: undefined,
@@ -539,7 +567,7 @@ function StorySignoffPanel({
       ...signoff.fixes.map((f) => ({ id: f.sectionId, dependency: undefined, label: f.label })),
       ...signoff.features.map((f) => ({
         id: f.featureId,
-        dependency: `${storyId}.${f.featureId}`,
+        dependency: storyRefIn(projectId, storyId, f.featureId),
         label: f.title,
       })),
     ].flatMap((s) => {
@@ -947,9 +975,21 @@ function StorySignoffPanel({
           />
           {canDecide ? <RunTicketPostNote runId={storyRunId} /> : null}
           {canDecide ? (
+            <SignOffFileAdd
+              places={[
+                {
+                  key: storyRunId,
+                  label: SIGN_OFF_FILE_TEXT.add,
+                  target: { kind: 'run', runId: storyRunId },
+                },
+              ]}
+              files={{ ...signOffFiles, add: addFile }}
+            />
+          ) : null}
+          {canDecide ? (
             <RunTicketUpdatePanel
               runId={storyRunId}
-              revision={evidence.refs.map((ref) => ref.id).join(',')}
+              revision={`${evidence.refs.map((ref) => ref.id).join(',')}:${signOffFiles.added.length}`}
             />
           ) : null}
         </div>
@@ -1062,7 +1102,7 @@ function StorySignoffPanel({
       >
         <div className="border-b border-(--border-subtle) px-5 py-4">
           <StorySpecCard
-            storyId={storyId}
+            storyRef={storyRef}
             title={story?.title ?? 'Story'}
             description={story?.description}
             features={features}

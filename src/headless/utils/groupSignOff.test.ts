@@ -39,7 +39,7 @@ const repo = (projectId: string, over: Partial<GroupSignOffRepo> = {}): GroupSig
   baseRef: 'main',
   evidence: [],
   pullRequest: { state: 'to-open', title: 'Add it', files: ['a.ts', 'b.ts'], generated: [] },
-  leftForYou: { needsYou: 0, followUps: 0 },
+  leftForYou: { needsYou: 0, followUps: 0, changes: 0 },
   ...over,
 })
 
@@ -56,7 +56,7 @@ const data = (over: Partial<GroupSignOffData> = {}): GroupSignOffData => ({
   goingLive: { steps: [], words: '' },
   walkthrough: [],
   attachments: [],
-  leftForYou: { needsYou: 0, followUps: 0, clean: true },
+  leftForYou: { needsYou: 0, followUps: 0, changes: 0, clean: true },
   ...over,
 })
 
@@ -218,6 +218,53 @@ describe('groupSignOffScreen', () => {
     expect(screen.repos[1]?.waitLine).toBeUndefined()
   })
 
+  describe('changes waiting on a repo', () => {
+    const waiting = (changes: number) => ({ needsYou: 0, followUps: 0, changes })
+
+    it('names the repos whose changes wait, and never says every repo is finished then', () => {
+      const one = groupSignOffScreen(
+        data({ repos: [repo('be'), repo('web', { leftForYou: waiting(1) })] }),
+        state(),
+        nameOf,
+      )
+      expect(one.line).toBe(GROUP_SIGN_OFF_TEXT.changesLine('web', false))
+      expect(one.line).not.toBe(GROUP_SIGN_OFF_TEXT.decidingLine)
+      const both = groupSignOffScreen(
+        data({
+          repos: [repo('be', { leftForYou: waiting(2) }), repo('web', { leftForYou: waiting(1) })],
+        }),
+        state(),
+        nameOf,
+      )
+      expect(both.line).toBe(GROUP_SIGN_OFF_TEXT.changesLine('Backend and web', true))
+    })
+
+    it('marks the rows whose changes the sign-off offers to start', () => {
+      const screen = groupSignOffScreen(
+        data({ repos: [repo('be'), repo('web', { leftForYou: waiting(1) })] }),
+        state(),
+        nameOf,
+      )
+      expect(screen.repos.map((r) => r.changesWaiting)).toEqual([undefined, true])
+    })
+
+    it('says every repo is finished once none holds a change', () => {
+      expect(groupSignOffScreen(data(), state(), nameOf).line).toBe(
+        GROUP_SIGN_OFF_TEXT.decidingLine,
+      )
+    })
+
+    it('leaves the line alone once the sign-off is past deciding', () => {
+      const screen = groupSignOffScreen(
+        data({ canDecide: false, repos: [repo('be', { leftForYou: waiting(1) })] }),
+        state(),
+        nameOf,
+      )
+      expect(screen.line).not.toBe(GROUP_SIGN_OFF_TEXT.changesLine('Backend', false))
+      expect(screen.repos[0]?.changesWaiting).toBeUndefined()
+    })
+  })
+
   describe('what is left for the person', () => {
     it('says nothing is left only when every repo is clean', () => {
       expect(groupSignOffScreen(data(), state(), nameOf).leftForYou).toEqual({
@@ -230,11 +277,11 @@ describe('groupSignOffScreen', () => {
       const screen = groupSignOffScreen(
         data({
           repos: [
-            repo('be', { leftForYou: { needsYou: 2, followUps: 1 } }),
+            repo('be', { leftForYou: { needsYou: 2, followUps: 1, changes: 0 } }),
             repo('web'),
-            repo('ios', { leftForYou: { needsYou: 0, followUps: 1 } }),
+            repo('ios', { leftForYou: { needsYou: 0, followUps: 1, changes: 0 } }),
           ],
-          leftForYou: { needsYou: 2, followUps: 2, clean: false },
+          leftForYou: { needsYou: 2, followUps: 2, changes: 0, clean: false },
         }),
         state(),
         nameOf,
@@ -250,7 +297,12 @@ describe('groupSignOffScreen', () => {
 
     it('never reads as clean while one repo leaves something, whatever the group total says', () => {
       const screen = groupSignOffScreen(
-        data({ repos: [repo('be', { leftForYou: { needsYou: 1, followUps: 0 } }), repo('web')] }),
+        data({
+          repos: [
+            repo('be', { leftForYou: { needsYou: 1, followUps: 0, changes: 0 } }),
+            repo('web'),
+          ],
+        }),
         state(),
         nameOf,
       )
@@ -260,9 +312,29 @@ describe('groupSignOffScreen', () => {
       })
     })
 
+    it('names the changes a repo holds that have not started', () => {
+      const screen = groupSignOffScreen(
+        data({
+          repos: [
+            repo('be', { leftForYou: { needsYou: 1, followUps: 0, changes: 2 } }),
+            repo('web', { leftForYou: { needsYou: 0, followUps: 0, changes: 1 } }),
+          ],
+          leftForYou: { needsYou: 1, followUps: 0, changes: 3, clean: false },
+        }),
+        state(),
+        nameOf,
+      )
+      expect(screen.leftForYou.line).toBe(
+        GROUP_SIGN_OFF_TEXT.leftLine([
+          'Backend: 1 Needs-you item, 2 changes waiting to start',
+          'web: 1 change waiting to start',
+        ]),
+      )
+    })
+
     it('never reads as clean while the group says a leg is not, even with no repo to name', () => {
       const screen = groupSignOffScreen(
-        data({ leftForYou: { needsYou: 1, followUps: 0, clean: false } }),
+        data({ leftForYou: { needsYou: 1, followUps: 0, changes: 0, clean: false } }),
         state(),
         nameOf,
       )

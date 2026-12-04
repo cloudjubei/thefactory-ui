@@ -13,3 +13,7 @@ export const RUN_PENDING_CHANGES_START_HINT =
 
 /** The ✕ on a waiting change. */
 export const RUN_PENDING_CHANGE_REMOVE_LABEL = 'Remove this change — the story keeps its edit'
+
+/** Said of a waiting rework the run changed its branch after (`step`): the branch may already meet it. */
+export const RUN_PENDING_CHANGE_MAYBE_MET = (step: string): string =>
+  `It may already be met: ${step} changed the branch after it was queued. Check it, then remove it or keep it.`

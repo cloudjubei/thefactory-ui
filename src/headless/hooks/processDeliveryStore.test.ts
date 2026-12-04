@@ -4,6 +4,8 @@ const api = vi.hoisted(() => ({
   readProcessDelivery: vi.fn(),
   saveProcessPublishEdits: vi.fn(),
   publishProcessGroup: vi.fn(),
+  publishProcessRunWhenReady: vi.fn(),
+  withdrawProcessRunWhenReady: vi.fn(),
 }))
 
 vi.mock('../api/processDeliveryApi', () => api)
@@ -380,5 +382,81 @@ describe('ProcessDeliveryStore', () => {
       expect(await store.publishLeg('web')).toBe(false)
       expect(api.publishProcessGroup).not.toHaveBeenCalled()
     })
+  })
+})
+
+describe('ProcessDeliveryStore — publishing once the work beneath allows', () => {
+  const waiting = (whenReady: 'offered' | 'chosen') =>
+    ({ repos: [repo({ error: 'Waits.', whenReady })] }) as ProcessDeliveryData
+
+  it('shows the choice at once, sends it as the person on their app, and takes the answer', async () => {
+    api.readProcessDelivery.mockResolvedValue(waiting('offered'))
+    const answer = deferred<ProcessDeliveryData>()
+    api.publishProcessRunWhenReady.mockReturnValue(answer.promise)
+    const store = new ProcessDeliveryStore(RUN, () => 'mobile')
+    await store.refresh()
+
+    const going = store.publishWhenReady('run-web')
+    expect(store.getState().data?.repos[0]!.whenReady).toBe('chosen')
+    expect(api.publishProcessRunWhenReady).toHaveBeenCalledWith('run-web', 'mobile')
+
+    answer.resolve({ repos: [repo({ publication: undefined })] })
+    expect(await going).toBe(true)
+    expect(store.getState().data?.repos[0]).not.toHaveProperty('whenReady')
+  })
+
+  it('puts the offer back and says why when the choice is refused', async () => {
+    api.readProcessDelivery.mockResolvedValue(waiting('offered'))
+    api.publishProcessRunWhenReady.mockRejectedValue(new Error('Not at its publish gate.'))
+    const store = new ProcessDeliveryStore(RUN, () => 'web')
+    await store.refresh()
+
+    expect(await store.publishWhenReady('run-web')).toBe(false)
+    expect(store.getState().data?.repos[0]!.whenReady).toBe('offered')
+    expect(store.getState().actionError).toBe('Not at its publish gate.')
+  })
+
+  it('withdraws the choice at once and keeps the host’s answer', async () => {
+    api.readProcessDelivery.mockResolvedValue(waiting('chosen'))
+    api.withdrawProcessRunWhenReady.mockResolvedValue(waiting('offered'))
+    const store = new ProcessDeliveryStore(RUN, () => 'web')
+    await store.refresh()
+
+    const going = store.withdrawPublishWhenReady('run-web')
+    expect(store.getState().data?.repos[0]!.whenReady).toBe('offered')
+    expect(await going).toBe(true)
+    expect(api.withdrawProcessRunWhenReady).toHaveBeenCalledWith('run-web')
+  })
+
+  it('puts the choice back and says why when withdrawing fails', async () => {
+    api.readProcessDelivery.mockResolvedValue(waiting('chosen'))
+    api.withdrawProcessRunWhenReady.mockRejectedValue(new Error('down'))
+    const store = new ProcessDeliveryStore(RUN, () => 'web')
+    await store.refresh()
+
+    expect(await store.withdrawPublishWhenReady('run-web')).toBe(false)
+    expect(store.getState().data?.repos[0]!.whenReady).toBe('chosen')
+    expect(store.getState().actionError).toBe('down')
+  })
+
+  it('leaves the other repos as they are', async () => {
+    api.readProcessDelivery.mockResolvedValue({
+      repos: [
+        repo({ error: 'Waits.', whenReady: 'offered' }),
+        repo({ runId: 'run-api', projectId: 'api', error: 'Waits.', whenReady: 'offered' }),
+      ],
+    })
+    api.publishProcessRunWhenReady.mockReturnValue(new Promise(() => undefined))
+    const store = new ProcessDeliveryStore(RUN, () => 'web')
+    await store.refresh()
+
+    void store.publishWhenReady('run-web')
+    expect(store.getState().data?.repos.map((r) => r.whenReady)).toEqual(['chosen', 'offered'])
+  })
+
+  it('does nothing before the delivery is read', async () => {
+    const store = new ProcessDeliveryStore(RUN, () => 'web')
+    expect(await store.publishWhenReady('run-web')).toBe(false)
+    expect(api.publishProcessRunWhenReady).not.toHaveBeenCalled()
   })
 })

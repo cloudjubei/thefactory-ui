@@ -23,6 +23,10 @@ export interface PublishCardProps {
   onStop?: () => void
   /** Start on the confirm to stop. */
   initialStopping?: boolean
+  /** Publish a run's repo once the work beneath allows; no offer without it. */
+  onPublishWhenReady?: (runId: string) => void
+  /** Forget that choice. */
+  onWithdrawWhenReady?: (runId: string) => void
 }
 
 function RepoRow({
@@ -30,12 +34,16 @@ function RepoRow({
   busy,
   showAccount,
   onEdit,
+  onPublishWhenReady,
+  onWithdrawWhenReady,
 }: {
   row: ProcessPublishRow
   busy: boolean
   /** Repos are pushed as different accounts, so each names its own. */
   showAccount: boolean
   onEdit: PublishCardProps['onEdit']
+  onPublishWhenReady: PublishCardProps['onPublishWhenReady']
+  onWithdrawWhenReady: PublishCardProps['onWithdrawWhenReady']
 }) {
   return (
     <li className="flex flex-col gap-2 rounded-md border border-(--border-subtle) bg-(--surface-raised) p-2.5">
@@ -102,6 +110,34 @@ function RepoRow({
           ))}
         </ul>
       ) : null}
+      {row.blocked ? (
+        <div
+          aria-label={PROCESS_PUBLISH_COPY.waiting}
+          className="flex flex-col gap-1.5 rounded-md border border-(--status-on_hold-soft-border) bg-(--status-on_hold-soft-bg) px-2.5 py-2"
+        >
+          <span className="text-[11.5px] leading-snug text-(--status-on_hold-soft-fg)">
+            {row.blocked}
+          </span>
+          {row.whenReady === 'chosen' ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[12px] font-medium text-(--text-primary)">
+                {PROCESS_PUBLISH_COPY.whenReadyChosen}
+              </span>
+              {onWithdrawWhenReady ? (
+                <Button size="sm" variant="ghost" onClick={() => onWithdrawWhenReady(row.runId)}>
+                  {PROCESS_PUBLISH_COPY.whenReadyWithdraw}
+                </Button>
+              ) : null}
+            </div>
+          ) : row.whenReady === 'offered' && onPublishWhenReady ? (
+            <div>
+              <Button size="sm" variant="secondary" onClick={() => onPublishWhenReady(row.runId)}>
+                {PROCESS_PUBLISH_COPY.whenReady}
+              </Button>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
     </li>
   )
 }
@@ -120,6 +156,8 @@ export default function PublishCard({
   onPublish,
   onStop,
   initialStopping = false,
+  onPublishWhenReady,
+  onWithdrawWhenReady,
 }: PublishCardProps) {
   const [stopping, setStopping] = useState(initialStopping)
   const busy = view?.publishing === true
@@ -160,6 +198,8 @@ export default function PublishCard({
                 busy={busy}
                 showAccount={!view.account}
                 onEdit={onEdit}
+                onPublishWhenReady={onPublishWhenReady}
+                onWithdrawWhenReady={onWithdrawWhenReady}
               />
             ))}
           </ul>

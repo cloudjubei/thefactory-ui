@@ -189,3 +189,8 @@ export function featureShownStatus(
   })
   return waits ? 'blocked' : status
 }
+
+/** The story a resolved reference found — its own or the one its feature is in — in whichever project it lives; `undefined` while loading or when it was not found. */
+export function storyOfResolution(resolution: DependencyResolution): GetStoryResponse | undefined {
+  return 'story' in resolution ? resolution.story : undefined
+}

@@ -33,7 +33,9 @@ const commitsLabel = (count: number) => `${count} commit${count === 1 ? '' : 's'
  * How the landed work will read where people look at it — on the remote's host
  * when it has a known one: a squash as its one commit, a merge as its merge
  * commit (none when the base has not moved) and the commits it brings, a pull
- * request as its title and description, each with who made it. Pure.
+ * request as its title and description, from the branch it is opened from
+ * (`pullRequestBranch` where that is not the work branch), each with who made
+ * it. Pure.
  */
 export function processIntegrationFormPreview(
   form: ProcessIntegrationForm,
@@ -50,7 +52,7 @@ export function processIntegrationFormPreview(
         {
           title: form.prTitle.trim(),
           ...(body ? { body } : {}),
-          byline: `Opened by ${account?.username ?? 'no account'} from ${workBranch.name} into ${workBranch.baseRef}`,
+          byline: `Opened by ${account?.username ?? 'no account'} from ${options.pullRequestBranch ?? workBranch.name} into ${workBranch.baseRef}`,
         },
       ],
     }

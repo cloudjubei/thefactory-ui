@@ -6,11 +6,13 @@ import {
   PARK_NOTE_COPY,
   PARK_NOTE_MAX_LENGTH,
   REQUEST_PROOF_HEADING,
+  parkDetailForNote,
   parkNoteCounter,
   parkNoteToSend,
   toggleRequestedProof,
   type AnswerFilesSource,
   type ParkNoteCopy,
+  type ProcessParkChoice,
   type ProofKind,
   type RequestProofChoice,
 } from '../../../headless'
@@ -40,6 +42,8 @@ export type ParkNoteComposerProps = {
   pickAnswerFiles?: () => Promise<ChatAttachmentFile[]>
   /** What the field starts with — a drafted message to edit. */
   initialDraft?: string
+  /** What the choice does, when a note changes it: shown under the field, following the note as it is typed. */
+  detail?: Pick<ProcessParkChoice, 'detail' | 'detailWithNote'>
   onSend: (note: string | undefined, requestedProof?: ProofKind[], files?: string[]) => void
   onCancel: () => void
   /** The note was sent and is not answered yet: Send shows it, and nothing more is sent. */
@@ -56,6 +60,7 @@ export default function ParkNoteComposer({
   initialFiles,
   initialDraft,
   pickAnswerFiles,
+  detail,
   onSend,
   onCancel,
   busy = false,
@@ -79,6 +84,14 @@ export default function ParkNoteComposer({
         placeholder={copy.prompt}
         textInputProps={{ maxLength: PARK_NOTE_MAX_LENGTH, accessibilityLabel: copy.prompt }}
       />
+      {detail ? (
+        <Text
+          accessibilityLiveRegion="polite"
+          style={{ fontSize: 12, lineHeight: 16, color: theme.text.secondary }}
+        >
+          {parkDetailForNote(detail.detail, detail, draft)}
+        </Text>
+      ) : null}
       {answerFiles ? (
         <AnswerFiles
           source={answerFiles}

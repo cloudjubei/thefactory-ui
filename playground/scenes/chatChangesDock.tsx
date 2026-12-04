@@ -142,6 +142,7 @@ type BarSetup = {
   open?: ChatOpenChanges
   verification?: RunVerification
   checked?: boolean
+  approved?: boolean
 }
 
 function Bar({
@@ -153,7 +154,11 @@ function Bar({
 }: BarSetup & { compact?: boolean; narrow?: boolean }) {
   const verification = 'verification' in rest ? rest.verification : VERIFICATION
   const view = chatChangesBarView(
-    { openChanges: open, ...(checked ? { verdict: verdictOf(verification) } : {}) },
+    {
+      openChanges: open,
+      ...(checked ? { verdict: verdictOf(verification) } : {}),
+      ...(rest.approved ? { approved: true } : {}),
+    },
     NOW,
   )
   return view ? (
@@ -382,6 +387,13 @@ export const CHAT_CHANGES_DOCK_SCENES: Scene[] = [
         title: 'No longer fits',
         description: 'The checkout changed five of the files since.',
         render: () => <Bar open={UNFIT} />,
+      },
+      {
+        id: 'approved-on-branch',
+        title: 'Approved, still on its branch',
+        description:
+          'Approved with “keep on branch”: decided, so it no longer waits for a decision; Review opens the panel, which still offers Approve & merge.',
+        render: () => <Bar approved />,
       },
       {
         id: 'waiting-47h',

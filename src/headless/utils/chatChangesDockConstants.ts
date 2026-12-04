@@ -15,6 +15,9 @@ export const CHAT_CHANGES_DOCK_COPY = {
     `${files(count)} ${count === 1 ? 'waits' : 'wait'} for your decision`,
   barShortTitle: (count: number): string =>
     `${files(count)} ${count === 1 ? 'waits' : 'wait'} for you`,
+  barApprovedTitle: (count: number): string =>
+    `${files(count)} approved, still on ${count === 1 ? 'its' : 'their'} branch`,
+  barApprovedShortTitle: (count: number): string => `${files(count)} approved`,
   unfit: 'No longer fits your checkout',
   failedChecks: (count: number): string =>
     count === 1 ? '1 check didn’t pass' : `${count} checks didn’t pass`,

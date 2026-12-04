@@ -4,12 +4,14 @@ import {
   processCleanupHeadline,
   type DeliveryFormDraft,
   type ProcessPublishEdit,
+  type ProcessPublishWhenReady,
 } from 'thefactory-ui/headless'
 import {
   DeliverySettingsPanel,
   MergeProgressList,
   PublicationChip,
   PublishCard,
+  PublishNowAction,
 } from 'thefactory-ui/web'
 import { ProcessCleanupBody } from '../../src/web/compound/process/signoff/ProcessCleanupCard'
 import type { Scene, SceneState } from '../showcase/types'
@@ -18,10 +20,12 @@ import {
   DELIVERY_FORM_STATES,
   MERGE_STATES,
   PUBLICATION_STATES,
+  PUBLISH_NOW_STATES,
   PUBLISH_STATES,
   deliveryFormDraft,
   deliveryFormView,
   publishCardView,
+  withWhenReady,
   type DeliveryFormState,
   type MergeStateId,
   type PublishState,
@@ -120,7 +124,8 @@ function Publish({ state, stopping = false }: { state: PublishState; stopping?: 
   const [edits, setEdits] = useState<Record<string, ProcessPublishEdit>>(
     () => state.edits ?? Object.fromEntries(state.data.repos.map((r) => [r.projectId, r])),
   )
-  const view = publishCardView({ ...state, edits })
+  const [chosen, setChosen] = useState<Record<string, ProcessPublishWhenReady>>({})
+  const view = publishCardView({ ...withWhenReady(state, chosen), edits })
   return (
     <PublishCard
       view={view}
@@ -130,6 +135,8 @@ function Publish({ state, stopping = false }: { state: PublishState; stopping?: 
       onPublish={noop}
       onStop={noop}
       initialStopping={stopping}
+      onPublishWhenReady={(runId) => setChosen((was) => ({ ...was, [runId]: 'chosen' }))}
+      onWithdrawWhenReady={(runId) => setChosen((was) => ({ ...was, [runId]: 'offered' }))}
     />
   )
 }
@@ -163,6 +170,16 @@ const PUBLISH_STATE_TEXT: Record<string, { title: string; description: string }>
     description: 'Shown at once on the press; the fields lock and a second press does nothing.',
   },
   failed: { title: 'Publishing failed', description: 'Back to the card with why, nothing lost.' },
+  'waits-offered': {
+    title: 'Waiting on the run underneath',
+    description:
+      'Started on top of a run not brought in yet: why is said before any press, Open pull request is off, and Publish when ready opens it by itself once that run allows.',
+  },
+  'waits-chosen': {
+    title: 'Publishing once ready',
+    description:
+      'The person chose Publish when ready: it opens by itself once the run underneath allows, exactly once. Don’t wait takes the choice back.',
+  },
   notices: {
     title: 'Notices under a repo',
     description:
@@ -214,6 +231,30 @@ const publishStates: SceneState[] = [
     render: () => <Publish state={PUBLISH_STATES.ready!} stopping />,
   },
 ]
+
+const PUBLISH_NOW_TEXT: Record<string, { title: string; description: string }> = {
+  idle: {
+    title: 'Publish now, on a stopped run',
+    description:
+      'In the run’s header and on a stopped leg’s card: the work as it is now goes up as its pull request, and the run stays at its stop.',
+  },
+  publishing: { title: 'Publish now, on its way', description: 'Shown at once on the press.' },
+  sent: {
+    title: 'Publish now, sent',
+    description: 'The pull request chip beside the title follows the run.',
+  },
+  refused: {
+    title: 'Publish now, refused',
+    description:
+      'Work started on top of a run not brought in yet: why is said under the button, nothing is pushed.',
+  },
+}
+
+const publishNowStates: SceneState[] = Object.entries(PUBLISH_NOW_STATES).map(([id, state]) => ({
+  id,
+  ...PUBLISH_NOW_TEXT[id]!,
+  render: () => page(<PublishNowAction state={state} onPress={noop} />),
+}))
 
 const PUBLICATION_TEXT: Record<keyof typeof PUBLICATION_STATES, string> = {
   open: 'In review: the pull request is open. On the run’s header and each group leg.',
@@ -311,6 +352,15 @@ export const PR_FIRST_DELIVERY_SCENES: Scene[] = [
     description:
       'The publish stop of a pull-request-first run, in its Needs you card: each repo with its branch name and PR title, both editable, the account it is pushed as, and Publish or Stop. A group run shows every leg on one card.',
     states: publishStates,
+  },
+  {
+    id: 'publish-now',
+    title: 'Publish now',
+    component: 'RunPublishNow',
+    group: 'Process',
+    description:
+      'A stopped pull-request-first run’s work published as it stands, without leaving its stop: in the run’s header and on a stopped leg’s card on the group page. A later publish at its gate goes on top.',
+    states: publishNowStates,
   },
   {
     id: 'publication-badge',

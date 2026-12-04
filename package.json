@@ -185,6 +185,9 @@
   "factory": {
     "verification": {
       "policy": "require",
+      "testWorkers": {
+        "memoryMb": 800
+      },
       "checks": [
         {
           "id": "build",

@@ -5,6 +5,8 @@ import { censusFeatures, incompleteStoryReason } from 'thefactory-tools/utils'
 import type { ProjectChecksListing, ReviewEvidenceRef } from '../api/generated'
 import { listCliAgentRunSummaries, listProcessRuns, useApi, useAuth } from '../api'
 import { useStories } from '../contexts/StoriesContext'
+import { storyRefIn } from '../utils/runStoryRef'
+import { storyOfResolution } from '../utils/storyDependency'
 import type { StorySignoffSources } from '../utils/processViewCacheTypes'
 import { storySignoffSourceCache } from './processViewCache'
 import {
@@ -106,7 +108,7 @@ export function useStorySignoff(
 ): UseStorySignoff {
   const { token } = useAuth()
   const { ws } = useApi()
-  const { getStory, isLoaded: storiesLoaded, loadError: storiesError } = useStories()
+  const { resolveDependency, isLoaded: storiesLoaded, loadError: storiesError } = useStories()
   const key = `${projectId ?? ''}|${storyId ?? ''}`
   const [held, setHeld] = useState<HeldSources>(() => cachedSources(key))
   const [reads, setReads] = useState(0)
@@ -222,7 +224,9 @@ export function useStorySignoff(
     }
   }, [ws, token, projectId, storyId, readCliRunsCoalesced, refresh])
 
-  const story = getStory(storyId ?? '')
+  const story = storyId
+    ? storyOfResolution(resolveDependency(storyRefIn(projectId, storyId)))
+    : undefined
   const features = useMemo(
     () => (story?.features ?? []).map((f) => ({ id: f.id, title: f.title })),
     [story],

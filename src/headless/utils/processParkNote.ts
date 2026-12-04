@@ -30,6 +30,19 @@ export function parkRecoveryDraft(offer: Pick<ProcessParkChoice, 'recovery'>): s
   return offer.recovery?.decidesGate?.text
 }
 
+/**
+ * What a choice says it does for the note as it stands: its words for a note
+ * once one is typed, where a note changes what it does — a "Try again" whose
+ * note goes to the step instead of running the checks. Pure.
+ */
+export function parkDetailForNote(
+  detail: string,
+  offer: Pick<ProcessParkChoice, 'detailWithNote'>,
+  note: string | undefined,
+): string {
+  return note?.trim() && offer.detailWithNote ? offer.detailWithNote : detail
+}
+
 /** Whether choosing this at a park opens a note composer rather than acting at once. */
 export function choiceTakesNote(choice: ProcessParkAction): boolean {
   return PARK_NOTE_CHOICES.has(choice)

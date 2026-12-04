@@ -33,8 +33,8 @@ export default function RunPendingChanges({ run, onStart, onRemove }: RunPending
         {view.items.map((item, i) => (
           <span key={item.id} className="inline-flex items-center gap-1 font-normal">
             {i > 0 ? <span className="text-(--text-muted)">·</span> : null}
-            {run.storyId && item.featureId ? (
-              <DependencyBullet dependency={`${run.storyId}.${item.featureId}`} interactive />
+            {item.dependency ? (
+              <DependencyBullet dependency={item.dependency} interactive />
             ) : (
               <span>{item.name}</span>
             )}

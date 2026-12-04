@@ -24,6 +24,8 @@ export default function RunPublishCard({
       readError={delivery.readError}
       {...(embedded !== undefined ? { embedded } : {})}
       onEdit={delivery.setEdit}
+      onPublishWhenReady={(runId) => void delivery.publishWhenReady(runId)}
+      onWithdrawWhenReady={(runId) => void delivery.withdrawPublishWhenReady(runId)}
       onPublish={() => void delivery.publishNow(() => onAnswer('approve'))}
       onStop={() => void onAnswer('abandon')}
     />

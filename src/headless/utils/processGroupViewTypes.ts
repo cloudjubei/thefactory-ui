@@ -42,6 +42,8 @@ export interface ProcessGroupLegRow {
   follows?: string
   /** It waits at its publish gate while the group does not: its pull request is opened from its card. */
   publishes?: true
+  /** Its run stopped away from its publish gate: its work can be published as it stands. */
+  publishesNow?: true
 }
 
 /** Resuming an ended group run: what it starts, or why it cannot yet. */

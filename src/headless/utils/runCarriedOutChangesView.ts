@@ -5,6 +5,7 @@ import {
   RUN_PENDING_CHANGE_REWORKED,
 } from './runPendingChangesViewConstants'
 import type { RunCarriedOutChangesView } from './runCarriedOutChangesViewTypes'
+import { runStoryRef } from './runStoryRef'
 
 /**
  * The feature edits a run carried out itself, oldest first, each by feature and kind — shown on
@@ -17,7 +18,7 @@ export function runCarriedOutChangesView(run: ProcessRun): RunCarriedOutChangesV
     title: RUN_CARRIED_OUT_CHANGES_TITLE,
     items: done.map(({ change }) => ({
       id: change.id,
-      featureId: change.featureId,
+      dependency: runStoryRef(run, change.featureId),
       name: change.title,
       kindWord:
         change.kind === 'feature-added' ? RUN_PENDING_CHANGE_ADDED : RUN_PENDING_CHANGE_REWORKED,

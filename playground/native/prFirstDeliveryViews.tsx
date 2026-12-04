@@ -5,11 +5,13 @@ import {
   processCleanupHeadline,
   type DeliveryFormDraft,
   type ProcessPublishEdit,
+  type ProcessPublishWhenReady,
 } from 'thefactory-ui/headless'
 import DeliverySettingsPanel from '../../src/native/compound/settings/DeliverySettingsPanel'
 import MergeProgressList from '../../src/native/compound/process/MergeProgressList'
 import PublicationChip from '../../src/native/compound/process/PublicationChip'
 import PublishCard from '../../src/native/compound/process/PublishCard'
+import { PublishNowAction } from '../../src/native/compound/process/RunPublishNow'
 import { ProcessCleanupBody } from '../../src/native/compound/process/signoff/ProcessCleanupCard'
 import { useNativeTheme } from '../../src/native/hooks/useNativeTheme'
 import {
@@ -17,10 +19,12 @@ import {
   DELIVERY_FORM_STATES,
   MERGE_STATES,
   PUBLICATION_STATES,
+  PUBLISH_NOW_STATES,
   PUBLISH_STATES,
   deliveryFormDraft,
   deliveryFormView,
   publishCardView,
+  withWhenReady,
   type DeliveryFormState,
   type MergeStateId,
   type PublishState,
@@ -56,15 +60,18 @@ function Publish({ state, stopping }: { state: PublishState; stopping: boolean }
   const [edits, setEdits] = useState<Record<string, ProcessPublishEdit>>(
     () => state.edits ?? Object.fromEntries(state.data.repos.map((r) => [r.projectId, r])),
   )
+  const [chosen, setChosen] = useState<Record<string, ProcessPublishWhenReady>>({})
   return (
     <PublishCard
-      view={publishCardView({ ...state, edits })}
+      view={publishCardView({ ...withWhenReady(state, chosen), edits })}
       onEdit={(projectId, field, value) =>
         setEdits((was) => ({ ...was, [projectId]: { ...was[projectId]!, [field]: value } }))
       }
       onPublish={noop}
       onStop={noop}
       initialStopping={stopping}
+      onPublishWhenReady={(runId) => setChosen((was) => ({ ...was, [runId]: 'chosen' }))}
+      onWithdrawWhenReady={(runId) => setChosen((was) => ({ ...was, [runId]: 'offered' }))}
     />
   )
 }
@@ -115,6 +122,18 @@ export const PR_FIRST_DELIVERY_VIEWS: NativeView[] = [
       return (
         <Phone>
           <Publish key={id} state={pick(PUBLISH_STATES, id, 'ready')} stopping={id === 'stop'} />
+        </Phone>
+      )
+    },
+  },
+  {
+    id: 'publish-now',
+    title: 'Publish now',
+    render: (address) => {
+      const id = address.get('state') ?? 'idle'
+      return (
+        <Phone>
+          <PublishNowAction state={pick(PUBLISH_NOW_STATES, id, 'idle')} onPress={noop} />
         </Phone>
       )
     },

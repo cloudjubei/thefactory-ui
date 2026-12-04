@@ -123,6 +123,27 @@ describe('processIntegrationFormPreview', () => {
     })
   })
 
+  it('shows a pull request opened from the branch the work is published under, where that is not the work branch', () => {
+    const published = options({
+      pullRequestBranch: 'feature/abc-7-read-pdfs',
+      defaults: {
+        ...options().defaults,
+        pullRequest: { title: 'ABC-7 Read PDFs', body: 'The PR Text' },
+      },
+    })
+    const form = {
+      ...processIntegrationFormStart('pull-request', published),
+      accountId: 'kamil',
+    }
+    expect(processIntegrationFormPreview(form, published, workBranch).entries).toEqual([
+      {
+        title: 'ABC-7 Read PDFs',
+        body: 'The PR Text',
+        byline: 'Opened by kamil from feature/abc-7-read-pdfs into main',
+      },
+    ])
+  })
+
   it.each([
     ['dev.azure.com', 'As it will show on Azure DevOps'],
     ['acme.visualstudio.com', 'As it will show on Azure DevOps'],

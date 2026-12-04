@@ -14,6 +14,7 @@ import {
   addAnswerFiles,
   answerTakesFiles,
   parkRecoveryDraft,
+  parkDetailForNote,
 } from './processParkNote'
 import { LIVE_CHECK_SEND_NOTE_COPY } from './liveCheckWatchConstants'
 import {
@@ -345,5 +346,28 @@ describe('parkRecoveryDraft', () => {
     ).toBe(undefined)
     expect(parkRecoveryDraft({ recovery })).toBe(undefined)
     expect(parkRecoveryDraft({})).toBe(undefined)
+  })
+})
+
+describe('parkDetailForNote', () => {
+  const retry = {
+    detail: 'The checks run again on the code as it is.',
+    detailWithNote: 'Your note goes to “Implement”, which runs again.',
+  }
+
+  it('says what the choice does with no note while nothing is typed', () => {
+    expect(parkDetailForNote(retry.detail, retry, undefined)).toBe(retry.detail)
+    expect(parkDetailForNote(retry.detail, retry, '')).toBe(retry.detail)
+    expect(parkDetailForNote(retry.detail, retry, '   \n ')).toBe(retry.detail)
+  })
+
+  it('says what it does with a note once one is typed', () => {
+    expect(parkDetailForNote(retry.detail, retry, 'Rerun the checks')).toBe(retry.detailWithNote)
+  })
+
+  it('keeps its words for a choice a note does not change', () => {
+    expect(parkDetailForNote('Run this step again.', {}, 'Try the other selector')).toBe(
+      'Run this step again.',
+    )
   })
 })

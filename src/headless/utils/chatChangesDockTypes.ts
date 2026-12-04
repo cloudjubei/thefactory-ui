@@ -77,6 +77,8 @@ export type ChatChangesBarInput = {
   error?: string
   /** The open run's change is already on its base: nothing waits. */
   alreadyOnBase?: boolean
+  /** The person approved the open run but kept its work on its branch: decided, not merged. */
+  approved?: boolean
 }
 
 /** The bar that holds the decision on the chat's open changes. */

@@ -15,7 +15,11 @@ import { PROCESS_NAMED_LANDING_COPY } from './processAlreadyLandedConstants'
 const SHA = '1d1ed0a8841681a62be9ccb503bffaee08dedbd8'
 const landedBy = { commit: SHA, subject: 'notes' }
 const workBranch = { name: 'factory/pdf-62f6dc78', baseRef: 'dev', baseSha: SHA }
-const run = { storyId: 'c6df09da', workBranch }
+const run = {
+  storyId: 'c6df09da',
+  scope: { kind: 'project' as const, projectId: 'web' },
+  workBranch,
+}
 
 const preview = {
   check: { kind: 'already-landed' as const, baseRef: 'dev', tip: '7'.repeat(40), landedBy },
@@ -73,13 +77,22 @@ describe('processAlreadyLandedOffer', () => {
       text: 'Nothing to merge — this work was already on dev (since 1d1ed0a “notes”).',
       sha: SHA,
       features: [
-        { dependency: 'c6df09da.f3', title: 'Remove the smoke script', becomesDone: true },
-        { dependency: 'c6df09da.f4', title: 'Still pending', becomesDone: false },
+        { dependency: 'web/c6df09da.f3', title: 'Remove the smoke script', becomesDone: true },
+        { dependency: 'web/c6df09da.f4', title: 'Still pending', becomesDone: false },
       ],
       label: 'Finish as already merged',
       detail:
         'Nothing is merged: its features are marked done, the work branch factory/pdf-62f6dc78 is removed and the run moves to History.',
     })
+  })
+
+  it("names a group leg's features in the leg's project, and bare ids for a run on no story", () => {
+    const leg = { ...run, projectId: 'docs', scope: { kind: 'group' as const, groupId: 'g1' } }
+    expect(processAlreadyLandedOffer(leg, preview)?.features[0]?.dependency).toBe(
+      'docs/c6df09da.f3',
+    )
+    const storyless = { scope: run.scope, workBranch }
+    expect(processAlreadyLandedOffer(storyless, preview)?.features[0]?.dependency).toBe('f3')
   })
 
   it('counts a feature already done as not becoming done', () => {
@@ -105,7 +118,7 @@ describe('processAlreadyLandedOffer', () => {
   })
 
   it('offers nothing for a run with no work branch', () => {
-    expect(processAlreadyLandedOffer({ storyId: 's' }, preview)).toBeUndefined()
+    expect(processAlreadyLandedOffer({ storyId: 's', scope: run.scope }, preview)).toBeUndefined()
   })
 })
 

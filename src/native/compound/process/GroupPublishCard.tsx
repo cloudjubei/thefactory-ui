@@ -17,6 +17,8 @@ export default function GroupPublishCard({ groupRunId, parkedAt, onStop }: Group
       view={delivery.publish}
       readError={delivery.readError}
       onEdit={delivery.setEdit}
+      onPublishWhenReady={(runId) => void delivery.publishWhenReady(runId)}
+      onWithdrawWhenReady={(runId) => void delivery.withdrawPublishWhenReady(runId)}
       onPublish={() => void delivery.publishNow()}
       onStop={onStop}
     />

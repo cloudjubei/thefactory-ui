@@ -35,8 +35,19 @@ const added: ProcessRunCarriedOutChange = {
   entryId: 'e2',
 }
 
-const run = (carriedOutChanges?: ProcessRunCarriedOutChange[]): ProcessRun =>
-  ({ id: 'r1', projectId: 'p', status: 'parked', carriedOutChanges }) as ProcessRun
+const run = (
+  carriedOutChanges?: ProcessRunCarriedOutChange[],
+  over: Partial<ProcessRun> = {},
+): ProcessRun =>
+  ({
+    id: 'r1',
+    projectId: 'p',
+    scope: { kind: 'project', projectId: 'p' },
+    storyId: 's1',
+    status: 'parked',
+    carriedOutChanges,
+    ...over,
+  }) as ProcessRun
 
 describe('runCarriedOutChangesView', () => {
   it('lists every feature edit the run carried out itself, oldest first, with its kind', () => {
@@ -45,20 +56,29 @@ describe('runCarriedOutChangesView', () => {
       items: [
         {
           id: 'c1',
-          featureId: 'f1',
+          dependency: 'p/s1.f1',
           name: 'Dashboard',
           kindWord: RUN_PENDING_CHANGE_REWORKED,
           summary: reworked.change.summary,
         },
         {
           id: 'c2',
-          featureId: 'f3',
+          dependency: 'p/s1.f3',
           name: 'Gap links',
           kindWord: RUN_PENDING_CHANGE_ADDED,
           summary: added.change.summary,
         },
       ],
     })
+  })
+
+  it("names each feature in a group leg's own project, and none for a run on no story", () => {
+    const leg = runCarriedOutChangesView(
+      run([added], { projectId: 'docs', scope: { kind: 'group', groupId: 'g1' } }),
+    )
+    expect(leg?.items[0]?.dependency).toBe('docs/s1.f3')
+    const storyless = runCarriedOutChangesView(run([added], { storyId: undefined }))
+    expect(storyless?.items[0]?.dependency).toBeUndefined()
   })
 
   it('keeps one change as a list of one', () => {

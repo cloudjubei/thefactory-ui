@@ -65,6 +65,8 @@ export interface GroupSignOffLeftForYou {
   needsYou: number
   /** Its story's code-review follow-ups still pending. */
   followUps: number
+  /** Changes approved on its run that have not started: approving waits until they start or are withdrawn. */
+  changes: number
 }
 
 export interface GroupSignOffAttachment {
@@ -207,6 +209,8 @@ export interface GroupSignOffRepoRow {
   ticketPost?: TicketPostView
   /** What its run waits for before its proof, or how that wait settled. */
   waitLine?: string
+  /** While deciding: its run holds changes not started, which the sign-off offers to start or withdraw. */
+  changesWaiting?: true
 }
 
 /** One thing to attach. */
