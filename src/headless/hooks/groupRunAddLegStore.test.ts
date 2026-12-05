@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const api = vi.hoisted(() => ({
   readProjectStories: vi.fn(),
-  startStoryFromGroupStory: vi.fn(),
   addGroupRunLeg: vi.fn(),
 }))
 vi.mock('../api/groupRunAddLegApi', () => api)
@@ -10,7 +9,7 @@ vi.mock('../api/groupRunAddLegApi', () => api)
 import { GROUP_RUN_ADD_LEG_FROM_GROUP_STORY } from '../utils/groupRunAddLegConstants'
 import { GroupRunAddLegStore } from './groupRunAddLegStore'
 
-const TARGET = { groupId: 'factory', groupStoryId: 'gs1', members: ['be', 'web'] }
+const TARGET = { groupStoryId: 'gs1', members: ['be', 'web'] }
 
 const deferred = <T>() => {
   let resolve!: (value: T) => void
@@ -93,42 +92,44 @@ describe('GroupRunAddLegStore', () => {
     expect(s.getState().adding).toBeUndefined()
   })
 
-  it('starts a story from the group story first, and adds the leg on it', async () => {
-    api.startStoryFromGroupStory.mockResolvedValue({ id: 'new', title: 'Messaging', features: [] })
+  it('asks for a story from the group story in the same call, and reads the repo’s stories again once added', async () => {
     const s = await picked(GROUP_RUN_ADD_LEG_FROM_GROUP_STORY, 'be')
     expect(await s.confirm(TARGET)).toBe(true)
-    expect(api.startStoryFromGroupStory).toHaveBeenCalledWith('be', 'factory', 'gs1')
+    expect(api.addGroupRunLeg).toHaveBeenCalledTimes(1)
     expect(api.addGroupRunLeg).toHaveBeenCalledWith('gr1', {
       projectId: 'be',
-      storyId: 'new',
+      fromGroupStory: true,
       dependsOn: [],
       joinGroup: false,
     })
+    expect(s.getState().stories.be).toBeUndefined()
+    await s.pickProject('be')
+    expect(api.readProjectStories).toHaveBeenCalledTimes(2)
   })
 
-  it('opens again with why and what was picked when refused, on the story it already started', async () => {
-    api.startStoryFromGroupStory.mockResolvedValue({ id: 'new', title: 'Messaging', features: [] })
+  it('keeps the stories it read when the leg was added on one of them', async () => {
+    const s = await picked('a')
+    expect(await s.confirm(TARGET)).toBe(true)
+    expect(s.getState().stories.docs).toEqual([{ id: 'a', title: 'A', features: [] }])
+  })
+
+  it('opens again with why and what was picked when refused, and asks the same again', async () => {
     api.addGroupRunLeg.mockRejectedValueOnce(refused(400, 'It is being completed.'))
     const s = await picked(GROUP_RUN_ADD_LEG_FROM_GROUP_STORY)
     expect(await s.confirm(TARGET)).toBe(false)
     expect(s.getState()).toMatchObject({
       open: true,
       error: 'It is being completed.',
-      draft: { projectId: 'docs', storyId: 'new' },
+      draft: { projectId: 'docs', storyId: GROUP_RUN_ADD_LEG_FROM_GROUP_STORY },
     })
     expect(s.getState().adding).toBeUndefined()
-    expect(s.getState().stories.docs?.map((story) => story.id)).toEqual(['a', 'new'])
-    await s.confirm(TARGET)
-    expect(api.startStoryFromGroupStory).toHaveBeenCalledTimes(1)
+    expect(s.getState().stories.docs?.map((story) => story.id)).toEqual(['a'])
+    expect(await s.confirm(TARGET)).toBe(true)
+    expect(api.addGroupRunLeg).toHaveBeenLastCalledWith(
+      'gr1',
+      expect.objectContaining({ fromGroupStory: true }),
+    )
     expect(s.getState().error).toBeUndefined()
-  })
-
-  it('opens again with why when the story could not be started', async () => {
-    api.startStoryFromGroupStory.mockRejectedValueOnce(refused(400, 'No group story.'))
-    const s = await picked(GROUP_RUN_ADD_LEG_FROM_GROUP_STORY)
-    expect(await s.confirm(TARGET)).toBe(false)
-    expect(s.getState()).toMatchObject({ open: true, error: 'No group story.' })
-    expect(api.addGroupRunLeg).not.toHaveBeenCalled()
   })
 
   it('sends nothing without a repo and a story, a group story to start from, or while one is being added', async () => {
@@ -144,6 +145,5 @@ describe('GroupRunAddLegStore', () => {
     adding.resolve({})
     await first
     expect(api.addGroupRunLeg).toHaveBeenCalledTimes(1)
-    expect(api.startStoryFromGroupStory).not.toHaveBeenCalled()
   })
 })

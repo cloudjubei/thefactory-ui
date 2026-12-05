@@ -3,8 +3,12 @@ import type {
   ProcessManagerIntervention,
   ProcessManagerPreRead,
 } from 'thefactory-tools/types'
+import { processManagerDependencyLabel } from 'thefactory-tools/utils'
 
-import { MANAGER_CARD_SUPERSEDED_NEWER } from './managerCardsConstants'
+import {
+  MANAGER_CARD_HANDLED_WAITING,
+  MANAGER_CARD_SUPERSEDED_NEWER,
+} from './managerCardsConstants'
 import type { ManagerInterventionStanding, ManagerPreReadStanding } from './managerCardsTypes'
 import { processParkClosure, processParkStanding, processRunWaitsAt } from './processParkStanding'
 import { PROCESS_PARK_DECIDED } from './processParkStandingConstants'
@@ -15,8 +19,9 @@ import { runNeedsYouOutcome } from './runNeedsYouView'
  * Where a park the manager handed to the person stands now, read off the run
  * holding it (`holder`) and the top-level run keeping the manager's record
  * (`root`): open while the run still waits at it and no newer card replaced
- * it; else closed — by the answer the run recorded, who gave it and when, or
- * by what came instead. Pure but for the reader's clock and locale.
+ * it and no move on it set a hold the run now waits on; else closed — by the
+ * answer the run recorded, who gave it and when, by the move taken, or by what
+ * came instead. Pure but for the reader's clock and locale.
  */
 export function managerEscalationStanding(
   escalation: ProcessManagerEscalation,
@@ -30,8 +35,22 @@ export function managerEscalationStanding(
     current?.runId === escalation.runId &&
     current.parkedAt === escalation.parkedAt &&
     current.at > escalation.at
-  return newer
-    ? { state: 'closed', closure: { tone: 'superseded', line: MANAGER_CARD_SUPERSEDED_NEWER } }
+  if (newer) {
+    return { state: 'closed', closure: { tone: 'superseded', line: MANAGER_CARD_SUPERSEDED_NEWER } }
+  }
+  const hold = root?.manager?.hold
+  const taken =
+    hold?.runId === escalation.runId &&
+    hold.parkedAt === escalation.parkedAt &&
+    hold.at > escalation.at
+  return taken
+    ? {
+        state: 'closed',
+        closure: {
+          tone: 'handled',
+          line: MANAGER_CARD_HANDLED_WAITING(processManagerDependencyLabel(hold.dependsOn)),
+        },
+      }
     : standing
 }
 

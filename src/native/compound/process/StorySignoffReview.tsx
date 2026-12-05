@@ -184,6 +184,8 @@ export type StorySignoffReviewProps = {
   onSaveFile?: SaveFileHandler
   /** The app's file picker, for a Loom walkthrough's video; without it a step takes a link alone. */
   pickLoomVideo?: () => Promise<ChatAttachmentFile[]>
+  /** The app's file picker, for a file a person adds at the sign-off; without it there is no Add a file. */
+  pickFiles?: () => Promise<ChatAttachmentFile[]>
   /** Open a step's output on its own screen — the fix pass chip's target. */
   onOpenStep?: (target: SignoffStepTarget) => void
   /** What proof the run cannot produce here: never preset for a request for changes, and never choosable. */
@@ -330,6 +332,7 @@ function StorySignoffPanel({
   onReportText,
   onSaveFile,
   pickLoomVideo,
+  pickFiles,
   onOpenStep,
   proofUnavailable,
   changeUiPaths,
@@ -1002,7 +1005,7 @@ function StorySignoffPanel({
                 },
               ]}
               files={{ ...signOffFiles, add: addFile }}
-              {...(pickLoomVideo ? { pickFiles: pickLoomVideo } : {})}
+              {...(pickFiles ? { pickFiles } : {})}
             />
           ) : null}
           {canDecide ? (

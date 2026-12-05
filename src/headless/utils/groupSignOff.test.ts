@@ -946,6 +946,22 @@ describe('signOffOutputChips', () => {
       expect(chips[1]!.panel.sections.map((s) => s.tests?.value)).toEqual(['plain', 'plain'])
     })
 
+    it('shows the detail a section’s version was rewritten at over its output’s', () => {
+      const rewritten = [
+        {
+          ...tested[0]!,
+          sections: [{ ...tested[0]!.sections[0]!, testDetail: 'plain' as const }],
+        },
+        tested[1]!,
+      ]
+      const chips = signOffOutputChips(
+        data({ outputs: rewritten }),
+        state({ documents: read }),
+        nameOf,
+      )
+      expect(chips[0]!.panel.sections[0]!.tests?.value).toBe('plain')
+    })
+
     it('shows the detail picked at once, while it is rewritten', () => {
       const chips = signOffOutputChips(
         data({ outputs: tested }),

@@ -96,6 +96,9 @@ export default function TicketUpdateCard({
           ))}
         </div>
       ) : null}
+      {view.attachHint ? (
+        <span className="text-[12px] text-(--text-muted) wrap-break-word">{view.attachHint}</span>
+      ) : null}
       {view.phase === 'blocked' ? (
         <div className="flex flex-col gap-1 text-[12px] text-(--status-on_hold-soft-fg)">
           <span className="font-medium">{TICKET_UPDATE_COPY.blocked}</span>

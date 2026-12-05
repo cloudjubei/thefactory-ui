@@ -20,6 +20,7 @@ import {
   processStepCirclingView,
   processStepStuckView,
   useProcessRunAlreadyLanded,
+  useProcessRunStopCause,
   type ProcessAlreadyMergedAction,
   parkNoteCopy,
   liveCheckWatchView,
@@ -153,6 +154,7 @@ import {
   type ProcessVariantRunView,
   signoffGroupHold,
   useGroupSignOff,
+  useRunSignOffOutputs,
   processWaitingTitleLine,
 } from '../../../headless'
 import Alert from '../../primitives/Alert'
@@ -236,6 +238,7 @@ import { isProcessActionsGate } from '../../../headless/utils/colleagueReviewDec
 import type { ReviewGateAnswer } from '../../../headless/utils/colleagueReviewDecisionTypes'
 import { RunPushApprovalCard, RunReviewDecisionCard } from '../chat/ColleagueReviewDecisionCard'
 import RunOutsideWaitCard from './RunOutsideWaitCard'
+import RunStopCauseCard from './RunStopCauseCard'
 import RunGroupStoryAttach from './RunGroupStoryAttach'
 import RunWaitCard from './RunWaitCard'
 import { isReviewPushApproval } from '../../../headless/utils/colleagueReviewBranchUpdates'
@@ -419,9 +422,13 @@ function ProcessPipelineAt({
   const { settings } = useAppSettings()
   const showDiagnostics = settings.userPreferences.showRunDiagnostics === true
   const { group } = useProcessGroupRun(run?.groupRunId)
-  const groupSignOff = useGroupSignOff(
-    group && isProcessGroupOnBranch(group) ? group.id : undefined,
+  const groupSignsOff = !!group && isProcessGroupOnBranch(group)
+  const groupSignOff = useGroupSignOff(groupSignsOff ? group.id : undefined)
+  const runOutputs = useRunSignOffOutputs(
+    run && !groupSignsOff && isStorySignoff(run) ? run.id : undefined,
+    run?.updatedAt,
   )
+  const signOffOutputs = groupSignsOff ? groupSignOff : runOutputs
   const integrationModes = run ? processRunIntegrationModes(run, group) : undefined
   const { projects } = useProjects()
   const { setDraft, sendMessage } = useChats()
@@ -522,6 +529,13 @@ function ProcessPipelineAt({
   const stopNow = useProcessStopClock()
   const parkAlreadyLanded = useProcessRunAlreadyLanded(run, 'stop')
   const runTitle = useRunTitle(run)
+  const causeRoot = stack.length > 0 ? drilledRoot : run
+  const causeHolder = (nested.run ? nested : own).answering?.stopped ?? nested.run ?? run
+  const stopCause = useProcessRunStopCause(
+    causeRoot,
+    causeHolder,
+    (id) => projects.find((p) => p.id === id)?.title,
+  )
 
   const drillTo = useCallback((childId: string) => {
     setPanel(null)
@@ -650,6 +664,7 @@ function ProcessPipelineAt({
     !isProcessRunWaitingOnWork(stopRun) &&
     !!stopPark &&
     (!nestedStopId || !!nested.run)
+  const stopCauseHeld = stopCause.view?.state !== 'offer' ? stopCause.view : undefined
   const managerStatus =
     stopHolder === 'manager' && managerView?.status && managerView.status.state !== 'escalated'
       ? managerView.status
@@ -820,7 +835,12 @@ function ProcessPipelineAt({
             />
           ) : null}
 
-          {showStopCard && stopRun.park ? (
+          {stopCauseHeld ? (
+            <RunStopCauseCard
+              view={stopCauseHeld}
+              {...(renderChat || onOpenChat ? { onOpenChat: showRunChat } : {})}
+            />
+          ) : showStopCard && stopRun.park ? (
             <RunNeedsYouCard
               where={
                 <>
@@ -839,6 +859,15 @@ function ProcessPipelineAt({
                   : {})}
               {...(canChat ? { onAskManager: () => void openRunChat() } : {})}
             >
+              {stopCause.view?.state === 'offer' ? (
+                <RunStopCauseCard
+                  view={stopCause.view}
+                  embedded
+                  busy={stopCause.busy}
+                  error={stopCause.error}
+                  onTake={stopCause.take}
+                />
+              ) : null}
               <ParkBlock
                 run={stopRun}
                 root={run}
@@ -1059,11 +1088,14 @@ function ProcessPipelineAt({
                     : {})}
                   onReportText={setReportText}
                   onOpenStep={openPanel}
-                  extraChips={groupSignOff.outputs.map((chip) => ({
+                  extraChips={signOffOutputs.outputs.map((chip) => ({
                     key: chip.key,
                     row: chip.row,
                     content: (
-                      <SignOffOutputPanel view={chip.panel} actions={groupSignOff.outputActions} />
+                      <SignOffOutputPanel
+                        view={chip.panel}
+                        actions={signOffOutputs.outputActions}
+                      />
                     ),
                   }))}
                 />

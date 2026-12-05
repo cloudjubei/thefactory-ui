@@ -102,6 +102,7 @@ export function ticketUpdateCard(state: TicketUpdateState): TicketUpdateCardView
     ...(attached.length > 0
       ? { attachments: { label: TICKET_UPDATE_COPY.attached, files: attached.map(cardFile) } }
       : {}),
+    ...(posted ? {} : { attachHint: TICKET_UPDATE_COPY.attachHint }),
     problems: data.problems,
     canPost: phase === 'ready',
     button: phase === 'posting' ? TICKET_UPDATE_COPY.posting : TICKET_UPDATE_COPY.post,

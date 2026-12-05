@@ -683,6 +683,45 @@ describe('runProposalView — the run’s other buttons', () => {
     expect(isRunProposalGrant({ toolName: 'settleRunAlreadyLanded' })).toBe(true)
   })
 
+  it.each([
+    ['fixStopCauseHere', 'Fix it here', 'Fix it here'],
+    ['askProjectForStopCause', 'Ask ui', 'Ask ui'],
+  ])(
+    'shows %s by the cause in the other project, the line that shows it and what it does',
+    (tool, kindLabel, approve) => {
+      const view = runProposalView(tool, { projectId: 'ui' }, undefined, {
+        runId: 'r1',
+        projectId: 'ui',
+        missing: 'StatusChip must accept a tone prop',
+        evidence: "TS2322: Property 'tone' does not exist",
+        effect: 'Ask ui for “StatusChip must accept a tone prop” with a feature request.',
+      })!
+      expect(view).toMatchObject({
+        kind: 'stop-cause',
+        kindLabel,
+        tone: 'working',
+        title: 'r1',
+        effect: 'Ask ui for “StatusChip must accept a tone prop” with a feature request.',
+        approveLabel: approve,
+      })
+      expect(view.sections.map((s) => [s.key, s.label, s.summary])).toEqual([
+        ['missing', 'Caused in ui', 'StatusChip must accept a tone prop'],
+        ['evidence', 'Shown by', "TS2322: Property 'tone' does not exist"],
+      ])
+      expect(isRunProposalGrant({ toolName: tool })).toBe(true)
+    },
+  )
+
+  it('says what a stop-cause move does when the host stated nothing of its own', () => {
+    const fix = runProposalView('fixStopCauseHere', { projectId: 'ui' }, undefined, {})!
+    expect(fix.kindLabel).toBe('Fix it here')
+    expect(fix.sections).toEqual([])
+    expect(fix.effect).toMatch(/sign-off merges it/)
+    const ask = runProposalView('askProjectForStopCause', {}, undefined, {})!
+    expect(ask.kindLabel).toBe('Ask the project')
+    expect(ask.effect).toMatch(/feature request/)
+  })
+
   it('shows a delete in red, plainly, with the branches that go', () => {
     const view = runProposalView('removeProcessRun', { withBranches: true }, undefined, {
       runTitle: 'File tools',

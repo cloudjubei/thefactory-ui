@@ -63,9 +63,11 @@ const waitingRun = (wait: Partial<ProcessRunWait> = {}, over: RunInput = {}) =>
   })
 
 describe('isProcessParkWaitingElsewhere', () => {
-  it('is true for a park on blockers or on other work, false for any other or none', () => {
+  it('is true for a park on blockers, on other work or on its base’s checkout, false for any other or none', () => {
     expect(isProcessParkWaitingElsewhere({ reason: 'waiting-on-work' })).toBe(true)
     expect(isProcessParkWaitingElsewhere({ reason: 'waiting-on-blockers' })).toBe(true)
+    expect(isProcessParkWaitingElsewhere({ reason: 'waiting-on-checkout' })).toBe(true)
+    expect(isProcessParkWaitingElsewhere({ reason: 'integration-failed' })).toBe(false)
     expect(isProcessParkWaitingElsewhere({ reason: 'step-failed' })).toBe(false)
     expect(isProcessParkWaitingElsewhere({ reason: 'gate' })).toBe(false)
     expect(isProcessParkWaitingElsewhere(undefined)).toBe(false)

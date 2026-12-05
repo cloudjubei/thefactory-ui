@@ -1,5 +1,6 @@
 import { PROCESS_PLAN_GATE_STEP_ID } from 'thefactory-tools/constants'
 
+import { planGateFeatureViews } from './planGateChanges'
 import { storyPlanDecisions, storyPlanGateView } from './storyPlanGate'
 import type { StoryPlanDecision } from './storyPlanGateTypes'
 import type { GroupPlanLegRow, GroupPlanPhase, GroupPlanView } from './groupPlanGateTypes'
@@ -32,7 +33,10 @@ export function groupPlanDecisions(
   return phase === 'apply-failed' ? [] : storyPlanDecisions(phase, deciding)
 }
 
-/** Every story of the group's plan, in every project, with its project's name and its plan. Pure. */
+/**
+ * Every story of the group's plan, in every project, with its project's name,
+ * its plan and each feature the plan adds or changes, field by field. Pure.
+ */
 export function groupPlanLegRows(
   view: GroupPlanView,
   projectNames: Readonly<Record<string, string>>,
@@ -45,6 +49,7 @@ export function groupPlanLegRows(
     title: l.title,
     runId: l.runId,
     ...(l.plan ? { view: storyPlanGateView({ view: l.plan }) } : {}),
+    ...(l.plan && l.featureChanges ? { changes: planGateFeatureViews(l.featureChanges) } : {}),
     ...(l.park && l.park.stepId !== PROCESS_PLAN_GATE_STEP_ID ? { stopped: l.park.message } : {}),
   }))
 }

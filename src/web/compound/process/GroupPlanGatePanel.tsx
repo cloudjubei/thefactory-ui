@@ -3,6 +3,7 @@ import {
   GROUP_PLAN_PHASE_LINES,
   type GroupPlanLegRow,
   type GroupPlanPhase,
+  type PlanGateOpenField,
   type StoryPlanDecision,
   type StoryPlanLayout,
 } from '../../../headless'
@@ -20,13 +21,16 @@ export type GroupPlanGatePanelProps = {
   /** Opens the group run; no link when unset — the page already is the group run. */
   onOpenGroupRun?: () => void
   initialLayout?: StoryPlanLayout
+  /** The drafted field shown open at first, as a tap would open it. */
+  initialOpen?: PlanGateOpenField
   error?: string | null
 }
 
 /**
  * A group's one plan gate: every story of the group, in every project, as its
- * plan would leave it — each with the same panel a single story's gate shows —
- * and one set of answers for the whole group. Each story opens its own
+ * plan would leave it — each with the same panel a single story's gate shows,
+ * every feature it adds or changes read field by field — and one set of
+ * answers for the whole group. Each story opens its own
  * planning run — where a plan that could not be applied is answered — and,
  * off the group run, the gate opens the group run too.
  * Native peer: `native/compound/process/GroupPlanGatePanel`.
@@ -40,6 +44,7 @@ export default function GroupPlanGatePanel({
   onOpenRun,
   onOpenGroupRun,
   initialLayout,
+  initialOpen,
   error,
 }: GroupPlanGatePanelProps) {
   return (
@@ -88,6 +93,8 @@ export default function GroupPlanGatePanel({
               view={row.view}
               {...(onAnswer ? { onAnswer: (q, a) => onAnswer(row.legId, q, a) } : {})}
               {...(initialLayout ? { initialLayout } : {})}
+              {...(row.changes ? { changes: row.changes } : {})}
+              {...(initialOpen ? { initialOpen } : {})}
             />
           ) : null}
         </div>

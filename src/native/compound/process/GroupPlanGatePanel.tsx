@@ -5,6 +5,7 @@ import {
   GROUP_PLAN_PHASE_LINES,
   type GroupPlanLegRow,
   type GroupPlanPhase,
+  type PlanGateOpenField,
   type StoryPlanDecision,
   type StoryPlanLayout,
 } from '../../../headless'
@@ -22,6 +23,8 @@ export type GroupPlanGatePanelProps = {
   onOpenRun?: (row: GroupPlanLegRow) => void
   onOpenGroupRun?: () => void
   initialLayout?: StoryPlanLayout
+  /** The drafted field shown open at first, as a tap would open it. */
+  initialOpen?: PlanGateOpenField
   error?: string | null
 }
 
@@ -35,6 +38,7 @@ export default function GroupPlanGatePanel({
   onOpenRun,
   onOpenGroupRun,
   initialLayout,
+  initialOpen,
   error,
 }: GroupPlanGatePanelProps) {
   const { theme, status } = useNativeTheme()
@@ -114,6 +118,8 @@ export default function GroupPlanGatePanel({
                 ? { onAnswer: (q: string, a: string) => onAnswer(row.legId, q, a) }
                 : {})}
               {...(initialLayout ? { initialLayout } : {})}
+              {...(row.changes ? { changes: row.changes } : {})}
+              {...(initialOpen ? { initialOpen } : {})}
             />
           ) : null}
         </View>

@@ -32,6 +32,8 @@ import type {
   SignOffOutputDraft,
   SignOffOutputDraftView,
   SignOffOutputSectionView,
+  SignOffOutputsData,
+  SignOffOutputsHeld,
   SignOffOutputTestsView,
   SignOffTextSegment,
 } from './groupSignOffTypes'
@@ -232,7 +234,7 @@ function headOf(
   }
 }
 
-const outputSections = (data: GroupSignOffData) =>
+const outputSections = (data: SignOffOutputsData) =>
   data.outputs.flatMap((output) =>
     output.sections.map((section) => ({
       output,
@@ -387,11 +389,11 @@ function draftView(draft: SignOffOutputDraft, saving: boolean): SignOffOutputDra
 }
 
 function sectionView(
-  data: GroupSignOffData,
-  state: GroupSignOffState,
+  data: SignOffOutputsData,
+  state: SignOffOutputsHeld,
   nameOf: NameOf,
-  { label, perRepo, testDetail }: GroupSignOffData['outputs'][number],
-  section: GroupSignOffData['outputs'][number]['sections'][number],
+  { label, perRepo, testDetail }: SignOffOutputsData['outputs'][number],
+  section: SignOffOutputsData['outputs'][number]['sections'][number],
 ): SignOffOutputSectionView {
   const key = signOffSectionKey(label, section.projectId)
   const { evidenceId, projectId } = section
@@ -412,14 +414,17 @@ function sectionView(
     ...(draft ? { draft: draftView(draft, state.saving.includes(key)) } : {}),
     ...(error ? { error } : {}),
     ...(filed && !draft && data.canEditOutputs && filed.editable
-      ? { tests: testsView(state, key, testDetail) }
+      ? { tests: testsView(state, key, section.testDetail ?? testDetail) }
       : {}),
   }
 }
 
-/** The Tests switch on a section: the detail picked last, else its output's. Pure. */
+/**
+ * The Tests switch on a section: the detail it is being rewritten at, else the
+ * one its version was last rewritten at, else its output's. Pure.
+ */
 function testsView(
-  state: GroupSignOffState,
+  state: SignOffOutputsHeld,
   key: string,
   testDetail: SignOffOutputTestDetail | undefined,
 ): SignOffOutputTestsView {
@@ -443,8 +448,8 @@ function testsView(
 
 /** Each output as its chip and what opens behind it. Pure. */
 export function signOffOutputChips(
-  data: GroupSignOffData,
-  state: GroupSignOffState,
+  data: SignOffOutputsData,
+  state: SignOffOutputsHeld,
   nameOf: NameOf,
 ): SignOffOutputChipView[] {
   return data.outputs.map((output) => {
@@ -481,7 +486,7 @@ export function signOffOutputChips(
  */
 export function settleSignOffDrafts(
   drafts: Readonly<Record<string, SignOffOutputDraft>>,
-  data: GroupSignOffData,
+  data: SignOffOutputsData,
   documents: Readonly<Record<string, SignOffOutputDocument>>,
 ): Record<string, SignOffOutputDraft> {
   const current = new Map(outputSections(data).map(({ key, section }) => [key, section.evidenceId]))

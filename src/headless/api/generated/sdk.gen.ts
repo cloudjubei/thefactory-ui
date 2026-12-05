@@ -762,7 +762,13 @@ import type {
   GetProcessRunLandingCheckData,
   GetProcessRunLandingCheckErrors,
   GetProcessRunLandingCheckResponses,
+  GetProcessRunOutputData,
+  GetProcessRunOutputErrors,
+  GetProcessRunOutputResponses,
   GetProcessRunResponses,
+  GetProcessRunSignOffOutputsData,
+  GetProcessRunSignOffOutputsErrors,
+  GetProcessRunSignOffOutputsResponses,
   GetProcessRunSlotsData,
   GetProcessRunSlotsErrors,
   GetProcessRunSlotsResponses,
@@ -1552,6 +1558,9 @@ import type {
   RewriteProcessGroupOutputData,
   RewriteProcessGroupOutputErrors,
   RewriteProcessGroupOutputResponses,
+  RewriteProcessRunOutputData,
+  RewriteProcessRunOutputErrors,
+  RewriteProcessRunOutputResponses,
   RunActivityData,
   RunActivityErrors,
   RunActivityResponses,
@@ -1853,6 +1862,9 @@ import type {
   TakeOverScriptHostData,
   TakeOverScriptHostErrors,
   TakeOverScriptHostResponses,
+  TakeProcessRunStopCauseData,
+  TakeProcessRunStopCauseErrors,
+  TakeProcessRunStopCauseResponses,
   TestGroupMcpServerData,
   TestGroupMcpServerErrors,
   TestGroupMcpServerResponses,
@@ -1916,6 +1928,9 @@ import type {
   UpdateProcessRunDeliveryData,
   UpdateProcessRunDeliveryErrors,
   UpdateProcessRunDeliveryResponses,
+  UpdateProcessRunOutputData,
+  UpdateProcessRunOutputErrors,
+  UpdateProcessRunOutputResponses,
   UpdateProjectCodeInfoData,
   UpdateProjectCodeInfoErrors,
   UpdateProjectCodeInfoResponses,
@@ -5141,6 +5156,24 @@ export const setProcessRunCleanupOff = <ThrowOnError extends boolean = false>(
     },
   })
 
+export const takeProcessRunStopCause = <ThrowOnError extends boolean = false>(
+  options: Options<TakeProcessRunStopCauseData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    TakeProcessRunStopCauseResponses,
+    TakeProcessRunStopCauseErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-runs/{runId}/stop-cause',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
 /**
  * The build a person tries a fake-data run’s work with on their own phone: its status, links to the APK, and the steps to repeat.
  */
@@ -5591,6 +5624,70 @@ export const addGroupSignOffFile = <ThrowOnError extends boolean = false>(
     },
   })
 
+export const getProcessRunSignOffOutputs = <ThrowOnError extends boolean = false>(
+  options: Options<GetProcessRunSignOffOutputsData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<
+    GetProcessRunSignOffOutputsResponses,
+    GetProcessRunSignOffOutputsErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-runs/{runId}/sign-off/outputs',
+    ...options,
+  })
+
+export const getProcessRunOutput = <ThrowOnError extends boolean = false>(
+  options: Options<GetProcessRunOutputData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<
+    GetProcessRunOutputResponses,
+    GetProcessRunOutputErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-runs/{runId}/outputs/{evidenceId}',
+    ...options,
+  })
+
+export const updateProcessRunOutput = <ThrowOnError extends boolean = false>(
+  options: Options<UpdateProcessRunOutputData, ThrowOnError>,
+) =>
+  (options.client ?? client).put<
+    UpdateProcessRunOutputResponses,
+    UpdateProcessRunOutputErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-runs/{runId}/outputs/{evidenceId}',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+export const rewriteProcessRunOutput = <ThrowOnError extends boolean = false>(
+  options: Options<RewriteProcessRunOutputData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    RewriteProcessRunOutputResponses,
+    RewriteProcessRunOutputErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-runs/{runId}/outputs/{evidenceId}/rewrite',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
 /**
  * The project's design as it is kept: apps, screens, states, versions, proposals and tidy-up plans. Tagged with its revision: a client sending that tag in `If-None-Match` gets an empty 304 until the design changes.
  */
@@ -5851,7 +5948,7 @@ export const fileDesignProposalEntry = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * Accept a proposal as the new version of the states it shows — whole, or the cells named. What it replaces becomes history; the other answers to its question become alternatives.
+ * Accept a proposal as the new version of the states it shows — whole, or the cells named. What it replaces becomes history; the other answers to its question become alternatives, and so do the earlier open drafts from the same chat for the screens and states it now covers (`superseded`).
  */
 export const acceptDesignProposal = <ThrowOnError extends boolean = false>(
   options: Options<AcceptDesignProposalData, ThrowOnError>,

@@ -81,6 +81,7 @@ import { BUILD_LIMIT_AFTER_SAVE_VIEWS } from './buildLimitAfterSaveViews'
 import { PROJECT_CHECK_SETTINGS_VIEWS } from './projectCheckSettingsViews'
 import { RETRY_DEFINITIONS_VIEWS } from './retryDefinitionsViews'
 import { SIGNOFF_CHIP_VIEWS } from './signoffChipsViews'
+import { RUN_SIGN_OFF_OUTPUT_VIEWS } from './runSignOffOutputViews'
 import { WAITING_RETRY_NOTE_VIEWS } from './waitingRetryNoteViews'
 import { HOST_CHECK_CONSENT_VIEWS } from './hostCheckConsentViews'
 import { SUPERSEDED_FILINGS_VIEWS } from './supersededFilingsViews'
@@ -95,6 +96,7 @@ import { SEND_TO_DEVELOPER_VIEWS } from './sendToDeveloperViews'
 import { RETRY_NOTE_DETAIL_VIEWS } from './retryNoteDetailViews'
 import { READY_ANSWER_VIEWS } from './readyAnswerViews'
 import { HAND_FINISH_VIEWS } from './handFinishViews'
+import { STOP_CAUSE_VIEWS } from './stopCauseViews'
 import { BACKGROUND_JOB_VIEWS } from './backgroundJobViews'
 import { COLLEAGUE_REVIEW_VIEWS } from './colleagueReviewViews'
 import { SLACK_REVIEW_VIEWS } from './slackReviewViews'
@@ -754,6 +756,7 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...WAITING_RETRY_NOTE_VIEWS,
   ...HOST_CHECK_CONSENT_VIEWS,
   ...SIGNOFF_CHIP_VIEWS,
+  ...RUN_SIGN_OFF_OUTPUT_VIEWS,
   ...SUPERSEDED_FILINGS_VIEWS,
   ...PLAN_WINDOW_VIEWS,
   ...FAKE_DATA_VIEWS,
@@ -776,6 +779,7 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...RETRY_NOTE_DETAIL_VIEWS,
   ...READY_ANSWER_VIEWS,
   ...HAND_FINISH_VIEWS,
+  ...STOP_CAUSE_VIEWS,
   ...BACKGROUND_JOB_VIEWS,
   ...COLLEAGUE_REVIEW_VIEWS,
   ...SLACK_REVIEW_VIEWS,

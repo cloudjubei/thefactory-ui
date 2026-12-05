@@ -1,9 +1,5 @@
 import { extractErrorMessage } from '../api/errorMessage'
-import {
-  addGroupRunLeg,
-  readProjectStories,
-  startStoryFromGroupStory,
-} from '../api/groupRunAddLegApi'
+import { addGroupRunLeg, readProjectStories } from '../api/groupRunAddLegApi'
 import { groupRunAddLegBody } from '../utils/groupRunAddLeg'
 import {
   GROUP_RUN_ADD_LEG_FROM_GROUP_STORY,
@@ -84,7 +80,11 @@ export class GroupRunAddLegStore {
     this._set({ draft: { ...this._state.draft, after } })
   }
 
-  /** Add the repo on the story picked, starting one from the group story first when that was picked. */
+  /**
+   * Add the repo on the story picked, or on one the backend starts from the
+   * group story in the same call — which it removes again if the add fails.
+   * The repo's stories are read again after, to show the one started.
+   */
   confirm = async (target: GroupRunAddLegTarget): Promise<boolean> => {
     const { draft, adding } = this._state
     const { projectId } = draft
@@ -94,30 +94,17 @@ export class GroupRunAddLegStore {
     const { error: _cleared, ...rest } = this._state
     this._state = rest
     this._set({ open: false, adding: projectId })
-    let storyId = draft.storyId
     try {
-      if (fromGroupStory) {
-        const story = await startStoryFromGroupStory(
-          projectId,
-          target.groupId,
-          target.groupStoryId!,
-        )
-        storyId = story.id
-        this._set({
-          draft: { ...this._state.draft, storyId },
-          stories: {
-            ...this._state.stories,
-            [projectId]: [...(this._state.stories[projectId] ?? []), story],
-          },
-        })
-      }
       await addGroupRunLeg(
         this._groupRunId,
-        groupRunAddLegBody({ ...draft, projectId, storyId }, target.members),
+        groupRunAddLegBody({ ...draft, projectId, storyId: draft.storyId }, target.members),
       )
       const { adding: _done, ...after } = this._state
       this._state = after
-      this._set({ draft: {} })
+      this._set({
+        draft: {},
+        ...(fromGroupStory ? { stories: without(this._state.stories, projectId) } : {}),
+      })
       return true
     } catch (err) {
       const { adding: _done, ...after } = this._state
