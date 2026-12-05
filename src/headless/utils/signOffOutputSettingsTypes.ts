@@ -22,6 +22,8 @@ export type SignOffOutputSettingView = {
   label: string
   definition: SignOffOutputDefinition
   shapeLabel: string
+  /** How much it says of the work's tests. */
+  testDetailLabel: string
   templateLabel: string
   /** Why a run would write this with no template. */
   templateProblem?: string

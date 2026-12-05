@@ -1,9 +1,11 @@
 import { useState } from 'react'
 
 import {
+  PROCESS_GROUP_LEG_SETTINGS_COPY,
   PROCESS_GROUP_MODE_LABELS,
   processGroupParkView,
   processGroupResumeInput,
+  type ProcessGroupLeg,
   type ProcessGroupResumeChoice,
   type ProcessGroupResumeInput,
   type ProcessGroupRun,
@@ -18,6 +20,8 @@ export type ProcessGroupParkReviewProps = {
   group: ProcessGroupRun
   /** Send the answer; resolves whether it was taken. */
   onResume: (input: ProcessGroupResumeInput) => Promise<boolean>
+  /** Open the settings of the leg that could not start, to change its base before running it again. */
+  onLegSettings?: (leg: ProcessGroupLeg) => void
 }
 
 /**
@@ -26,7 +30,11 @@ export type ProcessGroupParkReviewProps = {
  * failed. Each project's sign-off is answered on its own run, not here. Only
  * the answers the park offers are shown.
  */
-export default function ProcessGroupParkReview({ group, onResume }: ProcessGroupParkReviewProps) {
+export default function ProcessGroupParkReview({
+  group,
+  onResume,
+  onLegSettings,
+}: ProcessGroupParkReviewProps) {
   const view = processGroupParkView(group)
   const [modes, setModes] = useState<Record<string, ProcessIntegrationMode>>({})
   const [note, setNote] = useState('')
@@ -97,6 +105,16 @@ export default function ProcessGroupParkReview({ group, onResume }: ProcessGroup
             {c.label}
           </Button>
         ))}
+        {view.settingsLeg && onLegSettings ? (
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={busy}
+            onClick={() => onLegSettings(view.settingsLeg!)}
+          >
+            {PROCESS_GROUP_LEG_SETTINGS_COPY.parkAction}
+          </Button>
+        ) : null}
       </div>
     </div>
   )

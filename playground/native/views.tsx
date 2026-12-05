@@ -66,6 +66,7 @@ import { FAKE_DATA_VIEWS } from './fakeDataViews'
 import { LIVE_CHECK_VIEWS } from './liveCheckViews'
 import { PR_FIRST_DELIVERY_VIEWS } from './prFirstDeliveryViews'
 import { GROUP_LEG_PUBLISH_VIEWS } from './groupLegPublishViews'
+import { GROUP_LEG_SETTINGS_VIEWS } from './groupLegSettingsViews'
 import { TICKET_FEEDBACK_VIEWS } from './ticketFeedbackViews'
 import { TICKET_UPDATE_VIEWS } from './ticketUpdateViews'
 import { NAMED_LANDING_VIEWS } from './namedLandingViews'
@@ -121,6 +122,7 @@ import { GROUP_SEARCH_VIEWS } from './groupSearchViews'
 import { SCREENSHOT_ANNOTATION_VIEWS } from './screenshotAnnotationViews'
 import { REMOTE_BROWSER_VIEWS } from './remoteBrowserViews'
 import { ALREADY_HANDLED_VIEWS } from './alreadyHandledViews'
+import { GROUP_RUN_ADD_LEG_VIEWS } from './groupRunAddLegViews'
 import { GROUP_STORY_VIEWS } from './groupStoryViews'
 import { PLAN_APPROVED_VIEWS } from './planApprovedViews'
 import { CHAT_MESSAGING_VIEWS } from './chatMessagingViews'
@@ -758,6 +760,7 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...LIVE_CHECK_VIEWS,
   ...PR_FIRST_DELIVERY_VIEWS,
   ...GROUP_LEG_PUBLISH_VIEWS,
+  ...GROUP_LEG_SETTINGS_VIEWS,
   ...TICKET_UPDATE_VIEWS,
   ...TICKET_FEEDBACK_VIEWS,
   ...NAMED_LANDING_VIEWS,
@@ -792,6 +795,7 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...REVIEW_CHAT_SLOT_VIEWS,
   ...REVIEW_GAP_VIEWS,
   ...ALREADY_HANDLED_VIEWS,
+  ...GROUP_RUN_ADD_LEG_VIEWS,
   ...GROUP_STORY_VIEWS,
   ...PLAN_APPROVED_VIEWS,
   ...RUN_THROUGH_VIEWS,

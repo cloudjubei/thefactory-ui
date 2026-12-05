@@ -15,6 +15,8 @@ export type UseTicketUpdate = {
   setDraft: (text: string) => void
   /** Post the person's own words, once confirmed. Resolves `false` when refused. */
   postOwn: () => Promise<boolean>
+  /** Try again the ticket's move to in review the ticket tracker refused. Resolves `false` when refused. */
+  retryMove: () => Promise<boolean>
 }
 
 /**
@@ -47,6 +49,7 @@ export function useTicketUpdate(
       draft: state ? ticketUpdateDraftCard(state) : undefined,
       setDraft: store?.setDraft ?? NO_DRAFT,
       postOwn: store?.postOwn ?? NO_POST,
+      retryMove: store?.retryMove ?? NO_POST,
     }),
     [state, store],
   )

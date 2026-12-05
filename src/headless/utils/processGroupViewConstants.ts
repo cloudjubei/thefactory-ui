@@ -7,6 +7,7 @@ export const PROCESS_GROUP_LEG_STATUS_VIEW: Record<
   ProcessGroupLegStatus,
   { label: string; tone: ProcessStatusTone }
 > = {
+  planning: { label: 'Waiting for its plan', tone: 'queued' },
   blocked: { label: 'Waiting on another project', tone: 'queued' },
   starting: { label: PROCESS_RUN_WORDS.starting, tone: 'queued' },
   'start-failed': { label: 'Could not start', tone: 'stuck' },

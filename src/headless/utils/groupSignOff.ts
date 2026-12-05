@@ -1,5 +1,5 @@
 import { groupSignOffWaitLine } from './processRunWait'
-import type { ProcessParkChoice } from 'thefactory-tools/types'
+import type { ProcessParkChoice, SignOffOutputTestDetail } from 'thefactory-tools/types'
 
 import {
   GROUP_SIGN_OFF_ATTACHMENT_KINDS,
@@ -12,6 +12,10 @@ import {
   SIGN_OFF_OUTPUT_TEXT,
 } from './groupSignOffConstants'
 import { ticketPostView } from './ticketPost'
+import {
+  SIGN_OFF_OUTPUT_TEST_DETAIL_LABELS,
+  SIGN_OFF_OUTPUT_TEST_DETAILS,
+} from './signOffOutputSettingsConstants'
 import type {
   GroupSignOffAttachment,
   GroupSignOffAttachmentRow,
@@ -28,6 +32,7 @@ import type {
   SignOffOutputDraft,
   SignOffOutputDraftView,
   SignOffOutputSectionView,
+  SignOffOutputTestsView,
   SignOffTextSegment,
 } from './groupSignOffTypes'
 import { ticketChipView, ticketLink } from './groupTickets'
@@ -385,8 +390,7 @@ function sectionView(
   data: GroupSignOffData,
   state: GroupSignOffState,
   nameOf: NameOf,
-  label: string,
-  perRepo: boolean,
+  { label, perRepo, testDetail }: GroupSignOffData['outputs'][number],
   section: GroupSignOffData['outputs'][number]['sections'][number],
 ): SignOffOutputSectionView {
   const key = signOffSectionKey(label, section.projectId)
@@ -407,6 +411,33 @@ function sectionView(
     editable: data.canEditOutputs && filed?.editable === true,
     ...(draft ? { draft: draftView(draft, state.saving.includes(key)) } : {}),
     ...(error ? { error } : {}),
+    ...(filed && !draft && data.canEditOutputs && filed.editable
+      ? { tests: testsView(state, key, testDetail) }
+      : {}),
+  }
+}
+
+/** The Tests switch on a section: the detail picked last, else its output's. Pure. */
+function testsView(
+  state: GroupSignOffState,
+  key: string,
+  testDetail: SignOffOutputTestDetail | undefined,
+): SignOffOutputTestsView {
+  const value = state.testDetails[key] ?? testDetail ?? 'plain'
+  const rewriting = state.rewriting.includes(key)
+  const error = state.rewriteErrors[key]
+  return {
+    label: SIGN_OFF_OUTPUT_TEXT.tests,
+    value,
+    options: SIGN_OFF_OUTPUT_TEST_DETAILS.map((detail) => ({
+      value: detail,
+      label: SIGN_OFF_OUTPUT_TEST_DETAIL_LABELS[detail],
+    })),
+    rewriting,
+    ...(rewriting
+      ? { note: SIGN_OFF_OUTPUT_TEXT.rewriting(SIGN_OFF_OUTPUT_TEST_DETAIL_LABELS[value]) }
+      : {}),
+    ...(error ? { error } : {}),
   }
 }
 
@@ -418,7 +449,7 @@ export function signOffOutputChips(
 ): SignOffOutputChipView[] {
   return data.outputs.map((output) => {
     const { label, perRepo } = output
-    const sections = output.sections.map((s) => sectionView(data, state, nameOf, label, perRepo, s))
+    const sections = output.sections.map((s) => sectionView(data, state, nameOf, output, s))
     const toWrite = sections.filter((s) => !s.written).length
     const toFill = sections.reduce((sum, s) => sum + s.unfilled.length, 0)
     const missingPullRequests = (output.missingPullRequests ?? []).map(nameOf)

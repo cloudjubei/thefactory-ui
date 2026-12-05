@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type {
+  ProcessGroupLegBaseChange,
   ProcessGroupLegLandingCheck,
   ProcessGroupLegLandingClaim,
   ProcessGroupRebuildPlan,
@@ -17,9 +18,12 @@ import {
   planProcessGroupLegRebuild,
   reopenProcessGroupRun,
   resumeProcessGroupRun,
+  setProcessGroupLegBase,
   useApi,
   useAuth,
 } from '../api'
+import { processGroupWithLegBase } from '../utils/processGroupLegSettings'
+import { PROCESS_GROUP_LEG_SETTINGS_COPY } from '../utils/processGroupLegSettingsConstants'
 import type { DeleteProcessRunResult, ProcessRunBranch } from './useProcessRun'
 
 /** A `process:group-run-update` event as it arrives on the socket. */
@@ -52,6 +56,8 @@ export type UseProcessGroupRun = {
   markLanded: (legId: string, claim: ProcessGroupLegLandingClaim) => Promise<boolean>
   /** How a merged leg would be rebuilt before the legs that need it start, and why — read now, nothing done. */
   planRebuild: (legId: string) => Promise<ProcessGroupRebuildPlan | undefined>
+  /** Change where a leg that is not running starts — shown at once, put back if refused. */
+  setLegBase: (legId: string, change: ProcessGroupLegBaseChange) => Promise<boolean>
   /** Resume an ended group run whose skipped legs can now start. */
   reopen: () => Promise<boolean>
   /** The review branches every leg's runs own — for the delete confirm's list. */
@@ -194,6 +200,29 @@ export function useProcessGroupRun(groupRunId: string | undefined): UseProcessGr
     [groupRunId, client],
   )
 
+  const setLegBase = useCallback(
+    async (legId: string, change: ProcessGroupLegBaseChange): Promise<boolean> => {
+      if (!groupRunId || !group) return false
+      setActionError(null)
+      const before = group
+      setGroup(processGroupWithLegBase(group, legId, change))
+      try {
+        const { data } = await setProcessGroupLegBase({
+          path: { groupRunId, legId },
+          body: change,
+          throwOnError: true,
+        })
+        setGroup(data as ProcessGroupRun)
+        return true
+      } catch (err) {
+        setGroup(before)
+        setActionError(extractErrorMessage(err, PROCESS_GROUP_LEG_SETTINGS_COPY.failed))
+        return false
+      }
+    },
+    [groupRunId, group],
+  )
+
   const planRebuild = useCallback(
     async (legId: string): Promise<ProcessGroupRebuildPlan | undefined> => {
       if (!groupRunId) return undefined
@@ -258,6 +287,7 @@ export function useProcessGroupRun(groupRunId: string | undefined): UseProcessGr
       checkLanding,
       markLanded,
       planRebuild,
+      setLegBase,
       reopen,
       listBranches,
       deleteGroupRun,
@@ -274,6 +304,7 @@ export function useProcessGroupRun(groupRunId: string | undefined): UseProcessGr
       checkLanding,
       markLanded,
       planRebuild,
+      setLegBase,
       reopen,
       listBranches,
       deleteGroupRun,

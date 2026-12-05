@@ -42,12 +42,21 @@ import type {
   AddGroupMcpServerData,
   AddGroupMcpServerErrors,
   AddGroupMcpServerResponses,
+  AddGroupSignOffFileData,
+  AddGroupSignOffFileErrors,
+  AddGroupSignOffFileResponses,
+  AddProcessGroupLegData,
+  AddProcessGroupLegErrors,
+  AddProcessGroupLegResponses,
   AddProcessRunTestSessionProofData,
   AddProcessRunTestSessionProofErrors,
   AddProcessRunTestSessionProofResponses,
   AddProjectMcpServerData,
   AddProjectMcpServerErrors,
   AddProjectMcpServerResponses,
+  AddRunSignOffFileData,
+  AddRunSignOffFileErrors,
+  AddRunSignOffFileResponses,
   AddStoryNoteData,
   AddStoryNoteErrors,
   AddStoryNoteResponses,
@@ -413,6 +422,9 @@ import type {
   DeleteWebSearchKeyResponses,
   DeliverHeldAgentMessageData,
   DeliverHeldAgentMessageResponses,
+  DeliverProcessGroupReviewHandoffData,
+  DeliverProcessGroupReviewHandoffErrors,
+  DeliverProcessGroupReviewHandoffResponses,
   DetachChatCliRunnerData,
   DetachChatCliRunnerErrors,
   DetachChatCliRunnerResponses,
@@ -1498,6 +1510,9 @@ import type {
   RetryProcessGroupRunTicketMoveData,
   RetryProcessGroupRunTicketMoveErrors,
   RetryProcessGroupRunTicketMoveResponses,
+  RetryProcessGroupRunTicketUpdateInReviewMoveData,
+  RetryProcessGroupRunTicketUpdateInReviewMoveErrors,
+  RetryProcessGroupRunTicketUpdateInReviewMoveResponses,
   RetryProcessRunAgentPauseData,
   RetryProcessRunAgentPauseErrors,
   RetryProcessRunAgentPauseResponses,
@@ -1507,6 +1522,9 @@ import type {
   RetryProcessRunTicketMoveData,
   RetryProcessRunTicketMoveErrors,
   RetryProcessRunTicketMoveResponses,
+  RetryProcessRunTicketUpdateInReviewMoveData,
+  RetryProcessRunTicketUpdateInReviewMoveErrors,
+  RetryProcessRunTicketUpdateInReviewMoveResponses,
   RevealDatabaseCredentialsData,
   RevealDatabaseCredentialsErrors,
   RevealDatabaseCredentialsResponses,
@@ -1531,6 +1549,9 @@ import type {
   RevokeProjectCheckHostConsentData,
   RevokeProjectCheckHostConsentErrors,
   RevokeProjectCheckHostConsentResponses,
+  RewriteProcessGroupOutputData,
+  RewriteProcessGroupOutputErrors,
+  RewriteProcessGroupOutputResponses,
   RunActivityData,
   RunActivityErrors,
   RunActivityResponses,
@@ -1672,6 +1693,9 @@ import type {
   SetOverseerSupervisorData,
   SetOverseerSupervisorErrors,
   SetOverseerSupervisorResponses,
+  SetProcessGroupLegBaseData,
+  SetProcessGroupLegBaseErrors,
+  SetProcessGroupLegBaseResponses,
   SetProcessRunCleanupItemData,
   SetProcessRunCleanupItemErrors,
   SetProcessRunCleanupItemResponses,
@@ -3834,6 +3858,20 @@ export const postProcessRunTicketUpdate = <ThrowOnError extends boolean = false>
     },
   })
 
+export const retryProcessRunTicketUpdateInReviewMove = <ThrowOnError extends boolean = false>(
+  options: Options<RetryProcessRunTicketUpdateInReviewMoveData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    RetryProcessRunTicketUpdateInReviewMoveResponses,
+    RetryProcessRunTicketUpdateInReviewMoveErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-runs/{runId}/ticket-update/in-review/retry',
+    ...options,
+  })
+
 export const getProcessRunTicketMove = <ThrowOnError extends boolean = false>(
   options: Options<GetProcessRunTicketMoveData, ThrowOnError>,
 ) =>
@@ -4295,6 +4333,24 @@ export const signOffProcessGroupRun = <ThrowOnError extends boolean = false>(
     },
   })
 
+export const deliverProcessGroupReviewHandoff = <ThrowOnError extends boolean = false>(
+  options: Options<DeliverProcessGroupReviewHandoffData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    DeliverProcessGroupReviewHandoffResponses,
+    DeliverProcessGroupReviewHandoffErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-group-runs/{groupRunId}/sign-off/handoff',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
 export const completeProcessGroupRun = <ThrowOnError extends boolean = false>(
   options: Options<CompleteProcessGroupRunData, ThrowOnError>,
 ) =>
@@ -4423,6 +4479,20 @@ export const postProcessGroupRunTicketUpdate = <ThrowOnError extends boolean = f
     },
   })
 
+export const retryProcessGroupRunTicketUpdateInReviewMove = <ThrowOnError extends boolean = false>(
+  options: Options<RetryProcessGroupRunTicketUpdateInReviewMoveData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    RetryProcessGroupRunTicketUpdateInReviewMoveResponses,
+    RetryProcessGroupRunTicketUpdateInReviewMoveErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-group-runs/{groupRunId}/ticket-update/in-review/retry',
+    ...options,
+  })
+
 export const getProcessGroupRunTicketMove = <ThrowOnError extends boolean = false>(
   options: Options<GetProcessGroupRunTicketMoveData, ThrowOnError>,
 ) =>
@@ -4483,6 +4553,24 @@ export const updateProcessGroupOutput = <ThrowOnError extends boolean = false>(
     },
   })
 
+export const rewriteProcessGroupOutput = <ThrowOnError extends boolean = false>(
+  options: Options<RewriteProcessGroupOutputData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    RewriteProcessGroupOutputResponses,
+    RewriteProcessGroupOutputErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-group-runs/{groupRunId}/outputs/{evidenceId}/rewrite',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
 export const checkProcessGroupLegLanding = <ThrowOnError extends boolean = false>(
   options: Options<CheckProcessGroupLegLandingData, ThrowOnError>,
 ) =>
@@ -4533,6 +4621,24 @@ export const markProcessGroupLegLanded = <ThrowOnError extends boolean = false>(
     },
   })
 
+export const addProcessGroupLeg = <ThrowOnError extends boolean = false>(
+  options: Options<AddProcessGroupLegData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    AddProcessGroupLegResponses,
+    AddProcessGroupLegErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-group-runs/{groupRunId}/legs',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
 export const attachProcessGroupLegPullRequest = <ThrowOnError extends boolean = false>(
   options: Options<AttachProcessGroupLegPullRequestData, ThrowOnError>,
 ) =>
@@ -4562,6 +4668,24 @@ export const resolveProcessGroupLegBase = <ThrowOnError extends boolean = false>
     responseType: 'json',
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/process-group-runs/{groupRunId}/legs/{legId}/resolve-base',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+export const setProcessGroupLegBase = <ThrowOnError extends boolean = false>(
+  options: Options<SetProcessGroupLegBaseData, ThrowOnError>,
+) =>
+  (options.client ?? client).patch<
+    SetProcessGroupLegBaseResponses,
+    SetProcessGroupLegBaseErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-group-runs/{groupRunId}/legs/{legId}',
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -5416,6 +5540,50 @@ export const attachRunWalkthroughFile = <ThrowOnError extends boolean = false>(
     responseType: 'json',
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/process-runs/{runId}/walkthrough/{itemId}/file',
+    ...options,
+    headers: {
+      'Content-Type': 'application/octet-stream',
+      ...options.headers,
+    },
+  })
+
+/**
+ * Add a file of a person’s own — a screenshot, an email render — to a run’s sign-off: filed under the run as theirs, so the sign-off and its ticket update see it. The file is the raw body.
+ */
+export const addRunSignOffFile = <ThrowOnError extends boolean = false>(
+  options: Options<AddRunSignOffFileData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    AddRunSignOffFileResponses,
+    AddRunSignOffFileErrors,
+    ThrowOnError
+  >({
+    bodySerializer: null,
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-runs/{runId}/sign-off/files',
+    ...options,
+    headers: {
+      'Content-Type': 'application/octet-stream',
+      ...options.headers,
+    },
+  })
+
+/**
+ * Add a file of a person’s own to a group’s one sign-off, on the leg they chose: filed under that leg’s run as theirs. The file is the raw body.
+ */
+export const addGroupSignOffFile = <ThrowOnError extends boolean = false>(
+  options: Options<AddGroupSignOffFileData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    AddGroupSignOffFileResponses,
+    AddGroupSignOffFileErrors,
+    ThrowOnError
+  >({
+    bodySerializer: null,
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-group-runs/{groupRunId}/sign-off/files',
     ...options,
     headers: {
       'Content-Type': 'application/octet-stream',

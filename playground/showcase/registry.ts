@@ -71,6 +71,7 @@ import { GROUP_HOME_SCENES } from '../scenes/groupHome'
 import { GROUP_SEARCH_SCENES } from '../scenes/groupSearch'
 import { PROJECT_RUNS_SCENES } from '../scenes/projectRuns'
 import { GROUP_SIGN_OFF_SCENES } from '../scenes/groupSignOff'
+import { GROUP_RUN_ADD_LEG_SCENES } from '../scenes/groupRunAddLeg'
 import { GROUP_STORY_SCENES } from '../scenes/groupStories'
 import { KNOWLEDGE_SCENES } from '../scenes/knowledge'
 import { KNOWLEDGE_EVALUATION_SCENES } from '../scenes/knowledgeEvaluation'
@@ -83,6 +84,7 @@ import { PROVIDER_CONNECTION_FORM_SCENES } from '../scenes/providerConnectionFor
 import { SIGN_OFF_OUTPUT_SETTINGS_SCENES } from '../scenes/signOffOutputSettings'
 import { PR_FIRST_DELIVERY_SCENES } from '../scenes/prFirstDelivery'
 import { GROUP_LEG_PUBLISH_SCENES } from '../scenes/groupLegPublish'
+import { GROUP_LEG_SETTINGS_SCENES } from '../scenes/groupLegSettings'
 import { TICKET_FEEDBACK_SCENES } from '../scenes/ticketFeedback'
 import { TICKET_UPDATE_SCENES } from '../scenes/ticketUpdate'
 import { NAMED_LANDING_SCENES } from '../scenes/namedLanding'
@@ -289,6 +291,7 @@ export const SCENES: readonly Scene[] = [
   ...SIGN_OFF_OUTPUT_SETTINGS_SCENES,
   ...PR_FIRST_DELIVERY_SCENES,
   ...GROUP_LEG_PUBLISH_SCENES,
+  ...GROUP_LEG_SETTINGS_SCENES,
   ...TICKET_UPDATE_SCENES,
   ...TICKET_FEEDBACK_SCENES,
   ...NAMED_LANDING_SCENES,
@@ -325,6 +328,7 @@ export const SCENES: readonly Scene[] = [
   ...TICKET_NEW_ITEMS_SCENES,
   ...AWS_SIGN_IN_SCENES,
   ...GROUP_SIGN_OFF_SCENES,
+  ...GROUP_RUN_ADD_LEG_SCENES,
   ...DESIGN_SCENES,
   ...LEAVE_GUARD_SCENES,
   ...APP_BRIDGE_ASK_SCENES,

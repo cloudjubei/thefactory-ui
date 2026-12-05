@@ -200,4 +200,7 @@ export const SIGN_OFF_OUTPUT_TEXT = {
   missingLinks: 'No link yet to the pull request of:',
   stillToFill: 'Still to fill:',
   nothing: 'No outputs for this work.',
+  tests: 'Tests',
+  rewriting: (detail: string) => `Rewriting with ${detail.toLowerCase()} tests…`,
+  rewriteFailed: 'It could not be rewritten.',
 } as const

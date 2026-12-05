@@ -15,6 +15,41 @@ export interface TicketUpdatePosted {
   ts: string
   permalink: string
   postedAt: string
+  /** What came of moving its ticket to the group's in-review status; absent when none was tried. */
+  inReview?: TicketUpdateInReviewMove
+}
+
+/** Moving a posted update's ticket to the group's in-review status. */
+export interface TicketUpdateInReviewMove {
+  ticketKey: string
+  /** When the move was last tried. */
+  at: string
+  move: {
+    moved: boolean
+    /** The status it was to move to. */
+    status: string
+    /** The status it left, when it moved. */
+    from?: string
+    /** Moved, or there already, in a line. */
+    detail?: string
+    /** Why it was not moved. */
+    error?: string
+  }
+  /** The ticket tracker refused the move: trying it again is offered. */
+  canRetry: boolean
+}
+
+/** The line under a posted update about its ticket's move to in review, with its "Try again". */
+export interface TicketUpdateInReviewView {
+  /** Where the ticket moved, why it did not, or that it is moving now. */
+  line: string
+  /** The ticket did not move. */
+  failed: boolean
+  canRetry: boolean
+  retrying: boolean
+  button: string
+  /** Why the last "Try again" failed. */
+  error?: string
 }
 
 /** A file that goes with a ticket update: its name, and what its bytes are read by. */
@@ -81,6 +116,10 @@ export interface TicketUpdateState {
   error: string | null
   /** The person's own words, once they typed any. */
   draft?: string
+  /** The ticket's move to in review is being tried again. */
+  retryingMove?: boolean
+  /** Why the last "Try again" of that move failed. */
+  moveError?: string | null
 }
 
 /** The ticket update a person writes and posts themselves, before the sign-off. */
@@ -99,6 +138,8 @@ export interface TicketUpdateDraftView {
   button: string
   postedLine?: string
   postedLink?: ProcessDeliveryLink
+  /** The ticket's move to in review once posted, when one was tried. */
+  inReview?: TicketUpdateInReviewView
   error?: string
   confirm: { title: string; body: string; confirm: string; cancel: string }
 }
@@ -125,6 +166,8 @@ export interface TicketUpdateCardView {
   button: string
   postedLine?: string
   postedLink?: ProcessDeliveryLink
+  /** The ticket's move to in review once posted, when one was tried. */
+  inReview?: TicketUpdateInReviewView
   error?: string
   confirm: { title: string; body: string; confirm: string; cancel: string }
 }

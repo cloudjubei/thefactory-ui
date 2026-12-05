@@ -2965,6 +2965,7 @@ export {
   signOffOutputOfDraft,
   signOffOutputSettingViews,
   signOffOutputsIntro,
+  signOffOutputTestDetailOf,
   signOffTemplateChoices,
 } from './utils/signOffOutputSettings'
 export {
@@ -2974,6 +2975,9 @@ export {
   SIGN_OFF_OUTPUTS_DEFAULT_LAYOUT,
   SIGN_OFF_OUTPUTS_LAYOUT_LABELS,
   SIGN_OFF_OUTPUTS_LAYOUTS,
+  SIGN_OFF_OUTPUT_TEST_DETAIL_LABELS,
+  SIGN_OFF_OUTPUT_TEST_DETAIL_SUMMARY,
+  SIGN_OFF_OUTPUT_TEST_DETAILS,
 } from './utils/signOffOutputSettingsConstants'
 export type {
   SignOffOutputFormDraft,
@@ -3683,6 +3687,8 @@ export type {
   TicketUpdateCardFile,
   TicketUpdateCardView,
   TicketUpdateDraftView,
+  TicketUpdateInReviewMove,
+  TicketUpdateInReviewView,
   TicketUpdateEdit,
   TicketUpdateTemplate,
   TicketUpdateChannel,
@@ -3848,6 +3854,23 @@ export type {
   ProcessGroupParkView,
   ProcessGroupResumeView,
 } from './utils/processGroupViewTypes'
+export {
+  processGroupLegSettable,
+  processGroupLegSettingsChange,
+  processGroupLegSettingsView,
+  processGroupWithLegBase,
+} from './utils/processGroupLegSettings'
+export { PROCESS_GROUP_LEG_SETTINGS_COPY } from './utils/processGroupLegSettingsConstants'
+export type {
+  ProcessGroupLegBaseChange,
+  ProcessGroupLegSettingsForm,
+  ProcessGroupLegSettingsView,
+  ProcessGroupLegStackOption,
+} from './utils/processGroupLegSettingsTypes'
+export {
+  useProcessGroupLegSettings,
+  type UseProcessGroupLegSettings,
+} from './hooks/useProcessGroupLegSettings'
 export {
   processProposalView,
   type ProcessProposalView,
@@ -4853,6 +4876,26 @@ export type {
   SlackSettingsLayout,
   TicketReviewOffer,
 } from './utils/colleagueReviewSourceTypes'
+// "Add a repo" on a group run's page.
+export { useGroupRunAddLeg, type UseGroupRunAddLeg } from './hooks/useGroupRunAddLeg'
+export {
+  groupRunAddLegBody,
+  groupRunAddLegButton,
+  groupRunAddLegStoryInput,
+  groupRunAddLegView,
+} from './utils/groupRunAddLeg'
+export {
+  GROUP_RUN_ADD_LEG_FROM_GROUP_STORY,
+  GROUP_RUN_ADD_LEG_NO_AFTER,
+  GROUP_RUN_ADD_LEG_TEXT,
+} from './utils/groupRunAddLegConstants'
+export type {
+  GroupRunAddLegButtonView,
+  GroupRunAddLegDraft,
+  GroupRunAddLegInput,
+  GroupRunAddLegOption,
+  GroupRunAddLegView,
+} from './utils/groupRunAddLegTypes'
 export { useGroupSignOff, type UseGroupSignOff } from './hooks/useGroupSignOff'
 export { evidenceDataUri } from './hooks/evidenceImageLoader'
 export {
@@ -4898,6 +4941,7 @@ export type {
   SignOffOutputActions,
   SignOffOutputChipView,
   SignOffOutputDocument,
+  SignOffOutputTestsView,
   SignOffOutputDraft,
   SignOffOutputDraftView,
   SignOffOutputLayout,

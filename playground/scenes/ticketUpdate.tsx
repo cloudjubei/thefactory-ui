@@ -38,6 +38,7 @@ export function TicketUpdateDemo({
       view={view}
       initialConfirming={confirming}
       onPost={() => setHeld((was) => ({ ...was, posting: true, error: null }))}
+      onRetryMove={() => setHeld((was) => ({ ...was, retryingMove: true, moveError: null }))}
     />
   )
 }
@@ -60,6 +61,7 @@ export function TicketUpdateDraftDemo({
         initialConfirming={confirming}
         onChange={(draft) => setHeld((was) => ({ ...was, draft }))}
         onPost={() => setHeld((was) => ({ ...was, posting: true, error: null }))}
+        onRetryMove={() => setHeld((was) => ({ ...was, retryingMove: true, moveError: null }))}
       />
     </MemoryRouter>
   )
@@ -120,6 +122,12 @@ const states: SceneState[] = [
     id: 'posted-phone',
     title: 'Posted, on a phone',
     render: () => phone(<TicketUpdateDemo id="posted" />),
+  },
+  {
+    id: 'move-refused-phone',
+    title: 'Posted, the ticket did not move, on a phone',
+    description: 'The refusal wraps under the post line and Try again stays beside it.',
+    render: () => phone(<TicketUpdateDemo id="move-refused" />),
   },
 ]
 

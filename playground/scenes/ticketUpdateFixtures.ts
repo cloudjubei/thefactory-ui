@@ -1,4 +1,8 @@
-import type { TicketUpdateData, TicketUpdateState } from 'thefactory-ui/headless'
+import type {
+  TicketUpdateData,
+  TicketUpdateInReviewMove,
+  TicketUpdateState,
+} from 'thefactory-ui/headless'
 
 const API_PR = 'https://github.com/example/shop-api/pull/17'
 const WEB_PR = 'https://github.com/example/shop-web/pull/42'
@@ -52,6 +56,38 @@ const EMAIL_RENDER = {
   evidenceId: 'ev-email',
   downloadPath: '/projects/shop-api/review-evidence/ev-email/content?download=true',
 }
+
+const MOVED_IN_REVIEW: TicketUpdateInReviewMove = {
+  ticketKey: 'ABC-123',
+  at: '2026-11-20T12:00:01.000Z',
+  move: {
+    moved: true,
+    status: 'In Review',
+    from: 'In Progress',
+    detail: 'Moved ABC-123 to In Review',
+  },
+  canRetry: false,
+}
+
+const MOVE_REFUSED: TicketUpdateInReviewMove = {
+  ticketKey: 'ABC-123',
+  at: '2026-11-20T12:00:01.000Z',
+  move: {
+    moved: false,
+    status: 'In Review',
+    error: 'ABC-123 was not moved to In Review: No transition to In Review from To Do',
+  },
+  canRetry: true,
+}
+
+/** A post with what came of moving its ticket to in review. */
+const postedWith = (inReview: TicketUpdateInReviewMove) => ({
+  channel: 'C0SHOP',
+  ts: '1763640000.000400',
+  permalink: 'https://example.slack.com/archives/C0SHOP/p1763640000000400',
+  postedAt: '2026-11-20T12:00:00.000Z',
+  inReview,
+})
 
 export const TICKET_UPDATE_STATES = {
   ready: held(READY),
@@ -131,6 +167,15 @@ export const TICKET_UPDATE_STATES = {
   refused: held(READY, {
     error: 'Slack did not post the update (Slack chat.postMessage: not_in_channel).',
   }),
+  'moved-in-review': held({ ...READY, posted: postedWith(MOVED_IN_REVIEW) }),
+  'move-refused': held({ ...READY, posted: postedWith(MOVE_REFUSED) }),
+  'move-retrying': held({ ...READY, posted: postedWith(MOVE_REFUSED) }, { retryingMove: true }),
+  'move-retry-refused': held(
+    { ...READY, posted: postedWith(MOVE_REFUSED) },
+    {
+      moveError: 'The group names no status for tickets in review any more, so nothing was moved.',
+    },
+  ),
 } satisfies Record<string, TicketUpdateState>
 
 export type TicketUpdateStateId = keyof typeof TICKET_UPDATE_STATES
@@ -189,6 +234,26 @@ export const TICKET_UPDATE_STATE_TEXT: Record<
     title: 'Slack refused it',
     description: 'Back to ready with Slack’s reason. Press again to retry.',
   },
+  'moved-in-review': {
+    title: 'Posted, the ticket moved to In Review',
+    description:
+      'The group names an in-review status in its Slack settings, so posting moved the ticket there; one quiet line under where it went. A group that names none moves nothing and the card says nothing.',
+  },
+  'move-refused': {
+    title: 'Posted, the ticket did not move',
+    description:
+      'The post went but Jira refused the move: its words in the status colour, and Try again beside them. The post itself is never sent again.',
+  },
+  'move-retrying': {
+    title: 'Trying the move again',
+    description:
+      'Shown at once on Try again: the line says it is moving, and a second press does nothing.',
+  },
+  'move-retry-refused': {
+    title: 'The retry was refused',
+    description:
+      'Back to the refused move with why the retry did not go, ready to try again once the group’s settings are fixed.',
+  },
 }
 
 const DRAFT = `:rocket: *ABC-123 Add dark mode* is ready for review
@@ -230,6 +295,11 @@ export const TICKET_UPDATE_DRAFT_STATES = {
       postedAt: '2026-12-04T10:00:00.000Z',
     },
   }),
+  'posted-move-refused': held({
+    ...READY,
+    text: POST,
+    posted: postedWith(MOVE_REFUSED),
+  }),
 } satisfies Record<string, TicketUpdateState>
 
 export type TicketUpdateDraftStateId = keyof typeof TICKET_UPDATE_DRAFT_STATES
@@ -257,5 +327,10 @@ export const TICKET_UPDATE_DRAFT_STATE_TEXT: Record<
   posted: {
     title: 'Posted early',
     description: 'Where it went; the sign-off later shows it posted and posts nothing again.',
+  },
+  'posted-move-refused': {
+    title: 'Posted early, the ticket did not move',
+    description:
+      'Posting early moves the ticket for review too: the same line and Try again as on the sign-off.',
   },
 }

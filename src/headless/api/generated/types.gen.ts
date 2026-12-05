@@ -3405,6 +3405,7 @@ export type ToolName =
   | 'uiTestServeApp'
   | 'uiTestStopApp'
   | 'uiTestListApps'
+  | 'uiTestFakeBackendState'
   | 'uiTestGetConsole'
   | 'uiTestGetNetwork'
   | 'uiTestMeasure'
@@ -4680,10 +4681,13 @@ export type McpServerConnection = {
   onlyReads?: boolean
 }
 
+export type SignOffOutputTestDetail = 'plain' | 'detailed'
+
 export type SignOffOutputDefinition = {
   label: string
   templateNoteId: string
   perRepo: boolean
+  testDetail?: 'plain' | 'detailed'
 }
 
 export type CapabilitySettings = {
@@ -9232,6 +9236,7 @@ export type ColleagueReviewSourceState = {
   runChecksUnasked?: boolean
   defaultMode?: 'inline' | 'process'
   mergedTicketStatus?: string
+  inReviewTicketStatus?: string
   notRequiredChecks?: {
     [key: string]: Array<string>
   }
@@ -9250,6 +9255,7 @@ export type ColleagueReviewSourceSettings = {
   runChecksUnasked?: boolean
   defaultMode?: 'inline' | 'process'
   mergedTicketStatus?: string
+  inReviewTicketStatus?: string
   notRequiredChecks?: {
     [key: string]: Array<string>
   }
@@ -9262,6 +9268,7 @@ export type SetColleagueReviewSettingsInput = {
   runChecksUnasked?: boolean
   defaultMode?: 'inline' | 'process'
   mergedTicketStatus?: string | unknown
+  inReviewTicketStatus?: string | unknown
   checkRequirements?: Array<ColleagueReviewCheckRequirement>
 }
 
@@ -9374,6 +9381,7 @@ export type ColleagueReviewSourceRead = {
   runChecksUnasked?: boolean
   defaultMode?: 'inline' | 'process'
   mergedTicketStatus?: string
+  inReviewTicketStatus?: string
   notRequiredChecks?: {
     [key: string]: Array<string>
   }
@@ -17239,18 +17247,29 @@ export type BuildAndroidAppOptions = {
   overlayRefs?: Array<string>
 }
 
-export type UiServeFakeBackend = {
-  serve: string
-  portEnv?: string
+export type UiServeFakeBackendEnv = {
   urlEnv: string
   tokenEnv: string
+  appEnv?: {
+    [key: string]: string
+  }
+}
+
+export type UiServeScriptFakeBackend = {
+  urlEnv: string
+  tokenEnv: string
+  appEnv?: {
+    [key: string]: string
+  }
+  serve: string
+  portEnv?: string
 }
 
 export type MobileFakeBackend = {
-  serve: string
-  portEnv?: string
   urlEnv: string
   tokenEnv: string
+  serve: string
+  portEnv?: string
   captureEnv: string
 }
 
@@ -17424,10 +17443,10 @@ export type MobileCheckout = {
     expo: boolean
   }
   fakeBackend?: {
-    serve: string
-    portEnv?: string
     urlEnv: string
     tokenEnv: string
+    serve: string
+    portEnv?: string
     captureEnv: string
   }
 }
@@ -20431,6 +20450,7 @@ export type ProcessLedgerEntry = {
     by: 'developer' | 'developer-verifier' | 'fixer' | 'verifier'
   }
   checks?: Array<VerificationCheckResult>
+  noProjectChecks?: true
   regenerated?: {
     files: Array<string>
     sha: string
@@ -20598,6 +20618,7 @@ export type ProcessLedgerEntry = {
   agentNotStarted?: string
   failureReason?: string
   notReady?: Array<StoryReadinessProblem>
+  carryToSignOff?: string
   readinessOnly?: true
   recoveries?: Array<ProcessStepRecovery>
   featureDone?: true
@@ -24617,6 +24638,7 @@ export type ProjectGeneratorInputSource = {
   ref: string
   baseRef?: string
   label?: string
+  from?: 'leg' | 'base'
 }
 
 export type ProjectGeneratorSupplyingBranch = {
@@ -25194,6 +25216,11 @@ export type FakeDataSources = {
   }
 }
 
+export type LiveProofScreensInput = {
+  proofData?: 'fake-data' | 'live'
+  mockBackend?: boolean
+}
+
 export type ProofPlanSource = 'feature' | 'story' | 'suggested'
 
 export type ResolvedProofPlan = {
@@ -25240,6 +25267,7 @@ export type ProofPlanChecksFact = {
     note?: string
   }
   notCaused?: Array<ProjectCheckNotCausedReport>
+  noProjectChecks?: true
 }
 
 export type ProofPlanReviewFact = {
@@ -25314,6 +25342,7 @@ export type ProofPlanFacts = {
       note?: string
     }
     notCaused?: Array<ProjectCheckNotCausedReport>
+    noProjectChecks?: true
   }
   review?: {
     outcome: 'passed' | 'failed' | 'unchecked' | 'waiting' | 'skipped' | 'errored'
@@ -25379,6 +25408,7 @@ export type ProofPlanCapacity = {
   testRunners?: Array<ProjectTestRunner>
   liveCheckEnv?: boolean
   liveCheckUnavailable?: string
+  backendProvenBy?: string
 }
 
 export type UiImpactJudgement = UiImpactStance & {
@@ -28591,6 +28621,7 @@ export type ReviewEvidenceBuild = {
   fakeDataDirs?: Array<string>
   tree?: string
   fakeBackend?: string
+  fakeBackendState?: string
   fakeData?: string
 }
 
@@ -28610,6 +28641,7 @@ export type ReviewEvidenceCaptureDescription = {
     fakeDataDirs?: Array<string>
     tree?: string
     fakeBackend?: string
+    fakeBackendState?: string
     fakeData?: string
   }
   screen?: {
@@ -28809,6 +28841,65 @@ export type LoomWalkthroughAttachment = {
   url?: string
 }
 
+export type LoomWalkthroughFileKind = 'video' | 'image' | 'file'
+
+export type LoomWalkthroughResult =
+  | {
+      kind: 'link'
+      url: string
+      evidenceId: string
+    }
+  | {
+      kind: LoomWalkthroughFileKind
+      name: string
+      evidenceId: string
+    }
+
+export type LoomWalkthroughItem = {
+  title: string
+  open: string
+  steps: Array<string>
+  mustShow: Array<string>
+  id: string
+  projectId: string
+  evidenceId: string
+  result?:
+    | {
+        kind: 'link'
+        url: string
+        evidenceId: string
+      }
+    | {
+        kind: LoomWalkthroughFileKind
+        name: string
+        evidenceId: string
+      }
+}
+
+export type TicketRecordingLeg = {
+  projectId: string
+  items: Array<LoomWalkthroughItem>
+}
+
+export type TicketRecordingExtra = {
+  id: string
+  url: string
+  label?: string
+}
+
+export type TicketRecordingVideo = {
+  id: string
+  name: string
+  evidenceId: string
+}
+
+export type TicketRecording = {
+  script: Array<TicketRecordingLeg>
+  primary?: string
+  extras: Array<TicketRecordingExtra>
+  videos: Array<TicketRecordingVideo>
+}
+
 export type ReviewEvidenceCheckRun = {
   check: ProjectCheckKind
   status: 'passed' | 'failed' | 'error' | 'skipped' | 'not-detected' | 'refused' | 'running'
@@ -28923,6 +29014,13 @@ export type ReviewEvidenceRef = {
     itemId: string
     url?: string
   }
+  filedBy?: 'person'
+  ticketRecording?: {
+    script: Array<TicketRecordingLeg>
+    primary?: string
+    extras: Array<TicketRecordingExtra>
+    videos: Array<TicketRecordingVideo>
+  }
   build?: {
     platform?: 'android' | 'ios' | 'web'
     sha: string
@@ -28936,6 +29034,7 @@ export type ReviewEvidenceRef = {
     fakeDataDirs?: Array<string>
     tree?: string
     fakeBackend?: string
+    fakeBackendState?: string
     fakeData?: string
   }
   screen?: {
@@ -29045,6 +29144,13 @@ export type ReviewEvidenceHostFields = {
     view?: string
     screenshotFile?: string
     at?: number
+  }
+  filedBy?: 'person'
+  ticketRecording?: {
+    script: Array<TicketRecordingLeg>
+    primary?: string
+    extras: Array<TicketRecordingExtra>
+    videos: Array<TicketRecordingVideo>
   }
 }
 
@@ -29256,6 +29362,13 @@ export type CitedReviewEvidence = {
     itemId: string
     url?: string
   }
+  filedBy?: 'person'
+  ticketRecording?: {
+    script: Array<TicketRecordingLeg>
+    primary?: string
+    extras: Array<TicketRecordingExtra>
+    videos: Array<TicketRecordingVideo>
+  }
   build?: {
     platform?: 'android' | 'ios' | 'web'
     sha: string
@@ -29269,6 +29382,7 @@ export type CitedReviewEvidence = {
     fakeDataDirs?: Array<string>
     tree?: string
     fakeBackend?: string
+    fakeBackendState?: string
     fakeData?: string
   }
   screen?: {
@@ -29896,6 +30010,7 @@ export type CaptureToolSet = {
     | 'uiTestServeApp'
     | 'uiTestStopApp'
     | 'uiTestListApps'
+    | 'uiTestFakeBackendState'
     | 'uiTestGetConsole'
     | 'uiTestGetNetwork'
     | 'uiTestMeasure'
@@ -30483,6 +30598,7 @@ export type CaptureToolSet = {
     | 'uiTestServeApp'
     | 'uiTestStopApp'
     | 'uiTestListApps'
+    | 'uiTestFakeBackendState'
     | 'uiTestGetConsole'
     | 'uiTestGetNetwork'
     | 'uiTestMeasure'
@@ -31077,6 +31193,7 @@ export type CaptureToolSet = {
     | 'uiTestServeApp'
     | 'uiTestStopApp'
     | 'uiTestListApps'
+    | 'uiTestFakeBackendState'
     | 'uiTestGetConsole'
     | 'uiTestGetNetwork'
     | 'uiTestMeasure'
@@ -31664,6 +31781,7 @@ export type CaptureToolSet = {
     | 'uiTestServeApp'
     | 'uiTestStopApp'
     | 'uiTestListApps'
+    | 'uiTestFakeBackendState'
     | 'uiTestGetConsole'
     | 'uiTestGetNetwork'
     | 'uiTestMeasure'
@@ -32252,6 +32370,595 @@ export type CaptureToolSet = {
     | 'uiTestServeApp'
     | 'uiTestStopApp'
     | 'uiTestListApps'
+    | 'uiTestFakeBackendState'
+    | 'uiTestGetConsole'
+    | 'uiTestGetNetwork'
+    | 'uiTestMeasure'
+    | 'uiTestFillForm'
+    | 'uiTestDrag'
+    | 'uiTestClickAt'
+    | 'uiTestHoverAt'
+    | 'uiTestWheelAt'
+    | 'uiTestHover'
+    | 'uiTestSelectOption'
+    | 'uiTestScroll'
+    | 'uiTestEvaluate'
+    | 'uiTestEvaluateMain'
+    | 'webSearch'
+    | 'webReadURLs'
+    | 'webCheckProviderHealth'
+    | 'webReadURLsFull'
+    | 'webReadPages'
+    | 'webReadRevalidationReport'
+    | 'webReadCacheReport'
+    | 'webInteract'
+    | 'listProcesses'
+    | 'getProcess'
+    | 'saveProcess'
+    | 'deleteProcess'
+    | 'validateProcess'
+    | 'getProcessRun'
+    | 'listProcessRuns'
+    | 'getProcessRunStatistics'
+    | 'listProcessRunSummaries'
+    | 'getProcessGroupRun'
+    | 'listProcessGroupRuns'
+    | 'deleteProcessRun'
+    | 'getRunDiagnostics'
+  fakeState?:
+    | 'getToolNamesForAgent'
+    | 'callTool'
+    | 'previewTool'
+    | 'spawnAgent'
+    | 'spawnPanel'
+    | 'spawnTriagePanel'
+    | 'spawnApproachPanel'
+    | 'spawnAnswerPanel'
+    | 'sendChatCompletion'
+    | 'sendChatCompletionWithTools'
+    | 'startChatCompletionWithToolsCli'
+    | 'restartChatCompletionWithToolsCli'
+    | 'resumeChatCompletionWithToolsCli'
+    | 'carryOutChatApprovalsCli'
+    | 'retryChatCompletionWithTools'
+    | 'resumeChatCompletionWithTools'
+    | 'startAgentRun'
+    | 'listAgentTypes'
+    | 'getAgentType'
+    | 'saveAgentType'
+    | 'deleteAgentType'
+    | 'validateAgentType'
+    | 'getAgentTypeSlotDefaults'
+    | 'getOwnAgentTypeSlotDefaults'
+    | 'saveAgentTypeSlotDefaults'
+    | 'getAgentTypeLaunchOffer'
+    | 'listGroupAgentTypes'
+    | 'saveGroupAgentType'
+    | 'deleteGroupAgentType'
+    | 'getGroupAgentTypeSlotDefaults'
+    | 'saveGroupAgentTypeSlotDefaults'
+    | 'getHostCapabilities'
+    | 'getVerificationOptions'
+    | 'getChatsDir'
+    | 'listChats'
+    | 'listChatSummaries'
+    | 'getChatSummary'
+    | 'listChatsByType'
+    | 'updateChatMetadata'
+    | 'rateChat'
+    | 'getChat'
+    | 'peekChat'
+    | 'createChat'
+    | 'createTopicChat'
+    | 'saveChat'
+    | 'updateChat'
+    | 'attachChatCliRunner'
+    | 'detachChatCliRunner'
+    | 'addChatMessages'
+    | 'deleteLastChatMessage'
+    | 'clearChat'
+    | 'archiveChat'
+    | 'hideChatFromList'
+    | 'showChatInList'
+    | 'returnChatToList'
+    | 'raiseChatOpenChanges'
+    | 'updateDynamicContext'
+    | 'deleteChat'
+    | 'getChatSettings'
+    | 'resetChatSettings'
+    | 'updateCompletionSettings'
+    | 'getSettingsPrompt'
+    | 'updateSettingsPrompt'
+    | 'resetSettingsPrompt'
+    | 'hydrate'
+    | 'startCliAgentRun'
+    | 'getCliAgentRun'
+    | 'deleteCliAgentRun'
+    | 'linkReviewRun'
+    | 'replaceReviewTestSeam'
+    | 'appendReviewTestSeam'
+    | 'recycleCliAgentSessions'
+    | 'refreshCliAgentRunIndex'
+    | 'listCliAgentRuns'
+    | 'listCliAgentRunSummaries'
+    | 'listCliAgentRunsPage'
+    | 'listCliAgentRunSummariesPage'
+    | 'getCliAgentRunSubscriptionStatus'
+    | 'listCliAgentSubscriptionWindows'
+    | 'listAvailableModels'
+    | 'listAvailableEfforts'
+    | 'listLiveModels'
+    | 'checkCliAuthStatus'
+    | 'startCliReauth'
+    | 'abortCliAgentRun'
+    | 'stageCliAgentRunFiles'
+    | 'listPendingCliAgentActions'
+    | 'listCliAgentRunActions'
+    | 'listDecidedCliAgentActions'
+    | 'markCliAgentActionsCarried'
+    | 'keepCliAgentActionHostFacts'
+    | 'readCliAgentActionHostFacts'
+    | 'carryOutCliAgentApprovals'
+    | 'countPendingCliAgentActionsByChat'
+    | 'requestCliAgentAction'
+    | 'requestPendingCliAgentAction'
+    | 'decideCliAgentAction'
+    | 'listCliAgentActionRules'
+    | 'trustCliSite'
+    | 'removeCliAgentActionRule'
+    | 'cancelCliAgentAction'
+    | 'withdrawCliAgentAction'
+    | 'subscribeCliAgentActions'
+    | 'subscribeBackgroundJobResults'
+    | 'getResidentSessionFreshness'
+    | 'getCliAgentAction'
+    | 'claimCliAgentActionExecution'
+    | 'recordCliAgentActionExecution'
+    | 'releaseCliAgentActionExecution'
+    | 'applyCliAgentArtifact'
+    | 'previewCliAgentArtifact'
+    | 'supersedeEarlierChatChanges'
+    | 'discardCliAgentArtifact'
+    | 'landCliRunOnBranch'
+    | 'landApiAgentRun'
+    | 'prepareIsolatedChatWorkspace'
+    | 'finalizeIsolatedChatTurn'
+    | 'snapshotIsolatedChatWorkspace'
+    | 'readChatOpenChanges'
+    | 'rebuildChatReviewOnCheckout'
+    | 'verifyCliRunReview'
+    | 'setCliRunVerdict'
+    | 'recordCliRunDiffReview'
+    | 'setCliRunFileViewed'
+    | 'rejectCliRunReview'
+    | 'readCliRunApprovalPlan'
+    | 'approveCliRunReview'
+    | 'planCliRunVerification'
+    | 'startCliAuthLogin'
+    | 'cliLoginSignInSource'
+    | 'getProjectChat'
+    | 'getProjectMetadata'
+    | 'listProjectsMetadata'
+    | 'requestNetworkUnlock'
+    | 'requestInstallPackage'
+    | 'requestExternalFetch'
+    | 'requestWorkspaceLimitRaise'
+    | 'askUser'
+    | 'reportBlocked'
+    | 'scanDependencies'
+    | 'getCode'
+    | 'getCodeIntelCatalogue'
+    | 'astGetOutline'
+    | 'astEditNode'
+    | 'astRenameSymbol'
+    | 'detectCodeProjectEnvironment'
+    | 'readColleagueReview'
+    | 'recordColleagueReviewRound'
+    | 'compileCheck'
+    | 'sendCompletionWithTools'
+    | 'resumeCompletionTools'
+    | 'sendCompletion'
+    | 'listConnectionItems'
+    | 'getConnectionItem'
+    | 'listConnectionStatuses'
+    | 'commentConnectionItem'
+    | 'transitionConnectionItem'
+    | 'searchJiraIssues'
+    | 'getJiraIssue'
+    | 'countJiraIssues'
+    | 'getJiraMyself'
+    | 'getJiraIssueChangelog'
+    | 'listJiraTransitions'
+    | 'listJiraProjects'
+    | 'getJiraCreateFields'
+    | 'getJiraEditFields'
+    | 'searchJiraUsers'
+    | 'listJiraLinkTypes'
+    | 'listJiraBoards'
+    | 'listJiraSprints'
+    | 'listJiraWorklogs'
+    | 'listJiraWatchers'
+    | 'downloadJiraAttachment'
+    | 'createJiraIssue'
+    | 'updateJiraIssue'
+    | 'transitionJiraIssue'
+    | 'assignJiraIssue'
+    | 'addJiraComment'
+    | 'updateJiraComment'
+    | 'deleteJiraComment'
+    | 'linkJiraIssues'
+    | 'deleteJiraIssueLink'
+    | 'deleteJiraIssue'
+    | 'moveJiraIssuesToSprint'
+    | 'moveJiraIssuesToBacklog'
+    | 'addJiraWorklog'
+    | 'updateJiraWorklog'
+    | 'deleteJiraWorklog'
+    | 'addJiraWatcher'
+    | 'removeJiraWatcher'
+    | 'addJiraAttachment'
+    | 'deleteJiraAttachment'
+    | 'readSlackThreadMessages'
+    | 'readSlackMessageFile'
+    | 'postSlackThreadReply'
+    | 'listLLMConfigs'
+    | 'getLLMConfig'
+    | 'addLLMConfig'
+    | 'updateLLMConfig'
+    | 'removeLLMConfig'
+    | 'getActiveLLMConfig'
+    | 'setActiveLLMConfig'
+    | 'getRecentLLMConfigs'
+    | 'bumpRecentLLMConfig'
+    | 'listGitCredentials'
+    | 'getGitCredential'
+    | 'addGitCredential'
+    | 'updateGitCredential'
+    | 'removeGitCredential'
+    | 'listProviderConnections'
+    | 'getProviderConnection'
+    | 'addProviderConnection'
+    | 'updateProviderConnection'
+    | 'removeProviderConnection'
+    | 'listCliAuthCaches'
+    | 'getCliAuthCache'
+    | 'addCliAuthCache'
+    | 'updateCliAuthCache'
+    | 'recordCliAuthEvent'
+    | 'listCliAuthEvents'
+    | 'removeCliAuthCache'
+    | 'getActiveCliState'
+    | 'setActiveCli'
+    | 'setCliEnabled'
+    | 'setCliDefaultModel'
+    | 'setCliEffort'
+    | 'setCliModelEffort'
+    | 'getActiveRunnerKind'
+    | 'setActiveRunnerKind'
+    | 'listWebSearchKeys'
+    | 'getWebSearchKey'
+    | 'setWebSearchKey'
+    | 'removeWebSearchKey'
+    | 'getWebSearchApiKeys'
+    | 'planResearch'
+    | 'discoverSources'
+    | 'gather'
+    | 'extract'
+    | 'verifyClaim'
+    | 'createDecision'
+    | 'getDecision'
+    | 'listDecisions'
+    | 'setDecisionOptions'
+    | 'selectDecisionOption'
+    | 'addDecisionQuestion'
+    | 'answerDecisionQuestion'
+    | 'signOffDecision'
+    | 'proposeDecisionOptions'
+    | 'listContents'
+    | 'readFile'
+    | 'readFileRange'
+    | 'grepFile'
+    | 'readFileRanges'
+    | 'grepFiles'
+    | 'readPaths'
+    | 'getAllFileStats'
+    | 'writeFile'
+    | 'writeStrictPatch'
+    | 'writeFuzzyPatch'
+    | 'writeExactReplaces'
+    | 'writeStructuredDiffToFile'
+    | 'renamePaths'
+    | 'deletePaths'
+    | 'searchFilesAndRead'
+    | 'searchFiles'
+    | 'searchFilePaths'
+    | 'searchFilesByKeywords'
+    | 'searchFilesByExact'
+    | 'uploadFile'
+    | 'viewImage'
+    | 'viewVideo'
+    | 'getAbsolutePath'
+    | 'gitStatus'
+    | 'listRemotes'
+    | 'gitFetch'
+    | 'gitPull'
+    | 'gitPush'
+    | 'gitStageFiles'
+    | 'gitStageAll'
+    | 'gitUnstageFiles'
+    | 'gitUnstageAll'
+    | 'gitResetFiles'
+    | 'gitResetAll'
+    | 'gitDiscardUnstagedFiles'
+    | 'gitDiscardStagedFiles'
+    | 'gitPushAll'
+    | 'gitCreateBranch'
+    | 'gitCheckoutBranch'
+    | 'gitDeleteBranch'
+    | 'gitDeleteRemoteBranch'
+    | 'gitRenameBranch'
+    | 'setUpstream'
+    | 'gitListBranches'
+    | 'listUnifiedBranches'
+    | 'getCurrentBranch'
+    | 'getFileContent'
+    | 'getTextRecovery'
+    | 'applyTextRecovery'
+    | 'gitCommit'
+    | 'mergeBranch'
+    | 'abortMerge'
+    | 'gitDiff'
+    | 'gitApplyPatch'
+    | 'gitLog'
+    | 'getBranchDiffSummary'
+    | 'resolveChangesToStories'
+    | 'buildBranchReport'
+    | 'buildWorkspaceReport'
+    | 'acceptFiles'
+    | 'rejectFiles'
+    | 'commitSelection'
+    | 'gitCreateMergePlan'
+    | 'gitApplyMerge'
+    | 'buildMergeReport'
+    | 'getLocalStatus'
+    | 'selectCommits'
+    | 'planCherryPick'
+    | 'applyCherryPick'
+    | 'fetchRefs'
+    | 'gitListStashes'
+    | 'gitAddStash'
+    | 'gitRemoveStash'
+    | 'gitApplyStash'
+    | 'listGroupNoteEntries'
+    | 'listGroupNoteSummaries'
+    | 'getGroupNote'
+    | 'addGroupNote'
+    | 'updateGroupNote'
+    | 'removeGroupNote'
+    | 'listGroupStories'
+    | 'getGroupStory'
+    | 'readGroupStoryPresence'
+    | 'createGroupStory'
+    | 'updateGroupStory'
+    | 'deleteGroupStory'
+    | 'ingestProject'
+    | 'ingestAll'
+    | 'startIngestProject'
+    | 'startIngestAll'
+    | 'listDataSources'
+    | 'getDataSource'
+    | 'createDataSource'
+    | 'updateDataSource'
+    | 'deleteDataSource'
+    | 'subscribeDataSource'
+    | 'unsubscribeDataSource'
+    | 'listDataSubscriptions'
+    | 'listProjectDataSources'
+    | 'syncProjectDataSources'
+    | 'refreshDataSource'
+    | 'readSubscribedRecords'
+    | 'listSourceRecords'
+    | 'appendCost'
+    | 'priceSpend'
+    | 'getCost'
+    | 'getCostSince'
+    | 'recomputeDailySummaries'
+    | 'sweepPendingFolds'
+    | 'getDailySummaries'
+    | 'listPrices'
+    | 'upsertPrices'
+    | 'getPrice'
+    | 'calculateCost'
+    | 'refreshPrices'
+    | 'loadPricingConfig'
+    | 'savePricingConfig'
+    | 'mobileTestDoctor'
+    | 'mobileTestListDevices'
+    | 'mobileTestBootDevice'
+    | 'mobileTestShutdownDevice'
+    | 'mobileTestCreateAvd'
+    | 'mobileTestBuildApp'
+    | 'mobileTestOpenSession'
+    | 'mobileTestCloseSession'
+    | 'mobileTestListSessions'
+    | 'mobileTestSnapshot'
+    | 'mobileTestTap'
+    | 'mobileTestTapSelector'
+    | 'mobileTestTapPoint'
+    | 'mobileTestType'
+    | 'mobileTestPaste'
+    | 'mobileTestTypeSecret'
+    | 'mobileTestPressKey'
+    | 'mobileTestSwipe'
+    | 'mobileTestScreenshot'
+    | 'mobileTestReplayCaptureRoute'
+    | 'mobileTestRecordScreen'
+    | 'mobileTestLogcat'
+    | 'mobileTestAdb'
+    | 'mobileTestIdb'
+    | 'listProcessCleanup'
+    | 'registerCleanupItem'
+    | 'setProcessCleanupItem'
+    | 'setProcessCleanupOff'
+    | 'getProjectDir'
+    | 'listProjects'
+    | 'getProject'
+    | 'createProject'
+    | 'updateProject'
+    | 'setProjectActive'
+    | 'updateProjectCodeInfo'
+    | 'deleteProject'
+    | 'getProjectDataPaths'
+    | 'getProjectStoriesRoot'
+    | 'getProjectDataLocation'
+    | 'setProjectDataLocation'
+    | 'guessCodeProjectInfo'
+    | 'listProjectChecks'
+    | 'runProjectCheck'
+    | 'reportProjectCheckNotCaused'
+    | 'reportPreExistingBreak'
+    | 'reportAcceptanceAlreadyMet'
+    | 'reportUiImpact'
+    | 'declineReviewFollowUp'
+    | 'regenerateProjectSources'
+    | 'listProjectNoteEntries'
+    | 'listProjectNoteSummaries'
+    | 'getProjectNote'
+    | 'addProjectNote'
+    | 'updateProjectNote'
+    | 'removeProjectNote'
+    | 'listProjectScripts'
+    | 'runProjectScript'
+    | 'getProjectsGroups'
+    | 'getProjectsGroup'
+    | 'createProjectsGroup'
+    | 'updateProjectsGroup'
+    | 'deleteProjectsGroup'
+    | 'getProjectIdFromIndex'
+    | 'reorderProject'
+    | 'reorderGroup'
+    | 'discoverSuppliers'
+    | 'buildProductCatalog'
+    | 'buildProductCatalogToTarget'
+    | 'findMoreOffers'
+    | 'findMoreReviews'
+    | 'findMoreProducts'
+    | 'enrichProduct'
+    | 'checkProduct'
+    | 'searchProductCandidates'
+    | 'rankProductCandidates'
+    | 'recommendProducts'
+    | 'resolveProductGoal'
+    | 'listProductCategories'
+    | 'putProductCategories'
+    | 'reverifyProductCriterion'
+    | 'discoverProductBrands'
+    | 'listProductBrands'
+    | 'stockFromLibrary'
+    | 'registerProductCriterion'
+    | 'listProductCriteria'
+    | 'removeProductCriterion'
+    | 'clearCatalog'
+    | 'listProductBacklinks'
+    | 'listProductLeads'
+    | 'listMakerRecords'
+    | 'listProductMarketOffers'
+    | 'compareProductPrices'
+    | 'deleteProduct'
+    | 'getProductRecord'
+    | 'createProductRecord'
+    | 'updateProductRecord'
+    | 'addProductLink'
+    | 'removeProductLink'
+    | 'putProductChild'
+    | 'listProductChildren'
+    | 'removeProductChild'
+    | 'searchProductChildren'
+    | 'registerCriterionKnowledge'
+    | 'getCriterionKnowledge'
+    | 'removeCriterionKnowledge'
+    | 'listProductSources'
+    | 'curateProductSource'
+    | 'setProductNote'
+    | 'researchMaterial'
+    | 'seedMaterials'
+    | 'seedBrands'
+    | 'seedSources'
+    | 'listMaterials'
+    | 'getMaterial'
+    | 'setMaterialVerdict'
+    | 'listMaterialProposals'
+    | 'dismissMaterialProposal'
+    | 'listRulingProposals'
+    | 'dismissRulingProposal'
+    | 'getCatalogHealth'
+    | 'getEscalationReport'
+    | 'verifyProductImagery'
+    | 'classifyProductImagery'
+    | 'researchWeb'
+    | 'recordReviewEvidence'
+    | 'flagRunThroughIssue'
+    | 'listReviewEvidence'
+    | 'getReviewEvidence'
+    | 'readReviewEvidence'
+    | 'deleteReviewEvidence'
+    | 'runSandbox'
+    | 'startSandboxProxy'
+    | 'killSandbox'
+    | 'pauseSandbox'
+    | 'unpauseSandbox'
+    | 'handBackScript'
+    | 'getStoriesOrder'
+    | 'getStoryIdFromIndex'
+    | 'reorderStory'
+    | 'getStory'
+    | 'readStoryPresence'
+    | 'addStory'
+    | 'updateStory'
+    | 'blockStory'
+    | 'getFeature'
+    | 'getFeatureFromIndex'
+    | 'addFeature'
+    | 'updateFeature'
+    | 'reorderFeature'
+    | 'blockFeature'
+    | 'answerFeatureQuestion'
+    | 'completeAssignment'
+    | 'listStoryNotes'
+    | 'listStories'
+    | 'deleteStory'
+    | 'deleteFeature'
+    | 'setFeatureStatus'
+    | 'removeBlocker'
+    | 'addStoryNote'
+    | 'updateStoryNote'
+    | 'removeStoryNote'
+    | 'askPlanQuestion'
+    | 'dropPlanFeature'
+    | 'listTests'
+    | 'runTests'
+    | 'runAllTests'
+    | 'runTestsCoverage'
+    | 'runAllTestsCoverage'
+    | 'getLastTestsRun'
+    | 'getLastTestsCustom'
+    | 'getLastTestsCoverage'
+    | 'uiTestOpenWebSession'
+    | 'uiTestOpenElectronSession'
+    | 'uiTestCloseSession'
+    | 'uiTestListSessions'
+    | 'uiTestNavigate'
+    | 'uiTestSnapshot'
+    | 'uiTestClick'
+    | 'uiTestType'
+    | 'uiTestPressKey'
+    | 'uiTestTypeSecret'
+    | 'uiTestWaitFor'
+    | 'uiTestScreenshot'
+    | 'uiTestServeApp'
+    | 'uiTestStopApp'
+    | 'uiTestListApps'
+    | 'uiTestFakeBackendState'
     | 'uiTestGetConsole'
     | 'uiTestGetNetwork'
     | 'uiTestMeasure'
@@ -32974,41 +33681,6 @@ export type SignInTimings = {
   maxMs: number
 }
 
-export type LoomWalkthroughFileKind = 'video' | 'image' | 'file'
-
-export type LoomWalkthroughResult =
-  | {
-      kind: 'link'
-      url: string
-      evidenceId: string
-    }
-  | {
-      kind: LoomWalkthroughFileKind
-      name: string
-      evidenceId: string
-    }
-
-export type LoomWalkthroughItem = {
-  title: string
-  open: string
-  steps: Array<string>
-  mustShow: Array<string>
-  id: string
-  projectId: string
-  evidenceId: string
-  result?:
-    | {
-        kind: 'link'
-        url: string
-        evidenceId: string
-      }
-    | {
-        kind: LoomWalkthroughFileKind
-        name: string
-        evidenceId: string
-      }
-}
-
 export type LoomWalkthroughResultInput = {
   itemId: string
   url?: string
@@ -33050,6 +33722,11 @@ export type ScriptFeature = {
   }
 }
 
+export type SignOffFileInput = {
+  sourcePath: string
+  name: string
+}
+
 export type ResolvedSignOffOutput = {
   definition: SignOffOutputDefinition
   source: 'project' | 'group'
@@ -33067,6 +33744,7 @@ export type SignOffOutputWrite = {
   current?: string
   groupLegs?: Array<SignOffOutputGroupLeg>
   problems?: Array<string>
+  testDetail?: 'plain' | 'detailed'
 }
 
 export type SignOffOutputRepo = {
@@ -33074,6 +33752,7 @@ export type SignOffOutputRepo = {
   outputs: Array<{
     label: string
     perRepo: boolean
+    testDetail?: 'plain' | 'detailed'
   }>
 }
 
@@ -33085,6 +33764,7 @@ export type SignOffOutputSection = {
 export type SignOffOutputView = {
   label: string
   perRepo: boolean
+  testDetail?: 'plain' | 'detailed'
   sections: Array<SignOffOutputSection>
   missingPullRequests?: Array<string>
 }
@@ -33095,6 +33775,21 @@ export type SignOffOutputValues = {
     [key: string]: string
   }
   loom?: string
+}
+
+export type TicketRecordingExtraInput = {
+  url: string
+  label?: string
+}
+
+export type TicketRecordingExtraPatch = {
+  url?: string
+  label?: string
+}
+
+export type TicketRecordingVideoInput = {
+  sourcePath: string
+  name?: string
 }
 
 export type LargeFile = {
@@ -34890,6 +35585,14 @@ export type ReorderPayload = {
   toIndex: number
 }
 
+export type UiFakeRouteResponse = {
+  status: number
+  headers: {
+    [key: string]: string
+  }
+  body: string
+}
+
 export type UiTarget = 'web' | 'electron'
 
 export type UiConnection = 'host' | 'sandbox' | 'cdp-remote'
@@ -34964,6 +35667,54 @@ export type ScreenshotUiOptions = {
 
 export type UiWebFramework = 'next' | 'vite'
 
+export type UiFakeRoute = {
+  method?: string
+  path: string
+  status?: number
+  json?: unknown
+  body?: string
+  headers?: {
+    [key: string]: string
+  }
+}
+
+export type UiFakeRouteState = {
+  routes: Array<UiFakeRoute>
+}
+
+export type UiFakeRoutes = {
+  routes: Array<UiFakeRoute>
+  states?: {
+    [key: string]: UiFakeRouteState
+  }
+  defaultState?: string
+}
+
+export type UiServeRoutesFakeBackend = {
+  urlEnv: string
+  tokenEnv: string
+  appEnv?: {
+    [key: string]: string
+  }
+  routes: string | UiFakeRoutes
+}
+
+export type UiServeFakeBackend = UiServeScriptFakeBackend | UiServeRoutesFakeBackend
+
+export type UiFakeUnmatchedRequest = {
+  method: string
+  path: string
+  count: number
+  state?: string
+}
+
+export type UiFakeBackendStateResult = {
+  appId: string
+  state?: string
+  states: Array<string>
+  unmatched: Array<UiFakeUnmatchedRequest>
+}
+
 export type UiServeRecipe = {
   projectApp?: string
   package?: string
@@ -35011,10 +35762,19 @@ export type UiSceneOverlayRequestInput = {
   playgroundDir?: string
 }
 
-export type UiServedFakeBackend = {
+export type UiServedScriptFakeBackend = {
   serve: string
   url: string
 }
+
+export type UiServedRoutesFakeBackend = {
+  routes: string
+  sha256: string
+  url: string
+  state?: string
+}
+
+export type UiServedFakeBackend = UiServedScriptFakeBackend | UiServedRoutesFakeBackend
 
 export type UiBuildProvenance = {
   platform: 'web'
@@ -35028,10 +35788,7 @@ export type UiBuildProvenance = {
   tree?: string
   recipe: string
   origin: string
-  fakeBackend?: {
-    serve: string
-    url: string
-  }
+  fakeBackend?: UiServedScriptFakeBackend | UiServedRoutesFakeBackend
 }
 
 export type UiServeAppResult = {
@@ -35246,10 +36003,7 @@ export type UiCaptureBuildState = {
     tree?: string
     recipe: string
     origin: string
-    fakeBackend?: {
-      serve: string
-      url: string
-    }
+    fakeBackend?: UiServedScriptFakeBackend | UiServedRoutesFakeBackend
   }
   playgroundScene?: string
   playgroundDir?: string
@@ -35289,10 +36043,7 @@ export type UiRecordingBuildState = {
     tree?: string
     recipe: string
     origin: string
-    fakeBackend?: {
-      serve: string
-      url: string
-    }
+    fakeBackend?: UiServedScriptFakeBackend | UiServedRoutesFakeBackend
   }
   playgroundDir?: string
   head?: {
@@ -35313,10 +36064,7 @@ export type UiRecordingBuildState = {
     tree?: string
     recipe: string
     origin: string
-    fakeBackend?: {
-      serve: string
-      url: string
-    }
+    fakeBackend?: UiServedScriptFakeBackend | UiServedRoutesFakeBackend
   }
   leftRecordedApp: boolean
 }
@@ -37552,6 +38300,15 @@ export type FollowUpMark = {
   where?: string
 }
 
+export type ProcessGroupPlanHold = {
+  legs: Array<{
+    legId: string
+    runId: string
+  }>
+}
+
+export type ProcessGroupBuildMode = 'merge-first' | 'on-branch'
+
 export type ProcessGroupLegStatus =
   | 'blocked'
   | 'starting'
@@ -37571,19 +38328,6 @@ export type ProcessGroupLegStatus =
   | 'cancelled'
   | 'rejected'
   | 'skipped'
-
-export type LegStatuses = {
-  [key: string]: ProcessGroupLegStatus
-}
-
-export type ProcessGroupBuildMode = 'merge-first' | 'on-branch'
-
-export type ProcessGroupPlanHold = {
-  legs: Array<{
-    legId: string
-    runId: string
-  }>
-}
 
 export type ProcessGroupAnswerer = 'person' | 'agent'
 
@@ -37615,6 +38359,11 @@ export type ProcessGroupLegLanding = {
 export type ProcessGroupLegLeftOut = {
   reason: string
   at: number
+}
+
+export type ProcessGroupLegBaseFallback = {
+  from: string
+  to: string
 }
 
 export type ProcessGroupLeg = {
@@ -37669,6 +38418,53 @@ export type ProcessGroupLeg = {
     at: number
   }
   waitsFor?: Array<ProcessWaitFor>
+  baseFellBack?: {
+    from: string
+    to: string
+  }
+}
+
+export type StartProcessGroupRunInput = {
+  planHold?: {
+    legs: Array<{
+      legId: string
+      runId: string
+    }>
+  }
+  id?: string
+  groupId: string
+  title: string
+  chatContextId?: string
+  groupStoryId?: string
+  parentRunId?: string
+  parentStepId?: string
+  input?: {
+    [key: string]: unknown
+  }
+  buildMode?: 'merge-first' | 'on-branch'
+  legs: Array<{
+    id: string
+    projectId: string
+    storyId: string
+    title: string
+    dependsOn: Array<string>
+    processId?: string
+    integrationMode?: 'merge' | 'squash' | 'pull-request'
+    baseBranch?: string
+    waitsFor?: Array<ProcessWaitFor>
+  }>
+}
+
+export type ProcessGroupAddLegInput = {
+  leg: unknown
+  memberProjectIds: Array<string>
+  input?: {
+    [key: string]: unknown
+  }
+}
+
+export type LegStatuses = {
+  [key: string]: ProcessGroupLegStatus
 }
 
 export type ProcessGroupLegApproval = {
@@ -38121,6 +38917,11 @@ export type LegRoles = {
   [key: string]: ProcessGroupHandoffLegInput | unknown
 }
 
+export type ProcessGroupLegBaseChange = {
+  baseBranch?: string | unknown
+  stackAfter?: string | unknown
+}
+
 export type ProcessHandFinishInput = {
   commit: string
   toStepId: string
@@ -38211,6 +39012,7 @@ export type ProcessParkChoice = {
   choice: ProcessParkAction
   label: string
   detail: string
+  detailWithNote?: string
   primary?: boolean
   retry?: {
     canContinue: boolean
@@ -40190,6 +40992,12 @@ export type ProcessChangeRequest = {
   }
 }
 
+export type ProcessRunChangeBuiltSince = {
+  change: ProcessRunFeaturePendingChange
+  stepId: string
+  entryId: string
+}
+
 export type StageProcessRunChangeInput =
   | {
       title: string
@@ -41304,6 +42112,7 @@ export type ProcessIntegrationOptions = {
     squash: string
     pullRequest: ProcessPullRequestText
   }
+  pullRequestBranch?: string
   decision?: {
     identity?: {
       name: string
@@ -42730,6 +43539,7 @@ export type ProcessStepResult = {
   }
   failureReason?: string
   notReady?: Array<StoryReadinessProblem>
+  carryToSignOff?: string
   recoveries?: Array<ProcessStepRecovery>
 }
 
@@ -43129,6 +43939,7 @@ export type ProcessStepState = {
       by: 'developer' | 'developer-verifier' | 'fixer' | 'verifier'
     }
     checks?: Array<VerificationCheckResult>
+    noProjectChecks?: true
     regenerated?: {
       files: Array<string>
       sha: string
@@ -43296,6 +44107,7 @@ export type ProcessStepState = {
     agentNotStarted?: string
     failureReason?: string
     notReady?: Array<StoryReadinessProblem>
+    carryToSignOff?: string
     readinessOnly?: true
     recoveries?: Array<ProcessStepRecovery>
     featureDone?: true
@@ -43491,6 +44303,7 @@ export type ProcessGroupLandingCandidate = {
 
 export type ProcessGroupLandingSearch = {
   baseRef: string
+  baseTip?: string
   commit?: string
   candidates: Array<ProcessGroupLandingCandidate>
   historyGrep?: Array<string>
@@ -43708,37 +44521,6 @@ export type ProcessGroupResumeInput = {
     [key: string]: ProcessIntegrationMode
   }
   contractRefreshKey?: string
-}
-
-export type StartProcessGroupRunInput = {
-  planHold?: {
-    legs: Array<{
-      legId: string
-      runId: string
-    }>
-  }
-  id?: string
-  groupId: string
-  title: string
-  chatContextId?: string
-  groupStoryId?: string
-  parentRunId?: string
-  parentStepId?: string
-  input?: {
-    [key: string]: unknown
-  }
-  buildMode?: 'merge-first' | 'on-branch'
-  legs: Array<{
-    id: string
-    projectId: string
-    storyId: string
-    title: string
-    dependsOn: Array<string>
-    processId?: string
-    integrationMode?: 'merge' | 'squash' | 'pull-request'
-    baseBranch?: string
-    waitsFor?: Array<ProcessWaitFor>
-  }>
 }
 
 export type ProcessGroupRunQuery = {
@@ -45015,6 +45797,13 @@ export type FiledReviewEvidence = {
     itemId: string
     url?: string
   }
+  filedBy?: 'person'
+  ticketRecording?: {
+    script: Array<TicketRecordingLeg>
+    primary?: string
+    extras: Array<TicketRecordingExtra>
+    videos: Array<TicketRecordingVideo>
+  }
   build?: {
     platform?: 'android' | 'ios' | 'web'
     sha: string
@@ -45028,6 +45817,7 @@ export type FiledReviewEvidence = {
     fakeDataDirs?: Array<string>
     tree?: string
     fakeBackend?: string
+    fakeBackendState?: string
     fakeData?: string
   }
   screen?: {
@@ -52476,9 +53266,27 @@ export type GetProcessRunTicketUpdateResponses = {
      */
     problems: Array<string>
     /**
-     * The files that go with the post, by name: each file its text names in backticks, attached to the one message.
+     * The files that go with the post — each file its text names in backticks, attached to the one message — before it is posted and after.
      */
-    attachments?: Array<string>
+    attachments?: Array<{
+      /**
+       * The name its text cites and it is attached under.
+       */
+      name: string
+      mediaType?: string
+      /**
+       * The store it is filed in.
+       */
+      projectId: string
+      /**
+       * The filed item it is.
+       */
+      evidenceId: string
+      /**
+       * Where its bytes are downloaded, relative to /api/v1.
+       */
+      downloadPath: string
+    }>
     posted?: {
       /**
        * The conversation id it was posted in.
@@ -52487,6 +53295,36 @@ export type GetProcessRunTicketUpdateResponses = {
       ts: string
       permalink: string
       postedAt: string
+      inReview?: {
+        ticketKey: string
+        /**
+         * When the move was last tried.
+         */
+        at: string
+        move: {
+          moved: boolean
+          /**
+           * The status it was to move to.
+           */
+          status: string
+          /**
+           * The status it left, when it moved.
+           */
+          from?: string
+          /**
+           * One line: moved, or there already.
+           */
+          detail?: string
+          /**
+           * Why it was not moved.
+           */
+          error?: string
+        }
+        /**
+         * The ticket tracker refused the move: trying it again is offered.
+         */
+        canRetry: boolean
+      }
     }
     edit?: {
       /**
@@ -52602,9 +53440,27 @@ export type PostProcessRunTicketUpdateResponses = {
      */
     problems: Array<string>
     /**
-     * The files that go with the post, by name: each file its text names in backticks, attached to the one message.
+     * The files that go with the post — each file its text names in backticks, attached to the one message — before it is posted and after.
      */
-    attachments?: Array<string>
+    attachments?: Array<{
+      /**
+       * The name its text cites and it is attached under.
+       */
+      name: string
+      mediaType?: string
+      /**
+       * The store it is filed in.
+       */
+      projectId: string
+      /**
+       * The filed item it is.
+       */
+      evidenceId: string
+      /**
+       * Where its bytes are downloaded, relative to /api/v1.
+       */
+      downloadPath: string
+    }>
     posted?: {
       /**
        * The conversation id it was posted in.
@@ -52613,6 +53469,36 @@ export type PostProcessRunTicketUpdateResponses = {
       ts: string
       permalink: string
       postedAt: string
+      inReview?: {
+        ticketKey: string
+        /**
+         * When the move was last tried.
+         */
+        at: string
+        move: {
+          moved: boolean
+          /**
+           * The status it was to move to.
+           */
+          status: string
+          /**
+           * The status it left, when it moved.
+           */
+          from?: string
+          /**
+           * One line: moved, or there already.
+           */
+          detail?: string
+          /**
+           * Why it was not moved.
+           */
+          error?: string
+        }
+        /**
+         * The ticket tracker refused the move: trying it again is offered.
+         */
+        canRetry: boolean
+      }
     }
     edit?: {
       /**
@@ -52644,6 +53530,165 @@ export type PostProcessRunTicketUpdateResponses = {
 
 export type PostProcessRunTicketUpdateResponse =
   PostProcessRunTicketUpdateResponses[keyof PostProcessRunTicketUpdateResponses]
+
+export type RetryProcessRunTicketUpdateInReviewMoveData = {
+  body?: never
+  path: {
+    runId: string
+  }
+  query?: never
+  url: '/api/v1/process-runs/{runId}/ticket-update/in-review/retry'
+}
+
+export type RetryProcessRunTicketUpdateInReviewMoveErrors = {
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type RetryProcessRunTicketUpdateInReviewMoveError =
+  RetryProcessRunTicketUpdateInReviewMoveErrors[keyof RetryProcessRunTicketUpdateInReviewMoveErrors]
+
+export type RetryProcessRunTicketUpdateInReviewMoveResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    /**
+     * The sign-off shows it: offered now, or posted already.
+     */
+    offered: boolean
+    /**
+     * The shared output’s label.
+     */
+    label?: string
+    /**
+     * The post, word for word, as it goes out.
+     */
+    text?: string
+    channel?: {
+      kind: 'channel' | 'thread'
+      /**
+       * The channel’s name, once Slack named it.
+       */
+      name?: string
+      /**
+       * The channel’s link, or the watched thread’s.
+       */
+      permalink: string
+    }
+    /**
+     * Why it cannot be posted now; empty when it can, or once it was.
+     */
+    problems: Array<string>
+    /**
+     * The files that go with the post — each file its text names in backticks, attached to the one message — before it is posted and after.
+     */
+    attachments?: Array<{
+      /**
+       * The name its text cites and it is attached under.
+       */
+      name: string
+      mediaType?: string
+      /**
+       * The store it is filed in.
+       */
+      projectId: string
+      /**
+       * The filed item it is.
+       */
+      evidenceId: string
+      /**
+       * Where its bytes are downloaded, relative to /api/v1.
+       */
+      downloadPath: string
+    }>
+    posted?: {
+      /**
+       * The conversation id it was posted in.
+       */
+      channel: string
+      ts: string
+      permalink: string
+      postedAt: string
+      inReview?: {
+        ticketKey: string
+        /**
+         * When the move was last tried.
+         */
+        at: string
+        move: {
+          moved: boolean
+          /**
+           * The status it was to move to.
+           */
+          status: string
+          /**
+           * The status it left, when it moved.
+           */
+          from?: string
+          /**
+           * One line: moved, or there already.
+           */
+          detail?: string
+          /**
+           * Why it was not moved.
+           */
+          error?: string
+        }
+        /**
+         * The ticket tracker refused the move: trying it again is offered.
+         */
+        canRetry: boolean
+      }
+    }
+    edit?: {
+      /**
+       * The written output, else its template filled with what is known so far.
+       */
+      text: string
+      /**
+       * It is the template filled in, not the written output.
+       */
+      draft: boolean
+      template?: {
+        /**
+         * The note’s name.
+         */
+        label: string
+        noteId: string
+        /**
+         * The group whose note it is.
+         */
+        groupId?: string
+        /**
+         * The project whose note it is.
+         */
+        projectId?: string
+      }
+    }
+  }
+}
+
+export type RetryProcessRunTicketUpdateInReviewMoveResponse =
+  RetryProcessRunTicketUpdateInReviewMoveResponses[keyof RetryProcessRunTicketUpdateInReviewMoveResponses]
 
 export type GetProcessRunTicketMoveData = {
   body?: never
@@ -54221,6 +55266,170 @@ export type GetProcessGroupSignOffResponses = {
      * The group waits for its one decision.
      */
     canDecide: boolean
+    reviewHandoff?: {
+      /**
+       * The sign-off shows it: offered now, or posted already.
+       */
+      offered: boolean
+      /**
+       * The shared output’s label.
+       */
+      label?: string
+      /**
+       * The post, word for word, as it goes out.
+       */
+      text?: string
+      channel?: {
+        kind: 'channel' | 'thread'
+        /**
+         * The channel’s name, once Slack named it.
+         */
+        name?: string
+        /**
+         * The channel’s link, or the watched thread’s.
+         */
+        permalink: string
+      }
+      /**
+       * Why it cannot be posted now; empty when it can, or once it was.
+       */
+      problems: Array<string>
+      /**
+       * The files that go with the post — each file its text names in backticks, attached to the one message — before it is posted and after.
+       */
+      attachments?: Array<{
+        /**
+         * The name its text cites and it is attached under.
+         */
+        name: string
+        mediaType?: string
+        /**
+         * The store it is filed in.
+         */
+        projectId: string
+        /**
+         * The filed item it is.
+         */
+        evidenceId: string
+        /**
+         * Where its bytes are downloaded, relative to /api/v1.
+         */
+        downloadPath: string
+      }>
+      posted?: {
+        /**
+         * The conversation id it was posted in.
+         */
+        channel: string
+        ts: string
+        permalink: string
+        postedAt: string
+        inReview?: {
+          ticketKey: string
+          /**
+           * When the move was last tried.
+           */
+          at: string
+          move: {
+            moved: boolean
+            /**
+             * The status it was to move to.
+             */
+            status: string
+            /**
+             * The status it left, when it moved.
+             */
+            from?: string
+            /**
+             * One line: moved, or there already.
+             */
+            detail?: string
+            /**
+             * Why it was not moved.
+             */
+            error?: string
+          }
+          /**
+           * The ticket tracker refused the move: trying it again is offered.
+           */
+          canRetry: boolean
+        }
+      }
+      edit?: {
+        /**
+         * The written output, else its template filled with what is known so far.
+         */
+        text: string
+        /**
+         * It is the template filled in, not the written output.
+         */
+        draft: boolean
+        template?: {
+          /**
+           * The note’s name.
+           */
+          label: string
+          noteId: string
+          /**
+           * The group whose note it is.
+           */
+          groupId?: string
+          /**
+           * The project whose note it is.
+           */
+          projectId?: string
+        }
+      }
+      delivery:
+        | 'ready'
+        | 'manual-only'
+        | 'failed'
+        | 'uncertain'
+        | 'posted'
+        | 'manual-confirmed'
+        | 'blocked'
+      deliveryDetail?: string
+      review?: {
+        id: string
+        by: 'person'
+        at: number
+        note?: string
+        decision?:
+          | {
+              decidedBy: 'person'
+              decidedVia: ProcessPersonDecisionVia
+            }
+          | {
+              decidedBy: 'agent'
+              decidedVia: 'tool'
+              toolName: string
+              chatContextId: string
+            }
+          | {
+              decidedBy: 'manager'
+              decidedVia: 'manager'
+              toolName: string
+              chatContextId: string
+            }
+        legs: {
+          [key: string]: ProcessGroupHandoffLeg
+        }
+        held: {
+          [key: string]: number
+        }
+        delivery?: {
+          outcome: 'delivered' | 'failed' | 'skipped'
+          channel?: string
+          detail?: string
+          at: number
+        }
+        observations: {
+          [key: string]: ProcessGroupHandoffObservation
+        }
+        status: 'awaiting-review' | 'complete'
+        completedAt?: number
+      }
+    }
     /**
      * A pull request failed and can be tried again.
      */
@@ -54353,6 +55562,10 @@ export type GetProcessGroupSignOffResponses = {
          * Its story’s code-review follow-ups still pending.
          */
         followUps: number
+        /**
+         * Changes approved on its run that have not started: approving waits until they start or are withdrawn.
+         */
+        changes: number
       }
       /**
        * Its run waits for other work before its proof.
@@ -54432,6 +55645,7 @@ export type GetProcessGroupSignOffResponses = {
     leftForYou: {
       needsYou: number
       followUps: number
+      changes: number
       /**
        * Nothing is left on any leg.
        */
@@ -54527,6 +55741,170 @@ export type SignOffProcessGroupRunResponses = {
      * The group waits for its one decision.
      */
     canDecide: boolean
+    reviewHandoff?: {
+      /**
+       * The sign-off shows it: offered now, or posted already.
+       */
+      offered: boolean
+      /**
+       * The shared output’s label.
+       */
+      label?: string
+      /**
+       * The post, word for word, as it goes out.
+       */
+      text?: string
+      channel?: {
+        kind: 'channel' | 'thread'
+        /**
+         * The channel’s name, once Slack named it.
+         */
+        name?: string
+        /**
+         * The channel’s link, or the watched thread’s.
+         */
+        permalink: string
+      }
+      /**
+       * Why it cannot be posted now; empty when it can, or once it was.
+       */
+      problems: Array<string>
+      /**
+       * The files that go with the post — each file its text names in backticks, attached to the one message — before it is posted and after.
+       */
+      attachments?: Array<{
+        /**
+         * The name its text cites and it is attached under.
+         */
+        name: string
+        mediaType?: string
+        /**
+         * The store it is filed in.
+         */
+        projectId: string
+        /**
+         * The filed item it is.
+         */
+        evidenceId: string
+        /**
+         * Where its bytes are downloaded, relative to /api/v1.
+         */
+        downloadPath: string
+      }>
+      posted?: {
+        /**
+         * The conversation id it was posted in.
+         */
+        channel: string
+        ts: string
+        permalink: string
+        postedAt: string
+        inReview?: {
+          ticketKey: string
+          /**
+           * When the move was last tried.
+           */
+          at: string
+          move: {
+            moved: boolean
+            /**
+             * The status it was to move to.
+             */
+            status: string
+            /**
+             * The status it left, when it moved.
+             */
+            from?: string
+            /**
+             * One line: moved, or there already.
+             */
+            detail?: string
+            /**
+             * Why it was not moved.
+             */
+            error?: string
+          }
+          /**
+           * The ticket tracker refused the move: trying it again is offered.
+           */
+          canRetry: boolean
+        }
+      }
+      edit?: {
+        /**
+         * The written output, else its template filled with what is known so far.
+         */
+        text: string
+        /**
+         * It is the template filled in, not the written output.
+         */
+        draft: boolean
+        template?: {
+          /**
+           * The note’s name.
+           */
+          label: string
+          noteId: string
+          /**
+           * The group whose note it is.
+           */
+          groupId?: string
+          /**
+           * The project whose note it is.
+           */
+          projectId?: string
+        }
+      }
+      delivery:
+        | 'ready'
+        | 'manual-only'
+        | 'failed'
+        | 'uncertain'
+        | 'posted'
+        | 'manual-confirmed'
+        | 'blocked'
+      deliveryDetail?: string
+      review?: {
+        id: string
+        by: 'person'
+        at: number
+        note?: string
+        decision?:
+          | {
+              decidedBy: 'person'
+              decidedVia: ProcessPersonDecisionVia
+            }
+          | {
+              decidedBy: 'agent'
+              decidedVia: 'tool'
+              toolName: string
+              chatContextId: string
+            }
+          | {
+              decidedBy: 'manager'
+              decidedVia: 'manager'
+              toolName: string
+              chatContextId: string
+            }
+        legs: {
+          [key: string]: ProcessGroupHandoffLeg
+        }
+        held: {
+          [key: string]: number
+        }
+        delivery?: {
+          outcome: 'delivered' | 'failed' | 'skipped'
+          channel?: string
+          detail?: string
+          at: number
+        }
+        observations: {
+          [key: string]: ProcessGroupHandoffObservation
+        }
+        status: 'awaiting-review' | 'complete'
+        completedAt?: number
+      }
+    }
     /**
      * A pull request failed and can be tried again.
      */
@@ -54659,6 +56037,10 @@ export type SignOffProcessGroupRunResponses = {
          * Its story’s code-review follow-ups still pending.
          */
         followUps: number
+        /**
+         * Changes approved on its run that have not started: approving waits until they start or are withdrawn.
+         */
+        changes: number
       }
       /**
        * Its run waits for other work before its proof.
@@ -54738,6 +56120,7 @@ export type SignOffProcessGroupRunResponses = {
     leftForYou: {
       needsYou: number
       followUps: number
+      changes: number
       /**
        * Nothing is left on any leg.
        */
@@ -54773,6 +56156,472 @@ export type SignOffProcessGroupRunResponses = {
 
 export type SignOffProcessGroupRunResponse =
   SignOffProcessGroupRunResponses[keyof SignOffProcessGroupRunResponses]
+
+export type DeliverProcessGroupReviewHandoffData = {
+  body: {
+    action: 'send' | 'confirm-manual'
+    decidedVia?: 'web' | 'desktop' | 'mobile'
+  }
+  path: {
+    groupRunId: string
+  }
+  query?: never
+  url: '/api/v1/process-group-runs/{groupRunId}/sign-off/handoff'
+}
+
+export type DeliverProcessGroupReviewHandoffErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type DeliverProcessGroupReviewHandoffError =
+  DeliverProcessGroupReviewHandoffErrors[keyof DeliverProcessGroupReviewHandoffErrors]
+
+export type DeliverProcessGroupReviewHandoffResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    groupRunId: string
+    title: string
+    status: ProcessRunStatus
+    /**
+     * The group waits for its one decision.
+     */
+    canDecide: boolean
+    reviewHandoff?: {
+      /**
+       * The sign-off shows it: offered now, or posted already.
+       */
+      offered: boolean
+      /**
+       * The shared output’s label.
+       */
+      label?: string
+      /**
+       * The post, word for word, as it goes out.
+       */
+      text?: string
+      channel?: {
+        kind: 'channel' | 'thread'
+        /**
+         * The channel’s name, once Slack named it.
+         */
+        name?: string
+        /**
+         * The channel’s link, or the watched thread’s.
+         */
+        permalink: string
+      }
+      /**
+       * Why it cannot be posted now; empty when it can, or once it was.
+       */
+      problems: Array<string>
+      /**
+       * The files that go with the post — each file its text names in backticks, attached to the one message — before it is posted and after.
+       */
+      attachments?: Array<{
+        /**
+         * The name its text cites and it is attached under.
+         */
+        name: string
+        mediaType?: string
+        /**
+         * The store it is filed in.
+         */
+        projectId: string
+        /**
+         * The filed item it is.
+         */
+        evidenceId: string
+        /**
+         * Where its bytes are downloaded, relative to /api/v1.
+         */
+        downloadPath: string
+      }>
+      posted?: {
+        /**
+         * The conversation id it was posted in.
+         */
+        channel: string
+        ts: string
+        permalink: string
+        postedAt: string
+        inReview?: {
+          ticketKey: string
+          /**
+           * When the move was last tried.
+           */
+          at: string
+          move: {
+            moved: boolean
+            /**
+             * The status it was to move to.
+             */
+            status: string
+            /**
+             * The status it left, when it moved.
+             */
+            from?: string
+            /**
+             * One line: moved, or there already.
+             */
+            detail?: string
+            /**
+             * Why it was not moved.
+             */
+            error?: string
+          }
+          /**
+           * The ticket tracker refused the move: trying it again is offered.
+           */
+          canRetry: boolean
+        }
+      }
+      edit?: {
+        /**
+         * The written output, else its template filled with what is known so far.
+         */
+        text: string
+        /**
+         * It is the template filled in, not the written output.
+         */
+        draft: boolean
+        template?: {
+          /**
+           * The note’s name.
+           */
+          label: string
+          noteId: string
+          /**
+           * The group whose note it is.
+           */
+          groupId?: string
+          /**
+           * The project whose note it is.
+           */
+          projectId?: string
+        }
+      }
+      delivery:
+        | 'ready'
+        | 'manual-only'
+        | 'failed'
+        | 'uncertain'
+        | 'posted'
+        | 'manual-confirmed'
+        | 'blocked'
+      deliveryDetail?: string
+      review?: {
+        id: string
+        by: 'person'
+        at: number
+        note?: string
+        decision?:
+          | {
+              decidedBy: 'person'
+              decidedVia: ProcessPersonDecisionVia
+            }
+          | {
+              decidedBy: 'agent'
+              decidedVia: 'tool'
+              toolName: string
+              chatContextId: string
+            }
+          | {
+              decidedBy: 'manager'
+              decidedVia: 'manager'
+              toolName: string
+              chatContextId: string
+            }
+        legs: {
+          [key: string]: ProcessGroupHandoffLeg
+        }
+        held: {
+          [key: string]: number
+        }
+        delivery?: {
+          outcome: 'delivered' | 'failed' | 'skipped'
+          channel?: string
+          detail?: string
+          at: number
+        }
+        observations: {
+          [key: string]: ProcessGroupHandoffObservation
+        }
+        status: 'awaiting-review' | 'complete'
+        completedAt?: number
+      }
+    }
+    /**
+     * A pull request failed and can be tried again.
+     */
+    canRetry: boolean
+    /**
+     * A pull request failed because someone else pushed to its branch: `bringInProcessGroupPushedCommits` brings their commits in, then tries it again.
+     */
+    canBringInPushed: boolean
+    /**
+     * Outputs can still be changed.
+     */
+    canEditOutputs: boolean
+    tickets: Array<ExternalRef>
+    ticketPost: {
+      tickets: Array<{
+        provider: string
+        externalId: string
+        title?: string
+        url?: string
+        /**
+         * Approving posts the comment here.
+         */
+        posts: boolean
+        /**
+         * What stops the post, when it does not.
+         */
+        why?: string
+      }>
+      /**
+       * The comment, word for word. Absent when no ticket gets one.
+       */
+      comment?: string
+      /**
+       * The move made on each ticket once its comment is sent.
+       */
+      transition?: string
+      /**
+       * Why the story's own tickets are left out, when they are.
+       */
+      waiting?: string
+    }
+    repos: Array<{
+      legId: string
+      projectId: string
+      title: string
+      status: ProcessGroupLegStatus
+      runId?: string
+      branch?: string
+      baseRef?: string
+      /**
+       * The proof its sign-off shows: outputs and walkthrough filings left out.
+       */
+      evidence: Array<FiledReviewEvidence>
+      pullRequest: {
+        /**
+         * Where it stands: `to-open` before approving, `opened` or `failed` after.
+         */
+        state:
+          | 'waiting'
+          | 'unread'
+          | 'to-open'
+          | 'left-out'
+          | 'opening'
+          | 'opened'
+          | 'failed'
+          | 'by-hand'
+          | 'merged'
+        /**
+         * Its title, split out of its PR Text.
+         */
+        title?: string
+        /**
+         * Why this repo gets none.
+         */
+        leftOut?: string
+        files?: Array<string>
+        generated?: Array<string>
+        url?: string
+        /**
+         * Where to open it by hand, on a host with no API.
+         */
+        compareUrl?: string
+        error?: string
+        /**
+         * Its push was refused because someone else pushed to its published branch: `bringInProcessGroupPushedCommits` brings their commits in.
+         */
+        moved?: true
+        /**
+         * A person opened it and attached it at the sign-off: approving merges it as it stands, never squashed or force-pushed.
+         */
+        adopted?: true
+      }
+      ticketPost?: {
+        tickets: Array<{
+          provider: string
+          externalId: string
+          title?: string
+          url?: string
+          /**
+           * Approving posts the comment here.
+           */
+          posts: boolean
+          /**
+           * What stops the post, when it does not.
+           */
+          why?: string
+        }>
+        /**
+         * The comment, word for word. Absent when no ticket gets one.
+         */
+        comment?: string
+        /**
+         * The move made on each ticket once its comment is sent.
+         */
+        transition?: string
+        /**
+         * Why the story's own tickets are left out, when they are.
+         */
+        waiting?: string
+      }
+      /**
+       * What a leg’s run still leaves for the person at the sign-off.
+       */
+      leftForYou: {
+        /**
+         * Its final report’s "Needs you" items nobody has settled.
+         */
+        needsYou: number
+        /**
+         * Its story’s code-review follow-ups still pending.
+         */
+        followUps: number
+        /**
+         * Changes approved on its run that have not started: approving waits until they start or are withdrawn.
+         */
+        changes: number
+      }
+      /**
+       * Its run waits for other work before its proof.
+       */
+      wait?: {
+        /**
+         * Every entry it waits for, by label.
+         */
+        waitsFor: Array<string>
+        /**
+         * Those not on the base yet.
+         */
+        waitingOn: Array<string>
+        /**
+         * When it stopped at its wait step, while it waits there.
+         */
+        since?: number
+        /**
+         * How the wait was settled, once it was.
+         */
+        settled?: 'on-base' | 'continued' | 'dropped'
+      }
+      /**
+       * While it waits at its own sign-off: where its branch under review stands against its base, read off the request and kept briefly (`unknown` while first read).
+       */
+      baseStanding?: {
+        state: 'clean' | 'behind' | 'conflicts' | 'unknown'
+        baseRef: string
+        baseSha?: string
+        headSha?: string
+        behindBy?: number
+        files?: Array<string>
+        readAt: number
+      }
+      /**
+       * What the sign-off shows of `baseStanding`: a badge, a sentence, a warning beside Approve, and the resolve step when it calls for one.
+       */
+      baseStandingView?: {
+        state: 'clean' | 'behind' | 'conflicts' | 'unknown'
+        badge: string
+        text: string
+        approveWarning?: string
+        resolve?: {
+          label: string
+          detail: string
+        }
+      }
+      /**
+       * Offered while it waits at its own sign-off with no open pull request: attaching one a person opened, which approving then merges as it stands.
+       */
+      attachPullRequest?: {
+        label: string
+        detail: string
+      }
+    }>
+    outputs: Array<SignOffOutputView>
+    goingLive: ProcessGroupGoingLive
+    walkthrough: Array<LoomWalkthroughItem>
+    attachments: Array<{
+      evidenceId: string
+      projectId: string
+      kind: 'screenshot' | 'recording' | 'file' | 'link'
+      name: string
+      mediaType?: string
+      /**
+       * Where its file downloads from; absent for a link.
+       */
+      downloadPath?: string
+      /**
+       * A walkthrough a person gave as a link.
+       */
+      url?: string
+    }>
+    /**
+     * What every leg still leaves for the person, added up.
+     */
+    leftForYou: {
+      needsYou: number
+      followUps: number
+      changes: number
+      /**
+       * Nothing is left on any leg.
+       */
+      clean: boolean
+    }
+    /**
+     * Complete: every pull request merged by its host, conflicting legs resolved first, then the ticket moved. Offered only while every leg still to merge has its pull request open.
+     */
+    complete?: {
+      /**
+       * How many pull requests it merges.
+       */
+      pullRequests: number
+      /**
+       * The group story’s ticket it moves.
+       */
+      ticketKey?: string
+      /**
+       * The status the group names for merged tickets.
+       */
+      moveTo?: string
+      /**
+       * A Complete was asked and the group run is carrying it out.
+       */
+      completing?: true
+      /**
+       * While completing: the legs being resolved before the merge, by leg id.
+       */
+      resolving?: Array<string>
+    }
+  }
+}
+
+export type DeliverProcessGroupReviewHandoffResponse =
+  DeliverProcessGroupReviewHandoffResponses[keyof DeliverProcessGroupReviewHandoffResponses]
 
 export type CompleteProcessGroupRunData = {
   body: {
@@ -55377,6 +57226,170 @@ export type RetryProcessGroupPullRequestsResponses = {
      * The group waits for its one decision.
      */
     canDecide: boolean
+    reviewHandoff?: {
+      /**
+       * The sign-off shows it: offered now, or posted already.
+       */
+      offered: boolean
+      /**
+       * The shared output’s label.
+       */
+      label?: string
+      /**
+       * The post, word for word, as it goes out.
+       */
+      text?: string
+      channel?: {
+        kind: 'channel' | 'thread'
+        /**
+         * The channel’s name, once Slack named it.
+         */
+        name?: string
+        /**
+         * The channel’s link, or the watched thread’s.
+         */
+        permalink: string
+      }
+      /**
+       * Why it cannot be posted now; empty when it can, or once it was.
+       */
+      problems: Array<string>
+      /**
+       * The files that go with the post — each file its text names in backticks, attached to the one message — before it is posted and after.
+       */
+      attachments?: Array<{
+        /**
+         * The name its text cites and it is attached under.
+         */
+        name: string
+        mediaType?: string
+        /**
+         * The store it is filed in.
+         */
+        projectId: string
+        /**
+         * The filed item it is.
+         */
+        evidenceId: string
+        /**
+         * Where its bytes are downloaded, relative to /api/v1.
+         */
+        downloadPath: string
+      }>
+      posted?: {
+        /**
+         * The conversation id it was posted in.
+         */
+        channel: string
+        ts: string
+        permalink: string
+        postedAt: string
+        inReview?: {
+          ticketKey: string
+          /**
+           * When the move was last tried.
+           */
+          at: string
+          move: {
+            moved: boolean
+            /**
+             * The status it was to move to.
+             */
+            status: string
+            /**
+             * The status it left, when it moved.
+             */
+            from?: string
+            /**
+             * One line: moved, or there already.
+             */
+            detail?: string
+            /**
+             * Why it was not moved.
+             */
+            error?: string
+          }
+          /**
+           * The ticket tracker refused the move: trying it again is offered.
+           */
+          canRetry: boolean
+        }
+      }
+      edit?: {
+        /**
+         * The written output, else its template filled with what is known so far.
+         */
+        text: string
+        /**
+         * It is the template filled in, not the written output.
+         */
+        draft: boolean
+        template?: {
+          /**
+           * The note’s name.
+           */
+          label: string
+          noteId: string
+          /**
+           * The group whose note it is.
+           */
+          groupId?: string
+          /**
+           * The project whose note it is.
+           */
+          projectId?: string
+        }
+      }
+      delivery:
+        | 'ready'
+        | 'manual-only'
+        | 'failed'
+        | 'uncertain'
+        | 'posted'
+        | 'manual-confirmed'
+        | 'blocked'
+      deliveryDetail?: string
+      review?: {
+        id: string
+        by: 'person'
+        at: number
+        note?: string
+        decision?:
+          | {
+              decidedBy: 'person'
+              decidedVia: ProcessPersonDecisionVia
+            }
+          | {
+              decidedBy: 'agent'
+              decidedVia: 'tool'
+              toolName: string
+              chatContextId: string
+            }
+          | {
+              decidedBy: 'manager'
+              decidedVia: 'manager'
+              toolName: string
+              chatContextId: string
+            }
+        legs: {
+          [key: string]: ProcessGroupHandoffLeg
+        }
+        held: {
+          [key: string]: number
+        }
+        delivery?: {
+          outcome: 'delivered' | 'failed' | 'skipped'
+          channel?: string
+          detail?: string
+          at: number
+        }
+        observations: {
+          [key: string]: ProcessGroupHandoffObservation
+        }
+        status: 'awaiting-review' | 'complete'
+        completedAt?: number
+      }
+    }
     /**
      * A pull request failed and can be tried again.
      */
@@ -55509,6 +57522,10 @@ export type RetryProcessGroupPullRequestsResponses = {
          * Its story’s code-review follow-ups still pending.
          */
         followUps: number
+        /**
+         * Changes approved on its run that have not started: approving waits until they start or are withdrawn.
+         */
+        changes: number
       }
       /**
        * Its run waits for other work before its proof.
@@ -55588,6 +57605,7 @@ export type RetryProcessGroupPullRequestsResponses = {
     leftForYou: {
       needsYou: number
       followUps: number
+      changes: number
       /**
        * Nothing is left on any leg.
        */
@@ -55671,6 +57689,170 @@ export type BringInProcessGroupPushedCommitsResponses = {
      * The group waits for its one decision.
      */
     canDecide: boolean
+    reviewHandoff?: {
+      /**
+       * The sign-off shows it: offered now, or posted already.
+       */
+      offered: boolean
+      /**
+       * The shared output’s label.
+       */
+      label?: string
+      /**
+       * The post, word for word, as it goes out.
+       */
+      text?: string
+      channel?: {
+        kind: 'channel' | 'thread'
+        /**
+         * The channel’s name, once Slack named it.
+         */
+        name?: string
+        /**
+         * The channel’s link, or the watched thread’s.
+         */
+        permalink: string
+      }
+      /**
+       * Why it cannot be posted now; empty when it can, or once it was.
+       */
+      problems: Array<string>
+      /**
+       * The files that go with the post — each file its text names in backticks, attached to the one message — before it is posted and after.
+       */
+      attachments?: Array<{
+        /**
+         * The name its text cites and it is attached under.
+         */
+        name: string
+        mediaType?: string
+        /**
+         * The store it is filed in.
+         */
+        projectId: string
+        /**
+         * The filed item it is.
+         */
+        evidenceId: string
+        /**
+         * Where its bytes are downloaded, relative to /api/v1.
+         */
+        downloadPath: string
+      }>
+      posted?: {
+        /**
+         * The conversation id it was posted in.
+         */
+        channel: string
+        ts: string
+        permalink: string
+        postedAt: string
+        inReview?: {
+          ticketKey: string
+          /**
+           * When the move was last tried.
+           */
+          at: string
+          move: {
+            moved: boolean
+            /**
+             * The status it was to move to.
+             */
+            status: string
+            /**
+             * The status it left, when it moved.
+             */
+            from?: string
+            /**
+             * One line: moved, or there already.
+             */
+            detail?: string
+            /**
+             * Why it was not moved.
+             */
+            error?: string
+          }
+          /**
+           * The ticket tracker refused the move: trying it again is offered.
+           */
+          canRetry: boolean
+        }
+      }
+      edit?: {
+        /**
+         * The written output, else its template filled with what is known so far.
+         */
+        text: string
+        /**
+         * It is the template filled in, not the written output.
+         */
+        draft: boolean
+        template?: {
+          /**
+           * The note’s name.
+           */
+          label: string
+          noteId: string
+          /**
+           * The group whose note it is.
+           */
+          groupId?: string
+          /**
+           * The project whose note it is.
+           */
+          projectId?: string
+        }
+      }
+      delivery:
+        | 'ready'
+        | 'manual-only'
+        | 'failed'
+        | 'uncertain'
+        | 'posted'
+        | 'manual-confirmed'
+        | 'blocked'
+      deliveryDetail?: string
+      review?: {
+        id: string
+        by: 'person'
+        at: number
+        note?: string
+        decision?:
+          | {
+              decidedBy: 'person'
+              decidedVia: ProcessPersonDecisionVia
+            }
+          | {
+              decidedBy: 'agent'
+              decidedVia: 'tool'
+              toolName: string
+              chatContextId: string
+            }
+          | {
+              decidedBy: 'manager'
+              decidedVia: 'manager'
+              toolName: string
+              chatContextId: string
+            }
+        legs: {
+          [key: string]: ProcessGroupHandoffLeg
+        }
+        held: {
+          [key: string]: number
+        }
+        delivery?: {
+          outcome: 'delivered' | 'failed' | 'skipped'
+          channel?: string
+          detail?: string
+          at: number
+        }
+        observations: {
+          [key: string]: ProcessGroupHandoffObservation
+        }
+        status: 'awaiting-review' | 'complete'
+        completedAt?: number
+      }
+    }
     /**
      * A pull request failed and can be tried again.
      */
@@ -55803,6 +57985,10 @@ export type BringInProcessGroupPushedCommitsResponses = {
          * Its story’s code-review follow-ups still pending.
          */
         followUps: number
+        /**
+         * Changes approved on its run that have not started: approving waits until they start or are withdrawn.
+         */
+        changes: number
       }
       /**
        * Its run waits for other work before its proof.
@@ -55882,6 +58068,7 @@ export type BringInProcessGroupPushedCommitsResponses = {
     leftForYou: {
       needsYou: number
       followUps: number
+      changes: number
       /**
        * Nothing is left on any leg.
        */
@@ -55976,9 +58163,27 @@ export type GetProcessGroupRunTicketUpdateResponses = {
      */
     problems: Array<string>
     /**
-     * The files that go with the post, by name: each file its text names in backticks, attached to the one message.
+     * The files that go with the post — each file its text names in backticks, attached to the one message — before it is posted and after.
      */
-    attachments?: Array<string>
+    attachments?: Array<{
+      /**
+       * The name its text cites and it is attached under.
+       */
+      name: string
+      mediaType?: string
+      /**
+       * The store it is filed in.
+       */
+      projectId: string
+      /**
+       * The filed item it is.
+       */
+      evidenceId: string
+      /**
+       * Where its bytes are downloaded, relative to /api/v1.
+       */
+      downloadPath: string
+    }>
     posted?: {
       /**
        * The conversation id it was posted in.
@@ -55987,6 +58192,36 @@ export type GetProcessGroupRunTicketUpdateResponses = {
       ts: string
       permalink: string
       postedAt: string
+      inReview?: {
+        ticketKey: string
+        /**
+         * When the move was last tried.
+         */
+        at: string
+        move: {
+          moved: boolean
+          /**
+           * The status it was to move to.
+           */
+          status: string
+          /**
+           * The status it left, when it moved.
+           */
+          from?: string
+          /**
+           * One line: moved, or there already.
+           */
+          detail?: string
+          /**
+           * Why it was not moved.
+           */
+          error?: string
+        }
+        /**
+         * The ticket tracker refused the move: trying it again is offered.
+         */
+        canRetry: boolean
+      }
     }
     edit?: {
       /**
@@ -56102,9 +58337,27 @@ export type PostProcessGroupRunTicketUpdateResponses = {
      */
     problems: Array<string>
     /**
-     * The files that go with the post, by name: each file its text names in backticks, attached to the one message.
+     * The files that go with the post — each file its text names in backticks, attached to the one message — before it is posted and after.
      */
-    attachments?: Array<string>
+    attachments?: Array<{
+      /**
+       * The name its text cites and it is attached under.
+       */
+      name: string
+      mediaType?: string
+      /**
+       * The store it is filed in.
+       */
+      projectId: string
+      /**
+       * The filed item it is.
+       */
+      evidenceId: string
+      /**
+       * Where its bytes are downloaded, relative to /api/v1.
+       */
+      downloadPath: string
+    }>
     posted?: {
       /**
        * The conversation id it was posted in.
@@ -56113,6 +58366,36 @@ export type PostProcessGroupRunTicketUpdateResponses = {
       ts: string
       permalink: string
       postedAt: string
+      inReview?: {
+        ticketKey: string
+        /**
+         * When the move was last tried.
+         */
+        at: string
+        move: {
+          moved: boolean
+          /**
+           * The status it was to move to.
+           */
+          status: string
+          /**
+           * The status it left, when it moved.
+           */
+          from?: string
+          /**
+           * One line: moved, or there already.
+           */
+          detail?: string
+          /**
+           * Why it was not moved.
+           */
+          error?: string
+        }
+        /**
+         * The ticket tracker refused the move: trying it again is offered.
+         */
+        canRetry: boolean
+      }
     }
     edit?: {
       /**
@@ -56144,6 +58427,165 @@ export type PostProcessGroupRunTicketUpdateResponses = {
 
 export type PostProcessGroupRunTicketUpdateResponse =
   PostProcessGroupRunTicketUpdateResponses[keyof PostProcessGroupRunTicketUpdateResponses]
+
+export type RetryProcessGroupRunTicketUpdateInReviewMoveData = {
+  body?: never
+  path: {
+    groupRunId: string
+  }
+  query?: never
+  url: '/api/v1/process-group-runs/{groupRunId}/ticket-update/in-review/retry'
+}
+
+export type RetryProcessGroupRunTicketUpdateInReviewMoveErrors = {
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type RetryProcessGroupRunTicketUpdateInReviewMoveError =
+  RetryProcessGroupRunTicketUpdateInReviewMoveErrors[keyof RetryProcessGroupRunTicketUpdateInReviewMoveErrors]
+
+export type RetryProcessGroupRunTicketUpdateInReviewMoveResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    /**
+     * The sign-off shows it: offered now, or posted already.
+     */
+    offered: boolean
+    /**
+     * The shared output’s label.
+     */
+    label?: string
+    /**
+     * The post, word for word, as it goes out.
+     */
+    text?: string
+    channel?: {
+      kind: 'channel' | 'thread'
+      /**
+       * The channel’s name, once Slack named it.
+       */
+      name?: string
+      /**
+       * The channel’s link, or the watched thread’s.
+       */
+      permalink: string
+    }
+    /**
+     * Why it cannot be posted now; empty when it can, or once it was.
+     */
+    problems: Array<string>
+    /**
+     * The files that go with the post — each file its text names in backticks, attached to the one message — before it is posted and after.
+     */
+    attachments?: Array<{
+      /**
+       * The name its text cites and it is attached under.
+       */
+      name: string
+      mediaType?: string
+      /**
+       * The store it is filed in.
+       */
+      projectId: string
+      /**
+       * The filed item it is.
+       */
+      evidenceId: string
+      /**
+       * Where its bytes are downloaded, relative to /api/v1.
+       */
+      downloadPath: string
+    }>
+    posted?: {
+      /**
+       * The conversation id it was posted in.
+       */
+      channel: string
+      ts: string
+      permalink: string
+      postedAt: string
+      inReview?: {
+        ticketKey: string
+        /**
+         * When the move was last tried.
+         */
+        at: string
+        move: {
+          moved: boolean
+          /**
+           * The status it was to move to.
+           */
+          status: string
+          /**
+           * The status it left, when it moved.
+           */
+          from?: string
+          /**
+           * One line: moved, or there already.
+           */
+          detail?: string
+          /**
+           * Why it was not moved.
+           */
+          error?: string
+        }
+        /**
+         * The ticket tracker refused the move: trying it again is offered.
+         */
+        canRetry: boolean
+      }
+    }
+    edit?: {
+      /**
+       * The written output, else its template filled with what is known so far.
+       */
+      text: string
+      /**
+       * It is the template filled in, not the written output.
+       */
+      draft: boolean
+      template?: {
+        /**
+         * The note’s name.
+         */
+        label: string
+        noteId: string
+        /**
+         * The group whose note it is.
+         */
+        groupId?: string
+        /**
+         * The project whose note it is.
+         */
+        projectId?: string
+      }
+    }
+  }
+}
+
+export type RetryProcessGroupRunTicketUpdateInReviewMoveResponse =
+  RetryProcessGroupRunTicketUpdateInReviewMoveResponses[keyof RetryProcessGroupRunTicketUpdateInReviewMoveResponses]
 
 export type GetProcessGroupRunTicketMoveData = {
   body?: never
@@ -56401,6 +58843,73 @@ export type UpdateProcessGroupOutputResponses = {
 export type UpdateProcessGroupOutputResponse =
   UpdateProcessGroupOutputResponses[keyof UpdateProcessGroupOutputResponses]
 
+export type RewriteProcessGroupOutputData = {
+  body: {
+    testDetail: SignOffOutputTestDetail
+  }
+  path: {
+    groupRunId: string
+    evidenceId: string
+  }
+  query?: never
+  url: '/api/v1/process-group-runs/{groupRunId}/outputs/{evidenceId}/rewrite'
+}
+
+export type RewriteProcessGroupOutputErrors = {
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  502: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type RewriteProcessGroupOutputError =
+  RewriteProcessGroupOutputErrors[keyof RewriteProcessGroupOutputErrors]
+
+export type RewriteProcessGroupOutputResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    /**
+     * This version: an edit must name it.
+     */
+    evidenceId: string
+    projectId: string
+    label: string
+    text: string
+    editable: boolean
+  }
+}
+
+export type RewriteProcessGroupOutputResponse =
+  RewriteProcessGroupOutputResponses[keyof RewriteProcessGroupOutputResponses]
+
 export type CheckProcessGroupLegLandingData = {
   body: {
     /**
@@ -56549,6 +59058,66 @@ export type MarkProcessGroupLegLandedResponses = {
 export type MarkProcessGroupLegLandedResponse =
   MarkProcessGroupLegLandedResponses[keyof MarkProcessGroupLegLandedResponses]
 
+export type AddProcessGroupLegData = {
+  body: {
+    projectId: string
+    /**
+     * The story the repo works on, in that project.
+     */
+    storyId: string
+    /**
+     * The legs it needs ready first, by their leg ids.
+     */
+    dependsOn?: Array<string>
+    baseBranch?: string
+    processId?: string
+    /**
+     * A repo outside the run’s group joins the group first. Refused without it.
+     */
+    joinGroup?: boolean
+  }
+  path: {
+    groupRunId: string
+  }
+  query?: never
+  url: '/api/v1/process-group-runs/{groupRunId}/legs'
+}
+
+export type AddProcessGroupLegErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type AddProcessGroupLegError = AddProcessGroupLegErrors[keyof AddProcessGroupLegErrors]
+
+export type AddProcessGroupLegResponses = {
+  /**
+   * Default Response
+   */
+  200: ProcessGroupRun
+}
+
+export type AddProcessGroupLegResponse =
+  AddProcessGroupLegResponses[keyof AddProcessGroupLegResponses]
+
 export type AttachProcessGroupLegPullRequestData = {
   body: {
     /**
@@ -56606,6 +59175,170 @@ export type AttachProcessGroupLegPullRequestResponses = {
      * The group waits for its one decision.
      */
     canDecide: boolean
+    reviewHandoff?: {
+      /**
+       * The sign-off shows it: offered now, or posted already.
+       */
+      offered: boolean
+      /**
+       * The shared output’s label.
+       */
+      label?: string
+      /**
+       * The post, word for word, as it goes out.
+       */
+      text?: string
+      channel?: {
+        kind: 'channel' | 'thread'
+        /**
+         * The channel’s name, once Slack named it.
+         */
+        name?: string
+        /**
+         * The channel’s link, or the watched thread’s.
+         */
+        permalink: string
+      }
+      /**
+       * Why it cannot be posted now; empty when it can, or once it was.
+       */
+      problems: Array<string>
+      /**
+       * The files that go with the post — each file its text names in backticks, attached to the one message — before it is posted and after.
+       */
+      attachments?: Array<{
+        /**
+         * The name its text cites and it is attached under.
+         */
+        name: string
+        mediaType?: string
+        /**
+         * The store it is filed in.
+         */
+        projectId: string
+        /**
+         * The filed item it is.
+         */
+        evidenceId: string
+        /**
+         * Where its bytes are downloaded, relative to /api/v1.
+         */
+        downloadPath: string
+      }>
+      posted?: {
+        /**
+         * The conversation id it was posted in.
+         */
+        channel: string
+        ts: string
+        permalink: string
+        postedAt: string
+        inReview?: {
+          ticketKey: string
+          /**
+           * When the move was last tried.
+           */
+          at: string
+          move: {
+            moved: boolean
+            /**
+             * The status it was to move to.
+             */
+            status: string
+            /**
+             * The status it left, when it moved.
+             */
+            from?: string
+            /**
+             * One line: moved, or there already.
+             */
+            detail?: string
+            /**
+             * Why it was not moved.
+             */
+            error?: string
+          }
+          /**
+           * The ticket tracker refused the move: trying it again is offered.
+           */
+          canRetry: boolean
+        }
+      }
+      edit?: {
+        /**
+         * The written output, else its template filled with what is known so far.
+         */
+        text: string
+        /**
+         * It is the template filled in, not the written output.
+         */
+        draft: boolean
+        template?: {
+          /**
+           * The note’s name.
+           */
+          label: string
+          noteId: string
+          /**
+           * The group whose note it is.
+           */
+          groupId?: string
+          /**
+           * The project whose note it is.
+           */
+          projectId?: string
+        }
+      }
+      delivery:
+        | 'ready'
+        | 'manual-only'
+        | 'failed'
+        | 'uncertain'
+        | 'posted'
+        | 'manual-confirmed'
+        | 'blocked'
+      deliveryDetail?: string
+      review?: {
+        id: string
+        by: 'person'
+        at: number
+        note?: string
+        decision?:
+          | {
+              decidedBy: 'person'
+              decidedVia: ProcessPersonDecisionVia
+            }
+          | {
+              decidedBy: 'agent'
+              decidedVia: 'tool'
+              toolName: string
+              chatContextId: string
+            }
+          | {
+              decidedBy: 'manager'
+              decidedVia: 'manager'
+              toolName: string
+              chatContextId: string
+            }
+        legs: {
+          [key: string]: ProcessGroupHandoffLeg
+        }
+        held: {
+          [key: string]: number
+        }
+        delivery?: {
+          outcome: 'delivered' | 'failed' | 'skipped'
+          channel?: string
+          detail?: string
+          at: number
+        }
+        observations: {
+          [key: string]: ProcessGroupHandoffObservation
+        }
+        status: 'awaiting-review' | 'complete'
+        completedAt?: number
+      }
+    }
     /**
      * A pull request failed and can be tried again.
      */
@@ -56738,6 +59471,10 @@ export type AttachProcessGroupLegPullRequestResponses = {
          * Its story’s code-review follow-ups still pending.
          */
         followUps: number
+        /**
+         * Changes approved on its run that have not started: approving waits until they start or are withdrawn.
+         */
+        changes: number
       }
       /**
        * Its run waits for other work before its proof.
@@ -56817,6 +59554,7 @@ export type AttachProcessGroupLegPullRequestResponses = {
     leftForYou: {
       needsYou: number
       followUps: number
+      changes: number
       /**
        * Nothing is left on any leg.
        */
@@ -56910,6 +59648,170 @@ export type ResolveProcessGroupLegBaseResponses = {
      * The group waits for its one decision.
      */
     canDecide: boolean
+    reviewHandoff?: {
+      /**
+       * The sign-off shows it: offered now, or posted already.
+       */
+      offered: boolean
+      /**
+       * The shared output’s label.
+       */
+      label?: string
+      /**
+       * The post, word for word, as it goes out.
+       */
+      text?: string
+      channel?: {
+        kind: 'channel' | 'thread'
+        /**
+         * The channel’s name, once Slack named it.
+         */
+        name?: string
+        /**
+         * The channel’s link, or the watched thread’s.
+         */
+        permalink: string
+      }
+      /**
+       * Why it cannot be posted now; empty when it can, or once it was.
+       */
+      problems: Array<string>
+      /**
+       * The files that go with the post — each file its text names in backticks, attached to the one message — before it is posted and after.
+       */
+      attachments?: Array<{
+        /**
+         * The name its text cites and it is attached under.
+         */
+        name: string
+        mediaType?: string
+        /**
+         * The store it is filed in.
+         */
+        projectId: string
+        /**
+         * The filed item it is.
+         */
+        evidenceId: string
+        /**
+         * Where its bytes are downloaded, relative to /api/v1.
+         */
+        downloadPath: string
+      }>
+      posted?: {
+        /**
+         * The conversation id it was posted in.
+         */
+        channel: string
+        ts: string
+        permalink: string
+        postedAt: string
+        inReview?: {
+          ticketKey: string
+          /**
+           * When the move was last tried.
+           */
+          at: string
+          move: {
+            moved: boolean
+            /**
+             * The status it was to move to.
+             */
+            status: string
+            /**
+             * The status it left, when it moved.
+             */
+            from?: string
+            /**
+             * One line: moved, or there already.
+             */
+            detail?: string
+            /**
+             * Why it was not moved.
+             */
+            error?: string
+          }
+          /**
+           * The ticket tracker refused the move: trying it again is offered.
+           */
+          canRetry: boolean
+        }
+      }
+      edit?: {
+        /**
+         * The written output, else its template filled with what is known so far.
+         */
+        text: string
+        /**
+         * It is the template filled in, not the written output.
+         */
+        draft: boolean
+        template?: {
+          /**
+           * The note’s name.
+           */
+          label: string
+          noteId: string
+          /**
+           * The group whose note it is.
+           */
+          groupId?: string
+          /**
+           * The project whose note it is.
+           */
+          projectId?: string
+        }
+      }
+      delivery:
+        | 'ready'
+        | 'manual-only'
+        | 'failed'
+        | 'uncertain'
+        | 'posted'
+        | 'manual-confirmed'
+        | 'blocked'
+      deliveryDetail?: string
+      review?: {
+        id: string
+        by: 'person'
+        at: number
+        note?: string
+        decision?:
+          | {
+              decidedBy: 'person'
+              decidedVia: ProcessPersonDecisionVia
+            }
+          | {
+              decidedBy: 'agent'
+              decidedVia: 'tool'
+              toolName: string
+              chatContextId: string
+            }
+          | {
+              decidedBy: 'manager'
+              decidedVia: 'manager'
+              toolName: string
+              chatContextId: string
+            }
+        legs: {
+          [key: string]: ProcessGroupHandoffLeg
+        }
+        held: {
+          [key: string]: number
+        }
+        delivery?: {
+          outcome: 'delivered' | 'failed' | 'skipped'
+          channel?: string
+          detail?: string
+          at: number
+        }
+        observations: {
+          [key: string]: ProcessGroupHandoffObservation
+        }
+        status: 'awaiting-review' | 'complete'
+        completedAt?: number
+      }
+    }
     /**
      * A pull request failed and can be tried again.
      */
@@ -57042,6 +59944,10 @@ export type ResolveProcessGroupLegBaseResponses = {
          * Its story’s code-review follow-ups still pending.
          */
         followUps: number
+        /**
+         * Changes approved on its run that have not started: approving waits until they start or are withdrawn.
+         */
+        changes: number
       }
       /**
        * Its run waits for other work before its proof.
@@ -57121,6 +60027,7 @@ export type ResolveProcessGroupLegBaseResponses = {
     leftForYou: {
       needsYou: number
       followUps: number
+      changes: number
       /**
        * Nothing is left on any leg.
        */
@@ -57156,6 +60063,55 @@ export type ResolveProcessGroupLegBaseResponses = {
 
 export type ResolveProcessGroupLegBaseResponse =
   ResolveProcessGroupLegBaseResponses[keyof ResolveProcessGroupLegBaseResponses]
+
+export type SetProcessGroupLegBaseData = {
+  body: {
+    baseBranch?: unknown | string
+    stackAfter?: unknown | string
+  }
+  path: {
+    groupRunId: string
+    legId: string
+  }
+  query?: never
+  url: '/api/v1/process-group-runs/{groupRunId}/legs/{legId}'
+}
+
+export type SetProcessGroupLegBaseErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type SetProcessGroupLegBaseError =
+  SetProcessGroupLegBaseErrors[keyof SetProcessGroupLegBaseErrors]
+
+export type SetProcessGroupLegBaseResponses = {
+  /**
+   * Default Response
+   */
+  200: ProcessGroupRun
+}
+
+export type SetProcessGroupLegBaseResponse =
+  SetProcessGroupLegBaseResponses[keyof SetProcessGroupLegBaseResponses]
 
 export type ReopenProcessGroupRunData = {
   body?: never
@@ -57410,6 +60366,170 @@ export type AskForProcessGroupRunTicketFeedbackChangesResponses = {
      * The group waits for its one decision.
      */
     canDecide: boolean
+    reviewHandoff?: {
+      /**
+       * The sign-off shows it: offered now, or posted already.
+       */
+      offered: boolean
+      /**
+       * The shared output’s label.
+       */
+      label?: string
+      /**
+       * The post, word for word, as it goes out.
+       */
+      text?: string
+      channel?: {
+        kind: 'channel' | 'thread'
+        /**
+         * The channel’s name, once Slack named it.
+         */
+        name?: string
+        /**
+         * The channel’s link, or the watched thread’s.
+         */
+        permalink: string
+      }
+      /**
+       * Why it cannot be posted now; empty when it can, or once it was.
+       */
+      problems: Array<string>
+      /**
+       * The files that go with the post — each file its text names in backticks, attached to the one message — before it is posted and after.
+       */
+      attachments?: Array<{
+        /**
+         * The name its text cites and it is attached under.
+         */
+        name: string
+        mediaType?: string
+        /**
+         * The store it is filed in.
+         */
+        projectId: string
+        /**
+         * The filed item it is.
+         */
+        evidenceId: string
+        /**
+         * Where its bytes are downloaded, relative to /api/v1.
+         */
+        downloadPath: string
+      }>
+      posted?: {
+        /**
+         * The conversation id it was posted in.
+         */
+        channel: string
+        ts: string
+        permalink: string
+        postedAt: string
+        inReview?: {
+          ticketKey: string
+          /**
+           * When the move was last tried.
+           */
+          at: string
+          move: {
+            moved: boolean
+            /**
+             * The status it was to move to.
+             */
+            status: string
+            /**
+             * The status it left, when it moved.
+             */
+            from?: string
+            /**
+             * One line: moved, or there already.
+             */
+            detail?: string
+            /**
+             * Why it was not moved.
+             */
+            error?: string
+          }
+          /**
+           * The ticket tracker refused the move: trying it again is offered.
+           */
+          canRetry: boolean
+        }
+      }
+      edit?: {
+        /**
+         * The written output, else its template filled with what is known so far.
+         */
+        text: string
+        /**
+         * It is the template filled in, not the written output.
+         */
+        draft: boolean
+        template?: {
+          /**
+           * The note’s name.
+           */
+          label: string
+          noteId: string
+          /**
+           * The group whose note it is.
+           */
+          groupId?: string
+          /**
+           * The project whose note it is.
+           */
+          projectId?: string
+        }
+      }
+      delivery:
+        | 'ready'
+        | 'manual-only'
+        | 'failed'
+        | 'uncertain'
+        | 'posted'
+        | 'manual-confirmed'
+        | 'blocked'
+      deliveryDetail?: string
+      review?: {
+        id: string
+        by: 'person'
+        at: number
+        note?: string
+        decision?:
+          | {
+              decidedBy: 'person'
+              decidedVia: ProcessPersonDecisionVia
+            }
+          | {
+              decidedBy: 'agent'
+              decidedVia: 'tool'
+              toolName: string
+              chatContextId: string
+            }
+          | {
+              decidedBy: 'manager'
+              decidedVia: 'manager'
+              toolName: string
+              chatContextId: string
+            }
+        legs: {
+          [key: string]: ProcessGroupHandoffLeg
+        }
+        held: {
+          [key: string]: number
+        }
+        delivery?: {
+          outcome: 'delivered' | 'failed' | 'skipped'
+          channel?: string
+          detail?: string
+          at: number
+        }
+        observations: {
+          [key: string]: ProcessGroupHandoffObservation
+        }
+        status: 'awaiting-review' | 'complete'
+        completedAt?: number
+      }
+    }
     /**
      * A pull request failed and can be tried again.
      */
@@ -57542,6 +60662,10 @@ export type AskForProcessGroupRunTicketFeedbackChangesResponses = {
          * Its story’s code-review follow-ups still pending.
          */
         followUps: number
+        /**
+         * Changes approved on its run that have not started: approving waits until they start or are withdrawn.
+         */
+        changes: number
       }
       /**
        * Its run waits for other work before its proof.
@@ -57621,6 +60745,7 @@ export type AskForProcessGroupRunTicketFeedbackChangesResponses = {
     leftForYou: {
       needsYou: number
       followUps: number
+      changes: number
       /**
        * Nothing is left on any leg.
        */
@@ -60670,6 +63795,153 @@ export type AttachRunWalkthroughFileResponses = {
 
 export type AttachRunWalkthroughFileResponse =
   AttachRunWalkthroughFileResponses[keyof AttachRunWalkthroughFileResponses]
+
+export type AddRunSignOffFileData = {
+  body: Blob | File
+  path: {
+    runId: string
+  }
+  query: {
+    /**
+     * The file’s name, with no folders in it: how the sign-off lists it, and how a ticket update cites it in backticks.
+     */
+    name: string
+  }
+  url: '/api/v1/process-runs/{runId}/sign-off/files'
+}
+
+export type AddRunSignOffFileErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  413: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type AddRunSignOffFileError = AddRunSignOffFileErrors[keyof AddRunSignOffFileErrors]
+
+export type AddRunSignOffFileResponses = {
+  /**
+   * A file a person added at a sign-off.
+   */
+  200: {
+    evidenceId: string
+    /**
+     * The store it is in: its project’s, or its group’s.
+     */
+    projectId: string
+    name: string
+    kind: string
+    mediaType: string
+    /**
+     * Where its bytes are downloaded, relative to /api/v1.
+     */
+    downloadPath: string
+  }
+}
+
+export type AddRunSignOffFileResponse = AddRunSignOffFileResponses[keyof AddRunSignOffFileResponses]
+
+export type AddGroupSignOffFileData = {
+  body: Blob | File
+  path: {
+    groupRunId: string
+  }
+  query: {
+    /**
+     * The file’s name, with no folders in it: how the sign-off lists it, and how a ticket update cites it in backticks.
+     */
+    name: string
+    /**
+     * The leg whose run the file is added to.
+     */
+    legId: string
+  }
+  url: '/api/v1/process-group-runs/{groupRunId}/sign-off/files'
+}
+
+export type AddGroupSignOffFileErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  413: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type AddGroupSignOffFileError = AddGroupSignOffFileErrors[keyof AddGroupSignOffFileErrors]
+
+export type AddGroupSignOffFileResponses = {
+  /**
+   * A file a person added at a sign-off.
+   */
+  200: {
+    evidenceId: string
+    /**
+     * The store it is in: its project’s, or its group’s.
+     */
+    projectId: string
+    name: string
+    kind: string
+    mediaType: string
+    /**
+     * Where its bytes are downloaded, relative to /api/v1.
+     */
+    downloadPath: string
+  }
+}
+
+export type AddGroupSignOffFileResponse =
+  AddGroupSignOffFileResponses[keyof AddGroupSignOffFileResponses]
 
 export type GetProjectDesignData = {
   body?: never
@@ -82215,6 +85487,7 @@ export type ClearColleagueReviewSourceResponses = {
        */
       defaultMode?: 'inline' | 'process'
       mergedTicketStatus?: string
+      inReviewTicketStatus?: string
     }
   }
 }
@@ -82360,6 +85633,7 @@ export type GetColleagueReviewSourceResponses = {
        */
       defaultMode?: 'inline' | 'process'
       mergedTicketStatus?: string
+      inReviewTicketStatus?: string
     }
   }
 }
@@ -82548,6 +85822,7 @@ export type SetColleagueReviewSourceResponses = {
        */
       defaultMode?: 'inline' | 'process'
       mergedTicketStatus?: string
+      inReviewTicketStatus?: string
     }
   }
 }
@@ -82577,6 +85852,10 @@ export type SetColleagueReviewSourceSettingsData = {
      * The ticket status to move a ticket to once every pull request of its approved review merged, e.g. `In QA`; null or empty leaves tickets where they are.
      */
     mergedTicketStatus?: unknown | string
+    /**
+     * The ticket status to move a ticket to once its update is posted for review, e.g. `In Review`; null or empty leaves tickets where they are.
+     */
+    inReviewTicketStatus?: unknown | string
   }
   path: {
     groupId: string
@@ -82724,6 +86003,7 @@ export type SetColleagueReviewSourceSettingsResponses = {
        */
       defaultMode?: 'inline' | 'process'
       mergedTicketStatus?: string
+      inReviewTicketStatus?: string
     }
   }
 }

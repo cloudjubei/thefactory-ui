@@ -4,9 +4,12 @@ import {
   SIGN_OFF_OUTPUT_COPY,
   SIGN_OFF_OUTPUT_EMPTY_DRAFT,
   SIGN_OFF_OUTPUT_PROBLEMS,
+  SIGN_OFF_OUTPUT_TEST_DETAIL_LABELS,
+  SIGN_OFF_OUTPUT_TEST_DETAILS,
   signOffOutputDraftOf,
   signOffOutputDraftProblem,
   signOffOutputOfDraft,
+  signOffOutputTestDetailOf,
   type SignOffOutputFormDraft,
   type SignOffOutputSettingView,
   type SignOffTemplateChoice,
@@ -27,6 +30,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '../../primitives/Select'
+import SegmentedControl from '../../primitives/SegmentedControl'
 import { Switch } from '../../primitives/Switch'
 
 export interface SignOffOutputSettingsPanelProps {
@@ -137,6 +141,23 @@ function OutputFields({
           {SIGN_OFF_OUTPUT_COPY.perRepoHint}
         </Text>
       </View>
+      <Field
+        label={SIGN_OFF_OUTPUT_COPY.testDetailField}
+        hint={SIGN_OFF_OUTPUT_COPY.testDetailHint}
+      >
+        <SegmentedControl
+          size="sm"
+          ariaLabel={SIGN_OFF_OUTPUT_COPY.testDetailField}
+          value={signOffOutputTestDetailOf(draft)}
+          onChange={(value) =>
+            onChange({ ...draft, testDetail: value === 'detailed' ? 'detailed' : 'plain' })
+          }
+          options={SIGN_OFF_OUTPUT_TEST_DETAILS.map((detail) => ({
+            value: detail,
+            label: SIGN_OFF_OUTPUT_TEST_DETAIL_LABELS[detail],
+          }))}
+        />
+      </Field>
     </View>
   )
 }
@@ -172,6 +193,7 @@ function OutputBody({
           {SIGN_OFF_OUTPUT_COPY.templateField}: {view.templateLabel}
         </Text>
         <Text style={{ fontSize: 14, color: theme.text.primary }}>{view.shapeLabel}</Text>
+        <Text style={{ fontSize: 14, color: theme.text.primary }}>{view.testDetailLabel}</Text>
         {view.templateProblem ? <Alert>{view.templateProblem}</Alert> : null}
         <Text style={{ fontSize: 12, color: theme.text.secondary }}>
           {SIGN_OFF_OUTPUT_COPY.changeOnGroup(view.groupTitle ?? '')}
@@ -305,7 +327,7 @@ export default function SignOffOutputSettingsPanel({
                   ) : null}
                 </View>
                 <Text numberOfLines={1} style={{ fontSize: 12, color: theme.text.secondary }}>
-                  {view.templateLabel} · {view.shapeLabel}
+                  {view.templateLabel} · {view.shapeLabel} · {view.testDetailLabel}
                 </Text>
               </View>
               {view.templateProblem ? (

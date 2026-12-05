@@ -263,6 +263,9 @@ const state = (over: Partial<GroupSignOffState> = {}): GroupSignOffState => ({
   drafts: {},
   saving: [],
   fetches: {},
+  testDetails: {},
+  rewriting: [],
+  rewriteErrors: {},
   ...over,
 })
 
@@ -293,6 +296,7 @@ const actions: SignOffOutputActions = {
   cancelEdit: noop,
   saveDraft: refused,
   keepEdit: refused,
+  rewrite: refused,
 }
 
 const chipsOf = (view: GroupSignOffData, held: GroupSignOffState): SignOffOutputChipView[] =>
@@ -764,9 +768,37 @@ export const GROUP_SIGN_OFF_SCENES: Scene[] = [
           ),
       },
       {
+        id: 'tests-detailed',
+        title: 'Tests switched to Detailed',
+        description:
+          'Each written section has a Tests switch, at its output’s setting. Picking the other detail moves the switch at once and writes that one document again; the text dims until the new version comes.',
+        render: () =>
+          page(
+            <Panel
+              held={state({ testDetails: { [PR_BE_KEY]: 'detailed' }, rewriting: [PR_BE_KEY] })}
+            />,
+          ),
+      },
+      {
+        id: 'tests-rewrite-failed',
+        title: 'A rewrite that failed',
+        description: 'The switch goes back to the detail it was at, and says why.',
+        render: () =>
+          page(
+            <Panel
+              held={state({
+                rewriteErrors: {
+                  [PR_BE_KEY]:
+                    'No agent model is set up, so it cannot be rewritten. Add one in Settings.',
+                },
+              })}
+            />,
+          ),
+      },
+      {
         id: 'read-only',
         title: 'After the decision',
-        description: 'Read and copy; no Edit.',
+        description: 'Read and copy; no Edit and no Tests switch.',
         render: () =>
           page(
             <Panel view={data({ canEditOutputs: false })} held={state()} label="Slack Message" />,

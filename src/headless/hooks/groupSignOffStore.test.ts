@@ -9,6 +9,7 @@ const api = vi.hoisted(() => ({
   bringInGroupSignOffPushed: vi.fn(),
   readSignOffOutput: vi.fn(),
   saveSignOffOutput: vi.fn(),
+  rewriteSignOffOutput: vi.fn(),
   readSignOffAttachment: vi.fn(),
   completeGroupSignOff: vi.fn(),
 }))
@@ -544,5 +545,76 @@ describe('an attachment', () => {
   it('has nothing to fetch for a link', async () => {
     expect(await store().readAttachment({ ...attachment, downloadPath: undefined })).toBeUndefined()
     expect(api.readSignOffAttachment).not.toHaveBeenCalled()
+  })
+})
+
+describe('a rewrite at another test detail', () => {
+  it('shows the detail picked at once, then takes the new version the answer gives', async () => {
+    const s = await opened()
+    const rewriting = deferred<SignOffOutputDocument>()
+    api.rewriteSignOffOutput.mockReturnValueOnce(rewriting.promise)
+    const done = s.rewrite(KEY, 'detailed')
+    expect(s.getState().testDetails[KEY]).toBe('detailed')
+    expect(s.getState().rewriting).toEqual([KEY])
+    rewriting.resolve(doc('b', 'with counts'))
+    expect(await done).toBe(true)
+    expect(api.rewriteSignOffOutput).toHaveBeenCalledWith('g1', 'a', 'detailed')
+    expect(s.getState().documents.b?.text).toBe('with counts')
+    expect(s.getState().data?.outputs[0]?.sections[0]?.evidenceId).toBe('b')
+    expect(s.getState().testDetails[KEY]).toBe('detailed')
+    expect(s.getState().rewriting).toEqual([])
+  })
+
+  it('goes back to the detail it was at, and says why, when it fails', async () => {
+    const s = await opened()
+    api.rewriteSignOffOutput.mockResolvedValueOnce(doc('b'))
+    await s.rewrite(KEY, 'detailed')
+    api.rewriteSignOffOutput.mockRejectedValueOnce(refused(502, 'The model failed.'))
+    expect(await s.rewrite(KEY, 'plain')).toBe(false)
+    expect(s.getState().testDetails[KEY]).toBe('detailed')
+    expect(s.getState().rewriteErrors[KEY]).toBe('The model failed.')
+    expect(s.getState().rewriting).toEqual([])
+  })
+
+  it('forgets a detail never rewritten to when the first one fails, reading the view again when its version is gone', async () => {
+    const s = await opened()
+    api.rewriteSignOffOutput.mockRejectedValueOnce(refused(404, 'Superseded.'))
+    api.readGroupSignOff.mockResolvedValueOnce(view('c'))
+    expect(await s.rewrite(KEY, 'detailed')).toBe(false)
+    expect(s.getState().testDetails).toEqual({})
+    expect(s.getState().rewriteErrors[KEY]).toBe('Superseded.')
+    expect(s.getState().documents.c).toBeDefined()
+  })
+
+  it('clears the last failure when tried again', async () => {
+    const s = await opened()
+    api.rewriteSignOffOutput.mockRejectedValueOnce(refused(502, 'No.'))
+    await s.rewrite(KEY, 'detailed')
+    const again = deferred<SignOffOutputDocument>()
+    api.rewriteSignOffOutput.mockReturnValueOnce(again.promise)
+    const done = s.rewrite(KEY, 'detailed')
+    expect(s.getState().rewriteErrors).toEqual({})
+    again.resolve(doc('b'))
+    await done
+  })
+
+  it('sends nothing for a section not written, while one is under way, or while it is edited', async () => {
+    const empty = await opened('')
+    api.readGroupSignOff.mockResolvedValueOnce(view(undefined))
+    await empty.refresh()
+    expect(await empty.rewrite(KEY, 'detailed')).toBe(false)
+
+    const s = await opened()
+    const rewriting = deferred<SignOffOutputDocument>()
+    api.rewriteSignOffOutput.mockReturnValueOnce(rewriting.promise)
+    const first = s.rewrite(KEY, 'detailed')
+    expect(await s.rewrite(KEY, 'plain')).toBe(false)
+    rewriting.resolve(doc('b'))
+    await first
+
+    const edited = await opened()
+    edited.startEdit(KEY)
+    expect(await edited.rewrite(KEY, 'detailed')).toBe(false)
+    expect(api.rewriteSignOffOutput).toHaveBeenCalledTimes(1)
   })
 })
