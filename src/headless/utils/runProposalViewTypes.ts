@@ -40,6 +40,7 @@ export type RunProposalKind =
   | 'close-features'
   | 'already-landed'
   | 'wait'
+  | 'stop-cause'
 
 /**
  * One part of what a proposal says, collapsed to a line on its card and opened

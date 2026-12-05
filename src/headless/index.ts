@@ -171,6 +171,7 @@ export {
   resolveResumeMode,
 } from './utils/crossProjectSettings'
 export {
+  CROSS_PROJECT_ACCEPTANCE_OPTIONS,
   CROSS_PROJECT_RESUME_COPY,
   CROSS_PROJECT_RESUME_OPTIONS,
   CROSS_PROJECT_USE_DEFAULT,
@@ -3035,6 +3036,17 @@ export {
   withGroupPlanAnswer,
 } from './utils/groupPlanGate'
 export * from './utils/groupPlanGateConstants'
+export {
+  planGateChangesNothing,
+  planGateClamp,
+  planGateFeatureViews,
+  planGateFieldView,
+  planGateOneLine,
+  planGateSameWords,
+  planGateTextNote,
+} from './utils/planGateChanges'
+export * from './utils/planGateChangesConstants'
+export type * from './utils/planGateChangesTypes'
 export type * from './utils/groupPlanGateTypes'
 export { readStoryPlan, saveStoryPlanAnswer } from './api/storyPlanApi'
 export {
@@ -3560,6 +3572,8 @@ export {
   useProcessRunBringInPushed,
   type UseProcessRunBringInPushed,
 } from './hooks/useProcessRunBringInPushed'
+export { useProcessRunStopCause, type UseProcessRunStopCause } from './hooks/useProcessRunStopCause'
+export { takeProcessRunStopCause } from './api/processRunStopCauseApi'
 export {
   processGrantTurnLimitView,
   processLaunchTurnLimitView,
@@ -4597,6 +4611,19 @@ export {
   PROCESS_OUTSIDE_WAIT_COPY,
 } from './utils/processOutsideWaitConstants'
 export type { ProcessOutsideWaitView } from './utils/processOutsideWaitTypes'
+export { processStopCauseRequestId, processStopCauseView } from './utils/processStopCause'
+export {
+  PROCESS_STOP_CAUSE_COPY,
+  PROCESS_STOP_CAUSE_SENDING,
+} from './utils/processStopCauseConstants'
+export type {
+  ProcessStopCauseInput,
+  ProcessStopCauseMoveView,
+  ProcessStopCausePending,
+  ProcessStopCauseRequestRow,
+  ProcessStopCauseTaken,
+  ProcessStopCauseView,
+} from './utils/processStopCauseTypes'
 export {
   groupSignOffWaitLine,
   isProcessParkWaitingElsewhere,
@@ -4881,7 +4908,6 @@ export { useGroupRunAddLeg, type UseGroupRunAddLeg } from './hooks/useGroupRunAd
 export {
   groupRunAddLegBody,
   groupRunAddLegButton,
-  groupRunAddLegStoryInput,
   groupRunAddLegView,
 } from './utils/groupRunAddLeg'
 export {
@@ -4897,6 +4923,7 @@ export type {
   GroupRunAddLegView,
 } from './utils/groupRunAddLegTypes'
 export { useGroupSignOff, type UseGroupSignOff } from './hooks/useGroupSignOff'
+export { useRunSignOffOutputs, type UseRunSignOffOutputs } from './hooks/useRunSignOffOutputs'
 export { evidenceDataUri } from './hooks/evidenceImageLoader'
 export {
   groupSignOffAnswers,
@@ -4947,6 +4974,9 @@ export type {
   SignOffOutputLayout,
   SignOffOutputPanelView,
   SignOffOutputSectionView,
+  SignOffOutputsData,
+  SignOffOutputsHeld,
+  SignOffOutputsState,
   SignOffTextSegment,
 } from './utils/groupSignOffTypes'
 export { useRunWalkthrough, type UseRunWalkthrough } from './hooks/useRunWalkthrough'

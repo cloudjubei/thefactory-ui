@@ -1,5 +1,6 @@
 import type { FeatureRequestAcceptance, FeatureRequestResumeMode } from 'thefactory-tools/types'
 import {
+  CROSS_PROJECT_ACCEPTANCE_OPTIONS,
   CROSS_PROJECT_RESUME_COPY,
   CROSS_PROJECT_RESUME_OPTIONS,
   CROSS_PROJECT_USE_DEFAULT,
@@ -7,16 +8,6 @@ import {
   useCrossProjectSettings,
 } from '../../../headless'
 import { NativeSelect } from '../../primitives/NativeSelect'
-
-/**
- * `autonomous` is intentionally omitted — its auto-accept/auto-run handling is deferred, so only the
- * two backend-enforced modes are offered. `off` → inbound requests are auto-rejected; `manual` →
- * they wait for a human accept.
- */
-const ACCEPTANCE_OPTIONS: { value: FeatureRequestAcceptance; label: string }[] = [
-  { value: 'manual', label: 'Manual — hold for my approval' },
-  { value: 'off', label: 'Off — decline inbound requests' },
-]
 
 /**
  * D.6 settings: the receiver **cross-project acceptance** policy and the sender's **resume mode**
@@ -28,6 +19,8 @@ export default function CrossProjectSettings() {
   const { projectId, project } = useActiveProject()
   const { loading, effective, global, override, setGlobal, setOverride, resume } =
     useCrossProjectSettings(projectId)
+  const acceptanceLabel = (mode: FeatureRequestAcceptance) =>
+    CROSS_PROJECT_ACCEPTANCE_OPTIONS.find((option) => option.value === mode)?.short ?? mode
   const resumeLabel = (mode: FeatureRequestResumeMode) =>
     CROSS_PROJECT_RESUME_OPTIONS.find((option) => option.value === mode)?.short ?? mode
 
@@ -47,7 +40,7 @@ export default function CrossProjectSettings() {
           disabled={loading}
           onChange={(e) => void setGlobal(e.target.value as FeatureRequestAcceptance)}
         >
-          {ACCEPTANCE_OPTIONS.map((o) => (
+          {CROSS_PROJECT_ACCEPTANCE_OPTIONS.map((o) => (
             <option key={o.value} value={o.value}>
               {o.label}
             </option>
@@ -70,15 +63,18 @@ export default function CrossProjectSettings() {
               )
             }}
           >
-            <option value={CROSS_PROJECT_USE_DEFAULT}>Use default ({global})</option>
-            {ACCEPTANCE_OPTIONS.map((o) => (
+            <option value={CROSS_PROJECT_USE_DEFAULT}>
+              Use default ({acceptanceLabel(global)})
+            </option>
+            {CROSS_PROJECT_ACCEPTANCE_OPTIONS.map((o) => (
               <option key={o.value} value={o.value}>
                 {o.label}
               </option>
             ))}
           </NativeSelect>
           <p className="text-xs text-(--text-secondary)">
-            Effective for this project: <span className="font-medium">{effective}</span>
+            Effective for this project:{' '}
+            <span className="font-medium">{acceptanceLabel(effective)}</span>
           </p>
         </div>
       ) : null}

@@ -45,6 +45,7 @@ describe('ticketUpdateCard', () => {
       segments: [{ text: data().text, unfilled: false }],
       where: TICKET_UPDATE_COPY.to('#proj-team'),
       channelLink: { label: TICKET_UPDATE_COPY.openChannel, url: CHANNEL.permalink },
+      attachHint: TICKET_UPDATE_COPY.attachHint,
       problems: [],
       canPost: true,
       button: TICKET_UPDATE_COPY.post,
@@ -192,6 +193,21 @@ describe('ticketUpdateCard', () => {
     )
     expect(card?.phase).toBe('posted')
     expect(card?.attachments?.files.map((f) => f.name)).toEqual(['after.png'])
+  })
+
+  it('says how a file is attached until the post goes, with or without files yet', () => {
+    expect(ticketUpdateCard(state())?.attachHint).toBe(TICKET_UPDATE_COPY.attachHint)
+    expect(
+      ticketUpdateCard(state({ data: data({ attachments: [file('after.png', 'image/png')] }) }))
+        ?.attachHint,
+    ).toBe(TICKET_UPDATE_COPY.attachHint)
+    expect(TICKET_UPDATE_COPY.attachHint).toContain('backticks')
+  })
+
+  it('says nothing of attaching once the post went', () => {
+    expect(ticketUpdateCard(state({ data: data({ posted: POSTED }) }))).not.toHaveProperty(
+      'attachHint',
+    )
   })
 
   it('lists no files for a post that goes alone', () => {

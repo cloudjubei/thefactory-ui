@@ -44,11 +44,18 @@ const friendly = (at: number): string => formatFriendlyTimestamp(new Date(at).to
 const sentence = (labels: readonly string[]): string =>
   processWaitForLabels(labels.map((label) => ({ label })))
 
-/** Whether a park waits on work elsewhere — blockers, or other work — with nothing asked of the person. Pure. */
+/**
+ * Whether a park waits on work elsewhere — blockers, other work, or uncommitted
+ * work in its base's checkout — with nothing asked of the person. Pure.
+ */
 export function isProcessParkWaitingElsewhere(
   park: Pick<ProcessPark, 'reason'> | undefined,
 ): boolean {
-  return park?.reason === 'waiting-on-blockers' || park?.reason === 'waiting-on-work'
+  return (
+    park?.reason === 'waiting-on-blockers' ||
+    park?.reason === 'waiting-on-work' ||
+    park?.reason === 'waiting-on-checkout'
+  )
 }
 
 /** Whether a run is parked at its wait for other work before its proof. Pure. */

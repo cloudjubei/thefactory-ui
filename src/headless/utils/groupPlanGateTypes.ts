@@ -1,5 +1,6 @@
 import type { GetProcessGroupPlanResponse } from '../api/generated/types.gen'
 
+import type { PlanGateFeatureView } from './planGateChangesTypes'
 import type { StoryPlanGateView, StoryPlanRunPhase } from './storyPlanGateTypes'
 
 /** A group run whose stories are being planned, as the host reads it. */
@@ -18,6 +19,8 @@ export type GroupPlanLegRow = {
   runId: string
   /** The story's plan as the gate shows it; absent once applied or discarded. */
   view?: StoryPlanGateView
+  /** Each feature the plan adds or changes, field by field; absent when the story could not be read. */
+  changes?: PlanGateFeatureView[]
   /** Why the story's planning run stopped outside its gate — its plan not applied. */
   stopped?: string
 }

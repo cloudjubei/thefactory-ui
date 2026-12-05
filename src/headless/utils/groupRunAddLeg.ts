@@ -12,7 +12,6 @@ import type {
   GroupRunAddLegDraft,
   GroupRunAddLegInput,
   GroupRunAddLegOption,
-  GroupRunAddLegStoryInput,
   GroupRunAddLegView,
 } from './groupRunAddLegTypes'
 
@@ -127,27 +126,20 @@ export function groupRunAddLegView(
   }
 }
 
-/** The add-leg route's body for a story picked or made: a repo outside the group joins it. Pure. */
+/**
+ * The add-leg route's body for a story picked, or one the backend starts from
+ * the group story in the same call: a repo outside the group joins it. Pure.
+ */
 export function groupRunAddLegBody(
   draft: Required<Pick<GroupRunAddLegDraft, 'projectId' | 'storyId'>> & GroupRunAddLegDraft,
   members: readonly string[] | undefined,
 ): AddProcessGroupLegData['body'] {
   return {
     projectId: draft.projectId,
-    storyId: draft.storyId,
+    ...(draft.storyId === GROUP_RUN_ADD_LEG_FROM_GROUP_STORY
+      ? { fromGroupStory: true }
+      : { storyId: draft.storyId }),
     dependsOn: draft.after && draft.after !== GROUP_RUN_ADD_LEG_NO_AFTER ? [draft.after] : [],
     joinGroup: members !== undefined && !members.includes(draft.projectId),
-  }
-}
-
-/** A story started in a repo from the group story: its title and description, and a line back to it. Pure. */
-export function groupRunAddLegStoryInput(groupStory: {
-  title: string
-  description: string
-}): GroupRunAddLegStoryInput {
-  const back = GROUP_RUN_ADD_LEG_TEXT.partOf(groupStory.title)
-  return {
-    title: groupStory.title,
-    description: groupStory.description.trim() ? `${groupStory.description}\n\n${back}` : back,
   }
 }

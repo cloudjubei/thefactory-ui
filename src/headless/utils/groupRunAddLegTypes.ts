@@ -64,12 +64,6 @@ export interface GroupRunAddLegButtonView {
   adding?: string
 }
 
-/** A story to start in the picked project from the group story. */
-export interface GroupRunAddLegStoryInput {
-  title: string
-  description: string
-}
-
 /** What the group run page's "Add a repo" holds. */
 export interface GroupRunAddLegState {
   open: boolean
@@ -84,9 +78,8 @@ export interface GroupRunAddLegState {
   error?: string
 }
 
-/** Where a group run's new story comes from: its group, and its group story when it has one. */
+/** What an add is checked against: the run's group story, which a new story is started from, and its group's members. */
 export interface GroupRunAddLegTarget {
-  groupId: string
   groupStoryId?: string
   /** The group's projects now; undefined while not read. */
   members: readonly string[] | undefined

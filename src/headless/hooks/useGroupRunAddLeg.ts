@@ -42,7 +42,6 @@ export function useGroupRunAddLeg(group: ProcessGroupRun | undefined): UseGroupR
     () =>
       group
         ? store.confirm({
-            groupId: group.groupId,
             ...(group.groupStoryId ? { groupStoryId: group.groupStoryId } : {}),
             members,
           })

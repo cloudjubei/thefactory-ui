@@ -161,6 +161,8 @@ export interface TicketUpdateCardView {
   channelLink?: ProcessDeliveryLink
   /** The files attached to the post, when any are: before posting and after. */
   attachments?: { label: string; files: TicketUpdateCardFile[] }
+  /** How a file is attached — named in the words in backticks — until the post goes. */
+  attachHint?: string
   problems: string[]
   canPost: boolean
   button: string

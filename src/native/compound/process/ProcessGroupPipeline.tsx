@@ -77,10 +77,14 @@ export type ProcessGroupPipelineProps = {
   onCopy?: (text: string) => unknown
   /** The app's file picker, for a Loom walkthrough's video; without it a step takes a link alone. */
   pickLoomVideo?: () => Promise<ChatAttachmentFile[]>
+  /** The app's file picker, for a file a person adds at the group sign-off; without it there is no Add a file. */
+  pickFiles?: () => Promise<ChatAttachmentFile[]>
   /** The host's model chip, for the agent the sign-off's "Test with me" helper runs on. */
   renderModelChip?: (slot: RunModelChipSlot) => ReactNode
   /** Open the group's run whose step this group run carries out; no link back without it. */
   onOpenParentRun?: (runId: string, groupId: string) => void
+  /** Open the ticket update's template note, by its in-app path; its name alone without it. */
+  onOpenTemplate?: (path: string) => void
 }
 
 const ENDED = ['succeeded', 'failed', 'cancelled']
@@ -105,8 +109,10 @@ export default function ProcessGroupPipeline({
   onSaveFile,
   onCopy,
   pickLoomVideo,
+  pickFiles,
   renderModelChip,
   onOpenParentRun,
+  onOpenTemplate,
 }: ProcessGroupPipelineProps) {
   const { theme, status } = useNativeTheme()
   const chat = useProcessGroupRunChat(groupRunId)
@@ -356,6 +362,7 @@ export default function ProcessGroupPipeline({
           <GroupTicketUpdateDraftPanel
             groupRunId={group.id}
             revision={`${group.status}:${group.park?.parkedAt ?? ''}`}
+            {...(onOpenTemplate ? { onOpenTemplate } : {})}
           />
         </View>
       ) : null}
@@ -368,6 +375,7 @@ export default function ProcessGroupPipeline({
             {...(onSaveFile ? { onSaveFile } : {})}
             {...(onCopy ? { onCopy } : {})}
             {...(pickLoomVideo ? { pickLoomVideo } : {})}
+            {...(pickFiles ? { pickFiles } : {})}
             {...(renderModelChip ? { renderModelChip } : {})}
             {...(onOpenChat ? { onOpenChat } : {})}
           />

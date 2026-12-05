@@ -1170,6 +1170,10 @@ export {
   default as RunOutsideWaitCard,
   type RunOutsideWaitCardProps,
 } from './compound/process/RunOutsideWaitCard'
+export {
+  default as RunStopCauseCard,
+  type RunStopCauseCardProps,
+} from './compound/process/RunStopCauseCard'
 export { default as RunWaitCard, type RunWaitCardProps } from './compound/process/RunWaitCard'
 export {
   default as LaunchWaitFields,
@@ -1433,6 +1437,14 @@ export {
   type DeploymentGroupScreenProps,
 } from './compound/deployment/DeploymentGroupScreen'
 export { default as PlanGatePanel, type PlanGatePanelProps } from './compound/process/PlanGatePanel'
+export {
+  default as PlanGateFeatureChanges,
+  type PlanGateFeatureChangesProps,
+} from './compound/process/PlanGateFeatureChanges'
+export {
+  default as PlanGateMarkChip,
+  type PlanGateMarkChipProps,
+} from './compound/process/PlanGateMarkChip'
 export { default as PlanGateBlock, type PlanGateBlockProps } from './compound/process/PlanGateBlock'
 export {
   default as StoryPlanCallout,

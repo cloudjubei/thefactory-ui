@@ -71,6 +71,34 @@ describe('showcase registry', () => {
     }
   })
 
+  it('shows what the group plan drafts, field by field, in every state the chosen design names', () => {
+    const scene = SCENES.find((s) => s.id === 'group-plan-gate')
+    const markup = (state: string) =>
+      renderToStaticMarkup(<>{scene?.states.find((s) => s.id === state)?.render()}</>)
+    expect(markup('changes')).toMatch(
+      /Formatting only[\s\S]*\+\d+ words[\s\S]*\+2 −1[\s\S]*\+1 · Notes/,
+    )
+    expect(markup('changes')).toMatch(/Approve/)
+    expect(markup('changes-open')).toMatch(/Was[\s\S]*Now[\s\S]*Show more/)
+    expect(markup('changes-two-legs')).toMatch(/NEW|New/)
+    expect(markup('changes-two-legs')).not.toMatch(/>Was</)
+    expect(markup('changes-nothing')).toMatch(/The plan changes nothing\./)
+  })
+
+  it('shows a stop caused in another project offered, held and delivered', () => {
+    const scene = SCENES.find((s) => s.id === 'stop-cause')
+    const markup = (state: string) =>
+      renderToStaticMarkup(<>{scene?.states.find((s) => s.id === state)?.render()}</>)
+    expect(scene?.states.map((s) => s.id)).toEqual(['offer', 'held', 'delivered'])
+    expect(markup('offer')).toMatch(/Caused in Factory UI[\s\S]*Fix it here[\s\S]*Ask Factory UI/)
+    expect(markup('held')).toMatch(/Waiting on Factory UI[\s\S]*Let StatusChip take a tone/)
+    expect(markup('held')).toMatch(/Open Factory UI chat/)
+    expect(markup('delivered')).toMatch(/Delivered — carrying on/)
+    for (const state of ['offer', 'held', 'delivered']) {
+      expect(markup(state)).not.toMatch(/\bland(ed|ing|s)?\b/i)
+    }
+  })
+
   it('has well-formed, unique scene and state ids', () => {
     expect(sceneProblems(SCENES)).toEqual([])
   })
@@ -486,6 +514,36 @@ describe('showcase registry', () => {
     expect(hovered.split('data-delete-preview="true"').length - 1).toBe(1)
     expect(hovered).toMatch(/opacity-100"><button[^>]*aria-label="Delete last message"/)
     expect(markup('background-results-last')).not.toMatch(/data-delete-preview/)
+  })
+
+  it('puts the Tests switch on a single run’s own outputs, keeps its pick, and says when a rewrite took too long', () => {
+    const markup = (state: string) =>
+      renderToStaticMarkup(
+        <>
+          {SCENES.find((s) => s.id === 'sign-off-outputs')
+            ?.states.find((s) => s.id === state)
+            ?.render()}
+        </>,
+      )
+    const text = (state: string) => markup(state).replace(/<[^>]+>/g, ' ')
+    const picked = (state: string) =>
+      /aria-checked="true"[^>]*>(?:<[^>]+>)*([A-Za-z]+)/.exec(markup(state))?.[1]
+    expect(text('run-tests')).toMatch(/Tests.*Plain.*Detailed/s)
+    expect(picked('run-tests')).toBe('Plain')
+    expect(picked('run-tests-rewriting')).toBe('Detailed')
+    expect(picked('run-tests-kept')).toBe('Detailed')
+    expect(picked('run-tests-timed-out')).toBe('Plain')
+    expect(text('run-tests-rewriting')).toMatch(/Rewriting with detailed tests/)
+    expect(text('run-tests-kept')).toMatch(/48\/48 passed/)
+    expect(text('run-tests-timed-out')).toMatch(/The rewrite took too long/)
+    for (const state of [
+      'run-tests',
+      'run-tests-rewriting',
+      'run-tests-kept',
+      'run-tests-timed-out',
+    ]) {
+      expect(text(state)).not.toMatch(/\bland(ed|ing)?\b/i)
+    }
   })
 
   it('offers the ticket update once the whole ticket is ready, holds it back with why, and shows where it went', () => {

@@ -2,12 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { ProcessGroupRun } from 'thefactory-tools/types'
 
 import type { Story } from '../api/generated'
-import {
-  groupRunAddLegBody,
-  groupRunAddLegButton,
-  groupRunAddLegStoryInput,
-  groupRunAddLegView,
-} from './groupRunAddLeg'
+import { groupRunAddLegBody, groupRunAddLegButton, groupRunAddLegView } from './groupRunAddLeg'
 import {
   GROUP_RUN_ADD_LEG_FROM_GROUP_STORY,
   GROUP_RUN_ADD_LEG_NO_AFTER,
@@ -223,16 +218,13 @@ describe('groupRunAddLegBody', () => {
       ]),
     ).toEqual({ projectId: 'be', storyId: 'a', dependsOn: [], joinGroup: false })
   })
-})
 
-describe('groupRunAddLegStoryInput', () => {
-  it('carries the group story’s title and description, with a line back to it', () => {
-    expect(groupRunAddLegStoryInput({ title: 'Messaging', description: 'Send them.' })).toEqual({
-      title: 'Messaging',
-      description: `Send them.\n\n${GROUP_RUN_ADD_LEG_TEXT.partOf('Messaging')}`,
-    })
-    expect(groupRunAddLegStoryInput({ title: 'Messaging', description: ' ' }).description).toBe(
-      GROUP_RUN_ADD_LEG_TEXT.partOf('Messaging'),
-    )
+  it('asks for a story started from the group story in place of naming one', () => {
+    expect(
+      groupRunAddLegBody(
+        { projectId: 'docs', storyId: GROUP_RUN_ADD_LEG_FROM_GROUP_STORY, after: 's-web' },
+        ['be'],
+      ),
+    ).toEqual({ projectId: 'docs', fromGroupStory: true, dependsOn: ['s-web'], joinGroup: true })
   })
 })

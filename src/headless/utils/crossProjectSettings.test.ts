@@ -6,7 +6,11 @@ import {
   resolveAcceptance,
   resolveResumeMode,
 } from './crossProjectSettings'
-import { CROSS_PROJECT_RESUME_OPTIONS } from './crossProjectSettingsConstants'
+import { FEATURE_REQUEST_ACCEPTANCE_MODES } from 'thefactory-tools/constants'
+import {
+  CROSS_PROJECT_ACCEPTANCE_OPTIONS,
+  CROSS_PROJECT_RESUME_OPTIONS,
+} from './crossProjectSettingsConstants'
 
 describe('isAcceptanceMode', () => {
   it.each(['off', 'manual', 'autonomous'])('accepts the known mode %s', (m) => {
@@ -83,5 +87,13 @@ describe('CROSS_PROJECT_RESUME_OPTIONS', () => {
       'notify',
       'auto',
     ])
+  })
+})
+
+describe('CROSS_PROJECT_ACCEPTANCE_OPTIONS', () => {
+  it('offers every stored mode once, manual first', () => {
+    const values = CROSS_PROJECT_ACCEPTANCE_OPTIONS.map((option) => option.value)
+    expect(values[0]).toBe('manual')
+    expect([...values].sort()).toEqual([...FEATURE_REQUEST_ACCEPTANCE_MODES].sort())
   })
 })

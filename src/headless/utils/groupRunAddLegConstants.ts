@@ -38,5 +38,4 @@ export const GROUP_RUN_ADD_LEG_TEXT = {
     ]
       .filter(Boolean)
       .join(' '),
-  partOf: (title: string) => `Part of the group story “${title}”.`,
 } as const

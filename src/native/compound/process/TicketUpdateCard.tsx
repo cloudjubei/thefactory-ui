@@ -138,6 +138,11 @@ export default function TicketUpdateCard({
           ))}
         </View>
       ) : null}
+      {view.attachHint ? (
+        <Text style={{ fontSize: 12, lineHeight: 17, color: theme.text.muted }}>
+          {view.attachHint}
+        </Text>
+      ) : null}
       {view.phase === 'blocked' ? (
         <View style={{ gap: 2 }}>
           <Text style={{ fontSize: 12, fontWeight: '600', color: status.on_hold.softFg }}>

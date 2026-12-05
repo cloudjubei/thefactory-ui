@@ -23,6 +23,7 @@ import { CHAT_STOP_SCENES } from '../scenes/chatStop'
 import { CHAT_TOOL_STEP_SCENES } from '../scenes/chatToolSteps'
 import { BACKGROUND_JOB_SCENES } from '../scenes/backgroundJobs'
 import { CIRCLING_SCENES } from '../scenes/circling'
+import { INTEGRATION_STOP_SCENES } from '../scenes/integrationStop'
 import { MERGE_RECOVERY_SCENES } from '../scenes/mergeRecoveries'
 import { MERGE_BASE_STOP_SCENES } from '../scenes/mergeBaseStop'
 import { CAPABILITY_SETTINGS_SCENES } from '../scenes/capabilitySettings'
@@ -50,6 +51,7 @@ import { SEND_TO_DEVELOPER_UNCHECKED_SCENES } from '../scenes/sendToDeveloperUnc
 import { RETRY_NOTE_DETAIL_SCENES } from '../scenes/retryNoteDetail'
 import { READY_ANSWER_SCENES } from '../scenes/readyAnswers'
 import { HAND_FINISH_SCENES } from '../scenes/handFinish'
+import { STOP_CAUSE_SCENES } from '../scenes/stopCause'
 import { REVIEW_GAP_SCENES } from '../scenes/reviewGap'
 import { RUN_WAITS_FOR_SCENES } from '../scenes/runWaitsFor'
 import { FEATURE_POOL_SCENES } from '../scenes/featurePool'
@@ -256,9 +258,11 @@ export const SCENES: readonly Scene[] = [
   ...RETRY_NOTE_DETAIL_SCENES,
   ...READY_ANSWER_SCENES,
   ...HAND_FINISH_SCENES,
+  ...STOP_CAUSE_SCENES,
   ...REVIEW_GAP_SCENES,
   ...CIRCLING_SCENES,
   ...MERGE_RECOVERY_SCENES,
+  ...INTEGRATION_STOP_SCENES,
   ...MERGE_BASE_STOP_SCENES,
   ...SPEND_LIMIT_SCENES,
   ...RETRY_DEFINITIONS_SCENES,

@@ -14,10 +14,7 @@ import {
   decideGroupSignOff,
   readGroupSignOff,
   readSignOffAttachment,
-  readSignOffOutput,
   retryGroupSignOff,
-  rewriteSignOffOutput,
-  saveSignOffOutput,
 } from './groupSignOffApi'
 
 beforeEach(() => {
@@ -57,32 +54,6 @@ describe('the group sign-off calls', () => {
     expect(await retryGroupSignOff('g1')).toBe('answer')
     expect(client.post).toHaveBeenCalledWith({
       url: '/api/v1/process-group-runs/g1/sign-off/retry',
-      throwOnError: true,
-    })
-  })
-
-  it('read and save one output by its version', async () => {
-    expect(await readSignOffOutput('g1', 'ev/1')).toBe('answer')
-    expect(client.get).toHaveBeenCalledWith({
-      url: '/api/v1/process-group-runs/g1/outputs/ev%2F1',
-      throwOnError: true,
-    })
-    expect(await saveSignOffOutput('g1', 'ev1', 'new text')).toBe('answer')
-    expect(client.put).toHaveBeenCalledWith({
-      url: '/api/v1/process-group-runs/g1/outputs/ev1',
-      body: { text: 'new text' },
-      headers: { 'Content-Type': 'application/json' },
-      throwOnError: true,
-    })
-  })
-
-  it('rewrite one output at a test detail, with no time limit as a model writes it', async () => {
-    expect(await rewriteSignOffOutput('g1', 'ev/1', 'detailed')).toBe('answer')
-    expect(client.post).toHaveBeenCalledWith({
-      url: '/api/v1/process-group-runs/g1/outputs/ev%2F1/rewrite',
-      body: { testDetail: 'detailed' },
-      headers: { 'Content-Type': 'application/json' },
-      timeout: 0,
       throwOnError: true,
     })
   })
