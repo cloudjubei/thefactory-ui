@@ -113,13 +113,14 @@ export const SOURCE_SIGN_IN_AGAIN: ReviewSourceStatus = {
   },
 }
 
-/** A thread with every review setting set: two statuses skipped, a reaction, checks run unasked. */
+/** A thread with every review setting set: two statuses skipped, a reaction, checks run unasked, both ticket moves. */
 export const SOURCE_SETTINGS_SET: ReviewSourceStatus = {
   ...SOURCE_READY,
   settings: {
     skipTicketStatuses: ['Done', 'Won’t do'],
     startReaction: 'eyes',
     runChecksUnasked: true,
+    inReviewTicketStatus: 'In Review',
     mergedTicketStatus: 'In QA',
   },
 }

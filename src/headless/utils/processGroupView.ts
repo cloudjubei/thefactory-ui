@@ -1,5 +1,6 @@
 import {
   PROCESS_GROUP_LANDING_SOURCE_WORDS,
+  PROCESS_GROUP_LEG_BASE_FELL_BACK,
   PROCESS_GROUP_REOPEN_CANCELLED,
   PROCESS_GROUP_REOPEN_LIVE,
   PROCESS_GROUP_REOPEN_NOTHING,
@@ -30,6 +31,7 @@ import {
 } from 'thefactory-tools/utils'
 import { GROUP_SIGN_OFF_TEXT } from './groupSignOffConstants'
 import { isGroupPublishPark } from './processDelivery'
+import { processGroupLegSettable } from './processGroupLegSettings'
 import {
   PROCESS_GROUP_CARD_CTA,
   PROCESS_GROUP_LANDED_RESUME_NEXT,
@@ -194,6 +196,15 @@ export function processGroupLegRows(group: ProcessGroupRun): ProcessGroupLegRow[
           ...(leg.followsOpenRun ? { follows: PROCESS_GROUP_LEG_FOLLOWS_OPEN_RUN } : {}),
           ...(leg.status === 'at-publish' && !groupPublishes ? { publishes: true as const } : {}),
           ...(publishesNow(group, leg) ? { publishesNow: true as const } : {}),
+          ...(processGroupLegSettable(group, leg) ? { settable: true as const } : {}),
+          ...(leg.baseFellBack
+            ? {
+                fellBack: PROCESS_GROUP_LEG_BASE_FELL_BACK(
+                  leg.baseFellBack.from,
+                  leg.baseFellBack.to,
+                ),
+              }
+            : {}),
         },
       ]
     }),
@@ -287,6 +298,7 @@ export function processGroupParkView(group: ProcessGroupRun): ProcessGroupParkVi
     choices: processGroupParkChoices(park),
     toMerge: retriesMerge ? [{ leg, mode: leg.integrationMode ?? 'merge' }] : [],
     modes: retriesMerge ? processGroupLegIntegrationModes(group, leg.id) : [],
+    ...(leg && processGroupLegSettable(group, leg) ? { settingsLeg: leg } : {}),
   }
 }
 

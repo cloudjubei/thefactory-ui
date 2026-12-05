@@ -44,6 +44,10 @@ export interface ProcessGroupLegRow {
   publishes?: true
   /** Its run stopped away from its publish gate: its work can be published as it stands. */
   publishesNow?: true
+  /** No run of it is going: where it starts can be changed in its settings. */
+  settable?: true
+  /** Why it started from another branch than the one it named. */
+  fellBack?: string
 }
 
 /** Resuming an ended group run: what it starts, or why it cannot yet. */
@@ -76,4 +80,6 @@ export interface ProcessGroupParkView {
   toMerge: Array<{ leg: ProcessGroupLeg; mode: ProcessIntegrationMode }>
   /** The merge modes that retry may choose between. */
   modes: readonly ProcessIntegrationMode[]
+  /** The leg that could not start, whose base can be changed before it is run again. */
+  settingsLeg?: ProcessGroupLeg
 }

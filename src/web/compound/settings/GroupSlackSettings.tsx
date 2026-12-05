@@ -43,6 +43,8 @@ export type SlackReviewSettingsActions = {
   onDefaultMode: (mode: ColleagueReviewMode) => void
   /** The Jira status a ticket moves to once its review merged; empty leaves it be. Without it, not offered. */
   onMergedTicketStatus?: (text: string) => void
+  /** The status a ticket moves to once its update is posted for review; empty leaves it be. Without it, not offered. */
+  onInReviewTicketStatus?: (text: string) => void
   /** Make a check required to merge or not. Without it, the checks are not offered. */
   onCheckRequired?: (repository: string, check: string, required: boolean) => void
 }
@@ -530,6 +532,15 @@ function SettingsPart({
         onCheckedChange={actions.onRunChecksUnasked}
         label={TEXT.runChecksUnasked}
       />
+      {actions.onInReviewTicketStatus ? (
+        <SavedField
+          label={TEXT.inReviewStatus}
+          hint={TEXT.inReviewStatusHint}
+          placeholder={TEXT.inReviewStatusPlaceholder}
+          saved={settings.inReviewTicketStatus}
+          onSave={actions.onInReviewTicketStatus}
+        />
+      ) : null}
       {actions.onMergedTicketStatus ? (
         <SavedField
           label={TEXT.mergedStatus}
@@ -616,6 +627,7 @@ export default function GroupSlackSettings({ groupId, layout }: GroupSlackSettin
       onRunChecksUnasked={slack.setRunChecksUnasked}
       onDefaultMode={slack.setDefaultMode}
       onMergedTicketStatus={slack.setMergedTicketStatus}
+      onInReviewTicketStatus={slack.setInReviewTicketStatus}
       mergeChecks={checks.view}
       onCheckRequired={checks.setRequired}
       knowledge={{

@@ -40,7 +40,7 @@ const OSC = {
 
 type PanelOptions = {
   owner?: SignOffOutputOwner
-  own?: (typeof PR_TEXT)[]
+  own?: SignOffOutputFormDraft[]
   notes?: typeof GROUP_NOTES
   scopeGroup?: boolean
   loading?: boolean
@@ -158,7 +158,7 @@ export const SIGN_OFF_OUTPUT_SETTINGS_SCENES: Scene[] = [
     component: 'SignOffOutputSettingsPanel',
     group: 'Settings',
     description:
-      'A group’s or a project’s sign-off outputs, in Settings → Group and → Project on all three apps: add, edit and remove them, choosing the template note and whether each is per repo. A project lists what it gets from its main group read-only, with where to change it. Three layouts; rows ship.',
+      'A group’s or a project’s sign-off outputs, in Settings → Group and → Project on all three apps: add, edit and remove them, choosing the template note, whether each is per repo, and how much it says of the tests. A project lists what it gets from its main group read-only, with where to change it. Three layouts; rows ship.',
     states: [
       {
         id: 'choose-layout',
@@ -230,6 +230,12 @@ export const SIGN_OFF_OUTPUT_SETTINGS_SCENES: Scene[] = [
         {
           openKey: 'pr text',
         },
+      ),
+      opened(
+        'edit-detailed-tests',
+        'Editing one with detailed tests',
+        'Tests says how much a run’s document tells of the work’s tests: plain words, or also the suites run and their counts. Saving any other change keeps it.',
+        { openKey: 'slack message', own: [PR_TEXT, { ...SLACK, testDetail: 'detailed' }] },
       ),
       opened(
         'edit-template-gone',

@@ -175,6 +175,42 @@ describe('processGroupProgress', () => {
 })
 
 describe('processGroupLegRows', () => {
+  it('offers the settings of a leg waiting to start or failed to start, and of no running one', () => {
+    const g = group({
+      legs: [
+        leg('tools'),
+        leg('ui', { dependsOn: ['tools'], status: 'blocked' }),
+        leg('site', { status: 'start-failed' }),
+      ],
+    })
+    expect(
+      processGroupLegRows(g)
+        .flat()
+        .map((r) => [r.leg.id, r.settable]),
+    ).toEqual([
+      ['tools', undefined],
+      ['site', true],
+      ['ui', true],
+    ])
+  })
+
+  it('says why a leg started from another branch than it named, and nothing for one that did not', () => {
+    const g = group({
+      legs: [
+        leg('tools', { baseBranch: 'dev', baseFellBack: { from: 'feature/znr-780', to: 'dev' } }),
+        leg('ui'),
+      ],
+    })
+    expect(
+      processGroupLegRows(g)
+        .flat()
+        .map((r) => [r.leg.id, r.fellBack]),
+    ).toEqual([
+      ['tools', 'feature/znr-780 has merged and is gone, so this leg started from dev.'],
+      ['ui', undefined],
+    ])
+  })
+
   it('offers a leg at its publish gate its own pull request while the others still work', () => {
     const [[ready, building]] = processGroupLegRows(
       group({
@@ -457,6 +493,20 @@ describe('processGroupCardView', () => {
 })
 
 describe('processGroupParkView', () => {
+  it('offers to change the base of a leg that could not start, and of no leg parked for another reason', () => {
+    const parked = (reason: 'leg-start-failed' | 'leg-failed', status: ProcessGroupLeg['status']) =>
+      processGroupParkView(
+        group({
+          status: 'parked',
+          park: { reason, legId: 'ui', message: 'ui could not start.', parkedAt: 0 },
+          legs: [leg('tools'), leg('ui', { status })],
+        }),
+      )!
+    expect(parked('leg-start-failed', 'start-failed').settingsLeg?.id).toBe('ui')
+    expect(parked('leg-failed', 'failed').settingsLeg).toBeUndefined()
+    expect(parked('leg-start-failed', 'running').settingsLeg).toBeUndefined()
+  })
+
   it('offers to try a failed merge again, on the mode it had, every mode allowed', () => {
     const view = processGroupParkView(
       group({

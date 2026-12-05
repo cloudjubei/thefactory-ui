@@ -6,6 +6,7 @@ import type {
   ProcessGroupGoingLive,
   ProcessGroupLegStatus,
   ProcessParkChoice,
+  SignOffOutputTestDetail,
   ProcessRunStatus,
   ProofKind,
   ReviewEvidenceRef,
@@ -176,6 +177,12 @@ export interface GroupSignOffState {
   saving: readonly string[]
   /** Attachments being fetched, or that failed to, by evidence id. */
   fetches: Readonly<Record<string, SignOffAttachmentFetch>>
+  /** The test detail each section was last rewritten at, or is being rewritten at, by section key. */
+  testDetails: Readonly<Record<string, SignOffOutputTestDetail>>
+  /** The section keys being rewritten. */
+  rewriting: readonly string[]
+  /** Why a section's last rewrite failed, by section key. */
+  rewriteErrors: Readonly<Record<string, string>>
 }
 
 /** Where a group run's one sign-off stands. */
@@ -286,6 +293,20 @@ export interface SignOffOutputSectionView {
   editable: boolean
   draft?: SignOffOutputDraftView
   error?: string
+  /** The switch that writes it again at another test detail; absent while it cannot be. */
+  tests?: SignOffOutputTestsView
+}
+
+/** The Tests switch on a section. */
+export interface SignOffOutputTestsView {
+  label: string
+  /** The detail it is at, or is being rewritten at. */
+  value: SignOffOutputTestDetail
+  options: { value: SignOffOutputTestDetail; label: string }[]
+  rewriting: boolean
+  /** What is happening while it is rewritten. */
+  note?: string
+  error?: string
 }
 
 /** One output behind its chip. */
@@ -312,6 +333,8 @@ export interface SignOffOutputActions {
   saveDraft: (key: string) => Promise<boolean>
   /** Put the person's edit over the version that moved on under it. */
   keepEdit: (key: string) => Promise<boolean>
+  /** Write the section again with its tests at this detail. */
+  rewrite: (key: string, testDetail: SignOffOutputTestDetail) => Promise<boolean>
 }
 
 /** How the group sign-off lays out its repos' evidence. */

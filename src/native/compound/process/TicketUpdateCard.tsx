@@ -18,11 +18,14 @@ import { ConfirmDialog } from '../../primitives/Modal'
 import { Textarea } from '../../primitives/Textarea'
 import ToneBadge from '../chips/ToneBadge'
 import { SignOffOutputText } from './signoff/SignOffOutputPanel'
+import TicketInReviewLine from './TicketInReviewLine'
 
 export type TicketUpdateCardProps = {
   view: TicketUpdateCardView
   /** Post it, once confirmed. */
   onPost: () => unknown
+  /** Try again the ticket's refused move to in review. */
+  onRetryMove?: () => unknown
   /** Start on the confirm — for a fixed showcase state. */
   initialConfirming?: boolean
 }
@@ -95,6 +98,7 @@ function AttachedFile({ file }: { file: TicketUpdateCardFile }) {
 export default function TicketUpdateCard({
   view,
   onPost,
+  onRetryMove,
   initialConfirming = false,
 }: TicketUpdateCardProps) {
   const { theme, status } = useNativeTheme()
@@ -166,6 +170,7 @@ export default function TicketUpdateCard({
           </Button>
         </View>
       )}
+      {view.inReview ? <TicketInReviewLine view={view.inReview} onRetry={onRetryMove} /> : null}
       {view.error ? <Alert>{view.error}</Alert> : null}
       <ConfirmDialog
         isOpen={confirming && view.canPost}
@@ -191,8 +196,8 @@ export function RunTicketUpdatePanel({
   runId: string
   revision?: string | number
 }) {
-  const { card, post } = useTicketUpdate({ kind: 'run', runId }, revision)
-  return card ? <TicketUpdateCard view={card} onPost={post} /> : null
+  const { card, post, retryMove } = useTicketUpdate({ kind: 'run', runId }, revision)
+  return card ? <TicketUpdateCard view={card} onPost={post} onRetryMove={retryMove} /> : null
 }
 
 /**
@@ -208,9 +213,9 @@ export function GroupTicketUpdatePanel({
   revision?: string | number
   posted?: ReactNode
 }) {
-  const { card, post } = useTicketUpdate({ kind: 'group', groupRunId }, revision)
+  const { card, post, retryMove } = useTicketUpdate({ kind: 'group', groupRunId }, revision)
   if (!card) return null
-  const update = <TicketUpdateCard view={card} onPost={post} />
+  const update = <TicketUpdateCard view={card} onPost={post} onRetryMove={retryMove} />
   return card.phase === 'posted' && posted ? (
     <View style={{ gap: nativeSpace[2] }}>
       {update}
@@ -226,6 +231,8 @@ export type TicketUpdateDraftCardProps = {
   onChange: (text: string) => void
   /** Post the words, once confirmed. */
   onPost: () => unknown
+  /** Try again the ticket's refused move to in review. */
+  onRetryMove?: () => unknown
   /** Open the template note, by its in-app path; its name alone without it. */
   onOpenTemplate?: (path: string) => void
   /** Start on the confirm — for a fixed showcase state. */
@@ -241,6 +248,7 @@ export function TicketUpdateDraftCard({
   view,
   onChange,
   onPost,
+  onRetryMove,
   onOpenTemplate,
   initialConfirming = false,
 }: TicketUpdateDraftCardProps) {
@@ -318,6 +326,7 @@ export function TicketUpdateDraftCard({
           </View>
         </>
       )}
+      {view.inReview ? <TicketInReviewLine view={view.inReview} onRetry={onRetryMove} /> : null}
       {view.error ? <Alert>{view.error}</Alert> : null}
       <ConfirmDialog
         isOpen={confirming && view.canPost}
@@ -345,12 +354,16 @@ export function GroupTicketUpdateDraftPanel({
   revision?: string | number
   onOpenTemplate?: (path: string) => void
 }) {
-  const { draft, setDraft, postOwn } = useTicketUpdate({ kind: 'group', groupRunId }, revision)
+  const { draft, setDraft, postOwn, retryMove } = useTicketUpdate(
+    { kind: 'group', groupRunId },
+    revision,
+  )
   return draft ? (
     <TicketUpdateDraftCard
       view={draft}
       onChange={setDraft}
       onPost={postOwn}
+      onRetryMove={retryMove}
       {...(onOpenTemplate ? { onOpenTemplate } : {})}
     />
   ) : null

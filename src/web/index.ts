@@ -906,6 +906,11 @@ export {
   type TicketUpdateCardProps,
 } from './compound/process/TicketUpdateCard'
 export {
+  default as GroupRunAddLegDialog,
+  GroupRunAddLegButton,
+  type GroupRunAddLegDialogProps,
+} from './compound/process/GroupRunAddLegDialog'
+export {
   default as SignOffFileAdd,
   type SignOffFileAddProps,
 } from './compound/process/signoff/SignOffFileAdd'

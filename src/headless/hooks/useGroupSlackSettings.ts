@@ -39,6 +39,8 @@ export type UseGroupSlackSettings = SlackReviewSettingsState & {
   setDefaultMode: (mode: ColleagueReviewMode) => void
   /** The Jira status a ticket moves to once its review merged; empty leaves its status be. */
   setMergedTicketStatus: (text: string) => void
+  /** The status a ticket moves to once its update is posted for review; empty leaves its status be. */
+  setInReviewTicketStatus: (text: string) => void
   /** A Slack thread brought into one of the group's projects: Add to knowledge, Make a story. */
   knowledge: UseSlackThreadKnowledge
 }
@@ -120,6 +122,11 @@ export function useGroupSlackSettings(groupId: string): UseGroupSlackSettings {
     [setSettings],
   )
 
+  const setInReviewTicketStatus = useCallback(
+    (text: string) => setSettings({ inReviewTicketStatus: text.trim() || null }),
+    [setSettings],
+  )
+
   return {
     view,
     clientId,
@@ -134,6 +141,7 @@ export function useGroupSlackSettings(groupId: string): UseGroupSlackSettings {
     setRunChecksUnasked,
     setDefaultMode,
     setMergedTicketStatus,
+    setInReviewTicketStatus,
     knowledge,
   }
 }

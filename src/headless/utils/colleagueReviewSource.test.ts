@@ -282,6 +282,18 @@ describe('reviewSettingsShown', () => {
     expect(reviewSettingsShown(moved, [{ mergedTicketStatus: null }])).toEqual(settings)
   })
 
+  it('sets the status a ticket moves to once its update is posted, apart from the merged one, and drops it when cleared', () => {
+    const both = reviewSettingsShown(settings, [
+      { mergedTicketStatus: 'In QA' },
+      { inReviewTicketStatus: 'In Review' },
+    ])
+    expect(both).toMatchObject({ mergedTicketStatus: 'In QA', inReviewTicketStatus: 'In Review' })
+    expect(reviewSettingsShown(both, [{ inReviewTicketStatus: null }])).toEqual({
+      ...settings,
+      mergedTicketStatus: 'In QA',
+    })
+  })
+
   it('starts from no settings before the first read', () => {
     expect(reviewSettingsShown(undefined, [{ startReaction: 'eyes' }])).toEqual({
       skipTicketStatuses: [],
@@ -308,6 +320,13 @@ describe('reviewSettingsChangeNeeded', () => {
     expect(reviewSettingsChangeNeeded(undefined, { skipTicketStatuses: [] })).toBe(false)
     expect(reviewSettingsChangeNeeded(undefined, { startReaction: '' })).toBe(false)
     expect(reviewSettingsChangeNeeded(settings, { mergedTicketStatus: null })).toBe(false)
+    expect(reviewSettingsChangeNeeded(settings, { inReviewTicketStatus: null })).toBe(false)
+    expect(
+      reviewSettingsChangeNeeded(
+        { ...settings, inReviewTicketStatus: 'In Review' },
+        { inReviewTicketStatus: 'In Review' },
+      ),
+    ).toBe(false)
     expect(
       reviewSettingsChangeNeeded(
         { ...settings, mergedTicketStatus: 'In QA' },
@@ -323,6 +342,13 @@ describe('reviewSettingsChangeNeeded', () => {
     expect(reviewSettingsChangeNeeded(settings, { runChecksUnasked: true })).toBe(true)
     expect(reviewSettingsChangeNeeded(settings, { defaultMode: 'process' })).toBe(true)
     expect(reviewSettingsChangeNeeded(settings, { mergedTicketStatus: 'In QA' })).toBe(true)
+    expect(reviewSettingsChangeNeeded(settings, { inReviewTicketStatus: 'In Review' })).toBe(true)
+    expect(
+      reviewSettingsChangeNeeded(
+        { ...settings, inReviewTicketStatus: 'In Review' },
+        { inReviewTicketStatus: null },
+      ),
+    ).toBe(true)
     expect(
       reviewSettingsChangeNeeded(
         { ...settings, mergedTicketStatus: 'In QA' },
@@ -347,6 +373,7 @@ describe('reviewSettingsView', () => {
       runChecksUnasked: false,
       defaultMode: 'inline',
       mergedTicketStatus: '',
+      inReviewTicketStatus: '',
     })
     expect(
       reviewSettingsView({
@@ -356,6 +383,7 @@ describe('reviewSettingsView', () => {
           runChecksUnasked: true,
           defaultMode: 'process',
           mergedTicketStatus: 'In QA',
+          inReviewTicketStatus: 'In Review',
         },
       }),
     ).toEqual({
@@ -364,6 +392,7 @@ describe('reviewSettingsView', () => {
       runChecksUnasked: true,
       defaultMode: 'process',
       mergedTicketStatus: 'In QA',
+      inReviewTicketStatus: 'In Review',
     })
   })
 
@@ -675,6 +704,7 @@ describe('slackReviewSettingsView', () => {
         runChecksUnasked: false,
         defaultMode: 'inline',
         mergedTicketStatus: '',
+        inReviewTicketStatus: '',
       },
       loading: false,
     })

@@ -1,4 +1,4 @@
-import type { ProcessDecisionClient } from 'thefactory-tools/types'
+import type { ProcessDecisionClient, SignOffOutputTestDetail } from 'thefactory-tools/types'
 import { errorStatus, extractErrorMessage } from '../api/errorMessage'
 import {
   completeGroupSignOff,
@@ -8,6 +8,7 @@ import {
   readSignOffOutput,
   retryGroupSignOff,
   bringInGroupSignOffPushed,
+  rewriteSignOffOutput,
   saveSignOffOutput,
 } from '../api/groupSignOffApi'
 import { settleSignOffDrafts, signOffOutputProblem, signOffSectionKey } from '../utils/groupSignOff'
@@ -35,6 +36,9 @@ const EMPTY: GroupSignOffState = {
   drafts: {},
   saving: [],
   fetches: {},
+  testDetails: {},
+  rewriting: [],
+  rewriteErrors: {},
 }
 
 const without = <T>(map: Readonly<Record<string, T>>, key: string): Record<string, T> => {
@@ -242,6 +246,47 @@ export class GroupSignOffStore {
     const { notice: _answered, ...kept } = draft
     this._setDraft(key, { ...kept, baseEvidenceId: evidenceId })
     return this.saveDraft(key)
+  }
+
+  /**
+   * Write a section again with its tests at this detail, shown at once: the
+   * switch moves before the answer comes, and goes back, with why, when it is
+   * refused. Nothing is sent for a section not written, one being edited, or
+   * one already being rewritten.
+   */
+  rewrite = async (key: string, testDetail: SignOffOutputTestDetail): Promise<boolean> => {
+    const evidenceId = sectionsOf(this._state.data).find((s) => s.key === key)?.evidenceId
+    if (!evidenceId || this._state.drafts[key] || this._state.rewriting.includes(key)) return false
+    const before = this._state.testDetails[key]
+    this._set({
+      testDetails: { ...this._state.testDetails, [key]: testDetail },
+      rewriting: [...this._state.rewriting, key],
+      rewriteErrors: without(this._state.rewriteErrors, key),
+    })
+    this._version += 1
+    try {
+      const filed = await rewriteSignOffOutput(this._groupRunId, evidenceId, testDetail)
+      const { data, documents } = this._state
+      this._set({
+        ...(data ? { data: withVersion(data, key, filed.evidenceId) } : {}),
+        documents: { ...documents, [filed.evidenceId]: filed },
+      })
+      return true
+    } catch (err) {
+      const { testDetails, rewriteErrors } = this._state
+      this._set({
+        testDetails: before ? { ...testDetails, [key]: before } : without(testDetails, key),
+        rewriteErrors: {
+          ...rewriteErrors,
+          [key]: extractErrorMessage(err, SIGN_OFF_OUTPUT_TEXT.rewriteFailed),
+        },
+      })
+      const status = errorStatus(err)
+      if (status === 404 || status === 409) await this.refresh()
+      return false
+    } finally {
+      this._set({ rewriting: this._state.rewriting.filter((k) => k !== key) })
+    }
   }
 
   private async _act(

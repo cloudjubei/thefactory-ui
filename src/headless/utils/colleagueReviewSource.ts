@@ -97,11 +97,15 @@ export function reviewSettingsShown(
   const base = settings ?? NO_SETTINGS
   if (changes.length === 0) return base
   return changes.reduce<ReviewSourceSettings>((shown, change) => {
-    const { startReaction, mergedTicketStatus, ...rest } = { ...shown, ...change }
+    const { startReaction, mergedTicketStatus, inReviewTicketStatus, ...rest } = {
+      ...shown,
+      ...change,
+    }
     return {
       ...rest,
       ...(startReaction ? { startReaction } : {}),
       ...(mergedTicketStatus ? { mergedTicketStatus } : {}),
+      ...(inReviewTicketStatus ? { inReviewTicketStatus } : {}),
     }
   }, base)
 }
@@ -124,7 +128,9 @@ export function reviewSettingsChangeNeeded(
       change.runChecksUnasked !== (held.runChecksUnasked ?? false)) ||
     (change.defaultMode !== undefined && change.defaultMode !== (held.defaultMode ?? 'inline')) ||
     (change.mergedTicketStatus !== undefined &&
-      (change.mergedTicketStatus ?? '') !== (held.mergedTicketStatus ?? ''))
+      (change.mergedTicketStatus ?? '') !== (held.mergedTicketStatus ?? '')) ||
+    (change.inReviewTicketStatus !== undefined &&
+      (change.inReviewTicketStatus ?? '') !== (held.inReviewTicketStatus ?? ''))
   )
 }
 
@@ -141,6 +147,7 @@ export function reviewSettingsView(
     runChecksUnasked: settings.runChecksUnasked ?? false,
     defaultMode: settings.defaultMode ?? 'inline',
     mergedTicketStatus: settings.mergedTicketStatus ?? '',
+    inReviewTicketStatus: settings.inReviewTicketStatus ?? '',
     ...(reactionError ? { reactionError: TEXT.reactionError(reactionError) } : {}),
   }
 }

@@ -1,4 +1,8 @@
-import type { ProcessDecisionClient, ProcessGroupRun } from 'thefactory-tools/types'
+import type {
+  ProcessDecisionClient,
+  ProcessGroupRun,
+  SignOffOutputTestDetail,
+} from 'thefactory-tools/types'
 import type {
   GroupSignOffData,
   GroupSignOffDecisionBody,
@@ -85,6 +89,25 @@ export async function saveSignOffOutput(
     url: outputUrl(groupRunId, evidenceId),
     body: { text },
     headers: JSON_HEADERS,
+    throwOnError: true,
+  })
+  return data as SignOffOutputDocument
+}
+
+/**
+ * Write one output again with its tests at this detail; the answer is the new
+ * version. A model writes it, so the call waits as long as that takes.
+ */
+export async function rewriteSignOffOutput(
+  groupRunId: string,
+  evidenceId: string,
+  testDetail: SignOffOutputTestDetail,
+): Promise<SignOffOutputDocument> {
+  const { data } = await client.post({
+    url: `${outputUrl(groupRunId, evidenceId)}/rewrite`,
+    body: { testDetail },
+    headers: JSON_HEADERS,
+    timeout: 0,
     throwOnError: true,
   })
   return data as SignOffOutputDocument

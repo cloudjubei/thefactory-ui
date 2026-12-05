@@ -144,6 +144,9 @@ function Settings({ address }: { address: URLSearchParams }) {
         onMergedTicketStatus={(text) =>
           setState(withSettings(state, { mergedTicketStatus: text.trim() }))
         }
+        onInReviewTicketStatus={(text) =>
+          setState(withSettings(state, { inReviewTicketStatus: text.trim() }))
+        }
       />
     </Phone>
   )

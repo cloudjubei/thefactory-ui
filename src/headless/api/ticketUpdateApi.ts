@@ -3,6 +3,8 @@ import {
   getProcessRunTicketUpdate,
   postProcessGroupRunTicketUpdate,
   postProcessRunTicketUpdate,
+  retryProcessGroupRunTicketUpdateInReviewMove,
+  retryProcessRunTicketUpdateInReviewMove,
 } from './generated/sdk.gen'
 import type { ProcessDeliveryTarget } from '../utils/processDeliveryTypes'
 import type { TicketUpdateData } from '../utils/ticketUpdateTypes'
@@ -35,6 +37,23 @@ export async function postTicketUpdate(
       : await postProcessRunTicketUpdate({
           path: { runId: target.runId },
           ...body,
+          throwOnError: true,
+        })
+  return data as TicketUpdateData
+}
+
+/** Try again the move of a posted update's ticket to in review the ticket tracker refused; the answer is the update after. */
+export async function retryTicketUpdateInReviewMove(
+  target: ProcessDeliveryTarget,
+): Promise<TicketUpdateData> {
+  const { data } =
+    target.kind === 'group'
+      ? await retryProcessGroupRunTicketUpdateInReviewMove({
+          path: { groupRunId: target.groupRunId },
+          throwOnError: true,
+        })
+      : await retryProcessRunTicketUpdateInReviewMove({
+          path: { runId: target.runId },
           throwOnError: true,
         })
   return data as TicketUpdateData

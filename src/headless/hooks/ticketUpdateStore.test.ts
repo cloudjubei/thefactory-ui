@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const api = vi.hoisted(() => ({ readTicketUpdate: vi.fn(), postTicketUpdate: vi.fn() }))
+const api = vi.hoisted(() => ({
+  readTicketUpdate: vi.fn(),
+  postTicketUpdate: vi.fn(),
+  retryTicketUpdateInReviewMove: vi.fn(),
+}))
 vi.mock('../api/ticketUpdateApi', () => api)
 
 import { TICKET_UPDATE_COPY } from '../utils/ticketUpdateConstants'
@@ -174,5 +178,78 @@ describe('TicketUpdateStore — the person’s own words', () => {
     const store = new TicketUpdateStore(GROUP)
     expect(await store.postOwn()).toBe(false)
     expect(api.postTicketUpdate).not.toHaveBeenCalled()
+  })
+})
+
+describe('TicketUpdateStore — the ticket’s move to in review', () => {
+  const refusedMove = {
+    ticketKey: 'ABC-1',
+    at: '2026-12-04T10:00:01.000Z',
+    move: { moved: false, status: 'In Review', error: 'ABC-1 was not moved to In Review: no' },
+    canRetry: true,
+  }
+  const REFUSED: TicketUpdateData = {
+    ...POSTED,
+    posted: { ...POSTED.posted!, inReview: refusedMove },
+  }
+  const MOVED: TicketUpdateData = {
+    ...POSTED,
+    posted: {
+      ...POSTED.posted!,
+      inReview: {
+        ...refusedMove,
+        move: { moved: true, status: 'In Review', detail: 'Moved ABC-1 to In Review' },
+        canRetry: false,
+      },
+    },
+  }
+
+  beforeEach(() => {
+    api.readTicketUpdate.mockResolvedValue(REFUSED)
+    api.retryTicketUpdateInReviewMove.mockReset().mockResolvedValue(MOVED)
+  })
+
+  it('shows the retry going at once, then where the ticket is', async () => {
+    const store = new TicketUpdateStore(GROUP)
+    await store.refresh()
+    const sent = deferred<TicketUpdateData>()
+    api.retryTicketUpdateInReviewMove.mockReturnValue(sent.promise)
+    const retrying = store.retryMove()
+    expect(store.getState()).toMatchObject({ retryingMove: true, moveError: null })
+    sent.resolve(MOVED)
+    expect(await retrying).toBe(true)
+    expect(api.retryTicketUpdateInReviewMove).toHaveBeenCalledWith(GROUP)
+    expect(store.getState()).toMatchObject({ data: MOVED, retryingMove: false, moveError: null })
+  })
+
+  it('makes a second press while it goes the same press', async () => {
+    const store = new TicketUpdateStore(GROUP)
+    await store.refresh()
+    expect(await Promise.all([store.retryMove(), store.retryMove()])).toEqual([true, true])
+    expect(api.retryTicketUpdateInReviewMove).toHaveBeenCalledTimes(1)
+  })
+
+  it('rolls back with why when the retry is refused, keeping the move as it was', async () => {
+    const store = new TicketUpdateStore(GROUP)
+    await store.refresh()
+    api.retryTicketUpdateInReviewMove.mockRejectedValueOnce(new Error('No in-review status.'))
+    expect(await store.retryMove()).toBe(false)
+    expect(store.getState()).toMatchObject({
+      data: REFUSED,
+      retryingMove: false,
+      moveError: 'No in-review status.',
+    })
+    api.retryTicketUpdateInReviewMove.mockRejectedValueOnce({})
+    await store.retryMove()
+    expect(store.getState().moveError).toBe(TICKET_UPDATE_COPY.moveFailed)
+  })
+
+  it('tries nothing when no refused move is offered again', async () => {
+    api.readTicketUpdate.mockResolvedValue(MOVED)
+    const store = new TicketUpdateStore(GROUP)
+    expect(await store.retryMove()).toBe(false)
+    await store.refresh()
+    expect(await store.retryMove()).toBe(false)
+    expect(api.retryTicketUpdateInReviewMove).not.toHaveBeenCalled()
   })
 })

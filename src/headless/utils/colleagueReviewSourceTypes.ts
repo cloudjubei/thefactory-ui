@@ -13,6 +13,8 @@ import type { ProviderOAuthState } from './providerConnectionFormTypes'
 export type ReviewSourceSettings = GetColleagueReviewSourceResponse['settings'] & {
   /** The Jira status a ticket moves to once its review merged; none leaves it be. */
   mergedTicketStatus?: string
+  /** The status a ticket moves to once its update is posted for review; none leaves it be. */
+  inReviewTicketStatus?: string
 }
 
 /** A group's watched Slack thread as the backend tells it, with what it brought. */
@@ -42,6 +44,7 @@ export interface ReviewReadHealthView {
 /** A change to the group's review settings: what is left out stays, an empty value clears; `null` clears the merged status. */
 export type ReviewSettingsChange = SetColleagueReviewSourceSettingsData['body'] & {
   mergedTicketStatus?: string | null
+  inReviewTicketStatus?: string | null
 }
 
 /** The group's review settings as Settings shows them. */
@@ -55,6 +58,8 @@ export interface ReviewSettingsView {
   defaultMode: ColleagueReviewMode
   /** The Jira status a ticket moves to once its review merged; empty leaves it be. */
   mergedTicketStatus: string
+  /** The status a ticket moves to once its update is posted for review; empty leaves it be. */
+  inReviewTicketStatus: string
   /** Why the reaction could not be added on the latest read, in a line. */
   reactionError?: string
 }

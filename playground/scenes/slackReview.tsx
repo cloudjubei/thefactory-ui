@@ -156,6 +156,9 @@ function Settings({
       onMergedTicketStatus={(text) =>
         setShown(withSettings(shown, { mergedTicketStatus: text.trim() }))
       }
+      onInReviewTicketStatus={(text) =>
+        setShown(withSettings(shown, { inReviewTicketStatus: text.trim() }))
+      }
     />,
   )
 }
