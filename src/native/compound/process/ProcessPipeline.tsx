@@ -418,6 +418,7 @@ function ProcessPipelineAt({
     deleteRun,
     askAgent,
     resolveNeedsYou,
+    chooseNeedsYouOffer,
     startChanges,
     withdrawChange,
     uploadAnswerFile,
@@ -644,9 +645,11 @@ function ProcessPipelineAt({
     canChat && atTop
       ? {
           resolutions: run.needsYouResolutions,
+          projectId: run.projectId,
           onDiscuss: (card) => void openRunChat(runNeedsYouDiscussDraft(card.text)),
           onResolve: (card) => void resolveNeedsYou(card.id),
           onTriage: (cards) => void sendToRunChat(runNeedsYouTriageBrief(cards, run.id)),
+          offers: { runId: run.id, onChoose: chooseNeedsYouOffer },
           ...(needsYouFocus ? { focus: needsYouFocus } : {}),
         }
       : undefined

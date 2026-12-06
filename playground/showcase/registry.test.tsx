@@ -99,6 +99,21 @@ describe('showcase registry', () => {
     }
   })
 
+  it('shows a “Needs you” placement question open, being added, added and refused', () => {
+    const scene = SCENES.find((s) => s.id === 'run-needs-you-items')
+    const markup = (state: string) =>
+      renderToStaticMarkup(<>{scene?.states.find((s) => s.id === state)?.render()}</>)
+    const states = ['placement-open', 'placement-choosing', 'placement-chosen', 'placement-failed']
+    expect(scene?.states.map((s) => s.id)).toEqual(expect.arrayContaining(states))
+    expect(markup('placement-chosen')).toMatch(
+      /Added “Plan chip in the run header” to this run — sign-off waits for it/,
+    )
+    for (const state of states) {
+      expect(markup(state)).toMatch(/Nothing reaches the new route/)
+      expect(markup(state)).not.toMatch(/\bland(ed|ing|s)?\b/i)
+    }
+  })
+
   it('has well-formed, unique scene and state ids', () => {
     expect(sceneProblems(SCENES)).toEqual([])
   })

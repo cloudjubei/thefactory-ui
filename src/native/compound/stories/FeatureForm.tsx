@@ -7,6 +7,7 @@ import {
   type ReactNode,
 } from 'react'
 import { Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native'
+import type { AcceptanceOutsideLine } from 'thefactory-tools/types'
 
 import {
   FEATURE_KIND_HINTS,
@@ -27,6 +28,7 @@ import FileMentionsTextarea from '../files/FileMentionsTextarea'
 import type { ReferenceSigil } from '../../../headless/utils/reference'
 import FileSelector from '../files/FileSelector'
 import type { UikitFileMeta } from '../files/FileDisplay'
+import AcceptanceOutsideNotice from './AcceptanceOutsideNotice'
 import ContextFileChip from './ContextFileChip'
 import DependencySelector from './DependencySelector'
 import ProofPlanEditor from './ProofPlanEditor'
@@ -69,6 +71,8 @@ export interface FeatureFormProps {
   files?: ReadonlyArray<UikitFileMeta>
   /** The parent story's proof plan — what a feature with none of its own inherits. */
   inheritedProofPlan?: ProofPlan
+  /** The feature's acceptance points another project owns, warned of under its acceptance. */
+  acceptanceOutside?: readonly AcceptanceOutsideLine[]
 
   /**
    * Kept for symmetry with web's `FeatureForm`. The native form currently
@@ -129,7 +133,8 @@ function AddChip({
  * [web's `FeatureForm`](../../../../../thefactory-overseer-web/src/ui/components/stories/FeatureForm.tsx).
  * Same `useFeatureForm` hook, same field flow: a header with the status pill,
  * the project chip, and the parent-story chip; then title, kind, description,
- * acceptance criteria, the proof plan, rejection reason (always shown,
+ * acceptance criteria (each point another project owns warned of under it),
+ * the proof plan, rejection reason (always shown,
  * matching web), a bordered context-files box and a bordered blockers box —
  * each with an inline "+ Add".
  */
@@ -151,6 +156,7 @@ const FeatureForm = forwardRef<FeatureFormHandle, FeatureFormProps>(function Fea
     renderBlocker,
     files,
     inheritedProofPlan,
+    acceptanceOutside,
     // Accepted for API symmetry with the web form; not currently consumed.
     isCreate: _isCreate = false,
     initialValues,
@@ -294,6 +300,7 @@ const FeatureForm = forwardRef<FeatureFormHandle, FeatureFormProps>(function Fea
           disabled={submitting}
           textInputProps={{ style: { maxHeight: textareaMaxHeight } }}
         />
+        <AcceptanceOutsideNotice lines={acceptanceOutside} />
       </Field>
 
       <ProofPlanEditor

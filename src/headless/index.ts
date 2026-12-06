@@ -1507,6 +1507,16 @@ export {
   SIGNOFF_SPEC_DESCRIPTION_TOGGLE,
 } from './utils/signoffSpecConstants'
 export type { SignoffSpecCriteriaGroup } from './utils/signoffSpecTypes'
+export { acceptanceOutsideByCriterion, acceptanceOutsideRows } from './utils/acceptanceOutsideView'
+export { useAcceptanceOutsideRows } from './hooks/useAcceptanceOutsideRows'
+export {
+  ACCEPTANCE_OUTSIDE_BELONGS_TO,
+  ACCEPTANCE_OUTSIDE_HINT,
+} from './utils/acceptanceOutsideViewConstants'
+export type {
+  AcceptanceOutsideByCriterion,
+  AcceptanceOutsideRow,
+} from './utils/acceptanceOutsideViewTypes'
 export { signoffDecisionItems } from './utils/signoffDecision'
 export {
   SIGNOFF_DECISION_PAIR_LABEL,
@@ -3492,7 +3502,11 @@ export type {
   TicketStatusLozengeView,
   TicketStatusTone,
 } from './utils/ticketCardTypes'
-export { isTicketStatusMoveTool, ticketStatusMoveView } from './utils/ticketStatusMove'
+export {
+  isTicketStatusMoveTool,
+  ticketMoveTargetName,
+  ticketStatusMoveView,
+} from './utils/ticketStatusMove'
 export {
   TICKET_STATUS_MOVE_ASK,
   TICKET_STATUS_MOVE_DEFAULT_LAYOUT,
@@ -3503,6 +3517,8 @@ export {
   TICKET_STATUS_MOVE_TOOL,
 } from './utils/ticketStatusMoveConstants'
 export type {
+  TicketMoveAskState,
+  TicketMoveStatus,
   TicketStatusMoveInput,
   TicketStatusMoveLayout,
   TicketStatusMoveOutcome,
@@ -3538,6 +3554,9 @@ export type {
   TicketStoryProposalView,
 } from './utils/ticketStoryProposalTypes'
 export { TicketPreviewStore, ticketPreviewStoreFor } from './hooks/ticketPreviewStore'
+export { JiraMoveAskStore } from './hooks/jiraMoveAskStore'
+export { useJiraMoveAsk } from './hooks/useJiraMoveAsk'
+export { JiraMoveAskProvider, useJiraMoveAskStore } from './contexts/JiraMoveAskContext'
 export {
   ChatTicketLinksProvider,
   TicketLinksProvider,
@@ -5464,7 +5483,27 @@ export type {
 } from './utils/needsYouReferenceTypes'
 export { useRunNeedsYouItems } from './hooks/useRunNeedsYouItems'
 export { RUN_NEEDS_YOU_ITEMS_LOAD_FAILED } from './utils/runNeedsYouItemsConstants'
-export type { RunNeedsYouItemsResult, RunNeedsYouItemsState } from './utils/runNeedsYouItemsTypes'
+export type {
+  RunNeedsYouItem,
+  RunNeedsYouItemsResult,
+  RunNeedsYouItemsState,
+} from './utils/runNeedsYouItemsTypes'
+export { useRunNeedsYouOffers } from './hooks/useRunNeedsYouOffers'
+export {
+  runNeedsYouChoosingCard,
+  runNeedsYouItemOffers,
+  runNeedsYouOffersView,
+  settleNeedsYouOfferChoice,
+  startNeedsYouOfferChoice,
+} from './utils/runNeedsYouOffers'
+export { NEEDS_YOU_OFFERS_COPY } from './utils/runNeedsYouOffersConstants'
+export type {
+  NeedsYouOfferChoice,
+  NeedsYouOfferView,
+  NeedsYouOffersView,
+  RunNeedsYouOfferActions,
+  RunNeedsYouOffers,
+} from './utils/runNeedsYouOffersTypes'
 export { runPendingChangesView } from './utils/runPendingChangesView'
 export {
   RUN_PENDING_CHANGES_START_HINT,
@@ -6368,6 +6407,7 @@ export { processLaunchDrafts } from './hooks/processLaunchDrafts'
 export { processLaunchStarts } from './hooks/processLaunchStarts'
 export {
   useLaunchableProcesses,
+  useStorylessProcesses,
   useProcessLaunchStart,
   useProcessRunLaunch,
 } from './hooks/useProcessRunLaunch'
@@ -6383,6 +6423,7 @@ export {
   PROCESS_INPUT_KIND_LABELS,
   processDefinitionInputProblems,
   processInputKindChoices,
+  processRunsWithoutStory,
   processStartsFromForm,
   setProcessInput,
   withProcessExpand,

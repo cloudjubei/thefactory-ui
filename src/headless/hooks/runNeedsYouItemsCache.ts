@@ -1,8 +1,6 @@
-import type { ProcessNeedsYouItem } from 'thefactory-tools/types'
-
 import { extractServerError } from '../api/helpers'
 import { RUN_NEEDS_YOU_ITEMS_LOAD_FAILED } from '../utils/runNeedsYouItemsConstants'
-import type { RunNeedsYouItemsResult } from '../utils/runNeedsYouItemsTypes'
+import type { RunNeedsYouItem, RunNeedsYouItemsResult } from '../utils/runNeedsYouItemsTypes'
 
 /**
  * Runs' "Needs you" items read for their chips: one read per run however many
@@ -10,11 +8,11 @@ import type { RunNeedsYouItemsResult } from '../utils/runNeedsYouItemsTypes'
  * read is not kept, so the next ask tries again.
  */
 export class RunNeedsYouItemsCache {
-  private readonly _load: (runId: string) => Promise<ProcessNeedsYouItem[]>
+  private readonly _load: (runId: string) => Promise<RunNeedsYouItem[]>
   private readonly _pending = new Map<string, Promise<RunNeedsYouItemsResult>>()
   private readonly _settled = new Map<string, RunNeedsYouItemsResult>()
 
-  constructor(load: (runId: string) => Promise<ProcessNeedsYouItem[]>) {
+  constructor(load: (runId: string) => Promise<RunNeedsYouItem[]>) {
     this._load = load
   }
 

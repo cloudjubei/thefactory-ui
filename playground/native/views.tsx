@@ -86,6 +86,7 @@ import { RUN_SIGN_OFF_OUTPUT_VIEWS } from './runSignOffOutputViews'
 import { WAITING_RETRY_NOTE_VIEWS } from './waitingRetryNoteViews'
 import { HOST_CHECK_CONSENT_VIEWS } from './hostCheckConsentViews'
 import { SUPERSEDED_FILINGS_VIEWS } from './supersededFilingsViews'
+import { PROOF_SCOPE_VIEWS } from './proofScopeViews'
 import { SPEND_LIMIT_VIEWS } from './spendLimitViews'
 import { MERGE_RECOVERY_VIEWS } from './mergeRecoveriesViews'
 import { MERGE_BASE_STOP_VIEWS } from './mergeBaseStopViews'
@@ -761,6 +762,7 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...SIGNOFF_CHIP_VIEWS,
   ...RUN_SIGN_OFF_OUTPUT_VIEWS,
   ...SUPERSEDED_FILINGS_VIEWS,
+  ...PROOF_SCOPE_VIEWS,
   ...PLAN_WINDOW_VIEWS,
   ...FAKE_DATA_VIEWS,
   ...LIVE_CHECK_VIEWS,

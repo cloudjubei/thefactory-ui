@@ -37,6 +37,7 @@ import {
   type RunAnswerCase,
 } from './runAnswerFixtures'
 import { CANNOT_PRODUCE_MANAGER, CANNOT_PRODUCE_RUN } from './readyAnswersFixtures'
+import { RUN_NEEDS_YOU_PLACEMENT_STATES } from './runNeedsYouPlacements'
 
 const noop = () => {}
 const resolved = async () => {}
@@ -495,6 +496,7 @@ const NEEDS_YOU_ITEMS = [
 
 const ITEM_ACTIONS: RunNeedsYouActions = {
   resolutions: undefined,
+  projectId: 'thefactory-tools',
   onDiscuss: noop,
   onResolve: noop,
   onTriage: noop,
@@ -664,12 +666,13 @@ export const RUN_NEEDS_YOU_SCENES: Scene[] = [
           frame(
             <div className="mx-3 mt-3">
               <NeedsYouCards
-                view={runNeedsYouView(NEEDS_YOU_ITEMS, undefined)}
+                view={runNeedsYouView(NEEDS_YOU_ITEMS, undefined, ITEM_ACTIONS.projectId)}
                 actions={ITEM_ACTIONS}
               />
             </div>,
           ),
       },
+      ...RUN_NEEDS_YOU_PLACEMENT_STATES,
     ],
   },
   {

@@ -1306,7 +1306,7 @@ describe('toolAskCardView — moving a Jira ticket', () => {
         args: { issueKey: 'ENG-2', transition: '31' },
       },
     })
-    expect(view.headline).toBe('Move ENG-2 to 31')
+    expect(view.headline).toBe('Move ENG-2')
     expect(view.body).toEqual({ kind: 'ticket-move', ticketKey: 'ENG-2', target: '31' })
   })
 

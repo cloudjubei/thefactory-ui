@@ -1,4 +1,16 @@
 export { default as WarningChip, type WarningChipProps } from './WarningChip'
+export {
+  default as AcceptanceOutsideNotice,
+  type AcceptanceOutsideNoticeProps,
+} from './AcceptanceOutsideNotice'
+export {
+  default as AcceptanceOutsideMark,
+  type AcceptanceOutsideMarkProps,
+} from './AcceptanceOutsideMark'
+export {
+  default as AcceptanceCriteriaList,
+  type AcceptanceCriteriaListProps,
+} from './AcceptanceCriteriaList'
 export { default as ExclamationChip, type ExclamationChipProps } from './ExclamationChip'
 export { default as FeatureKindChip, type FeatureKindChipProps } from './FeatureKindChip'
 export { default as ContextFileChip, type ContextFileChipProps } from './ContextFileChip'

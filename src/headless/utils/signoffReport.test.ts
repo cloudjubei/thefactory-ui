@@ -25,6 +25,12 @@ const sections: ReportSections = {
   needsYou: ['Decide whether the logs are enough proof.'],
 }
 
+const POINTER = {
+  text: 'Wiring it into the app is #app/11111111-2222-4333-8444-555555555555.',
+  status: 'pointer' as const,
+  source: 'other' as const,
+}
+
 const NOT_MERGED =
   'Not merged. The work is still on the review branch and has not been merged into the feature branch or main.'
 
@@ -410,6 +416,36 @@ describe('signoffReportView', () => {
     )
   })
 
+  it('marks a pointer to another project’s story apart, never as a gap', () => {
+    const rows = signoffReportView(
+      input({
+        report: {
+          ref: { reportSections: { ...sections, howProven: [...sections.howProven, POINTER] } },
+        },
+      }),
+    ).howProven!
+    expect(rows.body.at(-1)).toMatchObject({ status: 'pointer', mark: '→', tone: 'neutral' })
+    expect(rows.summary).toBe('3 of 4 proven — Verify was accepted by you.')
+  })
+
+  it('says all were proven when only pointers to other projects are left', () => {
+    const view = signoffReportView(
+      input({
+        report: {
+          ref: { reportSections: { ...sections, howProven: [POINTER, sections.howProven[0]] } },
+        },
+      }),
+    )
+    expect(view.howProven!.summary).toBe('All 1 proven')
+  })
+
+  it('says other projects prove it when every line is a pointer', () => {
+    const view = signoffReportView(
+      input({ report: { ref: { reportSections: { ...sections, howProven: [POINTER] } } } }),
+    )
+    expect(view.howProven!.summary).toBe('Other projects’ stories prove it')
+  })
+
   it('says all were proven when none fell short', () => {
     const view = signoffReportView(
       input({
@@ -620,6 +656,21 @@ describe('reportPreviewTiles', () => {
     })
     expect(tiles[1]).toMatchObject({ value: 'All', tone: 'done' })
     expect(tiles[3]).toMatchObject({ value: 'Nothing', tone: 'done' })
+  })
+
+  it('leaves pointers to other projects out of how much is proven', () => {
+    const tiles = reportPreviewTiles({ ...sections, howProven: [sections.howProven[0], POINTER] })
+    expect(tiles[1]).toMatchObject({ value: 'All', tone: 'done' })
+    expect(
+      reportPreviewTiles({ ...sections, howProven: [...sections.howProven, POINTER] })[1],
+    ).toMatchObject({ value: '3 of 4', tone: 'working' })
+  })
+
+  it('says a dash when every line is a pointer', () => {
+    expect(reportPreviewTiles({ ...sections, howProven: [POINTER] })[1]).toMatchObject({
+      value: '—',
+      tone: 'working',
+    })
   })
 
   it('says a dash when it names no proof', () => {

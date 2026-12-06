@@ -63,13 +63,16 @@ function cardOf(item: ProcessNeedsYouItem): NeedsYouCard {
 /**
  * The final report's "Needs you" list as cards — each addressable by its id,
  * open until a person settles it — with the line the section's header says:
- * how many decisions are left.
+ * how many decisions are left. An item about another project's work than
+ * `projectId`, the one the run works in, is no card: that project's story
+ * proves it. A run that spans its group (`projectId` absent) keeps them all.
  */
 export function runNeedsYouView(
   needsYou: readonly string[],
   resolutions: Readonly<Record<string, ProcessNeedsYouResolution>> | undefined,
+  projectId: string | undefined,
 ): NeedsYouCardsView {
-  const items = processNeedsYouItems(needsYou, resolutions)
+  const items = processNeedsYouItems(needsYou, resolutions, projectId)
   const openCount = processNeedsYouOpenCount(items)
   const summary =
     items.length === 0
