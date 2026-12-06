@@ -156,6 +156,7 @@ import {
   useGroupSignOff,
   useRunSignOffOutputs,
   processWaitingTitleLine,
+  PROCESS_PARKED_TICK_MS,
 } from '../../../headless'
 import Alert from '../../primitives/Alert'
 import { Button } from '../../primitives/Button'
@@ -527,6 +528,7 @@ function ProcessPipelineAt({
   const [deleted, setDeleted] = useState(false)
 
   const now = useDurationTimer(run?.totals?.ticking === true)
+  const parkedNow = useDurationTimer(run?.status === 'parked', PROCESS_PARKED_TICK_MS)
   const stopNow = useProcessStopClock()
   const parkAlreadyLanded = useProcessRunAlreadyLanded(run, 'stop')
   const runTitle = useRunTitle(run)
@@ -597,7 +599,8 @@ function ProcessPipelineAt({
   const states = processStepStates(run)
   const projectName = projects.find((p) => p.id === run.projectId)?.title
   const amendments = processAmendmentView(run)
-  const managerView = stack.length === 0 ? processRunManagerView(run, now) : undefined
+  const managerView =
+    stack.length === 0 ? processRunManagerView(run, Math.max(now, parkedNow)) : undefined
   const stopRoot = stack.length > 0 ? drilledRoot : run
   const stopHolder = processRunStopHolderOf(run, stopRoot, stopNow)
   const managerLine =

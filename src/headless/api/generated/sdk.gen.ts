@@ -1104,6 +1104,8 @@ import type {
   ListProcessRunNeedsYouItemsResponses,
   ListProcessRunsData,
   ListProcessRunsResponses,
+  ListProcessStopsData,
+  ListProcessStopsResponses,
   ListProjectAgentTypesData,
   ListProjectAgentTypesErrors,
   ListProjectAgentTypesResponses,
@@ -1347,6 +1349,8 @@ import type {
   RateChatResponses,
   ReadChatAttachmentData,
   ReadChatAttachmentErrors,
+  ReadCliAgentActionJiraMoveData,
+  ReadCliAgentActionJiraMoveResponses,
   ReadFileData,
   ReadFileErrors,
   ReadFilePathsData,
@@ -3083,6 +3087,16 @@ export const getProcessCapabilities = <ThrowOnError extends boolean = false>(
     ...options,
   })
 
+export const listProcessStops = <ThrowOnError extends boolean = false>(
+  options?: Options<ListProcessStopsData, ThrowOnError>,
+) =>
+  (options?.client ?? client).get<ListProcessStopsResponses, unknown, ThrowOnError>({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-stops',
+    ...options,
+  })
+
 export const previewProcess = <ThrowOnError extends boolean = false>(
   options: Options<PreviewProcessData, ThrowOnError>,
 ) =>
@@ -3463,6 +3477,24 @@ export const resolveProcessRunNeedsYouItem = <ThrowOnError extends boolean = fal
     responseType: 'json',
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/process-runs/{runId}/needs-you',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+export const chooseProcessRunNeedsYouOffer = <ThrowOnError extends boolean = false>(
+  options: Options<ChooseProcessRunNeedsYouOfferData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    ChooseProcessRunNeedsYouOfferResponses,
+    ChooseProcessRunNeedsYouOfferErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-runs/{runId}/needs-you/{itemId}/offer',
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -11806,6 +11838,19 @@ export const readProjectTicketPreview = <ThrowOnError extends boolean = false>(
     ...options,
   })
 
+/**
+ * The status a transitionJiraIssue ask leads to, read with the issue’s transitions beside the ask. Waits briefly on a read still running; empty when none says.
+ */
+export const readCliAgentActionJiraMove = <ThrowOnError extends boolean = false>(
+  options: Options<ReadCliAgentActionJiraMoveData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<ReadCliAgentActionJiraMoveResponses, unknown, ThrowOnError>({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/cli-runs/actions/{actionId}/jira-move',
+    ...options,
+  })
+
 export const ingestAll = <ThrowOnError extends boolean = false>(
   options?: Options<IngestAllData, ThrowOnError>,
 ) =>
@@ -12487,24 +12532,6 @@ export const getOverseerGitDiffSummary = <ThrowOnError extends boolean = false>(
     responseType: 'json',
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/overseer/git/diff-summary',
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      ...options.headers,
-    },
-  })
-
-export const chooseProcessRunNeedsYouOffer = <ThrowOnError extends boolean = false>(
-  options: Options<ChooseProcessRunNeedsYouOfferData, ThrowOnError>,
-) =>
-  (options.client ?? client).post<
-    ChooseProcessRunNeedsYouOfferResponses,
-    ChooseProcessRunNeedsYouOfferErrors,
-    ThrowOnError
-  >({
-    responseType: 'json',
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/process-runs/{runId}/needs-you/{itemId}/offer',
     ...options,
     headers: {
       'Content-Type': 'application/json',

@@ -6,7 +6,9 @@ import {
   projectGeneratorLines,
   projectGeneratorsError,
   projectGeneratorsOf,
+  projectGeneratorsUseEnvFilesOf,
   withProjectGenerators,
+  withProjectGeneratorsUseEnvFiles,
 } from './projectGenerators'
 
 const client = {
@@ -88,6 +90,28 @@ describe('withProjectGenerators', () => {
     expect(withProjectGenerators({ icon: 'x', generators: [spec] }, undefined)).toEqual({
       icon: 'x',
     })
+  })
+})
+
+describe('projectGeneratorsUseEnvFilesOf', () => {
+  it('is on only when the metadata says exactly true', () => {
+    expect(projectGeneratorsUseEnvFilesOf({ generatorsUseEnvFiles: true })).toBe(true)
+    for (const off of [{ generatorsUseEnvFiles: false }, { generatorsUseEnvFiles: 'true' }, {}]) {
+      expect(projectGeneratorsUseEnvFilesOf(off), JSON.stringify(off)).toBe(false)
+    }
+    expect(projectGeneratorsUseEnvFilesOf(undefined)).toBe(false)
+  })
+})
+
+describe('withProjectGeneratorsUseEnvFiles', () => {
+  it('sets it on, and drops the key once it is off', () => {
+    expect(withProjectGeneratorsUseEnvFiles({ icon: 'x' }, true)).toEqual({
+      icon: 'x',
+      generatorsUseEnvFiles: true,
+    })
+    expect(
+      withProjectGeneratorsUseEnvFiles({ icon: 'x', generatorsUseEnvFiles: true }, false),
+    ).toEqual({ icon: 'x' })
   })
 })
 

@@ -88,6 +88,7 @@ import { SIGN_OFF_OUTPUT_SETTINGS_SCENES } from '../scenes/signOffOutputSettings
 import { PR_FIRST_DELIVERY_SCENES } from '../scenes/prFirstDelivery'
 import { GROUP_LEG_PUBLISH_SCENES } from '../scenes/groupLegPublish'
 import { GROUP_LEG_SETTINGS_SCENES } from '../scenes/groupLegSettings'
+import { GROUP_STOP_HELD_SCENES } from '../scenes/groupStopHeld'
 import { TICKET_FEEDBACK_SCENES } from '../scenes/ticketFeedback'
 import { TICKET_UPDATE_SCENES } from '../scenes/ticketUpdate'
 import { NAMED_LANDING_SCENES } from '../scenes/namedLanding'
@@ -301,6 +302,7 @@ export const SCENES: readonly Scene[] = [
   ...PR_FIRST_DELIVERY_SCENES,
   ...GROUP_LEG_PUBLISH_SCENES,
   ...GROUP_LEG_SETTINGS_SCENES,
+  ...GROUP_STOP_HELD_SCENES,
   ...TICKET_UPDATE_SCENES,
   ...TICKET_FEEDBACK_SCENES,
   ...NAMED_LANDING_SCENES,

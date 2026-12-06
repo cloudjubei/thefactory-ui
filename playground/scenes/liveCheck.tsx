@@ -423,7 +423,7 @@ export const LIVE_CHECK_SCENES: Scene[] = [
     component: 'ProjectNotesForm · NotesSettings',
     group: 'Project',
     description:
-      'A note says what the host uses it for: None, Test accounts (the logins a live check signs in with) or Testing device (the emulator it runs on). A secret’s value is never shown, and an open note holding test logins is not shown either.',
+      'A note says what the host uses it for: None, Test accounts (the logins a live check signs in with), Testing device (the emulator it runs on) or Decision (something agreed for the project, which planners follow word for word). A secret’s value is never shown, and an open note holding test logins is not shown either.',
     states: [
       {
         id: 'new',

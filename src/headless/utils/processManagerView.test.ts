@@ -104,10 +104,11 @@ describe('processRunManagerView', () => {
     )
     expect(view.status).toEqual({
       state: 'escalated',
-      text: 'It is a choice about scope or the product',
+      text: 'It is a choice about scope or the product · just now',
     })
     expect(view.escalation).toEqual({
       reason: 'It is a choice about scope or the product',
+      handedOn: 'Handed to you just now',
       what: ['Implement failed.', 'unit: a › b'],
       found: 'The work belongs to the tools project.',
       tried: ['Retried fresh — Did not help'],
@@ -195,5 +196,33 @@ describe('projectManagerSettingsOf', () => {
       enabled: true,
       autonomy: 'act',
     })
+  })
+})
+
+describe('processRunManagerView — how long a stop waited on you', () => {
+  it('says how long a stop it handed to you has waited on you', () => {
+    const escalated = run(
+      {},
+      {
+        escalation: {
+          runId: 'run-1',
+          parkedAt: 1,
+          at: 1_000,
+          signature: 's',
+          why: 'scope',
+          what: 'Implement failed.',
+          found: 'f',
+          tried: [],
+          recommendation: 'r',
+        },
+      },
+    )
+    const later = 1_000 + 3 * 60 * 60 * 1000 + 5 * 60 * 1000
+    const view = processRunManagerView(escalated, later)
+    expect(view.escalation?.handedOn).toBe('Handed to you 3 hours ago')
+    expect(view.status?.text).toBe('It is a choice about scope or the product · 3 hours ago')
+    expect(processRunManagerView(escalated, 1_000 + 60_000).escalation?.handedOn).toBe(
+      'Handed to you 1 minute ago',
+    )
   })
 })

@@ -13,7 +13,7 @@ export interface ProcessGroupBadgeInput {
   legs: readonly Pick<ProcessGroupLeg, 'status'>[]
   /** Built on branches, its legs have no sign-off of their own: `park` says when its one is due. */
   buildMode?: ProcessGroupRun['buildMode']
-  park?: Pick<NonNullable<ProcessGroupRun['park']>, 'reason'>
+  park?: Pick<NonNullable<ProcessGroupRun['park']>, 'reason' | 'hold'>
 }
 
 /** Where a live group run stands: what a group story's row is filtered by. */
@@ -82,4 +82,6 @@ export interface ProcessGroupParkView {
   modes: readonly ProcessIntegrationMode[]
   /** The leg that could not start, whose base can be changed before it is run again. */
   settingsLeg?: ProcessGroupLeg
+  /** While the manager holds the stop on its cause: what it waits on, and why. The choices stay for the person. */
+  heldBy?: { status: string; why: string }
 }

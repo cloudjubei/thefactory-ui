@@ -58,6 +58,7 @@ export const MCP_SERVER_FIELD_LABELS = {
 export const MCP_SERVER_URL_PLACEHOLDER = 'https://example.com/mcp'
 
 export const MCP_SERVER_NAME_HINT = 'Agents see this name.'
+export const MCP_SERVER_NAME_PLACEHOLDER = 'Product data'
 
 export const MCP_SERVER_AUTH_LABELS: Record<McpServerAuthType, string> = {
   oauth: 'In a browser',

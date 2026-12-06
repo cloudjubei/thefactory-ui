@@ -9,6 +9,15 @@ export const PROCESS_MANAGER_SWITCH_DETAIL_OFF =
 export const PROCESS_MANAGER_SWITCH_DETAIL_REVERSED =
   'Off because you undid one of its actions — it never repeats that. Switch it on again to let it look at the next stop.'
 
+/** How often a stopped run's page refreshes how long its stop has waited. */
+export const PROCESS_PARKED_TICK_MS = 60_000
+
+/** How long ago the manager handed a stop to the person, from `timeAgo`, e.g. "Handed to you 3 hours ago". */
+export const PROCESS_MANAGER_HANDED_ON = (ago: string): string => `Handed to you ${ago}`
+/** The escalated status line with how long it has waited on the person. */
+export const PROCESS_MANAGER_ESCALATED_STATUS = (label: string, ago: string): string =>
+  `${label} · ${ago}`
+
 export const PROCESS_MANAGER_FOUND_LABEL = 'What it found'
 export const PROCESS_MANAGER_TRIED_LABEL = 'What it tried'
 export const PROCESS_MANAGER_RECOMMENDS_LABEL = 'What it recommends'

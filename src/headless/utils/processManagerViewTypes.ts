@@ -8,6 +8,8 @@ import type {
 export interface ProcessManagerEscalationView {
   /** Why it needs the person, in words. */
   reason: string
+  /** How long it has waited on the person, e.g. "Handed to you 3 hours ago". */
+  handedOn: string
   /** What happened: the park's line, then the failing lines. */
   what: string[]
   found: string

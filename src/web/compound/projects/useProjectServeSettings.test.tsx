@@ -16,6 +16,7 @@ type Gate = { resolve: (value: unknown) => void; reject: (err: unknown) => void 
 
 const harness = vi.hoisted(() => ({
   projects: [] as Project[],
+  groups: null as { id: string; title: string }[] | null,
   getProjectServeSettings: vi.fn(),
   setProjectServeSettings: vi.fn(),
 }))
@@ -30,6 +31,10 @@ vi.mock('../../../headless/contexts/ProjectsContext', () => ({
     setActiveProjectId: () => {},
     refresh: async () => {},
   }),
+}))
+
+vi.mock('../../../headless/contexts/ProjectsGroupsContext', () => ({
+  useOptionalProjectsGroups: () => (harness.groups ? { groups: harness.groups } : null),
 }))
 
 vi.mock('../../../headless/api', () => ({
@@ -58,6 +63,7 @@ function gate() {
 describe('useProjectServeSettings', () => {
   beforeEach(() => {
     harness.projects = [{ id: 'p1', metadata: {} }]
+    harness.groups = null
     harness.getProjectServeSettings.mockReset()
     harness.setProjectServeSettings.mockReset()
     harness.getProjectServeSettings.mockImplementation(() => held(FORTY_FIVE_MS))
@@ -165,5 +171,61 @@ describe('useProjectServeSettings', () => {
 
     expect(harness.getProjectServeSettings).toHaveBeenCalledTimes(2)
     expect(result.current.field.text).toBe('60')
+  })
+
+  it("shows the main group's limit, by the group's title, while the field is blank", async () => {
+    harness.groups = [{ id: 'g1', title: 'Shop' }]
+    harness.getProjectServeSettings.mockImplementation(() =>
+      Promise.resolve({
+        data: {
+          buildTimeoutMs: null,
+          applies: {
+            buildTimeoutMs: 20 * SERVE_BUILD_LIMIT_MINUTE_MS,
+            source: 'mainGroup',
+            groupId: 'g1',
+          },
+          inherited: {
+            buildTimeoutMs: 20 * SERVE_BUILD_LIMIT_MINUTE_MS,
+            source: 'mainGroup',
+            groupId: 'g1',
+          },
+        },
+      }),
+    )
+    const { result } = await mount()
+
+    expect(result.current.field.text).toBe('')
+    expect(result.current.field.placeholder).toBe('20')
+    expect(result.current.field.hint).toBe(
+      "Blank uses 20 minutes, from the Shop group's serve stack.",
+    )
+  })
+
+  it('keeps the inherited limit shown while a save is answered and after it', async () => {
+    const inherited = { buildTimeoutMs: 20 * SERVE_BUILD_LIMIT_MINUTE_MS, source: 'serveStack' }
+    harness.getProjectServeSettings.mockImplementation(() =>
+      Promise.resolve({ data: { buildTimeoutMs: FORTY_FIVE_MS, inherited } }),
+    )
+    const save = gate()
+    harness.setProjectServeSettings.mockImplementation(save.start)
+    const { result } = await mount()
+    act(() => result.current.setText(''))
+    act(() => result.current.save())
+    expect(result.current.field.placeholder).toBe('20')
+
+    await act(async () =>
+      save.pending[0]?.resolve({
+        data: {
+          buildTimeoutMs: null,
+          inherited: { ...inherited, buildTimeoutMs: 25 * SERVE_BUILD_LIMIT_MINUTE_MS },
+        },
+      }),
+    )
+    expect(result.current.field.placeholder).toBe('25')
+  })
+
+  it('shows the default when the answer says nothing of an inherited limit', async () => {
+    const { result } = await mount()
+    expect(result.current.field.placeholder).toBe('30')
   })
 })

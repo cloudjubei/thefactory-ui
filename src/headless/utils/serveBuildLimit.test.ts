@@ -6,6 +6,7 @@ import {
   SERVE_BUILD_LIMIT_MINUTE_MS,
 } from './serveBuildLimitConstants'
 import {
+  readServeBuildLimitInherited,
   readServeBuildTimeoutMs,
   serveBuildLimitField,
   serveBuildLimitMinutesText,
@@ -65,6 +66,73 @@ describe('serveBuildLimitField', () => {
         expect(field.dirty).toBe(false)
       }
     }
+  })
+})
+
+describe('readServeBuildLimitInherited', () => {
+  it('reads what a blank field gives and where it comes from', () => {
+    expect(
+      readServeBuildLimitInherited({
+        buildTimeoutMs: null,
+        inherited: { buildTimeoutMs: FORTY_FIVE_MS, source: 'serveStack' },
+      }),
+    ).toEqual({ ms: FORTY_FIVE_MS, source: 'serveStack' })
+    expect(
+      readServeBuildLimitInherited({
+        inherited: { buildTimeoutMs: FORTY_FIVE_MS, source: 'mainGroup', groupId: 'g1' },
+      }),
+    ).toEqual({ ms: FORTY_FIVE_MS, source: 'mainGroup', groupId: 'g1' })
+  })
+
+  it("keeps a group id only for a main group's limit", () => {
+    expect(
+      readServeBuildLimitInherited({
+        inherited: { buildTimeoutMs: FORTY_FIVE_MS, source: 'default', groupId: 'g1' },
+      }),
+    ).toEqual({ ms: FORTY_FIVE_MS, source: 'default' })
+  })
+
+  it('reads nothing from an answer without a usable one', () => {
+    expect(readServeBuildLimitInherited(undefined)).toBeUndefined()
+    expect(readServeBuildLimitInherited({ buildTimeoutMs: FORTY_FIVE_MS })).toBeUndefined()
+    expect(
+      readServeBuildLimitInherited({ inherited: { buildTimeoutMs: 0, source: 'default' } }),
+    ).toBeUndefined()
+    expect(
+      readServeBuildLimitInherited({
+        inherited: { buildTimeoutMs: FORTY_FIVE_MS, source: 'project' },
+      }),
+    ).toBeUndefined()
+  })
+})
+
+describe('serveBuildLimitField with an inherited limit', () => {
+  it("shows the project's serve stack limit while the field is blank", () => {
+    const field = serveBuildLimitField(undefined, undefined, {
+      ms: 20 * SERVE_BUILD_LIMIT_MINUTE_MS,
+      source: 'serveStack',
+    })
+    expect(field.placeholder).toBe('20')
+    expect(field.hint).toBe(SERVE_BUILD_LIMIT_COPY.hintServeStack('20'))
+  })
+
+  it('names the main group whose serve stack sets it, and says main group when it is not known', () => {
+    const inherited = { ms: 20 * SERVE_BUILD_LIMIT_MINUTE_MS, source: 'mainGroup' as const }
+    expect(
+      serveBuildLimitField(undefined, undefined, { ...inherited, groupTitle: 'Shop' }).hint,
+    ).toBe("Blank uses 20 minutes, from the Shop group's serve stack.")
+    expect(serveBuildLimitField(FORTY_FIVE_MS, undefined, inherited).hint).toBe(
+      "Blank uses 20 minutes, from its main group's serve stack.",
+    )
+  })
+
+  it('shows the default copy for the default', () => {
+    const field = serveBuildLimitField(undefined, undefined, {
+      ms: SERVE_BUILD_LIMIT_DEFAULT_MS,
+      source: 'default',
+    })
+    expect(field.placeholder).toBe('30')
+    expect(field.hint).toBe(SERVE_BUILD_LIMIT_COPY.hint('30'))
   })
 })
 

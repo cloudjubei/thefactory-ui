@@ -157,6 +157,7 @@ export function ManagerLine({ view }: { view: ProcessManagerEscalationView }) {
             {open ? PARK_ANSWERS_COPY.hideWhy : PARK_ANSWERS_COPY.why}
           </Text>
         </Pressable>
+        <Text style={{ fontSize: 12, color: theme.text.muted }}>{view.handedOn}</Text>
       </View>
       {open ? (
         <View
