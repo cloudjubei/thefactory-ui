@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { FAKE_GROUPS } from './fixtures/projects'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { FakeBackendSocket } from './FakeBackendSocket'
 import { FAKE_BACKEND_HAND_WRITTEN_ROUTES } from './fakeBackendConstants'
 import { fakeBackendRoutes } from './fakeBackendRoutes'
 import { answerFakeRequest, matchFakeRoute } from './fakeBackendUtils'
@@ -75,6 +76,54 @@ describe('fakeBackendRoutes', () => {
     const served = new Set(FAKE_BACKEND_ROUTES.map((route) => `${route.method} ${route.path}`))
     expect(FAKE_BACKEND_HAND_WRITTEN_ROUTES.filter((route) => operations.has(route))).toEqual([])
     expect(FAKE_BACKEND_HAND_WRITTEN_ROUTES.filter((route) => !served.has(route))).toEqual([])
+  })
+
+  it('walks a browser beside a chat through its routes, refusing as the backend does', () => {
+    const socket = new FakeBackendSocket()
+    const sent = vi.fn()
+    socket.onSend(sent)
+    const routes = fakeBackendRoutes(socket)
+    const context = JSON.stringify({ type: 'PROJECT_TOPIC', projectId: 'acme', topicId: 't1' })
+    const answer = (method: string, pathname: string, body?: unknown, search = { context }) =>
+      answerFakeRequest(
+        {
+          method,
+          pathname,
+          query: new URLSearchParams(search),
+          authorization: `Bearer ${TOKEN}`,
+          body,
+        },
+        { routes, token: TOKEN },
+      )
+    const base = '/api/v1/projects/acme/remote-browser/sessions'
+    expect(answer('GET', base)).toEqual({ status: 200, body: [] })
+    const opened = answer('POST', base, { url: 'https://example.com' })
+    expect(opened.body).toMatchObject({ url: 'https://example.com', holder: { kind: 'person' } })
+    const id = (opened.body as { sessionId: string }).sessionId
+    expect(
+      answer('POST', `${base}/${id}/input`, { kind: 'scroll', x: 0, y: 0, deltaX: 0, deltaY: 1 })
+        .body,
+    ).toMatchObject({ ok: true })
+    expect(answer('POST', `${base}/${id}/resize`, { width: 400, height: 300 }).body).toMatchObject({
+      ok: true,
+    })
+    expect(answer('POST', `${base}/${id}/pick`, { x: 1, y: 299 }).body).toMatchObject({ ok: false })
+    expect(
+      answer('POST', `${base}/${id}/mark`, { x: 1, y: 2, width: 30, height: 40 }).body,
+    ).toMatchObject({
+      target: { kind: 'area' },
+    })
+    expect(answer('DELETE', `${base}/${id}`)).toEqual({ status: 200, body: { closed: true } })
+    expect(sent).toHaveBeenCalledWith(expect.objectContaining({ event: 'remoteBrowser:ended' }))
+    expect(answer('DELETE', `${base}/${id}`).status).toBe(404)
+    expect(answer('POST', `${base}/${id}/input`, {}).status).toBe(404)
+    expect(answer('POST', `${base}/${id}/resize`, { width: 1, height: 1 }).status).toBe(404)
+    expect(answer('POST', `${base}/${id}/pick`, { x: 1, y: 1 }).status).toBe(404)
+    expect(answer('POST', `${base}/${id}/mark`, { x: 1, y: 1, width: 1, height: 1 }).status).toBe(
+      404,
+    )
+    expect(answer('GET', base, undefined, { context: '' }).status).toBe(400)
+    expect(answer('POST', base, { url: 'https://example.com' }, { context: 'x' }).status).toBe(400)
   })
 
   it('walks a deployment through its routes, refusing as the backend does', () => {

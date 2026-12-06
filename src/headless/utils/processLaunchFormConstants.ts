@@ -20,6 +20,7 @@ export const PROCESS_LAUNCH_COPY = {
   patchWritten: 'A patch',
   optional: 'optional',
   chooseNote: 'Choose a note',
+  chooseProcess: 'Choose a process',
   noNotes: 'This project has no notes yet.',
   loading: 'Reading the form…',
   notSet: 'Not set',

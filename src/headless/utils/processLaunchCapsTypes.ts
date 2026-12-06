@@ -27,6 +27,8 @@ export type LaunchCapFieldView = {
   placeholder?: string
   /** It holds the project's default, untouched. */
   fromProject: boolean
+  /** It holds the launched process's own default, untouched. */
+  fromProcess?: true
   /** Why this cannot be a cap. */
   error?: string
 }
@@ -36,6 +38,8 @@ export type LaunchCapFieldsInput = {
   /** What the agent asked for. */
   asked?: LaunchCaps
   defaults?: ProjectProcessDefaultCaps
+  /** The launched process's own spend cap, which a launch with none gets. */
+  processSpendUsdCap?: number
   typed?: LaunchCapsTyped
 }
 

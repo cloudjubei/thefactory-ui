@@ -1,0 +1,142 @@
+import { cleanup, fireEvent, render } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { APP_POINTING_DEFAULT_OPTIONS } from '../../../headless/utils/appNotesConstants'
+import type { AppPointing } from '../../../headless/utils/appNotesTypes'
+import { pageCaptureOf } from '../../../headless/utils/testUtils/screenshotAnnotationFakes'
+import AppPointingBar from './AppPointingBar'
+
+afterEach(cleanup)
+
+function pointing(overrides: Partial<AppPointing> = {}): AppPointing {
+  return {
+    source: { kind: 'app', url: '/settings/billing', title: 'Billing' },
+    name: 'Acme app',
+    mode: 'pick',
+    onModeChange: vi.fn(),
+    options: APP_POINTING_DEFAULT_OPTIONS,
+    onOptionsChange: vi.fn(),
+    onClose: vi.fn(),
+    ...overrides,
+  }
+}
+
+describe('AppPointingBar', () => {
+  it('says what is pointed at, where, and what a press does', () => {
+    const bar = pointing()
+    const view = render(<AppPointingBar pointing={bar} />)
+    expect(view.getByText('Pointing at Acme app')).toBeTruthy()
+    expect(view.getByText('/settings/billing')).toBeTruthy()
+    expect(view.getByText('Pick: click anything to add a note')).toBeTruthy()
+    fireEvent.click(view.getByRole('radio', { name: 'Mark' }))
+    expect(bar.onModeChange).toHaveBeenCalledExactlyOnceWith('mark')
+  })
+
+  it('shows a website by its whole address', () => {
+    const view = render(
+      <AppPointingBar
+        pointing={pointing({
+          source: { kind: 'website', url: 'https://acme.dev/settings/billing' },
+          name: 'Website',
+          mode: 'browse',
+        })}
+      />,
+    )
+    expect(view.getByText('https://acme.dev/settings/billing')).toBeTruthy()
+    expect(view.getByText('Browse: use the page as normal')).toBeTruthy()
+  })
+
+  it('closes with the red Close', () => {
+    const bar = pointing()
+    const view = render(<AppPointingBar pointing={bar} />)
+    const close = view.getByLabelText('Stop pointing and close the page')
+    expect(close.textContent).toContain('Close')
+    fireEvent.click(close)
+    expect(bar.onClose).toHaveBeenCalledOnce()
+  })
+
+  it('turns each option on and off from Options', () => {
+    const bar = pointing()
+    const view = render(<AppPointingBar pointing={bar} />)
+    expect(view.queryByRole('switch')).toBeNull()
+    const options = view.getByLabelText('Options')
+    fireEvent.click(options)
+    expect(options.getAttribute('aria-expanded')).toBe('true')
+    fireEvent.click(view.getByRole('switch', { name: 'Numbers on the page' }))
+    expect(bar.onOptionsChange).toHaveBeenCalledExactlyOnceWith({
+      ...APP_POINTING_DEFAULT_OPTIONS,
+      numbers: false,
+    })
+  })
+
+  it('on a phone: modes as a dock under the page, and the chat with its notes', () => {
+    const bar = pointing()
+    const showChat = vi.fn()
+    const view = render(
+      <AppPointingBar pointing={bar} compact noteCount={2} onShowChat={showChat} />,
+    )
+    expect(view.queryByLabelText('Options')).toBeNull()
+    fireEvent.click(view.getByRole('button', { name: 'Browse' }))
+    expect(bar.onModeChange).toHaveBeenCalledExactlyOnceWith('browse')
+    expect(view.getByRole('button', { name: 'Pick' }).getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(view.getByRole('button', { name: 'Chat · 2 notes' }))
+    expect(showChat).toHaveBeenCalledOnce()
+    fireEvent.click(view.getByLabelText('Stop pointing and close the page'))
+    expect(bar.onClose).toHaveBeenCalledOnce()
+  })
+
+  it('names the chat plainly when it has no notes yet', () => {
+    const view = render(<AppPointingBar pointing={pointing()} compact onShowChat={vi.fn()} />)
+    expect(view.getByRole('button', { name: 'Chat' })).toBeTruthy()
+  })
+
+  it('shows what the agent shares, wide and on a phone', () => {
+    const share = <p>Agent driving acme.dev</p>
+    const wide = render(<AppPointingBar pointing={pointing()} share={share} />)
+    expect(wide.getByText('Agent driving acme.dev')).toBeTruthy()
+    wide.unmount()
+    const phone = render(
+      <AppPointingBar pointing={pointing()} compact onShowChat={vi.fn()} share={share} />,
+    )
+    expect(phone.getByText('Agent driving acme.dev')).toBeTruthy()
+  })
+
+  it('offers Capture beside Mark only when the page can be captured', () => {
+    const without = render(<AppPointingBar pointing={pointing()} />)
+    expect(without.queryByRole('radio', { name: 'Capture' })).toBeNull()
+    without.unmount()
+    const bar = pointing({ capture: pageCaptureOf() })
+    const view = render(<AppPointingBar pointing={bar} />)
+    expect(view.getAllByRole('radio').map((radio) => radio.textContent)).toEqual([
+      'Browse',
+      'Pick',
+      'Mark',
+      'Capture',
+    ])
+    fireEvent.click(view.getByRole('radio', { name: 'Capture' }))
+    expect(bar.onModeChange).toHaveBeenCalledExactlyOnceWith('capture')
+    expect(view.container.querySelector('[data-app-pointing]')).toBeTruthy()
+  })
+
+  it('says what Capture does at each step', () => {
+    const hint = (capture: ReturnType<typeof pageCaptureOf>) => {
+      const view = render(<AppPointingBar pointing={pointing({ mode: 'capture', capture })} />)
+      const text = view.getByRole('region').textContent
+      view.unmount()
+      return text
+    }
+    expect(hint(pageCaptureOf())).toContain('Capture: take a picture of the page and crop it')
+    expect(hint(pageCaptureOf({ phase: 'capturing' }))).toContain('Taking a picture of the page…')
+    expect(hint(pageCaptureOf({ phase: 'preview' }))).toContain(
+      'Drag across the picture to crop it',
+    )
+    expect(hint(pageCaptureOf({ phase: 'uploading' }))).toContain('Adding…')
+  })
+
+  it('on a phone: Capture in the dock beside Mark', () => {
+    const bar = pointing({ capture: pageCaptureOf() })
+    const view = render(<AppPointingBar pointing={bar} compact onShowChat={vi.fn()} />)
+    fireEvent.click(view.getByRole('button', { name: 'Capture' }))
+    expect(bar.onModeChange).toHaveBeenCalledExactlyOnceWith('capture')
+    expect(view.container.querySelector('[data-app-pointing]')).toBeTruthy()
+  })
+})

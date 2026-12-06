@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import type { AppNote } from 'thefactory-ui/headless'
+import { useEffect, useState } from 'react'
+import { useAppPointing, type AppNote } from 'thefactory-ui/headless'
 import { ChatInput, ProjectAppView } from 'thefactory-ui/web'
 import type { Scene } from '../showcase/types'
 
@@ -36,8 +36,7 @@ const PAGE = `<!doctype html><html><body style="font:16px system-ui;padding:72px
 
 function Demo({ populated = false }: { populated?: boolean }) {
   const [appNotes, setAppNotes] = useState<AppNote[]>(populated ? SAMPLE_APP_NOTES : [])
-  const nextPickId = useRef(0)
-  const [picking, setPicking] = useState(false)
+  const [open, setOpen] = useState(false)
   const [url, setUrl] = useState<string>()
   useEffect(() => {
     const blob = window.URL.createObjectURL(new Blob([PAGE], { type: 'text/html' }))
@@ -46,32 +45,29 @@ function Demo({ populated = false }: { populated?: boolean }) {
   }, [])
   const [text, setText] = useState('')
   const [sent, setSent] = useState('')
+  const { bar, page, showNote, linkedNoteId, onLinkNote } = useAppPointing({
+    projectId: 'sample',
+    context: { type: 'PROJECT', projectId: 'sample' },
+    source: { kind: 'app', url: '/plan', title: 'Workspace plan' },
+    name: 'Sample app',
+    notes: appNotes,
+    onChangeNotes: setAppNotes,
+    onClose: () => setOpen(false),
+  })
   return (
     <div style={{ width: 680, maxWidth: '100%' }}>
-      <ProjectAppView
-        url={url}
-        pickMode={picking}
-        onExitPickMode={() => setPicking(false)}
-        onElementPick={(pick) => {
-          const id = `pick-${++nextPickId.current}`
-          setAppNotes((current) => [
-            ...current,
-            {
-              id,
-              projectId: 'sample',
-              comment: '',
-              targets: [{ kind: 'element', selector: pick.selector, outerHtml: pick.outerHtml }],
-            },
-          ])
-        }}
-        style={{ height: 300 }}
-      />
+      {open ? <ProjectAppView url={url} pointing={page} style={{ height: 300 }} /> : null}
       <ChatInput
         value={text}
         onChange={setText}
         appNotes={appNotes}
         onChangeAppNotes={setAppNotes}
-        onShowApp={() => setPicking(true)}
+        onPointAtApp={() => setOpen(true)}
+        appName="Sample app"
+        {...(open ? { pointing: bar } : {})}
+        onShowNote={showNote}
+        linkedNoteId={linkedNoteId}
+        onLinkNote={onLinkNote}
         onSend={(_, __, meta) => setSent(JSON.stringify(meta?.appNotes ?? []))}
         clearOnSend
         leftHints={null}
@@ -92,13 +88,13 @@ function Demo({ populated = false }: { populated?: boolean }) {
 export const APP_NOTE_SCENES: Scene[] = [
   {
     id: 'app-selections',
-    title: 'Show app and comment on elements',
+    title: 'Point at the app and comment on elements',
     component: 'ProjectAppView / ChatInput',
     group: 'Chat',
     description:
-      'Pick several elements, edit their comments or remove them, then send structured context to the launching chat. HTML is text only.',
+      'Point at the app from the + menu, pick several elements with a note each, edit or remove them, then send structured context to the launching chat. HTML is text only.',
     states: [
-      { id: 'ready', title: 'Ready to show app', render: () => <Demo /> },
+      { id: 'ready', title: 'Ready to point at the app', render: () => <Demo /> },
       {
         id: 'selected',
         title: 'Two selections with editable comments',

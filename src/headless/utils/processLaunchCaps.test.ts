@@ -135,6 +135,29 @@ describe('launchCapFields', () => {
     expect(byKey(launchCapFields({ typed: { [key]: text } }))[key]?.error).toBeDefined()
   })
 
+  it('starts the spend limit from the process’s own cap over the project’s default', () => {
+    const fields = byKey(
+      launchCapFields({ processSpendUsdCap: 20, defaults: { spendUsdCap: 10, maxIterations: 2 } }),
+    )
+    expect(fields.spendCapUsd).toMatchObject({ text: '20', fromProject: false, fromProcess: true })
+    expect(fields.maxIterations).toMatchObject({ text: '2', fromProject: true })
+    expect(fields.maxIterations?.fromProcess).toBeUndefined()
+  })
+
+  it('keeps the agent’s ask and the person’s own spend limit over the process’s cap', () => {
+    const asked = byKey(launchCapFields({ processSpendUsdCap: 20, asked: { spendCapUsd: 3 } }))
+    expect(asked.spendCapUsd?.text).toBe('3')
+    expect(asked.spendCapUsd?.fromProcess).toBeUndefined()
+    const typed = byKey(launchCapFields({ processSpendUsdCap: 20, typed: { spendCapUsd: '7' } }))
+    expect(typed.spendCapUsd?.text).toBe('7')
+    expect(typed.spendCapUsd?.fromProcess).toBeUndefined()
+  })
+
+  it('says emptying the process’s cap falls back to it', () => {
+    const fields = byKey(launchCapFields({ processSpendUsdCap: 20, typed: { spendCapUsd: '' } }))
+    expect(fields.spendCapUsd?.placeholder).toBe(LAUNCH_CAPS_COPY.processDefault('20'))
+  })
+
   it('takes a question limit of 0, which asks nothing, and a part of a minute', () => {
     const fields = byKey(launchCapFields({ typed: { questionCap: '0', wallClockMs: '1.5' } }))
     expect(fields.questionCap?.error).toBeUndefined()

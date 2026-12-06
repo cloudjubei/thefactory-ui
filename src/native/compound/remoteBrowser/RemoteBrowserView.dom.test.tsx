@@ -1,0 +1,117 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import type { ReactNode } from 'react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { APP_POINTING_DEFAULT_OPTIONS } from '../../../headless/utils/appNotesConstants'
+import type { AppNote, AppPagePointing } from '../../../headless/utils/appNotesTypes'
+import { REMOTE_BROWSER_EMPTY_STATE } from '../../../headless/utils/remoteBrowserConstants'
+import type { RemoteBrowserStore } from '../../../headless/utils/remoteBrowserStore'
+import type { RemoteBrowserState } from '../../../headless/utils/remoteBrowserTypes'
+import RemoteBrowserView from './RemoteBrowserView'
+
+vi.mock(
+  'react-native',
+  async () => (await import('../chat/appNoteTestMocks')).appNoteReactNativeMock,
+)
+vi.mock('../../hooks/useNativeTheme', async () => {
+  const tokens = await import('../../../tokens/native')
+  return {
+    useNativeTheme: () => ({ theme: tokens.nativeLightTheme, status: tokens.nativeLightStatus }),
+  }
+})
+vi.mock('../../icons', () => ({ IconChevronLeft: () => null, IconRefresh: () => null }))
+vi.mock('../../primitives/Alert', () => ({ default: () => null }))
+vi.mock('../../primitives/Button', () => ({ Button: () => null }))
+vi.mock('../../primitives/IconButton', () => ({
+  default: ({ accessibilityLabel }: { accessibilityLabel: string }) => (
+    <button aria-label={accessibilityLabel} />
+  ),
+}))
+vi.mock('../../primitives/Input', () => ({
+  Input: ({ accessibilityLabel }: { accessibilityLabel: string }) => (
+    <input aria-label={accessibilityLabel} />
+  ),
+}))
+vi.mock('../../primitives/Skeleton', () => ({ default: () => null }))
+vi.mock('../../primitives/Spinner', () => ({ default: () => null }))
+vi.mock('../chips/ToneBadge', () => ({
+  default: ({ label }: { label: string }) => <span>{label}</span>,
+}))
+vi.mock('../chat/NoteForAgentSheet', () => ({
+  default: ({
+    isOpen,
+    title,
+    where,
+    onAdd,
+  }: {
+    isOpen: boolean
+    title: string
+    where: string
+    onAdd: (note: string) => void
+  }): ReactNode =>
+    isOpen ? (
+      <div>
+        <span>{title}</span>
+        <span>{where}</span>
+        <button onClick={() => onAdd('Bigger')}>Add</button>
+      </div>
+    ) : null,
+}))
+
+afterEach(cleanup)
+
+const STATE: RemoteBrowserState = {
+  ...REMOTE_BROWSER_EMPTY_STATE,
+  sessions: [
+    {
+      sessionId: 's',
+      url: 'https://acme.dev/',
+      title: 'Acme',
+      holder: { kind: 'person' },
+      createdAt: 1,
+    },
+  ],
+  shownId: 's',
+  address: 'https://acme.dev/',
+  status: 'live',
+  draft: {
+    id: 'd',
+    kind: 'pick',
+    box: { x: 1, y: 1, width: 10, height: 10 },
+    scroll: { x: 0, y: 0 },
+    url: 'https://acme.dev/',
+    comment: '',
+    target: { kind: 'element', selector: 'a', outerHtml: '<a>Go</a>' },
+  },
+}
+
+const MINE: AppNote = {
+  id: 'mine',
+  projectId: 'p',
+  comment: '',
+  targets: [{ kind: 'element', selector: 'a', outerHtml: '<a>Go</a>' }],
+  source: { kind: 'website', url: 'https://acme.dev/' },
+}
+
+describe('native RemoteBrowserView pointing from outside', () => {
+  it('has no modes or Close, numbers the next pick after the chat’s notes, and says when one is added', () => {
+    const store = {
+      resize: vi.fn(),
+      addDraft: vi.fn(),
+      cancelDraft: vi.fn(),
+    } as unknown as RemoteBrowserStore
+    const pointing: AppPagePointing = {
+      mode: 'pick',
+      options: APP_POINTING_DEFAULT_OPTIONS,
+      notes: [MINE, { ...MINE, id: 'agent', author: 'agent' }],
+      onNoteAdded: vi.fn(),
+    }
+    render(<RemoteBrowserView state={STATE} store={store} pointing={pointing} />)
+    expect(screen.queryByLabelText('Close browser')).toBeNull()
+    expect(screen.queryByRole('radio')).toBeNull()
+    expect(screen.getByText('Pick 2')).toBeTruthy()
+    expect(screen.getByText('“Go” link · acme.dev')).toBeTruthy()
+    fireEvent.click(screen.getByText('Add'))
+    expect(store.addDraft).toHaveBeenCalledExactlyOnceWith('Bigger')
+    expect(pointing.onNoteAdded).toHaveBeenCalledOnce()
+  })
+})

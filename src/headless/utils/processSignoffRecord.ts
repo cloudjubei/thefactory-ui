@@ -71,7 +71,8 @@ function decidedByText(
       override.decidedVia &&
       override.decidedVia !== 'tool' &&
       override.decidedVia !== 'manager' &&
-      override.decidedVia !== 'api'
+      override.decidedVia !== 'api' &&
+      override.decidedVia !== 'process'
         ? override.decidedVia
         : undefined
     return via

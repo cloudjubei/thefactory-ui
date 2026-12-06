@@ -1,15 +1,15 @@
 import { getChatContextKey } from 'thefactory-tools/utils'
-import type { ChatAppNote } from '../api/generated'
+import type { AppNote, AppNotePage } from './appNotesTypes'
 import { extractErrorMessage } from '../api/errorMessage'
 import {
   canGoBack,
   canGoForward,
   driverOf,
-  normalizeAddress,
   pickRing,
   shownSession,
   toChatAppNote,
 } from './remoteBrowser'
+import { normalizeAddress } from './webAddress'
 import {
   REMOTE_BROWSER_EMPTY_STATE,
   REMOTE_BROWSER_EVENT,
@@ -30,7 +30,7 @@ import type {
   RemoteBrowserStoreOptions,
 } from './remoteBrowserTypes'
 
-type SessionEvent = { projectId: string; sessionId: string }
+type SessionEvent = AppNotePage
 
 const newest = (sessions: RemoteBrowserSession[]) =>
   sessions.reduce<RemoteBrowserSession | undefined>(
@@ -41,7 +41,9 @@ const newest = (sessions: RemoteBrowserSession[]) =>
 /**
  * The browsers beside one chat, as the person sees and drives them: which one is shown, its live
  * frames over the socket (watched only while shown), the page's address and history, and the
- * picks and marks on their way to the chat. Every change shows at once and goes back when the
+ * picks and marks on their way to the chat. A group or Overseer chat's pages may be under any of
+ * its projects: each project an event names for the chat is followed, and each page is watched,
+ * driven and noted through its own project. Every change shows at once and goes back when the
  * backend refuses it; a request already on its way is never sent twice.
  */
 export class RemoteBrowserStore {
@@ -51,16 +53,20 @@ export class RemoteBrowserStore {
   private started = false
   private visible = true
   private connected = true
-  private watching: string | null = null
+  private watching: AppNotePage | null = null
   private opening: string | null = null
   private closing: string | null = null
   private readonly sizes = new Map<string, string>()
   private nextNote = 0
+  private readonly followed: string[]
+  private readonly sessionProjects = new Map<string, string>()
+  private readonly noteProjects = new Map<string, string>()
 
   private readonly options: RemoteBrowserStoreOptions
 
   constructor(options: RemoteBrowserStoreOptions) {
     this.options = options
+    this.followed = [options.projectId]
   }
 
   getState = (): RemoteBrowserState => this.state
@@ -84,11 +90,9 @@ export class RemoteBrowserStore {
         this.onRefused(data),
       ),
       socket.on<{ projectId: string; chatKey: string }>(REMOTE_BROWSER_EVENT.changed, (data) => {
-        if (
-          data.projectId === this.options.projectId &&
-          data.chatKey === getChatContextKey(this.options.context)
-        )
-          void this.refresh()
+        if (data.chatKey !== getChatContextKey(this.options.context)) return
+        this.follow(data.projectId)
+        void this.refresh(data.projectId)
       }),
       socket.onReconnect(() => {
         this.watching = null
@@ -120,23 +124,38 @@ export class RemoteBrowserStore {
     this.sync()
   }
 
-  async refresh(): Promise<void> {
-    const { api, projectId, context } = this.options
-    let sessions: RemoteBrowserSession[]
-    try {
-      sessions = await api.list(projectId, context)
-    } catch (err) {
-      this.set({ error: extractErrorMessage(err, REMOTE_BROWSER_TEXT.openFailed) })
-      return
-    }
+  /** Read the chat's pages again: in one project, or in every project followed. */
+  async refresh(projectId?: string): Promise<void> {
+    const { api, context } = this.options
+    const read = await Promise.all(
+      (projectId ? [projectId] : [...this.followed]).map(async (project) => {
+        try {
+          return { project, sessions: await api.list(project, context) }
+        } catch (err) {
+          this.set({ error: extractErrorMessage(err, REMOTE_BROWSER_TEXT.openFailed) })
+          return null
+        }
+      }),
+    )
+    const listed = read.filter((projectRead) => projectRead !== null)
+    if (!listed.length) return
+    const replaced = new Set(listed.map((projectRead) => projectRead.project))
+    const kept = this.state.sessions.filter(
+      (session) => !replaced.has(this.projectOf(session.sessionId)),
+    )
+    for (const session of this.state.sessions)
+      if (replaced.has(this.projectOf(session.sessionId)))
+        this.sessionProjects.delete(session.sessionId)
+    for (const { project, sessions: listedSessions } of listed)
+      for (const session of listedSessions) this.sessionProjects.set(session.sessionId, project)
+    const fresh = listed.flatMap((projectRead) => projectRead.sessions)
     const known = new Set(this.state.sessions.map((session) => session.sessionId))
     const shared = newest(
-      sessions.filter(
-        (session) => session.holder?.kind === 'agent' && !known.has(session.sessionId),
-      ),
+      fresh.filter((session) => session.holder?.kind === 'agent' && !known.has(session.sessionId)),
     )
-    const kept = sessions.find((session) => session.sessionId === this.state.shownId)
-    const shown = shared ?? kept ?? newest(sessions)
+    const sessions = [...kept, ...fresh]
+    const still = sessions.find((session) => session.sessionId === this.state.shownId)
+    const shown = shared ?? still ?? newest(sessions)
     this.set({ sessions })
     if (shown && shown.sessionId !== this.state.shownId) this.showSession(shown)
     this.sync()
@@ -144,9 +163,22 @@ export class RemoteBrowserStore {
 
   show(sessionId: string): void {
     const session = this.state.sessions.find((s) => s.sessionId === sessionId)
-    if (!session) return
+    if (!session || sessionId === this.state.shownId) return
     this.showSession(session)
     this.sync()
+  }
+
+  /**
+   * Show the page a note is on, reading its project first when the page is not yet known: a page
+   * the chat's agent opened under another of the chat's projects. A page that is gone changes
+   * nothing.
+   */
+  async showPage({ projectId, sessionId }: AppNotePage): Promise<void> {
+    if (this.sessionProjects.get(sessionId) !== projectId) {
+      this.follow(projectId)
+      await this.refresh(projectId)
+    }
+    this.show(sessionId)
   }
 
   async open(typed: string, viewport?: RemoteBrowserSize): Promise<void> {
@@ -181,7 +213,11 @@ export class RemoteBrowserStore {
     else this.set({ shownId: null, status: 'idle', frame: null, address: '', title: '' })
     this.sync()
     try {
-      await this.options.api.close(this.options.projectId, this.options.context, session.sessionId)
+      await this.options.api.close(
+        this.projectOf(session.sessionId),
+        this.options.context,
+        session.sessionId,
+      )
     } catch {
       this.set({
         sessions: before.sessions,
@@ -213,9 +249,9 @@ export class RemoteBrowserStore {
   async send(input: RemoteBrowserInput): Promise<void> {
     const sessionId = this.state.shownId
     if (!sessionId || this.state.status !== 'live' || driverOf(this.state) === 'agent') return
-    const { api, projectId, context } = this.options
+    const { api, context } = this.options
     try {
-      const result = await api.input(projectId, context, sessionId, input)
+      const result = await api.input(this.projectOf(sessionId), context, sessionId, input)
       if (!result.ok) {
         this.set({ error: result.error ?? REMOTE_BROWSER_TEXT.inputFailed })
         return
@@ -236,7 +272,7 @@ export class RemoteBrowserStore {
     this.sizes.set(sessionId, key)
     try {
       await this.options.api.resize(
-        this.options.projectId,
+        this.projectOf(sessionId),
         this.options.context,
         sessionId,
         viewport,
@@ -248,13 +284,13 @@ export class RemoteBrowserStore {
 
   async pick(point: RemoteBrowserPoint): Promise<void> {
     await this.note('pick', pickRing(point), (api, sessionId) =>
-      api.pick(this.options.projectId, this.options.context, sessionId, point),
+      api.pick(this.projectOf(sessionId), this.options.context, sessionId, point),
     )
   }
 
   async mark(box: RemoteBrowserBox): Promise<void> {
     await this.note('mark', box, (api, sessionId) =>
-      api.mark(this.options.projectId, this.options.context, sessionId, box),
+      api.mark(this.projectOf(sessionId), this.options.context, sessionId, box),
     )
   }
 
@@ -283,9 +319,9 @@ export class RemoteBrowserStore {
   }
 
   /** The staged notes the browser has answered for, as the chat sends them. */
-  appNotes(): ChatAppNote[] {
+  appNotes(): AppNote[] {
     return this.state.notes.flatMap((note) => {
-      const appNote = toChatAppNote(note, this.options.projectId)
+      const appNote = toChatAppNote(note, this.noteProject(note.id))
       return appNote ? [appNote] : []
     })
   }
@@ -301,6 +337,18 @@ export class RemoteBrowserStore {
 
   dismissError(): void {
     this.set({ error: null })
+  }
+
+  private follow(projectId: string): void {
+    if (!this.followed.includes(projectId)) this.followed.push(projectId)
+  }
+
+  private projectOf(sessionId: string): string {
+    return this.sessionProjects.get(sessionId) ?? this.options.projectId
+  }
+
+  private noteProject(noteId: string): string {
+    return this.noteProjects.get(noteId) ?? this.options.projectId
   }
 
   private set(patch: Partial<RemoteBrowserState>): void {
@@ -321,18 +369,20 @@ export class RemoteBrowserStore {
   }
 
   private sync(): void {
-    const { socket, projectId } = this.options
-    const wanted =
-      this.started && this.visible && this.connected && this.state.shownId
-        ? this.state.shownId
+    const { socket } = this.options
+    const shownId = this.state.shownId
+    const wanted: AppNotePage | null =
+      this.started && this.visible && this.connected && shownId
+        ? { projectId: this.projectOf(shownId), sessionId: shownId }
         : null
-    if (wanted === this.watching) return
-    if (this.watching)
-      socket.send({ type: REMOTE_BROWSER_MESSAGE.unwatch, projectId, sessionId: this.watching })
+    if (
+      wanted?.sessionId === this.watching?.sessionId &&
+      wanted?.projectId === this.watching?.projectId
+    )
+      return
+    if (this.watching) socket.send({ type: REMOTE_BROWSER_MESSAGE.unwatch, ...this.watching })
     this.watching =
-      wanted && socket.send({ type: REMOTE_BROWSER_MESSAGE.watch, projectId, sessionId: wanted })
-        ? wanted
-        : null
+      wanted && socket.send({ type: REMOTE_BROWSER_MESSAGE.watch, ...wanted }) ? wanted : null
   }
 
   private async go(
@@ -355,6 +405,7 @@ export class RemoteBrowserStore {
         ...(viewport ? { viewport } : {}),
       })
       if (this.opening !== url) return
+      this.sessionProjects.set(session.sessionId, this.options.projectId)
       const sessions = [
         ...this.state.sessions.filter((s) => s.sessionId !== session.sessionId),
         session,
@@ -411,6 +462,7 @@ export class RemoteBrowserStore {
     if (!sessionId || this.state.status !== 'live') return
     const metadata = this.state.frame?.metadata
     const id = `remote-browser-note-${++this.nextNote}`
+    this.noteProjects.set(id, this.projectOf(sessionId))
     this.set({
       draft: {
         id,
@@ -418,6 +470,7 @@ export class RemoteBrowserStore {
         box,
         scroll: { x: metadata?.scrollOffsetX ?? 0, y: metadata?.scrollOffsetY ?? 0 },
         url: this.state.address,
+        title: this.state.title,
         comment: '',
       },
     })
@@ -440,6 +493,7 @@ export class RemoteBrowserStore {
       this.fillNote(id, {
         target,
         url: result.url,
+        title: result.title,
         ...(found ? { box: found } : {}),
         ...(result.screenshotFile ? { screenshotFile: result.screenshotFile } : {}),
       })
@@ -468,19 +522,25 @@ export class RemoteBrowserStore {
 
   private handOver(note: RemoteBrowserNote): boolean {
     const take = this.options.onAddNotes
-    const appNote = toChatAppNote(note, this.options.projectId)
+    const appNote = toChatAppNote(note, this.noteProject(note.id))
     if (!take || !appNote) return false
     take([appNote])
+    this.set({ placed: [...this.state.placed, note] })
     return true
   }
 
+  private fromItsProject(data: SessionEvent): boolean {
+    return data.projectId === this.projectOf(data.sessionId)
+  }
+
   private onFrame(data: SessionEvent & { frame: RemoteBrowserFrame }): void {
-    if (data.projectId !== this.options.projectId || data.sessionId !== this.state.shownId) return
+    if (!this.fromItsProject(data) || data.sessionId !== this.state.shownId) return
     this.set({ frame: data.frame, status: 'live' })
   }
 
   private onEnded(data: SessionEvent): void {
-    if (data.projectId !== this.options.projectId) return
+    if (!this.fromItsProject(data)) return
+    this.sessionProjects.delete(data.sessionId)
     const sessions = this.state.sessions.filter((s) => s.sessionId !== data.sessionId)
     if (data.sessionId !== this.state.shownId) {
       this.set({ sessions })
@@ -491,7 +551,7 @@ export class RemoteBrowserStore {
   }
 
   private onRefused(data: SessionEvent & { error: string }): void {
-    if (data.projectId !== this.options.projectId || data.sessionId !== this.state.shownId) return
+    if (!this.fromItsProject(data) || data.sessionId !== this.state.shownId) return
     this.watching = null
     this.set({ status: 'ended', error: data.error, draft: null })
   }

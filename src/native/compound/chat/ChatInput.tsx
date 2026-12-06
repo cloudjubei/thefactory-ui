@@ -33,7 +33,10 @@ import type { NativeAttachmentImages } from './chatNativeTypes'
 import { COMPOSER_IMAGE_THUMB_SIZE } from './sentImageAttachmentConstants'
 import VideoAttachmentCard from './VideoAttachmentCard'
 
-import AppNoteChips from './AppNoteChips'
+import AppNoteRows from './AppNoteRows'
+import AppPointingBar from './AppPointingBar'
+import ComposerAddMenu from './ComposerAddMenu'
+import { APP_NOTE_TEXT } from '../../../headless/utils/appNotesConstants'
 import type { ChatComposerSendMeta } from '../../../headless/hooks/useChatComposer'
 import type { AppNoteComposerProps } from '../../../headless/utils/appNotesTypes'
 
@@ -102,8 +105,15 @@ export default function ChatInput({
   value,
   appNotes = [],
   onChangeAppNotes,
-  onShowApp,
-  screenshot,
+  onPointAtApp,
+  appName,
+  onOpenWebsite,
+  pointingProjects,
+  pointing,
+  pointingShare,
+  onShowNote,
+  linkedNoteId,
+  onLinkNote,
   attachments = [],
   onChange,
   onChangeAttachments,
@@ -211,7 +221,7 @@ export default function ChatInput({
     attachments.length > 0 ||
     appNotes.length > 0 ||
     markedVideos.length > 0
-  const thinkingBlocks = isThinking && (!queueWhileThinking || appNotes.length > 0)
+  const thinkingBlocks = isThinking && !queueWhileThinking
   const canSend = useMemo(
     () =>
       hasContent &&
@@ -289,7 +299,12 @@ export default function ChatInput({
   )
 
   const resolvedPlaceholder =
-    placeholder ?? (isConfigured ? 'Message…' : 'Configure a model in Settings to chat.')
+    placeholder ??
+    (appNotes.length > 0
+      ? APP_NOTE_TEXT.messagePlaceholder
+      : isConfigured
+        ? 'Message…'
+        : 'Configure a model in Settings to chat.')
 
   const failedUploads = uploads.filter((upload) => upload.status === 'failed')
   const runningUploads = uploads.filter((upload) => upload.status === 'uploading')
@@ -329,6 +344,7 @@ export default function ChatInput({
 
   return (
     <>
+      {pointing ? <AppPointingBar pointing={pointing} share={pointingShare} /> : null}
       {attachmentUploads ? (
         <ChatUploadStrip uploads={runningUploads} onStop={attachmentUploads.stop} />
       ) : null}
@@ -343,14 +359,15 @@ export default function ChatInput({
           paddingBottom: nativeSpace[5],
         }}
       >
-        {onShowApp || screenshot || appNotes.length ? (
-          <AppNoteChips
-            appNotes={appNotes}
-            onChangeAppNotes={onChangeAppNotes}
-            onShowApp={onShowApp}
-            screenshot={screenshot}
-          />
-        ) : null}
+        <AppNoteRows
+          notes={appNotes}
+          {...(onChangeAppNotes ? { onChangeNotes: onChangeAppNotes } : {})}
+          pictures={pointing?.options.pictures ?? true}
+          {...(attachmentImages ? { pictureSourceOf: attachmentImages.sourceOf } : {})}
+          {...(onShowNote ? { onShowNote } : {})}
+          {...(linkedNoteId !== undefined ? { linkedNoteId } : {})}
+          {...(onLinkNote ? { onLinkNote } : {})}
+        />
         {failedUploads.map((upload) => (
           <FailedUpload
             key={upload.id}
@@ -473,6 +490,16 @@ export default function ChatInput({
             >
               <Text style={{ fontSize: 14, color: theme.text.primary }}>■</Text>
             </Pressable>
+          ) : onPointAtApp || onOpenWebsite ? (
+            <ComposerAddMenu
+              {...(onPickAttachment && isConfigured && !disconnected
+                ? { onAttachFile: onPickAttachment }
+                : {})}
+              {...(onPointAtApp ? { onPointAtApp } : {})}
+              {...(appName ? { appName } : {})}
+              {...(onOpenWebsite ? { onOpenWebsite } : {})}
+              {...(pointingProjects ? { projects: pointingProjects } : {})}
+            />
           ) : onPickAttachment ? (
             <Pressable
               accessibilityRole="button"

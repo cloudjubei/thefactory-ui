@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { ChatInput } from 'thefactory-ui/web'
+import { ChatInput, ScreenshotAnnotationPanel } from 'thefactory-ui/web'
+import { useScreenshotAnnotation } from 'thefactory-ui/headless'
 import type { Scene } from '../showcase/types'
 import {
   SCREENSHOT_CASES,
@@ -13,16 +14,21 @@ function Demo({ state }: { state: ScreenshotAnnotationCase }) {
     state,
     webScreenshotFile,
   )
+  const view = useScreenshotAnnotation(screenshot, () => appNotes.map((note) => note.id))
   const [text, setText] = useState('')
   const [sent, setSent] = useState('')
   return (
     <div style={{ width: 560, maxWidth: '100%' }}>
+      {view ? (
+        <div className="p-2">
+          <ScreenshotAnnotationPanel view={view} />
+        </div>
+      ) : null}
       <ChatInput
         value={text}
         onChange={setText}
         appNotes={appNotes}
         onChangeAppNotes={setAppNotes}
-        screenshot={screenshot}
         onSend={(_, __, meta) => setSent(JSON.stringify(meta?.appNotes ?? []))}
         clearOnSend
         leftHints={null}
@@ -49,10 +55,10 @@ export const SCREENSHOT_ANNOTATION_SCENES: Scene[] = [
   {
     id: 'screenshot-annotation',
     title: 'Capture the app, crop and comment',
-    component: 'ChatInput / ScreenshotAnnotationPanel',
+    component: 'ScreenshotAnnotationPanel',
     group: 'Chat',
     description:
-      'The host supplies a capture adapter; the shared draft holds the frozen image for the launching chat. Nothing is sent until the person sends the message.',
+      'The panel the App tab captures with: the host supplies a capture adapter; the shared draft holds the frozen image for the launching chat. Nothing is sent until the person sends the message. In a chat, Capture is a tool of the pointing bar (Point at things from a chat).',
     states: SCREENSHOT_CASES.map(({ id, title }) => ({
       id,
       title,

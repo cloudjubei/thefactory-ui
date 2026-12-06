@@ -1,3 +1,4 @@
+import { appNoteRows, appNotesSummary } from '../../../headless/utils/appNotes'
 import { attachmentDisplayName } from 'thefactory-tools/utils'
 import Tooltip from '../../primitives/Tooltip'
 import { Button } from '../../primitives/Button'
@@ -69,6 +70,11 @@ export default function PendingMessagesStack({ queue, busy }: PendingMessagesSta
                       {attachmentDisplayName(path)}
                     </span>
                   ))}
+                </div>
+              ) : null}
+              {item.appNotes?.length ? (
+                <div className="mt-1 truncate text-[11px] text-(--text-secondary)">
+                  {appNotesSummary(appNoteRows(item.appNotes))}
                 </div>
               ) : null}
             </div>

@@ -237,9 +237,27 @@ import type {
   HandOverSignInReturnResponse,
   ListWebSearchKeysData,
   ListWebSearchKeysResponse,
+  ListRemoteBrowserSessionsData,
+  ListRemoteBrowserSessionsResponse,
+  OpenRemoteBrowserSessionData,
+  OpenRemoteBrowserSessionResponse,
+  CloseRemoteBrowserSessionData,
+  CloseRemoteBrowserSessionResponse,
+  SendRemoteBrowserInputData,
+  SendRemoteBrowserInputResponse,
+  ResizeRemoteBrowserData,
+  ResizeRemoteBrowserResponse,
+  PickRemoteBrowserElementData,
+  PickRemoteBrowserElementResponse,
+  MarkRemoteBrowserAreaData,
+  MarkRemoteBrowserAreaResponse,
 } from '../headless/api/generated/types.gen'
 import type { TicketFeedbackData } from '../headless/utils/ticketFeedbackTypes'
-import { FAKE_BACKEND_VERSION, FAKE_SIGN_IN_REFUSED } from './fakeBackendConstants'
+import {
+  FAKE_BACKEND_VERSION,
+  FAKE_PROCESS_STEP_KINDS,
+  FAKE_SIGN_IN_REFUSED,
+} from './fakeBackendConstants'
 import type { FakeRoute, FakeRouteMethod, FakeRouteRequest } from './fakeBackendTypes'
 import { fakeChatToolCatalog } from './fakeChatToolCatalog'
 import {
@@ -330,6 +348,9 @@ import { FakeRunThroughReview, type FakeRunThroughReviewAnswer } from './FakeRun
 import { FakeDeployments } from './FakeDeployments'
 import { FakeTicketInbox } from './FakeTicketInbox'
 import { FakeProviderSignIns } from './FakeProviderSignIns'
+import { FakeBackendSocket } from './FakeBackendSocket'
+import { FakeRemoteBrowsers } from './FakeRemoteBrowsers'
+import { FAKE_BROWSER_REFUSED } from './fakeRemoteBrowserConstants'
 
 const FAKE_JIRA_CLOUD_ID = '11111111-2222-4333-8444-555555555555'
 
@@ -929,7 +950,7 @@ const READS: readonly FakeRoute[] = [
   ]),
   read<GetProcessCapabilitiesData, GetProcessCapabilitiesResponse>(
     '/api/v1/processes/capabilities',
-    () => ({ kinds: ['agent', 'check', 'gate'], implemented: ['agent', 'check', 'gate'] }),
+    () => ({ kinds: [...FAKE_PROCESS_STEP_KINDS], implemented: [...FAKE_PROCESS_STEP_KINDS] }),
   ),
   read<ListProcessGroupRunsData, ListProcessGroupRunsResponse>(
     '/api/v1/process-group-runs',
@@ -1199,11 +1220,86 @@ function deploymentRoutes(fake: FakeDeployments): FakeRoute[] {
 }
 
 /**
+ * The browsers beside the chats: each route names its chat in the `context` query, and a browser
+ * that is not beside that chat is not found.
+ */
+function remoteBrowserRoutes(browsers: FakeRemoteBrowsers): FakeRoute[] {
+  const chat = ({ query, invalid }: FakeRouteRequest) => {
+    const context = query.get('context')
+    return browsers.namesChat(context) ? context : invalid(FAKE_BROWSER_REFUSED.noContext)
+  }
+  const found = <T>(answer: T | undefined, { params, missing }: FakeRouteRequest): T =>
+    answer ?? missing(FAKE_BROWSER_REFUSED.noSession(params.sessionId ?? ''))
+  const session = (request: FakeRouteRequest) => ({
+    projectId: request.params.projectId ?? '',
+    context: chat(request),
+    sessionId: request.params.sessionId ?? '',
+  })
+  return [
+    read<ListRemoteBrowserSessionsData, ListRemoteBrowserSessionsResponse>(
+      '/api/v1/projects/{projectId}/remote-browser/sessions',
+      (request) => browsers.list(request.params.projectId ?? '', chat(request)) ?? [],
+    ),
+    write<OpenRemoteBrowserSessionData, OpenRemoteBrowserSessionResponse>(
+      '/api/v1/projects/{projectId}/remote-browser/sessions',
+      (request) =>
+        found(
+          browsers.open(
+            request.params.projectId ?? '',
+            chat(request),
+            request.body as OpenRemoteBrowserSessionData['body'],
+          ),
+          request,
+        ),
+    ),
+    remove<CloseRemoteBrowserSessionData, CloseRemoteBrowserSessionResponse>(
+      '/api/v1/projects/{projectId}/remote-browser/sessions/{sessionId}',
+      (request) => {
+        const { projectId, context, sessionId } = session(request)
+        return found(browsers.close(projectId, context, sessionId), request)
+      },
+    ),
+    write<SendRemoteBrowserInputData, SendRemoteBrowserInputResponse>(
+      '/api/v1/projects/{projectId}/remote-browser/sessions/{sessionId}/input',
+      (request) => {
+        const { projectId, context, sessionId } = session(request)
+        return found(browsers.input(projectId, context, sessionId), request)
+      },
+    ),
+    write<ResizeRemoteBrowserData, ResizeRemoteBrowserResponse>(
+      '/api/v1/projects/{projectId}/remote-browser/sessions/{sessionId}/resize',
+      (request) => {
+        const { projectId, context, sessionId } = session(request)
+        const viewport = request.body as ResizeRemoteBrowserData['body']
+        return found(browsers.resize(projectId, context, sessionId, viewport), request)
+      },
+    ),
+    write<PickRemoteBrowserElementData, PickRemoteBrowserElementResponse>(
+      '/api/v1/projects/{projectId}/remote-browser/sessions/{sessionId}/pick',
+      (request) => {
+        const { projectId, context, sessionId } = session(request)
+        const point = request.body as PickRemoteBrowserElementData['body']
+        return found(browsers.pick(projectId, context, sessionId, point), request)
+      },
+    ),
+    write<MarkRemoteBrowserAreaData, MarkRemoteBrowserAreaResponse>(
+      '/api/v1/projects/{projectId}/remote-browser/sessions/{sessionId}/mark',
+      (request) => {
+        const { projectId, context, sessionId } = session(request)
+        const box = request.body as MarkRemoteBrowserAreaData['body']
+        return found(browsers.mark(projectId, context, sessionId, box), request)
+      },
+    ),
+  ]
+}
+
+/**
  * The route table one fake server answers from: every read, the tickets it
  * has shown, which start new for each table, the run-through's issues, which
- * start unanswered for each table, and the deployments, which start as seeded.
+ * start unanswered for each table, the deployments, which start as seeded, and
+ * the browsers beside the chats, whose frames go out through `socket`.
  */
-export function fakeBackendRoutes(): readonly FakeRoute[] {
+export function fakeBackendRoutes(socket = new FakeBackendSocket()): readonly FakeRoute[] {
   const signIns = new FakeProviderSignIns()
   return [
     ...READS,
@@ -1211,5 +1307,6 @@ export function fakeBackendRoutes(): readonly FakeRoute[] {
     ...ticketRoutes(new FakeTicketInbox(), signIns),
     ...providerSignInRoutes(signIns),
     ...deploymentRoutes(new FakeDeployments()),
+    ...remoteBrowserRoutes(new FakeRemoteBrowsers(socket)),
   ]
 }

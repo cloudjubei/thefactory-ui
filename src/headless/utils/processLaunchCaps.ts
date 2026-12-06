@@ -82,50 +82,85 @@ export function launchCapsOfArgs(args: Readonly<Record<string, unknown>>): Launc
   return caps
 }
 
+type FieldStart = {
+  value: number | undefined
+  placeholder: string | undefined
+  from: 'process' | 'project' | undefined
+}
+
 function fieldOf(
   key: LaunchCapKey,
-  start: number | undefined,
+  start: FieldStart,
   typed: string | undefined,
-  placeholder: string | undefined,
-  startedFromProject: boolean,
 ): LaunchCapFieldView {
-  const text = typed ?? textOf(key, start)
+  const text = typed ?? textOf(key, start.value)
   const stored = storedOf(key, text)
+  const untouched = typed === undefined
   return {
     key,
     ...LAUNCH_CAP_LABELS[key],
     text,
-    ...(text.trim() === '' && placeholder ? { placeholder } : {}),
-    fromProject: startedFromProject && typed === undefined,
+    ...(text.trim() === '' && start.placeholder ? { placeholder: start.placeholder } : {}),
+    fromProject: start.from === 'project' && untouched,
+    ...(start.from === 'process' && untouched ? { fromProcess: true as const } : {}),
     ...(stored !== undefined && !CAP_RULES[key].valid(stored)
       ? { error: CAP_RULES[key].error }
       : {}),
   }
 }
 
-/** A launch card's limits: what the person typed, else the agent's ask, else the project's default. Pure. */
+function startOf(
+  key: LaunchCapKey,
+  asked: number | undefined,
+  process: number | undefined,
+  project: number | undefined,
+): FieldStart {
+  if (asked !== undefined) {
+    return {
+      value: asked,
+      placeholder: LAUNCH_CAPS_COPY.agentAsked(textOf(key, asked)),
+      from: undefined,
+    }
+  }
+  if (process !== undefined) {
+    return {
+      value: process,
+      placeholder: LAUNCH_CAPS_COPY.processDefault(textOf(key, process)),
+      from: 'process',
+    }
+  }
+  if (project !== undefined) {
+    return {
+      value: project,
+      placeholder: LAUNCH_CAPS_COPY.projectDefault(textOf(key, project)),
+      from: 'project',
+    }
+  }
+  return { value: undefined, placeholder: undefined, from: undefined }
+}
+
+/**
+ * A launch card's limits: what the person typed, else the agent's ask, else
+ * the launched process's own spend cap, else the project's default. Pure.
+ */
 export function launchCapFields({
   asked = {},
   defaults,
+  processSpendUsdCap,
   typed = {},
 }: LaunchCapFieldsInput): LaunchCapFieldView[] {
-  return LAUNCH_CAP_KEYS.map((key) => {
-    const fallback = defaultOf(key, defaults)
-    const askedValue = asked[key]
-    const placeholder =
-      askedValue !== undefined
-        ? LAUNCH_CAPS_COPY.agentAsked(textOf(key, askedValue))
-        : fallback !== undefined
-          ? LAUNCH_CAPS_COPY.projectDefault(textOf(key, fallback))
-          : undefined
-    return fieldOf(
+  return LAUNCH_CAP_KEYS.map((key) =>
+    fieldOf(
       key,
-      askedValue ?? fallback,
+      startOf(
+        key,
+        asked[key],
+        key === 'spendCapUsd' && isPositive(processSpendUsdCap) ? processSpendUsdCap : undefined,
+        defaultOf(key, defaults),
+      ),
       typed[key],
-      placeholder,
-      askedValue === undefined && fallback !== undefined,
-    )
-  })
+    ),
+  )
 }
 
 function capsOf(fields: readonly LaunchCapFieldView[]): LaunchCaps {
@@ -223,7 +258,11 @@ export function processDefaultCapFields(
   typed: LaunchCapsTyped,
 ): LaunchCapFieldView[] {
   return PROJECT_CAP_KEYS.map((key) =>
-    fieldOf(key, defaultOf(key, defaults), typed[key], undefined, false),
+    fieldOf(
+      key,
+      { value: defaultOf(key, defaults), placeholder: undefined, from: undefined },
+      typed[key],
+    ),
   )
 }
 

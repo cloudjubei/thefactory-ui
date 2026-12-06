@@ -11,6 +11,7 @@ import { APP_BRIDGE_ASK_SCENES } from '../scenes/appBridgeAsks'
 import { APP_FEATURE_REQUEST_SCENES } from '../scenes/appFeatureRequest'
 import { APP_NOTE_SCENES } from '../scenes/appNotes'
 import { APP_NOTE_SEND_SCENES } from '../scenes/appNoteSend'
+import { POINTING_SCENES } from '../scenes/pointing'
 import { SCREENSHOT_ANNOTATION_SCENES } from '../scenes/screenshotAnnotation'
 import { REMOTE_BROWSER_SCENES } from '../scenes/remoteBrowser'
 import { APP_UNREAD_SCENES } from '../scenes/appUnread'
@@ -157,6 +158,7 @@ import { VARIANT_RUN_SCENES } from '../scenes/variantRun'
 import { GROUP_PROCESS_LAUNCH_SCENES } from '../scenes/groupProcessLaunch'
 import { GROUP_RUN_LEGS_SCENES } from '../scenes/groupRunLegs'
 import { SCRIPT_STEP_SCENES } from '../scenes/scriptStep'
+import { PROCESS_STEP_RULES_SCENES } from '../scenes/processStepRules'
 import { VIDEO_ATTACHMENT_SCENES } from '../scenes/videoAttachments'
 import { VIDEO_TIMELINE_SCENES } from '../scenes/videoTimeline'
 import { SHOWN_FILE_SCENES } from '../scenes/shownFiles'
@@ -230,6 +232,7 @@ export const SCENES: readonly Scene[] = [
   ...GROUP_PROCESS_LAUNCH_SCENES,
   ...GROUP_RUN_LEGS_SCENES,
   ...SCRIPT_STEP_SCENES,
+  ...PROCESS_STEP_RULES_SCENES,
   ...COST_CHIP_SCENES,
   ...PROCESS_CHECKS_SCENES,
   ...ACCEPTED_UNCHECKED_SCENES,
@@ -340,6 +343,7 @@ export const SCENES: readonly Scene[] = [
   ...APP_UNREAD_SCENES,
   ...APP_NOTE_SCENES,
   ...APP_NOTE_SEND_SCENES,
+  ...POINTING_SCENES,
   ...SCREENSHOT_ANNOTATION_SCENES,
   ...REMOTE_BROWSER_SCENES,
   ...DOCUMENT_REPORT_SCENES,

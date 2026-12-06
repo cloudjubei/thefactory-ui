@@ -17,6 +17,10 @@ import type { ChatContext } from 'thefactory-tools/types'
 
 export const BROWSER_PROJECT = 'acme-site'
 export const BROWSER_CONTEXT: ChatContext = { type: 'PROJECT', projectId: BROWSER_PROJECT }
+/** A group chat whose pages may be under either of its projects. */
+export const BROWSER_GROUP_CONTEXT: ChatContext = { type: 'GROUP', groupId: 'acme' }
+/** The group's other project, where the agent opened a page of its own. */
+export const BILLING_PROJECT = 'acme-billing'
 export const PRICING_URL = 'https://acme.dev/pricing'
 export const SHARED_URL = 'https://acme.dev/pricing?plan=team'
 
@@ -34,6 +38,14 @@ export const AGENT_BROWSER: RemoteBrowserSession = {
   title: 'Pricing - Acme',
   holder: { kind: 'agent', runId: 'run-1' },
   createdAt: 1_700_000_100_000,
+}
+
+export const BILLING_BROWSER: RemoteBrowserSession = {
+  sessionId: 'browser-billing-agent',
+  url: 'https://billing.acme.dev/plans',
+  title: 'Plans - Acme Billing',
+  holder: { kind: 'agent', runId: 'run-2' },
+  createdAt: 1_700_000_200_000,
 }
 
 export const PICK_NOTE = 'Make this the main button: filled, not outlined.'
@@ -230,6 +242,8 @@ export type FakeBrowserOptions = {
   viewport: RemoteBrowserSize
   /** The page never sends a frame: it stays on its way. */
   silent?: boolean
+  /** Pages open under the chat's other projects, by project. */
+  elsewhere?: Record<string, RemoteBrowserSession[]>
 }
 
 /**
@@ -241,13 +255,15 @@ export class FakeRemoteBrowser {
   private sessions: RemoteBrowserSession[]
   private viewport: RemoteBrowserSize
   private silent: boolean
+  private readonly elsewhere: Record<string, RemoteBrowserSession[]>
   private readonly handlers = new Map<string, Set<(data: unknown) => void>>()
-  private watched: string | null = null
+  private watched: { projectId: string; sessionId: string } | null = null
 
   constructor(options: FakeBrowserOptions) {
     this.sessions = options.sessions
     this.viewport = options.viewport
     this.silent = options.silent ?? false
+    this.elsewhere = options.elsewhere ?? {}
   }
 
   readonly socket: RemoteBrowserSocket = {
@@ -259,11 +275,15 @@ export class FakeRemoteBrowser {
     },
     onReconnect: () => () => {},
     send: (message: object) => {
-      const { type, sessionId } = message as { type: string; sessionId: string }
+      const { type, projectId, sessionId } = message as {
+        type: string
+        projectId: string
+        sessionId: string
+      }
       if (type === 'remoteBrowser:watch') {
-        this.watched = sessionId
+        this.watched = { projectId, sessionId }
         this.sendFrame()
-      } else if (type === 'remoteBrowser:unwatch' && this.watched === sessionId) {
+      } else if (type === 'remoteBrowser:unwatch' && this.watched?.sessionId === sessionId) {
         this.watched = null
       }
       return true
@@ -271,7 +291,8 @@ export class FakeRemoteBrowser {
   }
 
   readonly api: RemoteBrowserApi = {
-    list: async () => this.sessions,
+    list: async (projectId) =>
+      projectId === BROWSER_PROJECT ? this.sessions : (this.elsewhere[projectId] ?? []),
     open: async (_projectId, _context, body) => {
       if (body.viewport) this.viewport = body.viewport
       const session = { ...PERSON_BROWSER, url: body.url }
@@ -317,7 +338,7 @@ export class FakeRemoteBrowser {
   /** The browser closes on its own, as when its run ends. */
   end(sessionId: string): void {
     this.sessions = this.sessions.filter((s) => s.sessionId !== sessionId)
-    if (this.watched === sessionId) this.watched = null
+    if (this.watched?.sessionId === sessionId) this.watched = null
     this.emit('remoteBrowser:ended', { projectId: BROWSER_PROJECT, sessionId })
   }
 
@@ -327,7 +348,9 @@ export class FakeRemoteBrowser {
   }
 
   private result(sessionId: string): RemoteBrowserNoteResult {
-    const session = this.sessions.find((s) => s.sessionId === sessionId)
+    const session = [...this.sessions, ...Object.values(this.elsewhere).flat()].find(
+      (s) => s.sessionId === sessionId,
+    )
     return {
       sessionId,
       ok: true,
@@ -339,8 +362,7 @@ export class FakeRemoteBrowser {
   private sendFrame(): void {
     if (this.silent || !this.watched) return
     this.emit('remoteBrowser:frame', {
-      projectId: BROWSER_PROJECT,
-      sessionId: this.watched,
+      ...this.watched,
       frame: pricingFrame(this.viewport),
     })
   }
@@ -364,6 +386,11 @@ export type BrowserSceneProps = {
   shared?: boolean
   silent?: boolean
   idle?: boolean
+  /**
+   * A group chat: once the person's page is live, the agent shows a note on the page it opened
+   * under the group's other project, and the view switches to that page.
+   */
+  elsewhere?: boolean
 }
 
 /** The page's size in each scene's browser, which the fake's first frame takes. */
@@ -379,6 +406,7 @@ export function useRemoteBrowserScene({
   shared = false,
   silent = false,
   idle = false,
+  elsewhere = false,
 }: BrowserSceneProps): { state: RemoteBrowserState; store: RemoteBrowserStore } {
   const fake = useMemo(
     () =>
@@ -386,12 +414,13 @@ export function useRemoteBrowserScene({
         sessions: idle ? [] : shared ? [AGENT_BROWSER] : [PERSON_BROWSER],
         viewport: BROWSER_VIEWPORT[device],
         silent,
+        ...(elsewhere ? { elsewhere: { [BILLING_PROJECT]: [BILLING_BROWSER] } } : {}),
       }),
-    [device, shared, silent, idle],
+    [device, shared, silent, idle, elsewhere],
   )
   const { state, store } = useRemoteBrowser({
     projectId: BROWSER_PROJECT,
-    context: BROWSER_CONTEXT,
+    context: elsewhere ? BROWSER_GROUP_CONTEXT : BROWSER_CONTEXT,
     visible: true,
     api: fake.api,
     socket: fake.socket,
@@ -426,8 +455,10 @@ export function useRemoteBrowserScene({
         store.setConnected(false)
       }
       if (step === 'ended') fake.end(shownId)
+      if (elsewhere)
+        await store.showPage({ projectId: BILLING_PROJECT, sessionId: BILLING_BROWSER.sessionId })
     }
     void run()
-  }, [fake, state.status, state.frame, state.shownId, store, step])
+  }, [fake, state.status, state.frame, state.shownId, store, step, elsewhere])
   return { state, store }
 }

@@ -559,6 +559,24 @@ export {
   ChatInput,
   ScreenshotAnnotationPanel,
   type ScreenshotAnnotationPanelProps,
+  AppNoteRows,
+  type AppNoteRowsProps,
+  AppPointingBar,
+  type AppPointingBarProps,
+  ComposerAddMenu,
+  type ComposerAddMenuProps,
+  SentAppNotes,
+  type SentAppNotesProps,
+  AppPageNotes,
+  type AppPageNotesProps,
+  PageBesideChat,
+  type PageBesideChatProps,
+  AppPageCaptureLayer,
+  type AppPageCaptureLayerProps,
+  AppNotePicture,
+  type AppNotePictureProps,
+  AppNoteNumber,
+  type AppNoteNumberProps,
   ChatDropController,
   useChatDropTarget,
   PendingMessagesStack,
@@ -771,6 +789,7 @@ export { useAppTabLastOpened } from './compound/notifications/appLastOpened'
 // Utils
 export { cn } from './utils/cn'
 export { playBeep } from './utils/beep'
+export { cropPicture, remoteBrowserCaptureAdapter } from './utils/pagePicture'
 export {
   arrayBufferToBase64,
   detectUploadEncoding,
