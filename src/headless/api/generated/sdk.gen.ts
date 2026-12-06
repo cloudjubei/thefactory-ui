@@ -172,6 +172,9 @@ import type {
   ChooseDesignProposalData,
   ChooseDesignProposalErrors,
   ChooseDesignProposalResponses,
+  ChooseProcessRunNeedsYouOfferData,
+  ChooseProcessRunNeedsYouOfferErrors,
+  ChooseProcessRunNeedsYouOfferResponses,
   ClearChatData,
   ClearChatErrors,
   ClearChatResponses,
@@ -12484,6 +12487,24 @@ export const getOverseerGitDiffSummary = <ThrowOnError extends boolean = false>(
     responseType: 'json',
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/overseer/git/diff-summary',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+export const chooseProcessRunNeedsYouOffer = <ThrowOnError extends boolean = false>(
+  options: Options<ChooseProcessRunNeedsYouOfferData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    ChooseProcessRunNeedsYouOfferResponses,
+    ChooseProcessRunNeedsYouOfferErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-runs/{runId}/needs-you/{itemId}/offer',
     ...options,
     headers: {
       'Content-Type': 'application/json',

@@ -163,11 +163,16 @@ export function isSeededProcess(definition: Pick<ProcessDefinition, 'seeded'>): 
   return definition.seeded === true
 }
 
+/** Whether a process can run with no story: one a launch names for a step to run. Pure. */
+export function processRunsWithoutStory(
+  definition: Pick<ProcessDefinition, 'id' | 'name' | 'steps'>,
+): boolean {
+  return processStorylessLaunchProblem(definition) === undefined
+}
+
 /** Whether a process starts from a form of inputs, with no story. Pure. */
 export function processStartsFromForm(
   definition: Pick<ProcessDefinition, 'id' | 'name' | 'steps' | 'inputs'>,
 ): boolean {
-  return (
-    (definition.inputs?.length ?? 0) > 0 && processStorylessLaunchProblem(definition) === undefined
-  )
+  return (definition.inputs?.length ?? 0) > 0 && processRunsWithoutStory(definition)
 }

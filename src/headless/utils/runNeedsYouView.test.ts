@@ -13,6 +13,9 @@ import {
 
 const VERIFY = 'Sign-off despite Verify failing — decide whether the logs are enough.'
 const CACHING = 'Decide whether a transient pdfjs failure should stay cached.'
+const OWN = 'lib'
+const ADOPTION =
+  'Wiring it into the app is not proven: `#app/11111111-2222-4333-8444-555555555555`.'
 
 function settled(
   text: string,
@@ -24,7 +27,7 @@ function settled(
 
 describe('runNeedsYouView', () => {
   it('gives each item a card with its id, in the report’s order, open', () => {
-    const view = runNeedsYouView([VERIFY, CACHING], undefined)
+    const view = runNeedsYouView([VERIFY, CACHING], undefined, OWN)
     expect(view.cards.map((c) => [c.id, c.open])).toEqual([
       [processNeedsYouItemId(VERIFY), true],
       [processNeedsYouItemId(CACHING), true],
@@ -34,13 +37,27 @@ describe('runNeedsYouView', () => {
   it('never makes a card of the run’s own pending merge', () => {
     const notMerged =
       'Not merged. The work is still on the review branch and has not been merged into the feature branch or main.'
-    expect(runNeedsYouView([notMerged, CACHING], undefined).cards.map((c) => c.text)).toEqual([
+    expect(runNeedsYouView([notMerged, CACHING], undefined, OWN).cards.map((c) => c.text)).toEqual([
       CACHING,
     ])
   })
 
+  it('never makes a card of another project’s work: that project’s story proves it', () => {
+    expect(runNeedsYouView([ADOPTION, CACHING], undefined, OWN)).toMatchObject({
+      openCount: 1,
+      summary: '1 decision left',
+    })
+    expect(runNeedsYouView([ADOPTION], undefined, OWN).cards).toEqual([])
+  })
+
+  it('keeps every project’s items as cards in a run that spans its group', () => {
+    expect(
+      runNeedsYouView([ADOPTION, CACHING], undefined, undefined).cards.map((c) => c.text),
+    ).toEqual([ADOPTION, CACHING])
+  })
+
   it('reads a leading phrase as the card’s title and the rest as its body', () => {
-    const [card] = runNeedsYouView([VERIFY], undefined).cards
+    const [card] = runNeedsYouView([VERIFY], undefined, OWN).cards
     expect(card).toMatchObject({
       title: 'Sign-off despite Verify failing',
       body: 'decide whether the logs are enough.',
@@ -49,23 +66,23 @@ describe('runNeedsYouView', () => {
   })
 
   it('keeps an item with no leading phrase whole as its title', () => {
-    const [card] = runNeedsYouView([CACHING], undefined).cards
+    const [card] = runNeedsYouView([CACHING], undefined, OWN).cards
     expect(card).toMatchObject({ title: CACHING, body: undefined })
   })
 
   it('keeps an item whole when its first separator comes too late to be a title', () => {
     const long = `${'word '.repeat(20)}— and then the rest.`
-    expect(runNeedsYouView([long], undefined).cards[0].body).toBeUndefined()
+    expect(runNeedsYouView([long], undefined, OWN).cards[0].body).toBeUndefined()
   })
 
   it('says how many decisions are left, and draws attention while any are', () => {
-    const view = runNeedsYouView([VERIFY, CACHING], settled(CACHING))
+    const view = runNeedsYouView([VERIFY, CACHING], settled(CACHING), OWN)
     expect(view).toMatchObject({ openCount: 1, summary: '1 decision left', attention: true })
-    expect(runNeedsYouView([VERIFY, CACHING], undefined).summary).toBe('2 decisions left')
+    expect(runNeedsYouView([VERIFY, CACHING], undefined, OWN).summary).toBe('2 decisions left')
   })
 
   it('says all is decided once every item is settled', () => {
-    expect(runNeedsYouView([CACHING], settled(CACHING))).toMatchObject({
+    expect(runNeedsYouView([CACHING], settled(CACHING), OWN)).toMatchObject({
       openCount: 0,
       summary: NEEDS_YOU_ALL_DECIDED,
       attention: false,
@@ -73,7 +90,7 @@ describe('runNeedsYouView', () => {
   })
 
   it('says nothing is left when the report left nothing', () => {
-    expect(runNeedsYouView([], undefined)).toMatchObject({
+    expect(runNeedsYouView([], undefined, OWN)).toMatchObject({
       cards: [],
       summary: NEEDS_YOU_NOTHING,
       attention: false,
@@ -81,12 +98,20 @@ describe('runNeedsYouView', () => {
   })
 
   it('notes an item marked fine as it is', () => {
-    const [card] = runNeedsYouView([CACHING], settled(CACHING, { summary: 'Fine as it is' })).cards
+    const [card] = runNeedsYouView(
+      [CACHING],
+      settled(CACHING, { summary: 'Fine as it is' }),
+      OWN,
+    ).cards
     expect(card).toMatchObject({ open: false, outcome: NEEDS_YOU_FINE_OUTCOME })
   })
 
   it('quotes a decision in the person’s words', () => {
-    const [card] = runNeedsYouView([CACHING], settled(CACHING, { summary: 'Keep it cached' })).cards
+    const [card] = runNeedsYouView(
+      [CACHING],
+      settled(CACHING, { summary: 'Keep it cached' }),
+      OWN,
+    ).cards
     expect(card.outcome).toBe('Decided: Keep it cached')
   })
 
@@ -94,6 +119,7 @@ describe('runNeedsYouView', () => {
     const [card] = runNeedsYouView(
       [CACHING],
       settled(CACHING, { kind: 'deferred', summary: 'Next sprint' }),
+      OWN,
     ).cards
     expect(card.outcome).toBe('Left for later: Next sprint')
   })
@@ -105,6 +131,7 @@ describe('runNeedsYouView', () => {
         kind: 'changed',
         change: { kind: 'feature-added', featureId: 'f2', title: 'Cap PDF size' },
       }),
+      OWN,
     ).cards
     expect(card.outcome).toBe('Added “Cap PDF size” to this run — sign-off waits for it')
   })
@@ -116,6 +143,7 @@ describe('runNeedsYouView', () => {
         kind: 'changed',
         change: { kind: 'feature-changed', featureId: 'f1', title: 'Read PDFs' },
       }),
+      OWN,
     ).cards
     expect(card.outcome).toBe('Changed “Read PDFs” and sent it back for a fix pass')
   })
@@ -127,6 +155,7 @@ describe('runNeedsYouView', () => {
         kind: 'changed',
         change: { kind: 'story-created', storyId: 's2', title: 'Test robustness' },
       }),
+      OWN,
     ).cards
     expect(card.outcome).toBe('New story “Test robustness” created')
   })

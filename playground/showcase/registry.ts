@@ -133,6 +133,7 @@ import { STORY_CHANGE_ERROR_SCENES } from '../scenes/storyChangeErrors'
 import { STUCK_SCENES } from '../scenes/stuck'
 import { RETRY_DEFINITIONS_SCENES } from '../scenes/retryDefinitions'
 import { SUPERSEDED_FILINGS_SCENES } from '../scenes/supersededFilings'
+import { PROOF_SCOPE_SCENES } from '../scenes/proofScope'
 import { SPEND_LIMIT_SCENES } from '../scenes/spendLimit'
 import { STORY_WORK_SCENES } from '../scenes/storyWork'
 import { GROUP_TICKETS_SCENES } from '../scenes/groupTickets'
@@ -271,6 +272,7 @@ export const SCENES: readonly Scene[] = [
   ...RETRY_DEFINITIONS_SCENES,
   ...WAITING_RETRY_NOTE_SCENES,
   ...SUPERSEDED_FILINGS_SCENES,
+  ...PROOF_SCOPE_SCENES,
   ...SIGNOFF_CHIP_SCENES,
   ...REGENERATED_MERGE_SCENES,
   ...RUN_ACCESS_SCENES,

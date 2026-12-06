@@ -1,4 +1,5 @@
 import {
+  JiraMoveAskStore,
   TicketPreviewStore,
   ticketSiteOf,
   type TicketLinksValue,
@@ -85,6 +86,22 @@ export const MOVE_RESULT = {
 }
 
 export const MOVE_ARGS = { issueKey: 'ZNR-780', transition: 'Done' }
+
+/** A move the agent asked by transition id: the To Do ticket, by the id of its move to In Progress. */
+export const MOVE_BY_ID_ARGS = { issueKey: TICKET_TO_DO.key, transition: '21' }
+
+/** How the made-up host answers where an ask's move leads: the status it read, a failure, or never. */
+export type FakeMoveAskRead = 'ready' | 'failed' | 'reading'
+
+/** Asks' moves as the made-up host read them beside each ask: every one to In Progress. */
+export function fakeJiraMoveAsks(read: FakeMoveAskRead = 'ready'): JiraMoveAskStore {
+  return new JiraMoveAskStore(() => {
+    if (read === 'reading') return new Promise(() => undefined)
+    return read === 'ready'
+      ? Promise.resolve({ status: 'In Progress', statusCategory: 'indeterminate' })
+      : Promise.reject(new Error('Jira returned 503'))
+  })
+}
 
 export const MOVE_COMMENT = 'Fixed in 4.2: the session is renewed before the upload starts.'
 

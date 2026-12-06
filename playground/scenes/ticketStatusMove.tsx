@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import {
+  JiraMoveAskProvider,
   TICKET_STATUS_MOVE_LAYOUT_LABELS,
   TICKET_STATUS_MOVE_LAYOUTS,
   TicketLinksProvider,
@@ -13,12 +14,15 @@ import ToolAskApprovalPanel from '../../src/web/compound/chat/ToolAskApprovalPan
 import type { Scene, SceneState } from '../showcase/types'
 import {
   MOVE_ARGS,
+  MOVE_BY_ID_ARGS,
   MOVE_COMMENT,
   MOVE_LONG_RESULT,
   MOVE_REFUSAL,
   MOVE_RESULT,
   TICKET_IN_PROGRESS,
+  fakeJiraMoveAsks,
   fakeTicketLinks,
+  type FakeMoveAskRead,
   type FakeTicketRead,
 } from './ticketLinkFixtures'
 
@@ -57,8 +61,18 @@ function Row({
   )
 }
 
-function Ask({ read, comment }: { read: FakeTicketRead; comment?: string }) {
-  const args = { ...MOVE_ARGS, ...(comment ? { comment } : {}) }
+function Ask({
+  read,
+  comment,
+  byId,
+}: {
+  read: FakeTicketRead
+  comment?: string
+  /** Asked by transition id, the host's read beside the ask answering this way. */
+  byId?: FakeMoveAskRead
+}) {
+  const asks = useMemo(() => fakeJiraMoveAsks(byId ?? 'ready'), [byId])
+  const args = { ...(byId ? MOVE_BY_ID_ARGS : MOVE_ARGS), ...(comment ? { comment } : {}) }
   const grant: PendingToolGrant = {
     id: 'g-move',
     chatRunner: 'cli',
@@ -73,7 +87,9 @@ function Ask({ read, comment }: { read: FakeTicketRead; comment?: string }) {
   }
   return (
     <InChat read={read}>
-      <ToolAskApprovalPanel grant={grant} onDecideLater={noop} />
+      <JiraMoveAskProvider store={asks}>
+        <ToolAskApprovalPanel grant={grant} onDecideLater={noop} />
+      </JiraMoveAskProvider>
     </InChat>
   )
 }
@@ -126,7 +142,7 @@ export const TICKET_STATUS_MOVE_SCENES: Scene[] = [
     component: 'TicketStatusMoveCard',
     group: 'Chat',
     description:
-      'An agent’s transitionJiraIssue call, on its tool row and on its ask, in all three apps: Jira’s mark, the key as a link, the title, and the status it moves from → to as the shared status lozenges. Before approval nothing has moved, so the ask shows the target the agent asked for, and where the ticket stands now once its preview is read through the chat’s own Jira binding; the ask never waits on that read. A failed or refused move shows why and no statuses. Fixed sample data: no Jira is read.',
+      'An agent’s transitionJiraIssue call, on its tool row and on its ask, in all three apps: Jira’s mark, the key as a link, the title, and the status it moves from → to as the shared status lozenges. Before approval nothing has moved, so the ask shows the status the move leads to, read beside the ask (never a bare transition id), and where the ticket stands now once its preview is read through the chat’s own Jira binding; the ask never waits on that read. A failed or refused move shows why and no statuses. Fixed sample data: no Jira is read.',
     states: [
       {
         id: 'choose-layout',
@@ -141,6 +157,25 @@ export const TICKET_STATUS_MOVE_SCENES: Scene[] = [
         description:
           'The approval card: the ticket’s title and where it stands now, read beside the ask, then the target. The target is what the agent asked for, so it has no category colour yet.',
         render: () => page(<Ask read="ready" />),
+      },
+      {
+        id: 'ask-by-id',
+        title: 'The ask, the move given by its id',
+        description:
+          'The agent passed a transition id, not a status. The host read the ticket’s moves beside the ask, so the card shows the status the move leads to, by name and in its category colour; the headline leaves the id out.',
+        render: () => page(<Ask read="ready" byId="ready" />),
+      },
+      {
+        id: 'ask-by-id-unread',
+        title: 'The ask by id, where it leads unknown',
+        description:
+          'The read beside the ask failed. The card never shows the bare id: the target reads “New status” until it is known, and stays so.',
+        render: () => page(<Ask read="ready" byId="failed" />),
+      },
+      {
+        id: 'ask-by-id-phone',
+        title: 'The ask by id, on a phone',
+        render: () => phone(<Ask read="ready" byId="ready" />),
       },
       {
         id: 'ask-target-only',

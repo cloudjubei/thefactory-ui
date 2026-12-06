@@ -24,6 +24,7 @@ import {
   processTurnLimitOfView,
   startProcessRunGrantSummary,
   useLaunchableProcesses,
+  useStorylessProcesses,
   useProcessRunLaunch,
   useProjectNotes,
   type FakeDataInProduct,
@@ -97,8 +98,9 @@ export default function ProcessRunLaunchPanel({
   })
   const { form, refusal, repos, draft, setDraft, inputValues, problem } = launch
   const launchable = useLaunchableProcesses(scope)
+  const storyless = useStorylessProcesses(scope)
   const launched = launchable.find((process) => process.id === summary.processId)
-  const processChoices = launchProcessPickers(launched, launchable, inputValues)
+  const processChoices = launchProcessPickers(launched, storyless, inputValues)
   const { notes } = useProjectNotes(scope?.kind === 'project' ? scope.projectId : undefined)
   const { pick: agentPick, slot: chipSlot } = useLaunchAgentPick()
   const [busy, setBusy] = useState(false)

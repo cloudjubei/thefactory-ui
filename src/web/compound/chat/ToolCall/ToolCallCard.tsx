@@ -431,6 +431,7 @@ function ToolCallCardInner({
             args={toolCall.arguments}
             result={result}
             {...(resultType !== undefined ? { resultType } : {})}
+            actionId={ask?.id}
           />
         </div>
       ) : null}

@@ -11,6 +11,7 @@ import { acceptanceDeliveredLine } from './acceptanceJudgement'
 import {
   REPORT_CHECK_METHODS,
   REPORT_NOTHING_NEEDS_YOU,
+  REPORT_ONLY_POINTERS,
   REPORT_PROOF_MARK,
   REPORT_PROOF_TAB,
   REPORT_PROOF_TONE,
@@ -300,7 +301,13 @@ export function signoffProofRows(input: SignoffProofInput): ReportProofRow[] {
     .map((line, i) => proofRow(`proof-${i}`, line, input.tabs))
 }
 
-function provenSummary(rows: readonly ReportProofRow[]): string {
+function ownProof<T extends { status: ReportProofStatus }>(lines: readonly T[]): T[] {
+  return lines.filter((line) => line.status !== 'pointer')
+}
+
+function provenSummary(all: readonly ReportProofRow[]): string {
+  const rows = ownProof(all)
+  if (rows.length === 0) return REPORT_ONLY_POINTERS
   const proven = rows.filter((r) => r.status === 'proven').length
   if (proven === rows.length) return `All ${rows.length} proven`
   const gap = rows.find((r) => r.status !== 'proven')
@@ -425,8 +432,9 @@ export function signoffReportView(input: SignoffReportInput): SignoffReportView 
 
 /** What a report step's preview card says: the outcome, how much is proven, decisions and what needs you. */
 export function reportPreviewTiles(sections: ReportSections): ReportPreviewTile[] {
-  const proven = sections.howProven.filter((l) => l.status === 'proven').length
-  const total = sections.howProven.length
+  const own = ownProof(sections.howProven)
+  const proven = own.filter((l) => l.status === 'proven').length
+  const total = own.length
   return [
     {
       key: 'outcome',

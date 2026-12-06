@@ -517,6 +517,11 @@ export type Status = 'pending' | 'in_progress' | 'reviewable' | 'done' | 'blocke
 
 export type FeatureSetup = 'fake-data' | 'dev-simulation'
 
+export type AcceptanceOutsideLine = {
+  line: string
+  owner: string
+}
+
 export type ProofKind =
   | 'unit-tests'
   | 'checks'
@@ -658,6 +663,7 @@ export type Feature = {
   followUp?: 'code-review'
   setup?: 'fake-data' | 'dev-simulation'
   acceptance?: string
+  acceptanceOutside?: Array<AcceptanceOutsideLine>
   proofPlan?: {
     kinds: Array<
       | 'unit-tests'
@@ -5600,6 +5606,7 @@ export type ChatContextArguments = {
     followUp?: 'code-review'
     setup?: 'fake-data' | 'dev-simulation'
     acceptance?: string
+    acceptanceOutside?: Array<AcceptanceOutsideLine>
     proofPlan?: {
       kinds: Array<
         | 'unit-tests'
@@ -5911,6 +5918,7 @@ export type ChatContextArgumentsFeature = {
     followUp?: 'code-review'
     setup?: 'fake-data' | 'dev-simulation'
     acceptance?: string
+    acceptanceOutside?: Array<AcceptanceOutsideLine>
     proofPlan?: {
       kinds: Array<
         | 'unit-tests'
@@ -6032,6 +6040,7 @@ export type ChatContextArgumentsAgentRunFeature = {
     followUp?: 'code-review'
     setup?: 'fake-data' | 'dev-simulation'
     acceptance?: string
+    acceptanceOutside?: Array<AcceptanceOutsideLine>
     proofPlan?: {
       kinds: Array<
         | 'unit-tests'
@@ -19815,6 +19824,7 @@ export type StoryReadinessProblemKind =
   | 'acceptance'
   | 'feature-plan'
   | 'context'
+  | 'placement'
   | 'question'
   | 'blocker'
 
@@ -29418,7 +29428,7 @@ export type ReportOutcomeSection = {
   detail?: string
 }
 
-export type ReportProofStatus = 'proven' | 'unproven' | 'failed'
+export type ReportProofStatus = 'proven' | 'unproven' | 'failed' | 'pointer'
 
 export type ReportProofSource =
   | 'tests'
@@ -29464,6 +29474,7 @@ export type ReportSections = {
     open: string
     steps: Array<RecordingScriptStep>
   }
+  placements?: Array<ReachabilityQuestion>
 }
 
 export type RunThroughSections = {
@@ -47201,6 +47212,30 @@ export type ProcessAgentPauseView = {
   actions: Array<'resume' | 'retry' | 'stop'>
 }
 
+export type ReachabilityQuestion = {
+  piece: ReachabilityPiece
+  question: string
+  offers: Array<ReachabilityOffer>
+}
+
+export type ReachabilityPiece = {
+  kind: ReachabilityPieceKind
+  name: string
+  path: string
+  routePath?: string
+}
+
+export type ReachabilityOffer = {
+  label: string
+  feature: {
+    title: string
+    description: string
+    acceptance: string
+  }
+}
+
+export type ReachabilityPieceKind = 'component' | 'route' | 'agent-tool'
+
 export type HealthData = {
   body?: never
   path?: never
@@ -53158,7 +53193,30 @@ export type ListProcessRunNeedsYouItemsResponses = {
    * Default Response
    */
   200: {
-    items: Array<ProcessNeedsYouItem>
+    items: Array<{
+      id: string
+      text: string
+      resolution?: {
+        itemId: string
+        text: string
+        kind: ProcessNeedsYouResolutionKind
+        summary?: string
+        change?: {
+          kind: 'feature-added' | 'feature-changed' | 'story-created'
+          storyId?: string
+          featureId?: string
+          title: string
+        }
+        decidedBy?: 'person' | 'agent' | 'manager' | 'process'
+        agent?: string
+        instruction?: string
+        at: number
+      }
+      /**
+       * For a question where a new piece nothing reaches goes: the placements a person may choose, the recommended first — each with the feature choosing it adds to the story (`chooseProcessRunNeedsYouOffer`, by its index).
+       */
+      offers?: Array<ReachabilityOffer>
+    }>
   }
 }
 
@@ -91042,3 +91100,54 @@ export type GetOverseerGitDiffSummaryResponses = {
 
 export type GetOverseerGitDiffSummaryResponse =
   GetOverseerGitDiffSummaryResponses[keyof GetOverseerGitDiffSummaryResponses]
+
+export type ChooseProcessRunNeedsYouOfferData = {
+  body: {
+    /**
+     * The chosen offer’s index in the item’s `offers`, from 0.
+     */
+    offer: number
+  }
+  path: {
+    runId: string
+    itemId: string
+  }
+  query?: never
+  url: '/api/v1/process-runs/{runId}/needs-you/{itemId}/offer'
+}
+
+export type ChooseProcessRunNeedsYouOfferErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type ChooseProcessRunNeedsYouOfferError =
+  ChooseProcessRunNeedsYouOfferErrors[keyof ChooseProcessRunNeedsYouOfferErrors]
+
+export type ChooseProcessRunNeedsYouOfferResponses = {
+  /**
+   * Default Response
+   */
+  200: ProcessRunView
+}
+
+export type ChooseProcessRunNeedsYouOfferResponse =
+  ChooseProcessRunNeedsYouOfferResponses[keyof ChooseProcessRunNeedsYouOfferResponses]

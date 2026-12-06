@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import type { ProcessRunFeatureSplit } from 'thefactory-tools/types'
+import type { AcceptanceOutsideLine, ProcessRunFeatureSplit } from 'thefactory-tools/types'
 import { Pressable, Text, View } from 'react-native'
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
 
@@ -14,6 +14,7 @@ import { nativeRadii } from '../../../../tokens/native'
 import { useNativeTheme } from '../../../hooks/useNativeTheme'
 import { IconChecklist, IconChevronDown } from '../../../icons'
 import Markdown from '../../Markdown'
+import AcceptanceCriteriaList from '../../stories/AcceptanceCriteriaList'
 import DependencyRef from '../../stories/DependencyRef'
 
 export type StorySpecCardProps = {
@@ -22,7 +23,12 @@ export type StorySpecCardProps = {
   storyRef: string
   title: string
   description: string | undefined
-  features: readonly { id: string; title: string; acceptance?: string }[]
+  features: readonly {
+    id: string
+    title: string
+    acceptance?: string
+    acceptanceOutside?: readonly AcceptanceOutsideLine[]
+  }[]
   /** What the run moved out of its features into follow-ups, said under each feature. */
   featureSplits?: readonly ProcessRunFeatureSplit[]
   onOpenStory?: () => void
@@ -35,7 +41,8 @@ const FADE_HEIGHT = 28
 /**
  * Native peer of web's `StorySpecCard`: the story's chip and title, a
  * checklist chip that opens each feature's acceptance criteria under its own
- * chip, and the description as markdown — clamped at three lines with a fade
+ * chip — each one another project owns marked under it — and the
+ * description as markdown — clamped at three lines with a fade
  * and a small chevron under it only when its measured height is more.
  */
 export default function StorySpecCard({
@@ -55,7 +62,12 @@ export default function StorySpecCard({
     () =>
       signoffSpecCriteria(
         storyRef,
-        features.map((f) => ({ id: f.id, title: f.title, acceptance: f.acceptance })),
+        features.map((f) => ({
+          id: f.id,
+          title: f.title,
+          acceptance: f.acceptance,
+          acceptanceOutside: f.acceptanceOutside,
+        })),
         featureSplits,
       ),
     [storyRef, features, featureSplits],
@@ -189,18 +201,7 @@ export default function StorySpecCard({
                   {SIGNOFF_SPEC_CRITERIA_CAPTION}
                 </Text>
               </View>
-              {group.criteria.map((c, i) => (
-                <View key={i} style={{ flexDirection: 'row', gap: 6 }}>
-                  <Text style={{ fontSize: 13, color: theme.text.secondary }}>•</Text>
-                  <View style={{ flex: 1 }}>
-                    <Markdown
-                      text={c}
-                      inline
-                      textStyle={{ fontSize: 13, color: theme.text.primary }}
-                    />
-                  </View>
-                </View>
-              ))}
+              <AcceptanceCriteriaList criteria={group.criteria} outside={group.outside} />
               {group.moved?.map((line) => (
                 <Text key={line} style={{ fontSize: 12, color: theme.text.secondary }}>
                   {line}

@@ -4,11 +4,14 @@ import {
   NEEDS_YOU_FINE_LABEL,
   NEEDS_YOU_FOCUS_LIT_MS,
   NEEDS_YOU_TRIAGE_LABEL,
+  runNeedsYouChoosingCard,
+  useRunNeedsYouOffers,
   type NeedsYouCardsView,
   type RunNeedsYouActions,
 } from '../../../../headless'
 import { IconChat, IconCheck } from '../../../icons'
 import Markdown from '../../Markdown'
+import NeedsYouOffers from './NeedsYouOffers'
 import { REVIEW_TONE_SURFACE } from './tones'
 
 export type NeedsYouCardsProps = {
@@ -20,12 +23,14 @@ export type NeedsYouCardsProps = {
  * The final report's "Needs you" items as cards: each open one offers Discuss
  * — the run's chat with the item quoted — and ✓, fine as it is; a settled one
  * says how it was settled. While any is open, one button hands them all to the
- * manager to weigh and propose a course for. The item a link opened the run on
- * is brought into view and lit for a moment.
+ * manager to weigh and propose a course for. An item asking where a new piece
+ * goes offers its placements, and shows the one chosen being added at once. The
+ * item a link opened the run on is brought into view and lit for a moment.
  */
 export default function NeedsYouCards({ view, actions }: NeedsYouCardsProps) {
   const cardEls = useRef(new Map<string, HTMLLIElement>())
   const [lit, setLit] = useState<string | undefined>()
+  const offers = useRunNeedsYouOffers(actions.offers)
   const focus = actions.focus
   useEffect(() => {
     if (!focus) return
@@ -40,6 +45,7 @@ export default function NeedsYouCards({ view, actions }: NeedsYouCardsProps) {
     return <span className="text-[13px] text-(--text-secondary)">Nothing is left for you.</span>
   }
   const onTriage = view.openCount > 0 ? actions.onTriage : undefined
+  const cards = view.cards.map((card) => runNeedsYouChoosingCard(card, offers.choices[card.id]))
   return (
     <div className="flex flex-col gap-2">
       {onTriage ? (
@@ -53,7 +59,7 @@ export default function NeedsYouCards({ view, actions }: NeedsYouCardsProps) {
         </button>
       ) : null}
       <ul className="m-0 flex list-none flex-col gap-2 p-0">
-        {view.cards.map((card) => (
+        {cards.map((card) => (
           <li
             key={card.id}
             ref={(el) => {
@@ -78,6 +84,7 @@ export default function NeedsYouCards({ view, actions }: NeedsYouCardsProps) {
                   {card.outcome}
                 </span>
               ) : null}
+              <NeedsYouOffers card={card} offers={offers} />
             </div>
             {card.open ? (
               <div className="flex shrink-0 gap-1.5">

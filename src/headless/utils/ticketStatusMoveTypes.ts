@@ -22,7 +22,27 @@ export interface TicketStatusMoveInput {
   preview?: TicketPreview | undefined
   /** The chat's Jira site, to link the ticket before any answer names its link. */
   siteUrl?: string | undefined
+  /**
+   * The status an ask's move leads to, as the host read it from the ticket's
+   * transitions beside the ask: how an ask the agent made by transition id
+   * shows where it goes.
+   */
+  askedTo?: TicketMoveStatus | undefined
 }
+
+/** A status as the host names one: its name and Jira's category of it. */
+export interface TicketMoveStatus {
+  status: string
+  /** Jira's category of the status: new, indeterminate or done. */
+  statusCategory?: string
+}
+
+/** What is known of where an ask's move leads, read once per ask. */
+export type TicketMoveAskState =
+  | { kind: 'idle' }
+  | { kind: 'loading' }
+  | { kind: 'failed' }
+  | { kind: 'ready'; to?: TicketMoveStatus }
 
 /**
  * A ticket's status move as its tool row and its ask show it: the ticket, the

@@ -1,6 +1,7 @@
 import { useMemo, type ReactNode } from 'react'
 import { View } from 'react-native'
 import {
+  JiraMoveAskProvider,
   TicketLinksProvider,
   ticketStatusMoveView,
   ticketStoryProposalView,
@@ -10,7 +11,9 @@ import {
   type TicketStoryProposalLayout,
 } from 'thefactory-ui/headless'
 import Markdown from '../../src/native/compound/Markdown'
-import TicketStatusMoveCard from '../../src/native/compound/chat/TicketStatusMoveCard'
+import TicketStatusMoveCard, {
+  TicketStatusMoveConnected,
+} from '../../src/native/compound/chat/TicketStatusMoveCard'
 import TicketStoryProposalCard from '../../src/native/compound/chat/TicketStoryProposalCard'
 import ToolCallCard from '../../src/native/compound/chat/ToolCall/ToolCallCard'
 import { TicketPreviewPanel } from '../../src/native/compound/chips/TicketCard'
@@ -19,6 +22,7 @@ import RichText from '../../src/native/compound/files/RichText'
 import { TICKET_CARD_TEXT } from '../../src/headless/utils/ticketCardConstants'
 import {
   MOVE_ARGS,
+  MOVE_BY_ID_ARGS,
   MOVE_COMMENT,
   MOVE_LONG_RESULT,
   MOVE_REFUSAL,
@@ -39,7 +43,9 @@ import {
   TICKET_IN_PROGRESS,
   TICKET_LONG_TITLE,
   TICKET_MESSAGE,
+  fakeJiraMoveAsks,
   fakeTicketLinks,
+  type FakeMoveAskRead,
   type FakeTicketRead,
 } from '../scenes/ticketLinkFixtures'
 import type { NativeView } from './views'
@@ -70,7 +76,33 @@ const MOVE_ROWS: Record<
   },
 }
 
+const MOVE_BY_ID: Record<string, FakeMoveAskRead> = {
+  'ask-by-id': 'ready',
+  'ask-by-id-unread': 'failed',
+}
+
+/** An ask the agent made by transition id, the host's read beside it answering one way. */
+function AskById({ read, layout }: { read: FakeMoveAskRead; layout: TicketStatusMoveLayout }) {
+  const asks = useMemo(() => fakeJiraMoveAsks(read), [read])
+  return (
+    <InChat read="ready">
+      <JiraMoveAskProvider store={asks}>
+        <View style={{ padding: 16 }}>
+          <TicketStatusMoveConnected
+            args={MOVE_BY_ID_ARGS}
+            resultType="require_confirmation"
+            actionId="g-move"
+            layout={layout}
+          />
+        </View>
+      </JiraMoveAskProvider>
+    </InChat>
+  )
+}
+
 function StatusMove({ state, layout }: { state: string; layout: TicketStatusMoveLayout }) {
+  const byId = MOVE_BY_ID[state]
+  if (byId) return <AskById read={byId} layout={layout} />
   const row = MOVE_ROWS[state] ?? MOVE_ROWS.moved!
   if (layout === 'line') {
     return (
@@ -193,7 +225,8 @@ function StoryProposal({
 }
 
 /**
- * A Jira status move on a phone (`?state=ask`, `ask-target-only`, `moved`,
+ * A Jira status move on a phone (`?state=ask`, `ask-target-only`, `ask-by-id`,
+ * `ask-by-id-unread`, `moved`,
  * `moved-with-comment`, `failed`, `old` or `long`; `&layout=line` for the arrow
  * line) and a ticket link (`?state=message`, `not-a-ticket`, `no-jira`, `sheet`,
  * `sheet-failed`, `loading`, `loaded`, `long` or `failed`; `&layout=compact`), and

@@ -146,6 +146,18 @@ const LAUNCHABLE: ProcessDefinition[] = [
   process('explore', 'Explore a screen', {
     inputs: [{ name: 'screen', label: 'Screen', kind: 'text', required: true }],
   }),
+  process('improvement-round', 'Improvement round', {}),
+  process('story-build', 'Build a story', {
+    steps: [
+      {
+        id: 'build',
+        name: 'Build',
+        kind: 'process',
+        processId: 'check-a-flow',
+        expand: 'features',
+      },
+    ],
+  }),
 ]
 
 /** The library the step rules' scenes read. */

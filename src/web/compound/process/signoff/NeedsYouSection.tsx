@@ -15,7 +15,7 @@ export type NeedsYouSectionProps = {
 export default function NeedsYouSection({ section }: NeedsYouSectionProps) {
   const actions = useRunNeedsYou()
   if (actions) {
-    const view = runNeedsYouView(section.body, actions.resolutions)
+    const view = runNeedsYouView(section.body, actions.resolutions, actions.projectId)
     return (
       <SignoffSection
         title={section.title}

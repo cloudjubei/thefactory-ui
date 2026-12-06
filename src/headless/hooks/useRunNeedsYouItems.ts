@@ -1,27 +1,28 @@
 import { useEffect, useState } from 'react'
-import type { ProcessNeedsYouItem } from 'thefactory-tools/types'
 
-import { listProcessRunNeedsYouItems, useApi, useAuth } from '../api'
-import type { RunNeedsYouItemsState } from '../utils/runNeedsYouItemsTypes'
+import { listProcessRunNeedsYouItems, useAuthToken } from '../api'
+import { useOptionalApi } from '../api/ApiContext'
+import type { RunNeedsYouItem, RunNeedsYouItemsState } from '../utils/runNeedsYouItemsTypes'
 import { RunNeedsYouItemsCache } from './runNeedsYouItemsCache'
 
 const runNeedsYouItemsCache = new RunNeedsYouItemsCache(async (runId) => {
   const { data } = await listProcessRunNeedsYouItems({ path: { runId }, throwOnError: true })
-  return data.items as ProcessNeedsYouItem[]
+  return data.items as RunNeedsYouItem[]
 })
 
 /**
  * A run's final report "Needs you" items, for the chips that point at them —
  * read once per run however many chips mount, and again whenever the run changes.
+ * Without a run, or outside the API's providers, nothing is read.
  */
-export function useRunNeedsYouItems(runId: string): RunNeedsYouItemsState {
-  const { token } = useAuth()
-  const { ws } = useApi()
+export function useRunNeedsYouItems(runId: string | undefined): RunNeedsYouItemsState {
+  const token = useAuthToken()
+  const ws = useOptionalApi()?.ws
   const [state, setState] = useState<RunNeedsYouItemsState>(
-    () => runNeedsYouItemsCache.peek(runId) ?? { status: 'loading' },
+    () => (runId ? runNeedsYouItemsCache.peek(runId) : undefined) ?? { status: 'loading' },
   )
   useEffect(() => {
-    if (!token) return
+    if (!token || !ws || !runId) return
     let live = true
     const read = () =>
       void runNeedsYouItemsCache.get(runId).then((result) => {

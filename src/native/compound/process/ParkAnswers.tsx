@@ -11,6 +11,7 @@ import { nativeRadii, nativeSpace } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
 import { Button } from '../../primitives/Button'
 import { Textarea } from '../../primitives/Textarea'
+import { PickTag, PickUpFrontHeading, PickUpFrontLead, PickUpFrontOthers } from './PickUpFront'
 
 export type ParkAnswersProps = {
   view: ParkAnswersView
@@ -72,26 +73,15 @@ export default function ParkAnswers({
 
   return (
     <View style={{ gap: 10 }}>
-      <Text style={{ ...caption, fontSize: 11 }}>
+      <PickUpFrontHeading>
         {view.fromManager ? PARK_ANSWERS_COPY.heading : PARK_ANSWERS_COPY.headingPlain}
-      </Text>
-      <View
-        style={{
-          gap: nativeSpace[2],
-          borderRadius: nativeRadii[3],
-          borderWidth: 1,
-          borderColor: theme.accent.softBorder,
-          backgroundColor: theme.surface.raised,
-          paddingHorizontal: 14,
-          paddingVertical: nativeSpace[3],
-        }}
+      </PickUpFrontHeading>
+      <PickUpFrontLead
+        label={lead.label}
+        tag={
+          lead.pick && view.fromManager ? <PickTag>{PARK_ANSWERS_COPY.pick}</PickTag> : undefined
+        }
       >
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-          <Text style={{ fontSize: 14.5, fontWeight: '600', color: theme.text.primary }}>
-            {lead.label}
-          </Text>
-          {lead.pick && view.fromManager ? <PickTag /> : null}
-        </View>
         <Text style={{ fontSize: 12.5, lineHeight: 17, color: theme.text.secondary }}>
           {parkDetailForNote(lead.does, lead.offer, leadNote)}
         </Text>
@@ -162,11 +152,10 @@ export default function ParkAnswers({
             </Button>
           ) : null}
         </View>
-      </View>
+      </PickUpFrontLead>
 
       {view.others.length > 0 ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
-          <Text style={{ fontSize: 12.5, color: theme.text.muted }}>{PARK_ANSWERS_COPY.or}</Text>
+        <PickUpFrontOthers>
           {view.others.map((answer) => (
             <Button
               key={answer.key}
@@ -180,7 +169,7 @@ export default function ParkAnswers({
               {answer.label}
             </Button>
           ))}
-        </View>
+        </PickUpFrontOthers>
       ) : null}
 
       {confirming ? (
@@ -297,25 +286,5 @@ function QuietLink({
         </Text>
       )}
     </Pressable>
-  )
-}
-
-function PickTag() {
-  const { theme } = useNativeTheme()
-  return (
-    <View
-      style={{
-        borderRadius: 999,
-        borderWidth: 1,
-        borderColor: theme.accent.softBorder,
-        backgroundColor: theme.accent.softBg,
-        paddingHorizontal: 8,
-        paddingVertical: 1,
-      }}
-    >
-      <Text style={{ fontSize: 10.5, fontWeight: '600', color: theme.accent.softFg }}>
-        {PARK_ANSWERS_COPY.pick}
-      </Text>
-    </View>
   )
 }

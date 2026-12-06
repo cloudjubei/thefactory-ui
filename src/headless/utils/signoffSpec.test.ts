@@ -44,6 +44,21 @@ describe('signoffSpecCriteria', () => {
     ).toEqual(['docs/s1.f1'])
   })
 
+  it('carries the points another project owns with the feature’s criteria', () => {
+    const outside = [{ line: 'The app shows it', owner: 'app' }]
+    const [withOutside, without] = signoffSpecCriteria('3', [
+      {
+        id: '1',
+        title: 'A',
+        acceptance: '- Works\n- The app shows it',
+        acceptanceOutside: outside,
+      },
+      { id: '2', title: 'B', acceptance: '- Works', acceptanceOutside: [] },
+    ])
+    expect(withOutside.outside).toEqual(outside)
+    expect(without).not.toHaveProperty('outside')
+  })
+
   it('is empty for a story with no features', () => {
     expect(signoffSpecCriteria('3', [])).toEqual([])
   })

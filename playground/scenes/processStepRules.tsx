@@ -150,7 +150,7 @@ const FROM_INPUT_SCENE: Scene = {
   component: 'ProcessesView, ProcessStepSourcePick, ProcessRunLaunchPanel, ProcessLaunchFields',
   group: 'Process',
   description:
-    'A process step runs a fixed process, or the one a launch names in a text input of the process. The page says which input; the launch card asks for that input as a pick of the processes the project can launch, the launched one left out.',
+    'A process step runs a fixed process, or the one a launch names in a text input of the process. The page says which input; the launch card asks for that input as a pick of every process the project can run with no story — one that asks for nothing included — the launched one left out.',
   states: [
     {
       id: 'view',
@@ -175,7 +175,7 @@ const FROM_INPUT_SCENE: Scene = {
       id: 'launch',
       title: 'Launch: pick the process',
       description:
-        'Process to repeat is a pick of the project’s launchable processes, Repeat a process itself left out. None picked yet.',
+        'Process to repeat is a pick of every process the project runs with no story — Improvement round, which asks for nothing, included; Build a story and Repeat a process itself left out. None picked yet.',
       render: () => <Launch id="from-input-launch" processId={FAKE_REPEAT_PROCESS.id} asked={{}} />,
     },
     {

@@ -4,6 +4,7 @@ import {
   TICKET_STATUS_MOVE_DEFAULT_LAYOUT,
   TICKET_STATUS_MOVE_TEXT,
   ticketStatusMoveView,
+  useJiraMoveAsk,
   useTicketLinks,
   useTicketPreview,
   type TicketStatusMoveLayout,
@@ -98,19 +99,23 @@ export type TicketStatusMoveConnectedProps = {
   result?: unknown
   resultType?: string
   layout?: TicketStatusMoveLayout
+  /** The ask this call raised, whose move the host read beside it: where a move asked by transition id leads. */
+  actionId?: string | undefined
 }
 
 /**
  * {@link TicketStatusMoveCard} for a call in a chat. While the move waits on
  * the person nothing has moved, so it reads the ticket's preview through the
- * chat's own Jira binding for the title and where the ticket stands now; the
- * ask never waits on that read. A finished move shows what Jira answered.
+ * chat's own Jira binding for the title and where the ticket stands now, and
+ * with its ask's `actionId` the status the host read the move leads to; the ask
+ * never waits on either read. A finished move shows what Jira answered.
  */
 export function TicketStatusMoveConnected({
   args,
   result,
   resultType,
   layout,
+  actionId,
 }: TicketStatusMoveConnectedProps) {
   const links = useTicketLinks()
   const call = { args, result, ...(resultType !== undefined ? { resultType } : {}) }
@@ -118,9 +123,11 @@ export function TicketStatusMoveConnected({
   const waiting = bare.outcome === 'asking' || bare.outcome === 'moving'
   const readable = waiting && jiraIssueKeyProject(bare.key) !== undefined
   const state = useTicketPreview(readable ? bare.key : undefined, readable)
+  const asked = useJiraMoveAsk(waiting ? actionId : undefined)
   const view = ticketStatusMoveView({
     ...call,
     ...(state.kind === 'ready' ? { preview: state.preview } : {}),
+    ...(asked.kind === 'ready' && asked.to ? { askedTo: asked.to } : {}),
     ...(links ? { siteUrl: links.site.baseUrl } : {}),
   })
   return <TicketStatusMoveCard view={view} {...(layout ? { layout } : {})} />
