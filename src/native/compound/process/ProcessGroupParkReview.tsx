@@ -33,7 +33,9 @@ export type ProcessGroupParkReviewProps = {
  * What only the group run can answer, in place: a project that stopped (run it
  * again or skip it), a merged project that does not build, or a merge that
  * failed. Each project's sign-off is answered on its own run, not here. Only
- * the answers the park offers are shown.
+ * the answers the park offers are shown. While the manager holds the stop on
+ * its cause it leads with what the manager waits on, in the running tone; the
+ * answers stay for the person.
  */
 export default function ProcessGroupParkReview({
   group,
@@ -47,6 +49,7 @@ export default function ProcessGroupParkReview({
   const canonicalize = useCanonicalizeReferences()
   const [busy, setBusy] = useState(false)
   if (!view) return null
+  const tone = view.heldBy ? status.running : status.on_hold
 
   const modeOf = (legId: string, fallback: ProcessIntegrationMode) => modes[legId] ?? fallback
   const chosenModes = Object.fromEntries(
@@ -68,11 +71,19 @@ export default function ProcessGroupParkReview({
         gap: nativeSpace[3],
         borderWidth: 1,
         borderRadius: nativeRadii[3],
-        borderColor: status.on_hold.softBorder,
-        backgroundColor: status.on_hold.softBg,
+        borderColor: tone.softBorder,
+        backgroundColor: tone.softBg,
         padding: nativeSpace[3],
       }}
     >
+      {view.heldBy ? (
+        <View style={{ gap: 2 }}>
+          <Text style={{ fontSize: 12.5, fontWeight: '600', color: theme.text.primary }}>
+            {view.heldBy.status}
+          </Text>
+          <Text style={{ fontSize: 12, color: theme.text.secondary }}>{view.heldBy.why}</Text>
+        </View>
+      ) : null}
       <Text style={{ fontSize: 12.5, fontWeight: '500', color: theme.text.primary }}>
         {view.message}
       </Text>

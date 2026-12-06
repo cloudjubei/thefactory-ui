@@ -4,13 +4,23 @@ import {
   SERVE_BUILD_LIMIT_MINUTE_MS,
 } from './serveBuildLimitConstants'
 
+/**
+ * The limit a blank field gives and where it comes from: the project's serve
+ * stack, its main group's (`groupTitle` when known), or the default.
+ */
+export type ServeBuildLimitInherited = {
+  ms: number
+  source: 'serveStack' | 'mainGroup' | 'default'
+  groupTitle?: string
+}
+
 /** The build limit as the serve settings field shows it. */
 export type ServeBuildLimitField = {
   /** What the field shows. Empty when the project uses the default and nothing is typed. */
   text: string
-  /** The default, in minutes, shown while the field is empty. */
+  /** The limit a blank field gives, in minutes, shown while the field is empty. */
   placeholder: string
-  /** Why a blank field is the default. */
+  /** What a blank field gives and where that comes from. */
   hint: string
   /** Why the typed value cannot be saved. */
   error?: string
@@ -28,8 +38,39 @@ export function serveBuildLimitMinutesText(ms: number): string {
   return minutes.toFixed(6).replace(/0+$/, '').replace(/\.$/, '')
 }
 
-const placeholder = serveBuildLimitMinutesText(SERVE_BUILD_LIMIT_DEFAULT_MS)
-const hint = SERVE_BUILD_LIMIT_COPY.hint(placeholder)
+const DEFAULT_INHERITED: ServeBuildLimitInherited = {
+  ms: SERVE_BUILD_LIMIT_DEFAULT_MS,
+  source: 'default',
+}
+
+const INHERITED_SOURCES = new Set<unknown>(['serveStack', 'mainGroup', 'default'])
+
+/**
+ * The limit a blank field gives, as the serve settings report it, with the
+ * group's id for a main group's. Undefined when the answer has none to read.
+ */
+export function readServeBuildLimitInherited(
+  settings: unknown,
+): (Omit<ServeBuildLimitInherited, 'groupTitle'> & { groupId?: string }) | undefined {
+  if (!settings || typeof settings !== 'object') return undefined
+  const inherited = (settings as { inherited?: unknown }).inherited
+  if (!inherited || typeof inherited !== 'object') return undefined
+  const { buildTimeoutMs, source, groupId } = inherited as Record<string, unknown>
+  const ms = heldMs(buildTimeoutMs)
+  if (ms === undefined || !INHERITED_SOURCES.has(source)) return undefined
+  return {
+    ms,
+    source: source as ServeBuildLimitInherited['source'],
+    ...(source === 'mainGroup' && typeof groupId === 'string' ? { groupId } : {}),
+  }
+}
+
+function inheritedHint({ ms, source, groupTitle }: ServeBuildLimitInherited): string {
+  const minutes = serveBuildLimitMinutesText(ms)
+  if (source === 'serveStack') return SERVE_BUILD_LIMIT_COPY.hintServeStack(minutes)
+  if (source === 'mainGroup') return SERVE_BUILD_LIMIT_COPY.hintMainGroup(minutes, groupTitle)
+  return SERVE_BUILD_LIMIT_COPY.hint(minutes)
+}
 
 /**
  * The build limit a project's serve settings hold, in milliseconds.
@@ -54,11 +95,13 @@ function parseMinutes(text: string): { ms?: number; error?: string } {
 
 /**
  * The field for a stored limit and what the person has typed.
- * `typed` left out shows the stored limit, or an empty field when the project uses the default.
+ * `typed` left out shows the stored limit, or an empty field when the project sets none.
+ * `inherited` is what a blank field gives; left out, the default.
  */
 export function serveBuildLimitField(
   storedMs: number | undefined,
   typed: string | undefined,
+  inherited: ServeBuildLimitInherited = DEFAULT_INHERITED,
 ): ServeBuildLimitField {
   const stored = heldMs(storedMs)
   const storedText = stored === undefined ? '' : serveBuildLimitMinutesText(stored)
@@ -68,8 +111,8 @@ export function serveBuildLimitField(
   const same = next === stored
   return {
     text,
-    placeholder,
-    hint,
+    placeholder: serveBuildLimitMinutesText(inherited.ms),
+    hint: inheritedHint(inherited),
     ...(parsed.error ? { error: parsed.error } : {}),
     dirty: !parsed.error && !same,
   }
@@ -77,7 +120,7 @@ export function serveBuildLimitField(
 
 /**
  * The limit a save of the field's text sends: milliseconds, `null` for a blank
- * field so the default applies, `undefined` when the text is not a limit.
+ * field so the inherited limit applies, `undefined` when the text is not a limit.
  */
 export function serveBuildTimeoutMsToSave(text: string): number | null | undefined {
   const parsed = parseMinutes(text)

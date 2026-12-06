@@ -180,6 +180,7 @@ const escalation = (
     Pick<ProcessManagerEscalationView, 'recommendation' | 'answers'>,
 ): ProcessManagerEscalationView => ({
   reason: 'It is a choice about scope or the product',
+  handedOn: 'Handed to you 3 hours ago',
   what: [],
   found: '',
   tried: [],

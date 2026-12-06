@@ -10,7 +10,8 @@ const noop = () => {}
  * A project's serve settings on a phone. `?state=default` is an empty build
  * limit (placeholder 30). `edited` has 45 typed and Save available. `saved`
  * holds 45 and says Saved. `invalid` is 0, which cannot be saved. `save-failed`
- * keeps 45 and says the save did not go through.
+ * keeps 45 and says the save did not go through. `main-group`, `serve-stack`
+ * and `own-over-group` show the inherited limit and where it comes from.
  */
 export const PROJECT_SERVE_SETTINGS_VIEWS: NativeView[] = [
   {
@@ -23,7 +24,7 @@ export const PROJECT_SERVE_SETTINGS_VIEWS: NativeView[] = [
       return (
         <View style={{ width: 390, maxWidth: '100%', padding: 16 }}>
           <ProjectServeSettingsPanel
-            field={serveBuildLimitField(state.storedMs, state.typed)}
+            field={serveBuildLimitField(state.storedMs, state.typed, state.inherited)}
             saved={state.saved === true}
             saving={state.saving === true}
             {...(state.saveError ? { saveError: state.saveError } : {})}

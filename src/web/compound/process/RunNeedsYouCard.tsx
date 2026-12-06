@@ -103,6 +103,7 @@ export function ManagerLine({ view }: { view: ProcessManagerEscalationView }) {
         >
           {open ? PARK_ANSWERS_COPY.hideWhy : PARK_ANSWERS_COPY.why}
         </button>
+        <span className="text-[12px] text-(--text-muted)">{view.handedOn}</span>
       </div>
       {open ? (
         <div className="flex max-w-[90ch] flex-col gap-1.5 rounded-lg border border-(--border-subtle) bg-(--surface-base) px-3 py-2.5 text-[12.5px] leading-relaxed text-(--text-secondary)">

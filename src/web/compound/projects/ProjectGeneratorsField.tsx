@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import type { ProjectGeneratorInput, ProjectGeneratorSetting } from 'thefactory-tools/types'
 
 import { useProjectsOptional } from '../../../headless/contexts/ProjectsContext'
@@ -27,6 +27,11 @@ import {
   PROJECT_GENERATORS_EMPTY,
   PROJECT_GENERATORS_HINT,
   PROJECT_GENERATORS_LABEL,
+  PROJECT_GENERATORS_USE_ENV_FILES_CONFIRM,
+  PROJECT_GENERATORS_USE_ENV_FILES_CONFIRM_TEXT,
+  PROJECT_GENERATORS_USE_ENV_FILES_CONFIRM_TITLE,
+  PROJECT_GENERATORS_USE_ENV_FILES_HINT,
+  PROJECT_GENERATORS_USE_ENV_FILES_LABEL,
 } from '../../../headless/utils/projectGeneratorsConstants'
 import {
   projectGeneratorSourceProjects,
@@ -36,6 +41,7 @@ import {
 } from '../../../headless/utils/projectGeneratorsEdit'
 import { Button } from '../../primitives/Button'
 import { Input } from '../../primitives/Input'
+import { ConfirmDialog } from '../../primitives/Modal'
 import {
   Select,
   SelectContent,
@@ -54,6 +60,10 @@ export type ProjectGeneratorsFieldProps = {
   onChange: (next: ProjectGeneratorSetting[] | undefined) => void
   /** Told why the generators cannot be saved as they are, and `undefined` once they can. */
   onErrorChange?: (error: string | undefined) => void
+  /** Whether the generators run with the project's own env files. */
+  useEnvFiles: boolean
+  /** Told the switch moved; turning it on is asked first. */
+  onUseEnvFilesChange: (on: boolean) => void
 }
 
 const mono = 'font-mono'
@@ -259,15 +269,46 @@ function GeneratorCard({
 }
 
 /**
+ * Whether the generators run with the project's own env files: off at once,
+ * on only once the person confirms that real values will be used.
+ */
+function UseEnvFilesSwitch({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
+  const [asking, setAsking] = useState(false)
+  return (
+    <div className="flex flex-col gap-0.5">
+      <Switch
+        checked={on}
+        onCheckedChange={(next) => (next ? setAsking(true) : onChange(false))}
+        label={PROJECT_GENERATORS_USE_ENV_FILES_LABEL}
+      />
+      <span className="text-xs text-(--text-secondary)">
+        {PROJECT_GENERATORS_USE_ENV_FILES_HINT}
+      </span>
+      <ConfirmDialog
+        isOpen={asking}
+        onClose={() => setAsking(false)}
+        onConfirm={() => onChange(true)}
+        title={PROJECT_GENERATORS_USE_ENV_FILES_CONFIRM_TITLE}
+        description={PROJECT_GENERATORS_USE_ENV_FILES_CONFIRM_TEXT}
+        confirmLabel={PROJECT_GENERATORS_USE_ENV_FILES_CONFIRM}
+      />
+    </div>
+  )
+}
+
+/**
  * The project's generators: each a name, a one-line command, what it reads —
  * a path, or another project's file — and what it writes. Says why each
- * cannot be saved, as the backend would refuse it.
+ * cannot be saved, as the backend would refuse it. Once there is one, whether
+ * they run with the project's own env files.
  */
 export default function ProjectGeneratorsField({
   projectId,
   value,
   onChange,
   onErrorChange,
+  useEnvFiles,
+  onUseEnvFilesChange,
 }: ProjectGeneratorsFieldProps) {
   const projects = useProjectsOptional()?.projects ?? []
   const generators = value ?? []
@@ -300,6 +341,9 @@ export default function ProjectGeneratorsField({
           {PROJECT_GENERATOR_ADD}
         </Button>
       </div>
+      {generators.length > 0 || useEnvFiles ? (
+        <UseEnvFilesSwitch on={useEnvFiles} onChange={onUseEnvFilesChange} />
+      ) : null}
       {generators.length === 0 ? (
         <span className="text-xs text-(--text-muted)">{PROJECT_GENERATORS_EMPTY}</span>
       ) : (

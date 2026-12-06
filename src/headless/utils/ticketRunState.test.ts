@@ -285,6 +285,18 @@ describe('ticketRunState', () => {
     expect(
       stateOf([], WORKED, [
         groupRun({
+          status: 'parked',
+          park: {
+            reason: 'integration-failed',
+            message: 'osc-be did not merge',
+            hold: { at: 1, label: 'its cause', why: 'main’s own break' },
+          },
+        } as Partial<ProcessGroupRun>),
+      ]),
+    ).toMatchObject({ state: 'Manager on it', tone: 'running', asks: false, live: true })
+    expect(
+      stateOf([], WORKED, [
+        groupRun({
           legs: [{ id: 'l1', projectId: 'osc-be', status: 'waiting' }],
         } as Partial<ProcessGroupRun>),
       ]),

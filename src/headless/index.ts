@@ -523,7 +523,9 @@ export {
   projectGeneratorLines,
   projectGeneratorsError,
   projectGeneratorsOf,
+  projectGeneratorsUseEnvFilesOf,
   withProjectGenerators,
+  withProjectGeneratorsUseEnvFiles,
 } from './utils/projectGenerators'
 export * from './utils/projectGeneratorsConstants'
 export {
@@ -536,12 +538,13 @@ export type * from './utils/projectGeneratorsTypes'
 export { projectMetadataCarried } from './utils/projectFormMetadata'
 export * from './utils/projectFormMetadataConstants'
 export {
+  readServeBuildLimitInherited,
   readServeBuildTimeoutMs,
   serveBuildLimitField,
   serveBuildLimitMinutesText,
   serveBuildTimeoutMsToSave,
 } from './utils/serveBuildLimit'
-export type { ServeBuildLimitField } from './utils/serveBuildLimit'
+export type { ServeBuildLimitField, ServeBuildLimitInherited } from './utils/serveBuildLimit'
 export * from './utils/serveBuildLimitConstants'
 export {
   useProjectServeSettings,
@@ -3758,6 +3761,7 @@ export {
   PROCESS_MANAGER_PRE_READ_TITLE,
   PROCESS_MANAGER_RECOMMENDS_LABEL,
   PROCESS_MANAGER_TRIED_LABEL,
+  PROCESS_PARKED_TICK_MS,
 } from './utils/processManagerViewConstants'
 export {
   processRunClosureOfRows,
@@ -5120,6 +5124,7 @@ export {
   MCP_SERVER_EMPTY_DRAFT,
   MCP_SERVER_FIELD_LABELS,
   MCP_SERVER_NAME_HINT,
+  MCP_SERVER_NAME_PLACEHOLDER,
   MCP_SERVER_ONLY_READS_HINT,
   MCP_SERVER_ONLY_READS_LABEL,
   MCP_SERVER_REMOVE_CONFIRM,

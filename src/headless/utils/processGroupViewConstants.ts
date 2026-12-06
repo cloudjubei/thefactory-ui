@@ -96,3 +96,7 @@ export const PROCESS_GROUP_LEG_PUBLISHES_NOW: readonly ProcessGroupLegStatus[] =
   'waiting',
   'at-sign-off',
 ]
+
+/** What a group run's own stop says while the manager holds it on its cause. */
+export const PROCESS_GROUP_HELD_STATUS = (label: string): string =>
+  `Manager is holding this, waiting on ${label}.`

@@ -24,6 +24,7 @@ import {
 import {
   NOTE_LABEL_REQUIRED,
   NOTE_PURPOSE_HELP,
+  NOTE_PURPOSE_OPTIONS,
   NOTE_SECRET_HIDDEN,
   NOTE_TEST_ACCOUNTS_HIDDEN,
   NOTE_VALUE_REQUIRED,
@@ -398,6 +399,37 @@ describe('note purpose', () => {
   it('says what each choice does', () => {
     expect(notePurposeHelp('test-accounts')).toBe(NOTE_PURPOSE_HELP['test-accounts'])
     expect(notePurposeHelp('none')).toBe(NOTE_PURPOSE_HELP.none)
+    expect(notePurposeHelp('decision')).toBe(NOTE_PURPOSE_HELP.decision)
+  })
+
+  it('offers Decision last, after the testing choices', () => {
+    expect(NOTE_PURPOSE_OPTIONS.map((o) => o.value)).toEqual([
+      'none',
+      'test-accounts',
+      'test-device',
+      'decision',
+    ])
+    expect(notePurposeLabel('decision')).toBe('Decision')
+  })
+
+  it('seeds, sends and patches a decision like any other purpose', () => {
+    expect(noteFormValues(summary({ purpose: 'decision' })).purpose).toBe('decision')
+    expect(noteCreateBody(form({ value: 'x', purpose: 'decision' })).purpose).toBe('decision')
+    expect(
+      notePatchBody(form({ purpose: 'decision' }), summary({ purpose: 'test-device' })).purpose,
+    ).toBe('decision')
+  })
+
+  it('shows an open decision on its chip', () => {
+    expect(noteHidesValue({ kind: 'note', purpose: 'decision' })).toBe(false)
+    expect(
+      projectNoteChipView({
+        label: 'Model tiers',
+        kind: 'note',
+        access: 'open',
+        purpose: 'decision',
+      }).showsValue,
+    ).toBe(true)
   })
 })
 
