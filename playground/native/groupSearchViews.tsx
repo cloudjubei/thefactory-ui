@@ -1,7 +1,7 @@
 import { View } from 'react-native'
 import { FAKE_GROUP_ID } from '../../src/fakeBackend/fixtures/projects'
 import ProjectSearchView from '../../src/native/compound/search/ProjectSearchView'
-import { GROUP_SEARCH_ROUTES } from '../scenes/groupSearch'
+import { GROUP_SEARCH_ROUTES } from '../scenes/groupSearchFixtures'
 import { OnFixtures } from '../scenes/onFixtures'
 import type { NativeView } from './views'
 

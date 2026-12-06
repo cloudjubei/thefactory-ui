@@ -2119,6 +2119,16 @@ export type ChatAppNoteTarget =
       rect: ChatAppNoteRect
     }
 
+export type ChatAppNoteSource = {
+  kind: 'app' | 'website'
+  url?: string
+  title?: string
+}
+
+export type ChatAppNoteAuthor = 'person' | 'agent'
+
+export type ChatAppNoteKind = 'pick' | 'mark' | 'capture'
+
 export type ChatAppNote = {
   id: string
   projectId: string
@@ -2129,6 +2139,13 @@ export type ChatAppNote = {
   comment: string
   targets: Array<ChatAppNoteTarget>
   screenshotFile?: string
+  source?: {
+    kind: 'app' | 'website'
+    url?: string
+    title?: string
+  }
+  author?: 'person' | 'agent'
+  kind?: 'pick' | 'mark' | 'capture'
 }
 
 export type ChatBackgroundJobResult = {
@@ -2398,6 +2415,7 @@ export type CompletionAssistantMessage = {
   suggestedActions?: Array<string>
   thinking?: string
   files?: Array<string>
+  appNotes?: Array<ChatAppNote>
   toolsAttached?: number
   turnToolNames?: Array<string>
   cliRunId?: string
@@ -2716,6 +2734,86 @@ export type AiAttributionCheck = {
   summary: string
 }
 
+export type AppNotePickAt = {
+  ref?: string
+  selector?: string
+  x?: number
+  y?: number
+}
+
+export type AppNoteMarkArea = {
+  x?: number
+  y?: number
+  width?: number
+  height?: number
+  ref?: string
+  selector?: string
+}
+
+export type AppNoteOptions = {
+  sessionId?: string
+  picture?: boolean
+}
+
+export type UiSessionHolder =
+  | {
+      kind: 'person'
+    }
+  | {
+      kind: 'agent'
+      runId?: string
+    }
+
+export type AppNotePage = {
+  sessionId: string
+  holder: 'person' | 'agent'
+  url: string
+  title: string
+  kind: 'app' | 'website'
+  snapshot?: string
+  snapshotError?: string
+}
+
+export type ChatAppNoteKindLabel = 'Pick' | 'Mark' | 'Capture'
+
+export type AppNoteListed = {
+  noteId: string
+  number: number
+  messageIndex: number
+  author: ChatAppNoteAuthor
+  kind: ChatAppNoteKindLabel
+  label: string
+  page: string
+  comment: string
+  selector?: string
+  screenshotFile?: string
+}
+
+export type AppNoteListing = {
+  notes: Array<AppNoteListed>
+}
+
+export type AppNoteMade = {
+  note: ChatAppNote
+  listed: AppNoteListed
+}
+
+export type AppNoteRemoved = {
+  removed: true
+  noteId: string
+}
+
+export type AppNoteShown = {
+  shown: true
+  noteId: string
+}
+
+export type AppNoteChange = {
+  action: 'added' | 'updated' | 'removed' | 'shown'
+  note: ChatAppNote
+  sessionId?: string
+}
+
 export type BackgroundJobRoute = 'api-run' | 'cli-run' | 'api-chat'
 
 export type BackgroundJobOwner = {
@@ -2973,6 +3071,13 @@ export type ToolName =
   | 'deleteGroupAgentType'
   | 'getGroupAgentTypeSlotDefaults'
   | 'saveGroupAgentTypeSlotDefaults'
+  | 'appNoteOpenPage'
+  | 'appNotePick'
+  | 'appNoteMark'
+  | 'appNoteList'
+  | 'appNoteUpdate'
+  | 'appNoteRemove'
+  | 'appNoteShow'
   | 'getHostCapabilities'
   | 'getVerificationOptions'
   | 'getChatsDir'
@@ -4283,6 +4388,17 @@ export type ChatSummary = {
   messageCount: number
   messageTimes: Array<string | unknown>
   needsYouTimes: Array<string | unknown>
+}
+
+export type ChatAppNotePageInput = {
+  id: string
+  projectId: string
+  comment: string
+  target: ChatAppNoteTarget
+  page: ChatAppNoteSource
+  screenshotFile?: string
+  author?: 'person' | 'agent'
+  kind?: 'pick' | 'mark' | 'capture'
 }
 
 export type ChatAudienceMessage = {
@@ -30036,6 +30152,13 @@ export type CaptureToolSet = {
     | 'deleteGroupAgentType'
     | 'getGroupAgentTypeSlotDefaults'
     | 'saveGroupAgentTypeSlotDefaults'
+    | 'appNoteOpenPage'
+    | 'appNotePick'
+    | 'appNoteMark'
+    | 'appNoteList'
+    | 'appNoteUpdate'
+    | 'appNoteRemove'
+    | 'appNoteShow'
     | 'getHostCapabilities'
     | 'getVerificationOptions'
     | 'getChatsDir'
@@ -30624,6 +30747,13 @@ export type CaptureToolSet = {
     | 'deleteGroupAgentType'
     | 'getGroupAgentTypeSlotDefaults'
     | 'saveGroupAgentTypeSlotDefaults'
+    | 'appNoteOpenPage'
+    | 'appNotePick'
+    | 'appNoteMark'
+    | 'appNoteList'
+    | 'appNoteUpdate'
+    | 'appNoteRemove'
+    | 'appNoteShow'
     | 'getHostCapabilities'
     | 'getVerificationOptions'
     | 'getChatsDir'
@@ -31219,6 +31349,13 @@ export type CaptureToolSet = {
     | 'deleteGroupAgentType'
     | 'getGroupAgentTypeSlotDefaults'
     | 'saveGroupAgentTypeSlotDefaults'
+    | 'appNoteOpenPage'
+    | 'appNotePick'
+    | 'appNoteMark'
+    | 'appNoteList'
+    | 'appNoteUpdate'
+    | 'appNoteRemove'
+    | 'appNoteShow'
     | 'getHostCapabilities'
     | 'getVerificationOptions'
     | 'getChatsDir'
@@ -31807,6 +31944,13 @@ export type CaptureToolSet = {
     | 'deleteGroupAgentType'
     | 'getGroupAgentTypeSlotDefaults'
     | 'saveGroupAgentTypeSlotDefaults'
+    | 'appNoteOpenPage'
+    | 'appNotePick'
+    | 'appNoteMark'
+    | 'appNoteList'
+    | 'appNoteUpdate'
+    | 'appNoteRemove'
+    | 'appNoteShow'
     | 'getHostCapabilities'
     | 'getVerificationOptions'
     | 'getChatsDir'
@@ -32396,6 +32540,13 @@ export type CaptureToolSet = {
     | 'deleteGroupAgentType'
     | 'getGroupAgentTypeSlotDefaults'
     | 'saveGroupAgentTypeSlotDefaults'
+    | 'appNoteOpenPage'
+    | 'appNotePick'
+    | 'appNoteMark'
+    | 'appNoteList'
+    | 'appNoteUpdate'
+    | 'appNoteRemove'
+    | 'appNoteShow'
     | 'getHostCapabilities'
     | 'getVerificationOptions'
     | 'getChatsDir'
@@ -32984,6 +33135,13 @@ export type CaptureToolSet = {
     | 'deleteGroupAgentType'
     | 'getGroupAgentTypeSlotDefaults'
     | 'saveGroupAgentTypeSlotDefaults'
+    | 'appNoteOpenPage'
+    | 'appNotePick'
+    | 'appNoteMark'
+    | 'appNoteList'
+    | 'appNoteUpdate'
+    | 'appNoteRemove'
+    | 'appNoteShow'
     | 'getHostCapabilities'
     | 'getVerificationOptions'
     | 'getChatsDir'
@@ -36729,15 +36887,6 @@ export type UiSharedSessionResult = {
   title?: string
   cdpEndpoint: string
 }
-
-export type UiSessionHolder =
-  | {
-      kind: 'person'
-    }
-  | {
-      kind: 'agent'
-      runId?: string
-    }
 
 export type UiSessionInfo = {
   sessionId: string
@@ -46589,6 +46738,24 @@ export type RemoteBrowserSessionsChangedData = {
    * The chat’s key, as `getChatContextKey` reads it.
    */
   chatKey: string
+}
+
+export type ChatAppNoteChangedData = {
+  context: ChatContext
+  /**
+   * The chat’s key, as `getChatContextKey` reads it.
+   */
+  chatKey: string
+  /**
+   * The project of the page `sessionId` names, else the note’s own: a group or Overseer chat’s pages may be under any of its projects.
+   */
+  projectId: string
+  action: 'added' | 'updated' | 'removed' | 'shown'
+  note: ChatAppNote
+  /**
+   * The page beside the chat that still shows the note’s page.
+   */
+  sessionId?: string
 }
 
 export type FileChangeOrigin =

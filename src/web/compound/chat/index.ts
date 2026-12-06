@@ -40,6 +40,18 @@ export {
   default as ScreenshotAnnotationPanel,
   type ScreenshotAnnotationPanelProps,
 } from './ScreenshotAnnotationPanel'
+export { default as AppNoteRows, type AppNoteRowsProps } from './AppNoteRows'
+export { default as AppPointingBar, type AppPointingBarProps } from './AppPointingBar'
+export { default as ComposerAddMenu, type ComposerAddMenuProps } from './ComposerAddMenu'
+export { default as SentAppNotes, type SentAppNotesProps } from './SentAppNotes'
+export { default as AppPageNotes, type AppPageNotesProps } from './AppPageNotes'
+export { default as PageBesideChat, type PageBesideChatProps } from './PageBesideChat'
+export {
+  default as AppPageCaptureLayer,
+  type AppPageCaptureLayerProps,
+} from './AppPageCaptureLayer'
+export { default as AppNotePicture, type AppNotePictureProps } from './AppNotePicture'
+export { default as AppNoteNumber, type AppNoteNumberProps } from './AppNoteNumber'
 export { ChatDropController, useChatDropTarget } from './ChatDropController'
 export {
   default as PendingMessagesStack,

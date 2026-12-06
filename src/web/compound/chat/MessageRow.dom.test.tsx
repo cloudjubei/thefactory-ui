@@ -63,3 +63,35 @@ describe('UsageChip source', () => {
     expect(screen.getAllByText('API')).toHaveLength(1)
   })
 })
+
+describe('app notes on a message', () => {
+  const note = {
+    id: 'n',
+    projectId: 'p',
+    comment: 'Bigger',
+    targets: [{ kind: 'element' as const, selector: '#u', outerHtml: '<button>Upgrade</button>' }],
+  }
+  const at = (msg: ChatMessageLike) =>
+    render(
+      <MessageRow
+        msg={msg}
+        globalIndex={0}
+        totalMessages={1}
+        isThinking={false}
+        isLast
+        prevUserMessagesLen={0}
+        enhancedTotalLength={1}
+      />,
+    )
+
+  it('shows the notes a person sent, even with no text', () => {
+    at({ role: 'user', content: '', appNotes: [note] })
+    expect(screen.getByText('“Upgrade” button')).toBeTruthy()
+    expect(screen.getByText(/Bigger/)).toBeTruthy()
+  })
+
+  it('shows an agent’s notes on its reply, as the agent’s', () => {
+    at({ role: 'assistant', content: 'Here.', appNotes: [{ ...note, author: 'agent' }] })
+    expect(screen.getByLabelText('Agent note 1')).toBeTruthy()
+  })
+})

@@ -1,3 +1,4 @@
+import { connect } from 'node:net'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { FakeBackendServer } from './FakeBackendServer'
 import { startFakeBackendCli } from './fakeBackendCli'
@@ -64,5 +65,33 @@ describe('startFakeBackendCli', () => {
     const { server, log } = await start([], {})
     await fetch(`${server.url}/api/v1/nope`)
     expect(log).toHaveBeenCalledWith(expect.stringContaining('GET /api/v1/nope'))
+  })
+
+  it('sends a watched browser’s frames over its socket', async () => {
+    const { server } = await start(['--token-env', 'T'], { T: 'fake-told' })
+    const context = encodeURIComponent(JSON.stringify({ type: 'PROJECT', projectId: 'acme' }))
+    const res = await fetch(
+      `${server.url}/api/v1/projects/acme/remote-browser/sessions?context=${context}`,
+      {
+        method: 'POST',
+        headers: { Authorization: 'Bearer fake-told', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: 'https://example.com' }),
+      },
+    )
+    const { sessionId } = (await res.json()) as { sessionId: string }
+    let received = ''
+    const socket = connect(server.port, '127.0.0.1', () =>
+      socket.write(
+        'GET /ws HTTP/1.1\r\nHost: 127.0.0.1\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n',
+      ),
+    )
+    socket.on('data', (chunk) => (received += chunk.toString('latin1')))
+    await vi.waitFor(() => expect(received).toContain('"type":"connected"'))
+    const watch = Buffer.from(
+      JSON.stringify({ type: 'remoteBrowser:watch', projectId: 'acme', sessionId }),
+    )
+    socket.write(Buffer.concat([Buffer.from([0x81, 126, 0, watch.length]), watch]))
+    await vi.waitFor(() => expect(received).toContain('"event":"remoteBrowser:frame"'))
+    socket.destroy()
   })
 })

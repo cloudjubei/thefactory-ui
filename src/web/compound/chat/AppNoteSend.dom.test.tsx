@@ -80,7 +80,7 @@ const picks: AppNote[] = [
 ]
 
 describe('App notes send', () => {
-  it('holds note-only drafts while busy even when text queueing is enabled', async () => {
+  it('queues note-only drafts while busy when text queueing is enabled', async () => {
     const host = document.createElement('div')
     const root = createRoot(host)
     const send = vi.fn()
@@ -95,18 +95,37 @@ describe('App notes send', () => {
           onChangeAppNotes={change}
           isThinking
           queueWhileThinking
+          clearOnSend
         />,
       ),
     )
-    expect(host.querySelector('[aria-label="Add to pending messages"]')).toBeNull()
+    expect(host.querySelector('[aria-label="Add to pending messages"]')).not.toBeNull()
+    await act(async () => {
+      host
+        .querySelector('form')!
+        .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    })
+    expect(send).toHaveBeenCalledExactlyOnceWith('', [], { reason: 'user', appNotes: picks })
+    expect(change).toHaveBeenCalledWith([])
+    await act(async () => root.unmount())
+  })
+
+  it('holds notes while busy when the host cannot queue', async () => {
+    const host = document.createElement('div')
+    const root = createRoot(host)
+    const send = vi.fn()
+    await act(async () =>
+      root.render(
+        <ChatInput value="" onChange={() => {}} onSend={send} appNotes={picks} isThinking />,
+      ),
+    )
     await act(async () => {
       host
         .querySelector('form')!
         .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
     })
     expect(send).not.toHaveBeenCalled()
-    expect(change).not.toHaveBeenCalled()
-    expect(host.querySelector('[aria-label="Comment on app selection 1"]')).not.toBeNull()
+    expect(host.querySelector('[aria-label="Note 1 for the agent"]')).not.toBeNull()
     await act(async () => root.unmount())
   })
 
@@ -176,7 +195,7 @@ describe('App notes send', () => {
     expect(change).toHaveBeenCalledWith([])
     await act(async () => root.unmount())
   })
-  it('retains context after rejection and refuses to discard it into the text-only busy queue', async () => {
+  it('retains context after rejection, then queues it with its notes while busy', async () => {
     const host = document.createElement('div')
     const root = createRoot(host)
     const send = vi.fn().mockRejectedValue(new Error('offline'))
@@ -217,7 +236,8 @@ describe('App notes send', () => {
         .querySelector('form')!
         .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })),
     )
-    expect(send).toHaveBeenCalledOnce()
+    expect(send).toHaveBeenCalledTimes(2)
+    expect(send).toHaveBeenLastCalledWith('', [], { reason: 'user', appNotes: picks })
     await act(async () => root.unmount())
   })
 
@@ -259,7 +279,7 @@ describe('App notes send', () => {
     await act(async () => {
       root.render(<Wired />)
     })
-    expect(host.querySelector('[aria-label="Comment on app selection 1"]')).not.toBeNull()
+    expect(host.querySelector('[aria-label="Note 1 for the agent"]')).not.toBeNull()
     await act(async () => {
       host
         .querySelector('form')!
@@ -270,7 +290,7 @@ describe('App notes send', () => {
       release(false)
     })
     expect(draftHarness.state.draft.appNotes).toEqual([note])
-    expect(host.querySelector('[aria-label="Comment on app selection 1"]')).not.toBeNull()
+    expect(host.querySelector('[aria-label="Note 1 for the agent"]')).not.toBeNull()
     await act(async () => root.unmount())
   })
 })

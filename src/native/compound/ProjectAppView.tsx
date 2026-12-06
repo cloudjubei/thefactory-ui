@@ -1,4 +1,5 @@
-import { useEffect, useImperativeHandle, useRef, type ReactNode, type Ref } from 'react'
+import { useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from 'react'
+import { appNoteTargetLabel } from 'thefactory-tools/utils'
 import { AppCaptureRequests, type ProjectAppViewHandle } from '../../headless/utils/appCapture'
 import { useLiveAppCapture } from '../../headless/hooks/useLiveAppCapture'
 export type { ProjectAppViewHandle } from '../../headless/utils/appCapture'
@@ -12,9 +13,17 @@ import {
   type BridgeRequest,
 } from '../../headless/utils/appBridge'
 import { useAppElementPicker } from '../../headless/hooks/useAppElementPicker'
-import type { AppElementPick } from '../../headless/utils/appNotesTypes'
-import { Text, Pressable } from 'react-native'
+import { appNoteTargetOfArea, appNoteTargetOfPick } from '../../headless/utils/appNotes'
+import { useAppPagePlaces } from '../../headless/hooks/useAppPagePlaces'
+import {
+  APP_NOTE_MIN_MARK_PX,
+  APP_POINTING_TEXT,
+  NO_APP_NOTES,
+} from '../../headless/utils/appNotesConstants'
+import type { AppNote, AppNoteDraft, AppPagePointing } from '../../headless/utils/appNotesTypes'
 import { useNativeTheme } from '../hooks/useNativeTheme'
+import AppPageNotes from './chat/AppPageNotes'
+import NoteForAgentSheet from './chat/NoteForAgentSheet'
 import { NAV_CHANGED_MESSAGE } from '../../headless/utils/appBridgeConstants'
 import type { AppPushChannel } from '../../headless/utils/appPushChannel'
 import {
@@ -26,10 +35,11 @@ import {
 
 export type ProjectAppViewProps = {
   ref?: Ref<ProjectAppViewHandle>
-  /** Controlled by the launching chat. Picks are structured context, never rendered HTML. */
-  pickMode?: boolean
-  onElementPick?: (pick: AppElementPick) => void
-  onExitPickMode?: () => void
+  /**
+   * While a chat points at the app: the mode and options from the pointing bar, the notes to number
+   * on the page, and where a pick or mark goes once its note is written. The view has no tools.
+   */
+  pointing?: AppPagePointing
   /** Enable WS live capture for this mounted project's App. */
   projectId?: string
   /** Absolute URL to the project's App view (with the signed `viewToken`). `undefined` while loading. */
@@ -73,9 +83,7 @@ export type ProjectAppViewProps = {
 // `react-native-webview` hard import pulls in a native module.
 export default function ProjectAppView({
   ref,
-  pickMode = false,
-  onElementPick,
-  onExitPickMode,
+  pointing,
   projectId,
   url,
   remountKey = 0,
@@ -89,10 +97,18 @@ export default function ProjectAppView({
 }: ProjectAppViewProps) {
   const webviewRef = useRef<WebView | null>(null)
   const { theme } = useNativeTheme()
+  const mode = pointing?.mode ?? 'browse'
+  const [draft, setDraft] = useState<AppNoteDraft | null>(null)
+  const [drag, setDrag] = useState<{ from: Point; to: Point } | null>(null)
+  useEffect(() => {
+    setDraft(null)
+    setDrag(null)
+  }, [mode])
+  const mountKey = `${url}:${remountKey}`
   const picker = useAppElementPicker({
-    active: !!url && pickMode,
-    mountKey: `${url}:${remountKey}`,
-    onPick: onElementPick,
+    active: !!url && mode === 'pick',
+    mountKey,
+    onPick: (pick) => startDraft({ target: appNoteTargetOfPick(pick) }),
     send: (message) => deliver(webviewRef.current, message),
   })
   const captureRef = useRef<AppCaptureRequests | null>(null)
@@ -104,6 +120,24 @@ export default function ProjectAppView({
   useImperativeHandle(ref, () => captureRef.current!, [])
   useLiveAppCapture(url ? projectId : undefined, captureRef)
   useEffect(() => () => captureRef.current?.cancel(), [url, remountKey])
+
+  const places = useAppPagePlaces({
+    requests: url && pointing ? captureRef.current : null,
+    notes: pointing?.notes ?? NO_APP_NOTES,
+    onPage: onApp,
+    url,
+    mountKey,
+  })
+
+  function startDraft(next: AppNoteDraft) {
+    setDraft(next)
+    places.readPage()
+  }
+
+  function closeDraft(added: boolean) {
+    setDraft(null)
+    if (!added || pointing?.options.keepPicking) picker.sync()
+  }
 
   // Host→app deep-link PUSH (mirror of web ProjectAppView) — see shouldPushDeepLink. Emits via the existing
   // `deliver` (injects a MessageEvent), so no new native plumbing.
@@ -158,6 +192,8 @@ export default function ProjectAppView({
     }
   }
 
+  const nextNumber = (pointing?.notes.filter((note) => note.author !== 'agent').length ?? 0) + 1
+
   const overlay = topRightOverlay ? (
     <View style={styles.overlay} pointerEvents="box-none">
       {topRightOverlay}
@@ -173,7 +209,7 @@ export default function ProjectAppView({
     )
   }
   return (
-    <View style={[styles.container, style]}>
+    <View style={[styles.container, style]} onLayout={() => places.relocate()}>
       <WebView
         ref={webviewRef}
         key={remountKey}
@@ -182,7 +218,10 @@ export default function ProjectAppView({
         javaScriptEnabled
         onMessage={handleMessage}
         onLoadStart={() => captureRef.current?.cancel()}
-        onLoadEnd={() => picker.sync()}
+        onLoadEnd={() => {
+          picker.sync()
+          places.readPage()
+        }}
         // Match the fixed-page feel of the web/desktop iframe: no rubber-band
         // overscroll, which would otherwise reveal the WebView backing behind the
         // app's own background.
@@ -191,36 +230,103 @@ export default function ProjectAppView({
         style={styles.fill}
       />
       {overlay}
-      {pickMode ? (
+      {pointing && mode !== 'capture' ? (
+        <AppPageNotes
+          marks={places.marks}
+          numbers={pointing.options.numbers}
+          {...(pointing.linkedNoteId !== undefined ? { linkedNoteId: pointing.linkedNoteId } : {})}
+          {...(pointing.flashNoteId !== undefined ? { flashNoteId: pointing.flashNoteId } : {})}
+          {...(pointing.onLinkNote ? { onLinkNote: pointing.onLinkNote } : {})}
+        />
+      ) : null}
+      {mode === 'mark' ? (
         <View
-          style={{
-            position: 'absolute',
-            left: 8,
-            right: 8,
-            top: 8,
-            padding: 12,
-            gap: 8,
-            borderRadius: 8,
-            backgroundColor: theme.surface.raised,
-            borderWidth: 1,
-            borderColor: theme.accent.primary,
+          accessibilityLabel={APP_POINTING_TEXT.markSurface}
+          style={styles.cover}
+          onStartShouldSetResponder={() => true}
+          onMoveShouldSetResponder={() => true}
+          onResponderGrant={(event) => {
+            const at = { x: event.nativeEvent.locationX, y: event.nativeEvent.locationY }
+            setDrag({ from: at, to: at })
+          }}
+          onResponderMove={(event) => {
+            const at = { x: event.nativeEvent.locationX, y: event.nativeEvent.locationY }
+            setDrag((current) => (current ? { ...current, to: at } : current))
+          }}
+          onResponderRelease={(event) => {
+            if (!drag) return
+            const box = boxBetween(drag.from, {
+              x: event.nativeEvent.locationX,
+              y: event.nativeEvent.locationY,
+            })
+            setDrag(null)
+            if (box.width >= APP_NOTE_MIN_MARK_PX && box.height >= APP_NOTE_MIN_MARK_PX)
+              startDraft({ target: appNoteTargetOfArea(box) })
           }}
         >
-          <Text accessibilityRole="text" style={{ color: theme.text.primary }}>
-            Pick elements to comment in your chat
-          </Text>
-          {onExitPickMode ? (
-            <Pressable accessibilityRole="button" onPress={onExitPickMode}>
-              <Text style={{ color: theme.accent.primary }}>Done picking</Text>
-            </Pressable>
+          {drag ? (
+            <View
+              pointerEvents="none"
+              style={{
+                position: 'absolute',
+                ...boxStyle(boxBetween(drag.from, drag.to)),
+                borderWidth: 2,
+                borderStyle: 'dashed',
+                borderColor: theme.accent.primary,
+              }}
+            />
           ) : null}
         </View>
       ) : null}
+      {draft?.target.rect ? (
+        <View
+          pointerEvents="none"
+          style={{
+            position: 'absolute',
+            ...boxStyle(draft.target.rect),
+            borderWidth: 3,
+            borderRadius: 6,
+            borderColor: theme.accent.primary,
+          }}
+        />
+      ) : null}
+      <NoteForAgentSheet
+        isOpen={!!draft}
+        title={
+          draft?.target.kind === 'area'
+            ? APP_POINTING_TEXT.markTitle(nextNumber)
+            : APP_POINTING_TEXT.pickTitle(nextNumber)
+        }
+        where={draft ? appNoteTargetLabel(draft.target) : ''}
+        onCancel={() => closeDraft(false)}
+        onAdd={(comment) => {
+          if (draft) pointing?.onAddNote?.(draft.target, comment, places.pageName())
+          closeDraft(true)
+        }}
+      />
     </View>
   )
 }
 
+type Point = { x: number; y: number }
+
+function boxBetween(a: Point, b: Point) {
+  return {
+    x: Math.min(a.x, b.x),
+    y: Math.min(a.y, b.y),
+    width: Math.abs(a.x - b.x),
+    height: Math.abs(a.y - b.y),
+  }
+}
+
+function boxStyle(box: { x: number; y: number; width: number; height: number }) {
+  return { left: box.x, top: box.y, width: box.width, height: box.height }
+}
+
+const onApp = (note: AppNote) => note.source?.kind !== 'website'
+
 const styles = StyleSheet.create({
+  cover: { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, zIndex: 20 },
   container: { flex: 1, position: 'relative' },
   fill: { flex: 1 },
   overlay: { position: 'absolute', top: 8, right: 12, zIndex: 10 },

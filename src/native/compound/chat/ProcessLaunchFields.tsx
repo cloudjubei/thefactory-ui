@@ -25,6 +25,7 @@ import {
   type ProcessLaunchRefDraft,
   type ProcessLaunchRepos,
   type ProcessLaunchVariantDraft,
+  type ProcessPickChoice,
 } from '../../../headless'
 import { nativeFontFamilies, nativeRadii, nativeSpace } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
@@ -56,6 +57,8 @@ export type ProcessLaunchFieldsProps = {
   onChange: (next: ProcessLaunchDraft) => void
   /** Push a variant's own screen. Without it a variant opens in place, for a card in a chat. */
   onOpenVariant?: (inputName: string, variantKey: string) => void
+  /** The processes an input that names a process can pick, by input name. */
+  processChoices?: Readonly<Record<string, readonly ProcessPickChoice[]>>
 }
 
 const NONE = '__none__'
@@ -103,6 +106,41 @@ function NoteField({
           {notes.map((note) => (
             <SelectItem key={note.id} value={note.id}>
               {note.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </View>
+  )
+}
+
+function ProcessPickField({
+  label,
+  value,
+  choices,
+  optional,
+  busy,
+  onPick,
+}: {
+  label: string
+  value: string
+  choices: readonly ProcessPickChoice[]
+  optional?: boolean
+  busy: boolean
+  onPick: (processId: string) => void
+}) {
+  return (
+    <View style={{ gap: 4 }}>
+      <FieldLabel text={label} {...(optional ? { optional } : {})} />
+      <Select value={value || NONE} onValueChange={(v) => onPick(v === NONE ? '' : v)}>
+        <SelectTrigger accessibilityLabel={label} disabled={busy}>
+          <SelectValue placeholder={PROCESS_LAUNCH_COPY.chooseProcess} />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={NONE}>{PROCESS_LAUNCH_COPY.chooseProcess}</SelectItem>
+          {choices.map((choice) => (
+            <SelectItem key={choice.value} value={choice.value}>
+              {choice.label}
             </SelectItem>
           ))}
         </SelectContent>
@@ -506,6 +544,20 @@ function Fill({
 }): ReactNode {
   const { draft, onChange } = props
   if (input.kind === 'variants') return <VariantList input={input} props={props} />
+  const choices = props.processChoices?.[input.name]
+  if (choices) {
+    const value = draft.values[input.name]
+    return (
+      <ProcessPickField
+        label={input.label}
+        value={typeof value === 'string' ? value : ''}
+        choices={choices}
+        {...(input.required ? {} : { optional: true })}
+        busy={props.busy}
+        onPick={(next) => onChange(setProcessLaunchValue(draft, input.name, next))}
+      />
+    )
+  }
   return (
     <InputField
       field={input as ProcessInput & Pick<ProcessInputField, 'kind'>}

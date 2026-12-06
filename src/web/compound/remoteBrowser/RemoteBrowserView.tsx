@@ -7,6 +7,7 @@ import {
   type MouseEvent,
   type PointerEvent,
 } from 'react'
+import { appNoteTargetLabel } from 'thefactory-tools/utils'
 import {
   REMOTE_BROWSER_MOVE_EVERY_MS,
   REMOTE_BROWSER_RESIZE_AFTER_MS,
@@ -19,9 +20,10 @@ import {
   keyInput,
   noteTitle,
   noteWhere,
-  shortSelector,
+  remoteBrowserMarks,
   toPagePoint,
   viewBoxOf,
+  type AppPagePointing,
   type RemoteBrowserBox,
   type RemoteBrowserNote,
   type RemoteBrowserPoint,
@@ -33,6 +35,7 @@ import Alert from '../../primitives/Alert'
 import { Button } from '../../primitives/Button'
 import Skeleton from '../../primitives/Skeleton'
 import Spinner from '../../primitives/Spinner'
+import AppPageNotes from '../chat/AppPageNotes'
 import NoteForAgentPopover from '../chat/NoteForAgentPopover'
 import RemoteBrowserToolbar from './RemoteBrowserToolbar'
 
@@ -41,8 +44,13 @@ export type RemoteBrowserViewProps = {
   store: RemoteBrowserStore
   /** A phone's width: a two-row bar. */
   compact?: boolean
-  /** False for a page with no bar of its own: no address, no modes. */
+  /** False for a page with no bar of its own: no address. */
   toolbar?: boolean
+  /**
+   * While a chat points at the page: the mode and options from the pointing bar and the chat's
+   * notes to number on it. Absent, the page keeps the browser's own mode and staged notes.
+   */
+  pointing?: AppPagePointing
   className?: string
 }
 
@@ -165,8 +173,10 @@ export default function RemoteBrowserView({
   store,
   compact = false,
   toolbar = true,
+  pointing,
   className,
 }: RemoteBrowserViewProps) {
+  const mode = pointing?.mode ?? state.mode
   const castRef = useRef<HTMLDivElement>(null)
   const anchorRef = useRef<HTMLDivElement | null>(null)
   const [size, setSize] = useState<RemoteBrowserSize>(EMPTY_SIZE)
@@ -194,13 +204,13 @@ export default function RemoteBrowserView({
   const fit = fitFrame(size, page)
   const live = state.status === 'live'
   const drives = live && driverOf(state) === 'person'
-  const pressable = live && (state.mode !== 'browse' || drives)
+  const pressable = live && (mode !== 'browse' || drives)
 
   useEffect(() => {
     const cast = castRef.current
     if (!cast) return
     const onWheel = (event: WheelEvent) => {
-      if (!drives || state.mode !== 'browse') return
+      if (!drives || mode !== 'browse') return
       const local = localOf(event.clientX, event.clientY)
       const at = local && toPagePoint(local, fit, page)
       if (!at) return
@@ -223,7 +233,7 @@ export default function RemoteBrowserView({
 
   function onPointerDown(event: PointerEvent<HTMLDivElement>) {
     castRef.current?.focus({ preventScroll: true })
-    if (!live || state.mode !== 'mark' || event.button !== 0) return
+    if (!live || mode !== 'mark' || event.button !== 0) return
     const local = localOf(event.clientX, event.clientY)
     if (!local) return
     event.currentTarget.setPointerCapture(event.pointerId)
@@ -236,7 +246,7 @@ export default function RemoteBrowserView({
       if (local) setDrag({ ...drag, to: local })
       return
     }
-    if (!drives || state.mode !== 'browse') return
+    if (!drives || mode !== 'browse') return
     const now = event.timeStamp
     if (now - lastMove.current < REMOTE_BROWSER_MOVE_EVERY_MS) return
     lastMove.current = now
@@ -257,13 +267,13 @@ export default function RemoteBrowserView({
   function onClick(event: MouseEvent<HTMLDivElement>) {
     const at = pageOf(event)
     if (!at || !live) return
-    if (state.mode === 'pick') void store.pick(at)
-    else if (state.mode === 'browse' && drives)
+    if (mode === 'pick') void store.pick(at)
+    else if (mode === 'browse' && drives)
       void store.send({ kind: 'click', x: at.x, y: at.y, clickCount: Math.max(1, event.detail) })
   }
 
   function onContextMenu(event: MouseEvent<HTMLDivElement>) {
-    if (!drives || state.mode !== 'browse') return
+    if (!drives || mode !== 'browse') return
     const at = pageOf(event)
     if (!at) return
     event.preventDefault()
@@ -271,7 +281,7 @@ export default function RemoteBrowserView({
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    if (!drives || state.mode !== 'browse') return
+    if (!drives || mode !== 'browse') return
     const input = keyInput(event)
     if (!input) return
     event.preventDefault()
@@ -301,8 +311,8 @@ export default function RemoteBrowserView({
         aria-label={state.title || REMOTE_BROWSER_TEXT.page}
         tabIndex={0}
         className={`relative min-h-0 flex-1 overflow-hidden bg-(--surface-muted) outline-none ${
-          live && state.mode !== 'browse' ? 'cursor-crosshair' : ''
-        } ${live && state.mode === 'browse' && !drives ? 'cursor-not-allowed' : ''}`}
+          live && mode !== 'browse' ? 'cursor-crosshair' : ''
+        } ${live && mode === 'browse' && !drives ? 'cursor-not-allowed' : ''}`}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
@@ -311,7 +321,7 @@ export default function RemoteBrowserView({
         onContextMenu={onContextMenu}
         onKeyDown={onKeyDown}
         onPaste={(event) => {
-          if (!drives || state.mode !== 'browse') return
+          if (!drives || mode !== 'browse') return
           const text = event.clipboardData.getData('text')
           if (!text) return
           event.preventDefault()
@@ -340,8 +350,19 @@ export default function RemoteBrowserView({
             </span>
           </div>
         ) : null}
+        {pointing ? (
+          <AppPageNotes
+            marks={remoteBrowserMarks(state, pointing.notes, fit)}
+            numbers={pointing.options.numbers}
+            {...(pointing.linkedNoteId !== undefined
+              ? { linkedNoteId: pointing.linkedNoteId }
+              : {})}
+            {...(pointing.flashNoteId !== undefined ? { flashNoteId: pointing.flashNoteId } : {})}
+            {...(pointing.onLinkNote ? { onLinkNote: pointing.onLinkNote } : {})}
+          />
+        ) : null}
         <div className="pointer-events-none absolute inset-0">
-          {state.notes.map((note, index) => {
+          {(pointing ? [] : state.notes).map((note, index) => {
             const box = shownBox(note)
             if (!box) return null
             return (
@@ -372,10 +393,7 @@ export default function RemoteBrowserView({
               {draft.kind === 'pick' ? (
                 draft.target?.kind === 'element' ? (
                   <Tag box={{ ...draftBox, x: draftBox.x - 4, y: draftBox.y - 4 }}>
-                    {`${shortSelector(draft.target.selector)} · ${REMOTE_BROWSER_TEXT.size(
-                      Math.round(draft.box.width),
-                      Math.round(draft.box.height),
-                    )}`}
+                    {appNoteTargetLabel(draft.target)}
                   </Tag>
                 ) : null
               ) : (
@@ -426,10 +444,18 @@ export default function RemoteBrowserView({
           key={draft.id}
           anchorRef={anchorRef}
           align="start"
-          title={noteTitle(draft, state.notes.length + 1)}
+          title={noteTitle(
+            draft,
+            (pointing
+              ? pointing.notes.filter((note) => note.author !== 'agent').length
+              : state.notes.length) + 1,
+          )}
           where={noteWhere(draft)}
           onCancel={() => store.cancelDraft()}
-          onAdd={(note) => store.addDraft(note)}
+          onAdd={(note) => {
+            store.addDraft(note)
+            pointing?.onNoteAdded?.()
+          }}
         />
       ) : null}
     </div>

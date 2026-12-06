@@ -76,6 +76,7 @@ import { GIT_CREDENTIAL_VIEWS } from './gitCredentialViews'
 import { IN_APP_SIGN_IN_VIEWS } from './inAppSignInViews'
 import { FILE_TREE_VIEWS } from './fileTreeViews'
 import { SCRIPT_STEP_VIEWS } from './scriptStepViews'
+import { PROCESS_STEP_RULES_VIEWS } from './processStepRulesViews'
 import { PROJECT_SERVE_SETTINGS_VIEWS } from './projectServeSettingsViews'
 import { BUILD_LIMIT_AFTER_SAVE_VIEWS } from './buildLimitAfterSaveViews'
 import { PROJECT_CHECK_SETTINGS_VIEWS } from './projectCheckSettingsViews'
@@ -120,6 +121,7 @@ import { TRY_ON_PHONE_VIEWS } from './tryOnPhoneViews'
 import { VARIANT_VIEWS } from './variantViews'
 import { GROUP_PROCESS_LAUNCH_VIEWS } from './groupProcessLaunchViews'
 import { APP_NOTE_VIEWS } from './appNotesViews'
+import { POINTING_VIEWS } from './pointingViews'
 import { GROUP_SEARCH_VIEWS } from './groupSearchViews'
 import { SCREENSHOT_ANNOTATION_VIEWS } from './screenshotAnnotationViews'
 import { REMOTE_BROWSER_VIEWS } from './remoteBrowserViews'
@@ -745,6 +747,7 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...TRY_ON_PHONE_VIEWS,
   ...TEST_WITH_ME_VIEWS,
   ...SCRIPT_STEP_VIEWS,
+  ...PROCESS_STEP_RULES_VIEWS,
   ...SPEND_LIMIT_VIEWS,
   ...DEPLOYMENT_VIEWS,
   ...MERGE_RECOVERY_VIEWS,
@@ -810,6 +813,7 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...EVIDENCE_LINK_VIEWS,
   ...AGENT_PAUSE_VIEWS,
   ...APP_NOTE_VIEWS,
+  ...POINTING_VIEWS,
   ...GROUP_SEARCH_VIEWS,
   ...SCREENSHOT_ANNOTATION_VIEWS,
   ...REMOTE_BROWSER_VIEWS,

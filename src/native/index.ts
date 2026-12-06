@@ -630,6 +630,21 @@ export {
   default as ScreenshotAnnotationPanel,
   type ScreenshotAnnotationPanelProps,
 } from './compound/chat/ScreenshotAnnotationPanel'
+export { default as AppNoteRows, type AppNoteRowsProps } from './compound/chat/AppNoteRows'
+export { default as AppPointingBar, type AppPointingBarProps } from './compound/chat/AppPointingBar'
+export {
+  default as ComposerAddMenu,
+  type ComposerAddMenuProps,
+} from './compound/chat/ComposerAddMenu'
+export { default as SentAppNotes, type SentAppNotesProps } from './compound/chat/SentAppNotes'
+export { default as AppPageNotes, type AppPageNotesProps } from './compound/chat/AppPageNotes'
+export { default as PageBesideChat, type PageBesideChatProps } from './compound/chat/PageBesideChat'
+export {
+  default as AppPageCaptureLayer,
+  type AppPageCaptureLayerProps,
+} from './compound/chat/AppPageCaptureLayer'
+export { default as AppNotePicture, type AppNotePictureProps } from './compound/chat/AppNotePicture'
+export { default as AppNoteNumber, type AppNoteNumberProps } from './compound/chat/AppNoteNumber'
 export { default as MessageList, type MessageListProps } from './compound/chat/MessageList'
 export { default as MessageRow, type MessageRowProps } from './compound/chat/MessageRow'
 export { default as ChatStopCard, type ChatStopCardProps } from './compound/chat/ChatStopCard'

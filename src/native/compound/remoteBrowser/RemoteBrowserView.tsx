@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
+import { appNoteTargetLabel } from 'thefactory-tools/utils'
 import { Image, Text, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native'
 import {
   REMOTE_BROWSER_MIN_MARK_PX,
-  REMOTE_BROWSER_MODES,
   REMOTE_BROWSER_RESIZE_AFTER_MS,
   REMOTE_BROWSER_TEXT,
   boxBetween,
@@ -13,12 +13,12 @@ import {
   isMarkable,
   noteTitle,
   noteWhere,
-  shortSelector,
+  remoteBrowserMarks,
+  type AppPagePointing,
   shownSession,
   toPagePoint,
   viewBoxOf,
   type RemoteBrowserBox,
-  type RemoteBrowserMode,
   type RemoteBrowserNote,
   type RemoteBrowserPoint,
   type RemoteBrowserSize,
@@ -27,22 +27,27 @@ import {
 } from '../../../headless'
 import { nativeSpace } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
-import { IconChevronLeft, IconClose, IconRefresh } from '../../icons'
+import { IconChevronLeft, IconRefresh } from '../../icons'
 import Alert from '../../primitives/Alert'
 import { Button } from '../../primitives/Button'
 import IconButton from '../../primitives/IconButton'
 import { Input } from '../../primitives/Input'
-import SegmentedControl from '../../primitives/SegmentedControl'
 import Skeleton from '../../primitives/Skeleton'
 import Spinner from '../../primitives/Spinner'
+import AppPageNotes from '../chat/AppPageNotes'
 import NoteForAgentSheet from '../chat/NoteForAgentSheet'
 import ToneBadge from '../chips/ToneBadge'
 
 export type RemoteBrowserViewProps = {
   state: RemoteBrowserState
   store: RemoteBrowserStore
-  /** False for a page with no bar of its own: no address, no modes. */
+  /** False for a page with no bar of its own: no address. */
   toolbar?: boolean
+  /**
+   * While a chat points at the page: the mode and options from the pointing bar and the chat's
+   * notes to number on it. Absent, the page keeps the browser's own mode and staged notes.
+   */
+  pointing?: AppPagePointing
 }
 
 type Touch = { from: RemoteBrowserPoint; to: RemoteBrowserPoint; scrolled: RemoteBrowserPoint }
@@ -69,8 +74,10 @@ export default function RemoteBrowserView({
   state,
   store,
   toolbar = true,
+  pointing,
 }: RemoteBrowserViewProps) {
   const { theme } = useNativeTheme()
+  const mode = pointing?.mode ?? state.mode
   const [size, setSize] = useState<RemoteBrowserSize>(EMPTY_SIZE)
   const [typed, setTyped] = useState(state.address)
   const [touch, setTouch] = useState<Touch | null>(null)
@@ -109,7 +116,7 @@ export default function RemoteBrowserView({
   const onMove = (event: GestureResponderEvent) => {
     if (!touch) return
     const at = pointOf(event)
-    if (state.mode === 'browse' && drives) {
+    if (mode === 'browse' && drives) {
       const dy = touch.scrolled.y - at.y
       const dx = touch.scrolled.x - at.x
       if (Math.abs(dy) + Math.abs(dx) >= REMOTE_BROWSER_MIN_MARK_PX) {
@@ -132,13 +139,13 @@ export default function RemoteBrowserView({
     const to = toPagePoint(done.to, fit, page)
     if (!from || !to) return
     const box = boxBetween(from, to)
-    if (state.mode === 'mark') {
+    if (mode === 'mark') {
       if (isMarkable(box)) void store.mark(box)
       return
     }
     const moved = Math.hypot(done.to.x - done.from.x, done.to.y - done.from.y)
     if (moved >= REMOTE_BROWSER_MIN_MARK_PX) return
-    if (state.mode === 'pick') void store.pick(from)
+    if (mode === 'pick') void store.pick(from)
     else if (drives) void store.send({ kind: 'click', x: from.x, y: from.y, clickCount: 1 })
   }
 
@@ -146,7 +153,7 @@ export default function RemoteBrowserView({
     metadata ? viewBoxOf(note.box, note.scroll, metadata, fit) : null
   const draft = state.draft
   const draftBox = draft ? shownBox(draft) : null
-  const dragBox = touch && state.mode === 'mark' ? boxBetween(touch.from, touch.to) : null
+  const dragBox = touch && mode === 'mark' ? boxBetween(touch.from, touch.to) : null
   const accent = theme.accent.primary
   const outline = (note: RemoteBrowserNote, box: RemoteBrowserBox, faded: boolean) => {
     const pick = note.kind === 'pick'
@@ -296,15 +303,6 @@ export default function RemoteBrowserView({
           >
             <IconRefresh />
           </IconButton>
-          {session && session.holder?.kind !== 'agent' ? (
-            <IconButton
-              size="sm"
-              accessibilityLabel={REMOTE_BROWSER_TEXT.close}
-              onPress={() => void store.close()}
-            >
-              <IconClose />
-            </IconButton>
-          ) : null}
         </View>
         <View
           style={{
@@ -314,16 +312,6 @@ export default function RemoteBrowserView({
             gap: nativeSpace[2],
           }}
         >
-          <SegmentedControl
-            size="sm"
-            ariaLabel={REMOTE_BROWSER_TEXT.modes}
-            value={state.mode}
-            options={REMOTE_BROWSER_MODES.map((mode) => ({ value: mode.value, label: mode.label }))}
-            onChange={(value) => {
-              if (live) store.setMode(value as RemoteBrowserMode)
-            }}
-            style={{ opacity: live ? 1 : 0.55 }}
-          />
           <View style={{ flex: 1 }} />
           {session ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: nativeSpace[2] }}>
@@ -411,7 +399,7 @@ export default function RemoteBrowserView({
           pointerEvents="none"
           style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
         >
-          {state.notes.map((note, index) => {
+          {(pointing ? [] : state.notes).map((note, index) => {
             const box = shownBox(note)
             if (!box) return null
             return (
@@ -440,10 +428,7 @@ export default function RemoteBrowserView({
                 : draft.target?.kind === 'element'
                   ? tag(
                       { ...draftBox, x: draftBox.x - 4, y: draftBox.y - 4 },
-                      `${shortSelector(draft.target.selector)} · ${REMOTE_BROWSER_TEXT.size(
-                        Math.round(draft.box.width),
-                        Math.round(draft.box.height),
-                      )}`,
+                      appNoteTargetLabel(draft.target),
                     )
                   : null}
             </>
@@ -460,6 +445,17 @@ export default function RemoteBrowserView({
             />
           ) : null}
         </View>
+        {pointing ? (
+          <AppPageNotes
+            marks={remoteBrowserMarks(state, pointing.notes, fit)}
+            numbers={pointing.options.numbers}
+            {...(pointing.linkedNoteId !== undefined
+              ? { linkedNoteId: pointing.linkedNoteId }
+              : {})}
+            {...(pointing.flashNoteId !== undefined ? { flashNoteId: pointing.flashNoteId } : {})}
+            {...(pointing.onLinkNote ? { onLinkNote: pointing.onLinkNote } : {})}
+          />
+        ) : null}
         {state.status === 'reconnecting'
           ? card(
               true,
@@ -483,10 +479,22 @@ export default function RemoteBrowserView({
       </View>
       <NoteForAgentSheet
         isOpen={!!draft}
-        title={draft ? noteTitle(draft, state.notes.length + 1) : ''}
+        title={
+          draft
+            ? noteTitle(
+                draft,
+                (pointing
+                  ? pointing.notes.filter((note) => note.author !== 'agent').length
+                  : state.notes.length) + 1,
+              )
+            : ''
+        }
         where={draft ? noteWhere(draft) : ''}
         onCancel={() => store.cancelDraft()}
-        onAdd={(note) => store.addDraft(note)}
+        onAdd={(note) => {
+          store.addDraft(note)
+          pointing?.onNoteAdded?.()
+        }}
       />
     </View>
   )

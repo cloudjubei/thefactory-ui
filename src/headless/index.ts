@@ -3225,9 +3225,89 @@ export {
 export { useProjectAppView, type UseProjectAppView } from './hooks/useProjectAppView'
 export { useLiveAppCapture } from './hooks/useLiveAppCapture'
 export type { ProjectAppViewHandle } from './utils/appCapture'
-export { useAppNotes } from './hooks/useAppNotes'
-export { parseAppElementPick } from './utils/appNotes'
-export type { AppNote, AppElementPick, AppNoteComposerProps } from './utils/appNotesTypes'
+export {
+  useAppPointing,
+  type UseAppPointingOptions,
+  type UseAppPointingResult,
+} from './hooks/useAppPointing'
+export {
+  useAppPageCapture,
+  type UseAppPageCaptureOptions,
+  type UseAppPageCaptureResult,
+} from './hooks/useAppPageCapture'
+export { framePicture, inwardCrop } from './utils/pageCapture'
+export {
+  useAppPagePlaces,
+  type UseAppPagePlacesOptions,
+  type UseAppPagePlacesResult,
+} from './hooks/useAppPagePlaces'
+export {
+  useLiveAgentAppNotes,
+  type UseLiveAgentAppNotesOptions,
+} from './hooks/useLiveAgentAppNotes'
+export { appNoteChangeFor, liveAgentAppNotes, withAppNoteChange } from './utils/appNoteChanges'
+export {
+  agentAppNotesOf,
+  appNoteLabel,
+  appNotePage,
+  appPageMarks,
+  appNoteRect,
+  appNoteRows,
+  appNotesSummary,
+  appNoteTargetOfArea,
+  appNoteTargetOfPick,
+  appNoteTargetText,
+  appNoteWhere,
+  appPageTitle,
+  appPointingChoices,
+  appPointingHint,
+  appPointingModes,
+  appPointingSource,
+  appViewTitle,
+  parseAppElementPick,
+  withAppNote,
+} from './utils/appNotes'
+export {
+  APP_NOTE_CHANGED_EVENT,
+  APP_NOTE_FLASH_MS,
+  APP_NOTE_MIN_MARK_PX,
+  APP_NOTE_TEXT,
+  APP_POINTING_DEFAULT_OPTIONS,
+  APP_POINTING_MODES,
+  APP_POINTING_OPTIONS,
+  APP_POINTING_TEXT,
+  PAGE_BESIDE_CHAT_MIN_WIDTH_PX,
+} from './utils/appNotesConstants'
+export type {
+  AppElementPick,
+  AppNote,
+  AppNoteAreaTarget,
+  AppNoteAuthor,
+  AppNoteChange,
+  AppNoteChangedEvent,
+  AppNoteComposerProps,
+  AppNoteDraft,
+  AppNoteElementTarget,
+  AppNoteBox,
+  AppNoteInput,
+  AppNotePage,
+  AppNotePageName,
+  AppNoteRow,
+  AppNoteSocket,
+  AppNoteSource,
+  AppNoteTarget,
+  AppPageFound,
+  AppPageCapture,
+  AppPageMark,
+  AppPagePointing,
+  AppPointing,
+  AppPointingCaptureHost,
+  AppPointingMode,
+  AppPointingOptions,
+  AppPointingChoices,
+  AppPointingProject,
+  LiveAgentAppNotes,
+} from './utils/appNotesTypes'
 export { useScreenshotAnnotation } from './hooks/useScreenshotAnnotation'
 export { ScreenshotAnnotationDraft } from './utils/screenshotAnnotationDraft'
 export {
@@ -6307,6 +6387,40 @@ export {
   setProcessInput,
   withProcessExpand,
 } from './utils/processEditorInputs'
+export {
+  launchProcessChoices,
+  launchProcessPickers,
+  processChecksModeChoices,
+  processChecksPicker,
+  processStepCheckIds,
+  processStepKindChoices,
+  processChoosingInputs,
+  processFromInputChoices,
+  processFromInputLine,
+  processLoopLimit,
+  processLoopRule,
+  processSpendCapField,
+  processSpendCapLine,
+  processStepChecksLabel,
+  processStepChecksMode,
+  processStepSource,
+  withProcessCheckToggled,
+  withProcessChecksMode,
+  withProcessSpendCap,
+  withProcessStepKind,
+  withProcessStepSource,
+} from './utils/processStepRules'
+export {
+  PROCESS_LARGE_REPEAT_ITERATIONS,
+  PROCESS_LOOP_MAX_ITERATIONS_LIMIT,
+} from 'thefactory-tools/constants'
+export type {
+  ProcessChecksPickerView,
+  ProcessChecksPickOption,
+  ProcessPickChoice,
+  ProcessSpendCapFieldView,
+  ProcessStepSource,
+} from './utils/processStepRulesTypes'
 export { readColleagueReviewCommits } from './api/colleagueReviewApi'
 export { reviewCommitsOfState, reviewCommitsView } from './utils/reviewCommits'
 export { REVIEW_COMMITS_TEXT } from './utils/reviewCommitsConstants'
@@ -6435,14 +6549,13 @@ export {
   frameSrc,
   isMarkable,
   keyInput,
-  normalizeAddress,
   noteLabel,
   noteTitle,
   noteWhere,
   pickRing,
-  shortAddress,
   shortSelector,
   shownSession,
+  stagedAppNote,
   toChatAppNote,
   toPagePoint,
   viewBoxOf,
@@ -6461,6 +6574,8 @@ export {
   REMOTE_BROWSER_TEXT,
 } from './utils/remoteBrowserConstants'
 export type * from './utils/remoteBrowserTypes'
+export { normalizeAddress, shortAddress } from './utils/webAddress'
+export { remoteBrowserMarks } from './utils/remoteBrowserMarks'
 export { RemoteBrowserStore } from './utils/remoteBrowserStore'
 export { REMOTE_BROWSER_ROUTES } from './api/remoteBrowserApi'
 export {
