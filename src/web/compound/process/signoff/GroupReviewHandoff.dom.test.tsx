@@ -1,0 +1,104 @@
+import type { ReactNode } from 'react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  GROUP_REVIEW_HANDOFF_TEXT as copy,
+  type GroupReviewHandoffView,
+} from '../../../../headless'
+import NativeHandoff from '../../../../native/compound/process/signoff/GroupReviewHandoff'
+import WebHandoff from './GroupReviewHandoff'
+
+vi.mock('react-native', () => ({
+  View: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  Text: ({ children }: { children: ReactNode }) => <span>{children}</span>,
+  Linking: { openURL: vi.fn() },
+}))
+vi.mock('../../../../native/hooks/useNativeTheme', async () => {
+  const { nativeLightTheme } = await import('../../../../tokens/native')
+  return { useNativeTheme: () => ({ theme: nativeLightTheme }) }
+})
+vi.mock('../../../../native/primitives/Alert', () => ({
+  default: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+}))
+vi.mock('../../../../native/primitives/Button', () => ({
+  Button: ({
+    children,
+    disabled,
+    onPress,
+  }: {
+    children: ReactNode
+    disabled?: boolean
+    onPress?: () => void
+  }) => (
+    <button disabled={disabled} onClick={onPress}>
+      {children}
+    </button>
+  ),
+}))
+vi.mock('../../../../native/primitives/Modal', () => ({
+  ConfirmDialog: ({
+    isOpen,
+    title,
+    confirmLabel,
+    onConfirm,
+  }: {
+    isOpen: boolean
+    title: string
+    confirmLabel: string
+    onConfirm: () => void
+  }) =>
+    isOpen ? (
+      <div role="dialog" aria-label={title}>
+        <button onClick={onConfirm}>{confirmLabel}</button>
+      </div>
+    ) : null,
+}))
+
+afterEach(cleanup)
+
+const manual: GroupReviewHandoffView = {
+  action: 'confirm-manual',
+  delivery: 'manual-only',
+  text: 'Please review the PRs',
+  destination: { label: '#engineering', url: 'https://app.slack.com/archives/C1' },
+  problems: [],
+}
+
+describe.each([
+  { platform: 'web', Handoff: WebHandoff },
+  { platform: 'native', Handoff: NativeHandoff },
+])('$platform manual Slack confirmation', ({ Handoff }) => {
+  it.each([
+    {
+      change: 'destination URL',
+      next: {
+        ...manual,
+        destination: { label: '#engineering', url: 'https://app.slack.com/archives/C1/p123' },
+      },
+    },
+    { change: 'message text', next: { ...manual, text: 'Please review the updated PRs' } },
+    { change: 'manual eligibility', next: { ...manual, action: undefined } },
+  ])('discards confirmation after a change to $change', async ({ next }) => {
+    const onDeliver = vi.fn(async () => true)
+    const props = { busy: false, acting: undefined, onDeliver, onCopy: undefined }
+    const dialog = () => screen.queryByRole('dialog', { name: copy.confirmTitle })
+    const open = () => fireEvent.click(screen.getByRole('button', { name: copy.confirm }))
+    const { rerender } = render(<Handoff {...props} view={manual} />)
+
+    open()
+    expect(dialog()).not.toBeNull()
+    rerender(<Handoff {...props} view={{ ...manual, destination: { ...manual.destination! } }} />)
+    expect(dialog()).not.toBeNull()
+    rerender(<Handoff {...props} view={next} />)
+    expect(dialog()).toBeNull()
+    rerender(<Handoff {...props} view={manual} />)
+    expect(dialog()).toBeNull()
+    expect(onDeliver).not.toHaveBeenCalled()
+
+    open()
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: copy.confirmLabel }))
+    })
+    expect(onDeliver).toHaveBeenCalledExactlyOnceWith('confirm-manual')
+  })
+})

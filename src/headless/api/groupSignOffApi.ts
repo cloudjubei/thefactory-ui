@@ -7,17 +7,13 @@ import type {
 import { client } from './generated/client.gen'
 import {
   bringInProcessGroupPushedCommits,
+  completeProcessGroupRun,
   deliverProcessGroupReviewHandoff,
   getProcessGroupSignOff,
   retryProcessGroupPullRequests,
   signOffProcessGroupRun,
 } from './generated/sdk.gen'
 import type { GetProcessGroupSignOffResponse } from './generated/types.gen'
-
-const JSON_HEADERS = { 'Content-Type': 'application/json' }
-
-const groupRunUrl = (groupRunId: string): string =>
-  `/api/v1/process-group-runs/${encodeURIComponent(groupRunId)}`
 
 function signOffData(data: GetProcessGroupSignOffResponse): GroupSignOffData {
   const legacy = data as typeof data & { walkthrough?: GroupSignOffData['walkthrough'] }
@@ -63,13 +59,8 @@ export async function completeGroupSignOff(
   groupRunId: string,
   body: { decidedVia: ProcessDecisionClient },
 ): Promise<ProcessGroupRun> {
-  const { data } = await client.post({
-    url: `${groupRunUrl(groupRunId)}/complete`,
-    body,
-    headers: JSON_HEADERS,
-    throwOnError: true,
-  })
-  return data as ProcessGroupRun
+  const { data } = await completeProcessGroupRun({ path: { groupRunId }, body, throwOnError: true })
+  return data
 }
 
 /** Try again what failed of an approved sign-off. */
