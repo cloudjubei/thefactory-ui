@@ -36,6 +36,7 @@ const EMPTY: GroupSignOffState = {
 export class GroupSignOffStore extends SignOffOutputsStore<GroupSignOffData, GroupSignOffState> {
   private readonly _groupRunId: string
   private readonly _client: () => ProcessDecisionClient
+  private _handoffRefusal?: string
 
   constructor(groupRunId: string, client: () => ProcessDecisionClient) {
     super({ kind: 'group', groupRunId }, EMPTY)
@@ -49,14 +50,21 @@ export class GroupSignOffStore extends SignOffOutputsStore<GroupSignOffData, Gro
 
   protected override _take(data: GroupSignOffData): void {
     super._take(data)
-    const delivery = data.reviewHandoff?.delivery
+    const handoff = data.reviewHandoff
+    const delivery = handoff?.delivery
+    const confirmedRefusal =
+      delivery === 'failed' &&
+      this._handoffRefusal !== undefined &&
+      handoff?.deliveryDetail === this._handoffRefusal
+    if (delivery === 'uncertain') this._handoffRefusal = undefined
     if (
       this._state.handoffUnconfirmed &&
-      (data.reviewHandoff?.review ||
+      (handoff?.review ||
         delivery === 'posted' ||
         delivery === 'manual-confirmed' ||
-        delivery === 'uncertain')
+        confirmedRefusal)
     ) {
+      this._handoffRefusal = undefined
       this._set({ handoffUnconfirmed: undefined })
     }
   }
@@ -120,19 +128,17 @@ export class GroupSignOffStore extends SignOffOutputsStore<GroupSignOffData, Gro
     } catch (err) {
       // A network error or even a 400 can follow a Slack post. Read the durable
       // result; cached readiness is never permission to send another message.
+      // The endpoint returns the same detail it records on a definite Slack
+      // refusal. Match it on any later read, but never reuse a detail we had
+      // before this attempt: the view has no attempt ID to distinguish it.
+      const detail =
+        action === 'send' && errorStatus(err) === 400 ? extractErrorMessage(err, '') : ''
+      this._handoffRefusal =
+        detail && detail !== data.reviewHandoff?.deliveryDetail ? detail : undefined
       this._version += 1
       this._set({ handoffUnconfirmed: true })
       await this.refresh()
-      const settled = this._state.data?.reviewHandoff
-      if (
-        action === 'send' &&
-        errorStatus(err) === 400 &&
-        !this._state.readError &&
-        settled?.delivery === 'failed'
-      ) {
-        this._set({ handoffUnconfirmed: undefined })
-      }
-      return Boolean(settled?.review)
+      return Boolean(this._state.data?.reviewHandoff?.review)
     } finally {
       this._set({ acting: undefined })
     }

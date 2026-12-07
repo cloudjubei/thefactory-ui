@@ -455,10 +455,16 @@ describe('the decision', () => {
 describe('review handoff delivery', () => {
   const handoffView = (delivery: NonNullable<GroupSignOffData['reviewHandoff']>['delivery']) =>
     view(undefined, {
-      reviewHandoff: { offered: true, text: 'Review the PRs', problems: [], delivery },
+      reviewHandoff: {
+        offered: true,
+        text: 'Review the PRs',
+        problems: [],
+        delivery,
+        ...(delivery === 'failed' ? { deliveryDetail: 'Slack rejected the request.' } : {}),
+      },
     })
-  const readyToSend = async () => {
-    api.readGroupSignOff.mockResolvedValueOnce(handoffView('ready'))
+  const readyToSend = async (initial = handoffView('ready')) => {
+    api.readGroupSignOff.mockResolvedValueOnce(initial)
     const s = store()
     await s.refresh()
     return s
@@ -483,6 +489,44 @@ describe('review handoff delivery', () => {
     expect(projected(s)).toMatchObject({ delivery: 'posted', tracking: true })
   })
 
+  it('restores Retry on reconnect when a later read confirms the same refusal', async () => {
+    const s = await readyToSend()
+    api.deliverGroupReviewHandoff.mockRejectedValueOnce(refused(400, 'Slack rejected the request.'))
+    api.readGroupSignOff.mockRejectedValueOnce(new Error('Offline'))
+    expect(await s.deliverHandoff('send')).toBe(false)
+    expect(projected(s)).toMatchObject({ delivery: 'uncertain' })
+    expect(projected(s)?.action).toBeUndefined()
+
+    api.readGroupSignOff.mockResolvedValueOnce(handoffView('ready'))
+    await s.refresh()
+    expect(projected(s)?.action).toBeUndefined()
+    expect(await s.deliverHandoff('send')).toBe(false)
+    expect(api.deliverGroupReviewHandoff).toHaveBeenCalledTimes(1)
+
+    api.readGroupSignOff.mockResolvedValueOnce(handoffView('failed'))
+    await s.refresh()
+    expect(projected(s)).toMatchObject({ delivery: 'failed', action: 'send' })
+  })
+
+  it.each([
+    { initial: 'ready', error: 'The handoff preview changed.' },
+    { initial: 'failed', error: 'Slack rejected the request.' },
+  ] as const)(
+    'does not reuse a previous or unrelated failure after a 400 from $initial',
+    async ({ initial, error }) => {
+      const s = await readyToSend(handoffView(initial))
+      api.deliverGroupReviewHandoff.mockRejectedValueOnce(refused(400, error))
+      api.readGroupSignOff.mockResolvedValueOnce(handoffView('failed'))
+      expect(await s.deliverHandoff('send')).toBe(false)
+      expect(projected(s)).toMatchObject({ delivery: 'uncertain' })
+      api.readGroupSignOff.mockResolvedValueOnce(handoffView('failed'))
+      await s.refresh()
+      expect(projected(s)?.action).toBeUndefined()
+      expect(await s.deliverHandoff('send')).toBe(false)
+      expect(api.deliverGroupReviewHandoff).toHaveBeenCalledTimes(1)
+    },
+  )
+
   it.each(['ready', 'failed', 'uncertain', 'unavailable'] as const)(
     'never blindly resends after a transport error and a %s read',
     async (delivery) => {
@@ -493,6 +537,9 @@ describe('review handoff delivery', () => {
       else api.readGroupSignOff.mockResolvedValueOnce(handoffView(delivery))
       expect(await s.deliverHandoff('send')).toBe(false)
       expect(projected(s)).toMatchObject({ delivery: 'uncertain' })
+      expect(projected(s)?.action).toBeUndefined()
+      api.readGroupSignOff.mockResolvedValueOnce(handoffView('failed'))
+      await s.refresh()
       expect(projected(s)?.action).toBeUndefined()
       expect(await s.deliverHandoff('send')).toBe(false)
       expect(api.deliverGroupReviewHandoff).toHaveBeenCalledTimes(1)
