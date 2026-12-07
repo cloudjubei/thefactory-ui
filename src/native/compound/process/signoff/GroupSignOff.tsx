@@ -32,6 +32,7 @@ import ParkAnswers from '../ParkAnswers'
 import ParkNoteComposer from '../ParkNoteComposer'
 import RunNeedsYouCard from '../RunNeedsYouCard'
 import type { StorySignoffExtraChip } from '../StorySignoffReview'
+import GroupRecordingPanel, { type GroupRecordingControls } from './GroupRecordingPanel'
 import SignOffOutputPanel from './SignOffOutputPanel'
 import TicketPostNote from './TicketPostNote'
 
@@ -61,9 +62,9 @@ export type GroupSignOffProps = {
   onOpenRun: (runId: string, projectId: string) => void
   /** A repo's proof, with the output chips set beside its own. */
   renderEvidence: (repo: GroupSignOffRepoRow, chips: readonly StorySignoffExtraChip[]) => ReactNode
-  /** What is still to record, once the pull requests are open. */
-  loom?: ReactNode
-  /** The demo for the recording, right above what is still to record. */
+  /** Save and upload on the ticket recording. `pickVideo` is the section's picker. */
+  recording?: GroupRecordingControls
+  /** The demo for the recording, right below it. */
   demo?: ReactNode
   layout?: GroupSignOffLayout
   outputLayout?: SignOffOutputLayout
@@ -251,11 +252,7 @@ function Decision({
   onDecide,
   onComplete,
   repoRows,
-  ticketUpdate,
-}: Pick<
-  GroupSignOffProps,
-  'screen' | 'acting' | 'actionError' | 'onDecide' | 'onComplete' | 'ticketUpdate'
-> & {
+}: Pick<GroupSignOffProps, 'screen' | 'acting' | 'actionError' | 'onDecide' | 'onComplete'> & {
   repoRows: ReactNode
 }) {
   const { theme } = useNativeTheme()
@@ -289,12 +286,6 @@ function Decision({
       ) : (
         <Alert variant="info">{screen.leftForYou.line}</Alert>
       )}
-      {screen.loomLeft > 0 ? (
-        <Text style={{ fontSize: 13, color: theme.text.secondary }}>
-          {GROUP_SIGN_OFF_TEXT.loomLeft(screen.loomLeft)}
-        </Text>
-      ) : null}
-      {ticketUpdate}
       {screen.unsaved.length > 0 ? (
         <Alert variant="info">{GROUP_SIGN_OFF_TEXT.unsaved(screen.unsaved.join(' and '))}</Alert>
       ) : null}
@@ -414,7 +405,7 @@ function Submitted({
   onDownload,
   onCopy,
   onOpenRun,
-  loom,
+  recording,
   demo,
   ticketUpdate,
   submittedLayout = GROUP_SIGN_OFF_SUBMITTED_DEFAULT_LAYOUT,
@@ -473,11 +464,14 @@ function Submitted({
         <ToneBadge tone={screen.badge.tone} label={screen.badge.label} />
         <Head screen={screen} />
       </View>
+      <GroupRecordingPanel
+        recording={screen.recording}
+        {...(recording ? { controls: recording } : {})}
+      />
+      {demo}
       {ticketUpdate}
       {postFirst ? post : pullRequests}
       {postFirst ? pullRequests : post}
-      {demo}
-      {loom ? <Card title={GROUP_SIGN_OFF_TEXT.record}>{loom}</Card> : null}
       <Card title={GROUP_SIGN_OFF_TEXT.attach}>
         <Attachments rows={screen.attachments} onDownload={onDownload} />
       </Card>
@@ -594,12 +588,6 @@ function Evidence({
   )
 }
 
-/**
- * Native peer of web's `GroupSignOff`: the decision, with which repos get a pull
- * request and why any are left out, and every repo's evidence behind the same
- * chips as a run's, the group's outputs beside them. Once approved it shows what
- * came of it and what is left to do by hand. Side by side is the folds on a phone.
- */
 /** Hold or Resume while a Complete is under way; Revive once cancelled. */
 function StandingActions({
   screen,
@@ -639,6 +627,11 @@ function StandingActions({
   return null
 }
 
+/**
+ * Native peer of web's `GroupSignOff`: the decision, then the ticket's recording,
+ * then the shared Slack draft, then every repo's evidence. Building and ended
+ * stay the short strip. Side by side is the folds on a phone.
+ */
 export default function GroupSignOff(props: GroupSignOffProps) {
   const { theme } = useNativeTheme()
   const {
@@ -710,13 +703,17 @@ export default function GroupSignOff(props: GroupSignOffProps) {
         actionError={actionError ?? null}
         onDecide={onDecide}
         {...(onComplete ? { onComplete } : {})}
-        {...(ticketUpdate ? { ticketUpdate } : {})}
         repoRows={
           layout === 'decision-first' ? (
             <RepoRows repos={screen.repos} onOpenRun={onOpenRun} />
           ) : null
         }
       />
+      <GroupRecordingPanel
+        recording={screen.recording}
+        {...(props.recording ? { controls: props.recording } : {})}
+      />
+      {ticketUpdate}
       {evidence}
     </View>
   )

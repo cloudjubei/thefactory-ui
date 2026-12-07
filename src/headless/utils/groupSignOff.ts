@@ -39,6 +39,7 @@ import type {
   SignOffTextSegment,
 } from './groupSignOffTypes'
 import { ticketChipView, ticketLink } from './groupTickets'
+import { groupSignOffRecording } from './groupRecording'
 import { processParkAnswersView } from './processParkAnswers'
 import type { ParkAnswersView } from './processParkAnswersTypes'
 import { fileNameSlug } from './reviewEvidenceView'
@@ -323,7 +324,7 @@ export function groupSignOffScreen(
     canRetry: data.canRetry,
     canBringInPushed: data.canBringInPushed === true,
     attachments: data.attachments.map((a) => attachmentRow(a, state, nameOf)),
-    loomLeft: data.walkthrough.filter((item) => !item.result).length,
+    recording: groupSignOffRecording(data, phase, nameOf),
     unsaved: [...new Set(unsaved)],
     leftForYou: leftForYouOf(data, nameOf),
   }

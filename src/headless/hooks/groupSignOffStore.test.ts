@@ -14,6 +14,8 @@ const api = vi.hoisted(() => ({
   holdGroupSignOffComplete: vi.fn(),
   resumeGroupSignOffComplete: vi.fn(),
   reviveGroupRun: vi.fn(),
+  saveGroupRecordingLink: vi.fn(),
+  uploadGroupRecordingFile: vi.fn(),
 }))
 
 vi.mock('../api/groupSignOffApi', () => api)
@@ -42,7 +44,7 @@ const view = (evidenceId: string | undefined, over: Partial<GroupSignOffData> = 
       },
     ],
     goingLive: { steps: [], words: '' },
-    walkthrough: [],
+    recording: { script: [], extras: [], videos: [] },
     attachments: [],
     ...over,
   }) as GroupSignOffData
@@ -662,5 +664,125 @@ describe('an attachment', () => {
   it('has nothing to fetch for a link', async () => {
     expect(await store().readAttachment({ ...attachment, downloadPath: undefined })).toBeUndefined()
     expect(api.readSignOffAttachment).not.toHaveBeenCalled()
+  })
+})
+
+describe('the ticket recording', () => {
+  const primary = 'https://www.loom.com/share/8c1d2f'
+  const saved = {
+    script: [],
+    extras: [] as { id: string; url: string; label?: string }[],
+    videos: [] as { id: string; name: string; evidenceId: string }[],
+    primary,
+  }
+  const uploadOptions = { apiBaseUrl: null, token: null, sendFileFromUri: undefined }
+
+  it('saves a link, refreshes, and does not post or decide', async () => {
+    const s = await opened()
+    const pending = deferred<typeof saved>()
+    api.saveGroupRecordingLink.mockReturnValueOnce(pending.promise)
+    const saving = s.saveRecordingLink(primary)
+    expect(s.getState().recordingBusy).toBe('link')
+    expect(s.getState().acting).toBeUndefined()
+    expect(s.getState().data?.recording.primary).toBeUndefined()
+    api.readGroupSignOff.mockResolvedValueOnce(view('a', { recording: saved }))
+    pending.resolve(saved)
+    expect(await saving).toBe(true)
+    expect(api.saveGroupRecordingLink).toHaveBeenCalledWith('g1', primary)
+    expect(api.decideGroupSignOff).not.toHaveBeenCalled()
+    expect(api.completeGroupSignOff).not.toHaveBeenCalled()
+    expect(api.retryGroupSignOff).not.toHaveBeenCalled()
+    expect(s.getState().acting).toBeUndefined()
+    expect(s.getState().data?.recording.primary).toBe(primary)
+  })
+
+  it('replaces only the loom block of an unsaved draft, and keeps a pasted link', async () => {
+    const s = await opened('c')
+    s.startEdit(KEY)
+    s.changeDraft(KEY, 'Intro\n{{loom}}\nSee also https://pasted.example/keep')
+    const withExtra = {
+      ...saved,
+      extras: [{ id: 'e', url: 'https://www.loom.com/share/extra', label: 'Mobile' }],
+      videos: [{ id: 'v', name: 'clip.mp4', evidenceId: 'vid' }],
+    }
+    api.saveGroupRecordingLink.mockResolvedValueOnce(withExtra)
+    api.readGroupSignOff.mockResolvedValueOnce(view('c2', { recording: withExtra }))
+    expect(await s.saveRecordingLink(primary)).toBe(true)
+    expect(s.getState().drafts[KEY]).toMatchObject({
+      text: 'Intro\n<!-- loom -->\nhttps://www.loom.com/share/8c1d2f\nMobile https://www.loom.com/share/extra\n<!-- /loom -->\nSee also https://pasted.example/keep',
+      baseEvidenceId: 'c',
+      notice: 'changed',
+    })
+    expect(s.getState().drafts[KEY]?.text).not.toContain('clip.mp4')
+    expect(api.decideGroupSignOff).not.toHaveBeenCalled()
+  })
+
+  it('keeps the draft and the decision when the save fails', async () => {
+    const s = await opened()
+    s.startEdit(KEY)
+    s.changeDraft(KEY, 'Leave {{loom}}')
+    api.saveGroupRecordingLink.mockRejectedValueOnce(refused(400, 'Not a Loom link.'))
+    expect(await s.saveRecordingLink(primary)).toBe(false)
+    expect(s.getState().recordingError).toBe('Not a Loom link.')
+    expect(s.getState().drafts[KEY]?.text).toBe('Leave {{loom}}')
+    expect(s.getState().acting).toBeUndefined()
+    expect(s.getState().data?.recording.primary).toBeUndefined()
+    expect(api.readGroupSignOff).toHaveBeenCalledTimes(1)
+    expect(api.decideGroupSignOff).not.toHaveBeenCalled()
+  })
+
+  it('does not send a link that is not http', async () => {
+    const s = await opened()
+    expect(await s.saveRecordingLink('ftp://a.b/c')).toBe(false)
+    expect(api.saveGroupRecordingLink).not.toHaveBeenCalled()
+    expect(s.getState().recordingError).toBe('A link must start with http:// or https://.')
+    expect(await s.saveRecordingLink('  ')).toBe(false)
+    expect(api.saveGroupRecordingLink).not.toHaveBeenCalled()
+  })
+
+  it('uploads a report video without rewriting the draft or deciding', async () => {
+    const s = await opened()
+    s.startEdit(KEY)
+    s.changeDraft(KEY, 'Keep {{loom}} please')
+    const uploaded = {
+      script: [],
+      extras: [],
+      videos: [{ id: 'v', name: 'clip.mp4', evidenceId: 'vid' }],
+    }
+    api.uploadGroupRecordingFile.mockResolvedValueOnce(uploaded)
+    api.readGroupSignOff.mockResolvedValueOnce(view('a', { recording: uploaded }))
+    expect(
+      await s.uploadRecording({ name: 'clip.mp4', size: 3, blob: new Blob(['x']) }, uploadOptions),
+    ).toBe(true)
+    expect(s.getState().drafts[KEY]?.text).toBe('Keep {{loom}} please')
+    expect(s.getState().data?.recording.videos).toEqual(uploaded.videos)
+    expect(api.saveGroupRecordingLink).not.toHaveBeenCalled()
+    expect(api.decideGroupSignOff).not.toHaveBeenCalled()
+    expect(api.completeGroupSignOff).not.toHaveBeenCalled()
+  })
+
+  it('does not touch the Slack draft after sign-off', async () => {
+    const s = await opened()
+    api.readGroupSignOff.mockResolvedValueOnce(
+      view('c', { canDecide: false, canEditOutputs: true }),
+    )
+    await s.refresh()
+    s.startEdit(KEY)
+    s.changeDraft(KEY, 'Leave {{loom}}')
+    api.saveGroupRecordingLink.mockResolvedValueOnce(saved)
+    api.readGroupSignOff.mockResolvedValueOnce(
+      view('c', { canDecide: false, canEditOutputs: true, recording: saved }),
+    )
+    expect(await s.saveRecordingLink(primary)).toBe(true)
+    expect(s.getState().drafts[KEY]?.text).toBe('Leave {{loom}}')
+    expect(api.decideGroupSignOff).not.toHaveBeenCalled()
+  })
+
+  it('does not invent a recording when the sign-off cannot be read', async () => {
+    api.readGroupSignOff.mockRejectedValueOnce(refused(500, 'Disk full.'))
+    const s = store()
+    await s.refresh()
+    expect(s.getState().data).toBeUndefined()
+    expect(s.getState().readError).toBe('Disk full.')
   })
 })

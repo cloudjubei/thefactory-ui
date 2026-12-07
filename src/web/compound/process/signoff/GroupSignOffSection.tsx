@@ -13,7 +13,6 @@ import {
   type LaunchModelChipSlot,
   type ProcessRunChatOpened,
   type RunModelChipSlot,
-  useRunWalkthrough,
   type GroupSignOffAttachmentRow,
   type GroupSignOffRepoRow,
   type ProcessGroupRun,
@@ -27,7 +26,6 @@ import SignOffFileAdd from './SignOffFileAdd'
 import GroupSignOff from './GroupSignOff'
 import GroupSignOffDemo from './GroupSignOffDemo'
 import TestWithMeCard from './TestWithMeCard'
-import LoomWalkthroughPanel from './LoomWalkthroughPanel'
 
 export type GroupSignOffSectionProps = {
   /** The host's model chip, for the agent "Test with me" starts its helper on. */
@@ -52,12 +50,6 @@ function saveBytes(bytes: ArrayBuffer, row: GroupSignOffAttachmentRow): void {
   link.click()
   link.remove()
   setTimeout(() => URL.revokeObjectURL(url), REVOKE_AFTER_MS)
-}
-
-function RepoLoom({ runId }: { runId: string }) {
-  const { view, attachLink, attachFile } = useRunWalkthrough(runId)
-  if (!view || view.left === 0) return null
-  return <LoomWalkthroughPanel view={view} attachLink={attachLink} attachFile={attachFile} />
 }
 
 /** The group's one sign-off, live, in its group run's page. */
@@ -178,13 +170,13 @@ export default function GroupSignOffSection({
             />
           </div>
         }
-        {...(screen.loomLeft > 0
-          ? {
-              loom: screen.repos.flatMap((repo) =>
-                repo.runId ? [<RepoLoom key={repo.legId} runId={repo.runId} />] : [],
-              ),
-            }
-          : {})}
+        recording={{
+          saving: signOff.recordingBusy === 'link',
+          uploading: signOff.recordingBusy === 'file',
+          error: signOff.recordingError,
+          onSaveLink: signOff.saveRecordingLink,
+          onUpload: signOff.uploadRecording,
+        }}
       />
       {testRepo?.runId ? (
         <TestWithMeCard

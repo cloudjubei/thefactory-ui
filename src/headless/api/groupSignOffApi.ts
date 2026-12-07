@@ -1,6 +1,11 @@
 import type { ProcessDecisionClient, ProcessGroupRun } from 'thefactory-tools/types'
+import { GROUP_SIGN_OFF_TEXT } from '../utils/groupSignOffConstants'
 import type { GroupSignOffData, GroupSignOffDecisionBody } from '../utils/groupSignOffTypes'
+import type { ChatAttachmentFile } from './chatAttachmentUploadTypes'
 import { client } from './generated/client.gen'
+import { setProcessGroupRecordingLink, uploadProcessGroupRecordingFile } from './generated/sdk.gen'
+import type { TicketRecording } from './generated/types.gen'
+import { sendRawFile, type RawFileUploadOptions } from './rawFileUpload'
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' }
 
@@ -100,6 +105,50 @@ export async function bringInGroupSignOffPushed(groupRunId: string): Promise<Gro
     throwOnError: true,
   })
   return data as GroupSignOffData
+}
+
+/** Save the ticket's primary Loom link. The answer is the recording; nothing is posted or decided. */
+export async function saveGroupRecordingLink(
+  groupRunId: string,
+  url: string,
+): Promise<TicketRecording> {
+  const { data } = await setProcessGroupRecordingLink({
+    path: { groupRunId },
+    body: { url },
+    throwOnError: true,
+  })
+  return data
+}
+
+/**
+ * File a video on the ticket's report. A web file uses the generated route.
+ * A native pick is a uri, which that route's Blob body cannot carry, so it
+ * goes through the same raw upload the walkthrough already uses. Neither
+ * fills {{loom}} nor adds a Slack attachment.
+ */
+export async function uploadGroupRecordingFile(
+  groupRunId: string,
+  file: ChatAttachmentFile,
+  options: RawFileUploadOptions,
+): Promise<TicketRecording> {
+  if ('blob' in file) {
+    const { data } = await uploadProcessGroupRecordingFile({
+      path: { groupRunId },
+      query: { name: file.name },
+      body: file.blob,
+      throwOnError: true,
+    })
+    return data
+  }
+  return sendRawFile(
+    `/api/v1/process-group-runs/${encodeURIComponent(groupRunId)}/recording/file?name=${encodeURIComponent(file.name)}`,
+    file,
+    options,
+    {
+      failed: GROUP_SIGN_OFF_TEXT.recordingUploadFailed,
+      noUriSender: GROUP_SIGN_OFF_TEXT.recordingUploadNoSender,
+    },
+  )
 }
 
 /** An attachment's bytes, through the bearer-authenticated client: a plain link would be refused. */

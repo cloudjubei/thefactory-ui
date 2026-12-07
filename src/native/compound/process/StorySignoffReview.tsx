@@ -662,7 +662,9 @@ function StorySignoffPanel({
     ...(workBranch ? { changes: { files: runChanges.changes?.diff.files.length } } : {}),
     codeReviews: overall ? overallSection.codeReviews.length : 0,
     ...(overallSection.leadTab ? { lead: overallSection.leadTab } : {}),
-    ...(loom.view ? { loom: { total: loom.view.rows.length, left: loom.view.left } } : {}),
+    ...(loom.view && !evidenceCardOnly
+      ? { loom: { total: loom.view.rows.length, left: loom.view.left } }
+      : {}),
     ...(runThrough ? { runThrough: runThrough.state } : {}),
     ...(tryIt ? { tryIt: tryIt.state } : {}),
   })
@@ -916,7 +918,7 @@ function StorySignoffPanel({
               onOpenGit={undefined}
             />
           </View>
-        ) : current?.target.tab === 'loom' && loom.view ? (
+        ) : current?.target.tab === 'loom' && loom.view && !evidenceCardOnly ? (
           <LoomWalkthroughPanel
             view={loom.view}
             attachLink={loom.attachLink}

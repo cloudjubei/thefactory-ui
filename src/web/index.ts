@@ -1291,6 +1291,7 @@ export {
   default as GroupSignOff,
   type GroupSignOffProps,
 } from './compound/process/signoff/GroupSignOff'
+export type { GroupRecordingControls } from './compound/process/signoff/GroupRecordingPanel'
 export {
   default as GroupSignOffDemo,
   GroupSignOffDemoCard,
