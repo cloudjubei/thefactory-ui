@@ -1,9 +1,11 @@
 import { useState } from 'react'
 
 import {
+  PROCESS_GROUP_LEG_SETTINGS_COPY,
   PROCESS_GROUP_MODE_LABELS,
   processGroupParkView,
   processGroupResumeInput,
+  type ProcessGroupLeg,
   type ProcessGroupResumeChoice,
   type ProcessGroupResumeInput,
   type ProcessGroupRun,
@@ -18,21 +20,30 @@ export type ProcessGroupParkReviewProps = {
   group: ProcessGroupRun
   /** Send the answer; resolves whether it was taken. */
   onResume: (input: ProcessGroupResumeInput) => Promise<boolean>
+  /** Open the settings of the leg that could not start, to change its base before running it again. */
+  onLegSettings?: (leg: ProcessGroupLeg) => void
 }
 
 /**
  * What only the group run can answer, in place: a project that stopped (run it
  * again or skip it), a merged project that does not build, or a merge that
  * failed. Each project's sign-off is answered on its own run, not here. Only
- * the answers the park offers are shown.
+ * the answers the park offers are shown. While the manager holds the stop on
+ * its cause it leads with what the manager waits on, in the running tone; the
+ * answers stay for the person.
  */
-export default function ProcessGroupParkReview({ group, onResume }: ProcessGroupParkReviewProps) {
+export default function ProcessGroupParkReview({
+  group,
+  onResume,
+  onLegSettings,
+}: ProcessGroupParkReviewProps) {
   const view = processGroupParkView(group)
   const [modes, setModes] = useState<Record<string, ProcessIntegrationMode>>({})
   const [note, setNote] = useState('')
   const canonicalize = useCanonicalizeReferences()
   const [busy, setBusy] = useState(false)
   if (!view) return null
+  const tone = view.heldBy ? 'running' : 'on_hold'
 
   const modeOf = (legId: string, fallback: ProcessIntegrationMode) => modes[legId] ?? fallback
   const chosenModes = Object.fromEntries(
@@ -52,10 +63,16 @@ export default function ProcessGroupParkReview({ group, onResume }: ProcessGroup
     <div
       className="flex flex-col gap-3 rounded-lg border p-3"
       style={{
-        borderColor: 'var(--status-on_hold-soft-border)',
-        background: 'var(--status-on_hold-soft-bg)',
+        borderColor: `var(--status-${tone}-soft-border)`,
+        background: `var(--status-${tone}-soft-bg)`,
       }}
     >
+      {view.heldBy ? (
+        <div className="flex flex-col gap-0.5">
+          <p className="text-[12.5px] font-semibold text-(--text-primary)">{view.heldBy.status}</p>
+          <p className="text-[12px] text-(--text-secondary)">{view.heldBy.why}</p>
+        </div>
+      ) : null}
       <p className="text-[12.5px] font-medium text-(--text-primary)">{view.message}</p>
 
       {view.toMerge.map(({ leg, mode }) => (
@@ -97,6 +114,16 @@ export default function ProcessGroupParkReview({ group, onResume }: ProcessGroup
             {c.label}
           </Button>
         ))}
+        {view.settingsLeg && onLegSettings ? (
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={busy}
+            onClick={() => onLegSettings(view.settingsLeg!)}
+          >
+            {PROCESS_GROUP_LEG_SETTINGS_COPY.parkAction}
+          </Button>
+        ) : null}
       </div>
     </div>
   )

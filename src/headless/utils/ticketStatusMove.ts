@@ -41,20 +41,32 @@ function statusOf(raw: unknown): TicketStatusLozengeView | undefined {
   return ticketStatusLozenge(text(status), text(statusCategory))
 }
 
+/**
+ * What an agent's `transition` names a move by, fit to show: a status or a
+ * transition by name. A transition id names nothing a person reads, so it is
+ * `undefined`, as is no transition. Pure.
+ */
+export function ticketMoveTargetName(transition: string | undefined): string | undefined {
+  const named = text(transition)
+  return named && !/^\d+$/.test(named) ? named : undefined
+}
+
 function targetOf(transition: string | undefined): TicketStatusLozengeView | undefined {
-  if (!transition) return undefined
-  const label = /^\d+$/.test(transition)
-    ? TICKET_STATUS_MOVE_TEXT.transitionId(transition)
-    : transition
-  return { label, tone: 'unknown' }
+  if (!text(transition)) return undefined
+  return {
+    label: ticketMoveTargetName(transition) ?? TICKET_STATUS_MOVE_TEXT.newStatus,
+    tone: 'unknown',
+  }
 }
 
 /**
  * A `transitionJiraIssue` call as its row and its ask show it. A finished move
  * reads Jira's answer: the ticket and the statuses it moved between. An older
  * row with no such answer keeps its key and the target the agent asked for. An
- * ask shows the target, and where the ticket stands now once its preview is
- * read. A failed, refused or cancelled move shows why and no statuses. Pure.
+ * ask shows the status its move leads to as the host read it beside the ask,
+ * else the target as the agent named it, and where the ticket stands now once
+ * its preview is read. A transition id is never shown: until the read says
+ * where it goes, the target is named neutrally. A failed, refused or cancelled move shows why and no statuses. Pure.
  */
 export function ticketStatusMoveView(input: TicketStatusMoveInput): TicketStatusMoveView {
   const args = record(input.args)
@@ -75,7 +87,8 @@ export function ticketStatusMoveView(input: TicketStatusMoveInput): TicketStatus
   const from = moved
     ? statusOf(answer.from)
     : ticketStatusLozenge(input.preview?.status, input.preview?.statusCategory)
-  const to = (moved ? statusOf(answer.to) : undefined) ?? targetOf(text(args.transition))
+  const asked = ticketStatusLozenge(input.askedTo?.status, input.askedTo?.statusCategory)
+  const to = (moved ? statusOf(answer.to) : asked) ?? targetOf(text(args.transition))
   const comment = text(args.comment)
   const error = open
     ? undefined

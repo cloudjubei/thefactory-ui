@@ -15,10 +15,12 @@ const api = vi.hoisted(() => ({
 }))
 
 vi.mock('../api/groupSignOffApi', () => api)
+vi.mock('../api/signOffOutputApi', () => api)
 
 import { GroupSignOffStore } from './groupSignOffStore'
 
 const KEY = signOffSectionKey('PR Text', 'be')
+const GROUP = { kind: 'group', groupRunId: 'g1' }
 
 const view = (evidenceId: string | undefined, over: Partial<GroupSignOffData> = {}) =>
   ({
@@ -193,7 +195,7 @@ describe('an edit', () => {
     api.saveSignOffOutput.mockResolvedValueOnce(doc('b', 'mine'))
     api.readGroupSignOff.mockResolvedValueOnce(view('b'))
     expect(await s.saveDraft(KEY)).toBe(true)
-    expect(api.saveSignOffOutput).toHaveBeenCalledWith('g1', 'a', 'mine')
+    expect(api.saveSignOffOutput).toHaveBeenCalledWith(GROUP, 'a', 'mine')
     expect(s.getState().drafts).toEqual({})
     expect(s.getState().documents.b?.text).toBe('mine')
     expect(s.getState().data?.outputs[0]?.sections[0]?.evidenceId).toBe('b')
@@ -304,7 +306,7 @@ describe('an edit', () => {
     api.saveSignOffOutput.mockResolvedValueOnce(doc('c', 'mine'))
     api.readGroupSignOff.mockResolvedValueOnce(view('c'))
     expect(await s.keepEdit(KEY)).toBe(true)
-    expect(api.saveSignOffOutput).toHaveBeenCalledWith('g1', 'b', 'mine')
+    expect(api.saveSignOffOutput).toHaveBeenCalledWith(GROUP, 'b', 'mine')
     expect(s.getState().drafts).toEqual({})
   })
 

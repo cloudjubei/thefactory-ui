@@ -16,12 +16,15 @@ import {
   launchFakeDataChoice,
   launchFakeDataMetadata,
   launchFakeDataOffered,
+  launchProcessPickers,
   launchWorstCaseLine,
   processGrantTurnLimitView,
   processLaunchVariants,
   processRunAskView,
   processTurnLimitOfView,
   startProcessRunGrantSummary,
+  useLaunchableProcesses,
+  useStorylessProcesses,
   useProcessRunLaunch,
   useProjectNotes,
   type FakeDataInProduct,
@@ -94,6 +97,10 @@ export default function ProcessRunLaunchPanel({
     ...(groupStoryPick ? { groupStoryId: groupStoryPick } : {}),
   })
   const { form, refusal, repos, draft, setDraft, inputValues, problem } = launch
+  const launchable = useLaunchableProcesses(scope)
+  const storyless = useStorylessProcesses(scope)
+  const launched = launchable.find((process) => process.id === summary.processId)
+  const processChoices = launchProcessPickers(launched, storyless, inputValues)
   const { notes } = useProjectNotes(scope?.kind === 'project' ? scope.projectId : undefined)
   const { pick: agentPick, slot: chipSlot } = useLaunchAgentPick()
   const [busy, setBusy] = useState(false)
@@ -112,6 +119,9 @@ export default function ProcessRunLaunchPanel({
   const capFields = launchCapFields({
     asked: launchCapsOfArgs(runProposalArgs(grant)),
     ...(form?.defaultCaps ? { defaults: form.defaultCaps } : {}),
+    ...(launched?.defaultSpendUsdCap !== undefined
+      ? { processSpendUsdCap: launched.defaultSpendUsdCap }
+      : {}),
     typed: capsTyped,
   })
   const capsMeta = launchCapsMetadata(capFields)
@@ -182,6 +192,7 @@ export default function ProcessRunLaunchPanel({
             marked={touched || hasAsked}
             notes={notes}
             busy={busy}
+            processChoices={processChoices}
             onChange={(next) => {
               setTouched(true)
               setDraft(next)

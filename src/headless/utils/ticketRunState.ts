@@ -115,9 +115,9 @@ function saidOfRun(run: ProcessRun, now: number): Said {
   return { state: line, tone, asks: false, live: section === 'running' || section === 'merging' }
 }
 
-function saidOfGroupRun(group: ProcessGroupRun): Said {
-  const { tone } = processGroupBadge(group)
-  switch (processGroupLiveState(group)) {
+function saidOfGroupRun(group: ProcessGroupRun, now: number): Said {
+  const { label, tone } = processGroupBadge(group, now)
+  switch (processGroupLiveState(group, now)) {
     case 'sign-off':
       return {
         state: TICKET_RUN_TEXT.waitingForYouAt(PROCESS_RUN_WORDS.signOff),
@@ -130,7 +130,12 @@ function saidOfGroupRun(group: ProcessGroupRun): Said {
     case 'waiting':
       return { state: PROCESS_RUN_WORDS.waiting, tone, asks: false, live: false }
     case 'running':
-      return { state: PROCESS_RUN_WORDS.running, tone, asks: false, live: true }
+      return {
+        state: group.status === 'parked' ? label : PROCESS_RUN_WORDS.running,
+        tone,
+        asks: false,
+        live: true,
+      }
     default:
       return { state: PROCESS_RUN_WORDS.failed, tone, asks: false, live: false }
   }
@@ -197,6 +202,7 @@ function groupCandidate(
   groupStoryId: string,
   groups: readonly ProcessGroupRun[] | undefined,
   done: boolean,
+  now: number,
 ): Candidate[] {
   const group = shownOf(groups, isProcessRunActive, done)
   if (!group) return []
@@ -204,7 +210,7 @@ function groupCandidate(
   const open: TicketRunOpen = { kind: 'group-run', groupRunId: group.id, groupStoryId }
   return [
     {
-      state: stateOf('group', saidOfGroupRun(group), card.body?.text ?? card.sub, open),
+      state: stateOf('group', saidOfGroupRun(group, now), card.body?.text ?? card.sub, open),
       at: group.updatedAt,
     },
   ]
@@ -237,7 +243,7 @@ export function ticketRunState(
     ...(story?.parts ?? []).flatMap((part) =>
       runCandidate('story', index.stories.get(storyKey(part.projectId, part.storyId)), done, now),
     ),
-    ...(story ? groupCandidate(story.id, index.groupRuns.get(story.id), done) : []),
+    ...(story ? groupCandidate(story.id, index.groupRuns.get(story.id), done, now) : []),
   ]
   return candidates.sort((a, b) => rank(a) - rank(b) || b.at - a.at)[0]?.state
 }

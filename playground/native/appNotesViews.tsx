@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import { OnFixtures } from '../scenes/onFixtures'
 import { APP_NOTE_SEND_ROUTES, useSentAppNote } from '../scenes/appNoteSend'
@@ -6,6 +6,7 @@ import ProjectAppView from '../../src/native/compound/ProjectAppView'
 import { WebViewFixture } from './stubs/webview'
 import ChatInput from '../../src/native/compound/chat/ChatInput'
 import type { AppNote } from '../../src/headless/utils/appNotesTypes'
+import { useAppPointing } from '../../src/headless/hooks/useAppPointing'
 import type { NativeView } from './views'
 
 function Demo() {
@@ -40,13 +41,14 @@ function Demo() {
   const [sent, setSent] = useState('')
   return (
     <View style={{ padding: 16, gap: 12 }}>
-      {picking ? <Text>Host opens this chat’s ProjectAppView in pick mode.</Text> : null}
+      {picking ? <Text>Host opens this chat’s app beside it, pointing.</Text> : null}
       <ChatInput
         value={text}
         onChange={setText}
         appNotes={notes}
         onChangeAppNotes={setNotes}
-        onShowApp={() => setPicking(true)}
+        onPointAtApp={() => setPicking(true)}
+        appName="Sample app"
         onSend={(_, __, meta) => setSent(JSON.stringify(meta?.appNotes ?? []))}
         clearOnSend
       />
@@ -97,35 +99,24 @@ const pickSurface = (active: boolean, post: (message: unknown) => void) => (
 )
 
 function PickerDemo() {
-  const nextPickId = useRef(0)
   const [appNotes, setAppNotes] = useState<AppNote[]>([])
-  const [picking, setPicking] = useState(true)
   const [text, setText] = useState('')
   const [sent, setSent] = useState('')
+  const { bar, page, showNote, linkedNoteId, onLinkNote } = useAppPointing({
+    projectId: 'sample',
+    context: { type: 'PROJECT', projectId: 'sample' },
+    source: { kind: 'app', url: '/plan', title: 'Workspace plan' },
+    name: 'Sample app',
+    notes: appNotes,
+    onChangeNotes: setAppNotes,
+    onClose: () => {},
+  })
   return (
     <View style={{ padding: 16, gap: 12, width: 680, maxWidth: '100%' }}>
       <Text>Native picker · dry simulated WebView bridge (not a device)</Text>
       <WebViewFixture.Provider value={pickSurface}>
         <View style={{ height: 300 }}>
-          <ProjectAppView
-            url="https://fixture.invalid/workspace-plan"
-            pickMode={picking}
-            onExitPickMode={() => setPicking(false)}
-            onElementPick={(pick) => {
-              const id = `pick-${++nextPickId.current}`
-              setAppNotes((current) => [
-                ...current,
-                {
-                  id,
-                  projectId: 'sample',
-                  comment: '',
-                  targets: [
-                    { kind: 'element', selector: pick.selector, outerHtml: pick.outerHtml },
-                  ],
-                },
-              ])
-            }}
-          />
+          <ProjectAppView url="https://fixture.invalid/workspace-plan" pointing={page} />
         </View>
       </WebViewFixture.Provider>
       <ChatInput
@@ -133,7 +124,10 @@ function PickerDemo() {
         onChange={setText}
         appNotes={appNotes}
         onChangeAppNotes={setAppNotes}
-        onShowApp={() => setPicking(true)}
+        pointing={bar}
+        onShowNote={showNote}
+        linkedNoteId={linkedNoteId}
+        onLinkNote={onLinkNote}
         onSend={(_, __, meta) => setSent(JSON.stringify(meta?.appNotes ?? []))}
         clearOnSend
       />
@@ -169,7 +163,7 @@ export const APP_NOTE_VIEWS: NativeView[] = [
   },
   {
     id: 'app-picker',
-    title: 'ProjectAppView: native picker to selection card',
+    title: 'ProjectAppView: native picker, note first, then a row',
     render: () => <PickerDemo />,
   },
 ]

@@ -295,7 +295,7 @@ export function screenshotNote(input: {
 }
 
 export function screenshotAreaLabel(rect: { width: number; height: number }): string {
-  return APP_NOTE_TEXT.area(Math.round(rect.width), Math.round(rect.height))
+  return APP_NOTE_TEXT.areaSize(Math.round(rect.width), Math.round(rect.height))
 }
 
 function noteRect(input: {

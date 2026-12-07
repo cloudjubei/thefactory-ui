@@ -335,6 +335,7 @@ export function CliConfigsProvider({ children }: CliConfigsProviderProps) {
   )
 
   useEffect(() => {
+    if (!token) return
     let cancelled = false
     void listCliCapabilityScorecards({ throwOnError: false }).then(({ data }) => {
       if (!cancelled && Array.isArray(data)) setCapabilityScorecards(data)
@@ -342,7 +343,7 @@ export function CliConfigsProvider({ children }: CliConfigsProviderProps) {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [token])
 
   const probeCapability = useCallback(
     async (cli: CliTool, credentialId: string, modelId?: string) => {
@@ -398,7 +399,10 @@ export function CliConfigsProvider({ children }: CliConfigsProviderProps) {
     setCliImageDocker(data.docker)
   }, [])
 
+  // Signed out there is no backend to answer: a page drawn without one (the showcase) would get its
+  // own HTML back as the image list.
   useEffect(() => {
+    if (!token) return
     let cancelled = false
     void (async () => {
       let data: Awaited<ReturnType<typeof refreshCliImages>>
@@ -420,7 +424,7 @@ export function CliConfigsProvider({ children }: CliConfigsProviderProps) {
     return () => {
       cancelled = true
     }
-  }, [refreshCliImages, checkCliImages])
+  }, [token, refreshCliImages, checkCliImages])
 
   // While any image is building, poll — a silent build (e.g. codex's npm install emits nothing early)
   // produces no `cli:image-update` chunks, so without this the chip never leaves its pre-build state.

@@ -171,6 +171,7 @@ export {
   resolveResumeMode,
 } from './utils/crossProjectSettings'
 export {
+  CROSS_PROJECT_ACCEPTANCE_OPTIONS,
   CROSS_PROJECT_RESUME_COPY,
   CROSS_PROJECT_RESUME_OPTIONS,
   CROSS_PROJECT_USE_DEFAULT,
@@ -522,7 +523,9 @@ export {
   projectGeneratorLines,
   projectGeneratorsError,
   projectGeneratorsOf,
+  projectGeneratorsUseEnvFilesOf,
   withProjectGenerators,
+  withProjectGeneratorsUseEnvFiles,
 } from './utils/projectGenerators'
 export * from './utils/projectGeneratorsConstants'
 export {
@@ -535,12 +538,13 @@ export type * from './utils/projectGeneratorsTypes'
 export { projectMetadataCarried } from './utils/projectFormMetadata'
 export * from './utils/projectFormMetadataConstants'
 export {
+  readServeBuildLimitInherited,
   readServeBuildTimeoutMs,
   serveBuildLimitField,
   serveBuildLimitMinutesText,
   serveBuildTimeoutMsToSave,
 } from './utils/serveBuildLimit'
-export type { ServeBuildLimitField } from './utils/serveBuildLimit'
+export type { ServeBuildLimitField, ServeBuildLimitInherited } from './utils/serveBuildLimit'
 export * from './utils/serveBuildLimitConstants'
 export {
   useProjectServeSettings,
@@ -1026,6 +1030,13 @@ export {
   withProcessChecks,
 } from './utils/processChecksView'
 export {
+  processQueueWaitLine,
+  processQueueWaitPlace,
+  processQueueWaitView,
+} from './utils/processQueueWait'
+export * from './utils/processQueueWaitConstants'
+export type { ProcessQueueWaitView } from './utils/processQueueWaitTypes'
+export {
   DEVELOPER_CHECK_ROLES,
   DEVELOPER_RAN_NO_CHECKS,
   DEVELOPER_VERIFIED_LABEL,
@@ -1506,6 +1517,16 @@ export {
   SIGNOFF_SPEC_DESCRIPTION_TOGGLE,
 } from './utils/signoffSpecConstants'
 export type { SignoffSpecCriteriaGroup } from './utils/signoffSpecTypes'
+export { acceptanceOutsideByCriterion, acceptanceOutsideRows } from './utils/acceptanceOutsideView'
+export { useAcceptanceOutsideRows } from './hooks/useAcceptanceOutsideRows'
+export {
+  ACCEPTANCE_OUTSIDE_BELONGS_TO,
+  ACCEPTANCE_OUTSIDE_HINT,
+} from './utils/acceptanceOutsideViewConstants'
+export type {
+  AcceptanceOutsideByCriterion,
+  AcceptanceOutsideRow,
+} from './utils/acceptanceOutsideViewTypes'
 export { signoffDecisionItems } from './utils/signoffDecision'
 export {
   SIGNOFF_DECISION_PAIR_LABEL,
@@ -2965,6 +2986,7 @@ export {
   signOffOutputOfDraft,
   signOffOutputSettingViews,
   signOffOutputsIntro,
+  signOffOutputTestDetailOf,
   signOffTemplateChoices,
 } from './utils/signOffOutputSettings'
 export {
@@ -2974,6 +2996,9 @@ export {
   SIGN_OFF_OUTPUTS_DEFAULT_LAYOUT,
   SIGN_OFF_OUTPUTS_LAYOUT_LABELS,
   SIGN_OFF_OUTPUTS_LAYOUTS,
+  SIGN_OFF_OUTPUT_TEST_DETAIL_LABELS,
+  SIGN_OFF_OUTPUT_TEST_DETAIL_SUMMARY,
+  SIGN_OFF_OUTPUT_TEST_DETAILS,
 } from './utils/signOffOutputSettingsConstants'
 export type {
   SignOffOutputFormDraft,
@@ -3031,6 +3056,17 @@ export {
   withGroupPlanAnswer,
 } from './utils/groupPlanGate'
 export * from './utils/groupPlanGateConstants'
+export {
+  planGateChangesNothing,
+  planGateClamp,
+  planGateFeatureViews,
+  planGateFieldView,
+  planGateOneLine,
+  planGateSameWords,
+  planGateTextNote,
+} from './utils/planGateChanges'
+export * from './utils/planGateChangesConstants'
+export type * from './utils/planGateChangesTypes'
 export type * from './utils/groupPlanGateTypes'
 export { readStoryPlan, saveStoryPlanAnswer } from './api/storyPlanApi'
 export {
@@ -3209,9 +3245,89 @@ export {
 export { useProjectAppView, type UseProjectAppView } from './hooks/useProjectAppView'
 export { useLiveAppCapture } from './hooks/useLiveAppCapture'
 export type { ProjectAppViewHandle } from './utils/appCapture'
-export { useAppNotes } from './hooks/useAppNotes'
-export { parseAppElementPick } from './utils/appNotes'
-export type { AppNote, AppElementPick, AppNoteComposerProps } from './utils/appNotesTypes'
+export {
+  useAppPointing,
+  type UseAppPointingOptions,
+  type UseAppPointingResult,
+} from './hooks/useAppPointing'
+export {
+  useAppPageCapture,
+  type UseAppPageCaptureOptions,
+  type UseAppPageCaptureResult,
+} from './hooks/useAppPageCapture'
+export { framePicture, inwardCrop } from './utils/pageCapture'
+export {
+  useAppPagePlaces,
+  type UseAppPagePlacesOptions,
+  type UseAppPagePlacesResult,
+} from './hooks/useAppPagePlaces'
+export {
+  useLiveAgentAppNotes,
+  type UseLiveAgentAppNotesOptions,
+} from './hooks/useLiveAgentAppNotes'
+export { appNoteChangeFor, liveAgentAppNotes, withAppNoteChange } from './utils/appNoteChanges'
+export {
+  agentAppNotesOf,
+  appNoteLabel,
+  appNotePage,
+  appPageMarks,
+  appNoteRect,
+  appNoteRows,
+  appNotesSummary,
+  appNoteTargetOfArea,
+  appNoteTargetOfPick,
+  appNoteTargetText,
+  appNoteWhere,
+  appPageTitle,
+  appPointingChoices,
+  appPointingHint,
+  appPointingModes,
+  appPointingSource,
+  appViewTitle,
+  parseAppElementPick,
+  withAppNote,
+} from './utils/appNotes'
+export {
+  APP_NOTE_CHANGED_EVENT,
+  APP_NOTE_FLASH_MS,
+  APP_NOTE_MIN_MARK_PX,
+  APP_NOTE_TEXT,
+  APP_POINTING_DEFAULT_OPTIONS,
+  APP_POINTING_MODES,
+  APP_POINTING_OPTIONS,
+  APP_POINTING_TEXT,
+  PAGE_BESIDE_CHAT_MIN_WIDTH_PX,
+} from './utils/appNotesConstants'
+export type {
+  AppElementPick,
+  AppNote,
+  AppNoteAreaTarget,
+  AppNoteAuthor,
+  AppNoteChange,
+  AppNoteChangedEvent,
+  AppNoteComposerProps,
+  AppNoteDraft,
+  AppNoteElementTarget,
+  AppNoteBox,
+  AppNoteInput,
+  AppNotePage,
+  AppNotePageName,
+  AppNoteRow,
+  AppNoteSocket,
+  AppNoteSource,
+  AppNoteTarget,
+  AppPageFound,
+  AppPageCapture,
+  AppPageMark,
+  AppPagePointing,
+  AppPointing,
+  AppPointingCaptureHost,
+  AppPointingMode,
+  AppPointingOptions,
+  AppPointingChoices,
+  AppPointingProject,
+  LiveAgentAppNotes,
+} from './utils/appNotesTypes'
 export { useScreenshotAnnotation } from './hooks/useScreenshotAnnotation'
 export { ScreenshotAnnotationDraft } from './utils/screenshotAnnotationDraft'
 export {
@@ -3396,7 +3512,11 @@ export type {
   TicketStatusLozengeView,
   TicketStatusTone,
 } from './utils/ticketCardTypes'
-export { isTicketStatusMoveTool, ticketStatusMoveView } from './utils/ticketStatusMove'
+export {
+  isTicketStatusMoveTool,
+  ticketMoveTargetName,
+  ticketStatusMoveView,
+} from './utils/ticketStatusMove'
 export {
   TICKET_STATUS_MOVE_ASK,
   TICKET_STATUS_MOVE_DEFAULT_LAYOUT,
@@ -3407,6 +3527,8 @@ export {
   TICKET_STATUS_MOVE_TOOL,
 } from './utils/ticketStatusMoveConstants'
 export type {
+  TicketMoveAskState,
+  TicketMoveStatus,
   TicketStatusMoveInput,
   TicketStatusMoveLayout,
   TicketStatusMoveOutcome,
@@ -3442,6 +3564,9 @@ export type {
   TicketStoryProposalView,
 } from './utils/ticketStoryProposalTypes'
 export { TicketPreviewStore, ticketPreviewStoreFor } from './hooks/ticketPreviewStore'
+export { JiraMoveAskStore } from './hooks/jiraMoveAskStore'
+export { useJiraMoveAsk } from './hooks/useJiraMoveAsk'
+export { JiraMoveAskProvider, useJiraMoveAskStore } from './contexts/JiraMoveAskContext'
 export {
   ChatTicketLinksProvider,
   TicketLinksProvider,
@@ -3556,6 +3681,8 @@ export {
   useProcessRunBringInPushed,
   type UseProcessRunBringInPushed,
 } from './hooks/useProcessRunBringInPushed'
+export { useProcessRunStopCause, type UseProcessRunStopCause } from './hooks/useProcessRunStopCause'
+export { takeProcessRunStopCause } from './api/processRunStopCauseApi'
 export {
   processGrantTurnLimitView,
   processLaunchTurnLimitView,
@@ -3641,6 +3768,7 @@ export {
   PROCESS_MANAGER_PRE_READ_TITLE,
   PROCESS_MANAGER_RECOMMENDS_LABEL,
   PROCESS_MANAGER_TRIED_LABEL,
+  PROCESS_PARKED_TICK_MS,
 } from './utils/processManagerViewConstants'
 export {
   processRunClosureOfRows,
@@ -3683,6 +3811,8 @@ export type {
   TicketUpdateCardFile,
   TicketUpdateCardView,
   TicketUpdateDraftView,
+  TicketUpdateInReviewMove,
+  TicketUpdateInReviewView,
   TicketUpdateEdit,
   TicketUpdateTemplate,
   TicketUpdateChannel,
@@ -3848,6 +3978,23 @@ export type {
   ProcessGroupParkView,
   ProcessGroupResumeView,
 } from './utils/processGroupViewTypes'
+export {
+  processGroupLegSettable,
+  processGroupLegSettingsChange,
+  processGroupLegSettingsView,
+  processGroupWithLegBase,
+} from './utils/processGroupLegSettings'
+export { PROCESS_GROUP_LEG_SETTINGS_COPY } from './utils/processGroupLegSettingsConstants'
+export type {
+  ProcessGroupLegBaseChange,
+  ProcessGroupLegSettingsForm,
+  ProcessGroupLegSettingsView,
+  ProcessGroupLegStackOption,
+} from './utils/processGroupLegSettingsTypes'
+export {
+  useProcessGroupLegSettings,
+  type UseProcessGroupLegSettings,
+} from './hooks/useProcessGroupLegSettings'
 export {
   processProposalView,
   type ProcessProposalView,
@@ -4574,6 +4721,19 @@ export {
   PROCESS_OUTSIDE_WAIT_COPY,
 } from './utils/processOutsideWaitConstants'
 export type { ProcessOutsideWaitView } from './utils/processOutsideWaitTypes'
+export { processStopCauseRequestId, processStopCauseView } from './utils/processStopCause'
+export {
+  PROCESS_STOP_CAUSE_COPY,
+  PROCESS_STOP_CAUSE_SENDING,
+} from './utils/processStopCauseConstants'
+export type {
+  ProcessStopCauseInput,
+  ProcessStopCauseMoveView,
+  ProcessStopCausePending,
+  ProcessStopCauseRequestRow,
+  ProcessStopCauseTaken,
+  ProcessStopCauseView,
+} from './utils/processStopCauseTypes'
 export {
   groupSignOffWaitLine,
   isProcessParkWaitingElsewhere,
@@ -4853,7 +5013,27 @@ export type {
   SlackSettingsLayout,
   TicketReviewOffer,
 } from './utils/colleagueReviewSourceTypes'
+// "Add a repo" on a group run's page.
+export { useGroupRunAddLeg, type UseGroupRunAddLeg } from './hooks/useGroupRunAddLeg'
+export {
+  groupRunAddLegBody,
+  groupRunAddLegButton,
+  groupRunAddLegView,
+} from './utils/groupRunAddLeg'
+export {
+  GROUP_RUN_ADD_LEG_FROM_GROUP_STORY,
+  GROUP_RUN_ADD_LEG_NO_AFTER,
+  GROUP_RUN_ADD_LEG_TEXT,
+} from './utils/groupRunAddLegConstants'
+export type {
+  GroupRunAddLegButtonView,
+  GroupRunAddLegDraft,
+  GroupRunAddLegInput,
+  GroupRunAddLegOption,
+  GroupRunAddLegView,
+} from './utils/groupRunAddLegTypes'
 export { useGroupSignOff, type UseGroupSignOff } from './hooks/useGroupSignOff'
+export { useRunSignOffOutputs, type UseRunSignOffOutputs } from './hooks/useRunSignOffOutputs'
 export { evidenceDataUri } from './hooks/evidenceImageLoader'
 export {
   groupSignOffAnswers,
@@ -4901,11 +5081,15 @@ export type {
   SignOffOutputActions,
   SignOffOutputChipView,
   SignOffOutputDocument,
+  SignOffOutputTestsView,
   SignOffOutputDraft,
   SignOffOutputDraftView,
   SignOffOutputLayout,
   SignOffOutputPanelView,
   SignOffOutputSectionView,
+  SignOffOutputsData,
+  SignOffOutputsHeld,
+  SignOffOutputsState,
   SignOffTextSegment,
 } from './utils/groupSignOffTypes'
 export { useRunWalkthrough, type UseRunWalkthrough } from './hooks/useRunWalkthrough'
@@ -4950,6 +5134,7 @@ export {
   MCP_SERVER_EMPTY_DRAFT,
   MCP_SERVER_FIELD_LABELS,
   MCP_SERVER_NAME_HINT,
+  MCP_SERVER_NAME_PLACEHOLDER,
   MCP_SERVER_ONLY_READS_HINT,
   MCP_SERVER_ONLY_READS_LABEL,
   MCP_SERVER_REMOVE_CONFIRM,
@@ -5313,7 +5498,27 @@ export type {
 } from './utils/needsYouReferenceTypes'
 export { useRunNeedsYouItems } from './hooks/useRunNeedsYouItems'
 export { RUN_NEEDS_YOU_ITEMS_LOAD_FAILED } from './utils/runNeedsYouItemsConstants'
-export type { RunNeedsYouItemsResult, RunNeedsYouItemsState } from './utils/runNeedsYouItemsTypes'
+export type {
+  RunNeedsYouItem,
+  RunNeedsYouItemsResult,
+  RunNeedsYouItemsState,
+} from './utils/runNeedsYouItemsTypes'
+export { useRunNeedsYouOffers } from './hooks/useRunNeedsYouOffers'
+export {
+  runNeedsYouChoosingCard,
+  runNeedsYouItemOffers,
+  runNeedsYouOffersView,
+  settleNeedsYouOfferChoice,
+  startNeedsYouOfferChoice,
+} from './utils/runNeedsYouOffers'
+export { NEEDS_YOU_OFFERS_COPY } from './utils/runNeedsYouOffersConstants'
+export type {
+  NeedsYouOfferChoice,
+  NeedsYouOfferView,
+  NeedsYouOffersView,
+  RunNeedsYouOfferActions,
+  RunNeedsYouOffers,
+} from './utils/runNeedsYouOffersTypes'
 export { runPendingChangesView } from './utils/runPendingChangesView'
 export {
   RUN_PENDING_CHANGES_START_HINT,
@@ -6217,6 +6422,7 @@ export { processLaunchDrafts } from './hooks/processLaunchDrafts'
 export { processLaunchStarts } from './hooks/processLaunchStarts'
 export {
   useLaunchableProcesses,
+  useStorylessProcesses,
   useProcessLaunchStart,
   useProcessRunLaunch,
 } from './hooks/useProcessRunLaunch'
@@ -6232,10 +6438,45 @@ export {
   PROCESS_INPUT_KIND_LABELS,
   processDefinitionInputProblems,
   processInputKindChoices,
+  processRunsWithoutStory,
   processStartsFromForm,
   setProcessInput,
   withProcessExpand,
 } from './utils/processEditorInputs'
+export {
+  launchProcessChoices,
+  launchProcessPickers,
+  processChecksModeChoices,
+  processChecksPicker,
+  processStepCheckIds,
+  processStepKindChoices,
+  processChoosingInputs,
+  processFromInputChoices,
+  processFromInputLine,
+  processLoopLimit,
+  processLoopRule,
+  processSpendCapField,
+  processSpendCapLine,
+  processStepChecksLabel,
+  processStepChecksMode,
+  processStepSource,
+  withProcessCheckToggled,
+  withProcessChecksMode,
+  withProcessSpendCap,
+  withProcessStepKind,
+  withProcessStepSource,
+} from './utils/processStepRules'
+export {
+  PROCESS_LARGE_REPEAT_ITERATIONS,
+  PROCESS_LOOP_MAX_ITERATIONS_LIMIT,
+} from 'thefactory-tools/constants'
+export type {
+  ProcessChecksPickerView,
+  ProcessChecksPickOption,
+  ProcessPickChoice,
+  ProcessSpendCapFieldView,
+  ProcessStepSource,
+} from './utils/processStepRulesTypes'
 export { readColleagueReviewCommits } from './api/colleagueReviewApi'
 export { reviewCommitsOfState, reviewCommitsView } from './utils/reviewCommits'
 export { REVIEW_COMMITS_TEXT } from './utils/reviewCommitsConstants'
@@ -6364,14 +6605,13 @@ export {
   frameSrc,
   isMarkable,
   keyInput,
-  normalizeAddress,
   noteLabel,
   noteTitle,
   noteWhere,
   pickRing,
-  shortAddress,
   shortSelector,
   shownSession,
+  stagedAppNote,
   toChatAppNote,
   toPagePoint,
   viewBoxOf,
@@ -6390,6 +6630,8 @@ export {
   REMOTE_BROWSER_TEXT,
 } from './utils/remoteBrowserConstants'
 export type * from './utils/remoteBrowserTypes'
+export { normalizeAddress, shortAddress } from './utils/webAddress'
+export { remoteBrowserMarks } from './utils/remoteBrowserMarks'
 export { RemoteBrowserStore } from './utils/remoteBrowserStore'
 export { REMOTE_BROWSER_ROUTES } from './api/remoteBrowserApi'
 export {
@@ -6411,7 +6653,12 @@ export { useWorkQueue, type UseWorkQueue, type UseWorkQueueOptions } from './hoo
 export * from './utils/supervisorPanel'
 export * from './utils/supervisorPanelConstants'
 export type * from './utils/supervisorPanelTypes'
-export { readScopeStops, readSupervisor, switchSupervisor } from './api/supervisorApi'
+export {
+  readScopeStops,
+  readSupervisor,
+  setSupervisorFallback,
+  switchSupervisor,
+} from './api/supervisorApi'
 export { useSupervisor, type UseSupervisor, type UseSupervisorOptions } from './hooks/useSupervisor'
 export * from './utils/launchPlanning'
 export * from './utils/launchPlanningConstants'

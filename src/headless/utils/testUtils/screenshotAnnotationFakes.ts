@@ -1,5 +1,6 @@
 import { vi } from 'vitest'
 import type { ChatContext } from '../../api/generated'
+import type { AppPageCapture } from '../appNotesTypes'
 import type {
   ScreenshotCaptureAdapter,
   ScreenshotCapturedPixels,
@@ -64,4 +65,22 @@ export function fakeAdapter() {
     }),
   }
   return { adapter, captures, signals, crops, released }
+}
+
+/** Capture as the pointing bar and the page are given it, its actions recorded. */
+export function pageCaptureOf(overrides: Partial<AppPageCapture> = {}): AppPageCapture {
+  return {
+    phase: 'idle',
+    error: null,
+    picture: null,
+    image: null,
+    crop: null,
+    title: 'Capture 3',
+    where: 'Billing',
+    onCrop: vi.fn(),
+    onAdd: vi.fn(),
+    onRetry: vi.fn(),
+    onCancel: vi.fn(),
+    ...overrides,
+  }
 }

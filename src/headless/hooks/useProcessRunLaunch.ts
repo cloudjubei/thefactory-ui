@@ -10,7 +10,7 @@ import {
   type PreviewProcessRunResponse,
   type ProcessRun,
 } from '../api'
-import { processStartsFromForm } from '../utils/processEditorInputs'
+import { processRunsWithoutStory, processStartsFromForm } from '../utils/processEditorInputs'
 import { useOptionalProjectsGroups } from '../contexts/ProjectsGroupsContext'
 import { useProjects } from '../contexts/ProjectsContext'
 import {
@@ -200,14 +200,23 @@ export function useProcessLaunchStart(scope: WorkScope | undefined): UseProcessL
 }
 
 /**
- * The processes a place starts from a form: a project's own and the shared
+ * The processes a place can run with no story: a project's own and the shared
  * ones it reads, or for a group the shared library.
  */
-export function useLaunchableProcesses(scope: WorkScope | undefined): ProcessDefinition[] {
+export function useStorylessProcesses(scope: WorkScope | undefined): ProcessDefinition[] {
   const { processes } = useProcesses(
     scope?.kind === 'project' ? scope.projectId : undefined,
     scope?.kind === 'group' ? scope.groupId : undefined,
   )
   const placed = scope !== undefined
-  return useMemo(() => (placed ? processes.filter(processStartsFromForm) : []), [placed, processes])
+  return useMemo(
+    () => (placed ? processes.filter(processRunsWithoutStory) : []),
+    [placed, processes],
+  )
+}
+
+/** The processes a place starts from a form: those it runs with no story that ask for something. */
+export function useLaunchableProcesses(scope: WorkScope | undefined): ProcessDefinition[] {
+  const storyless = useStorylessProcesses(scope)
+  return useMemo(() => storyless.filter(processStartsFromForm), [storyless])
 }

@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { ScrollView, View } from 'react-native'
-import type { ProjectCheckCommandsSetting, ProjectGeneratorSetting } from 'thefactory-tools/types'
+import type { ProjectCheckCommandsSetting } from 'thefactory-tools/types'
 import ProcessCheckList from '../../src/native/compound/process/ProcessCheckList'
 import ProjectGeneratorsList from '../../src/native/compound/process/ProjectGeneratorsList'
 import ProjectCheckCommandsField from '../../src/native/compound/projects/ProjectCheckCommandsField'
@@ -10,6 +10,7 @@ import {
   CHECK_SCOPE_STATES,
   CHECKS_SCOPE_NOW,
   GENERATOR_STATES,
+  GENERATOR_STATES_USING_ENV_FILES,
   LISTED_GENERATORS,
 } from '../scenes/projectCheckSettingsFixtures'
 import type { NativeView } from './views'
@@ -29,15 +30,24 @@ function Commands({ start }: { start: ProjectCheckCommandsSetting | undefined })
   return <ProjectCheckCommandsField value={value} onChange={setValue} />
 }
 
-function Generators({ start }: { start: ProjectGeneratorSetting[] | undefined }) {
-  const [value, setValue] = useState(start)
-  return <ProjectGeneratorsField projectId="thefactory-ui" value={value} onChange={setValue} />
+function Generators({ state }: { state: string }) {
+  const [value, setValue] = useState(GENERATOR_STATES[state])
+  const [useEnvFiles, setUseEnvFiles] = useState(GENERATOR_STATES_USING_ENV_FILES.has(state))
+  return (
+    <ProjectGeneratorsField
+      projectId="thefactory-ui"
+      value={value}
+      onChange={setValue}
+      useEnvFiles={useEnvFiles}
+      onUseEnvFilesChange={setUseEnvFiles}
+    />
+  )
 }
 
 /**
  * A project's check settings on a phone, the web scenes' states:
  * - ?view=project-check-commands&state=empty|filled|invalid
- * - ?view=project-generators&state=empty|another-project|two|invalid
+ * - ?view=project-generators&state=empty|another-project|two|invalid|own-env-files
  * - ?view=process-check-scope&state=related|whole-suite|whole-suite-because|formatted
  * - ?view=project-generators-listing
  */
@@ -61,7 +71,7 @@ export const PROJECT_CHECK_SETTINGS_VIEWS: NativeView[] = [
       const state = address.get('state') ?? 'two'
       return (
         <Phone>
-          <Generators key={state} start={GENERATOR_STATES[state]} />
+          <Generators key={state} state={state} />
         </Phone>
       )
     },

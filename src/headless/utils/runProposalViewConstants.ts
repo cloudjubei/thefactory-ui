@@ -85,6 +85,12 @@ export const STOP_RUN_WAITING_TOOL_NAME = 'stopRunWaiting'
 /** Take back a Continue now or Stop waiting before the run reached its wait, as its Wait again does. */
 export const WAIT_RUN_AGAIN_TOOL_NAME = 'waitRunAgain'
 
+/** Fix a stop's cause now in a chat of the project it lies in, as the stop's Fix it here does. */
+export const FIX_STOP_CAUSE_HERE_TOOL_NAME = 'fixStopCauseHere'
+
+/** Ask the project a stop's cause lies in to fix it, as the stop's Ask <project> does. */
+export const ASK_PROJECT_FOR_STOP_CAUSE_TOOL_NAME = 'askProjectForStopCause'
+
 /** The action on a run's wait each wait tool takes. */
 export const RUN_PROPOSAL_WAIT_ACTIONS: Readonly<Record<string, ProcessWaitAction>> = {
   [CONTINUE_RUN_WAIT_TOOL_NAME]: 'continue-now',
@@ -130,6 +136,8 @@ export const RUN_PROPOSAL_TOOL_NAMES: readonly string[] = [
   CONTINUE_RUN_WAIT_TOOL_NAME,
   STOP_RUN_WAITING_TOOL_NAME,
   WAIT_RUN_AGAIN_TOOL_NAME,
+  FIX_STOP_CAUSE_HERE_TOOL_NAME,
+  ASK_PROJECT_FOR_STOP_CAUSE_TOOL_NAME,
 ]
 
 export const RUN_PROPOSAL_DECLINE_LABEL = 'Not now'
@@ -373,6 +381,8 @@ export const RUN_PROPOSAL_LINE_LABELS = {
   waitsFor: 'Waits for',
   repo: 'Repo',
   needs: 'Starts after',
+  causedIn: (project: string): string => `Caused in ${project}`,
+  causeEvidence: 'Shown by',
 } as const
 
 /** The longest one-line summary a closed section shows. */
@@ -405,4 +415,16 @@ export const RUN_PROPOSAL_CLOSURE = {
   kindLabel: 'Settle features',
   effect: 'Leaves each feature the run worked on as picked below.',
   approveLabel: 'Settle these features',
+} as const
+
+/** A move on a stop caused in another project, when the host stated none of its words. */
+export const RUN_PROPOSAL_STOP_CAUSE = {
+  fixLabel: 'Fix it here',
+  askLabel: (project: string): string => `Ask ${project}`,
+  anotherProject: 'the project',
+  otherProject: 'another project',
+  fixEffect:
+    'Works it now in a chat of that project: every change asks you, and its sign-off merges it. The run waits and goes on by itself once it is merged.',
+  askEffect:
+    'Sends that project a feature request, worked the way it decides. The run waits and goes on by itself once it is delivered.',
 } as const

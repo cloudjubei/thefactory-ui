@@ -13,7 +13,7 @@ export interface ProcessGroupBadgeInput {
   legs: readonly Pick<ProcessGroupLeg, 'status'>[]
   /** Built on branches, its legs have no sign-off of their own: `park` says when its one is due. */
   buildMode?: ProcessGroupRun['buildMode']
-  park?: Pick<NonNullable<ProcessGroupRun['park']>, 'reason'>
+  park?: Pick<NonNullable<ProcessGroupRun['park']>, 'reason' | 'hold'>
 }
 
 /** Where a live group run stands: what a group story's row is filtered by. */
@@ -44,6 +44,10 @@ export interface ProcessGroupLegRow {
   publishes?: true
   /** Its run stopped away from its publish gate: its work can be published as it stands. */
   publishesNow?: true
+  /** No run of it is going: where it starts can be changed in its settings. */
+  settable?: true
+  /** Why it started from another branch than the one it named. */
+  fellBack?: string
 }
 
 /** Resuming an ended group run: what it starts, or why it cannot yet. */
@@ -76,4 +80,8 @@ export interface ProcessGroupParkView {
   toMerge: Array<{ leg: ProcessGroupLeg; mode: ProcessIntegrationMode }>
   /** The merge modes that retry may choose between. */
   modes: readonly ProcessIntegrationMode[]
+  /** The leg that could not start, whose base can be changed before it is run again. */
+  settingsLeg?: ProcessGroupLeg
+  /** While the manager holds the stop on its cause: what it waits on, and why. The choices stay for the person. */
+  heldBy?: { status: string; why: string }
 }

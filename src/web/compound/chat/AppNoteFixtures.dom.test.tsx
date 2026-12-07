@@ -1,19 +1,24 @@
 import type { ReactNode } from 'react'
 import { act, cleanup, render } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { AppElementPick, AppNoteComposerProps } from '../../../headless/utils/appNotesTypes'
+import type {
+  AppNoteComposerProps,
+  AppNoteTarget,
+  AppPagePointing,
+} from '../../../headless/utils/appNotesTypes'
 
+type Add = (target: AppNoteTarget, comment: string) => void
 const fixture = vi.hoisted(() => ({
   composer: {} as AppNoteComposerProps,
-  pick: undefined as ((pick: AppElementPick) => void) | undefined,
+  add: undefined as Add | undefined,
 }))
 vi.mock('thefactory-ui/web', () => ({
   ChatInput: (props: AppNoteComposerProps) => {
     fixture.composer = props
     return null
   },
-  ProjectAppView: (props: { onElementPick?: (pick: AppElementPick) => void }) => {
-    fixture.pick = props.onElementPick
+  ProjectAppView: (props: { pointing?: AppPagePointing }) => {
+    fixture.add = props.pointing?.onAddNote
     return null
   },
 }))
@@ -24,8 +29,8 @@ vi.mock('../../../native/compound/chat/ChatInput', () => ({
   },
 }))
 vi.mock('../../../native/compound/ProjectAppView', () => ({
-  default: (props: { onElementPick?: (pick: AppElementPick) => void }) => {
-    fixture.pick = props.onElementPick
+  default: (props: { pointing?: AppPagePointing }) => {
+    fixture.add = props.pointing?.onAddNote
     return null
   },
 }))
@@ -52,7 +57,11 @@ const { APP_NOTE_SCENES } = await vi.importActual<{
 const { APP_NOTE_VIEWS } = await vi.importActual<{
   APP_NOTE_VIEWS: { id: string; render: (address: URLSearchParams) => ReactNode }[]
 }>('../../../../playground/native/appNotesViews')
-const pick = { selector: '#renewal', outerHtml: '<p id="renewal">Renewal</p>' }
+const target: AppNoteTarget = {
+  kind: 'element',
+  selector: '#renewal',
+  outerHtml: '<p id="renewal">Renewal</p>',
+}
 
 describe('app note comparison fixtures', () => {
   for (const [name, scene] of [
@@ -64,16 +73,18 @@ describe('app note comparison fixtures', () => {
   ] as const) {
     it(`${name} keeps IDs unique after removing an earlier pick and picking again`, () => {
       render(scene())
-      act(() => fixture.pick!(pick))
-      act(() => fixture.pick!(pick))
+      act(() => fixture.composer.onPointAtApp?.())
+      act(() => fixture.add!(target, ''))
+      act(() => fixture.add!(target, ''))
       const retained = fixture.composer.appNotes![1]
       expect(retained).toMatchObject({
         projectId: 'sample',
         comment: '',
-        targets: [{ kind: 'element', ...pick }],
+        targets: [target],
+        source: { kind: 'app', title: 'Workspace plan' },
       })
       act(() => fixture.composer.onChangeAppNotes!([retained]))
-      act(() => fixture.pick!(pick))
+      act(() => fixture.add!(target, ''))
       const notes = fixture.composer.appNotes!
       expect(notes[0]).toBe(retained)
       expect(new Set(notes.map((note) => note.id)).size).toBe(2)

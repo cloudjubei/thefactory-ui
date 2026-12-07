@@ -23,6 +23,13 @@ export function errorStatus(err: unknown): number | undefined {
   return asAxiosLike(err)?.response?.status
 }
 
+/** Whether a backend call failed because it ran out of time. */
+export function isTimedOut(err: unknown): boolean {
+  const ax = asAxiosLike(err)
+  if (!ax) return false
+  return ax.code === 'ECONNABORTED' || ax.code === 'ETIMEDOUT' || ax.response?.status === 408
+}
+
 export function extractErrorMessage(err: unknown, fallback: string): string {
   const ax = asAxiosLike(err)
   if (ax) {

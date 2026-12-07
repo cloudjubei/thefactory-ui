@@ -3,6 +3,7 @@ import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'reac
 import Markdown from '../Markdown'
 import type { ResourceLink } from 'thefactory-tools/types'
 import RichText from '../files/RichText'
+import SentAppNotes from './SentAppNotes'
 import type { UikitFileMeta } from '../files/FileDisplay'
 import type { ChatFileSaving } from '../../../headless/utils/chatFileSaveTypes'
 import type { ChatVideoAttachments } from '../../../headless/utils/videoAttachmentTypes'
@@ -688,6 +689,14 @@ function MessageRow({
               {...(videoAttachments ? { videoAttachments } : {})}
               {...(isAssistant && fileSaving ? { saving: fileSaving } : {})}
               {...(msg.videoMarks?.length ? { videoMarks: msg.videoMarks } : {})}
+            />
+          ) : null}
+
+          {(isUser || isAssistant) && msg.appNotes?.length ? (
+            <SentAppNotes
+              notes={msg.appNotes}
+              align={isUser ? 'end' : 'start'}
+              {...(getAttachmentPreviewUrl ? { getPictureUrl: getAttachmentPreviewUrl } : {})}
             />
           ) : null}
 

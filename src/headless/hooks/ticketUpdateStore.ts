@@ -1,5 +1,9 @@
 import { extractErrorMessage } from '../api/errorMessage'
-import { postTicketUpdate, readTicketUpdate } from '../api/ticketUpdateApi'
+import {
+  postTicketUpdate,
+  readTicketUpdate,
+  retryTicketUpdateInReviewMove,
+} from '../api/ticketUpdateApi'
 import type { ProcessDeliveryTarget } from '../utils/processDeliveryTypes'
 import { TICKET_UPDATE_COPY } from '../utils/ticketUpdateConstants'
 import type { TicketUpdateState } from '../utils/ticketUpdateTypes'
@@ -15,6 +19,7 @@ export class TicketUpdateStore {
   private _state: TicketUpdateState = EMPTY
   private _reading: Promise<void> | undefined
   private _posting: Promise<boolean> | undefined
+  private _retryingMove: Promise<boolean> | undefined
   private readonly _listeners = new Set<() => void>()
   private readonly _target: ProcessDeliveryTarget
 
@@ -73,6 +78,35 @@ export class TicketUpdateStore {
       this._posting = undefined
     })
     return this._posting
+  }
+
+  /**
+   * Try again the ticket's move to in review the ticket tracker refused: on
+   * its way at once, rolled back with why on a refusal; a second press while
+   * it goes is the same press. Resolves `false` when refused or when no
+   * refused move is offered again.
+   */
+  retryMove = (): Promise<boolean> => {
+    if (!this._state.data?.posted?.inReview?.canRetry) return Promise.resolve(false)
+    this._retryingMove ??= this._retryMove().finally(() => {
+      this._retryingMove = undefined
+    })
+    return this._retryingMove
+  }
+
+  private async _retryMove(): Promise<boolean> {
+    this._set({ retryingMove: true, moveError: null })
+    try {
+      const data = await retryTicketUpdateInReviewMove(this._target)
+      this._set({ data, retryingMove: false })
+      return true
+    } catch (err) {
+      this._set({
+        retryingMove: false,
+        moveError: extractErrorMessage(err, TICKET_UPDATE_COPY.moveFailed),
+      })
+      return false
+    }
   }
 
   private async _send(text?: string): Promise<boolean> {

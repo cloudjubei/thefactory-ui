@@ -66,6 +66,8 @@ import { FAKE_DATA_VIEWS } from './fakeDataViews'
 import { LIVE_CHECK_VIEWS } from './liveCheckViews'
 import { PR_FIRST_DELIVERY_VIEWS } from './prFirstDeliveryViews'
 import { GROUP_LEG_PUBLISH_VIEWS } from './groupLegPublishViews'
+import { GROUP_LEG_SETTINGS_VIEWS } from './groupLegSettingsViews'
+import { GROUP_STOP_HELD_VIEWS } from './groupStopHeldViews'
 import { TICKET_FEEDBACK_VIEWS } from './ticketFeedbackViews'
 import { GROUP_REVIEW_HANDOFF_VIEWS } from './groupReviewHandoffViews'
 import { TICKET_UPDATE_VIEWS } from './ticketUpdateViews'
@@ -76,14 +78,17 @@ import { GIT_CREDENTIAL_VIEWS } from './gitCredentialViews'
 import { IN_APP_SIGN_IN_VIEWS } from './inAppSignInViews'
 import { FILE_TREE_VIEWS } from './fileTreeViews'
 import { SCRIPT_STEP_VIEWS } from './scriptStepViews'
+import { PROCESS_STEP_RULES_VIEWS } from './processStepRulesViews'
 import { PROJECT_SERVE_SETTINGS_VIEWS } from './projectServeSettingsViews'
 import { BUILD_LIMIT_AFTER_SAVE_VIEWS } from './buildLimitAfterSaveViews'
 import { PROJECT_CHECK_SETTINGS_VIEWS } from './projectCheckSettingsViews'
 import { RETRY_DEFINITIONS_VIEWS } from './retryDefinitionsViews'
 import { SIGNOFF_CHIP_VIEWS } from './signoffChipsViews'
+import { RUN_SIGN_OFF_OUTPUT_VIEWS } from './runSignOffOutputViews'
 import { WAITING_RETRY_NOTE_VIEWS } from './waitingRetryNoteViews'
 import { HOST_CHECK_CONSENT_VIEWS } from './hostCheckConsentViews'
 import { SUPERSEDED_FILINGS_VIEWS } from './supersededFilingsViews'
+import { PROOF_SCOPE_VIEWS } from './proofScopeViews'
 import { SPEND_LIMIT_VIEWS } from './spendLimitViews'
 import { MERGE_RECOVERY_VIEWS } from './mergeRecoveriesViews'
 import { MERGE_BASE_STOP_VIEWS } from './mergeBaseStopViews'
@@ -95,6 +100,7 @@ import { SEND_TO_DEVELOPER_VIEWS } from './sendToDeveloperViews'
 import { RETRY_NOTE_DETAIL_VIEWS } from './retryNoteDetailViews'
 import { READY_ANSWER_VIEWS } from './readyAnswerViews'
 import { HAND_FINISH_VIEWS } from './handFinishViews'
+import { STOP_CAUSE_VIEWS } from './stopCauseViews'
 import { BACKGROUND_JOB_VIEWS } from './backgroundJobViews'
 import { COLLEAGUE_REVIEW_VIEWS } from './colleagueReviewViews'
 import { SLACK_REVIEW_VIEWS } from './slackReviewViews'
@@ -118,10 +124,12 @@ import { TRY_ON_PHONE_VIEWS } from './tryOnPhoneViews'
 import { VARIANT_VIEWS } from './variantViews'
 import { GROUP_PROCESS_LAUNCH_VIEWS } from './groupProcessLaunchViews'
 import { APP_NOTE_VIEWS } from './appNotesViews'
+import { POINTING_VIEWS } from './pointingViews'
 import { GROUP_SEARCH_VIEWS } from './groupSearchViews'
 import { SCREENSHOT_ANNOTATION_VIEWS } from './screenshotAnnotationViews'
 import { REMOTE_BROWSER_VIEWS } from './remoteBrowserViews'
 import { ALREADY_HANDLED_VIEWS } from './alreadyHandledViews'
+import { GROUP_RUN_ADD_LEG_VIEWS } from './groupRunAddLegViews'
 import { GROUP_STORY_VIEWS } from './groupStoryViews'
 import { PLAN_APPROVED_VIEWS } from './planApprovedViews'
 import { CHAT_MESSAGING_VIEWS } from './chatMessagingViews'
@@ -129,6 +137,7 @@ import { VIDEO_TIMELINE_VIEWS } from './videoTimelineViews'
 import { RUN_THROUGH_PLAYER, RUN_THROUGH_VIEWS } from './runThroughViews'
 import { TRY_IT_VIEWS } from './tryItViews'
 import { CHECK_RUN_VIEWS } from './checkRunViews'
+import { QUEUED_WORK_VIEWS } from './queuedWorkViews'
 import { SUPERVISOR_QUEUE_VIEWS } from './supervisorQueueViews'
 import { RUN_THROUGH_ISSUE_REVIEW_VIEWS } from './runThroughIssueReviewViews'
 import { EVIDENCE_LINK_VIEWS } from './evidenceLinksViews'
@@ -742,6 +751,7 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...TRY_ON_PHONE_VIEWS,
   ...TEST_WITH_ME_VIEWS,
   ...SCRIPT_STEP_VIEWS,
+  ...PROCESS_STEP_RULES_VIEWS,
   ...SPEND_LIMIT_VIEWS,
   ...DEPLOYMENT_VIEWS,
   ...MERGE_RECOVERY_VIEWS,
@@ -753,12 +763,16 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...WAITING_RETRY_NOTE_VIEWS,
   ...HOST_CHECK_CONSENT_VIEWS,
   ...SIGNOFF_CHIP_VIEWS,
+  ...RUN_SIGN_OFF_OUTPUT_VIEWS,
   ...SUPERSEDED_FILINGS_VIEWS,
+  ...PROOF_SCOPE_VIEWS,
   ...PLAN_WINDOW_VIEWS,
   ...FAKE_DATA_VIEWS,
   ...LIVE_CHECK_VIEWS,
   ...PR_FIRST_DELIVERY_VIEWS,
   ...GROUP_LEG_PUBLISH_VIEWS,
+  ...GROUP_LEG_SETTINGS_VIEWS,
+  ...GROUP_STOP_HELD_VIEWS,
   ...TICKET_UPDATE_VIEWS,
   ...GROUP_REVIEW_HANDOFF_VIEWS,
   ...TICKET_FEEDBACK_VIEWS,
@@ -775,6 +789,7 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...RETRY_NOTE_DETAIL_VIEWS,
   ...READY_ANSWER_VIEWS,
   ...HAND_FINISH_VIEWS,
+  ...STOP_CAUSE_VIEWS,
   ...BACKGROUND_JOB_VIEWS,
   ...COLLEAGUE_REVIEW_VIEWS,
   ...SLACK_REVIEW_VIEWS,
@@ -794,16 +809,19 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...REVIEW_CHAT_SLOT_VIEWS,
   ...REVIEW_GAP_VIEWS,
   ...ALREADY_HANDLED_VIEWS,
+  ...GROUP_RUN_ADD_LEG_VIEWS,
   ...GROUP_STORY_VIEWS,
   ...PLAN_APPROVED_VIEWS,
   ...RUN_THROUGH_VIEWS,
   ...TRY_IT_VIEWS,
   ...CHECK_RUN_VIEWS,
+  ...QUEUED_WORK_VIEWS,
   ...SUPERVISOR_QUEUE_VIEWS,
   ...RUN_THROUGH_ISSUE_REVIEW_VIEWS,
   ...EVIDENCE_LINK_VIEWS,
   ...AGENT_PAUSE_VIEWS,
   ...APP_NOTE_VIEWS,
+  ...POINTING_VIEWS,
   ...GROUP_SEARCH_VIEWS,
   ...SCREENSHOT_ANNOTATION_VIEWS,
   ...REMOTE_BROWSER_VIEWS,

@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { connect, type Socket } from 'node:net'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { FakeBackendServer } from './FakeBackendServer'
+import { FakeBackendSocket } from './FakeBackendSocket'
 import type { FakeRoute } from './fakeBackendTypes'
 
 const TOKEN = 'fake-token'
@@ -17,8 +18,16 @@ const ROUTES: FakeRoute[] = [
 const started: FakeBackendServer[] = []
 const sockets: Socket[] = []
 
-async function start(log?: (line: string) => void): Promise<FakeBackendServer> {
-  const server = new FakeBackendServer({ token: TOKEN, routes: ROUTES, ...(log ? { log } : {}) })
+async function start(
+  log?: (line: string) => void,
+  socket?: FakeBackendSocket,
+): Promise<FakeBackendServer> {
+  const server = new FakeBackendServer({
+    token: TOKEN,
+    routes: ROUTES,
+    ...(log ? { log } : {}),
+    ...(socket ? { socket } : {}),
+  })
   started.push(server)
   await server.start()
   return server
@@ -193,6 +202,41 @@ describe('FakeBackendServer', () => {
     socket?.write(Buffer.from([0x81, 0x80, 0x01, 0x02, 0x03, 0x04]))
     await new Promise((resolve) => setTimeout(resolve, 50))
     expect(socket?.destroyed).toBe(false)
+  })
+
+  it('sends each connected client what the fake emits, framed as the backend frames events', async () => {
+    const hub = new FakeBackendSocket()
+    const server = await start(undefined, hub)
+    const { text } = await openSocket(server, '/ws')
+    await vi.waitFor(() => expect(text()).toContain('"type":"connected"'))
+    hub.emit('remoteBrowser:frame', { sessionId: 's1', data: 'x'.repeat(300) })
+    await vi.waitFor(() => expect(text()).toContain('"event":"remoteBrowser:frame"'))
+    expect(text()).toContain('"sessionId":"s1"')
+    expect(text()).toContain('"timestamp":')
+  })
+
+  it('hands the fake what a client sends, unmasked', async () => {
+    const hub = new FakeBackendSocket()
+    const received = vi.fn()
+    hub.onMessage(received)
+    const server = await start(undefined, hub)
+    await openSocket(server, '/ws')
+    const payload = Buffer.from('{"type":"remoteBrowser:watch"}')
+    const mask = Buffer.from([9, 8, 7, 6])
+    const body = Buffer.from(payload.map((byte, i) => byte ^ (mask[i % 4] ?? 0)))
+    sockets.at(-1)?.write(Buffer.concat([Buffer.from([0x81, 0x80 | payload.length]), mask, body]))
+    await vi.waitFor(() => expect(received).toHaveBeenCalledWith({ type: 'remoteBrowser:watch' }))
+  })
+
+  it('stops sending to a client once its socket closes', async () => {
+    const hub = new FakeBackendSocket()
+    const server = await start(undefined, hub)
+    await openSocket(server, '/ws')
+    const socket = sockets.at(-1)
+    const closed = new Promise((resolve) => socket?.once('close', resolve))
+    socket?.write(Buffer.from([0x88, 0x80, 0x01, 0x02, 0x03, 0x04]))
+    await closed
+    expect(() => hub.emit('remoteBrowser:ended', {})).not.toThrow()
   })
 
   it('refuses a socket anywhere else, naming the path', async () => {

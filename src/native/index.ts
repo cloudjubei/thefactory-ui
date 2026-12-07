@@ -306,6 +306,10 @@ export {
   default as RunOutsideWaitCard,
   type RunOutsideWaitCardProps,
 } from './compound/process/RunOutsideWaitCard'
+export {
+  default as RunStopCauseCard,
+  type RunStopCauseCardProps,
+} from './compound/process/RunStopCauseCard'
 export { default as RunWaitCard, type RunWaitCardProps } from './compound/process/RunWaitCard'
 export {
   default as LaunchWaitFields,
@@ -416,6 +420,18 @@ export {
   type StoryAndFeatureCalloutProps,
 } from './compound/stories/StoryAndFeatureCallout'
 export { default as WarningChip, type WarningChipProps } from './compound/stories/WarningChip'
+export {
+  default as AcceptanceOutsideNotice,
+  type AcceptanceOutsideNoticeProps,
+} from './compound/stories/AcceptanceOutsideNotice'
+export {
+  default as AcceptanceOutsideMark,
+  type AcceptanceOutsideMarkProps,
+} from './compound/stories/AcceptanceOutsideMark'
+export {
+  default as AcceptanceCriteriaList,
+  type AcceptanceCriteriaListProps,
+} from './compound/stories/AcceptanceCriteriaList'
 export {
   default as AgentModelQuickSelect,
   type AgentModelQuickSelectProps,
@@ -626,6 +642,21 @@ export {
   default as ScreenshotAnnotationPanel,
   type ScreenshotAnnotationPanelProps,
 } from './compound/chat/ScreenshotAnnotationPanel'
+export { default as AppNoteRows, type AppNoteRowsProps } from './compound/chat/AppNoteRows'
+export { default as AppPointingBar, type AppPointingBarProps } from './compound/chat/AppPointingBar'
+export {
+  default as ComposerAddMenu,
+  type ComposerAddMenuProps,
+} from './compound/chat/ComposerAddMenu'
+export { default as SentAppNotes, type SentAppNotesProps } from './compound/chat/SentAppNotes'
+export { default as AppPageNotes, type AppPageNotesProps } from './compound/chat/AppPageNotes'
+export { default as PageBesideChat, type PageBesideChatProps } from './compound/chat/PageBesideChat'
+export {
+  default as AppPageCaptureLayer,
+  type AppPageCaptureLayerProps,
+} from './compound/chat/AppPageCaptureLayer'
+export { default as AppNotePicture, type AppNotePictureProps } from './compound/chat/AppNotePicture'
+export { default as AppNoteNumber, type AppNoteNumberProps } from './compound/chat/AppNoteNumber'
 export { default as MessageList, type MessageListProps } from './compound/chat/MessageList'
 export { default as MessageRow, type MessageRowProps } from './compound/chat/MessageRow'
 export { default as ChatStopCard, type ChatStopCardProps } from './compound/chat/ChatStopCard'
@@ -988,6 +1019,11 @@ export {
   type TicketUpdateCardProps,
 } from './compound/process/TicketUpdateCard'
 export {
+  default as GroupRunAddLegDialog,
+  GroupRunAddLegButton,
+  type GroupRunAddLegDialogProps,
+} from './compound/process/GroupRunAddLegDialog'
+export {
   default as SignOffFileAdd,
   type SignOffFileAddProps,
 } from './compound/process/signoff/SignOffFileAdd'
@@ -1335,6 +1371,14 @@ export {
   type DeploymentGroupScreenProps,
 } from './compound/deployment/DeploymentGroupScreen'
 export { default as PlanGatePanel, type PlanGatePanelProps } from './compound/process/PlanGatePanel'
+export {
+  default as PlanGateFeatureChanges,
+  type PlanGateFeatureChangesProps,
+} from './compound/process/PlanGateFeatureChanges'
+export {
+  default as PlanGateMarkChip,
+  type PlanGateMarkChipProps,
+} from './compound/process/PlanGateMarkChip'
 export { default as PlanGateBlock, type PlanGateBlockProps } from './compound/process/PlanGateBlock'
 export {
   default as StoryPlanCallout,

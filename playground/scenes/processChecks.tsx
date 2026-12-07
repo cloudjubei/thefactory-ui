@@ -1,16 +1,36 @@
 import type { ReactNode } from 'react'
+import { MemoryRouter } from 'react-router-dom'
 import type {
   ProcessLedgerEntry,
   ProcessTimeBreakdown,
   ProjectCheckKnownFlake,
 } from 'thefactory-tools/types'
-import { processTimeDetailsView } from 'thefactory-ui/headless'
+import { processStepStates } from 'thefactory-tools/utils'
+import {
+  ApiProvider,
+  AppSettingsProvider,
+  AuthProvider,
+  FilesProvider,
+  ProjectsProvider,
+  processTimeDetailsView,
+  type DependencyResolution,
+  type SyncKVStorage,
+} from 'thefactory-ui/headless'
 // Not on the package's public surface: the pipeline draws a checks step's list and a time chip's
 // details itself. The showcase reaches into the source for them.
 import TimeDetailsPanel from '../../src/web/compound/chips/TimeDetailsPanel'
 import ProcessCheckList from '../../src/web/compound/process/ProcessCheckList'
+import { PipelineNode } from '../../src/web/compound/process/ProcessPipeline'
 import ProjectFlakesList from '../../src/web/compound/process/ProjectFlakesList'
-import type { Scene } from '../showcase/types'
+import type { Scene, SceneState } from '../showcase/types'
+import {
+  QUEUED_CHECK_STATES,
+  QUEUED_DONE_TIME,
+  QUEUED_DONE_WORK_MS,
+  QUEUED_NOW,
+  queuedCheckRun,
+  type QueuedCheckState,
+} from './queuedWorkFixtures'
 
 const NOW = 1_760_000_000_000
 const MIN = 60_000
@@ -34,6 +54,61 @@ function attempt(over: Partial<ProcessLedgerEntry>): ProcessLedgerEntry {
     ...over,
   }
 }
+
+const noop = () => {}
+const MEMORY: SyncKVStorage = { get: () => null, set: noop }
+const NO_TOKEN = { read: () => null, write: noop }
+const unresolved = (id: string): DependencyResolution => ({
+  id,
+  code: 'STORY_NOT_FOUND',
+  message: '',
+})
+
+/** The checks step's row on the pipeline, signed out with no backend, and its list beneath. */
+function QueuedStep({ state }: { state: QueuedCheckState }) {
+  const run = queuedCheckRun(state.attempt)
+  const step = processStepStates(run).find((one) => one.step.id === 'checks')!
+  const time =
+    state.id === 'done' ? processTimeDetailsView(QUEUED_DONE_TIME, QUEUED_DONE_WORK_MS) : undefined
+  return (
+    <AuthProvider storage={NO_TOKEN}>
+      <ApiProvider apiBaseUrl={null} wsBaseUrl={null} client="web">
+        <AppSettingsProvider storage={MEMORY}>
+          <ProjectsProvider>
+            <FilesProvider>
+              <MemoryRouter>
+                <div className="flex w-[560px] max-w-full flex-col gap-3 bg-(--surface-base) p-3">
+                  <ol className="m-0 list-none rounded-xl border border-(--border-subtle) bg-(--surface-raised) p-0 py-1.5">
+                    <PipelineNode
+                      run={run}
+                      state={step}
+                      now={QUEUED_NOW}
+                      stopHolder={undefined}
+                      managerLine={undefined}
+                      addedTag={undefined}
+                      resolveDependency={unresolved}
+                      onDrill={noop}
+                      onOpenPanel={noop}
+                    />
+                  </ol>
+                  <ProcessCheckList step={CHECK_STEP} latest={state.attempt} now={QUEUED_NOW} />
+                  {time ? <TimeDetailsPanel view={time} title="Checks" /> : null}
+                </div>
+              </MemoryRouter>
+            </FilesProvider>
+          </ProjectsProvider>
+        </AppSettingsProvider>
+      </ApiProvider>
+    </AuthProvider>
+  )
+}
+
+const QUEUED_SCENE_STATES: SceneState[] = QUEUED_CHECK_STATES.map((state) => ({
+  id: state.id,
+  title: state.title,
+  description: state.description,
+  render: () => <QueuedStep state={state} />,
+}))
 
 /** A checks step of run ed34ace8's project, held behind another full suite of thefactory-tools. */
 const WAITING = attempt({
@@ -178,11 +253,12 @@ export const PROCESS_CHECKS_SCENES: Scene[] = [
   {
     id: 'process-check-list',
     title: 'Checks step',
-    component: 'ProcessCheckList, TimeDetailsPanel',
+    component: 'ProcessCheckList, PipelineNode (ProcessPipeline), TimeDetailsPanel',
     group: 'Process',
     description:
-      'A checks step under its pipeline node and in its side panel. A whole-project check runs one at a time per project, so a step can wait its turn behind another check run of the same project — that wait shows with how long it has lasted, and counts as waiting, never as the step’s work.',
+      'A checks step under its pipeline node and in its side panel. Heavy work shares the machine, so a step can wait for a slot — its row says “Waiting for a slot” with its place in line and how long, and the list under it adds the host’s reason. A whole-project check also runs one at a time per project, so a step can wait its turn behind another check run of the same project, said in the host’s words. A wait counts as waiting, never as the step’s work.',
     states: [
+      ...QUEUED_SCENE_STATES,
       {
         id: 'waiting-turn',
         title: 'Waiting its turn',

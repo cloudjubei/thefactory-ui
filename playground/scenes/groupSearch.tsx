@@ -1,17 +1,11 @@
 import { MemoryRouter } from 'react-router-dom'
 import { ProjectSearchView } from 'thefactory-ui/web'
-import { fakeGroupSearch } from '../../src/fakeBackend/fixtures/groupMemberReads'
 import { FAKE_GROUP_ID } from '../../src/fakeBackend/fixtures/projects'
-import { OnFixtures, type FixtureRoutes } from './onFixtures'
+import { GROUP_SEARCH_ROUTES } from './groupSearchFixtures'
+import { OnFixtures } from './onFixtures'
 import type { Scene } from '../showcase/types'
 
 const noop = () => {}
-
-/** The group search the fake backend answers, for a scene on the real search hook. */
-export const GROUP_SEARCH_ROUTES: FixtureRoutes = {
-  'POST /api/v1/groups/{groupId}/files/search': ({ groupId }, _, body) =>
-    fakeGroupSearch(groupId ?? '', String((body as { query?: unknown })?.query ?? '')),
-}
 
 function GroupSearch({ query }: { query: string }) {
   return (

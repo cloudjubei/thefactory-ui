@@ -11,6 +11,7 @@ import { APP_BRIDGE_ASK_SCENES } from '../scenes/appBridgeAsks'
 import { APP_FEATURE_REQUEST_SCENES } from '../scenes/appFeatureRequest'
 import { APP_NOTE_SCENES } from '../scenes/appNotes'
 import { APP_NOTE_SEND_SCENES } from '../scenes/appNoteSend'
+import { POINTING_SCENES } from '../scenes/pointing'
 import { SCREENSHOT_ANNOTATION_SCENES } from '../scenes/screenshotAnnotation'
 import { REMOTE_BROWSER_SCENES } from '../scenes/remoteBrowser'
 import { APP_UNREAD_SCENES } from '../scenes/appUnread'
@@ -23,6 +24,7 @@ import { CHAT_STOP_SCENES } from '../scenes/chatStop'
 import { CHAT_TOOL_STEP_SCENES } from '../scenes/chatToolSteps'
 import { BACKGROUND_JOB_SCENES } from '../scenes/backgroundJobs'
 import { CIRCLING_SCENES } from '../scenes/circling'
+import { INTEGRATION_STOP_SCENES } from '../scenes/integrationStop'
 import { MERGE_RECOVERY_SCENES } from '../scenes/mergeRecoveries'
 import { MERGE_BASE_STOP_SCENES } from '../scenes/mergeBaseStop'
 import { CAPABILITY_SETTINGS_SCENES } from '../scenes/capabilitySettings'
@@ -50,6 +52,7 @@ import { SEND_TO_DEVELOPER_UNCHECKED_SCENES } from '../scenes/sendToDeveloperUnc
 import { RETRY_NOTE_DETAIL_SCENES } from '../scenes/retryNoteDetail'
 import { READY_ANSWER_SCENES } from '../scenes/readyAnswers'
 import { HAND_FINISH_SCENES } from '../scenes/handFinish'
+import { STOP_CAUSE_SCENES } from '../scenes/stopCause'
 import { REVIEW_GAP_SCENES } from '../scenes/reviewGap'
 import { RUN_WAITS_FOR_SCENES } from '../scenes/runWaitsFor'
 import { FEATURE_POOL_SCENES } from '../scenes/featurePool'
@@ -71,6 +74,7 @@ import { GROUP_HOME_SCENES } from '../scenes/groupHome'
 import { GROUP_SEARCH_SCENES } from '../scenes/groupSearch'
 import { PROJECT_RUNS_SCENES } from '../scenes/projectRuns'
 import { GROUP_SIGN_OFF_SCENES } from '../scenes/groupSignOff'
+import { GROUP_RUN_ADD_LEG_SCENES } from '../scenes/groupRunAddLeg'
 import { GROUP_STORY_SCENES } from '../scenes/groupStories'
 import { KNOWLEDGE_SCENES } from '../scenes/knowledge'
 import { KNOWLEDGE_EVALUATION_SCENES } from '../scenes/knowledgeEvaluation'
@@ -83,6 +87,8 @@ import { PROVIDER_CONNECTION_FORM_SCENES } from '../scenes/providerConnectionFor
 import { SIGN_OFF_OUTPUT_SETTINGS_SCENES } from '../scenes/signOffOutputSettings'
 import { PR_FIRST_DELIVERY_SCENES } from '../scenes/prFirstDelivery'
 import { GROUP_LEG_PUBLISH_SCENES } from '../scenes/groupLegPublish'
+import { GROUP_LEG_SETTINGS_SCENES } from '../scenes/groupLegSettings'
+import { GROUP_STOP_HELD_SCENES } from '../scenes/groupStopHeld'
 import { TICKET_FEEDBACK_SCENES } from '../scenes/ticketFeedback'
 import { TICKET_UPDATE_SCENES } from '../scenes/ticketUpdate'
 import { NAMED_LANDING_SCENES } from '../scenes/namedLanding'
@@ -128,6 +134,7 @@ import { STORY_CHANGE_ERROR_SCENES } from '../scenes/storyChangeErrors'
 import { STUCK_SCENES } from '../scenes/stuck'
 import { RETRY_DEFINITIONS_SCENES } from '../scenes/retryDefinitions'
 import { SUPERSEDED_FILINGS_SCENES } from '../scenes/supersededFilings'
+import { PROOF_SCOPE_SCENES } from '../scenes/proofScope'
 import { SPEND_LIMIT_SCENES } from '../scenes/spendLimit'
 import { STORY_WORK_SCENES } from '../scenes/storyWork'
 import { GROUP_TICKETS_SCENES } from '../scenes/groupTickets'
@@ -153,6 +160,7 @@ import { VARIANT_RUN_SCENES } from '../scenes/variantRun'
 import { GROUP_PROCESS_LAUNCH_SCENES } from '../scenes/groupProcessLaunch'
 import { GROUP_RUN_LEGS_SCENES } from '../scenes/groupRunLegs'
 import { SCRIPT_STEP_SCENES } from '../scenes/scriptStep'
+import { PROCESS_STEP_RULES_SCENES } from '../scenes/processStepRules'
 import { VIDEO_ATTACHMENT_SCENES } from '../scenes/videoAttachments'
 import { VIDEO_TIMELINE_SCENES } from '../scenes/videoTimeline'
 import { SHOWN_FILE_SCENES } from '../scenes/shownFiles'
@@ -226,6 +234,7 @@ export const SCENES: readonly Scene[] = [
   ...GROUP_PROCESS_LAUNCH_SCENES,
   ...GROUP_RUN_LEGS_SCENES,
   ...SCRIPT_STEP_SCENES,
+  ...PROCESS_STEP_RULES_SCENES,
   ...COST_CHIP_SCENES,
   ...PROCESS_CHECKS_SCENES,
   ...ACCEPTED_UNCHECKED_SCENES,
@@ -254,14 +263,17 @@ export const SCENES: readonly Scene[] = [
   ...RETRY_NOTE_DETAIL_SCENES,
   ...READY_ANSWER_SCENES,
   ...HAND_FINISH_SCENES,
+  ...STOP_CAUSE_SCENES,
   ...REVIEW_GAP_SCENES,
   ...CIRCLING_SCENES,
   ...MERGE_RECOVERY_SCENES,
+  ...INTEGRATION_STOP_SCENES,
   ...MERGE_BASE_STOP_SCENES,
   ...SPEND_LIMIT_SCENES,
   ...RETRY_DEFINITIONS_SCENES,
   ...WAITING_RETRY_NOTE_SCENES,
   ...SUPERSEDED_FILINGS_SCENES,
+  ...PROOF_SCOPE_SCENES,
   ...SIGNOFF_CHIP_SCENES,
   ...REGENERATED_MERGE_SCENES,
   ...RUN_ACCESS_SCENES,
@@ -289,6 +301,8 @@ export const SCENES: readonly Scene[] = [
   ...SIGN_OFF_OUTPUT_SETTINGS_SCENES,
   ...PR_FIRST_DELIVERY_SCENES,
   ...GROUP_LEG_PUBLISH_SCENES,
+  ...GROUP_LEG_SETTINGS_SCENES,
+  ...GROUP_STOP_HELD_SCENES,
   ...TICKET_UPDATE_SCENES,
   ...TICKET_FEEDBACK_SCENES,
   ...NAMED_LANDING_SCENES,
@@ -325,6 +339,7 @@ export const SCENES: readonly Scene[] = [
   ...TICKET_NEW_ITEMS_SCENES,
   ...AWS_SIGN_IN_SCENES,
   ...GROUP_SIGN_OFF_SCENES,
+  ...GROUP_RUN_ADD_LEG_SCENES,
   ...DESIGN_SCENES,
   ...LEAVE_GUARD_SCENES,
   ...APP_BRIDGE_ASK_SCENES,
@@ -332,6 +347,7 @@ export const SCENES: readonly Scene[] = [
   ...APP_UNREAD_SCENES,
   ...APP_NOTE_SCENES,
   ...APP_NOTE_SEND_SCENES,
+  ...POINTING_SCENES,
   ...SCREENSHOT_ANNOTATION_SCENES,
   ...REMOTE_BROWSER_SCENES,
   ...DOCUMENT_REPORT_SCENES,

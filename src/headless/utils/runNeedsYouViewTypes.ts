@@ -1,5 +1,7 @@
 import type { ProcessNeedsYouResolution } from 'thefactory-tools/types'
 
+import type { RunNeedsYouOfferActions } from './runNeedsYouOffersTypes'
+
 /** One "Needs you" item as its card shows it. */
 export type NeedsYouCard = {
   /** The item's id — `processNeedsYouItemId` of its words. */
@@ -33,12 +35,16 @@ export type RunNeedsYouFocus = { itemId: string; seq: number }
 export type RunNeedsYouActions = {
   /** How a person settled the items, by id — the run's own record. */
   resolutions: Readonly<Record<string, ProcessNeedsYouResolution>> | undefined
+  /** The project the run works in, whose items alone are cards; absent for a run that spans its group. */
+  projectId: string | undefined
   /** Open the run's chat with the item quoted, ready to send. */
   onDiscuss: (card: NeedsYouCard) => void
   /** Mark the item fine as it is. */
   onResolve: (card: NeedsYouCard) => void
   /** Hand every open item to the manager in the run's chat, to weigh and propose a course for each. */
   onTriage?: (cards: readonly NeedsYouCard[]) => void
+  /** Choose where a new piece an item asks about goes, from the placements it offers. */
+  offers?: RunNeedsYouOfferActions
   /** The item a link opened the run on: the report is shown and the item brought into view, lit. */
   focus?: RunNeedsYouFocus
 }

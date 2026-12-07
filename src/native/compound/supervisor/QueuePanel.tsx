@@ -4,23 +4,24 @@ import { workQueueEntryKey } from 'thefactory-tools/utils'
 
 import type { UseWorkQueue } from '../../../headless/hooks/useWorkQueue'
 import { WORK_QUEUE_COPY } from '../../../headless/utils/workQueueConstants'
-import type { WorkQueueCandidate, WorkQueueRowView } from '../../../headless/utils/workQueueTypes'
+import type { WorkQueueRowView } from '../../../headless/utils/workQueueTypes'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
 import { IconArrowDown, IconArrowUp, IconClose, IconPlus } from '../../icons'
 
 export type QueuePanelProps = {
-  queue: Pick<UseWorkQueue, 'view' | 'loading' | 'error' | 'moveUp' | 'moveDown' | 'remove' | 'add'>
-  candidates?: readonly WorkQueueCandidate[]
+  queue: Pick<
+    UseWorkQueue,
+    'view' | 'candidates' | 'loading' | 'error' | 'moveUp' | 'moveDown' | 'remove' | 'add'
+  >
   onOpen?: (row: WorkQueueRowView) => void
 }
 
 /** Native peer of the web `QueuePanel`. */
-export default function QueuePanel({ queue, candidates = [], onOpen }: QueuePanelProps) {
+export default function QueuePanel({ queue, onOpen }: QueuePanelProps) {
   const { theme, status } = useNativeTheme()
   const [adding, setAdding] = useState(false)
   const view = queue.view
-  const queued = new Set(view?.rows.map((r) => r.key) ?? [])
-  const addable = candidates.filter((c) => !queued.has(workQueueEntryKey(c.entry)))
+  const candidates = queue.candidates
   const caption = {
     fontSize: 11,
     fontWeight: '600' as const,
@@ -88,7 +89,7 @@ export default function QueuePanel({ queue, candidates = [], onOpen }: QueuePane
           style={{ borderWidth: 1, borderColor: theme.border.subtle, borderRadius: 8 }}
           accessibilityLabel={WORK_QUEUE_COPY.addPick}
         >
-          {addable.map((candidate) => (
+          {candidates.map((candidate) => (
             <Pressable
               key={workQueueEntryKey(candidate.entry)}
               accessibilityLabel={`Queue ${candidate.title}`}
@@ -100,6 +101,7 @@ export default function QueuePanel({ queue, candidates = [], onOpen }: QueuePane
               style={{ paddingHorizontal: 12, paddingVertical: 10 }}
             >
               <Text style={{ fontSize: 14, color: theme.text.primary }}>{candidate.title}</Text>
+              {candidate.where ? <Text style={small}>{candidate.where}</Text> : null}
             </Pressable>
           ))}
         </View>

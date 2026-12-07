@@ -68,7 +68,11 @@ function decidedByText(
 ): string | undefined {
   if (override.decidedBy === 'person') {
     const via =
-      override.decidedVia && override.decidedVia !== 'tool' && override.decidedVia !== 'manager'
+      override.decidedVia &&
+      override.decidedVia !== 'tool' &&
+      override.decidedVia !== 'manager' &&
+      override.decidedVia !== 'api' &&
+      override.decidedVia !== 'process'
         ? override.decidedVia
         : undefined
     return via

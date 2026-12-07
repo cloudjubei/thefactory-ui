@@ -1,5 +1,12 @@
 import { useMemo, useState } from 'react'
-import type { ProcessProposal, WorkQueue, WorkQueueEntry } from 'thefactory-tools/types'
+import type {
+  ProcessProposal,
+  ProcessRunModel,
+  WorkQueueCandidate,
+  WorkQueueEntry,
+  WorkQueueEntryState,
+  WorkQueueRead,
+} from 'thefactory-tools/types'
 import {
   withQueueEntryAdded,
   withQueueEntryMoved,
@@ -10,18 +17,20 @@ import {
   storyLaunchGrant,
   storyReadinessView,
   supervisorPanelView,
+  withWorkQueueEntries,
+  workQueueAddable,
   workQueueMoveIndex,
   workQueueView,
+  type LaunchModelChipSlot,
   type PendingToolGrant,
   type ScopeStop,
   type StoryReadinessView,
   type SupervisorRecord,
   type UseSupervisor,
   type UseWorkQueue,
-  type WorkQueueCandidate,
-  type WorkQueueEntryStates,
   type WorkQueueSlots,
 } from 'thefactory-ui/headless'
+import type { GetStoryResponse, ModelInfo } from '../../src/headless/api'
 import { FAKE_PROCESS_RUN_STATISTICS } from '../../src/fakeBackend/fixtures/processRuns'
 import { FAKE_DATA_STORY_ID, fakeDataLaunchProposal } from './fakeDataInProductFixtures'
 import type { FixtureRoutes } from './onFixtures'
@@ -58,7 +67,7 @@ const TITLES: Readonly<Record<string, string>> = {
   'story:thefactory-tools/tool-slips': 'Tool-call slips page',
 }
 
-const STATES: WorkQueueEntryStates = {
+const STATES: Record<string, WorkQueueEntryState> = {
   'story:thefactory-tools/queue-panel': { running: true },
   'story:thefactory-tools/supervisor-panel': { ready: true },
   'story:thefactory-tools/plan-first': { ready: false },
@@ -66,6 +75,14 @@ const STATES: WorkQueueEntryStates = {
   'story:thefactory-tools/readiness-badge': { ready: false },
   'story:thefactory-tools/slots-route': { done: true },
 }
+
+/** The project or group each queued entry is in, as the read names it. */
+const WHERES: Readonly<Record<string, string>> = Object.fromEntries(
+  ENTRIES.map((entry) => [
+    workQueueEntryKey(entry),
+    entry.kind === 'story' ? 'TheFactory tools' : 'TheFactory',
+  ]),
+)
 
 /** Where the queue panel is shown. */
 export type QueueCase = 'empty' | 'mixed' | 'cap-reached'
@@ -103,34 +120,39 @@ const SLOTS: Readonly<Record<QueueCase, WorkQueueSlots>> = {
   },
 }
 
-/** Stories the person may add, the queued ones among them. */
-export const QUEUE_CANDIDATES: readonly WorkQueueCandidate[] = [
-  { entry: story('queue-panel'), title: TITLES['story:thefactory-tools/queue-panel']! },
-  { entry: story('video-digest'), title: TITLES['story:thefactory-tools/video-digest']! },
-  { entry: story('tool-slips'), title: TITLES['story:thefactory-tools/tool-slips']! },
+/** The unfinished work the queue's read offers to add, none of it queued. */
+const QUEUE_CANDIDATES: WorkQueueCandidate[] = [
+  {
+    entry: story('video-digest'),
+    title: TITLES['story:thefactory-tools/video-digest']!,
+    where: 'TheFactory tools',
+  },
+  {
+    entry: story('tool-slips'),
+    title: TITLES['story:thefactory-tools/tool-slips']!,
+    where: 'TheFactory tools',
+  },
 ]
 
 /**
- * The queue panel's hook on the board: the case's queue and slots, changed in
- * the page as the real hook changes it on the routes — moves, adds and removes
- * show at once, and nothing goes to a server.
+ * The queue panel's hook on the board: the case's queue as read — states,
+ * titles and the work it may add — and its slots, changed in the page as the
+ * real hook changes it on the routes: moves, adds and removes show at once,
+ * and nothing goes to a server.
  */
 export function useBoardWorkQueue(which: QueueCase): UseWorkQueue {
-  const [queue, setQueue] = useState<WorkQueue>(() => ({
+  const [queue, setQueue] = useState<WorkQueueRead>(() => ({
     scope: { kind: 'project', projectId: PROJECT },
     entries: which === 'empty' ? [] : [...ENTRIES],
+    states: STATES,
+    titles: TITLES,
+    wheres: WHERES,
+    candidates: QUEUE_CANDIDATES,
   }))
-  const view = useMemo(
-    () =>
-      workQueueView(queue, {
-        slots: SLOTS[which],
-        states: STATES,
-        titles: TITLES,
-      }),
-    [queue, which],
-  )
+  const view = useMemo(() => workQueueView(queue, { slots: SLOTS[which] }), [queue, which])
+  const candidates = useMemo(() => workQueueAddable(queue), [queue])
   const change = (next: (entries: WorkQueueEntry[]) => WorkQueueEntry[]) =>
-    setQueue((q) => ({ ...q, entries: next(q.entries) }))
+    setQueue((q) => withWorkQueueEntries(q, next(q.entries)))
   const move = (entry: WorkQueueEntry, index: number) =>
     change((entries) => withQueueEntryMoved(entries, entry, index))
   const step = (entry: WorkQueueEntry, by: 1 | -1) =>
@@ -140,6 +162,7 @@ export function useBoardWorkQueue(which: QueueCase): UseWorkQueue {
     })
   return {
     view,
+    candidates,
     loading: false,
     moveUp: (entry) => step(entry, -1),
     moveDown: (entry) => step(entry, 1),
@@ -262,7 +285,7 @@ const STOPS: ScopeStop[] = [
 ] as ScopeStop[]
 
 /** Where the supervisor panel is shown. */
-export type SupervisorCase = 'on' | 'off' | 'quiet'
+export type SupervisorCase = 'on' | 'off' | 'quiet' | 'overseer-none' | 'overseer-set'
 
 export const SUPERVISOR_CASES: readonly { id: SupervisorCase; label: string; note: string }[] = [
   {
@@ -280,28 +303,88 @@ export const SUPERVISOR_CASES: readonly { id: SupervisorCase; label: string; not
     label: 'On, nothing yet',
     note: 'Switched on with nothing done and nothing waiting.',
   },
+  {
+    id: 'overseer-none',
+    label: 'Overseer, no fallback model',
+    note: 'The Overseer’s panel with no fallback model: the line says a credit stop waits for the person, and the launch model chip picks one (a CLI and its model, or the API). There is nothing to clear.',
+  },
+  {
+    id: 'overseer-set',
+    label: 'Overseer, fallback model set',
+    note: 'The Overseer’s panel with Codex · gpt-5 set: the line names it, the chip shows it, and Clear removes it. Each pick applies at once on the board.',
+  },
 ]
 
 export const supervisorCase = (value: string | null | undefined): SupervisorCase =>
   SUPERVISOR_CASES.find((c) => c.id === value)?.id ?? 'on'
 
-/** The supervisor panel's hook on the board: the case's record, the switch flipping in the page. */
+const BOARD_FALLBACK: ProcessRunModel = { runner: 'cli', cli: 'codex', model: 'gpt-5' }
+
+/** The supervisor panel's hook on the board: the case's record, the switch and the Overseer's fallback model changing in the page. */
 export function useBoardSupervisor(which: SupervisorCase): UseSupervisor {
   const [enabled, setEnabled] = useState(which !== 'off')
-  const quiet = which === 'quiet'
+  const overseer = which === 'overseer-none' || which === 'overseer-set'
+  const [fallbackModel, setFallbackModel] = useState<ProcessRunModel | null>(
+    which === 'overseer-set' ? BOARD_FALLBACK : null,
+  )
+  const quiet = which === 'quiet' || overseer
+  const shownFallback = overseer
+    ? fallbackModel
+    : { runner: 'cli' as const, cli: 'claude', model: 'claude-sonnet-4-5' }
   const record: SupervisorRecord = {
-    scope: { kind: 'project', projectId: PROJECT },
+    scope: overseer ? { kind: 'overseer' } : { kind: 'project', projectId: PROJECT },
     enabled,
     agent: true,
     actions: quiet ? [] : ACTIONS,
-    fallbackModel: { runner: 'cli', cli: 'claude', model: 'claude-sonnet-4-5' },
+    ...(shownFallback ? { fallbackModel: shownFallback } : {}),
   }
   return {
     view: supervisorPanelView(record, quiet ? [] : STOPS),
     loading: false,
     setEnabled,
+    setFallbackModel,
     toggle: () => setEnabled((on) => !on),
     refresh: () => {},
+  }
+}
+
+const BOARD_CLI_MODELS: ModelInfo[] = [
+  { id: 'claude-opus-5-5', label: 'Opus 5.5', cli: 'claude-code' },
+  { id: 'claude-sonnet-5-5', label: 'Sonnet 5.5', cli: 'claude-code' },
+  { id: 'gpt-5', label: 'gpt-5', cli: 'codex' },
+  { id: 'gpt-5-mini', label: 'gpt-5-mini', cli: 'codex' },
+]
+
+const BOARD_API_CONFIG = {
+  id: 'cfg-1',
+  name: 'Claude Opus',
+  provider: 'anthropic',
+  model: 'claude-opus-5-5',
+}
+
+/**
+ * The launch model chip's props on the board, as a host fills them from the
+ * slot: the CLI and its models, or the API; each pick goes to the slot.
+ */
+export function boardLaunchChipProps(slot: LaunchModelChipSlot) {
+  const useCli = !slot.api && slot.cli !== undefined
+  return {
+    editable: true,
+    ...(useCli ? (slot.model ? { model: slot.model } : {}) : { model: BOARD_API_CONFIG.model }),
+    activeConfig: BOARD_API_CONFIG,
+    recents: [BOARD_API_CONFIG],
+    configs: [BOARD_API_CONFIG],
+    onPick: () => slot.onPickApi(),
+    onOpenSettings: () => {},
+    getPrice: async () => undefined,
+    useCli,
+    onToggleUseCli: (next: boolean) =>
+      next ? slot.onPickCli('claude-code', undefined, undefined) : slot.onPickApi(),
+    enabledClis: ['claude-code', 'codex'],
+    activeCli: slot.cli ?? null,
+    onPickCli: (cli: string) => slot.onPickCli(cli, undefined, undefined),
+    cliModels: BOARD_CLI_MODELS.filter((m) => m.cli === slot.cli),
+    onPickCliModel: slot.onPick,
   }
 }
 
@@ -422,3 +505,10 @@ export function planFirstGrant(
 /** What Start run sent of planning, as the scenes show it. */
 export const planFirstSentLine = (sent: Record<string, unknown>): string =>
   `Sent planning: ${JSON.stringify(sent.planning ?? null)}`
+
+/** Two stories for the board's readiness footer: one ready, one with problems. */
+export function readinessBoardStories(): GetStoryResponse[] {
+  const card = (id: string, title: string) =>
+    ({ id, title, status: 'pending', features: [] }) as unknown as GetStoryResponse
+  return [card('board-ready', 'Queue panel'), card('board-lacking', 'Supervisor panel')]
+}

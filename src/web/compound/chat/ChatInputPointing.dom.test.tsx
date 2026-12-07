@@ -1,0 +1,110 @@
+import type { ReactNode } from 'react'
+import { cleanup, fireEvent, render } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { APP_POINTING_DEFAULT_OPTIONS } from '../../../headless/utils/appNotesConstants'
+import type { AppNote, AppPointing } from '../../../headless/utils/appNotesTypes'
+import ChatInput from './ChatInput'
+
+vi.stubGlobal(
+  'ResizeObserver',
+  class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  },
+)
+vi.mock('../files/FileMentionsTextarea', () => ({
+  default: ({ placeholder }: { placeholder?: string }) => (
+    <textarea aria-label="Message input" placeholder={placeholder} />
+  ),
+}))
+vi.mock('../../primitives/Tooltip', () => ({
+  default: ({ children }: { children: ReactNode }) => children,
+}))
+
+afterEach(cleanup)
+
+const NOTE: AppNote = {
+  id: 'a',
+  projectId: 'p',
+  comment: '',
+  targets: [{ kind: 'element', selector: '#u', outerHtml: '<button>Upgrade</button>' }],
+  screenshotFile: '.factory/attachments/u.png',
+}
+
+const POINTING: AppPointing = {
+  source: { kind: 'app', url: '/settings/billing', title: 'Billing' },
+  name: 'Acme app',
+  mode: 'pick',
+  onModeChange: () => {},
+  options: { ...APP_POINTING_DEFAULT_OPTIONS, pictures: false },
+  onOptionsChange: () => {},
+  onClose: () => {},
+}
+
+describe('ChatInput pointing', () => {
+  it('offers the + menu in place of the paperclip where the chat can point', () => {
+    const point = vi.fn()
+    const view = render(
+      <ChatInput value="" onChange={() => {}} onSend={() => {}} onPointAtApp={point} />,
+    )
+    expect(view.queryByLabelText('Attach files')).toBeNull()
+    fireEvent.click(view.getByLabelText('Add'))
+    fireEvent.click(view.getByRole('menuitem', { name: /Point at the app/ }))
+    expect(point).toHaveBeenCalledOnce()
+  })
+
+  it('keeps the paperclip where it cannot', () => {
+    const view = render(<ChatInput value="" onChange={() => {}} onSend={() => {}} />)
+    expect(view.getByLabelText('Attach files')).toBeTruthy()
+    expect(view.queryByLabelText('Add')).toBeNull()
+  })
+
+  it('shows the bar above the composer and the note rows inside it, as the options say', () => {
+    const show = vi.fn()
+    const view = render(
+      <ChatInput
+        value=""
+        onChange={() => {}}
+        onSend={() => {}}
+        appNotes={[NOTE]}
+        pointing={POINTING}
+        onShowNote={show}
+        linkedNoteId="a"
+        onLinkNote={() => {}}
+      />,
+    )
+    expect(view.getByRole('region', { name: 'Pointing at Acme app' })).toBeTruthy()
+    expect(view.getByText('1 note for the agent')).toBeTruthy()
+    expect(view.container.querySelector('[data-picture]')).toBeNull()
+    expect(view.getByRole('listitem').getAttribute('data-linked')).toBe('true')
+    expect(view.getByLabelText('Message input').getAttribute('placeholder')).toBe(
+      'Add a message (optional)…',
+    )
+    fireEvent.click(view.getByLabelText('Show it on the page'))
+    expect(show).toHaveBeenCalledExactlyOnceWith('a')
+  })
+
+  it('asks which project from the + menu in a group chat, and shows what the agent shares in the bar', () => {
+    const point = vi.fn()
+    const view = render(
+      <ChatInput
+        value=""
+        onChange={() => {}}
+        onSend={() => {}}
+        onPointAtApp={point}
+        pointingProjects={[
+          { id: 'ui', title: 'UI', hasApp: true },
+          { id: 'web', title: 'Web', hasApp: true },
+        ]}
+        pointing={POINTING}
+        pointingShare={<p>Agent driving acme.dev</p>}
+      />,
+    )
+    expect(view.getByText('Agent driving acme.dev')).toBeTruthy()
+    fireEvent.click(view.getByLabelText('Add'))
+    fireEvent.click(view.getByRole('menuitem', { name: /Point at the app/ }))
+    fireEvent.click(view.getByRole('menuitem', { name: 'Web app' }))
+    expect(point).toHaveBeenCalledExactlyOnceWith('web')
+  })
+})

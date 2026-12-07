@@ -16,6 +16,7 @@ export const PROCESS_ACCEPTED_BY: Record<ProcessDecidedBy, string> = {
   person: 'you',
   manager: 'the manager',
   agent: 'an agent',
+  process: 'the process',
 }
 
 /** How a line about steps accepted unchecked ends. */

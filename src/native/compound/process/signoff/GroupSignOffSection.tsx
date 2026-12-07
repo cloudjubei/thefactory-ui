@@ -48,6 +48,8 @@ export type GroupSignOffSectionProps = {
   onCopy?: (text: string) => unknown
   /** The app's file picker, for a Loom walkthrough's video; without it a step takes a link alone. */
   pickLoomVideo?: () => Promise<ChatAttachmentFile[]>
+  /** The app's file picker, for a file a person adds at the sign-off; without it there is no Add a file. */
+  pickFiles?: () => Promise<ChatAttachmentFile[]>
 }
 
 function RepoLoom({
@@ -78,6 +80,7 @@ export default function GroupSignOffSection({
   onSaveFile,
   onCopy,
   pickLoomVideo,
+  pickFiles,
 }: GroupSignOffSectionProps) {
   const { theme } = useNativeTheme()
   const signOff = useGroupSignOff(group.id)
@@ -132,10 +135,11 @@ export default function GroupSignOffSection({
           extraChips={chips}
           {...(onSaveFile ? { onSaveFile } : {})}
           {...(pickLoomVideo ? { pickLoomVideo } : {})}
+          {...(pickFiles ? { pickFiles } : {})}
         />
       )
     },
-    [storyOf, theme, onSaveFile, pickLoomVideo],
+    [storyOf, theme, onSaveFile, pickLoomVideo, pickFiles],
   )
 
   if (!screen) {
@@ -175,7 +179,7 @@ export default function GroupSignOffSection({
             <SignOffFileAdd
               places={filePlaces}
               files={{ ...signOffFiles, add: addFile }}
-              {...(pickLoomVideo ? { pickFiles: pickLoomVideo } : {})}
+              {...(pickFiles ? { pickFiles } : {})}
             />
             {!screen.reviewHandoff ? (
               <GroupTicketUpdatePanel

@@ -12,6 +12,7 @@ import {
 
 /** What the process editor says of a process's inputs and its steps' new switches. */
 export const PROCESS_EDITOR_COPY = {
+  loopsHeading: 'Loops',
   inputsHeading: 'Inputs',
   inputsHint: 'What a launch fills in. A process with inputs can start with no story.',
   addInput: 'Add input',
@@ -32,6 +33,32 @@ export const PROCESS_EDITOR_COPY = {
   serveVariantHint: 'The product is up at the variant’s refs before the agent starts.',
   seededNote:
     'This process ships with Overseer. Once you edit it, it is yours and Overseer updates leave it alone.',
+  checks: 'Checks',
+  checksDefault: 'Default',
+  checksPlus: 'Default plus…',
+  checksWithout: 'Default without…',
+  checksOnly: 'Only…',
+  checksUnknown: 'unknown',
+  checksUnknownHint: 'Marked unknown: the project has no such check, so a save is refused.',
+  checksPickOne: 'Pick at least one check.',
+  checksNoScan: 'No checks scanned for this project yet.',
+  checksNonePicked: 'none picked',
+  checksLine: {
+    'default-plus': (ids: string): string => `Default + ${ids}`,
+    select: (ids: string): string => `Default without ${ids}`,
+    only: (ids: string): string => `Only ${ids}`,
+  },
+  processSource: 'Process',
+  processFixed: 'Fixed',
+  processFromInput: 'Named at launch',
+  processFromInputPick: 'Input',
+  processFromInputNone: 'Add a text input first.',
+  fromInputLine: (label: string): string => `Runs the process the launch names in ${label}`,
+  spendCap: 'Spend cap per run (USD)',
+  spendCapHint: 'A launch with no spend cap gets this.',
+  spendCapInvalid: 'Enter an amount above 0.',
+  spendCapLine: (amount: string): string => `Spend cap per run: $${amount}`,
+  largeLoopNeedsCap: (attempts: number): string => `Over ${attempts} attempts needs a spend cap`,
 } as const
 
 export const PROCESS_INPUT_KIND_LABELS: Readonly<Record<ProcessInputKind, string>> = {
@@ -60,8 +87,9 @@ export function blankProcessInputField(index: number): ProcessInputField {
 }
 
 /**
- * A process with one input changed: a step that fans out over it follows its
- * new name, a variants input keeps the fields it has and any other holds none. Pure.
+ * A process with one input changed: a step that fans out over it or takes its
+ * process from it follows its new name, a variants input keeps the fields it
+ * has and any other holds none. Pure.
  */
 export function setProcessInput(
   definition: ProcessDefinition,
@@ -79,6 +107,9 @@ export function setProcessInput(
     ...definition,
     inputs: definition.inputs?.map((input, at) => (at === index ? next : input)),
     steps: definition.steps.map((step) => {
+      if (renamed && step.processFromInput === before.name) {
+        return { ...step, processFromInput: next.name }
+      }
       const over = step.expand
       if (typeof over !== 'object' || over.input !== before.name) return step
       if (stopsFanning) {
@@ -132,11 +163,16 @@ export function isSeededProcess(definition: Pick<ProcessDefinition, 'seeded'>): 
   return definition.seeded === true
 }
 
+/** Whether a process can run with no story: one a launch names for a step to run. Pure. */
+export function processRunsWithoutStory(
+  definition: Pick<ProcessDefinition, 'id' | 'name' | 'steps'>,
+): boolean {
+  return processStorylessLaunchProblem(definition) === undefined
+}
+
 /** Whether a process starts from a form of inputs, with no story. Pure. */
 export function processStartsFromForm(
   definition: Pick<ProcessDefinition, 'id' | 'name' | 'steps' | 'inputs'>,
 ): boolean {
-  return (
-    (definition.inputs?.length ?? 0) > 0 && processStorylessLaunchProblem(definition) === undefined
-  )
+  return (definition.inputs?.length ?? 0) > 0 && processRunsWithoutStory(definition)
 }

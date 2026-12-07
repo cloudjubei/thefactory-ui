@@ -33,7 +33,13 @@ export function LaunchCapField({
   return (
     <Field
       label={`${field.label} (${field.unit})`}
-      hint={field.fromProject ? LAUNCH_CAPS_COPY.fromProject : field.hint}
+      hint={
+        field.fromProcess
+          ? LAUNCH_CAPS_COPY.fromProcess
+          : field.fromProject
+            ? LAUNCH_CAPS_COPY.fromProject
+            : field.hint
+      }
       {...(field.error ? { error: field.error } : {})}
     >
       <Input

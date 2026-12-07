@@ -6,8 +6,10 @@ import {
   NEEDS_YOU_FINE_LABEL,
   NEEDS_YOU_FOCUS_LIT_MS,
   NEEDS_YOU_TRIAGE_LABEL,
+  runNeedsYouChoosingCard,
   runNeedsYouView,
   useRunNeedsYou,
+  useRunNeedsYouOffers,
   type NeedsYouCardsView,
   type ReportSectionView,
   type RunNeedsYouActions,
@@ -16,6 +18,7 @@ import { useNativeTheme } from '../../../hooks/useNativeTheme'
 import { IconChat, IconCheck } from '../../../icons'
 import { nativeRadii } from '../../../../tokens/native'
 import Markdown from '../../Markdown'
+import NeedsYouOffers from './NeedsYouOffers'
 import SignoffSection from './SignoffSection'
 
 export type NeedsYouSectionProps = {
@@ -33,7 +36,7 @@ export default function NeedsYouSection({ section }: NeedsYouSectionProps) {
   const actions = useRunNeedsYou()
   const body = { fontSize: 13, color: theme.text.secondary } as const
   if (actions) {
-    const view = runNeedsYouView(section.body, actions.resolutions)
+    const view = runNeedsYouView(section.body, actions.resolutions, actions.projectId)
     return (
       <SignoffSection
         title={section.title}
@@ -79,6 +82,7 @@ function NeedsYouCards({
 }) {
   const { theme, status } = useNativeTheme()
   const [lit, setLit] = useState<string | undefined>()
+  const offers = useRunNeedsYouOffers(actions.offers)
   const focus = actions.focus
   useEffect(() => {
     if (!focus) return
@@ -92,6 +96,7 @@ function NeedsYouCards({
     )
   }
   const onTriage = view.openCount > 0 ? actions.onTriage : undefined
+  const cards = view.cards.map((card) => runNeedsYouChoosingCard(card, offers.choices[card.id]))
   return (
     <View style={{ gap: 8 }}>
       {onTriage ? (
@@ -117,7 +122,7 @@ function NeedsYouCards({
           </Text>
         </Pressable>
       ) : null}
-      {view.cards.map((card) => (
+      {cards.map((card) => (
         <View
           key={card.id}
           style={{
@@ -154,6 +159,7 @@ function NeedsYouCards({
               </Text>
             ) : null}
           </View>
+          <NeedsYouOffers card={card} offers={offers} />
           {card.open ? (
             <View style={{ flexDirection: 'row', gap: 6 }}>
               <Pressable

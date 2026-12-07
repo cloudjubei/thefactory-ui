@@ -5,15 +5,19 @@ import {
   deleteCliAuthCache,
   listCliAgentSubscriptionWindows,
   listCliAuthCaches,
+  listCliCapabilityScorecards,
+  listCliImageVersions,
 } from '../api/generated'
 import type { CliAgentSubscriptionWindowEntry } from '../api/generated'
 import { CliConfigsProvider, useCliConfigs } from './CliConfigsContext'
+
+const auth = vi.hoisted(() => ({ token: 'test' as string | null }))
 
 vi.mock('../api', () => {
   const ws = { on: () => () => {} }
   return {
     useApi: () => ({ ws, wsState: 'open' }),
-    useAuth: () => ({ token: 'test' }),
+    useAuth: () => ({ token: auth.token }),
   }
 })
 
@@ -27,6 +31,8 @@ vi.mock('../api/generated', () => ({
 }))
 
 const windows = vi.mocked(listCliAgentSubscriptionWindows)
+const imageVersions = vi.mocked(listCliImageVersions)
+const scorecards = vi.mocked(listCliCapabilityScorecards)
 const caches = vi.mocked(listCliAuthCaches)
 const credential = {
   id: 'codex-login',
@@ -119,5 +125,57 @@ describe('CLI credential refresh and advisory plan windows', () => {
 
     await act(async () => older.resolve(response([{ ...snapshot, runId: 'older-run' }])))
     expect(result.current.subscriptionWindows).toEqual([snapshot])
+  })
+})
+
+describe('reads that need a signed-in backend', () => {
+  const image = { cli: 'codex', installed: '1.2.0', latest: '1.2.0', state: 'current' }
+  const scorecard = { cli: 'codex', modelId: 'gpt-5', checks: [] }
+
+  beforeEach(() => {
+    vi.resetAllMocks()
+    caches.mockResolvedValue(response([credential]))
+    windows.mockResolvedValue(response([]))
+    imageVersions.mockResolvedValue(response({ images: [image], docker: 'missing' }) as never)
+    scorecards.mockResolvedValue(response([scorecard]) as never)
+  })
+
+  afterEach(() => {
+    auth.token = 'test'
+  })
+
+  it('asks for nothing while signed out, so a page with no backend still draws', async () => {
+    auth.token = null
+    const { result } = renderHook(useCliConfigs, { wrapper: CliConfigsProvider })
+    await act(async () => {})
+
+    expect(imageVersions).not.toHaveBeenCalled()
+    expect(scorecards).not.toHaveBeenCalled()
+    expect(caches).not.toHaveBeenCalled()
+    expect(result.current.cliImageVersions).toEqual([])
+    expect(result.current.capabilityScorecards).toEqual([])
+  })
+
+  it('reads the CLI images and scorecards once a sign-in arrives', async () => {
+    auth.token = null
+    const { result, rerender } = renderHook(useCliConfigs, { wrapper: CliConfigsProvider })
+    await act(async () => {})
+    expect(imageVersions).not.toHaveBeenCalled()
+
+    auth.token = 'signed-in'
+    rerender()
+
+    await waitFor(() => expect(result.current.cliImageVersions).toEqual([image]))
+    expect(result.current.cliImagesLoading).toBe(false)
+    expect(result.current.capabilityScorecards).toEqual([scorecard])
+    expect(imageVersions).toHaveBeenCalledOnce()
+    expect(scorecards).toHaveBeenCalledOnce()
+  })
+
+  it('reads them at once when already signed in', async () => {
+    const { result } = renderHook(useCliConfigs, { wrapper: CliConfigsProvider })
+
+    await waitFor(() => expect(result.current.cliImageVersions).toEqual([image]))
+    expect(result.current.capabilityScorecards).toEqual([scorecard])
   })
 })

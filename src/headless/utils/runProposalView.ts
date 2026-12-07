@@ -9,6 +9,9 @@ import {
 import {
   ANSWER_GROUP_RUN_PARK_TOOL_NAME,
   ANSWER_RUN_PARK_TOOL_NAME,
+  ASK_PROJECT_FOR_STOP_CAUSE_TOOL_NAME,
+  FIX_STOP_CAUSE_HERE_TOOL_NAME,
+  RUN_PROPOSAL_STOP_CAUSE,
   CLOSE_RUN_FEATURES_TOOL_NAME,
   SETTLE_RUN_ALREADY_LANDED_TOOL_NAME,
   MARK_GROUP_LEG_LANDED_TOOL_NAME,
@@ -571,6 +574,36 @@ function runActionView(
       ],
       effect: effect ?? RUN_PROPOSAL_SEND_BACK.effect,
       approveLabel: RUN_PROPOSAL_SEND_BACK.approveLabel,
+    }
+  }
+  if (
+    toolName === FIX_STOP_CAUSE_HERE_TOOL_NAME ||
+    toolName === ASK_PROJECT_FOR_STOP_CAUSE_TOOL_NAME
+  ) {
+    const fix = toolName === FIX_STOP_CAUSE_HERE_TOOL_NAME
+    const projectId = text(hostDetail, 'projectId') ?? text(args, 'projectId')
+    const missing = text(hostDetail, 'missing')
+    const evidence = text(hostDetail, 'evidence')
+    const label = fix
+      ? RUN_PROPOSAL_STOP_CAUSE.fixLabel
+      : RUN_PROPOSAL_STOP_CAUSE.askLabel(projectId ?? RUN_PROPOSAL_STOP_CAUSE.anotherProject)
+    return {
+      ...base,
+      kind: 'stop-cause',
+      kindLabel: label,
+      tone: 'working',
+      title: text(hostDetail, 'runTitle') ?? text(hostDetail, 'runId') ?? runTitle,
+      sections: [
+        ...wordsSection(
+          'missing',
+          RUN_PROPOSAL_LINE_LABELS.causedIn(projectId ?? RUN_PROPOSAL_STOP_CAUSE.otherProject),
+          missing,
+        ),
+        ...wordsSection('evidence', RUN_PROPOSAL_LINE_LABELS.causeEvidence, evidence),
+      ],
+      effect:
+        effect ?? (fix ? RUN_PROPOSAL_STOP_CAUSE.fixEffect : RUN_PROPOSAL_STOP_CAUSE.askEffect),
+      approveLabel: label,
     }
   }
   const waitAction = RUN_PROPOSAL_WAIT_ACTIONS[toolName]

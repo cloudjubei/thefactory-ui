@@ -14,6 +14,7 @@ import {
   PROCESS_EDITOR_COPY,
   withProcessExpand,
   PROCESS_GATE_LOOP_NO_LIMIT,
+  PROCESS_LOOP_MAX_ITERATIONS_LIMIT,
   PROCESS_SCOPE_COPY,
   processDefaultSaveTarget,
   processForkNote,
@@ -22,7 +23,17 @@ import {
   processScopeLabel,
   processShadowNote,
   processStepName,
+  processFromInputLine,
+  processLoopLimit,
+  processLoopRule,
+  processSpendCapField,
+  processSpendCapLine,
+  processStepChecksLabel,
+  processStepSource,
   useActiveProject,
+  useProjectChecks,
+  withProcessSpendCap,
+  withProcessStepKind,
   PROCESS_STATISTICS_COPY,
   processStatisticsLine,
   processStatisticsRows,
@@ -33,6 +44,9 @@ import {
   type ProcessStep,
   type ProcessStepKind,
   type ProcessWriteScope,
+  processStepCheckIds,
+  projectGeneratorsOf,
+  processStepKindChoices,
 } from '../../headless'
 import Alert from '../primitives/Alert'
 import { Button } from '../primitives/Button'
@@ -47,6 +61,8 @@ import { Switch } from '../primitives/Switch'
 import { Textarea } from '../primitives/Textarea'
 import { IconSave } from '../icons'
 import ProcessInputsEditor from '../compound/process/ProcessInputsEditor'
+import ProcessChecksPick from '../compound/process/ProcessChecksPick'
+import ProcessStepSourcePick from '../compound/process/ProcessStepSourcePick'
 
 export type ProcessesViewProps = {
   /**
@@ -71,7 +87,7 @@ export type ProcessesViewProps = {
  * different here" is the only question this list is asked.
  */
 export default function ProcessesView({ narrow = false, selectedProcessId }: ProcessesViewProps) {
-  const { projectId } = useActiveProject()
+  const { projectId, project } = useActiveProject()
   const { isLoaded, loadError, processes, implementedKinds, save, remove } = useProcesses(projectId)
   const statistics = useProcessRunStatistics(projectId)
   const group = useProcessLibraryGroup(projectId)
@@ -90,6 +106,11 @@ export default function ProcessesView({ narrow = false, selectedProcessId }: Pro
     if (selectedProcessId) setSelectedId(selectedProcessId)
   }, [selectedProcessId])
   const [saveError, setSaveError] = useState<string | undefined>(undefined)
+  const { scan } = useProjectChecks(editing ? projectId : undefined)
+  const scannedCheckIds = useMemo(
+    () => processStepCheckIds(scan, projectGeneratorsOf(project?.metadata)),
+    [scan, project?.metadata],
+  )
 
   const selected = useMemo(
     () => processes.find((p) => p.id === selectedId),
@@ -191,6 +212,7 @@ export default function ProcessesView({ narrow = false, selectedProcessId }: Pro
           <ProcessEditor
             definition={editing}
             implementedKinds={implementedKinds}
+            scannedCheckIds={scannedCheckIds}
             forkNote={processForkNote(editing, saveTarget)}
             saveTargets={saveTargets}
             saveTarget={saveTarget}
@@ -281,6 +303,9 @@ function ProcessDetail({
       {definition.description ? (
         <p className="max-w-prose text-xs text-(--text-secondary)">{definition.description}</p>
       ) : null}
+      {processSpendCapLine(definition) ? (
+        <p className="text-[11px] text-(--text-secondary)">{processSpendCapLine(definition)}</p>
+      ) : null}
       {isSeededProcess(definition) ? (
         <p className="text-[11px] text-(--text-secondary)">{PROCESS_EDITOR_COPY.seededNote}</p>
       ) : null}
@@ -327,6 +352,14 @@ function ProcessDetail({
             <div className="mt-1 text-[11px] text-(--text-secondary)">
               {step.description ?? PROCESS_KIND_BLURB[step.kind]}
             </div>
+            {processStepChecksLabel(step) ? (
+              <div className="mt-1 text-[11px] font-medium">{processStepChecksLabel(step)}</div>
+            ) : null}
+            {processFromInputLine(definition, step) ? (
+              <div className="mt-1 text-[11px] font-medium">
+                {processFromInputLine(definition, step)}
+              </div>
+            ) : null}
             <StepToolsAndExit step={step} />
           </Surface>
         ))}
@@ -334,7 +367,7 @@ function ProcessDetail({
 
       {definition.loops.length > 0 ? (
         <div className="space-y-1">
-          <h3 className="text-xs font-semibold">If a step does not pass</h3>
+          <h3 className="text-xs font-semibold">{PROCESS_EDITOR_COPY.loopsHeading}</h3>
           {definition.loops.map((loop) => (
             <div key={loop.id} className="text-[11px] text-(--text-secondary)">
               {processStepName(definition, loop.from)} ends {loop.when.join(' or ')} → back to{' '}
@@ -353,6 +386,7 @@ function ProcessDetail({
 function ProcessEditor({
   definition,
   implementedKinds,
+  scannedCheckIds,
   forkNote,
   saveTargets,
   saveTarget,
@@ -363,6 +397,8 @@ function ProcessEditor({
 }: {
   definition: ProcessDefinition
   implementedKinds: ProcessStepKind[]
+  /** The project's scanned check ids, for a checks step to name; `undefined` until read. */
+  scannedCheckIds: readonly string[] | undefined
   /** What saving forks, said in a line; absent when it forks nothing. */
   forkNote: string | undefined
   /** Where a save can go; empty when the project is in no group. */
@@ -376,6 +412,8 @@ function ProcessEditor({
   const patch = (over: Partial<ProcessDefinition>) => onChange({ ...definition, ...over })
   const patchStep = (index: number, over: Partial<ProcessStep>) =>
     patch({ steps: definition.steps.map((s, i) => (i === index ? { ...s, ...over } : s)) })
+  const setStep = (index: number, next: ProcessStep) =>
+    patch({ steps: definition.steps.map((s, i) => (i === index ? next : s)) })
   const moveStep = (index: number, delta: number) => {
     const next = [...definition.steps]
     const target = index + delta
@@ -383,6 +421,8 @@ function ProcessEditor({
     ;[next[index], next[target]] = [next[target], next[index]]
     patch({ steps: next })
   }
+  const [spendCapTyped, setSpendCapTyped] = useState<string | undefined>(undefined)
+  const spendCap = processSpendCapField(definition, spendCapTyped)
 
   const isNew = !definition.id
   return (
@@ -440,6 +480,24 @@ function ProcessEditor({
             onChange={(e) => patch({ description: e.target.value })}
           />
         </Field>
+        <Field
+          label={PROCESS_EDITOR_COPY.spendCap}
+          hint={PROCESS_EDITOR_COPY.spendCapHint}
+          {...(spendCap.error ? { error: spendCap.error } : {})}
+        >
+          <Input
+            className="w-32"
+            type="number"
+            min={0}
+            step="any"
+            inputMode="decimal"
+            value={spendCap.text}
+            onChange={(e) => {
+              setSpendCapTyped(e.target.value)
+              onChange(withProcessSpendCap(definition, e.target.value))
+            }}
+          />
+        </Field>
       </div>
 
       <ProcessInputsEditor definition={definition} onChange={onChange} />
@@ -472,9 +530,11 @@ function ProcessEditor({
               />
               <NativeSelect
                 value={step.kind}
-                onChange={(e) => patchStep(index, { kind: e.target.value as ProcessStepKind })}
+                onChange={(e) =>
+                  setStep(index, withProcessStepKind(step, e.target.value as ProcessStepKind))
+                }
               >
-                {implementedKinds.map((kind) => (
+                {processStepKindChoices(implementedKinds, step.kind).map((kind) => (
                   <option key={kind} value={kind}>
                     {kind}
                   </option>
@@ -500,15 +560,7 @@ function ProcessEditor({
                   ))}
                 </NativeSelect>
               ) : null}
-              {step.kind === 'process' ? (
-                <Input
-                  className="w-44"
-                  placeholder="feature-default"
-                  value={step.processId ?? ''}
-                  onChange={(e) => patchStep(index, { processId: e.target.value })}
-                />
-              ) : null}
-              {step.kind === 'process' ? (
+              {step.kind === 'process' && processStepSource(step) === 'fixed' ? (
                 <label className="flex items-center gap-1 text-[11px]">
                   {PROCESS_EDITOR_COPY.expand}
                   <NativeSelect
@@ -557,6 +609,20 @@ function ProcessEditor({
             <div className="text-[11px] text-(--text-secondary)">
               {PROCESS_KIND_BLURB[step.kind]}
             </div>
+            {step.kind === 'process' ? (
+              <ProcessStepSourcePick
+                definition={definition}
+                step={step}
+                onChange={(next) => setStep(index, next)}
+              />
+            ) : null}
+            {step.kind === 'check' ? (
+              <ProcessChecksPick
+                step={step}
+                scannedIds={scannedCheckIds}
+                onChange={(next) => setStep(index, next)}
+              />
+            ) : null}
             {step.kind === 'agent' ? (
               <div className="flex flex-wrap items-center gap-4">
                 <label
@@ -591,7 +657,7 @@ function ProcessEditor({
 
       {definition.loops.length > 0 ? (
         <div className="space-y-2">
-          <h3 className="text-xs font-semibold">If a step does not pass</h3>
+          <h3 className="text-xs font-semibold">{PROCESS_EDITOR_COPY.loopsHeading}</h3>
           {definition.loops.map((loop, index) => (
             <Surface key={loop.id} className="flex flex-wrap items-center gap-2 p-3 text-[11px]">
               <span>
@@ -605,15 +671,16 @@ function ProcessEditor({
                 <span className="ml-auto flex items-center gap-1">
                   at most
                   <Input
-                    className="w-16"
+                    className="w-20"
                     type="number"
                     min={1}
+                    max={PROCESS_LOOP_MAX_ITERATIONS_LIMIT}
                     value={String(loop.maxIterations)}
                     onChange={(e) =>
                       patch({
                         loops: definition.loops.map((l, i) =>
                           i === index
-                            ? { ...l, maxIterations: Math.max(1, Number(e.target.value) || 1) }
+                            ? { ...l, maxIterations: processLoopLimit(e.target.value) }
                             : l,
                         ),
                       })
@@ -622,6 +689,11 @@ function ProcessEditor({
                   attempts
                 </span>
               )}
+              {processLoopRule(definition, loop) ? (
+                <span role="alert" className="field-error w-full text-right text-[11px]">
+                  {processLoopRule(definition, loop)}
+                </span>
+              ) : null}
             </Surface>
           ))}
         </div>

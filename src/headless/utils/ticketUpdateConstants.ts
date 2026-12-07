@@ -18,6 +18,8 @@ export const TICKET_UPDATE_COPY = {
       names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]
     } attached, so colleagues can review the pull requests.`,
   attached: 'Attached',
+  attachHint:
+    'To attach a screenshot or video filed on the sign-off, name its file in the words in backticks, like `after.png`.',
   confirm: 'Post',
   cancel: 'Not yet',
   posted: (where: string) => `Posted to ${where}.`,
@@ -28,4 +30,10 @@ export const TICKET_UPDATE_COPY = {
   draftedFrom: 'Drafted from',
   writtenFrom: (label: string) => `Started from the written ${label}.`,
   editLabel: 'Words to post',
+  moved: (detail: string) => `${detail}.`,
+  movedTo: (ticketKey: string, status: string) => `${ticketKey} is in ${status}`,
+  moving: (ticketKey: string, status: string) => `Moving ${ticketKey} to ${status}…`,
+  retryMove: 'Try again',
+  retryingMove: 'Trying again…',
+  moveFailed: 'The ticket could not be moved.',
 } as const

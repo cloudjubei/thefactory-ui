@@ -8,6 +8,7 @@ import {
 } from '../../../headless'
 import { Button } from '../../primitives/Button'
 import { Textarea } from '../../primitives/Textarea'
+import { PickTag, PickUpFrontHeading, PickUpFrontLead, PickUpFrontOthers } from './PickUpFront'
 
 export type ParkAnswersProps = {
   view: ParkAnswersView
@@ -59,14 +60,15 @@ export default function ParkAnswers({
 
   return (
     <div className="flex flex-col gap-2.5">
-      <span className="text-[11px] font-semibold uppercase tracking-wider text-(--text-muted)">
+      <PickUpFrontHeading>
         {view.fromManager ? PARK_ANSWERS_COPY.heading : PARK_ANSWERS_COPY.headingPlain}
-      </span>
-      <div className="flex flex-col gap-2 rounded-lg border border-(--accent-primary)/50 bg-(--surface-raised) px-3.5 py-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[14.5px] font-semibold text-(--text-primary)">{lead.label}</span>
-          {lead.pick && view.fromManager ? <PickTag /> : null}
-        </div>
+      </PickUpFrontHeading>
+      <PickUpFrontLead
+        label={lead.label}
+        tag={
+          lead.pick && view.fromManager ? <PickTag>{PARK_ANSWERS_COPY.pick}</PickTag> : undefined
+        }
+      >
         <span className="text-[12.5px] leading-snug text-(--text-secondary)">
           {parkDetailForNote(lead.does, lead.offer, leadNote)}
         </span>
@@ -127,11 +129,10 @@ export default function ParkAnswers({
             </Button>
           ) : null}
         </div>
-      </div>
+      </PickUpFrontLead>
 
       {view.others.length > 0 ? (
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[12.5px] text-(--text-muted)">{PARK_ANSWERS_COPY.or}</span>
+        <PickUpFrontOthers>
           {view.others.map((answer) => (
             <Button
               key={answer.key}
@@ -145,7 +146,7 @@ export default function ParkAnswers({
               {answer.label}
             </Button>
           ))}
-        </div>
+        </PickUpFrontOthers>
       ) : null}
 
       {confirming ? (
@@ -199,13 +200,5 @@ export default function ParkAnswers({
         </div>
       ) : null}
     </div>
-  )
-}
-
-function PickTag() {
-  return (
-    <span className="inline-flex items-center rounded-full border border-(--accent-primary)/50 bg-(--accent-soft-bg) px-2 py-px text-[10.5px] font-semibold text-(--accent-primary)">
-      {PARK_ANSWERS_COPY.pick}
-    </span>
   )
 }

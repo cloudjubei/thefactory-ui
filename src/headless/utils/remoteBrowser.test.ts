@@ -8,14 +8,13 @@ import {
   frameSrc,
   isMarkable,
   keyInput,
-  normalizeAddress,
   noteLabel,
   noteTitle,
   noteWhere,
   pickRing,
-  shortAddress,
   shortSelector,
   shownSession,
+  stagedAppNote,
   toChatAppNote,
   toPagePoint,
   viewBoxOf,
@@ -63,45 +62,6 @@ const note = (patch: Partial<RemoteBrowserNote> = {}): RemoteBrowserNote => ({
   url: 'https://acme.dev/pricing',
   comment: '',
   ...patch,
-})
-
-describe('normalizeAddress', () => {
-  it('keeps http and https addresses', () => {
-    expect(normalizeAddress(' https://acme.dev/pricing ')).toBe('https://acme.dev/pricing')
-    expect(normalizeAddress('HTTP://acme.dev')).toBe('http://acme.dev/')
-  })
-
-  it('opens an address with no scheme as https, and localhost as http', () => {
-    expect(normalizeAddress('acme.dev/pricing')).toBe('https://acme.dev/pricing')
-    expect(normalizeAddress('localhost:3000/a')).toBe('http://localhost:3000/a')
-    expect(normalizeAddress('127.0.0.1:8080')).toBe('http://127.0.0.1:8080/')
-    expect(normalizeAddress('[::1]:5173')).toBe('http://[::1]:5173/')
-  })
-
-  it('refuses other schemes, blanks and what is no address', () => {
-    for (const raw of [
-      '',
-      '   ',
-      'javascript:alert(1)',
-      'file:///etc/hosts',
-      'ftp://x.y',
-      'a b',
-      'https://',
-    ])
-      expect(normalizeAddress(raw)).toBeNull()
-  })
-})
-
-describe('shortAddress', () => {
-  it('reads an address without its scheme or a bare trailing slash', () => {
-    expect(shortAddress('https://acme.dev/pricing?plan=team')).toBe('acme.dev/pricing?plan=team')
-    expect(shortAddress('https://acme.dev/')).toBe('acme.dev')
-    expect(shortAddress('https://acme.dev/?q=1')).toBe('acme.dev?q=1')
-  })
-
-  it('keeps what is no address as it is', () => {
-    expect(shortAddress('not a url')).toBe('not a url')
-  })
 })
 
 describe('frameSrc', () => {
@@ -275,7 +235,7 @@ describe('note wording', () => {
 
   it('titles a pick and an area by their number', () => {
     expect(noteTitle(note(), 1)).toBe('Pick 1')
-    expect(noteTitle(note({ kind: 'mark' }), 2)).toBe('Area 2')
+    expect(noteTitle(note({ kind: 'mark' }), 2)).toBe('Mark 2')
   })
 
   it('says where a note is: its element or size, and the page', () => {
@@ -283,10 +243,14 @@ describe('note wording', () => {
     expect(
       noteWhere(
         note({
-          target: { kind: 'element', selector: 'div.plan > a.plan-cta', outerHtml: '<a/>' },
+          target: {
+            kind: 'element',
+            selector: 'div.plan > a.plan-cta',
+            outerHtml: '<a class="plan-cta">Start trial</a>',
+          },
         }),
       ),
-    ).toBe('a.plan-cta · acme.dev/pricing')
+    ).toBe('“Start trial” link · acme.dev/pricing')
     expect(
       noteWhere(note({ kind: 'mark', box: { x: 0, y: 0, width: 761.6, height: 227.2 } })),
     ).toBe('762 × 227 · acme.dev/pricing')
@@ -303,18 +267,55 @@ describe('note wording', () => {
   })
 })
 
+describe('stagedAppNote', () => {
+  it('is the app note once the browser answered, and stands in for it until then', () => {
+    const target = { kind: 'element' as const, selector: 'a', outerHtml: '<a>Go</a>' }
+    expect(stagedAppNote(note({ target }), 'p1')).toEqual(toChatAppNote(note({ target }), 'p1'))
+    expect(stagedAppNote(note({ kind: 'mark', title: 'Pricing' }), 'p1')).toMatchObject({
+      id: 'n1',
+      projectId: 'p1',
+      targets: [{ kind: 'area' }],
+      source: { kind: 'website', url: 'https://acme.dev/pricing', title: 'Pricing' },
+    })
+    expect(stagedAppNote(note(), 'p1').targets).toEqual([
+      { kind: 'element', selector: '', outerHtml: '' },
+    ])
+  })
+})
+
 describe('toChatAppNote', () => {
   it('makes an app note of a note whose target came back', () => {
     const target = { kind: 'element' as const, selector: 'a', outerHtml: '<a/>' }
     expect(
-      toChatAppNote(note({ target, comment: 'Fill it', screenshotFile: 'shot.png' }), 'p1'),
+      toChatAppNote(
+        note({ target, comment: 'Fill it', screenshotFile: 'shot.png', title: 'Pricing' }),
+        'p1',
+      ),
     ).toEqual({
       id: 'n1',
       projectId: 'p1',
-      params: { url: 'https://acme.dev/pricing' },
       comment: 'Fill it',
+      kind: 'pick',
       targets: [target],
+      source: { kind: 'website', url: 'https://acme.dev/pricing', title: 'Pricing' },
       screenshotFile: 'shot.png',
+    })
+  })
+
+  it('keeps how the note was made, even when its target came back as an area', () => {
+    const area = {
+      kind: 'area' as const,
+      rect: { x: 0, y: 0, width: 5, height: 5, space: 'app-viewport' as const },
+    }
+    expect(toChatAppNote(note({ target: area, kind: 'pick' }), 'p1')?.kind).toBe('pick')
+    expect(toChatAppNote(note({ target: area, kind: 'mark' }), 'p1')?.kind).toBe('mark')
+  })
+
+  it('keeps the page without a title it was not told', () => {
+    const target = { kind: 'element' as const, selector: 'a', outerHtml: '<a/>' }
+    expect(toChatAppNote(note({ target }), 'p1')?.source).toEqual({
+      kind: 'website',
+      url: 'https://acme.dev/pricing',
     })
   })
 

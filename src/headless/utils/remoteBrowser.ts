@@ -1,4 +1,6 @@
-import type { ChatAppNote } from '../api/generated'
+import { appNoteTargetLabel, chatAppNoteOfPage } from 'thefactory-tools/utils'
+import type { AppNote, AppNoteSource } from './appNotesTypes'
+import { shortAddress } from './webAddress'
 import {
   REMOTE_BROWSER_MIN_MARK_PX,
   REMOTE_BROWSER_NAMED_KEYS,
@@ -16,35 +18,6 @@ import type {
   RemoteBrowserSize,
   RemoteBrowserState,
 } from './remoteBrowserTypes'
-
-const SCHEME = /^([a-z][a-z0-9+.-]*):/i
-const PORT_AFTER_HOST = /^\d+(\/|\?|#|$)/
-const LOCAL_HOST = /^(localhost|127\.0\.0\.1|\[::1\])(:|\/|\?|#|$)/i
-const WEB_ADDRESS = /^(https?):\/\/([^/?#@\s]+)([/?#].*)?$/i
-
-/**
- * The address a person typed as the browser opens it: http and https only, one with no scheme as
- * https, and localhost as http. `null` for anything else.
- */
-export function normalizeAddress(raw: string): string | null {
-  const typed = raw.trim()
-  if (!typed || /\s/.test(typed)) return null
-  const scheme = SCHEME.exec(typed)
-  const hasScheme = !!scheme && !PORT_AFTER_HOST.test(typed.slice(scheme[0].length))
-  if (hasScheme && !/^https?$/i.test(scheme[1])) return null
-  const full = hasScheme ? typed : `${LOCAL_HOST.test(typed) ? 'http' : 'https'}://${typed}`
-  const parts = WEB_ADDRESS.exec(full)
-  if (!parts) return null
-  return `${parts[1].toLowerCase()}://${parts[2].toLowerCase()}${parts[3] || '/'}`
-}
-
-/** An address without its scheme: `acme.dev/pricing`. */
-export function shortAddress(address: string): string {
-  const parts = WEB_ADDRESS.exec(address)
-  if (!parts) return address
-  const rest = parts[3].startsWith('/?') ? parts[3].slice(1) : parts[3] === '/' ? '' : parts[3]
-  return `${parts[2]}${rest}`
-}
 
 const FRAME_TYPES: readonly [string, string][] = [
   ['/9j/', 'image/jpeg'],
@@ -162,11 +135,11 @@ function areaSize(note: RemoteBrowserNote): string {
   return REMOTE_BROWSER_TEXT.size(Math.round(note.box.width), Math.round(note.box.height))
 }
 
-/** What a note is on: its element or its size, and the page. */
+/** What a note is on: its element as people name it, or its size, and the page. */
 export function noteWhere(note: RemoteBrowserNote): string {
   const page = shortAddress(note.url)
   if (note.kind === 'mark') return `${areaSize(note)} · ${page}`
-  if (note.target?.kind === 'element') return `${shortSelector(note.target.selector)} · ${page}`
+  if (note.target) return `${appNoteTargetLabel(note.target)} · ${page}`
   return page
 }
 
@@ -179,16 +152,38 @@ export function noteLabel(note: RemoteBrowserNote): string {
 }
 
 /** A note as the chat sends it to the agent, once the browser said what it is on. */
-export function toChatAppNote(note: RemoteBrowserNote, projectId: string): ChatAppNote | null {
+export function toChatAppNote(note: RemoteBrowserNote, projectId: string): AppNote | null {
   if (!note.target) return null
-  return {
+  return chatAppNoteOfPage({
     id: note.id,
     projectId,
-    params: { url: note.url },
     comment: note.comment,
-    targets: [note.target],
+    kind: note.kind,
+    target: note.target,
+    page: pageOf(note),
     ...(note.screenshotFile ? { screenshotFile: note.screenshotFile } : {}),
-  }
+  })
+}
+
+function pageOf(note: RemoteBrowserNote): AppNoteSource {
+  return { kind: 'website', url: note.url, ...(note.title ? { title: note.title } : {}) }
+}
+
+/** A staged note as the composer's rows show it: its app note, or a stand-in until the browser answers. */
+export function stagedAppNote(note: RemoteBrowserNote, projectId: string): AppNote {
+  return (
+    toChatAppNote(note, projectId) ?? {
+      id: note.id,
+      projectId,
+      comment: note.comment,
+      targets: [
+        note.kind === 'mark'
+          ? { kind: 'area', rect: { ...note.box, space: 'app-viewport' } }
+          : { kind: 'element', selector: '', outerHtml: '' },
+      ],
+      source: pageOf(note),
+    }
+  )
 }
 
 export function shownSession(state: RemoteBrowserState): RemoteBrowserSession | undefined {

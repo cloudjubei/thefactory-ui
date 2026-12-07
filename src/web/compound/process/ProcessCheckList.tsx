@@ -22,8 +22,9 @@ export type ProcessCheckListProps = {
  * code outside the checkout it built against, whether its failure already fails at
  * the change's base, which unit tests ran — those related to the change, or the
  * whole suite and why — and how long it took; then what it formatted and
- * committed with the work after its format check failed. While the step waits its turn behind
- * another check run of the project, that wait and how long it has lasted.
+ * committed with the work after its format check failed. While the step waits its turn — for a
+ * slot on the machine or behind another check run of the project — that wait, its place in line,
+ * how long it has lasted, and the host's reason beneath.
  * Nothing for any other step.
  */
 export default function ProcessCheckList({ step, latest, now }: ProcessCheckListProps) {
@@ -34,15 +35,26 @@ export default function ProcessCheckList({ step, latest, now }: ProcessCheckList
   const formatted = processChecksFormattedLine({ step, ...(latest ? { latest } : {}) })
   if (waiting) {
     return (
-      <p
-        className="m-0 flex min-w-0 items-baseline gap-2 px-1.5 pt-1 text-[12px]"
-        style={{ color: 'var(--status-queued-soft-fg)' }}
-      >
-        <span className="min-w-0 break-words">{waiting.reason}</span>
-        <span className="ml-auto shrink-0 whitespace-nowrap tabular-nums text-[11px] text-(--text-muted)">
-          {waiting.waited}
-        </span>
-      </p>
+      <div className="flex min-w-0 flex-col gap-0.5 px-1.5 pt-1 text-[12px]">
+        <p className="m-0 flex min-w-0 items-baseline gap-2">
+          <span className="min-w-0 break-words" style={{ color: 'var(--status-queued-soft-fg)' }}>
+            {waiting.headline}
+          </span>
+          {waiting.place ? (
+            <span className="shrink-0 whitespace-nowrap text-(--text-secondary)">
+              {waiting.place}
+            </span>
+          ) : null}
+          <span className="ml-auto shrink-0 whitespace-nowrap tabular-nums text-[11px] text-(--text-muted)">
+            {waiting.waited}
+          </span>
+        </p>
+        {waiting.detail ? (
+          <p className="m-0 min-w-0 break-words text-[11px] text-(--text-muted)">
+            {waiting.detail}
+          </p>
+        ) : null}
+      </div>
     )
   }
   if (rows.length === 0) return null

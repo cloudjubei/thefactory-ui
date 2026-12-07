@@ -1,3 +1,4 @@
+import { appNoteRows, appNotesSummary } from '../../../headless/utils/appNotes'
 import { attachmentDisplayName } from 'thefactory-tools/utils'
 import { Pressable, ScrollView, Text, View } from 'react-native'
 import { IconClose, IconEdit, IconHourglass, IconPause } from '../../icons'
@@ -85,6 +86,11 @@ export default function PendingMessagesStack({ queue, busy }: PendingMessagesSta
               {item.attachments.length > 0 ? (
                 <Text numberOfLines={1} style={{ fontSize: 11, color: theme.text.secondary }}>
                   {item.attachments.map((p) => attachmentDisplayName(p)).join(' · ')}
+                </Text>
+              ) : null}
+              {item.appNotes?.length ? (
+                <Text numberOfLines={1} style={{ fontSize: 11, color: theme.text.secondary }}>
+                  {appNotesSummary(appNoteRows(item.appNotes))}
                 </Text>
               ) : null}
             </View>

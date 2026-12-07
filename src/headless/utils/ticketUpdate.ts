@@ -7,6 +7,7 @@ import type {
   TicketUpdateCardView,
   TicketUpdateChannel,
   TicketUpdateDraftView,
+  TicketUpdateInReviewView,
   TicketUpdateTemplate,
   TicketUpdatePhase,
   TicketUpdateState,
@@ -28,6 +29,35 @@ function placeOf(channel: TicketUpdateChannel | undefined): string | undefined {
   return channel.kind === 'thread'
     ? TICKET_UPDATE_COPY.watchedThread
     : TICKET_UPDATE_COPY.watchedChannel
+}
+
+/**
+ * The line a posted update shows about its ticket's move to in review: where
+ * it moved, or why not with "Try again", or — once pressed — on its way at
+ * once, then what came of it. Nothing when no move was tried. Pure.
+ */
+function inReviewView(state: TicketUpdateState): TicketUpdateInReviewView | undefined {
+  const inReview = state.data?.posted?.inReview
+  if (!inReview) return undefined
+  const { ticketKey, move } = inReview
+  const retrying = !!state.retryingMove
+  const line = retrying
+    ? TICKET_UPDATE_COPY.moving(ticketKey, move.status)
+    : (move.error ??
+      TICKET_UPDATE_COPY.moved(move.detail ?? TICKET_UPDATE_COPY.movedTo(ticketKey, move.status)))
+  return {
+    line,
+    failed: !retrying && !!move.error,
+    canRetry: !retrying && inReview.canRetry,
+    retrying,
+    button: retrying ? TICKET_UPDATE_COPY.retryingMove : TICKET_UPDATE_COPY.retryMove,
+    ...(state.moveError ? { error: state.moveError } : {}),
+  }
+}
+
+function withInReview(state: TicketUpdateState): { inReview?: TicketUpdateInReviewView } {
+  const inReview = inReviewView(state)
+  return inReview ? { inReview } : {}
 }
 
 /**
@@ -72,6 +102,7 @@ export function ticketUpdateCard(state: TicketUpdateState): TicketUpdateCardView
     ...(attached.length > 0
       ? { attachments: { label: TICKET_UPDATE_COPY.attached, files: attached.map(cardFile) } }
       : {}),
+    ...(posted ? {} : { attachHint: TICKET_UPDATE_COPY.attachHint }),
     problems: data.problems,
     canPost: phase === 'ready',
     button: phase === 'posting' ? TICKET_UPDATE_COPY.posting : TICKET_UPDATE_COPY.post,
@@ -79,6 +110,7 @@ export function ticketUpdateCard(state: TicketUpdateState): TicketUpdateCardView
     ...(posted && isWebLink(posted.permalink)
       ? { postedLink: { label: TICKET_UPDATE_COPY.openPost, url: posted.permalink } }
       : {}),
+    ...withInReview(state),
     ...(state.error ? { error: state.error } : {}),
     confirm: {
       title: TICKET_UPDATE_COPY.confirmTitle(named),
@@ -148,6 +180,7 @@ export function ticketUpdateDraftCard(state: TicketUpdateState): TicketUpdateDra
     ...(posted && isWebLink(posted.permalink)
       ? { postedLink: { label: TICKET_UPDATE_COPY.openPost, url: posted.permalink } }
       : {}),
+    ...withInReview(state),
     ...(state.error ? { error: state.error } : {}),
     confirm: {
       title: TICKET_UPDATE_COPY.confirmTitle(named),

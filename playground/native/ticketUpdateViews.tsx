@@ -26,6 +26,7 @@ function Card({ id }: { id: TicketUpdateStateId }) {
           <TicketUpdateCard
             view={view}
             onPost={() => setHeld((was) => ({ ...was, posting: true, error: null }))}
+            onRetryMove={() => setHeld((was) => ({ ...was, retryingMove: true, moveError: null }))}
           />
         ) : null}
       </View>
@@ -44,6 +45,7 @@ function DraftCard({ id }: { id: TicketUpdateDraftStateId }) {
             view={view}
             onChange={(draft) => setHeld((was) => ({ ...was, draft }))}
             onPost={() => setHeld((was) => ({ ...was, posting: true, error: null }))}
+            onRetryMove={() => setHeld((was) => ({ ...was, retryingMove: true, moveError: null }))}
           />
         ) : null}
       </View>
@@ -53,7 +55,8 @@ function DraftCard({ id }: { id: TicketUpdateDraftStateId }) {
 
 /**
  * Post the ticket update on a phone, at `?view=ticket-update&state=` one of the
- * web scene's: ready, blocked, no-channel, not-written, thread, attached, not-filed, posting, posted, posted-with-files or refused.
+ * web scene's: ready, blocked, no-channel, not-written, thread, attached, not-filed, posting, posted,
+ * posted-with-files, refused, moved-in-review, move-refused, move-retrying or move-retry-refused.
  */
 export const TICKET_UPDATE_VIEWS: NativeView[] = [
   {

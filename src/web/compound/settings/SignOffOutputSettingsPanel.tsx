@@ -4,9 +4,12 @@ import {
   SIGN_OFF_OUTPUT_EMPTY_DRAFT,
   SIGN_OFF_OUTPUT_PROBLEMS,
   SIGN_OFF_OUTPUTS_DEFAULT_LAYOUT,
+  SIGN_OFF_OUTPUT_TEST_DETAIL_LABELS,
+  SIGN_OFF_OUTPUT_TEST_DETAILS,
   signOffOutputDraftOf,
   signOffOutputDraftProblem,
   signOffOutputOfDraft,
+  signOffOutputTestDetailOf,
   type SignOffOutputFormDraft,
   type SignOffOutputSettingView,
   type SignOffOutputsLayout,
@@ -27,6 +30,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '../../primitives/Select'
+import SegmentedControl from '../../primitives/SegmentedControl'
 import Surface from '../../primitives/Surface'
 import { Switch } from '../../primitives/Switch'
 
@@ -71,7 +75,7 @@ function OutputSummary({ view }: { view: SignOffOutputSettingView }) {
         ) : null}
       </span>
       <span className="truncate text-[12px] text-(--text-secondary)">
-        {view.templateLabel} · {view.shapeLabel}
+        {view.templateLabel} · {view.shapeLabel} · {view.testDetailLabel}
       </span>
     </span>
   )
@@ -140,6 +144,23 @@ function OutputFields({
         />
         <span className="text-xs opacity-60">{SIGN_OFF_OUTPUT_COPY.perRepoHint}</span>
       </div>
+      <Field
+        label={SIGN_OFF_OUTPUT_COPY.testDetailField}
+        hint={SIGN_OFF_OUTPUT_COPY.testDetailHint}
+      >
+        <SegmentedControl
+          size="sm"
+          ariaLabel={SIGN_OFF_OUTPUT_COPY.testDetailField}
+          value={signOffOutputTestDetailOf(draft)}
+          onChange={(value) =>
+            onChange({ ...draft, testDetail: value === 'detailed' ? 'detailed' : 'plain' })
+          }
+          options={SIGN_OFF_OUTPUT_TEST_DETAILS.map((detail) => ({
+            value: detail,
+            label: SIGN_OFF_OUTPUT_TEST_DETAIL_LABELS[detail],
+          }))}
+        />
+      </Field>
     </div>
   )
 }
@@ -174,6 +195,7 @@ function OutputBody({
           {SIGN_OFF_OUTPUT_COPY.templateField}: {view.templateLabel}
         </span>
         <span>{view.shapeLabel}</span>
+        <span>{view.testDetailLabel}</span>
         {view.templateProblem ? <Alert>{view.templateProblem}</Alert> : null}
         <span className="text-[12px] text-(--text-secondary)">
           {SIGN_OFF_OUTPUT_COPY.changeOnGroup(view.groupTitle ?? '')}

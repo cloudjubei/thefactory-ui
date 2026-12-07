@@ -1,7 +1,11 @@
 import { resolveSignOffOutputs, signOffOutputKey } from 'thefactory-tools/utils'
 
-import type { SignOffOutputDefinition } from '../api/generated'
-import { SIGN_OFF_OUTPUT_COPY, SIGN_OFF_OUTPUT_PROBLEMS } from './signOffOutputSettingsConstants'
+import type { SignOffOutputDefinition, SignOffOutputTestDetail } from '../api/generated'
+import {
+  SIGN_OFF_OUTPUT_COPY,
+  SIGN_OFF_OUTPUT_PROBLEMS,
+  SIGN_OFF_OUTPUT_TEST_DETAIL_SUMMARY,
+} from './signOffOutputSettingsConstants'
 import type {
   SignOffOutputFormDraft,
   SignOffOutputOwner,
@@ -91,12 +95,23 @@ export function signOffOutputDraftProblem(
     : SIGN_OFF_OUTPUT_PROBLEMS.template
 }
 
-/** The definition saved from a draft, with exactly the fields the backend keeps. */
+/** The test detail an output is written at: plain when it names none. */
+export function signOffOutputTestDetailOf(
+  output: SignOffOutputDefinition,
+): SignOffOutputTestDetail {
+  return output.testDetail ?? 'plain'
+}
+
+/**
+ * The definition saved from a draft, with exactly the fields the backend keeps:
+ * detailed tests named, plain tests left as the default they are.
+ */
 export function signOffOutputOfDraft(draft: SignOffOutputFormDraft): SignOffOutputDefinition {
   return {
     label: draft.label.trim(),
     templateNoteId: draft.templateNoteId.trim(),
     perRepo: draft.perRepo,
+    ...(draft.testDetail === 'detailed' ? { testDetail: draft.testDetail } : {}),
   }
 }
 
@@ -135,6 +150,7 @@ export function signOffOutputSettingViews(
       shapeLabel: definition.perRepo
         ? SIGN_OFF_OUTPUT_COPY.perRepo
         : SIGN_OFF_OUTPUT_COPY.oneForAll,
+      testDetailLabel: SIGN_OFF_OUTPUT_TEST_DETAIL_SUMMARY[signOffOutputTestDetailOf(definition)],
     }
     if (source === 'project') {
       return {

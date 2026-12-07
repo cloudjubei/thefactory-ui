@@ -209,13 +209,16 @@ describe('RemoteBrowserStore: showing the chat’s browsers', () => {
     expect(store.getState().shownId).toBe('mine')
   })
 
-  it('ignores another chat’s or project’s change', async () => {
+  it('ignores another chat’s change', async () => {
     const { ws, api } = await started([PERSON])
     ws.emit(REMOTE_BROWSER_EVENT.changed, {
       projectId: 'p1',
       chatKey: getChatContextKey(OTHER_CONTEXT),
     })
-    ws.emit(REMOTE_BROWSER_EVENT.changed, { projectId: 'p2', chatKey: getChatContextKey(CONTEXT) })
+    ws.emit(REMOTE_BROWSER_EVENT.changed, {
+      projectId: 'p2',
+      chatKey: getChatContextKey(OTHER_CONTEXT),
+    })
     expect(api.list).toHaveBeenCalledTimes(1)
   })
 
@@ -601,14 +604,24 @@ describe('RemoteBrowserStore: picks and marks', () => {
       box: { x: 332, y: 507, width: 16, height: 16 },
       scroll: { x: 0, y: 40 },
       url: PERSON.url,
+      title: PERSON.title,
     })
     expect(store.getState().draft?.target).toBeUndefined()
-    answer.resolve(ok({ target: ELEMENT, screenshotFile: 'pick.png' }))
+    answer.resolve(
+      ok({
+        target: ELEMENT,
+        screenshotFile: 'pick.png',
+        url: 'https://acme.dev/p',
+        title: 'Plans',
+      }),
+    )
     await picking
     expect(store.getState().draft).toMatchObject({
       box: { x: 300, y: 500, width: 84, height: 31 },
       target: ELEMENT,
       screenshotFile: 'pick.png',
+      url: 'https://acme.dev/p',
+      title: 'Plans',
     })
   })
 
@@ -668,9 +681,10 @@ describe('RemoteBrowserStore: picks and marks', () => {
       {
         id: store.getState().notes[0].id,
         projectId: 'p1',
-        params: { url: PERSON.url },
         comment: 'Make this the main button',
+        kind: 'pick',
         targets: [ELEMENT],
+        source: { kind: 'website', url: PERSON.url, title: 'Pricing' },
         screenshotFile: 'pick.png',
       },
     ])
@@ -752,6 +766,18 @@ describe('RemoteBrowserStore: picks and marks', () => {
     expect(store.getState().notes).toEqual([])
   })
 
+  it('keeps where each handed note sits, so the page can number it', async () => {
+    const onAddNotes = vi.fn()
+    const { store } = await live([PERSON], onAddNotes)
+    await store.pick({ x: 1, y: 1 })
+    store.addDraft('Now')
+    const [handed] = onAddNotes.mock.calls[0]![0]
+    expect(handed.source).toEqual({ kind: 'website', url: PERSON.url, title: 'Pricing' })
+    expect(store.getState().placed).toEqual([
+      expect.objectContaining({ id: handed.id, comment: 'Now', kind: 'pick' }),
+    ])
+  })
+
   it('ignores a failure for a pick the person cancelled', async () => {
     const { store, api } = await live([PERSON])
     const answer = deferred<RemoteBrowserNoteResult>()
@@ -775,5 +801,179 @@ describe('RemoteBrowserStore: other projects', () => {
     ws.emit(REMOTE_BROWSER_EVENT.ended, { projectId: 'p2', sessionId: 'mine' })
     ws.emit(REMOTE_BROWSER_EVENT.refused, { projectId: 'p2', sessionId: 'mine', error: 'x' })
     expect(store.getState()).toMatchObject({ status: 'live', frame: FRAME, error: null })
+  })
+})
+
+const GROUP = { type: 'GROUP', groupId: 'g1' } as ChatContext
+const ELSEWHERE: RemoteBrowserSession = {
+  sessionId: 'agent-p2',
+  url: 'https://beta.dev/billing',
+  title: 'Billing',
+  holder: { kind: 'agent', runId: 'r2' },
+  createdAt: 3,
+}
+
+async function inGroup(onAddNotes?: () => void) {
+  const api = fakeApi()
+  api.list.mockImplementation(async (projectId: string) =>
+    projectId === 'p1' ? [PERSON] : projectId === 'p2' ? [ELSEWHERE] : [],
+  )
+  const ws = fakeSocket()
+  const store = new RemoteBrowserStore({
+    projectId: 'p1',
+    context: GROUP,
+    api,
+    socket: ws.socket,
+    onAddNotes,
+  })
+  store.start()
+  await flush()
+  const followP2 = async () => {
+    ws.emit(REMOTE_BROWSER_EVENT.changed, { projectId: 'p2', chatKey: getChatContextKey(GROUP) })
+    await flush()
+  }
+  return { api, ws, store, followP2 }
+}
+
+describe('RemoteBrowserStore: every page of a group or Overseer chat', () => {
+  it('follows a page the agent opens under another of the chat’s projects', async () => {
+    const { api, ws, store, followP2 } = await inGroup()
+    expect(api.list).toHaveBeenCalledExactlyOnceWith('p1', GROUP)
+    await followP2()
+    expect(api.list).toHaveBeenLastCalledWith('p2', GROUP)
+    expect(store.getState()).toMatchObject({
+      sessions: [PERSON, ELSEWHERE],
+      shownId: 'agent-p2',
+      address: ELSEWHERE.url,
+    })
+    expect(ws.sent.slice(-2)).toEqual([
+      { type: 'remoteBrowser:unwatch', projectId: 'p1', sessionId: 'mine' },
+      { type: 'remoteBrowser:watch', projectId: 'p2', sessionId: 'agent-p2' },
+    ])
+  })
+
+  it('takes frames, ends and refusals for a page from its own project only', async () => {
+    const { ws, store, followP2 } = await inGroup()
+    await followP2()
+    ws.emit(REMOTE_BROWSER_EVENT.frame, { projectId: 'p1', sessionId: 'agent-p2', frame: FRAME })
+    expect(store.getState().status).toBe('opening')
+    ws.emit(REMOTE_BROWSER_EVENT.frame, { projectId: 'p2', sessionId: 'agent-p2', frame: FRAME })
+    expect(store.getState().status).toBe('live')
+    ws.emit(REMOTE_BROWSER_EVENT.refused, { projectId: 'p1', sessionId: 'agent-p2', error: 'x' })
+    ws.emit(REMOTE_BROWSER_EVENT.ended, { projectId: 'p1', sessionId: 'agent-p2' })
+    expect(store.getState()).toMatchObject({ status: 'live', sessions: [PERSON, ELSEWHERE] })
+    ws.emit(REMOTE_BROWSER_EVENT.ended, { projectId: 'p2', sessionId: 'agent-p2' })
+    expect(store.getState()).toMatchObject({ status: 'ended', sessions: [PERSON] })
+  })
+
+  it('drives, resizes, picks and marks a page through its own project, its notes naming it', async () => {
+    const onAddNotes = vi.fn()
+    const { api, ws, store, followP2 } = await inGroup(onAddNotes)
+    await followP2()
+    ws.emit(REMOTE_BROWSER_EVENT.frame, { projectId: 'p2', sessionId: 'agent-p2', frame: FRAME })
+    store.takeOver()
+    const click = { kind: 'click' as const, x: 1, y: 2 }
+    await store.send(click)
+    expect(api.input).toHaveBeenCalledWith('p2', GROUP, 'agent-p2', click)
+    await store.resize({ width: 640, height: 480 })
+    expect(api.resize).toHaveBeenCalledWith('p2', GROUP, 'agent-p2', { width: 640, height: 480 })
+    await store.pick({ x: 1, y: 1 })
+    expect(api.pick).toHaveBeenCalledWith('p2', GROUP, 'agent-p2', { x: 1, y: 1 })
+    store.addDraft('Here')
+    expect(onAddNotes).toHaveBeenLastCalledWith([
+      expect.objectContaining({ projectId: 'p2', comment: 'Here' }),
+    ])
+    await store.mark({ x: 0, y: 0, width: 5, height: 5 })
+    expect(api.mark).toHaveBeenCalledWith('p2', GROUP, 'agent-p2', {
+      x: 0,
+      y: 0,
+      width: 5,
+      height: 5,
+    })
+  })
+
+  it('stages a note under the project of the page it was taken on', async () => {
+    const { store, ws, followP2 } = await inGroup()
+    ws.emit(REMOTE_BROWSER_EVENT.frame, { projectId: 'p1', sessionId: 'mine', frame: FRAME })
+    await store.pick({ x: 1, y: 1 })
+    store.addDraft('Home')
+    await followP2()
+    ws.emit(REMOTE_BROWSER_EVENT.frame, { projectId: 'p2', sessionId: 'agent-p2', frame: FRAME })
+    await store.mark({ x: 0, y: 0, width: 5, height: 5 })
+    store.addDraft('Away')
+    expect(store.appNotes().map((note) => [note.comment, note.projectId])).toEqual([
+      ['Home', 'p1'],
+      ['Away', 'p2'],
+    ])
+    store.removeNote(store.getState().notes[1]!.id)
+    store.clearNotes()
+    expect(store.appNotes()).toEqual([])
+  })
+
+  it('closes the person’s page in its own project', async () => {
+    const { api, store, followP2 } = await inGroup()
+    await followP2()
+    store.show('mine')
+    await store.close()
+    expect(api.close).toHaveBeenCalledWith('p1', GROUP, 'mine')
+  })
+
+  it('reads every followed project again on reconnect, watching the shown page in its own', async () => {
+    const { api, ws, store, followP2 } = await inGroup()
+    await followP2()
+    api.list.mockClear()
+    store.setConnected(false)
+    store.setConnected(true)
+    ws.reconnect()
+    await flush()
+    expect(api.list.mock.calls).toEqual([
+      ['p1', GROUP],
+      ['p2', GROUP],
+    ])
+    expect(ws.sent.at(-1)).toEqual({
+      type: 'remoteBrowser:watch',
+      projectId: 'p2',
+      sessionId: 'agent-p2',
+    })
+  })
+
+  it('keeps the other projects’ pages when one project’s list does not come', async () => {
+    const { api, store, followP2 } = await inGroup()
+    await followP2()
+    api.list.mockRejectedValueOnce(axiosError(404, 'No such project'))
+    await store.refresh()
+    expect(store.getState()).toMatchObject({
+      sessions: [PERSON, ELSEWHERE],
+      error: 'No such project',
+    })
+  })
+
+  it('shows the page a note is on, reading its project first when not yet followed', async () => {
+    const { api, store } = await inGroup()
+    store.show('mine')
+    await store.showPage({ projectId: 'p2', sessionId: 'agent-p2' })
+    expect(api.list).toHaveBeenLastCalledWith('p2', GROUP)
+    expect(store.getState().shownId).toBe('agent-p2')
+    store.show('mine')
+    api.list.mockClear()
+    await store.showPage({ projectId: 'p2', sessionId: 'agent-p2' })
+    expect(api.list).not.toHaveBeenCalled()
+    expect(store.getState().shownId).toBe('agent-p2')
+  })
+
+  it('keeps the page live when the page a note is on is the one shown', async () => {
+    const { ws, store } = await inGroup()
+    ws.emit(REMOTE_BROWSER_EVENT.frame, { projectId: 'p1', sessionId: 'mine', frame: FRAME })
+    const sent = ws.sent.length
+    await store.showPage({ projectId: 'p1', sessionId: 'mine' })
+    store.show('mine')
+    expect(store.getState()).toMatchObject({ shownId: 'mine', status: 'live', frame: FRAME })
+    expect(ws.sent).toHaveLength(sent)
+  })
+
+  it('keeps the shown page when the page a note is on is gone', async () => {
+    const { store } = await inGroup()
+    await store.showPage({ projectId: 'p3', sessionId: 'gone' })
+    expect(store.getState().shownId).toBe('mine')
   })
 })

@@ -44,6 +44,7 @@ import {
   useChats,
   usePendingAsksByChat,
   useProcessRunAlreadyLanded,
+  useProcessRunStopCause,
   type ProcessAlreadyMergedAction,
   type ChatsSeenMap,
   type RunNeedsYouActions,
@@ -168,7 +169,9 @@ import {
   type ProcessVariantRunView,
   signoffGroupHold,
   useGroupSignOff,
+  useRunSignOffOutputs,
   processWaitingTitleLine,
+  PROCESS_PARKED_TICK_MS,
 } from '../../../headless'
 import type { ChatContext } from '../../../headless/api'
 import { nativeRadii, nativeSpace } from '../../../tokens/native'
@@ -244,6 +247,7 @@ import { isProcessActionsGate } from '../../../headless/utils/colleagueReviewDec
 import type { ReviewGateAnswer } from '../../../headless/utils/colleagueReviewDecisionTypes'
 import { RunPushApprovalCard, RunReviewDecisionCard } from '../chat/ColleagueReviewDecisionCard'
 import RunOutsideWaitCard from './RunOutsideWaitCard'
+import RunStopCauseCard from './RunStopCauseCard'
 import RunGroupStoryAttach from './RunGroupStoryAttach'
 import RunWaitCard from './RunWaitCard'
 import {
@@ -415,6 +419,7 @@ function ProcessPipelineAt({
     deleteRun,
     askAgent,
     resolveNeedsYou,
+    chooseNeedsYouOffer,
     startChanges,
     withdrawChange,
     uploadAnswerFile,
@@ -467,9 +472,13 @@ function ProcessPipelineAt({
   const { settings } = useAppSettings()
   const showDiagnostics = settings.userPreferences.showRunDiagnostics === true
   const { group } = useProcessGroupRun(run?.groupRunId)
-  const groupSignOff = useGroupSignOff(
-    group && isProcessGroupOnBranch(group) ? group.id : undefined,
+  const groupSignsOff = !!group && isProcessGroupOnBranch(group)
+  const groupSignOff = useGroupSignOff(groupSignsOff ? group.id : undefined)
+  const runOutputs = useRunSignOffOutputs(
+    run && !groupSignsOff && isStorySignoff(run) ? run.id : undefined,
+    run?.updatedAt,
   )
+  const signOffOutputs = groupSignsOff ? groupSignOff : runOutputs
   const integrationModes = run ? processRunIntegrationModes(run, group) : undefined
   const { projects } = useProjects()
   const { getChat, setDraft, sendMessage } = useChats()
@@ -547,9 +556,17 @@ function ProcessPipelineAt({
   const [deleted, setDeleted] = useState(false)
 
   const now = useDurationTimer(run?.totals?.ticking === true)
+  const parkedNow = useDurationTimer(run?.status === 'parked', PROCESS_PARKED_TICK_MS)
   const stopNow = useProcessStopClock()
   const parkAlreadyLanded = useProcessRunAlreadyLanded(run, 'stop')
   const runTitle = useRunTitle(run)
+  const causeRoot = stack.length > 0 ? drilledRoot : run
+  const causeHolder = (nested.run ? nested : own).answering?.stopped ?? nested.run ?? run
+  const stopCause = useProcessRunStopCause(
+    causeRoot,
+    causeHolder,
+    (id) => projects.find((p) => p.id === id)?.title,
+  )
 
   const drillTo = useCallback((childId: string) => {
     setPanel(null)
@@ -630,16 +647,19 @@ function ProcessPipelineAt({
     canChat && atTop
       ? {
           resolutions: run.needsYouResolutions,
+          projectId: run.projectId,
           onDiscuss: (card) => void openRunChat(runNeedsYouDiscussDraft(card.text)),
           onResolve: (card) => void resolveNeedsYou(card.id),
           onTriage: (cards) => void sendToRunChat(runNeedsYouTriageBrief(cards, run.id)),
+          offers: { runId: run.id, onChoose: chooseNeedsYouOffer },
           ...(needsYouFocus ? { focus: needsYouFocus } : {}),
         }
       : undefined
   const states = processStepStates(run)
   const projectName = projects.find((p) => p.id === run.projectId)?.title
   const amendments = processAmendmentView(run)
-  const managerView = stack.length === 0 ? processRunManagerView(run, now) : undefined
+  const managerView =
+    stack.length === 0 ? processRunManagerView(run, Math.max(now, parkedNow)) : undefined
   const stopRoot = stack.length > 0 ? drilledRoot : run
   const stopHolder = processRunStopHolderOf(run, stopRoot, stopNow)
   const managerLine =
@@ -709,6 +729,7 @@ function ProcessPipelineAt({
     !isProcessRunWaitingOnWork(stopRun) &&
     !!stopPark &&
     (!nestedStopId || !!nested.run)
+  const stopCauseHeld = stopCause.view?.state !== 'offer' ? stopCause.view : undefined
   const managerStatus =
     stopHolder === 'manager' && managerView?.status && managerView.status.state !== 'escalated'
       ? managerView.status
@@ -890,7 +911,9 @@ function ProcessPipelineAt({
               needsYouY.current = e.nativeEvent.layout.y
             }}
           >
-            {showStopCard && stopRun.park ? (
+            {stopCauseHeld ? (
+              <RunStopCauseCard view={stopCauseHeld} {...(onOpenChat ? { onOpenChat } : {})} />
+            ) : showStopCard && stopRun.park ? (
               <RunNeedsYouCard
                 where={
                   <>
@@ -913,6 +936,15 @@ function ProcessPipelineAt({
                     : {})}
                 {...(canChat ? { onAskManager: () => void openRunChat() } : {})}
               >
+                {stopCause.view?.state === 'offer' ? (
+                  <RunStopCauseCard
+                    view={stopCause.view}
+                    embedded
+                    busy={stopCause.busy}
+                    error={stopCause.error}
+                    onTake={stopCause.take}
+                  />
+                ) : null}
                 <ParkBlock
                   run={stopRun}
                   root={run}
@@ -1148,14 +1180,16 @@ function ProcessPipelineAt({
                   onReportText={setReportText}
                   onOpenStep={openPanel}
                   {...(onSaveFile ? { onSaveFile } : {})}
-                  {...(pickAnswerFiles ? { pickLoomVideo: pickAnswerFiles } : {})}
-                  extraChips={groupSignOff.outputs.map((chip) => ({
+                  {...(pickAnswerFiles
+                    ? { pickLoomVideo: pickAnswerFiles, pickFiles: pickAnswerFiles }
+                    : {})}
+                  extraChips={signOffOutputs.outputs.map((chip) => ({
                     key: chip.key,
                     row: chip.row,
                     content: (
                       <SignOffOutputPanel
                         view={chip.panel}
-                        actions={groupSignOff.outputActions}
+                        actions={signOffOutputs.outputActions}
                         {...(onCopy ? { onCopy } : {})}
                       />
                     ),

@@ -9,6 +9,7 @@ import {
   type SignOffOutputLayout,
   type SignOffOutputPanelView,
   type SignOffOutputSectionView,
+  type SignOffOutputTestsView,
   type SignOffTextSegment,
 } from '../../../../headless'
 import { nativeRadii, nativeSpace } from '../../../../tokens/native'
@@ -183,6 +184,47 @@ function Editor({
   )
 }
 
+/** Native peer of web's `TestsSwitch`: write the section again with its tests at another detail. */
+function TestsSwitch({
+  tests,
+  onPick,
+}: {
+  tests: SignOffOutputTestsView
+  onPick: (detail: SignOffOutputTestsView['value']) => void
+}) {
+  const { theme } = useNativeTheme()
+  return (
+    <View style={{ gap: nativeSpace[1] }}>
+      <View
+        style={{
+          flexDirection: 'row',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          gap: nativeSpace[2],
+        }}
+      >
+        <Text style={{ fontSize: 12, fontWeight: '500', color: theme.text.secondary }}>
+          {tests.label}
+        </Text>
+        <SegmentedControl
+          size="sm"
+          ariaLabel={tests.label}
+          value={tests.value}
+          onChange={(value) => {
+            const picked = tests.options.find((option) => option.value === value)
+            if (picked && !tests.rewriting) onPick(picked.value)
+          }}
+          options={tests.options}
+        />
+        {tests.note ? (
+          <Text style={{ fontSize: 12, color: theme.text.muted }}>{tests.note}</Text>
+        ) : null}
+      </View>
+      {tests.error ? <Alert variant="error">{tests.error}</Alert> : null}
+    </View>
+  )
+}
+
 function Section({
   section,
   actions,
@@ -217,6 +259,12 @@ function Section({
           </>
         ) : null}
       </View>
+      {section.tests ? (
+        <TestsSwitch
+          tests={section.tests}
+          onPick={(detail) => void actions.rewrite(section.key, detail)}
+        />
+      ) : null}
       {draft ? (
         <Editor section={section} draft={draft} actions={actions} onCopy={onCopy} />
       ) : section.error ? (
@@ -226,14 +274,17 @@ function Section({
       ) : section.loading ? (
         <Text style={muted}>{SIGN_OFF_OUTPUT_TEXT.loading}</Text>
       ) : (
-        <>
+        <View
+          style={{ gap: nativeSpace[2], opacity: section.tests?.rewriting ? 0.6 : 1 }}
+          accessibilityState={{ busy: section.tests?.rewriting === true }}
+        >
           <SignOffOutputText segments={section.segments} />
           {section.unfilled.length > 0 ? (
             <Text style={{ fontSize: 12, color: status.on_hold.softFg }}>
               {`${SIGN_OFF_OUTPUT_TEXT.stillToFill} ${section.unfilled.join(' ')}`}
             </Text>
           ) : null}
-        </>
+        </View>
       )}
     </View>
   )

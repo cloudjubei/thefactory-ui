@@ -386,6 +386,7 @@ export default function ToolAskApprovalPanel({
             <TicketStatusMoveConnected
               args={{ issueKey: body.ticketKey, transition: body.target, comment: body.comment }}
               resultType="require_confirmation"
+              actionId={grant.id}
             />
           </Boxed>
         ) : body.kind === 'ticket-story' ? (

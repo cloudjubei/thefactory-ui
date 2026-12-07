@@ -1,4 +1,4 @@
-import type { ProcessRunFeatureSplit } from 'thefactory-tools/types'
+import type { AcceptanceOutsideLine, ProcessRunFeatureSplit } from 'thefactory-tools/types'
 
 import { acceptanceCriteriaLines } from './signoffPage'
 import { SIGNOFF_SPEC_MOVED } from './signoffSpecConstants'
@@ -9,12 +9,18 @@ import type { SignoffSpecCriteriaGroup } from './signoffSpecTypes'
  * story's order — what the story spec card's checklist chip opens — each with
  * what its run moved out of it into which follow-up (`splits`, the run's
  * `featureSplits`). A feature that lists none and had nothing moved is left
- * out. `storyRef` is the story as a reference — qualified with its project
+ * out. Points another project owns (`acceptanceOutside`) ride along to be
+ * warned of. `storyRef` is the story as a reference — qualified with its project
  * when it is not the one in view — and each chip extends it. Pure.
  */
 export function signoffSpecCriteria(
   storyRef: string,
-  features: readonly { id: string; title: string; acceptance: string | undefined }[],
+  features: readonly {
+    id: string
+    title: string
+    acceptance: string | undefined
+    acceptanceOutside?: readonly AcceptanceOutsideLine[]
+  }[],
   splits: readonly ProcessRunFeatureSplit[] = [],
 ): SignoffSpecCriteriaGroup[] {
   return features.flatMap((f) => {
@@ -30,6 +36,7 @@ export function signoffSpecCriteria(
         title: f.title,
         criteria,
         ...(moved.length > 0 ? { moved } : {}),
+        ...(f.acceptanceOutside?.length ? { outside: [...f.acceptanceOutside] } : {}),
       },
     ]
   })

@@ -158,3 +158,10 @@ export type ScreenshotAnnotationView = {
   previewFile: ChatAttachmentFile | null
   capture: () => void
 }
+
+/** The picture a website's frame shows: its bytes, their type, and the page's size in CSS points. */
+export type FramePicture = {
+  type: string
+  base64: string
+  viewport: ScreenshotImageSize
+}

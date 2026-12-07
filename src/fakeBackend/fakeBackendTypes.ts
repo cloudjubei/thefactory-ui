@@ -1,3 +1,5 @@
+import type { FakeBackendSocket } from './FakeBackendSocket'
+
 /** The methods the fake answers on; every other one is an unknown route. */
 export type FakeRouteMethod = 'GET' | 'POST' | 'PUT' | 'DELETE'
 
@@ -71,6 +73,8 @@ export interface FakeBackendServerOptions {
   routes: readonly FakeRoute[]
   /** Told each request the fake could not answer, naming it. */
   log?: (line: string) => void
+  /** What the routes' live parts emit to the clients and hear back from them. */
+  socket?: FakeBackendSocket
 }
 
 /** The groups of tools a chat context can be offered, on top of its transport's own. */

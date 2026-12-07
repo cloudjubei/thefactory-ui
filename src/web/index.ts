@@ -358,6 +358,12 @@ export {
   StoryFormConnected,
   DependencyBulletBase,
   DependencyBullet,
+  AcceptanceOutsideNotice,
+  AcceptanceOutsideMark,
+  AcceptanceCriteriaList,
+  type AcceptanceOutsideNoticeProps,
+  type AcceptanceOutsideMarkProps,
+  type AcceptanceCriteriaListProps,
   type WarningChipProps,
   type ExclamationChipProps,
   type FeatureKindChipProps,
@@ -559,6 +565,24 @@ export {
   ChatInput,
   ScreenshotAnnotationPanel,
   type ScreenshotAnnotationPanelProps,
+  AppNoteRows,
+  type AppNoteRowsProps,
+  AppPointingBar,
+  type AppPointingBarProps,
+  ComposerAddMenu,
+  type ComposerAddMenuProps,
+  SentAppNotes,
+  type SentAppNotesProps,
+  AppPageNotes,
+  type AppPageNotesProps,
+  PageBesideChat,
+  type PageBesideChatProps,
+  AppPageCaptureLayer,
+  type AppPageCaptureLayerProps,
+  AppNotePicture,
+  type AppNotePictureProps,
+  AppNoteNumber,
+  type AppNoteNumberProps,
   ChatDropController,
   useChatDropTarget,
   PendingMessagesStack,
@@ -771,6 +795,7 @@ export { useAppTabLastOpened } from './compound/notifications/appLastOpened'
 // Utils
 export { cn } from './utils/cn'
 export { playBeep } from './utils/beep'
+export { cropPicture, remoteBrowserCaptureAdapter } from './utils/pagePicture'
 export {
   arrayBufferToBase64,
   detectUploadEncoding,
@@ -905,6 +930,11 @@ export {
   RunTicketUpdatePanel,
   type TicketUpdateCardProps,
 } from './compound/process/TicketUpdateCard'
+export {
+  default as GroupRunAddLegDialog,
+  GroupRunAddLegButton,
+  type GroupRunAddLegDialogProps,
+} from './compound/process/GroupRunAddLegDialog'
 export {
   default as SignOffFileAdd,
   type SignOffFileAddProps,
@@ -1165,6 +1195,10 @@ export {
   default as RunOutsideWaitCard,
   type RunOutsideWaitCardProps,
 } from './compound/process/RunOutsideWaitCard'
+export {
+  default as RunStopCauseCard,
+  type RunStopCauseCardProps,
+} from './compound/process/RunStopCauseCard'
 export { default as RunWaitCard, type RunWaitCardProps } from './compound/process/RunWaitCard'
 export {
   default as LaunchWaitFields,
@@ -1428,6 +1462,14 @@ export {
   type DeploymentGroupScreenProps,
 } from './compound/deployment/DeploymentGroupScreen'
 export { default as PlanGatePanel, type PlanGatePanelProps } from './compound/process/PlanGatePanel'
+export {
+  default as PlanGateFeatureChanges,
+  type PlanGateFeatureChangesProps,
+} from './compound/process/PlanGateFeatureChanges'
+export {
+  default as PlanGateMarkChip,
+  type PlanGateMarkChipProps,
+} from './compound/process/PlanGateMarkChip'
 export { default as PlanGateBlock, type PlanGateBlockProps } from './compound/process/PlanGateBlock'
 export {
   default as StoryPlanCallout,

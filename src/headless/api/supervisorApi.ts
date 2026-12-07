@@ -1,4 +1,4 @@
-import type { WorkQueueScope } from 'thefactory-tools/types'
+import type { ProcessRunModel, WorkQueueScope } from 'thefactory-tools/types'
 
 import type { ScopeStop, SupervisorRecord } from '../utils/supervisorPanelTypes'
 import {
@@ -38,6 +38,14 @@ export async function switchSupervisor(
       : scope.kind === 'group'
         ? await setGroupSupervisor({ path: { groupId: scope.groupId }, body, throwOnError: true })
         : await setOverseerSupervisor({ body, throwOnError: true })
+  return data as SupervisorRecord
+}
+
+/** Set the model the Overseer moves a run to on a credit stop; `null` clears it. The answer is its record as it is now. */
+export async function setSupervisorFallback(
+  fallbackModel: ProcessRunModel | null,
+): Promise<SupervisorRecord> {
+  const { data } = await setOverseerSupervisor({ body: { fallbackModel }, throwOnError: true })
   return data as SupervisorRecord
 }
 

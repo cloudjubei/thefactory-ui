@@ -18,6 +18,8 @@ import type {
 } from 'thefactory-tools/types'
 
 import {
+  PROCESS_MANAGER_ESCALATED_STATUS,
+  PROCESS_MANAGER_HANDED_ON,
   PROCESS_MANAGER_SWITCH_DETAIL_OFF,
   PROCESS_MANAGER_SWITCH_DETAIL_ON,
   PROCESS_MANAGER_SWITCH_DETAIL_REVERSED,
@@ -25,6 +27,7 @@ import {
   PROCESS_MANAGER_SWITCH_ON,
 } from './processManagerViewConstants'
 import type { ProcessRunManagerView } from './processManagerViewTypes'
+import { timeAgo } from './time'
 
 /**
  * What a run's page shows of its agent manager, read off the run's top-level
@@ -38,6 +41,7 @@ export function processRunManagerView(run: ProcessRun, now: number): ProcessRunM
   const state = processRunManagerParkState(run, now)
   const escalation = state === 'escalated' ? manager?.escalation : undefined
   const hold = state === 'holding' ? manager?.hold : undefined
+  const waited = escalation ? timeAgo(now, escalation.at) : ''
   const preRead =
     run.status === 'parked' && run.park?.reason === 'gate' ? manager?.preRead : undefined
   return {
@@ -63,7 +67,10 @@ export function processRunManagerView(run: ProcessRun, now: number): ProcessRunM
             ? {
                 status: {
                   state: 'escalated' as const,
-                  text: processManagerEscalationLabel(escalation),
+                  text: PROCESS_MANAGER_ESCALATED_STATUS(
+                    processManagerEscalationLabel(escalation),
+                    waited,
+                  ),
                 },
               }
             : {}),
@@ -71,6 +78,7 @@ export function processRunManagerView(run: ProcessRun, now: number): ProcessRunM
       ? {
           escalation: {
             reason: processManagerEscalationLabel(escalation),
+            handedOn: PROCESS_MANAGER_HANDED_ON(waited),
             what: escalation.what.split('\n').filter((line) => line.trim() !== ''),
             found: escalation.found,
             tried: escalation.tried,

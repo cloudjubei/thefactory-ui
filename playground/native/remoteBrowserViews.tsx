@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import { View } from 'react-native'
+import { Text, View } from 'react-native'
 import { REMOTE_BROWSER_TEXT } from 'thefactory-ui/headless'
 import ChatInput from '../../src/native/compound/chat/ChatInput'
 import {
   RemoteBrowserBeside,
+  RemoteBrowserButton,
   RemoteBrowserNotes,
   RemoteBrowserView,
 } from '../../src/native/compound/remoteBrowser'
@@ -42,6 +43,30 @@ function Demo(props: BrowserSceneProps) {
   )
 }
 
+function Closed({ shared }: { shared: boolean }) {
+  const [text, setText] = useState('')
+  return (
+    <View
+      style={{ width: 390, height: 520, maxWidth: '100%', overflow: 'hidden', borderRadius: 28 }}
+    >
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          paddingHorizontal: 14,
+          paddingVertical: 10,
+        }}
+      >
+        <Text style={{ fontSize: 16, fontWeight: '600' }}>Pricing page review</Text>
+        <RemoteBrowserButton open={false} onToggle={() => {}} agentShares={shared} />
+      </View>
+      <View style={{ flex: 1 }} />
+      <ChatInput value={text} onChange={setText} onSend={() => setText('')} clearOnSend />
+    </View>
+  )
+}
+
 const STEPS: { id: string; title: string; props: Omit<BrowserSceneProps, 'device'> }[] = [
   { id: 'live', title: 'Browsing', props: {} },
   { id: 'loading', title: 'Loading', props: { silent: true } },
@@ -51,10 +76,27 @@ const STEPS: { id: string; title: string; props: Omit<BrowserSceneProps, 'device
   { id: 'shared', title: 'The agent shares its browser', props: { shared: true } },
   { id: 'lost', title: 'Reconnecting', props: { step: 'lost' as BrowserStep } },
   { id: 'ended', title: 'Browser closed', props: { step: 'ended' as BrowserStep } },
+  {
+    id: 'shown-elsewhere',
+    title: 'The agent shows a note on its page in another project',
+    props: { elsewhere: true },
+  },
 ]
 
-export const REMOTE_BROWSER_VIEWS: NativeView[] = STEPS.map((step) => ({
-  id: `remote-browser-${step.id}`,
-  title: `Browser beside the chat: ${step.title}`,
-  render: () => <Demo device="phone" {...step.props} />,
-}))
+export const REMOTE_BROWSER_VIEWS: NativeView[] = [
+  {
+    id: 'remote-browser-closed',
+    title: 'Browser beside the chat: where a chat opens it',
+    render: () => <Closed shared={false} />,
+  },
+  {
+    id: 'remote-browser-closed-shared',
+    title: 'Browser beside the chat: the agent shares one, not showing yet',
+    render: () => <Closed shared />,
+  },
+  ...STEPS.map((step) => ({
+    id: `remote-browser-${step.id}`,
+    title: `Browser beside the chat: ${step.title}`,
+    render: () => <Demo device="phone" {...step.props} />,
+  })),
+]

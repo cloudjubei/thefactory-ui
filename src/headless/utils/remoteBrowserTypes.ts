@@ -1,5 +1,5 @@
+import type { AppNote } from './appNotesTypes'
 import type {
-  ChatAppNote,
   ChatAppNoteTarget,
   ChatContext,
   RemoteBrowserActionResult,
@@ -50,6 +50,8 @@ export type RemoteBrowserNote = {
   box: RemoteBrowserBox
   scroll: RemoteBrowserPoint
   url: string
+  /** The page's title when the note was taken. */
+  title?: string
   comment: string
   target?: ChatAppNoteTarget
   screenshotFile?: string
@@ -69,6 +71,8 @@ export type RemoteBrowserState = {
   takenOver: boolean
   draft: RemoteBrowserNote | null
   notes: RemoteBrowserNote[]
+  /** Notes handed to the composer, kept for where they sit on the page. */
+  placed: RemoteBrowserNote[]
   /** The addresses the person went through, for Back and Forward. */
   history: string[]
   historyAt: number
@@ -118,6 +122,10 @@ export interface RemoteBrowserSocket {
 }
 
 export type RemoteBrowserStoreOptions = {
+  /**
+   * The project the person's own page opens in; for a group or Overseer chat, the host's pick.
+   * Every project an event names for the chat is followed as well.
+   */
   projectId: string
   context: ChatContext
   api: RemoteBrowserApi
@@ -126,5 +134,5 @@ export type RemoteBrowserStoreOptions = {
    * Takes each note as it is added, for the chat's composer. Without it the notes stay staged in
    * the browser's own list.
    */
-  onAddNotes?: (notes: ChatAppNote[]) => void
+  onAddNotes?: (notes: AppNote[]) => void
 }

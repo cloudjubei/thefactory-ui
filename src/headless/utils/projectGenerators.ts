@@ -65,6 +65,25 @@ export function withProjectGenerators<M extends Record<string, unknown>>(
   ) as M
 }
 
+/**
+ * Whether the project's generators run with its checkout's own env files —
+ * on only when its metadata says exactly `true`, as the backend reads it. Pure.
+ */
+export function projectGeneratorsUseEnvFilesOf(
+  metadata: Record<string, unknown> | undefined,
+): boolean {
+  return metadata?.generatorsUseEnvFiles === true
+}
+
+/** The metadata with the project's generators using its own env files, or not: the key dropped once off. Pure. */
+export function withProjectGeneratorsUseEnvFiles<M extends Record<string, unknown>>(
+  metadata: M,
+  on: boolean,
+): M {
+  const { generatorsUseEnvFiles: _was, ...rest } = metadata
+  return (on ? { ...rest, generatorsUseEnvFiles: true } : rest) as M
+}
+
 /** Each generator as the checks listing shows it: another project's input as that project's file. Pure. */
 export function projectGeneratorLines(
   generators: readonly ProjectGeneratorSetting[] | undefined,

@@ -15,6 +15,12 @@ export const SERVE_BUILD_LIMIT_COPY = {
   label: 'Build limit',
   unit: 'minutes',
   hint: (minutes: string) => `Blank uses ${minutes} minutes, the limit every project starts with.`,
+  hintServeStack: (minutes: string) =>
+    `Blank uses ${minutes} minutes, from this project's serve stack.`,
+  hintMainGroup: (minutes: string, group?: string) =>
+    group
+      ? `Blank uses ${minutes} minutes, from the ${group} group's serve stack.`
+      : `Blank uses ${minutes} minutes, from its main group's serve stack.`,
   invalid: 'Enter a number of minutes above 0.',
   saved: 'Saved',
   saveFailed: 'Could not save the build limit. Try again.',

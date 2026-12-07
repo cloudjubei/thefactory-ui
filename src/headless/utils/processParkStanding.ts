@@ -49,7 +49,11 @@ function answerPhrase(answer: Answer, runChats: Set<string>): string {
   const did = PROCESS_PARK_ANSWER_WORDS[answer.choice]
   if (answer.decidedBy === 'person') {
     const via =
-      answer.decidedVia && answer.decidedVia !== 'tool' && answer.decidedVia !== 'manager'
+      answer.decidedVia &&
+      answer.decidedVia !== 'tool' &&
+      answer.decidedVia !== 'manager' &&
+      answer.decidedVia !== 'api' &&
+      answer.decidedVia !== 'process'
         ? ` ${PROCESS_SIGNOFF_DECIDED_VIA_TEXT[answer.decidedVia]}`
         : ''
     return `${PROCESS_PARK_ANSWERED_BY.person} ${did}${via}`

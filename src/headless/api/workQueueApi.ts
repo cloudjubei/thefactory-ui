@@ -1,4 +1,9 @@
-import type { WorkQueue, WorkQueueEntry, WorkQueueScope } from 'thefactory-tools/types'
+import type {
+  WorkQueue,
+  WorkQueueEntry,
+  WorkQueueRead,
+  WorkQueueScope,
+} from 'thefactory-tools/types'
 
 import type { WorkQueueSlots } from '../utils/workQueueTypes'
 import {
@@ -17,15 +22,15 @@ import {
   removeFromProjectQueue,
 } from './generated'
 
-/** A scope's queue, in the order it starts. */
-export async function readWorkQueue(scope: WorkQueueScope): Promise<WorkQueue> {
+/** A scope's queue, in the order it starts, with each entry's state and title and the work it may add. */
+export async function readWorkQueue(scope: WorkQueueScope): Promise<WorkQueueRead> {
   const { data } =
     scope.kind === 'project'
       ? await getProjectQueue({ path: { projectId: scope.projectId }, throwOnError: true })
       : scope.kind === 'group'
         ? await getGroupQueue({ path: { groupId: scope.groupId }, throwOnError: true })
         : await getOverseerQueue({ throwOnError: true })
-  return data as WorkQueue
+  return data as WorkQueueRead
 }
 
 /** Queue `entry` at `index`, last when absent; the answer is the queue as it is now. */
