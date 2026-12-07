@@ -371,7 +371,9 @@ export default function ProcessGroupPipeline({
             onStop={() => void resume({ choice: 'abandon' })}
           />
         </div>
-      ) : group.park && !isGroupSignOffPark(group.park) ? (
+      ) : group.park &&
+        group.park.reason !== 'awaiting-review' &&
+        !isGroupSignOffPark(group.park) ? (
         <div className="mx-3 mt-3">
           <ProcessGroupParkReview
             key={group.park.parkedAt}

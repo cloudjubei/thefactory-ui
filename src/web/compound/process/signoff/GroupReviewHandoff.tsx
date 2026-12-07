@@ -22,12 +22,15 @@ export default function GroupReviewHandoff({
 }) {
   const confirmation = useGroupReviewHandoffConfirmation(view)
   const [feedback, setFeedback] = useState('')
-  const manual = view.action === 'confirm-manual'
-  const disabled = busy || !onDeliver
+  const manual = view.delivery === 'manual-only'
+  const pending =
+    view.pending ?? (acting === 'send' || acting === 'confirm-manual' ? acting : undefined)
+  const disabled = busy || Boolean(pending) || !onDeliver || !view.action
+  const heading = view.tracking ? copy.tracking : copy.heading
   return (
-    <section aria-label={copy.heading} className="flex min-w-0 flex-col gap-2.5">
-      <h3 className="m-0 text-sm font-semibold">{copy.heading}</h3>
-      <p className="m-0 text-sm text-(--text-secondary)">{copy.effect}</p>
+    <section aria-label={heading} className="flex min-w-0 flex-col gap-2.5">
+      <h3 className="m-0 text-sm font-semibold">{heading}</h3>
+      {!view.tracking ? <p className="m-0 text-sm text-(--text-secondary)">{copy.effect}</p> : null}
       <p className="m-0 text-sm">
         {view.destination ? (
           <>
@@ -53,10 +56,23 @@ export default function GroupReviewHandoff({
       {view.detail && !view.problems.includes(view.detail) ? (
         <Alert variant="error">{view.detail}</Alert>
       ) : null}
+      {!view.tracking && !pending && view.delivery === 'uncertain' ? (
+        <Alert variant="info">{copy.uncertain}</Alert>
+      ) : null}
+      {!pending && view.delivery === 'failed' ? (
+        <Alert variant="info">{copy.notPosted}</Alert>
+      ) : null}
       {manual ? <Alert variant="info">{copy.manual}</Alert> : null}
+      {pending && !view.tracking ? (
+        <p role="status" className="m-0 text-sm">
+          {pending === 'send' ? copy.sending : copy.confirming}
+        </p>
+      ) : null}
       {view.text !== undefined ? (
-        <details open>
-          <summary className="cursor-pointer text-sm font-medium">{copy.preview}</summary>
+        <details open={!view.tracking && !pending}>
+          <summary className="cursor-pointer text-sm font-medium">
+            {view.tracking ? copy.update : copy.preview}
+          </summary>
           <pre className="m-0 mt-2 whitespace-pre-wrap wrap-anywhere rounded-md border border-(--border-subtle) p-3 text-sm">
             {view.text}
           </pre>
@@ -79,20 +95,21 @@ export default function GroupReviewHandoff({
           </Button>
           <Button
             disabled={disabled}
-            loading={acting === 'confirm-manual'}
+            loading={pending === 'confirm-manual'}
             onClick={confirmation.open}
           >
             {copy.confirm}
           </Button>
         </div>
-      ) : view.action === 'send' || view.delivery === 'blocked' ? (
+      ) : !view.tracking &&
+        (view.action === 'send' || view.delivery === 'blocked' || pending === 'send') ? (
         <Button
           className="w-full sm:w-fit"
           disabled={disabled || view.action !== 'send'}
-          loading={acting === 'send'}
+          aria-busy={pending === 'send'}
           onClick={() => void onDeliver?.('send')}
         >
-          {acting === 'send' ? copy.sending : view.delivery === 'failed' ? copy.retry : copy.send}
+          {pending === 'send' ? copy.sending : view.delivery === 'failed' ? copy.retry : copy.send}
         </Button>
       ) : null}
       {manual && feedback ? (

@@ -2,6 +2,7 @@ import { groupSignOffWaitLine } from './processRunWait'
 import type { ProcessParkChoice, SignOffOutputTestDetail } from 'thefactory-tools/types'
 
 import {
+  GROUP_REVIEW_HANDOFF_TEXT as handoffText,
   GROUP_SIGN_OFF_ATTACHMENT_KINDS,
   GROUP_SIGN_OFF_CHOICE_TEXT,
   GROUP_SIGN_OFF_COMPLETE_TEXT,
@@ -17,6 +18,7 @@ import {
   SIGN_OFF_OUTPUT_TEST_DETAILS,
 } from './signOffOutputSettingsConstants'
 import type {
+  GroupReviewHandoff,
   GroupReviewHandoffView,
   GroupSignOffAttachment,
   GroupSignOffAttachmentRow,
@@ -63,7 +65,15 @@ export const signOffSectionKey = (label: string, projectId: string): string =>
 
 /** Where a group run's one sign-off stands. Pure. */
 export function groupSignOffPhase(data: GroupSignOffData): GroupSignOffPhase {
-  if (data.complete?.completing) return 'completing'
+  const handoff = data.reviewHandoff
+  if (
+    handoff?.review ||
+    handoff?.delivery === 'posted' ||
+    handoff?.delivery === 'manual-confirmed'
+  ) {
+    return 'review-handoff'
+  }
+  if (data.complete?.completing && !handoff?.offered) return 'completing'
   if (data.canDecide) return 'deciding'
   if (data.repos.some((r) => SUBMITTED_STATES.includes(r.pullRequest.state))) return 'submitted'
   const stopped = data.status === 'cancelled' || data.status === 'failed'
@@ -217,7 +227,7 @@ function decidingLine(repos: readonly GroupSignOffRepo[], nameOf: NameOf): strin
 }
 
 function headOf(
-  phase: GroupSignOffPhase,
+  phase: Exclude<GroupSignOffPhase, 'review-handoff'>,
   repos: readonly GroupSignOffRepo[],
   nameOf: NameOf,
 ): Pick<GroupSignOffScreen, 'badge' | 'line'> {
@@ -260,10 +270,17 @@ const outputSections = (data: SignOffOutputsData) =>
   )
 
 /** Display the server's exact preview and readiness, never infer eligibility from repo rows. */
-export function groupReviewHandoffView(data: GroupSignOffData): GroupReviewHandoffView | undefined {
+export function groupReviewHandoffView(
+  data: GroupSignOffData,
+  state?: Pick<GroupSignOffState, 'acting' | 'handoffUnconfirmed' | 'readError'>,
+): GroupReviewHandoffView | undefined {
   const handoff = data.reviewHandoff
-  if (!handoff?.offered || !data.canDecide) return undefined
-  const { channel, text, delivery, deliveryDetail, problems } = handoff
+  const tracking = groupSignOffPhase(data) === 'review-handoff'
+  if (!handoff || (!tracking && (!handoff.offered || !data.canDecide))) return undefined
+  const { channel, text, deliveryDetail, problems } = handoff
+  const delivery = !tracking && state?.handoffUnconfirmed ? 'uncertain' : handoff.delivery
+  const pending =
+    state?.acting === 'send' || state?.acting === 'confirm-manual' ? state.acting : undefined
   const url = ticketLink(channel?.permalink)
   const destination =
     channel && url
@@ -273,6 +290,9 @@ export function groupReviewHandoffView(data: GroupSignOffData): GroupReviewHando
         }
       : undefined
   const action =
+    !tracking &&
+    !pending &&
+    !state?.readError &&
     !problems.length &&
     text &&
     (delivery === 'ready' || delivery === 'failed' || delivery === 'manual-only')
@@ -285,8 +305,74 @@ export function groupReviewHandoffView(data: GroupSignOffData): GroupReviewHando
     problems,
     ...(text !== undefined ? { text } : {}),
     ...(destination ? { destination } : {}),
-    ...(deliveryDetail ? { detail: deliveryDetail } : {}),
+    ...(deliveryDetail && !state?.handoffUnconfirmed ? { detail: deliveryDetail } : {}),
     ...(action ? { action } : {}),
+    ...(tracking ? { tracking: true } : {}),
+    ...(!tracking && pending ? { pending } : {}),
+  }
+}
+
+type RecordedReview = NonNullable<GroupReviewHandoff['review']>
+type HandoffHead = Pick<GroupSignOffScreen, 'badge' | 'line'>
+
+function reviewHead(review: RecordedReview | undefined): HandoffHead {
+  if (!review) {
+    return {
+      badge: { label: handoffText.tracking, tone: 'stuck' },
+      line: handoffText.startingTracking,
+    }
+  }
+  const required = Object.entries(review.legs).filter(([, leg]) => leg.role === 'required')
+  const merged = required.filter(([id]) => {
+    const seen = review.observations[id]
+    return seen?.state === 'merged' && seen.verified
+  }).length
+  const complete = review.status === 'complete' && merged > 0 && merged === required.length
+  const count = handoffText.mergeCount(merged, required.length)
+  return complete
+    ? {
+        badge: { label: handoffText.completed, tone: 'done' },
+        line: `${count} ${handoffText.completeLine}`,
+      }
+    : { badge: { label: handoffText.awaiting, tone: 'review' }, line: count }
+}
+
+const HANDOFF_PR_BADGES = {
+  open: { label: 'Awaiting review', tone: 'review' },
+  approved: { label: 'Approved · not merged', tone: 'review' },
+  merged: { label: 'Merge not verified', tone: 'review' },
+  closed: { label: 'Closed without merging', tone: 'stuck' },
+  unknown: { label: 'PR status not confirmed', tone: 'queued' },
+} as const satisfies Record<string, GroupSignOffRepoRow['badge']>
+
+function handoffRepoRow(
+  row: GroupSignOffRepoRow,
+  review: RecordedReview | undefined,
+): GroupSignOffRepoRow {
+  const leg = review?.legs[row.legId]
+  if (!leg) return row
+  const seen = review?.observations[row.legId]
+  const url = ticketLink(leg.pullRequest?.url)
+  const coveredBy = leg.coveredBy
+  const badge =
+    leg.role === 'excluded'
+      ? ({ label: 'Excluded', tone: 'empty' } as const)
+      : leg.role === 'covered'
+        ? ({ label: 'Covered by another PR', tone: 'empty' } as const)
+        : seen?.state === 'merged' && seen.verified
+          ? GROUP_SIGN_OFF_PR_BADGE.merged
+          : HANDOFF_PR_BADGES[seen?.state ?? 'unknown']
+  return {
+    ...row,
+    badge,
+    busy: false,
+    line:
+      leg.reason ??
+      (coveredBy ? 'Follows the required pull request that covers this repo.' : undefined),
+    prTitle: leg.pullRequest ? `PR #${leg.pullRequest.number}` : undefined,
+    filesLine: undefined,
+    link: url ? { label: GROUP_SIGN_OFF_PR_TEXT.openPullRequest, url } : undefined,
+    error: undefined,
   }
 }
 
@@ -298,8 +384,17 @@ export function groupSignOffScreen(
 ): GroupSignOffScreen {
   const phase = groupSignOffPhase(data)
   const deciding = phase === 'deciding'
-  const handoff = deciding ? groupReviewHandoffView(data) : undefined
-  const repos = data.repos.map((repo) => repoRow(repo, nameOf, deciding, !handoff))
+  const handoff = groupReviewHandoffView(data, state)
+  const review = data.reviewHandoff?.review
+  const repos = data.repos.map((repo) =>
+    handoffRepoRow(repoRow(repo, nameOf, deciding, !handoff), review),
+  )
+  const head = phase === 'review-handoff' ? reviewHead(review) : headOf(phase, data.repos, nameOf)
+  if (handoff?.pending === 'send') {
+    head.badge = { label: 'Sending', tone: 'working' }
+  } else if (handoff?.delivery === 'uncertain' && !handoff.tracking) {
+    head.badge = { label: handoffText.unconfirmed, tone: 'stuck' }
+  }
   const ticketPost = deciding && !handoff ? ticketPostView(data.ticketPost) : undefined
   const toOpen = data.repos.filter((r) => r.pullRequest.state === 'to-open').length
   const opened = data.repos.filter((r) => r.pullRequest.state === 'opened').length
@@ -309,7 +404,7 @@ export function groupSignOffScreen(
   const complete = deciding && !handoff ? data.complete : undefined
   return {
     phase,
-    ...headOf(phase, data.repos, nameOf),
+    ...head,
     ...(phase === 'completing' ? { line: completingLine(data, state, nameOf) } : {}),
     title: data.title,
     tickets: data.tickets.map((ref) =>
@@ -322,13 +417,16 @@ export function groupSignOffScreen(
       : {}),
     ...(handoff ? { reviewHandoff: handoff } : {}),
     ...(data.goingLive.words ? { goingLive: data.goingLive.words } : {}),
-    choices: deciding ? decisionChoices(toOpen, opened, complete, handoff) : [],
+    choices:
+      deciding && handoff?.delivery !== 'uncertain'
+        ? decisionChoices(toOpen, opened, complete, handoff)
+        : [],
     ...(complete ? { completes: true as const } : {}),
     sendBack: repos.filter(
       (row) => data.repos.find((r) => r.legId === row.legId)?.status === 'at-sign-off',
     ),
-    canRetry: data.canRetry,
-    canBringInPushed: data.canBringInPushed === true,
+    canRetry: !handoff && data.canRetry,
+    canBringInPushed: !handoff && data.canBringInPushed === true,
     attachments: data.attachments.map((a) => attachmentRow(a, state, nameOf)),
     loomLeft: data.walkthrough.filter((item) => !item.result).length,
     unsaved: [...new Set(unsaved)],

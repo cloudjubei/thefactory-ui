@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useState, type ComponentProps, type ReactNode } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import {
   ApiProvider,
@@ -43,7 +43,11 @@ import {
 } from 'thefactory-ui/web'
 import type { StorySignoffExtraChip } from '../../src/web/compound/process/StorySignoffReview'
 import type { Scene, SceneState } from '../showcase/types'
-import { REVIEW_HANDOFF_CASES, reviewHandoffFixture } from './groupReviewHandoffFixtures'
+import {
+  REVIEW_HANDOFF_CASES,
+  useReviewHandoffDemo,
+  type ReviewHandoffCase,
+} from './groupReviewHandoffFixtures'
 import {
   RUN_SIGN_OFF_OUTPUT_ACTIONS,
   runSignOffOutputPanel,
@@ -388,7 +392,7 @@ type Board = {
   requesting?: boolean
   ticketPost?: { startOpen: boolean }
   ticketUpdate?: ReactNode
-  onDeliverHandoff?: () => Promise<boolean>
+  onDeliverHandoff?: ComponentProps<typeof GroupSignOff>['onDeliverHandoff']
 }
 
 function signOffBoard({
@@ -429,6 +433,11 @@ function signOffBoard({
       {...(ticketUpdate ? { ticketUpdate } : {})}
     />
   )
+}
+
+function ReviewHandoffBoard({ id }: { id: ReviewHandoffCase }) {
+  const demo = useReviewHandoffDemo(id)
+  return signOffBoard({ view: demo.data, held: demo.state, onDeliverHandoff: demo.deliver })
 }
 
 const output = (label: string, view = data(), held = state()): SignOffOutputChipView['panel'] => {
@@ -881,9 +890,8 @@ export const GROUP_SIGN_OFF_SCENES: Scene[] = [
         id: `handoff-${id}`,
         title: `Review handoff · ${id}`,
         description:
-          'Fixed server view for comparison; copying or opening the manual confirmation does not change it.',
-        render: () =>
-          page(signOffBoard({ view: reviewHandoffFixture(id), onDeliverHandoff: refused })),
+          'Playground server snapshot. Send simulates a refusal, Retry and Confirm posted start review tracking. No Slack messages are sent.',
+        render: () => page(<ReviewHandoffBoard key={id} id={id} />),
       })),
       {
         id: 'choose-layout',

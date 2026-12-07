@@ -74,6 +74,19 @@ export const GROUP_REVIEW_HANDOFF_TEXT = {
     'This records the manual handoff and starts tracking the open PRs. Overseer won’t send anything or merge any PRs.',
   confirmLabel: 'Confirm posted & await review',
   failed: 'The review handoff did not go through.',
+  notPosted: 'Slack did not receive the message. You can retry.',
+  confirming: 'Recording your confirmation…',
+  unconfirmed: 'Delivery unconfirmed',
+  uncertain:
+    'We couldn’t confirm delivery. Check Slack before taking another action. Sending again is disabled.',
+  awaiting: 'Awaiting review',
+  completed: 'Completed',
+  tracking: 'Review handoff',
+  update: 'Review update',
+  startingTracking: 'Delivery is recorded, but review tracking has not been confirmed.',
+  mergeCount: (merged: number, total: number) =>
+    `${merged} of ${total} required pull requests verified merged.`,
+  completeLine: 'All required pull requests were verified merged.',
 } as const
 
 export const GROUP_SIGN_OFF_TEXT = {

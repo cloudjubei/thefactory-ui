@@ -2,7 +2,11 @@ import { ScrollView, View } from 'react-native'
 import GroupSignOff from '../../src/native/compound/process/signoff/GroupSignOff'
 import { useNativeTheme } from '../../src/native/hooks/useNativeTheme'
 import type { SignOffOutputActions } from 'thefactory-ui/headless'
-import { REVIEW_HANDOFF_CASES, reviewHandoffScreen } from '../scenes/groupReviewHandoffFixtures'
+import {
+  REVIEW_HANDOFF_CASES,
+  useReviewHandoffDemo,
+  type ReviewHandoffCase,
+} from '../scenes/groupReviewHandoffFixtures'
 import type { NativeView } from './views'
 
 const noop = () => {}
@@ -16,17 +20,18 @@ const actions: SignOffOutputActions = {
   rewrite: refused,
 }
 
-function Board({ screen }: { screen: ReturnType<typeof reviewHandoffScreen> }) {
+function Board({ id }: { id: ReviewHandoffCase }) {
   const { theme } = useNativeTheme()
+  const demo = useReviewHandoffDemo(id)
   return (
     <ScrollView style={{ flex: 1, backgroundColor: theme.surface.base }}>
       <View style={{ width: 980, maxWidth: '100%', padding: 12 }}>
         <GroupSignOff
-          screen={screen}
+          screen={demo.screen}
           outputs={[]}
           outputActions={actions}
           onDecide={refused}
-          onDeliverHandoff={refused}
+          onDeliverHandoff={demo.deliver}
           onRetry={refused}
           onCopy={(text: string) => navigator.clipboard.writeText(text)}
           onOpenRun={noop}
@@ -40,5 +45,5 @@ function Board({ screen }: { screen: ReturnType<typeof reviewHandoffScreen> }) {
 export const GROUP_REVIEW_HANDOFF_VIEWS: NativeView[] = REVIEW_HANDOFF_CASES.map((id) => ({
   id: `group-sign-off-handoff-${id}`,
   title: `Review handoff · ${id}`,
-  render: () => <Board key={id} screen={reviewHandoffScreen(id)} />,
+  render: () => <Board key={id} id={id} />,
 }))

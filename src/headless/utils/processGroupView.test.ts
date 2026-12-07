@@ -891,6 +891,7 @@ describe('isGroupSignOffPark', () => {
   it.each([
     ['sign-off', true],
     ['sign-off-failed', true],
+    ['awaiting-review', false],
     ['leg-failed', false],
   ] as const)('%s is %s', (reason, expected) => {
     expect(isGroupSignOffPark({ reason })).toBe(expected)
@@ -982,6 +983,10 @@ describe('processGroupDraftsTicketUpdate', () => {
     [
       'trying its sign-off again',
       group({ status: 'parked', park: { reason: 'sign-off-failed', parkedAt: 1 } as never }),
+    ],
+    [
+      'awaiting review after handoff',
+      group({ status: 'parked', park: { reason: 'awaiting-review', parkedAt: 1 } as never }),
     ],
     ['done', group({ status: 'done' as never })],
     ['cancelled', group({ status: 'cancelled' as never })],
