@@ -69,6 +69,7 @@ import { GROUP_LEG_PUBLISH_VIEWS } from './groupLegPublishViews'
 import { GROUP_LEG_SETTINGS_VIEWS } from './groupLegSettingsViews'
 import { GROUP_STOP_HELD_VIEWS } from './groupStopHeldViews'
 import { TICKET_FEEDBACK_VIEWS } from './ticketFeedbackViews'
+import { GROUP_SIGN_OFF_VIEWS } from './groupSignOffViews'
 import { TICKET_UPDATE_VIEWS } from './ticketUpdateViews'
 import { NAMED_LANDING_VIEWS } from './namedLandingViews'
 import { GROUP_ADD_REPO_VIEWS } from './groupAddRepoViews'
@@ -773,6 +774,7 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...GROUP_LEG_SETTINGS_VIEWS,
   ...GROUP_STOP_HELD_VIEWS,
   ...TICKET_UPDATE_VIEWS,
+  ...GROUP_SIGN_OFF_VIEWS,
   ...TICKET_FEEDBACK_VIEWS,
   ...NAMED_LANDING_VIEWS,
   ...GROUP_ADD_REPO_VIEWS,

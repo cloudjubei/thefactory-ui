@@ -4,7 +4,7 @@ const client = vi.hoisted(() => ({
   get: vi.fn(),
   post: vi.fn(),
   put: vi.fn(),
-  instance: { get: vi.fn() },
+  instance: { get: vi.fn(), post: vi.fn() },
   getConfig: vi.fn(() => ({ baseURL: 'http://backend' })),
 }))
 
@@ -15,10 +15,18 @@ import {
   readGroupSignOff,
   readSignOffAttachment,
   retryGroupSignOff,
+  saveGroupRecordingLink,
+  uploadGroupRecordingFile,
 } from './groupSignOffApi'
 
 beforeEach(() => {
-  for (const fn of [client.get, client.post, client.put, client.instance.get]) {
+  for (const fn of [
+    client.get,
+    client.post,
+    client.put,
+    client.instance.get,
+    client.instance.post,
+  ]) {
     fn.mockReset()
     fn.mockResolvedValue({ data: 'answer' })
   }
@@ -67,6 +75,75 @@ describe('the group sign-off calls', () => {
     expect(client.instance.get).toHaveBeenCalledWith(
       '/api/v1/projects/be/review-evidence/e/content?download=true',
       { baseURL: 'http://backend', responseType: 'arraybuffer', timeout: 0 },
+    )
+  })
+
+  it('saves the primary link on the ticket recording route, and does not decide', async () => {
+    const recording = {
+      script: [],
+      extras: [],
+      videos: [],
+      primary: 'https://www.loom.com/share/a',
+    }
+    client.post.mockResolvedValue({ data: recording })
+    expect(await saveGroupRecordingLink('g 1', 'https://www.loom.com/share/a')).toEqual(recording)
+    expect(client.post).toHaveBeenCalledTimes(1)
+    expect(client.post).toHaveBeenCalledWith(
+      expect.objectContaining({
+        url: '/api/v1/process-group-runs/{groupRunId}/recording/link',
+        body: { url: 'https://www.loom.com/share/a' },
+        path: { groupRunId: 'g 1' },
+      }),
+    )
+    expect(client.post.mock.calls[0]?.[0].url).not.toContain('sign-off')
+  })
+
+  it('uploads a video as the raw recording file, not a sign-off or a Slack attachment', async () => {
+    const blob = new Blob(['x'])
+    const recording = {
+      script: [],
+      extras: [],
+      videos: [{ id: 'v', name: 'a.mp4', evidenceId: 'e' }],
+    }
+    client.post.mockResolvedValue({ data: recording })
+    expect(
+      await uploadGroupRecordingFile(
+        'g1',
+        { name: 'a.mp4', size: 1, blob },
+        { apiBaseUrl: null, token: null, sendFileFromUri: undefined },
+      ),
+    ).toEqual(recording)
+    expect(client.post).toHaveBeenCalledWith(
+      expect.objectContaining({
+        url: '/api/v1/process-group-runs/{groupRunId}/recording/file',
+        query: { name: 'a.mp4' },
+        body: blob,
+        bodySerializer: null,
+      }),
+    )
+    expect(client.post.mock.calls[0]?.[0].url).not.toContain('sign-off')
+  })
+
+  it('uploads a native uri to the same recording file route', async () => {
+    const recording = {
+      script: [],
+      extras: [],
+      videos: [{ id: 'v', name: 'a.mp4', evidenceId: 'e' }],
+    }
+    const sendFileFromUri = vi.fn(async () => ({ status: 200, body: JSON.stringify(recording) }))
+    expect(
+      await uploadGroupRecordingFile(
+        'g 1',
+        { name: 'a.mp4', size: 4, uri: 'file:///a.mp4' },
+        { apiBaseUrl: 'http://backend', token: 't', sendFileFromUri },
+      ),
+    ).toEqual(recording)
+    expect(client.post).not.toHaveBeenCalled()
+    expect(sendFileFromUri).toHaveBeenCalledWith(
+      expect.objectContaining({
+        uri: 'file:///a.mp4',
+        url: 'http://backend/api/v1/process-group-runs/g%201/recording/file?name=a.mp4',
+      }),
     )
   })
 })

@@ -5044,6 +5044,13 @@ export {
   signOffOutputSegments,
   signOffSectionKey,
 } from './utils/groupSignOff'
+export {
+  draftsWithRecordingLink,
+  fillManagedRecordingBlock,
+  groupRecordingLoomText,
+  groupSignOffRecording,
+  recordingSaveRewritesDrafts,
+} from './utils/groupRecording'
 export { isHeldForGroupSignOff } from './utils/groupSignOffHold'
 export {
   GROUP_SIGN_OFF_COMPLETE_TEXT,
@@ -5069,6 +5076,11 @@ export type {
   GroupSignOffLink,
   GroupSignOffPhase,
   GroupSignOffPullRequest,
+  GroupSignOffRecordingExtra,
+  GroupSignOffRecordingScript,
+  GroupSignOffRecordingScriptItem,
+  GroupSignOffRecordingVideo,
+  GroupSignOffRecordingView,
   GroupSignOffPullRequestState,
   GroupSignOffRepo,
   GroupSignOffRepoRow,
