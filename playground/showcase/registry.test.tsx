@@ -146,7 +146,13 @@ describe('showcase registry', () => {
     ])
       expect(markup('work-queue-panel', 'mixed')).toContain(label)
     expect(markup('work-queue-panel', 'cap-reached')).toMatch(/10 of 10 running.*Cap reached/)
-    expect(states('supervisor-panel').map((s) => s.id)).toEqual(['on', 'off', 'quiet'])
+    expect(states('supervisor-panel').map((s) => s.id)).toEqual([
+      'on',
+      'off',
+      'quiet',
+      'overseer-none',
+      'overseer-set',
+    ])
     const on = markup('supervisor-panel', 'on')
     for (const part of ['aria-checked="true"', 'Recommended', 'Handled', 'Fix main first'])
       expect(on).toContain(part)
@@ -154,6 +160,17 @@ describe('showcase registry', () => {
     for (const part of ['aria-checked="false"', 'Off:']) expect(off).toContain(part)
     const quiet = markup('supervisor-panel', 'quiet')
     for (const part of ['Nothing waits for you.', 'Nothing yet.']) expect(quiet).toContain(part)
+    const overseerNone = markup('supervisor-panel', 'overseer-none')
+    for (const part of ['Fallback model', 'No fallback model: a credit stop waits for you.'])
+      expect(overseerNone).toContain(part)
+    expect(overseerNone).not.toContain('Clear fallback model')
+    const overseerSet = markup('supervisor-panel', 'overseer-set')
+    for (const part of [
+      'Fallback model',
+      'On a credit stop it moves the run to gpt-5',
+      'Clear fallback model',
+    ])
+      expect(overseerSet).toContain(part)
     expect(markup('story-readiness-badge', 'problems')).toContain('Not ready · 4')
     expect(markup('story-readiness-badge', 'ready')).toContain('Ready')
     expect(states('launch-plan-first').map((s) => s.id)).toEqual([
