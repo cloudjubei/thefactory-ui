@@ -1,8 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { WorkQueueScope } from 'thefactory-tools/types'
+import type { ProcessRunModel, WorkQueueScope } from 'thefactory-tools/types'
+import { sameProcessRunModel } from 'thefactory-tools/utils'
 
 import { extractErrorMessage } from '../api/errorMessage'
-import { readScopeStops, readSupervisor, switchSupervisor } from '../api/supervisorApi'
+import {
+  readScopeStops,
+  readSupervisor,
+  setSupervisorFallback,
+  switchSupervisor,
+} from '../api/supervisorApi'
 import { supervisorPanelView } from '../utils/supervisorPanel'
 import { SUPERVISOR_PANEL_COPY } from '../utils/supervisorPanelConstants'
 import type {
@@ -12,7 +18,7 @@ import type {
 } from '../utils/supervisorPanelTypes'
 
 export type UseSupervisorOptions = {
-  /** Told why the switch was refused, after it was taken back. */
+  /** Told why a switch or a fallback model was refused, after it was taken back. */
   onError?: (message: string) => void
 }
 
@@ -23,14 +29,17 @@ export type UseSupervisor = {
   error?: string
   /** Switch it on or off at once; the same value again sends nothing. */
   setEnabled: (enabled: boolean) => void
+  /** The Overseer's only: set the model a credit stop moves a run to at once, `null` clearing it; the same model again sends nothing. */
+  setFallbackModel: (model: ProcessRunModel | null) => void
   toggle: () => void
   refresh: () => void
 }
 
 /**
  * The supervisor of a project, a group or the whole Overseer: its switch, what
- * it did, and the stops it hands over with their answers ready. The switch
- * shows at once and is taken back when refused.
+ * it did, and the stops it hands over with their answers ready; the
+ * Overseer's also its fallback model. The switch and the fallback show at
+ * once and are taken back when refused.
  */
 export function useSupervisor(
   scope: WorkQueueScope | undefined,
@@ -44,10 +53,12 @@ export function useSupervisor(
   const [record, setRecord] = useState<SupervisorRecord>()
   const [stops, setStops] = useState<ScopeStop[]>([])
   const [pick, setPick] = useState<boolean>()
+  const [fallbackPick, setFallbackPick] = useState<ProcessRunModel | null>()
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string>()
   const read = useRef(0)
   const switching = useRef(0)
+  const falling = useRef(0)
 
   const refresh = useCallback(() => {
     const current = scopeRef.current
@@ -72,16 +83,25 @@ export function useSupervisor(
     setRecord(undefined)
     setStops([])
     setPick(undefined)
+    setFallbackPick(undefined)
     setError(undefined)
     if (scopeKey) refresh()
   }, [scopeKey, refresh])
 
   const view = useMemo(
-    () => (record ? supervisorPanelView(record, stops, pick) : undefined),
-    [record, stops, pick],
+    () =>
+      record
+        ? supervisorPanelView(record, stops, {
+            ...(pick !== undefined ? { enabled: pick } : {}),
+            ...(fallbackPick !== undefined ? { fallback: fallbackPick } : {}),
+          })
+        : undefined,
+    [record, stops, pick, fallbackPick],
   )
   const enabledRef = useRef<boolean | undefined>(undefined)
   enabledRef.current = view?.enabled
+  const fallbackRef = useRef(view?.fallback)
+  fallbackRef.current = view?.fallback
 
   const setEnabled = useCallback((enabled: boolean) => {
     const current = scopeRef.current
@@ -101,6 +121,24 @@ export function useSupervisor(
       })
   }, [])
 
+  const setFallbackModel = useCallback((model: ProcessRunModel | null) => {
+    const current = fallbackRef.current
+    if (!current || sameProcessRunModel(current.model, model ?? undefined)) return
+    const at = ++falling.current
+    fallbackRef.current = { pick: current.pick, ...(model ? { model } : {}) }
+    setFallbackPick(model)
+    setSupervisorFallback(model)
+      .then((answer) => {
+        if (at !== falling.current) return
+        setRecord(answer)
+        setFallbackPick(undefined)
+      })
+      .catch((err: unknown) => {
+        if (at === falling.current) setFallbackPick(undefined)
+        onErrorRef.current?.(extractErrorMessage(err, SUPERVISOR_PANEL_COPY.fallbackFailed))
+      })
+  }, [])
+
   const toggle = useCallback(() => {
     if (enabledRef.current !== undefined) setEnabled(!enabledRef.current)
   }, [setEnabled])
@@ -110,6 +148,7 @@ export function useSupervisor(
     loading,
     ...(error ? { error } : {}),
     setEnabled,
+    setFallbackModel,
     toggle,
     refresh,
   }

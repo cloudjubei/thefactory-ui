@@ -1,11 +1,15 @@
+import type { ReactNode } from 'react'
 import type { WorkScope } from 'thefactory-tools/types'
 import { Pressable, Text, View } from 'react-native'
 
 import type { UseSupervisor } from '../../../headless/hooks/useSupervisor'
+import type { LaunchModelChipSlot } from '../../../headless/utils/launchAgentPickTypes'
+import { supervisorFallbackSlot } from '../../../headless/utils/supervisorPanel'
 import { SUPERVISOR_PANEL_COPY } from '../../../headless/utils/supervisorPanelConstants'
 import type {
   SupervisorAnswerView,
   SupervisorAskView,
+  SupervisorFallbackView,
 } from '../../../headless/utils/supervisorPanelTypes'
 import { formatDateTime } from '../../../headless/utils/time'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
@@ -13,11 +17,45 @@ import { Switch } from '../../primitives/Switch'
 import { ManagerOutcomeCardView, type ManagerCardLinks } from '../chat/ManagerCards'
 
 export type SupervisorPanelProps = {
-  supervisor: Pick<UseSupervisor, 'view' | 'loading' | 'error' | 'setEnabled'>
+  supervisor: Pick<UseSupervisor, 'view' | 'loading' | 'error' | 'setEnabled' | 'setFallbackModel'>
   onOpenRun?: (runId: string, scope: WorkScope) => void
   onOpenChat?: () => void
   onAnswer?: (ask: SupervisorAskView, answer: SupervisorAnswerView) => void
   links?: ManagerCardLinks
+  /** The host's launch model chip, for the Overseer's fallback model; without it the fallback only shows. */
+  renderFallbackChip?: (slot: LaunchModelChipSlot) => ReactNode
+}
+
+function FallbackPicker({
+  fallback,
+  setFallbackModel,
+  renderChip,
+}: {
+  fallback: SupervisorFallbackView
+  setFallbackModel: UseSupervisor['setFallbackModel']
+  renderChip: (slot: LaunchModelChipSlot) => ReactNode
+}) {
+  const { theme } = useNativeTheme()
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+      <Text style={{ fontSize: 12.5, color: theme.text.secondary }}>
+        {SUPERVISOR_PANEL_COPY.fallbackLabel}
+      </Text>
+      {renderChip(supervisorFallbackSlot(fallback, setFallbackModel))}
+      {fallback.model ? (
+        <Pressable
+          accessibilityLabel={SUPERVISOR_PANEL_COPY.clearFallbackLabel}
+          accessibilityRole="button"
+          onPress={() => setFallbackModel(null)}
+          hitSlop={8}
+        >
+          <Text style={{ fontSize: 13, color: theme.accent.primary }}>
+            {SUPERVISOR_PANEL_COPY.clearFallback}
+          </Text>
+        </Pressable>
+      ) : null}
+    </View>
+  )
 }
 
 function AskCard({
@@ -122,6 +160,7 @@ export default function SupervisorPanel({
   onOpenChat,
   onAnswer,
   links = {},
+  renderFallbackChip,
 }: SupervisorPanelProps) {
   const { theme, status } = useNativeTheme()
   const view = supervisor.view
@@ -162,6 +201,13 @@ export default function SupervisorPanel({
             <Text style={{ fontSize: 12.5, color: theme.text.secondary }}>{view.fallbackLine}</Text>
           ) : null}
         </View>
+      ) : null}
+      {view?.fallback && renderFallbackChip ? (
+        <FallbackPicker
+          fallback={view.fallback}
+          setFallbackModel={supervisor.setFallbackModel}
+          renderChip={renderFallbackChip}
+        />
       ) : null}
       {supervisor.error ? (
         <Text style={{ fontSize: 12, color: status.stuck.fg }}>{supervisor.error}</Text>

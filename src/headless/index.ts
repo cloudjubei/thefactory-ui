@@ -6650,7 +6650,12 @@ export { useWorkQueue, type UseWorkQueue, type UseWorkQueueOptions } from './hoo
 export * from './utils/supervisorPanel'
 export * from './utils/supervisorPanelConstants'
 export type * from './utils/supervisorPanelTypes'
-export { readScopeStops, readSupervisor, switchSupervisor } from './api/supervisorApi'
+export {
+  readScopeStops,
+  readSupervisor,
+  setSupervisorFallback,
+  switchSupervisor,
+} from './api/supervisorApi'
 export { useSupervisor, type UseSupervisor, type UseSupervisorOptions } from './hooks/useSupervisor'
 export * from './utils/launchPlanning'
 export * from './utils/launchPlanningConstants'

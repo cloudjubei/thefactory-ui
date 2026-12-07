@@ -1,6 +1,11 @@
-import type { ProcessManagerInterventionCard, WorkScope } from 'thefactory-tools/types'
+import type {
+  ProcessManagerInterventionCard,
+  ProcessRunModel,
+  WorkScope,
+} from 'thefactory-tools/types'
 
 import type { GetProjectSupervisorResponse, ListStopsResponse } from '../api/generated'
+import type { LaunchAgentPick } from './launchAgentPickTypes'
 import type { ManagerInterventionStanding } from './managerCardsTypes'
 
 /** A scope's supervisor as its route answers: the switch, what it did, and its fallback model. */
@@ -51,6 +56,21 @@ export interface SupervisorAskView {
   toolAsks: number
 }
 
+/** The Overseer's fallback model, as its chip picks it. */
+export interface SupervisorFallbackView {
+  /** The model set; absent when none is. */
+  model?: ProcessRunModel
+  /** What the chip shows: the model set as a launch pick; nothing picked when none is. */
+  pick: LaunchAgentPick
+}
+
+/** What the person picked while it is on its way, over the record's. */
+export interface SupervisorPanelPicks {
+  enabled?: boolean
+  /** A fallback model picked; `null` cleared it. */
+  fallback?: ProcessRunModel | null
+}
+
 /** The supervisor panel of one scope. */
 export interface SupervisorPanelView {
   enabled: boolean
@@ -58,6 +78,8 @@ export interface SupervisorPanelView {
   switchDetail: string
   /** The model it moves a run to on a credit or rate stop, when one is set. */
   fallbackLine?: string
+  /** The Overseer's only: the fallback model and its picker. */
+  fallback?: SupervisorFallbackView
   /** Newest first. */
   actions: SupervisorActionView[]
   asks: SupervisorAskView[]
