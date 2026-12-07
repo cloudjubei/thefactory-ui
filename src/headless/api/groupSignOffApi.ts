@@ -5,15 +5,19 @@ import type {
   GroupSignOffDecisionBody,
 } from '../utils/groupSignOffTypes'
 import { client } from './generated/client.gen'
-import { deliverProcessGroupReviewHandoff, getProcessGroupSignOff } from './generated/sdk.gen'
+import {
+  bringInProcessGroupPushedCommits,
+  deliverProcessGroupReviewHandoff,
+  getProcessGroupSignOff,
+  retryProcessGroupPullRequests,
+  signOffProcessGroupRun,
+} from './generated/sdk.gen'
 import type { GetProcessGroupSignOffResponse } from './generated/types.gen'
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' }
 
 const groupRunUrl = (groupRunId: string): string =>
   `/api/v1/process-group-runs/${encodeURIComponent(groupRunId)}`
-
-const signOffUrl = (groupRunId: string): string => `${groupRunUrl(groupRunId)}/sign-off`
 
 function signOffData(data: GetProcessGroupSignOffResponse): GroupSignOffData {
   const legacy = data as typeof data & { walkthrough?: GroupSignOffData['walkthrough'] }
@@ -44,15 +48,14 @@ export async function deliverGroupReviewHandoff(
 
 export async function decideGroupSignOff(
   groupRunId: string,
-  body: GroupSignOffDecisionBody,
+  { requestedProof, ...decision }: GroupSignOffDecisionBody,
 ): Promise<GroupSignOffData> {
-  const { data } = await client.post({
-    url: signOffUrl(groupRunId),
-    body,
-    headers: JSON_HEADERS,
+  const { data } = await signOffProcessGroupRun({
+    path: { groupRunId },
+    body: { ...decision, ...(requestedProof ? { requestedProof: [...requestedProof] } : {}) },
     throwOnError: true,
   })
-  return data as GroupSignOffData
+  return signOffData(data)
 }
 
 /** Complete a group run at its sign-off: the conflicts resolved first, every pull request merged, the ticket moved. */
@@ -71,20 +74,20 @@ export async function completeGroupSignOff(
 
 /** Try again what failed of an approved sign-off. */
 export async function retryGroupSignOff(groupRunId: string): Promise<GroupSignOffData> {
-  const { data } = await client.post({
-    url: `${signOffUrl(groupRunId)}/retry`,
+  const { data } = await retryProcessGroupPullRequests({
+    path: { groupRunId },
     throwOnError: true,
   })
-  return data as GroupSignOffData
+  return signOffData(data)
 }
 
 /** Try again what failed, what someone else pushed to a repo's branch brought in first. */
 export async function bringInGroupSignOffPushed(groupRunId: string): Promise<GroupSignOffData> {
-  const { data } = await client.post({
-    url: `${signOffUrl(groupRunId)}/bring-in-pushed`,
+  const { data } = await bringInProcessGroupPushedCommits({
+    path: { groupRunId },
     throwOnError: true,
   })
-  return data as GroupSignOffData
+  return signOffData(data)
 }
 
 /** An attachment's bytes, through the bearer-authenticated client: a plain link would be refused. */

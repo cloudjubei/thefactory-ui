@@ -10,7 +10,12 @@ const client = vi.hoisted(() => ({
 
 vi.mock('./generated/client.gen', () => ({ client }))
 
+import { SIGN_OFF_OUTPUTS_EMPTY } from '../hooks/signOffOutputsStore'
+import { groupSignOffScreen } from '../utils/groupSignOff'
+import type { GroupSignOffDecisionBody } from '../utils/groupSignOffTypes'
+import type { GetProcessGroupSignOffResponse } from './generated/types.gen'
 import {
+  bringInGroupSignOffPushed,
   decideGroupSignOff,
   deliverGroupReviewHandoff,
   readGroupSignOff,
@@ -60,29 +65,78 @@ describe('the group sign-off calls', () => {
     )
   })
 
-  it('send the decision whole, saying which client took it', async () => {
-    const body = {
-      choice: 'request-changes' as const,
-      legId: 'be',
-      note: 'Fix it',
-      requestedProof: ['screens' as never],
-      decidedVia: 'web' as const,
-    }
-    expect(await decideGroupSignOff('g1', body)).toBe('answer')
-    expect(client.post).toHaveBeenCalledWith({
-      url: '/api/v1/process-group-runs/g1/sign-off',
-      body,
-      headers: { 'Content-Type': 'application/json' },
-      throwOnError: true,
-    })
-  })
+  const decision = {
+    choice: 'request-changes',
+    legId: 'be',
+    note: 'Fix it',
+    requestedProof: ['ui-before-after'],
+    decidedVia: 'web',
+  } as const satisfies GroupSignOffDecisionBody
 
-  it('retry with no body, on the sign-off’s own route', async () => {
-    expect(await retryGroupSignOff('g1')).toBe('answer')
-    expect(client.post).toHaveBeenCalledWith({
-      url: '/api/v1/process-group-runs/g1/sign-off/retry',
-      throwOnError: true,
-    })
+  it.each([
+    { route: '/sign-off', act: (id: string) => decideGroupSignOff(id, decision), body: decision },
+    { route: '/sign-off/retry', act: retryGroupSignOff },
+    { route: '/sign-off/bring-in-pushed', act: bringInGroupSignOffPushed },
+  ])('projects the recording-only response to $route', async ({ route, act, body }) => {
+    const pending = {
+      id: 'loom',
+      projectId: 'be',
+      evidenceId: 'walkthrough-be',
+      title: 'Show the fix',
+      open: 'Sign-off board',
+      steps: ['Open the repo fold'],
+      mustShow: ['The PR status'],
+    }
+    const recorded = {
+      ...pending,
+      id: 'loom-web',
+      projectId: 'web',
+      evidenceId: 'walkthrough-web',
+      result: { kind: 'link' as const, url: 'https://example.com/recording', evidenceId: 'video' },
+    }
+    const response: GetProcessGroupSignOffResponse = {
+      groupRunId: 'g 1',
+      title: 'Group sign-off',
+      status: 'parked',
+      canDecide: false,
+      canRetry: false,
+      canBringInPushed: false,
+      canEditOutputs: true,
+      tickets: [],
+      ticketPost: { tickets: [] },
+      repos: [],
+      outputs: [],
+      goingLive: { steps: [], words: '' },
+      attachments: [],
+      leftForYou: { needsYou: 0, followUps: 0, changes: 0, clean: true },
+      recording: {
+        script: [
+          { projectId: 'be', items: [pending] },
+          { projectId: 'web', items: [recorded] },
+        ],
+        extras: [],
+        videos: [],
+      },
+    }
+    client.post.mockResolvedValueOnce({ data: response })
+
+    const data = await act(response.groupRunId)
+    const screen = groupSignOffScreen(
+      data,
+      { ...SIGN_OFF_OUTPUTS_EMPTY, data, acting: undefined, actionError: null, fetches: {} },
+      (id) => id,
+    )
+    expect(screen.loomLeft).toBe(1)
+    expect(data.walkthrough).toEqual([pending, recorded])
+    expect(client.post).toHaveBeenCalledWith(
+      expect.objectContaining({
+        url: `/api/v1/process-group-runs/{groupRunId}${route}`,
+        path: { groupRunId: response.groupRunId },
+        throwOnError: true,
+        ...(body ? { body, headers: { 'Content-Type': 'application/json' } } : {}),
+      }),
+    )
+    if (!body) expect(client.post.mock.calls[0]?.[0]).not.toHaveProperty('body')
   })
 
   it('fetch an attachment’s bytes from its path under the API', async () => {
