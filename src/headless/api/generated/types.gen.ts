@@ -5450,6 +5450,7 @@ export type ProjectRegistryMetadata = {
     formatFix?: string
   }
   generators?: Array<ProjectGeneratorSetting>
+  generatorsUseEnvFiles?: boolean
   serveStack?: {
     entry: string
     parts: Array<UiStackPart>
@@ -5527,6 +5528,7 @@ export type ProjectRegistryEntry = {
       formatFix?: string
     }
     generators?: Array<ProjectGeneratorSetting>
+    generatorsUseEnvFiles?: boolean
     serveStack?: {
       entry: string
       parts: Array<UiStackPart>
@@ -15983,6 +15985,58 @@ export type GroupStoryUpdateInput = {
   }
 }
 
+export type GroupStoryReadinessPart = {
+  projectId: string
+  story: {
+    id: string
+    title: string
+    status: Status
+    description: string
+    plan?: string
+    blockers?: Array<string>
+    features: Array<Feature>
+  }
+}
+
+export type StoryReadinessProblemKind =
+  | 'spec'
+  | 'plan'
+  | 'acceptance'
+  | 'feature-plan'
+  | 'context'
+  | 'placement'
+  | 'question'
+  | 'blocker'
+
+export type StoryReadinessProblem = {
+  featureId?: string
+  kind: StoryReadinessProblemKind
+  questionId?: string
+  message: string
+}
+
+export type GroupStoryReadinessProblem = {
+  featureId?: string
+  kind:
+    | 'spec'
+    | 'plan'
+    | 'acceptance'
+    | 'feature-plan'
+    | 'context'
+    | 'placement'
+    | 'question'
+    | 'blocker'
+  questionId?: string
+  message: string
+  projectId?: string
+  storyId?: string
+}
+
+export type GroupStoryReadiness = {
+  ready: boolean
+  problems: Array<GroupStoryReadinessProblem>
+}
+
 export type GroupStoryPartStory = {
   projectId: string
   storyId: string
@@ -17896,10 +17950,6 @@ export type BuildIosAppResult = {
 }
 
 export type MobileBuildAppResult = BuildAndroidAppResult | BuildIosAppResult
-
-export type MobileBuildDeps = {
-  outputRoot?: string
-}
 
 export type MobileBuildVariant =
   | {
@@ -20120,23 +20170,6 @@ export type ProcessCirclingEvidence = {
   tip?: string
 }
 
-export type StoryReadinessProblemKind =
-  | 'spec'
-  | 'plan'
-  | 'acceptance'
-  | 'feature-plan'
-  | 'context'
-  | 'placement'
-  | 'question'
-  | 'blocker'
-
-export type StoryReadinessProblem = {
-  featureId?: string
-  kind: StoryReadinessProblemKind
-  questionId?: string
-  message: string
-}
-
 export type ProcessGateDecision = {
   gate: string
   action: string
@@ -20172,9 +20205,13 @@ export type ProcessRetryDecision = {
   of: string
 }
 
+export type ProjectCheckQueueScope = 'project' | 'host' | 'launch'
+
 export type ProcessQueueWait = {
   reason: string
   since: number
+  scope?: 'project' | 'host' | 'launch'
+  position?: number
 }
 
 export type ProcessQueuedFor = {
@@ -20637,6 +20674,8 @@ export type ProcessLedgerEntry = {
   queued?: {
     reason: string
     since: number
+    scope?: 'project' | 'host' | 'launch'
+    position?: number
   }
   queuedFor?: Array<ProcessQueuedFor>
   checksTime?: {
@@ -23399,6 +23438,13 @@ export type ProcessGroupContractBlock = {
   canRequestRefresh?: boolean
 }
 
+export type ProcessGroupParkHold = {
+  at: number
+  label: string
+  why: string
+  until?: number
+}
+
 export type ProcessGroupPark = {
   reason: ProcessGroupParkReason
   legId?: string
@@ -23432,6 +23478,12 @@ export type ProcessGroupPark = {
       missing: ProcessGroupContractMissing
     }
     canRequestRefresh?: boolean
+  }
+  hold?: {
+    at: number
+    label: string
+    why: string
+    until?: number
   }
 }
 
@@ -23606,6 +23658,12 @@ export type ProcessGroupRun = {
       }
       canRequestRefresh?: boolean
     }
+    hold?: {
+      at: number
+      label: string
+      why: string
+      until?: number
+    }
   }
   parkedMs?: number
   startedAt: number
@@ -23672,6 +23730,12 @@ export type ProcessStopCauseGroupRun = {
         missing: ProcessGroupContractMissing
       }
       canRequestRefresh?: boolean
+    }
+    hold?: {
+      at: number
+      label: string
+      why: string
+      until?: number
     }
   }
   legs: Array<ProcessGroupLeg>
@@ -25277,6 +25341,33 @@ export type ProjectDataHomeMigration = {
   }>
 }
 
+export type ProjectServeBuildLimitSource = 'project' | 'serveStack' | 'mainGroup' | 'default'
+
+export type ProjectServeBuildLimit = {
+  buildTimeoutMs: number
+  source: ProjectServeBuildLimitSource
+  groupId?: string
+}
+
+export type ProjectServeBuildLimits = {
+  applies: ProjectServeBuildLimit
+  inherited: ProjectServeBuildLimit & {
+    source: 'serveStack' | 'mainGroup' | 'default'
+  }
+}
+
+export type ServeMetadata = {
+  serveBuildTimeoutMs?: number
+  serveStack?: {
+    entry: string
+    parts: Array<UiStackPart>
+    start?: UiStackStartCommand | UiStackStartRequest
+    buildTimeoutMs?: number
+    dataEnvironment?: string
+  }
+  [key: string]: unknown
+}
+
 export type PackageJsonDependencies = {
   dependencies?: {
     [key: string]: string
@@ -25358,6 +25449,7 @@ export type ProjectSpecCreateInput = {
       formatFix?: string
     }
     generators?: Array<ProjectGeneratorSetting>
+    generatorsUseEnvFiles?: boolean
     serveStack?: {
       entry: string
       parts: Array<UiStackPart>
@@ -25478,6 +25570,7 @@ export type ProjectSpecEditInput = {
       formatFix?: string
     }
     generators?: Array<ProjectGeneratorSetting>
+    generatorsUseEnvFiles?: boolean
     serveStack?: {
       entry: string
       parts: Array<UiStackPart>
@@ -25744,12 +25837,11 @@ export type ProjectCheckFreshRounds = {
   base: Array<Array<string>>
 }
 
-export type ProjectCheckQueueScope = 'project' | 'host' | 'launch'
-
 export type ProjectCheckQueueWait = {
   scope: ProjectCheckQueueScope
   reason: string
   since: number
+  position?: number
 }
 
 export type ProjectCheckQueueEntry = {
@@ -25764,6 +25856,30 @@ export type ProjectCheckHostLimits = {
 }
 
 export type ProjectCheckExpectedScope = 'whole' | 'narrowed'
+
+export type HeavyJobKind = 'check' | 'ui-build' | 'mobile-build' | 'compile' | 'generator'
+
+export type MachineWorkQueueJob = {
+  kind: HeavyJobKind
+  label: string
+  since: number
+}
+
+export type MachineWorkQueueWaiting = {
+  kind: 'check' | 'ui-build' | 'mobile-build' | 'compile' | 'generator'
+  label: string
+  since: number
+  position: number
+}
+
+export type MachineWorkQueueSnapshot = {
+  slots: number
+  busy: number
+  running: Array<MachineWorkQueueJob>
+  waiting: Array<MachineWorkQueueWaiting>
+  load?: number
+  cores?: number
+}
 
 export type ProjectCheckResumeRunner = 'vitest'
 
@@ -26795,6 +26911,7 @@ export type ProjectGeneratorSourceProject = {
 
 export type ResolveProjectGeneratorSourcesInput = {
   generators: Array<ProjectGeneratorSetting>
+  useEnvFiles?: boolean
   builtOn?: Array<ProjectGeneratorSupplyingBranch>
   projects: {
     [key: string]: ProjectGeneratorSourceProject | unknown
@@ -26817,6 +26934,7 @@ export type ProjectGeneratorsRunSetting = {
   unresolved?: {
     [key: string]: string
   }
+  useEnvFiles?: boolean
 }
 
 export type ProjectGeneratorsBriefInput = {
@@ -26913,6 +27031,7 @@ export type RunProjectGeneratorInput = {
   }
   leaveOutIgnored?: boolean
   writeBackTo?: string
+  useEnvFiles?: boolean
 }
 
 export type CheckProjectGeneratorsInput = {
@@ -37132,6 +37251,11 @@ export type StoryBlockerProject = {
   }>
 }
 
+export type StoryBlockerWait = {
+  blocker: string
+  title: string
+}
+
 export type WorkableFeature = {
   id: string
   title: string
@@ -46722,6 +46846,8 @@ export type ProcessStepState = {
     queued?: {
       reason: string
       since: number
+      scope?: 'project' | 'host' | 'launch'
+      position?: number
     }
     queuedFor?: Array<ProcessQueuedFor>
     checksTime?: {
@@ -85674,6 +85800,12 @@ export type ListGroupStoriesResponses = {
       buildMode?: 'merge-first' | 'on-branch'
       park?: {
         reason: ProcessGroupParkReason
+        hold?: {
+          at: number
+          label: string
+          why: string
+          until?: number
+        }
       }
       waitingOn?: string
       planning?: true
@@ -85861,6 +85993,12 @@ export type CreateGroupStoryResponses = {
       buildMode?: 'merge-first' | 'on-branch'
       park?: {
         reason: ProcessGroupParkReason
+        hold?: {
+          at: number
+          label: string
+          why: string
+          until?: number
+        }
       }
       waitingOn?: string
       planning?: true
@@ -86032,6 +86170,12 @@ export type GetGroupStoryResponses = {
       buildMode?: 'merge-first' | 'on-branch'
       park?: {
         reason: ProcessGroupParkReason
+        hold?: {
+          at: number
+          label: string
+          why: string
+          until?: number
+        }
       }
       waitingOn?: string
       planning?: true
@@ -86220,6 +86364,12 @@ export type UpdateGroupStoryResponses = {
       buildMode?: 'merge-first' | 'on-branch'
       park?: {
         reason: ProcessGroupParkReason
+        hold?: {
+          at: number
+          label: string
+          why: string
+          until?: number
+        }
       }
       waitingOn?: string
       planning?: true

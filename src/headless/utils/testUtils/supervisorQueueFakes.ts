@@ -1,4 +1,4 @@
-import type { WorkQueueEntry } from 'thefactory-tools/types'
+import type { ProcessRunModel, WorkQueueEntry } from 'thefactory-tools/types'
 
 import type { UseSupervisor } from '../../hooks/useSupervisor'
 import type { UseWorkQueue } from '../../hooks/useWorkQueue'
@@ -95,6 +95,31 @@ export function fakeSupervisor(spy: () => Spy, enabled = true): UseSupervisor {
     view: supervisorPanelView({ ...FAKE_SUPERVISOR_RECORD, enabled }, [FAKE_SUPERVISOR_STOP]),
     loading: false,
     setEnabled: spy(),
+    setFallbackModel: spy(),
+    toggle: spy(),
+    refresh: spy(),
+  }
+}
+
+/** The Overseer's supervisor panel hook answer: on, nothing done, with the fallback model given. */
+export function fakeOverseerSupervisor(
+  spy: () => Spy,
+  fallbackModel?: ProcessRunModel,
+): UseSupervisor {
+  return {
+    view: supervisorPanelView(
+      {
+        scope: { kind: 'overseer' },
+        enabled: true,
+        agent: true,
+        actions: [],
+        ...(fallbackModel ? { fallbackModel } : {}),
+      },
+      [],
+    ),
+    loading: false,
+    setEnabled: spy(),
+    setFallbackModel: spy(),
     toggle: spy(),
     refresh: spy(),
   }

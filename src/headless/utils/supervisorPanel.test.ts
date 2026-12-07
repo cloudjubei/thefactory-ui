@@ -1,6 +1,11 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { managerOutcomeView } from './managerCards'
-import { supervisorPanelView } from './supervisorPanel'
+import {
+  supervisorFallbackModel,
+  supervisorFallbackPick,
+  supervisorFallbackSlot,
+  supervisorPanelView,
+} from './supervisorPanel'
 import type { ScopeStop, SupervisorRecord } from './supervisorPanelTypes'
 
 const RECORD: SupervisorRecord = {
@@ -62,12 +67,13 @@ describe('supervisorPanelView', () => {
     expect(view.enabled).toBe(true)
     expect(view.switchLabel).toBe('Supervisor')
     expect(view.switchDetail).toMatch(/^On:/)
-    expect(view.fallbackLine).toBe('On a credit stop it moves the run to claude-sonnet-4-5')
+    expect(view.fallbackLine).toBe('On a credit stop it moves the run to Sonnet 4.5')
+    expect(view.fallback).toBeUndefined()
   })
 
   it('reads the switch off, and the person’s pick over the record while it is on its way', () => {
     expect(supervisorPanelView({ ...RECORD, enabled: false }, []).switchDetail).toMatch(/^Off:/)
-    expect(supervisorPanelView(RECORD, [], false).enabled).toBe(false)
+    expect(supervisorPanelView(RECORD, [], { enabled: false }).enabled).toBe(false)
     expect(supervisorPanelView(undefined, []).enabled).toBe(false)
   })
 
@@ -112,5 +118,105 @@ describe('supervisorPanelView', () => {
   it('names the stop’s reason when it has no step', () => {
     const view = supervisorPanelView(RECORD, [{ ...STOP, stepName: undefined, stepId: undefined }])
     expect(view.asks[0]?.where).toBe('step-failed')
+  })
+})
+
+const OVERSEER: SupervisorRecord = {
+  scope: { kind: 'overseer' },
+  enabled: true,
+  agent: true,
+  actions: [],
+}
+
+describe('supervisorPanelView — the Overseer’s fallback model', () => {
+  it('offers the picker on the Overseer only, saying a credit stop waits when none is set', () => {
+    const view = supervisorPanelView(OVERSEER, [])
+    expect(view.fallback).toEqual({ pick: { api: false } })
+    expect(view.fallbackLine).toBe('No fallback model: a credit stop waits for you.')
+    expect(supervisorPanelView({ ...RECORD, fallbackModel: undefined }, []).fallbackLine).toBe(
+      undefined,
+    )
+  })
+
+  it('reads the fallback set as the chip’s pick, and names it', () => {
+    const model = { runner: 'cli' as const, cli: 'codex', model: 'gpt-5', effort: 'high' }
+    const view = supervisorPanelView({ ...OVERSEER, fallbackModel: model }, [])
+    expect(view.fallback).toEqual({
+      model,
+      pick: { api: false, cli: 'codex', model: 'gpt-5', effort: 'high' },
+    })
+    expect(view.fallbackLine).toBe('On a credit stop it moves the run to gpt-5')
+  })
+
+  it('shows the person’s pick over the record while it is on its way, a clear included', () => {
+    const set = { ...OVERSEER, fallbackModel: { runner: 'api' as const } }
+    expect(supervisorPanelView(set, [], { fallback: null }).fallback).toEqual({
+      pick: { api: false },
+    })
+    const picked = supervisorPanelView(OVERSEER, [], {
+      fallback: { runner: 'cli', cli: 'claude-code' },
+    })
+    expect(picked.fallback?.model).toEqual({ runner: 'cli', cli: 'claude-code' })
+    expect(picked.fallbackLine).toBe('On a credit stop it moves the run to Claude Code')
+    expect(supervisorPanelView(set, []).fallbackLine).toBe(
+      'On a credit stop it moves the run to API',
+    )
+  })
+})
+
+describe('supervisorFallbackPick / supervisorFallbackModel', () => {
+  it('reads a model as the chip’s pick and back', () => {
+    const cli = { runner: 'cli' as const, cli: 'claude-code', model: 'opus', effort: 'max' }
+    expect(supervisorFallbackModel(supervisorFallbackPick(cli))).toEqual(cli)
+    expect(supervisorFallbackPick({ runner: 'api', effort: 'low' })).toEqual({
+      api: true,
+      effort: 'low',
+    })
+    expect(supervisorFallbackModel({ api: true })).toEqual({ runner: 'api' })
+    expect(supervisorFallbackPick(undefined)).toEqual({ api: false })
+  })
+
+  it('expresses no login, and nothing for a model without its CLI', () => {
+    expect(supervisorFallbackModel({ api: false, cli: 'codex', credentialId: 'login-1' })).toEqual({
+      runner: 'cli',
+      cli: 'codex',
+    })
+    expect(supervisorFallbackModel({ api: false, model: 'opus' })).toBeUndefined()
+    expect(supervisorFallbackModel({ api: false })).toBeUndefined()
+  })
+})
+
+describe('supervisorFallbackSlot', () => {
+  const CODEX = { runner: 'cli' as const, cli: 'codex', model: 'gpt-5' }
+
+  it('hands the chip the model set', () => {
+    const slot = supervisorFallbackSlot(
+      { model: CODEX, pick: supervisorFallbackPick(CODEX) },
+      () => {},
+    )
+    expect(slot).toMatchObject({ api: false, cli: 'codex', model: 'gpt-5', effort: undefined })
+  })
+
+  it('sets what each pick expresses', () => {
+    const set = vi.fn()
+    const slot = supervisorFallbackSlot({ model: CODEX, pick: supervisorFallbackPick(CODEX) }, set)
+    slot.onPick('gpt-5-mini')
+    slot.onPickCli('claude-code', 'login-1', 'opus')
+    slot.onPickApi()
+    slot.onPickEffort('high')
+    expect(set.mock.calls).toEqual([
+      [{ runner: 'cli', cli: 'codex', model: 'gpt-5-mini' }],
+      [{ runner: 'cli', cli: 'claude-code', model: 'opus' }],
+      [{ runner: 'api' }],
+      [{ runner: 'cli', cli: 'codex', model: 'gpt-5', effort: 'high' }],
+    ])
+  })
+
+  it('sets nothing for a pick it cannot express: a model with no CLI set', () => {
+    const set = vi.fn()
+    const slot = supervisorFallbackSlot({ pick: supervisorFallbackPick(undefined) }, set)
+    slot.onPick('opus')
+    slot.onPickEffort('high')
+    expect(set).not.toHaveBeenCalled()
   })
 })

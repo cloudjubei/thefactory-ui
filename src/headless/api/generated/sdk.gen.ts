@@ -9357,7 +9357,7 @@ export const getProjectCheckHostConsent = <ThrowOnError extends boolean = false>
   })
 
 /**
- * The project’s own serve build limit, in milliseconds. Null when it sets none, so the build limit of the stack it is served by applies, else the default.
+ * The project’s own serve build limit, in milliseconds: null when it sets none. `applies` is the limit a serve of it builds for and where that comes from; `inherited` is the one that applies when it sets none: its serve stack’s, else its main group’s, else the default.
  */
 export const getProjectServeSettings = <ThrowOnError extends boolean = false>(
   options: Options<GetProjectServeSettingsData, ThrowOnError>,
@@ -9374,7 +9374,7 @@ export const getProjectServeSettings = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * Set or clear the project’s serve build limit, in milliseconds. A limit that is not a positive whole number is refused. The project’s other settings, its serve stack included, are left as they are.
+ * Set or clear the project’s serve build limit, in milliseconds. A limit that is not a positive whole number is refused. The project’s other settings, its serve stack included, are left as they are. Answers as the read does.
  */
 export const setProjectServeSettings = <ThrowOnError extends boolean = false>(
   options: Options<SetProjectServeSettingsData, ThrowOnError>,

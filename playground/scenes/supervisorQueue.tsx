@@ -4,6 +4,7 @@ import { FilesProvider, useProjects } from 'thefactory-ui/headless'
 import {
   BoardView,
   GroupStoryRunDialog,
+  ModelChip,
   QueuePanel,
   StoryReadinessBadge,
   SupervisorPanel,
@@ -29,6 +30,7 @@ import {
   supervisorCase,
   useBoardSupervisor,
   useBoardWorkQueue,
+  boardLaunchChipProps,
   type PlanFirstCase,
   type QueueCase,
   type ReadinessCase,
@@ -54,7 +56,13 @@ function Supervisor({ which }: { which: SupervisorCase }) {
   const supervisor = useBoardSupervisor(which)
   return (
     <Column>
-      <SupervisorPanel supervisor={supervisor} onOpenRun={noop} onOpenChat={noop} onAnswer={noop} />
+      <SupervisorPanel
+        supervisor={supervisor}
+        onOpenRun={noop}
+        onOpenChat={noop}
+        onAnswer={noop}
+        renderFallbackChip={(slot) => <ModelChip {...boardLaunchChipProps(slot)} />}
+      />
     </Column>
   )
 }
@@ -165,10 +173,10 @@ export const SUPERVISOR_QUEUE_SCENES: Scene[] = [
   {
     id: 'supervisor-panel',
     title: 'Supervisor panel',
-    component: 'SupervisorPanel · useSupervisor · ManagerOutcomeCardView',
+    component: 'SupervisorPanel · useSupervisor · ManagerOutcomeCardView · ModelChip (launch)',
     group: 'Process',
     description:
-      'A scope’s supervisor: the switch with one line of what it means now and the model it falls back to on a credit stop, then what it asks the person, then what it did. Each ask is a stop it hands over because the answer changes behaviour: the run, where it stopped, the question, and its answers ready with the recommended one first; the card opens the run, an answer answers it. What it did reads on the per-run manager’s own Handled cards, newest first. Open its chat goes to the supervisor’s chat.',
+      'A scope’s supervisor: the switch with one line of what it means now and the model it falls back to on a credit stop, then what it asks the person, then what it did. Each ask is a stop it hands over because the answer changes behaviour: the run, where it stopped, the question, and its answers ready with the recommended one first; the card opens the run, an answer answers it. What it did reads on the per-run manager’s own Handled cards, newest first. Open its chat goes to the supervisor’s chat. On the Overseer only, “Fallback model” picks the model a run that ran out of credits moves to, on the same launch model chip every launch picks its agent with (a CLI and its model and effort, or the API; a login and a particular API config are not kept), with Clear once one is set; each pick shows at once and is taken back if the server refuses it.',
     states: SUPERVISOR_CASES.map((item) => ({
       id: item.id,
       title: item.label,

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import type {
   ProcessProposal,
+  ProcessRunModel,
   WorkQueueCandidate,
   WorkQueueEntry,
   WorkQueueEntryState,
@@ -20,6 +21,7 @@ import {
   workQueueAddable,
   workQueueMoveIndex,
   workQueueView,
+  type LaunchModelChipSlot,
   type PendingToolGrant,
   type ScopeStop,
   type StoryReadinessView,
@@ -28,7 +30,7 @@ import {
   type UseWorkQueue,
   type WorkQueueSlots,
 } from 'thefactory-ui/headless'
-import type { GetStoryResponse } from '../../src/headless/api'
+import type { GetStoryResponse, ModelInfo } from '../../src/headless/api'
 import { FAKE_PROCESS_RUN_STATISTICS } from '../../src/fakeBackend/fixtures/processRuns'
 import { FAKE_DATA_STORY_ID, fakeDataLaunchProposal } from './fakeDataInProductFixtures'
 import type { FixtureRoutes } from './onFixtures'
@@ -283,7 +285,7 @@ const STOPS: ScopeStop[] = [
 ] as ScopeStop[]
 
 /** Where the supervisor panel is shown. */
-export type SupervisorCase = 'on' | 'off' | 'quiet'
+export type SupervisorCase = 'on' | 'off' | 'quiet' | 'overseer-none' | 'overseer-set'
 
 export const SUPERVISOR_CASES: readonly { id: SupervisorCase; label: string; note: string }[] = [
   {
@@ -301,28 +303,88 @@ export const SUPERVISOR_CASES: readonly { id: SupervisorCase; label: string; not
     label: 'On, nothing yet',
     note: 'Switched on with nothing done and nothing waiting.',
   },
+  {
+    id: 'overseer-none',
+    label: 'Overseer, no fallback model',
+    note: 'The Overseer’s panel with no fallback model: the line says a credit stop waits for the person, and the launch model chip picks one (a CLI and its model, or the API). There is nothing to clear.',
+  },
+  {
+    id: 'overseer-set',
+    label: 'Overseer, fallback model set',
+    note: 'The Overseer’s panel with Codex · gpt-5 set: the line names it, the chip shows it, and Clear removes it. Each pick applies at once on the board.',
+  },
 ]
 
 export const supervisorCase = (value: string | null | undefined): SupervisorCase =>
   SUPERVISOR_CASES.find((c) => c.id === value)?.id ?? 'on'
 
-/** The supervisor panel's hook on the board: the case's record, the switch flipping in the page. */
+const BOARD_FALLBACK: ProcessRunModel = { runner: 'cli', cli: 'codex', model: 'gpt-5' }
+
+/** The supervisor panel's hook on the board: the case's record, the switch and the Overseer's fallback model changing in the page. */
 export function useBoardSupervisor(which: SupervisorCase): UseSupervisor {
   const [enabled, setEnabled] = useState(which !== 'off')
-  const quiet = which === 'quiet'
+  const overseer = which === 'overseer-none' || which === 'overseer-set'
+  const [fallbackModel, setFallbackModel] = useState<ProcessRunModel | null>(
+    which === 'overseer-set' ? BOARD_FALLBACK : null,
+  )
+  const quiet = which === 'quiet' || overseer
+  const shownFallback = overseer
+    ? fallbackModel
+    : { runner: 'cli' as const, cli: 'claude', model: 'claude-sonnet-4-5' }
   const record: SupervisorRecord = {
-    scope: { kind: 'project', projectId: PROJECT },
+    scope: overseer ? { kind: 'overseer' } : { kind: 'project', projectId: PROJECT },
     enabled,
     agent: true,
     actions: quiet ? [] : ACTIONS,
-    fallbackModel: { runner: 'cli', cli: 'claude', model: 'claude-sonnet-4-5' },
+    ...(shownFallback ? { fallbackModel: shownFallback } : {}),
   }
   return {
     view: supervisorPanelView(record, quiet ? [] : STOPS),
     loading: false,
     setEnabled,
+    setFallbackModel,
     toggle: () => setEnabled((on) => !on),
     refresh: () => {},
+  }
+}
+
+const BOARD_CLI_MODELS: ModelInfo[] = [
+  { id: 'claude-opus-5-5', label: 'Opus 5.5', cli: 'claude-code' },
+  { id: 'claude-sonnet-5-5', label: 'Sonnet 5.5', cli: 'claude-code' },
+  { id: 'gpt-5', label: 'gpt-5', cli: 'codex' },
+  { id: 'gpt-5-mini', label: 'gpt-5-mini', cli: 'codex' },
+]
+
+const BOARD_API_CONFIG = {
+  id: 'cfg-1',
+  name: 'Claude Opus',
+  provider: 'anthropic',
+  model: 'claude-opus-5-5',
+}
+
+/**
+ * The launch model chip's props on the board, as a host fills them from the
+ * slot: the CLI and its models, or the API; each pick goes to the slot.
+ */
+export function boardLaunchChipProps(slot: LaunchModelChipSlot) {
+  const useCli = !slot.api && slot.cli !== undefined
+  return {
+    editable: true,
+    ...(useCli ? (slot.model ? { model: slot.model } : {}) : { model: BOARD_API_CONFIG.model }),
+    activeConfig: BOARD_API_CONFIG,
+    recents: [BOARD_API_CONFIG],
+    configs: [BOARD_API_CONFIG],
+    onPick: () => slot.onPickApi(),
+    onOpenSettings: () => {},
+    getPrice: async () => undefined,
+    useCli,
+    onToggleUseCli: (next: boolean) =>
+      next ? slot.onPickCli('claude-code', undefined, undefined) : slot.onPickApi(),
+    enabledClis: ['claude-code', 'codex'],
+    activeCli: slot.cli ?? null,
+    onPickCli: (cli: string) => slot.onPickCli(cli, undefined, undefined),
+    cliModels: BOARD_CLI_MODELS.filter((m) => m.cli === slot.cli),
+    onPickCliModel: slot.onPick,
   }
 }
 
