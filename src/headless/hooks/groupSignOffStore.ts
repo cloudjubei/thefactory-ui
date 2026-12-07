@@ -3,6 +3,7 @@ import { errorStatus, extractErrorMessage } from '../api/errorMessage'
 import {
   completeGroupSignOff,
   decideGroupSignOff,
+  deliverGroupReviewHandoff,
   readGroupSignOff,
   readSignOffAttachment,
   readSignOffOutput,
@@ -10,13 +11,20 @@ import {
   bringInGroupSignOffPushed,
   saveSignOffOutput,
 } from '../api/groupSignOffApi'
-import { settleSignOffDrafts, signOffOutputProblem, signOffSectionKey } from '../utils/groupSignOff'
 import {
+  groupReviewHandoffView,
+  settleSignOffDrafts,
+  signOffOutputProblem,
+  signOffSectionKey,
+} from '../utils/groupSignOff'
+import {
+  GROUP_REVIEW_HANDOFF_TEXT,
   GROUP_SIGN_OFF_COMPLETE_TEXT,
   GROUP_SIGN_OFF_TEXT,
   SIGN_OFF_OUTPUT_TEXT,
 } from '../utils/groupSignOffConstants'
 import type {
+  GroupReviewHandoffAction,
   GroupSignOffAttachment,
   GroupSignOffData,
   GroupSignOffDecision,
@@ -203,6 +211,7 @@ export class GroupSignOffStore {
     try {
       const filed = await saveSignOffOutput(this._groupRunId, draft.baseEvidenceId, draft.text)
       this._saved(key, filed)
+      if (this._state.data?.reviewHandoff?.offered) await this.refresh()
       return true
     } catch (err) {
       await this._saveFailed(key, draft, err)
@@ -265,11 +274,32 @@ export class GroupSignOffStore {
   }
 
   decide = (decision: GroupSignOffDecision): Promise<boolean> =>
-    this._act(
-      decision.choice,
-      () => decideGroupSignOff(this._groupRunId, { ...decision, decidedVia: this._client() }),
-      GROUP_SIGN_OFF_TEXT.decideFailed,
+    decision.choice === 'approve' && this._state.data?.reviewHandoff?.offered
+      ? Promise.resolve(false)
+      : this._act(
+          decision.choice,
+          () => decideGroupSignOff(this._groupRunId, { ...decision, decidedVia: this._client() }),
+          GROUP_SIGN_OFF_TEXT.decideFailed,
+        )
+
+  /** Send or record a manual post only when the current server view allows that action. */
+  deliverHandoff = (action: GroupReviewHandoffAction): Promise<boolean> => {
+    const { data, drafts, saving, readError } = this._state
+    if (
+      !data ||
+      readError ||
+      saving.length ||
+      Object.keys(drafts).length ||
+      groupReviewHandoffView(data)?.action !== action
+    ) {
+      return Promise.resolve(false)
+    }
+    return this._act(
+      action,
+      () => deliverGroupReviewHandoff(this._groupRunId, action, this._client()),
+      GROUP_REVIEW_HANDOFF_TEXT.failed,
     )
+  }
 
   /**
    * Complete, shown at once: the view says it is completing before the answer
@@ -278,7 +308,13 @@ export class GroupSignOffStore {
    */
   complete = async (): Promise<boolean> => {
     const before = this._state.data
-    if (this._state.acting || !before?.complete || before.complete.completing) return false
+    if (
+      this._state.acting ||
+      !before?.complete ||
+      before.complete.completing ||
+      before.reviewHandoff?.offered
+    )
+      return false
     this._set({
       acting: 'complete',
       actionError: null,

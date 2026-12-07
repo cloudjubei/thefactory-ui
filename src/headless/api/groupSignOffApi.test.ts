@@ -12,6 +12,7 @@ vi.mock('./generated/client.gen', () => ({ client }))
 
 import {
   decideGroupSignOff,
+  deliverGroupReviewHandoff,
   readGroupSignOff,
   readSignOffAttachment,
   readSignOffOutput,
@@ -27,12 +28,38 @@ beforeEach(() => {
 })
 
 describe('the group sign-off calls', () => {
-  it('read the sign-off, the id encoded', async () => {
-    expect(await readGroupSignOff('g 1')).toBe('answer')
-    expect(client.get).toHaveBeenCalledWith({
-      url: '/api/v1/process-group-runs/g%201/sign-off',
-      throwOnError: true,
+  it('reads the sign-off through the SDK and keeps the handoff and recording', async () => {
+    const reviewHandoff = { offered: true, delivery: 'blocked', problems: ['Fill {{loom}}.'] }
+    client.get.mockResolvedValueOnce({
+      data: { reviewHandoff, recording: { script: [{ items: [{ id: 'loom' }] }] } },
     })
+    expect(await readGroupSignOff('g 1')).toMatchObject({
+      reviewHandoff,
+      walkthrough: [{ id: 'loom' }],
+    })
+    expect(client.get).toHaveBeenCalledWith(
+      expect.objectContaining({
+        url: '/api/v1/process-group-runs/{groupRunId}/sign-off',
+        path: { groupRunId: 'g 1' },
+        throwOnError: true,
+      }),
+    )
+  })
+
+  it('sends the explicit manual confirmation with its client, not an approval', async () => {
+    const reviewHandoff = { offered: true, delivery: 'manual-confirmed', problems: [] }
+    client.post.mockResolvedValueOnce({ data: { reviewHandoff } })
+    expect(await deliverGroupReviewHandoff('g 1', 'confirm-manual', 'mobile')).toMatchObject({
+      reviewHandoff,
+    })
+    expect(client.post).toHaveBeenCalledWith(
+      expect.objectContaining({
+        url: '/api/v1/process-group-runs/{groupRunId}/sign-off/handoff',
+        path: { groupRunId: 'g 1' },
+        body: { action: 'confirm-manual', decidedVia: 'mobile' },
+        throwOnError: true,
+      }),
+    )
   })
 
   it('send the decision whole, saying which client took it', async () => {

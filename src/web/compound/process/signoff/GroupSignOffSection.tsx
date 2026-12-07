@@ -141,6 +141,7 @@ export default function GroupSignOffSection({
         acting={signOff.acting}
         actionError={signOff.actionError}
         onDecide={signOff.decide}
+        onDeliverHandoff={signOff.deliverHandoff}
         onComplete={signOff.complete}
         onRetry={signOff.retry}
         onBringInPushed={signOff.bringInPushed}
@@ -150,19 +151,21 @@ export default function GroupSignOffSection({
         ticketUpdate={
           <div className="flex min-w-0 flex-col gap-2">
             <SignOffFileAdd places={filePlaces} files={{ ...signOffFiles, add: addFile }} />
-            <GroupTicketUpdatePanel
-              groupRunId={group.id}
-              revision={`${group.updatedAt}:${signOffFiles.added.length}:${signOff.outputs
-                .flatMap((output) => output.panel.sections.map((section) => section.text ?? ''))
-                .join('\u0000')}`}
-              posted={
-                <GroupTicketFeedbackPanel
-                  groupRunId={group.id}
-                  legs={screen.sendBack}
-                  revision={group.updatedAt}
-                />
-              }
-            />
+            {!screen.reviewHandoff ? (
+              <GroupTicketUpdatePanel
+                groupRunId={group.id}
+                revision={`${group.updatedAt}:${signOffFiles.added.length}:${signOff.outputs
+                  .flatMap((output) => output.panel.sections.map((section) => section.text ?? ''))
+                  .join('\u0000')}`}
+                posted={
+                  <GroupTicketFeedbackPanel
+                    groupRunId={group.id}
+                    legs={screen.sendBack}
+                    revision={group.updatedAt}
+                  />
+                }
+              />
+            ) : null}
           </div>
         }
         {...(screen.loomLeft > 0

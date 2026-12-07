@@ -1,3 +1,4 @@
+import type { GetProcessGroupSignOffResponse } from '../api/generated/types.gen'
 import type { TicketPost, TicketPostView } from './ticketPostTypes'
 import type {
   ExternalRef,
@@ -96,6 +97,18 @@ export interface GroupSignOffComplete {
   resolving?: string[]
 }
 
+export type GroupReviewHandoff = NonNullable<GetProcessGroupSignOffResponse['reviewHandoff']>
+export type GroupReviewHandoffAction = 'send' | 'confirm-manual'
+
+export type GroupReviewHandoffView = {
+  text?: string
+  destination?: GroupSignOffLink
+  problems: readonly string[]
+  detail?: string
+  delivery: GroupReviewHandoff['delivery']
+  action?: GroupReviewHandoffAction
+}
+
 /** What `GET /process-group-runs/:id/sign-off` answers. */
 export interface GroupSignOffData {
   groupRunId: string
@@ -117,6 +130,7 @@ export interface GroupSignOffData {
   /** What every repo still leaves for the person, added up; clean only when none leaves anything. */
   leftForYou: GroupSignOffLeftForYou & { clean: boolean }
   complete?: GroupSignOffComplete
+  reviewHandoff?: GroupReviewHandoff
 }
 
 /** The one decision, as a person takes it. */
@@ -164,7 +178,13 @@ export interface GroupSignOffState {
   data: GroupSignOffData | undefined
   readError: string | null
   /** The decision or retry being sent. */
-  acting: GroupSignOffDecision['choice'] | 'complete' | 'retry' | 'bring-in-pushed' | undefined
+  acting:
+    | GroupSignOffDecision['choice']
+    | 'complete'
+    | 'retry'
+    | 'bring-in-pushed'
+    | GroupReviewHandoffAction
+    | undefined
   actionError: string | null
   /** Each document read, by the version it is. */
   documents: Readonly<Record<string, SignOffOutputDocument>>
@@ -243,6 +263,7 @@ export interface GroupSignOffScreen {
   choices: ProcessParkChoice[]
   /** The lead answer is Complete: sending it completes the work instead of approving it. */
   completes?: true
+  reviewHandoff?: GroupReviewHandoffView
   /** The repos changes can be requested of. */
   sendBack: GroupSignOffRepoRow[]
   canRetry: boolean

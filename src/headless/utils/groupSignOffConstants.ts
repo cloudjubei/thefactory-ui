@@ -20,7 +20,7 @@ export const GROUP_SIGN_OFF_LAYOUTS: readonly GroupSignOffLayout[] = [
 ]
 export const GROUP_SIGN_OFF_DEFAULT_LAYOUT: GroupSignOffLayout = 'decision-first'
 export const GROUP_SIGN_OFF_LAYOUT_LABELS: Record<GroupSignOffLayout, string> = {
-  'decision-first': 'One repo at a time',
+  'decision-first': 'Decision first',
   'repo-folds': 'Repo folds',
   'side-by-side': 'Side by side',
 }
@@ -52,6 +52,30 @@ export const GROUP_SIGN_OFF_SUBMITTED_LAYOUT_LABELS: Record<GroupSignOffSubmitte
 const plural = (count: number, one: string, many = `${one}s`): string =>
   `${count} ${count === 1 ? one : many}`
 
+const alreadyOpen = (count: number): string =>
+  count === 0 ? '' : ` ${plural(count, 'pull request')} ${count === 1 ? 'is' : 'are'} already open.`
+
+export const GROUP_REVIEW_HANDOFF_TEXT = {
+  heading: 'Slack review handoff',
+  effect:
+    'Sending the Slack message starts tracking the open PRs. It does not approve or merge them.',
+  preview: 'Preview Slack message',
+  noDestination: 'Slack destination is not available.',
+  send: 'Send Slack message & await review',
+  sending: 'Sending Slack message…',
+  retry: 'Retry Slack send',
+  manual: 'Slack posting is off. Copy the update, post it in Slack yourself, then confirm here.',
+  copy: 'Copy Slack message',
+  copied: 'Copied. Posting is still up to you.',
+  copyFailed: 'Select and copy the preview text.',
+  confirm: 'Confirm posted…',
+  confirmTitle: 'Confirm you posted the update',
+  confirmDetail:
+    'This records the manual handoff and starts tracking the open PRs. Overseer won’t send anything or merge any PRs.',
+  confirmLabel: 'Confirm posted & await review',
+  failed: 'The review handoff did not go through.',
+} as const
+
 export const GROUP_SIGN_OFF_TEXT = {
   badge: 'Sign off',
   submittedBadge: 'Submitted',
@@ -65,10 +89,8 @@ export const GROUP_SIGN_OFF_TEXT = {
   buildingLine: (finished: number, total: number) =>
     `${finished} of ${total} repos finished. The sign-off opens once they all are.`,
   endedLine: 'This work ended without a sign-off.',
-  plan: (open: number) =>
-    open === 0
-      ? 'Approving opens no pull request: no repo has real changes.'
-      : `Approving opens ${plural(open, 'pull request')}.`,
+  plan: (toOpen: number, opened: number) =>
+    `${toOpen === 0 ? 'Approving opens no pull requests.' : `Approving opens ${plural(toOpen, 'pull request')}.`}${alreadyOpen(opened)}`,
   submittedLine: (opened: number, total: number) =>
     total === 0
       ? 'No repo needed a pull request.'
@@ -116,10 +138,8 @@ export const GROUP_SIGN_OFF_TEXT = {
 
 export const GROUP_SIGN_OFF_CHOICE_TEXT = {
   approve: 'Approve',
-  approveDoes: (open: number) =>
-    open === 0
-      ? 'Signs off every repo. No pull request opens.'
-      : `Opens ${plural(open, 'pull request')}, fills the links into the outputs and shows what to attach.`,
+  approveDoes: (toOpen: number, opened: number) =>
+    `${toOpen === 0 ? 'Signs off every repo. No pull request opens.' : `Opens ${plural(toOpen, 'pull request')}, fills the links into the outputs and shows what to attach.`}${alreadyOpen(opened)}`,
   requestChanges: 'Request changes',
   requestChangesDoes: 'Sends one repo back with a note. The repos that build on it follow.',
   reject: 'Reject',

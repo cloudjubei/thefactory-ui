@@ -5,6 +5,7 @@ import type { GroupSignOffData, SignOffOutputDocument } from '../utils/groupSign
 const api = vi.hoisted(() => ({
   readGroupSignOff: vi.fn(),
   decideGroupSignOff: vi.fn(),
+  deliverGroupReviewHandoff: vi.fn(),
   retryGroupSignOff: vi.fn(),
   bringInGroupSignOffPushed: vi.fn(),
   readSignOffOutput: vi.fn(),
@@ -446,6 +447,43 @@ describe('the decision', () => {
     api.readGroupSignOff.mockResolvedValueOnce(view('a'))
     expect(await s.bringInPushed()).toBe(false)
     expect(s.getState().actionError).toBe('No push was refused.')
+  })
+})
+
+describe('review handoff delivery', () => {
+  it('uses readiness, sends once, and adopts the server response', async () => {
+    const handoff = {
+      offered: true,
+      text: 'exact update',
+      problems: [],
+      delivery: 'manual-only',
+    } as const
+    api.readGroupSignOff.mockResolvedValueOnce(
+      view(undefined, { reviewHandoff: { ...handoff, problems: [] } }),
+    )
+    const s = store()
+    await s.refresh()
+    expect(await s.deliverHandoff('send')).toBe(false)
+    expect(api.deliverGroupReviewHandoff).not.toHaveBeenCalled()
+    const pending = deferred<GroupSignOffData>()
+    api.deliverGroupReviewHandoff.mockReturnValueOnce(pending.promise)
+    const delivery = s.deliverHandoff('confirm-manual')
+    expect(s.getState().acting).toBe('confirm-manual')
+    expect(await s.deliverHandoff('confirm-manual')).toBe(false)
+    expect(api.deliverGroupReviewHandoff).toHaveBeenCalledExactlyOnceWith(
+      'g1',
+      'confirm-manual',
+      'web',
+    )
+    pending.resolve(
+      view(undefined, {
+        canDecide: false,
+        reviewHandoff: { ...handoff, problems: [], delivery: 'manual-confirmed' },
+      }),
+    )
+    expect(await delivery).toBe(true)
+    expect(await s.deliverHandoff('confirm-manual')).toBe(false)
+    expect(api.decideGroupSignOff).not.toHaveBeenCalled()
   })
 })
 

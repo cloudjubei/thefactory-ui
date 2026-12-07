@@ -43,6 +43,7 @@ import {
 } from 'thefactory-ui/web'
 import type { StorySignoffExtraChip } from '../../src/web/compound/process/StorySignoffReview'
 import type { Scene, SceneState } from '../showcase/types'
+import { REVIEW_HANDOFF_CASES, reviewHandoffFixture } from './groupReviewHandoffFixtures'
 import { TicketFeedbackDemo } from './ticketFeedback'
 import { TicketUpdateDemo } from './ticketUpdate'
 
@@ -378,6 +379,7 @@ type Board = {
   requesting?: boolean
   ticketPost?: { startOpen: boolean }
   ticketUpdate?: ReactNode
+  onDeliverHandoff?: () => Promise<boolean>
 }
 
 function signOffBoard({
@@ -393,6 +395,7 @@ function signOffBoard({
   requesting,
   ticketPost,
   ticketUpdate,
+  onDeliverHandoff,
 }: Board) {
   return (
     <GroupSignOff
@@ -400,6 +403,7 @@ function signOffBoard({
       outputs={chipsOf(view, held)}
       outputActions={actions}
       onDecide={refused}
+      onDeliverHandoff={onDeliverHandoff}
       onComplete={refused}
       onRetry={refused}
       onDownload={noop}
@@ -801,6 +805,14 @@ export const GROUP_SIGN_OFF_SCENES: Scene[] = [
     description:
       'The sign-off of a run built on branches: every repo’s evidence and one decision. It says which repos get a pull request, why any are left out, and the order they go live in. Three layouts to pick from; one repo at a time ships.',
     states: [
+      ...REVIEW_HANDOFF_CASES.map((id) => ({
+        id: `handoff-${id}`,
+        title: `Review handoff · ${id}`,
+        description:
+          'Fixed server view for comparison; copying or opening the manual confirmation does not change it.',
+        render: () =>
+          page(signOffBoard({ view: reviewHandoffFixture(id), onDeliverHandoff: refused })),
+      })),
       {
         id: 'choose-layout',
         title: 'Pick a layout',

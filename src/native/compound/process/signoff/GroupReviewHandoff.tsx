@@ -1,0 +1,126 @@
+import { useState } from 'react'
+import { Linking, Text, View } from 'react-native'
+import {
+  GROUP_REVIEW_HANDOFF_TEXT as copy,
+  type GroupReviewHandoffAction,
+  type GroupReviewHandoffView,
+} from '../../../../headless'
+import { useNativeTheme } from '../../../hooks/useNativeTheme'
+import Alert from '../../../primitives/Alert'
+import { Button } from '../../../primitives/Button'
+import { ConfirmDialog } from '../../../primitives/Modal'
+
+export default function GroupReviewHandoff({
+  view,
+  busy,
+  acting,
+  onDeliver,
+  onCopy,
+}: {
+  view: GroupReviewHandoffView
+  busy: boolean
+  acting: string | undefined
+  onDeliver: ((action: GroupReviewHandoffAction) => Promise<boolean>) | undefined
+  onCopy: ((text: string) => unknown) | undefined
+}) {
+  const { theme } = useNativeTheme()
+  const [confirmingText, setConfirmingText] = useState<string>()
+  const [feedback, setFeedback] = useState('')
+  const manual = view.action === 'confirm-manual'
+  const disabled = busy || !onDeliver
+  const destination = view.destination
+  const body = { color: theme.text.secondary, fontSize: 14 } as const
+  return (
+    <View style={{ gap: 10 }}>
+      <Text accessibilityRole="header" style={{ color: theme.text.primary, fontWeight: '600' }}>
+        {copy.heading}
+      </Text>
+      <Text style={body}>{copy.effect}</Text>
+      {destination ? (
+        <Text
+          accessibilityRole="link"
+          style={{ ...body, textDecorationLine: 'underline' }}
+          onPress={() => void Linking.openURL(destination.url)}
+        >
+          {`Destination: ${destination.label}`}
+        </Text>
+      ) : (
+        <Text style={body}>{copy.noDestination}</Text>
+      )}
+      {view.problems.map((reason) => (
+        <Alert key={reason} variant="error">
+          {reason}
+        </Alert>
+      ))}
+      {view.detail && !view.problems.includes(view.detail) ? (
+        <Alert variant="error">{view.detail}</Alert>
+      ) : null}
+      {manual ? <Alert variant="info">{copy.manual}</Alert> : null}
+      {view.text !== undefined ? (
+        <View style={{ gap: 6 }}>
+          <Text style={{ ...body, fontWeight: '600' }}>{copy.preview}</Text>
+          <Text
+            selectable
+            style={{
+              ...body,
+              borderWidth: 1,
+              borderColor: theme.border.subtle,
+              borderRadius: 6,
+              padding: 10,
+            }}
+          >
+            {view.text}
+          </Text>
+        </View>
+      ) : null}
+      {manual ? (
+        <View style={{ gap: 8 }}>
+          <Button
+            variant="secondary"
+            onPress={async () => {
+              try {
+                if (!onCopy || (await onCopy(view.text ?? '')) === false)
+                  setFeedback(copy.copyFailed)
+                else setFeedback(copy.copied)
+              } catch {
+                setFeedback(copy.copyFailed)
+              }
+            }}
+          >
+            {copy.copy}
+          </Button>
+          <Button
+            disabled={disabled}
+            loading={acting === 'confirm-manual'}
+            onPress={() => setConfirmingText(view.text)}
+          >
+            {copy.confirm}
+          </Button>
+        </View>
+      ) : view.action === 'send' || view.delivery === 'blocked' ? (
+        <Button
+          disabled={disabled || view.action !== 'send'}
+          loading={acting === 'send'}
+          onPress={() => void onDeliver?.('send')}
+        >
+          {acting === 'send' ? copy.sending : view.delivery === 'failed' ? copy.retry : copy.send}
+        </Button>
+      ) : null}
+      {manual && feedback ? (
+        <Text accessibilityLiveRegion="polite" style={body}>
+          {feedback}
+        </Text>
+      ) : null}
+      <ConfirmDialog
+        isOpen={manual && !disabled && confirmingText !== undefined && confirmingText === view.text}
+        onClose={() => setConfirmingText(undefined)}
+        onConfirm={async () => {
+          await onDeliver?.('confirm-manual')
+        }}
+        title={copy.confirmTitle}
+        description={copy.confirmDetail}
+        confirmLabel={copy.confirmLabel}
+      />
+    </View>
+  )
+}
