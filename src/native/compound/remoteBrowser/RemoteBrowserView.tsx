@@ -8,6 +8,7 @@ import {
   agentActivityMark,
   boxBetween,
   canGoBack,
+  driverBadge,
   driverOf,
   fitFrame,
   frameSrc,
@@ -50,6 +51,8 @@ export type RemoteBrowserViewProps = {
    * notes to number on it. Absent, the page keeps the browser's own mode and staged notes.
    */
   pointing?: AppPagePointing
+  /** The agent drives its page now, from `useAgentDriving`: its bar says Agent driving, else Agent's page. */
+  agentDriving?: boolean
 }
 
 type Touch = { from: RemoteBrowserPoint; to: RemoteBrowserPoint; scrolled: RemoteBrowserPoint }
@@ -78,6 +81,7 @@ export default function RemoteBrowserView({
   store,
   toolbar = true,
   pointing,
+  agentDriving = false,
 }: RemoteBrowserViewProps) {
   const { theme } = useNativeTheme()
   const mode = pointing?.mode ?? state.mode
@@ -102,6 +106,7 @@ export default function RemoteBrowserView({
   const fit = fitFrame(size, page)
   const live = state.status === 'live'
   const agentDrives = driverOf(state) === 'agent'
+  const badge = driverBadge(agentDrives, agentDriving)
   const drives = live && !agentDrives
   const lost = state.status === 'reconnecting' || state.status === 'ended'
   const stuck = lost || agentDrives
@@ -318,10 +323,7 @@ export default function RemoteBrowserView({
           <View style={{ flex: 1 }} />
           {session ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: nativeSpace[2] }}>
-              <ToneBadge
-                tone={agentDrives ? 'running' : 'empty'}
-                label={agentDrives ? REMOTE_BROWSER_TEXT.agentDrives : REMOTE_BROWSER_TEXT.youDrive}
-              />
+              <ToneBadge tone={badge.tone} label={badge.label} />
               {agentDrives ? (
                 <Button variant="secondary" size="sm" onPress={() => store.takeOver()}>
                   {REMOTE_BROWSER_TEXT.takeOver}

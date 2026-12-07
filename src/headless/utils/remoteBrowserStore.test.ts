@@ -522,6 +522,47 @@ describe('RemoteBrowserStore: closing', () => {
     await store.close()
     expect(api.close).not.toHaveBeenCalled()
   })
+
+  it('closes the agent’s page when the person asks, at once, keeping the page shown', async () => {
+    const { store, api } = await live([PERSON, AGENT])
+    store.show('mine')
+    const answer = deferred<void>()
+    api.close.mockReturnValueOnce(answer.promise)
+    const closing = store.closeAgentPage()
+    expect(store.getState()).toMatchObject({ shownId: 'mine', sessions: [PERSON] })
+    void store.closeAgentPage()
+    answer.resolve()
+    await closing
+    expect(api.close).toHaveBeenCalledExactlyOnceWith('p1', CONTEXT, 'agent')
+  })
+
+  it('shows the next page when the agent’s page shown is closed, and nothing when none is left', async () => {
+    const { store } = await live([PERSON, AGENT])
+    store.show('agent')
+    await store.closeAgentPage()
+    expect(store.getState()).toMatchObject({ shownId: 'mine', sessions: [PERSON] })
+    const alone = await live([AGENT])
+    await alone.store.closeAgentPage()
+    expect(alone.store.getState()).toMatchObject({ shownId: null, sessions: [], status: 'idle' })
+  })
+
+  it('brings the agent’s page back when it did not close', async () => {
+    const { store, api } = await live([AGENT])
+    api.close.mockRejectedValueOnce(new Error('nope'))
+    await store.closeAgentPage()
+    expect(store.getState()).toMatchObject({
+      shownId: 'agent',
+      sessions: [AGENT],
+      error: REMOTE_BROWSER_TEXT.closeFailed,
+    })
+  })
+
+  it('closes nothing when the chat’s agent has no page', async () => {
+    const { store, api } = await live([PERSON])
+    await store.closeAgentPage()
+    expect(api.close).not.toHaveBeenCalled()
+    expect(store.getState().sessions).toEqual([PERSON])
+  })
 })
 
 describe('RemoteBrowserStore: driving', () => {

@@ -90,7 +90,11 @@ describe('AppPointingBar', () => {
   })
 
   it('while the agent drives: the agent’s bar, what it does, and a neutral Hide, wide and on a phone', () => {
-    const bar = pointing({ agentDrives: true, agentCaption: 'Picking “Start trial” link' })
+    const bar = pointing({
+      agentDrives: true,
+      agentWorking: true,
+      agentCaption: 'Picking “Start trial” link',
+    })
     const wide = render(<AppPointingBar pointing={bar} />)
     expect(wide.queryByLabelText('Stop pointing and close the page')).toBeNull()
     expect(wide.getByText('The agent keeps working')).toBeTruthy()
@@ -150,5 +154,35 @@ describe('AppPointingBar', () => {
     fireEvent.click(view.getByRole('button', { name: 'Capture' }))
     expect(bar.onModeChange).toHaveBeenCalledExactlyOnceWith('capture')
     expect(view.container.querySelector('[data-app-pointing]')).toBeTruthy()
+  })
+
+  it('once the agent is done with the page it drives: the agent’s page, Hide, no hint and no caption', () => {
+    const bar = pointing({ agentDrives: true, agentCaption: 'Picking “Start trial” link' })
+    const wide = render(<AppPointingBar pointing={bar} />)
+    expect(wide.getByText('The agent’s page')).toBeTruthy()
+    expect(wide.queryByText('Agent is using this page')).toBeNull()
+    expect(wide.queryByText('The agent keeps working')).toBeNull()
+    expect(wide.queryByText('Picking “Start trial” link')).toBeNull()
+    expect(wide.queryByLabelText('Stop pointing and close the page')).toBeNull()
+    expect(wide.getByText('Pick: click anything to add a note')).toBeTruthy()
+    const hide = wide.getByRole('button', { name: 'Hide the agent’s page' })
+    expect(hide.textContent).toBe('Hide')
+    fireEvent.click(hide)
+    expect(bar.onClose).toHaveBeenCalledOnce()
+    wide.unmount()
+    const phone = render(<AppPointingBar pointing={bar} compact onShowChat={vi.fn()} />)
+    expect(phone.getByText('The agent’s page')).toBeTruthy()
+    expect(phone.queryByText('The agent keeps working')).toBeNull()
+    expect(phone.queryByText('Picking “Start trial” link')).toBeNull()
+    fireEvent.click(phone.getByRole('button', { name: 'Hide the agent’s page' }))
+    expect(bar.onClose).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps no empty caption line while the agent works without a step to tell', () => {
+    const view = render(
+      <AppPointingBar pointing={pointing({ agentDrives: true, agentWorking: true })} />,
+    )
+    expect(view.getByText('Agent is using this page')).toBeTruthy()
+    expect(view.container.querySelector('[data-agent-caption]')).toBeNull()
   })
 })

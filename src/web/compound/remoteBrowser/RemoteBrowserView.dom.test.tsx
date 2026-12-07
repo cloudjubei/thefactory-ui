@@ -159,3 +159,29 @@ describe('RemoteBrowserView watching the agent', () => {
     expect(view.container.querySelector('[data-agent-pointer]')).toBeNull()
   })
 })
+
+describe('RemoteBrowserView badge of who drives', () => {
+  const agentPage: RemoteBrowserState = {
+    ...STATE,
+    sessions: [{ ...STATE.sessions[0], holder: { kind: 'agent', runId: 'r' } }],
+  }
+
+  it('says Agent driving while the agent drives its page now', () => {
+    render(<RemoteBrowserView state={agentPage} store={fakeStore()} agentDriving />)
+    expect(screen.getByText('Agent driving')).toBeTruthy()
+    expect(screen.queryByText('Agent’s page')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Take over' })).toBeTruthy()
+  })
+
+  it('names the agent’s page quietly once it is idle there', () => {
+    render(<RemoteBrowserView state={agentPage} store={fakeStore()} />)
+    expect(screen.getByText('Agent’s page')).toBeTruthy()
+    expect(screen.queryByText('Agent driving')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Take over' })).toBeTruthy()
+  })
+
+  it('says the person drives their own page', () => {
+    render(<RemoteBrowserView state={STATE} store={fakeStore()} agentDriving />)
+    expect(screen.getByText('You’re driving')).toBeTruthy()
+  })
+})

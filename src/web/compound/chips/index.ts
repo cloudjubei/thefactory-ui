@@ -8,6 +8,7 @@ export { default as CostChip, type CostChipProps } from './CostChip'
 export { default as PlanWindowChip, type PlanWindowChipProps } from './PlanWindowChip'
 export { default as DurationChip, type DurationChipProps } from './DurationChip'
 export { default as ProjectChip, type ProjectChipProps } from './ProjectChip'
+export { default as ToolsFileChip, type ToolsFileChipProps } from './ToolsFileChip'
 export {
   default as StatusChip,
   StatusIcon,

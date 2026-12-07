@@ -193,6 +193,7 @@ export {
   type StatusChipProps,
 } from './compound/chips'
 export { TicketChip, type TicketChipProps } from './compound/chips'
+export { ToolsFileChip, type ToolsFileChipProps } from './compound/chips'
 export {
   TicketCard,
   TicketKeyLink,

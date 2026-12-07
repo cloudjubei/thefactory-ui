@@ -52,6 +52,9 @@ export const TOOLS_FILE_PICK_COPY = {
   noInput: 'Add a note or tools file input first.',
 } as const
 
+/** The kinds of launch input that pick a tools file: the file itself, or a ref whose patch can be one. */
+export const PROCESS_TOOLS_FILE_INPUT_KINDS: readonly string[] = ['tools-file', 'refs']
+
 /** The kinds of launch input a script step can read its script from. */
 export const PROCESS_SCRIPT_INPUT_KINDS: readonly string[] = ['note-reference', 'tools-file']
 

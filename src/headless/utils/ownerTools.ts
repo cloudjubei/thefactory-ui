@@ -14,6 +14,7 @@ import {
   STORIES_SEGMENT,
   PROCESS_RUNS_SEGMENT,
   PROCESS_SCRIPT_INPUT_KINDS,
+  PROCESS_TOOLS_FILE_INPUT_KINDS,
   TOOLS_FILE_LANGUAGES,
   TOOLS_REMOTE_SECTION_ID,
 } from './ownerToolsConstants'
@@ -291,13 +292,16 @@ export function toolsOwnerOfScope(scope: WorkScope | undefined): ToolsOwner | un
   return scope.kind === 'group' ? { groupId: scope.groupId } : { projectId: scope.projectId }
 }
 
-/** Whether a process's inputs pick a tools file anywhere, a variant's fields included. Pure. */
+/**
+ * Whether a process's inputs pick a tools file anywhere, a variant's fields
+ * included: a tools-file input, or a refs input, whose patch can be one. Pure.
+ */
 export function processInputsPickToolsFiles(
   inputs: readonly Pick<ProcessInput, 'kind' | 'fields'>[] | undefined,
 ): boolean {
+  const picks = (kind: string) => PROCESS_TOOLS_FILE_INPUT_KINDS.includes(kind)
   return (inputs ?? []).some(
-    (input) =>
-      input.kind === 'tools-file' || (input.fields ?? []).some((f) => f.kind === 'tools-file'),
+    (input) => picks(input.kind) || (input.fields ?? []).some((f) => picks(f.kind)),
   )
 }
 

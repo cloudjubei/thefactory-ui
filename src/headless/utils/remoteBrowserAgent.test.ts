@@ -4,6 +4,7 @@ import {
   agentActivityMark,
   agentPageCaption,
   agentPageOf,
+  driverBadge,
 } from './remoteBrowserAgent'
 import { REMOTE_BROWSER_EMPTY_STATE } from './remoteBrowserConstants'
 import type {
@@ -165,5 +166,20 @@ describe('agentPageCaption', () => {
   it('says nothing of another page’s step, or with no step', () => {
     expect(agentPageCaption(page, step('reading', { sessionId: 'other' }))).toBeNull()
     expect(agentPageCaption(page, undefined)).toBeNull()
+  })
+})
+
+describe('driverBadge', () => {
+  it('says Agent driving while the agent drives its page now', () => {
+    expect(driverBadge(true, true)).toEqual({ tone: 'running', label: 'Agent driving' })
+  })
+
+  it('names the agent’s page quietly once it is idle there', () => {
+    expect(driverBadge(true, false)).toEqual({ tone: 'empty', label: 'Agent’s page' })
+  })
+
+  it('says the person drives their own page, whatever the agent does', () => {
+    expect(driverBadge(false, true)).toEqual({ tone: 'empty', label: 'You’re driving' })
+    expect(driverBadge(false, false)).toEqual({ tone: 'empty', label: 'You’re driving' })
   })
 })

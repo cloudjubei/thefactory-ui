@@ -8,6 +8,8 @@ export const SUPERVISOR_PANEL_COPY = {
   off: 'Off: every stop waits for you.',
   fallback: (model: string): string => `On a credit stop it moves the run to ${model}`,
   noFallback: 'No fallback model: a credit stop waits for you.',
+  fallbackUses:
+    'Also runs the supervisor’s own turns where no model is set, and a run’s manager when that run’s provider is down.',
   fallbackLabel: 'Fallback model',
   clearFallback: 'Clear',
   clearFallbackLabel: 'Clear fallback model',

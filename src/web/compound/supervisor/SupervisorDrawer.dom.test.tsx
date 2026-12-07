@@ -204,6 +204,11 @@ describe('SupervisorDrawer', () => {
     )
     expect(screen.getByText('Fallback model')).toBeTruthy()
     expect(screen.getByText('No fallback model: a credit stop waits for you.')).toBeTruthy()
+    expect(
+      screen.queryByText(
+        'Also runs the supervisor’s own turns where no model is set, and a run’s manager when that run’s provider is down.',
+      ),
+    ).toBeNull()
     expect(chip.mock.lastCall?.[0]).toMatchObject({ api: false, cli: undefined })
     expect(screen.queryByRole('button', { name: 'Clear fallback model' })).toBeNull()
   })
@@ -217,6 +222,11 @@ describe('SupervisorDrawer', () => {
     const chip = vi.fn((_slot: LaunchModelChipSlot) => <span>chip</span>)
     render(<SupervisorDrawer {...props({ supervisor, renderFallbackChip: chip })} />)
     expect(screen.getByText('On a credit stop it moves the run to gpt-5')).toBeTruthy()
+    expect(
+      screen.getByText(
+        'Also runs the supervisor’s own turns where no model is set, and a run’s manager when that run’s provider is down.',
+      ),
+    ).toBeTruthy()
     chip.mock.lastCall![0].onPick('gpt-5-mini')
     expect(supervisor.setFallbackModel).toHaveBeenCalledWith({
       runner: 'cli',

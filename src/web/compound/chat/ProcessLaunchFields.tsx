@@ -2,10 +2,13 @@ import { useState, type ReactNode } from 'react'
 
 import {
   PROCESS_LAUNCH_COPY,
+  PROCESS_LAUNCH_PATCH_SOURCES,
   addProcessLaunchVariant,
   isProcessLaunchOneRef,
   processLaunchLayout,
+  processLaunchPatchFromTools,
   processLaunchPatchLabel,
+  processLaunchPatchSource,
   processLaunchRefToggleLabel,
   processLaunchShown,
   processLaunchVariantRows,
@@ -19,6 +22,7 @@ import {
   type ProcessLaunchDraft,
   type ProcessLaunchFieldDraft,
   type ProcessLaunchNoteName,
+  type ProcessLaunchPatchSource,
   type ProcessLaunchProblem,
   type ProcessLaunchRefDraft,
   type ProcessLaunchRepos,
@@ -40,6 +44,7 @@ import {
 } from '../../primitives/Select'
 import { Textarea } from '../../primitives/Textarea'
 import RefChip from '../chips/RefChip'
+import ToolsFileChip from '../chips/ToolsFileChip'
 import ToolsFilePicker from '../files/ToolsFilePicker'
 
 /** A note the form can pick. */
@@ -86,6 +91,7 @@ function NoteField({
   bad,
   busy,
   onPick,
+  labelAside,
 }: {
   label: string
   value: string
@@ -94,10 +100,14 @@ function NoteField({
   bad: boolean
   busy: boolean
   onPick: (noteId: string) => void
+  labelAside?: ReactNode
 }) {
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      <FieldLabel text={label} {...(optional ? { optional } : {})} />
+      <div className="flex min-w-0 items-center justify-between gap-2">
+        <FieldLabel text={label} {...(optional ? { optional } : {})} />
+        {labelAside}
+      </div>
       <Select
         value={value || NONE}
         onValueChange={(v) => onPick(v === NONE ? '' : v)}
@@ -237,10 +247,76 @@ function TextField({
   )
 }
 
+type PatchChange = Parameters<typeof setProcessLaunchRef>[2]
+
+/** A repo's patch: a note, or a tools file once there are tools, switched over the field. */
+function PatchField({
+  label,
+  row,
+  notes,
+  roots,
+  busy,
+  onChange,
+}: {
+  label: string
+  row: ProcessLaunchRefDraft
+  notes: readonly ProcessLaunchNote[]
+  roots: readonly ToolsTreeRoot[]
+  busy: boolean
+  onChange: (change: PatchChange) => void
+}) {
+  const [source, setSource] = useState<ProcessLaunchPatchSource>(() =>
+    processLaunchPatchSource(row),
+  )
+  const aside = processLaunchPatchFromTools(row, roots) ? (
+    <SegmentedControl
+      size="sm"
+      ariaLabel={PROCESS_LAUNCH_COPY.patchSource}
+      options={[...PROCESS_LAUNCH_PATCH_SOURCES]}
+      value={source}
+      onChange={(next) => {
+        if (busy || next === source) return
+        setSource(next as ProcessLaunchPatchSource)
+        if (row.patch || row.patchNote || row.patchTools) onChange({ patch: '' })
+      }}
+    />
+  ) : null
+  if (source === 'tools') {
+    return (
+      <ToolsFilePicker
+        label={label}
+        value={row.patchTools}
+        roots={roots}
+        optional
+        busy={busy}
+        labelAside={aside}
+        onPick={(ref) => onChange(ref ? { patchTools: ref } : { patch: '' })}
+      />
+    )
+  }
+  return (
+    <NoteField
+      label={label}
+      value={row.patchNote ?? ''}
+      notes={notes}
+      optional
+      bad={false}
+      busy={busy}
+      labelAside={aside}
+      onPick={(noteId) => {
+        if (!noteId) return onChange({ patch: '' })
+        const name = notes.find((n) => n.id === noteId)?.label
+        onChange({ patchNote: noteId, ...(name ? { patchLabel: name } : {}) })
+      }}
+    />
+  )
+}
+
 function RefRows({
   rows,
   repos,
   notes,
+  roots,
   fieldKey,
   problem,
   marked,
@@ -250,6 +326,7 @@ function RefRows({
   rows: readonly ProcessLaunchRefDraft[]
   repos: ProcessLaunchRepos
   notes: readonly ProcessLaunchNote[]
+  roots: readonly ToolsTreeRoot[]
   fieldKey: string
   problem: ProcessLaunchProblem | undefined
   marked: boolean
@@ -259,16 +336,6 @@ function RefRows({
   const toggle = processLaunchRefToggleLabel(rows, repos)
   const bad = (row: ProcessLaunchRefDraft) =>
     marked && problem?.fieldKey === fieldKey && row.ref.trim() === ''
-  const pickPatch = (row: ProcessLaunchRefDraft, noteId: string) => {
-    if (!noteId) return onChange(setProcessLaunchRef(rows, row.repo.key, { patch: '' }))
-    const label = notes.find((n) => n.id === noteId)?.label
-    onChange(
-      setProcessLaunchRef(rows, row.repo.key, {
-        patchNote: noteId,
-        ...(label ? { patchLabel: label } : {}),
-      }),
-    )
-  }
   const one = isProcessLaunchOneRef(rows, repos)
   return (
     <div className="flex flex-col gap-2">
@@ -298,15 +365,14 @@ function RefRows({
       ) : null}
       <div className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-2">
         {rows.map((row) => (
-          <NoteField
+          <PatchField
             key={row.repo.key}
             label={processLaunchPatchLabel(row.repo, rows.length)}
-            value={row.patchNote ?? ''}
+            row={row}
             notes={notes}
-            optional
-            bad={false}
+            roots={roots}
             busy={busy}
-            onPick={(noteId) => pickPatch(row, noteId)}
+            onChange={(change) => onChange(setProcessLaunchRef(rows, row.repo.key, change))}
           />
         ))}
       </div>
@@ -335,6 +401,7 @@ function InputField({
         rows={Array.isArray(value) ? (value as readonly ProcessLaunchRefDraft[]) : []}
         repos={repos}
         notes={notes}
+        roots={props.toolsRoots ?? []}
         fieldKey={fieldKey}
         problem={problem}
         marked={marked}
@@ -449,7 +516,12 @@ function VariantList({ input, props }: { input: ProcessInput; props: ProcessLaun
     variants.length === 1 && variants[0]!.label === '' ? variants[0]!.key : undefined,
   )
   const open = picked ?? (marked ? problem?.variantKey : undefined)
-  const rows = processLaunchVariantRows(variants, marked ? problem : undefined, props.notes)
+  const rows = processLaunchVariantRows(
+    variants,
+    marked ? problem : undefined,
+    props.notes,
+    props.toolsRoots ?? [],
+  )
   return (
     <div className="flex flex-col gap-1.5">
       <FieldLabel text={input.label} />
@@ -482,7 +554,9 @@ function VariantList({ input, props }: { input: ProcessInput; props: ProcessLaun
                   {shown ? null : (
                     <span className="flex min-w-0 flex-wrap items-center gap-1">
                       {row.chips.map((chip) =>
-                        chip.kind === 'ref' ? (
+                        chip.kind === 'tools' ? (
+                          <ToolsFileChip key={chip.key} file={chip.file} />
+                        ) : chip.kind === 'ref' ? (
                           <RefChip key={chip.key} value={chip.text} kind="commit" />
                         ) : (
                           <span

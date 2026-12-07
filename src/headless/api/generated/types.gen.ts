@@ -12055,6 +12055,11 @@ export type DeploymentStepKind =
 
 export type DeploymentDeployService = 'amplify'
 
+export type DeploymentNeededProject = {
+  projectId: string
+  url: string
+}
+
 export type DeploymentStep = {
   id: string
   kind: DeploymentStepKind
@@ -12072,6 +12077,18 @@ export type DeploymentStep = {
   app?: string
   region?: string
   slackChannel?: string
+  needsRunning?: Array<DeploymentNeededProject>
+}
+
+export type DeploymentStartingProject = {
+  projectId: string
+  url: string
+}
+
+export type DeploymentFixingAgent = {
+  agentRunId?: string
+  round: number
+  startedAt: number
 }
 
 export type DeploymentRecipe = {
@@ -12163,6 +12180,8 @@ export type DeploymentStepAttempt = {
     status?: string
   }
   needsSignIn?: string
+  signInHeldSince?: number
+  signInHeldMs?: number
   slack?: {
     channel: string
     state: DeploymentSlackState
@@ -12171,6 +12190,16 @@ export type DeploymentStepAttempt = {
     reason?: string
   }
   agentRunIds?: Array<string>
+  fixing?: {
+    agentRunId?: string
+    round: number
+    startedAt: number
+  }
+  starting?: {
+    projectId: string
+    url: string
+  }
+  environment?: string
 }
 
 export type DeploymentStepState = {
@@ -12229,6 +12258,28 @@ export type DeploymentAgentPick = {
   effort?: string
 }
 
+export type DeploymentSignInAskKind = 'waiting' | 'ending-soon'
+
+export type DeploymentSignInAsk = {
+  provider: string
+  kind: DeploymentSignInAskKind
+  reason: string
+  endsAt?: number
+  askedAt: number
+}
+
+export type DeploymentSignInNeed = {
+  provider: string
+  reason: string
+  endsAt?: number
+  neededUntil: number
+}
+
+export type DeploymentSignInDemand = {
+  provider: string
+  boundMs: number
+}
+
 export type DeploymentRun = {
   id: string
   projectId: string
@@ -12267,6 +12318,13 @@ export type DeploymentRun = {
     cliCredentialId?: string
     effort?: string
   }
+  signIn?: {
+    provider: string
+    kind: DeploymentSignInAskKind
+    reason: string
+    endsAt?: number
+    askedAt: number
+  }
   costUsd?: number
   createdAt: number
   updatedAt: number
@@ -12281,6 +12339,7 @@ export type DeploymentGroupRun = {
   id: string
   groupId: string
   runIds: Array<string>
+  earlierRunIds?: Array<string>
   notStarted?: Array<DeploymentNotStarted>
   createdAt: number
 }
@@ -12315,6 +12374,11 @@ export type DeploymentAgentResult = {
   committed: boolean
   error?: string
   costUsd?: number
+  environment?: string
+}
+
+export type DeploymentNeedResult = {
+  started: boolean
 }
 
 export type DeploymentMergeResult =
@@ -12403,6 +12467,12 @@ export type DeploymentRefusal = {
   ok: false
   status: 400 | 404 | 409
   error: string
+  signIn?: {
+    provider: string
+    reason: string
+    endsAt?: number
+    neededUntil: number
+  }
 }
 
 export type DeploymentGroupOutcome =
@@ -18938,12 +19008,50 @@ export type ProcessSubject = {
   work?: 'design'
 }
 
+export type ToolsPin = {
+  scope: ToolsScope
+  owner: ToolsOwner
+  toolsProjectId: string
+  commit: string
+}
+
+export type ToolsFileResolution = {
+  scope: 'project' | 'group'
+  owner:
+    | {
+        projectId: string
+      }
+    | {
+        groupId: string
+      }
+  toolsProjectId: string
+  commit: string
+  path: string
+}
+
 export type ProcessInputRef = {
   project?: string
   role?: string
   ref: string
   patch?: string
   patchNote?: string
+  patchTools?: {
+    tools: 'project' | 'group'
+    path: string
+  }
+  patchFrom?: {
+    scope: 'project' | 'group'
+    owner:
+      | {
+          projectId: string
+        }
+      | {
+          groupId: string
+        }
+    toolsProjectId: string
+    commit: string
+    path: string
+  }
 }
 
 export type ProcessInputValue = string | number | Array<ProcessInputRef> | ToolsFileRef
@@ -20908,13 +21016,6 @@ export type ProcessStopCause = {
 export type ProcessRunMembership = {
   groupId?: string
   alsoProjectIds?: Array<string>
-}
-
-export type ToolsPin = {
-  scope: ToolsScope
-  owner: ToolsOwner
-  toolsProjectId: string
-  commit: string
 }
 
 export type WorkScopeProject = {
@@ -38613,20 +38714,6 @@ export type ToolsEntry = {
   repoPath: string
 }
 
-export type ToolsFileResolution = {
-  scope: 'project' | 'group'
-  owner:
-    | {
-        projectId: string
-      }
-    | {
-        groupId: string
-      }
-  toolsProjectId: string
-  commit: string
-  path: string
-}
-
 export type ToolsOwnerFiles = {
   scope: ToolsScope
   owner: ToolsOwner
@@ -38759,6 +38846,12 @@ export type ToolsPushRequest = {
   repoPath: string
   remoteUrl: string
   commit: string
+}
+
+export type ToolsPackageInstall = {
+  dir: string
+  argv: Array<string>
+  timeoutMs: number
 }
 
 export type ToolsTarget =
@@ -87491,6 +87584,10 @@ export type StartDeploymentData = {
      * Where the person decided: their client (e.g. `overseer-web`) or the chat card they approved.
      */
     decidedVia: string
+    /**
+     * A group deployment to start the project again in: its new run takes the place of its ended one there.
+     */
+    groupRunId?: string
     runner?: 'api' | 'cli'
     /**
      * The CLI picked on the launch.
@@ -87546,6 +87643,12 @@ export type StartDeploymentErrors = {
     requestId?: string
     reason?: 're-authorize'
     credentialId?: string
+    signIn?: {
+      provider: string
+      reason: string
+      endsAt?: number
+      neededUntil: number
+    }
   }
   /**
    * Default Response
@@ -87569,6 +87672,153 @@ export type StartDeploymentResponses = {
 }
 
 export type StartDeploymentResponse = StartDeploymentResponses[keyof StartDeploymentResponses]
+
+export type CheckDeploymentSignInData = {
+  body: {
+    skipStepIds?: Array<string>
+  }
+  path: {
+    projectId: string
+  }
+  query?: never
+  url: '/api/v1/projects/{projectId}/deployments/sign-in-check'
+}
+
+export type CheckDeploymentSignInErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type CheckDeploymentSignInError =
+  CheckDeploymentSignInErrors[keyof CheckDeploymentSignInErrors]
+
+export type CheckDeploymentSignInResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    /**
+     * The sign-in a start would ask for first; null when it would start.
+     */
+    signIn: DeploymentSignInNeed | unknown
+  }
+}
+
+export type CheckDeploymentSignInResponse =
+  CheckDeploymentSignInResponses[keyof CheckDeploymentSignInResponses]
+
+export type CheckGroupDeploymentSignInData = {
+  body: {
+    projects: Array<{
+      projectId: string
+      skipStepIds?: Array<string>
+    }>
+  }
+  path: {
+    groupId: string
+  }
+  query?: never
+  url: '/api/v1/groups/{groupId}/deployments/sign-in-check'
+}
+
+export type CheckGroupDeploymentSignInErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type CheckGroupDeploymentSignInError =
+  CheckGroupDeploymentSignInErrors[keyof CheckGroupDeploymentSignInErrors]
+
+export type CheckGroupDeploymentSignInResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    /**
+     * The sign-in a start would ask for first; null when it would start.
+     */
+    signIn: DeploymentSignInNeed | unknown
+  }
+}
+
+export type CheckGroupDeploymentSignInResponse =
+  CheckGroupDeploymentSignInResponses[keyof CheckGroupDeploymentSignInResponses]
 
 export type DeleteDeploymentData = {
   body?: never
@@ -88118,6 +88368,12 @@ export type StartGroupDeploymentErrors = {
     requestId?: string
     reason?: 're-authorize'
     credentialId?: string
+    signIn?: {
+      provider: string
+      reason: string
+      endsAt?: number
+      neededUntil: number
+    }
   }
   /**
    * Default Response

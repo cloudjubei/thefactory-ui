@@ -93,6 +93,9 @@ function Fallback({
       {view.fallbackLine ? (
         <Text style={{ fontSize: 12, color: theme.text.muted }}>{view.fallbackLine}</Text>
       ) : null}
+      {view.fallbackUses ? (
+        <Text style={{ fontSize: 12, color: theme.text.muted }}>{view.fallbackUses}</Text>
+      ) : null}
     </View>
   )
 }

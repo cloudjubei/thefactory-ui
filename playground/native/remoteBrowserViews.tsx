@@ -28,7 +28,13 @@ function Demo(props: BrowserSceneProps) {
       <RemoteBrowserBeside
         chatTitle="Pricing page review"
         chatMeta={REMOTE_BROWSER_TEXT.messages(props.shared || props.agent ? 3 : 2)}
-        browser={<RemoteBrowserView state={state} store={store} />}
+        browser={
+          <RemoteBrowserView
+            state={state}
+            store={store}
+            agentDriving={!!(props.shared || props.agent)}
+          />
+        }
         chat={
           <>
             <RemoteBrowserNotes
@@ -41,7 +47,7 @@ function Demo(props: BrowserSceneProps) {
               {...(props.shared || props.agent
                 ? {
                     agentBand: (
-                      <AgentPageBand page={AGENT_BROWSER} activity={state.agentActivity} />
+                      <AgentPageBand working page={AGENT_BROWSER} activity={state.agentActivity} />
                     ),
                   }
                 : {})}
@@ -57,8 +63,10 @@ function Demo(props: BrowserSceneProps) {
   )
 }
 
-function Closed({ shared }: { shared: boolean }) {
+function Closed({ agent: initialAgent }: { agent: 'none' | 'working' | 'open' | 'closed' }) {
   const [text, setText] = useState('')
+  const [agent, setAgent] = useState(initialAgent)
+  const shared = agent === 'working' || agent === 'open'
   return (
     <View
       style={{ width: 390, height: 520, maxWidth: '100%', overflow: 'hidden', borderRadius: 28 }}
@@ -81,6 +89,7 @@ function Closed({ shared }: { shared: boolean }) {
           ? {
               agentBand: (
                 <AgentPageBand
+                  working={agent === 'working'}
                   page={AGENT_BROWSER}
                   activity={{
                     sessionId: AGENT_BROWSER.sessionId,
@@ -88,6 +97,7 @@ function Closed({ shared }: { shared: boolean }) {
                     phase: 'start',
                   }}
                   onWatch={() => {}}
+                  onClose={() => setAgent('closed')}
                 />
               ),
             }
@@ -125,12 +135,22 @@ export const REMOTE_BROWSER_VIEWS: NativeView[] = [
   {
     id: 'remote-browser-closed',
     title: 'Browser beside the chat: where a chat opens it',
-    render: () => <Closed shared={false} />,
+    render: () => <Closed agent="none" />,
   },
   {
     id: 'remote-browser-closed-shared',
     title: 'Browser beside the chat: the agent shares one, not showing yet',
-    render: () => <Closed shared />,
+    render: () => <Closed agent="working" />,
+  },
+  {
+    id: 'remote-browser-closed-agent-open',
+    title: 'Browser beside the chat: the agent is done, its page still open (Watch, Close)',
+    render: () => <Closed agent="open" />,
+  },
+  {
+    id: 'remote-browser-closed-agent-closed',
+    title: 'Browser beside the chat: the agent’s page closed, no band',
+    render: () => <Closed agent="closed" />,
   },
   ...STEPS.map((step) => ({
     id: `remote-browser-${step.id}`,

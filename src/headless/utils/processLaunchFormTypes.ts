@@ -7,6 +7,8 @@ import type {
   ToolsFileRef,
 } from 'thefactory-tools/types'
 
+import type { ToolsFileChipView } from './toolsFileChipTypes'
+
 /** A repo a variant takes a ref for: a part of how the product is served, or the project itself. */
 export type ProcessLaunchRepo = {
   key: string
@@ -36,7 +38,12 @@ export type ProcessLaunchRefDraft = {
   patchNote?: string
   /** What the form calls the patch: the note it came from. */
   patchLabel?: string
+  /** The tools file the patch is in, read by the host when the run starts; the form holds no text for it. */
+  patchTools?: ToolsFileRef
 }
+
+/** Where a repo's patch is picked from: a note, or a tools file. */
+export type ProcessLaunchPatchSource = 'note' | 'tools'
 
 /** What a field of the form holds: words, a row per repo, or a tools file. */
 export type ProcessLaunchFieldDraft = string | readonly ProcessLaunchRefDraft[] | ToolsFileRef
@@ -73,12 +80,10 @@ export type ProcessLaunchProblem = {
   variantKey?: string
 }
 
-/** One chip of a folded variant row. */
-export type ProcessLaunchVariantChip = {
-  key: string
-  kind: 'ref' | 'patch' | 'file'
-  text: string
-}
+/** One chip of a folded variant row: a ref, a patch, a tools file input, or a patch in a tools file. */
+export type ProcessLaunchVariantChip =
+  | { key: string; kind: 'ref' | 'patch' | 'file'; text: string }
+  | { key: string; kind: 'tools'; file: ToolsFileChipView }
 
 /** A variant folded to one line: its name and what it is made of. */
 export type ProcessLaunchVariantRow = {

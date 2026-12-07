@@ -163,6 +163,12 @@ import type {
   CheckCliAuthStatusResponses,
   CheckCliImageUpdatesData,
   CheckCliImageUpdatesResponses,
+  CheckDeploymentSignInData,
+  CheckDeploymentSignInErrors,
+  CheckDeploymentSignInResponses,
+  CheckGroupDeploymentSignInData,
+  CheckGroupDeploymentSignInErrors,
+  CheckGroupDeploymentSignInResponses,
   CheckpointScriptHostData,
   CheckpointScriptHostErrors,
   CheckpointScriptHostResponses,
@@ -11198,7 +11204,7 @@ export const listDeployments = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * Start deploying the project with its recipe. `skipStepIds` may name only optional steps. The launch chip’s pick (`runner`, `cliTool`, `model`, `cliCredentialId`, `effort`) is kept on the run as `agent` and runs its fixer and conflict resolver; with none picked, the agent the person runs agents on. One deployment per project at a time: another while one runs → 409.
+ * Start deploying the project with its recipe. `skipStepIds` may name only optional steps. The launch chip’s pick (`runner`, `cliTool`, `model`, `cliCredentialId`, `effort`) is kept on the run as `agent` and runs its fixer and conflict resolver; with none picked, the agent the person runs agents on. One deployment per project at a time: another while one runs → 409. `groupRunId` starts the project again in that group deployment, its new run in the place of its ended one: refused for a project not in it (400) or one still deploying there (409). A recipe with a deploy check whose sign-in is missing or ends before the run would reach it → 409 with `signIn`: the sign-in to make first, then start again.
  */
 export const startDeployment = <ThrowOnError extends boolean = false>(
   options: Options<StartDeploymentData, ThrowOnError>,
@@ -11207,6 +11213,48 @@ export const startDeployment = <ThrowOnError extends boolean = false>(
     responseType: 'json',
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/projects/{projectId}/deployments',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+/**
+ * The sign-in a start of the project with these skips would ask for first, so a client can ask before Start; null when it would start.
+ */
+export const checkDeploymentSignIn = <ThrowOnError extends boolean = false>(
+  options: Options<CheckDeploymentSignInData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    CheckDeploymentSignInResponses,
+    CheckDeploymentSignInErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects/{projectId}/deployments/sign-in-check',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+/**
+ * The one sign-in a group start of these projects would ask for first; null when it would start.
+ */
+export const checkGroupDeploymentSignIn = <ThrowOnError extends boolean = false>(
+  options: Options<CheckGroupDeploymentSignInData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    CheckGroupDeploymentSignInResponses,
+    CheckGroupDeploymentSignInErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/groups/{groupId}/deployments/sign-in-check',
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -11304,7 +11352,7 @@ export const retryDeploymentStep = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * Carry on past an optional step the deployment failed at; a required step is refused (400) — retry it or stop the deployment. The first call only asks: the run comes back still failed with `pendingSkip` (why it failed, what runs next); a second call for the same step carries on.
+ * Carry on past an optional step, or a CI wait, the deployment failed at; any other required step is refused (400) — retry it or stop the deployment. The first call only asks: the run comes back still failed with `pendingSkip` (why it failed, what runs next); a second call for the same step carries on.
  */
 export const skipDeploymentStep = <ThrowOnError extends boolean = false>(
   options: Options<SkipDeploymentStepData, ThrowOnError>,
@@ -11359,7 +11407,7 @@ export const listGroupDeployments = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * Deploy several of the group’s projects at once, each on its own run with its own recipe and the one agent picked. Every project is checked; the ones that pass start and each that cannot is named in `notStarted` (kept on the group run too). Refused only when none can start: 409 when each was already deploying, else 400.
+ * Deploy several of the group’s projects at once, each on its own run with its own recipe and the one agent picked. Every project is checked; the ones that pass start and each that cannot is named in `notStarted` (kept on the group run too). Refused only when none can start: 409 when each was already deploying, else 400. One sign-in covers every project: when their deploy checks need one first, none starts → 409 with `signIn`.
  */
 export const startGroupDeployment = <ThrowOnError extends boolean = false>(
   options: Options<StartGroupDeploymentData, ThrowOnError>,

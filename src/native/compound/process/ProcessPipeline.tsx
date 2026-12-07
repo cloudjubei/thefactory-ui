@@ -239,6 +239,7 @@ import { Modal } from '../../primitives/Modal'
 import { IconChevronLeft, IconChevronRight, IconDotsVertical, IconGroup } from '../../icons'
 import { getChatContextKey } from 'thefactory-tools/utils'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
+import { useScrollRevealFor } from '../../hooks/useScrollRevealFor'
 import WaitingDelegated from './WaitingDelegated'
 import {
   isProcessPublishGate,
@@ -455,21 +456,7 @@ function ProcessPipelineAt({
   const cleanup = useProcessCleanup(stack.length === 0 ? runId : undefined)
   const scrollRef = useRef<ScrollView>(null)
   const needsYouY = useRef(0)
-  const scrollReveal = useMemo(
-    () => ({
-      reveal: (target: View | null) => {
-        const scroll = scrollRef.current
-        const inner = scroll?.getInnerViewNode()
-        if (!scroll || !inner || !target) return
-        target.measureLayout(
-          inner,
-          (_x, y) => scroll.scrollTo({ y: Math.max(0, y - nativeSpace[4]), animated: true }),
-          () => undefined,
-        )
-      },
-    }),
-    [],
-  )
+  const scrollReveal = useScrollRevealFor(scrollRef, { animated: true })
   const modelChip = useRunModelChip(run, setModel)
   const { settings } = useAppSettings()
   const showDiagnostics = settings.userPreferences.showRunDiagnostics === true
@@ -830,8 +817,12 @@ function ProcessPipelineAt({
 
   return (
     <RunChatDraftScope open={openDraft}>
-      <ScrollRevealProvider value={scrollReveal}>
-        <ScrollView ref={scrollRef} contentContainerStyle={{ paddingBottom: nativeSpace[5] }}>
+      <ScrollRevealProvider value={scrollReveal.value}>
+        <ScrollView
+          ref={scrollRef}
+          onScrollBeginDrag={scrollReveal.onScrollBeginDrag}
+          contentContainerStyle={{ paddingBottom: nativeSpace[5] }}
+        >
           <RunHead
             run={run}
             {...(runTitle ? { title: runTitle } : {})}

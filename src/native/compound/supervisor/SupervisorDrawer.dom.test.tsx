@@ -160,11 +160,21 @@ describe('SupervisorDrawer (native)', () => {
     )
     expect(screen.getByText('Fallback model')).toBeTruthy()
     expect(screen.getByText('On a credit stop it moves the run to gpt-5')).toBeTruthy()
+    expect(
+      screen.getByText(
+        'Also runs the supervisor’s own turns where no model is set, and a run’s manager when that run’s provider is down.',
+      ),
+    ).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Clear fallback model' }))
     expect(supervisor.setFallbackModel).toHaveBeenCalledWith(null)
     rerender(<SupervisorDrawer {...props({ supervisor: fakeOverseerSupervisor(() => vi.fn()) })} />)
     expect(screen.queryByText('Fallback model')).toBeNull()
     expect(screen.getByText('No fallback model: a credit stop waits for you.')).toBeTruthy()
+    expect(
+      screen.queryByText(
+        'Also runs the supervisor’s own turns where no model is set, and a run’s manager when that run’s provider is down.',
+      ),
+    ).toBeNull()
   })
 
   it('offers no fallback outside the Overseer', () => {

@@ -6,7 +6,7 @@ import {
   keepInViewStart,
   keepInViewStopped,
 } from '../../headless/utils/keepInView'
-import { KEEP_IN_VIEW_SETTLE_MS } from '../../headless/utils/keepInViewConstants'
+import { KEEP_IN_VIEW_POLL_MS } from '../../headless/utils/keepInViewConstants'
 
 const USER_SCROLL_EVENTS = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const
 
@@ -30,38 +30,43 @@ function topIn(element: HTMLElement, container: HTMLElement): number {
 
 /**
  * Scroll to a view and focus it, then keep it in view while the layout above
- * it settles — sections that finish loading and grow — re-scrolling each time
- * it moves, until the person scrolls or the settle window ends.
+ * it keeps moving — sections that finish loading and grow — re-scrolling each
+ * time it moves, until it has been still a quiet while, the person scrolls, or
+ * the hard cap is reached. Looked at whenever a box around it resizes, and on
+ * a poll for changes none reports. Its scroll container is looked up at each
+ * look: on a cold open the one it ends up in may not scroll yet.
  */
 export function useKeepInView(ref: RefObject<HTMLElement | null>, active: boolean): void {
   useEffect(() => {
     const element = ref.current
     if (!active || !element) return
-    const container = scrollContainerOf(element)
     const go = () => element.scrollIntoView({ block: 'start' })
+    const topNow = () => topIn(element, scrollContainerOf(element))
     go()
     element.focus({ preventScroll: true })
-    let state = keepInViewStart(Date.now(), topIn(element, container))
-    const observer = new ResizeObserver(() => {
-      const next = keepInViewOnLayout(state, Date.now(), topIn(element, container))
+    let state = keepInViewStart(Date.now(), topNow())
+    const look = () => {
+      if (!isKeepingInView(state, Date.now())) return done()
+      const next = keepInViewOnLayout(state, Date.now(), topNow())
       state = next.state
       if (next.rescroll) go()
-    })
-    observer.observe(container)
-    for (const child of Array.from(container.children)) observer.observe(child)
+    }
+    const observer = new ResizeObserver(look)
+    for (let at = element.parentElement; at; at = at.parentElement) observer.observe(at)
     const stop = () => {
       state = keepInViewStopped(state)
       done()
     }
-    const target: EventTarget = container === document.documentElement ? window : container
-    for (const name of USER_SCROLL_EVENTS) target.addEventListener(name, stop, { passive: true })
-    const timer = window.setTimeout(() => {
-      if (!isKeepingInView(state, Date.now())) done()
-    }, KEEP_IN_VIEW_SETTLE_MS + 50)
+    for (const name of USER_SCROLL_EVENTS) {
+      window.addEventListener(name, stop, { passive: true, capture: true })
+    }
+    const timer = window.setInterval(look, KEEP_IN_VIEW_POLL_MS)
     function done() {
       observer.disconnect()
-      window.clearTimeout(timer)
-      for (const name of USER_SCROLL_EVENTS) target.removeEventListener(name, stop)
+      window.clearInterval(timer)
+      for (const name of USER_SCROLL_EVENTS) {
+        window.removeEventListener(name, stop, { capture: true })
+      }
     }
     return done
   }, [ref, active])

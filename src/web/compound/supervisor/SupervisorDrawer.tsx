@@ -85,6 +85,9 @@ function Fallback({
       {view.fallbackLine ? (
         <span className="text-[12px] text-(--text-muted)">{view.fallbackLine}</span>
       ) : null}
+      {view.fallbackUses ? (
+        <span className="text-[12px] text-(--text-muted)">{view.fallbackUses}</span>
+      ) : null}
     </div>
   )
 }

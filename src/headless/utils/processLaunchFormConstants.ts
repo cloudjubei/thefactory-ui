@@ -1,3 +1,5 @@
+import type { ProcessLaunchPatchSource } from './processLaunchFormTypes'
+
 /** Every word of the form a process launches from. */
 export const PROCESS_LAUNCH_COPY = {
   ask: 'Start a run',
@@ -18,6 +20,7 @@ export const PROCESS_LAUNCH_COPY = {
   patchOf: (repo: string): string => `${repo} patch`,
   patchNone: 'None',
   patchWritten: 'A patch',
+  patchSource: 'Patch from',
   optional: 'optional',
   chooseNote: 'Choose a note',
   chooseProcess: 'Choose a process',
@@ -37,3 +40,12 @@ export const PROCESS_LAUNCH_SHORT_REF = 7
 
 /** The kinds drawn side by side in one row. */
 export const PROCESS_LAUNCH_SHORT_KINDS: readonly string[] = ['note-reference', 'number']
+
+/** Where a repo's patch can be picked from, as the switch over the patch field offers them. */
+export const PROCESS_LAUNCH_PATCH_SOURCES: readonly {
+  value: ProcessLaunchPatchSource
+  label: string
+}[] = [
+  { value: 'note', label: 'Note' },
+  { value: 'tools', label: 'Tools file' },
+]

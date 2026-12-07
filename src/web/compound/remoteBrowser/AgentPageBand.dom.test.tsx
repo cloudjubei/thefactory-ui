@@ -16,7 +16,7 @@ const PAGE: RemoteBrowserSession = {
 describe('AgentPageBand', () => {
   it('says the agent is using a page, where, and offers to watch it', () => {
     const watch = vi.fn()
-    const view = render(<AgentPageBand page={PAGE} onWatch={watch} />)
+    const view = render(<AgentPageBand working page={PAGE} onWatch={watch} />)
     const band = view.getByRole('region', { name: 'Agent is using a page' })
     expect(band.textContent).toContain('acme.dev/pricing?plan=team')
     fireEvent.click(view.getByRole('button', { name: 'Watch the agent’s page beside the chat' }))
@@ -26,6 +26,7 @@ describe('AgentPageBand', () => {
   it('says what the agent is doing on the page', () => {
     const view = render(
       <AgentPageBand
+        working
         page={PAGE}
         activity={{
           sessionId: 'agent',
@@ -41,6 +42,7 @@ describe('AgentPageBand', () => {
   it('has no Watch while the page already shows, and no caption for another page', () => {
     const view = render(
       <AgentPageBand
+        working
         page={PAGE}
         activity={{ sessionId: 'other', action: 'reading', phase: 'start' }}
       />,
@@ -49,8 +51,40 @@ describe('AgentPageBand', () => {
     expect(view.queryByText('Reading the page')).toBeNull()
   })
   it('keeps no empty caption line while the agent does nothing on the page', () => {
-    const view = render(<AgentPageBand page={PAGE} activity={null} onWatch={() => undefined} />)
+    const view = render(
+      <AgentPageBand working page={PAGE} activity={null} onWatch={() => undefined} />,
+    )
     expect(view.container.querySelector('[data-agent-caption]')).toBeNull()
     expect(view.getByText(/Agent is using a page/)).toBeTruthy()
+  })
+
+  it('once the agent is done but its page is open: a quiet band with Watch and Close, no caption', () => {
+    const watch = vi.fn()
+    const close = vi.fn()
+    const view = render(
+      <AgentPageBand
+        working={false}
+        page={PAGE}
+        activity={{ sessionId: 'agent', action: 'reading', phase: 'start' }}
+        onWatch={watch}
+        onClose={close}
+      />,
+    )
+    const band = view.getByRole('region', { name: 'The agent’s page is open' })
+    expect(band.textContent).toContain('acme.dev/pricing?plan=team')
+    expect(view.queryByText('Agent is using a page')).toBeNull()
+    expect(view.queryByText('Reading the page')).toBeNull()
+    expect(view.container.querySelector('[data-agent-caption]')).toBeNull()
+    expect(view.container.querySelector('.animate-pulse')).toBeNull()
+    fireEvent.click(view.getByRole('button', { name: 'Watch the agent’s page beside the chat' }))
+    expect(watch).toHaveBeenCalledOnce()
+    fireEvent.click(view.getByRole('button', { name: 'Close the agent’s page' }))
+    expect(close).toHaveBeenCalledOnce()
+  })
+
+  it('offers no Close while the agent works on its page', () => {
+    const view = render(<AgentPageBand working page={PAGE} onClose={vi.fn()} />)
+    expect(view.queryByRole('button', { name: 'Close the agent’s page' })).toBeNull()
+    expect(view.container.querySelector('.animate-pulse')).toBeTruthy()
   })
 })

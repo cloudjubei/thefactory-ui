@@ -68,6 +68,7 @@ describe('supervisorPanelView', () => {
     expect(view.switchLabel).toBe('Supervisor')
     expect(view.switchDetail).toMatch(/^On:/)
     expect(view.fallbackLine).toBe('On a credit stop it moves the run to Sonnet 4.5')
+    expect(view.fallbackUses).toBeUndefined()
     expect(view.fallback).toBeUndefined()
   })
 
@@ -133,6 +134,7 @@ describe('supervisorPanelView — the Overseer’s fallback model', () => {
     const view = supervisorPanelView(OVERSEER, [])
     expect(view.fallback).toEqual({ pick: { api: false } })
     expect(view.fallbackLine).toBe('No fallback model: a credit stop waits for you.')
+    expect(view.fallbackUses).toBeUndefined()
     expect(supervisorPanelView({ ...RECORD, fallbackModel: undefined }, []).fallbackLine).toBe(
       undefined,
     )
@@ -146,6 +148,9 @@ describe('supervisorPanelView — the Overseer’s fallback model', () => {
       pick: { api: false, cli: 'codex', model: 'gpt-5', effort: 'high' },
     })
     expect(view.fallbackLine).toBe('On a credit stop it moves the run to gpt-5')
+    expect(view.fallbackUses).toBe(
+      'Also runs the supervisor’s own turns where no model is set, and a run’s manager when that run’s provider is down.',
+    )
   })
 
   it('shows the person’s pick over the record while it is on its way, a clear included', () => {

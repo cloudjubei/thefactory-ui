@@ -7,6 +7,8 @@ import type {
 import { processInputConditionHolds, processInputsProblem } from 'thefactory-tools/utils'
 import { PROCESS_INPUT_VALUES_KEY } from 'thefactory-tools/constants'
 import { asToolsFileRef } from './ownerTools'
+import type { ToolsTreeRoot } from './ownerToolsTypes'
+import { patchToolsChipOf } from './toolsFileChip'
 
 import {
   PROCESS_LAUNCH_COPY,
@@ -19,6 +21,7 @@ import type {
   ProcessLaunchInputValues,
   ProcessLaunchLayout,
   ProcessLaunchNoteName,
+  ProcessLaunchPatchSource,
   ProcessLaunchProblem,
   ProcessLaunchRefDraft,
   ProcessLaunchRepo,
@@ -124,6 +127,7 @@ function askedRefs(value: unknown, repos: ProcessLaunchRepos): ProcessLaunchRefD
     ...(typeof entry.patchNote === 'string' && entry.patchNote
       ? { patchNote: entry.patchNote }
       : {}),
+    ...(asToolsFileRef(entry.patchTools) ? { patchTools: asToolsFileRef(entry.patchTools) } : {}),
   }))
 }
 
@@ -278,33 +282,59 @@ export function setProcessLaunchVariantField(
 }
 
 /**
- * One repo's row of a refs value, changed. A note taken as the patch replaces
- * any patch text; an empty patch clears the patch, its note and its name. Pure.
+ * One repo's row of a refs value, changed. A note or a tools file taken as
+ * the patch replaces any other patch; an empty patch clears the patch, its
+ * note, its tools file and its name. Pure.
  */
 export function setProcessLaunchRef(
   refs: readonly ProcessLaunchRefDraft[],
   repoKey: string,
-  change: Partial<Pick<ProcessLaunchRefDraft, 'ref' | 'patch' | 'patchNote' | 'patchLabel'>>,
+  change: Partial<
+    Pick<ProcessLaunchRefDraft, 'ref' | 'patch' | 'patchNote' | 'patchLabel' | 'patchTools'>
+  >,
 ): ProcessLaunchRefDraft[] {
   return refs.map((row) => {
     if (row.repo.key !== repoKey) return row
-    if (change.patchNote) return { ...row, ...change, patch: '' }
     const next = { ...row, ...change }
+    if (change.patchNote) {
+      delete next.patchTools
+      return { ...next, patch: '' }
+    }
+    if (change.patchTools) {
+      delete next.patchNote
+      delete next.patchLabel
+      return { ...next, patch: '' }
+    }
     if (change.patch === '') {
       delete next.patchNote
       delete next.patchLabel
+      delete next.patchTools
     }
     return next
   })
 }
 
+/** Where a repo's patch is picked from: a tools file once one is, else a note. Pure. */
+export function processLaunchPatchSource(row: ProcessLaunchRefDraft): ProcessLaunchPatchSource {
+  return row.patchTools ? 'tools' : 'note'
+}
+
+/** Whether a repo's patch can be picked from a tools file: there are tools, or it already is one. Pure. */
+export function processLaunchPatchFromTools(
+  row: ProcessLaunchRefDraft,
+  roots: readonly ToolsTreeRoot[],
+): boolean {
+  return roots.length > 0 || row.patchTools !== undefined
+}
+
 function patchOf(
   row: ProcessLaunchRefDraft | undefined,
-): Pick<ProcessLaunchRefDraft, 'patch' | 'patchNote' | 'patchLabel'> {
+): Pick<ProcessLaunchRefDraft, 'patch' | 'patchNote' | 'patchLabel' | 'patchTools'> {
   return {
     patch: row?.patch ?? '',
     ...(row?.patchNote ? { patchNote: row.patchNote } : {}),
     ...(row?.patchLabel ? { patchLabel: row.patchLabel } : {}),
+    ...(row?.patchTools ? { patchTools: row.patchTools } : {}),
   }
 }
 
@@ -369,7 +399,13 @@ function refsValue(rows: readonly ProcessLaunchRefDraft[]) {
       ...(row.repo.role ? { role: row.repo.role } : {}),
       ...(row.repo.project ? { project: row.repo.project } : {}),
       ref: row.ref.trim(),
-      ...(row.patchNote ? { patchNote: row.patchNote } : row.patch ? { patch: row.patch } : {}),
+      ...(row.patchNote
+        ? { patchNote: row.patchNote }
+        : row.patchTools
+          ? { patchTools: row.patchTools }
+          : row.patch
+            ? { patch: row.patch }
+            : {}),
     }))
 }
 
@@ -506,14 +542,27 @@ export function processLaunchShortRef(ref: string): string {
   return /^[0-9a-f]{12,}$/i.test(ref) ? ref.slice(0, PROCESS_LAUNCH_SHORT_REF) : ref
 }
 
-function variantChips(
-  variant: ProcessLaunchVariantDraft,
+function patchChip(
+  row: ProcessLaunchRefDraft,
   notes: readonly ProcessLaunchNoteName[],
+  roots: readonly ToolsTreeRoot[],
 ): ProcessLaunchVariantChip[] {
-  const patchName = (row: ProcessLaunchRefDraft) =>
+  const key = `patch:${row.repo.key}`
+  const file = patchToolsChipOf(row, roots)
+  if (file) return [{ key, kind: 'tools', file }]
+  if (!row.patch && !row.patchNote) return []
+  const text =
     row.patchLabel ??
     notes.find((note) => note.id === row.patchNote)?.label ??
     PROCESS_LAUNCH_COPY.patchWritten
+  return [{ key, kind: 'patch', text }]
+}
+
+function variantChips(
+  variant: ProcessLaunchVariantDraft,
+  notes: readonly ProcessLaunchNoteName[],
+  roots: readonly ToolsTreeRoot[],
+): ProcessLaunchVariantChip[] {
   return Object.entries(variant.values).flatMap(([name, value]) => {
     if (typeof value === 'string') return []
     const file = asToolsFileRef(value)
@@ -530,15 +579,7 @@ function variantChips(
               },
             ]
           : []),
-        ...(row.patch || row.patchNote
-          ? [
-              {
-                key: `patch:${row.repo.key}`,
-                kind: 'patch' as const,
-                text: patchName(row),
-              },
-            ]
-          : []),
+        ...patchChip(row, notes, roots),
       ],
     )
   })
@@ -546,12 +587,14 @@ function variantChips(
 
 /**
  * Each variant folded to one line: its name, and the refs and patches it is
- * made of, a patch in a note by the note's name from `notes`. Pure.
+ * made of, a patch in a note by the note's name from `notes`, a patch in a
+ * tools file by its owner's name from `roots`. Pure.
  */
 export function processLaunchVariantRows(
   variants: readonly ProcessLaunchVariantDraft[],
   problem: ProcessLaunchProblem | undefined,
   notes: readonly ProcessLaunchNoteName[] = [],
+  roots: readonly ToolsTreeRoot[] = [],
 ): ProcessLaunchVariantRow[] {
   return variants.map((variant, at) => {
     const name = variant.label.trim()
@@ -559,7 +602,7 @@ export function processLaunchVariantRows(
       key: variant.key,
       name: name || PROCESS_LAUNCH_COPY.unnamedVariant(at + 1),
       unnamed: name === '',
-      chips: variantChips(variant, notes),
+      chips: variantChips(variant, notes, roots),
       bad: problem?.variantKey === variant.key,
     }
   })

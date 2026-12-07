@@ -6062,9 +6062,10 @@ export {
   keepInViewStopped,
 } from './utils/keepInView'
 export {
+  KEEP_IN_VIEW_HARD_MS,
+  KEEP_IN_VIEW_MAX_MS,
   KEEP_IN_VIEW_MIN_SHIFT_PX,
   KEEP_IN_VIEW_POLL_MS,
-  KEEP_IN_VIEW_SETTLE_MS,
 } from './utils/keepInViewConstants'
 export type { KeepInViewState } from './utils/keepInViewTypes'
 export type { ChatToolsRef } from './utils/chatToolsRefTypes'
@@ -6487,6 +6488,8 @@ export {
   processLaunchShown,
   processLaunchVariantId,
   processLaunchVariantRows,
+  processLaunchPatchSource,
+  processLaunchPatchFromTools,
   processLaunchVariants,
   removeProcessLaunchVariant,
   setProcessLaunchRef,
@@ -6495,13 +6498,20 @@ export {
   setProcessLaunchVariantLabel,
   toggleProcessLaunchOneRef,
 } from './utils/processLaunchForm'
-export { PROCESS_LAUNCH_COPY } from './utils/processLaunchFormConstants'
+export {
+  PROCESS_LAUNCH_COPY,
+  PROCESS_LAUNCH_PATCH_SOURCES,
+} from './utils/processLaunchFormConstants'
+export { patchToolsChipOf, toolsFileChipOwner } from './utils/toolsFileChip'
+export { TOOLS_SCOPE_LABEL } from './utils/toolsFileChipConstants'
+export type { ToolsFileChipView } from './utils/toolsFileChipTypes'
 export type {
   ProcessLaunchDraft,
   ProcessLaunchFieldDraft,
   ProcessLaunchInputValues,
   ProcessLaunchLayout,
   ProcessLaunchNoteName,
+  ProcessLaunchPatchSource,
   ProcessLaunchProblem,
   ProcessLaunchRefDraft,
   ProcessLaunchRepo,
@@ -6788,6 +6798,7 @@ export {
   agentActivityMark,
   agentPageCaption,
   agentPageOf,
+  driverBadge,
 } from './utils/remoteBrowserAgent'
 export {
   REMOTE_BROWSER_AGENT_CLEAR_MS,
@@ -6816,6 +6827,9 @@ export {
   type UseRemoteBrowserOptions,
   type UseRemoteBrowserResult,
 } from './hooks/useRemoteBrowser'
+export { useAgentDriving } from './hooks/useAgentDriving'
+export { agentDriving, isPointingToolName } from './utils/agentDriving'
+export type * from './utils/agentDrivingTypes'
 export * from './utils/workQueue'
 export * from './utils/workQueueConstants'
 export type * from './utils/workQueueTypes'
