@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import type { DragEvent } from 'react'
+import type { DragEvent, ReactNode } from 'react'
 import type { GetStoryResponse } from '../../../headless/api'
 import StatusControl from '../StatusControl'
 import { STATUS_OPTIONS } from '../storiesOptions'
@@ -13,6 +13,8 @@ export type BoardViewProps = {
   onEdit: (storyId: string) => void
   /** Status change wired to the parent's `updateStory`. Required because dropping a card on another column triggers it. */
   onChangeStoryStatus: (storyId: string, status: Status) => void
+  /** Extra content the host shows under each card, such as its readiness badge; nothing when absent. */
+  renderCardFooter?: (story: GetStoryResponse) => ReactNode
 }
 
 export default function BoardView({
@@ -20,6 +22,7 @@ export default function BoardView({
   storyDisplayIndex,
   onEdit,
   onChangeStoryStatus,
+  renderCardFooter,
 }: BoardViewProps) {
   const [draggingId, setDraggingId] = useState<string | null>(null)
   const [dragOverStatus, setDragOverStatus] = useState<Status | null>(null)
@@ -109,6 +112,7 @@ export default function BoardView({
                   onDragEnd={onCardDragEnd}
                   onEdit={() => onEdit(story.id)}
                   onChangeStatus={(next) => onChangeStoryStatus(story.id, next)}
+                  footer={renderCardFooter?.(story)}
                 />
               ))}
             </ul>
@@ -127,6 +131,7 @@ type BoardCardProps = {
   onDragEnd: () => void
   onEdit: () => void
   onChangeStatus: (next: Status) => void
+  footer?: ReactNode
 }
 
 function BoardCard({
@@ -137,6 +142,7 @@ function BoardCard({
   onDragEnd,
   onEdit,
   onChangeStatus,
+  footer,
 }: BoardCardProps) {
   return (
     <li
@@ -164,6 +170,9 @@ function BoardCard({
           {story.features.length} {story.features.length === 1 ? 'feature' : 'features'}
         </span>
       </div>
+      {footer !== undefined && footer !== null && footer !== false ? (
+        <div className="px-2 pb-1.5">{footer}</div>
+      ) : null}
     </li>
   )
 }

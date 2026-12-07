@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { FilesProvider, useProjects } from 'thefactory-ui/headless'
 import {
+  BoardView,
   GroupStoryRunDialog,
   QueuePanel,
   StoryReadinessBadge,
@@ -14,7 +15,6 @@ import { fakeDataGroupPreview } from './fakeDataInProductFixtures'
 import { OnFixtures } from './onFixtures'
 import {
   PLAN_FIRST_CASES,
-  QUEUE_CANDIDATES,
   QUEUE_CASES,
   READINESS_CASES,
   SUPERVISOR_CASES,
@@ -23,6 +23,7 @@ import {
   planFirstLaunchRoutes,
   planFirstSentLine,
   queueCase,
+  readinessBoardStories,
   readinessCase,
   readinessFixture,
   supervisorCase,
@@ -44,7 +45,7 @@ function Queue({ which }: { which: QueueCase }) {
   const queue = useBoardWorkQueue(which)
   return (
     <Column>
-      <QueuePanel queue={queue} candidates={QUEUE_CANDIDATES} onOpen={noop} />
+      <QueuePanel queue={queue} onOpen={noop} />
     </Column>
   )
 }
@@ -63,6 +64,26 @@ function Readiness({ which }: { which: ReadinessCase }) {
     <Column>
       <StoryReadinessBadge view={readinessFixture(which)} onOpenFeature={noop} />
     </Column>
+  )
+}
+
+/** The badge under each card of the stories board, through the board's card footer. */
+function ReadinessBoard() {
+  return (
+    <div className="h-[260px] w-full max-w-[640px]">
+      <BoardView
+        stories={readinessBoardStories()}
+        storyDisplayIndex={() => undefined}
+        onEdit={noop}
+        onChangeStoryStatus={noop}
+        renderCardFooter={(story) => (
+          <StoryReadinessBadge
+            view={readinessFixture(story.id === 'board-ready' ? 'ready' : 'problems')}
+            onOpenFeature={noop}
+          />
+        )}
+      />
+    </div>
   )
 }
 
@@ -123,7 +144,7 @@ export const SUPERVISOR_QUEUE_SCENES: Scene[] = [
     component: 'QueuePanel · useWorkQueue',
     group: 'Process',
     description:
-      'The ordered queue of a project, a group or the whole Overseer. Each entry shows where it stands, read by the same picker the supervisor starts work with: next, waiting for a slot, waiting on blockers (named), not ready with planning off, running, or done. The cap in use sits in the head (“9 of 10 running”), and once it is reached the panel says nothing starts until a run finishes. Move up and down, Remove, and Add (the host’s stories not queued yet) act at once and go to the queue’s routes; a row opens its story. On the board the changes happen in the page.',
+      'The ordered queue of a project, a group or the whole Overseer. Each entry shows where it stands, read by the same picker the supervisor starts work with: next, waiting for a slot, waiting on blockers (named), not ready with planning off, running, or done. The cap in use sits in the head (“9 of 10 running”), and once it is reached the panel says nothing starts until a run finishes. Move up and down, Remove, and Add (the unfinished work the queue’s read offers, each with its project or group) act at once and go to the queue’s routes; a row opens its story. On the board the changes happen in the page.',
     states: QUEUE_CASES.map((item) => ({
       id: item.id,
       title: item.label,
@@ -173,13 +194,21 @@ export const SUPERVISOR_QUEUE_SCENES: Scene[] = [
     component: 'StoryReadinessBadge · storyReadinessView',
     group: 'Project',
     description:
-      'A story’s readiness, from the same check the planner and the queue read: “Ready”, or “Not ready · n”. Pressing it lists what the story lacks; a feature’s line opens that feature.',
-    states: READINESS_CASES.map((item) => ({
-      id: item.id,
-      title: item.label,
-      description: item.note,
-      render: () => <Readiness which={item.id} />,
-    })),
+      'A story’s readiness, from the same check the planner and the queue read: “Ready”, or “Not ready · n”. Pressing it lists what the story lacks; a feature’s line opens that feature. On the stories board it sits under each card, through the board’s card footer.',
+    states: [
+      ...READINESS_CASES.map((item) => ({
+        id: item.id,
+        title: item.label,
+        description: item.note,
+        render: () => <Readiness which={item.id} />,
+      })),
+      {
+        id: 'board',
+        title: 'On board cards',
+        description: 'The board’s card footer holds each story’s badge: one ready, one not.',
+        render: () => <ReadinessBoard />,
+      },
+    ],
     controls: [
       {
         id: 'case',

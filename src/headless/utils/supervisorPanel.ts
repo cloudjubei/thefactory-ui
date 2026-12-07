@@ -65,6 +65,7 @@ function askView(stop: ScopeStop): SupervisorAskView | undefined {
   return {
     key: `${stop.runId}:${stop.parkedAt}`,
     runId: stop.runId,
+    parkedAt: stop.parkedAt,
     rootRunId: stop.rootRunId,
     scope: stop.scope,
     scopeLabel: stop.scope.kind === 'project' ? stop.scope.projectId : SUPERVISOR_PANEL_COPY.group,

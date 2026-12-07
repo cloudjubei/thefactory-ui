@@ -43,7 +43,7 @@ import type {
   ProcessChecksResult,
   ProcessCheckWaitingView,
 } from './processChecksViewTypes'
-import { formatProcessDuration } from './processView'
+import { processQueueWaitView } from './processQueueWait'
 import { checkFlakyChip } from './projectFlakes'
 import { checkTestCounts, testCountLabel } from './testCounts'
 import { formatDurationMs } from './time'
@@ -218,9 +218,9 @@ export function developerChecksNote(
 }
 
 /**
- * What a running checks step is waiting for before its checks start — its
- * turn behind another check run of the project — and how long it has waited
- * up to `now`; `undefined` for any other step, an attempt that is not running,
+ * What a running checks step is waiting for before its checks start — a slot
+ * on the machine, with its place in line, or its turn behind another check run
+ * of the project — and how long it has waited up to `now`; `undefined` for any other step, an attempt that is not running,
  * or one whose checks have started. Pure.
  */
 export function processCheckWaitingView(
@@ -232,5 +232,5 @@ export function processCheckWaitingView(
 ): ProcessCheckWaitingView | undefined {
   const queued = state.latest?.status === 'running' ? state.latest.queued : undefined
   if (state.step.kind !== 'check' || !queued) return undefined
-  return { reason: queued.reason, waited: formatProcessDuration(now - queued.since) }
+  return processQueueWaitView(queued, now)
 }

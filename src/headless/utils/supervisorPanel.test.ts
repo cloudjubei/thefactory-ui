@@ -97,6 +97,7 @@ describe('supervisorPanelView', () => {
     expect(view.asks).toHaveLength(1)
     expect(view.asks[0]).toMatchObject({
       runId: 'r2',
+      parkedAt: 5_000,
       title: 'Queue panel',
       where: 'Implement',
       question: 'main fails its own checks. Fix main first, or carry on?',

@@ -16,9 +16,9 @@ vi.mock('../../icons', () => ({
 }))
 
 import {
-  FAKE_QUEUE_A,
   FAKE_QUEUE_B,
   FAKE_QUEUE_C,
+  FAKE_QUEUE_D,
   fakeWorkQueue,
 } from '../../../headless/utils/testUtils/supervisorQueueFakes'
 import QueuePanel from './QueuePanel'
@@ -38,6 +38,7 @@ describe('QueuePanel (native)', () => {
     expect(screen.getByText('Running')).toBeTruthy()
     expect(screen.getByText('Next')).toBeTruthy()
     expect(screen.getByText('Waiting on blockers')).toBeTruthy()
+    expect(screen.getAllByText('Tools')).toHaveLength(3)
     fireEvent.click(screen.getByRole('button', { name: 'Open Beta' }))
     expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ entry: FAKE_QUEUE_B }))
   })
@@ -59,21 +60,17 @@ describe('QueuePanel (native)', () => {
     expect(downs[2]!.disabled).toBe(true)
   })
 
-  it('adds a story not queued yet from the list Add opens', () => {
+  it('adds a story from the list Add opens, each named with its project', () => {
     const queue = fakeWorkQueue(() => vi.fn())
-    const D = { kind: 'story' as const, projectId: 'tools', storyId: 'd' }
-    render(
-      <QueuePanel
-        queue={queue}
-        candidates={[
-          { entry: FAKE_QUEUE_A, title: 'Alpha' },
-          { entry: D, title: 'Delta' },
-        ]}
-      />,
-    )
+    render(<QueuePanel queue={queue} />)
     fireEvent.click(screen.getByRole('button', { name: 'Add' }))
-    expect(screen.queryByRole('button', { name: 'Queue Alpha' })).toBeNull()
+    expect(screen.getAllByText('Tools').length).toBeGreaterThan(0)
     fireEvent.click(screen.getByRole('button', { name: 'Queue Delta' }))
-    expect(queue.add).toHaveBeenCalledWith(D)
+    expect(queue.add).toHaveBeenCalledWith(FAKE_QUEUE_D)
+  })
+
+  it('offers no Add when there is nothing to add', () => {
+    render(<QueuePanel queue={{ ...fakeWorkQueue(() => vi.fn()), candidates: [] }} />)
+    expect(screen.queryByRole('button', { name: 'Add' })).toBeNull()
   })
 })

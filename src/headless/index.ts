@@ -1030,6 +1030,13 @@ export {
   withProcessChecks,
 } from './utils/processChecksView'
 export {
+  processQueueWaitLine,
+  processQueueWaitPlace,
+  processQueueWaitView,
+} from './utils/processQueueWait'
+export * from './utils/processQueueWaitConstants'
+export type { ProcessQueueWaitView } from './utils/processQueueWaitTypes'
+export {
   DEVELOPER_CHECK_ROLES,
   DEVELOPER_RAN_NO_CHECKS,
   DEVELOPER_VERIFIED_LABEL,

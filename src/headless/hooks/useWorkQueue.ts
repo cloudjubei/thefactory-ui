@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { WorkQueue, WorkQueueEntry, WorkQueueScope } from 'thefactory-tools/types'
+import type {
+  WorkQueue,
+  WorkQueueCandidate,
+  WorkQueueEntry,
+  WorkQueueRead,
+  WorkQueueScope,
+} from 'thefactory-tools/types'
 import {
   withQueueEntryAdded,
   withQueueEntryMoved,
@@ -15,19 +21,16 @@ import {
   readWorkQueue,
   removeFromWorkQueue,
 } from '../api/workQueueApi'
-import { workQueueMoveIndex, workQueueView } from '../utils/workQueue'
+import {
+  withWorkQueueEntries,
+  workQueueAddable,
+  workQueueMoveIndex,
+  workQueueView,
+} from '../utils/workQueue'
 import { WORK_QUEUE_COPY } from '../utils/workQueueConstants'
-import type {
-  WorkQueueEntryStates,
-  WorkQueueSlots,
-  WorkQueueTitles,
-  WorkQueueView,
-} from '../utils/workQueueTypes'
+import type { WorkQueueSlots, WorkQueueView } from '../utils/workQueueTypes'
 
 export type UseWorkQueueOptions = {
-  /** What the host knows of each entry: done, running, what it waits on, ready. */
-  states?: WorkQueueEntryStates
-  titles?: WorkQueueTitles
   /** Told why a change was refused, after it was taken back. */
   onError?: (message: string) => void
 }
@@ -35,6 +38,8 @@ export type UseWorkQueueOptions = {
 export type UseWorkQueue = {
   /** Absent until the queue is read, and without a scope. */
   view: WorkQueueView | undefined
+  /** The unfinished work in the scope the person may add, less what is queued; empty until read. */
+  candidates: readonly WorkQueueCandidate[]
   loading: boolean
   error?: string
   moveUp: (entry: WorkQueueEntry) => void
@@ -47,44 +52,52 @@ export type UseWorkQueue = {
 }
 
 /**
- * The ordered queue of a project, a group or the whole Overseer, with the run
- * cap in use. Every change shows at once, goes to the queue's route, and is
- * taken back when refused; a change that changes nothing sends nothing.
+ * The ordered queue of a project, a group or the whole Overseer, with each
+ * entry's state and title and the work it may add, as the queue's route reads
+ * them, and the run cap in use. Every change shows at once, goes to the
+ * queue's route, and is taken back when refused; once it is taken, the queue
+ * is read again for the states. A change that changes nothing sends nothing.
  */
 export function useWorkQueue(
   scope: WorkQueueScope | undefined,
-  { states, titles, onError }: UseWorkQueueOptions = {},
+  { onError }: UseWorkQueueOptions = {},
 ): UseWorkQueue {
   const scopeKey = scope ? JSON.stringify(scope) : undefined
   const scopeRef = useRef(scope)
   scopeRef.current = scope
   const onErrorRef = useRef(onError)
   onErrorRef.current = onError
-  const [queue, setQueue] = useState<WorkQueue>()
+  const [queue, setQueue] = useState<WorkQueueRead>()
   const [slots, setSlots] = useState<WorkQueueSlots>()
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string>()
-  const queueRef = useRef<WorkQueue | undefined>(undefined)
+  const queueRef = useRef<WorkQueueRead | undefined>(undefined)
   queueRef.current = queue
   const change = useRef(0)
 
-  const refresh = useCallback(() => {
+  const reread = useCallback((quiet: boolean) => {
     const current = scopeRef.current
     if (!current) return
-    const at = ++change.current
-    setLoading(true)
+    const at = quiet ? change.current : ++change.current
+    if (!quiet) setLoading(true)
     void Promise.all([readWorkQueue(current), readRunSlots().catch(() => undefined)])
       .then(([read, readSlots]) => {
         if (at !== change.current) return
+        queueRef.current = read
         setQueue(read)
         setSlots(readSlots)
         setError(undefined)
       })
       .catch((err: unknown) => {
-        if (at === change.current) setError(extractErrorMessage(err, WORK_QUEUE_COPY.loadFailed))
+        if (!quiet && at === change.current) {
+          setError(extractErrorMessage(err, WORK_QUEUE_COPY.loadFailed))
+        }
       })
-      .finally(() => setLoading(false))
+      .finally(() => {
+        if (!quiet) setLoading(false)
+      })
   }, [])
+  const refresh = useCallback(() => reread(false), [reread])
 
   useEffect(() => {
     setQueue(undefined)
@@ -103,19 +116,26 @@ export function useWorkQueue(
       const before = queueRef.current
       if (!current || !before) return
       const at = ++change.current
-      const shown = { ...before, entries: next }
+      const shown = withWorkQueueEntries(before, next)
       queueRef.current = shown
       setQueue(shown)
       send(current)
         .then((answer) => {
-          if (at === change.current) setQueue(answer)
+          if (at !== change.current) return
+          const taken = withWorkQueueEntries(shown, answer.entries)
+          queueRef.current = taken
+          setQueue(taken)
+          reread(true)
         })
         .catch((err: unknown) => {
-          if (at === change.current) setQueue(before)
+          if (at === change.current) {
+            queueRef.current = before
+            setQueue(before)
+          }
           onErrorRef.current?.(extractErrorMessage(err, failed))
         })
     },
-    [],
+    [reread],
   )
 
   const move = useCallback(
@@ -169,19 +189,14 @@ export function useWorkQueue(
   )
 
   const view = useMemo(
-    () =>
-      queue
-        ? workQueueView(queue, {
-            ...(slots ? { slots } : {}),
-            ...(states ? { states } : {}),
-            ...(titles ? { titles } : {}),
-          })
-        : undefined,
-    [queue, slots, states, titles],
+    () => (queue ? workQueueView(queue, slots ? { slots } : {}) : undefined),
+    [queue, slots],
   )
+  const candidates = useMemo(() => (queue ? workQueueAddable(queue) : []), [queue])
 
   return {
     view,
+    candidates,
     loading,
     ...(error ? { error } : {}),
     moveUp,

@@ -9,25 +9,34 @@ import { workQueueView } from '../workQueue'
 export const FAKE_QUEUE_A: WorkQueueEntry = { kind: 'story', projectId: 'tools', storyId: 'a' }
 export const FAKE_QUEUE_B: WorkQueueEntry = { kind: 'story', projectId: 'tools', storyId: 'b' }
 export const FAKE_QUEUE_C: WorkQueueEntry = { kind: 'story', projectId: 'tools', storyId: 'c' }
+export const FAKE_QUEUE_D: WorkQueueEntry = { kind: 'story', projectId: 'tools', storyId: 'd' }
 
 type Spy = (...args: any[]) => void
 
-/** A queue panel's hook answer on three stories: running, next and waiting on a blocker. */
+/**
+ * A queue panel's hook answer on three stories — running, next and waiting on
+ * a blocker — with one more story, Delta, to add.
+ */
 export function fakeWorkQueue(spy: () => Spy, empty = false): UseWorkQueue {
   const entries = empty ? [] : [FAKE_QUEUE_A, FAKE_QUEUE_B, FAKE_QUEUE_C]
+  const candidates = [{ entry: FAKE_QUEUE_D, title: 'Delta', where: 'Tools' }]
   return {
     view: workQueueView(
-      { scope: { kind: 'project', projectId: 'tools' }, entries },
       {
-        slots: { cap: 10, live: 7, waiting: [] },
+        scope: { kind: 'project', projectId: 'tools' },
+        entries,
         states: {
           'story:tools/a': { running: true },
           'story:tools/b': { ready: true },
           'story:tools/c': { waitingOn: ['Login API'] },
         },
         titles: { 'story:tools/a': 'Alpha', 'story:tools/b': 'Beta', 'story:tools/c': 'Gamma' },
+        wheres: { 'story:tools/a': 'Tools', 'story:tools/b': 'Tools', 'story:tools/c': 'Tools' },
+        candidates,
       },
+      { slots: { cap: 10, live: 7, waiting: [] } },
     ),
+    candidates,
     loading: false,
     moveUp: spy(),
     moveDown: spy(),

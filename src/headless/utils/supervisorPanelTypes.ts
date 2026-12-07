@@ -34,6 +34,8 @@ export interface SupervisorAnswerView {
 export interface SupervisorAskView {
   key: string
   runId: string
+  /** The stop this answers, as its `park.parkedAt`: sent with the answer so one the run already left changes nothing. */
+  parkedAt: number
   rootRunId: string
   /** Who the stopped run is for: where its page is. */
   scope: WorkScope

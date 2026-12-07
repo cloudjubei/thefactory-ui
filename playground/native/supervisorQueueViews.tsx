@@ -11,7 +11,6 @@ import { FAKE_PROJECT_ID } from '../../src/fakeBackend/fixtures/projects'
 import { fakeDataGroupPreview } from '../scenes/fakeDataInProductFixtures'
 import { OnFixtures } from '../scenes/onFixtures'
 import {
-  QUEUE_CANDIDATES,
   planFirstCase,
   planFirstGrant,
   planFirstLaunchRoutes,
@@ -43,7 +42,7 @@ function Queue({ which }: { which: QueueCase }) {
   const queue = useBoardWorkQueue(which)
   return (
     <Phone>
-      <QueuePanel queue={queue} candidates={QUEUE_CANDIDATES} onOpen={noop} />
+      <QueuePanel queue={queue} onOpen={noop} />
     </Phone>
   )
 }

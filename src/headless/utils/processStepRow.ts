@@ -7,12 +7,7 @@ import type {
 
 import { isLiveCheckWatchStep, liveCheckWatchDecidedLine } from './liveCheckWatch'
 import { processAcceptedByWord, processStepAcceptedUnchecked } from './processAcceptedUnchecked'
-import {
-  formatProcessDuration,
-  processNodeState,
-  processNodeSummary,
-  processNodeTone,
-} from './processView'
+import { processNodeState, processNodeSummary, processNodeTone } from './processView'
 import {
   PROCESS_REVIEW_VERDICT_WORDS,
   PROCESS_STAGE_MANAGER_ON_IT,
@@ -32,6 +27,7 @@ import type {
   ProcessStepPreviewKind,
   ProcessStepRowView,
 } from './processStepRowTypes'
+import { processQueueWaitLine } from './processQueueWait'
 import { reportAuthor } from './reviewEvidenceView'
 import { isSupersededFiling } from './supersededFilings'
 import type { EvidenceTile, ReportAuthor } from './reviewEvidenceViewTypes'
@@ -67,16 +63,13 @@ function reviewLine(entry: ProcessLedgerEntry | undefined): string | undefined {
 }
 
 /**
- * A running step waiting its turn behind work the host runs one at a time:
- * what for, and how long on `now`'s clock — the reason cut short first, so the
- * time always shows.
+ * A running step waiting its turn — for a slot on the machine or behind work
+ * its project runs one at a time: what for, its place, and how long on `now`'s
+ * clock — the headline cut short first, so the place and time always show.
  */
 function queuedLine(state: ProcessStepState, now: number | undefined): string | undefined {
   const queued = state.latest?.status === 'running' ? state.latest.queued : undefined
-  if (!queued) return undefined
-  if (now === undefined) return queued.reason
-  const waited = ` · ${formatProcessDuration(now - queued.since)}`
-  return `${clipLine(queued.reason, PROCESS_STEP_RESULT_MAX - waited.length)}${waited}`
+  return queued ? processQueueWaitLine(queued, now, PROCESS_STEP_RESULT_MAX) : undefined
 }
 
 function resultLine(
