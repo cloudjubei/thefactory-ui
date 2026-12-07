@@ -48,7 +48,7 @@ async function seedProjectActivities(projectId: string): Promise<void> {
 export function useProjectActivities(projectId: string | undefined): ProjectActivitiesState {
   const { ws } = useApi()
   const snapshot = useSyncExternalStore(subscribeActivities, activitiesSnapshot)
-  const { projects } = useProjects()
+  const { allProjects: projects } = useProjects()
 
   useEffect(() => ws.on('activity:updated', (run) => upsertActivityRun(run as object)), [ws])
 

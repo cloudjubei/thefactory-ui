@@ -27,6 +27,7 @@ import {
   type StoryReadinessView,
   type SupervisorRecord,
   type UseSupervisor,
+  type SupervisorDrawerTab,
   type UseWorkQueue,
   type WorkQueueSlots,
 } from 'thefactory-ui/headless'
@@ -65,6 +66,12 @@ const TITLES: Readonly<Record<string, string>> = {
   'story:thefactory-tools/slots-route': 'Run slots route',
   'story:thefactory-tools/video-digest': 'Video digest, round 2',
   'story:thefactory-tools/tool-slips': 'Tool-call slips page',
+  'story:thefactory-tools/later-search': 'Search across group notes',
+  'story:thefactory-tools/later-export': 'Export a run’s evidence',
+  'story:thefactory-tools/later-themes': 'Theme picker in settings',
+  'story:thefactory-tools/later-digest': 'Weekly digest email',
+  'story:thefactory-tools/later-shortcuts': 'Keyboard shortcuts sheet',
+  'story:thefactory-tools/later-archive': 'Archive old chats',
 }
 
 const STATES: Record<string, WorkQueueEntryState> = {
@@ -140,15 +147,23 @@ const QUEUE_CANDIDATES: WorkQueueCandidate[] = [
  * real hook changes it on the routes: moves, adds and removes show at once,
  * and nothing goes to a server.
  */
-export function useBoardWorkQueue(which: QueueCase): UseWorkQueue {
-  const [queue, setQueue] = useState<WorkQueueRead>(() => ({
-    scope: { kind: 'project', projectId: PROJECT },
-    entries: which === 'empty' ? [] : [...ENTRIES],
-    states: STATES,
-    titles: TITLES,
-    wheres: WHERES,
-    candidates: QUEUE_CANDIDATES,
-  }))
+export function useBoardWorkQueue(
+  which: QueueCase,
+  { added = [] }: { added?: readonly WorkQueueEntry[] } = {},
+): UseWorkQueue {
+  const [queue, setQueue] = useState<WorkQueueRead>(() =>
+    withWorkQueueEntries(
+      {
+        scope: { kind: 'project', projectId: PROJECT },
+        entries: which === 'empty' ? [] : [...ENTRIES],
+        states: STATES,
+        titles: TITLES,
+        wheres: WHERES,
+        candidates: QUEUE_CANDIDATES,
+      },
+      [...(which === 'empty' ? [] : ENTRIES), ...added],
+    ),
+  )
   const view = useMemo(() => workQueueView(queue, { slots: SLOTS[which] }), [queue, which])
   const candidates = useMemo(() => workQueueAddable(queue), [queue])
   const change = (next: (entries: WorkQueueEntry[]) => WorkQueueEntry[]) =>
@@ -511,4 +526,218 @@ export function readinessBoardStories(): GetStoryResponse[] {
   const card = (id: string, title: string) =>
     ({ id, title, status: 'pending', features: [] }) as unknown as GetStoryResponse
   return [card('board-ready', 'Queue panel'), card('board-lacking', 'Supervisor panel')]
+}
+
+/** The work the board's rows show, in a project's list: queued, not queued, and done. */
+export const BOARD_ROW_ENTRIES: readonly {
+  entry: WorkQueueEntry
+  title: string
+  startable: boolean
+}[] = [
+  {
+    entry: story('queue-panel'),
+    title: TITLES['story:thefactory-tools/queue-panel']!,
+    startable: false,
+  },
+  {
+    entry: story('supervisor-panel'),
+    title: TITLES['story:thefactory-tools/supervisor-panel']!,
+    startable: true,
+  },
+  {
+    entry: { kind: 'groupStory', groupId: GROUP, groupStoryId: 'run-throughs' },
+    title: TITLES['groupStory:thefactory/run-throughs']!,
+    startable: true,
+  },
+  {
+    entry: story('video-digest'),
+    title: TITLES['story:thefactory-tools/video-digest']!,
+    startable: true,
+  },
+  { entry: story('shipped'), title: 'Brand fonts', startable: false },
+]
+
+/** The story the board's "after adding" state has queued last. */
+export const BOARD_ADDED_ENTRY: WorkQueueEntry = story('video-digest')
+
+/** Where the supervisor's header pill is shown. */
+export type SupervisorButtonCase = 'on' | 'off' | 'asks' | 'open'
+
+export const SUPERVISOR_BUTTON_CASES: readonly {
+  id: SupervisorButtonCase
+  label: string
+  note: string
+}[] = [
+  {
+    id: 'on',
+    label: 'On',
+    note: 'On, 9 of 10 slots in use, nothing waiting: a green dot and 9/10.',
+  },
+  { id: 'off', label: 'Off', note: 'Off: a grey dot and Off in place of the slots.' },
+  {
+    id: 'asks',
+    label: 'With asks',
+    note: 'On with two asks waiting: the purple bubble counts them.',
+  },
+  { id: 'open', label: 'Drawer open', note: 'Pressed while its drawer is open.' },
+]
+
+export const supervisorButtonCase = (value: string | null | undefined): SupervisorButtonCase =>
+  SUPERVISOR_BUTTON_CASES.find((c) => c.id === value)?.id ?? 'asks'
+
+/** The supervisor hook a pill case reads: asks only where the case has them. */
+export function useBoardButtonSupervisor(which: SupervisorButtonCase): UseSupervisor {
+  const supervisor = useBoardSupervisor(which === 'off' ? 'off' : 'on')
+  const view = supervisor.view!
+  return which === 'on' || which === 'off'
+    ? { ...supervisor, view: { ...view, asks: [] } }
+    : supervisor
+}
+
+/** Where the supervisor drawer is shown. */
+export type SupervisorDrawerCase =
+  | 'asks'
+  | 'queue'
+  | 'actions'
+  | 'no-asks'
+  | 'empty-queue'
+  | 'off'
+  | 'overseer-none'
+  | 'overseer-set'
+  | 'highlighted'
+
+export const SUPERVISOR_DRAWER_CASES: readonly {
+  id: SupervisorDrawerCase
+  label: string
+  note: string
+}[] = [
+  {
+    id: 'asks',
+    label: 'Asks',
+    note: 'Two asks, each with its answers ready, the recommended one first, and Open run.',
+  },
+  {
+    id: 'queue',
+    label: 'Queue',
+    note: 'Every state in order, with the hint, Add, and move up, down and remove on each row.',
+  },
+  {
+    id: 'actions',
+    label: 'What it did',
+    note: 'Five things it did, newest first, on the manager’s Handled cards.',
+  },
+  { id: 'no-asks', label: 'No asks', note: 'On with nothing waiting: “Nothing waits for you.”' },
+  {
+    id: 'empty-queue',
+    label: 'Empty queue',
+    note: 'Nothing queued: one line says so, and Add offers the project’s stories.',
+  },
+  { id: 'off', label: 'Off', note: 'Switched off: every stop waits for the person.' },
+  {
+    id: 'overseer-none',
+    label: 'Overseer, no fallback',
+    note: 'The Overseer’s drawer: the fallback model row with nothing picked, and its line.',
+  },
+  {
+    id: 'overseer-set',
+    label: 'Overseer, fallback set',
+    note: 'The Overseer’s drawer with Codex · gpt-5 set: the chip shows it, Clear removes it.',
+  },
+  {
+    id: 'highlighted',
+    label: 'Opened from a row',
+    note: 'A row’s Queue chip opened it on Queue in a long queue: the outlined entry, 11th, is scrolled into view.',
+  },
+]
+
+export const supervisorDrawerCase = (value: string | null | undefined): SupervisorDrawerCase =>
+  SUPERVISOR_DRAWER_CASES.find((c) => c.id === value)?.id ?? 'asks'
+
+const DRAWER_SUPERVISOR: Readonly<Record<SupervisorDrawerCase, SupervisorCase>> = {
+  asks: 'on',
+  queue: 'on',
+  actions: 'on',
+  'no-asks': 'quiet',
+  'empty-queue': 'on',
+  off: 'off',
+  'overseer-none': 'overseer-none',
+  'overseer-set': 'overseer-set',
+  highlighted: 'on',
+}
+
+const DRAWER_TAB: Readonly<Record<SupervisorDrawerCase, SupervisorDrawerTab>> = {
+  asks: 'asks',
+  queue: 'queue',
+  actions: 'actions',
+  'no-asks': 'asks',
+  'empty-queue': 'queue',
+  off: 'asks',
+  'overseer-none': 'asks',
+  'overseer-set': 'asks',
+  highlighted: 'queue',
+}
+
+/** More queued work after the mixed queue, so the outlined row sits below the fold. */
+const LONG_QUEUE_EXTRA: readonly WorkQueueEntry[] = [
+  story('later-search'),
+  story('later-export'),
+  story('later-themes'),
+  story('later-digest'),
+  story('later-shortcuts'),
+  story('later-archive'),
+]
+
+/** A drawer case's hooks, the tab it opens on, the row it outlines and the scope under its title. */
+export function useBoardDrawer(which: SupervisorDrawerCase) {
+  const supervisorCaseOf = DRAWER_SUPERVISOR[which]
+  const supervisor = useBoardSupervisor(supervisorCaseOf)
+  const queue = useBoardWorkQueue(
+    which === 'empty-queue' ? 'empty' : 'mixed',
+    which === 'highlighted' ? { added: LONG_QUEUE_EXTRA } : {},
+  )
+  const overseer = supervisorCaseOf === 'overseer-none' || supervisorCaseOf === 'overseer-set'
+  return {
+    supervisor,
+    queue,
+    initialTab: DRAWER_TAB[which],
+    scopeName: overseer ? 'Whole Overseer' : 'TheFactory tools',
+    ...(which === 'highlighted' ? { highlightKey: 'story:thefactory-tools/later-shortcuts' } : {}),
+  }
+}
+
+const TONE_STATES: Record<string, WorkQueueEntryState> = {
+  'story:thefactory-tools/tone-next': { ready: true },
+  'story:thefactory-tools/tone-slot': { ready: true },
+  'story:thefactory-tools/tone-blocked': { waitingOn: ['Login API'] },
+  'story:thefactory-tools/tone-not-ready': { ready: false },
+  'story:thefactory-tools/tone-running': { running: true },
+  'story:thefactory-tools/tone-done': { done: true },
+}
+
+const TONE_ENTRIES: readonly WorkQueueEntry[] = [
+  story('tone-next'),
+  story('tone-slot'),
+  story('tone-blocked'),
+  story('tone-not-ready', false),
+  story('tone-running'),
+  story('tone-done'),
+  story('tone-queued'),
+]
+
+/** A queue holding one entry in each state, so its chips show every tone. */
+export function toneQueue(): Pick<UseWorkQueue, 'view' | 'add'> {
+  return {
+    view: workQueueView(
+      {
+        scope: { kind: 'project', projectId: PROJECT },
+        entries: [...TONE_ENTRIES],
+        states: TONE_STATES,
+        titles: {},
+        wheres: {},
+        candidates: [],
+      },
+      { slots: { cap: 10, live: 9, waiting: [] } },
+    ),
+    add: () => {},
+  }
 }

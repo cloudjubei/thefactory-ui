@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { errorStatus, isTimedOut } from './errorMessage'
+import { errorBodyField, errorStatus, isTimedOut } from './errorMessage'
 
 describe('errorStatus', () => {
   it('reads the HTTP status of a failed backend call', () => {
@@ -29,5 +29,18 @@ describe('isTimedOut', () => {
     ['nothing', undefined],
   ])('is not %s', (_name, err) => {
     expect(isTimedOut(err)).toBe(false)
+  })
+})
+
+describe('errorBodyField', () => {
+  it('reads a field the refusal carries beside its error', () => {
+    const err = {
+      isAxiosError: true,
+      response: { status: 409, data: { error: 'x', signIn: { a: 1 } } },
+    }
+    expect(errorBodyField(err, 'signIn')).toEqual({ a: 1 })
+    expect(errorBodyField(err, 'other')).toBeUndefined()
+    expect(errorBodyField(new Error('boom'), 'signIn')).toBeUndefined()
+    expect(errorBodyField({ isAxiosError: true }, 'signIn')).toBeUndefined()
   })
 })

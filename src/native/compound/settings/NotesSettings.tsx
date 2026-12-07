@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ScrollView, Text, View, type LayoutChangeEvent } from 'react-native'
 import type { ResourceLink } from 'thefactory-tools/types'
 
@@ -35,6 +35,14 @@ import { ConfirmDialog, Modal } from '../../primitives/Modal'
 import { chipPillStyle, chipPillTextStyle } from '../chips/pillStyles'
 import { IconDelete, IconEdit, IconEye, IconEyeOff, IconPlus } from '../../icons'
 import ProjectNotesForm from './ProjectNotesForm'
+import FoldLine from '../FoldLine'
+import {
+  decisionHolding,
+  noteListRows,
+  supersedesAsText,
+} from '../../../headless/utils/decisionNotes'
+import { DECISION_NOTE_COPY } from '../../../headless/utils/decisionNotesConstants'
+import type { DecisionReplaced, ListedNote } from '../../../headless/utils/decisionNotesTypes'
 import { nativeRadii, nativeSpace } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
 
@@ -60,6 +68,53 @@ type ModalRoute =
 function formatUpdated(iso: string): string {
   const date = new Date(iso)
   return Number.isNaN(date.getTime()) ? iso : date.toLocaleString()
+}
+
+/** One note or file a decision replaces, as its fold lists it: struck through, with what it said. */
+function ReplacedItem({
+  replaced,
+  text,
+  selected,
+  onLayout,
+}: {
+  replaced: DecisionReplaced
+  text?: ReactNode
+  selected: boolean
+  onLayout?: (e: LayoutChangeEvent) => void
+}) {
+  const { theme } = useNativeTheme()
+  return (
+    <View
+      {...(onLayout ? { onLayout } : {})}
+      {...(selected ? { accessibilityState: { selected: true } } : {})}
+      style={{
+        gap: 2,
+        paddingHorizontal: nativeSpace[3],
+        paddingVertical: nativeSpace[2],
+        borderRadius: nativeRadii[2],
+        ...(selected
+          ? {
+              backgroundColor: theme.surface.muted,
+              borderLeftWidth: 3,
+              borderLeftColor: theme.accent.primary,
+            }
+          : {}),
+      }}
+    >
+      <Text
+        style={{
+          fontSize: 13,
+          fontWeight: '500',
+          color: theme.text.secondary,
+          textDecorationLine: 'line-through',
+          ...(replaced.kind === 'file' ? { fontFamily: 'Courier' } : {}),
+        }}
+      >
+        {replaced.kind === 'note' ? replaced.note.label : replaced.path}
+      </Text>
+      {text ?? null}
+    </View>
+  )
 }
 
 /**
@@ -91,6 +146,7 @@ export default function NotesSettings({
   const noteTexts = useProjectNoteTexts(notes, revealNote)
   const { references, renderReference } = useProjectReferenceRenderer({
     projectId,
+    ...(groupId ? { groupId } : {}),
     ...(onOpenReference ? { onOpen: onOpenReference } : {}),
   })
   const { paths } = useFiles()
@@ -101,6 +157,18 @@ export default function NotesSettings({
     onSearchHandles: references.searchHandles,
   }
 
+  const rows = useMemo(() => noteListRows<ListedNote>(notes), [notes])
+  const holding = decisionHolding(rows, selectedNoteId)
+  const noteIds = useMemo(() => new Set(notes.map((n) => n.id)), [notes])
+  const replacesText = useCallback(
+    (supersedes: readonly string[]) =>
+      supersedesAsText(
+        supersedes,
+        groupId ? { kind: 'group', groupId } : { kind: 'project' },
+        noteIds,
+      ),
+    [groupId, noteIds],
+  )
   const linked = linkedNoteState(notes, selectedNoteId, isLoaded)
   const listY = useRef<number | undefined>(undefined)
   const selectedY = useRef<number | undefined>(undefined)
@@ -169,14 +237,16 @@ export default function NotesSettings({
             ? placeholder('Loading…')
             : notes.length === 0
               ? placeholder(`Nothing stored yet. Tap + to add ${copy.addWhat}.`)
-              : notes.map((note, index) => {
+              : rows.map(({ note, replaces }, index) => {
                   const isRevealed = revealedNoteId === note.id
                   return (
                     <View
                       key={note.id}
                       {...(note.id === selectedNoteId
+                        ? { accessibilityState: { selected: true } }
+                        : {})}
+                      {...(note.id === selectedNoteId || note.id === holding
                         ? {
-                            accessibilityState: { selected: true },
                             onLayout: (e: LayoutChangeEvent) => {
                               selectedY.current = e.nativeEvent.layout.y
                               reportSelected()
@@ -271,6 +341,36 @@ export default function NotesSettings({
                         <Text style={{ fontSize: 12, color: theme.text.muted }}>
                           Updated {formatUpdated(note.updatedAt)}
                         </Text>
+                        {replaces.length > 0 ? (
+                          <FoldLine
+                            key={holding === note.id ? 'holding' : 'closed'}
+                            label={DECISION_NOTE_COPY.replacesCount(replaces.length)}
+                            defaultOpen={holding === note.id}
+                          >
+                            {replaces.map((replaced) => {
+                              const id = replaced.kind === 'note' ? replaced.note.id : replaced.path
+                              return (
+                                <ReplacedItem
+                                  key={id}
+                                  replaced={replaced}
+                                  selected={id === selectedNoteId}
+                                  {...(replaced.kind === 'note' && noteTexts.has(id)
+                                    ? {
+                                        text: (
+                                          <RichText
+                                            text={noteTexts.get(id) ?? ''}
+                                            renderReference={renderReference}
+                                            typedReferences
+                                            textColor={theme.text.muted}
+                                          />
+                                        ),
+                                      }
+                                    : {})}
+                                />
+                              )
+                            })}
+                          </FoldLine>
+                        ) : null}
                       </View>
                       <View style={{ flexDirection: 'row', gap: nativeSpace[2] }}>
                         {canRevealNote(note) ? (
@@ -316,6 +416,7 @@ export default function NotesSettings({
             mentions={mentions}
             canonicalize={references.canonicalize}
             toTyped={references.toTyped}
+            replacesText={replacesText}
           />
         </Modal>
       ) : null}
@@ -331,6 +432,7 @@ export default function NotesSettings({
             mentions={mentions}
             canonicalize={references.canonicalize}
             toTyped={references.toTyped}
+            replacesText={replacesText}
           />
         </Modal>
       ) : null}

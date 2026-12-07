@@ -20,6 +20,8 @@ import {
 import type { StartGroupWorkGrantSummary } from './processGroupLaunchTypes'
 import type { RunProposalView } from './runProposalViewTypes'
 import { ticketMoveTargetName } from './ticketStatusMove'
+import { decisionNoteProposal } from './decisionNotes'
+import { DECISION_NOTE_ASK, PROPOSE_DECISION_NOTE_TOOL } from './decisionNotesConstants'
 import { TICKET_STATUS_MOVE_ASK, TICKET_STATUS_MOVE_TOOL } from './ticketStatusMoveConstants'
 import {
   TICKET_STORY_PROPOSAL_ASK,
@@ -569,6 +571,25 @@ export function toolAskCardView(grant: GrantLike): ToolAskCardView {
       consequence: TICKET_STORY_PROPOSAL_ASK.consequence,
       verb: TICKET_STORY_PROPOSAL_ASK.verb,
       body: { kind: 'ticket-story', proposal: args },
+    }
+  }
+  if (tool === PROPOSE_DECISION_NOTE_TOOL) {
+    const proposal = decisionNoteProposal(args)
+    return {
+      ...base,
+      icon: 'file',
+      ask: DECISION_NOTE_ASK.ask,
+      tag: DECISION_NOTE_ASK.tag,
+      headline: proposal.label || DECISION_NOTE_ASK.untitled,
+      consequence: DECISION_NOTE_ASK.consequence,
+      verb: DECISION_NOTE_ASK.verb,
+      body: {
+        kind: 'decision-note',
+        value: proposal.value,
+        ...(proposal.description ? { description: proposal.description } : {}),
+        supersedes: proposal.supersedes,
+        ...(proposal.groupId ? { groupId: proposal.groupId } : {}),
+      },
     }
   }
   if (tool === 'writeProjectFile') {

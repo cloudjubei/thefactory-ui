@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 
 import {
+  GROUP_SIGN_OFF_COMPLETE_TEXT,
   GROUP_SIGN_OFF_DEFAULT_LAYOUT,
   GROUP_SIGN_OFF_SUBMITTED_DEFAULT_LAYOUT,
   GROUP_SIGN_OFF_TEXT,
@@ -41,6 +42,12 @@ export type GroupSignOffProps = {
   onDecide: (decision: GroupSignOffDecision) => Promise<boolean>
   /** Complete, when the sign-off leads with it: merges every pull request and moves the ticket. */
   onComplete?: () => Promise<boolean>
+  /** Hold the final steps of a Complete under way. */
+  onHoldComplete?: () => Promise<boolean>
+  /** Resume a held Complete. */
+  onResumeComplete?: () => Promise<boolean>
+  /** Take a cancelled group run back up. */
+  onRevive?: () => Promise<boolean>
   onRetry: () => Promise<boolean>
   /** Bring in what someone else pushed to a repo's branch, then try again what failed. */
   onBringInPushed?: () => Promise<boolean>
@@ -51,6 +58,8 @@ export type GroupSignOffProps = {
   renderEvidence: (repo: GroupSignOffRepoRow, chips: readonly StorySignoffExtraChip[]) => ReactNode
   /** What is still to record, once the pull requests are open. */
   loom?: ReactNode
+  /** The demo for the recording, right above what is still to record. */
+  demo?: ReactNode
   layout?: GroupSignOffLayout
   outputLayout?: SignOffOutputLayout
   submittedLayout?: GroupSignOffSubmittedLayout
@@ -92,6 +101,11 @@ function RepoFacts({ repo, plain = false }: { repo: GroupSignOffRepoRow; plain?:
       {repo.waitLine ? (
         <span className="wrap-break-word" style={{ color: 'var(--status-queued-soft-fg)' }}>
           {repo.waitLine}
+        </span>
+      ) : null}
+      {repo.unpublishedLine ? (
+        <span className="wrap-break-word" style={{ color: 'var(--status-review-soft-fg)' }}>
+          {repo.unpublishedLine}
         </span>
       ) : null}
       {repo.filesLine || repo.branchLine ? (
@@ -281,6 +295,14 @@ function Decision({
       {screen.unsaved.length > 0 ? (
         <Alert variant="info">{GROUP_SIGN_OFF_TEXT.unsaved(screen.unsaved.join(' and '))}</Alert>
       ) : null}
+      {screen.completeBlocked && !noting ? (
+        <div className="flex flex-col gap-2">
+          <Alert variant="info">{screen.completeBlocked}</Alert>
+          <Button size="sm" variant="primary" className="w-fit" disabled>
+            {GROUP_SIGN_OFF_COMPLETE_TEXT.label}
+          </Button>
+        </div>
+      ) : null}
       {noting ? (
         <RequestChanges
           repos={screen.sendBack}
@@ -305,6 +327,47 @@ function Decision({
       {actionError ? <Alert variant="error">{actionError}</Alert> : null}
     </RunNeedsYouCard>
   )
+}
+
+/** Hold or Resume while a Complete is under way; Revive once cancelled. */
+function StandingActions({
+  screen,
+  acting,
+  onHoldComplete,
+  onResumeComplete,
+  onRevive,
+}: GroupSignOffProps) {
+  const hold = screen.completeHold
+  const onHold = hold?.action === 'resume' ? onResumeComplete : onHoldComplete
+  if (hold && onHold) {
+    return (
+      <Button
+        size="sm"
+        variant="secondary"
+        className="w-fit"
+        loading={acting === hold.action}
+        disabled={acting !== undefined}
+        onClick={() => void onHold()}
+      >
+        {hold.label}
+      </Button>
+    )
+  }
+  if (screen.canRevive && onRevive) {
+    return (
+      <Button
+        size="sm"
+        variant="primary"
+        className="w-fit"
+        loading={acting === 'revive'}
+        disabled={acting !== undefined}
+        onClick={() => void onRevive()}
+      >
+        {GROUP_SIGN_OFF_TEXT.revive}
+      </Button>
+    )
+  }
+  return null
 }
 
 function Attachments({
@@ -372,6 +435,7 @@ function Submitted({
   onDownload,
   onOpenRun,
   loom,
+  demo,
   ticketUpdate,
   submittedLayout = GROUP_SIGN_OFF_SUBMITTED_DEFAULT_LAYOUT,
 }: GroupSignOffProps) {
@@ -442,6 +506,7 @@ function Submitted({
           </div>
           <div className="flex min-w-0 flex-col gap-4">
             {post}
+            {demo}
             {record}
           </div>
         </div>
@@ -453,6 +518,7 @@ function Submitted({
       {head}
       {submittedLayout === 'post-first' ? post : pullRequests}
       {submittedLayout === 'post-first' ? pullRequests : post}
+      {demo}
       {record}
       {attach}
     </div>
@@ -649,6 +715,8 @@ export default function GroupSignOff(props: GroupSignOffProps) {
           ))}
         </div>
         <span className="text-[12.5px] text-(--text-secondary)">{screen.line}</span>
+        <StandingActions {...props} />
+        {actionError ? <Alert variant="error">{actionError}</Alert> : null}
       </div>
     )
   }

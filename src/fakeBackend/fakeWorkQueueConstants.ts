@@ -1,0 +1,20 @@
+/** Why the real backend refuses a queue, supervisor or stops request, word for word. */
+export const FAKE_WORK_QUEUE_REFUSED = {
+  projectNotFound: (projectId: string): string => `Project ${projectId} not found.`,
+  groupNotFound: (groupId: string): string => `Group ${groupId} not found.`,
+  notProjectStory: (projectId: string, named: string): string =>
+    `The queue of ${projectId} takes only its own stories, not one of ${named}.`,
+  projectNoGroupStory: (projectId: string): string =>
+    `The queue of ${projectId} takes only its stories; a group story goes in its group's queue.`,
+  notInGroup: (groupId: string, named: string): string =>
+    `The queue of group ${groupId} takes its own group stories and its projects' stories, not work of ${named}.`,
+  storyNotFound: (projectId: string, storyId: string): string =>
+    `${projectId} has no story ${storyId}.`,
+  groupStoryNotFound: (groupId: string, groupStoryId: string): string =>
+    `Group ${groupId} has no group story ${groupStoryId}.`,
+  stopsIdRequired: '`id` names the project or group whose stops to show.',
+  noEntry: 'The request names no queue entry.',
+  noIndex: '`index` is required: the place to move the work to, 0 first.',
+  noRun: (runId: string): string => `No fake run '${runId}'.`,
+  duplicate: (key: string): string => `${key} is already in the queue.`,
+} as const

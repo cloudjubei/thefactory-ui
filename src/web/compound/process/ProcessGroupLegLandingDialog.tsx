@@ -7,6 +7,7 @@ import {
   type ProcessGroupLeg,
   type ProcessGroupRun,
   type UseProcessGroupRun,
+  useProjectRef,
 } from '../../../headless'
 import { Button } from '../../primitives/Button'
 import Field from '../../primitives/Field'
@@ -39,6 +40,8 @@ export default function ProcessGroupLegLandingDialog({
   onClose,
 }: ProcessGroupLegLandingDialogProps) {
   const landing = useProcessGroupLegLanding(leg.id, checkLanding, markLanded)
+  const legRef = useProjectRef(leg.projectId)
+  const legName = legRef.tools ? legRef.label : leg.projectId
   const plans = useProcessGroupRebuildPlans(
     processGroupLandingPlanLegIds(group, leg.id),
     planRebuild,
@@ -47,12 +50,12 @@ export default function ProcessGroupLegLandingDialog({
   const next = view?.landed ? processGroupLandedNextView(group, leg.id, plans[leg.id]) : undefined
   const tone = view?.landed ? 'done' : 'stuck'
   return (
-    <Modal isOpen onClose={onClose} title={`Mark ${leg.projectId} as merged?`} size="sm">
+    <Modal isOpen onClose={onClose} title={`Mark ${legName} as merged?`} size="sm">
       <div className="flex flex-col gap-3 text-[13px] text-(--text-secondary)">
         <p className="m-0">
-          Use this when {leg.projectId}’s work reached its base branch another way. It counts as
-          merged only once every feature of “{leg.title}” is done and the commit that brought it in
-          is on the base branch.
+          Use this when {legName}’s work reached its base branch another way. It counts as merged
+          only once every feature of “{leg.title}” is done and the commit that brought it in is on
+          the base branch.
         </p>
         <Field label="Commit" hint="Leave empty to have it found from its runs and their chats.">
           <Input

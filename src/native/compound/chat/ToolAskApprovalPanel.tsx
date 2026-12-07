@@ -8,6 +8,8 @@ import ToolAskCard, { ToolAskScopeChoice } from './ToolAskCard'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
 import { nativeRadii } from '../../../tokens/native'
 import { useStories } from '../../../headless/contexts/StoriesContext'
+import { useProjectsOptional } from '../../../headless/contexts/ProjectsContext'
+import { projectRefView } from '../../../headless/utils/ownerTools'
 import { grantDecideErrorMessage } from '../../../headless/utils/pendingToolGrants'
 import {
   acceptRequestDecisionMetadata,
@@ -33,6 +35,8 @@ import MessageAskBody from './MessageAskBody'
 import ChatMessagingSetting from '../settings/ChatMessagingSetting'
 import { TicketStatusMoveConnected } from './TicketStatusMoveCard'
 import { TicketStoryProposalConnected } from './TicketStoryProposalCard'
+import DecisionNoteAskBody from './DecisionNoteAskBody'
+import { decisionNoteSupersedesMetadata } from '../../../headless/utils/decisionNotes'
 import WorkLaunchChooser from '../WorkLaunchChooser'
 import { useFeatureRequestRecord } from '../../../headless/hooks/useCrossProjectRequests'
 import { featureRequestSummary } from '../../../headless/utils/featureRequestView'
@@ -223,6 +227,11 @@ function AcceptRequestBox({
   const { theme } = useNativeTheme()
   const request = useFeatureRequestRecord(requestId)
   const summary = request ? featureRequestSummary(request) : ''
+  const allProjects = useProjectsOptional()?.allProjects
+  const fromName = (projectId: string) => {
+    const ref = projectRefView(projectId, allProjects)
+    return ref.tools ? ref.label : projectId
+  }
   return (
     <View style={{ gap: 8 }}>
       <Boxed>
@@ -231,7 +240,7 @@ function AcceptRequestBox({
         </Text>
         {request?.requestedBy.fromProjectId ? (
           <Text style={{ fontSize: 12, color: theme.text.secondary }}>
-            {`From ${request.requestedBy.fromProjectId}`}
+            {`From ${fromName(request.requestedBy.fromProjectId)}`}
           </Text>
         ) : null}
         {summary ? (
@@ -276,6 +285,16 @@ export default function ToolAskApprovalPanel({
   const [acceptMode, setAcceptMode] = useState<WorkLaunchMode>(
     view.body.kind === 'accept-request' ? (view.body.mode ?? 'process') : 'process',
   )
+  const [kept, setKept] = useState<ReadonlySet<string>>(
+    () => new Set(view.body.kind === 'decision-note' ? view.body.supersedes : []),
+  )
+  const toggleKept = (target: string) =>
+    setKept((prev) => {
+      const next = new Set(prev)
+      if (next.has(target)) next.delete(target)
+      else next.add(target)
+      return next
+    })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -291,7 +310,9 @@ export default function ToolAskApprovalPanel({
             ? featureQuestionAnswerMetadata(view.body, answer)
             : view.body.kind === 'accept-request'
               ? acceptRequestDecisionMetadata(acceptMode)
-              : undefined
+              : view.body.kind === 'decision-note'
+                ? decisionNoteSupersedesMetadata(view.body.supersedes, kept)
+                : undefined
     grant
       .decide(decision, metadata)
       .then(() => onDecided?.(toolAskDecidedLine(view, decision)))
@@ -389,6 +410,8 @@ export default function ToolAskApprovalPanel({
               actionId={grant.id}
             />
           </Boxed>
+        ) : body.kind === 'decision-note' ? (
+          <DecisionNoteAskBody body={body} kept={kept} onToggle={toggleKept} disabled={busy} />
         ) : body.kind === 'ticket-story' ? (
           <Boxed>
             <TicketStoryProposalConnected args={body.proposal} resultType="require_confirmation" />

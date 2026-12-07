@@ -5,6 +5,7 @@ import {
   REMOTE_BROWSER_MIN_MARK_PX,
   REMOTE_BROWSER_RESIZE_AFTER_MS,
   REMOTE_BROWSER_TEXT,
+  agentActivityMark,
   boxBetween,
   canGoBack,
   driverOf,
@@ -37,6 +38,7 @@ import Spinner from '../../primitives/Spinner'
 import AppPageNotes from '../chat/AppPageNotes'
 import NoteForAgentSheet from '../chat/NoteForAgentSheet'
 import ToneBadge from '../chips/ToneBadge'
+import AgentOnPage from './AgentOnPage'
 
 export type RemoteBrowserViewProps = {
   state: RemoteBrowserState
@@ -68,7 +70,8 @@ function boxStyle(box: RemoteBrowserBox) {
  * Native peer of web's `RemoteBrowserView`: a browser beside a chat, live. A tap clicks the page
  * and a drag scrolls it; in Pick a tap finds the element under it and in Mark a drag draws an
  * area, each opening a note for the agent in a sheet. While the agent drives, the page only
- * takes picks and marks until the person takes over.
+ * takes picks and marks until the person takes over, and the agent's pointer shows what it is
+ * doing on the page.
  */
 export default function RemoteBrowserView({
   state,
@@ -456,6 +459,7 @@ export default function RemoteBrowserView({
             {...(pointing.onLinkNote ? { onLinkNote: pointing.onLinkNote } : {})}
           />
         ) : null}
+        <AgentOnPage mark={agentActivityMark(state, fit)} />
         {state.status === 'reconnecting'
           ? card(
               true,

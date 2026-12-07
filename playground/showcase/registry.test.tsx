@@ -37,12 +37,24 @@ describe('showcase registry', () => {
       'deploy-waiting',
       'deploy-passed',
       'deploy-failed',
+      'start-asks-aws',
+      'ending-soon',
       'deploy-sign-in',
       'deploy-signed-in',
+      'stopped-start-again',
+      'fixer-working',
+      'environment-failed',
+      'starting-needed',
+      'ci-failed',
+      'ci-carry-asked',
+      'needs-running-edit',
       'deploy-edit',
       'stop-asked',
     ])
     expect(scene('deployment-group')?.states.map((s) => s.id)).toEqual([
+      'start-asks-aws',
+      'stopped-member',
+      'restarted-member',
       'start',
       'two-projects',
       'not-started',
@@ -64,6 +76,26 @@ describe('showcase registry', () => {
     expect(markup('deployment-project', 'stopped')).toMatch(/Stopped at/)
     expect(markup('deployment-group', 'two-projects')).toMatch(/Needs you · 1/)
     expect(markup('deployment-group', 'not-started')).toMatch(/It has no deployment recipe yet\./)
+    expect(markup('deployment-project', 'start-asks-aws')).toMatch(/Sign in to AWS to start/)
+    expect(markup('deployment-project', 'ending-soon')).toMatch(/AWS sign-in ends soon/)
+    expect(markup('deployment-project', 'deploy-sign-in')).toMatch(/Waiting for AWS sign-in/)
+    expect(markup('deployment-project', 'deploy-sign-in')).not.toMatch(/Retry/)
+    expect(markup('deployment-project', 'stopped-start-again')).toMatch(/Start again/)
+    expect(markup('deployment-project', 'fixer-working')).toMatch(
+      /An agent is fixing this · round 1/,
+    )
+    expect(markup('deployment-project', 'environment-failed')).toMatch(
+      /Needs you: nothing answers at 127\.0\.0\.1:3000/,
+    )
+    expect(markup('deployment-project', 'starting-needed')).toMatch(/Starting TheFactory Backend…/)
+    expect(markup('deployment-project', 'ci-failed')).toMatch(/Carry on/)
+    expect(markup('deployment-project', 'ci-carry-asked')).toMatch(
+      /Merge dev into staging runs next\./,
+    )
+    expect(markup('deployment-project', 'needs-running-edit')).toMatch(/Needs running/)
+    expect(markup('deployment-group', 'stopped-member')).toMatch(/Cancelled[\s\S]*Start again/)
+    expect(markup('deployment-group', 'restarted-member')).toMatch(/Earlier run/)
+    expect(markup('deployment-group', 'start-asks-aws')).toMatch(/Sign in to AWS to start/)
     for (const id of ['deployment-project', 'deployment-group']) {
       for (const state of (scene(id)?.states ?? []).filter((s) => !s.overlay)) {
         expect(markup(id, state.id)).not.toMatch(/\bland(ed|ing|s)?\b/i)
@@ -124,7 +156,7 @@ describe('showcase registry', () => {
     expect(scene?.states.filter((s) => !s.overlay).map((s) => s.id)).toEqual(['closed'])
   })
 
-  it('shows the queue, the supervisor, readiness and plan first in every state the stories name', () => {
+  it('shows the supervisor button, drawer and queue chip, readiness and plan first in every state the stories name', () => {
     const states = (id: string) => SCENES.find((s) => s.id === id)?.states ?? []
     const markup = (id: string, state: string) =>
       renderToStaticMarkup(
@@ -134,26 +166,55 @@ describe('showcase registry', () => {
             ?.render()}
         </>,
       )
-    expect(states('work-queue-panel').map((s) => s.id)).toEqual(['empty', 'mixed', 'cap-reached'])
-    expect(markup('work-queue-panel', 'empty')).toMatch(/Nothing queued/)
+    expect(states('supervisor-button').map((s) => s.id)).toEqual(['on', 'off', 'asks', 'open'])
+    expect(markup('supervisor-button', 'on')).toMatch(/Supervisor.*9\/10/)
+    expect(markup('supervisor-button', 'off')).toContain('Off')
+    expect(markup('supervisor-button', 'asks')).toContain('aria-label="Supervisor, on, 2 asks"')
+    expect(markup('supervisor-button', 'open')).toContain('aria-pressed="true"')
+    expect(states('supervisor-drawer').map((s) => s.id)).toEqual([
+      'asks',
+      'queue',
+      'actions',
+      'no-asks',
+      'empty-queue',
+      'off',
+      'overseer-none',
+      'overseer-set',
+      'highlighted',
+    ])
+    const asks = markup('supervisor-drawer', 'asks')
+    for (const part of [
+      'aria-checked="true"',
+      'Recommended',
+      'Fix main first',
+      'Open run',
+      '9 of 10 running',
+    ])
+      expect(asks).toContain(part)
+    const queue = markup('supervisor-drawer', 'queue')
     for (const label of [
+      'Starts in this order',
       'Running',
       'Next',
-      'Waiting for a slot',
       'Waiting on blockers',
       'Not ready',
       'Done',
     ])
-      expect(markup('work-queue-panel', 'mixed')).toContain(label)
-    expect(markup('work-queue-panel', 'cap-reached')).toMatch(/10 of 10 running.*Cap reached/)
-    expect(states('supervisor-panel').map((s) => s.id)).toEqual(['on', 'off', 'quiet'])
-    const on = markup('supervisor-panel', 'on')
-    for (const part of ['aria-checked="true"', 'Recommended', 'Handled', 'Fix main first'])
-      expect(on).toContain(part)
-    const off = markup('supervisor-panel', 'off')
-    for (const part of ['aria-checked="false"', 'Off:']) expect(off).toContain(part)
-    const quiet = markup('supervisor-panel', 'quiet')
-    for (const part of ['Nothing waits for you.', 'Nothing yet.']) expect(quiet).toContain(part)
+      expect(queue).toContain(label)
+    expect(markup('supervisor-drawer', 'actions')).toContain('Handled')
+    expect(markup('supervisor-drawer', 'no-asks')).toContain('Nothing waits for you.')
+    expect(markup('supervisor-drawer', 'empty-queue')).toMatch(/Nothing queued/)
+    expect(markup('supervisor-drawer', 'off')).toContain('Off:')
+    expect(markup('supervisor-drawer', 'overseer-none')).toContain(
+      'No fallback model: a credit stop waits for you.',
+    )
+    expect(markup('supervisor-drawer', 'overseer-set')).toContain('Clear fallback model')
+    expect(markup('supervisor-drawer', 'highlighted')).toContain('data-highlighted="true"')
+    expect(states('queue-chip').map((s) => s.id)).toEqual(['tones', 'rows', 'after-adding'])
+    for (const tone of ['review', 'queued', 'on_hold', 'running', 'done', 'empty'])
+      expect(markup('queue-chip', 'tones')).toContain(`data-tone="${tone}"`)
+    expect(markup('queue-chip', 'rows')).toContain('+ Queue')
+    expect(markup('queue-chip', 'after-adding')).toContain('Queue #7')
     expect(markup('story-readiness-badge', 'problems')).toContain('Not ready · 4')
     expect(markup('story-readiness-badge', 'ready')).toContain('Ready')
     expect(states('launch-plan-first').map((s) => s.id)).toEqual([

@@ -1,5 +1,6 @@
 import type {
   DeploymentRecipe,
+  DeploymentSignInNeed,
   DeploymentStep,
   ProcessDecisionClient,
 } from 'thefactory-tools/types'
@@ -61,6 +62,30 @@ export function startDeployment(
   body: DeploymentStartBody,
 ): Promise<DeploymentRunRecord> {
   return post(`${projectBase(projectId)}/deployments`, body)
+}
+
+/** The sign-in a start of the project with these skips would ask for first; null when it would start. */
+export async function checkDeploymentSignIn(
+  projectId: string,
+  body: { skipStepIds?: string[] },
+): Promise<DeploymentSignInNeed | null> {
+  const out = await post<{ signIn: DeploymentSignInNeed | null }>(
+    `${projectBase(projectId)}/deployments/sign-in-check`,
+    body,
+  )
+  return out.signIn
+}
+
+/** The one sign-in a group start of these projects would ask for first; null when it would start. */
+export async function checkGroupDeploymentSignIn(
+  groupId: string,
+  body: { projects: Array<{ projectId: string; skipStepIds?: string[] }> },
+): Promise<DeploymentSignInNeed | null> {
+  const out = await post<{ signIn: DeploymentSignInNeed | null }>(
+    `/api/v1/groups/${encodeURIComponent(groupId)}/deployments/sign-in-check`,
+    body,
+  )
+  return out.signIn
 }
 
 export async function getDeployment(runId: string): Promise<DeploymentRunRecord> {

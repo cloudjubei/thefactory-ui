@@ -25,10 +25,12 @@ class FakeRequestInvalid extends Error {}
 
 class FakeRefusal extends Error {
   readonly status: number
+  readonly extra: Record<string, unknown>
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, extra: Record<string, unknown> = {}) {
     super(message)
     this.status = status
+    this.extra = extra
   }
 }
 
@@ -117,14 +119,16 @@ export function answerFakeRequest(
       invalid: (message) => {
         throw new FakeRequestInvalid(message)
       },
-      refuse: (status, message) => {
-        throw new FakeRefusal(status, message)
+      refuse: (status, message, extra) => {
+        throw new FakeRefusal(status, message, extra)
       },
     })
     return { status: 200, body: answer }
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
-    if (err instanceof FakeRefusal) return { status: err.status, body: { error: message } }
+    if (err instanceof FakeRefusal) {
+      return { status: err.status, body: { ...err.extra, error: message } }
+    }
     if (err instanceof FakeRequestInvalid) {
       return refusal(400, FAKE_BACKEND_BAD_REQUEST_CODE, named, `${message} (${named})`)
     }

@@ -128,6 +128,7 @@ export function showcaseProjectsValue(): ProjectsContextValue {
     isLoaded: true,
     loadError: null,
     projects: FAKE_PROJECTS,
+    allProjects: FAKE_PROJECTS,
     activeProjectId: FAKE_PROJECTS[0]?.id,
     activeProject: FAKE_PROJECTS[0],
     setActiveProjectId: () => undefined,

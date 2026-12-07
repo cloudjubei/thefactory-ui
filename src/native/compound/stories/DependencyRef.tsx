@@ -1,8 +1,13 @@
 import { useMemo } from 'react'
 
-import { dependencyResourceLink, useActiveProject, useStories } from '../../../headless'
+import {
+  dependencyResourceLink,
+  useActiveProject,
+  useProjectsOptional,
+  useStories,
+} from '../../../headless'
 import { useReferenceRendering } from '../../../headless/contexts/ReferenceRenderingContext'
-import { dependencyChipOf } from '../../../headless/utils/storyDependency'
+import { dependencyChipFor } from '../../../headless/utils/storyDependency'
 import DependencyBullet, { type ResolvedDependency } from './DependencyBullet'
 
 export type DependencyRefProps = {
@@ -30,10 +35,11 @@ export default function DependencyRef({
   const { projectId: activeProjectId } = useActiveProject()
   const rendering = useReferenceRendering()
   const target = projectId ?? activeProjectId
+  const allProjects = useProjectsOptional()?.allProjects
 
   const resolved: ResolvedDependency | null = useMemo(
-    () => dependencyChipOf(resolveDependency(dependency)),
-    [resolveDependency, dependency],
+    () => dependencyChipFor(resolveDependency(dependency), dependency, allProjects),
+    [resolveDependency, dependency, allProjects],
   )
 
   const open = rendering?.onOpen

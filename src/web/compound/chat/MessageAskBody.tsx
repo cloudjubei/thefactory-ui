@@ -40,7 +40,7 @@ export default function MessageAskBody({
 }: MessageAskBodyProps) {
   const [expanded, setExpanded] = useState(false)
   const [rawOpen, setRawOpen] = useState(false)
-  const projects = useProjectsOptional()?.projects
+  const projects = useProjectsOptional()?.allProjects
   const found = body.targetProjectId
     ? projects?.find((p) => p.id === body.targetProjectId)
     : undefined

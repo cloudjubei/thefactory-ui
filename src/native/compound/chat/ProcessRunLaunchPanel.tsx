@@ -27,6 +27,9 @@ import {
   useStorylessProcesses,
   useProcessRunLaunch,
   useProjectNotes,
+  useToolsFiles,
+  processInputsPickToolsFiles,
+  toolsOwnerOfScope,
   type FakeDataInProduct,
   type LaunchCapsTyped,
   type PendingToolGrant,
@@ -102,6 +105,9 @@ export default function ProcessRunLaunchPanel({
   const launched = launchable.find((process) => process.id === summary.processId)
   const processChoices = launchProcessPickers(launched, storyless, inputValues)
   const { notes } = useProjectNotes(scope?.kind === 'project' ? scope.projectId : undefined)
+  const { roots: toolsRoots } = useToolsFiles(
+    processInputsPickToolsFiles(form?.inputs) ? toolsOwnerOfScope(scope) : undefined,
+  )
   const { pick: agentPick, slot: chipSlot } = useLaunchAgentPick()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -191,6 +197,7 @@ export default function ProcessRunLaunchPanel({
             problem={problem}
             marked={touched || hasAsked}
             notes={notes}
+            toolsRoots={toolsRoots}
             busy={busy}
             processChoices={processChoices}
             onChange={(next) => {

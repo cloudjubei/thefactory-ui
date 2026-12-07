@@ -105,6 +105,8 @@ export const GROUP_SIGN_OFF_TEXT = {
   readFailed: 'The sign-off could not be read.',
   decideFailed: 'The decision did not go through.',
   retryFailed: 'The pull requests could not be tried again.',
+  revive: 'Revive',
+  reviveFailed: 'Revive did not go through.',
   bringInFailed: 'Their commits could not be brought in.',
   loading: 'Reading the sign-off…',
   held: 'Decided once for all repos, at the group sign-off',
@@ -142,6 +144,14 @@ export const GROUP_SIGN_OFF_COMPLETE_TEXT = {
       ? `Merging ${plural(pullRequests, 'pull request')}, then moving ${ticketKey} to ${moveTo}…`
       : `Merging ${plural(pullRequests, 'pull request')}…`,
   failed: 'Complete did not go through.',
+  hold: 'Hold',
+  resume: 'Resume',
+  heldBadge: 'Held',
+  heldLine: 'Held. Nothing merges until you resume.',
+  holdFailed: 'Hold did not go through.',
+  resumeFailed: 'Resume did not go through.',
+  unpublished: (repos: string) => `Unpublished work in ${repos}: Publish again first.`,
+  unpublishedRepo: 'Has work not published yet.',
 } as const
 
 export const GROUP_SIGN_OFF_PR_BADGE = {

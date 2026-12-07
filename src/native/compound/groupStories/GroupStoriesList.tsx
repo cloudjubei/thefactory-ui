@@ -1,7 +1,8 @@
-import { Fragment, useMemo } from 'react'
+import { Fragment, useMemo, type ReactNode } from 'react'
 import { Pressable, Text, View } from 'react-native'
 
 import {
+  useToolsProjectIds,
   filterGroupStories,
   GROUP_STORY_ACTION_LABELS,
   GROUP_STORY_ALL_PROJECTS,
@@ -26,7 +27,7 @@ import {
 } from '../../../headless'
 import { nativeRadii, nativeSpace } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
-import { IconArrowDown, IconArrowUp, IconBoard, IconList } from '../../icons'
+import { IconArrowDown, IconArrowUp, IconBoard, IconList, IconWrench } from '../../icons'
 import { Button } from '../../primitives/Button'
 import { Input } from '../../primitives/Input'
 import SegmentedControl from '../../primitives/SegmentedControl'
@@ -54,6 +55,10 @@ export type GroupStoriesListProps = {
   loading?: boolean
   /** Each sprint ticket's status by key, for a row's ticket chip. */
   ticketStatuses?: Readonly<Record<string, string>>
+  /** Beside New: the supervisor's button. */
+  headerAction?: ReactNode
+  /** After a row's or card's title: its queue chip. */
+  renderRowChip?: (story: GroupStoryView) => ReactNode
 }
 
 type RowActions = {
@@ -61,6 +66,7 @@ type RowActions = {
   onRun: () => void
   onOpenRun: (groupRunId: string) => void
   ticketStatuses: Readonly<Record<string, string>>
+  chip: ReactNode
 }
 
 const NO_TICKET_STATUSES: Readonly<Record<string, string>> = {}
@@ -84,6 +90,8 @@ export default function GroupStoriesList({
   onNew,
   loading = false,
   ticketStatuses = NO_TICKET_STATUSES,
+  headerAction,
+  renderRowChip,
 }: GroupStoriesListProps) {
   const { theme } = useNativeTheme()
   const shown = useMemo(() => filterGroupStories(stories, filter), [stories, filter])
@@ -93,6 +101,7 @@ export default function GroupStoriesList({
     onRun: () => onRun(story.id),
     onOpenRun,
     ticketStatuses,
+    chip: renderRowChip?.(story),
   })
   const note = { padding: nativeSpace[4], fontSize: 13, color: theme.text.secondary }
   return (
@@ -129,6 +138,7 @@ export default function GroupStoriesList({
             onChange={(v) => onFilterChange({ layout: v === 'board' ? 'board' : 'list' })}
           />
         </View>
+        {headerAction}
         {onNew ? (
           <Button size="sm" variant="primary" onPress={onNew}>
             New
@@ -324,6 +334,7 @@ function GroupStoryParts({
   const { theme } = useNativeTheme()
   const { columns, looping } = groupStoryStepColumns(story)
   const ticket = groupStoryTicketChip(story, ticketStatuses)
+  const toolsIds = useToolsProjectIds()
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
       {ticket ? <TicketChip view={ticket} /> : null}
@@ -331,7 +342,11 @@ function GroupStoryParts({
         <Fragment key={column.step}>
           {i > 0 ? <Text style={{ fontSize: 11, color: theme.text.muted }}>→</Text> : null}
           {column.parts.map((part) => (
-            <GroupStoryChip key={part.storyId} label={part.projectTitle} />
+            <GroupStoryChip
+              key={part.storyId}
+              label={part.projectTitle}
+              {...(toolsIds.has(part.projectId) ? { icon: <IconWrench size={12} /> } : {})}
+            />
           ))}
         </Fragment>
       ))}
@@ -371,6 +386,7 @@ function Row({
   onRun,
   onOpenRun,
   ticketStatuses,
+  chip,
 }: { story: GroupStoryView; position: number | undefined } & RowActions) {
   const { theme } = useNativeTheme()
   const progress = groupStoryProgress(story)
@@ -402,6 +418,7 @@ function Row({
         >
           {story.title}
         </Text>
+        {chip}
         <GroupStoryParts story={story} ticketStatuses={ticketStatuses} />
       </View>
       <GroupStoryRunAction story={story} onRun={onRun} onOpenRun={onOpenRun} />
@@ -480,6 +497,7 @@ function Card({
   onRun,
   onOpenRun,
   ticketStatuses,
+  chip,
 }: { story: GroupStoryView; position: number | undefined } & RowActions) {
   const { theme } = useNativeTheme()
   const progress = groupStoryProgress(story)
@@ -503,6 +521,7 @@ function Card({
           {story.title}
         </Text>
       </View>
+      {chip}
       <GroupStoryParts story={story} ticketStatuses={ticketStatuses} />
       <View
         style={{

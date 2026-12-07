@@ -4,6 +4,7 @@ import Tooltip from '../../primitives/Tooltip'
 import { nativePalette, nativeSpace } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
 import { chipPillStyle, chipPillTextStyle } from './pillStyles'
+import { IconWrench } from '../../icons'
 
 export interface ProjectChipProps {
   label: string
@@ -11,6 +12,8 @@ export interface ProjectChipProps {
   nonActionable?: boolean
   onPress?: () => void
   className?: string
+  /** The owner's tools: the chip wears the wrench in place of its dot. */
+  tools?: boolean
 }
 
 export default function ProjectChip({
@@ -19,18 +22,23 @@ export default function ProjectChip({
   nonActionable = false,
   onPress,
   className,
+  tools = false,
 }: ProjectChipProps) {
   const { theme } = useNativeTheme()
   const body = (
     <View style={chipPillStyle(theme)}>
-      <View
-        style={{
-          width: 6,
-          height: 6,
-          borderRadius: 3,
-          backgroundColor: nativePalette.orange[500],
-        }}
-      />
+      {tools ? (
+        <IconWrench size={12} />
+      ) : (
+        <View
+          style={{
+            width: 6,
+            height: 6,
+            borderRadius: 3,
+            backgroundColor: nativePalette.orange[500],
+          }}
+        />
+      )}
       <Text numberOfLines={1} style={[chipPillTextStyle(theme), { color: theme.text.primary }]}>
         {label}
       </Text>

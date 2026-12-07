@@ -1,11 +1,13 @@
 import type { DeploymentRecipe } from 'thefactory-tools/types'
 import { isDeploymentRunActive } from 'thefactory-tools/utils'
 import {
-  currentDeploymentRun,
   deploymentGroupPastRows,
   deploymentPastRows,
   deploymentRecipeView,
+  deploymentRestartView,
   deploymentRunView,
+  deploymentSignInRegion,
+  deploymentStartSignInView,
   isStartingDeploymentRun,
   sortDeploymentRuns,
 } from './deployment'
@@ -19,28 +21,44 @@ import type {
   DeploymentGroupPickView,
   DeploymentGroupStackView,
   DeploymentProjectPageView,
+  DeploymentRestartPicks,
   DeploymentStartPicks,
 } from './deploymentPageTypes'
 import type {
   DeploymentGroupRunRecord,
   DeploymentNotStarted,
   DeploymentRunRecord,
+  DeploymentSignInAsk,
 } from './deploymentTypes'
 
-/** A project's page: its recipe and start form, the run going on, and the ones before. Pure. */
+/** A project's page: its recipe and start form, the newest run as it is or ended, and the ones before. Pure. */
 export function deploymentProjectPageView(input: {
   recipe: DeploymentRecipe | null | undefined
   runs: readonly DeploymentRunRecord[]
-  watched: readonly string[]
   skips: readonly string[]
+  restartSkips?: readonly string[]
+  signInAsk?: DeploymentSignInAsk
+  titles?: Readonly<Record<string, string>>
   now: number
 }): DeploymentProjectPageView {
-  const current = currentDeploymentRun(input.runs, input.watched)
+  const current = sortDeploymentRuns(input.runs)[0]
   const active = input.runs.some((r) => isDeploymentRunActive(r.status))
+  const restart = current
+    ? deploymentRestartView(current, input.recipe, input.restartSkips, {
+        busy: active,
+        now: input.now,
+      })
+    : undefined
+  const ask = input.signInAsk?.start.kind === 'project' ? input.signInAsk : undefined
   return {
     hasRecipe: (input.recipe?.steps.length ?? 0) > 0,
     recipe: deploymentRecipeView(input.recipe, input.skips, { active, now: input.now }),
-    ...(current ? { current: deploymentRunView(current, input.now) } : {}),
+    ...(current ? { current: deploymentRunView(current, input.now, input.titles) } : {}),
+    ...(restart ? { restart } : {}),
+    ...(ask
+      ? { signInAsk: deploymentStartSignInView(ask.need, deploymentSignInRegion([input.recipe])) }
+      : {}),
+    recipeFolded: !!current && (isDeploymentRunActive(current.status) || !!restart),
     past: deploymentPastRows(
       input.runs.filter((r) => r.id !== current?.id),
       input.now,
@@ -76,9 +94,37 @@ function pickOf(
 }
 
 /**
- * A group's page: what waits on the person, each project of the group
- * deployment going on with its own steps, the projects it could not start and
- * why, the start form, and the group deployments before. Pure.
+ * The group deployments a group page shows as going on: each with a member
+ * still going, failed or seen going on here, or a start again on its way in
+ * it — newest first. Pure.
+ */
+export function liveDeploymentGroupRuns(
+  groupRuns: readonly DeploymentGroupRunRecord[],
+  runs: readonly DeploymentRunRecord[],
+  watched: readonly string[],
+): DeploymentGroupRunRecord[] {
+  const byId = new Map(runs.map((r) => [r.id, r]))
+  return [...groupRuns]
+    .sort((a, b) => b.createdAt - a.createdAt)
+    .filter(
+      (group) =>
+        runs.some((r) => isStartingDeploymentRun(r) && r.groupRunId === group.id) ||
+        group.runIds.some((id) => {
+          const run = byId.get(id)
+          return (
+            !!run &&
+            (isDeploymentRunActive(run.status) || run.status === 'failed' || watched.includes(id))
+          )
+        }),
+    )
+}
+
+/**
+ * A group's page: what waits on the person, every project of each group
+ * deployment going on — each with its own steps and its real status, one
+ * that stopped or failed offering Start again, the runs it took the place of
+ * a press away — the projects it could not start and why, the start of the
+ * projects outside them, and the group deployments before. Pure.
  */
 export function deploymentGroupPageView(input: {
   projects: ReadonlyArray<{ id: string; title: string }>
@@ -88,40 +134,66 @@ export function deploymentGroupPageView(input: {
   notStarted: readonly DeploymentNotStarted[]
   watched: readonly string[]
   picks: DeploymentStartPicks
+  restartPicks?: DeploymentRestartPicks
+  signInAsk?: DeploymentSignInAsk
   now: number
 }): DeploymentGroupPageView {
   const titles = Object.fromEntries(input.projects.map((p) => [p.id, p.title]))
   const byId = Object.fromEntries(input.runs.map((r) => [r.id, r]))
-  const newestGroup = [...input.groupRuns].sort((a, b) => b.createdAt - a.createdAt)[0]
-  const groupMembers = newestGroup
-    ? newestGroup.runIds.flatMap((id) => (byId[id] ? [byId[id]] : []))
-    : []
   const starting = input.runs.filter((r) => isStartingDeploymentRun(r))
-  const live = [
-    ...starting,
-    ...groupMembers.filter(
-      (r) =>
-        isDeploymentRunActive(r.status) || r.status === 'failed' || input.watched.includes(r.id),
-    ),
-  ]
-  const liveGroup = live.length > 0 ? newestGroup : undefined
-  const stacks: DeploymentGroupStackView[] = live.map((run) => ({
-    projectId: run.projectId,
-    title: titles[run.projectId] ?? run.projectId,
-    run: deploymentRunView(run, input.now),
-  }))
-  const notStarted = (
-    input.notStarted.length > 0 ? input.notStarted : (liveGroup?.notStarted ?? [])
-  ).map((n) => ({ ...n, title: titles[n.projectId] ?? n.projectId }))
   const busy = new Set(
     input.runs.filter((r) => isDeploymentRunActive(r.status)).map((r) => r.projectId),
   )
-  const picks = input.projects.map((p) =>
-    pickOf(p, input.recipes[p.id], input.picks, busy.has(p.id), input.now),
+  const liveGroups = liveDeploymentGroupRuns(input.groupRuns, input.runs, input.watched)
+  const stackOf = (
+    run: DeploymentRunRecord,
+    group: DeploymentGroupRunRecord | undefined,
+  ): DeploymentGroupStackView => {
+    const restart = deploymentRestartView(
+      run,
+      input.recipes[run.projectId],
+      input.restartPicks?.[run.projectId],
+      { busy: busy.has(run.projectId), now: input.now },
+    )
+    const earlier = (group?.earlierRunIds ?? [])
+      .flatMap((id) => (byId[id]?.projectId === run.projectId ? [byId[id]] : []))
+      .reverse()
+    return {
+      projectId: run.projectId,
+      title: titles[run.projectId] ?? run.projectId,
+      run: deploymentRunView(run, input.now, titles),
+      ...(group ? { groupRunId: group.id } : {}),
+      ...(restart ? { restart } : {}),
+      earlier: earlier.map((r) => deploymentRunView(r, input.now, titles)),
+    }
+  }
+  const stacks: DeploymentGroupStackView[] = [
+    ...starting.filter((r) => !r.groupRunId).map((r) => stackOf(r, undefined)),
+    ...liveGroups.flatMap((group) =>
+      group.runIds.flatMap((id) => {
+        const member = byId[id]
+        if (!member) return []
+        const again = starting.find(
+          (r) => r.groupRunId === group.id && r.projectId === member.projectId,
+        )
+        return [stackOf(again ?? member, group)]
+      }),
+    ),
+  ]
+  const inLive = new Set(stacks.map((s) => s.projectId))
+  const notStarted = (
+    input.notStarted.length > 0 ? input.notStarted : liveGroups.flatMap((g) => g.notStarted ?? [])
   )
+    .filter((n) => !inLive.has(n.projectId))
+    .map((n) => ({ ...n, title: titles[n.projectId] ?? n.projectId }))
+  const picks = input.projects
+    .filter((p) => !inLive.has(p.id))
+    .map((p) => pickOf(p, input.recipes[p.id], input.picks, busy.has(p.id), input.now))
   const pickedCount = picks.filter((p) => p.picked).length
-  const liveIds = new Set(live.map((r) => r.id))
-  const pastGroups = input.groupRuns.filter((g) => g.id !== liveGroup?.id)
+  const shownIds = new Set(stacks.flatMap((s) => [s.run.id, ...s.earlier.map((r) => r.id)]))
+  const liveIds = new Set(liveGroups.map((g) => g.id))
+  const pastGroups = input.groupRuns.filter((g) => !liveIds.has(g.id))
+  const ask = input.signInAsk
   return {
     needsYou: stacks
       .filter((s) => s.run.needsYou)
@@ -131,10 +203,18 @@ export function deploymentGroupPageView(input: {
     picks,
     startLabel: DEPLOYMENT_GROUP_START(pickedCount),
     canStart: pickedCount > 0,
-    showStart: busy.size === 0,
+    showStart: picks.some((p) => p.blocked !== DEPLOYMENT_PROJECT_NO_RECIPE),
+    ...(ask
+      ? {
+          signInAsk: deploymentStartSignInView(
+            ask.need,
+            deploymentSignInRegion(Object.values(input.recipes)),
+          ),
+        }
+      : {}),
     past: deploymentGroupPastRows(
       pastGroups,
-      Object.fromEntries(input.runs.filter((r) => !liveIds.has(r.id)).map((r) => [r.id, r])),
+      Object.fromEntries(input.runs.filter((r) => !shownIds.has(r.id)).map((r) => [r.id, r])),
       titles,
       input.now,
     ),
@@ -153,7 +233,9 @@ export function deploymentGroupRunStacks(input: {
     (run) => ({
       projectId: run.projectId,
       title: titles[run.projectId] ?? run.projectId,
-      run: deploymentRunView(run, input.now),
+      run: deploymentRunView(run, input.now, titles),
+      groupRunId: input.groupRun.id,
+      earlier: [],
     }),
   )
 }

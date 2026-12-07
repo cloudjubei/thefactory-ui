@@ -4,6 +4,8 @@ import { Textarea } from '../../primitives/Textarea'
 import RichText from '../files/RichText'
 import ToolAskCard, { ToolAskScopeChoice } from './ToolAskCard'
 import { useStories } from '../../../headless/contexts/StoriesContext'
+import { useProjectsOptional } from '../../../headless/contexts/ProjectsContext'
+import { projectRefView } from '../../../headless/utils/ownerTools'
 import { grantDecideErrorMessage } from '../../../headless/utils/pendingToolGrants'
 import {
   acceptRequestDecisionMetadata,
@@ -29,6 +31,8 @@ import MessageAskBody from './MessageAskBody'
 import ChatMessagingSetting from '../settings/ChatMessagingSetting'
 import { TicketStatusMoveConnected } from './TicketStatusMoveCard'
 import { TicketStoryProposalConnected } from './TicketStoryProposalCard'
+import DecisionNoteAskBody from './DecisionNoteAskBody'
+import { decisionNoteSupersedesMetadata } from '../../../headless/utils/decisionNotes'
 import WorkLaunchChooser from '../WorkLaunchChooser'
 import { useFeatureRequestRecord } from '../../../headless/hooks/useCrossProjectRequests'
 import { featureRequestSummary } from '../../../headless/utils/featureRequestView'
@@ -183,6 +187,11 @@ function AcceptRequestBox({
 }) {
   const request = useFeatureRequestRecord(requestId)
   const summary = request ? featureRequestSummary(request) : ''
+  const allProjects = useProjectsOptional()?.allProjects
+  const fromName = (projectId: string) => {
+    const ref = projectRefView(projectId, allProjects)
+    return ref.tools ? ref.label : projectId
+  }
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-col gap-1 rounded-lg border border-(--border-subtle) px-3 py-2.5">
@@ -191,7 +200,7 @@ function AcceptRequestBox({
         </span>
         {request?.requestedBy.fromProjectId ? (
           <span className="text-[12px] text-(--text-secondary)">
-            From {request.requestedBy.fromProjectId}
+            From {fromName(request.requestedBy.fromProjectId)}
           </span>
         ) : null}
         {summary ? <span className="text-[12.5px] text-(--text-secondary)">{summary}</span> : null}
@@ -236,6 +245,16 @@ export default function ToolAskApprovalPanel({
   const [acceptMode, setAcceptMode] = useState<WorkLaunchMode>(
     view.body.kind === 'accept-request' ? (view.body.mode ?? 'process') : 'process',
   )
+  const [kept, setKept] = useState<ReadonlySet<string>>(
+    () => new Set(view.body.kind === 'decision-note' ? view.body.supersedes : []),
+  )
+  const toggleKept = (target: string) =>
+    setKept((prev) => {
+      const next = new Set(prev)
+      if (next.has(target)) next.delete(target)
+      else next.add(target)
+      return next
+    })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -251,7 +270,9 @@ export default function ToolAskApprovalPanel({
             ? featureQuestionAnswerMetadata(view.body, answer)
             : view.body.kind === 'accept-request'
               ? acceptRequestDecisionMetadata(acceptMode)
-              : undefined
+              : view.body.kind === 'decision-note'
+                ? decisionNoteSupersedesMetadata(view.body.supersedes, kept)
+                : undefined
     grant
       .decide(decision, metadata)
       .then(() => onDecided?.(toolAskDecidedLine(view, decision)))
@@ -346,6 +367,8 @@ export default function ToolAskApprovalPanel({
             actionId={grant.id}
           />
         </div>
+      ) : body.kind === 'decision-note' ? (
+        <DecisionNoteAskBody body={body} kept={kept} onToggle={toggleKept} disabled={busy} />
       ) : body.kind === 'ticket-story' ? (
         <div className="rounded-lg border border-(--border-subtle) px-3 py-2.5">
           <TicketStoryProposalConnected args={body.proposal} resultType="require_confirmation" />

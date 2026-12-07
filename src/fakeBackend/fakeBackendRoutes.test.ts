@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { FAKE_GROUPS } from './fixtures/projects'
+import { FAKE_GROUP_ID, FAKE_GROUPS } from './fixtures/projects'
 import { describe, expect, it, vi } from 'vitest'
 import { FakeBackendSocket } from './FakeBackendSocket'
 import { FAKE_BACKEND_HAND_WRITTEN_ROUTES } from './fakeBackendConstants'
@@ -18,7 +18,7 @@ import {
   FAKE_GROUP_LEGS_RUN_ID,
   FAKE_GROUP_PROCESS_RUN_ID,
 } from './fixtures/groupProcessLaunch'
-import { STORY } from './fixtures/stories'
+import { EMPTY_STORY, QUEUE_STORIES, STORY } from './fixtures/stories'
 import { FAKE_VARIANT_RUN_ID } from './fixtures/variantRun'
 
 const TOKEN = 'fake-token'
@@ -133,11 +133,30 @@ describe('fakeBackendRoutes', () => {
         { routes: FAKE_BACKEND_ROUTES, token: TOKEN },
       )
     const started = answer('POST', '/api/v1/projects/thefactory-overseer-web/deployments', {})
-    expect(started.body).toMatchObject({ status: 'succeeded' })
+    expect(started.body).toMatchObject({ status: 'failed' })
+    const retried = answer(
+      'POST',
+      `/api/v1/deployments/${(started.body as { id: string }).id}/retry`,
+      { stepId: 'deploy' },
+    )
+    expect(retried.body).toMatchObject({ status: 'succeeded' })
+    const amplify = answer('POST', '/api/v1/projects/overseer-local/deployments', {})
+    expect(amplify).toMatchObject({ status: 409, body: { signIn: { provider: 'aws' } } })
+    expect(
+      answer('POST', '/api/v1/projects/overseer-local/deployments/sign-in-check', {}).body,
+    ).toMatchObject({ signIn: { provider: 'aws' } })
+    expect(
+      answer('POST', '/api/v1/groups/x/deployments/sign-in-check', {
+        projects: [{ projectId: 'thefactory-tools' }],
+      }).body,
+    ).toEqual({ signIn: null })
+    expect(answer('POST', '/api/v1/groups/x/deployments/sign-in-check', {}).body).toEqual({
+      signIn: null,
+    })
     const id = (started.body as { id: string }).id
     expect(answer('GET', `/api/v1/deployments/${id}`).status).toBe(200)
     expect(answer('GET', `/api/v1/deployments/${id}/steps/deploy/log`).body).toMatchObject({
-      attempt: 1,
+      attempt: 2,
     })
     expect(answer('GET', '/api/v1/deployments/missing').status).toBe(404)
     expect(answer('POST', `/api/v1/deployments/${id}/stop`, {})).toEqual({
@@ -920,5 +939,142 @@ describe('fakeBackendRoutes', () => {
 
   it('lists no open sign-in session: it runs no browser to show one in', () => {
     expect(get('/api/v1/sign-in-sessions')).toEqual({ status: 200, body: { sessions: [] } })
+  })
+})
+
+describe('fakeBackendRoutes: work queues and supervisors', () => {
+  const table = () => {
+    const routes = fakeBackendRoutes()
+    return (method: string, pathname: string, body?: unknown, search = '') =>
+      answerFakeRequest(
+        {
+          method,
+          pathname,
+          query: new URLSearchParams(search),
+          authorization: `Bearer ${TOKEN}`,
+          body,
+        },
+        { routes, token: TOKEN },
+      )
+  }
+  const project = `/api/v1/projects/${FAKE_PROJECT_ID}`
+  const group = `/api/v1/groups/${FAKE_GROUP_ID}`
+  const next = { kind: 'story', projectId: FAKE_PROJECT_ID, storyId: EMPTY_STORY.id }
+  const toAdd = { kind: 'story', projectId: FAKE_PROJECT_ID, storyId: QUEUE_STORIES.emptyStates.id }
+
+  it('reads each scope’s queue with its states, titles, places and the work it may add', () => {
+    const answer = table()
+    for (const path of [`${project}/queue`, `${group}/queue`, '/api/v1/queue']) {
+      const { status, body } = answer('GET', path)
+      expect(status).toBe(200)
+      expect(body).toMatchObject({
+        scope: expect.any(Object),
+        entries: expect.any(Array),
+        states: expect.any(Object),
+        titles: expect.any(Object),
+        wheres: expect.any(Object),
+        candidates: expect.any(Array),
+      })
+    }
+    expect((answer('GET', `${project}/queue`).body as { entries: unknown[] }).entries[0]).toEqual(
+      next,
+    )
+  })
+
+  it('adds, moves and removes on every scope, kept across reads of one table only', () => {
+    for (const path of [`${project}/queue`, `${group}/queue`, '/api/v1/queue']) {
+      const answer = table()
+      expect(
+        (answer('POST', path, { entry: toAdd, index: 0 }).body as { entries: unknown[] })
+          .entries[0],
+      ).toEqual(toAdd)
+      expect(answer('PATCH', path, { entry: toAdd, index: 1 }).status).toBe(200)
+      expect((answer('GET', path).body as { entries: unknown[] }).entries[1]).toEqual(toAdd)
+      expect(answer('DELETE', path, { entry: toAdd }).body).not.toMatchObject({
+        entries: expect.arrayContaining([toAdd]),
+      })
+      expect(answer('POST', path, { entry: toAdd }).status).toBe(200)
+      expect(table()('GET', path).body).not.toMatchObject({
+        entries: expect.arrayContaining([toAdd]),
+      })
+    }
+  })
+
+  it('refuses a queue change as the backend does', () => {
+    const answer = table()
+    expect(answer('POST', `${project}/queue`, { entry: next })).toEqual({
+      status: 409,
+      body: { error: `story:${FAKE_PROJECT_ID}/${EMPTY_STORY.id} is already in the queue.` },
+    })
+    expect(
+      answer('POST', `${project}/queue`, {
+        entry: { kind: 'story', projectId: 'thefactory-ui', storyId: 'x' },
+      }),
+    ).toEqual({
+      status: 400,
+      body: {
+        error: `The queue of ${FAKE_PROJECT_ID} takes only its own stories, not one of thefactory-ui.`,
+      },
+    })
+    expect(answer('GET', '/api/v1/projects/nope/queue')).toEqual({
+      status: 404,
+      body: { error: 'Project nope not found.' },
+    })
+    expect(answer('POST', `${project}/queue`, {}).status).toBe(400)
+    expect(answer('PATCH', `${project}/queue`, { entry: next }).status).toBe(400)
+  })
+
+  it('reads the run slots', () => {
+    expect(table()('GET', '/api/v1/process-runs/slots')).toEqual({
+      status: 200,
+      body: { cap: 10, live: 7, waiting: [] },
+    })
+  })
+
+  it('reads and switches each scope’s supervisor, and the Overseer’s fallback model', () => {
+    const answer = table()
+    for (const path of [`${project}/supervisor`, `${group}/supervisor`, '/api/v1/supervisor']) {
+      expect(answer('GET', path).body).toMatchObject({ enabled: true, agent: true })
+      expect(answer('PUT', path, { enabled: false }).body).toMatchObject({ enabled: false })
+      expect(answer('GET', path).body).toMatchObject({ enabled: false })
+    }
+    expect(answer('GET', `${project}/supervisor`).body).not.toHaveProperty('fallbackModel')
+    expect(answer('GET', '/api/v1/supervisor').body).toHaveProperty('fallbackModel')
+    expect(answer('PUT', '/api/v1/supervisor', { fallbackModel: null }).body).not.toHaveProperty(
+      'fallbackModel',
+    )
+    expect(answer('GET', '/api/v1/groups/nope/supervisor')).toEqual({
+      status: 404,
+      body: { error: 'Group nope not found.' },
+    })
+  })
+
+  it('lists each scope’s stops, and refuses a project’s or group’s without an id', () => {
+    const answer = table()
+    const stops = (search: string) =>
+      (answer('GET', '/api/v1/stops', undefined, search).body as { stops: unknown[] }).stops
+    expect(stops('scope=overseer')).toHaveLength(2)
+    expect(stops(`scope=group&id=${FAKE_GROUP_ID}`)).toHaveLength(2)
+    expect(stops(`scope=project&id=${FAKE_PROJECT_ID}`)).toEqual([])
+    expect(answer('GET', '/api/v1/stops', undefined, 'scope=project')).toEqual({
+      status: 400,
+      body: { error: '`id` names the project or group whose stops to show.' },
+    })
+    expect(answer('GET', '/api/v1/stops', undefined, 'scope=elsewhere').status).toBe(400)
+    expect(answer('GET', '/api/v1/stops', undefined, 'scope=project&id=nope').status).toBe(404)
+  })
+
+  it('takes a stop away once its run is resumed', () => {
+    const answer = table()
+    const resumed = answer('POST', '/api/v1/process-runs/run-web-parked/resume', {
+      choice: 'retry',
+      decidedVia: 'web',
+    })
+    expect(resumed.body).toMatchObject({ id: 'run-web-parked' })
+    expect(
+      (answer('GET', '/api/v1/stops', undefined, 'scope=overseer').body as { stops: unknown[] })
+        .stops,
+    ).toHaveLength(1)
+    expect(answer('POST', '/api/v1/process-runs/nope/resume', {}).status).toBe(404)
   })
 })

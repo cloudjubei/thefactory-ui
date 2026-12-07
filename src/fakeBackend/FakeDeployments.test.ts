@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FakeDeployments, fakeRecipeProblems } from './FakeDeployments'
+import { FAKE_ENVIRONMENT_REASON, FakeDeployments, fakeRecipeProblems } from './FakeDeployments'
 import {
   FAKE_AWS_SIGN_IN_ERROR,
   FAKE_DEPLOY_SHA,
@@ -9,26 +9,35 @@ import { FAKE_GROUP_ID } from './fixtures/projects'
 
 class Refused extends Error {
   readonly status: number
+  readonly extra: Record<string, unknown>
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, extra: Record<string, unknown> = {}) {
     super(message)
     this.status = status
+    this.extra = extra
   }
 }
 
-const refuse = (status: 400 | 409, message: string): never => {
-  throw new Refused(status, message)
+const refuse = (
+  status: 400 | 404 | 409,
+  message: string,
+  extra?: Record<string, unknown>,
+): never => {
+  throw new Refused(status, message, extra)
 }
 
 const refusal = (work: () => unknown) => {
   try {
     work()
   } catch (err) {
-    if (err instanceof Refused) return { status: err.status, error: err.message }
+    if (err instanceof Refused) return { status: err.status, error: err.message, ...err.extra }
     throw err
   }
   throw new Error('Not refused.')
 }
+
+const SIGNED_IN = '2099-12-01T21:41:00.000Z'
+const signedIn = () => new FakeDeployments({ awsSignInEndsAt: () => SIGNED_IN })
 
 describe('fakeRecipeProblems', () => {
   it('words what cannot run as the backend does', () => {
@@ -111,7 +120,7 @@ describe('FakeDeployments', () => {
   })
 
   it('shows the Amplify job running, then the deploy passed with the release’s Slack message', () => {
-    const fake = new FakeDeployments()
+    const fake = signedIn()
     const run = fake.start('overseer-local', {}, refuse)
     for (const stepId of ['push-dev', 'merge-staging', 'merge-main']) {
       expect(run.pendingConfirmation?.stepId).toBe(stepId)
@@ -219,7 +228,7 @@ describe('FakeDeployments', () => {
       refuse,
     )
     expect(started.runs.map((r) => [r.projectId, r.status, r.groupRunId])).toEqual([
-      ['thefactory-overseer-web', 'succeeded', started.groupRun.id],
+      ['thefactory-overseer-web', 'failed', started.groupRun.id],
     ])
     expect(started.notStarted).toEqual([
       { projectId: 'thefactory-ui', reason: 'It has no deployment recipe yet.' },
@@ -241,5 +250,171 @@ describe('FakeDeployments', () => {
       refuse,
     )
     expect(all.notStarted).toBeUndefined()
+  })
+
+  it('fails a step outside the code as needing the person', () => {
+    const run = new FakeDeployments().start('thefactory-overseer-web', {}, refuse)
+    expect(run.status).toBe('failed')
+    expect(run.steps.deploy!.attempts[0]).toMatchObject({
+      error: `Needs you: ${FAKE_ENVIRONMENT_REASON}`,
+      environment: FAKE_ENVIRONMENT_REASON,
+    })
+  })
+
+  it('asks for the AWS sign-in before a start that checks a deploy, one for a group', () => {
+    let ends: string | undefined
+    const fake = new FakeDeployments({ awsSignInEndsAt: () => ends })
+    const { signIn } = fake.signInNeed([{ projectId: 'overseer-local' }])
+    expect(signIn).toMatchObject({
+      provider: 'aws',
+      reason: expect.stringContaining('Sign in to AWS'),
+    })
+    expect(fake.signInNeed([{ projectId: 'thefactory-tools' }, { projectId: 'nope' }])).toEqual({
+      signIn: null,
+    })
+    expect(refusal(() => fake.start('overseer-local', {}, refuse))).toEqual({
+      status: 409,
+      error: signIn!.reason,
+      signIn,
+    })
+    expect(
+      refusal(() =>
+        fake.startGroup(
+          FAKE_GROUP_ID,
+          { projects: [{ projectId: 'overseer-local' }, { projectId: 'thefactory-tools' }] },
+          refuse,
+        ),
+      ),
+    ).toMatchObject({ status: 409, signIn })
+    ends = SIGNED_IN
+    expect(fake.signInNeed([{ projectId: 'overseer-local' }])).toEqual({ signIn: null })
+    expect(fake.start('overseer-local', {}, refuse).status).toBe('awaiting-confirmation')
+  })
+
+  it('holds a deploy check without a sign-in, asking for it, and goes on once signed in', () => {
+    let ends: string | undefined = SIGNED_IN
+    const fake = new FakeDeployments({ awsSignInEndsAt: () => ends })
+    const run = fake.start('overseer-local', {}, refuse)
+    ends = undefined
+    for (const stepId of ['push-dev', 'merge-staging', 'merge-main'])
+      fake.confirm(run.id, { stepId, sha: FAKE_DEPLOY_SHA }, refuse)
+    expect(run).toMatchObject({ status: 'running', signIn: { provider: 'aws', kind: 'waiting' } })
+    expect(run.steps['deploy-main']).toMatchObject({
+      status: 'waiting',
+      attempts: [{ needsSignIn: 'aws' }],
+    })
+    expect(fake.run(run.id)!.status).toBe('running')
+    ends = SIGNED_IN
+    const after = fake.run(run.id)!
+    expect(after.signIn).toBeUndefined()
+    expect(after.steps['deploy-main']!.attempts[0]).toMatchObject({
+      deploy: { status: 'RUNNING' },
+      signInHeldMs: expect.any(Number),
+    })
+    expect(after.steps['deploy-main']!.attempts[0]).not.toHaveProperty('needsSignIn')
+    expect(fake.run(run.id)!.status).toBe('succeeded')
+    const other = new FakeDeployments()
+    const stopped = other.start('thefactory-tools', {}, refuse)
+    stopped.signIn = { provider: 'aws', kind: 'ending-soon', reason: 'r', askedAt: 1 }
+    expect(other.stop(stopped.id, refuse).signIn).toBeUndefined()
+  })
+
+  it('starts a stopped or not-started project again in its group deployment, in its place', () => {
+    const fake = signedIn()
+    const started = fake.startGroup(
+      FAKE_GROUP_ID,
+      { projects: [{ projectId: 'thefactory-tools' }, { projectId: 'thefactory-ui' }] },
+      refuse,
+    )
+    const groupRunId = started.groupRun.id
+    const [tools] = started.runs
+    expect(refusal(() => fake.start('thefactory-backend', { groupRunId }, refuse))).toMatchObject({
+      status: 400,
+    })
+    expect(
+      refusal(() => fake.start('thefactory-tools', { groupRunId: 'nope' }, refuse)),
+    ).toMatchObject({ status: 404 })
+    fake.retry(tools!.id, { stepId: 'slack-tests' }, refuse)
+    expect(refusal(() => fake.start('thefactory-tools', { groupRunId }, refuse))).toMatchObject({
+      status: 409,
+      error: expect.stringContaining('still deploying in that group deployment'),
+    })
+    fake.stop(tools!.id, refuse)
+    const again = fake.start('thefactory-tools', { groupRunId }, refuse)
+    expect(again.groupRunId).toBe(groupRunId)
+    expect(fake.groupRun(groupRunId)!.groupRun).toMatchObject({
+      runIds: [again.id],
+      earlierRunIds: [tools!.id],
+    })
+    fake.saveRecipe(
+      'thefactory-ui',
+      [{ id: 'c', kind: 'command', command: 'x', folder: '/srv' }],
+      refuse,
+    )
+    const ui = fake.start('thefactory-ui', { groupRunId }, refuse)
+    expect(fake.groupRun(groupRunId)!.groupRun).toMatchObject({ runIds: [again.id, ui.id] })
+    expect(fake.groupRun(groupRunId)!.groupRun).not.toHaveProperty('notStarted')
+  })
+
+  it('takes the projects a command needs running, and refuses them anywhere else or malformed', () => {
+    const base = [{ id: 'c', kind: 'checkout' as const, branch: 'dev' }]
+    expect(
+      fakeRecipeProblems([
+        ...base,
+        {
+          id: 't',
+          kind: 'command',
+          command: 'x',
+          needsRunning: [{ projectId: 'be', url: 'http://127.0.0.1:3000' }],
+        },
+      ]),
+    ).toEqual([])
+    expect(
+      fakeRecipeProblems([
+        ...base,
+        { id: 't', kind: 'command', command: 'x', needsRunning: [] },
+        {
+          id: 'u',
+          kind: 'command',
+          command: 'x',
+          needsRunning: [
+            { projectId: '', url: 'http://x' },
+            { projectId: 'be', url: 'ftp://x' },
+          ],
+        },
+        {
+          id: 'p',
+          kind: 'push',
+          branch: 'dev',
+          needsRunning: [{ projectId: 'be', url: 'http://x' }],
+        },
+      ]),
+    ).toEqual([
+      'Step "t": "needsRunning" must list at least one project and its url.',
+      'Step "u": each of "needsRunning" names a project (projectId) and its url, nothing else.',
+      'Step "u": "ftp://x" is not an http or https url.',
+      'Step "p": a push step does not take "needsRunning".',
+    ])
+  })
+
+  it('carries on past a failed CI wait when asked twice, never past another required step', () => {
+    const fake = new FakeDeployments()
+    const run = fake.start('thefactory-backend', {}, refuse)
+    fake.retry(run.id, { stepId: 'release' }, refuse)
+    fake.confirm(run.id, { stepId: 'push-dev', sha: FAKE_DEPLOY_SHA }, refuse)
+    const at = run.recipe.steps.findIndex((s) => s.id === 'ci-dev')
+    run.cursor = at
+    run.status = 'failed'
+    run.steps['ci-dev'] = {
+      status: 'failed',
+      attempts: [{ startedAt: 1, logBytes: 0, error: 'CI failed on dev: Playwright.' }],
+    }
+    fake.skip(run.id, { stepId: 'ci-dev' }, refuse)
+    expect(run.pendingSkip).toMatchObject({
+      stepId: 'ci-dev',
+      error: 'CI failed on dev: Playwright.',
+    })
+    fake.skip(run.id, { stepId: 'ci-dev' }, refuse)
+    expect(run.steps['ci-dev']!.status).toBe('skipped')
   })
 })

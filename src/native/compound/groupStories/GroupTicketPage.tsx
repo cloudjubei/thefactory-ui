@@ -24,6 +24,7 @@ import Alert from '../../primitives/Alert'
 import { Button } from '../../primitives/Button'
 import Spinner from '../../primitives/Spinner'
 import { MergeSection } from '../chat/ColleagueReviewCard'
+import ProjectName from '../chips/ProjectName'
 import TicketChip from '../chips/TicketChip'
 import ToneBadge from '../chips/ToneBadge'
 import { GroupStoryChip } from './GroupStoryBits'
@@ -585,7 +586,10 @@ function WorkPart({
               press(
                 () => onOpenPartStory(part.projectId, part.storyId),
                 <>
-                  <Text style={{ fontSize: 12, color: theme.text.muted }}>{part.projectId}</Text>
+                  <ProjectName
+                    projectId={part.projectId}
+                    style={{ fontSize: 12, color: theme.text.muted }}
+                  />
                   <Text
                     numberOfLines={1}
                     style={{ flex: 1, fontSize: 13, color: theme.text.primary }}

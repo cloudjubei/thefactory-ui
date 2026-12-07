@@ -54,7 +54,7 @@ export default function ProjectSearchView({
 }: ProjectSearchViewProps) {
   const { theme } = useNativeTheme()
   const search = useProjectSearch(scope)
-  const projects = useProjectsOptional()?.projects
+  const projects = useProjectsOptional()?.allProjects
   const groupId = scope?.kind === 'group' ? scope.groupId : undefined
   const titleOf = (projectId: string) =>
     projects?.find((p) => p.id === projectId)?.title ?? projectId

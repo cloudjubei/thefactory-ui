@@ -182,7 +182,7 @@ const StoriesContext = createContext<StoriesContextValue | null>(null)
 
 export function StoriesProvider({ children }: { children: ReactNode }) {
   const { ws } = useApi()
-  const { activeProjectId, projects } = useProjects()
+  const { activeProjectId, allProjects: projects } = useProjects()
 
   const [storiesRaw, setStoriesRaw] = useState<GetStoryResponse[]>([])
   const [order, setOrder] = useState<string[]>([])
@@ -728,6 +728,11 @@ export function StoriesProvider({ children }: { children: ReactNode }) {
   )
 
   return <StoriesContext.Provider value={value}>{children}</StoriesContext.Provider>
+}
+
+/** The stories, or `null` outside a `StoriesProvider`: for a surface that only enriches with them. */
+export function useStoriesOptional(): StoriesContextValue | null {
+  return useContext(StoriesContext)
 }
 
 export function useStories(): StoriesContextValue {

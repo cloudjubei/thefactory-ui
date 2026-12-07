@@ -10,6 +10,7 @@ import type { FakeBackendSocket } from './FakeBackendSocket'
 import type { FakeSocketMessage } from './fakeBackendSocketTypes'
 import {
   FAKE_BROWSER_AGENT_RUN_ID,
+  FAKE_BROWSER_AGENT_STEP_MS,
   FAKE_BROWSER_EVENT,
   FAKE_BROWSER_PAGE_URL,
   FAKE_BROWSER_REFUSED,
@@ -17,7 +18,7 @@ import {
   FAKE_BROWSER_TITLE,
   FAKE_BROWSER_VIEWPORT,
 } from './fakeRemoteBrowserConstants'
-import { fakeBrowserElementAt, fakeBrowserFrame } from './fakeRemoteBrowserPage'
+import { fakeAgentSteps, fakeBrowserElementAt, fakeBrowserFrame } from './fakeRemoteBrowserPage'
 import type {
   FakeRemoteBrowserBox,
   FakeRemoteBrowserSession,
@@ -49,11 +50,14 @@ function described({
 /**
  * The browsers beside the chats, faked: every page is one drawn pricing page, a pick hits what is
  * drawn there and a mark keeps the area. A story chat starts with its agent's browser already
- * shared. Frames go over the fake's socket to a client watching the browser, as the backend's do.
+ * shared. Frames go over the fake's socket to a client watching the browser, as the backend's do,
+ * and while the agent's page is watched its agent goes round its steps on it, saying each.
  */
 export class FakeRemoteBrowsers {
   private readonly _chats = new Map<string, FakeRemoteBrowserSession[]>()
   private readonly _watched = new Map<string, string>()
+  private readonly _chatKeys = new Map<string, string>()
+  private readonly _working = new Map<string, ReturnType<typeof setInterval>>()
   private readonly _socket: FakeBackendSocket | undefined
 
   constructor(socket?: FakeBackendSocket) {
@@ -90,6 +94,8 @@ export class FakeRemoteBrowsers {
         viewport: { ...FAKE_BROWSER_VIEWPORT },
       }
       sessions.push(mine)
+      const key = chatOf(context)?.key
+      if (key) this._chatKeys.set(mine.sessionId, key)
     }
     mine.url = /^https?:\/\//.test(body.url) ? body.url : FAKE_BROWSER_PAGE_URL
     if (body.viewport) mine.viewport = { ...body.viewport }
@@ -107,6 +113,7 @@ export class FakeRemoteBrowsers {
     if (!sessions || !session) return undefined
     sessions.splice(sessions.indexOf(session), 1)
     this._watched.delete(sessionId)
+    this._stopWorking(sessionId)
     this._socket?.emit(FAKE_BROWSER_EVENT.ended, { projectId, sessionId })
     return { closed: true }
   }
@@ -191,6 +198,7 @@ export class FakeRemoteBrowsers {
           ]
         : []
     this._chats.set(chat.key, sessions)
+    for (const session of sessions) this._chatKeys.set(session.sessionId, chat.key)
     return sessions
   }
 
@@ -206,6 +214,7 @@ export class FakeRemoteBrowsers {
     if (typeof projectId !== 'string' || typeof sessionId !== 'string') return
     if (type === FAKE_BROWSER_EVENT.unwatch) {
       this._watched.delete(sessionId)
+      this._stopWorking(sessionId)
       return
     }
     if (type !== FAKE_BROWSER_EVENT.watch) return
@@ -213,6 +222,33 @@ export class FakeRemoteBrowsers {
     if (!session) return
     this._watched.set(sessionId, projectId)
     this._sendFrame(projectId, session)
+    if (session.holder?.kind === 'agent') this._startWorking(projectId, session)
+  }
+
+  private _startWorking(projectId: string, session: FakeRemoteBrowserSession): void {
+    this._stopWorking(session.sessionId)
+    const steps = fakeAgentSteps(session.viewport)
+    const say = (index: number, phase: 'start' | 'end') =>
+      this._socket?.emit(FAKE_BROWSER_EVENT.agentActivity, {
+        projectId,
+        chatKey: this._chatKeys.get(session.sessionId) ?? '',
+        activity: { ...steps[index], sessionId: session.sessionId, phase },
+      })
+    let at = 0
+    say(at, 'start')
+    const timer = setInterval(() => {
+      say(at, 'end')
+      at = (at + 1) % steps.length
+      say(at, 'start')
+    }, FAKE_BROWSER_AGENT_STEP_MS)
+    ;(timer as unknown as { unref?: () => void }).unref?.()
+    this._working.set(session.sessionId, timer)
+  }
+
+  private _stopWorking(sessionId: string): void {
+    const timer = this._working.get(sessionId)
+    if (timer) clearInterval(timer)
+    this._working.delete(sessionId)
   }
 
   private _sendIfWatched(projectId: string, session: FakeRemoteBrowserSession): void {

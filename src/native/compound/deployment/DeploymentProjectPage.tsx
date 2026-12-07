@@ -21,7 +21,9 @@ import { Button } from '../../primitives/Button'
 import { Switch } from '../../primitives/Switch'
 import DeploymentPastList from './DeploymentPastList'
 import DeploymentRecipeEditor from './DeploymentRecipeEditor'
+import DeploymentRestart from './DeploymentRestart'
 import DeploymentRunPanel from './DeploymentRunPanel'
+import DeploymentSignInAsk from './DeploymentSignInAsk'
 import DeploymentStepList from './DeploymentStepList'
 import DeploymentStopDialog from './DeploymentStopDialog'
 
@@ -59,6 +61,9 @@ export default function DeploymentProjectPage({
     <DeploymentRecipeEditor draft={draft} />
   ) : page.hasRecipe ? (
     <View style={{ gap: 12 }}>
+      {page.signInAsk && !page.recipeFolded ? (
+        <DeploymentSignInAsk {...page.signInAsk} onDismiss={deployment.dismissSignInAsk} />
+      ) : null}
       <DeploymentStepList
         rows={page.recipe.steps}
         renderControl={(row) =>
@@ -129,9 +134,23 @@ export default function DeploymentProjectPage({
             <View style={{ gap: 8 }}>
               {heading(DEPLOYMENT_CURRENT_HEADING)}
               <DeploymentRunPanel run={page.current} actions={deployment} />
+              {page.restart ? (
+                <DeploymentRestart
+                  restart={page.restart}
+                  modelChip={deployment.modelChip}
+                  {...(renderModelChip ? { renderModelChip } : {})}
+                  onToggleSkip={(stepId) =>
+                    deployment.toggleRestartSkip(page.restart!.projectId, stepId)
+                  }
+                  onStart={() => void deployment.restart(page.restart!.runId)}
+                />
+              ) : null}
+              {page.signInAsk && page.recipeFolded ? (
+                <DeploymentSignInAsk {...page.signInAsk} onDismiss={deployment.dismissSignInAsk} />
+              ) : null}
             </View>
           ) : null}
-          {page.current ? (
+          {page.recipeFolded ? (
             <View
               style={{
                 gap: 12,

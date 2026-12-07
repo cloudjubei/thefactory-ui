@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { ResourceLink } from 'thefactory-tools/types'
 import {
   rankMentionMatches,
@@ -31,6 +31,14 @@ import { Alert, Button, ConfirmDialog, Modal } from '../..'
 import { CHIP_PILL_NEUTRAL } from '../chips/pillStyles'
 import { IconDelete, IconEdit, IconEye, IconEyeOff, IconPlus } from '../../icons'
 import ProjectNotesForm from './ProjectNotesForm'
+import FoldLine from '../FoldLine'
+import {
+  decisionHolding,
+  noteListRows,
+  supersedesAsText,
+} from '../../../headless/utils/decisionNotes'
+import { DECISION_NOTE_COPY } from '../../../headless/utils/decisionNotesConstants'
+import type { DecisionReplaced, ListedNote } from '../../../headless/utils/decisionNotesTypes'
 
 export type NotesSettingsProps = {
   /** Whose notes are managed — a project's or a group's. An undefined id renders an idle empty state. */
@@ -49,6 +57,38 @@ type ModalRoute =
 function formatUpdated(iso: string): string {
   const date = new Date(iso)
   return Number.isNaN(date.getTime()) ? iso : date.toLocaleString()
+}
+
+/** One note or file a decision replaces, as its fold lists it: struck through, with what it said. */
+function ReplacedItem({
+  replaced,
+  text,
+  selected,
+  rowRef,
+}: {
+  replaced: DecisionReplaced
+  text?: ReactNode
+  selected: boolean
+  rowRef?: (el: HTMLDivElement | null) => void
+}) {
+  return (
+    <div
+      ref={rowRef}
+      aria-current={selected ? 'true' : undefined}
+      className={`flex flex-col gap-0.5 rounded-md px-3 py-1.5 ${
+        selected ? 'bg-(--surface-muted) shadow-[inset_3px_0_0_var(--accent-primary)]' : ''
+      }`}
+    >
+      <span className="text-[12.5px] font-medium text-(--text-secondary) line-through">
+        {replaced.kind === 'note' ? (
+          replaced.note.label
+        ) : (
+          <span className="font-mono">{replaced.path}</span>
+        )}
+      </span>
+      {text ? <span className="text-xs text-(--text-muted) wrap-break-word">{text}</span> : null}
+    </div>
+  )
 }
 
 /**
@@ -77,6 +117,7 @@ export default function NotesSettings({
   const noteTexts = useProjectNoteTexts(notes, revealNote)
   const { references, renderReference } = useProjectReferenceRenderer({
     projectId,
+    ...(groupId ? { groupId } : {}),
     ...(onOpenReference ? { onOpen: onOpenReference } : {}),
   })
   const { paths } = useFiles()
@@ -86,6 +127,26 @@ export default function NotesSettings({
     onSearchReferences: references.searchWork,
     onSearchHandles: references.searchHandles,
   }
+  const rows = useMemo(() => noteListRows<ListedNote>(notes), [notes])
+  const holding = decisionHolding(rows, selectedNoteId)
+  const noteIds = useMemo(() => new Set(notes.map((n) => n.id)), [notes])
+  const replacesText = useCallback(
+    (supersedes: readonly string[]) =>
+      supersedesAsText(
+        supersedes,
+        groupId ? { kind: 'group', groupId } : { kind: 'project' },
+        noteIds,
+      ),
+    [groupId, noteIds],
+  )
+  const rowRef = (id: string) => (el: HTMLDivElement | null) => {
+    if (el) rowRefs.current.set(id, el)
+    else rowRefs.current.delete(id)
+  }
+  const noteText = (id: string) =>
+    noteTexts.has(id) ? (
+      <RichText text={noteTexts.get(id) ?? ''} renderReference={renderReference} typedReferences />
+    ) : undefined
   const linked = linkedNoteState(notes, selectedNoteId, isLoaded)
   const rowRefs = useRef(new Map<string, HTMLDivElement>())
   useEffect(() => {
@@ -122,15 +183,12 @@ export default function NotesSettings({
             Nothing stored yet. Click the + button to add {copy.addWhat}.
           </div>
         ) : (
-          notes.map((note) => {
+          rows.map(({ note, replaces }) => {
             const isRevealed = revealedNoteId === note.id
             return (
               <div
                 key={note.id}
-                ref={(el) => {
-                  if (el) rowRefs.current.set(note.id, el)
-                  else rowRefs.current.delete(note.id)
-                }}
+                ref={rowRef(note.id)}
                 aria-current={note.id === selectedNoteId ? 'true' : undefined}
                 className={`p-3 flex flex-row items-start gap-2 justify-between ${
                   note.id === selectedNoteId
@@ -179,6 +237,27 @@ export default function NotesSettings({
                   <div className="text-[12px] text-(--text-secondary)">
                     Updated {formatUpdated(note.updatedAt)}
                   </div>
+                  {replaces.length > 0 ? (
+                    <FoldLine
+                      key={holding === note.id ? 'holding' : 'closed'}
+                      label={DECISION_NOTE_COPY.replacesCount(replaces.length)}
+                      defaultOpen={holding === note.id}
+                    >
+                      {replaces.map((replaced) => {
+                        const id = replaced.kind === 'note' ? replaced.note.id : replaced.path
+                        return (
+                          <ReplacedItem
+                            key={id}
+                            replaced={replaced}
+                            selected={id === selectedNoteId}
+                            {...(replaced.kind === 'note'
+                              ? { rowRef: rowRef(id), text: noteText(id) }
+                              : {})}
+                          />
+                        )
+                      })}
+                    </FoldLine>
+                  ) : null}
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   {canRevealNote(note) && (
@@ -232,6 +311,7 @@ export default function NotesSettings({
             mentions={mentions}
             canonicalize={references.canonicalize}
             toTyped={references.toTyped}
+            replacesText={replacesText}
           />
         </Modal>
       )}
@@ -247,6 +327,7 @@ export default function NotesSettings({
             mentions={mentions}
             canonicalize={references.canonicalize}
             toTyped={references.toTyped}
+            replacesText={replacesText}
           />
         </Modal>
       )}

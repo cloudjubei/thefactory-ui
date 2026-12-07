@@ -43,7 +43,11 @@ export const FAKE_BROWSER_EVENT = {
   ended: 'remoteBrowser:ended',
   watch: 'remoteBrowser:watch',
   unwatch: 'remoteBrowser:unwatch',
+  agentActivity: 'remoteBrowser:agent-activity',
 } as const
+
+/** The agent of a shared page goes on to its next step this often while the page is watched. */
+export const FAKE_BROWSER_AGENT_STEP_MS = 1600
 
 /** Why the fake refuses, in the words the clients show. */
 export const FAKE_BROWSER_REFUSED = {

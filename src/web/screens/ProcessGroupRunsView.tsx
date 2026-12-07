@@ -2,8 +2,14 @@ import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import type { WorkScope } from 'thefactory-tools/types'
 
 import {
+  groupToolsRunListRequest,
+  processRunAttentionSections,
   processGroupCardView,
+  useOwnerTools,
   useProcessGroupRuns,
+  useProcessRuns,
+  useProcessStopClock,
+  useAppSettings,
   type ProcessGroupRun,
   type ProcessNodeRunRef,
   type RunModelChipSlot,
@@ -14,6 +20,7 @@ import SegmentedControl from '../primitives/SegmentedControl'
 import { IconChevronLeft, IconWorkflow } from '../icons'
 import ProcessGroupPipeline from '../compound/process/ProcessGroupPipeline'
 import ProcessPipeline from '../compound/process/ProcessPipeline'
+import { ProcessRunList, RunSection } from './ProcessRunsView'
 import ProcessLaunchButton, {
   type ProcessLaunchOffer,
 } from '../compound/process/ProcessLaunchButton'
@@ -64,6 +71,7 @@ export default function ProcessGroupRunsView({
   onOpenRun,
 }: ProcessGroupRunsViewProps) {
   const { isLoaded, current, history } = useProcessGroupRuns(groupId)
+  const [toolsRunId, setToolsRunId] = useState<string | undefined>(undefined)
   const selectedIsHistory = history.some((r) => r.id === selectedGroupRunId)
   const [pickedMode, setMode] = useState<Mode | undefined>(undefined)
   const mode: Mode = pickedMode ?? (selectedIsHistory ? 'history' : 'current')
@@ -112,75 +120,120 @@ export default function ProcessGroupRunsView({
               <li key={group.id}>
                 <GroupRunRow
                   group={group}
-                  selected={group.id === selectedGroupRunId}
-                  onClick={() => onSelectGroupRun(group.id)}
+                  selected={!toolsRunId && group.id === selectedGroupRunId}
+                  onClick={() => {
+                    setToolsRunId(undefined)
+                    onSelectGroupRun(group.id)
+                  }}
                 />
               </li>
             ))}
           </ul>
         )}
+        <GroupToolsRuns
+          groupId={groupId}
+          mode={mode}
+          selectedRunId={toolsRunId}
+          onSelectRun={setToolsRunId}
+        />
       </div>
     </div>
   )
 
-  const detail = selectedGroupRunId ? (
-    legRunId ? (
-      <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
+  const toolsDetail = toolsRunId ? (
+    <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
+      {narrow ? (
         <div className="flex items-center gap-2 border-b border-(--border-subtle) px-3 py-2">
           <button
             type="button"
-            onClick={() => setOpenLeg(undefined)}
+            onClick={() => setToolsRunId(undefined)}
             className="inline-flex items-center gap-1 rounded px-1 py-0.5 text-[12px] text-(--text-secondary) hover:bg-(--surface-hover) hover:text-(--text-primary)"
           >
             <IconChevronLeft className="h-3.5 w-3.5" />
-            Group run
+            Group runs
           </button>
         </div>
-        <div className="min-h-0 flex-1">
-          <ProcessPipeline
-            key={legRunId}
-            runId={legRunId}
-            onOpenGroupRun={() => setOpenLeg(undefined)}
-            {...(onOpenAgentRun ? { onOpenAgentRun } : {})}
-            {...(renderAgentRun ? { renderAgentRun } : {})}
-            {...(onOpenChat ? { onOpenChat } : {})}
-            {...(renderChat ? { renderChat } : {})}
-            {...(renderModelChip ? { renderModelChip } : {})}
-            narrow={narrow}
-          />
-        </div>
-      </div>
-    ) : (
-      <div className="h-full min-h-0 min-w-0 flex-1">
-        <ProcessGroupPipeline
-          key={selectedGroupRunId}
-          groupRunId={selectedGroupRunId}
-          onOpenLegRun={(runId) => setOpenLeg({ groupRunId: selectedGroupRunId, runId })}
-          {...(onOpenChat ? { onOpenChat: (opened) => onOpenChat(opened.context) } : {})}
+      ) : null}
+      <div className="min-h-0 flex-1">
+        <ProcessPipeline
+          key={toolsRunId}
+          runId={toolsRunId}
+          {...(onOpenAgentRun ? { onOpenAgentRun } : {})}
+          {...(renderAgentRun ? { renderAgentRun } : {})}
+          {...(onOpenChat ? { onOpenChat } : {})}
           {...(renderChat ? { renderChat } : {})}
           {...(renderModelChip ? { renderModelChip } : {})}
-          {...(onOpenRun
-            ? {
-                onOpenParentRun: (runId: string, groupId: string) =>
-                  onOpenRun(runId, { kind: 'group', groupId }),
-              }
-            : {})}
           narrow={narrow}
         />
       </div>
-    )
-  ) : (
-    <div className="flex h-full min-h-0 flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
-      <IconWorkflow className="h-8 w-8 text-(--text-muted)" />
-      <p className="text-[13px] font-medium text-(--text-primary)">Pick a group run to watch</p>
-      <p className="max-w-[42ch] text-[12px] text-(--text-secondary)">
-        A group run carries one piece of work across several of this group’s projects. Its chat
-        starts one when you approve it.
-      </p>
     </div>
-  )
+  ) : null
 
-  if (narrow) return selectedGroupRunId ? <div className="h-full min-h-0">{detail}</div> : sidebar
+  const detail =
+    toolsDetail ??
+    (selectedGroupRunId ? (
+      legRunId ? (
+        <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
+          <div className="flex items-center gap-2 border-b border-(--border-subtle) px-3 py-2">
+            <button
+              type="button"
+              onClick={() => setOpenLeg(undefined)}
+              className="inline-flex items-center gap-1 rounded px-1 py-0.5 text-[12px] text-(--text-secondary) hover:bg-(--surface-hover) hover:text-(--text-primary)"
+            >
+              <IconChevronLeft className="h-3.5 w-3.5" />
+              Group run
+            </button>
+          </div>
+          <div className="min-h-0 flex-1">
+            <ProcessPipeline
+              key={legRunId}
+              runId={legRunId}
+              onOpenGroupRun={() => setOpenLeg(undefined)}
+              {...(onOpenAgentRun ? { onOpenAgentRun } : {})}
+              {...(renderAgentRun ? { renderAgentRun } : {})}
+              {...(onOpenChat ? { onOpenChat } : {})}
+              {...(renderChat ? { renderChat } : {})}
+              {...(renderModelChip ? { renderModelChip } : {})}
+              narrow={narrow}
+            />
+          </div>
+        </div>
+      ) : (
+        <div className="h-full min-h-0 min-w-0 flex-1">
+          <ProcessGroupPipeline
+            key={selectedGroupRunId}
+            groupRunId={selectedGroupRunId}
+            onOpenLegRun={(runId) => setOpenLeg({ groupRunId: selectedGroupRunId, runId })}
+            {...(onOpenChat ? { onOpenChat: (opened) => onOpenChat(opened.context) } : {})}
+            {...(renderChat ? { renderChat } : {})}
+            {...(renderModelChip ? { renderModelChip } : {})}
+            {...(onOpenRun
+              ? {
+                  onOpenParentRun: (runId: string, groupId: string) =>
+                    onOpenRun(runId, { kind: 'group', groupId }),
+                }
+              : {})}
+            narrow={narrow}
+          />
+        </div>
+      )
+    ) : (
+      <div className="flex h-full min-h-0 flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
+        <IconWorkflow className="h-8 w-8 text-(--text-muted)" />
+        <p className="text-[13px] font-medium text-(--text-primary)">Pick a group run to watch</p>
+        <p className="max-w-[42ch] text-[12px] text-(--text-secondary)">
+          A group run carries one piece of work across several of this group’s projects. Its chat
+          starts one when you approve it.
+        </p>
+      </div>
+    ))
+
+  if (narrow)
+    return selectedGroupRunId || toolsRunId ? (
+      <div className="h-full min-h-0">{detail}</div>
+    ) : (
+      sidebar
+    )
   return (
     <div className="flex h-full min-h-0 w-full">
       {sidebar}
@@ -243,3 +296,61 @@ function StatusDot({ tone }: { tone: ProcessStatusTone }) {
     />
   )
 }
+
+/** The group tools' runs, under the group runs, each wearing the tools chip; opened in place. */
+function GroupToolsRuns({
+  groupId,
+  mode,
+  selectedRunId,
+  onSelectRun,
+}: {
+  groupId: string
+  mode: Mode
+  selectedRunId: string | undefined
+  onSelectRun: (runId: string) => void
+}) {
+  const owner = useMemo(() => ({ groupId }), [groupId])
+  const { toolsProject, label } = useOwnerTools(owner)
+  const request = useMemo(() => groupToolsRunListRequest(toolsProject?.id), [toolsProject?.id])
+  const { current, history } = useProcessRuns(request)
+  const now = useProcessStopClock()
+  const badgeColor = useAppSettings().settings.notifications.badgeColors.processes
+  const sections = useMemo(() => processRunAttentionSections(current, now), [current, now])
+  const home = useCallback(() => ({ label, tools: true }), [label])
+  const open = useCallback((runId: string) => onSelectRun(runId), [onSelectRun])
+  if (!toolsProject) return null
+  if (mode === 'history') {
+    return history.length > 0 ? (
+      <div className="mt-2 border-t border-(--border-subtle) pt-2">
+        <ProcessRunList
+          runs={history}
+          now={now}
+          stopNow={now}
+          chatNews={NO_NEWS}
+          selectedRunId={selectedRunId}
+          onSelectRun={open}
+          homeOf={home}
+        />
+      </div>
+    ) : null
+  }
+  return sections.length > 0 ? (
+    <div className="mt-2 flex flex-col gap-2 border-t border-(--border-subtle) pt-2">
+      {sections.map((section) => (
+        <RunSection
+          key={section.id}
+          section={section}
+          badgeColor={badgeColor}
+          now={now}
+          stopNow={now}
+          chatNews={NO_NEWS}
+          selectedRunId={selectedRunId}
+          onSelectRun={open}
+          homeOf={home}
+        />
+      ))}
+    </div>
+  ) : null
+}
+
+const NO_NEWS = new Map()

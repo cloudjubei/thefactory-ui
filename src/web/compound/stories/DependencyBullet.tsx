@@ -4,10 +4,11 @@ import {
   dependencyResourceLink,
   resolveResourceNav,
   useActiveProject,
+  useProjectsOptional,
   useReferenceRendering,
   useStories,
 } from '../../../headless'
-import { dependencyChipOf } from '../../../headless/utils/storyDependency'
+import { dependencyChipFor } from '../../../headless/utils/storyDependency'
 import DependencyBulletBase, { type ResolvedDependency } from './DependencyBulletBase'
 
 export type DependencyBulletProps = {
@@ -42,10 +43,11 @@ export default function DependencyBullet({
   const { projectId: activeProjectId } = useActiveProject()
   const { resolveDependency } = useStories()
   const onOpen = useReferenceRendering()?.onOpen
+  const allProjects = useProjectsOptional()?.allProjects
 
   const resolved: ResolvedDependency | null = useMemo(
-    () => dependencyChipOf(resolveDependency(dependency)),
-    [resolveDependency, dependency],
+    () => dependencyChipFor(resolveDependency(dependency), dependency, allProjects),
+    [resolveDependency, dependency, allProjects],
   )
 
   return (
@@ -67,7 +69,7 @@ export default function DependencyBullet({
           onOpen(link)
           return
         }
-        const nav = resolveResourceNav(link)
+        const nav = resolveResourceNav(link, allProjects)
         if (nav.type === 'path') navigate(nav.path)
       }}
     />

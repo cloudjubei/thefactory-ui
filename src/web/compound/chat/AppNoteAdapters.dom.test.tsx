@@ -145,24 +145,3 @@ describe('ChatBody app note adapters', () => {
     })
   }
 })
-
-describe('ChatBody agent share', () => {
-  for (const [name, Body] of [
-    ['web', WebChatBody],
-    ['native', NativeChatBody],
-  ] as const) {
-    it(`${name} shows what the agent shares in the conversation, under its latest message`, () => {
-      const props = {
-        messages: [],
-        liveState: { isSending: false, pendingAssistant: null, sendError: null },
-        onSend: vi.fn(),
-        inputValue: '',
-        onInputChange: vi.fn(),
-      }
-      const view = render(<Body {...props} agentShare={<p>acme.dev · Agent driving</p>} />)
-      expect(view.getByText('acme.dev · Agent driving')).toBeTruthy()
-      view.rerender(<Body {...props} />)
-      expect(view.queryByText('acme.dev · Agent driving')).toBeNull()
-    })
-  }
-})

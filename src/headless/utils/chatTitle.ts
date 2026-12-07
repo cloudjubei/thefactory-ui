@@ -15,6 +15,7 @@
 //   - GENERAL          → `General Chat`
 
 import type { ChatContextLike } from './chatTypes'
+import type { ChatToolsRef } from './chatToolsRefTypes'
 
 export type ChatTitleInputs = {
   /** Decoded chat context (PROJECT / STORY / FEATURE / TOPIC / etc.). */
@@ -29,6 +30,8 @@ export type ChatTitleInputs = {
   storyDisplayIndex?: (storyId: string) => number | undefined
   /** 1-based display index for a feature within a story. */
   featureDisplayIndex?: (storyId: string, featureId: string) => number | undefined
+  /** A story or feature of an owner's tools: named by the tools and its number in them. */
+  tools?: ChatToolsRef
 }
 
 function storyRef(
@@ -56,19 +59,23 @@ function featureRef(
 export function formatChatTitle(input: ChatTitleInputs): string {
   const { context, chatTitle, projectName, groupName, storyDisplayIndex, featureDisplayIndex } =
     input
+  const tools = input.tools ? `${input.tools.name} #${input.tools.ref}` : undefined
   switch (context.type) {
     case 'PROJECT':
       return `${projectName ?? 'Project'} Chat`
     case 'PROJECT_TOPIC':
       return chatTitle?.trim() || 'Topic'
     case 'STORY':
-      return `Story #${storyRef(context.storyId, storyDisplayIndex)}`
+      return tools ?? `Story #${storyRef(context.storyId, storyDisplayIndex)}`
     case 'FEATURE':
-      return `Feature #${featureRef(context.storyId, context.featureId, storyDisplayIndex, featureDisplayIndex)}`
+      return (
+        tools ??
+        `Feature #${featureRef(context.storyId, context.featureId, storyDisplayIndex, featureDisplayIndex)}`
+      )
     case 'AGENT_RUN_STORY':
-      return `Agent Run · Story #${storyRef(context.storyId, storyDisplayIndex)}`
+      return `Agent Run · ${tools ?? `Story #${storyRef(context.storyId, storyDisplayIndex)}`}`
     case 'AGENT_RUN_FEATURE':
-      return `Agent Run · Feature #${featureRef(context.storyId, context.featureId, storyDisplayIndex, featureDisplayIndex)}`
+      return `Agent Run · ${tools ?? `Feature #${featureRef(context.storyId, context.featureId, storyDisplayIndex, featureDisplayIndex)}`}`
     case 'GROUP':
       return `${groupName ?? 'Group'} Chat`
     case 'GROUP_TOPIC':

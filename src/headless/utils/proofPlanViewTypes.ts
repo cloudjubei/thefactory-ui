@@ -1,6 +1,7 @@
 import type { ProposalChip } from './processProposalView'
 import type { ProofKind, ProofPlan, ProofPlanSource } from 'thefactory-tools/types'
 
+import type { LaunchLiveBackendView } from './liveBackendLaunchTypes'
 import type { LaunchLiveCheckView, LiveCheckOptions } from './liveCheckLaunchTypes'
 import type { StoryStepTone } from './storySignoffTypes'
 
@@ -67,6 +68,8 @@ export interface LaunchProofPlanRow {
   added?: string
   /** The "Live check" row, present only when the preview offers one for this feature. */
   liveCheck?: LaunchLiveCheckView
+  /** The "Live backend" box, present only when the preview names live tests that reach the change. */
+  liveBackend?: LaunchLiveBackendView
 }
 
 /**

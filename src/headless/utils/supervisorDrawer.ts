@@ -1,0 +1,85 @@
+import type { WorkQueueEntry } from 'thefactory-tools/types'
+import { workQueueEntryKey } from 'thefactory-tools/utils'
+
+import {
+  QUEUE_CHIP_COPY,
+  SUPERVISOR_DRAWER_COPY,
+  SUPERVISOR_DRAWER_TAB_LABELS,
+} from './supervisorDrawerConstants'
+import type {
+  QueueChipView,
+  SupervisorButtonView,
+  SupervisorDrawerTabView,
+} from './supervisorDrawerTypes'
+import type { SupervisorPanelView } from './supervisorPanelTypes'
+import type { WorkQueueView } from './workQueueTypes'
+
+/**
+ * The header pill of a scope's supervisor: on or off, the slots in use while
+ * on ("7/10") or "Off", and the asks waiting for the person. Pure.
+ */
+export function supervisorButtonView(
+  supervisor: SupervisorPanelView | undefined,
+  queue: WorkQueueView | undefined,
+): SupervisorButtonView {
+  const on = supervisor?.enabled ?? false
+  const asks = supervisor?.asks.length ?? 0
+  const slots = !supervisor
+    ? undefined
+    : !on
+      ? SUPERVISOR_DRAWER_COPY.off
+      : queue?.slots
+        ? SUPERVISOR_DRAWER_COPY.slots(queue.slots.live, queue.slots.cap)
+        : undefined
+  return {
+    on,
+    ...(slots ? { slots } : {}),
+    asks,
+    label: SUPERVISOR_DRAWER_COPY.buttonLabel(on, asks),
+  }
+}
+
+/** One cell per slot, filled for each live run. Pure. */
+export function supervisorSlotMeter({ live, cap }: { live: number; cap: number }): boolean[] {
+  return Array.from({ length: cap }, (_, i) => i < live)
+}
+
+/** The drawer's tabs: Asks and Queue with their counts, then What it did. Pure. */
+export function supervisorDrawerTabs(
+  supervisor: SupervisorPanelView | undefined,
+  queue: WorkQueueView | undefined,
+): SupervisorDrawerTabView[] {
+  return [
+    { id: 'asks', label: SUPERVISOR_DRAWER_TAB_LABELS.asks, count: supervisor?.asks.length ?? 0 },
+    { id: 'queue', label: SUPERVISOR_DRAWER_TAB_LABELS.queue, count: queue?.rows.length ?? 0 },
+    { id: 'actions', label: SUPERVISOR_DRAWER_TAB_LABELS.actions },
+  ]
+}
+
+/**
+ * What a story or group story row shows of the scope's queue: its place,
+ * toned by where it stands, once queued; "+ Queue" for work that is not
+ * queued and could start; nothing for work done or running, or before the
+ * queue is read. Pure.
+ */
+export function queueChipView(
+  queue: WorkQueueView | undefined,
+  entry: WorkQueueEntry,
+  startable: boolean,
+): QueueChipView | undefined {
+  if (!queue) return undefined
+  const key = workQueueEntryKey(entry)
+  const row = queue.rows.find((r) => r.key === key)
+  if (row) {
+    return {
+      kind: 'queued',
+      key,
+      label: QUEUE_CHIP_COPY.queued(row.index + 1),
+      tone: row.tone,
+      title: QUEUE_CHIP_COPY.queuedTitle(row.stateLabel),
+    }
+  }
+  return startable
+    ? { kind: 'add', label: QUEUE_CHIP_COPY.add, title: QUEUE_CHIP_COPY.addTitle }
+    : undefined
+}

@@ -569,3 +569,53 @@ describe('an input required by a choice', () => {
     ])
   })
 })
+
+describe('tools files', () => {
+  const SCRIPT = { tools: 'project' as const, path: 'scripts/trial-journey.spec.ts' }
+  const TOOLS_INPUTS: ProcessInput[] = [
+    { name: 'script', label: 'Script', kind: 'tools-file', required: true },
+    {
+      name: 'journeys',
+      label: 'Journeys',
+      kind: 'variants',
+      fields: [{ name: 'file', label: 'File', kind: 'tools-file' }],
+    },
+  ]
+  const repos = processLaunchRepos({ kind: 'project', projectId: 'p' }, undefined)
+
+  it('reads a tools file an agent named, and nothing that is not one', () => {
+    expect(processLaunchDraft(TOOLS_INPUTS, repos, { script: SCRIPT }).values.script).toEqual(
+      SCRIPT,
+    )
+    expect(processLaunchDraft(TOOLS_INPUTS, repos, { script: 'a.ts' }).values.script).toBe('')
+    expect(
+      processLaunchDraft(TOOLS_INPUTS, repos, { script: { tools: 'x', path: 'a' } }).values.script,
+    ).toBe('')
+  })
+
+  it('sends the picked file to the launch as its reference', () => {
+    const one = TOOLS_INPUTS.slice(0, 1)
+    const draft = setProcessLaunchValue(processLaunchDraft(one, repos), 'script', SCRIPT)
+    expect(processLaunchInputValues(one, draft)).toEqual({ script: SCRIPT })
+    expect(processLaunchProblem(one, draft)).toBeUndefined()
+  })
+
+  it('marks a tools file left out', () => {
+    const one = TOOLS_INPUTS.slice(0, 1)
+    const draft = processLaunchDraft(one, repos)
+    expect(processLaunchInputValues(one, draft)).toEqual({})
+    expect(processLaunchProblem(one, draft)?.fieldKey).toBe('script')
+  })
+
+  it('sends a variant’s tools file, and folds it to the file’s path', () => {
+    const start = processLaunchDraft(TOOLS_INPUTS, repos, {
+      script: SCRIPT,
+      journeys: [{ id: 'a', label: 'A', values: { file: { tools: 'group', path: 'reset.sh' } } }],
+    })
+    expect(processLaunchInputValues(TOOLS_INPUTS, start).journeys).toEqual([
+      { id: 'a', label: 'A', values: { file: { tools: 'group', path: 'reset.sh' } } },
+    ])
+    const rows = processLaunchVariantRows(processLaunchVariants(start, 'journeys'), undefined)
+    expect(rows[0]?.chips).toEqual([{ key: 'file:file', kind: 'file', text: 'reset.sh' }])
+  })
+})

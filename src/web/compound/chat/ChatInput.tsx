@@ -133,7 +133,7 @@ export default function ChatInput({
   onOpenWebsite,
   pointingProjects,
   pointing,
-  pointingShare,
+  agentBand,
   onShowNote,
   linkedNoteId,
   onLinkNote,
@@ -647,7 +647,8 @@ export default function ChatInput({
       ref={chatInputRef}
       className="shrink-0 border-t border-(--border-subtle) bg-(--surface-raised)"
     >
-      {pointing ? <AppPointingBar pointing={pointing} share={pointingShare} /> : null}
+      {agentBand ?? null}
+      {pointing ? <AppPointingBar pointing={pointing} /> : null}
       {attachmentUploads ? (
         <ChatUploadStrip uploads={runningUploads} onStop={attachmentUploads.stop} />
       ) : null}

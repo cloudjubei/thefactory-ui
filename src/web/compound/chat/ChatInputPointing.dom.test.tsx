@@ -85,7 +85,7 @@ describe('ChatInput pointing', () => {
     expect(show).toHaveBeenCalledExactlyOnceWith('a')
   })
 
-  it('asks which project from the + menu in a group chat, and shows what the agent shares in the bar', () => {
+  it('asks which project from the + menu in a group chat', () => {
     const point = vi.fn()
     const view = render(
       <ChatInput
@@ -98,13 +98,34 @@ describe('ChatInput pointing', () => {
           { id: 'web', title: 'Web', hasApp: true },
         ]}
         pointing={POINTING}
-        pointingShare={<p>Agent driving acme.dev</p>}
       />,
     )
-    expect(view.getByText('Agent driving acme.dev')).toBeTruthy()
     fireEvent.click(view.getByLabelText('Add'))
     fireEvent.click(view.getByRole('menuitem', { name: /Point at the app/ }))
     fireEvent.click(view.getByRole('menuitem', { name: 'Web app' }))
     expect(point).toHaveBeenCalledExactlyOnceWith('web')
+  })
+
+  it('shows the agent’s page as a band above the pointing bar, or alone without one', () => {
+    const band = <div data-testid="agent-band">Agent is using a page</div>
+    const view = render(
+      <ChatInput
+        value=""
+        onChange={() => {}}
+        onSend={() => {}}
+        pointing={POINTING}
+        agentBand={band}
+      />,
+    )
+    const shown = view.getByTestId('agent-band')
+    const bar = view.container.querySelector('[data-app-pointing]')
+    expect(bar).toBeTruthy()
+    expect(shown.compareDocumentPosition(bar!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    view.unmount()
+    const alone = render(
+      <ChatInput value="" onChange={() => {}} onSend={() => {}} agentBand={band} />,
+    )
+    expect(alone.getByTestId('agent-band')).toBeTruthy()
+    expect(alone.container.querySelector('[data-app-pointing]')).toBeNull()
   })
 })

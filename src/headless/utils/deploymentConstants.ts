@@ -61,6 +61,7 @@ export const DEPLOYMENT_KIND_FIELDS: Record<DeploymentStepKind, readonly Deploym
 
 export const DEPLOYMENT_KIND_TAKES_FIX: readonly DeploymentStepKind[] = ['command']
 export const DEPLOYMENT_KIND_TAKES_CONFIRM: readonly DeploymentStepKind[] = ['push', 'merge']
+export const DEPLOYMENT_KIND_TAKES_NEEDS_RUNNING: readonly DeploymentStepKind[] = ['command']
 
 export const DEPLOYMENT_FIELD_COPY: Record<
   DeploymentStepFieldKey,
@@ -197,3 +198,43 @@ export const DEPLOYMENT_STARTING_ID_PREFIX = 'starting-'
 export const DEPLOYMENT_FOLD_AROUND = 1
 
 export const DEPLOYMENT_SHORT_SHA_LENGTH = 7
+
+export const DEPLOYMENT_SIGN_IN_TO_START = (name: string): string => `Sign in to ${name} to start`
+export const DEPLOYMENT_SIGN_IN_GOES_ON = 'It starts by itself once you are signed in.'
+export const DEPLOYMENT_SIGN_IN_ENDING = (name: string): string => `${name} sign-in ends soon`
+export const DEPLOYMENT_SIGN_IN_ENDED = (name: string): string => `${name} sign-in ended`
+export const DEPLOYMENT_SIGN_IN_MISSING = (name: string): string => `Not signed in to ${name}`
+export const DEPLOYMENT_SIGN_IN_ENDS_AT = (clock: string): string => `Ends ${clock}.`
+export const DEPLOYMENT_WAITING_SIGN_IN = (name: string): string => `Waiting for ${name} sign-in`
+export const DEPLOYMENT_SIGN_IN_HOLD_NOTE =
+  'The deploy check carries on by itself once you are signed in.'
+export const DEPLOYMENT_SIGN_IN_NOTIFICATION_TITLE = (name: string): string =>
+  `${name} sign-in needed`
+export const DEPLOYMENT_SIGN_IN_NOTIFICATION_TAG = 'deployment-sign-in'
+export const DEPLOYMENT_NOT_NOW = 'Not now'
+
+export const DEPLOYMENT_START_AGAIN = 'Start again'
+export const DEPLOYMENT_EARLIER_RUNS = (count: number): string =>
+  count === 1 ? 'Earlier run' : `${count} earlier runs`
+export const DEPLOYMENT_HIDE_EARLIER_RUNS = 'Hide earlier'
+
+export const DEPLOYMENT_FIXING = (round: number): string =>
+  `An agent is fixing this · round ${round}`
+export const DEPLOYMENT_FIXING_STATE = 'Agent fixing'
+export const DEPLOYMENT_FIXER_STARTING = 'The agent is starting…'
+
+export const DEPLOYMENT_STARTING_PROJECT = (title: string): string => `Starting ${title}…`
+
+export const DEPLOYMENT_NEEDS_RUNNING = 'Needs running'
+export const DEPLOYMENT_NEEDS_RUNNING_ADD = 'Add project'
+export const DEPLOYMENT_NEEDS_RUNNING_PROJECT = 'Project'
+export const DEPLOYMENT_NEEDS_RUNNING_URL = 'Url'
+export const DEPLOYMENT_NEEDS_RUNNING_URL_PLACEHOLDER = 'http://127.0.0.1:3000'
+export const DEPLOYMENT_NEEDS_RUNNING_PICK = 'Pick a project'
+export const DEPLOYMENT_TAG_NEEDS_RUNNING = 'Needs running'
+
+/** How many of a fixer's last messages its step shows. */
+export const DEPLOYMENT_FIXER_LINES = 6
+
+/** The chat event a fixer's transcript is read again on. */
+export const DEPLOYMENT_CHATS_UPDATED_EVENT = 'chats:updated'

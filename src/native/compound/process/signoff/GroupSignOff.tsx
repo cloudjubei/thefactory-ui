@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { ActivityIndicator, Linking, Pressable, Text, View } from 'react-native'
 
 import {
+  GROUP_SIGN_OFF_COMPLETE_TEXT,
   GROUP_SIGN_OFF_DEFAULT_LAYOUT,
   GROUP_SIGN_OFF_SUBMITTED_DEFAULT_LAYOUT,
   GROUP_SIGN_OFF_TEXT,
@@ -43,6 +44,12 @@ export type GroupSignOffProps = {
   onDecide: (decision: GroupSignOffDecision) => Promise<boolean>
   /** Complete, when the sign-off leads with it: merges every pull request and moves the ticket. */
   onComplete?: () => Promise<boolean>
+  /** Hold the final steps of a Complete under way. */
+  onHoldComplete?: () => Promise<boolean>
+  /** Resume a held Complete. */
+  onResumeComplete?: () => Promise<boolean>
+  /** Take a cancelled group run back up. */
+  onRevive?: () => Promise<boolean>
   onRetry: () => Promise<boolean>
   /** Bring in what someone else pushed to a repo's branch, then try again what failed. */
   onBringInPushed?: () => Promise<boolean>
@@ -56,6 +63,8 @@ export type GroupSignOffProps = {
   renderEvidence: (repo: GroupSignOffRepoRow, chips: readonly StorySignoffExtraChip[]) => ReactNode
   /** What is still to record, once the pull requests are open. */
   loom?: ReactNode
+  /** The demo for the recording, right above what is still to record. */
+  demo?: ReactNode
   layout?: GroupSignOffLayout
   outputLayout?: SignOffOutputLayout
   submittedLayout?: GroupSignOffSubmittedLayout
@@ -124,6 +133,9 @@ function RepoFacts({ repo, plain = false }: { repo: GroupSignOffRepoRow; plain?:
       ) : null}
       {repo.waitLine ? (
         <Text style={{ fontSize: 12.5, color: theme.text.secondary }}>{repo.waitLine}</Text>
+      ) : null}
+      {repo.unpublishedLine ? (
+        <Text style={{ fontSize: 12.5, color: theme.text.secondary }}>{repo.unpublishedLine}</Text>
       ) : null}
       {facts ? <Text style={{ fontSize: 12, color: theme.text.muted }}>{facts}</Text> : null}
       {repo.link && !plain ? <OpenLink label={repo.link.label} url={repo.link.url} /> : null}
@@ -286,6 +298,14 @@ function Decision({
       {screen.unsaved.length > 0 ? (
         <Alert variant="info">{GROUP_SIGN_OFF_TEXT.unsaved(screen.unsaved.join(' and '))}</Alert>
       ) : null}
+      {screen.completeBlocked && !noting ? (
+        <View style={{ gap: 8 }}>
+          <Alert variant="info">{screen.completeBlocked}</Alert>
+          <Button size="sm" variant="primary" disabled>
+            {GROUP_SIGN_OFF_COMPLETE_TEXT.label}
+          </Button>
+        </View>
+      ) : null}
       {noting ? (
         <View style={{ gap: 10 }}>
           <Heading>{GROUP_SIGN_OFF_TEXT.whichRepo}</Heading>
@@ -395,6 +415,7 @@ function Submitted({
   onCopy,
   onOpenRun,
   loom,
+  demo,
   ticketUpdate,
   submittedLayout = GROUP_SIGN_OFF_SUBMITTED_DEFAULT_LAYOUT,
 }: GroupSignOffProps) {
@@ -455,6 +476,7 @@ function Submitted({
       {ticketUpdate}
       {postFirst ? post : pullRequests}
       {postFirst ? pullRequests : post}
+      {demo}
       {loom ? <Card title={GROUP_SIGN_OFF_TEXT.record}>{loom}</Card> : null}
       <Card title={GROUP_SIGN_OFF_TEXT.attach}>
         <Attachments rows={screen.attachments} onDownload={onDownload} />
@@ -578,6 +600,45 @@ function Evidence({
  * chips as a run's, the group's outputs beside them. Once approved it shows what
  * came of it and what is left to do by hand. Side by side is the folds on a phone.
  */
+/** Hold or Resume while a Complete is under way; Revive once cancelled. */
+function StandingActions({
+  screen,
+  acting,
+  onHoldComplete,
+  onResumeComplete,
+  onRevive,
+}: GroupSignOffProps) {
+  const hold = screen.completeHold
+  const onHold = hold?.action === 'resume' ? onResumeComplete : onHoldComplete
+  if (hold && onHold) {
+    return (
+      <Button
+        size="sm"
+        variant="secondary"
+        loading={acting === hold.action}
+        disabled={acting !== undefined}
+        onPress={() => void onHold()}
+      >
+        {hold.label}
+      </Button>
+    )
+  }
+  if (screen.canRevive && onRevive) {
+    return (
+      <Button
+        size="sm"
+        variant="primary"
+        loading={acting === 'revive'}
+        disabled={acting !== undefined}
+        onPress={() => void onRevive()}
+      >
+        {GROUP_SIGN_OFF_TEXT.revive}
+      </Button>
+    )
+  }
+  return null
+}
+
 export default function GroupSignOff(props: GroupSignOffProps) {
   const { theme } = useNativeTheme()
   const {
@@ -628,6 +689,8 @@ export default function GroupSignOff(props: GroupSignOffProps) {
           ))}
         </View>
         <Text style={{ fontSize: 13, color: theme.text.secondary }}>{screen.line}</Text>
+        <StandingActions {...props} />
+        {actionError ? <Alert variant="error">{actionError}</Alert> : null}
       </View>
     )
   }

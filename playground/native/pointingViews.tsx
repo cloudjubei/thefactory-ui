@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import { useAppPointing } from '../../src/headless/hooks/useAppPointing'
 import { agentAppNotesOf } from '../../src/headless/utils/appNotes'
+import { agentPageCaption } from '../../src/headless/utils/remoteBrowserAgent'
 import type { AppNote, AppPointingProject } from '../../src/headless/utils/appNotesTypes'
 import type { ChatMessageLike } from '../../src/headless/utils/chatTypes'
 import ProjectAppView from '../../src/native/compound/ProjectAppView'
@@ -9,7 +10,8 @@ import AppPointingBar from '../../src/native/compound/chat/AppPointingBar'
 import ChatInput from '../../src/native/compound/chat/ChatInput'
 import MessageRow from '../../src/native/compound/chat/MessageRow'
 import PageBesideChat from '../../src/native/compound/chat/PageBesideChat'
-import RemoteBrowserShareCard from '../../src/native/compound/remoteBrowser/RemoteBrowserShareCard'
+import AgentPageBand from '../../src/native/compound/remoteBrowser/AgentPageBand'
+import RemoteBrowserView from '../../src/native/compound/remoteBrowser/RemoteBrowserView'
 import {
   ACME_APP,
   ACME_CAPTURE_CROP,
@@ -26,9 +28,18 @@ import {
   appNote,
   captureNote,
   sceneCaptureHost,
+  tallNote,
+  tallPicture,
+  TALL_PICTURE_PATH,
   useCaptureStep,
   type CaptureStep,
 } from '../scenes/pointingFixtures'
+import {
+  AGENT_BROWSER,
+  agentStep,
+  BROWSER_VIEWPORT,
+  useRemoteBrowserScene,
+} from '../scenes/remoteBrowserFixtures'
 import type { NativeAttachmentImages } from '../../src/native/compound/chat/chatNativeTypes'
 import { WebViewFixture } from './stubs/webview'
 import type { NativeView } from './views'
@@ -165,8 +176,14 @@ const pictureFile = (svg: string, name: string) => ({
 
 const CAPTURE_IMAGES: NativeAttachmentImages = {
   sourceOf: (path) =>
-    path === ACME_CAPTURE_PATH ? pictureFile(acmeCropPicture('phone'), 'crop.svg') : undefined,
+    path === ACME_CAPTURE_PATH
+      ? pictureFile(acmeCropPicture('phone'), 'crop.svg')
+      : path === TALL_PICTURE_PATH
+        ? pictureFile(tallPicture(), 'dashboard.svg')
+        : undefined,
 }
+
+const TALL = tallNote('Readable even in the row: the heading and the first panel.')
 
 const PHONE_CAPTURE = captureNote('Make the renewal date bolder and the button filled.', 'phone')
 
@@ -212,6 +229,7 @@ function Phone({
   projects,
   presses = NO_PRESSES,
   agentShares = false,
+  agentDrives = false,
   capture,
 }: {
   notes?: AppNote[]
@@ -224,15 +242,19 @@ function Phone({
   projects?: AppPointingProject[]
   /** Controls pressed as the view opens, by label. */
   presses?: readonly string[]
-  /** The agent shares the browser it drives: in the bar under the page, and under its message. */
+  /** The agent uses a page of its own, not shown: its band with Watch. */
   agentShares?: boolean
+  /** The page shown is the agent’s, the agent picking on it: Hide on the bar. */
+  agentDrives?: boolean
   /** Capture in the bar, walked to this step. */
   capture?: CaptureStep
 }) {
   const root = usePresses(presses)
-  const share = agentShares ? (
-    <RemoteBrowserShareCard url="https://acme.dev/pricing" agentDrives onOpen={() => {}} />
-  ) : null
+  const website = useRemoteBrowserScene({
+    device: 'phone',
+    idle: !agentDrives,
+    ...(agentDrives ? { agent: 'picking' as const } : {}),
+  })
   const socket = useMemo(() => agentNoteSocket(live ?? []), [live])
   const [notes, setNotes] = useState<AppNote[]>(initialNotes)
   const [open, setOpen] = useState(!closed)
@@ -242,8 +264,8 @@ function Phone({
     projectId: POINTING_PROJECT,
     context: POINTING_CONTEXT,
     socket,
-    source: APP_SOURCE,
-    name: ACME_APP,
+    source: agentDrives ? { kind: 'website', url: AGENT_BROWSER.url } : APP_SOURCE,
+    name: agentDrives ? 'Website' : ACME_APP,
     notes,
     onChangeNotes: setNotes,
     agentNotes: agentAppNotesOf(messages),
@@ -275,6 +297,22 @@ function Phone({
     ACME_CAPTURE_CROP.phone,
     root as unknown as { current: HTMLElement | null },
   )
+  const band =
+    agentDrives && open ? null : agentShares || agentDrives ? (
+      <AgentPageBand
+        page={AGENT_BROWSER}
+        activity={agentStep('picking', BROWSER_VIEWPORT.phone)}
+        onWatch={() => {}}
+      />
+    ) : null
+  const bar =
+    agentDrives && open
+      ? {
+          ...pointing.bar,
+          agentDrives: true,
+          agentCaption: agentPageCaption(AGENT_BROWSER, website.state.agentActivity),
+        }
+      : pointing.bar
   const all = [OPENING, ...messages]
   const chat = (
     <View style={{ flex: 1 }}>
@@ -296,9 +334,9 @@ function Phone({
             attachmentImages={CAPTURE_IMAGES}
           />
         ))}
-        {open ? null : share}
       </View>
       <ChatInput
+        {...(band ? { agentBand: band } : {})}
         value={text}
         onChange={setText}
         appNotes={notes}
@@ -339,20 +377,28 @@ function Phone({
           {...(open && pointing.page.capture ? { capture: pointing.page.capture } : {})}
           {...(open
             ? {
-                page: (
+                page: agentDrives ? (
+                  <RemoteBrowserView
+                    state={website.state}
+                    store={website.store}
+                    pointing={pointing.page}
+                  />
+                ) : (
                   <ProjectAppView url="https://fixture.invalid/billing" pointing={pointing.page} />
                 ),
               }
             : {})}
           chat={chat}
           bar={
-            <AppPointingBar
-              pointing={pointing.bar}
-              compact
-              noteCount={notes.length}
-              onShowChat={() => setChatShown(true)}
-              {...(share ? { share } : {})}
-            />
+            <>
+              {band}
+              <AppPointingBar
+                pointing={bar}
+                compact
+                noteCount={notes.length}
+                onShowChat={() => setChatShown(true)}
+              />
+            </>
           }
         />
       </WebViewFixture.Provider>
@@ -395,13 +441,29 @@ export const POINTING_VIEWS: NativeView[] = [
   },
   {
     id: 'point-phone-agent-shares',
-    title: 'The agent shares the browser it drives, in the bar under the page',
+    title: 'The agent uses a page: its band above the bar under the page, with Watch',
     render: () => <Phone agentShares />,
   },
   {
     id: 'point-phone-agent-shares-chat',
-    title: 'The agent shares the browser it drives, under its message',
+    title: 'The agent uses a page: its band right above the composer, with Watch',
     render: () => <Phone agentShares closed notes={[]} />,
+  },
+  {
+    id: 'point-phone-agent-drives-hide',
+    title: 'Watching the agent pick: its pointer on the page, one agent bar with Hide',
+    render: () => <Phone agentDrives notes={[]} />,
+  },
+  {
+    id: 'point-phone-tall-thumbnail',
+    title: 'A tall picture in a row and a sent message: its top-left part, readable',
+    render: () => (
+      <Phone
+        notes={[TALL]}
+        messages={[{ id: 'u1', role: 'user', content: 'This dashboard.', appNotes: [TALL] }]}
+        chatShown
+      />
+    ),
   },
   {
     id: 'capture-phone-offered',

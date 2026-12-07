@@ -5,6 +5,7 @@ import {
   FAKE_BROWSER_SERIF,
 } from './fakeRemoteBrowserConstants'
 import type {
+  FakeAgentStep,
   FakeRemoteBrowserBox,
   FakeRemoteBrowserElement,
   FakeRemoteBrowserFrame,
@@ -71,6 +72,32 @@ export function fakeBrowserElements(
       outerHtml: '<h1>Simple pricing</h1>',
       box: { x: viewport.width / 2 - 115, y: nav + 26, width: 230, height: 38 },
     },
+  ]
+}
+
+/**
+ * What the fake agent does on its page, round and round: reads it, picks the Team plan's button,
+ * marks the plans and scrolls down. Boxes in the page's viewport.
+ */
+export function fakeAgentSteps(viewport: FakeRemoteBrowserViewport): FakeAgentStep[] {
+  const { cards } = layout(viewport)
+  const team = cards.find((card) => card.slug === 'team') ?? cards[0]
+  const first = cards[0].box
+  const last = cards[cards.length - 1].box
+  return [
+    { action: 'reading' },
+    { action: 'picking', label: `“${team.go}” link`, rect: team.button },
+    {
+      action: 'marking',
+      label: 'Area on Pricing',
+      rect: {
+        x: first.x,
+        y: first.y,
+        width: last.x + last.width - first.x,
+        height: last.y + last.height - first.y,
+      },
+    },
+    { action: 'scrolling', label: 'down' },
   ]
 }
 

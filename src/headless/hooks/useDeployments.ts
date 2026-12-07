@@ -5,10 +5,13 @@ import { useApi } from '../api/ApiContext'
 import { useAuth } from '../api/AuthContext'
 import { useProjects } from '../contexts/ProjectsContext'
 import { useProjectsGroups } from '../contexts/ProjectsGroupsContext'
+import { useOptionalProviderConnections } from '../contexts/ProviderConnectionsContext'
 import {
   deploymentAgentFields,
   deploymentLogKey,
+  deploymentRestartSkips,
   deploymentRunView,
+  deploymentSignInMet,
   deploymentValidSkips,
   toggleDeploymentSkip,
 } from '../utils/deployment'
@@ -28,6 +31,7 @@ import type {
   DeploymentGroupPageView,
   DeploymentGroupStackView,
   DeploymentProjectPageView,
+  DeploymentRestartPicks,
   DeploymentStartPicks,
 } from '../utils/deploymentPageTypes'
 import type {
@@ -63,6 +67,12 @@ export type DeploymentRunActions = {
   /** A decision on its way on this run. */
   acting: (runId: string) => boolean
   dismissError: () => void
+  /** An optional step turned off for a project's start again, or back on. */
+  toggleRestartSkip: (projectId: string, stepId: string) => void
+  /** Start a stopped or failed run's project again, in its group deployment when it was in one. */
+  restart: (runId: string) => Promise<boolean>
+  /** Leave the start waiting for a sign-in. */
+  dismissSignInAsk: () => void
 }
 
 type Shared = {
@@ -71,10 +81,28 @@ type Shared = {
   runs: DeploymentRunRecord[]
   now: number
   actions: DeploymentRunActions
+  restartPicks: DeploymentRestartPicks
+  titles: Readonly<Record<string, string>>
 }
 
-/** The store of one owner's deployments, kept live from the socket, and a clock while one runs. */
-function useDeploymentStore(owner: DeploymentOwner): Shared {
+const NO_CONNECTIONS: readonly never[] = []
+
+/**
+ * The store of one owner's deployments, kept live from the socket, and a
+ * clock while one runs; a start that waits for a sign-in goes by itself once
+ * the person's sign-in lasts as long as it needs.
+ */
+function useDeploymentStore(
+  owner: DeploymentOwner,
+  agent: () => ReturnType<typeof deploymentAgentFields>,
+): Shared {
+  const { projects } = useProjects()
+  const titles = useMemo(
+    () => Object.fromEntries(projects.map((p) => [p.id, p.overrides?.title ?? p.title ?? p.id])),
+    [projects],
+  )
+  const connections = useOptionalProviderConnections()?.connections ?? NO_CONNECTIONS
+  const [restartPicks, setRestartPicks] = useState<DeploymentRestartPicks>({})
   const { token } = useAuth()
   const { ws, client } = useApi()
   const decidedVia = useRef(client)
@@ -85,6 +113,12 @@ function useDeploymentStore(owner: DeploymentOwner): Shared {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [key],
   )
+  const titlesRef = useRef(titles)
+  titlesRef.current = titles
+  const restartPicksRef = useRef(restartPicks)
+  restartPicksRef.current = restartPicks
+  const agentRef = useRef(agent)
+  agentRef.current = agent
   const state = useSyncExternalStore(store.subscribe, store.getState, store.getState)
   const runs = useMemo(() => store.shownRuns(), [store, state])
   const anyActive = runs.some((r) => isDeploymentRunActive(r.status))
@@ -100,6 +134,11 @@ function useDeploymentStore(owner: DeploymentOwner): Shared {
   useEffect(() => {
     if (token) void store.refresh()
   }, [token, store])
+
+  const ask = state.signInAsk
+  useEffect(() => {
+    if (ask && deploymentSignInMet(connections, ask.need)) void store.resumeStart()
+  }, [ask, connections, store])
 
   useEffect(() => {
     if (!token) return
@@ -139,11 +178,34 @@ function useDeploymentStore(owner: DeploymentOwner): Shared {
         store.getState().logs[deploymentLogKey(runId, stepId, attempt)]?.text,
       acting: (runId) => store.getState().pending.some((a) => a.runId === runId),
       dismissError: store.dismissError,
+      dismissSignInAsk: store.dismissSignInAsk,
+      toggleRestartSkip: (projectId, stepId) =>
+        setRestartPicks((picks) => {
+          const run = store.shownRuns().find((r) => r.projectId === projectId)
+          const recipe = store.getState().recipes[projectId]
+          const current = run
+            ? deploymentRestartSkips(run, recipe, picks[projectId])
+            : [...(picks[projectId] ?? [])]
+          return { ...picks, [projectId]: toggleDeploymentSkip(current, stepId) }
+        }),
+      restart: async (runId) => {
+        const run = store.getState().runs[runId]
+        if (!run) return false
+        const recipe = store.getState().recipes[run.projectId]
+        const started = await store.start(run.projectId, {
+          title: titlesRef.current[run.projectId] ?? run.projectId,
+          skipStepIds: deploymentRestartSkips(run, recipe, restartPicksRef.current[run.projectId]),
+          agent: agentRef.current(),
+          ...(run.groupRunId ? { groupRunId: run.groupRunId } : {}),
+        })
+        if (started) setRestartPicks(({ [run.projectId]: _gone, ...rest }) => rest)
+        return started !== undefined
+      },
     }),
     [store],
   )
 
-  return { store, state, runs, now, actions }
+  return { store, state, runs, now, actions, restartPicks, titles }
 }
 
 export type UseProjectDeployment = DeploymentRunActions & {
@@ -164,29 +226,58 @@ export type UseProjectDeployment = DeploymentRunActions & {
   stopAsked: DeploymentRunView | undefined
   /** One run, as its own page shows it. */
   runView: (runId: string) => DeploymentRunView | undefined
+  /** The other projects of the project's groups, which a command step can need running. */
+  neededProjects: Array<{ id: string; title: string }>
 }
 
 /** A project's Deployment page: recipe, start form, the run going on and the ones before. */
 export function useProjectDeployment(projectId: string): UseProjectDeployment {
   const { projects } = useProjects()
+  const { groups } = useProjectsGroups()
   const owner = useMemo<DeploymentOwner>(() => ({ kind: 'project', projectId }), [projectId])
-  const { store, state, runs, now, actions } = useDeploymentStore(owner)
   const { pick, slot } = useLaunchAgentPick()
+  const pickRef = useRef(pick)
+  pickRef.current = pick
+  const { store, state, runs, now, actions, restartPicks, titles } = useDeploymentStore(owner, () =>
+    deploymentAgentFields(pickRef.current),
+  )
   const [skipsPicked, setSkips] = useState<string[]>([])
   const recipe = state.recipes[projectId]
   const skips = useMemo(() => deploymentValidSkips(recipe, skipsPicked), [recipe, skipsPicked])
   const project = projects.find((p) => p.id === projectId)
   const title = project?.overrides?.title ?? project?.title ?? projectId
+  const connections = useOptionalProviderConnections()?.connections
+  const skipsKey = skips.join(',')
+  useEffect(() => {
+    if (recipe)
+      void store.checkSignIn([{ projectId, skipStepIds: skipsKey ? skipsKey.split(',') : [] }])
+  }, [store, projectId, recipe, skipsKey, connections])
   const page = useMemo(
-    () => deploymentProjectPageView({ recipe, runs, watched: state.watched, skips, now }),
-    [recipe, runs, state.watched, skips, now],
+    () =>
+      deploymentProjectPageView({
+        recipe,
+        runs,
+        skips,
+        restartSkips: restartPicks[projectId],
+        ...(state.signInAsk ? { signInAsk: state.signInAsk } : {}),
+        titles,
+        now,
+      }),
+    [recipe, runs, skips, restartPicks, projectId, state.signInAsk, titles, now],
   )
+  const neededProjects = useMemo(() => {
+    const ids = new Set(
+      groups.filter((g) => g.projects.includes(projectId)).flatMap((g) => g.projects),
+    )
+    ids.delete(projectId)
+    return [...ids].map((id) => ({ id, title: titles[id] ?? id }))
+  }, [groups, projectId, titles])
   const runView = useCallback(
     (runId: string) => {
       const run = runs.find((r) => r.id === runId)
-      return run ? deploymentRunView(run, now) : undefined
+      return run ? deploymentRunView(run, now, titles) : undefined
     },
-    [runs, now],
+    [runs, now, titles],
   )
   const stopRun = state.stopAsked ? runs.find((r) => r.id === state.stopAsked) : undefined
   return {
@@ -207,8 +298,9 @@ export function useProjectDeployment(projectId: string): UseProjectDeployment {
         skipStepIds: skips,
         agent: deploymentAgentFields(pick),
       })) !== undefined,
-    stopAsked: stopRun ? deploymentRunView(stopRun, now) : undefined,
+    stopAsked: stopRun ? deploymentRunView(stopRun, now, titles) : undefined,
     runView,
+    neededProjects,
   }
 }
 
@@ -246,8 +338,12 @@ export function useGroupDeployment(groupId: string): UseGroupDeployment {
       }),
     [memberKey, projects],
   )
-  const { store, state, runs, now, actions } = useDeploymentStore(owner)
   const { pick, slot } = useLaunchAgentPick()
+  const pickRef = useRef(pick)
+  pickRef.current = pick
+  const { store, state, runs, now, actions, restartPicks } = useDeploymentStore(owner, () =>
+    deploymentAgentFields(pickRef.current),
+  )
   const [picks, setPicks] = useState<DeploymentStartPicks>(NO_PICKS)
   const page = useMemo(
     () =>
@@ -259,10 +355,36 @@ export function useGroupDeployment(groupId: string): UseGroupDeployment {
         notStarted: state.notStarted,
         watched: state.watched,
         picks,
+        restartPicks,
+        ...(state.signInAsk ? { signInAsk: state.signInAsk } : {}),
         now,
       }),
-    [members, state.recipes, runs, state.groupRuns, state.notStarted, state.watched, picks, now],
+    [
+      members,
+      state.recipes,
+      runs,
+      state.groupRuns,
+      state.notStarted,
+      state.watched,
+      picks,
+      restartPicks,
+      state.signInAsk,
+      now,
+    ],
   )
+  const connections = useOptionalProviderConnections()?.connections
+  const startKey = JSON.stringify(
+    page.picks
+      .filter((p) => p.picked)
+      .map((p) => [
+        p.projectId,
+        deploymentValidSkips(state.recipes[p.projectId], picks.skips[p.projectId] ?? []),
+      ]),
+  )
+  useEffect(() => {
+    const chosen = JSON.parse(startKey) as Array<[string, string[]]>
+    void store.checkSignIn(chosen.map(([projectId, skipStepIds]) => ({ projectId, skipStepIds })))
+  }, [store, startKey, connections])
   const stopRun = state.stopAsked ? runs.find((r) => r.id === state.stopAsked) : undefined
   return {
     ...actions,

@@ -4,10 +4,26 @@ import type {
   UseGroupDeployment,
   UseProjectDeployment,
 } from 'thefactory-ui/headless'
+import type { DeploymentStep } from 'thefactory-tools/types'
 import type { Scene, SceneState } from '../showcase/types'
 import { OnAwsSignIn } from './awsSignInFixtures'
+import { OnFixtures } from './onFixtures'
 import {
   AMPLIFY_RECIPE,
+  CI_CARRY_ASKED,
+  CI_FAILED,
+  ENDING_SOON,
+  ENVIRONMENT_FAILED,
+  FIXER_CHAT,
+  FIXING,
+  GROUP_RESTARTED,
+  GROUP_RESTARTED_RUNS,
+  GROUP_START_ASK,
+  GROUP_STOPPED,
+  GROUP_STOPPED_RUNS,
+  NEEDS_RUNNING_STEPS,
+  START_ASK,
+  STARTING_NEEDED,
   CARRY_ON_ASKED,
   DEPLOY_EDIT_STEPS,
   DEPLOY_FAILED,
@@ -36,6 +52,8 @@ import {
 } from './deploymentFixtures'
 
 const noop = () => {}
+
+const fakeRecipeOf = (steps: DeploymentStep[]) => ({ version: 1 as const, steps, updatedAt: 0 })
 
 function Chip() {
   return (
@@ -227,10 +245,32 @@ export const DEPLOYMENT_PROJECT_STATES: SceneState[] = [
     ),
   },
   {
-    id: 'deploy-sign-in',
-    title: 'Deploy waits on an AWS sign-in',
+    id: 'start-asks-aws',
+    title: 'Start asks for AWS first',
     description:
-      'The deploy step cannot read Amplify without an AWS sign-in: Sign in to AWS in place, in the step’s region, then Retry.',
+      'The recipe checks an Amplify deploy and there is no AWS sign-in that lasts to it: Start asks to sign in first, and starts by itself once signed in.',
+    render: () => (
+      <OnAwsSignIn standing="not-connected">
+        <Project deployment={projectDeployment({ recipe: AMPLIFY_RECIPE, signInAsk: START_ASK })} />
+      </OnAwsSignIn>
+    ),
+  },
+  {
+    id: 'ending-soon',
+    title: 'AWS sign-in ends soon',
+    description:
+      'A deploy check is still ahead and the AWS sign-in ends within half an hour: the run asks to sign in again ahead of time, above its steps.',
+    render: () => (
+      <OnAwsSignIn standing="signed-in">
+        <Project deployment={projectDeployment({ recipe: AMPLIFY_RECIPE, runs: [ENDING_SOON] })} />
+      </OnAwsSignIn>
+    ),
+  },
+  {
+    id: 'deploy-sign-in',
+    title: 'Deploy check waiting for AWS sign-in',
+    description:
+      'The deploy check found no AWS sign-in: it holds instead of failing, its time limit paused, with Sign in to AWS in place; it carries on by itself once signed in.',
     render: () => (
       <OnAwsSignIn standing="not-connected">
         <Project
@@ -241,14 +281,92 @@ export const DEPLOYMENT_PROJECT_STATES: SceneState[] = [
   },
   {
     id: 'deploy-signed-in',
-    title: 'Signed in, Retry left',
-    description: 'Once signed in to AWS the sign-in gives way: Retry is all that is left to press.',
+    title: 'Signed in, about to carry on',
+    description:
+      'Signed in to AWS while the deploy check still holds: nothing to press, it carries on at its next look.',
     render: () => (
       <OnAwsSignIn standing="signed-in">
         <Project
           deployment={projectDeployment({ recipe: AMPLIFY_RECIPE, runs: [DEPLOY_SIGN_IN] })}
         />
       </OnAwsSignIn>
+    ),
+  },
+  {
+    id: 'stopped-start-again',
+    title: 'Stopped, Start again',
+    description:
+      'The newest run stays with how it ended; a stopped one offers Start again in place, its optional steps as it had them, with the agent chip.',
+    render: () => (
+      <Project
+        deployment={projectDeployment({ recipe: RELEASE_RECIPE, runs: [STOPPED, ...PAST] })}
+      />
+    ),
+  },
+  {
+    id: 'fixer-working',
+    title: 'An agent is fixing a step',
+    description:
+      'The failing command went to an agent: the step shows it from the moment it starts, its round, and what it says as it works.',
+    render: () => (
+      <OnFixtures routes={{ 'POST /api/v1/chats/get': () => FIXER_CHAT }}>
+        <Project deployment={projectDeployment({ recipe: RELEASE_RECIPE, runs: [FIXING] })} />
+      </OnFixtures>
+    ),
+  },
+  {
+    id: 'environment-failed',
+    title: 'Needs you: outside the code',
+    description:
+      'The fixer found the failure outside the code — nothing answers where the tests reach — changed nothing, and the step asks the person, with Retry.',
+    render: () => (
+      <Project
+        deployment={projectDeployment({ recipe: RELEASE_RECIPE, runs: [ENVIRONMENT_FAILED] })}
+      />
+    ),
+  },
+  {
+    id: 'starting-needed',
+    title: 'Starting a project the step needs',
+    description:
+      'The tests need TheFactory Backend answering: Overseer starts it from its own deployment clone first, its output streaming in.',
+    render: () => (
+      <Project
+        deployment={projectDeployment({
+          recipe: fakeRecipeOf(NEEDS_RUNNING_STEPS),
+          runs: [STARTING_NEEDED],
+        })}
+      />
+    ),
+  },
+  {
+    id: 'ci-failed',
+    title: 'CI failed: Carry on offered',
+    description:
+      'Playwright failed on dev while the backend it tests against was mid-deploy: a failed CI wait offers Carry on beside Retry.',
+    render: () => (
+      <Project deployment={projectDeployment({ recipe: RELEASE_RECIPE, runs: [CI_FAILED] })} />
+    ),
+  },
+  {
+    id: 'ci-carry-asked',
+    title: 'CI failed: Carry on asked',
+    description:
+      'The first Carry on asks once more, naming the failing CI and the merge into staging that runs next.',
+    render: () => (
+      <Project deployment={projectDeployment({ recipe: RELEASE_RECIPE, runs: [CI_CARRY_ASKED] })} />
+    ),
+  },
+  {
+    id: 'needs-running-edit',
+    title: 'Editing what a step needs running',
+    description:
+      'A command step names the projects of the group it needs answering, each with its url; Overseer starts the ones that do not answer.',
+    render: () => (
+      <Project
+        deployment={projectDeployment({ recipe: RELEASE_RECIPE })}
+        draft={recipeDraft(NEEDS_RUNNING_STEPS.slice(0, 3))}
+      />
     ),
   },
   {
@@ -282,6 +400,45 @@ export const DEPLOYMENT_PROJECT_STATES: SceneState[] = [
 
 /** Every decided state of a group's Deployment page. */
 export const DEPLOYMENT_GROUP_STATES: SceneState[] = [
+  {
+    id: 'start-asks-aws',
+    title: 'Group start asks for AWS once',
+    description:
+      'A deploy check in the picked projects needs the AWS sign-in: one ask covers the whole group start, which goes by itself once signed in.',
+    render: () => (
+      <OnAwsSignIn standing="not-connected">
+        <Group
+          deployment={groupDeployment({
+            runs: GROUP_PAST_RUNS,
+            groupRuns: [GROUP_PAST],
+            signInAsk: GROUP_START_ASK,
+          })}
+        />
+      </OnAwsSignIn>
+    ),
+  },
+  {
+    id: 'stopped-member',
+    title: 'A stopped project keeps its card',
+    description:
+      'One project of the group deployment was stopped while the other runs on: it keeps its card, Cancelled, and offers Start again in its place.',
+    render: () => (
+      <Group
+        deployment={groupDeployment({ runs: GROUP_STOPPED_RUNS, groupRuns: [GROUP_STOPPED] })}
+      />
+    ),
+  },
+  {
+    id: 'restarted-member',
+    title: 'Started again, earlier run kept',
+    description:
+      'The stopped project started again in the same group deployment: its card shows the new run, the stopped one a press away.',
+    render: () => (
+      <Group
+        deployment={groupDeployment({ runs: GROUP_RESTARTED_RUNS, groupRuns: [GROUP_RESTARTED] })}
+      />
+    ),
+  },
   {
     id: 'start',
     title: 'Start several projects',

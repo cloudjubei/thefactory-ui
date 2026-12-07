@@ -42,6 +42,48 @@ export async function completeGroupSignOff(
   return data as ProcessGroupRun
 }
 
+/** Hold the final steps of a group run's Complete: nothing more is approved or merged. */
+export async function holdGroupSignOffComplete(
+  groupRunId: string,
+  body: { decidedVia: ProcessDecisionClient },
+): Promise<ProcessGroupRun> {
+  const { data } = await client.post({
+    url: `${groupRunUrl(groupRunId)}/complete/hold`,
+    body,
+    headers: JSON_HEADERS,
+    throwOnError: true,
+  })
+  return data as ProcessGroupRun
+}
+
+/** Resume a held Complete from where it was. */
+export async function resumeGroupSignOffComplete(
+  groupRunId: string,
+  body: { decidedVia: ProcessDecisionClient },
+): Promise<ProcessGroupRun> {
+  const { data } = await client.post({
+    url: `${groupRunUrl(groupRunId)}/complete/resume`,
+    body,
+    headers: JSON_HEADERS,
+    throwOnError: true,
+  })
+  return data as ProcessGroupRun
+}
+
+/** Take a cancelled group run back up, its legs with it. */
+export async function reviveGroupRun(
+  groupRunId: string,
+  body: { decidedVia: ProcessDecisionClient },
+): Promise<ProcessGroupRun> {
+  const { data } = await client.post({
+    url: `${groupRunUrl(groupRunId)}/revive`,
+    body,
+    headers: JSON_HEADERS,
+    throwOnError: true,
+  })
+  return data as ProcessGroupRun
+}
+
 /** Try again what failed of an approved sign-off. */
 export async function retryGroupSignOff(groupRunId: string): Promise<GroupSignOffData> {
   const { data } = await client.post({

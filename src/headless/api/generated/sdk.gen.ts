@@ -48,6 +48,9 @@ import type {
   AddProcessGroupLegData,
   AddProcessGroupLegErrors,
   AddProcessGroupLegResponses,
+  AddProcessGroupRecordingExtraData,
+  AddProcessGroupRecordingExtraErrors,
+  AddProcessGroupRecordingExtraResponses,
   AddProcessRunTestSessionProofData,
   AddProcessRunTestSessionProofErrors,
   AddProcessRunTestSessionProofResponses,
@@ -135,6 +138,9 @@ import type {
   BringInProcessRunPushedCommitsData,
   BringInProcessRunPushedCommitsErrors,
   BringInProcessRunPushedCommitsResponses,
+  BuildProcessGroupRunDemoData,
+  BuildProcessGroupRunDemoErrors,
+  BuildProcessGroupRunDemoResponses,
   CancelBackgroundJobData,
   CancelBackgroundJobErrors,
   CancelBackgroundJobResponses,
@@ -216,6 +222,12 @@ import type {
   ConfirmDeploymentStepResponses,
   ConfirmOverseerLocalOnlyData,
   ConfirmOverseerLocalOnlyResponses,
+  ConnectGroupToolsRemoteData,
+  ConnectGroupToolsRemoteErrors,
+  ConnectGroupToolsRemoteResponses,
+  ConnectProjectToolsRemoteData,
+  ConnectProjectToolsRemoteErrors,
+  ConnectProjectToolsRemoteResponses,
   ConsolidateChatData,
   ConsolidateChatErrors,
   ConsolidateChatResponses,
@@ -396,6 +408,9 @@ import type {
   DeleteProcessData,
   DeleteProcessErrors,
   DeleteProcessGroupRunData,
+  DeleteProcessGroupRunDemoData,
+  DeleteProcessGroupRunDemoErrors,
+  DeleteProcessGroupRunDemoResponses,
   DeleteProcessGroupRunErrors,
   DeleteProcessGroupRunResponses,
   DeleteProcessResponses,
@@ -468,6 +483,9 @@ import type {
   EditGroupMcpServerData,
   EditGroupMcpServerErrors,
   EditGroupMcpServerResponses,
+  EditProcessGroupRecordingExtraData,
+  EditProcessGroupRecordingExtraErrors,
+  EditProcessGroupRecordingExtraResponses,
   EditProjectMcpServerData,
   EditProjectMcpServerErrors,
   EditProjectMcpServerResponses,
@@ -672,6 +690,9 @@ import type {
   GetGroupTicketTabsData,
   GetGroupTicketTabsErrors,
   GetGroupTicketTabsResponses,
+  GetGroupToolsData,
+  GetGroupToolsErrors,
+  GetGroupToolsResponses,
   GetKnowledgeEvaluationSettingsData,
   GetKnowledgeEvaluationSettingsErrors,
   GetKnowledgeEvaluationSettingsResponses,
@@ -727,6 +748,9 @@ import type {
   GetProcessGroupRunDeliveryData,
   GetProcessGroupRunDeliveryErrors,
   GetProcessGroupRunDeliveryResponses,
+  GetProcessGroupRunDemoData,
+  GetProcessGroupRunDemoErrors,
+  GetProcessGroupRunDemoResponses,
   GetProcessGroupRunErrors,
   GetProcessGroupRunResponses,
   GetProcessGroupRunTicketFeedbackData,
@@ -827,6 +851,9 @@ import type {
   GetProjectSupervisorData,
   GetProjectSupervisorErrors,
   GetProjectSupervisorResponses,
+  GetProjectToolsData,
+  GetProjectToolsErrors,
+  GetProjectToolsResponses,
   GetProviderConnectionData,
   GetProviderConnectionErrors,
   GetProviderConnectionResponses,
@@ -947,6 +974,9 @@ import type {
   HideChatFromListData,
   HideChatFromListErrors,
   HideChatFromListResponses,
+  HoldProcessGroupRunCompleteData,
+  HoldProcessGroupRunCompleteErrors,
+  HoldProcessGroupRunCompleteResponses,
   ImportConnectionItemData,
   ImportConnectionItemErrors,
   ImportConnectionItemResponses,
@@ -1079,6 +1109,9 @@ import type {
   ListGroupTicketsData,
   ListGroupTicketsErrors,
   ListGroupTicketsResponses,
+  ListGroupToolFilesData,
+  ListGroupToolFilesErrors,
+  ListGroupToolFilesResponses,
   ListLlmConfigsData,
   ListLlmConfigsErrors,
   ListLlmConfigsResponses,
@@ -1137,6 +1170,9 @@ import type {
   ListProjectsGroupsData,
   ListProjectsGroupsResponses,
   ListProjectsResponses,
+  ListProjectToolFilesData,
+  ListProjectToolFilesErrors,
+  ListProjectToolFilesResponses,
   ListProviderConnectionsData,
   ListProviderConnectionsErrors,
   ListProviderConnectionsResponses,
@@ -1365,6 +1401,9 @@ import type {
   ReadGroupTicketPreviewData,
   ReadGroupTicketPreviewErrors,
   ReadGroupTicketPreviewResponses,
+  ReadGroupToolFileData,
+  ReadGroupToolFileErrors,
+  ReadGroupToolFileResponses,
   ReadOverseerGithubSignInData,
   ReadOverseerGithubSignInErrors,
   ReadOverseerGithubSignInResponses,
@@ -1374,6 +1413,9 @@ import type {
   ReadProjectTicketPreviewData,
   ReadProjectTicketPreviewErrors,
   ReadProjectTicketPreviewResponses,
+  ReadProjectToolFileData,
+  ReadProjectToolFileErrors,
+  ReadProjectToolFileResponses,
   ReadProviderOAuthSetupData,
   ReadProviderOAuthSetupErrors,
   ReadProviderOAuthSetupResponses,
@@ -1383,6 +1425,9 @@ import type {
   RebuildChatOpenChangesData,
   RebuildChatOpenChangesErrors,
   RebuildChatOpenChangesResponses,
+  RebuildProcessGroupRunDemoData,
+  RebuildProcessGroupRunDemoErrors,
+  RebuildProcessGroupRunDemoResponses,
   RecomputeDailyUsageData,
   RecomputeDailyUsageErrors,
   RecomputeDailyUsageResponses,
@@ -1424,6 +1469,9 @@ import type {
   RemoveGroupMcpServerResponses,
   RemoveOverseerRemoteData,
   RemoveOverseerRemoteResponses,
+  RemoveProcessGroupRecordingExtraData,
+  RemoveProcessGroupRecordingExtraErrors,
+  RemoveProcessGroupRecordingExtraResponses,
   RemoveProjectMcpServerData,
   RemoveProjectMcpServerErrors,
   RemoveProjectMcpServerResponses,
@@ -1505,6 +1553,9 @@ import type {
   ResumeCompletionData,
   ResumeCompletionErrors,
   ResumeCompletionResponses,
+  ResumeProcessGroupRunCompleteData,
+  ResumeProcessGroupRunCompleteErrors,
+  ResumeProcessGroupRunCompleteResponses,
   ResumeProcessGroupRunData,
   ResumeProcessGroupRunErrors,
   ResumeProcessGroupRunResponses,
@@ -1556,6 +1607,9 @@ import type {
   RevealWebSearchKeyData,
   RevealWebSearchKeyErrors,
   RevealWebSearchKeyResponses,
+  ReviveProcessGroupRunData,
+  ReviveProcessGroupRunErrors,
+  ReviveProcessGroupRunResponses,
   ReviveProcessRunData,
   ReviveProcessRunErrors,
   ReviveProcessRunResponses,
@@ -1603,6 +1657,9 @@ import type {
   SaveGroupAgentTypeSlotsData,
   SaveGroupAgentTypeSlotsErrors,
   SaveGroupAgentTypeSlotsResponses,
+  SaveGroupToolFileData,
+  SaveGroupToolFileErrors,
+  SaveGroupToolFileResponses,
   SaveProcessData,
   SaveProcessErrors,
   SaveProcessResponses,
@@ -1612,6 +1669,9 @@ import type {
   SaveProjectAgentTypeSlotsData,
   SaveProjectAgentTypeSlotsErrors,
   SaveProjectAgentTypeSlotsResponses,
+  SaveProjectToolFileData,
+  SaveProjectToolFileErrors,
+  SaveProjectToolFileResponses,
   SaveSlackThreadToKnowledgeData,
   SaveSlackThreadToKnowledgeErrors,
   SaveSlackThreadToKnowledgeResponses,
@@ -1712,6 +1772,9 @@ import type {
   SetProcessGroupLegBaseData,
   SetProcessGroupLegBaseErrors,
   SetProcessGroupLegBaseResponses,
+  SetProcessGroupRecordingLinkData,
+  SetProcessGroupRecordingLinkErrors,
+  SetProcessGroupRecordingLinkResponses,
   SetProcessRunCleanupItemData,
   SetProcessRunCleanupItemErrors,
   SetProcessRunCleanupItemResponses,
@@ -1840,6 +1903,9 @@ import type {
   StopDeploymentData,
   StopDeploymentErrors,
   StopDeploymentResponses,
+  StopProcessGroupRunDemoData,
+  StopProcessGroupRunDemoErrors,
+  StopProcessGroupRunDemoResponses,
   StopProcessRunAgentPauseData,
   StopProcessRunAgentPauseErrors,
   StopProcessRunAgentPauseResponses,
@@ -1971,6 +2037,9 @@ import type {
   UploadFileData,
   UploadFileErrors,
   UploadFileResponses,
+  UploadProcessGroupRecordingFileData,
+  UploadProcessGroupRecordingFileErrors,
+  UploadProcessGroupRecordingFileResponses,
   ValidateProcessData,
   ValidateProcessResponses,
   VerifyCliRunReviewData,
@@ -4401,6 +4470,93 @@ export const deliverProcessGroupReviewHandoff = <ThrowOnError extends boolean = 
     },
   })
 
+export const setProcessGroupRecordingLink = <ThrowOnError extends boolean = false>(
+  options: Options<SetProcessGroupRecordingLinkData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    SetProcessGroupRecordingLinkResponses,
+    SetProcessGroupRecordingLinkErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-group-runs/{groupRunId}/recording/link',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+export const addProcessGroupRecordingExtra = <ThrowOnError extends boolean = false>(
+  options: Options<AddProcessGroupRecordingExtraData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    AddProcessGroupRecordingExtraResponses,
+    AddProcessGroupRecordingExtraErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-group-runs/{groupRunId}/recording/extras',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+export const removeProcessGroupRecordingExtra = <ThrowOnError extends boolean = false>(
+  options: Options<RemoveProcessGroupRecordingExtraData, ThrowOnError>,
+) =>
+  (options.client ?? client).delete<
+    RemoveProcessGroupRecordingExtraResponses,
+    RemoveProcessGroupRecordingExtraErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-group-runs/{groupRunId}/recording/extras/{extraId}',
+    ...options,
+  })
+
+export const editProcessGroupRecordingExtra = <ThrowOnError extends boolean = false>(
+  options: Options<EditProcessGroupRecordingExtraData, ThrowOnError>,
+) =>
+  (options.client ?? client).patch<
+    EditProcessGroupRecordingExtraResponses,
+    EditProcessGroupRecordingExtraErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-group-runs/{groupRunId}/recording/extras/{extraId}',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+export const uploadProcessGroupRecordingFile = <ThrowOnError extends boolean = false>(
+  options: Options<UploadProcessGroupRecordingFileData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    UploadProcessGroupRecordingFileResponses,
+    UploadProcessGroupRecordingFileErrors,
+    ThrowOnError
+  >({
+    bodySerializer: null,
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-group-runs/{groupRunId}/recording/file',
+    ...options,
+    headers: {
+      'Content-Type': 'application/octet-stream',
+      ...options.headers,
+    },
+  })
+
 export const completeProcessGroupRun = <ThrowOnError extends boolean = false>(
   options: Options<CompleteProcessGroupRunData, ThrowOnError>,
 ) =>
@@ -4412,6 +4568,42 @@ export const completeProcessGroupRun = <ThrowOnError extends boolean = false>(
     responseType: 'json',
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/process-group-runs/{groupRunId}/complete',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+export const holdProcessGroupRunComplete = <ThrowOnError extends boolean = false>(
+  options: Options<HoldProcessGroupRunCompleteData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    HoldProcessGroupRunCompleteResponses,
+    HoldProcessGroupRunCompleteErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-group-runs/{groupRunId}/complete/hold',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+export const resumeProcessGroupRunComplete = <ThrowOnError extends boolean = false>(
+  options: Options<ResumeProcessGroupRunCompleteData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    ResumeProcessGroupRunCompleteResponses,
+    ResumeProcessGroupRunCompleteErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-group-runs/{groupRunId}/complete/resume',
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -4757,6 +4949,24 @@ export const reopenProcessGroupRun = <ThrowOnError extends boolean = false>(
     ...options,
   })
 
+export const reviveProcessGroupRun = <ThrowOnError extends boolean = false>(
+  options: Options<ReviveProcessGroupRunData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    ReviveProcessGroupRunResponses,
+    ReviveProcessGroupRunErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-group-runs/{groupRunId}/revive',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
 export const cancelProcessGroupRun = <ThrowOnError extends boolean = false>(
   options: Options<CancelProcessGroupRunData, ThrowOnError>,
 ) =>
@@ -4815,6 +5025,80 @@ export const askForProcessGroupRunTicketFeedbackChanges = <ThrowOnError extends 
       'Content-Type': 'application/json',
       ...options.headers,
     },
+  })
+
+export const deleteProcessGroupRunDemo = <ThrowOnError extends boolean = false>(
+  options: Options<DeleteProcessGroupRunDemoData, ThrowOnError>,
+) =>
+  (options.client ?? client).delete<
+    DeleteProcessGroupRunDemoResponses,
+    DeleteProcessGroupRunDemoErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-group-runs/{groupRunId}/demo',
+    ...options,
+  })
+
+export const getProcessGroupRunDemo = <ThrowOnError extends boolean = false>(
+  options: Options<GetProcessGroupRunDemoData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<
+    GetProcessGroupRunDemoResponses,
+    GetProcessGroupRunDemoErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-group-runs/{groupRunId}/demo',
+    ...options,
+  })
+
+export const buildProcessGroupRunDemo = <ThrowOnError extends boolean = false>(
+  options: Options<BuildProcessGroupRunDemoData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    BuildProcessGroupRunDemoResponses,
+    BuildProcessGroupRunDemoErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-group-runs/{groupRunId}/demo',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+export const rebuildProcessGroupRunDemo = <ThrowOnError extends boolean = false>(
+  options: Options<RebuildProcessGroupRunDemoData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    RebuildProcessGroupRunDemoResponses,
+    RebuildProcessGroupRunDemoErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-group-runs/{groupRunId}/demo/rebuild',
+    ...options,
+  })
+
+export const stopProcessGroupRunDemo = <ThrowOnError extends boolean = false>(
+  options: Options<StopProcessGroupRunDemoData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    StopProcessGroupRunDemoResponses,
+    StopProcessGroupRunDemoErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-group-runs/{groupRunId}/demo/stop',
+    ...options,
   })
 
 export const getProcessRunSlots = <ThrowOnError extends boolean = false>(
@@ -9387,6 +9671,180 @@ export const setProjectServeSettings = <ThrowOnError extends boolean = false>(
     responseType: 'json',
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/projects/{projectId}/serve-settings',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+/**
+ * The tools of the project: which tools project holds them and where its repo is. `tools` is null until something is saved into them.
+ */
+export const getProjectTools = <ThrowOnError extends boolean = false>(
+  options: Options<GetProjectToolsData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<GetProjectToolsResponses, GetProjectToolsErrors, ThrowOnError>({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects/{projectId}/tools',
+    ...options,
+  })
+
+/**
+ * Every file on main of each tools the project looks in, in lookup order: a project's own tools, then its group's; a group's own.
+ */
+export const listProjectToolFiles = <ThrowOnError extends boolean = false>(
+  options: Options<ListProjectToolFilesData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<
+    ListProjectToolFilesResponses,
+    ListProjectToolFilesErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects/{projectId}/tools/files',
+    ...options,
+  })
+
+/**
+ * One tools file on main, from the first tools the project looks in that has it — on the same path a project's file wins over its group's.
+ */
+export const readProjectToolFile = <ThrowOnError extends boolean = false>(
+  options: Options<ReadProjectToolFileData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<
+    ReadProjectToolFileResponses,
+    ReadProjectToolFileErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects/{projectId}/tools/file',
+    ...options,
+  })
+
+/**
+ * Save one file into the tools of the project, committed straight to their main; the tools are created by the first save. A path outside the tools, or content holding one of the owner's secret values, is refused.
+ */
+export const saveProjectToolFile = <ThrowOnError extends boolean = false>(
+  options: Options<SaveProjectToolFileData, ThrowOnError>,
+) =>
+  (options.client ?? client).put<
+    SaveProjectToolFileResponses,
+    SaveProjectToolFileErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects/{projectId}/tools/file',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+/**
+ * Connect a git remote to the tools of the project — the only way they leave this machine: origin is set to it and main pushed there, and main is pushed again after each landing. A bad remote, or a push that fails, changes nothing (400); tools that do not exist yet cannot be connected (409).
+ */
+export const connectProjectToolsRemote = <ThrowOnError extends boolean = false>(
+  options: Options<ConnectProjectToolsRemoteData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    ConnectProjectToolsRemoteResponses,
+    ConnectProjectToolsRemoteErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects/{projectId}/tools/remote',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+/**
+ * The tools of the group: which tools project holds them and where its repo is. `tools` is null until something is saved into them.
+ */
+export const getGroupTools = <ThrowOnError extends boolean = false>(
+  options: Options<GetGroupToolsData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<GetGroupToolsResponses, GetGroupToolsErrors, ThrowOnError>({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/groups/{groupId}/tools',
+    ...options,
+  })
+
+/**
+ * Every file on main of each tools the group looks in, in lookup order: a project's own tools, then its group's; a group's own.
+ */
+export const listGroupToolFiles = <ThrowOnError extends boolean = false>(
+  options: Options<ListGroupToolFilesData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<
+    ListGroupToolFilesResponses,
+    ListGroupToolFilesErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/groups/{groupId}/tools/files',
+    ...options,
+  })
+
+/**
+ * One tools file on main, from the first tools the group looks in that has it — on the same path a project's file wins over its group's.
+ */
+export const readGroupToolFile = <ThrowOnError extends boolean = false>(
+  options: Options<ReadGroupToolFileData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<ReadGroupToolFileResponses, ReadGroupToolFileErrors, ThrowOnError>(
+    {
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }],
+      url: '/api/v1/groups/{groupId}/tools/file',
+      ...options,
+    },
+  )
+
+/**
+ * Save one file into the tools of the group, committed straight to their main; the tools are created by the first save. A path outside the tools, or content holding one of the owner's secret values, is refused.
+ */
+export const saveGroupToolFile = <ThrowOnError extends boolean = false>(
+  options: Options<SaveGroupToolFileData, ThrowOnError>,
+) =>
+  (options.client ?? client).put<SaveGroupToolFileResponses, SaveGroupToolFileErrors, ThrowOnError>(
+    {
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }],
+      url: '/api/v1/groups/{groupId}/tools/file',
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        ...options.headers,
+      },
+    },
+  )
+
+/**
+ * Connect a git remote to the tools of the group — the only way they leave this machine: origin is set to it and main pushed there, and main is pushed again after each landing. A bad remote, or a push that fails, changes nothing (400); tools that do not exist yet cannot be connected (409).
+ */
+export const connectGroupToolsRemote = <ThrowOnError extends boolean = false>(
+  options: Options<ConnectGroupToolsRemoteData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    ConnectGroupToolsRemoteResponses,
+    ConnectGroupToolsRemoteErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/groups/{groupId}/tools/remote',
     ...options,
     headers: {
       'Content-Type': 'application/json',

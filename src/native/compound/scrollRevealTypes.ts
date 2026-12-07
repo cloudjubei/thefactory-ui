@@ -6,4 +6,8 @@ import type { View } from 'react-native'
  */
 export type ScrollReveal = {
   reveal?: (target: View | null) => void
+  /** Where a view's top is in the scrolled content, handed to `onTop`. */
+  measure?: (target: View | null, onTop: (y: number) => void) => void
+  /** Hear when the person starts scrolling; answers how to stop listening. */
+  onUserScroll?: (listener: () => void) => () => void
 }

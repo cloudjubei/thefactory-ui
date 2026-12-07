@@ -363,7 +363,7 @@ function StorySignoffPanel({
   })
   const { theme, status } = useNativeTheme()
   const { resolveDependency } = useStories()
-  const { projects } = useProjects()
+  const { allProjects: projects } = useProjects()
   const signOffFiles = useSignOffFiles()
   const { reload: reloadEvidence } = evidence
   const addFile = useCallback(

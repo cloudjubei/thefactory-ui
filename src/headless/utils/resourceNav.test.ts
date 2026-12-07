@@ -196,3 +196,65 @@ describe('resolveResourceNav', () => {
     })
   })
 })
+
+describe('resolveResourceNav with every project', () => {
+  const projects = [
+    { id: 'acme-web' },
+    { id: 'acme-web-tools', toolsOf: { projectId: 'acme-web' } },
+    { id: 'group-acme-tools', toolsOf: { groupId: 'acme' } },
+  ]
+
+  it('opens a project tools run in the project', () => {
+    expect(
+      resolveResourceNav({ kind: 'run', projectId: 'acme-web-tools', runId: 'r1' }, projects),
+    ).toEqual({ type: 'path', path: '/projects/acme-web/process-runs/r1' })
+  })
+
+  it("opens anything else of an owner's tools in the owner's Tools tab", () => {
+    expect(
+      resolveResourceNav({ kind: 'note', projectId: 'acme-web-tools', noteId: 'n' }, projects),
+    ).toEqual({ type: 'path', path: '/projects/acme-web/tools' })
+    expect(
+      resolveResourceNav({ kind: 'run', projectId: 'group-acme-tools', runId: 'r' }, projects),
+    ).toEqual({ type: 'path', path: '/groups/acme/tools' })
+  })
+
+  it("opens a tools story or feature on the owner's tools story page", () => {
+    expect(
+      resolveResourceNav({ kind: 'story', projectId: 'acme-web-tools', storyId: 's' }, projects),
+    ).toEqual({ type: 'path', path: '/projects/acme-web/tools/stories/s' })
+    expect(
+      resolveResourceNav(
+        { kind: 'feature', projectId: 'group-acme-tools', storyId: 's', featureId: 'f' },
+        projects,
+      ),
+    ).toEqual({ type: 'path', path: '/groups/acme/tools/stories/s?feature=f' })
+  })
+
+  it("opens a tools process in the owner's library, a group's in its Tools tab", () => {
+    expect(
+      resolveResourceNav(
+        { kind: 'process', projectId: 'acme-web-tools', processId: 'p' },
+        projects,
+      ),
+    ).toEqual({ type: 'process', projectId: 'acme-web', processId: 'p' })
+    expect(
+      resolveResourceNav(
+        { kind: 'process', projectId: 'group-acme-tools', processId: 'p' },
+        projects,
+      ),
+    ).toEqual({ type: 'path', path: '/groups/acme/tools' })
+  })
+
+  it('leaves links of other projects, and every link without the projects, as they are', () => {
+    const story: ResourceLink = { kind: 'story', projectId: 'acme-web', storyId: 's' }
+    expect(resolveResourceNav(story, projects)).toEqual(resolveResourceNav(story))
+    const process: ResourceLink = { kind: 'process', projectId: 'acme-web', processId: 'p' }
+    expect(resolveResourceNav(process, projects)).toEqual(resolveResourceNav(process))
+    const tools: ResourceLink = { kind: 'story', projectId: 'acme-web-tools', storyId: 's' }
+    expect(resolveResourceNav(tools)).toEqual({
+      type: 'path',
+      path: '/projects/acme-web-tools/stories/s',
+    })
+  })
+})

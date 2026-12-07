@@ -1,6 +1,7 @@
 import { Fragment, useId, useMemo, useState, type ReactNode } from 'react'
 
 import {
+  useToolsProjectIds,
   GROUP_STORY_ACTION_LABELS,
   GROUP_STORY_PAGE_LABELS,
   groupStoryLinksText,
@@ -27,6 +28,7 @@ import {
 import { IconChat, IconChevron, IconDelete, IconEdit } from '../../icons'
 import { Button } from '../../primitives/Button'
 import { ConfirmDialog } from '../../primitives/Modal'
+import ProjectChip from '../chips/ProjectChip'
 import TicketChip from '../chips/TicketChip'
 import Markdown from '../Markdown'
 import GroupPlanGate from '../process/GroupPlanGate'
@@ -506,12 +508,17 @@ function PartCard({
 }) {
   const needs = groupStoryNeedTitles(part, story)
   const place = groupStoryPartPlace(story, part)
+  const tools = useToolsProjectIds().has(part.projectId)
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-(--border-subtle) bg-(--surface-raised) p-3">
       <div className="flex items-center gap-2">
-        <span className="min-w-0 truncate text-[12.5px] font-semibold text-(--text-primary)">
-          {part.projectTitle}
-        </span>
+        {tools ? (
+          <ProjectChip label={part.projectTitle} tools nonActionable className="min-w-0" />
+        ) : (
+          <span className="min-w-0 truncate text-[12.5px] font-semibold text-(--text-primary)">
+            {part.projectTitle}
+          </span>
+        )}
         {place ? <span className="shrink-0 text-[11px] text-(--text-muted)">{place}</span> : null}
         <span className="grow" />
         {part.status ? <StatusControl status={part.status} /> : null}

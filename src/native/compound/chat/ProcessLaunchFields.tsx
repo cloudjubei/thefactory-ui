@@ -26,6 +26,8 @@ import {
   type ProcessLaunchRepos,
   type ProcessLaunchVariantDraft,
   type ProcessPickChoice,
+  type ToolsTreeRoot,
+  asToolsFileRef,
 } from '../../../headless'
 import { nativeFontFamilies, nativeRadii, nativeSpace } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
@@ -41,6 +43,7 @@ import {
 } from '../../primitives/Select'
 import { Textarea } from '../../primitives/Textarea'
 import RefChip from '../chips/RefChip'
+import ToolsFilePicker from '../files/ToolsFilePicker'
 
 /** A note the form can pick. */
 export type ProcessLaunchNote = ProcessLaunchNoteName
@@ -59,6 +62,8 @@ export type ProcessLaunchFieldsProps = {
   onOpenVariant?: (inputName: string, variantKey: string) => void
   /** The processes an input that names a process can pick, by input name. */
   processChoices?: Readonly<Record<string, readonly ProcessPickChoice[]>>
+  /** The tools a tools file input picks from: the project's, then its group's. */
+  toolsRoots?: readonly ToolsTreeRoot[]
 }
 
 const NONE = '__none__'
@@ -294,10 +299,23 @@ function InputField({
   if (field.kind === 'refs') {
     return (
       <RefRows
-        rows={typeof value === 'string' || !value ? [] : value}
+        rows={Array.isArray(value) ? (value as readonly ProcessLaunchRefDraft[]) : []}
         fieldKey={fieldKey}
         props={props}
         onChange={onChange}
+      />
+    )
+  }
+  if (field.kind === 'tools-file') {
+    return (
+      <ToolsFilePicker
+        label={field.label}
+        value={asToolsFileRef(value)}
+        roots={props.toolsRoots ?? []}
+        {...(field.required ? {} : { optional: true })}
+        bad={bad}
+        busy={busy}
+        onPick={(ref) => onChange(ref ?? '')}
       />
     )
   }

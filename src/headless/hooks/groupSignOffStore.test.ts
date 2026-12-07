@@ -11,6 +11,9 @@ const api = vi.hoisted(() => ({
   saveSignOffOutput: vi.fn(),
   readSignOffAttachment: vi.fn(),
   completeGroupSignOff: vi.fn(),
+  holdGroupSignOffComplete: vi.fn(),
+  resumeGroupSignOffComplete: vi.fn(),
+  reviveGroupRun: vi.fn(),
 }))
 
 vi.mock('../api/groupSignOffApi', () => api)
@@ -512,6 +515,119 @@ describe('Complete', () => {
     const s = await opened()
     expect(await s.complete()).toBe(false)
     expect(api.completeGroupSignOff).not.toHaveBeenCalled()
+  })
+
+  it('sends nothing while a repo has work not published', async () => {
+    api.readGroupSignOff.mockResolvedValueOnce(
+      view('a', { complete: { ...offered, unpublished: ['be'] } }),
+    )
+    const s = store()
+    await s.refresh()
+    expect(await s.complete()).toBe(false)
+    expect(api.completeGroupSignOff).not.toHaveBeenCalled()
+  })
+})
+
+describe('holding and resuming a Complete', () => {
+  const completing = { pullRequests: 2, completing: true as const }
+  const under = async (complete: GroupSignOffData['complete'] = completing) => {
+    api.readGroupSignOff.mockResolvedValueOnce(view('a', { canDecide: false, complete }))
+    const s = store()
+    await s.refresh()
+    return s
+  }
+
+  it('shows it held at once, before the answer, and sends who held it', async () => {
+    const s = await under()
+    const holding = deferred<unknown>()
+    api.holdGroupSignOffComplete.mockReturnValueOnce(holding.promise)
+    api.readGroupSignOff.mockResolvedValueOnce(
+      view('a', { canDecide: false, complete: { ...completing, held: true } }),
+    )
+    const sent = s.holdComplete()
+    expect(s.getState().acting).toBe('hold')
+    expect(s.getState().data?.complete?.held).toBe(true)
+    holding.resolve({ id: 'g1' })
+    expect(await sent).toBe(true)
+    expect(api.holdGroupSignOffComplete).toHaveBeenCalledWith('g1', { decidedVia: 'web' })
+    expect(s.getState().acting).toBeUndefined()
+  })
+
+  it('shows it resumed at once and sends who resumed it', async () => {
+    const s = await under({ ...completing, held: true })
+    api.resumeGroupSignOffComplete.mockResolvedValueOnce({ id: 'g1' })
+    api.readGroupSignOff.mockResolvedValueOnce(
+      view('a', { canDecide: false, complete: completing }),
+    )
+    const sent = s.resumeComplete()
+    expect(s.getState().data?.complete?.held).toBeUndefined()
+    expect(await sent).toBe(true)
+    expect(api.resumeGroupSignOffComplete).toHaveBeenCalledWith('g1', { decidedVia: 'web' })
+  })
+
+  it('goes back and says why when the hold is refused', async () => {
+    const s = await under()
+    api.holdGroupSignOffComplete.mockRejectedValueOnce(refused(400, 'This group run has ended.'))
+    api.readGroupSignOff.mockResolvedValueOnce(
+      view('a', { canDecide: false, complete: completing }),
+    )
+    expect(await s.holdComplete()).toBe(false)
+    expect(s.getState().actionError).toBe('This group run has ended.')
+    expect(s.getState().data?.complete?.held).toBeUndefined()
+  })
+
+  it('sends nothing with no Complete under way, or one already the way asked', async () => {
+    const idle = await opened()
+    expect(await idle.holdComplete()).toBe(false)
+    const held = await under({ ...completing, held: true })
+    expect(await held.holdComplete()).toBe(false)
+    const going = await under()
+    expect(await going.resumeComplete()).toBe(false)
+    expect(api.holdGroupSignOffComplete).not.toHaveBeenCalled()
+    expect(api.resumeGroupSignOffComplete).not.toHaveBeenCalled()
+  })
+})
+
+describe('reviving a cancelled group run', () => {
+  const cancelled = async (canRevive = true) => {
+    api.readGroupSignOff.mockResolvedValueOnce(
+      view('a', { status: 'cancelled', canDecide: false, canRevive }),
+    )
+    const s = store()
+    await s.refresh()
+    return s
+  }
+
+  it('shows it running at once and sends who revived it', async () => {
+    const s = await cancelled()
+    const reviving = deferred<unknown>()
+    api.reviveGroupRun.mockReturnValueOnce(reviving.promise)
+    api.readGroupSignOff.mockResolvedValueOnce(view('a', { status: 'parked', canRevive: false }))
+    const sent = s.revive()
+    expect(s.getState()).toMatchObject({
+      acting: 'revive',
+      data: { status: 'running', canRevive: false },
+    })
+    reviving.resolve({ id: 'g1' })
+    expect(await sent).toBe(true)
+    expect(api.reviveGroupRun).toHaveBeenCalledWith('g1', { decidedVia: 'web' })
+  })
+
+  it('goes back and says why when it is refused', async () => {
+    const s = await cancelled()
+    api.reviveGroupRun.mockRejectedValueOnce(
+      refused(400, 'Only a cancelled group run can be revived.'),
+    )
+    api.readGroupSignOff.mockResolvedValueOnce(view('a', { status: 'cancelled', canRevive: true }))
+    expect(await s.revive()).toBe(false)
+    expect(s.getState().actionError).toBe('Only a cancelled group run can be revived.')
+    expect(s.getState().data).toMatchObject({ status: 'cancelled', canRevive: true })
+  })
+
+  it('sends nothing for a group run it cannot revive', async () => {
+    const s = await cancelled(false)
+    expect(await s.revive()).toBe(false)
+    expect(api.reviveGroupRun).not.toHaveBeenCalled()
   })
 })
 
