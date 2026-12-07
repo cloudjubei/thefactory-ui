@@ -1,5 +1,4 @@
 import { useEffect, type RefObject } from 'react'
-import type { View } from 'react-native'
 
 import {
   isKeepingInView,
@@ -9,21 +8,20 @@ import {
 } from '../../headless/utils/keepInView'
 import { KEEP_IN_VIEW_POLL_MS } from '../../headless/utils/keepInViewConstants'
 import { useScrollReveal } from '../compound/ScrollRevealContext'
+import type { RevealTarget } from '../compound/scrollRevealTypes'
 
 /**
  * Native peer of web's `useKeepInView`: bring a view into view through the
  * screen's `ScrollRevealProvider`, then keep it there while the layout above
- * settles, until the person scrolls or the settle window ends.
+ * keeps moving, until it has been still a quiet while, the person scrolls, or
+ * the hard cap is reached. The view needs `collapsable={false}`.
  */
-export function useKeepInView(ref: RefObject<View | null>, active: boolean): void {
+export function useKeepInView(ref: RefObject<RevealTarget | null>, active: boolean): void {
   const { reveal, measure, onUserScroll } = useScrollReveal()
   useEffect(() => {
     if (!active || !reveal) return
     reveal(ref.current)
     let state = keepInViewStart(Date.now())
-    measure?.(ref.current, (y) => {
-      state = { ...state, top: y }
-    })
     const timer = setInterval(() => {
       if (!isKeepingInView(state, Date.now())) return done()
       measure?.(ref.current, (y) => {

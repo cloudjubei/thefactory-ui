@@ -2,7 +2,9 @@
 export type KeepInViewState = {
   /** When it was first scrolled to, in ms. */
   startedAt: number
-  /** Where its top last was, against its scroll container; unknown before the first look. */
+  /** When it was last scrolled to, in ms. */
+  scrolledAt: number
+  /** Where its top was when it was last scrolled to, against its scroll container; unknown before the first look. */
   top?: number
   /** The person scrolled since: it is theirs now, and nothing scrolls again. */
   stopped: boolean

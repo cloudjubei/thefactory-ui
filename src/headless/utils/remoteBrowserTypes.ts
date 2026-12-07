@@ -162,3 +162,9 @@ export type RemoteBrowserStoreOptions = {
    */
   onAddNotes?: (notes: AppNote[]) => void
 }
+
+/** The page view's badge of who drives the page shown, from `driverBadge`. */
+export type RemoteBrowserDriverBadge = {
+  tone: 'running' | 'empty'
+  label: string
+}

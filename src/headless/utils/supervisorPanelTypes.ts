@@ -78,6 +78,8 @@ export interface SupervisorPanelView {
   switchDetail: string
   /** The model it moves a run to on a credit or rate stop, when one is set. */
   fallbackLine?: string
+  /** With a fallback set on the Overseer: what else runs on it. */
+  fallbackUses?: string
   /** The Overseer's only: the fallback model and its picker. */
   fallback?: SupervisorFallbackView
   /** Newest first. */

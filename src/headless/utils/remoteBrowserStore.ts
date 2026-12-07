@@ -10,6 +10,7 @@ import {
   toChatAppNote,
 } from './remoteBrowser'
 import { normalizeAddress } from './webAddress'
+import { agentPageOf } from './remoteBrowserAgent'
 import {
   REMOTE_BROWSER_AGENT_CLEAR_MS,
   REMOTE_BROWSER_EMPTY_STATE,
@@ -210,35 +211,13 @@ export class RemoteBrowserStore {
 
   async close(): Promise<void> {
     const session = shownSession(this.state)
-    if (!session || session.holder?.kind === 'agent' || this.closing === session.sessionId) return
-    const before = this.state
-    this.closing = session.sessionId
-    const sessions = before.sessions.filter((s) => s.sessionId !== session.sessionId)
-    const next = newest(sessions)
-    this.set({ sessions, draft: null })
-    if (next) this.showSession(next)
-    else this.set({ shownId: null, status: 'idle', frame: null, address: '', title: '' })
-    this.sync()
-    try {
-      await this.options.api.close(
-        this.projectOf(session.sessionId),
-        this.options.context,
-        session.sessionId,
-      )
-    } catch {
-      this.set({
-        sessions: before.sessions,
-        shownId: before.shownId,
-        status: before.status,
-        frame: before.frame,
-        address: before.address,
-        title: before.title,
-        error: REMOTE_BROWSER_TEXT.closeFailed,
-      })
-      this.sync()
-    } finally {
-      this.closing = null
-    }
+    if (session && session.holder?.kind !== 'agent') await this.closeSession(session)
+  }
+
+  /** Closes the chat's agent's page, as the person asks once the agent is done with it. */
+  async closeAgentPage(): Promise<void> {
+    const session = agentPageOf(this.state)
+    if (session) await this.closeSession(session)
   }
 
   setMode(mode: RemoteBrowserMode): void {
@@ -344,6 +323,41 @@ export class RemoteBrowserStore {
 
   dismissError(): void {
     this.set({ error: null })
+  }
+
+  private async closeSession(session: RemoteBrowserSession): Promise<void> {
+    if (this.closing === session.sessionId) return
+    const before = this.state
+    this.closing = session.sessionId
+    const sessions = before.sessions.filter((s) => s.sessionId !== session.sessionId)
+    this.set({ sessions })
+    if (session.sessionId === before.shownId) {
+      const next = newest(sessions)
+      this.set({ draft: null })
+      if (next) this.showSession(next)
+      else this.set({ shownId: null, status: 'idle', frame: null, address: '', title: '' })
+    }
+    this.sync()
+    try {
+      await this.options.api.close(
+        this.projectOf(session.sessionId),
+        this.options.context,
+        session.sessionId,
+      )
+    } catch {
+      this.set({
+        sessions: before.sessions,
+        shownId: before.shownId,
+        status: before.status,
+        frame: before.frame,
+        address: before.address,
+        title: before.title,
+        error: REMOTE_BROWSER_TEXT.closeFailed,
+      })
+      this.sync()
+    } finally {
+      this.closing = null
+    }
   }
 
   private follow(projectId: string): void {

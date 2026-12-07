@@ -274,11 +274,12 @@ export {
 export { default as ToneBadge, type ToneBadgeProps } from './compound/chips/ToneBadge'
 export { default as DurationChip, type DurationChipProps } from './compound/chips/DurationChip'
 export { default as ProjectChip, type ProjectChipProps } from './compound/chips/ProjectChip'
+export { default as ToolsFileChip, type ToolsFileChipProps } from './compound/chips/ToolsFileChip'
 export { default as ProjectName, type ProjectNameProps } from './compound/chips/ProjectName'
 export { useScrollRevealFor } from './hooks/useScrollRevealFor'
 export { useKeepInView } from './hooks/useKeepInView'
 export { ScrollRevealProvider, useScrollReveal } from './compound/ScrollRevealContext'
-export type { ScrollReveal } from './compound/scrollRevealTypes'
+export type { RevealScroller, RevealTarget, ScrollReveal } from './compound/scrollRevealTypes'
 export {
   default as StatusChip,
   type ChipState,

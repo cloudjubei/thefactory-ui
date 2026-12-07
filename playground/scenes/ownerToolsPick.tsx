@@ -2,25 +2,36 @@ import { useMemo, useState, type ReactNode } from 'react'
 import type { ProcessStep } from 'thefactory-tools/types'
 import {
   PROCESS_KIND_BLURB,
+  ProjectsContext,
+  patchToolsChipOf,
   processLaunchDraft,
   processLaunchProblem,
   processLaunchRepos,
   processRunAskView,
   type ProcessLaunchDraft,
+  type ProcessVariantFact,
   type ToolsFileRef,
   type ToolsTreeRoot,
 } from 'thefactory-ui/headless'
 import { ProcessScriptPick, Surface, ToolsFilePicker } from 'thefactory-ui/web'
 import ProcessLaunchFields from '../../src/web/compound/chat/ProcessLaunchFields'
 import ToolAskCard from '../../src/web/compound/chat/ToolAskCard'
+import { VariantFacts } from '../../src/web/compound/process/ProcessVariantReport'
 import type { Scene } from '../showcase/types'
 import {
   GROUP_ROOT,
+  PATCH_NOTES,
+  PATCH_READ_FROM,
   PICKED_SCRIPT,
   PROJECT_ROOT,
   SCRIPT_DEFINITION_INPUTS,
   SCRIPT_STEP,
   TRIAL_INPUTS,
+  VARIANT_PATCH_EMPTY,
+  VARIANT_PATCH_FOLDED,
+  VARIANT_PATCH_INPUTS,
+  VARIANT_PATCH_PICKED,
+  projectsValue,
 } from './ownerToolsFixtures'
 
 const noop = () => {}
@@ -69,6 +80,72 @@ function LaunchCard({ picked }: { picked: ToolsFileRef | undefined }) {
         />
       </ToolAskCard>
     </Where>
+  )
+}
+
+/** The launch card of a process that tries variants, each a ref with a patch from a note or a tools file. */
+function VariantPatchCard({ values }: { values: Record<string, unknown> }) {
+  const [draft, setDraft] = useState<ProcessLaunchDraft>(() =>
+    processLaunchDraft(VARIANT_PATCH_INPUTS, REPOS, values),
+  )
+  const problem = useMemo(() => processLaunchProblem(VARIANT_PATCH_INPUTS, draft), [draft])
+  return (
+    <Where title="Launch card · variants">
+      <ToolAskCard
+        view={processRunAskView('Compare versions')}
+        busy={false}
+        onApprove={noop}
+        onDeny={noop}
+        onLater={noop}
+      >
+        <ProcessLaunchFields
+          inputs={VARIANT_PATCH_INPUTS}
+          draft={draft}
+          repos={REPOS}
+          problem={problem}
+          marked={false}
+          notes={PATCH_NOTES}
+          busy={false}
+          toolsRoots={BOTH}
+          onChange={setDraft}
+        />
+      </ToolAskCard>
+    </Where>
+  )
+}
+
+const READ_FACTS: ProcessVariantFact[] = [
+  { key: 'ref', kind: 'ref', text: 'b71f03d' },
+  { key: 'patch', kind: 'tools', file: patchToolsChipOf({ patchFrom: PATCH_READ_FROM })! },
+]
+
+const NAMED_FACTS: ProcessVariantFact[] = [
+  { key: 'ref', kind: 'ref', text: 'b71f03d' },
+  {
+    key: 'patch',
+    kind: 'tools',
+    file: patchToolsChipOf({
+      patchTools: { tools: 'group', path: 'patches/staging-endpoints.patch' },
+    })!,
+  },
+]
+
+/** A variant's refs and patch as its lane and its report section show them. */
+function PatchFacts() {
+  const value = useMemo(() => projectsValue(), [])
+  return (
+    <ProjectsContext.Provider value={value}>
+      <Where title="Variant lane · read at the run's tools">
+        <Surface className="p-3">
+          <VariantFacts facts={READ_FACTS} />
+        </Surface>
+      </Where>
+      <Where title="Variant lane · named, not read yet">
+        <Surface className="p-3">
+          <VariantFacts facts={NAMED_FACTS} />
+        </Surface>
+      </Where>
+    </ProjectsContext.Provider>
   )
 }
 
@@ -159,6 +236,43 @@ export const OWNER_TOOLS_PICK_SCENES: Scene[] = [
         description:
           'The same step reading its script from a launch input (a note or a tools file).',
         render: () => <EditorStep start={INPUT_STEP} />,
+      },
+    ],
+  },
+  {
+    id: 'variant-patch-tools',
+    title: 'Variant patch from tools',
+    component: 'ProcessLaunchFields, ToolsFilePicker, ToolsFileChip, VariantFacts',
+    group: 'Process',
+    description:
+      'A variant’s patch comes from a note or, once there are tools, from a tools file: the switch over the patch field picks where, and Tools file opens the same picker as a tools-file input (one tree per owner, the project’s first). The launch sends { patchTools: { tools, path } }. Wherever a patch from tools shows — the folded variant row, a variant’s lane and report section — it is the owner’s tools chip with the wrench and the path, with the commit once the run read it.',
+    states: [
+      {
+        id: 'launch-empty',
+        title: 'Launch · patch not picked',
+        description:
+          'A variant opened, its patch from a note by default, with the switch to a tools file.',
+        render: () => <VariantPatchCard values={VARIANT_PATCH_EMPTY} />,
+      },
+      {
+        id: 'launch-picked',
+        title: 'Launch · patch from a tools file',
+        description: 'The group tools’ staging patch picked; the switch shows Tools file.',
+        render: () => <VariantPatchCard values={VARIANT_PATCH_PICKED} />,
+      },
+      {
+        id: 'launch-folded',
+        title: 'Launch · variants folded',
+        description:
+          'One variant patched from a note, one from the group’s tools, each on one line.',
+        render: () => <VariantPatchCard values={VARIANT_PATCH_FOLDED} />,
+      },
+      {
+        id: 'run-facts',
+        title: 'Lane and report',
+        description:
+          'Read at the commit the run pinned its tools at: the owner’s chip, the path and the commit. Before it is read: the owner and the path.',
+        render: () => <PatchFacts />,
       },
     ],
   },

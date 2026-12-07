@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { toolsRemoteNext, type ToolsRemoteView } from 'thefactory-ui/headless'
 import { ToolsRemoteSection } from 'thefactory-ui/web'
 import type { Scene } from '../showcase/types'
@@ -8,27 +8,21 @@ import {
   TOOLS_BAD_URL,
   TOOLS_REFUSED,
   TOOLS_REMOTE_URL,
+  COLD_GROUP_SECTIONS,
+  LATE_SECTIONS,
+  LOADING_HEIGHT,
+  useLateSectionHeight,
+  type LateSectionProps,
 } from './ownerToolsFixtures'
 
-/** Settings sections above the tools remote that finish loading late and grow, as Delivery and Agent types do. */
-const LATE_SECTIONS = [
-  { name: 'Delivery', afterMs: 400, height: 520 },
-  { name: 'Agent types', afterMs: 900, height: 640 },
-  { name: 'Notes', afterMs: 1500, height: 380 },
-]
-
-function LateSection({ name, afterMs, height }: { name: string; afterMs: number; height: number }) {
-  const [loaded, setLoaded] = useState(false)
-  useEffect(() => {
-    const timer = window.setTimeout(() => setLoaded(true), afterMs)
-    return () => window.clearTimeout(timer)
-  }, [afterMs])
+function LateSection(section: LateSectionProps) {
+  const height = useLateSectionHeight(section)
   return (
     <div
       className="rounded-lg border border-dashed border-(--border-subtle) p-4 text-[12.5px] text-(--text-muted)"
-      style={{ height: loaded ? height : 48 }}
+      style={{ height: height ?? LOADING_HEIGHT }}
     >
-      {loaded ? name : `${name} · loading…`}
+      {height !== undefined ? section.name : `${section.name} · loading…`}
     </div>
   )
 }
@@ -38,17 +32,19 @@ function RemoteSettings({
   label,
   start,
   focus = false,
+  sections = LATE_SECTIONS,
 }: {
   label: string
   start: ToolsRemoteView
   focus?: boolean
+  sections?: LateSectionProps[]
 }) {
   const [view, setView] = useState<ToolsRemoteView>(start)
   return (
     <div className="w-full max-w-[640px] p-2">
       {focus ? (
         <div className="mb-6 flex flex-col gap-4">
-          {LATE_SECTIONS.map((section) => (
+          {sections.map((section) => (
             <LateSection key={section.name} {...section} />
           ))}
         </div>
@@ -129,6 +125,20 @@ export const OWNER_TOOLS_REMOTE_SCENES: Scene[] = [
         description:
           'The Tools tab’s link opens Settings at #tools-remote: the section scrolls into view and takes focus, and stays in view while the sections above it (Delivery, Agent types, Notes) finish loading and grow, until the person scrolls.',
         render: () => <RemoteSettings label={PROJECT_TOOLS} start={{ kind: 'entry' }} focus />,
+      },
+      {
+        id: 'cold-group-open',
+        title: 'Cold first group open',
+        description:
+          'A group’s Settings opened cold at #tools-remote on a busy machine: nothing above loads for 3 s, then Jira, Slack, MCP servers and Delivery arrive one after another, Delivery growing slowly until 6 s. The section waits for the first move, re-scrolls each time it moves, and lets go once it has been still for 2.5 s (at most 15 s), or at once when the person scrolls.',
+        render: () => (
+          <RemoteSettings
+            label={GROUP_TOOLS}
+            start={{ kind: 'entry' }}
+            focus
+            sections={COLD_GROUP_SECTIONS}
+          />
+        ),
       },
       {
         id: 'group-connected',

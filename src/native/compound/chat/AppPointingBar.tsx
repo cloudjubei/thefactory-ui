@@ -33,8 +33,8 @@ export interface AppPointingBarProps {
 /**
  * The tools while a chat points at a page: what is pointed at, Browse / Pick / Mark (and Capture,
  * when the page can be captured), Options and a red Close that stops pointing and closes the page;
- * while the page shown is the one the agent drives, the agent's bar (what it is doing, the modes)
- * and a neutral Hide, since the agent keeps working.
+ * while the page shown is the one the agent drives, the agent's bar (while it works, what it is
+ * doing; the modes) and a neutral Hide, since hiding never stops the agent.
  * Native peer of web's `AppPointingBar`.
  */
 export default function AppPointingBar({
@@ -44,12 +44,19 @@ export default function AppPointingBar({
   onShowChat,
 }: AppPointingBarProps) {
   const agentDrives = !!pointing.agentDrives
+  const working = agentDrives && !!pointing.agentWorking
   const { theme, status } = useNativeTheme()
   const [optionsOpen, setOptionsOpen] = useState(false)
-  const title = agentDrives
-    ? REMOTE_BROWSER_AGENT_TEXT.usingThisPage
-    : APP_POINTING_TEXT.pointingAt(pointing.name)
-  const titleColor = agentDrives ? status.running.softFg : theme.accent.softFg
+  const title = !agentDrives
+    ? APP_POINTING_TEXT.pointingAt(pointing.name)
+    : working
+      ? REMOTE_BROWSER_AGENT_TEXT.usingThisPage
+      : REMOTE_BROWSER_AGENT_TEXT.agentsPage
+  const titleColor = !agentDrives
+    ? theme.accent.softFg
+    : working
+      ? status.running.softFg
+      : theme.text.primary
   const modes = appPointingModes(!!pointing.capture)
   const modeIcon = (mode: AppPointingMode, color: string): ReactNode =>
     mode === 'browse' ? (
@@ -77,27 +84,30 @@ export default function AppPointingBar({
         />
       </View>
     )
-  const live = (
-    <View
-      style={{
-        width: 8,
-        height: 8,
-        borderRadius: 4,
-        backgroundColor: agentDrives ? status.running.bg : theme.accent.primary,
-        borderWidth: 2,
-        borderColor: agentDrives ? status.running.softBorder : theme.accent.softBorder,
-      }}
-    />
-  )
-  const caption = (
-    <Text
-      numberOfLines={1}
-      accessibilityLiveRegion="polite"
-      style={{ minHeight: 16, fontSize: 12, color: theme.text.secondary }}
-    >
-      {pointing.agentCaption ?? ''}
-    </Text>
-  )
+  const live =
+    agentDrives && !working ? null : (
+      <View
+        style={{
+          width: 8,
+          height: 8,
+          borderRadius: 4,
+          backgroundColor: working ? status.running.bg : theme.accent.primary,
+          borderWidth: 2,
+          borderColor: working ? status.running.softBorder : theme.accent.softBorder,
+        }}
+      />
+    )
+  const caption =
+    working && pointing.agentCaption ? (
+      <Text
+        testID="agent-caption"
+        numberOfLines={1}
+        accessibilityLiveRegion="polite"
+        style={{ fontSize: 12, color: theme.text.secondary }}
+      >
+        {pointing.agentCaption}
+      </Text>
+    ) : null
   const close = (
     <Pressable
       accessibilityRole="button"
@@ -136,7 +146,9 @@ export default function AppPointingBar({
   const hide = (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={REMOTE_BROWSER_AGENT_TEXT.hideLabel}
+      accessibilityLabel={
+        working ? REMOTE_BROWSER_AGENT_TEXT.hideLabel : REMOTE_BROWSER_AGENT_TEXT.hideIdleLabel
+      }
       onPress={pointing.onClose}
       style={{
         height: compact ? 40 : 32,
@@ -179,8 +191,8 @@ export default function AppPointingBar({
             <Text numberOfLines={1} style={{ fontSize: 14, fontWeight: '600', color: titleColor }}>
               {title}
             </Text>
-            {agentDrives ? caption : null}
-            {agentDrives ? keepsWorking : null}
+            {caption}
+            {working ? keepsWorking : null}
           </View>
           {agentDrives ? hide : close}
         </View>
@@ -268,7 +280,7 @@ export default function AppPointingBar({
         </Pressable>
         {agentDrives ? hide : close}
       </View>
-      {agentDrives ? <View style={{ paddingLeft: 16 }}>{caption}</View> : null}
+      {caption ? <View style={{ paddingLeft: 16 }}>{caption}</View> : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: nativeSpace[3] }}>
         <SegmentedControl
           size="sm"
@@ -277,7 +289,7 @@ export default function AppPointingBar({
           options={modes.map((mode) => ({ value: mode.value, label: mode.label }))}
           onChange={(value) => pointing.onModeChange(value as AppPointingMode)}
         />
-        {agentDrives ? (
+        {working ? (
           <View style={{ flex: 1, minWidth: 0 }}>{keepsWorking}</View>
         ) : (
           <Text numberOfLines={1} style={{ flex: 1, fontSize: 12, color: theme.text.secondary }}>

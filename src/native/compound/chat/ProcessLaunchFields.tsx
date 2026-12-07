@@ -4,10 +4,13 @@ import type { ProcessInput, ProcessInputField } from 'thefactory-tools/types'
 
 import {
   PROCESS_LAUNCH_COPY,
+  PROCESS_LAUNCH_PATCH_SOURCES,
   addProcessLaunchVariant,
   isProcessLaunchOneRef,
   processLaunchLayout,
+  processLaunchPatchFromTools,
   processLaunchPatchLabel,
+  processLaunchPatchSource,
   processLaunchRefToggleLabel,
   processLaunchShown,
   processLaunchVariantRows,
@@ -21,6 +24,7 @@ import {
   type ProcessLaunchDraft,
   type ProcessLaunchFieldDraft,
   type ProcessLaunchNoteName,
+  type ProcessLaunchPatchSource,
   type ProcessLaunchProblem,
   type ProcessLaunchRefDraft,
   type ProcessLaunchRepos,
@@ -43,6 +47,7 @@ import {
 } from '../../primitives/Select'
 import { Textarea } from '../../primitives/Textarea'
 import RefChip from '../chips/RefChip'
+import ToolsFileChip from '../chips/ToolsFileChip'
 import ToolsFilePicker from '../files/ToolsFilePicker'
 
 /** A note the form can pick. */
@@ -89,6 +94,7 @@ function NoteField({
   optional,
   busy,
   onPick,
+  labelAside,
 }: {
   label: string
   value: string
@@ -96,10 +102,21 @@ function NoteField({
   optional?: boolean
   busy: boolean
   onPick: (noteId: string) => void
+  labelAside?: ReactNode
 }) {
   return (
     <View style={{ gap: 4 }}>
-      <FieldLabel text={label} {...(optional ? { optional } : {})} />
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: nativeSpace[2],
+        }}
+      >
+        <FieldLabel text={label} {...(optional ? { optional } : {})} />
+        {labelAside}
+      </View>
       <Select value={value || NONE} onValueChange={(v) => onPick(v === NONE ? '' : v)}>
         <SelectTrigger accessibilityLabel={label} disabled={busy}>
           <SelectValue placeholder={PROCESS_LAUNCH_COPY.chooseNote} />
@@ -218,6 +235,70 @@ function TextField({
   )
 }
 
+type PatchChange = Parameters<typeof setProcessLaunchRef>[2]
+
+/** A repo's patch: a note, or a tools file once there are tools, switched over the field. */
+function PatchField({
+  label,
+  row,
+  notes,
+  roots,
+  busy,
+  onChange,
+}: {
+  label: string
+  row: ProcessLaunchRefDraft
+  notes: readonly ProcessLaunchNote[]
+  roots: readonly ToolsTreeRoot[]
+  busy: boolean
+  onChange: (change: PatchChange) => void
+}) {
+  const [source, setSource] = useState<ProcessLaunchPatchSource>(() =>
+    processLaunchPatchSource(row),
+  )
+  const aside = processLaunchPatchFromTools(row, roots) ? (
+    <SegmentedControl
+      size="sm"
+      ariaLabel={PROCESS_LAUNCH_COPY.patchSource}
+      options={[...PROCESS_LAUNCH_PATCH_SOURCES]}
+      value={source}
+      onChange={(next) => {
+        if (busy || next === source) return
+        setSource(next as ProcessLaunchPatchSource)
+        if (row.patch || row.patchNote || row.patchTools) onChange({ patch: '' })
+      }}
+    />
+  ) : null
+  if (source === 'tools') {
+    return (
+      <ToolsFilePicker
+        label={label}
+        value={row.patchTools}
+        roots={roots}
+        optional
+        busy={busy}
+        labelAside={aside}
+        onPick={(ref) => onChange(ref ? { patchTools: ref } : { patch: '' })}
+      />
+    )
+  }
+  return (
+    <NoteField
+      label={label}
+      value={row.patchNote ?? ''}
+      notes={notes}
+      optional
+      busy={busy}
+      labelAside={aside}
+      onPick={(noteId) => {
+        if (!noteId) return onChange({ patch: '' })
+        const name = notes.find((n) => n.id === noteId)?.label
+        onChange({ patchNote: noteId, ...(name ? { patchLabel: name } : {}) })
+      }}
+    />
+  )
+}
+
 function RefRows({
   rows,
   fieldKey,
@@ -233,16 +314,6 @@ function RefRows({
   const { repos, notes, problem, marked, busy } = props
   const toggle = processLaunchRefToggleLabel(rows, repos)
   const one = isProcessLaunchOneRef(rows, repos)
-  const pickPatch = (row: ProcessLaunchRefDraft, noteId: string) => {
-    if (!noteId) return onChange(setProcessLaunchRef(rows, row.repo.key, { patch: '' }))
-    const label = notes.find((n) => n.id === noteId)?.label
-    onChange(
-      setProcessLaunchRef(rows, row.repo.key, {
-        patchNote: noteId,
-        ...(label ? { patchLabel: label } : {}),
-      }),
-    )
-  }
   return (
     <View style={{ gap: nativeSpace[3] }}>
       {rows.map((row) => (
@@ -267,14 +338,14 @@ function RefRows({
         </Pressable>
       ) : null}
       {rows.map((row) => (
-        <NoteField
+        <PatchField
           key={row.repo.key}
           label={processLaunchPatchLabel(row.repo, rows.length)}
-          value={row.patchNote ?? ''}
+          row={row}
           notes={notes}
-          optional
+          roots={props.toolsRoots ?? []}
           busy={busy}
-          onPick={(noteId) => pickPatch(row, noteId)}
+          onChange={(change) => onChange(setProcessLaunchRef(rows, row.repo.key, change))}
         />
       ))}
     </View>
@@ -413,7 +484,12 @@ function VariantList({ input, props }: { input: ProcessInput; props: ProcessLaun
       : undefined,
   )
   const open = onOpenVariant ? undefined : (picked ?? (marked ? problem?.variantKey : undefined))
-  const rows = processLaunchVariantRows(variants, marked ? problem : undefined, props.notes)
+  const rows = processLaunchVariantRows(
+    variants,
+    marked ? problem : undefined,
+    props.notes,
+    props.toolsRoots ?? [],
+  )
   return (
     <View style={{ gap: 6 }}>
       <FieldLabel text={input.label} />
@@ -464,7 +540,9 @@ function VariantList({ input, props }: { input: ProcessInput; props: ProcessLaun
                   {shown ? null : row.chips.length > 0 ? (
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
                       {row.chips.map((chip) =>
-                        chip.kind === 'ref' ? (
+                        chip.kind === 'tools' ? (
+                          <ToolsFileChip key={chip.key} file={chip.file} />
+                        ) : chip.kind === 'ref' ? (
                           <RefChip key={chip.key} value={chip.text} kind="commit" />
                         ) : (
                           <View

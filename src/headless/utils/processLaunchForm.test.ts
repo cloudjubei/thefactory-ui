@@ -8,6 +8,8 @@ import {
   processLaunchInputValues,
   processLaunchLayout,
   processLaunchPatchLabel,
+  processLaunchPatchFromTools,
+  processLaunchPatchSource,
   processLaunchProblem,
   processLaunchRefToggleLabel,
   processLaunchRepos,
@@ -40,6 +42,8 @@ const INPUTS: ProcessInput[] = [
 ]
 
 const APP = { kind: 'project', projectId: 'app' } as const
+
+const PATCH_FILE = { tools: 'group' as const, path: 'patches/log-steps.diff' }
 
 const ONE_REPO = processLaunchRepos(APP, undefined)
 const STACK = processLaunchRepos(APP, {
@@ -214,6 +218,41 @@ describe('refs', () => {
     expect(first).toEqual({ repo: STACK.repos[0], ref: 'abc', patch: '' })
   })
 
+  it('takes a tools file as the patch, dropping a note and its name', () => {
+    const noted = setProcessLaunchRef(rows(), 'role:backend', { patchNote: 'n1', patchLabel: 'T' })
+    const [first] = setProcessLaunchRef(noted, 'role:backend', { patchTools: PATCH_FILE })
+    expect(first).toEqual({ repo: STACK.repos[0], ref: 'abc', patch: '', patchTools: PATCH_FILE })
+    expect(processLaunchPatchSource(first!)).toBe('tools')
+  })
+
+  it('takes a note in place of a tools file', () => {
+    const filed = setProcessLaunchRef(rows(), 'role:backend', { patchTools: PATCH_FILE })
+    const [first] = setProcessLaunchRef(filed, 'role:backend', { patchNote: 'n1' })
+    expect(first).toEqual({ repo: STACK.repos[0], ref: 'abc', patch: '', patchNote: 'n1' })
+    expect(processLaunchPatchSource(first!)).toBe('note')
+  })
+
+  it('offers a tools file once there are tools, or the patch already is one', () => {
+    const root = { scope: 'project' as const, toolsProjectId: 't', label: 'T', files: [] }
+    expect(processLaunchPatchFromTools(rows()[0]!, [])).toBe(false)
+    expect(processLaunchPatchFromTools(rows()[0]!, [root])).toBe(true)
+    const [filed] = setProcessLaunchRef(rows(), 'role:backend', { patchTools: PATCH_FILE })
+    expect(processLaunchPatchFromTools(filed!, [])).toBe(true)
+  })
+
+  it('clears a tools file patch', () => {
+    const filed = setProcessLaunchRef(rows(), 'role:backend', { patchTools: PATCH_FILE })
+    const [first] = setProcessLaunchRef(filed, 'role:backend', { patch: '' })
+    expect(first).toEqual({ repo: STACK.repos[0], ref: 'abc', patch: '' })
+  })
+
+  it('keeps a tools file patch when folding to one ref and back', () => {
+    const filed = setProcessLaunchRef(rows(), 'role:backend', { patchTools: PATCH_FILE })
+    const one = toggleProcessLaunchOneRef(filed, STACK)
+    expect(one[0]).toMatchObject({ patchTools: PATCH_FILE })
+    expect(toggleProcessLaunchOneRef(one, STACK)[0]).toMatchObject({ patchTools: PATCH_FILE })
+  })
+
   it('keeps a patch note when folding to one ref and back', () => {
     const picked = setProcessLaunchRef(rows(), 'role:backend', { patchNote: 'n1' })
     const one = toggleProcessLaunchOneRef(picked, STACK)
@@ -297,6 +336,26 @@ describe('processLaunchInputValues', () => {
     expect(processLaunchInputValues(INPUTS, draft).variants).toEqual([
       { id: 'a', label: 'A', values: { refs } },
     ])
+  })
+
+  it('reads a tools file patch, and sends it on as the file', () => {
+    const refs = [{ project: 'app', ref: 'x', patchTools: PATCH_FILE }]
+    const draft = processLaunchDraft(INPUTS, ONE_REPO, {
+      variants: [{ label: 'A', values: { refs } }],
+    })
+    expect(refsOf(draft)[0]).toMatchObject({ ref: 'x', patch: '', patchTools: PATCH_FILE })
+    expect(processLaunchInputValues(INPUTS, draft).variants).toEqual([
+      { id: 'a', label: 'A', values: { refs } },
+    ])
+  })
+
+  it('drops a patch tools value that is not a tools file', () => {
+    const draft = processLaunchDraft(INPUTS, ONE_REPO, {
+      variants: [
+        { label: 'A', values: { refs: [{ project: 'app', ref: 'x', patchTools: 'a.diff' }] } },
+      ],
+    })
+    expect(refsOf(draft)[0]).not.toHaveProperty('patchTools')
   })
 
   it('sends a patch with its ref', () => {
@@ -384,11 +443,42 @@ describe('processLaunchVariantRows', () => {
     )
     const [row] = processLaunchVariantRows(processLaunchVariants(draft, 'variants'), undefined)
     expect(row).toMatchObject({ name: 'Short sign-up', unnamed: false, bad: false })
-    expect(row!.chips.map((c) => [c.kind, c.text])).toEqual([
+    expect(row!.chips.map((c) => [c.kind, 'text' in c ? c.text : c.file.path])).toEqual([
       ['ref', 'b71f03d'],
       ['ref', 'c20e5f8'],
       ['patch', 'Log steps'],
     ])
+  })
+
+  it('folds a tools file patch to its file, by its owner from the roots', () => {
+    let draft = filled()
+    const key = processLaunchVariants(draft, 'variants')[0]!.key
+    draft = setProcessLaunchVariantField(
+      draft,
+      'variants',
+      key,
+      'refs',
+      setProcessLaunchRef(refsOf(draft), 'role:web', { patchTools: PATCH_FILE }),
+    )
+    const variants = processLaunchVariants(draft, 'variants')
+    const roots = [
+      { scope: 'group' as const, toolsProjectId: 'g-tools', label: 'Acme group tools', files: [] },
+    ]
+    expect(processLaunchVariantRows(variants, undefined, [], roots)[0]!.chips[2]).toEqual({
+      key: 'patch:role:web',
+      kind: 'tools',
+      file: {
+        path: PATCH_FILE.path,
+        scope: 'group',
+        toolsProjectId: 'g-tools',
+        ownerLabel: 'Acme group tools',
+      },
+    })
+    expect(processLaunchVariantRows(variants, undefined)[0]!.chips[2]).toEqual({
+      key: 'patch:role:web',
+      kind: 'tools',
+      file: { path: PATCH_FILE.path, scope: 'group' },
+    })
   })
 
   it('numbers a variant with no name, and marks the one with the problem', () => {
@@ -408,9 +498,9 @@ describe('processLaunchVariantRows', () => {
     })
     const variants = processLaunchVariants(draft, 'variants')
     const [row] = processLaunchVariantRows(variants, undefined, [{ id: 'n1', label: 'Trail' }])
-    expect(row!.chips.map((c) => [c.kind, c.text])).toEqual([
-      ['ref', 'x'],
-      ['patch', 'Trail'],
+    expect(row!.chips).toEqual([
+      { key: 'ref:project:app', kind: 'ref', text: 'x' },
+      { key: 'patch:project:app', kind: 'patch', text: 'Trail' },
     ])
   })
 
@@ -419,7 +509,7 @@ describe('processLaunchVariantRows', () => {
       variants: [{ label: 'A', values: { refs: [{ project: 'app', ref: 'x', patch: 'diff' }] } }],
     })
     const [row] = processLaunchVariantRows(processLaunchVariants(draft, 'variants'), undefined)
-    expect(row!.chips[1]!.text).toBe('A patch')
+    expect(row!.chips[1]).toMatchObject({ kind: 'patch', text: 'A patch' })
   })
 })
 

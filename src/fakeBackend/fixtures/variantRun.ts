@@ -162,9 +162,28 @@ function variantSteps(): ProcessRun['plan']['steps'] {
       id: variant.id,
       title: variant.title,
       input: 'variants',
-      values: FAKE_VARIANT_VALUES.variants[at]!.values,
+      values: at === 2 ? MORNING_VALUES_READ : FAKE_VARIANT_VALUES.variants[at]!.values,
     },
   }))
+}
+
+/** The morning variant's backend patch, read from the project's tools when the run started. */
+const MORNING_VALUES_READ = {
+  refs: FAKE_VARIANT_VALUES.variants[2]!.values.refs.map((ref, part) =>
+    part === 0
+      ? {
+          ...ref,
+          patch: 'diff --git a/reminders b/reminders',
+          patchFrom: {
+            scope: 'project' as const,
+            owner: { projectId: FAKE_PROJECT_ID },
+            toolsProjectId: `${FAKE_PROJECT_ID}-tools`,
+            commit: '5d2e8a913c4b7f60a1b2c3d4e5f60718293a4b5c',
+            path: 'patches/morning-reminder.patch',
+          },
+        }
+      : ref,
+  ),
 }
 
 function stepTotals(state: FakeVariantRunState) {

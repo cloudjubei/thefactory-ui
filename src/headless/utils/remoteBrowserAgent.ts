@@ -1,11 +1,13 @@
 import {
   REMOTE_BROWSER_AGENT_TEXT,
   REMOTE_BROWSER_SCROLL_DIRECTIONS,
+  REMOTE_BROWSER_TEXT,
 } from './remoteBrowserConstants'
 import type {
   RemoteBrowserAgentActivity,
   RemoteBrowserAgentMark,
   RemoteBrowserBox,
+  RemoteBrowserDriverBadge,
   RemoteBrowserSession,
   RemoteBrowserState,
 } from './remoteBrowserTypes'
@@ -101,4 +103,15 @@ export function agentPageCaption(
   if (!activity) return null
   if (activity.sessionId === page.sessionId) return agentActivityCaption(activity, page.url)
   return activity.action === 'opening' ? agentActivityCaption(activity) : null
+}
+
+/**
+ * The page view's badge of who drives the page shown: `Agent driving` while the agent holds it and
+ * drives it now (`agentDriving`), `Agent’s page`, quietly, while it holds it idle, else the person.
+ */
+export function driverBadge(agentHolds: boolean, agentDriving: boolean): RemoteBrowserDriverBadge {
+  if (!agentHolds) return { tone: 'empty', label: REMOTE_BROWSER_TEXT.youDrive }
+  return agentDriving
+    ? { tone: 'running', label: REMOTE_BROWSER_TEXT.agentDrives }
+    : { tone: 'empty', label: REMOTE_BROWSER_TEXT.agentPage }
 }

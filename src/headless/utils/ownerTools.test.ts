@@ -428,6 +428,12 @@ describe('launching with tools files', () => {
       ]),
     ).toBe(true)
     expect(processInputsPickToolsFiles([{ kind: 'text' }, { kind: 'variants' }])).toBe(false)
+    expect(processInputsPickToolsFiles([{ kind: 'refs' }])).toBe(true)
+    expect(
+      processInputsPickToolsFiles([
+        { kind: 'variants', fields: [{ name: 'refs', label: 'Refs', kind: 'refs' }] },
+      ]),
+    ).toBe(true)
     expect(processInputsPickToolsFiles(undefined)).toBe(false)
   })
 })

@@ -156,4 +156,18 @@ describe('native RemoteBrowserView watching the agent', () => {
     render(<RemoteBrowserView state={live} store={store} />)
     expect(screen.queryByTestId('agent-on-page')).toBeNull()
   })
+
+  it('says Agent driving only while the agent drives its page, else names it quietly', () => {
+    const agentPage: RemoteBrowserState = {
+      ...live,
+      sessions: [{ ...live.sessions[0], holder: { kind: 'agent', runId: 'r' } }],
+    }
+    const view = render(<RemoteBrowserView state={agentPage} store={store} agentDriving />)
+    expect(screen.getByText('Agent driving')).toBeTruthy()
+    view.rerender(<RemoteBrowserView state={agentPage} store={store} />)
+    expect(screen.getByText('Agent’s page')).toBeTruthy()
+    expect(screen.queryByText('Agent driving')).toBeNull()
+    view.rerender(<RemoteBrowserView state={live} store={store} agentDriving />)
+    expect(screen.getByText('You’re driving')).toBeTruthy()
+  })
 })

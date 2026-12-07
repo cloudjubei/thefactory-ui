@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import type { ProcessInput, ProcessRun, ProcessStep } from 'thefactory-tools/types'
 import type { GroupStoryView, ProjectsContextValue, ToolsTreeRoot } from 'thefactory-ui/headless'
 import type { GetProjectResponse } from '../../src/headless/api'
@@ -268,4 +269,116 @@ export const TOOLS_REF_FEATURE = {
   description: '',
   status: 'done' as const,
   blockers: [],
+}
+
+export type LateSectionProps = { name: string; afterMs: number; height: number; growMs?: number }
+
+/** Settings sections above the tools remote that finish loading late and grow, as Delivery and Agent types do. */
+export const LATE_SECTIONS: LateSectionProps[] = [
+  { name: 'Delivery', afterMs: 400, height: 520 },
+  { name: 'Agent types', afterMs: 900, height: 640 },
+  { name: 'Notes', afterMs: 1500, height: 380 },
+]
+
+/** A group's Settings opened cold on a busy machine: nothing loads for 3 s, then each section in turn, the last growing slowly until 6 s. */
+export const COLD_GROUP_SECTIONS: LateSectionProps[] = [
+  { name: 'Jira', afterMs: 3000, height: 420 },
+  { name: 'Slack review thread', afterMs: 3800, height: 300 },
+  { name: 'MCP servers', afterMs: 4500, height: 460 },
+  { name: 'Delivery', afterMs: 5000, height: 520, growMs: 1000 },
+]
+
+/** How often a slowly growing section grows, in ms. */
+const LATE_SECTION_STEP_MS = 100
+
+/** How tall a section is while it still loads. */
+export const LOADING_HEIGHT = 48
+
+function lateSectionHeight(height: number, growMs: number, sinceMs: number): number {
+  if (growMs <= 0 || sinceMs >= growMs) return height
+  return Math.round(LOADING_HEIGHT + ((height - LOADING_HEIGHT) * sinceMs) / growMs)
+}
+
+/** How tall a late section is now: unset while it loads, then growing to its height over `growMs`. */
+export function useLateSectionHeight({
+  afterMs,
+  height,
+  growMs = 0,
+}: LateSectionProps): number | undefined {
+  const [sinceMs, setSinceMs] = useState<number | undefined>(undefined)
+  useEffect(() => {
+    let interval: ReturnType<typeof setInterval> | undefined
+    const timer = setTimeout(() => {
+      const at = Date.now()
+      setSinceMs(0)
+      if (growMs <= 0) return
+      interval = setInterval(() => {
+        const since = Date.now() - at
+        setSinceMs(since)
+        if (since >= growMs) clearInterval(interval)
+      }, LATE_SECTION_STEP_MS)
+    }, afterMs)
+    return () => {
+      clearTimeout(timer)
+      clearInterval(interval)
+    }
+  }, [afterMs, growMs])
+  return sinceMs === undefined ? undefined : lateSectionHeight(height, growMs, sinceMs)
+}
+
+/** A launch whose variants each take a ref, and a patch from a note or a tools file. */
+export const VARIANT_PATCH_INPUTS: ProcessInput[] = [
+  {
+    name: 'variants',
+    label: 'Variants',
+    kind: 'variants',
+    required: true,
+    fields: [{ name: 'refs', label: 'Refs', kind: 'refs', required: true }],
+  },
+]
+
+/** A patch kept in the group's tools. */
+export const GROUP_PATCH = { tools: 'group' as const, path: 'patches/staging-endpoints.patch' }
+
+/** A note a patch can be picked from. */
+export const PATCH_NOTES = [{ id: 'n-log', label: 'Log each step' }]
+
+/** A variant whose patch is not picked yet, as a launch opens it. */
+export const VARIANT_PATCH_EMPTY = {
+  variants: [{ label: '', values: { refs: [{ project: 'acme-web', ref: 'b71f03d' }] } }],
+}
+
+/** A variant whose patch is a file in the group's tools. */
+export const VARIANT_PATCH_PICKED = {
+  variants: [
+    {
+      label: '',
+      values: { refs: [{ project: 'acme-web', ref: 'b71f03d', patchTools: GROUP_PATCH }] },
+    },
+  ],
+}
+
+/** Two variants folded: one patched from a note, one from a tools file. */
+export const VARIANT_PATCH_FOLDED = {
+  variants: [
+    {
+      label: 'Logged',
+      values: {
+        refs: [{ project: 'acme-web', ref: '4e1c9a2b7f00112233445566', patchNote: 'n-log' }],
+      },
+    },
+    {
+      label: 'Staging endpoints',
+      values: { refs: [{ project: 'acme-web', ref: 'b71f03d', patchTools: GROUP_PATCH }] },
+    },
+  ],
+}
+
+/** Where a run read a variant's patch: the project's tools, at the commit it pinned. */
+export const PATCH_READ_FROM = {
+  scope: 'project' as const,
+  owner: { projectId: 'acme-web' },
+  toolsProjectId: 'acme-web-tools',
+  commit: '5d2e8a913c4b7f60a1b2c3d4e5f60718293a4b5c',
+  path: 'patches/skip-captcha.patch',
 }

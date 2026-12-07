@@ -230,6 +230,7 @@ function Phone({
   presses = NO_PRESSES,
   agentShares = false,
   agentDrives = false,
+  agentIdle = false,
   capture,
 }: {
   notes?: AppNote[]
@@ -246,14 +247,18 @@ function Phone({
   agentShares?: boolean
   /** The page shown is the agent’s, the agent picking on it: Hide on the bar. */
   agentDrives?: boolean
+  /** The agent is done driving for now with its page still open: the quiet band with Close, or the bar named The agent's page. */
+  agentIdle?: boolean
   /** Capture in the bar, walked to this step. */
   capture?: CaptureStep
 }) {
+  const [agentPageOpen, setAgentPageOpen] = useState(true)
   const root = usePresses(presses)
   const website = useRemoteBrowserScene({
     device: 'phone',
     idle: !agentDrives,
-    ...(agentDrives ? { agent: 'picking' as const } : {}),
+    ...(agentDrives && agentIdle ? { shared: true } : {}),
+    ...(agentDrives && !agentIdle ? { agent: 'picking' as const } : {}),
   })
   const socket = useMemo(() => agentNoteSocket(live ?? []), [live])
   const [notes, setNotes] = useState<AppNote[]>(initialNotes)
@@ -298,11 +303,13 @@ function Phone({
     root as unknown as { current: HTMLElement | null },
   )
   const band =
-    agentDrives && open ? null : agentShares || agentDrives ? (
+    (agentDrives && open) || !agentPageOpen ? null : agentShares || agentDrives ? (
       <AgentPageBand
+        working={!agentIdle}
         page={AGENT_BROWSER}
         activity={agentStep('picking', BROWSER_VIEWPORT.phone)}
         onWatch={() => {}}
+        onClose={() => setAgentPageOpen(false)}
       />
     ) : null
   const bar =
@@ -310,6 +317,7 @@ function Phone({
       ? {
           ...pointing.bar,
           agentDrives: true,
+          agentWorking: !agentIdle,
           agentCaption: agentPageCaption(AGENT_BROWSER, website.state.agentActivity),
         }
       : pointing.bar
@@ -382,6 +390,7 @@ function Phone({
                     state={website.state}
                     store={website.store}
                     pointing={pointing.page}
+                    agentDriving={!agentIdle}
                   />
                 ) : (
                   <ProjectAppView url="https://fixture.invalid/billing" pointing={pointing.page} />
@@ -451,8 +460,20 @@ export const POINTING_VIEWS: NativeView[] = [
   },
   {
     id: 'point-phone-agent-drives-hide',
-    title: 'Watching the agent pick: its pointer on the page, one agent bar with Hide',
+    title:
+      'Watching the agent drive: Agent driving, its pointer on the page, one agent bar with Hide',
     render: () => <Phone agentDrives notes={[]} />,
+  },
+  {
+    id: 'point-phone-agent-page-open',
+    title: 'The agent is done, its page still open: a quiet band with Watch and Close',
+    render: () => <Phone agentShares agentIdle closed notes={[]} />,
+  },
+  {
+    id: 'point-phone-agent-drives-idle',
+    title:
+      'Watching the agent’s page once it is done driving: Agent’s page, The agent’s page, Hide, no hint',
+    render: () => <Phone agentDrives agentIdle notes={[]} />,
   },
   {
     id: 'point-phone-tall-thumbnail',

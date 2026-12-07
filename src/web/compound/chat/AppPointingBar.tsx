@@ -61,12 +61,14 @@ function Live({ agent }: { agent?: boolean }) {
 }
 
 function Caption({ text, className }: { text: string | null | undefined; className?: string }) {
+  if (!text) return null
   return (
     <span
+      data-agent-caption
       aria-live="polite"
-      className={`min-h-4 truncate text-[12px] text-(--text-secondary) ${className ?? ''}`}
+      className={`truncate text-[12px] text-(--text-secondary) ${className ?? ''}`}
     >
-      {text ?? ''}
+      {text}
     </span>
   )
 }
@@ -90,12 +92,23 @@ function CloseButton({ onClose, large }: { onClose: () => void; large?: boolean 
   )
 }
 
-function HideButton({ onHide, large }: { onHide: () => void; large?: boolean }) {
+function HideButton({
+  onHide,
+  working,
+  large,
+}: {
+  onHide: () => void
+  working: boolean
+  large?: boolean
+}) {
+  const label = working
+    ? REMOTE_BROWSER_AGENT_TEXT.hideLabel
+    : REMOTE_BROWSER_AGENT_TEXT.hideIdleLabel
   return (
     <button
       type="button"
-      aria-label={REMOTE_BROWSER_AGENT_TEXT.hideLabel}
-      title={REMOTE_BROWSER_AGENT_TEXT.hideLabel}
+      aria-label={label}
+      title={label}
       onClick={onHide}
       className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-(--border-default) bg-(--surface-raised) pl-2 pr-2.5 font-semibold text-(--text-primary) hover:bg-(--surface-hover) focus:outline-none focus:ring-2 focus:ring-(--focus-ring) ${
         large ? 'h-10 text-sm' : 'h-[30px] text-[13px]'
@@ -119,8 +132,9 @@ function KeepsWorking({ className }: { className?: string }) {
  * The tools while a chat points at a page: a blue band saying what is pointed at and where,
  * Browse / Pick / Mark (and Capture, when the page can be captured) with what a press does, Options,
  * and a red Close that stops pointing and closes the page. While the page shown is the one the agent
- * drives, the bar is the agent's: Agent is using this page, what it is doing now, the modes, and a
- * neutral Hide instead of Close: the page goes, the agent keeps working. It sits right above the
+ * drives, the bar is the agent's: while it works, Agent is using this page, what it is doing now,
+ * the modes, and a neutral Hide instead of Close: the page goes, the agent keeps working; once it is
+ * done, only The agent's page, the modes and Hide. It sits right above the
  * composer; on a phone, under the page with the modes as a dock and a way to the chat. The page
  * itself carries no tools.
  */
@@ -131,11 +145,19 @@ export default function AppPointingBar({
   onShowChat,
 }: AppPointingBarProps) {
   const agentDrives = !!pointing.agentDrives
+  const working = agentDrives && !!pointing.agentWorking
   const [optionsOpen, setOptionsOpen] = useState(false)
-  const title = agentDrives
-    ? REMOTE_BROWSER_AGENT_TEXT.usingThisPage
-    : APP_POINTING_TEXT.pointingAt(pointing.name)
-  const titleColor = agentDrives ? 'text-(--status-running-soft-fg)' : 'text-(--accent-soft-fg)'
+  const title = !agentDrives
+    ? APP_POINTING_TEXT.pointingAt(pointing.name)
+    : working
+      ? REMOTE_BROWSER_AGENT_TEXT.usingThisPage
+      : REMOTE_BROWSER_AGENT_TEXT.agentsPage
+  const titleColor = !agentDrives
+    ? 'text-(--accent-soft-fg)'
+    : working
+      ? 'text-(--status-running-soft-fg)'
+      : 'text-(--text-primary)'
+  const live = agentDrives && !working ? null : <Live agent={working} />
   const modes = appPointingModes(!!pointing.capture)
   if (compact)
     return (
@@ -144,10 +166,10 @@ export default function AppPointingBar({
         className="flex shrink-0 flex-col gap-1.5 border-t-2 border-(--accent-primary) bg-(--accent-soft-bg) px-2.5 pt-2 pb-3"
       >
         <div className="flex items-center gap-2">
-          <Live agent={agentDrives} />
+          {live}
           <span className="flex min-w-0 flex-1 flex-col">
             <span className={`truncate text-sm font-semibold ${titleColor}`}>{title}</span>
-            {agentDrives ? (
+            {working ? (
               <>
                 <Caption text={pointing.agentCaption} />
                 <KeepsWorking className="truncate" />
@@ -155,7 +177,7 @@ export default function AppPointingBar({
             ) : null}
           </span>
           {agentDrives ? (
-            <HideButton onHide={pointing.onClose} large />
+            <HideButton onHide={pointing.onClose} working={working} large />
           ) : (
             <CloseButton onClose={pointing.onClose} large />
           )}
@@ -204,7 +226,7 @@ export default function AppPointingBar({
       className="flex shrink-0 flex-col gap-1.5 border-t-2 border-(--accent-primary) bg-(--accent-soft-bg) px-3 py-2"
     >
       <div className="flex items-center gap-2">
-        <Live agent={agentDrives} />
+        {live}
         <span className={`shrink-0 whitespace-nowrap text-[13px] font-semibold ${titleColor}`}>
           {title}
         </span>
@@ -226,12 +248,12 @@ export default function AppPointingBar({
           <IconSettings className="size-4" />
         </button>
         {agentDrives ? (
-          <HideButton onHide={pointing.onClose} />
+          <HideButton onHide={pointing.onClose} working={working} />
         ) : (
           <CloseButton onClose={pointing.onClose} />
         )}
       </div>
-      {agentDrives ? <Caption text={pointing.agentCaption} className="pl-4" /> : null}
+      {working ? <Caption text={pointing.agentCaption} className="pl-4" /> : null}
       <div className="flex items-center gap-2">
         <SegmentedControl
           size="sm"
@@ -241,7 +263,7 @@ export default function AppPointingBar({
           onChange={(value) => pointing.onModeChange(value as AppPointingMode)}
           className="shrink-0 flex-nowrap"
         />
-        {agentDrives ? (
+        {working ? (
           <KeepsWorking className="min-w-0 flex-1 truncate" />
         ) : (
           <span className="min-w-0 flex-1 truncate text-[12px] text-(--text-secondary)">

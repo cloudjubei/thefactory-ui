@@ -108,6 +108,8 @@ export type PointingSceneProps = {
   agentShares?: boolean
   /** The page shown is the one the agent drives: the bar’s Close is a neutral Hide. */
   agentDrives?: boolean
+  /** The agent's turn ended with its page still open: the quiet band with Close, or the bar named The agent's page. */
+  agentIdle?: boolean
   /** Capture in the bar, walked to this step. */
   capture?: CaptureStep
 }
@@ -194,6 +196,7 @@ function useWebsite(
   play: boolean,
   inGroup: boolean,
   agentDrives: boolean,
+  agentPlays: boolean,
 ) {
   const fake = useMemo(
     () =>
@@ -224,7 +227,7 @@ function useWebsite(
       height: state.frame.metadata.deviceHeight,
     }
     if (agentDrives) {
-      playAgent(fake, 'picking', viewport)
+      if (agentPlays) playAgent(fake, 'picking', viewport)
       return
     }
     const run = async () => {
@@ -235,7 +238,7 @@ function useWebsite(
       store.addDraft('The cards feel cramped. More space between them.')
     }
     void run()
-  }, [play, agentDrives, fake, state.status, state.frame, store])
+  }, [play, agentDrives, agentPlays, fake, state.status, state.frame, store])
   return { state, store }
 }
 
@@ -261,8 +264,10 @@ function Pointing({
   choose,
   agentShares = false,
   agentDrives = false,
+  agentIdle = false,
   capture,
 }: PointingSceneProps) {
+  const [agentPageOpen, setAgentPageOpen] = useState(true)
   const root = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useState(!closed)
   const [chatShown, setChatShown] = useState(initialChatShown)
@@ -280,6 +285,7 @@ function Pointing({
       !agentDrives,
     shownElsewhere,
     agentDrives,
+    !agentIdle,
   )
   const pageSource: AppNoteSource =
     source === 'app'
@@ -339,6 +345,7 @@ function Pointing({
       ? {
           ...pointing.bar,
           agentDrives: true,
+          agentWorking: !agentIdle,
           agentCaption: agentPageCaption(AGENT_BROWSER, website.state.agentActivity),
         }
       : pointing.bar
@@ -368,11 +375,13 @@ function Pointing({
   usePress(root, collapsed ? 'Collapse notes' : undefined)
   usePressItem(root, choose)
   const band =
-    agentDrives && open ? null : agentShares || agentDrives ? (
+    (agentDrives && open) || !agentPageOpen ? null : agentShares || agentDrives ? (
       <AgentPageBand
+        working={!agentIdle}
         page={AGENT_BROWSER}
         activity={agentStep('picking', BROWSER_VIEWPORT.desktop)}
         onWatch={() => {}}
+        onClose={() => setAgentPageOpen(false)}
       />
     ) : null
 
@@ -380,7 +389,12 @@ function Pointing({
     source === 'app' ? (
       <ProjectAppView url={frameUrl} pointing={shown} style={{ width: '100%', height: '100%' }} />
     ) : (
-      <RemoteBrowserView state={website.state} store={website.store} pointing={shown} />
+      <RemoteBrowserView
+        state={website.state}
+        store={website.store}
+        pointing={shown}
+        agentDriving={agentDrives && !agentIdle}
+      />
     )
   const chat = (
     <div className="flex h-full min-h-0 flex-col bg-(--surface-base)">
@@ -670,11 +684,25 @@ export const POINTING_SCENES: Scene[] = [
         render: play({ closed: true, agentShares: true }),
       },
       {
+        id: 'agent-page-open',
+        title: 'The agent is done, its page still open',
+        description:
+          'The agent’s turn ended but its page stays open: a quiet band, no pulsing dot, neutral colours — The agent’s page is open and its address, Watch, and a Close (x) that closes the agent’s page. Press it: the band goes.',
+        render: play({ closed: true, agentShares: true, agentIdle: true }),
+      },
+      {
         id: 'agent-drives-hide',
         title: 'Watching the agent: one bar, Hide not Close',
         description:
-          'The agent’s page beside the chat: its pointer moves to what it picks and outlines it. One bar, no separate band: Agent is using this page and its address, what it is doing now (Picking “Start trial” link), the modes, Options and a neutral Hide — The agent keeps working; hiding never stops it. Take over stays in the page’s own bar.',
+          'The agent’s page beside the chat while it drives it: its turn runs and its latest step is a pointing call. Its pointer moves to what it picks and outlines it. One bar, no separate band: Agent is using this page and its address, what it is doing now (Picking “Start trial” link), the modes, Options and a neutral Hide — The agent keeps working; hiding never stops it. The page’s own bar says Agent driving (running colour) with Take over.',
         render: play({ source: 'website', mode: 'browse', agentDrives: true }),
+      },
+      {
+        id: 'agent-drives-idle',
+        title: 'Watching the agent’s page once it is done',
+        description:
+          'The agent is done driving for now — another tool call, a question to the person, text to the person or its turn ending — with its page beside the chat: the bar reads The agent’s page, no pulsing dot, no caption and no The agent keeps working — the modes with what a press does, Options and Hide. The page’s own bar says Agent’s page in neutral colours, Take over still there.',
+        render: play({ source: 'website', mode: 'browse', agentDrives: true, agentIdle: true }),
       },
       {
         id: 'tall-thumbnail',
@@ -823,8 +851,28 @@ export const POINTING_SCENES: Scene[] = [
         id: 'agent-drives-hide',
         title: 'Watching the agent: one bar under the page, Hide',
         description:
-          'The agent’s page takes the screen with its pointer on what it picks; the bar under it is the agent’s: Agent is using this page, what it is doing, The agent keeps working and a neutral Hide.',
+          'The agent’s page takes the screen while it drives it, with its pointer on what it picks; the page’s own bar says Agent driving and the bar under it is the agent’s: Agent is using this page, what it is doing, The agent keeps working and a neutral Hide.',
         render: play({ phone: true, source: 'website', mode: 'browse', agentDrives: true }),
+      },
+      {
+        id: 'agent-page-open',
+        title: 'The agent is done, its page still open',
+        description:
+          'The quiet band above the composer: The agent’s page is open, Watch and Close.',
+        render: play({ phone: true, closed: true, agentShares: true, agentIdle: true }),
+      },
+      {
+        id: 'agent-drives-idle',
+        title: 'Watching the agent’s page once it is done',
+        description:
+          'The agent is done driving for now: the page’s own bar says Agent’s page in neutral colours, and the bar under it reads The agent’s page, with Hide and no hint.',
+        render: play({
+          phone: true,
+          source: 'website',
+          mode: 'browse',
+          agentDrives: true,
+          agentIdle: true,
+        }),
       },
     ],
   },

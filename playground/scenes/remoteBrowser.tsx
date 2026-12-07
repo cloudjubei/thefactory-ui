@@ -94,7 +94,11 @@ function Demo({
   const composer = (
     <ChatInput
       {...(agentUses
-        ? { agentBand: <AgentPageBand page={AGENT_BROWSER} activity={state.agentActivity} /> }
+        ? {
+            agentBand: (
+              <AgentPageBand working page={AGENT_BROWSER} activity={state.agentActivity} />
+            ),
+          }
         : {})}
       value={text}
       onChange={setText}
@@ -139,20 +143,33 @@ function Demo({
         compact={compact}
         chatTitle={HEADER.title}
         chatMeta={REMOTE_BROWSER_TEXT.messages(agentUses ? 3 : 2)}
-        browser={<RemoteBrowserView state={state} store={store} compact={compact} />}
+        browser={
+          <RemoteBrowserView
+            state={state}
+            store={store}
+            compact={compact}
+            agentDriving={agentUses}
+          />
+        }
         chat={chat}
       />
     </div>
   )
 }
 
-function Closed({ shared }: { shared: boolean }) {
+type AgentPageStep = 'none' | 'working' | 'open' | 'closed'
+
+function Closed({ agent: initialAgent }: { agent: AgentPageStep }) {
   const [text, setText] = useState('')
+  const [agent, setAgent] = useState(initialAgent)
+  const shared = agent === 'working' || agent === 'open'
   const band = shared ? (
     <AgentPageBand
+      working={agent === 'working'}
       page={AGENT_BROWSER}
       activity={{ sessionId: AGENT_BROWSER.sessionId, action: 'reading', phase: 'start' }}
       onWatch={() => {}}
+      onClose={() => setAgent('closed')}
     />
   ) : null
   return (
@@ -183,20 +200,39 @@ function Closed({ shared }: { shared: boolean }) {
   )
 }
 
-const CLOSED_STATES = [
+const CLOSED_STATES: {
+  id: string
+  title: string
+  description: string
+  agent: AgentPageStep
+}[] = [
   {
     id: 'closed',
     title: 'Where a chat opens its browser',
     description:
       'A project chat’s header carries the browser button beside its other controls; pressed, the browser opens beside this chat.',
-    shared: false,
+    agent: 'none',
   },
   {
     id: 'closed-shared',
     title: 'The agent shares a browser, not showing yet',
     description:
-      'The chat’s agent opened a browser: a dot on the button, and a band of the composer says the agent is using a page, where, what it is doing now, and Watch. Nothing opens on its own.',
-    shared: true,
+      'The chat’s agent opened a browser and its turn runs: a dot on the button, and a band of the composer says the agent is using a page, where, what it is doing now, and Watch. Nothing opens on its own.',
+    agent: 'working',
+  },
+  {
+    id: 'closed-agent-open',
+    title: 'The agent is done, its page still open',
+    description:
+      'The agent is done driving for now (its latest step is no pointing call, it asks the person, or its turn ended) but its page stays open: a quiet band in neutral colours, no pulsing dot and no caption — The agent’s page is open, its address, Watch and a Close (x). Press Close: the agent’s page closes and the band goes.',
+    agent: 'open',
+  },
+  {
+    id: 'closed-agent-closed',
+    title: 'The agent’s page closed',
+    description:
+      'After Close on the quiet band: no band, no dot on the browser button; the composer is as before the agent opened a page.',
+    agent: 'closed',
   },
 ]
 
@@ -325,7 +361,7 @@ export const REMOTE_BROWSER_SCENES: Scene[] = [
         description: s.description,
         render: () => (
           <At>
-            <Closed shared={s.shared} />
+            <Closed agent={s.agent} />
           </At>
         ),
       })),

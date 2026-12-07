@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { ScrollView, Text, View } from 'react-native'
 import type { ProcessRun, ProcessStep } from 'thefactory-tools/types'
 import {
@@ -6,6 +6,7 @@ import {
   OWNER_TOOLS_COPY,
   PROCESS_KIND_BLURB,
   ProjectsContext,
+  patchToolsChipOf,
   processLaunchDraft,
   processLaunchProblem,
   processLaunchRepos,
@@ -19,6 +20,7 @@ import {
   type GroupStoryListFilter,
   type OwnerToolsSide,
   type ProcessLaunchDraft,
+  type ProcessVariantFact,
   type ProcessRunHome,
   type ToolsFileRef,
   type ToolsRemoteView,
@@ -32,6 +34,7 @@ import GroupStoryPage from '../../src/native/compound/groupStories/GroupStoryPag
 import { GroupToolsStoriesSection } from '../../src/native/compound/groupStories/GroupStoryScreens'
 import ToolsStoryList from '../../src/native/compound/ownerTools/ToolsStoryList'
 import ProcessScriptPick from '../../src/native/compound/process/ProcessScriptPick'
+import { VariantFacts } from '../../src/native/compound/process/ProcessVariantReport'
 import { ToolsRemoteSection } from '../../src/native/compound/settings/ToolsRemoteSection'
 import NavDrawer from '../../src/native/compound/shell/NavDrawer'
 import ProjectName from '../../src/native/compound/chips/ProjectName'
@@ -72,7 +75,18 @@ import {
   TOOLS_REF_FEATURE,
   TOOLS_REF_STORY,
   TRIAL_INPUTS,
+  PATCH_NOTES,
+  PATCH_READ_FROM,
+  VARIANT_PATCH_EMPTY,
+  VARIANT_PATCH_FOLDED,
+  VARIANT_PATCH_INPUTS,
+  VARIANT_PATCH_PICKED,
+  COLD_GROUP_SECTIONS,
+  LATE_SECTIONS,
+  LOADING_HEIGHT,
   projectsValue,
+  useLateSectionHeight,
+  type LateSectionProps,
 } from '../scenes/ownerToolsFixtures'
 import type { NativeView } from './views'
 
@@ -380,6 +394,64 @@ function LaunchCard({ picked }: { picked: ToolsFileRef | undefined }) {
   )
 }
 
+function VariantPatchCard({ values }: { values: Record<string, unknown> }) {
+  const [draft, setDraft] = useState<ProcessLaunchDraft>(() =>
+    processLaunchDraft(VARIANT_PATCH_INPUTS, REPOS, values),
+  )
+  const problem = useMemo(() => processLaunchProblem(VARIANT_PATCH_INPUTS, draft), [draft])
+  return (
+    <ToolAskCard
+      view={processRunAskView('Compare versions')}
+      busy={false}
+      onApprove={noop}
+      onDeny={noop}
+      onLater={noop}
+    >
+      <ProcessLaunchFields
+        inputs={VARIANT_PATCH_INPUTS}
+        draft={draft}
+        repos={REPOS}
+        problem={problem}
+        marked={false}
+        notes={PATCH_NOTES}
+        busy={false}
+        toolsRoots={BOTH}
+        onChange={setDraft}
+      />
+    </ToolAskCard>
+  )
+}
+
+const READ_FACTS: ProcessVariantFact[] = [
+  { key: 'ref', kind: 'ref', text: 'b71f03d' },
+  { key: 'patch', kind: 'tools', file: patchToolsChipOf({ patchFrom: PATCH_READ_FROM })! },
+]
+
+const NAMED_FACTS: ProcessVariantFact[] = [
+  { key: 'ref', kind: 'ref', text: 'b71f03d' },
+  {
+    key: 'patch',
+    kind: 'tools',
+    file: patchToolsChipOf({
+      patchTools: { tools: 'group', path: 'patches/staging-endpoints.patch' },
+    })!,
+  },
+]
+
+function PatchFacts() {
+  const { theme } = useNativeTheme()
+  return (
+    <Projects>
+      <View style={{ gap: 16 }}>
+        <Text style={{ fontSize: 11, color: theme.text.muted }}>Read at the run's tools</Text>
+        <VariantFacts facts={READ_FACTS} />
+        <Text style={{ fontSize: 11, color: theme.text.muted }}>Named, not read yet</Text>
+        <VariantFacts facts={NAMED_FACTS} />
+      </View>
+    </Projects>
+  )
+}
+
 function PickerOpen({ roots, picked }: { roots: ToolsTreeRoot[]; picked?: ToolsFileRef }) {
   const [value, setValue] = useState<ToolsFileRef | undefined>(picked)
   return (
@@ -415,7 +487,15 @@ const INPUT_STEP: ProcessStep = {
 
 function Pick({ state }: { state: string }) {
   const body =
-    state === 'launch-empty' ? (
+    state === 'variant-empty' ? (
+      <VariantPatchCard values={VARIANT_PATCH_EMPTY} />
+    ) : state === 'variant-picked' ? (
+      <VariantPatchCard values={VARIANT_PATCH_PICKED} />
+    ) : state === 'variant-folded' ? (
+      <VariantPatchCard values={VARIANT_PATCH_FOLDED} />
+    ) : state === 'variant-facts' ? (
+      <PatchFacts />
+    ) : state === 'launch-empty' ? (
       <LaunchCard picked={undefined} />
     ) : state === 'open-both' ? (
       <PickerOpen roots={BOTH} picked={PICKED_SCRIPT} />
@@ -454,23 +534,13 @@ const REMOTE_STARTS: Record<string, { label: string; view: ToolsRemoteView }> = 
   },
 }
 
-const LATE_SECTIONS = [
-  { name: 'Delivery', afterMs: 400, height: 520 },
-  { name: 'Agent types', afterMs: 900, height: 640 },
-  { name: 'Notes', afterMs: 1500, height: 380 },
-]
-
-function LateSection({ name, afterMs, height }: { name: string; afterMs: number; height: number }) {
+function LateSection(section: LateSectionProps) {
   const { theme } = useNativeTheme()
-  const [loaded, setLoaded] = useState(false)
-  useEffect(() => {
-    const timer = setTimeout(() => setLoaded(true), afterMs)
-    return () => clearTimeout(timer)
-  }, [afterMs])
+  const height = useLateSectionHeight(section)
   return (
     <View
       style={{
-        height: loaded ? height : 48,
+        height: height ?? LOADING_HEIGHT,
         borderWidth: 1,
         borderStyle: 'dashed',
         borderColor: theme.border.subtle,
@@ -480,13 +550,19 @@ function LateSection({ name, afterMs, height }: { name: string; afterMs: number;
       }}
     >
       <Text style={{ fontSize: 12.5, color: theme.text.muted }}>
-        {loaded ? name : `${name} · loading…`}
+        {height !== undefined ? section.name : `${section.name} · loading…`}
       </Text>
     </View>
   )
 }
 
-function OpenedFromTools() {
+function OpenedFromTools({
+  label,
+  sections,
+}: {
+  label: string
+  sections: readonly LateSectionProps[]
+}) {
   const scrollRef = useRef<ScrollView>(null)
   const { value, onScrollBeginDrag } = useScrollRevealFor(scrollRef)
   const [view, setView] = useState<ToolsRemoteView>({ kind: 'entry' })
@@ -498,11 +574,11 @@ function OpenedFromTools() {
           onScrollBeginDrag={onScrollBeginDrag}
           contentContainerStyle={{ padding: 12, paddingBottom: 400 }}
         >
-          {LATE_SECTIONS.map((section) => (
+          {sections.map((section) => (
             <LateSection key={section.name} {...section} />
           ))}
           <ToolsRemoteSection
-            label={PROJECT_TOOLS}
+            label={label}
             view={view}
             onOpen={() => setView((now) => toolsRemoteNext(now, { type: 'open' }))}
             onCancel={() => setView((now) => toolsRemoteNext(now, { type: 'cancel' }))}
@@ -519,7 +595,12 @@ function OpenedFromTools() {
 function Remote({ state }: { state: string }) {
   const start = REMOTE_STARTS[state] ?? REMOTE_STARTS.entry!
   const [view, setView] = useState<ToolsRemoteView>(start.view)
-  if (state === 'opened-from-tools') return <OpenedFromTools />
+  if (state === 'opened-from-tools') {
+    return <OpenedFromTools label={PROJECT_TOOLS} sections={LATE_SECTIONS} />
+  }
+  if (state === 'cold-group-open') {
+    return <OpenedFromTools label={GROUP_TOOLS} sections={COLD_GROUP_SECTIONS} />
+  }
   return (
     <Phone scroll>
       <ToolsRemoteSection
@@ -566,13 +647,13 @@ export const OWNER_TOOLS_VIEWS: readonly NativeView[] = [
   {
     id: 'owner-tools-pick',
     title:
-      'Pick a tools file (?state=launch|launch-empty|open-both|open-project|open-group|editor|editor-input)',
+      'Pick a tools file (?state=launch|launch-empty|open-both|open-project|open-group|editor|editor-input|variant-empty|variant-picked|variant-folded|variant-facts)',
     render: (address) => <Pick state={address.get('state') ?? 'launch'} />,
   },
   {
     id: 'owner-tools-remote',
     title:
-      'Tools remote (?state=entry|form|connecting|connected|refused|group-connected|opened-from-tools)',
+      'Tools remote (?state=entry|form|connecting|connected|refused|group-connected|opened-from-tools|cold-group-open)',
     render: (address) => <Remote state={address.get('state') ?? 'entry'} />,
   },
 ]

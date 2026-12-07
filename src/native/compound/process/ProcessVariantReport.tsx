@@ -23,6 +23,7 @@ import TryItTab from '../chat/signoff/TryItTab'
 import WalkthroughTab from '../chat/signoff/WalkthroughTab'
 import DurationChip from '../chips/DurationChip'
 import RefChip from '../chips/RefChip'
+import ToolsFileChip from '../chips/ToolsFileChip'
 import ToneBadge from '../chips/ToneBadge'
 import Markdown from '../Markdown'
 import ScriptStepLog from './ScriptStepLog'
@@ -94,7 +95,9 @@ export function VariantFacts({ facts }: { facts: readonly ProcessVariantFact[] }
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
       {facts.map((fact) =>
-        fact.kind === 'ref' ? (
+        fact.kind === 'tools' ? (
+          <ToolsFileChip key={fact.key} file={fact.file} />
+        ) : fact.kind === 'ref' ? (
           <RefChip key={fact.key} value={fact.text} kind="commit" />
         ) : (
           <View

@@ -152,7 +152,12 @@ export type AppPointing = {
    * becomes a neutral Hide, since hiding the page never stops the agent.
    */
   agentDrives?: boolean
-  /** While the agent drives: what it is doing now, from `agentPageCaption`. */
+  /**
+   * The agent drives the page now, from `useAgentDriving`: the bar says it uses the page and that it
+   * keeps working on Hide. Otherwise the page is only left open: the bar names it, quietly.
+   */
+  agentWorking?: boolean
+  /** While the agent drives and works: what it is doing now, from `agentPageCaption`. */
   agentCaption?: string | null
 }
 
