@@ -1,8 +1,18 @@
 import { useState, type ReactNode } from 'react'
-import { ActivityIndicator, Linking, Pressable, Text, View } from 'react-native'
+import {
+  ActivityIndicator,
+  Linking,
+  Pressable,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native'
 
 import {
   GROUP_SIGN_OFF_DEFAULT_LAYOUT,
+  GROUP_SIGN_OFF_LAYOUT_LABELS,
+  GROUP_SIGN_OFF_LAYOUTS,
+  type GroupReviewHandoffAction,
   GROUP_SIGN_OFF_SUBMITTED_DEFAULT_LAYOUT,
   GROUP_SIGN_OFF_TEXT,
   PROCESS_INTEGRATION_BRING_IN,
@@ -31,6 +41,7 @@ import ParkAnswers from '../ParkAnswers'
 import ParkNoteComposer from '../ParkNoteComposer'
 import RunNeedsYouCard from '../RunNeedsYouCard'
 import type { StorySignoffExtraChip } from '../StorySignoffReview'
+import GroupReviewHandoff from './GroupReviewHandoff'
 import SignOffOutputPanel from './SignOffOutputPanel'
 import TicketPostNote from './TicketPostNote'
 
@@ -41,6 +52,7 @@ export type GroupSignOffProps = {
   acting?: string | undefined
   actionError?: string | null
   onDecide: (decision: GroupSignOffDecision) => Promise<boolean>
+  onDeliverHandoff?: ((action: GroupReviewHandoffAction) => Promise<boolean>) | undefined
   /** Complete, when the sign-off leads with it: merges every pull request and moves the ticket. */
   onComplete?: () => Promise<boolean>
   onRetry: () => Promise<boolean>
@@ -238,11 +250,20 @@ function Decision({
   actionError,
   onDecide,
   onComplete,
+  onDeliverHandoff,
+  onCopy,
   repoRows,
   ticketUpdate,
 }: Pick<
   GroupSignOffProps,
-  'screen' | 'acting' | 'actionError' | 'onDecide' | 'onComplete' | 'ticketUpdate'
+  | 'screen'
+  | 'acting'
+  | 'actionError'
+  | 'onDecide'
+  | 'onComplete'
+  | 'onDeliverHandoff'
+  | 'onCopy'
+  | 'ticketUpdate'
 > & {
   repoRows: ReactNode
 }) {
@@ -264,6 +285,15 @@ function Decision({
       where={<ToneBadge tone={screen.badge.tone} label={screen.badge.label} />}
     >
       <Head screen={screen} />
+      {screen.reviewHandoff ? (
+        <GroupReviewHandoff
+          view={screen.reviewHandoff}
+          busy={busy || noting}
+          acting={acting}
+          onDeliver={onDeliverHandoff}
+          onCopy={onCopy}
+        />
+      ) : null}
       {screen.ticketPost ? <TicketPostNote view={screen.ticketPost} /> : null}
       {repoRows}
       {screen.plan ? (
@@ -591,10 +621,14 @@ export default function GroupSignOff(props: GroupSignOffProps) {
     onCopy,
     onOpenRun,
     renderEvidence,
-    layout = GROUP_SIGN_OFF_DEFAULT_LAYOUT,
+    layout: fixedLayout,
     outputLayout,
     ticketUpdate,
   } = props
+  const [pickedLayout, setPickedLayout] = useState(GROUP_SIGN_OFF_DEFAULT_LAYOUT)
+  const layout = fixedLayout ?? pickedLayout
+  const { width } = useWindowDimensions()
+  const split = Boolean(screen.reviewHandoff && layout === 'side-by-side' && width >= 768)
   const evidence = (
     <View accessibilityLabel={GROUP_SIGN_OFF_TEXT.evidence} style={{ gap: nativeSpace[2] }}>
       <Heading>{GROUP_SIGN_OFF_TEXT.evidence}</Heading>
@@ -639,21 +673,55 @@ export default function GroupSignOff(props: GroupSignOffProps) {
       </View>
     )
   }
+  const decision = (
+    <Decision
+      screen={screen}
+      acting={acting}
+      actionError={actionError ?? null}
+      onDecide={onDecide}
+      onDeliverHandoff={props.onDeliverHandoff}
+      {...(onCopy ? { onCopy } : {})}
+      {...(onComplete ? { onComplete } : {})}
+      {...(ticketUpdate ? { ticketUpdate } : {})}
+      repoRows={
+        !screen.reviewHandoff && layout === 'decision-first' ? (
+          <RepoRows repos={screen.repos} onOpenRun={onOpenRun} />
+        ) : null
+      }
+    />
+  )
+  const repos =
+    screen.reviewHandoff && layout !== 'repo-folds' ? (
+      <Card title={GROUP_SIGN_OFF_TEXT.pullRequests}>
+        <RepoRows repos={screen.repos} onOpenRun={onOpenRun} />
+      </Card>
+    ) : null
   return (
     <View style={{ gap: nativeSpace[4] }}>
-      <Decision
-        screen={screen}
-        acting={acting}
-        actionError={actionError ?? null}
-        onDecide={onDecide}
-        {...(onComplete ? { onComplete } : {})}
-        {...(ticketUpdate ? { ticketUpdate } : {})}
-        repoRows={
-          layout === 'decision-first' ? (
-            <RepoRows repos={screen.repos} onOpenRun={onOpenRun} />
-          ) : null
-        }
-      />
+      {!fixedLayout ? (
+        <SegmentedControl
+          size="sm"
+          ariaLabel="Board layout"
+          value={layout}
+          onChange={(value) => setPickedLayout(value as GroupSignOffLayout)}
+          options={GROUP_SIGN_OFF_LAYOUTS.map((value) => ({
+            value,
+            label: GROUP_SIGN_OFF_LAYOUT_LABELS[value],
+          }))}
+          style={{ flexWrap: 'wrap', maxWidth: '100%' }}
+        />
+      ) : null}
+      {split ? (
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: nativeSpace[4] }}>
+          <View style={{ flex: 1, minWidth: 0 }}>{decision}</View>
+          <View style={{ flex: 1, minWidth: 0 }}>{repos}</View>
+        </View>
+      ) : (
+        <View style={{ gap: nativeSpace[4] }}>
+          {decision}
+          {repos}
+        </View>
+      )}
       {evidence}
     </View>
   )

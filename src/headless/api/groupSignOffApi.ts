@@ -1,10 +1,13 @@
 import type { ProcessDecisionClient, ProcessGroupRun } from 'thefactory-tools/types'
 import type {
+  GroupReviewHandoffAction,
   GroupSignOffData,
   GroupSignOffDecisionBody,
   SignOffOutputDocument,
 } from '../utils/groupSignOffTypes'
 import { client } from './generated/client.gen'
+import { deliverProcessGroupReviewHandoff, getProcessGroupSignOff } from './generated/sdk.gen'
+import type { GetProcessGroupSignOffResponse } from './generated/types.gen'
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' }
 
@@ -16,10 +19,31 @@ const signOffUrl = (groupRunId: string): string => `${groupRunUrl(groupRunId)}/s
 const outputUrl = (groupRunId: string, evidenceId: string): string =>
   `${groupRunUrl(groupRunId)}/outputs/${encodeURIComponent(evidenceId)}`
 
-/** A group run's one sign-off. Written by hand until the SDK is generated from these routes. */
+function signOffData(data: GetProcessGroupSignOffResponse): GroupSignOffData {
+  const legacy = data as typeof data & { walkthrough?: GroupSignOffData['walkthrough'] }
+  return {
+    ...data,
+    walkthrough: data.recording?.script.flatMap((leg) => leg.items) ?? legacy.walkthrough ?? [],
+  } as GroupSignOffData
+}
+
+/** A group run's one sign-off. */
 export async function readGroupSignOff(groupRunId: string): Promise<GroupSignOffData> {
-  const { data } = await client.get({ url: signOffUrl(groupRunId), throwOnError: true })
-  return data as GroupSignOffData
+  const { data } = await getProcessGroupSignOff({ path: { groupRunId }, throwOnError: true })
+  return signOffData(data)
+}
+
+export async function deliverGroupReviewHandoff(
+  groupRunId: string,
+  action: GroupReviewHandoffAction,
+  decidedVia: ProcessDecisionClient,
+): Promise<GroupSignOffData> {
+  const { data } = await deliverProcessGroupReviewHandoff({
+    path: { groupRunId },
+    body: { action, decidedVia },
+    throwOnError: true,
+  })
+  return signOffData(data)
 }
 
 export async function decideGroupSignOff(

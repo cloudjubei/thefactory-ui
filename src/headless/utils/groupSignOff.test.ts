@@ -501,6 +501,64 @@ describe('groupSignOffScreen', () => {
     expect(screen.choices[0]!.detail).toContain('Opens 2 pull requests')
   })
 
+  it('distinguishes already-open PRs from PRs still to open', () => {
+    const opened = repo('be', {
+      pullRequest: { state: 'opened', url: 'https://github.com/acme/be/pull/1' },
+    })
+    const mixed = groupSignOffScreen(data({ repos: [opened, repo('web')] }), state(), nameOf)
+    expect(mixed.plan).toBe('Approving opens 1 pull request. 1 pull request is already open.')
+    expect(mixed.choices[0]).toMatchObject({
+      label: 'Approve',
+      detail: expect.stringContaining('1 pull request is already open.'),
+    })
+    const legacy = groupSignOffScreen(data({ repos: [opened] }), state(), nameOf)
+    expect(legacy.plan).toBe('Approving opens no pull requests. 1 pull request is already open.')
+  })
+
+  it.each([
+    { delivery: 'ready', action: 'send', problems: [] },
+    { delivery: 'manual-only', action: 'confirm-manual', problems: [] },
+    {
+      delivery: 'blocked',
+      action: undefined,
+      problems: ['Web PR link missing.', 'Still to fill: {{loom}}.'],
+    },
+    { delivery: 'uncertain', action: undefined, problems: ['Check Slack.'] },
+  ] as const)(
+    'uses the server handoff in the $delivery state without providing Approve or Complete',
+    ({ delivery, action, problems }) => {
+      const text = '  Ready for review\n\nhttps://github.com/acme/be/pull/1\n'
+      const screen = groupSignOffScreen(
+        data({
+          repos: [repo('be', { pullRequest: { state: 'opened' } })],
+          complete: { pullRequests: 1 },
+          reviewHandoff: {
+            offered: true,
+            delivery,
+            text,
+            problems: [...problems],
+            channel: {
+              kind: 'thread',
+              name: 'eng-reviews',
+              permalink: 'https://acme.slack.com/archives/C/p1',
+            },
+          },
+        }),
+        state(),
+        nameOf,
+      )
+      expect(screen.choices.map((choice) => choice.choice)).toEqual(['request-changes', 'reject'])
+      expect(screen.completes).toBeUndefined()
+      expect(screen.reviewHandoff).toMatchObject({
+        delivery,
+        text,
+        problems,
+        destination: { label: '#eng-reviews · ticket thread' },
+      })
+      expect(screen.reviewHandoff?.action).toBe(action)
+    },
+  )
+
   it('says so when the decision opens none', () => {
     const screen = groupSignOffScreen(
       data({ repos: [repo('be', { pullRequest: { state: 'left-out' } })] }),

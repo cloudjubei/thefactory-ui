@@ -13,6 +13,7 @@ import {
 } from './groupSignOffConstants'
 import { ticketPostView } from './ticketPost'
 import type {
+  GroupReviewHandoffView,
   GroupSignOffAttachment,
   GroupSignOffAttachmentRow,
   GroupSignOffComplete,
@@ -82,12 +83,17 @@ function pullRequestLine(repo: GroupSignOffRepo): string | undefined {
   return undefined
 }
 
-function repoRow(repo: GroupSignOffRepo, nameOf: NameOf, deciding: boolean): GroupSignOffRepoRow {
+function repoRow(
+  repo: GroupSignOffRepo,
+  nameOf: NameOf,
+  deciding: boolean,
+  showTicketPost: boolean,
+): GroupSignOffRepoRow {
   const { legId, projectId, title, runId, branch, baseRef, pullRequest } = repo
   const { state, files, generated, error } = pullRequest
   const line = pullRequestLine(repo)
   const link = pullRequestLink(repo)
-  const ticketPost = deciding ? ticketPostView(repo.ticketPost) : undefined
+  const ticketPost = deciding && showTicketPost ? ticketPostView(repo.ticketPost) : undefined
   const waitLine = groupSignOffWaitLine(repo.wait, baseRef)
   return {
     legId,
@@ -133,7 +139,12 @@ function attachmentRow(
 const completeDoes = ({ pullRequests, ticketKey, moveTo }: GroupSignOffComplete): string =>
   GROUP_SIGN_OFF_COMPLETE_TEXT.does(pullRequests, ticketKey, moveTo)
 
-function decisionChoices(toOpen: number, complete?: GroupSignOffComplete): ProcessParkChoice[] {
+function decisionChoices(
+  toOpen: number,
+  opened: number,
+  complete?: GroupSignOffComplete,
+  handoff?: GroupReviewHandoffView,
+): ProcessParkChoice[] {
   const text = GROUP_SIGN_OFF_CHOICE_TEXT
   const lead: ProcessParkChoice = complete
     ? {
@@ -142,9 +153,14 @@ function decisionChoices(toOpen: number, complete?: GroupSignOffComplete): Proce
         detail: completeDoes(complete),
         primary: true,
       }
-    : { choice: 'approve', label: text.approve, detail: text.approveDoes(toOpen), primary: true }
+    : {
+        choice: 'approve',
+        label: text.approve,
+        detail: text.approveDoes(toOpen, opened),
+        primary: true,
+      }
   return [
-    lead,
+    ...(handoff ? [] : [lead]),
     { choice: 'request-changes', label: text.requestChanges, detail: text.requestChangesDoes },
     { choice: 'reject', label: text.reject, detail: text.rejectDoes },
   ]
@@ -236,6 +252,37 @@ const outputSections = (data: GroupSignOffData) =>
     })),
   )
 
+/** Display the server's exact preview and readiness, never infer eligibility from repo rows. */
+export function groupReviewHandoffView(data: GroupSignOffData): GroupReviewHandoffView | undefined {
+  const handoff = data.reviewHandoff
+  if (!handoff?.offered || !data.canDecide) return undefined
+  const { channel, text, delivery, deliveryDetail, problems } = handoff
+  const url = ticketLink(channel?.permalink)
+  const destination =
+    channel && url
+      ? {
+          url,
+          label: `${channel.name ? `#${channel.name.replace(/^#/, '')}` : 'Slack'}${channel.kind === 'thread' ? ' · ticket thread' : ' · channel'}`,
+        }
+      : undefined
+  const action =
+    !problems.length &&
+    text &&
+    (delivery === 'ready' || delivery === 'failed' || delivery === 'manual-only')
+      ? delivery === 'manual-only'
+        ? 'confirm-manual'
+        : 'send'
+      : undefined
+  return {
+    delivery,
+    problems,
+    ...(text !== undefined ? { text } : {}),
+    ...(destination ? { destination } : {}),
+    ...(deliveryDetail ? { detail: deliveryDetail } : {}),
+    ...(action ? { action } : {}),
+  }
+}
+
 /** The whole sign-off as its screens show it. `nameOf` gives a project's name. Pure. */
 export function groupSignOffScreen(
   data: GroupSignOffData,
@@ -244,13 +291,15 @@ export function groupSignOffScreen(
 ): GroupSignOffScreen {
   const phase = groupSignOffPhase(data)
   const deciding = phase === 'deciding'
-  const repos = data.repos.map((repo) => repoRow(repo, nameOf, deciding))
-  const ticketPost = deciding ? ticketPostView(data.ticketPost) : undefined
+  const handoff = deciding ? groupReviewHandoffView(data) : undefined
+  const repos = data.repos.map((repo) => repoRow(repo, nameOf, deciding, !handoff))
+  const ticketPost = deciding && !handoff ? ticketPostView(data.ticketPost) : undefined
   const toOpen = data.repos.filter((r) => r.pullRequest.state === 'to-open').length
+  const opened = data.repos.filter((r) => r.pullRequest.state === 'opened').length
   const unsaved = outputSections(data).flatMap(({ output, key }) =>
     state.drafts[key] ? [output.label] : [],
   )
-  const complete = deciding ? data.complete : undefined
+  const complete = deciding && !handoff ? data.complete : undefined
   return {
     phase,
     ...headOf(phase, data.repos, nameOf),
@@ -261,11 +310,12 @@ export function groupSignOffScreen(
     ),
     repos,
     ...(ticketPost ? { ticketPost } : {}),
-    ...(deciding
-      ? { plan: complete ? completeDoes(complete) : GROUP_SIGN_OFF_TEXT.plan(toOpen) }
+    ...(deciding && !handoff
+      ? { plan: complete ? completeDoes(complete) : GROUP_SIGN_OFF_TEXT.plan(toOpen, opened) }
       : {}),
+    ...(handoff ? { reviewHandoff: handoff } : {}),
     ...(data.goingLive.words ? { goingLive: data.goingLive.words } : {}),
-    choices: deciding ? decisionChoices(toOpen, complete) : [],
+    choices: deciding ? decisionChoices(toOpen, opened, complete, handoff) : [],
     ...(complete ? { completes: true as const } : {}),
     sendBack: repos.filter(
       (row) => data.repos.find((r) => r.legId === row.legId)?.status === 'at-sign-off',

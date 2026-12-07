@@ -5,6 +5,7 @@ import { useProjects } from '../contexts/ProjectsContext'
 import { groupSignOffScreen, signOffOutputChips } from '../utils/groupSignOff'
 import { GROUP_SIGN_OFF_EVENT } from '../utils/groupSignOffConstants'
 import type {
+  GroupReviewHandoffAction,
   GroupSignOffAttachment,
   GroupSignOffDecision,
   GroupSignOffScreen,
@@ -24,6 +25,7 @@ export type UseGroupSignOff = {
   actionError: string | null
   acting: GroupSignOffState['acting']
   decide: (decision: GroupSignOffDecision) => Promise<boolean>
+  deliverHandoff: (action: GroupReviewHandoffAction) => Promise<boolean>
   /** Complete: shown completing at once, rolled back with why when refused. */
   complete: () => Promise<boolean>
   retry: () => Promise<boolean>
@@ -88,6 +90,7 @@ export function useGroupSignOff(groupRunId: string | undefined): UseGroupSignOff
       actionError: state.actionError,
       acting: state.acting,
       decide: store.decide,
+      deliverHandoff: store.deliverHandoff,
       complete: store.complete,
       retry: store.retry,
       bringInPushed: store.bringInPushed,

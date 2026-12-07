@@ -42,12 +42,24 @@ import type {
   AddGroupMcpServerData,
   AddGroupMcpServerErrors,
   AddGroupMcpServerResponses,
+  AddGroupSignOffFileData,
+  AddGroupSignOffFileErrors,
+  AddGroupSignOffFileResponses,
+  AddProcessGroupLegData,
+  AddProcessGroupLegErrors,
+  AddProcessGroupLegResponses,
+  AddProcessGroupRecordingExtraData,
+  AddProcessGroupRecordingExtraErrors,
+  AddProcessGroupRecordingExtraResponses,
   AddProcessRunTestSessionProofData,
   AddProcessRunTestSessionProofErrors,
   AddProcessRunTestSessionProofResponses,
   AddProjectMcpServerData,
   AddProjectMcpServerErrors,
   AddProjectMcpServerResponses,
+  AddRunSignOffFileData,
+  AddRunSignOffFileErrors,
+  AddRunSignOffFileResponses,
   AddStoryNoteData,
   AddStoryNoteErrors,
   AddStoryNoteResponses,
@@ -163,6 +175,9 @@ import type {
   ChooseDesignProposalData,
   ChooseDesignProposalErrors,
   ChooseDesignProposalResponses,
+  ChooseProcessRunNeedsYouOfferData,
+  ChooseProcessRunNeedsYouOfferErrors,
+  ChooseProcessRunNeedsYouOfferResponses,
   ClearChatData,
   ClearChatErrors,
   ClearChatResponses,
@@ -413,6 +428,9 @@ import type {
   DeleteWebSearchKeyResponses,
   DeliverHeldAgentMessageData,
   DeliverHeldAgentMessageResponses,
+  DeliverProcessGroupReviewHandoffData,
+  DeliverProcessGroupReviewHandoffErrors,
+  DeliverProcessGroupReviewHandoffResponses,
   DetachChatCliRunnerData,
   DetachChatCliRunnerErrors,
   DetachChatCliRunnerResponses,
@@ -453,6 +471,9 @@ import type {
   EditGroupMcpServerData,
   EditGroupMcpServerErrors,
   EditGroupMcpServerResponses,
+  EditProcessGroupRecordingExtraData,
+  EditProcessGroupRecordingExtraErrors,
+  EditProcessGroupRecordingExtraResponses,
   EditProjectMcpServerData,
   EditProjectMcpServerErrors,
   EditProjectMcpServerResponses,
@@ -750,7 +771,13 @@ import type {
   GetProcessRunLandingCheckData,
   GetProcessRunLandingCheckErrors,
   GetProcessRunLandingCheckResponses,
+  GetProcessRunOutputData,
+  GetProcessRunOutputErrors,
+  GetProcessRunOutputResponses,
   GetProcessRunResponses,
+  GetProcessRunSignOffOutputsData,
+  GetProcessRunSignOffOutputsErrors,
+  GetProcessRunSignOffOutputsResponses,
   GetProcessRunSlotsData,
   GetProcessRunSlotsErrors,
   GetProcessRunSlotsResponses,
@@ -1083,6 +1110,8 @@ import type {
   ListProcessRunNeedsYouItemsResponses,
   ListProcessRunsData,
   ListProcessRunsResponses,
+  ListProcessStopsData,
+  ListProcessStopsResponses,
   ListProjectAgentTypesData,
   ListProjectAgentTypesErrors,
   ListProjectAgentTypesResponses,
@@ -1326,6 +1355,8 @@ import type {
   RateChatResponses,
   ReadChatAttachmentData,
   ReadChatAttachmentErrors,
+  ReadCliAgentActionJiraMoveData,
+  ReadCliAgentActionJiraMoveResponses,
   ReadFileData,
   ReadFileErrors,
   ReadFilePathsData,
@@ -1399,6 +1430,9 @@ import type {
   RemoveGroupMcpServerResponses,
   RemoveOverseerRemoteData,
   RemoveOverseerRemoteResponses,
+  RemoveProcessGroupRecordingExtraData,
+  RemoveProcessGroupRecordingExtraErrors,
+  RemoveProcessGroupRecordingExtraResponses,
   RemoveProjectMcpServerData,
   RemoveProjectMcpServerErrors,
   RemoveProjectMcpServerResponses,
@@ -1498,6 +1532,9 @@ import type {
   RetryProcessGroupRunTicketMoveData,
   RetryProcessGroupRunTicketMoveErrors,
   RetryProcessGroupRunTicketMoveResponses,
+  RetryProcessGroupRunTicketUpdateInReviewMoveData,
+  RetryProcessGroupRunTicketUpdateInReviewMoveErrors,
+  RetryProcessGroupRunTicketUpdateInReviewMoveResponses,
   RetryProcessRunAgentPauseData,
   RetryProcessRunAgentPauseErrors,
   RetryProcessRunAgentPauseResponses,
@@ -1507,6 +1544,9 @@ import type {
   RetryProcessRunTicketMoveData,
   RetryProcessRunTicketMoveErrors,
   RetryProcessRunTicketMoveResponses,
+  RetryProcessRunTicketUpdateInReviewMoveData,
+  RetryProcessRunTicketUpdateInReviewMoveErrors,
+  RetryProcessRunTicketUpdateInReviewMoveResponses,
   RevealDatabaseCredentialsData,
   RevealDatabaseCredentialsErrors,
   RevealDatabaseCredentialsResponses,
@@ -1531,6 +1571,12 @@ import type {
   RevokeProjectCheckHostConsentData,
   RevokeProjectCheckHostConsentErrors,
   RevokeProjectCheckHostConsentResponses,
+  RewriteProcessGroupOutputData,
+  RewriteProcessGroupOutputErrors,
+  RewriteProcessGroupOutputResponses,
+  RewriteProcessRunOutputData,
+  RewriteProcessRunOutputErrors,
+  RewriteProcessRunOutputResponses,
   RunActivityData,
   RunActivityErrors,
   RunActivityResponses,
@@ -1672,6 +1718,12 @@ import type {
   SetOverseerSupervisorData,
   SetOverseerSupervisorErrors,
   SetOverseerSupervisorResponses,
+  SetProcessGroupLegBaseData,
+  SetProcessGroupLegBaseErrors,
+  SetProcessGroupLegBaseResponses,
+  SetProcessGroupRecordingLinkData,
+  SetProcessGroupRecordingLinkErrors,
+  SetProcessGroupRecordingLinkResponses,
   SetProcessRunCleanupItemData,
   SetProcessRunCleanupItemErrors,
   SetProcessRunCleanupItemResponses,
@@ -1829,6 +1881,9 @@ import type {
   TakeOverScriptHostData,
   TakeOverScriptHostErrors,
   TakeOverScriptHostResponses,
+  TakeProcessRunStopCauseData,
+  TakeProcessRunStopCauseErrors,
+  TakeProcessRunStopCauseResponses,
   TestGroupMcpServerData,
   TestGroupMcpServerErrors,
   TestGroupMcpServerResponses,
@@ -1892,6 +1947,9 @@ import type {
   UpdateProcessRunDeliveryData,
   UpdateProcessRunDeliveryErrors,
   UpdateProcessRunDeliveryResponses,
+  UpdateProcessRunOutputData,
+  UpdateProcessRunOutputErrors,
+  UpdateProcessRunOutputResponses,
   UpdateProjectCodeInfoData,
   UpdateProjectCodeInfoErrors,
   UpdateProjectCodeInfoResponses,
@@ -1925,6 +1983,9 @@ import type {
   UploadFileData,
   UploadFileErrors,
   UploadFileResponses,
+  UploadProcessGroupRecordingFileData,
+  UploadProcessGroupRecordingFileErrors,
+  UploadProcessGroupRecordingFileResponses,
   ValidateProcessData,
   ValidateProcessResponses,
   VerifyCliRunReviewData,
@@ -3041,6 +3102,16 @@ export const getProcessCapabilities = <ThrowOnError extends boolean = false>(
     ...options,
   })
 
+export const listProcessStops = <ThrowOnError extends boolean = false>(
+  options?: Options<ListProcessStopsData, ThrowOnError>,
+) =>
+  (options?.client ?? client).get<ListProcessStopsResponses, unknown, ThrowOnError>({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-stops',
+    ...options,
+  })
+
 export const previewProcess = <ThrowOnError extends boolean = false>(
   options: Options<PreviewProcessData, ThrowOnError>,
 ) =>
@@ -3421,6 +3492,24 @@ export const resolveProcessRunNeedsYouItem = <ThrowOnError extends boolean = fal
     responseType: 'json',
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/process-runs/{runId}/needs-you',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+export const chooseProcessRunNeedsYouOffer = <ThrowOnError extends boolean = false>(
+  options: Options<ChooseProcessRunNeedsYouOfferData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    ChooseProcessRunNeedsYouOfferResponses,
+    ChooseProcessRunNeedsYouOfferErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-runs/{runId}/needs-you/{itemId}/offer',
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -3832,6 +3921,20 @@ export const postProcessRunTicketUpdate = <ThrowOnError extends boolean = false>
       'Content-Type': 'application/json',
       ...options.headers,
     },
+  })
+
+export const retryProcessRunTicketUpdateInReviewMove = <ThrowOnError extends boolean = false>(
+  options: Options<RetryProcessRunTicketUpdateInReviewMoveData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    RetryProcessRunTicketUpdateInReviewMoveResponses,
+    RetryProcessRunTicketUpdateInReviewMoveErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-runs/{runId}/ticket-update/in-review/retry',
+    ...options,
   })
 
 export const getProcessRunTicketMove = <ThrowOnError extends boolean = false>(
@@ -4295,6 +4398,111 @@ export const signOffProcessGroupRun = <ThrowOnError extends boolean = false>(
     },
   })
 
+export const deliverProcessGroupReviewHandoff = <ThrowOnError extends boolean = false>(
+  options: Options<DeliverProcessGroupReviewHandoffData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    DeliverProcessGroupReviewHandoffResponses,
+    DeliverProcessGroupReviewHandoffErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-group-runs/{groupRunId}/sign-off/handoff',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+export const setProcessGroupRecordingLink = <ThrowOnError extends boolean = false>(
+  options: Options<SetProcessGroupRecordingLinkData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    SetProcessGroupRecordingLinkResponses,
+    SetProcessGroupRecordingLinkErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-group-runs/{groupRunId}/recording/link',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+export const addProcessGroupRecordingExtra = <ThrowOnError extends boolean = false>(
+  options: Options<AddProcessGroupRecordingExtraData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    AddProcessGroupRecordingExtraResponses,
+    AddProcessGroupRecordingExtraErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-group-runs/{groupRunId}/recording/extras',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+export const removeProcessGroupRecordingExtra = <ThrowOnError extends boolean = false>(
+  options: Options<RemoveProcessGroupRecordingExtraData, ThrowOnError>,
+) =>
+  (options.client ?? client).delete<
+    RemoveProcessGroupRecordingExtraResponses,
+    RemoveProcessGroupRecordingExtraErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-group-runs/{groupRunId}/recording/extras/{extraId}',
+    ...options,
+  })
+
+export const editProcessGroupRecordingExtra = <ThrowOnError extends boolean = false>(
+  options: Options<EditProcessGroupRecordingExtraData, ThrowOnError>,
+) =>
+  (options.client ?? client).patch<
+    EditProcessGroupRecordingExtraResponses,
+    EditProcessGroupRecordingExtraErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-group-runs/{groupRunId}/recording/extras/{extraId}',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+export const uploadProcessGroupRecordingFile = <ThrowOnError extends boolean = false>(
+  options: Options<UploadProcessGroupRecordingFileData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    UploadProcessGroupRecordingFileResponses,
+    UploadProcessGroupRecordingFileErrors,
+    ThrowOnError
+  >({
+    bodySerializer: null,
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-group-runs/{groupRunId}/recording/file',
+    ...options,
+    headers: {
+      'Content-Type': 'application/octet-stream',
+      ...options.headers,
+    },
+  })
+
 export const completeProcessGroupRun = <ThrowOnError extends boolean = false>(
   options: Options<CompleteProcessGroupRunData, ThrowOnError>,
 ) =>
@@ -4423,6 +4631,20 @@ export const postProcessGroupRunTicketUpdate = <ThrowOnError extends boolean = f
     },
   })
 
+export const retryProcessGroupRunTicketUpdateInReviewMove = <ThrowOnError extends boolean = false>(
+  options: Options<RetryProcessGroupRunTicketUpdateInReviewMoveData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    RetryProcessGroupRunTicketUpdateInReviewMoveResponses,
+    RetryProcessGroupRunTicketUpdateInReviewMoveErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-group-runs/{groupRunId}/ticket-update/in-review/retry',
+    ...options,
+  })
+
 export const getProcessGroupRunTicketMove = <ThrowOnError extends boolean = false>(
   options: Options<GetProcessGroupRunTicketMoveData, ThrowOnError>,
 ) =>
@@ -4483,6 +4705,24 @@ export const updateProcessGroupOutput = <ThrowOnError extends boolean = false>(
     },
   })
 
+export const rewriteProcessGroupOutput = <ThrowOnError extends boolean = false>(
+  options: Options<RewriteProcessGroupOutputData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    RewriteProcessGroupOutputResponses,
+    RewriteProcessGroupOutputErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-group-runs/{groupRunId}/outputs/{evidenceId}/rewrite',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
 export const checkProcessGroupLegLanding = <ThrowOnError extends boolean = false>(
   options: Options<CheckProcessGroupLegLandingData, ThrowOnError>,
 ) =>
@@ -4533,6 +4773,24 @@ export const markProcessGroupLegLanded = <ThrowOnError extends boolean = false>(
     },
   })
 
+export const addProcessGroupLeg = <ThrowOnError extends boolean = false>(
+  options: Options<AddProcessGroupLegData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    AddProcessGroupLegResponses,
+    AddProcessGroupLegErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-group-runs/{groupRunId}/legs',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
 export const attachProcessGroupLegPullRequest = <ThrowOnError extends boolean = false>(
   options: Options<AttachProcessGroupLegPullRequestData, ThrowOnError>,
 ) =>
@@ -4562,6 +4820,24 @@ export const resolveProcessGroupLegBase = <ThrowOnError extends boolean = false>
     responseType: 'json',
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/process-group-runs/{groupRunId}/legs/{legId}/resolve-base',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+export const setProcessGroupLegBase = <ThrowOnError extends boolean = false>(
+  options: Options<SetProcessGroupLegBaseData, ThrowOnError>,
+) =>
+  (options.client ?? client).patch<
+    SetProcessGroupLegBaseResponses,
+    SetProcessGroupLegBaseErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-group-runs/{groupRunId}/legs/{legId}',
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -5017,6 +5293,24 @@ export const setProcessRunCleanupOff = <ThrowOnError extends boolean = false>(
     },
   })
 
+export const takeProcessRunStopCause = <ThrowOnError extends boolean = false>(
+  options: Options<TakeProcessRunStopCauseData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    TakeProcessRunStopCauseResponses,
+    TakeProcessRunStopCauseErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-runs/{runId}/stop-cause',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
 /**
  * The build a person tries a fake-data run’s work with on their own phone: its status, links to the APK, and the steps to repeat.
  */
@@ -5424,6 +5718,114 @@ export const attachRunWalkthroughFile = <ThrowOnError extends boolean = false>(
   })
 
 /**
+ * Add a file of a person’s own — a screenshot, an email render — to a run’s sign-off: filed under the run as theirs, so the sign-off and its ticket update see it. The file is the raw body.
+ */
+export const addRunSignOffFile = <ThrowOnError extends boolean = false>(
+  options: Options<AddRunSignOffFileData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    AddRunSignOffFileResponses,
+    AddRunSignOffFileErrors,
+    ThrowOnError
+  >({
+    bodySerializer: null,
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-runs/{runId}/sign-off/files',
+    ...options,
+    headers: {
+      'Content-Type': 'application/octet-stream',
+      ...options.headers,
+    },
+  })
+
+/**
+ * Add a file of a person’s own to a group’s one sign-off, on the leg they chose: filed under that leg’s run as theirs. The file is the raw body.
+ */
+export const addGroupSignOffFile = <ThrowOnError extends boolean = false>(
+  options: Options<AddGroupSignOffFileData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    AddGroupSignOffFileResponses,
+    AddGroupSignOffFileErrors,
+    ThrowOnError
+  >({
+    bodySerializer: null,
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-group-runs/{groupRunId}/sign-off/files',
+    ...options,
+    headers: {
+      'Content-Type': 'application/octet-stream',
+      ...options.headers,
+    },
+  })
+
+export const getProcessRunSignOffOutputs = <ThrowOnError extends boolean = false>(
+  options: Options<GetProcessRunSignOffOutputsData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<
+    GetProcessRunSignOffOutputsResponses,
+    GetProcessRunSignOffOutputsErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-runs/{runId}/sign-off/outputs',
+    ...options,
+  })
+
+export const getProcessRunOutput = <ThrowOnError extends boolean = false>(
+  options: Options<GetProcessRunOutputData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<
+    GetProcessRunOutputResponses,
+    GetProcessRunOutputErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-runs/{runId}/outputs/{evidenceId}',
+    ...options,
+  })
+
+export const updateProcessRunOutput = <ThrowOnError extends boolean = false>(
+  options: Options<UpdateProcessRunOutputData, ThrowOnError>,
+) =>
+  (options.client ?? client).put<
+    UpdateProcessRunOutputResponses,
+    UpdateProcessRunOutputErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-runs/{runId}/outputs/{evidenceId}',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+export const rewriteProcessRunOutput = <ThrowOnError extends boolean = false>(
+  options: Options<RewriteProcessRunOutputData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    RewriteProcessRunOutputResponses,
+    RewriteProcessRunOutputErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-runs/{runId}/outputs/{evidenceId}/rewrite',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+/**
  * The project's design as it is kept: apps, screens, states, versions, proposals and tidy-up plans. Tagged with its revision: a client sending that tag in `If-None-Match` gets an empty 304 until the design changes.
  */
 export const getProjectDesign = <ThrowOnError extends boolean = false>(
@@ -5683,7 +6085,7 @@ export const fileDesignProposalEntry = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * Accept a proposal as the new version of the states it shows — whole, or the cells named. What it replaces becomes history; the other answers to its question become alternatives.
+ * Accept a proposal as the new version of the states it shows — whole, or the cells named. What it replaces becomes history; the other answers to its question become alternatives, and so do the earlier open drafts from the same chat for the screens and states it now covers (`superseded`).
  */
 export const acceptDesignProposal = <ThrowOnError extends boolean = false>(
   options: Options<AcceptDesignProposalData, ThrowOnError>,
@@ -9057,7 +9459,7 @@ export const getProjectCheckHostConsent = <ThrowOnError extends boolean = false>
   })
 
 /**
- * The project’s own serve build limit, in milliseconds. Null when it sets none, so the build limit of the stack it is served by applies, else the default.
+ * The project’s own serve build limit, in milliseconds: null when it sets none. `applies` is the limit a serve of it builds for and where that comes from; `inherited` is the one that applies when it sets none: its serve stack’s, else its main group’s, else the default.
  */
 export const getProjectServeSettings = <ThrowOnError extends boolean = false>(
   options: Options<GetProjectServeSettingsData, ThrowOnError>,
@@ -9074,7 +9476,7 @@ export const getProjectServeSettings = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * Set or clear the project’s serve build limit, in milliseconds. A limit that is not a positive whole number is refused. The project’s other settings, its serve stack included, are left as they are.
+ * Set or clear the project’s serve build limit, in milliseconds. A limit that is not a positive whole number is refused. The project’s other settings, its serve stack included, are left as they are. Answers as the read does.
  */
 export const setProjectServeSettings = <ThrowOnError extends boolean = false>(
   options: Options<SetProjectServeSettingsData, ThrowOnError>,
@@ -11535,6 +11937,19 @@ export const readProjectTicketPreview = <ThrowOnError extends boolean = false>(
     responseType: 'json',
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/projects/{projectId}/tickets/{ticketKey}/preview',
+    ...options,
+  })
+
+/**
+ * The status a transitionJiraIssue ask leads to, read with the issue’s transitions beside the ask. Waits briefly on a read still running; empty when none says.
+ */
+export const readCliAgentActionJiraMove = <ThrowOnError extends boolean = false>(
+  options: Options<ReadCliAgentActionJiraMoveData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<ReadCliAgentActionJiraMoveResponses, unknown, ThrowOnError>({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/cli-runs/actions/{actionId}/jira-move',
     ...options,
   })
 

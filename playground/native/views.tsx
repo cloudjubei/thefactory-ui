@@ -67,6 +67,7 @@ import { LIVE_CHECK_VIEWS } from './liveCheckViews'
 import { PR_FIRST_DELIVERY_VIEWS } from './prFirstDeliveryViews'
 import { GROUP_LEG_PUBLISH_VIEWS } from './groupLegPublishViews'
 import { TICKET_FEEDBACK_VIEWS } from './ticketFeedbackViews'
+import { GROUP_REVIEW_HANDOFF_VIEWS } from './groupReviewHandoffViews'
 import { TICKET_UPDATE_VIEWS } from './ticketUpdateViews'
 import { NAMED_LANDING_VIEWS } from './namedLandingViews'
 import { GROUP_ADD_REPO_VIEWS } from './groupAddRepoViews'
@@ -759,6 +760,7 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...PR_FIRST_DELIVERY_VIEWS,
   ...GROUP_LEG_PUBLISH_VIEWS,
   ...TICKET_UPDATE_VIEWS,
+  ...GROUP_REVIEW_HANDOFF_VIEWS,
   ...TICKET_FEEDBACK_VIEWS,
   ...NAMED_LANDING_VIEWS,
   ...GROUP_ADD_REPO_VIEWS,

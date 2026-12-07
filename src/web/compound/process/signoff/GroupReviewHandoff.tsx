@@ -1,0 +1,114 @@
+import { useState } from 'react'
+import {
+  GROUP_REVIEW_HANDOFF_TEXT as copy,
+  type GroupReviewHandoffAction,
+  type GroupReviewHandoffView,
+} from '../../../../headless'
+import Alert from '../../../primitives/Alert'
+import { Button } from '../../../primitives/Button'
+import { ConfirmDialog } from '../../../primitives/Modal'
+
+export default function GroupReviewHandoff({
+  view,
+  busy,
+  acting,
+  onDeliver,
+}: {
+  view: GroupReviewHandoffView
+  busy: boolean
+  acting: string | undefined
+  onDeliver: ((action: GroupReviewHandoffAction) => Promise<boolean>) | undefined
+}) {
+  const [confirmingText, setConfirmingText] = useState<string>()
+  const [feedback, setFeedback] = useState('')
+  const manual = view.action === 'confirm-manual'
+  const disabled = busy || !onDeliver
+  return (
+    <section aria-label={copy.heading} className="flex min-w-0 flex-col gap-2.5">
+      <h3 className="m-0 text-sm font-semibold">{copy.heading}</h3>
+      <p className="m-0 text-sm text-(--text-secondary)">{copy.effect}</p>
+      <p className="m-0 text-sm">
+        {view.destination ? (
+          <>
+            Destination:{' '}
+            <a
+              className="underline wrap-break-word"
+              href={view.destination.url}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {view.destination.label}
+            </a>
+          </>
+        ) : (
+          copy.noDestination
+        )}
+      </p>
+      {view.problems.map((reason) => (
+        <Alert key={reason} variant="error">
+          {reason}
+        </Alert>
+      ))}
+      {view.detail && !view.problems.includes(view.detail) ? (
+        <Alert variant="error">{view.detail}</Alert>
+      ) : null}
+      {manual ? <Alert variant="info">{copy.manual}</Alert> : null}
+      {view.text !== undefined ? (
+        <details open>
+          <summary className="cursor-pointer text-sm font-medium">{copy.preview}</summary>
+          <pre className="m-0 mt-2 whitespace-pre-wrap wrap-anywhere rounded-md border border-(--border-subtle) p-3 text-sm">
+            {view.text}
+          </pre>
+        </details>
+      ) : null}
+      {manual ? (
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+          <Button
+            variant="secondary"
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(view.text ?? '')
+                setFeedback(copy.copied)
+              } catch {
+                setFeedback(copy.copyFailed)
+              }
+            }}
+          >
+            {copy.copy}
+          </Button>
+          <Button
+            disabled={disabled}
+            loading={acting === 'confirm-manual'}
+            onClick={() => setConfirmingText(view.text)}
+          >
+            {copy.confirm}
+          </Button>
+        </div>
+      ) : view.action === 'send' || view.delivery === 'blocked' ? (
+        <Button
+          className="w-full sm:w-fit"
+          disabled={disabled || view.action !== 'send'}
+          loading={acting === 'send'}
+          onClick={() => void onDeliver?.('send')}
+        >
+          {acting === 'send' ? copy.sending : view.delivery === 'failed' ? copy.retry : copy.send}
+        </Button>
+      ) : null}
+      {manual && feedback ? (
+        <p role="status" className="m-0 text-sm">
+          {feedback}
+        </p>
+      ) : null}
+      <ConfirmDialog
+        isOpen={manual && !disabled && confirmingText !== undefined && confirmingText === view.text}
+        onClose={() => setConfirmingText(undefined)}
+        onConfirm={async () => {
+          await onDeliver?.('confirm-manual')
+        }}
+        title={copy.confirmTitle}
+        description={copy.confirmDetail}
+        confirmLabel={copy.confirmLabel}
+      />
+    </section>
+  )
+}

@@ -2,6 +2,9 @@ import { useState, type ReactNode } from 'react'
 
 import {
   GROUP_SIGN_OFF_DEFAULT_LAYOUT,
+  GROUP_SIGN_OFF_LAYOUT_LABELS,
+  GROUP_SIGN_OFF_LAYOUTS,
+  type GroupReviewHandoffAction,
   GROUP_SIGN_OFF_SUBMITTED_DEFAULT_LAYOUT,
   GROUP_SIGN_OFF_TEXT,
   PROCESS_INTEGRATION_BRING_IN,
@@ -29,6 +32,7 @@ import ParkAnswers from '../ParkAnswers'
 import ParkNoteComposer from '../ParkNoteComposer'
 import RunNeedsYouCard from '../RunNeedsYouCard'
 import type { StorySignoffExtraChip } from '../StorySignoffReview'
+import GroupReviewHandoff from './GroupReviewHandoff'
 import SignOffOutputPanel from './SignOffOutputPanel'
 import TicketPostNote, { type TicketPostNoteProps } from './TicketPostNote'
 
@@ -39,6 +43,7 @@ export type GroupSignOffProps = {
   acting?: string | undefined
   actionError?: string | null
   onDecide: (decision: GroupSignOffDecision) => Promise<boolean>
+  onDeliverHandoff?: ((action: GroupReviewHandoffAction) => Promise<boolean>) | undefined
   /** Complete, when the sign-off leads with it: merges every pull request and moves the ticket. */
   onComplete?: () => Promise<boolean>
   onRetry: () => Promise<boolean>
@@ -227,6 +232,7 @@ function Decision({
   actionError,
   onDecide,
   onComplete,
+  onDeliverHandoff,
   repoRows,
   requesting,
   ticketPost,
@@ -238,6 +244,7 @@ function Decision({
   | 'actionError'
   | 'onDecide'
   | 'onComplete'
+  | 'onDeliverHandoff'
   | 'requesting'
   | 'ticketPost'
   | 'ticketUpdate'
@@ -261,6 +268,14 @@ function Decision({
       where={<ToneBadge tone={screen.badge.tone}>{screen.badge.label}</ToneBadge>}
     >
       <Head screen={screen} />
+      {screen.reviewHandoff ? (
+        <GroupReviewHandoff
+          view={screen.reviewHandoff}
+          busy={busy || noting}
+          acting={acting}
+          onDeliver={onDeliverHandoff}
+        />
+      ) : null}
       {screen.ticketPost ? <TicketPostNote view={screen.ticketPost} {...ticketPost} /> : null}
       {repoRows}
       {screen.plan ? (
@@ -622,12 +637,14 @@ export default function GroupSignOff(props: GroupSignOffProps) {
     onComplete,
     onOpenRun,
     renderEvidence,
-    layout = GROUP_SIGN_OFF_DEFAULT_LAYOUT,
+    layout: fixedLayout,
     outputLayout,
     requesting,
     ticketPost,
     ticketUpdate,
   } = props
+  const [pickedLayout, setPickedLayout] = useState(GROUP_SIGN_OFF_DEFAULT_LAYOUT)
+  const layout = fixedLayout ?? pickedLayout
   const evidence = (
     <Evidence
       screen={screen}
@@ -660,23 +677,54 @@ export default function GroupSignOff(props: GroupSignOffProps) {
       </div>
     )
   }
+  const decision = (
+    <Decision
+      screen={screen}
+      acting={acting}
+      actionError={actionError ?? null}
+      onDecide={onDecide}
+      onDeliverHandoff={props.onDeliverHandoff}
+      {...(onComplete ? { onComplete } : {})}
+      requesting={requesting === true}
+      {...(ticketPost ? { ticketPost } : {})}
+      {...(ticketUpdate ? { ticketUpdate } : {})}
+      repoRows={
+        !screen.reviewHandoff && layout === 'decision-first' ? (
+          <RepoRows repos={screen.repos} onOpenRun={onOpenRun} ticketPost={ticketPost} />
+        ) : null
+      }
+    />
+  )
+  const repos =
+    screen.reviewHandoff && layout !== 'repo-folds' ? (
+      <Card title={GROUP_SIGN_OFF_TEXT.pullRequests}>
+        <RepoRows repos={screen.repos} onOpenRun={onOpenRun} />
+      </Card>
+    ) : null
+  const split = repos && layout === 'side-by-side'
   return (
-    <div className="flex flex-col gap-4">
-      <Decision
-        screen={screen}
-        acting={acting}
-        actionError={actionError ?? null}
-        onDecide={onDecide}
-        {...(onComplete ? { onComplete } : {})}
-        requesting={requesting === true}
-        {...(ticketPost ? { ticketPost } : {})}
-        {...(ticketUpdate ? { ticketUpdate } : {})}
-        repoRows={
-          layout === 'decision-first' ? (
-            <RepoRows repos={screen.repos} onOpenRun={onOpenRun} ticketPost={ticketPost} />
-          ) : null
+    <div className="flex min-w-0 flex-col gap-4">
+      {!fixedLayout ? (
+        <SegmentedControl
+          size="sm"
+          ariaLabel="Board layout"
+          value={layout}
+          onChange={(value) => setPickedLayout(value as GroupSignOffLayout)}
+          options={GROUP_SIGN_OFF_LAYOUTS.map((value) => ({
+            value,
+            label: GROUP_SIGN_OFF_LAYOUT_LABELS[value],
+          }))}
+          className="w-fit max-w-full"
+        />
+      ) : null}
+      <div
+        className={
+          split ? 'grid min-w-0 items-start gap-4 md:grid-cols-2' : 'flex min-w-0 flex-col gap-4'
         }
-      />
+      >
+        {decision}
+        {repos}
+      </div>
       <EvidenceHeading>{evidence}</EvidenceHeading>
     </div>
   )
