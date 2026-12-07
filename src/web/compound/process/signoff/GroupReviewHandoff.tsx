@@ -56,7 +56,7 @@ export default function GroupReviewHandoff({
       {view.detail && !view.problems.includes(view.detail) ? (
         <Alert variant="error">{view.detail}</Alert>
       ) : null}
-      {!view.tracking && !pending && view.delivery === 'uncertain' ? (
+      {!view.tracking && !pending && view.delivery === 'uncertain' && !view.retryWithRisk ? (
         <Alert variant="info">{copy.uncertain}</Alert>
       ) : null}
       {!pending && view.delivery === 'failed' ? (
@@ -78,6 +78,7 @@ export default function GroupReviewHandoff({
           </pre>
         </details>
       ) : null}
+      {view.retryWithRisk && !pending ? <Alert variant="info">{copy.retryRisk}</Alert> : null}
       {manual ? (
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
           <Button
@@ -109,7 +110,11 @@ export default function GroupReviewHandoff({
           aria-busy={pending === 'send'}
           onClick={() => void onDeliver?.('send')}
         >
-          {pending === 'send' ? copy.sending : view.delivery === 'failed' ? copy.retry : copy.send}
+          {pending === 'send'
+            ? copy.sending
+            : view.delivery === 'failed' || view.retryWithRisk
+              ? copy.retry
+              : copy.send}
         </Button>
       ) : null}
       {manual && feedback ? (

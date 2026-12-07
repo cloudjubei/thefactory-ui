@@ -56,7 +56,10 @@ export class GroupSignOffStore extends SignOffOutputsStore<GroupSignOffData, Gro
       delivery === 'failed' &&
       this._handoffRefusal !== undefined &&
       handoff?.deliveryDetail === this._handoffRefusal
-    if (delivery === 'uncertain') this._handoffRefusal = undefined
+    if (delivery === 'uncertain') {
+      this._handoffRefusal = undefined
+      this._set({ handoffRepeatedRefusal: undefined })
+    }
     if (
       this._state.handoffUnconfirmed &&
       (handoff?.review ||
@@ -65,7 +68,7 @@ export class GroupSignOffStore extends SignOffOutputsStore<GroupSignOffData, Gro
         confirmedRefusal)
     ) {
       this._handoffRefusal = undefined
-      this._set({ handoffUnconfirmed: undefined })
+      this._set({ handoffUnconfirmed: undefined, handoffRepeatedRefusal: undefined })
     }
   }
 
@@ -118,7 +121,7 @@ export class GroupSignOffStore extends SignOffOutputsStore<GroupSignOffData, Gro
     ) {
       return false
     }
-    this._set({ acting: action, actionError: null })
+    this._set({ acting: action, actionError: null, handoffRepeatedRefusal: undefined })
     this._version += 1
     try {
       const next = await deliverGroupReviewHandoff(this._groupRunId, action, this._client())
@@ -129,14 +132,22 @@ export class GroupSignOffStore extends SignOffOutputsStore<GroupSignOffData, Gro
       // A network error or even a 400 can follow a Slack post. Read the durable
       // result; cached readiness is never permission to send another message.
       // The endpoint returns the same detail it records on a definite Slack
-      // refusal. Match it on any later read, but never reuse a detail we had
-      // before this attempt: the view has no attempt ID to distinguish it.
+      // refusal. A repeated detail may be from the prior attempt, so it can
+      // support a warned, deliberate Retry but cannot confirm this rejection.
       const detail =
         action === 'send' && errorStatus(err) === 400 ? extractErrorMessage(err, '') : ''
       this._handoffRefusal =
         detail && detail !== data.reviewHandoff?.deliveryDetail ? detail : undefined
       this._version += 1
-      this._set({ handoffUnconfirmed: true })
+      this._set({
+        handoffUnconfirmed: true,
+        handoffRepeatedRefusal:
+          detail &&
+          data.reviewHandoff?.delivery === 'failed' &&
+          detail === data.reviewHandoff.deliveryDetail
+            ? detail
+            : undefined,
+      })
       await this.refresh()
       return Boolean(this._state.data?.reviewHandoff?.review)
     } finally {

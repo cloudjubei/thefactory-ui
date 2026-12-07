@@ -510,7 +510,7 @@ describe('review handoff delivery', () => {
 
   it.each([
     { initial: 'ready', error: 'The handoff preview changed.' },
-    { initial: 'failed', error: 'Slack rejected the request.' },
+    { initial: 'failed', error: 'The handoff preview changed.' },
   ] as const)(
     'does not reuse a previous or unrelated failure after a 400 from $initial',
     async ({ initial, error }) => {
@@ -526,6 +526,56 @@ describe('review handoff delivery', () => {
       expect(api.deliverGroupReviewHandoff).toHaveBeenCalledTimes(1)
     },
   )
+
+  it.each(['immediate read', 'reconnect'])(
+    'offers a deliberate Retry without confirming an identical second refusal on %s',
+    async (read) => {
+      const s = await readyToSend()
+      const detail = 'Slack rejected the request.'
+      api.deliverGroupReviewHandoff.mockRejectedValueOnce(refused(400, detail))
+      api.readGroupSignOff.mockResolvedValueOnce(handoffView('failed'))
+      expect(await s.deliverHandoff('send')).toBe(false)
+      expect(projected(s)).toMatchObject({ delivery: 'failed', action: 'send' })
+
+      api.deliverGroupReviewHandoff.mockRejectedValueOnce(refused(400, detail))
+      if (read === 'reconnect') api.readGroupSignOff.mockRejectedValueOnce(new Error('Offline'))
+      else api.readGroupSignOff.mockResolvedValueOnce(handoffView('failed'))
+      expect(await s.deliverHandoff('send')).toBe(false)
+      if (read === 'reconnect') {
+        expect(projected(s)).toMatchObject({ delivery: 'uncertain', detail })
+        expect(await s.deliverHandoff('send')).toBe(false)
+        api.readGroupSignOff.mockResolvedValueOnce(handoffView('ready'))
+        await s.refresh()
+        expect(projected(s)?.action).toBeUndefined()
+        api.readGroupSignOff.mockResolvedValueOnce(handoffView('failed'))
+        await s.refresh()
+      }
+      expect(projected(s)).toMatchObject({
+        delivery: 'uncertain',
+        detail,
+        action: 'send',
+        retryWithRisk: true,
+      })
+      expect(api.readGroupSignOff).toHaveBeenCalledTimes(read === 'reconnect' ? 5 : 3)
+      expect(api.deliverGroupReviewHandoff).toHaveBeenCalledTimes(2)
+
+      api.deliverGroupReviewHandoff.mockResolvedValueOnce(handoffView('posted'))
+      await s.deliverHandoff('send')
+      expect(api.deliverGroupReviewHandoff).toHaveBeenCalledTimes(3)
+      expect(projected(s)).toMatchObject({ delivery: 'posted', tracking: true })
+    },
+  )
+
+  it('does not offer a deliberate Retry after the backend explicitly reports uncertainty', async () => {
+    const s = await readyToSend(handoffView('failed'))
+    api.deliverGroupReviewHandoff.mockRejectedValueOnce(refused(400, 'Slack rejected the request.'))
+    api.readGroupSignOff.mockResolvedValueOnce(handoffView('uncertain'))
+    expect(await s.deliverHandoff('send')).toBe(false)
+    api.readGroupSignOff.mockResolvedValueOnce(handoffView('failed'))
+    await s.refresh()
+    expect(projected(s)?.action).toBeUndefined()
+    expect(api.deliverGroupReviewHandoff).toHaveBeenCalledTimes(1)
+  })
 
   it.each(['ready', 'failed', 'uncertain', 'unavailable'] as const)(
     'never blindly resends after a transport error and a %s read',

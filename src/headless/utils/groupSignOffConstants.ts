@@ -79,6 +79,8 @@ export const GROUP_REVIEW_HANDOFF_TEXT = {
   unconfirmed: 'Delivery unconfirmed',
   uncertain:
     'We couldn’t confirm delivery. Check Slack before taking another action. Sending again is disabled.',
+  retryRisk:
+    'We couldn’t confirm delivery for this attempt. Check Slack first: retrying could post a duplicate message.',
   awaiting: 'Awaiting review',
   completed: 'Completed',
   tracking: 'Review handoff',
