@@ -1,7 +1,7 @@
+import type { TicketRecording } from '../api/generated'
 import type { TicketPost, TicketPostView } from './ticketPostTypes'
 import type {
   ExternalRef,
-  LoomWalkthroughItem,
   ProcessDecisionClient,
   ProcessGroupGoingLive,
   ProcessGroupLegStatus,
@@ -113,7 +113,8 @@ export interface GroupSignOffData {
   ticketPost?: TicketPost
   outputs: SignOffOutputView[]
   goingLive: ProcessGroupGoingLive
-  walkthrough: LoomWalkthroughItem[]
+  /** The ticket's one recording: merged script, primary link, extras, report videos. */
+  recording: TicketRecording
   attachments: GroupSignOffAttachment[]
   /** What every repo still leaves for the person, added up; clean only when none leaves anything. */
   leftForYou: GroupSignOffLeftForYou & { clean: boolean }
@@ -193,6 +194,10 @@ export interface GroupSignOffState extends SignOffOutputsState<GroupSignOffData>
   actionError: string | null
   /** Attachments being fetched, or that failed to, by evidence id. */
   fetches: Readonly<Record<string, SignOffAttachmentFetch>>
+  /** A recording link or upload being sent. It does not take the decision's busy. */
+  recordingBusy: 'link' | 'file' | undefined
+  /** Why the last recording save failed. The typed link stays. */
+  recordingError: string | null
 }
 
 /** Where a group run's one sign-off stands. */
@@ -242,6 +247,49 @@ export interface GroupSignOffAttachmentRow {
   error?: string
 }
 
+/** One repo's steps in the ticket's merged walkthrough script. */
+export interface GroupSignOffRecordingScriptItem {
+  id: string
+  title: string
+  steps: string[]
+  open: string
+  mustShow: string[]
+}
+
+/** One repo's part of the ticket script. */
+export interface GroupSignOffRecordingScript {
+  projectId: string
+  name: string
+  items: GroupSignOffRecordingScriptItem[]
+}
+
+/** An extra link already on the recording. This area does not edit the list. */
+export interface GroupSignOffRecordingExtra {
+  id: string
+  url: string
+  label?: string
+}
+
+/** A video filed on the report, never a Slack attachment. */
+export interface GroupSignOffRecordingVideo {
+  id: string
+  name: string
+}
+
+/** The ticket recording as the group sign-off area shows it. */
+export interface GroupSignOffRecordingView {
+  script: GroupSignOffRecordingScript[]
+  primary?: string
+  extras: GroupSignOffRecordingExtra[]
+  videos: GroupSignOffRecordingVideo[]
+  /** Deciding, and the primary link is missing: Slack cannot be posted yet. */
+  needsLoomForSlack: boolean
+  /** After sign-off: an edit updates the report only. */
+  reportOnly: boolean
+  /** The viewer may change the link and upload a video. */
+  editable: boolean
+}
+
 /** The sign-off as its screens show it. */
 export interface GroupSignOffScreen {
   phase: GroupSignOffPhase
@@ -265,8 +313,8 @@ export interface GroupSignOffScreen {
   canRetry: boolean
   canBringInPushed: boolean
   attachments: GroupSignOffAttachmentRow[]
-  /** How many Loom walkthrough items wait for a recording. */
-  loomLeft: number
+  /** The ticket's recording, above the shared Slack draft and every repo. */
+  recording: GroupSignOffRecordingView
   /** The outputs with an edit not saved: a decision waits for them. */
   unsaved: string[]
   /** What the repos still leave for the person, in a line: nothing only when every repo is clean. */

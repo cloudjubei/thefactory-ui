@@ -15,7 +15,6 @@ import {
   type LaunchModelChipSlot,
   type ProcessRunChatOpened,
   type RunModelChipSlot,
-  useRunWalkthrough,
   type GroupSignOffAttachmentRow,
   type GroupSignOffRepoRow,
   type ProcessGroupRun,
@@ -31,7 +30,6 @@ import GroupLegChanges from './GroupLegChanges'
 import SignOffFileAdd from './SignOffFileAdd'
 import GroupSignOff from './GroupSignOff'
 import TestWithMeCard from './TestWithMeCard'
-import LoomWalkthroughPanel from './LoomWalkthroughPanel'
 
 const ANY_FILE = 'application/octet-stream'
 
@@ -46,29 +44,10 @@ export type GroupSignOffSectionProps = {
   onSaveFile?: SaveFileHandler
   /** The app's clipboard; without it the text stays selectable. */
   onCopy?: (text: string) => unknown
-  /** The app's file picker, for a Loom walkthrough's video; without it a step takes a link alone. */
+  /** The app's file picker, for the ticket recording's video; without it the area takes a link alone. */
   pickLoomVideo?: () => Promise<ChatAttachmentFile[]>
   /** The app's file picker, for a file a person adds at the sign-off; without it there is no Add a file. */
   pickFiles?: () => Promise<ChatAttachmentFile[]>
-}
-
-function RepoLoom({
-  runId,
-  pickLoomVideo,
-}: {
-  runId: string
-  pickLoomVideo: GroupSignOffSectionProps['pickLoomVideo']
-}) {
-  const { view, attachLink, attachFile } = useRunWalkthrough(runId)
-  if (!view || view.left === 0) return null
-  return (
-    <LoomWalkthroughPanel
-      view={view}
-      attachLink={attachLink}
-      attachFile={attachFile}
-      {...(pickLoomVideo ? { pickVideo: pickLoomVideo } : {})}
-    />
-  )
 }
 
 /** Native peer of web's `GroupSignOffSection`: the group's one sign-off, live, in its group run's page. */
@@ -195,15 +174,14 @@ export default function GroupSignOffSection({
             />
           </View>
         }
-        {...(screen.loomLeft > 0
-          ? {
-              loom: screen.repos.flatMap((repo) =>
-                repo.runId
-                  ? [<RepoLoom key={repo.legId} runId={repo.runId} pickLoomVideo={pickLoomVideo} />]
-                  : [],
-              ),
-            }
-          : {})}
+        recording={{
+          saving: signOff.recordingBusy === 'link',
+          uploading: signOff.recordingBusy === 'file',
+          error: signOff.recordingError,
+          onSaveLink: signOff.saveRecordingLink,
+          onUpload: signOff.uploadRecording,
+          ...(pickLoomVideo ? { pickVideo: pickLoomVideo } : {}),
+        }}
       />
       {testRepo?.runId ? (
         <TestWithMeCard

@@ -1,4 +1,5 @@
 import type { ProcessDecisionClient } from 'thefactory-tools/types'
+import type { ChatAttachmentFile } from '../api/chatAttachmentUploadTypes'
 import { extractErrorMessage } from '../api/errorMessage'
 import {
   completeGroupSignOff,
@@ -7,14 +8,19 @@ import {
   readSignOffAttachment,
   retryGroupSignOff,
   bringInGroupSignOffPushed,
+  saveGroupRecordingLink,
+  uploadGroupRecordingFile,
 } from '../api/groupSignOffApi'
+import type { RawFileUploadOptions } from '../api/rawFileUpload'
 import { GROUP_SIGN_OFF_COMPLETE_TEXT, GROUP_SIGN_OFF_TEXT } from '../utils/groupSignOffConstants'
+import { draftsWithRecordingLink, recordingSaveRewritesDrafts } from '../utils/groupRecording'
 import type {
   GroupSignOffAttachment,
   GroupSignOffData,
   GroupSignOffDecision,
   GroupSignOffState,
 } from '../utils/groupSignOffTypes'
+import { loomLinkProblem } from '../utils/runWalkthrough'
 import { SIGN_OFF_OUTPUTS_EMPTY, SignOffOutputsStore, without } from './signOffOutputsStore'
 
 const EMPTY: GroupSignOffState = {
@@ -23,6 +29,8 @@ const EMPTY: GroupSignOffState = {
   acting: undefined,
   actionError: null,
   fetches: {},
+  recordingBusy: undefined,
+  recordingError: null,
 }
 
 /**
@@ -110,6 +118,66 @@ export class GroupSignOffStore extends SignOffOutputsStore<GroupSignOffData, Gro
       () => bringInGroupSignOffPushed(this._groupRunId),
       GROUP_SIGN_OFF_TEXT.bringInFailed,
     )
+
+  /**
+   * Save the primary link and read the sign-off again. While the sign-off is
+   * still open, an unsaved draft keeps its surrounding text and only its loom
+   * block changes. Nothing is posted and the decision is not taken. A failure
+   * leaves the draft, the decision and the last read as they were.
+   */
+  saveRecordingLink = async (url: string): Promise<boolean> => {
+    const trimmed = url.trim()
+    if (!trimmed || this._state.recordingBusy) return false
+    const problem = loomLinkProblem(trimmed)
+    if (problem) {
+      this._set({ recordingError: problem })
+      return false
+    }
+    const before = this._state.data
+    this._set({ recordingBusy: 'link', recordingError: null })
+    try {
+      const saved = await saveGroupRecordingLink(this._groupRunId, trimmed)
+      if (before && recordingSaveRewritesDrafts(before)) {
+        this._set({ drafts: draftsWithRecordingLink(this._state.drafts, saved) })
+      }
+      if (this._state.data) this._set({ data: { ...this._state.data, recording: saved } })
+      await this.refresh()
+      return true
+    } catch (err) {
+      this._set({
+        recordingError: extractErrorMessage(err, GROUP_SIGN_OFF_TEXT.recordingLinkFailed),
+      })
+      return false
+    } finally {
+      this._set({ recordingBusy: undefined })
+    }
+  }
+
+  /**
+   * Upload a video onto the ticket's report. It does not rewrite a Slack
+   * draft, post, or decide. A failure leaves the draft and the decision as
+   * they were.
+   */
+  uploadRecording = async (
+    file: ChatAttachmentFile,
+    options: RawFileUploadOptions,
+  ): Promise<boolean> => {
+    if (this._state.recordingBusy) return false
+    this._set({ recordingBusy: 'file', recordingError: null })
+    try {
+      const saved = await uploadGroupRecordingFile(this._groupRunId, file, options)
+      if (this._state.data) this._set({ data: { ...this._state.data, recording: saved } })
+      await this.refresh()
+      return true
+    } catch (err) {
+      this._set({
+        recordingError: extractErrorMessage(err, GROUP_SIGN_OFF_TEXT.recordingUploadFailed),
+      })
+      return false
+    } finally {
+      this._set({ recordingBusy: undefined })
+    }
+  }
 
   /** An attachment's bytes, for a client to save. */
   readAttachment = async (attachment: GroupSignOffAttachment): Promise<ArrayBuffer | undefined> => {

@@ -29,6 +29,7 @@ import ParkAnswers from '../ParkAnswers'
 import ParkNoteComposer from '../ParkNoteComposer'
 import RunNeedsYouCard from '../RunNeedsYouCard'
 import type { StorySignoffExtraChip } from '../StorySignoffReview'
+import GroupRecordingPanel, { type GroupRecordingControls } from './GroupRecordingPanel'
 import SignOffOutputPanel from './SignOffOutputPanel'
 import TicketPostNote, { type TicketPostNoteProps } from './TicketPostNote'
 
@@ -49,8 +50,8 @@ export type GroupSignOffProps = {
   onOpenRun: (runId: string, projectId: string) => void
   /** A repo's proof, with the output chips set beside its own. */
   renderEvidence: (repo: GroupSignOffRepoRow, chips: readonly StorySignoffExtraChip[]) => ReactNode
-  /** What is still to record, once the pull requests are open. */
-  loom?: ReactNode
+  /** Save and upload on the ticket recording. Absent, the fields still show when editable. */
+  recording?: GroupRecordingControls
   layout?: GroupSignOffLayout
   outputLayout?: SignOffOutputLayout
   submittedLayout?: GroupSignOffSubmittedLayout
@@ -230,17 +231,9 @@ function Decision({
   repoRows,
   requesting,
   ticketPost,
-  ticketUpdate,
 }: Pick<
   GroupSignOffProps,
-  | 'screen'
-  | 'acting'
-  | 'actionError'
-  | 'onDecide'
-  | 'onComplete'
-  | 'requesting'
-  | 'ticketPost'
-  | 'ticketUpdate'
+  'screen' | 'acting' | 'actionError' | 'onDecide' | 'onComplete' | 'requesting' | 'ticketPost'
 > & {
   repoRows: ReactNode
 }) {
@@ -272,12 +265,6 @@ function Decision({
       ) : (
         <Alert variant="info">{screen.leftForYou.line}</Alert>
       )}
-      {screen.loomLeft > 0 ? (
-        <span className="text-[12.5px] text-(--text-secondary)">
-          {GROUP_SIGN_OFF_TEXT.loomLeft(screen.loomLeft)}
-        </span>
-      ) : null}
-      {ticketUpdate}
       {screen.unsaved.length > 0 ? (
         <Alert variant="info">{GROUP_SIGN_OFF_TEXT.unsaved(screen.unsaved.join(' and '))}</Alert>
       ) : null}
@@ -371,7 +358,7 @@ function Submitted({
   onBringInPushed,
   onDownload,
   onOpenRun,
-  loom,
+  recording,
   ticketUpdate,
   submittedLayout = GROUP_SIGN_OFF_SUBMITTED_DEFAULT_LAYOUT,
 }: GroupSignOffProps) {
@@ -421,29 +408,32 @@ function Submitted({
       <Attachments rows={screen.attachments} onDownload={onDownload} />
     </Card>
   )
-  const record = loom ? <Card title={GROUP_SIGN_OFF_TEXT.record}>{loom}</Card> : null
   const head = (
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-2">
         <ToneBadge tone={screen.badge.tone}>{screen.badge.label}</ToneBadge>
       </div>
       <Head screen={screen} />
-      {ticketUpdate}
     </div>
+  )
+  const recordingArea = (
+    <GroupRecordingPanel
+      recording={screen.recording}
+      {...(recording ? { controls: recording } : {})}
+    />
   )
   if (submittedLayout === 'columns') {
     return (
       <div className="flex flex-col gap-4">
         {head}
+        {recordingArea}
+        {ticketUpdate}
         <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
           <div className="flex min-w-0 flex-col gap-4">
             {pullRequests}
             {attach}
           </div>
-          <div className="flex min-w-0 flex-col gap-4">
-            {post}
-            {record}
-          </div>
+          <div className="flex min-w-0 flex-col gap-4">{post}</div>
         </div>
       </div>
     )
@@ -451,9 +441,10 @@ function Submitted({
   return (
     <div className="flex flex-col gap-4">
       {head}
+      {recordingArea}
+      {ticketUpdate}
       {submittedLayout === 'post-first' ? post : pullRequests}
       {submittedLayout === 'post-first' ? pullRequests : post}
-      {record}
       {attach}
     </div>
   )
@@ -606,10 +597,10 @@ function Evidence({
 }
 
 /**
- * A ticket's one sign-off across its repos, top to bottom: the decision, with
- * which repos get a pull request and why any are left out, and every repo's
- * evidence behind the same chips as a run's, the group's outputs beside them.
- * Once approved it shows what came of it and what is left to do by hand.
+ * A ticket's one sign-off across its repos, top to bottom: the decision, then
+ * the ticket's recording, then the shared Slack draft, then every repo's
+ * evidence. Building and ended stay the short strip. Once approved the same
+ * recording sits above the Slack output; an edit then updates the report only.
  */
 export default function GroupSignOff(props: GroupSignOffProps) {
   const {
@@ -670,13 +661,17 @@ export default function GroupSignOff(props: GroupSignOffProps) {
         {...(onComplete ? { onComplete } : {})}
         requesting={requesting === true}
         {...(ticketPost ? { ticketPost } : {})}
-        {...(ticketUpdate ? { ticketUpdate } : {})}
         repoRows={
           layout === 'decision-first' ? (
             <RepoRows repos={screen.repos} onOpenRun={onOpenRun} ticketPost={ticketPost} />
           ) : null
         }
       />
+      <GroupRecordingPanel
+        recording={screen.recording}
+        {...(props.recording ? { controls: props.recording } : {})}
+      />
+      {ticketUpdate}
       <EvidenceHeading>{evidence}</EvidenceHeading>
     </div>
   )

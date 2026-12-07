@@ -58722,7 +58722,7 @@ export type GetProcessGroupSignOffResponses = {
     }>
     outputs: Array<SignOffOutputView>
     goingLive: ProcessGroupGoingLive
-    walkthrough: Array<LoomWalkthroughItem>
+    recording: TicketRecording
     attachments: Array<{
       evidenceId: string
       projectId: string
@@ -59202,7 +59202,7 @@ export type SignOffProcessGroupRunResponses = {
     }>
     outputs: Array<SignOffOutputView>
     goingLive: ProcessGroupGoingLive
-    walkthrough: Array<LoomWalkthroughItem>
+    recording: TicketRecording
     attachments: Array<{
       evidenceId: string
       projectId: string
@@ -59673,7 +59673,7 @@ export type DeliverProcessGroupReviewHandoffResponses = {
     }>
     outputs: Array<SignOffOutputView>
     goingLive: ProcessGroupGoingLive
-    walkthrough: Array<LoomWalkthroughItem>
+    recording: TicketRecording
     attachments: Array<{
       evidenceId: string
       projectId: string
@@ -59731,6 +59731,271 @@ export type DeliverProcessGroupReviewHandoffResponses = {
 
 export type DeliverProcessGroupReviewHandoffResponse =
   DeliverProcessGroupReviewHandoffResponses[keyof DeliverProcessGroupReviewHandoffResponses]
+
+export type SetProcessGroupRecordingLinkData = {
+  body: {
+    /**
+     * An http or https link to the recording.
+     */
+    url: string
+  }
+  path: {
+    groupRunId: string
+  }
+  query?: never
+  url: '/api/v1/process-group-runs/{groupRunId}/recording/link'
+}
+
+export type SetProcessGroupRecordingLinkErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type SetProcessGroupRecordingLinkError =
+  SetProcessGroupRecordingLinkErrors[keyof SetProcessGroupRecordingLinkErrors]
+
+export type SetProcessGroupRecordingLinkResponses = {
+  /**
+   * Default Response
+   */
+  200: TicketRecording
+}
+
+export type SetProcessGroupRecordingLinkResponse =
+  SetProcessGroupRecordingLinkResponses[keyof SetProcessGroupRecordingLinkResponses]
+
+export type AddProcessGroupRecordingExtraData = {
+  body: {
+    /**
+     * An http or https link to the recording.
+     */
+    url: string
+    /**
+     * Shown before the link. One line; empty or only spaces stores no label.
+     */
+    label?: string
+  }
+  path: {
+    groupRunId: string
+  }
+  query?: never
+  url: '/api/v1/process-group-runs/{groupRunId}/recording/extras'
+}
+
+export type AddProcessGroupRecordingExtraErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type AddProcessGroupRecordingExtraError =
+  AddProcessGroupRecordingExtraErrors[keyof AddProcessGroupRecordingExtraErrors]
+
+export type AddProcessGroupRecordingExtraResponses = {
+  /**
+   * Default Response
+   */
+  200: TicketRecording
+}
+
+export type AddProcessGroupRecordingExtraResponse =
+  AddProcessGroupRecordingExtraResponses[keyof AddProcessGroupRecordingExtraResponses]
+
+export type RemoveProcessGroupRecordingExtraData = {
+  body?: never
+  path: {
+    groupRunId: string
+    extraId: string
+  }
+  query?: never
+  url: '/api/v1/process-group-runs/{groupRunId}/recording/extras/{extraId}'
+}
+
+export type RemoveProcessGroupRecordingExtraErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type RemoveProcessGroupRecordingExtraError =
+  RemoveProcessGroupRecordingExtraErrors[keyof RemoveProcessGroupRecordingExtraErrors]
+
+export type RemoveProcessGroupRecordingExtraResponses = {
+  /**
+   * Default Response
+   */
+  200: TicketRecording
+}
+
+export type RemoveProcessGroupRecordingExtraResponse =
+  RemoveProcessGroupRecordingExtraResponses[keyof RemoveProcessGroupRecordingExtraResponses]
+
+export type EditProcessGroupRecordingExtraData = {
+  body: {
+    /**
+     * An http or https link to the recording.
+     */
+    url?: string
+    /**
+     * Shown before the link. One line; empty or only spaces removes the label.
+     */
+    label?: string
+  }
+  path: {
+    groupRunId: string
+    extraId: string
+  }
+  query?: never
+  url: '/api/v1/process-group-runs/{groupRunId}/recording/extras/{extraId}'
+}
+
+export type EditProcessGroupRecordingExtraErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type EditProcessGroupRecordingExtraError =
+  EditProcessGroupRecordingExtraErrors[keyof EditProcessGroupRecordingExtraErrors]
+
+export type EditProcessGroupRecordingExtraResponses = {
+  /**
+   * Default Response
+   */
+  200: TicketRecording
+}
+
+export type EditProcessGroupRecordingExtraResponse =
+  EditProcessGroupRecordingExtraResponses[keyof EditProcessGroupRecordingExtraResponses]
+
+export type UploadProcessGroupRecordingFileData = {
+  body: Blob | File
+  path: {
+    groupRunId: string
+  }
+  query: {
+    /**
+     * The file’s name, with no folders in it.
+     */
+    name: string
+  }
+  url: '/api/v1/process-group-runs/{groupRunId}/recording/file'
+}
+
+export type UploadProcessGroupRecordingFileErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  413: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type UploadProcessGroupRecordingFileError =
+  UploadProcessGroupRecordingFileErrors[keyof UploadProcessGroupRecordingFileErrors]
+
+export type UploadProcessGroupRecordingFileResponses = {
+  /**
+   * Default Response
+   */
+  200: TicketRecording
+}
+
+export type UploadProcessGroupRecordingFileResponse =
+  UploadProcessGroupRecordingFileResponses[keyof UploadProcessGroupRecordingFileResponses]
 
 export type CompleteProcessGroupRunData = {
   body: {
@@ -60697,7 +60962,7 @@ export type RetryProcessGroupPullRequestsResponses = {
     }>
     outputs: Array<SignOffOutputView>
     goingLive: ProcessGroupGoingLive
-    walkthrough: Array<LoomWalkthroughItem>
+    recording: TicketRecording
     attachments: Array<{
       evidenceId: string
       projectId: string
@@ -61165,7 +61430,7 @@ export type BringInProcessGroupPushedCommitsResponses = {
     }>
     outputs: Array<SignOffOutputView>
     goingLive: ProcessGroupGoingLive
-    walkthrough: Array<LoomWalkthroughItem>
+    recording: TicketRecording
     attachments: Array<{
       evidenceId: string
       projectId: string
@@ -62660,7 +62925,7 @@ export type AttachProcessGroupLegPullRequestResponses = {
     }>
     outputs: Array<SignOffOutputView>
     goingLive: ProcessGroupGoingLive
-    walkthrough: Array<LoomWalkthroughItem>
+    recording: TicketRecording
     attachments: Array<{
       evidenceId: string
       projectId: string
@@ -63138,7 +63403,7 @@ export type ResolveProcessGroupLegBaseResponses = {
     }>
     outputs: Array<SignOffOutputView>
     goingLive: ProcessGroupGoingLive
-    walkthrough: Array<LoomWalkthroughItem>
+    recording: TicketRecording
     attachments: Array<{
       evidenceId: string
       projectId: string
@@ -63861,7 +64126,7 @@ export type AskForProcessGroupRunTicketFeedbackChangesResponses = {
     }>
     outputs: Array<SignOffOutputView>
     goingLive: ProcessGroupGoingLive
-    walkthrough: Array<LoomWalkthroughItem>
+    recording: TicketRecording
     attachments: Array<{
       evidenceId: string
       projectId: string
@@ -66926,6 +67191,16 @@ export type AttachRunWalkthroughLinkErrors = {
     reason?: 're-authorize'
     credentialId?: string
   }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
 }
 
 export type AttachRunWalkthroughLinkError =
@@ -66971,6 +67246,16 @@ export type AttachRunWalkthroughFileErrors = {
    * Default Response
    */
   404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
     error: string
     code?: string
     requestId?: string

@@ -48,6 +48,9 @@ import type {
   AddProcessGroupLegData,
   AddProcessGroupLegErrors,
   AddProcessGroupLegResponses,
+  AddProcessGroupRecordingExtraData,
+  AddProcessGroupRecordingExtraErrors,
+  AddProcessGroupRecordingExtraResponses,
   AddProcessRunTestSessionProofData,
   AddProcessRunTestSessionProofErrors,
   AddProcessRunTestSessionProofResponses,
@@ -468,6 +471,9 @@ import type {
   EditGroupMcpServerData,
   EditGroupMcpServerErrors,
   EditGroupMcpServerResponses,
+  EditProcessGroupRecordingExtraData,
+  EditProcessGroupRecordingExtraErrors,
+  EditProcessGroupRecordingExtraResponses,
   EditProjectMcpServerData,
   EditProjectMcpServerErrors,
   EditProjectMcpServerResponses,
@@ -1424,6 +1430,9 @@ import type {
   RemoveGroupMcpServerResponses,
   RemoveOverseerRemoteData,
   RemoveOverseerRemoteResponses,
+  RemoveProcessGroupRecordingExtraData,
+  RemoveProcessGroupRecordingExtraErrors,
+  RemoveProcessGroupRecordingExtraResponses,
   RemoveProjectMcpServerData,
   RemoveProjectMcpServerErrors,
   RemoveProjectMcpServerResponses,
@@ -1712,6 +1721,9 @@ import type {
   SetProcessGroupLegBaseData,
   SetProcessGroupLegBaseErrors,
   SetProcessGroupLegBaseResponses,
+  SetProcessGroupRecordingLinkData,
+  SetProcessGroupRecordingLinkErrors,
+  SetProcessGroupRecordingLinkResponses,
   SetProcessRunCleanupItemData,
   SetProcessRunCleanupItemErrors,
   SetProcessRunCleanupItemResponses,
@@ -1971,6 +1983,9 @@ import type {
   UploadFileData,
   UploadFileErrors,
   UploadFileResponses,
+  UploadProcessGroupRecordingFileData,
+  UploadProcessGroupRecordingFileErrors,
+  UploadProcessGroupRecordingFileResponses,
   ValidateProcessData,
   ValidateProcessResponses,
   VerifyCliRunReviewData,
@@ -4397,6 +4412,93 @@ export const deliverProcessGroupReviewHandoff = <ThrowOnError extends boolean = 
     ...options,
     headers: {
       'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+export const setProcessGroupRecordingLink = <ThrowOnError extends boolean = false>(
+  options: Options<SetProcessGroupRecordingLinkData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    SetProcessGroupRecordingLinkResponses,
+    SetProcessGroupRecordingLinkErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-group-runs/{groupRunId}/recording/link',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+export const addProcessGroupRecordingExtra = <ThrowOnError extends boolean = false>(
+  options: Options<AddProcessGroupRecordingExtraData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    AddProcessGroupRecordingExtraResponses,
+    AddProcessGroupRecordingExtraErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-group-runs/{groupRunId}/recording/extras',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+export const removeProcessGroupRecordingExtra = <ThrowOnError extends boolean = false>(
+  options: Options<RemoveProcessGroupRecordingExtraData, ThrowOnError>,
+) =>
+  (options.client ?? client).delete<
+    RemoveProcessGroupRecordingExtraResponses,
+    RemoveProcessGroupRecordingExtraErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-group-runs/{groupRunId}/recording/extras/{extraId}',
+    ...options,
+  })
+
+export const editProcessGroupRecordingExtra = <ThrowOnError extends boolean = false>(
+  options: Options<EditProcessGroupRecordingExtraData, ThrowOnError>,
+) =>
+  (options.client ?? client).patch<
+    EditProcessGroupRecordingExtraResponses,
+    EditProcessGroupRecordingExtraErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-group-runs/{groupRunId}/recording/extras/{extraId}',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+export const uploadProcessGroupRecordingFile = <ThrowOnError extends boolean = false>(
+  options: Options<UploadProcessGroupRecordingFileData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    UploadProcessGroupRecordingFileResponses,
+    UploadProcessGroupRecordingFileErrors,
+    ThrowOnError
+  >({
+    bodySerializer: null,
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-group-runs/{groupRunId}/recording/file',
+    ...options,
+    headers: {
+      'Content-Type': 'application/octet-stream',
       ...options.headers,
     },
   })

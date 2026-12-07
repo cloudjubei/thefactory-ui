@@ -12,8 +12,9 @@ import {
   GROUP_SIGN_OFF_SUBMITTED_LAYOUT_LABELS,
   GROUP_SIGN_OFF_SUBMITTED_LAYOUTS,
   GROUP_SIGN_OFF_TEXT,
+  fillManagedRecordingBlock,
+  groupRecordingLoomText,
   groupSignOffScreen,
-  loomWalkthroughView,
   ProjectsProvider,
   SIGN_OFF_OUTPUT_DEFAULT_LAYOUT,
   SIGN_OFF_OUTPUT_LAYOUT_LABELS,
@@ -37,8 +38,8 @@ import {
   Button,
   CheckChip,
   GroupSignOff,
-  LoomWalkthroughPanel,
   SegmentedControl,
+  type GroupRecordingControls,
   SignOffOutputPanel,
 } from 'thefactory-ui/web'
 import type { StorySignoffExtraChip } from '../../src/web/compound/process/StorySignoffReview'
@@ -187,17 +188,54 @@ const DOCUMENTS = {
   slack: doc('slack', 'Slack Message', 'acme-be', SLACK),
 }
 
-const WALKTHROUGH: GroupSignOffData['walkthrough'] = [
+/**
+ * What each recording screen shows once it has settled:
+ * - missing: script open, “Add a Loom link to post to Slack”, Slack still has {{loom}}.
+ * - saved: script collapsed, primary link and upload still visible, pill “Loom link saved”.
+ * - upload: a video named as a report attachment, no primary, {{loom}} still unresolved.
+ * - switch: the recording stays above the evidence while the repo control changes.
+ * - draft: an edited Slack draft, then Save link rewrites only the managed block.
+ * - report: submitted, “Updates the report only”, fields open, Slack text stays put.
+ * - report-readonly: the same area, link and video, no fields.
+ */
+const RECORDING_SCRIPT: GroupSignOffData['recording']['script'] = [
   {
-    id: 'renewal',
     projectId: 'acme-web',
-    evidenceId: 'loom-1',
-    title: 'The renewal date on a live plan',
-    open: 'The staging app, signed in as a paying customer',
-    steps: ['Open the plan page', 'Point at the renewal date', 'Open a plan with no date'],
-    mustShow: ['"Renews on" with a date', 'No line on the plan with no date'],
+    items: [
+      {
+        id: 'renewal',
+        projectId: 'acme-web',
+        evidenceId: 'loom-1',
+        title: 'The renewal date on a live plan',
+        open: 'The staging app, signed in as a paying customer',
+        steps: ['Open the plan page', 'Point at the renewal date', 'Open a plan with no date'],
+        mustShow: ['"Renews on" with a date', 'No line on the plan with no date'],
+      },
+    ],
   },
 ]
+
+const RECORDING_EMPTY: GroupSignOffData['recording'] = {
+  script: RECORDING_SCRIPT,
+  extras: [],
+  videos: [],
+}
+
+const RECORDING_SAVED: GroupSignOffData['recording'] = {
+  ...RECORDING_EMPTY,
+  primary: 'https://www.loom.com/share/8c1d2f',
+}
+
+const RECORDING_UPLOAD: GroupSignOffData['recording'] = {
+  ...RECORDING_EMPTY,
+  videos: [{ id: 'vid-1', name: 'renewal-date.mp4', evidenceId: 'vid-1' }],
+}
+
+const DRAFT_AROUND_LOOM = `Note before the walkthrough.
+{{loom}}
+See also https://pasted.example/keep`
+
+const SLACK_KEY = signOffSectionKey('Slack Message', 'acme-be')
 
 const POST_COMMENT = `Signed off: Return the renewal date.
 
@@ -252,7 +290,7 @@ const data = (over: Partial<GroupSignOffData> = {}): GroupSignOffData => ({
     steps: [],
     words: 'Merge acme-be first, then acme-web.',
   },
-  walkthrough: [],
+  recording: { script: [], extras: [], videos: [] },
   attachments: [],
   leftForYou: { needsYou: 0, followUps: 0, changes: 0, clean: true },
   ...over,
@@ -271,6 +309,8 @@ const state = (over: Partial<GroupSignOffState> = {}): GroupSignOffState => ({
   testDetails: {},
   rewriting: [],
   rewriteErrors: {},
+  recordingBusy: undefined,
+  recordingError: null,
   ...over,
 })
 
@@ -381,7 +421,7 @@ type Board = {
   outputLayout?: SignOffOutputLayout
   submittedLayout?: GroupSignOffSubmittedLayout
   opens?: string
-  loom?: ReactNode
+  recording?: GroupRecordingControls
   acting?: string
   actionError?: string
   requesting?: boolean
@@ -396,7 +436,7 @@ function signOffBoard({
   outputLayout,
   submittedLayout,
   opens,
-  loom,
+  recording,
   acting,
   actionError,
   requesting,
@@ -417,7 +457,7 @@ function signOffBoard({
       {...(layout ? { layout } : {})}
       {...(outputLayout ? { outputLayout } : {})}
       {...(submittedLayout ? { submittedLayout } : {})}
-      {...(loom ? { loom } : {})}
+      {...(recording ? { recording } : {})}
       {...(acting ? { acting } : {})}
       {...(actionError ? { actionError } : {})}
       {...(requesting ? { requesting } : {})}
@@ -606,11 +646,73 @@ const PARTLY_FAILED = submitted({
   ],
 })
 
-const loomPanel = () => {
-  const view = loomWalkthroughView({ items: WALKTHROUGH, sending: {}, errors: {} })
-  return view ? (
-    <LoomWalkthroughPanel view={view} attachLink={refused} attachFile={refused} />
-  ) : null
+const idleRecording: GroupRecordingControls = {
+  saving: false,
+  uploading: false,
+  onSaveLink: async () => false,
+  onUpload: async () => false,
+}
+
+function DraftThenSave() {
+  const [primary, setPrimary] = useState<string | undefined>(undefined)
+  const [draft, setDraft] = useState(DRAFT_AROUND_LOOM)
+  const [videoName, setVideoName] = useState<string | undefined>(undefined)
+  const recording = {
+    ...RECORDING_EMPTY,
+    ...(videoName ? { videos: [{ id: 'vid-1', name: videoName, evidenceId: 'vid-1' }] } : {}),
+    ...(primary ? { primary } : {}),
+  }
+  return signOffBoard({
+    view: data({ recording }),
+    held: state({ drafts: { [SLACK_KEY]: { text: draft, baseEvidenceId: 'slack' } } }),
+    opens: 'output-Slack Message',
+    ticketUpdate: (
+      <pre className="m-0 whitespace-pre-wrap text-[12.5px] text-(--text-primary)">{draft}</pre>
+    ),
+    recording: {
+      saving: false,
+      uploading: false,
+      onSaveLink: async (url) => {
+        const next = url.trim()
+        const filled = { ...recording, primary: next }
+        setPrimary(next)
+        setDraft((text) => fillManagedRecordingBlock(text, groupRecordingLoomText(filled)))
+        return true
+      },
+      onUpload: async (file) => {
+        setVideoName(file.name)
+        return true
+      },
+    },
+  })
+}
+
+function ReportOnlyEdit() {
+  const [primary, setPrimary] = useState('https://www.loom.com/share/8c1d2f')
+  const [videoName, setVideoName] = useState('renewal-date.mp4')
+  return signOffBoard({
+    view: submitted({
+      canEditOutputs: true,
+      recording: {
+        ...RECORDING_SAVED,
+        primary,
+        videos: [{ id: 'vid-1', name: videoName, evidenceId: 'vid-1' }],
+      },
+    }),
+    held: FILLED,
+    recording: {
+      saving: false,
+      uploading: false,
+      onSaveLink: async (url) => {
+        setPrimary(url.trim())
+        return true
+      },
+      onUpload: async (file) => {
+        setVideoName(file.name)
+        return true
+      },
+    },
+  })
 }
 
 const outputLayoutStates: SceneState[] = SIGN_OFF_OUTPUT_LAYOUTS.map((layout) => ({
@@ -871,7 +973,7 @@ export const GROUP_SIGN_OFF_SCENES: Scene[] = [
     group: 'Process',
     wide: true,
     description:
-      'The sign-off of a run built on branches: every repo’s evidence and one decision. It says which repos get a pull request, why any are left out, and the order they go live in. Three layouts to pick from; one repo at a time ships.',
+      'The sign-off of a run built on branches: the decision, then the ticket’s Recording, then the shared Slack draft, then every repo’s evidence. A missing Loom link is not a hold. Three layouts to pick from; one repo at a time ships.',
     states: [
       {
         id: 'choose-layout',
@@ -954,9 +1056,70 @@ export const GROUP_SIGN_OFF_SCENES: Scene[] = [
           ),
       },
       {
-        id: 'loom-left',
-        title: 'A recording still to make',
-        render: () => page(signOffBoard({ view: data({ walkthrough: WALKTHROUGH }) })),
+        id: 'recording-missing',
+        title: 'Recording, no Loom link yet',
+        description:
+          'The script starts open. The area says “Add a Loom link to post to Slack”. The Slack draft still has {{loom}}. Approve, request changes and reject stay available.',
+        render: () =>
+          page(
+            signOffBoard({
+              view: data({ recording: RECORDING_EMPTY }),
+              recording: idleRecording,
+            }),
+          ),
+      },
+      {
+        id: 'recording-saved',
+        title: 'Recording, Loom link saved',
+        description:
+          'The script has collapsed. The link field and Upload video stay visible. The pill says Loom link saved.',
+        render: () =>
+          page(
+            signOffBoard({
+              view: data({ recording: RECORDING_SAVED }),
+              recording: idleRecording,
+            }),
+          ),
+      },
+      {
+        id: 'recording-upload',
+        title: 'Recording, video is a report attachment',
+        description:
+          'A video is listed as a report attachment. There is still no primary link, so {{loom}} stays unresolved and the Slack sentence stays.',
+        render: () =>
+          page(
+            signOffBoard({
+              view: data({ recording: RECORDING_UPLOAD }),
+              held: state({
+                documents: {
+                  ...DOCUMENTS,
+                  slack: doc('slack', 'Slack Message', 'acme-be', SLACK),
+                },
+              }),
+              recording: idleRecording,
+              opens: 'output-Slack Message',
+            }),
+          ),
+      },
+      {
+        id: 'recording-switch',
+        title: 'Recording stays while the repo changes',
+        description:
+          'The recording sits above the evidence. Switching repos changes only the evidence underneath it.',
+        render: () =>
+          page(
+            signOffBoard({
+              view: data({ repos: [BE, WEB, SDK], recording: RECORDING_SAVED }),
+              recording: idleRecording,
+            }),
+          ),
+      },
+      {
+        id: 'recording-draft',
+        title: 'An edited Slack draft, then save the link',
+        description:
+          'The draft has a note, {{loom}}, and a link pasted underneath. Save link rewrites only the managed block and keeps both. Upload adds a report attachment and does not fill {{loom}}.',
+        render: () => page(<DraftThenSave />),
       },
       {
         id: 'request-changes',
@@ -1223,7 +1386,7 @@ export const GROUP_SIGN_OFF_SCENES: Scene[] = [
     group: 'Process',
     wide: true,
     description:
-      'What the one sign-off came to: the pull request links, the finished Slack Message with Copy, and what to attach, each one downloadable. Slack stays manual. Three layouts to pick from; in order ships.',
+      'What the one sign-off came to: the ticket Recording first, labeled so an edit updates the report only, then the Slack message and the pull requests. Slack stays as it was. Three layouts to pick from; in order ships.',
     states: [
       {
         id: 'choose-layout',
@@ -1292,25 +1455,27 @@ export const GROUP_SIGN_OFF_SCENES: Scene[] = [
           ),
       },
       {
-        id: 'still-to-record',
-        title: 'A recording still to make',
-        description: 'The post keeps its placeholder until it is there.',
+        id: 'recording-report',
+        title: 'Submitted recording updates the report only',
+        description:
+          'The area says “Updates the report only”. Saving the link or uploading a video changes the recording. The Slack message and the signed-off state stay as they are.',
+        render: () => page(<ReportOnlyEdit />),
+      },
+      {
+        id: 'recording-report-readonly',
+        title: 'Submitted recording, read only',
+        description:
+          'A viewer who cannot edit sees the saved link and the report attachment, with the report-only label, and no fields.',
         render: () =>
           page(
             signOffBoard({
-              view: submitted({ walkthrough: WALKTHROUGH }),
-              held: state({
-                documents: {
-                  ...DOCUMENTS,
-                  slack: doc(
-                    'slack',
-                    'Slack Message',
-                    'acme-be',
-                    SLACK_FILLED.replace('https://www.loom.com/share/8c1d2f', '{{loom}}'),
-                  ),
+              view: submitted({
+                recording: {
+                  ...RECORDING_SAVED,
+                  videos: [{ id: 'vid-1', name: 'renewal-date.mp4', evidenceId: 'vid-1' }],
                 },
               }),
-              loom: loomPanel(),
+              held: FILLED,
             }),
           ),
       },
