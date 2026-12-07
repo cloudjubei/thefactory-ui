@@ -2820,6 +2820,18 @@ export type AppNoteScrollTo = {
   selector?: string
 }
 
+export type AppNoteLookAt = {
+  ref?: string
+  selector?: string
+}
+
+export type AppNoteLooked = {
+  sessionId: string
+  url: string
+  title: string
+  picture: string
+}
+
 export type AppNotePageOptions = {
   sessionId?: string
 }
@@ -3164,6 +3176,7 @@ export type ToolName =
   | 'appNotePick'
   | 'appNoteMark'
   | 'appNoteScroll'
+  | 'appNoteLook'
   | 'appNoteList'
   | 'appNoteUpdate'
   | 'appNoteRemove'
@@ -19008,12 +19021,50 @@ export type ProcessSubject = {
   work?: 'design'
 }
 
+export type ToolsPin = {
+  scope: ToolsScope
+  owner: ToolsOwner
+  toolsProjectId: string
+  commit: string
+}
+
+export type ToolsFileResolution = {
+  scope: 'project' | 'group'
+  owner:
+    | {
+        projectId: string
+      }
+    | {
+        groupId: string
+      }
+  toolsProjectId: string
+  commit: string
+  path: string
+}
+
 export type ProcessInputRef = {
   project?: string
   role?: string
   ref: string
   patch?: string
   patchNote?: string
+  patchTools?: {
+    tools: 'project' | 'group'
+    path: string
+  }
+  patchFrom?: {
+    scope: 'project' | 'group'
+    owner:
+      | {
+          projectId: string
+        }
+      | {
+          groupId: string
+        }
+    toolsProjectId: string
+    commit: string
+    path: string
+  }
 }
 
 export type ProcessInputValue = string | number | Array<ProcessInputRef> | ToolsFileRef
@@ -20978,13 +21029,6 @@ export type ProcessStopCause = {
 export type ProcessRunMembership = {
   groupId?: string
   alsoProjectIds?: Array<string>
-}
-
-export type ToolsPin = {
-  scope: ToolsScope
-  owner: ToolsOwner
-  toolsProjectId: string
-  commit: string
 }
 
 export type WorkScopeProject = {
@@ -32331,6 +32375,7 @@ export type CaptureToolSet = {
     | 'appNotePick'
     | 'appNoteMark'
     | 'appNoteScroll'
+    | 'appNoteLook'
     | 'appNoteList'
     | 'appNoteUpdate'
     | 'appNoteRemove'
@@ -32929,6 +32974,7 @@ export type CaptureToolSet = {
     | 'appNotePick'
     | 'appNoteMark'
     | 'appNoteScroll'
+    | 'appNoteLook'
     | 'appNoteList'
     | 'appNoteUpdate'
     | 'appNoteRemove'
@@ -33534,6 +33580,7 @@ export type CaptureToolSet = {
     | 'appNotePick'
     | 'appNoteMark'
     | 'appNoteScroll'
+    | 'appNoteLook'
     | 'appNoteList'
     | 'appNoteUpdate'
     | 'appNoteRemove'
@@ -34132,6 +34179,7 @@ export type CaptureToolSet = {
     | 'appNotePick'
     | 'appNoteMark'
     | 'appNoteScroll'
+    | 'appNoteLook'
     | 'appNoteList'
     | 'appNoteUpdate'
     | 'appNoteRemove'
@@ -34731,6 +34779,7 @@ export type CaptureToolSet = {
     | 'appNotePick'
     | 'appNoteMark'
     | 'appNoteScroll'
+    | 'appNoteLook'
     | 'appNoteList'
     | 'appNoteUpdate'
     | 'appNoteRemove'
@@ -35329,6 +35378,7 @@ export type CaptureToolSet = {
     | 'appNotePick'
     | 'appNoteMark'
     | 'appNoteScroll'
+    | 'appNoteLook'
     | 'appNoteList'
     | 'appNoteUpdate'
     | 'appNoteRemove'
@@ -38683,20 +38733,6 @@ export type ToolsEntry = {
   repoPath: string
 }
 
-export type ToolsFileResolution = {
-  scope: 'project' | 'group'
-  owner:
-    | {
-        projectId: string
-      }
-    | {
-        groupId: string
-      }
-  toolsProjectId: string
-  commit: string
-  path: string
-}
-
 export type ToolsOwnerFiles = {
   scope: ToolsScope
   owner: ToolsOwner
@@ -38829,6 +38865,12 @@ export type ToolsPushRequest = {
   repoPath: string
   remoteUrl: string
   commit: string
+}
+
+export type ToolsPackageInstall = {
+  dir: string
+  argv: Array<string>
+  timeoutMs: number
 }
 
 export type ToolsTarget =
@@ -39579,6 +39621,18 @@ export type UiBox = {
   y: number
   width: number
   height: number
+}
+
+export type UiReadSettleOptions = {
+  loadMs: number
+  networkQuietMs: number
+  domQuietMs: number
+  domQuietMaxMs: number
+}
+
+export type UiDomQuietOptions = {
+  quietMs: number
+  maxMs: number
 }
 
 export type UiSerializeTreeOptions = {
