@@ -15,6 +15,7 @@ export const REVIEW_HANDOFF_CASES = [
   'no-pr',
   'sending',
   'failed',
+  'repeated-refusal',
   'uncertain',
   'awaiting',
   'partial',
@@ -23,6 +24,7 @@ export const REVIEW_HANDOFF_CASES = [
 ] as const
 export type ReviewHandoffCase = (typeof REVIEW_HANDOFF_CASES)[number]
 
+const repeatedRefusal = 'Slack did not post the update (Slack chat.postMessage: not_in_channel).'
 const backend = 'https://github.com/acme/acme-be/pull/481'
 const web = 'https://github.com/acme/acme-web/pull/1207'
 
@@ -92,9 +94,12 @@ export function reviewHandoffFixture(id: ReviewHandoffCase): GroupSignOffData {
                 ? 'blocked'
                 : id === 'manual'
                   ? 'manual-only'
-                  : id === 'failed' || id === 'uncertain'
-                    ? id
-                    : 'ready',
+                  : id === 'repeated-refusal'
+                    ? 'failed'
+                    : id === 'failed' || id === 'uncertain'
+                      ? id
+                      : 'ready',
+            ...(id === 'repeated-refusal' ? { deliveryDetail: repeatedRefusal } : {}),
             ...(id === 'failed' ? { deliveryDetail: 'Slack rejected the request.' } : {}),
             ...(after
               ? {
@@ -158,6 +163,7 @@ export function reviewHandoffState(
 /** Playground only. Each selected case represents a fresh read of a fixed server view.
  * Ready settles to a definite failure; Retry and manual confirmation settle to awaiting review.
  * Partial, closed, and completed are separately reloadable server snapshots.
+ * Repeated refusal starts on a board that has already re-read the matching failed record.
  */
 export function useReviewHandoffDemo(initial: ReviewHandoffCase) {
   const [id, setId] = useState(initial)
@@ -168,12 +174,17 @@ export function useReviewHandoffDemo(initial: ReviewHandoffCase) {
   if (manual && data.reviewHandoff) data.reviewHandoff.delivery = 'manual-confirmed'
   const acting = id === 'sending' ? 'send' : pending
   const state = reviewHandoffState(data, acting)
+  if (id === 'repeated-refusal') {
+    state.handoffUnconfirmed = true
+    state.handoffRepeatedRefusal = repeatedRefusal
+  }
   return {
     data,
     state,
     screen: groupSignOffScreen(data, state, (projectId) => projectId),
     deliver: async (action: GroupReviewHandoffAction) => {
-      if (inFlight.current || !['ready', 'manual', 'failed'].includes(id)) return false
+      if (inFlight.current || !['ready', 'manual', 'failed', 'repeated-refusal'].includes(id))
+        return false
       inFlight.current = true
       setPending(action)
       await new Promise<void>((resolve) => setTimeout(resolve, 900))

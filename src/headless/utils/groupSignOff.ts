@@ -272,7 +272,10 @@ const outputSections = (data: SignOffOutputsData) =>
 /** Display the server's exact preview and readiness, never infer eligibility from repo rows. */
 export function groupReviewHandoffView(
   data: GroupSignOffData,
-  state?: Pick<GroupSignOffState, 'acting' | 'handoffUnconfirmed' | 'readError'>,
+  state?: Pick<
+    GroupSignOffState,
+    'acting' | 'handoffUnconfirmed' | 'handoffRepeatedRefusal' | 'readError'
+  >,
 ): GroupReviewHandoffView | undefined {
   const handoff = data.reviewHandoff
   const tracking = groupSignOffPhase(data) === 'review-handoff'
@@ -289,23 +292,29 @@ export function groupReviewHandoffView(
           label: `${channel.name ? `#${channel.name.replace(/^#/, '')}` : 'Slack'}${channel.kind === 'thread' ? ' · ticket thread' : ' · channel'}`,
         }
       : undefined
+  const repeatedRefusal =
+    !tracking && state?.handoffUnconfirmed ? state.handoffRepeatedRefusal : undefined
+  const retryWithRisk =
+    Boolean(repeatedRefusal) && handoff.delivery === 'failed' && deliveryDetail === repeatedRefusal
   const action =
     !tracking &&
     !pending &&
     !state?.readError &&
     !problems.length &&
     text &&
-    (delivery === 'ready' || delivery === 'failed' || delivery === 'manual-only')
+    (delivery === 'ready' || delivery === 'failed' || delivery === 'manual-only' || retryWithRisk)
       ? delivery === 'manual-only'
         ? 'confirm-manual'
         : 'send'
       : undefined
+  const detail = state?.handoffUnconfirmed ? repeatedRefusal : deliveryDetail
   return {
     delivery,
     problems,
     ...(text !== undefined ? { text } : {}),
     ...(destination ? { destination } : {}),
-    ...(deliveryDetail && !state?.handoffUnconfirmed ? { detail: deliveryDetail } : {}),
+    ...(detail ? { detail } : {}),
+    ...(retryWithRisk && action === 'send' ? { retryWithRisk: true } : {}),
     ...(action ? { action } : {}),
     ...(tracking ? { tracking: true } : {}),
     ...(!tracking && pending ? { pending } : {}),

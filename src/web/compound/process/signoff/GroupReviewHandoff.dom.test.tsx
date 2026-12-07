@@ -68,7 +68,7 @@ describe.each([
   { platform: 'web', Handoff: WebHandoff },
   { platform: 'native', Handoff: NativeHandoff },
 ])('$platform Slack handoff', ({ Handoff }) => {
-  it('shows visible request feedback and only offers retry after known failure', () => {
+  it('shows request feedback and blocks retry for an ordinary uncertain outcome', () => {
     const onDeliver = vi.fn(async () => false)
     const props = { busy: false, acting: undefined, onDeliver, onCopy: undefined }
     const ready: GroupReviewHandoffView = { ...manual, action: 'send', delivery: 'ready' }
@@ -86,6 +86,27 @@ describe.each([
     rerender(<Handoff {...props} view={{ ...ready, action: undefined, delivery: 'uncertain' }} />)
     expect(screen.getByText(copy.uncertain)).toBeTruthy()
     expect(screen.queryByRole('button')).toBeNull()
+  })
+
+  it('shows the refusal and duplicate risk without claiming delivery failed', () => {
+    const onDeliver = vi.fn(async () => false)
+    const detail = 'Slack did not post the update (Slack chat.postMessage: not_in_channel).'
+    render(
+      <Handoff
+        busy={false}
+        acting={undefined}
+        onDeliver={onDeliver}
+        onCopy={undefined}
+        view={{ ...manual, delivery: 'uncertain', detail, retryWithRisk: true, action: 'send' }}
+      />,
+    )
+    expect(screen.getByText(detail)).toBeTruthy()
+    expect(screen.getByText(copy.retryRisk)).toBeTruthy()
+    expect(screen.queryByText(copy.notPosted)).toBeNull()
+    expect(screen.queryByText(copy.uncertain)).toBeNull()
+    expect(onDeliver).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: copy.retry }))
+    expect(onDeliver).toHaveBeenCalledExactlyOnceWith('send')
   })
 
   it.each([

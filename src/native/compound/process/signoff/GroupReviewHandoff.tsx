@@ -58,7 +58,7 @@ export default function GroupReviewHandoff({
       {view.detail && !view.problems.includes(view.detail) ? (
         <Alert variant="error">{view.detail}</Alert>
       ) : null}
-      {!view.tracking && !pending && view.delivery === 'uncertain' ? (
+      {!view.tracking && !pending && view.delivery === 'uncertain' && !view.retryWithRisk ? (
         <Alert variant="info">{copy.uncertain}</Alert>
       ) : null}
       {!pending && view.delivery === 'failed' ? (
@@ -89,6 +89,7 @@ export default function GroupReviewHandoff({
           </Text>
         </View>
       ) : null}
+      {view.retryWithRisk && !pending ? <Alert variant="info">{copy.retryRisk}</Alert> : null}
       {manual ? (
         <View style={{ gap: 8 }}>
           <Button
@@ -123,7 +124,11 @@ export default function GroupReviewHandoff({
           }}
           onPress={() => void onDeliver?.('send')}
         >
-          {pending === 'send' ? copy.sending : view.delivery === 'failed' ? copy.retry : copy.send}
+          {pending === 'send'
+            ? copy.sending
+            : view.delivery === 'failed' || view.retryWithRisk
+              ? copy.retry
+              : copy.send}
         </Button>
       ) : null}
       {manual && feedback ? (

@@ -110,6 +110,8 @@ export type GroupReviewHandoffView = {
   action?: GroupReviewHandoffAction
   pending?: GroupReviewHandoffAction
   tracking?: true
+  /** Retry is a deliberate override, not confirmation that the last attempt failed. */
+  retryWithRisk?: true
 }
 
 /** What `GET /process-group-runs/:id/sign-off` answers. */
@@ -215,6 +217,8 @@ export interface GroupSignOffState extends SignOffOutputsState<GroupSignOffData>
   actionError: string | null
   /** The request failed without establishing what the backend recorded. Never resend from stale readiness. */
   handoffUnconfirmed?: true
+  /** A 400 repeated the previously recorded refusal; it may still be that old record. */
+  handoffRepeatedRefusal?: string
   /** Attachments being fetched, or that failed to, by evidence id. */
   fetches: Readonly<Record<string, SignOffAttachmentFetch>>
 }
