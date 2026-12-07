@@ -282,6 +282,18 @@ describe('reviewSettingsShown', () => {
     expect(reviewSettingsShown(moved, [{ mergedTicketStatus: null }])).toEqual(settings)
   })
 
+  it('keeps the in-review status through other edits and drops it when cleared', () => {
+    const moved = reviewSettingsShown(settings, [
+      { inReviewTicketStatus: 'In Review' },
+      { runChecksUnasked: true },
+    ])
+    expect(moved.inReviewTicketStatus).toBe('In Review')
+    expect(reviewSettingsShown(moved, [{ inReviewTicketStatus: null }])).toEqual({
+      ...settings,
+      runChecksUnasked: true,
+    })
+  })
+
   it('starts from no settings before the first read', () => {
     expect(reviewSettingsShown(undefined, [{ startReaction: 'eyes' }])).toEqual({
       skipTicketStatuses: [],

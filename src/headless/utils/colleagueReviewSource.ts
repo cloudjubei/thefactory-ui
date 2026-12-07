@@ -97,11 +97,17 @@ export function reviewSettingsShown(
   const base = settings ?? NO_SETTINGS
   if (changes.length === 0) return base
   return changes.reduce<ReviewSourceSettings>((shown, change) => {
-    const { startReaction, mergedTicketStatus, ...rest } = { ...shown, ...change }
+    const { startReaction, mergedTicketStatus, inReviewTicketStatus, ...rest } = {
+      ...shown,
+      ...change,
+    }
     return {
       ...rest,
       ...(startReaction ? { startReaction } : {}),
       ...(mergedTicketStatus ? { mergedTicketStatus } : {}),
+      ...(typeof inReviewTicketStatus === 'string' && inReviewTicketStatus
+        ? { inReviewTicketStatus }
+        : {}),
     }
   }, base)
 }
