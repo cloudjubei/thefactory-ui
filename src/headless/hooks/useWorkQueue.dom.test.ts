@@ -1,6 +1,11 @@
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { WorkQueue, WorkQueueEntry, WorkQueueScope } from 'thefactory-tools/types'
+import type {
+  WorkQueue,
+  WorkQueueEntry,
+  WorkQueueRead,
+  WorkQueueScope,
+} from 'thefactory-tools/types'
 
 const api = vi.hoisted(() => ({
   read: vi.fn(),
@@ -24,7 +29,24 @@ const story = (storyId: string): WorkQueueEntry => ({ kind: 'story', projectId: 
 const A = story('a')
 const B = story('b')
 const C = story('c')
+const D = story('d')
 const queueOf = (...entries: WorkQueueEntry[]): WorkQueue => ({ scope: SCOPE, entries })
+const readOf = (
+  entries: WorkQueueEntry[],
+  extra: Partial<Pick<WorkQueueRead, 'states' | 'titles' | 'wheres' | 'candidates'>> = {},
+): WorkQueueRead => ({
+  scope: SCOPE,
+  entries,
+  states: {
+    'story:tools/a': {},
+    'story:tools/b': {},
+    'story:tools/c': { waitingOn: ['Login API'] },
+  },
+  titles: { 'story:tools/a': 'Alpha' },
+  wheres: { 'story:tools/a': 'Tools' },
+  candidates: [{ entry: D, title: 'Delta', where: 'Tools' }],
+  ...extra,
+})
 const ids = (view: { rows: { entry: WorkQueueEntry }[] } | undefined) =>
   view?.rows.map((r) => (r.entry.kind === 'story' ? r.entry.storyId : r.entry.groupStoryId))
 
@@ -39,7 +61,7 @@ function deferred<T>() {
 }
 
 async function mounted(onError = vi.fn()) {
-  api.read.mockResolvedValue(queueOf(A, B, C))
+  api.read.mockResolvedValue(readOf([A, B, C]))
   api.slots.mockResolvedValue({ cap: 10, live: 7, waiting: [] })
   const hook = renderHook(() => useWorkQueue(SCOPE, { onError }))
   await waitFor(() => expect(hook.result.current.view?.rows).toHaveLength(3))
@@ -60,6 +82,52 @@ describe('useWorkQueue', () => {
     expect(result.current.loading).toBe(false)
   })
 
+  it('takes each entry’s state and title, and the work it may add, from the read', async () => {
+    const { result } = await mounted()
+    expect(result.current.view?.rows.map((r) => [r.title, r.where, r.state])).toEqual([
+      ['Alpha', 'Tools', 'next'],
+      ['b', 'tools', 'next'],
+      ['c', 'tools', 'blocked'],
+    ])
+    expect(result.current.candidates).toEqual([{ entry: D, title: 'Delta', where: 'Tools' }])
+  })
+
+  it('shows added work under the title it was offered at once, then reads the queue again for its state', async () => {
+    const answer = deferred<WorkQueue>()
+    api.add.mockReturnValue(answer.promise)
+    const { result } = await mounted()
+    act(() => result.current.add(D))
+    expect(result.current.view?.rows.at(-1)?.title).toBe('Delta')
+    expect(result.current.view?.rows.at(-1)?.where).toBe('Tools')
+    expect(result.current.candidates).toEqual([])
+    api.read.mockResolvedValue(
+      readOf([A, B, C, D], { states: { 'story:tools/d': { running: true } }, candidates: [] }),
+    )
+    await act(async () => answer.resolve(queueOf(A, B, C, D)))
+    await waitFor(() => expect(result.current.view?.rows.at(-1)?.state).toBe('running'))
+    expect(api.read).toHaveBeenCalledTimes(2)
+    expect(result.current.loading).toBe(false)
+  })
+
+  it('keeps what it shows when the read after a change fails or a newer change has started', async () => {
+    api.move.mockResolvedValue(queueOf(B, A, C))
+    const { result } = await mounted()
+    api.read.mockRejectedValue(new Error('down'))
+    await act(async () => result.current.moveDown(A))
+    expect(ids(result.current.view)).toEqual(['b', 'a', 'c'])
+    expect(result.current.error).toBeUndefined()
+  })
+
+  it('offers work taken off again', async () => {
+    api.remove.mockResolvedValue(queueOf(B, C))
+    const { result } = await mounted()
+    act(() => result.current.remove(A))
+    expect(result.current.candidates).toEqual([
+      { entry: D, title: 'Delta', where: 'Tools' },
+      { entry: A, title: 'Alpha', where: 'Tools' },
+    ])
+  })
+
   it('moves an entry down at once, sends its new place, and keeps the server’s answer', async () => {
     const answer = deferred<WorkQueue>()
     api.move.mockReturnValue(answer.promise)
@@ -67,6 +135,7 @@ describe('useWorkQueue', () => {
     act(() => result.current.moveDown(A))
     expect(ids(result.current.view)).toEqual(['b', 'a', 'c'])
     expect(api.move).toHaveBeenCalledWith(SCOPE, A, 1)
+    api.read.mockResolvedValue(readOf([B, A, C]))
     await act(async () => answer.resolve(queueOf(B, A, C)))
     expect(ids(result.current.view)).toEqual(['b', 'a', 'c'])
   })
@@ -74,6 +143,7 @@ describe('useWorkQueue', () => {
   it('moves an entry up to the place above it', async () => {
     api.move.mockResolvedValue(queueOf(A, C, B))
     const { result } = await mounted()
+    api.read.mockResolvedValue(readOf([A, C, B]))
     await act(async () => result.current.moveUp(C))
     expect(api.move).toHaveBeenCalledWith(SCOPE, C, 1)
     expect(ids(result.current.view)).toEqual(['a', 'c', 'b'])
@@ -101,9 +171,9 @@ describe('useWorkQueue', () => {
   })
 
   it('adds an entry at once, last unless a place is named, and never queues the same work twice', async () => {
-    const D = story('d')
     api.add.mockResolvedValue(queueOf(A, B, C, D))
     const { result } = await mounted()
+    api.read.mockResolvedValue(readOf([A, B, C, D]))
     act(() => result.current.add(D))
     expect(ids(result.current.view)).toEqual(['a', 'b', 'c', 'd'])
     expect(api.add).toHaveBeenCalledWith(SCOPE, D, undefined)
@@ -128,5 +198,14 @@ describe('useWorkQueue', () => {
     const { result } = renderHook(() => useWorkQueue(undefined))
     expect(api.read).not.toHaveBeenCalled()
     expect(result.current.view).toBeUndefined()
+    expect(result.current.candidates).toEqual([])
+  })
+
+  it('says why the queue could not be read', async () => {
+    api.read.mockRejectedValue(new Error('Gone away'))
+    api.slots.mockResolvedValue({ cap: 10, live: 0, waiting: [] })
+    const { result } = renderHook(() => useWorkQueue(SCOPE))
+    await waitFor(() => expect(result.current.error).toBe('Gone away'))
+    expect(result.current.loading).toBe(false)
   })
 })

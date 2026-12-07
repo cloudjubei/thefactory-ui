@@ -27837,6 +27837,38 @@ export type WorkQueueEntryState = {
   ready?: boolean
 }
 
+export type WorkQueueCandidate = {
+  entry: WorkQueueEntry
+  title: string
+  where?: string
+}
+
+export type WorkQueueRead = {
+  scope:
+    | {
+        kind: 'project'
+        projectId: string
+      }
+    | {
+        kind: 'group'
+        groupId: string
+      }
+    | {
+        kind: 'overseer'
+      }
+  entries: Array<WorkQueueEntry>
+  states: {
+    [key: string]: WorkQueueEntryState
+  }
+  titles: {
+    [key: string]: string
+  }
+  wheres: {
+    [key: string]: string
+  }
+  candidates: Array<WorkQueueCandidate>
+}
+
 export type WorkQueueState = {
   liveRuns: number
   entries: {
@@ -64010,7 +64042,7 @@ export type GetProjectQueueResponses = {
   /**
    * Default Response
    */
-  200: WorkQueue
+  200: WorkQueueRead
 }
 
 export type GetProjectQueueResponse = GetProjectQueueResponses[keyof GetProjectQueueResponses]
@@ -64278,7 +64310,7 @@ export type GetGroupQueueResponses = {
   /**
    * Default Response
    */
-  200: WorkQueue
+  200: WorkQueueRead
 }
 
 export type GetGroupQueueResponse = GetGroupQueueResponses[keyof GetGroupQueueResponses]
@@ -64542,7 +64574,7 @@ export type GetOverseerQueueResponses = {
   /**
    * Default Response
    */
-  200: WorkQueue
+  200: WorkQueueRead
 }
 
 export type GetOverseerQueueResponse = GetOverseerQueueResponses[keyof GetOverseerQueueResponses]

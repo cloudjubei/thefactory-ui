@@ -3,13 +3,15 @@ import { workQueueEntryKey } from 'thefactory-tools/utils'
 
 import type { UseWorkQueue } from '../../../headless/hooks/useWorkQueue'
 import { WORK_QUEUE_COPY } from '../../../headless/utils/workQueueConstants'
-import type { WorkQueueCandidate, WorkQueueRowView } from '../../../headless/utils/workQueueTypes'
+import type { WorkQueueRowView } from '../../../headless/utils/workQueueTypes'
 import { IconArrowDown, IconArrowUp, IconClose, IconPlus } from '../../icons'
 
 export type QueuePanelProps = {
-  queue: Pick<UseWorkQueue, 'view' | 'loading' | 'error' | 'moveUp' | 'moveDown' | 'remove' | 'add'>
-  /** Stories and group stories the person may queue; those queued already are left out. */
-  candidates?: readonly WorkQueueCandidate[]
+  /** The queue's hook; its `candidates` are the stories and group stories the person may add. */
+  queue: Pick<
+    UseWorkQueue,
+    'view' | 'candidates' | 'loading' | 'error' | 'moveUp' | 'moveDown' | 'remove' | 'add'
+  >
   /** Open an entry's story or group story. */
   onOpen?: (row: WorkQueueRowView) => void
 }
@@ -35,15 +37,14 @@ function StateChip({ row }: { row: WorkQueueRowView }) {
 
 /**
  * The ordered queue of a project, a group or the whole Overseer: each entry
- * with where it stands, moved up and down, removed, and added from the stories
- * the host offers; the cap in use above it. A row opens its story. Native
+ * with where it stands, moved up and down, removed, and added from the
+ * unfinished work the queue's read offers; the cap in use above it. A row opens its story. Native
  * peer: `native/compound/supervisor/QueuePanel`.
  */
-export default function QueuePanel({ queue, candidates = [], onOpen }: QueuePanelProps) {
+export default function QueuePanel({ queue, onOpen }: QueuePanelProps) {
   const [adding, setAdding] = useState(false)
   const view = queue.view
-  const queued = new Set(view?.rows.map((r) => r.key) ?? [])
-  const addable = candidates.filter((c) => !queued.has(workQueueEntryKey(c.entry)))
+  const candidates = queue.candidates
   return (
     <section className="flex flex-col gap-2" aria-label={WORK_QUEUE_COPY.title}>
       <div className="flex flex-wrap items-center gap-2">
@@ -79,17 +80,20 @@ export default function QueuePanel({ queue, candidates = [], onOpen }: QueuePane
           className="flex flex-col overflow-hidden rounded-lg border border-(--border-subtle)"
           aria-label={WORK_QUEUE_COPY.addPick}
         >
-          {addable.map((candidate) => (
+          {candidates.map((candidate) => (
             <button
               key={workQueueEntryKey(candidate.entry)}
               type="button"
-              className="px-3 py-2 text-left text-[13px] text-(--text-primary) hover:bg-(--surface-hover)"
+              className="flex flex-col px-3 py-2 text-left hover:bg-(--surface-hover)"
               onClick={() => {
                 queue.add(candidate.entry)
                 setAdding(false)
               }}
             >
-              {candidate.title}
+              <span className="text-[13px] text-(--text-primary)">{candidate.title}</span>
+              {candidate.where ? (
+                <span className="text-[12px] text-(--text-secondary)">{candidate.where}</span>
+              ) : null}
             </button>
           ))}
         </div>

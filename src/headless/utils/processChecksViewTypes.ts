@@ -1,4 +1,5 @@
 import type { VerificationCheckResult, VerificationCheckStatus } from '../api/generated'
+import type { ProcessQueueWaitView } from './processQueueWaitTypes'
 import type { CheckFlakyChip } from './projectFlakesTypes'
 import type { ProcessStatusTone } from './processView'
 
@@ -56,10 +57,5 @@ export type DeveloperChecksNote = {
   ran: boolean
 }
 
-/** A running checks step that has not started its checks yet: what it waits for, and for how long. */
-export type ProcessCheckWaitingView = {
-  /** "Waiting for another check run of this project to finish". */
-  reason: string
-  /** How long it has waited so far, e.g. "2m 12s". */
-  waited: string
-}
+/** A running checks step that has not started its checks yet: what it waits for, its place, and for how long. */
+export type ProcessCheckWaitingView = ProcessQueueWaitView

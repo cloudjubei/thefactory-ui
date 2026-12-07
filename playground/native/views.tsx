@@ -136,6 +136,7 @@ import { VIDEO_TIMELINE_VIEWS } from './videoTimelineViews'
 import { RUN_THROUGH_PLAYER, RUN_THROUGH_VIEWS } from './runThroughViews'
 import { TRY_IT_VIEWS } from './tryItViews'
 import { CHECK_RUN_VIEWS } from './checkRunViews'
+import { QUEUED_WORK_VIEWS } from './queuedWorkViews'
 import { SUPERVISOR_QUEUE_VIEWS } from './supervisorQueueViews'
 import { RUN_THROUGH_ISSUE_REVIEW_VIEWS } from './runThroughIssueReviewViews'
 import { EVIDENCE_LINK_VIEWS } from './evidenceLinksViews'
@@ -812,6 +813,7 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...RUN_THROUGH_VIEWS,
   ...TRY_IT_VIEWS,
   ...CHECK_RUN_VIEWS,
+  ...QUEUED_WORK_VIEWS,
   ...SUPERVISOR_QUEUE_VIEWS,
   ...RUN_THROUGH_ISSUE_REVIEW_VIEWS,
   ...EVIDENCE_LINK_VIEWS,

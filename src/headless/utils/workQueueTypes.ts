@@ -1,4 +1,4 @@
-import type { WorkQueueEntry, WorkQueueEntryState, WorkQueueScope } from 'thefactory-tools/types'
+import type { WorkQueueEntry, WorkQueueScope } from 'thefactory-tools/types'
 
 /** Where an entry of the queue stands, as its row says it. */
 export type WorkQueueRowState =
@@ -19,12 +19,6 @@ export interface WorkQueueSlots {
   live: number
   waiting: readonly { runId: string; projectId: string; title: string; position: number }[]
 }
-
-/** What the host knows of each queued entry, by `workQueueEntryKey`. */
-export type WorkQueueEntryStates = Readonly<Record<string, WorkQueueEntryState>>
-
-/** Each queued entry's title, by `workQueueEntryKey`; the work's id reads in its place. */
-export type WorkQueueTitles = Readonly<Record<string, string>>
 
 /** One row of the queue panel. */
 export interface WorkQueueRowView {
@@ -55,10 +49,4 @@ export interface WorkQueueView {
   capReached: boolean
   /** Runs launched past the cap, waiting their turn. */
   waitingLine?: string
-}
-
-/** A story or group story the person may add to the queue. */
-export interface WorkQueueCandidate {
-  entry: WorkQueueEntry
-  title: string
 }

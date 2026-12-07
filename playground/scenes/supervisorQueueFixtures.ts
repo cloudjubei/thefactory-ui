@@ -1,5 +1,11 @@
 import { useMemo, useState } from 'react'
-import type { ProcessProposal, WorkQueue, WorkQueueEntry } from 'thefactory-tools/types'
+import type {
+  ProcessProposal,
+  WorkQueueCandidate,
+  WorkQueueEntry,
+  WorkQueueEntryState,
+  WorkQueueRead,
+} from 'thefactory-tools/types'
 import {
   withQueueEntryAdded,
   withQueueEntryMoved,
@@ -10,6 +16,8 @@ import {
   storyLaunchGrant,
   storyReadinessView,
   supervisorPanelView,
+  withWorkQueueEntries,
+  workQueueAddable,
   workQueueMoveIndex,
   workQueueView,
   type PendingToolGrant,
@@ -18,10 +26,9 @@ import {
   type SupervisorRecord,
   type UseSupervisor,
   type UseWorkQueue,
-  type WorkQueueCandidate,
-  type WorkQueueEntryStates,
   type WorkQueueSlots,
 } from 'thefactory-ui/headless'
+import type { GetStoryResponse } from '../../src/headless/api'
 import { FAKE_PROCESS_RUN_STATISTICS } from '../../src/fakeBackend/fixtures/processRuns'
 import { FAKE_DATA_STORY_ID, fakeDataLaunchProposal } from './fakeDataInProductFixtures'
 import type { FixtureRoutes } from './onFixtures'
@@ -58,7 +65,7 @@ const TITLES: Readonly<Record<string, string>> = {
   'story:thefactory-tools/tool-slips': 'Tool-call slips page',
 }
 
-const STATES: WorkQueueEntryStates = {
+const STATES: Record<string, WorkQueueEntryState> = {
   'story:thefactory-tools/queue-panel': { running: true },
   'story:thefactory-tools/supervisor-panel': { ready: true },
   'story:thefactory-tools/plan-first': { ready: false },
@@ -66,6 +73,14 @@ const STATES: WorkQueueEntryStates = {
   'story:thefactory-tools/readiness-badge': { ready: false },
   'story:thefactory-tools/slots-route': { done: true },
 }
+
+/** The project or group each queued entry is in, as the read names it. */
+const WHERES: Readonly<Record<string, string>> = Object.fromEntries(
+  ENTRIES.map((entry) => [
+    workQueueEntryKey(entry),
+    entry.kind === 'story' ? 'TheFactory tools' : 'TheFactory',
+  ]),
+)
 
 /** Where the queue panel is shown. */
 export type QueueCase = 'empty' | 'mixed' | 'cap-reached'
@@ -103,34 +118,39 @@ const SLOTS: Readonly<Record<QueueCase, WorkQueueSlots>> = {
   },
 }
 
-/** Stories the person may add, the queued ones among them. */
-export const QUEUE_CANDIDATES: readonly WorkQueueCandidate[] = [
-  { entry: story('queue-panel'), title: TITLES['story:thefactory-tools/queue-panel']! },
-  { entry: story('video-digest'), title: TITLES['story:thefactory-tools/video-digest']! },
-  { entry: story('tool-slips'), title: TITLES['story:thefactory-tools/tool-slips']! },
+/** The unfinished work the queue's read offers to add, none of it queued. */
+const QUEUE_CANDIDATES: WorkQueueCandidate[] = [
+  {
+    entry: story('video-digest'),
+    title: TITLES['story:thefactory-tools/video-digest']!,
+    where: 'TheFactory tools',
+  },
+  {
+    entry: story('tool-slips'),
+    title: TITLES['story:thefactory-tools/tool-slips']!,
+    where: 'TheFactory tools',
+  },
 ]
 
 /**
- * The queue panel's hook on the board: the case's queue and slots, changed in
- * the page as the real hook changes it on the routes — moves, adds and removes
- * show at once, and nothing goes to a server.
+ * The queue panel's hook on the board: the case's queue as read — states,
+ * titles and the work it may add — and its slots, changed in the page as the
+ * real hook changes it on the routes: moves, adds and removes show at once,
+ * and nothing goes to a server.
  */
 export function useBoardWorkQueue(which: QueueCase): UseWorkQueue {
-  const [queue, setQueue] = useState<WorkQueue>(() => ({
+  const [queue, setQueue] = useState<WorkQueueRead>(() => ({
     scope: { kind: 'project', projectId: PROJECT },
     entries: which === 'empty' ? [] : [...ENTRIES],
+    states: STATES,
+    titles: TITLES,
+    wheres: WHERES,
+    candidates: QUEUE_CANDIDATES,
   }))
-  const view = useMemo(
-    () =>
-      workQueueView(queue, {
-        slots: SLOTS[which],
-        states: STATES,
-        titles: TITLES,
-      }),
-    [queue, which],
-  )
+  const view = useMemo(() => workQueueView(queue, { slots: SLOTS[which] }), [queue, which])
+  const candidates = useMemo(() => workQueueAddable(queue), [queue])
   const change = (next: (entries: WorkQueueEntry[]) => WorkQueueEntry[]) =>
-    setQueue((q) => ({ ...q, entries: next(q.entries) }))
+    setQueue((q) => withWorkQueueEntries(q, next(q.entries)))
   const move = (entry: WorkQueueEntry, index: number) =>
     change((entries) => withQueueEntryMoved(entries, entry, index))
   const step = (entry: WorkQueueEntry, by: 1 | -1) =>
@@ -140,6 +160,7 @@ export function useBoardWorkQueue(which: QueueCase): UseWorkQueue {
     })
   return {
     view,
+    candidates,
     loading: false,
     moveUp: (entry) => step(entry, -1),
     moveDown: (entry) => step(entry, 1),
@@ -422,3 +443,10 @@ export function planFirstGrant(
 /** What Start run sent of planning, as the scenes show it. */
 export const planFirstSentLine = (sent: Record<string, unknown>): string =>
   `Sent planning: ${JSON.stringify(sent.planning ?? null)}`
+
+/** Two stories for the board's readiness footer: one ready, one with problems. */
+export function readinessBoardStories(): GetStoryResponse[] {
+  const card = (id: string, title: string) =>
+    ({ id, title, status: 'pending', features: [] }) as unknown as GetStoryResponse
+  return [card('board-ready', 'Queue panel'), card('board-lacking', 'Supervisor panel')]
+}

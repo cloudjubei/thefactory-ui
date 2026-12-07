@@ -25,8 +25,9 @@ export type ProcessCheckListProps = {
  * outside the checkout it built against, whether its failure already fails at
  * the change's base, which unit tests ran (related to the change, or the whole
  * suite and why, read aloud), and how long it took; then what it formatted and
- * committed with the work after its format check failed. While the step waits its turn behind
- * another check run of the project, that wait and how long it has lasted.
+ * committed with the work after its format check failed. While the step waits its turn — for a
+ * slot on the machine or behind another check run of the project — that wait, its place in line,
+ * how long it has lasted, and the host's reason beneath, all read aloud.
  * Nothing for any other step.
  */
 export default function ProcessCheckList({ step, latest, now }: ProcessCheckListProps) {
@@ -39,22 +40,32 @@ export default function ProcessCheckList({ step, latest, now }: ProcessCheckList
   if (waiting) {
     return (
       <View
-        accessibilityLabel={`${waiting.reason}, ${waiting.waited}`}
-        style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8, paddingTop: 4, minWidth: 0 }}
+        accessibilityLabel={[waiting.headline, waiting.place, waiting.waited, waiting.detail]
+          .filter(Boolean)
+          .join(', ')}
+        style={{ gap: 2, paddingTop: 4, minWidth: 0 }}
       >
-        <Text style={{ flexShrink: 1, fontSize: 12, color: status.queued.softFg }}>
-          {waiting.reason}
-        </Text>
-        <Text
-          style={{
-            marginLeft: 'auto',
-            fontSize: 11,
-            color: theme.text.muted,
-            fontVariant: ['tabular-nums'],
-          }}
-        >
-          {waiting.waited}
-        </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8, minWidth: 0 }}>
+          <Text style={{ flexShrink: 1, fontSize: 12, color: status.queued.softFg }}>
+            {waiting.headline}
+          </Text>
+          {waiting.place ? (
+            <Text style={{ fontSize: 12, color: theme.text.secondary }}>{waiting.place}</Text>
+          ) : null}
+          <Text
+            style={{
+              marginLeft: 'auto',
+              fontSize: 11,
+              color: theme.text.muted,
+              fontVariant: ['tabular-nums'],
+            }}
+          >
+            {waiting.waited}
+          </Text>
+        </View>
+        {waiting.detail ? (
+          <Text style={{ fontSize: 11, color: theme.text.muted }}>{waiting.detail}</Text>
+        ) : null}
       </View>
     )
   }
