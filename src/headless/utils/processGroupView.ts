@@ -85,7 +85,7 @@ export function processGroupDraftsTicketUpdate(
   group: Pick<ProcessGroupRun, 'status' | 'park'>,
 ): boolean {
   if (group.status !== 'running' && group.status !== 'parked') return false
-  return !group.park || !isGroupSignOffPark(group.park)
+  return !group.park || (group.park.reason !== 'awaiting-review' && !isGroupSignOffPark(group.park))
 }
 
 /** Whether a group run waits on the person at its one sign-off, or to try its decision again. Pure. */

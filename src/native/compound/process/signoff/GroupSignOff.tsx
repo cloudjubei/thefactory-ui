@@ -316,7 +316,7 @@ function Decision({
       {screen.unsaved.length > 0 ? (
         <Alert variant="info">{GROUP_SIGN_OFF_TEXT.unsaved(screen.unsaved.join(' and '))}</Alert>
       ) : null}
-      {noting ? (
+      {noting && screen.choices.length > 0 ? (
         <View style={{ gap: 10 }}>
           <Heading>{GROUP_SIGN_OFF_TEXT.whichRepo}</Heading>
           <SegmentedControl
@@ -342,9 +342,14 @@ function Decision({
             }}
           />
         </View>
-      ) : (
-        <ParkAnswers view={answers} busy={busy} onSelect={setSelected} onSend={send} />
-      )}
+      ) : screen.choices.length > 0 ? (
+        <ParkAnswers
+          view={answers}
+          busy={busy || Boolean(screen.reviewHandoff?.pending)}
+          onSelect={setSelected}
+          onSend={send}
+        />
+      ) : null}
       {actionError ? <Alert variant="error">{actionError}</Alert> : null}
     </RunNeedsYouCard>
   )

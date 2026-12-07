@@ -67,7 +67,27 @@ const manual: GroupReviewHandoffView = {
 describe.each([
   { platform: 'web', Handoff: WebHandoff },
   { platform: 'native', Handoff: NativeHandoff },
-])('$platform manual Slack confirmation', ({ Handoff }) => {
+])('$platform Slack handoff', ({ Handoff }) => {
+  it('shows visible request feedback and only offers retry after known failure', () => {
+    const onDeliver = vi.fn(async () => false)
+    const props = { busy: false, acting: undefined, onDeliver, onCopy: undefined }
+    const ready: GroupReviewHandoffView = { ...manual, action: 'send', delivery: 'ready' }
+    const { rerender } = render(<Handoff {...props} view={{ ...ready, pending: 'send' }} />)
+    const sending = screen.getByRole('button', { name: copy.sending })
+    expect(sending.hasAttribute('disabled')).toBe(true)
+    expect(screen.getAllByText(copy.sending)).toHaveLength(2)
+    fireEvent.click(sending)
+    expect(onDeliver).not.toHaveBeenCalled()
+
+    rerender(<Handoff {...props} view={{ ...ready, delivery: 'failed' }} />)
+    fireEvent.click(screen.getByRole('button', { name: copy.retry }))
+    expect(onDeliver).toHaveBeenCalledExactlyOnceWith('send')
+
+    rerender(<Handoff {...props} view={{ ...ready, action: undefined, delivery: 'uncertain' }} />)
+    expect(screen.getByText(copy.uncertain)).toBeTruthy()
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+
   it.each([
     {
       change: 'destination URL',

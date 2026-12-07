@@ -82,7 +82,10 @@ export default function GroupSignOffSection({
   )
   const filePlaces = useMemo(
     () =>
-      screen && (screen.phase === 'deciding' || screen.phase === 'submitted')
+      screen &&
+      (screen.phase === 'deciding' ||
+        screen.phase === 'submitted' ||
+        screen.phase === 'review-handoff')
         ? groupSignOffFilePlaces(group.id, screen.repos)
         : [],
     [screen, group.id],

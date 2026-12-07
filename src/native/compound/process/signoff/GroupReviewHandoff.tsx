@@ -27,16 +27,18 @@ export default function GroupReviewHandoff({
   const { theme } = useNativeTheme()
   const confirmation = useGroupReviewHandoffConfirmation(view)
   const [feedback, setFeedback] = useState('')
-  const manual = view.action === 'confirm-manual'
-  const disabled = busy || !onDeliver
+  const manual = view.delivery === 'manual-only'
+  const pending =
+    view.pending ?? (acting === 'send' || acting === 'confirm-manual' ? acting : undefined)
+  const disabled = busy || Boolean(pending) || !onDeliver || !view.action
   const destination = view.destination
   const body = { color: theme.text.secondary, fontSize: 14 } as const
   return (
     <View style={{ gap: 10 }}>
       <Text accessibilityRole="header" style={{ color: theme.text.primary, fontWeight: '600' }}>
-        {copy.heading}
+        {view.tracking ? copy.tracking : copy.heading}
       </Text>
-      <Text style={body}>{copy.effect}</Text>
+      {!view.tracking ? <Text style={body}>{copy.effect}</Text> : null}
       {destination ? (
         <Text
           accessibilityRole="link"
@@ -56,10 +58,23 @@ export default function GroupReviewHandoff({
       {view.detail && !view.problems.includes(view.detail) ? (
         <Alert variant="error">{view.detail}</Alert>
       ) : null}
+      {!view.tracking && !pending && view.delivery === 'uncertain' ? (
+        <Alert variant="info">{copy.uncertain}</Alert>
+      ) : null}
+      {!pending && view.delivery === 'failed' ? (
+        <Alert variant="info">{copy.notPosted}</Alert>
+      ) : null}
       {manual ? <Alert variant="info">{copy.manual}</Alert> : null}
+      {pending && !view.tracking ? (
+        <Text accessibilityLiveRegion="polite" style={body}>
+          {pending === 'send' ? copy.sending : copy.confirming}
+        </Text>
+      ) : null}
       {view.text !== undefined ? (
         <View style={{ gap: 6 }}>
-          <Text style={{ ...body, fontWeight: '600' }}>{copy.preview}</Text>
+          <Text style={{ ...body, fontWeight: '600' }}>
+            {view.tracking ? copy.update : copy.preview}
+          </Text>
           <Text
             selectable
             style={{
@@ -92,19 +107,23 @@ export default function GroupReviewHandoff({
           </Button>
           <Button
             disabled={disabled}
-            loading={acting === 'confirm-manual'}
+            loading={pending === 'confirm-manual'}
             onPress={confirmation.open}
           >
             {copy.confirm}
           </Button>
         </View>
-      ) : view.action === 'send' || view.delivery === 'blocked' ? (
+      ) : !view.tracking &&
+        (view.action === 'send' || view.delivery === 'blocked' || pending === 'send') ? (
         <Button
           disabled={disabled || view.action !== 'send'}
-          loading={acting === 'send'}
+          accessibilityState={{
+            disabled: disabled || view.action !== 'send',
+            busy: pending === 'send',
+          }}
           onPress={() => void onDeliver?.('send')}
         >
-          {acting === 'send' ? copy.sending : view.delivery === 'failed' ? copy.retry : copy.send}
+          {pending === 'send' ? copy.sending : view.delivery === 'failed' ? copy.retry : copy.send}
         </Button>
       ) : null}
       {manual && feedback ? (

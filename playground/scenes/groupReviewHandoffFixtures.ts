@@ -1,10 +1,26 @@
+import { useRef, useState } from 'react'
 import {
+  type GroupReviewHandoffAction,
+  type GroupSignOffState,
   groupSignOffScreen,
   type GroupSignOffData,
   type GroupSignOffRepo,
 } from 'thefactory-ui/headless'
 
-export const REVIEW_HANDOFF_CASES = ['ready', 'blocked', 'manual', 'mixed', 'no-pr'] as const
+export const REVIEW_HANDOFF_CASES = [
+  'ready',
+  'blocked',
+  'manual',
+  'mixed',
+  'no-pr',
+  'sending',
+  'failed',
+  'uncertain',
+  'awaiting',
+  'partial',
+  'closed',
+  'completed',
+] as const
 export type ReviewHandoffCase = (typeof REVIEW_HANDOFF_CASES)[number]
 
 const backend = 'https://github.com/acme/acme-be/pull/481'
@@ -25,6 +41,13 @@ function repo(projectId: string, pullRequest: GroupSignOffRepo['pullRequest']): 
 /** Each case stays settled on its selected server view, independently of copy or dialog actions. */
 export function reviewHandoffFixture(id: ReviewHandoffCase): GroupSignOffData {
   const blocked = id === 'blocked'
+  const after = id === 'awaiting' || id === 'partial' || id === 'closed' || id === 'completed'
+  const firstMerged = after && id !== 'awaiting'
+  const observed = (state: 'open' | 'merged' | 'approved' | 'closed') => ({
+    state,
+    verified: state === 'merged',
+    at: 1,
+  })
   const included = repo('acme-be', { state: 'opened', title: 'PR #481', url: backend })
   const excluded = repo('acme-docs', { state: 'left-out', leftOut: 'No changes.' })
   const second =
@@ -35,10 +58,10 @@ export function reviewHandoffFixture(id: ReviewHandoffCase): GroupSignOffData {
   return {
     groupRunId: 'review-handoff',
     title: 'Renewal date on the plan page',
-    status: 'parked',
-    canDecide: true,
+    status: id === 'completed' ? 'succeeded' : 'parked',
+    canDecide: !after,
     canRetry: false,
-    canEditOutputs: true,
+    canEditOutputs: !after,
     tickets: [{ provider: 'jira', externalId: 'ENG-214', title: 'Renewal date on the plan page' }],
     repos: id === 'no-pr' ? [excluded] : [included, second, excluded],
     outputs: [],
@@ -63,30 +86,102 @@ export function reviewHandoffFixture(id: ReviewHandoffCase): GroupSignOffData {
                   'Add the walkthrough link ({{loom}}) before sending.',
                 ]
               : [],
-            delivery: blocked ? 'blocked' : id === 'manual' ? 'manual-only' : 'ready',
+            delivery: after
+              ? 'posted'
+              : blocked
+                ? 'blocked'
+                : id === 'manual'
+                  ? 'manual-only'
+                  : id === 'failed' || id === 'uncertain'
+                    ? id
+                    : 'ready',
+            ...(id === 'failed' ? { deliveryDetail: 'Slack rejected the request.' } : {}),
+            ...(after
+              ? {
+                  review: {
+                    id: 'review',
+                    by: 'person',
+                    at: 1,
+                    status: id === 'completed' ? 'complete' : 'awaiting-review',
+                    held: {},
+                    legs: {
+                      'acme-be': {
+                        role: 'required',
+                        pullRequest: { url: backend, number: 481, provider: 'github' },
+                      },
+                      'acme-web': {
+                        role: 'required',
+                        pullRequest: { url: web, number: 1207, provider: 'github' },
+                      },
+                      'acme-docs': { role: 'excluded', reason: 'No changes.' },
+                    },
+                    observations: {
+                      'acme-be': observed(firstMerged ? 'merged' : 'open'),
+                      'acme-web': observed(
+                        id === 'completed'
+                          ? 'merged'
+                          : id === 'closed'
+                            ? 'closed'
+                            : id === 'partial'
+                              ? 'approved'
+                              : 'open',
+                      ),
+                    },
+                  },
+                }
+              : {}),
           },
         }),
   }
 }
 
-export function reviewHandoffScreen(id: ReviewHandoffCase) {
-  const data = reviewHandoffFixture(id)
-  return groupSignOffScreen(
+export function reviewHandoffState(
+  data: GroupSignOffData,
+  acting: GroupSignOffState['acting'],
+): GroupSignOffState {
+  return {
     data,
-    {
-      data,
-      readError: null,
-      acting: undefined,
-      actionError: null,
-      documents: {},
-      documentErrors: {},
-      drafts: {},
-      saving: [],
-      testDetails: {},
-      rewriting: [],
-      rewriteErrors: {},
-      fetches: {},
+    readError: null,
+    acting,
+    actionError: null,
+    documents: {},
+    documentErrors: {},
+    drafts: {},
+    saving: [],
+    testDetails: {},
+    rewriting: [],
+    rewriteErrors: {},
+    fetches: {},
+  }
+}
+
+/** Playground only. Each selected case represents a fresh read of a fixed server view.
+ * Ready settles to a definite failure; Retry and manual confirmation settle to awaiting review.
+ * Partial, closed, and completed are separately reloadable server snapshots.
+ */
+export function useReviewHandoffDemo(initial: ReviewHandoffCase) {
+  const [id, setId] = useState(initial)
+  const [pending, setPending] = useState<GroupReviewHandoffAction>()
+  const inFlight = useRef(false)
+  const [manual, setManual] = useState(false)
+  const data = reviewHandoffFixture(id)
+  if (manual && data.reviewHandoff) data.reviewHandoff.delivery = 'manual-confirmed'
+  const acting = id === 'sending' ? 'send' : pending
+  const state = reviewHandoffState(data, acting)
+  return {
+    data,
+    state,
+    screen: groupSignOffScreen(data, state, (projectId) => projectId),
+    deliver: async (action: GroupReviewHandoffAction) => {
+      if (inFlight.current || !['ready', 'manual', 'failed'].includes(id)) return false
+      inFlight.current = true
+      setPending(action)
+      await new Promise<void>((resolve) => setTimeout(resolve, 900))
+      if (action === 'confirm-manual') setManual(true)
+      setId(id === 'ready' ? 'failed' : 'awaiting')
+      setPending(undefined)
+      inFlight.current = false
+      return id !== 'ready'
     },
-    (projectId) => projectId,
-  )
+  }
 }

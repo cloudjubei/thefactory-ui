@@ -1,5 +1,5 @@
 import type { ProcessDecisionClient } from 'thefactory-tools/types'
-import { extractErrorMessage } from '../api/errorMessage'
+import { errorStatus, extractErrorMessage } from '../api/errorMessage'
 import {
   completeGroupSignOff,
   decideGroupSignOff,
@@ -10,11 +10,7 @@ import {
   bringInGroupSignOffPushed,
 } from '../api/groupSignOffApi'
 import { groupReviewHandoffView } from '../utils/groupSignOff'
-import {
-  GROUP_REVIEW_HANDOFF_TEXT,
-  GROUP_SIGN_OFF_COMPLETE_TEXT,
-  GROUP_SIGN_OFF_TEXT,
-} from '../utils/groupSignOffConstants'
+import { GROUP_SIGN_OFF_COMPLETE_TEXT, GROUP_SIGN_OFF_TEXT } from '../utils/groupSignOffConstants'
 import type {
   GroupReviewHandoffAction,
   GroupSignOffAttachment,
@@ -51,6 +47,20 @@ export class GroupSignOffStore extends SignOffOutputsStore<GroupSignOffData, Gro
     return readGroupSignOff(this._groupRunId)
   }
 
+  protected override _take(data: GroupSignOffData): void {
+    super._take(data)
+    const delivery = data.reviewHandoff?.delivery
+    if (
+      this._state.handoffUnconfirmed &&
+      (data.reviewHandoff?.review ||
+        delivery === 'posted' ||
+        delivery === 'manual-confirmed' ||
+        delivery === 'uncertain')
+    ) {
+      this._set({ handoffUnconfirmed: undefined })
+    }
+  }
+
   /** A saved edit changes the Slack message the handoff shows, so the view is read again. */
   protected override async _afterSave(): Promise<void> {
     if (this._state.data?.reviewHandoff?.offered) await this.refresh()
@@ -77,7 +87,10 @@ export class GroupSignOffStore extends SignOffOutputsStore<GroupSignOffData, Gro
   }
 
   decide = (decision: GroupSignOffDecision): Promise<boolean> =>
-    decision.choice === 'approve' && this._state.data?.reviewHandoff?.offered
+    this._state.data?.reviewHandoff?.review ||
+    this._state.handoffUnconfirmed ||
+    this._state.data?.reviewHandoff?.delivery === 'uncertain' ||
+    (decision.choice === 'approve' && this._state.data?.reviewHandoff?.offered)
       ? Promise.resolve(false)
       : this._act(
           decision.choice,
@@ -86,22 +99,43 @@ export class GroupSignOffStore extends SignOffOutputsStore<GroupSignOffData, Gro
         )
 
   /** Send or record a manual post only when the current server view allows that action. */
-  deliverHandoff = (action: GroupReviewHandoffAction): Promise<boolean> => {
-    const { data, drafts, saving, readError } = this._state
+  deliverHandoff = async (action: GroupReviewHandoffAction): Promise<boolean> => {
+    const { acting, data, drafts, saving } = this._state
     if (
+      acting ||
       !data ||
-      readError ||
       saving.length ||
       Object.keys(drafts).length ||
-      groupReviewHandoffView(data)?.action !== action
+      groupReviewHandoffView(data, this._state)?.action !== action
     ) {
-      return Promise.resolve(false)
+      return false
     }
-    return this._act(
-      action,
-      () => deliverGroupReviewHandoff(this._groupRunId, action, this._client()),
-      GROUP_REVIEW_HANDOFF_TEXT.failed,
-    )
+    this._set({ acting: action, actionError: null })
+    this._version += 1
+    try {
+      const next = await deliverGroupReviewHandoff(this._groupRunId, action, this._client())
+      this._version += 1
+      this._take(next)
+      return Boolean(next.reviewHandoff?.review)
+    } catch (err) {
+      // A network error or even a 400 can follow a Slack post. Read the durable
+      // result; cached readiness is never permission to send another message.
+      this._version += 1
+      this._set({ handoffUnconfirmed: true })
+      await this.refresh()
+      const settled = this._state.data?.reviewHandoff
+      if (
+        action === 'send' &&
+        errorStatus(err) === 400 &&
+        !this._state.readError &&
+        settled?.delivery === 'failed'
+      ) {
+        this._set({ handoffUnconfirmed: undefined })
+      }
+      return Boolean(settled?.review)
+    } finally {
+      this._set({ acting: undefined })
+    }
   }
 
   /**

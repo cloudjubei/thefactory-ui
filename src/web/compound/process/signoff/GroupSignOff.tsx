@@ -296,7 +296,7 @@ function Decision({
       {screen.unsaved.length > 0 ? (
         <Alert variant="info">{GROUP_SIGN_OFF_TEXT.unsaved(screen.unsaved.join(' and '))}</Alert>
       ) : null}
-      {noting ? (
+      {noting && screen.choices.length > 0 ? (
         <RequestChanges
           repos={screen.sendBack}
           busy={busy}
@@ -314,9 +314,14 @@ function Decision({
             })
           }
         />
-      ) : (
-        <ParkAnswers view={answers} busy={busy} onSelect={setSelected} onSend={send} />
-      )}
+      ) : screen.choices.length > 0 ? (
+        <ParkAnswers
+          view={answers}
+          busy={busy || Boolean(screen.reviewHandoff?.pending)}
+          onSelect={setSelected}
+          onSend={send}
+        />
+      ) : null}
       {actionError ? <Alert variant="error">{actionError}</Alert> : null}
     </RunNeedsYouCard>
   )

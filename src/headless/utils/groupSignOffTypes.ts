@@ -108,6 +108,8 @@ export type GroupReviewHandoffView = {
   detail?: string
   delivery: GroupReviewHandoff['delivery']
   action?: GroupReviewHandoffAction
+  pending?: GroupReviewHandoffAction
+  tracking?: true
 }
 
 /** What `GET /process-group-runs/:id/sign-off` answers. */
@@ -211,12 +213,20 @@ export interface GroupSignOffState extends SignOffOutputsState<GroupSignOffData>
     | GroupReviewHandoffAction
     | undefined
   actionError: string | null
+  /** The request failed without establishing what the backend recorded. Never resend from stale readiness. */
+  handoffUnconfirmed?: true
   /** Attachments being fetched, or that failed to, by evidence id. */
   fetches: Readonly<Record<string, SignOffAttachmentFetch>>
 }
 
 /** Where a group run's one sign-off stands. */
-export type GroupSignOffPhase = 'building' | 'deciding' | 'completing' | 'submitted' | 'ended'
+export type GroupSignOffPhase =
+  | 'building'
+  | 'deciding'
+  | 'completing'
+  | 'submitted'
+  | 'review-handoff'
+  | 'ended'
 
 /** A link safe to open, with its words. */
 export interface GroupSignOffLink {

@@ -550,7 +550,9 @@ describe('groupSignOffScreen', () => {
         state(),
         nameOf,
       )
-      expect(screen.choices.map((choice) => choice.choice)).toEqual(['request-changes', 'reject'])
+      expect(screen.choices.map((choice) => choice.choice)).toEqual(
+        delivery === 'uncertain' ? [] : ['request-changes', 'reject'],
+      )
       expect(screen.completes).toBeUndefined()
       expect(screen.reviewHandoff).toMatchObject({
         delivery,
@@ -559,6 +561,126 @@ describe('groupSignOffScreen', () => {
         destination: { label: '#eng-reviews · ticket thread' },
       })
       expect(screen.reviewHandoff?.action).toBe(action)
+    },
+  )
+
+  it('shows a send request separately from repo facts and suppresses legacy completing', () => {
+    const screen = groupSignOffScreen(
+      data({
+        complete: { completing: true, pullRequests: 2 },
+        reviewHandoff: { offered: true, delivery: 'ready', problems: [], text: 'Review this' },
+        repos: [repo('be', { pullRequest: { state: 'opened' } })],
+      }),
+      state({ acting: 'send' }),
+      nameOf,
+    )
+    expect(screen).toMatchObject({
+      phase: 'deciding',
+      badge: { label: 'Sending' },
+      repos: [{ badge: { label: 'Opened' }, busy: false }],
+      reviewHandoff: { pending: 'send', delivery: 'ready' },
+    })
+  })
+
+  it.each([
+    {
+      delivery: 'posted',
+      observed: 'open',
+      verified: false,
+      complete: false,
+      label: 'Awaiting review',
+      count: 1,
+    },
+    {
+      delivery: 'manual-confirmed',
+      observed: 'approved',
+      verified: false,
+      complete: false,
+      label: 'Approved · not merged',
+      count: 1,
+    },
+    {
+      delivery: 'posted',
+      observed: 'closed',
+      verified: false,
+      complete: false,
+      label: 'Closed without merging',
+      count: 1,
+    },
+    {
+      delivery: 'posted',
+      observed: 'merged',
+      verified: false,
+      complete: true,
+      label: 'Merge not verified',
+      count: 1,
+    },
+    {
+      delivery: 'posted',
+      observed: 'merged',
+      verified: true,
+      complete: true,
+      label: 'Merged',
+      count: 2,
+    },
+  ] as const)(
+    'projects a fresh $delivery view with a $observed PR (verified: $verified)',
+    ({ delivery, observed, verified, complete, label, count }) => {
+      const pullRequest = {
+        url: 'https://github.com/acme/web/pull/2',
+        number: 2,
+        provider: 'github',
+      }
+      const screen = groupSignOffScreen(
+        data({
+          canDecide: false,
+          canRetry: true,
+          canBringInPushed: true,
+          complete: { completing: true, pullRequests: 1 },
+          repos: [repo('be'), repo('web'), repo('docs'), repo('covered')],
+          reviewHandoff: {
+            offered: true,
+            delivery,
+            problems: [],
+            review: {
+              id: 'review',
+              at: 1,
+              by: 'person',
+              held: {},
+              status: complete ? 'complete' : 'awaiting-review',
+              legs: {
+                be: { role: 'required', pullRequest: { ...pullRequest, number: 1 } },
+                web: { role: 'required', pullRequest },
+                docs: { role: 'excluded' },
+                covered: { role: 'covered', coveredBy: 'web' },
+              },
+              observations: {
+                be: { state: 'merged', verified: true, at: 1 },
+                web: { state: observed, verified, at: 1 },
+              },
+            },
+          },
+        }),
+        state(),
+        nameOf,
+      )
+      expect(screen).toMatchObject({
+        phase: 'review-handoff',
+        badge: { label: count === 2 ? 'Completed' : 'Awaiting review' },
+        line: expect.stringContaining(`${count} of 2 required pull requests verified merged.`),
+        reviewHandoff: { tracking: true, delivery },
+        choices: [],
+        canRetry: false,
+        canBringInPushed: false,
+      })
+      expect(screen.reviewHandoff?.action).toBeUndefined()
+      expect(screen.repos.map((r) => r.badge.label)).toEqual([
+        'Merged',
+        label,
+        'Excluded',
+        'Covered by another PR',
+      ])
+      expect(screen.repos[1]?.link?.url).toBe(pullRequest.url)
     },
   )
 

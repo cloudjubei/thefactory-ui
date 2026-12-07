@@ -346,7 +346,9 @@ export default function ProcessGroupPipeline({
             onStop={() => void resume({ choice: 'abandon' })}
           />
         </View>
-      ) : group.park && !isGroupSignOffPark(group.park) ? (
+      ) : group.park &&
+        group.park.reason !== 'awaiting-review' &&
+        !isGroupSignOffPark(group.park) ? (
         <View style={{ marginHorizontal: nativeSpace[3], marginTop: nativeSpace[3] }}>
           <ProcessGroupParkReview
             key={group.park.parkedAt}
