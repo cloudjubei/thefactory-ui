@@ -9,7 +9,10 @@ import {
   groupLaunchFakeDataMetadata,
   changeGroupLiveCheckPick,
   groupLaunchLiveCheckMetadata,
+  groupLaunchLiveTestsMetadata,
+  toggleGroupLiveTests,
   type GroupLaunchLiveCheckPicks,
+  type GroupLaunchLiveTestsOff,
   groupRunStartedWords,
   launchAgentPickMetadata,
   launchAgentPickRunner,
@@ -45,6 +48,7 @@ import BaseBranchChooser from '../chat/BaseBranchChooser'
 import LaunchFakeDataChoice from '../chat/LaunchFakeDataChoice'
 import LaunchPlanFirstToggle from '../chat/LaunchPlanFirstToggle'
 import GroupLegLiveChecks from '../chat/GroupLegLiveChecks'
+import GroupLegLiveTests from '../chat/GroupLegLiveTests'
 import TicketMoveField from '../chat/TicketMoveField'
 import LaunchCapsFields from '../chat/LaunchCapsFields'
 import { TurnLimitField } from '../TurnLimitField'
@@ -101,6 +105,7 @@ export default function GroupStoryRunDialog({
   const [moveTicket, setMoveTicket] = useState(true)
   const [fakeDataPicks, setFakeDataPicks] = useState<Record<string, FakeDataInProduct>>({})
   const [liveCheckPicks, setLiveCheckPicks] = useState<GroupLaunchLiveCheckPicks>({})
+  const [liveTestsOff, setLiveTestsOff] = useState<GroupLaunchLiveTestsOff>({})
   const [planningPick, setPlanningPick] = useState<boolean | undefined>(undefined)
   const planning = launchPlanningChoice(true, planningPick) ?? true
   const wasOpen = useRef(false)
@@ -111,6 +116,7 @@ export default function GroupStoryRunDialog({
       setMoveTicket(true)
       setFakeDataPicks({})
       setLiveCheckPicks({})
+      setLiveTestsOff({})
       setPlanningPick(undefined)
     }
     wasOpen.current = isOpen
@@ -150,6 +156,7 @@ export default function GroupStoryRunDialog({
       ...(Object.keys(basePicks).length > 0 ? { baseBranches: { ...basePicks } } : {}),
       ...groupLaunchFakeDataMetadata(preview?.legs ?? [], fakeDataPicks),
       ...groupLaunchLiveCheckMetadata(preview?.legs ?? [], liveCheckPicks),
+      ...groupLaunchLiveTestsMetadata(preview?.legs ?? [], liveTestsOff),
       ...launchPlanningMetadata(planning),
       ...(ticketMove ? { ticketMove } : {}),
     })
@@ -263,6 +270,16 @@ export default function GroupStoryRunDialog({
                                 featureId,
                                 change,
                               ),
+                            )
+                          }
+                        />
+                        <GroupLegLiveTests
+                          leg={leg}
+                          off={liveTestsOff}
+                          busy={busy}
+                          onToggle={(featureId) =>
+                            setLiveTestsOff((prev) =>
+                              toggleGroupLiveTests(prev, leg.projectId, featureId),
                             )
                           }
                         />

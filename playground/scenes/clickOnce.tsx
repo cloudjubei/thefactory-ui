@@ -55,3 +55,39 @@ export function ClickEach({
     </div>
   )
 }
+
+/** Clears the ticks of a page named by their labels, once each is offered. */
+export function ClearTicks({
+  labels,
+  children,
+}: {
+  labels: readonly string[]
+  children: ReactNode
+}) {
+  const [host, setHost] = useState<HTMLDivElement | null>(null)
+  const joined = labels.join('\n')
+  useEffect(() => {
+    if (!host || !joined) return undefined
+    const wanted = joined.split('\n')
+    let at = 0
+    const timer = setInterval(() => {
+      const found = [...host.querySelectorAll('input[type="checkbox"],[role="checkbox"]')].find(
+        (el) => el.getAttribute('aria-label') === wanted[at],
+      )
+      if (!found) return
+      const ticked =
+        found instanceof HTMLInputElement
+          ? found.checked
+          : found.getAttribute('aria-checked') !== 'false'
+      if (ticked) (found as HTMLElement).click()
+      at += 1
+      if (at >= wanted.length) clearInterval(timer)
+    }, 150)
+    return () => clearInterval(timer)
+  }, [host, joined])
+  return (
+    <div ref={setHost} className="h-full" style={{ height: '100%' }}>
+      {children}
+    </div>
+  )
+}

@@ -57,6 +57,7 @@ const data = (over: Partial<GroupSignOffData> = {}): GroupSignOffData => ({
   walkthrough: [],
   attachments: [],
   leftForYou: { needsYou: 0, followUps: 0, changes: 0, clean: true },
+  canRevive: false,
   ...over,
 })
 
@@ -812,12 +813,92 @@ describe('groupSignOffScreen — Complete', () => {
     expect(screen.line).toBe('Merging 2 pull requests, then moving ZNR-821 to In QA…')
   })
 
+  describe('work not published', () => {
+    const blocked = () =>
+      groupSignOffScreen(
+        data({
+          repos: [
+            { ...opened('be'), unpublished: true },
+            { ...opened('web'), unpublished: true },
+          ],
+          complete: { pullRequests: 2, unpublished: ['be', 'web'] },
+        }),
+        state(),
+        nameOf,
+      )
+
+    it('keeps Complete from being sent, naming every repo to publish again', () => {
+      const screen = blocked()
+      expect(screen.completeBlocked).toBe(
+        'Unpublished work in Backend and web: Publish again first.',
+      )
+      expect(screen.choices.map((c) => c.choice)).toEqual(['request-changes', 'reject'])
+    })
+
+    it('marks each repo with work not published', () => {
+      expect(blocked().repos.map((r) => r.unpublishedLine)).toEqual([
+        GROUP_SIGN_OFF_COMPLETE_TEXT.unpublishedRepo,
+        GROUP_SIGN_OFF_COMPLETE_TEXT.unpublishedRepo,
+      ])
+      const clean = groupSignOffScreen(ready(), state(), nameOf)
+      expect(clean.completeBlocked).toBeUndefined()
+      expect(clean.repos.map((r) => r.unpublishedLine)).toEqual([undefined, undefined])
+    })
+  })
+
+  describe('holding the final steps', () => {
+    const completing = (over: Partial<NonNullable<GroupSignOffData['complete']>> = {}) =>
+      data({
+        canDecide: false,
+        status: 'running',
+        repos: [opened('be'), opened('web')],
+        complete: { pullRequests: 2, completing: true, ...over },
+      })
+
+    it('offers Hold while it completes', () => {
+      const screen = groupSignOffScreen(completing(), state(), nameOf)
+      expect(screen.completeHold).toEqual({ action: 'hold', label: 'Hold' })
+      expect(screen.badge.label).toBe(GROUP_SIGN_OFF_COMPLETE_TEXT.badge)
+    })
+
+    it('says it is held and offers Resume once held', () => {
+      const screen = groupSignOffScreen(completing({ held: true }), state(), nameOf)
+      expect(screen.completeHold).toEqual({ action: 'resume', label: 'Resume' })
+      expect(screen.badge).toEqual({ label: 'Held', tone: 'review' })
+      expect(screen.line).toBe(GROUP_SIGN_OFF_COMPLETE_TEXT.heldLine)
+    })
+
+    it('offers neither while deciding', () => {
+      expect(groupSignOffScreen(ready(), state(), nameOf).completeHold).toBeUndefined()
+    })
+  })
+
+  describe('reviving a cancelled group', () => {
+    it('offers Revive once it ended cancelled', () => {
+      const screen = groupSignOffScreen(
+        data({ status: 'cancelled', canDecide: false, canRevive: true }),
+        state(),
+        nameOf,
+      )
+      expect([screen.phase, screen.canRevive]).toEqual(['ended', true])
+    })
+
+    it('offers no Revive while it goes on, nor when it cannot be revived', () => {
+      expect(groupSignOffScreen(data({ canRevive: true }), state(), nameOf).canRevive).toBe(false)
+      expect(
+        groupSignOffScreen(data({ status: 'cancelled', canDecide: false }), state(), nameOf)
+          .canRevive,
+      ).toBe(false)
+    })
+  })
+
   it('never says land, landed or landing', () => {
     const words =
       JSON.stringify(GROUP_SIGN_OFF_COMPLETE_TEXT) +
       GROUP_SIGN_OFF_COMPLETE_TEXT.does(2, 'A-1', 'Done') +
       GROUP_SIGN_OFF_COMPLETE_TEXT.resolving('be') +
-      GROUP_SIGN_OFF_COMPLETE_TEXT.merging(2, 'A-1', 'Done')
+      GROUP_SIGN_OFF_COMPLETE_TEXT.merging(2, 'A-1', 'Done') +
+      GROUP_SIGN_OFF_COMPLETE_TEXT.unpublished('be')
     expect(words).not.toMatch(/\bland/i)
   })
 })

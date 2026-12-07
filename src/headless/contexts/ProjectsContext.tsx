@@ -5,13 +5,17 @@ import { useApi } from '../api/ApiContext'
 import { useAppSettings } from './AppSettingsContext'
 import { useAuth } from '../api/AuthContext'
 import { resolveActiveProjectId } from '../utils/activeProject'
+import { visibleProjects } from '../utils/ownerTools'
 
 export type ProjectsContextValue = {
   /** True once the first fetch has completed, whether it succeeded or failed. */
   isLoaded: boolean
   /** Set to the last fetch error; cleared on the next successful refresh. */
   loadError: Error | null
+  /** The projects a person sees: tools projects are left out, they show only inside their owner. */
   projects: GetProjectResponse[]
+  /** Every project, tools projects too: for looking one up by id, never for a list. */
+  allProjects: GetProjectResponse[]
   activeProjectId: string | undefined
   activeProject: GetProjectResponse | undefined
   setActiveProjectId: (id: string | undefined) => void
@@ -27,7 +31,8 @@ export function ProjectsProvider({ children }: { children: ReactNode }) {
   const { ws } = useApi()
   const { settings, setUserPreferences } = useAppSettings()
 
-  const [projects, setProjects] = useState<GetProjectResponse[]>([])
+  const [allProjects, setProjects] = useState<GetProjectResponse[]>([])
+  const projects = useMemo(() => visibleProjects(allProjects), [allProjects])
   const [isLoaded, setIsLoaded] = useState(false)
   const [loadError, setLoadError] = useState<Error | null>(null)
   const [activeProjectId, setActiveProjectId] = useState<string | undefined>(
@@ -78,12 +83,22 @@ export function ProjectsProvider({ children }: { children: ReactNode }) {
       isLoaded,
       loadError,
       projects,
+      allProjects,
       activeProjectId,
       activeProject,
       setActiveProjectId: selectProject,
       refresh,
     }),
-    [isLoaded, loadError, projects, activeProjectId, activeProject, selectProject, refresh],
+    [
+      isLoaded,
+      loadError,
+      projects,
+      allProjects,
+      activeProjectId,
+      activeProject,
+      selectProject,
+      refresh,
+    ],
   )
 
   return <ProjectsContext.Provider value={value}>{children}</ProjectsContext.Provider>

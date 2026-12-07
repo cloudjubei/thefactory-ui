@@ -23,7 +23,7 @@ export const STORY = {
   ...FAKE_STAMP,
 } satisfies Story
 
-const DONE_STORY: Story = {
+export const DONE_STORY: Story = {
   id: 's6',
   title: 'Let unit tests watch their files',
   description: 'Run the tests again when a file changes.',
@@ -33,7 +33,7 @@ const DONE_STORY: Story = {
   completedAt: FAKE_AT,
 }
 
-const EMPTY_STORY: Story = {
+export const EMPTY_STORY: Story = {
   id: 's8',
   title: 'Conflict-safe editing',
   description: '',
@@ -41,6 +41,22 @@ const EMPTY_STORY: Story = {
   features: [],
   ...FAKE_STAMP,
 }
+
+const queuedStory = (id: string, title: string, description: string): Story => ({
+  id,
+  title,
+  description,
+  status: 'pending',
+  features: [feature({ id: `${id}-f1`, title, status: 'pending' })],
+  ...FAKE_STAMP,
+})
+
+/** Unstarted stories the work queue holds, waits on, and offers to add. */
+export const QUEUE_STORIES = {
+  density: queuedStory('s9', 'Board view density', 'Tighter cards on the board.'),
+  annotations: queuedStory('s10', 'Annotations redesign', 'Redesign how notes sit on the page.'),
+  emptyStates: queuedStory('s11', 'Empty states copy', 'Say what to do on every empty page.'),
+} as const
 
 const requestStory = (storyId: string, title: string, blocker: string): Story => ({
   id: storyId,
@@ -54,7 +70,14 @@ const requestStory = (storyId: string, title: string, blocker: string): Story =>
 
 /** A project's stories, in the order the list shows them. Any project not named here has none. */
 export const FAKE_STORIES_BY_PROJECT: Record<string, Story[]> = {
-  [FAKE_PROJECT_ID]: [STORY, EMPTY_STORY, DONE_STORY],
+  [FAKE_PROJECT_ID]: [
+    STORY,
+    EMPTY_STORY,
+    QUEUE_STORIES.density,
+    QUEUE_STORIES.annotations,
+    QUEUE_STORIES.emptyStates,
+    DONE_STORY,
+  ],
   'thefactory-backend': [
     requestStory(
       BACKEND_REQUEST.handling.storyId,

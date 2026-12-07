@@ -6,11 +6,19 @@ import {
   APP_POINTING_OPTIONS,
   APP_POINTING_TEXT,
 } from '../../../headless/utils/appNotesConstants'
+import { REMOTE_BROWSER_AGENT_TEXT } from '../../../headless/utils/remoteBrowserConstants'
 import type { AppPointing, AppPointingMode } from '../../../headless/utils/appNotesTypes'
 import { red } from '../../../tokens/colors'
 import { nativeSpace } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
-import { IconClose, IconListBullets, IconPointer, IconSettings, IconTarget } from '../../icons'
+import {
+  IconClose,
+  IconEyeOff,
+  IconListBullets,
+  IconPointer,
+  IconSettings,
+  IconTarget,
+} from '../../icons'
 import SegmentedControl from '../../primitives/SegmentedControl'
 import { Switch } from '../../primitives/Switch'
 
@@ -20,13 +28,13 @@ export interface AppPointingBarProps {
   compact?: boolean
   noteCount?: number
   onShowChat?: () => void
-  /** What the chat's agent shares meanwhile: `RemoteBrowserShareCard` for the browser it drives. */
-  share?: ReactNode
 }
 
 /**
  * The tools while a chat points at a page: what is pointed at, Browse / Pick / Mark (and Capture,
- * when the page can be captured), Options and a red Close that stops pointing and closes the page.
+ * when the page can be captured), Options and a red Close that stops pointing and closes the page;
+ * while the page shown is the one the agent drives, the agent's bar (what it is doing, the modes)
+ * and a neutral Hide, since the agent keeps working.
  * Native peer of web's `AppPointingBar`.
  */
 export default function AppPointingBar({
@@ -34,11 +42,14 @@ export default function AppPointingBar({
   compact = false,
   noteCount = 0,
   onShowChat,
-  share,
 }: AppPointingBarProps) {
-  const { theme } = useNativeTheme()
+  const agentDrives = !!pointing.agentDrives
+  const { theme, status } = useNativeTheme()
   const [optionsOpen, setOptionsOpen] = useState(false)
-  const title = APP_POINTING_TEXT.pointingAt(pointing.name)
+  const title = agentDrives
+    ? REMOTE_BROWSER_AGENT_TEXT.usingThisPage
+    : APP_POINTING_TEXT.pointingAt(pointing.name)
+  const titleColor = agentDrives ? status.running.softFg : theme.accent.softFg
   const modes = appPointingModes(!!pointing.capture)
   const modeIcon = (mode: AppPointingMode, color: string): ReactNode =>
     mode === 'browse' ? (
@@ -72,11 +83,20 @@ export default function AppPointingBar({
         width: 8,
         height: 8,
         borderRadius: 4,
-        backgroundColor: theme.accent.primary,
+        backgroundColor: agentDrives ? status.running.bg : theme.accent.primary,
         borderWidth: 2,
-        borderColor: theme.accent.softBorder,
+        borderColor: agentDrives ? status.running.softBorder : theme.accent.softBorder,
       }}
     />
+  )
+  const caption = (
+    <Text
+      numberOfLines={1}
+      accessibilityLiveRegion="polite"
+      style={{ minHeight: 16, fontSize: 12, color: theme.text.secondary }}
+    >
+      {pointing.agentCaption ?? ''}
+    </Text>
   )
   const close = (
     <Pressable
@@ -113,6 +133,35 @@ export default function AppPointingBar({
       </Text>
     </Pressable>
   )
+  const hide = (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={REMOTE_BROWSER_AGENT_TEXT.hideLabel}
+      onPress={pointing.onClose}
+      style={{
+        height: compact ? 40 : 32,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        paddingLeft: 10,
+        paddingRight: 12,
+        borderRadius: 10,
+        borderWidth: 1,
+        borderColor: theme.border.default,
+        backgroundColor: theme.surface.raised,
+      }}
+    >
+      <IconEyeOff size={16} color={theme.text.secondary} />
+      <Text style={{ fontSize: 14, fontWeight: '600', color: theme.text.primary }}>
+        {REMOTE_BROWSER_AGENT_TEXT.hide}
+      </Text>
+    </Pressable>
+  )
+  const keepsWorking = (
+    <Text numberOfLines={1} style={{ fontSize: 12, color: theme.text.secondary }}>
+      {REMOTE_BROWSER_AGENT_TEXT.keepsWorking}
+    </Text>
+  )
   const band = {
     borderTopWidth: 2,
     borderTopColor: theme.accent.primary,
@@ -126,15 +175,15 @@ export default function AppPointingBar({
       <View style={{ ...band, paddingBottom: nativeSpace[5] }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: nativeSpace[3] }}>
           {live}
-          <Text
-            numberOfLines={1}
-            style={{ flex: 1, fontSize: 14, fontWeight: '600', color: theme.accent.softFg }}
-          >
-            {title}
-          </Text>
-          {close}
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text numberOfLines={1} style={{ fontSize: 14, fontWeight: '600', color: titleColor }}>
+              {title}
+            </Text>
+            {agentDrives ? caption : null}
+            {agentDrives ? keepsWorking : null}
+          </View>
+          {agentDrives ? hide : close}
         </View>
-        {share ?? null}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           {modes.map((mode) => {
             const on = pointing.mode === mode.value
@@ -195,7 +244,7 @@ export default function AppPointingBar({
     <View accessibilityLabel={title} style={{ ...band, paddingBottom: nativeSpace[3] }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: nativeSpace[3] }}>
         {live}
-        <Text style={{ fontSize: 13, fontWeight: '600', color: theme.accent.softFg }}>{title}</Text>
+        <Text style={{ fontSize: 13, fontWeight: '600', color: titleColor }}>{title}</Text>
         <Text numberOfLines={1} style={{ flex: 1, fontSize: 12, color: theme.text.secondary }}>
           {pointing.source.url ?? ''}
         </Text>
@@ -217,8 +266,9 @@ export default function AppPointingBar({
         >
           <IconSettings size={16} color={theme.text.secondary} />
         </Pressable>
-        {close}
+        {agentDrives ? hide : close}
       </View>
+      {agentDrives ? <View style={{ paddingLeft: 16 }}>{caption}</View> : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: nativeSpace[3] }}>
         <SegmentedControl
           size="sm"
@@ -227,11 +277,14 @@ export default function AppPointingBar({
           options={modes.map((mode) => ({ value: mode.value, label: mode.label }))}
           onChange={(value) => pointing.onModeChange(value as AppPointingMode)}
         />
-        <Text numberOfLines={1} style={{ flex: 1, fontSize: 12, color: theme.text.secondary }}>
-          {hint}
-        </Text>
+        {agentDrives ? (
+          <View style={{ flex: 1, minWidth: 0 }}>{keepsWorking}</View>
+        ) : (
+          <Text numberOfLines={1} style={{ flex: 1, fontSize: 12, color: theme.text.secondary }}>
+            {hint}
+          </Text>
+        )}
       </View>
-      {share ?? null}
       {optionsOpen
         ? APP_POINTING_OPTIONS.map((option) => (
             <View

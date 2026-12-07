@@ -1,3 +1,4 @@
+import type { AppNoteActivity } from 'thefactory-tools/types'
 import type { AppNote } from './appNotesTypes'
 import type {
   ChatAppNoteTarget,
@@ -16,6 +17,26 @@ export type {
   RemoteBrowserSession,
   UiScreencastFrame as RemoteBrowserFrame,
   UiScreencastFrameMetadata as RemoteBrowserFrameMetadata,
+}
+
+/** One step of the agent's work on its page: `remoteBrowser:agent-activity`'s `activity`. */
+export type RemoteBrowserAgentActivity = AppNoteActivity
+
+/** `remoteBrowser:agent-activity`: what the agent of a chat does on one of its pages. */
+export type RemoteBrowserAgentActivityEvent = {
+  projectId: string
+  chatKey: string
+  activity: RemoteBrowserAgentActivity
+}
+
+/**
+ * What the agent does on the shown page, as the view draws it: the box it acts on and where its
+ * pointer goes, both in view points; neither when it acts on the whole page.
+ */
+export type RemoteBrowserAgentMark = {
+  action: RemoteBrowserAgentActivity['action']
+  box: RemoteBrowserBox | null
+  pointer: RemoteBrowserPoint | null
 }
 
 /** One thing done to a page: a click, a move, the wheel, a key or typed text, at viewport points. */
@@ -77,6 +98,11 @@ export type RemoteBrowserState = {
   history: string[]
   historyAt: number
   error: string | null
+  /**
+   * What the chat's agent is doing on one of its pages: its latest step, kept a moment after it is
+   * done.
+   */
+  agentActivity: RemoteBrowserAgentActivity | null
 }
 
 /** The routes the browser beside a chat is driven through. */

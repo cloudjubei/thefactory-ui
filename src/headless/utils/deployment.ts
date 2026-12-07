@@ -2,6 +2,7 @@ import type {
   DeploymentOutputEvent,
   DeploymentRecipe,
   DeploymentRun,
+  DeploymentSignInNeed,
   DeploymentStep,
   DeploymentStepAttempt,
   DeploymentStepKind,
@@ -15,6 +16,7 @@ import {
 import {
   deploymentRecipeProblems,
   deploymentStepTitle,
+  isDeploymentCarryOnStep,
   isDeploymentRunActive,
 } from 'thefactory-tools/utils'
 import {
@@ -38,6 +40,7 @@ import {
   DEPLOYMENT_KIND_FIELDS,
   DEPLOYMENT_KIND_TAKES_CONFIRM,
   DEPLOYMENT_KIND_TAKES_FIX,
+  DEPLOYMENT_KIND_TAKES_NEEDS_RUNNING,
   DEPLOYMENT_NEW_STEP_KIND,
   DEPLOYMENT_NO_RECIPE_BLOCK,
   DEPLOYMENT_ONE_AT_A_TIME,
@@ -56,6 +59,20 @@ import {
   DEPLOYMENT_TAG_DEPLOY,
   DEPLOYMENT_TAG_OPTIONAL,
   DEPLOYMENT_TAG_SLACK,
+  DEPLOYMENT_FIXING,
+  DEPLOYMENT_FIXING_STATE,
+  DEPLOYMENT_SIGN_IN_ENDED,
+  DEPLOYMENT_SIGN_IN_ENDING,
+  DEPLOYMENT_SIGN_IN_ENDS_AT,
+  DEPLOYMENT_SIGN_IN_GOES_ON,
+  DEPLOYMENT_SIGN_IN_MISSING,
+  DEPLOYMENT_SIGN_IN_NOTIFICATION_TAG,
+  DEPLOYMENT_SIGN_IN_NOTIFICATION_TITLE,
+  DEPLOYMENT_SIGN_IN_TO_START,
+  DEPLOYMENT_START_AGAIN,
+  DEPLOYMENT_STARTING_PROJECT,
+  DEPLOYMENT_TAG_NEEDS_RUNNING,
+  DEPLOYMENT_WAITING_SIGN_IN,
 } from './deploymentConstants'
 import type {
   DeploymentAction,
@@ -66,6 +83,10 @@ import type {
   DeploymentLogState,
   DeploymentPastRowView,
   DeploymentRecipeView,
+  DeploymentRestartView,
+  DeploymentRunSignInView,
+  DeploymentSignInNotification,
+  DeploymentStartSignInView,
   DeploymentRunRecord,
   DeploymentRunView,
   DeploymentStageView,
@@ -78,6 +99,8 @@ import type {
 } from './deploymentTypes'
 import type { LaunchAgentPick } from './launchAgentPickTypes'
 import { launchAgentPickMetadata } from './launchAgentPick'
+import { clockOf, providerSignInSpec } from './providerSignIn'
+import type { ProviderSignInConnection } from './providerSignInTypes'
 import { formatDurationMs, timeAgo } from './time'
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -105,9 +128,27 @@ export function shortSha(sha: string): string {
   return sha.slice(0, DEPLOYMENT_SHORT_SHA_LENGTH)
 }
 
-/** Whether a run waits on the person: a confirmation, or a failed step to decide on. Pure. */
-export function isDeploymentNeedsYou(run: Pick<DeploymentRun, 'status'>): boolean {
-  return run.status === 'awaiting-confirmation' || run.status === 'failed'
+/**
+ * Whether a run waits on the person: a confirmation, a failed step to decide
+ * on, or a sign-in it asks for. Pure.
+ */
+export function isDeploymentNeedsYou(run: Pick<DeploymentRun, 'status' | 'signIn'>): boolean {
+  return run.status === 'awaiting-confirmation' || run.status === 'failed' || !!run.signIn
+}
+
+/** What the person reads a sign-in provider as. Pure. */
+export function deploymentProviderName(provider: string): string {
+  return providerSignInSpec(provider)?.name ?? provider
+}
+
+function heldForSignIn(
+  run: DeploymentRun,
+  step: DeploymentStep,
+): { provider: string; region?: string } | undefined {
+  const state = run.steps[step.id]
+  const provider = state?.attempts.at(-1)?.needsSignIn
+  if (state?.status !== 'waiting' || !provider) return undefined
+  return { provider, ...(step.region ? { region: step.region } : {}) }
 }
 
 function stepCarriedOn(run: DeploymentRun, stepId: string): boolean {
@@ -121,11 +162,13 @@ export function deploymentStepState(run: DeploymentRun, step: DeploymentStep): D
     case 'running':
       return 'running'
     case 'waiting':
+      if (heldForSignIn(run, step)) return 'needs'
       return step.kind === 'wait-ci' || step.kind === 'wait-deploy' ? 'checks' : 'needs'
     case 'passed':
       return 'done'
     case 'failed':
-      return state.attempts.at(-1)?.error === DEPLOYMENT_STOPPED_SUMMARY ? 'stopped' : 'failed'
+      if (state.attempts.at(-1)?.error === DEPLOYMENT_STOPPED_SUMMARY) return 'stopped'
+      return state.attempts.at(-1)?.environment ? 'needs' : 'failed'
     case 'skipped':
       return stepCarriedOn(run, step.id) ? 'carried' : 'skipped'
     default:
@@ -162,6 +205,7 @@ function stepTags(step: DeploymentStep): string[] {
   if (step.kind === 'wait-ci') tags.push(DEPLOYMENT_TAG_CHECKS)
   if (step.kind === 'wait-deploy') tags.push(DEPLOYMENT_TAG_DEPLOY)
   if (step.slackChannel) tags.push(DEPLOYMENT_TAG_SLACK)
+  if (step.needsRunning?.length) tags.push(DEPLOYMENT_TAG_NEEDS_RUNNING)
   if (step.confirm) tags.push(DEPLOYMENT_TAG_CONFIRM)
   return tags
 }
@@ -230,7 +274,12 @@ function attemptDuration(run: DeploymentRun, stepId: string, now: number): strin
  */
 export function deploymentStepRows(
   steps: readonly DeploymentStep[],
-  input: { run?: DeploymentRun; skips?: readonly string[]; now: number },
+  input: {
+    run?: DeploymentRun
+    skips?: readonly string[]
+    now: number
+    titles?: Readonly<Record<string, string>>
+  },
 ): DeploymentStepRowView[] {
   const stages = deploymentStages(steps)
   const { run, now } = input
@@ -248,6 +297,21 @@ export function deploymentStepRows(
         : undefined
     const detail = stepDetail(step)
     const stage = stages[index]
+    const last = attempts.at(-1)
+    const live = run !== undefined && run.steps[step.id]?.status === 'running'
+    const fixing = live && last?.fixing ? last.fixing : undefined
+    const starting = live && last?.starting ? last.starting : undefined
+    const held = run ? heldForSignIn(run, step) : undefined
+    const startingTitle = starting ? (input.titles?.[starting.projectId] ?? starting.projectId) : ''
+    const stateLabel = held
+      ? DEPLOYMENT_WAITING_SIGN_IN(deploymentProviderName(held.provider))
+      : starting
+        ? DEPLOYMENT_STARTING_PROJECT(startingTitle)
+        : fixing
+          ? DEPLOYMENT_FIXING_STATE
+          : state === 'checks' && step.kind === 'wait-deploy'
+            ? DEPLOYMENT_DEPLOYING
+            : DEPLOYMENT_STEP_STATE_LABEL[state]
     return {
       id: step.id,
       number: index + 1,
@@ -255,17 +319,33 @@ export function deploymentStepRows(
       ...(detail ? { detail } : {}),
       tags: stepTags(step),
       state,
-      stateLabel:
-        state === 'checks' && step.kind === 'wait-deploy'
-          ? DEPLOYMENT_DEPLOYING
-          : DEPLOYMENT_STEP_STATE_LABEL[state],
+      stateLabel,
       ...(duration ? { duration } : {}),
       ...(stage ? { stage } : {}),
       optional: step.optional === true,
       current: run !== undefined && isDeploymentRunActiveOrFailed(run) && run.cursor === index,
       hasOutput: attempts.some((a) => a.logBytes > 0),
       attempt: attempts.length,
-      lines: deploymentStepLines(attempts.at(-1)),
+      lines: deploymentStepLines(last),
+      ...(fixing
+        ? {
+            fixing: {
+              round: fixing.round,
+              ...(fixing.agentRunId ? { agentRunId: fixing.agentRunId } : {}),
+              label: DEPLOYMENT_FIXING(fixing.round),
+            },
+          }
+        : {}),
+      ...(starting
+        ? {
+            starting: {
+              projectId: starting.projectId,
+              url: starting.url,
+              label: DEPLOYMENT_STARTING_PROJECT(startingTitle),
+            },
+          }
+        : {}),
+      ...(held ? { heldForSignIn: held } : {}),
     }
   })
 }
@@ -313,7 +393,8 @@ export function deploymentFailureView(run: DeploymentRun): DeploymentFailureView
   const signIn = last?.needsSignIn
     ? { provider: last.needsSignIn, ...(step.region ? { region: step.region } : {}) }
     : undefined
-  const canCarryOn = step.optional === true
+  const canCarryOn = isDeploymentCarryOnStep(step)
+  const environment = !!last?.environment
   const next = nextStepTitle(run)
   const ask =
     canCarryOn && run.pendingSkip?.stepId === step.id
@@ -328,6 +409,7 @@ export function deploymentFailureView(run: DeploymentRun): DeploymentFailureView
   return {
     stepId: step.id,
     reason,
+    environment,
     ...(signIn ? { signIn } : {}),
     canCarryOn,
     ...(ask ? { ask } : {}),
@@ -344,10 +426,201 @@ function countedDone(state: DeploymentStepState): boolean {
   return state === 'done' || state === 'skipped' || state === 'carried'
 }
 
+/** A sign-in a run asks for ahead of its deploy check, as its panel shows it. Pure. */
+export function deploymentRunSignInView(
+  run: Pick<DeploymentRun, 'signIn' | 'recipe'>,
+  now: number,
+): DeploymentRunSignInView | undefined {
+  const ask = run.signIn
+  if (!ask || ask.kind !== 'ending-soon') return undefined
+  const name = deploymentProviderName(ask.provider)
+  const title =
+    ask.endsAt === undefined
+      ? DEPLOYMENT_SIGN_IN_MISSING(name)
+      : ask.endsAt <= now
+        ? DEPLOYMENT_SIGN_IN_ENDED(name)
+        : DEPLOYMENT_SIGN_IN_ENDING(name)
+  const region = deploymentSignInRegion([run.recipe])
+  return {
+    provider: ask.provider,
+    kind: ask.kind,
+    title,
+    line:
+      ask.endsAt !== undefined && ask.endsAt > now
+        ? `${DEPLOYMENT_SIGN_IN_ENDS_AT(clockOf(new Date(ask.endsAt).toISOString()))} ${ask.reason}`
+        : ask.reason,
+    ...(region ? { region } : {}),
+  }
+}
+
+/** The region the first deploy check of these recipes works in, if one names it. Pure. */
+export function deploymentSignInRegion(
+  recipes: ReadonlyArray<Pick<DeploymentRecipe, 'steps'> | null | undefined>,
+): string | undefined {
+  for (const recipe of recipes) {
+    const step = recipe?.steps.find((s) => s.kind === 'wait-deploy' && s.region)
+    if (step?.region) return step.region
+  }
+  return undefined
+}
+
+/** A start waiting for a sign-in, as the start form shows it. Pure. */
+export function deploymentStartSignInView(
+  need: DeploymentSignInNeed,
+  region: string | undefined,
+): DeploymentStartSignInView {
+  return {
+    provider: need.provider,
+    title: DEPLOYMENT_SIGN_IN_TO_START(deploymentProviderName(need.provider)),
+    line: need.reason,
+    note: DEPLOYMENT_SIGN_IN_GOES_ON,
+    ...(region ? { region } : {}),
+  }
+}
+
+/**
+ * Whether the person's sign-in now lets a start that asked for one go: a
+ * connection to the provider whose sign-in lasts until the start needs it. Pure.
+ */
+export function deploymentSignInMet(
+  connections: readonly Pick<ProviderSignInConnection, 'provider' | 'signInEndsAt'>[],
+  need: Pick<DeploymentSignInNeed, 'provider' | 'neededUntil'>,
+): boolean {
+  return connections.some((connection) => {
+    if (connection.provider !== need.provider) return false
+    const ends = Date.parse(connection.signInEndsAt ?? '')
+    return Number.isFinite(ends) && ends >= need.neededUntil
+  })
+}
+
+/** What names a run's sign-in ask, so the same ask is told once. Pure. */
+export function deploymentSignInAskKey(run: Pick<DeploymentRun, 'signIn'>): string | undefined {
+  const ask = run.signIn
+  return ask ? `${ask.provider}:${ask.kind}:${ask.endsAt ?? ''}` : undefined
+}
+
+/**
+ * A run heard from the backend, against the asks already told: the OS
+ * notification to post when it brings a sign-in ask not told for it yet, and
+ * the marks to look against next. A run whose ask is gone is unmarked, so a
+ * later ask is told again. Pure.
+ */
+export function deploymentSignInNews(
+  run: Pick<DeploymentRun, 'id' | 'title' | 'signIn'>,
+  marks: ReadonlyMap<string, string>,
+): { notification?: DeploymentSignInNotification; marks: ReadonlyMap<string, string> } {
+  const key = deploymentSignInAskKey(run)
+  const told = marks.get(run.id)
+  if (key === told) return { marks }
+  const next = new Map(marks)
+  if (key === undefined) {
+    next.delete(run.id)
+    return { marks: next }
+  }
+  next.set(run.id, key)
+  const name = deploymentProviderName(run.signIn!.provider)
+  return {
+    marks: next,
+    notification: {
+      title: DEPLOYMENT_SIGN_IN_NOTIFICATION_TITLE(name),
+      tag: `${DEPLOYMENT_SIGN_IN_NOTIFICATION_TAG}:${run.id}`,
+      body: run.title,
+    },
+  }
+}
+
+/** The sign-in a start's refusal names, when it is one. Pure. */
+export function deploymentRefusalSignIn(value: unknown): DeploymentSignInNeed | undefined {
+  if (!value || typeof value !== 'object') return undefined
+  const need = value as Partial<DeploymentSignInNeed>
+  return typeof need.provider === 'string' &&
+    typeof need.reason === 'string' &&
+    typeof need.neededUntil === 'number'
+    ? (value as DeploymentSignInNeed)
+    : undefined
+}
+
+/** Whether a run can be started again: it stopped or failed. Pure. */
+export function canRestartDeploymentRun(run: Pick<DeploymentRun, 'status' | 'id'>): boolean {
+  return (run.status === 'stopped' || run.status === 'failed') && !isStartingDeploymentRun(run)
+}
+
+/**
+ * The optional steps a start again turns off: the ones picked, else the ones
+ * the run it starts again skipped — only those the recipe still has as optional. Pure.
+ */
+export function deploymentRestartSkips(
+  run: Pick<DeploymentRun, 'skippedStepIds'>,
+  recipe: DeploymentRecipe | null | undefined,
+  picked: readonly string[] | undefined,
+): string[] {
+  return deploymentValidSkips(recipe, picked ?? run.skippedStepIds)
+}
+
+/** Start again of a stopped or failed run, with its optional steps as picked; none for any other run. Pure. */
+export function deploymentRestartView(
+  run: DeploymentRun,
+  recipe: DeploymentRecipe | null | undefined,
+  picked: readonly string[] | undefined,
+  input: { busy: boolean; now: number },
+): DeploymentRestartView | undefined {
+  if (!canRestartDeploymentRun(run)) return undefined
+  const skips = deploymentRestartSkips(run, recipe, picked)
+  const steps = recipe ? deploymentStepRows(recipe.steps, { skips, now: input.now }) : []
+  const runCount = steps.filter((s) => s.state !== 'skipped').length
+  return {
+    projectId: run.projectId,
+    runId: run.id,
+    ...(run.groupRunId ? { groupRunId: run.groupRunId } : {}),
+    optionalSteps: steps.filter((s) => s.optional),
+    runCount,
+    label: DEPLOYMENT_START_AGAIN,
+    canStart: !input.busy && runCount > 0,
+  }
+}
+
+/**
+ * The text a fixer's transcript shows on its step: its last few messages'
+ * words, oldest first. Pure.
+ */
+export function deploymentFixerText(
+  messages: ReadonlyArray<{ role?: string; content?: unknown }> | undefined,
+  limit: number,
+): string {
+  const words = (content: unknown): string => {
+    if (typeof content === 'string') return content.trim()
+    if (!Array.isArray(content)) return ''
+    return content
+      .map((part) =>
+        part && typeof part === 'object' && typeof (part as { text?: unknown }).text === 'string'
+          ? (part as { text: string }).text
+          : '',
+      )
+      .join('\n')
+      .trim()
+  }
+  return (messages ?? [])
+    .filter((m) => m.role === 'assistant')
+    .map((m) => words(m.content))
+    .filter(Boolean)
+    .slice(-limit)
+    .join('\n\n')
+}
+
 /** Everything a run's panel shows. Pure. */
-export function deploymentRunView(run: DeploymentRunRecord, now: number): DeploymentRunView {
-  const status = DEPLOYMENT_RUN_STATUS_VIEW[run.status]
-  const steps = deploymentStepRows(run.recipe.steps, { run, now })
+export function deploymentRunView(
+  run: DeploymentRunRecord,
+  now: number,
+  titles?: Readonly<Record<string, string>>,
+): DeploymentRunView {
+  const failedOutside =
+    run.status === 'failed' &&
+    !!run.steps[run.recipe.steps[run.cursor]?.id ?? '']?.attempts.at(-1)?.environment
+  const status = failedOutside
+    ? DEPLOYMENT_RUN_STATUS_VIEW['awaiting-confirmation']
+    : DEPLOYMENT_RUN_STATUS_VIEW[run.status]
+  const steps = deploymentStepRows(run.recipe.steps, { run, now, ...(titles ? { titles } : {}) })
+  const signIn = deploymentRunSignInView(run, now)
   const at = run.recipe.steps[run.cursor]
   const confirm = deploymentConfirmView(run)
   const failure = deploymentFailureView(run)
@@ -374,6 +647,7 @@ export function deploymentRunView(run: DeploymentRunRecord, now: number): Deploy
       ? { stoppedAt: DEPLOYMENT_STOPPED_AT(deploymentStepTitle(at)) }
       : {}),
     ...(at && run.status !== 'succeeded' ? { currentStepId: at.id } : {}),
+    ...(signIn ? { signIn } : {}),
   }
 }
 
@@ -525,20 +799,6 @@ export function sortDeploymentRuns<R extends Pick<DeploymentRun, 'createdAt'>>(
   return [...runs].sort((a, b) => b.createdAt - a.createdAt)
 }
 
-/**
- * The run a project page shows live: its newest, while it goes on, failed, or
- * was seen going on here (it stays once it ends). Pure.
- */
-export function currentDeploymentRun<R extends DeploymentRun>(
-  runs: readonly R[],
-  watched: readonly string[],
-): R | undefined {
-  const newest = sortDeploymentRuns(runs)[0]
-  if (!newest) return undefined
-  if (isDeploymentRunActiveOrFailed(newest) || watched.includes(newest.id)) return newest
-  return undefined
-}
-
 /** How many of the given runs wait on the person, counting each project's newest only. Pure. */
 export function deploymentNeedsYouCount(runs: readonly DeploymentRun[]): number {
   const newest = new Map<string, DeploymentRun>()
@@ -625,7 +885,8 @@ export function applyDeploymentAction<R extends DeploymentRun>(
         steps: withStep(run, action.stepId, 'running'),
       } as R
     case 'ask-carry-on': {
-      if (run.status !== 'failed' || step?.id !== action.stepId || !step.optional) return run
+      if (run.status !== 'failed' || step?.id !== action.stepId || !isDeploymentCarryOnStep(step))
+        return run
       const next = nextStepTitle(run)
       return {
         ...run,
@@ -667,6 +928,7 @@ export function startingDeploymentRun(input: {
   skipStepIds: readonly string[]
   now: number
   seq: number
+  groupRunId?: string
 }): DeploymentRunRecord {
   const skipped = new Set(input.skipStepIds)
   const cursor = Math.max(
@@ -676,6 +938,7 @@ export function startingDeploymentRun(input: {
   return {
     id: `${DEPLOYMENT_STARTING_ID_PREFIX}${input.projectId}-${input.seq}`,
     projectId: input.projectId,
+    ...(input.groupRunId ? { groupRunId: input.groupRunId } : {}),
     title: input.title,
     recipe: input.recipe,
     skippedStepIds: [...skipped],
@@ -771,6 +1034,8 @@ export function changeDeploymentStepKind(
   if (step.fixWithAgent && DEPLOYMENT_KIND_TAKES_FIX.includes(kind)) kept.fixWithAgent = true
   if (step.confirm && DEPLOYMENT_KIND_TAKES_CONFIRM.includes(kind)) kept.confirm = true
   if (kind === 'wait-deploy') kept.service = DEPLOYMENT_DEFAULT_DEPLOY_SERVICE
+  if (step.needsRunning && DEPLOYMENT_KIND_TAKES_NEEDS_RUNNING.includes(kind))
+    kept.needsRunning = step.needsRunning
   for (const key of DEPLOYMENT_KIND_FIELDS[kind]) {
     const value = step[key]
     if (value !== undefined) (kept as unknown as Record<string, unknown>)[key] = value
@@ -791,6 +1056,33 @@ export function setDeploymentStepField(
     return { ...rest, timeoutMinutes: Number.isFinite(minutes) ? minutes : 0 } as DeploymentStep
   }
   return { ...rest, [key]: value } as DeploymentStep
+}
+
+/** A command step with one more project it needs running, to be picked. Pure. */
+export function addDeploymentNeed(step: DeploymentStep): DeploymentStep {
+  return { ...step, needsRunning: [...(step.needsRunning ?? []), { projectId: '', url: '' }] }
+}
+
+/** One project a step needs running changed as typed or picked. Pure. */
+export function setDeploymentNeed(
+  step: DeploymentStep,
+  index: number,
+  field: 'projectId' | 'url',
+  value: string,
+): DeploymentStep {
+  const needs = step.needsRunning ?? []
+  if (index < 0 || index >= needs.length) return step
+  return {
+    ...step,
+    needsRunning: needs.map((need, i) => (i === index ? { ...need, [field]: value } : need)),
+  }
+}
+
+/** A project a step needs running taken out; the field goes once none is left. Pure. */
+export function removeDeploymentNeed(step: DeploymentStep, index: number): DeploymentStep {
+  const needs = (step.needsRunning ?? []).filter((_, i) => i !== index)
+  const { needsRunning: _old, ...rest } = step
+  return needs.length > 0 ? { ...rest, needsRunning: needs } : rest
 }
 
 export type DeploymentStepFlag = 'optional' | 'fixWithAgent' | 'confirm'
@@ -834,6 +1126,8 @@ export function deploymentStepEditorViews(
     confirm: step.confirm === true,
     takesFixWithAgent: DEPLOYMENT_KIND_TAKES_FIX.includes(step.kind),
     takesConfirm: DEPLOYMENT_KIND_TAKES_CONFIRM.includes(step.kind),
+    takesNeedsRunning: DEPLOYMENT_KIND_TAKES_NEEDS_RUNNING.includes(step.kind),
+    needsRunning: (step.needsRunning ?? []).map((need) => ({ ...need })),
     problems: [...(problems[step.id] ?? [])],
   }))
 }
@@ -841,10 +1135,16 @@ export function deploymentStepEditorViews(
 /** What opens under a step of a run when pressed. Pure. */
 export function deploymentStepBody(
   run: Pick<DeploymentRunView, 'confirm' | 'failure' | 'stoppedAt'>,
-  row: Pick<DeploymentStepRowView, 'id' | 'state' | 'attempt'>,
+  row: Pick<
+    DeploymentStepRowView,
+    'id' | 'state' | 'attempt' | 'heldForSignIn' | 'fixing' | 'starting'
+  >,
 ): DeploymentStepBodyKind {
   if (run.confirm?.stepId === row.id) return 'confirm'
   if (run.failure?.stepId === row.id) return run.failure.ask ? 'carry-on-ask' : 'failure'
+  if (row.heldForSignIn) return 'sign-in'
+  if (row.starting) return 'starting'
+  if (row.fixing) return 'fixing'
   if (row.state === 'stopped' && run.stoppedAt) return 'stopped'
   if (row.state === 'queued') return 'queued'
   if (row.state === 'skipped') return 'skipped'

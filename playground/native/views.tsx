@@ -64,6 +64,8 @@ import {
 import { DEPLOYMENT_VIEWS } from './deploymentViews'
 import { FAKE_DATA_VIEWS } from './fakeDataViews'
 import { LIVE_CHECK_VIEWS } from './liveCheckViews'
+import { DECISION_NOTE_VIEWS } from './decisionNotesViews'
+import { LIVE_BACKEND_VIEWS } from './liveBackendViews'
 import { PR_FIRST_DELIVERY_VIEWS } from './prFirstDeliveryViews'
 import { GROUP_LEG_PUBLISH_VIEWS } from './groupLegPublishViews'
 import { GROUP_LEG_SETTINGS_VIEWS } from './groupLegSettingsViews'
@@ -130,6 +132,7 @@ import { REMOTE_BROWSER_VIEWS } from './remoteBrowserViews'
 import { ALREADY_HANDLED_VIEWS } from './alreadyHandledViews'
 import { GROUP_RUN_ADD_LEG_VIEWS } from './groupRunAddLegViews'
 import { GROUP_STORY_VIEWS } from './groupStoryViews'
+import { OWNER_TOOLS_VIEWS } from './ownerToolsViews'
 import { PLAN_APPROVED_VIEWS } from './planApprovedViews'
 import { CHAT_MESSAGING_VIEWS } from './chatMessagingViews'
 import { VIDEO_TIMELINE_VIEWS } from './videoTimelineViews'
@@ -768,6 +771,8 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...PLAN_WINDOW_VIEWS,
   ...FAKE_DATA_VIEWS,
   ...LIVE_CHECK_VIEWS,
+  ...DECISION_NOTE_VIEWS,
+  ...LIVE_BACKEND_VIEWS,
   ...PR_FIRST_DELIVERY_VIEWS,
   ...GROUP_LEG_PUBLISH_VIEWS,
   ...GROUP_LEG_SETTINGS_VIEWS,
@@ -809,6 +814,7 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...ALREADY_HANDLED_VIEWS,
   ...GROUP_RUN_ADD_LEG_VIEWS,
   ...GROUP_STORY_VIEWS,
+  ...OWNER_TOOLS_VIEWS,
   ...PLAN_APPROVED_VIEWS,
   ...RUN_THROUGH_VIEWS,
   ...TRY_IT_VIEWS,

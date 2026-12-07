@@ -1,7 +1,6 @@
 import type { SupervisorAction } from './supervisorPanelTypes'
 
 export const SUPERVISOR_PANEL_COPY = {
-  title: 'Supervisor',
   /** Where a group's own run stopped, in place of a project's id. */
   group: 'Group',
   switchLabel: 'Supervisor',
@@ -13,14 +12,9 @@ export const SUPERVISOR_PANEL_COPY = {
   clearFallback: 'Clear',
   clearFallbackLabel: 'Clear fallback model',
   fallbackFailed: 'The fallback model did not change.',
-  actions: 'What it did',
-  noActions: 'Nothing yet.',
-  asks: 'What it asks you',
-  noAsks: 'Nothing waits for you.',
   recommended: 'Recommended',
   toolAsks: (count: number): string =>
     count === 1 ? '1 tool call waits for approval' : `${count} tool calls wait for approval`,
-  openChat: 'Open its chat',
   switchFailed: 'The supervisor did not switch.',
   loadFailed: 'The supervisor could not be read.',
 } as const

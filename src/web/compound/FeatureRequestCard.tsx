@@ -3,6 +3,7 @@ import { cn } from '../utils/cn'
 import { Button } from '../primitives/Button'
 import { FEATURE_REQUEST_OPEN_FULL_LABEL } from '../../headless/utils/featureRequestViewConstants'
 import { canSettleFeatureRequest } from '../../headless/utils/featureRequestView'
+import { useProjectRef } from '../../headless/hooks/useOwnerTools'
 import type {
   FeatureRequestLinkView,
   FeatureRequestSettledView,
@@ -16,6 +17,7 @@ import { FeatureRequestSettleActions, FeatureRequestSettledNote } from './Featur
 import { FeatureRequestStartAgain } from './FeatureRequestStartAgain'
 import { FeatureRequestStartWork } from './FeatureRequestStartWork'
 import WorkLaunchChooser from './WorkLaunchChooser'
+import ProjectName from './chips/ProjectName'
 import { workLaunchOptions } from '../../headless/utils/workLaunchView'
 import type { WorkLaunchMode } from 'thefactory-tools/types'
 
@@ -160,6 +162,10 @@ export function FeatureRequestCard({
     takenOver,
     workNotStarted,
   } = request
+  const targetRef = useProjectRef(targetProjectId)
+  const fromRef = useProjectRef(fromProjectId ?? '')
+  const targetName = targetRef.tools ? targetRef.label : targetProjectId
+  const fromName = fromProjectId ? (fromRef.tools ? fromRef.label : fromProjectId) : undefined
   const canDecide = status === 'pending' && (onAccept || onReject)
   const [choosing, setChoosing] = useState(false)
 
@@ -173,10 +179,16 @@ export function FeatureRequestCard({
       <div className="flex items-center gap-2 flex-wrap">
         <span className="text-(--text-secondary)">Feature request</span>
         {fromProjectId ? (
-          <span className="font-mono text-[11px] text-(--text-secondary)">{fromProjectId}</span>
+          <ProjectName
+            projectId={fromProjectId}
+            className="font-mono text-[11px] text-(--text-secondary)"
+          />
         ) : null}
         <span className="text-(--text-muted)">→</span>
-        <span className="font-mono text-[11px] text-(--text-primary)">{targetProjectId}</span>
+        <ProjectName
+          projectId={targetProjectId}
+          className="font-mono text-[11px] text-(--text-primary)"
+        />
         <span
           className={cn(
             'ml-auto rounded-full px-2 py-0.5 text-[10px] font-medium',
@@ -213,8 +225,7 @@ export function FeatureRequestCard({
         </div>
       ) : cycleDetected ? (
         <div className="mt-1.5 rounded bg-amber-500/10 px-2 py-1 text-[11px] text-amber-600 dark:text-amber-400">
-          ⚠ {targetProjectId} is already waiting on {fromProjectId ?? 'this project'} — this may
-          deadlock.
+          ⚠ {targetName} is already waiting on {fromName ?? 'this project'} — this may deadlock.
         </div>
       ) : null}
 
@@ -264,7 +275,7 @@ export function FeatureRequestCard({
           ) : null}
           {onOpenReceiver ? (
             <Button size="sm" variant="link" onClick={onOpenReceiver}>
-              View {targetProjectId}'s work
+              View {targetName}'s work
             </Button>
           ) : null}
           {onOpenFull ? (
@@ -299,7 +310,7 @@ export function FeatureRequestCard({
       {canSettleFeatureRequest({ status }) ? (
         <div className="mt-2">
           <FeatureRequestSettleActions
-            fromLabel={fromProjectId ?? targetProjectId}
+            fromLabel={fromName ?? targetName}
             onMarkDelivered={onMarkDelivered}
             onHandOver={onHandOver}
             busy={busy}

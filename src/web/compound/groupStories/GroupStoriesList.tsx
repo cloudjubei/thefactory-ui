@@ -1,6 +1,7 @@
-import { Fragment, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { Fragment, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 
 import {
+  useToolsProjectIds,
   filterGroupStories,
   GROUP_STORY_ACTION_LABELS,
   GROUP_STORY_ALL_PROJECTS,
@@ -24,7 +25,7 @@ import {
 } from '../../../headless'
 import { Button } from '../../primitives/Button'
 import SegmentedControl from '../../primitives/SegmentedControl'
-import { IconBoard, IconList, IconPlus } from '../../icons'
+import { IconBoard, IconList, IconPlus, IconWrench } from '../../icons'
 import TicketChip from '../chips/TicketChip'
 import { OptionPicker } from '../OptionPicker'
 import StatusControl, { StatusPicker } from '../StatusControl'
@@ -47,6 +48,10 @@ export type GroupStoriesListProps = {
   loading?: boolean
   /** Each sprint ticket's status by key, for a row's ticket chip. */
   ticketStatuses?: Readonly<Record<string, string>>
+  /** Beside New group story: the supervisor's button. */
+  headerAction?: ReactNode
+  /** After a row's or card's title: its queue chip. */
+  renderRowChip?: (story: GroupStoryView) => ReactNode
 }
 
 type RowActions = {
@@ -54,6 +59,7 @@ type RowActions = {
   onRun: () => void
   onOpenRun: (groupRunId: string) => void
   ticketStatuses: Readonly<Record<string, string>>
+  chip: ReactNode
 }
 
 const NO_TICKET_STATUSES: Readonly<Record<string, string>> = {}
@@ -75,6 +81,8 @@ export default function GroupStoriesList({
   onNew,
   loading = false,
   ticketStatuses = NO_TICKET_STATUSES,
+  headerAction,
+  renderRowChip,
 }: GroupStoriesListProps) {
   const shown = useMemo(() => filterGroupStories(stories, filter), [stories, filter])
   const position = useMemo(() => new Map(stories.map((s, i) => [s.id, i + 1])), [stories])
@@ -83,6 +91,7 @@ export default function GroupStoriesList({
     onRun: () => onRun(story.id),
     onOpenRun,
     ticketStatuses,
+    chip: renderRowChip?.(story),
   })
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -103,6 +112,7 @@ export default function GroupStoriesList({
           />
         </div>
         <div className="right flex items-center gap-2">
+          {headerAction}
           {onNew ? (
             <Button size="sm" variant="primary" onClick={onNew}>
               <IconPlus className="size-3.5" />
@@ -311,6 +321,8 @@ function GroupStoryParts({
   ticketStatuses: Readonly<Record<string, string>>
 }) {
   const { columns, looping } = groupStoryStepColumns(story)
+  const toolsIds = useToolsProjectIds()
+  const isTools = (projectId: string) => toolsIds.has(projectId)
   const ticket = groupStoryTicketChip(story, ticketStatuses)
   return (
     <div className="flex flex-wrap items-center gap-1.5">
@@ -325,9 +337,10 @@ function GroupStoryParts({
           {column.parts.map((part) => (
             <span
               key={part.storyId}
-              className="chip"
+              className="chip inline-flex items-center gap-1"
               title={`${part.projectTitle}: ${part.storyTitle ?? 'story gone'} — ${part.featuresDone}/${part.featuresTotal} done`}
             >
+              {isTools(part.projectId) ? <IconWrench className="size-3 shrink-0" /> : null}
               {part.projectTitle}
             </span>
           ))}
@@ -383,6 +396,7 @@ function GroupStoryRow({
   onRun,
   onOpenRun,
   ticketStatuses,
+  chip,
 }: { story: GroupStoryView; position: number | undefined } & RowActions) {
   const progress = groupStoryProgress(story)
   return (
@@ -402,9 +416,12 @@ function GroupStoryRow({
           </span>
         </div>
         <div className="flex min-w-0 flex-col gap-1.5">
-          <span className="truncate text-[13px] font-medium text-(--text-primary)">
-            {story.title}
-          </span>
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <span className="truncate text-[13px] font-medium text-(--text-primary)">
+              {story.title}
+            </span>
+            {chip}
+          </div>
           <GroupStoryParts story={story} ticketStatuses={ticketStatuses} />
         </div>
         <div className="flex items-center justify-end">
@@ -467,6 +484,7 @@ function GroupStoryCard({
   onRun,
   onOpenRun,
   ticketStatuses,
+  chip,
 }: { story: GroupStoryView; position: number | undefined } & RowActions) {
   const progress = groupStoryProgress(story)
   return (
@@ -483,6 +501,7 @@ function GroupStoryCard({
           <span className="min-w-0 flex-1 text-[12.5px] font-medium text-(--text-primary)">
             {story.title}
           </span>
+          {chip}
         </div>
         <GroupStoryParts story={story} ticketStatuses={ticketStatuses} />
         <div className="flex items-center justify-between gap-2">

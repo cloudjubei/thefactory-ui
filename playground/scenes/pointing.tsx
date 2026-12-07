@@ -1,17 +1,18 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
+  AgentPageBand,
   AppPointingBar,
   ChatInput,
   MessageRow,
   PageBesideChat,
   PendingMessagesStack,
   ProjectAppView,
-  RemoteBrowserShareCard,
   RemoteBrowserView,
   type ChatMessageLike,
 } from 'thefactory-ui/web'
 import {
   agentAppNotesOf,
+  agentPageCaption,
   useAppPointing,
   useRemoteBrowser,
   type AppNote,
@@ -22,6 +23,7 @@ import {
 } from 'thefactory-ui/headless'
 import type { Scene } from '../showcase/types'
 import {
+  AGENT_BROWSER,
   BILLING_BROWSER,
   BILLING_PROJECT,
   BROWSER_CONTEXT,
@@ -31,7 +33,9 @@ import {
   FakeRemoteBrowser,
   PERSON_BROWSER,
   PRICING_URL,
+  agentStep,
   plansArea,
+  playAgent,
   startTrialPoint,
 } from './remoteBrowserFixtures'
 import {
@@ -52,6 +56,9 @@ import {
   acmePicture,
   captureNote,
   sceneCaptureHost,
+  tallNote,
+  tallPicture,
+  TALL_PICTURE_PATH,
   websiteNote,
   useCaptureStep,
   type CaptureStep,
@@ -97,8 +104,10 @@ export type PointingSceneProps = {
   projects?: AppPointingProject[]
   /** The + menu entry pressed: the project choice it asks first. */
   choose?: 'Point at the app' | 'Open a website'
-  /** The agent shares the browser it drives: in the bar while pointing, and under its message. */
+  /** The agent uses a page of its own, not shown: a band of the composer with Watch. */
   agentShares?: boolean
+  /** The page shown is the one the agent drives: the bar’s Close is a neutral Hide. */
+  agentDrives?: boolean
   /** Capture in the bar, walked to this step. */
   capture?: CaptureStep
 }
@@ -107,6 +116,7 @@ const svgUrl = (svg: string) => `data:image/svg+xml;utf8,${encodeURIComponent(sv
 
 /** The kept pictures a scene's rows and messages show. */
 function scenePicture(path: string): Promise<string | null> {
+  if (path === TALL_PICTURE_PATH) return Promise.resolve(svgUrl(tallPicture()))
   return Promise.resolve(path === ACME_CAPTURE_PATH ? svgUrl(acmeCropPicture()) : null)
 }
 
@@ -179,15 +189,20 @@ function queueOf(items: ChatPendingQueue['items']): ChatPendingQueue {
   }
 }
 
-function useWebsite(onAddNotes: (notes: AppNote[]) => void, play: boolean, inGroup: boolean) {
+function useWebsite(
+  onAddNotes: (notes: AppNote[]) => void,
+  play: boolean,
+  inGroup: boolean,
+  agentDrives: boolean,
+) {
   const fake = useMemo(
     () =>
       new FakeRemoteBrowser({
-        sessions: [PERSON_BROWSER],
+        sessions: [agentDrives ? AGENT_BROWSER : PERSON_BROWSER],
         viewport: BROWSER_VIEWPORT.desktop,
         ...(inGroup ? { elsewhere: { [BILLING_PROJECT]: [BILLING_BROWSER] } } : {}),
       }),
-    [inGroup],
+    [inGroup, agentDrives],
   )
   const take = useRef(onAddNotes)
   take.current = onAddNotes
@@ -202,11 +217,15 @@ function useWebsite(onAddNotes: (notes: AppNote[]) => void, play: boolean, inGro
   })
   const played = useRef(false)
   useEffect(() => {
-    if (!play || played.current || state.status !== 'live' || !state.frame) return
+    if ((!play && !agentDrives) || played.current || state.status !== 'live' || !state.frame) return
     played.current = true
     const viewport = {
       width: state.frame.metadata.deviceWidth,
       height: state.frame.metadata.deviceHeight,
+    }
+    if (agentDrives) {
+      playAgent(fake, 'picking', viewport)
+      return
     }
     const run = async () => {
       await store.pick(startTrialPoint(viewport))
@@ -216,7 +235,7 @@ function useWebsite(onAddNotes: (notes: AppNote[]) => void, play: boolean, inGro
       store.addDraft('The cards feel cramped. More space between them.')
     }
     void run()
-  }, [play, state.status, state.frame, store])
+  }, [play, agentDrives, fake, state.status, state.frame, store])
   return { state, store }
 }
 
@@ -241,6 +260,7 @@ function Pointing({
   projects,
   choose,
   agentShares = false,
+  agentDrives = false,
   capture,
 }: PointingSceneProps) {
   const root = useRef<HTMLDivElement>(null)
@@ -252,8 +272,14 @@ function Pointing({
   const [frameUrl, setFrameUrl] = useState<string>()
   const website = useWebsite(
     (added) => setNotes((current) => [...current, ...added]),
-    source === 'website' && initialNotes.length === 0 && !closed && !shownElsewhere && !capture,
+    source === 'website' &&
+      initialNotes.length === 0 &&
+      !closed &&
+      !shownElsewhere &&
+      !capture &&
+      !agentDrives,
     shownElsewhere,
+    agentDrives,
   )
   const pageSource: AppNoteSource =
     source === 'app'
@@ -307,7 +333,15 @@ function Pointing({
         }
       : {}),
   })
-  const { bar, page } = pointing
+  const { page } = pointing
+  const bar =
+    agentDrives && open
+      ? {
+          ...pointing.bar,
+          agentDrives: true,
+          agentCaption: agentPageCaption(AGENT_BROWSER, website.state.agentActivity),
+        }
+      : pointing.bar
   useEffect(() => {
     bar.onModeChange(mode)
     bar.onOptionsChange({ ...bar.options, numbers, pictures })
@@ -333,9 +367,14 @@ function Pointing({
   usePress(root, options ? 'Options' : undefined)
   usePress(root, collapsed ? 'Collapse notes' : undefined)
   usePressItem(root, choose)
-  const share = agentShares ? (
-    <RemoteBrowserShareCard url={AGENT_SHARED_URL} agentDrives onOpen={() => {}} />
-  ) : null
+  const band =
+    agentDrives && open ? null : agentShares || agentDrives ? (
+      <AgentPageBand
+        page={AGENT_BROWSER}
+        activity={agentStep('picking', BROWSER_VIEWPORT.desktop)}
+        onWatch={() => {}}
+      />
+    ) : null
 
   const pageView =
     source === 'app' ? (
@@ -353,7 +392,6 @@ function Pointing({
       </div>
       <div className="min-h-0 flex-1 overflow-auto p-4">
         <Thread messages={messages} />
-        {share && !open ? <div className="mt-2 max-w-[420px]">{share}</div> : null}
       </div>
       {thinking ? (
         <PendingMessagesStack
@@ -372,7 +410,7 @@ function Pointing({
         appName={ACME_APP}
         onOpenWebsite={() => setOpen(true)}
         {...(projects ? { pointingProjects: projects } : {})}
-        {...(share ? { pointingShare: share } : {})}
+        {...(band ? { agentBand: band } : {})}
         {...(open && !phone ? { pointing: bar } : {})}
         onShowNote={pointing.showNote}
         getAttachmentPreviewUrl={scenePicture}
@@ -412,13 +450,15 @@ function Pointing({
         chatShown={chatShown}
         {...(open && page.capture ? { capture: page.capture } : {})}
         bar={
-          <AppPointingBar
-            pointing={bar}
-            compact
-            noteCount={notes.length}
-            onShowChat={() => setChatShown(true)}
-            {...(share ? { share } : {})}
-          />
+          <>
+            {band}
+            <AppPointingBar
+              pointing={bar}
+              compact
+              noteCount={notes.length}
+              onShowChat={() => setChatShown(true)}
+            />
+          </>
         }
       />
     </div>
@@ -429,7 +469,6 @@ function At({ children }: { children: ReactNode }) {
   return <div className="flex justify-center">{children}</div>
 }
 
-const AGENT_SHARED_URL = 'https://acme.dev/pricing'
 const GROUP_PROJECTS: AppPointingProject[] = [
   { id: 'acme-web', title: 'Acme Web', hasApp: true },
   { id: 'acme-api', title: 'Acme API', hasApp: false },
@@ -488,6 +527,11 @@ const AGENT_MARK: ChatMessageLike[] = [
   },
 ]
 
+const TALL = tallNote('Readable even in the row: the heading and the first panel.')
+const TALL_SENT: ChatMessageLike[] = [
+  { id: 'u1', role: 'user', content: 'This whole dashboard, please.', appNotes: [TALL] },
+]
+
 const LIVE = [agentNote('upgrade', 'Filled now. Does this read as the main button?')]
 
 const SHOW_AFTER_MS = 1200
@@ -523,8 +567,7 @@ export const POINTING_SCENES: Scene[] = [
   {
     id: 'point-at-things',
     title: 'Point at things from a chat',
-    component:
-      'ComposerAddMenu / AppPointingBar / AppNoteRows / PageBesideChat / ChatBody (agentShare)',
+    component: 'ComposerAddMenu / AppPointingBar / AppNoteRows / PageBesideChat / AgentPageBand',
     group: 'Chat',
     wide: true,
     description:
@@ -614,16 +657,31 @@ export const POINTING_SCENES: Scene[] = [
       },
       {
         id: 'agent-shares',
-        title: 'The agent shares the browser it drives',
+        title: 'The agent uses a page while pointing at the app',
         description:
-          'While pointing at the app, the bar shows the page the agent drives, with Open.',
+          'A band of the composer in the agent’s colour, above the pointing bar: Agent is using a page, its address, what it is doing now, and Watch. Close stays red: the app is the person’s.',
         render: play({ notes: TWO, mode: 'browse', agentShares: true }),
       },
       {
         id: 'agent-shares-closed',
-        title: 'The agent shares a browser, no page open',
-        description: 'Under the agent’s latest message: its address, Agent driving and Open.',
+        title: 'The agent uses a page, no page open',
+        description:
+          'The same band sits right above the composer, where the pointing bar would: Watch opens the agent’s page beside the chat.',
         render: play({ closed: true, agentShares: true }),
+      },
+      {
+        id: 'agent-drives-hide',
+        title: 'Watching the agent: one bar, Hide not Close',
+        description:
+          'The agent’s page beside the chat: its pointer moves to what it picks and outlines it. One bar, no separate band: Agent is using this page and its address, what it is doing now (Picking “Start trial” link), the modes, Options and a neutral Hide — The agent keeps working; hiding never stops it. Take over stays in the page’s own bar.',
+        render: play({ source: 'website', mode: 'browse', agentDrives: true }),
+      },
+      {
+        id: 'tall-thumbnail',
+        title: 'A tall picture in a row',
+        description:
+          'A large or tall picture shows its top-left part at a readable scale in the row and the sent message, not the whole page squashed; opening it shows all of it.',
+        render: play({ notes: [TALL], messages: TALL_SENT, mode: 'browse' }),
       },
       {
         id: 'sent',
@@ -757,9 +815,16 @@ export const POINTING_SCENES: Scene[] = [
       },
       {
         id: 'agent-shares',
-        title: 'The agent shares the browser it drives',
-        description: 'The bar under the page shows it, with Open.',
+        title: 'The agent uses a page while pointing at the app',
+        description: 'The agent’s band sits above the bar under the page, with Watch.',
         render: play({ phone: true, notes: PHONE_TWO, agentShares: true }),
+      },
+      {
+        id: 'agent-drives-hide',
+        title: 'Watching the agent: one bar under the page, Hide',
+        description:
+          'The agent’s page takes the screen with its pointer on what it picks; the bar under it is the agent’s: Agent is using this page, what it is doing, The agent keeps working and a neutral Hide.',
+        render: play({ phone: true, source: 'website', mode: 'browse', agentDrives: true }),
       },
     ],
   },

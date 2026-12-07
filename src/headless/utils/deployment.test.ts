@@ -1,11 +1,25 @@
 import { describe, expect, it } from 'vitest'
 import type { DeploymentRun, DeploymentStep, DeploymentStepAttempt } from 'thefactory-tools/types'
 import {
+  addDeploymentNeed,
+  removeDeploymentNeed,
+  setDeploymentNeed,
+  canRestartDeploymentRun,
+  deploymentFixerText,
+  deploymentProviderName,
+  deploymentRefusalSignIn,
+  deploymentRestartSkips,
+  deploymentRestartView,
+  deploymentRunSignInView,
+  deploymentSignInAskKey,
+  deploymentSignInMet,
+  deploymentSignInNews,
+  deploymentSignInRegion,
+  deploymentStartSignInView,
   addDeploymentStep,
   appendDeploymentOutput,
   applyDeploymentAction,
   changeDeploymentStepKind,
-  currentDeploymentRun,
   deploymentAgentFields,
   deploymentConfirmView,
   deploymentDraftProblems,
@@ -277,12 +291,14 @@ describe('deploymentFailureView', () => {
     expect(deploymentFailureView(failedAt(1))).toEqual({
       stepId: 'slack-tests',
       reason: 'Tests: 4 failing',
+      environment: false,
       canCarryOn: true,
       hint: 'Retry runs it again. Carry on goes to npm run release:prepare with this step failed.',
     })
     expect(deploymentFailureView(failedAt(2))).toEqual({
       stepId: 'release',
       reason: 'Tests: 4 failing',
+      environment: false,
       canCarryOn: false,
       hint: 'Retry runs it again.',
     })
@@ -573,22 +589,6 @@ describe('deploymentGroupPastRows', () => {
     )
     expect(empty).toMatchObject({ statusLabel: 'Done', perProject: [] })
     expect(empty!.duration).toBeUndefined()
-  })
-})
-
-describe('currentDeploymentRun', () => {
-  const ended = runAt(8, 'pending', { id: 'old', status: 'succeeded', createdAt: T0 })
-
-  it('is the newest run while it goes on or failed', () => {
-    const going = runAt(1, 'running', { id: 'new', createdAt: T0 + 1 })
-    expect(currentDeploymentRun([ended, going], [])?.id).toBe('new')
-    expect(currentDeploymentRun([failedAt(1, { id: 'f' })], [])?.id).toBe('f')
-  })
-
-  it('keeps an ended run only when it was seen going on here', () => {
-    expect(currentDeploymentRun([ended], [])).toBeUndefined()
-    expect(currentDeploymentRun([ended], ['old'])?.id).toBe('old')
-    expect(currentDeploymentRun([], [])).toBeUndefined()
   })
 })
 
@@ -1054,7 +1054,7 @@ describe('deploymentStepBody', () => {
     attempt: 1,
     ...over,
   })
-  const failure = { stepId: 's', reason: 'x', canCarryOn: true, hint: '' }
+  const failure = { stepId: 's', reason: 'x', environment: false, canCarryOn: true, hint: '' }
 
   it('opens the confirmation, the failure or the ask on their own step', () => {
     const confirm = deploymentConfirmView(awaiting())!
@@ -1139,5 +1139,390 @@ describe('deploymentStepLines', () => {
         }),
       ).map((l) => l.kind),
     ).toEqual(['deploy', 'slack'])
+  })
+})
+
+describe('sign-ins a deployment asks for', () => {
+  const deployStep: DeploymentStep = {
+    id: 'deploy',
+    kind: 'wait-deploy',
+    service: 'amplify',
+    app: 'd1',
+    branch: 'dev',
+    region: 'eu-west-2',
+  }
+  const DEPLOY_RECIPE = { ...OSC_RECIPE, steps: [...OSC_STEPS, deployStep] }
+  const ask = (over: Partial<NonNullable<DeploymentRun['signIn']>> = {}) => ({
+    provider: 'aws',
+    kind: 'ending-soon' as const,
+    reason: 'Your AWS sign-in ends soon and a deploy check is still ahead. Sign in to AWS again.',
+    askedAt: T0,
+    ...over,
+  })
+
+  it('counts a run asking for a sign-in as waiting on the person', () => {
+    expect(isDeploymentNeedsYou({ status: 'running', signIn: ask() })).toBe(true)
+    expect(isDeploymentNeedsYou({ status: 'running' })).toBe(false)
+    expect(deploymentNeedsYouCount([runAt(2, 'running', { signIn: ask() })])).toBe(1)
+  })
+
+  it('names a provider as the person reads it', () => {
+    expect(deploymentProviderName('aws')).toBe('AWS')
+    expect(deploymentProviderName('other')).toBe('other')
+  })
+
+  it('shows a run’s ending-soon ask with when it ends, ended or missing; never the hold', () => {
+    const recipe = DEPLOY_RECIPE
+    const ending = deploymentRunSignInView({ recipe, signIn: ask({ endsAt: T0 + 20 * MIN }) }, T0)
+    expect(ending).toMatchObject({
+      provider: 'aws',
+      kind: 'ending-soon',
+      title: 'AWS sign-in ends soon',
+      region: 'eu-west-2',
+    })
+    expect(ending!.line).toMatch(/^Ends \d\d:\d\d\. Your AWS sign-in ends soon/)
+    expect(deploymentRunSignInView({ recipe, signIn: ask({ endsAt: T0 - 1 }) }, T0)).toMatchObject({
+      title: 'AWS sign-in ended',
+      line: ask().reason,
+    })
+    expect(deploymentRunSignInView({ recipe: OSC_RECIPE, signIn: ask() }, T0)).toEqual({
+      provider: 'aws',
+      kind: 'ending-soon',
+      title: 'Not signed in to AWS',
+      line: ask().reason,
+    })
+    expect(
+      deploymentRunSignInView({ recipe, signIn: ask({ kind: 'waiting' }) }, T0),
+    ).toBeUndefined()
+    expect(deploymentRunSignInView({ recipe }, T0)).toBeUndefined()
+    expect(deploymentRunView(runAt(2, 'running', { signIn: ask() }), T0)).toMatchObject({
+      needsYou: true,
+      signIn: { title: 'Not signed in to AWS' },
+    })
+  })
+
+  it('finds the region of the first deploy check that names one', () => {
+    expect(deploymentSignInRegion([null, OSC_RECIPE, DEPLOY_RECIPE])).toBe('eu-west-2')
+    expect(deploymentSignInRegion([OSC_RECIPE, undefined])).toBeUndefined()
+  })
+
+  it('shows a start waiting for a sign-in', () => {
+    const need = { provider: 'aws', reason: 'Sign in to AWS to start.', neededUntil: T0 }
+    expect(deploymentStartSignInView(need, undefined)).toEqual({
+      provider: 'aws',
+      title: 'Sign in to AWS to start',
+      line: 'Sign in to AWS to start.',
+      note: 'It starts by itself once you are signed in.',
+    })
+    expect(deploymentStartSignInView(need, 'eu-west-2').region).toBe('eu-west-2')
+  })
+
+  it('lets a start go once a sign-in to the provider lasts until it needs it', () => {
+    const need = { provider: 'aws', neededUntil: T0 + 60 * MIN }
+    const at = (ms: number) => new Date(ms).toISOString()
+    expect(deploymentSignInMet([{ provider: 'aws', signInEndsAt: at(T0 + 60 * MIN) }], need)).toBe(
+      true,
+    )
+    expect(
+      deploymentSignInMet([{ provider: 'aws', signInEndsAt: at(T0 + 60 * MIN - 1000) }], need),
+    ).toBe(false)
+    expect(
+      deploymentSignInMet([{ provider: 'slack', signInEndsAt: at(T0 + 24 * 60 * MIN) }], need),
+    ).toBe(false)
+    expect(deploymentSignInMet([{ provider: 'aws' }], need)).toBe(false)
+    expect(deploymentSignInMet([], need)).toBe(false)
+  })
+
+  it('reads the sign-in a refusal names, and nothing else', () => {
+    const need = { provider: 'aws', reason: 'r', neededUntil: 5 }
+    expect(deploymentRefusalSignIn(need)).toEqual(need)
+    expect(deploymentRefusalSignIn({ provider: 'aws', reason: 'r' })).toBeUndefined()
+    expect(deploymentRefusalSignIn({ provider: 1, reason: 'r', neededUntil: 5 })).toBeUndefined()
+    expect(deploymentRefusalSignIn({ provider: 'aws', reason: 2, neededUntil: 5 })).toBeUndefined()
+    expect(deploymentRefusalSignIn('x')).toBeUndefined()
+    expect(deploymentRefusalSignIn(undefined)).toBeUndefined()
+  })
+
+  it('tells each run’s ask once, a later different ask again, and an ask gone unmarked', () => {
+    const run = { id: 'r1', title: 'Deploy compass-be', signIn: ask({ endsAt: 9 }) }
+    expect(deploymentSignInAskKey(run)).toBe('aws:ending-soon:9')
+    expect(deploymentSignInAskKey({})).toBeUndefined()
+    const first = deploymentSignInNews(run, new Map())
+    expect(first.notification).toEqual({
+      title: 'AWS sign-in needed',
+      tag: 'deployment-sign-in:r1',
+      body: 'Deploy compass-be',
+    })
+    const again = deploymentSignInNews(run, first.marks)
+    expect(again.notification).toBeUndefined()
+    expect(again.marks).toBe(first.marks)
+    const held = deploymentSignInNews({ ...run, signIn: ask({ kind: 'waiting' }) }, first.marks)
+    expect(held.notification).toBeDefined()
+    const gone = deploymentSignInNews({ id: 'r1', title: 't' }, held.marks)
+    expect(gone.notification).toBeUndefined()
+    expect(gone.marks.has('r1')).toBe(false)
+    expect(deploymentSignInNews(run, gone.marks).notification).toBeDefined()
+    expect(deploymentSignInNews({ id: 'r2', title: 't' }, new Map()).marks.size).toBe(0)
+  })
+})
+
+describe('starting a run again', () => {
+  const stopped = (over: Partial<DeploymentRun> = {}) =>
+    runAt(3, 'failed', { status: 'stopped', skippedStepIds: ['slack-tests'], ...over })
+
+  it('starts again only a run that stopped or failed, never one on its way', () => {
+    expect(canRestartDeploymentRun({ id: 'a', status: 'stopped' })).toBe(true)
+    expect(canRestartDeploymentRun({ id: 'a', status: 'failed' })).toBe(true)
+    for (const status of ['running', 'awaiting-confirmation', 'succeeded'] as const)
+      expect(canRestartDeploymentRun({ id: 'a', status })).toBe(false)
+    expect(canRestartDeploymentRun({ id: 'starting-a-1', status: 'failed' })).toBe(false)
+  })
+
+  it('turns off what the run turned off, or what is picked, while the recipe has it optional', () => {
+    expect(deploymentRestartSkips(stopped(), OSC_RECIPE, undefined)).toEqual(['slack-tests'])
+    expect(deploymentRestartSkips(stopped(), OSC_RECIPE, [])).toEqual([])
+    expect(
+      deploymentRestartSkips(stopped({ skippedStepIds: ['release'] }), OSC_RECIPE, undefined),
+    ).toEqual([])
+    expect(deploymentRestartSkips(stopped(), null, undefined)).toEqual([])
+  })
+
+  it('shows Start again with the optional steps, off while the project deploys', () => {
+    const view = deploymentRestartView(stopped({ groupRunId: 'g1' }), OSC_RECIPE, undefined, {
+      busy: false,
+      now: T0,
+    })
+    expect(view).toMatchObject({
+      projectId: 'compass-be',
+      runId: 'run-1',
+      groupRunId: 'g1',
+      runCount: 7,
+      label: 'Start again',
+      canStart: true,
+    })
+    expect(view!.optionalSteps.map((s) => s.id)).toEqual(['slack-tests'])
+    expect(
+      deploymentRestartView(stopped(), OSC_RECIPE, undefined, { busy: true, now: T0 })!.canStart,
+    ).toBe(false)
+    expect(
+      deploymentRestartView(stopped(), null, undefined, { busy: false, now: T0 }),
+    ).toMatchObject({
+      runCount: 0,
+      canStart: false,
+      optionalSteps: [],
+    })
+    expect(
+      deploymentRestartView(stopped(), OSC_RECIPE, undefined, { busy: false, now: T0 }),
+    ).not.toHaveProperty('groupRunId')
+    expect(
+      deploymentRestartView(runAt(2, 'running'), OSC_RECIPE, undefined, { busy: false, now: T0 }),
+    ).toBeUndefined()
+  })
+})
+
+describe('the agent fixing a step', () => {
+  it('shows its round and run on the running step, the fixer’s state and body', () => {
+    const run = runAt(1, 'running')
+    run.steps['slack-tests']!.attempts[0]!.fixing = {
+      round: 2,
+      agentRunId: 'agent-9',
+      startedAt: T0,
+    }
+    const row = deploymentStepRows(run.recipe.steps, { run, now: T0 })[1]!
+    expect(row).toMatchObject({
+      stateLabel: 'Agent fixing',
+      fixing: { round: 2, agentRunId: 'agent-9', label: 'An agent is fixing this · round 2' },
+    })
+    expect(deploymentStepBody({}, row)).toBe('fixing')
+    delete run.steps['slack-tests']!.attempts[0]!.fixing!.agentRunId
+    expect(deploymentStepRows(run.recipe.steps, { run, now: T0 })[1]!.fixing).toEqual({
+      round: 2,
+      label: 'An agent is fixing this · round 2',
+    })
+    const ended = runAt(1, 'failed', { status: 'failed' })
+    ended.steps['slack-tests']!.attempts[0]!.fixing = { round: 1, startedAt: T0 }
+    expect(
+      deploymentStepRows(ended.recipe.steps, { run: ended, now: T0 })[1]!.fixing,
+    ).toBeUndefined()
+  })
+
+  it('reads the fixer’s last messages from its transcript', () => {
+    expect(
+      deploymentFixerText(
+        [
+          { role: 'user', content: 'Fix it' },
+          { role: 'assistant', content: ' Reading the output. ' },
+          {
+            role: 'assistant',
+            content: [
+              { type: 'text', text: 'Nothing answers at :3000.' },
+              { type: 'tool_use' },
+              null,
+            ],
+          },
+          { role: 'assistant', content: 42 },
+          { role: 'assistant', content: '' },
+          { role: 'assistant', content: 'ENVIRONMENT: start compass-be.' },
+        ],
+        2,
+      ),
+    ).toBe('Nothing answers at :3000.\n\nENVIRONMENT: start compass-be.')
+    expect(deploymentFixerText(undefined, 3)).toBe('')
+  })
+})
+
+describe('a project started for a step, and a step held for a sign-in', () => {
+  it('shows the project starting by its title, else its id', () => {
+    const run = runAt(1, 'running')
+    run.steps['slack-tests']!.attempts[0]!.starting = {
+      projectId: 'be',
+      url: 'http://127.0.0.1:3000',
+    }
+    const row = deploymentStepRows(run.recipe.steps, {
+      run,
+      now: T0,
+      titles: { be: 'compass-be' },
+    })[1]!
+    expect(row).toMatchObject({
+      stateLabel: 'Starting compass-be…',
+      starting: { projectId: 'be', url: 'http://127.0.0.1:3000', label: 'Starting compass-be…' },
+    })
+    expect(deploymentStepBody({}, row)).toBe('starting')
+    expect(deploymentStepRows(run.recipe.steps, { run, now: T0 })[1]!.stateLabel).toBe(
+      'Starting be…',
+    )
+    expect(deploymentRunView(run, T0, { be: 'compass-be' }).steps[1]!.stateLabel).toBe(
+      'Starting compass-be…',
+    )
+  })
+
+  it('tags a command that needs a project running', () => {
+    const steps: DeploymentStep[] = [
+      {
+        id: 'c',
+        kind: 'command',
+        command: 'x',
+        needsRunning: [{ projectId: 'be', url: 'http://x' }],
+      },
+    ]
+    expect(deploymentStepRows(steps, { now: T0 })[0]!.tags).toContain('Needs running')
+  })
+
+  it('shows a deploy check held for a sign-in as waiting on the person, never failed', () => {
+    const recipe = {
+      ...OSC_RECIPE,
+      steps: [
+        OSC_STEPS[0]!,
+        {
+          id: 'deploy',
+          kind: 'wait-deploy' as const,
+          service: 'amplify' as const,
+          app: 'd1',
+          branch: 'dev',
+          region: 'eu-west-2',
+        },
+      ],
+    }
+    const run = runAt(1, 'waiting', {}, recipe)
+    run.steps.deploy!.attempts[0]!.needsSignIn = 'aws'
+    const row = deploymentStepRows(recipe.steps, { run, now: T0 })[1]!
+    expect(row).toMatchObject({
+      state: 'needs',
+      stateLabel: 'Waiting for AWS sign-in',
+      heldForSignIn: { provider: 'aws', region: 'eu-west-2' },
+    })
+    expect(deploymentStepBody({}, row)).toBe('sign-in')
+    delete run.steps.deploy!.attempts[0]!.needsSignIn
+    expect(deploymentStepRows(recipe.steps, { run, now: T0 })[1]!).toMatchObject({
+      state: 'checks',
+    })
+    expect(deploymentStepRows(recipe.steps, { run, now: T0 })[1]!).not.toHaveProperty(
+      'heldForSignIn',
+    )
+  })
+
+  it('shows a failure outside the code as needing the person', () => {
+    const run = failedAt(1)
+    run.steps['slack-tests']!.attempts[0]!.environment = 'nothing answers at 127.0.0.1:3000'
+    run.steps['slack-tests']!.attempts[0]!.error = 'Needs you: nothing answers at 127.0.0.1:3000'
+    expect(deploymentFailureView(run)).toMatchObject({
+      environment: true,
+      reason: 'Needs you: nothing answers at 127.0.0.1:3000',
+    })
+    expect(deploymentStepState(run, run.recipe.steps[1]!)).toBe('needs')
+    expect(deploymentRunView(run, T0)).toMatchObject({ statusLabel: 'Needs you', tone: 'on_hold' })
+    expect(deploymentRunView(failedAt(1), T0)).toMatchObject({
+      statusLabel: 'Failed',
+      tone: 'stuck',
+    })
+  })
+})
+
+describe('the projects a command step needs running, in the editor', () => {
+  const command: DeploymentStep = { id: 'tests', kind: 'command', command: 'npm test' }
+
+  it('adds a project to pick, sets its project and url, and takes it out', () => {
+    const added = addDeploymentNeed(command)
+    expect(added.needsRunning).toEqual([{ projectId: '', url: '' }])
+    const picked = setDeploymentNeed(
+      setDeploymentNeed(added, 0, 'projectId', 'be'),
+      0,
+      'url',
+      'http://127.0.0.1:3000',
+    )
+    expect(picked.needsRunning).toEqual([{ projectId: 'be', url: 'http://127.0.0.1:3000' }])
+    expect(setDeploymentNeed(picked, 3, 'url', 'x')).toBe(picked)
+    expect(setDeploymentNeed(command, 0, 'url', 'x')).toBe(command)
+    const two = addDeploymentNeed(picked)
+    expect(removeDeploymentNeed(two, 1).needsRunning).toEqual(picked.needsRunning)
+    expect(removeDeploymentNeed(picked, 0)).toEqual(command)
+    expect(removeDeploymentNeed(command, 0)).toEqual(command)
+  })
+
+  it('shows them on a command step only, and keeps them only while it stays a command', () => {
+    const needing = { ...command, needsRunning: [{ projectId: 'be', url: 'http://x' }] }
+    const [view] = deploymentStepEditorViews([needing], {})
+    expect(view).toMatchObject({
+      takesNeedsRunning: true,
+      needsRunning: [{ projectId: 'be', url: 'http://x' }],
+    })
+    const [push] = deploymentStepEditorViews([{ id: 'p', kind: 'push', branch: 'dev' }], {})
+    expect(push).toMatchObject({ takesNeedsRunning: false, needsRunning: [] })
+    expect(changeDeploymentStepKind(needing, 'push')).not.toHaveProperty('needsRunning')
+    expect(changeDeploymentStepKind(needing, 'command').needsRunning).toEqual(needing.needsRunning)
+  })
+})
+
+describe('carrying on past a failed CI wait', () => {
+  it('offers Carry on at a failed CI wait, naming what runs next, and asks there', () => {
+    const run = failedAt(5)
+    run.steps['ci-dev']!.attempts[0]!.error = 'CI failed on dev: Playwright.'
+    expect(deploymentFailureView(run)).toMatchObject({
+      stepId: 'ci-dev',
+      reason: 'CI failed on dev: Playwright.',
+      canCarryOn: true,
+      hint: 'Retry runs it again. Carry on goes to Merge dev into staging with this step failed.',
+    })
+    const asked = applyDeploymentAction(
+      run,
+      { kind: 'ask-carry-on', runId: run.id, stepId: 'ci-dev' },
+      T0,
+    )
+    expect(asked.pendingSkip).toEqual({
+      stepId: 'ci-dev',
+      error: 'CI failed on dev: Playwright.',
+      next: 'Merge dev into staging',
+      askedAt: T0,
+    })
+    expect(deploymentFailureView(asked)!.ask).toEqual({
+      question: 'Carry on anyway?',
+      error: 'CI failed on dev: Playwright.',
+      next: 'Merge dev into staging runs next.',
+    })
+    const push = failedAt(4)
+    expect(deploymentFailureView(push)!.canCarryOn).toBe(false)
+    expect(
+      applyDeploymentAction(push, { kind: 'ask-carry-on', runId: push.id, stepId: 'push-dev' }, T0),
+    ).toBe(push)
   })
 })

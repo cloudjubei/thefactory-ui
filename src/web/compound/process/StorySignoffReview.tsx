@@ -347,7 +347,7 @@ function StorySignoffPanel({
   const loom = useRunWalkthrough(storyRunId)
   const storyRun = useProcessRun(storyRunId).run
   const { resolveDependency } = useStories()
-  const { projects } = useProjects()
+  const { allProjects: projects } = useProjects()
   const signOffFiles = useSignOffFiles()
   const { reload: reloadEvidence } = evidence
   const addFile = useCallback(

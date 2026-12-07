@@ -1,11 +1,12 @@
-import { useState, type FormEvent } from 'react'
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useOverseer } from '../../../headless'
+import { useOverseer, useProjectsOptional } from '../../../headless'
 import { Alert, Button, ConfirmDialog, Field, Input, Surface } from '../..'
-import { IconSave } from '../../icons'
+import RemoteUrlForm from './RemoteUrlForm'
 
 export default function OverseerPanel() {
   const { isLoaded, loadError, state, setRemote, removeRemote, push, reset } = useOverseer()
+  const shownProjects = useProjectsOptional()?.projects
 
   if (!isLoaded) {
     return (
@@ -50,7 +51,7 @@ export default function OverseerPanel() {
 
       <Surface className="flex flex-col gap-1 p-4">
         <span className="text-sm font-medium">Projects in this overseer</span>
-        <span className="text-sm opacity-70">{state.projectCount}</span>
+        <span className="text-sm opacity-70">{shownProjects?.length ?? state.projectCount}</span>
       </Surface>
 
       <SwitchOverseerSection hasRemote={state.hasRemote} reset={reset} />
@@ -227,10 +228,7 @@ function RemoteForm({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const submit = async (e: FormEvent) => {
-    e.preventDefault()
-    const trimmed = url.trim()
-    if (!trimmed || busy) return
+  const submit = async (trimmed: string) => {
     setBusy(true)
     setError(null)
     try {
@@ -243,43 +241,16 @@ function RemoteForm({
   }
 
   return (
-    <Surface className="flex flex-col gap-3 p-4" as="form" onSubmit={submit}>
-      <Field
-        label="Remote URL"
-        hint="HTTPS or SSH — auth is handled by the host’s git credential helper / SSH agent."
-      >
-        <Input
-          value={url}
-          onChange={(e) => setUrl(e.target.value)}
-          placeholder="git@github.com:org/overseer.git"
-          autoFocus
-        />
-      </Field>
-      {error && <Alert variant="error">{error}</Alert>}
-      <div className="flex gap-2">
-        {submitLabel === 'Save' ? (
-          <Button
-            type="submit"
-            variant="secondary"
-            size="icon"
-            loading={busy}
-            disabled={!url.trim()}
-            title="Save"
-            aria-label="Save"
-          >
-            <IconSave className="w-4 h-4" />
-          </Button>
-        ) : (
-          <Button type="submit" loading={busy} disabled={!url.trim()}>
-            {submitLabel}
-          </Button>
-        )}
-        {onCancel && (
-          <Button type="button" variant="secondary" onClick={onCancel} disabled={busy}>
-            Cancel
-          </Button>
-        )}
-      </div>
-    </Surface>
+    <RemoteUrlForm
+      url={url}
+      onUrlChange={setUrl}
+      submitLabel={submitLabel}
+      hint="HTTPS or SSH — auth is handled by the host’s git credential helper / SSH agent."
+      placeholder="git@github.com:org/overseer.git"
+      error={error}
+      busy={busy}
+      onSubmit={(trimmed) => void submit(trimmed)}
+      {...(onCancel ? { onCancel } : {})}
+    />
   )
 }

@@ -51,6 +51,7 @@ export const EMPTY_NOTE_FORM: ProjectNoteFormValues = {
   description: '',
   access: 'ask',
   purpose: 'none',
+  replaces: '',
 }
 
 /** The "Used for" picker's choices, in order. */

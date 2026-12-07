@@ -48,6 +48,7 @@ import {
   runSignOffOutputPanel,
   type RunSignOffOutputState,
 } from './runSignOffOutputsFixtures'
+import { GroupSignOffDemoShowcase } from './groupSignOffDemo'
 import { TicketFeedbackDemo } from './ticketFeedback'
 import { TicketUpdateDemo } from './ticketUpdate'
 
@@ -255,6 +256,7 @@ const data = (over: Partial<GroupSignOffData> = {}): GroupSignOffData => ({
   walkthrough: [],
   attachments: [],
   leftForYou: { needsYou: 0, followUps: 0, changes: 0, clean: true },
+  canRevive: false,
   ...over,
 })
 
@@ -387,6 +389,7 @@ type Board = {
   requesting?: boolean
   ticketPost?: { startOpen: boolean }
   ticketUpdate?: ReactNode
+  demo?: ReactNode
 }
 
 function signOffBoard({
@@ -402,6 +405,7 @@ function signOffBoard({
   requesting,
   ticketPost,
   ticketUpdate,
+  demo,
 }: Board) {
   return (
     <GroupSignOff
@@ -410,6 +414,9 @@ function signOffBoard({
       outputActions={actions}
       onDecide={refused}
       onComplete={refused}
+      onHoldComplete={refused}
+      onResumeComplete={refused}
+      onRevive={refused}
       onRetry={refused}
       onDownload={noop}
       onOpenRun={noop}
@@ -423,6 +430,7 @@ function signOffBoard({
       {...(requesting ? { requesting } : {})}
       {...(ticketPost ? { ticketPost } : {})}
       {...(ticketUpdate ? { ticketUpdate } : {})}
+      {...(demo ? { demo } : {})}
     />
   )
 }
@@ -1118,6 +1126,51 @@ export const GROUP_SIGN_OFF_SCENES: Scene[] = [
         render: () => page(signOffBoard({ view: completing() })),
       },
       {
+        id: 'complete-unpublished',
+        title: 'Complete waits for work not published',
+        description:
+          'A repo’s branch has commits its pull request does not: Complete stays off, the line names the repo, and the repo says it has work not published yet. Publishing again opens Complete.',
+        render: () =>
+          page(
+            signOffBoard({
+              view: data({
+                ...COMPLETE_READY,
+                repos: [
+                  { ...COMPLETE_READY.repos[0]!, unpublished: true },
+                  COMPLETE_READY.repos[1]!,
+                ],
+                complete: { ...COMPLETE_OFFER, unpublished: ['acme-be'] },
+              }),
+            }),
+          ),
+      },
+      {
+        id: 'completing-hold',
+        title: 'Completing: Hold the final steps',
+        description:
+          'While Complete merges, Hold stops it at the next wait: no further pull request is merged and each repo goes back to its sign-off. A merge already done stays.',
+        render: () => page(signOffBoard({ view: completing() })),
+      },
+      {
+        id: 'completing-held',
+        title: 'Completing: held',
+        description:
+          'Held at once when pressed. Nothing merges until Resume, which carries on from where it was.',
+        render: () => page(signOffBoard({ view: completing({ held: true }) })),
+      },
+      {
+        id: 'cancelled-revive',
+        title: 'Cancelled, with Revive',
+        description:
+          'A cancelled group run can be taken back up: Revive brings every repo back where it stopped — a repo at its sign-off waits there again.',
+        render: () =>
+          page(
+            signOffBoard({
+              view: data({ status: 'cancelled', canDecide: false, canRevive: true }),
+            }),
+          ),
+      },
+      {
         id: 'building',
         title: 'Repos still working',
         description: 'A line above the repos; the sign-off opens once they all finish.',
@@ -1311,6 +1364,21 @@ export const GROUP_SIGN_OFF_SCENES: Scene[] = [
                 },
               }),
               loom: loomPanel(),
+            }),
+          ),
+      },
+      {
+        id: 'demo-above-recording',
+        title: 'The demo above Still to record',
+        description:
+          'A demo branch per repo for the recording, ready, right above what is left to record.',
+        render: () =>
+          page(
+            signOffBoard({
+              view: submitted({ walkthrough: WALKTHROUGH }),
+              held: FILLED,
+              loom: loomPanel(),
+              demo: <GroupSignOffDemoShowcase id="ready" />,
             }),
           ),
       },

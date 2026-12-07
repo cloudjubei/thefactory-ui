@@ -26,6 +26,12 @@ export type UseGroupSignOff = {
   decide: (decision: GroupSignOffDecision) => Promise<boolean>
   /** Complete: shown completing at once, rolled back with why when refused. */
   complete: () => Promise<boolean>
+  /** Hold the final steps of a Complete, shown held at once. */
+  holdComplete: () => Promise<boolean>
+  /** Resume a held Complete, shown going again at once. */
+  resumeComplete: () => Promise<boolean>
+  /** Take a cancelled group run back up, shown going again at once. */
+  revive: () => Promise<boolean>
   retry: () => Promise<boolean>
   bringInPushed: () => Promise<boolean>
   readAttachment: (attachment: GroupSignOffAttachment) => Promise<ArrayBuffer | undefined>
@@ -43,7 +49,7 @@ const NO_OUTPUTS: SignOffOutputChipView[] = []
 export function useGroupSignOff(groupRunId: string | undefined): UseGroupSignOff {
   const { token } = useAuth()
   const { ws, client } = useApi()
-  const { projects } = useProjects()
+  const { allProjects: projects } = useProjects()
   const decidedVia = useRef(client)
   decidedVia.current = client
   const store = useMemo(
@@ -90,6 +96,9 @@ export function useGroupSignOff(groupRunId: string | undefined): UseGroupSignOff
       acting: state.acting,
       decide: store.decide,
       complete: store.complete,
+      holdComplete: store.holdComplete,
+      resumeComplete: store.resumeComplete,
+      revive: store.revive,
       retry: store.retry,
       bringInPushed: store.bringInPushed,
       readAttachment: store.readAttachment,

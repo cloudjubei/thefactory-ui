@@ -81,7 +81,7 @@ function useHeld<T>(
  * until it is exactly turned on.
  */
 export function useCapabilitySettings(owner: CapabilitySettingsOwner): UseCapabilitySettings {
-  const { projects, isLoaded: projectsLoaded } = useProjects()
+  const { allProjects: projects, isLoaded: projectsLoaded } = useProjects()
   const { groups, isLoaded: groupsLoaded } = useProjectsGroups()
   const project =
     owner.kind === 'project' ? projects.find((item) => item.id === owner.projectId) : undefined

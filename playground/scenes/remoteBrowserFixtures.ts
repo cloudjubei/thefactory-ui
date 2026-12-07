@@ -13,7 +13,8 @@ import {
   type RemoteBrowserState,
   type RemoteBrowserStore,
 } from 'thefactory-ui/headless'
-import type { ChatContext } from 'thefactory-tools/types'
+import type { AppNoteActivity, AppNoteActivityAction, ChatContext } from 'thefactory-tools/types'
+import { getChatContextKey } from 'thefactory-tools/utils'
 
 export const BROWSER_PROJECT = 'acme-site'
 export const BROWSER_CONTEXT: ChatContext = { type: 'PROJECT', projectId: BROWSER_PROJECT }
@@ -342,6 +343,15 @@ export class FakeRemoteBrowser {
     this.emit('remoteBrowser:ended', { projectId: BROWSER_PROJECT, sessionId })
   }
 
+  /** The chat's agent says what it is doing on one of its pages. */
+  announce(activity: AppNoteActivity, context: ChatContext = BROWSER_CONTEXT): void {
+    this.emit('remoteBrowser:agent-activity', {
+      projectId: BROWSER_PROJECT,
+      chatKey: getChatContextKey(context),
+      activity,
+    })
+  }
+
   /** The socket drops: no frame comes until it is back. */
   drop(): void {
     this.silent = true
@@ -372,6 +382,27 @@ export class FakeRemoteBrowser {
   }
 }
 
+/**
+ * One step of the agent's work on its shared page at a viewport: reading it, picking the Team
+ * plan's Start trial, marking the plans, scrolling down.
+ */
+export function agentStep(action: AppNoteActivityAction, size: RemoteBrowserSize): AppNoteActivity {
+  const at = { sessionId: AGENT_BROWSER.sessionId, action, phase: 'start' as const }
+  if (action === 'picking')
+    return { ...at, label: '“Start trial” link', rect: pricingLayout(size).elements[2].box }
+  if (action === 'marking') {
+    const area = plansArea(size)
+    return {
+      ...at,
+      label: 'Area on Pricing',
+      rect: { ...area, height: Math.min(area.height, size.height - area.y - 8) },
+    }
+  }
+  if (action === 'scrolling') return { ...at, label: 'down' }
+  if (action === 'opening') return { ...at, label: SHARED_URL }
+  return at
+}
+
 export type BrowserDevice = 'desktop' | 'phone'
 
 /**
@@ -386,6 +417,8 @@ export type BrowserSceneProps = {
   shared?: boolean
   silent?: boolean
   idle?: boolean
+  /** The agent's page shown, the agent at this step on it: picking moves its pointer there. */
+  agent?: AppNoteActivityAction
   /**
    * A group chat: once the person's page is live, the agent shows a note on the page it opened
    * under the group's other project, and the view switches to that page.
@@ -407,16 +440,17 @@ export function useRemoteBrowserScene({
   silent = false,
   idle = false,
   elsewhere = false,
+  agent,
 }: BrowserSceneProps): { state: RemoteBrowserState; store: RemoteBrowserStore } {
   const fake = useMemo(
     () =>
       new FakeRemoteBrowser({
-        sessions: idle ? [] : shared ? [AGENT_BROWSER] : [PERSON_BROWSER],
+        sessions: idle ? [] : shared || agent ? [AGENT_BROWSER] : [PERSON_BROWSER],
         viewport: BROWSER_VIEWPORT[device],
         silent,
         ...(elsewhere ? { elsewhere: { [BILLING_PROJECT]: [BILLING_BROWSER] } } : {}),
       }),
-    [device, shared, silent, idle, elsewhere],
+    [device, shared, silent, idle, elsewhere, agent],
   )
   const { state, store } = useRemoteBrowser({
     projectId: BROWSER_PROJECT,
@@ -457,8 +491,35 @@ export function useRemoteBrowserScene({
       if (step === 'ended') fake.end(shownId)
       if (elsewhere)
         await store.showPage({ projectId: BILLING_PROJECT, sessionId: BILLING_BROWSER.sessionId })
+      if (agent) playAgent(fake, agent, viewport)
     }
     void run()
-  }, [fake, state.status, state.frame, state.shownId, store, step, elsewhere])
+  }, [fake, state.status, state.frame, state.shownId, store, step, elsewhere, agent])
   return { state, store }
+}
+
+/** How long a scene's agent reads before the step it shows, so its pointer is seen moving there. */
+const AGENT_BEAT_MS = 600
+
+/**
+ * The agent at a step on its page, as a scene shows it: a step on a part of the page starts with
+ * its pointer on the page's heading and moves to that part a beat later.
+ */
+export function playAgent(
+  fake: FakeRemoteBrowser,
+  action: AppNoteActivityAction,
+  viewport: RemoteBrowserSize,
+  context: ChatContext = BROWSER_CONTEXT,
+): void {
+  const step = agentStep(action, viewport)
+  if (!step.rect) {
+    fake.announce(step, context)
+    return
+  }
+  const heading = pricingLayout(viewport).elements.find((el) => el.selector === 'main > h1')
+  fake.announce(
+    { ...agentStep('reading', viewport), ...(heading ? { rect: heading.box } : {}) },
+    context,
+  )
+  setTimeout(() => fake.announce(step, context), AGENT_BEAT_MS)
 }

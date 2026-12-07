@@ -1,6 +1,6 @@
 import type { HTMLAttributes, ReactNode } from 'react'
 import Tooltip from '../primitives/Tooltip'
-import { IconXCircle } from '../icons'
+import { IconWrench, IconXCircle } from '../icons'
 
 /**
  * Presentational dependency chip — pure rendering, no resolver context.
@@ -21,6 +21,8 @@ export type DependencyChipProps = {
   display: string
   /** Another project's name, shown before the `#` of its story or feature. */
   project?: string
+  /** That project is an owner's tools: its name wears the wrench. */
+  tools?: boolean
   kind: DependencyChipKind
   variant: DependencyChipVariant
   /** Optional rich content rendered inside a hover tooltip. */
@@ -55,6 +57,7 @@ const KIND_CLASS: Record<DependencyChipKind, string> = {
 export default function DependencyChip({
   display,
   project,
+  tools = false,
   kind,
   variant,
   tooltip,
@@ -92,6 +95,9 @@ export default function DependencyChip({
       title={title ?? display}
       {...spanProps}
     >
+      {project && tools ? (
+        <IconWrench className="mr-1 inline-block size-3 shrink-0 align-[-1px]" />
+      ) : null}
       {project ? `${project} ` : ''}#{display}
       {onRemove && (
         <button

@@ -1,5 +1,6 @@
 import type { MouseEvent, ReactNode } from 'react'
 import Tooltip from '../../primitives/Tooltip'
+import { IconWrench } from '../../icons'
 import { CHIP_PILL_NEUTRAL } from './pillStyles'
 
 export type ProjectChipProps = {
@@ -12,6 +13,8 @@ export type ProjectChipProps = {
   // Click handler. Library doesn't know about routing; the consumer wires this up.
   onClick?: () => void
   className?: string
+  // The owner's tools: the chip wears the wrench in place of its dot.
+  tools?: boolean
 }
 
 // Pill that surfaces a project reference. Click is wired by the consumer
@@ -23,6 +26,7 @@ export default function ProjectChip({
   nonActionable = false,
   onClick,
   className,
+  tools = false,
 }: ProjectChipProps) {
   const handleClick = (e: MouseEvent) => {
     e.preventDefault()
@@ -32,7 +36,11 @@ export default function ProjectChip({
 
   const chipBody = (
     <>
-      <span className="inline-block w-1.5 h-1.5 rounded-full bg-amber-500" aria-hidden />
+      {tools ? (
+        <IconWrench className="size-3 shrink-0" />
+      ) : (
+        <span className="inline-block w-1.5 h-1.5 rounded-full bg-amber-500" aria-hidden />
+      )}
       <span className="truncate max-w-[18ch]">{label}</span>
     </>
   )

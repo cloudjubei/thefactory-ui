@@ -58,6 +58,8 @@ export interface GroupSignOffRepo {
   leftForYou: GroupSignOffLeftForYou
   /** Its run waits for other work before its proof. */
   wait?: GroupSignOffRepoWait
+  /** Its work branch holds commits its pull request does not. */
+  unpublished?: true
 }
 
 /** What a repo's run still leaves for the person at the sign-off. */
@@ -95,6 +97,10 @@ export interface GroupSignOffComplete {
   completing?: true
   /** While completing: the repos being resolved before the merge, by leg id. */
   resolving?: string[]
+  /** A person held the final steps: nothing is approved or merged until they resume. */
+  held?: true
+  /** The repos whose work is not all published, by leg id: Complete waits until each is published again. */
+  unpublished?: string[]
 }
 
 /** What `GET /process-group-runs/:id/sign-off` answers. */
@@ -118,6 +124,8 @@ export interface GroupSignOffData {
   /** What every repo still leaves for the person, added up; clean only when none leaves anything. */
   leftForYou: GroupSignOffLeftForYou & { clean: boolean }
   complete?: GroupSignOffComplete
+  /** It was cancelled and can be taken back up. */
+  canRevive: boolean
 }
 
 /** The one decision, as a person takes it. */
@@ -189,7 +197,15 @@ export type SignOffOutputsHeld = Omit<SignOffOutputsState, 'data' | 'readError'>
 /** One group run's sign-off, as `GroupSignOffStore` keeps it. */
 export interface GroupSignOffState extends SignOffOutputsState<GroupSignOffData> {
   /** The decision or retry being sent. */
-  acting: GroupSignOffDecision['choice'] | 'complete' | 'retry' | 'bring-in-pushed' | undefined
+  acting:
+    | GroupSignOffDecision['choice']
+    | 'complete'
+    | 'hold'
+    | 'resume'
+    | 'revive'
+    | 'retry'
+    | 'bring-in-pushed'
+    | undefined
   actionError: string | null
   /** Attachments being fetched, or that failed to, by evidence id. */
   fetches: Readonly<Record<string, SignOffAttachmentFetch>>
@@ -197,6 +213,12 @@ export interface GroupSignOffState extends SignOffOutputsState<GroupSignOffData>
 
 /** Where a group run's one sign-off stands. */
 export type GroupSignOffPhase = 'building' | 'deciding' | 'completing' | 'submitted' | 'ended'
+
+/** The hold or the resume a Complete under way offers. */
+export interface GroupSignOffCompleteHold {
+  action: 'hold' | 'resume'
+  label: string
+}
 
 /** A link safe to open, with its words. */
 export interface GroupSignOffLink {
@@ -228,6 +250,8 @@ export interface GroupSignOffRepoRow {
   waitLine?: string
   /** While deciding: its run holds changes not started, which the sign-off offers to start or withdraw. */
   changesWaiting?: true
+  /** Its work branch holds commits its pull request does not, in a line. */
+  unpublishedLine?: string
 }
 
 /** One thing to attach. */
@@ -260,6 +284,12 @@ export interface GroupSignOffScreen {
   choices: ProcessParkChoice[]
   /** The lead answer is Complete: sending it completes the work instead of approving it. */
   completes?: true
+  /** Complete cannot be sent: why, naming the repos with work not published. */
+  completeBlocked?: string
+  /** While completing: hold the final steps, or resume them once held. */
+  completeHold?: GroupSignOffCompleteHold
+  /** Cancelled, and it can be taken back up. */
+  canRevive: boolean
   /** The repos changes can be requested of. */
   sendBack: GroupSignOffRepoRow[]
   canRetry: boolean

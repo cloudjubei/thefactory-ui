@@ -64,6 +64,7 @@ export const PROCESS_EDITOR_COPY = {
 export const PROCESS_INPUT_KIND_LABELS: Readonly<Record<ProcessInputKind, string>> = {
   text: 'Text',
   'note-reference': 'Note',
+  'tools-file': 'Tools file',
   number: 'Number',
   refs: 'Refs',
   variants: 'Variants',

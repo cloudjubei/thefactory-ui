@@ -42,7 +42,7 @@ export type UseSignOffOutputs = {
 /** A project's or a group's sign-off outputs, and the notes their templates are in. */
 export function useSignOffOutputs(owner: SignOffOutputOwner): UseSignOffOutputs {
   const { groups, updateGroup } = useProjectsGroups()
-  const { projects, refresh } = useProjects()
+  const { allProjects: projects, refresh } = useProjects()
   const project =
     owner.kind === 'project' ? projects.find((p) => p.id === owner.projectId) : undefined
   const group = owner.kind === 'group' ? groups.find((g) => g.id === owner.groupId) : undefined

@@ -2,11 +2,13 @@ import { useState } from 'react'
 import ReferenceTextarea from '../files/ReferenceTextarea'
 import DependencyBullet from '../stories/DependencyBullet'
 import ChainChip from '../process/ChainChip'
+import LaunchLiveBackendRow from './LaunchLiveBackendRow'
 import LaunchLiveCheckRow from './LaunchLiveCheckRow'
 import {
   LAUNCH_FEATURE_ADDED,
   LAUNCH_FEATURE_LEFT_OUT,
   LAUNCH_FEATURES_HEADING,
+  LIVE_BACKEND_PROOF_KIND,
   PROOF_PLAN_EDITED_LABEL,
   PROOF_PLAN_EMPTY_LABEL,
   PROOF_PLAN_EMPTY_SHORT,
@@ -190,6 +192,21 @@ export default function LaunchFeatureList({
                         {proof.liveCheck.chip}
                       </button>
                     ) : null}
+                    {!open && proof.liveBackend ? (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => toggleEditing(row.featureId)}
+                        aria-label={`${proof.liveBackend.chip}: ${row.title}`}
+                        className={`rounded-full border px-2 py-px text-[11px] enabled:hover:border-(--accent-primary) ${
+                          proof.liveBackend.on
+                            ? 'border-transparent bg-(--accent-primary)/10 text-(--text-primary)'
+                            : 'border-(--border-default) text-(--text-muted)'
+                        }`}
+                      >
+                        {proof.liveBackend.chip}
+                      </button>
+                    ) : null}
                     {!open ? (
                       <span className="flex min-w-0 flex-wrap justify-end gap-1">
                         {row.proofLabels.length > 0 ? (
@@ -297,6 +314,16 @@ export default function LaunchFeatureList({
                         busy={busy}
                         {...(projectId ? { projectId } : {})}
                         onChange={(change) => onLiveCheckChange(row.featureId, change)}
+                      />
+                    </div>
+                  ) : null}
+                  {proof.liveBackend ? (
+                    <div className="rounded-md border border-(--border-subtle) bg-(--surface-raised) px-2 py-1.5">
+                      <LaunchLiveBackendRow
+                        view={proof.liveBackend}
+                        title={row.title}
+                        busy={busy}
+                        onToggle={() => onToggleKind(row.featureId, LIVE_BACKEND_PROOF_KIND)}
                       />
                     </div>
                   ) : null}

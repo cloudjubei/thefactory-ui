@@ -1,5 +1,6 @@
 import type { ProcessGroupBuildMode } from 'thefactory-tools/types'
 import type { GroupLaunchLiveCheckMetadata } from './liveCheckLaunchTypes'
+import type { GroupLaunchLiveTestsMetadata } from './liveBackendLaunchTypes'
 import type {
   CreateGroupStoryData,
   ExternalRef,
@@ -41,6 +42,8 @@ export type GroupStoryRunBody = NonNullable<RunGroupStoryData['body']> & {
   ticketMove?: TicketMoveDecision
   /** The live checks switched on, by project id then feature id. */
   liveChecks?: GroupLaunchLiveCheckMetadata['liveChecks']
+  /** The features whose live tests run, by project id; a project all switched off is empty. */
+  liveTests?: GroupLaunchLiveTestsMetadata['liveTests']
 }
 
 /** A group run that started from its group story. */

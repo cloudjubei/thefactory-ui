@@ -24,6 +24,7 @@ import Spinner from '../../primitives/Spinner'
 import ReviewTabBar from '../chat/signoff/ReviewTabBar'
 import { MergeSection } from '../chat/ColleagueReviewCard'
 import TicketChip from '../chips/TicketChip'
+import ProjectName from '../chips/ProjectName'
 import ToneBadge from '../chips/ToneBadge'
 import { GroupStoryBackButton } from './GroupStoryBits'
 import ReviewReplyBanner from './ReviewReplyBanner'
@@ -597,7 +598,7 @@ function WorkPart({
             <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
               {page.story.parts.map((part) => (
                 <li key={`${part.projectId}/${part.storyId}`} className="flex flex-wrap gap-2">
-                  <span className="text-(--text-muted)">{part.projectId}</span>
+                  <ProjectName projectId={part.projectId} className="text-(--text-muted)" />
                   <button
                     type="button"
                     onClick={() => onOpenPartStory(part.projectId, part.storyId)}

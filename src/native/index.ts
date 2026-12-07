@@ -85,7 +85,39 @@ export {
   type ProcessRunChipProps,
 } from './compound/process/ProcessRunChip'
 export { default as ProcessesView } from './screens/ProcessesView'
-export { default as ProcessRunsView, type ProcessRunsViewProps } from './screens/ProcessRunsView'
+export {
+  default as ProcessRunsView,
+  RunRow,
+  RunSection,
+  type ProcessRunsViewProps,
+} from './screens/ProcessRunsView'
+export {
+  default as OwnerToolsTabConnected,
+  OwnerToolsFileScreen,
+  OwnerToolsFileScreenConnected,
+  OwnerToolsPanel,
+  OwnerToolsTab,
+  type OwnerToolsFileScreenConnectedProps,
+  type OwnerToolsFileScreenProps,
+  type OwnerToolsPanelProps,
+  type OwnerToolsTabConnectedProps,
+  type OwnerToolsTabProps,
+} from './screens/OwnerToolsView'
+export {
+  default as ToolsStoryList,
+  type ToolsStoryListItem,
+  type ToolsStoryListProps,
+} from './compound/ownerTools/ToolsStoryList'
+export {
+  default as ToolsRemoteSettings,
+  ToolsRemoteSection,
+  type ToolsRemoteSectionProps,
+  type ToolsRemoteSettingsProps,
+} from './compound/settings/ToolsRemoteSection'
+export {
+  default as ProcessScriptPick,
+  type ProcessScriptPickProps,
+} from './compound/process/ProcessScriptPick'
 export {
   default as EvidenceView,
   EvidenceViewBody,
@@ -138,6 +170,8 @@ export {
 } from './compound/groupStories/GroupStoryBits'
 export {
   GroupStoriesScreen,
+  GroupToolsStories,
+  GroupToolsStoriesSection,
   GroupStoryScreen,
   type GroupStoriesScreenProps,
   type GroupStoryScreenProps,
@@ -240,6 +274,11 @@ export {
 export { default as ToneBadge, type ToneBadgeProps } from './compound/chips/ToneBadge'
 export { default as DurationChip, type DurationChipProps } from './compound/chips/DurationChip'
 export { default as ProjectChip, type ProjectChipProps } from './compound/chips/ProjectChip'
+export { default as ProjectName, type ProjectNameProps } from './compound/chips/ProjectName'
+export { useScrollRevealFor } from './hooks/useScrollRevealFor'
+export { useKeepInView } from './hooks/useKeepInView'
+export { ScrollRevealProvider, useScrollReveal } from './compound/ScrollRevealContext'
+export type { ScrollReveal } from './compound/scrollRevealTypes'
 export {
   default as StatusChip,
   type ChipState,
@@ -351,6 +390,11 @@ export {
   default as GroupSignOff,
   type GroupSignOffProps,
 } from './compound/process/signoff/GroupSignOff'
+export {
+  default as GroupSignOffDemo,
+  GroupSignOffDemoCard,
+  type GroupSignOffDemoCardProps,
+} from './compound/process/signoff/GroupSignOffDemo'
 export {
   default as SignOffOutputPanel,
   type SignOffOutputPanelProps,
@@ -773,6 +817,10 @@ export {
   type DragReorderListProps,
 } from './compound/lists/DragReorderList'
 export { default as FileTypeIcon, type FileTypeIconProps } from './compound/files/FileTypeIcon'
+export {
+  default as ToolsFilePicker,
+  type ToolsFilePickerProps,
+} from './compound/files/ToolsFilePicker'
 export {
   default as FilePaneHeader,
   type FilePaneHeaderProps,
@@ -1341,11 +1389,19 @@ export {
   default as NoteForAgentSheet,
   type NoteForAgentSheetProps,
 } from './compound/chat/NoteForAgentSheet'
-export { default as QueuePanel, type QueuePanelProps } from './compound/supervisor/QueuePanel'
 export {
-  default as SupervisorPanel,
-  type SupervisorPanelProps,
-} from './compound/supervisor/SupervisorPanel'
+  default as SupervisorButton,
+  type SupervisorButtonProps,
+} from './compound/supervisor/SupervisorButton'
+export {
+  default as SupervisorDrawer,
+  type SupervisorDrawerProps,
+} from './compound/supervisor/SupervisorDrawer'
+export { default as QueueChip, type QueueChipProps } from './compound/supervisor/QueueChip'
+export {
+  default as SupervisorSheet,
+  type SupervisorSheetProps,
+} from './compound/supervisor/SupervisorSheet'
 export {
   default as LaunchPlanFirstToggle,
   type LaunchPlanFirstToggleProps,

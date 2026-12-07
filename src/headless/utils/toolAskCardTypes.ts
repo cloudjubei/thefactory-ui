@@ -92,6 +92,14 @@ export type ToolAskBody =
   | { kind: 'ticket-move'; ticketKey: string; target?: string; comment?: string }
   /** The group story an agent proposes for a ticket: its arguments, for the proposal's own card to draw. */
   | { kind: 'ticket-story'; proposal: Record<string, unknown> }
+  /** A decision note an agent proposes: its words, and the notes and files it would replace. */
+  | {
+      kind: 'decision-note'
+      value: string
+      description?: string
+      supersedes: string[]
+      groupId?: string
+    }
   /** A knowledge evaluation launch: every resolved setting, the model, and what its dry run says it would do. */
   | ({ kind: 'evaluation-launch' } & EvaluationLaunchAskBodyView)
 

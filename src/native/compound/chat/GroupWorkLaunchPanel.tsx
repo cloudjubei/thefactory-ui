@@ -16,7 +16,10 @@ import {
   groupLaunchFakeDataMetadata,
   changeGroupLiveCheckPick,
   groupLaunchLiveCheckMetadata,
+  groupLaunchLiveTestsMetadata,
+  toggleGroupLiveTests,
   type GroupLaunchLiveCheckPicks,
+  type GroupLaunchLiveTestsOff,
   LAUNCH_NOTE_MAX_CHARS,
   processGroupLaunchLegsByWave,
   processGroupLegWaitsFor,
@@ -55,6 +58,7 @@ import BaseBranchChooser from './BaseBranchChooser'
 import LaunchFakeDataChoice from './LaunchFakeDataChoice'
 import LaunchPlanFirstToggle from './LaunchPlanFirstToggle'
 import GroupLegLiveChecks from './GroupLegLiveChecks'
+import GroupLegLiveTests from './GroupLegLiveTests'
 import TicketMoveField from './TicketMoveField'
 import ToolAskCard from './ToolAskCard'
 import LaunchWaitFields from './LaunchWaitFields'
@@ -123,6 +127,7 @@ export default function GroupWorkLaunchPanel({
   const planningAsked = launchPlanningAsked(runProposalArgs(grant))
   const planning = launchPlanningChoice(true, planningPick, planningAsked) ?? true
   const [liveCheckPicks, setLiveCheckPicks] = useState<GroupLaunchLiveCheckPicks>({})
+  const [liveTestsOff, setLiveTestsOff] = useState<GroupLaunchLiveTestsOff>({})
   const fakeData = groupLaunchFakeDataChoices(preview?.legs ?? [], fakeDataPicks)
   const [capsTyped, setCapsTyped] = useState<LaunchCapsTyped>({})
   const capFields = launchCapFields({
@@ -174,6 +179,7 @@ export default function GroupWorkLaunchPanel({
               ...groupLaunchFakeDataMetadata(preview?.legs ?? [], fakeDataPicks),
               ...launchPlanningMetadata(planning, planningAsked),
               ...groupLaunchLiveCheckMetadata(preview?.legs ?? [], liveCheckPicks),
+              ...groupLaunchLiveTestsMetadata(preview?.legs ?? [], liveTestsOff),
               ...(ticketMove ? { ticketMove } : {}),
               ...launchLegWaitsForMetadata(waitPicks),
             }
@@ -296,6 +302,16 @@ export default function GroupWorkLaunchPanel({
                               featureId,
                               change,
                             ),
+                          )
+                        }
+                      />
+                      <GroupLegLiveTests
+                        leg={leg}
+                        off={liveTestsOff}
+                        busy={busy}
+                        onToggle={(featureId) =>
+                          setLiveTestsOff((prev) =>
+                            toggleGroupLiveTests(prev, leg.projectId, featureId),
                           )
                         }
                       />

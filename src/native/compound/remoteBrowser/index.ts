@@ -8,7 +8,4 @@ export {
   default as RemoteBrowserButton,
   type RemoteBrowserButtonProps,
 } from './RemoteBrowserButton'
-export {
-  default as RemoteBrowserShareCard,
-  type RemoteBrowserShareCardProps,
-} from './RemoteBrowserShareCard'
+export { default as AgentPageBand, type AgentPageBandProps } from './AgentPageBand'

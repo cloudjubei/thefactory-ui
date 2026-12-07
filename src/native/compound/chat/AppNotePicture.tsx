@@ -1,4 +1,6 @@
+import { useState } from 'react'
 import { Image, Text, View } from 'react-native'
+import { appNotePictureFit } from '../../../headless/utils/appNotePicture'
 import type { AppNoteRow } from '../../../headless/utils/appNotesTypes'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
 
@@ -11,9 +13,18 @@ export interface AppNotePictureProps {
 
 const SIZE = { row: { width: 52, height: 38 }, small: { width: 44, height: 28 } } as const
 
-/** What a note points at: its screenshot, or the element's words, or an area's dashed outline. Native peer of web's `AppNotePicture`. */
+/**
+ * What a note points at: its screenshot, or the element's words, or an area's dashed outline. A
+ * large or tall screenshot shows its top-left part at a readable scale, not the whole squashed.
+ * Native peer of web's `AppNotePicture`.
+ */
 export default function AppNotePicture({ row, source, size = 'row' }: AppNotePictureProps) {
   const { theme } = useNativeTheme()
+  const [natural, setNatural] = useState<{ uri: string; width: number; height: number } | null>(
+    null,
+  )
+  const drawn =
+    source && natural?.uri === source.uri ? appNotePictureFit(natural, SIZE[size]) : null
   return (
     <View
       testID="app-note-picture"
@@ -29,7 +40,23 @@ export default function AppNotePicture({ row, source, size = 'row' }: AppNotePic
       }}
     >
       {source ? (
-        <Image source={source} style={{ width: '100%', height: '100%' }} />
+        <Image
+          source={source}
+          onLoad={(event) => {
+            const loaded = (event.nativeEvent as { source?: { width: number; height: number } })
+              .source
+            const keep = (width: number, height: number) =>
+              setNatural({ uri: source.uri, width, height })
+            if (loaded?.width && loaded.height) keep(loaded.width, loaded.height)
+            else Image.getSize(source.uri, keep, () => {})
+          }}
+          resizeMode="cover"
+          style={
+            drawn
+              ? { position: 'absolute', left: 0, top: 0, width: drawn.width, height: drawn.height }
+              : { width: '100%', height: '100%' }
+          }
+        />
       ) : row.pictureKind === 'area' ? (
         <View
           style={{

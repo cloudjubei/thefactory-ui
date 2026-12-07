@@ -1,7 +1,8 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { FakeBackendSocket } from './FakeBackendSocket'
 import { FakeRemoteBrowsers } from './FakeRemoteBrowsers'
-import { fakeBrowserElements, fakeBrowserFrame } from './fakeRemoteBrowserPage'
+import { FAKE_BROWSER_AGENT_STEP_MS } from './fakeRemoteBrowserConstants'
+import { fakeAgentSteps, fakeBrowserElements, fakeBrowserFrame } from './fakeRemoteBrowserPage'
 
 const PROJECT = 'acme'
 const TOPIC = JSON.stringify({ type: 'PROJECT_TOPIC', projectId: PROJECT, topicId: 't1' })
@@ -191,5 +192,86 @@ describe('FakeRemoteBrowsers', () => {
     const browsers = new FakeRemoteBrowsers()
     const sessionId = browsers.open(PROJECT, TOPIC, { url: 'https://example.com' })?.sessionId ?? ''
     expect(browsers.close(PROJECT, TOPIC, sessionId)).toEqual({ closed: true })
+  })
+})
+
+describe('FakeRemoteBrowsers: the agent at work on its page', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  const activities = (sent: ReturnType<typeof vi.fn>) =>
+    sent.mock.calls
+      .map(([message]) => message as { event: string; data: { activity: object } })
+      .filter(({ event }) => event === 'remoteBrowser:agent-activity')
+      .map(({ data }) => data.activity)
+
+  function watchingAgent() {
+    vi.useFakeTimers()
+    const ctx = setup()
+    const [shared] = ctx.browsers.list(PROJECT, STORY) ?? []
+    const sessionId = shared?.sessionId ?? ''
+    ctx.socket.receive(
+      JSON.stringify({ type: 'remoteBrowser:watch', projectId: PROJECT, sessionId }),
+    )
+    return { ...ctx, sessionId }
+  }
+
+  it('says each step the agent starts and ends on its watched page, round and round', () => {
+    const { sent, sessionId } = watchingAgent()
+    const steps = fakeAgentSteps({ width: 1024, height: 700 })
+    expect(activities(sent)).toEqual([{ ...steps[0], sessionId, phase: 'start' }])
+    expect(sent).toHaveBeenCalledWith({
+      event: 'remoteBrowser:agent-activity',
+      data: expect.objectContaining({ projectId: PROJECT, chatKey: expect.any(String) }),
+    })
+    vi.advanceTimersByTime(FAKE_BROWSER_AGENT_STEP_MS)
+    expect(activities(sent).slice(1)).toEqual([
+      { ...steps[0], sessionId, phase: 'end' },
+      { ...steps[1], sessionId, phase: 'start' },
+    ])
+    vi.advanceTimersByTime(FAKE_BROWSER_AGENT_STEP_MS * (steps.length - 1))
+    expect(activities(sent).at(-1)).toEqual({ ...steps[0], sessionId, phase: 'start' })
+  })
+
+  it('stops once the page is unwatched or closed', () => {
+    const { socket, sent, browsers, sessionId } = watchingAgent()
+    socket.receive(JSON.stringify({ type: 'remoteBrowser:unwatch', projectId: PROJECT, sessionId }))
+    sent.mockClear()
+    vi.advanceTimersByTime(FAKE_BROWSER_AGENT_STEP_MS * 3)
+    expect(activities(sent)).toEqual([])
+    socket.receive(JSON.stringify({ type: 'remoteBrowser:watch', projectId: PROJECT, sessionId }))
+    browsers.close(PROJECT, STORY, sessionId)
+    sent.mockClear()
+    vi.advanceTimersByTime(FAKE_BROWSER_AGENT_STEP_MS * 3)
+    expect(activities(sent)).toEqual([])
+  })
+
+  it('says nothing on the person’s own page', () => {
+    vi.useFakeTimers()
+    const { socket, sent, browsers } = setup()
+    const sessionId = browsers.open(PROJECT, TOPIC, { url: 'https://example.com' })?.sessionId ?? ''
+    socket.receive(JSON.stringify({ type: 'remoteBrowser:watch', projectId: PROJECT, sessionId }))
+    vi.advanceTimersByTime(FAKE_BROWSER_AGENT_STEP_MS * 3)
+    expect(activities(sent)).toEqual([])
+  })
+})
+
+describe('fakeAgentSteps', () => {
+  it('reads, picks the Team plan’s button, marks the plans and scrolls down', () => {
+    const viewport = { width: 1024, height: 700 }
+    const button = fakeBrowserElements(viewport).find(
+      ({ selector }) => selector === 'div.plan.plan--team > a.plan-cta',
+    )
+    const steps = fakeAgentSteps(viewport)
+    expect(steps.map(({ action }) => action)).toEqual([
+      'reading',
+      'picking',
+      'marking',
+      'scrolling',
+    ])
+    expect(steps[1]).toEqual({ action: 'picking', label: '“Start trial” link', rect: button?.box })
+    expect(steps[2]?.rect?.width).toBeGreaterThan(button?.box.width ?? 0)
+    expect(steps[3]).toEqual({ action: 'scrolling', label: 'down' })
   })
 })

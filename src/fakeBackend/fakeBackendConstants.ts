@@ -60,8 +60,10 @@ export const FAKE_BACKEND_HAND_WRITTEN_ROUTES: readonly string[] = [
   'PUT /api/v1/projects/{id}/deployment-recipe',
   'GET /api/v1/projects/{id}/deployments',
   'POST /api/v1/projects/{id}/deployments',
+  'POST /api/v1/projects/{id}/deployments/sign-in-check',
   'GET /api/v1/groups/{id}/deployments',
   'POST /api/v1/groups/{id}/deployments',
+  'POST /api/v1/groups/{id}/deployments/sign-in-check',
   'GET /api/v1/deployment-group-runs/{id}',
 ]
 

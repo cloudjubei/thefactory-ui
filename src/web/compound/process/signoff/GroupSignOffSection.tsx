@@ -25,6 +25,7 @@ import { GroupTicketUpdatePanel } from '../TicketUpdateCard'
 import GroupLegChanges from './GroupLegChanges'
 import SignOffFileAdd from './SignOffFileAdd'
 import GroupSignOff from './GroupSignOff'
+import GroupSignOffDemo from './GroupSignOffDemo'
 import TestWithMeCard from './TestWithMeCard'
 import LoomWalkthroughPanel from './LoomWalkthroughPanel'
 
@@ -88,6 +89,14 @@ export default function GroupSignOffSection({
     [screen, group.id],
   )
 
+  const demoRepos = useMemo(
+    () =>
+      (screen?.repos ?? []).flatMap((repo) =>
+        repo.runId ? [{ legId: repo.legId, name: repo.name }] : [],
+      ),
+    [screen?.repos],
+  )
+
   const download = useCallback(
     (row: GroupSignOffAttachmentRow) => {
       void readAttachment(row.attachment).then((bytes) => {
@@ -142,11 +151,15 @@ export default function GroupSignOffSection({
         actionError={signOff.actionError}
         onDecide={signOff.decide}
         onComplete={signOff.complete}
+        onHoldComplete={signOff.holdComplete}
+        onResumeComplete={signOff.resumeComplete}
+        onRevive={signOff.revive}
         onRetry={signOff.retry}
         onBringInPushed={signOff.bringInPushed}
         onDownload={download}
         onOpenRun={onOpenLegRun}
         renderEvidence={renderEvidence}
+        demo={<GroupSignOffDemo groupRunId={group.id} repos={demoRepos} />}
         ticketUpdate={
           <div className="flex min-w-0 flex-col gap-2">
             <SignOffFileAdd places={filePlaces} files={{ ...signOffFiles, add: addFile }} />

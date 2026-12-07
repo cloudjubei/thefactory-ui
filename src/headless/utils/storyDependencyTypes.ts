@@ -86,12 +86,14 @@ export type DependencyChipProject = {
   projectId?: string
   /** Shown before the number, for a story or feature of another project. */
   project?: string
+  /** That project is an owner's tools: the chip names them with the wrench. */
+  tools?: boolean
 }
 
 /** A dependency as a chip shows it. */
 export type ResolvedDependency =
-  | { kind: 'missing'; display: string }
-  | { kind: 'loading'; display: string; project: string }
+  | ({ kind: 'missing'; display: string } & Pick<DependencyChipProject, 'project' | 'tools'>)
+  | { kind: 'loading'; display: string; project: string; tools?: boolean }
   | ({
       kind: 'story'
       display: string

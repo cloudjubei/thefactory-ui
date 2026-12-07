@@ -11,12 +11,14 @@ import {
 } from './remoteBrowser'
 import { normalizeAddress } from './webAddress'
 import {
+  REMOTE_BROWSER_AGENT_CLEAR_MS,
   REMOTE_BROWSER_EMPTY_STATE,
   REMOTE_BROWSER_EVENT,
   REMOTE_BROWSER_MESSAGE,
   REMOTE_BROWSER_TEXT,
 } from './remoteBrowserConstants'
 import type {
+  RemoteBrowserAgentActivityEvent,
   RemoteBrowserBox,
   RemoteBrowserFrame,
   RemoteBrowserInput,
@@ -61,6 +63,7 @@ export class RemoteBrowserStore {
   private readonly followed: string[]
   private readonly sessionProjects = new Map<string, string>()
   private readonly noteProjects = new Map<string, string>()
+  private agentClear: ReturnType<typeof setTimeout> | null = null
 
   private readonly options: RemoteBrowserStoreOptions
 
@@ -94,6 +97,9 @@ export class RemoteBrowserStore {
         this.follow(data.projectId)
         void this.refresh(data.projectId)
       }),
+      socket.on<RemoteBrowserAgentActivityEvent>(REMOTE_BROWSER_EVENT.agentActivity, (data) =>
+        this.onAgentActivity(data),
+      ),
       socket.onReconnect(() => {
         this.watching = null
         void this.refresh()
@@ -104,6 +110,7 @@ export class RemoteBrowserStore {
 
   stop(): void {
     this.started = false
+    this.stopAgentClear()
     this.sync()
     this.offs.splice(0).forEach((off) => off())
   }
@@ -548,6 +555,31 @@ export class RemoteBrowserStore {
     }
     this.watching = null
     this.set({ sessions, status: 'ended', draft: null })
+  }
+
+  private onAgentActivity({ projectId, chatKey, activity }: RemoteBrowserAgentActivityEvent): void {
+    const ours =
+      chatKey === getChatContextKey(this.options.context) ||
+      this.state.sessions.some((session) => session.sessionId === activity.sessionId)
+    if (!ours) return
+    this.follow(projectId)
+    if (activity.phase === 'start') {
+      this.stopAgentClear()
+      this.set({ agentActivity: activity })
+      return
+    }
+    const current = this.state.agentActivity
+    if (current?.sessionId !== activity.sessionId || current.action !== activity.action) return
+    this.stopAgentClear()
+    this.agentClear = setTimeout(() => {
+      this.agentClear = null
+      this.set({ agentActivity: null })
+    }, REMOTE_BROWSER_AGENT_CLEAR_MS)
+  }
+
+  private stopAgentClear(): void {
+    if (this.agentClear) clearTimeout(this.agentClear)
+    this.agentClear = null
   }
 
   private onRefused(data: SessionEvent & { error: string }): void {

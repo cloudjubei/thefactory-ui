@@ -21,7 +21,9 @@ import { Button } from '../../primitives/Button'
 import { Switch } from '../../primitives/Switch'
 import DeploymentPastList from './DeploymentPastList'
 import DeploymentRecipeEditor from './DeploymentRecipeEditor'
+import DeploymentRestart from './DeploymentRestart'
 import DeploymentRunPanel from './DeploymentRunPanel'
+import DeploymentSignInAsk from './DeploymentSignInAsk'
 import DeploymentStepList from './DeploymentStepList'
 import DeploymentStopDialog from './DeploymentStopDialog'
 
@@ -45,8 +47,10 @@ function StartForm({
   deployment: UseProjectDeployment
   renderModelChip?: DeploymentProjectPageProps['renderModelChip']
 }) {
+  const ask = deployment.page.recipeFolded ? undefined : deployment.page.signInAsk
   return (
     <div className="flex flex-col gap-3">
+      {ask ? <DeploymentSignInAsk {...ask} onDismiss={deployment.dismissSignInAsk} /> : null}
       <DeploymentStepList
         rows={recipe.steps}
         renderControl={(row) =>
@@ -75,9 +79,11 @@ function StartForm({
 }
 
 /**
- * A project's Deployment page, as design B lays it out: the run going on as a
- * step list with its decisions on the step they belong to; the recipe with its
- * optional steps to turn off, the agent and Start; and the deployments before,
+ * A project's Deployment page, as design B lays it out: the newest run as a
+ * step list with its decisions on the step they belong to, kept with how it
+ * ended — one that stopped or failed offers Start again in place; the recipe
+ * with its optional steps to turn off, the agent and Start, asking for a
+ * sign-in first when the deploy check needs one; and the deployments before,
  * each opening on a press.
  */
 export default function DeploymentProjectPage({
@@ -135,9 +141,23 @@ export default function DeploymentProjectPage({
                 {DEPLOYMENT_CURRENT_HEADING}
               </h2>
               <DeploymentRunPanel run={page.current} actions={deployment} />
+              {page.restart ? (
+                <DeploymentRestart
+                  restart={page.restart}
+                  modelChip={deployment.modelChip}
+                  {...(renderModelChip ? { renderModelChip } : {})}
+                  onToggleSkip={(stepId) =>
+                    deployment.toggleRestartSkip(page.restart!.projectId, stepId)
+                  }
+                  onStart={() => void deployment.restart(page.restart!.runId)}
+                />
+              ) : null}
+              {page.signInAsk && page.recipeFolded ? (
+                <DeploymentSignInAsk {...page.signInAsk} onDismiss={deployment.dismissSignInAsk} />
+              ) : null}
             </section>
           ) : null}
-          {page.current ? (
+          {page.recipeFolded ? (
             <section className="flex flex-col gap-3 rounded-[10px] border border-(--border-subtle) bg-(--surface-raised) p-3.5">
               <div className="flex items-center justify-between gap-2">
                 <button

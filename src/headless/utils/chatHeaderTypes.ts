@@ -1,3 +1,4 @@
+import type { ChatToolsRef } from './chatToolsRefTypes'
 import type { ChatContext, Feature, ProcessRun, Story } from 'thefactory-tools/types'
 
 import type { ChatContextFillView } from './chatContextFillTypes'
@@ -48,6 +49,8 @@ export type ChatHeaderInput = {
   listHidden?: boolean
   /** How full the chat's working context is, once a turn has finished. */
   contextFill?: ChatContextFillView
+  /** The chat is about a story or feature of an owner's tools: named by the tools and its number. */
+  tools?: ChatToolsRef
 }
 
 /** A status pill in the package's semantic tones. */

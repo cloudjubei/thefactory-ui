@@ -1,3 +1,4 @@
+import type { ChatToolsRef } from './chatToolsRefTypes'
 import { getChatContext } from 'thefactory-tools/utils'
 import { formatChatTitle } from './chatTitle'
 import { cleanCliToolName } from './cliRunner'
@@ -242,6 +243,11 @@ export function collapsedMessage(
 export function chatTitleFromContextId(
   chatContextId: string | undefined,
   projectTitle?: (projectId: string) => string | undefined,
+  toolsRef?: (context: {
+    projectId?: string
+    storyId?: string
+    featureId?: string
+  }) => ChatToolsRef | undefined,
 ): string | undefined {
   if (!chatContextId) return undefined
   const context = getChatContext(chatContextId)
@@ -257,5 +263,10 @@ export function chatTitleFromContextId(
   ) {
     return projectName ? `a topic in ${projectName}` : undefined
   }
-  return formatChatTitle({ context, ...(projectName ? { projectName } : {}) })
+  const tools = toolsRef?.(context)
+  return formatChatTitle({
+    context,
+    ...(projectName ? { projectName } : {}),
+    ...(tools ? { tools } : {}),
+  })
 }

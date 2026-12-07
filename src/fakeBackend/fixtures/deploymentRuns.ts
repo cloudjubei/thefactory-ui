@@ -1,7 +1,7 @@
 import type { DeploymentRun } from 'thefactory-tools/types'
 import { FakeDeployments } from '../FakeDeployments'
 
-const refuse = (_status: 400 | 409, message: string): never => {
+const refuse = (_status: 400 | 404 | 409, message: string): never => {
   throw new Error(message)
 }
 

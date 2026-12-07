@@ -128,3 +128,34 @@ describe('RemoteBrowserView pointing from outside', () => {
     expect(bar.onNoteAdded).toHaveBeenCalledOnce()
   })
 })
+
+describe('RemoteBrowserView watching the agent', () => {
+  it('draws the agent’s pointer on what it picks, mapped onto the frame as drawn', () => {
+    const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(500)
+    const height = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(400)
+    const view = render(
+      <RemoteBrowserView
+        state={{
+          ...STATE,
+          agentActivity: {
+            sessionId: 's',
+            action: 'picking',
+            phase: 'start',
+            rect: { x: 100, y: 200, width: 80, height: 40 },
+          },
+        }}
+        store={fakeStore()}
+      />,
+    )
+    width.mockRestore()
+    height.mockRestore()
+    const pointer = view.container.querySelector<HTMLElement>('[data-agent-pointer]')!
+    expect(pointer.style.left).toBe('70px')
+    expect(pointer.style.top).toBe('110px')
+  })
+
+  it('draws no agent on the page while it does nothing', () => {
+    const view = render(<RemoteBrowserView state={STATE} store={fakeStore()} />)
+    expect(view.container.querySelector('[data-agent-pointer]')).toBeNull()
+  })
+})

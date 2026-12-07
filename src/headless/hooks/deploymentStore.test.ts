@@ -3,6 +3,8 @@ import type { DeploymentRun } from 'thefactory-tools/types'
 import { OSC_RECIPE, OSC_STEPS, T0, runAt } from '../utils/testUtils/deploymentFakes'
 
 const api = vi.hoisted(() => ({
+  checkDeploymentSignIn: vi.fn(),
+  checkGroupDeploymentSignIn: vi.fn(),
   confirmDeploymentStep: vi.fn(),
   getDeploymentRecipe: vi.fn(),
   getDeploymentStepLog: vi.fn(),
@@ -320,6 +322,188 @@ describe('starting a project’s deployment', () => {
   })
 })
 
+describe('asking for a sign-in before a start', () => {
+  const need = {
+    provider: 'aws',
+    reason: 'Sign in to AWS to start: this deployment checks its deploy there.',
+    neededUntil: T0 + 3_600_000,
+  }
+  const signInRefusal = () =>
+    Object.assign(new Error(need.reason), {
+      isAxiosError: true,
+      response: { status: 409, data: { error: need.reason, signIn: need } },
+    })
+
+  it('checks a project start with its skips, keeping the newest answer and none on a failure', async () => {
+    const store = await storeWith([])
+    const first = deferred<unknown>()
+    api.checkDeploymentSignIn.mockReturnValueOnce(first.promise).mockResolvedValueOnce(null)
+    const overtaken = store.checkSignIn([{ projectId: 'compass-be', skipStepIds: ['slack-tests'] }])
+    await store.checkSignIn([{ projectId: 'compass-be', skipStepIds: [] }])
+    first.resolve(need)
+    await overtaken
+    expect(store.getState().signInNeed).toBeNull()
+    expect(api.checkDeploymentSignIn).toHaveBeenNthCalledWith(1, 'compass-be', {
+      skipStepIds: ['slack-tests'],
+    })
+    expect(api.checkDeploymentSignIn).toHaveBeenNthCalledWith(2, 'compass-be', {})
+    api.checkDeploymentSignIn.mockResolvedValueOnce(need)
+    await store.checkSignIn([{ projectId: 'compass-be' }])
+    expect(store.getState().signInNeed).toEqual(need)
+    api.checkDeploymentSignIn.mockRejectedValueOnce(new Error('offline'))
+    await store.checkSignIn([{ projectId: 'compass-be' }])
+    expect(store.getState().signInNeed).toBeUndefined()
+    const late = deferred<unknown>()
+    api.checkDeploymentSignIn.mockReturnValueOnce(late.promise).mockResolvedValueOnce(null)
+    const failing = store.checkSignIn([{ projectId: 'compass-be' }])
+    await store.checkSignIn([{ projectId: 'compass-be' }])
+    late.reject(new Error('late'))
+    await failing
+    expect(store.getState().signInNeed).toBeNull()
+  })
+
+  it('checks a group start as one, and nothing to check with nothing picked', async () => {
+    const store = await storeWith([], GROUP)
+    api.checkGroupDeploymentSignIn.mockResolvedValueOnce(need)
+    await store.checkSignIn([
+      { projectId: 'compass-be', skipStepIds: ['slack-tests'] },
+      { projectId: 'web' },
+    ])
+    expect(api.checkGroupDeploymentSignIn).toHaveBeenCalledWith('osc', {
+      projects: [{ projectId: 'compass-be', skipStepIds: ['slack-tests'] }, { projectId: 'web' }],
+    })
+    expect(store.getState().signInNeed).toEqual(need)
+    await store.checkSignIn([])
+    expect(store.getState().signInNeed).toBeNull()
+    expect(api.checkGroupDeploymentSignIn).toHaveBeenCalledTimes(1)
+  })
+
+  it('asks for the sign-in a check found instead of starting, then starts once signed in', async () => {
+    const store = await storeWith([])
+    api.checkDeploymentSignIn.mockResolvedValueOnce(need)
+    await store.checkSignIn([{ projectId: 'compass-be' }])
+    const input = {
+      title: 'compass-be',
+      skipStepIds: ['slack-tests'],
+      agent: { runner: 'api' as const },
+    }
+    expect(await store.start('compass-be', input)).toBeUndefined()
+    expect(api.startDeployment).not.toHaveBeenCalled()
+    expect(store.shownRuns()).toEqual([])
+    expect(store.getState().signInAsk).toEqual({
+      need,
+      start: { kind: 'project', projectId: 'compass-be', ...input },
+    })
+    const started = runAt(0, 'running', { id: 'new' })
+    api.startDeployment.mockResolvedValueOnce(started)
+    expect(await store.resumeStart()).toBe(true)
+    expect(api.startDeployment).toHaveBeenCalledWith('compass-be', {
+      runner: 'api',
+      skipStepIds: ['slack-tests'],
+      decidedVia: 'web',
+    })
+    expect(store.getState().signInAsk).toBeUndefined()
+    expect(store.shownRuns().map((r) => r.id)).toEqual(['new'])
+    expect(await store.resumeStart()).toBe(false)
+  })
+
+  it('asks for the sign-in a refusal names, with no error, and can be left', async () => {
+    const store = await storeWith([])
+    api.startDeployment.mockRejectedValueOnce(signInRefusal())
+    expect(
+      await store.start('compass-be', { title: 't', skipStepIds: [], agent: {} }),
+    ).toBeUndefined()
+    expect(store.getState()).toMatchObject({ error: null, signInAsk: { need }, signInNeed: need })
+    expect(store.shownRuns()).toEqual([])
+    store.dismissSignInAsk()
+    expect(store.getState().signInAsk).toBeUndefined()
+    store.dismissSignInAsk()
+    expect(store.getState().signInAsk).toBeUndefined()
+  })
+
+  it('asks a group start for the one sign-in, then starts every project once signed in', async () => {
+    const store = await storeWith([], GROUP)
+    const projects = [{ projectId: 'compass-be', title: 'compass-be', skipStepIds: [] }]
+    api.checkGroupDeploymentSignIn.mockResolvedValueOnce(need)
+    await store.checkSignIn([{ projectId: 'compass-be' }])
+    expect(await store.startGroup({ projects, agent: {} })).toBe(false)
+    expect(api.startGroupDeployment).not.toHaveBeenCalled()
+    expect(store.getState().signInAsk).toEqual({
+      need,
+      start: { kind: 'group', projects, agent: {} },
+    })
+    const groupRun = { id: 'g1', groupId: 'osc', runIds: ['be-run'], createdAt: T0 }
+    api.startGroupDeployment.mockResolvedValueOnce({
+      groupRun,
+      runs: [runAt(0, 'running', { id: 'be-run', groupRunId: 'g1' })],
+    })
+    expect(await store.resumeStart()).toBe(true)
+    expect(api.startGroupDeployment).toHaveBeenCalledTimes(1)
+    api.startGroupDeployment.mockRejectedValueOnce(signInRefusal())
+    const again = await storeWith([], GROUP)
+    expect(await again.startGroup({ projects, agent: {} })).toBe(false)
+    expect(again.getState()).toMatchObject({ error: null, signInAsk: { need } })
+  })
+})
+
+describe('starting a project again in its group deployment', () => {
+  const groupRun = { id: 'g1', groupId: 'osc', runIds: ['be-run', 'web-run'], createdAt: T0 }
+
+  it('shows the new run in the stopped one’s place at once, and puts it there in the group', async () => {
+    api.listGroupDeployments.mockResolvedValue([groupRun])
+    const stopped = runAt(3, 'failed', { id: 'be-run', groupRunId: 'g1', status: 'stopped' })
+    const web = runAt(2, 'running', { id: 'web-run', projectId: 'web', groupRunId: 'g1' })
+    const store = await storeWith([stopped, web], GROUP)
+    const answer = deferred<DeploymentRun>()
+    api.startDeployment.mockReturnValueOnce(answer.promise)
+    const going = store.start('compass-be', {
+      title: 'compass-be',
+      skipStepIds: [],
+      agent: {},
+      groupRunId: 'g1',
+    })
+    expect(store.shownRuns().find((r) => r.id.startsWith('starting-'))).toMatchObject({
+      groupRunId: 'g1',
+    })
+    answer.resolve(runAt(0, 'running', { id: 'be-2', groupRunId: 'g1' }))
+    await going
+    expect(api.startDeployment).toHaveBeenCalledWith('compass-be', {
+      groupRunId: 'g1',
+      decidedVia: 'web',
+    })
+    expect(store.getState().groupRuns).toEqual([
+      { ...groupRun, runIds: ['be-2', 'web-run'], earlierRunIds: ['be-run'] },
+    ])
+  })
+
+  it('starts again even with a sign-in check that found one, leaving the backend to say', async () => {
+    api.listGroupDeployments.mockResolvedValue([groupRun, { ...groupRun, id: 'g0' }])
+    const stopped = runAt(3, 'failed', { id: 'be-run', groupRunId: 'g1', status: 'stopped' })
+    const store = await storeWith([stopped], GROUP)
+    api.checkGroupDeploymentSignIn.mockResolvedValueOnce({
+      provider: 'aws',
+      reason: 'r',
+      neededUntil: 1,
+    })
+    await store.checkSignIn([{ projectId: 'web' }])
+    api.startDeployment.mockResolvedValueOnce(
+      runAt(0, 'running', { id: 'be-run', groupRunId: 'g1' }),
+    )
+    await store.start('compass-be', { title: 't', skipStepIds: [], agent: {}, groupRunId: 'g1' })
+    expect(api.startDeployment).toHaveBeenCalledTimes(1)
+    expect(store.getState().groupRuns[0]).toEqual(groupRun)
+    expect(store.getState().groupRuns[1]).toEqual({ ...groupRun, id: 'g0' })
+  })
+
+  it('adds the new run to a group it had no run in', async () => {
+    api.listGroupDeployments.mockResolvedValue([{ ...groupRun, runIds: ['web-run'] }])
+    const store = await storeWith([], GROUP)
+    api.startDeployment.mockResolvedValueOnce(runAt(0, 'running', { id: 'be-2', groupRunId: 'g1' }))
+    await store.start('compass-be', { title: 't', skipStepIds: [], agent: {}, groupRunId: 'g1' })
+    expect(store.getState().groupRuns[0]!.runIds).toEqual(['web-run', 'be-2'])
+  })
+})
+
 describe('starting a group deployment', () => {
   const projects = [
     { projectId: 'compass-be', title: 'compass-be', skipStepIds: ['slack-tests'] },
@@ -492,6 +676,21 @@ describe('carrying on', () => {
     const going = await storeWith([runAt(1, 'running')])
     expect(await going.askCarryOn('run-1', 'slack-tests')).toBe(false)
     expect(api.skipDeploymentStep).not.toHaveBeenCalled()
+  })
+
+  it('asks to carry on past a failed CI wait, though it is required', async () => {
+    const failedCi = runAt(5, 'failed', { status: 'failed' })
+    const store = await storeWith([failedCi])
+    api.skipDeploymentStep.mockResolvedValueOnce({
+      ...failedCi,
+      pendingSkip: { stepId: 'ci-dev', error: 'CI failed on dev: Playwright.', askedAt: T0 },
+      updatedAt: T0 + 5000,
+    })
+    expect(await store.askCarryOn('run-1', 'ci-dev')).toBe(true)
+    expect(api.skipDeploymentStep).toHaveBeenCalledWith('run-1', {
+      stepId: 'ci-dev',
+      decidedVia: 'web',
+    })
   })
 
   it('carries on on the second click only once the backend itself asked', async () => {

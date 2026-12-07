@@ -9,7 +9,9 @@ import {
   PROCESS_RUN_WAITING_TITLE,
   isProcessRunHistoryOnly,
   processRunAttentionSections,
-  processRunHomeLabel,
+  ownerRunListRequest,
+  processRunHome,
+  processRunOpenScope,
   processRunListRow,
   processRunSpend,
   processRunWaitingCount,
@@ -25,6 +27,7 @@ import {
   type ChatsSeenMap,
   type ProcessNodeRunRef,
   type ProcessRun,
+  type ProcessRunHome,
   type ProcessRunAttentionSection,
   type ProcessRunChatNews,
 } from '../../headless'
@@ -78,17 +81,26 @@ type Mode = 'current' | 'history'
 export default function ProcessRunsView({
   projectId,
   selectedRunId,
-  onSelectRun,
+  onSelectRun: onSelectRunProp,
   onOpenSettings,
   onStartRun,
   chatsSeen,
 }: ProcessRunsViewProps) {
   const { theme } = useNativeTheme()
-  const { isLoaded, runs, current, history } = useProcessRuns(projectId)
-  const projects = useProjectsOptional()?.projects
+  const projects = useProjectsOptional()?.allProjects
+  const request = useMemo(() => ownerRunListRequest(projectId, projects), [projectId, projects])
+  const { isLoaded, runs, current, history } = useProcessRuns(request)
   const homeOf = useCallback(
-    (run: ProcessRun) => processRunHomeLabel(run, projectId, projects),
+    (run: ProcessRun) => processRunHome(run, projectId, projects),
     [projectId, projects],
+  )
+  const scope = useMemo((): WorkScope => ({ kind: 'project', projectId }), [projectId])
+  const onSelectRun = useCallback(
+    (runId: string, runScope: WorkScope) => {
+      const run = runs.find((one) => one.id === runId)
+      onSelectRunProp(runId, run ? processRunOpenScope(run, scope, projects) : runScope)
+    },
+    [runs, scope, projects, onSelectRunProp],
   )
   const { settings } = useAppSettings()
   const badgeColor = settings.notifications.badgeColors.processes
@@ -109,7 +121,6 @@ export default function ProcessRunsView({
     if (selectedIsHistory) setMode('history')
   }, [selectedIsHistory])
   const rows = mode === 'current' ? current : history
-  const scope = useMemo((): WorkScope => ({ kind: 'project', projectId }), [projectId])
   // One clock for the list — ticks while any run has a step working, so its
   // row's time advances; every other row is fixed at its ledger total.
   const now = useDurationTimer(current.some((r) => r.totals?.ticking === true))
@@ -219,7 +230,7 @@ export default function ProcessRunsView({
   )
 }
 
-function RunSection({
+export function RunSection({
   section,
   badgeColor,
   now,
@@ -239,7 +250,7 @@ function RunSection({
   selectedRunId: string | undefined
   onSelectRun: (runId: string, scope: WorkScope) => void
   /** The home project a run names on its row: one listed here from another project. */
-  homeOf: (run: ProcessRun) => string | undefined
+  homeOf: (run: ProcessRun) => ProcessRunHome | undefined
 }) {
   const { status } = useNativeTheme()
   const fg = status[section.tone].softFg
@@ -285,7 +296,7 @@ function RunSection({
   )
 }
 
-function RunRow({
+export function RunRow({
   run,
   now,
   stopNow,
@@ -301,7 +312,7 @@ function RunRow({
   chatNews: ProcessRunChatNews | undefined
   selected: boolean
   /** Its home project, when it is listed here from another project. */
-  home: string | undefined
+  home: ProcessRunHome | undefined
   onPress: () => void
 }) {
   const { theme, status } = useNativeTheme()
@@ -360,7 +371,7 @@ function RunRow({
         >
           {row.line}
         </Text>
-        {home ? <ProjectChip label={home} nonActionable /> : null}
+        {home ? <ProjectChip label={home.label} tools={home.tools} nonActionable /> : null}
         {spend ? <CostChip label={spend.label} cost={run.totals} title={spend.title} /> : null}
       </View>
     </Pressable>

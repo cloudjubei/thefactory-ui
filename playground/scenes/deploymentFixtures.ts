@@ -1,4 +1,10 @@
-import type { DeploymentRecipe, DeploymentRun, DeploymentStep } from 'thefactory-tools/types'
+import type {
+  DeploymentRecipe,
+  DeploymentRun,
+  DeploymentSignInNeed,
+  DeploymentStep,
+} from 'thefactory-tools/types'
+import { DEPLOYMENT_AWS_SIGN_IN_NEEDED } from 'thefactory-tools/constants'
 import {
   deploymentGroupPageView,
   deploymentGroupRunStacks,
@@ -9,6 +15,8 @@ import {
   NO_LAUNCH_AGENT_PICK,
   type DeploymentGroupRunRecord,
   type DeploymentNotStarted,
+  type DeploymentRestartPicks,
+  type DeploymentSignInAsk,
   type DeploymentRunActions,
   type DeploymentStartPicks,
   type LaunchModelChipSlot,
@@ -28,7 +36,6 @@ import {
   FAKE_AMPLIFY_JOB_ID,
   FAKE_AMPLIFY_RELEASE_STEPS,
   FAKE_AMPLIFY_URL,
-  FAKE_AWS_SIGN_IN_ERROR,
   FAKE_DEPLOY_AT,
   FAKE_DEPLOY_SHA,
   FAKE_RELEASE_NO_TESTS_STEPS,
@@ -188,23 +195,171 @@ export const DEPLOY_FAILED = amplifyRunAt('deploy-failed', (run) => {
   }
 })
 
-/** The deploy step could not read Amplify without an AWS sign-in: it asks for one, then Retry. */
+/** The deploy check found no AWS sign-in: it holds, waiting for one, and carries on by itself. */
 export const DEPLOY_SIGN_IN = amplifyRunAt('deploy-sign-in', (run) => {
-  run.status = 'failed'
+  run.status = 'running'
+  run.signIn = {
+    provider: 'aws',
+    kind: 'waiting',
+    reason: DEPLOYMENT_AWS_SIGN_IN_NEEDED,
+    askedAt: DEPLOY_STARTED,
+  }
   run.steps[DEPLOY_STEP] = {
-    status: 'failed',
+    status: 'waiting',
     attempts: [
       {
         startedAt: DEPLOY_STARTED,
-        endedAt: DEPLOY_STARTED + 5_000,
         logBytes: 0,
         sha: FAKE_DEPLOY_SHA,
-        error: FAKE_AWS_SIGN_IN_ERROR,
         needsSignIn: 'aws',
+        signInHeldSince: DEPLOY_STARTED,
       },
     ],
   }
 })
+
+/** Waiting at the merge into main with the AWS sign-in ending before the deploy check after it. */
+export const ENDING_SOON = amplifyRunAt('ending-soon', (run) => {
+  const at = run.recipe.steps.findIndex((s) => s.id === 'merge-main')
+  run.cursor = at
+  run.status = 'awaiting-confirmation'
+  for (const step of run.recipe.steps.slice(at))
+    run.steps[step.id] = { status: 'pending', attempts: [] }
+  run.steps['merge-main'] = {
+    status: 'waiting',
+    attempts: [{ startedAt: DEPLOY_STARTED, logBytes: 0, sha: FAKE_DEPLOY_SHA }],
+  }
+  run.pendingConfirmation = {
+    stepId: 'merge-main',
+    what: 'Merges staging into main and pushes main to GitHub.',
+    branch: 'main',
+    sha: FAKE_DEPLOY_SHA,
+    commits: [{ sha: FAKE_DEPLOY_SHA, subject: 'Release v4.18.0' }],
+  }
+  run.signIn = {
+    provider: 'aws',
+    kind: 'ending-soon',
+    reason: 'Your AWS sign-in ends soon and a deploy check is still ahead. Sign in to AWS again.',
+    endsAt: DEPLOY_NOW + 20 * 60_000,
+    askedAt: DEPLOY_NOW,
+  }
+})
+
+/** The sign-in a start of the Amplify release asks for first. */
+export const START_NEED: DeploymentSignInNeed = {
+  provider: 'aws',
+  reason: 'Sign in to AWS to start: this deployment checks its deploy there.',
+  neededUntil: DEPLOY_NOW + 45 * 60_000,
+}
+
+export const START_ASK: DeploymentSignInAsk = {
+  need: START_NEED,
+  start: {
+    kind: 'project',
+    projectId: 'overseer-local',
+    title: 'Overseer Desktop',
+    skipStepIds: [],
+    agent: {},
+  },
+}
+
+/** An agent fixing the failing Slack tests, its run known. */
+export const FIXING = runningAt(FAKE_RELEASE_STEPS, 'slack-tests', { skippedStepIds: [] })
+FIXING.steps['slack-tests']!.attempts[0]!.fixing = {
+  round: 1,
+  agentRunId: 'fixer-run-1',
+  startedAt: DEPLOY_NOW - 4 * 60_000,
+}
+
+/** What the fixer has said so far, as its chat holds it. */
+export const FIXER_CHAT = {
+  context: { type: 'AGENT_RUN_TASK', projectId: 'thefactory-tools', agentRunId: 'fixer-run-1' },
+  messages: [
+    {
+      role: 'user',
+      content: 'A deployment ran `npm run prepare_slack_tests` on dev and it failed…',
+    },
+    {
+      role: 'assistant',
+      content:
+        'The failure is in src/slack/digest.spec.ts: the digest sorts channels by name, the test expects them by activity.',
+    },
+    {
+      role: 'assistant',
+      content: 'Sorting by last activity in buildDigest, then running the spec again.',
+    },
+  ],
+}
+
+/** The Slack tests failed on something outside the code: the fixer said what, and the step needs the person. */
+export const ENVIRONMENT_FAILED = runningAt(FAKE_RELEASE_STEPS, 'slack-tests', {
+  id: 'environment-failed',
+  status: 'failed',
+  skippedStepIds: [],
+})
+ENVIRONMENT_FAILED.steps['slack-tests'] = {
+  status: 'failed',
+  attempts: [
+    {
+      ...fakeAttempt('slack-tests', DEPLOY_NOW - 6 * 60_000),
+      exitCode: 2,
+      environment: 'nothing answers at 127.0.0.1:3000 (compass-be)',
+      error: 'Needs you: nothing answers at 127.0.0.1:3000 (compass-be)',
+      agentRunIds: ['fixer-run-2'],
+    },
+  ],
+}
+
+/** The Slack tests need TheFactory Backend running: Overseer starts it from its own clone first. */
+export const NEEDS_RUNNING_STEPS: DeploymentStep[] = FAKE_RELEASE_STEPS.map((s) =>
+  s.id === 'slack-tests'
+    ? { ...s, needsRunning: [{ projectId: 'thefactory-backend', url: 'http://127.0.0.1:3000' }] }
+    : s,
+)
+
+export const STARTING_NEEDED = runningAt(NEEDS_RUNNING_STEPS, 'slack-tests', {
+  id: 'starting-needed',
+  skippedStepIds: [],
+})
+STARTING_NEEDED.steps['slack-tests']!.attempts[0]!.starting = {
+  projectId: 'thefactory-backend',
+  url: 'http://127.0.0.1:3000',
+}
+
+/** CI on dev failed: Playwright ran while the backend it tests against was mid-deploy. */
+export const CI_FAILED = runningAt(FAKE_RELEASE_STEPS, 'ci-dev', {
+  id: 'ci-failed',
+  status: 'failed',
+})
+CI_FAILED.steps['ci-dev'] = {
+  status: 'failed',
+  attempts: [
+    {
+      ...fakeAttempt('ci-dev', DEPLOY_NOW - 9 * 60_000),
+      sha: FAKE_DEPLOY_SHA,
+      error: 'CI failed on dev: Playwright (failure) https://ci/pw.',
+      ci: {
+        state: 'failed',
+        runs: [
+          { name: 'lint', url: 'https://ci/lint', conclusion: 'success' },
+          { name: 'Playwright', url: 'https://ci/pw', conclusion: 'failure' },
+        ],
+      },
+    },
+  ],
+}
+
+/** Carry on asked once at the failed CI: the second press goes on to the merge into staging. */
+export const CI_CARRY_ASKED: DeploymentRun = {
+  ...CI_FAILED,
+  id: 'ci-carry-asked',
+  pendingSkip: {
+    stepId: 'ci-dev',
+    error: 'CI failed on dev: Playwright (failure) https://ci/pw.',
+    next: 'Merge dev into staging',
+    askedAt: DEPLOY_NOW,
+  },
+}
 
 /** The editor on a deploy step: its app, region, branch and Slack channel. */
 export const DEPLOY_EDIT_STEPS: DeploymentStep[] = FAKE_AMPLIFY_RELEASE_STEPS.slice(-3)
@@ -221,6 +376,9 @@ const actions = (): DeploymentRunActions => ({
   logOf: (_runId, stepId) => FAKE_STEP_OUTPUT[stepId] ?? '',
   acting: () => false,
   dismissError: noop,
+  toggleRestartSkip: noop,
+  restart: resolved,
+  dismissSignInAsk: noop,
 })
 
 const chipSlot: LaunchModelChipSlot = {
@@ -238,8 +396,9 @@ const chipSlot: LaunchModelChipSlot = {
 export function projectDeployment(input: {
   recipe: DeploymentRecipe | null
   runs?: DeploymentRun[]
-  watched?: string[]
   skips?: string[]
+  restartSkips?: string[]
+  signInAsk?: DeploymentSignInAsk
   stopAsked?: string
   error?: string
 }): UseProjectDeployment {
@@ -252,8 +411,10 @@ export function projectDeployment(input: {
     page: deploymentProjectPageView({
       recipe: input.recipe,
       runs,
-      watched: input.watched ?? [],
       skips: input.skips ?? [],
+      ...(input.restartSkips ? { restartSkips: input.restartSkips } : {}),
+      ...(input.signInAsk ? { signInAsk: input.signInAsk } : {}),
+      titles: Object.fromEntries(GROUP_PROJECTS.map((p) => [p.id, p.title])),
       now: DEPLOY_NOW,
     }),
     steps: input.recipe?.steps ?? [],
@@ -269,6 +430,7 @@ export function projectDeployment(input: {
       const run = runs.find((r) => r.id === runId)
       return run ? deploymentRunView(run, DEPLOY_NOW) : undefined
     },
+    neededProjects: GROUP_PROJECTS.slice(1),
   }
 }
 
@@ -291,6 +453,10 @@ export function recipeDraft(
     setKind: noop,
     setField: noop,
     setFlag: noop,
+    neededProjects: GROUP_PROJECTS.slice(1),
+    addNeed: noop,
+    removeNeed: noop,
+    setNeed: noop,
     save: async () => {},
   }
 }
@@ -320,6 +486,8 @@ export function groupDeployment(input: {
   notStarted?: DeploymentNotStarted[]
   picks?: DeploymentStartPicks
   watched?: string[]
+  restartPicks?: DeploymentRestartPicks
+  signInAsk?: DeploymentSignInAsk
 }): UseGroupDeployment {
   const runs = input.runs ?? []
   const groupRuns = input.groupRuns ?? []
@@ -339,6 +507,8 @@ export function groupDeployment(input: {
       notStarted: input.notStarted ?? [],
       watched: input.watched ?? [],
       picks: input.picks ?? { unpicked: [], skips: { 'thefactory-tools': ['slack-tests'] } },
+      ...(input.restartPicks ? { restartPicks: input.restartPicks } : {}),
+      ...(input.signInAsk ? { signInAsk: input.signInAsk } : {}),
       now: DEPLOY_NOW,
     }),
     togglePick: noop,
@@ -413,6 +583,47 @@ export const GROUP_PAST: DeploymentGroupRunRecord = {
   groupId: 'overseer',
   runIds: GROUP_PAST_RUNS.map((r) => r.id),
   createdAt: DONE.createdAt,
+}
+
+/** A group deployment where TheFactory Tools was stopped while TheFactory Backend runs on. */
+export const GROUP_STOPPED_RUNS = [
+  inGroup(STOPPED, 'thefactory-tools', 'TheFactory Tools', 'g-stopped'),
+  inGroup(
+    runningAt(FAKE_RELEASE_NO_TESTS_STEPS, 'ci-dev'),
+    'thefactory-backend',
+    'TheFactory Backend',
+    'g-stopped',
+  ),
+]
+
+export const GROUP_STOPPED: DeploymentGroupRunRecord = {
+  id: 'g-stopped',
+  groupId: 'overseer',
+  runIds: GROUP_STOPPED_RUNS.map((r) => r.id),
+  createdAt: FAKE_DEPLOY_AT,
+}
+
+/** TheFactory Tools started again in the same group deployment, its stopped run kept as earlier. */
+export const GROUP_RESTARTED_RUNS = [
+  ...GROUP_STOPPED_RUNS,
+  inGroup(
+    runningAt(FAKE_RELEASE_STEPS, 'release', { createdAt: DEPLOY_NOW - 2 * 60_000 }),
+    'thefactory-tools',
+    'TheFactory Tools',
+    'g-stopped-again',
+  ),
+].map((r) => (r.id === 'thefactory-tools-g-stopped-again' ? { ...r, groupRunId: 'g-stopped' } : r))
+
+export const GROUP_RESTARTED: DeploymentGroupRunRecord = {
+  ...GROUP_STOPPED,
+  runIds: ['thefactory-tools-g-stopped-again', 'thefactory-backend-g-stopped'],
+  earlierRunIds: ['thefactory-tools-g-stopped'],
+}
+
+/** A group start of the Amplify release asking for the one AWS sign-in. */
+export const GROUP_START_ASK: DeploymentSignInAsk = {
+  need: START_NEED,
+  start: { kind: 'group', projects: [], agent: {} },
 }
 
 export { CARRY_ON_ASKED, FAILED_OPTIONAL, FAILED_REQUIRED, PAST, WAITING_CONFIRM }

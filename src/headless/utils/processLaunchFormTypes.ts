@@ -4,6 +4,7 @@ import type {
   ProcessInputRef,
   ProcessInputValue,
   ProcessVariant,
+  ToolsFileRef,
 } from 'thefactory-tools/types'
 
 /** A repo a variant takes a ref for: a part of how the product is served, or the project itself. */
@@ -37,8 +38,8 @@ export type ProcessLaunchRefDraft = {
   patchLabel?: string
 }
 
-/** What a field of the form holds: words, or a row per repo. */
-export type ProcessLaunchFieldDraft = string | readonly ProcessLaunchRefDraft[]
+/** What a field of the form holds: words, a row per repo, or a tools file. */
+export type ProcessLaunchFieldDraft = string | readonly ProcessLaunchRefDraft[] | ToolsFileRef
 
 /** One variant as the form holds it. */
 export type ProcessLaunchVariantDraft = {
@@ -75,7 +76,7 @@ export type ProcessLaunchProblem = {
 /** One chip of a folded variant row. */
 export type ProcessLaunchVariantChip = {
   key: string
-  kind: 'ref' | 'patch'
+  kind: 'ref' | 'patch' | 'file'
   text: string
 }
 

@@ -39,6 +39,8 @@ import {
   type ProcessRunBranch,
   type ProcessRunChatOpened,
   type ProcessStatusTone,
+  projectRefView,
+  useProjectsOptional,
 } from '../../../headless'
 import { nativeRadii, nativeSpace } from '../../../tokens/native'
 import type { ChatAttachmentFile } from '../../../headless/api'
@@ -114,6 +116,11 @@ export default function ProcessGroupPipeline({
   onOpenParentRun,
   onOpenTemplate,
 }: ProcessGroupPipelineProps) {
+  const allProjects = useProjectsOptional()?.allProjects
+  const branchProject = (projectId: string) => {
+    const ref = projectRefView(projectId, allProjects)
+    return ref.tools ? ref.label : projectId
+  }
   const { theme, status } = useNativeTheme()
   const chat = useProcessGroupRunChat(groupRunId)
   const {
@@ -566,7 +573,7 @@ export default function ProcessGroupPipeline({
                       numberOfLines={1}
                       style={{ fontSize: 11, color: theme.text.muted }}
                     >
-                      {`${b.projectId} · ${b.branch}`}
+                      {`${branchProject(b.projectId)} · ${b.branch}`}
                     </Text>
                   ))}
                 </View>

@@ -6,6 +6,7 @@ import type {
 } from 'thefactory-tools/types'
 import { processInputConditionHolds, processInputsProblem } from 'thefactory-tools/utils'
 import { PROCESS_INPUT_VALUES_KEY } from 'thefactory-tools/constants'
+import { asToolsFileRef } from './ownerTools'
 
 import {
   PROCESS_LAUNCH_COPY,
@@ -132,6 +133,7 @@ function askedField(
   repos: ProcessLaunchRepos,
 ): ProcessLaunchFieldDraft {
   if (field.kind === 'refs') return askedRefs(value, repos)
+  if (field.kind === 'tools-file') return asToolsFileRef(value) ?? ''
   if (field.kind === 'choice') {
     const offered = (field.options ?? []).some((option) => option.value === value)
     return offered ? String(value) : blankField(field, repos)
@@ -375,7 +377,9 @@ function fieldValue(
   kind: ProcessInputField['kind'],
   held: ProcessLaunchFieldDraft | undefined,
 ): unknown {
-  if (typeof held !== 'string') return refsValue(held ?? [])
+  if (kind === 'tools-file') return asToolsFileRef(held) ?? ''
+  if (held === undefined) return refsValue([])
+  if (typeof held !== 'string') return Array.isArray(held) ? refsValue(held) : ''
   return kind === 'number' ? numberOf(held) : held
 }
 
@@ -510,28 +514,33 @@ function variantChips(
     row.patchLabel ??
     notes.find((note) => note.id === row.patchNote)?.label ??
     PROCESS_LAUNCH_COPY.patchWritten
-  return Object.values(variant.values).flatMap((value) => {
+  return Object.entries(variant.values).flatMap(([name, value]) => {
     if (typeof value === 'string') return []
-    return value.flatMap((row): ProcessLaunchVariantChip[] => [
-      ...(row.ref.trim()
-        ? [
-            {
-              key: `ref:${row.repo.key}`,
-              kind: 'ref' as const,
-              text: processLaunchShortRef(row.ref.trim()),
-            },
-          ]
-        : []),
-      ...(row.patch || row.patchNote
-        ? [
-            {
-              key: `patch:${row.repo.key}`,
-              kind: 'patch' as const,
-              text: patchName(row),
-            },
-          ]
-        : []),
-    ])
+    const file = asToolsFileRef(value)
+    if (file) return [{ key: `file:${name}`, kind: 'file' as const, text: file.path }]
+    if (!Array.isArray(value)) return []
+    return (value as readonly ProcessLaunchRefDraft[]).flatMap(
+      (row): ProcessLaunchVariantChip[] => [
+        ...(row.ref.trim()
+          ? [
+              {
+                key: `ref:${row.repo.key}`,
+                kind: 'ref' as const,
+                text: processLaunchShortRef(row.ref.trim()),
+              },
+            ]
+          : []),
+        ...(row.patch || row.patchNote
+          ? [
+              {
+                key: `patch:${row.repo.key}`,
+                kind: 'patch' as const,
+                text: patchName(row),
+              },
+            ]
+          : []),
+      ],
+    )
   })
 }
 

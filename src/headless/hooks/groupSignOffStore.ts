@@ -3,6 +3,9 @@ import { extractErrorMessage } from '../api/errorMessage'
 import {
   completeGroupSignOff,
   decideGroupSignOff,
+  holdGroupSignOffComplete,
+  resumeGroupSignOffComplete,
+  reviveGroupRun,
   readGroupSignOff,
   readSignOffAttachment,
   retryGroupSignOff,
@@ -79,21 +82,71 @@ export class GroupSignOffStore extends SignOffOutputsStore<GroupSignOffData, Gro
   complete = async (): Promise<boolean> => {
     const before = this._state.data
     if (this._state.acting || !before?.complete || before.complete.completing) return false
-    this._set({
-      acting: 'complete',
-      actionError: null,
-      data: { ...before, canDecide: false, complete: { ...before.complete, completing: true } },
-    })
+    if (before.complete.unpublished?.length) return false
+    return this._optimistic(
+      'complete',
+      { ...before, canDecide: false, complete: { ...before.complete, completing: true } },
+      () => completeGroupSignOff(this._groupRunId, { decidedVia: this._client() }),
+      GROUP_SIGN_OFF_COMPLETE_TEXT.failed,
+    )
+  }
+
+  /**
+   * Hold the final steps of a Complete, or resume them, shown at once: the
+   * view says held (or not) before the answer comes, and goes back, with why,
+   * when it is refused. Sent once however often it is pressed; nothing is sent
+   * unless a Complete is under way and stands the other way.
+   */
+  holdComplete = (): Promise<boolean> => this._setHeld(true)
+
+  resumeComplete = (): Promise<boolean> => this._setHeld(false)
+
+  private async _setHeld(held: boolean): Promise<boolean> {
+    const before = this._state.data
+    const complete = before?.complete
+    if (this._state.acting || !before || !complete?.completing || !!complete.held === held) {
+      return false
+    }
+    const { held: _, ...rest } = complete
+    const after = held ? { ...rest, held: true as const } : rest
+    return this._optimistic(
+      held ? 'hold' : 'resume',
+      { ...before, complete: after },
+      () =>
+        (held ? holdGroupSignOffComplete : resumeGroupSignOffComplete)(this._groupRunId, {
+          decidedVia: this._client(),
+        }),
+      held ? GROUP_SIGN_OFF_COMPLETE_TEXT.holdFailed : GROUP_SIGN_OFF_COMPLETE_TEXT.resumeFailed,
+    )
+  }
+
+  /** Take a cancelled group run back up, shown at once as building again; refused, it goes back with why. */
+  revive = async (): Promise<boolean> => {
+    const before = this._state.data
+    if (this._state.acting || !before?.canRevive) return false
+    return this._optimistic(
+      'revive',
+      { ...before, status: 'running', canRevive: false },
+      () => reviveGroupRun(this._groupRunId, { decidedVia: this._client() }),
+      GROUP_SIGN_OFF_TEXT.reviveFailed,
+    )
+  }
+
+  private async _optimistic(
+    acting: NonNullable<GroupSignOffState['acting']>,
+    shown: GroupSignOffData,
+    send: () => Promise<unknown>,
+    failed: string,
+  ): Promise<boolean> {
+    const before = this._state.data
+    this._set({ acting, actionError: null, data: shown })
     this._version += 1
     try {
-      await completeGroupSignOff(this._groupRunId, { decidedVia: this._client() })
+      await send()
       await this.refresh()
       return true
     } catch (err) {
-      this._set({
-        data: before,
-        actionError: extractErrorMessage(err, GROUP_SIGN_OFF_COMPLETE_TEXT.failed),
-      })
+      this._set({ data: before, actionError: extractErrorMessage(err, failed) })
       await this.refresh()
       return false
     } finally {

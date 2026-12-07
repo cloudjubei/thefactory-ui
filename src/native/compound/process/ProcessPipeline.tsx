@@ -173,6 +173,7 @@ import {
   processWaitingTitleLine,
   PROCESS_PARKED_TICK_MS,
 } from '../../../headless'
+import { projectRefView } from '../../../headless/utils/ownerTools'
 import type { ChatContext } from '../../../headless/api'
 import { nativeRadii, nativeSpace } from '../../../tokens/native'
 import type { ProcessRunBranch } from '../../../headless'
@@ -226,6 +227,7 @@ import StepPreview from './pipeline/StepPreview'
 import StepScreen, { type StepPanelTarget } from './pipeline/StepScreen'
 import { RunModelChip, VerdictBadge, type SaveFileHandler } from '../chat/signoff'
 import CostChip from '../chips/CostChip'
+import ProjectChip from '../chips/ProjectChip'
 import ToneBadge from '../chips/ToneBadge'
 import ChatKindTile from '../chat/ChatKindTile'
 import { ReviewRunClose } from '../groupStories/ReviewCloseControl'
@@ -480,7 +482,7 @@ function ProcessPipelineAt({
   )
   const signOffOutputs = groupSignsOff ? groupSignOff : runOutputs
   const integrationModes = run ? processRunIntegrationModes(run, group) : undefined
-  const { projects } = useProjects()
+  const { allProjects: projects } = useProjects()
   const { getChat, setDraft, sendMessage } = useChats()
   const { run: drilledRoot } = useProcessRun(stack.length > 0 ? runId : undefined)
   const runChat = useProcessRunChat(stack.length > 0 ? drilledRoot : run)
@@ -657,6 +659,7 @@ function ProcessPipelineAt({
       : undefined
   const states = processStepStates(run)
   const projectName = projects.find((p) => p.id === run.projectId)?.title
+  const projectTools = projectRefView(run.projectId ?? '', projects).tools
   const amendments = processAmendmentView(run)
   const managerView =
     stack.length === 0 ? processRunManagerView(run, Math.max(now, parkedNow)) : undefined
@@ -834,6 +837,7 @@ function ProcessPipelineAt({
             {...(runTitle ? { title: runTitle } : {})}
             stopHolder={stopHolder}
             {...(projectName ? { projectName } : {})}
+            projectTools={projectTools}
             depth={stack.length}
             now={now}
             onCrumb={popTo}
@@ -1386,6 +1390,7 @@ function RunHead({
   depth,
   now,
   projectName,
+  projectTools = false,
   onCrumb,
   onCancel,
   onDelete,
@@ -1405,6 +1410,8 @@ function RunHead({
   now: number
   /** The run's project, named on the line under the title. */
   projectName?: string
+  /** The run's project is an owner's tools: named by the tools chip, never as a project. */
+  projectTools?: boolean
   onCrumb: (depth: number) => void
   onCancel: () => void
   onDelete?: () => void
@@ -1456,7 +1463,7 @@ function RunHead({
         ]
       : []),
   ]
-  const where = [run.plan.name, projectName].filter(Boolean).join(' · ')
+  const where = [run.plan.name, projectTools ? undefined : projectName].filter(Boolean).join(' · ')
   return (
     <View style={{ backgroundColor: theme.surface.raised }}>
       <View
@@ -1506,6 +1513,9 @@ function RunHead({
           <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
             {storyRef ? (
               <DependencyRef dependency={storyRef} projectId={evidenceHomeOf(run)} interactive />
+            ) : null}
+            {projectTools && !storyRef && projectName ? (
+              <ProjectChip label={projectName} tools nonActionable />
             ) : null}
             {publication ? <PublicationChip view={publication} /> : null}
             {where ? (

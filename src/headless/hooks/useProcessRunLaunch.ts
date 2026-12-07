@@ -52,7 +52,7 @@ export type UseProcessRunLaunch = {
 
 /** The serve stack a project answers to: its own, else its main group's; none for a group. */
 function useProjectStack(scope: WorkScope | undefined): UiStackSetting | undefined {
-  const { projects } = useProjects()
+  const { allProjects: projects } = useProjects()
   const groups = useOptionalProjectsGroups()?.groups
   const projectId = scope?.kind === 'project' ? scope.projectId : undefined
   return useMemo(() => {

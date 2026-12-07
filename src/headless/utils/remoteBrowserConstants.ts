@@ -5,6 +5,7 @@ export const REMOTE_BROWSER_EVENT = {
   ended: 'remoteBrowser:ended',
   refused: 'remoteBrowser:watch-refused',
   changed: 'remoteBrowser:sessions-changed',
+  agentActivity: 'remoteBrowser:agent-activity',
 } as const
 
 export const REMOTE_BROWSER_MESSAGE = {
@@ -23,6 +24,15 @@ export const REMOTE_BROWSER_MOVE_EVERY_MS = 80
 
 /** The view's size settles this long before the browser is resized to it. */
 export const REMOTE_BROWSER_RESIZE_AFTER_MS = 250
+
+/** What the agent did stays shown this long after it is done, so a quick step can still be seen. */
+export const REMOTE_BROWSER_AGENT_CLEAR_MS = 1200
+
+/** The agent's pointer takes this long to move to what it acts on. */
+export const REMOTE_BROWSER_AGENT_MOVE_MS = 450
+
+/** The outline of an area the agent marks takes this long to draw itself. */
+export const REMOTE_BROWSER_AGENT_DRAW_MS = 450
 
 /** Keys sent by name; any other single character is typed as text. */
 export const REMOTE_BROWSER_NAMED_KEYS: readonly string[] = [
@@ -90,6 +100,30 @@ export const REMOTE_BROWSER_TEXT = {
   messages: (count: number) => `${count} message${count === 1 ? '' : 's'}`,
 } as const
 
+/** What the band of the agent's page says, and what the agent is doing on it. */
+export const REMOTE_BROWSER_AGENT_TEXT = {
+  usingPage: 'Agent is using a page',
+  usingThisPage: 'Agent is using this page',
+  watch: 'Watch',
+  watchLabel: 'Watch the agent’s page beside the chat',
+  hide: 'Hide',
+  keepsWorking: 'The agent keeps working',
+  hideLabel: 'Hide the page; the agent keeps working',
+  pointer: 'Agent',
+  reading: 'Reading the page',
+  opening: (host: string) => `Opening ${host}`,
+  openingPage: 'Opening a page',
+  picking: (label: string) => `Picking ${label}`,
+  pickingSomething: 'Picking on the page',
+  marking: 'Marking an area',
+  scrolling: (direction: string) => `Scrolling ${direction}`,
+  scrollingTo: (label: string) => `Scrolling to ${label}`,
+  scrollingPage: 'Scrolling the page',
+} as const
+
+/** Directions a scroll's label may name, as the caption says them. */
+export const REMOTE_BROWSER_SCROLL_DIRECTIONS: readonly string[] = ['up', 'down', 'left', 'right']
+
 export const REMOTE_BROWSER_EMPTY_STATE: RemoteBrowserState = {
   sessions: [],
   shownId: null,
@@ -105,4 +139,5 @@ export const REMOTE_BROWSER_EMPTY_STATE: RemoteBrowserState = {
   history: [],
   historyAt: -1,
   error: null,
+  agentActivity: null,
 }

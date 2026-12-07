@@ -452,3 +452,38 @@ export function useCaptureStep(
     if (step !== 'cropped') capture.onAdd(CAPTURE_COMMENT)
   })
 }
+
+export const TALL_PICTURE_PATH = '.factory/attachments/chat-acme/pick-dashboard.png'
+
+/**
+ * A tall, dark dashboard as a whole-page picture: a note on it shows its heading and first panel in
+ * the row, not the whole page squashed.
+ */
+export function tallPicture(): string {
+  const width = 1200
+  const height = 3200
+  const rows = Array.from({ length: 14 }, (_, i) => {
+    const y = 560 + i * 180
+    return `<rect x="380" y="${y}" width="780" height="150" rx="10" fill="#111827" stroke="#334155"/><text x="410" y="${y + 52}" font-size="30" fill="#e2e8f0" font-family="sans-serif">Panel ${i + 1}</text><rect x="410" y="${y + 80}" width="${200 + ((i * 97) % 480)}" height="18" rx="9" fill="#38bdf8"/>`
+  }).join('')
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="${width}" height="${height}" fill="#0b1220"/><rect x="0" y="0" width="340" height="${height}" fill="#0f172a"/><text x="28" y="70" font-size="30" font-weight="700" letter-spacing="2" fill="#38bdf8" font-family="sans-serif">KNOWLEDGE VIEWER</text><rect x="20" y="110" width="300" height="90" rx="10" fill="#1e293b" stroke="#475569"/><text x="40" y="165" font-size="30" font-weight="700" fill="#f8fafc" font-family="sans-serif">North Star</text><text x="380" y="80" font-size="54" font-weight="700" fill="#f8fafc" font-family="sans-serif">North Star</text><text x="380" y="140" font-size="26" fill="#94a3b8" font-family="sans-serif">The programme dashboard, from its stored analysis.</text><rect x="380" y="190" width="780" height="330" rx="12" fill="#111827" stroke="#2563eb"/><text x="410" y="250" font-size="34" font-weight="700" fill="#f8fafc" font-family="sans-serif">Progress</text><text x="410" y="340" font-size="64" font-weight="700" fill="#f8fafc" font-family="sans-serif">23%</text><text x="640" y="340" font-size="64" font-weight="700" fill="#4ade80" font-family="sans-serif">+23pp</text>${rows}</svg>`
+}
+
+/** A pick whose picture is the whole tall dashboard. */
+export function tallNote(comment: string): AppNote {
+  return {
+    id: 'note-dashboard',
+    projectId: POINTING_PROJECT,
+    comment,
+    targets: [
+      {
+        kind: 'element',
+        selector: 'main.dashboard',
+        outerHtml: '<main class="dashboard"><h1>North Star</h1></main>',
+        rect: { x: 0, y: 0, width: 1200, height: 3200, space: 'app-viewport' },
+      },
+    ],
+    screenshotFile: TALL_PICTURE_PATH,
+    source: APP_SOURCE,
+  }
+}
