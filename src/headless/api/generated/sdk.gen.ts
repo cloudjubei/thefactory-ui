@@ -138,6 +138,9 @@ import type {
   BringInProcessRunPushedCommitsData,
   BringInProcessRunPushedCommitsErrors,
   BringInProcessRunPushedCommitsResponses,
+  BuildProcessGroupRunDemoData,
+  BuildProcessGroupRunDemoErrors,
+  BuildProcessGroupRunDemoResponses,
   CancelBackgroundJobData,
   CancelBackgroundJobErrors,
   CancelBackgroundJobResponses,
@@ -160,6 +163,12 @@ import type {
   CheckCliAuthStatusResponses,
   CheckCliImageUpdatesData,
   CheckCliImageUpdatesResponses,
+  CheckDeploymentSignInData,
+  CheckDeploymentSignInErrors,
+  CheckDeploymentSignInResponses,
+  CheckGroupDeploymentSignInData,
+  CheckGroupDeploymentSignInErrors,
+  CheckGroupDeploymentSignInResponses,
   CheckpointScriptHostData,
   CheckpointScriptHostErrors,
   CheckpointScriptHostResponses,
@@ -219,6 +228,12 @@ import type {
   ConfirmDeploymentStepResponses,
   ConfirmOverseerLocalOnlyData,
   ConfirmOverseerLocalOnlyResponses,
+  ConnectGroupToolsRemoteData,
+  ConnectGroupToolsRemoteErrors,
+  ConnectGroupToolsRemoteResponses,
+  ConnectProjectToolsRemoteData,
+  ConnectProjectToolsRemoteErrors,
+  ConnectProjectToolsRemoteResponses,
   ConsolidateChatData,
   ConsolidateChatErrors,
   ConsolidateChatResponses,
@@ -399,6 +414,9 @@ import type {
   DeleteProcessData,
   DeleteProcessErrors,
   DeleteProcessGroupRunData,
+  DeleteProcessGroupRunDemoData,
+  DeleteProcessGroupRunDemoErrors,
+  DeleteProcessGroupRunDemoResponses,
   DeleteProcessGroupRunErrors,
   DeleteProcessGroupRunResponses,
   DeleteProcessResponses,
@@ -678,6 +696,9 @@ import type {
   GetGroupTicketTabsData,
   GetGroupTicketTabsErrors,
   GetGroupTicketTabsResponses,
+  GetGroupToolsData,
+  GetGroupToolsErrors,
+  GetGroupToolsResponses,
   GetKnowledgeEvaluationSettingsData,
   GetKnowledgeEvaluationSettingsErrors,
   GetKnowledgeEvaluationSettingsResponses,
@@ -733,6 +754,9 @@ import type {
   GetProcessGroupRunDeliveryData,
   GetProcessGroupRunDeliveryErrors,
   GetProcessGroupRunDeliveryResponses,
+  GetProcessGroupRunDemoData,
+  GetProcessGroupRunDemoErrors,
+  GetProcessGroupRunDemoResponses,
   GetProcessGroupRunErrors,
   GetProcessGroupRunResponses,
   GetProcessGroupRunTicketFeedbackData,
@@ -833,6 +857,9 @@ import type {
   GetProjectSupervisorData,
   GetProjectSupervisorErrors,
   GetProjectSupervisorResponses,
+  GetProjectToolsData,
+  GetProjectToolsErrors,
+  GetProjectToolsResponses,
   GetProviderConnectionData,
   GetProviderConnectionErrors,
   GetProviderConnectionResponses,
@@ -953,6 +980,9 @@ import type {
   HideChatFromListData,
   HideChatFromListErrors,
   HideChatFromListResponses,
+  HoldProcessGroupRunCompleteData,
+  HoldProcessGroupRunCompleteErrors,
+  HoldProcessGroupRunCompleteResponses,
   ImportConnectionItemData,
   ImportConnectionItemErrors,
   ImportConnectionItemResponses,
@@ -1085,6 +1115,9 @@ import type {
   ListGroupTicketsData,
   ListGroupTicketsErrors,
   ListGroupTicketsResponses,
+  ListGroupToolFilesData,
+  ListGroupToolFilesErrors,
+  ListGroupToolFilesResponses,
   ListLlmConfigsData,
   ListLlmConfigsErrors,
   ListLlmConfigsResponses,
@@ -1143,6 +1176,9 @@ import type {
   ListProjectsGroupsData,
   ListProjectsGroupsResponses,
   ListProjectsResponses,
+  ListProjectToolFilesData,
+  ListProjectToolFilesErrors,
+  ListProjectToolFilesResponses,
   ListProviderConnectionsData,
   ListProviderConnectionsErrors,
   ListProviderConnectionsResponses,
@@ -1371,6 +1407,9 @@ import type {
   ReadGroupTicketPreviewData,
   ReadGroupTicketPreviewErrors,
   ReadGroupTicketPreviewResponses,
+  ReadGroupToolFileData,
+  ReadGroupToolFileErrors,
+  ReadGroupToolFileResponses,
   ReadOverseerGithubSignInData,
   ReadOverseerGithubSignInErrors,
   ReadOverseerGithubSignInResponses,
@@ -1380,6 +1419,9 @@ import type {
   ReadProjectTicketPreviewData,
   ReadProjectTicketPreviewErrors,
   ReadProjectTicketPreviewResponses,
+  ReadProjectToolFileData,
+  ReadProjectToolFileErrors,
+  ReadProjectToolFileResponses,
   ReadProviderOAuthSetupData,
   ReadProviderOAuthSetupErrors,
   ReadProviderOAuthSetupResponses,
@@ -1389,6 +1431,9 @@ import type {
   RebuildChatOpenChangesData,
   RebuildChatOpenChangesErrors,
   RebuildChatOpenChangesResponses,
+  RebuildProcessGroupRunDemoData,
+  RebuildProcessGroupRunDemoErrors,
+  RebuildProcessGroupRunDemoResponses,
   RecomputeDailyUsageData,
   RecomputeDailyUsageErrors,
   RecomputeDailyUsageResponses,
@@ -1514,6 +1559,9 @@ import type {
   ResumeCompletionData,
   ResumeCompletionErrors,
   ResumeCompletionResponses,
+  ResumeProcessGroupRunCompleteData,
+  ResumeProcessGroupRunCompleteErrors,
+  ResumeProcessGroupRunCompleteResponses,
   ResumeProcessGroupRunData,
   ResumeProcessGroupRunErrors,
   ResumeProcessGroupRunResponses,
@@ -1565,6 +1613,9 @@ import type {
   RevealWebSearchKeyData,
   RevealWebSearchKeyErrors,
   RevealWebSearchKeyResponses,
+  ReviveProcessGroupRunData,
+  ReviveProcessGroupRunErrors,
+  ReviveProcessGroupRunResponses,
   ReviveProcessRunData,
   ReviveProcessRunErrors,
   ReviveProcessRunResponses,
@@ -1612,6 +1663,9 @@ import type {
   SaveGroupAgentTypeSlotsData,
   SaveGroupAgentTypeSlotsErrors,
   SaveGroupAgentTypeSlotsResponses,
+  SaveGroupToolFileData,
+  SaveGroupToolFileErrors,
+  SaveGroupToolFileResponses,
   SaveProcessData,
   SaveProcessErrors,
   SaveProcessResponses,
@@ -1621,6 +1675,9 @@ import type {
   SaveProjectAgentTypeSlotsData,
   SaveProjectAgentTypeSlotsErrors,
   SaveProjectAgentTypeSlotsResponses,
+  SaveProjectToolFileData,
+  SaveProjectToolFileErrors,
+  SaveProjectToolFileResponses,
   SaveSlackThreadToKnowledgeData,
   SaveSlackThreadToKnowledgeErrors,
   SaveSlackThreadToKnowledgeResponses,
@@ -1852,6 +1909,9 @@ import type {
   StopDeploymentData,
   StopDeploymentErrors,
   StopDeploymentResponses,
+  StopProcessGroupRunDemoData,
+  StopProcessGroupRunDemoErrors,
+  StopProcessGroupRunDemoResponses,
   StopProcessRunAgentPauseData,
   StopProcessRunAgentPauseErrors,
   StopProcessRunAgentPauseResponses,
@@ -4521,6 +4581,42 @@ export const completeProcessGroupRun = <ThrowOnError extends boolean = false>(
     },
   })
 
+export const holdProcessGroupRunComplete = <ThrowOnError extends boolean = false>(
+  options: Options<HoldProcessGroupRunCompleteData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    HoldProcessGroupRunCompleteResponses,
+    HoldProcessGroupRunCompleteErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-group-runs/{groupRunId}/complete/hold',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+export const resumeProcessGroupRunComplete = <ThrowOnError extends boolean = false>(
+  options: Options<ResumeProcessGroupRunCompleteData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    ResumeProcessGroupRunCompleteResponses,
+    ResumeProcessGroupRunCompleteErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-group-runs/{groupRunId}/complete/resume',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
 export const getProcessGroupRunDelivery = <ThrowOnError extends boolean = false>(
   options: Options<GetProcessGroupRunDeliveryData, ThrowOnError>,
 ) =>
@@ -4859,6 +4955,24 @@ export const reopenProcessGroupRun = <ThrowOnError extends boolean = false>(
     ...options,
   })
 
+export const reviveProcessGroupRun = <ThrowOnError extends boolean = false>(
+  options: Options<ReviveProcessGroupRunData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    ReviveProcessGroupRunResponses,
+    ReviveProcessGroupRunErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-group-runs/{groupRunId}/revive',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
 export const cancelProcessGroupRun = <ThrowOnError extends boolean = false>(
   options: Options<CancelProcessGroupRunData, ThrowOnError>,
 ) =>
@@ -4917,6 +5031,80 @@ export const askForProcessGroupRunTicketFeedbackChanges = <ThrowOnError extends 
       'Content-Type': 'application/json',
       ...options.headers,
     },
+  })
+
+export const deleteProcessGroupRunDemo = <ThrowOnError extends boolean = false>(
+  options: Options<DeleteProcessGroupRunDemoData, ThrowOnError>,
+) =>
+  (options.client ?? client).delete<
+    DeleteProcessGroupRunDemoResponses,
+    DeleteProcessGroupRunDemoErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-group-runs/{groupRunId}/demo',
+    ...options,
+  })
+
+export const getProcessGroupRunDemo = <ThrowOnError extends boolean = false>(
+  options: Options<GetProcessGroupRunDemoData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<
+    GetProcessGroupRunDemoResponses,
+    GetProcessGroupRunDemoErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-group-runs/{groupRunId}/demo',
+    ...options,
+  })
+
+export const buildProcessGroupRunDemo = <ThrowOnError extends boolean = false>(
+  options: Options<BuildProcessGroupRunDemoData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    BuildProcessGroupRunDemoResponses,
+    BuildProcessGroupRunDemoErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-group-runs/{groupRunId}/demo',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+export const rebuildProcessGroupRunDemo = <ThrowOnError extends boolean = false>(
+  options: Options<RebuildProcessGroupRunDemoData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    RebuildProcessGroupRunDemoResponses,
+    RebuildProcessGroupRunDemoErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-group-runs/{groupRunId}/demo/rebuild',
+    ...options,
+  })
+
+export const stopProcessGroupRunDemo = <ThrowOnError extends boolean = false>(
+  options: Options<StopProcessGroupRunDemoData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    StopProcessGroupRunDemoResponses,
+    StopProcessGroupRunDemoErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-group-runs/{groupRunId}/demo/stop',
+    ...options,
   })
 
 export const getProcessRunSlots = <ThrowOnError extends boolean = false>(
@@ -9496,6 +9684,180 @@ export const setProjectServeSettings = <ThrowOnError extends boolean = false>(
     },
   })
 
+/**
+ * The tools of the project: which tools project holds them and where its repo is. `tools` is null until something is saved into them.
+ */
+export const getProjectTools = <ThrowOnError extends boolean = false>(
+  options: Options<GetProjectToolsData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<GetProjectToolsResponses, GetProjectToolsErrors, ThrowOnError>({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects/{projectId}/tools',
+    ...options,
+  })
+
+/**
+ * Every file on main of each tools the project looks in, in lookup order: a project's own tools, then its group's; a group's own.
+ */
+export const listProjectToolFiles = <ThrowOnError extends boolean = false>(
+  options: Options<ListProjectToolFilesData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<
+    ListProjectToolFilesResponses,
+    ListProjectToolFilesErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects/{projectId}/tools/files',
+    ...options,
+  })
+
+/**
+ * One tools file on main, from the first tools the project looks in that has it — on the same path a project's file wins over its group's.
+ */
+export const readProjectToolFile = <ThrowOnError extends boolean = false>(
+  options: Options<ReadProjectToolFileData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<
+    ReadProjectToolFileResponses,
+    ReadProjectToolFileErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects/{projectId}/tools/file',
+    ...options,
+  })
+
+/**
+ * Save one file into the tools of the project, committed straight to their main; the tools are created by the first save. A path outside the tools, or content holding one of the owner's secret values, is refused.
+ */
+export const saveProjectToolFile = <ThrowOnError extends boolean = false>(
+  options: Options<SaveProjectToolFileData, ThrowOnError>,
+) =>
+  (options.client ?? client).put<
+    SaveProjectToolFileResponses,
+    SaveProjectToolFileErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects/{projectId}/tools/file',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+/**
+ * Connect a git remote to the tools of the project — the only way they leave this machine: origin is set to it and main pushed there, and main is pushed again after each landing. A bad remote, or a push that fails, changes nothing (400); tools that do not exist yet cannot be connected (409).
+ */
+export const connectProjectToolsRemote = <ThrowOnError extends boolean = false>(
+  options: Options<ConnectProjectToolsRemoteData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    ConnectProjectToolsRemoteResponses,
+    ConnectProjectToolsRemoteErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects/{projectId}/tools/remote',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+/**
+ * The tools of the group: which tools project holds them and where its repo is. `tools` is null until something is saved into them.
+ */
+export const getGroupTools = <ThrowOnError extends boolean = false>(
+  options: Options<GetGroupToolsData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<GetGroupToolsResponses, GetGroupToolsErrors, ThrowOnError>({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/groups/{groupId}/tools',
+    ...options,
+  })
+
+/**
+ * Every file on main of each tools the group looks in, in lookup order: a project's own tools, then its group's; a group's own.
+ */
+export const listGroupToolFiles = <ThrowOnError extends boolean = false>(
+  options: Options<ListGroupToolFilesData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<
+    ListGroupToolFilesResponses,
+    ListGroupToolFilesErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/groups/{groupId}/tools/files',
+    ...options,
+  })
+
+/**
+ * One tools file on main, from the first tools the group looks in that has it — on the same path a project's file wins over its group's.
+ */
+export const readGroupToolFile = <ThrowOnError extends boolean = false>(
+  options: Options<ReadGroupToolFileData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<ReadGroupToolFileResponses, ReadGroupToolFileErrors, ThrowOnError>(
+    {
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }],
+      url: '/api/v1/groups/{groupId}/tools/file',
+      ...options,
+    },
+  )
+
+/**
+ * Save one file into the tools of the group, committed straight to their main; the tools are created by the first save. A path outside the tools, or content holding one of the owner's secret values, is refused.
+ */
+export const saveGroupToolFile = <ThrowOnError extends boolean = false>(
+  options: Options<SaveGroupToolFileData, ThrowOnError>,
+) =>
+  (options.client ?? client).put<SaveGroupToolFileResponses, SaveGroupToolFileErrors, ThrowOnError>(
+    {
+      responseType: 'json',
+      security: [{ scheme: 'bearer', type: 'http' }],
+      url: '/api/v1/groups/{groupId}/tools/file',
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        ...options.headers,
+      },
+    },
+  )
+
+/**
+ * Connect a git remote to the tools of the group — the only way they leave this machine: origin is set to it and main pushed there, and main is pushed again after each landing. A bad remote, or a push that fails, changes nothing (400); tools that do not exist yet cannot be connected (409).
+ */
+export const connectGroupToolsRemote = <ThrowOnError extends boolean = false>(
+  options: Options<ConnectGroupToolsRemoteData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    ConnectGroupToolsRemoteResponses,
+    ConnectGroupToolsRemoteErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/groups/{groupId}/tools/remote',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
 export const listTemplates = <ThrowOnError extends boolean = false>(
   options?: Options<ListTemplatesData, ThrowOnError>,
 ) =>
@@ -10842,7 +11204,7 @@ export const listDeployments = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * Start deploying the project with its recipe. `skipStepIds` may name only optional steps. The launch chip’s pick (`runner`, `cliTool`, `model`, `cliCredentialId`, `effort`) is kept on the run as `agent` and runs its fixer and conflict resolver; with none picked, the agent the person runs agents on. One deployment per project at a time: another while one runs → 409.
+ * Start deploying the project with its recipe. `skipStepIds` may name only optional steps. The launch chip’s pick (`runner`, `cliTool`, `model`, `cliCredentialId`, `effort`) is kept on the run as `agent` and runs its fixer and conflict resolver; with none picked, the agent the person runs agents on. One deployment per project at a time: another while one runs → 409. `groupRunId` starts the project again in that group deployment, its new run in the place of its ended one: refused for a project not in it (400) or one still deploying there (409). A recipe with a deploy check whose sign-in is missing or ends before the run would reach it → 409 with `signIn`: the sign-in to make first, then start again.
  */
 export const startDeployment = <ThrowOnError extends boolean = false>(
   options: Options<StartDeploymentData, ThrowOnError>,
@@ -10851,6 +11213,48 @@ export const startDeployment = <ThrowOnError extends boolean = false>(
     responseType: 'json',
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/projects/{projectId}/deployments',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+/**
+ * The sign-in a start of the project with these skips would ask for first, so a client can ask before Start; null when it would start.
+ */
+export const checkDeploymentSignIn = <ThrowOnError extends boolean = false>(
+  options: Options<CheckDeploymentSignInData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    CheckDeploymentSignInResponses,
+    CheckDeploymentSignInErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects/{projectId}/deployments/sign-in-check',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+/**
+ * The one sign-in a group start of these projects would ask for first; null when it would start.
+ */
+export const checkGroupDeploymentSignIn = <ThrowOnError extends boolean = false>(
+  options: Options<CheckGroupDeploymentSignInData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    CheckGroupDeploymentSignInResponses,
+    CheckGroupDeploymentSignInErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/groups/{groupId}/deployments/sign-in-check',
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -10948,7 +11352,7 @@ export const retryDeploymentStep = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * Carry on past an optional step the deployment failed at; a required step is refused (400) — retry it or stop the deployment. The first call only asks: the run comes back still failed with `pendingSkip` (why it failed, what runs next); a second call for the same step carries on.
+ * Carry on past an optional step, or a CI wait, the deployment failed at; any other required step is refused (400) — retry it or stop the deployment. The first call only asks: the run comes back still failed with `pendingSkip` (why it failed, what runs next); a second call for the same step carries on.
  */
 export const skipDeploymentStep = <ThrowOnError extends boolean = false>(
   options: Options<SkipDeploymentStepData, ThrowOnError>,
@@ -11003,7 +11407,7 @@ export const listGroupDeployments = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * Deploy several of the group’s projects at once, each on its own run with its own recipe and the one agent picked. Every project is checked; the ones that pass start and each that cannot is named in `notStarted` (kept on the group run too). Refused only when none can start: 409 when each was already deploying, else 400.
+ * Deploy several of the group’s projects at once, each on its own run with its own recipe and the one agent picked. Every project is checked; the ones that pass start and each that cannot is named in `notStarted` (kept on the group run too). Refused only when none can start: 409 when each was already deploying, else 400. One sign-in covers every project: when their deploy checks need one first, none starts → 409 with `signIn`.
  */
 export const startGroupDeployment = <ThrowOnError extends boolean = false>(
   options: Options<StartGroupDeploymentData, ThrowOnError>,

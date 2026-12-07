@@ -64,15 +64,23 @@ export const PROCESS_EDITOR_COPY = {
 export const PROCESS_INPUT_KIND_LABELS: Readonly<Record<ProcessInputKind, string>> = {
   text: 'Text',
   'note-reference': 'Note',
+  'tools-file': 'Tools file',
   number: 'Number',
   refs: 'Refs',
   variants: 'Variants',
   choice: 'Choice',
 }
 
-/** The kinds an input can be; a variant's field holds anything but variants. Pure. */
+/** Kinds this editor can add; the launch form does not yet offer a tools-file picker. Pure. */
 export function processInputKindChoices(nested: boolean): ProcessInputKind[] {
-  const kinds = Object.keys(PROCESS_INPUT_KIND_LABELS) as ProcessInputKind[]
+  const kinds: ProcessInputKind[] = [
+    'text',
+    'note-reference',
+    'number',
+    'refs',
+    'variants',
+    'choice',
+  ]
   return nested ? kinds.filter((kind) => kind !== 'variants') : kinds
 }
 

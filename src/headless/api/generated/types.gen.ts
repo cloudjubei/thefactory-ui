@@ -1394,6 +1394,17 @@ export type BuildAgentRunContextFilesResult =
       blockerMessage: string
     }
 
+export type AgentRunLiveRunEvent = {
+  runId: string
+  liveRunId: string
+}
+
+export type AgentRunAgentEndedEvent = {
+  runId: string
+  result: AgentToolsResultType
+  liveRunId?: string
+}
+
 export type StuckSignalKind = 'repeated-call' | 'repeated-error'
 
 export type StuckSignal = {
@@ -1461,6 +1472,7 @@ export type CliRunFailureKind =
   | 'native-tool-used'
   | 'launch-failed'
   | 'sandbox-unavailable'
+  | 'idle-timeout'
   | 'unknown'
 
 export type CliRunFailure = {
@@ -2797,6 +2809,21 @@ export type AppNoteMarkArea = {
   selector?: string
 }
 
+export type AppNoteScrollDirection = 'up' | 'down' | 'left' | 'right'
+
+export type AppNoteScrollAmount = 'page' | 'half' | number
+
+export type AppNoteScrollTo = {
+  direction?: 'up' | 'down' | 'left' | 'right'
+  amount?: 'page' | 'half' | number
+  ref?: string
+  selector?: string
+}
+
+export type AppNotePageOptions = {
+  sessionId?: string
+}
+
 export type AppNoteOptions = {
   sessionId?: string
   picture?: boolean
@@ -2853,6 +2880,21 @@ export type AppNoteRemoved = {
 export type AppNoteShown = {
   shown: true
   noteId: string
+}
+
+export type AppNoteActivityAction = 'opening' | 'reading' | 'picking' | 'marking' | 'scrolling'
+
+export type AppNoteActivity = {
+  sessionId: string
+  action: AppNoteActivityAction
+  phase: 'start' | 'end'
+  label?: string
+  rect?: {
+    x: number
+    y: number
+    width: number
+    height: number
+  }
 }
 
 export type AppNoteChange = {
@@ -3121,6 +3163,7 @@ export type ToolName =
   | 'appNoteOpenPage'
   | 'appNotePick'
   | 'appNoteMark'
+  | 'appNoteScroll'
   | 'appNoteList'
   | 'appNoteUpdate'
   | 'appNoteRemove'
@@ -5466,6 +5509,14 @@ export type ProjectRegistryMetadata = {
   [key: string]: unknown
 }
 
+export type ToolsOwner =
+  | {
+      projectId: string
+    }
+  | {
+      groupId: string
+    }
+
 export type ProjectRegistryEntry = {
   id: string
   path: string
@@ -5543,6 +5594,13 @@ export type ProjectRegistryEntry = {
     }
     [key: string]: unknown
   }
+  toolsOf?:
+    | {
+        projectId: string
+      }
+    | {
+        groupId: string
+      }
   createdAt: string
   updatedAt: string
 }
@@ -11997,6 +12055,11 @@ export type DeploymentStepKind =
 
 export type DeploymentDeployService = 'amplify'
 
+export type DeploymentNeededProject = {
+  projectId: string
+  url: string
+}
+
 export type DeploymentStep = {
   id: string
   kind: DeploymentStepKind
@@ -12014,6 +12077,18 @@ export type DeploymentStep = {
   app?: string
   region?: string
   slackChannel?: string
+  needsRunning?: Array<DeploymentNeededProject>
+}
+
+export type DeploymentStartingProject = {
+  projectId: string
+  url: string
+}
+
+export type DeploymentFixingAgent = {
+  agentRunId?: string
+  round: number
+  startedAt: number
 }
 
 export type DeploymentRecipe = {
@@ -12105,6 +12180,8 @@ export type DeploymentStepAttempt = {
     status?: string
   }
   needsSignIn?: string
+  signInHeldSince?: number
+  signInHeldMs?: number
   slack?: {
     channel: string
     state: DeploymentSlackState
@@ -12113,6 +12190,16 @@ export type DeploymentStepAttempt = {
     reason?: string
   }
   agentRunIds?: Array<string>
+  fixing?: {
+    agentRunId?: string
+    round: number
+    startedAt: number
+  }
+  starting?: {
+    projectId: string
+    url: string
+  }
+  environment?: string
 }
 
 export type DeploymentStepState = {
@@ -12171,6 +12258,28 @@ export type DeploymentAgentPick = {
   effort?: string
 }
 
+export type DeploymentSignInAskKind = 'waiting' | 'ending-soon'
+
+export type DeploymentSignInAsk = {
+  provider: string
+  kind: DeploymentSignInAskKind
+  reason: string
+  endsAt?: number
+  askedAt: number
+}
+
+export type DeploymentSignInNeed = {
+  provider: string
+  reason: string
+  endsAt?: number
+  neededUntil: number
+}
+
+export type DeploymentSignInDemand = {
+  provider: string
+  boundMs: number
+}
+
 export type DeploymentRun = {
   id: string
   projectId: string
@@ -12209,6 +12318,13 @@ export type DeploymentRun = {
     cliCredentialId?: string
     effort?: string
   }
+  signIn?: {
+    provider: string
+    kind: DeploymentSignInAskKind
+    reason: string
+    endsAt?: number
+    askedAt: number
+  }
   costUsd?: number
   createdAt: number
   updatedAt: number
@@ -12223,6 +12339,7 @@ export type DeploymentGroupRun = {
   id: string
   groupId: string
   runIds: Array<string>
+  earlierRunIds?: Array<string>
   notStarted?: Array<DeploymentNotStarted>
   createdAt: number
 }
@@ -12257,6 +12374,11 @@ export type DeploymentAgentResult = {
   committed: boolean
   error?: string
   costUsd?: number
+  environment?: string
+}
+
+export type DeploymentNeedResult = {
+  started: boolean
 }
 
 export type DeploymentMergeResult =
@@ -12345,6 +12467,12 @@ export type DeploymentRefusal = {
   ok: false
   status: 400 | 404 | 409
   error: string
+  signIn?: {
+    provider: string
+    reason: string
+    endsAt?: number
+    neededUntil: number
+  }
 }
 
 export type DeploymentGroupOutcome =
@@ -17535,6 +17663,24 @@ export type MergeResultCommit =
       reason: string
     }
 
+export type ProjectGeneratorInputSource = {
+  repoPath: string
+  ref: string
+  baseRef?: string
+  label?: string
+  from?: 'leg' | 'base'
+}
+
+export type MergeRegenerateLegSourceOutcome =
+  | {
+      ok: true
+      source: ProjectGeneratorInputSource
+    }
+  | {
+      ok: false
+      reason: string
+    }
+
 export type MobilePlatform = 'android' | 'ios'
 
 export type MobileStartedDevice = {
@@ -18756,8 +18902,19 @@ export type ProcessInputCondition = {
   is: string
 }
 
+export type ToolsScope = 'project' | 'group'
+
+export type ToolsFileRef = {
+  tools: ToolsScope
+  path: string
+}
+
 export type ProcessScriptStepConfig = {
-  note: string
+  note?: string
+  tools?: {
+    tools: ToolsScope
+    path: string
+  }
   inputs?: {
     [key: string]: string
   }
@@ -18821,7 +18978,11 @@ export type ProcessStep = {
     is: string
   }
   script?: {
-    note: string
+    note?: string
+    tools?: {
+      tools: ToolsScope
+      path: string
+    }
     inputs?: {
       [key: string]: string
     }
@@ -18855,7 +19016,7 @@ export type ProcessInputRef = {
   patchNote?: string
 }
 
-export type ProcessInputValue = string | number | Array<ProcessInputRef>
+export type ProcessInputValue = string | number | Array<ProcessInputRef> | ToolsFileRef
 
 export type ProcessVariantSubject = {
   kind: 'variant'
@@ -18920,7 +19081,11 @@ export type ProcessPlanStep = {
     is: string
   }
   script?: {
-    note: string
+    note?: string
+    tools?: {
+      tools: ToolsScope
+      path: string
+    }
     inputs?: {
       [key: string]: string
     }
@@ -19463,7 +19628,14 @@ export type ProcessPlanAmendment = {
   }
 }
 
-export type ProcessInputKind = 'text' | 'note-reference' | 'number' | 'refs' | 'variants' | 'choice'
+export type ProcessInputKind =
+  | 'text'
+  | 'note-reference'
+  | 'tools-file'
+  | 'number'
+  | 'refs'
+  | 'variants'
+  | 'choice'
 
 export type ProcessInputOption = {
   value: string
@@ -19473,7 +19645,7 @@ export type ProcessInputOption = {
 export type ProcessInputField = {
   name: string
   label: string
-  kind: 'text' | 'note-reference' | 'number' | 'refs' | 'choice'
+  kind: 'text' | 'note-reference' | 'tools-file' | 'number' | 'refs' | 'choice'
   required?: boolean
   requiredWhen?: {
     input: string
@@ -19493,7 +19665,7 @@ export type ProcessInput = {
   }
   options?: Array<ProcessInputOption>
   default?: string
-  kind: 'text' | 'note-reference' | 'number' | 'refs' | 'variants' | 'choice'
+  kind: 'text' | 'note-reference' | 'tools-file' | 'number' | 'refs' | 'variants' | 'choice'
   fields?: Array<ProcessInputField>
 }
 
@@ -19524,6 +19696,7 @@ export type ProcessNodeRunRef = {
   agentRunId?: string
   chatContextId?: string
   runner?: 'api' | 'cli'
+  liveRunId?: string
 }
 
 export type ProcessWaitingKind = 'permission' | 'question' | 'blocker'
@@ -19672,6 +19845,7 @@ export type ProcessWaitingAsk = {
     agentRunId?: string
     chatContextId?: string
     runner?: 'api' | 'cli'
+    liveRunId?: string
   }
   delegatedTo?: {
     chatContextId: string
@@ -20058,6 +20232,8 @@ export type ProjectCheckRunResult = {
   joinedEarlierRun?: string
   checkedTree?: string
   checkedEnvironment?: string
+  checkedRoot?: string
+  checkedHead?: string
 }
 
 export type ProcessDeveloperCheckRun = {
@@ -20068,6 +20244,8 @@ export type ProcessDeveloperCheckRun = {
   status: 'passed' | 'failed'
   tree: string
   environment: string
+  root?: string
+  head?: string
   results: Array<VerificationCheckResult>
   at: number
 }
@@ -20250,6 +20428,7 @@ export type ProcessLedgerEntry = {
     agentRunId?: string
     chatContextId?: string
     runner?: 'api' | 'cli'
+    liveRunId?: string
   }
   childRunId?: string
   legsGroupRunId?: string
@@ -20278,6 +20457,7 @@ export type ProcessLedgerEntry = {
       agentRunId?: string
       chatContextId?: string
       runner?: 'api' | 'cli'
+      liveRunId?: string
     }
     delegatedTo?: {
       chatContextId: string
@@ -20507,6 +20687,7 @@ export type ProcessLedgerEntry = {
   reusedChecksOfRunId?: string
   reusedDeveloperChecks?: string
   developerChecks?: Array<ProcessDeveloperCheckRun>
+  developerChecksSentBack?: Array<ProjectCheckKind>
   notCaused?: Array<ProjectCheckNotCausedReport>
   preExistingBreak?: {
     source: ProcessPreExistingBreakSource
@@ -20799,6 +20980,13 @@ export type ProcessRunMembership = {
   alsoProjectIds?: Array<string>
 }
 
+export type ToolsPin = {
+  scope: ToolsScope
+  owner: ToolsOwner
+  toolsProjectId: string
+  commit: string
+}
+
 export type WorkScopeProject = {
   kind: 'project'
   projectId: string
@@ -20884,6 +21072,7 @@ export type ProcessRunPublication = {
   onto: string
   adopted?: true
   broughtInSha?: string
+  workSha?: string
   pullRequest?: {
     url: string
     number: number
@@ -21119,6 +21308,7 @@ export type ProcessPark = {
       agentRunId?: string
       chatContextId?: string
       runner?: 'api' | 'cli'
+      liveRunId?: string
     }
     delegatedTo?: {
       chatContextId: string
@@ -22022,6 +22212,8 @@ export type ProcessRun = {
   groupId?: string
   alsoProjectIds?: Array<string>
   id: string
+  toolsPins?: Array<ToolsPin>
+  toolsBranch?: string
   scope: WorkScopeProject | WorkScopeGroup
   projectId?: string
   storyId?: string
@@ -22168,6 +22360,7 @@ export type ProcessRun = {
     onto: string
     adopted?: true
     broughtInSha?: string
+    workSha?: string
     pullRequest?: {
       url: string
       number: number
@@ -22380,6 +22573,7 @@ export type ProcessRun = {
         agentRunId?: string
         chatContextId?: string
         runner?: 'api' | 'cli'
+        liveRunId?: string
       }
       delegatedTo?: {
         chatContextId: string
@@ -22859,6 +23053,7 @@ export type ProcessStopCauseRun = {
         agentRunId?: string
         chatContextId?: string
         runner?: 'api' | 'cli'
+        liveRunId?: string
       }
       delegatedTo?: {
         chatContextId: string
@@ -23279,6 +23474,7 @@ export type ProcessGroupSignOffRecord = {
   held: {
     [key: string]: number
   }
+  withdrawnAt?: number
 }
 
 export type ProcessGroupHandoffRole = 'required' | 'covered' | 'excluded'
@@ -23369,6 +23565,34 @@ export type ProcessGroupReviewHandoff = {
   completedAt?: number
 }
 
+export type ProcessGroupCompleteHold = {
+  at: number
+  by: ProcessGroupAnswerer
+  decision?:
+    | {
+        decidedBy: 'person'
+        decidedVia: ProcessPersonDecisionVia
+      }
+    | {
+        decidedBy: 'agent'
+        decidedVia: 'tool'
+        toolName: string
+        chatContextId: string
+      }
+    | {
+        decidedBy: 'manager'
+        decidedVia: 'manager'
+        toolName: string
+        chatContextId: string
+      }
+    | DelegatedDecision
+    | {
+        decidedBy: 'process'
+        decidedVia: 'process'
+      }
+  afterApproval?: true
+}
+
 export type ProcessGroupCompleting = {
   at: number
   by: ProcessGroupAnswerer
@@ -23396,6 +23620,33 @@ export type ProcessGroupCompleting = {
       }
   resolveLegIds: Array<string>
   approvedAt?: number
+  held?: {
+    at: number
+    by: ProcessGroupAnswerer
+    decision?:
+      | {
+          decidedBy: 'person'
+          decidedVia: ProcessPersonDecisionVia
+        }
+      | {
+          decidedBy: 'agent'
+          decidedVia: 'tool'
+          toolName: string
+          chatContextId: string
+        }
+      | {
+          decidedBy: 'manager'
+          decidedVia: 'manager'
+          toolName: string
+          chatContextId: string
+        }
+      | DelegatedDecision
+      | {
+          decidedBy: 'process'
+          decidedVia: 'process'
+        }
+    afterApproval?: true
+  }
 }
 
 export type ProcessGroupParkReason =
@@ -23485,6 +23736,33 @@ export type ProcessGroupPark = {
     why: string
     until?: number
   }
+}
+
+export type ProcessGroupRunRevival = {
+  stoppedAt: number
+  at: number
+  decision?:
+    | {
+        decidedBy: 'person'
+        decidedVia: ProcessPersonDecisionVia
+      }
+    | {
+        decidedBy: 'agent'
+        decidedVia: 'tool'
+        toolName: string
+        chatContextId: string
+      }
+    | {
+        decidedBy: 'manager'
+        decidedVia: 'manager'
+        toolName: string
+        chatContextId: string
+      }
+    | DelegatedDecision
+    | {
+        decidedBy: 'process'
+        decidedVia: 'process'
+      }
 }
 
 export type ProcessGroupRunTotals = {
@@ -23623,6 +23901,33 @@ export type ProcessGroupRun = {
         }
     resolveLegIds: Array<string>
     approvedAt?: number
+    held?: {
+      at: number
+      by: ProcessGroupAnswerer
+      decision?:
+        | {
+            decidedBy: 'person'
+            decidedVia: ProcessPersonDecisionVia
+          }
+        | {
+            decidedBy: 'agent'
+            decidedVia: 'tool'
+            toolName: string
+            chatContextId: string
+          }
+        | {
+            decidedBy: 'manager'
+            decidedVia: 'manager'
+            toolName: string
+            chatContextId: string
+          }
+        | DelegatedDecision
+        | {
+            decidedBy: 'process'
+            decidedVia: 'process'
+          }
+      afterApproval?: true
+    }
   }
   park?: {
     reason: ProcessGroupParkReason
@@ -23666,6 +23971,7 @@ export type ProcessGroupRun = {
     }
   }
   parkedMs?: number
+  revivals?: Array<ProcessGroupRunRevival>
   startedAt: number
   updatedAt: number
   endedAt?: number
@@ -23956,6 +24262,7 @@ export type ProcessManagerReleasedHoldInput = {
           agentRunId?: string
           chatContextId?: string
           runner?: 'api' | 'cli'
+          liveRunId?: string
         }
         delegatedTo?: {
           chatContextId: string
@@ -24285,6 +24592,7 @@ export type ProcessManagerHoldRun = {
         agentRunId?: string
         chatContextId?: string
         runner?: 'api' | 'cli'
+        liveRunId?: string
       }
       delegatedTo?: {
         chatContextId: string
@@ -24799,6 +25107,7 @@ export type ProcessManagerCardStandingRun = {
         agentRunId?: string
         chatContextId?: string
         runner?: 'api' | 'cli'
+        liveRunId?: string
       }
       delegatedTo?: {
         chatContextId: string
@@ -25475,6 +25784,13 @@ export type ProjectSpecCreateInput = {
     | 'inProject'
     | {
         repoPath: string
+      }
+  toolsOf?:
+    | {
+        projectId: string
+      }
+    | {
+        groupId: string
       }
 } & {
   codeInfo?: {
@@ -26867,14 +27183,6 @@ export type ProjectCommandLaunch = {
   stopGraceMs: number
 }
 
-export type ProjectGeneratorInputSource = {
-  repoPath: string
-  ref: string
-  baseRef?: string
-  label?: string
-  from?: 'leg' | 'base'
-}
-
 export type ProjectGeneratorSupplyingBranch = {
   projectId: string
   branch: string
@@ -27561,6 +27869,10 @@ export type LaunchProofPlan = {
     advice: string
     openNote?: true
     askFirstNote?: true
+  }
+  liveRelated?: {
+    specs: Array<string>
+    overCap: boolean
   }
   added?: string
 }
@@ -32018,6 +32330,7 @@ export type CaptureToolSet = {
     | 'appNoteOpenPage'
     | 'appNotePick'
     | 'appNoteMark'
+    | 'appNoteScroll'
     | 'appNoteList'
     | 'appNoteUpdate'
     | 'appNoteRemove'
@@ -32615,6 +32928,7 @@ export type CaptureToolSet = {
     | 'appNoteOpenPage'
     | 'appNotePick'
     | 'appNoteMark'
+    | 'appNoteScroll'
     | 'appNoteList'
     | 'appNoteUpdate'
     | 'appNoteRemove'
@@ -33219,6 +33533,7 @@ export type CaptureToolSet = {
     | 'appNoteOpenPage'
     | 'appNotePick'
     | 'appNoteMark'
+    | 'appNoteScroll'
     | 'appNoteList'
     | 'appNoteUpdate'
     | 'appNoteRemove'
@@ -33816,6 +34131,7 @@ export type CaptureToolSet = {
     | 'appNoteOpenPage'
     | 'appNotePick'
     | 'appNoteMark'
+    | 'appNoteScroll'
     | 'appNoteList'
     | 'appNoteUpdate'
     | 'appNoteRemove'
@@ -34414,6 +34730,7 @@ export type CaptureToolSet = {
     | 'appNoteOpenPage'
     | 'appNotePick'
     | 'appNoteMark'
+    | 'appNoteScroll'
     | 'appNoteList'
     | 'appNoteUpdate'
     | 'appNoteRemove'
@@ -35011,6 +35328,7 @@ export type CaptureToolSet = {
     | 'appNoteOpenPage'
     | 'appNotePick'
     | 'appNoteMark'
+    | 'appNoteScroll'
     | 'appNoteList'
     | 'appNoteUpdate'
     | 'appNoteRemove'
@@ -36111,7 +36429,11 @@ export type ScriptStepInput = {
 }
 
 export type ScriptStepInputs = {
-  scriptNote: string
+  scriptNote?: string
+  scriptTools?: {
+    tools: ToolsScope
+    path: string
+  }
   inputs: Array<ScriptStepInput>
   memoryScope?: string
   takeOverAgentType?: string
@@ -36131,6 +36453,12 @@ export type ScriptNoteText = {
   env: string
   text: string
 }
+
+export type ScriptSource =
+  | string
+  | {
+      toolsFile: string
+    }
 
 export type ScriptRun = {
   cwd: string
@@ -37526,6 +37854,7 @@ export type SupervisorStop = {
   detail: string
   signature: string
   managerHandling: boolean
+  waitsUntil?: number
   routine?: {
     choice: ProcessParkAction
     note: string
@@ -38336,6 +38665,201 @@ export type ToolArgCorrected = {
 
 export type CrossProjectDiscoveryToolName = 'listProjects' | 'getProject'
 
+export type ToolsFileCommit = {
+  path: string
+  content: string
+  message: string
+  identity?: {
+    name: string
+    email: string
+  }
+  branch?: string
+}
+
+export type ToolsEntry = {
+  scope: ToolsScope
+  owner: ToolsOwner
+  toolsProjectId: string
+  repoPath: string
+}
+
+export type ToolsFileResolution = {
+  scope: 'project' | 'group'
+  owner:
+    | {
+        projectId: string
+      }
+    | {
+        groupId: string
+      }
+  toolsProjectId: string
+  commit: string
+  path: string
+}
+
+export type ToolsOwnerFiles = {
+  scope: ToolsScope
+  owner: ToolsOwner
+  toolsProjectId: string
+  files: Array<string>
+}
+
+export type ToolsListing = {
+  owners: Array<ToolsOwnerFiles>
+}
+
+export type ToolsFileRead = {
+  scope: ToolsScope
+  owner: ToolsOwner
+  toolsProjectId: string
+  path: string
+  commit: string
+  content: string
+}
+
+export type ToolsSaveResult = {
+  scope: ToolsScope
+  owner: ToolsOwner
+  toolsProjectId: string
+  path: string
+  branch: string
+  commit: string
+  created: boolean
+}
+
+export type ToolsRunResult = {
+  script: string
+  status: 'passed' | 'failed' | 'timed-out' | 'stopped' | 'refused' | 'error'
+  summary: string
+  command?: string
+  exitCode?: number
+  durationMs: number
+  stdout: string
+  stderr: string
+  trimmed?: {
+    stdout: number
+    stderr: number
+  }
+  changedFiles?: Array<string>
+  deletedFiles?: Array<string>
+  keptOut?: Array<ProjectScriptKeptOutFile>
+  scope: 'project' | 'group'
+  owner:
+    | {
+        projectId: string
+      }
+    | {
+        groupId: string
+      }
+  toolsProjectId: string
+}
+
+export type ToolsRemoteResult =
+  | {
+      ok: true
+      remoteUrl: string
+      pushed: string
+    }
+  | {
+      ok: false
+      error: string
+    }
+
+export type ToolsPushResult =
+  | {
+      ok: true
+      pushed: string
+    }
+  | {
+      ok: true
+      skipped: 'no-remote'
+    }
+  | {
+      ok: false
+      error: string
+    }
+
+export type ToolsReconcileResult = {
+  moved: Array<{
+    toolsProjectId: string
+    mainGroupId?: string
+  }>
+  archived: Array<{
+    toolsProjectId: string
+    archivedTo: string
+  }>
+}
+
+export type ToolsRunCheckResult =
+  | {
+      ok: true
+    }
+  | {
+      ok: false
+      error: string
+      conflicts: Array<{
+        toolsProjectId: string
+        files: Array<string>
+      }>
+    }
+
+export type ToolsRunLandResult =
+  | {
+      ok: true
+      landed: Array<{
+        toolsProjectId: string
+        commit: string
+        pushed: ToolsPushResult
+      }>
+    }
+  | {
+      ok: false
+      error: string
+      conflicts: Array<{
+        toolsProjectId: string
+        files: Array<string>
+      }>
+    }
+
+export type ToolsReadOptions = {
+  branch?: string
+}
+
+export type ToolsPushRequest = {
+  repoPath: string
+  remoteUrl: string
+  commit: string
+}
+
+export type ToolsTarget =
+  | {
+      projectId: string
+      start?: 'project' | 'group'
+    }
+  | {
+      groupId: string
+    }
+
+export type ToolsAgentScope =
+  | ToolsOwner
+  | {
+      overseer: true
+    }
+
+export type ToolsAgentContext = {
+  scope: ToolsAgentScope
+  branch?: string
+}
+
+export type ToolsAgentDispatchResult =
+  | {
+      matched: true
+      result: unknown
+    }
+  | {
+      matched: false
+    }
+
 export type ValidationResult = {
   valid: boolean
   errors: Array<string>
@@ -39055,6 +39579,19 @@ export type UiBox = {
   y: number
   width: number
   height: number
+}
+
+export type UiSerializeTreeOptions = {
+  refAttribute: string
+  refStart: number
+  textLimit: number
+  textMaxChars: number
+}
+
+export type UiSerializedTree = {
+  snapshot: string
+  refsCount: number
+  textsCount: number
 }
 
 export type UiScreencastOptions = {
@@ -40590,6 +41127,7 @@ export type NamedLandingRun = {
         agentRunId?: string
         chatContextId?: string
         runner?: 'api' | 'cli'
+        liveRunId?: string
       }
       delegatedTo?: {
         chatContextId: string
@@ -40776,6 +41314,7 @@ export type CloseRun = {
         agentRunId?: string
         chatContextId?: string
         runner?: 'api' | 'cli'
+        liveRunId?: string
       }
       delegatedTo?: {
         chatContextId: string
@@ -40913,6 +41452,19 @@ export type ProcessDeveloperChecksReuse = {
   checks: Array<VerificationCheckResult>
 }
 
+export type ProcessDeveloperHandOver =
+  | {
+      kind: 'hand-over'
+    }
+  | {
+      kind: 'send-back'
+      checks: Array<ProjectCheckKind>
+    }
+  | {
+      kind: 'unverified'
+      checks: Array<ProjectCheckKind>
+    }
+
 export type ProcessDroppedChangeWho = {
   person: string
   agent: string
@@ -40968,6 +41520,7 @@ export type FeatureSplitRun = {
         agentRunId?: string
         chatContextId?: string
         runner?: 'api' | 'cli'
+        liveRunId?: string
       }
       delegatedTo?: {
         chatContextId: string
@@ -41166,6 +41719,86 @@ export type LegStatuses = {
 
 export type GroupLegs = {
   legs: Array<ProcessGroupLeg>
+}
+
+export type ProcessGroupDemoLegStatus = 'waiting' | 'building' | 'ready' | 'failed' | 'stopped'
+
+export type ProcessGroupDemoLeg = {
+  legId: string
+  projectId: string
+  status: ProcessGroupDemoLegStatus
+  builtOn?: string
+  workSha?: string
+  tip?: string
+  adds?: string
+  howTo?: string
+  checks?: Array<string>
+  error?: string
+}
+
+export type ProcessGroupDemo = {
+  groupRunId: string
+  branch: string
+  note: string
+  by: ProcessGroupAnswerer
+  startedAt: number
+  legs: Array<ProcessGroupDemoLeg>
+}
+
+export type ProcessGroupDemoLegView = {
+  legId: string
+  projectId: string
+  builtOn?: string
+  workSha?: string
+  tip?: string
+  adds?: string
+  howTo?: string
+  checks?: Array<string>
+  error?: string
+  status: ProcessGroupDemoLegStatus | 'stale'
+  waitsFor?: Array<string>
+}
+
+export type ProcessGroupDemoView = {
+  groupRunId: string
+  branch: string
+  note: string
+  by: 'person' | 'agent'
+  startedAt: number
+  state: 'building' | 'ready' | 'stale' | 'failed' | 'stopped'
+  legs: Array<ProcessGroupDemoLegView>
+}
+
+export type ProcessGroupDemoBuildInput = {
+  note: string
+  legIds?: Array<string>
+  ticketKey?: string
+  by: ProcessGroupAnswerer
+}
+
+export type ProcessGroupDemoAgentInput = {
+  group: ProcessGroupRun
+  leg: ProcessGroupLeg
+  run: ProcessRun
+  folder: string
+  branch: string
+  at: string
+  prompt: string
+  commitMessage: string
+  signal: unknown
+}
+
+export type ProcessGroupDemoAgentResult = {
+  finalMessage?: string
+  error?: string
+}
+
+export type ProcessGroupDemoChecksInput = {
+  projectId: string
+  checkout: string
+  tip: string
+  base: string
+  kinds: Array<ProjectCheckKind>
 }
 
 export type LegRoles = {
@@ -41472,6 +42105,7 @@ export type ProofChangeRun = {
         agentRunId?: string
         chatContextId?: string
         runner?: 'api' | 'cli'
+        liveRunId?: string
       }
       delegatedTo?: {
         chatContextId: string
@@ -41666,6 +42300,7 @@ export type RecheckRun = {
         agentRunId?: string
         chatContextId?: string
         runner?: 'api' | 'cli'
+        liveRunId?: string
       }
       delegatedTo?: {
         chatContextId: string
@@ -41836,6 +42471,7 @@ export type FollowUpsRun = {
         agentRunId?: string
         chatContextId?: string
         runner?: 'api' | 'cli'
+        liveRunId?: string
       }
       delegatedTo?: {
         chatContextId: string
@@ -41998,6 +42634,7 @@ export type ReviewGapRun = {
         agentRunId?: string
         chatContextId?: string
         runner?: 'api' | 'cli'
+        liveRunId?: string
       }
       delegatedTo?: {
         chatContextId: string
@@ -42158,6 +42795,7 @@ export type ReviewLoopRun = {
         agentRunId?: string
         chatContextId?: string
         runner?: 'api' | 'cli'
+        liveRunId?: string
       }
       delegatedTo?: {
         chatContextId: string
@@ -42475,6 +43113,7 @@ export type SendToDeveloperRun = {
         agentRunId?: string
         chatContextId?: string
         runner?: 'api' | 'cli'
+        liveRunId?: string
       }
       delegatedTo?: {
         chatContextId: string
@@ -42686,6 +43325,7 @@ export type HeldRun = {
         agentRunId?: string
         chatContextId?: string
         runner?: 'api' | 'cli'
+        liveRunId?: string
       }
       delegatedTo?: {
         chatContextId: string
@@ -43577,6 +44217,8 @@ export type ProcessRunChatState = {
     groupId?: string
     alsoProjectIds?: Array<string>
     id: string
+    toolsPins?: Array<ToolsPin>
+    toolsBranch?: string
     scope: WorkScopeProject | WorkScopeGroup
     projectId?: string
     storyId?: string
@@ -43723,6 +44365,7 @@ export type ProcessRunChatState = {
       onto: string
       adopted?: true
       broughtInSha?: string
+      workSha?: string
       pullRequest?: {
         url: string
         number: number
@@ -43935,6 +44578,7 @@ export type ProcessRunChatState = {
           agentRunId?: string
           chatContextId?: string
           runner?: 'api' | 'cli'
+          liveRunId?: string
         }
         delegatedTo?: {
           chatContextId: string
@@ -45031,6 +45675,7 @@ export type PushProcessWorkBranchInput = {
 export type ProcessWorkBranchPublished = {
   sha: string
   onto: string
+  workSha: string
   localBranch: string
   remoteBranch: string
   commits: Array<GitReplayedCommit>
@@ -45049,6 +45694,8 @@ export type ProcessRunSummary = {
   groupId?: string
   alsoProjectIds?: Array<string>
   id: string
+  toolsPins?: Array<ToolsPin>
+  toolsBranch?: string
   scope: WorkScopeProject | WorkScopeGroup
   projectId?: string
   storyId?: string
@@ -45191,6 +45838,7 @@ export type ProcessRunSummary = {
     onto: string
     adopted?: true
     broughtInSha?: string
+    workSha?: string
     pullRequest?: {
       url: string
       number: number
@@ -45401,6 +46049,7 @@ export type ProcessRunSummary = {
         agentRunId?: string
         chatContextId?: string
         runner?: 'api' | 'cli'
+        liveRunId?: string
       }
       delegatedTo?: {
         chatContextId: string
@@ -45961,6 +46610,7 @@ export type ProcessStepContinuation = {
     agentRunId?: string
     chatContextId?: string
     runner?: 'api' | 'cli'
+    liveRunId?: string
   }
   chainStartedAt: number
   chainRunIds: Array<string>
@@ -45994,6 +46644,7 @@ export type ProcessStepResult = {
     agentRunId?: string
     chatContextId?: string
     runner?: 'api' | 'cli'
+    liveRunId?: string
   }
   proof?: {
     baseSha?: string
@@ -46172,6 +46823,7 @@ export type ProcessStepResult = {
       agentRunId?: string
       chatContextId?: string
       runner?: 'api' | 'cli'
+      liveRunId?: string
     }
     delegatedTo?: {
       chatContextId: string
@@ -46274,6 +46926,8 @@ export type StartProcessRunInput = {
   projectId?: string
   processId: string
   title: string
+  toolsPins?: Array<ToolsPin>
+  toolsBranch?: string
   storyId?: string
   featureId?: string
   variant?: {
@@ -46422,6 +47076,7 @@ export type ProcessStepState = {
       agentRunId?: string
       chatContextId?: string
       runner?: 'api' | 'cli'
+      liveRunId?: string
     }
     childRunId?: string
     legsGroupRunId?: string
@@ -46450,6 +47105,7 @@ export type ProcessStepState = {
         agentRunId?: string
         chatContextId?: string
         runner?: 'api' | 'cli'
+        liveRunId?: string
       }
       delegatedTo?: {
         chatContextId: string
@@ -46679,6 +47335,7 @@ export type ProcessStepState = {
     reusedChecksOfRunId?: string
     reusedDeveloperChecks?: string
     developerChecks?: Array<ProcessDeveloperCheckRun>
+    developerChecksSentBack?: Array<ProjectCheckKind>
     notCaused?: Array<ProjectCheckNotCausedReport>
     preExistingBreak?: {
       source: ProcessPreExistingBreakSource
@@ -47415,6 +48072,7 @@ export type ParkChoicesRun = {
         agentRunId?: string
         chatContextId?: string
         runner?: 'api' | 'cli'
+        liveRunId?: string
       }
       delegatedTo?: {
         chatContextId: string
@@ -48454,6 +49112,15 @@ export type RemoteBrowserSessionsChangedData = {
    * The chat’s key, as `getChatContextKey` reads it.
    */
   chatKey: string
+}
+
+export type RemoteBrowserAgentActivityData = {
+  projectId: string
+  /**
+   * The chat’s key, as `getChatContextKey` reads it.
+   */
+  chatKey: string
+  activity: AppNoteActivity
 }
 
 export type ChatAppNoteChangedData = {
@@ -53997,6 +54664,7 @@ export type GetProcessRunDeliveryResponses = {
         onto: string
         adopted?: true
         broughtInSha?: string
+        workSha?: string
         pullRequest?: {
           url: string
           number: number
@@ -54005,6 +54673,10 @@ export type GetProcessRunDeliveryResponses = {
         status: ProcessRunPublicationStatus
         at: number
       }
+      /**
+       * Its work branch holds commits its open pull request does not: publish again before Complete.
+       */
+      unpublished?: true
       merge?: {
         phase:
           | 'bringing-in-base'
@@ -54169,6 +54841,7 @@ export type UpdateProcessRunDeliveryResponses = {
         onto: string
         adopted?: true
         broughtInSha?: string
+        workSha?: string
         pullRequest?: {
           url: string
           number: number
@@ -54177,6 +54850,10 @@ export type UpdateProcessRunDeliveryResponses = {
         status: ProcessRunPublicationStatus
         at: number
       }
+      /**
+       * Its work branch holds commits its open pull request does not: publish again before Complete.
+       */
+      unpublished?: true
       merge?: {
         phase:
           | 'bringing-in-base'
@@ -54319,6 +54996,7 @@ export type WithdrawProcessRunPublishWhenReadyResponses = {
         onto: string
         adopted?: true
         broughtInSha?: string
+        workSha?: string
         pullRequest?: {
           url: string
           number: number
@@ -54327,6 +55005,10 @@ export type WithdrawProcessRunPublishWhenReadyResponses = {
         status: ProcessRunPublicationStatus
         at: number
       }
+      /**
+       * Its work branch holds commits its open pull request does not: publish again before Complete.
+       */
+      unpublished?: true
       merge?: {
         phase:
           | 'bringing-in-base'
@@ -54484,6 +55166,7 @@ export type PublishProcessRunWhenReadyResponses = {
         onto: string
         adopted?: true
         broughtInSha?: string
+        workSha?: string
         pullRequest?: {
           url: string
           number: number
@@ -54492,6 +55175,10 @@ export type PublishProcessRunWhenReadyResponses = {
         status: ProcessRunPublicationStatus
         at: number
       }
+      /**
+       * Its work branch holds commits its open pull request does not: publish again before Complete.
+       */
+      unpublished?: true
       merge?: {
         phase:
           | 'bringing-in-base'
@@ -54643,6 +55330,7 @@ export type PublishProcessRunNowResponses = {
         onto: string
         adopted?: true
         broughtInSha?: string
+        workSha?: string
         pullRequest?: {
           url: string
           number: number
@@ -54651,6 +55339,10 @@ export type PublishProcessRunNowResponses = {
         status: ProcessRunPublicationStatus
         at: number
       }
+      /**
+       * Its work branch holds commits its open pull request does not: publish again before Complete.
+       */
+      unpublished?: true
       merge?: {
         phase:
           | 'bringing-in-base'
@@ -58068,6 +58760,14 @@ export type PreviewProcessGroupRunResponses = {
         title: string
         offer: LiveCheckOffer
       }>
+      /**
+       * The live tests each of the leg’s features with no plan of its own may run — those of the project’s that reach the files it names, or one focused live test past the cap; absent when none may.
+       */
+      liveRelatedOffers?: Array<{
+        featureId: string
+        title: string
+        liveRelated: LiveRelatedSpecs
+      }>
     }>
     /**
      * Leg ids by dependency level: each level starts once the one before is merged.
@@ -58688,6 +59388,10 @@ export type GetProcessGroupSignOffResponses = {
         settled?: 'on-base' | 'continued' | 'dropped'
       }
       /**
+       * Its work branch holds commits its open pull request does not: publish again before Complete.
+       */
+      unpublished?: true
+      /**
        * While it waits at its own sign-off: where its branch under review stands against its base, read off the request and kept briefly (`unknown` while first read).
        */
       baseStanding?: {
@@ -58774,6 +59478,63 @@ export type GetProcessGroupSignOffResponses = {
        * While completing: the legs being resolved before the merge, by leg id.
        */
       resolving?: Array<string>
+      /**
+       * A person held the final steps: nothing is approved or merged until `resumeProcessGroupRunComplete`.
+       */
+      held?: true
+      /**
+       * The legs whose branch holds work their pull request does not, by leg id: Complete is refused until each is published again.
+       */
+      unpublished?: Array<string>
+    }
+    /**
+     * It was cancelled and `reviveProcessGroupRun` takes it back up.
+     */
+    canRevive: boolean
+    demo?: {
+      groupRunId: string
+      /**
+       * The one branch name, the same in every repo.
+       */
+      branch: string
+      note: string
+      by: 'person' | 'agent'
+      startedAt: number
+      state: 'building' | 'ready' | 'stale' | 'failed' | 'stopped'
+      legs: Array<{
+        legId: string
+        projectId: string
+        /**
+         * `stale`: ready, but its pull request moved past what it was built on. `stopped`: stopped by a person or a restart.
+         */
+        status: 'waiting' | 'building' | 'ready' | 'failed' | 'stopped' | 'stale'
+        /**
+         * Its pull request’s head, else its work branch’s tip.
+         */
+        builtOn?: string
+        /**
+         * The published work it was built from; once that moves it is stale.
+         */
+        workSha?: string
+        tip?: string
+        /**
+         * What the demo adds, in its agent’s words.
+         */
+        adds?: string
+        /**
+         * How to use it while recording.
+         */
+        howTo?: string
+        /**
+         * The checks that passed.
+         */
+        checks?: Array<string>
+        error?: string
+        /**
+         * The repos a waiting one waits for.
+         */
+        waitsFor?: Array<string>
+      }>
     }
   }
 }
@@ -59168,6 +59929,10 @@ export type SignOffProcessGroupRunResponses = {
         settled?: 'on-base' | 'continued' | 'dropped'
       }
       /**
+       * Its work branch holds commits its open pull request does not: publish again before Complete.
+       */
+      unpublished?: true
+      /**
        * While it waits at its own sign-off: where its branch under review stands against its base, read off the request and kept briefly (`unknown` while first read).
        */
       baseStanding?: {
@@ -59254,6 +60019,63 @@ export type SignOffProcessGroupRunResponses = {
        * While completing: the legs being resolved before the merge, by leg id.
        */
       resolving?: Array<string>
+      /**
+       * A person held the final steps: nothing is approved or merged until `resumeProcessGroupRunComplete`.
+       */
+      held?: true
+      /**
+       * The legs whose branch holds work their pull request does not, by leg id: Complete is refused until each is published again.
+       */
+      unpublished?: Array<string>
+    }
+    /**
+     * It was cancelled and `reviveProcessGroupRun` takes it back up.
+     */
+    canRevive: boolean
+    demo?: {
+      groupRunId: string
+      /**
+       * The one branch name, the same in every repo.
+       */
+      branch: string
+      note: string
+      by: 'person' | 'agent'
+      startedAt: number
+      state: 'building' | 'ready' | 'stale' | 'failed' | 'stopped'
+      legs: Array<{
+        legId: string
+        projectId: string
+        /**
+         * `stale`: ready, but its pull request moved past what it was built on. `stopped`: stopped by a person or a restart.
+         */
+        status: 'waiting' | 'building' | 'ready' | 'failed' | 'stopped' | 'stale'
+        /**
+         * Its pull request’s head, else its work branch’s tip.
+         */
+        builtOn?: string
+        /**
+         * The published work it was built from; once that moves it is stale.
+         */
+        workSha?: string
+        tip?: string
+        /**
+         * What the demo adds, in its agent’s words.
+         */
+        adds?: string
+        /**
+         * How to use it while recording.
+         */
+        howTo?: string
+        /**
+         * The checks that passed.
+         */
+        checks?: Array<string>
+        error?: string
+        /**
+         * The repos a waiting one waits for.
+         */
+        waitsFor?: Array<string>
+      }>
     }
   }
 }
@@ -59639,6 +60461,10 @@ export type DeliverProcessGroupReviewHandoffResponses = {
         settled?: 'on-base' | 'continued' | 'dropped'
       }
       /**
+       * Its work branch holds commits its open pull request does not: publish again before Complete.
+       */
+      unpublished?: true
+      /**
        * While it waits at its own sign-off: where its branch under review stands against its base, read off the request and kept briefly (`unknown` while first read).
        */
       baseStanding?: {
@@ -59725,6 +60551,63 @@ export type DeliverProcessGroupReviewHandoffResponses = {
        * While completing: the legs being resolved before the merge, by leg id.
        */
       resolving?: Array<string>
+      /**
+       * A person held the final steps: nothing is approved or merged until `resumeProcessGroupRunComplete`.
+       */
+      held?: true
+      /**
+       * The legs whose branch holds work their pull request does not, by leg id: Complete is refused until each is published again.
+       */
+      unpublished?: Array<string>
+    }
+    /**
+     * It was cancelled and `reviveProcessGroupRun` takes it back up.
+     */
+    canRevive: boolean
+    demo?: {
+      groupRunId: string
+      /**
+       * The one branch name, the same in every repo.
+       */
+      branch: string
+      note: string
+      by: 'person' | 'agent'
+      startedAt: number
+      state: 'building' | 'ready' | 'stale' | 'failed' | 'stopped'
+      legs: Array<{
+        legId: string
+        projectId: string
+        /**
+         * `stale`: ready, but its pull request moved past what it was built on. `stopped`: stopped by a person or a restart.
+         */
+        status: 'waiting' | 'building' | 'ready' | 'failed' | 'stopped' | 'stale'
+        /**
+         * Its pull request’s head, else its work branch’s tip.
+         */
+        builtOn?: string
+        /**
+         * The published work it was built from; once that moves it is stale.
+         */
+        workSha?: string
+        tip?: string
+        /**
+         * What the demo adds, in its agent’s words.
+         */
+        adds?: string
+        /**
+         * How to use it while recording.
+         */
+        howTo?: string
+        /**
+         * The checks that passed.
+         */
+        checks?: Array<string>
+        error?: string
+        /**
+         * The repos a waiting one waits for.
+         */
+        waitsFor?: Array<string>
+      }>
     }
   }
 }
@@ -60047,6 +60930,106 @@ export type CompleteProcessGroupRunResponses = {
 export type CompleteProcessGroupRunResponse =
   CompleteProcessGroupRunResponses[keyof CompleteProcessGroupRunResponses]
 
+export type HoldProcessGroupRunCompleteData = {
+  body: {
+    /**
+     * The app the person decided on, recorded on the decision.
+     */
+    decidedVia: 'web' | 'desktop' | 'mobile'
+  }
+  path: {
+    groupRunId: string
+  }
+  query?: never
+  url: '/api/v1/process-group-runs/{groupRunId}/complete/hold'
+}
+
+export type HoldProcessGroupRunCompleteErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type HoldProcessGroupRunCompleteError =
+  HoldProcessGroupRunCompleteErrors[keyof HoldProcessGroupRunCompleteErrors]
+
+export type HoldProcessGroupRunCompleteResponses = {
+  /**
+   * Default Response
+   */
+  200: ProcessGroupRun
+}
+
+export type HoldProcessGroupRunCompleteResponse =
+  HoldProcessGroupRunCompleteResponses[keyof HoldProcessGroupRunCompleteResponses]
+
+export type ResumeProcessGroupRunCompleteData = {
+  body: {
+    /**
+     * The app the person decided on, recorded on the decision.
+     */
+    decidedVia: 'web' | 'desktop' | 'mobile'
+  }
+  path: {
+    groupRunId: string
+  }
+  query?: never
+  url: '/api/v1/process-group-runs/{groupRunId}/complete/resume'
+}
+
+export type ResumeProcessGroupRunCompleteErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type ResumeProcessGroupRunCompleteError =
+  ResumeProcessGroupRunCompleteErrors[keyof ResumeProcessGroupRunCompleteErrors]
+
+export type ResumeProcessGroupRunCompleteResponses = {
+  /**
+   * Default Response
+   */
+  200: ProcessGroupRun
+}
+
+export type ResumeProcessGroupRunCompleteResponse =
+  ResumeProcessGroupRunCompleteResponses[keyof ResumeProcessGroupRunCompleteResponses]
+
 export type GetProcessGroupRunDeliveryData = {
   body?: never
   path: {
@@ -60127,6 +61110,7 @@ export type GetProcessGroupRunDeliveryResponses = {
         onto: string
         adopted?: true
         broughtInSha?: string
+        workSha?: string
         pullRequest?: {
           url: string
           number: number
@@ -60135,6 +61119,10 @@ export type GetProcessGroupRunDeliveryResponses = {
         status: ProcessRunPublicationStatus
         at: number
       }
+      /**
+       * Its work branch holds commits its open pull request does not: publish again before Complete.
+       */
+      unpublished?: true
       merge?: {
         phase:
           | 'bringing-in-base'
@@ -60299,6 +61287,7 @@ export type UpdateProcessGroupRunDeliveryResponses = {
         onto: string
         adopted?: true
         broughtInSha?: string
+        workSha?: string
         pullRequest?: {
           url: string
           number: number
@@ -60307,6 +61296,10 @@ export type UpdateProcessGroupRunDeliveryResponses = {
         status: ProcessRunPublicationStatus
         at: number
       }
+      /**
+       * Its work branch holds commits its open pull request does not: publish again before Complete.
+       */
+      unpublished?: true
       merge?: {
         phase:
           | 'bringing-in-base'
@@ -60483,6 +61476,7 @@ export type PublishProcessGroupRunResponses = {
         onto: string
         adopted?: true
         broughtInSha?: string
+        workSha?: string
         pullRequest?: {
           url: string
           number: number
@@ -60491,6 +61485,10 @@ export type PublishProcessGroupRunResponses = {
         status: ProcessRunPublicationStatus
         at: number
       }
+      /**
+       * Its work branch holds commits its open pull request does not: publish again before Complete.
+       */
+      unpublished?: true
       merge?: {
         phase:
           | 'bringing-in-base'
@@ -60928,6 +61926,10 @@ export type RetryProcessGroupPullRequestsResponses = {
         settled?: 'on-base' | 'continued' | 'dropped'
       }
       /**
+       * Its work branch holds commits its open pull request does not: publish again before Complete.
+       */
+      unpublished?: true
+      /**
        * While it waits at its own sign-off: where its branch under review stands against its base, read off the request and kept briefly (`unknown` while first read).
        */
       baseStanding?: {
@@ -61014,6 +62016,63 @@ export type RetryProcessGroupPullRequestsResponses = {
        * While completing: the legs being resolved before the merge, by leg id.
        */
       resolving?: Array<string>
+      /**
+       * A person held the final steps: nothing is approved or merged until `resumeProcessGroupRunComplete`.
+       */
+      held?: true
+      /**
+       * The legs whose branch holds work their pull request does not, by leg id: Complete is refused until each is published again.
+       */
+      unpublished?: Array<string>
+    }
+    /**
+     * It was cancelled and `reviveProcessGroupRun` takes it back up.
+     */
+    canRevive: boolean
+    demo?: {
+      groupRunId: string
+      /**
+       * The one branch name, the same in every repo.
+       */
+      branch: string
+      note: string
+      by: 'person' | 'agent'
+      startedAt: number
+      state: 'building' | 'ready' | 'stale' | 'failed' | 'stopped'
+      legs: Array<{
+        legId: string
+        projectId: string
+        /**
+         * `stale`: ready, but its pull request moved past what it was built on. `stopped`: stopped by a person or a restart.
+         */
+        status: 'waiting' | 'building' | 'ready' | 'failed' | 'stopped' | 'stale'
+        /**
+         * Its pull request’s head, else its work branch’s tip.
+         */
+        builtOn?: string
+        /**
+         * The published work it was built from; once that moves it is stale.
+         */
+        workSha?: string
+        tip?: string
+        /**
+         * What the demo adds, in its agent’s words.
+         */
+        adds?: string
+        /**
+         * How to use it while recording.
+         */
+        howTo?: string
+        /**
+         * The checks that passed.
+         */
+        checks?: Array<string>
+        error?: string
+        /**
+         * The repos a waiting one waits for.
+         */
+        waitsFor?: Array<string>
+      }>
     }
   }
 }
@@ -61396,6 +62455,10 @@ export type BringInProcessGroupPushedCommitsResponses = {
         settled?: 'on-base' | 'continued' | 'dropped'
       }
       /**
+       * Its work branch holds commits its open pull request does not: publish again before Complete.
+       */
+      unpublished?: true
+      /**
        * While it waits at its own sign-off: where its branch under review stands against its base, read off the request and kept briefly (`unknown` while first read).
        */
       baseStanding?: {
@@ -61482,6 +62545,63 @@ export type BringInProcessGroupPushedCommitsResponses = {
        * While completing: the legs being resolved before the merge, by leg id.
        */
       resolving?: Array<string>
+      /**
+       * A person held the final steps: nothing is approved or merged until `resumeProcessGroupRunComplete`.
+       */
+      held?: true
+      /**
+       * The legs whose branch holds work their pull request does not, by leg id: Complete is refused until each is published again.
+       */
+      unpublished?: Array<string>
+    }
+    /**
+     * It was cancelled and `reviveProcessGroupRun` takes it back up.
+     */
+    canRevive: boolean
+    demo?: {
+      groupRunId: string
+      /**
+       * The one branch name, the same in every repo.
+       */
+      branch: string
+      note: string
+      by: 'person' | 'agent'
+      startedAt: number
+      state: 'building' | 'ready' | 'stale' | 'failed' | 'stopped'
+      legs: Array<{
+        legId: string
+        projectId: string
+        /**
+         * `stale`: ready, but its pull request moved past what it was built on. `stopped`: stopped by a person or a restart.
+         */
+        status: 'waiting' | 'building' | 'ready' | 'failed' | 'stopped' | 'stale'
+        /**
+         * Its pull request’s head, else its work branch’s tip.
+         */
+        builtOn?: string
+        /**
+         * The published work it was built from; once that moves it is stale.
+         */
+        workSha?: string
+        tip?: string
+        /**
+         * What the demo adds, in its agent’s words.
+         */
+        adds?: string
+        /**
+         * How to use it while recording.
+         */
+        howTo?: string
+        /**
+         * The checks that passed.
+         */
+        checks?: Array<string>
+        error?: string
+        /**
+         * The repos a waiting one waits for.
+         */
+        waitsFor?: Array<string>
+      }>
     }
   }
 }
@@ -62891,6 +64011,10 @@ export type AttachProcessGroupLegPullRequestResponses = {
         settled?: 'on-base' | 'continued' | 'dropped'
       }
       /**
+       * Its work branch holds commits its open pull request does not: publish again before Complete.
+       */
+      unpublished?: true
+      /**
        * While it waits at its own sign-off: where its branch under review stands against its base, read off the request and kept briefly (`unknown` while first read).
        */
       baseStanding?: {
@@ -62977,6 +64101,63 @@ export type AttachProcessGroupLegPullRequestResponses = {
        * While completing: the legs being resolved before the merge, by leg id.
        */
       resolving?: Array<string>
+      /**
+       * A person held the final steps: nothing is approved or merged until `resumeProcessGroupRunComplete`.
+       */
+      held?: true
+      /**
+       * The legs whose branch holds work their pull request does not, by leg id: Complete is refused until each is published again.
+       */
+      unpublished?: Array<string>
+    }
+    /**
+     * It was cancelled and `reviveProcessGroupRun` takes it back up.
+     */
+    canRevive: boolean
+    demo?: {
+      groupRunId: string
+      /**
+       * The one branch name, the same in every repo.
+       */
+      branch: string
+      note: string
+      by: 'person' | 'agent'
+      startedAt: number
+      state: 'building' | 'ready' | 'stale' | 'failed' | 'stopped'
+      legs: Array<{
+        legId: string
+        projectId: string
+        /**
+         * `stale`: ready, but its pull request moved past what it was built on. `stopped`: stopped by a person or a restart.
+         */
+        status: 'waiting' | 'building' | 'ready' | 'failed' | 'stopped' | 'stale'
+        /**
+         * Its pull request’s head, else its work branch’s tip.
+         */
+        builtOn?: string
+        /**
+         * The published work it was built from; once that moves it is stale.
+         */
+        workSha?: string
+        tip?: string
+        /**
+         * What the demo adds, in its agent’s words.
+         */
+        adds?: string
+        /**
+         * How to use it while recording.
+         */
+        howTo?: string
+        /**
+         * The checks that passed.
+         */
+        checks?: Array<string>
+        error?: string
+        /**
+         * The repos a waiting one waits for.
+         */
+        waitsFor?: Array<string>
+      }>
     }
   }
 }
@@ -63369,6 +64550,10 @@ export type ResolveProcessGroupLegBaseResponses = {
         settled?: 'on-base' | 'continued' | 'dropped'
       }
       /**
+       * Its work branch holds commits its open pull request does not: publish again before Complete.
+       */
+      unpublished?: true
+      /**
        * While it waits at its own sign-off: where its branch under review stands against its base, read off the request and kept briefly (`unknown` while first read).
        */
       baseStanding?: {
@@ -63455,6 +64640,63 @@ export type ResolveProcessGroupLegBaseResponses = {
        * While completing: the legs being resolved before the merge, by leg id.
        */
       resolving?: Array<string>
+      /**
+       * A person held the final steps: nothing is approved or merged until `resumeProcessGroupRunComplete`.
+       */
+      held?: true
+      /**
+       * The legs whose branch holds work their pull request does not, by leg id: Complete is refused until each is published again.
+       */
+      unpublished?: Array<string>
+    }
+    /**
+     * It was cancelled and `reviveProcessGroupRun` takes it back up.
+     */
+    canRevive: boolean
+    demo?: {
+      groupRunId: string
+      /**
+       * The one branch name, the same in every repo.
+       */
+      branch: string
+      note: string
+      by: 'person' | 'agent'
+      startedAt: number
+      state: 'building' | 'ready' | 'stale' | 'failed' | 'stopped'
+      legs: Array<{
+        legId: string
+        projectId: string
+        /**
+         * `stale`: ready, but its pull request moved past what it was built on. `stopped`: stopped by a person or a restart.
+         */
+        status: 'waiting' | 'building' | 'ready' | 'failed' | 'stopped' | 'stale'
+        /**
+         * Its pull request’s head, else its work branch’s tip.
+         */
+        builtOn?: string
+        /**
+         * The published work it was built from; once that moves it is stale.
+         */
+        workSha?: string
+        tip?: string
+        /**
+         * What the demo adds, in its agent’s words.
+         */
+        adds?: string
+        /**
+         * How to use it while recording.
+         */
+        howTo?: string
+        /**
+         * The checks that passed.
+         */
+        checks?: Array<string>
+        error?: string
+        /**
+         * The repos a waiting one waits for.
+         */
+        waitsFor?: Array<string>
+      }>
     }
   }
 }
@@ -63555,6 +64797,56 @@ export type ReopenProcessGroupRunResponses = {
 
 export type ReopenProcessGroupRunResponse =
   ReopenProcessGroupRunResponses[keyof ReopenProcessGroupRunResponses]
+
+export type ReviveProcessGroupRunData = {
+  body: {
+    /**
+     * The app the person decided on, recorded on the decision.
+     */
+    decidedVia: 'web' | 'desktop' | 'mobile'
+  }
+  path: {
+    groupRunId: string
+  }
+  query?: never
+  url: '/api/v1/process-group-runs/{groupRunId}/revive'
+}
+
+export type ReviveProcessGroupRunErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type ReviveProcessGroupRunError =
+  ReviveProcessGroupRunErrors[keyof ReviveProcessGroupRunErrors]
+
+export type ReviveProcessGroupRunResponses = {
+  /**
+   * Default Response
+   */
+  200: ProcessGroupRun
+}
+
+export type ReviveProcessGroupRunResponse =
+  ReviveProcessGroupRunResponses[keyof ReviveProcessGroupRunResponses]
 
 export type CancelProcessGroupRunData = {
   body?: never
@@ -64092,6 +65384,10 @@ export type AskForProcessGroupRunTicketFeedbackChangesResponses = {
         settled?: 'on-base' | 'continued' | 'dropped'
       }
       /**
+       * Its work branch holds commits its open pull request does not: publish again before Complete.
+       */
+      unpublished?: true
+      /**
        * While it waits at its own sign-off: where its branch under review stands against its base, read off the request and kept briefly (`unknown` while first read).
        */
       baseStanding?: {
@@ -64178,12 +65474,581 @@ export type AskForProcessGroupRunTicketFeedbackChangesResponses = {
        * While completing: the legs being resolved before the merge, by leg id.
        */
       resolving?: Array<string>
+      /**
+       * A person held the final steps: nothing is approved or merged until `resumeProcessGroupRunComplete`.
+       */
+      held?: true
+      /**
+       * The legs whose branch holds work their pull request does not, by leg id: Complete is refused until each is published again.
+       */
+      unpublished?: Array<string>
+    }
+    /**
+     * It was cancelled and `reviveProcessGroupRun` takes it back up.
+     */
+    canRevive: boolean
+    demo?: {
+      groupRunId: string
+      /**
+       * The one branch name, the same in every repo.
+       */
+      branch: string
+      note: string
+      by: 'person' | 'agent'
+      startedAt: number
+      state: 'building' | 'ready' | 'stale' | 'failed' | 'stopped'
+      legs: Array<{
+        legId: string
+        projectId: string
+        /**
+         * `stale`: ready, but its pull request moved past what it was built on. `stopped`: stopped by a person or a restart.
+         */
+        status: 'waiting' | 'building' | 'ready' | 'failed' | 'stopped' | 'stale'
+        /**
+         * Its pull request’s head, else its work branch’s tip.
+         */
+        builtOn?: string
+        /**
+         * The published work it was built from; once that moves it is stale.
+         */
+        workSha?: string
+        tip?: string
+        /**
+         * What the demo adds, in its agent’s words.
+         */
+        adds?: string
+        /**
+         * How to use it while recording.
+         */
+        howTo?: string
+        /**
+         * The checks that passed.
+         */
+        checks?: Array<string>
+        error?: string
+        /**
+         * The repos a waiting one waits for.
+         */
+        waitsFor?: Array<string>
+      }>
     }
   }
 }
 
 export type AskForProcessGroupRunTicketFeedbackChangesResponse =
   AskForProcessGroupRunTicketFeedbackChangesResponses[keyof AskForProcessGroupRunTicketFeedbackChangesResponses]
+
+export type DeleteProcessGroupRunDemoData = {
+  body?: never
+  path: {
+    groupRunId: string
+  }
+  query?: never
+  url: '/api/v1/process-group-runs/{groupRunId}/demo'
+}
+
+export type DeleteProcessGroupRunDemoErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type DeleteProcessGroupRunDemoError =
+  DeleteProcessGroupRunDemoErrors[keyof DeleteProcessGroupRunDemoErrors]
+
+export type DeleteProcessGroupRunDemoResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    demo?: {
+      groupRunId: string
+      /**
+       * The one branch name, the same in every repo.
+       */
+      branch: string
+      note: string
+      by: 'person' | 'agent'
+      startedAt: number
+      state: 'building' | 'ready' | 'stale' | 'failed' | 'stopped'
+      legs: Array<{
+        legId: string
+        projectId: string
+        /**
+         * `stale`: ready, but its pull request moved past what it was built on. `stopped`: stopped by a person or a restart.
+         */
+        status: 'waiting' | 'building' | 'ready' | 'failed' | 'stopped' | 'stale'
+        /**
+         * Its pull request’s head, else its work branch’s tip.
+         */
+        builtOn?: string
+        /**
+         * The published work it was built from; once that moves it is stale.
+         */
+        workSha?: string
+        tip?: string
+        /**
+         * What the demo adds, in its agent’s words.
+         */
+        adds?: string
+        /**
+         * How to use it while recording.
+         */
+        howTo?: string
+        /**
+         * The checks that passed.
+         */
+        checks?: Array<string>
+        error?: string
+        /**
+         * The repos a waiting one waits for.
+         */
+        waitsFor?: Array<string>
+      }>
+    }
+    /**
+     * At the sign-off, after the ticket update was posted, with nothing building.
+     */
+    canBuild: boolean
+  }
+}
+
+export type DeleteProcessGroupRunDemoResponse =
+  DeleteProcessGroupRunDemoResponses[keyof DeleteProcessGroupRunDemoResponses]
+
+export type GetProcessGroupRunDemoData = {
+  body?: never
+  path: {
+    groupRunId: string
+  }
+  query?: never
+  url: '/api/v1/process-group-runs/{groupRunId}/demo'
+}
+
+export type GetProcessGroupRunDemoErrors = {
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type GetProcessGroupRunDemoError =
+  GetProcessGroupRunDemoErrors[keyof GetProcessGroupRunDemoErrors]
+
+export type GetProcessGroupRunDemoResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    demo?: {
+      groupRunId: string
+      /**
+       * The one branch name, the same in every repo.
+       */
+      branch: string
+      note: string
+      by: 'person' | 'agent'
+      startedAt: number
+      state: 'building' | 'ready' | 'stale' | 'failed' | 'stopped'
+      legs: Array<{
+        legId: string
+        projectId: string
+        /**
+         * `stale`: ready, but its pull request moved past what it was built on. `stopped`: stopped by a person or a restart.
+         */
+        status: 'waiting' | 'building' | 'ready' | 'failed' | 'stopped' | 'stale'
+        /**
+         * Its pull request’s head, else its work branch’s tip.
+         */
+        builtOn?: string
+        /**
+         * The published work it was built from; once that moves it is stale.
+         */
+        workSha?: string
+        tip?: string
+        /**
+         * What the demo adds, in its agent’s words.
+         */
+        adds?: string
+        /**
+         * How to use it while recording.
+         */
+        howTo?: string
+        /**
+         * The checks that passed.
+         */
+        checks?: Array<string>
+        error?: string
+        /**
+         * The repos a waiting one waits for.
+         */
+        waitsFor?: Array<string>
+      }>
+    }
+    /**
+     * At the sign-off, after the ticket update was posted, with nothing building.
+     */
+    canBuild: boolean
+  }
+}
+
+export type GetProcessGroupRunDemoResponse =
+  GetProcessGroupRunDemoResponses[keyof GetProcessGroupRunDemoResponses]
+
+export type BuildProcessGroupRunDemoData = {
+  body: {
+    note: string
+    legIds?: Array<string>
+    /**
+     * The app the person asked on.
+     */
+    decidedVia: 'web' | 'desktop' | 'mobile'
+  }
+  path: {
+    groupRunId: string
+  }
+  query?: never
+  url: '/api/v1/process-group-runs/{groupRunId}/demo'
+}
+
+export type BuildProcessGroupRunDemoErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type BuildProcessGroupRunDemoError =
+  BuildProcessGroupRunDemoErrors[keyof BuildProcessGroupRunDemoErrors]
+
+export type BuildProcessGroupRunDemoResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    demo?: {
+      groupRunId: string
+      /**
+       * The one branch name, the same in every repo.
+       */
+      branch: string
+      note: string
+      by: 'person' | 'agent'
+      startedAt: number
+      state: 'building' | 'ready' | 'stale' | 'failed' | 'stopped'
+      legs: Array<{
+        legId: string
+        projectId: string
+        /**
+         * `stale`: ready, but its pull request moved past what it was built on. `stopped`: stopped by a person or a restart.
+         */
+        status: 'waiting' | 'building' | 'ready' | 'failed' | 'stopped' | 'stale'
+        /**
+         * Its pull request’s head, else its work branch’s tip.
+         */
+        builtOn?: string
+        /**
+         * The published work it was built from; once that moves it is stale.
+         */
+        workSha?: string
+        tip?: string
+        /**
+         * What the demo adds, in its agent’s words.
+         */
+        adds?: string
+        /**
+         * How to use it while recording.
+         */
+        howTo?: string
+        /**
+         * The checks that passed.
+         */
+        checks?: Array<string>
+        error?: string
+        /**
+         * The repos a waiting one waits for.
+         */
+        waitsFor?: Array<string>
+      }>
+    }
+    /**
+     * At the sign-off, after the ticket update was posted, with nothing building.
+     */
+    canBuild: boolean
+  }
+}
+
+export type BuildProcessGroupRunDemoResponse =
+  BuildProcessGroupRunDemoResponses[keyof BuildProcessGroupRunDemoResponses]
+
+export type RebuildProcessGroupRunDemoData = {
+  body?: never
+  path: {
+    groupRunId: string
+  }
+  query?: never
+  url: '/api/v1/process-group-runs/{groupRunId}/demo/rebuild'
+}
+
+export type RebuildProcessGroupRunDemoErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type RebuildProcessGroupRunDemoError =
+  RebuildProcessGroupRunDemoErrors[keyof RebuildProcessGroupRunDemoErrors]
+
+export type RebuildProcessGroupRunDemoResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    demo?: {
+      groupRunId: string
+      /**
+       * The one branch name, the same in every repo.
+       */
+      branch: string
+      note: string
+      by: 'person' | 'agent'
+      startedAt: number
+      state: 'building' | 'ready' | 'stale' | 'failed' | 'stopped'
+      legs: Array<{
+        legId: string
+        projectId: string
+        /**
+         * `stale`: ready, but its pull request moved past what it was built on. `stopped`: stopped by a person or a restart.
+         */
+        status: 'waiting' | 'building' | 'ready' | 'failed' | 'stopped' | 'stale'
+        /**
+         * Its pull request’s head, else its work branch’s tip.
+         */
+        builtOn?: string
+        /**
+         * The published work it was built from; once that moves it is stale.
+         */
+        workSha?: string
+        tip?: string
+        /**
+         * What the demo adds, in its agent’s words.
+         */
+        adds?: string
+        /**
+         * How to use it while recording.
+         */
+        howTo?: string
+        /**
+         * The checks that passed.
+         */
+        checks?: Array<string>
+        error?: string
+        /**
+         * The repos a waiting one waits for.
+         */
+        waitsFor?: Array<string>
+      }>
+    }
+    /**
+     * At the sign-off, after the ticket update was posted, with nothing building.
+     */
+    canBuild: boolean
+  }
+}
+
+export type RebuildProcessGroupRunDemoResponse =
+  RebuildProcessGroupRunDemoResponses[keyof RebuildProcessGroupRunDemoResponses]
+
+export type StopProcessGroupRunDemoData = {
+  body?: never
+  path: {
+    groupRunId: string
+  }
+  query?: never
+  url: '/api/v1/process-group-runs/{groupRunId}/demo/stop'
+}
+
+export type StopProcessGroupRunDemoErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type StopProcessGroupRunDemoError =
+  StopProcessGroupRunDemoErrors[keyof StopProcessGroupRunDemoErrors]
+
+export type StopProcessGroupRunDemoResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    demo?: {
+      groupRunId: string
+      /**
+       * The one branch name, the same in every repo.
+       */
+      branch: string
+      note: string
+      by: 'person' | 'agent'
+      startedAt: number
+      state: 'building' | 'ready' | 'stale' | 'failed' | 'stopped'
+      legs: Array<{
+        legId: string
+        projectId: string
+        /**
+         * `stale`: ready, but its pull request moved past what it was built on. `stopped`: stopped by a person or a restart.
+         */
+        status: 'waiting' | 'building' | 'ready' | 'failed' | 'stopped' | 'stale'
+        /**
+         * Its pull request’s head, else its work branch’s tip.
+         */
+        builtOn?: string
+        /**
+         * The published work it was built from; once that moves it is stale.
+         */
+        workSha?: string
+        tip?: string
+        /**
+         * What the demo adds, in its agent’s words.
+         */
+        adds?: string
+        /**
+         * How to use it while recording.
+         */
+        howTo?: string
+        /**
+         * The checks that passed.
+         */
+        checks?: Array<string>
+        error?: string
+        /**
+         * The repos a waiting one waits for.
+         */
+        waitsFor?: Array<string>
+      }>
+    }
+    /**
+     * At the sign-off, after the ticket update was posted, with nothing building.
+     */
+    canBuild: boolean
+  }
+}
+
+export type StopProcessGroupRunDemoResponse =
+  StopProcessGroupRunDemoResponses[keyof StopProcessGroupRunDemoResponses]
 
 export type GetProcessRunSlotsData = {
   body?: never
@@ -65172,6 +67037,7 @@ export type ListStopsResponses = {
       detail: string
       signature: string
       managerHandling: boolean
+      waitsUntil?: number
       routine?: {
         choice: ProcessParkAction
         note: string
@@ -65815,7 +67681,7 @@ export type SetOverseerSupervisorData = {
      */
     agentModel?: ProcessRunModel | unknown
     /**
-     * The CLI model a run that ran out of credits switches to; null clears it.
+     * The model, CLI or API, a run that ran out of credits switches to; null clears it.
      */
     fallbackModel?: ProcessRunModel | unknown
   }
@@ -80417,6 +82283,622 @@ export type SetProjectServeSettingsResponses = {
 export type SetProjectServeSettingsResponse =
   SetProjectServeSettingsResponses[keyof SetProjectServeSettingsResponses]
 
+export type GetProjectToolsData = {
+  body?: never
+  path: {
+    projectId: string
+  }
+  query?: never
+  url: '/api/v1/projects/{projectId}/tools'
+}
+
+export type GetProjectToolsErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type GetProjectToolsError = GetProjectToolsErrors[keyof GetProjectToolsErrors]
+
+export type GetProjectToolsResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    tools: ToolsEntry | unknown
+  }
+}
+
+export type GetProjectToolsResponse = GetProjectToolsResponses[keyof GetProjectToolsResponses]
+
+export type ListProjectToolFilesData = {
+  body?: never
+  path: {
+    projectId: string
+  }
+  query?: never
+  url: '/api/v1/projects/{projectId}/tools/files'
+}
+
+export type ListProjectToolFilesErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type ListProjectToolFilesError = ListProjectToolFilesErrors[keyof ListProjectToolFilesErrors]
+
+export type ListProjectToolFilesResponses = {
+  /**
+   * Default Response
+   */
+  200: ToolsListing
+}
+
+export type ListProjectToolFilesResponse =
+  ListProjectToolFilesResponses[keyof ListProjectToolFilesResponses]
+
+export type ReadProjectToolFileData = {
+  body?: never
+  path: {
+    projectId: string
+  }
+  query: {
+    /**
+     * The file, relative to the tools, e.g. journeys/login.spec.ts.
+     */
+    path: string
+  }
+  url: '/api/v1/projects/{projectId}/tools/file'
+}
+
+export type ReadProjectToolFileErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type ReadProjectToolFileError = ReadProjectToolFileErrors[keyof ReadProjectToolFileErrors]
+
+export type ReadProjectToolFileResponses = {
+  /**
+   * Default Response
+   */
+  200: ToolsFileRead
+}
+
+export type ReadProjectToolFileResponse =
+  ReadProjectToolFileResponses[keyof ReadProjectToolFileResponses]
+
+export type SaveProjectToolFileData = {
+  body: {
+    /**
+     * Where in the tools, e.g. helpers/login.ts.
+     */
+    path: string
+    /**
+     * The whole file. Never a secret.
+     */
+    content: string
+    /**
+     * The commit message.
+     */
+    message?: string
+  }
+  path: {
+    projectId: string
+  }
+  query?: never
+  url: '/api/v1/projects/{projectId}/tools/file'
+}
+
+export type SaveProjectToolFileErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type SaveProjectToolFileError = SaveProjectToolFileErrors[keyof SaveProjectToolFileErrors]
+
+export type SaveProjectToolFileResponses = {
+  /**
+   * Default Response
+   */
+  200: ToolsSaveResult
+}
+
+export type SaveProjectToolFileResponse =
+  SaveProjectToolFileResponses[keyof SaveProjectToolFileResponses]
+
+export type ConnectProjectToolsRemoteData = {
+  body: {
+    /**
+     * The git remote: an https, ssh or scp-style URL with no credentials in it, or an absolute path.
+     */
+    url: string
+  }
+  path: {
+    projectId: string
+  }
+  query?: never
+  url: '/api/v1/projects/{projectId}/tools/remote'
+}
+
+export type ConnectProjectToolsRemoteErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type ConnectProjectToolsRemoteError =
+  ConnectProjectToolsRemoteErrors[keyof ConnectProjectToolsRemoteErrors]
+
+export type ConnectProjectToolsRemoteResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    ok: true
+    remoteUrl: string
+    pushed: string
+  }
+}
+
+export type ConnectProjectToolsRemoteResponse =
+  ConnectProjectToolsRemoteResponses[keyof ConnectProjectToolsRemoteResponses]
+
+export type GetGroupToolsData = {
+  body?: never
+  path: {
+    groupId: string
+  }
+  query?: never
+  url: '/api/v1/groups/{groupId}/tools'
+}
+
+export type GetGroupToolsErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type GetGroupToolsError = GetGroupToolsErrors[keyof GetGroupToolsErrors]
+
+export type GetGroupToolsResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    tools: ToolsEntry | unknown
+  }
+}
+
+export type GetGroupToolsResponse = GetGroupToolsResponses[keyof GetGroupToolsResponses]
+
+export type ListGroupToolFilesData = {
+  body?: never
+  path: {
+    groupId: string
+  }
+  query?: never
+  url: '/api/v1/groups/{groupId}/tools/files'
+}
+
+export type ListGroupToolFilesErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type ListGroupToolFilesError = ListGroupToolFilesErrors[keyof ListGroupToolFilesErrors]
+
+export type ListGroupToolFilesResponses = {
+  /**
+   * Default Response
+   */
+  200: ToolsListing
+}
+
+export type ListGroupToolFilesResponse =
+  ListGroupToolFilesResponses[keyof ListGroupToolFilesResponses]
+
+export type ReadGroupToolFileData = {
+  body?: never
+  path: {
+    groupId: string
+  }
+  query: {
+    /**
+     * The file, relative to the tools, e.g. journeys/login.spec.ts.
+     */
+    path: string
+  }
+  url: '/api/v1/groups/{groupId}/tools/file'
+}
+
+export type ReadGroupToolFileErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type ReadGroupToolFileError = ReadGroupToolFileErrors[keyof ReadGroupToolFileErrors]
+
+export type ReadGroupToolFileResponses = {
+  /**
+   * Default Response
+   */
+  200: ToolsFileRead
+}
+
+export type ReadGroupToolFileResponse = ReadGroupToolFileResponses[keyof ReadGroupToolFileResponses]
+
+export type SaveGroupToolFileData = {
+  body: {
+    /**
+     * Where in the tools, e.g. helpers/login.ts.
+     */
+    path: string
+    /**
+     * The whole file. Never a secret.
+     */
+    content: string
+    /**
+     * The commit message.
+     */
+    message?: string
+  }
+  path: {
+    groupId: string
+  }
+  query?: never
+  url: '/api/v1/groups/{groupId}/tools/file'
+}
+
+export type SaveGroupToolFileErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type SaveGroupToolFileError = SaveGroupToolFileErrors[keyof SaveGroupToolFileErrors]
+
+export type SaveGroupToolFileResponses = {
+  /**
+   * Default Response
+   */
+  200: ToolsSaveResult
+}
+
+export type SaveGroupToolFileResponse = SaveGroupToolFileResponses[keyof SaveGroupToolFileResponses]
+
+export type ConnectGroupToolsRemoteData = {
+  body: {
+    /**
+     * The git remote: an https, ssh or scp-style URL with no credentials in it, or an absolute path.
+     */
+    url: string
+  }
+  path: {
+    groupId: string
+  }
+  query?: never
+  url: '/api/v1/groups/{groupId}/tools/remote'
+}
+
+export type ConnectGroupToolsRemoteErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type ConnectGroupToolsRemoteError =
+  ConnectGroupToolsRemoteErrors[keyof ConnectGroupToolsRemoteErrors]
+
+export type ConnectGroupToolsRemoteResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    ok: true
+    remoteUrl: string
+    pushed: string
+  }
+}
+
+export type ConnectGroupToolsRemoteResponse =
+  ConnectGroupToolsRemoteResponses[keyof ConnectGroupToolsRemoteResponses]
+
 export type ListTemplatesData = {
   body?: never
   path?: never
@@ -85079,6 +87561,10 @@ export type StartDeploymentData = {
      * Where the person decided: their client (e.g. `overseer-web`) or the chat card they approved.
      */
     decidedVia: string
+    /**
+     * A group deployment to start the project again in: its new run takes the place of its ended one there.
+     */
+    groupRunId?: string
     runner?: 'api' | 'cli'
     /**
      * The CLI picked on the launch.
@@ -85134,6 +87620,12 @@ export type StartDeploymentErrors = {
     requestId?: string
     reason?: 're-authorize'
     credentialId?: string
+    signIn?: {
+      provider: string
+      reason: string
+      endsAt?: number
+      neededUntil: number
+    }
   }
   /**
    * Default Response
@@ -85157,6 +87649,153 @@ export type StartDeploymentResponses = {
 }
 
 export type StartDeploymentResponse = StartDeploymentResponses[keyof StartDeploymentResponses]
+
+export type CheckDeploymentSignInData = {
+  body: {
+    skipStepIds?: Array<string>
+  }
+  path: {
+    projectId: string
+  }
+  query?: never
+  url: '/api/v1/projects/{projectId}/deployments/sign-in-check'
+}
+
+export type CheckDeploymentSignInErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type CheckDeploymentSignInError =
+  CheckDeploymentSignInErrors[keyof CheckDeploymentSignInErrors]
+
+export type CheckDeploymentSignInResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    /**
+     * The sign-in a start would ask for first; null when it would start.
+     */
+    signIn: DeploymentSignInNeed | unknown
+  }
+}
+
+export type CheckDeploymentSignInResponse =
+  CheckDeploymentSignInResponses[keyof CheckDeploymentSignInResponses]
+
+export type CheckGroupDeploymentSignInData = {
+  body: {
+    projects: Array<{
+      projectId: string
+      skipStepIds?: Array<string>
+    }>
+  }
+  path: {
+    groupId: string
+  }
+  query?: never
+  url: '/api/v1/groups/{groupId}/deployments/sign-in-check'
+}
+
+export type CheckGroupDeploymentSignInErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type CheckGroupDeploymentSignInError =
+  CheckGroupDeploymentSignInErrors[keyof CheckGroupDeploymentSignInErrors]
+
+export type CheckGroupDeploymentSignInResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    /**
+     * The sign-in a start would ask for first; null when it would start.
+     */
+    signIn: DeploymentSignInNeed | unknown
+  }
+}
+
+export type CheckGroupDeploymentSignInResponse =
+  CheckGroupDeploymentSignInResponses[keyof CheckGroupDeploymentSignInResponses]
 
 export type DeleteDeploymentData = {
   body?: never
@@ -85706,6 +88345,12 @@ export type StartGroupDeploymentErrors = {
     requestId?: string
     reason?: 're-authorize'
     credentialId?: string
+    signIn?: {
+      provider: string
+      reason: string
+      endsAt?: number
+      neededUntil: number
+    }
   }
   /**
    * Default Response
@@ -86803,6 +89448,14 @@ export type PreviewGroupStoryRunResponses = {
         title: string
         offer: LiveCheckOffer
       }>
+      /**
+       * The live tests each of the leg’s features with no plan of its own may run — those of the project’s that reach the files it names, or one focused live test past the cap; absent when none may.
+       */
+      liveRelatedOffers?: Array<{
+        featureId: string
+        title: string
+        liveRelated: LiveRelatedSpecs
+      }>
     }>
     /**
      * Leg ids by dependency level: each level starts once the one before is merged.
@@ -86904,6 +89557,12 @@ export type RunGroupStoryData = {
       [key: string]: {
         [key: string]: LiveCheckOptions
       }
+    }
+    /**
+     * The features whose live backend tests run, by project id, as left on at the card — only features a part offers live tests for; one switched off is left out.
+     */
+    liveTests?: {
+      [key: string]: Array<string>
     }
   }
   path: {
