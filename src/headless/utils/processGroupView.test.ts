@@ -19,7 +19,8 @@ import {
   processGroupResumeView,
   processGroupWorkMs,
 } from './processGroupView'
-import { PROCESS_RUN_STATUS_VIEW } from './processView'
+import { PROCESS_LIVE_TONE, PROCESS_RUN_STATUS_VIEW } from './processView'
+import { PROCESS_RUN_WORDS } from './processViewConstants'
 
 const leg = (id: string, over: Partial<ProcessGroupLeg> = {}): ProcessGroupLeg => ({
   id,
@@ -175,6 +176,42 @@ describe('processGroupProgress', () => {
 })
 
 describe('processGroupLegRows', () => {
+  it('offers the settings of a leg waiting to start or failed to start, and of no running one', () => {
+    const g = group({
+      legs: [
+        leg('tools'),
+        leg('ui', { dependsOn: ['tools'], status: 'blocked' }),
+        leg('site', { status: 'start-failed' }),
+      ],
+    })
+    expect(
+      processGroupLegRows(g)
+        .flat()
+        .map((r) => [r.leg.id, r.settable]),
+    ).toEqual([
+      ['tools', undefined],
+      ['site', true],
+      ['ui', true],
+    ])
+  })
+
+  it('says why a leg started from another branch than it named, and nothing for one that did not', () => {
+    const g = group({
+      legs: [
+        leg('tools', { baseBranch: 'dev', baseFellBack: { from: 'feature/znr-780', to: 'dev' } }),
+        leg('ui'),
+      ],
+    })
+    expect(
+      processGroupLegRows(g)
+        .flat()
+        .map((r) => [r.leg.id, r.fellBack]),
+    ).toEqual([
+      ['tools', 'feature/znr-780 has merged and is gone, so this leg started from dev.'],
+      ['ui', undefined],
+    ])
+  })
+
   it('offers a leg at its publish gate its own pull request while the others still work', () => {
     const [[ready, building]] = processGroupLegRows(
       group({
@@ -457,6 +494,20 @@ describe('processGroupCardView', () => {
 })
 
 describe('processGroupParkView', () => {
+  it('offers to change the base of a leg that could not start, and of no leg parked for another reason', () => {
+    const parked = (reason: 'leg-start-failed' | 'leg-failed', status: ProcessGroupLeg['status']) =>
+      processGroupParkView(
+        group({
+          status: 'parked',
+          park: { reason, legId: 'ui', message: 'ui could not start.', parkedAt: 0 },
+          legs: [leg('tools'), leg('ui', { status })],
+        }),
+      )!
+    expect(parked('leg-start-failed', 'start-failed').settingsLeg?.id).toBe('ui')
+    expect(parked('leg-failed', 'failed').settingsLeg).toBeUndefined()
+    expect(parked('leg-start-failed', 'running').settingsLeg).toBeUndefined()
+  })
+
   it('offers to try a failed merge again, on the mode it had, every mode allowed', () => {
     const view = processGroupParkView(
       group({
@@ -936,5 +987,48 @@ describe('processGroupDraftsTicketUpdate', () => {
     ['cancelled', group({ status: 'cancelled' as never })],
   ])('leaves it to the sign-off, or offers nothing, on a group run %s', (_label, g) => {
     expect(processGroupDraftsTicketUpdate(g)).toBe(false)
+  })
+})
+
+describe('a group run’s own stop the manager holds on its cause', () => {
+  const held = (until?: number) =>
+    group({
+      status: 'parked',
+      park: {
+        reason: 'integration-failed',
+        legId: 'ui',
+        message: 'The merged result fails its checks.',
+        parkedAt: 10,
+        hold: {
+          at: 20,
+          label: 'its cause',
+          why: 'The failing files are outside this leg’s change: main’s own break.',
+          ...(until !== undefined ? { until } : {}),
+        },
+      },
+    })
+
+  it('reads as running and the manager’s, not as needing you', () => {
+    expect(processGroupLiveState(held(), 30)).toBe('running')
+    expect(processGroupBadge(held(), 30)).toEqual({
+      label: PROCESS_RUN_WORDS.managerOnIt,
+      tone: PROCESS_LIVE_TONE,
+    })
+  })
+
+  it('is the person’s again once the hold gives up', () => {
+    expect(processGroupLiveState(held(100), 100)).toBe('needs-you')
+    expect(processGroupBadge(held(100), 100)).toEqual({ label: 'Needs you', tone: 'on_hold' })
+    expect(processGroupLiveState(held(100), 99)).toBe('running')
+  })
+
+  it('shows what the manager waits on, and keeps the stop’s answers', () => {
+    const view = processGroupParkView(held(), 30)!
+    expect(view.heldBy).toEqual({
+      status: 'Manager is holding this, waiting on its cause.',
+      why: 'The failing files are outside this leg’s change: main’s own break.',
+    })
+    expect(view.choices.length).toBeGreaterThan(0)
+    expect(processGroupParkView(held(100), 100)!.heldBy).toBeUndefined()
   })
 })

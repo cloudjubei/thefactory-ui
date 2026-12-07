@@ -39,7 +39,10 @@ import ChatVideoAttachment from './ChatVideoAttachment'
 import { useChatDropTarget } from './ChatDropController'
 import VideoAttachmentCard from './VideoAttachmentCard'
 
-import AppNoteChips from './AppNoteChips'
+import AppNoteRows from './AppNoteRows'
+import AppPointingBar from './AppPointingBar'
+import ComposerAddMenu from './ComposerAddMenu'
+import { APP_NOTE_TEXT } from '../../../headless/utils/appNotesConstants'
 import type { ChatComposerSendMeta } from '../../../headless/hooks/useChatComposer'
 import type { AppNoteComposerProps } from '../../../headless/utils/appNotesTypes'
 
@@ -125,8 +128,15 @@ export default function ChatInput({
   value,
   appNotes = [],
   onChangeAppNotes,
-  onShowApp,
-  screenshot,
+  onPointAtApp,
+  appName,
+  onOpenWebsite,
+  pointingProjects,
+  pointing,
+  pointingShare,
+  onShowNote,
+  linkedNoteId,
+  onLinkNote,
   attachments,
   onChange,
   onChangeAttachments,
@@ -425,7 +435,7 @@ export default function ChatInput({
   }
 
   const handleSend = async () => {
-    if (isThinking && (!queueWhileThinking || appNotes.length > 0)) {
+    if (isThinking && !queueWhileThinking) {
       triggerBlockedFlash()
       return
     }
@@ -576,16 +586,17 @@ export default function ChatInput({
       markedVideos.length > 0) &&
     isConfigured &&
     !holdingForUpload &&
-    !submittingNotes &&
-    !(isThinking && appNotes.length > 0)
+    !submittingNotes
   const failedUploads = uploads.filter((upload) => upload.status === 'failed')
   const runningUploads = uploads.filter((upload) => upload.status === 'uploading')
 
   const resolvedPlaceholder =
     placeholder ??
-    (isConfigured
-      ? 'Type your message…'
-      : 'You can compose a message and reference files (@), stories/features (#) and notes/attachments (&) even before configuring. Configure LLM to send.')
+    (appNotes.length > 0
+      ? APP_NOTE_TEXT.messagePlaceholder
+      : isConfigured
+        ? 'Type your message…'
+        : 'You can compose a message and reference files (@), stories/features (#) and notes/attachments (&) even before configuring. Configure LLM to send.')
 
   const defaultLeftHints = [
     '@ for files',
@@ -636,6 +647,7 @@ export default function ChatInput({
       ref={chatInputRef}
       className="shrink-0 border-t border-(--border-subtle) bg-(--surface-raised)"
     >
+      {pointing ? <AppPointingBar pointing={pointing} share={pointingShare} /> : null}
       {attachmentUploads ? (
         <ChatUploadStrip uploads={runningUploads} onStop={attachmentUploads.stop} />
       ) : null}
@@ -660,14 +672,6 @@ export default function ChatInput({
         </div>
       ) : null}
 
-      {onShowApp || screenshot || appNotes.length ? (
-        <AppNoteChips
-          appNotes={appNotes}
-          onChangeAppNotes={onChangeAppNotes}
-          onShowApp={onShowApp}
-          screenshot={screenshot}
-        />
-      ) : null}
       <form onSubmit={handleFormSubmit} className="p-2">
         <div className="flex gap-2">
           <div
@@ -677,6 +681,15 @@ export default function ChatInput({
               flashBlocked ? 'border-red-500 ring-2 ring-red-500/60' : '',
             ].join(' ')}
           >
+            <AppNoteRows
+              notes={appNotes}
+              {...(onChangeAppNotes ? { onChangeNotes: onChangeAppNotes } : {})}
+              pictures={pointing?.options.pictures ?? true}
+              {...(getAttachmentPreviewUrl ? { getPictureUrl: getAttachmentPreviewUrl } : {})}
+              {...(onShowNote ? { onShowNote } : {})}
+              {...(linkedNoteId !== undefined ? { linkedNoteId } : {})}
+              {...(onLinkNote ? { onLinkNote } : {})}
+            />
             <div className="relative p-1">
               <FileMentionsTextarea
                 ref={textareaRef}
@@ -831,18 +844,30 @@ export default function ChatInput({
             ) : (
               <>
                 <div className="absolute top-0 left-0 right-0 flex items-start justify-center">
-                  <Tooltip content="Attach files">
-                    <button
-                      type="button"
-                      onClick={() => fileInputRef.current?.click()}
-                      className="inline-flex items-center justify-center w-9 h-9 rounded-md hover:bg-(--surface-hover) focus:outline-none focus:ring-2 focus:ring-(--focus-ring) disabled:opacity-40"
-                      aria-label="Attach files"
-                      title="Attach files"
-                      disabled={!attachmentUploads}
-                    >
-                      <IconAttach className="w-5 h-5" />
-                    </button>
-                  </Tooltip>
+                  {onPointAtApp || onOpenWebsite ? (
+                    <ComposerAddMenu
+                      {...(attachmentUploads
+                        ? { onAttachFile: () => fileInputRef.current?.click() }
+                        : {})}
+                      {...(onPointAtApp ? { onPointAtApp } : {})}
+                      {...(appName ? { appName } : {})}
+                      {...(onOpenWebsite ? { onOpenWebsite } : {})}
+                      {...(pointingProjects ? { projects: pointingProjects } : {})}
+                    />
+                  ) : (
+                    <Tooltip content="Attach files">
+                      <button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        className="inline-flex items-center justify-center w-9 h-9 rounded-md hover:bg-(--surface-hover) focus:outline-none focus:ring-2 focus:ring-(--focus-ring) disabled:opacity-40"
+                        aria-label="Attach files"
+                        title="Attach files"
+                        disabled={!attachmentUploads}
+                      >
+                        <IconAttach className="w-5 h-5" />
+                      </button>
+                    </Tooltip>
+                  )}
                   <input
                     ref={fileInputRef}
                     type="file"

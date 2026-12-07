@@ -208,6 +208,11 @@ export interface ChatBodyProps {
   emptyStateContent?: ReactNode
   /** Forwarded to the MessageList: the conversation's opening, above every message. */
   leadingContent?: ReactNode
+  /**
+   * What the chat's agent shares (`RemoteBrowserShareCard` for the browser it drives), in the
+   * conversation under its latest message.
+   */
+  agentShare?: ReactNode
 
   /**
    * The chat's asks — an API turn's and a CLI run's alike — from
@@ -279,6 +284,7 @@ function ChatBodyInner({
   onShowUsage,
   emptyStateContent,
   leadingContent,
+  agentShare,
   grants,
   credentialCaptures,
   onSubmitCredentialCapture,
@@ -438,8 +444,12 @@ function ChatBodyInner({
       if (!ok) onInputChange(text)
       return
     }
-    if (busy && pendingQueue && !meta?.appNotes?.length) {
-      pendingQueue.enqueue({ text, attachments })
+    if (busy && pendingQueue) {
+      pendingQueue.enqueue({
+        text,
+        attachments,
+        ...(meta?.appNotes?.length ? { appNotes: meta.appNotes } : {}),
+      })
       return
     }
     return onSend(text, attachments, meta)
@@ -588,8 +598,9 @@ function ChatBodyInner({
             transcript={isAgentRunChatKey(chatId)}
             leadingContent={leadingContent}
             tailContent={
-              shownDecidedLines.length > 0 || parkedAsks.length > 0 ? (
+              agentShare || shownDecidedLines.length > 0 || parkedAsks.length > 0 ? (
                 <>
+                  {agentShare ?? null}
                   {shownDecidedLines.map(({ id, line }) => (
                     <ToolAskDecidedRow key={id} line={line} />
                   ))}

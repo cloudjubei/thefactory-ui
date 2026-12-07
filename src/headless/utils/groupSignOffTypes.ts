@@ -7,6 +7,7 @@ import type {
   ProcessGroupGoingLive,
   ProcessGroupLegStatus,
   ProcessParkChoice,
+  SignOffOutputTestDetail,
   ProcessRunStatus,
   ProofKind,
   ReviewEvidenceRef,
@@ -172,20 +173,14 @@ export interface SignOffAttachmentFetch {
   error?: string
 }
 
-/** One group run's sign-off, as `GroupSignOffStore` keeps it. */
-export interface GroupSignOffState {
+/** What a sign-off says of its outputs: a group run's, or what `GET /process-runs/:id/sign-off/outputs` answers for a single run's own. */
+export type SignOffOutputsData = Pick<GroupSignOffData, 'outputs' | 'canEditOutputs'>
+
+/** A sign-off's outputs as a store keeps them while a person reads, edits and rewrites them. */
+export interface SignOffOutputsState<D extends SignOffOutputsData = SignOffOutputsData> {
   /** Undefined until read. */
-  data: GroupSignOffData | undefined
+  data: D | undefined
   readError: string | null
-  /** The decision or retry being sent. */
-  acting:
-    | GroupSignOffDecision['choice']
-    | 'complete'
-    | 'retry'
-    | 'bring-in-pushed'
-    | GroupReviewHandoffAction
-    | undefined
-  actionError: string | null
   /** Each document read, by the version it is. */
   documents: Readonly<Record<string, SignOffOutputDocument>>
   /** Why a section's document could not be read, by section key. */
@@ -194,6 +189,28 @@ export interface GroupSignOffState {
   drafts: Readonly<Record<string, SignOffOutputDraft>>
   /** The section keys being saved. */
   saving: readonly string[]
+  /** The test detail each section is being rewritten at, by section key; gone once the rewrite settles. */
+  testDetails: Readonly<Record<string, SignOffOutputTestDetail>>
+  /** The section keys being rewritten. */
+  rewriting: readonly string[]
+  /** Why a section's last rewrite failed, by section key. */
+  rewriteErrors: Readonly<Record<string, string>>
+}
+
+/** What a sign-off holds of its outputs that their chips are drawn from. */
+export type SignOffOutputsHeld = Omit<SignOffOutputsState, 'data' | 'readError'>
+
+/** One group run's sign-off, as `GroupSignOffStore` keeps it. */
+export interface GroupSignOffState extends SignOffOutputsState<GroupSignOffData> {
+  /** The decision, retry or handoff being sent. */
+  acting:
+    | GroupSignOffDecision['choice']
+    | 'complete'
+    | 'retry'
+    | 'bring-in-pushed'
+    | GroupReviewHandoffAction
+    | undefined
+  actionError: string | null
   /** Attachments being fetched, or that failed to, by evidence id. */
   fetches: Readonly<Record<string, SignOffAttachmentFetch>>
 }
@@ -307,6 +324,20 @@ export interface SignOffOutputSectionView {
   editable: boolean
   draft?: SignOffOutputDraftView
   error?: string
+  /** The switch that writes it again at another test detail; absent while it cannot be. */
+  tests?: SignOffOutputTestsView
+}
+
+/** The Tests switch on a section. */
+export interface SignOffOutputTestsView {
+  label: string
+  /** The detail it is at, or is being rewritten at. */
+  value: SignOffOutputTestDetail
+  options: { value: SignOffOutputTestDetail; label: string }[]
+  rewriting: boolean
+  /** What is happening while it is rewritten. */
+  note?: string
+  error?: string
 }
 
 /** One output behind its chip. */
@@ -333,6 +364,8 @@ export interface SignOffOutputActions {
   saveDraft: (key: string) => Promise<boolean>
   /** Put the person's edit over the version that moved on under it. */
   keepEdit: (key: string) => Promise<boolean>
+  /** Write the section again with its tests at this detail. */
+  rewrite: (key: string, testDetail: SignOffOutputTestDetail) => Promise<boolean>
 }
 
 /** How the group sign-off lays out its repos' evidence. */

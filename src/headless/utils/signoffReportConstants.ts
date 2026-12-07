@@ -23,12 +23,14 @@ export const REPORT_PROOF_MARK: Record<ReportProofStatus, string> = {
   proven: '✓',
   unproven: '!',
   failed: '✗',
+  pointer: '→',
 }
 
 export const REPORT_PROOF_TONE: Record<ReportProofStatus, CodeReviewTone> = {
   proven: 'done',
   unproven: 'working',
   failed: 'stuck',
+  pointer: 'neutral',
 }
 
 /** The evidence tab each kind of proof lives in — verify lives on its feature. */
@@ -50,6 +52,9 @@ export const REPORT_TAB_LABEL: Partial<Record<ReviewTabId, string>> = {
 }
 
 export const REPORT_NOTHING_NEEDS_YOU = 'Nothing'
+
+/** How it was proven, when every line points to another project's story. */
+export const REPORT_ONLY_POINTERS = 'Other projects’ stories prove it'
 
 /** How long a section's folded summary may run. */
 export const REPORT_SUMMARY_MAX = 80

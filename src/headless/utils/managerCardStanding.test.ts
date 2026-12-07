@@ -110,6 +110,51 @@ describe('managerEscalationStanding', () => {
     })
   })
 
+  const holdOn = (over: {
+    runId?: string
+    parkedAt?: number
+    at?: number
+    projectId?: string
+  }) => ({
+    runId: over.runId ?? 'leaf',
+    parkedAt: over.parkedAt ?? PARKED,
+    at: over.at ?? PARKED + 9000,
+    dependsOn: {
+      kind: 'feature-request' as const,
+      requestId: 'req-1',
+      ...(over.projectId ? { projectId: over.projectId } : {}),
+    },
+    resume: 'retry' as const,
+    why: 'Waits on the fix in ui',
+  })
+
+  it('closes once the person took a move on the card’s own stop and the run waits on it', () => {
+    const root = run({ id: 'root', manager: { hold: holdOn({ projectId: 'ui' }) } })
+    expect(managerEscalationStanding(escalation(), root, run(parkedAt(PARKED)))).toEqual({
+      state: 'closed',
+      closure: { tone: 'handled', line: 'Handled — waiting on the request to ui' },
+    })
+  })
+
+  it('names the request by id when the hold knows no project', () => {
+    const root = run({ id: 'root', manager: { hold: holdOn({}) } })
+    expect(managerEscalationStanding(escalation(), root, run(parkedAt(PARKED)))).toEqual({
+      state: 'closed',
+      closure: { tone: 'handled', line: 'Handled — waiting on request req-1' },
+    })
+  })
+
+  it('stays open for a hold on another stop or one older than the card', () => {
+    const elsewhere = run({ id: 'root', manager: { hold: holdOn({ runId: 'other' }) } })
+    const earlier = run({ id: 'root', manager: { hold: holdOn({ parkedAt: PARKED - 1 }) } })
+    const older = run({ id: 'root', manager: { hold: holdOn({ at: PARKED + 500 }) } })
+    for (const root of [elsewhere, earlier, older]) {
+      expect(managerEscalationStanding(escalation(), root, run(parkedAt(PARKED)))).toEqual({
+        state: 'open',
+      })
+    }
+  })
+
   it('closes with the answer once the run left the park, newer card or not', () => {
     const holder = run({
       ledger: [entry({ override: { choice: 'allow', at: ANSWERED, decidedBy: 'person' } })],

@@ -12,6 +12,7 @@ import {
   answerProcessRunWaitingRequest,
   attachProcessRunGroupStory,
   cancelProcessRun,
+  chooseProcessRunNeedsYouOffer,
   continueProcessRunWaitNow,
   delegateProcessRunAsk,
   deleteProcessRun,
@@ -42,6 +43,7 @@ import type { ResumeProcessRunData } from '../api/generated'
 import { processRunChatContext } from 'thefactory-tools/utils'
 import { loadProjectFilePaths } from '../contexts/FilesContext'
 import { PROCESS_RUN_GROUP_STORY_COPY } from '../utils/processRunGroupStoryConstants'
+import { NEEDS_YOU_OFFERS_COPY } from '../utils/runNeedsYouOffersConstants'
 import { cachedProcessRun, processRunCache } from './processViewCache'
 import { processRetryUseCurrentDefinitions } from '../utils/processRetryDefinitions'
 import type { ProcessRetryPick } from '../utils/processTurnLimitViewTypes'
@@ -223,6 +225,12 @@ export type UseProcessRun = {
     kind?: 'resolved' | 'deferred',
     summary?: string,
   ) => Promise<boolean>
+  /**
+   * Choose a placement a "Needs you" item offers, by its index: its feature is
+   * added to the story and waits on the run, settling the item. Resolves to why
+   * it was refused, or `undefined` once done.
+   */
+  chooseNeedsYouOffer: (itemId: string, offer: number) => Promise<string | undefined>
   /**
    * Start the changes waiting on the run — exactly those shown — in one pass.
    * Resolves `false` when it was refused; the reason is in `actionError`.
@@ -750,6 +758,24 @@ export function useProcessRun(runId: string | undefined): UseProcessRun {
     [runId, setRun],
   )
 
+  const chooseNeedsYouOffer = useCallback(
+    async (itemId: string, offer: number): Promise<string | undefined> => {
+      if (!runId) return NEEDS_YOU_OFFERS_COPY.failed
+      try {
+        const { data } = await chooseProcessRunNeedsYouOffer({
+          path: { runId, itemId },
+          body: { offer },
+          throwOnError: true,
+        })
+        setRun(data as ProcessRun)
+        return undefined
+      } catch (err) {
+        return extractErrorMessage(err, NEEDS_YOU_OFFERS_COPY.failed)
+      }
+    },
+    [runId, setRun],
+  )
+
   const startChanges = useCallback(
     async (changeIds: readonly string[]) => {
       if (!runId) return false
@@ -880,6 +906,7 @@ export function useProcessRun(runId: string | undefined): UseProcessRun {
       cancel,
       askAgent,
       resolveNeedsYou,
+      chooseNeedsYouOffer,
       startChanges,
       withdrawChange,
       listBranches,
@@ -915,6 +942,7 @@ export function useProcessRun(runId: string | undefined): UseProcessRun {
       cancel,
       askAgent,
       resolveNeedsYou,
+      chooseNeedsYouOffer,
       startChanges,
       withdrawChange,
       listBranches,

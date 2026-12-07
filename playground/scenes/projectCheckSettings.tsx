@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import type { ProjectCheckCommandsSetting, ProjectGeneratorSetting } from 'thefactory-tools/types'
+import type { ProjectCheckCommandsSetting } from 'thefactory-tools/types'
 // Not on the package's public surface: the project editor and the sign-off review draw them
 // themselves. The showcase reaches into the source for them.
 import ProcessCheckList from '../../src/web/compound/process/ProcessCheckList'
@@ -12,6 +12,7 @@ import {
   CHECK_SCOPE_STATES,
   CHECKS_SCOPE_NOW,
   GENERATOR_STATES,
+  GENERATOR_STATES_USING_ENV_FILES,
   LISTED_GENERATORS,
 } from './projectCheckSettingsFixtures'
 
@@ -32,9 +33,18 @@ function Commands({ start }: { start: ProjectCheckCommandsSetting | undefined })
   return <ProjectCheckCommandsField value={value} onChange={setValue} />
 }
 
-function Generators({ start }: { start: ProjectGeneratorSetting[] | undefined }) {
-  const [value, setValue] = useState(start)
-  return <ProjectGeneratorsField projectId="thefactory-ui" value={value} onChange={setValue} />
+function Generators({ state }: { state: string }) {
+  const [value, setValue] = useState(GENERATOR_STATES[state])
+  const [useEnvFiles, setUseEnvFiles] = useState(GENERATOR_STATES_USING_ENV_FILES.has(state))
+  return (
+    <ProjectGeneratorsField
+      projectId="thefactory-ui"
+      value={value}
+      onChange={setValue}
+      useEnvFiles={useEnvFiles}
+      onUseEnvFilesChange={setUseEnvFiles}
+    />
+  )
 }
 
 export const PROJECT_CHECK_SETTINGS_SCENES: Scene[] = [
@@ -79,39 +89,46 @@ export const PROJECT_CHECK_SETTINGS_SCENES: Scene[] = [
     component: 'ProjectGeneratorsField',
     group: 'Settings',
     description:
-      'In the project editor, after the check commands: the commands that write the project’s generated sources. Each has a name, a one-line command, what it reads — a path, or another project’s file, picked by project and its path there, with where the command reads it — and what it writes. Each says why it cannot be saved, as the backend would refuse it, and Save scrolls to it.',
+      'In the project editor, after the check commands: the commands that write the project’s generated sources. Each has a name, a one-line command, what it reads — a path, or another project’s file, picked by project and its path there, with where the command reads it — and what it writes. Each says why it cannot be saved, as the backend would refuse it, and Save scrolls to it. Once there is one, a switch gives the generators the project’s own env files: off by default, turned on only after a confirm saying real values will be used; an agent can never turn it on.',
     states: [
       {
         id: 'empty',
         title: 'None',
         description: 'No generators, and Add generator.',
-        render: () => frame(<Generators start={GENERATOR_STATES.empty} />),
+        render: () => frame(<Generators state="empty" />),
       },
       {
         id: 'another-project',
         title: 'Reads another project’s file',
         description:
           'The API client, built from the backend’s swagger.json: the backend picked, the path in it, and where the command reads it.',
-        render: () => frame(<Generators start={GENERATOR_STATES['another-project']} />),
+        render: () => frame(<Generators state="another-project" />),
       },
       {
         id: 'two',
         title: 'Two generators',
         description: 'The API client and one that reads a path of the project itself.',
-        render: () => frame(<Generators start={GENERATOR_STATES.two} />),
+        render: () => frame(<Generators state="two" />),
       },
       {
         id: 'invalid',
         title: 'Cannot be saved',
         description:
           'A two-line command, an empty input and nothing written: each reason under the generator.',
-        render: () => frame(<Generators start={GENERATOR_STATES.invalid} />),
+        render: () => frame(<Generators state="invalid" />),
+      },
+      {
+        id: 'own-env-files',
+        title: 'Uses the project’s own env files',
+        description:
+          'An API description generator that boots the app, with the switch on: it runs with the checkout’s real env values, never shown in logs. Turn it off at once; turn it on again and a confirm asks first.',
+        render: () => frame(<Generators state="own-env-files" />),
       },
       {
         id: 'phone',
         title: 'On a phone',
         description: 'Two generators at a phone’s width: the project and its path stack.',
-        render: () => frame(<Generators start={GENERATOR_STATES.two} />, true),
+        render: () => frame(<Generators state="two" />, true),
       },
     ],
   },

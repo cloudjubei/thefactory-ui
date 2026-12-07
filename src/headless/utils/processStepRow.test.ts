@@ -72,6 +72,25 @@ describe('processStepRowView', () => {
       },
     )
 
+  it('says a step waiting for the machine waits for a slot, with its place and how long', () => {
+    const base = waitingChecks()
+    const forSlot = {
+      ...base,
+      latest: {
+        ...base.latest!,
+        queued: {
+          reason: 'Waiting for the machine: 2 heavy jobs are running',
+          since: 1_000,
+          scope: 'host' as const,
+          position: 1,
+        },
+      },
+    }
+    expect(processStepRowView(forSlot, undefined, undefined, undefined, 76_000).result).toBe(
+      'Waiting for a slot · next in line · 1m 15s',
+    )
+  })
+
   it('says a running checks step waits its turn, with how long, on the clock it is given', () => {
     const line = processStepRowView(waitingChecks(), undefined, undefined, undefined, 76_000).result
     expect(line).toBe('Waiting for another check run of this project to… · 1m 15s')

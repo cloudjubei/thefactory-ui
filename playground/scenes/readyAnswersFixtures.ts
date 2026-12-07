@@ -309,6 +309,7 @@ export const CANNOT_PRODUCE_RUN: ProcessRun = feature({
 /** The manager's card at that stop: carrying on leads, trying again and the developer below it. */
 export const CANNOT_PRODUCE_MANAGER: ProcessManagerEscalationView = {
   reason: 'It is a choice about scope or the product',
+  handedOn: 'Handed to you 25 minutes ago',
   what: [],
   found:
     'Missing proof: before/after screens of the share sheet. The prover reports they cannot be produced — iOS draws the sheet outside the app, so no capture shows it.',

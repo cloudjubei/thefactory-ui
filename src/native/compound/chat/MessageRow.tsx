@@ -7,6 +7,7 @@ import type { ResourceLink } from 'thefactory-tools/types'
 import type { UikitFileMeta } from '../files/FileDisplay'
 import type { ChatFileSaving } from '../../../headless/utils/chatFileSaveTypes'
 import type { ChatVideoAttachments } from '../../../headless/utils/videoAttachmentTypes'
+import SentAppNotes from './SentAppNotes'
 import MessageFiles from './MessageFiles'
 import { IconToolbox } from '../../icons'
 import type {
@@ -864,6 +865,14 @@ function MessageRow({
             {...(videoAttachments ? { videoAttachments } : {})}
             {...(isAssistant && fileSaving ? { saving: fileSaving } : {})}
             {...(msg.videoMarks?.length ? { videoMarks: msg.videoMarks } : {})}
+          />
+        ) : null}
+
+        {(isUser || isAssistant) && msg.appNotes?.length ? (
+          <SentAppNotes
+            notes={msg.appNotes}
+            align={isUser ? 'end' : 'start'}
+            {...(attachmentImages ? { pictureSourceOf: attachmentImages.sourceOf } : {})}
           />
         ) : null}
 

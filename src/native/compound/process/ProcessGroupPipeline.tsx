@@ -20,11 +20,13 @@ import {
   processGroupResumeRebuildLegIds,
   processGroupResumeView,
   processGroupWorkMs,
+  PROCESS_GROUP_LEG_SETTINGS_COPY,
   PROCESS_GROUP_MARK_LANDED_LABEL,
   PROCESS_GROUP_RESUME_LABEL,
   PROCESS_GROUP_STOP_CONFIRM_COPY,
   useDurationTimer,
   useProcessGroupRebuildPlans,
+  useGroupRunAddLeg,
   useProcessGroupRun,
   useProcessGroupRunChat,
   useProcessDelivery,
@@ -48,7 +50,9 @@ import { Modal } from '../../primitives/Modal'
 import CostChip from '../chips/CostChip'
 import DurationChip from '../chips/DurationChip'
 import ProcessGroupLegLandingDialog from './ProcessGroupLegLandingDialog'
+import ProcessGroupLegSettingsDialog from './ProcessGroupLegSettingsDialog'
 import GroupPublishCard from './GroupPublishCard'
+import GroupRunAddLegDialog, { GroupRunAddLegButton } from './GroupRunAddLegDialog'
 import { MergeProgressRowView } from './MergeProgressList'
 import GroupPlanGate from './GroupPlanGate'
 import ProcessGroupParkReview from './ProcessGroupParkReview'
@@ -73,10 +77,14 @@ export type ProcessGroupPipelineProps = {
   onCopy?: (text: string) => unknown
   /** The app's file picker, for a Loom walkthrough's video; without it a step takes a link alone. */
   pickLoomVideo?: () => Promise<ChatAttachmentFile[]>
+  /** The app's file picker, for a file a person adds at the group sign-off; without it there is no Add a file. */
+  pickFiles?: () => Promise<ChatAttachmentFile[]>
   /** The host's model chip, for the agent the sign-off's "Test with me" helper runs on. */
   renderModelChip?: (slot: RunModelChipSlot) => ReactNode
   /** Open the group's run whose step this group run carries out; no link back without it. */
   onOpenParentRun?: (runId: string, groupId: string) => void
+  /** Open the ticket update's template note, by its in-app path; its name alone without it. */
+  onOpenTemplate?: (path: string) => void
 }
 
 const ENDED = ['succeeded', 'failed', 'cancelled']
@@ -101,8 +109,10 @@ export default function ProcessGroupPipeline({
   onSaveFile,
   onCopy,
   pickLoomVideo,
+  pickFiles,
   renderModelChip,
   onOpenParentRun,
+  onOpenTemplate,
 }: ProcessGroupPipelineProps) {
   const { theme, status } = useNativeTheme()
   const chat = useProcessGroupRunChat(groupRunId)
@@ -117,10 +127,12 @@ export default function ProcessGroupPipeline({
     checkLanding,
     markLanded,
     planRebuild,
+    setLegBase,
     reopen,
     listBranches,
     deleteGroupRun,
   } = useProcessGroupRun(groupRunId)
+  const addLeg = useGroupRunAddLeg(group)
   const resumePlans = useProcessGroupRebuildPlans(
     processGroupResumeRebuildLegIds(group),
     planRebuild,
@@ -137,6 +149,7 @@ export default function ProcessGroupPipeline({
   const [alsoBranches, setAlsoBranches] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [landingLeg, setLandingLeg] = useState<ProcessGroupLeg | undefined>(undefined)
+  const [settingsLeg, setSettingsLeg] = useState<ProcessGroupLeg | undefined>(undefined)
   const [confirmResume, setConfirmResume] = useState(false)
   const [resuming, setResuming] = useState(false)
 
@@ -232,6 +245,7 @@ export default function ProcessGroupPipeline({
             }}
           />
         ) : null}
+        {addLeg.button ? <GroupRunAddLegButton view={addLeg.button} onOpen={addLeg.open} /> : null}
         {resumeView?.canResume ? (
           <Button size="sm" variant="primary" onPress={() => setConfirmResume(true)}>
             {PROCESS_GROUP_RESUME_LABEL}
@@ -254,6 +268,30 @@ export default function ProcessGroupPipeline({
         <View style={{ marginHorizontal: nativeSpace[3], marginTop: nativeSpace[3] }}>
           <Alert variant="error">{chat.error}</Alert>
         </View>
+      ) : null}
+      {addLeg.button?.adding ? (
+        <Text
+          accessibilityLiveRegion="polite"
+          style={{
+            marginHorizontal: nativeSpace[3],
+            marginTop: nativeSpace[3],
+            fontSize: 12,
+            color: theme.text.secondary,
+          }}
+        >
+          {addLeg.button.adding}
+        </Text>
+      ) : null}
+      {addLeg.dialog ? (
+        <GroupRunAddLegDialog
+          view={addLeg.dialog}
+          picked={addLeg.picked}
+          onClose={addLeg.close}
+          onPickProject={addLeg.pickProject}
+          onPickStory={addLeg.pickStory}
+          onPickAfter={addLeg.pickAfter}
+          onConfirm={addLeg.confirm}
+        />
       ) : null}
       {actionError ? (
         <View
@@ -310,7 +348,12 @@ export default function ProcessGroupPipeline({
         </View>
       ) : group.park && !isGroupSignOffPark(group.park) ? (
         <View style={{ marginHorizontal: nativeSpace[3], marginTop: nativeSpace[3] }}>
-          <ProcessGroupParkReview key={group.park.parkedAt} group={group} onResume={resume} />
+          <ProcessGroupParkReview
+            key={group.park.parkedAt}
+            group={group}
+            onResume={resume}
+            onLegSettings={setSettingsLeg}
+          />
         </View>
       ) : null}
 
@@ -319,6 +362,7 @@ export default function ProcessGroupPipeline({
           <GroupTicketUpdateDraftPanel
             groupRunId={group.id}
             revision={`${group.status}:${group.park?.parkedAt ?? ''}`}
+            {...(onOpenTemplate ? { onOpenTemplate } : {})}
           />
         </View>
       ) : null}
@@ -331,6 +375,7 @@ export default function ProcessGroupPipeline({
             {...(onSaveFile ? { onSaveFile } : {})}
             {...(onCopy ? { onCopy } : {})}
             {...(pickLoomVideo ? { pickLoomVideo } : {})}
+            {...(pickFiles ? { pickFiles } : {})}
             {...(renderModelChip ? { renderModelChip } : {})}
             {...(onOpenChat ? { onOpenChat } : {})}
           />
@@ -371,6 +416,7 @@ export default function ProcessGroupPipeline({
                   now={now}
                   onOpen={onOpenLegRun}
                   onMarkLanded={setLandingLeg}
+                  onSettings={setSettingsLeg}
                   {...(row.publishesNow && row.leg.runId
                     ? { publish: <RunPublishNow runId={row.leg.runId} /> }
                     : {})}
@@ -417,6 +463,15 @@ export default function ProcessGroupPipeline({
         >
           {group.error}
         </Text>
+      ) : null}
+
+      {settingsLeg ? (
+        <ProcessGroupLegSettingsDialog
+          group={group}
+          leg={settingsLeg}
+          setLegBase={setLegBase}
+          onClose={() => setSettingsLeg(undefined)}
+        />
       ) : null}
 
       {landingLeg ? (
@@ -574,6 +629,8 @@ export type ProcessGroupLegCardProps = {
   now: number
   onOpen: (runId: string, projectId: string) => void
   onMarkLanded: (leg: ProcessGroupLeg) => void
+  /** Open where it starts, while no run of it is going. */
+  onSettings?: (leg: ProcessGroupLeg) => void
   /** Its run's wait for other work, in place of the leg's own line of it. */
   wait?: ReactNode
   /** Its own publish card, while it waits at its publish gate and the group does not. */
@@ -587,6 +644,7 @@ export function ProcessGroupLegCard({
   now,
   onOpen,
   onMarkLanded,
+  onSettings,
   wait,
   publish,
 }: ProcessGroupLegCardProps) {
@@ -629,6 +687,9 @@ export function ProcessGroupLegCard({
         ) : null)}
       {row.landed ? (
         <Text style={{ fontSize: 11, color: theme.text.muted }}>{row.landed}</Text>
+      ) : null}
+      {row.fellBack ? (
+        <Text style={{ fontSize: 11, color: theme.text.muted }}>{row.fellBack}</Text>
       ) : null}
       {row.follows ? (
         <Text style={{ fontSize: 11, color: theme.text.muted }}>{row.follows}</Text>
@@ -685,6 +746,24 @@ export function ProcessGroupLegCard({
           >
             <Text style={{ fontSize: 11, fontWeight: '500', color: theme.text.primary }}>
               {PROCESS_GROUP_MARK_LANDED_LABEL}
+            </Text>
+          </Pressable>
+        ) : null}
+        {row.settable && onSettings ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => onSettings(leg)}
+            style={{
+              borderWidth: 1,
+              borderColor: theme.border.default,
+              backgroundColor: theme.surface.base,
+              borderRadius: nativeRadii[2],
+              paddingHorizontal: nativeSpace[2],
+              paddingVertical: nativeSpace[1],
+            }}
+          >
+            <Text style={{ fontSize: 11, fontWeight: '500', color: theme.text.primary }}>
+              {PROCESS_GROUP_LEG_SETTINGS_COPY.action}
             </Text>
           </Pressable>
         ) : null}

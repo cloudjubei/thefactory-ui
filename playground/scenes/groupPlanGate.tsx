@@ -7,6 +7,7 @@ import {
   parkNoteCopy,
   parkNoteRequired,
   type GroupPlanView,
+  type PlanGateOpenField,
 } from 'thefactory-ui/headless'
 import GroupPlanGatePanel from '../../src/web/compound/process/GroupPlanGatePanel'
 import ParkNoteComposer from '../../src/web/compound/process/ParkNoteComposer'
@@ -22,6 +23,12 @@ import {
   GROUP_RELEASED,
   GROUP_REVISING,
 } from './groupPlanGateFixtures'
+import {
+  ZNR_861_NOTHING,
+  ZNR_861_ONE_LEG,
+  ZNR_861_PROJECT_NAMES,
+  ZNR_861_TWO_LEGS,
+} from './groupPlanGateChangesFixtures'
 
 const noop = () => {}
 const RELEASED = groupPlanApprovedOf(GROUP_RELEASED)!
@@ -32,24 +39,29 @@ function Gate({
   width,
   after,
   onGroupStory,
+  names = GROUP_PROJECT_NAMES,
+  initialOpen,
 }: {
   view: GroupPlanView
   deciding?: string
   width?: number
   after?: ReactNode
   onGroupStory?: boolean
+  names?: Record<string, string>
+  initialOpen?: PlanGateOpenField
 }) {
   const phase = groupPlanPhase(view)
   return (
     <PlanGateFrame width={width}>
       <GroupPlanGatePanel
         phase={phase}
-        rows={groupPlanLegRows(view, GROUP_PROJECT_NAMES)}
+        rows={groupPlanLegRows(view, names)}
         decisions={after ? [] : groupPlanDecisions(phase, deciding)}
         onDecide={noop}
         onAnswer={noop}
         onOpenRun={noop}
         {...(onGroupStory ? { onOpenGroupRun: noop } : {})}
+        {...(initialOpen ? { initialOpen } : {})}
       />
       {after}
     </PlanGateFrame>
@@ -63,7 +75,7 @@ export const GROUP_PLAN_GATE_SCENES: Scene[] = [
     component: 'GroupPlanGatePanel · PlanGatePanel · PlanGateDecisions',
     group: 'Process',
     description:
-      'Start on a group story plans every story of the group that is not ready, in every project, before anything is built; one gate answers for them all. Each story shows with its project and the same panel a single story’s gate shows. Approve & start applies every plan and then starts the group’s implementation; Request changes sends the note to every planner and the gate comes back; Reject discards every plan. Stories already ready are skipped, and when every story is ready the group starts its implementation at once; Plan first overrides. If a story’s plan cannot be applied nothing starts: that story’s run asks Try again or Start without the plan. The same gate shows on the group run and on the group story.',
+      'Start on a group story plans every story of the group that is not ready, in every project, before anything is built; one gate answers for them all. Each story shows with its project and the same panel a single story’s gate shows, each feature the plan adds or changes read field by field (the changes states). Approve & start applies every plan and then starts the group’s implementation; Request changes sends the note to every planner and the gate comes back; Reject discards every plan. Stories already ready are skipped, and when every story is ready the group starts its implementation at once; Plan first overrides. If a story’s plan cannot be applied nothing starts: that story’s run asks Try again or Start without the plan. The same gate shows on the group run and on the group story.',
     states: [
       {
         id: 'planning',
@@ -151,6 +163,40 @@ export const GROUP_PLAN_GATE_SCENES: Scene[] = [
         description:
           'Nothing has started. The story whose plan failed says why and opens its run, which asks Try again or Start without the plan.',
         render: () => <Gate view={GROUP_APPLY_FAILED} />,
+      },
+      {
+        id: 'changes',
+        title: 'What the plan drafts: ZNR-861',
+        description:
+          'Under each feature the plan adds or changes, one line per drafted field: its label, what changed in a few words and the start of what it says now. Acceptance only reformatted into bullets says Formatting only; the plan says how many words it gained; context files and the proof plan count what was added and removed (+2 −1, +1 · Notes). It replaces the names of the changed fields; the questions and Approve, Request changes and Reject stay below.',
+        render: () => <Gate view={ZNR_861_ONE_LEG} names={ZNR_861_PROJECT_NAMES} />,
+      },
+      {
+        id: 'changes-open',
+        title: 'What the plan drafts: the plan opened',
+        description:
+          'A tap on a field opens it in place: Was, struck through, and Now. Long text shows its first three lines until Show more. Context files open to + added, − removed and the files kept; the proof plan to its kinds as pills and its notes — never JSON.',
+        render: () => (
+          <Gate
+            view={ZNR_861_ONE_LEG}
+            names={ZNR_861_PROJECT_NAMES}
+            initialOpen={{ featureId: 'f-tier-lineups', field: 'plan' }}
+          />
+        ),
+      },
+      {
+        id: 'changes-two-legs',
+        title: 'What the plan drafts: a changed and a new feature',
+        description:
+          'Two projects: compass-be’s feature changed, compass-admin’s new. A new feature has no Was and no + or − marks: every line is simply what it is. Each story’s questions stay under its features.',
+        render: () => <Gate view={ZNR_861_TWO_LEGS} names={ZNR_861_PROJECT_NAMES} />,
+      },
+      {
+        id: 'changes-nothing',
+        title: 'What the plan drafts: nothing',
+        description:
+          'A story whose plan adds, changes or drops no feature and leaves its spec alone says The plan changes nothing.',
+        render: () => <Gate view={ZNR_861_NOTHING} names={ZNR_861_PROJECT_NAMES} />,
       },
       {
         id: 'phone',

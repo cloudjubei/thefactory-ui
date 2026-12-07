@@ -19,6 +19,7 @@ import {
 } from './processGroupLaunchConstants'
 import type { StartGroupWorkGrantSummary } from './processGroupLaunchTypes'
 import type { RunProposalView } from './runProposalViewTypes'
+import { ticketMoveTargetName } from './ticketStatusMove'
 import { TICKET_STATUS_MOVE_ASK, TICKET_STATUS_MOVE_TOOL } from './ticketStatusMoveConstants'
 import {
   TICKET_STORY_PROPOSAL_ASK,
@@ -544,7 +545,7 @@ export function toolAskCardView(grant: GrantLike): ToolAskCardView {
       ask: TICKET_STATUS_MOVE_ASK.ask,
       tag: TICKET_STATUS_MOVE_ASK.tag,
       headline: ticketKey
-        ? TICKET_STATUS_MOVE_ASK.headline(ticketKey, target)
+        ? TICKET_STATUS_MOVE_ASK.headline(ticketKey, ticketMoveTargetName(target))
         : TICKET_STATUS_MOVE_ASK.noTicket,
       verb: TICKET_STATUS_MOVE_ASK.verb,
       body: {

@@ -23,6 +23,7 @@ import {
   type ProcessLaunchRefDraft,
   type ProcessLaunchRepos,
   type ProcessLaunchVariantDraft,
+  type ProcessPickChoice,
 } from '../../../headless'
 import type { ProcessInput, ProcessInputField } from 'thefactory-tools/types'
 import { IconChevron, IconClose, IconDocument, IconPlus } from '../../icons'
@@ -52,6 +53,8 @@ export type ProcessLaunchFieldsProps = {
   notes: readonly ProcessLaunchNote[]
   busy: boolean
   onChange: (next: ProcessLaunchDraft) => void
+  /** The processes an input that names a process can pick, by input name. */
+  processChoices?: Readonly<Record<string, readonly ProcessPickChoice[]>>
 }
 
 const LABEL = 'text-[12.5px] font-medium text-(--text-secondary)'
@@ -112,6 +115,51 @@ function NoteField({
                 <IconDocument className="size-3 shrink-0" />
                 {note.label}
               </span>
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  )
+}
+
+function ProcessPickField({
+  label,
+  value,
+  choices,
+  optional,
+  bad,
+  busy,
+  onPick,
+}: {
+  label: string
+  value: string
+  choices: readonly ProcessPickChoice[]
+  optional?: boolean
+  bad: boolean
+  busy: boolean
+  onPick: (processId: string) => void
+}) {
+  return (
+    <div className="flex min-w-0 flex-col gap-1">
+      <FieldLabel text={label} {...(optional ? { optional } : {})} />
+      <Select
+        value={value || NONE}
+        onValueChange={(v) => onPick(v === NONE ? '' : v)}
+        disabled={busy}
+      >
+        <SelectTrigger
+          aria-label={label}
+          aria-invalid={bad || undefined}
+          className={`w-full ${bad ? 'border-red-400' : ''}`}
+        >
+          <SelectValue placeholder={PROCESS_LAUNCH_COPY.chooseProcess} />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={NONE}>{PROCESS_LAUNCH_COPY.chooseProcess}</SelectItem>
+          {choices.map((choice) => (
+            <SelectItem key={choice.value} value={choice.value}>
+              {choice.label}
             </SelectItem>
           ))}
         </SelectContent>
@@ -474,6 +522,20 @@ function Fill({
   const { draft, onChange } = props
   if (input.kind === 'variants') return <VariantList input={input} props={props} />
   const value = draft.values[input.name] as ProcessLaunchFieldDraft | undefined
+  const choices = props.processChoices?.[input.name]
+  if (choices) {
+    return (
+      <ProcessPickField
+        label={input.label}
+        value={typeof value === 'string' ? value : ''}
+        choices={choices}
+        {...(input.required ? {} : { optional: true })}
+        bad={props.marked && props.problem?.fieldKey === input.name}
+        busy={props.busy}
+        onPick={(next) => onChange(setProcessLaunchValue(draft, input.name, next))}
+      />
+    )
+  }
   const field = input as ProcessInput & Pick<ProcessInputField, 'kind'>
   return (
     <InputField

@@ -10,10 +10,10 @@ import {
   FAKE_BACKEND_WS_CLOSE_OPCODE,
   FAKE_BACKEND_WS_GUID,
   FAKE_BACKEND_WS_PATH,
-  FAKE_BACKEND_WS_TEXT_FRAME,
 } from './fakeBackendConstants'
 import type { FakeAnswer, FakeBackendServerOptions } from './fakeBackendTypes'
 import { answerFakeRequest } from './fakeBackendUtils'
+import { readClientTextFrames, textFrame } from './fakeSocketFrames'
 
 async function readJsonBody(request: IncomingMessage): Promise<unknown> {
   const chunks: Buffer[] = []
@@ -22,15 +22,11 @@ async function readJsonBody(request: IncomingMessage): Promise<unknown> {
   return text ? JSON.parse(text) : undefined
 }
 
-function textFrame(text: string): Buffer {
-  const payload = Buffer.from(text)
-  return Buffer.concat([Buffer.from([FAKE_BACKEND_WS_TEXT_FRAME, payload.length]), payload])
-}
-
 /**
  * The fake backend: the API the clients read, from fixtures, on the loopback
- * address. Its socket only says hello: nothing happens here to broadcast, and
- * it is there so the apps do not show themselves disconnected.
+ * address. Its socket says hello, so the apps do not show themselves
+ * disconnected, and carries what the fake's live parts emit (`socket`) and what
+ * the clients send back.
  */
 export class FakeBackendServer {
   private readonly _options: FakeBackendServerOptions
@@ -137,10 +133,21 @@ export class FakeBackendServer {
       .update(`${request.headers['sec-websocket-key']}${FAKE_BACKEND_WS_GUID}`)
       .digest('base64')
     this._sockets.add(socket)
-    socket.on('close', () => this._sockets.delete(socket))
+    const hub = this._options.socket
+    const stopSending = hub?.onSend(({ event, data }) =>
+      socket.write(textFrame(JSON.stringify({ event, data, timestamp: new Date().toISOString() }))),
+    )
+    socket.on('close', () => {
+      this._sockets.delete(socket)
+      stopSending?.()
+    })
     socket.on('error', () => socket.destroy())
     socket.on('data', (frame: Buffer) => {
-      if (((frame[0] ?? 0) & 0x0f) === FAKE_BACKEND_WS_CLOSE_OPCODE) socket.end()
+      if (((frame[0] ?? 0) & 0x0f) === FAKE_BACKEND_WS_CLOSE_OPCODE) {
+        socket.end()
+        return
+      }
+      for (const text of readClientTextFrames(frame)) hub?.receive(text)
     })
     socket.write(
       [

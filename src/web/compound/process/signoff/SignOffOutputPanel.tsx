@@ -8,6 +8,7 @@ import {
   type SignOffOutputLayout,
   type SignOffOutputPanelView,
   type SignOffOutputSectionView,
+  type SignOffOutputTestsView,
   type SignOffTextSegment,
 } from '../../../../headless'
 import Alert from '../../../primitives/Alert'
@@ -152,6 +153,35 @@ function Editor({
   )
 }
 
+/** Write the section again with its tests at another detail: it moves at once, the text follows. */
+function TestsSwitch({
+  tests,
+  onPick,
+}: {
+  tests: SignOffOutputTestsView
+  onPick: (detail: SignOffOutputTestsView['value']) => void
+}) {
+  return (
+    <div className="flex min-w-0 flex-col gap-1">
+      <div className="flex flex-wrap items-center gap-2 text-[12px] text-(--text-secondary)">
+        <span className="font-medium">{tests.label}</span>
+        <SegmentedControl
+          size="sm"
+          ariaLabel={tests.label}
+          value={tests.value}
+          onChange={(value) => {
+            const picked = tests.options.find((option) => option.value === value)
+            if (picked && !tests.rewriting) onPick(picked.value)
+          }}
+          options={tests.options}
+        />
+        {tests.note ? <span className="text-(--text-muted)">{tests.note}</span> : null}
+      </div>
+      {tests.error ? <Alert variant="error">{tests.error}</Alert> : null}
+    </div>
+  )
+}
+
 function Section({
   section,
   actions,
@@ -181,6 +211,12 @@ function Section({
           </span>
         ) : null}
       </div>
+      {section.tests ? (
+        <TestsSwitch
+          tests={section.tests}
+          onPick={(detail) => void actions.rewrite(section.key, detail)}
+        />
+      ) : null}
       {draft ? (
         <Editor section={section} draft={draft} actions={actions} />
       ) : section.error ? (
@@ -190,10 +226,13 @@ function Section({
       ) : section.loading ? (
         <span className="text-[12.5px] text-(--text-muted)">{SIGN_OFF_OUTPUT_TEXT.loading}</span>
       ) : (
-        <>
+        <div
+          className={`flex flex-col gap-2 ${section.tests?.rewriting ? 'opacity-60' : ''}`}
+          aria-busy={section.tests?.rewriting === true}
+        >
           <SignOffOutputText segments={section.segments} />
           <StillToFill unfilled={section.unfilled} />
-        </>
+        </div>
       )}
     </div>
   )

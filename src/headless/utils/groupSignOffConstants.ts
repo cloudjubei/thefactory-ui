@@ -196,6 +196,13 @@ export const GROUP_SIGN_OFF_ATTACHMENT_KINDS = {
   link: 'Link',
 } as const
 
+/**
+ * How long a rewrite of one output may take before the person is told it
+ * failed and the switch goes back. A model writes it, so the usual call limit
+ * is far too short; without a limit a stalled call would hold the switch forever.
+ */
+export const SIGN_OFF_OUTPUT_REWRITE_TIMEOUT_MS = 3 * 60_000
+
 export const SIGN_OFF_OUTPUT_TEXT = {
   edit: 'Edit',
   save: 'Save',
@@ -220,4 +227,8 @@ export const SIGN_OFF_OUTPUT_TEXT = {
   missingLinks: 'No link yet to the pull request of:',
   stillToFill: 'Still to fill:',
   nothing: 'No outputs for this work.',
+  tests: 'Tests',
+  rewriting: (detail: string) => `Rewriting with ${detail.toLowerCase()} tests…`,
+  rewriteFailed: 'It could not be rewritten.',
+  rewriteTimedOut: 'The rewrite took too long, so nothing changed. Try again.',
 } as const

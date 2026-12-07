@@ -120,6 +120,7 @@ export const RAISE_RUN: ProcessRunWithPause = {
 export const RAISE_MANAGER: ProcessManagerEscalationView = {
   runId: 'run-raise',
   reason: 'Its tries ran out',
+  handedOn: 'Handed to you 2 hours ago',
   what: [],
   found:
     'The storage interface and the local backend are committed with passing tests; it ran out partway through the Design integration.',

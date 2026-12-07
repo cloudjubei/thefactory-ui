@@ -1,5 +1,6 @@
 import { ScrollView, View } from 'react-native'
-import { GroupSignOff, useNativeTheme } from 'thefactory-ui/native'
+import GroupSignOff from '../../src/native/compound/process/signoff/GroupSignOff'
+import { useNativeTheme } from '../../src/native/hooks/useNativeTheme'
 import type { SignOffOutputActions } from 'thefactory-ui/headless'
 import { REVIEW_HANDOFF_CASES, reviewHandoffScreen } from '../scenes/groupReviewHandoffFixtures'
 import type { NativeView } from './views'
@@ -12,6 +13,7 @@ const actions: SignOffOutputActions = {
   cancelEdit: noop,
   saveDraft: refused,
   keepEdit: refused,
+  rewrite: refused,
 }
 
 function Board({ screen }: { screen: ReturnType<typeof reviewHandoffScreen> }) {
@@ -26,7 +28,7 @@ function Board({ screen }: { screen: ReturnType<typeof reviewHandoffScreen> }) {
           onDecide={refused}
           onDeliverHandoff={refused}
           onRetry={refused}
-          onCopy={(text) => navigator.clipboard.writeText(text)}
+          onCopy={(text: string) => navigator.clipboard.writeText(text)}
           onOpenRun={noop}
           renderEvidence={() => null}
         />

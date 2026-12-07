@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { isTicketStatusMoveTool, ticketStatusMoveView } from './ticketStatusMove'
+import {
+  isTicketStatusMoveTool,
+  ticketMoveTargetName,
+  ticketStatusMoveView,
+} from './ticketStatusMove'
 import { TICKET_STATUS_MOVE_OUTCOME, TICKET_STATUS_MOVE_TEXT } from './ticketStatusMoveConstants'
 
 const URL = 'https://acme.atlassian.net/browse/ZNR-780'
@@ -84,12 +88,59 @@ describe('ticketStatusMoveView', () => {
     })
   })
 
-  it('names a target that is a transition id as one', () => {
+  it.each([['success'], ['require_confirmation'], ['running']])(
+    'never shows a transition id as the target (%s): it says so neutrally',
+    (resultType) => {
+      const view = ticketStatusMoveView({
+        args: { issueKey: 'ZNR-780', transition: ' 31 ' },
+        resultType,
+      })
+      expect(view.to).toEqual({ label: TICKET_STATUS_MOVE_TEXT.newStatus, tone: 'unknown' })
+      expect(view.line).not.toMatch(/31/)
+    },
+  )
+
+  it('shows the status an id-asked move leads to, as the host read it beside the ask', () => {
     const view = ticketStatusMoveView({
       args: { issueKey: 'ZNR-780', transition: '31' },
-      resultType: 'success',
+      resultType: 'require_confirmation',
+      preview: { key: 'ZNR-780', summary: 'S', url: URL, status: 'To Do', statusCategory: 'new' },
+      askedTo: { status: 'In Progress', statusCategory: 'indeterminate' },
     })
-    expect(view.to).toEqual({ label: TICKET_STATUS_MOVE_TEXT.transitionId('31'), tone: 'unknown' })
+    expect(view).toMatchObject({
+      from: { label: 'To Do', tone: 'todo' },
+      to: { label: 'In Progress', tone: 'progress' },
+      line: 'To Do → In Progress',
+    })
+  })
+
+  it('shows the status a move by transition name leads to, over the name the agent gave', () => {
+    const view = ticketStatusMoveView({
+      args: { issueKey: 'ZNR-780', transition: 'Start Progress' },
+      resultType: 'running',
+      askedTo: { status: 'In Progress' },
+    })
+    expect(view.to).toEqual({ label: 'In Progress', tone: 'unknown' })
+  })
+
+  it('shows where a finished move went by Jira’s answer, whatever was read for its ask', () => {
+    const view = ticketStatusMoveView({
+      args: ARGS,
+      result: RESULT,
+      resultType: 'success',
+      askedTo: { status: 'In Progress', statusCategory: 'indeterminate' },
+    })
+    expect(view.to).toEqual({ label: 'Done', tone: 'done' })
+  })
+
+  it('shows no statuses for a failed move, whatever was read for its ask', () => {
+    const view = ticketStatusMoveView({
+      args: ARGS,
+      result: { error: 'Nope' },
+      resultType: 'errored',
+      askedTo: { status: 'In Progress' },
+    })
+    expect(view.to).toBeUndefined()
   })
 
   it('shows an ask as the key and the target, nothing having moved', () => {
@@ -243,5 +294,18 @@ describe('ticketStatusMoveView', () => {
       resultType: 'success',
     })
     expect(view.url).toBeUndefined()
+  })
+})
+
+describe('ticketMoveTargetName', () => {
+  it.each<[string | undefined, string | undefined]>([
+    ['In Progress', 'In Progress'],
+    ['  Start Progress ', 'Start Progress'],
+    ['31', undefined],
+    [' 7 ', undefined],
+    ['', undefined],
+    [undefined, undefined],
+  ])('names %j as %j: a status or move by name, never an id', (transition, expected) => {
+    expect(ticketMoveTargetName(transition)).toBe(expected)
   })
 })

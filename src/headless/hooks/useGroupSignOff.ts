@@ -85,6 +85,7 @@ export function useGroupSignOff(groupRunId: string | undefined): UseGroupSignOff
         cancelEdit: store.cancelEdit,
         saveDraft: store.saveDraft,
         keepEdit: store.keepEdit,
+        rewrite: store.rewrite,
       },
       readError: state.readError,
       actionError: state.actionError,

@@ -2,7 +2,9 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { FilesProvider, useProjects } from 'thefactory-ui/headless'
 import {
+  BoardView,
   GroupStoryRunDialog,
+  ModelChip,
   QueuePanel,
   StoryReadinessBadge,
   SupervisorPanel,
@@ -14,7 +16,6 @@ import { fakeDataGroupPreview } from './fakeDataInProductFixtures'
 import { OnFixtures } from './onFixtures'
 import {
   PLAN_FIRST_CASES,
-  QUEUE_CANDIDATES,
   QUEUE_CASES,
   READINESS_CASES,
   SUPERVISOR_CASES,
@@ -23,11 +24,13 @@ import {
   planFirstLaunchRoutes,
   planFirstSentLine,
   queueCase,
+  readinessBoardStories,
   readinessCase,
   readinessFixture,
   supervisorCase,
   useBoardSupervisor,
   useBoardWorkQueue,
+  boardLaunchChipProps,
   type PlanFirstCase,
   type QueueCase,
   type ReadinessCase,
@@ -44,7 +47,7 @@ function Queue({ which }: { which: QueueCase }) {
   const queue = useBoardWorkQueue(which)
   return (
     <Column>
-      <QueuePanel queue={queue} candidates={QUEUE_CANDIDATES} onOpen={noop} />
+      <QueuePanel queue={queue} onOpen={noop} />
     </Column>
   )
 }
@@ -53,7 +56,13 @@ function Supervisor({ which }: { which: SupervisorCase }) {
   const supervisor = useBoardSupervisor(which)
   return (
     <Column>
-      <SupervisorPanel supervisor={supervisor} onOpenRun={noop} onOpenChat={noop} onAnswer={noop} />
+      <SupervisorPanel
+        supervisor={supervisor}
+        onOpenRun={noop}
+        onOpenChat={noop}
+        onAnswer={noop}
+        renderFallbackChip={(slot) => <ModelChip {...boardLaunchChipProps(slot)} />}
+      />
     </Column>
   )
 }
@@ -63,6 +72,26 @@ function Readiness({ which }: { which: ReadinessCase }) {
     <Column>
       <StoryReadinessBadge view={readinessFixture(which)} onOpenFeature={noop} />
     </Column>
+  )
+}
+
+/** The badge under each card of the stories board, through the board's card footer. */
+function ReadinessBoard() {
+  return (
+    <div className="h-[260px] w-full max-w-[640px]">
+      <BoardView
+        stories={readinessBoardStories()}
+        storyDisplayIndex={() => undefined}
+        onEdit={noop}
+        onChangeStoryStatus={noop}
+        renderCardFooter={(story) => (
+          <StoryReadinessBadge
+            view={readinessFixture(story.id === 'board-ready' ? 'ready' : 'problems')}
+            onOpenFeature={noop}
+          />
+        )}
+      />
+    </div>
   )
 }
 
@@ -123,7 +152,7 @@ export const SUPERVISOR_QUEUE_SCENES: Scene[] = [
     component: 'QueuePanel · useWorkQueue',
     group: 'Process',
     description:
-      'The ordered queue of a project, a group or the whole Overseer. Each entry shows where it stands, read by the same picker the supervisor starts work with: next, waiting for a slot, waiting on blockers (named), not ready with planning off, running, or done. The cap in use sits in the head (“9 of 10 running”), and once it is reached the panel says nothing starts until a run finishes. Move up and down, Remove, and Add (the host’s stories not queued yet) act at once and go to the queue’s routes; a row opens its story. On the board the changes happen in the page.',
+      'The ordered queue of a project, a group or the whole Overseer. Each entry shows where it stands, read by the same picker the supervisor starts work with: next, waiting for a slot, waiting on blockers (named), not ready with planning off, running, or done. The cap in use sits in the head (“9 of 10 running”), and once it is reached the panel says nothing starts until a run finishes. Move up and down, Remove, and Add (the unfinished work the queue’s read offers, each with its project or group) act at once and go to the queue’s routes; a row opens its story. On the board the changes happen in the page.',
     states: QUEUE_CASES.map((item) => ({
       id: item.id,
       title: item.label,
@@ -144,10 +173,10 @@ export const SUPERVISOR_QUEUE_SCENES: Scene[] = [
   {
     id: 'supervisor-panel',
     title: 'Supervisor panel',
-    component: 'SupervisorPanel · useSupervisor · ManagerOutcomeCardView',
+    component: 'SupervisorPanel · useSupervisor · ManagerOutcomeCardView · ModelChip (launch)',
     group: 'Process',
     description:
-      'A scope’s supervisor: the switch with one line of what it means now and the model it falls back to on a credit stop, then what it asks the person, then what it did. Each ask is a stop it hands over because the answer changes behaviour: the run, where it stopped, the question, and its answers ready with the recommended one first; the card opens the run, an answer answers it. What it did reads on the per-run manager’s own Handled cards, newest first. Open its chat goes to the supervisor’s chat.',
+      'A scope’s supervisor: the switch with one line of what it means now and the model it falls back to on a credit stop, then what it asks the person, then what it did. Each ask is a stop it hands over because the answer changes behaviour: the run, where it stopped, the question, and its answers ready with the recommended one first; the card opens the run, an answer answers it. What it did reads on the per-run manager’s own Handled cards, newest first. Open its chat goes to the supervisor’s chat. On the Overseer only, “Fallback model” picks the model a run that ran out of credits moves to, on the same launch model chip every launch picks its agent with (a CLI and its model and effort, or the API; a login and a particular API config are not kept), with Clear once one is set; each pick shows at once and is taken back if the server refuses it.',
     states: SUPERVISOR_CASES.map((item) => ({
       id: item.id,
       title: item.label,
@@ -173,13 +202,21 @@ export const SUPERVISOR_QUEUE_SCENES: Scene[] = [
     component: 'StoryReadinessBadge · storyReadinessView',
     group: 'Project',
     description:
-      'A story’s readiness, from the same check the planner and the queue read: “Ready”, or “Not ready · n”. Pressing it lists what the story lacks; a feature’s line opens that feature.',
-    states: READINESS_CASES.map((item) => ({
-      id: item.id,
-      title: item.label,
-      description: item.note,
-      render: () => <Readiness which={item.id} />,
-    })),
+      'A story’s readiness, from the same check the planner and the queue read: “Ready”, or “Not ready · n”. Pressing it lists what the story lacks; a feature’s line opens that feature. On the stories board it sits under each card, through the board’s card footer.',
+    states: [
+      ...READINESS_CASES.map((item) => ({
+        id: item.id,
+        title: item.label,
+        description: item.note,
+        render: () => <Readiness which={item.id} />,
+      })),
+      {
+        id: 'board',
+        title: 'On board cards',
+        description: 'The board’s card footer holds each story’s badge: one ready, one not.',
+        render: () => <ReadinessBoard />,
+      },
+    ],
     controls: [
       {
         id: 'case',

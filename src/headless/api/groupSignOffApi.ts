@@ -3,7 +3,6 @@ import type {
   GroupReviewHandoffAction,
   GroupSignOffData,
   GroupSignOffDecisionBody,
-  SignOffOutputDocument,
 } from '../utils/groupSignOffTypes'
 import { client } from './generated/client.gen'
 import { deliverProcessGroupReviewHandoff, getProcessGroupSignOff } from './generated/sdk.gen'
@@ -15,9 +14,6 @@ const groupRunUrl = (groupRunId: string): string =>
   `/api/v1/process-group-runs/${encodeURIComponent(groupRunId)}`
 
 const signOffUrl = (groupRunId: string): string => `${groupRunUrl(groupRunId)}/sign-off`
-
-const outputUrl = (groupRunId: string, evidenceId: string): string =>
-  `${groupRunUrl(groupRunId)}/outputs/${encodeURIComponent(evidenceId)}`
 
 function signOffData(data: GetProcessGroupSignOffResponse): GroupSignOffData {
   const legacy = data as typeof data & { walkthrough?: GroupSignOffData['walkthrough'] }
@@ -89,29 +85,6 @@ export async function bringInGroupSignOffPushed(groupRunId: string): Promise<Gro
     throwOnError: true,
   })
   return data as GroupSignOffData
-}
-
-export async function readSignOffOutput(
-  groupRunId: string,
-  evidenceId: string,
-): Promise<SignOffOutputDocument> {
-  const { data } = await client.get({ url: outputUrl(groupRunId, evidenceId), throwOnError: true })
-  return data as SignOffOutputDocument
-}
-
-/** Save an edit on the version it started from; the answer is the new version. */
-export async function saveSignOffOutput(
-  groupRunId: string,
-  evidenceId: string,
-  text: string,
-): Promise<SignOffOutputDocument> {
-  const { data } = await client.put({
-    url: outputUrl(groupRunId, evidenceId),
-    body: { text },
-    headers: JSON_HEADERS,
-    throwOnError: true,
-  })
-  return data as SignOffOutputDocument
 }
 
 /** An attachment's bytes, through the bearer-authenticated client: a plain link would be refused. */

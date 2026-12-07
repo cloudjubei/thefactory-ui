@@ -2,19 +2,22 @@ import { useState, type ReactNode } from 'react'
 import { Pressable, Text, View } from 'react-native'
 
 import {
+  PLAN_GATE_CHANGES_COPY,
   STORY_PLAN_GATE_COPY,
   STORY_PLAN_LAYOUT_LABELS,
-  STORY_PLAN_MARK_LABELS,
-  STORY_PLAN_MARK_TONES,
   STORY_PLAN_PHASE_LINES,
+  planGateChangesNothing,
   storyPlanPhaseReads,
+  type PlanGateFeatureView,
+  type PlanGateOpenField,
   type StoryPlanGateView,
   type StoryPlanLayout,
   type StoryPlanRunPhase,
 } from '../../../headless'
-import type { StoryPlanFeatureMark } from 'thefactory-tools/types'
 import { nativeRadii } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
+import PlanGateFeatureChanges from './PlanGateFeatureChanges'
+import PlanGateMarkChip from './PlanGateMarkChip'
 
 export type PlanGatePanelProps = {
   view: StoryPlanGateView | undefined
@@ -22,31 +25,9 @@ export type PlanGatePanelProps = {
   answering?: Record<string, string>
   onAnswer?: (questionId: string, answer: string) => void
   initialLayout?: StoryPlanLayout
+  changes?: PlanGateFeatureView[]
+  initialOpen?: PlanGateOpenField
   error?: string | null
-}
-
-function MarkChip({ mark }: { mark: StoryPlanFeatureMark }) {
-  const { status } = useNativeTheme()
-  const tone = status[STORY_PLAN_MARK_TONES[mark]]
-  return (
-    <Text
-      style={{
-        fontSize: 10.5,
-        fontWeight: '600',
-        textTransform: 'uppercase',
-        color: tone.softFg,
-        backgroundColor: tone.softBg,
-        borderColor: tone.softBorder,
-        borderWidth: 1,
-        borderRadius: nativeRadii.round,
-        paddingHorizontal: 8,
-        paddingVertical: 1,
-        overflow: 'hidden',
-      }}
-    >
-      {STORY_PLAN_MARK_LABELS[mark]}
-    </Text>
-  )
 }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -75,10 +56,13 @@ export default function PlanGatePanel({
   answering = {},
   onAnswer,
   initialLayout = 'changes',
+  changes,
+  initialOpen,
   error,
 }: PlanGatePanelProps) {
   const { theme, status } = useNativeTheme()
   const [layout, setLayout] = useState<StoryPlanLayout>(initialLayout)
+  const drafted = new Map((changes ?? []).map((c) => [c.featureId, c]))
   return (
     <View style={{ gap: 12 }} testID={`plan-gate-${phase ?? 'ready'}`}>
       {phase ? (
@@ -162,13 +146,27 @@ export default function PlanGatePanel({
             </Section>
           ) : null}
           <Section title={STORY_PLAN_GATE_COPY.features}>
-            {layout === 'changes'
-              ? view.features.map((row) => (
+            {layout === 'changes' && planGateChangesNothing(view, changes) ? (
+              <Text style={{ fontSize: 12, color: theme.text.secondary }}>
+                {PLAN_GATE_CHANGES_COPY.nothing}
+              </Text>
+            ) : layout === 'changes' ? (
+              view.features.map((row) => {
+                const feature = drafted.get(row.id)
+                return feature ? (
+                  <PlanGateFeatureChanges
+                    key={row.id}
+                    feature={feature}
+                    {...(initialOpen?.featureId === row.id
+                      ? { initialOpen: initialOpen.field }
+                      : {})}
+                  />
+                ) : (
                   <View
                     key={row.id}
                     style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}
                   >
-                    <MarkChip mark={row.mark} />
+                    <PlanGateMarkChip mark={row.mark} />
                     <View style={{ flex: 1, minWidth: 0 }}>
                       <Text
                         style={{
@@ -186,32 +184,33 @@ export default function PlanGatePanel({
                       ) : null}
                     </View>
                   </View>
-                ))
-              : (['before', 'after'] as const).map((side) => (
-                  <View key={side} style={{ gap: 4 }}>
-                    <Text
-                      style={{ fontSize: 11.5, fontWeight: '500', color: theme.text.secondary }}
+                )
+              })
+            ) : (
+              (['before', 'after'] as const).map((side) => (
+                <View key={side} style={{ gap: 4 }}>
+                  <Text style={{ fontSize: 11.5, fontWeight: '500', color: theme.text.secondary }}>
+                    {side === 'before' ? STORY_PLAN_GATE_COPY.before : STORY_PLAN_GATE_COPY.after}
+                  </Text>
+                  {view.sideBySide[side].map((row) => (
+                    <View
+                      key={row.id}
+                      style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}
                     >
-                      {side === 'before' ? STORY_PLAN_GATE_COPY.before : STORY_PLAN_GATE_COPY.after}
-                    </Text>
-                    {view.sideBySide[side].map((row) => (
-                      <View
-                        key={row.id}
-                        style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}
+                      {side === 'after' || row.mark === 'dropped' ? (
+                        <PlanGateMarkChip mark={row.mark} />
+                      ) : null}
+                      <Text
+                        numberOfLines={1}
+                        style={{ flex: 1, fontSize: 12.5, color: theme.text.primary }}
                       >
-                        {side === 'after' || row.mark === 'dropped' ? (
-                          <MarkChip mark={row.mark} />
-                        ) : null}
-                        <Text
-                          numberOfLines={1}
-                          style={{ flex: 1, fontSize: 12.5, color: theme.text.primary }}
-                        >
-                          {row.title}
-                        </Text>
-                      </View>
-                    ))}
-                  </View>
-                ))}
+                        {row.title}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              ))
+            )}
           </Section>
           {view.questions.length > 0 ? (
             <Section title={STORY_PLAN_GATE_COPY.questions}>

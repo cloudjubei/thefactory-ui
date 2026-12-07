@@ -228,6 +228,11 @@ export type ChatBodyProps = {
   emptyStateContent?: ReactNode
   /** Forwarded to the MessageList: the conversation's opening, above every message. */
   leadingContent?: ReactNode
+  /**
+   * What the chat's agent shares (`RemoteBrowserShareCard` for the browser it drives), in the
+   * conversation under its latest message.
+   */
+  agentShare?: ReactNode
 
   /** Host-supplied tool-preview fetcher — see `MessageList.previewTool`. */
   previewTool?: (toolCallId: string, toolName: string, args: unknown) => Promise<ToolPreviewResult>
@@ -297,6 +302,7 @@ function ChatBodyInner({
   scrollToBottomSignal,
   emptyStateContent,
   leadingContent,
+  agentShare,
   previewTool,
   grants,
   credentialCaptures,
@@ -563,10 +569,11 @@ function ChatBodyInner({
               transcript={isAgentRunChatKey(chatId)}
               leadingContent={leadingContent}
               tailContent={
-                shownDecidedLines.length > 0 || parkedAsks.length > 0 ? (
+                agentShare || shownDecidedLines.length > 0 || parkedAsks.length > 0 ? (
                   // Settled and set-aside asks no longer hold the agent up on the
                   // person, so they read in the conversation rather than in the way.
                   <div className="flex flex-col gap-2">
+                    {agentShare ? <div className="max-w-[420px]">{agentShare}</div> : null}
                     {shownDecidedLines.map(({ id, line }) => (
                       <ToolAskDecidedRow key={id} line={line} />
                     ))}
@@ -711,8 +718,12 @@ function ChatBodyInner({
                       .answerGate(reviewGateNoteAnswer(note))
                       .then((ok) => (ok ? undefined : onInputChange(content)))
                   }
-                  return busy && pendingQueue && !meta?.appNotes?.length
-                    ? pendingQueue.enqueue({ text: content, attachments })
+                  return busy && pendingQueue
+                    ? pendingQueue.enqueue({
+                        text: content,
+                        attachments,
+                        ...(meta?.appNotes?.length ? { appNotes: meta.appNotes } : {}),
+                      })
                     : onSend(content, attachments, meta)
                 }}
                 onAbort={

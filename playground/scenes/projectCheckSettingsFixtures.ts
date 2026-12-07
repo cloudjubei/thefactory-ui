@@ -38,14 +38,25 @@ const SCHEMAS: ProjectGeneratorSetting = {
   outputs: ['src/generated/toolSchemas.ts'],
 }
 
+const API_DESCRIPTION: ProjectGeneratorSetting = {
+  name: 'API description',
+  command: 'npm run swagger:generate',
+  inputs: [{ path: 'src/routes' }],
+  outputs: ['swagger/swagger.json'],
+}
+
 export const GENERATOR_STATES: Record<string, ProjectGeneratorSetting[] | undefined> = {
   empty: undefined,
   'another-project': [API_CLIENT],
   two: [API_CLIENT, SCHEMAS],
+  'own-env-files': [API_DESCRIPTION],
   invalid: [
     { name: 'Spec', command: 'npm run spec\nnpm run lint', inputs: [{ path: '' }], outputs: [] },
   ],
 }
+
+/** The states whose generators run with the project's own env files: the switch starts on. */
+export const GENERATOR_STATES_USING_ENV_FILES: ReadonlySet<string> = new Set(['own-env-files'])
 
 export const LISTED_GENERATORS: ProjectGeneratorSetting[] = [API_CLIENT, SCHEMAS]
 

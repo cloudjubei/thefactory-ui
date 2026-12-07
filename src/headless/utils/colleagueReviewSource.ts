@@ -105,9 +105,7 @@ export function reviewSettingsShown(
       ...rest,
       ...(startReaction ? { startReaction } : {}),
       ...(mergedTicketStatus ? { mergedTicketStatus } : {}),
-      ...(typeof inReviewTicketStatus === 'string' && inReviewTicketStatus
-        ? { inReviewTicketStatus }
-        : {}),
+      ...(inReviewTicketStatus ? { inReviewTicketStatus } : {}),
     }
   }, base)
 }
@@ -130,7 +128,9 @@ export function reviewSettingsChangeNeeded(
       change.runChecksUnasked !== (held.runChecksUnasked ?? false)) ||
     (change.defaultMode !== undefined && change.defaultMode !== (held.defaultMode ?? 'inline')) ||
     (change.mergedTicketStatus !== undefined &&
-      (change.mergedTicketStatus ?? '') !== (held.mergedTicketStatus ?? ''))
+      (change.mergedTicketStatus ?? '') !== (held.mergedTicketStatus ?? '')) ||
+    (change.inReviewTicketStatus !== undefined &&
+      (change.inReviewTicketStatus ?? '') !== (held.inReviewTicketStatus ?? ''))
   )
 }
 
@@ -147,6 +147,7 @@ export function reviewSettingsView(
     runChecksUnasked: settings.runChecksUnasked ?? false,
     defaultMode: settings.defaultMode ?? 'inline',
     mergedTicketStatus: settings.mergedTicketStatus ?? '',
+    inReviewTicketStatus: settings.inReviewTicketStatus ?? '',
     ...(reactionError ? { reactionError: TEXT.reactionError(reactionError) } : {}),
   }
 }

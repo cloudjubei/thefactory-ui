@@ -7,6 +7,7 @@ export const PROCESS_GROUP_LEG_STATUS_VIEW: Record<
   ProcessGroupLegStatus,
   { label: string; tone: ProcessStatusTone }
 > = {
+  planning: { label: 'Waiting for its plan', tone: 'queued' },
   blocked: { label: 'Waiting on another project', tone: 'queued' },
   starting: { label: PROCESS_RUN_WORDS.starting, tone: 'queued' },
   'start-failed': { label: 'Could not start', tone: 'stuck' },
@@ -95,3 +96,7 @@ export const PROCESS_GROUP_LEG_PUBLISHES_NOW: readonly ProcessGroupLegStatus[] =
   'waiting',
   'at-sign-off',
 ]
+
+/** What a group run's own stop says while the manager holds it on its cause. */
+export const PROCESS_GROUP_HELD_STATUS = (label: string): string =>
+  `Manager is holding this, waiting on ${label}.`

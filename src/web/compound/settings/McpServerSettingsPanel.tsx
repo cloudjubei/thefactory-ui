@@ -7,6 +7,7 @@ import {
   MCP_SERVER_EMPTY_DRAFT,
   MCP_SERVER_FIELD_LABELS,
   MCP_SERVER_NAME_HINT,
+  MCP_SERVER_NAME_PLACEHOLDER,
   MCP_SERVER_REMOVE_CONFIRM,
   MCP_SERVER_URL_PLACEHOLDER,
   MCP_SERVERS_DEFAULT_LAYOUT,
@@ -117,7 +118,7 @@ function AddServerForm({
         <Input
           value={draft.name}
           onChange={(e) => onChange({ ...draft, name: e.target.value })}
-          placeholder="Zenor"
+          placeholder={MCP_SERVER_NAME_PLACEHOLDER}
         />
       </Field>
       <Field label={MCP_SERVER_FIELD_LABELS.url} error={draft.url.trim() ? problem : undefined}>

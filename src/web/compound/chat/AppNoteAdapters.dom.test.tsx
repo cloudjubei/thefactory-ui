@@ -21,12 +21,16 @@ vi.mock('../../../native/compound/chat/ChatInput', () => ({
     return null
   },
 }))
-vi.mock('./MessageList', () => ({ default: () => null }))
+vi.mock('./MessageList', () => ({
+  default: ({ tailContent }: { tailContent?: ReactNode }) => <div>{tailContent}</div>,
+}))
 vi.mock('../../../headless/hooks/useProcessRun', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../headless/hooks/useProcessRun')>()),
   useProcessRun: () => ({ run: undefined }),
 }))
-vi.mock('../../../native/compound/chat/MessageList', () => ({ default: () => null }))
+vi.mock('../../../native/compound/chat/MessageList', () => ({
+  default: ({ tailContent }: { tailContent?: ReactNode }) => <div>{tailContent}</div>,
+}))
 vi.mock('./PendingMessagesStack', () => ({ default: () => null }))
 vi.mock('../../../native/compound/chat/PendingMessagesStack', () => ({ default: () => null }))
 vi.mock('nativewind', () => ({ useColorScheme: () => ({ colorScheme: 'light' }) }))
@@ -85,10 +89,10 @@ describe('ChatBody app note adapters', () => {
     ['web', WebChatBody],
     ['native', NativeChatBody],
   ] as const) {
-    it(`${name} forwards note-only metadata and holds notes out of the text-only queue`, async () => {
+    it(`${name} forwards note-only metadata and queues notes with their message while busy`, async () => {
       const send = vi.fn()
       const change = vi.fn()
-      const show = vi.fn()
+      const point = vi.fn()
       const enqueue = vi.fn()
       const queue: ChatPendingQueue = {
         items: [],
@@ -107,12 +111,12 @@ describe('ChatBody app note adapters', () => {
         inputValue: '',
         onInputChange: vi.fn(),
         pendingQueue: queue,
-        inputProps: { appNotes: notes, onChangeAppNotes: change, onShowApp: show },
+        inputProps: { appNotes: notes, onChangeAppNotes: change, onPointAtApp: point },
       }
       const view = render(<Body {...props} />)
       expect(probe.input.appNotes).toBe(notes)
       expect(probe.input.onChangeAppNotes).toBe(change)
-      expect(probe.input.onShowApp).toBe(show)
+      expect(probe.input.onPointAtApp).toBe(point)
       expect(probe.input.isThinking).toBe(false)
       await act(async () => {
         await probe.input.onSend('', [], { reason: 'user', appNotes: notes })
@@ -123,18 +127,42 @@ describe('ChatBody app note adapters', () => {
       view.rerender(<Body {...props} liveState={{ ...props.liveState, isSending: true }} />)
       expect(probe.input.isThinking).toBe(true)
       expect(probe.input.queueWhileThinking).toBe(true)
-      // Defence in depth: even a direct callback must never put structured context in a text queue.
       await act(async () => {
-        await probe.input.onSend('', [], { appNotes: notes })
+        await probe.input.onSend('Look here', [], { reason: 'user', appNotes: notes })
       })
-      expect(send).toHaveBeenCalledWith('', [], { appNotes: notes })
-      expect(enqueue).not.toHaveBeenCalled()
-      send.mockClear()
+      expect(enqueue).toHaveBeenCalledExactlyOnceWith({
+        text: 'Look here',
+        attachments: [],
+        appNotes: notes,
+      })
+      expect(send).not.toHaveBeenCalled()
+      enqueue.mockClear()
       await act(async () => {
         await probe.input.onSend('Queued text', ['file.txt'], { reason: 'user' })
       })
       expect(enqueue).toHaveBeenCalledWith({ text: 'Queued text', attachments: ['file.txt'] })
       expect(send).not.toHaveBeenCalled()
+    })
+  }
+})
+
+describe('ChatBody agent share', () => {
+  for (const [name, Body] of [
+    ['web', WebChatBody],
+    ['native', NativeChatBody],
+  ] as const) {
+    it(`${name} shows what the agent shares in the conversation, under its latest message`, () => {
+      const props = {
+        messages: [],
+        liveState: { isSending: false, pendingAssistant: null, sendError: null },
+        onSend: vi.fn(),
+        inputValue: '',
+        onInputChange: vi.fn(),
+      }
+      const view = render(<Body {...props} agentShare={<p>acme.dev · Agent driving</p>} />)
+      expect(view.getByText('acme.dev · Agent driving')).toBeTruthy()
+      view.rerender(<Body {...props} />)
+      expect(view.queryByText('acme.dev · Agent driving')).toBeNull()
     })
   }
 })

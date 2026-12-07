@@ -2,9 +2,11 @@ import { useState } from 'react'
 import { Text, View } from 'react-native'
 
 import {
+  PROCESS_GROUP_LEG_SETTINGS_COPY,
   PROCESS_GROUP_MODE_LABELS,
   processGroupParkView,
   processGroupResumeInput,
+  type ProcessGroupLeg,
   type ProcessGroupResumeChoice,
   type ProcessGroupResumeInput,
   type ProcessGroupRun,
@@ -21,6 +23,8 @@ export type ProcessGroupParkReviewProps = {
   group: ProcessGroupRun
   /** Send the answer; resolves whether it was taken. */
   onResume: (input: ProcessGroupResumeInput) => Promise<boolean>
+  /** Open the settings of the leg that could not start, to change its base before running it again. */
+  onLegSettings?: (leg: ProcessGroupLeg) => void
 }
 
 /**
@@ -29,9 +33,15 @@ export type ProcessGroupParkReviewProps = {
  * What only the group run can answer, in place: a project that stopped (run it
  * again or skip it), a merged project that does not build, or a merge that
  * failed. Each project's sign-off is answered on its own run, not here. Only
- * the answers the park offers are shown.
+ * the answers the park offers are shown. While the manager holds the stop on
+ * its cause it leads with what the manager waits on, in the running tone; the
+ * answers stay for the person.
  */
-export default function ProcessGroupParkReview({ group, onResume }: ProcessGroupParkReviewProps) {
+export default function ProcessGroupParkReview({
+  group,
+  onResume,
+  onLegSettings,
+}: ProcessGroupParkReviewProps) {
   const { theme, status } = useNativeTheme()
   const view = processGroupParkView(group)
   const [modes, setModes] = useState<Record<string, ProcessIntegrationMode>>({})
@@ -39,6 +49,7 @@ export default function ProcessGroupParkReview({ group, onResume }: ProcessGroup
   const canonicalize = useCanonicalizeReferences()
   const [busy, setBusy] = useState(false)
   if (!view) return null
+  const tone = view.heldBy ? status.running : status.on_hold
 
   const modeOf = (legId: string, fallback: ProcessIntegrationMode) => modes[legId] ?? fallback
   const chosenModes = Object.fromEntries(
@@ -60,11 +71,19 @@ export default function ProcessGroupParkReview({ group, onResume }: ProcessGroup
         gap: nativeSpace[3],
         borderWidth: 1,
         borderRadius: nativeRadii[3],
-        borderColor: status.on_hold.softBorder,
-        backgroundColor: status.on_hold.softBg,
+        borderColor: tone.softBorder,
+        backgroundColor: tone.softBg,
         padding: nativeSpace[3],
       }}
     >
+      {view.heldBy ? (
+        <View style={{ gap: 2 }}>
+          <Text style={{ fontSize: 12.5, fontWeight: '600', color: theme.text.primary }}>
+            {view.heldBy.status}
+          </Text>
+          <Text style={{ fontSize: 12, color: theme.text.secondary }}>{view.heldBy.why}</Text>
+        </View>
+      ) : null}
       <Text style={{ fontSize: 12.5, fontWeight: '500', color: theme.text.primary }}>
         {view.message}
       </Text>
@@ -125,6 +144,16 @@ export default function ProcessGroupParkReview({ group, onResume }: ProcessGroup
             {c.label}
           </Button>
         ))}
+        {view.settingsLeg && onLegSettings ? (
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={busy}
+            onPress={() => onLegSettings(view.settingsLeg!)}
+          >
+            {PROCESS_GROUP_LEG_SETTINGS_COPY.parkAction}
+          </Button>
+        ) : null}
       </View>
     </View>
   )

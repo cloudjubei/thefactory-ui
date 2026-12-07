@@ -11,6 +11,7 @@ import {
   MCP_SERVER_EMPTY_DRAFT,
   MCP_SERVER_FIELD_LABELS,
   MCP_SERVER_NAME_HINT,
+  MCP_SERVER_NAME_PLACEHOLDER,
   MCP_SERVER_ONLY_READS_HINT,
   MCP_SERVER_ONLY_READS_LABEL,
   MCP_SERVER_REMOVE_CONFIRM,
@@ -580,7 +581,7 @@ export function McpServerSettingsPanel({
               <Input
                 value={draft.name}
                 onChangeText={(name) => setDraft({ ...draft, name })}
-                placeholder="Zenor"
+                placeholder={MCP_SERVER_NAME_PLACEHOLDER}
               />
             </Field>
             <Field

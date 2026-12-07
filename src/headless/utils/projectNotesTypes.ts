@@ -1,11 +1,14 @@
 // Form-side shapes for the per-project notes & secrets store. The wire shapes
-// (`ProjectNoteSummary`, `ProjectNoteKind`, `ProjectNoteAccess`) come from the
-// generated backend client; these describe what the settings form holds and
-// what it sends.
+// (`ProjectNoteSummary`, `ProjectNoteKind`, `ProjectNoteAccess`,
+// `ProjectNotePurpose`) come from the generated backend client; these describe
+// what the settings form holds and what it sends.
 
-import type { ProjectNotePurpose } from 'thefactory-tools/types'
-
-import type { ProjectNoteAccess, ProjectNoteKind, ProjectNoteSummary } from '../api'
+import type {
+  ProjectNoteAccess,
+  ProjectNoteKind,
+  ProjectNotePurpose,
+  ProjectNoteSummary,
+} from '../api'
 
 /** The "Used for" picker's choices: what the host uses a note for, or nothing. */
 export type NotePurposeChoice = ProjectNotePurpose | 'none'

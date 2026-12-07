@@ -16,7 +16,7 @@ export const TICKET_STATUS_MOVE_TEXT = {
   unknownTicket: 'Unknown ticket',
   comment: 'Comment',
   arrow: '→',
-  transitionId: (id: string) => `Transition ${id}`,
+  newStatus: 'New status',
 } as const
 
 export const TICKET_STATUS_MOVE_ASK = {

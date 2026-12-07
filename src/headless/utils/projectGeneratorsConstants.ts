@@ -5,6 +5,17 @@ export const PROJECT_GENERATORS_LABEL = 'Generators'
 export const PROJECT_GENERATORS_HINT =
   'Commands that write the project’s generated sources. A run changes what a generator reads and runs it, never edits what it writes by hand, and its checks fail a change that leaves them out of step.'
 
+/** The switch that gives the project's generators its own env files, and what it means. */
+export const PROJECT_GENERATORS_USE_ENV_FILES_LABEL = 'Use this project’s own env files'
+export const PROJECT_GENERATORS_USE_ENV_FILES_HINT =
+  'Generators get your real values. They never show in logs.'
+
+/** What turning it on asks first. */
+export const PROJECT_GENERATORS_USE_ENV_FILES_CONFIRM_TITLE = 'Use your real env files?'
+export const PROJECT_GENERATORS_USE_ENV_FILES_CONFIRM_TEXT =
+  'Generators will run with the values in this project’s env files, keys and passwords included. Only you can turn this on. The values never show in logs or results.'
+export const PROJECT_GENERATORS_USE_ENV_FILES_CONFIRM = 'Use them'
+
 /** Shown when the project declares none. */
 export const PROJECT_GENERATORS_EMPTY = 'No generators.'
 

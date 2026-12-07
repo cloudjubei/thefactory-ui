@@ -62,6 +62,10 @@ export const MANAGER_ESCALATION_RECOMMENDS = 'It recommends:'
 /** The line closing a manager card replaced, on the same park, by a newer one. */
 export const MANAGER_CARD_SUPERSEDED_NEWER = 'Superseded — the manager raised a newer card'
 
+/** The line closing a manager card once the person took a move on its stop and the run waits on what it asked for. */
+export const MANAGER_CARD_HANDLED_WAITING = (label: string): string =>
+  `Handled — waiting on ${label}`
+
 /** The pill of an intervention, by how it came out since. */
 export const MANAGER_OUTCOME_PILLS: Record<ProcessManagerInterventionOutcome, string> = {
   pending: MANAGER_OUTCOME_HANDLED,

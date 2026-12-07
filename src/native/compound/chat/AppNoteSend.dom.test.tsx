@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { act, cleanup, fireEvent, render } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import ChatInput from './ChatInput'
+import ChatBody from './ChatBody'
 import { useChatComposer } from '../../../headless/hooks/useChatComposer'
 import type { AppNote } from '../../../headless/utils/appNotesTypes'
 import type { ChatDraft } from '../../../headless/utils/chatDraftTypes'
@@ -12,6 +13,8 @@ vi.mock('react-native', () => ({
   Text: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
   ScrollView: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
   Image: () => null,
+  useWindowDimensions: () => ({ width: 1000, height: 900 }),
+  StyleSheet: { create: (styles: unknown) => styles },
   TextInput: ({
     value,
     onChangeText,
@@ -47,6 +50,18 @@ vi.mock('../../icons', () => ({
   IconAttach: () => null,
   IconMic: () => null,
   IconSend: () => null,
+  IconChevronLeft: () => null,
+  IconChevronRight: () => null,
+  IconChevronDown: () => null,
+  IconClose: () => null,
+  IconEye: () => null,
+  IconPlus: () => null,
+  IconGlobe: () => null,
+  IconMonitor: () => null,
+}))
+vi.mock('../../primitives/BottomSheet', () => ({
+  default: ({ isOpen, children }: { isOpen: boolean; children: ReactNode }) =>
+    isOpen ? <div>{children}</div> : null,
 }))
 vi.mock('../files/FileMentionsTextarea', () => ({ default: () => null }))
 vi.mock('../../primitives/Modal', () => ({ Modal: () => null }))
@@ -55,6 +70,28 @@ vi.mock('./DictationWave', () => ({ default: () => null }))
 vi.mock('./ChatUploadStrip', () => ({ default: () => null }))
 vi.mock('./ChatVideoAttachment', () => ({ default: () => null }))
 vi.mock('./VideoAttachmentCard', () => ({ default: () => null }))
+vi.mock('./MessageList', () => ({ default: () => null }))
+vi.mock('./PendingMessagesStack', () => ({ default: () => null }))
+vi.mock('./AgentQuestionCard', () => ({ default: () => null }))
+vi.mock('./StuckCard', () => ({ default: () => null }))
+vi.mock('./RemedyCard', () => ({ default: () => null }))
+vi.mock('./CredentialCaptureCard', () => ({ default: () => null }))
+vi.mock('./ApprovalPanel', () => ({ default: () => null }))
+vi.mock('./HeldAgentMessagesStack', () => ({ default: () => null }))
+vi.mock('./StillWaitingRow', () => ({ default: () => null }))
+vi.mock('./ToolAskCard', () => ({ ToolAskDecidedRow: () => null }))
+vi.mock('./ChatChangesBarConnected', () => ({ ChatChangesBarConnected: () => null }))
+vi.mock('./ChatChangesMarkerConnected', () => ({ ChatChangesMarkerConnected: () => null }))
+vi.mock('../../../headless/hooks/useProcessRun', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../headless/hooks/useProcessRun')>()),
+  useProcessRun: () => ({ run: undefined }),
+}))
+vi.mock('../../../headless/hooks/useChatOpenChanges', () => ({ useChatOpenChanges: () => ({}) }))
+vi.mock('../../../headless/hooks/useReviewChatSlot', () => ({ useReviewChatSlot: () => ({}) }))
+vi.mock('../../../headless/hooks/useChatDecidedAsks', () => ({ useChatDecidedAsks: () => [] }))
+vi.mock('../../../headless/contexts/TicketLinksContext', () => ({
+  ChatTicketLinksProvider: ({ children }: { children: ReactNode }) => children,
+}))
 
 const draftHarness = vi.hoisted(() => {
   const listeners = new Set<() => void>()
@@ -110,7 +147,58 @@ const pick: AppNote = {
 }
 
 describe('native app notes send', () => {
-  it('holds note-only drafts while busy even when text queueing is enabled', () => {
+  it('sends the notes edited and removed on the real cards through the ChatBody send, not its text queue', async () => {
+    const send = vi.fn()
+    const enqueue = vi.fn()
+    const second: AppNote = {
+      ...pick,
+      id: 'b',
+      comment: '',
+      targets: [{ kind: 'element', selector: '#b', outerHtml: '<p>B</p>' }],
+    }
+    function Body() {
+      const [text, setText] = useState('')
+      const [notes, setNotes] = useState<AppNote[]>([pick, second])
+      return (
+        <ChatBody
+          messages={[]}
+          liveState={{ isSending: false, pendingAssistant: null, sendError: null }}
+          onSend={send}
+          inputValue={text}
+          onInputChange={setText}
+          pendingQueue={{
+            items: [],
+            paused: false,
+            sendNowMode: 'interrupts-turn',
+            enqueue,
+            pause: vi.fn(),
+            sendNow: vi.fn(),
+            remove: vi.fn(),
+            edit: vi.fn(),
+          }}
+          inputProps={{ appNotes: notes, onChangeAppNotes: setNotes, clearOnSend: true }}
+        />
+      )
+    }
+    const view = render(<Body />)
+    fireEvent.change(view.getByLabelText('Note 2 for the agent'), {
+      target: { value: 'Explain this button' },
+    })
+    fireEvent.click(view.getByLabelText('Remove note 1'))
+    expect(view.queryByLabelText('Note 2 for the agent')).toBeNull()
+    expect((view.getByLabelText('Note 1 for the agent') as HTMLTextAreaElement).value).toBe(
+      'Explain this button',
+    )
+    await act(async () => fireEvent.click(view.getByLabelText('Send message')))
+    expect(send).toHaveBeenCalledExactlyOnceWith('', [], {
+      reason: 'user',
+      appNotes: [{ ...second, comment: 'Explain this button' }],
+    })
+    expect(enqueue).not.toHaveBeenCalled()
+    expect(view.queryByLabelText('Note 1 for the agent')).toBeNull()
+  })
+
+  it('queues note-only drafts while busy when text queueing is enabled', async () => {
     const send = vi.fn()
     const change = vi.fn()
     const view = render(
@@ -125,11 +213,10 @@ describe('native app notes send', () => {
       />,
     )
     const button = view.getByLabelText('Add to pending messages') as HTMLButtonElement
-    expect(button.disabled).toBe(true)
-    fireEvent.click(button)
-    expect(send).not.toHaveBeenCalled()
-    expect(change).not.toHaveBeenCalled()
-    expect(view.getByLabelText('Comment on app selection 1')).toBeTruthy()
+    expect(button.disabled).toBe(false)
+    await act(async () => fireEvent.click(button))
+    expect(send).toHaveBeenCalledExactlyOnceWith('', [], { reason: 'user', appNotes: [pick] })
+    expect(change).toHaveBeenCalledWith([])
   })
 
   it('edits and removes real cards before forwarding note-only context', async () => {
@@ -147,24 +234,25 @@ describe('native app notes send', () => {
           onSend={send}
           appNotes={notes}
           onChangeAppNotes={setNotes}
-          onShowApp={show}
+          onPointAtApp={show}
         />
       )
     }
     const view = render(<Composer />)
-    fireEvent.click(view.getByText('Show app'))
+    fireEvent.click(view.getByLabelText('Add'))
+    fireEvent.click(view.getByLabelText('Point at the app'))
     expect(show).toHaveBeenCalledOnce()
-    fireEvent.change(view.getByLabelText('Comment on app selection 1'), {
+    fireEvent.change(view.getByLabelText('Note 1 for the agent'), {
       target: { value: 'Updated comment' },
     })
-    fireEvent.click(view.getByLabelText('Remove app selection 2'))
-    expect(view.queryByLabelText('Comment on app selection 2')).toBeNull()
+    fireEvent.click(view.getByLabelText('Remove note 2'))
+    expect(view.queryByLabelText('Note 2 for the agent')).toBeNull()
     await act(async () => fireEvent.click(view.getByLabelText('Send message')))
     expect(send).toHaveBeenCalledWith('', [], {
       reason: 'user',
       appNotes: [{ ...pick, comment: 'Updated comment' }],
     })
-    expect(view.queryByLabelText('Comment on app selection 1')).toBeNull()
+    expect(view.queryByLabelText('Note 1 for the agent')).toBeNull()
   })
 
   it('preserves new picks and comment edits without restoring removed picks after a pending send', async () => {
@@ -255,13 +343,13 @@ describe('native app notes send', () => {
       )
     }
     const view = render(<Wired />)
-    expect(view.getByLabelText('Comment on app selection 1')).toBeTruthy()
+    expect(view.getByLabelText('Note 1 for the agent')).toBeTruthy()
     fireEvent.click(view.getByLabelText('Send message'))
     expect(draftHarness.sendMessage).toHaveBeenCalled()
     await act(async () => {
       release(false)
     })
     expect(draftHarness.state.draft.appNotes).toEqual([pick])
-    expect(view.getByLabelText('Comment on app selection 1')).toBeTruthy()
+    expect(view.getByLabelText('Note 1 for the agent')).toBeTruthy()
   })
 })

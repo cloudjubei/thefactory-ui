@@ -33,6 +33,7 @@ import {
   projectCheckCommandsOf,
   projectCheckEnvOf,
   projectGeneratorsOf,
+  projectGeneratorsUseEnvFilesOf,
   projectMetadataCarried,
   readEvaluationDefaults,
   readTicketConnection,
@@ -40,6 +41,7 @@ import {
   useProjectsGroups,
   withEvaluationDefaults,
   withProjectGenerators,
+  withProjectGeneratorsUseEnvFiles,
   type ProcessManagerAutonomy,
 } from '../../../headless'
 import ProjectCheckCommandsField from './ProjectCheckCommandsField'
@@ -469,6 +471,10 @@ export function ProjectEditorForm({
             setForm((s) => ({ ...s, metadata: withProjectGenerators(s.metadata, generators) }))
           }
           onErrorChange={setGeneratorsError}
+          useEnvFiles={projectGeneratorsUseEnvFilesOf(form.metadata)}
+          onUseEnvFilesChange={(on) =>
+            setForm((s) => ({ ...s, metadata: withProjectGeneratorsUseEnvFiles(s.metadata, on) }))
+          }
         />
       </div>
 

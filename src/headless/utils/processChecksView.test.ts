@@ -543,7 +543,27 @@ describe('processCheckWaitingView', () => {
 
   it('says what a running checks step waits for, and for how long up to now', () => {
     expect(processCheckWaitingView({ step: checkStep, latest: waiting }, 142_000)).toEqual({
-      reason: 'Waiting for another check run of this project to finish',
+      headline: 'Waiting for another check run of this project to finish',
+      place: undefined,
+      detail: undefined,
+      waited: '2m 12s',
+    })
+  })
+
+  it('says a checks step waiting for the machine waits for a slot, its place, the reason below', () => {
+    const forSlot = {
+      ...waiting,
+      queued: {
+        reason: 'Waiting for the machine: 2 heavy jobs are running',
+        since: 10_000,
+        scope: 'host' as const,
+        position: 3,
+      },
+    }
+    expect(processCheckWaitingView({ step: checkStep, latest: forSlot }, 142_000)).toEqual({
+      headline: 'Waiting for a slot',
+      place: '3rd in line',
+      detail: 'Waiting for the machine: 2 heavy jobs are running',
       waited: '2m 12s',
     })
   })

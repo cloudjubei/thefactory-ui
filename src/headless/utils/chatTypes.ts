@@ -7,6 +7,7 @@
 // the tools package this one already peers on, so a cost reads the same here
 // as in every ledger and run record.
 
+import type { AppNote } from './appNotesTypes'
 import type { AnswerFilesSource } from './processParkNoteTypes'
 import type {
   BillingBasis,
@@ -166,6 +167,8 @@ export type ChatMessageLike = {
   files?: string[]
   /** Moments the person marked on the chat's videos, each with the still that shows it. */
   videoMarks?: VideoMarkedMoment[]
+  /** Things pointed at on a page with a note each: the person's on their message, an agent's on its reply. */
+  appNotes?: AppNote[]
   /** On a call that started a subagent: what that subagent said and called, in order. */
   subagentMessages?: ChatMessageLike[]
   /**

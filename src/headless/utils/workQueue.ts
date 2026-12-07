@@ -1,5 +1,10 @@
 import { WORK_QUEUE_DEFAULT_RUN_CAP } from 'thefactory-tools/constants'
-import type { WorkQueue, WorkQueueEntry, WorkQueueState } from 'thefactory-tools/types'
+import type {
+  WorkQueueCandidate,
+  WorkQueueEntry,
+  WorkQueueRead,
+  WorkQueueState,
+} from 'thefactory-tools/types'
 import { nextQueuedStart, workQueueEntryKey, workQueueSkipReason } from 'thefactory-tools/utils'
 
 import {
@@ -8,15 +13,13 @@ import {
   WORK_QUEUE_STATE_TONES,
 } from './workQueueConstants'
 import type {
-  WorkQueueEntryStates,
   WorkQueueRowState,
   WorkQueueRowView,
   WorkQueueSlots,
-  WorkQueueTitles,
   WorkQueueView,
 } from './workQueueTypes'
 
-function entryWhere(entry: WorkQueueEntry): string {
+function entryPlaceId(entry: WorkQueueEntry): string {
   return entry.kind === 'story' ? entry.projectId : entry.groupId
 }
 
@@ -27,17 +30,14 @@ function entryId(entry: WorkQueueEntry): string {
 /**
  * The queue panel of a scope: each entry with where it stands — done, running,
  * waiting on blockers, not ready with planning off, next to start, or waiting
- * for a slot — read by the same picker the supervisor starts work with, and
- * the cap in use. Pure.
+ * for a slot — from the states and titles the queue was read with, by the
+ * same picker the supervisor starts work with, and the cap in use. Pure.
  */
 export function workQueueView(
-  queue: WorkQueue,
-  {
-    slots,
-    states = {},
-    titles = {},
-  }: { slots?: WorkQueueSlots; states?: WorkQueueEntryStates; titles?: WorkQueueTitles },
+  queue: WorkQueueRead,
+  { slots }: { slots?: WorkQueueSlots } = {},
 ): WorkQueueView {
+  const { states, titles, wheres } = queue
   const cap = slots?.cap ?? WORK_QUEUE_DEFAULT_RUN_CAP
   const liveRuns = slots ? slots.live + slots.waiting.length : 0
   const pickerState: WorkQueueState = { liveRuns, entries: { ...states } }
@@ -65,7 +65,7 @@ export function workQueueView(
       key,
       entry,
       title: titles[key] ?? entryId(entry),
-      where: entryWhere(entry),
+      where: wheres[key] ?? entryPlaceId(entry),
       state,
       stateLabel: WORK_QUEUE_STATE_LABELS[state],
       tone: WORK_QUEUE_STATE_TONES[state],
@@ -101,4 +101,59 @@ export function workQueueMoveIndex(
   if (from === -1) return undefined
   const to = from + by
   return to < 0 || to >= entries.length ? undefined : to
+}
+
+function unplanned(entry: WorkQueueEntry): WorkQueueEntry {
+  return entry.kind === 'story'
+    ? { kind: 'story', projectId: entry.projectId, storyId: entry.storyId }
+    : { kind: 'groupStory', groupId: entry.groupId, groupStoryId: entry.groupStoryId }
+}
+
+/**
+ * The read with its queue changed to `entries`, as the panel shows it before
+ * the server answers: work added takes its title and place from the work it may add,
+ * and unfinished work taken off may be added again. States are kept as read.
+ * Pure.
+ */
+export function withWorkQueueEntries(
+  read: WorkQueueRead,
+  entries: readonly WorkQueueEntry[],
+): WorkQueueRead {
+  const keys = new Set(entries.map(workQueueEntryKey))
+  const titles = { ...read.titles }
+  const wheres = { ...read.wheres }
+  for (const candidate of read.candidates) {
+    const key = workQueueEntryKey(candidate.entry)
+    if (!keys.has(key)) continue
+    titles[key] ??= candidate.title
+    if (candidate.where !== undefined) wheres[key] ??= candidate.where
+  }
+  const offered = new Set(read.candidates.map((c) => workQueueEntryKey(c.entry)))
+  const takenOff = read.entries
+    .filter((entry) => {
+      const key = workQueueEntryKey(entry)
+      return !keys.has(key) && !offered.has(key) && read.states[key]?.done !== true
+    })
+    .map((entry): WorkQueueCandidate => {
+      const key = workQueueEntryKey(entry)
+      const where = wheres[key]
+      return {
+        entry: unplanned(entry),
+        title: titles[key] ?? entryId(entry),
+        ...(where !== undefined ? { where } : {}),
+      }
+    })
+  return {
+    ...read,
+    entries: [...entries],
+    titles,
+    wheres,
+    candidates: [...read.candidates, ...takenOff],
+  }
+}
+
+/** The work the person may add: what the read offers, less what is queued now. Pure. */
+export function workQueueAddable(read: WorkQueueRead): WorkQueueCandidate[] {
+  const queued = new Set(read.entries.map(workQueueEntryKey))
+  return read.candidates.filter((c) => !queued.has(workQueueEntryKey(c.entry)))
 }

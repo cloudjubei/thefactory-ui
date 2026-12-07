@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { Text, View } from 'react-native'
 import ChatInput from '../../src/native/compound/chat/ChatInput'
+import ScreenshotAnnotationPanel from '../../src/native/compound/chat/ScreenshotAnnotationPanel'
+import { useScreenshotAnnotation } from '../../src/headless/hooks/useScreenshotAnnotation'
 import {
   SCREENSHOT_CASES,
   nativeScreenshotFile,
@@ -14,16 +16,17 @@ function Demo({ state }: { state: ScreenshotAnnotationCase }) {
     state,
     nativeScreenshotFile,
   )
+  const view = useScreenshotAnnotation(screenshot, () => appNotes.map((note) => note.id))
   const [text, setText] = useState('')
   const [sent, setSent] = useState('')
   return (
     <View style={{ padding: 16, gap: 12, width: 560, maxWidth: '100%' }}>
+      {view ? <ScreenshotAnnotationPanel view={view} /> : null}
       <ChatInput
         value={text}
         onChange={setText}
         appNotes={appNotes}
         onChangeAppNotes={setAppNotes}
-        screenshot={screenshot}
         onSend={(_, __, meta) => setSent(JSON.stringify(meta?.appNotes ?? []))}
         clearOnSend
       />

@@ -1,16 +1,20 @@
+import type { ReactNode } from 'react'
 import type { WorkScope } from 'thefactory-tools/types'
 import type { UseSupervisor } from '../../../headless/hooks/useSupervisor'
+import type { LaunchModelChipSlot } from '../../../headless/utils/launchAgentPickTypes'
+import { supervisorFallbackSlot } from '../../../headless/utils/supervisorPanel'
 import { SUPERVISOR_PANEL_COPY } from '../../../headless/utils/supervisorPanelConstants'
 import type {
   SupervisorAnswerView,
   SupervisorAskView,
+  SupervisorFallbackView,
 } from '../../../headless/utils/supervisorPanelTypes'
 import { formatDateTime } from '../../../headless/utils/time'
 import { ManagerOutcomeCardView, type ManagerCardLinks } from '../chat/ManagerCards'
 import { Switch } from '../../primitives/Switch'
 
 export type SupervisorPanelProps = {
-  supervisor: Pick<UseSupervisor, 'view' | 'loading' | 'error' | 'setEnabled'>
+  supervisor: Pick<UseSupervisor, 'view' | 'loading' | 'error' | 'setEnabled' | 'setFallbackModel'>
   /** Open a run's page. */
   onOpenRun?: (runId: string, scope: WorkScope) => void
   /** Open the supervisor's chat. */
@@ -18,6 +22,8 @@ export type SupervisorPanelProps = {
   /** Answer a handed-over stop with one of its ready answers; without it the answers only show. */
   onAnswer?: (ask: SupervisorAskView, answer: SupervisorAnswerView) => void
   links?: ManagerCardLinks
+  /** The host's launch model chip, for the Overseer's fallback model; without it the fallback only shows. */
+  renderFallbackChip?: (slot: LaunchModelChipSlot) => ReactNode
 }
 
 const CAPTION = 'text-[11px] font-semibold uppercase tracking-wide text-(--text-secondary)'
@@ -94,10 +100,40 @@ function AskCard({
   )
 }
 
+function FallbackPicker({
+  fallback,
+  setFallbackModel,
+  renderChip,
+}: {
+  fallback: SupervisorFallbackView
+  setFallbackModel: UseSupervisor['setFallbackModel']
+  renderChip: (slot: LaunchModelChipSlot) => ReactNode
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="text-[12.5px] text-(--text-secondary)">
+        {SUPERVISOR_PANEL_COPY.fallbackLabel}
+      </span>
+      {renderChip(supervisorFallbackSlot(fallback, setFallbackModel))}
+      {fallback.model ? (
+        <button
+          type="button"
+          aria-label={SUPERVISOR_PANEL_COPY.clearFallbackLabel}
+          onClick={() => setFallbackModel(null)}
+          className="text-[12.5px] text-(--accent-primary) hover:underline"
+        >
+          {SUPERVISOR_PANEL_COPY.clearFallback}
+        </button>
+      ) : null}
+    </div>
+  )
+}
+
 /**
  * A scope's supervisor: its switch, what it asks the person with each stop's
  * answers ready, and what it did, on the per-run manager's own "Handled" cards.
- * An ask opens its run on click. Native peer: `native/compound/supervisor/SupervisorPanel`.
+ * An ask opens its run on click. The Overseer's also picks its fallback model
+ * on the host's launch model chip, with Clear once one is set. Native peer: `native/compound/supervisor/SupervisorPanel`.
  */
 export default function SupervisorPanel({
   supervisor,
@@ -105,6 +141,7 @@ export default function SupervisorPanel({
   onOpenChat,
   onAnswer,
   links = {},
+  renderFallbackChip,
 }: SupervisorPanelProps) {
   const view = supervisor.view
   return (
@@ -131,6 +168,13 @@ export default function SupervisorPanel({
           <span>{view.switchDetail}</span>
           {view.fallbackLine ? <span>{view.fallbackLine}</span> : null}
         </div>
+      ) : null}
+      {view?.fallback && renderFallbackChip ? (
+        <FallbackPicker
+          fallback={view.fallback}
+          setFallbackModel={supervisor.setFallbackModel}
+          renderChip={renderFallbackChip}
+        />
       ) : null}
       {supervisor.error ? (
         <div className="text-[12px] text-(--status-stuck-fg)">{supervisor.error}</div>

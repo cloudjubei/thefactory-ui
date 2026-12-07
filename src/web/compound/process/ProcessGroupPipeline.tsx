@@ -20,12 +20,14 @@ import {
   processGroupResumeRebuildLegIds,
   processGroupResumeView,
   processGroupWorkMs,
+  PROCESS_GROUP_LEG_SETTINGS_COPY,
   PROCESS_GROUP_MARK_LANDED_LABEL,
   PROCESS_GROUP_RESUME_LABEL,
   PROCESS_GROUP_RUN_KIND_LABEL,
   PROCESS_GROUP_STOP_CONFIRM_COPY,
   useDurationTimer,
   useProcessGroupRebuildPlans,
+  useGroupRunAddLeg,
   useProcessGroupRun,
   useProcessGroupRunChat,
   useProcessDelivery,
@@ -45,7 +47,9 @@ import { Modal } from '../../primitives/Modal'
 import CostChip from '../chips/CostChip'
 import DurationChip from '../chips/DurationChip'
 import ProcessGroupLegLandingDialog from './ProcessGroupLegLandingDialog'
+import ProcessGroupLegSettingsDialog from './ProcessGroupLegSettingsDialog'
 import GroupPublishCard from './GroupPublishCard'
+import GroupRunAddLegDialog, { GroupRunAddLegButton } from './GroupRunAddLegDialog'
 import { MergeProgressRowView } from './MergeProgressList'
 import GroupPlanGate from './GroupPlanGate'
 import ProcessGroupParkReview from './ProcessGroupParkReview'
@@ -142,10 +146,12 @@ export default function ProcessGroupPipeline({
     checkLanding,
     markLanded,
     planRebuild,
+    setLegBase,
     reopen,
     listBranches,
     deleteGroupRun,
   } = useProcessGroupRun(groupRunId)
+  const addLeg = useGroupRunAddLeg(group)
   const resumePlans = useProcessGroupRebuildPlans(
     processGroupResumeRebuildLegIds(group),
     planRebuild,
@@ -162,6 +168,7 @@ export default function ProcessGroupPipeline({
   const [alsoBranches, setAlsoBranches] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [landingLeg, setLandingLeg] = useState<ProcessGroupLeg | undefined>(undefined)
+  const [settingsLeg, setSettingsLeg] = useState<ProcessGroupLeg | undefined>(undefined)
   const [confirmResume, setConfirmResume] = useState(false)
   const [resuming, setResuming] = useState(false)
 
@@ -274,6 +281,9 @@ export default function ProcessGroupPipeline({
                 {PROCESS_GROUP_RESUME_LABEL}
               </Button>
             ) : null}
+            {addLeg.button ? (
+              <GroupRunAddLegButton view={addLeg.button} onOpen={addLeg.open} />
+            ) : null}
             {canChat ? (
               <RunChatButton onOpen={() => void openChat()} unread={!docked && chatUnread} />
             ) : null}
@@ -322,6 +332,23 @@ export default function ProcessGroupPipeline({
         <div className="mx-3 mt-3 text-[11.5px] text-(--text-secondary)">{resumeView.reason}</div>
       ) : null}
 
+      {addLeg.button?.adding ? (
+        <div className="mx-3 mt-3 text-[12px] text-(--text-secondary)" aria-live="polite">
+          {addLeg.button.adding}
+        </div>
+      ) : null}
+      {addLeg.dialog ? (
+        <GroupRunAddLegDialog
+          view={addLeg.dialog}
+          picked={addLeg.picked}
+          onClose={addLeg.close}
+          onPickProject={addLeg.pickProject}
+          onPickStory={addLeg.pickStory}
+          onPickAfter={addLeg.pickAfter}
+          onConfirm={addLeg.confirm}
+        />
+      ) : null}
+
       {groupPlanShows({
         held: Boolean(group.planHold),
         planned: Boolean(group.plannedBy),
@@ -346,7 +373,12 @@ export default function ProcessGroupPipeline({
         </div>
       ) : group.park && !isGroupSignOffPark(group.park) ? (
         <div className="mx-3 mt-3">
-          <ProcessGroupParkReview key={group.park.parkedAt} group={group} onResume={resume} />
+          <ProcessGroupParkReview
+            key={group.park.parkedAt}
+            group={group}
+            onResume={resume}
+            onLegSettings={setSettingsLeg}
+          />
         </div>
       ) : null}
 
@@ -392,6 +424,7 @@ export default function ProcessGroupPipeline({
                     now={now}
                     onOpen={onOpenLegRun}
                     onMarkLanded={setLandingLeg}
+                    onSettings={setSettingsLeg}
                     {...(row.publishesNow && row.leg.runId
                       ? { publish: <RunPublishNow runId={row.leg.runId} /> }
                       : {})}
@@ -431,6 +464,15 @@ export default function ProcessGroupPipeline({
 
       {group.error ? (
         <div className="px-4 pb-3 text-[11px] text-(--text-secondary)">{group.error}</div>
+      ) : null}
+
+      {settingsLeg ? (
+        <ProcessGroupLegSettingsDialog
+          group={group}
+          leg={settingsLeg}
+          setLegBase={setLegBase}
+          onClose={() => setSettingsLeg(undefined)}
+        />
       ) : null}
 
       {landingLeg ? (
@@ -606,6 +648,8 @@ export type ProcessGroupLegCardProps = {
   now: number
   onOpen: (runId: string, projectId: string) => void
   onMarkLanded: (leg: ProcessGroupLeg) => void
+  /** Open where it starts, while no run of it is going. */
+  onSettings?: (leg: ProcessGroupLeg) => void
   /** Its run's wait for other work, in place of the leg's own line of it. */
   wait?: ReactNode
   /** Its own publish card, while it waits at its publish gate and the group does not. */
@@ -622,6 +666,7 @@ export function ProcessGroupLegCard({
   now,
   onOpen,
   onMarkLanded,
+  onSettings,
   wait,
   publish,
 }: ProcessGroupLegCardProps) {
@@ -654,6 +699,7 @@ export function ProcessGroupLegCard({
         ) : null)}
       {row.landed ? <div className="text-[11px] text-(--text-muted)">{row.landed}</div> : null}
       {row.follows ? <div className="text-[11px] text-(--text-muted)">{row.follows}</div> : null}
+      {row.fellBack ? <div className="text-[11px] text-(--text-muted)">{row.fellBack}</div> : null}
       {row.error ? (
         <div
           className="rounded-md px-2 py-1 text-[11px]"
@@ -691,6 +737,15 @@ export function ProcessGroupLegCard({
             onClick={() => onMarkLanded(leg)}
           >
             {PROCESS_GROUP_MARK_LANDED_LABEL}
+          </button>
+        ) : null}
+        {row.settable && onSettings ? (
+          <button
+            type="button"
+            className="rounded-md border border-(--border-default) bg-(--surface-base) px-2.5 py-1 text-[11px] font-medium text-(--text-primary) hover:border-(--border-strong)"
+            onClick={() => onSettings(leg)}
+          >
+            {PROCESS_GROUP_LEG_SETTINGS_COPY.action}
           </button>
         ) : null}
         <span className="ml-auto flex items-center gap-2 text-[11px] tabular-nums text-(--text-muted)">

@@ -144,6 +144,52 @@ function Demo({
   )
 }
 
+function Closed({ shared }: { shared: boolean }) {
+  const [text, setText] = useState('')
+  return (
+    <div
+      className="flex flex-col overflow-hidden rounded-[10px] border border-(--border-default) bg-(--surface-base) shadow-(--shadow-2)"
+      style={{ width: DESKTOP.width, maxWidth: '100%', height: 460 }}
+    >
+      <ChatHeader
+        view={HEADER}
+        extraRight={<RemoteBrowserButton open={false} onToggle={() => {}} agentShares={shared} />}
+      />
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto p-3.5">
+        <Conversation messages={OPENED} />
+      </div>
+      <div className="border-t border-(--border-subtle) bg-(--surface-raised)">
+        <ChatInput
+          value={text}
+          onChange={setText}
+          onSend={() => setText('')}
+          clearOnSend
+          leftHints={null}
+          rightHints={null}
+          placeholder="Message…"
+        />
+      </div>
+    </div>
+  )
+}
+
+const CLOSED_STATES = [
+  {
+    id: 'closed',
+    title: 'Where a chat opens its browser',
+    description:
+      'A project chat’s header carries the browser button beside its other controls; pressed, the browser opens beside this chat.',
+    shared: false,
+  },
+  {
+    id: 'closed-shared',
+    title: 'The agent shares a browser, not showing yet',
+    description:
+      'The chat’s agent opened a browser: a dot on the button says so until the person opens it. Nothing opens on its own.',
+    shared: true,
+  },
+]
+
 function At({ children }: { children: ReactNode }) {
   return <div className="flex justify-center">{children}</div>
 }
@@ -234,15 +280,27 @@ export const REMOTE_BROWSER_SCENES: Scene[] = [
     wide: true,
     description:
       'Any website, live beside a chat: drive it, pick elements or mark areas as notes for the agent, and share one browser with the agent. Fake browser in the page: no backend, no network.',
-    states: [...STATES, ...PHONE_STATES].map((s) => ({
-      id: s.id,
-      title: s.title,
-      description: s.description,
-      render: () => (
-        <At>
-          <Demo {...s.props} />
-        </At>
-      ),
-    })),
+    states: [
+      ...CLOSED_STATES.map((s) => ({
+        id: s.id,
+        title: s.title,
+        description: s.description,
+        render: () => (
+          <At>
+            <Closed shared={s.shared} />
+          </At>
+        ),
+      })),
+      ...[...STATES, ...PHONE_STATES].map((s) => ({
+        id: s.id,
+        title: s.title,
+        description: s.description,
+        render: () => (
+          <At>
+            <Demo {...s.props} />
+          </At>
+        ),
+      })),
+    ],
   },
 ]

@@ -1,24 +1,21 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
-  REMOTE_BROWSER_MODES,
   REMOTE_BROWSER_TEXT,
   canGoBack,
   canGoForward,
   driverOf,
   shownSession,
-  type RemoteBrowserMode,
   type RemoteBrowserState,
   type RemoteBrowserStore,
 } from '../../../headless'
-import { IconChevronLeft, IconChevronRight, IconClose, IconGlobe, IconRefresh } from '../../icons'
+import { IconChevronLeft, IconChevronRight, IconGlobe, IconRefresh } from '../../icons'
 import { Button } from '../../primitives/Button'
-import SegmentedControl from '../../primitives/SegmentedControl'
 import ToneBadge from '../chips/ToneBadge'
 
 export type RemoteBrowserToolbarProps = {
   state: RemoteBrowserState
   store: RemoteBrowserStore
-  /** A phone: the address keeps its row, the modes and who drives take a second. */
+  /** A phone: the address keeps its row, who drives takes a second. */
   compact?: boolean
   /** The page's size in the view, which a newly opened page takes. */
   viewport?: { width: number; height: number }
@@ -50,8 +47,9 @@ function NavButton({
 }
 
 /**
- * The browser's own bar: Back, Forward and Reload, the address, what a press on the page does
- * (Browse, Pick, Mark) and who drives it, with Take over and Hand back for the agent's browser.
+ * The browser's own bar: Back, Forward and Reload, the address, and who drives it, with Take over
+ * and Hand back for the agent's browser. What a press does, and Close, are on the pointing bar
+ * outside the view.
  */
 export default function RemoteBrowserToolbar({
   state,
@@ -130,18 +128,6 @@ export default function RemoteBrowserToolbar({
       />
     </form>
   )
-  const modes = (
-    <SegmentedControl
-      size="sm"
-      ariaLabel={REMOTE_BROWSER_TEXT.modes}
-      value={state.mode}
-      options={REMOTE_BROWSER_MODES.map((mode) => ({ value: mode.value, label: mode.label }))}
-      onChange={(value) => {
-        if (state.status === 'live') store.setMode(value as RemoteBrowserMode)
-      }}
-      className={`shrink-0 flex-nowrap ${state.status === 'live' ? '' : 'opacity-55'}`}
-    />
-  )
   const driver = session ? (
     <span className="inline-flex shrink-0 items-center gap-1.5">
       {agentDrives ? (
@@ -163,12 +149,6 @@ export default function RemoteBrowserToolbar({
       )}
     </span>
   ) : null
-  const close =
-    session && session.holder?.kind !== 'agent' ? (
-      <NavButton label={REMOTE_BROWSER_TEXT.close} onClick={() => void store.close()}>
-        <IconClose className="h-4 w-4" />
-      </NavButton>
-    ) : null
   const progress = opening ? (
     <span
       aria-hidden
@@ -183,13 +163,8 @@ export default function RemoteBrowserToolbar({
           {back}
           {address}
           {reload}
-          {close}
         </div>
-        <div className="flex flex-wrap items-center gap-1.5 gap-y-1.5">
-          {modes}
-          <span className="flex-1" />
-          {driver}
-        </div>
+        {driver ? <div className="flex items-center justify-end gap-1.5">{driver}</div> : null}
         {progress}
       </div>
     )
@@ -199,9 +174,7 @@ export default function RemoteBrowserToolbar({
       {forward}
       {reload}
       {address}
-      {modes}
       {driver}
-      {close}
       {progress}
     </div>
   )

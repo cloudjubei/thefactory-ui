@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { ProcessRunFeatureSplit } from 'thefactory-tools/types'
+import type { AcceptanceOutsideLine, ProcessRunFeatureSplit } from 'thefactory-tools/types'
 
 import {
   SIGNOFF_SPEC_CRITERIA_CAPTION,
@@ -10,6 +10,7 @@ import {
 } from '../../../../headless'
 import { IconChevronDown, IconChecklist } from '../../../icons'
 import Markdown from '../../Markdown'
+import AcceptanceCriteriaList from '../../stories/AcceptanceCriteriaList'
 import DependencyBullet from '../../stories/DependencyBullet'
 
 export type StorySpecCardProps = {
@@ -17,7 +18,12 @@ export type StorySpecCardProps = {
   storyRef: string
   title: string
   description: string | undefined
-  features: readonly { id: string; title: string; acceptance?: string }[]
+  features: readonly {
+    id: string
+    title: string
+    acceptance?: string
+    acceptanceOutside?: readonly AcceptanceOutsideLine[]
+  }[]
   /** What the run moved out of its features into follow-ups, said under each feature. */
   featureSplits?: readonly ProcessRunFeatureSplit[]
   /** Open the story itself. */
@@ -29,7 +35,8 @@ const LINE_HEIGHT_EM = 1.5
 /**
  * The story's spec at the top of "What this is": its chip and title, a
  * checklist chip that opens every feature's acceptance criteria under its own
- * chip, and the description as markdown — clamped at three lines with a fade
+ * chip — each one another project owns marked under it — and the
+ * description as markdown — clamped at three lines with a fade
  * and a small chevron under it only when it is longer than that.
  */
 export default function StorySpecCard({
@@ -48,7 +55,12 @@ export default function StorySpecCard({
     () =>
       signoffSpecCriteria(
         storyRef,
-        features.map((f) => ({ id: f.id, title: f.title, acceptance: f.acceptance })),
+        features.map((f) => ({
+          id: f.id,
+          title: f.title,
+          acceptance: f.acceptance,
+          acceptanceOutside: f.acceptanceOutside,
+        })),
         featureSplits,
       ),
     [storyRef, features, featureSplits],
@@ -150,13 +162,7 @@ export default function StorySpecCard({
                   {SIGNOFF_SPEC_CRITERIA_CAPTION}
                 </span>
               </span>
-              <ul className="m-0 flex list-disc flex-col gap-1 pl-4 text-[13px] text-(--text-primary)">
-                {group.criteria.map((c, i) => (
-                  <li key={i}>
-                    <Markdown text={c} inline />
-                  </li>
-                ))}
-              </ul>
+              <AcceptanceCriteriaList criteria={group.criteria} outside={group.outside} />
               {group.moved?.map((line) => (
                 <span key={line} className="text-[12px] text-(--text-secondary)">
                   {line}

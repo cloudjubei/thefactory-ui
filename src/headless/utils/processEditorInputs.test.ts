@@ -9,6 +9,7 @@ import {
   processExpandChoices,
   processExpandOf,
   processInputKindChoices,
+  processRunsWithoutStory,
   processStartsFromForm,
   setProcessInput,
   withProcessExpand,
@@ -75,6 +76,15 @@ describe('setProcessInput', () => {
     expect(setProcessInput(before, 9, { label: 'x' })).toBe(before)
   })
 
+  it('makes a step that takes its process from an input follow its new name', () => {
+    const before = definition({
+      inputs: [{ name: 'process', label: 'Process', kind: 'text' }],
+      steps: [{ id: 'r', name: 'R', kind: 'process', processFromInput: 'process' }],
+    })
+    expect(setProcessInput(before, 0, { name: 'target' }).steps[0]?.processFromInput).toBe('target')
+    expect(setProcessInput(before, 0, { label: 'Target' }).steps[0]).toBe(before.steps[0])
+  })
+
   it('leaves other steps as they were on a label change', () => {
     const before = definition()
     expect(setProcessInput(before, 0, { label: 'Versions' }).steps[0]).toBe(before.steps[0])
@@ -131,5 +141,18 @@ describe('processStartsFromForm', () => {
   it('is false for one that works a story’s features, or asks for nothing', () => {
     expect(processStartsFromForm(definition())).toBe(false)
     expect(processStartsFromForm(definition({ steps: [], inputs: [] }))).toBe(false)
+  })
+})
+
+describe('processRunsWithoutStory', () => {
+  it('is true for a process that works no story’s features, whether it asks for anything or not', () => {
+    expect(processRunsWithoutStory(definition({ steps: [] }))).toBe(true)
+    expect(processRunsWithoutStory(definition({ steps: [], inputs: [] }))).toBe(true)
+    expect(processRunsWithoutStory(definition({ steps: [], inputs: undefined }))).toBe(true)
+  })
+
+  it('is false for one that works a story’s features', () => {
+    expect(processRunsWithoutStory(definition())).toBe(false)
+    expect(processRunsWithoutStory(definition({ inputs: [] }))).toBe(false)
   })
 })

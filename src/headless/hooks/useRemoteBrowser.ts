@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import { useOptionalApi } from '../api/ApiContext'
-import type { ChatAppNote, ChatContext } from '../api/generated'
+import type { ChatContext } from '../api/generated'
+import type { AppNote } from '../utils/appNotesTypes'
 import { REMOTE_BROWSER_ROUTES } from '../api/remoteBrowserApi'
 import { getChatContextKey } from 'thefactory-tools/utils'
 import { RemoteBrowserStore } from '../utils/remoteBrowserStore'
@@ -11,12 +12,20 @@ import type {
 } from '../utils/remoteBrowserTypes'
 
 export type UseRemoteBrowserOptions = {
+  /**
+   * The project the person's own page opens in. A project's chat passes its own. A group or
+   * Overseer chat has none of its own, so the host passes the project the person chose for the
+   * page beside the chat; the host decides it, never a silent first project. Pages the chat's
+   * agent opens under the chat's other projects are followed too, each through its own project;
+   * `store.showPage` shows one a note is on.
+   */
   projectId: string
+  /** The chat the browsers are beside: a project, group or Overseer chat. */
   context: ChatContext
   /** False while the view is closed or hidden: frames stop until it shows again. */
   visible: boolean
   /** Takes each note as it is added, for the chat's composer; without it notes stay staged. */
-  onAddNotes?: (notes: ChatAppNote[]) => void
+  onAddNotes?: (notes: AppNote[]) => void
   /** Defaults to the backend's routes. */
   api?: RemoteBrowserApi
   /** Defaults to the app's socket. */

@@ -296,7 +296,7 @@ describe('ScreenshotAnnotationDraft note ids', () => {
     first.uploads.calls[0]?.done.resolve(KEPT)
     await flush()
     const kept = first.notes[0]
-    expect(kept?.id).toBe('app-note-1')
+    expect(kept?.id).toMatch(/^app-note-/)
 
     const secondDraft = new ScreenshotAnnotationDraft()
     const fake = fakeAdapter()
@@ -317,7 +317,8 @@ describe('ScreenshotAnnotationDraft note ids', () => {
     uploads.calls[0]?.done.resolve('.factory/attachments/chat-a/second.png')
     await flush()
     const second = added[0]
-    expect(second?.id).toBe('app-note-2')
+    expect(second?.id).toMatch(/^app-note-/)
+    expect(second?.id).not.toBe(kept?.id)
     expect(second?.id).not.toBe(kept?.id)
     composer.push(second!)
 
@@ -329,7 +330,7 @@ describe('ScreenshotAnnotationDraft note ids', () => {
 
     const removed = edited.filter((item) => item.id !== kept!.id)
     expect(removed).toEqual([
-      expect.objectContaining({ id: 'app-note-2', comment: 'Only the second' }),
+      expect.objectContaining({ id: second!.id, comment: 'Only the second' }),
     ])
   })
 })

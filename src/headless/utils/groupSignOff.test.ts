@@ -72,6 +72,9 @@ const state = (over: Partial<GroupSignOffState> = {}): GroupSignOffState => ({
   drafts: {},
   saving: [],
   fetches: {},
+  testDetails: {},
+  rewriting: [],
+  rewriteErrors: {},
   ...over,
 })
 
@@ -977,6 +980,85 @@ describe('signOffOutputChips', () => {
     },
     { label: 'Slack Message', perRepo: false, sections: [{ projectId: 'be', evidenceId: 'c' }] },
   ]
+
+  describe('the Tests switch', () => {
+    const tested = [{ ...outputs[1]!, testDetail: 'detailed' as const }, outputs[0]!]
+    const read = { a: doc('a', 'one'), b: doc('b', 'two', 'web'), c: doc('c', 'post') }
+    const key = signOffSectionKey('Slack Message', 'be')
+
+    it('sits on each written section at its output’s detail, plain when it names none', () => {
+      const chips = signOffOutputChips(
+        data({ outputs: tested }),
+        state({ documents: read }),
+        nameOf,
+      )
+      expect(chips[0]!.panel.sections[0]!.tests).toEqual({
+        label: SIGN_OFF_OUTPUT_TEXT.tests,
+        value: 'detailed',
+        options: [
+          { value: 'plain', label: 'Plain' },
+          { value: 'detailed', label: 'Detailed' },
+        ],
+        rewriting: false,
+      })
+      expect(chips[1]!.panel.sections.map((s) => s.tests?.value)).toEqual(['plain', 'plain'])
+    })
+
+    it('shows the detail a section’s version was rewritten at over its output’s', () => {
+      const rewritten = [
+        {
+          ...tested[0]!,
+          sections: [{ ...tested[0]!.sections[0]!, testDetail: 'plain' as const }],
+        },
+        tested[1]!,
+      ]
+      const chips = signOffOutputChips(
+        data({ outputs: rewritten }),
+        state({ documents: read }),
+        nameOf,
+      )
+      expect(chips[0]!.panel.sections[0]!.tests?.value).toBe('plain')
+    })
+
+    it('shows the detail picked at once, while it is rewritten', () => {
+      const chips = signOffOutputChips(
+        data({ outputs: tested }),
+        state({ documents: read, testDetails: { [key]: 'plain' }, rewriting: [key] }),
+        nameOf,
+      )
+      expect(chips[0]!.panel.sections[0]!.tests).toMatchObject({
+        value: 'plain',
+        rewriting: true,
+        note: SIGN_OFF_OUTPUT_TEXT.rewriting('Plain'),
+      })
+    })
+
+    it('says why a rewrite failed', () => {
+      const chips = signOffOutputChips(
+        data({ outputs: tested }),
+        state({ documents: read, rewriteErrors: { [key]: 'No model.' } }),
+        nameOf,
+      )
+      expect(chips[0]!.panel.sections[0]!.tests).toMatchObject({
+        value: 'detailed',
+        rewriting: false,
+        error: 'No model.',
+      })
+    })
+
+    it.each<[string, Partial<GroupSignOffData>, Partial<GroupSignOffState>]>([
+      ['a section not read yet', {}, { documents: {} }],
+      ['a decided sign-off', { canEditOutputs: false }, { documents: read }],
+      [
+        'a section being edited',
+        {},
+        { documents: read, drafts: { [key]: { text: 'x', baseEvidenceId: 'c' } } },
+      ],
+    ])('is not on %s', (_name, over, held) => {
+      const chips = signOffOutputChips(data({ outputs: tested, ...over }), state(held), nameOf)
+      expect(chips[0]!.panel.sections[0]!.tests).toBeUndefined()
+    })
+  })
 
   it('is one chip per output, passed once written and filled', () => {
     const chips = signOffOutputChips(

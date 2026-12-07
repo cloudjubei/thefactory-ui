@@ -4,6 +4,7 @@ import { FilesProvider, useProjects } from 'thefactory-ui/headless'
 import ApprovalPanel from '../../src/native/compound/chat/ApprovalPanel'
 import GroupStoryRunDialog from '../../src/native/compound/groupStories/GroupStoryRunDialog'
 import StoryReadinessBadge from '../../src/native/compound/stories/StoryReadinessBadge'
+import { ModelChip } from '../../src/native/compound/ModelChip'
 import QueuePanel from '../../src/native/compound/supervisor/QueuePanel'
 import SupervisorPanel from '../../src/native/compound/supervisor/SupervisorPanel'
 import { useNativeTheme } from '../../src/native/hooks/useNativeTheme'
@@ -11,7 +12,7 @@ import { FAKE_PROJECT_ID } from '../../src/fakeBackend/fixtures/projects'
 import { fakeDataGroupPreview } from '../scenes/fakeDataInProductFixtures'
 import { OnFixtures } from '../scenes/onFixtures'
 import {
-  QUEUE_CANDIDATES,
+  boardLaunchChipProps,
   planFirstCase,
   planFirstGrant,
   planFirstLaunchRoutes,
@@ -43,7 +44,7 @@ function Queue({ which }: { which: QueueCase }) {
   const queue = useBoardWorkQueue(which)
   return (
     <Phone>
-      <QueuePanel queue={queue} candidates={QUEUE_CANDIDATES} onOpen={noop} />
+      <QueuePanel queue={queue} onOpen={noop} />
     </Phone>
   )
 }
@@ -52,7 +53,13 @@ function Supervisor({ which }: { which: SupervisorCase }) {
   const supervisor = useBoardSupervisor(which)
   return (
     <Phone>
-      <SupervisorPanel supervisor={supervisor} onOpenRun={noop} onOpenChat={noop} onAnswer={noop} />
+      <SupervisorPanel
+        supervisor={supervisor}
+        onOpenRun={noop}
+        onOpenChat={noop}
+        onAnswer={noop}
+        renderFallbackChip={(slot) => <ModelChip {...boardLaunchChipProps(slot)} />}
+      />
     </Phone>
   )
 }

@@ -225,5 +225,13 @@
     },
     "designPlayground": "/",
     "designPlaygroundDir": "playground"
+  },
+  "factoryConstellation": {
+    "roles": {
+      "thefactory-ui": "ui",
+      "thefactory-overseer-web": "app",
+      "overseer-local": "app",
+      "thefactory-overseer-mobile": "app"
+    }
   }
 }

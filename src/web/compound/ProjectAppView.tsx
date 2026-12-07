@@ -2,10 +2,13 @@ import {
   useEffect,
   useImperativeHandle,
   useRef,
+  useState,
   type CSSProperties,
+  type PointerEvent,
   type ReactNode,
   type Ref,
 } from 'react'
+import { appNoteTargetLabel } from 'thefactory-tools/utils'
 import { AppCaptureRequests, type ProjectAppViewHandle } from '../../headless/utils/appCapture'
 import { useLiveAppCapture } from '../../headless/hooks/useLiveAppCapture'
 export type { ProjectAppViewHandle } from '../../headless/utils/appCapture'
@@ -17,7 +20,16 @@ import {
   type BridgeRequest,
 } from '../../headless/utils/appBridge'
 import { useAppElementPicker } from '../../headless/hooks/useAppElementPicker'
-import type { AppElementPick } from '../../headless/utils/appNotesTypes'
+import { useAppPagePlaces } from '../../headless/hooks/useAppPagePlaces'
+import { appNoteTargetOfArea, appNoteTargetOfPick } from '../../headless/utils/appNotes'
+import {
+  APP_NOTE_MIN_MARK_PX,
+  APP_POINTING_TEXT,
+  NO_APP_NOTES as NO_NOTES,
+} from '../../headless/utils/appNotesConstants'
+import type { AppNote, AppNoteDraft, AppPagePointing } from '../../headless/utils/appNotesTypes'
+import AppPageNotes from './chat/AppPageNotes'
+import NoteForAgentPopover from './chat/NoteForAgentPopover'
 import { NAV_CHANGED_MESSAGE } from '../../headless/utils/appBridgeConstants'
 import type { AppPushChannel } from '../../headless/utils/appPushChannel'
 import {
@@ -29,10 +41,11 @@ import {
 
 export type ProjectAppViewProps = {
   ref?: Ref<ProjectAppViewHandle>
-  /** Controlled by the launching chat. Picks are structured context, never rendered HTML. */
-  pickMode?: boolean
-  onElementPick?: (pick: AppElementPick) => void
-  onExitPickMode?: () => void
+  /**
+   * While a chat points at the app: the mode and options from the pointing bar, the notes to number
+   * on the page, and where a pick or mark goes once its note is written. The view has no tools.
+   */
+  pointing?: AppPagePointing
   /** Enable WS live capture for this mounted project's App. */
   projectId?: string
   /** Absolute URL to the project's App view (with the signed `viewToken`). `undefined` while loading. */
@@ -77,9 +90,7 @@ export type ProjectAppViewProps = {
 /** Web peer for the App-view surface: the project's files in a sandboxed iframe + the App↔Overseer bridge. */
 export default function ProjectAppView({
   ref,
-  pickMode = false,
-  onElementPick,
-  onExitPickMode,
+  pointing,
   projectId,
   url,
   remountKey = 0,
@@ -99,11 +110,22 @@ export default function ProjectAppView({
   const navChangedRef = useRef(onNavChanged)
   navChangedRef.current = onNavChanged
 
+  const mode = pointing?.mode ?? 'browse'
+  const [draft, setDraft] = useState<AppNoteDraft | null>(null)
+  const [drag, setDrag] = useState<{ from: Point; to: Point } | null>(null)
+  const anchorRef = useRef<HTMLDivElement | null>(null)
+  const markRef = useRef<HTMLDivElement | null>(null)
+  useEffect(() => {
+    setDraft(null)
+    setDrag(null)
+  }, [mode])
+
   const expectedOrigin = url ? safeOrigin(url) : null
+  const mountKey = `${url}:${remountKey}`
   const picker = useAppElementPicker({
-    active: !!url && pickMode,
-    mountKey: `${url}:${remountKey}`,
-    onPick: onElementPick,
+    active: !!url && mode === 'pick',
+    mountKey,
+    onPick: (pick) => startDraft({ target: appNoteTargetOfPick(pick) }),
     send: (message) => {
       if (expectedOrigin) iframeRef.current?.contentWindow?.postMessage(message, expectedOrigin)
     },
@@ -121,6 +143,34 @@ export default function ProjectAppView({
   useImperativeHandle(ref, () => captureRef.current!, [])
   useLiveAppCapture(url ? projectId : undefined, captureRef)
   useEffect(() => () => captureRef.current?.cancel(), [url, remountKey])
+
+  const places = useAppPagePlaces({
+    requests: url && pointing ? captureRef.current : null,
+    notes: pointing?.notes ?? NO_NOTES,
+    onPage: onApp,
+    url,
+    mountKey,
+  })
+  const placesRef = useRef(places)
+  placesRef.current = places
+  const surfaceRef = useRef<HTMLDivElement | null>(null)
+  useEffect(() => {
+    const surface = surfaceRef.current
+    if (!surface) return
+    const observer = new ResizeObserver(() => placesRef.current.relocate())
+    observer.observe(surface)
+    return () => observer.disconnect()
+  }, [url])
+
+  function startDraft(next: AppNoteDraft) {
+    setDraft(next)
+    placesRef.current.readPage()
+  }
+
+  function closeDraft(added: boolean) {
+    setDraft(null)
+    if (!added || pointing?.options.keepPicking) picker.sync()
+  }
 
   // Host→app deep-link PUSH: when the route's deep-link changes while the iframe stays mounted, notify the
   // running app via `nav.open`. A (re)mount resets the baseline and does NOT push (the app pulls nav.current
@@ -193,6 +243,10 @@ export default function ProjectAppView({
     return () => window.removeEventListener('message', onMessage)
   }, [expectedOrigin])
 
+  const draftRect = draft?.target.rect ?? null
+  const dragBox = drag ? boxBetween(drag.from, drag.to) : null
+  const nextNumber = (pointing?.notes.filter((note) => note.author !== 'agent').length ?? 0) + 1
+
   const overlay = topRightOverlay ? (
     <div className="pointer-events-none absolute right-3 top-2 z-10 *:pointer-events-auto">
       {topRightOverlay}
@@ -208,7 +262,7 @@ export default function ProjectAppView({
     )
   }
   return (
-    <div className={className} style={{ position: 'relative', ...style }}>
+    <div ref={surfaceRef} className={className} style={{ position: 'relative', ...style }}>
       <iframe
         ref={iframeRef}
         key={remountKey}
@@ -216,28 +270,124 @@ export default function ProjectAppView({
         onLoad={() => {
           captureRef.current?.cancel()
           picker.sync()
+          places.readPage()
         }}
         sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads"
         style={{ border: 0, width: '100%', height: '100%' }}
         title={title}
       />
       {overlay}
-      {pickMode ? (
+      {pointing && mode !== 'capture' ? (
+        <AppPageNotes
+          marks={places.marks}
+          numbers={pointing.options.numbers}
+          {...(pointing.linkedNoteId !== undefined ? { linkedNoteId: pointing.linkedNoteId } : {})}
+          {...(pointing.flashNoteId !== undefined ? { flashNoteId: pointing.flashNoteId } : {})}
+          {...(pointing.onLinkNote ? { onLinkNote: pointing.onLinkNote } : {})}
+        />
+      ) : null}
+      {mode === 'mark' ? (
         <div
-          className="absolute left-3 top-2 z-20 flex max-w-[90%] items-center gap-3 rounded-md border border-(--accent-primary) bg-(--surface-raised) p-2 text-sm text-(--text-primary)"
-          role="status"
+          ref={markRef}
+          aria-label={APP_POINTING_TEXT.markSurface}
+          className="absolute inset-0 z-20 cursor-crosshair"
+          onPointerDown={onMarkStart}
+          onPointerMove={(event) => {
+            const at = pointOf(event)
+            if (drag && at) setDrag({ ...drag, to: at })
+          }}
+          onPointerUp={onMarkEnd}
+          onPointerCancel={() => setDrag(null)}
         >
-          <span>Pick elements to comment in your chat</span>
-          {onExitPickMode ? (
-            <button type="button" onClick={onExitPickMode} className="text-(--accent-primary)">
-              Done picking
-            </button>
+          {dragBox ? (
+            <div
+              className="absolute rounded-sm border-2 border-dashed border-(--accent-primary) bg-(--accent-soft-bg)"
+              style={{
+                left: dragBox.x,
+                top: dragBox.y,
+                width: dragBox.width,
+                height: dragBox.height,
+              }}
+            />
           ) : null}
         </div>
       ) : null}
+      {draft ? (
+        <>
+          {draftRect ? (
+            <div
+              className="pointer-events-none absolute z-20 rounded-md border-[3px] border-(--accent-primary) bg-(--accent-soft-bg)"
+              style={{
+                left: draftRect.x - 2,
+                top: draftRect.y - 2,
+                width: draftRect.width + 4,
+                height: draftRect.height + 4,
+              }}
+            />
+          ) : null}
+          <div
+            ref={anchorRef}
+            className="pointer-events-none absolute h-0 w-0"
+            style={{
+              left: draftRect?.x ?? 12,
+              top: draftRect ? draftRect.y + draftRect.height : 12,
+            }}
+          />
+          <NoteForAgentPopover
+            anchorRef={anchorRef}
+            align="start"
+            title={
+              draft.target.kind === 'area'
+                ? APP_POINTING_TEXT.markTitle(nextNumber)
+                : APP_POINTING_TEXT.pickTitle(nextNumber)
+            }
+            where={appNoteTargetLabel(draft.target)}
+            onCancel={() => closeDraft(false)}
+            onAdd={(comment) => {
+              pointing?.onAddNote?.(draft.target, comment, places.pageName())
+              closeDraft(true)
+            }}
+          />
+        </>
+      ) : null}
     </div>
   )
+
+  function pointOf(event: { clientX: number; clientY: number }): Point | null {
+    const rect = markRef.current?.getBoundingClientRect()
+    return rect ? { x: event.clientX - rect.left, y: event.clientY - rect.top } : null
+  }
+
+  function onMarkStart(event: PointerEvent<HTMLDivElement>) {
+    if (event.button !== 0) return
+    const at = pointOf(event)
+    if (!at) return
+    event.currentTarget.setPointerCapture(event.pointerId)
+    setDrag({ from: at, to: at })
+  }
+
+  function onMarkEnd(event: PointerEvent<HTMLDivElement>) {
+    if (!drag) return
+    const at = pointOf(event) ?? drag.to
+    setDrag(null)
+    const box = boxBetween(drag.from, at)
+    if (box.width >= APP_NOTE_MIN_MARK_PX && box.height >= APP_NOTE_MIN_MARK_PX)
+      startDraft({ target: appNoteTargetOfArea(box) })
+  }
 }
+
+type Point = { x: number; y: number }
+
+function boxBetween(a: Point, b: Point) {
+  return {
+    x: Math.min(a.x, b.x),
+    y: Math.min(a.y, b.y),
+    width: Math.abs(a.x - b.x),
+    height: Math.abs(a.y - b.y),
+  }
+}
+
+const onApp = (note: AppNote) => note.source?.kind !== 'website'
 
 function safeOrigin(u: string): string | null {
   try {

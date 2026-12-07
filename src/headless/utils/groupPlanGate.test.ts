@@ -109,6 +109,25 @@ describe('groupPlanLegRows', () => {
     expect(rows[0]?.view?.summary).toBe('1 new')
     expect(groupPlanLegRows(view([leg('c', 'cli', 'running')]), {})[0]?.projectName).toBe('cli')
   })
+
+  it('reads each feature the plan drafts, field by field, only when the route sent them', () => {
+    const drafted = {
+      ...leg('a', 'web', 'parked', AT_GATE),
+      featureChanges: [
+        {
+          featureId: 'f1',
+          title: 'F',
+          mark: 'new',
+          fields: [{ field: 'context', after: ['a.ts'] }],
+        },
+      ],
+    }
+    const [row, plain] = groupPlanLegRows(view([drafted, leg('b', 'api', 'parked', AT_GATE)]), {})
+    expect(row?.changes?.[0]?.fields[0]).toMatchObject({ kind: 'list', label: 'Context files' })
+    expect(plain).not.toHaveProperty('changes')
+    const { plan: _plan, ...released } = drafted
+    expect(groupPlanLegRows(view([released]), {})[0]).not.toHaveProperty('changes')
+  })
 })
 
 describe('withGroupPlanAnswer', () => {

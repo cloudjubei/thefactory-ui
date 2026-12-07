@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Text, View } from 'react-native'
 import type { ProjectGeneratorInput, ProjectGeneratorSetting } from 'thefactory-tools/types'
 
@@ -28,6 +28,11 @@ import {
   PROJECT_GENERATORS_EMPTY,
   PROJECT_GENERATORS_HINT,
   PROJECT_GENERATORS_LABEL,
+  PROJECT_GENERATORS_USE_ENV_FILES_CONFIRM,
+  PROJECT_GENERATORS_USE_ENV_FILES_CONFIRM_TEXT,
+  PROJECT_GENERATORS_USE_ENV_FILES_CONFIRM_TITLE,
+  PROJECT_GENERATORS_USE_ENV_FILES_HINT,
+  PROJECT_GENERATORS_USE_ENV_FILES_LABEL,
 } from '../../../headless/utils/projectGeneratorsConstants'
 import {
   projectGeneratorSourceProjects,
@@ -41,6 +46,7 @@ import { useNativeTheme } from '../../hooks/useNativeTheme'
 import { Button } from '../../primitives/Button'
 import Field from '../../primitives/Field'
 import { Input } from '../../primitives/Input'
+import { ConfirmDialog } from '../../primitives/Modal'
 import {
   Select,
   SelectContent,
@@ -59,6 +65,10 @@ export type ProjectGeneratorsFieldProps = {
   onChange: (next: ProjectGeneratorSetting[] | undefined) => void
   /** Told why the generators cannot be saved as they are, and `undefined` once they can. */
   onErrorChange?: (error: string | undefined) => void
+  /** Whether the generators run with the project's own env files. */
+  useEnvFiles: boolean
+  /** Told the switch moved; turning it on is asked first. */
+  onUseEnvFilesChange: (on: boolean) => void
 }
 
 function GeneratorInput({
@@ -264,12 +274,40 @@ function GeneratorCard({
   )
 }
 
+/** Native peer of web's `UseEnvFilesSwitch`: off at once, on only once confirmed. */
+function UseEnvFilesSwitch({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
+  const { theme } = useNativeTheme()
+  const [asking, setAsking] = useState(false)
+  return (
+    <View style={{ gap: 2 }}>
+      <Switch
+        checked={on}
+        onCheckedChange={(next) => (next ? setAsking(true) : onChange(false))}
+        label={PROJECT_GENERATORS_USE_ENV_FILES_LABEL}
+      />
+      <Text style={{ fontSize: 12, color: theme.text.secondary }}>
+        {PROJECT_GENERATORS_USE_ENV_FILES_HINT}
+      </Text>
+      <ConfirmDialog
+        isOpen={asking}
+        onClose={() => setAsking(false)}
+        onConfirm={() => onChange(true)}
+        title={PROJECT_GENERATORS_USE_ENV_FILES_CONFIRM_TITLE}
+        description={PROJECT_GENERATORS_USE_ENV_FILES_CONFIRM_TEXT}
+        confirmLabel={PROJECT_GENERATORS_USE_ENV_FILES_CONFIRM}
+      />
+    </View>
+  )
+}
+
 /** Native peer of web's `ProjectGeneratorsField`. */
 export default function ProjectGeneratorsField({
   projectId,
   value,
   onChange,
   onErrorChange,
+  useEnvFiles,
+  onUseEnvFilesChange,
 }: ProjectGeneratorsFieldProps) {
   const { theme } = useNativeTheme()
   const projects = useProjectsOptional()?.projects ?? []
@@ -312,6 +350,9 @@ export default function ProjectGeneratorsField({
           {PROJECT_GENERATOR_ADD}
         </Button>
       </View>
+      {generators.length > 0 || useEnvFiles ? (
+        <UseEnvFilesSwitch on={useEnvFiles} onChange={onUseEnvFilesChange} />
+      ) : null}
       {generators.length === 0 ? (
         <Text style={{ fontSize: 12, color: theme.text.muted }}>{PROJECT_GENERATORS_EMPTY}</Text>
       ) : (

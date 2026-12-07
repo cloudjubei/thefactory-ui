@@ -8,6 +8,7 @@ import {
   signOffOutputOfDraft,
   signOffOutputsIntro,
   signOffOutputSettingViews,
+  signOffOutputTestDetailOf,
   signOffTemplateChoices,
   withoutSignOffOutput,
   withSavedSignOffOutput,
@@ -17,6 +18,7 @@ import {
   SIGN_OFF_OUTPUT_COPY,
   SIGN_OFF_OUTPUT_EMPTY_DRAFT,
   SIGN_OFF_OUTPUT_PROBLEMS,
+  SIGN_OFF_OUTPUT_TEST_DETAIL_SUMMARY,
 } from './signOffOutputSettingsConstants'
 
 const note = (id: string, label: string, kind: 'note' | 'secret' = 'note') => ({ id, label, kind })
@@ -161,11 +163,31 @@ describe('signOffOutputOfDraft', () => {
       signOffOutputOfDraft({ label: ' PR Text ', templateNoteId: ' n1 ', perRepo: true }),
     ).toEqual(PR)
   })
+
+  it('keeps detailed tests, and leaves plain tests as the default it is', () => {
+    expect(signOffOutputOfDraft({ ...SLACK, testDetail: 'detailed' })).toEqual({
+      ...SLACK,
+      testDetail: 'detailed',
+    })
+    expect(signOffOutputOfDraft({ ...SLACK, testDetail: 'plain' })).toEqual(SLACK)
+  })
+
+  it('keeps the test detail through an edit of the other fields', () => {
+    const edited = { ...signOffOutputDraftOf({ ...PR, testDetail: 'detailed' }), label: 'PR' }
+    expect(signOffOutputOfDraft(edited)).toEqual({ ...PR, label: 'PR', testDetail: 'detailed' })
+  })
 })
 
 describe('signOffOutputDraftOf', () => {
   it('opens an output for editing', () => {
     expect(signOffOutputDraftOf(SLACK)).toEqual(SLACK)
+  })
+})
+
+describe('signOffOutputTestDetailOf', () => {
+  it('reads the detail an output is written at, plain when it names none', () => {
+    expect(signOffOutputTestDetailOf(SLACK)).toBe('plain')
+    expect(signOffOutputTestDetailOf({ ...SLACK, testDetail: 'detailed' })).toBe('detailed')
   })
 })
 
@@ -188,6 +210,21 @@ describe('signOffOutputSettingViews', () => {
       shapeLabel: SIGN_OFF_OUTPUT_COPY.perRepo,
     })
     expect(views[1]).toMatchObject({ shapeLabel: SIGN_OFF_OUTPUT_COPY.oneForAll })
+  })
+
+  it('says how much each output tells of the tests', () => {
+    const views = signOffOutputSettingViews({
+      own: [PR, { ...SLACK, testDetail: 'detailed' }],
+      ownNotes: NOTES,
+      mainGroup: { ...OSC, signOffOutputs: [{ ...PR, label: 'Note', testDetail: 'detailed' }] },
+      groupNotes: NOTES,
+      notesRead: true,
+    })
+    expect(views.map((view) => view.testDetailLabel)).toEqual([
+      SIGN_OFF_OUTPUT_TEST_DETAIL_SUMMARY.plain,
+      SIGN_OFF_OUTPUT_TEST_DETAIL_SUMMARY.detailed,
+      SIGN_OFF_OUTPUT_TEST_DETAIL_SUMMARY.detailed,
+    ])
   })
 
   it('shows a project what it gets from its main group, read-only and after its own', () => {

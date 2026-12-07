@@ -58,6 +58,7 @@ export const NOTE_PURPOSE_OPTIONS: readonly { value: NotePurposeChoice; label: s
   { value: 'none', label: 'None' },
   { value: 'test-accounts', label: 'Test accounts' },
   { value: 'test-device', label: 'Testing device' },
+  { value: 'decision', label: 'Decision' },
 ]
 
 /** What each "Used for" choice does, in one line. */
@@ -65,6 +66,7 @@ export const NOTE_PURPOSE_HELP: Record<NotePurposeChoice, string> = {
   none: 'Agents read it when they need it.',
   'test-accounts': 'Logins a live check signs in with. Agents name them by label only.',
   'test-device': 'The emulator a live check runs on.',
+  decision: 'Something agreed for the project. Planners follow it word for word.',
 }
 
 /** The picker's label. */

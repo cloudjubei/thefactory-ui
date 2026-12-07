@@ -1,5 +1,5 @@
 import { groupSignOffWaitLine } from './processRunWait'
-import type { ProcessParkChoice } from 'thefactory-tools/types'
+import type { ProcessParkChoice, SignOffOutputTestDetail } from 'thefactory-tools/types'
 
 import {
   GROUP_SIGN_OFF_ATTACHMENT_KINDS,
@@ -12,6 +12,10 @@ import {
   SIGN_OFF_OUTPUT_TEXT,
 } from './groupSignOffConstants'
 import { ticketPostView } from './ticketPost'
+import {
+  SIGN_OFF_OUTPUT_TEST_DETAIL_LABELS,
+  SIGN_OFF_OUTPUT_TEST_DETAILS,
+} from './signOffOutputSettingsConstants'
 import type {
   GroupReviewHandoffView,
   GroupSignOffAttachment,
@@ -29,6 +33,9 @@ import type {
   SignOffOutputDraft,
   SignOffOutputDraftView,
   SignOffOutputSectionView,
+  SignOffOutputsData,
+  SignOffOutputsHeld,
+  SignOffOutputTestsView,
   SignOffTextSegment,
 } from './groupSignOffTypes'
 import { ticketChipView, ticketLink } from './groupTickets'
@@ -243,7 +250,7 @@ function headOf(
   }
 }
 
-const outputSections = (data: GroupSignOffData) =>
+const outputSections = (data: SignOffOutputsData) =>
   data.outputs.flatMap((output) =>
     output.sections.map((section) => ({
       output,
@@ -432,12 +439,11 @@ function draftView(draft: SignOffOutputDraft, saving: boolean): SignOffOutputDra
 }
 
 function sectionView(
-  data: GroupSignOffData,
-  state: GroupSignOffState,
+  data: SignOffOutputsData,
+  state: SignOffOutputsHeld,
   nameOf: NameOf,
-  label: string,
-  perRepo: boolean,
-  section: GroupSignOffData['outputs'][number]['sections'][number],
+  { label, perRepo, testDetail }: SignOffOutputsData['outputs'][number],
+  section: SignOffOutputsData['outputs'][number]['sections'][number],
 ): SignOffOutputSectionView {
   const key = signOffSectionKey(label, section.projectId)
   const { evidenceId, projectId } = section
@@ -457,18 +463,48 @@ function sectionView(
     editable: data.canEditOutputs && filed?.editable === true,
     ...(draft ? { draft: draftView(draft, state.saving.includes(key)) } : {}),
     ...(error ? { error } : {}),
+    ...(filed && !draft && data.canEditOutputs && filed.editable
+      ? { tests: testsView(state, key, section.testDetail ?? testDetail) }
+      : {}),
+  }
+}
+
+/**
+ * The Tests switch on a section: the detail it is being rewritten at, else the
+ * one its version was last rewritten at, else its output's. Pure.
+ */
+function testsView(
+  state: SignOffOutputsHeld,
+  key: string,
+  testDetail: SignOffOutputTestDetail | undefined,
+): SignOffOutputTestsView {
+  const value = state.testDetails[key] ?? testDetail ?? 'plain'
+  const rewriting = state.rewriting.includes(key)
+  const error = state.rewriteErrors[key]
+  return {
+    label: SIGN_OFF_OUTPUT_TEXT.tests,
+    value,
+    options: SIGN_OFF_OUTPUT_TEST_DETAILS.map((detail) => ({
+      value: detail,
+      label: SIGN_OFF_OUTPUT_TEST_DETAIL_LABELS[detail],
+    })),
+    rewriting,
+    ...(rewriting
+      ? { note: SIGN_OFF_OUTPUT_TEXT.rewriting(SIGN_OFF_OUTPUT_TEST_DETAIL_LABELS[value]) }
+      : {}),
+    ...(error ? { error } : {}),
   }
 }
 
 /** Each output as its chip and what opens behind it. Pure. */
 export function signOffOutputChips(
-  data: GroupSignOffData,
-  state: GroupSignOffState,
+  data: SignOffOutputsData,
+  state: SignOffOutputsHeld,
   nameOf: NameOf,
 ): SignOffOutputChipView[] {
   return data.outputs.map((output) => {
     const { label, perRepo } = output
-    const sections = output.sections.map((s) => sectionView(data, state, nameOf, label, perRepo, s))
+    const sections = output.sections.map((s) => sectionView(data, state, nameOf, output, s))
     const toWrite = sections.filter((s) => !s.written).length
     const toFill = sections.reduce((sum, s) => sum + s.unfilled.length, 0)
     const missingPullRequests = (output.missingPullRequests ?? []).map(nameOf)
@@ -500,7 +536,7 @@ export function signOffOutputChips(
  */
 export function settleSignOffDrafts(
   drafts: Readonly<Record<string, SignOffOutputDraft>>,
-  data: GroupSignOffData,
+  data: SignOffOutputsData,
   documents: Readonly<Record<string, SignOffOutputDocument>>,
 ): Record<string, SignOffOutputDraft> {
   const current = new Map(outputSections(data).map(({ key, section }) => [key, section.evidenceId]))

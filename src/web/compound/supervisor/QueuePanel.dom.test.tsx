@@ -1,9 +1,9 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  FAKE_QUEUE_A,
   FAKE_QUEUE_B,
   FAKE_QUEUE_C,
+  FAKE_QUEUE_D,
   fakeWorkQueue,
 } from '../../../headless/utils/testUtils/supervisorQueueFakes'
 import QueuePanel from './QueuePanel'
@@ -25,6 +25,7 @@ describe('QueuePanel', () => {
     expect(within(row('Beta')).getByText('Next')).toBeTruthy()
     expect(within(row('Gamma')).getByText('Waiting on blockers')).toBeTruthy()
     expect(within(row('Gamma')).getByText('Waits on Login API')).toBeTruthy()
+    expect(within(row('Alpha')).getByText('Tools')).toBeTruthy()
   })
 
   it('opens an entry when its row is clicked', () => {
@@ -54,22 +55,20 @@ describe('QueuePanel', () => {
     ).toBe(true)
   })
 
-  it('adds a story not queued yet from the list Add opens', () => {
+  it('adds a story from the list Add opens, each named with its project', () => {
     const queue = fakeWorkQueue(() => vi.fn())
-    const D = { kind: 'story' as const, projectId: 'tools', storyId: 'd' }
-    render(
-      <QueuePanel
-        queue={queue}
-        candidates={[
-          { entry: FAKE_QUEUE_A, title: 'Alpha' },
-          { entry: D, title: 'Delta' },
-        ]}
-      />,
-    )
+    render(<QueuePanel queue={queue} />)
+    expect(screen.queryByText('Delta')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Add' }))
-    expect(screen.queryByRole('button', { name: 'Alpha' })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Delta' }))
-    expect(queue.add).toHaveBeenCalledWith(D)
+    expect(screen.getAllByText('Tools').length).toBeGreaterThan(0)
+    fireEvent.click(screen.getByRole('button', { name: /Delta/ }))
+    expect(queue.add).toHaveBeenCalledWith(FAKE_QUEUE_D)
+    expect(screen.queryByText('Delta')).toBeNull()
+  })
+
+  it('offers no Add when there is nothing to add', () => {
+    render(<QueuePanel queue={{ ...fakeWorkQueue(() => vi.fn()), candidates: [] }} />)
+    expect(screen.queryByRole('button', { name: 'Add' })).toBeNull()
   })
 
   it('says when the cap is reached', () => {

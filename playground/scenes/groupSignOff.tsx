@@ -44,6 +44,11 @@ import {
 import type { StorySignoffExtraChip } from '../../src/web/compound/process/StorySignoffReview'
 import type { Scene, SceneState } from '../showcase/types'
 import { REVIEW_HANDOFF_CASES, reviewHandoffFixture } from './groupReviewHandoffFixtures'
+import {
+  RUN_SIGN_OFF_OUTPUT_ACTIONS,
+  runSignOffOutputPanel,
+  type RunSignOffOutputState,
+} from './runSignOffOutputsFixtures'
 import { TicketFeedbackDemo } from './ticketFeedback'
 import { TicketUpdateDemo } from './ticketUpdate'
 
@@ -264,6 +269,9 @@ const state = (over: Partial<GroupSignOffState> = {}): GroupSignOffState => ({
   drafts: {},
   saving: [],
   fetches: {},
+  testDetails: {},
+  rewriting: [],
+  rewriteErrors: {},
   ...over,
 })
 
@@ -294,6 +302,7 @@ const actions: SignOffOutputActions = {
   cancelEdit: noop,
   saveDraft: refused,
   keepEdit: refused,
+  rewrite: refused,
 }
 
 const chipsOf = (view: GroupSignOffData, held: GroupSignOffState): SignOffOutputChipView[] =>
@@ -462,6 +471,13 @@ function Panel({
   )
 }
 
+/** A single run's Slack Message at its own sign-off. */
+function RunPanel({ state }: { state: RunSignOffOutputState }) {
+  return (
+    <SignOffOutputPanel view={runSignOffOutputPanel(state)} actions={RUN_SIGN_OFF_OUTPUT_ACTIONS} />
+  )
+}
+
 function Choose<T extends string>({
   options,
   labels,
@@ -627,7 +643,7 @@ export const GROUP_SIGN_OFF_SCENES: Scene[] = [
     group: 'Process',
     wide: true,
     description:
-      'A group’s outputs as chips beside Report, Tests, Lint and Build: read, edit and copy. PR Text has a section per repo. Unfilled placeholders stand out, and an edit is never lost to a read of the sign-off. Three layouts to pick from; stacked ships.',
+      'A sign-off’s outputs, a group’s or a single run’s own, as chips beside Report, Tests, Lint and Build: read, edit, copy and switch the Tests detail. PR Text has a section per repo. Unfilled placeholders stand out, and an edit is never lost to a read of the sign-off. Three layouts to pick from; stacked ships.',
     states: [
       {
         id: 'choose-layout',
@@ -768,9 +784,65 @@ export const GROUP_SIGN_OFF_SCENES: Scene[] = [
           ),
       },
       {
+        id: 'tests-detailed',
+        title: 'Tests switched to Detailed',
+        description:
+          'Each written section has a Tests switch, at its output’s setting. Picking the other detail moves the switch at once and writes that one document again; the text dims until the new version comes.',
+        render: () =>
+          page(
+            <Panel
+              held={state({ testDetails: { [PR_BE_KEY]: 'detailed' }, rewriting: [PR_BE_KEY] })}
+            />,
+          ),
+      },
+      {
+        id: 'tests-rewrite-failed',
+        title: 'A rewrite that failed',
+        description: 'The switch goes back to the detail its version was written at, and says why.',
+        render: () =>
+          page(
+            <Panel
+              held={state({
+                rewriteErrors: {
+                  [PR_BE_KEY]:
+                    'No agent model is set up, so it cannot be rewritten. Add one in Settings.',
+                },
+              })}
+            />,
+          ),
+      },
+      {
+        id: 'run-tests',
+        title: 'A single run’s sign-off: the Tests switch',
+        description:
+          'A run on its own shows its written outputs beside its proof, each with the same Tests switch as a group’s, at its output’s setting.',
+        render: () => page(<RunPanel state="plain" />),
+      },
+      {
+        id: 'run-tests-rewriting',
+        title: 'A single run’s rewrite under way',
+        description:
+          'The switch moves at once to the detail picked and the text dims until the new version comes.',
+        render: () => page(<RunPanel state="rewriting" />),
+      },
+      {
+        id: 'run-tests-kept',
+        title: 'A single run’s pick after a reload',
+        description:
+          'The switch shows the detail the version was last rewritten at, not its output’s setting.',
+        render: () => page(<RunPanel state="kept" />),
+      },
+      {
+        id: 'run-tests-timed-out',
+        title: 'A single run’s rewrite that took too long',
+        description:
+          'After three minutes the call ends: the switch goes back to the detail before, and says so.',
+        render: () => page(<RunPanel state="timed-out" />),
+      },
+      {
         id: 'read-only',
         title: 'After the decision',
-        description: 'Read and copy; no Edit.',
+        description: 'Read and copy; no Edit and no Tests switch.',
         render: () =>
           page(
             <Panel view={data({ canEditOutputs: false })} held={state()} label="Slack Message" />,

@@ -63,6 +63,18 @@ export const FAKE_BACKEND_HAND_WRITTEN_ROUTES: readonly string[] = [
   'GET /api/v1/groups/{id}/deployments',
   'POST /api/v1/groups/{id}/deployments',
   'GET /api/v1/deployment-group-runs/{id}',
-  'GET /api/v1/process-group-runs/{groupRunId}/ticket-feedback',
-  'POST /api/v1/process-group-runs/{groupRunId}/ticket-feedback/ask-for-changes',
 ]
+
+/** Every step kind, all run by the fake backend, so a showcase editor offers each a process can hold. */
+export const FAKE_PROCESS_STEP_KINDS = [
+  'agent',
+  'check',
+  'capture',
+  'judge',
+  'report',
+  'gate',
+  'process',
+  'cleanup',
+  'script',
+  'action',
+] as const
