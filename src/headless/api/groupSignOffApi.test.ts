@@ -100,6 +100,7 @@ describe('the group sign-off calls', () => {
       status: 'parked',
       canDecide: false,
       canRetry: false,
+      canRevive: false,
       canBringInPushed: false,
       canEditOutputs: true,
       tickets: [],

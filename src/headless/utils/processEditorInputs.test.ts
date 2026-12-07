@@ -35,9 +35,14 @@ const definition = (over: Partial<ProcessDefinition> = {}): ProcessDefinition =>
 })
 
 describe('input kinds', () => {
-  it('offers a nested field everything but variants', () => {
+  it('offers variants only at the top level', () => {
     expect(processInputKindChoices(false)).toContain('variants')
     expect(processInputKindChoices(true)).not.toContain('variants')
+  })
+
+  it('does not offer tools files before the launch form supports picking them', () => {
+    expect(processInputKindChoices(false)).not.toContain('tools-file')
+    expect(processInputKindChoices(true)).not.toContain('tools-file')
   })
 })
 
