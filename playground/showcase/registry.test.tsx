@@ -146,7 +146,13 @@ describe('showcase registry', () => {
     ])
       expect(markup('work-queue-panel', 'mixed')).toContain(label)
     expect(markup('work-queue-panel', 'cap-reached')).toMatch(/10 of 10 running.*Cap reached/)
-    expect(states('supervisor-panel').map((s) => s.id)).toEqual(['on', 'off', 'quiet'])
+    expect(states('supervisor-panel').map((s) => s.id)).toEqual([
+      'on',
+      'off',
+      'quiet',
+      'overseer-none',
+      'overseer-set',
+    ])
     const on = markup('supervisor-panel', 'on')
     for (const part of ['aria-checked="true"', 'Recommended', 'Handled', 'Fix main first'])
       expect(on).toContain(part)
