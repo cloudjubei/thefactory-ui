@@ -16,6 +16,7 @@ import type { GroupSignOffDecisionBody } from '../utils/groupSignOffTypes'
 import type { GetProcessGroupSignOffResponse } from './generated/types.gen'
 import {
   bringInGroupSignOffPushed,
+  completeGroupSignOff,
   decideGroupSignOff,
   deliverGroupReviewHandoff,
   readGroupSignOff,
@@ -31,6 +32,22 @@ beforeEach(() => {
 })
 
 describe('the group sign-off calls', () => {
+  it('completes through the SDK and returns the run, not a sign-off view', async () => {
+    const run = { id: 'g 1', status: 'succeeded' }
+    client.post.mockResolvedValueOnce({ data: run })
+    const body = { decidedVia: 'mobile' } as const
+
+    expect(await completeGroupSignOff(run.id, body)).toBe(run)
+    expect(client.post).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        url: '/api/v1/process-group-runs/{groupRunId}/complete',
+        path: { groupRunId: run.id },
+        body,
+        throwOnError: true,
+      }),
+    )
+  })
+
   it('reads the sign-off through the SDK and keeps the handoff and recording', async () => {
     const reviewHandoff = { offered: true, delivery: 'blocked', problems: ['Fill {{loom}}.'] }
     client.get.mockResolvedValueOnce({

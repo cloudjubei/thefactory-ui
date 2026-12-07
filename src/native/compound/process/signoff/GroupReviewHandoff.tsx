@@ -5,6 +5,7 @@ import {
   type GroupReviewHandoffAction,
   type GroupReviewHandoffView,
 } from '../../../../headless'
+import { useGroupReviewHandoffConfirmation } from '../../../../headless/hooks/useGroupReviewHandoffConfirmation'
 import { useNativeTheme } from '../../../hooks/useNativeTheme'
 import Alert from '../../../primitives/Alert'
 import { Button } from '../../../primitives/Button'
@@ -24,7 +25,7 @@ export default function GroupReviewHandoff({
   onCopy: ((text: string) => unknown) | undefined
 }) {
   const { theme } = useNativeTheme()
-  const [confirmingText, setConfirmingText] = useState<string>()
+  const confirmation = useGroupReviewHandoffConfirmation(view)
   const [feedback, setFeedback] = useState('')
   const manual = view.action === 'confirm-manual'
   const disabled = busy || !onDeliver
@@ -92,7 +93,7 @@ export default function GroupReviewHandoff({
           <Button
             disabled={disabled}
             loading={acting === 'confirm-manual'}
-            onPress={() => setConfirmingText(view.text)}
+            onPress={confirmation.open}
           >
             {copy.confirm}
           </Button>
@@ -112,10 +113,10 @@ export default function GroupReviewHandoff({
         </Text>
       ) : null}
       <ConfirmDialog
-        isOpen={manual && !disabled && confirmingText !== undefined && confirmingText === view.text}
-        onClose={() => setConfirmingText(undefined)}
+        isOpen={confirmation.isCurrent && !disabled}
+        onClose={confirmation.close}
         onConfirm={async () => {
-          await onDeliver?.('confirm-manual')
+          if (confirmation.isCurrent && !disabled) await onDeliver?.('confirm-manual')
         }}
         title={copy.confirmTitle}
         description={copy.confirmDetail}
