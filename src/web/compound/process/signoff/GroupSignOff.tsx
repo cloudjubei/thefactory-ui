@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 
 import {
+  GROUP_REVIEW_HANDOFF_TEXT,
   GROUP_SIGN_OFF_DEFAULT_LAYOUT,
   GROUP_SIGN_OFF_LAYOUT_LABELS,
   GROUP_SIGN_OFF_LAYOUTS,
@@ -265,6 +266,7 @@ function Decision({
     <RunNeedsYouCard
       className=""
       tone="review"
+      {...(screen.reviewHandoff?.tracking ? { label: GROUP_REVIEW_HANDOFF_TEXT.reviewStatus } : {})}
       where={<ToneBadge tone={screen.badge.tone}>{screen.badge.label}</ToneBadge>}
     >
       <Head screen={screen} />

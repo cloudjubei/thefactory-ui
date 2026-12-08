@@ -4,19 +4,38 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   GROUP_REVIEW_HANDOFF_TEXT as copy,
   type GroupReviewHandoffView,
+  type GroupSignOffScreen,
 } from '../../../../headless'
 import NativeHandoff from '../../../../native/compound/process/signoff/GroupReviewHandoff'
+import NativeBoard from '../../../../native/compound/process/signoff/GroupSignOff'
 import WebHandoff from './GroupReviewHandoff'
+import WebBoard, { type GroupSignOffProps } from './GroupSignOff'
 
 vi.mock('react-native', () => ({
-  View: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  View: ({
+    children,
+    accessibilityLabel,
+  }: {
+    children: ReactNode
+    accessibilityLabel?: string
+  }) => <div aria-label={accessibilityLabel}>{children}</div>,
+  useWindowDimensions: () => ({ width: 390 }),
   Text: ({ children }: { children: ReactNode }) => <span>{children}</span>,
   Linking: { openURL: vi.fn() },
 }))
 vi.mock('../../../../native/hooks/useNativeTheme', async () => {
-  const { nativeLightTheme } = await import('../../../../tokens/native')
-  return { useNativeTheme: () => ({ theme: nativeLightTheme }) }
+  const { nativeLightTheme, nativeLightStatus } = await import('../../../../tokens/native')
+  return { useNativeTheme: () => ({ theme: nativeLightTheme, status: nativeLightStatus }) }
 })
+// Keep the real boards and card, but avoid loading unrelated native controls in jsdom.
+vi.mock('../../../../native/icons', () => ({}))
+vi.mock('../../../../native/primitives/SegmentedControl', () => ({ default: () => null }))
+vi.mock('../../../../native/compound/chips/TicketChip', () => ({ default: () => null }))
+vi.mock('../../../../native/compound/process/ParkAnswers', () => ({ default: () => null }))
+vi.mock('../../../../native/compound/process/ParkNoteComposer', () => ({ default: () => null }))
+vi.mock('../../../../native/compound/process/signoff/SignOffOutputPanel', () => ({
+  default: () => null,
+}))
 vi.mock('../../../../native/primitives/Alert', () => ({
   default: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 }))
@@ -63,6 +82,78 @@ const manual: GroupReviewHandoffView = {
   destination: { label: '#engineering', url: 'https://app.slack.com/archives/C1' },
   problems: [],
 }
+
+describe.each([
+  { platform: 'web', Board: WebBoard },
+  { platform: 'native', Board: NativeBoard },
+])('$platform group sign-off board', ({ Board }) => {
+  it('uses Review status once tracking starts and keeps it at verified completion', () => {
+    const noop = () => undefined
+    const props: Omit<GroupSignOffProps, 'screen'> = {
+      outputs: [],
+      outputActions: {
+        startEdit: noop,
+        changeDraft: noop,
+        cancelEdit: noop,
+        saveDraft: async () => false,
+        keepEdit: async () => false,
+        rewrite: async () => false,
+      },
+      onDecide: async () => false,
+      onRetry: async () => false,
+      onDownload: noop,
+      onOpenRun: noop,
+      renderEvidence: () => null,
+      layout: 'decision-first',
+    }
+    const decision: GroupSignOffScreen = {
+      phase: 'deciding',
+      badge: { label: 'Sign off', tone: 'review' },
+      title: 'Group sign-off',
+      line: 'Every repo is finished. One decision covers them all.',
+      tickets: [],
+      repos: [],
+      reviewHandoff: manual,
+      choices: [],
+      sendBack: [],
+      canRetry: false,
+      canBringInPushed: false,
+      attachments: [],
+      loomLeft: 0,
+      unsaved: [],
+      leftForYou: { clean: true, line: 'Nothing is left for you.' },
+    }
+    const awaiting: GroupSignOffScreen = {
+      ...decision,
+      phase: 'review-handoff',
+      badge: { label: 'Awaiting review', tone: 'review' },
+      line: '1 of 2 required pull requests verified merged.',
+      reviewHandoff: { tracking: true, delivery: 'manual-confirmed', problems: [] },
+    }
+    const completed: GroupSignOffScreen = {
+      ...awaiting,
+      badge: { label: 'Completed', tone: 'done' },
+      line: '2 of 2 required pull requests verified merged.',
+    }
+    const { rerender } = render(<Board {...props} screen={decision} />)
+    expect(screen.getByLabelText('Needs you')).toBeTruthy()
+    expect(screen.getByText('Needs you')).toBeTruthy()
+
+    rerender(<Board {...props} screen={awaiting} />)
+    expect(screen.getByText('Awaiting review')).toBeTruthy()
+    expect(screen.queryByLabelText('Needs you')).toBeNull()
+    expect(screen.getByLabelText('Review status')).toBeTruthy()
+    expect(screen.getByText('Review status')).toBeTruthy()
+
+    rerender(<Board {...props} screen={completed} />)
+    expect(screen.getByText('Completed')).toBeTruthy()
+    expect(screen.getByText('2 of 2 required pull requests verified merged.')).toBeTruthy()
+    expect(screen.getByText('Nothing is left for you.')).toBeTruthy()
+    expect(screen.queryByText('Needs you')).toBeNull()
+    expect(screen.getByLabelText('Review status')).toBeTruthy()
+    expect(screen.getByText('Review status')).toBeTruthy()
+  })
+})
 
 describe.each([
   { platform: 'web', Handoff: WebHandoff },

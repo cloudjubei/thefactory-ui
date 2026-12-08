@@ -9,6 +9,7 @@ import {
 } from 'react-native'
 
 import {
+  GROUP_REVIEW_HANDOFF_TEXT,
   GROUP_SIGN_OFF_DEFAULT_LAYOUT,
   GROUP_SIGN_OFF_LAYOUT_LABELS,
   GROUP_SIGN_OFF_LAYOUTS,
@@ -282,6 +283,7 @@ function Decision({
     <RunNeedsYouCard
       style={{ marginHorizontal: 0, marginTop: 0 }}
       tone="review"
+      {...(screen.reviewHandoff?.tracking ? { label: GROUP_REVIEW_HANDOFF_TEXT.reviewStatus } : {})}
       where={<ToneBadge tone={screen.badge.tone} label={screen.badge.label} />}
     >
       <Head screen={screen} />
