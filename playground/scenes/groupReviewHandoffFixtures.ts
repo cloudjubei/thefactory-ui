@@ -68,7 +68,13 @@ export function reviewHandoffFixture(id: ReviewHandoffCase): GroupSignOffData {
     repos: id === 'no-pr' ? [excluded] : [included, second, excluded],
     outputs: [],
     goingLive: { steps: [], words: id === 'no-pr' ? '' : 'Merge acme-be first, then acme-web.' },
-    walkthrough: [],
+    recording: {
+      script: [],
+      extras: [],
+      videos: [],
+      ...(!blocked ? { primary: 'https://loom.example/share/renewal' } : {}),
+    },
+    canRevive: false,
     attachments: [],
     leftForYou: { needsYou: 0, followUps: 0, changes: 0, clean: true },
     ...(id === 'mixed' || id === 'no-pr'
@@ -157,6 +163,8 @@ export function reviewHandoffState(
     rewriting: [],
     rewriteErrors: {},
     fetches: {},
+    recordingBusy: undefined,
+    recordingError: null,
   }
 }
 

@@ -58,13 +58,13 @@ describe('the group sign-off calls', () => {
 
   it('reads the sign-off through the SDK and keeps the handoff and recording', async () => {
     const reviewHandoff = { offered: true, delivery: 'blocked', problems: ['Fill {{loom}}.'] }
-    client.get.mockResolvedValueOnce({
-      data: { reviewHandoff, recording: { script: [{ items: [{ id: 'loom' }] }] } },
-    })
-    expect(await readGroupSignOff('g 1')).toMatchObject({
-      reviewHandoff,
-      walkthrough: [{ id: 'loom' }],
-    })
+    const recording = {
+      script: [{ projectId: 'be', items: [{ id: 'loom' }] }],
+      extras: [],
+      videos: [],
+    }
+    client.get.mockResolvedValueOnce({ data: { reviewHandoff, recording } })
+    expect(await readGroupSignOff('g 1')).toMatchObject({ reviewHandoff, recording })
     expect(client.get).toHaveBeenCalledWith(
       expect.objectContaining({
         url: '/api/v1/process-group-runs/{groupRunId}/sign-off',
@@ -149,11 +149,22 @@ describe('the group sign-off calls', () => {
     const data = await act(response.groupRunId)
     const screen = groupSignOffScreen(
       data,
-      { ...SIGN_OFF_OUTPUTS_EMPTY, data, acting: undefined, actionError: null, fetches: {} },
+      {
+        ...SIGN_OFF_OUTPUTS_EMPTY,
+        data,
+        acting: undefined,
+        actionError: null,
+        fetches: {},
+        recordingBusy: undefined,
+        recordingError: null,
+      },
       (id) => id,
     )
-    expect(screen.loomLeft).toBe(1)
-    expect(data.walkthrough).toEqual([pending, recorded])
+    expect(screen.recording.script).toEqual([
+      { projectId: 'be', name: 'be', items: [expect.objectContaining({ id: pending.id })] },
+      { projectId: 'web', name: 'web', items: [expect.objectContaining({ id: recorded.id })] },
+    ])
+    expect(data.recording).toEqual(response.recording)
     expect(client.post).toHaveBeenCalledWith(
       expect.objectContaining({
         url: `/api/v1/process-group-runs/{groupRunId}${route}`,
