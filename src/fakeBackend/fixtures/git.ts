@@ -55,19 +55,19 @@ export const STATUS: GitBundleStatus = {
   untracked: [],
 }
 
-const BRANCHES: GitUnifiedBranch[] = [
+export const BRANCHES: GitUnifiedBranch[] = [
   { name: 'dev', isLocal: true, isRemote: true, current: true, isDefault: true },
   { name: 'factory/cli-run-store-and-capture-at-scale-214983c8', isLocal: true, isRemote: false },
 ]
 
-const DONE = { ok: true as const, result: { code: 0, stdout: '', stderr: '' } }
+export const DONE_GIT = { ok: true as const, result: { code: 0, stdout: '', stderr: '' } }
 
 /** A project's git as one read of the bundle: the log only when a screen asks for it. */
 export function fakeGitBundle(maxCount: number): GetGitBundleResponse {
   return {
-    status: { ...DONE, status: STATUS },
-    branches: { ...DONE, branches: BRANCHES },
+    status: { ...DONE_GIT, status: STATUS },
+    branches: { ...DONE_GIT, branches: BRANCHES },
     log: { commits: LOG.slice(0, maxCount) },
-    stashes: { ...DONE, stashes: [] },
+    stashes: { ...DONE_GIT, stashes: [] },
   }
 }

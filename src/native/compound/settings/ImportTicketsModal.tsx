@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ScrollView, Text, View } from 'react-native'
-import { useProjects, useProviderConnections } from '../../../headless'
+import { extractErrorMessage, useProjects, useProviderConnections } from '../../../headless'
 import type { ExternalItem, GetProviderConnectionResponse } from '../../../headless/api'
 import Alert from '../../primitives/Alert'
 import { Button } from '../../primitives/Button'
@@ -50,7 +50,7 @@ export default function ImportTicketsModal({ connection, onClose }: ImportTicket
         void markShown()
       })
       .catch((err) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : 'Failed to load tickets')
+        if (!cancelled) setError(extractErrorMessage(err, 'Failed to load tickets'))
       })
       .finally(() => {
         if (!cancelled) setLoading(false)
@@ -68,7 +68,7 @@ export default function ImportTicketsModal({ connection, onClose }: ImportTicket
       await importItem(projectId, connection.id, item.externalId)
       setImported((prev) => ({ ...prev, [item.externalId]: true }))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to import the ticket')
+      setError(extractErrorMessage(err, 'Failed to import the ticket'))
     } finally {
       setImportingId(null)
     }

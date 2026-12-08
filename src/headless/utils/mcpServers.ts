@@ -15,6 +15,7 @@ import {
   MCP_SERVERS_PROJECT_INTRO,
   MCP_SERVERS_SCOPE_GROUP_INTRO,
 } from './mcpServersConstants'
+import type { ConnectionUsedIn } from './providerConnectionScopeTypes'
 import type {
   McpServerAccess,
   McpServerClient,
@@ -74,7 +75,7 @@ export function mcpServerUrlProblem(text: string): string | undefined {
 /** What stops a new server being added, in plain words; `own` is what the owner already keeps. */
 export function mcpServerDraftProblem(
   draft: McpServerDraft,
-  own: readonly McpServerRow[],
+  own: readonly Pick<McpServerRow, 'name' | 'url'>[],
 ): string | undefined {
   const name = draft.name.trim()
   const url = draft.url.trim()
@@ -86,6 +87,19 @@ export function mcpServerDraftProblem(
   if (own.some((server) => sameText(server.name, name))) return MCP_SERVER_DRAFT_PROBLEMS.nameTaken
   if (own.some((server) => sameAddress(server.url, url))) return MCP_SERVER_DRAFT_PROBLEMS.urlTaken
   return undefined
+}
+
+/** The group or project whose connections an owner's servers come from. Pure. */
+export function mcpServerOwnerUsedIn(owner: McpServerOwner): ConnectionUsedIn {
+  return owner.kind === 'group' ? { groupId: owner.groupId } : { projectId: owner.projectId }
+}
+
+/** The servers kept here: a group's every one; a project's own and its connections', not its group's. Pure. */
+export function mcpServerOwnRows(
+  owner: McpServerOwner,
+  rows: readonly McpServerRow[] | undefined,
+): McpServerRow[] {
+  return (rows ?? []).filter((row) => owner.kind === 'group' || row.source !== 'group')
 }
 
 export function mcpServerInputOf(draft: McpServerDraft): McpServerInput {

@@ -12,7 +12,6 @@ import {
   parkNoteRequired,
   processParkAnswersView,
   storyPlanApprovedOf,
-  storyPlanDecisions,
   storyPlanGateView,
 } from 'thefactory-ui/headless'
 import LaunchPlanFirstToggle from '../../src/web/compound/chat/LaunchPlanFirstToggle'
@@ -20,7 +19,6 @@ import ParkAnswers from '../../src/web/compound/process/ParkAnswers'
 import ParkNoteComposer from '../../src/web/compound/process/ParkNoteComposer'
 import PlanApprovedLine from '../../src/web/compound/process/PlanApprovedLine'
 import { PlanApprovedDismissDemo } from './planApprovedDismissDemo'
-import PlanGateDecisions from '../../src/web/compound/process/PlanGateDecisions'
 import PlanGatePanel from '../../src/web/compound/process/PlanGatePanel'
 import type { Scene } from '../showcase/types'
 import { PLAN_APPROVED_RUNS, PLAN_DRAFTING, PLAN_READY, PLAN_REVISING } from './planGateFixtures'
@@ -114,30 +112,6 @@ export const PLAN_GATE_SCENES: Scene[] = [
               initialLayout="side-by-side"
             />
             {answers}
-          </Gate>
-        ),
-      },
-      {
-        id: 'story-page',
-        title: 'On the story: decide here too',
-        description:
-          'The same panel on the story page, with the gate’s three answers. They answer the run’s own gate; the line above Approve says how many open questions will take their recommended answer.',
-        render: () => (
-          <Gate>
-            <PlanGatePanel view={READY} phase="ready" onAnswer={noop} />
-            <PlanGateDecisions decisions={storyPlanDecisions('ready', undefined)} onDecide={noop} />
-          </Gate>
-        ),
-      },
-      {
-        id: 'story-page-approving',
-        title: 'On the story: Approve on its way',
-        description:
-          'Approve shows at once; every answer is held while it goes, so a second press sends nothing.',
-        render: () => (
-          <Gate>
-            <PlanGatePanel view={READY} phase="ready" />
-            <PlanGateDecisions decisions={storyPlanDecisions('ready', 'approve')} onDecide={noop} />
           </Gate>
         ),
       },

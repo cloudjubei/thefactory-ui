@@ -1,14 +1,4 @@
-import type { StoryPlanFeatureField } from 'thefactory-tools/types'
-
-import type { GroupPlanView } from './groupPlanGateTypes'
-
-/** A feature a story's plan adds or changes, each drafted field before and after, as the group plan route returns it. */
-export type PlanGateFeatureChange = NonNullable<
-  GroupPlanView['legs'][number]['featureChanges']
->[number]
-
-/** One drafted field of a feature: the story's value, when it has one, and the drafted one. */
-export type PlanGateFieldChange = PlanGateFeatureChange['fields'][number]
+import type { StoryPlanFeatureChange, StoryPlanFeatureField } from 'thefactory-tools/types'
 
 /** What the plan does to one item of a list field: adds it, removes it, or keeps it. */
 export type PlanGateItemSign = 'added' | 'removed' | 'kept'
@@ -56,7 +46,7 @@ export type PlanGateFieldView = PlanGateTextField | PlanGateListField | PlanGate
 export type PlanGateFeatureView = {
   featureId: string
   title: string
-  mark: PlanGateFeatureChange['mark']
+  mark: StoryPlanFeatureChange['mark']
   fields: PlanGateFieldView[]
 }
 

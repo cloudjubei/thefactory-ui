@@ -27,6 +27,9 @@ import {
   mcpServerClientToSend,
   mcpServerDraftProblem,
   mcpServerInputOf,
+  mcpSectionShown,
+  mcpServerOwnerUsedIn,
+  useConnectionSectionsShown,
   useMcpServers,
   type McpServerAuthType,
   type McpServerClientDraft,
@@ -658,9 +661,11 @@ export function McpServerSettingsPanel({
  * add a server by its URL, sign in or set its token, set a client the person
  * registered, see how it stands and the tools it offers, test it, remove it.
  * The sign-in shows inside the app; coming back to the app reads the servers again.
+ * Nothing shows unless an MCP server connection is used here or servers are still held here.
  */
 export default function McpServerSettings({ owner, layout }: McpServerSettingsProps) {
   const servers = useMcpServers(owner)
+  const shown = useConnectionSectionsShown(mcpServerOwnerUsedIn(owner))
   const { refresh } = servers
 
   useEffect(() => {
@@ -669,6 +674,8 @@ export default function McpServerSettings({ owner, layout }: McpServerSettingsPr
     })
     return () => subscription.remove()
   }, [refresh])
+
+  if (!shown.isLoaded || !mcpSectionShown(shown, servers.rows)) return null
 
   return (
     <McpServerSettingsPanel

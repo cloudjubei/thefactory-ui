@@ -74,6 +74,8 @@ export interface GroupTicketsQuery {
   q?: string
   /** A tab's tickets, the person's and everyone else's. */
   tab?: string
+  /** Only the person's own tickets in a tab, and in every tab's count. */
+  mine?: boolean
   nextPageToken?: string
 }
 
@@ -150,6 +152,8 @@ export interface GroupTicketsState {
   byTab: Readonly<Record<string, GroupTicketSection>>
   /** How many tickets each tab holds, as the latest read said. */
   tabCounts: Readonly<Record<string, number>>
+  /** The tabs list and count only the person's own tickets: Mine rather than All. */
+  onlyMine: boolean
   search: GroupTicketSearch
   /** The ticket whose chat is being opened. */
   starting: { key: string; action: GroupTicketAction } | undefined
@@ -265,6 +269,8 @@ export type GroupTicketsView =
       tabs: GroupTicketTabItem[]
       /** The tab on screen. */
       tab: string
+      /** The tabs show only the person's own tickets: Mine rather than All. */
+      onlyMine: boolean
       /** The top ticket that can be taken: it leaves `mine` to stand above its rows. */
       next?: GroupTicketRow
       mine: GroupTicketSectionView

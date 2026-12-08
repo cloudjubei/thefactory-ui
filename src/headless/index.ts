@@ -2807,6 +2807,7 @@ export type {
   ToolAskDecidedLine,
   ToolAskIcon,
   ToolAskLaunchCheck,
+  ToolAskProblemFields,
   ToolAskScopeOption,
   ToolAskTone,
 } from './utils/toolAskCardTypes'
@@ -2914,8 +2915,97 @@ export {
   useOptionalProviderConnections,
   useProviderConnections,
   type ProviderConnectionsContextValue,
+  type ProviderConnectionCreateBody,
   type ProviderConnectionEditInput,
 } from './contexts/ProviderConnectionsContext'
+// Who uses a connection (its Used by): everywhere, or chosen groups and projects.
+export {
+  connectionNotUsedHere,
+  connectionScopeKind,
+  connectionScopeLabel,
+  connectionScopeOf,
+  connectionScopeSections,
+  connectionsUsableIn,
+  connectionUseContext,
+  connectionUsedInTitle,
+  scopeForUsedIn,
+  toggleUsedBy,
+  usedByChanged,
+  usedByDraftOf,
+  usedByEverywhere,
+  usedByHint,
+  usedByOptions,
+  usedByScopeOf,
+  withConnectionScope,
+  withSignInScope,
+} from './utils/providerConnectionScope'
+export {
+  CONNECTION_SCOPE_COPY,
+  CONNECTION_SCOPE_LABEL_NAMES,
+  CONNECTION_SCOPE_LABEL_SEPARATOR,
+  CONNECTION_SCOPE_MAIN_GROUP_TYPE,
+  USED_BY_DEFAULT_LAYOUT,
+  USED_BY_LAYOUT_LABELS,
+  USED_BY_LAYOUTS,
+} from './utils/providerConnectionScopeConstants'
+export type {
+  ConnectionScopeChange,
+  ConnectionScopeGroup,
+  ConnectionScopeKind,
+  ConnectionScopeNames,
+  ConnectionScopeProject,
+  ConnectionScopeSection,
+  ConnectionUsedIn,
+  ConnectionWithScope,
+  ProviderConnectionScope,
+  UsedByDraft,
+  UsedByLayout,
+  UsedByOption,
+} from './utils/providerConnectionScopeTypes'
+export {
+  useConnectionScopeNames,
+  useConnectionsUsedIn,
+  type UseConnectionsUsedIn,
+} from './hooks/useConnectionsUsedIn'
+export { useConnectionSectionsShown } from './hooks/useConnectionSectionsShown'
+export { useNewConnectionSources } from './hooks/useNewConnectionSources'
+export {
+  asksUsedByAfterCreate,
+  connectionDeleteCopy,
+  connectionKindOf,
+  connectionLine,
+  connectionRowActions,
+  connectionSectionsShown,
+  mcpSectionShown,
+  mcpServerConnectionBody,
+  mcpServerConnectionDraftProblem,
+  newConnectionScope,
+  recordingSiteChoices,
+  recordingSiteConnectionBody,
+  recordingSitesOffered,
+  recordingSitesViewUsedIn,
+  slackSignInOffered,
+} from './utils/connectionKinds'
+export {
+  CONNECTION_KIND_COPY,
+  CONNECTION_KINDS_ASKING_USED_BY,
+  CONNECTION_KINDS_STARTING_NOWHERE,
+  NEW_CONNECTION_DEFAULT_KIND,
+  NEW_CONNECTION_KIND_OPTIONS,
+  NO_CONNECTION_SECTIONS,
+} from './utils/connectionKindsConstants'
+export type {
+  ConnectionDeleteCopy,
+  ConnectionKind,
+  ConnectionOfKind,
+  ConnectionRowActions,
+  ConnectionSectionsShown,
+  ConnectionSectionsState,
+  NewConnectionBody,
+  NewConnectionKind,
+  NewConnectionKindOption,
+  RecordingSiteChoice,
+} from './utils/connectionKindsTypes'
 // Binding a Jira connection to a group or project: key parsing and the one-line summary.
 export {
   chooseTicketConnection,
@@ -3121,6 +3211,7 @@ export {
 } from './utils/groupPlanGate'
 export * from './utils/groupPlanGateConstants'
 export {
+  planGateChangedRows,
   planGateChangesNothing,
   planGateClamp,
   planGateFeatureViews,
@@ -3145,6 +3236,20 @@ export {
 } from './utils/storyPlanGate'
 export * from './utils/storyPlanGateConstants'
 export type * from './utils/storyPlanGateTypes'
+export { useStoryPlanReview } from './hooks/useStoryPlanReview'
+export { useStoryPlanListReveal } from './hooks/useStoryPlanListReveal'
+export {
+  storyPlanFeatureTarget,
+  storyPlanQuestionTarget,
+  storyPlanReviewButtons,
+  storyPlanReviewListEmpty,
+  storyPlanReviewShows,
+  storyPlanReviewStage,
+  storyPlanReviewView,
+  storyPlanTargetFeature,
+} from './utils/storyPlanReview'
+export * from './utils/storyPlanReviewConstants'
+export type * from './utils/storyPlanReviewTypes'
 export {
   groupPlanApprovedOf,
   groupPlanShows,
@@ -4462,13 +4567,19 @@ export {
   type GroupTicketOverviewSnapshot,
 } from './hooks/groupTicketOverviewStore'
 export {
+  useGroupTicketTabsProposal,
   useGroupTicketTabsSettings,
+  type UseGroupTicketTabsProposal,
   type UseGroupTicketTabsSettings,
 } from './hooks/useGroupTicketTabsSettings'
-export { GroupTicketTabsEditorStore } from './hooks/groupTicketTabsEditorStore'
+export {
+  GroupTicketTabsEditorStore,
+  groupTicketTabsEditorStoreFor,
+} from './hooks/groupTicketTabsEditorStore'
 export {
   readGroupTicketOverview,
   readGroupTicketTabs,
+  readSuggestedGroupTicketTabs,
   saveGroupTicketTabs,
 } from './api/groupTicketTabsApi'
 export {
@@ -4479,7 +4590,11 @@ export {
   groupTicketTabSummary,
   type GroupTicketActionFacts,
 } from './utils/groupTicketTabs'
-export { changeGroupTicketTabs, groupTicketTabsEditorView } from './utils/groupTicketTabsEditor'
+export {
+  changeGroupTicketTabs,
+  groupTicketTabsEditorView,
+  groupTicketTabsSuggestionView,
+} from './utils/groupTicketTabsEditor'
 export { groupTicketPageView, groupTicketUpdateLinks } from './utils/groupTicketPage'
 export {
   GROUP_TICKET_NEW_TAB,
@@ -4507,6 +4622,10 @@ export type {
   GroupTicketTabsChange,
   GroupTicketTabsEditorState,
   GroupTicketTabsEditorView,
+  GroupTicketTabsSuggestedRow,
+  GroupTicketTabsSuggestion,
+  GroupTicketTabsSuggestionState,
+  GroupTicketTabsSuggestionView,
   GroupTicketTabSideView,
   GroupTicketTabSprint,
   GroupTicketToneLabel,
@@ -4776,6 +4895,7 @@ export {
 export {
   answerDecisionCardWithNote,
   composerAnswerNote,
+  composerClearsOnSend,
   composerMessageRoute,
   composerRunIdOfChat,
   reviewDecisionNoteMetadata,
@@ -5073,6 +5193,8 @@ export {
   slackMessageLink,
   slackOAuthRedirectUrl,
   slackReviewSettingsView,
+  slackConnectionSignInBody,
+  slackSignInBody,
   slackWatchLinkProblem,
   startReactionName,
   ticketStatusesText,
@@ -5261,6 +5383,8 @@ export {
   mcpServerHost,
   mcpServerRedirectProblem,
   mcpServerInputOf,
+  mcpServerOwnerUsedIn,
+  mcpServerOwnRows,
   mcpServersIntro,
   mcpServerViews,
   mcpToolsSummary,
@@ -6478,11 +6602,12 @@ export { listDropSide, listReorderToIndex } from './utils/listReorder'
 export {
   listDragSlot,
   listMoveTarget,
+  listRevealOffset,
   listRowShift,
   listSettleOffset,
   listSlotTops,
 } from './utils/listDragSlots'
-export type { ListDropSide, ListDropTarget } from './utils/listReorderTypes'
+export type { ListDropSide, ListDropTarget, ListReveal } from './utils/listReorderTypes'
 export {
   launchSuggestionBody,
   launchSuggestionPicks,
@@ -6511,6 +6636,7 @@ export {
 } from './hooks/useWorkLaunch'
 export { startRequestWork } from './hooks/useCrossProjectRequests'
 export { useStartWork, type StartWorkState } from './hooks/useStartWork'
+export { useStoryReadinessFix } from './hooks/useStoryReadinessFix'
 export type { StartWorkOutcome, StartWorkTarget } from './utils/workLaunchViewTypes'
 export { useFeatureRequestStart, type FeatureRequestStart } from './hooks/useFeatureRequestStart'
 
@@ -6521,6 +6647,8 @@ export {
   pressProcessLaunch,
   processLaunchDraft,
   processLaunchFieldMarked,
+  processLaunchGaps,
+  processLaunchGapsLine,
   processLaunchInputValues,
   processLaunchLayout,
   processLaunchMarked,
@@ -6551,12 +6679,37 @@ export {
   PROCESS_LAUNCH_COPY,
   PROCESS_LAUNCH_PATCH_SOURCES,
 } from './utils/processLaunchFormConstants'
+export {
+  filterProcessLaunchRefChoices,
+  isProcessLaunchRefPicked,
+  processLaunchRefChoices,
+  processLaunchRefRows,
+  processLaunchRefStep,
+  processLaunchRefTyped,
+} from './utils/processLaunchRefChoices'
+export {
+  PROCESS_LAUNCH_REF_COMMITS,
+  PROCESS_LAUNCH_REF_COPY,
+} from './utils/processLaunchRefChoicesConstants'
+export type {
+  ProcessLaunchRefBranch,
+  ProcessLaunchRefChoice,
+  ProcessLaunchRefCommit,
+  ProcessLaunchRefRow,
+  ProcessLaunchRefSource,
+} from './utils/processLaunchRefChoicesTypes'
+export {
+  useProcessLaunchRefChoices,
+  type UseProcessLaunchRefChoices,
+} from './hooks/useProcessLaunchRefChoices'
 export { patchToolsChipOf, toolsFileChipOwner } from './utils/toolsFileChip'
 export { TOOLS_SCOPE_LABEL } from './utils/toolsFileChipConstants'
 export type { ToolsFileChipView } from './utils/toolsFileChipTypes'
 export type {
   ProcessLaunchDraft,
   ProcessLaunchFieldDraft,
+  ProcessLaunchFocus,
+  ProcessLaunchGap,
   ProcessLaunchInputValues,
   ProcessLaunchLayout,
   ProcessLaunchNoteName,

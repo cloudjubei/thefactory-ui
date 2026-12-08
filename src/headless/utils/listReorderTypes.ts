@@ -6,3 +6,6 @@ export interface ListDropTarget {
   id: string
   side: ListDropSide
 }
+
+/** Where a list scrolls to on its own: a row by id, or a point in what follows the rows; each new `key` scrolls again. */
+export type ListReveal = { key: number } & ({ row: string } | { footerY: number })

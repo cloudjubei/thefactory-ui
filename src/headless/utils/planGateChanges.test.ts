@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  planGateChangedRows,
   planGateChangesNothing,
   planGateClamp,
   planGateFeatureViews,
@@ -239,5 +240,26 @@ describe('planGateChangesNothing', () => {
         { featureId: 'f', title: 'F', mark: 'new', fields: [] },
       ]),
     ).toBe(false)
+  })
+})
+
+describe('planGateChangedRows', () => {
+  const rows = [
+    { id: 'f1', title: 'A', mark: 'new' as const, markLabel: 'New', changed: '' },
+    { id: 'f2', title: 'B', mark: 'unchanged' as const, markLabel: 'Unchanged', changed: '' },
+    { id: 'f3', title: 'C', mark: 'dropped' as const, markLabel: 'Dropped', changed: '' },
+    { id: 'f4', title: 'D', mark: 'unchanged' as const, markLabel: 'Unchanged', changed: '' },
+  ]
+
+  it('keeps what the plan adds, changes or drops, in order, and leaves out what it keeps as it is', () => {
+    expect(planGateChangedRows(rows, undefined).map((r) => r.id)).toEqual(['f1', 'f3'])
+  })
+
+  it('keeps an unchanged row whose fields the plan drafted', () => {
+    expect(planGateChangedRows(rows, [{ featureId: 'f4' }]).map((r) => r.id)).toEqual([
+      'f1',
+      'f3',
+      'f4',
+    ])
   })
 })

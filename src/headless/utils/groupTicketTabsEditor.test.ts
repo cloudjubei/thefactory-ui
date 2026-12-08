@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { changeGroupTicketTabs, groupTicketTabsEditorView } from './groupTicketTabsEditor'
+import {
+  changeGroupTicketTabs,
+  groupTicketTabsEditorView,
+  groupTicketTabsSuggestionView,
+  isNewTicketBinding,
+} from './groupTicketTabsEditor'
 import type { GroupTicketTab, GroupTicketTabsEditorState } from './groupTicketTabTypes'
 
 const tab = (id: string, over: Partial<GroupTicketTab> = {}): GroupTicketTab => ({
@@ -189,5 +194,83 @@ describe('groupTicketTabsEditorView', () => {
 
   it('keeps showing the tabs when a later read fails', () => {
     expect(groupTicketTabsEditorView(state({ readError: 'down' }))).toMatchObject({ kind: 'tabs' })
+  })
+})
+
+describe('groupTicketTabsSuggestionView', () => {
+  const suggestion = {
+    tabs: [
+      tab('new', { name: 'New', statuses: ['New'] }),
+      tab('icebox', { name: 'Icebox', statuses: [], sprint: 'not-open' as const }),
+    ],
+    source: 'board' as const,
+    boardName: 'Stories',
+  }
+
+  it('shows nothing without a suggestion, and says it is reading the board', () => {
+    expect(groupTicketTabsSuggestionView(undefined, false)).toBeUndefined()
+    expect(groupTicketTabsSuggestionView({ kind: 'reading' }, false)).toEqual({
+      kind: 'reading',
+      line: 'Reading the board…',
+    })
+  })
+
+  it('lists each suggested tab with what it shows, by the board it comes from', () => {
+    expect(groupTicketTabsSuggestionView({ kind: 'ready', suggestion }, false)).toEqual({
+      kind: 'ready',
+      heading: 'Tabs from Stories',
+      intro: 'One tab per board column, then an Icebox for tickets in no open sprint.',
+      rows: [
+        { id: 'new', name: 'New', summary: 'New · In the open sprint' },
+        { id: 'icebox', name: 'Icebox', summary: 'Any status · Not in an open sprint' },
+      ],
+    })
+  })
+
+  it("warns that accepting replaces the group's own tabs", () => {
+    const view = groupTicketTabsSuggestionView({ kind: 'ready', suggestion }, true)
+    expect(view).toMatchObject({ replaces: 'Using these replaces the current tabs.' })
+  })
+
+  it('says why the board could not be read', () => {
+    expect(groupTicketTabsSuggestionView({ kind: 'failed', error: 'no board' }, true)).toEqual({
+      kind: 'failed',
+      error: 'no board',
+    })
+  })
+
+  it("is left out of Settings' editor while it shows under the connection just bound", () => {
+    const view = groupTicketTabsEditorView({
+      tabs: { tabs: suggestion.tabs, custom: false },
+      readError: null,
+      saving: 0,
+      saveError: null,
+      suggestion: { kind: 'reading' },
+      suggestedFor: 'binding',
+    })
+    expect(view).not.toHaveProperty('suggestion')
+  })
+
+  it('is part of the editor view while one is held', () => {
+    const view = groupTicketTabsEditorView({
+      tabs: { tabs: suggestion.tabs, custom: false },
+      readError: null,
+      saving: 0,
+      saveError: null,
+      suggestion: { kind: 'reading' },
+    })
+    expect(view).toMatchObject({ kind: 'tabs', suggestion: { kind: 'reading' } })
+  })
+})
+
+describe('isNewTicketBinding', () => {
+  it('is a connection bound where there was none, or another than before', () => {
+    expect(isNewTicketBinding(undefined, 'jira-1')).toBe(true)
+    expect(isNewTicketBinding('jira-1', 'ado-1')).toBe(true)
+  })
+
+  it('is not the same connection, or none', () => {
+    expect(isNewTicketBinding('jira-1', 'jira-1')).toBe(false)
+    expect(isNewTicketBinding('jira-1', undefined)).toBe(false)
   })
 })

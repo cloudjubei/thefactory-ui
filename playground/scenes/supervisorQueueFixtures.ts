@@ -404,18 +404,33 @@ export function boardLaunchChipProps(slot: LaunchModelChipSlot) {
 }
 
 /** Where the readiness badge is shown. */
-export type ReadinessCase = 'ready' | 'problems'
+export type ReadinessCase = 'ready' | 'problems' | 'pinned' | 'deferred-feature' | 'deferred-story'
 
 export const READINESS_CASES: readonly { id: ReadinessCase; label: string; note: string }[] = [
   {
     id: 'ready',
     label: 'Ready',
-    note: 'A spec, a plan, and every open feature has acceptance, a plan and context.',
+    note: 'A spec, a plan, and every open feature has acceptance, a plan and context. Hover explains it can run without planning first.',
   },
   {
     id: 'problems',
     label: 'With problems',
-    note: 'No plan; one feature without acceptance, one without context, one with an open question. Press the badge for the list; a feature’s line opens it.',
+    note: 'No plan; one feature without acceptance, one without context, one with an open question. Hover floats the list over the page; a click pins it.',
+  },
+  {
+    id: 'pinned',
+    label: 'Pinned open',
+    note: 'Clicked: the list floats under the badge, the layout unmoved, until its close button, a click outside or Escape. Its top line says what Not ready means; a feature’s line opens it; Fix these starts the story’s chat on an agent briefed to fill it all in.',
+  },
+  {
+    id: 'deferred-feature',
+    label: 'Deferred feature',
+    note: 'A story with no plan and one deferred feature lacking acceptance and a plan: only the story’s plan counts, as deferred work is not run.',
+  },
+  {
+    id: 'deferred-story',
+    label: 'Deferred story',
+    note: 'A deferred story, like a done one, shows no badge.',
   },
 ]
 
@@ -429,24 +444,48 @@ const FEATURE = {
   context: ['src/headless'],
 }
 
+const LACKING_FEATURES = [
+  { ...FEATURE, id: 'f1', title: 'Queue panel', acceptance: '' },
+  { ...FEATURE, id: 'f2', title: 'Supervisor panel', context: [] },
+  {
+    ...FEATURE,
+    id: 'f3',
+    title: 'Plan first',
+    questions: [{ id: 'q1', question: 'Where does the toggle sit?', status: 'open' }],
+  },
+]
+
+const READINESS_STORIES: Record<
+  ReadinessCase,
+  { status: string; plan: string; features: object[] }
+> = {
+  ready: {
+    status: 'pending',
+    plan: '1. Queue. 2. Supervisor. 3. Planning.',
+    features: [{ ...FEATURE, id: 'f1', title: 'Queue panel' }],
+  },
+  problems: { status: 'pending', plan: '', features: LACKING_FEATURES },
+  pinned: { status: 'pending', plan: '', features: LACKING_FEATURES },
+  'deferred-feature': {
+    status: 'pending',
+    plan: '',
+    features: [
+      { ...FEATURE, id: 'f1', title: 'Queue panel' },
+      { id: 'f2', title: 'Later', status: 'deferred', context: [] },
+    ],
+  },
+  'deferred-story': {
+    status: 'deferred',
+    plan: '',
+    features: [{ id: 'f1', title: 'Later', status: 'deferred', context: [] }],
+  },
+}
+
 export function readinessFixture(which: ReadinessCase): StoryReadinessView {
   return storyReadinessView({
     description: 'Queue, supervisor and planning on screen.',
-    plan: which === 'ready' ? '1. Queue. 2. Supervisor. 3. Planning.' : '',
     blockers: [],
-    features:
-      which === 'ready'
-        ? [{ ...FEATURE, id: 'f1', title: 'Queue panel' }]
-        : [
-            { ...FEATURE, id: 'f1', title: 'Queue panel', acceptance: '' },
-            { ...FEATURE, id: 'f2', title: 'Supervisor panel', context: [] },
-            {
-              ...FEATURE,
-              id: 'f3',
-              title: 'Plan first',
-              questions: [{ id: 'q1', question: 'Where does the toggle sit?', status: 'open' }],
-            },
-          ],
+    ...READINESS_STORIES[which],
   } as never)
 }
 

@@ -76,6 +76,7 @@ export function GroupTicketsScreen({
     query,
     setQuery,
     pickTab,
+    setOnlyMine,
     discuss,
     plan,
     loadMore,
@@ -102,6 +103,7 @@ export function GroupTicketsScreen({
           query={query}
           onQueryChange={setQuery}
           onPickTab={pickTab}
+          onOnlyMineChange={setOnlyMine}
           onOpen={onOpenTicket}
           onDiscuss={(key) => open(discuss(key))}
           onPlan={(key) => open(plan(key))}

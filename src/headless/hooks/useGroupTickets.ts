@@ -17,7 +17,14 @@ import type {
   ReviewFileUpload,
   ReviewPasteBox,
 } from '../utils/colleagueReviewStartTypes'
-import { groupTicketStatuses, groupTicketsView, reviewOpenTicketKeys } from '../utils/groupTickets'
+import { useOptionalAppSettings } from '../contexts/AppSettingsContext'
+import {
+  groupTicketStatuses,
+  groupTicketsOnlyMine,
+  groupTicketsView,
+  reviewOpenTicketKeys,
+  withGroupTicketsOnlyMine,
+} from '../utils/groupTickets'
 import type { LaunchAgentPickMetadata } from '../utils/launchAgentPickTypes'
 import type {
   GroupTicketListName,
@@ -46,6 +53,8 @@ export type UseGroupTickets = {
   refresh: () => Promise<void>
   /** Show a tab: its tickets at once when read before, read again either way. */
   pickTab: (tabId: string) => void
+  /** Show only the person's own tickets (Mine) or everyone's (All): at once, remembered for the group. */
+  setOnlyMine: (mine: boolean) => void
 } & UseReviewPasteBox
 
 /** What a ticket off every list says of itself, for the paste box to open on it. */
@@ -140,10 +149,32 @@ export function useLiveTicketsStore(
 const readAll = (store: GroupTicketsStore) => store.refresh()
 const readMine = (store: GroupTicketsStore) => store.refreshMine()
 
-/** The Tickets tab's tickets: the group's tabs, the one on screen, and a search. */
+/**
+ * The Tickets tab's tickets: the group's tabs, the one on screen, and a search.
+ * Whether the tabs show only the person's own is remembered per group in the
+ * app settings; without them it lasts the session.
+ */
 export function useGroupTickets(groupId: string): UseGroupTickets {
+  const app = useOptionalAppSettings()
+  const saved = app?.settings.userPreferences.groupTicketsOnlyMine
+  const savedMine = groupTicketsOnlyMine(saved, groupId)
+  const remembers = app !== null
+  if (remembers) groupTicketsStoreFor(groupId).primeOnlyMine(savedMine)
   const { store, state } = useLiveTicketsStore(groupId, readAll)
   const [query, setQuery] = useState('')
+  const setUserPreferences = app?.setUserPreferences
+
+  useEffect(() => {
+    if (remembers) void store.setOnlyMine(savedMine)
+  }, [store, savedMine, remembers])
+
+  const setOnlyMine = useCallback(
+    (mine: boolean) => {
+      void store.setOnlyMine(mine)
+      setUserPreferences?.({ groupTicketsOnlyMine: withGroupTicketsOnlyMine(saved, groupId, mine) })
+    },
+    [store, saved, groupId, setUserPreferences],
+  )
 
   useEffect(() => {
     store.typed(query)
@@ -164,9 +195,10 @@ export function useGroupTickets(groupId: string): UseGroupTickets {
       loadMore: store.loadMore,
       refresh: store.refresh,
       pickTab: (tabId: string) => void store.pickTab(tabId),
+      setOnlyMine,
       ...review,
     }),
-    [state, store, query, review, commits, runs],
+    [state, store, query, review, commits, runs, setOnlyMine],
   )
 }
 

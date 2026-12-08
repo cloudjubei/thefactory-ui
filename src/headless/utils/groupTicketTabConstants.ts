@@ -85,6 +85,16 @@ export const GROUP_TICKET_TABS_TEXT = {
   saveFailed: 'The tabs were not saved.',
   tryAgain: 'Try again',
   tooMany: (max: number) => `At most ${max} tabs.`,
+  suggest: 'Suggest from board',
+  suggesting: 'Reading the board…',
+  suggestFailed: 'Could not read the board.',
+  suggestedHeading: (board: string) => `Tabs from ${board}`,
+  suggestedIntro: 'One tab per board column, then an Icebox for tickets in no open sprint.',
+  suggestedReplaces: 'Using these replaces the current tabs.',
+  useSuggested: 'Use these tabs',
+  cancel: 'Cancel',
+  proposalHeading: 'Set up tabs from the board?',
+  notNow: 'Not now',
 } as const
 
 export const GROUP_TICKET_TAB_ROW_TEXT = {

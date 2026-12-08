@@ -16,6 +16,8 @@ export type ProcessLaunchRepo = {
   label: string
   role?: string
   project?: string
+  /** The project whose git its ref is picked from: its own, or the project serving its role. Never sent. */
+  gitProject?: string
 }
 
 /** The repos a refs value asks for, and whether one ref can stand for all of them. */
@@ -88,6 +90,21 @@ export type ProcessLaunchProblem = {
 export type ProcessLaunchVariantChip =
   | { key: string; kind: 'ref' | 'patch' | 'file'; text: string }
   | { key: string; kind: 'tools'; file: ToolsFileChipView }
+
+/** A field the form still needs, by the name the card gives it. */
+export type ProcessLaunchGap = {
+  fieldKey: string
+  /** The variant it is in, to open that row. */
+  variantKey?: string
+  name: string
+}
+
+/** A field asked to be brought into view and focused; `seq` tells one ask from the next. */
+export type ProcessLaunchFocus = {
+  fieldKey: string
+  variantKey?: string
+  seq: number
+}
 
 /** How the card says the form's first problem: a quiet hint, until Start run is pressed. */
 export type ProcessLaunchProblemTone = 'hint' | 'error'

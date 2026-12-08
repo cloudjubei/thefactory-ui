@@ -87,6 +87,8 @@ export type UserPreferences = {
   storiesListViewStatusFilter: StoriesListStatusFilter
   /** A group's Stories tab: its status and run filters, order and layout, the same for every group. */
   groupStoriesListView?: GroupStoryListView
+  /** The groups whose Tickets tab shows only the person's own tickets (Mine), by group id. */
+  groupTicketsOnlyMine?: Record<string, boolean>
   /**
    * Syntax-highlight theme applied to `<Code>` blocks (tool call args /
    * results, dynamic context, etc.). Independent of the overall app

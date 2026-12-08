@@ -81,6 +81,7 @@ export const PLAN_READY: StoryPlanReading = {
     notReady: [],
   },
   planned: PLANNED,
+  featureChanges: [],
 }
 
 /** The plan while the planner drafts it: the spec so far, one feature changed. */

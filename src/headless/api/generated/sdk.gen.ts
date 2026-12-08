@@ -1894,6 +1894,9 @@ import type {
   StartRecordingSiteSignInData,
   StartRecordingSiteSignInErrors,
   StartRecordingSiteSignInResponses,
+  StartStoryReadinessChatData,
+  StartStoryReadinessChatErrors,
+  StartStoryReadinessChatResponses,
   StartStoryWorkData,
   StartStoryWorkErrors,
   StartStoryWorkResponses,
@@ -10442,6 +10445,23 @@ export const startStoryWork = <ThrowOnError extends boolean = false>(
       'Content-Type': 'application/json',
       ...options.headers,
     },
+  })
+
+/**
+ * Start the story’s chat on an agent briefed to fill in what the story lacks before a run, without starting one.
+ */
+export const startStoryReadinessChat = <ThrowOnError extends boolean = false>(
+  options: Options<StartStoryReadinessChatData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    StartStoryReadinessChatResponses,
+    StartStoryReadinessChatErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects/{projectId}/stories/{storyId}/readiness-chat',
+    ...options,
   })
 
 export const suggestLaunchSetup = <ThrowOnError extends boolean = false>(

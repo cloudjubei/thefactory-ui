@@ -8,6 +8,8 @@ import {
   pressProcessLaunch,
   processLaunchDraft,
   processLaunchFieldMarked,
+  processLaunchGaps,
+  processLaunchGapsLine,
   processLaunchInputValues,
   processLaunchLayout,
   processLaunchMarked,
@@ -98,6 +100,44 @@ describe('processLaunchRepos', () => {
   it('asks for a ref per part, and one can stand for all when they share the project', () => {
     expect(STACK.repos.map((r) => r.label)).toEqual(['Backend ref', 'Web ref'])
     expect(STACK.one?.project).toBe('app')
+  })
+
+  it('reads each repo’s refs from its own project, or the one serving its role', () => {
+    expect(ONE_REPO.repos.map((r) => r.gitProject)).toEqual(['app'])
+    expect(STACK.repos.map((r) => r.gitProject)).toEqual(['app', 'app'])
+    const apart = processLaunchRepos(APP, {
+      parts: [
+        { role: 'backend', project: 'api', serve: ['s'] },
+        { role: 'web', serve: ['s'] },
+      ],
+    })
+    expect(apart.repos.map((r) => r.gitProject)).toEqual(['api', 'app'])
+  })
+
+  it('never sends where a ref is read from', () => {
+    const draft = processLaunchDraft(INPUTS, STACK, {
+      variants: [{ label: 'A', values: { refs: [{ role: 'backend', ref: 'main' }] } }],
+    })
+    expect(processLaunchInputValues(INPUTS, draft).variants).toEqual([
+      { id: 'a', label: 'A', values: { refs: [{ role: 'backend', ref: 'main' }] } },
+    ])
+  })
+
+  it('reads a ref an agent named by a role the stack lacks from nowhere', () => {
+    const draft = processLaunchDraft(INPUTS, STACK, {
+      variants: [
+        {
+          label: 'A',
+          values: {
+            refs: [
+              { role: 'worker', ref: 'main' },
+              { project: 'api', ref: 'dev' },
+            ],
+          },
+        },
+      ],
+    })
+    expect(refsOf(draft).map((row) => row.repo.gitProject)).toEqual([undefined, 'api'])
   })
 
   it('offers no single ref when a part comes from another project', () => {
@@ -952,5 +992,67 @@ describe('what the card marks', () => {
     expect(processLaunchRefRowKey('variants.v0.refs', backend!)).toBe(
       'variants.v0.refs#role:backend',
     )
+  })
+})
+
+describe('processLaunchGaps', () => {
+  const gapsOf = (draft: ReturnType<typeof processLaunchDraft>) =>
+    processLaunchGaps(INPUTS, draft, processLaunchProblems(INPUTS, draft))
+
+  it('names every field a fresh form needs, in the order the form draws them', () => {
+    const gaps = gapsOf(processLaunchDraft(INPUTS, STACK))
+    expect(gaps.map((gap) => gap.name)).toEqual(['Account', 'Rounds', 'What to check', 'Refs'])
+    expect(gaps.at(-1)).toEqual({ fieldKey: 'variants.v0.refs', variantKey: 'v0', name: 'Refs' })
+  })
+
+  it('says them on one line', () => {
+    const gaps = gapsOf(processLaunchDraft(INPUTS, STACK)).slice(0, 2)
+    expect(processLaunchGapsLine(gaps)).toBe('Still needed: Account, Rounds')
+  })
+
+  it('names nothing once the form is filled', () => {
+    expect(gapsOf(filled())).toEqual([])
+  })
+
+  it('leaves out a field that holds something wrong, as that is no gap', () => {
+    const draft = setProcessLaunchValue(filled(), 'rounds', 'many')
+    expect(processLaunchProblems(INPUTS, draft).map((p) => p.fieldKey)).toEqual(['rounds'])
+    expect(gapsOf(draft)).toEqual([])
+  })
+
+  it('names a variant’s field with its variant once there is more than one', () => {
+    const draft = addProcessLaunchVariant(filled(), INPUTS[2]!, STACK)
+    expect(gapsOf(draft)).toEqual([
+      { fieldKey: 'variants.v1.refs', variantKey: 'v1', name: 'Variant 2: Refs' },
+    ])
+  })
+
+  it('names the list itself when it holds no variant', () => {
+    const draft = removeProcessLaunchVariant(filled(), 'variants', 'v0')
+    expect(gapsOf(draft)).toEqual([{ fieldKey: 'variants', name: 'Variants' }])
+  })
+
+  it('names each field once, and nothing for a key no input holds', () => {
+    const draft = processLaunchDraft(INPUTS, STACK)
+    const account = { message: 'Account is required.', fieldKey: 'account' }
+    expect(
+      processLaunchGaps(INPUTS, draft, [
+        account,
+        account,
+        { message: 'x', fieldKey: 'nothing' },
+        { message: 'x', fieldKey: 'account.more' },
+        { message: 'x', fieldKey: 'variants.v9.refs' },
+        { message: 'x', fieldKey: 'variants.v0.nothing' },
+        { message: 'x', fieldKey: 'variants.v0' },
+        { message: 'x', fieldKey: '' },
+      ]),
+    ).toEqual([{ fieldKey: 'account', name: 'Account' }])
+  })
+
+  it('leaves out a variant’s label, as an unnamed variant still starts', () => {
+    const draft = processLaunchDraft(INPUTS, STACK)
+    expect(
+      processLaunchGaps(INPUTS, draft, [{ message: 'x', fieldKey: 'variants.v0.label' }]),
+    ).toEqual([])
   })
 })

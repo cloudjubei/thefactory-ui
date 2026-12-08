@@ -24,6 +24,7 @@ import {
 import type {
   ProcessLaunchDraft,
   ProcessLaunchFieldDraft,
+  ProcessLaunchGap,
   ProcessLaunchInputValues,
   ProcessLaunchLayout,
   ProcessLaunchNoteName,
@@ -70,6 +71,7 @@ export function processLaunchRepos(
     key: `project:${projectId}`,
     label: PROCESS_LAUNCH_COPY.ref,
     project: projectId,
+    gitProject: projectId,
   }
   const parts = stack?.parts ?? []
   if (parts.length < 2) return { repos: [whole] }
@@ -77,6 +79,7 @@ export function processLaunchRepos(
     key: `role:${part.role}`,
     label: PROCESS_LAUNCH_COPY.refOf(capitalized(part.role)),
     role: part.role,
+    gitProject: part.project ?? projectId,
   }))
   const oneProject = parts.every((part) => !part.project || part.project === projectId)
   return { repos, ...(oneProject ? { one: whole } : {}) }
@@ -121,7 +124,7 @@ function askedRepo(entry: Record<string, unknown>, repos: ProcessLaunchRepos): P
     : {
         key: `project:${project ?? ''}`,
         label: PROCESS_LAUNCH_COPY.refOf(project ?? PROCESS_LAUNCH_COPY.ref),
-        ...(project ? { project } : {}),
+        ...(project ? { project, gitProject: project } : {}),
       }
 }
 
@@ -811,6 +814,65 @@ export function processLaunchLayout(inputs: readonly ProcessInput[]): ProcessLau
       .filter((input) => !PROCESS_LAUNCH_SHORT_KINDS.includes(input.kind))
       .sort((a, b) => rank(a) - rank(b)),
   }
+}
+
+function gapOf(
+  inputs: readonly ProcessInput[],
+  draft: ProcessLaunchDraft,
+  fieldKey: string,
+): ProcessLaunchGap | undefined {
+  const input = inputs.find((one) => fieldKey === one.name || fieldKey.startsWith(`${one.name}.`))
+  if (!input) return undefined
+  const rest = fieldKey.slice(input.name.length + 1)
+  if (input.kind !== 'variants') {
+    if (rest) return undefined
+    const value = fieldValue(input.kind, draft.values[input.name] as ProcessLaunchFieldDraft)
+    return isLeftOut(value) ? { fieldKey, name: input.label } : undefined
+  }
+  const variants = processLaunchVariants(draft, input.name)
+  if (!rest) return variants.length === 0 ? { fieldKey, name: input.label } : undefined
+  const cut = rest.indexOf('.')
+  const variantKey = rest.slice(0, cut)
+  const at = variants.findIndex((variant) => variant.key === variantKey)
+  const field = (input.fields ?? []).find((one) => one.name === rest.slice(cut + 1))
+  if (cut < 0 || at < 0 || !field) return undefined
+  if (!isLeftOut(fieldValue(field.kind, variants[at]!.values[field.name]))) return undefined
+  const name =
+    variants.length > 1
+      ? PROCESS_LAUNCH_COPY.gapInVariant(variantLabel(variants[at]!, at), field.label)
+      : field.label
+  return { fieldKey, variantKey, name }
+}
+
+/**
+ * The fields a form still needs, each once, by the name the card gives it, in
+ * the order the form draws them: a problem of a field that holds something,
+ * such as a number that is not one, is no gap. A field of a variant is named
+ * with its variant once there is more than one. Pure.
+ */
+export function processLaunchGaps(
+  inputs: readonly ProcessInput[],
+  draft: ProcessLaunchDraft,
+  problems: readonly ProcessLaunchProblem[],
+): ProcessLaunchGap[] {
+  const { choices, short, long } = processLaunchLayout(processLaunchShown(inputs, draft.values))
+  const order = [...choices, ...short, ...long].map((input) => input.name)
+  const rank = (gap: ProcessLaunchGap) =>
+    order.findIndex((name) => gap.fieldKey === name || gap.fieldKey.startsWith(`${name}.`))
+  const seen = new Set<string>()
+  return problems
+    .flatMap((problem) => {
+      if (seen.has(problem.fieldKey)) return []
+      seen.add(problem.fieldKey)
+      const gap = gapOf(inputs, draft, problem.fieldKey)
+      return gap ? [gap] : []
+    })
+    .sort((a, b) => rank(a) - rank(b))
+}
+
+/** The card's line for the fields a form still needs. Pure. */
+export function processLaunchGapsLine(gaps: readonly ProcessLaunchGap[]): string {
+  return `${PROCESS_LAUNCH_COPY.stillNeeded} ${gaps.map((gap) => gap.name).join(', ')}`
 }
 
 /** The label of a repo's patch field. Pure. */

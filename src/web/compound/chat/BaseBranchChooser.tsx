@@ -11,6 +11,8 @@ import {
   type BaseBranchRowView,
 } from '../../../headless'
 import { IconChevron } from '../../icons'
+import { popoverAnchor, type PopoverAnchor } from '../../utils/popoverAnchor'
+import { CHOOSER_HEADING, CHOOSER_LIST, CHOOSER_TAG, chooserRow } from './chooserStyles'
 
 export type BaseBranchChooserProps = {
   /** The branches the launch preview offers; nothing is shown without them. */
@@ -23,20 +25,6 @@ export type BaseBranchChooserProps = {
   followsOpenRun?: boolean
   busy?: boolean
   onChoose: (branch: string) => void
-}
-
-type PopoverAnchor = { left: number; top?: number; bottom?: number }
-
-/** Room the branches need below the chip before they open above it instead. */
-const POPOVER_ROOM_PX = 280
-const POPOVER_GAP_PX = 6
-
-/** Where the branches open: under the chip, or above it when the screen ends first. */
-function popoverAnchor(rect: DOMRect, viewportHeight: number): PopoverAnchor {
-  const below = viewportHeight - rect.bottom
-  return below >= POPOVER_ROOM_PX
-    ? { left: rect.left, top: rect.bottom + POPOVER_GAP_PX }
-    : { left: rect.left, bottom: viewportHeight - rect.top + POPOVER_GAP_PX }
 }
 
 /**
@@ -104,20 +92,12 @@ export default function BaseBranchChooser({
           onChoose(row.name)
           setOpen(false)
         }}
-        className={`flex w-full items-center gap-2 rounded-md border px-2.5 py-1.5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-(--accent-primary) ${
-          selected
-            ? 'border-(--accent-primary)/50 bg-(--accent-primary)/10'
-            : 'border-transparent hover:bg-(--surface-raised)'
-        }`}
+        className={chooserRow(selected)}
       >
         <span className="min-w-0 truncate font-mono text-[12.5px] text-(--text-primary)">
           {row.name}
         </span>
-        {row.current ? (
-          <span className="shrink-0 rounded-full border border-(--border-default) px-1.5 text-[10px] text-(--text-secondary)">
-            {BASE_BRANCH_CURRENT_TAG}
-          </span>
-        ) : null}
+        {row.current ? <span className={CHOOSER_TAG}>{BASE_BRANCH_CURRENT_TAG}</span> : null}
       </button>
     )
   }
@@ -157,14 +137,12 @@ export default function BaseBranchChooser({
           role="radiogroup"
           aria-label={BASE_BRANCH_LABEL}
           style={anchor}
-          className="fixed z-50 flex max-h-[320px] w-[300px] max-w-[calc(100vw-32px)] flex-col gap-0.5 overflow-y-auto rounded-lg border border-(--border-default) bg-(--surface-overlay) p-1.5 shadow-lg"
+          className={`${CHOOSER_LIST} w-[300px]`}
         >
           {view.usual.map(branchRow)}
           {view.others.length > 0 ? (
             <>
-              <span className="px-2.5 pt-1.5 pb-0.5 text-[10px] font-semibold uppercase tracking-wider text-(--text-muted)">
-                {BASE_BRANCH_OTHERS_HEADING}
-              </span>
+              <span className={CHOOSER_HEADING}>{BASE_BRANCH_OTHERS_HEADING}</span>
               {view.others.map(branchRow)}
             </>
           ) : null}

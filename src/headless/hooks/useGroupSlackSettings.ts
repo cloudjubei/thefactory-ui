@@ -4,17 +4,15 @@ import { useProviderConnections } from '../contexts/ProviderConnectionsContext'
 import {
   parseTicketStatuses,
   slackReviewSettingsView,
+  slackSignInBody,
   startReactionName,
 } from '../utils/colleagueReviewSource'
-import {
-  SLACK_CONNECTION_NAME,
-  SLACK_HEALTH_TICK_MS,
-  SLACK_PROVIDER,
-} from '../utils/colleagueReviewSourceConstants'
+import { SLACK_HEALTH_TICK_MS, SLACK_PROVIDER } from '../utils/colleagueReviewSourceConstants'
 import type { SlackReviewSettingsState } from '../utils/colleagueReviewSourceTypes'
 import type { ColleagueReviewMode } from '../utils/colleagueReviewStartTypes'
 import { providerOAuthReconnectBody } from '../utils/providerConnectionForm'
 import { useColleagueReviewSource } from './useColleagueReviewSource'
+import { useConnectionsUsedIn } from './useConnectionsUsedIn'
 import { useDurationTimer } from './useDurationTimer'
 import { useProviderOAuthFlow } from './useProviderOAuthFlow'
 import { useSlackThreadKnowledge, type UseSlackThreadKnowledge } from './useSlackThreadKnowledge'
@@ -47,12 +45,14 @@ export type UseGroupSlackSettings = SlackReviewSettingsState & {
 
 /**
  * The group's Slack block in Settings: the person's own Slack app signed in
- * inside the app, the review thread the group watches, kept live with how
+ * inside the app (a new connection used by the group, only connections the
+ * group may use shown), the review thread the group watches, kept live with how
  * its reads go (the line's time kept current), and
  * the group's review settings.
  */
 export function useGroupSlackSettings(groupId: string): UseGroupSlackSettings {
-  const { connections, oauth } = useProviderConnections()
+  const { oauth } = useProviderConnections()
+  const { connections } = useConnectionsUsedIn({ groupId })
   const { apiBaseUrl } = useApi()
   const { source, watch: watchThread, clear, setSettings } = useColleagueReviewSource(groupId)
   const flow = useProviderOAuthFlow(oauth)
@@ -73,8 +73,8 @@ export function useGroupSlackSettings(groupId: string): UseGroupSlackSettings {
 
   const { start, ...signIn } = flow
   const startSignIn = useCallback(
-    () => void start(SLACK_PROVIDER, { name: SLACK_CONNECTION_NAME, clientId: clientId.trim() }),
-    [start, clientId],
+    () => void start(SLACK_PROVIDER, slackSignInBody(clientId, groupId)),
+    [start, clientId, groupId],
   )
   const { connection } = view
   const knowledge = useSlackThreadKnowledge(
