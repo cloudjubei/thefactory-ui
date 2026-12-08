@@ -1,4 +1,4 @@
-import type { ComponentType, ReactNode } from 'react'
+import type { ComponentType, ReactNode, RefObject } from 'react'
 import { Pressable, ScrollView, Text, View } from 'react-native'
 
 import { Button } from '../../primitives/Button'
@@ -16,6 +16,7 @@ import {
   IconPlay,
   IconStop,
   IconUpload,
+  IconWarningTriangle,
   IconWrench,
 } from '../../icons'
 import RichText from '../files/RichText'
@@ -26,6 +27,7 @@ import type {
   ToolAskCardView,
   ToolAskDecidedLine,
   ToolAskIcon,
+  ToolAskProblemFields,
   ToolAskScopeOption,
 } from '../../../headless/utils/toolAskCardTypes'
 import type { PendingToolGrantDecision } from '../../../headless/utils/chatTypes'
@@ -54,8 +56,12 @@ export type ToolAskCardProps = {
   busy: boolean
   error?: string | null
   problem?: string
-  /** How the problem is said: quietly as a hint, or as an error. Defaults to an error. */
+  /** How the problem is said: as a warning before the person acts, or as an error. Defaults to an error. */
   problemTone?: 'hint' | 'error'
+  /** The fields the problem is about, each a button to it, said in place of the problem. */
+  problemFields?: ToolAskProblemFields
+  /** The card's scrolling middle, for what it holds to bring a field into view. */
+  scrollRef?: RefObject<ScrollView | null>
   /**
    * Pressing the verb while there is a problem: the verb still looks held, and
    * pressing it calls this rather than approving. Omitted: the verb cannot be pressed.
@@ -83,6 +89,8 @@ export default function ToolAskCard({
   error,
   problem,
   problemTone = 'error',
+  problemFields,
+  scrollRef,
   onBlockedApprove,
   ready = true,
   headerAction,
@@ -138,7 +146,11 @@ export default function ToolAskCard({
         {view.tag ? <Text style={{ fontSize: 11.5, color: tone.softFg }}>{view.tag}</Text> : null}
         {headerAction}
       </View>
-      <ScrollView contentContainerStyle={{ padding: nativeSpace[3], gap: nativeSpace[3] }}>
+      <ScrollView
+        ref={scrollRef}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ padding: nativeSpace[3], gap: nativeSpace[3] }}
+      >
         <Text style={{ fontSize: 16, fontWeight: '600', color: theme.text.primary }}>
           {view.headline}
         </Text>
@@ -170,14 +182,42 @@ export default function ToolAskCard({
         }}
       >
         {problem ? (
-          <Text
-            style={{
-              fontSize: 12,
-              color: problemTone === 'hint' ? theme.text.muted : status.stuck.softFg,
-            }}
-          >
-            {problem}
-          </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 6 }}>
+            <View style={{ paddingTop: 1 }}>
+              <IconWarningTriangle
+                size={14}
+                color={problemTone === 'hint' ? status.working.softFg : status.stuck.softFg}
+              />
+            </View>
+            <Text
+              style={{
+                flex: 1,
+                fontSize: 12,
+                lineHeight: 18,
+                color: problemTone === 'hint' ? status.working.softFg : status.stuck.softFg,
+              }}
+            >
+              {problemFields && problemFields.fields.length > 0 ? (
+                <>
+                  {`${problemFields.lead} `}
+                  {problemFields.fields.map((field, at) => (
+                    <Text key={field.key}>
+                      {at > 0 ? ', ' : ''}
+                      <Text
+                        accessibilityRole="button"
+                        onPress={() => problemFields.onPick(field.key)}
+                        style={{ fontWeight: '600', textDecorationLine: 'underline' }}
+                      >
+                        {field.name}
+                      </Text>
+                    </Text>
+                  ))}
+                </>
+              ) : (
+                problem
+              )}
+            </Text>
+          </View>
         ) : null}
         {error ? <Text style={{ fontSize: 12, color: status.stuck.softFg }}>{error}</Text> : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>

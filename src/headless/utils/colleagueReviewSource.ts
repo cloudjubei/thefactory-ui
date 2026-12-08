@@ -1,6 +1,7 @@
 import {
   DEFAULT_BACKEND_ORIGIN,
   REVIEW_OFFER_TEXT,
+  SLACK_CONNECTION_NAME,
   SLACK_OAUTH_CALLBACK_PATH,
   SLACK_PROVIDER,
   SLACK_SETTINGS_TEXT as TEXT,
@@ -22,6 +23,9 @@ import type {
   TicketReviewOffer,
 } from './colleagueReviewSourceTypes'
 import type { ProcessStatusTone } from './processView'
+import type { ProviderOAuthStartBody } from './providerConnectionFormTypes'
+import { scopeForUsedIn } from './providerConnectionScope'
+import type { ProviderConnectionScope } from './providerConnectionScopeTypes'
 import { reviewReadHealthView } from './reviewSourceHealth'
 import { timeAgo } from './time'
 
@@ -239,6 +243,13 @@ function threadStanding(status: ReviewSourceStatus): {
   if (status.connection?.status === 'sign-in-again') {
     return { label: TEXT.signInAgainLabel, tone: 'stuck' }
   }
+  if (status.connection?.status === 'out-of-scope') {
+    return {
+      label: TEXT.notUsedHere,
+      tone: 'stuck',
+      why: status.connection.problem ?? TEXT.notUsedHereWhy,
+    }
+  }
   if (status.connection?.status !== 'connected') {
     return { label: TEXT.connectionGone, tone: 'stuck', why: TEXT.connectionGoneWhy }
   }
@@ -364,4 +375,17 @@ export function reviewBoxOfferLine(
   now: number,
 ): string {
   return REVIEW_OFFER_TEXT.fromSlack(offer.author, timeAgo(now, Date.parse(offer.postedAt)))
+}
+
+/** Starting a Slack sign-in with the person's own app, the new connection used by `scope`; everywhere without one. Pure. */
+export function slackConnectionSignInBody(
+  clientId: string,
+  scope: ProviderConnectionScope | undefined,
+): ProviderOAuthStartBody {
+  return { name: SLACK_CONNECTION_NAME, clientId: clientId.trim(), ...(scope ? { scope } : {}) }
+}
+
+/** Starting a Slack sign-in from a group's settings: the person's own app, the new connection used by that group. Pure. */
+export function slackSignInBody(clientId: string, groupId: string): ProviderOAuthStartBody {
+  return slackConnectionSignInBody(clientId, scopeForUsedIn({ groupId }))
 }

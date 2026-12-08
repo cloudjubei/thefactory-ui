@@ -1,5 +1,9 @@
 import { PROOF_KIND_LABELS } from 'thefactory-tools/constants'
-import type { ProofKind } from 'thefactory-tools/types'
+import type {
+  ProofKind,
+  StoryPlanFeatureChange,
+  StoryPlanFieldChange,
+} from 'thefactory-tools/types'
 
 import {
   PLAN_GATE_CHANGES_COPY,
@@ -10,14 +14,12 @@ import {
 } from './planGateChangesConstants'
 import type {
   PlanGateClamp,
-  PlanGateFeatureChange,
   PlanGateFeatureView,
-  PlanGateFieldChange,
   PlanGateFieldView,
   PlanGateItem,
 } from './planGateChangesTypes'
 import { STORY_PLAN_FEATURE_FIELD_LABELS } from './storyPlanGateConstants'
-import type { StoryPlanGateView } from './storyPlanGateTypes'
+import type { StoryPlanFeatureRow, StoryPlanGateView } from './storyPlanGateTypes'
 
 const LIST_MARKER = /^\s*(?:[-*•+]|\d+[.)])\s+/gm
 
@@ -118,7 +120,7 @@ export function planGateClamp(text: string, lines: number = PLAN_GATE_CLAMP_LINE
  * it was, a list with each item added, removed or kept, a proof plan as its
  * kinds and notes. A new feature's field marks nothing added. Pure.
  */
-export function planGateFieldView(change: PlanGateFieldChange, isNew = false): PlanGateFieldView {
+export function planGateFieldView(change: StoryPlanFieldChange, isNew = false): PlanGateFieldView {
   const base = { field: change.field, label: fieldLabel(change.field) }
   if (change.field === 'proofPlan') {
     const before = proofOf(change.before)
@@ -170,7 +172,7 @@ export function planGateFieldView(change: PlanGateFieldChange, isNew = false): P
 
 /** A story's drafted features as the gate shows them, each field by its own shape. Pure. */
 export function planGateFeatureViews(
-  changes: readonly PlanGateFeatureChange[],
+  changes: readonly StoryPlanFeatureChange[],
 ): PlanGateFeatureView[] {
   return changes.map((c) => ({
     featureId: c.featureId,
@@ -190,4 +192,17 @@ export function planGateChangesNothing(
 ): boolean {
   if (!changes || changes.length > 0 || view.spec.length > 0) return false
   return view.features.every((f) => f.mark === 'unchanged')
+}
+
+/**
+ * The features the Changes layout lists: those the plan adds, changes or
+ * drops, in story order, and any whose fields it drafted; what it keeps as it
+ * is shows only in the summary's count. Pure.
+ */
+export function planGateChangedRows(
+  rows: readonly StoryPlanFeatureRow[],
+  changes: readonly Pick<PlanGateFeatureView, 'featureId'>[] | undefined,
+): StoryPlanFeatureRow[] {
+  const drafted = new Set((changes ?? []).map((c) => c.featureId))
+  return rows.filter((row) => row.mark !== 'unchanged' || drafted.has(row.id))
 }

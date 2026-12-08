@@ -1,3 +1,4 @@
+import type { StoryWriteItem, StoryWriteResult } from 'thefactory-tools/types'
 import type { ToolPreviewResult } from '../api/sdkTypes'
 import { PROJECT_SCRIPT_TOOL } from './toolAskCardConstants'
 
@@ -424,21 +425,103 @@ export function searchResultLines(result: unknown): string[] {
 }
 
 /**
+ * A story write's short answer — what went through, the story and the feature it changed —
+ * or undefined for anything else, such as the whole story older calls answered with. Pure.
+ */
+export function storyWriteAnswer(result: unknown): StoryWriteResult | undefined {
+  const answer = asRecord(result)
+  const answered =
+    typeof answer.done === 'string' &&
+    typeof answer.storyId === 'string' &&
+    typeof asRecord(answer.story).id === 'string'
+  return answered ? (result as StoryWriteResult) : undefined
+}
+
+function isWholeStory(result: unknown): boolean {
+  return typeof asRecord(result).id === 'string'
+}
+
+/**
  * The story an `updateStory` call leaves behind: the one the call returned or
  * proposed, or — before one comes back, or when something else did — the
- * current story with the patch applied. Pure.
+ * current story with the patch applied; with neither, the story a write's
+ * short answer names. Pure.
  */
 export function storyAfterPatch<T extends object>(
   story: T | undefined,
   patch: Record<string, unknown>,
   result: unknown,
-): T | undefined {
-  const returned =
-    result !== null &&
-    typeof result === 'object' &&
-    typeof (result as { id?: unknown }).id === 'string'
-  if (returned) return result as T
-  return story ? ({ ...story, ...patch } as T) : undefined
+): T | StoryWriteItem | undefined {
+  if (isWholeStory(result)) return result as T
+  if (story) return { ...story, ...patch } as T
+  return storyWriteAnswer(result)?.story
+}
+
+/**
+ * The story a story write leaves behind: the whole story an older call
+ * answered with, else the one its short answer names as `storyOf` knows it —
+ * kept current by story events — else the answer's own id, title and status.
+ * Pure.
+ */
+export function writtenStory<T extends object>(
+  result: unknown,
+  storyOf: (storyId: string) => T | undefined,
+): T | StoryWriteItem | undefined {
+  if (isWholeStory(result)) return result as T
+  const answer = storyWriteAnswer(result)
+  return answer && (storyOf(answer.storyId) ?? answer.story)
+}
+
+/**
+ * The feature a story write changed: the one the answer names, else
+ * `featureId`, found in the story the write left behind — with no id at all,
+ * the last one an older call's whole story holds — else the answer's own id,
+ * title and status. Pure.
+ */
+export function writtenFeature<F extends { id: string }>(
+  result: unknown,
+  featureId: string | undefined,
+  storyOf: (storyId: string) => { features?: F[] } | undefined,
+): F | StoryWriteItem | undefined {
+  const answered = storyWriteAnswer(result)?.feature
+  const id = answered?.id ?? featureId
+  const features = asRecord(writtenStory(result, storyOf)).features
+  const held = Array.isArray(features) ? (features as F[]) : []
+  const found = id
+    ? held.find((feature) => feature.id === id)
+    : isWholeStory(result)
+      ? held[held.length - 1]
+      : undefined
+  return found ?? answered
+}
+
+/**
+ * The features in the order a `reorderFeature` call left them: the order an
+ * older call answered with, else the features of the story a write's short
+ * answer names, as `storyOf` knows it. Pure.
+ */
+export function reorderedFeatures(
+  result: unknown,
+  storyOf: (storyId: string) => { features?: unknown[] } | undefined,
+): unknown[] | undefined {
+  const answer = storyWriteAnswer(result)
+  if (answer) return storyOf(answer.storyId)?.features
+  const feature = extract(result, ['feature']) || result
+  const order =
+    extract(result, ['order']) || extract(feature, ['order']) || extract(feature, ['features'])
+  return Array.isArray(order) ? order : undefined
+}
+
+/** A read's line range as its row names it: an open start is line 1, an open end the end. Pure. */
+export function lineRangeLabel(startLine: unknown, endLine: unknown): string {
+  return `L${String(startLine ?? 1)}:L${String(endLine ?? 'end')}`
+}
+
+/** How many characters the read at `index` of a `readFileRanges` batch brought back; none when it failed. Pure. */
+export function readRangeChars(result: unknown, index: number): number | undefined {
+  if (!Array.isArray(result)) return undefined
+  const content = extract(result[index], ['content'])
+  return typeof content === 'string' ? content.length : undefined
 }
 
 /**

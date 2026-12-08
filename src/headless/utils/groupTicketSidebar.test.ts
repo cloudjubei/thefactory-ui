@@ -37,6 +37,7 @@ const listed = (
   kind: 'tickets',
   tabs: TABS,
   tab: 'review',
+  onlyMine: false,
   mine: section([{ id: 'all', rows: [row('ZNR-1'), row('ZNR-2')] }]),
   others: section([
     { id: 'reviewing', heading: GROUP_TICKETS_TEXT.reviewing, rows: [row('ZNR-804')] },

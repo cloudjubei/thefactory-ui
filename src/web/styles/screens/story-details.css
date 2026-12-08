@@ -159,6 +159,10 @@
   align-items: center;
   transition: opacity var(--motion-fast, 120ms) var(--easing-standard, ease);
 }
+.feature-row .story-plan-review {
+  grid-row: 4;
+  grid-column: 2 / 4;
+}
 .feature-row .col-blockers {
   grid-row: 3;
   grid-column: 2;

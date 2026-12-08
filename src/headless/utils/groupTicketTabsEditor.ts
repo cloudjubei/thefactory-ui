@@ -1,5 +1,6 @@
 import { parseTicketStatuses } from './colleagueReviewSource'
 import {
+  GROUP_TICKET_TABS_TEXT,
   GROUP_TICKET_NEW_TAB,
   GROUP_TICKET_SIDE_LABELS,
   GROUP_TICKET_STATUS_CATEGORIES,
@@ -15,6 +16,8 @@ import type {
   GroupTicketTabsChange,
   GroupTicketTabsEditorState,
   GroupTicketTabsEditorView,
+  GroupTicketTabsSuggestionState,
+  GroupTicketTabsSuggestionView,
   GroupTicketTabSideView,
 } from './groupTicketTabTypes'
 
@@ -136,5 +139,37 @@ export function groupTicketTabsEditorView(
     saving: saving > 0,
     ...(saveError ? { error: saveError } : {}),
     canAdd: tabs.tabs.length < GROUP_TICKET_TABS_MAX,
+    ...(state.suggestion && state.suggestedFor !== 'binding'
+      ? { suggestion: groupTicketTabsSuggestionView(state.suggestion, tabs.custom) }
+      : {}),
   }
+}
+
+/**
+ * Tabs suggested from the board as they are looked over: each with what it
+ * shows, by the board they come from, saying when using them replaces tabs
+ * the group set itself. Pure.
+ */
+export function groupTicketTabsSuggestionView(
+  suggestion: GroupTicketTabsSuggestionState | undefined,
+  custom: boolean,
+): GroupTicketTabsSuggestionView | undefined {
+  if (!suggestion) return undefined
+  if (suggestion.kind === 'reading') {
+    return { kind: 'reading', line: GROUP_TICKET_TABS_TEXT.suggesting }
+  }
+  if (suggestion.kind === 'failed') return { kind: 'failed', error: suggestion.error }
+  const { tabs, boardName } = suggestion.suggestion
+  return {
+    kind: 'ready',
+    heading: GROUP_TICKET_TABS_TEXT.suggestedHeading(boardName),
+    intro: GROUP_TICKET_TABS_TEXT.suggestedIntro,
+    rows: tabs.map((tab) => ({ id: tab.id, name: tab.name, summary: groupTicketTabSummary(tab) })),
+    ...(custom ? { replaces: GROUP_TICKET_TABS_TEXT.suggestedReplaces } : {}),
+  }
+}
+
+/** Whether a group's ticket connection was just bound, or changed to another, as Settings saw it. Pure. */
+export function isNewTicketBinding(before: string | undefined, after: string | undefined): boolean {
+  return after !== undefined && after !== before
 }

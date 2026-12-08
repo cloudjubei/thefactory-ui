@@ -15,6 +15,7 @@ import {
   ticketMoveDecisionOf,
   ticketMoveField,
 } from './groupTickets'
+import { groupTicketsOnlyMine, withGroupTicketsOnlyMine } from './groupTickets'
 import type { GroupTicketTab } from './groupTicketTabTypes'
 import { ticketRunIndex } from './ticketRunState'
 import type {
@@ -61,6 +62,7 @@ const state = (over: Partial<GroupTicketsState> = {}): GroupTicketsState => ({
   tab: undefined,
   byTab: {},
   tabCounts: {},
+  onlyMine: false,
   search: { ...NOT_READ, query: '' },
   starting: undefined,
   startError: null,
@@ -335,6 +337,11 @@ describe('the Tickets tab', () => {
       }),
     )
     expect(rowsOf(view.mine)[0]).not.toHaveProperty('replies')
+  })
+
+  it("says whether the tabs show only the person's own tickets", () => {
+    expect(shown(state()).onlyMine).toBe(false)
+    expect(shown(state({ onlyMine: true })).onlyMine).toBe(true)
   })
 
   it('says once that a tab holds nothing, and each side that has none', () => {
@@ -1185,5 +1192,19 @@ describe('ticketReviewStage', () => {
 
   it('reads no runs as none', () => {
     expect(ticketReviewStage({ reviewOpen: false, reviewRound: ROUND })).toBe('reviewed')
+  })
+})
+
+describe('the side of the Tickets tab remembered per group', () => {
+  it("is everyone's until a group is switched to Mine, each group on its own", () => {
+    expect(groupTicketsOnlyMine(undefined, 'osc')).toBe(false)
+    const saved = withGroupTicketsOnlyMine(undefined, 'osc', true)
+    expect(saved).toEqual({ osc: true })
+    expect(groupTicketsOnlyMine(saved, 'osc')).toBe(true)
+    expect(groupTicketsOnlyMine(saved, 'other')).toBe(false)
+  })
+
+  it('forgets a group switched back to All, keeping the others', () => {
+    expect(withGroupTicketsOnlyMine({ osc: true, b: true }, 'osc', false)).toEqual({ b: true })
   })
 })

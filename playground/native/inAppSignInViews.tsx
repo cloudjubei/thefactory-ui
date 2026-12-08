@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { View } from 'react-native'
 import {
   GitCredentialsProvider,
+  ProviderConnectionsProvider,
   SIGN_IN_SESSION_TEXT,
   type UseProjectGithubRepoResult,
 } from 'thefactory-ui/headless'
@@ -28,11 +29,25 @@ const LINEAR_ROW = {
   authType: 'oauth',
   hasCredential: false,
   onlyReads: false,
-  source: 'group',
-  groupId: 'osc',
+  source: 'connection',
+}
+
+const LINEAR_CONNECTION = {
+  id: 'linear',
+  name: 'Linear',
+  provider: 'mcp-server',
+  baseUrl: 'https://mcp.linear.example/mcp',
+  config: { authType: 'oauth' },
+  hasToken: false,
+  hasRefreshToken: false,
+  createdAt: '2026-12-01T09:00:00.000Z',
+  updatedAt: '2026-12-01T09:00:00.000Z',
+  scope: { groupIds: ['osc'] },
 }
 
 const MCP_ROUTES: FixtureRoutes = {
+  '/api/v1/provider-connections': () => [LINEAR_CONNECTION],
+  '/api/v1/provider-connections/new-items': () => [],
   '/api/v1/projects-groups/{id}/mcp-servers': () => [LINEAR_ROW],
   '/api/v1/projects-groups/{id}/mcp-servers/status': () => [
     { serverId: 'linear', status: 'needs-sign-in', toolCount: 0, omittedTools: 0, tools: [] },
@@ -95,7 +110,9 @@ export const IN_APP_SIGN_IN_VIEWS: NativeView[] = [
     render: () =>
       phone(
         <OnFixtures routes={MCP_ROUTES}>
-          <McpServerSettings owner={{ kind: 'group', groupId: 'osc' }} />
+          <ProviderConnectionsProvider>
+            <McpServerSettings owner={{ kind: 'group', groupId: 'osc' }} />
+          </ProviderConnectionsProvider>
         </OnFixtures>,
       ),
   },

@@ -32,6 +32,8 @@ export const PROCESS_LAUNCH_COPY = {
   starting: 'Starting…',
   refused: 'The run did not start.',
   noPlace: 'No project or group selected.',
+  stillNeeded: 'Still needed:',
+  gapInVariant: (variant: string, field: string): string => `${variant}: ${field}`,
 } as const
 
 /** How long a form rests before it is checked again. */

@@ -66,6 +66,8 @@ export type GroupTicketsListProps = TicketActions & {
   /** Where the tabs sit; a phone always shows them as a bar on top. */
   tabsLayout?: GroupTicketTabsLayout
   shownFirst?: GroupTicketsShown
+  /** Show only the person's own tickets (Mine) or everyone's (All); without it, All / Mine is not offered. */
+  onOnlyMineChange?: (mine: boolean) => void
 }
 
 type Listed = Extract<GroupTicketsView, { kind: 'tickets' }>
@@ -92,6 +94,7 @@ export default function GroupTicketsList({
   layout = GROUP_TICKETS_DEFAULT_LAYOUT,
   tabsLayout: _bar,
   shownFirst = 'mine',
+  onOnlyMineChange,
   ...actions
 }: GroupTicketsListProps) {
   const { theme } = useNativeTheme()
@@ -136,7 +139,9 @@ export default function GroupTicketsList({
       section={view.others}
     />
   )
-  const sides = segmented ? (
+  const sides = view.onlyMine ? (
+    yours
+  ) : segmented ? (
     <>
       <SegmentedControl
         ariaLabel={GROUP_TICKETS_TEXT.heading}
@@ -167,16 +172,32 @@ export default function GroupTicketsList({
 
   return (
     <View style={{ gap: nativeSpace[3], padding: nativeSpace[3] }}>
-      <Input
-        accessibilityLabel={GROUP_TICKETS_TEXT.search}
-        placeholder={GROUP_TICKETS_TEXT.searchHint}
-        value={query}
-        onChangeText={onQueryChange}
-        autoCapitalize="none"
-        autoCorrect={false}
-        clearButtonMode="while-editing"
-        returnKeyType="search"
-      />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: nativeSpace[2] }}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Input
+            accessibilityLabel={GROUP_TICKETS_TEXT.search}
+            placeholder={GROUP_TICKETS_TEXT.searchHint}
+            value={query}
+            onChangeText={onQueryChange}
+            autoCapitalize="none"
+            autoCorrect={false}
+            clearButtonMode="while-editing"
+            returnKeyType="search"
+          />
+        </View>
+        {onOnlyMineChange ? (
+          <SegmentedControl
+            ariaLabel={GROUP_TICKETS_TEXT.whose}
+            size="sm"
+            value={view.onlyMine ? 'mine' : 'all'}
+            onChange={(next) => onOnlyMineChange(next === 'mine')}
+            options={[
+              { value: 'all', label: GROUP_TICKETS_TEXT.all },
+              { value: 'mine', label: GROUP_TICKETS_TEXT.mineOnly },
+            ]}
+          />
+        ) : null}
+      </View>
       {view.startError ? <Alert variant="error">{view.startError}</Alert> : null}
       {view.offerError ? <Alert variant="error">{view.offerError}</Alert> : null}
       {view.search ? (

@@ -71,3 +71,18 @@ export function listMoveTarget(
   }
   return { id: visibleIds[to], side: to > from ? 'after' : 'before' }
 }
+
+/**
+ * How far to scroll a list of rows of these heights so a point in a row — or,
+ * at `index` past the last row, in what follows the rows — sits `margin`
+ * below the top; never above the top. Pure.
+ */
+export function listRevealOffset(
+  heights: readonly number[],
+  index: number,
+  within: number,
+  margin: number,
+): number {
+  const top = heights.slice(0, index).reduce((sum, h) => sum + h, 0)
+  return Math.max(0, top + within - margin)
+}

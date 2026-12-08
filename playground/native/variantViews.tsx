@@ -25,8 +25,11 @@ import { RunReportDecision } from '../../src/native/compound/process/RunReportRe
 import ProcessInputsEditor from '../../src/native/compound/process/ProcessInputsEditor'
 import { FAKE_GROUPS, FAKE_PROJECT_ID } from '../../src/fakeBackend/fixtures/projects'
 import {
+  FAKE_COMPARE_BRANCHES,
   FAKE_COMPARE_NOTES,
   FAKE_COMPARE_PARTLY,
+  FAKE_COMPARE_TWO_GAPS,
+  fakeCompareLog,
   FAKE_COMPARE_STACK,
   FAKE_COMPARE_TOOLS,
   fakeComparePreview,
@@ -246,7 +249,78 @@ function Card() {
   )
 }
 
-type CompareState = 'fresh' | 'partly' | 'pressed'
+type CompareState =
+  | 'fresh'
+  | 'partly'
+  | 'pressed'
+  | 'ref-open'
+  | 'ref-typed'
+  | 'ref-commit'
+  | 'gaps'
+  | 'gap-focused'
+
+/** One thing done to the card: a control pressed by its label or words, or a box typed into by its label. */
+type NativeStep = { press: string } | { type: string; text: string }
+
+/** What is done to the card for a state: the ref sheet opened, searched or picked from, or a gap's name pressed. */
+const COMPARE_STEPS: Partial<Record<CompareState, readonly NativeStep[]>> = {
+  'ref-open': [{ press: 'Backend ref' }],
+  'ref-typed': [{ press: 'Backend ref' }, { type: 'Search branches and commits', text: 'fix' }],
+  'ref-commit': [{ press: 'Backend ref' }, { press: 'Short sign-up: two steps instead of four' }],
+  'gap-focused': [{ press: 'What we are looking for' }],
+}
+
+const COMPARE_ASKED: Partial<Record<CompareState, Record<string, unknown>>> = {
+  partly: FAKE_COMPARE_PARTLY,
+  gaps: FAKE_COMPARE_TWO_GAPS,
+  'gap-focused': FAKE_COMPARE_TWO_GAPS,
+}
+
+function nativeTarget(step: NativeStep): HTMLElement | undefined {
+  if ('type' in step) {
+    return [...document.querySelectorAll<HTMLElement>('input,textarea')].find(
+      (el) => el.getAttribute('aria-label') === step.type,
+    )
+  }
+  const pressable = [...document.querySelectorAll<HTMLElement>('[role="button"]')]
+  return (
+    pressable.find((el) => el.getAttribute('aria-label') === step.press) ??
+    pressable.find((el) => el.textContent === step.press) ??
+    pressable.find((el) => el.getAttribute('aria-label')?.includes(step.press))
+  )
+}
+
+/** Does each step to the card in order, each once what it acts on is offered. */
+function DriveNative({ steps }: { steps: readonly NativeStep[] }) {
+  const joined = JSON.stringify(steps)
+  useEffect(() => {
+    const wanted = JSON.parse(joined) as NativeStep[]
+    if (wanted.length === 0) return undefined
+    let at = 0
+    const timer = setInterval(() => {
+      const step = wanted[at]
+      const target = step ? nativeTarget(step) : undefined
+      if (!step || !target) return
+      if ('type' in step) {
+        target.focus()
+        const proto = Object.getPrototypeOf(target) as object
+        Object.getOwnPropertyDescriptor(proto, 'value')?.set?.call(target, step.text)
+        target.dispatchEvent(new Event('input', { bubbles: true }))
+      } else {
+        const init = { bubbles: true, cancelable: true, button: 0, pointerId: 1, isPrimary: true }
+        for (const kind of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) {
+          target.dispatchEvent(
+            kind.startsWith('pointer') ? new PointerEvent(kind, init) : new MouseEvent(kind, init),
+          )
+        }
+      }
+      at += 1
+      if (at >= wanted.length) clearInterval(timer)
+    }, 400)
+    return () => clearInterval(timer)
+  }, [joined])
+  return null
+}
 
 /** Presses Start run once the form is read and the button is only held by its gaps. */
 function PressHeld({ on, children }: { on: boolean; children: ReactNode }) {
@@ -283,8 +357,15 @@ function CompareCard({ width, state }: { width: number; state: CompareState }) {
         '/api/v1/projects/{projectId}/tools/files': () => FAKE_COMPARE_TOOLS,
         '/api/v1/projects-groups': () =>
           FAKE_GROUPS.map((group) => ({ ...group, serveStack: FAKE_COMPARE_STACK })),
+        '/api/v1/projects/{projectId}/git/branches/unified': () => ({
+          ok: true,
+          result: { code: 0, stdout: '', stderr: '' },
+          branches: FAKE_COMPARE_BRANCHES,
+        }),
+        '/api/v1/projects/{projectId}/git/log': () => ({ commits: fakeCompareLog(Date.now()) }),
       }}
     >
+      <DriveNative steps={COMPARE_STEPS[state] ?? []} />
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 24 }}>
         <View style={{ width, maxWidth: '100%' }}>
           <PressHeld on={state === 'pressed'}>
@@ -292,7 +373,7 @@ function CompareCard({ width, state }: { width: number; state: CompareState }) {
               grant={processRunLaunchGrant({
                 processId: 'compare-variants',
                 chatRunner: 'cli',
-                ...(state === 'partly' ? { agent: { inputValues: FAKE_COMPARE_PARTLY } } : {}),
+                ...(COMPARE_ASKED[state] ? { agent: { inputValues: COMPARE_ASKED[state] } } : {}),
                 onLaunch: async () => {},
                 onCancel: noop,
               })}
@@ -331,7 +412,8 @@ export const VARIANT_VIEWS: NativeView[] = [
   { id: 'launch-card', title: 'Start a run: card in a chat', render: () => <Card /> },
   {
     id: 'launch-card-compare',
-    title: 'Start a run: compare card, by width (?width=370|640&state=fresh|partly|pressed)',
+    title:
+      'Start a run: compare card, by width (?width=370|640&state=fresh|partly|pressed|ref-open|ref-typed|ref-commit|gaps|gap-focused)',
     render: (address) => (
       <CompareCard
         width={Number(address.get('width') ?? 370)}

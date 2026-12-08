@@ -14,6 +14,8 @@ import {
   slackMessageLink,
   slackOAuthRedirectUrl,
   slackReviewSettingsView,
+  slackConnectionSignInBody,
+  slackSignInBody,
   slackWatchLinkProblem,
   startReactionName,
   ticketStatusesText,
@@ -523,6 +525,30 @@ describe('reviewThreadView', () => {
     })
   })
 
+  it('says a connection whose Used by left the group out, in the backend’s words', () => {
+    const problem = "'Acme Slack' isn't used by OSC; change its Used by in Settings → Connections"
+    expect(
+      reviewThreadView(
+        snapshot({
+          status: { ...WATCHING, connection: { id: 'slack-1', status: 'out-of-scope', problem } },
+        }),
+        NOW,
+      ),
+    ).toMatchObject({ label: 'Not used here', tone: 'stuck', why: problem })
+    expect(
+      reviewThreadView(
+        snapshot({
+          status: { ...WATCHING, connection: { id: 'slack-1', status: 'out-of-scope' } },
+        }),
+        NOW,
+      ),
+    ).toMatchObject({
+      label: 'Not used here',
+      tone: 'stuck',
+      why: 'Its Used by leaves this group out. Change it in Settings → Connections.',
+    })
+  })
+
   it('says each way a read ended', () => {
     const at = '2026-11-17T11:00:00.000Z'
     const lastRead = (poll: ReviewSourceStatus['lastPoll']) => {
@@ -846,5 +872,40 @@ describe('reviewBoxOfferLine', () => {
     expect(reviewBoxOfferLine({ author: 'Ana', postedAt: '2026-11-17T09:00:00.000Z' }, NOW)).toBe(
       'From Ana in Slack · 3 hours ago',
     )
+  })
+})
+
+describe('slackConnectionSignInBody', () => {
+  it('starts the new connection used by the scope given', () => {
+    expect(slackConnectionSignInBody(' A1B2 ', { projectIds: ['android'] })).toEqual({
+      name: 'Slack',
+      clientId: 'A1B2',
+      scope: { projectIds: ['android'] },
+    })
+  })
+
+  it('keeps a scope naming no one, so the connection starts used nowhere', () => {
+    expect(slackConnectionSignInBody('A1B2', {})).toEqual({
+      name: 'Slack',
+      clientId: 'A1B2',
+      scope: {},
+    })
+  })
+
+  it('leaves the scope off when none is given, so it is used everywhere', () => {
+    expect(slackConnectionSignInBody('A1B2', undefined)).toEqual({
+      name: 'Slack',
+      clientId: 'A1B2',
+    })
+  })
+})
+
+describe('slackSignInBody', () => {
+  it('signs in with the person’s Slack app, the new connection used by the group', () => {
+    expect(slackSignInBody(' A1B2 ', 'osc')).toEqual({
+      name: 'Slack',
+      clientId: 'A1B2',
+      scope: { groupIds: ['osc'] },
+    })
   })
 })

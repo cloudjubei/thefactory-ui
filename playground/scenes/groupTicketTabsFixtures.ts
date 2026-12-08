@@ -8,6 +8,8 @@ import {
   type GroupTicketsState,
   type GroupTicketTab,
   type GroupTicketTabsEditorView,
+  type GroupTicketTabsSuggestion,
+  type GroupTicketTabsSuggestionState,
   type ReviewCardMerge,
   type ReviewMergeJob,
   type ReviewMergeSnapshot,
@@ -381,6 +383,7 @@ export function oscTickets(
       ),
     },
     tabCounts: OSC_COUNTS,
+    onlyMine: false,
     search: { ...NOT_READ, query: '' },
     starting: undefined,
     startError: null,
@@ -676,11 +679,76 @@ export const mergeWith = (job: ReviewMergeJob | null): ReviewCardMerge =>
 export const editorView = (
   tabs: GroupTicketTab[],
   custom: boolean,
-  over: { saving?: number; saveError?: string } = {},
+  over: { saving?: number; saveError?: string; suggestion?: GroupTicketTabsSuggestionState } = {},
 ): GroupTicketTabsEditorView =>
   groupTicketTabsEditorView({
     tabs: { tabs, custom },
     readError: null,
     saving: over.saving ?? 0,
     saveError: over.saveError ?? null,
+    ...(over.suggestion ? { suggestion: over.suggestion, suggestedFor: 'settings' as const } : {}),
   })
+
+const suggested = (
+  id: string,
+  name: string,
+  statuses: string[],
+  side: 'incoming' | 'inProgress' | 'review' | 'test' | 'outgoing',
+): GroupTicketTab => {
+  const actions: Record<typeof side, Pick<GroupTicketTab, 'yours' | 'others'>> = {
+    incoming: { yours: ['take', 'discuss'], others: ['take', 'discuss'] },
+    inProgress: { yours: ['carry-on', 'discuss'], others: ['discuss'] },
+    review: { yours: ['replies', 'discuss'], others: ['review', 'approve-and-merge', 'discuss'] },
+    test: { yours: ['discuss'], others: ['discuss'] },
+    outgoing: { yours: ['discuss'], others: ['discuss'] },
+  }
+  return { id, name, statuses, sprint: side === 'outgoing' ? 'any' : 'open', ...actions[side] }
+}
+
+const ICEBOX_SUGGESTED: GroupTicketTab = {
+  id: 'icebox',
+  name: 'Icebox',
+  statuses: [],
+  sprint: 'not-open',
+  yours: ['take', 'discuss'],
+  others: ['take', 'discuss'],
+}
+
+/** What a fake Azure DevOps project's Stories board suggests: New, Active, Code Review, Closed. */
+export const AZURE_SUGGESTION: GroupTicketTabsSuggestion = {
+  source: 'board',
+  boardName: 'Stories',
+  tabs: [
+    suggested('new', 'New', ['New'], 'incoming'),
+    suggested('active', 'Active', ['Active'], 'inProgress'),
+    suggested('code-review', 'Code Review', ['Resolved'], 'review'),
+    suggested('closed', 'Closed', ['Closed'], 'outgoing'),
+    ICEBOX_SUGGESTED,
+  ],
+}
+
+/** What a fake Jira board suggests: To Do, In Progress, In Review, QA, Done. */
+export const JIRA_SUGGESTION: GroupTicketTabsSuggestion = {
+  source: 'board',
+  boardName: 'ENG board',
+  tabs: [
+    suggested('to-do', 'To Do', ['To Do'], 'incoming'),
+    suggested('in-progress', 'In Progress', ['In Progress'], 'inProgress'),
+    suggested('in-review', 'In Review', ['In Review', 'Code Review'], 'review'),
+    suggested('qa', 'QA', ['In QA'], 'test'),
+    suggested('done', 'Done', ['Done'], 'outgoing'),
+    ICEBOX_SUGGESTED,
+  ],
+}
+
+/** The Pending tab with only the person's own tickets, and every tab counting only theirs. */
+export function mineOnlyTickets(): GroupTicketsState {
+  return {
+    ...oscTickets(
+      'pending',
+      PENDING_TICKETS.filter((t) => t.mine),
+    ),
+    tabCounts: { pending: 2, 'in-progress': 1, 'in-review': 1, 'in-qa': 0, done: 6, icebox: 3 },
+    onlyMine: true,
+  }
+}

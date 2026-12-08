@@ -19,6 +19,7 @@ import {
   launchWorstCaseLine,
   pressProcessLaunch,
   processGrantTurnLimitView,
+  processLaunchGapsLine,
   processLaunchProblemTone,
   processLaunchVariants,
   processRunAskView,
@@ -33,6 +34,7 @@ import {
   toolsOwnerOfScope,
   type FakeDataInProduct,
   type LaunchCapsTyped,
+  type ProcessLaunchFocus,
   type PendingToolGrant,
 } from '../../../headless'
 import { useLaunchAgentPick } from '../../../headless/hooks/useLaunchAgentPick'
@@ -97,7 +99,8 @@ export default function ProcessRunLaunchPanel({
     asked,
     ...(groupStoryPick ? { groupStoryId: groupStoryPick } : {}),
   })
-  const { form, refusal, repos, draft, setDraft, inputValues, problem, marked } = launch
+  const { form, refusal, repos, draft, setDraft, inputValues, problem, marked, gaps } = launch
+  const [focus, setFocus] = useState<ProcessLaunchFocus>()
   const launchable = useLaunchableProcesses(scope)
   const storyless = useStorylessProcesses(scope)
   const launched = launchable.find((process) => process.id === summary.processId)
@@ -172,7 +175,22 @@ export default function ProcessRunLaunchPanel({
       })
   }
 
-  const cardProblem = refusal ?? problem?.message
+  const named = refusal === undefined && gaps.length > 0
+  const cardProblem = refusal ?? (named ? processLaunchGapsLine(gaps) : problem?.message)
+  const problemFields = named
+    ? {
+        lead: PROCESS_LAUNCH_COPY.stillNeeded,
+        fields: gaps.map((gap) => ({ key: gap.fieldKey, name: gap.name })),
+        onPick: (fieldKey: string) => {
+          const gap = gaps.find((one) => one.fieldKey === fieldKey)
+          setFocus((was) => ({
+            fieldKey,
+            ...(gap?.variantKey ? { variantKey: gap.variantKey } : {}),
+            seq: (was?.seq ?? 0) + 1,
+          }))
+        },
+      }
+    : undefined
   return (
     <div className="m-3 flex max-h-[min(80vh,720px)] min-h-0 flex-col">
       <ToolAskCard
@@ -182,6 +200,7 @@ export default function ProcessRunLaunchPanel({
         ready={draft !== undefined && launchCapsValid(capFields)}
         {...(cardProblem !== undefined ? { problem: cardProblem } : {})}
         problemTone={refusal === undefined && draft ? processLaunchProblemTone(draft) : 'error'}
+        {...(problemFields ? { problemFields } : {})}
         {...(draft ? { onBlockedApprove: () => setDraft(pressProcessLaunch(draft)) } : {})}
         onApprove={() => decide('once')}
         onDeny={() => decide('deny')}
@@ -197,6 +216,7 @@ export default function ProcessRunLaunchPanel({
             toolsRoots={toolsRoots}
             busy={busy}
             processChoices={processChoices}
+            {...(focus ? { focus } : {})}
             onChange={setDraft}
           />
         ) : !refusal ? (

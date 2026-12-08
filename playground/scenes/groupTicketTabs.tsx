@@ -6,7 +6,9 @@ import {
   GROUP_TICKET_PAGE_LAYOUTS,
   GROUP_TICKET_TABS_LAYOUT_LABELS,
   GROUP_TICKET_TABS_LAYOUTS,
+  GROUP_TICKET_TABS_TEXT,
   groupTicketsView,
+  groupTicketTabsSuggestionView,
   REVIEW_REPLY_BANNER_LAYOUT_LABELS,
   REVIEW_REPLY_BANNER_LAYOUTS,
   REVIEW_START_TEXT,
@@ -18,6 +20,8 @@ import {
   type GroupTicketsState,
   type GroupTicketTab,
   type GroupTicketTabsLayout,
+  type GroupTicketTabsSuggestion,
+  type GroupTicketTabsSuggestionState,
   type ReviewCardMerge,
   type ReviewCommitsView,
   type ReviewReplyBannerLayout,
@@ -28,6 +32,7 @@ import {
   GroupTicketPage,
   GroupTicketsList,
   GroupTicketTabsPanel,
+  GroupTicketTabsSuggestionCard,
   ModelChip,
   SegmentedControl,
 } from 'thefactory-ui/web'
@@ -35,6 +40,7 @@ import type { ModelInfo } from '../../src/headless/api'
 import type { Scene, SceneState } from '../showcase/types'
 import { REVIEW_TICKET } from './colleagueReviewFixtures'
 import {
+  AZURE_SUGGESTION,
   COMMITS_NEW,
   COMMITS_NONE,
   COMMITS_REWRITTEN,
@@ -43,9 +49,11 @@ import {
   emptyTab,
   IN_PROGRESS_TICKETS,
   IN_REVIEW_TICKETS,
+  JIRA_SUGGESTION,
   MERGE_MOVED,
   MERGE_NOT_MOVED,
   mergeWith,
+  mineOnlyTickets,
   OSC_TABS,
   oscTickets,
   OVERVIEW_FULL,
@@ -74,6 +82,9 @@ const framed = (width: Width, node: ReactNode) =>
 
 type TabsOptions = {
   state: GroupTicketsState
+  /** With it, All / Mine shows and switches to this state on Mine. */
+  mineState?: GroupTicketsState
+  startMine?: boolean
   tabsLayout?: GroupTicketTabsLayout
   layout?: GroupTicketsLayout
   shownFirst?: GroupTicketsShown
@@ -82,13 +93,24 @@ type TabsOptions = {
 }
 
 /** The Tickets tab on fixed data, its tabs switching on the page. */
-function Tabs({ state, tabsLayout, layout, shownFirst, commits, width = 'page' }: TabsOptions) {
+function Tabs({
+  state,
+  mineState,
+  startMine = false,
+  tabsLayout,
+  layout,
+  shownFirst,
+  commits,
+  width = 'page',
+}: TabsOptions) {
   const [tab, setTab] = useState(state.tab)
-  const shown = { ...state, tab }
+  const [onlyMine, setOnlyMine] = useState(startMine)
+  const shown = { ...(onlyMine && mineState ? mineState : state), tab }
   return framed(
     width,
     <GroupTicketsList
       view={groupTicketsView(shown, TABS_NOW, commits)}
+      {...(mineState ? { onOnlyMineChange: setOnlyMine } : {})}
       query=""
       onQueryChange={noop}
       onPickTab={setTab}
@@ -308,27 +330,94 @@ function Editor({
   openFirst,
   width = 'page',
   saveError,
+  board = AZURE_SUGGESTION,
+  suggestion: first,
 }: {
   start: GroupTicketTab[]
   custom: boolean
   openFirst?: string
   width?: Width
   saveError?: string
+  /** What Suggest from board answers. */
+  board?: GroupTicketTabsSuggestion | string
+  /** Start with a suggestion on screen — for a fixed showcase state. */
+  suggestion?: GroupTicketTabsSuggestionState
 }) {
   const [shown, setShown] = useState({ tabs: start, custom })
+  const [suggestion, setSuggestion] = useState(first)
   return framed(
     width,
     <div className="max-w-2xl p-4">
       <GroupTicketTabsPanel
-        view={editorView(shown.tabs, shown.custom, saveError ? { saveError } : {})}
+        view={editorView(shown.tabs, shown.custom, {
+          ...(saveError ? { saveError } : {}),
+          ...(suggestion ? { suggestion } : {}),
+        })}
         onChange={(change) =>
           setShown({ tabs: changeGroupTicketTabs(shown.tabs, change), custom: true })
         }
         onReset={() => setShown({ tabs: DEFAULTS_FOR_EDITOR, custom: false })}
         onRetry={noop}
+        onSuggest={() =>
+          setSuggestion(
+            typeof board === 'string'
+              ? { kind: 'failed', error: board }
+              : { kind: 'ready', suggestion: board },
+          )
+        }
+        onAcceptSuggestion={() => {
+          if (suggestion?.kind === 'ready') {
+            setShown({ tabs: suggestion.suggestion.tabs, custom: true })
+          }
+          setSuggestion(undefined)
+        }}
+        onDismissSuggestion={() => setSuggestion(undefined)}
         {...(openFirst ? { openFirst } : {})}
       />
     </div>,
+  )
+}
+
+const NO_BOARD = 'Could not read the Jira board: Jira has no board for ENG'
+
+/** Settings → Group → Ticket connection just saved, with the board's tabs proposed under it. */
+function BindingProposal({
+  provider,
+  suggestion: first,
+  width = 'page',
+}: {
+  provider: string
+  suggestion: GroupTicketTabsSuggestionState
+  width?: Width
+}) {
+  const [suggestion, setSuggestion] = useState<GroupTicketTabsSuggestionState | undefined>(first)
+  const view = groupTicketTabsSuggestionView(suggestion, false)
+  return framed(
+    width,
+    <section className="flex max-w-2xl flex-col gap-3 p-4">
+      <div className="flex flex-col gap-1">
+        <h3 className="m-0 text-base font-semibold">Ticket connection</h3>
+        <p className="m-0 text-sm text-(--text-secondary)">
+          Projects whose main group is Acme use this connection unless they choose their own.
+        </p>
+      </div>
+      <div className="flex items-center justify-between gap-2 rounded-md border border-(--border-subtle) bg-(--surface-raised) px-3 py-2 text-[13px]">
+        <span className="font-medium text-(--text-primary)">{provider}</span>
+        <span className="text-(--text-secondary)">Read and write</span>
+      </div>
+      <div className="flex items-center justify-end gap-2">
+        <span className="text-sm text-(--text-secondary)">Saved</span>
+      </div>
+      {view ? (
+        <GroupTicketTabsSuggestionCard
+          view={view}
+          ask={GROUP_TICKET_TABS_TEXT.proposalHeading}
+          cancelLabel={GROUP_TICKET_TABS_TEXT.notNow}
+          onAccept={() => setSuggestion(undefined)}
+          onCancel={() => setSuggestion(undefined)}
+        />
+      ) : null}
+    </section>,
   )
 }
 
@@ -449,6 +538,31 @@ export const GROUP_TICKET_TAB_SCENES: Scene[] = [
         description:
           'OSC’s six tabs, on Pending: the next ticket to take on top of Yours, Take ticket and Discuss on every row of both sides.',
         render: () => tabs({ state: PENDING_TAB() }),
+      },
+      {
+        id: 'whose-all',
+        title: 'All tickets, with All / Mine',
+        description:
+          'All / Mine beside the search: All, the default, lists everyone’s tickets in each tab. Press Mine to switch at once: only the person’s own, every tab counting only theirs. Remembered per group.',
+        render: () => tabs({ state: PENDING_TAB(), mineState: mineOnlyTickets() }),
+      },
+      {
+        id: 'whose-mine',
+        title: 'Just mine',
+        description:
+          'Mine: each tab lists and counts only the person’s own tickets; Others gives way, as all of them are theirs.',
+        render: () => tabs({ state: PENDING_TAB(), mineState: mineOnlyTickets(), startMine: true }),
+      },
+      {
+        id: 'whose-mine-phone',
+        title: 'Just mine, on a phone',
+        render: () =>
+          tabs({
+            state: PENDING_TAB(),
+            mineState: mineOnlyTickets(),
+            startMine: true,
+            width: 'phone',
+          }),
       },
       {
         id: 'tabs-in-progress',
@@ -626,6 +740,65 @@ export const GROUP_TICKET_TAB_SCENES: Scene[] = [
         render: () => <Editor start={OSC_TABS} custom openFirst="in-review" width="phone" />,
       },
       {
+        id: 'suggest-azure',
+        title: 'Suggested from an Azure board',
+        description:
+          'Suggest from board on the default tabs: a fake Azure DevOps Stories board gives a tab per column with its states (Code Review gets Review and Approve & merge, Closed any sprint), then an Icebox. Use these tabs puts them in and saves; Cancel changes nothing. Press Suggest from board again after either.',
+        render: () => (
+          <Editor
+            start={DEFAULTS_FOR_EDITOR}
+            custom={false}
+            suggestion={{ kind: 'ready', suggestion: AZURE_SUGGESTION }}
+          />
+        ),
+      },
+      {
+        id: 'suggest-jira-replaces',
+        title: 'Suggested from a Jira board, over own tabs',
+        description:
+          'A fake Jira board over tabs the group set itself: QA only Discuss, and a line says using them replaces the current tabs.',
+        render: () => (
+          <Editor
+            start={OSC_TABS}
+            custom
+            board={JIRA_SUGGESTION}
+            suggestion={{ kind: 'ready', suggestion: JIRA_SUGGESTION }}
+          />
+        ),
+      },
+      {
+        id: 'suggest-reading',
+        title: 'Reading the board',
+        render: () => (
+          <Editor start={DEFAULTS_FOR_EDITOR} custom={false} suggestion={{ kind: 'reading' }} />
+        ),
+      },
+      {
+        id: 'suggest-failed',
+        title: 'No board to suggest from',
+        description: 'The backend’s words say why; dismissing it changes nothing.',
+        render: () => (
+          <Editor
+            start={DEFAULTS_FOR_EDITOR}
+            custom={false}
+            board={NO_BOARD}
+            suggestion={{ kind: 'failed', error: NO_BOARD }}
+          />
+        ),
+      },
+      {
+        id: 'suggest-phone',
+        title: 'Suggested, on a phone',
+        render: () => (
+          <Editor
+            start={DEFAULTS_FOR_EDITOR}
+            custom={false}
+            width="phone"
+            suggestion={{ kind: 'ready', suggestion: AZURE_SUGGESTION }}
+          />
+        ),
+      },
+      {
         id: 'editor-refused',
         title: 'A change refused',
         description: 'The change is undone and the backend’s words say why.',
@@ -634,6 +807,64 @@ export const GROUP_TICKET_TAB_SCENES: Scene[] = [
             start={OSC_TABS}
             custom
             saveError="Tab names must differ: “In QA” is used twice."
+          />
+        ),
+      },
+    ],
+  },
+  {
+    id: 'ticket-tabs-proposal',
+    title: 'Ticket tabs proposed on binding',
+    component: 'GroupTicketTabsProposal · GroupTicketTabsSuggestionCard',
+    group: 'Settings',
+    description:
+      'Settings → Group → Ticket connection, right after a connection is bound or changed to another while the group has the default tabs: the tabs its board suggests show under Save, to use or leave. Nothing changes until Use these tabs; Not now puts it away. A group with its own tabs gets no proposal; Ticket tabs → Suggest from board still offers it.',
+    states: [
+      {
+        id: 'azure',
+        title: 'Azure DevOps bound',
+        render: () => (
+          <BindingProposal
+            provider="Azure DevOps · Acme Boards"
+            suggestion={{ kind: 'ready', suggestion: AZURE_SUGGESTION }}
+          />
+        ),
+      },
+      {
+        id: 'jira',
+        title: 'Jira bound',
+        render: () => (
+          <BindingProposal
+            provider="Jira · acme.atlassian.net"
+            suggestion={{ kind: 'ready', suggestion: JIRA_SUGGESTION }}
+          />
+        ),
+      },
+      {
+        id: 'reading',
+        title: 'Reading the board',
+        render: () => (
+          <BindingProposal provider="Jira · acme.atlassian.net" suggestion={{ kind: 'reading' }} />
+        ),
+      },
+      {
+        id: 'failed',
+        title: 'No board',
+        render: () => (
+          <BindingProposal
+            provider="Jira · acme.atlassian.net"
+            suggestion={{ kind: 'failed', error: NO_BOARD }}
+          />
+        ),
+      },
+      {
+        id: 'phone',
+        title: 'On a phone',
+        render: () => (
+          <BindingProposal
+            provider="Azure DevOps · Acme Boards"
+            suggestion={{ kind: 'ready', suggestion: AZURE_SUGGESTION }}
+            width="phone"
           />
         ),
       },

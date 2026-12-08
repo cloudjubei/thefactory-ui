@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   listDragSlot,
   listMoveTarget,
+  listRevealOffset,
   listRowShift,
   listSettleOffset,
   listSlotTops,
@@ -74,5 +75,21 @@ describe('listMoveTarget', () => {
     expect(listMoveTarget(visible, 1, 1)).toBeUndefined()
     expect(listMoveTarget(visible, 0, 3)).toBeUndefined()
     expect(listMoveTarget(visible, -1, 0)).toBeUndefined()
+  })
+})
+
+describe('listRevealOffset', () => {
+  it('scrolls a row to the top less the margin', () => {
+    expect(listRevealOffset(heights, 2, 0, 8)).toBe(92)
+    expect(listRevealOffset(heights, 3, 0, 8)).toBe(132)
+  })
+
+  it('scrolls to a point below the rows, in the footer', () => {
+    expect(listRevealOffset(heights, heights.length, 30, 8)).toBe(242)
+  })
+
+  it('never scrolls above the top', () => {
+    expect(listRevealOffset(heights, 0, 0, 8)).toBe(0)
+    expect(listRevealOffset([], 0, 4, 8)).toBe(0)
   })
 })

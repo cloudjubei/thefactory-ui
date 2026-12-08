@@ -1070,6 +1070,100 @@ describe('GroupTicketsStore', () => {
       expect(api.readGroupTickets).toHaveBeenCalledWith('osc', { tab: 'review' })
     })
 
+    describe("just the person's own", () => {
+      const scoped = (by: { all: GroupTicketList; mine: GroupTicketList }) =>
+        api.readGroupTickets.mockImplementation(async (_g: string, q: { mine?: boolean }) =>
+          q.mine ? by.mine : by.all,
+        )
+
+      it("switches at once, reading the tab on screen with only the person's own and their counts", async () => {
+        scoped({
+          all: list({ tickets: [ticket('A-1'), ticket('B-2')], tabCounts: { sprint: 2 } }),
+          mine: list({ tickets: [ticket('A-1')], tabCounts: { sprint: 1 } }),
+        })
+        const store = new GroupTicketsStore('osc')
+        await store.refresh()
+        const reading = store.setOnlyMine(true)
+        expect(store.getState().onlyMine).toBe(true)
+        expect(store.getState().byTab).toEqual({})
+        expect(store.getState().tabCounts).toEqual({})
+        await reading
+        expect(api.readGroupTickets).toHaveBeenLastCalledWith('osc', { tab: 'sprint', mine: true })
+        expect(keys(store.getState().byTab.sprint?.list)).toEqual(['A-1'])
+        expect(store.getState().tabCounts).toEqual({ sprint: 1 })
+      })
+
+      it('shows what each side read before at once on switching back, while it is read again', async () => {
+        scoped({
+          all: list({ tickets: [ticket('A-1'), ticket('B-2')], tabCounts: { sprint: 2 } }),
+          mine: list({ tickets: [ticket('A-1')], tabCounts: { sprint: 1 } }),
+        })
+        const store = new GroupTicketsStore('osc')
+        await store.refresh()
+        await store.setOnlyMine(true)
+        const back = store.setOnlyMine(false)
+        expect(keys(store.getState().byTab.sprint?.list)).toEqual(['A-1', 'B-2'])
+        expect(store.getState().tabCounts).toEqual({ sprint: 2 })
+        await back
+        expect(api.readGroupTickets).toHaveBeenLastCalledWith('osc', { tab: 'sprint' })
+      })
+
+      it('drops what a read of the other side answers once switched', async () => {
+        const reading = deferred<GroupTicketList>()
+        api.readGroupTickets.mockResolvedValueOnce(list({ tabCounts: { sprint: 2 } }))
+        const store = new GroupTicketsStore('osc')
+        await store.refresh()
+        api.readGroupTickets.mockReturnValueOnce(reading.promise)
+        const all = store.refresh()
+        api.readGroupTickets.mockResolvedValueOnce(
+          list({ tickets: [ticket('M-1')], tabCounts: { sprint: 1 } }),
+        )
+        await store.setOnlyMine(true)
+        reading.resolve(list({ tickets: [ticket('X-9')], tabCounts: { sprint: 9 } }))
+        await all
+        expect(keys(store.getState().byTab.sprint?.list)).toEqual(['M-1'])
+        expect(store.getState().tabCounts).toEqual({ sprint: 1 })
+      })
+
+      it('reads more and searches with the side on screen', async () => {
+        scoped({
+          all: list({ tickets: [] }),
+          mine: list({ tickets: [ticket('A-1')], nextPageToken: 'p2' }),
+        })
+        const store = new GroupTicketsStore('osc')
+        await store.setOnlyMine(true)
+        await store.refresh()
+        await store.loadMore('tab')
+        expect(api.readGroupTickets).toHaveBeenLastCalledWith('osc', {
+          tab: 'sprint',
+          mine: true,
+          nextPageToken: 'p2',
+        })
+        await store.search('pay')
+        expect(api.readGroupTickets).toHaveBeenLastCalledWith('osc', {
+          view: 'search',
+          q: 'pay',
+          mine: true,
+        })
+      })
+
+      it('does nothing for the side already shown, and starts on the side remembered before any read', async () => {
+        answers({})
+        const store = new GroupTicketsStore('osc')
+        const listener = vi.fn()
+        store.subscribe(listener)
+        store.primeOnlyMine(true)
+        expect(store.getState().onlyMine).toBe(true)
+        expect(listener).not.toHaveBeenCalled()
+        await store.setOnlyMine(true)
+        expect(api.readGroupTickets).not.toHaveBeenCalled()
+        await store.refresh()
+        expect(api.readGroupTickets).toHaveBeenLastCalledWith('osc', { tab: 'sprint', mine: true })
+        store.primeOnlyMine(false)
+        expect(store.getState().onlyMine).toBe(true)
+      })
+    })
+
     it('reads no more of a tab before the tabs are read', async () => {
       const store = new GroupTicketsStore('osc')
       await store.loadMore('tab')

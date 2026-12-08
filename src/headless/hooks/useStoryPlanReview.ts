@@ -1,0 +1,127 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+
+import { storyPlanDecisions, storyPlanRunPhase } from '../utils/storyPlanGate'
+import {
+  storyPlanFeatureTarget,
+  storyPlanReviewButtons,
+  storyPlanReviewShows,
+  storyPlanReviewStage,
+  storyPlanReviewView,
+} from '../utils/storyPlanReview'
+import {
+  STORY_PLAN_OVERVIEW_TARGET,
+  STORY_PLAN_REVIEW_FLASH_MS,
+  STORY_PLAN_REVIEW_HIDDEN_LINE,
+  STORY_PLAN_REVIEW_STAGES,
+} from '../utils/storyPlanReviewConstants'
+import type {
+  StoryPlanReview,
+  StoryPlanReviewFlash,
+  StoryPlanReviewRun,
+  StoryPlanReviewTarget,
+} from '../utils/storyPlanReviewTypes'
+import { useProcessRun } from './useProcessRun'
+import { useStoryPlan } from './useStoryPlan'
+
+function toggled(set: ReadonlySet<string>, id: string, on: boolean): Set<string> {
+  const next = new Set(set)
+  if (on) next.add(id)
+  else next.delete(id)
+  return next
+}
+
+/**
+ * A story's plan, reviewed on its page while its planning run waits at the
+ * plan gate: the view, what the person opened, jumps that outline what they
+ * land on, answers to the planner's questions shown at once, and the gate's
+ * three answers — shown decided the moment one is sent and held while it goes,
+ * the note for the planner kept until a decision goes through.
+ * Pass no run to review nothing.
+ */
+export function useStoryPlanReview(run: StoryPlanReviewRun | undefined): StoryPlanReview {
+  const live = useProcessRun(run?.id)
+  const current = live.run ?? run
+  const phase = current ? storyPlanRunPhase(current) : undefined
+  const deciding = live.answering?.choice
+  const stage = phase ? storyPlanReviewStage(phase, deciding) : undefined
+  const waiting = stage === 'waiting'
+  const plan = useStoryPlan(current?.projectId, current?.storyId, current?.updatedAt)
+  const reading = plan.reading
+  const view = useMemo(
+    () => (waiting && reading ? storyPlanReviewView(reading, plan.answering) : undefined),
+    [waiting, reading, plan.answering],
+  )
+  const [noteOpen, setNoteOpen] = useState(false)
+  const [note, setNote] = useState('')
+  const [only, setOnly] = useState(true)
+  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set())
+  const [overviewOpen, setOverviewOpen] = useState(false)
+  const [ownOpen, setOwnOpenSet] = useState<ReadonlySet<string>>(new Set())
+  const [flash, setFlash] = useState<StoryPlanReviewFlash | undefined>(undefined)
+  const flashes = useRef(0)
+
+  useEffect(() => {
+    if (!flash) return
+    const timer = setTimeout(() => setFlash(undefined), STORY_PLAN_REVIEW_FLASH_MS)
+    return () => clearTimeout(timer)
+  }, [flash])
+
+  const resume = live.resume
+  const decide = useCallback(
+    (choice: Parameters<StoryPlanReview['decide']>[0], sent?: string) => {
+      void resume(choice, sent).then((ok) => {
+        if (!ok) return
+        setNoteOpen(false)
+        setNote('')
+      })
+    },
+    [resume],
+  )
+
+  const jump = useCallback(
+    (target: StoryPlanReviewTarget) => {
+      setOnly(true)
+      if (target === STORY_PLAN_OVERVIEW_TARGET) setOverviewOpen(true)
+      const changed = Object.values(view?.features ?? {}).find(
+        (f) => f.mark === 'changed' && storyPlanFeatureTarget(f.id) === target,
+      )
+      if (changed) setOpened((set) => toggled(set, changed.id, true))
+      flashes.current += 1
+      setFlash({ target, key: flashes.current })
+    },
+    [view],
+  )
+
+  const answerQuestion = plan.answer
+  const stageCopy = stage ? STORY_PLAN_REVIEW_STAGES[stage] : undefined
+  return {
+    runId: current?.id,
+    stage,
+    waiting,
+    view,
+    title: stageCopy?.title ?? '',
+    ...(stageCopy?.line ? { line: stageCopy.line } : {}),
+    buttons: phase ? storyPlanReviewButtons(storyPlanDecisions(phase, deciding)) : [],
+    decide,
+    noteOpen: waiting && noteOpen,
+    setNoteOpen,
+    note,
+    setNote,
+    only,
+    setOnly,
+    isOpen: (featureId) => opened.has(featureId),
+    toggleOpen: (featureId) => setOpened((set) => toggled(set, featureId, !set.has(featureId))),
+    overviewOpen,
+    toggleOverview: () => setOverviewOpen((open) => !open),
+    isOwnOpen: (questionId) => ownOpen.has(questionId),
+    setOwnOpen: (questionId, open) => setOwnOpenSet((set) => toggled(set, questionId, open)),
+    flash,
+    jump,
+    answer: (questionId, answer) => void answerQuestion(questionId, answer),
+    shows: (featureId, passes) => storyPlanReviewShows(view, featureId, only, passes),
+    ...(view && only && view.hidden > 0
+      ? { hiddenLine: STORY_PLAN_REVIEW_HIDDEN_LINE(view.hidden) }
+      : {}),
+    error: plan.error ?? live.actionError,
+  }
+}

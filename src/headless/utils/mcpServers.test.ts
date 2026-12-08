@@ -9,6 +9,8 @@ import {
   mcpServerDraftProblem,
   mcpServerHost,
   mcpServerInputOf,
+  mcpServerOwnerUsedIn,
+  mcpServerOwnRows,
   mcpServersIntro,
   mcpServerViews,
   mcpToolsSummary,
@@ -653,5 +655,41 @@ describe('mcpServerRedirectProblem', () => {
     expect(mcpServerRedirectProblem('tracker://callback')).toBe(
       'Use a return address starting https:// or http://',
     )
+  })
+})
+
+describe('mcpServerOwnRows', () => {
+  const rows = [
+    row({ id: 'p', source: 'project' }),
+    row({ id: 'g', source: 'group', groupId: 'osc' }),
+    row({ id: 'c', source: 'connection' }),
+  ]
+
+  it('keeps a project’s own and its connections’ servers, not its group’s', () => {
+    expect(mcpServerOwnRows(PROJECT, rows).map((r) => r.id)).toEqual(['p', 'c'])
+  })
+
+  it('keeps every server of a group', () => {
+    expect(mcpServerOwnRows(GROUP, rows).map((r) => r.id)).toEqual(['p', 'g', 'c'])
+  })
+
+  it('keeps none before the servers are read', () => {
+    expect(mcpServerOwnRows(PROJECT, undefined)).toEqual([])
+  })
+})
+
+describe('mcpServerViews on a connection’s server', () => {
+  it('lets a project change a server it gets from a connection', () => {
+    const [view] = views({ rows: [row({ source: 'connection' })] })
+    expect(view?.readOnly).toBe(false)
+    expect(view?.sourceLabel).toBeUndefined()
+    expect(view?.canSetClient).toBe(true)
+  })
+})
+
+describe('mcpServerOwnerUsedIn', () => {
+  it('reads a group owner as the group, a project owner as the project', () => {
+    expect(mcpServerOwnerUsedIn(GROUP)).toEqual({ groupId: 'osc' })
+    expect(mcpServerOwnerUsedIn(PROJECT)).toEqual({ projectId: 'web' })
   })
 })

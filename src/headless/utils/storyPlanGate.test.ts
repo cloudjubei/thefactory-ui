@@ -75,6 +75,7 @@ const reading = (over: Partial<StoryPlanReading['view']> = {}): StoryPlanReading
     ...over,
   },
   planned,
+  featureChanges: [],
 })
 
 describe('isPlanGateStep', () => {

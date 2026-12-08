@@ -381,6 +381,12 @@ export {
   type GroupTicketTabsSettingsProps,
 } from './compound/settings/GroupTicketTabsSettings'
 export {
+  default as GroupTicketTabsProposal,
+  GroupTicketTabsSuggestionCard,
+  type GroupTicketTabsProposalProps,
+  type GroupTicketTabsSuggestionCardProps,
+} from './compound/settings/GroupTicketTabsSuggestion'
+export {
   default as TicketMoveField,
   type TicketMoveFieldProps,
 } from './compound/chat/TicketMoveField'
@@ -1146,6 +1152,7 @@ export {
 } from './compound/settings/GroupSlackSettings'
 export {
   default as GroupRecordingsSettings,
+  type GroupRecordingsSettingsProps,
   RecordingSitesPanel,
   type RecordingSitesPanelProps,
 } from './compound/settings/GroupRecordingsSettings'
@@ -1201,6 +1208,23 @@ export {
   default as ProviderConnectionsForm,
   type ProviderConnectionsFormProps,
 } from './compound/settings/ProviderConnectionsForm'
+export { default as ProviderConnectionsSettings } from './compound/settings/ProviderConnectionsSettings'
+export {
+  default as ConnectionUsedByEditor,
+  type ConnectionUsedByEditorProps,
+} from './compound/settings/ConnectionUsedByEditor'
+export {
+  default as ConnectionScopeChip,
+  type ConnectionScopeChipProps,
+} from './compound/settings/ConnectionScopeChip'
+export {
+  default as ScopedConnectionsSettings,
+  type ScopedConnectionsSettingsProps,
+} from './compound/settings/ScopedConnectionsSettings'
+export {
+  default as NewConnectionForm,
+  type NewConnectionFormProps,
+} from './compound/settings/NewConnectionForm'
 export {
   default as ProviderSignInRow,
   type ProviderSignInRowProps,
@@ -1440,9 +1464,52 @@ export {
 } from './compound/process/PlanGateMarkChip'
 export { default as PlanGateBlock, type PlanGateBlockProps } from './compound/process/PlanGateBlock'
 export {
-  default as StoryPlanCallout,
-  type StoryPlanCalloutProps,
-} from './compound/process/StoryPlanCallout'
+  default as StoryPlanStrip,
+  type StoryPlanStripProps,
+} from './compound/stories/storyPlan/StoryPlanStrip'
+export {
+  default as StoryPlanFeatureMark,
+  type StoryPlanFeatureMarkProps,
+} from './compound/stories/storyPlan/StoryPlanFeatureMark'
+export {
+  default as StoryPlanFeatureReview,
+  type StoryPlanFeatureReviewProps,
+} from './compound/stories/storyPlan/StoryPlanFeatureReview'
+export {
+  default as StoryPlanNewFeatureRow,
+  type StoryPlanNewFeatureRowProps,
+} from './compound/stories/storyPlan/StoryPlanNewFeatureRow'
+export {
+  default as StoryPlanOverviewMark,
+  type StoryPlanOverviewMarkProps,
+} from './compound/stories/storyPlan/StoryPlanOverviewMark'
+export {
+  default as StoryPlanOverviewReview,
+  type StoryPlanOverviewReviewProps,
+} from './compound/stories/storyPlan/StoryPlanOverviewReview'
+export {
+  default as StoryPlanHiddenNote,
+  type StoryPlanHiddenNoteProps,
+} from './compound/stories/storyPlan/StoryPlanHiddenNote'
+export {
+  default as StoryPlanQuestion,
+  type StoryPlanQuestionProps,
+} from './compound/stories/storyPlan/StoryPlanQuestion'
+export {
+  default as StoryPlanFieldBoxes,
+  type StoryPlanFieldBoxesProps,
+} from './compound/stories/storyPlan/StoryPlanFieldBoxes'
+export {
+  default as PlanGateFieldDetail,
+  type PlanGateFieldDetailProps,
+} from './compound/process/PlanGateFieldDetail'
+export {
+  storyPlanFlashStyle,
+  storyPlanReviewFeature,
+  storyPlanRowStyle,
+  storyPlanTitleStyle,
+  storyPlanToneColor,
+} from './compound/stories/storyPlan/storyPlanRow'
 export { default as PlanApproved, type PlanApprovedProps } from './compound/process/PlanApproved'
 export {
   default as PlanApprovedLine,

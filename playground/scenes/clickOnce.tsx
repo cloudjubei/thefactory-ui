@@ -91,3 +91,49 @@ export function ClearTicks({
     </div>
   )
 }
+
+/** One thing done to a page: a box focused or typed into by its label, or a button or option pressed by its words or label. */
+export type DriveStep = { focus: string } | { type: string; text: string } | { press: string }
+
+function stepTarget(host: HTMLElement, step: DriveStep): HTMLElement | undefined {
+  if ('press' in step) {
+    return [...host.querySelectorAll<HTMLElement>('button,[role="button"],[role="option"]')].find(
+      (el) =>
+        el.textContent === step.press ||
+        el.getAttribute('aria-label') === step.press ||
+        (el.getAttribute('role') === 'option' && el.textContent?.includes(step.press)),
+    )
+  }
+  const label = 'focus' in step ? step.focus : step.type
+  return [...host.querySelectorAll<HTMLElement>('input,textarea')].find(
+    (el) => el.getAttribute('aria-label') === label,
+  )
+}
+
+/** Does each step to a page in order, each once what it acts on is offered. */
+export function Drive({ steps, children }: { steps: readonly DriveStep[]; children: ReactNode }) {
+  const [host, setHost] = useState<HTMLDivElement | null>(null)
+  const joined = JSON.stringify(steps)
+  useEffect(() => {
+    if (!host) return undefined
+    const wanted = JSON.parse(joined) as DriveStep[]
+    if (wanted.length === 0) return undefined
+    let at = 0
+    const timer = setInterval(() => {
+      const step = wanted[at]
+      const target = step ? stepTarget(host, step) : undefined
+      if (!step || !target) return
+      if ('press' in step) target.click()
+      else target.focus()
+      if ('type' in step) {
+        const proto = Object.getPrototypeOf(target) as object
+        Object.getOwnPropertyDescriptor(proto, 'value')?.set?.call(target, step.text)
+        target.dispatchEvent(new Event('input', { bubbles: true }))
+      }
+      at += 1
+      if (at >= wanted.length) clearInterval(timer)
+    }, 250)
+    return () => clearInterval(timer)
+  }, [host, joined])
+  return <div ref={setHost}>{children}</div>
+}

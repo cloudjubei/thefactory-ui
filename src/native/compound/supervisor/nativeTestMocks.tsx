@@ -52,7 +52,7 @@ type Pressed = {
   accessibilityHint?: string
   accessibilityRole?: string
   disabled?: boolean
-  accessibilityState?: { expanded?: boolean; selected?: boolean }
+  accessibilityState?: { expanded?: boolean; selected?: boolean; checked?: boolean }
 }
 
 type Viewed = {
@@ -64,7 +64,7 @@ type Viewed = {
   accessibilityRole?: string
 }
 
-/** The react-native parts the supervisor drawer, its button and the queue chip use, as DOM, for their tests. */
+/** The react-native parts the supervisor drawer, its button, the queue chip and the story plan review use, as DOM, for their tests. */
 export const reactNativeMock = {
   View: MockView,
   ScrollView: MockScrollView,
@@ -91,8 +91,11 @@ export const reactNativeMock = {
     accessibilityState,
   }: Pressed) => (
     <button
-      role={accessibilityRole === 'tab' ? 'tab' : undefined}
+      role={
+        accessibilityRole === 'tab' || accessibilityRole === 'radio' ? accessibilityRole : undefined
+      }
       aria-label={accessibilityLabel}
+      aria-checked={accessibilityState?.checked}
       title={accessibilityHint}
       aria-expanded={accessibilityState?.expanded}
       aria-selected={accessibilityState?.selected}

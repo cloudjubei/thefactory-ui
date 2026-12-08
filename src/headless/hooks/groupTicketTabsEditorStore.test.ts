@@ -1,10 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { GroupTicketTab, GroupTicketTabs } from '../utils/groupTicketTabTypes'
 
-const api = vi.hoisted(() => ({ readGroupTicketTabs: vi.fn(), saveGroupTicketTabs: vi.fn() }))
+const api = vi.hoisted(() => ({
+  readGroupTicketTabs: vi.fn(),
+  saveGroupTicketTabs: vi.fn(),
+  readSuggestedGroupTicketTabs: vi.fn(),
+}))
 vi.mock('../api/groupTicketTabsApi', () => api)
 
-import { GroupTicketTabsEditorStore } from './groupTicketTabsEditorStore'
+import {
+  GroupTicketTabsEditorStore,
+  groupTicketTabsEditorStoreFor,
+} from './groupTicketTabsEditorStore'
 
 const tab = (id: string, over: Partial<GroupTicketTab> = {}): GroupTicketTab => ({
   id,
@@ -40,6 +47,7 @@ const readStore = async (onSaved = vi.fn()) => {
 beforeEach(() => {
   api.readGroupTicketTabs.mockReset()
   api.saveGroupTicketTabs.mockReset()
+  api.readSuggestedGroupTicketTabs.mockReset()
 })
 
 describe('GroupTicketTabsEditorStore', () => {
@@ -145,5 +153,100 @@ describe('GroupTicketTabsEditorStore', () => {
     const store = new GroupTicketTabsEditorStore('osc', vi.fn())
     store.change({ kind: 'add' })
     expect(api.saveGroupTicketTabs).not.toHaveBeenCalled()
+  })
+})
+
+describe('tabs suggested from the board', () => {
+  const SUGGESTED = {
+    tabs: [tab('new', { name: 'New' }), tab('icebox', { name: 'Icebox' })],
+    source: 'board' as const,
+    boardName: 'Stories',
+  }
+
+  it('reads what the board suggests, showing it is reading until it answers', async () => {
+    const store = await readStore()
+    const reading = deferred<typeof SUGGESTED>()
+    api.readSuggestedGroupTicketTabs.mockReturnValueOnce(reading.promise)
+    const suggesting = store.suggest()
+    expect(store.getState().suggestion).toEqual({ kind: 'reading' })
+    reading.resolve(SUGGESTED)
+    await suggesting
+    expect(api.readSuggestedGroupTicketTabs).toHaveBeenCalledWith('osc')
+    expect(store.getState().suggestion).toEqual({ kind: 'ready', suggestion: SUGGESTED })
+    expect(store.getState().suggestedFor).toBe('settings')
+    expect(store.getState().tabs).toEqual(DEFAULTS)
+  })
+
+  it('says why the board could not be read', async () => {
+    const store = await readStore()
+    api.readSuggestedGroupTicketTabs.mockRejectedValueOnce(new Error('no board'))
+    await store.suggest()
+    expect(store.getState().suggestion).toEqual({ kind: 'failed', error: 'no board' })
+    api.readSuggestedGroupTicketTabs.mockRejectedValueOnce({})
+    await store.suggest()
+    expect(store.getState().suggestion).toEqual({
+      kind: 'failed',
+      error: 'Could not read the board.',
+    })
+  })
+
+  it('puts the suggested tabs in at once on accepting, and saves them', async () => {
+    const onSaved = vi.fn()
+    const store = await readStore(onSaved)
+    api.readSuggestedGroupTicketTabs.mockResolvedValueOnce(SUGGESTED)
+    await store.suggest()
+    api.saveGroupTicketTabs.mockResolvedValueOnce({ tabs: SUGGESTED.tabs, custom: true })
+    store.acceptSuggestion()
+    expect(store.getState().suggestion).toBeUndefined()
+    expect(store.getState().tabs).toEqual({ tabs: SUGGESTED.tabs, custom: true })
+    await store.idle()
+    expect(api.saveGroupTicketTabs).toHaveBeenCalledWith('osc', SUGGESTED.tabs)
+    expect(onSaved).toHaveBeenCalledWith({ tabs: SUGGESTED.tabs, custom: true })
+  })
+
+  it('undoes accepted tabs the backend refuses, with why', async () => {
+    const store = await readStore()
+    api.readSuggestedGroupTicketTabs.mockResolvedValueOnce(SUGGESTED)
+    await store.suggest()
+    api.saveGroupTicketTabs.mockRejectedValueOnce(new Error('ticketTabs[0].name too long'))
+    store.acceptSuggestion()
+    await store.idle()
+    expect(store.getState().tabs).toEqual(DEFAULTS)
+    expect(store.getState().saveError).toBe('ticketTabs[0].name too long')
+  })
+
+  it('changes nothing on cancelling, and drops a suggestion still coming', async () => {
+    const store = await readStore()
+    const reading = deferred<typeof SUGGESTED>()
+    api.readSuggestedGroupTicketTabs.mockReturnValueOnce(reading.promise)
+    const suggesting = store.suggest()
+    store.dismissSuggestion()
+    reading.resolve(SUGGESTED)
+    await suggesting
+    expect(store.getState().suggestion).toBeUndefined()
+    store.acceptSuggestion()
+    expect(api.saveGroupTicketTabs).not.toHaveBeenCalled()
+  })
+
+  it("proposes the board's tabs once a connection is bound only while the tabs are the defaults", async () => {
+    api.readGroupTicketTabs.mockResolvedValueOnce(DEFAULTS)
+    api.readSuggestedGroupTicketTabs.mockResolvedValue(SUGGESTED)
+    const store = new GroupTicketTabsEditorStore('osc', vi.fn())
+    await store.proposeIfDefault()
+    expect(api.readGroupTicketTabs).toHaveBeenCalledTimes(1)
+    expect(store.getState().suggestion).toEqual({ kind: 'ready', suggestion: SUGGESTED })
+    expect(store.getState().suggestedFor).toBe('binding')
+    store.dismissSuggestion()
+    api.readGroupTicketTabs.mockResolvedValueOnce({ tabs: [tab('mine')], custom: true })
+    await store.proposeIfDefault()
+    expect(store.getState().suggestion).toBeUndefined()
+    expect(api.readSuggestedGroupTicketTabs).toHaveBeenCalledTimes(1)
+  })
+
+  it('is one store per group, for Settings and the binding to share', () => {
+    const onSaved = vi.fn()
+    const a = groupTicketTabsEditorStoreFor('g-a', onSaved)
+    expect(groupTicketTabsEditorStoreFor('g-a', vi.fn())).toBe(a)
+    expect(groupTicketTabsEditorStoreFor('g-b', onSaved)).not.toBe(a)
   })
 })
