@@ -2268,6 +2268,7 @@ export type CompletionUserMessage = {
     repeats?: number
   }
   requestOnly?: boolean
+  closingContextKept?: string
 }
 
 export type CompletionPromptPrefixParts = {
@@ -2476,6 +2477,7 @@ export type CompletionAssistantMessage = {
   files?: Array<string>
   appNotes?: Array<ChatAppNote>
   toolsAttached?: number
+  closingContextSent?: string
   turnToolNames?: Array<string>
   cliRunId?: string
   featureRequestId?: string
@@ -2954,6 +2956,8 @@ export type McpHostJobEndedBy = {
   reason: string
   limitMs?: number
   attempt?: number
+  ranMs?: number
+  waitedMs?: number
 }
 
 export type BackgroundJobView = {
@@ -2983,6 +2987,8 @@ export type BackgroundJobView = {
     reason: string
     limitMs?: number
     attempt?: number
+    ranMs?: number
+    waitedMs?: number
   }
   result?: string
 }
@@ -3021,6 +3027,8 @@ export type BackgroundJobCancelOutcome = {
       reason: string
       limitMs?: number
       attempt?: number
+      ranMs?: number
+      waitedMs?: number
     }
     result?: string
   }
@@ -3034,12 +3042,47 @@ export type BackgroundJobOverran = {
   runningForSec: number
   limitSec: number
   attempt?: number
+  waitedSec?: number
+  asleepSec?: number
   reason: string
   route: BackgroundJobRoute
   agentRunId?: string
   chatContextId?: string
   projectId?: string
   processRunId?: string
+}
+
+export type BackgroundJobRecord = {
+  jobId: string
+  call: string
+  startedAt: number
+  owner: BackgroundJobOwner
+}
+
+export type McpLostHostJob = {
+  jobId: string
+  call: string
+  startedAt: number
+  lostAt: number
+}
+
+export type LostBackgroundJob = {
+  jobId: string
+  call: string
+  startedAt: number
+  lostAt: number
+  owner: {
+    route: BackgroundJobRoute
+    agentRunId?: string
+    chatContextId?: string
+    projectId?: string
+    processRunId?: string
+  }
+}
+
+export type BackgroundJobRecordsFile = {
+  running: Array<BackgroundJobRecord>
+  lost: Array<LostBackgroundJob>
 }
 
 export type CapabilityId =
@@ -8869,6 +8912,35 @@ export type CodeIntelToolsOptions = {
   }
 }
 
+export type CodeIntelMemberEntry = {
+  path: string
+  declPath?: string
+  implPath?: string
+  description?: string
+  dependencies: Array<string>
+}
+
+export type CodeIntelPackageEntry = {
+  path: string
+  description?: string
+  members: {
+    [key: string]: CodeIntelMemberEntry
+  }
+}
+
+export type CodeIntelCatalogue = {
+  [key: string]: CodeIntelPackageEntry
+}
+
+export type CodeIntelFingerprints = {
+  [key: string]: string
+}
+
+export type CodeIntelSeed = {
+  catalogue: CodeIntelCatalogue
+  fingerprints: CodeIntelFingerprints
+}
+
 export type CodeIntelEngineSetup = {
   projectRoot: string
   opts?: {
@@ -8887,6 +8959,10 @@ export type CodeIntelEngineSetup = {
     codeIntel?: {
       parseTimeoutMs?: number
     }
+  }
+  seed?: {
+    catalogue: CodeIntelCatalogue
+    fingerprints: CodeIntelFingerprints
   }
 }
 
@@ -8918,6 +8994,9 @@ export type CodeIntelEngineCall =
       packageName: string
     }
   | {
+      kind: 'snapshot'
+    }
+  | {
       kind: 'close'
     }
 
@@ -8942,6 +9021,12 @@ export type CodeIntelEngineMessage =
       update: CodeIntelUpdate
     }
 
+export type CodeIntelFingerprintFile = {
+  path: string
+  size: number
+  mtimeMs: number
+}
+
 export type CodeIntelMemberKind =
   | 'interface'
   | 'type'
@@ -8959,26 +9044,6 @@ export type CodeIntelMember = {
   description?: string
   dependencies: Array<string>
   code: string
-}
-
-export type CodeIntelMemberEntry = {
-  path: string
-  declPath?: string
-  implPath?: string
-  description?: string
-  dependencies: Array<string>
-}
-
-export type CodeIntelPackageEntry = {
-  path: string
-  description?: string
-  members: {
-    [key: string]: CodeIntelMemberEntry
-  }
-}
-
-export type CodeIntelCatalogue = {
-  [key: string]: CodeIntelPackageEntry
 }
 
 export type CodeIntelValueFlowEdge = {
@@ -10950,6 +11015,11 @@ export type ProviderOAuthPendingSignIn = {
   redirectUri: string
 }
 
+export type ProviderConnectionScope = {
+  groupIds?: Array<string>
+  projectIds?: Array<string>
+}
+
 export type ProviderConnectionEntry = {
   id: string
   name: string
@@ -10973,6 +11043,10 @@ export type ProviderConnectionEntry = {
   baseUrl?: string
   config?: {
     [key: string]: string
+  }
+  scope?: {
+    groupIds?: Array<string>
+    projectIds?: Array<string>
   }
   createdAt: string
   updatedAt: string
@@ -11519,6 +11593,10 @@ export type ProviderConnectionCreateInput = {
   config?: {
     [key: string]: string
   }
+  scope?: {
+    groupIds?: Array<string>
+    projectIds?: Array<string>
+  }
 }
 
 export type SlackOAuthConnectionFields = {
@@ -11681,6 +11759,12 @@ export type GitCredentialCreateInput = {
   scopes?: Array<string>
 }
 
+export type ProviderConnectionUseContext = {
+  groupId?: string
+  projectId?: string
+  mainGroupId?: string
+}
+
 export type CliAuthCacheEntry = {
   id: string
   name: string
@@ -11795,6 +11879,10 @@ export type RedactedProviderConnectionEntry = {
   baseUrl?: string
   config?: {
     [key: string]: string
+  }
+  scope?: {
+    groupIds?: Array<string>
+    projectIds?: Array<string>
   }
   createdAt: string
   updatedAt: string
@@ -13588,6 +13676,8 @@ export type EfficiencyFinding = {
     runningForSec: number
     limitSec: number
     attempt?: number
+    waitedSec?: number
+    asleepSec?: number
     reason: string
     route: BackgroundJobRoute
     agentRunId?: string
@@ -14592,8 +14682,8 @@ export type SearchHit = FileSearchHit | RecordSearchHit
 
 export type ReadFileRangeQuery = {
   path: string
-  startLine: number
-  endLine: number
+  startLine?: number
+  endLine?: number
 }
 
 export type ReadFileRangesResult =
@@ -14614,6 +14704,8 @@ export type GrepFilesQuery = {
   path?: string
   pattern: string
   glob?: string
+  limit?: number
+  context?: number
 }
 
 export type GrepFilesResult =
@@ -17493,6 +17585,8 @@ export type McpHostJobWatch = {
   attempt?: number
   limitMs?: number
   endsBy?: number
+  attemptStartedAt?: number
+  asleepMs?: number
   progress?: {
     done: number
     total?: number
@@ -17501,48 +17595,6 @@ export type McpHostJobWatch = {
   command?: {
     startedAt: number
     containerEndedAt?: number
-  }
-}
-
-export type McpHostJobWatchSource = {
-  state: {
-    attempt?: number
-    limitMs?: number
-    endsBy?: number
-    progress?: {
-      done: number
-      total?: number
-    }
-    lastActivityAt?: number
-    command?: {
-      startedAt: number
-      containerEndedAt?: number
-    }
-  }
-}
-
-export type McpCallNoteSlot = {
-  note?: {
-    reason: string
-    since: number
-    advice?: string
-  }
-  dropped?: unknown
-  watcher?: {
-    state: {
-      attempt?: number
-      limitMs?: number
-      endsBy?: number
-      progress?: {
-        done: number
-        total?: number
-      }
-      lastActivityAt?: number
-      command?: {
-        startedAt: number
-        containerEndedAt?: number
-      }
-    }
   }
 }
 
@@ -17583,6 +17635,8 @@ export type McpHostJob = {
     attempt?: number
     limitMs?: number
     endsBy?: number
+    attemptStartedAt?: number
+    asleepMs?: number
     progress?: {
       done: number
       total?: number
@@ -17598,7 +17652,10 @@ export type McpHostJob = {
     reason: string
     limitMs?: number
     attempt?: number
+    ranMs?: number
+    waitedMs?: number
   }
+  asleepMs?: number
 }
 
 export type McpHostJobView =
@@ -17672,12 +17729,6 @@ export type ToolCallAsk = {
     [key: string]: unknown
   }
   noPermanentGrant: boolean
-}
-
-export type ToolCallJobsOptions = {
-  budgetMs: number
-  waitMaxMs?: number
-  byMessage: boolean
 }
 
 export type ToolCallJobSchema = {
@@ -20555,6 +20606,11 @@ export type ProcessRetryDecision = {
   of: string
 }
 
+export type ProcessScriptFile = {
+  name: string
+  bytes: number
+}
+
 export type ProjectCheckQueueScope = 'project' | 'host' | 'launch'
 
 export type ProcessQueueWait = {
@@ -21020,6 +21076,7 @@ export type ProcessLedgerEntry = {
   }
   resumes?: string
   scriptCheckpoint?: unknown
+  scriptFiles?: Array<ProcessScriptFile>
   retries?: Array<ProcessStepRetry>
   backoffMs?: number
   backoffSince?: number
@@ -21187,6 +21244,7 @@ export type UiServedStackPart = {
     files: Array<string>
   }
   warnings?: Array<string>
+  reusedBuild?: true
   checkoutDir?: string
 }
 
@@ -26672,6 +26730,17 @@ export type ProjectCheckRelatedTests = {
   source: string
 }
 
+export type ProjectCheckFilesRunTool = {
+  args: Array<string>
+  minMajor: number
+}
+
+export type ProjectCheckFilesRun = {
+  argv: Array<string>
+  tool: string
+  source: string
+}
+
 export type ProjectCheckRelatedSelection =
   | {
       by: 'playwright-specs'
@@ -26799,6 +26868,11 @@ export type ProjectCheck = {
   formatFix?: {
     argv: Array<string>
     takesFiles: boolean
+    source: string
+  }
+  filesRun?: {
+    argv: Array<string>
+    tool: string
     source: string
   }
   testReport?: {
@@ -27456,6 +27530,7 @@ export type ProjectGeneratorRun =
       changes: Array<ProjectGeneratorOutputChange>
       inputs?: Array<ProjectGeneratorInputProvenance>
       scopes?: Array<ProjectGeneratorInputScope>
+      reused?: true
     }
   | {
       ran: false
@@ -27538,6 +27613,17 @@ export type ScopeProjectGeneratorLegInputsInput = {
 export type ScopedProjectGeneratorLegInputs = {
   contents?: unknown
   scope: ProjectGeneratorInputScope
+}
+
+export type ProjectGeneratorFingerprintInput = {
+  path: string
+  digest: string
+}
+
+export type ProjectGeneratorFingerprintFacts = {
+  checkoutRoot: string
+  generator: ProjectGeneratorSetting
+  inputs: Array<ProjectGeneratorFingerprintInput>
 }
 
 export type DecisionFields = {
@@ -36535,6 +36621,26 @@ export type ScriptCheckpointResult = {
   saved: true
 }
 
+export type ScriptSessionFileEncoding = 'utf8' | 'base64'
+
+export type ScriptSessionFileRequest = {
+  name: string
+  content: string
+  encoding?: 'utf8' | 'base64'
+}
+
+export type ScriptSessionFileResult = {
+  saved: true
+  bytes: number
+}
+
+export type ScriptResumeSource = {
+  fromEntryId: string
+  checkpoint: unknown
+  files: Array<ProcessScriptFile>
+  segment: number
+}
+
 export type ProcessScriptResumeEvidence = {
   id: string
   kind: string
@@ -36543,9 +36649,19 @@ export type ProcessScriptResumeEvidence = {
   bytes?: number
 }
 
+export type ProcessScriptResumeFiles = {
+  dir: string
+  files: Array<ProcessScriptFile>
+}
+
 export type ProcessScriptResume = {
   checkpoint: unknown
   evidence: Array<ProcessScriptResumeEvidence>
+  segment: number
+  files?: {
+    dir: string
+    files: Array<ProcessScriptFile>
+  }
 }
 
 export type ScriptHostScope = {
@@ -39389,6 +39505,7 @@ export type UiServeStackRequest = {
   }
   signal?: unknown
   logDir?: string
+  keepBuildsDir?: string
 }
 
 export type UiServeLogs = {
@@ -39416,6 +39533,29 @@ export type UiServeHostTerms = {
     dir: string
     trailFile?: string
   }
+  keepDir?: string
+}
+
+export type UiKeptBuildPrepared = {
+  warnings: Array<string>
+  overlayFiles: Array<ReviewEvidenceOverlayFile>
+  patch?: {
+    summary: string
+    files: Array<string>
+  }
+}
+
+export type UiKeptBuildStamp = {
+  tree: string
+  prepared?: {
+    warnings: Array<string>
+    overlayFiles: Array<ReviewEvidenceOverlayFile>
+    patch?: {
+      summary: string
+      files: Array<string>
+    }
+  }
+  build?: string
 }
 
 export type UiServeKeptFile = {
@@ -46829,6 +46969,14 @@ export type ProcessFanOutChildEvidence = {
   }>
 }
 
+export type ProcessScriptFileSaved =
+  | {
+      saved: ProcessScriptFile
+    }
+  | {
+      refused: string
+    }
+
 export type ProcessCheckResumeLinkage = {
   lineage: string
   resuming: boolean
@@ -47743,6 +47891,7 @@ export type ProcessStepState = {
     }
     resumes?: string
     scriptCheckpoint?: unknown
+    scriptFiles?: Array<ProcessScriptFile>
     retries?: Array<ProcessStepRetry>
     backoffMs?: number
     backoffSince?: number
@@ -49830,6 +49979,79 @@ export type ProcessAgentPauseView = {
    * What a person can do: `resume` (`resumeProcessRunAgentPause`), `retry` (`retryProcessRunAgentPause`), `stop` (`stopProcessRunAgentPause`). The client confirms stop.
    */
   actions: Array<'resume' | 'retry' | 'stop'>
+}
+
+export type ToolArgSpreadList = {
+  tool: string
+  at: string
+  text: string
+}
+
+export type GrepFound =
+  | {
+      notice: true
+      text: string
+    }
+  | {
+      notice: false
+      lines: Array<GrepLine>
+      totalMatches: number
+      limit?: number
+    }
+
+export type ToolArgScopedSynonyms = {
+  tool: string
+  at: string
+  field: string
+  words: Array<string>
+  several?: 'largest'
+}
+
+export type ToolArgLineWindow = {
+  tools: Array<string>
+  offset: string
+  count: string
+  first: string
+  last: string
+}
+
+export type StoryWrite = {
+  action: string
+  featureId?: string
+  fields?: Array<string>
+  dryRun?: boolean
+}
+
+export type StoryWriteItem = {
+  id: string
+  title: string
+  status: Status
+}
+
+export type StoryWriteResult = {
+  done: string
+  storyId: string
+  story: StoryWriteItem
+  feature?: {
+    id: string
+    title: string
+    status: Status
+  }
+  changed?: {
+    [key: string]: string
+  }
+  more: string
+}
+
+export type GrepLine = {
+  text: string
+  line: number
+  match: boolean
+}
+
+export type GrepLineOptions = {
+  limit?: number
+  context?: number
 }
 
 export type HealthData = {
@@ -66349,6 +66571,22 @@ export type GetProcessRunSlotsResponses = {
        */
       position: number
     }>
+    /**
+     * Planning runs held while the planning slots are full, first in line first; they join the run slots line once a planning slot frees.
+     */
+    planningWaiting: Array<{
+      runId: string
+      scope: WorkScope
+      /**
+       * The run’s checkout project; absent for a group’s run.
+       */
+      projectId?: string
+      title: string
+      /**
+       * Its place in line; 1 starts next.
+       */
+      position: number
+    }>
   }
 }
 
@@ -66406,6 +66644,22 @@ export type SetProcessRunSlotCapResponses = {
      */
     live: number
     waiting: Array<{
+      runId: string
+      scope: WorkScope
+      /**
+       * The run’s checkout project; absent for a group’s run.
+       */
+      projectId?: string
+      title: string
+      /**
+       * Its place in line; 1 starts next.
+       */
+      position: number
+    }>
+    /**
+     * Planning runs held while the planning slots are full, first in line first; they join the run slots line once a planning slot frees.
+     */
+    planningWaiting: Array<{
       runId: string
       scope: WorkScope
       /**
@@ -68831,6 +69085,59 @@ export type CheckpointScriptHostResponses = {
 
 export type CheckpointScriptHostResponse =
   CheckpointScriptHostResponses[keyof CheckpointScriptHostResponses]
+
+export type SessionFileScriptHostData = {
+  body: ScriptSessionFileRequest
+  path?: never
+  query?: never
+  url: '/api/v1/script-steps/session-file'
+}
+
+export type SessionFileScriptHostErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  401: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  502: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type SessionFileScriptHostError =
+  SessionFileScriptHostErrors[keyof SessionFileScriptHostErrors]
+
+export type SessionFileScriptHostResponses = {
+  /**
+   * Default Response
+   */
+  200: ScriptSessionFileResult
+}
+
+export type SessionFileScriptHostResponse =
+  SessionFileScriptHostResponses[keyof SessionFileScriptHostResponses]
 
 export type ListReviewEvidenceData = {
   body?: never
@@ -72309,6 +72616,13 @@ export type StartProviderOAuthData = {
      * AWS: the region to sign in to, such as `eu-west-2`; `us-east-1` when absent.
      */
     region?: string
+    /**
+     * The groups and projects the new connection is used by; absent means everywhere. Every id must name an existing group or project. A reconnect keeps the connection’s own scope and ignores this.
+     */
+    scope?: {
+      groupIds?: Array<string>
+      projectIds?: Array<string>
+    }
   }
   path: {
     provider: string
@@ -72464,11 +72778,40 @@ export type ReadProviderSignInResponse =
 export type ListProviderConnectionsData = {
   body?: never
   path?: never
-  query?: never
+  query?: {
+    /**
+     * Only the connections this group may use.
+     */
+    groupId?: string
+    /**
+     * Only the connections this project may use: its own, and those of its main group when that is a MAIN group.
+     */
+    projectId?: string
+  }
   url: '/api/v1/provider-connections'
 }
 
 export type ListProviderConnectionsErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
   /**
    * Default Response
    */
@@ -72651,6 +72994,10 @@ export type UpdateProviderConnectionData = {
     config?: {
       [key: string]: string
     }
+    /**
+     * The groups and projects that use the connection; `null` clears it (used everywhere). A scope naming no one means used nowhere.
+     */
+    scope?: ProviderConnectionScope | unknown
   }
   path: {
     id: string
@@ -74370,6 +74717,16 @@ export type ImportConnectionItemData = {
 }
 
 export type ImportConnectionItemErrors = {
+  /**
+   * Default Response
+   */
+  403: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
   /**
    * Default Response
    */
@@ -76163,8 +76520,8 @@ export type ReadFilePathsResponse = ReadFilePathsResponses[keyof ReadFilePathsRe
 export type ReadFileRangeData = {
   body: {
     path: string
-    startLine: number
-    endLine: number
+    startLine?: number
+    endLine?: number
     lineNumbers?: boolean
   }
   path: {
@@ -90070,6 +90427,10 @@ export type ListGroupTicketsData = {
      */
     tab?: string
     /**
+     * true: a tab lists, and every tab counts, only the person’s own tickets. Default false: everyone’s.
+     */
+    mine?: 'true' | 'false'
+    /**
      * From the last answer, for the next page.
      */
     nextPageToken?: string
@@ -90233,6 +90594,10 @@ export type ListGroupTicketsResponses = {
     tabCounts?: {
       [key: string]: number
     }
+    /**
+     * Azure DevOps only: the iteration paths judged the open sprint; absent while they cannot be read.
+     */
+    currentSprints?: Array<string>
   }
 }
 
@@ -90731,6 +91096,97 @@ export type SetGroupTicketTabsResponses = {
 
 export type SetGroupTicketTabsResponse =
   SetGroupTicketTabsResponses[keyof SetGroupTicketTabsResponses]
+
+export type SuggestGroupTicketTabsData = {
+  body?: never
+  path: {
+    groupId: string
+  }
+  query?: never
+  url: '/api/v1/groups/{groupId}/ticket-tabs/suggested'
+}
+
+export type SuggestGroupTicketTabsErrors = {
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  502: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type SuggestGroupTicketTabsError =
+  SuggestGroupTicketTabsErrors[keyof SuggestGroupTicketTabsErrors]
+
+export type SuggestGroupTicketTabsResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    /**
+     * One per board column that maps a status, then an Icebox; not saved.
+     */
+    tabs: Array<{
+      /**
+       * Lowercase letters, digits and dashes; unique in the group.
+       */
+      id: string
+      name: string
+      /**
+       * Status names it shows, any case; with `categories` empty too, any status.
+       */
+      statuses: Array<string>
+      /**
+       * Status categories it shows beside `statuses`: to do, in progress, done.
+       */
+      categories?: Array<'new' | 'indeterminate' | 'done'>
+      /**
+       * In an open sprint, in none, or either.
+       */
+      sprint: 'open' | 'not-open' | 'any'
+      /**
+       * What the person can do with a ticket from the tab.
+       */
+      yours: Array<'take' | 'carry-on' | 'discuss' | 'review' | 'replies' | 'approve-and-merge'>
+      /**
+       * What the person can do with a ticket from the tab.
+       */
+      others: Array<'take' | 'carry-on' | 'discuss' | 'review' | 'replies' | 'approve-and-merge'>
+    }>
+    source: 'board'
+    /**
+     * The board the tabs come from.
+     */
+    boardName: string
+  }
+}
+
+export type SuggestGroupTicketTabsResponse =
+  SuggestGroupTicketTabsResponses[keyof SuggestGroupTicketTabsResponses]
 
 export type GetGroupTicketOverviewData = {
   body?: never
@@ -92246,14 +92702,18 @@ export type ClearColleagueReviewSourceResponses = {
     connection?: {
       id: string
       /**
-       * `sign-in-again`: Slack refused the connection, or its token ran out with nothing to refresh it; reconnect it.
+       * `sign-in-again`: Slack refused the connection, or its token ran out with nothing to refresh it; reconnect it. `out-of-scope`: the connection’s Used by no longer includes the group; `problem` says so.
        */
-      status: 'connected' | 'sign-in-again' | 'missing'
+      status: 'connected' | 'sign-in-again' | 'missing' | 'out-of-scope'
       name?: string
       /**
        * The Slack workspace.
        */
       teamName?: string
+      /**
+       * Why the connection may not be used, when `out-of-scope`.
+       */
+      problem?: string
     }
     /**
      * Whether a reply naming a ticket becomes an offer: only when the group’s ticket binding names its ticket projects.
@@ -92392,14 +92852,18 @@ export type GetColleagueReviewSourceResponses = {
     connection?: {
       id: string
       /**
-       * `sign-in-again`: Slack refused the connection, or its token ran out with nothing to refresh it; reconnect it.
+       * `sign-in-again`: Slack refused the connection, or its token ran out with nothing to refresh it; reconnect it. `out-of-scope`: the connection’s Used by no longer includes the group; `problem` says so.
        */
-      status: 'connected' | 'sign-in-again' | 'missing'
+      status: 'connected' | 'sign-in-again' | 'missing' | 'out-of-scope'
       name?: string
       /**
        * The Slack workspace.
        */
       teamName?: string
+      /**
+       * Why the connection may not be used, when `out-of-scope`.
+       */
+      problem?: string
     }
     /**
      * Whether a reply naming a ticket becomes an offer: only when the group’s ticket binding names its ticket projects.
@@ -92581,14 +93045,18 @@ export type SetColleagueReviewSourceResponses = {
     connection?: {
       id: string
       /**
-       * `sign-in-again`: Slack refused the connection, or its token ran out with nothing to refresh it; reconnect it.
+       * `sign-in-again`: Slack refused the connection, or its token ran out with nothing to refresh it; reconnect it. `out-of-scope`: the connection’s Used by no longer includes the group; `problem` says so.
        */
-      status: 'connected' | 'sign-in-again' | 'missing'
+      status: 'connected' | 'sign-in-again' | 'missing' | 'out-of-scope'
       name?: string
       /**
        * The Slack workspace.
        */
       teamName?: string
+      /**
+       * Why the connection may not be used, when `out-of-scope`.
+       */
+      problem?: string
     }
     /**
      * Whether a reply naming a ticket becomes an offer: only when the group’s ticket binding names its ticket projects.
@@ -92762,14 +93230,18 @@ export type SetColleagueReviewSourceSettingsResponses = {
     connection?: {
       id: string
       /**
-       * `sign-in-again`: Slack refused the connection, or its token ran out with nothing to refresh it; reconnect it.
+       * `sign-in-again`: Slack refused the connection, or its token ran out with nothing to refresh it; reconnect it. `out-of-scope`: the connection’s Used by no longer includes the group; `problem` says so.
        */
-      status: 'connected' | 'sign-in-again' | 'missing'
+      status: 'connected' | 'sign-in-again' | 'missing' | 'out-of-scope'
       name?: string
       /**
        * The Slack workspace.
        */
       teamName?: string
+      /**
+       * Why the connection may not be used, when `out-of-scope`.
+       */
+      problem?: string
     }
     /**
      * Whether a reply naming a ticket becomes an offer: only when the group’s ticket binding names its ticket projects.
@@ -95637,6 +96109,411 @@ export type PutKnowledgeEvaluationDefaultsResponses = {
 
 export type PutKnowledgeEvaluationDefaultsResponse =
   PutKnowledgeEvaluationDefaultsResponses[keyof PutKnowledgeEvaluationDefaultsResponses]
+
+export type GetKnowledgeEvaluationData = {
+  body?: never
+  path: {
+    /**
+     * Project id.
+     */
+    projectId: string
+    /**
+     * The evaluation to read — the AFTER one when comparing.
+     */
+    activityId: string
+  }
+  query?: {
+    /**
+     * An evaluation to compare it against, measured on the baseline code.
+     */
+    baselineActivityId?: string
+    /**
+     * true: every open scenario of this evaluation, each arm tallied.
+     */
+    scenarios?: boolean
+    /**
+     * One open scenario: every run of it, with its verdict, answer and tool calls.
+     */
+    scenarioId?: string
+    /**
+     * With `scenarioId`: only these arms; left out, all.
+     */
+    arms?: Array<string>
+    /**
+     * With `scenarios`: only this capability (e.g. "dev-set").
+     */
+    capability?: string
+  }
+  url: '/api/v1/projects/{projectId}/knowledge/evaluations/{activityId}'
+}
+
+export type GetKnowledgeEvaluationErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type GetKnowledgeEvaluationError =
+  GetKnowledgeEvaluationErrors[keyof GetKnowledgeEvaluationErrors]
+
+export type GetKnowledgeEvaluationResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    activityId?: string
+    status?: string
+    params?: {
+      [key: string]: unknown
+    }
+    finishedAt?: string
+    note?: string
+    error?: string
+    progress?: {
+      /**
+       * Whose ledger was read: the one this evaluation writes, none yet, or another evaluation’s (or the one this evaluation replaces, until its first cell is kept).
+       */
+      ledger: 'this-run' | 'none' | 'another-run'
+      /**
+       * Agent runs the stage plans over the focused slice.
+       */
+      planned: number
+      /**
+       * Gradable runs kept, at most the stage depth per (scenario, arm) cell.
+       */
+      done: number
+      /**
+       * Runs that gave no answer (e.g. a timeout); they are run again.
+       */
+      errored: number
+      remaining: number
+      /**
+       * Gradable runs started before this dispatch and kept.
+       */
+      carriedOver: number
+      /**
+       * Gradable runs started since this dispatch.
+       */
+      sinceStart: number
+      /**
+       * Every run started since this dispatch, errored ones included.
+       */
+      runsSinceStart: number
+      /**
+       * Runs this dispatch still makes (errored runs are refilled only by a later resume).
+       */
+      leftThisDispatch: number
+      cells: {
+        done: number
+        total: number
+      }
+      byArm: Array<{
+        arm: string
+        /**
+         * Agent runs the stage plans over the focused slice.
+         */
+        planned: number
+        /**
+         * Gradable runs kept, at most the stage depth per (scenario, arm) cell.
+         */
+        done: number
+        /**
+         * Runs that gave no answer (e.g. a timeout); they are run again.
+         */
+        errored: number
+      }>
+      byCapability: Array<{
+        capability: string
+        scenarios: number
+        /**
+         * Agent runs the stage plans over the focused slice.
+         */
+        planned: number
+        /**
+         * Gradable runs kept, at most the stage depth per (scenario, arm) cell.
+         */
+        done: number
+        /**
+         * Runs that gave no answer (e.g. a timeout); they are run again.
+         */
+        errored: number
+      }>
+      /**
+       * Since this dispatch started.
+       */
+      elapsedMs: number
+      /**
+       * Runs per hour since this dispatch, errored ones included.
+       */
+      perHour?: number
+      /**
+       * When this dispatch’s runs finish at that pace; absent once it ended.
+       */
+      etaAt?: string
+      note: string
+      /**
+       * What this dispatch did with the ledger it found.
+       */
+      ledgerAction?: 'fresh' | 'resume' | 'replace' | 'reset'
+      ledgerNotResumed?: string
+      step?: {
+        done: number
+        total: number
+        /**
+         * What the activity’s `evaluate` step counts.
+         */
+        counts: string
+      }
+    }
+    evaluation?: {
+      [key: string]: unknown
+    }
+    baseline?: {
+      activityId?: string
+      status?: string
+      params?: {
+        [key: string]: unknown
+      }
+      finishedAt?: string
+      note?: string
+      error?: string
+      progress?: {
+        /**
+         * Whose ledger was read: the one this evaluation writes, none yet, or another evaluation’s (or the one this evaluation replaces, until its first cell is kept).
+         */
+        ledger: 'this-run' | 'none' | 'another-run'
+        /**
+         * Agent runs the stage plans over the focused slice.
+         */
+        planned: number
+        /**
+         * Gradable runs kept, at most the stage depth per (scenario, arm) cell.
+         */
+        done: number
+        /**
+         * Runs that gave no answer (e.g. a timeout); they are run again.
+         */
+        errored: number
+        remaining: number
+        /**
+         * Gradable runs started before this dispatch and kept.
+         */
+        carriedOver: number
+        /**
+         * Gradable runs started since this dispatch.
+         */
+        sinceStart: number
+        /**
+         * Every run started since this dispatch, errored ones included.
+         */
+        runsSinceStart: number
+        /**
+         * Runs this dispatch still makes (errored runs are refilled only by a later resume).
+         */
+        leftThisDispatch: number
+        cells: {
+          done: number
+          total: number
+        }
+        byArm: Array<{
+          arm: string
+          /**
+           * Agent runs the stage plans over the focused slice.
+           */
+          planned: number
+          /**
+           * Gradable runs kept, at most the stage depth per (scenario, arm) cell.
+           */
+          done: number
+          /**
+           * Runs that gave no answer (e.g. a timeout); they are run again.
+           */
+          errored: number
+        }>
+        byCapability: Array<{
+          capability: string
+          scenarios: number
+          /**
+           * Agent runs the stage plans over the focused slice.
+           */
+          planned: number
+          /**
+           * Gradable runs kept, at most the stage depth per (scenario, arm) cell.
+           */
+          done: number
+          /**
+           * Runs that gave no answer (e.g. a timeout); they are run again.
+           */
+          errored: number
+        }>
+        /**
+         * Since this dispatch started.
+         */
+        elapsedMs: number
+        /**
+         * Runs per hour since this dispatch, errored ones included.
+         */
+        perHour?: number
+        /**
+         * When this dispatch’s runs finish at that pace; absent once it ended.
+         */
+        etaAt?: string
+        note: string
+        /**
+         * What this dispatch did with the ledger it found.
+         */
+        ledgerAction?: 'fresh' | 'resume' | 'replace' | 'reset'
+        ledgerNotResumed?: string
+        step?: {
+          done: number
+          total: number
+          /**
+           * What the activity’s `evaluate` step counts.
+           */
+          counts: string
+        }
+      }
+      evaluation?: {
+        [key: string]: unknown
+      }
+      [key: string]: unknown
+    }
+    after?: {
+      activityId?: string
+      status?: string
+      params?: {
+        [key: string]: unknown
+      }
+      finishedAt?: string
+      note?: string
+      error?: string
+      progress?: {
+        /**
+         * Whose ledger was read: the one this evaluation writes, none yet, or another evaluation’s (or the one this evaluation replaces, until its first cell is kept).
+         */
+        ledger: 'this-run' | 'none' | 'another-run'
+        /**
+         * Agent runs the stage plans over the focused slice.
+         */
+        planned: number
+        /**
+         * Gradable runs kept, at most the stage depth per (scenario, arm) cell.
+         */
+        done: number
+        /**
+         * Runs that gave no answer (e.g. a timeout); they are run again.
+         */
+        errored: number
+        remaining: number
+        /**
+         * Gradable runs started before this dispatch and kept.
+         */
+        carriedOver: number
+        /**
+         * Gradable runs started since this dispatch.
+         */
+        sinceStart: number
+        /**
+         * Every run started since this dispatch, errored ones included.
+         */
+        runsSinceStart: number
+        /**
+         * Runs this dispatch still makes (errored runs are refilled only by a later resume).
+         */
+        leftThisDispatch: number
+        cells: {
+          done: number
+          total: number
+        }
+        byArm: Array<{
+          arm: string
+          /**
+           * Agent runs the stage plans over the focused slice.
+           */
+          planned: number
+          /**
+           * Gradable runs kept, at most the stage depth per (scenario, arm) cell.
+           */
+          done: number
+          /**
+           * Runs that gave no answer (e.g. a timeout); they are run again.
+           */
+          errored: number
+        }>
+        byCapability: Array<{
+          capability: string
+          scenarios: number
+          /**
+           * Agent runs the stage plans over the focused slice.
+           */
+          planned: number
+          /**
+           * Gradable runs kept, at most the stage depth per (scenario, arm) cell.
+           */
+          done: number
+          /**
+           * Runs that gave no answer (e.g. a timeout); they are run again.
+           */
+          errored: number
+        }>
+        /**
+         * Since this dispatch started.
+         */
+        elapsedMs: number
+        /**
+         * Runs per hour since this dispatch, errored ones included.
+         */
+        perHour?: number
+        /**
+         * When this dispatch’s runs finish at that pace; absent once it ended.
+         */
+        etaAt?: string
+        note: string
+        /**
+         * What this dispatch did with the ledger it found.
+         */
+        ledgerAction?: 'fresh' | 'resume' | 'replace' | 'reset'
+        ledgerNotResumed?: string
+        step?: {
+          done: number
+          total: number
+          /**
+           * What the activity’s `evaluate` step counts.
+           */
+          counts: string
+        }
+      }
+      evaluation?: {
+        [key: string]: unknown
+      }
+      [key: string]: unknown
+    }
+    comparison?: {
+      [key: string]: unknown
+    }
+    [key: string]: unknown
+  }
+}
+
+export type GetKnowledgeEvaluationResponse =
+  GetKnowledgeEvaluationResponses[keyof GetKnowledgeEvaluationResponses]
 
 export type GetProjectKnowledgeOverviewData = {
   body?: never
