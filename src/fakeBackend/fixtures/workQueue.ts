@@ -69,4 +69,9 @@ export const FAKE_QUEUE_STATES: Readonly<Record<string, WorkQueueEntryState>> = 
 }
 
 /** The run cap across the Overseer, seven of ten slots held, none waiting. */
-export const FAKE_RUN_SLOTS: GetProcessRunSlotsResponse = { cap: 10, live: 7, waiting: [] }
+export const FAKE_RUN_SLOTS: GetProcessRunSlotsResponse = {
+  cap: 10,
+  live: 7,
+  waiting: [],
+  planningWaiting: [],
+}
