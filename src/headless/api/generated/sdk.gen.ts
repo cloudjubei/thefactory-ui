@@ -699,6 +699,9 @@ import type {
   GetGroupToolsData,
   GetGroupToolsErrors,
   GetGroupToolsResponses,
+  GetKnowledgeEvaluationData,
+  GetKnowledgeEvaluationErrors,
+  GetKnowledgeEvaluationResponses,
   GetKnowledgeEvaluationSettingsData,
   GetKnowledgeEvaluationSettingsErrors,
   GetKnowledgeEvaluationSettingsResponses,
@@ -1722,6 +1725,9 @@ import type {
   SendSignInSessionInputResponses,
   ServeDesignPlaygroundData,
   ServeDesignPlaygroundResponses,
+  SessionFileScriptHostData,
+  SessionFileScriptHostErrors,
+  SessionFileScriptHostResponses,
   SetActiveCliData,
   SetActiveCliErrors,
   SetActiveCliResponses,
@@ -1935,6 +1941,9 @@ import type {
   SubscribeProjectDataSourceData,
   SubscribeProjectDataSourceErrors,
   SubscribeProjectDataSourceResponses,
+  SuggestGroupTicketTabsData,
+  SuggestGroupTicketTabsErrors,
+  SuggestGroupTicketTabsResponses,
   SuggestLaunchSetupData,
   SuggestLaunchSetupErrors,
   SuggestLaunchSetupResponses,
@@ -5667,6 +5676,27 @@ export const checkpointScriptHost = <ThrowOnError extends boolean = false>(
   })
 
 /**
+ * A running script step’s script keeps a small session file — such as a browser’s storage state — on its step attempt beside its checkpoint, in place of one it saved by the same name. Its contents are kept in the Overseer data with the run, never logged, and handed back as a folder (SCRIPT_RESUME_DIR) to an attempt that carries this one on. Refused (400) for a name that is not a plain file name, a file too large, or one file too many. Takes the step attempt’s script token, never the Overseer bearer.
+ */
+export const sessionFileScriptHost = <ThrowOnError extends boolean = false>(
+  options: Options<SessionFileScriptHostData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    SessionFileScriptHostResponses,
+    SessionFileScriptHostErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/script-steps/session-file',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+/**
  * What was filed for a project. A filing a fresh retry replaced carries `supersededBy` — the run, attempt and step that replaced it — and stays readable. An after recording with a before of its subject under its run carries `videoComparison`: `comparing` until it is made, then `compared` — its picture at `getReviewEvidenceVideoComparisonPicture` — or `failed` with the reason.
  */
 export const listReviewEvidence = <ThrowOnError extends boolean = false>(
@@ -6779,7 +6809,7 @@ export const readProviderOAuthSetup = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * Start signing in to a provider as a sign-in session: the answer is the `signInId` and the session to show, a prompt whose `url` (the provider’s sign-in page) the client opens in the person’s own default browser. The page comes back to this backend’s own callback, `http://localhost:<PORT>/api/v1/provider-connections/oauth/callback`, or to the address registered with the provider; the session finishes once the connection is kept there and closes when the person declined or it failed. When the browser cannot reach that address, the person pastes the address they ended up on (`answerSignInSession`) or a page served there hands it over (`handOverSignInReturn`); `providerConnections:signIn` says how it ended. Asking again while a sign-in to the same provider is open opens nothing more and answers the open one. `github`, `jira` and `slack`; Slack takes the person’s own app’s `clientId` and signs in with PKCE, no secret. 400 when it cannot start, 502 when the sign-in could not be opened.
+ * Start signing in to a provider as a sign-in session: the answer is the `signInId` and the session to show, a prompt whose `url` (the provider’s sign-in page) the client opens in the person’s own default browser. The page comes back to this backend’s own callback, `http://localhost:<PORT>/api/v1/provider-connections/oauth/callback`, or to the address registered with the provider; the session finishes once the connection is kept there and closes when the person declined or it failed. When the browser cannot reach that address, the person pastes the address they ended up on (`answerSignInSession`) or a page served there hands it over (`handOverSignInReturn`); `providerConnections:signIn` says how it ended. Asking again while a sign-in to the same provider is open opens nothing more and answers the open one. `github`, `jira` and `slack`; Slack takes the person’s own app’s `clientId` and signs in with PKCE, no secret. `scope` sets who the new connection is used by. 400 when it cannot start, or when `scope` is malformed or names a group or project that does not exist, 502 when the sign-in could not be opened.
  */
 export const startProviderOAuth = <ThrowOnError extends boolean = false>(
   options: Options<StartProviderOAuthData, ThrowOnError>,
@@ -6833,6 +6863,9 @@ export const readProviderSignIn = <ThrowOnError extends boolean = false>(
     ...options,
   })
 
+/**
+ * Every stored connection, each with its `scope` (the groups and projects that use it; absent means everywhere, present with no ids means nowhere — such a connection is listed only here, unfiltered). With `groupId` or `projectId`, only the connections that group or project may use. 404 for a group or project that does not exist; 400 for both at once.
+ */
 export const listProviderConnections = <ThrowOnError extends boolean = false>(
   options?: Options<ListProviderConnectionsData, ThrowOnError>,
 ) =>
@@ -11640,7 +11673,7 @@ export const listProjectGroupStories = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * The group’s tickets within its Jira binding, in board order: one of its tabs (`tab`), or by default the person’s in the open sprint. Each is marked with the group story already working it, its tab, its sprint and whether it is the person’s; the answer counts each tab’s tickets.
+ * The group’s tickets within its ticket binding (Jira, or Azure DevOps keyed by work item number; `provider` says which), in board order: one of its tabs (`tab`), or by default the person’s in the open sprint. `mine=true` narrows a tab, and every tab’s count, to the person’s own tickets. Each is marked with the group story already working it, its tab, its sprint and whether it is the person’s; the answer counts each tab’s tickets.
  */
 export const listGroupTickets = <ThrowOnError extends boolean = false>(
   options: Options<ListGroupTicketsData, ThrowOnError>,
@@ -11726,6 +11759,23 @@ export const setGroupTicketTabs = <ThrowOnError extends boolean = false>(
       'Content-Type': 'application/json',
       ...options.headers,
     },
+  })
+
+/**
+ * The tabs the board of the group’s ticket binding suggests, for the person to accept (PUT ticket-tabs) or not; nothing is saved. One tab per board column with the statuses it maps, the done column in any sprint, then an Icebox. 409 when the group has no ticket binding or the board maps no status; 502 when the board cannot be read.
+ */
+export const suggestGroupTicketTabs = <ThrowOnError extends boolean = false>(
+  options: Options<SuggestGroupTicketTabsData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<
+    SuggestGroupTicketTabsResponses,
+    SuggestGroupTicketTabsErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/groups/{groupId}/ticket-tabs/suggested',
+    ...options,
   })
 
 /**
@@ -12331,7 +12381,7 @@ export const handOverSignInReturn = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * One ticket as a link to it previews it, read through the group’s Jira binding: type, title, status, priority and assignee by name. A key outside the binding’s Jira projects is refused.
+ * One ticket as a link to it previews it, read through the group’s ticket binding: type, title, status, priority and assignee by name. Jira takes an issue key, and one outside the binding’s Jira projects is refused; Azure DevOps takes a work item number.
  */
 export const readGroupTicketPreview = <ThrowOnError extends boolean = false>(
   options: Options<ReadGroupTicketPreviewData, ThrowOnError>,
@@ -12348,7 +12398,7 @@ export const readGroupTicketPreview = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * One ticket as a link to it previews it, read through the project’s effective Jira binding: its own, else its main group’s. A key outside the binding’s Jira projects is refused.
+ * One ticket as a link to it previews it, read through the project’s effective ticket binding: its own, else its main group’s. Jira takes an issue key, and one outside the binding’s Jira projects is refused; Azure DevOps takes a work item number.
  */
 export const readProjectTicketPreview = <ThrowOnError extends boolean = false>(
   options: Options<ReadProjectTicketPreviewData, ThrowOnError>,
@@ -12835,6 +12885,23 @@ export const putKnowledgeEvaluationDefaults = <ThrowOnError extends boolean = fa
       'Content-Type': 'application/json',
       ...options.headers,
     },
+  })
+
+/**
+ * One knowledge evaluation, exactly as the getKnowledgeEvaluation agent tool reads it: what it was launched to measure, its status and scorecard — or, until it completes, its progress read from its ledger (runs done of planned, per arm and capability, errored, carried over from before a restart, the pace since this dispatch and an ETA). With baselineActivityId it compares the two; scenarios / scenarioId read it per scenario (the held-out set stays sealed). Read-only.
+ */
+export const getKnowledgeEvaluation = <ThrowOnError extends boolean = false>(
+  options: Options<GetKnowledgeEvaluationData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<
+    GetKnowledgeEvaluationResponses,
+    GetKnowledgeEvaluationErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects/{projectId}/knowledge/evaluations/{activityId}',
+    ...options,
   })
 
 /**
