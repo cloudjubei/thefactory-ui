@@ -79,6 +79,19 @@ export function composerMessageRoute<G extends GrantLike>(
   return { kind: 'send' }
 }
 
+/**
+ * Whether the composer empties itself once a message is taken. A waiting card or
+ * run approval answered from the composer never reaches the host's own send, so
+ * the composer consumes what it submitted itself; an ordinary send keeps the
+ * host's choice (`hostClears`, clearing by default). Pure.
+ */
+export function composerClearsOnSend(
+  route: ComposerMessageRoute<unknown>,
+  hostClears: boolean | undefined,
+): boolean {
+  return route.kind !== 'send' || hostClears !== false
+}
+
 /** What answering the decision card with the person's typed note carries. Pure. */
 export function reviewDecisionNoteMetadata(note: string): { args: ReviewDecisionArgs } {
   return { args: { choice: 'note', note } }

@@ -80,6 +80,8 @@ export const SLACK_SETTINGS_TEXT = {
   saving: 'Saving…',
   noTicketBinding: 'No updates are offered: this group has no ticket connection.',
   connectionGoneWhy: 'The Slack connection it was read through is gone.',
+  notUsedHere: 'Not used here',
+  notUsedHereWhy: 'Its Used by leaves this group out. Change it in Settings → Connections.',
   notReadYet: 'Not read yet',
   readAgo: (ago: string) => `Read ${ago}`,
   lastReadAgo: (ago: string) => `Last read ${ago}`,

@@ -23,7 +23,8 @@ export type TooltipVariant = 'default' | 'bare'
 
 export type TooltipProps = {
   children: ReactNode
-  content: ReactNode
+  /** What it shows; a function is handed `close`, for a close button inside a pinned tooltip. */
+  content: ReactNode | ((close: () => void) => ReactNode)
   placement?: TooltipPlacement
   allowedPlacements?: TooltipPlacement[]
   sideAlign?: TooltipSideAlign
@@ -558,7 +559,7 @@ export default function Tooltip({
                 overflow: 'hidden',
               }}
             >
-              {content}
+              {typeof content === 'function' ? content(() => hideRef.current(true)) : content}
             </div>
           </div>,
           document.body,

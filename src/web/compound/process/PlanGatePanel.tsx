@@ -5,6 +5,7 @@ import {
   STORY_PLAN_GATE_COPY,
   STORY_PLAN_LAYOUT_LABELS,
   STORY_PLAN_PHASE_LINES,
+  planGateChangedRows,
   planGateChangesNothing,
   storyPlanPhaseReads,
   type PlanGateFeatureView,
@@ -69,6 +70,7 @@ export default function PlanGatePanel({
 }: PlanGatePanelProps) {
   const [layout, setLayout] = useState<StoryPlanLayout>(initialLayout)
   const drafted = new Map((changes ?? []).map((c) => [c.featureId, c]))
+  const changedRows = view ? planGateChangedRows(view.features, changes) : []
   return (
     <div className="flex min-w-0 flex-col gap-3" data-plan-gate={phase ?? 'ready'}>
       {phase ? (
@@ -132,38 +134,44 @@ export default function PlanGatePanel({
                 {PLAN_GATE_CHANGES_COPY.nothing}
               </span>
             ) : layout === 'changes' ? (
-              view.features.map((row) => {
-                const feature = drafted.get(row.id)
-                return feature ? (
-                  <PlanGateFeatureChanges
-                    key={row.id}
-                    feature={feature}
-                    {...(initialOpen?.featureId === row.id
-                      ? { initialOpen: initialOpen.field }
-                      : {})}
-                  />
-                ) : (
-                  <div key={row.id} className="flex min-w-0 items-start gap-2 text-[12.5px]">
-                    <PlanGateMarkChip mark={row.mark} />
-                    <span className="min-w-0 flex-1">
-                      <span
-                        className={
-                          row.mark === 'dropped'
-                            ? 'text-(--text-muted) line-through'
-                            : 'text-(--text-primary)'
-                        }
-                      >
-                        {row.title}
-                      </span>
-                      {row.changed ? (
-                        <span className="block text-[11.5px] text-(--text-secondary)">
-                          {row.changed}
+              changedRows.length === 0 ? (
+                <span className="text-[12px] text-(--text-secondary)">
+                  {PLAN_GATE_CHANGES_COPY.noFeatureChanges}
+                </span>
+              ) : (
+                changedRows.map((row) => {
+                  const feature = drafted.get(row.id)
+                  return feature ? (
+                    <PlanGateFeatureChanges
+                      key={row.id}
+                      feature={feature}
+                      {...(initialOpen?.featureId === row.id
+                        ? { initialOpen: initialOpen.field }
+                        : {})}
+                    />
+                  ) : (
+                    <div key={row.id} className="flex min-w-0 items-start gap-2 text-[12.5px]">
+                      <PlanGateMarkChip mark={row.mark} />
+                      <span className="min-w-0 flex-1">
+                        <span
+                          className={
+                            row.mark === 'dropped'
+                              ? 'text-(--text-muted) line-through'
+                              : 'text-(--text-primary)'
+                          }
+                        >
+                          {row.title}
                         </span>
-                      ) : null}
-                    </span>
-                  </div>
-                )
-              })
+                        {row.changed ? (
+                          <span className="block text-[11.5px] text-(--text-secondary)">
+                            {row.changed}
+                          </span>
+                        ) : null}
+                      </span>
+                    </div>
+                  )
+                })
+              )
             ) : (
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {(['before', 'after'] as const).map((side) => (

@@ -145,6 +145,7 @@ function GroupJiraModal({
         {error && <Alert>{error}</Alert>}
         <TicketConnectionPicker
           value={value}
+          usedIn={{ groupId: group.id }}
           onChange={setValue}
           writeBack={group.capabilities?.connectorWriteBack === true}
         />

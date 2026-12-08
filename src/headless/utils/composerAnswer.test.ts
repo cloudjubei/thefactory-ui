@@ -5,6 +5,7 @@ import {
   type ComposerReviewRun,
   answerDecisionCardWithNote,
   composerAnswerNote,
+  composerClearsOnSend,
   composerMessageRoute,
   composerRunIdOfChat,
   reviewDecisionNoteMetadata,
@@ -171,5 +172,19 @@ describe('answerDecisionCardWithNote', () => {
       throw new Error('gone')
     })
     expect(await answerDecisionCardWithNote({ decide }, 'x')).toBe(false)
+  })
+})
+
+describe('composerClearsOnSend', () => {
+  it('clears the composer once a waiting card or run approval takes the message, whatever the host chose', () => {
+    expect(composerClearsOnSend({ kind: 'decision-note', grant: decision }, false)).toBe(true)
+    expect(composerClearsOnSend({ kind: 'run-gate-note', runId: 'run-1' }, false)).toBe(true)
+    expect(composerClearsOnSend({ kind: 'decision-note', grant: decision }, undefined)).toBe(true)
+  })
+
+  it('leaves an ordinary send to the host, clearing by default', () => {
+    expect(composerClearsOnSend({ kind: 'send' }, false)).toBe(false)
+    expect(composerClearsOnSend({ kind: 'send' }, true)).toBe(true)
+    expect(composerClearsOnSend({ kind: 'send' }, undefined)).toBe(true)
   })
 })

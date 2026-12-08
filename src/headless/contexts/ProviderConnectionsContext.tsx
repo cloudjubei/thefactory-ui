@@ -37,19 +37,33 @@ import type {
   ProviderSignInReport,
 } from '../utils/providerConnectionFormTypes'
 import { signInSessionsStoreFor } from '../hooks/useSignInSession'
+import { connectionScopeOf, withConnectionScope } from '../utils/providerConnectionScope'
+import type {
+  ConnectionScopeChange,
+  ProviderConnectionScope,
+} from '../utils/providerConnectionScopeTypes'
 
-/** PATCH body for a provider connection (every create field, all optional). */
-export type ProviderConnectionEditInput = UpdateProviderConnectionData['body']
+/** PATCH body for a provider connection (every create field, all optional); `scope: null` makes it used everywhere. */
+export type ProviderConnectionEditInput = UpdateProviderConnectionData['body'] & {
+  scope?: ConnectionScopeChange
+}
+
+/** POST body for a provider connection; `scope` is who uses it, everywhere when absent. */
+export type ProviderConnectionCreateBody = ProviderConnectionCreateInput & {
+  scope?: ProviderConnectionScope
+}
 
 export type ProviderConnectionsContextValue = {
   isLoaded: boolean
   loadError: Error | null
   connections: GetProviderConnectionResponse[]
-  createConnection: (input: ProviderConnectionCreateInput) => Promise<GetProviderConnectionResponse>
+  createConnection: (input: ProviderConnectionCreateBody) => Promise<GetProviderConnectionResponse>
   updateConnection: (
     id: string,
     patch: ProviderConnectionEditInput,
   ) => Promise<GetProviderConnectionResponse>
+  /** Change who uses a connection: shown at once, put back when the backend refuses it (the error is thrown). */
+  setConnectionScope: (id: string, change: ConnectionScopeChange) => Promise<void>
   deleteConnection: (id: string) => Promise<void>
   /** Sign in with a provider inside the app: which ones can, the session to show, and how it ended. */
   oauth: ProviderOAuthActions
@@ -86,6 +100,8 @@ export function ProviderConnectionsProvider({ children }: { children: ReactNode 
   const [oauthSetup, setOauthSetup] = useState<ProviderOAuthActions['setup']>({})
   const newItemsRef = useRef(newItems)
   newItemsRef.current = newItems
+  const connectionsRef = useRef(connections)
+  connectionsRef.current = connections
 
   const refresh = useCallback(async () => {
     try {
@@ -145,7 +161,7 @@ export function ProviderConnectionsProvider({ children }: { children: ReactNode 
   useEffect(() => ws.onReconnect(() => void loadNewItems()), [ws, loadNewItems])
 
   const createConnection = useCallback(
-    async (input: ProviderConnectionCreateInput) => {
+    async (input: ProviderConnectionCreateBody) => {
       const { data } = await createProviderConnection({ body: input, throwOnError: true })
       await refresh()
       return data
@@ -162,6 +178,24 @@ export function ProviderConnectionsProvider({ children }: { children: ReactNode 
       })
       await refresh()
       return data
+    },
+    [refresh],
+  )
+
+  const setConnectionScope = useCallback(
+    async (id: string, change: ConnectionScopeChange) => {
+      const held = connectionsRef.current.find((c) => c.id === id)
+      if (!held) return
+      const before = connectionScopeOf(held) ?? null
+      const body: ProviderConnectionEditInput = { scope: change }
+      setConnections((prev) => withConnectionScope(prev, id, change))
+      try {
+        await updateProviderConnection({ path: { id }, body, throwOnError: true })
+      } catch (err) {
+        setConnections((prev) => withConnectionScope(prev, id, before))
+        throw err
+      }
+      void refresh()
     },
     [refresh],
   )
@@ -260,6 +294,7 @@ export function ProviderConnectionsProvider({ children }: { children: ReactNode 
       connections,
       createConnection,
       updateConnection,
+      setConnectionScope,
       deleteConnection,
       oauth,
       refresh,
@@ -275,6 +310,7 @@ export function ProviderConnectionsProvider({ children }: { children: ReactNode 
       connections,
       createConnection,
       updateConnection,
+      setConnectionScope,
       deleteConnection,
       oauth,
       refresh,

@@ -6,6 +6,7 @@ import {
   STORY_PLAN_GATE_COPY,
   STORY_PLAN_LAYOUT_LABELS,
   STORY_PLAN_PHASE_LINES,
+  planGateChangedRows,
   planGateChangesNothing,
   storyPlanPhaseReads,
   type PlanGateFeatureView,
@@ -63,6 +64,7 @@ export default function PlanGatePanel({
   const { theme, status } = useNativeTheme()
   const [layout, setLayout] = useState<StoryPlanLayout>(initialLayout)
   const drafted = new Map((changes ?? []).map((c) => [c.featureId, c]))
+  const changedRows = view ? planGateChangedRows(view.features, changes) : []
   return (
     <View style={{ gap: 12 }} testID={`plan-gate-${phase ?? 'ready'}`}>
       {phase ? (
@@ -151,41 +153,47 @@ export default function PlanGatePanel({
                 {PLAN_GATE_CHANGES_COPY.nothing}
               </Text>
             ) : layout === 'changes' ? (
-              view.features.map((row) => {
-                const feature = drafted.get(row.id)
-                return feature ? (
-                  <PlanGateFeatureChanges
-                    key={row.id}
-                    feature={feature}
-                    {...(initialOpen?.featureId === row.id
-                      ? { initialOpen: initialOpen.field }
-                      : {})}
-                  />
-                ) : (
-                  <View
-                    key={row.id}
-                    style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}
-                  >
-                    <PlanGateMarkChip mark={row.mark} />
-                    <View style={{ flex: 1, minWidth: 0 }}>
-                      <Text
-                        style={{
-                          fontSize: 12.5,
-                          color: row.mark === 'dropped' ? theme.text.muted : theme.text.primary,
-                          textDecorationLine: row.mark === 'dropped' ? 'line-through' : 'none',
-                        }}
-                      >
-                        {row.title}
-                      </Text>
-                      {row.changed ? (
-                        <Text style={{ fontSize: 11.5, color: theme.text.secondary }}>
-                          {row.changed}
+              changedRows.length === 0 ? (
+                <Text style={{ fontSize: 12, color: theme.text.secondary }}>
+                  {PLAN_GATE_CHANGES_COPY.noFeatureChanges}
+                </Text>
+              ) : (
+                changedRows.map((row) => {
+                  const feature = drafted.get(row.id)
+                  return feature ? (
+                    <PlanGateFeatureChanges
+                      key={row.id}
+                      feature={feature}
+                      {...(initialOpen?.featureId === row.id
+                        ? { initialOpen: initialOpen.field }
+                        : {})}
+                    />
+                  ) : (
+                    <View
+                      key={row.id}
+                      style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}
+                    >
+                      <PlanGateMarkChip mark={row.mark} />
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <Text
+                          style={{
+                            fontSize: 12.5,
+                            color: row.mark === 'dropped' ? theme.text.muted : theme.text.primary,
+                            textDecorationLine: row.mark === 'dropped' ? 'line-through' : 'none',
+                          }}
+                        >
+                          {row.title}
                         </Text>
-                      ) : null}
+                        {row.changed ? (
+                          <Text style={{ fontSize: 11.5, color: theme.text.secondary }}>
+                            {row.changed}
+                          </Text>
+                        ) : null}
+                      </View>
                     </View>
-                  </View>
-                )
-              })
+                  )
+                })
+              )
             ) : (
               (['before', 'after'] as const).map((side) => (
                 <View key={side} style={{ gap: 4 }}>

@@ -42,6 +42,8 @@ export type ParkNoteComposerProps = {
   pickAnswerFiles?: () => Promise<ChatAttachmentFile[]>
   /** What the field starts with — a drafted message to edit. */
   initialDraft?: string
+  /** Every edit of the field, for an owner that keeps the words beyond this composer. */
+  onDraftChange?: (draft: string) => void
   /** What the choice does, when a note changes it: shown under the field, following the note as it is typed. */
   detail?: Pick<ProcessParkChoice, 'detail' | 'detailWithNote'>
   onSend: (note: string | undefined, requestedProof?: ProofKind[], files?: string[]) => void
@@ -59,6 +61,7 @@ export default function ParkNoteComposer({
   answerFiles,
   initialFiles,
   initialDraft,
+  onDraftChange,
   pickAnswerFiles,
   detail,
   onSend,
@@ -73,6 +76,10 @@ export default function ParkNoteComposer({
   const counter = parkNoteCounter(draft)
   const note = parkNoteToSend(draft)
   const canonicalize = useCanonicalizeReferences()
+  const edit = (text: string) => {
+    setDraft(text)
+    onDraftChange?.(text)
+  }
 
   return (
     <View style={{ width: '100%', gap: nativeSpace[2] }}>
@@ -80,7 +87,7 @@ export default function ParkNoteComposer({
         rows={3}
         autoFocus
         value={draft}
-        onChangeText={setDraft}
+        onChangeText={edit}
         placeholder={copy.prompt}
         textInputProps={{ maxLength: PARK_NOTE_MAX_LENGTH, accessibilityLabel: copy.prompt }}
       />

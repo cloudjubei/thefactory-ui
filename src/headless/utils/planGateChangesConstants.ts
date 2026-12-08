@@ -4,6 +4,7 @@ import type { ProcessStatusTone } from './processView'
 /** The plan gate's words for what a plan drafts, field by field. */
 export const PLAN_GATE_CHANGES_COPY = {
   nothing: 'The plan changes nothing.',
+  noFeatureChanges: 'No feature changes.',
   formatting: 'Formatting only',
   reworded: 'Reworded',
   notes: 'Notes',

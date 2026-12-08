@@ -1,5 +1,5 @@
-import type { StoryPlanView } from 'thefactory-tools/types'
-import type { GroupPlanView, PlanGateFeatureChange } from 'thefactory-ui/headless'
+import type { StoryPlanFeatureChange, StoryPlanView } from 'thefactory-tools/types'
+import type { GroupPlanView } from 'thefactory-ui/headless'
 
 import { PLAN_READY } from './planGateFixtures'
 
@@ -58,7 +58,7 @@ const PLAN_AFTER = [
   '5. Run the unit specs and the checks.',
 ].join('\n')
 
-const TIER_LINEUPS: PlanGateFeatureChange = {
+const TIER_LINEUPS: StoryPlanFeatureChange = {
   featureId: 'f-tier-lineups',
   title: 'Each tier runs its new model lineup',
   mark: 'changed',
@@ -82,7 +82,7 @@ const TIER_LINEUPS: PlanGateFeatureChange = {
   ],
 }
 
-const BE_FEATURES = (change?: PlanGateFeatureChange): StoryPlanView['features'] => [
+const BE_FEATURES = (change?: StoryPlanFeatureChange): StoryPlanView['features'] => [
   {
     id: TIER_LINEUPS.featureId,
     title: TIER_LINEUPS.title,
@@ -123,12 +123,12 @@ export const ZNR_861_ONE_LEG = group([
   },
 ])
 
-const TIER_LINEUPS_SHORT: PlanGateFeatureChange = {
+const TIER_LINEUPS_SHORT: StoryPlanFeatureChange = {
   ...TIER_LINEUPS,
   fields: TIER_LINEUPS.fields.filter((f) => f.field === 'acceptance' || f.field === 'context'),
 }
 
-const ADMIN_LINEUPS: PlanGateFeatureChange = {
+const ADMIN_LINEUPS: StoryPlanFeatureChange = {
   featureId: 'f-admin-lineups',
   title: 'The AI settings page shows each tier’s lineup',
   mark: 'new',

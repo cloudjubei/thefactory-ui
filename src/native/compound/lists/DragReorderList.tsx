@@ -31,17 +31,19 @@ import Animated, {
 import {
   listDragSlot,
   listMoveTarget,
+  listRevealOffset,
   listRowShift,
   listSettleOffset,
   listSlotTops,
 } from '../../../headless/utils/listDragSlots'
-import type { ListDropTarget } from '../../../headless/utils/listReorderTypes'
+import type { ListDropTarget, ListReveal } from '../../../headless/utils/listReorderTypes'
 import { nativeRadii, nativeShadows, nativeSpace } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
 import {
   DRAG_ESTIMATED_ROW_HEIGHT,
   DRAG_LIFT_AFTER_MS,
   DRAG_LIFTED_SCALE,
+  DRAG_REVEAL_MARGIN,
   DRAG_SCROLL_EDGE,
   DRAG_SCROLL_MAX_STEP,
   DRAG_SLIDE_MS,
@@ -66,6 +68,8 @@ export interface DragReorderListProps<T> extends Omit<
   onMove: (id: string, target: ListDropTarget) => Promise<void>
   /** A row was just lifted — e.g. for a haptic tap. */
   onLift?: () => void
+  /** Scroll to a row, or a point in the footer, a margin below the top — following the rows as they lay out. */
+  reveal?: ListReveal
 }
 
 type DragState = {
@@ -96,8 +100,10 @@ export default function DragReorderList<T>({
   enabled,
   onMove,
   onLift,
+  reveal,
   onLayout,
   onContentSizeChange,
+  onScrollBeginDrag,
   ...listProps
 }: DragReorderListProps<T>) {
   const { theme } = useNativeTheme()
@@ -134,11 +140,36 @@ export default function DragReorderList<T>({
 
   useEffect(publishHeights, [publishHeights])
 
+  const ids = useMemo(() => shown.map(keyOf), [shown, keyOf])
+
+  const revealing = useRef<ListReveal | undefined>(undefined)
+  const revealNow = useCallback(() => {
+    const target = revealing.current
+    if (!target) return
+    const index = 'row' in target ? ids.indexOf(target.row) : ids.length
+    if (index < 0) return
+    const within = 'footerY' in target ? target.footerY : 0
+    listRef.current?.scrollToOffset({
+      offset: listRevealOffset(heights.value, index, within, DRAG_REVEAL_MARGIN),
+      animated: true,
+    })
+    if ('footerY' in target || heightsRef.current[index] > 0) revealing.current = undefined
+  }, [ids, heights, listRef])
+  const revealNowRef = useRef(revealNow)
+  revealNowRef.current = revealNow
+
+  const revealSignature = reveal ? JSON.stringify(reveal) : undefined
+  useEffect(() => {
+    revealing.current = revealSignature ? (JSON.parse(revealSignature) as ListReveal) : undefined
+  }, [revealSignature])
+  useEffect(revealNow, [revealNow, revealSignature])
+
   const measureRow = useCallback(
     (index: number, height: number) => {
       if (heightsRef.current[index] === height) return
       heightsRef.current[index] = height
       publishHeights()
+      revealNowRef.current()
     },
     [publishHeights],
   )
@@ -153,8 +184,6 @@ export default function DragReorderList<T>({
   }, [dragIndex, slot, dragY, ghostShown, dragging])
 
   useLayoutEffect(reset, [shown, reset])
-
-  const ids = useMemo(() => shown.map(keyOf), [shown, keyOf])
 
   const drop = useCallback(
     (from: number, to: number) => {
@@ -277,6 +306,10 @@ export default function DragReorderList<T>({
         onScroll={onScroll}
         scrollEventThrottle={16}
         scrollEnabled={lifted === null}
+        onScrollBeginDrag={(e) => {
+          revealing.current = undefined
+          onScrollBeginDrag?.(e)
+        }}
         removeClippedSubviews={false}
         onLayout={(e: LayoutChangeEvent) => {
           viewportHeight.value = e.nativeEvent.layout.height

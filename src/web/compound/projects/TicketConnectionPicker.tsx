@@ -11,6 +11,7 @@ import {
   SelectValue,
 } from '../../primitives/Select'
 import {
+  CONNECTION_SCOPE_COPY,
   TICKET_PICKER_COPY,
   TICKET_PICKER_INHERIT,
   TICKET_PICKER_NONE,
@@ -21,9 +22,11 @@ import {
   listsTicketStatuses,
   ticketTransitionStanding,
   ticketTransitionStatuses,
+  useConnectionsUsedIn,
   useProviderConnections,
   useTicketStatuses,
   withSignOffTransition,
+  type ConnectionUsedIn,
 } from '../../../headless'
 import type { TicketConnectionAccess, TicketConnectionBinding } from '../../../headless/api'
 import {
@@ -47,6 +50,8 @@ export type TicketConnectionPickerProps = {
   inherited?: { groupTitle: string; binding?: TicketConnectionBinding }
   /** Whether connector write-back is on where this binding applies. */
   writeBack?: boolean
+  /** The group or project choosing: only the connections it may use are offered. */
+  usedIn?: ConnectionUsedIn
 }
 
 /**
@@ -59,9 +64,12 @@ export default function TicketConnectionPicker({
   onChange,
   inherited,
   writeBack = false,
+  usedIn,
 }: TicketConnectionPickerProps) {
-  const { connections, listStatuses } = useProviderConnections()
-  const ticketConnections = ticketConnectionsOf(connections)
+  const { listStatuses } = useProviderConnections()
+  const { connections: usable, all: connections, notUsedHere } = useConnectionsUsedIn(usedIn)
+  const ticketConnections = ticketConnectionsOf(usable)
+  const heldTicketConnections = ticketConnectionsOf(connections)
   const own = value !== undefined && value !== 'none' ? value : undefined
   const [keysText, setKeysText] = useState(formatJiraProjectKeys(own?.projectKeys))
   const [transitionText, setTransitionText] = useState(own?.signOffTransition ?? '')
@@ -74,7 +82,12 @@ export default function TicketConnectionPicker({
   const ownIsMissing =
     own !== undefined &&
     own.connectionId !== '' &&
-    !ticketConnections.some((c) => c.id === own.connectionId)
+    !heldTicketConnections.some((c) => c.id === own.connectionId)
+
+  const ownElsewhere = heldTicketConnections.find(
+    (c) => c.id === own?.connectionId && !ticketConnections.some((u) => u.id === c.id),
+  )
+  const ownNotUsedHere = ownElsewhere ? notUsedHere(ownElsewhere) : undefined
 
   const choose = (next: string) => {
     const choice = chooseTicketConnection(next, value, {
@@ -106,7 +119,7 @@ export default function TicketConnectionPicker({
     if (own) onChange(withSignOffTransition(own, text))
   }
 
-  const connection = ticketConnections.find((c) => c.id === own?.connectionId)
+  const connection = heldTicketConnections.find((c) => c.id === own?.connectionId)
   const statuses = ticketTransitionStatuses(
     connection?.provider,
     useTicketStatuses(
@@ -149,6 +162,11 @@ export default function TicketConnectionPicker({
                 {c.name}
               </SelectItem>
             ))}
+            {ownElsewhere ? (
+              <SelectItem value={ownElsewhere.id}>
+                {`${ownElsewhere.name} · ${CONNECTION_SCOPE_COPY.notUsedHere}`}
+              </SelectItem>
+            ) : null}
             {ownIsMissing ? (
               <SelectItem value={own.connectionId}>A deleted connection</SelectItem>
             ) : null}
@@ -192,6 +210,7 @@ export default function TicketConnectionPicker({
             standing={ticketTransitionStanding({ binding: own, connection, writeBack })}
           />
           {ownIsMissing ? <Alert>{TICKET_PICKER_COPY.deleted}</Alert> : null}
+          {ownNotUsedHere ? <Alert>{ownNotUsedHere}</Alert> : null}
         </>
       ) : null}
     </div>

@@ -1,7 +1,7 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
 import type { WorkScope } from 'thefactory-tools/types'
 import { workScopeKey } from 'thefactory-tools/utils'
-import { Pressable, Text, View } from 'react-native'
+import { Pressable, Text, View, type ScrollView } from 'react-native'
 
 import {
   LAUNCH_HOW_IT_RUNS_HEADING,
@@ -20,6 +20,7 @@ import {
   launchWorstCaseLine,
   pressProcessLaunch,
   processGrantTurnLimitView,
+  processLaunchGapsLine,
   processLaunchProblemTone,
   processLaunchVariants,
   processRunAskView,
@@ -34,6 +35,7 @@ import {
   toolsOwnerOfScope,
   type FakeDataInProduct,
   type LaunchCapsTyped,
+  type ProcessLaunchFocus,
   type PendingToolGrant,
 } from '../../../headless'
 import { processLaunchDrafts } from '../../../headless/hooks/processLaunchDrafts'
@@ -101,7 +103,9 @@ export default function ProcessRunLaunchPanel({
     asked,
     ...(groupStoryPick ? { groupStoryId: groupStoryPick } : {}),
   })
-  const { form, refusal, repos, draft, setDraft, inputValues, problem, marked } = launch
+  const { form, refusal, repos, draft, setDraft, inputValues, problem, marked, gaps } = launch
+  const [focus, setFocus] = useState<ProcessLaunchFocus>()
+  const scrollRef = useRef<ScrollView>(null)
   const launchable = useLaunchableProcesses(scope)
   const storyless = useStorylessProcesses(scope)
   const launched = launchable.find((process) => process.id === summary.processId)
@@ -176,7 +180,22 @@ export default function ProcessRunLaunchPanel({
       })
   }
 
-  const cardProblem = refusal ?? problem?.message
+  const named = refusal === undefined && gaps.length > 0
+  const cardProblem = refusal ?? (named ? processLaunchGapsLine(gaps) : problem?.message)
+  const problemFields = named
+    ? {
+        lead: PROCESS_LAUNCH_COPY.stillNeeded,
+        fields: gaps.map((gap) => ({ key: gap.fieldKey, name: gap.name })),
+        onPick: (fieldKey: string) => {
+          const gap = gaps.find((one) => one.fieldKey === fieldKey)
+          setFocus((was) => ({
+            fieldKey,
+            ...(gap?.variantKey ? { variantKey: gap.variantKey } : {}),
+            seq: (was?.seq ?? 0) + 1,
+          }))
+        },
+      }
+    : undefined
   return (
     <View style={{ margin: nativeSpace[3] }}>
       <ToolAskCard
@@ -186,6 +205,8 @@ export default function ProcessRunLaunchPanel({
         ready={draft !== undefined && launchCapsValid(capFields)}
         {...(cardProblem !== undefined ? { problem: cardProblem } : {})}
         problemTone={refusal === undefined && draft ? processLaunchProblemTone(draft) : 'error'}
+        {...(problemFields ? { problemFields } : {})}
+        scrollRef={scrollRef}
         {...(draft ? { onBlockedApprove: () => setDraft(pressProcessLaunch(draft)) } : {})}
         onApprove={() => decide('once')}
         onDeny={() => decide('deny')}
@@ -201,6 +222,8 @@ export default function ProcessRunLaunchPanel({
             toolsRoots={toolsRoots}
             busy={busy}
             processChoices={processChoices}
+            {...(focus ? { focus } : {})}
+            scrollRef={scrollRef}
             onChange={setDraft}
             {...(onOpenVariant ? { onOpenVariant } : {})}
           />

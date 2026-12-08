@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import {
   PROCESS_LAUNCH_COPY,
@@ -25,6 +25,7 @@ import {
   toggleProcessLaunchOneRef,
   type ProcessLaunchDraft,
   type ProcessLaunchFieldDraft,
+  type ProcessLaunchFocus,
   type ProcessLaunchNoteName,
   type ProcessLaunchPatchSource,
   type ProcessLaunchProblem,
@@ -50,6 +51,7 @@ import { Textarea } from '../../primitives/Textarea'
 import RefChip from '../chips/RefChip'
 import ToolsFileChip from '../chips/ToolsFileChip'
 import ToolsFilePicker from '../files/ToolsFilePicker'
+import ProcessLaunchRefField from './ProcessLaunchRefField'
 
 /** A note the form can pick. */
 export type ProcessLaunchNote = ProcessLaunchNoteName
@@ -67,6 +69,8 @@ export type ProcessLaunchFieldsProps = {
   processChoices?: Readonly<Record<string, readonly ProcessPickChoice[]>>
   /** The tools a tools file input picks from: the project's, then its group's. */
   toolsRoots?: readonly ToolsTreeRoot[]
+  /** A field to bring into view and focus, opening the variant it is in. */
+  focus?: ProcessLaunchFocus
 }
 
 const LABEL = 'text-[12.5px] font-medium text-(--text-secondary)'
@@ -94,6 +98,35 @@ function FieldLabel({
     </span>
   )
 }
+
+/** Where a field sits, so the card can bring it into view and focus it. */
+function Spot({ at, children }: { at: string; children: ReactNode }) {
+  return (
+    <div data-launch-field={at} className="flex min-w-0 flex-col">
+      {children}
+    </div>
+  )
+}
+
+/** Brings a field into view and focuses it: its first empty box, else its first control. */
+function focusSpot(root: HTMLElement | null, fieldKey: string): boolean {
+  const spot = [...(root?.querySelectorAll<HTMLElement>('[data-launch-field]') ?? [])].find(
+    (el) => el.dataset.launchField === fieldKey,
+  )
+  if (!spot) return false
+  spot.scrollIntoView({ block: 'center' })
+  const controls = [...spot.querySelectorAll<HTMLElement>('input, textarea, button')].filter(
+    (el) => !el.hasAttribute('disabled'),
+  )
+  const empty = controls.find(
+    (el) => (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) && !el.value,
+  )
+  ;(empty ?? controls[0])?.focus({ preventScroll: true })
+  return true
+}
+
+/** How many frames a focus waits for a variant it opened to draw its field. */
+const FOCUS_FRAMES = 10
 
 function NoteField({
   label,
@@ -252,7 +285,6 @@ function TextField({
   bad,
   busy,
   mode,
-  mono,
   placeholder,
   onChange,
   onLeave,
@@ -262,7 +294,6 @@ function TextField({
   bad: boolean
   busy: boolean
   mode?: 'numeric'
-  mono?: boolean
   placeholder?: string
   onChange: (value: string) => void
   /** Left after it was edited. */
@@ -277,7 +308,6 @@ function TextField({
         invalid={bad}
         disabled={busy}
         aria-label={label}
-        className={mono ? 'font-mono' : undefined}
         {...(mode ? { inputMode: mode } : {})}
         {...(placeholder ? { placeholder } : {})}
         onChange={(e) => {
@@ -382,13 +412,13 @@ function RefRows({
     <div className="flex flex-col gap-2">
       <div className={PAIRS}>
         {rows.map((row) => (
-          <TextField
+          <ProcessLaunchRefField
             key={row.repo.key}
             label={one ? PROCESS_LAUNCH_COPY.ref : row.repo.label}
             value={row.ref}
+            project={row.repo.gitProject}
             bad={processLaunchRefMarked(marked, draft, fieldKey, row)}
             busy={busy}
-            mono
             placeholder={PROCESS_LAUNCH_COPY.refPlaceholder}
             onChange={(ref) => onChange(setProcessLaunchRef(rows, row.repo.key, { ref }))}
             onLeave={() => onLeave(processLaunchRefRowKey(fieldKey, row))}
@@ -560,26 +590,29 @@ function VariantBody({
         }
         onLeave={() => onChange(leaveProcessLaunchField(draft, labelKey))}
       />
-      {processLaunchShown(input.fields ?? [], variant.values).map((field) => (
-        <InputField
-          key={field.name}
-          field={field}
-          value={variant.values[field.name]}
-          fieldKey={`${input.name}.${variant.key}.${field.name}`}
-          props={props}
-          onChange={(value, left) => {
-            const next = setProcessLaunchVariantField(
-              draft,
-              input.name,
-              variant.key,
-              field.name,
-              value,
-            )
-            const key = `${input.name}.${variant.key}.${field.name}`
-            onChange(left ? leaveProcessLaunchField(next, key) : next)
-          }}
-        />
-      ))}
+      {processLaunchShown(input.fields ?? [], variant.values).map((field) => {
+        const key = `${input.name}.${variant.key}.${field.name}`
+        return (
+          <Spot key={field.name} at={key}>
+            <InputField
+              field={field}
+              value={variant.values[field.name]}
+              fieldKey={key}
+              props={props}
+              onChange={(value, left) => {
+                const next = setProcessLaunchVariantField(
+                  draft,
+                  input.name,
+                  variant.key,
+                  field.name,
+                  value,
+                )
+                onChange(left ? leaveProcessLaunchField(next, key) : next)
+              }}
+            />
+          </Spot>
+        )
+      })}
     </div>
   )
 }
@@ -592,6 +625,14 @@ function VariantList({ input, props }: { input: ProcessInput; props: ProcessLaun
   )
   const open = picked ?? marked.find((problem) => problem.variantKey)?.variantKey
   const rows = processLaunchVariantRows(variants, marked, props.notes, props.toolsRoots ?? [])
+  const focus = props.focus
+  useEffect(() => {
+    if (focus?.variantKey && variants.some((variant) => variant.key === focus.variantKey)) {
+      setPicked(focus.variantKey)
+    }
+    // A focus asked again, by its `seq`, opens its variant again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus?.seq])
   return (
     <div className="flex flex-col gap-1.5">
       <FieldLabel text={input.label} />
@@ -725,24 +766,39 @@ function Fill({
  * by a choice shows only while that choice is picked.
  */
 export default function ProcessLaunchFields(props: ProcessLaunchFieldsProps) {
+  const root = useRef<HTMLDivElement>(null)
   const { choices, short, long } = processLaunchLayout(
     processLaunchShown(props.inputs, props.draft.values),
   )
+  const focus = props.focus
+  useEffect(() => {
+    if (!focus) return undefined
+    let left = FOCUS_FRAMES
+    let frame = 0
+    const find = () => {
+      if (!focusSpot(root.current, focus.fieldKey) && left-- > 0) {
+        frame = requestAnimationFrame(find)
+      }
+    }
+    frame = requestAnimationFrame(find)
+    return () => cancelAnimationFrame(frame)
+    // A focus is asked once per `seq`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus?.seq])
+  const fill = (input: ProcessInput) => (
+    <Spot key={input.name} at={input.name}>
+      <Fill input={input} props={props} />
+    </Spot>
+  )
   return (
-    <div className="@container flex min-w-0 flex-col gap-3">
-      {choices.map((input) => (
-        <Fill key={input.name} input={input} props={props} />
-      ))}
+    <div ref={root} className="@container flex min-w-0 flex-col gap-3">
+      {choices.map(fill)}
       {short.length > 0 ? (
         <div className="grid grid-cols-1 gap-3 @lg:grid-cols-[repeat(auto-fit,minmax(200px,1fr))]">
-          {short.map((input) => (
-            <Fill key={input.name} input={input} props={props} />
-          ))}
+          {short.map(fill)}
         </div>
       ) : null}
-      {long.map((input) => (
-        <Fill key={input.name} input={input} props={props} />
-      ))}
+      {long.map(fill)}
     </div>
   )
 }

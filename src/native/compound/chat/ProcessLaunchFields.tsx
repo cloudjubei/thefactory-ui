@@ -1,5 +1,14 @@
-import { useState, type ReactNode } from 'react'
-import { Pressable, Text, View } from 'react-native'
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from 'react'
+import { Pressable, Text, View, type ScrollView, type TextInput } from 'react-native'
 import type { ProcessInput, ProcessInputField } from 'thefactory-tools/types'
 
 import {
@@ -27,6 +36,7 @@ import {
   toggleProcessLaunchOneRef,
   type ProcessLaunchDraft,
   type ProcessLaunchFieldDraft,
+  type ProcessLaunchFocus,
   type ProcessLaunchNoteName,
   type ProcessLaunchPatchSource,
   type ProcessLaunchProblem,
@@ -58,6 +68,7 @@ import { Textarea } from '../../primitives/Textarea'
 import RefChip from '../chips/RefChip'
 import ToolsFileChip from '../chips/ToolsFileChip'
 import ToolsFilePicker from '../files/ToolsFilePicker'
+import ProcessLaunchRefField, { type ProcessLaunchRefFieldHandle } from './ProcessLaunchRefField'
 
 /** A note the form can pick. */
 export type ProcessLaunchNote = ProcessLaunchNoteName
@@ -77,9 +88,78 @@ export type ProcessLaunchFieldsProps = {
   processChoices?: Readonly<Record<string, readonly ProcessPickChoice[]>>
   /** The tools a tools file input picks from: the project's, then its group's. */
   toolsRoots?: readonly ToolsTreeRoot[]
+  /** A field to bring into view and focus, opening the variant it is in. */
+  focus?: ProcessLaunchFocus
+  /** The scrolling view the form sits in, to bring a field into view. */
+  scrollRef?: RefObject<ScrollView | null>
 }
 
 const NONE = '__none__'
+
+/** A box of a field the card can focus: the first empty one is focused first. */
+type SpotHandle = { readonly empty: boolean; focus: () => void }
+/** Where a field sits, and the boxes in it. */
+type SpotEntry = { view: View; handles: Map<string, SpotHandle> }
+
+const SpotsContext = createContext<Map<string, SpotEntry> | null>(null)
+const SpotContext = createContext<Map<string, SpotHandle> | null>(null)
+
+/** Where a field sits, so the card can bring it into view and focus it. */
+function Spot({ at, children }: { at: string; children: ReactNode }) {
+  const spots = useContext(SpotsContext)
+  const handles = useRef(new Map<string, SpotHandle>()).current
+  return (
+    <SpotContext.Provider value={handles}>
+      <View
+        collapsable={false}
+        ref={(view) => {
+          if (!spots) return
+          if (view) spots.set(at, { view, handles })
+          else if (spots.get(at)?.handles === handles) spots.delete(at)
+        }}
+      >
+        {children}
+      </View>
+    </SpotContext.Provider>
+  )
+}
+
+/** Lets the card focus this box of the field it sits in. */
+function useSpotFocus(empty: boolean, focus: () => void) {
+  const handles = useContext(SpotContext)
+  const id = useId()
+  const latest = useRef({ empty, focus })
+  latest.current = { empty, focus }
+  useEffect(() => {
+    if (!handles) return undefined
+    handles.set(id, {
+      get empty() {
+        return latest.current.empty
+      },
+      focus: () => latest.current.focus(),
+    })
+    return () => {
+      handles.delete(id)
+    }
+  }, [handles, id])
+}
+
+/** Scrolls a field into view in the scrolling view it sits in. */
+function scrollToSpot(view: View, scroll: ScrollView | null | undefined) {
+  const inner = (
+    scroll as { getInnerViewNode?: () => unknown } | null | undefined
+  )?.getInnerViewNode?.()
+  if (!scroll || !inner) return
+  view.measureLayout(
+    inner as never,
+    (_x, y) => scroll.scrollTo({ y: Math.max(0, y - 24), animated: true }),
+    () => {},
+  )
+}
+
+/** How many times a focus looks again for a variant it opened to draw its field. */
+const FOCUS_TRIES = 10
+const FOCUS_RETRY_MS = 32
 
 /** A picker drawn in red, as an invalid input is. */
 const badBorder = (bad: boolean) =>
@@ -240,10 +320,13 @@ function TextField({
   onLeave: () => void
 }) {
   const [edited, setEdited] = useState(false)
+  const box = useRef<TextInput>(null)
+  useSpotFocus(!value, () => box.current?.focus())
   return (
     <View style={{ gap: 4 }}>
       <FieldLabel text={label} />
       <Input
+        ref={box}
         value={value}
         invalid={bad}
         disabled={busy}
@@ -348,19 +431,22 @@ function RefRows({
   const one = isProcessLaunchOneRef(rows, repos)
   return (
     <View style={{ gap: nativeSpace[3] }}>
-      {rows.map((row) => (
-        <TextField
-          key={row.repo.key}
-          label={one ? PROCESS_LAUNCH_COPY.ref : row.repo.label}
-          value={row.ref}
-          bad={processLaunchRefMarked(marked, draft, fieldKey, row)}
-          busy={busy}
-          mono
-          placeholder={PROCESS_LAUNCH_COPY.refPlaceholder}
-          onChange={(ref) => onChange(setProcessLaunchRef(rows, row.repo.key, { ref }))}
-          onLeave={() => onLeave(processLaunchRefRowKey(fieldKey, row))}
-        />
-      ))}
+      {rows.map((row) => {
+        const field = {
+          label: one ? PROCESS_LAUNCH_COPY.ref : row.repo.label,
+          value: row.ref,
+          bad: processLaunchRefMarked(marked, draft, fieldKey, row),
+          busy,
+          placeholder: PROCESS_LAUNCH_COPY.refPlaceholder,
+          onChange: (ref: string) => onChange(setProcessLaunchRef(rows, row.repo.key, { ref })),
+          onLeave: () => onLeave(processLaunchRefRowKey(fieldKey, row)),
+        }
+        return row.repo.gitProject ? (
+          <RefPick key={row.repo.key} project={row.repo.gitProject} {...field} />
+        ) : (
+          <TextField key={row.repo.key} mono {...field} />
+        )
+      })}
       {toggle ? (
         <Pressable
           accessibilityRole="button"
@@ -383,6 +469,13 @@ function RefRows({
       ))}
     </View>
   )
+}
+
+/** A ref picked from the repo's branches and commits, focused by opening its sheet. */
+function RefPick(props: Omit<Parameters<typeof ProcessLaunchRefField>[0], 'ref'>) {
+  const picker = useRef<ProcessLaunchRefFieldHandle>(null)
+  useSpotFocus(!props.value, () => picker.current?.open())
+  return <ProcessLaunchRefField ref={picker} {...props} />
 }
 
 /** Changes a field's value, and once it is left after an edit marks it left: both in one draft. */
@@ -475,10 +568,13 @@ function LongTextField({
   onChange: SetField
 }) {
   const [edited, setEdited] = useState(false)
+  const box = useRef<TextInput>(null)
+  useSpotFocus(!text, () => box.current?.focus())
   return (
     <View style={{ gap: 4 }}>
       <FieldLabel text={field.label} {...(field.required ? {} : { optional: true })} />
       <Textarea
+        ref={box}
         rows={3}
         value={text}
         invalid={bad}
@@ -522,26 +618,29 @@ export function ProcessLaunchVariantForm({
         }
         onLeave={() => onChange(leaveProcessLaunchField(draft, labelKey))}
       />
-      {processLaunchShown(input.fields ?? [], variant.values).map((field) => (
-        <InputField
-          key={field.name}
-          field={field}
-          value={variant.values[field.name]}
-          fieldKey={`${input.name}.${variant.key}.${field.name}`}
-          props={props}
-          onChange={(value, left) => {
-            const next = setProcessLaunchVariantField(
-              draft,
-              input.name,
-              variant.key,
-              field.name,
-              value,
-            )
-            const key = `${input.name}.${variant.key}.${field.name}`
-            onChange(left ? leaveProcessLaunchField(next, key) : next)
-          }}
-        />
-      ))}
+      {processLaunchShown(input.fields ?? [], variant.values).map((field) => {
+        const key = `${input.name}.${variant.key}.${field.name}`
+        return (
+          <Spot key={field.name} at={key}>
+            <InputField
+              field={field}
+              value={variant.values[field.name]}
+              fieldKey={key}
+              props={props}
+              onChange={(value, left) => {
+                const next = setProcessLaunchVariantField(
+                  draft,
+                  input.name,
+                  variant.key,
+                  field.name,
+                  value,
+                )
+                onChange(left ? leaveProcessLaunchField(next, key) : next)
+              }}
+            />
+          </Spot>
+        )
+      })}
     </View>
   )
 }
@@ -559,6 +658,15 @@ function VariantList({ input, props }: { input: ProcessInput; props: ProcessLaun
     ? undefined
     : (picked ?? marked.find((problem) => problem.variantKey)?.variantKey)
   const rows = processLaunchVariantRows(variants, marked, props.notes, props.toolsRoots ?? [])
+  const focus = props.focus
+  useEffect(() => {
+    if (onOpenVariant) return
+    if (focus?.variantKey && variants.some((variant) => variant.key === focus.variantKey)) {
+      setPicked(focus.variantKey)
+    }
+    // A focus asked again, by its `seq`, opens its variant again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus?.seq])
   return (
     <View style={{ gap: 6 }}>
       <FieldLabel text={input.label} />
@@ -744,14 +852,45 @@ function Fill({
 
 /** Native peer of web's `ProcessLaunchFields`: the same form, one field under the other. */
 export default function ProcessLaunchFields(props: ProcessLaunchFieldsProps) {
+  const spots = useRef(new Map<string, SpotEntry>()).current
   const { choices, short, long } = processLaunchLayout(
     processLaunchShown(props.inputs, props.draft.values),
   )
+  const focus = props.focus
+  useEffect(() => {
+    if (!focus) return undefined
+    const { variantKey, fieldKey } = focus
+    if (variantKey && props.onOpenVariant) {
+      const input = props.inputs.find((one) => fieldKey.startsWith(`${one.name}.${variantKey}.`))
+      if (input) props.onOpenVariant(input.name, variantKey)
+      return undefined
+    }
+    let left = FOCUS_TRIES
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const find = () => {
+      const spot = spots.get(fieldKey)
+      if (!spot) {
+        if (left-- > 0) timer = setTimeout(find, FOCUS_RETRY_MS)
+        return
+      }
+      scrollToSpot(spot.view, props.scrollRef?.current)
+      const handles = [...spot.handles.values()]
+      ;(handles.find((handle) => handle.empty) ?? handles[0])?.focus()
+    }
+    timer = setTimeout(find, 0)
+    return () => clearTimeout(timer)
+    // A focus is asked once per `seq`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus?.seq])
   return (
-    <View style={{ gap: nativeSpace[4] }}>
-      {[...choices, ...short, ...long].map((input) => (
-        <Fill key={input.name} input={input} props={props} />
-      ))}
-    </View>
+    <SpotsContext.Provider value={spots}>
+      <View style={{ gap: nativeSpace[4] }}>
+        {[...choices, ...short, ...long].map((input) => (
+          <Spot key={input.name} at={input.name}>
+            <Fill input={input} props={props} />
+          </Spot>
+        ))}
+      </View>
+    </SpotsContext.Provider>
   )
 }

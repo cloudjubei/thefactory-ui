@@ -14,8 +14,11 @@ import ProcessInputsEditor from '../../src/web/compound/process/ProcessInputsEdi
 import { FAKE_PROJECT_ID } from '../../src/fakeBackend/fixtures/projects'
 import { FAKE_GROUPS } from '../../src/fakeBackend/fixtures/projects'
 import {
+  FAKE_COMPARE_BRANCHES,
   FAKE_COMPARE_NOTES,
   FAKE_COMPARE_PARTLY,
+  FAKE_COMPARE_TWO_GAPS,
+  fakeCompareLog,
   FAKE_COMPARE_STACK,
   FAKE_COMPARE_TOOLS,
   FAKE_VARIANT_NOTES,
@@ -31,7 +34,7 @@ import {
   type FakeVariantRunState,
 } from '../../src/fakeBackend/fixtures/variantRun'
 import type { Scene } from '../showcase/types'
-import { Click } from './clickOnce'
+import { Click, Drive, type DriveStep } from './clickOnce'
 import { OnFixtures, type FixtureRoutes } from './onFixtures'
 
 const noop = () => {}
@@ -162,7 +165,29 @@ function Launch({ asked }: { asked?: Record<string, unknown> }) {
 }
 
 /** How far the person got with a compare launch. */
-type CompareState = 'fresh' | 'partly' | 'pressed'
+type CompareState =
+  | 'fresh'
+  | 'partly'
+  | 'pressed'
+  | 'ref-open'
+  | 'ref-typed'
+  | 'ref-commit'
+  | 'gaps'
+  | 'gap-focused'
+
+/** What is done to the card for a state: a ref field opened, typed into or picked from, or a gap's name pressed. */
+const COMPARE_STEPS: Partial<Record<CompareState, readonly DriveStep[]>> = {
+  'ref-open': [{ focus: 'Backend ref' }],
+  'ref-typed': [{ type: 'Backend ref', text: 'fix' }],
+  'ref-commit': [{ focus: 'Backend ref' }, { press: 'Short sign-up: two steps instead of four' }],
+  'gap-focused': [{ press: 'What we are looking for' }],
+}
+
+const COMPARE_ASKED: Partial<Record<CompareState, Record<string, unknown>>> = {
+  partly: FAKE_COMPARE_PARTLY,
+  gaps: FAKE_COMPARE_TWO_GAPS,
+  'gap-focused': FAKE_COMPARE_TWO_GAPS,
+}
 
 const compareRoutes: FixtureRoutes = {
   'POST /api/v1/process-runs/preview': () => fakeComparePreview(),
@@ -171,6 +196,12 @@ const compareRoutes: FixtureRoutes = {
   '/api/v1/projects-groups': () =>
     FAKE_GROUPS.map((group) => ({ ...group, serveStack: FAKE_COMPARE_STACK })),
   '/api/v1/process-runs/statistics': () => [],
+  '/api/v1/projects/{projectId}/git/branches/unified': () => ({
+    ok: true,
+    result: { code: 0, stdout: '', stderr: '' },
+    branches: FAKE_COMPARE_BRANCHES,
+  }),
+  '/api/v1/projects/{projectId}/git/log': () => ({ commits: fakeCompareLog(Date.now()) }),
 }
 
 /** Presses a held button once it is offered: Start run while the form still has gaps. */
@@ -196,7 +227,7 @@ function CompareLaunch({ width, state }: { width: number; state: CompareState })
   const grant = processRunLaunchGrant({
     processId: `compare-variants-${width}-${state}`,
     chatRunner: 'cli',
-    ...(state === 'partly' ? { agent: { inputValues: FAKE_COMPARE_PARTLY } } : {}),
+    ...(COMPARE_ASKED[state] ? { agent: { inputValues: COMPARE_ASKED[state] } } : {}),
     onLaunch: async () => {},
     onCancel: noop,
   })
@@ -210,12 +241,14 @@ function CompareLaunch({ width, state }: { width: number; state: CompareState })
           >
             <InProject>
               <PressHeld label={state === 'pressed' ? PROCESS_LAUNCH_COPY.verb : undefined}>
-                <ApprovalPanel
-                  grant={grant}
-                  projectId={FAKE_PROJECT_ID}
-                  onDecideLater={noop}
-                  renderModelChip={() => <AgentChip />}
-                />
+                <Drive steps={COMPARE_STEPS[state] ?? []}>
+                  <ApprovalPanel
+                    grant={grant}
+                    projectId={FAKE_PROJECT_ID}
+                    onDecideLater={noop}
+                    renderModelChip={() => <AgentChip />}
+                  />
+                </Drive>
               </PressHeld>
             </InProject>
           </div>
@@ -230,7 +263,7 @@ const COMPARE_STATES: { state: CompareState; title: string; description: string 
     state: 'fresh',
     title: 'Fresh',
     description:
-      'Nothing filled. No red anywhere: the first gap shows as a quiet hint by Start run, which looks held.',
+      'Nothing filled. No red anywhere: every gap is named in an amber warning by Start run, which looks held.',
   },
   {
     state: 'partly',
@@ -242,7 +275,36 @@ const COMPARE_STATES: { state: CompareState; title: string; description: string 
     state: 'pressed',
     title: 'Start run pressed with gaps',
     description:
-      'Every field with a problem turns red, the variant that holds one opens, and the line by Start run turns red. Nothing starts.',
+      'Every field with a problem turns red, the variant that holds one opens, and the line by Start run turns red, still naming each gap. Nothing starts.',
+  },
+  {
+    state: 'ref-open',
+    title: 'Ref field focused',
+    description:
+      'Focusing an empty ref opens the repo’s branches first (current, default, local, then remote only), then its recent commits with short sha, subject and age. Up and down move, Enter picks, Escape closes.',
+  },
+  {
+    state: 'ref-typed',
+    title: 'Typing filters',
+    description:
+      '“fix” keeps the branches and commits whose name, sha or subject holds it, branches first. Whatever is typed is still a ref.',
+  },
+  {
+    state: 'ref-commit',
+    title: 'A commit picked',
+    description: 'Picking a commit fills its full sha, in mono; the list closes.',
+  },
+  {
+    state: 'gaps',
+    title: 'Two gaps',
+    description:
+      'Before the person acts the line by Start run is a warning, amber with its icon, naming every missing field. Each name is a button. No red yet.',
+  },
+  {
+    state: 'gap-focused',
+    title: 'A gap’s name pressed',
+    description:
+      'Pressing “What we are looking for” scrolls that field into view and focuses it; a field inside a folded variant opens the variant first.',
   },
 ]
 
@@ -292,7 +354,7 @@ export const VARIANT_RUN_SCENES: Scene[] = [
     component: 'ProcessRunLaunchPanel, ProcessLaunchFields, ToolAskCard',
     group: 'Process',
     description:
-      'The compare launch card at a chat panel’s width (370 px) and a wide one (640 px). Fields go one per row until the card is wide enough for two columns (by the card’s own width). The Note | Tools file switch sits on its own line under the patch label. Nothing turns red until a field is edited and left empty, or Start run is pressed; until then the first gap is a quiet hint. A variant left without a label launches as “Variant N”.',
+      'The compare launch card at a chat panel’s width (370 px) and a wide one (640 px). Fields go one per row until the card is wide enough for two columns (by the card’s own width). The Note | Tools file switch sits on its own line under the patch label. A ref field suggests the repo’s branches and recent commits as the person types. Nothing turns red until a field is edited and left empty, or Start run is pressed; until then the gaps are named in an amber warning, each name taking the person to its field. A variant left without a label launches as “Variant N”.',
     states: [370, 640].flatMap((width) =>
       COMPARE_STATES.map(({ state, title, description }) => ({
         id: `${state}-${width}`,

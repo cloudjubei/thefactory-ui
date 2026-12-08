@@ -10,6 +10,7 @@ import {
   TICKET_PICKER_COPY,
 } from '../../../headless'
 import { extractErrorMessage, updateProject } from '../../../headless/api'
+import ScopedConnectionsSettings from '../settings/ScopedConnectionsSettings'
 import TicketConnectionPicker, { type TicketConnectionPickerValue } from './TicketConnectionPicker'
 
 export interface ProjectTicketSettingsProps {
@@ -18,7 +19,8 @@ export interface ProjectTicketSettingsProps {
 
 /**
  * A project's ticket connection in its Settings: follow its main group, opt out, or choose
- * its own connection and access. What the agents in this project actually get.
+ * its own connection and access. What the agents in this project actually get. Above it,
+ * the connections the project may use.
  */
 export default function ProjectTicketSettings({ projectId }: ProjectTicketSettingsProps) {
   const { projects } = useProjects()
@@ -59,33 +61,37 @@ export default function ProjectTicketSettings({ projectId }: ProjectTicketSettin
   }
 
   return (
-    <section className="flex flex-col gap-3 max-w-2xl">
-      <div className="flex flex-col gap-1">
-        <h3 className="text-base font-semibold">{TICKET_PICKER_COPY.label}</h3>
-        <p className="text-sm text-(--text-secondary)">
-          {mainGroup
-            ? `Agents in ${project.title} use ${mainGroup.title}'s connection unless you choose otherwise here.`
-            : `${project.title} is in no main group, so its agents get tickets only if you choose a connection here.`}
-        </p>
-      </div>
-      {error ? <Alert>{error}</Alert> : null}
-      <TicketConnectionPicker
-        value={value}
-        onChange={(next) => {
-          setValue(next)
-          setSaved(false)
-        }}
-        writeBack={connectorWriteBackOf(project, groups)}
-        {...(mainGroup
-          ? { inherited: { groupTitle: mainGroup.title, binding: mainGroup.ticketConnection } }
-          : {})}
-      />
-      <div className="flex items-center justify-end gap-2">
-        {saved && !dirty ? <span className="text-sm text-(--text-secondary)">Saved</span> : null}
-        <Button onClick={() => void save()} loading={saving} disabled={!dirty || saving}>
-          Save
-        </Button>
-      </div>
-    </section>
+    <>
+      <ScopedConnectionsSettings usedIn={{ projectId }} />
+      <section className="flex flex-col gap-3 max-w-2xl">
+        <div className="flex flex-col gap-1">
+          <h3 className="text-base font-semibold">{TICKET_PICKER_COPY.label}</h3>
+          <p className="text-sm text-(--text-secondary)">
+            {mainGroup
+              ? `Agents in ${project.title} use ${mainGroup.title}'s connection unless you choose otherwise here.`
+              : `${project.title} is in no main group, so its agents get tickets only if you choose a connection here.`}
+          </p>
+        </div>
+        {error ? <Alert>{error}</Alert> : null}
+        <TicketConnectionPicker
+          value={value}
+          usedIn={{ projectId }}
+          onChange={(next) => {
+            setValue(next)
+            setSaved(false)
+          }}
+          writeBack={connectorWriteBackOf(project, groups)}
+          {...(mainGroup
+            ? { inherited: { groupTitle: mainGroup.title, binding: mainGroup.ticketConnection } }
+            : {})}
+        />
+        <div className="flex items-center justify-end gap-2">
+          {saved && !dirty ? <span className="text-sm text-(--text-secondary)">Saved</span> : null}
+          <Button onClick={() => void save()} loading={saving} disabled={!dirty || saving}>
+            Save
+          </Button>
+        </div>
+      </section>
+    </>
   )
 }

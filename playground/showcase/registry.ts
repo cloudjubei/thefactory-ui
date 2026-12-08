@@ -90,6 +90,7 @@ import { LEAVE_GUARD_SCENES } from '../scenes/leaveGuard'
 import { MCP_SERVER_CARD_SCENES } from '../scenes/mcpServerCard'
 import { MCP_SERVER_SCENES } from '../scenes/mcpServers'
 import { PROVIDER_CONNECTION_FORM_SCENES } from '../scenes/providerConnectionForm'
+import { CONNECTION_SCOPE_SCENES } from '../scenes/connectionScope'
 import { SIGN_OFF_OUTPUT_SETTINGS_SCENES } from '../scenes/signOffOutputSettings'
 import { PR_FIRST_DELIVERY_SCENES } from '../scenes/prFirstDelivery'
 import { GROUP_LEG_PUBLISH_SCENES } from '../scenes/groupLegPublish'
@@ -124,6 +125,7 @@ import { DECISION_NOTE_SCENES } from '../scenes/decisionNotes'
 import { LIVE_BACKEND_SCENES } from '../scenes/liveBackend'
 import { GROUP_PLAN_GATE_SCENES } from '../scenes/groupPlanGate'
 import { PLAN_GATE_SCENES } from '../scenes/planGate'
+import { STORY_PLAN_REVIEW_SCENES } from '../scenes/storyPlanReview'
 import { REGENERATED_MERGE_SCENES } from '../scenes/regeneratedMerge'
 import { NEEDS_YOU_REFERENCE_SCENES } from '../scenes/needsYouReferences'
 import { RUN_ACCESS_SCENES } from '../scenes/runAccess'
@@ -256,6 +258,7 @@ export const SCENES: readonly Scene[] = [
   ...DECISION_NOTE_SCENES,
   ...LIVE_BACKEND_SCENES,
   ...PLAN_GATE_SCENES,
+  ...STORY_PLAN_REVIEW_SCENES,
   ...GROUP_PLAN_GATE_SCENES,
   ...BEFORE_AFTER_VIDEO_SCENES,
   ...ANSWER_FILES_SCENES,
@@ -308,6 +311,7 @@ export const SCENES: readonly Scene[] = [
   ...MCP_SERVER_SCENES,
   ...MCP_SERVER_CARD_SCENES,
   ...PROVIDER_CONNECTION_FORM_SCENES,
+  ...CONNECTION_SCOPE_SCENES,
   ...SIGN_OFF_OUTPUT_SETTINGS_SCENES,
   ...PR_FIRST_DELIVERY_SCENES,
   ...GROUP_LEG_PUBLISH_SCENES,
