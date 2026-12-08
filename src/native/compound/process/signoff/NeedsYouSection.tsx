@@ -3,7 +3,6 @@ import { Pressable, Text, View } from 'react-native'
 
 import {
   NEEDS_YOU_DISCUSS_LABEL,
-  NEEDS_YOU_FINE_LABEL,
   NEEDS_YOU_FOCUS_LIT_MS,
   NEEDS_YOU_TRIAGE_LABEL,
   runNeedsYouChoosingCard,
@@ -184,7 +183,7 @@ function NeedsYouCards({
               </Pressable>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={NEEDS_YOU_FINE_LABEL}
+                accessibilityLabel={card.resolve.label}
                 onPress={() => actions.onResolve(card)}
                 style={({ pressed }) => ({
                   width: 32,

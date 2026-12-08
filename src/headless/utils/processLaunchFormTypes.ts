@@ -66,6 +66,10 @@ export type ProcessLaunchDraft = {
   values: Readonly<Record<string, ProcessLaunchValueDraft>>
   /** The next variant's row key. */
   nextKey: number
+  /** The fields the person edited and left, by field key: their problems show from then on. */
+  left?: readonly string[]
+  /** Start run was pressed while something was wrong: every problem shows. */
+  pressed?: boolean
 }
 
 /** What the form sends, by input name. */
@@ -85,6 +89,9 @@ export type ProcessLaunchVariantChip =
   | { key: string; kind: 'ref' | 'patch' | 'file'; text: string }
   | { key: string; kind: 'tools'; file: ToolsFileChipView }
 
+/** How the card says the form's first problem: a quiet hint, until Start run is pressed. */
+export type ProcessLaunchProblemTone = 'hint' | 'error'
+
 /** A variant folded to one line: its name and what it is made of. */
 export type ProcessLaunchVariantRow = {
   key: string
@@ -92,7 +99,7 @@ export type ProcessLaunchVariantRow = {
   /** Nothing named it yet: it shows as "Variant 2". */
   unnamed: boolean
   chips: readonly ProcessLaunchVariantChip[]
-  /** It holds the form's first problem. */
+  /** It holds a problem the card shows. */
   bad: boolean
 }
 

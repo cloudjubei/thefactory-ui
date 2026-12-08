@@ -60,6 +60,8 @@ export interface ProcessDeliveryRepo {
   /** It has real changes: a repo without any is not published. */
   changed: boolean
   publication?: ProcessRunPublication
+  /** Its work branch holds commits its open pull request does not: publish again before Complete. */
+  unpublished?: true
   merge?: ProcessMergeProgress
   /** What to look at before publishing, each a sentence; they never stop Publish. */
   notices?: string[]

@@ -98,7 +98,7 @@ export function ProcessLaunchVariantScreen({
   onDone,
 }: ProcessLaunchVariantScreenProps) {
   const key = processLaunchKey(scope, processId)
-  const { form, repos, draft, setDraft, problem } = useProcessRunLaunch({
+  const { form, repos, draft, setDraft, marked } = useProcessRunLaunch({
     key,
     scope,
     processId,
@@ -121,8 +121,7 @@ export function ProcessLaunchVariantScreen({
           inputs: form.inputs,
           draft,
           repos,
-          problem,
-          marked: true,
+          marked,
           notes,
           busy: false,
           onChange: setDraft,

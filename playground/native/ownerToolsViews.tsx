@@ -8,7 +8,6 @@ import {
   ProjectsContext,
   patchToolsChipOf,
   processLaunchDraft,
-  processLaunchProblem,
   processLaunchRepos,
   processRunAskView,
   processRunAttentionSections,
@@ -370,7 +369,6 @@ function LaunchCard({ picked }: { picked: ToolsFileRef | undefined }) {
       ...(picked ? { script: picked } : {}),
     }),
   )
-  const problem = useMemo(() => processLaunchProblem(TRIAL_INPUTS, draft), [draft])
   return (
     <ToolAskCard
       view={processRunAskView('Persona trial')}
@@ -383,8 +381,7 @@ function LaunchCard({ picked }: { picked: ToolsFileRef | undefined }) {
         inputs={TRIAL_INPUTS}
         draft={draft}
         repos={REPOS}
-        problem={problem}
-        marked={false}
+        marked={[]}
         notes={[]}
         busy={false}
         toolsRoots={BOTH}
@@ -398,7 +395,6 @@ function VariantPatchCard({ values }: { values: Record<string, unknown> }) {
   const [draft, setDraft] = useState<ProcessLaunchDraft>(() =>
     processLaunchDraft(VARIANT_PATCH_INPUTS, REPOS, values),
   )
-  const problem = useMemo(() => processLaunchProblem(VARIANT_PATCH_INPUTS, draft), [draft])
   return (
     <ToolAskCard
       view={processRunAskView('Compare versions')}
@@ -411,8 +407,7 @@ function VariantPatchCard({ values }: { values: Record<string, unknown> }) {
         inputs={VARIANT_PATCH_INPUTS}
         draft={draft}
         repos={REPOS}
-        problem={problem}
-        marked={false}
+        marked={[]}
         notes={PATCH_NOTES}
         busy={false}
         toolsRoots={BOTH}

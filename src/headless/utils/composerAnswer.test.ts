@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import type { ChatAppNote } from 'thefactory-tools/types'
 import { getChatContextKey, processRunChatContext } from 'thefactory-tools/utils'
 import {
   type ComposerReviewRun,
@@ -93,6 +94,42 @@ describe('composerAnswerNote', () => {
       'see this\n\nFiles: chat-files/a.png, chat-files/b.log',
     )
     expect(composerAnswerNote('', ['chat-files/a.png'])).toBe('Files: chat-files/a.png')
+  })
+
+  it('carries the composer’s app notes, numbered as the person saw them, their pictures among the files', () => {
+    const pick: ChatAppNote = {
+      id: 'n1',
+      projectId: 'p',
+      comment: '  make it\n green ',
+      kind: 'pick',
+      targets: [
+        {
+          kind: 'element',
+          selector: '#up',
+          outerHtml: '<button id="up">Upgrade</button>',
+          rect: { x: 0, y: 0, width: 1, height: 1 },
+        },
+        { kind: 'area', rect: { x: 0, y: 0, width: 1, height: 1 } },
+      ],
+      source: { kind: 'app', title: 'Billing' },
+      screenshotFile: 'chat-files/shot-1.png',
+    } as ChatAppNote
+    const mark: ChatAppNote = {
+      id: 'n2',
+      projectId: 'p',
+      comment: '',
+      kind: 'mark',
+      targets: [{ kind: 'area', rect: { x: 0, y: 0, width: 1, height: 1 } }],
+      source: { kind: 'app', title: 'Billing' },
+      screenshotFile: 'chat-files/a.png',
+    } as ChatAppNote
+    expect(composerAnswerNote('see these', ['chat-files/a.png'], [pick, mark])).toBe(
+      'see these\n\nNotes on the page:\n1. Pick “Upgrade” button + 1 more: make it green\n2. Mark Area on Billing\n\nFiles: chat-files/a.png, chat-files/shot-1.png',
+    )
+    expect(composerAnswerNote('', [], [mark])).toBe(
+      'Notes on the page:\n1. Mark Area on Billing\n\nFiles: chat-files/a.png',
+    )
+    expect(composerAnswerNote('ok', [], [])).toBe('ok')
   })
 })
 

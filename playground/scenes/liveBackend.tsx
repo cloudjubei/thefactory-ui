@@ -140,7 +140,8 @@ function LaunchCard({ c }: { c: LiveBackendCase }) {
 }
 
 /** The group story's Run dialog: the backend part offers live tests; Start says what it sent of them. */
-function GroupRunDialog() {
+function GroupRunDialog({ featureProcess }: { featureProcess?: string }) {
+  const [featureProcessPick, setFeatureProcessPick] = useState<string | undefined>(featureProcess)
   return (
     <OnFixtures routes={routes('several')}>
       <MemoryRouter>
@@ -151,9 +152,11 @@ function GroupRunDialog() {
           preview={liveBackendGroupPreview()}
           basePicks={{}}
           onPickBase={noop}
+          {...(featureProcessPick ? { featureProcessPick } : {})}
+          onPickFeatureProcess={setFeatureProcessPick}
           onStart={async (body) => ({
             groupRunId: 'group-run-1',
-            message: `Sent liveTests: ${JSON.stringify(body.liveTests ?? null)}`,
+            message: `Sent liveTests: ${JSON.stringify(body.liveTests ?? null)}, featureProcessId: ${body.featureProcessId ?? 'none'}`,
           })}
           onOpenRun={noop}
         />
@@ -182,6 +185,14 @@ const states: SceneState[] = [
       'The group Run dialog: a chip per offered feature (4 tests, and 1 new test past the cap) opens the same box. Every one starts on; Start says which features it sent, by project.',
     overlay: true,
     render: () => <GroupRunDialog />,
+  },
+  {
+    id: 'group-feature-process',
+    title: 'Group launch: one agent writes and proves each feature',
+    description:
+      'The group Run dialog with the feature process picked as on a single launch. The preview is read again with it, so the live tests offered match the steps that will run; Start sends it with the live tests.',
+    overlay: true,
+    render: () => <GroupRunDialog featureProcess="feature-self-verified" />,
   },
   {
     id: 'whole-card',

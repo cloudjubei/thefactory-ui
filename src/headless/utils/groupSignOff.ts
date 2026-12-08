@@ -38,7 +38,7 @@ import type {
   SignOffOutputTestsView,
   SignOffTextSegment,
 } from './groupSignOffTypes'
-import { ticketChipView, ticketLink } from './groupTickets'
+import { ticketLink, ticketRefChipView } from './groupTickets'
 import { groupSignOffRecording } from './groupRecording'
 import { processParkAnswersView } from './processParkAnswers'
 import type { ParkAnswersView } from './processParkAnswersTypes'
@@ -304,11 +304,8 @@ export function groupSignOffScreen(
       : {}),
     ...(completing ? { line: completingLine(data, state, nameOf) } : {}),
     ...(completing ? { completeHold: completeHoldOf(data.complete) } : {}),
-    canRevive: phase === 'ended' && data.canRevive,
     title: data.title,
-    tickets: data.tickets.map((ref) =>
-      ticketChipView({ key: ref.externalId, title: ref.title, url: ref.url }),
-    ),
+    tickets: data.tickets.map((ref) => ticketRefChipView(ref)),
     repos,
     ...(ticketPost ? { ticketPost } : {}),
     ...(deciding

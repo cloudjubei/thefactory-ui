@@ -475,12 +475,15 @@ function RunDialogState({
   preview,
   loading = false,
   started,
+  featureProcess,
 }: {
   preview: GroupStoryRunPreview | undefined
   loading?: boolean
   started?: { groupRunId: string; message: string }
+  featureProcess?: string
 }) {
   const [picks, setPicks] = useState<Record<string, string>>({})
+  const [featureProcessPick, setFeatureProcessPick] = useState<string | undefined>(featureProcess)
   return (
     <GroupStoryRunDialog
       isOpen
@@ -490,6 +493,8 @@ function RunDialogState({
       previewLoading={loading}
       basePicks={picks}
       onPickBase={(projectId, branch) => setPicks((p) => ({ ...p, [projectId]: branch }))}
+      {...(featureProcessPick ? { featureProcessPick } : {})}
+      onPickFeatureProcess={setFeatureProcessPick}
       renderModelChip={() => <LaunchModelChip />}
       onStart={async () => ({ groupRunId: 'run-2', message: 'Started.' })}
       onOpenRun={noop}
@@ -749,6 +754,16 @@ export const GROUP_STORY_SCENES: Scene[] = [
         title: 'Ready to start',
         overlay: true,
         render: () => <RunDialogState preview={READY_PREVIEW} />,
+      },
+      {
+        id: 'feature-process-picked',
+        title: 'One agent writes and proves each feature',
+        description:
+          'The same choice as a single launch: how every part works its features. Picking one reads the preview again, so the live tests offered match the steps that will run; it starts with the run.',
+        overlay: true,
+        render: () => (
+          <RunDialogState preview={READY_PREVIEW} featureProcess="feature-self-verified" />
+        ),
       },
       {
         id: 'needs-branch',

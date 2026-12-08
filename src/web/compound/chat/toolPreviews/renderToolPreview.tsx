@@ -37,8 +37,11 @@ import {
   sendChatMessageView,
 } from '../../../../headless/utils/sendChatMessageView'
 import SendChatMessageCard from '../SendChatMessageCard'
-import { isTicketStatusMoveTool } from '../../../../headless/utils/ticketStatusMove'
-import { TICKET_STATUS_MOVE_TOOL } from '../../../../headless/utils/ticketStatusMoveConstants'
+import {
+  isTicketStatusMoveTool,
+  ticketStatusMoveProvider,
+} from '../../../../headless/utils/ticketStatusMove'
+import { TICKET_STATUS_MOVE_TOOLS } from '../../../../headless/utils/ticketStatusMoveConstants'
 import { TicketStatusMoveConnected } from '../TicketStatusMoveCard'
 import { isTicketStoryProposalTool } from '../../../../headless/utils/ticketStoryProposal'
 import { TICKET_STORY_PROPOSAL_TOOL } from '../../../../headless/utils/ticketStoryProposalConstants'
@@ -253,7 +256,7 @@ export const RECOGNIZED_TOOL_PREVIEW_NAMES: ReadonlySet<string> = new Set([
   'queryProjectData',
   'updateProjectRecord',
   'sendChatMessage',
-  TICKET_STATUS_MOVE_TOOL,
+  ...Object.values(TICKET_STATUS_MOVE_TOOLS),
   TICKET_STORY_PROPOSAL_TOOL,
   ...RUN_PROPOSAL_TOOL_NAMES,
 ])
@@ -309,10 +312,11 @@ export function renderToolPreview({
     return renderSendChatMessagePreview(toolCall, result, resultType, hooks)
   }
 
-  // ---- a Jira ticket's status move: its own card, a failure included ----
+  // ---- a ticket's status move: its own card, a failure included ----
   if (isTicketStatusMoveTool(toolCall?.name)) {
     return (
       <TicketStatusMoveConnected
+        provider={ticketStatusMoveProvider(toolCall?.name)}
         args={toolCall?.arguments}
         result={result}
         {...(resultType !== undefined ? { resultType } : {})}

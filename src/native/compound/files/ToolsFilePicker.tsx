@@ -29,8 +29,8 @@ export type ToolsFilePickerProps = {
   busy?: boolean
   /** Start with the sheet open. */
   defaultOpen?: boolean
-  /** Drawn at the end of the label's line, such as a switch of where the value comes from. */
-  labelAside?: ReactNode
+  /** On its own line under the label, such as a switch of where the value comes from. */
+  labelBelow?: ReactNode
 }
 
 /**
@@ -47,31 +47,25 @@ export default function ToolsFilePicker({
   bad = false,
   busy = false,
   defaultOpen = false,
-  labelAside,
+  labelBelow,
 }: ToolsFilePickerProps) {
   const { theme } = useNativeTheme()
   const [open, setOpen] = useState(defaultOpen)
   const owner = toolsRootOfRef(value, roots)
   return (
     <View style={{ gap: 4 }}>
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: nativeSpace[2],
-        }}
+      <Text
+        numberOfLines={1}
+        style={{ fontSize: 12.5, fontWeight: '500', color: theme.text.secondary }}
       >
-        <Text style={{ fontSize: 12.5, fontWeight: '500', color: theme.text.secondary }}>
-          {label}
-          {optional ? (
-            <Text style={{ fontWeight: '400', color: theme.text.muted }}>
-              {`  ${PROCESS_LAUNCH_COPY.optional}`}
-            </Text>
-          ) : null}
-        </Text>
-        {labelAside}
-      </View>
+        {label}
+        {optional ? (
+          <Text style={{ fontWeight: '400', color: theme.text.muted }}>
+            {`  ${PROCESS_LAUNCH_COPY.optional}`}
+          </Text>
+        ) : null}
+      </Text>
+      {labelBelow}
       <View
         style={{
           flexDirection: 'row',

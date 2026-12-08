@@ -74,6 +74,50 @@ export function fakeTicketLinks(read: FakeTicketRead = 'ready'): TicketLinksValu
   }
 }
 
+/** A made-up Azure DevOps organization and project. Nothing here is read from Azure DevOps. */
+export const AZURE_SITE_URL = 'https://dev.azure.com/acme/Web'
+
+export const workItemUrl = (id: string) => `${AZURE_SITE_URL}/_workitems/edit/${id}`
+
+export const WORK_ITEM_ACTIVE: TicketPreview = {
+  key: '4241',
+  summary: 'Checkout total rounds the tax twice',
+  url: workItemUrl('4241'),
+  status: 'Active',
+  statusCategory: 'indeterminate',
+  issueType: 'Bug',
+  priority: '2',
+  assignee: 'Ada Wong',
+}
+
+/** A chat's ticket links over the made-up Azure DevOps project, answering every preview one way. */
+export function fakeAzureTicketLinks(read: FakeTicketRead = 'ready'): TicketLinksValue {
+  return {
+    site: ticketSiteOf(AZURE_SITE_URL, [], 'azure-devops')!,
+    previews: new TicketPreviewStore((key) => {
+      if (read === 'reading') return new Promise(() => undefined)
+      return read === 'ready' && key === WORK_ITEM_ACTIVE.key
+        ? Promise.resolve(WORK_ITEM_ACTIVE)
+        : Promise.reject(new Error('Azure DevOps returned 503'))
+    }),
+  }
+}
+
+/** What an agent passes `transitionAzureWorkItem`: the work item's number and the state to set. */
+export const AZURE_MOVE_ARGS = { id: 4241, state: 'Resolved' }
+
+/** What a finished Azure DevOps move answers, its statuses by name. */
+export const AZURE_MOVE_RESULT = {
+  id: 4241,
+  title: WORK_ITEM_ACTIVE.summary,
+  url: workItemUrl('4241'),
+  from: { status: 'Active', statusCategory: 'indeterminate' },
+  to: { status: 'Resolved', statusCategory: 'done' },
+}
+
+export const AZURE_MOVE_REFUSAL =
+  "The state 'Resolved' is not allowed for a Bug in 'New'. Move it to 'Active' first."
+
 /** What `transitionJiraIssue` answers for a finished move. */
 export const MOVE_RESULT = {
   key: 'ZNR-780',

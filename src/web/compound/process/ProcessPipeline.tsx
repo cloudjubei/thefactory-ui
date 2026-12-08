@@ -592,7 +592,8 @@ function ProcessPipelineAt({
           resolutions: run.needsYouResolutions,
           projectId: run.projectId,
           onDiscuss: (card) => void openRunChat(runNeedsYouDiscussDraft(card.text)),
-          onResolve: (card) => void resolveNeedsYou(card.id),
+          onResolve: (card) =>
+            void resolveNeedsYou(card.id, card.resolve.kind, card.resolve.summary),
           onTriage: (cards) => void sendToRunChat(runNeedsYouTriageBrief(cards, run.id)),
           offers: { runId: run.id, onChoose: chooseNeedsYouOffer },
           ...(needsYouFocus ? { focus: needsYouFocus } : {}),

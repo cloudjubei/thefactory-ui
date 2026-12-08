@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
+  isTicketMoveKeyReadable,
   isTicketStatusMoveTool,
+  readsTicketMoveAsk,
+  ticketMoveArgsOf,
+  ticketMoveCallArgs,
   ticketMoveTargetName,
+  ticketStatusMoveProvider,
   ticketStatusMoveView,
 } from './ticketStatusMove'
 import { TICKET_STATUS_MOVE_OUTCOME, TICKET_STATUS_MOVE_TEXT } from './ticketStatusMoveConstants'
@@ -25,9 +30,102 @@ describe('isTicketStatusMoveTool', () => {
     ['TransitionJiraIssue', false],
     ['listJiraTransitions', false],
     ['transitionJiraIssueLater', false],
+    ['transitionAzureWorkItem', true],
+    ['mcp__thefactory__transitionAzureWorkItem', true],
+    ['toString', false],
     [undefined, false],
   ])('%s → %s', (name, expected) => {
     expect(isTicketStatusMoveTool(name)).toBe(expected)
+  })
+})
+
+describe('ticketStatusMoveProvider', () => {
+  it.each([
+    ['transitionJiraIssue', 'jira'],
+    ['mcp__thefactory__transitionAzureWorkItem', 'azure-devops'],
+    ['transitionAzureWorkItem', 'azure-devops'],
+    ['getAzureWorkItem', undefined],
+    [undefined, undefined],
+  ])('%s → %s', (name, expected) => {
+    expect(ticketStatusMoveProvider(name)).toBe(expected)
+  })
+})
+
+describe('isTicketMoveKeyReadable', () => {
+  const SITES = {
+    jira: { baseUrl: 'https://acme.atlassian.net', projectKeys: [] },
+    'azure-devops': {
+      baseUrl: 'https://dev.azure.com/acme',
+      projectKeys: [],
+      provider: 'azure-devops' as const,
+    },
+  }
+
+  it('reads nothing with no site, or one of another system', () => {
+    expect(isTicketMoveKeyReadable('jira', 'ZNR-780', undefined)).toBe(false)
+    expect(isTicketMoveKeyReadable('jira', 'ZNR-780', SITES['azure-devops'])).toBe(false)
+    expect(isTicketMoveKeyReadable('azure-devops', '4241', SITES.jira)).toBe(false)
+  })
+
+  it.each([
+    ['jira', 'ZNR-780', true],
+    ['jira', '4241', false],
+    ['jira', 'Unknown ticket', false],
+    ['azure-devops', '4241', true],
+    ['azure-devops', '0', false],
+    ['azure-devops', 'ZNR-780', false],
+    ['azure-devops', 'Unknown ticket', false],
+  ] as const)('%s %s → %s', (provider, key, expected) => {
+    expect(isTicketMoveKeyReadable(provider, key, SITES[provider])).toBe(expected)
+  })
+})
+
+describe('readsTicketMoveAsk', () => {
+  it('reads where only a Jira move leads, which may name a transition id', () => {
+    expect(readsTicketMoveAsk('jira')).toBe(true)
+    expect(readsTicketMoveAsk('azure-devops')).toBe(false)
+  })
+})
+
+describe('a move’s arguments in one shape', () => {
+  it('reads Jira’s issue key, transition and comment', () => {
+    expect(
+      ticketMoveArgsOf('jira', { issueKey: ' ZNR-1 ', transition: 'Done', comment: 'ok' }),
+    ).toEqual({ key: 'ZNR-1', target: 'Done', comment: 'ok' })
+  })
+
+  it('reads Azure DevOps’s id, as a number or its text, and state', () => {
+    expect(ticketMoveArgsOf('azure-devops', { id: 4241, state: 'Resolved' })).toEqual({
+      key: '4241',
+      target: 'Resolved',
+    })
+    expect(ticketMoveArgsOf('azure-devops', { id: '4241', state: ' Active ' })).toEqual({
+      key: '4241',
+      target: 'Active',
+    })
+  })
+
+  it('reads none of the other system’s arguments', () => {
+    expect(ticketMoveArgsOf('azure-devops', { issueKey: 'ZNR-1', transition: 'Done' })).toEqual({})
+    expect(ticketMoveArgsOf(undefined, { id: 4241, state: 'Done' })).toEqual({})
+    expect(ticketMoveArgsOf('azure-devops', { id: Number.NaN })).toEqual({})
+    expect(ticketMoveArgsOf('jira', 'not args')).toEqual({})
+  })
+
+  it('writes them back as each tool takes them', () => {
+    const move = { key: '4241', target: 'Resolved', comment: 'ok' }
+    expect(ticketMoveCallArgs('azure-devops', move)).toEqual({
+      id: '4241',
+      state: 'Resolved',
+      comment: 'ok',
+    })
+    expect(ticketMoveCallArgs('jira', move)).toEqual({
+      issueKey: '4241',
+      transition: 'Resolved',
+      comment: 'ok',
+    })
+    expect(ticketMoveCallArgs('jira', {})).toEqual({})
+    expect(ticketMoveArgsOf('azure-devops', ticketMoveCallArgs('azure-devops', move))).toEqual(move)
   })
 })
 
@@ -35,6 +133,7 @@ describe('ticketStatusMoveView', () => {
   it('shows a finished move as the ticket and the statuses it moved between', () => {
     expect(ticketStatusMoveView({ args: ARGS, result: RESULT, resultType: 'success' })).toEqual({
       key: 'ZNR-780',
+      provider: 'jira',
       url: URL,
       title: 'Sign-in loops on expired sessions',
       from: { label: 'In Review', tone: 'progress' },
@@ -81,6 +180,7 @@ describe('ticketStatusMoveView', () => {
   ])('keeps an older row with %s: the key and the target the agent asked for', (_name, result) => {
     expect(ticketStatusMoveView({ args: ARGS, result, resultType: 'success' })).toEqual({
       key: 'ZNR-780',
+      provider: 'jira',
       to: { label: 'Done', tone: 'unknown' },
       outcome: 'moved',
       note: TICKET_STATUS_MOVE_OUTCOME.moved,
@@ -146,6 +246,7 @@ describe('ticketStatusMoveView', () => {
   it('shows an ask as the key and the target, nothing having moved', () => {
     expect(ticketStatusMoveView({ args: ARGS, resultType: 'require_confirmation' })).toEqual({
       key: 'ZNR-780',
+      provider: 'jira',
       to: { label: 'Done', tone: 'unknown' },
       outcome: 'asking',
       note: TICKET_STATUS_MOVE_OUTCOME.asking,
@@ -187,7 +288,7 @@ describe('ticketStatusMoveView', () => {
     const view = ticketStatusMoveView({
       args: ARGS,
       resultType: 'require_confirmation',
-      siteUrl: 'https://acme.atlassian.net',
+      site: { baseUrl: 'https://acme.atlassian.net', projectKeys: [] },
     })
     expect(view.url).toBe(URL)
   })
@@ -196,7 +297,7 @@ describe('ticketStatusMoveView', () => {
     const view = ticketStatusMoveView({
       args: { issueKey: '../admin', transition: 'Done' },
       resultType: 'require_confirmation',
-      siteUrl: 'https://acme.atlassian.net',
+      site: { baseUrl: 'https://acme.atlassian.net', projectKeys: [] },
     })
     expect(view.url).toBeUndefined()
     expect(view.key).toBe('../admin')
@@ -224,6 +325,7 @@ describe('ticketStatusMoveView', () => {
       }),
     ).toEqual({
       key: 'ZNR-780',
+      provider: 'jira',
       url: URL,
       title: 'Title',
       outcome: 'failed',
@@ -235,6 +337,7 @@ describe('ticketStatusMoveView', () => {
   it('shows a failure with no words as not moved', () => {
     expect(ticketStatusMoveView({ args: ARGS, resultType: 'errored' })).toEqual({
       key: 'ZNR-780',
+      provider: 'jira',
       outcome: 'failed',
       note: TICKET_STATUS_MOVE_OUTCOME.failed,
     })
@@ -257,6 +360,7 @@ describe('ticketStatusMoveView', () => {
       ticketStatusMoveView({ args: ARGS, resultType: 'not_allowed', result: 'Not yet' }),
     ).toEqual({
       key: 'ZNR-780',
+      provider: 'jira',
       outcome: 'declined',
       note: TICKET_STATUS_MOVE_OUTCOME.declined,
       error: 'Not yet',
@@ -266,6 +370,7 @@ describe('ticketStatusMoveView', () => {
   it('shows a cancelled move', () => {
     expect(ticketStatusMoveView({ args: ARGS, resultType: 'aborted' })).toEqual({
       key: 'ZNR-780',
+      provider: 'jira',
       outcome: 'cancelled',
       note: TICKET_STATUS_MOVE_OUTCOME.cancelled,
     })
@@ -307,5 +412,112 @@ describe('ticketMoveTargetName', () => {
     [undefined, undefined],
   ])('names %j as %j: a status or move by name, never an id', (transition, expected) => {
     expect(ticketMoveTargetName(transition)).toBe(expected)
+  })
+})
+
+describe('ticketStatusMoveView of an Azure DevOps work item', () => {
+  const ITEM = 'https://dev.azure.com/acme/Web/_workitems/edit/4241'
+  const AZURE = { provider: 'azure-devops' as const }
+  const SITE = {
+    baseUrl: 'https://dev.azure.com/acme/Web',
+    projectKeys: [],
+    provider: AZURE.provider,
+  }
+
+  it('shows an ask as the work item and the state asked for, linked on the chat’s site', () => {
+    expect(
+      ticketStatusMoveView({
+        ...AZURE,
+        args: { id: 4241, state: 'Resolved' },
+        resultType: 'require_confirmation',
+        site: SITE,
+      }),
+    ).toEqual({
+      key: '4241',
+      provider: 'azure-devops',
+      url: ITEM,
+      to: { label: 'Resolved', tone: 'unknown' },
+      line: '→ Resolved',
+      outcome: 'asking',
+      note: TICKET_STATUS_MOVE_OUTCOME.asking,
+    })
+  })
+
+  it('names a state of digits as it is: Azure DevOps has no transition ids', () => {
+    const view = ticketStatusMoveView({
+      ...AZURE,
+      args: { id: '4241', state: '2' },
+      resultType: 'require_confirmation',
+    })
+    expect(view.to?.label).toBe('2')
+  })
+
+  it('fills an ask in from the work item’s preview: title and where it stands', () => {
+    const view = ticketStatusMoveView({
+      ...AZURE,
+      args: { id: '4241', state: 'Resolved' },
+      resultType: 'require_confirmation',
+      preview: {
+        key: '4241',
+        summary: 'Fix rounding',
+        url: ITEM,
+        status: 'Active',
+        statusCategory: 'indeterminate',
+      },
+    })
+    expect(view).toMatchObject({
+      title: 'Fix rounding',
+      url: ITEM,
+      from: { label: 'Active', tone: 'progress' },
+      line: 'Active → Resolved',
+    })
+  })
+
+  it('reads a finished move’s answer, its statuses as objects or names', () => {
+    const view = ticketStatusMoveView({
+      ...AZURE,
+      args: { id: 4241, state: 'Resolved' },
+      result: { id: 4241, title: 'Fix rounding', url: ITEM, from: 'Active', to: 'Resolved' },
+      resultType: 'success',
+    })
+    expect(view).toMatchObject({
+      key: '4241',
+      title: 'Fix rounding',
+      url: ITEM,
+      from: { label: 'Active', tone: 'unknown' },
+      to: { label: 'Resolved', tone: 'unknown' },
+      outcome: 'moved',
+    })
+  })
+
+  it('links nothing on a site of another ticket system', () => {
+    const view = ticketStatusMoveView({
+      ...AZURE,
+      args: { id: 4241, state: 'Resolved' },
+      resultType: 'require_confirmation',
+      site: { baseUrl: 'https://acme.atlassian.net', projectKeys: [] },
+    })
+    expect(view.url).toBeUndefined()
+    const jira = ticketStatusMoveView({
+      args: ARGS,
+      resultType: 'require_confirmation',
+      site: SITE,
+    })
+    expect(jira.url).toBeUndefined()
+  })
+
+  it('shows a refused move with its reason and no state', () => {
+    const view = ticketStatusMoveView({
+      ...AZURE,
+      args: { id: 4241, state: 'Resolved' },
+      result: { error: 'State Resolved is not allowed' },
+      resultType: 'errored',
+    })
+    expect(view).toMatchObject({
+      key: '4241',
+      outcome: 'failed',
+      error: 'State Resolved is not allowed',
+    })
+    expect(view.to).toBeUndefined()
   })
 })

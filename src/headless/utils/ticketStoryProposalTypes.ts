@@ -1,4 +1,5 @@
 import type { ProcessRunWaitView } from './processRunWaitTypes'
+import type { TicketSite } from './ticketLinksTypes'
 
 /** Where a ticket's group story proposal stands. */
 export type TicketStoryProposalOutcome =
@@ -54,8 +55,8 @@ export interface TicketStoryProposalInput {
   resultType?: string
   /** The loaded projects, for their names. */
   projects?: readonly { id: string; title?: string | undefined }[] | undefined
-  /** The chat's Jira site, to link the ticket with no read of it. */
-  siteUrl?: string | undefined
+  /** The chat's ticket site, to link the ticket with no read of it. */
+  site?: TicketSite | undefined
 }
 
 /**

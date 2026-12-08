@@ -12,7 +12,9 @@ const native = vi.hoisted(() => ({
   inject: vi.fn<(script: string) => void>(),
   loadStart: undefined as undefined | (() => void),
   loadEnd: undefined as undefined | (() => void),
-  message: undefined as undefined | ((event: { nativeEvent: { data: string } }) => void),
+  message: undefined as
+    | undefined
+    | ((event: { nativeEvent: { data: string; url?: string } }) => void),
   layouts: [] as (() => void)[],
 }))
 // Keep NativeWind's native runtime out of jsdom while exercising the real theme hook.
@@ -100,7 +102,8 @@ vi.mock('react-native-webview', () => ({
     onLoadEnd: () => void
   }) => {
     useImperativeHandle(ref, () => ({ injectJavaScript: native.inject }), [])
-    native.message = onMessage
+    native.message = (event) =>
+      onMessage!({ nativeEvent: { url: 'https://app.test/view', ...event.nativeEvent } })
     native.loadStart = onLoadStart
     native.loadEnd = onLoadEnd
     return <div />
@@ -457,5 +460,64 @@ describe('native ProjectAppView capture cancellation on navigation', () => {
         body: { html: '<html>after navigation</html>' },
       }),
     )
+  })
+})
+
+describe('native ProjectAppView talks only to its own app', () => {
+  function runInPage(script: string, origin: string) {
+    const dispatchEvent = vi.fn()
+    // eslint-disable-next-line @typescript-eslint/no-implied-eval
+    new Function('location', 'window', 'MessageEvent', script)(
+      { origin },
+      { dispatchEvent },
+      function (type: string, init: { data: string }) {
+        return { type, init }
+      },
+    )
+    return dispatchEvent.mock.calls.map(([event]) => JSON.parse(event.init.data))
+  }
+
+  it('delivers into the page only while it is on the app’s own origin', () => {
+    render(<ProjectAppView url="https://app.test/view/index.html" pointing={pagePointing()} />)
+    const script = native.inject.mock.lastCall![0]
+    expect(runInPage(script, 'https://app.test')).toHaveLength(1)
+    expect(runInPage(script, 'https://elsewhere.test')).toEqual([])
+    expect(runInPage(script, 'null')).toEqual([])
+  })
+
+  it('ignores whatever a page on another origin sends', async () => {
+    const pointing = pagePointing()
+    const dispatcher = vi.fn()
+    render(
+      <ProjectAppView
+        url="https://app.test/view"
+        pointing={pointing}
+        onBridgeMessage={dispatcher}
+      />,
+    )
+    for (const url of ['https://elsewhere.test/view', 'not a url']) {
+      await act(async () => {
+        native.message!({
+          nativeEvent: {
+            url,
+            data: JSON.stringify({ type: 'overseer:pick.selected', payload: PICK }),
+          },
+        })
+        native.message!({
+          nativeEvent: { url, data: JSON.stringify({ type: 'overseer:data.get', id: 1 }) },
+        })
+      })
+    }
+    expect(screen.queryByText('Pick 1')).toBeNull()
+    expect(dispatcher).not.toHaveBeenCalled()
+    await act(async () => {
+      native.message!({
+        nativeEvent: {
+          url: 'https://app.test',
+          data: JSON.stringify({ type: 'overseer:pick.selected', payload: PICK }),
+        },
+      })
+    })
+    expect(screen.getByText('Pick 1')).toBeTruthy()
   })
 })

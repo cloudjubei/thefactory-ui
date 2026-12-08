@@ -203,7 +203,6 @@ export interface GroupSignOffState extends SignOffOutputsState<GroupSignOffData>
     | 'complete'
     | 'hold'
     | 'resume'
-    | 'revive'
     | 'retry'
     | 'bring-in-pushed'
     | undefined
@@ -336,8 +335,6 @@ export interface GroupSignOffScreen {
   completeBlocked?: string
   /** While completing: hold the final steps, or resume them once held. */
   completeHold?: GroupSignOffCompleteHold
-  /** Cancelled, and it can be taken back up. */
-  canRevive: boolean
   /** The repos changes can be requested of. */
   sendBack: GroupSignOffRepoRow[]
   canRetry: boolean

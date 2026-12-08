@@ -1,8 +1,9 @@
 import { TICKET_POST_NAMED_MAX, TICKET_POST_TEXT } from './ticketPostConstants'
 import type { TicketPost, TicketPostTicket, TicketPostView } from './ticketPostTypes'
+import { ticketRefKey } from './ticketProvider'
 
 function ticketNames(tickets: readonly TicketPostTicket[]): string {
-  const ids = tickets.map((ticket) => ticket.externalId)
+  const ids = tickets.map(ticketRefKey)
   if (ids.length > TICKET_POST_NAMED_MAX) {
     const named = ids.slice(0, TICKET_POST_NAMED_MAX).join(', ')
     return `${named} and ${ids.length - TICKET_POST_NAMED_MAX} more`

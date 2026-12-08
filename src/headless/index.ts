@@ -2925,6 +2925,8 @@ export {
   effectiveTicketBinding,
   readTicketConnection,
   ticketTransitionStanding,
+  ticketTransitionStatuses,
+  listsTicketStatuses,
   withSignOffTransition,
   withTicketConnection,
   formatJiraProjectKeys,
@@ -2953,6 +2955,7 @@ export {
   TICKET_TRANSITION_LAYOUT_LABELS,
   TICKET_TRANSITION_LAYOUTS,
   TICKET_TRANSITION_STANDING,
+  TICKET_TYPED_STATE_PROVIDERS,
 } from './utils/ticketConnectionConstants'
 // The connection form's fields per provider, and its browser sign-in.
 export {
@@ -3163,6 +3166,7 @@ export {
   mergeProcessPublishEdits,
   processDeliveryPath,
   processDeliveryRepoOf,
+  processDeliveryUnpublishedLine,
   processGroupReadsDelivery,
   processLegPublishBody,
   processLegPublishCard,
@@ -3559,18 +3563,37 @@ export { useChatContextTickets } from './hooks/useChatContextTickets'
 export { splitTextLinks } from './utils/textLinks'
 export type { TextLinkSegment } from './utils/textLinksTypes'
 export {
+  azureDevOpsPlaceOf,
+  azureWorkItemOfUrl,
   chatTicketSite,
   splitTicketLinks,
   ticketLinkOf,
+  ticketProviderOfUrl,
   ticketSiteOf,
   ticketUrlOnSite,
 } from './utils/ticketLinks'
 export type {
+  AzureDevOpsPlace,
+  AzureWorkItemLink,
   ChatTicketSiteInput,
   TicketLink,
   TicketLinkSegment,
   TicketSite,
 } from './utils/ticketLinksTypes'
+export {
+  openTicketLabel,
+  ticketProviderName,
+  ticketProviderOf,
+  ticketProviderOrDefault,
+  ticketReadFailedLine,
+  ticketRefKey,
+} from './utils/ticketProvider'
+export {
+  DEFAULT_TICKET_PROVIDER,
+  TICKET_PROVIDER_NAMES,
+  TICKET_PROVIDER_TEXT,
+} from './utils/ticketProviderConstants'
+export type { TicketProvider, TicketProviderRef } from './utils/ticketProviderTypes'
 export { ticketStatusLozenge, ticketStatusTone } from './utils/ticketStatus'
 export { ticketCardView } from './utils/ticketCard'
 export {
@@ -3591,8 +3614,13 @@ export type {
   TicketStatusTone,
 } from './utils/ticketCardTypes'
 export {
+  isTicketMoveKeyReadable,
   isTicketStatusMoveTool,
+  readsTicketMoveAsk,
+  ticketMoveArgsOf,
+  ticketMoveCallArgs,
   ticketMoveTargetName,
+  ticketStatusMoveProvider,
   ticketStatusMoveView,
 } from './utils/ticketStatusMove'
 export {
@@ -3602,9 +3630,10 @@ export {
   TICKET_STATUS_MOVE_LAYOUTS,
   TICKET_STATUS_MOVE_OUTCOME,
   TICKET_STATUS_MOVE_TEXT,
-  TICKET_STATUS_MOVE_TOOL,
+  TICKET_STATUS_MOVE_TOOLS,
 } from './utils/ticketStatusMoveConstants'
 export type {
+  TicketMoveArgs,
   TicketMoveAskState,
   TicketMoveStatus,
   TicketStatusMoveInput,
@@ -4016,6 +4045,7 @@ export {
   isGroupSignOffPark,
   processGroupDraftsTicketUpdate,
   processGroupBadge,
+  processGroupCanRevive,
   processGroupLiveState,
   processGroupCardView,
   processGroupLandedNextView,
@@ -4027,6 +4057,7 @@ export {
   processGroupResumeInput,
   processGroupResumeRebuildLegIds,
   processGroupResumeView,
+  processGroupRevivedShown,
   processGroupWorkMs,
 } from './utils/processGroupView'
 export {
@@ -4524,6 +4555,7 @@ export {
   reviewOpenTicketKeys,
   ticketReviewStage,
   ticketChipView,
+  ticketRefChipView,
   ticketLink,
   ticketMoveDecisionOf,
   ticketMoveField,
@@ -5336,6 +5368,8 @@ export {
   featureProcessLabel,
   featureProcessMetadata,
   featureProcessOptions,
+  groupFeatureProcessChoice,
+  groupFeatureProcessDefault,
   proposalFeatureProcessId,
 } from './utils/processFeatureProcess'
 export {
@@ -5610,6 +5644,7 @@ export {
   runNeedsYouItemParts,
   runNeedsYouTriageBrief,
   runNeedsYouOutcome,
+  runNeedsYouResolveAction,
   runNeedsYouView,
 } from './utils/runNeedsYouView'
 export { needsYouReferenceView } from './utils/needsYouReference'
@@ -5664,6 +5699,7 @@ export {
   NEEDS_YOU_DISCUSS_LABEL,
   NEEDS_YOU_TRIAGE_LABEL,
   NEEDS_YOU_FINE_LABEL,
+  NEEDS_YOU_KEEP_LABEL,
   NEEDS_YOU_FOCUS_LIT_MS,
   RUN_CHAT_OPEN_LABEL,
   RUN_CHAT_OPENING,
@@ -5673,6 +5709,7 @@ export {
 export type {
   NeedsYouCard,
   NeedsYouCardsView,
+  NeedsYouResolveAction,
   RunNeedsYouActions,
   RunNeedsYouFocus,
 } from './utils/runNeedsYouViewTypes'
@@ -6477,11 +6514,20 @@ export { useFeatureRequestStart, type FeatureRequestStart } from './hooks/useFea
 export {
   addProcessLaunchVariant,
   isProcessLaunchOneRef,
+  leaveProcessLaunchField,
+  pressProcessLaunch,
   processLaunchDraft,
+  processLaunchFieldMarked,
   processLaunchInputValues,
   processLaunchLayout,
+  processLaunchMarked,
   processLaunchPatchLabel,
+  processLaunchPlainProblem,
   processLaunchProblem,
+  processLaunchProblems,
+  processLaunchProblemTone,
+  processLaunchRefMarked,
+  processLaunchRefRowKey,
   processLaunchRefToggleLabel,
   processLaunchRepos,
   processLaunchShortRef,
@@ -6513,6 +6559,7 @@ export type {
   ProcessLaunchNoteName,
   ProcessLaunchPatchSource,
   ProcessLaunchProblem,
+  ProcessLaunchProblemTone,
   ProcessLaunchRefDraft,
   ProcessLaunchRepo,
   ProcessLaunchRepos,

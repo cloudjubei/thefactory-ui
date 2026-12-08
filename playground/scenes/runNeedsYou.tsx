@@ -38,6 +38,11 @@ import {
 } from './runAnswerFixtures'
 import { CANNOT_PRODUCE_MANAGER, CANNOT_PRODUCE_RUN } from './readyAnswersFixtures'
 import { RUN_NEEDS_YOU_PLACEMENT_STATES } from './runNeedsYouPlacements'
+import {
+  AGENT_DEFERRED_NEEDS_YOU_ITEMS,
+  AGENT_DEFERRED_NEEDS_YOU_PROJECT_ID,
+  AGENT_DEFERRED_NEEDS_YOU_RESOLUTIONS,
+} from './agentDeferredNeedsYouFixtures'
 
 const noop = () => {}
 const resolved = async () => {}
@@ -669,6 +674,27 @@ export const RUN_NEEDS_YOU_SCENES: Scene[] = [
               <NeedsYouCards
                 view={runNeedsYouView(NEEDS_YOU_ITEMS, undefined, ITEM_ACTIONS.projectId)}
                 actions={ITEM_ACTIONS}
+              />
+            </div>,
+          ),
+      },
+      {
+        id: 'agent-deferred',
+        title: 'Deferred by the agent: Keep for later or Discuss',
+        render: () =>
+          frame(
+            <div className="mx-3 mt-3">
+              <NeedsYouCards
+                view={runNeedsYouView(
+                  AGENT_DEFERRED_NEEDS_YOU_ITEMS,
+                  AGENT_DEFERRED_NEEDS_YOU_RESOLUTIONS,
+                  AGENT_DEFERRED_NEEDS_YOU_PROJECT_ID,
+                )}
+                actions={{
+                  ...ITEM_ACTIONS,
+                  resolutions: AGENT_DEFERRED_NEEDS_YOU_RESOLUTIONS,
+                  projectId: AGENT_DEFERRED_NEEDS_YOU_PROJECT_ID,
+                }}
               />
             </div>,
           ),

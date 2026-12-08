@@ -19,10 +19,15 @@ import {
 } from './processGroupLaunchConstants'
 import type { StartGroupWorkGrantSummary } from './processGroupLaunchTypes'
 import type { RunProposalView } from './runProposalViewTypes'
-import { ticketMoveTargetName } from './ticketStatusMove'
+import { ticketProviderName } from './ticketProvider'
+import {
+  ticketMoveArgsOf,
+  ticketMoveTargetName,
+  ticketStatusMoveProvider,
+} from './ticketStatusMove'
 import { decisionNoteProposal } from './decisionNotes'
 import { DECISION_NOTE_ASK, PROPOSE_DECISION_NOTE_TOOL } from './decisionNotesConstants'
-import { TICKET_STATUS_MOVE_ASK, TICKET_STATUS_MOVE_TOOL } from './ticketStatusMoveConstants'
+import { TICKET_STATUS_MOVE_ASK } from './ticketStatusMoveConstants'
 import {
   TICKET_STORY_PROPOSAL_ASK,
   TICKET_STORY_PROPOSAL_TEXT,
@@ -537,21 +542,22 @@ export function toolAskCardView(grant: GrantLike): ToolAskCardView {
       },
     }
   }
-  if (tool === TICKET_STATUS_MOVE_TOOL) {
-    const ticketKey = text(args.issueKey) ?? ''
-    const target = text(args.transition)
-    const comment = text(args.comment)
+  const moveProvider = ticketStatusMoveProvider(tool)
+  if (moveProvider) {
+    const { key: ticketKey = '', target, comment } = ticketMoveArgsOf(moveProvider, args)
+    const named = moveProvider === 'azure-devops' ? target : ticketMoveTargetName(target)
     return {
       ...base,
-      icon: 'ticket',
+      icon: moveProvider === 'azure-devops' ? 'work-item' : 'ticket',
       ask: TICKET_STATUS_MOVE_ASK.ask,
-      tag: TICKET_STATUS_MOVE_ASK.tag,
+      tag: ticketProviderName(moveProvider),
       headline: ticketKey
-        ? TICKET_STATUS_MOVE_ASK.headline(ticketKey, ticketMoveTargetName(target))
+        ? TICKET_STATUS_MOVE_ASK.headline(ticketKey, named)
         : TICKET_STATUS_MOVE_ASK.noTicket,
       verb: TICKET_STATUS_MOVE_ASK.verb,
       body: {
         kind: 'ticket-move',
+        provider: moveProvider,
         ticketKey,
         ...(target ? { target } : {}),
         ...(comment ? { comment } : {}),

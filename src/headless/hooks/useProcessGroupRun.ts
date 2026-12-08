@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type {
   ProcessGroupLegBaseChange,
   ProcessGroupLegLandingCheck,
@@ -18,11 +18,14 @@ import {
   planProcessGroupLegRebuild,
   reopenProcessGroupRun,
   resumeProcessGroupRun,
+  reviveProcessGroupRun,
   setProcessGroupLegBase,
   useApi,
   useAuth,
 } from '../api'
+import { GROUP_SIGN_OFF_TEXT } from '../utils/groupSignOffConstants'
 import { processGroupWithLegBase } from '../utils/processGroupLegSettings'
+import { processGroupCanRevive, processGroupRevivedShown } from '../utils/processGroupView'
 import { PROCESS_GROUP_LEG_SETTINGS_COPY } from '../utils/processGroupLegSettingsConstants'
 import type { DeleteProcessRunResult, ProcessRunBranch } from './useProcessRun'
 
@@ -60,6 +63,8 @@ export type UseProcessGroupRun = {
   setLegBase: (legId: string, change: ProcessGroupLegBaseChange) => Promise<boolean>
   /** Resume an ended group run whose skipped legs can now start. */
   reopen: () => Promise<boolean>
+  /** Take a cancelled group run back up — shown going again at once, put back with why if refused. */
+  revive: () => Promise<boolean>
   /** The review branches every leg's runs own — for the delete confirm's list. */
   listBranches: () => Promise<ProcessRunBranch[]>
   /** Delete an ended group run and everything its legs own. */
@@ -80,6 +85,7 @@ export function useProcessGroupRun(groupRunId: string | undefined): UseProcessGr
   const [loadError, setLoadError] = useState<Error | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const [deleted, setDeleted] = useState(false)
+  const reviving = useRef(false)
 
   useEffect(() => {
     setActionError(null)
@@ -252,6 +258,29 @@ export function useProcessGroupRun(groupRunId: string | undefined): UseProcessGr
     }
   }, [groupRunId])
 
+  const revive = useCallback(async (): Promise<boolean> => {
+    if (!groupRunId || !group || reviving.current || !processGroupCanRevive(group)) return false
+    reviving.current = true
+    setActionError(null)
+    const before = group
+    setGroup(processGroupRevivedShown(group))
+    try {
+      const { data } = await reviveProcessGroupRun({
+        path: { groupRunId },
+        body: { decidedVia: client },
+        throwOnError: true,
+      })
+      setGroup(data as ProcessGroupRun)
+      return true
+    } catch (err) {
+      setGroup(before)
+      setActionError(extractErrorMessage(err, GROUP_SIGN_OFF_TEXT.reviveFailed))
+      return false
+    } finally {
+      reviving.current = false
+    }
+  }, [groupRunId, group, client])
+
   const listBranches = useCallback(async (): Promise<ProcessRunBranch[]> => {
     if (!groupRunId) return []
     const { data } = await listProcessGroupRunBranches({
@@ -289,6 +318,7 @@ export function useProcessGroupRun(groupRunId: string | undefined): UseProcessGr
       planRebuild,
       setLegBase,
       reopen,
+      revive,
       listBranches,
       deleteGroupRun,
     }),
@@ -306,6 +336,7 @@ export function useProcessGroupRun(groupRunId: string | undefined): UseProcessGr
       planRebuild,
       setLegBase,
       reopen,
+      revive,
       listBranches,
       deleteGroupRun,
     ],

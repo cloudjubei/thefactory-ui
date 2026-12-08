@@ -3,6 +3,7 @@ import type { ProcessRun, ReviewVerdict, WorkScope } from 'thefactory-tools/type
 import type { ChatContext } from '../api'
 import type { ColleagueReviewOfferKind, ColleagueReviewOfferState } from '../api/generated'
 import type { TicketChipView } from './groupTicketTypes'
+import type { TicketProvider } from './ticketProviderTypes'
 import type { ReviewCommitsView } from './reviewCommitsTypes'
 import type { ReviewReplyView } from './reviewReplyTypes'
 import type { GroupTicketTabAction, GroupTicketToneLabel } from './groupTicketTabTypes'
@@ -77,6 +78,8 @@ export type GroupTicketOverviewPart =
 
 /** Everything about one ticket, as its page reads it. A part that failed is absent and named in `problems`. */
 export interface GroupTicketOverview {
+  /** The ticket system the group is bound to; absent for Jira. */
+  provider?: TicketProvider
   ticket?: {
     key: string
     url: string
@@ -171,6 +174,8 @@ export interface GroupTicketPageView {
   chip: TicketChipView
   /** Only an http or https link. */
   url?: string
+  /** The words of that link: the ticket system it opens in. */
+  openLabel?: string
   facts: GroupTicketFact[]
   /** Absent while the ticket itself could not be read. */
   description?: string

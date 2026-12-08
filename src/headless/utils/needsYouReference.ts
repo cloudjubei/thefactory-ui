@@ -1,4 +1,5 @@
 import type { ReferenceDescription } from 'thefactory-tools/types'
+import { isProcessNeedsYouItemOpen } from 'thefactory-tools/utils'
 
 import { NEEDS_YOU_REFERENCE_COPY } from './needsYouReferenceConstants'
 import type { NeedsYouReferenceInput, NeedsYouReferenceView } from './needsYouReferenceTypes'
@@ -28,9 +29,9 @@ export function needsYouReferenceView({
     }
   }
   const { title, body } = runNeedsYouItemParts(item.text)
-  const status: NonNullable<ReferencePreview['status']> = item.resolution
-    ? { label: NEEDS_YOU_REFERENCE_COPY.settled, tone: 'done' }
-    : { label: NEEDS_YOU_REFERENCE_COPY.open, tone: 'on_hold' }
+  const status: NonNullable<ReferencePreview['status']> = isProcessNeedsYouItemOpen(item)
+    ? { label: NEEDS_YOU_REFERENCE_COPY.open, tone: 'on_hold' }
+    : { label: NEEDS_YOU_REFERENCE_COPY.settled, tone: 'done' }
   const description: ReferenceDescription = {
     kind: 'run',
     label: clipLine(title, NEEDS_YOU_REFERENCE_COPY.labelMaxChars),

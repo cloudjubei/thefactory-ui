@@ -79,6 +79,7 @@ import { OWNER_TOOLS_PICK_SCENES } from '../scenes/ownerToolsPick'
 import { OWNER_TOOLS_REMOTE_SCENES } from '../scenes/ownerToolsRemote'
 import { GROUP_SIGN_OFF_SCENES } from '../scenes/groupSignOff'
 import { GROUP_SIGN_OFF_DEMO_SCENES } from '../scenes/groupSignOffDemo'
+import { GROUP_RUN_HEADER_SCENES } from '../scenes/groupRunHeader'
 import { GROUP_RUN_ADD_LEG_SCENES } from '../scenes/groupRunAddLeg'
 import { GROUP_STORY_SCENES } from '../scenes/groupStories'
 import { KNOWLEDGE_SCENES } from '../scenes/knowledge'
@@ -353,6 +354,7 @@ export const SCENES: readonly Scene[] = [
   ...AWS_SIGN_IN_SCENES,
   ...GROUP_SIGN_OFF_SCENES,
   ...GROUP_SIGN_OFF_DEMO_SCENES,
+  ...GROUP_RUN_HEADER_SCENES,
   ...GROUP_RUN_ADD_LEG_SCENES,
   ...DESIGN_SCENES,
   ...LEAVE_GUARD_SCENES,

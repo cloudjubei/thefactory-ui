@@ -625,8 +625,22 @@ describe('groupSignOffScreen', () => {
       state(),
       nameOf,
     )
-    expect(screen.tickets[0]).toMatchObject({ key: 'ENG-1' })
+    expect(screen.tickets[0]).toMatchObject({ key: 'ENG-1', provider: 'jira' })
     expect(screen.goingLive).toBe('Merge be first, then web.')
+  })
+
+  it('names an Azure DevOps ticket by its work item number', () => {
+    const url = 'https://dev.azure.com/acme/Web/_workitems/edit/4241'
+    const screen = groupSignOffScreen(
+      data({ tickets: [{ provider: 'azure-devops', externalId: 'acme/4241', url }] }),
+      state(),
+      nameOf,
+    )
+    expect(screen.tickets[0]).toMatchObject({
+      key: '4241',
+      provider: 'azure-devops',
+      hint: '4241 — Open in Azure DevOps',
+    })
   })
 
   it('has no going-live line when it says nothing', () => {
@@ -946,25 +960,6 @@ describe('groupSignOffScreen — Complete', () => {
 
     it('offers neither while deciding', () => {
       expect(groupSignOffScreen(ready(), state(), nameOf).completeHold).toBeUndefined()
-    })
-  })
-
-  describe('reviving a cancelled group', () => {
-    it('offers Revive once it ended cancelled', () => {
-      const screen = groupSignOffScreen(
-        data({ status: 'cancelled', canDecide: false, canRevive: true }),
-        state(),
-        nameOf,
-      )
-      expect([screen.phase, screen.canRevive]).toEqual(['ended', true])
-    })
-
-    it('offers no Revive while it goes on, nor when it cannot be revived', () => {
-      expect(groupSignOffScreen(data({ canRevive: true }), state(), nameOf).canRevive).toBe(false)
-      expect(
-        groupSignOffScreen(data({ status: 'cancelled', canDecide: false }), state(), nameOf)
-          .canRevive,
-      ).toBe(false)
     })
   })
 

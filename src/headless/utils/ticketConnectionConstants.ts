@@ -7,10 +7,16 @@ export const TICKET_ACCESS_LABELS: Record<TicketConnectionAccess, string> = {
   'read-write': 'Read & write',
 }
 
-/** The providers a project or group can bind. Azure DevOps stays out: its write-back is off by policy. */
-export const TICKET_BINDABLE_PROVIDERS: readonly string[] = ['jira', 'github']
+/** The providers whose sign-off state is typed by name: they list no statuses to pick from. */
+export const TICKET_TYPED_STATE_PROVIDERS: readonly string[] = ['azure-devops']
 
-/** What the access choice is about: agents have Jira tools, and only a sign-off writes to GitHub. */
+/** The providers a project or group can bind. */
+export const TICKET_BINDABLE_PROVIDERS: readonly string[] = ['jira', 'github', 'azure-devops']
+
+/**
+ * What the access choice is about: agents have Jira tools, only a sign-off
+ * writes to GitHub, and agents may only move an Azure DevOps work item's state.
+ */
 export const TICKET_ACCESS_COPY = {
   jira: {
     heading: 'What agents may do',
@@ -19,6 +25,15 @@ export const TICKET_ACCESS_COPY = {
       read: 'Agents can search and read issues, comments, history, sprints and attachments. They cannot change anything in Jira.',
       'read-write':
         'Agents can also create, edit, transition, assign, comment on, link and delete issues, log work and manage sprints, watchers and attachments. Every change asks you first, showing the ticket and what changes. Runs only read.',
+    },
+  },
+  'azure-devops': {
+    heading: 'What agents may do',
+    ariaLabel: 'What agents may do in Azure DevOps',
+    descriptions: {
+      read: 'Agents can search and read work items. They cannot change anything in Azure DevOps.',
+      'read-write':
+        'Agents can also change a work item’s state, and nothing else. Every move asks you first, showing the work item and its new state. Runs only read.',
     },
   },
   github: {
@@ -79,6 +94,8 @@ export const TICKET_TRANSITION_FIELD = {
   listFailed: 'Could not read the statuses.',
   noStatuses: 'The connection listed no statuses.',
   noConnection: 'The connection is gone.',
+  azureHint:
+    'The work item state a sign-off moves it to, e.g. Resolved. Leave blank to leave it be.',
 } as const
 
 export const TICKET_TRANSITION_STANDING = {
@@ -111,6 +128,16 @@ export const TICKET_TRANSITION_STANDING = {
     label: 'Comment only',
     tone: 'done',
     text: 'Sign-off comments on the ticket and leaves it where it is.',
+  },
+  azureNoState: {
+    label: 'Nothing moves',
+    tone: 'onhold',
+    text: 'Sign-off posts no comment on Azure DevOps, and with no state set it leaves the work item where it is.',
+  },
+  azureMoves: {
+    label: 'Moves the work item',
+    tone: 'done',
+    text: 'Sign-off moves the work item to this state and posts no comment. A work item that cannot get there stays put, and the run says so.',
   },
   moves: {
     label: 'Moves the ticket',

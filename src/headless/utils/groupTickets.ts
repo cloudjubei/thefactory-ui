@@ -5,9 +5,7 @@ import { reviewStartLabel } from './colleagueReviewStart'
 import {
   CHAT_TICKET_METADATA_KEY,
   GROUP_TICKETS_TEXT,
-  JIRA_TICKET_PROVIDER,
   REVIEWED_VERDICT_WORDS,
-  TICKET_CHIP_TEXT,
 } from './groupTicketConstants'
 import type {
   GroupRunStartedWords,
@@ -43,6 +41,9 @@ import { REVIEW_VERDICT_VIEW } from './colleagueReviewCardConstants'
 import { ticketRunState } from './ticketRunState'
 import { NO_TICKET_RUNS, TICKET_RUN_TEXT } from './ticketRunStateConstants'
 import type { TicketRunIndex, TicketRunState } from './ticketRunStateTypes'
+import { ticketProviderOfUrl } from './ticketLinks'
+import { openTicketLabel, ticketProviderOf, ticketRefKey } from './ticketProvider'
+import { DEFAULT_TICKET_PROVIDER } from './ticketProviderConstants'
 import { ticketStatusTone } from './ticketStatus'
 import { timeAgo } from './time'
 
@@ -61,26 +62,50 @@ export function ticketChipView(ticket: {
   statusCategory?: string | undefined
   title?: string | undefined
   url?: string | undefined
+  /** The ticket system it is in, as a response or reference names it; else read from its link. */
+  provider?: string | undefined
 }): TicketChipView {
   const { key, status, title } = ticket
   const url = ticketLink(ticket.url)
+  const provider =
+    ticketProviderOf(ticket.provider) ?? ticketProviderOfUrl(url) ?? DEFAULT_TICKET_PROVIDER
   const named = title ?? key
   const tone = status ? ticketStatusTone(ticket.statusCategory) : 'unknown'
   return {
     key,
+    provider,
     ...(status ? { status } : {}),
     ...(tone !== 'unknown' ? { statusTone: tone } : {}),
     ...(url ? { url } : {}),
     label: status ? `${key} · ${status}` : key,
-    hint: url ? `${named} — ${TICKET_CHIP_TEXT.open}` : named,
+    hint: url ? `${named} — ${openTicketLabel(provider)}` : named,
   }
 }
 
-/** The Jira ticket a group story is linked to. */
+/** A ticket reference's chip: its key as a person reads it, its system, title and link. Pure. */
+export function ticketRefChipView(
+  ref: {
+    provider: string
+    externalId: string
+    title?: string | undefined
+    url?: string | undefined
+  },
+  extra: { title?: string | undefined; status?: string | undefined } = {},
+): TicketChipView {
+  return ticketChipView({
+    key: ticketRefKey(ref),
+    provider: ref.provider,
+    status: extra.status,
+    title: extra.title ?? ref.title,
+    url: ref.url,
+  })
+}
+
+/** The ticket a group story is linked to: a Jira issue or an Azure DevOps work item. */
 export function groupStoryTicketRef(story: {
   externalIds?: readonly ExternalRef[]
 }): ExternalRef | undefined {
-  return story.externalIds?.find((ref) => ref.provider === JIRA_TICKET_PROVIDER)
+  return story.externalIds?.find((ref) => ticketProviderOf(ref.provider) !== undefined)
 }
 
 /** The ticket a ticket's chat keeps on itself, when it holds one. */
@@ -102,10 +127,12 @@ export function chatContextTickets({
 }): TicketChipView[] {
   const own = chatTicketRef(metadata)
   const views = [
-    ...(own ? [ticketChipView({ key: own.externalId, url: own.url })] : []),
+    ...(own
+      ? [ticketRefChipView({ provider: own.provider, externalId: own.externalId, url: own.url })]
+      : []),
     ...memberships.flatMap(({ title, externalIds }) => {
       const ref = groupStoryTicketRef({ ...(externalIds ? { externalIds } : {}) })
-      return ref ? [ticketChipView({ key: ref.externalId, title, url: ref.url })] : []
+      return ref ? [ticketRefChipView(ref, { title })] : []
     }),
   ]
   return views.filter((view, at) => views.findIndex((t) => t.key === view.key) === at)
@@ -126,13 +153,7 @@ export function groupStoryTicketChip(
   statuses: Readonly<Record<string, string>>,
 ): TicketChipView | undefined {
   const ref = groupStoryTicketRef(story)
-  if (!ref) return undefined
-  return ticketChipView({
-    key: ref.externalId,
-    status: statuses[ref.externalId],
-    title: ref.title,
-    url: ref.url,
-  })
+  return ref ? ticketRefChipView(ref, { status: statuses[ticketRefKey(ref)] }) : undefined
 }
 
 /** The reply waiting to start a ticket's next round: a next-round update still new. */
@@ -222,6 +243,7 @@ function ticketRow(
   now: number,
   commits: ReviewCommitsView | undefined,
   runs: RowRuns,
+  provider: string | undefined,
 ): GroupTicketRow {
   const { key, summary, priority, status, statusCategory, url, groupStory, chatOpen } = ticket
   const review = state.reviewing[key]
@@ -239,7 +261,7 @@ function ticketRow(
     key,
     summary,
     ...(priority ? { priority } : {}),
-    chip: ticketChipView({ key, status, statusCategory, title: summary, url }),
+    chip: ticketChipView({ key, status, statusCategory, title: summary, url, provider }),
     ...(groupStory ? { work: groupStory } : {}),
     chatOpen,
     reviewOpen: ticket.reviewOpen,
@@ -367,10 +389,13 @@ export function groupTicketsView(
   const shown = groupTicketShownTab(tabs, state.tab)
   const section = (shown && byTab[shown.id]) || NO_SECTION
   const { list } = section
-  if (list?.connected === false || search.list?.connected === false) return { kind: 'no-jira' }
+  if (list?.connected === false || search.list?.connected === false) {
+    return { kind: 'not-connected' }
+  }
 
+  const provider = (list ?? search.list)?.provider
   const rowOf = (t: GroupTicket, tab: GroupTicketTab | undefined) =>
-    ticketRow(t, tab, state, now, commits[t.key], { index: runs, merges })
+    ticketRow(t, tab, state, now, commits[t.key], { index: runs, merges }, provider)
   const rows = (list?.tickets ?? []).map((t) => rowOf(t, shown))
   const mineKeys = new Set((list?.tickets ?? []).filter((t) => t.mine).map((t) => t.key))
   const mineRows = rows.filter((r) => mineKeys.has(r.key))

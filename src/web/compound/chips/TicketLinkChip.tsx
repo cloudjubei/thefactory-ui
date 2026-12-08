@@ -1,12 +1,14 @@
 import {
-  TICKET_CARD_TEXT,
+  DEFAULT_TICKET_PROVIDER,
+  openTicketLabel,
+  ticketProviderOfUrl,
   useTicketPreview,
   type TicketCardLayout,
   type TicketLink,
 } from '../../../headless'
-import { IconJira } from '../../icons'
 import Tooltip from '../../primitives/Tooltip'
 import { TicketPreviewPanel } from './TicketCard'
+import TicketMark from './TicketMark'
 
 export type TicketLinkChipProps = {
   link: TicketLink
@@ -20,6 +22,7 @@ function TicketLinkPreview({ link, layout }: TicketLinkChipProps) {
     <TicketPreviewPanel
       ticketKey={link.key}
       url={link.url}
+      provider={ticketProviderOfUrl(link.url) ?? DEFAULT_TICKET_PROVIDER}
       state={state}
       {...(layout ? { layout } : {})}
     />
@@ -27,12 +30,13 @@ function TicketLinkPreview({ link, layout }: TicketLinkChipProps) {
 }
 
 /**
- * A link to a ticket on the chat's Jira site, as a chip: Jira's mark and the
- * key, opening the ticket in a new tab. Resting on it shows the ticket's
+ * A link to a ticket on the chat's ticket site, as a chip: its system's mark
+ * and the key, opening the ticket in a new tab. Resting on it shows the ticket's
  * preview, read the first time it opens and kept for the session; a ticket
  * that could not be read says so and the chip still opens it.
  */
 export default function TicketLinkChip({ link, layout }: TicketLinkChipProps) {
+  const provider = ticketProviderOfUrl(link.url) ?? DEFAULT_TICKET_PROVIDER
   return (
     <Tooltip
       placement="top"
@@ -45,11 +49,11 @@ export default function TicketLinkChip({ link, layout }: TicketLinkChipProps) {
         href={link.url}
         target="_blank"
         rel="noreferrer noopener"
-        aria-label={`${link.key}. ${TICKET_CARD_TEXT.open}`}
+        aria-label={`${link.key}. ${openTicketLabel(provider)}`}
         onClick={(e) => e.stopPropagation()}
         className="chip chip--ok min-w-0 max-w-full align-baseline no-underline"
       >
-        <IconJira className="h-3 w-3 shrink-0 text-(--color-blue-500)" />
+        <TicketMark provider={provider} className="h-3 w-3 shrink-0 text-(--color-blue-500)" />
         <span className="min-w-0 truncate">{link.key}</span>
       </a>
     </Tooltip>

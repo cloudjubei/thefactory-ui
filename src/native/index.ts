@@ -304,6 +304,7 @@ export {
   default as TicketLinkChip,
   type TicketLinkChipProps,
 } from './compound/chips/TicketLinkChip'
+export { default as TicketMark, type TicketMarkProps } from './compound/chips/TicketMark'
 export {
   default as TicketStatusMoveCard,
   TicketStatusMoveConnected,

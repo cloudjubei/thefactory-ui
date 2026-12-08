@@ -456,7 +456,6 @@ function signOffBoard({
       onComplete={refused}
       onHoldComplete={refused}
       onResumeComplete={refused}
-      onRevive={refused}
       onRetry={refused}
       onDownload={noop}
       onOpenRun={noop}
@@ -1320,18 +1319,6 @@ export const GROUP_SIGN_OFF_SCENES: Scene[] = [
         description:
           'Held at once when pressed. Nothing merges until Resume, which carries on from where it was.',
         render: () => page(signOffBoard({ view: completing({ held: true }) })),
-      },
-      {
-        id: 'cancelled-revive',
-        title: 'Cancelled, with Revive',
-        description:
-          'A cancelled group run can be taken back up: Revive brings every repo back where it stopped — a repo at its sign-off waits there again.',
-        render: () =>
-          page(
-            signOffBoard({
-              view: data({ status: 'cancelled', canDecide: false, canRevive: true }),
-            }),
-          ),
       },
       {
         id: 'building',

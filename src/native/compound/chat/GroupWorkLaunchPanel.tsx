@@ -44,6 +44,9 @@ import {
   processWaitForDraftsOf,
   processWaitForDraftsProblem,
   type ProcessWaitForDrafts,
+  featureProcessMetadata,
+  groupFeatureProcessChoice,
+  groupFeatureProcessDefault,
 } from '../../../headless'
 import { grantDecideErrorMessage } from '../../../headless/utils/pendingToolGrants'
 import { runProposalArgs } from '../../../headless/utils/runProposalView'
@@ -55,6 +58,7 @@ import { Textarea } from '../../primitives/Textarea'
 import { TurnLimitField } from '../TurnLimitField'
 import LaunchCapsFields from './LaunchCapsFields'
 import BaseBranchChooser from './BaseBranchChooser'
+import FeatureProcessChooser from './FeatureProcessChooser'
 import LaunchFakeDataChoice from './LaunchFakeDataChoice'
 import LaunchPlanFirstToggle from './LaunchPlanFirstToggle'
 import GroupLegLiveChecks from './GroupLegLiveChecks'
@@ -97,10 +101,12 @@ export default function GroupWorkLaunchPanel({
   const { theme, status } = useNativeTheme()
   const summary = startGroupWorkGrantSummary(grant)
   const launchGroupId = groupId ?? summary.groupId
+  const [featureProcessPick, setFeatureProcessPick] = useState<string | undefined>(undefined)
   const { preview, isLoaded, loadError } = useProcessGroupLaunchPreview({
     groupId: launchGroupId,
     legs: summary.legs,
     groupStoryId: summary.groupStoryId,
+    featureProcessId: featureProcessPick,
   })
   const [note, setNote] = useState('')
   const [moveTicket, setMoveTicket] = useState(true)
@@ -176,6 +182,7 @@ export default function GroupWorkLaunchPanel({
               ...capsMeta,
               ...launchAgentPickMetadata(agentPick),
               ...(baseBranchMeta ?? {}),
+              ...featureProcessMetadata(featureProcessPick),
               ...groupLaunchFakeDataMetadata(preview?.legs ?? [], fakeDataPicks),
               ...launchPlanningMetadata(planning, planningAsked),
               ...groupLaunchLiveCheckMetadata(preview?.legs ?? [], liveCheckPicks),
@@ -396,6 +403,12 @@ export default function GroupWorkLaunchPanel({
         ) : null}
 
         <View style={{ gap: nativeSpace[2] }}>
+          <FeatureProcessChooser
+            choice={groupFeatureProcessChoice(featureProcessPick)}
+            defaultChoice={groupFeatureProcessDefault()}
+            busy={busy}
+            onChoose={setFeatureProcessPick}
+          />
           {renderModelChip ? renderModelChip(chipSlot) : null}
           <TurnLimitField
             {...turnLimitStart}

@@ -6,8 +6,10 @@ export const PROCESS_LAUNCH_COPY = {
   verb: 'Start run',
   addVariant: 'Add a variant',
   variantLabel: 'Label',
-  variantLabelHint: 'What this variant is called',
   unnamedVariant: (at: number): string => `Variant ${at}`,
+  variantNeedsLabel: (list: string, at: number): string => `${list}: variant ${at} needs a label.`,
+  variantTwice: (list: string, label: string): string =>
+    `${list}: more than one variant is called "${label}".`,
   removeVariant: (at: number): string => `Remove variant ${at}`,
   removeThisVariant: 'Remove this variant',
   refPlaceholder: 'A commit or branch',
@@ -38,7 +40,10 @@ export const PROCESS_LAUNCH_PREVIEW_DEBOUNCE_MS = 350
 /** A ref shown on a chip: a full commit by its first characters. */
 export const PROCESS_LAUNCH_SHORT_REF = 7
 
-/** The kinds drawn side by side in one row. */
+/** Where a repo's row of a refs field is named in what the person left: after the field's key. */
+export const PROCESS_LAUNCH_ROW_MARK = '#'
+
+/** The kinds drawn side by side in one row, once the card is wide enough for two. */
 export const PROCESS_LAUNCH_SHORT_KINDS: readonly string[] = ['note-reference', 'number']
 
 /** Where a repo's patch can be picked from, as the switch over the patch field offers them. */

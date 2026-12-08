@@ -22,6 +22,8 @@ export type TicketStatusList =
   | { kind: 'reading' }
   | { kind: 'ready'; statuses: readonly string[] }
   | { kind: 'failed'; reason: string }
+  /** The provider lists no statuses: a state is typed by name. */
+  | { kind: 'typed'; hint: string }
 
 /** One row of the transition setting's list. */
 export type TicketTransitionChoice = { value: string; label: string }

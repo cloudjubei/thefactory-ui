@@ -160,6 +160,7 @@ function GroupRunDialog() {
         preview={liveCheckGroupPreview()}
         basePicks={{}}
         onPickBase={noop}
+        onPickFeatureProcess={noop}
         onStart={async (body) => ({
           groupRunId: 'group-run-1',
           message: `Sent liveChecks: ${JSON.stringify(body.liveChecks ?? null)}`,

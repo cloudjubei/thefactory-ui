@@ -1,8 +1,13 @@
-import type { ProcessRun, ProcessStep } from 'thefactory-tools/types'
-import { getChatContext, processRunIdOfChatContext } from 'thefactory-tools/utils'
+import type { ChatAppNote, ProcessRun, ProcessStep } from 'thefactory-tools/types'
+import {
+  appNoteKindLabel,
+  appNoteTargetLabel,
+  getChatContext,
+  processRunIdOfChatContext,
+} from 'thefactory-tools/utils'
 import { isColleagueReviewDecisionGrant, isProcessActionsGate } from './colleagueReviewDecision'
 import type { ReviewDecisionArgs, ReviewGateAnswer } from './colleagueReviewDecisionTypes'
-import { COMPOSER_ANSWER_FILES_LABEL } from './composerAnswerConstants'
+import { COMPOSER_ANSWER_FILES_LABEL, COMPOSER_ANSWER_NOTES_LABEL } from './composerAnswerConstants'
 import type { ComposerMessageRoute } from './composerAnswerTypes'
 
 type GrantLike = { toolName?: string | undefined; args?: unknown; detail?: unknown }
@@ -13,12 +18,35 @@ export type ComposerReviewRun = Partial<Pick<ProcessRun, 'park' | 'ticketReview'
   plan: { steps: readonly Pick<ProcessStep, 'id' | 'kind' | 'gateKind'>[] }
 }
 
-/** The note a card is answered with: what the person typed, their files named after it. Pure. */
-export function composerAnswerNote(text: string, files: readonly string[]): string {
-  const typed = text.trim()
-  if (files.length === 0) return typed
-  const named = `${COMPOSER_ANSWER_FILES_LABEL} ${files.join(', ')}`
-  return typed ? `${typed}\n\n${named}` : named
+function appNoteLine(note: ChatAppNote, number: number): string {
+  const [first, ...more] = note.targets
+  const target = first ? ` ${appNoteTargetLabel(first, note.source)}` : ''
+  const extra = more.length ? ` + ${more.length} more` : ''
+  const comment = note.comment.replace(/\s+/g, ' ').trim()
+  return `${number}. ${appNoteKindLabel(note)}${target}${extra}${comment ? `: ${comment}` : ''}`
+}
+
+/**
+ * The note a card is answered with: what the person typed, the composer's app notes numbered as
+ * they saw them, and their files (each note's picture among them) named after it. Pure.
+ */
+export function composerAnswerNote(
+  text: string,
+  files: readonly string[],
+  notes: readonly ChatAppNote[] = [],
+): string {
+  const named = [...new Set([...files, ...notes.flatMap((note) => note.screenshotFile ?? [])])]
+  return [
+    text.trim(),
+    notes.length
+      ? [COMPOSER_ANSWER_NOTES_LABEL, ...notes.map((note, i) => appNoteLine(note, i + 1))].join(
+          '\n',
+        )
+      : '',
+    named.length ? `${COMPOSER_ANSWER_FILES_LABEL} ${named.join(', ')}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n\n')
 }
 
 /**

@@ -19,6 +19,7 @@ describe('ticketCardView', () => {
       }),
     ).toEqual({
       key: 'ZNR-780',
+      provider: 'jira',
       title: 'Sign-in loops on expired sessions',
       issueType: 'Bug',
       status: { label: 'In Progress', tone: 'progress' },
@@ -26,17 +27,31 @@ describe('ticketCardView', () => {
         { label: TICKET_CARD_TEXT.priority, value: 'High' },
         { label: TICKET_CARD_TEXT.assignee, value: 'Ada Wong' },
       ],
-      open: { label: TICKET_CARD_TEXT.open, url: URL },
+      open: { label: 'Open in Jira', url: URL },
     })
   })
 
   it('says a ticket nobody holds is unassigned, and leaves out what Jira did not say', () => {
     expect(ticketCardView({ key: 'ZNR-1', summary: 'Bare', url: URL })).toEqual({
       key: 'ZNR-1',
+      provider: 'jira',
       title: 'Bare',
       facts: [{ label: TICKET_CARD_TEXT.assignee, value: TICKET_CARD_TEXT.unassigned }],
-      open: { label: TICKET_CARD_TEXT.open, url: URL },
+      open: { label: 'Open in Jira', url: URL },
     })
+  })
+
+  it('opens an Azure DevOps work item there, read from its link', () => {
+    const url = 'https://dev.azure.com/acme/Web/_workitems/edit/4241'
+    const view = ticketCardView({ key: '4241', summary: 'Fix', url, status: 'Active' })
+    expect(view.provider).toBe('azure-devops')
+    expect(view.open).toEqual({ label: 'Open in Azure DevOps', url })
+  })
+
+  it('takes the chat’s ticket system over its link', () => {
+    const view = ticketCardView({ key: '4241', summary: 'Fix', url: URL }, 'azure-devops')
+    expect(view.provider).toBe('azure-devops')
+    expect(view.open?.label).toBe('Open in Azure DevOps')
   })
 
   it('offers no way out through a link that is not a web page', () => {

@@ -18,7 +18,9 @@ import {
   launchFakeDataOffered,
   launchProcessPickers,
   launchWorstCaseLine,
+  pressProcessLaunch,
   processGrantTurnLimitView,
+  processLaunchProblemTone,
   processLaunchVariants,
   processRunAskView,
   processTurnLimitOfView,
@@ -99,7 +101,7 @@ export default function ProcessRunLaunchPanel({
     asked,
     ...(groupStoryPick ? { groupStoryId: groupStoryPick } : {}),
   })
-  const { form, refusal, repos, draft, setDraft, inputValues, problem } = launch
+  const { form, refusal, repos, draft, setDraft, inputValues, problem, marked } = launch
   const launchable = useLaunchableProcesses(scope)
   const storyless = useStorylessProcesses(scope)
   const launched = launchable.find((process) => process.id === summary.processId)
@@ -111,7 +113,6 @@ export default function ProcessRunLaunchPanel({
   const { pick: agentPick, slot: chipSlot } = useLaunchAgentPick()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [touched, setTouched] = useState(false)
   const [note, setNote] = useState('')
   const [noteOpen, setNoteOpen] = useState(false)
   const [basePick, setBasePick] = useState<string | undefined>(undefined)
@@ -143,7 +144,6 @@ export default function ProcessRunLaunchPanel({
     of: 'variant',
   })
   const view = processRunAskView(form?.proposal.name)
-  const hasAsked = Object.keys(asked).length > 0
 
   const decide = (decision: PendingToolGrantDecision) => {
     setBusy(true)
@@ -185,6 +185,8 @@ export default function ProcessRunLaunchPanel({
         error={error ?? refused ?? null}
         ready={draft !== undefined && launchCapsValid(capFields)}
         {...(cardProblem !== undefined ? { problem: cardProblem } : {})}
+        problemTone={refusal === undefined && draft ? processLaunchProblemTone(draft) : 'error'}
+        {...(draft ? { onBlockedApprove: () => setDraft(pressProcessLaunch(draft)) } : {})}
         onApprove={() => decide('once')}
         onDeny={() => decide('deny')}
         {...(onDecideLater ? { onLater: onDecideLater } : {})}
@@ -194,16 +196,12 @@ export default function ProcessRunLaunchPanel({
             inputs={form.inputs}
             draft={draft}
             repos={repos}
-            problem={problem}
-            marked={touched || hasAsked}
+            marked={marked}
             notes={notes}
             toolsRoots={toolsRoots}
             busy={busy}
             processChoices={processChoices}
-            onChange={(next) => {
-              setTouched(true)
-              setDraft(next)
-            }}
+            onChange={setDraft}
             {...(onOpenVariant ? { onOpenVariant } : {})}
           />
         ) : !refusal ? (

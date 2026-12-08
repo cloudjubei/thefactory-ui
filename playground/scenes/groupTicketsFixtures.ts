@@ -122,10 +122,12 @@ function bothSides(mine: GroupTicketSection, others: GroupTicketSection): GroupT
   const connected = mine.list?.connected !== false && others.list?.connected !== false
   const nextPageToken = others.list?.nextPageToken ?? mine.list?.nextPageToken
   const nextTicketKey = mine.list?.nextTicketKey
+  const provider = mine.list?.provider ?? others.list?.provider
   return {
     list: {
       connected,
       access: 'read-write',
+      ...(provider ? { provider } : {}),
       tickets: [
         ...(mine.list?.tickets ?? []).map((t) => ({ ...t, mine: true })),
         ...(others.list?.tickets ?? []).map((t) => ({ ...t, mine: false })),
@@ -141,6 +143,40 @@ function bothSides(mine: GroupTicketSection, others: GroupTicketSection): GroupT
     loadingMore: false,
   }
 }
+
+const AZURE = 'https://dev.azure.com/acme/Web/_workitems/edit'
+
+/** A made-up Azure DevOps work item: its number is its key, its states map to the three categories. */
+const workItem = (id: string, summary: string, over: Partial<GroupTicket> = {}): GroupTicket =>
+  ticket(id, summary, { url: `${AZURE}/${id}`, status: 'New', issueType: 'User Story', ...over })
+
+export const AZURE_NEXT = workItem('4250', 'Let a person keep a cart for a week', {
+  priority: '1',
+})
+
+/** The person's work items in an Azure DevOps-bound group's sprint. */
+export const AZURE_MINE: GroupTicket[] = [
+  workItem(
+    '4241',
+    'Checkout total rounds the tax twice',
+    started('Active', {
+      issueType: 'Bug',
+      priority: '2',
+      groupStory: { id: 'gs-tax', title: 'Tax rounding at checkout' },
+    }),
+  ),
+  AZURE_NEXT,
+]
+
+/** Everyone else's work items in that sprint. */
+export const AZURE_OTHERS: GroupTicket[] = [
+  workItem(
+    '4237',
+    'Order history pages past the last order',
+    started('Resolved', { statusCategory: 'done', assignee: 'Priya Shah', chatOpen: true }),
+  ),
+  workItem('4255', 'Show delivery slots in the customer’s time zone', { priority: '3' }),
+]
 
 /** What a scene changes: the person's side as `mine`, everyone else's as `sprint`, anything else as it is. */
 export type TicketsStateOver = Partial<Omit<GroupTicketsState, 'mine'>> & {

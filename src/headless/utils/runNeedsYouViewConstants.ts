@@ -4,8 +4,15 @@ export const NEEDS_YOU_DISCUSS_LABEL = 'Discuss'
 /** The card's ✓: the item is fine as it is. */
 export const NEEDS_YOU_FINE_LABEL = 'Fine as it is'
 
+/** The ✓ on an item the agent deferred: the person keeps it for later. */
+export const NEEDS_YOU_KEEP_LABEL = 'Keep for later'
+
 /** The words the backend records for an item marked fine as it is. */
 export const NEEDS_YOU_FINE_SUMMARY = 'Fine as it is'
+
+/** The outcome line of an item the agent deferred on its own: still the person's to confirm. */
+export const NEEDS_YOU_AGENT_DEFERRED_OUTCOME = (summary: string | undefined): string =>
+  `${summary ? `Agent left it for later: ${summary}` : 'Agent left it for later'} — yours to confirm`
 
 /** The outcome line of an item marked fine as it is. */
 export const NEEDS_YOU_FINE_OUTCOME = 'Fine as it is — noted'

@@ -6,6 +6,8 @@ import {
   featureProcessLabel,
   featureProcessMetadata,
   featureProcessOptions,
+  groupFeatureProcessChoice,
+  groupFeatureProcessDefault,
   proposalFeatureProcessId,
 } from './processFeatureProcess'
 
@@ -116,5 +118,17 @@ describe('featureProcessLabel', () => {
   it('names nothing for a nested process the approval does not offer, or no feature steps', () => {
     expect(featureProcessLabel(plan('feature-android-fork'))).toBeUndefined()
     expect(featureProcessLabel({ steps: [] })).toBeUndefined()
+  })
+})
+
+describe('groupFeatureProcessChoice', () => {
+  it('is the developer then verifier until the person picks, as each leg’s story process works it', () => {
+    expect(groupFeatureProcessDefault()).toBe('feature-default')
+    expect(groupFeatureProcessChoice(undefined)).toBe('feature-default')
+  })
+
+  it('is the person’s pick once made', () => {
+    expect(groupFeatureProcessChoice('feature-self-verified')).toBe('feature-self-verified')
+    expect(groupFeatureProcessChoice('feature-default')).toBe('feature-default')
   })
 })

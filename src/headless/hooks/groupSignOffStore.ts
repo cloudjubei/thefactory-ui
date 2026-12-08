@@ -6,7 +6,6 @@ import {
   decideGroupSignOff,
   holdGroupSignOffComplete,
   resumeGroupSignOffComplete,
-  reviveGroupRun,
   readGroupSignOff,
   readSignOffAttachment,
   retryGroupSignOff,
@@ -125,18 +124,6 @@ export class GroupSignOffStore extends SignOffOutputsStore<GroupSignOffData, Gro
           decidedVia: this._client(),
         }),
       held ? GROUP_SIGN_OFF_COMPLETE_TEXT.holdFailed : GROUP_SIGN_OFF_COMPLETE_TEXT.resumeFailed,
-    )
-  }
-
-  /** Take a cancelled group run back up, shown at once as building again; refused, it goes back with why. */
-  revive = async (): Promise<boolean> => {
-    const before = this._state.data
-    if (this._state.acting || !before?.canRevive) return false
-    return this._optimistic(
-      'revive',
-      { ...before, status: 'running', canRevive: false },
-      () => reviveGroupRun(this._groupRunId, { decidedVia: this._client() }),
-      GROUP_SIGN_OFF_TEXT.reviveFailed,
     )
   }
 

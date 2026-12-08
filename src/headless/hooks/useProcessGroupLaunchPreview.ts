@@ -15,15 +15,17 @@ export type UseProcessGroupLaunchPreview = {
  * What a group launch would start — every leg with its project, story and
  * dependencies, the order the legs run in, and every reason it cannot start —
  * for the card read before approving `startGroupWork`. Fetched again only when
- * the legs asked for change.
+ * the legs asked for or the feature process picked change.
  */
 export function useProcessGroupLaunchPreview(input: {
   groupId: string | undefined
   legs: ProcessGroupLegRequest[]
   /** The group story the launch runs, so the preview says what happens to its ticket. */
   groupStoryId?: string | undefined
+  /** How every leg works its features, as the person picked it, so the live tests offered match. */
+  featureProcessId?: string | undefined
 }): UseProcessGroupLaunchPreview {
-  const { groupId, legs, groupStoryId } = input
+  const { groupId, legs, groupStoryId, featureProcessId } = input
   const { token } = useAuth()
   const key = JSON.stringify(legs)
   const [preview, setPreview] = useState<ProcessGroupLaunchPreview | undefined>(undefined)
@@ -40,7 +42,12 @@ export function useProcessGroupLaunchPreview(input: {
     let live = true
     setIsLoaded(false)
     setLoadError(null)
-    const body = { groupId, legs: requested, ...(groupStoryId ? { groupStoryId } : {}) }
+    const body = {
+      groupId,
+      legs: requested,
+      ...(groupStoryId ? { groupStoryId } : {}),
+      ...(featureProcessId ? { featureProcessId } : {}),
+    }
     void previewProcessGroupRun({ body, throwOnError: true })
       .then(({ data }) => {
         if (live) setPreview(data as ProcessGroupLaunchPreview)
@@ -54,7 +61,7 @@ export function useProcessGroupLaunchPreview(input: {
     return () => {
       live = false
     }
-  }, [token, groupId, groupStoryId, key])
+  }, [token, groupId, groupStoryId, featureProcessId, key])
 
   return useMemo(() => ({ isLoaded, loadError, preview }), [isLoaded, loadError, preview])
 }

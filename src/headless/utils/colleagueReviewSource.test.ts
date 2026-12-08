@@ -482,7 +482,7 @@ describe('reviewThreadView', () => {
     expect(noBinding).toMatchObject({
       label: 'Not offering',
       tone: 'on_hold',
-      why: 'No updates are offered: this group has no Jira connection.',
+      why: 'No updates are offered: this group has no ticket connection.',
     })
   })
 

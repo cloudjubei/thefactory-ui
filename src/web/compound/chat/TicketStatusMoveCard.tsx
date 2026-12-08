@@ -1,11 +1,13 @@
-import { jiraIssueKeyProject } from 'thefactory-tools/utils'
 import {
   TICKET_STATUS_MOVE_DEFAULT_LAYOUT,
   TICKET_STATUS_MOVE_TEXT,
+  isTicketMoveKeyReadable,
+  readsTicketMoveAsk,
   ticketStatusMoveView,
   useJiraMoveAsk,
   useTicketLinks,
   useTicketPreview,
+  type TicketProvider,
   type TicketStatusMoveLayout,
   type TicketStatusMoveView,
 } from '../../../headless'
@@ -28,10 +30,11 @@ export type TicketStatusMoveCardProps = {
 }
 
 /**
- * A Jira ticket's status move, on its tool row and on its ask: Jira's mark, the
- * key as a link, the title, the statuses it moves between, the comment sent
- * with it and how it ended. A move that failed or was refused shows why and no
- * statuses. Its text comes from Jira and the agent and stays plain text.
+ * A ticket's status move, on its tool row and on its ask: its system's mark
+ * (Jira or Azure DevOps), the key as a link, the title, the statuses it moves
+ * between, the comment sent with it and how it ended. A move that failed or was
+ * refused shows why and no statuses. Its text comes from the ticket system and
+ * the agent and stays plain text.
  */
 export default function TicketStatusMoveCard({
   view,
@@ -40,7 +43,7 @@ export default function TicketStatusMoveCard({
   return (
     <div className="flex min-w-0 flex-col gap-2 text-[12.5px]">
       <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
-        <TicketKeyLink ticketKey={view.key} url={view.url} />
+        <TicketKeyLink ticketKey={view.key} url={view.url} provider={view.provider} />
         {view.title ? (
           <span
             className="line-clamp-2 min-w-0 flex-1 basis-40 break-words text-(--text-primary)"
@@ -84,6 +87,8 @@ export default function TicketStatusMoveCard({
 }
 
 export type TicketStatusMoveConnectedProps = {
+  /** The ticket system the move is in, by the tool that makes it; Jira when not given. */
+  provider?: TicketProvider | undefined
   /** The call's arguments. */
   args?: unknown
   result?: unknown
@@ -96,11 +101,13 @@ export type TicketStatusMoveConnectedProps = {
 /**
  * {@link TicketStatusMoveCard} for a call in a chat. While the move waits on
  * the person nothing has moved, so it reads the ticket's preview through the
- * chat's own Jira binding for the title and where the ticket stands now, and
- * with its ask's `actionId` the status the host read the move leads to; the ask
- * never waits on either read. A finished move shows what Jira answered.
+ * chat's own ticket binding for the title and where the ticket stands now, and,
+ * for Jira, with its ask's `actionId` the status the host read the move leads
+ * to; the ask never waits on either read. A finished move shows what the move
+ * answered.
  */
 export function TicketStatusMoveConnected({
+  provider = 'jira',
   args,
   result,
   resultType,
@@ -108,17 +115,17 @@ export function TicketStatusMoveConnected({
   actionId,
 }: TicketStatusMoveConnectedProps) {
   const links = useTicketLinks()
-  const call = { args, result, ...(resultType !== undefined ? { resultType } : {}) }
+  const call = { provider, args, result, ...(resultType !== undefined ? { resultType } : {}) }
   const bare = ticketStatusMoveView(call)
   const waiting = bare.outcome === 'asking' || bare.outcome === 'moving'
-  const readable = waiting && jiraIssueKeyProject(bare.key) !== undefined
+  const readable = waiting && isTicketMoveKeyReadable(provider, bare.key, links?.site)
   const state = useTicketPreview(readable ? bare.key : undefined, readable)
-  const asked = useJiraMoveAsk(waiting ? actionId : undefined)
+  const asked = useJiraMoveAsk(waiting && readsTicketMoveAsk(provider) ? actionId : undefined)
   const view = ticketStatusMoveView({
     ...call,
     ...(state.kind === 'ready' ? { preview: state.preview } : {}),
     ...(asked.kind === 'ready' && asked.to ? { askedTo: asked.to } : {}),
-    ...(links ? { siteUrl: links.site.baseUrl } : {}),
+    ...(links ? { site: links.site } : {}),
   })
   return <TicketStatusMoveCard view={view} {...(layout ? { layout } : {})} />
 }
