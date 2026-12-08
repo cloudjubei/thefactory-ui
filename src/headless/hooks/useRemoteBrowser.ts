@@ -6,6 +6,7 @@ import { REMOTE_BROWSER_ROUTES } from '../api/remoteBrowserApi'
 import { getChatContextKey } from 'thefactory-tools/utils'
 import { RemoteBrowserStore } from '../utils/remoteBrowserStore'
 import type {
+  RemoteBrowserAgentActivity,
   RemoteBrowserApi,
   RemoteBrowserSocket,
   RemoteBrowserState,
@@ -37,11 +38,17 @@ export type UseRemoteBrowserOptions = {
 export type UseRemoteBrowserResult = {
   state: RemoteBrowserState
   store: RemoteBrowserStore
+  /**
+   * What the chat's agent is doing on one of its pages: its latest step, kept a moment after it is
+   * done; absent while it does nothing.
+   */
+  agentActivity?: RemoteBrowserAgentActivity
 }
 
 /**
  * The browsers beside one chat, live while the view shows: one store per chat, started on mount
- * and stopped on unmount, its frames watched only while `visible`.
+ * and stopped on unmount, its frames watched only while `visible`, and what the chat's agent is
+ * doing on its pages as it says it.
  */
 export function useRemoteBrowser({
   projectId,
@@ -86,7 +93,9 @@ export function useRemoteBrowser({
   }, [store, open])
 
   const state = useSyncExternalStore(store.subscribe, store.getState, store.getState)
-  return { state, store }
+  return state.agentActivity
+    ? { state, store, agentActivity: state.agentActivity }
+    : { state, store }
 }
 
 const SILENT_SOCKET: RemoteBrowserSocket = {

@@ -12,13 +12,17 @@ import {
   useGroupStoryListFilter,
   useGroupStoryRunPreview,
   useGroupTicketStatuses,
+  useOwnerTools,
+  useToolsStories,
   type GroupStoryMemberProject,
   type GroupStoryRunBody,
+  type GroupStoryView,
   type LaunchModelChipSlot,
 } from '../../../headless'
 import { nativeSpace } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
 import Alert from '../../primitives/Alert'
+import ToolsStoryList, { type ToolsStoryListItem } from '../ownerTools/ToolsStoryList'
 import GroupStoriesList from './GroupStoriesList'
 import { GroupStoryFormDialog } from './GroupStoryForm'
 import GroupStoryPage from './GroupStoryPage'
@@ -54,6 +58,8 @@ function RunDialogConnected({
       {...(preview.error ? { previewError: preview.error } : {})}
       basePicks={preview.basePicks}
       onPickBase={preview.pickBase}
+      {...(preview.featureProcessPick ? { featureProcessPick: preview.featureProcessPick } : {})}
+      onPickFeatureProcess={preview.pickFeatureProcess}
       {...(renderModelChip ? { renderModelChip } : {})}
       onStart={run}
       onOpenRun={onOpenRun}
@@ -72,6 +78,56 @@ export type GroupStoriesScreenProps = {
   onOpenStory: (groupStoryId: string) => void
   onOpenRun: (groupRunId: string) => void
   renderModelChip?: (picked: LaunchModelChipSlot) => ReactNode
+  /** Beside New: the supervisor's button. */
+  headerAction?: ReactNode
+  /** After a row's title: its queue chip. */
+  renderRowChip?: (story: GroupStoryView) => ReactNode
+  /** Open a story of the group's tools, inside the group. */
+  onOpenToolsStory?: (toolsProjectId: string, storyId: string) => void
+}
+
+/** Native peer of web's `GroupToolsStories`: the group tools' stories under the group stories. */
+export function GroupToolsStories({
+  groupId,
+  onOpenToolsStory,
+}: {
+  groupId: string
+  onOpenToolsStory?: (toolsProjectId: string, storyId: string) => void
+}) {
+  const owner = useMemo(() => ({ groupId }), [groupId])
+  const { toolsProject, label } = useOwnerTools(owner)
+  const { stories } = useToolsStories(toolsProject?.id)
+  if (!toolsProject || stories.length === 0) return null
+  return (
+    <GroupToolsStoriesSection
+      label={label}
+      stories={stories}
+      {...(onOpenToolsStory
+        ? { onOpenStory: (storyId: string) => onOpenToolsStory(toolsProject.id, storyId) }
+        : {})}
+    />
+  )
+}
+
+/** The group tools' stories as the Stories tab draws them under the group stories. */
+export function GroupToolsStoriesSection({
+  label,
+  stories,
+  onOpenStory,
+}: {
+  label: string
+  stories: readonly ToolsStoryListItem[]
+  onOpenStory?: (storyId: string) => void
+}) {
+  const { theme } = useNativeTheme()
+  return (
+    <View
+      accessibilityLabel={label}
+      style={{ borderTopWidth: 1, borderTopColor: theme.border.subtle, paddingVertical: 4 }}
+    >
+      <ToolsStoryList stories={stories} label={label} {...(onOpenStory ? { onOpenStory } : {})} />
+    </View>
+  )
 }
 
 /** Native peer of web's `GroupStoriesScreen`: a group's Stories tab, a new one, and Run from a row. */
@@ -81,6 +137,9 @@ export function GroupStoriesScreen({
   onOpenStory,
   onOpenRun,
   renderModelChip,
+  headerAction,
+  renderRowChip,
+  onOpenToolsStory,
 }: GroupStoriesScreenProps) {
   const { stories, isLoaded, loadError, createStory, refresh } = useGroupStories(groupId)
   const ticketStatuses = useGroupTicketStatuses(groupId)
@@ -100,6 +159,8 @@ export function GroupStoriesScreen({
         onFilterChange={changeFilter}
         loading={!isLoaded}
         ticketStatuses={ticketStatuses}
+        {...(headerAction ? { headerAction } : {})}
+        {...(renderRowChip ? { renderRowChip } : {})}
         onOpenStory={onOpenStory}
         onOpenRun={onOpenRun}
         onNew={() => setCreating(true)}
@@ -108,6 +169,7 @@ export function GroupStoriesScreen({
           if (story) setRunTarget({ groupId, groupStoryId: id, title: story.title })
         }}
       />
+      <GroupToolsStories groupId={groupId} {...(onOpenToolsStory ? { onOpenToolsStory } : {})} />
       <GroupStoryFormDialog
         isOpen={creating}
         onClose={() => setCreating(false)}

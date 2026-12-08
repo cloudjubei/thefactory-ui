@@ -13,7 +13,6 @@ import {
   type LaunchModelChipSlot,
   type ProcessRunChatOpened,
   type RunModelChipSlot,
-  useRunWalkthrough,
   type GroupSignOffAttachmentRow,
   type GroupSignOffRepoRow,
   type ProcessGroupRun,
@@ -25,8 +24,8 @@ import { GroupTicketUpdatePanel } from '../TicketUpdateCard'
 import GroupLegChanges from './GroupLegChanges'
 import SignOffFileAdd from './SignOffFileAdd'
 import GroupSignOff from './GroupSignOff'
+import GroupSignOffDemo from './GroupSignOffDemo'
 import TestWithMeCard from './TestWithMeCard'
-import LoomWalkthroughPanel from './LoomWalkthroughPanel'
 
 export type GroupSignOffSectionProps = {
   /** The host's model chip, for the agent "Test with me" starts its helper on. */
@@ -51,12 +50,6 @@ function saveBytes(bytes: ArrayBuffer, row: GroupSignOffAttachmentRow): void {
   link.click()
   link.remove()
   setTimeout(() => URL.revokeObjectURL(url), REVOKE_AFTER_MS)
-}
-
-function RepoLoom({ runId }: { runId: string }) {
-  const { view, attachLink, attachFile } = useRunWalkthrough(runId)
-  if (!view || view.left === 0) return null
-  return <LoomWalkthroughPanel view={view} attachLink={attachLink} attachFile={attachFile} />
 }
 
 /** The group's one sign-off, live, in its group run's page. */
@@ -89,6 +82,14 @@ export default function GroupSignOffSection({
         ? groupSignOffFilePlaces(group.id, screen.repos)
         : [],
     [screen, group.id],
+  )
+
+  const demoRepos = useMemo(
+    () =>
+      (screen?.repos ?? []).flatMap((repo) =>
+        repo.runId ? [{ legId: repo.legId, name: repo.name }] : [],
+      ),
+    [screen?.repos],
   )
 
   const download = useCallback(
@@ -146,11 +147,14 @@ export default function GroupSignOffSection({
         onDecide={signOff.decide}
         onDeliverHandoff={signOff.deliverHandoff}
         onComplete={signOff.complete}
+        onHoldComplete={signOff.holdComplete}
+        onResumeComplete={signOff.resumeComplete}
         onRetry={signOff.retry}
         onBringInPushed={signOff.bringInPushed}
         onDownload={download}
         onOpenRun={onOpenLegRun}
         renderEvidence={renderEvidence}
+        demo={<GroupSignOffDemo groupRunId={group.id} repos={demoRepos} />}
         ticketUpdate={
           <div className="flex min-w-0 flex-col gap-2">
             <SignOffFileAdd places={filePlaces} files={{ ...signOffFiles, add: addFile }} />
@@ -171,13 +175,13 @@ export default function GroupSignOffSection({
             ) : null}
           </div>
         }
-        {...(screen.loomLeft > 0
-          ? {
-              loom: screen.repos.flatMap((repo) =>
-                repo.runId ? [<RepoLoom key={repo.legId} runId={repo.runId} />] : [],
-              ),
-            }
-          : {})}
+        recording={{
+          saving: signOff.recordingBusy === 'link',
+          uploading: signOff.recordingBusy === 'file',
+          error: signOff.recordingError,
+          onSaveLink: signOff.saveRecordingLink,
+          onUpload: signOff.uploadRecording,
+        }}
       />
       {testRepo?.runId ? (
         <TestWithMeCard

@@ -35,7 +35,10 @@ import {
 } from '../../../../headless/utils/sendChatMessageView'
 import AlwaysAllowControl from '../AlwaysAllowControl'
 import SendChatMessageCard from '../SendChatMessageCard'
-import { isTicketStatusMoveTool } from '../../../../headless/utils/ticketStatusMove'
+import {
+  isTicketStatusMoveTool,
+  ticketStatusMoveProvider,
+} from '../../../../headless/utils/ticketStatusMove'
 import { TicketStatusMoveConnected } from '../TicketStatusMoveCard'
 import { isTicketStoryProposalTool } from '../../../../headless/utils/ticketStoryProposal'
 import { TicketStoryProposalConnected } from '../TicketStoryProposalCard'
@@ -483,6 +486,7 @@ function ToolCallCardInner({
           }}
         >
           <TicketStatusMoveConnected
+            provider={ticketStatusMoveProvider(toolCall.name)}
             args={toolCall.arguments}
             result={result}
             {...(resultType !== undefined ? { resultType } : {})}

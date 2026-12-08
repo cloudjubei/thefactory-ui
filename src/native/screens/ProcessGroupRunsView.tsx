@@ -1,10 +1,16 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Pressable, ScrollView, Text, View } from 'react-native'
 import type { WorkScope } from 'thefactory-tools/types'
 
 import {
+  groupToolsRunListRequest,
   processGroupCardView,
+  processRunAttentionSections,
+  useAppSettings,
+  useOwnerTools,
   useProcessGroupRuns,
+  useProcessRuns,
+  useProcessStopClock,
   type ProcessGroupRun,
   type ProcessNodeRunRef,
 } from '../../headless'
@@ -13,6 +19,7 @@ import SegmentedControl from '../primitives/SegmentedControl'
 import { useNativeTheme } from '../hooks/useNativeTheme'
 import ProcessLaunchRows from '../compound/process/ProcessLaunchRows'
 import type { ChatContext } from '../../headless/api'
+import { RunRow, RunSection } from './ProcessRunsView'
 
 export type ProcessGroupRunsViewProps = {
   /** The group whose group runs to list. */
@@ -31,6 +38,8 @@ export type ProcessGroupRunsViewProps = {
   narrow?: boolean
   /** Push a process's launch screen for the group; without it no Start a run is offered. */
   onStartRun?: (processId: string) => void
+  /** Push the pipeline screen of one of the group tools' runs, in the group. */
+  onSelectRun?: (runId: string, scope: WorkScope) => void
 }
 
 type Mode = 'current' | 'history'
@@ -46,6 +55,7 @@ export default function ProcessGroupRunsView({
   selectedGroupRunId,
   onSelectGroupRun,
   onStartRun,
+  onSelectRun,
 }: ProcessGroupRunsViewProps) {
   const { theme } = useNativeTheme()
   const scope = useMemo((): WorkScope => ({ kind: 'group', groupId }), [groupId])
@@ -90,28 +100,29 @@ export default function ProcessGroupRunsView({
 
       {onStartRun ? <ProcessLaunchRows scope={scope} onStartRun={onStartRun} /> : null}
 
-      {!isLoaded ? (
-        <Text style={{ padding: nativeSpace[3], fontSize: 12, color: theme.text.muted }}>
-          Loading group runs…
-        </Text>
-      ) : rows.length === 0 ? (
-        <Text style={{ padding: nativeSpace[3], fontSize: 12, color: theme.text.muted }}>
-          {mode === 'current'
-            ? 'No work is running across this group. Ask its chat to start some.'
-            : 'No finished group runs yet.'}
-        </Text>
-      ) : (
-        <ScrollView contentContainerStyle={{ padding: nativeSpace[2], gap: nativeSpace[1] }}>
-          {rows.map((group) => (
+      <ScrollView contentContainerStyle={{ padding: nativeSpace[2], gap: nativeSpace[1] }}>
+        {!isLoaded ? (
+          <Text style={{ padding: nativeSpace[1], fontSize: 12, color: theme.text.muted }}>
+            Loading group runs…
+          </Text>
+        ) : rows.length === 0 ? (
+          <Text style={{ padding: nativeSpace[1], fontSize: 12, color: theme.text.muted }}>
+            {mode === 'current'
+              ? 'No work is running across this group. Ask its chat to start some.'
+              : 'No finished group runs yet.'}
+          </Text>
+        ) : (
+          rows.map((group) => (
             <GroupRunRow
               key={group.id}
               group={group}
               selected={group.id === selectedGroupRunId}
               onPress={() => onSelectGroupRun(group.id)}
             />
-          ))}
-        </ScrollView>
-      )}
+          ))
+        )}
+        <GroupToolsRuns groupId={groupId} mode={mode} onSelectRun={onSelectRun} />
+      </ScrollView>
     </View>
   )
 }
@@ -176,5 +187,70 @@ function GroupRunRow({
         </Text>
       </View>
     </Pressable>
+  )
+}
+
+const NO_NEWS = new Map()
+
+/** Native peer of web's group tools runs: under the group runs, each wearing the tools chip. */
+function GroupToolsRuns({
+  groupId,
+  mode,
+  onSelectRun,
+}: {
+  groupId: string
+  mode: Mode
+  onSelectRun: ((runId: string, scope: WorkScope) => void) | undefined
+}) {
+  const { theme } = useNativeTheme()
+  const owner = useMemo(() => ({ groupId }), [groupId])
+  const scope = useMemo((): WorkScope => ({ kind: 'group', groupId }), [groupId])
+  const { toolsProject, label } = useOwnerTools(owner)
+  const request = useMemo(() => groupToolsRunListRequest(toolsProject?.id), [toolsProject?.id])
+  const { current, history } = useProcessRuns(request)
+  const now = useProcessStopClock()
+  const badgeColor = useAppSettings().settings.notifications.badgeColors.processes
+  const sections = useMemo(() => processRunAttentionSections(current, now), [current, now])
+  const home = useCallback(() => ({ label, tools: true }), [label])
+  const open = useCallback((runId: string) => onSelectRun?.(runId, scope), [onSelectRun, scope])
+  if (!toolsProject) return null
+  const shown = mode === 'history' ? history.length > 0 : sections.length > 0
+  if (!shown) return null
+  return (
+    <View
+      style={{
+        marginTop: nativeSpace[2],
+        paddingTop: nativeSpace[2],
+        borderTopWidth: 1,
+        borderTopColor: theme.border.subtle,
+      }}
+    >
+      {mode === 'history'
+        ? history.map((run) => (
+            <RunRow
+              key={run.id}
+              run={run}
+              now={now}
+              stopNow={now}
+              chatNews={undefined}
+              selected={false}
+              home={home()}
+              onPress={() => open(run.id)}
+            />
+          ))
+        : sections.map((section) => (
+            <RunSection
+              key={section.id}
+              section={section}
+              badgeColor={badgeColor}
+              now={now}
+              stopNow={now}
+              chatNews={NO_NEWS}
+              selectedRunId={undefined}
+              onSelectRun={open}
+              homeOf={home}
+            />
+          ))}
+    </View>
   )
 }

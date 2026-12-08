@@ -164,4 +164,14 @@ describe('toolAskRowView — a Jira status move', () => {
       }),
     ).toEqual({ headline: 'Move ZNR-780 to Done', tone: 'ask' })
   })
+
+  it('reads an Azure DevOps state move the same way', () => {
+    expect(
+      toolAskRowView({
+        label: 'transitionAzureWorkItem',
+        toolName: 'transitionAzureWorkItem',
+        args: { id: 4241, state: 'Resolved' },
+      }),
+    ).toEqual({ headline: 'Move 4241 to Resolved', tone: 'ask' })
+  })
 })

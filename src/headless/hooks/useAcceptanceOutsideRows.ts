@@ -9,7 +9,7 @@ import type { AcceptanceOutsideRow } from '../utils/acceptanceOutsideViewTypes'
 export function useAcceptanceOutsideRows(
   lines: readonly AcceptanceOutsideLine[] | undefined,
 ): AcceptanceOutsideRow[] {
-  const projects = useProjectsOptional()?.projects
+  const projects = useProjectsOptional()?.allProjects
   return useMemo(
     () => acceptanceOutsideRows(lines, (id) => projects?.find((p) => p.id === id)?.title),
     [lines, projects],

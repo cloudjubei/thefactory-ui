@@ -1,7 +1,11 @@
 import { getChatContextKey } from 'thefactory-tools/utils'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ChatContext } from '../api/generated'
-import { REMOTE_BROWSER_EVENT, REMOTE_BROWSER_TEXT } from './remoteBrowserConstants'
+import {
+  REMOTE_BROWSER_AGENT_CLEAR_MS,
+  REMOTE_BROWSER_EVENT,
+  REMOTE_BROWSER_TEXT,
+} from './remoteBrowserConstants'
 import { RemoteBrowserStore } from './remoteBrowserStore'
 import type {
   RemoteBrowserApi,
@@ -518,6 +522,47 @@ describe('RemoteBrowserStore: closing', () => {
     await store.close()
     expect(api.close).not.toHaveBeenCalled()
   })
+
+  it('closes the agent’s page when the person asks, at once, keeping the page shown', async () => {
+    const { store, api } = await live([PERSON, AGENT])
+    store.show('mine')
+    const answer = deferred<void>()
+    api.close.mockReturnValueOnce(answer.promise)
+    const closing = store.closeAgentPage()
+    expect(store.getState()).toMatchObject({ shownId: 'mine', sessions: [PERSON] })
+    void store.closeAgentPage()
+    answer.resolve()
+    await closing
+    expect(api.close).toHaveBeenCalledExactlyOnceWith('p1', CONTEXT, 'agent')
+  })
+
+  it('shows the next page when the agent’s page shown is closed, and nothing when none is left', async () => {
+    const { store } = await live([PERSON, AGENT])
+    store.show('agent')
+    await store.closeAgentPage()
+    expect(store.getState()).toMatchObject({ shownId: 'mine', sessions: [PERSON] })
+    const alone = await live([AGENT])
+    await alone.store.closeAgentPage()
+    expect(alone.store.getState()).toMatchObject({ shownId: null, sessions: [], status: 'idle' })
+  })
+
+  it('brings the agent’s page back when it did not close', async () => {
+    const { store, api } = await live([AGENT])
+    api.close.mockRejectedValueOnce(new Error('nope'))
+    await store.closeAgentPage()
+    expect(store.getState()).toMatchObject({
+      shownId: 'agent',
+      sessions: [AGENT],
+      error: REMOTE_BROWSER_TEXT.closeFailed,
+    })
+  })
+
+  it('closes nothing when the chat’s agent has no page', async () => {
+    const { store, api } = await live([PERSON])
+    await store.closeAgentPage()
+    expect(api.close).not.toHaveBeenCalled()
+    expect(store.getState().sessions).toEqual([PERSON])
+  })
 })
 
 describe('RemoteBrowserStore: driving', () => {
@@ -975,5 +1020,109 @@ describe('RemoteBrowserStore: every page of a group or Overseer chat', () => {
     const { store } = await inGroup()
     await store.showPage({ projectId: 'p3', sessionId: 'gone' })
     expect(store.getState().shownId).toBe('mine')
+  })
+})
+
+describe('RemoteBrowserStore: what the agent does on its pages', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  const reading = { sessionId: 'agent', action: 'reading' as const, phase: 'start' as const }
+  const picking = {
+    sessionId: 'agent',
+    action: 'picking' as const,
+    phase: 'start' as const,
+    label: '“Start trial”',
+    rect: { x: 10, y: 20, width: 80, height: 30 },
+  }
+  const event = (activity: object, chatKey = getChatContextKey(CONTEXT)) => ({
+    projectId: 'p1',
+    chatKey,
+    activity,
+  })
+
+  it('starts with the agent doing nothing it said', async () => {
+    const { store } = await started([PERSON, AGENT])
+    expect(store.getState().agentActivity).toBeNull()
+  })
+
+  it('shows each step the chat’s agent starts, the latest one', async () => {
+    const { store, ws } = await started([PERSON, AGENT])
+    ws.emit(REMOTE_BROWSER_EVENT.agentActivity, event(reading))
+    expect(store.getState().agentActivity).toEqual(reading)
+    ws.emit(REMOTE_BROWSER_EVENT.agentActivity, event(picking))
+    expect(store.getState().agentActivity).toEqual(picking)
+  })
+
+  it('takes a step on a page of the chat even when its key reads differently', async () => {
+    const { store, ws } = await started([PERSON, AGENT])
+    ws.emit(REMOTE_BROWSER_EVENT.agentActivity, event(reading, 'another key'))
+    expect(store.getState().agentActivity).toEqual(reading)
+  })
+
+  it('takes a page the chat’s agent is opening before it is listed, following its project', async () => {
+    const { store, ws, api } = await started([PERSON])
+    const opening = { sessionId: 'new', action: 'opening', phase: 'start', label: 'acme.dev' }
+    ws.emit(REMOTE_BROWSER_EVENT.agentActivity, { ...event(opening), projectId: 'p2' })
+    expect(store.getState().agentActivity).toEqual(opening)
+    api.list.mockClear()
+    await store.refresh()
+    expect(api.list).toHaveBeenCalledWith('p2', CONTEXT)
+  })
+
+  it('ignores another chat’s agent', async () => {
+    const { store, ws } = await started([PERSON, AGENT])
+    ws.emit(
+      REMOTE_BROWSER_EVENT.agentActivity,
+      event({ ...reading, sessionId: 'theirs' }, getChatContextKey(OTHER_CONTEXT)),
+    )
+    expect(store.getState().agentActivity).toBeNull()
+  })
+
+  it('keeps a step a moment after it is done, then clears it', async () => {
+    const { store, ws } = await started([PERSON, AGENT])
+    vi.useFakeTimers()
+    ws.emit(REMOTE_BROWSER_EVENT.agentActivity, event(picking))
+    ws.emit(REMOTE_BROWSER_EVENT.agentActivity, event({ ...picking, phase: 'end' }))
+    vi.advanceTimersByTime(REMOTE_BROWSER_AGENT_CLEAR_MS - 1)
+    expect(store.getState().agentActivity).toEqual(picking)
+    vi.advanceTimersByTime(1)
+    expect(store.getState().agentActivity).toBeNull()
+  })
+
+  it('keeps the next step when it starts before the last one clears', async () => {
+    const { store, ws } = await started([PERSON, AGENT])
+    vi.useFakeTimers()
+    ws.emit(REMOTE_BROWSER_EVENT.agentActivity, event(reading))
+    ws.emit(REMOTE_BROWSER_EVENT.agentActivity, event({ ...reading, phase: 'end' }))
+    ws.emit(REMOTE_BROWSER_EVENT.agentActivity, event(picking))
+    vi.advanceTimersByTime(REMOTE_BROWSER_AGENT_CLEAR_MS * 2)
+    expect(store.getState().agentActivity).toEqual(picking)
+  })
+
+  it('keeps the step shown when another step ends', async () => {
+    const { store, ws } = await started([PERSON, AGENT])
+    vi.useFakeTimers()
+    ws.emit(REMOTE_BROWSER_EVENT.agentActivity, event(picking))
+    ws.emit(REMOTE_BROWSER_EVENT.agentActivity, event({ ...reading, phase: 'end' }))
+    ws.emit(
+      REMOTE_BROWSER_EVENT.agentActivity,
+      event({ ...picking, sessionId: 'mine', phase: 'end' }),
+    )
+    vi.advanceTimersByTime(REMOTE_BROWSER_AGENT_CLEAR_MS * 2)
+    expect(store.getState().agentActivity).toEqual(picking)
+  })
+
+  it('clears nothing once stopped', async () => {
+    const { store, ws } = await started([PERSON, AGENT])
+    vi.useFakeTimers()
+    ws.emit(REMOTE_BROWSER_EVENT.agentActivity, event(picking))
+    ws.emit(REMOTE_BROWSER_EVENT.agentActivity, event({ ...picking, phase: 'end' }))
+    store.stop()
+    vi.advanceTimersByTime(REMOTE_BROWSER_AGENT_CLEAR_MS * 2)
+    expect(store.getState().agentActivity).toEqual(picking)
+    ws.emit(REMOTE_BROWSER_EVENT.agentActivity, event(reading))
+    expect(store.getState().agentActivity).toEqual(picking)
   })
 })

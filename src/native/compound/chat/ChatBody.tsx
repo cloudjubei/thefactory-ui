@@ -3,6 +3,8 @@ import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import type { LaunchModelChipSlot } from '../../../headless/utils/launchAgentPickTypes'
 import { useProjectsOptional } from '../../../headless/contexts/ProjectsContext'
 import { chatTitleFromContextId } from '../../../headless/utils/sendChatMessageView'
+import { useStoriesOptional } from '../../../headless/contexts/StoriesContext'
+import { chatToolsRef } from '../../../headless/utils/chatToolsRef'
 import { chatSentVideoMarks } from '../../../headless/utils/videoMarks'
 import { processRunLink } from '../../../headless/utils/resourceNav'
 import { Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native'
@@ -208,11 +210,6 @@ export interface ChatBodyProps {
   emptyStateContent?: ReactNode
   /** Forwarded to the MessageList: the conversation's opening, above every message. */
   leadingContent?: ReactNode
-  /**
-   * What the chat's agent shares (`RemoteBrowserShareCard` for the browser it drives), in the
-   * conversation under its latest message.
-   */
-  agentShare?: ReactNode
 
   /**
    * The chat's asks — an API turn's and a CLI run's alike — from
@@ -284,7 +281,6 @@ function ChatBodyInner({
   onShowUsage,
   emptyStateContent,
   leadingContent,
-  agentShare,
   grants,
   credentialCaptures,
   onSubmitCredentialCapture,
@@ -309,7 +305,8 @@ function ChatBodyInner({
   const { height: windowHeight } = useWindowDimensions()
   // Hosts rarely pass chatTitle; derive it from this chat's context id so
   // sendChatMessage cards name the sender instead of "an agent".
-  const projects = useProjectsOptional()?.projects
+  const projects = useProjectsOptional()?.allProjects
+  const stories = useStoriesOptional()
   const chatVideos = inputProps?.videoAttachments
   const videoAttachments = useMemo(
     () => (chatVideos ? { ...chatVideos, sentMarks: chatSentVideoMarks(messages) } : undefined),
@@ -318,8 +315,14 @@ function ChatBodyInner({
   const chatTitle = useMemo(
     () =>
       chatTitleProp ??
-      chatTitleFromContextId(chatId, (id) => projects?.find((p) => p.id === id)?.title),
-    [chatTitleProp, chatId, projects],
+      chatTitleFromContextId(
+        chatId,
+        (id) => projects?.find((p) => p.id === id)?.title,
+        stories
+          ? (context) => chatToolsRef(context, projects, stories.resolveDependency)
+          : undefined,
+      ),
+    [chatTitleProp, chatId, projects, stories],
   )
   // A capture is only actionable when the host wired both resolutions, so an
   // unwired ChatBody shows no form rather than one that cannot be answered.
@@ -431,18 +434,18 @@ function ChatBodyInner({
     if (route.kind === 'decision-note') {
       const ok = await answerDecisionCardWithNote(
         route.grant,
-        composerAnswerNote(text, attachments ?? []),
+        composerAnswerNote(text, attachments ?? [], meta?.appNotes),
       )
       if (ok) addDecidedLine(route.grant.id, COMPOSER_ANSWER_TEXT.noteSent)
       else onInputChange(text)
-      return
+      return ok
     }
     if (route.kind === 'run-gate-note') {
       const ok = await ownRun.answerGate(
-        reviewGateNoteAnswer(composerAnswerNote(text, attachments ?? [])),
+        reviewGateNoteAnswer(composerAnswerNote(text, attachments ?? [], meta?.appNotes)),
       )
       if (!ok) onInputChange(text)
-      return
+      return ok
     }
     if (busy && pendingQueue) {
       pendingQueue.enqueue({
@@ -598,9 +601,8 @@ function ChatBodyInner({
             transcript={isAgentRunChatKey(chatId)}
             leadingContent={leadingContent}
             tailContent={
-              agentShare || shownDecidedLines.length > 0 || parkedAsks.length > 0 ? (
+              shownDecidedLines.length > 0 || parkedAsks.length > 0 ? (
                 <>
-                  {agentShare ?? null}
                   {shownDecidedLines.map(({ id, line }) => (
                     <ToolAskDecidedRow key={id} line={line} />
                   ))}

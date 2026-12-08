@@ -11,11 +11,16 @@ export interface UseGroupStoryRunPreview {
   basePicks: Record<string, string>
   /** Pick a part's branch; the preview is read again with it. */
   pickBase: (projectId: string, branch: string) => void
+  /** How every part works its features, as the person picked it; none until they pick. */
+  featureProcessPick: string | undefined
+  /** Pick how every part works its features; the preview is read again with it. */
+  pickFeatureProcess: (processId: string) => void
 }
 
 /**
  * What running a group story would start, read while its Run dialog is open
- * and again on every branch the person picks. Closing it forgets the picks.
+ * and again on every branch and feature process the person picks. Closing it
+ * forgets the picks.
  */
 export function useGroupStoryRunPreview(
   groupId: string | undefined,
@@ -26,12 +31,14 @@ export function useGroupStoryRunPreview(
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string>()
   const [basePicks, setBasePicks] = useState<Record<string, string>>({})
+  const [featureProcessPick, setFeatureProcessPick] = useState<string>()
 
   useEffect(() => {
     if (!open) {
       setPreview(undefined)
       setError(undefined)
       setBasePicks({})
+      setFeatureProcessPick(undefined)
     }
   }, [open])
 
@@ -41,7 +48,10 @@ export function useGroupStoryRunPreview(
     setLoading(true)
     void previewGroupStoryRun({
       path: { groupId, groupStoryId },
-      body: Object.keys(basePicks).length > 0 ? { baseBranches: basePicks } : {},
+      body: {
+        ...(Object.keys(basePicks).length > 0 ? { baseBranches: basePicks } : {}),
+        ...(featureProcessPick ? { featureProcessId: featureProcessPick } : {}),
+      },
       throwOnError: true,
     })
       .then(({ data }) => {
@@ -58,11 +68,15 @@ export function useGroupStoryRunPreview(
     return () => {
       live = false
     }
-  }, [open, groupId, groupStoryId, basePicks])
+  }, [open, groupId, groupStoryId, basePicks, featureProcessPick])
 
   const pickBase = useCallback((projectId: string, branch: string) => {
     setBasePicks((prev) => ({ ...prev, [projectId]: branch }))
   }, [])
 
-  return { preview, loading, error, basePicks, pickBase }
+  const pickFeatureProcess = useCallback((processId: string) => {
+    setFeatureProcessPick(processId)
+  }, [])
+
+  return { preview, loading, error, basePicks, pickBase, featureProcessPick, pickFeatureProcess }
 }

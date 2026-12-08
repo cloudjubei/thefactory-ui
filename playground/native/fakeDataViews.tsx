@@ -107,6 +107,7 @@ function GroupRunDialog({ launch }: { launch: FakeDataGroupLaunch }) {
       preview={fakeDataGroupPreview(launch)}
       basePicks={{}}
       onPickBase={noop}
+      onPickFeatureProcess={noop}
       onStart={async (body) => ({ groupRunId: 'group-run-1', message: fakeDataSentLine(body) })}
       onOpenRun={noop}
     />

@@ -4,7 +4,10 @@ import type {
   ProcessInputRef,
   ProcessInputValue,
   ProcessVariant,
+  ToolsFileRef,
 } from 'thefactory-tools/types'
+
+import type { ToolsFileChipView } from './toolsFileChipTypes'
 
 /** A repo a variant takes a ref for: a part of how the product is served, or the project itself. */
 export type ProcessLaunchRepo = {
@@ -35,10 +38,15 @@ export type ProcessLaunchRefDraft = {
   patchNote?: string
   /** What the form calls the patch: the note it came from. */
   patchLabel?: string
+  /** The tools file the patch is in, read by the host when the run starts; the form holds no text for it. */
+  patchTools?: ToolsFileRef
 }
 
-/** What a field of the form holds: words, or a row per repo. */
-export type ProcessLaunchFieldDraft = string | readonly ProcessLaunchRefDraft[]
+/** Where a repo's patch is picked from: a note, or a tools file. */
+export type ProcessLaunchPatchSource = 'note' | 'tools'
+
+/** What a field of the form holds: words, a row per repo, or a tools file. */
+export type ProcessLaunchFieldDraft = string | readonly ProcessLaunchRefDraft[] | ToolsFileRef
 
 /** One variant as the form holds it. */
 export type ProcessLaunchVariantDraft = {
@@ -58,6 +66,10 @@ export type ProcessLaunchDraft = {
   values: Readonly<Record<string, ProcessLaunchValueDraft>>
   /** The next variant's row key. */
   nextKey: number
+  /** The fields the person edited and left, by field key: their problems show from then on. */
+  left?: readonly string[]
+  /** Start run was pressed while something was wrong: every problem shows. */
+  pressed?: boolean
 }
 
 /** What the form sends, by input name. */
@@ -72,12 +84,13 @@ export type ProcessLaunchProblem = {
   variantKey?: string
 }
 
-/** One chip of a folded variant row. */
-export type ProcessLaunchVariantChip = {
-  key: string
-  kind: 'ref' | 'patch'
-  text: string
-}
+/** One chip of a folded variant row: a ref, a patch, a tools file input, or a patch in a tools file. */
+export type ProcessLaunchVariantChip =
+  | { key: string; kind: 'ref' | 'patch' | 'file'; text: string }
+  | { key: string; kind: 'tools'; file: ToolsFileChipView }
+
+/** How the card says the form's first problem: a quiet hint, until Start run is pressed. */
+export type ProcessLaunchProblemTone = 'hint' | 'error'
 
 /** A variant folded to one line: its name and what it is made of. */
 export type ProcessLaunchVariantRow = {
@@ -86,7 +99,7 @@ export type ProcessLaunchVariantRow = {
   /** Nothing named it yet: it shows as "Variant 2". */
   unnamed: boolean
   chips: readonly ProcessLaunchVariantChip[]
-  /** It holds the form's first problem. */
+  /** It holds a problem the card shows. */
   bad: boolean
 }
 

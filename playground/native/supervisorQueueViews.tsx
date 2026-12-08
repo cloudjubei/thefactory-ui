@@ -5,27 +5,34 @@ import ApprovalPanel from '../../src/native/compound/chat/ApprovalPanel'
 import GroupStoryRunDialog from '../../src/native/compound/groupStories/GroupStoryRunDialog'
 import StoryReadinessBadge from '../../src/native/compound/stories/StoryReadinessBadge'
 import { ModelChip } from '../../src/native/compound/ModelChip'
-import QueuePanel from '../../src/native/compound/supervisor/QueuePanel'
-import SupervisorPanel from '../../src/native/compound/supervisor/SupervisorPanel'
+import QueueChip from '../../src/native/compound/supervisor/QueueChip'
+import SupervisorButton from '../../src/native/compound/supervisor/SupervisorButton'
+import SupervisorDrawer from '../../src/native/compound/supervisor/SupervisorDrawer'
+import SupervisorSheet from '../../src/native/compound/supervisor/SupervisorSheet'
 import { useNativeTheme } from '../../src/native/hooks/useNativeTheme'
 import { FAKE_PROJECT_ID } from '../../src/fakeBackend/fixtures/projects'
 import { fakeDataGroupPreview } from '../scenes/fakeDataInProductFixtures'
 import { OnFixtures } from '../scenes/onFixtures'
 import {
+  BOARD_ADDED_ENTRY,
+  BOARD_ROW_ENTRIES,
   boardLaunchChipProps,
   planFirstCase,
   planFirstGrant,
   planFirstLaunchRoutes,
   planFirstSentLine,
-  queueCase,
   readinessCase,
   readinessFixture,
-  supervisorCase,
+  supervisorButtonCase,
+  supervisorDrawerCase,
+  toneQueue,
+  useBoardButtonSupervisor,
+  useBoardDrawer,
   useBoardSupervisor,
   useBoardWorkQueue,
   type PlanFirstCase,
-  type QueueCase,
-  type SupervisorCase,
+  type SupervisorButtonCase,
+  type SupervisorDrawerCase,
 } from '../scenes/supervisorQueueFixtures'
 import type { NativeView } from './views'
 
@@ -40,26 +47,82 @@ function Phone({ children }: { children: ReactNode }) {
   )
 }
 
-function Queue({ which }: { which: QueueCase }) {
-  const queue = useBoardWorkQueue(which)
+function Button({ which }: { which: SupervisorButtonCase }) {
+  const supervisor = useBoardButtonSupervisor(which)
+  const queue = useBoardWorkQueue('mixed')
+  const [open, setOpen] = useState(which === 'open')
   return (
     <Phone>
-      <QueuePanel queue={queue} onOpen={noop} />
+      <View style={{ alignItems: 'flex-start' }}>
+        <SupervisorButton
+          supervisor={supervisor}
+          queue={queue}
+          open={open}
+          onToggle={() => setOpen((now) => !now)}
+        />
+      </View>
     </Phone>
   )
 }
 
-function Supervisor({ which }: { which: SupervisorCase }) {
-  const supervisor = useBoardSupervisor(which)
+function Drawer({ which }: { which: SupervisorDrawerCase }) {
+  const { supervisor, queue, ...rest } = useBoardDrawer(which)
+  const [open, setOpen] = useState(true)
+  return (
+    <SupervisorSheet
+      isOpen={open}
+      onClose={() => setOpen(false)}
+      supervisor={supervisor}
+      queue={queue}
+      {...rest}
+      onOpenRun={noop}
+      onOpenChat={noop}
+      onAnswer={noop}
+      onOpenWork={noop}
+      renderFallbackChip={(slot) => <ModelChip {...boardLaunchChipProps(slot)} />}
+    />
+  )
+}
+
+function Chips({ added }: { added: boolean }) {
+  const { theme } = useNativeTheme()
+  const queue = useBoardWorkQueue('mixed', added ? { added: [BOARD_ADDED_ENTRY] } : {})
+  const supervisor = useBoardSupervisor('on')
+  const tones = toneQueue()
+  const [lit, setLit] = useState<string>()
   return (
     <Phone>
-      <SupervisorPanel
-        supervisor={supervisor}
-        onOpenRun={noop}
-        onOpenChat={noop}
-        onAnswer={noop}
-        renderFallbackChip={(slot) => <ModelChip {...boardLaunchChipProps(slot)} />}
-      />
+      <View style={{ gap: 8 }}>
+        {tones.view!.rows.map((row) => (
+          <View key={row.key} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <QueueChip queue={tones} entry={row.entry} startable onOpenQueue={noop} />
+            <Text style={{ fontSize: 12, color: theme.text.secondary }}>{row.stateLabel}</Text>
+          </View>
+        ))}
+        {BOARD_ROW_ENTRIES.map((row) => (
+          <View key={row.title} style={{ gap: 6, paddingVertical: 8 }}>
+            <Text style={{ fontSize: 14, color: theme.text.primary }}>{row.title}</Text>
+            <QueueChip
+              queue={queue}
+              entry={row.entry}
+              startable={row.startable}
+              onOpenQueue={setLit}
+            />
+          </View>
+        ))}
+      </View>
+      {lit ? (
+        <View style={{ height: 640 }}>
+          <SupervisorDrawer
+            supervisor={supervisor}
+            queue={queue}
+            scopeName="TheFactory tools"
+            initialTab="queue"
+            highlightKey={lit}
+            onClose={() => setLit(undefined)}
+          />
+        </View>
+      ) : null}
     </Phone>
   )
 }
@@ -102,19 +165,28 @@ function LaunchCard({ which }: { which: PlanFirstCase }) {
 
 export const SUPERVISOR_QUEUE_VIEWS: readonly NativeView[] = [
   {
-    id: 'work-queue-panel',
-    title: 'Queue panel (?state=empty|mixed|cap-reached, ?theme=dark)',
+    id: 'supervisor-button',
+    title: 'Supervisor button (?state=on|off|asks|open, ?theme=dark)',
     render: (address) => {
-      const which = queueCase(address.get('state'))
-      return <Queue key={which} which={which} />
+      const which = supervisorButtonCase(address.get('state'))
+      return <Button key={which} which={which} />
     },
   },
   {
-    id: 'supervisor-panel',
-    title: 'Supervisor panel (?state=on|off|quiet, ?theme=dark)',
+    id: 'supervisor-drawer',
+    title:
+      'Supervisor sheet (?state=asks|queue|actions|no-asks|empty-queue|off|overseer-none|overseer-set|highlighted, ?theme=dark)',
     render: (address) => {
-      const which = supervisorCase(address.get('state'))
-      return <Supervisor key={which} which={which} />
+      const which = supervisorDrawerCase(address.get('state'))
+      return <Drawer key={which} which={which} />
+    },
+  },
+  {
+    id: 'queue-chip',
+    title: 'Queue chip (?state=rows|after-adding, ?theme=dark)',
+    render: (address) => {
+      const added = address.get('state') === 'after-adding'
+      return <Chips key={String(added)} added={added} />
     },
   },
   {
@@ -141,6 +213,7 @@ export const SUPERVISOR_QUEUE_VIEWS: readonly NativeView[] = [
           preview={fakeDataGroupPreview('none-offered')}
           basePicks={{}}
           onPickBase={noop}
+          onPickFeatureProcess={noop}
           onStart={async (body) => ({
             groupRunId: 'group-run-1',
             message: planFirstSentLine(body as Record<string, unknown>),

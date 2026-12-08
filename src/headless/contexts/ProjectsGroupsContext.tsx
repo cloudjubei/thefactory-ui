@@ -13,6 +13,12 @@ import {
 } from '../api/generated'
 import { useApi } from '../api/ApiContext'
 import { useAuth } from '../api/AuthContext'
+import { useProjectsOptional } from './ProjectsContext'
+import {
+  groupProjectsKeepingTools,
+  storedGroupProjectIndex,
+  visibleGroups,
+} from '../utils/ownerTools'
 
 export type ProjectsGroup = ListProjectsGroupsResponse[number]
 export type GroupType = ProjectsGroup['type']
@@ -20,6 +26,7 @@ export type GroupType = ProjectsGroup['type']
 export type ProjectsGroupsContextValue = {
   isLoaded: boolean
   loadError: Error | null
+  /** The groups as a person sees them: each one's tools projects left out of its projects. */
   groups: ProjectsGroup[]
 
   /** Active group selection — drives sidebar / GroupHomeView focus. */
@@ -48,7 +55,12 @@ export const ProjectsGroupsContext = createContext<ProjectsGroupsContextValue | 
 export function ProjectsGroupsProvider({ children }: { children: ReactNode }) {
   const { token } = useAuth()
   const { ws } = useApi()
-  const [groups, setGroups] = useState<ProjectsGroup[]>([])
+  const [storedGroups, setGroups] = useState<ProjectsGroup[]>([])
+  const allProjects = useProjectsOptional()?.allProjects
+  const groups = useMemo(
+    () => (allProjects ? visibleGroups(storedGroups, allProjects) : storedGroups),
+    [storedGroups, allProjects],
+  )
   const [isLoaded, setIsLoaded] = useState(false)
   const [loadError, setLoadError] = useState<Error | null>(null)
   const [activeGroupId, setActiveGroupId] = useState<string | null>(null)
@@ -76,8 +88,11 @@ export function ProjectsGroupsProvider({ children }: { children: ReactNode }) {
   const getGroupById = useCallback((id: string) => groups.find((g) => g.id === id), [groups])
 
   const getGroupForProject = useCallback(
-    (projectId: string) => groups.find((g) => g.type !== 'SCOPE' && g.projects.includes(projectId)),
-    [groups],
+    (projectId: string) => {
+      const stored = storedGroups.find((g) => g.type !== 'SCOPE' && g.projects.includes(projectId))
+      return stored ? groups.find((g) => g.id === stored.id) : undefined
+    },
+    [storedGroups, groups],
   )
 
   const getScopeGroupsForProject = useCallback(
@@ -97,15 +112,20 @@ export function ProjectsGroupsProvider({ children }: { children: ReactNode }) {
 
   const updateGroup = useCallback<ProjectsGroupsContextValue['updateGroup']>(
     async (id, patch) => {
+      const stored = storedGroups.find((g) => g.id === id)?.projects ?? []
+      const body =
+        patch.projects && allProjects
+          ? { ...patch, projects: groupProjectsKeepingTools(patch.projects, stored, allProjects) }
+          : patch
       const { data } = await updateProjectsGroup({
         path: { id },
-        body: patch,
+        body,
         throwOnError: true,
       })
       await refresh()
       return data
     },
-    [refresh],
+    [refresh, storedGroups, allProjects],
   )
 
   const deleteGroup = useCallback(
@@ -119,14 +139,17 @@ export function ProjectsGroupsProvider({ children }: { children: ReactNode }) {
 
   const reorderProject = useCallback(
     async (groupId: string, fromIndex: number, toIndex: number) => {
+      const stored = storedGroups.find((g) => g.id === groupId)?.projects ?? []
+      const at = (index: number) =>
+        allProjects ? storedGroupProjectIndex(stored, allProjects, index) : index
       await reorderProjectInGroup({
         path: { id: groupId },
-        body: { fromIndex, toIndex },
+        body: { fromIndex: at(fromIndex), toIndex: at(toIndex) },
         throwOnError: true,
       })
       await refresh()
     },
-    [refresh],
+    [refresh, storedGroups, allProjects],
   )
 
   const reorderGroup = useCallback(

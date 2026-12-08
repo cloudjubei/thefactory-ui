@@ -139,7 +139,68 @@ export {
   useProjectsGroupConstellation,
   type UseProjectsGroupConstellation,
 } from './hooks/useProjectsGroupConstellation'
-export { processRunHomeLabel } from './utils/processRunHome'
+export {
+  asToolsFileRef,
+  chatRouteScope,
+  groupProjectsKeepingTools,
+  groupToolsRunListRequest,
+  isSameOwner,
+  isToolsProject,
+  ownerRunListRequest,
+  ownerToolsLabel,
+  ownerToolsScope,
+  ownerToolsTabPath,
+  projectGitPath,
+  projectRefView,
+  processRunHome,
+  processInputsPickToolsFiles,
+  processRunOpenScope,
+  processScriptInputChoices,
+  processScriptSource,
+  storedGroupProjectIndex,
+  toolsFileLanguage,
+  toolsFileRefOf,
+  toolsOwnerOfProject,
+  toolsOwnerOfScope,
+  toolsOwnerPath,
+  toolsRemoteSettingsPath,
+  toolsStoryPath,
+  toolsProjectOf,
+  toolsRemoteInitial,
+  toolsRemoteNext,
+  toolsRemoteUrlOf,
+  toolsRootOfRef,
+  toolsTreeRoots,
+  visibleGroups,
+  visibleProjectIds,
+  visibleProjects,
+  withProcessScriptInput,
+  withProcessScriptTools,
+} from './utils/ownerTools'
+export {
+  OWNER_TOOLS_COPY,
+  OWNER_TOOLS_RECENT_RUNS,
+  OWNER_TOOLS_TAB,
+  TOOLS_REMOTE_SECTION_ID,
+  PROCESS_SCRIPT_INPUT_KINDS,
+  TOOLS_FILE_LANGUAGES,
+  TOOLS_FILE_PICK_COPY,
+  TOOLS_REMOTE_COPY,
+} from './utils/ownerToolsConstants'
+export type {
+  OwnerToolsSide,
+  ProcessRunHome,
+  ProcessScriptSource,
+  ToolsFileRef,
+  ToolsGroupLike,
+  ToolsOwner,
+  ToolsOwnerFiles,
+  ToolsProjectLike,
+  ToolsRemoteEvent,
+  ToolsRemoteView,
+  ToolsScope,
+  ToolsTreeRoot,
+} from './utils/ownerToolsTypes'
 export { groupConstellationLinks, groupConstellationMap } from './utils/groupConstellationView'
 export {
   GROUP_CONSTELLATION_COPY,
@@ -2864,6 +2925,8 @@ export {
   effectiveTicketBinding,
   readTicketConnection,
   ticketTransitionStanding,
+  ticketTransitionStatuses,
+  listsTicketStatuses,
   withSignOffTransition,
   withTicketConnection,
   formatJiraProjectKeys,
@@ -2892,6 +2955,7 @@ export {
   TICKET_TRANSITION_LAYOUT_LABELS,
   TICKET_TRANSITION_LAYOUTS,
   TICKET_TRANSITION_STANDING,
+  TICKET_TYPED_STATE_PROVIDERS,
 } from './utils/ticketConnectionConstants'
 // The connection form's fields per provider, and its browser sign-in.
 export {
@@ -3102,6 +3166,7 @@ export {
   mergeProcessPublishEdits,
   processDeliveryPath,
   processDeliveryRepoOf,
+  processDeliveryUnpublishedLine,
   processGroupReadsDelivery,
   processLegPublishBody,
   processLegPublishCard,
@@ -3287,10 +3352,12 @@ export {
   parseAppElementPick,
   withAppNote,
 } from './utils/appNotes'
+export { appNotePictureFit } from './utils/appNotePicture'
 export {
   APP_NOTE_CHANGED_EVENT,
   APP_NOTE_FLASH_MS,
   APP_NOTE_MIN_MARK_PX,
+  APP_NOTE_PICTURE_READABLE_PX,
   APP_NOTE_TEXT,
   APP_POINTING_DEFAULT_OPTIONS,
   APP_POINTING_MODES,
@@ -3351,6 +3418,21 @@ export { useProjectData, type UseProjectData } from './hooks/useProjectData'
 // conventions) an agent can reach for, plus the deliberate one-at-a-time
 // reveal of a stored value.
 export { useProjectNotes, type UseNotes, type UseProjectNotes } from './hooks/useProjectNotes'
+export {
+  useOwnerTools,
+  useToolsFile,
+  useToolsFiles,
+  useProjectRef,
+  useResolveResourceNav,
+  useToolsProjectIds,
+  useToolsRemote,
+  useToolsStories,
+  type UseOwnerTools,
+  type UseToolsFile,
+  type UseToolsFiles,
+  type UseToolsRemote,
+  type UseToolsStories,
+} from './hooks/useOwnerTools'
 // Design — a project's apps, screens and components, states, versions,
 // proposals and tidy-up plans, and its storage usage.
 export { useDesign, type UseDesign } from './hooks/useDesign'
@@ -3481,18 +3563,37 @@ export { useChatContextTickets } from './hooks/useChatContextTickets'
 export { splitTextLinks } from './utils/textLinks'
 export type { TextLinkSegment } from './utils/textLinksTypes'
 export {
+  azureDevOpsPlaceOf,
+  azureWorkItemOfUrl,
   chatTicketSite,
   splitTicketLinks,
   ticketLinkOf,
+  ticketProviderOfUrl,
   ticketSiteOf,
   ticketUrlOnSite,
 } from './utils/ticketLinks'
 export type {
+  AzureDevOpsPlace,
+  AzureWorkItemLink,
   ChatTicketSiteInput,
   TicketLink,
   TicketLinkSegment,
   TicketSite,
 } from './utils/ticketLinksTypes'
+export {
+  openTicketLabel,
+  ticketProviderName,
+  ticketProviderOf,
+  ticketProviderOrDefault,
+  ticketReadFailedLine,
+  ticketRefKey,
+} from './utils/ticketProvider'
+export {
+  DEFAULT_TICKET_PROVIDER,
+  TICKET_PROVIDER_NAMES,
+  TICKET_PROVIDER_TEXT,
+} from './utils/ticketProviderConstants'
+export type { TicketProvider, TicketProviderRef } from './utils/ticketProviderTypes'
 export { ticketStatusLozenge, ticketStatusTone } from './utils/ticketStatus'
 export { ticketCardView } from './utils/ticketCard'
 export {
@@ -3513,8 +3614,13 @@ export type {
   TicketStatusTone,
 } from './utils/ticketCardTypes'
 export {
+  isTicketMoveKeyReadable,
   isTicketStatusMoveTool,
+  readsTicketMoveAsk,
+  ticketMoveArgsOf,
+  ticketMoveCallArgs,
   ticketMoveTargetName,
+  ticketStatusMoveProvider,
   ticketStatusMoveView,
 } from './utils/ticketStatusMove'
 export {
@@ -3524,9 +3630,10 @@ export {
   TICKET_STATUS_MOVE_LAYOUTS,
   TICKET_STATUS_MOVE_OUTCOME,
   TICKET_STATUS_MOVE_TEXT,
-  TICKET_STATUS_MOVE_TOOL,
+  TICKET_STATUS_MOVE_TOOLS,
 } from './utils/ticketStatusMoveConstants'
 export type {
+  TicketMoveArgs,
   TicketMoveAskState,
   TicketMoveStatus,
   TicketStatusMoveInput,
@@ -3938,6 +4045,7 @@ export {
   isGroupSignOffPark,
   processGroupDraftsTicketUpdate,
   processGroupBadge,
+  processGroupCanRevive,
   processGroupLiveState,
   processGroupCardView,
   processGroupLandedNextView,
@@ -3949,6 +4057,7 @@ export {
   processGroupResumeInput,
   processGroupResumeRebuildLegIds,
   processGroupResumeView,
+  processGroupRevivedShown,
   processGroupWorkMs,
 } from './utils/processGroupView'
 export {
@@ -4446,6 +4555,7 @@ export {
   reviewOpenTicketKeys,
   ticketReviewStage,
   ticketChipView,
+  ticketRefChipView,
   ticketLink,
   ticketMoveDecisionOf,
   ticketMoveField,
@@ -5033,6 +5143,25 @@ export type {
   GroupRunAddLegView,
 } from './utils/groupRunAddLegTypes'
 export { useGroupSignOff, type UseGroupSignOff } from './hooks/useGroupSignOff'
+export { useGroupSignOffDemo, type UseGroupSignOffDemo } from './hooks/useGroupSignOffDemo'
+export { GroupSignOffDemoStore } from './hooks/groupSignOffDemoStore'
+export {
+  groupSignOffDemoAsked,
+  groupSignOffDemoDraft,
+  groupSignOffDemoRebuilding,
+  groupSignOffDemoScreen,
+  groupSignOffDemoStopped,
+} from './utils/groupSignOffDemo'
+export { GROUP_SIGN_OFF_DEMO_TEXT } from './utils/groupSignOffDemoConstants'
+export type {
+  GroupSignOffDemoData,
+  GroupSignOffDemoDraft,
+  GroupSignOffDemoPhase,
+  GroupSignOffDemoRepo,
+  GroupSignOffDemoRow,
+  GroupSignOffDemoScreen,
+  GroupSignOffDemoState,
+} from './utils/groupSignOffDemoTypes'
 export { useRunSignOffOutputs, type UseRunSignOffOutputs } from './hooks/useRunSignOffOutputs'
 export { evidenceDataUri } from './hooks/evidenceImageLoader'
 export {
@@ -5044,6 +5173,13 @@ export {
   signOffOutputSegments,
   signOffSectionKey,
 } from './utils/groupSignOff'
+export {
+  draftsWithRecordingLink,
+  fillManagedRecordingBlock,
+  groupRecordingLoomText,
+  groupSignOffRecording,
+  recordingSaveRewritesDrafts,
+} from './utils/groupRecording'
 export { isHeldForGroupSignOff } from './utils/groupSignOffHold'
 export {
   GROUP_REVIEW_HANDOFF_TEXT,
@@ -5072,6 +5208,11 @@ export type {
   GroupSignOffLink,
   GroupSignOffPhase,
   GroupSignOffPullRequest,
+  GroupSignOffRecordingExtra,
+  GroupSignOffRecordingScript,
+  GroupSignOffRecordingScriptItem,
+  GroupSignOffRecordingVideo,
+  GroupSignOffRecordingView,
   GroupSignOffPullRequestState,
   GroupSignOffRepo,
   GroupSignOffRepoRow,
@@ -5230,6 +5371,8 @@ export {
   featureProcessLabel,
   featureProcessMetadata,
   featureProcessOptions,
+  groupFeatureProcessChoice,
+  groupFeatureProcessDefault,
   proposalFeatureProcessId,
 } from './utils/processFeatureProcess'
 export {
@@ -5297,6 +5440,23 @@ export {
   withLiveCheckDraft,
 } from './utils/liveCheckLaunch'
 export * from './utils/liveCheckLaunchConstants'
+export {
+  groupLaunchLiveTestsMetadata,
+  groupLegLiveTestsRows,
+  launchLiveBackendView,
+  toggleGroupLiveTests,
+  withLiveRelatedNotes,
+  withoutLiveRelatedNotes,
+} from './utils/liveBackendLaunch'
+export * from './utils/liveBackendLaunchConstants'
+export type {
+  GroupLaunchLiveTestsMetadata,
+  GroupLaunchLiveTestsOff,
+  GroupLegLiveTestsOffer,
+  GroupLegLiveTestsRow,
+  LaunchLiveBackendView,
+  LiveRelatedOffer,
+} from './utils/liveBackendLaunchTypes'
 export type {
   GroupLaunchLiveCheckMetadata,
   GroupLaunchLiveCheckPicks,
@@ -5487,6 +5647,7 @@ export {
   runNeedsYouItemParts,
   runNeedsYouTriageBrief,
   runNeedsYouOutcome,
+  runNeedsYouResolveAction,
   runNeedsYouView,
 } from './utils/runNeedsYouView'
 export { needsYouReferenceView } from './utils/needsYouReference'
@@ -5541,6 +5702,7 @@ export {
   NEEDS_YOU_DISCUSS_LABEL,
   NEEDS_YOU_TRIAGE_LABEL,
   NEEDS_YOU_FINE_LABEL,
+  NEEDS_YOU_KEEP_LABEL,
   NEEDS_YOU_FOCUS_LIT_MS,
   RUN_CHAT_OPEN_LABEL,
   RUN_CHAT_OPENING,
@@ -5550,6 +5712,7 @@ export {
 export type {
   NeedsYouCard,
   NeedsYouCardsView,
+  NeedsYouResolveAction,
   RunNeedsYouActions,
   RunNeedsYouFocus,
 } from './utils/runNeedsYouViewTypes'
@@ -5694,6 +5857,7 @@ export {
   noteKindLabel,
   noteHidesValue,
   notePatchBody,
+  noteSaveProblem,
   notePurposeHelp,
   notePurposeLabel,
   openTestAccountNotes,
@@ -5732,6 +5896,28 @@ export type {
   ProjectNoteFormValues,
   ProjectNotePatchBody,
 } from './utils/projectNotesTypes'
+export {
+  decisionHolding,
+  decisionNoteProposal,
+  decisionNoteSupersedesMetadata,
+  noteListRows,
+  readReplacesText,
+  replacesTextProblem,
+  supersedesAsText,
+} from './utils/decisionNotes'
+export {
+  DECISION_NOTE_ASK,
+  DECISION_NOTE_COPY,
+  PROPOSE_DECISION_NOTE_TOOL,
+} from './utils/decisionNotesConstants'
+export type {
+  DecisionNoteProposal,
+  DecisionReplaced,
+  ListedNote,
+  NoteListRow,
+  ReplacesOwner,
+  ReplacesRead,
+} from './utils/decisionNotesTypes'
 export { useProjectDataBridge } from './hooks/useProjectDataBridge'
 export {
   useProjectGithubRepo,
@@ -5897,6 +6083,7 @@ export {
   prefetchProjectStories,
   StoriesProvider,
   useStories,
+  useStoriesOptional,
   type StoriesContextValue,
 } from './contexts/StoriesContext'
 export type {
@@ -5907,7 +6094,27 @@ export type {
   ResolvedRef,
   ResolvedStoryRef,
 } from './utils/storyDependencyTypes'
-export { dependencyChipOf, featureShownStatus, storyOfResolution } from './utils/storyDependency'
+export { chatToolsRef } from './utils/chatToolsRef'
+export {
+  isKeepingInView,
+  keepInViewOnLayout,
+  keepInViewStart,
+  keepInViewStopped,
+} from './utils/keepInView'
+export {
+  KEEP_IN_VIEW_HARD_MS,
+  KEEP_IN_VIEW_MAX_MS,
+  KEEP_IN_VIEW_MIN_SHIFT_PX,
+  KEEP_IN_VIEW_POLL_MS,
+} from './utils/keepInViewConstants'
+export type { KeepInViewState } from './utils/keepInViewTypes'
+export type { ChatToolsRef } from './utils/chatToolsRefTypes'
+export {
+  dependencyChipFor,
+  dependencyChipOf,
+  featureShownStatus,
+  storyOfResolution,
+} from './utils/storyDependency'
 
 // Web-search API key store (per-provider). Token-gated initial load; CRUD
 // goes through `/web-search/keys` endpoints. Shared across all clients.
@@ -6310,17 +6517,28 @@ export { useFeatureRequestStart, type FeatureRequestStart } from './hooks/useFea
 export {
   addProcessLaunchVariant,
   isProcessLaunchOneRef,
+  leaveProcessLaunchField,
+  pressProcessLaunch,
   processLaunchDraft,
+  processLaunchFieldMarked,
   processLaunchInputValues,
   processLaunchLayout,
+  processLaunchMarked,
   processLaunchPatchLabel,
+  processLaunchPlainProblem,
   processLaunchProblem,
+  processLaunchProblems,
+  processLaunchProblemTone,
+  processLaunchRefMarked,
+  processLaunchRefRowKey,
   processLaunchRefToggleLabel,
   processLaunchRepos,
   processLaunchShortRef,
   processLaunchShown,
   processLaunchVariantId,
   processLaunchVariantRows,
+  processLaunchPatchSource,
+  processLaunchPatchFromTools,
   processLaunchVariants,
   removeProcessLaunchVariant,
   setProcessLaunchRef,
@@ -6329,14 +6547,22 @@ export {
   setProcessLaunchVariantLabel,
   toggleProcessLaunchOneRef,
 } from './utils/processLaunchForm'
-export { PROCESS_LAUNCH_COPY } from './utils/processLaunchFormConstants'
+export {
+  PROCESS_LAUNCH_COPY,
+  PROCESS_LAUNCH_PATCH_SOURCES,
+} from './utils/processLaunchFormConstants'
+export { patchToolsChipOf, toolsFileChipOwner } from './utils/toolsFileChip'
+export { TOOLS_SCOPE_LABEL } from './utils/toolsFileChipConstants'
+export type { ToolsFileChipView } from './utils/toolsFileChipTypes'
 export type {
   ProcessLaunchDraft,
   ProcessLaunchFieldDraft,
   ProcessLaunchInputValues,
   ProcessLaunchLayout,
   ProcessLaunchNoteName,
+  ProcessLaunchPatchSource,
   ProcessLaunchProblem,
+  ProcessLaunchProblemTone,
   ProcessLaunchRefDraft,
   ProcessLaunchRepo,
   ProcessLaunchRepos,
@@ -6618,6 +6844,18 @@ export {
   type RemoteBrowserKeyPress,
 } from './utils/remoteBrowser'
 export {
+  agentActivityCaption,
+  agentActivityMark,
+  agentPageCaption,
+  agentPageOf,
+  driverBadge,
+} from './utils/remoteBrowserAgent'
+export {
+  REMOTE_BROWSER_AGENT_CLEAR_MS,
+  REMOTE_BROWSER_AGENT_DRAW_MS,
+  REMOTE_BROWSER_AGENT_MOVE_MS,
+  REMOTE_BROWSER_AGENT_TEXT,
+  REMOTE_BROWSER_SCROLL_DIRECTIONS,
   REMOTE_BROWSER_EMPTY_STATE,
   REMOTE_BROWSER_EVENT,
   REMOTE_BROWSER_MESSAGE,
@@ -6639,6 +6877,9 @@ export {
   type UseRemoteBrowserOptions,
   type UseRemoteBrowserResult,
 } from './hooks/useRemoteBrowser'
+export { useAgentDriving } from './hooks/useAgentDriving'
+export { agentDriving, isPointingToolName } from './utils/agentDriving'
+export type * from './utils/agentDrivingTypes'
 export * from './utils/workQueue'
 export * from './utils/workQueueConstants'
 export type * from './utils/workQueueTypes'
@@ -6653,6 +6894,9 @@ export { useWorkQueue, type UseWorkQueue, type UseWorkQueueOptions } from './hoo
 export * from './utils/supervisorPanel'
 export * from './utils/supervisorPanelConstants'
 export type * from './utils/supervisorPanelTypes'
+export * from './utils/supervisorDrawer'
+export * from './utils/supervisorDrawerConstants'
+export type * from './utils/supervisorDrawerTypes'
 export {
   readScopeStops,
   readSupervisor,
@@ -6683,5 +6927,6 @@ export type * from './utils/deploymentPageTypes'
 export * from './hooks/useDeployments'
 export { DeploymentStore } from './hooks/deploymentStore'
 export * from './hooks/useDeploymentOpenSteps'
+export * from './hooks/useDeploymentFixerTranscript'
 export * from './hooks/useDeploymentRecipeDraft'
 export * from './hooks/useDeploymentNeedsYouCount'

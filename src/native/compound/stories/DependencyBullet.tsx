@@ -103,6 +103,7 @@ export default function DependencyBullet({
         : 'ok'
 
   const project = 'project' in effective ? effective.project : undefined
+  const tools = 'tools' in effective && effective.tools === true
 
   const tooltip = renderTooltip ? renderTooltip(effective) : defaultTooltip(effective, theme)
 
@@ -110,7 +111,7 @@ export default function DependencyBullet({
     <DependencyChip
       className={className}
       display={display}
-      {...(project ? { project } : {})}
+      {...(project ? { project, tools } : {})}
       kind={effective.kind}
       variant={variant}
       tooltip={tooltip}

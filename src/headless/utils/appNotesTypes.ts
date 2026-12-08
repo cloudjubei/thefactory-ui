@@ -147,6 +147,18 @@ export type AppPointing = {
   onClose: () => void
   /** Offered when the host can take a picture of this page: Capture shows beside Mark. */
   capture?: AppPageCapture
+  /**
+   * The page shown is the one the chat's agent drives: the bar is the agent's, saying so, and Close
+   * becomes a neutral Hide, since hiding the page never stops the agent.
+   */
+  agentDrives?: boolean
+  /**
+   * The agent drives the page now, from `useAgentDriving`: the bar says it uses the page and that it
+   * keeps working on Hide. Otherwise the page is only left open: the bar names it, quietly.
+   */
+  agentWorking?: boolean
+  /** While the agent drives and works: what it is doing now, from `agentPageCaption`. */
+  agentCaption?: string | null
 }
 
 /** What an app or website view draws and does while pointing. The tools stay outside the view. */
@@ -235,8 +247,11 @@ export interface AppNoteComposerProps {
   pointingProjects?: readonly AppPointingProject[]
   /** While a page is open beside the chat: the bar above the composer. */
   pointing?: AppPointing
-  /** What the chat's agent shares meanwhile, in the bar: `RemoteBrowserShareCard` for the browser it drives. */
-  pointingShare?: ReactNode
+  /**
+   * While the chat's agent uses a page: `AgentPageBand`, a band right above the composer (and above
+   * the pointing bar).
+   */
+  agentBand?: ReactNode
   /** A row's Show on page: the host opens the note's page if it is closed and flashes the note. */
   onShowNote?: (id: string) => void
   linkedNoteId?: string | null

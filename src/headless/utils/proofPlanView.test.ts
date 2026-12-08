@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   PROOF_KIND_LABELS,
+  PROOF_LIVE_FOCUSED_SPEC_NOTES,
+  PROOF_LIVE_RELATED_NOTES,
+  PROOF_LIVE_RELATED_SPECS_MAX,
   UI_CHANGE_PLAN_WARNING,
   UI_CHANGE_WORDS_HINT,
 } from 'thefactory-tools/constants'
@@ -540,5 +543,105 @@ describe('live check on the launch', () => {
       PROOF_KIND_LABELS.checks,
       PROOF_KIND_LABELS['ui-before-after'],
     ])
+  })
+})
+
+describe('live backend on the launch', () => {
+  const specs = ['src/llm/chat.live.test.ts', 'src/chat/retry.live.spec.ts']
+  const related = { specs, overCap: false }
+  const line = PROOF_LIVE_RELATED_NOTES(specs)
+  const offered: Pick<ProcessProposal, 'proofPlans'> = {
+    proofPlans: [
+      {
+        featureId: 'f1',
+        title: 'Retry on overload',
+        plan: {
+          kinds: ['unit-tests', 'code-review', 'live-backend'],
+          notes: `Both providers.\n${line}`,
+        },
+        source: 'suggested',
+        liveRelated: related,
+      },
+      {
+        featureId: 'f2',
+        title: 'Retry count in header',
+        plan: { kinds: ['checks', 'live-backend'], notes: 'Header only.' },
+        source: 'feature',
+      },
+    ],
+  }
+
+  it('shows the box only on a feature the preview offers live tests, listing them', () => {
+    const rows = launchProofPlanRows(offered, {})
+    expect(rows[0]?.liveBackend).toMatchObject({ on: true, chip: 'Live backend: 2 tests', specs })
+    expect(rows[1]?.liveBackend).toBeUndefined()
+  })
+
+  it('keeps the kind off the picker and the summary where the box holds it, and on them otherwise', () => {
+    const rows = launchProofPlanRows(offered, {})
+    expect(rows[0]?.kinds.map((k) => k.kind)).not.toContain('live-backend')
+    expect(rows[1]?.kinds.find((k) => k.kind === 'live-backend')?.checked).toBe(true)
+    const features = launchFeatureRows(undefined, rows)
+    expect(features[0]?.proofLabels).toEqual(['Unit tests', 'Code review'])
+    expect(features[1]?.proofLabels).toEqual(['Checks', PROOF_KIND_LABELS['live-backend']])
+  })
+
+  it('keeps the live tests line out of the notes field, and sends it with the plan', () => {
+    expect(launchProofPlanRows(offered, {})[0]?.notes).toBe('Both providers.')
+    expect(proofPlanMetadata(offered, {}, false)?.proofPlans.f1).toEqual({
+      kinds: ['unit-tests', 'code-review', 'live-backend'],
+      notes: `Both providers.\n${line}`,
+    })
+  })
+
+  it('keeps the line after the person’s own notes', () => {
+    const edits = setLaunchProofNotes(offered, {}, 'f1', 'Both providers, twice.')
+    expect(proofPlanMetadata(offered, edits, false)?.proofPlans.f1?.notes).toBe(
+      `Both providers, twice.\n${line}`,
+    )
+  })
+
+  it('switched off: no live tests, no line, the chip says so', () => {
+    const off = toggleLaunchProofKind(offered, {}, 'f1', 'live-backend')
+    expect(launchProofPlanRows(offered, off)[0]?.liveBackend).toMatchObject({
+      on: false,
+      chip: 'Live backend: Off',
+      specs: [],
+    })
+    expect(proofPlanMetadata(offered, off, false)?.proofPlans.f1).toEqual({
+      kinds: ['unit-tests', 'code-review'],
+      notes: 'Both providers.',
+    })
+    const back = toggleLaunchProofKind(offered, off, 'f1', 'live-backend')
+    expect(proofPlanMetadata(offered, back, false)?.proofPlans.f1?.notes).toBe(
+      `Both providers.\n${line}`,
+    )
+  })
+
+  it('past the cap: one focused test, its line sent with the plan', () => {
+    const over = Array.from(
+      { length: PROOF_LIVE_RELATED_SPECS_MAX + 1 },
+      (_, i) => `src/p${i}.live.ts`,
+    )
+    const capped: Pick<ProcessProposal, 'proofPlans'> = {
+      proofPlans: [
+        {
+          featureId: 'f3',
+          title: 'Shared core',
+          plan: { kinds: ['checks', 'live-backend'], notes: PROOF_LIVE_FOCUSED_SPEC_NOTES },
+          source: 'suggested',
+          liveRelated: { specs: over, overCap: true },
+        },
+      ],
+    }
+    const [row] = launchProofPlanRows(capped, {})
+    expect([row?.liveBackend?.chip, row?.liveBackend?.specs, row?.notes]).toEqual([
+      'Live backend: 1 new test',
+      [],
+      '',
+    ])
+    expect(proofPlanMetadata(capped, {}, false)?.proofPlans.f3?.notes).toBe(
+      PROOF_LIVE_FOCUSED_SPEC_NOTES,
+    )
   })
 })

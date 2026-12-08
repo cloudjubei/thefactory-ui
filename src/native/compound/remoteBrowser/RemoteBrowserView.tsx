@@ -5,8 +5,10 @@ import {
   REMOTE_BROWSER_MIN_MARK_PX,
   REMOTE_BROWSER_RESIZE_AFTER_MS,
   REMOTE_BROWSER_TEXT,
+  agentActivityMark,
   boxBetween,
   canGoBack,
+  driverBadge,
   driverOf,
   fitFrame,
   frameSrc,
@@ -37,6 +39,7 @@ import Spinner from '../../primitives/Spinner'
 import AppPageNotes from '../chat/AppPageNotes'
 import NoteForAgentSheet from '../chat/NoteForAgentSheet'
 import ToneBadge from '../chips/ToneBadge'
+import AgentOnPage from './AgentOnPage'
 
 export type RemoteBrowserViewProps = {
   state: RemoteBrowserState
@@ -48,6 +51,8 @@ export type RemoteBrowserViewProps = {
    * notes to number on it. Absent, the page keeps the browser's own mode and staged notes.
    */
   pointing?: AppPagePointing
+  /** The agent drives its page now, from `useAgentDriving`: its bar says Agent driving, else Agent's page. */
+  agentDriving?: boolean
 }
 
 type Touch = { from: RemoteBrowserPoint; to: RemoteBrowserPoint; scrolled: RemoteBrowserPoint }
@@ -68,13 +73,15 @@ function boxStyle(box: RemoteBrowserBox) {
  * Native peer of web's `RemoteBrowserView`: a browser beside a chat, live. A tap clicks the page
  * and a drag scrolls it; in Pick a tap finds the element under it and in Mark a drag draws an
  * area, each opening a note for the agent in a sheet. While the agent drives, the page only
- * takes picks and marks until the person takes over.
+ * takes picks and marks until the person takes over, and the agent's pointer shows what it is
+ * doing on the page.
  */
 export default function RemoteBrowserView({
   state,
   store,
   toolbar = true,
   pointing,
+  agentDriving = false,
 }: RemoteBrowserViewProps) {
   const { theme } = useNativeTheme()
   const mode = pointing?.mode ?? state.mode
@@ -99,6 +106,7 @@ export default function RemoteBrowserView({
   const fit = fitFrame(size, page)
   const live = state.status === 'live'
   const agentDrives = driverOf(state) === 'agent'
+  const badge = driverBadge(agentDrives, agentDriving)
   const drives = live && !agentDrives
   const lost = state.status === 'reconnecting' || state.status === 'ended'
   const stuck = lost || agentDrives
@@ -315,10 +323,7 @@ export default function RemoteBrowserView({
           <View style={{ flex: 1 }} />
           {session ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: nativeSpace[2] }}>
-              <ToneBadge
-                tone={agentDrives ? 'running' : 'empty'}
-                label={agentDrives ? REMOTE_BROWSER_TEXT.agentDrives : REMOTE_BROWSER_TEXT.youDrive}
-              />
+              <ToneBadge tone={badge.tone} label={badge.label} />
               {agentDrives ? (
                 <Button variant="secondary" size="sm" onPress={() => store.takeOver()}>
                   {REMOTE_BROWSER_TEXT.takeOver}
@@ -456,6 +461,7 @@ export default function RemoteBrowserView({
             {...(pointing.onLinkNote ? { onLinkNote: pointing.onLinkNote } : {})}
           />
         ) : null}
+        <AgentOnPage mark={agentActivityMark(state, fit)} />
         {state.status === 'reconnecting'
           ? card(
               true,

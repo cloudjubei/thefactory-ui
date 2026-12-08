@@ -137,7 +137,7 @@ describe('ticketStoryProposalView', () => {
         args: ARGS,
         resultType: 'require_confirmation',
         projects: PROJECTS,
-        siteUrl: 'https://acme.atlassian.net',
+        site: { baseUrl: 'https://acme.atlassian.net', projectKeys: [] },
       }),
     ).toEqual({
       ticketKey: 'ZNR-780',
@@ -292,10 +292,22 @@ describe('ticketStoryProposalView', () => {
     expect(view.description).toBeUndefined()
   })
 
+  it('links an Azure DevOps work item on the chat’s Azure DevOps site', () => {
+    const view = ticketStoryProposalView({
+      args: { ...ARGS, ticketKey: '4241' },
+      site: {
+        baseUrl: 'https://dev.azure.com/acme/Web',
+        projectKeys: [],
+        provider: 'azure-devops',
+      },
+    })
+    expect(view.ticketUrl).toBe('https://dev.azure.com/acme/Web/_workitems/edit/4241')
+  })
+
   it('links nothing for a ticket key that is no key', () => {
     const view = ticketStoryProposalView({
       args: { ...ARGS, ticketKey: '../admin' },
-      siteUrl: 'https://acme.atlassian.net',
+      site: { baseUrl: 'https://acme.atlassian.net', projectKeys: [] },
     })
     expect(view.ticketKey).toBe('../admin')
     expect(view.ticketUrl).toBeUndefined()

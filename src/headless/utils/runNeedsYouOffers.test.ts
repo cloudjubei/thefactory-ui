@@ -26,6 +26,7 @@ const CARD: NeedsYouCard = {
   body: undefined,
   open: true,
   outcome: undefined,
+  resolve: { label: 'Fine as it is', kind: 'resolved' },
 }
 
 describe('runNeedsYouItemOffers', () => {

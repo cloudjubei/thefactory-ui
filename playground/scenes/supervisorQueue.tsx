@@ -1,40 +1,48 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { FilesProvider, useProjects } from 'thefactory-ui/headless'
+import { workQueueEntryKey } from 'thefactory-tools/utils'
 import {
   BoardView,
   GroupStoryRunDialog,
   ModelChip,
-  QueuePanel,
+  QueueChip,
   StoryReadinessBadge,
-  SupervisorPanel,
+  SupervisorButton,
+  SupervisorDrawer,
 } from 'thefactory-ui/web'
+import type { SupervisorDrawerTab } from 'thefactory-ui/headless'
 import ApprovalPanel from '../../src/web/compound/chat/ApprovalPanel'
 import { FAKE_PROJECT_ID } from '../../src/fakeBackend/fixtures/projects'
 import type { Scene } from '../showcase/types'
 import { fakeDataGroupPreview } from './fakeDataInProductFixtures'
 import { OnFixtures } from './onFixtures'
 import {
+  BOARD_ADDED_ENTRY,
+  BOARD_ROW_ENTRIES,
   PLAN_FIRST_CASES,
-  QUEUE_CASES,
   READINESS_CASES,
-  SUPERVISOR_CASES,
+  SUPERVISOR_BUTTON_CASES,
+  SUPERVISOR_DRAWER_CASES,
   planFirstCase,
   planFirstGrant,
   planFirstLaunchRoutes,
   planFirstSentLine,
-  queueCase,
   readinessBoardStories,
   readinessCase,
   readinessFixture,
-  supervisorCase,
+  supervisorButtonCase,
+  supervisorDrawerCase,
+  toneQueue,
+  useBoardButtonSupervisor,
+  useBoardDrawer,
   useBoardSupervisor,
   useBoardWorkQueue,
   boardLaunchChipProps,
   type PlanFirstCase,
-  type QueueCase,
   type ReadinessCase,
-  type SupervisorCase,
+  type SupervisorButtonCase,
+  type SupervisorDrawerCase,
 } from './supervisorQueueFixtures'
 
 const noop = () => {}
@@ -43,27 +51,122 @@ function Column({ children }: { children: ReactNode }) {
   return <div className="w-[640px] max-w-full">{children}</div>
 }
 
-function Queue({ which }: { which: QueueCase }) {
-  const queue = useBoardWorkQueue(which)
+function Button({ which }: { which: SupervisorButtonCase }) {
+  const supervisor = useBoardButtonSupervisor(which)
+  const queue = useBoardWorkQueue('mixed')
+  const [open, setOpen] = useState(which === 'open')
   return (
-    <Column>
-      <QueuePanel queue={queue} onOpen={noop} />
-    </Column>
+    <SupervisorButton
+      supervisor={supervisor}
+      queue={queue}
+      open={open}
+      onToggle={() => setOpen((now) => !now)}
+    />
   )
 }
 
-function Supervisor({ which }: { which: SupervisorCase }) {
-  const supervisor = useBoardSupervisor(which)
+function Docked({ children }: { children: ReactNode }) {
   return (
-    <Column>
-      <SupervisorPanel
+    <div className="h-[720px] w-[390px] max-w-full overflow-hidden border-l border-(--border-subtle)">
+      {children}
+    </div>
+  )
+}
+
+function Drawer({ which }: { which: SupervisorDrawerCase }) {
+  const { supervisor, queue, ...rest } = useBoardDrawer(which)
+  return (
+    <Docked>
+      <SupervisorDrawer
         supervisor={supervisor}
+        queue={queue}
+        {...rest}
+        onClose={noop}
         onOpenRun={noop}
         onOpenChat={noop}
         onAnswer={noop}
+        onOpenWork={noop}
         renderFallbackChip={(slot) => <ModelChip {...boardLaunchChipProps(slot)} />}
       />
-    </Column>
+    </Docked>
+  )
+}
+
+function ToneChips() {
+  const queue = toneQueue()
+  return (
+    <div className="flex flex-col gap-2">
+      {queue.view!.rows.map((row) => (
+        <div
+          key={row.key}
+          className="flex items-center gap-3 text-[12.5px] text-(--text-secondary)"
+        >
+          <QueueChip queue={queue} entry={row.entry} startable onOpenQueue={noop} />
+          <span>{row.stateLabel}</span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** Story rows with their queue chips beside the header pill and the docked drawer, all on one queue. */
+function BoardRows({ added }: { added: boolean }) {
+  const queue = useBoardWorkQueue('mixed', added ? { added: [BOARD_ADDED_ENTRY] } : {})
+  const supervisor = useBoardSupervisor('on')
+  const [open, setOpen] = useState(false)
+  const [tab, setTab] = useState<SupervisorDrawerTab>('asks')
+  const [lit, setLit] = useState<string>()
+  return (
+    <div className="flex h-[640px] w-full max-w-[1040px] border border-(--border-subtle)">
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex h-12 items-center justify-end border-b border-(--border-subtle) px-3">
+          <SupervisorButton
+            supervisor={supervisor}
+            queue={queue}
+            open={open}
+            onToggle={() => {
+              setOpen((now) => !now)
+              setTab('asks')
+              setLit(undefined)
+            }}
+          />
+        </div>
+        <ul className="m-0 list-none p-0">
+          {BOARD_ROW_ENTRIES.map((row) => (
+            <li
+              key={workQueueEntryKey(row.entry)}
+              className="flex items-center gap-2 border-b border-(--border-subtle) px-4 py-3 text-[14px] text-(--text-primary)"
+            >
+              <span>{row.title}</span>
+              <QueueChip
+                queue={queue}
+                entry={row.entry}
+                startable={row.startable}
+                onOpenQueue={(key) => {
+                  setOpen(true)
+                  setTab('queue')
+                  setLit(key)
+                }}
+              />
+            </li>
+          ))}
+        </ul>
+      </div>
+      {open ? (
+        <div className="w-[390px] shrink-0 border-l border-(--border-subtle)">
+          <SupervisorDrawer
+            supervisor={supervisor}
+            queue={queue}
+            scopeName="TheFactory tools"
+            initialTab={tab}
+            {...(lit ? { highlightKey: lit } : {})}
+            onClose={() => setOpen(false)}
+            onOpenRun={noop}
+            onAnswer={noop}
+          />
+        </div>
+      ) : null}
+    </div>
   )
 }
 
@@ -136,6 +239,7 @@ function GroupRunDialog() {
       preview={fakeDataGroupPreview('none-offered')}
       basePicks={{}}
       onPickBase={noop}
+      onPickFeatureProcess={noop}
       onStart={async (body) => ({
         groupRunId: 'group-run-1',
         message: planFirstSentLine(body as Record<string, unknown>),
@@ -147,54 +251,88 @@ function GroupRunDialog() {
 
 export const SUPERVISOR_QUEUE_SCENES: Scene[] = [
   {
-    id: 'work-queue-panel',
-    title: 'Queue panel',
-    component: 'QueuePanel · useWorkQueue',
+    id: 'supervisor-button',
+    title: 'Supervisor button',
+    component: 'SupervisorButton · useSupervisor · useWorkQueue',
     group: 'Process',
     description:
-      'The ordered queue of a project, a group or the whole Overseer. Each entry shows where it stands, read by the same picker the supervisor starts work with: next, waiting for a slot, waiting on blockers (named), not ready with planning off, running, or done. The cap in use sits in the head (“9 of 10 running”), and once it is reached the panel says nothing starts until a run finishes. Move up and down, Remove, and Add (the unfinished work the queue’s read offers, each with its project or group) act at once and go to the queue’s routes; a row opens its story. On the board the changes happen in the page.',
-    states: QUEUE_CASES.map((item) => ({
+      'The supervisor’s pill in a page header (project Stories, group Home and Stories, the Assistant): the shield, “Supervisor”, a green dot when on and grey when off, the run slots in use (“9/10”) or “Off”, and a purple bubble counting the asks waiting for the person. It is pressed while its drawer is open; a click opens or closes the drawer.',
+    states: SUPERVISOR_BUTTON_CASES.map((item) => ({
       id: item.id,
       title: item.label,
       description: item.note,
-      render: () => <Queue key={item.id} which={item.id} />,
+      render: () => <Button key={item.id} which={item.id} />,
     })),
     controls: [
       {
         id: 'case',
-        label: 'Queue',
+        label: 'Button',
         kind: 'choice',
-        options: QUEUE_CASES.map(({ id, label }) => ({ id, label })),
-        default: 'mixed',
-      },
-    ],
-    play: (values) => <Queue key={queueCase(values.case)} which={queueCase(values.case)} />,
-  },
-  {
-    id: 'supervisor-panel',
-    title: 'Supervisor panel',
-    component: 'SupervisorPanel · useSupervisor · ManagerOutcomeCardView · ModelChip (launch)',
-    group: 'Process',
-    description:
-      'A scope’s supervisor: the switch with one line of what it means now and the model it falls back to on a credit stop, then what it asks the person, then what it did. Each ask is a stop it hands over because the answer changes behaviour: the run, where it stopped, the question, and its answers ready with the recommended one first; the card opens the run, an answer answers it. What it did reads on the per-run manager’s own Handled cards, newest first. Open its chat goes to the supervisor’s chat. On the Overseer only, “Fallback model” picks the model a run that ran out of credits moves to, on the same launch model chip every launch picks its agent with (a CLI and its model and effort, or the API; a login and a particular API config are not kept), with Clear once one is set; each pick shows at once and is taken back if the server refuses it.',
-    states: SUPERVISOR_CASES.map((item) => ({
-      id: item.id,
-      title: item.label,
-      description: item.note,
-      render: () => <Supervisor key={item.id} which={item.id} />,
-    })),
-    controls: [
-      {
-        id: 'case',
-        label: 'Supervisor',
-        kind: 'choice',
-        options: SUPERVISOR_CASES.map(({ id, label }) => ({ id, label })),
-        default: 'on',
+        options: SUPERVISOR_BUTTON_CASES.map(({ id, label }) => ({ id, label })),
+        default: 'asks',
       },
     ],
     play: (values) => (
-      <Supervisor key={supervisorCase(values.case)} which={supervisorCase(values.case)} />
+      <Button key={supervisorButtonCase(values.case)} which={supervisorButtonCase(values.case)} />
     ),
+  },
+  {
+    id: 'supervisor-drawer',
+    title: 'Supervisor drawer',
+    component:
+      'SupervisorDrawer · useSupervisor · useWorkQueue · ManagerOutcomeCardView · ModelChip (launch)',
+    group: 'Process',
+    description:
+      'A scope’s supervisor, docked on the right like the project chat (a bottom sheet on the phone). The header: close, the shield tile, “Supervisor” over the scope’s name, the switch, Open its chat, one line of what the switch means now, and “n of 10 running” over a ten-slot meter. On the Overseer only, the fallback model row on the launch model chip, with Clear, and its line. Three tabs: Asks (purple count) with each ask’s ready answers and Open run; Queue (count) with “Starts in this order, when a slot is free and nothing blocks it.”, Add, and move up, down and remove; What it did on the manager’s Handled cards. A row’s Queue chip opens it on Queue with that row outlined.',
+    states: SUPERVISOR_DRAWER_CASES.map((item) => ({
+      id: item.id,
+      title: item.label,
+      description: item.note,
+      render: () => <Drawer key={item.id} which={item.id} />,
+    })),
+    controls: [
+      {
+        id: 'case',
+        label: 'Drawer',
+        kind: 'choice',
+        options: SUPERVISOR_DRAWER_CASES.map(({ id, label }) => ({ id, label })),
+        default: 'asks',
+      },
+    ],
+    play: (values) => (
+      <Drawer key={supervisorDrawerCase(values.case)} which={supervisorDrawerCase(values.case)} />
+    ),
+  },
+  {
+    id: 'queue-chip',
+    title: 'Queue chip',
+    component: 'QueueChip · queueChipView · useWorkQueue',
+    group: 'Project',
+    description:
+      'A story or group story row’s place in its scope’s queue, beside the readiness badge. Queued: “Queue #n”, toned by where it stands; a click opens the supervisor drawer on Queue with that row outlined, never the row. Not queued and not done or running: “+ Queue”, a dashed pill that queues it at once (taken back with an error if refused) and then shows its place. Done or running and not queued: nothing.',
+    wide: true,
+    states: [
+      {
+        id: 'tones',
+        title: 'Queue #n in each tone',
+        description:
+          'Next, waiting for a slot, waiting on blockers, not ready, running, done, queued.',
+        render: () => <ToneChips />,
+      },
+      {
+        id: 'rows',
+        title: 'On rows, with + Queue',
+        description:
+          'Queued rows show their place; “Run-throughs” and “Video digest” could start: one is queued, the other offers + Queue; “Brand fonts” is done and shows nothing. The pill opens the drawer.',
+        render: () => <BoardRows added={false} />,
+      },
+      {
+        id: 'after-adding',
+        title: 'After adding',
+        description: '“Video digest” was queued from its + Queue: it shows Queue #7 at once.',
+        render: () => <BoardRows added />,
+      },
+    ],
   },
   {
     id: 'story-readiness-badge',

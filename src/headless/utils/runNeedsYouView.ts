@@ -1,21 +1,26 @@
 import {
   formatReference,
+  isAgentDeferredNeedsYou,
+  isProcessNeedsYouItemOpen,
   processNeedsYouItems,
   processNeedsYouOpenCount,
 } from 'thefactory-tools/utils'
 import type { ProcessNeedsYouItem, ProcessNeedsYouResolution } from 'thefactory-tools/types'
 
 import {
+  NEEDS_YOU_AGENT_DEFERRED_OUTCOME,
   NEEDS_YOU_ALL_DECIDED,
+  NEEDS_YOU_FINE_LABEL,
   NEEDS_YOU_FINE_OUTCOME,
   NEEDS_YOU_FINE_SUMMARY,
+  NEEDS_YOU_KEEP_LABEL,
   NEEDS_YOU_NOTHING,
   NEEDS_YOU_QUOTE_HEADING,
   NEEDS_YOU_TITLE_MAX_CHARS,
   NEEDS_YOU_TITLE_SEPARATORS,
   NEEDS_YOU_TRIAGE_BRIEF,
 } from './runNeedsYouViewConstants'
-import type { NeedsYouCard, NeedsYouCardsView } from './runNeedsYouViewTypes'
+import type { NeedsYouCard, NeedsYouCardsView, NeedsYouResolveAction } from './runNeedsYouViewTypes'
 
 /** An item's leading phrase as its title, when one comes first and short enough; else the whole item. Pure. */
 export function runNeedsYouItemParts(text: string): { title: string; body: string | undefined } {
@@ -31,7 +36,7 @@ export function runNeedsYouItemParts(text: string): { title: string; body: strin
   return body ? { title: text.slice(0, cut.at).trim(), body } : { title: text, body: undefined }
 }
 
-/** How a settled item was settled, in a line. Pure. */
+/** How a settled item was settled, in a line; one the agent deferred asks the person to confirm. Pure. */
 export function runNeedsYouOutcome(resolution: ProcessNeedsYouResolution): string {
   const change = resolution.change
   if (change?.kind === 'feature-added') {
@@ -41,6 +46,9 @@ export function runNeedsYouOutcome(resolution: ProcessNeedsYouResolution): strin
     return `Changed “${change.title}” and sent it back for a fix pass`
   }
   if (change?.kind === 'story-created') return `New story “${change.title}” created`
+  if (isAgentDeferredNeedsYou(resolution)) {
+    return NEEDS_YOU_AGENT_DEFERRED_OUTCOME(resolution.summary)
+  }
   if (resolution.kind === 'deferred') {
     return resolution.summary ? `Left for later: ${resolution.summary}` : 'Left for later'
   }
@@ -50,19 +58,36 @@ export function runNeedsYouOutcome(resolution: ProcessNeedsYouResolution): strin
   return `Decided: ${resolution.summary}`
 }
 
+/**
+ * What an open card's ✓ records: an item the agent deferred keeps its deferral
+ * and the agent's reason, now the person's; any other is fine as it is. Pure.
+ */
+export function runNeedsYouResolveAction(item: ProcessNeedsYouItem): NeedsYouResolveAction {
+  const resolution = item.resolution
+  if (resolution && isAgentDeferredNeedsYou(resolution)) {
+    return {
+      label: NEEDS_YOU_KEEP_LABEL,
+      kind: 'deferred',
+      ...(resolution.summary ? { summary: resolution.summary } : {}),
+    }
+  }
+  return { label: NEEDS_YOU_FINE_LABEL, kind: 'resolved' }
+}
+
 function cardOf(item: ProcessNeedsYouItem): NeedsYouCard {
   return {
     id: item.id,
     text: item.text,
     ...runNeedsYouItemParts(item.text),
-    open: !item.resolution,
+    open: isProcessNeedsYouItemOpen(item),
     outcome: item.resolution ? runNeedsYouOutcome(item.resolution) : undefined,
+    resolve: runNeedsYouResolveAction(item),
   }
 }
 
 /**
  * The final report's "Needs you" list as cards — each addressable by its id,
- * open until a person settles it — with the line the section's header says:
+ * open until a person settles it, one the agent only deferred too — with the line the section's header says:
  * how many decisions are left. An item about another project's work than
  * `projectId`, the one the run works in, is no card: that project's story
  * proves it. A run that spans its group (`projectId` absent) keeps them all.

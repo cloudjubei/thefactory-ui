@@ -276,11 +276,48 @@ describe('processVariantLanes', () => {
 
   it('reads the refs and a patch off the variant, short', () => {
     const view = processVariantLanes(run(), [], 0)
-    expect(view.lanes[0]!.facts.map((f) => [f.kind, f.text])).toEqual([
+    expect(view.lanes[0]!.facts.map((f) => [f.kind, 'text' in f ? f.text : f.file.path])).toEqual([
       ['ref', '4e1c9a2'],
       ['patch', 'Patch'],
     ])
     expect(view.lanes[1]!.facts).toEqual([])
+  })
+
+  it('shows a patch read from a tools file as that file, at its commit', () => {
+    const step = variantStep('a', 'Version A')
+    const patchFrom = {
+      scope: 'group',
+      owner: { groupId: 'acme' },
+      toolsProjectId: 'g-tools',
+      commit: '9f3c2b1a0d4e5f60718293a4b5c6d7e8f9a0b1c2',
+      path: 'patches/log-steps.diff',
+    }
+    const values = { refs: [{ role: 'web', ref: 'abc', patch: 'diff', patchFrom }] }
+    const plan = { ...run().plan, steps: [{ ...step, subject: { ...step.subject, values } }] }
+    const view = processVariantLanes(run({ plan } as Partial<ProcessRun>), [], 0)
+    expect(view.lanes[0]!.facts[1]).toEqual({
+      key: 'patch:web:0',
+      kind: 'tools',
+      file: {
+        path: 'patches/log-steps.diff',
+        scope: 'group',
+        toolsProjectId: 'g-tools',
+        commit: '9f3c2b1',
+      },
+    })
+  })
+
+  it('shows a tools file a variant names before it is read', () => {
+    const step = variantStep('a', 'Version A')
+    const patchTools = { tools: 'project', path: 'patches/a.diff' }
+    const values = { refs: [{ role: 'web', ref: 'abc', patchTools }] }
+    const plan = { ...run().plan, steps: [{ ...step, subject: { ...step.subject, values } }] }
+    const view = processVariantLanes(run({ plan } as Partial<ProcessRun>), [], 0)
+    expect(view.lanes[0]!.facts[1]).toEqual({
+      key: 'patch:web:0',
+      kind: 'tools',
+      file: { path: 'patches/a.diff', scope: 'project' },
+    })
   })
 
   it('skips values that are not refs', () => {
@@ -291,7 +328,9 @@ describe('processVariantLanes', () => {
     }
     const plan = { ...run().plan, steps: [{ ...odd, subject: { ...odd.subject, values } }] }
     const view = processVariantLanes(run({ plan } as Partial<ProcessRun>), [], 0)
-    expect(view.lanes[0]!.facts.map((f) => [f.kind, f.text])).toEqual([['ref', 'abcdef0123']])
+    expect(view.lanes[0]!.facts.map((f) => [f.kind, 'text' in f ? f.text : f.file.path])).toEqual([
+      ['ref', 'abcdef0123'],
+    ])
   })
 
   it('takes the later attempt of a step, not one it replaced', () => {

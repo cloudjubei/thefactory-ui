@@ -24,7 +24,7 @@ export function useRunThroughIssueReviewOnPage(
   report: RunThroughReportView | undefined,
 ): { review: UseRunThroughIssueReview; projectName: string } {
   const { toast } = useToast()
-  const { projects } = useProjects()
+  const { allProjects: projects } = useProjects()
   const onError = useCallback(
     (message: string) => toast({ variant: 'error', title: message }),
     [toast],

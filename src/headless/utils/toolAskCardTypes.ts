@@ -1,6 +1,7 @@
 import type { WorkLaunchMode } from 'thefactory-tools/types'
 import type { PendingToolGrantDecision } from './chatTypes'
 import type { EvaluationLaunchAskBodyView } from './evaluationLaunchAskViewTypes'
+import type { TicketProvider } from './ticketProviderTypes'
 
 /** The tile a waiting tool's card shows in its header. */
 export type ToolAskIcon =
@@ -16,6 +17,7 @@ export type ToolAskIcon =
   | 'run'
   | 'stop'
   | 'ticket'
+  | 'work-item'
   | 'tool'
 
 /** An ordinary ask, or one that throws something away for good. */
@@ -88,10 +90,24 @@ export type ToolAskBody =
       /** New screens the agent says are not one of those they resemble. */
       newScreens: Array<{ name: string; closest: string[]; why: string }>
     }
-  /** A Jira ticket's status move: the ticket and the target the agent asked for. Nothing has moved yet. */
-  | { kind: 'ticket-move'; ticketKey: string; target?: string; comment?: string }
+  /** A ticket's status move: its system, the ticket and the target the agent asked for. Nothing has moved yet. */
+  | {
+      kind: 'ticket-move'
+      provider: TicketProvider
+      ticketKey: string
+      target?: string
+      comment?: string
+    }
   /** The group story an agent proposes for a ticket: its arguments, for the proposal's own card to draw. */
   | { kind: 'ticket-story'; proposal: Record<string, unknown> }
+  /** A decision note an agent proposes: its words, and the notes and files it would replace. */
+  | {
+      kind: 'decision-note'
+      value: string
+      description?: string
+      supersedes: string[]
+      groupId?: string
+    }
   /** A knowledge evaluation launch: every resolved setting, the model, and what its dry run says it would do. */
   | ({ kind: 'evaluation-launch' } & EvaluationLaunchAskBodyView)
 

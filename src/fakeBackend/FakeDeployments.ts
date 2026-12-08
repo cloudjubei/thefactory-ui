@@ -2,6 +2,7 @@ import type {
   DeploymentGroupRun,
   DeploymentRecipe,
   DeploymentRun,
+  DeploymentSignInNeed,
   DeploymentStep,
   DeploymentStepAttempt,
 } from 'thefactory-tools/types'
@@ -28,7 +29,27 @@ import { FAKE_GROUP_ID, MEMBERS } from './fixtures/projects'
 const MIN = 60_000
 const DAY = 24 * 60 * MIN
 
-type Refuse = (status: 400 | 409, message: string) => never
+type Refuse = (status: 400 | 404 | 409, message: string, extra?: Record<string, unknown>) => never
+
+/** What the fake reads of the person's AWS sign-in, and its clock. */
+export interface FakeDeploymentsOptions {
+  /** When the AWS sign-in ends; none while signed out. */
+  awsSignInEndsAt?: () => string | undefined
+  now?: () => number
+}
+
+/** What a deploy check without an AWS sign-in says while it holds, as the real driver says it. */
+export const FAKE_AWS_SIGN_IN_NEEDED = 'Sign in to AWS to check this deploy.'
+
+/** What a start whose deploy check needs an AWS sign-in first says. */
+export const FAKE_AWS_SIGN_IN_TO_START =
+  'Sign in to AWS to start: this deployment checks its deploy there.'
+
+/** How long the fake asks a start's AWS sign-in to last: the default deploy check's time limit. */
+export const FAKE_SIGN_IN_BOUND_MS = 45 * MIN
+
+/** The failure outside the code the fake's environment step reports. */
+export const FAKE_ENVIRONMENT_REASON = 'nothing answers at 127.0.0.1:3000 (compass-be)'
 
 type NotStarted = { projectId: string; reason: string }
 type GroupRun = DeploymentGroupRun & { notStarted?: NotStarted[] }
@@ -64,6 +85,20 @@ export function fakeRecipeProblems(steps: readonly DeploymentStep[]): string[] {
       problems.push(`${at}: needs a checkout step before it.`)
     }
     if (step.kind === 'checkout') checkedOut = true
+    if (step.needsRunning !== undefined) {
+      if (step.kind !== 'command')
+        problems.push(`${at}: a ${step.kind} step does not take "needsRunning".`)
+      else if (step.needsRunning.length === 0)
+        problems.push(`${at}: "needsRunning" must list at least one project and its url.`)
+      for (const need of step.needsRunning) {
+        if (!need.projectId?.trim())
+          problems.push(
+            `${at}: each of "needsRunning" names a project (projectId) and its url, nothing else.`,
+          )
+        else if (!/^https?:\/\/[^\s/]+(\/\S*)?$/.test(need.url ?? ''))
+          problems.push(`${at}: "${need.url}" is not an http or https url.`)
+      }
+    }
     if ((step.kind === 'push' || step.kind === 'merge') && step.branch) placed.add(step.branch)
     if (waits(step) && step.branch && !placed.has(step.branch)) {
       problems.push(
@@ -88,10 +123,17 @@ export class FakeDeployments {
   private readonly _runs = new Map<string, DeploymentRun>()
   private readonly _groupRuns = new Map<string, GroupRun>()
   /** The step that fails on its first attempt in a new run, and why, by project. */
-  private readonly _failsOnce = new Map<string, { stepId: string; error: string }>()
+  private readonly _failsOnce = new Map<
+    string,
+    { stepId: string; error: string; environment?: string }
+  >()
   private _next = 1
+  private readonly _awsSignInEndsAt: () => string | undefined
+  private readonly _now: () => number
 
-  constructor() {
+  constructor(options: FakeDeploymentsOptions = {}) {
+    this._awsSignInEndsAt = options.awsSignInEndsAt ?? (() => undefined)
+    this._now = options.now ?? (() => FAKE_DEPLOY_AT)
     const [tools, backend, , web, local] = MEMBERS.map((m) => m.id)
     this._recipes.set(tools!, fakeRecipe(FAKE_RELEASE_STEPS))
     this._recipes.set(backend!, fakeRecipe(FAKE_RELEASE_NO_TESTS_STEPS))
@@ -104,6 +146,11 @@ export class FakeDeployments {
     this._failsOnce.set(backend!, {
       stepId: 'release',
       error: 'npm run release:prepare exited with code 1.',
+    })
+    this._failsOnce.set(web!, {
+      stepId: 'deploy',
+      error: `Needs you: ${FAKE_ENVIRONMENT_REASON}`,
+      environment: FAKE_ENVIRONMENT_REASON,
     })
     const title = (id: string) => MEMBERS.find((m) => m.id === id)?.title ?? id
     const past: DeploymentRun[] = [
@@ -211,20 +258,53 @@ export class FakeDeployments {
     }
   }
 
+  /**
+   * The one sign-in these starts need first, as the real driver asks it: AWS,
+   * when a recipe checks a deploy and the sign-in is missing or ends within
+   * the fake's bound. Null when none.
+   */
+  signInNeed(starts: Array<{ projectId: string; skipStepIds?: string[] }>): {
+    signIn: DeploymentSignInNeed | null
+  } {
+    const checksDeploy = starts.some((start) => {
+      const skipped = new Set(start.skipStepIds ?? [])
+      return (this._recipes.get(start.projectId)?.steps ?? []).some(
+        (step) => step.kind === 'wait-deploy' && !skipped.has(step.id),
+      )
+    })
+    const neededUntil = this._now() + FAKE_SIGN_IN_BOUND_MS
+    const ends = Date.parse(this._awsSignInEndsAt() ?? '')
+    if (!checksDeploy || (Number.isFinite(ends) && ends >= neededUntil)) return { signIn: null }
+    return {
+      signIn: {
+        provider: 'aws',
+        reason: FAKE_AWS_SIGN_IN_TO_START,
+        ...(Number.isFinite(ends) ? { endsAt: ends } : {}),
+        neededUntil,
+      },
+    }
+  }
+
   start(
     projectId: string,
-    body: { skipStepIds?: string[] },
+    body: { skipStepIds?: string[]; groupRunId?: string },
     refuse: Refuse,
     groupRunId?: string,
   ): DeploymentRun {
+    const again = groupRunId ? undefined : body.groupRunId
+    const joined = again ? this._joinable(projectId, again, refuse) : undefined
     const reason = this._whyNot(projectId)
     if (reason) refuse(409, reason)
+    if (!groupRunId) {
+      const { signIn } = this.signInNeed([{ projectId, ...body }])
+      if (signIn) refuse(409, signIn.reason, { signIn })
+    }
     const recipe = this._recipes.get(projectId)!
     const skipped = new Set(body.skipStepIds ?? [])
     const run: DeploymentRun = {
       id: `deploy-${this._next++}`,
       projectId,
-      ...(groupRunId ? { groupRunId } : {}),
+      ...((groupRunId ?? again) ? { groupRunId: groupRunId ?? again } : {}),
       title: MEMBERS.find((m) => m.id === projectId)?.title ?? projectId,
       recipe,
       skippedStepIds: [...skipped],
@@ -242,7 +322,40 @@ export class FakeDeployments {
     }
     this._walk(run)
     this._runs.set(run.id, run)
+    if (joined) {
+      const { group, previous } = joined
+      const notStarted = (group.notStarted ?? []).filter((n) => n.projectId !== projectId)
+      const { notStarted: _gone, ...rest } = group
+      this._groupRuns.set(group.id, {
+        ...rest,
+        runIds: previous
+          ? group.runIds.map((id) => (id === previous ? run.id : id))
+          : [...group.runIds, run.id],
+        ...(previous ? { earlierRunIds: [...(group.earlierRunIds ?? []), previous] } : {}),
+        ...(notStarted.length > 0 ? { notStarted } : {}),
+      })
+    }
     return run
+  }
+
+  private _joinable(
+    projectId: string,
+    groupRunId: string,
+    refuse: Refuse,
+  ): { group: GroupRun; previous?: string } {
+    const group = this._groupRuns.get(groupRunId)
+    if (!group) return refuse(404, 'No group deployment with that id.')
+    const previous = group.runIds.find((id) => this._runs.get(id)?.projectId === projectId)
+    const listed = group.notStarted?.some((n) => n.projectId === projectId) === true
+    if (!previous && !listed) refuse(400, `${projectId} is not part of that group deployment.`)
+    const run = previous ? this._runs.get(previous) : undefined
+    if (run && (run.status === 'running' || run.status === 'awaiting-confirmation')) {
+      refuse(
+        409,
+        `${projectId} is still deploying in that group deployment — stop it first to start it again.`,
+      )
+    }
+    return { group, ...(previous ? { previous } : {}) }
   }
 
   groupRuns(groupId: string): { groupRuns: GroupRun[] } {
@@ -276,6 +389,8 @@ export class FakeDeployments {
     )
     if (starting.length === 0)
       refuse(409, notStarted.map((n) => `${n.projectId}: ${n.reason}`).join(' '))
+    const { signIn } = this.signInNeed(starting)
+    if (signIn) refuse(409, signIn.reason, { signIn })
     const id = `deploy-group-${this._next++}`
     const runs = starting.map((p) => this.start(p.projectId, p, refuse, id))
     const groupRun: GroupRun = {
@@ -335,8 +450,11 @@ export class FakeDeployments {
   skip(runId: string, body: { stepId: string }, refuse: Refuse): DeploymentRun {
     const run = this._failedAt(runId, body.stepId, refuse)
     const step = run.recipe.steps[run.cursor]!
-    if (!step.optional)
-      refuse(400, 'Only an optional step can be carried on past; retry it or stop the deployment.')
+    if (!step.optional && step.kind !== 'wait-ci')
+      refuse(
+        400,
+        'Only an optional step or a CI wait can be carried on past; retry it or stop the deployment.',
+      )
     if (run.pendingSkip?.stepId !== step.id) {
       const next = run.recipe.steps
         .slice(run.cursor + 1)
@@ -386,6 +504,7 @@ export class FakeDeployments {
     })
     delete run.pendingConfirmation
     delete run.pendingSkip
+    delete run.signIn
     const state = step ? run.steps[step.id] : undefined
     if (state && (state.status === 'running' || state.status === 'waiting')) {
       state.status = 'failed'
@@ -449,12 +568,32 @@ export class FakeDeployments {
     }
   }
 
-  /** A deploy step's Amplify job, started: it runs until the run is read again. */
+  /**
+   * A deploy step's Amplify job, started: it runs until the run is read
+   * again. Without an AWS sign-in it holds for one instead, asking the person.
+   */
   private _deploying(run: DeploymentRun, step: DeploymentStep): void {
     const state = run.steps[step.id]!
     state.status = 'waiting'
+    const at = this._at(run)
+    if (!this._signedIn()) {
+      state.attempts.push({
+        startedAt: at,
+        logBytes: 0,
+        sha: FAKE_DEPLOY_SHA,
+        needsSignIn: 'aws',
+        signInHeldSince: at,
+      })
+      run.signIn = {
+        provider: 'aws',
+        kind: 'waiting',
+        reason: FAKE_AWS_SIGN_IN_NEEDED,
+        askedAt: at,
+      }
+      return
+    }
     state.attempts.push({
-      startedAt: this._at(run),
+      startedAt: at,
       logBytes: 0,
       sha: FAKE_DEPLOY_SHA,
       deploy: {
@@ -466,6 +605,11 @@ export class FakeDeployments {
     })
   }
 
+  private _signedIn(): boolean {
+    const ends = Date.parse(this._awsSignInEndsAt() ?? '')
+    return Number.isFinite(ends) && ends > this._now()
+  }
+
   /** Read again: a deploy that was running has deployed, and the run goes on. */
   private _deployed(run: DeploymentRun): void {
     const step = run.recipe.steps[run.cursor]
@@ -473,6 +617,20 @@ export class FakeDeployments {
     if (run.status !== 'running' || step?.kind !== 'wait-deploy' || state?.status !== 'waiting')
       return
     const attempt = state.attempts.at(-1)!
+    if (attempt.needsSignIn) {
+      if (!this._signedIn()) return
+      attempt.signInHeldMs = this._at(run) - (attempt.signInHeldSince ?? run.updatedAt)
+      delete attempt.signInHeldSince
+      delete attempt.needsSignIn
+      delete run.signIn
+      attempt.deploy = {
+        state: 'pending',
+        url: FAKE_AMPLIFY_URL,
+        jobId: FAKE_AMPLIFY_JOB_ID,
+        status: 'RUNNING',
+      }
+      return
+    }
     state.status = 'passed'
     attempt.endedAt = this._at(run)
     attempt.summary = `Amplify job ${FAKE_AMPLIFY_JOB_ID} deployed.`
@@ -513,7 +671,10 @@ export class FakeDeployments {
       const fails = this._failsOnce.get(run.projectId)
       if (fails?.stepId === step.id && state.attempts.length === 0) {
         state.status = 'failed'
-        state.attempts.push(fakeAttempt(step.id, this._at(run), fails.error))
+        state.attempts.push({
+          ...fakeAttempt(step.id, this._at(run), fails.error),
+          ...(fails.environment ? { environment: fails.environment } : {}),
+        })
         run.status = 'failed'
         return
       }

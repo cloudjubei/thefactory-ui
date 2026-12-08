@@ -27,6 +27,7 @@ export default function DeploymentProjectScreen({
     saving: deployment.savingRecipe,
     saveRecipe: deployment.saveRecipe,
     clearServerProblems: deployment.clearRecipeProblems,
+    neededProjects: deployment.neededProjects,
   })
   return <DeploymentProjectPage deployment={deployment} draft={draft} {...page} />
 }

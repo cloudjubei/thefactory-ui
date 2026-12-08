@@ -1,6 +1,8 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import {
   DEPLOYMENT_BACK,
+  DEPLOYMENT_EARLIER_RUNS,
+  DEPLOYMENT_HIDE_EARLIER_RUNS,
   DEPLOYMENT_GROUP_INTRO,
   DEPLOYMENT_GROUP_START_HEADING,
   DEPLOYMENT_NEEDS_YOU,
@@ -15,7 +17,9 @@ import { Button } from '../../primitives/Button'
 import { Switch } from '../../primitives/Switch'
 import ToneBadge from '../chips/ToneBadge'
 import DeploymentPastList from './DeploymentPastList'
+import DeploymentRestart from './DeploymentRestart'
 import DeploymentRunPanel from './DeploymentRunPanel'
+import DeploymentSignInAsk from './DeploymentSignInAsk'
 import DeploymentStopDialog from './DeploymentStopDialog'
 
 export type DeploymentGroupPageProps = {
@@ -27,39 +31,96 @@ export type DeploymentGroupPageProps = {
   onBack: () => void
 }
 
+function Stack({
+  stack,
+  deployment,
+  folded,
+  renderModelChip,
+}: {
+  stack: DeploymentGroupStackView
+  deployment: UseGroupDeployment
+  folded: boolean
+  renderModelChip?: (slot: LaunchModelChipSlot) => ReactNode
+}) {
+  const [earlierShown, setEarlierShown] = useState(false)
+  const { restart } = stack
+  return (
+    <div className="flex flex-col gap-2.5 rounded-[10px] border border-(--border-subtle) bg-(--surface-raised) p-3">
+      <DeploymentRunPanel
+        run={stack.run}
+        actions={deployment}
+        heading={stack.title}
+        folded={folded}
+      />
+      {restart ? (
+        <DeploymentRestart
+          restart={restart}
+          modelChip={deployment.modelChip}
+          {...(renderModelChip ? { renderModelChip } : {})}
+          onToggleSkip={(stepId) => deployment.toggleRestartSkip(restart.projectId, stepId)}
+          onStart={() => void deployment.restart(restart.runId)}
+        />
+      ) : null}
+      {stack.earlier.length > 0 ? (
+        <div className="flex flex-col gap-2.5">
+          <button
+            type="button"
+            onClick={() => setEarlierShown((shown) => !shown)}
+            className="self-start text-xs text-(--accent-soft-fg) hover:underline"
+          >
+            {earlierShown
+              ? DEPLOYMENT_HIDE_EARLIER_RUNS
+              : DEPLOYMENT_EARLIER_RUNS(stack.earlier.length)}
+          </button>
+          {earlierShown
+            ? stack.earlier.map((run) => (
+                <div
+                  key={run.id}
+                  className="rounded-[10px] border border-(--border-subtle) bg-(--surface-base) p-3"
+                >
+                  <DeploymentRunPanel run={run} actions={deployment} folded />
+                </div>
+              ))
+            : null}
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
 function Stacks({
   stacks,
   deployment,
   folded,
+  renderModelChip,
 }: {
   stacks: DeploymentGroupStackView[]
   deployment: UseGroupDeployment
   folded: boolean
+  renderModelChip?: (slot: LaunchModelChipSlot) => ReactNode
 }) {
   return (
     <div className="flex flex-col gap-2.5">
       {stacks.map((stack) => (
-        <div
-          key={stack.run.id}
-          className="rounded-[10px] border border-(--border-subtle) bg-(--surface-raised) p-3"
-        >
-          <DeploymentRunPanel
-            run={stack.run}
-            actions={deployment}
-            heading={stack.title}
-            folded={folded}
-          />
-        </div>
+        <Stack
+          key={`${stack.groupRunId ?? ''}:${stack.projectId}:${stack.run.id}`}
+          stack={stack}
+          deployment={deployment}
+          folded={folded}
+          {...(renderModelChip ? { renderModelChip } : {})}
+        />
       ))}
     </div>
   )
 }
 
 /**
- * A group's Deployment page: what waits on the person on top, then each
- * project's steps stacked — folded around where it is, each with its own
- * confirmations and Stop — the projects that could not start and why, the
- * start of several projects at once, and the group deployments before.
+ * A group's Deployment page: what waits on the person on top, then every
+ * project of each group deployment going on, stacked with its real status —
+ * folded around where it is, each with its own confirmations and Stop; one
+ * that stopped or failed offers Start again in its place, the runs it took
+ * the place of a press away — the projects that could not start and why, the
+ * start of the projects outside them, and the group deployments before.
  */
 export default function DeploymentGroupPage({
   deployment,
@@ -103,8 +164,16 @@ export default function DeploymentGroupPage({
               </span>
             </div>
           ) : null}
+          {page.signInAsk ? (
+            <DeploymentSignInAsk {...page.signInAsk} onDismiss={deployment.dismissSignInAsk} />
+          ) : null}
           {page.stacks.length > 0 ? (
-            <Stacks stacks={page.stacks} deployment={deployment} folded />
+            <Stacks
+              stacks={page.stacks}
+              deployment={deployment}
+              folded
+              {...(renderModelChip ? { renderModelChip } : {})}
+            />
           ) : null}
           {page.notStarted.length > 0 ? (
             <div className="flex flex-col gap-1.5">

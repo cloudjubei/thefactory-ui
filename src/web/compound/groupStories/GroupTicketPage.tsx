@@ -24,6 +24,7 @@ import Spinner from '../../primitives/Spinner'
 import ReviewTabBar from '../chat/signoff/ReviewTabBar'
 import { MergeSection } from '../chat/ColleagueReviewCard'
 import TicketChip from '../chips/TicketChip'
+import ProjectName from '../chips/ProjectName'
 import ToneBadge from '../chips/ToneBadge'
 import { GroupStoryBackButton } from './GroupStoryBits'
 import ReviewReplyBanner from './ReviewReplyBanner'
@@ -90,7 +91,7 @@ const LINK =
  * One ticket's page, opened from its row: the ticket and its facts, its
  * updates from Slack, its review with its runs, its pull requests, its group
  * story and chats, and its tab's actions. A part that could not be read is a
- * quiet line; the rest still shows. All a ticket says comes from Jira, Slack
+ * quiet line; the rest still shows. All a ticket says comes from the ticket system, Slack
  * or GitHub, so all of it is plain text.
  */
 export default function GroupTicketPage({
@@ -371,9 +372,9 @@ function Header({
         <TicketChip view={page.chip} />
         {page.tabName ? <span className="chip">{page.tabName}</span> : null}
         {refreshing ? <Spinner size={12} /> : null}
-        {page.url ? (
+        {page.url && page.openLabel ? (
           <span className="ml-auto text-[12.5px]">
-            <ExternalLink href={page.url}>{TEXT.openInJira}</ExternalLink>
+            <ExternalLink href={page.url}>{page.openLabel}</ExternalLink>
           </span>
         ) : null}
       </div>
@@ -597,7 +598,7 @@ function WorkPart({
             <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
               {page.story.parts.map((part) => (
                 <li key={`${part.projectId}/${part.storyId}`} className="flex flex-wrap gap-2">
-                  <span className="text-(--text-muted)">{part.projectId}</span>
+                  <ProjectName projectId={part.projectId} className="text-(--text-muted)" />
                   <button
                     type="button"
                     onClick={() => onOpenPartStory(part.projectId, part.storyId)}

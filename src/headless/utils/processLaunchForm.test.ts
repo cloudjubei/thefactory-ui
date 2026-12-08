@@ -4,11 +4,22 @@ import type { ProcessInput } from 'thefactory-tools/types'
 import {
   addProcessLaunchVariant,
   isProcessLaunchOneRef,
+  leaveProcessLaunchField,
+  pressProcessLaunch,
   processLaunchDraft,
+  processLaunchFieldMarked,
   processLaunchInputValues,
   processLaunchLayout,
+  processLaunchMarked,
   processLaunchPatchLabel,
+  processLaunchPatchFromTools,
+  processLaunchPatchSource,
+  processLaunchPlainProblem,
   processLaunchProblem,
+  processLaunchProblems,
+  processLaunchProblemTone,
+  processLaunchRefMarked,
+  processLaunchRefRowKey,
   processLaunchRefToggleLabel,
   processLaunchRepos,
   processLaunchShortRef,
@@ -40,6 +51,8 @@ const INPUTS: ProcessInput[] = [
 ]
 
 const APP = { kind: 'project', projectId: 'app' } as const
+
+const PATCH_FILE = { tools: 'group' as const, path: 'patches/log-steps.diff' }
 
 const ONE_REPO = processLaunchRepos(APP, undefined)
 const STACK = processLaunchRepos(APP, {
@@ -137,9 +150,26 @@ describe('processLaunchDraft', () => {
     const variants = processLaunchVariants(draft, 'variants')
     expect(variants.map((v) => v.label)).toEqual(['Current', 'Other'])
     expect(variants[0]!.id).toBe('kept')
+    expect(variants[1]).not.toHaveProperty('id')
     expect(refsOf(draft)[0]).toMatchObject({ ref: 'abc', patch: 'diff' })
     expect(refsOf(draft, 1).map((r) => r.ref)).toEqual(['', ''])
     expect(draft.nextKey).toBe(2)
+  })
+
+  it('takes no id an agent named that a launch would refuse: the label names it', () => {
+    const draft = processLaunchDraft(INPUTS, ONE_REPO, {
+      variants: [
+        { id: 'Has spaces', label: 'Short' },
+        { id: '', label: 'Long' },
+      ],
+    })
+    expect(processLaunchVariants(draft, 'variants').map((v) => v.id)).toEqual([
+      undefined,
+      undefined,
+    ])
+    expect(
+      (processLaunchInputValues(INPUTS, draft).variants as { id: string }[]).map((v) => v.id),
+    ).toEqual(['short', 'long'])
   })
 
   it('keeps a ref for a repo the form does not know', () => {
@@ -214,6 +244,41 @@ describe('refs', () => {
     expect(first).toEqual({ repo: STACK.repos[0], ref: 'abc', patch: '' })
   })
 
+  it('takes a tools file as the patch, dropping a note and its name', () => {
+    const noted = setProcessLaunchRef(rows(), 'role:backend', { patchNote: 'n1', patchLabel: 'T' })
+    const [first] = setProcessLaunchRef(noted, 'role:backend', { patchTools: PATCH_FILE })
+    expect(first).toEqual({ repo: STACK.repos[0], ref: 'abc', patch: '', patchTools: PATCH_FILE })
+    expect(processLaunchPatchSource(first!)).toBe('tools')
+  })
+
+  it('takes a note in place of a tools file', () => {
+    const filed = setProcessLaunchRef(rows(), 'role:backend', { patchTools: PATCH_FILE })
+    const [first] = setProcessLaunchRef(filed, 'role:backend', { patchNote: 'n1' })
+    expect(first).toEqual({ repo: STACK.repos[0], ref: 'abc', patch: '', patchNote: 'n1' })
+    expect(processLaunchPatchSource(first!)).toBe('note')
+  })
+
+  it('offers a tools file once there are tools, or the patch already is one', () => {
+    const root = { scope: 'project' as const, toolsProjectId: 't', label: 'T', files: [] }
+    expect(processLaunchPatchFromTools(rows()[0]!, [])).toBe(false)
+    expect(processLaunchPatchFromTools(rows()[0]!, [root])).toBe(true)
+    const [filed] = setProcessLaunchRef(rows(), 'role:backend', { patchTools: PATCH_FILE })
+    expect(processLaunchPatchFromTools(filed!, [])).toBe(true)
+  })
+
+  it('clears a tools file patch', () => {
+    const filed = setProcessLaunchRef(rows(), 'role:backend', { patchTools: PATCH_FILE })
+    const [first] = setProcessLaunchRef(filed, 'role:backend', { patch: '' })
+    expect(first).toEqual({ repo: STACK.repos[0], ref: 'abc', patch: '' })
+  })
+
+  it('keeps a tools file patch when folding to one ref and back', () => {
+    const filed = setProcessLaunchRef(rows(), 'role:backend', { patchTools: PATCH_FILE })
+    const one = toggleProcessLaunchOneRef(filed, STACK)
+    expect(one[0]).toMatchObject({ patchTools: PATCH_FILE })
+    expect(toggleProcessLaunchOneRef(one, STACK)[0]).toMatchObject({ patchTools: PATCH_FILE })
+  })
+
   it('keeps a patch note when folding to one ref and back', () => {
     const picked = setProcessLaunchRef(rows(), 'role:backend', { patchNote: 'n1' })
     const one = toggleProcessLaunchOneRef(picked, STACK)
@@ -280,7 +345,30 @@ describe('processLaunchInputValues', () => {
 
   it('leaves out what is blank, and sends no row for a repo with no ref', () => {
     const values = processLaunchInputValues(INPUTS, processLaunchDraft(INPUTS, STACK))
-    expect(values).toEqual({ variants: [{ id: '', label: '' }] })
+    expect(values).toEqual({ variants: [{ id: 'variant-1', label: 'Variant 1' }] })
+  })
+
+  it('names a variant left without a label by where it sits, its id from that name', () => {
+    let draft = addProcessLaunchVariant(processLaunchDraft(INPUTS, ONE_REPO), INPUTS[2]!, ONE_REPO)
+    const [first] = processLaunchVariants(draft, 'variants')
+    draft = setProcessLaunchVariantLabel(draft, 'variants', first!.key, '  Morning  ')
+    expect(processLaunchInputValues(INPUTS, draft).variants).toEqual([
+      { id: 'morning', label: 'Morning' },
+      { id: 'variant-2', label: 'Variant 2' },
+    ])
+  })
+
+  it('makes the id from "Variant N" when the label has nothing an id can hold', () => {
+    let draft = processLaunchDraft(INPUTS, ONE_REPO)
+    const [only] = processLaunchVariants(draft, 'variants')
+    draft = setProcessLaunchVariantLabel(draft, 'variants', only!.key, 'Über café ★')
+    expect(processLaunchInputValues(INPUTS, draft).variants).toEqual([
+      { id: 'ber-caf', label: 'Über café ★' },
+    ])
+    draft = setProcessLaunchVariantLabel(draft, 'variants', only!.key, '★ ★')
+    expect(processLaunchInputValues(INPUTS, draft).variants).toEqual([
+      { id: 'variant-1', label: '★ ★' },
+    ])
   })
 
   it('keeps a number that cannot be read, for the launch to refuse', () => {
@@ -297,6 +385,26 @@ describe('processLaunchInputValues', () => {
     expect(processLaunchInputValues(INPUTS, draft).variants).toEqual([
       { id: 'a', label: 'A', values: { refs } },
     ])
+  })
+
+  it('reads a tools file patch, and sends it on as the file', () => {
+    const refs = [{ project: 'app', ref: 'x', patchTools: PATCH_FILE }]
+    const draft = processLaunchDraft(INPUTS, ONE_REPO, {
+      variants: [{ label: 'A', values: { refs } }],
+    })
+    expect(refsOf(draft)[0]).toMatchObject({ ref: 'x', patch: '', patchTools: PATCH_FILE })
+    expect(processLaunchInputValues(INPUTS, draft).variants).toEqual([
+      { id: 'a', label: 'A', values: { refs } },
+    ])
+  })
+
+  it('drops a patch tools value that is not a tools file', () => {
+    const draft = processLaunchDraft(INPUTS, ONE_REPO, {
+      variants: [
+        { label: 'A', values: { refs: [{ project: 'app', ref: 'x', patchTools: 'a.diff' }] } },
+      ],
+    })
+    expect(refsOf(draft)[0]).not.toHaveProperty('patchTools')
   })
 
   it('sends a patch with its ref', () => {
@@ -329,22 +437,22 @@ describe('processLaunchProblem', () => {
     })
   })
 
-  it('opens the variant with no label', () => {
+  it('asks no label of a variant: one left without is named by where it sits', () => {
     const draft = addProcessLaunchVariant(filled(), INPUTS[2]!, STACK)
     const key = processLaunchVariants(draft, 'variants')[1]!.key
     expect(processLaunchProblem(INPUTS, draft)).toEqual({
-      message: 'Variants: variant 2 needs an id and a label.',
-      fieldKey: `variants.${key}.label`,
+      message: 'Variants: Variant 2: Refs is required.',
+      fieldKey: `variants.${key}.refs`,
       variantKey: key,
     })
   })
 
-  it('marks a label two variants share', () => {
+  it('marks a label two variants share, by the label', () => {
     let draft = addProcessLaunchVariant(filled(), INPUTS[2]!, STACK)
     const key = processLaunchVariants(draft, 'variants')[1]!.key
-    draft = setProcessLaunchVariantLabel(draft, 'variants', key, 'Short sign-up')
+    draft = setProcessLaunchVariantLabel(draft, 'variants', key, 'Short Sign-up')
     expect(processLaunchProblem(INPUTS, draft)).toEqual({
-      message: 'Variants: more than one variant is called "short-sign-up".',
+      message: 'Variants: more than one variant is called "Short Sign-up".',
       fieldKey: `variants.${key}.label`,
       variantKey: key,
     })
@@ -382,24 +490,58 @@ describe('processLaunchVariantRows', () => {
       'refs',
       setProcessLaunchRef(refsOf(draft), 'role:web', { patch: 'diff', patchLabel: 'Log steps' }),
     )
-    const [row] = processLaunchVariantRows(processLaunchVariants(draft, 'variants'), undefined)
+    const [row] = processLaunchVariantRows(processLaunchVariants(draft, 'variants'), [])
     expect(row).toMatchObject({ name: 'Short sign-up', unnamed: false, bad: false })
-    expect(row!.chips.map((c) => [c.kind, c.text])).toEqual([
+    expect(row!.chips.map((c) => [c.kind, 'text' in c ? c.text : c.file.path])).toEqual([
       ['ref', 'b71f03d'],
       ['ref', 'c20e5f8'],
       ['patch', 'Log steps'],
     ])
   })
 
-  it('numbers a variant with no name, and marks the one with the problem', () => {
-    const draft = processLaunchDraft(INPUTS, ONE_REPO)
+  it('folds a tools file patch to its file, by its owner from the roots', () => {
+    let draft = filled()
+    const key = processLaunchVariants(draft, 'variants')[0]!.key
+    draft = setProcessLaunchVariantField(
+      draft,
+      'variants',
+      key,
+      'refs',
+      setProcessLaunchRef(refsOf(draft), 'role:web', { patchTools: PATCH_FILE }),
+    )
     const variants = processLaunchVariants(draft, 'variants')
-    const [row] = processLaunchVariantRows(variants, {
-      message: 'x',
-      fieldKey: 'y',
-      variantKey: variants[0]!.key,
+    const roots = [
+      { scope: 'group' as const, toolsProjectId: 'g-tools', label: 'Acme group tools', files: [] },
+    ]
+    expect(processLaunchVariantRows(variants, [], [], roots)[0]!.chips[2]).toEqual({
+      key: 'patch:role:web',
+      kind: 'tools',
+      file: {
+        path: PATCH_FILE.path,
+        scope: 'group',
+        toolsProjectId: 'g-tools',
+        ownerLabel: 'Acme group tools',
+      },
     })
-    expect(row).toMatchObject({ name: 'Variant 1', unnamed: true, bad: true, chips: [] })
+    expect(processLaunchVariantRows(variants, [])[0]!.chips[2]).toEqual({
+      key: 'patch:role:web',
+      kind: 'tools',
+      file: { path: PATCH_FILE.path, scope: 'group' },
+    })
+  })
+
+  it('numbers a variant with no name, and marks the one with a problem shown', () => {
+    const draft = addProcessLaunchVariant(
+      processLaunchDraft(INPUTS, ONE_REPO),
+      INPUTS[2]!,
+      ONE_REPO,
+    )
+    const variants = processLaunchVariants(draft, 'variants')
+    const rows = processLaunchVariantRows(variants, [
+      { message: 'x', fieldKey: 'y', variantKey: variants[1]!.key },
+    ])
+    expect(rows[0]).toMatchObject({ name: 'Variant 1', unnamed: true, bad: false, chips: [] })
+    expect(rows[1]).toMatchObject({ name: 'Variant 2', bad: true })
   })
 
   it('names a patch note by its label', () => {
@@ -407,10 +549,10 @@ describe('processLaunchVariantRows', () => {
       variants: [{ label: 'A', values: { refs: [{ project: 'app', ref: 'x', patchNote: 'n1' }] } }],
     })
     const variants = processLaunchVariants(draft, 'variants')
-    const [row] = processLaunchVariantRows(variants, undefined, [{ id: 'n1', label: 'Trail' }])
-    expect(row!.chips.map((c) => [c.kind, c.text])).toEqual([
-      ['ref', 'x'],
-      ['patch', 'Trail'],
+    const [row] = processLaunchVariantRows(variants, [], [{ id: 'n1', label: 'Trail' }])
+    expect(row!.chips).toEqual([
+      { key: 'ref:project:app', kind: 'ref', text: 'x' },
+      { key: 'patch:project:app', kind: 'patch', text: 'Trail' },
     ])
   })
 
@@ -418,8 +560,8 @@ describe('processLaunchVariantRows', () => {
     const draft = processLaunchDraft(INPUTS, ONE_REPO, {
       variants: [{ label: 'A', values: { refs: [{ project: 'app', ref: 'x', patch: 'diff' }] } }],
     })
-    const [row] = processLaunchVariantRows(processLaunchVariants(draft, 'variants'), undefined)
-    expect(row!.chips[1]!.text).toBe('A patch')
+    const [row] = processLaunchVariantRows(processLaunchVariants(draft, 'variants'), [])
+    expect(row!.chips[1]).toMatchObject({ kind: 'patch', text: 'A patch' })
   })
 })
 
@@ -567,5 +709,248 @@ describe('an input required by a choice', () => {
     expect(processLaunchInputValues([input], draft).variants).toEqual([
       { id: 'short', label: 'Short', values: { runBy: 'agent' } },
     ])
+  })
+})
+
+describe('tools files', () => {
+  const SCRIPT = { tools: 'project' as const, path: 'scripts/trial-journey.spec.ts' }
+  const TOOLS_INPUTS: ProcessInput[] = [
+    { name: 'script', label: 'Script', kind: 'tools-file', required: true },
+    {
+      name: 'journeys',
+      label: 'Journeys',
+      kind: 'variants',
+      fields: [{ name: 'file', label: 'File', kind: 'tools-file' }],
+    },
+  ]
+  const repos = processLaunchRepos({ kind: 'project', projectId: 'p' }, undefined)
+
+  it('reads a tools file an agent named, and nothing that is not one', () => {
+    expect(processLaunchDraft(TOOLS_INPUTS, repos, { script: SCRIPT }).values.script).toEqual(
+      SCRIPT,
+    )
+    expect(processLaunchDraft(TOOLS_INPUTS, repos, { script: 'a.ts' }).values.script).toBe('')
+    expect(
+      processLaunchDraft(TOOLS_INPUTS, repos, { script: { tools: 'x', path: 'a' } }).values.script,
+    ).toBe('')
+  })
+
+  it('sends the picked file to the launch as its reference', () => {
+    const one = TOOLS_INPUTS.slice(0, 1)
+    const draft = setProcessLaunchValue(processLaunchDraft(one, repos), 'script', SCRIPT)
+    expect(processLaunchInputValues(one, draft)).toEqual({ script: SCRIPT })
+    expect(processLaunchProblem(one, draft)).toBeUndefined()
+  })
+
+  it('marks a tools file left out', () => {
+    const one = TOOLS_INPUTS.slice(0, 1)
+    const draft = processLaunchDraft(one, repos)
+    expect(processLaunchInputValues(one, draft)).toEqual({})
+    expect(processLaunchProblem(one, draft)?.fieldKey).toBe('script')
+  })
+
+  it('sends a variant’s tools file, and folds it to the file’s path', () => {
+    const start = processLaunchDraft(TOOLS_INPUTS, repos, {
+      script: SCRIPT,
+      journeys: [{ id: 'a', label: 'A', values: { file: { tools: 'group', path: 'reset.sh' } } }],
+    })
+    expect(processLaunchInputValues(TOOLS_INPUTS, start).journeys).toEqual([
+      { id: 'a', label: 'A', values: { file: { tools: 'group', path: 'reset.sh' } } },
+    ])
+    const rows = processLaunchVariantRows(processLaunchVariants(start, 'journeys'), [])
+    expect(rows[0]?.chips).toEqual([{ key: 'file:file', kind: 'file', text: 'reset.sh' }])
+  })
+})
+
+describe('processLaunchPlainProblem', () => {
+  it('names a variant by its place, never by an id', () => {
+    const draft = processLaunchDraft(INPUTS, ONE_REPO)
+    expect(
+      processLaunchPlainProblem(INPUTS, draft, 'Variants: variant 1 needs an id and a label.'),
+    ).toBe('Variants: variant 1 needs a label.')
+  })
+
+  it('names a variant called twice by the later one’s label', () => {
+    let draft = addProcessLaunchVariant(processLaunchDraft(INPUTS, ONE_REPO), INPUTS[2]!, ONE_REPO)
+    const [first, second] = processLaunchVariants(draft, 'variants')
+    draft = setProcessLaunchVariantLabel(draft, 'variants', first!.key, 'short sign-up')
+    draft = setProcessLaunchVariantLabel(draft, 'variants', second!.key, 'Short Sign-up')
+    expect(
+      processLaunchPlainProblem(
+        INPUTS,
+        draft,
+        'Variants: more than one variant is called "short-sign-up".',
+      ),
+    ).toBe('Variants: more than one variant is called "Short Sign-up".')
+  })
+
+  it('leaves any other words as they are', () => {
+    const draft = processLaunchDraft(INPUTS, ONE_REPO)
+    expect(processLaunchPlainProblem(INPUTS, draft, 'Account is required.')).toBe(
+      'Account is required.',
+    )
+    expect(
+      processLaunchPlainProblem(INPUTS, draft, 'Variants: variant 2 needs an id and a label.'),
+    ).toBe('Variants: variant 2 needs an id and a label.')
+  })
+})
+
+describe('processLaunchProblems', () => {
+  it('has none for a filled form', () => {
+    expect(processLaunchProblems(INPUTS, filled())).toEqual([])
+  })
+
+  it('lists every field left out, in the order the form draws them', () => {
+    const draft = processLaunchDraft(INPUTS, STACK)
+    const key = processLaunchVariants(draft, 'variants')[0]!.key
+    expect(processLaunchProblems(INPUTS, draft)).toEqual([
+      { message: 'Account is required.', fieldKey: 'account' },
+      {
+        message: 'Variants: Variant 1: Refs is required.',
+        fieldKey: `variants.${key}.refs`,
+        variantKey: key,
+      },
+      { message: 'Rounds is required.', fieldKey: 'rounds' },
+      { message: 'What to check is required.', fieldKey: 'focus' },
+    ])
+  })
+
+  it('starts with the same problem the card names first', () => {
+    const draft = addProcessLaunchVariant(filled(), INPUTS[2]!, STACK)
+    expect(processLaunchProblems(INPUTS, draft)[0]).toEqual(processLaunchProblem(INPUTS, draft))
+  })
+
+  it('lists a problem in each variant, and a label two share on the later one', () => {
+    let draft = addProcessLaunchVariant(filled(), INPUTS[2]!, STACK)
+    draft = addProcessLaunchVariant(draft, INPUTS[2]!, STACK)
+    const [, second, third] = processLaunchVariants(draft, 'variants')
+    draft = setProcessLaunchVariantLabel(draft, 'variants', third!.key, 'short sign-up')
+    expect(processLaunchProblems(INPUTS, draft)).toEqual([
+      {
+        message: 'Variants: Variant 2: Refs is required.',
+        fieldKey: `variants.${second!.key}.refs`,
+        variantKey: second!.key,
+      },
+      {
+        message: 'Variants: more than one variant is called "short sign-up".',
+        fieldKey: `variants.${third!.key}.label`,
+        variantKey: third!.key,
+      },
+      {
+        message: 'Variants: short sign-up: Refs is required.',
+        fieldKey: `variants.${third!.key}.refs`,
+        variantKey: third!.key,
+      },
+    ])
+  })
+
+  it('says a required list is left out when no variant is there', () => {
+    const key = processLaunchVariants(filled(), 'variants')[0]!.key
+    const draft = removeProcessLaunchVariant(filled(), 'variants', key)
+    expect(processLaunchProblems(INPUTS, draft)).toEqual([
+      { message: 'Variants is required.', fieldKey: 'variants' },
+    ])
+  })
+
+  it('blames an input required by a choice, not the choice', () => {
+    const inputs: ProcessInput[] = [
+      {
+        name: 'mode',
+        label: 'Mode',
+        kind: 'choice',
+        options: [
+          { value: 'a', label: 'A' },
+          { value: 'b', label: 'B' },
+        ],
+      },
+      {
+        name: 'script',
+        label: 'Script',
+        kind: 'note-reference',
+        requiredWhen: { input: 'mode', is: 'b' },
+      },
+    ]
+    const draft = setProcessLaunchValue(processLaunchDraft(inputs, ONE_REPO), 'mode', 'b')
+    expect(processLaunchProblems(inputs, draft)).toEqual([
+      { message: 'Script is required when Mode is B.', fieldKey: 'script' },
+    ])
+    const wrong = setProcessLaunchValue(draft, 'mode', 'c')
+    expect(processLaunchProblems(inputs, wrong).map((p) => p.fieldKey)).toEqual(['mode'])
+  })
+})
+
+describe('what the card marks', () => {
+  const fresh = () => processLaunchDraft(INPUTS, STACK)
+  const keyOf = (draft: ReturnType<typeof fresh>) =>
+    processLaunchVariants(draft, 'variants')[0]!.key
+
+  it('marks nothing on a fresh card, and says its first problem quietly', () => {
+    const draft = fresh()
+    expect(processLaunchMarked(processLaunchProblems(INPUTS, draft), draft)).toEqual([])
+    expect(processLaunchProblemTone(draft)).toBe('hint')
+  })
+
+  it('marks a field once it was edited and left with its problem', () => {
+    const draft = leaveProcessLaunchField(fresh(), 'rounds')
+    const marked = processLaunchMarked(processLaunchProblems(INPUTS, draft), draft)
+    expect(marked.map((p) => p.fieldKey)).toEqual(['rounds'])
+    expect(processLaunchFieldMarked(marked, 'rounds')).toBe(true)
+    expect(processLaunchFieldMarked(marked, 'account')).toBe(false)
+    expect(processLaunchProblemTone(draft)).toBe('hint')
+  })
+
+  it('marks nothing for a field left once it holds no problem', () => {
+    let draft = leaveProcessLaunchField(fresh(), 'rounds')
+    draft = setProcessLaunchValue(draft, 'rounds', '3')
+    expect(processLaunchMarked(processLaunchProblems(INPUTS, draft), draft)).toEqual([])
+  })
+
+  it('remembers a field left once', () => {
+    const once = leaveProcessLaunchField(fresh(), 'rounds')
+    expect(leaveProcessLaunchField(once, 'rounds')).toBe(once)
+    expect(leaveProcessLaunchField(once, 'focus').left).toEqual(['rounds', 'focus'])
+  })
+
+  it('marks every problem, out loud, once Start run is pressed', () => {
+    const draft = pressProcessLaunch(fresh())
+    const problems = processLaunchProblems(INPUTS, draft)
+    expect(processLaunchMarked(problems, draft)).toEqual(problems)
+    expect(processLaunchProblemTone(draft)).toBe('error')
+    expect(pressProcessLaunch(draft)).toBe(draft)
+  })
+
+  it('never marks a problem that names no field', () => {
+    const draft = leaveProcessLaunchField(fresh(), '')
+    expect(processLaunchMarked([{ message: 'x', fieldKey: '' }], draft)).toEqual([])
+  })
+
+  it('marks only the ref that was edited and left empty, until Start run is pressed', () => {
+    let draft = fresh()
+    const fieldKey = `variants.${keyOf(draft)}.refs`
+    const [backend, web] = refsOf(draft)
+    draft = leaveProcessLaunchField(draft, processLaunchRefRowKey(fieldKey, backend!))
+    const marked = processLaunchMarked(processLaunchProblems(INPUTS, draft), draft)
+    expect(marked.map((p) => p.fieldKey)).toEqual([fieldKey])
+    expect(processLaunchRefMarked(marked, draft, fieldKey, backend!)).toBe(true)
+    expect(processLaunchRefMarked(marked, draft, fieldKey, web!)).toBe(false)
+    const pressed = pressProcessLaunch(draft)
+    expect(processLaunchRefMarked(marked, pressed, fieldKey, web!)).toBe(true)
+  })
+
+  it('never marks a ref that holds one, nor a ref whose field shows no problem', () => {
+    const draft = pressProcessLaunch(fresh())
+    const fieldKey = `variants.${keyOf(draft)}.refs`
+    const [backend] = refsOf(draft)
+    const filledRow = { ...backend!, ref: 'main' }
+    const marked = [{ message: 'x', fieldKey }]
+    expect(processLaunchRefMarked(marked, draft, fieldKey, filledRow)).toBe(false)
+    expect(processLaunchRefMarked([], draft, fieldKey, backend!)).toBe(false)
+  })
+
+  it('names a ref row after its field and repo', () => {
+    const [backend] = refsOf(fresh())
+    expect(processLaunchRefRowKey('variants.v0.refs', backend!)).toBe(
+      'variants.v0.refs#role:backend',
+    )
   })
 })

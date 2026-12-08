@@ -1,25 +1,43 @@
 import type { ProcessDecisionClient, ProcessGroupRun } from 'thefactory-tools/types'
+import { GROUP_SIGN_OFF_TEXT } from '../utils/groupSignOffConstants'
 import type {
   GroupReviewHandoffAction,
   GroupSignOffData,
   GroupSignOffDecisionBody,
 } from '../utils/groupSignOffTypes'
+import type { ChatAttachmentFile } from './chatAttachmentUploadTypes'
 import { client } from './generated/client.gen'
 import {
   bringInProcessGroupPushedCommits,
   completeProcessGroupRun,
   deliverProcessGroupReviewHandoff,
   getProcessGroupSignOff,
+  holdProcessGroupRunComplete,
+  resumeProcessGroupRunComplete,
   retryProcessGroupPullRequests,
+  setProcessGroupRecordingLink,
   signOffProcessGroupRun,
+  uploadProcessGroupRecordingFile,
 } from './generated/sdk.gen'
-import type { GetProcessGroupSignOffResponse } from './generated/types.gen'
+import type { GetProcessGroupSignOffResponse, TicketRecording } from './generated/types.gen'
+import { sendRawFile, type RawFileUploadOptions } from './rawFileUpload'
 
-function signOffData(data: GetProcessGroupSignOffResponse): GroupSignOffData {
-  const legacy = data as typeof data & { walkthrough?: GroupSignOffData['walkthrough'] }
+/** Prefer the ticket recording; adapt older responses that only carry a flat walkthrough. */
+function signOffData(
+  data: GetProcessGroupSignOffResponse & {
+    walkthrough?: TicketRecording['script'][number]['items']
+  },
+): GroupSignOffData {
+  if (data.recording) return data as GroupSignOffData
+  const byProject = new Map<string, TicketRecording['script'][number]>()
+  for (const item of data.walkthrough ?? []) {
+    const leg = byProject.get(item.projectId) ?? { projectId: item.projectId, items: [] }
+    leg.items.push(item)
+    byProject.set(item.projectId, leg)
+  }
   return {
     ...data,
-    walkthrough: data.recording?.script.flatMap((leg) => leg.items) ?? legacy.walkthrough ?? [],
+    recording: { script: [...byProject.values()], extras: [], videos: [] },
   } as GroupSignOffData
 }
 
@@ -63,6 +81,32 @@ export async function completeGroupSignOff(
   return data
 }
 
+/** Hold the final steps of a group run's Complete: nothing more is approved or merged. */
+export async function holdGroupSignOffComplete(
+  groupRunId: string,
+  body: { decidedVia: ProcessDecisionClient },
+): Promise<ProcessGroupRun> {
+  const { data } = await holdProcessGroupRunComplete({
+    path: { groupRunId },
+    body,
+    throwOnError: true,
+  })
+  return data
+}
+
+/** Resume a held Complete from where it was. */
+export async function resumeGroupSignOffComplete(
+  groupRunId: string,
+  body: { decidedVia: ProcessDecisionClient },
+): Promise<ProcessGroupRun> {
+  const { data } = await resumeProcessGroupRunComplete({
+    path: { groupRunId },
+    body,
+    throwOnError: true,
+  })
+  return data
+}
+
 /** Try again what failed of an approved sign-off. */
 export async function retryGroupSignOff(groupRunId: string): Promise<GroupSignOffData> {
   const { data } = await retryProcessGroupPullRequests({
@@ -79,6 +123,50 @@ export async function bringInGroupSignOffPushed(groupRunId: string): Promise<Gro
     throwOnError: true,
   })
   return signOffData(data)
+}
+
+/** Save the ticket's primary Loom link. The answer is the recording; nothing is posted or decided. */
+export async function saveGroupRecordingLink(
+  groupRunId: string,
+  url: string,
+): Promise<TicketRecording> {
+  const { data } = await setProcessGroupRecordingLink({
+    path: { groupRunId },
+    body: { url },
+    throwOnError: true,
+  })
+  return data
+}
+
+/**
+ * File a video on the ticket's report. A web file uses the generated route.
+ * A native pick is a uri, which that route's Blob body cannot carry, so it
+ * goes through the same raw upload the walkthrough already uses. Neither
+ * fills {{loom}} nor adds a Slack attachment.
+ */
+export async function uploadGroupRecordingFile(
+  groupRunId: string,
+  file: ChatAttachmentFile,
+  options: RawFileUploadOptions,
+): Promise<TicketRecording> {
+  if ('blob' in file) {
+    const { data } = await uploadProcessGroupRecordingFile({
+      path: { groupRunId },
+      query: { name: file.name },
+      body: file.blob,
+      throwOnError: true,
+    })
+    return data
+  }
+  return sendRawFile(
+    `/api/v1/process-group-runs/${encodeURIComponent(groupRunId)}/recording/file?name=${encodeURIComponent(file.name)}`,
+    file,
+    options,
+    {
+      failed: GROUP_SIGN_OFF_TEXT.recordingUploadFailed,
+      noUriSender: GROUP_SIGN_OFF_TEXT.recordingUploadNoSender,
+    },
+  )
 }
 
 /** An attachment's bytes, through the bearer-authenticated client: a plain link would be refused. */

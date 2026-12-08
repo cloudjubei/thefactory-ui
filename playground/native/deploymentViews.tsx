@@ -11,6 +11,20 @@ import DeploymentProjectPage from '../../src/native/compound/deployment/Deployme
 import {
   AMPLIFY_RECIPE,
   CARRY_ON_ASKED,
+  CI_CARRY_ASKED,
+  CI_FAILED,
+  ENDING_SOON,
+  ENVIRONMENT_FAILED,
+  FIXER_CHAT,
+  FIXING,
+  GROUP_RESTARTED,
+  GROUP_RESTARTED_RUNS,
+  GROUP_START_ASK,
+  GROUP_STOPPED,
+  GROUP_STOPPED_RUNS,
+  NEEDS_RUNNING_STEPS,
+  START_ASK,
+  STARTING_NEEDED,
   DEPLOY_EDIT_STEPS,
   DEPLOY_FAILED,
   DEPLOY_PASSED,
@@ -37,6 +51,7 @@ import {
   recipeDraft,
 } from '../scenes/deploymentFixtures'
 import { OnAwsSignIn } from '../scenes/awsSignInFixtures'
+import { OnFixtures } from '../scenes/onFixtures'
 import type { NativeView } from './views'
 
 const noop = () => {}
@@ -136,6 +151,49 @@ const PROJECT_STATES: Record<string, () => ReactNode> = {
       <Project deployment={projectDeployment({ recipe: AMPLIFY_RECIPE, runs: [DEPLOY_SIGN_IN] })} />
     </OnAwsSignIn>
   ),
+  'start-asks-aws': () => (
+    <OnAwsSignIn standing="not-connected">
+      <Project deployment={projectDeployment({ recipe: AMPLIFY_RECIPE, signInAsk: START_ASK })} />
+    </OnAwsSignIn>
+  ),
+  'ending-soon': () => (
+    <OnAwsSignIn standing="signed-in">
+      <Project deployment={projectDeployment({ recipe: AMPLIFY_RECIPE, runs: [ENDING_SOON] })} />
+    </OnAwsSignIn>
+  ),
+  'stopped-start-again': () => (
+    <Project deployment={projectDeployment({ recipe: RELEASE_RECIPE, runs: [STOPPED, ...PAST] })} />
+  ),
+  'fixer-working': () => (
+    <OnFixtures routes={{ 'POST /api/v1/chats/get': () => FIXER_CHAT }}>
+      <Project deployment={projectDeployment({ recipe: RELEASE_RECIPE, runs: [FIXING] })} />
+    </OnFixtures>
+  ),
+  'environment-failed': () => (
+    <Project
+      deployment={projectDeployment({ recipe: RELEASE_RECIPE, runs: [ENVIRONMENT_FAILED] })}
+    />
+  ),
+  'starting-needed': () => (
+    <Project
+      deployment={projectDeployment({
+        recipe: { version: 1, steps: NEEDS_RUNNING_STEPS, updatedAt: 0 },
+        runs: [STARTING_NEEDED],
+      })}
+    />
+  ),
+  'ci-failed': () => (
+    <Project deployment={projectDeployment({ recipe: RELEASE_RECIPE, runs: [CI_FAILED] })} />
+  ),
+  'ci-carry-asked': () => (
+    <Project deployment={projectDeployment({ recipe: RELEASE_RECIPE, runs: [CI_CARRY_ASKED] })} />
+  ),
+  'needs-running-edit': () => (
+    <Project
+      deployment={projectDeployment({ recipe: RELEASE_RECIPE })}
+      draft={recipeDraft(NEEDS_RUNNING_STEPS.slice(0, 3))}
+    />
+  ),
   'deploy-edit': () => (
     <Project
       deployment={projectDeployment({ recipe: AMPLIFY_RECIPE })}
@@ -154,6 +212,25 @@ const PROJECT_STATES: Record<string, () => ReactNode> = {
 }
 
 const GROUP_STATES: Record<string, () => ReactNode> = {
+  'start-asks-aws': () => (
+    <OnAwsSignIn standing="not-connected">
+      <Group
+        deployment={groupDeployment({
+          runs: GROUP_PAST_RUNS,
+          groupRuns: [GROUP_PAST],
+          signInAsk: GROUP_START_ASK,
+        })}
+      />
+    </OnAwsSignIn>
+  ),
+  'stopped-member': () => (
+    <Group deployment={groupDeployment({ runs: GROUP_STOPPED_RUNS, groupRuns: [GROUP_STOPPED] })} />
+  ),
+  'restarted-member': () => (
+    <Group
+      deployment={groupDeployment({ runs: GROUP_RESTARTED_RUNS, groupRuns: [GROUP_RESTARTED] })}
+    />
+  ),
   start: () => (
     <Group deployment={groupDeployment({ runs: GROUP_PAST_RUNS, groupRuns: [GROUP_PAST] })} />
   ),

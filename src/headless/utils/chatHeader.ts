@@ -68,11 +68,13 @@ export function chatMessagesCost(
 }
 
 function storyRef(input: ChatHeaderInput, storyId: string): string {
+  if (input.tools) return `${input.tools.name} #${input.tools.ref}`
   const idx = input.storyDisplayIndex?.(storyId)
   return `#${typeof idx === 'number' ? idx : storyId.slice(0, 6)}`
 }
 
 function featureRef(input: ChatHeaderInput, storyId: string, featureId: string): string {
+  if (input.tools) return `${input.tools.name} #${input.tools.ref}`
   const idx = input.featureDisplayIndex?.(storyId, featureId)
   return `${storyRef(input, storyId)}.${typeof idx === 'number' ? idx : featureId.slice(0, 6)}`
 }
@@ -89,6 +91,7 @@ function fallbackTitle(input: ChatHeaderInput): string {
     ...(input.groupName !== undefined ? { groupName: input.groupName } : {}),
     ...(input.storyDisplayIndex ? { storyDisplayIndex: input.storyDisplayIndex } : {}),
     ...(input.featureDisplayIndex ? { featureDisplayIndex: input.featureDisplayIndex } : {}),
+    ...(input.tools ? { tools: input.tools } : {}),
   })
 }
 
@@ -98,10 +101,12 @@ function headerTitle(input: ChatHeaderInput, kind: ChatKind): string {
     return run?.title ?? (input.chatTitle?.trim() || CHAT_KIND_VIEW.run.label)
   }
   if (kind === 'story' && story && context.storyId) {
-    return `Story ${storyRef(input, context.storyId)} · ${story.title}`
+    const ref = storyRef(input, context.storyId)
+    return `${input.tools ? ref : `Story ${ref}`} · ${story.title}`
   }
   if (kind === 'feature' && feature && context.storyId && context.featureId) {
-    return `Feature ${featureRef(input, context.storyId, context.featureId)} · ${feature.title}`
+    const ref = featureRef(input, context.storyId, context.featureId)
+    return `${input.tools ? ref : `Feature ${ref}`} · ${feature.title}`
   }
   if (kind === 'request') return input.chatTitle?.trim() || CHAT_KIND_VIEW.request.label
   return fallbackTitle(input)
@@ -137,7 +142,11 @@ function headerContext(input: ChatHeaderInput, kind: ChatKind): string {
   switch (kind) {
     case 'run': {
       const storyId = run?.storyId ?? context.storyId
-      const where = storyId ? `Story ${storyRef(input, storyId)}` : run?.plan.name
+      const where = storyId
+        ? input.tools
+          ? storyRef(input, storyId)
+          : `Story ${storyRef(input, storyId)}`
+        : run?.plan.name
       return [where, runStepName(input)].filter(Boolean).join(' · ') || project
     }
     case 'story': {

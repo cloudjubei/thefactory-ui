@@ -1294,7 +1294,13 @@ describe('toolAskCardView — moving a Jira ticket', () => {
       tag: 'Jira',
       headline: 'Move ZNR-780 to Done',
       verb: 'Move',
-      body: { kind: 'ticket-move', ticketKey: 'ZNR-780', target: 'Done', comment: 'Shipped' },
+      body: {
+        kind: 'ticket-move',
+        provider: 'jira',
+        ticketKey: 'ZNR-780',
+        target: 'Done',
+        comment: 'Shipped',
+      },
     })
   })
 
@@ -1307,13 +1313,52 @@ describe('toolAskCardView — moving a Jira ticket', () => {
       },
     })
     expect(view.headline).toBe('Move ENG-2')
-    expect(view.body).toEqual({ kind: 'ticket-move', ticketKey: 'ENG-2', target: '31' })
+    expect(view.body).toEqual({
+      kind: 'ticket-move',
+      provider: 'jira',
+      ticketKey: 'ENG-2',
+      target: '31',
+    })
   })
 
   it('still asks when the agent named no ticket or target', () => {
     const view = toolAskCardView({ label: 'transitionJiraIssue', args: {} })
     expect(view.headline).toBe('Move a ticket')
-    expect(view.body).toEqual({ kind: 'ticket-move', ticketKey: '' })
+    expect(view.body).toEqual({ kind: 'ticket-move', provider: 'jira', ticketKey: '' })
+  })
+})
+
+describe('toolAskCardView — moving an Azure DevOps work item', () => {
+  it('shows a state move as the work item and its state, tagged Azure DevOps', () => {
+    expect(
+      toolAskCardView({
+        label: 'transitionAzureWorkItem',
+        toolName: 'transitionAzureWorkItem',
+        args: { id: 4241, state: 'Resolved' },
+      }),
+    ).toEqual({
+      tone: 'ask',
+      icon: 'work-item',
+      ask: 'The agent wants to move a ticket',
+      tag: 'Azure DevOps',
+      headline: 'Move 4241 to Resolved',
+      verb: 'Move',
+      body: {
+        kind: 'ticket-move',
+        provider: 'azure-devops',
+        ticketKey: '4241',
+        target: 'Resolved',
+      },
+    })
+  })
+
+  it('names a state of digits as it is, under a CLI’s prefixed call', () => {
+    const view = toolAskCardView({
+      label: 'mcp__thefactory__transitionAzureWorkItem',
+      detail: { tool: 'mcp__thefactory__transitionAzureWorkItem', args: { id: '7', state: '2' } },
+    })
+    expect(view.headline).toBe('Move 7 to 2')
+    expect(view.tag).not.toBe('Jira')
   })
 })
 

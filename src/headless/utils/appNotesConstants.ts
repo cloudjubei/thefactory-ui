@@ -114,3 +114,9 @@ export const APP_POINTING_TEXT = {
   page: 'Page',
   markSurface: 'Drag across an area',
 } as const
+
+/**
+ * A note's thumbnail never shrinks its picture below this many of the picture's pixels across: a
+ * larger picture shows its top-left part, readable, instead of the whole squashed.
+ */
+export const APP_NOTE_PICTURE_READABLE_PX = 160

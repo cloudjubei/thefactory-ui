@@ -22,6 +22,12 @@ describe('ticketPostView', () => {
     expect(ticketPostView(post)).toBeUndefined()
   })
 
+  it('names an Azure DevOps work item by its number, not its organization', () => {
+    const item = ticket('acme/4241', { provider: 'azure-devops', posts: false, why: OFF })
+    expect(ticketPostView({ tickets: [item] })?.line).toContain('4241')
+    expect(ticketPostView({ tickets: [item] })?.line).not.toContain('acme/')
+  })
+
   it('says where the comment goes, and gives it word for word', () => {
     expect(ticketPostView({ tickets: [ticket('ENG-7')], comment: COMMENT })).toEqual({
       line: 'Posts a comment on ENG-7.',

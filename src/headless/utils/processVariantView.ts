@@ -4,6 +4,7 @@ import { isWalkthroughProof, processStepStates } from 'thefactory-tools/utils'
 import { SIGNOFF_VERDICT_TONES, SIGNOFF_VERDICT_WORDS } from './checkMethodConstants'
 import type { SignoffVerdict } from './checkMethodTypes'
 import { processLaunchShortRef } from './processLaunchForm'
+import { patchToolsChipOf } from './toolsFileChip'
 import {
   PROCESS_VARIANT_BADGE,
   PROCESS_VARIANT_COPY,
@@ -101,16 +102,31 @@ function laneStatus(
 function factsOf(values: Readonly<Record<string, unknown>> | undefined): ProcessVariantFact[] {
   return Object.values(values ?? {}).flatMap((value) => {
     if (!Array.isArray(value)) return []
-    return value.flatMap((entry: { ref?: unknown; patch?: unknown; role?: unknown }, at) => {
-      if (typeof entry?.ref !== 'string') return []
-      const key = `${String(entry.role ?? '')}:${at}`
-      return [
-        { key: `ref:${key}`, kind: 'ref' as const, text: processLaunchShortRef(entry.ref) },
-        ...(typeof entry.patch === 'string' && entry.patch
-          ? [{ key: `patch:${key}`, kind: 'patch' as const, text: PROCESS_VARIANT_COPY.patchChip }]
-          : []),
-      ]
-    })
+    return value.flatMap(
+      (
+        entry: {
+          ref?: unknown
+          patch?: unknown
+          role?: unknown
+          patchTools?: unknown
+          patchFrom?: unknown
+        },
+        at,
+      ): ProcessVariantFact[] => {
+        if (typeof entry?.ref !== 'string') return []
+        const key = `${String(entry.role ?? '')}:${at}`
+        const file = patchToolsChipOf(entry)
+        const patch: ProcessVariantFact[] = file
+          ? [{ key: `patch:${key}`, kind: 'tools', file }]
+          : typeof entry.patch === 'string' && entry.patch
+            ? [{ key: `patch:${key}`, kind: 'patch', text: PROCESS_VARIANT_COPY.patchChip }]
+            : []
+        return [
+          { key: `ref:${key}`, kind: 'ref', text: processLaunchShortRef(entry.ref) },
+          ...patch,
+        ]
+      },
+    )
   })
 }
 

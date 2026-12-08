@@ -10,13 +10,16 @@ import {
   toChatAppNote,
 } from './remoteBrowser'
 import { normalizeAddress } from './webAddress'
+import { agentPageOf } from './remoteBrowserAgent'
 import {
+  REMOTE_BROWSER_AGENT_CLEAR_MS,
   REMOTE_BROWSER_EMPTY_STATE,
   REMOTE_BROWSER_EVENT,
   REMOTE_BROWSER_MESSAGE,
   REMOTE_BROWSER_TEXT,
 } from './remoteBrowserConstants'
 import type {
+  RemoteBrowserAgentActivityEvent,
   RemoteBrowserBox,
   RemoteBrowserFrame,
   RemoteBrowserInput,
@@ -61,6 +64,7 @@ export class RemoteBrowserStore {
   private readonly followed: string[]
   private readonly sessionProjects = new Map<string, string>()
   private readonly noteProjects = new Map<string, string>()
+  private agentClear: ReturnType<typeof setTimeout> | null = null
 
   private readonly options: RemoteBrowserStoreOptions
 
@@ -94,6 +98,9 @@ export class RemoteBrowserStore {
         this.follow(data.projectId)
         void this.refresh(data.projectId)
       }),
+      socket.on<RemoteBrowserAgentActivityEvent>(REMOTE_BROWSER_EVENT.agentActivity, (data) =>
+        this.onAgentActivity(data),
+      ),
       socket.onReconnect(() => {
         this.watching = null
         void this.refresh()
@@ -104,6 +111,7 @@ export class RemoteBrowserStore {
 
   stop(): void {
     this.started = false
+    this.stopAgentClear()
     this.sync()
     this.offs.splice(0).forEach((off) => off())
   }
@@ -203,35 +211,13 @@ export class RemoteBrowserStore {
 
   async close(): Promise<void> {
     const session = shownSession(this.state)
-    if (!session || session.holder?.kind === 'agent' || this.closing === session.sessionId) return
-    const before = this.state
-    this.closing = session.sessionId
-    const sessions = before.sessions.filter((s) => s.sessionId !== session.sessionId)
-    const next = newest(sessions)
-    this.set({ sessions, draft: null })
-    if (next) this.showSession(next)
-    else this.set({ shownId: null, status: 'idle', frame: null, address: '', title: '' })
-    this.sync()
-    try {
-      await this.options.api.close(
-        this.projectOf(session.sessionId),
-        this.options.context,
-        session.sessionId,
-      )
-    } catch {
-      this.set({
-        sessions: before.sessions,
-        shownId: before.shownId,
-        status: before.status,
-        frame: before.frame,
-        address: before.address,
-        title: before.title,
-        error: REMOTE_BROWSER_TEXT.closeFailed,
-      })
-      this.sync()
-    } finally {
-      this.closing = null
-    }
+    if (session && session.holder?.kind !== 'agent') await this.closeSession(session)
+  }
+
+  /** Closes the chat's agent's page, as the person asks once the agent is done with it. */
+  async closeAgentPage(): Promise<void> {
+    const session = agentPageOf(this.state)
+    if (session) await this.closeSession(session)
   }
 
   setMode(mode: RemoteBrowserMode): void {
@@ -337,6 +323,41 @@ export class RemoteBrowserStore {
 
   dismissError(): void {
     this.set({ error: null })
+  }
+
+  private async closeSession(session: RemoteBrowserSession): Promise<void> {
+    if (this.closing === session.sessionId) return
+    const before = this.state
+    this.closing = session.sessionId
+    const sessions = before.sessions.filter((s) => s.sessionId !== session.sessionId)
+    this.set({ sessions })
+    if (session.sessionId === before.shownId) {
+      const next = newest(sessions)
+      this.set({ draft: null })
+      if (next) this.showSession(next)
+      else this.set({ shownId: null, status: 'idle', frame: null, address: '', title: '' })
+    }
+    this.sync()
+    try {
+      await this.options.api.close(
+        this.projectOf(session.sessionId),
+        this.options.context,
+        session.sessionId,
+      )
+    } catch {
+      this.set({
+        sessions: before.sessions,
+        shownId: before.shownId,
+        status: before.status,
+        frame: before.frame,
+        address: before.address,
+        title: before.title,
+        error: REMOTE_BROWSER_TEXT.closeFailed,
+      })
+      this.sync()
+    } finally {
+      this.closing = null
+    }
   }
 
   private follow(projectId: string): void {
@@ -548,6 +569,31 @@ export class RemoteBrowserStore {
     }
     this.watching = null
     this.set({ sessions, status: 'ended', draft: null })
+  }
+
+  private onAgentActivity({ projectId, chatKey, activity }: RemoteBrowserAgentActivityEvent): void {
+    const ours =
+      chatKey === getChatContextKey(this.options.context) ||
+      this.state.sessions.some((session) => session.sessionId === activity.sessionId)
+    if (!ours) return
+    this.follow(projectId)
+    if (activity.phase === 'start') {
+      this.stopAgentClear()
+      this.set({ agentActivity: activity })
+      return
+    }
+    const current = this.state.agentActivity
+    if (current?.sessionId !== activity.sessionId || current.action !== activity.action) return
+    this.stopAgentClear()
+    this.agentClear = setTimeout(() => {
+      this.agentClear = null
+      this.set({ agentActivity: null })
+    }, REMOTE_BROWSER_AGENT_CLEAR_MS)
+  }
+
+  private stopAgentClear(): void {
+    if (this.agentClear) clearTimeout(this.agentClear)
+    this.agentClear = null
   }
 
   private onRefused(data: SessionEvent & { error: string }): void {

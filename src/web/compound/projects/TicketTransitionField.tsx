@@ -56,11 +56,15 @@ function TransitionInput({
   statuses,
   provider,
 }: Pick<TicketTransitionFieldProps, 'value' | 'onChange' | 'statuses' | 'provider'>) {
-  if (statuses.kind === 'failed') {
+  if (statuses.kind === 'failed' || statuses.kind === 'typed') {
     return (
       <Field
         label={TICKET_TRANSITION_FIELD.label}
-        hint={TICKET_TRANSITION_FIELD.typeHint(statuses.reason)}
+        hint={
+          statuses.kind === 'typed'
+            ? statuses.hint
+            : TICKET_TRANSITION_FIELD.typeHint(statuses.reason)
+        }
       >
         <Input
           value={value}

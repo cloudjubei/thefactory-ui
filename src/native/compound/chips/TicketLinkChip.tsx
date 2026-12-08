@@ -1,7 +1,10 @@
 import { useState } from 'react'
 import { Linking, Text } from 'react-native'
 import {
+  DEFAULT_TICKET_PROVIDER,
   TICKET_CARD_TEXT,
+  openTicketLabel,
+  ticketProviderOfUrl,
   useTicketPreview,
   type TicketCardLayout,
   type TicketLink,
@@ -26,6 +29,7 @@ function TicketLinkSheet({
   onClose,
 }: Pick<TicketLinkChipProps, 'link' | 'layout'> & { onClose: () => void }) {
   const state = useTicketPreview(link.key, true)
+  const provider = ticketProviderOfUrl(link.url) ?? DEFAULT_TICKET_PROVIDER
   return (
     <BottomSheet
       isOpen
@@ -39,13 +43,14 @@ function TicketLinkSheet({
             void Linking.openURL(link.url)
           }}
         >
-          {TICKET_CARD_TEXT.open}
+          {openTicketLabel(provider)}
         </Button>
       }
     >
       <TicketPreviewPanel
         ticketKey={link.key}
         url={link.url}
+        provider={provider}
         state={state}
         {...(layout ? { layout } : {})}
       />
@@ -55,9 +60,9 @@ function TicketLinkSheet({
 
 /**
  * Native peer of [web's `TicketLinkChip`](../../../web/compound/chips/TicketLinkChip.tsx):
- * a link to a ticket on the chat's Jira site, inline in the text. There is no
+ * a link to a ticket on the chat's ticket site, inline in the text. There is no
  * hover on a phone, so a press opens the ticket's preview in a sheet, read the
- * first time it opens and kept for the session, with Open in Jira inside. A
+ * first time it opens and kept for the session, with the way to its system inside. A
  * ticket that could not be read says so, and the button still opens it.
  */
 export default function TicketLinkChip({ link, layout, initialOpen = false }: TicketLinkChipProps) {

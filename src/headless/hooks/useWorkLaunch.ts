@@ -124,7 +124,7 @@ export function useProjectWorkLaunch(projectId: string | undefined): {
   /** The agent work started in a chat runs on — the person's active one — as a launch carries it. */
   chatAgent: Record<string, unknown>
 } {
-  const { projects } = useProjects()
+  const { allProjects: projects } = useProjects()
   const agent = useWorkLaunchAgent()
   const project = projectId ? projects.find((p) => p.id === projectId) : undefined
   return {

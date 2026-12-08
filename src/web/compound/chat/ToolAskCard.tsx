@@ -7,6 +7,7 @@ import {
   IconDownload,
   IconFile,
   IconGlobe,
+  IconAzureDevOps,
   IconJira,
   IconMerge,
   IconPackage,
@@ -38,6 +39,7 @@ const ICONS: Record<ToolAskIcon, ComponentType<{ className?: string }>> = {
   run: IconPlay,
   stop: IconStop,
   ticket: IconJira,
+  'work-item': IconAzureDevOps,
   tool: IconWrench,
 }
 
@@ -50,6 +52,13 @@ export type ToolAskCardProps = {
   error?: string | null
   /** Why the card cannot be approved as it stands. */
   problem?: string
+  /** How the problem is said: quietly as a hint, or as an error. Defaults to an error. */
+  problemTone?: 'hint' | 'error'
+  /**
+   * Pressing the verb while there is a problem: the verb still looks held, and
+   * pressing it calls this rather than approving. Omitted: the verb cannot be pressed.
+   */
+  onBlockedApprove?: () => void
   /** False while what it acts on is still being read: the verb waits, with no problem to name. */
   ready?: boolean
   /** A control at the header's end, such as opening the card larger. */
@@ -72,6 +81,8 @@ export default function ToolAskCard({
   busy,
   error,
   problem,
+  problemTone = 'error',
+  onBlockedApprove,
   ready = true,
   headerAction,
   onApprove,
@@ -80,6 +91,7 @@ export default function ToolAskCard({
 }: ToolAskCardProps) {
   const Icon = ICONS[view.icon]
   const danger = view.tone === 'danger'
+  const held = problem !== undefined && onBlockedApprove !== undefined && ready && !busy
   return (
     <div
       className="flex min-h-0 flex-col overflow-hidden rounded-xl border-[1.5px] bg-(--surface-raised) shadow-sm"
@@ -120,7 +132,11 @@ export default function ToolAskCard({
       </div>
       <div className="flex shrink-0 flex-col gap-1.5 border-t border-(--border-subtle) px-3.5 py-2.5">
         {problem ? (
-          <div className="text-[12px] text-(--status-stuck-soft-fg)">{problem}</div>
+          <div
+            className={`text-[12px] ${problemTone === 'hint' ? 'text-(--text-muted)' : 'text-(--status-stuck-soft-fg)'}`}
+          >
+            {problem}
+          </div>
         ) : null}
         {error ? (
           <div className="rounded-md border border-(--status-stuck-soft-border) bg-(--status-stuck-soft-bg) px-2.5 py-1.5 text-[12px] text-(--status-stuck-soft-fg)">
@@ -131,9 +147,10 @@ export default function ToolAskCard({
           <Button
             size="sm"
             variant={danger ? 'danger' : 'primary'}
-            onClick={onApprove}
+            onClick={held ? onBlockedApprove : onApprove}
             loading={busy}
-            disabled={busy || !ready || problem !== undefined}
+            disabled={busy || !ready || (problem !== undefined && !held)}
+            aria-disabled={held || undefined}
           >
             {view.verb}
           </Button>

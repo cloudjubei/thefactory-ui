@@ -110,6 +110,8 @@ export {
   ProjectFileChip,
   ReferenceTextarea,
   RichText,
+  ToolsFilePicker,
+  type ToolsFilePickerProps,
   type FileDisplayProps,
   type FileInfoButtonProps,
   type FileInfoData,
@@ -191,15 +193,18 @@ export {
   type StatusChipProps,
 } from './compound/chips'
 export { TicketChip, type TicketChipProps } from './compound/chips'
+export { ToolsFileChip, type ToolsFileChipProps } from './compound/chips'
 export {
   TicketCard,
   TicketKeyLink,
   TicketLinkChip,
+  TicketMark,
   TicketPreviewPanel,
   TicketStatusLozenge,
   type TicketCardProps,
   type TicketKeyLinkProps,
   type TicketLinkChipProps,
+  type TicketMarkProps,
   type TicketPreviewPanelProps,
   type TicketStatusLozengeProps,
 } from './compound/chips'
@@ -1070,6 +1075,27 @@ export { default as ImportTicketsModal } from './compound/settings/ImportTickets
 export type { ImportTicketsModalProps } from './compound/settings/ImportTicketsModal'
 export { default as IngestionPanel } from './compound/settings/IngestionPanel'
 export { default as OverseerPanel } from './compound/settings/OverseerPanel'
+export { default as ProjectName, type ProjectNameProps } from './compound/chips/ProjectName'
+export { useKeepInView } from './hooks/useKeepInView'
+export {
+  default as RemoteUrlForm,
+  type RemoteUrlFormProps,
+} from './compound/settings/RemoteUrlForm'
+export {
+  default as ToolsRemoteSettings,
+  ToolsRemoteSection,
+  type ToolsRemoteSectionProps,
+  type ToolsRemoteSettingsProps,
+} from './compound/settings/ToolsRemoteSection'
+export {
+  default as ToolsStoryList,
+  type ToolsStoryListItem,
+  type ToolsStoryListProps,
+} from './compound/ownerTools/ToolsStoryList'
+export {
+  default as ProcessScriptPick,
+  type ProcessScriptPickProps,
+} from './compound/process/ProcessScriptPick'
 export {
   default as VideoSettings,
   VideoSettingsPanel,
@@ -1096,7 +1122,20 @@ export { default as DiagnosticsOverlay } from './compound/shell/DiagnosticsOverl
 export { default as WelcomeView } from './screens/WelcomeView'
 export { default as ProjectTimelineView } from './screens/ProjectTimelineView'
 export { default as ProcessesView } from './screens/ProcessesView'
-export { default as ProcessRunsView, type ProcessRunsViewProps } from './screens/ProcessRunsView'
+export {
+  default as ProcessRunsView,
+  ProcessRunList,
+  RunSection,
+  type ProcessRunsViewProps,
+} from './screens/ProcessRunsView'
+export {
+  default as OwnerToolsTabConnected,
+  OwnerToolsPanel,
+  OwnerToolsTab,
+  type OwnerToolsPanelProps,
+  type OwnerToolsTabConnectedProps,
+  type OwnerToolsTabProps,
+} from './screens/OwnerToolsView'
 export {
   default as EvidenceView,
   EvidenceViewBody,
@@ -1255,6 +1294,12 @@ export {
   default as GroupSignOff,
   type GroupSignOffProps,
 } from './compound/process/signoff/GroupSignOff'
+export type { GroupRecordingControls } from './compound/process/signoff/GroupRecordingPanel'
+export {
+  default as GroupSignOffDemo,
+  GroupSignOffDemoCard,
+  type GroupSignOffDemoCardProps,
+} from './compound/process/signoff/GroupSignOffDemo'
 export {
   default as SignOffOutputPanel,
   type SignOffOutputPanelProps,
@@ -1265,6 +1310,8 @@ export {
 } from './compound/process/signoff/TicketPostNote'
 export {
   GroupStoriesScreen,
+  GroupToolsStories,
+  GroupToolsStoriesSection,
   GroupStoryScreen,
   type GroupStoriesScreenProps,
   type GroupStoryScreenProps,
@@ -1432,11 +1479,15 @@ export {
   default as NoteForAgentPopover,
   type NoteForAgentPopoverProps,
 } from './compound/chat/NoteForAgentPopover'
-export { default as QueuePanel, type QueuePanelProps } from './compound/supervisor/QueuePanel'
 export {
-  default as SupervisorPanel,
-  type SupervisorPanelProps,
-} from './compound/supervisor/SupervisorPanel'
+  default as SupervisorButton,
+  type SupervisorButtonProps,
+} from './compound/supervisor/SupervisorButton'
+export {
+  default as SupervisorDrawer,
+  type SupervisorDrawerProps,
+} from './compound/supervisor/SupervisorDrawer'
+export { default as QueueChip, type QueueChipProps } from './compound/supervisor/QueueChip'
 export {
   default as LaunchPlanFirstToggle,
   type LaunchPlanFirstToggleProps,

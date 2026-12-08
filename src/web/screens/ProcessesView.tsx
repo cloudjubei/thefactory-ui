@@ -32,6 +32,7 @@ import {
   processStepSource,
   useActiveProject,
   useProjectChecks,
+  useToolsFiles,
   withProcessSpendCap,
   withProcessStepKind,
   PROCESS_STATISTICS_COPY,
@@ -43,6 +44,7 @@ import {
   type ProcessDefinition,
   type ProcessStep,
   type ProcessStepKind,
+  type ToolsTreeRoot,
   type ProcessWriteScope,
   processStepCheckIds,
   projectGeneratorsOf,
@@ -63,6 +65,7 @@ import { IconSave } from '../icons'
 import ProcessInputsEditor from '../compound/process/ProcessInputsEditor'
 import ProcessChecksPick from '../compound/process/ProcessChecksPick'
 import ProcessStepSourcePick from '../compound/process/ProcessStepSourcePick'
+import ProcessScriptPick from '../compound/process/ProcessScriptPick'
 
 export type ProcessesViewProps = {
   /**
@@ -107,6 +110,9 @@ export default function ProcessesView({ narrow = false, selectedProcessId }: Pro
   }, [selectedProcessId])
   const [saveError, setSaveError] = useState<string | undefined>(undefined)
   const { scan } = useProjectChecks(editing ? projectId : undefined)
+  const { roots: toolsRoots } = useToolsFiles(
+    editing?.steps.some((step) => step.kind === 'script') && projectId ? { projectId } : undefined,
+  )
   const scannedCheckIds = useMemo(
     () => processStepCheckIds(scan, projectGeneratorsOf(project?.metadata)),
     [scan, project?.metadata],
@@ -213,6 +219,7 @@ export default function ProcessesView({ narrow = false, selectedProcessId }: Pro
             definition={editing}
             implementedKinds={implementedKinds}
             scannedCheckIds={scannedCheckIds}
+            toolsRoots={toolsRoots}
             forkNote={processForkNote(editing, saveTarget)}
             saveTargets={saveTargets}
             saveTarget={saveTarget}
@@ -387,6 +394,7 @@ function ProcessEditor({
   definition,
   implementedKinds,
   scannedCheckIds,
+  toolsRoots,
   forkNote,
   saveTargets,
   saveTarget,
@@ -399,6 +407,8 @@ function ProcessEditor({
   implementedKinds: ProcessStepKind[]
   /** The project's scanned check ids, for a checks step to name; `undefined` until read. */
   scannedCheckIds: readonly string[] | undefined
+  /** The tools a script step picks its script from. */
+  toolsRoots: readonly ToolsTreeRoot[]
   /** What saving forks, said in a line; absent when it forks nothing. */
   forkNote: string | undefined
   /** Where a save can go; empty when the project is in no group. */
@@ -613,6 +623,14 @@ function ProcessEditor({
               <ProcessStepSourcePick
                 definition={definition}
                 step={step}
+                onChange={(next) => setStep(index, next)}
+              />
+            ) : null}
+            {step.kind === 'script' ? (
+              <ProcessScriptPick
+                definition={definition}
+                step={step}
+                roots={toolsRoots}
                 onChange={(next) => setStep(index, next)}
               />
             ) : null}

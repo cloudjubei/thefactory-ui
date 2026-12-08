@@ -10,6 +10,8 @@ import {
   type ProcessGroupResumeInput,
   type ProcessGroupRun,
   type ProcessIntegrationMode,
+  projectRefView,
+  useProjectsOptional,
 } from '../../../headless'
 import { Button } from '../../primitives/Button'
 import SegmentedControl from '../../primitives/SegmentedControl'
@@ -37,6 +39,11 @@ export default function ProcessGroupParkReview({
   onResume,
   onLegSettings,
 }: ProcessGroupParkReviewProps) {
+  const allProjects = useProjectsOptional()?.allProjects
+  const nameOf = (projectId: string) => {
+    const ref = projectRefView(projectId, allProjects)
+    return ref.tools ? ref.label : projectId
+  }
   const view = processGroupParkView(group)
   const [modes, setModes] = useState<Record<string, ProcessIntegrationMode>>({})
   const [note, setNote] = useState('')
@@ -78,11 +85,11 @@ export default function ProcessGroupParkReview({
       {view.toMerge.map(({ leg, mode }) => (
         <div key={leg.id} className="flex flex-wrap items-center gap-2">
           <span className="min-w-0 flex-1 truncate text-[12px] text-(--text-primary)">
-            {leg.projectId} <span className="text-(--text-muted)">· {leg.title}</span>
+            {nameOf(leg.projectId)} <span className="text-(--text-muted)">· {leg.title}</span>
           </span>
           <SegmentedControl
             size="sm"
-            ariaLabel={`How ${leg.projectId} is merged`}
+            ariaLabel={`How ${nameOf(leg.projectId)} is merged`}
             value={modeOf(leg.id, mode)}
             onChange={(v) =>
               setModes((prev) => ({ ...prev, [leg.id]: v as ProcessIntegrationMode }))

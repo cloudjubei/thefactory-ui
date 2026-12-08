@@ -1,11 +1,18 @@
 import type {
   DeploymentOutputEvent,
+  DeploymentSignInNeed,
   DeploymentStep,
   ProcessDecisionClient,
 } from 'thefactory-tools/types'
-import { isDeploymentRunActive } from 'thefactory-tools/utils'
-import { errorStatus, extractErrorMessage } from '../api/errorMessage'
 import {
+  deploymentGroupRunWithRestart,
+  isDeploymentCarryOnStep,
+  isDeploymentRunActive,
+} from 'thefactory-tools/utils'
+import { errorBodyField, errorStatus, extractErrorMessage } from '../api/errorMessage'
+import {
+  checkDeploymentSignIn,
+  checkGroupDeploymentSignIn,
   confirmDeploymentStep,
   getDeploymentRecipe,
   getDeploymentStepLog,
@@ -22,6 +29,7 @@ import {
   appendDeploymentOutput,
   applyDeploymentAction,
   deploymentLogKey,
+  deploymentRefusalSignIn,
   sortDeploymentRuns,
   splitDeploymentProblems,
   startingDeploymentRun,
@@ -40,6 +48,7 @@ import type {
   DeploymentGroupRunRecord,
   DeploymentGroupStartProject,
   DeploymentOwner,
+  DeploymentPendingStart,
   DeploymentRunRecord,
   DeploymentState,
 } from '../utils/deploymentTypes'
@@ -83,6 +92,7 @@ export class DeploymentStore {
   private readonly _now: () => number
   private _reads = 0
   private _starts = 0
+  private _checks = 0
   private readonly _logReads = new Set<string>()
 
   constructor(
@@ -222,13 +232,76 @@ export class DeploymentStore {
     if (this._state.recipeProblems.length > 0) this._set({ recipeProblems: [] })
   }
 
-  /** Start a project's deployment, shown at once; once at a time per project. */
+  /**
+   * Look again at the sign-in a start of these projects with these skips
+   * would ask for first. A check a newer one overtook is dropped; one that
+   * fails leaves it unknown, and Start finds out from the backend.
+   */
+  checkSignIn = async (
+    projects: ReadonlyArray<{ projectId: string; skipStepIds?: readonly string[] }>,
+  ): Promise<void> => {
+    const check = ++this._checks
+    const skipsOf = (skips: readonly string[] | undefined) =>
+      skips && skips.length > 0 ? { skipStepIds: [...skips] } : {}
+    try {
+      const need =
+        this._owner.kind === 'group'
+          ? projects.length === 0
+            ? null
+            : await checkGroupDeploymentSignIn(this._owner.groupId, {
+                projects: projects.map((p) => ({
+                  projectId: p.projectId,
+                  ...skipsOf(p.skipStepIds),
+                })),
+              })
+          : await checkDeploymentSignIn(this._owner.projectId, skipsOf(projects[0]?.skipStepIds))
+      if (check === this._checks) this._set({ signInNeed: need })
+    } catch {
+      if (check === this._checks) this._set({ signInNeed: undefined })
+    }
+  }
+
+  /** The start waiting for a sign-in goes, once the person signed in. */
+  resumeStart = async (): Promise<boolean> => {
+    const ask = this._state.signInAsk
+    if (!ask) return false
+    this._set({ signInAsk: undefined, signInNeed: null })
+    if (ask.start.kind === 'group') return this.startGroup(ask.start)
+    const { kind: _kind, projectId, ...input } = ask.start
+    return (await this.start(projectId, input)) !== undefined
+  }
+
+  /** The person left the start waiting for a sign-in. */
+  dismissSignInAsk = (): void => {
+    if (this._state.signInAsk) this._set({ signInAsk: undefined })
+  }
+
+  private _askSignIn(need: DeploymentSignInNeed, start: DeploymentPendingStart): void {
+    this._set({ signInAsk: { need, start }, signInNeed: need, error: null })
+  }
+
+  /**
+   * Start a project's deployment, shown at once; once at a time per project.
+   * Named a group deployment, it starts again there, in its ended run's
+   * place. A start that needs a sign-in first waits for it instead.
+   */
   start = async (
     projectId: string,
-    input: { title: string; skipStepIds: string[]; agent: DeploymentAgentFields },
+    input: {
+      title: string
+      skipStepIds: string[]
+      agent: DeploymentAgentFields
+      groupRunId?: string
+    },
   ): Promise<DeploymentRunRecord | undefined> => {
     const recipe = this._state.recipes[projectId]
     if (!recipe || this._busyProject(projectId)) return undefined
+    const pending: DeploymentPendingStart = { kind: 'project', projectId, ...input }
+    const known = this._state.signInNeed
+    if (known && !input.groupRunId) {
+      this._askSignIn(known, pending)
+      return undefined
+    }
     const starting = startingDeploymentRun({
       projectId,
       title: input.title,
@@ -236,27 +309,42 @@ export class DeploymentStore {
       skipStepIds: input.skipStepIds,
       now: this._now(),
       seq: ++this._starts,
+      ...(input.groupRunId ? { groupRunId: input.groupRunId } : {}),
     })
     this._set({ starting: [...this._state.starting, starting], error: null })
     try {
       const run = await startDeployment(projectId, {
         ...input.agent,
         ...(input.skipStepIds.length > 0 ? { skipStepIds: input.skipStepIds } : {}),
+        ...(input.groupRunId ? { groupRunId: input.groupRunId } : {}),
         decidedVia: this._client(),
       })
       this._set({
         starting: this._state.starting.filter((r) => r.id !== starting.id),
         runs: upsertDeploymentRun(this._state.runs, run),
         watched: [...this._state.watched, run.id],
+        ...(input.groupRunId ? { groupRuns: this._restartedIn(input.groupRunId, run) } : {}),
       })
       return run
     } catch (err) {
-      this._set({
-        starting: this._state.starting.filter((r) => r.id !== starting.id),
-        error: extractErrorMessage(err, DEPLOYMENT_START_FAILED),
-      })
+      const need = deploymentRefusalSignIn(errorBodyField(err, 'signIn'))
+      this._set({ starting: this._state.starting.filter((r) => r.id !== starting.id) })
+      if (need) this._askSignIn(need, pending)
+      else this._set({ error: extractErrorMessage(err, DEPLOYMENT_START_FAILED) })
       return undefined
     }
+  }
+
+  private _restartedIn(groupRunId: string, run: DeploymentRunRecord) {
+    return this._state.groupRuns.map((group) => {
+      if (group.id !== groupRunId || group.runIds.includes(run.id)) return group
+      const previous = group.runIds.find((id) => this._state.runs[id]?.projectId === run.projectId)
+      return deploymentGroupRunWithRestart(group, {
+        ...(previous ? { previousRunId: previous } : {}),
+        runId: run.id,
+        projectId: run.projectId,
+      })
+    })
   }
 
   /** Start several of a group's projects at once; the ones that could not start are kept with why. */
@@ -269,6 +357,12 @@ export class DeploymentStore {
       (p) => this._state.recipes[p.projectId] && !this._busyProject(p.projectId),
     )
     if (projects.length === 0) return false
+    const pending: DeploymentPendingStart = { kind: 'group', projects, agent: input.agent }
+    const known = this._state.signInNeed
+    if (known) {
+      this._askSignIn(known, pending)
+      return false
+    }
     const now = this._now()
     const starting = projects.map((p) =>
       startingDeploymentRun({
@@ -305,10 +399,10 @@ export class DeploymentStore {
       })
       return true
     } catch (err) {
-      this._set({
-        starting: this._state.starting.filter((r) => !ids.has(r.id)),
-        error: extractErrorMessage(err, DEPLOYMENT_START_FAILED),
-      })
+      const need = deploymentRefusalSignIn(errorBodyField(err, 'signIn'))
+      this._set({ starting: this._state.starting.filter((r) => !ids.has(r.id)) })
+      if (need) this._askSignIn(need, pending)
+      else this._set({ error: extractErrorMessage(err, DEPLOYMENT_START_FAILED) })
       return false
     }
   }
@@ -337,7 +431,7 @@ export class DeploymentStore {
   askCarryOn = (runId: string, stepId: string): Promise<boolean> => {
     const run = this._state.runs[runId]
     const step = run?.recipe.steps[run.cursor]
-    if (!run || run.status !== 'failed' || step?.id !== stepId || !step.optional) {
+    if (!run || run.status !== 'failed' || step?.id !== stepId || !isDeploymentCarryOnStep(step)) {
       return Promise.resolve(false)
     }
     if (run.pendingSkip?.stepId === stepId) return Promise.resolve(true)

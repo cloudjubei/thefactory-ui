@@ -15,7 +15,10 @@ import {
   groupLaunchFakeDataMetadata,
   changeGroupLiveCheckPick,
   groupLaunchLiveCheckMetadata,
+  groupLaunchLiveTestsMetadata,
+  toggleGroupLiveTests,
   type GroupLaunchLiveCheckPicks,
+  type GroupLaunchLiveTestsOff,
   LAUNCH_NOTE_MAX_CHARS,
   processGroupLaunchLegsByWave,
   processGroupLegWaitsFor,
@@ -40,6 +43,9 @@ import {
   processWaitForDraftsOf,
   processWaitForDraftsProblem,
   type ProcessWaitForDrafts,
+  featureProcessMetadata,
+  groupFeatureProcessChoice,
+  groupFeatureProcessDefault,
 } from '../../../headless'
 import { grantDecideErrorMessage } from '../../../headless/utils/pendingToolGrants'
 import { runProposalArgs } from '../../../headless/utils/runProposalView'
@@ -50,9 +56,11 @@ import { IconChevron } from '../../icons'
 import { TurnLimitField } from '../TurnLimitField'
 import LaunchCapsFields from './LaunchCapsFields'
 import BaseBranchChooser from './BaseBranchChooser'
+import FeatureProcessChooser from './FeatureProcessChooser'
 import LaunchFakeDataChoice from './LaunchFakeDataChoice'
 import LaunchPlanFirstToggle from './LaunchPlanFirstToggle'
 import GroupLegLiveChecks from './GroupLegLiveChecks'
+import GroupLegLiveTests from './GroupLegLiveTests'
 import TicketMoveField from './TicketMoveField'
 import ToolAskCard from './ToolAskCard'
 import LaunchWaitFields from './LaunchWaitFields'
@@ -89,10 +97,14 @@ export default function GroupWorkLaunchPanel({
 }: GroupWorkLaunchPanelProps) {
   const summary = startGroupWorkGrantSummary(grant)
   const launchGroupId = groupId ?? summary.groupId
+  // How every leg works its features — the person's pick, never the agent's,
+  // as on a single launch. The preview is read again with it.
+  const [featureProcessPick, setFeatureProcessPick] = useState<string | undefined>(undefined)
   const { preview, isLoaded, loadError } = useProcessGroupLaunchPreview({
     groupId: launchGroupId,
     legs: summary.legs,
     groupStoryId: summary.groupStoryId,
+    featureProcessId: featureProcessPick,
   })
   const [note, setNote] = useState('')
   const [moveTicket, setMoveTicket] = useState(true)
@@ -122,6 +134,7 @@ export default function GroupWorkLaunchPanel({
   const planning = launchPlanningChoice(true, planningPick, planningAsked) ?? true
   const fakeData = groupLaunchFakeDataChoices(preview?.legs ?? [], fakeDataPicks)
   const [liveCheckPicks, setLiveCheckPicks] = useState<GroupLaunchLiveCheckPicks>({})
+  const [liveTestsOff, setLiveTestsOff] = useState<GroupLaunchLiveTestsOff>({})
   const [capsTyped, setCapsTyped] = useState<LaunchCapsTyped>({})
   const capFields = launchCapFields({
     asked: launchCapsOfArgs(runProposalArgs(grant)),
@@ -169,9 +182,11 @@ export default function GroupWorkLaunchPanel({
               ...capsMeta,
               ...launchAgentPickMetadata(agentPick),
               ...(baseBranchMeta ?? {}),
+              ...featureProcessMetadata(featureProcessPick),
               ...groupLaunchFakeDataMetadata(preview?.legs ?? [], fakeDataPicks),
               ...launchPlanningMetadata(planning, planningAsked),
               ...groupLaunchLiveCheckMetadata(preview?.legs ?? [], liveCheckPicks),
+              ...groupLaunchLiveTestsMetadata(preview?.legs ?? [], liveTestsOff),
               ...(ticketMove ? { ticketMove } : {}),
               ...launchLegWaitsForMetadata(waitPicks),
             }
@@ -263,6 +278,16 @@ export default function GroupWorkLaunchPanel({
                         )
                       }
                     />
+                    <GroupLegLiveTests
+                      leg={leg}
+                      off={liveTestsOff}
+                      busy={busy}
+                      onToggle={(featureId) =>
+                        setLiveTestsOff((prev) =>
+                          toggleGroupLiveTests(prev, leg.projectId, featureId),
+                        )
+                      }
+                    />
                     {leg.baseBranches ? (
                       <div className="flex">
                         <BaseBranchChooser
@@ -345,9 +370,15 @@ export default function GroupWorkLaunchPanel({
           </div>
         ) : null}
 
-        {renderModelChip ? (
-          <div className="flex flex-wrap items-center gap-2">{renderModelChip(chipSlot)}</div>
-        ) : null}
+        <div className="flex flex-wrap items-center gap-2">
+          <FeatureProcessChooser
+            choice={groupFeatureProcessChoice(featureProcessPick)}
+            defaultChoice={groupFeatureProcessDefault()}
+            busy={busy}
+            onChoose={setFeatureProcessPick}
+          />
+          {renderModelChip ? renderModelChip(chipSlot) : null}
+        </div>
         <TurnLimitField
           {...turnLimitStart}
           limited={turnLimit.limited}

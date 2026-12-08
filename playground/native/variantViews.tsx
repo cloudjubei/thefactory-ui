@@ -1,8 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { ScrollView, View } from 'react-native'
 import {
+  PROCESS_LAUNCH_COPY,
   processLaunchDraft,
   processLaunchDrafts,
+  processLaunchProblems,
   processLaunchRepos,
   processLaunchVariants,
   processRunLaunchGrant,
@@ -21,8 +23,13 @@ import ProcessVariantReport, {
 } from '../../src/native/compound/process/ProcessVariantReport'
 import { RunReportDecision } from '../../src/native/compound/process/RunReportReview'
 import ProcessInputsEditor from '../../src/native/compound/process/ProcessInputsEditor'
-import { FAKE_PROJECT_ID } from '../../src/fakeBackend/fixtures/projects'
+import { FAKE_GROUPS, FAKE_PROJECT_ID } from '../../src/fakeBackend/fixtures/projects'
 import {
+  FAKE_COMPARE_NOTES,
+  FAKE_COMPARE_PARTLY,
+  FAKE_COMPARE_STACK,
+  FAKE_COMPARE_TOOLS,
+  fakeComparePreview,
   FAKE_VARIANT_INPUTS,
   FAKE_VARIANT_NOTES,
   FAKE_VARIANT_PROCESS,
@@ -174,8 +181,7 @@ function Form({ filled, bad }: { filled: boolean; bad: boolean }) {
           inputs={FAKE_VARIANT_INPUTS}
           draft={draft}
           repos={REPOS}
-          problem={undefined}
-          marked={bad}
+          marked={bad ? processLaunchProblems(FAKE_VARIANT_INPUTS, draft) : []}
           notes={NOTES}
           busy={false}
           onChange={setDraft}
@@ -202,8 +208,7 @@ function VariantForm() {
             inputs: FAKE_VARIANT_INPUTS,
             draft,
             repos: REPOS,
-            problem: undefined,
-            marked: false,
+            marked: [],
             notes: NOTES,
             busy: false,
             onChange: setDraft,
@@ -241,6 +246,67 @@ function Card() {
   )
 }
 
+type CompareState = 'fresh' | 'partly' | 'pressed'
+
+/** Presses Start run once the form is read and the button is only held by its gaps. */
+function PressHeld({ on, children }: { on: boolean; children: ReactNode }) {
+  const [host, setHost] = useState<HTMLElement | null>(null)
+  useEffect(() => {
+    if (!host || !on) return undefined
+    const timer = setInterval(() => {
+      const found = [
+        ...host.querySelectorAll('[role="button"]:not([disabled]):not([aria-disabled="true"])'),
+      ].find((el) => el.textContent === PROCESS_LAUNCH_COPY.verb)
+      if (!found) return
+      const at = { bubbles: true, cancelable: true, button: 0, pointerId: 1, isPrimary: true }
+      for (const kind of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) {
+        found.dispatchEvent(
+          kind.startsWith('pointer') ? new PointerEvent(kind, at) : new MouseEvent(kind, at),
+        )
+      }
+      clearInterval(timer)
+    }, 50)
+    return () => clearInterval(timer)
+  }, [host, on])
+  return <div ref={setHost}>{children}</div>
+}
+
+/** The compare launch card in a chat of a given width. */
+function CompareCard({ width, state }: { width: number; state: CompareState }) {
+  const key = `native-compare-${width}-${state}`
+  useEffect(() => () => processLaunchDrafts.clear(key), [key])
+  return (
+    <OnFixtures
+      routes={{
+        'POST /api/v1/process-runs/preview': () => fakeComparePreview(),
+        '/api/v1/projects/{projectId}/notes': () => FAKE_COMPARE_NOTES,
+        '/api/v1/projects/{projectId}/tools/files': () => FAKE_COMPARE_TOOLS,
+        '/api/v1/projects-groups': () =>
+          FAKE_GROUPS.map((group) => ({ ...group, serveStack: FAKE_COMPARE_STACK })),
+      }}
+    >
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 24 }}>
+        <View style={{ width, maxWidth: '100%' }}>
+          <PressHeld on={state === 'pressed'}>
+            <ProcessRunLaunchPanel
+              grant={processRunLaunchGrant({
+                processId: 'compare-variants',
+                chatRunner: 'cli',
+                ...(state === 'partly' ? { agent: { inputValues: FAKE_COMPARE_PARTLY } } : {}),
+                onLaunch: async () => {},
+                onCancel: noop,
+              })}
+              scope={{ kind: 'project', projectId: FAKE_PROJECT_ID }}
+              launchKey={key}
+              onDecideLater={noop}
+            />
+          </PressHeld>
+        </View>
+      </ScrollView>
+    </OnFixtures>
+  )
+}
+
 function Editor() {
   const [definition, setDefinition] = useState(FAKE_VARIANT_PROCESS)
   return (
@@ -263,6 +329,16 @@ export const VARIANT_VIEWS: NativeView[] = [
   },
   { id: 'launch-variant', title: 'Start a run: a variant', render: () => <VariantForm /> },
   { id: 'launch-card', title: 'Start a run: card in a chat', render: () => <Card /> },
+  {
+    id: 'launch-card-compare',
+    title: 'Start a run: compare card, by width (?width=370|640&state=fresh|partly|pressed)',
+    render: (address) => (
+      <CompareCard
+        width={Number(address.get('width') ?? 370)}
+        state={(address.get('state') ?? 'fresh') as CompareState}
+      />
+    ),
+  },
   {
     id: 'variant-lanes',
     title: 'Variant lanes',

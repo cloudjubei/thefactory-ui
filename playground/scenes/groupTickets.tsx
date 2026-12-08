@@ -11,6 +11,9 @@ import {
 import { GroupTicketsList, SegmentedControl } from 'thefactory-ui/web'
 import type { Scene, SceneState } from '../showcase/types'
 import {
+  AZURE_MINE,
+  AZURE_NEXT,
+  AZURE_OTHERS,
   FOUND,
   listOf,
   MINE,
@@ -59,6 +62,11 @@ function Tab({ state, layout, shownFirst, review }: Options) {
 
 const tab = (options: Options = {}) => <Tab {...options} />
 const phone = (options: Options = {}) => <div className="w-[390px] max-w-full">{tab(options)}</div>
+
+const AZURE_STATE: TicketsStateOver = {
+  mine: read(listOf(AZURE_MINE, { provider: 'azure-devops', nextTicketKey: AZURE_NEXT.key })),
+  sprint: read(listOf(AZURE_OTHERS, { provider: 'azure-devops' })),
+}
 
 const searched = (query: string, over: Partial<GroupTicketsState['search']> = {}) => ({
   search: { ...NOT_READ, query, ...over },
@@ -301,9 +309,22 @@ export const GROUP_TICKETS_SCENES: Scene[] = [
         render: () => tab({ state: { sprint: { ...NOT_READ, readError: JIRA_DOWN } } }),
       },
       {
-        id: 'no-jira',
-        title: 'A group with no Jira',
-        description: 'A short line and the way to Settings → Group.',
+        id: 'azure-devops',
+        title: 'A group on Azure DevOps',
+        description:
+          'A group bound to Azure DevOps reads its work items into the same tab, through the same rows: the work item’s number is its key, each state is coloured by its category (New grey, Active blue, Resolved green), and every chip carries Azure DevOps’s mark and opens the work item there. Nothing on the tab says Jira. Fixed sample data: no Azure DevOps is read.',
+        render: () => tab({ state: AZURE_STATE }),
+      },
+      {
+        id: 'azure-devops-phone',
+        title: 'A group on Azure DevOps, on a phone',
+        render: () => phone({ state: AZURE_STATE }),
+      },
+      {
+        id: 'no-connection',
+        title: 'A group with no ticket connection',
+        description:
+          'A short line and the way to Settings → Group. It names no ticket system: the group could bind Jira or Azure DevOps.',
         render: () =>
           tab({
             state: {

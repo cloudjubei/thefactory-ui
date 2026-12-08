@@ -96,7 +96,12 @@ export default function IntegrationChooser({
 
   if (!mode) {
     return (
-      <View ref={rootRef} accessibilityLabel={head} style={{ width: '100%', gap: nativeSpace[2] }}>
+      <View
+        ref={rootRef}
+        collapsable={false}
+        accessibilityLabel={head}
+        style={{ width: '100%', gap: nativeSpace[2] }}
+      >
         <Text
           ref={headRef}
           accessibilityRole="header"
@@ -166,6 +171,7 @@ export default function IntegrationChooser({
   return (
     <View
       ref={rootRef}
+      collapsable={false}
       accessibilityLabel={PROCESS_INTEGRATION_DETAILS_HEAD[mode]}
       style={{ width: '100%', gap: nativeSpace[2] }}
     >

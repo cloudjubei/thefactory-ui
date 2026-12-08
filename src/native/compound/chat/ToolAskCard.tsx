@@ -9,6 +9,7 @@ import {
   IconDownload,
   IconFile,
   IconGlobe,
+  IconAzureDevOps,
   IconJira,
   IconMerge,
   IconPackage,
@@ -42,6 +43,7 @@ const ICONS: Record<ToolAskIcon, ComponentType<{ size?: number; color?: string }
   run: IconPlay,
   stop: IconStop,
   ticket: IconJira,
+  'work-item': IconAzureDevOps,
   tool: IconWrench,
 }
 
@@ -52,6 +54,13 @@ export type ToolAskCardProps = {
   busy: boolean
   error?: string | null
   problem?: string
+  /** How the problem is said: quietly as a hint, or as an error. Defaults to an error. */
+  problemTone?: 'hint' | 'error'
+  /**
+   * Pressing the verb while there is a problem: the verb still looks held, and
+   * pressing it calls this rather than approving. Omitted: the verb cannot be pressed.
+   */
+  onBlockedApprove?: () => void
   /** False while what it acts on is still being read: the verb waits, with no problem to name. */
   ready?: boolean
   /** A control at the header's end, such as opening the card larger. */
@@ -73,6 +82,8 @@ export default function ToolAskCard({
   busy,
   error,
   problem,
+  problemTone = 'error',
+  onBlockedApprove,
   ready = true,
   headerAction,
   maxHeight = 560,
@@ -83,6 +94,7 @@ export default function ToolAskCard({
   const { theme, status } = useNativeTheme()
   const Icon = ICONS[view.icon]
   const danger = view.tone === 'danger'
+  const held = problem !== undefined && onBlockedApprove !== undefined && ready && !busy
   const tone = danger ? status.blocked : theme.accent
   return (
     <View
@@ -158,16 +170,24 @@ export default function ToolAskCard({
         }}
       >
         {problem ? (
-          <Text style={{ fontSize: 12, color: status.stuck.softFg }}>{problem}</Text>
+          <Text
+            style={{
+              fontSize: 12,
+              color: problemTone === 'hint' ? theme.text.muted : status.stuck.softFg,
+            }}
+          >
+            {problem}
+          </Text>
         ) : null}
         {error ? <Text style={{ fontSize: 12, color: status.stuck.softFg }}>{error}</Text> : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
           <Button
             size="sm"
             variant={danger ? 'danger' : 'primary'}
-            onPress={onApprove}
+            onPress={held ? onBlockedApprove : onApprove}
             loading={busy}
-            disabled={busy || !ready || problem !== undefined}
+            disabled={busy || !ready || (problem !== undefined && !held)}
+            {...(held ? { style: { opacity: 0.55 }, 'aria-disabled': true } : {})}
           >
             {view.verb}
           </Button>

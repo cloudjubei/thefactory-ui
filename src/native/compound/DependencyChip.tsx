@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import type { StyleProp, ViewStyle } from 'react-native'
 import Tooltip from '../primitives/Tooltip'
-import { IconXCircle } from '../icons'
+import { IconWrench, IconXCircle } from '../icons'
 import { nativePalette, nativeRadii, nativeSpace } from '../../tokens/native'
 import { useNativeTheme } from '../hooks/useNativeTheme'
 
@@ -14,6 +14,8 @@ export interface DependencyChipProps {
   display: string
   /** Another project's name, shown before the `#` of its story or feature. */
   project?: string
+  /** That project is an owner's tools: its name wears the wrench. */
+  tools?: boolean
   kind: DependencyChipKind
   variant: DependencyChipVariant
   tooltip?: ReactNode
@@ -38,7 +40,7 @@ function chipColors(kind: DependencyChipKind, variant: DependencyChipVariant): C
   if (kind === 'missing' || variant === 'missing') {
     return {
       bg: nativePalette.red[50],
-      fg: theme.text.primary,
+      fg: nativePalette.red[800],
       border: nativePalette.red[200],
     }
   }
@@ -66,6 +68,7 @@ function chipColors(kind: DependencyChipKind, variant: DependencyChipVariant): C
 export default function DependencyChip({
   display,
   project,
+  tools = false,
   kind,
   variant,
   tooltip,
@@ -100,6 +103,7 @@ export default function DependencyChip({
         style,
       ]}
     >
+      {project && tools ? <IconWrench size={12} /> : null}
       <Text style={{ fontSize: 12, color: colors.fg }}>
         {project ? `${project} ` : ''}#{display}
       </Text>

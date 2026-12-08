@@ -12,7 +12,9 @@ import {
   noteFormValues,
   notePatchBody,
   notePurposeHelp,
+  noteSaveProblem,
 } from '../../../headless/utils/projectNotes'
+import { DECISION_NOTE_COPY } from '../../../headless/utils/decisionNotesConstants'
 import {
   NOTE_ACCESS_LABELS,
   NOTE_KIND_HELP,
@@ -56,6 +58,8 @@ export type ProjectNotesFormProps = {
   canonicalize?: (text: string, before?: string) => string
   /** Stored text as a person edits it — `#3.2` instead of ids. */
   toTyped?: (text: string) => string
+  /** A decision's `supersedes` as its Replaces field holds it: `&` notes, `@` files. */
+  replacesText?: (supersedes: readonly string[]) => string
 }
 
 const KIND_OPTIONS = [
@@ -79,11 +83,13 @@ export default function ProjectNotesForm({
   mentions,
   canonicalize,
   toTyped,
+  replacesText,
 }: ProjectNotesFormProps) {
   const isEdit = mode.kind === 'edit'
-  const [values, setValues] = useState<ProjectNoteFormValues>(() =>
-    mode.kind === 'edit' ? noteFormValues(mode.note, toTyped) : emptyNoteForm(),
+  const [seed] = useState<ProjectNoteFormValues>(() =>
+    mode.kind === 'edit' ? noteFormValues(mode.note, toTyped, replacesText) : emptyNoteForm(),
   )
+  const [values, setValues] = useState<ProjectNoteFormValues>(seed)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -100,11 +106,17 @@ export default function ProjectNotesForm({
     const saved = canonicalize
       ? canonicalNoteValues(values, canonicalize, mode.kind === 'edit' ? mode.note : undefined)
       : values
+    const problem = noteSaveProblem(saved)
+    if (problem) {
+      setError(problem)
+      setSubmitting(false)
+      return
+    }
     try {
       if (mode.kind === 'create') {
         await mode.onSubmit(noteCreateBody(saved))
       } else {
-        const patch = notePatchBody(saved, mode.note)
+        const patch = notePatchBody(saved, mode.note, values.replaces !== seed.replaces)
         if (!isEmptyNotePatch(patch)) await mode.onSubmit(patch)
       }
       onClose()
@@ -206,6 +218,32 @@ export default function ProjectNotesForm({
           ariaLabel={NOTE_PURPOSE_LABEL}
         />
       </Field>
+
+      {values.purpose === 'decision' ? (
+        <Field
+          label={DECISION_NOTE_COPY.replaces}
+          hint={errors.replaces ?? DECISION_NOTE_COPY.replacesHint}
+        >
+          {mentions ? (
+            <FileMentionsTextarea
+              rows={2}
+              value={values.replaces}
+              onChange={(next) => set('replaces', next)}
+              placeholder={DECISION_NOTE_COPY.replacesPlaceholder}
+              className="rounded-md border border-(--border-default) bg-(--surface-raised) px-3 py-2 text-sm"
+              {...(mentions.onSearchFiles ? { onSearchFiles: mentions.onSearchFiles } : {})}
+              {...(mentions.onSearchHandles ? { onSearchHandles: mentions.onSearchHandles } : {})}
+            />
+          ) : (
+            <Input
+              value={values.replaces}
+              onChange={(e) => set('replaces', e.target.value)}
+              placeholder={DECISION_NOTE_COPY.replacesPlaceholder}
+              invalid={Boolean(errors.replaces)}
+            />
+          )}
+        </Field>
+      ) : null}
 
       <div className="flex justify-end gap-2">
         {isEdit ? (

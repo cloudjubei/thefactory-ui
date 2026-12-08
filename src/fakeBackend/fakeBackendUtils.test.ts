@@ -236,6 +236,22 @@ describe('answerFakeRequest', () => {
       }),
     ).toEqual({ status: 409, body: { error: 'Already deploying.' } })
   })
+
+  it('refuses with what else the real backend says beside its words', () => {
+    const routes: FakeRoute[] = [
+      {
+        method: 'POST',
+        path: '/api/v1/start',
+        answer: ({ refuse }) => refuse(409, 'Sign in first.', { signIn: { provider: 'aws' } }),
+      },
+    ]
+    expect(
+      answerFakeRequest(request({ method: 'POST', pathname: '/api/v1/start' }), {
+        routes,
+        token: TOKEN,
+      }),
+    ).toEqual({ status: 409, body: { error: 'Sign in first.', signIn: { provider: 'aws' } } })
+  })
 })
 
 describe('readFakeBackendOptions', () => {

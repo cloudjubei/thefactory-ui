@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { Pressable, ScrollView, Text, View } from 'react-native'
 
 import {
+  useToolsProjectIds,
   GROUP_STORY_ACTION_LABELS,
   GROUP_STORY_PAGE_LABELS,
   groupStoryLinksText,
@@ -30,6 +31,7 @@ import { useNativeTheme } from '../../hooks/useNativeTheme'
 import { IconChat, IconChevronDown, IconChevronRight, IconDelete, IconEdit } from '../../icons'
 import { Button } from '../../primitives/Button'
 import { ConfirmDialog } from '../../primitives/Modal'
+import ProjectChip from '../chips/ProjectChip'
 import TicketChip from '../chips/TicketChip'
 import Markdown from '../Markdown'
 import GroupPlanGate from '../process/GroupPlanGate'
@@ -47,7 +49,7 @@ export type GroupStoryPageProps = {
   onOpenPartStory: (projectId: string, storyId: string) => void
   /** What is open the first time this group story is shown; later visits find it as it was left. */
   initialFolds?: Partial<GroupStoryFolds>
-  /** The ticket it works, opening it in Jira. */
+  /** The ticket it works, opening it in its ticket system. */
   ticket?: TicketChipView
   /** Open its chat; no Chat button when unset. */
   onOpenChat?: () => void
@@ -560,6 +562,7 @@ function PartCard({
   const { theme } = useNativeTheme()
   const needs = groupStoryNeedTitles(part, story)
   const place = groupStoryPartPlace(story, part)
+  const tools = useToolsProjectIds().has(part.projectId)
   return (
     <View
       style={{
@@ -572,12 +575,18 @@ function PartCard({
       }}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: nativeSpace[2] }}>
-        <Text
-          numberOfLines={1}
-          style={{ flex: 1, fontSize: 14, fontWeight: '600', color: theme.text.primary }}
-        >
-          {part.projectTitle}
-        </Text>
+        {tools ? (
+          <View style={{ flex: 1, flexDirection: 'row' }}>
+            <ProjectChip label={part.projectTitle} tools nonActionable />
+          </View>
+        ) : (
+          <Text
+            numberOfLines={1}
+            style={{ flex: 1, fontSize: 14, fontWeight: '600', color: theme.text.primary }}
+          >
+            {part.projectTitle}
+          </Text>
+        )}
         {place ? <Text style={{ fontSize: 12, color: theme.text.muted }}>{place}</Text> : null}
         {part.status ? <StatusControl status={part.status} /> : null}
       </View>

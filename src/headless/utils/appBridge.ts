@@ -80,3 +80,12 @@ export function buildBridgeResponse(
   else base.result = outcome.result
   return base
 }
+
+/** The origin of a URL, or `null` when it is no URL. Pure. */
+export function safeOrigin(url: string): string | null {
+  try {
+    return new URL(url).origin
+  } catch {
+    return null
+  }
+}

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import { useApi } from '../api/ApiContext'
 import { useAuth } from '../api/AuthContext'
+import type { ChatAttachmentFile } from '../api/chatAttachmentUploadTypes'
 import { useProjects } from '../contexts/ProjectsContext'
 import { groupSignOffScreen, signOffOutputChips } from '../utils/groupSignOff'
 import { GROUP_SIGN_OFF_EVENT } from '../utils/groupSignOffConstants'
@@ -28,9 +29,19 @@ export type UseGroupSignOff = {
   deliverHandoff: (action: GroupReviewHandoffAction) => Promise<boolean>
   /** Complete: shown completing at once, rolled back with why when refused. */
   complete: () => Promise<boolean>
+  /** Hold the final steps of a Complete, shown held at once. */
+  holdComplete: () => Promise<boolean>
+  /** Resume a held Complete, shown going again at once. */
+  resumeComplete: () => Promise<boolean>
   retry: () => Promise<boolean>
   bringInPushed: () => Promise<boolean>
   readAttachment: (attachment: GroupSignOffAttachment) => Promise<ArrayBuffer | undefined>
+  /** Save the ticket's primary Loom link. It does not post or decide. */
+  saveRecordingLink: (url: string) => Promise<boolean>
+  /** Upload a video onto the ticket's report. It does not post or decide. */
+  uploadRecording: (file: ChatAttachmentFile) => Promise<boolean>
+  recordingBusy: GroupSignOffState['recordingBusy']
+  recordingError: string | null
   /** Read it again now — after a file was added to a leg's run, which no group update tells. */
   refresh: () => Promise<void>
 }
@@ -44,8 +55,10 @@ const NO_OUTPUTS: SignOffOutputChipView[] = []
  */
 export function useGroupSignOff(groupRunId: string | undefined): UseGroupSignOff {
   const { token } = useAuth()
-  const { ws, client } = useApi()
-  const { projects } = useProjects()
+  const { ws, client, apiBaseUrl, sendFileFromUri } = useApi()
+  const sender = useRef({ apiBaseUrl, token, sendFileFromUri })
+  sender.current = { apiBaseUrl, token, sendFileFromUri }
+  const { allProjects: projects } = useProjects()
   const decidedVia = useRef(client)
   decidedVia.current = client
   const store = useMemo(
@@ -75,6 +88,11 @@ export function useGroupSignOff(groupRunId: string | undefined): UseGroupSignOff
     [projects],
   )
 
+  const uploadRecording = useCallback(
+    (file: ChatAttachmentFile) => store.uploadRecording(file, sender.current),
+    [store],
+  )
+
   return useMemo(
     () => ({
       screen: state.data ? groupSignOffScreen(state.data, state, nameOf) : undefined,
@@ -93,11 +111,17 @@ export function useGroupSignOff(groupRunId: string | undefined): UseGroupSignOff
       decide: store.decide,
       deliverHandoff: store.deliverHandoff,
       complete: store.complete,
+      holdComplete: store.holdComplete,
+      resumeComplete: store.resumeComplete,
       retry: store.retry,
       bringInPushed: store.bringInPushed,
       readAttachment: store.readAttachment,
+      saveRecordingLink: store.saveRecordingLink,
+      uploadRecording,
+      recordingBusy: state.recordingBusy,
+      recordingError: state.recordingError,
       refresh: store.refresh,
     }),
-    [state, store, nameOf],
+    [state, store, nameOf, uploadRecording],
   )
 }

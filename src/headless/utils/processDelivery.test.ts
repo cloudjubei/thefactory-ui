@@ -7,6 +7,7 @@ import {
   mergeProcessPublishEdits,
   processDeliveryPath,
   processDeliveryRepoOf,
+  processDeliveryUnpublishedLine,
   processGroupReadsDelivery,
   processLegPublishBody,
   processLegPublishCard,
@@ -19,6 +20,7 @@ import {
   processPublishView,
   processRunPublishesNow,
 } from './processDelivery'
+import { GROUP_SIGN_OFF_COMPLETE_TEXT } from './groupSignOffConstants'
 import {
   PROCESS_MERGE_PHASE_VIEW,
   PROCESS_PUBLICATION_BADGES,
@@ -424,6 +426,25 @@ describe('processDeliveryRepoOf', () => {
     expect(processDeliveryRepoOf(d, { projectId: 'api' })!.projectId).toBe('api')
     expect(processDeliveryRepoOf(d, { legId: 'gone', projectId: 'web' })).toBeUndefined()
     expect(processDeliveryRepoOf(undefined, { projectId: 'web' })).toBeUndefined()
+  })
+})
+
+describe('processDeliveryUnpublishedLine', () => {
+  it('flags a published repo whose branch holds work its pull request does not', () => {
+    expect(
+      processDeliveryUnpublishedLine(repo({ publication: PUBLICATION, unpublished: true })),
+    ).toBe(GROUP_SIGN_OFF_COMPLETE_TEXT.unpublishedRepo)
+  })
+
+  it.each([
+    ['a repo not read yet', undefined],
+    ['a repo with all its work published', repo({ publication: PUBLICATION })],
+    [
+      'a repo merging',
+      repo({ publication: PUBLICATION, unpublished: true, merge: { phase: 'merging', at: 1 } }),
+    ],
+  ])('says nothing for %s', (_label, read) => {
+    expect(processDeliveryUnpublishedLine(read)).toBeUndefined()
   })
 })
 

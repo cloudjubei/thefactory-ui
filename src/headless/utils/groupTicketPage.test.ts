@@ -60,7 +60,12 @@ describe('groupTicketPageView', () => {
     expect(page.key).toBe('ZNR-1')
     expect(page.summary).toBe('Sign in with a code')
     expect(page.url).toBe('https://acme.atlassian.net/browse/ZNR-1')
-    expect(page.chip).toMatchObject({ label: 'ZNR-1 · In Review', statusTone: 'progress' })
+    expect(page.openLabel).toBe('Open in Jira')
+    expect(page.chip).toMatchObject({
+      label: 'ZNR-1 · In Review',
+      statusTone: 'progress',
+      provider: 'jira',
+    })
     expect(page.tabName).toBe('In review')
     expect(page.facts).toEqual([
       { label: 'Status', value: 'In Review' },
@@ -346,6 +351,26 @@ describe('groupTicketPageView empty parts', () => {
       NOW,
     )
     expect(failed.emptyLines).toEqual({})
+  })
+})
+
+describe('groupTicketPageView of an Azure DevOps work item', () => {
+  const url = 'https://dev.azure.com/acme/Web/_workitems/edit/4241'
+  const ticket = { ...overview().ticket!, key: '4241', url, status: 'Active' }
+
+  it('opens it in Azure DevOps, read from the response or else its link', () => {
+    for (const read of [overview({ provider: 'azure-devops', ticket }), overview({ ticket })]) {
+      const page = groupTicketPageView('4241', read, TABS, NOW)
+      expect(page.openLabel).toBe('Open in Azure DevOps')
+      expect(page.chip).toMatchObject({ key: '4241', provider: 'azure-devops' })
+    }
+  })
+
+  it('says it could not be read from Azure DevOps, naming no Jira', () => {
+    const { ticket: _gone, ...rest } = overview({ provider: 'azure-devops' })
+    const page = groupTicketPageView('4241', { ...rest, problems: ['ticket'] }, TABS, NOW)
+    expect(page.problems).toEqual(['Could not read the ticket from Azure DevOps.'])
+    expect(page).not.toHaveProperty('openLabel')
   })
 })
 

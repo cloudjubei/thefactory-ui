@@ -12,9 +12,11 @@ import {
   TICKET_TRANSITION_LABEL,
   TICKET_TRANSITION_LEAVE,
   TICKET_TRANSITION_STANDING,
+  TICKET_TYPED_STATE_PROVIDERS,
 } from './ticketConnectionConstants'
 import type {
   EffectiveTicketBinding,
+  TicketStatusList,
   TicketTransitionChoice,
   TicketTransitionStanding,
 } from './ticketConnectionTypes'
@@ -40,14 +42,16 @@ export function ticketConnectionsOf<C extends Pick<GetProviderConnectionResponse
   return connections.filter((connection) => TICKET_BINDABLE_PROVIDERS.includes(connection.provider))
 }
 
-/** Whether a provider's tickets sit in projects a binding can name. */
+/** Whether a provider's tickets sit in projects a binding can name: only Jira's, the default. */
 export function hasTicketProjects(provider: string | undefined): boolean {
-  return provider !== 'github'
+  return provider === undefined || provider === 'jira'
 }
 
-/** What the access choice says for a provider. */
+/** What the access choice says for a provider; Jira's, the default, for any other. */
 export function ticketAccessCopy(provider: string | undefined) {
-  return provider === 'github' ? TICKET_ACCESS_COPY.github : TICKET_ACCESS_COPY.jira
+  if (provider === 'github') return TICKET_ACCESS_COPY.github
+  if (provider === 'azure-devops') return TICKET_ACCESS_COPY['azure-devops']
+  return TICKET_ACCESS_COPY.jira
 }
 
 /** One line saying what a binding grants: connection · access · Jira projects · where sign-off moves it. */
@@ -159,9 +163,29 @@ export function ticketTransitionStanding({
     }
   }
   if (binding.access !== 'read-write') return TICKET_TRANSITION_STANDING.readOnly
+  if (connection.provider === 'azure-devops') {
+    return binding.signOffTransition
+      ? TICKET_TRANSITION_STANDING.azureMoves
+      : TICKET_TRANSITION_STANDING.azureNoState
+  }
   return binding.signOffTransition
     ? TICKET_TRANSITION_STANDING.moves
     : TICKET_TRANSITION_STANDING.commentOnly
+}
+
+/** Whether a provider's statuses are read to list; Azure DevOps takes a state typed by name. Pure. */
+export function listsTicketStatuses(provider: string | undefined): boolean {
+  return provider === undefined || !TICKET_TYPED_STATE_PROVIDERS.includes(provider)
+}
+
+/** What the transition field offers: the statuses read, or a state typed by name where none are listed. Pure. */
+export function ticketTransitionStatuses(
+  provider: string | undefined,
+  statuses: TicketStatusList,
+): TicketStatusList {
+  return listsTicketStatuses(provider)
+    ? statuses
+    : { kind: 'typed', hint: TICKET_TRANSITION_FIELD.azureHint }
 }
 
 /** A project's own setting as stored in its metadata: a binding, an opt-out, or nothing (follow its group). */

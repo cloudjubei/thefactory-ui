@@ -395,7 +395,7 @@ export type TicketStoryProposalConnectedProps = {
  * {@link TicketStoryProposalCard} for a call in a chat, filled in from what the
  * app has loaded and nothing it would have to wait for: project names, the
  * app's story chip for a part's existing story, the ticket's link on the chat's
- * Jira site, and the chat's way to a group story.
+ * ticket site, and the chat's way to a group story.
  */
 export function TicketStoryProposalConnected({
   args,
@@ -412,7 +412,7 @@ export function TicketStoryProposalConnected({
     result,
     ...(resultType !== undefined ? { resultType } : {}),
     ...(projects ? { projects } : {}),
-    ...(links ? { siteUrl: links.site.baseUrl } : {}),
+    ...(links ? { site: links.site } : {}),
   })
   return (
     <TicketStoryProposalCard

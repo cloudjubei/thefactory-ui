@@ -73,7 +73,13 @@ import { GITHUB_SIGN_IN_SCENES } from '../scenes/githubSignIn'
 import { GROUP_HOME_SCENES } from '../scenes/groupHome'
 import { GROUP_SEARCH_SCENES } from '../scenes/groupSearch'
 import { PROJECT_RUNS_SCENES } from '../scenes/projectRuns'
+import { OWNER_TOOLS_SECTION_SCENES } from '../scenes/ownerToolsSection'
+import { OWNER_TOOLS_LABEL_SCENES } from '../scenes/ownerToolsLabel'
+import { OWNER_TOOLS_PICK_SCENES } from '../scenes/ownerToolsPick'
+import { OWNER_TOOLS_REMOTE_SCENES } from '../scenes/ownerToolsRemote'
 import { GROUP_SIGN_OFF_SCENES } from '../scenes/groupSignOff'
+import { GROUP_SIGN_OFF_DEMO_SCENES } from '../scenes/groupSignOffDemo'
+import { GROUP_RUN_HEADER_SCENES } from '../scenes/groupRunHeader'
 import { GROUP_RUN_ADD_LEG_SCENES } from '../scenes/groupRunAddLeg'
 import { GROUP_STORY_SCENES } from '../scenes/groupStories'
 import { KNOWLEDGE_SCENES } from '../scenes/knowledge'
@@ -114,6 +120,8 @@ import { PROOF_CHANGE_SCENES } from '../scenes/proofChange'
 import { FEATURE_SPLIT_SCENES } from '../scenes/featureSplit'
 import { FAKE_DATA_IN_PRODUCT_SCENES } from '../scenes/fakeDataInProduct'
 import { LIVE_CHECK_SCENES } from '../scenes/liveCheck'
+import { DECISION_NOTE_SCENES } from '../scenes/decisionNotes'
+import { LIVE_BACKEND_SCENES } from '../scenes/liveBackend'
 import { GROUP_PLAN_GATE_SCENES } from '../scenes/groupPlanGate'
 import { PLAN_GATE_SCENES } from '../scenes/planGate'
 import { REGENERATED_MERGE_SCENES } from '../scenes/regeneratedMerge'
@@ -245,6 +253,8 @@ export const SCENES: readonly Scene[] = [
   ...FEATURE_SPLIT_SCENES,
   ...FAKE_DATA_IN_PRODUCT_SCENES,
   ...LIVE_CHECK_SCENES,
+  ...DECISION_NOTE_SCENES,
+  ...LIVE_BACKEND_SCENES,
   ...PLAN_GATE_SCENES,
   ...GROUP_PLAN_GATE_SCENES,
   ...BEFORE_AFTER_VIDEO_SCENES,
@@ -317,6 +327,10 @@ export const SCENES: readonly Scene[] = [
   ...DEPLOYMENT_SCENES,
   ...GROUP_SEARCH_SCENES,
   ...PROJECT_RUNS_SCENES,
+  ...OWNER_TOOLS_SECTION_SCENES,
+  ...OWNER_TOOLS_LABEL_SCENES,
+  ...OWNER_TOOLS_PICK_SCENES,
+  ...OWNER_TOOLS_REMOTE_SCENES,
   ...PROJECT_EDITOR_LIMIT_SCENES,
   ...CREATE_FROM_TEMPLATE_SCENES,
   ...GROUP_STORY_SCENES,
@@ -339,6 +353,8 @@ export const SCENES: readonly Scene[] = [
   ...TICKET_NEW_ITEMS_SCENES,
   ...AWS_SIGN_IN_SCENES,
   ...GROUP_SIGN_OFF_SCENES,
+  ...GROUP_SIGN_OFF_DEMO_SCENES,
+  ...GROUP_RUN_HEADER_SCENES,
   ...GROUP_RUN_ADD_LEG_SCENES,
   ...DESIGN_SCENES,
   ...LEAVE_GUARD_SCENES,

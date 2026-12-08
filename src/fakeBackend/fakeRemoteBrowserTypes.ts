@@ -1,3 +1,4 @@
+import type { AppNoteActivity } from 'thefactory-tools/types'
 import type { RemoteBrowserSession, UiScreencastFrame } from '../headless/api/generated/types.gen'
 
 /** One plan card on the fake's pricing page. */
@@ -35,3 +36,6 @@ export interface FakeRemoteBrowserSession extends RemoteBrowserSession {
 }
 
 export type FakeRemoteBrowserFrame = UiScreencastFrame
+
+/** One step the fake agent takes on its page, before it names the page and the phase. */
+export type FakeAgentStep = Omit<AppNoteActivity, 'sessionId' | 'phase'>

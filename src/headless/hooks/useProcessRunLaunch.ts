@@ -16,7 +16,10 @@ import { useProjects } from '../contexts/ProjectsContext'
 import {
   processLaunchDraft,
   processLaunchInputValues,
+  processLaunchMarked,
+  processLaunchPlainProblem,
   processLaunchProblem,
+  processLaunchProblems,
   processLaunchRepos,
 } from '../utils/processLaunchForm'
 import {
@@ -48,11 +51,13 @@ export type UseProcessRunLaunch = {
   inputValues: ProcessLaunchInputValues
   /** The first thing wrong: the form's own reading, else the backend's. */
   problem: ProcessLaunchProblem | undefined
+  /** The problems drawn in red: of fields edited and left, or all once Start run was pressed. */
+  marked: readonly ProcessLaunchProblem[]
 }
 
 /** The serve stack a project answers to: its own, else its main group's; none for a group. */
 function useProjectStack(scope: WorkScope | undefined): UiStackSetting | undefined {
-  const { projects } = useProjects()
+  const { allProjects: projects } = useProjects()
   const groups = useOptionalProjectsGroups()?.groups
   const projectId = scope?.kind === 'project' ? scope.projectId : undefined
   return useMemo(() => {
@@ -151,10 +156,17 @@ export function useProcessRunLaunch(input: {
     if (!inputs || !draft) return undefined
     const own = processLaunchProblem(inputs, draft)
     if (own) return own
-    return form?.problem ? { message: form.problem, fieldKey: '' } : undefined
+    return form?.problem
+      ? { message: processLaunchPlainProblem(inputs, draft, form.problem), fieldKey: '' }
+      : undefined
   }, [inputs, draft, form?.problem])
 
-  return { form, refusal, repos, draft, setDraft, inputValues, problem }
+  const marked = useMemo(
+    () => (inputs && draft ? processLaunchMarked(processLaunchProblems(inputs, draft), draft) : []),
+    [inputs, draft],
+  )
+
+  return { form, refusal, repos, draft, setDraft, inputValues, problem, marked }
 }
 
 export type UseProcessLaunchStart = {

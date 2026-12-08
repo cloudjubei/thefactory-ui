@@ -128,3 +128,60 @@ describe('RemoteBrowserView pointing from outside', () => {
     expect(bar.onNoteAdded).toHaveBeenCalledOnce()
   })
 })
+
+describe('RemoteBrowserView watching the agent', () => {
+  it('draws the agent’s pointer on what it picks, mapped onto the frame as drawn', () => {
+    const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(500)
+    const height = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(400)
+    const view = render(
+      <RemoteBrowserView
+        state={{
+          ...STATE,
+          agentActivity: {
+            sessionId: 's',
+            action: 'picking',
+            phase: 'start',
+            rect: { x: 100, y: 200, width: 80, height: 40 },
+          },
+        }}
+        store={fakeStore()}
+      />,
+    )
+    width.mockRestore()
+    height.mockRestore()
+    const pointer = view.container.querySelector<HTMLElement>('[data-agent-pointer]')!
+    expect(pointer.style.left).toBe('70px')
+    expect(pointer.style.top).toBe('110px')
+  })
+
+  it('draws no agent on the page while it does nothing', () => {
+    const view = render(<RemoteBrowserView state={STATE} store={fakeStore()} />)
+    expect(view.container.querySelector('[data-agent-pointer]')).toBeNull()
+  })
+})
+
+describe('RemoteBrowserView badge of who drives', () => {
+  const agentPage: RemoteBrowserState = {
+    ...STATE,
+    sessions: [{ ...STATE.sessions[0], holder: { kind: 'agent', runId: 'r' } }],
+  }
+
+  it('says Agent driving while the agent drives its page now', () => {
+    render(<RemoteBrowserView state={agentPage} store={fakeStore()} agentDriving />)
+    expect(screen.getByText('Agent driving')).toBeTruthy()
+    expect(screen.queryByText('Agent’s page')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Take over' })).toBeTruthy()
+  })
+
+  it('names the agent’s page quietly once it is idle there', () => {
+    render(<RemoteBrowserView state={agentPage} store={fakeStore()} />)
+    expect(screen.getByText('Agent’s page')).toBeTruthy()
+    expect(screen.queryByText('Agent driving')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Take over' })).toBeTruthy()
+  })
+
+  it('says the person drives their own page', () => {
+    render(<RemoteBrowserView state={STATE} store={fakeStore()} agentDriving />)
+    expect(screen.getByText('You’re driving')).toBeTruthy()
+  })
+})

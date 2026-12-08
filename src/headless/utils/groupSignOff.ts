@@ -23,6 +23,7 @@ import type {
   GroupSignOffAttachment,
   GroupSignOffAttachmentRow,
   GroupSignOffComplete,
+  GroupSignOffCompleteHold,
   GroupSignOffData,
   GroupSignOffPhase,
   GroupSignOffPullRequestState,
@@ -40,7 +41,8 @@ import type {
   SignOffOutputTestsView,
   SignOffTextSegment,
 } from './groupSignOffTypes'
-import { ticketChipView, ticketLink } from './groupTickets'
+import { ticketLink, ticketRefChipView } from './groupTickets'
+import { groupSignOffRecording } from './groupRecording'
 import { processParkAnswersView } from './processParkAnswers'
 import type { ParkAnswersView } from './processParkAnswersTypes'
 import { fileNameSlug } from './reviewEvidenceView'
@@ -131,6 +133,7 @@ function repoRow(
     ...(ticketPost ? { ticketPost } : {}),
     ...(waitLine ? { waitLine } : {}),
     ...(deciding && repo.leftForYou.changes > 0 ? { changesWaiting: true as const } : {}),
+    ...(repo.unpublished ? { unpublishedLine: GROUP_SIGN_OFF_COMPLETE_TEXT.unpublishedRepo } : {}),
   }
 }
 
@@ -159,11 +162,25 @@ const completeDoes = ({ pullRequests, ticketKey, moveTo }: GroupSignOffComplete)
 function decisionChoices(
   toOpen: number,
   opened: number,
-  complete?: GroupSignOffComplete,
-  handoff?: GroupReviewHandoffView,
+  complete: GroupSignOffComplete | undefined,
+  hideLead: boolean,
 ): ProcessParkChoice[] {
   const text = GROUP_SIGN_OFF_CHOICE_TEXT
-  const lead: ProcessParkChoice = complete
+  const lead = hideLead ? [] : [leadChoice(toOpen, opened, complete)]
+  return [
+    ...lead,
+    { choice: 'request-changes', label: text.requestChanges, detail: text.requestChangesDoes },
+    { choice: 'reject', label: text.reject, detail: text.rejectDoes },
+  ]
+}
+
+function leadChoice(
+  toOpen: number,
+  opened: number,
+  complete: GroupSignOffComplete | undefined,
+): ProcessParkChoice {
+  const text = GROUP_SIGN_OFF_CHOICE_TEXT
+  return complete
     ? {
         choice: 'approve',
         label: GROUP_SIGN_OFF_COMPLETE_TEXT.label,
@@ -176,11 +193,29 @@ function decisionChoices(
         detail: text.approveDoes(toOpen, opened),
         primary: true,
       }
-  return [
-    ...(handoff ? [] : [lead]),
-    { choice: 'request-changes', label: text.requestChanges, detail: text.requestChangesDoes },
-    { choice: 'reject', label: text.reject, detail: text.rejectDoes },
-  ]
+}
+
+/** Why Complete cannot be sent: the repos with work not published, by name. */
+function completeBlockedLine(
+  data: GroupSignOffData,
+  complete: GroupSignOffComplete | undefined,
+  nameOf: NameOf,
+): string | undefined {
+  const legIds = complete?.unpublished ?? []
+  if (legIds.length === 0) return undefined
+  const names = legIds.map((legId) => {
+    const repo = data.repos.find((r) => r.legId === legId)
+    return nameOf(repo?.projectId ?? legId)
+  })
+  return GROUP_SIGN_OFF_COMPLETE_TEXT.unpublished(listWords(names))
+}
+
+/** While completing: Hold, or Resume once held. */
+function completeHoldOf(complete: GroupSignOffComplete | undefined): GroupSignOffCompleteHold {
+  const text = GROUP_SIGN_OFF_COMPLETE_TEXT
+  return complete?.held
+    ? { action: 'resume', label: text.resume }
+    : { action: 'hold', label: text.hold }
 }
 
 function submittedBadge(repos: readonly GroupSignOffRepo[]): GroupSignOffScreen['badge'] {
@@ -204,6 +239,7 @@ function submittedLine(repos: readonly GroupSignOffRepo[]): string {
 function completingLine(data: GroupSignOffData, state: GroupSignOffState, nameOf: NameOf): string {
   const text = GROUP_SIGN_OFF_COMPLETE_TEXT
   const complete = data.complete
+  if (complete?.held) return text.heldLine
   if (state.acting === 'complete' || !complete) return text.starting
   const resolving = (complete.resolving ?? []).map((legId) => {
     const repo = data.repos.find((r) => r.legId === legId)
@@ -431,14 +467,18 @@ export function groupSignOffScreen(
     state.drafts[key] ? [output.label] : [],
   )
   const complete = deciding && !handoff ? data.complete : undefined
+  const completeBlocked = completeBlockedLine(data, complete, nameOf)
+  const completing = phase === 'completing'
   return {
     phase,
     ...head,
-    ...(phase === 'completing' ? { line: completingLine(data, state, nameOf) } : {}),
+    ...(completing && data.complete?.held
+      ? { badge: { label: GROUP_SIGN_OFF_COMPLETE_TEXT.heldBadge, tone: 'review' as const } }
+      : {}),
+    ...(completing ? { line: completingLine(data, state, nameOf) } : {}),
+    ...(completing ? { completeHold: completeHoldOf(data.complete) } : {}),
     title: data.title,
-    tickets: data.tickets.map((ref) =>
-      ticketChipView({ key: ref.externalId, title: ref.title, url: ref.url }),
-    ),
+    tickets: data.tickets.map((ref) => ticketRefChipView(ref)),
     repos,
     ...(ticketPost ? { ticketPost } : {}),
     ...(deciding && !handoff
@@ -448,16 +488,21 @@ export function groupSignOffScreen(
     ...(data.goingLive.words ? { goingLive: data.goingLive.words } : {}),
     choices:
       deciding && handoff?.delivery !== 'uncertain'
-        ? decisionChoices(toOpen, opened, complete, handoff)
+        ? decisionChoices(toOpen, opened, complete, Boolean(handoff || completeBlocked))
         : [],
     ...(complete ? { completes: true as const } : {}),
+    ...(completeBlocked ? { completeBlocked } : {}),
     sendBack: repos.filter(
       (row) => data.repos.find((r) => r.legId === row.legId)?.status === 'at-sign-off',
     ),
     canRetry: !handoff && data.canRetry,
     canBringInPushed: !handoff && data.canBringInPushed === true,
     attachments: data.attachments.map((a) => attachmentRow(a, state, nameOf)),
-    loomLeft: data.walkthrough.filter((item) => !item.result).length,
+    recording: groupSignOffRecording(
+      data,
+      phase === 'review-handoff' ? 'submitted' : phase,
+      nameOf,
+    ),
     unsaved: [...new Set(unsaved)],
     leftForYou: leftForYouOf(data, nameOf),
   }

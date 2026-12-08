@@ -28,6 +28,7 @@ import {
   processGroupRebuildSummary,
   processGroupReopenPlan,
   processGroupReopenRefusal,
+  processGroupReviveRefusal,
   processGroupStartWords,
 } from 'thefactory-tools/utils'
 import { GROUP_SIGN_OFF_TEXT } from './groupSignOffConstants'
@@ -385,6 +386,18 @@ export function processGroupResumeView(
       PROCESS_GROUP_RESUME_AGENT,
     ),
   }
+}
+
+/** Whether a stopped group run offers Revive: cancelled, and not one another run's step started. Pure. */
+export function processGroupCanRevive(
+  group: Pick<ProcessGroupRun, 'status' | 'parentRunId'>,
+): boolean {
+  return processGroupReviveRefusal(group) === undefined
+}
+
+/** A group run as it shows the moment Revive is pressed: going again, before the answer comes. Pure. */
+export function processGroupRevivedShown(group: ProcessGroupRun): ProcessGroupRun {
+  return { ...group, status: 'running' }
 }
 
 /** The merged prerequisites resuming an ended group run rebuilds first — whose plans its Resume states. Pure. */

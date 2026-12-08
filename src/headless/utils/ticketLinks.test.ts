@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
+  azureDevOpsPlaceOf,
+  azureWorkItemOfUrl,
   chatTicketSite,
   splitTicketLinks,
   ticketLinkOf,
+  ticketProviderOfUrl,
   ticketSiteOf,
   ticketUrlOnSite,
 } from './ticketLinks'
@@ -230,7 +233,7 @@ describe('chatTicketSite', () => {
     ['a project with no group', { projectId: 'p4' }],
     ['a project that is not loaded', { projectId: 'nope' }],
     ['a group with no binding', { groupId: 'g3' }],
-    ['a group bound to something other than Jira', { groupId: 'g4' }],
+    ['a group bound to something other than a ticket system', { groupId: 'g4' }],
     ['a group that is not loaded', { groupId: 'nope' }],
     ['a chat of neither', {}],
   ])('has no site for %s', (_name, scope) => {
@@ -262,5 +265,154 @@ describe('ticketUrlOnSite', () => {
   it('addresses nothing with no site', () => {
     expect(ticketUrlOnSite(undefined, 'ZNR-780')).toBeUndefined()
     expect(ticketUrlOnSite('not a site', 'ZNR-780')).toBeUndefined()
+  })
+})
+
+const AZURE: TicketSite = {
+  baseUrl: 'https://dev.azure.com/acme/Web',
+  projectKeys: [],
+  provider: 'azure-devops',
+}
+
+describe('azureDevOpsPlaceOf', () => {
+  it.each([
+    ['https://dev.azure.com/acme', { organization: 'acme' }],
+    ['https://dev.azure.com/Acme/', { organization: 'acme' }],
+    ['https://dev.azure.com/acme/Web%20App', { organization: 'acme', project: 'Web App' }],
+    ['https://acme.visualstudio.com', { organization: 'acme' }],
+    ['https://ACME.visualstudio.com/Web', { organization: 'acme', project: 'Web' }],
+  ])('reads %s', (url, expected) => {
+    expect(azureDevOpsPlaceOf(url)).toEqual(expected)
+  })
+
+  it.each([
+    [undefined],
+    ['https://dev.azure.com'],
+    ['https://dev.azure.com/acme/Web/_workitems'],
+    ['https://acme.atlassian.net'],
+    ['https://visualstudio.com/acme'],
+    ['https://dev.azure.com/%E0%A4%A'],
+    ['ftp://dev.azure.com/acme'],
+  ])('reads nothing from %s', (url) => {
+    expect(azureDevOpsPlaceOf(url)).toBeUndefined()
+  })
+})
+
+describe('azureWorkItemOfUrl', () => {
+  it.each([
+    [
+      'https://dev.azure.com/acme/Web/_workitems/edit/4241',
+      { organization: 'acme', project: 'Web', id: '4241' },
+    ],
+    ['https://dev.azure.com/Acme/_workitems/edit/7/', { organization: 'acme', id: '7' }],
+    [
+      'https://acme.visualstudio.com/Web/_workitems/edit/12?fullScreen=true',
+      { organization: 'acme', project: 'Web', id: '12' },
+    ],
+    ['https://acme.visualstudio.com/_workitems/edit/12', { organization: 'acme', id: '12' }],
+  ])('reads %s', (url, expected) => {
+    expect(azureWorkItemOfUrl(url)).toEqual(expected)
+  })
+
+  it.each([
+    ['no number', 'https://dev.azure.com/acme/Web/_workitems/edit/'],
+    ['a zero-led number', 'https://dev.azure.com/acme/Web/_workitems/edit/042'],
+    ['words', 'https://dev.azure.com/acme/Web/_workitems/edit/login'],
+    ['more after the number', 'https://dev.azure.com/acme/Web/_workitems/edit/4/x'],
+    ['a deeper path', 'https://dev.azure.com/acme/Web/Team/_workitems/edit/4'],
+    ['another page', 'https://dev.azure.com/acme/Web/_git/repo'],
+    ['another host', 'https://example.com/acme/Web/_workitems/edit/4'],
+    ['a Jira ticket', 'https://acme.atlassian.net/browse/ENG-4'],
+    ['credentials', 'https://me:pw@dev.azure.com/acme/_workitems/edit/4'],
+    ['nothing', undefined],
+  ])('reads nothing from %s', (_name, url) => {
+    expect(azureWorkItemOfUrl(url)).toBeUndefined()
+  })
+})
+
+describe('ticketProviderOfUrl', () => {
+  it.each([
+    ['https://dev.azure.com/acme/Web/_workitems/edit/4241', 'azure-devops'],
+    ['https://acme.visualstudio.com/_workitems/edit/4241', 'azure-devops'],
+    ['https://acme.atlassian.net/browse/ENG-12', 'jira'],
+    ['https://jira.acme.com/jira/browse/ENG-12', 'jira'],
+    ['https://example.com/tickets/12', undefined],
+    ['https://dev.azure.com/acme/Web', undefined],
+    ['not a link', undefined],
+    [undefined, undefined],
+  ])('reads %s as %s', (url, expected) => {
+    expect(ticketProviderOfUrl(url)).toBe(expected)
+  })
+})
+
+describe('Azure DevOps sites', () => {
+  it('holds an organization or project address with no project keys', () => {
+    expect(ticketSiteOf('https://dev.azure.com/acme/Web/', ['ENG'], 'azure-devops')).toEqual(AZURE)
+    expect(ticketSiteOf('https://acme.visualstudio.com', [], 'azure-devops')).toEqual({
+      baseUrl: 'https://acme.visualstudio.com',
+      projectKeys: [],
+      provider: 'azure-devops',
+    })
+  })
+
+  it('holds no address that is not Azure DevOps', () => {
+    expect(ticketSiteOf('https://acme.atlassian.net', [], 'azure-devops')).toBeUndefined()
+  })
+
+  it.each([
+    ['https://dev.azure.com/acme/Web/_workitems/edit/4241', '4241'],
+    ['https://dev.azure.com/ACME/Other/_workitems/edit/9', '9'],
+    ['https://acme.visualstudio.com/_workitems/edit/5', '5'],
+  ])('reads %s as work item %s of its organization', (url, key) => {
+    expect(ticketLinkOf(url, AZURE)).toEqual({ key, url })
+  })
+
+  it.each([
+    ['another organization', 'https://dev.azure.com/other/Web/_workitems/edit/4241'],
+    ['a Jira ticket', 'https://acme.atlassian.net/browse/ENG-1'],
+    ['another page', 'https://dev.azure.com/acme/Web/_boards'],
+  ])('keeps %s a plain link', (_name, url) => {
+    expect(ticketLinkOf(url, AZURE)).toBeUndefined()
+  })
+
+  it('reads written and bare work item links in a message', () => {
+    const url = 'https://dev.azure.com/acme/Web/_workitems/edit/4241'
+    expect(splitTicketLinks(`See ${url}. And [this](${url})`, AZURE)).toEqual([
+      { type: 'text', value: 'See ' },
+      { type: 'ticket', key: '4241', url },
+      { type: 'text', value: '. And ' },
+      { type: 'ticket', key: '4241', url },
+    ])
+  })
+
+  it('addresses a work item under the site', () => {
+    expect(ticketUrlOnSite('https://dev.azure.com/acme/Web/', '4241', 'azure-devops')).toBe(
+      'https://dev.azure.com/acme/Web/_workitems/edit/4241',
+    )
+    expect(ticketUrlOnSite('https://acme.visualstudio.com', '7', 'azure-devops')).toBe(
+      'https://acme.visualstudio.com/_workitems/edit/7',
+    )
+  })
+
+  it.each([['ENG-12'], ['../4'], ['']])('addresses nothing for the key %j', (key) => {
+    expect(ticketUrlOnSite('https://dev.azure.com/acme', key, 'azure-devops')).toBeUndefined()
+  })
+
+  it('is the site of a chat bound to Azure DevOps', () => {
+    expect(
+      chatTicketSite({
+        groupId: 'g1',
+        groups: [
+          {
+            id: 'g1',
+            title: 'Web',
+            ticketConnection: { connectionId: 'ado', projectKeys: ['ENG'] },
+          },
+        ],
+        connections: [
+          { id: 'ado', provider: 'azure-devops', baseUrl: 'https://dev.azure.com/acme/Web' },
+        ],
+      }),
+    ).toEqual(AZURE)
   })
 })

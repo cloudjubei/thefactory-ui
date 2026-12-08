@@ -2,7 +2,9 @@ import { parseReferenceToken } from 'thefactory-tools/utils'
 
 import type { GetStoryResponse } from '../api/generated'
 import type { StoryStatus } from './status'
-import { DEPENDENCY_LOADING_DISPLAY } from './storyDependencyConstants'
+import { isToolsProject } from './ownerTools'
+import type { ToolsProjectLike } from './ownerToolsTypes'
+import { DEPENDENCY_LOADING_DISPLAY, DEPENDENCY_MISSING_NUMBER } from './storyDependencyConstants'
 import type {
   DependencyElsewhere,
   DependencyResolution,
@@ -193,4 +195,31 @@ export function featureShownStatus(
 /** The story a resolved reference found — its own or the one its feature is in — in whichever project it lives; `undefined` while loading or when it was not found. */
 export function storyOfResolution(resolution: DependencyResolution): GetStoryResponse | undefined {
   return 'story' in resolution ? resolution.story : undefined
+}
+
+/**
+ * A dependency as its chip shows it, never naming an owner's tools by their
+ * project id: a story or feature of a tools project shows the tools' name with
+ * the wrench and its number, and one not found there shows the name and `?`.
+ * Anything else not found shows as it was written. Pure.
+ */
+export function dependencyChipFor(
+  resolution: DependencyResolution,
+  dependency: string,
+  projects: readonly ToolsProjectLike[] | undefined,
+): ResolvedDependency {
+  const chip = dependencyChipOf(resolution)
+  const projectId =
+    (chip && 'projectId' in chip ? chip.projectId : undefined) ??
+    ('projectId' in resolution && typeof resolution.projectId === 'string'
+      ? resolution.projectId
+      : undefined) ??
+    workDependency(dependency)?.projectId
+  const tools = projects?.find((p) => p.id === projectId && isToolsProject(p))
+  if (!tools) return chip ?? { kind: 'missing', display: dependency }
+  const project = tools.title || tools.id
+  if (!chip || chip.kind === 'missing') {
+    return { kind: 'missing', display: DEPENDENCY_MISSING_NUMBER, project, tools: true }
+  }
+  return { ...chip, project, tools: true }
 }
