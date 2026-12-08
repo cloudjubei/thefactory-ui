@@ -145,7 +145,6 @@ export default function GroupSignOffSection({
         onComplete={signOff.complete}
         onHoldComplete={signOff.holdComplete}
         onResumeComplete={signOff.resumeComplete}
-        onRevive={signOff.revive}
         onRetry={signOff.retry}
         onBringInPushed={signOff.bringInPushed}
         onDownload={download}

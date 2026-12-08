@@ -218,7 +218,9 @@ export function ticketStoryProposalView(input: TicketStoryProposalInput): Ticket
   const nameOf = (projectId: string) =>
     text(input.projects?.find((p) => p.id === projectId)?.title) ?? projectId
   const ticketKey = text(args.ticketKey)
-  const ticketUrl = ticketKey ? ticketUrlOnSite(input.siteUrl, ticketKey) : undefined
+  const ticketUrl = ticketKey
+    ? ticketUrlOnSite(input.site?.baseUrl, ticketKey, input.site?.provider)
+    : undefined
   const title =
     (created ? text(answer.title) : undefined) ??
     text(args.title) ??

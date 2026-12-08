@@ -53,7 +53,7 @@ export type GroupStoryPageProps = {
   onBack?: () => void
   /** What is open the first time this group story is shown; later visits find it as it was left. */
   initialFolds?: Partial<GroupStoryFolds>
-  /** The ticket it works, opening it in Jira. */
+  /** The ticket it works, opening it in its ticket system. */
   ticket?: TicketChipView
   /** Open its chat; no Chat button when unset (a wide screen docks the chat beside the page). */
   onOpenChat?: () => void

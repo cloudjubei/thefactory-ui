@@ -4,6 +4,7 @@ import {
   JiraMoveAskProvider,
   TicketLinksProvider,
   ticketStatusMoveView,
+  ticketSiteOf,
   ticketStoryProposalView,
   type TicketCardLayout,
   type TicketPreviewState,
@@ -21,6 +22,9 @@ import TicketLinkChip from '../../src/native/compound/chips/TicketLinkChip'
 import RichText from '../../src/native/compound/files/RichText'
 import { TICKET_CARD_TEXT } from '../../src/headless/utils/ticketCardConstants'
 import {
+  AZURE_MOVE_ARGS,
+  AZURE_MOVE_REFUSAL,
+  AZURE_MOVE_RESULT,
   MOVE_ARGS,
   MOVE_BY_ID_ARGS,
   MOVE_COMMENT,
@@ -43,6 +47,7 @@ import {
   TICKET_IN_PROGRESS,
   TICKET_LONG_TITLE,
   TICKET_MESSAGE,
+  fakeAzureTicketLinks,
   fakeJiraMoveAsks,
   fakeTicketLinks,
   type FakeMoveAskRead,
@@ -76,6 +81,51 @@ const MOVE_ROWS: Record<
   },
 }
 
+const AZURE_MOVES: Record<string, { result?: unknown; resultType: string; read: FakeTicketRead }> =
+  {
+    'azure-ask': { resultType: 'require_confirmation', read: 'ready' },
+    'azure-ask-target-only': { resultType: 'require_confirmation', read: 'reading' },
+    'azure-moved': { result: AZURE_MOVE_RESULT, resultType: 'success', read: 'ready' },
+    'azure-failed': {
+      result: { error: AZURE_MOVE_REFUSAL },
+      resultType: 'success',
+      read: 'ready',
+    },
+  }
+
+/** An Azure DevOps state move, in a chat bound to the made-up Azure DevOps project. */
+function AzureMove({ state, layout }: { state: string; layout: TicketStatusMoveLayout }) {
+  const row = AZURE_MOVES[state] ?? AZURE_MOVES['azure-moved']!
+  const links = useMemo(() => fakeAzureTicketLinks(row.read), [row.read])
+  return (
+    <TicketLinksProvider value={links}>
+      <View style={{ padding: 16 }}>
+        {layout === 'line' ? (
+          <TicketStatusMoveCard
+            layout="line"
+            view={ticketStatusMoveView({
+              provider: 'azure-devops',
+              args: AZURE_MOVE_ARGS,
+              result: row.result,
+              resultType: row.resultType,
+            })}
+          />
+        ) : (
+          <ToolCallCard
+            toolCall={{
+              toolCallId: 't-azure-move',
+              name: 'transitionAzureWorkItem',
+              arguments: AZURE_MOVE_ARGS,
+            }}
+            result={row.result}
+            resultType={row.resultType}
+          />
+        )}
+      </View>
+    </TicketLinksProvider>
+  )
+}
+
 const MOVE_BY_ID: Record<string, FakeMoveAskRead> = {
   'ask-by-id': 'ready',
   'ask-by-id-unread': 'failed',
@@ -101,6 +151,7 @@ function AskById({ read, layout }: { read: FakeMoveAskRead; layout: TicketStatus
 }
 
 function StatusMove({ state, layout }: { state: string; layout: TicketStatusMoveLayout }) {
+  if (AZURE_MOVES[state]) return <AzureMove state={state} layout={layout} />
   const byId = MOVE_BY_ID[state]
   if (byId) return <AskById read={byId} layout={layout} />
   const row = MOVE_ROWS[state] ?? MOVE_ROWS.moved!
@@ -217,7 +268,7 @@ function StoryProposal({
           layout={layout}
           defaultFeaturesOpen={featuresOpen}
           onOpenGroupStory={() => undefined}
-          view={ticketStoryProposalView({ ...call, siteUrl: TICKET_SITE_URL })}
+          view={ticketStoryProposalView({ ...call, site: ticketSiteOf(TICKET_SITE_URL)! })}
         />
       </View>
     </InChat>
@@ -227,18 +278,20 @@ function StoryProposal({
 /**
  * A Jira status move on a phone (`?state=ask`, `ask-target-only`, `ask-by-id`,
  * `ask-by-id-unread`, `moved`,
- * `moved-with-comment`, `failed`, `old` or `long`; `&layout=line` for the arrow
+ * `moved-with-comment`, `failed`, `old` or `long`), an Azure DevOps state move
+ * (`?state=azure-ask`, `azure-ask-target-only`, `azure-moved` or
+ * `azure-failed`); `&layout=line` for the arrow
  * line) and a ticket link (`?state=message`, `not-a-ticket`, `no-jira`, `sheet`,
  * `sheet-failed`, `loading`, `loaded`, `long` or `failed`; `&layout=compact`), and
  * a ticket's proposed group story (`?state=ask`, `approved`, `refused`, `long`,
  * `many`, `features`, `waits`, `long-features`, `ready` or `refused-no-features`;
  * `&layout=steps`; `&open=1` to list every feature whole and opened).
- * Fixed sample data: no Jira is read.
+ * Fixed sample data: no Jira or Azure DevOps is read.
  */
 export const TICKET_VIEWS: NativeView[] = [
   {
     id: 'ticket-status-move',
-    title: 'A Jira status move',
+    title: 'A ticket status move',
     render: (address) => (
       <StatusMove
         state={address.get('state') ?? 'moved'}

@@ -16,12 +16,15 @@ import {
   ticketTransitionOfChoice,
   readTicketConnection,
   ticketTransitionStanding,
+  ticketTransitionStatuses,
+  listsTicketStatuses,
   withSignOffTransition,
   withTicketConnection,
 } from './ticketConnection'
 import {
   TICKET_PICKER_INHERIT,
   TICKET_PICKER_NONE,
+  TICKET_TRANSITION_FIELD,
   TICKET_TRANSITION_LEAVE,
   TICKET_TRANSITION_STANDING,
 } from './ticketConnectionConstants'
@@ -56,7 +59,7 @@ describe('formatJiraProjectKeys', () => {
 })
 
 describe('ticketConnectionsOf', () => {
-  it('keeps what a binding can use: Azure DevOps stays out', () => {
+  it('keeps what a binding can use', () => {
     expect(
       ticketConnectionsOf([
         connection('a', 'jira'),
@@ -64,7 +67,7 @@ describe('ticketConnectionsOf', () => {
         connection('c', 'azure-devops'),
         connection('d', 'linear'),
       ]).map((c) => c.id),
-    ).toEqual(['a', 'b'])
+    ).toEqual(['a', 'b', 'c'])
   })
 })
 
@@ -73,6 +76,8 @@ describe('what a provider’s binding offers', () => {
     expect(hasTicketProjects('jira')).toBe(true)
     expect(hasTicketProjects(undefined)).toBe(true)
     expect(hasTicketProjects('github')).toBe(false)
+    expect(hasTicketProjects('azure-devops')).toBe(false)
+    expect(hasTicketProjects('linear')).toBe(false)
   })
 
   it('says what the access choice is about', () => {
@@ -80,6 +85,11 @@ describe('what a provider’s binding offers', () => {
     expect(ticketAccessCopy(undefined).heading).toBe('What agents may do')
     expect(ticketAccessCopy('github').heading).toBe('What sign-off may do')
     expect(ticketAccessCopy('github').descriptions.read).toContain('no GitHub tools')
+    expect(ticketAccessCopy('azure-devops').ariaLabel).toBe('What agents may do in Azure DevOps')
+    expect(ticketAccessCopy('azure-devops').descriptions['read-write']).toContain(
+      'change a work item’s state, and nothing else',
+    )
+    expect(ticketAccessCopy('azure-devops').descriptions.read).not.toContain('Jira')
   })
 })
 
@@ -150,6 +160,14 @@ describe('describeTicketBinding', () => {
     ).toBe('Acme GitHub · Read & write · Sign-off moves to closed')
   })
 
+  it('says nothing of projects on an Azure DevOps binding', () => {
+    expect(
+      describeTicketBinding({ connectionId: 'ado-1', access: 'read' }, [
+        connection('ado-1', 'azure-devops', 'Acme Azure'),
+      ]),
+    ).toBe('Acme Azure · Read only')
+  })
+
   it('names the connection, the access and every Jira project', () => {
     expect(describeTicketBinding({ connectionId: 'jira-1', access: 'read' }, connections)).toBe(
       'Acme Jira · Read only · all Jira projects',
@@ -211,9 +229,10 @@ describe('chooseTicketConnection', () => {
     ).toEqual({ value: undefined })
   })
 
-  it('drops Jira projects on a move to GitHub, which has none', () => {
-    expect(chooseTicketConnection('g1', OWN, { inherits: true, connections: ids })).toEqual({
-      value: { connectionId: 'g1', access: 'read-write' },
+  it.each([['g1'], ['a1']])('drops Jira projects on a move to %s, which has none', (id) => {
+    const connections = [...ids, connection('a1', 'azure-devops')]
+    expect(chooseTicketConnection(id, OWN, { inherits: true, connections })).toEqual({
+      value: { connectionId: id, access: 'read-write' },
     })
   })
 
@@ -430,6 +449,79 @@ describe('ticketTransitionStanding on a GitHub connection', () => {
     expect(ticketTransitionStanding({ binding, connection: github, writeBack: false })).toBe(
       TICKET_TRANSITION_STANDING.off,
     )
+  })
+})
+
+describe('ticketTransitionStanding on an Azure DevOps connection', () => {
+  const azure = { provider: 'azure-devops', tokenSource: 'api-key' as const }
+  const writable = {
+    connectionId: 'a1',
+    access: 'read-write' as const,
+    signOffTransition: 'Resolved',
+  }
+
+  it('moves the work item to its state at sign-off, posting no comment, naming no Jira', () => {
+    const standing = ticketTransitionStanding({
+      binding: writable,
+      connection: azure,
+      writeBack: true,
+    })
+    expect(standing).toBe(TICKET_TRANSITION_STANDING.azureMoves)
+    expect(standing.tone).toBe('done')
+    expect(standing.text).toContain('moves the work item to this state')
+    expect(standing.text).toContain('no comment')
+    expect(standing.text).not.toContain('Jira')
+  })
+
+  it('moves nothing with no state set, and posts no comment', () => {
+    const { signOffTransition: _none, ...binding } = writable
+    const standing = ticketTransitionStanding({ binding, connection: azure, writeBack: true })
+    expect(standing).toBe(TICKET_TRANSITION_STANDING.azureNoState)
+    expect(standing.label).toBe('Nothing moves')
+    expect(standing.text).toContain('no comment')
+  })
+
+  it('still needs Read & write, and write-back on, in that order', () => {
+    const binding = { ...writable, access: 'read' as const }
+    expect(ticketTransitionStanding({ binding, connection: azure, writeBack: true })).toBe(
+      TICKET_TRANSITION_STANDING.readOnly,
+    )
+    expect(ticketTransitionStanding({ binding, connection: azure, writeBack: false })).toBe(
+      TICKET_TRANSITION_STANDING.off,
+    )
+  })
+})
+
+describe('the transition field by provider', () => {
+  const read = { kind: 'ready' as const, statuses: ['Done'] }
+
+  it('reads the statuses of Jira and GitHub, not of Azure DevOps', () => {
+    expect(listsTicketStatuses('jira')).toBe(true)
+    expect(listsTicketStatuses('github')).toBe(true)
+    expect(listsTicketStatuses(undefined)).toBe(true)
+    expect(listsTicketStatuses('azure-devops')).toBe(false)
+  })
+
+  it('takes an Azure DevOps state typed by name, whatever was read', () => {
+    for (const statuses of [read, { kind: 'reading' as const }]) {
+      expect(ticketTransitionStatuses('azure-devops', statuses)).toEqual({
+        kind: 'typed',
+        hint: TICKET_TRANSITION_FIELD.azureHint,
+      })
+    }
+    expect(TICKET_TRANSITION_FIELD.azureHint).toContain('state')
+  })
+
+  it('keeps what was read for any other provider', () => {
+    expect(ticketTransitionStatuses('jira', read)).toBe(read)
+    expect(ticketTransitionStatuses(undefined, read)).toBe(read)
+  })
+
+  it('offers an Azure DevOps state as typed, with no fixed GitHub words', () => {
+    expect(ticketTransitionChoices(undefined, 'closed', 'azure-devops').at(-1)).toEqual({
+      value: 'closed',
+      label: 'closed',
+    })
   })
 })
 

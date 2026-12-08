@@ -47,8 +47,6 @@ export type GroupSignOffProps = {
   onHoldComplete?: () => Promise<boolean>
   /** Resume a held Complete. */
   onResumeComplete?: () => Promise<boolean>
-  /** Take a cancelled group run back up. */
-  onRevive?: () => Promise<boolean>
   onRetry: () => Promise<boolean>
   /** Bring in what someone else pushed to a repo's branch, then try again what failed. */
   onBringInPushed?: () => Promise<boolean>
@@ -316,14 +314,8 @@ function Decision({
   )
 }
 
-/** Hold or Resume while a Complete is under way; Revive once cancelled. */
-function StandingActions({
-  screen,
-  acting,
-  onHoldComplete,
-  onResumeComplete,
-  onRevive,
-}: GroupSignOffProps) {
+/** Hold or Resume while a Complete is under way. */
+function StandingActions({ screen, acting, onHoldComplete, onResumeComplete }: GroupSignOffProps) {
   const hold = screen.completeHold
   const onHold = hold?.action === 'resume' ? onResumeComplete : onHoldComplete
   if (hold && onHold) {
@@ -337,20 +329,6 @@ function StandingActions({
         onClick={() => void onHold()}
       >
         {hold.label}
-      </Button>
-    )
-  }
-  if (screen.canRevive && onRevive) {
-    return (
-      <Button
-        size="sm"
-        variant="primary"
-        className="w-fit"
-        loading={acting === 'revive'}
-        disabled={acting !== undefined}
-        onClick={() => void onRevive()}
-      >
-        {GROUP_SIGN_OFF_TEXT.revive}
       </Button>
     )
   }

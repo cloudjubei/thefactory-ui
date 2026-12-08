@@ -37,6 +37,7 @@ import { TicketStatusMoveConnected } from './TicketStatusMoveCard'
 import { TicketStoryProposalConnected } from './TicketStoryProposalCard'
 import DecisionNoteAskBody from './DecisionNoteAskBody'
 import { decisionNoteSupersedesMetadata } from '../../../headless/utils/decisionNotes'
+import { ticketMoveCallArgs } from '../../../headless/utils/ticketStatusMove'
 import WorkLaunchChooser from '../WorkLaunchChooser'
 import { useFeatureRequestRecord } from '../../../headless/hooks/useCrossProjectRequests'
 import { featureRequestSummary } from '../../../headless/utils/featureRequestView'
@@ -405,7 +406,12 @@ export default function ToolAskApprovalPanel({
         ) : body.kind === 'ticket-move' ? (
           <Boxed>
             <TicketStatusMoveConnected
-              args={{ issueKey: body.ticketKey, transition: body.target, comment: body.comment }}
+              provider={body.provider}
+              args={ticketMoveCallArgs(body.provider, {
+                key: body.ticketKey,
+                ...(body.target ? { target: body.target } : {}),
+                ...(body.comment ? { comment: body.comment } : {}),
+              })}
               resultType="require_confirmation"
               actionId={grant.id}
             />

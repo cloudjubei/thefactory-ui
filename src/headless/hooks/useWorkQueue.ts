@@ -3,7 +3,6 @@ import type {
   WorkQueue,
   WorkQueueCandidate,
   WorkQueueEntry,
-  WorkQueueRead,
   WorkQueueScope,
 } from 'thefactory-tools/types'
 import {
@@ -27,8 +26,10 @@ import {
   workQueueMoveIndex,
   workQueueView,
 } from '../utils/workQueue'
+import type { HeldShown, WorkQueueShown } from '../utils/supervisorQueueCacheTypes'
 import { WORK_QUEUE_COPY } from '../utils/workQueueConstants'
-import type { WorkQueueSlots, WorkQueueView } from '../utils/workQueueTypes'
+import type { WorkQueueView } from '../utils/workQueueTypes'
+import { supervisorQueueCacheKey, workQueueCache } from './supervisorQueueCache'
 
 export type UseWorkQueueOptions = {
   /** Told why a change was refused, after it was taken back. */
@@ -57,54 +58,67 @@ export type UseWorkQueue = {
  * them, and the run cap in use. Every change shows at once, goes to the
  * queue's route, and is taken back when refused; once it is taken, the queue
  * is read again for the states. A change that changes nothing sends nothing.
+ * What each scope shows is kept across views: a remount shows it at once,
+ * without loading, and reads again behind it.
  */
 export function useWorkQueue(
   scope: WorkQueueScope | undefined,
   { onError }: UseWorkQueueOptions = {},
 ): UseWorkQueue {
-  const scopeKey = scope ? JSON.stringify(scope) : undefined
+  const scopeKey = scope ? supervisorQueueCacheKey(scope) : undefined
   const scopeRef = useRef(scope)
   scopeRef.current = scope
+  const scopeKeyRef = useRef(scopeKey)
+  scopeKeyRef.current = scopeKey
   const onErrorRef = useRef(onError)
   onErrorRef.current = onError
-  const [queue, setQueue] = useState<WorkQueueRead>()
-  const [slots, setSlots] = useState<WorkQueueSlots>()
+  const [held, setHeld] = useState<HeldShown<WorkQueueShown>>()
+  const shown =
+    held && held.key === scopeKey ? held.shown : scopeKey ? workQueueCache.get(scopeKey) : undefined
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string>()
-  const queueRef = useRef<WorkQueueRead | undefined>(undefined)
-  queueRef.current = queue
+  const shownRef = useRef(shown)
+  shownRef.current = shown
   const change = useRef(0)
 
-  const reread = useCallback((quiet: boolean) => {
-    const current = scopeRef.current
-    if (!current) return
-    const at = quiet ? change.current : ++change.current
-    if (!quiet) setLoading(true)
-    void Promise.all([readWorkQueue(current), readRunSlots().catch(() => undefined)])
-      .then(([read, readSlots]) => {
-        if (at !== change.current) return
-        queueRef.current = read
-        setQueue(read)
-        setSlots(readSlots)
-        setError(undefined)
-      })
-      .catch((err: unknown) => {
-        if (!quiet && at === change.current) {
-          setError(extractErrorMessage(err, WORK_QUEUE_COPY.loadFailed))
-        }
-      })
-      .finally(() => {
-        if (!quiet) setLoading(false)
-      })
+  const show = useCallback((key: string, next: WorkQueueShown) => {
+    workQueueCache.set(key, next)
+    if (key !== scopeKeyRef.current) return
+    shownRef.current = next
+    setHeld({ key, shown: next })
   }, [])
+
+  const reread = useCallback(
+    (quiet: boolean, busy = !quiet) => {
+      const current = scopeRef.current
+      const key = scopeKeyRef.current
+      if (!current || !key) return
+      const at = quiet ? change.current : ++change.current
+      if (busy) setLoading(true)
+      void Promise.all([readWorkQueue(current), readRunSlots().catch(() => undefined)])
+        .then(([read, readSlots]) => {
+          if (at !== change.current) return
+          show(key, { queue: read, ...(readSlots ? { slots: readSlots } : {}) })
+          setError(undefined)
+        })
+        .catch((err: unknown) => {
+          if (!quiet && at === change.current) {
+            setError(extractErrorMessage(err, WORK_QUEUE_COPY.loadFailed))
+          }
+        })
+        .finally(() => {
+          if (busy) setLoading(false)
+        })
+    },
+    [show],
+  )
   const refresh = useCallback(() => reread(false), [reread])
 
   useEffect(() => {
-    setQueue(undefined)
-    setSlots(undefined)
+    setHeld(undefined)
     setError(undefined)
-    if (scopeKey) refresh()
-  }, [scopeKey, refresh])
+    if (scopeKey) reread(false, !workQueueCache.get(scopeKey))
+  }, [scopeKey, reread])
 
   const apply = useCallback(
     (
@@ -113,34 +127,32 @@ export function useWorkQueue(
       failed: string,
     ) => {
       const current = scopeRef.current
-      const before = queueRef.current
-      if (!current || !before) return
+      const key = scopeKeyRef.current
+      const before = shownRef.current
+      if (!current || !key || !before) return
       const at = ++change.current
-      const shown = withWorkQueueEntries(before, next)
-      queueRef.current = shown
-      setQueue(shown)
+      const optimistic = { ...before, queue: withWorkQueueEntries(before.queue, next) }
+      show(key, optimistic)
       send(current)
         .then((answer) => {
           if (at !== change.current) return
-          const taken = withWorkQueueEntries(shown, answer.entries)
-          queueRef.current = taken
-          setQueue(taken)
+          show(key, {
+            ...optimistic,
+            queue: withWorkQueueEntries(optimistic.queue, answer.entries),
+          })
           reread(true)
         })
         .catch((err: unknown) => {
-          if (at === change.current) {
-            queueRef.current = before
-            setQueue(before)
-          }
+          if (at === change.current) show(key, before)
           onErrorRef.current?.(extractErrorMessage(err, failed))
         })
     },
-    [reread],
+    [show, reread],
   )
 
   const move = useCallback(
     (entry: WorkQueueEntry, index: number) => {
-      const entries = queueRef.current?.entries ?? []
+      const entries = shownRef.current?.queue.entries ?? []
       const from = entries.findIndex((e) => workQueueEntryKey(e) === workQueueEntryKey(entry))
       if (from === -1 || from === index) return
       apply(
@@ -154,7 +166,7 @@ export function useWorkQueue(
 
   const step = useCallback(
     (entry: WorkQueueEntry, by: 1 | -1) => {
-      const to = workQueueMoveIndex(queueRef.current?.entries ?? [], entry, by)
+      const to = workQueueMoveIndex(shownRef.current?.queue.entries ?? [], entry, by)
       if (to !== undefined) move(entry, to)
     },
     [move],
@@ -164,7 +176,7 @@ export function useWorkQueue(
 
   const add = useCallback(
     (entry: WorkQueueEntry, index?: number) => {
-      const entries = queueRef.current?.entries ?? []
+      const entries = shownRef.current?.queue.entries ?? []
       if (entries.some((e) => workQueueEntryKey(e) === workQueueEntryKey(entry))) return
       apply(
         withQueueEntryAdded(entries, entry, index),
@@ -177,7 +189,7 @@ export function useWorkQueue(
 
   const remove = useCallback(
     (entry: WorkQueueEntry) => {
-      const entries = queueRef.current?.entries ?? []
+      const entries = shownRef.current?.queue.entries ?? []
       if (!entries.some((e) => workQueueEntryKey(e) === workQueueEntryKey(entry))) return
       apply(
         withQueueEntryRemoved(entries, entry),
@@ -189,10 +201,11 @@ export function useWorkQueue(
   )
 
   const view = useMemo(
-    () => (queue ? workQueueView(queue, slots ? { slots } : {}) : undefined),
-    [queue, slots],
+    () =>
+      shown ? workQueueView(shown.queue, shown.slots ? { slots: shown.slots } : {}) : undefined,
+    [shown],
   )
-  const candidates = useMemo(() => (queue ? workQueueAddable(queue) : []), [queue])
+  const candidates = useMemo(() => (shown ? workQueueAddable(shown.queue) : []), [shown])
 
   return {
     view,

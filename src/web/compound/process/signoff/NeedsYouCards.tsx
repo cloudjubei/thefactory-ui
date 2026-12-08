@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   NEEDS_YOU_DISCUSS_LABEL,
-  NEEDS_YOU_FINE_LABEL,
   NEEDS_YOU_FOCUS_LIT_MS,
   NEEDS_YOU_TRIAGE_LABEL,
   runNeedsYouChoosingCard,
@@ -21,7 +20,8 @@ export type NeedsYouCardsProps = {
 
 /**
  * The final report's "Needs you" items as cards: each open one offers Discuss
- * — the run's chat with the item quoted — and ✓, fine as it is; a settled one
+ * — the run's chat with the item quoted — and ✓: fine as it is, or keep for
+ * later one the agent deferred; a settled one
  * says how it was settled. While any is open, one button hands them all to the
  * manager to weigh and propose a course for. An item asking where a new piece
  * goes offers its placements, and shows the one chosen being added at once. The
@@ -99,8 +99,8 @@ export default function NeedsYouCards({ view, actions }: NeedsYouCardsProps) {
                 <button
                   type="button"
                   onClick={() => actions.onResolve(card)}
-                  aria-label={NEEDS_YOU_FINE_LABEL}
-                  title={NEEDS_YOU_FINE_LABEL}
+                  aria-label={card.resolve.label}
+                  title={card.resolve.label}
                   className="inline-flex size-7.5 items-center justify-center rounded-md border border-(--border-default) bg-(--surface-raised) text-(--text-secondary) hover:bg-(--surface-hover)"
                 >
                   <IconCheck className="size-3.5" />

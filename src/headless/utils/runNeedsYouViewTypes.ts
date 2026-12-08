@@ -2,6 +2,15 @@ import type { ProcessNeedsYouResolution } from 'thefactory-tools/types'
 
 import type { RunNeedsYouOfferActions } from './runNeedsYouOffersTypes'
 
+/** What an open card's ✓ records for the person: fine as it is, or the agent's deferral kept. */
+export type NeedsYouResolveAction = {
+  /** The button's name, saying what it does. */
+  label: string
+  kind: 'resolved' | 'deferred'
+  /** The reason it records: the agent's, for a deferral kept. */
+  summary?: string
+}
+
 /** One "Needs you" item as its card shows it. */
 export type NeedsYouCard = {
   /** The item's id — `processNeedsYouItemId` of its words. */
@@ -16,6 +25,8 @@ export type NeedsYouCard = {
   open: boolean
   /** How it was settled, in a line. */
   outcome: string | undefined
+  /** What its ✓ records. */
+  resolve: NeedsYouResolveAction
 }
 
 /** The "Needs you" section as cards, with the line its header says. */
@@ -39,7 +50,7 @@ export type RunNeedsYouActions = {
   projectId: string | undefined
   /** Open the run's chat with the item quoted, ready to send. */
   onDiscuss: (card: NeedsYouCard) => void
-  /** Mark the item fine as it is. */
+  /** Record the card's ✓ (`card.resolve`): fine as it is, or the agent's deferral kept. */
   onResolve: (card: NeedsYouCard) => void
   /** Hand every open item to the manager in the run's chat, to weigh and propose a course for each. */
   onTriage?: (cards: readonly NeedsYouCard[]) => void

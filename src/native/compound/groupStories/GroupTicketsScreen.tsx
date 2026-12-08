@@ -59,7 +59,7 @@ export function openTicketRun(
   else on.onOpenRun(open.scope, open.runId)
 }
 
-/** Native peer of web's `GroupTicketsScreen`: a group's Jira tickets by tab, to open, discuss, take or review, each saying the run working it, live. */
+/** Native peer of web's `GroupTicketsScreen`: a group's tickets (Jira or Azure DevOps) by tab, to open, discuss, take or review, each saying the run working it, live. */
 export function GroupTicketsScreen({
   groupId,
   onOpenStory,

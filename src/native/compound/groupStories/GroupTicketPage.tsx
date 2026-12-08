@@ -337,9 +337,9 @@ function Header({
         <TicketChip view={page.chip} />
         {page.tabName ? <GroupStoryChip label={page.tabName} /> : null}
         {refreshing ? <Spinner size={12} /> : null}
-        {page.url ? (
+        {page.url && page.openLabel ? (
           <View style={{ marginLeft: 'auto' }}>
-            <ExternalLink href={page.url}>{TEXT.openInJira}</ExternalLink>
+            <ExternalLink href={page.url}>{page.openLabel}</ExternalLink>
           </View>
         ) : null}
       </View>

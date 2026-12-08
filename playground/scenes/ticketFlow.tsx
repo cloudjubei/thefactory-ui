@@ -296,6 +296,7 @@ function RunDialogState({
       preview={previewOf(move)}
       basePicks={{}}
       onPickBase={noop}
+      onPickFeatureProcess={noop}
       onStart={async () => ({ groupRunId: 'run-2', message: 'Started.' })}
       onOpenRun={noop}
       {...(layout ? { ticketMoveLayout: layout } : {})}

@@ -1,4 +1,6 @@
 import type { TicketPreview, TicketStatusLozengeView } from './ticketCardTypes'
+import type { TicketSite } from './ticketLinksTypes'
+import type { TicketProvider } from './ticketProviderTypes'
 
 /** Where a ticket's status move stands. */
 export type TicketStatusMoveOutcome =
@@ -14,14 +16,16 @@ export type TicketStatusMoveLayout = 'lozenges' | 'line'
 
 /** What a status move's view is read from. */
 export interface TicketStatusMoveInput {
-  /** The call's arguments: `issueKey`, `transition`, `comment`. */
+  /** The ticket system the move is in, by the tool that makes it; absent for Jira. */
+  provider?: TicketProvider | undefined
+  /** The call's arguments: Jira's `issueKey`, `transition` and `comment`; Azure DevOps's `id` and `state`. */
   args?: unknown
   result?: unknown
   resultType?: string
   /** The ticket as its preview reads it now, for an ask: nothing has moved, so this is where it stands. */
   preview?: TicketPreview | undefined
-  /** The chat's Jira site, to link the ticket before any answer names its link. */
-  siteUrl?: string | undefined
+  /** The chat's ticket site, to link the ticket before any answer names its link: only one of the move's own system. */
+  site?: TicketSite | undefined
   /**
    * The status an ask's move leads to, as the host read it from the ticket's
    * transitions beside the ask: how an ask the agent made by transition id
@@ -30,10 +34,10 @@ export interface TicketStatusMoveInput {
   askedTo?: TicketMoveStatus | undefined
 }
 
-/** A status as the host names one: its name and Jira's category of it. */
+/** A status as the host names one: its name and its category. */
 export interface TicketMoveStatus {
   status: string
-  /** Jira's category of the status: new, indeterminate or done. */
+  /** The status's category: new, indeterminate or done. */
   statusCategory?: string
 }
 
@@ -51,12 +55,14 @@ export type TicketMoveAskState =
  */
 export interface TicketStatusMoveView {
   key: string
-  /** The ticket in Jira; absent when no web link to it is known. */
+  /** The ticket system it moves in: the mark it shows and where it opens. */
+  provider: TicketProvider
+  /** The ticket in its system; absent when no web link to it is known. */
   url?: string
   title?: string
-  /** The status it leaves: after a move, what Jira read before it; on an ask, where it stands now. */
+  /** The status it leaves: after a move, what was read before it; on an ask, where it stands now. */
   from?: TicketStatusLozengeView
-  /** The status it moves to: what Jira answered, else the target the agent asked for. */
+  /** The status it moves to: what the move answered, else the target the agent asked for. */
   to?: TicketStatusLozengeView
   /** The statuses as one line of text. */
   line?: string
@@ -65,4 +71,12 @@ export interface TicketStatusMoveView {
   note: string
   /** Why it did not move, in the words given. */
   error?: string
+}
+
+/** A status move's arguments as one shape, whichever ticket system it is in. */
+export interface TicketMoveArgs {
+  key?: string
+  /** The target as the agent named it: a Jira transition or status, an Azure DevOps state. */
+  target?: string
+  comment?: string
 }

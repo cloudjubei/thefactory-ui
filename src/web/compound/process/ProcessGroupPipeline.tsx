@@ -11,10 +11,12 @@ import {
   processGroupDraftsTicketUpdate,
   isProcessGroupOnBranch,
   processDeliveryRepoOf,
+  processDeliveryUnpublishedLine,
   processGroupReadsDelivery,
   processMergeRows,
   processPublicationView,
   processGroupBadge,
+  processGroupCanRevive,
   processGroupLegRows,
   processGroupProgress,
   processGroupResumeRebuildLegIds,
@@ -25,6 +27,7 @@ import {
   PROCESS_GROUP_RESUME_LABEL,
   PROCESS_GROUP_RUN_KIND_LABEL,
   PROCESS_GROUP_STOP_CONFIRM_COPY,
+  GROUP_SIGN_OFF_TEXT,
   useDurationTimer,
   useProcessGroupRebuildPlans,
   useGroupRunAddLeg,
@@ -37,6 +40,7 @@ import {
   type ProcessDeliveryRepo,
   type ProcessGroupLeg,
   type ProcessGroupLegRow,
+  type ProcessGroupRun,
   type ProcessRunBranch,
   type ProcessRunChatOpened,
   type ProcessStatusTone,
@@ -148,6 +152,7 @@ export default function ProcessGroupPipeline({
     planRebuild,
     setLegBase,
     reopen,
+    revive,
     listBranches,
     deleteGroupRun,
   } = useProcessGroupRun(groupRunId)
@@ -219,12 +224,8 @@ export default function ProcessGroupPipeline({
   if (!isLoaded) return <div className="p-4 text-sm text-(--text-secondary)">Loading…</div>
   if (!group) return <Alert variant="error">This group run no longer exists.</Alert>
 
-  const badge = processGroupBadge(group)
-  const { merged, total } = processGroupProgress(group)
   const waves = processGroupLegRows(group)
   const ended = ENDED.includes(group.status)
-  const workMs = processGroupWorkMs(group.totals, now)
-  const spend = costChipLabel(group.totals)
   const resumeView = processGroupResumeView(group, resumePlans)
 
   const menu: OverflowMenuItem[] = [
@@ -253,58 +254,21 @@ export default function ProcessGroupPipeline({
 
   const page = (
     <div className="flex h-full min-h-0 flex-col overflow-y-auto">
-      <HeaderBar
-        sticky
-        leading={<ChatKindTile kind="run" label={PROCESS_GROUP_RUN_KIND_LABEL} />}
-        title={group.title}
-        pill={<StatusPill tone={badge.tone}>{badge.label}</StatusPill>}
-        meta={
-          <>
-            <span className="min-w-0 truncate">
-              {total} project{total === 1 ? '' : 's'} · {merged} merged
-            </span>
-            {workMs !== undefined ? (
-              <DurationChip
-                label={formatProcessDuration(workMs)}
-                title="Time every project spent working, summed"
-              />
-            ) : null}
-            {spend ? (
-              <CostChip label={spend} cost={group.totals} title="Every project, summed" />
-            ) : null}
-          </>
-        }
-        trailing={
-          <>
-            {resumeView?.canResume ? (
-              <Button size="sm" variant="primary" onClick={() => setConfirmResume(true)}>
-                {PROCESS_GROUP_RESUME_LABEL}
-              </Button>
-            ) : null}
-            {addLeg.button ? (
-              <GroupRunAddLegButton view={addLeg.button} onOpen={addLeg.open} />
-            ) : null}
-            {canChat ? (
-              <RunChatButton onOpen={() => void openChat()} unread={!docked && chatUnread} />
-            ) : null}
-            {ended ? null : (
-              <button
-                type="button"
-                onClick={() => setConfirmStop(true)}
-                aria-label="Stop the group run"
-                title="Stop the group run"
-                className="inline-flex size-8 items-center justify-center rounded-md border border-(--border-default) bg-(--surface-raised) hover:bg-(--surface-hover)"
-              >
-                <span
-                  aria-hidden
-                  className="size-3 rounded-[2px]"
-                  style={{ background: 'var(--status-stuck-bg)' }}
-                />
-              </button>
-            )}
-            {menu.length > 0 ? <OverflowMenu items={menu} /> : null}
-          </>
-        }
+      <ProcessGroupRunHeader
+        group={group}
+        now={now}
+        {...(resumeView?.canResume ? { onResume: () => setConfirmResume(true) } : {})}
+        {...(processGroupCanRevive(group) ? { onRevive: () => void revive() } : {})}
+        {...(addLeg.button
+          ? { addLeg: <GroupRunAddLegButton view={addLeg.button} onOpen={addLeg.open} /> }
+          : {})}
+        {...(canChat
+          ? {
+              chat: <RunChatButton onOpen={() => void openChat()} unread={!docked && chatUnread} />,
+            }
+          : {})}
+        {...(ended ? {} : { onStop: () => setConfirmStop(true) })}
+        menu={menu}
       />
 
       {onOpenParentRun ? <ProcessGroupParentLink group={group} onOpen={onOpenParentRun} /> : null}
@@ -612,6 +576,99 @@ export default function ProcessGroupPipeline({
   )
 }
 
+export type ProcessGroupRunHeaderProps = {
+  group: ProcessGroupRun
+  now: number
+  /** Resume, while the ended group run can be resumed. */
+  onResume?: () => void
+  /** Revive, while the stopped group run can be taken back up. */
+  onRevive?: () => void
+  /** Add a project, while the group run takes one. */
+  addLeg?: ReactNode
+  /** The run chat's button. */
+  chat?: ReactNode
+  /** Stop, while it runs. */
+  onStop?: () => void
+  menu: OverflowMenuItem[]
+}
+
+/**
+ * A group run's header: its title and status over its projects merged, time
+ * and spend; Resume or Revive when it can be, add a project, its chat, Stop
+ * while it runs and the ⋯ menu.
+ */
+export function ProcessGroupRunHeader({
+  group,
+  now,
+  onResume,
+  onRevive,
+  addLeg,
+  chat,
+  onStop,
+  menu,
+}: ProcessGroupRunHeaderProps) {
+  const badge = processGroupBadge(group)
+  const { merged, total } = processGroupProgress(group)
+  const workMs = processGroupWorkMs(group.totals, now)
+  const spend = costChipLabel(group.totals)
+  return (
+    <HeaderBar
+      sticky
+      leading={<ChatKindTile kind="run" label={PROCESS_GROUP_RUN_KIND_LABEL} />}
+      title={group.title}
+      pill={<StatusPill tone={badge.tone}>{badge.label}</StatusPill>}
+      meta={
+        <>
+          <span className="min-w-0 truncate">
+            {total} project{total === 1 ? '' : 's'} · {merged} merged
+          </span>
+          {workMs !== undefined ? (
+            <DurationChip
+              label={formatProcessDuration(workMs)}
+              title="Time every project spent working, summed"
+            />
+          ) : null}
+          {spend ? (
+            <CostChip label={spend} cost={group.totals} title="Every project, summed" />
+          ) : null}
+        </>
+      }
+      trailing={
+        <>
+          {onResume ? (
+            <Button size="sm" variant="primary" onClick={onResume}>
+              {PROCESS_GROUP_RESUME_LABEL}
+            </Button>
+          ) : null}
+          {onRevive ? (
+            <Button size="sm" variant="primary" onClick={onRevive}>
+              {GROUP_SIGN_OFF_TEXT.revive}
+            </Button>
+          ) : null}
+          {addLeg}
+          {chat}
+          {onStop ? (
+            <button
+              type="button"
+              onClick={onStop}
+              aria-label="Stop the group run"
+              title="Stop the group run"
+              className="inline-flex size-8 items-center justify-center rounded-md border border-(--border-default) bg-(--surface-raised) hover:bg-(--surface-hover)"
+            >
+              <span
+                aria-hidden
+                className="size-3 rounded-[2px]"
+                style={{ background: 'var(--status-stuck-bg)' }}
+              />
+            </button>
+          ) : null}
+          {menu.length > 0 ? <OverflowMenu items={menu} /> : null}
+        </>
+      }
+    />
+  )
+}
+
 /**
  * A leg's run's wait for other work, read live from its run, with Continue now
  * and Stop waiting on the leg itself; what the leg says of it until the run is read.
@@ -675,6 +732,7 @@ export function ProcessGroupLegCard({
   const spend = costChipLabel(totals)
   const publication = processPublicationView(delivery?.publication)
   const [merge] = processMergeRows(delivery ? { repos: [delivery] } : undefined)
+  const unpublished = processDeliveryUnpublishedLine(delivery)
   const openLabel = merge?.openLabel ?? row.openLabel
   return (
     <div
@@ -691,6 +749,11 @@ export function ProcessGroupLegCard({
       </div>
       <div className="truncate text-[11.5px] text-(--text-secondary)">{leg.title}</div>
       {publication && !merge ? <PublicationChip view={publication} /> : null}
+      {unpublished ? (
+        <div className="text-[11px]" style={{ color: 'var(--status-review-soft-fg)' }}>
+          {unpublished}
+        </div>
+      ) : null}
       {merge ? <MergeProgressRowView row={merge} /> : null}
       {publish}
       {wait ??

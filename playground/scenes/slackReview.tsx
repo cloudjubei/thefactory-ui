@@ -681,7 +681,7 @@ export const SLACK_REVIEW_SCENES: Scene[] = [
       },
       {
         id: 'thread-no-binding',
-        title: 'Not offering: no Jira connection',
+        title: 'Not offering: no ticket connection',
         render: () => settings({ state: slackSettings({ status: SOURCE_NO_BINDING }) }),
       },
       {

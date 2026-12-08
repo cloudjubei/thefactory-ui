@@ -59,7 +59,9 @@ export function groupTicketSidebarView(
   activeKey?: string,
 ): GroupTicketSidebarView {
   if (view.kind === 'loading') return { kind: 'note', line: GROUP_TICKETS_TEXT.loading }
-  if (view.kind === 'no-jira') return { kind: 'note', line: GROUP_TICKETS_TEXT.noJira }
+  if (view.kind === 'not-connected') {
+    return { kind: 'note', line: GROUP_TICKETS_TEXT.notConnected }
+  }
   if (view.kind === 'failed') return { kind: 'note', line: view.error }
   const sections = sectionsOf(view)
   const wanted = activeKey?.toUpperCase()

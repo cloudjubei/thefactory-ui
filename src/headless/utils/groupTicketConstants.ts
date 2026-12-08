@@ -1,9 +1,6 @@
 import type { ReviewVerdict } from 'thefactory-tools/types'
 import type { GroupTicketsLayout, TicketChipLayout, TicketMoveLayout } from './groupTicketTypes'
 
-/** The `provider` of a Jira ticket's link. */
-export const JIRA_TICKET_PROVIDER = 'jira'
-
 /** Where a ticket's chat keeps the ticket it is about. */
 export const CHAT_TICKET_METADATA_KEY = 'ticket'
 
@@ -22,7 +19,7 @@ export const GROUP_TICKETS_LAYOUT_LABELS: Record<GroupTicketsLayout, string> = {
   columns: 'Side by side',
 }
 
-/** How long typing rests before a search goes to Jira. */
+/** How long typing rests before a search goes to the ticket system. */
 export const GROUP_TICKETS_SEARCH_WAIT_MS = 350
 
 export const TICKET_CHIP_LAYOUTS: readonly TicketChipLayout[] = ['joined', 'split']
@@ -75,18 +72,14 @@ export const GROUP_TICKETS_TEXT = {
   loading: 'Loading…',
   showMore: 'Show more',
   tryAgain: 'Try again',
-  noJira: 'This group has no Jira.',
-  connectJira: 'Connect it in Settings → Group',
+  notConnected: 'This group has no ticket connection.',
+  connect: 'Connect one in Settings → Group',
   readFailed: 'Could not read the tickets.',
   searchFailed: 'Could not search the tickets.',
   planFailed: 'The plan did not start.',
   discussFailed: 'The chat did not open.',
   discussTicket: (key: string) => `Discuss ${key}`,
   openChat: (key: string) => `Open the chat on ${key}`,
-} as const
-
-export const TICKET_CHIP_TEXT = {
-  open: 'Open in Jira',
 } as const
 
 export const TICKET_MOVE_TEXT = {

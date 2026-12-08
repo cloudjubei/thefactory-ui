@@ -198,11 +198,13 @@ export {
   TicketCard,
   TicketKeyLink,
   TicketLinkChip,
+  TicketMark,
   TicketPreviewPanel,
   TicketStatusLozenge,
   type TicketCardProps,
   type TicketKeyLinkProps,
   type TicketLinkChipProps,
+  type TicketMarkProps,
   type TicketPreviewPanelProps,
   type TicketStatusLozengeProps,
 } from './compound/chips'

@@ -2820,6 +2820,18 @@ export type AppNoteScrollTo = {
   selector?: string
 }
 
+export type AppNoteLookAt = {
+  ref?: string
+  selector?: string
+}
+
+export type AppNoteLooked = {
+  sessionId: string
+  url: string
+  title: string
+  picture: string
+}
+
 export type AppNotePageOptions = {
   sessionId?: string
 }
@@ -3164,6 +3176,7 @@ export type ToolName =
   | 'appNotePick'
   | 'appNoteMark'
   | 'appNoteScroll'
+  | 'appNoteLook'
   | 'appNoteList'
   | 'appNoteUpdate'
   | 'appNoteRemove'
@@ -3290,6 +3303,13 @@ export type ToolName =
   | 'sendCompletionWithTools'
   | 'resumeCompletionTools'
   | 'sendCompletion'
+  | 'getAzureWorkItem'
+  | 'searchAzureWorkItems'
+  | 'listAzureWorkItemComments'
+  | 'listAzureWorkItemStates'
+  | 'downloadAzureWorkItemAttachment'
+  | 'getAzureMyself'
+  | 'transitionAzureWorkItem'
   | 'listConnectionItems'
   | 'getConnectionItem'
   | 'listConnectionStatuses'
@@ -10740,6 +10760,120 @@ export type AmplifyJobSummary = {
   commitId: string
   status: string
   startTime?: number | string
+}
+
+export type AzureDevOpsConnectionScope = {
+  base: string
+  root: string
+  organization: string
+  project?: string
+}
+
+export type AzureStateCategory = 'Proposed' | 'InProgress' | 'Resolved' | 'Completed' | 'Removed'
+
+export type AzureTicketCategory = 'new' | 'indeterminate' | 'done'
+
+export type AzureIdentityRef = {
+  id?: string
+  displayName: string
+  uniqueName?: string
+}
+
+export type AzureWorkItemSummary = {
+  id: number
+  title: string
+  state?: string
+  type?: string
+  assignee?: {
+    id?: string
+    displayName: string
+    uniqueName?: string
+  }
+  iterationPath?: string
+  tags: Array<string>
+  changedDate?: string
+  rev?: number
+  priority?: number
+  url: string
+}
+
+export type AzureWorkItemAttachment = {
+  id: string
+  name: string
+  url: string
+  size?: number
+}
+
+export type AzureWorkItemPullRequestLink = {
+  projectId: string
+  repositoryId: string
+  pullRequestId: number
+  artifactUrl: string
+}
+
+export type AzureWorkItemDetail = {
+  id: number
+  title: string
+  state?: string
+  type?: string
+  assignee?: {
+    id?: string
+    displayName: string
+    uniqueName?: string
+  }
+  iterationPath?: string
+  tags: Array<string>
+  changedDate?: string
+  rev?: number
+  priority?: number
+  url: string
+  project?: string
+  description: string
+  reproSteps: string
+  acceptanceCriteria: string
+  attachments: Array<AzureWorkItemAttachment>
+  pullRequests: Array<AzureWorkItemPullRequestLink>
+  parentId?: number
+  childIds: Array<number>
+  relatedIds: Array<number>
+}
+
+export type AzureWorkItemComment = {
+  id: number
+  text: string
+  author?: {
+    id?: string
+    displayName: string
+    uniqueName?: string
+  }
+  createdDate?: string
+}
+
+export type AzureWorkItemState = {
+  name: string
+  category?: 'Proposed' | 'InProgress' | 'Resolved' | 'Completed' | 'Removed'
+}
+
+export type AzureBoardsUser = {
+  id: string
+  displayName: string
+}
+
+export type AzureSetStateOptions = {
+  expectedRev?: number
+}
+
+export type AzureWorkItemTransition = {
+  id: number
+  title?: string
+  url: string
+  from?: string
+  to: string
+}
+
+export type AzureDownloadedAttachment = {
+  path: string
+  size: number
 }
 
 export type ExternalItem = {
@@ -27997,6 +28131,7 @@ export type ProofPlanStepsAhead = {
   review?: boolean
   prover?: boolean
   liveCheck?: boolean
+  liveTier?: boolean
 }
 
 export type ProofPlanFacts = {
@@ -28049,6 +28184,7 @@ export type ProofPlanFacts = {
     review?: boolean
     prover?: boolean
     liveCheck?: boolean
+    liveTier?: boolean
   }
   scope?: {
     kind: ProofScopeKind
@@ -32362,6 +32498,7 @@ export type CaptureToolSet = {
     | 'appNotePick'
     | 'appNoteMark'
     | 'appNoteScroll'
+    | 'appNoteLook'
     | 'appNoteList'
     | 'appNoteUpdate'
     | 'appNoteRemove'
@@ -32488,6 +32625,13 @@ export type CaptureToolSet = {
     | 'sendCompletionWithTools'
     | 'resumeCompletionTools'
     | 'sendCompletion'
+    | 'getAzureWorkItem'
+    | 'searchAzureWorkItems'
+    | 'listAzureWorkItemComments'
+    | 'listAzureWorkItemStates'
+    | 'downloadAzureWorkItemAttachment'
+    | 'getAzureMyself'
+    | 'transitionAzureWorkItem'
     | 'listConnectionItems'
     | 'getConnectionItem'
     | 'listConnectionStatuses'
@@ -32960,6 +33104,7 @@ export type CaptureToolSet = {
     | 'appNotePick'
     | 'appNoteMark'
     | 'appNoteScroll'
+    | 'appNoteLook'
     | 'appNoteList'
     | 'appNoteUpdate'
     | 'appNoteRemove'
@@ -33086,6 +33231,13 @@ export type CaptureToolSet = {
     | 'sendCompletionWithTools'
     | 'resumeCompletionTools'
     | 'sendCompletion'
+    | 'getAzureWorkItem'
+    | 'searchAzureWorkItems'
+    | 'listAzureWorkItemComments'
+    | 'listAzureWorkItemStates'
+    | 'downloadAzureWorkItemAttachment'
+    | 'getAzureMyself'
+    | 'transitionAzureWorkItem'
     | 'listConnectionItems'
     | 'getConnectionItem'
     | 'listConnectionStatuses'
@@ -33565,6 +33717,7 @@ export type CaptureToolSet = {
     | 'appNotePick'
     | 'appNoteMark'
     | 'appNoteScroll'
+    | 'appNoteLook'
     | 'appNoteList'
     | 'appNoteUpdate'
     | 'appNoteRemove'
@@ -33691,6 +33844,13 @@ export type CaptureToolSet = {
     | 'sendCompletionWithTools'
     | 'resumeCompletionTools'
     | 'sendCompletion'
+    | 'getAzureWorkItem'
+    | 'searchAzureWorkItems'
+    | 'listAzureWorkItemComments'
+    | 'listAzureWorkItemStates'
+    | 'downloadAzureWorkItemAttachment'
+    | 'getAzureMyself'
+    | 'transitionAzureWorkItem'
     | 'listConnectionItems'
     | 'getConnectionItem'
     | 'listConnectionStatuses'
@@ -34163,6 +34323,7 @@ export type CaptureToolSet = {
     | 'appNotePick'
     | 'appNoteMark'
     | 'appNoteScroll'
+    | 'appNoteLook'
     | 'appNoteList'
     | 'appNoteUpdate'
     | 'appNoteRemove'
@@ -34289,6 +34450,13 @@ export type CaptureToolSet = {
     | 'sendCompletionWithTools'
     | 'resumeCompletionTools'
     | 'sendCompletion'
+    | 'getAzureWorkItem'
+    | 'searchAzureWorkItems'
+    | 'listAzureWorkItemComments'
+    | 'listAzureWorkItemStates'
+    | 'downloadAzureWorkItemAttachment'
+    | 'getAzureMyself'
+    | 'transitionAzureWorkItem'
     | 'listConnectionItems'
     | 'getConnectionItem'
     | 'listConnectionStatuses'
@@ -34762,6 +34930,7 @@ export type CaptureToolSet = {
     | 'appNotePick'
     | 'appNoteMark'
     | 'appNoteScroll'
+    | 'appNoteLook'
     | 'appNoteList'
     | 'appNoteUpdate'
     | 'appNoteRemove'
@@ -34888,6 +35057,13 @@ export type CaptureToolSet = {
     | 'sendCompletionWithTools'
     | 'resumeCompletionTools'
     | 'sendCompletion'
+    | 'getAzureWorkItem'
+    | 'searchAzureWorkItems'
+    | 'listAzureWorkItemComments'
+    | 'listAzureWorkItemStates'
+    | 'downloadAzureWorkItemAttachment'
+    | 'getAzureMyself'
+    | 'transitionAzureWorkItem'
     | 'listConnectionItems'
     | 'getConnectionItem'
     | 'listConnectionStatuses'
@@ -35360,6 +35536,7 @@ export type CaptureToolSet = {
     | 'appNotePick'
     | 'appNoteMark'
     | 'appNoteScroll'
+    | 'appNoteLook'
     | 'appNoteList'
     | 'appNoteUpdate'
     | 'appNoteRemove'
@@ -35486,6 +35663,13 @@ export type CaptureToolSet = {
     | 'sendCompletionWithTools'
     | 'resumeCompletionTools'
     | 'sendCompletion'
+    | 'getAzureWorkItem'
+    | 'searchAzureWorkItems'
+    | 'listAzureWorkItemComments'
+    | 'listAzureWorkItemStates'
+    | 'downloadAzureWorkItemAttachment'
+    | 'getAzureMyself'
+    | 'transitionAzureWorkItem'
     | 'listConnectionItems'
     | 'getConnectionItem'
     | 'listConnectionStatuses'
@@ -39604,6 +39788,18 @@ export type UiBox = {
   height: number
 }
 
+export type UiReadSettleOptions = {
+  loadMs: number
+  networkQuietMs: number
+  domQuietMs: number
+  domQuietMaxMs: number
+}
+
+export type UiDomQuietOptions = {
+  quietMs: number
+  maxMs: number
+}
+
 export type UiSerializeTreeOptions = {
   refAttribute: string
   refStart: number
@@ -43593,6 +43789,7 @@ export type TicketWriteReason =
   | 'record-failed'
   | 'dispatch-in-progress'
   | 'confirmation-unavailable'
+  | 'no-sign-off-transition'
 
 export type ProcessTicketSignOffResult = {
   ref: ExternalRef
@@ -43604,6 +43801,7 @@ export type ProcessTicketSignOffResult = {
     | 'record-failed'
     | 'dispatch-in-progress'
     | 'confirmation-unavailable'
+    | 'no-sign-off-transition'
   error?: string
   duplicateOf?: number
 }
@@ -47044,6 +47242,10 @@ export type ProcessRunQuery = {
   ending?: 'abandoned' | 'unmerged'
   rootOnly?: boolean
   limit?: number
+}
+
+export type ProcessRunListOptions = {
+  totals?: boolean
 }
 
 export type ValidateProcessOptions = {
@@ -58679,6 +58881,10 @@ export type PreviewProcessGroupRunData = {
      * The group story this launches, so the card can name its ticket.
      */
     groupStoryId?: string
+    /**
+     * How every leg works its features, as picked on the card: the live tests offered are read over its steps; each story process’s own when absent.
+     */
+    featureProcessId?: string
   }
   path?: never
   query?: never
@@ -67206,6 +67412,8 @@ export type GetProjectSupervisorResponses = {
             groupStoryId: string
             planning?: boolean
           }
+      reason?: string
+      storyVersion?: string
       result?: string
     }>
     fallbackModel?: {
@@ -67330,6 +67538,8 @@ export type SetProjectSupervisorResponses = {
             groupStoryId: string
             planning?: boolean
           }
+      reason?: string
+      storyVersion?: string
       result?: string
     }>
     fallbackModel?: {
@@ -67441,6 +67651,8 @@ export type GetGroupSupervisorResponses = {
             groupStoryId: string
             planning?: boolean
           }
+      reason?: string
+      storyVersion?: string
       result?: string
     }>
     fallbackModel?: {
@@ -67565,6 +67777,8 @@ export type SetGroupSupervisorResponses = {
             groupStoryId: string
             planning?: boolean
           }
+      reason?: string
+      storyVersion?: string
       result?: string
     }>
     fallbackModel?: {
@@ -67675,6 +67889,8 @@ export type GetOverseerSupervisorResponses = {
             groupStoryId: string
             planning?: boolean
           }
+      reason?: string
+      storyVersion?: string
       result?: string
     }>
     fallbackModel?: {
@@ -67802,6 +68018,8 @@ export type SetOverseerSupervisorResponses = {
             groupStoryId: string
             planning?: boolean
           }
+      reason?: string
+      storyVersion?: string
       result?: string
     }>
     fallbackModel?: {
@@ -89345,6 +89563,10 @@ export type PreviewGroupStoryRunData = {
     baseBranches?: {
       [key: string]: string
     }
+    /**
+     * The feature process picked for Start: each leg’s live tests are offered over its steps; the story process’s own when absent.
+     */
+    featureProcessId?: string
   }
   path: {
     groupId: string
@@ -89567,6 +89789,10 @@ export type RunGroupStoryData = {
       ticketKey: string
       transitionId: string
     }
+    /**
+     * How every part works each feature, as picked on the card; each story process’s own when absent. One not offered stops the start.
+     */
+    featureProcessId?: string
     /**
      * Whether each part's app's fake-data code ships, by project id, as confirmed on the card; a project left out runs on its own setting.
      */

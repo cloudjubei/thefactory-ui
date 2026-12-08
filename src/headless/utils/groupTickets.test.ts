@@ -97,6 +97,7 @@ describe('a ticket’s chip', () => {
       }),
     ).toEqual({
       key: 'ENG-7',
+      provider: 'jira',
       status: 'In Progress',
       url: 'https://acme.atlassian.net/browse/ENG-7',
       label: 'ENG-7 · In Progress',
@@ -107,9 +108,45 @@ describe('a ticket’s chip', () => {
   it('says the key alone when the status is not known', () => {
     expect(ticketChipView({ key: 'ENG-7' })).toEqual({
       key: 'ENG-7',
+      provider: 'jira',
       label: 'ENG-7',
       hint: 'ENG-7',
     })
+  })
+
+  it('reads an Azure DevOps work item from its link, opening it there', () => {
+    expect(
+      ticketChipView({
+        key: '4241',
+        status: 'Active',
+        statusCategory: 'indeterminate',
+        title: 'Fix rounding',
+        url: 'https://dev.azure.com/acme/Web/_workitems/edit/4241',
+      }),
+    ).toEqual({
+      key: '4241',
+      provider: 'azure-devops',
+      status: 'Active',
+      statusTone: 'progress',
+      url: 'https://dev.azure.com/acme/Web/_workitems/edit/4241',
+      label: '4241 · Active',
+      hint: 'Fix rounding — Open in Azure DevOps',
+    })
+  })
+
+  it('takes the provider it is given over its link, and a known one only', () => {
+    const url = 'https://tickets.example.com/4241'
+    expect(ticketChipView({ key: '4241', url, provider: 'azure-devops' }).provider).toBe(
+      'azure-devops',
+    )
+    expect(ticketChipView({ key: '4241', url, provider: 'linear' }).provider).toBe('jira')
+    expect(
+      ticketChipView({
+        key: '4241',
+        provider: 'jira',
+        url: 'https://dev.azure.com/acme/_workitems/edit/4241',
+      }).provider,
+    ).toBe('jira')
   })
 
   it('opens nothing for a link that is not a web page', () => {
@@ -122,9 +159,17 @@ describe('a ticket’s chip', () => {
 describe('a group story’s ticket', () => {
   const jira = { provider: 'jira', externalId: 'ENG-7', title: 'Fix', url: 'https://j.example/7' }
 
-  it('is its Jira link, whatever else it is linked to', () => {
+  const azure = {
+    provider: 'azure-devops',
+    externalId: 'acme/4241',
+    title: 'Fix',
+    url: 'https://dev.azure.com/acme/Web/_workitems/edit/4241',
+  }
+
+  it('is its Jira or Azure DevOps link, whatever else it is linked to', () => {
     const github = { provider: 'github', externalId: '45' }
     expect(groupStoryTicketRef({ externalIds: [github, jira] })).toBe(jira)
+    expect(groupStoryTicketRef({ externalIds: [github, azure] })).toBe(azure)
     expect(groupStoryTicketRef({ externalIds: [github] })).toBeUndefined()
     expect(groupStoryTicketRef({ externalIds: [] })).toBeUndefined()
     expect(groupStoryTicketRef({})).toBeUndefined()
@@ -142,6 +187,17 @@ describe('a group story’s ticket', () => {
 
   it('has no chip with no ticket', () => {
     expect(groupStoryTicketChip({}, { 'ENG-7': 'To Do' })).toBeUndefined()
+  })
+
+  it('reads an Azure DevOps work item by its number, its status by that number', () => {
+    expect(groupStoryTicketChip({ externalIds: [azure] }, { '4241': 'Active' })).toEqual({
+      key: '4241',
+      provider: 'azure-devops',
+      status: 'Active',
+      url: azure.url,
+      label: '4241 · Active',
+      hint: 'Fix — Open in Azure DevOps',
+    })
   })
 })
 
@@ -178,13 +234,13 @@ describe('the Tickets tab', () => {
     })
   })
 
-  it('says the group has no Jira', () => {
+  it('says the group has no ticket connection', () => {
     const none: GroupTicketSection = {
       list: { connected: false, reviewOfferCount: 0, tickets: [] },
       readError: null,
       loadingMore: false,
     }
-    expect(groupTicketsView(state({ byTab: { pending: none } }))).toEqual({ kind: 'no-jira' })
+    expect(groupTicketsView(state({ byTab: { pending: none } }))).toEqual({ kind: 'not-connected' })
   })
 
   it('shows the tabs with their counts, on the first tab until one is picked', () => {
@@ -366,6 +422,20 @@ describe('a ticket’s row', () => {
     expect(row.priority).toBe('High')
     expect(row.summary).toBe('Summary of A-1')
     expect(row.hint).toBe('Open A-1')
+  })
+
+  it('marks each row with the group’s ticket system, Jira when the list names none', () => {
+    expect(rowOf(ticket('A-1')).chip.provider).toBe('jira')
+    const item = ticket('4241', { url: 'https://tickets.example.com/4241', status: 'Active' })
+    const azure = rowsOf(
+      shown(state({ byTab: { pending: read([item], { provider: 'azure-devops' }) } })).others,
+    )[0]!
+    expect(azure.chip).toMatchObject({
+      key: '4241',
+      provider: 'azure-devops',
+      label: '4241 · Active',
+      hint: 'Summary of 4241 — Open in Azure DevOps',
+    })
   })
 
   it('offers Take only on a ticket that can be taken', () => {
@@ -568,7 +638,23 @@ describe('chatContextTickets', () => {
     expect(keys.map((t) => t.key)).toEqual(['ENG-1', 'ENG-2'])
   })
 
-  it('leaves out a group story with no Jira ticket', () => {
+  it('reads an Azure DevOps ticket by its work item number, each once', () => {
+    const azure = {
+      provider: 'azure-devops',
+      externalId: 'acme/4241',
+      url: 'https://dev.azure.com/acme/Web/_workitems/edit/4241',
+    }
+    const chips = chatContextTickets({
+      metadata: { ticket: azure },
+      memberships: [{ title: 'Faster', externalIds: [azure] }],
+    })
+    expect(chips).toEqual([
+      ticketChipView({ key: '4241', provider: 'azure-devops', url: azure.url }),
+    ])
+    expect(chips[0]?.hint).toBe('4241 — Open in Azure DevOps')
+  })
+
+  it('leaves out a group story with no ticket', () => {
     const memberships = [
       { title: 'A' },
       { title: 'B', externalIds: [{ provider: 'github', externalId: '45' }] },

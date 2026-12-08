@@ -10,6 +10,7 @@ import {
   buildBridgeResponse,
   buildNavOpenMessage,
   parseBridgeMessage,
+  safeOrigin,
   type BridgeRequest,
 } from '../../headless/utils/appBridge'
 import { useAppElementPicker } from '../../headless/hooks/useAppElementPicker'
@@ -105,17 +106,20 @@ export default function ProjectAppView({
     setDrag(null)
   }, [mode])
   const mountKey = `${url}:${remountKey}`
+  const origin = useRef<string | null>(null)
+  origin.current = url ? safeOrigin(url) : null
+  const send = (message: unknown) => deliver(webviewRef.current, origin.current, message)
   const picker = useAppElementPicker({
     active: !!url && mode === 'pick',
     mountKey,
     onPick: (pick) => startDraft({ target: appNoteTargetOfPick(pick) }),
-    send: (message) => deliver(webviewRef.current, message),
+    send,
   })
   const captureRef = useRef<AppCaptureRequests | null>(null)
   if (!captureRef.current)
     captureRef.current = new AppCaptureRequests((request) => {
       if (!webviewRef.current) throw new Error('No App view is mounted.')
-      deliver(webviewRef.current, request)
+      send(request)
     })
   useImperativeHandle(ref, () => captureRef.current!, [])
   useLiveAppCapture(url ? projectId : undefined, captureRef)
@@ -140,7 +144,7 @@ export default function ProjectAppView({
   }
 
   // Host→app deep-link PUSH (mirror of web ProjectAppView) — see shouldPushDeepLink. Emits via the existing
-  // `deliver` (injects a MessageEvent), so no new native plumbing.
+  // `send` (injects a MessageEvent), so no new native plumbing.
   const serializedDeepLink = serializeAppDeepLink(deepLink)
   const lastSerializedRef = useRef<string | null>(null)
   const lastRemountRef = useRef(remountKey)
@@ -153,15 +157,16 @@ export default function ProjectAppView({
     lastSerializedRef.current = serializedDeepLink
     if (!url || !deepLink) return
     if (!shouldPushDeepLink(prev, serializedDeepLink)) return
-    deliver(webviewRef.current, buildNavOpenMessage(deepLink))
+    send(buildNavOpenMessage(deepLink))
   }, [serializedDeepLink, url, remountKey, deepLink])
 
   useEffect(() => {
     if (!pushes || !url) return
-    return pushes.subscribe((message) => deliver(webviewRef.current, message))
+    return pushes.subscribe((message) => send(message))
   }, [pushes, url])
 
   const handleMessage = async (event: WebViewMessageEvent) => {
+    if (!origin.current || safeOrigin(event.nativeEvent.url) !== origin.current) return
     if (captureRef.current?.receive(event.nativeEvent.data)) return
     const req = parseBridgeMessage(event.nativeEvent.data)
     if (!req) return
@@ -174,20 +179,17 @@ export default function ProjectAppView({
         onNavChanged(reported)
       }
       if (req.id !== undefined) {
-        deliver(webviewRef.current, buildBridgeResponse(req, { result: { ok: true } }))
+        send(buildBridgeResponse(req, { result: { ok: true } }))
       }
       return
     }
     if (!onBridgeMessage) return
     try {
       const result = await onBridgeMessage(req)
-      if (req.id !== undefined) deliver(webviewRef.current, buildBridgeResponse(req, { result }))
+      if (req.id !== undefined) send(buildBridgeResponse(req, { result }))
     } catch (err) {
       if (req.id !== undefined) {
-        deliver(
-          webviewRef.current,
-          buildBridgeResponse(req, { error: err instanceof Error ? err.message : String(err) }),
-        )
+        send(buildBridgeResponse(req, { error: err instanceof Error ? err.message : String(err) }))
       }
     }
   }
@@ -332,11 +334,14 @@ const styles = StyleSheet.create({
   overlay: { position: 'absolute', top: 8, right: 12, zIndex: 10 },
 })
 
-/** Deliver a response into the WebView as a `message` event the app listens for. */
-function deliver(webview: WebView | null, response: unknown): void {
-  if (!webview) return
-  const json = JSON.stringify(JSON.stringify(response))
+/**
+ * Deliver a message into the WebView as a `message` event the app listens for, only while the page
+ * shown is on the app's own origin, as the web view posts to its frame's origin alone.
+ */
+function deliver(webview: WebView | null, origin: string | null, message: unknown): void {
+  if (!webview || !origin) return
+  const json = JSON.stringify(JSON.stringify(message))
   webview.injectJavaScript(
-    `(function(){window.dispatchEvent(new MessageEvent('message',{data:${json}}));})();true;`,
+    `(function(){if(location.origin!==${JSON.stringify(origin)})return;window.dispatchEvent(new MessageEvent('message',{data:${json}}));})();true;`,
   )
 }

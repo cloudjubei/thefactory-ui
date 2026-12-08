@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router-dom'
 import {
   FilesProvider,
   PROCESS_ACCEPT_REPORT_COPY,
+  PROCESS_LAUNCH_COPY,
   processRunLaunchGrant,
   useProjects,
 } from 'thefactory-ui/headless'
@@ -11,12 +12,18 @@ import ApprovalPanel from '../../src/web/compound/chat/ApprovalPanel'
 import ProcessPipeline from '../../src/web/compound/process/ProcessPipeline'
 import ProcessInputsEditor from '../../src/web/compound/process/ProcessInputsEditor'
 import { FAKE_PROJECT_ID } from '../../src/fakeBackend/fixtures/projects'
+import { FAKE_GROUPS } from '../../src/fakeBackend/fixtures/projects'
 import {
+  FAKE_COMPARE_NOTES,
+  FAKE_COMPARE_PARTLY,
+  FAKE_COMPARE_STACK,
+  FAKE_COMPARE_TOOLS,
   FAKE_VARIANT_NOTES,
   FAKE_VARIANT_PROCESS,
   FAKE_VARIANT_RUN_ID,
   FAKE_VARIANT_TEXTS,
   FAKE_VARIANT_VALUES,
+  fakeComparePreview,
   fakeVariantChildRun,
   fakeVariantEvidence,
   fakeVariantPreview,
@@ -154,6 +161,91 @@ function Launch({ asked }: { asked?: Record<string, unknown> }) {
   )
 }
 
+/** How far the person got with a compare launch. */
+type CompareState = 'fresh' | 'partly' | 'pressed'
+
+const compareRoutes: FixtureRoutes = {
+  'POST /api/v1/process-runs/preview': () => fakeComparePreview(),
+  '/api/v1/projects/{projectId}/notes': () => FAKE_COMPARE_NOTES,
+  '/api/v1/projects/{projectId}/tools/files': () => FAKE_COMPARE_TOOLS,
+  '/api/v1/projects-groups': () =>
+    FAKE_GROUPS.map((group) => ({ ...group, serveStack: FAKE_COMPARE_STACK })),
+  '/api/v1/process-runs/statistics': () => [],
+}
+
+/** Presses a held button once it is offered: Start run while the form still has gaps. */
+function PressHeld({ label, children }: { label: string | undefined; children: ReactNode }) {
+  const [host, setHost] = useState<HTMLDivElement | null>(null)
+  useEffect(() => {
+    if (!host || !label) return undefined
+    const timer = setInterval(() => {
+      const found = [...host.querySelectorAll('button[aria-disabled="true"]')].find(
+        (el) => el.textContent === label,
+      )
+      if (!found) return
+      ;(found as HTMLElement).click()
+      clearInterval(timer)
+    }, 50)
+    return () => clearInterval(timer)
+  }, [host, label])
+  return <div ref={setHost}>{children}</div>
+}
+
+/** The compare launch card in a chat panel of a given width. */
+function CompareLaunch({ width, state }: { width: number; state: CompareState }) {
+  const grant = processRunLaunchGrant({
+    processId: `compare-variants-${width}-${state}`,
+    chatRunner: 'cli',
+    ...(state === 'partly' ? { agent: { inputValues: FAKE_COMPARE_PARTLY } } : {}),
+    onLaunch: async () => {},
+    onCancel: noop,
+  })
+  return (
+    <OnFixtures routes={compareRoutes}>
+      <FilesProvider>
+        <MemoryRouter>
+          <div
+            style={{ width }}
+            className="border border-dashed border-(--border-subtle) bg-(--surface-base)"
+          >
+            <InProject>
+              <PressHeld label={state === 'pressed' ? PROCESS_LAUNCH_COPY.verb : undefined}>
+                <ApprovalPanel
+                  grant={grant}
+                  projectId={FAKE_PROJECT_ID}
+                  onDecideLater={noop}
+                  renderModelChip={() => <AgentChip />}
+                />
+              </PressHeld>
+            </InProject>
+          </div>
+        </MemoryRouter>
+      </FilesProvider>
+    </OnFixtures>
+  )
+}
+
+const COMPARE_STATES: { state: CompareState; title: string; description: string }[] = [
+  {
+    state: 'fresh',
+    title: 'Fresh',
+    description:
+      'Nothing filled. No red anywhere: the first gap shows as a quiet hint by Start run, which looks held.',
+  },
+  {
+    state: 'partly',
+    title: 'Partly filled',
+    description:
+      'A person, a note on how the product works and the days are picked; the first variant has a backend ref. Note names sit on one line with an ellipsis. The variant has no label and launches as Variant 1.',
+  },
+  {
+    state: 'pressed',
+    title: 'Start run pressed with gaps',
+    description:
+      'Every field with a problem turns red, the variant that holds one opens, and the line by Start run turns red. Nothing starts.',
+  },
+]
+
 const TWO_LABELS = {
   ...FAKE_VARIANT_VALUES,
   variants: FAKE_VARIANT_VALUES.variants.map((variant, at) =>
@@ -195,6 +287,22 @@ function InputsEditor() {
 
 export const VARIANT_RUN_SCENES: Scene[] = [
   {
+    id: 'launch-card-narrow',
+    title: 'Launch card in a narrow panel',
+    component: 'ProcessRunLaunchPanel, ProcessLaunchFields, ToolAskCard',
+    group: 'Process',
+    description:
+      'The compare launch card at a chat panel’s width (370 px) and a wide one (640 px). Fields go one per row until the card is wide enough for two columns (by the card’s own width). The Note | Tools file switch sits on its own line under the patch label. Nothing turns red until a field is edited and left empty, or Start run is pressed; until then the first gap is a quiet hint. A variant left without a label launches as “Variant N”.',
+    states: [370, 640].flatMap((width) =>
+      COMPARE_STATES.map(({ state, title, description }) => ({
+        id: `${state}-${width}`,
+        title: `${title} · ${width} px`,
+        description,
+        render: () => <CompareLaunch width={width} state={state} />,
+      })),
+    ),
+  },
+  {
     id: 'process-launch-form',
     title: 'Launch form from process inputs',
     component: 'ProcessRunLaunchPanel',
@@ -219,7 +327,7 @@ export const VARIANT_RUN_SCENES: Scene[] = [
         id: 'problem',
         title: 'Problem',
         description:
-          'Two variants share a label: the row opens, its field is marked, and the line by Start run says what a launch would refuse.',
+          'Two variants share a label: the line by Start run says what a launch would refuse, quietly. Pressing Start run opens the row and marks its label in red.',
         render: () => <Launch asked={TWO_LABELS} />,
       },
     ],

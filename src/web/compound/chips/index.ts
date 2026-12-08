@@ -31,6 +31,7 @@ export {
   type TicketPreviewPanelProps,
 } from './TicketCard'
 export { default as TicketLinkChip, type TicketLinkChipProps } from './TicketLinkChip'
+export { default as TicketMark, type TicketMarkProps } from './TicketMark'
 export { default as HandoffButton, type HandoffButtonProps } from './HandoffButton'
 export { default as HelpChip, type HelpChipProps } from './HelpChip'
 export { default as RefChip, type RefChipKind, type RefChipProps } from './RefChip'

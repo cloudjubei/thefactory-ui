@@ -63,7 +63,7 @@ export const GROUP_TICKET_PR_CHECKS_VIEW: Record<
 
 /** What a part that could not be read is called on the page. */
 export const GROUP_TICKET_PART_FAILED: Record<GroupTicketOverviewPart, string> = {
-  ticket: 'Could not read the ticket from Jira.',
+  ticket: 'Could not read the ticket.',
   tab: 'Could not tell which tab it is in.',
   updates: 'Could not read its Slack updates.',
   review: 'Could not read its review.',
@@ -80,7 +80,6 @@ export const GROUP_TICKET_PAGE_TEXT = {
   loading: 'Loading…',
   readFailed: 'Could not read the ticket.',
   tryAgain: 'Try again',
-  openInJira: 'Open in Jira',
   status: 'Status',
   priority: 'Priority',
   assignee: 'Assignee',

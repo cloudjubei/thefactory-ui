@@ -10,6 +10,7 @@ import {
   requestProofChoices,
   signOffOutputSettingViews,
   ticketPostView,
+  ticketTransitionStatuses,
   signOffTemplateChoices,
   type GroupConstellationLayout,
   type GroupTicketsLayout,
@@ -53,7 +54,14 @@ import {
   VIDEO_REQUESTED,
   videoPairViews,
 } from '../scenes/beforeAfterVideoFixtures'
-import { ticketsState } from '../scenes/groupTicketsFixtures'
+import {
+  AZURE_MINE,
+  AZURE_NEXT,
+  AZURE_OTHERS,
+  listOf,
+  read,
+  ticketsState,
+} from '../scenes/groupTicketsFixtures'
 import { OnFixtures, type FixtureRoutes } from '../scenes/onFixtures'
 import {
   KEPT_LOOKS,
@@ -72,6 +80,8 @@ import { GROUP_LEG_SETTINGS_VIEWS } from './groupLegSettingsViews'
 import { GROUP_STOP_HELD_VIEWS } from './groupStopHeldViews'
 import { TICKET_FEEDBACK_VIEWS } from './ticketFeedbackViews'
 import { GROUP_SIGN_OFF_VIEWS } from './groupSignOffViews'
+import { GROUP_SIGN_OFF_DEMO_VIEWS } from './groupSignOffDemoViews'
+import { GROUP_RUN_HEADER_VIEWS } from './groupRunHeaderViews'
 import { TICKET_UPDATE_VIEWS } from './ticketUpdateViews'
 import { NAMED_LANDING_VIEWS } from './namedLandingViews'
 import { GROUP_ADD_REPO_VIEWS } from './groupAddRepoViews'
@@ -91,6 +101,7 @@ import { WAITING_RETRY_NOTE_VIEWS } from './waitingRetryNoteViews'
 import { HOST_CHECK_CONSENT_VIEWS } from './hostCheckConsentViews'
 import { SUPERSEDED_FILINGS_VIEWS } from './supersededFilingsViews'
 import { PROOF_SCOPE_VIEWS } from './proofScopeViews'
+import { AGENT_DEFERRED_NEEDS_YOU_VIEWS } from './agentDeferredNeedsYouViews'
 import { SPEND_LIMIT_VIEWS } from './spendLimitViews'
 import { MERGE_RECOVERY_VIEWS } from './mergeRecoveriesViews'
 import { MERGE_BASE_STOP_VIEWS } from './mergeBaseStopViews'
@@ -294,6 +305,7 @@ const TICKET_STATUSES: Record<string, TicketStatusList> = {
     reason: 'This token cannot read Jira statuses. It needs the read:jira-work scope.',
   },
   github: { kind: 'ready', statuses: ['open', 'closed'] },
+  azure: ticketTransitionStatuses('azure-devops', { kind: 'reading' }),
 }
 
 function TicketTransition({
@@ -690,7 +702,9 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
         standing={
           address.get('standing') === 'moves'
             ? TICKET_TRANSITION_STANDING.moves
-            : TICKET_TRANSITION_STANDING.off
+            : address.get('standing') === 'azure-moves'
+              ? TICKET_TRANSITION_STANDING.azureMoves
+              : TICKET_TRANSITION_STANDING.off
         }
       />
     ),
@@ -701,7 +715,26 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
     render: (address) => (
       <ScrollView>
         <GroupTicketsList
-          view={groupTicketsView(ticketsState())}
+          view={groupTicketsView(
+            ticketsState(
+              address.get('state') === 'azure-devops'
+                ? {
+                    mine: read(
+                      listOf(AZURE_MINE, {
+                        provider: 'azure-devops',
+                        nextTicketKey: AZURE_NEXT.key,
+                      }),
+                    ),
+                    sprint: read(listOf(AZURE_OTHERS, { provider: 'azure-devops' })),
+                  }
+                : address.get('state') === 'no-connection'
+                  ? {
+                      mine: read(listOf([], { connected: false })),
+                      sprint: read(listOf([], { connected: false })),
+                    }
+                  : {},
+            ),
+          )}
           query=""
           onQueryChange={noop}
           onDiscuss={noop}
@@ -769,6 +802,7 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...RUN_SIGN_OFF_OUTPUT_VIEWS,
   ...SUPERSEDED_FILINGS_VIEWS,
   ...PROOF_SCOPE_VIEWS,
+  ...AGENT_DEFERRED_NEEDS_YOU_VIEWS,
   ...PLAN_WINDOW_VIEWS,
   ...FAKE_DATA_VIEWS,
   ...LIVE_CHECK_VIEWS,
@@ -780,6 +814,8 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...GROUP_STOP_HELD_VIEWS,
   ...TICKET_UPDATE_VIEWS,
   ...GROUP_SIGN_OFF_VIEWS,
+  ...GROUP_SIGN_OFF_DEMO_VIEWS,
+  ...GROUP_RUN_HEADER_VIEWS,
   ...TICKET_FEEDBACK_VIEWS,
   ...NAMED_LANDING_VIEWS,
   ...GROUP_ADD_REPO_VIEWS,

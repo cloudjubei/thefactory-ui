@@ -5,10 +5,14 @@ import {
   PROCESS_LAUNCH_PATCH_SOURCES,
   addProcessLaunchVariant,
   isProcessLaunchOneRef,
+  leaveProcessLaunchField,
+  processLaunchFieldMarked,
   processLaunchLayout,
   processLaunchPatchFromTools,
   processLaunchPatchLabel,
   processLaunchPatchSource,
+  processLaunchRefMarked,
+  processLaunchRefRowKey,
   processLaunchRefToggleLabel,
   processLaunchShown,
   processLaunchVariantRows,
@@ -54,10 +58,8 @@ export type ProcessLaunchFieldsProps = {
   inputs: readonly ProcessInput[]
   draft: ProcessLaunchDraft
   repos: ProcessLaunchRepos
-  /** The form's first problem. */
-  problem: ProcessLaunchProblem | undefined
-  /** Mark the field that holds it: once the form was touched, or it came with one. */
-  marked: boolean
+  /** The problems drawn in red: of fields edited and left, or all once Start run was pressed. */
+  marked: readonly ProcessLaunchProblem[]
   notes: readonly ProcessLaunchNote[]
   busy: boolean
   onChange: (next: ProcessLaunchDraft) => void
@@ -69,10 +71,20 @@ export type ProcessLaunchFieldsProps = {
 
 const LABEL = 'text-[12.5px] font-medium text-(--text-secondary)'
 const NONE = '__none__'
+/** A picked value on one line, from the left, cut with an ellipsis. */
+const ONE_LINE_VALUE = 'min-w-0 flex-1 overflow-hidden text-left [&>span]:block [&>span]:truncate'
 
-function FieldLabel({ text, optional }: { text: string; optional?: boolean }) {
+function FieldLabel({
+  text,
+  optional,
+  oneLine,
+}: {
+  text: string
+  optional?: boolean
+  oneLine?: boolean
+}) {
   return (
-    <span className={LABEL}>
+    <span className={`${LABEL} ${oneLine ? 'min-w-0 truncate' : ''}`}>
       {text}
       {optional ? (
         <small className="ml-1 font-normal text-(--text-muted)">
@@ -91,7 +103,7 @@ function NoteField({
   bad,
   busy,
   onPick,
-  labelAside,
+  labelBelow,
 }: {
   label: string
   value: string
@@ -100,14 +112,13 @@ function NoteField({
   bad: boolean
   busy: boolean
   onPick: (noteId: string) => void
-  labelAside?: ReactNode
+  /** On its own line under the label, such as a switch of where the value comes from. */
+  labelBelow?: ReactNode
 }) {
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      <div className="flex min-w-0 items-center justify-between gap-2">
-        <FieldLabel text={label} {...(optional ? { optional } : {})} />
-        {labelAside}
-      </div>
+      <FieldLabel text={label} oneLine {...(optional ? { optional } : {})} />
+      {labelBelow}
       <Select
         value={value || NONE}
         onValueChange={(v) => onPick(v === NONE ? '' : v)}
@@ -116,9 +127,11 @@ function NoteField({
         <SelectTrigger
           aria-label={label}
           aria-invalid={bad || undefined}
-          className={`w-full ${bad ? 'border-red-400' : ''}`}
+          className={`w-full min-w-0 ${bad ? 'border-red-400' : ''}`}
         >
-          <SelectValue placeholder={PROCESS_LAUNCH_COPY.chooseNote} />
+          <span className={ONE_LINE_VALUE}>
+            <SelectValue placeholder={PROCESS_LAUNCH_COPY.chooseNote} />
+          </span>
         </SelectTrigger>
         <SelectContent>
           <SelectItem value={NONE}>
@@ -126,9 +139,9 @@ function NoteField({
           </SelectItem>
           {notes.map((note) => (
             <SelectItem key={note.id} value={note.id}>
-              <span className="inline-flex items-center gap-1.5">
+              <span className="flex min-w-0 items-center gap-1.5">
                 <IconDocument className="size-3 shrink-0" />
-                {note.label}
+                <span className="truncate">{note.label}</span>
               </span>
             </SelectItem>
           ))}
@@ -166,9 +179,11 @@ function ProcessPickField({
         <SelectTrigger
           aria-label={label}
           aria-invalid={bad || undefined}
-          className={`w-full ${bad ? 'border-red-400' : ''}`}
+          className={`w-full min-w-0 ${bad ? 'border-red-400' : ''}`}
         >
-          <SelectValue placeholder={PROCESS_LAUNCH_COPY.chooseProcess} />
+          <span className={ONE_LINE_VALUE}>
+            <SelectValue placeholder={PROCESS_LAUNCH_COPY.chooseProcess} />
+          </span>
         </SelectTrigger>
         <SelectContent>
           <SelectItem value={NONE}>{PROCESS_LAUNCH_COPY.chooseProcess}</SelectItem>
@@ -194,19 +209,39 @@ function ChoiceField({
   busy: boolean
   onPick: (value: string) => void
 }) {
+  const options = field.options ?? []
+  const picked = value || (field.default ?? '')
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <FieldLabel text={field.label} />
-      <SegmentedControl
-        size="sm"
-        className="w-fit"
-        ariaLabel={field.label}
-        options={field.options ?? []}
-        value={value || (field.default ?? '')}
-        onChange={(next) => {
-          if (!busy) onPick(next)
-        }}
-      />
+      <div className="hidden @lg:block">
+        <SegmentedControl
+          size="sm"
+          className="w-fit"
+          ariaLabel={field.label}
+          options={options}
+          value={picked}
+          onChange={(next) => {
+            if (!busy) onPick(next)
+          }}
+        />
+      </div>
+      <div className="@lg:hidden">
+        <Select value={picked} onValueChange={onPick} disabled={busy}>
+          <SelectTrigger aria-label={field.label} className="w-full min-w-0">
+            <span className={ONE_LINE_VALUE}>
+              <SelectValue />
+            </span>
+          </SelectTrigger>
+          <SelectContent>
+            {options.map((option) => (
+              <SelectItem key={option.value} value={option.value}>
+                {option.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
     </div>
   )
 }
@@ -220,6 +255,7 @@ function TextField({
   mono,
   placeholder,
   onChange,
+  onLeave,
 }: {
   label: string
   value: string
@@ -229,7 +265,10 @@ function TextField({
   mono?: boolean
   placeholder?: string
   onChange: (value: string) => void
+  /** Left after it was edited. */
+  onLeave: () => void
 }) {
+  const [edited, setEdited] = useState(false)
   return (
     <label className="flex min-w-0 flex-col gap-1">
       <FieldLabel text={label} />
@@ -241,7 +280,13 @@ function TextField({
         className={mono ? 'font-mono' : undefined}
         {...(mode ? { inputMode: mode } : {})}
         {...(placeholder ? { placeholder } : {})}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={(e) => {
+          setEdited(true)
+          onChange(e.target.value)
+        }}
+        onBlur={() => {
+          if (edited) onLeave()
+        }}
       />
     </label>
   )
@@ -268,9 +313,10 @@ function PatchField({
   const [source, setSource] = useState<ProcessLaunchPatchSource>(() =>
     processLaunchPatchSource(row),
   )
-  const aside = processLaunchPatchFromTools(row, roots) ? (
+  const below = processLaunchPatchFromTools(row, roots) ? (
     <SegmentedControl
       size="sm"
+      className="w-fit whitespace-nowrap"
       ariaLabel={PROCESS_LAUNCH_COPY.patchSource}
       options={[...PROCESS_LAUNCH_PATCH_SOURCES]}
       value={source}
@@ -289,7 +335,7 @@ function PatchField({
         roots={roots}
         optional
         busy={busy}
-        labelAside={aside}
+        labelBelow={below}
         onPick={(ref) => onChange(ref ? { patchTools: ref } : { patch: '' })}
       />
     )
@@ -302,7 +348,7 @@ function PatchField({
       optional
       bad={false}
       busy={busy}
-      labelAside={aside}
+      labelBelow={below}
       onPick={(noteId) => {
         if (!noteId) return onChange({ patch: '' })
         const name = notes.find((n) => n.id === noteId)?.label
@@ -312,44 +358,40 @@ function PatchField({
   )
 }
 
+/** Two columns once the card is wide enough for both, else one field per row. */
+const PAIRS = 'grid grid-cols-1 gap-2 @lg:grid-cols-[repeat(auto-fit,minmax(200px,1fr))]'
+
 function RefRows({
   rows,
-  repos,
-  notes,
-  roots,
   fieldKey,
-  problem,
-  marked,
-  busy,
+  props,
   onChange,
+  onLeave,
 }: {
   rows: readonly ProcessLaunchRefDraft[]
-  repos: ProcessLaunchRepos
-  notes: readonly ProcessLaunchNote[]
-  roots: readonly ToolsTreeRoot[]
   fieldKey: string
-  problem: ProcessLaunchProblem | undefined
-  marked: boolean
-  busy: boolean
+  props: ProcessLaunchFieldsProps
   onChange: (rows: readonly ProcessLaunchRefDraft[]) => void
+  onLeave: (rowKey: string) => void
 }) {
+  const { repos, notes, marked, draft, busy } = props
+  const roots = props.toolsRoots ?? []
   const toggle = processLaunchRefToggleLabel(rows, repos)
-  const bad = (row: ProcessLaunchRefDraft) =>
-    marked && problem?.fieldKey === fieldKey && row.ref.trim() === ''
   const one = isProcessLaunchOneRef(rows, repos)
   return (
     <div className="flex flex-col gap-2">
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-2">
+      <div className={PAIRS}>
         {rows.map((row) => (
           <TextField
             key={row.repo.key}
             label={one ? PROCESS_LAUNCH_COPY.ref : row.repo.label}
             value={row.ref}
-            bad={bad(row)}
+            bad={processLaunchRefMarked(marked, draft, fieldKey, row)}
             busy={busy}
             mono
             placeholder={PROCESS_LAUNCH_COPY.refPlaceholder}
             onChange={(ref) => onChange(setProcessLaunchRef(rows, row.repo.key, { ref }))}
+            onLeave={() => onLeave(processLaunchRefRowKey(fieldKey, row))}
           />
         ))}
       </div>
@@ -363,7 +405,7 @@ function RefRows({
           {toggle}
         </button>
       ) : null}
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-2">
+      <div className={PAIRS}>
         {rows.map((row) => (
           <PatchField
             key={row.repo.key}
@@ -380,6 +422,9 @@ function RefRows({
   )
 }
 
+/** Changes a field's value, and once it is left after an edit marks it left: both in one draft. */
+type SetField = (value: ProcessLaunchFieldDraft, left?: boolean) => void
+
 function InputField({
   field,
   value,
@@ -391,22 +436,19 @@ function InputField({
   value: ProcessLaunchFieldDraft | undefined
   fieldKey: string
   props: ProcessLaunchFieldsProps
-  onChange: (value: ProcessLaunchFieldDraft) => void
+  onChange: SetField
 }) {
-  const { problem, marked, busy, notes, repos } = props
-  const bad = marked && problem?.fieldKey === fieldKey
+  const { marked, busy, notes } = props
+  const bad = processLaunchFieldMarked(marked, fieldKey)
+  const leave = (key = fieldKey) => props.onChange(leaveProcessLaunchField(props.draft, key))
   if (field.kind === 'refs') {
     return (
       <RefRows
         rows={Array.isArray(value) ? (value as readonly ProcessLaunchRefDraft[]) : []}
-        repos={repos}
-        notes={notes}
-        roots={props.toolsRoots ?? []}
         fieldKey={fieldKey}
-        problem={problem}
-        marked={marked}
-        busy={busy}
+        props={props}
         onChange={onChange}
+        onLeave={leave}
       />
     )
   }
@@ -419,7 +461,7 @@ function InputField({
         {...(field.required ? {} : { optional: true })}
         bad={bad}
         busy={busy}
-        onPick={(ref) => onChange(ref ?? '')}
+        onPick={(ref) => onChange(ref ?? '', true)}
       />
     )
   }
@@ -436,7 +478,7 @@ function InputField({
         {...(field.required ? {} : { optional: true })}
         bad={bad}
         busy={busy}
-        onPick={onChange}
+        onPick={(note) => onChange(note, true)}
       />
     )
   }
@@ -449,9 +491,27 @@ function InputField({
         busy={busy}
         mode="numeric"
         onChange={onChange}
+        onLeave={leave}
       />
     )
   }
+  return <LongTextField field={field} text={text} bad={bad} busy={busy} onChange={onChange} />
+}
+
+function LongTextField({
+  field,
+  text,
+  bad,
+  busy,
+  onChange,
+}: {
+  field: Pick<ProcessInputField, 'label' | 'required'>
+  text: string
+  bad: boolean
+  busy: boolean
+  onChange: SetField
+}) {
+  const [edited, setEdited] = useState(false)
   return (
     <label className="flex flex-col gap-1">
       <FieldLabel text={field.label} {...(field.required ? {} : { optional: true })} />
@@ -462,7 +522,13 @@ function InputField({
         aria-label={field.label}
         aria-invalid={bad || undefined}
         className={bad ? 'border-red-400' : undefined}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={(e) => {
+          setEdited(true)
+          onChange(e.target.value)
+        }}
+        onBlur={() => {
+          if (edited) onChange(text, true)
+        }}
       />
     </label>
   )
@@ -471,25 +537,28 @@ function InputField({
 function VariantBody({
   input,
   variant,
+  at,
   props,
 }: {
   input: ProcessInput
   variant: ProcessLaunchVariantDraft
+  at: number
   props: ProcessLaunchFieldsProps
 }) {
-  const { draft, problem, marked, busy, onChange } = props
+  const { draft, marked, busy, onChange } = props
   const labelKey = `${input.name}.${variant.key}.label`
   return (
     <div className="flex flex-col gap-2.5 border-t border-(--border-subtle) px-3 py-3">
       <TextField
         label={PROCESS_LAUNCH_COPY.variantLabel}
         value={variant.label}
-        bad={marked && problem?.fieldKey === labelKey}
+        bad={processLaunchFieldMarked(marked, labelKey)}
         busy={busy}
-        placeholder={PROCESS_LAUNCH_COPY.variantLabelHint}
+        placeholder={PROCESS_LAUNCH_COPY.unnamedVariant(at + 1)}
         onChange={(label) =>
           onChange(setProcessLaunchVariantLabel(draft, input.name, variant.key, label))
         }
+        onLeave={() => onChange(leaveProcessLaunchField(draft, labelKey))}
       />
       {processLaunchShown(input.fields ?? [], variant.values).map((field) => (
         <InputField
@@ -498,11 +567,17 @@ function VariantBody({
           value={variant.values[field.name]}
           fieldKey={`${input.name}.${variant.key}.${field.name}`}
           props={props}
-          onChange={(value) =>
-            onChange(
-              setProcessLaunchVariantField(draft, input.name, variant.key, field.name, value),
+          onChange={(value, left) => {
+            const next = setProcessLaunchVariantField(
+              draft,
+              input.name,
+              variant.key,
+              field.name,
+              value,
             )
-          }
+            const key = `${input.name}.${variant.key}.${field.name}`
+            onChange(left ? leaveProcessLaunchField(next, key) : next)
+          }}
         />
       ))}
     </div>
@@ -510,18 +585,13 @@ function VariantBody({
 }
 
 function VariantList({ input, props }: { input: ProcessInput; props: ProcessLaunchFieldsProps }) {
-  const { draft, repos, problem, marked, busy, onChange } = props
+  const { draft, repos, marked, busy, onChange } = props
   const variants = processLaunchVariants(draft, input.name)
   const [picked, setPicked] = useState<string | undefined | null>(
     variants.length === 1 && variants[0]!.label === '' ? variants[0]!.key : undefined,
   )
-  const open = picked ?? (marked ? problem?.variantKey : undefined)
-  const rows = processLaunchVariantRows(
-    variants,
-    marked ? problem : undefined,
-    props.notes,
-    props.toolsRoots ?? [],
-  )
+  const open = picked ?? marked.find((problem) => problem.variantKey)?.variantKey
+  const rows = processLaunchVariantRows(variants, marked, props.notes, props.toolsRoots ?? [])
   return (
     <div className="flex flex-col gap-1.5">
       <FieldLabel text={input.label} />
@@ -581,7 +651,7 @@ function VariantList({ input, props }: { input: ProcessInput; props: ProcessLaun
                   <IconClose className="size-3.5" />
                 </button>
               </div>
-              {shown ? <VariantBody input={input} variant={variant} props={props} /> : null}
+              {shown ? <VariantBody input={input} variant={variant} at={at} props={props} /> : null}
             </div>
           )
         })}
@@ -622,9 +692,13 @@ function Fill({
         value={typeof value === 'string' ? value : ''}
         choices={choices}
         {...(input.required ? {} : { optional: true })}
-        bad={props.marked && props.problem?.fieldKey === input.name}
+        bad={processLaunchFieldMarked(props.marked, input.name)}
         busy={props.busy}
-        onPick={(next) => onChange(setProcessLaunchValue(draft, input.name, next))}
+        onPick={(next) =>
+          onChange(
+            leaveProcessLaunchField(setProcessLaunchValue(draft, input.name, next), input.name),
+          )
+        }
       />
     )
   }
@@ -635,14 +709,18 @@ function Fill({
       value={value}
       fieldKey={input.name}
       props={props}
-      onChange={(next) => onChange(setProcessLaunchValue(draft, input.name, next))}
+      onChange={(next, left) => {
+        const set = setProcessLaunchValue(draft, input.name, next)
+        onChange(left ? leaveProcessLaunchField(set, input.name) : set)
+      }}
     />
   )
 }
 
 /**
  * A process's form, drawn from what it asks for: each choice as a switch, the
- * short inputs side by side, then each long one, and each variant folded to
+ * short inputs side by side once the card is wide enough for two, else one
+ * under the other, then each long one, and each variant folded to
  * one line of its refs and patches until it is opened. An input required only
  * by a choice shows only while that choice is picked.
  */
@@ -651,12 +729,12 @@ export default function ProcessLaunchFields(props: ProcessLaunchFieldsProps) {
     processLaunchShown(props.inputs, props.draft.values),
   )
   return (
-    <div className="flex flex-col gap-3">
+    <div className="@container flex min-w-0 flex-col gap-3">
       {choices.map((input) => (
         <Fill key={input.name} input={input} props={props} />
       ))}
       {short.length > 0 ? (
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] gap-3">
+        <div className="grid grid-cols-1 gap-3 @lg:grid-cols-[repeat(auto-fit,minmax(200px,1fr))]">
           {short.map((input) => (
             <Fill key={input.name} input={input} props={props} />
           ))}

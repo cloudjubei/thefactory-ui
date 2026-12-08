@@ -19,7 +19,7 @@ export type GroupTicketStatusCategory = 'new' | 'indeterminate' | 'done'
 export interface GroupTicketTab {
   id: string
   name: string
-  /** Jira status names; with no categories either, any status. */
+  /** Status names; with no categories either, any status. */
   statuses: string[]
   /** A ticket whose status is in one of these categories matches too. */
   categories?: GroupTicketStatusCategory[]

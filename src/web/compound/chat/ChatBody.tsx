@@ -707,18 +707,19 @@ function ChatBodyInner({
                 onSend={(content, attachments, meta) => {
                   const route = composerMessageRoute(grants, ownRun.run)
                   if (route.kind === 'decision-note') {
-                    const note = composerAnswerNote(content, attachments ?? [])
-                    return void answerDecisionCardWithNote(route.grant, note).then((ok) =>
-                      ok
-                        ? addDecidedLine(route.grant.id, COMPOSER_ANSWER_TEXT.noteSent)
-                        : onInputChange(content),
-                    )
+                    const note = composerAnswerNote(content, attachments ?? [], meta?.appNotes)
+                    return answerDecisionCardWithNote(route.grant, note).then((ok) => {
+                      if (ok) addDecidedLine(route.grant.id, COMPOSER_ANSWER_TEXT.noteSent)
+                      else onInputChange(content)
+                      return ok
+                    })
                   }
                   if (route.kind === 'run-gate-note') {
-                    const note = composerAnswerNote(content, attachments ?? [])
-                    return void ownRun
-                      .answerGate(reviewGateNoteAnswer(note))
-                      .then((ok) => (ok ? undefined : onInputChange(content)))
+                    const note = composerAnswerNote(content, attachments ?? [], meta?.appNotes)
+                    return ownRun.answerGate(reviewGateNoteAnswer(note)).then((ok) => {
+                      if (!ok) onInputChange(content)
+                      return ok
+                    })
                   }
                   return busy && pendingQueue
                     ? pendingQueue.enqueue({

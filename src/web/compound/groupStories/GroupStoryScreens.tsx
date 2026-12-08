@@ -56,6 +56,8 @@ function RunDialogConnected({
       {...(preview.error ? { previewError: preview.error } : {})}
       basePicks={preview.basePicks}
       onPickBase={preview.pickBase}
+      {...(preview.featureProcessPick ? { featureProcessPick: preview.featureProcessPick } : {})}
+      onPickFeatureProcess={preview.pickFeatureProcess}
       {...(renderModelChip ? { renderModelChip } : {})}
       onStart={(body) => run(target!.groupStoryId, body)}
       onOpenRun={onOpenRun}

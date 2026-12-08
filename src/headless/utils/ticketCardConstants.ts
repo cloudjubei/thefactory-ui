@@ -1,7 +1,7 @@
 import type { ProcessStatusTone } from './processView'
 import type { TicketCardLayout, TicketStatusTone } from './ticketCardTypes'
 
-/** Jira's status category keys. */
+/** The status category keys: Jira's own, which Azure DevOps work items are read into. */
 export const JIRA_STATUS_CATEGORY_TONE: Readonly<Record<string, TicketStatusTone>> = {
   new: 'todo',
   indeterminate: 'progress',
@@ -21,7 +21,6 @@ export const TICKET_STATUS_TONE: Readonly<Record<TicketStatusTone, ProcessStatus
 }
 
 export const TICKET_CARD_TEXT = {
-  open: 'Open in Jira',
   loading: 'Reading the ticket…',
   failed: 'Could not read this ticket',
   priority: 'Priority',

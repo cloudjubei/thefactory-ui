@@ -75,6 +75,11 @@ const STATE_TEXT: Record<LegPublishStateId, { title: string; description: string
     title: 'Published',
     description: 'Its pull request on the leg, and the leg moved on to its sign-off.',
   },
+  unpublished: {
+    title: 'Published, more work since',
+    description:
+      'Its branch holds work its pull request does not: the leg says so under its pull request, as the sign-off does. Publish again before Complete.',
+  },
   refused: {
     title: 'Refused',
     description:

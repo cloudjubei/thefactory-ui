@@ -434,18 +434,18 @@ function ChatBodyInner({
     if (route.kind === 'decision-note') {
       const ok = await answerDecisionCardWithNote(
         route.grant,
-        composerAnswerNote(text, attachments ?? []),
+        composerAnswerNote(text, attachments ?? [], meta?.appNotes),
       )
       if (ok) addDecidedLine(route.grant.id, COMPOSER_ANSWER_TEXT.noteSent)
       else onInputChange(text)
-      return
+      return ok
     }
     if (route.kind === 'run-gate-note') {
       const ok = await ownRun.answerGate(
-        reviewGateNoteAnswer(composerAnswerNote(text, attachments ?? [])),
+        reviewGateNoteAnswer(composerAnswerNote(text, attachments ?? [], meta?.appNotes)),
       )
       if (!ok) onInputChange(text)
-      return
+      return ok
     }
     if (busy && pendingQueue) {
       pendingQueue.enqueue({

@@ -1,4 +1,6 @@
-/** Jira's three status categories as the app shows them, and one for a status with none known. */
+import type { TicketProvider } from './ticketProviderTypes'
+
+/** The three status categories as the app shows them, and one for a status with none known. */
 export type TicketStatusTone = 'todo' | 'progress' | 'done' | 'unknown'
 
 /** A ticket's status as a lozenge: its name, coloured by its category. */
@@ -7,13 +9,13 @@ export interface TicketStatusLozengeView {
   tone: TicketStatusTone
 }
 
-/** One ticket as the backend previews it for a link. Its text comes from Jira: it is shown as plain text. */
+/** One ticket as the backend previews it for a link. Its text comes from the ticket system: it is shown as plain text. */
 export interface TicketPreview {
   key: string
   summary: string
   url: string
   status?: string
-  /** Jira's category of the status: `new`, `indeterminate` or `done`. */
+  /** The status's category: `new`, `indeterminate` or `done`. */
   statusCategory?: string
   issueType?: string
   priority?: string
@@ -34,9 +36,11 @@ export interface TicketCardFact {
   value: string
 }
 
-/** A ticket's preview card: what a person reads at a glance, and the way to it in Jira. */
+/** A ticket's preview card: what a person reads at a glance, and the way to it in its system. */
 export interface TicketCardView {
   key: string
+  /** The ticket system it is in: the mark it shows and where it opens. */
+  provider: TicketProvider
   title?: string
   issueType?: string
   status?: TicketStatusLozengeView

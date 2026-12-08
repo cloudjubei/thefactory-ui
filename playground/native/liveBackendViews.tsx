@@ -145,7 +145,8 @@ function LaunchCard({ c }: { c: LiveBackendCase }) {
   )
 }
 
-function GroupRunDialog() {
+function GroupRunDialog({ featureProcess }: { featureProcess?: string }) {
+  const [featureProcessPick, setFeatureProcessPick] = useState<string | undefined>(featureProcess)
   return (
     <OnFixtures routes={routes('several')}>
       <GroupStoryRunDialog
@@ -155,9 +156,11 @@ function GroupRunDialog() {
         preview={liveBackendGroupPreview()}
         basePicks={{}}
         onPickBase={noop}
+        {...(featureProcessPick ? { featureProcessPick } : {})}
+        onPickFeatureProcess={setFeatureProcessPick}
         onStart={async (body) => ({
           groupRunId: 'group-run-1',
-          message: `Sent liveTests: ${JSON.stringify(body.liveTests ?? null)}`,
+          message: `Sent liveTests: ${JSON.stringify(body.liveTests ?? null)}, featureProcessId: ${body.featureProcessId ?? 'none'}`,
         })}
         onOpenRun={noop}
       />
@@ -168,7 +171,8 @@ function GroupRunDialog() {
 /**
  * Live backend tests at launch on a phone, the same states as the web scene: the feature list
  * (`?state=one`, `several`, `over-cap`, `off` or `none`), the box alone (`box-one`, `box-several`,
- * `box-over-cap`, `box-off`), the whole launch card (`whole-card`) and the group Run dialog (`group`).
+ * `box-over-cap`, `box-off`), the whole launch card (`whole-card`), the group Run dialog (`group`)
+ * and the group Run dialog with one agent writing and proving each feature (`group-feature-process`).
  */
 export const LIVE_BACKEND_VIEWS: NativeView[] = [
   {
@@ -178,6 +182,9 @@ export const LIVE_BACKEND_VIEWS: NativeView[] = [
       const state = address.get('state') ?? 'several'
       if (state === 'whole-card') return <LaunchCard c="several" />
       if (state === 'group') return <GroupRunDialog />
+      if (state === 'group-feature-process') {
+        return <GroupRunDialog featureProcess="feature-self-verified" />
+      }
       if (state.startsWith('box-')) {
         const c = caseOf(state.slice('box-'.length))
         return <Box key={state} c={c} />

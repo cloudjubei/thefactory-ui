@@ -239,6 +239,7 @@ function GroupRunDialog() {
       preview={fakeDataGroupPreview('none-offered')}
       basePicks={{}}
       onPickBase={noop}
+      onPickFeatureProcess={noop}
       onStart={async (body) => ({
         groupRunId: 'group-run-1',
         message: planFirstSentLine(body as Record<string, unknown>),

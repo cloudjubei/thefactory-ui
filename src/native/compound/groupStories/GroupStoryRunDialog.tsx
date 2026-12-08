@@ -38,6 +38,9 @@ import {
   type LaunchCapsTyped,
   type LaunchModelChipSlot,
   type TicketMoveLayout,
+  featureProcessMetadata,
+  groupFeatureProcessChoice,
+  groupFeatureProcessDefault,
 } from '../../../headless'
 import { nativeRadii, nativeSpace } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
@@ -45,6 +48,7 @@ import Alert from '../../primitives/Alert'
 import { Button } from '../../primitives/Button'
 import { Modal } from '../../primitives/Modal'
 import BaseBranchChooser from '../chat/BaseBranchChooser'
+import FeatureProcessChooser from '../chat/FeatureProcessChooser'
 import LaunchFakeDataChoice from '../chat/LaunchFakeDataChoice'
 import LaunchPlanFirstToggle from '../chat/LaunchPlanFirstToggle'
 import GroupLegLiveChecks from '../chat/GroupLegLiveChecks'
@@ -64,6 +68,10 @@ export type GroupStoryRunDialogProps = {
   previewError?: string
   basePicks: Readonly<Record<string, string>>
   onPickBase: (projectId: string, branch: string) => void
+  /** How every part works its features, as the person picked it; each story process's own until then. */
+  featureProcessPick?: string
+  /** The host previews again with the new pick, so the live tests offered match it. */
+  onPickFeatureProcess: (processId: string) => void
   renderModelChip?: (picked: LaunchModelChipSlot) => ReactNode
   onStart: (body: GroupStoryRunBody) => Promise<GroupStoryRunStarted>
   onOpenRun: (groupRunId: string) => void
@@ -86,6 +94,8 @@ export default function GroupStoryRunDialog({
   previewError,
   basePicks,
   onPickBase,
+  featureProcessPick,
+  onPickFeatureProcess,
   renderModelChip,
   onStart,
   onOpenRun,
@@ -154,6 +164,7 @@ export default function GroupStoryRunDialog({
       turnLimit: processTurnLimitOfView(turnLimit),
       ...capsMeta,
       ...(Object.keys(basePicks).length > 0 ? { baseBranches: { ...basePicks } } : {}),
+      ...featureProcessMetadata(featureProcessPick),
       ...groupLaunchFakeDataMetadata(preview?.legs ?? [], fakeDataPicks),
       ...groupLaunchLiveCheckMetadata(preview?.legs ?? [], liveCheckPicks),
       ...groupLaunchLiveTestsMetadata(preview?.legs ?? [], liveTestsOff),
@@ -328,11 +339,15 @@ export default function GroupStoryRunDialog({
             </View>
           ) : null}
           {ticketMoveLayout === 'settings' ? ticketField : null}
-          {renderModelChip ? (
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: nativeSpace[2] }}>
-              {renderModelChip(slot)}
-            </View>
-          ) : null}
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: nativeSpace[2] }}>
+            <FeatureProcessChooser
+              choice={groupFeatureProcessChoice(featureProcessPick)}
+              defaultChoice={groupFeatureProcessDefault()}
+              busy={busy}
+              onChoose={onPickFeatureProcess}
+            />
+            {renderModelChip ? renderModelChip(slot) : null}
+          </View>
           <LaunchPlanFirstToggle value={planning} busy={busy} onChange={setPlanningPick} />
           <LaunchCapsFields
             fields={capFields}

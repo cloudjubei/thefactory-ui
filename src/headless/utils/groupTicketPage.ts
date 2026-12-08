@@ -26,6 +26,9 @@ import type { GroupTicketTab } from './groupTicketTabTypes'
 import type { ReviewCommitsView } from './reviewCommitsTypes'
 import { reviewReplyView, waitingReviewReply } from './reviewReply'
 import { ticketChipView, ticketLink } from './groupTickets'
+import { ticketProviderOfUrl } from './ticketLinks'
+import { openTicketLabel, ticketProviderOf, ticketReadFailedLine } from './ticketProvider'
+import { DEFAULT_TICKET_PROVIDER } from './ticketProviderConstants'
 import { PROCESS_RUN_STATUS_VIEW } from './processView'
 import { PROCESS_RUN_CLOSED_AS_VIEW } from './processViewConstants'
 import { ticketRunState } from './ticketRunState'
@@ -196,6 +199,8 @@ export function groupTicketPageView(
 ): GroupTicketPageView {
   const { ticket, tabId, actions, updates, review, pullRequests, story, chats } = overview
   const url = ticketLink(ticket?.url)
+  const provider =
+    ticketProviderOf(overview.provider) ?? ticketProviderOfUrl(url) ?? DEFAULT_TICKET_PROVIDER
   const tabName = tabs?.find((t) => t.id === tabId)?.name
   const key = ticket?.key ?? ticketKey
   const reviewRuns = liveReviewRuns(overview, key, runs)
@@ -218,8 +223,9 @@ export function groupTicketPageView(
       statusCategory: ticket?.statusCategory,
       title: ticket?.summary,
       url: ticket?.url,
+      provider,
     }),
-    ...(url ? { url } : {}),
+    ...(url ? { url, openLabel: openTicketLabel(provider) } : {}),
     facts: ticket ? facts(ticket, now) : [],
     ...(ticket ? { description: ticket.description.trim() || TEXT.noDescription } : {}),
     ...(tabName ? { tabName } : {}),
@@ -259,8 +265,10 @@ export function groupTicketPageView(
     ...replyParts(overview, now, commits, reviewRuns),
     ...(run ? { run } : {}),
     emptyLines: emptyLines(overview),
-    problems: (overview.problems ?? []).map(
-      (part) => GROUP_TICKET_PART_FAILED[part] ?? `${TEXT.partFailed} ${part}`,
+    problems: (overview.problems ?? []).map((part) =>
+      part === 'ticket'
+        ? ticketReadFailedLine(provider)
+        : (GROUP_TICKET_PART_FAILED[part] ?? `${TEXT.partFailed} ${part}`),
     ),
   }
 }

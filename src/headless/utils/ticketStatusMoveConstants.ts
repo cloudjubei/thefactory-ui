@@ -1,7 +1,11 @@
+import type { TicketProvider } from './ticketProviderTypes'
 import type { TicketStatusMoveLayout, TicketStatusMoveOutcome } from './ticketStatusMoveTypes'
 
-/** The agent tool that moves a Jira ticket through its workflow. */
-export const TICKET_STATUS_MOVE_TOOL = 'transitionJiraIssue'
+/** The agent tool that moves a ticket's status, by ticket system. Each move is asked. */
+export const TICKET_STATUS_MOVE_TOOLS: Readonly<Record<TicketProvider, string>> = {
+  jira: 'transitionJiraIssue',
+  'azure-devops': 'transitionAzureWorkItem',
+}
 
 export const TICKET_STATUS_MOVE_OUTCOME: Readonly<Record<TicketStatusMoveOutcome, string>> = {
   asking: 'Waiting for your approval',
@@ -21,7 +25,6 @@ export const TICKET_STATUS_MOVE_TEXT = {
 
 export const TICKET_STATUS_MOVE_ASK = {
   ask: 'The agent wants to move a ticket',
-  tag: 'Jira',
   headline: (key: string, target: string | undefined) =>
     target ? `Move ${key} to ${target}` : `Move ${key}`,
   noTicket: 'Move a ticket',

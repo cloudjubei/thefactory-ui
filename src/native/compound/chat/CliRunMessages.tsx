@@ -26,6 +26,7 @@ import {
 import type { ChatMessageLike, PendingToolGrant } from '../../../headless/utils/chatTypes'
 import type { ChatStopNotice } from '../../../headless/utils/chatStopNoticeTypes'
 import { cliRowAsks, withAsksAwaitingOutcome } from '../../../headless/utils/pendingToolGrants'
+import { askDecisionSentHere } from '../../../headless/hooks/chatAsksCache'
 import type { CliDecidedAsk, CliPendingAsk } from '../../../headless/utils/cliRunActivityTypes'
 import { refuseWhileRunActive } from '../../../headless/utils/chatMessageDelete'
 import { CLI_TURN_DELETE_ACTION_LABEL } from '../../../headless/utils/chatMessageDeleteConstants'
@@ -170,7 +171,7 @@ export default function CliRunMessages({
   // decision arrives — held as under way meanwhile (see withAsksAwaitingOutcome).
   const shownAsksRef = useRef<CliPendingAsk[]>([])
   const pendingAsks = useMemo(
-    () => withAsksAwaitingOutcome(rowAsks, shownAsksRef.current, decidedIds),
+    () => withAsksAwaitingOutcome(rowAsks, shownAsksRef.current, decidedIds, askDecisionSentHere),
     [rowAsks, decidedIds],
   )
   shownAsksRef.current = pendingAsks

@@ -5,6 +5,7 @@ import {
   isGroupRunAtSignOff,
   isGroupSignOffPark,
   processGroupBadge,
+  processGroupCanRevive,
   processGroupLiveState,
   processGroupCardView,
   processGroupLandingCheckView,
@@ -17,6 +18,7 @@ import {
   processGroupResumeInput,
   processGroupResumeRebuildLegIds,
   processGroupResumeView,
+  processGroupRevivedShown,
   processGroupWorkMs,
 } from './processGroupView'
 import { PROCESS_LIVE_TONE, PROCESS_RUN_STATUS_VIEW } from './processView'
@@ -1030,5 +1032,32 @@ describe('a group run’s own stop the manager holds on its cause', () => {
     })
     expect(view.choices.length).toBeGreaterThan(0)
     expect(processGroupParkView(held(100), 100)!.heldBy).toBeUndefined()
+  })
+})
+
+describe('processGroupCanRevive', () => {
+  it('offers Revive on a cancelled group run', () => {
+    expect(processGroupCanRevive(group({ status: 'cancelled' }))).toBe(true)
+  })
+
+  it.each(['running', 'parked', 'failed', 'succeeded'] as const)(
+    'offers no Revive on a %s group run',
+    (status) => {
+      expect(processGroupCanRevive(group({ status }))).toBe(false)
+    },
+  )
+
+  it('offers no Revive on a cancelled group run another run’s step started', () => {
+    expect(processGroupCanRevive(group({ status: 'cancelled', parentRunId: 'run-1' }))).toBe(false)
+  })
+})
+
+describe('processGroupRevivedShown', () => {
+  it('shows a revived group run going again at once, nothing else changed', () => {
+    const cancelled = group({ status: 'cancelled', error: 'Stopped by a person.' })
+    const shown = processGroupRevivedShown(cancelled)
+    expect(shown).toEqual({ ...cancelled, status: 'running' })
+    expect(processGroupCanRevive(shown)).toBe(false)
+    expect(cancelled.status).toBe('cancelled')
   })
 })

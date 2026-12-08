@@ -25,8 +25,8 @@ export type ToolsFilePickerProps = {
   busy?: boolean
   /** Start with the trees open. */
   defaultOpen?: boolean
-  /** Drawn at the end of the label's line, such as a switch of where the value comes from. */
-  labelAside?: ReactNode
+  /** On its own line under the label, such as a switch of where the value comes from. */
+  labelBelow?: ReactNode
 }
 
 /**
@@ -43,23 +43,21 @@ export default function ToolsFilePicker({
   bad = false,
   busy = false,
   defaultOpen = false,
-  labelAside,
+  labelBelow,
 }: ToolsFilePickerProps) {
   const [open, setOpen] = useState(defaultOpen)
   const owner = toolsRootOfRef(value, roots)
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      <div className="flex min-w-0 items-center justify-between gap-2">
-        <span className="text-[12.5px] font-medium text-(--text-secondary)">
-          {label}
-          {optional ? (
-            <small className="ml-1 font-normal text-(--text-muted)">
-              {PROCESS_LAUNCH_COPY.optional}
-            </small>
-          ) : null}
-        </span>
-        {labelAside}
-      </div>
+      <span className="min-w-0 truncate text-[12.5px] font-medium text-(--text-secondary)">
+        {label}
+        {optional ? (
+          <small className="ml-1 font-normal text-(--text-muted)">
+            {PROCESS_LAUNCH_COPY.optional}
+          </small>
+        ) : null}
+      </span>
+      {labelBelow}
       <div
         className={`flex min-w-0 items-center gap-2 rounded-md border bg-(--surface-raised) px-2.5 py-1.5 ${
           bad ? 'border-red-400' : 'border-(--border-default)'

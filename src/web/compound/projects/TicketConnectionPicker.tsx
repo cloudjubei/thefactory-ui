@@ -18,7 +18,9 @@ import {
   hasTicketProjects,
   ticketAccessCopy,
   ticketConnectionsOf,
+  listsTicketStatuses,
   ticketTransitionStanding,
+  ticketTransitionStatuses,
   useProviderConnections,
   useTicketStatuses,
   withSignOffTransition,
@@ -105,7 +107,14 @@ export default function TicketConnectionPicker({
   }
 
   const connection = ticketConnections.find((c) => c.id === own?.connectionId)
-  const statuses = useTicketStatuses(listStatuses, connection?.id, own?.projectKeys)
+  const statuses = ticketTransitionStatuses(
+    connection?.provider,
+    useTicketStatuses(
+      listStatuses,
+      listsTicketStatuses(connection?.provider) ? connection?.id : undefined,
+      own?.projectKeys,
+    ),
+  )
   const accessCopy = ticketAccessCopy(connection?.provider)
 
   const inheritedSummary = inherited?.binding

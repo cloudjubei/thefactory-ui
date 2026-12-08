@@ -1,4 +1,4 @@
-import { PROCESS_FEATURE_PROCESS_IDS } from 'thefactory-tools/constants'
+import { DEFAULT_FEATURE_PROCESS_ID, PROCESS_FEATURE_PROCESS_IDS } from 'thefactory-tools/constants'
 import type { ProcessPlan, ProcessProposal } from 'thefactory-tools/types'
 import { processPlanFeatureProcessId } from 'thefactory-tools/utils'
 
@@ -34,6 +34,16 @@ export function featureProcessChoice(
 ): string | undefined {
   if (!own || !PROCESS_FEATURE_PROCESS_IDS.includes(own)) return undefined
   return picked ?? own
+}
+
+/** The way a group launch's legs work their features when nobody picks: their story processes' own. */
+export function groupFeatureProcessDefault(): string {
+  return DEFAULT_FEATURE_PROCESS_ID
+}
+
+/** The way a group launch shows as chosen: the person's pick, else {@link groupFeatureProcessDefault}. */
+export function groupFeatureProcessChoice(picked: string | undefined): string {
+  return featureProcessChoice(groupFeatureProcessDefault(), picked) ?? groupFeatureProcessDefault()
 }
 
 /** The approval's metadata for `choice`, or `undefined` when nothing offered is chosen. */

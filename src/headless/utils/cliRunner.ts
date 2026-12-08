@@ -1123,7 +1123,7 @@ export function storedChatAskRows(
     const actionId = m.role === 'tool' ? m.toolResult?.actionId : undefined
     if (actionId === undefined || !m.toolCall) return m
     const ask = pendingById.get(actionId)
-    if (ask) {
+    if (ask && !(ask.awaitingOutcome === true && m.toolResult?.type !== 'require_confirmation')) {
       const asking = ask.awaitingOutcome !== true
       return {
         ...m,

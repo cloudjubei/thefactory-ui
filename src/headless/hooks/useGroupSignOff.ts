@@ -31,8 +31,6 @@ export type UseGroupSignOff = {
   holdComplete: () => Promise<boolean>
   /** Resume a held Complete, shown going again at once. */
   resumeComplete: () => Promise<boolean>
-  /** Take a cancelled group run back up, shown going again at once. */
-  revive: () => Promise<boolean>
   retry: () => Promise<boolean>
   bringInPushed: () => Promise<boolean>
   readAttachment: (attachment: GroupSignOffAttachment) => Promise<ArrayBuffer | undefined>
@@ -112,7 +110,6 @@ export function useGroupSignOff(groupRunId: string | undefined): UseGroupSignOff
       complete: store.complete,
       holdComplete: store.holdComplete,
       resumeComplete: store.resumeComplete,
-      revive: store.revive,
       retry: store.retry,
       bringInPushed: store.bringInPushed,
       readAttachment: store.readAttachment,

@@ -65,7 +65,7 @@ export type GroupTicketsListProps = TicketActions & {
   onQueryChange: (query: string) => void
   /** Show another tab. */
   onPickTab: (tabId: string) => void
-  /** Open Settings → Group, for a group with no Jira. */
+  /** Open Settings → Group, for a group with no ticket connection. */
   onOpenSettings: () => void
   /** Read the tickets again. */
   onRetry: () => void
@@ -89,7 +89,7 @@ const LABEL_CLASS = 'text-[10px] font-semibold uppercase tracking-wider text-(--
  * screen the person's tickets first — the next one to take on top — then
  * everyone else's, each row with the tab's actions for its side. A search
  * finds any ticket. Pressing a row opens its page; Discuss is its own button.
- * All a ticket says comes from Jira, so all of it is plain text.
+ * All a ticket says comes from the ticket system, so all of it is plain text.
  */
 export default function GroupTicketsList({
   view,
@@ -109,12 +109,12 @@ export default function GroupTicketsList({
   if (view.kind === 'loading') {
     return <p className={`${NOTE_CLASS} p-4`}>{GROUP_TICKETS_TEXT.loading}</p>
   }
-  if (view.kind === 'no-jira') {
+  if (view.kind === 'not-connected') {
     return (
       <p className={`${NOTE_CLASS} flex flex-wrap items-center gap-x-2 p-4`}>
-        <span>{GROUP_TICKETS_TEXT.noJira}</span>
+        <span>{GROUP_TICKETS_TEXT.notConnected}</span>
         <Button size="sm" variant="link" onClick={onOpenSettings}>
-          {GROUP_TICKETS_TEXT.connectJira}
+          {GROUP_TICKETS_TEXT.connect}
         </Button>
       </p>
     )

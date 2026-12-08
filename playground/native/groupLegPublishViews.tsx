@@ -63,7 +63,8 @@ function Legs({ id }: { id: LegPublishStateId }) {
 
 /**
  * Open pull request on a group leg, on a phone, at `?view=group-leg-publish&state=`
- * one of the web scene's: one-ready, publishing, published, refused or both-ready.
+ * one of the web scene's: one-ready, publishing, published, unpublished, refused or
+ * both-ready.
  */
 export const GROUP_LEG_PUBLISH_VIEWS: NativeView[] = [
   {

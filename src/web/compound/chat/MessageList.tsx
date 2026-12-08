@@ -52,6 +52,7 @@ import type { ToolPreviewResult } from '../../../headless/api/sdkTypes'
 import { AGENT_RUN_TRANSCRIPT_EMPTY } from '../../../headless/utils/agentRunTranscriptConstants'
 import type { CliDecidedAsk, CliPendingAsk } from '../../../headless/utils/cliRunActivityTypes'
 import { cliRowAsks, withAsksAwaitingOutcome } from '../../../headless/utils/pendingToolGrants'
+import { askDecisionSentHere } from '../../../headless/hooks/chatAsksCache'
 import { useInlineApprovals } from '../../../headless/hooks/useInlineApprovals'
 import {
   CHAT_OPEN_ANCHOR_CONTEXT_MESSAGES,
@@ -284,7 +285,7 @@ export default function MessageList({
   )
   const shownAsksRef = useRef<CliPendingAsk[]>([])
   const pendingRowAsks = useMemo(
-    () => withAsksAwaitingOutcome(rowAsks, shownAsksRef.current, decidedIds),
+    () => withAsksAwaitingOutcome(rowAsks, shownAsksRef.current, decidedIds, askDecisionSentHere),
     [rowAsks, decidedIds],
   )
   shownAsksRef.current = pendingRowAsks
