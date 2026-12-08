@@ -119,7 +119,14 @@ describe.each([
       canRetry: false,
       canBringInPushed: false,
       attachments: [],
-      loomLeft: 0,
+      recording: {
+        script: [],
+        extras: [],
+        videos: [],
+        needsLoomForSlack: false,
+        reportOnly: false,
+        editable: false,
+      },
       unsaved: [],
       leftForYou: { clean: true, line: 'Nothing is left for you.' },
     }
