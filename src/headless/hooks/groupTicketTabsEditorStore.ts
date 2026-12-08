@@ -1,5 +1,9 @@
 import { extractErrorMessage } from '../api/errorMessage'
-import { readGroupTicketTabs, saveGroupTicketTabs } from '../api/groupTicketTabsApi'
+import {
+  readGroupTicketTabs,
+  readSuggestedGroupTicketTabs,
+  saveGroupTicketTabs,
+} from '../api/groupTicketTabsApi'
 import { GROUP_TICKET_TABS_TEXT } from '../utils/groupTicketTabConstants'
 import { changeGroupTicketTabs } from '../utils/groupTicketTabsEditor'
 import type {
@@ -7,6 +11,7 @@ import type {
   GroupTicketTabs,
   GroupTicketTabsChange,
   GroupTicketTabsEditorState,
+  GroupTicketTabsSuggestedFor,
 } from '../utils/groupTicketTabTypes'
 
 const EMPTY: GroupTicketTabsEditorState = {
@@ -32,6 +37,8 @@ export class GroupTicketTabsEditorStore {
   /** The tabs to send once the save on its way answers. */
   private _next: GroupTicketTab[] | undefined
   private _flight: Promise<void> | undefined
+  /** Suggestions asked for: one answering after a newer ask, or a cancel, is dropped. */
+  private _suggestions = 0
 
   constructor(groupId: string, onSaved: (saved: GroupTicketTabs) => void) {
     this._groupId = groupId
@@ -69,6 +76,46 @@ export class GroupTicketTabsEditorStore {
     if (tabs === shown.tabs) return
     this._set({ tabs: { tabs, custom: true }, saveError: null })
     this._send(tabs)
+  }
+
+  /** Read the tabs the board suggests, to look over; a suggestion still coming from before is dropped. */
+  suggest = async (suggestedFor: GroupTicketTabsSuggestedFor = 'settings'): Promise<void> => {
+    const asked = ++this._suggestions
+    this._set({ suggestion: { kind: 'reading' }, suggestedFor })
+    try {
+      const suggestion = await readSuggestedGroupTicketTabs(this._groupId)
+      if (asked === this._suggestions) this._set({ suggestion: { kind: 'ready', suggestion } })
+    } catch (err) {
+      if (asked !== this._suggestions) return
+      this._set({
+        suggestion: {
+          kind: 'failed',
+          error: extractErrorMessage(err, GROUP_TICKET_TABS_TEXT.suggestFailed),
+        },
+      })
+    }
+  }
+
+  /** Use the suggested tabs: shown at once as the group's own and saved, undone with why when refused. */
+  acceptSuggestion = (): void => {
+    const held = this._state.suggestion
+    if (held?.kind !== 'ready' || !this._state.tabs) return
+    const tabs = held.suggestion.tabs
+    this._suggestions++
+    this._set({ tabs: { tabs, custom: true }, suggestion: undefined, saveError: null })
+    this._send(tabs)
+  }
+
+  /** Put the suggestion away, and any still coming. */
+  dismissSuggestion = (): void => {
+    this._suggestions++
+    this._set({ suggestion: undefined })
+  }
+
+  /** Once a connection is bound: suggest the board's tabs while the group has the default ones. */
+  proposeIfDefault = async (): Promise<void> => {
+    await this.read()
+    if (this._state.tabs && !this._state.tabs.custom) await this.suggest('binding')
   }
 
   /** Go back to the default tabs: the backend answers which they are. */
@@ -115,4 +162,18 @@ export class GroupTicketTabsEditorStore {
       })
     }
   }
+}
+
+const stores = new Map<string, GroupTicketTabsEditorStore>()
+
+/** The one tabs editor of a group: Settings and the proposal after binding a connection share it. */
+export function groupTicketTabsEditorStoreFor(
+  groupId: string,
+  onSaved: (saved: GroupTicketTabs) => void,
+): GroupTicketTabsEditorStore {
+  const held = stores.get(groupId)
+  if (held) return held
+  const store = new GroupTicketTabsEditorStore(groupId, onSaved)
+  stores.set(groupId, store)
+  return store
 }

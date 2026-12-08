@@ -1048,6 +1048,7 @@ export {
 } from './compound/settings/GroupSlackSettings'
 export {
   default as GroupRecordingsSettings,
+  type GroupRecordingsSettingsProps,
   RecordingSitesPanel,
   type RecordingSitesPanelProps,
 } from './compound/settings/GroupRecordingsSettings'
@@ -1077,6 +1078,10 @@ export {
   default as ScopedConnectionsSettings,
   type ScopedConnectionsSettingsProps,
 } from './compound/settings/ScopedConnectionsSettings'
+export {
+  default as NewConnectionForm,
+  type NewConnectionFormProps,
+} from './compound/settings/NewConnectionForm'
 export { default as ProviderConnectionsForm } from './compound/settings/ProviderConnectionsForm'
 export type { ProviderConnectionsFormProps } from './compound/settings/ProviderConnectionsForm'
 export {
@@ -1294,6 +1299,12 @@ export {
   type GroupTicketTabsPanelProps,
   type GroupTicketTabsSettingsProps,
 } from './compound/settings/GroupTicketTabsSettings'
+export {
+  default as GroupTicketTabsProposal,
+  GroupTicketTabsSuggestionCard,
+  type GroupTicketTabsProposalProps,
+  type GroupTicketTabsSuggestionCardProps,
+} from './compound/settings/GroupTicketTabsSuggestion'
 export {
   default as TicketMoveField,
   type TicketMoveFieldProps,

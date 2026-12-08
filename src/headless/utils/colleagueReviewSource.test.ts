@@ -14,6 +14,7 @@ import {
   slackMessageLink,
   slackOAuthRedirectUrl,
   slackReviewSettingsView,
+  slackConnectionSignInBody,
   slackSignInBody,
   slackWatchLinkProblem,
   startReactionName,
@@ -859,6 +860,31 @@ describe('reviewBoxOfferLine', () => {
     expect(reviewBoxOfferLine({ author: 'Ana', postedAt: '2026-11-17T09:00:00.000Z' }, NOW)).toBe(
       'From Ana in Slack · 3 hours ago',
     )
+  })
+})
+
+describe('slackConnectionSignInBody', () => {
+  it('starts the new connection used by the scope given', () => {
+    expect(slackConnectionSignInBody(' A1B2 ', { projectIds: ['android'] })).toEqual({
+      name: 'Slack',
+      clientId: 'A1B2',
+      scope: { projectIds: ['android'] },
+    })
+  })
+
+  it('keeps a scope naming no one, so the connection starts used nowhere', () => {
+    expect(slackConnectionSignInBody('A1B2', {})).toEqual({
+      name: 'Slack',
+      clientId: 'A1B2',
+      scope: {},
+    })
+  })
+
+  it('leaves the scope off when none is given, so it is used everywhere', () => {
+    expect(slackConnectionSignInBody('A1B2', undefined)).toEqual({
+      name: 'Slack',
+      clientId: 'A1B2',
+    })
   })
 })
 

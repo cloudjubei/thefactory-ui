@@ -1,6 +1,7 @@
 import { ACCEPTED_UNCHECKED_SCENES } from '../scenes/acceptedUnchecked'
 import { ACTIVITY_STOP_SCENES } from '../scenes/activityStop'
 import { TRAINER_SUGGESTION_SCENES } from '../scenes/trainerSuggestions'
+import { STORY_WRITE_CARD_SCENES } from '../scenes/storyWriteCards'
 import { AGENT_TYPE_SCENES } from '../scenes/agentTypes'
 import { ANSWER_FILES_SCENES } from '../scenes/answerFiles'
 import { ASK_ROW_SCENES } from '../scenes/askRows'
@@ -91,6 +92,7 @@ import { MCP_SERVER_CARD_SCENES } from '../scenes/mcpServerCard'
 import { MCP_SERVER_SCENES } from '../scenes/mcpServers'
 import { PROVIDER_CONNECTION_FORM_SCENES } from '../scenes/providerConnectionForm'
 import { CONNECTION_SCOPE_SCENES } from '../scenes/connectionScope'
+import { CONNECTION_KINDS_SCENES } from '../scenes/connectionKinds'
 import { SIGN_OFF_OUTPUT_SETTINGS_SCENES } from '../scenes/signOffOutputSettings'
 import { PR_FIRST_DELIVERY_SCENES } from '../scenes/prFirstDelivery'
 import { GROUP_LEG_PUBLISH_SCENES } from '../scenes/groupLegPublish'
@@ -224,6 +226,7 @@ export const SCENES: readonly Scene[] = [
   ...BACKGROUND_JOB_SCENES,
   ...ACTIVITY_STOP_SCENES,
   ...TRAINER_SUGGESTION_SCENES,
+  ...STORY_WRITE_CARD_SCENES,
   ...CHAT_CHANGES_SCENES,
   ...GROUP_ADD_REPO_SCENES,
   ...CHAT_CHANGES_DOCK_SCENES,
@@ -312,6 +315,7 @@ export const SCENES: readonly Scene[] = [
   ...MCP_SERVER_CARD_SCENES,
   ...PROVIDER_CONNECTION_FORM_SCENES,
   ...CONNECTION_SCOPE_SCENES,
+  ...CONNECTION_KINDS_SCENES,
   ...SIGN_OFF_OUTPUT_SETTINGS_SCENES,
   ...PR_FIRST_DELIVERY_SCENES,
   ...GROUP_LEG_PUBLISH_SCENES,

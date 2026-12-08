@@ -1,8 +1,19 @@
-import { useEffect, useMemo, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import { useAuth } from '../api/AuthContext'
-import { groupTicketTabsEditorView } from '../utils/groupTicketTabsEditor'
-import type { GroupTicketTabsChange, GroupTicketTabsEditorView } from '../utils/groupTicketTabTypes'
-import { GroupTicketTabsEditorStore } from './groupTicketTabsEditorStore'
+import {
+  groupTicketTabsEditorView,
+  groupTicketTabsSuggestionView,
+  isNewTicketBinding,
+} from '../utils/groupTicketTabsEditor'
+import type {
+  GroupTicketTabsChange,
+  GroupTicketTabsEditorView,
+  GroupTicketTabsSuggestionView,
+} from '../utils/groupTicketTabTypes'
+import {
+  groupTicketTabsEditorStoreFor,
+  type GroupTicketTabsEditorStore,
+} from './groupTicketTabsEditorStore'
 import { groupTicketsStoreFor } from './useGroupTickets'
 
 export type UseGroupTicketTabsSettings = {
@@ -13,6 +24,29 @@ export type UseGroupTicketTabsSettings = {
   reset: () => void
   /** Read the tabs again. */
   retry: () => void
+  /** Read the tabs the board suggests, to look over. */
+  suggest: () => void
+  /** Use the suggested tabs: shown at once and saved. */
+  acceptSuggestion: () => void
+  /** Put the suggestion away; nothing changes. */
+  dismissSuggestion: () => void
+}
+
+export type UseGroupTicketTabsProposal = {
+  /** The board's tabs proposed after binding a connection; nothing while there is none. */
+  view: GroupTicketTabsSuggestionView | undefined
+  accept: () => void
+  dismiss: () => void
+}
+
+function useTabsEditorStore(groupId: string): GroupTicketTabsEditorStore {
+  return useMemo(
+    () =>
+      groupTicketTabsEditorStoreFor(groupId, (saved) =>
+        groupTicketsStoreFor(groupId).tabsChanged(saved),
+      ),
+    [groupId],
+  )
 }
 
 /**
@@ -21,13 +55,7 @@ export type UseGroupTicketTabsSettings = {
  */
 export function useGroupTicketTabsSettings(groupId: string): UseGroupTicketTabsSettings {
   const { token } = useAuth()
-  const store = useMemo(
-    () =>
-      new GroupTicketTabsEditorStore(groupId, (saved) =>
-        groupTicketsStoreFor(groupId).tabsChanged(saved),
-      ),
-    [groupId],
-  )
+  const store = useTabsEditorStore(groupId)
   const state = useSyncExternalStore(store.subscribe, store.getState, store.getState)
 
   useEffect(() => {
@@ -40,6 +68,40 @@ export function useGroupTicketTabsSettings(groupId: string): UseGroupTicketTabsS
       change: store.change,
       reset: store.reset,
       retry: () => void store.read(),
+      suggest: () => void store.suggest(),
+      acceptSuggestion: store.acceptSuggestion,
+      dismissSuggestion: store.dismissSuggestion,
+    }),
+    [state, store],
+  )
+}
+
+/**
+ * The board's tabs proposed inline once a ticket connection is bound to the
+ * group, or changed to another, while it has the default tabs: from the same
+ * store as Settings → Ticket tabs, so accepting here shows there at once.
+ */
+export function useGroupTicketTabsProposal(
+  groupId: string,
+  connectionId: string | undefined,
+): UseGroupTicketTabsProposal {
+  const store = useTabsEditorStore(groupId)
+  const state = useSyncExternalStore(store.subscribe, store.getState, store.getState)
+  const bound = useRef(connectionId)
+
+  useEffect(() => {
+    if (isNewTicketBinding(bound.current, connectionId)) void store.proposeIfDefault()
+    bound.current = connectionId
+  }, [connectionId, store])
+
+  return useMemo(
+    () => ({
+      view:
+        state.suggestedFor === 'binding'
+          ? groupTicketTabsSuggestionView(state.suggestion, state.tabs?.custom ?? false)
+          : undefined,
+      accept: store.acceptSuggestion,
+      dismiss: store.dismissSuggestion,
     }),
     [state, store],
   )

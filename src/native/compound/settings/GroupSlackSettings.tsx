@@ -7,6 +7,7 @@ import {
   SLACK_THREAD_KNOWLEDGE_TEXT,
   slackClientIdProblem,
   slackWatchLinkProblem,
+  useConnectionSectionsShown,
   useGroupSlackSettings,
   useReviewMergeChecks,
   type ColleagueReviewMode,
@@ -570,8 +571,13 @@ export type GroupSlackSettingsProps = {
   groupId: string
 }
 
-/** Native peer of web's `GroupSlackSettings`: the panel on the group's live data, in Settings → Group. */
-export default function GroupSlackSettings({ groupId }: GroupSlackSettingsProps) {
+/** Native peer of web's `GroupSlackSettings`: the panel on the group's live data, in Settings → Group; nothing unless a Slack connection is used by the group. */
+export default function GroupSlackSettings(props: GroupSlackSettingsProps) {
+  const shown = useConnectionSectionsShown({ groupId: props.groupId })
+  return shown.slack ? <ConnectedGroupSlackSettings {...props} /> : null
+}
+
+function ConnectedGroupSlackSettings({ groupId }: GroupSlackSettingsProps) {
   const slack = useGroupSlackSettings(groupId)
   const checks = useReviewMergeChecks(groupId)
   return (

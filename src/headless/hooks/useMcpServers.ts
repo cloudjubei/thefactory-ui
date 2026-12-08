@@ -3,7 +3,7 @@ import { useApi } from '../api/ApiContext'
 import { useAuth } from '../api/AuthContext'
 import { useProjects } from '../contexts/ProjectsContext'
 import { useProjectsGroups } from '../contexts/ProjectsGroupsContext'
-import { mcpServersIntro, mcpServerViews } from '../utils/mcpServers'
+import { mcpServerOwnRows, mcpServersIntro, mcpServerViews } from '../utils/mcpServers'
 import { MCP_SERVERS_EVENT } from '../utils/mcpServersConstants'
 import type {
   McpServerClientInput,
@@ -19,6 +19,8 @@ import { signInSessionsStoreFor } from './useSignInSession'
 export type UseMcpServers = {
   /** What to show of each server; undefined until they are read. */
   views: McpServerView[] | undefined
+  /** The servers as listed; undefined until they are read. */
+  rows: McpServerRow[] | undefined
   /** The servers kept here, not those a project gets from its group. */
   ownRows: McpServerRow[]
   intro: string
@@ -100,7 +102,7 @@ export function useMcpServers(owner: McpServerOwner): UseMcpServers {
     [key, state, groupTitles],
   )
   const ownRows = useMemo(
-    () => (state.rows ?? []).filter((row) => owner.kind === 'group' || row.source === 'project'),
+    () => mcpServerOwnRows(owner, state.rows),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [key, state.rows],
   )
@@ -111,6 +113,7 @@ export function useMcpServers(owner: McpServerOwner): UseMcpServers {
 
   return {
     views,
+    rows: state.rows,
     ownRows,
     intro: mcpServersIntro(owner, group?.title ?? project?.title ?? '', group?.type),
     error: state.error,

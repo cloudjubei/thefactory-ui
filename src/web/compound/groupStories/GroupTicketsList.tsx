@@ -76,6 +76,8 @@ export type GroupTicketsListProps = TicketActions & {
   tabsLayout?: GroupTicketTabsLayout
   /** The side One list at a time starts on — for a fixed showcase state. */
   shownFirst?: GroupTicketsShown
+  /** Show only the person's own tickets (Mine) or everyone's (All); without it, All / Mine is not offered. */
+  onOnlyMineChange?: (mine: boolean) => void
 }
 
 type Listed = Extract<GroupTicketsView, { kind: 'tickets' }>
@@ -102,6 +104,7 @@ export default function GroupTicketsList({
   layout = GROUP_TICKETS_DEFAULT_LAYOUT,
   tabsLayout = GROUP_TICKET_TABS_DEFAULT_LAYOUT,
   shownFirst = 'mine',
+  onOnlyMineChange,
   ...actions
 }: GroupTicketsListProps) {
   const [shown, setShown] = useState(shownFirst)
@@ -143,37 +146,38 @@ export default function GroupTicketsList({
       section={view.others}
     />
   )
-  const sides =
-    layout === 'columns' ? (
-      <div className="grid grid-cols-1 gap-4 @3xl:grid-cols-2">
-        {yours}
-        {others}
-      </div>
-    ) : layout === 'segmented' ? (
-      <>
-        <SegmentedControl
-          ariaLabel={GROUP_TICKETS_TEXT.heading}
-          size="sm"
-          className="self-start"
-          value={shown}
-          onChange={(next) => setShown(next === 'others' ? 'others' : 'mine')}
-          options={[
-            { value: 'mine', label: GROUP_TICKETS_TEXT.yours, badge: count(view, 'mine') },
-            {
-              value: 'others',
-              label: GROUP_TICKETS_TEXT.othersShort,
-              badge: count(view, 'others'),
-            },
-          ]}
-        />
-        {shown === 'mine' ? yours : others}
-      </>
-    ) : (
-      <>
-        {yours}
-        {others}
-      </>
-    )
+  const sides = view.onlyMine ? (
+    yours
+  ) : layout === 'columns' ? (
+    <div className="grid grid-cols-1 gap-4 @3xl:grid-cols-2">
+      {yours}
+      {others}
+    </div>
+  ) : layout === 'segmented' ? (
+    <>
+      <SegmentedControl
+        ariaLabel={GROUP_TICKETS_TEXT.heading}
+        size="sm"
+        className="self-start"
+        value={shown}
+        onChange={(next) => setShown(next === 'others' ? 'others' : 'mine')}
+        options={[
+          { value: 'mine', label: GROUP_TICKETS_TEXT.yours, badge: count(view, 'mine') },
+          {
+            value: 'others',
+            label: GROUP_TICKETS_TEXT.othersShort,
+            badge: count(view, 'others'),
+          },
+        ]}
+      />
+      {shown === 'mine' ? yours : others}
+    </>
+  ) : (
+    <>
+      {yours}
+      {others}
+    </>
+  )
 
   const tab = (
     <div className="flex min-w-0 flex-1 flex-col gap-4">
@@ -202,16 +206,31 @@ export default function GroupTicketsList({
 
   return (
     <div className="@container flex flex-col gap-4 p-4">
-      <div className="relative">
-        <IconSearch className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-(--text-muted)" />
-        <Input
-          type="search"
-          aria-label={GROUP_TICKETS_TEXT.search}
-          placeholder={GROUP_TICKETS_TEXT.searchHint}
-          value={query}
-          onChange={(e) => onQueryChange(e.target.value)}
-          className="pl-8"
-        />
+      <div className="flex items-center gap-2">
+        <div className="relative min-w-0 flex-1">
+          <IconSearch className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-(--text-muted)" />
+          <Input
+            type="search"
+            aria-label={GROUP_TICKETS_TEXT.search}
+            placeholder={GROUP_TICKETS_TEXT.searchHint}
+            value={query}
+            onChange={(e) => onQueryChange(e.target.value)}
+            className="pl-8"
+          />
+        </div>
+        {onOnlyMineChange ? (
+          <SegmentedControl
+            ariaLabel={GROUP_TICKETS_TEXT.whose}
+            size="sm"
+            className="shrink-0"
+            value={view.onlyMine ? 'mine' : 'all'}
+            onChange={(next) => onOnlyMineChange(next === 'mine')}
+            options={[
+              { value: 'all', label: GROUP_TICKETS_TEXT.all },
+              { value: 'mine', label: GROUP_TICKETS_TEXT.mineOnly },
+            ]}
+          />
+        ) : null}
       </div>
       {view.startError ? <Alert variant="error">{view.startError}</Alert> : null}
       {view.offerError ? <Alert variant="error">{view.offerError}</Alert> : null}

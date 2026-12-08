@@ -10,6 +10,7 @@ import {
   TICKET_PICKER_COPY,
 } from '../../../headless'
 import { extractErrorMessage } from '../../../headless/api'
+import GroupTicketTabsProposal from '../settings/GroupTicketTabsSuggestion'
 import ScopedConnectionsSettings from '../settings/ScopedConnectionsSettings'
 import TicketConnectionPicker, { type TicketConnectionPickerValue } from './TicketConnectionPicker'
 
@@ -91,6 +92,10 @@ export default function GroupTicketSettings({ groupId }: GroupTicketSettingsProp
                 Save
               </Button>
             </div>
+            <GroupTicketTabsProposal
+              groupId={groupId}
+              connectionId={group.ticketConnection?.connectionId}
+            />
           </>
         ) : null}
         {members.length > 0 ? (

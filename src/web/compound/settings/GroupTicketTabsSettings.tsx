@@ -18,12 +18,19 @@ import { Button } from '../../primitives/Button'
 import { ConfirmDialog } from '../../primitives/Modal'
 import SegmentedControl from '../../primitives/SegmentedControl'
 import { SavedField } from './GroupSlackSettings'
+import { GroupTicketTabsSuggestionCard } from './GroupTicketTabsSuggestion'
 
 export type GroupTicketTabsPanelProps = {
   view: GroupTicketTabsEditorView
   onChange: (change: GroupTicketTabsChange) => void
   onReset: () => void
   onRetry: () => void
+  /** Read the tabs the board suggests; without it, Suggest from board is not offered. */
+  onSuggest?: () => void
+  /** Use the suggested tabs. */
+  onAcceptSuggestion?: () => void
+  /** Put the suggestion away. */
+  onDismissSuggestion?: () => void
   /** Start with this tab opened — for a fixed showcase state. */
   openFirst?: string
   /** Start with Reset to default's confirm open — for a fixed showcase state. */
@@ -39,13 +46,17 @@ const ICON_BUTTON =
  * The group's ticket tabs in Settings → Group: each tab's name, statuses,
  * sprint, and what Yours and Others may do on its tickets — added, renamed,
  * moved and deleted here, each change shown at once and saved. Reset to
- * default goes back to the tabs from Jira's status categories.
+ * default goes back to the tabs from Jira's status categories. Suggest from
+ * board proposes a tab per board column, used only once accepted.
  */
 export function GroupTicketTabsPanel({
   view,
   onChange,
   onReset,
   onRetry,
+  onSuggest,
+  onAcceptSuggestion = () => undefined,
+  onDismissSuggestion = () => undefined,
   openFirst,
   confirmingReset = false,
 }: GroupTicketTabsPanelProps) {
@@ -72,6 +83,13 @@ export function GroupTicketTabsPanel({
         <>
           {!view.custom ? <p className={MUTED}>{TEXT.defaults}</p> : null}
           {view.error ? <Alert variant="error">{view.error}</Alert> : null}
+          {view.suggestion ? (
+            <GroupTicketTabsSuggestionCard
+              view={view.suggestion}
+              onAccept={onAcceptSuggestion}
+              onCancel={onDismissSuggestion}
+            />
+          ) : null}
           <ol className="m-0 flex list-none flex-col divide-y divide-(--border-subtle) overflow-hidden rounded-lg border border-(--border-subtle) bg-(--surface-raised) p-0">
             {view.rows.map((row) => (
               <TabRow
@@ -93,6 +111,16 @@ export function GroupTicketTabsPanel({
             >
               {TEXT.add}
             </Button>
+            {onSuggest ? (
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={view.suggestion?.kind === 'reading'}
+                onClick={onSuggest}
+              >
+                {TEXT.suggest}
+              </Button>
+            ) : null}
             {view.custom ? (
               <Button size="sm" variant="ghost" onClick={() => setConfirming(true)}>
                 {TEXT.reset}
@@ -275,6 +303,9 @@ export default function GroupTicketTabsSettings({ groupId }: GroupTicketTabsSett
       onChange={tabs.change}
       onReset={tabs.reset}
       onRetry={tabs.retry}
+      onSuggest={tabs.suggest}
+      onAcceptSuggestion={tabs.acceptSuggestion}
+      onDismissSuggestion={tabs.dismissSuggestion}
     />
   )
 }

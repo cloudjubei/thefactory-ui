@@ -1,14 +1,19 @@
 import { useState } from 'react'
 import {
+  CONNECTION_KIND_COPY,
   CONNECTION_SCOPE_COPY,
+  asksUsedByAfterCreate,
+  connectionDeleteCopy,
+  connectionLine,
+  connectionRowActions,
   connectionScopeLabel,
   connectionScopeOf,
   connectionScopeSections,
   extractErrorMessage,
-  providerConnectionLine,
   providerSignInsShown,
   useAppSettings,
   useConnectionScopeNames,
+  useNewConnectionSources,
   useProviderConnections,
   withoutProviderSignIns,
 } from '../../../headless'
@@ -19,6 +24,7 @@ import { navRowTitle } from '../../../headless/utils/navIndicator'
 import { Alert, Button, ConfirmDialog, Modal } from '../..'
 import { IconDelete, IconEdit, IconPlus } from '../../icons'
 import NavIndicator from '../shell/NavIndicator'
+import NewConnectionForm from './NewConnectionForm'
 import ProviderConnectionsForm from './ProviderConnectionsForm'
 import ImportTicketsModal from './ImportTicketsModal'
 import ProviderSignInRow from './ProviderSignInRow'
@@ -33,8 +39,10 @@ type ModalRoute =
   | { kind: 'usedBy'; connection: GetProviderConnectionResponse }
 
 /**
- * Manage ticket-provider connections (GitHub Issues / Jira / Azure DevOps) and import items
- * assigned to you into a project as Stories, and the providers signed in to as you (AWS).
+ * Manage connections — ticket providers (GitHub Issues / Jira / Azure DevOps), Slack, MCP
+ * servers and recording sites — import items assigned to you into a project as Stories, and
+ * the providers signed in to as you (AWS). An MCP server or recording site added here goes
+ * straight on to its Used by.
  * The one place listing every connection, under who uses it (Everywhere, each group, each
  * project, Not used anywhere), each with its Used by to change. Mirrors `GitCredentialsSettings`.
  */
@@ -53,10 +61,11 @@ export default function ProviderConnectionsSettings() {
   const { settings } = useAppSettings()
   const look = inkBadgeLook(settings.userPreferences)
   const names = useConnectionScopeNames()
+  const sources = useNewConnectionSources()
   const [modal, setModal] = useState<ModalRoute | null>(null)
   const [scopeError, setScopeError] = useState<string | null>(null)
-  const ticketConnections = withoutProviderSignIns(connections)
-  const sections = connectionScopeSections(ticketConnections, names)
+  const listed = withoutProviderSignIns(connections)
+  const sections = connectionScopeSections(listed, names)
 
   const saveScope = (id: string, change: Parameters<typeof setConnectionScope>[1]) => {
     setModal(null)
@@ -68,14 +77,13 @@ export default function ProviderConnectionsSettings() {
 
   const row = (c: GetProviderConnectionResponse, key: string) => {
     const badge = connectorNewItemsIndicator(newItems[c.id])
+    const actions = connectionRowActions(c.provider)
     return (
       <div key={key} className="p-3 flex flex-row items-center gap-2 justify-between">
         <div className="min-w-0 flex-1 flex flex-col gap-1">
           <div className="min-w-0">
             <div className="font-medium truncate">{c.name}</div>
-            <div className="text-sm text-(--text-secondary) truncate">
-              {providerConnectionLine(c)}
-            </div>
+            <div className="text-sm text-(--text-secondary) truncate">{connectionLine(c)}</div>
           </div>
           <div className="min-w-0">
             <ConnectionScopeChip
@@ -85,30 +93,34 @@ export default function ProviderConnectionsSettings() {
           </div>
         </div>
         <div className="flex items-center gap-2 shrink-0">
-          <Button
-            onClick={() => setModal({ kind: 'import', connection: c })}
-            variant="secondary"
-            size="sm"
-            title={navRowTitle('Import tickets', badge)}
-          >
-            Import tickets
-            <span className="-my-1 flex">
-              <NavIndicator
-                indicator={badge}
-                badgeColors={settings.notifications.badgeColors}
-                look={look}
-              />
-            </span>
-          </Button>
-          <Button
-            onClick={() => setModal({ kind: 'edit', connection: c })}
-            variant="outline"
-            size="icon"
-            title="Edit"
-            aria-label="Edit"
-          >
-            <IconEdit className="w-4 h-4" />
-          </Button>
+          {actions.importTickets ? (
+            <Button
+              onClick={() => setModal({ kind: 'import', connection: c })}
+              variant="secondary"
+              size="sm"
+              title={navRowTitle('Import tickets', badge)}
+            >
+              Import tickets
+              <span className="-my-1 flex">
+                <NavIndicator
+                  indicator={badge}
+                  badgeColors={settings.notifications.badgeColors}
+                  look={look}
+                />
+              </span>
+            </Button>
+          ) : null}
+          {actions.edit ? (
+            <Button
+              onClick={() => setModal({ kind: 'edit', connection: c })}
+              variant="outline"
+              size="icon"
+              title="Edit"
+              aria-label="Edit"
+            >
+              <IconEdit className="w-4 h-4" />
+            </Button>
+          ) : null}
           <Button
             onClick={() => setModal({ kind: 'delete', connection: c })}
             variant="danger"
@@ -144,9 +156,9 @@ export default function ProviderConnectionsSettings() {
           <div className="border rounded-md p-4 text-sm text-(--text-secondary) border-(--border-subtle)">
             Loading…
           </div>
-        ) : ticketConnections.length === 0 ? (
+        ) : listed.length === 0 ? (
           <div className="border rounded-md p-4 text-sm text-(--text-secondary) border-(--border-subtle)">
-            No ticket connections yet. Click + to connect Jira, GitHub Issues or Azure DevOps.
+            No connections yet. Click + to add tickets, Slack, an MCP server or a recording site.
           </div>
         ) : (
           sections.map((section) => (
@@ -179,14 +191,24 @@ export default function ProviderConnectionsSettings() {
       <div className="text-[12px] text-(--text-secondary) mt-2">
         Ticket connections: “Import tickets” turns an item assigned to you into a Story in a project
         — ready to build. One a project or group uses is checked every few minutes, and Import
-        tickets shows how many are new. Sign-ins such as AWS are used by features like deployments.
+        tickets shows how many are new. Slack, MCP servers and recording sites show in the settings
+        of the groups and projects that use them. Sign-ins such as AWS are used by features like
+        deployments.
       </div>
 
       {modal?.kind === 'create' && (
-        <Modal isOpen onClose={() => setModal(null)} title="New ticket connection">
-          <ProviderConnectionsForm
-            mode={{ kind: 'create', onSubmit: createConnection }}
+        <Modal isOpen onClose={() => setModal(null)} title={CONNECTION_KIND_COPY.newTitle}>
+          <NewConnectionForm
+            connections={connections}
             oauth={oauth}
+            sites={sources.sites}
+            slackRedirectUrl={sources.slackRedirectUrl}
+            onCreate={createConnection}
+            onCreated={(connection, kind) =>
+              setModal(
+                asksUsedByAfterCreate(kind, undefined) ? { kind: 'usedBy', connection } : null,
+              )
+            }
             onCancel={() => setModal(null)}
           />
         </Modal>
@@ -231,8 +253,8 @@ export default function ProviderConnectionsSettings() {
         <ConfirmDialog
           isOpen
           onClose={() => setModal(null)}
-          title="Delete ticket connection"
-          description={`This removes "${modal.connection.name}". Imported stories keep their links but can no longer be refreshed from the provider.`}
+          title={connectionDeleteCopy(modal.connection).title}
+          description={connectionDeleteCopy(modal.connection).description}
           confirmLabel="Delete"
           destructive
           onConfirm={() => deleteConnection(modal.connection.id)}
