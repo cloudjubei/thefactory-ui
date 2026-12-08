@@ -99,7 +99,23 @@ export type GroupTicketTabsEditorView =
       /** Why the last change did not go through: it was undone. */
       error?: string
       canAdd: boolean
+      /** Tabs suggested from the board, while the person looks them over. */
+      suggestion?: GroupTicketTabsSuggestionView
     }
+
+/** The tabs the board of the group's ticket connection suggests, not saved. */
+export interface GroupTicketTabsSuggestion {
+  tabs: GroupTicketTab[]
+  source: 'board'
+  /** The board they come from, e.g. "Stories". */
+  boardName: string
+}
+
+/** A suggestion from the board as the editor store holds it. */
+export type GroupTicketTabsSuggestionState =
+  | { kind: 'reading' }
+  | { kind: 'ready'; suggestion: GroupTicketTabsSuggestion }
+  | { kind: 'failed'; error: string }
 
 /** The editor's tabs and what the backend holds, as the store keeps them. */
 export interface GroupTicketTabsEditorState {
@@ -109,7 +125,35 @@ export interface GroupTicketTabsEditorState {
   /** Changes sent and not yet answered. */
   saving: number
   saveError: string | null
+  /** Tabs suggested from the board, while the person looks them over. */
+  suggestion?: GroupTicketTabsSuggestionState
+  /** Where the suggestion was asked for: Settings' Suggest from board, or binding a connection. */
+  suggestedFor?: GroupTicketTabsSuggestedFor
 }
+
+/** Where a suggestion from the board shows: Settings' Ticket tabs, or under the ticket connection just bound. */
+export type GroupTicketTabsSuggestedFor = 'settings' | 'binding'
+
+/** One suggested tab as the preview lists it. */
+export interface GroupTicketTabsSuggestedRow {
+  id: string
+  name: string
+  /** "Active, Committed · in the open sprint". */
+  summary: string
+}
+
+/** A suggestion from the board as the editor and the binding's proposal show it. */
+export type GroupTicketTabsSuggestionView =
+  | { kind: 'reading'; line: string }
+  | {
+      kind: 'ready'
+      heading: string
+      intro: string
+      rows: GroupTicketTabsSuggestedRow[]
+      /** Accepting replaces tabs the group set itself. */
+      replaces?: string
+    }
+  | { kind: 'failed'; error: string }
 
 /** A tab's status in a line on the ticket page. */
 export interface GroupTicketToneLabel {

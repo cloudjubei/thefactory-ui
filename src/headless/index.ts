@@ -2967,6 +2967,45 @@ export {
   useConnectionsUsedIn,
   type UseConnectionsUsedIn,
 } from './hooks/useConnectionsUsedIn'
+export { useConnectionSectionsShown } from './hooks/useConnectionSectionsShown'
+export { useNewConnectionSources } from './hooks/useNewConnectionSources'
+export {
+  asksUsedByAfterCreate,
+  connectionDeleteCopy,
+  connectionKindOf,
+  connectionLine,
+  connectionRowActions,
+  connectionSectionsShown,
+  mcpSectionShown,
+  mcpServerConnectionBody,
+  mcpServerConnectionDraftProblem,
+  newConnectionScope,
+  recordingSiteChoices,
+  recordingSiteConnectionBody,
+  recordingSitesOffered,
+  recordingSitesViewUsedIn,
+  slackSignInOffered,
+} from './utils/connectionKinds'
+export {
+  CONNECTION_KIND_COPY,
+  CONNECTION_KINDS_ASKING_USED_BY,
+  CONNECTION_KINDS_STARTING_NOWHERE,
+  NEW_CONNECTION_DEFAULT_KIND,
+  NEW_CONNECTION_KIND_OPTIONS,
+  NO_CONNECTION_SECTIONS,
+} from './utils/connectionKindsConstants'
+export type {
+  ConnectionDeleteCopy,
+  ConnectionKind,
+  ConnectionOfKind,
+  ConnectionRowActions,
+  ConnectionSectionsShown,
+  ConnectionSectionsState,
+  NewConnectionBody,
+  NewConnectionKind,
+  NewConnectionKindOption,
+  RecordingSiteChoice,
+} from './utils/connectionKindsTypes'
 // Binding a Jira connection to a group or project: key parsing and the one-line summary.
 export {
   chooseTicketConnection,
@@ -4528,13 +4567,19 @@ export {
   type GroupTicketOverviewSnapshot,
 } from './hooks/groupTicketOverviewStore'
 export {
+  useGroupTicketTabsProposal,
   useGroupTicketTabsSettings,
+  type UseGroupTicketTabsProposal,
   type UseGroupTicketTabsSettings,
 } from './hooks/useGroupTicketTabsSettings'
-export { GroupTicketTabsEditorStore } from './hooks/groupTicketTabsEditorStore'
+export {
+  GroupTicketTabsEditorStore,
+  groupTicketTabsEditorStoreFor,
+} from './hooks/groupTicketTabsEditorStore'
 export {
   readGroupTicketOverview,
   readGroupTicketTabs,
+  readSuggestedGroupTicketTabs,
   saveGroupTicketTabs,
 } from './api/groupTicketTabsApi'
 export {
@@ -4545,7 +4590,11 @@ export {
   groupTicketTabSummary,
   type GroupTicketActionFacts,
 } from './utils/groupTicketTabs'
-export { changeGroupTicketTabs, groupTicketTabsEditorView } from './utils/groupTicketTabsEditor'
+export {
+  changeGroupTicketTabs,
+  groupTicketTabsEditorView,
+  groupTicketTabsSuggestionView,
+} from './utils/groupTicketTabsEditor'
 export { groupTicketPageView, groupTicketUpdateLinks } from './utils/groupTicketPage'
 export {
   GROUP_TICKET_NEW_TAB,
@@ -4573,6 +4622,10 @@ export type {
   GroupTicketTabsChange,
   GroupTicketTabsEditorState,
   GroupTicketTabsEditorView,
+  GroupTicketTabsSuggestedRow,
+  GroupTicketTabsSuggestion,
+  GroupTicketTabsSuggestionState,
+  GroupTicketTabsSuggestionView,
   GroupTicketTabSideView,
   GroupTicketTabSprint,
   GroupTicketToneLabel,
@@ -5140,6 +5193,7 @@ export {
   slackMessageLink,
   slackOAuthRedirectUrl,
   slackReviewSettingsView,
+  slackConnectionSignInBody,
   slackSignInBody,
   slackWatchLinkProblem,
   startReactionName,
@@ -5326,6 +5380,8 @@ export {
   mcpServerHost,
   mcpServerRedirectProblem,
   mcpServerInputOf,
+  mcpServerOwnerUsedIn,
+  mcpServerOwnRows,
   mcpServersIntro,
   mcpServerViews,
   mcpToolsSummary,

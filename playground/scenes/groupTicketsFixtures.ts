@@ -199,6 +199,7 @@ export const ticketsState = (over: TicketsStateOver = {}): GroupTicketsState => 
     tabCounts: {
       [SPRINT_TAB.id]: (mine.list?.tickets.length ?? 0) + (sprint.list?.tickets.length ?? 0),
     },
+    onlyMine: false,
     search: { ...NOT_READ, query: '' },
     starting: undefined,
     startError: null,

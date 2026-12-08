@@ -25,6 +25,7 @@ import type {
 import type { ProcessStatusTone } from './processView'
 import type { ProviderOAuthStartBody } from './providerConnectionFormTypes'
 import { scopeForUsedIn } from './providerConnectionScope'
+import type { ProviderConnectionScope } from './providerConnectionScopeTypes'
 import { reviewReadHealthView } from './reviewSourceHealth'
 import { timeAgo } from './time'
 
@@ -376,11 +377,15 @@ export function reviewBoxOfferLine(
   return REVIEW_OFFER_TEXT.fromSlack(offer.author, timeAgo(now, Date.parse(offer.postedAt)))
 }
 
+/** Starting a Slack sign-in with the person's own app, the new connection used by `scope`; everywhere without one. Pure. */
+export function slackConnectionSignInBody(
+  clientId: string,
+  scope: ProviderConnectionScope | undefined,
+): ProviderOAuthStartBody {
+  return { name: SLACK_CONNECTION_NAME, clientId: clientId.trim(), ...(scope ? { scope } : {}) }
+}
+
 /** Starting a Slack sign-in from a group's settings: the person's own app, the new connection used by that group. Pure. */
 export function slackSignInBody(clientId: string, groupId: string): ProviderOAuthStartBody {
-  return {
-    name: SLACK_CONNECTION_NAME,
-    clientId: clientId.trim(),
-    scope: scopeForUsedIn({ groupId }),
-  }
+  return slackConnectionSignInBody(clientId, scopeForUsedIn({ groupId }))
 }

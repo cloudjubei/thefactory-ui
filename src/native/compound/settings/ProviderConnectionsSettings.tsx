@@ -1,7 +1,12 @@
 import { useState } from 'react'
 import { Text, View } from 'react-native'
 import {
+  CONNECTION_KIND_COPY,
   CONNECTION_SCOPE_COPY,
+  asksUsedByAfterCreate,
+  connectionDeleteCopy,
+  connectionLine,
+  connectionRowActions,
   connectionScopeLabel,
   connectionScopeOf,
   connectionScopeSections,
@@ -9,10 +14,10 @@ import {
   extractErrorMessage,
   inkBadgeLook,
   navRowTitle,
-  providerConnectionLine,
   providerSignInsShown,
   useAppSettings,
   useConnectionScopeNames,
+  useNewConnectionSources,
   useProviderConnections,
   withoutProviderSignIns,
   type ConnectionScopeChange,
@@ -28,6 +33,7 @@ import NavIndicator from '../shell/NavIndicator'
 import ConnectionScopeChip from './ConnectionScopeChip'
 import ConnectionUsedByEditor from './ConnectionUsedByEditor'
 import ImportTicketsModal from './ImportTicketsModal'
+import NewConnectionForm from './NewConnectionForm'
 import ProviderConnectionsForm from './ProviderConnectionsForm'
 import ProviderSignInRow from './ProviderSignInRow'
 
@@ -41,13 +47,14 @@ function routeTitle(route: Route | null): string {
   if (route?.kind === 'edit') return `Edit: ${route.connection.name}`
   if (route?.kind === 'import') return `Import tickets · ${route.connection.name}`
   if (route?.kind === 'usedBy') return CONNECTION_SCOPE_COPY.editTitle(route.connection.name)
-  return 'New ticket connection'
+  return CONNECTION_KIND_COPY.newTitle
 }
 
 /**
  * Native peer of web's `ProviderConnectionsSettings`: every connection, under who
  * uses it (Everywhere, each group, each project, Not used anywhere), each with its
- * Used by to change, Import tickets, edit and delete; the sign-ins (AWS) below.
+ * Used by to change, Import tickets and edit where they apply, and delete; the sign-ins
+ * (AWS) below. An MCP server or recording site added here goes straight on to its Used by.
  */
 export default function ProviderConnectionsSettings() {
   const { theme } = useNativeTheme()
@@ -65,11 +72,12 @@ export default function ProviderConnectionsSettings() {
   const { settings } = useAppSettings()
   const look = inkBadgeLook(settings.userPreferences)
   const names = useConnectionScopeNames()
+  const sources = useNewConnectionSources()
   const [route, setRoute] = useState<Route | null>(null)
   const [deleting, setDeleting] = useState<GetProviderConnectionResponse | null>(null)
   const [scopeError, setScopeError] = useState<string | null>(null)
-  const ticketConnections = withoutProviderSignIns(connections)
-  const sections = connectionScopeSections(ticketConnections, names)
+  const listed = withoutProviderSignIns(connections)
+  const sections = connectionScopeSections(listed, names)
   const signIns = isLoaded ? providerSignInsShown(oauth.setup, connections) : []
 
   const saveScope = (id: string, change: ConnectionScopeChange) => {
@@ -90,6 +98,7 @@ export default function ProviderConnectionsSettings() {
 
   const row = (c: GetProviderConnectionResponse, key: string, divided: boolean) => {
     const badge = connectorNewItemsIndicator(newItems[c.id])
+    const actions = connectionRowActions(c.provider)
     return (
       <View
         key={key}
@@ -107,7 +116,7 @@ export default function ProviderConnectionsSettings() {
             {c.name}
           </Text>
           <Text style={{ fontSize: 14, color: theme.text.secondary }} numberOfLines={1}>
-            {providerConnectionLine(c)}
+            {connectionLine(c)}
           </Text>
           <ConnectionScopeChip
             label={connectionScopeLabel(connectionScopeOf(c), names)}
@@ -115,29 +124,33 @@ export default function ProviderConnectionsSettings() {
           />
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: nativeSpace[2] }}>
-          <Button
-            variant="secondary"
-            size="sm"
-            onPress={() => setRoute({ kind: 'import', connection: c })}
-            accessibilityLabel={navRowTitle('Import tickets', badge)}
-          >
-            Import tickets
-            <View style={{ marginVertical: -4 }}>
-              <NavIndicator
-                indicator={badge}
-                badgeColors={settings.notifications.badgeColors}
-                look={look}
-              />
-            </View>
-          </Button>
-          <Button
-            variant="outline"
-            size="icon"
-            onPress={() => setRoute({ kind: 'edit', connection: c })}
-            accessibilityLabel="Edit"
-          >
-            <IconEdit size={16} color={theme.text.primary} />
-          </Button>
+          {actions.importTickets ? (
+            <Button
+              variant="secondary"
+              size="sm"
+              onPress={() => setRoute({ kind: 'import', connection: c })}
+              accessibilityLabel={navRowTitle('Import tickets', badge)}
+            >
+              Import tickets
+              <View style={{ marginVertical: -4 }}>
+                <NavIndicator
+                  indicator={badge}
+                  badgeColors={settings.notifications.badgeColors}
+                  look={look}
+                />
+              </View>
+            </Button>
+          ) : null}
+          {actions.edit ? (
+            <Button
+              variant="outline"
+              size="icon"
+              onPress={() => setRoute({ kind: 'edit', connection: c })}
+              accessibilityLabel="Edit"
+            >
+              <IconEdit size={16} color={theme.text.primary} />
+            </Button>
+          ) : null}
           <Button
             variant="danger"
             size="icon"
@@ -167,9 +180,9 @@ export default function ProviderConnectionsSettings() {
       {scopeError ? <Alert>{scopeError}</Alert> : null}
       {!isLoaded ? (
         <Text style={{ fontSize: 14, color: theme.text.secondary }}>Loading…</Text>
-      ) : ticketConnections.length === 0 ? (
+      ) : listed.length === 0 ? (
         <Text style={{ fontSize: 14, color: theme.text.secondary }}>
-          No ticket connections yet. Tap + to connect Jira, GitHub Issues or Azure DevOps.
+          No connections yet. Tap + to add tickets, Slack, an MCP server or a recording site.
         </Text>
       ) : (
         sections.map((section) => (
@@ -202,7 +215,8 @@ export default function ProviderConnectionsSettings() {
       <Text style={{ fontSize: 12, color: theme.text.secondary }}>
         Ticket connections: “Import tickets” turns an item assigned to you into a Story in a
         project. One a project or group uses is checked every few minutes, and Import tickets shows
-        how many are new. Sign-ins such as AWS are used by features like deployments.
+        how many are new. Slack, MCP servers and recording sites show in the settings of the groups
+        and projects that use them. Sign-ins such as AWS are used by features like deployments.
       </Text>
 
       <Modal
@@ -212,9 +226,17 @@ export default function ProviderConnectionsSettings() {
         size="lg"
       >
         {route?.kind === 'create' ? (
-          <ProviderConnectionsForm
-            mode={{ kind: 'create', onSubmit: createConnection }}
+          <NewConnectionForm
+            connections={connections}
             oauth={oauth}
+            sites={sources.sites}
+            slackRedirectUrl={sources.slackRedirectUrl}
+            onCreate={createConnection}
+            onCreated={(connection, kind) =>
+              setRoute(
+                asksUsedByAfterCreate(kind, undefined) ? { kind: 'usedBy', connection } : null,
+              )
+            }
             onCancel={() => setRoute(null)}
           />
         ) : null}
@@ -248,8 +270,8 @@ export default function ProviderConnectionsSettings() {
         onConfirm={async () => {
           if (deleting) await deleteConnection(deleting.id)
         }}
-        title="Delete ticket connection"
-        description={`This removes "${deleting?.name ?? ''}". Imported stories keep their links but can no longer be refreshed from the provider.`}
+        title={connectionDeleteCopy(deleting ?? { name: '', provider: '' }).title}
+        description={connectionDeleteCopy(deleting ?? { name: '', provider: '' }).description}
         confirmLabel="Delete"
         destructive
       />

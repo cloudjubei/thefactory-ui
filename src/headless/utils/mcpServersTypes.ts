@@ -39,7 +39,8 @@ export type McpServerRow = {
   client?: McpServerClient
   /** Why its last sign-in failed, until the next one starts. */
   signInFailure?: string
-  source: 'project' | 'group'
+  /** Held by the project, by its main group, or a connection whose Used by reaches here. */
+  source: 'project' | 'group' | 'connection'
   groupId?: string
 }
 

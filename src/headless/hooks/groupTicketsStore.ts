@@ -44,6 +44,7 @@ const EMPTY: GroupTicketsState = {
   tab: undefined,
   byTab: {},
   tabCounts: {},
+  onlyMine: false,
   search: { ...NOT_READ, query: '' },
   starting: undefined,
   startError: null,
@@ -58,10 +59,14 @@ const READ_FAILED: Record<GroupTicketListName, string> = {
   search: GROUP_TICKETS_TEXT.searchFailed,
 }
 
-/** A list the store reads: the person's, a search, or one tab's by its id. */
-type ListKey = 'mine' | 'search' | { tab: string }
+/** A list the store reads: the person's, a search, or one tab's by its id, of everyone's tickets or only theirs. */
+type ListKey = 'mine' | 'search' | { tab: string; mine: boolean }
 
-const keyName = (key: ListKey): string => (typeof key === 'string' ? key : `tab:${key.tab}`)
+/** What one side, All or Mine, holds while the other is on screen. */
+type SideHeld = Pick<GroupTicketsState, 'byTab' | 'tabCounts'>
+
+const keyName = (key: ListKey): string =>
+  typeof key === 'string' ? key : `tab:${key.mine ? 'mine' : 'all'}:${key.tab}`
 
 const START_FAILED: Record<GroupTicketAction, string> = {
   discuss: GROUP_TICKETS_TEXT.discussFailed,
@@ -148,6 +153,8 @@ export class GroupTicketsStore {
   private readonly _settled = new Map<string, { after?: number }>()
   private _offersRead: Promise<void> | undefined
   private readonly _closedReviews = new Set<string>()
+  /** The tabs' lists and counts of the side not on screen, kept for switching back. */
+  private _otherSide: SideHeld | undefined
 
   constructor(groupId: string) {
     this._groupId = groupId
@@ -172,7 +179,11 @@ export class GroupTicketsStore {
   private _keyOf(name: GroupTicketListName): ListKey | undefined {
     if (name !== 'tab') return name
     const tab = this.shownTab()
-    return tab ? { tab } : undefined
+    return tab ? { tab, mine: this._state.onlyMine } : undefined
+  }
+
+  private _tabKey(tab: string): ListKey {
+    return { tab, mine: this._state.onlyMine }
   }
 
   private _section(key: ListKey): GroupTicketSection {
@@ -197,6 +208,7 @@ export class GroupTicketsStore {
   }
 
   private _current(key: ListKey, read: number): boolean {
+    if (typeof key !== 'string' && key.mine !== this._state.onlyMine) return false
     return this._reads.get(keyName(key)) === read
   }
 
@@ -204,13 +216,16 @@ export class GroupTicketsStore {
     return {
       ...(typeof key === 'string' ? { view: key } : { tab: key.tab }),
       ...(key === 'search' ? { q: this._state.search.query } : {}),
+      ...(this._state.onlyMine ? { mine: true } : {}),
       ...(nextPageToken ? { nextPageToken } : {}),
     }
   }
 
-  /** A list as it was read, and the tab counts it brought. */
-  private _took(list: GroupTicketList): Partial<GroupTicketsState> {
-    return list.tabCounts ? { tabCounts: { ...this._state.tabCounts, ...list.tabCounts } } : {}
+  /** A list as it was read, and the tab counts it brought while the side it was read on is on screen. */
+  private _took(list: GroupTicketList, mine: boolean): Partial<GroupTicketsState> {
+    return list.tabCounts && mine === this._state.onlyMine
+      ? { tabCounts: { ...this._state.tabCounts, ...list.tabCounts } }
+      : {}
   }
 
   /** What a read begun at `begun` answers, less the updates the backend may not have settled by then. */
@@ -228,10 +243,11 @@ export class GroupTicketsStore {
     const read = this._bump(key)
     const begun = ++this._readCount
     const name: GroupTicketListName = typeof key === 'string' ? key : 'tab'
+    const mine = this._state.onlyMine
     try {
       const list = this._fresh(await readGroupTickets(this._groupId, this._query(key)), begun)
       if (!this._current(key, read)) return
-      this._set(this._took(list))
+      this._set(this._took(list, mine))
       this._patch(key, { list, readError: null, loadingMore: false })
     } catch (err) {
       if (!this._current(key, read)) return
@@ -264,9 +280,10 @@ export class GroupTicketsStore {
 
   /** The group's tabs as Settings saved them: shown at once, the tab on screen read again. */
   tabsChanged = (saved: GroupTicketTabs): void => {
+    this._otherSide = undefined
     this._set({ tabs: { tabs: saved.tabs, custom: saved.custom, readError: null } })
     const tab = this.shownTab()
-    if (tab && this._state.tabs.tabs) void this._read({ tab })
+    if (tab && this._state.tabs.tabs) void this._read(this._tabKey(tab))
   }
 
   /** Show a tab: its tickets at once when read before, read again either way. */
@@ -274,7 +291,29 @@ export class GroupTicketsStore {
     if (tabId === this.shownTab()) return
     this._set({ tab: tabId })
     const tab = this.shownTab()
-    if (tab) await this._read({ tab })
+    if (tab) await this._read(this._tabKey(tab))
+  }
+
+  /**
+   * Show only the person's own tickets in every tab, and count only theirs, or
+   * everyone's again: switched at once, showing what that side read before
+   * while the tab on screen is read again. A read of the other side still
+   * coming is dropped.
+   */
+  setOnlyMine = async (mine: boolean): Promise<void> => {
+    if (mine === this._state.onlyMine) return
+    const { byTab, tabCounts } = this._state
+    const held = this._otherSide ?? { byTab: {}, tabCounts: {} }
+    this._otherSide = { byTab, tabCounts }
+    this._set({ onlyMine: mine, byTab: held.byTab, tabCounts: held.tabCounts })
+    const tab = this._state.tabs.tabs ? this.shownTab() : undefined
+    if (tab) await this._read(this._tabKey(tab))
+  }
+
+  /** Start on the side remembered for the group, before anything is read; quietly, as nothing shows yet. */
+  primeOnlyMine = (mine: boolean): void => {
+    if (this._readCount > 0 || mine === this._state.onlyMine) return
+    this._state = { ...this._state, onlyMine: mine }
   }
 
   /**
@@ -287,7 +326,7 @@ export class GroupTicketsStore {
     if (!this._state.tabs.tabs) await tabsRead
     const keys: ListKey[] = []
     const tab = this.shownTab()
-    if (tab) keys.push({ tab })
+    if (tab) keys.push(this._tabKey(tab))
     if (this._state.search.query) keys.push('search')
     await Promise.all([tabsRead, ...keys.map((key) => this._read(key))])
     const showsOne = this._sections().some((section) =>
@@ -384,6 +423,7 @@ export class GroupTicketsStore {
     if (!list?.nextPageToken || loadingMore) return
     const read = this._bump(key)
     const begun = ++this._readCount
+    const mine = this._state.onlyMine
     this._patch(key, { loadingMore: true })
     try {
       const page = this._fresh(
@@ -391,7 +431,7 @@ export class GroupTicketsStore {
         begun,
       )
       if (this._current(key, read)) {
-        this._set(this._took(page))
+        this._set(this._took(page, mine))
         this._patch(key, { list: withPage(list, page), readError: null, loadingMore: false })
       }
     } catch (err) {

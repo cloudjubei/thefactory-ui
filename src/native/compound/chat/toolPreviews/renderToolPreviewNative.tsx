@@ -3,11 +3,17 @@ import { Pressable, Text, View } from 'react-native'
 
 import {
   extract,
+  lineRangeLabel,
+  readRangeChars,
   reorderedFeatureId,
+  reorderedFeatures,
   searchResultLines,
   storyAfterPatch,
+  storyWriteAnswer,
   shellToolPreview,
   tryString,
+  writtenFeature,
+  writtenStory,
 } from '../../../../headless/utils/toolPreview'
 import { toolResultResourceLinks } from '../../../../headless/utils/toolResultLinks'
 import { runProposalView } from '../../../../headless/utils/runProposalView'
@@ -340,14 +346,14 @@ export function renderToolPreviewNative({
 
   // ---- story / feature update tools ----
   if (name === 'updateStory') {
-    const storyId = tryString(extract(args, ['storyId']))
+    const storyId = tryString(extract(args, ['storyId'])) ?? storyWriteAnswer(result)?.storyId
     const patch = (extract(args, ['patch']) || {}) as Record<string, unknown>
     const story = storyId ? hooks?.getStory?.(storyId) : undefined
     const resultObject =
       typeof (result as { patch?: string })?.patch === 'string'
         ? safeParseJson((result as { patch: string }).patch)
         : result
-    const nextStory = storyAfterPatch<StoryShape>(story, patch, resultObject)
+    const nextStory: StoryShape | undefined = storyAfterPatch(story, patch, resultObject)
     const isComplete = !isInFlight
     const completedCard =
       isComplete && hooks?.renderStoryCard && nextStory
@@ -368,19 +374,20 @@ export function renderToolPreviewNative({
     )
   }
   if (name === 'updateFeature') {
-    const storyId = tryString(extract(args, ['storyId']))
-    const featureId = tryString(extract(args, ['featureId']))
+    const answer = storyWriteAnswer(result)
+    const storyId = tryString(extract(args, ['storyId'])) ?? answer?.storyId
+    const featureId = tryString(extract(args, ['featureId'])) ?? answer?.feature?.id
     const patch = (extract(args, ['patch']) || {}) as Record<string, unknown>
-    const story = storyId ? hooks?.getStory?.(storyId) : undefined
+    const storyOf = (id: string) => hooks?.getStory?.(id)
+    const known = storyId ? storyOf(storyId) : undefined
     const feature = storyId && featureId ? hooks?.getFeature?.(storyId, featureId) : undefined
-    const resultStory =
-      result && typeof result === 'object' && !Array.isArray(result)
-        ? (result as StoryShape)
-        : undefined
-    const targetId = feature?.id ?? featureId
-    const resultFeature = resultStory?.features?.find((f) => f.id === targetId)
-    const nextFeature =
-      resultFeature ?? (feature ? ({ ...feature, ...patch } as FeatureShape) : undefined)
+    const resultStory: StoryShape | undefined = writtenStory(result, storyOf)
+    const older: FeatureShape | undefined = answer
+      ? undefined
+      : writtenFeature(result, featureId, storyOf)
+    const nextFeature: FeatureShape | undefined =
+      older ?? (feature ? { ...feature, ...patch } : answer?.feature)
+    const story = known ?? resultStory
     const isComplete = !isInFlight
     const completedCard =
       isComplete && hooks?.renderFeatureCard && story && nextFeature
@@ -412,11 +419,10 @@ export function renderToolPreviewNative({
   }
   if (name === 'addStory') {
     const storyInput = (extract(args, ['input']) || {}) as StoryShape
-    const isComplete = !isInFlight && !!(result as { id?: string } | undefined)?.id
-    const card =
-      isComplete && hooks?.renderStoryCard && result
-        ? hooks.renderStoryCard(result as StoryShape)
-        : undefined
+    const added: StoryShape | undefined = isInFlight
+      ? undefined
+      : writtenStory(result, (id) => hooks?.getStory?.(id))
+    const card = added && hooks?.renderStoryCard ? hooks.renderStoryCard(added) : undefined
     if (card) return <>{card}</>
     return (
       <PatchPreview
@@ -431,16 +437,18 @@ export function renderToolPreviewNative({
     )
   }
   if (name === 'addFeature') {
-    const storyId = tryString(extract(args, ['storyId']))
+    const storyOf = (id: string) => hooks?.getStory?.(id)
+    const storyId = tryString(extract(args, ['storyId'])) ?? storyWriteAnswer(result)?.storyId
     const featureInput = (extract(args, ['featureInput']) || {}) as FeatureShape
-    const story = storyId ? hooks?.getStory?.(storyId) : undefined
-    const resultStory = result && typeof result === 'object' ? (result as StoryShape) : undefined
-    const isComplete = !isInFlight && !!resultStory?.id
-    const completedFeature = isComplete
-      ? resultStory?.features?.[resultStory.features.length - 1]
+    const story = storyId ? storyOf(storyId) : undefined
+    const resultStory: StoryShape | undefined = isInFlight
+      ? undefined
+      : writtenStory(result, storyOf)
+    const completedFeature: FeatureShape | undefined = resultStory
+      ? writtenFeature(result, undefined, storyOf)
       : undefined
     const card =
-      isComplete && hooks?.renderFeatureCard && resultStory && completedFeature
+      hooks?.renderFeatureCard && resultStory && completedFeature
         ? hooks.renderFeatureCard(resultStory, completedFeature)
         : undefined
     if (card) return <>{card}</>
@@ -547,10 +555,6 @@ export function renderToolPreviewNative({
   if (name === 'readFileRanges') {
     const queries = extract(args, ['queries']) as Array<Record<string, unknown>> | undefined
     const safe = Array.isArray(queries) ? queries : []
-    const resultMap =
-      result && typeof result === 'object' && !Array.isArray(result)
-        ? (result as Record<string, string>)
-        : {}
     return (
       <View style={{ gap: 4 }}>
         {safe.length > 0 ? (
@@ -558,15 +562,12 @@ export function renderToolPreviewNative({
             const path = tryString(extract(q, ['path'])) || '(unknown)'
             const startLine = extract(q, ['startLine'])
             const endLine = extract(q, ['endLine'])
-            const content = typeof resultMap[path] === 'string' ? resultMap[path] : undefined
-            const suffix =
-              resultType === 'success' && typeof content === 'string'
-                ? `: ${content.length} chars`
-                : ''
+            const chars = resultType === 'success' ? readRangeChars(result, idx) : undefined
+            const suffix = chars === undefined ? '' : `: ${chars} chars`
             return (
               <Row key={`${path}-${idx}`}>
                 <MonoText>
-                  L{String(startLine ?? '?')}:L{String(endLine ?? '?')} {path}
+                  {lineRangeLabel(startLine, endLine)} {path}
                 </MonoText>
                 {suffix ? (
                   <Text
@@ -696,14 +697,8 @@ export function renderToolPreviewNative({
     )
   }
   if (name === 'reorderFeature') {
-    const feature = extract(result, ['feature']) || result
-    const order =
-      (extract(result, ['order']) ||
-        extract(feature, ['order']) ||
-        extract(feature, ['features'])) ??
-      []
-    if (Array.isArray(order))
-      return <ReorderList items={order} movedId={reorderedFeatureId(args, order)} />
+    const order = reorderedFeatures(result, (id) => hooks?.getStory?.(id))
+    if (order) return <ReorderList items={order} movedId={reorderedFeatureId(args, order)} />
     return <SecondaryText>No reorder data</SecondaryText>
   }
   if (name === 'mobileTestDoctor') {

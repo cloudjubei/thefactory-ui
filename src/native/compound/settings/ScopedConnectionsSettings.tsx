@@ -1,14 +1,13 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { Text, View } from 'react-native'
 import {
   CONNECTION_SCOPE_COPY,
+  connectionLine,
   connectionScopeLabel,
   connectionScopeOf,
-  providerConnectionLine,
-  scopeForUsedIn,
   useConnectionsUsedIn,
+  useNewConnectionSources,
   useProviderConnections,
-  withSignInScope,
   withoutProviderSignIns,
   type ConnectionUsedIn,
 } from '../../../headless'
@@ -18,25 +17,20 @@ import { IconPlus } from '../../icons'
 import { Button } from '../../primitives/Button'
 import { Modal } from '../../primitives/Modal'
 import ConnectionScopeChip from './ConnectionScopeChip'
-import ProviderConnectionsForm from './ProviderConnectionsForm'
+import NewConnectionForm from './NewConnectionForm'
 
 export type ScopedConnectionsSettingsProps = {
   /** The group or project whose settings these are. */
   usedIn: ConnectionUsedIn
 }
 
-/** Native peer of web's `ScopedConnectionsSettings`: the connections a group or project may use, and Add, used by it from the start. */
+/** Native peer of web's `ScopedConnectionsSettings`: the connections a group or project may use, and Add for every kind, used by it from the start. */
 export default function ScopedConnectionsSettings({ usedIn }: ScopedConnectionsSettingsProps) {
   const { theme } = useNativeTheme()
   const { createConnection, oauth, isLoaded } = useProviderConnections()
-  const { connections, names, title } = useConnectionsUsedIn(usedIn)
+  const { connections, all, names, title } = useConnectionsUsedIn(usedIn)
+  const sources = useNewConnectionSources()
   const [adding, setAdding] = useState(false)
-  const scope = scopeForUsedIn(usedIn)
-  const scopeKey = JSON.stringify(scope)
-  const scopedOAuth = useMemo(
-    () => withSignInScope(oauth, JSON.parse(scopeKey) as typeof scope),
-    [oauth, scopeKey],
-  )
   const shown = withoutProviderSignIns(connections)
 
   return (
@@ -93,7 +87,7 @@ export default function ScopedConnectionsSettings({ usedIn }: ScopedConnectionsS
                 {c.name}
               </Text>
               <Text style={{ fontSize: 12, color: theme.text.secondary }} numberOfLines={1}>
-                {providerConnectionLine(c)}
+                {connectionLine(c)}
               </Text>
               <ConnectionScopeChip label={connectionScopeLabel(connectionScopeOf(c), names)} />
             </View>
@@ -107,12 +101,13 @@ export default function ScopedConnectionsSettings({ usedIn }: ScopedConnectionsS
         size="lg"
       >
         {adding ? (
-          <ProviderConnectionsForm
-            mode={{
-              kind: 'create',
-              onSubmit: (input) => createConnection({ ...input, scope }),
-            }}
-            oauth={scopedOAuth}
+          <NewConnectionForm
+            usedIn={usedIn}
+            connections={all}
+            oauth={oauth}
+            sites={sources.sites}
+            slackRedirectUrl={sources.slackRedirectUrl}
+            onCreate={createConnection}
             onCancel={() => setAdding(false)}
           />
         ) : null}

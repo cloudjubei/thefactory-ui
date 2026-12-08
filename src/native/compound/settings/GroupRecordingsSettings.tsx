@@ -1,7 +1,10 @@
 import { Text, View } from 'react-native'
 import {
   RECORDING_SITES_TEXT as TEXT,
+  recordingSitesViewUsedIn,
+  useConnectionSectionsShown,
   useRecordingSites,
+  type ConnectionUsedIn,
   type RecordingSiteRowView,
   type RecordingSitesView,
 } from '../../../headless'
@@ -105,8 +108,24 @@ function SiteRow({
   )
 }
 
-/** Native peer of web's `GroupRecordingsSettings`: the panel on the person's live sign-ins, in Settings → Group. */
-export default function GroupRecordingsSettings() {
+export type GroupRecordingsSettingsProps = {
+  /** The group or project whose settings these are: only the sites whose connection it uses show. */
+  usedIn: ConnectionUsedIn
+}
+
+/** Native peer of web's `GroupRecordingsSettings`: the panel on the person's live sign-ins, in Settings → Group; only the sites whose connection is used there, nothing when none is. */
+export default function GroupRecordingsSettings({ usedIn }: GroupRecordingsSettingsProps) {
+  const shown = useConnectionSectionsShown(usedIn)
+  if (shown.recordingSiteIds.length === 0) return null
+  return <UsedRecordingSites siteIds={shown.recordingSiteIds} />
+}
+
+function UsedRecordingSites({ siteIds }: { siteIds: readonly string[] }) {
   const recordings = useRecordingSites()
-  return <RecordingSitesPanel view={recordings.view} onSignIn={recordings.signIn} />
+  return (
+    <RecordingSitesPanel
+      view={recordingSitesViewUsedIn(recordings.view, siteIds)}
+      onSignIn={recordings.signIn}
+    />
+  )
 }

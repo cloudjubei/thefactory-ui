@@ -124,6 +124,7 @@ import { SIGN_IN_SESSION_VIEWS } from './signInSessionViews'
 import { CLI_SIGN_IN_VIEWS } from './cliSignInViews'
 import { AWS_SIGN_IN_VIEWS } from './awsSignInViews'
 import { CONNECTION_SCOPE_VIEWS } from './connectionScopeViews'
+import { CONNECTION_KINDS_VIEWS } from './connectionKindsViews'
 import { REVIEW_CLOSE_VIEWS } from './reviewCloseViews'
 import { REVIEW_RUN_ROUNDS_VIEWS } from './reviewRunRoundsViews'
 import { REVIEW_RUN_PAGE_VIEWS } from './reviewRunPageViews'
@@ -159,6 +160,7 @@ import { RUN_THROUGH_ISSUE_REVIEW_VIEWS } from './runThroughIssueReviewViews'
 import { EVIDENCE_LINK_VIEWS } from './evidenceLinksViews'
 import { AGENT_PAUSE_VIEWS } from './agentPauseViews'
 import { TRAINER_SUGGESTION_VIEWS } from './trainerSuggestionViews'
+import { STORY_WRITE_CARD_VIEWS } from './storyWriteCardViews'
 import { GIT_FILE_STATUS_ICON_VIEWS } from './gitFileStatusIconViews'
 import { GIT_RENAMED_ROW_VIEWS } from './gitRenamedRowViews'
 import { DOCKER_DISK_VIEWS } from './dockerDiskViews'
@@ -843,6 +845,7 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...CLI_SIGN_IN_VIEWS,
   ...AWS_SIGN_IN_VIEWS,
   ...CONNECTION_SCOPE_VIEWS,
+  ...CONNECTION_KINDS_VIEWS,
   ...IN_APP_SIGN_IN_VIEWS,
   ...REVIEW_RUN_ROUNDS_VIEWS,
   ...REVIEW_CLOSE_VIEWS,
@@ -874,6 +877,7 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...CHAT_MESSAGING_VIEWS,
   ...VIDEO_TIMELINE_VIEWS,
   ...TRAINER_SUGGESTION_VIEWS,
+  ...STORY_WRITE_CARD_VIEWS,
   ...GIT_FILE_STATUS_ICON_VIEWS,
   ...GIT_RENAMED_ROW_VIEWS,
   ...DOCKER_DISK_VIEWS,

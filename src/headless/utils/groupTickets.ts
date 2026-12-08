@@ -411,6 +411,7 @@ export function groupTicketsView(
     kind: 'tickets',
     tabs: groupTicketTabItems(tabs, tabCounts),
     tab: shown?.id ?? '',
+    onlyMine: state.onlyMine,
     ...(next ? { next } : {}),
     mine: { ...mine, loading: !list && !section.readError },
     others: sideView(
@@ -501,4 +502,22 @@ export function groupRunStartedWords(started: {
       : message,
     notMoved: ticketMove.message,
   }
+}
+
+/** Whether a group's Tickets tab shows only the person's own tickets, as remembered. Pure. */
+export function groupTicketsOnlyMine(
+  saved: Readonly<Record<string, boolean>> | undefined,
+  groupId: string,
+): boolean {
+  return saved?.[groupId] === true
+}
+
+/** What is remembered once a group's Tickets tab is switched: only groups on Mine are kept. Pure. */
+export function withGroupTicketsOnlyMine(
+  saved: Readonly<Record<string, boolean>> | undefined,
+  groupId: string,
+  mine: boolean,
+): Record<string, boolean> {
+  const { [groupId]: _was, ...rest } = saved ?? {}
+  return mine ? { ...rest, [groupId]: true } : rest
 }

@@ -6,14 +6,20 @@ import {
   chatToolPreviewOf,
   getToolHeaderPath,
   isFilePathTool,
+  lineRangeLabel,
+  readRangeChars,
   reorderedFeatureId,
+  reorderedFeatures,
   storyAfterPatch,
+  storyWriteAnswer,
   safePreviewString,
   searchResultLines,
   shellToolPreview,
   toolArgDisplay,
   toolNotRunReason,
   toolRowReason,
+  writtenFeature,
+  writtenStory,
 } from './toolPreview'
 
 describe('safePreviewString', () => {
@@ -392,16 +398,16 @@ describe('storyAfterPatch', () => {
       title: 'T',
       description: 'New words',
     })
-    expect(storyAfterPatch(story, patch, undefined)?.description).toBe('New words')
+    expect(storyAfterPatch(story, patch, undefined)).toMatchObject({ description: 'New words' })
   })
 
   it('applies the patch when the call returned something that is not a story', () => {
-    expect(storyAfterPatch(story, patch, { ok: true })?.description).toBe('New words')
-    expect(storyAfterPatch(story, patch, 'done')?.description).toBe('New words')
-    expect(storyAfterPatch(story, patch, [story])?.description).toBe('New words')
-    expect(storyAfterPatch(story, patch, { kind: 'supported', preview: story })?.description).toBe(
-      'New words',
-    )
+    expect(storyAfterPatch(story, patch, { ok: true })).toMatchObject({ description: 'New words' })
+    expect(storyAfterPatch(story, patch, 'done')).toMatchObject({ description: 'New words' })
+    expect(storyAfterPatch(story, patch, [story])).toMatchObject({ description: 'New words' })
+    expect(storyAfterPatch(story, patch, { kind: 'supported', preview: story })).toMatchObject({
+      description: 'New words',
+    })
   })
 
   it('takes the story the call returned or proposed', () => {
@@ -416,6 +422,172 @@ describe('storyAfterPatch', () => {
 
   it('has nothing to show without a current story or a returned one', () => {
     expect(storyAfterPatch(undefined, patch, undefined)).toBeUndefined()
+  })
+
+  it("applies the patch to the current story when the write's short answer came back", () => {
+    expect(storyAfterPatch(story, patch, ANSWER)).toEqual({ ...story, ...patch })
+  })
+
+  it('shows the story the short answer names when the current one is not known', () => {
+    expect(storyAfterPatch(undefined, patch, ANSWER)).toEqual(ANSWER.story)
+  })
+})
+
+const STORY_ITEM = { id: 's1', title: 'Login', status: 'in_progress' }
+const FEATURE_ITEM = { id: 'f2', title: 'Remember me', status: 'done' }
+const ANSWER = {
+  done: 'updateStory went through on story s1.',
+  storyId: 's1',
+  story: STORY_ITEM,
+  more: 'getStory reads the rest.',
+}
+const FEATURE_ANSWER = {
+  ...ANSWER,
+  done: 'updateFeature went through on feature f2 of story s1.',
+  feature: FEATURE_ITEM,
+}
+const KNOWN = {
+  id: 's1',
+  title: 'Login',
+  description: 'Current words',
+  features: [
+    { id: 'f1', title: 'Password' },
+    { id: 'f2', title: 'Remember me', description: 'Current feature words' },
+    { id: 'f3', title: 'Sign out' },
+  ],
+}
+const knownStory = (id: string) => (id === 's1' ? KNOWN : undefined)
+const noStory = () => undefined
+
+describe('storyWriteAnswer', () => {
+  it("reads a story write's short answer", () => {
+    expect(storyWriteAnswer(ANSWER)).toBe(ANSWER)
+    expect(storyWriteAnswer(FEATURE_ANSWER)).toBe(FEATURE_ANSWER)
+  })
+
+  it('reads nothing from a whole story or anything else', () => {
+    expect(storyWriteAnswer(KNOWN)).toBeUndefined()
+    expect(storyWriteAnswer({ ...ANSWER, storyId: 7 })).toBeUndefined()
+    expect(storyWriteAnswer({ ...ANSWER, done: undefined })).toBeUndefined()
+    expect(storyWriteAnswer({ ...ANSWER, story: { title: 'Login' } })).toBeUndefined()
+    expect(storyWriteAnswer([ANSWER])).toBeUndefined()
+    expect(storyWriteAnswer('done')).toBeUndefined()
+    expect(storyWriteAnswer(undefined)).toBeUndefined()
+  })
+})
+
+describe('writtenStory', () => {
+  it('takes the whole story an older call answered with', () => {
+    expect(writtenStory(KNOWN, noStory)).toBe(KNOWN)
+  })
+
+  it('reads the story a short answer names', () => {
+    expect(writtenStory(ANSWER, knownStory)).toBe(KNOWN)
+  })
+
+  it("falls back to the answer's own item when the story is not known", () => {
+    expect(writtenStory(ANSWER, noStory)).toEqual(STORY_ITEM)
+  })
+
+  it('has no story for anything else', () => {
+    expect(writtenStory({ ok: true }, knownStory)).toBeUndefined()
+    expect(writtenStory(undefined, knownStory)).toBeUndefined()
+  })
+})
+
+describe('writtenFeature', () => {
+  const older = { ...KNOWN, features: [...KNOWN.features, { id: 'f4', title: 'New one' }] }
+
+  it("finds the feature by id in an older call's whole story", () => {
+    expect(writtenFeature(older, 'f2', noStory)).toBe(older.features[1])
+  })
+
+  it("takes the last feature of an older call's whole story when no id is given", () => {
+    expect(writtenFeature(older, undefined, noStory)).toBe(older.features[3])
+  })
+
+  it('reads the feature a short answer names from the story it names', () => {
+    expect(writtenFeature(FEATURE_ANSWER, undefined, knownStory)).toBe(KNOWN.features[1])
+    expect(writtenFeature(FEATURE_ANSWER, 'f9', knownStory)).toBe(KNOWN.features[1])
+  })
+
+  it('finds the given feature when the short answer names none', () => {
+    expect(writtenFeature(ANSWER, 'f3', knownStory)).toBe(KNOWN.features[2])
+  })
+
+  it("falls back to the answer's own feature item when the story is not known", () => {
+    expect(writtenFeature(FEATURE_ANSWER, undefined, noStory)).toEqual(FEATURE_ITEM)
+  })
+
+  it('has no feature when nothing names one', () => {
+    expect(writtenFeature(ANSWER, undefined, knownStory)).toBeUndefined()
+    expect(writtenFeature(ANSWER, 'f9', knownStory)).toBeUndefined()
+    expect(writtenFeature({ ok: true }, 'f2', knownStory)).toBeUndefined()
+    expect(writtenFeature({ id: 's1' }, undefined, noStory)).toBeUndefined()
+  })
+})
+
+describe('reorderedFeatures', () => {
+  const order = [{ id: 'f2' }, { id: 'f1' }]
+
+  it('takes the order an older call answered with', () => {
+    expect(reorderedFeatures({ order }, noStory)).toBe(order)
+    expect(reorderedFeatures({ feature: { order } }, noStory)).toBe(order)
+    expect(reorderedFeatures({ feature: { features: order } }, noStory)).toBe(order)
+    expect(reorderedFeatures({ ...KNOWN, features: order }, noStory)).toBe(order)
+  })
+
+  it('takes the order from the features of the story a short answer names', () => {
+    expect(reorderedFeatures({ ...ANSWER, done: 'reorderFeature went through.' }, knownStory)).toBe(
+      KNOWN.features,
+    )
+  })
+
+  it('has no order when the story is not known or nothing came back', () => {
+    expect(reorderedFeatures(ANSWER, noStory)).toBeUndefined()
+    expect(reorderedFeatures(undefined, knownStory)).toBeUndefined()
+    expect(reorderedFeatures({ ok: true }, knownStory)).toBeUndefined()
+  })
+})
+
+describe('lineRangeLabel', () => {
+  it('names both ends of a closed range', () => {
+    expect(lineRangeLabel(10, 20)).toBe('L10:L20')
+  })
+
+  it('reads an open start as line 1 and an open end as the end', () => {
+    expect(lineRangeLabel(undefined, 20)).toBe('L1:L20')
+    expect(lineRangeLabel(40, undefined)).toBe('L40:Lend')
+    expect(lineRangeLabel(undefined, undefined)).toBe('L1:Lend')
+    expect(lineRangeLabel(null, null)).toBe('L1:Lend')
+  })
+})
+
+describe('readRangeChars', () => {
+  const READ = [
+    { path: 'a.ts', startLine: 1, endLine: 5, content: 'x'.repeat(12) },
+    { path: 'b.ts', startLine: 3, endLine: 9, error: 'ENOENT' },
+    { path: 'a.ts', startLine: 20, endLine: 30, content: 'x'.repeat(40) },
+  ]
+
+  it("counts the characters each read brought back, by the read's place in the batch", () => {
+    expect(readRangeChars(READ, 0)).toBe(12)
+    expect(readRangeChars(READ, 2)).toBe(40)
+  })
+
+  it('has no count for a read that failed or is missing', () => {
+    expect(readRangeChars(READ, 1)).toBeUndefined()
+    expect(readRangeChars(READ, 3)).toBeUndefined()
+  })
+
+  it('has no count when the result is not a list of reads', () => {
+    expect(readRangeChars({ 'a.ts': 'x'.repeat(12) }, 0)).toBeUndefined()
+    expect(readRangeChars('a.ts: 12 chars', 0)).toBeUndefined()
+    expect(readRangeChars(undefined, 0)).toBeUndefined()
+    expect(readRangeChars([null, 'x'], 0)).toBeUndefined()
+    expect(readRangeChars([null, 'x'], 1)).toBeUndefined()
+    expect(readRangeChars({ 0: { content: 'x'.repeat(12) } }, 0)).toBeUndefined()
+    expect(readRangeChars([{ path: 'a.ts', content: ['x', 'y'] }], 0)).toBeUndefined()
   })
 })
 

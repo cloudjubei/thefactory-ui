@@ -1,12 +1,16 @@
 import { useState, type ReactNode } from 'react'
-import { ScrollView, View } from 'react-native'
+import { ScrollView, Text, View } from 'react-native'
 import {
   changeGroupTicketTabs,
   colleagueReviewCardView,
+  GROUP_TICKET_TABS_TEXT,
   groupTicketsView,
+  groupTicketTabsSuggestionView,
   type ColleagueReviewMode,
   type GroupTicketPageState,
   type GroupTicketsState,
+  type GroupTicketTabsSuggestion,
+  type GroupTicketTabsSuggestionState,
   type ReviewCardMerge,
   type ReviewCommitsView,
   type ReviewReplyBannerLayout,
@@ -17,9 +21,11 @@ import { ColleagueReviewPasteForm } from '../../src/native/compound/groupStories
 import GroupTicketPage from '../../src/native/compound/groupStories/GroupTicketPage'
 import GroupTicketsList from '../../src/native/compound/groupStories/GroupTicketsList'
 import { GroupTicketTabsPanel } from '../../src/native/compound/settings/GroupTicketTabsSettings'
+import { GroupTicketTabsSuggestionCard } from '../../src/native/compound/settings/GroupTicketTabsSuggestion'
 import { useNativeTheme } from '../../src/native/hooks/useNativeTheme'
 import { REVIEW_TICKET } from '../scenes/colleagueReviewFixtures'
 import {
+  AZURE_SUGGESTION,
   COMMITS_NEW,
   COMMITS_NONE,
   COMMITS_REWRITTEN,
@@ -28,9 +34,11 @@ import {
   emptyTab,
   IN_PROGRESS_TICKETS,
   IN_REVIEW_TICKETS,
+  JIRA_SUGGESTION,
   MERGE_MOVED,
   MERGE_NOT_MOVED,
   mergeWith,
+  mineOnlyTickets,
   OSC_TABS,
   oscTickets,
   OVERVIEW_FULL,
@@ -80,14 +88,22 @@ const COMMITS: Record<string, Readonly<Record<string, ReviewCommitsView>>> = {
   'in-review-reviewing-segmented': REVIEWING_COMMITS,
 }
 
+const WHOSE = new Set(['whose-all', 'whose-mine', 'whose-mine-phone'])
+
 function Tabs({ address }: { address: URLSearchParams }) {
   const id = address.get('state') ?? 'tabs-custom'
-  const start = (TABS[id] ?? TABS['tabs-custom']!)()
+  const whose = WHOSE.has(id)
+  const start = whose
+    ? oscTickets('pending', PENDING_TICKETS)
+    : (TABS[id] ?? TABS['tabs-custom']!)()
   const [tab, setTab] = useState(start.tab)
+  const [onlyMine, setOnlyMine] = useState(id !== 'whose-all' && whose)
+  const shown = onlyMine ? mineOnlyTickets() : start
   return (
     <Phone>
       <GroupTicketsList
-        view={groupTicketsView({ ...start, tab }, TABS_NOW, COMMITS[id])}
+        view={groupTicketsView({ ...shown, tab }, TABS_NOW, COMMITS[id])}
+        {...(whose ? { onOnlyMineChange: setOnlyMine } : {})}
         {...(id === 'in-review-reviewing-segmented'
           ? { layout: 'segmented' as const, shownFirst: 'others' as const }
           : {})}
@@ -163,24 +179,103 @@ function Page({ address }: { address: URLSearchParams }) {
   )
 }
 
+const NO_BOARD = 'Could not read the Jira board: Jira has no board for ENG'
+
+const SUGGESTIONS: Record<string, GroupTicketTabsSuggestionState> = {
+  'suggest-azure': { kind: 'ready', suggestion: AZURE_SUGGESTION },
+  'suggest-jira-replaces': { kind: 'ready', suggestion: JIRA_SUGGESTION },
+  'suggest-reading': { kind: 'reading' },
+  'suggest-failed': { kind: 'failed', error: NO_BOARD },
+  'suggest-phone': { kind: 'ready', suggestion: AZURE_SUGGESTION },
+}
+
 function Editor({ address }: { address: URLSearchParams }) {
-  const custom = address.get('state') !== 'editor-default'
+  const id = address.get('state') ?? ''
+  const custom =
+    id !== 'editor-default' && (!id.startsWith('suggest-') || id === 'suggest-jira-replaces')
+  const board: GroupTicketTabsSuggestion =
+    id === 'suggest-jira-replaces' ? JIRA_SUGGESTION : AZURE_SUGGESTION
   const [shown, setShown] = useState({
     tabs: custom ? OSC_TABS : (defaultTickets().tabs.tabs ?? []),
     custom,
   })
+  const [suggestion, setSuggestion] = useState<GroupTicketTabsSuggestionState | undefined>(
+    SUGGESTIONS[id],
+  )
   return (
     <Phone>
       <View style={{ padding: 12 }}>
         <GroupTicketTabsPanel
-          view={editorView(shown.tabs, shown.custom)}
+          view={editorView(shown.tabs, shown.custom, suggestion ? { suggestion } : {})}
           onChange={(change) =>
             setShown({ tabs: changeGroupTicketTabs(shown.tabs, change), custom: true })
           }
           onReset={noop}
           onRetry={noop}
-          {...(custom ? { openFirst: 'in-review' } : {})}
+          onSuggest={() =>
+            setSuggestion(
+              id === 'suggest-failed'
+                ? { kind: 'failed', error: NO_BOARD }
+                : { kind: 'ready', suggestion: board },
+            )
+          }
+          onAcceptSuggestion={() => {
+            if (suggestion?.kind === 'ready') {
+              setShown({ tabs: suggestion.suggestion.tabs, custom: true })
+            }
+            setSuggestion(undefined)
+          }}
+          onDismissSuggestion={() => setSuggestion(undefined)}
+          {...(custom && !suggestion ? { openFirst: 'in-review' } : {})}
         />
+      </View>
+    </Phone>
+  )
+}
+
+const PROPOSALS: Record<string, { provider: string; suggestion: GroupTicketTabsSuggestionState }> =
+  {
+    azure: {
+      provider: 'Azure DevOps · Acme Boards',
+      suggestion: { kind: 'ready', suggestion: AZURE_SUGGESTION },
+    },
+    jira: {
+      provider: 'Jira · acme.atlassian.net',
+      suggestion: { kind: 'ready', suggestion: JIRA_SUGGESTION },
+    },
+    reading: { provider: 'Jira · acme.atlassian.net', suggestion: { kind: 'reading' } },
+    failed: {
+      provider: 'Jira · acme.atlassian.net',
+      suggestion: { kind: 'failed', error: NO_BOARD },
+    },
+  }
+
+function Proposal({ address }: { address: URLSearchParams }) {
+  const { theme } = useNativeTheme()
+  const shown = PROPOSALS[address.get('state') ?? 'azure'] ?? PROPOSALS.azure!
+  const [suggestion, setSuggestion] = useState<GroupTicketTabsSuggestionState | undefined>(
+    shown.suggestion,
+  )
+  const view = groupTicketTabsSuggestionView(suggestion, false)
+  return (
+    <Phone>
+      <View style={{ padding: 12, gap: 12 }}>
+        <Text style={{ fontSize: 15, fontWeight: '600', color: theme.text.primary }}>
+          Ticket connection
+        </Text>
+        <Text style={{ fontSize: 13, color: theme.text.primary }}>{shown.provider}</Text>
+        <Text style={{ fontSize: 13, color: theme.text.secondary, alignSelf: 'flex-end' }}>
+          Saved
+        </Text>
+        {view ? (
+          <GroupTicketTabsSuggestionCard
+            view={view}
+            ask={GROUP_TICKET_TABS_TEXT.proposalHeading}
+            cancelLabel={GROUP_TICKET_TABS_TEXT.notNow}
+            onAccept={() => setSuggestion(undefined)}
+            onCancel={() => setSuggestion(undefined)}
+          />
+        ) : null}
       </View>
     </Phone>
   )
@@ -245,6 +340,11 @@ export const TICKET_TAB_VIEWS: readonly NativeView[] = [
     id: 'ticket-tabs-settings',
     title: 'Ticket tabs in Settings',
     render: (a) => <Editor address={a} />,
+  },
+  {
+    id: 'ticket-tabs-proposal',
+    title: 'Ticket tabs proposed on binding',
+    render: (a) => <Proposal address={a} />,
   },
   {
     id: 'review-agent-pick',
