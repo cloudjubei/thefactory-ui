@@ -34,6 +34,7 @@ import { panelApprovalGrants } from '../../../headless/utils/approvalGrant'
 import {
   answerDecisionCardWithNote,
   composerAnswerNote,
+  composerClearsOnSend,
   composerMessageRoute,
   composerRunIdOfChat,
   reviewGateNoteAnswer,
@@ -740,8 +741,11 @@ function ChatBodyInner({
                 isThinking={busy}
                 isConfigured={canSend}
                 queueWhileThinking={!!pendingQueue}
-                clearOnSend
                 {...inputProps}
+                clearOnSend={composerClearsOnSend(
+                  composerMessageRoute(grants, ownRun.run),
+                  inputProps?.clearOnSend,
+                )}
               />
             </>
           )}

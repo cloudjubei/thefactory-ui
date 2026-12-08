@@ -5,6 +5,7 @@ import type {
 } from 'thefactory-tools/types'
 
 import type { StoryPlanLayout, StoryPlanRunPhase } from './storyPlanGateTypes'
+import type { ProcessStatusTone } from './processView'
 
 /** The gate step that decides a plan. */
 export const PLAN_GATE_KIND = 'plan'
@@ -73,21 +74,12 @@ export const STORY_PLAN_GATE_COPY = {
 } as const
 
 /** The status tone each feature mark is drawn in, on every client. */
-export const STORY_PLAN_MARK_TONES: Record<
-  StoryPlanFeatureMark,
-  'done' | 'review' | 'stuck' | 'on_hold'
-> = {
-  new: 'done',
-  changed: 'review',
+export const STORY_PLAN_MARK_TONES: Record<StoryPlanFeatureMark, ProcessStatusTone> = {
+  new: 'review',
+  changed: 'on_hold',
   dropped: 'stuck',
-  unchanged: 'on_hold',
+  unchanged: 'empty',
 }
-
-/** The story's link to the planning run, where its gate is decided. */
-export const STORY_PLAN_OPEN_RUN = {
-  ready: 'Decide the plan',
-  other: 'Open the planning run',
-} as const
 
 /** Above Approve: the open questions that will take their recommended answer. */
 export const STORY_PLAN_OPEN_QUESTIONS_LINE = (count: number): string =>

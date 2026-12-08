@@ -481,6 +481,7 @@ export function ProjectEditorForm({
       {mode === 'edit' ? (
         <TicketConnectionPicker
           value={form.metadata.ticketConnection}
+          usedIn={{ projectId: form.id }}
           writeBack={connectorWriteBackOf(
             { metadata: form.metadata, mainGroupId: form.mainGroupId },
             groups,

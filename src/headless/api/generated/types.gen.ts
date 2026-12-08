@@ -37906,8 +37906,16 @@ export type StoryPlanQuestion = {
   id: string
   question: string
   answers: Array<string>
+  effects?: Array<string>
   featureId?: string
   answer?: string
+}
+
+export type StoryPlanAsk = {
+  question: string
+  answers: Array<string>
+  effects?: Array<string>
+  featureId?: string
 }
 
 export type StoryPlanChangeRequest = {
@@ -37932,6 +37940,19 @@ export type StoryPlanSpecChange = {
   field: StoryPlanStoryField
   before?: unknown
   after?: unknown
+}
+
+export type StoryPlanFieldChange = {
+  field: StoryPlanFeatureField
+  before?: unknown
+  after: unknown
+}
+
+export type StoryPlanFeatureChange = {
+  featureId: string
+  title: string
+  mark: 'new' | 'changed'
+  fields: Array<StoryPlanFieldChange>
 }
 
 export type StoryPlanFeatureView = {
@@ -37963,6 +37984,7 @@ export type StoryPlanReading = {
   draft: StoryPlanDraft
   view: StoryPlanView
   planned: Story
+  featureChanges: Array<StoryPlanFeatureChange>
 }
 
 export type Drafted =
@@ -85235,6 +85257,72 @@ export type StartStoryWorkResponses = {
 }
 
 export type StartStoryWorkResponse = StartStoryWorkResponses[keyof StartStoryWorkResponses]
+
+export type StartStoryReadinessChatData = {
+  body?: never
+  path: {
+    projectId: string
+    storyId: string
+  }
+  query?: never
+  url: '/api/v1/projects/{projectId}/stories/{storyId}/readiness-chat'
+}
+
+export type StartStoryReadinessChatErrors = {
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type StartStoryReadinessChatError =
+  StartStoryReadinessChatErrors[keyof StartStoryReadinessChatErrors]
+
+export type StartStoryReadinessChatResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    context: ChatContext
+    /**
+     * The story’s own chat, the one Discuss opens.
+     */
+    chatContextId: string
+    /**
+     * Whether the agent is on it; when not, the chat holds the message for its first turn.
+     */
+    turnStarted: boolean
+  }
+}
+
+export type StartStoryReadinessChatResponse =
+  StartStoryReadinessChatResponses[keyof StartStoryReadinessChatResponses]
 
 export type SuggestLaunchSetupData = {
   body: {

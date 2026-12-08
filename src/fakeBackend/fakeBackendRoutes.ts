@@ -95,6 +95,8 @@ import type {
   GetGitLocalDiffData,
   GetGitLocalDiffResponse,
   GetGitLogData,
+  ListUnifiedGitBranchesData,
+  ListUnifiedGitBranchesResponse,
   GetGitLogResponse,
   GetKnowledgeEvaluationSettingsData,
   GetKnowledgeEvaluationSettingsResponse,
@@ -349,7 +351,7 @@ import {
 import { FAKE_CONTEXT_READOUT } from './fixtures/chatContext'
 import { PLAY_INDEX } from './fixtures/design'
 import { FAKE_FEATURE_REQUESTS } from './fixtures/featureRequests'
-import { fakeGitBundle, LOG } from './fixtures/git'
+import { BRANCHES, DONE_GIT, fakeGitBundle, LOG } from './fixtures/git'
 import { codeOnlyOverview } from './fixtures/knowledge'
 import { FAKE_DATA_SUBSCRIPTIONS, FAKE_SOURCE_RECORDS, TASK_SOURCE } from './fixtures/liveData'
 import {
@@ -716,6 +718,10 @@ const READS: readonly FakeRoute[] = [
   read<GetGitBundleData, GetGitBundleResponse>(
     '/api/v1/projects/{projectId}/git/bundle',
     ({ query }) => fakeGitBundle(Number(query.get('maxCount') ?? LOG.length)),
+  ),
+  read<ListUnifiedGitBranchesData, ListUnifiedGitBranchesResponse>(
+    '/api/v1/projects/{projectId}/git/branches/unified',
+    () => ({ ...DONE_GIT, branches: BRANCHES }),
   ),
   read<GetGitLogData, GetGitLogResponse>('/api/v1/projects/{projectId}/git/log', () => ({
     commits: LOG,

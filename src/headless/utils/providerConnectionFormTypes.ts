@@ -1,4 +1,4 @@
-import type { SignInSessionState } from 'thefactory-tools/types'
+import type { ProviderConnectionScope, SignInSessionState } from 'thefactory-tools/types'
 
 /** The two kinds of Jira API token a person can make at id.atlassian.com. */
 export type JiraTokenType = 'scoped' | 'classic'
@@ -55,7 +55,8 @@ export type ProviderConnectionSpec = {
 
 /**
  * What starting a sign-in sends. `connectionId` renews that connection in place;
- * `clientId` is the person's own Slack app's; `region` is the region an AWS sign-in goes to.
+ * `clientId` is the person's own Slack app's; `region` is the region an AWS sign-in goes to;
+ * `scope` is who a new connection is used by.
  */
 export type ProviderOAuthStartBody = {
   name: string
@@ -63,6 +64,7 @@ export type ProviderOAuthStartBody = {
   connectionId?: string
   clientId?: string
   region?: string
+  scope?: ProviderConnectionScope
 }
 
 /** A sign-in the backend opened: what its end is told under, and the session the app shows. */

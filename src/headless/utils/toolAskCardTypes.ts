@@ -167,3 +167,11 @@ export type ToolAskRowView = {
   /** "Cannot be undone", on an ask that throws something away for good. */
   tag?: string
 }
+
+/** The fields a card's problem is about, each a button that takes the person to it. */
+export type ToolAskProblemFields = {
+  /** Said before the names, such as "Still needed:". */
+  lead: string
+  fields: readonly { key: string; name: string }[]
+  onPick: (key: string) => void
+}

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
+import type { StoryPlanReading } from 'thefactory-tools/types'
 
 import { useAuth } from '../api/AuthContext'
 import { storyPlanGateView } from '../utils/storyPlanGate'
@@ -6,6 +7,8 @@ import type { StoryPlanGateView, StoryPlanState } from '../utils/storyPlanGateTy
 import { StoryPlanStore } from './storyPlanStore'
 
 export type UseStoryPlan = {
+  /** The plan as the host reads it, with the answers on their way shown; undefined until read. */
+  reading: StoryPlanReading | undefined
   /** The gate's view of the plan; undefined until read, or while the story is not being planned. */
   view: StoryPlanGateView | undefined
   loaded: boolean
@@ -39,6 +42,7 @@ export function useStoryPlan(
   }, [token, store, revision])
   return useMemo(
     () => ({
+      reading: state?.reading,
       view: state?.reading ? storyPlanGateView(state.reading) : undefined,
       loaded: state?.loaded ?? false,
       error: state?.error ?? null,

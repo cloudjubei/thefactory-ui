@@ -15,6 +15,7 @@ import { useOptionalProjectsGroups } from '../contexts/ProjectsGroupsContext'
 import { useProjects } from '../contexts/ProjectsContext'
 import {
   processLaunchDraft,
+  processLaunchGaps,
   processLaunchInputValues,
   processLaunchMarked,
   processLaunchPlainProblem,
@@ -28,6 +29,7 @@ import {
 } from '../utils/processLaunchFormConstants'
 import type {
   ProcessLaunchDraft,
+  ProcessLaunchGap,
   ProcessLaunchInputValues,
   ProcessLaunchProblem,
   ProcessLaunchRepos,
@@ -53,6 +55,8 @@ export type UseProcessRunLaunch = {
   problem: ProcessLaunchProblem | undefined
   /** The problems drawn in red: of fields edited and left, or all once Start run was pressed. */
   marked: readonly ProcessLaunchProblem[]
+  /** Every field the form still needs, by name, in the order it draws them. */
+  gaps: readonly ProcessLaunchGap[]
 }
 
 /** The serve stack a project answers to: its own, else its main group's; none for a group. */
@@ -161,12 +165,20 @@ export function useProcessRunLaunch(input: {
       : undefined
   }, [inputs, draft, form?.problem])
 
-  const marked = useMemo(
-    () => (inputs && draft ? processLaunchMarked(processLaunchProblems(inputs, draft), draft) : []),
+  const problems = useMemo(
+    () => (inputs && draft ? processLaunchProblems(inputs, draft) : []),
     [inputs, draft],
   )
+  const marked = useMemo(
+    () => (draft ? processLaunchMarked(problems, draft) : []),
+    [problems, draft],
+  )
+  const gaps = useMemo(
+    () => (inputs && draft ? processLaunchGaps(inputs, draft, problems) : []),
+    [inputs, draft, problems],
+  )
 
-  return { form, refusal, repos, draft, setDraft, inputValues, problem, marked }
+  return { form, refusal, repos, draft, setDraft, inputValues, problem, marked, gaps }
 }
 
 export type UseProcessLaunchStart = {

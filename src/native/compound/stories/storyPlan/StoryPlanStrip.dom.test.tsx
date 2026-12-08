@@ -1,0 +1,181 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+vi.mock(
+  'react-native',
+  async () => (await import('../../supervisor/nativeTestMocks')).reactNativeMock,
+)
+vi.mock('../../../hooks/useNativeTheme', async () => {
+  const tokens = await import('../../../../tokens/native')
+  return {
+    useNativeTheme: () => ({ theme: tokens.nativeLightTheme, status: tokens.nativeLightStatus }),
+  }
+})
+vi.mock('../../../primitives/Button', async () => ({
+  Button: (await import('./nativeStoryPlanMocks')).nativePrimitivesMock.Button,
+}))
+vi.mock('../../../primitives/Textarea', async () => ({
+  Textarea: (await import('./nativeStoryPlanMocks')).nativePrimitivesMock.Textarea,
+}))
+vi.mock('../../process/ParkNoteComposer', () => ({
+  default: ({
+    initialDraft,
+    onDraftChange,
+    onSend,
+    onCancel,
+  }: {
+    initialDraft?: string
+    onDraftChange?: (draft: string) => void
+    onSend: (note: string) => void
+    onCancel: () => void
+  }) => (
+    <div>
+      <span data-testid="note-draft">{initialDraft}</span>
+      <button onClick={() => onDraftChange?.('Keep the rework, drop the rest')}>Type note</button>
+      <button onClick={() => onSend('Keep the rework')}>Send note</button>
+      <button onClick={onCancel}>Cancel note</button>
+    </div>
+  ),
+}))
+
+import {
+  STORY_PLAN_REJECT_CONFIRM,
+  STORY_PLAN_REVIEW_COPY,
+  STORY_PLAN_REVIEW_STAGES,
+  storyPlanDecisions,
+  storyPlanReviewButtons,
+} from '../../../../headless'
+import { storyPlanReviewOf } from '../../../../headless/utils/storyPlanReview.fixture'
+import StoryPlanStrip from './StoryPlanStrip'
+
+afterEach(cleanup)
+
+describe('native StoryPlanStrip — the plan waits', () => {
+  it('reads Review the plan, the questions left, the counts and the three answers', () => {
+    const jump = vi.fn()
+    const onOpenRun = vi.fn()
+    render(<StoryPlanStrip review={storyPlanReviewOf(undefined, { jump })} onOpenRun={onOpenRun} />)
+    expect(screen.getByText(STORY_PLAN_REVIEW_COPY.title)).toBeTruthy()
+    fireEvent.click(screen.getByText('2 of 2 questions to answer'))
+    expect(jump).toHaveBeenCalledWith('question:q-retry')
+    fireEvent.click(screen.getByText('1 changed'))
+    expect(jump).toHaveBeenLastCalledWith('feature:tests')
+    expect(screen.getByText('1 unchanged')).toBeTruthy()
+    fireEvent.click(screen.getByText(STORY_PLAN_REVIEW_COPY.openRun))
+    expect(onOpenRun).toHaveBeenCalledWith('plan-run')
+    expect(screen.getByText('Reject')).toBeTruthy()
+    expect(screen.getByText('Request changes')).toBeTruthy()
+    expect(screen.getByText('Approve plan')).toBeTruthy()
+  })
+
+  it('switches Only what the plan changes', () => {
+    const setOnly = vi.fn()
+    render(
+      <StoryPlanStrip review={storyPlanReviewOf(undefined, { setOnly })} onOpenRun={vi.fn()} />,
+    )
+    fireEvent.click(screen.getByRole('switch', { name: STORY_PLAN_REVIEW_COPY.only }))
+    expect(setOnly).toHaveBeenCalledWith(false)
+  })
+
+  it('approves, opens the note, and asks before rejecting', () => {
+    const decide = vi.fn()
+    const setNoteOpen = vi.fn()
+    render(
+      <StoryPlanStrip
+        review={storyPlanReviewOf(undefined, { decide, setNoteOpen })}
+        onOpenRun={vi.fn()}
+      />,
+    )
+    fireEvent.click(screen.getByText('Approve plan'))
+    expect(decide).toHaveBeenCalledWith('approve')
+    fireEvent.click(screen.getByText('Request changes'))
+    expect(setNoteOpen).toHaveBeenCalledWith(true)
+    fireEvent.click(screen.getByText('Reject'))
+    fireEvent.click(screen.getByText(STORY_PLAN_REJECT_CONFIRM.cancel))
+    expect(decide).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByText('Reject'))
+    fireEvent.click(screen.getByText(STORY_PLAN_REJECT_CONFIRM.confirm))
+    expect(decide).toHaveBeenLastCalledWith('reject')
+  })
+
+  it('starts the note from the words already typed, keeping every edit in the review', () => {
+    const setNote = vi.fn()
+    render(
+      <StoryPlanStrip
+        review={storyPlanReviewOf(undefined, {
+          noteOpen: true,
+          note: 'Keep the rework',
+          setNote,
+        })}
+        onOpenRun={vi.fn()}
+      />,
+    )
+    expect(screen.getByTestId('note-draft').textContent).toBe('Keep the rework')
+    fireEvent.click(screen.getByText('Type note'))
+    expect(setNote).toHaveBeenCalledWith('Keep the rework, drop the rest')
+  })
+
+  it('sends the note to the planner, or puts it away', () => {
+    const decide = vi.fn()
+    const setNoteOpen = vi.fn()
+    render(
+      <StoryPlanStrip
+        review={storyPlanReviewOf(undefined, { decide, setNoteOpen, noteOpen: true })}
+        onOpenRun={vi.fn()}
+      />,
+    )
+    expect(screen.getByText(STORY_PLAN_REVIEW_COPY.notePrompt)).toBeTruthy()
+    fireEvent.click(screen.getByText('Send note'))
+    expect(decide).toHaveBeenCalledWith('request-changes', 'Keep the rework')
+    fireEvent.click(screen.getByText('Cancel note'))
+    expect(setNoteOpen).toHaveBeenCalledWith(false)
+  })
+
+  it('holds every answer while one is on its way, and says why one failed', () => {
+    render(
+      <StoryPlanStrip
+        review={storyPlanReviewOf(undefined, {
+          buttons: storyPlanReviewButtons(storyPlanDecisions('ready', 'approve')),
+          error: 'Refused',
+        })}
+        onOpenRun={vi.fn()}
+      />,
+    )
+    for (const label of ['Reject', 'Request changes', 'Approve plan']) {
+      expect((screen.getByText(label) as HTMLButtonElement).disabled).toBe(true)
+    }
+    expect(screen.getByText('Refused')).toBeTruthy()
+  })
+})
+
+describe('native StoryPlanStrip — once decided', () => {
+  it.each(['approved', 'rejected', 'revising'] as const)('is one quiet line when %s', (stage) => {
+    const { title, line } = STORY_PLAN_REVIEW_STAGES[stage]
+    render(
+      <StoryPlanStrip
+        review={storyPlanReviewOf(undefined, {
+          stage,
+          waiting: false,
+          view: undefined,
+          title,
+          line: line!,
+        })}
+        onOpenRun={vi.fn()}
+      />,
+    )
+    expect(screen.getByText(title)).toBeTruthy()
+    expect(screen.getByText(line!)).toBeTruthy()
+    expect(screen.queryByText('Approve plan')).toBeNull()
+    expect(screen.queryByRole('switch')).toBeNull()
+  })
+
+  it('is nothing without a planning run', () => {
+    const { container } = render(
+      <StoryPlanStrip
+        review={storyPlanReviewOf(undefined, { stage: undefined })}
+        onOpenRun={vi.fn()}
+      />,
+    )
+    expect(container.innerHTML).toBe('')
+  })
+})

@@ -15,3 +15,6 @@ export const DRAG_LIFTED_SCALE = 1.02
 
 /** The height assumed for a row the list has not laid out yet. */
 export const DRAG_ESTIMATED_ROW_HEIGHT = 64
+
+/** How far below the list's top a revealed row or point stops. */
+export const DRAG_REVEAL_MARGIN = 8

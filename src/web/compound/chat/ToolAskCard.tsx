@@ -1,4 +1,4 @@
-import type { ComponentType, ReactNode } from 'react'
+import { Fragment, type ComponentType, type ReactNode } from 'react'
 import { Button } from '../../primitives/Button'
 import {
   IconBranch,
@@ -14,6 +14,7 @@ import {
   IconPlay,
   IconStop,
   IconUpload,
+  IconWarningTriangle,
   IconWrench,
 } from '../../icons'
 import RichText from '../files/RichText'
@@ -21,6 +22,7 @@ import { TOOL_ASK_COPY } from '../../../headless/utils/toolAskCardConstants'
 import type {
   ToolAskCardView,
   ToolAskDecidedLine,
+  ToolAskProblemFields,
   ToolAskIcon,
   ToolAskScopeOption,
 } from '../../../headless/utils/toolAskCardTypes'
@@ -52,8 +54,10 @@ export type ToolAskCardProps = {
   error?: string | null
   /** Why the card cannot be approved as it stands. */
   problem?: string
-  /** How the problem is said: quietly as a hint, or as an error. Defaults to an error. */
+  /** How the problem is said: as a warning before the person acts, or as an error. Defaults to an error. */
   problemTone?: 'hint' | 'error'
+  /** The fields the problem is about, each a button to it, said in place of the problem. */
+  problemFields?: ToolAskProblemFields
   /**
    * Pressing the verb while there is a problem: the verb still looks held, and
    * pressing it calls this rather than approving. Omitted: the verb cannot be pressed.
@@ -82,6 +86,7 @@ export default function ToolAskCard({
   error,
   problem,
   problemTone = 'error',
+  problemFields,
   onBlockedApprove,
   ready = true,
   headerAction,
@@ -133,9 +138,28 @@ export default function ToolAskCard({
       <div className="flex shrink-0 flex-col gap-1.5 border-t border-(--border-subtle) px-3.5 py-2.5">
         {problem ? (
           <div
-            className={`text-[12px] ${problemTone === 'hint' ? 'text-(--text-muted)' : 'text-(--status-stuck-soft-fg)'}`}
+            className={`flex items-start gap-1.5 text-[12px] ${problemTone === 'hint' ? 'text-(--status-working-soft-fg)' : 'text-(--status-stuck-soft-fg)'}`}
           >
-            {problem}
+            <IconWarningTriangle className="mt-px size-3.5 shrink-0" />
+            {problemFields && problemFields.fields.length > 0 ? (
+              <span className="min-w-0">
+                {problemFields.lead}{' '}
+                {problemFields.fields.map((field, at) => (
+                  <Fragment key={field.key}>
+                    {at > 0 ? ', ' : null}
+                    <button
+                      type="button"
+                      onClick={() => problemFields.onPick(field.key)}
+                      className="font-semibold underline decoration-dotted underline-offset-2 hover:decoration-solid"
+                    >
+                      {field.name}
+                    </button>
+                  </Fragment>
+                ))}
+              </span>
+            ) : (
+              <span className="min-w-0">{problem}</span>
+            )}
           </div>
         ) : null}
         {error ? (

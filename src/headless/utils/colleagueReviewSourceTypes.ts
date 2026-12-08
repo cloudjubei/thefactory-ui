@@ -18,12 +18,21 @@ export type ReviewSourceSettings = GetColleagueReviewSourceResponse['settings'] 
 }
 
 /** A group's watched Slack thread as the backend tells it, with what it brought. */
-export type ReviewSourceStatus = Omit<GetColleagueReviewSourceResponse, 'settings'> & {
+export type ReviewSourceStatus = Omit<
+  GetColleagueReviewSourceResponse,
+  'settings' | 'connection'
+> & {
   settings: ReviewSourceSettings
+  connection?: ReviewSourceConnection
 }
 
-/** The connection the watched thread is read through. */
-export type ReviewSourceConnection = NonNullable<ReviewSourceStatus['connection']>
+type ReviewSourceConnectionRead = NonNullable<GetColleagueReviewSourceResponse['connection']>
+
+/** The connection the watched thread is read through; `out-of-scope` once its Used by leaves the group out, `problem` saying so. */
+export type ReviewSourceConnection = Omit<ReviewSourceConnectionRead, 'status'> & {
+  status: ReviewSourceConnectionRead['status'] | 'out-of-scope'
+  problem?: string
+}
 
 /** The latest read of the watched thread. */
 export type ReviewSourcePoll = NonNullable<ReviewSourceStatus['lastPoll']>

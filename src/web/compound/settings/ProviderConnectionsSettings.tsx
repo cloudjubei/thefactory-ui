@@ -1,8 +1,14 @@
 import { useState } from 'react'
 import {
+  CONNECTION_SCOPE_COPY,
+  connectionScopeLabel,
+  connectionScopeOf,
+  connectionScopeSections,
+  extractErrorMessage,
   providerConnectionLine,
   providerSignInsShown,
   useAppSettings,
+  useConnectionScopeNames,
   useProviderConnections,
   withoutProviderSignIns,
 } from '../../../headless'
@@ -16,17 +22,21 @@ import NavIndicator from '../shell/NavIndicator'
 import ProviderConnectionsForm from './ProviderConnectionsForm'
 import ImportTicketsModal from './ImportTicketsModal'
 import ProviderSignInRow from './ProviderSignInRow'
+import ConnectionScopeChip from './ConnectionScopeChip'
+import ConnectionUsedByEditor from './ConnectionUsedByEditor'
 
 type ModalRoute =
   | { kind: 'create' }
   | { kind: 'edit'; connection: GetProviderConnectionResponse }
   | { kind: 'delete'; connection: GetProviderConnectionResponse }
   | { kind: 'import'; connection: GetProviderConnectionResponse }
+  | { kind: 'usedBy'; connection: GetProviderConnectionResponse }
 
 /**
  * Manage ticket-provider connections (GitHub Issues / Jira / Azure DevOps) and import items
  * assigned to you into a project as Stories, and the providers signed in to as you (AWS).
- * Mirrors `GitCredentialsSettings`.
+ * The one place listing every connection, under who uses it (Everywhere, each group, each
+ * project, Not used anywhere), each with its Used by to change. Mirrors `GitCredentialsSettings`.
  */
 export default function ProviderConnectionsSettings() {
   const {
@@ -36,13 +46,82 @@ export default function ProviderConnectionsSettings() {
     newItems,
     createConnection,
     updateConnection,
+    setConnectionScope,
     deleteConnection,
     oauth,
   } = useProviderConnections()
   const { settings } = useAppSettings()
   const look = inkBadgeLook(settings.userPreferences)
+  const names = useConnectionScopeNames()
   const [modal, setModal] = useState<ModalRoute | null>(null)
+  const [scopeError, setScopeError] = useState<string | null>(null)
   const ticketConnections = withoutProviderSignIns(connections)
+  const sections = connectionScopeSections(ticketConnections, names)
+
+  const saveScope = (id: string, change: Parameters<typeof setConnectionScope>[1]) => {
+    setModal(null)
+    setScopeError(null)
+    setConnectionScope(id, change).catch((err: unknown) =>
+      setScopeError(extractErrorMessage(err, CONNECTION_SCOPE_COPY.saveFailed)),
+    )
+  }
+
+  const row = (c: GetProviderConnectionResponse, key: string) => {
+    const badge = connectorNewItemsIndicator(newItems[c.id])
+    return (
+      <div key={key} className="p-3 flex flex-row items-center gap-2 justify-between">
+        <div className="min-w-0 flex-1 flex flex-col gap-1">
+          <div className="min-w-0">
+            <div className="font-medium truncate">{c.name}</div>
+            <div className="text-sm text-(--text-secondary) truncate">
+              {providerConnectionLine(c)}
+            </div>
+          </div>
+          <div className="min-w-0">
+            <ConnectionScopeChip
+              label={connectionScopeLabel(connectionScopeOf(c), names)}
+              onPress={() => setModal({ kind: 'usedBy', connection: c })}
+            />
+          </div>
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <Button
+            onClick={() => setModal({ kind: 'import', connection: c })}
+            variant="secondary"
+            size="sm"
+            title={navRowTitle('Import tickets', badge)}
+          >
+            Import tickets
+            <span className="-my-1 flex">
+              <NavIndicator
+                indicator={badge}
+                badgeColors={settings.notifications.badgeColors}
+                look={look}
+              />
+            </span>
+          </Button>
+          <Button
+            onClick={() => setModal({ kind: 'edit', connection: c })}
+            variant="outline"
+            size="icon"
+            title="Edit"
+            aria-label="Edit"
+          >
+            <IconEdit className="w-4 h-4" />
+          </Button>
+          <Button
+            onClick={() => setModal({ kind: 'delete', connection: c })}
+            variant="danger"
+            size="icon"
+            title="Delete"
+            aria-label="Delete"
+          >
+            <IconDelete className="w-4 h-4" />
+          </Button>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="max-w-4xl">
@@ -58,69 +137,43 @@ export default function ProviderConnectionsSettings() {
       </div>
 
       {loadError && <Alert>{loadError.message}</Alert>}
+      {scopeError && <Alert>{scopeError}</Alert>}
 
-      <div className="border rounded-md divide-y border-(--border-subtle) divide-(--border-subtle)">
+      <div className="flex flex-col gap-4">
         {!isLoaded ? (
-          <div className="p-4 text-sm text-(--text-secondary)">Loading…</div>
+          <div className="border rounded-md p-4 text-sm text-(--text-secondary) border-(--border-subtle)">
+            Loading…
+          </div>
         ) : ticketConnections.length === 0 ? (
-          <div className="p-4 text-sm text-(--text-secondary)">
+          <div className="border rounded-md p-4 text-sm text-(--text-secondary) border-(--border-subtle)">
             No ticket connections yet. Click + to connect Jira, GitHub Issues or Azure DevOps.
           </div>
         ) : (
-          ticketConnections.map((c) => {
-            const badge = connectorNewItemsIndicator(newItems[c.id])
-            return (
-              <div key={c.id} className="p-3 flex flex-row items-center gap-2 justify-between">
-                <div className="min-w-0 flex-1">
-                  <div className="font-medium truncate">{c.name}</div>
-                  <div className="text-sm text-(--text-secondary) truncate">
-                    {providerConnectionLine(c)}
-                  </div>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <Button
-                    onClick={() => setModal({ kind: 'import', connection: c })}
-                    variant="secondary"
-                    size="sm"
-                    title={navRowTitle('Import tickets', badge)}
-                  >
-                    Import tickets
-                    <span className="-my-1 flex">
-                      <NavIndicator
-                        indicator={badge}
-                        badgeColors={settings.notifications.badgeColors}
-                        look={look}
-                      />
-                    </span>
-                  </Button>
-                  <Button
-                    onClick={() => setModal({ kind: 'edit', connection: c })}
-                    variant="outline"
-                    size="icon"
-                    title="Edit"
-                    aria-label="Edit"
-                  >
-                    <IconEdit className="w-4 h-4" />
-                  </Button>
-                  <Button
-                    onClick={() => setModal({ kind: 'delete', connection: c })}
-                    variant="danger"
-                    size="icon"
-                    title="Delete"
-                    aria-label="Delete"
-                  >
-                    <IconDelete className="w-4 h-4" />
-                  </Button>
-                </div>
+          sections.map((section) => (
+            <section key={section.key} className="flex flex-col gap-1.5">
+              <div className="flex items-baseline gap-2">
+                <h3 className="text-sm font-semibold">{section.title}</h3>
+                {section.kind === 'group' || section.kind === 'project' ? (
+                  <span className="text-[11px] text-(--text-muted)">
+                    {section.kind === 'group'
+                      ? CONNECTION_SCOPE_COPY.groupTag
+                      : CONNECTION_SCOPE_COPY.projectTag}
+                  </span>
+                ) : null}
               </div>
-            )
-          })
+              <div className="border rounded-md divide-y border-(--border-subtle) divide-(--border-subtle)">
+                {section.connections.map((c) => row(c, `${section.key}:${c.id}`))}
+              </div>
+            </section>
+          ))
         )}
-        {isLoaded
-          ? providerSignInsShown(oauth.setup, connections).map((provider) => (
+        {isLoaded && providerSignInsShown(oauth.setup, connections).length > 0 ? (
+          <div className="border rounded-md divide-y border-(--border-subtle) divide-(--border-subtle)">
+            {providerSignInsShown(oauth.setup, connections).map((provider) => (
               <ProviderSignInRow key={provider} provider={provider} />
-            ))
-          : null}
+            ))}
+          </div>
+        ) : null}
       </div>
 
       <div className="text-[12px] text-(--text-secondary) mt-2">
@@ -158,6 +211,20 @@ export default function ProviderConnectionsSettings() {
           title={`Import tickets · ${modal.connection.name}`}
         >
           <ImportTicketsModal connection={modal.connection} onClose={() => setModal(null)} />
+        </Modal>
+      )}
+      {modal?.kind === 'usedBy' && (
+        <Modal
+          isOpen
+          onClose={() => setModal(null)}
+          title={CONNECTION_SCOPE_COPY.editTitle(modal.connection.name)}
+        >
+          <ConnectionUsedByEditor
+            scope={connectionScopeOf(modal.connection)}
+            names={names}
+            onSave={(change) => saveScope(modal.connection.id, change)}
+            onCancel={() => setModal(null)}
+          />
         </Modal>
       )}
       {modal?.kind === 'delete' && (

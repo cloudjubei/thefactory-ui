@@ -123,6 +123,7 @@ import { RECORDING_SITES_VIEWS } from './recordingSitesViews'
 import { SIGN_IN_SESSION_VIEWS } from './signInSessionViews'
 import { CLI_SIGN_IN_VIEWS } from './cliSignInViews'
 import { AWS_SIGN_IN_VIEWS } from './awsSignInViews'
+import { CONNECTION_SCOPE_VIEWS } from './connectionScopeViews'
 import { REVIEW_CLOSE_VIEWS } from './reviewCloseViews'
 import { REVIEW_RUN_ROUNDS_VIEWS } from './reviewRunRoundsViews'
 import { REVIEW_RUN_PAGE_VIEWS } from './reviewRunPageViews'
@@ -146,6 +147,7 @@ import { GROUP_RUN_ADD_LEG_VIEWS } from './groupRunAddLegViews'
 import { GROUP_STORY_VIEWS } from './groupStoryViews'
 import { OWNER_TOOLS_VIEWS } from './ownerToolsViews'
 import { PLAN_APPROVED_VIEWS } from './planApprovedViews'
+import { STORY_PLAN_REVIEW_VIEWS } from './storyPlanReviewViews'
 import { CHAT_MESSAGING_VIEWS } from './chatMessagingViews'
 import { VIDEO_TIMELINE_VIEWS } from './videoTimelineViews'
 import { RUN_THROUGH_PLAYER, RUN_THROUGH_VIEWS } from './runThroughViews'
@@ -840,6 +842,7 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...SIGN_IN_SESSION_VIEWS,
   ...CLI_SIGN_IN_VIEWS,
   ...AWS_SIGN_IN_VIEWS,
+  ...CONNECTION_SCOPE_VIEWS,
   ...IN_APP_SIGN_IN_VIEWS,
   ...REVIEW_RUN_ROUNDS_VIEWS,
   ...REVIEW_CLOSE_VIEWS,
@@ -854,6 +857,7 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...GROUP_STORY_VIEWS,
   ...OWNER_TOOLS_VIEWS,
   ...PLAN_APPROVED_VIEWS,
+  ...STORY_PLAN_REVIEW_VIEWS,
   ...RUN_THROUGH_VIEWS,
   ...TRY_IT_VIEWS,
   ...CHECK_RUN_VIEWS,

@@ -191,12 +191,14 @@ export const SUPERVISOR_QUEUE_VIEWS: readonly NativeView[] = [
   },
   {
     id: 'story-readiness-badge',
-    title: 'Story readiness badge (?state=ready|problems, ?theme=dark)',
+    title:
+      'Story readiness badge (?state=ready|problems|pinned|deferred-feature|deferred-story, ?theme=dark)',
     render: (address) => (
       <Phone>
         <StoryReadinessBadge
           view={readinessFixture(readinessCase(address.get('state')))}
           onOpenFeature={noop}
+          onFix={noop}
         />
       </Phone>
     ),

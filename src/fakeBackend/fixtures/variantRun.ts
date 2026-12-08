@@ -1,5 +1,7 @@
 import type {
   GetProcessRunEvidenceResponse,
+  GitLogCommit,
+  GitUnifiedBranch,
   ProcessDefinition,
   ProcessInput,
   ReviewEvidenceRef,
@@ -598,4 +600,56 @@ export function fakeComparePreview() {
     baseBranches: { current: 'main', preselected: 'main', branches: ['main', 'dev'] },
     defaultCaps: { spendUsdCap: 20, wallClockMs: 28_800_000, maxIterations: 2 },
   }
+}
+
+/** The branches of the repo a compare launch tries, local and remote, as `GET git/branches/unified` answers. */
+export const FAKE_COMPARE_BRANCHES: GitUnifiedBranch[] = [
+  { name: 'main', isLocal: true, isRemote: true, isDefault: true },
+  { name: 'dev', isLocal: true, isRemote: true, current: true },
+  { name: 'fix/sign-up-timeout', isLocal: true, isRemote: true },
+  { name: 'fix/reminder-time-zone', isLocal: true, isRemote: false },
+  { name: 'feature/short-sign-up', isLocal: true, isRemote: true },
+  { name: 'feature/morning-reminder', isLocal: false, isRemote: true },
+]
+
+const COMPARE_COMMITS: readonly [string, string, number][] = [
+  ['3f9c2a7e1b4d6085c2e9a1f37b6d40e8a5c21d93', 'Fix reminder time zone for people abroad', 2],
+  ['b71f03d94c2e8a15f6b3d0e7a9c41258e6f0b3a1', 'Short sign-up: two steps instead of four', 5],
+  ['9ad27e1c58b0f34a6d2e917c3b5f08a4e6d1c720', 'Fix sign-up timeout on slow networks', 26],
+  ['e58b3c04a7d19f2b6c8e0a35d1f7b94c2e6a8d13', 'Morning reminder: earlier default time', 49],
+  ['c20e5f8b3a6d914e7c0f2b58a1d3e69f4b7c0a25', 'Log each check-in step', 73],
+  ['4e1c9a2d7b5f08e3a6c19d42f0b8e57a3c6d9e14', 'Plans: weekly view', 120],
+  ['7d3e0b6a9c2f51e48b7a0d36c9f2e15b8a4d7c60', 'Fix streak count after midnight', 170],
+  ['a8f41c6e2d9b07f35a1c8e64b2d0f97e3c5a1b48', 'Update dependencies', 260],
+]
+
+/** The repo's recent commits, newest first, as `GET git/log` answers, written hours before `now`. */
+export function fakeCompareLog(now: number): GitLogCommit[] {
+  return COMPARE_COMMITS.map(([hash, subject, hours], at) => ({
+    hash,
+    parents: COMPARE_COMMITS[at + 1] ? [COMPARE_COMMITS[at + 1]![0]] : [],
+    subject,
+    authorName: 'Sam Lee',
+    authorEmail: 'sam@example.invalid',
+    authorDate: now - hours * 3_600_000,
+    refs: [],
+  }))
+}
+
+/** A compare launch with two gaps left: the days, and what we are looking for. */
+export const FAKE_COMPARE_TWO_GAPS = {
+  reviews: 'each',
+  person: 'c1',
+  product: 'c3',
+  variants: [
+    {
+      label: 'Current',
+      values: {
+        refs: [
+          { role: 'backend', ref: 'main' },
+          { role: 'web', ref: 'main' },
+        ],
+      },
+    },
+  ],
 }

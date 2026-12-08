@@ -171,9 +171,21 @@ function BoardRows({ added }: { added: boolean }) {
 }
 
 function Readiness({ which }: { which: ReadinessCase }) {
+  const [anchor, setAnchor] = useState<HTMLDivElement | null>(null)
+  useEffect(() => {
+    if (which === 'pinned') anchor?.querySelector('button')?.click()
+  }, [anchor, which])
   return (
     <Column>
-      <StoryReadinessBadge view={readinessFixture(which)} onOpenFeature={noop} />
+      <div ref={setAnchor} className="flex flex-col items-start gap-2">
+        <span className="text-[15px] font-semibold text-(--text-primary)">
+          Readiness badge on stories
+        </span>
+        <StoryReadinessBadge view={readinessFixture(which)} onOpenFeature={noop} onFix={noop} />
+        <span className="text-[13px] text-(--text-secondary)">
+          The story header below the badge stays where it is.
+        </span>
+      </div>
     </Column>
   )
 }
@@ -191,6 +203,7 @@ function ReadinessBoard() {
           <StoryReadinessBadge
             view={readinessFixture(story.id === 'board-ready' ? 'ready' : 'problems')}
             onOpenFeature={noop}
+            onFix={noop}
           />
         )}
       />
@@ -340,7 +353,7 @@ export const SUPERVISOR_QUEUE_SCENES: Scene[] = [
     component: 'StoryReadinessBadge · storyReadinessView',
     group: 'Project',
     description:
-      'A story’s readiness, from the same check the planner and the queue read: “Ready”, or “Not ready · n”. Pressing it lists what the story lacks; a feature’s line opens that feature. On the stories board it sits under each card, through the board’s card footer.',
+      'A story’s readiness, from the same check the planner and the queue read: “Ready”, or “Not ready · n”, each explained on hover; none on a done or deferred story, and deferred features never count. Not ready floats what the story lacks over the page, never pushing it down: hover shows it, a click pins it until its close button, a click outside or Escape. A feature’s line opens that feature; Fix these starts the story’s chat on an agent briefed to fill it all in, the chat opening at once. On the stories board it sits under each card, through the board’s card footer.',
     states: [
       ...READINESS_CASES.map((item) => ({
         id: item.id,
