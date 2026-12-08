@@ -88,6 +88,51 @@ describe.each([
     expect(screen.queryByRole('button')).toBeNull()
   })
 
+  it.each(['posted', 'manual-confirmed'] as const)(
+    'resumes review tracking from %s without asking to send or confirm again',
+    (delivery) => {
+      const onDeliver = vi.fn(async () => true)
+      const props = { busy: false, acting: undefined, onDeliver, onCopy: undefined }
+      const recorded: GroupReviewHandoffView = { ...manual, delivery, action: 'resume-tracking' }
+      const { rerender } = render(<Handoff {...props} view={recorded} />)
+      expect(screen.getByText(copy.resumeDetail)).toBeTruthy()
+      expect(screen.queryByRole('button', { name: copy.send })).toBeNull()
+      expect(screen.queryByRole('button', { name: copy.confirm })).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: copy.resume }))
+      expect(onDeliver).toHaveBeenCalledExactlyOnceWith('resume-tracking')
+
+      rerender(
+        <Handoff
+          {...props}
+          view={{ ...recorded, action: undefined, pending: 'resume-tracking' }}
+        />,
+      )
+      const resuming = screen.getByRole('button', { name: copy.resuming })
+      expect(resuming.hasAttribute('disabled')).toBe(true)
+      fireEvent.click(resuming)
+      expect(onDeliver).toHaveBeenCalledTimes(1)
+      rerender(<Handoff {...props} view={{ ...recorded, action: undefined, tracking: true }} />)
+      expect(screen.queryByRole('button')).toBeNull()
+    },
+  )
+
+  it('offers Copy and a separate confirmation when the server switches to manual-only', () => {
+    const onDeliver = vi.fn(async () => true)
+    const props = { busy: false, acting: undefined, onDeliver, onCopy: undefined }
+    const { rerender } = render(
+      <Handoff
+        {...props}
+        view={{ ...manual, delivery: 'ready', action: 'send', pending: 'send' }}
+      />,
+    )
+    rerender(<Handoff {...props} view={{ ...manual, detail: 'Reconnect Slack to send.' }} />)
+    expect(screen.getByRole('button', { name: copy.copy })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: copy.send })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: copy.confirm }))
+    expect(screen.getByRole('dialog', { name: copy.confirmTitle })).toBeTruthy()
+    expect(onDeliver).not.toHaveBeenCalled()
+  })
+
   it('shows the refusal and duplicate risk without claiming delivery failed', () => {
     const onDeliver = vi.fn(async () => false)
     const detail = 'Slack did not post the update (Slack chat.postMessage: not_in_channel).'

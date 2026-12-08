@@ -31,7 +31,7 @@ export async function readGroupSignOff(groupRunId: string): Promise<GroupSignOff
 
 export async function deliverGroupReviewHandoff(
   groupRunId: string,
-  action: GroupReviewHandoffAction,
+  action: Exclude<GroupReviewHandoffAction, 'resume-tracking'>,
   decidedVia: ProcessDecisionClient,
 ): Promise<GroupSignOffData> {
   const { data } = await deliverProcessGroupReviewHandoff({

@@ -28,6 +28,8 @@ export default function GroupReviewHandoff({
   const confirmation = useGroupReviewHandoffConfirmation(view)
   const [feedback, setFeedback] = useState('')
   const manual = view.delivery === 'manual-only'
+  const recorded = view.delivery === 'posted' || view.delivery === 'manual-confirmed'
+  const reviewUpdate = view.tracking || recorded
   const pending =
     view.pending ?? (acting === 'send' || acting === 'confirm-manual' ? acting : undefined)
   const disabled = busy || Boolean(pending) || !onDeliver || !view.action
@@ -36,9 +38,10 @@ export default function GroupReviewHandoff({
   return (
     <View style={{ gap: 10 }}>
       <Text accessibilityRole="header" style={{ color: theme.text.primary, fontWeight: '600' }}>
-        {view.tracking ? copy.tracking : copy.heading}
+        {reviewUpdate ? copy.tracking : copy.heading}
       </Text>
-      {!view.tracking ? <Text style={body}>{copy.effect}</Text> : null}
+      {recorded && !view.tracking ? <Alert variant="info">{copy.resumeDetail}</Alert> : null}
+      {!reviewUpdate ? <Text style={body}>{copy.effect}</Text> : null}
       {destination ? (
         <Text
           accessibilityRole="link"
@@ -65,7 +68,7 @@ export default function GroupReviewHandoff({
         <Alert variant="info">{copy.notPosted}</Alert>
       ) : null}
       {manual ? <Alert variant="info">{copy.manual}</Alert> : null}
-      {pending && !view.tracking ? (
+      {pending && !reviewUpdate ? (
         <Text accessibilityLiveRegion="polite" style={body}>
           {pending === 'send' ? copy.sending : copy.confirming}
         </Text>
@@ -73,7 +76,7 @@ export default function GroupReviewHandoff({
       {view.text !== undefined ? (
         <View style={{ gap: 6 }}>
           <Text style={{ ...body, fontWeight: '600' }}>
-            {view.tracking ? copy.update : copy.preview}
+            {reviewUpdate ? copy.update : copy.preview}
           </Text>
           <Text
             selectable
@@ -90,7 +93,15 @@ export default function GroupReviewHandoff({
         </View>
       ) : null}
       {view.retryWithRisk && !pending ? <Alert variant="info">{copy.retryRisk}</Alert> : null}
-      {manual ? (
+      {view.action === 'resume-tracking' || pending === 'resume-tracking' ? (
+        <Button
+          disabled={disabled}
+          accessibilityState={{ disabled, busy: pending === 'resume-tracking' }}
+          onPress={() => void onDeliver?.('resume-tracking')}
+        >
+          {pending === 'resume-tracking' ? copy.resuming : copy.resume}
+        </Button>
+      ) : manual ? (
         <View style={{ gap: 8 }}>
           <Button
             variant="secondary"
@@ -114,7 +125,7 @@ export default function GroupReviewHandoff({
             {copy.confirm}
           </Button>
         </View>
-      ) : !view.tracking &&
+      ) : !reviewUpdate &&
         (view.action === 'send' || view.delivery === 'blocked' || pending === 'send') ? (
         <Button
           disabled={disabled || view.action !== 'send'}

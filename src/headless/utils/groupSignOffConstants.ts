@@ -85,7 +85,11 @@ export const GROUP_REVIEW_HANDOFF_TEXT = {
   completed: 'Completed',
   tracking: 'Review handoff',
   update: 'Review update',
-  startingTracking: 'Delivery is recorded, but review tracking has not been confirmed.',
+  startingTracking: 'Delivery is recorded, but review tracking has not started.',
+  resume: 'Resume review tracking',
+  resuming: 'Resuming review tracking…',
+  resumeDetail: 'The Slack delivery is already recorded. Resuming won’t send another message.',
+  resumeFailed: 'Review tracking could not be resumed.',
   mergeCount: (merged: number, total: number) =>
     `${merged} of ${total} required pull requests verified merged.`,
   completeLine: 'All required pull requests were verified merged.',

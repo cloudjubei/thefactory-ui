@@ -9,8 +9,12 @@ import {
   retryGroupSignOff,
   bringInGroupSignOffPushed,
 } from '../api/groupSignOffApi'
-import { groupReviewHandoffView } from '../utils/groupSignOff'
-import { GROUP_SIGN_OFF_COMPLETE_TEXT, GROUP_SIGN_OFF_TEXT } from '../utils/groupSignOffConstants'
+import { groupReviewHandoffView, groupSignOffPhase } from '../utils/groupSignOff'
+import {
+  GROUP_REVIEW_HANDOFF_TEXT,
+  GROUP_SIGN_OFF_COMPLETE_TEXT,
+  GROUP_SIGN_OFF_TEXT,
+} from '../utils/groupSignOffConstants'
 import type {
   GroupReviewHandoffAction,
   GroupSignOffAttachment,
@@ -53,7 +57,7 @@ export class GroupSignOffStore extends SignOffOutputsStore<GroupSignOffData, Gro
     const handoff = data.reviewHandoff
     const delivery = handoff?.delivery
     const confirmedRefusal =
-      delivery === 'failed' &&
+      (delivery === 'failed' || delivery === 'manual-only') &&
       this._handoffRefusal !== undefined &&
       handoff?.deliveryDetail === this._handoffRefusal
     if (delivery === 'uncertain') {
@@ -98,7 +102,7 @@ export class GroupSignOffStore extends SignOffOutputsStore<GroupSignOffData, Gro
   }
 
   decide = (decision: GroupSignOffDecision): Promise<boolean> =>
-    this._state.data?.reviewHandoff?.review ||
+    (this._state.data && groupSignOffPhase(this._state.data) === 'review-handoff') ||
     this._state.handoffUnconfirmed ||
     this._state.data?.reviewHandoff?.delivery === 'uncertain' ||
     (decision.choice === 'approve' && this._state.data?.reviewHandoff?.offered)
@@ -109,7 +113,7 @@ export class GroupSignOffStore extends SignOffOutputsStore<GroupSignOffData, Gro
           GROUP_SIGN_OFF_TEXT.decideFailed,
         )
 
-  /** Send or record a manual post only when the current server view allows that action. */
+  /** Send, confirm a manual post, or resume tracking only as the current server view allows. */
   deliverHandoff = async (action: GroupReviewHandoffAction): Promise<boolean> => {
     const { acting, data, drafts, saving } = this._state
     if (
@@ -121,10 +125,18 @@ export class GroupSignOffStore extends SignOffOutputsStore<GroupSignOffData, Gro
     ) {
       return false
     }
+    // The wire action matches the durable delivery record. The backend checks that
+    // record under its handoff lock and skips delivery when resuming the transition.
+    const wireAction =
+      action === 'resume-tracking'
+        ? data.reviewHandoff?.delivery === 'posted'
+          ? 'send'
+          : 'confirm-manual'
+        : action
     this._set({ acting: action, actionError: null, handoffRepeatedRefusal: undefined })
     this._version += 1
     try {
-      const next = await deliverGroupReviewHandoff(this._groupRunId, action, this._client())
+      const next = await deliverGroupReviewHandoff(this._groupRunId, wireAction, this._client())
       this._version += 1
       this._take(next)
       return Boolean(next.reviewHandoff?.review)
@@ -149,7 +161,11 @@ export class GroupSignOffStore extends SignOffOutputsStore<GroupSignOffData, Gro
             : undefined,
       })
       await this.refresh()
-      return Boolean(this._state.data?.reviewHandoff?.review)
+      const tracking = Boolean(this._state.data?.reviewHandoff?.review)
+      if (!tracking && action === 'resume-tracking') {
+        this._set({ actionError: extractErrorMessage(err, GROUP_REVIEW_HANDOFF_TEXT.resumeFailed) })
+      }
+      return tracking
     } finally {
       this._set({ acting: undefined })
     }
