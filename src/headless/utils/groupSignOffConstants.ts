@@ -84,6 +84,7 @@ export const GROUP_REVIEW_HANDOFF_TEXT = {
   awaiting: 'Awaiting review',
   completed: 'Completed',
   tracking: 'Review handoff',
+  reviewStatus: 'Review status',
   update: 'Review update',
   startingTracking: 'Delivery is recorded, but review tracking has not started.',
   resume: 'Resume review tracking',
