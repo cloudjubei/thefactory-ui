@@ -16,9 +16,10 @@ import type {
   GroupTicketTabItem,
 } from './groupTicketTabTypes'
 import type { TicketStatusTone } from './ticketCardTypes'
+import type { TicketProvider } from './ticketProviderTypes'
 import type { TicketRunState } from './ticketRunStateTypes'
 
-/** A ticket of a group's Jira. Its text comes from Jira: it is shown as plain text. */
+/** A ticket of a group's ticket system. Its text comes from there: it is shown as plain text. */
 export interface GroupTicket {
   key: string
   summary: string
@@ -78,8 +79,10 @@ export interface GroupTicketsQuery {
 
 /** One page or more of tickets, in board order. */
 export interface GroupTicketList {
-  /** False when the group has no Jira. */
+  /** False when the group has no ticket connection. */
   connected: boolean
+  /** The ticket system the group is bound to; absent for Jira. */
+  provider?: TicketProvider
   access?: 'read' | 'read-write'
   tickets: GroupTicket[]
   /** How many updates the watched Slack thread brought wait for the person, across the group. */
@@ -166,8 +169,10 @@ export type TicketChipLayout = 'joined' | 'split'
 /** A ticket as a chip shows it. */
 export interface TicketChipView {
   key: string
+  /** The ticket system it is in: the mark it shows and where it opens. */
+  provider: TicketProvider
   status?: string
-  /** The status's colour, from its Jira category; absent when none is known. */
+  /** The status's colour, from its category; absent when none is known. */
   statusTone?: Exclude<TicketStatusTone, 'unknown'>
   /** Only an http or https link; absent, the chip opens nothing. */
   url?: string
@@ -251,7 +256,7 @@ export interface GroupTicketSectionView {
 /** What the Tickets tab shows. */
 export type GroupTicketsView =
   | { kind: 'loading' }
-  | { kind: 'no-jira' }
+  | { kind: 'not-connected' }
   /** The tabs could not be read, so no tab can be. */
   | { kind: 'failed'; error: string }
   | {
@@ -339,5 +344,5 @@ export interface GroupRunStartedWords {
   notMoved?: string
 }
 
-/** The Jira ticket a group story is linked to, as the view gives it. */
+/** The ticket a group story is linked to, as the view gives it. */
 export type GroupStoryTicketRef = ExternalRef

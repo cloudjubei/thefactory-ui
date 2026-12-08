@@ -160,6 +160,14 @@ describe('chatTitleFromContextId', () => {
     expect(chatTitleFromContextId(key)).toBe('Project Chat')
   })
 
+  it('names a tools story chat by the tools and its number there', () => {
+    const key = getChatContextKey({ type: 'STORY', projectId: 'tools', storyId: 's' } as never)
+    const tools = (context: { projectId?: string }) =>
+      context.projectId === 'tools' ? { name: 'Acme web Tools', ref: '5' } : undefined
+    expect(chatTitleFromContextId(key, titles, tools)).toBe('Acme web Tools #5')
+    expect(chatTitleFromContextId(key, titles)).toBe('Story #s')
+  })
+
   it('names the general chat', () => {
     expect(chatTitleFromContextId(getChatContextKey({ type: 'GENERAL' } as never))).toBe(
       'General Chat',

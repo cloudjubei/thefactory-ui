@@ -13,6 +13,9 @@ import { SegmentedControl, TicketStatusMoveCard, ToolCallCard } from 'thefactory
 import ToolAskApprovalPanel from '../../src/web/compound/chat/ToolAskApprovalPanel'
 import type { Scene, SceneState } from '../showcase/types'
 import {
+  AZURE_MOVE_ARGS,
+  AZURE_MOVE_REFUSAL,
+  AZURE_MOVE_RESULT,
   MOVE_ARGS,
   MOVE_BY_ID_ARGS,
   MOVE_COMMENT,
@@ -20,6 +23,7 @@ import {
   MOVE_REFUSAL,
   MOVE_RESULT,
   TICKET_IN_PROGRESS,
+  fakeAzureTicketLinks,
   fakeJiraMoveAsks,
   fakeTicketLinks,
   type FakeMoveAskRead,
@@ -94,6 +98,47 @@ function Ask({
   )
 }
 
+/** The made-up Azure DevOps project the chat is bound to, answering the work item's preview one way. */
+function InAzureChat({ read = 'ready', children }: { read?: FakeTicketRead; children: ReactNode }) {
+  const links = useMemo(() => fakeAzureTicketLinks(read), [read])
+  return <TicketLinksProvider value={links}>{children}</TicketLinksProvider>
+}
+
+const AZURE_TOOL = 'transitionAzureWorkItem'
+
+function AzureRow({ result, resultType }: { result?: unknown; resultType: string }) {
+  return (
+    <InAzureChat>
+      <ToolCallCard
+        toolCall={{ toolCallId: 't-azure-move', name: AZURE_TOOL, arguments: AZURE_MOVE_ARGS }}
+        result={result}
+        resultType={resultType}
+        {...(resultType === 'success' ? { durationMs: 610 } : {})}
+      />
+    </InAzureChat>
+  )
+}
+
+function AzureAsk({ read }: { read: FakeTicketRead }) {
+  const grant: PendingToolGrant = {
+    id: 'g-azure-move',
+    chatRunner: 'cli',
+    label: AZURE_TOOL,
+    toolName: AZURE_TOOL,
+    args: AZURE_MOVE_ARGS,
+    detail: { tool: AZURE_TOOL, args: AZURE_MOVE_ARGS },
+    alwaysAllowScopes: [],
+    grantCovers: 'exact-call',
+    inline: true,
+    decide: never,
+  }
+  return (
+    <InAzureChat read={read}>
+      <ToolAskApprovalPanel grant={grant} onDecideLater={noop} />
+    </InAzureChat>
+  )
+}
+
 const MOVED = ticketStatusMoveView({ args: MOVE_ARGS, result: MOVE_RESULT, resultType: 'success' })
 
 /** The two ways to draw the statuses on one board, with the switch above them. */
@@ -134,6 +179,58 @@ const layoutStates: SceneState[] = TICKET_STATUS_MOVE_LAYOUTS.map((layout) => ({
       </div>,
     ),
 }))
+
+const AZURE_SCENE: Scene = {
+  id: 'ticket-status-move-azure',
+  title: 'An Azure DevOps state move in a chat',
+  component: 'TicketStatusMoveCard',
+  group: 'Chat',
+  description:
+    'An agent’s transitionAzureWorkItem call, on its tool row and on its ask, in all three apps: the same card as a Jira move, with Azure DevOps’s mark, the work item’s number as the key and its link, the title, and the state it moves from → to. Every move is asked, like a Jira move. The agent names the state itself, so the ask shows it as asked, with no read beside the ask; where the work item stands now fills in once its preview is read through the chat’s own Azure DevOps binding. Fixed sample data: no Azure DevOps is read.',
+  states: [
+    {
+      id: 'ask',
+      title: 'The ask, the work item read',
+      description:
+        'The approval card, tagged Azure DevOps: the work item’s title and where it stands now, then the state the agent asked for.',
+      render: () => page(<AzureAsk read="ready" />),
+    },
+    {
+      id: 'ask-target-only',
+      title: 'The ask, before the work item is read',
+      description: 'The number and the state alone; ready to approve at once.',
+      render: () => page(<AzureAsk read="reading" />),
+    },
+    {
+      id: 'ask-row',
+      title: 'Waiting, on its row',
+      render: () => page(<AzureRow resultType="require_confirmation" />),
+    },
+    {
+      id: 'done',
+      title: 'Moved',
+      description:
+        'What the move answered: the number, the title, and both states in their colours.',
+      render: () => page(<AzureRow result={AZURE_MOVE_RESULT} resultType="success" />),
+    },
+    {
+      id: 'failed',
+      title: 'Not moved: Azure DevOps refused',
+      description: 'The refusal in Azure DevOps’s own words, and no from → to.',
+      render: () => page(<AzureRow result={{ error: AZURE_MOVE_REFUSAL }} resultType="success" />),
+    },
+    {
+      id: 'ask-phone',
+      title: 'The ask, on a phone',
+      render: () => phone(<AzureAsk read="ready" />),
+    },
+    {
+      id: 'done-phone',
+      title: 'Moved, on a phone',
+      render: () => phone(<AzureRow result={AZURE_MOVE_RESULT} resultType="success" />),
+    },
+  ],
+}
 
 export const TICKET_STATUS_MOVE_SCENES: Scene[] = [
   {
@@ -292,4 +389,5 @@ export const TICKET_STATUS_MOVE_SCENES: Scene[] = [
       },
     ],
   },
+  AZURE_SCENE,
 ]

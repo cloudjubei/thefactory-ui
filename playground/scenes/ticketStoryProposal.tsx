@@ -4,6 +4,7 @@ import {
   TICKET_STORY_PROPOSAL_LAYOUT_LABELS,
   TICKET_STORY_PROPOSAL_LAYOUTS,
   TicketLinksProvider,
+  ticketSiteOf,
   ticketStoryProposalView,
   type ChatActions,
   type PendingToolGrant,
@@ -111,7 +112,7 @@ function Card({
           view={ticketStoryProposalView({
             args,
             resultType: 'require_confirmation',
-            siteUrl: TICKET_SITE_URL,
+            site: ticketSiteOf(TICKET_SITE_URL)!,
           })}
           defaultExpanded={expanded}
           defaultFeaturesOpen={featuresOpen}

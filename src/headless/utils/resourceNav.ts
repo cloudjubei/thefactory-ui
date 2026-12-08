@@ -4,6 +4,8 @@ import { FEATURE_LINK_PARAM } from './featureLinkConstants'
 import { fileLocationPath } from './fileLocation'
 import { NEEDS_YOU_LINK_PARAM } from './needsYouReferenceConstants'
 import { NOTE_LINK_PARAM } from './projectNotesConstants'
+import { ownerToolsTabPath, toolsOwnerOfProject, toolsOwnerPath } from './ownerTools'
+import type { ToolsProjectLike } from './ownerToolsTypes'
 
 /**
  * A client-agnostic navigation intent derived from a {@link ResourceLink}. The `path` variant covers
@@ -20,8 +22,29 @@ export type ResourceNav =
   | { type: 'chat'; context: ChatContext }
   | { type: 'process'; projectId: string; processId: string }
 
-/** Map a {@link ResourceLink} to its {@link ResourceNav}. Pure — no routing side effects. */
-export function resolveResourceNav(link: ResourceLink): ResourceNav {
+/**
+ * Map a {@link ResourceLink} to its {@link ResourceNav}. Given every project,
+ * a link into an owner's tools opens in the owner instead ({@link toolsOwnerPath}),
+ * so the tools never open as a project. Pure — no routing side effects.
+ */
+export function resolveResourceNav(
+  link: ResourceLink,
+  projects?: readonly ToolsProjectLike[],
+): ResourceNav {
+  const nav = linkNav(link)
+  if (!projects) return nav
+  if (nav.type === 'path') return { type: 'path', path: toolsOwnerPath(nav.path, projects) }
+  if (nav.type === 'process') {
+    const owner = toolsOwnerOfProject(nav.projectId, projects)
+    if (!owner) return nav
+    return 'projectId' in owner
+      ? { ...nav, projectId: owner.projectId }
+      : { type: 'path', path: ownerToolsTabPath(owner) }
+  }
+  return nav
+}
+
+function linkNav(link: ResourceLink): ResourceNav {
   switch (link.kind) {
     case 'project':
       return { type: 'path', path: `/projects/${enc(link.projectId)}` }

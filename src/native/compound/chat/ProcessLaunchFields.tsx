@@ -4,10 +4,17 @@ import type { ProcessInput, ProcessInputField } from 'thefactory-tools/types'
 
 import {
   PROCESS_LAUNCH_COPY,
+  PROCESS_LAUNCH_PATCH_SOURCES,
   addProcessLaunchVariant,
   isProcessLaunchOneRef,
+  leaveProcessLaunchField,
+  processLaunchFieldMarked,
   processLaunchLayout,
+  processLaunchPatchFromTools,
   processLaunchPatchLabel,
+  processLaunchPatchSource,
+  processLaunchRefMarked,
+  processLaunchRefRowKey,
   processLaunchRefToggleLabel,
   processLaunchShown,
   processLaunchVariantRows,
@@ -21,13 +28,21 @@ import {
   type ProcessLaunchDraft,
   type ProcessLaunchFieldDraft,
   type ProcessLaunchNoteName,
+  type ProcessLaunchPatchSource,
   type ProcessLaunchProblem,
   type ProcessLaunchRefDraft,
   type ProcessLaunchRepos,
   type ProcessLaunchVariantDraft,
   type ProcessPickChoice,
+  type ToolsTreeRoot,
+  asToolsFileRef,
 } from '../../../headless'
-import { nativeFontFamilies, nativeRadii, nativeSpace } from '../../../tokens/native'
+import {
+  nativeFontFamilies,
+  nativeLightStatus,
+  nativeRadii,
+  nativeSpace,
+} from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
 import { IconChevronRight, IconClose, IconDocument, IconPlus } from '../../icons'
 import { Input } from '../../primitives/Input'
@@ -41,6 +56,8 @@ import {
 } from '../../primitives/Select'
 import { Textarea } from '../../primitives/Textarea'
 import RefChip from '../chips/RefChip'
+import ToolsFileChip from '../chips/ToolsFileChip'
+import ToolsFilePicker from '../files/ToolsFilePicker'
 
 /** A note the form can pick. */
 export type ProcessLaunchNote = ProcessLaunchNoteName
@@ -49,9 +66,8 @@ export type ProcessLaunchFieldsProps = {
   inputs: readonly ProcessInput[]
   draft: ProcessLaunchDraft
   repos: ProcessLaunchRepos
-  problem: ProcessLaunchProblem | undefined
-  /** Mark the field that holds it: once the form was touched, or it came with one. */
-  marked: boolean
+  /** The problems drawn in red: of fields edited and left, or all once Start run was pressed. */
+  marked: readonly ProcessLaunchProblem[]
   notes: readonly ProcessLaunchNote[]
   busy: boolean
   onChange: (next: ProcessLaunchDraft) => void
@@ -59,14 +75,31 @@ export type ProcessLaunchFieldsProps = {
   onOpenVariant?: (inputName: string, variantKey: string) => void
   /** The processes an input that names a process can pick, by input name. */
   processChoices?: Readonly<Record<string, readonly ProcessPickChoice[]>>
+  /** The tools a tools file input picks from: the project's, then its group's. */
+  toolsRoots?: readonly ToolsTreeRoot[]
 }
 
 const NONE = '__none__'
 
-function FieldLabel({ text, optional }: { text: string; optional?: boolean }) {
+/** A picker drawn in red, as an invalid input is. */
+const badBorder = (bad: boolean) =>
+  bad ? { style: { borderColor: nativeLightStatus.stuck.bg } } : {}
+
+function FieldLabel({
+  text,
+  optional,
+  oneLine,
+}: {
+  text: string
+  optional?: boolean
+  oneLine?: boolean
+}) {
   const { theme } = useNativeTheme()
   return (
-    <Text style={{ fontSize: 12.5, fontWeight: '500', color: theme.text.secondary }}>
+    <Text
+      {...(oneLine ? { numberOfLines: 1 } : {})}
+      style={{ fontSize: 12.5, fontWeight: '500', color: theme.text.secondary }}
+    >
       {text}
       {optional ? (
         <Text style={{ fontWeight: '400', color: theme.text.muted }}>
@@ -82,21 +115,27 @@ function NoteField({
   value,
   notes,
   optional,
+  bad,
   busy,
   onPick,
+  labelBelow,
 }: {
   label: string
   value: string
   notes: readonly ProcessLaunchNote[]
   optional?: boolean
+  bad: boolean
   busy: boolean
   onPick: (noteId: string) => void
+  /** On its own line under the label, such as a switch of where the value comes from. */
+  labelBelow?: ReactNode
 }) {
   return (
     <View style={{ gap: 4 }}>
-      <FieldLabel text={label} {...(optional ? { optional } : {})} />
+      <FieldLabel text={label} oneLine {...(optional ? { optional } : {})} />
+      {labelBelow}
       <Select value={value || NONE} onValueChange={(v) => onPick(v === NONE ? '' : v)}>
-        <SelectTrigger accessibilityLabel={label} disabled={busy}>
+        <SelectTrigger accessibilityLabel={label} disabled={busy} {...badBorder(bad)}>
           <SelectValue placeholder={PROCESS_LAUNCH_COPY.chooseNote} />
         </SelectTrigger>
         <SelectContent>
@@ -119,6 +158,7 @@ function ProcessPickField({
   value,
   choices,
   optional,
+  bad,
   busy,
   onPick,
 }: {
@@ -126,6 +166,7 @@ function ProcessPickField({
   value: string
   choices: readonly ProcessPickChoice[]
   optional?: boolean
+  bad: boolean
   busy: boolean
   onPick: (processId: string) => void
 }) {
@@ -133,7 +174,7 @@ function ProcessPickField({
     <View style={{ gap: 4 }}>
       <FieldLabel text={label} {...(optional ? { optional } : {})} />
       <Select value={value || NONE} onValueChange={(v) => onPick(v === NONE ? '' : v)}>
-        <SelectTrigger accessibilityLabel={label} disabled={busy}>
+        <SelectTrigger accessibilityLabel={label} disabled={busy} {...badBorder(bad)}>
           <SelectValue placeholder={PROCESS_LAUNCH_COPY.chooseProcess} />
         </SelectTrigger>
         <SelectContent>
@@ -185,6 +226,7 @@ function TextField({
   mono,
   placeholder,
   onChange,
+  onLeave,
 }: {
   label: string
   value: string
@@ -194,7 +236,10 @@ function TextField({
   mono?: boolean
   placeholder?: string
   onChange: (value: string) => void
+  /** Left after it was edited. */
+  onLeave: () => void
 }) {
+  const [edited, setEdited] = useState(false)
   return (
     <View style={{ gap: 4 }}>
       <FieldLabel text={label} />
@@ -207,9 +252,80 @@ function TextField({
         {...(numeric ? { keyboardType: 'number-pad' as const } : {})}
         {...(mono ? { style: { fontFamily: nativeFontFamilies.mono } } : {})}
         {...(placeholder ? { placeholder } : {})}
-        onChangeText={onChange}
+        onChangeText={(next) => {
+          setEdited(true)
+          onChange(next)
+        }}
+        onBlur={() => {
+          if (edited) onLeave()
+        }}
       />
     </View>
+  )
+}
+
+type PatchChange = Parameters<typeof setProcessLaunchRef>[2]
+
+/** A repo's patch: a note, or a tools file once there are tools, switched over the field. */
+function PatchField({
+  label,
+  row,
+  notes,
+  roots,
+  busy,
+  onChange,
+}: {
+  label: string
+  row: ProcessLaunchRefDraft
+  notes: readonly ProcessLaunchNote[]
+  roots: readonly ToolsTreeRoot[]
+  busy: boolean
+  onChange: (change: PatchChange) => void
+}) {
+  const [source, setSource] = useState<ProcessLaunchPatchSource>(() =>
+    processLaunchPatchSource(row),
+  )
+  const below = processLaunchPatchFromTools(row, roots) ? (
+    <SegmentedControl
+      size="sm"
+      ariaLabel={PROCESS_LAUNCH_COPY.patchSource}
+      options={[...PROCESS_LAUNCH_PATCH_SOURCES]}
+      value={source}
+      onChange={(next) => {
+        if (busy || next === source) return
+        setSource(next as ProcessLaunchPatchSource)
+        if (row.patch || row.patchNote || row.patchTools) onChange({ patch: '' })
+      }}
+    />
+  ) : null
+  if (source === 'tools') {
+    return (
+      <ToolsFilePicker
+        label={label}
+        value={row.patchTools}
+        roots={roots}
+        optional
+        busy={busy}
+        labelBelow={below}
+        onPick={(ref) => onChange(ref ? { patchTools: ref } : { patch: '' })}
+      />
+    )
+  }
+  return (
+    <NoteField
+      label={label}
+      value={row.patchNote ?? ''}
+      notes={notes}
+      optional
+      bad={false}
+      busy={busy}
+      labelBelow={below}
+      onPick={(noteId) => {
+        if (!noteId) return onChange({ patch: '' })
+        const name = notes.find((n) => n.id === noteId)?.label
+        onChange({ patchNote: noteId, ...(name ? { patchLabel: name } : {}) })
+      }}
+    />
   )
 }
 
@@ -218,26 +334,18 @@ function RefRows({
   fieldKey,
   props,
   onChange,
+  onLeave,
 }: {
   rows: readonly ProcessLaunchRefDraft[]
   fieldKey: string
   props: ProcessLaunchFieldsProps
   onChange: (rows: readonly ProcessLaunchRefDraft[]) => void
+  onLeave: (rowKey: string) => void
 }) {
   const { theme } = useNativeTheme()
-  const { repos, notes, problem, marked, busy } = props
+  const { repos, notes, marked, draft, busy } = props
   const toggle = processLaunchRefToggleLabel(rows, repos)
   const one = isProcessLaunchOneRef(rows, repos)
-  const pickPatch = (row: ProcessLaunchRefDraft, noteId: string) => {
-    if (!noteId) return onChange(setProcessLaunchRef(rows, row.repo.key, { patch: '' }))
-    const label = notes.find((n) => n.id === noteId)?.label
-    onChange(
-      setProcessLaunchRef(rows, row.repo.key, {
-        patchNote: noteId,
-        ...(label ? { patchLabel: label } : {}),
-      }),
-    )
-  }
   return (
     <View style={{ gap: nativeSpace[3] }}>
       {rows.map((row) => (
@@ -245,11 +353,12 @@ function RefRows({
           key={row.repo.key}
           label={one ? PROCESS_LAUNCH_COPY.ref : row.repo.label}
           value={row.ref}
-          bad={marked && problem?.fieldKey === fieldKey && row.ref.trim() === ''}
+          bad={processLaunchRefMarked(marked, draft, fieldKey, row)}
           busy={busy}
           mono
           placeholder={PROCESS_LAUNCH_COPY.refPlaceholder}
           onChange={(ref) => onChange(setProcessLaunchRef(rows, row.repo.key, { ref }))}
+          onLeave={() => onLeave(processLaunchRefRowKey(fieldKey, row))}
         />
       ))}
       {toggle ? (
@@ -262,19 +371,22 @@ function RefRows({
         </Pressable>
       ) : null}
       {rows.map((row) => (
-        <NoteField
+        <PatchField
           key={row.repo.key}
           label={processLaunchPatchLabel(row.repo, rows.length)}
-          value={row.patchNote ?? ''}
+          row={row}
           notes={notes}
-          optional
+          roots={props.toolsRoots ?? []}
           busy={busy}
-          onPick={(noteId) => pickPatch(row, noteId)}
+          onChange={(change) => onChange(setProcessLaunchRef(rows, row.repo.key, change))}
         />
       ))}
     </View>
   )
 }
+
+/** Changes a field's value, and once it is left after an edit marks it left: both in one draft. */
+type SetField = (value: ProcessLaunchFieldDraft, left?: boolean) => void
 
 function InputField({
   field,
@@ -287,17 +399,32 @@ function InputField({
   value: ProcessLaunchFieldDraft | undefined
   fieldKey: string
   props: ProcessLaunchFieldsProps
-  onChange: (value: ProcessLaunchFieldDraft) => void
+  onChange: SetField
 }) {
-  const { problem, marked, busy, notes } = props
-  const bad = marked && problem?.fieldKey === fieldKey
+  const { marked, busy, notes } = props
+  const bad = processLaunchFieldMarked(marked, fieldKey)
+  const leave = (key = fieldKey) => props.onChange(leaveProcessLaunchField(props.draft, key))
   if (field.kind === 'refs') {
     return (
       <RefRows
-        rows={typeof value === 'string' || !value ? [] : value}
+        rows={Array.isArray(value) ? (value as readonly ProcessLaunchRefDraft[]) : []}
         fieldKey={fieldKey}
         props={props}
         onChange={onChange}
+        onLeave={leave}
+      />
+    )
+  }
+  if (field.kind === 'tools-file') {
+    return (
+      <ToolsFilePicker
+        label={field.label}
+        value={asToolsFileRef(value)}
+        roots={props.toolsRoots ?? []}
+        {...(field.required ? {} : { optional: true })}
+        bad={bad}
+        busy={busy}
+        onPick={(ref) => onChange(ref ?? '', true)}
       />
     )
   }
@@ -312,8 +439,9 @@ function InputField({
         value={text}
         notes={notes}
         {...(field.required ? {} : { optional: true })}
+        bad={bad}
         busy={busy}
-        onPick={onChange}
+        onPick={(note) => onChange(note, true)}
       />
     )
   }
@@ -326,9 +454,27 @@ function InputField({
         busy={busy}
         numeric
         onChange={onChange}
+        onLeave={leave}
       />
     )
   }
+  return <LongTextField field={field} text={text} bad={bad} busy={busy} onChange={onChange} />
+}
+
+function LongTextField({
+  field,
+  text,
+  bad,
+  busy,
+  onChange,
+}: {
+  field: Pick<ProcessInputField, 'label' | 'required'>
+  text: string
+  bad: boolean
+  busy: boolean
+  onChange: SetField
+}) {
+  const [edited, setEdited] = useState(false)
   return (
     <View style={{ gap: 4 }}>
       <FieldLabel text={field.label} {...(field.required ? {} : { optional: true })} />
@@ -338,7 +484,13 @@ function InputField({
         invalid={bad}
         disabled={busy}
         accessibilityLabel={field.label}
-        onChangeText={onChange}
+        onChangeText={(next) => {
+          setEdited(true)
+          onChange(next)
+        }}
+        onBlur={() => {
+          if (edited) onChange(text, true)
+        }}
       />
     </View>
   )
@@ -354,18 +506,21 @@ export function ProcessLaunchVariantForm({
   variant: ProcessLaunchVariantDraft
   props: ProcessLaunchFieldsProps
 }) {
-  const { draft, problem, marked, busy, onChange } = props
+  const { draft, marked, busy, onChange } = props
+  const labelKey = `${input.name}.${variant.key}.label`
+  const at = processLaunchVariants(draft, input.name).findIndex((one) => one.key === variant.key)
   return (
     <View style={{ gap: nativeSpace[3] }}>
       <TextField
         label={PROCESS_LAUNCH_COPY.variantLabel}
         value={variant.label}
-        bad={marked && problem?.fieldKey === `${input.name}.${variant.key}.label`}
+        bad={processLaunchFieldMarked(marked, labelKey)}
         busy={busy}
-        placeholder={PROCESS_LAUNCH_COPY.variantLabelHint}
+        placeholder={PROCESS_LAUNCH_COPY.unnamedVariant(at + 1)}
         onChange={(label) =>
           onChange(setProcessLaunchVariantLabel(draft, input.name, variant.key, label))
         }
+        onLeave={() => onChange(leaveProcessLaunchField(draft, labelKey))}
       />
       {processLaunchShown(input.fields ?? [], variant.values).map((field) => (
         <InputField
@@ -374,11 +529,17 @@ export function ProcessLaunchVariantForm({
           value={variant.values[field.name]}
           fieldKey={`${input.name}.${variant.key}.${field.name}`}
           props={props}
-          onChange={(value) =>
-            onChange(
-              setProcessLaunchVariantField(draft, input.name, variant.key, field.name, value),
+          onChange={(value, left) => {
+            const next = setProcessLaunchVariantField(
+              draft,
+              input.name,
+              variant.key,
+              field.name,
+              value,
             )
-          }
+            const key = `${input.name}.${variant.key}.${field.name}`
+            onChange(left ? leaveProcessLaunchField(next, key) : next)
+          }}
         />
       ))}
     </View>
@@ -387,15 +548,17 @@ export function ProcessLaunchVariantForm({
 
 function VariantList({ input, props }: { input: ProcessInput; props: ProcessLaunchFieldsProps }) {
   const { theme, status } = useNativeTheme()
-  const { draft, repos, problem, marked, busy, onChange, onOpenVariant } = props
+  const { draft, repos, marked, busy, onChange, onOpenVariant } = props
   const variants = processLaunchVariants(draft, input.name)
   const [picked, setPicked] = useState<string | undefined | null>(
     !onOpenVariant && variants.length === 1 && variants[0]!.label === ''
       ? variants[0]!.key
       : undefined,
   )
-  const open = onOpenVariant ? undefined : (picked ?? (marked ? problem?.variantKey : undefined))
-  const rows = processLaunchVariantRows(variants, marked ? problem : undefined, props.notes)
+  const open = onOpenVariant
+    ? undefined
+    : (picked ?? marked.find((problem) => problem.variantKey)?.variantKey)
+  const rows = processLaunchVariantRows(variants, marked, props.notes, props.toolsRoots ?? [])
   return (
     <View style={{ gap: 6 }}>
       <FieldLabel text={input.label} />
@@ -446,7 +609,9 @@ function VariantList({ input, props }: { input: ProcessInput; props: ProcessLaun
                   {shown ? null : row.chips.length > 0 ? (
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
                       {row.chips.map((chip) =>
-                        chip.kind === 'ref' ? (
+                        chip.kind === 'tools' ? (
+                          <ToolsFileChip key={chip.key} file={chip.file} />
+                        ) : chip.kind === 'ref' ? (
                           <RefChip key={chip.key} value={chip.text} kind="commit" />
                         ) : (
                           <View
@@ -553,8 +718,13 @@ function Fill({
         value={typeof value === 'string' ? value : ''}
         choices={choices}
         {...(input.required ? {} : { optional: true })}
+        bad={processLaunchFieldMarked(props.marked, input.name)}
         busy={props.busy}
-        onPick={(next) => onChange(setProcessLaunchValue(draft, input.name, next))}
+        onPick={(next) =>
+          onChange(
+            leaveProcessLaunchField(setProcessLaunchValue(draft, input.name, next), input.name),
+          )
+        }
       />
     )
   }
@@ -564,7 +734,10 @@ function Fill({
       value={draft.values[input.name] as ProcessLaunchFieldDraft | undefined}
       fieldKey={input.name}
       props={props}
-      onChange={(next) => onChange(setProcessLaunchValue(draft, input.name, next))}
+      onChange={(next, left) => {
+        const set = setProcessLaunchValue(draft, input.name, next)
+        onChange(left ? leaveProcessLaunchField(set, input.name) : set)
+      }}
     />
   )
 }

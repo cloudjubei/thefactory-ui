@@ -36,7 +36,10 @@ import {
   sendChatMessageView,
 } from '../../../../headless/utils/sendChatMessageView'
 import SendChatMessageCard from '../SendChatMessageCard'
-import { isTicketStatusMoveTool } from '../../../../headless/utils/ticketStatusMove'
+import {
+  isTicketStatusMoveTool,
+  ticketStatusMoveProvider,
+} from '../../../../headless/utils/ticketStatusMove'
 import { TicketStatusMoveConnected } from '../TicketStatusMoveCard'
 import { isTicketStoryProposalTool } from '../../../../headless/utils/ticketStoryProposal'
 import { TicketStoryProposalConnected } from '../TicketStoryProposalCard'
@@ -419,7 +422,7 @@ function ToolCallCardInner({
         </div>
       ) : null}
 
-      {/* A Jira ticket's status move reads on the row itself: the ticket and the
+      {/* A ticket's status move reads on the row itself: the ticket and the
           statuses it moves between, or why it did not move. Its ask's card says
           the same while it is open. */}
       {ticketMove && !(askView && cardOpen) ? (
@@ -428,6 +431,7 @@ function ToolCallCardInner({
           onClick={(e) => e.stopPropagation()}
         >
           <TicketStatusMoveConnected
+            provider={ticketStatusMoveProvider(toolCall.name)}
             args={toolCall.arguments}
             result={result}
             {...(resultType !== undefined ? { resultType } : {})}

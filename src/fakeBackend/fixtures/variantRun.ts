@@ -162,9 +162,28 @@ function variantSteps(): ProcessRun['plan']['steps'] {
       id: variant.id,
       title: variant.title,
       input: 'variants',
-      values: FAKE_VARIANT_VALUES.variants[at]!.values,
+      values: at === 2 ? MORNING_VALUES_READ : FAKE_VARIANT_VALUES.variants[at]!.values,
     },
   }))
+}
+
+/** The morning variant's backend patch, read from the project's tools when the run started. */
+const MORNING_VALUES_READ = {
+  refs: FAKE_VARIANT_VALUES.variants[2]!.values.refs.map((ref, part) =>
+    part === 0
+      ? {
+          ...ref,
+          patch: 'diff --git a/reminders b/reminders',
+          patchFrom: {
+            scope: 'project' as const,
+            owner: { projectId: FAKE_PROJECT_ID },
+            toolsProjectId: `${FAKE_PROJECT_ID}-tools`,
+            commit: '5d2e8a913c4b7f60a1b2c3d4e5f60718293a4b5c',
+            path: 'patches/morning-reminder.patch',
+          },
+        }
+      : ref,
+  ),
 }
 
 function stepTotals(state: FakeVariantRunState) {
@@ -495,6 +514,87 @@ export function fakeVariantPreview(problem?: string) {
     proposal: { processId: 'try-variants', name: 'Try variants', steps: [] },
     inputs: FAKE_VARIANT_INPUTS,
     ...(problem ? { problem } : {}),
+    baseBranches: { current: 'main', preselected: 'main', branches: ['main', 'dev'] },
+    defaultCaps: { spendUsdCap: 20, wallClockMs: 28_800_000, maxIterations: 2 },
+  }
+}
+
+/** What a process that compares variants of a product asks for, as the chat's launch card draws it. */
+export const FAKE_COMPARE_INPUTS: ProcessInput[] = [
+  {
+    name: 'reviews',
+    label: 'Reviews',
+    kind: 'choice',
+    options: [
+      { value: 'each', label: 'Each variant, then compared' },
+      { value: 'one', label: 'One review of all' },
+    ],
+    default: 'each',
+  },
+  { name: 'person', label: 'Person', kind: 'note-reference', required: true },
+  { name: 'product', label: 'How the product works', kind: 'note-reference' },
+  { name: 'days', label: 'Days', kind: 'number', required: true },
+  { name: 'focus', label: 'What we are looking for', kind: 'text', required: true },
+  {
+    name: 'variants',
+    label: 'Variants',
+    kind: 'variants',
+    required: true,
+    fields: [{ name: 'refs', label: 'Refs', kind: 'refs', required: true }],
+  },
+]
+
+/** The notes a compare launch picks from: long names, as people write them. */
+export const FAKE_COMPARE_NOTES = [
+  { id: 'c1', label: 'Journey plan: Person: Morgan, marathon runner' },
+  { id: 'c2', label: 'Person: Morgan, marathon runner' },
+  { id: 'c3', label: 'How the product works: plans, check-ins and reminders' },
+  { id: 'c4', label: 'Patch: shorter onboarding' },
+].map((note) => ({
+  ...note,
+  projectId: FAKE_PROJECT_ID,
+  kind: 'plain' as const,
+  access: 'always' as const,
+  author: 'user' as const,
+  createdAt: '2026-12-01T09:00:00.000Z',
+  updatedAt: '2026-12-01T09:00:00.000Z',
+}))
+
+/** A compare launch filled part of the way: a person, the days, and one ref of the first variant. */
+export const FAKE_COMPARE_PARTLY = {
+  reviews: 'each',
+  person: 'c1',
+  product: 'c2',
+  days: 7,
+  variants: [{ label: '', values: { refs: [{ role: 'backend', ref: 'main' }] } }],
+}
+
+/** How the product a compare launch tries is served: a backend and a web, each a ref of its own. */
+export const FAKE_COMPARE_STACK = {
+  entry: 'web',
+  parts: [
+    { role: 'backend', serve: ['npm', 'run', 'serve'] },
+    { role: 'web', serve: ['npm', 'run', 'serve'] },
+  ],
+}
+
+/** The project's tools a patch can come from. */
+export const FAKE_COMPARE_TOOLS = {
+  owners: [
+    {
+      scope: 'project' as const,
+      owner: { projectId: FAKE_PROJECT_ID },
+      toolsProjectId: `${FAKE_PROJECT_ID}-tools`,
+      files: ['patches/shorter-onboarding.patch', 'patches/skip-reminders.patch'],
+    },
+  ],
+}
+
+/** What a compare launch's preview answers. */
+export function fakeComparePreview() {
+  return {
+    proposal: { processId: 'compare-variants', name: 'Compare variants', steps: [] },
+    inputs: FAKE_COMPARE_INPUTS,
     baseBranches: { current: 'main', preselected: 'main', branches: ['main', 'dev'] },
     defaultCaps: { spendUsdCap: 20, wallClockMs: 28_800_000, maxIterations: 2 },
   }

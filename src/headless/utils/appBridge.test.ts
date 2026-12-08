@@ -6,6 +6,7 @@ import {
   buildBridgePush,
   buildNavOpenMessage,
   parseBridgeMessage,
+  safeOrigin,
 } from './appBridge'
 
 describe('parseBridgeMessage', () => {
@@ -91,5 +92,13 @@ describe('buildBridgePush', () => {
     })
     expect('id' in msg).toBe(false)
     expect(parseBridgeMessage(msg)).toEqual(msg)
+  })
+})
+
+describe('safeOrigin', () => {
+  it('is a URL’s origin, or null for no URL', () => {
+    expect(safeOrigin('https://app.test/view/index.html?x=1')).toBe('https://app.test')
+    expect(safeOrigin('https://app.test')).toBe('https://app.test')
+    expect(safeOrigin('not a url')).toBeNull()
   })
 })

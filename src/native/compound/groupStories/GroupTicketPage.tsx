@@ -24,6 +24,7 @@ import Alert from '../../primitives/Alert'
 import { Button } from '../../primitives/Button'
 import Spinner from '../../primitives/Spinner'
 import { MergeSection } from '../chat/ColleagueReviewCard'
+import ProjectName from '../chips/ProjectName'
 import TicketChip from '../chips/TicketChip'
 import ToneBadge from '../chips/ToneBadge'
 import { GroupStoryChip } from './GroupStoryBits'
@@ -336,9 +337,9 @@ function Header({
         <TicketChip view={page.chip} />
         {page.tabName ? <GroupStoryChip label={page.tabName} /> : null}
         {refreshing ? <Spinner size={12} /> : null}
-        {page.url ? (
+        {page.url && page.openLabel ? (
           <View style={{ marginLeft: 'auto' }}>
-            <ExternalLink href={page.url}>{TEXT.openInJira}</ExternalLink>
+            <ExternalLink href={page.url}>{page.openLabel}</ExternalLink>
           </View>
         ) : null}
       </View>
@@ -585,7 +586,10 @@ function WorkPart({
               press(
                 () => onOpenPartStory(part.projectId, part.storyId),
                 <>
-                  <Text style={{ fontSize: 12, color: theme.text.muted }}>{part.projectId}</Text>
+                  <ProjectName
+                    projectId={part.projectId}
+                    style={{ fontSize: 12, color: theme.text.muted }}
+                  />
                   <Text
                     numberOfLines={1}
                     style={{ flex: 1, fontSize: 13, color: theme.text.primary }}

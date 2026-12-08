@@ -31,7 +31,7 @@ import {
 import { FEATURE_WORK_ASK } from '../../../headless/utils/toolAskCardConstants'
 import { runProposalArgs } from '../../../headless/utils/runProposalView'
 import { processProposalView } from '../../../headless/utils/processProposalView'
-import { dependencyChipOf } from '../../../headless/utils/storyDependency'
+import { dependencyChipFor } from '../../../headless/utils/storyDependency'
 import {
   dependencyResourceLink,
   launchOverlapView,
@@ -345,7 +345,7 @@ function ToolApprovalPanel({
   const askedIterations = launchCapsMetadata(
     launchCapFields({ asked: askedCaps, typed: capsTyped }),
   ).maxIterations
-  const { projects } = useProjects()
+  const { projects, allProjects } = useProjects()
   const [waitDrafts, setWaitDrafts] = useState<ProcessWaitForDrafts>(() =>
     processWaitForDraftsOf(summary.waitsFor),
   )
@@ -504,7 +504,7 @@ function ToolApprovalPanel({
   })
 
   const resolvedBullet = (dep: string): ResolvedDependency =>
-    dependencyChipOf(resolveDependency(dep)) ?? { kind: 'missing', display: dep }
+    dependencyChipFor(resolveDependency(dep), dep, allProjects)
 
   // Same seam as StorySignoffReview's onOpenStory: open a dependency through
   // the host's resource-link handler (mobile routes it to the story screen).

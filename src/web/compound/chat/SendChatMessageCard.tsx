@@ -23,7 +23,7 @@ type ProjectNames = {
 
 /** Project titles and icons from the loaded projects, when there are any. */
 function useProjectNames(): ProjectNames {
-  const projects = useProjectsOptional()?.projects
+  const projects = useProjectsOptional()?.allProjects
   const project: ProjectNames['project'] = (projectId) => {
     const found = projectId ? projects?.find((p) => p.id === projectId) : undefined
     if (!found) return undefined

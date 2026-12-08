@@ -7,7 +7,9 @@ import {
   PROCESS_RUN_WAITING_TITLE,
   isProcessRunHistoryOnly,
   processRunAttentionSections,
-  processRunHomeLabel,
+  ownerRunListRequest,
+  processRunHome,
+  processRunOpenScope,
   processRunListRow,
   processRunSpend,
   processRunWaitingCount,
@@ -23,6 +25,7 @@ import {
   type ProcessNodeRunRef,
   type RunModelChipSlot,
   type ProcessRun,
+  type ProcessRunHome,
   type ProcessRunAttentionSection,
   type ProcessRunChatNews,
   type ProcessStatusTone,
@@ -92,7 +95,7 @@ type Mode = 'current' | 'history'
 export default function ProcessRunsView({
   projectId,
   selectedRunId,
-  onSelectRun,
+  onSelectRun: onSelectRunProp,
   onOpenSettings,
   onOpenAgentRun,
   renderAgentRun,
@@ -103,13 +106,21 @@ export default function ProcessRunsView({
   narrow = false,
   launch,
 }: ProcessRunsViewProps) {
-  const { isLoaded, runs, current, history } = useProcessRuns(projectId)
-  const projects = useProjectsOptional()?.projects
+  const projects = useProjectsOptional()?.allProjects
+  const request = useMemo(() => ownerRunListRequest(projectId, projects), [projectId, projects])
+  const { isLoaded, runs, current, history } = useProcessRuns(request)
   const homeOf = useCallback(
-    (run: ProcessRun) => processRunHomeLabel(run, projectId, projects),
+    (run: ProcessRun) => processRunHome(run, projectId, projects),
     [projectId, projects],
   )
   const scope = useMemo((): WorkScope => ({ kind: 'project', projectId }), [projectId])
+  const onSelectRun = useCallback(
+    (runId: string, runScope: WorkScope) => {
+      const run = runs.find((one) => one.id === runId)
+      onSelectRunProp(runId, run ? processRunOpenScope(run, scope, projects) : runScope)
+    },
+    [runs, scope, projects, onSelectRunProp],
+  )
   const { settings } = useAppSettings()
   const badgeColor = settings.notifications.badgeColors.processes
   const stopNow = useProcessStopClock()
@@ -207,7 +218,7 @@ export default function ProcessRunsView({
             ))}
           </div>
         ) : (
-          <RunList
+          <ProcessRunList
             runs={rows}
             now={now}
             stopNow={stopNow}
@@ -270,7 +281,7 @@ export function RunSection({
   selectedRunId: string | undefined
   onSelectRun: (runId: string, scope: WorkScope) => void
   /** The home project a run names on its row: one listed here from another project. */
-  homeOf?: (run: ProcessRun) => string | undefined
+  homeOf?: (run: ProcessRun) => ProcessRunHome | undefined
 }) {
   const count = section.runs.length
   return (
@@ -298,7 +309,7 @@ export function RunSection({
           </span>
         )}
       </div>
-      <RunList
+      <ProcessRunList
         runs={section.runs}
         now={now}
         stopNow={stopNow}
@@ -311,7 +322,7 @@ export function RunSection({
   )
 }
 
-function RunList({
+export function ProcessRunList({
   runs,
   now,
   stopNow,
@@ -328,7 +339,7 @@ function RunList({
   chatNews: ReadonlyMap<string, ProcessRunChatNews>
   selectedRunId: string | undefined
   onSelectRun: (runId: string, scope: WorkScope) => void
-  homeOf?: (run: ProcessRun) => string | undefined
+  homeOf?: (run: ProcessRun) => ProcessRunHome | undefined
 }) {
   return (
     <ul className="flex flex-col gap-1">
@@ -365,7 +376,7 @@ function RunRow({
   chatNews: ProcessRunChatNews | undefined
   selected: boolean
   /** Its home project, when it is listed here from another project. */
-  home: string | undefined
+  home: ProcessRunHome | undefined
   onClick: () => void
 }) {
   const row = processRunListRow(run, stopNow, chatNews)
@@ -417,7 +428,9 @@ function RunRow({
         >
           {row.line}
         </span>
-        {home ? <ProjectChip label={home} nonActionable className="shrink-0" /> : null}
+        {home ? (
+          <ProjectChip label={home.label} tools={home.tools} nonActionable className="shrink-0" />
+        ) : null}
         {spend ? (
           <span className="pointer-events-auto relative inline-flex shrink-0">
             <CostChip label={spend.label} cost={run.totals} title={spend.title} />

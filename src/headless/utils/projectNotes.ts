@@ -27,6 +27,7 @@ import type {
   ProjectNoteFormValues,
   ProjectNotePatchBody,
 } from './projectNotesTypes'
+import { readReplacesText, replacesTextProblem } from './decisionNotes'
 
 /** A blank create-form, defaulting to the more careful access mode. */
 export function emptyNoteForm(): ProjectNoteFormValues {
@@ -41,6 +42,8 @@ export function noteFormValues(
   note: NoteSummary,
   /** Stored text as a person edits it — `#3.2` instead of ids. */
   toTyped: (text: string) => string = (text) => text,
+  /** A decision's `supersedes` as its Replaces field holds it, before `toTyped`. */
+  replacesText: (supersedes: readonly string[]) => string = (supersedes) => supersedes.join(' '),
 ): ProjectNoteFormValues {
   return {
     label: note.label,
@@ -49,6 +52,7 @@ export function noteFormValues(
     description: toTyped(note.description ?? ''),
     access: note.access,
     purpose: note.purpose ?? 'none',
+    replaces: note.supersedes?.length ? toTyped(replacesText(note.supersedes)) : '',
   }
 }
 
@@ -60,6 +64,8 @@ export function noteFormErrors(
   const errors: ProjectNoteFormErrors = {}
   if (!values.label.trim()) errors.label = NOTE_LABEL_REQUIRED
   if (mode === 'create' && !values.value.trim()) errors.value = NOTE_VALUE_REQUIRED
+  const replaces = values.purpose === 'decision' ? replacesTextProblem(values.replaces) : undefined
+  if (replaces) errors.replaces = replaces
   return errors
 }
 
@@ -83,7 +89,21 @@ export function canonicalNoteValues(
     ...values,
     value: values.kind === 'secret' ? values.value : canonicalize(values.value),
     description: canonicalize(values.description, note?.description ?? undefined),
+    replaces: values.purpose === 'decision' ? canonicalize(values.replaces) : values.replaces,
   }
+}
+
+/** Why a saved form cannot be sent: a Replaces name that found no note. Pure. */
+export function noteSaveProblem(values: ProjectNoteFormValues): string | undefined {
+  if (values.purpose !== 'decision') return undefined
+  const read = readReplacesText(values.replaces)
+  return 'error' in read ? read.error : undefined
+}
+
+function replacedTargets(values: ProjectNoteFormValues): string[] {
+  if (values.purpose !== 'decision') return []
+  const read = readReplacesText(values.replaces)
+  return 'error' in read ? [] : read.supersedes
 }
 
 /** POST body for a new note; a blank description is omitted rather than sent empty. */
@@ -97,17 +117,22 @@ export function noteCreateBody(values: ProjectNoteFormValues): ProjectNoteCreate
   const description = values.description.trim()
   if (description) body.description = description
   if (values.purpose !== 'none') body.purpose = values.purpose
+  const supersedes = replacedTargets(values)
+  if (supersedes.length > 0) body.supersedes = supersedes
   return body
 }
 
 /**
  * PATCH body holding only what changed against the stored summary. An empty
  * value field is omitted (the stored value stays); an emptied description is
- * sent as `''` so the user can actually clear it.
+ * sent as `''` so the user can actually clear it. What a decision replaces is
+ * sent once its field was edited (`replacesEdited`), and taken off a note that
+ * stops being a decision.
  */
 export function notePatchBody(
   values: ProjectNoteFormValues,
   note: NoteSummary,
+  replacesEdited = false,
 ): ProjectNotePatchBody {
   const patch: ProjectNotePatchBody = {}
   const label = values.label.trim()
@@ -120,6 +145,11 @@ export function notePatchBody(
   if (value) patch.value = value
   if (values.purpose !== (note.purpose ?? 'none')) {
     patch.purpose = values.purpose === 'none' ? null : values.purpose
+  }
+  const stored = note.supersedes ?? []
+  if (values.purpose !== 'decision' ? stored.length > 0 : replacesEdited) {
+    const supersedes = replacedTargets(values)
+    if (supersedes.join('\n') !== stored.join('\n')) patch.supersedes = supersedes
   }
   return patch
 }

@@ -1,6 +1,8 @@
-import type { ReactNode } from 'react'
-import { ScrollView, Text, View } from 'react-native'
+import { useState, type ReactNode } from 'react'
+import { Pressable, ScrollView, Text, View } from 'react-native'
 import {
+  DEPLOYMENT_EARLIER_RUNS,
+  DEPLOYMENT_HIDE_EARLIER_RUNS,
   DEPLOYMENT_GROUP_INTRO,
   DEPLOYMENT_GROUP_START_HEADING,
   DEPLOYMENT_NEEDS_YOU,
@@ -16,7 +18,9 @@ import { Button } from '../../primitives/Button'
 import { Switch } from '../../primitives/Switch'
 import ToneBadge from '../chips/ToneBadge'
 import DeploymentPastList from './DeploymentPastList'
+import DeploymentRestart from './DeploymentRestart'
 import DeploymentRunPanel from './DeploymentRunPanel'
+import DeploymentSignInAsk from './DeploymentSignInAsk'
 import DeploymentStopDialog from './DeploymentStopDialog'
 
 export type DeploymentGroupPageProps = {
@@ -27,7 +31,82 @@ export type DeploymentGroupPageProps = {
   onOpenGroupRun: (groupRunId: string) => void
 }
 
-/** Native peer of web's `DeploymentGroupPage`: each project's steps, each confirmed on its own. */
+function Stack({
+  stack,
+  deployment,
+  folded,
+  renderModelChip,
+}: {
+  stack: DeploymentGroupStackView
+  deployment: UseGroupDeployment
+  folded: boolean
+  renderModelChip?: (slot: LaunchModelChipSlot) => ReactNode
+}) {
+  const { theme } = useNativeTheme()
+  const [earlierShown, setEarlierShown] = useState(false)
+  const { restart } = stack
+  return (
+    <View
+      style={{
+        gap: 10,
+        padding: 12,
+        borderWidth: 1,
+        borderColor: theme.border.subtle,
+        borderRadius: nativeRadii[3],
+        backgroundColor: theme.surface.raised,
+      }}
+    >
+      <DeploymentRunPanel
+        run={stack.run}
+        actions={deployment}
+        heading={stack.title}
+        folded={folded}
+      />
+      {restart ? (
+        <DeploymentRestart
+          restart={restart}
+          modelChip={deployment.modelChip}
+          {...(renderModelChip ? { renderModelChip } : {})}
+          onToggleSkip={(stepId) => deployment.toggleRestartSkip(restart.projectId, stepId)}
+          onStart={() => void deployment.restart(restart.runId)}
+        />
+      ) : null}
+      {stack.earlier.length > 0 ? (
+        <View style={{ gap: 10 }}>
+          <Pressable accessibilityRole="button" onPress={() => setEarlierShown((s) => !s)}>
+            <Text style={{ fontSize: 12, color: theme.accent.primary }}>
+              {earlierShown
+                ? DEPLOYMENT_HIDE_EARLIER_RUNS
+                : DEPLOYMENT_EARLIER_RUNS(stack.earlier.length)}
+            </Text>
+          </Pressable>
+          {earlierShown
+            ? stack.earlier.map((run) => (
+                <View
+                  key={run.id}
+                  style={{
+                    padding: 12,
+                    borderWidth: 1,
+                    borderColor: theme.border.subtle,
+                    borderRadius: nativeRadii[3],
+                    backgroundColor: theme.surface.base,
+                  }}
+                >
+                  <DeploymentRunPanel run={run} actions={deployment} folded />
+                </View>
+              ))
+            : null}
+        </View>
+      ) : null}
+    </View>
+  )
+}
+
+/**
+ * Native peer of web's `DeploymentGroupPage`: every project of each group
+ * deployment going on with its real status, one that stopped or failed
+ * offering Start again in its place, each confirmed on its own.
+ */
 export default function DeploymentGroupPage({
   deployment,
   renderModelChip,
@@ -46,14 +125,13 @@ export default function DeploymentGroupPage({
   const stacks = (list: DeploymentGroupStackView[], folded: boolean) => (
     <View style={{ gap: 10 }}>
       {list.map((stack) => (
-        <View key={stack.run.id} style={{ ...card, padding: 12 }}>
-          <DeploymentRunPanel
-            run={stack.run}
-            actions={deployment}
-            heading={stack.title}
-            folded={folded}
-          />
-        </View>
+        <Stack
+          key={`${stack.groupRunId ?? ''}:${stack.projectId}:${stack.run.id}`}
+          stack={stack}
+          deployment={deployment}
+          folded={folded}
+          {...(renderModelChip ? { renderModelChip } : {})}
+        />
       ))}
     </View>
   )
@@ -80,6 +158,9 @@ export default function DeploymentGroupPage({
                 {page.needsYou.map((n) => `${n.title}: ${n.step}`).join(' · ')}
               </Text>
             </View>
+          ) : null}
+          {page.signInAsk ? (
+            <DeploymentSignInAsk {...page.signInAsk} onDismiss={deployment.dismissSignInAsk} />
           ) : null}
           {page.stacks.length > 0 ? stacks(page.stacks, true) : null}
           {page.notStarted.map((n) => (

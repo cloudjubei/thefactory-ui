@@ -1,22 +1,20 @@
 import { useState, type ReactNode } from 'react'
 import {
+  AgentPageBand,
   ChatHeader,
   ChatInput,
   MessageRow,
   RemoteBrowserBeside,
   RemoteBrowserButton,
   RemoteBrowserNotes,
-  RemoteBrowserShareCard,
   RemoteBrowserView,
   type ChatMessageLike,
 } from 'thefactory-ui/web'
 import { REMOTE_BROWSER_TEXT, type ChatHeaderView } from 'thefactory-ui/headless'
 import type { Scene } from '../showcase/types'
 import {
+  AGENT_BROWSER,
   BROWSER_PROJECT,
-  BROWSER_VIEWPORT,
-  SHARED_URL,
-  pricingFrame,
   useRemoteBrowserScene,
   type BrowserSceneProps,
 } from './remoteBrowserFixtures'
@@ -71,8 +69,17 @@ function Demo({
   shared = false,
   silent = false,
   idle = false,
+  agent,
 }: BrowserSceneProps) {
-  const { state, store } = useRemoteBrowserScene({ device, step, shared, silent, idle })
+  const { state, store } = useRemoteBrowserScene({
+    device,
+    step,
+    shared,
+    silent,
+    idle,
+    ...(agent ? { agent } : {}),
+  })
+  const agentUses = shared || !!agent
   const [text, setText] = useState('')
   const compact = device === 'phone'
 
@@ -86,6 +93,13 @@ function Demo({
   )
   const composer = (
     <ChatInput
+      {...(agentUses
+        ? {
+            agentBand: (
+              <AgentPageBand working page={AGENT_BROWSER} activity={state.agentActivity} />
+            ),
+          }
+        : {})}
       value={text}
       onChange={setText}
       onSend={() => setText('')}
@@ -106,18 +120,10 @@ function Demo({
         view={HEADER}
         narrow
         onCollapse={() => {}}
-        extraRight={<RemoteBrowserButton open onToggle={() => {}} agentShares={shared} />}
+        extraRight={<RemoteBrowserButton open onToggle={() => {}} agentShares={agentUses} />}
       />
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto p-3.5">
-        <Conversation messages={shared ? [...OPENED, SHARED] : OPENED} />
-        {shared ? (
-          <div className="pl-9">
-            <RemoteBrowserShareCard
-              url={SHARED_URL}
-              frameData={pricingFrame(BROWSER_VIEWPORT.desktop).data}
-            />
-          </div>
-        ) : null}
+        <Conversation messages={agentUses ? [...OPENED, SHARED] : OPENED} />
       </div>
       <div className="border-t border-(--border-subtle) bg-(--surface-raised)">
         {notes}
@@ -136,16 +142,36 @@ function Demo({
       <RemoteBrowserBeside
         compact={compact}
         chatTitle={HEADER.title}
-        chatMeta={REMOTE_BROWSER_TEXT.messages(shared ? 3 : 2)}
-        browser={<RemoteBrowserView state={state} store={store} compact={compact} />}
+        chatMeta={REMOTE_BROWSER_TEXT.messages(agentUses ? 3 : 2)}
+        browser={
+          <RemoteBrowserView
+            state={state}
+            store={store}
+            compact={compact}
+            agentDriving={agentUses}
+          />
+        }
         chat={chat}
       />
     </div>
   )
 }
 
-function Closed({ shared }: { shared: boolean }) {
+type AgentPageStep = 'none' | 'working' | 'open' | 'closed'
+
+function Closed({ agent: initialAgent }: { agent: AgentPageStep }) {
   const [text, setText] = useState('')
+  const [agent, setAgent] = useState(initialAgent)
+  const shared = agent === 'working' || agent === 'open'
+  const band = shared ? (
+    <AgentPageBand
+      working={agent === 'working'}
+      page={AGENT_BROWSER}
+      activity={{ sessionId: AGENT_BROWSER.sessionId, action: 'reading', phase: 'start' }}
+      onWatch={() => {}}
+      onClose={() => setAgent('closed')}
+    />
+  ) : null
   return (
     <div
       className="flex flex-col overflow-hidden rounded-[10px] border border-(--border-default) bg-(--surface-base) shadow-(--shadow-2)"
@@ -160,6 +186,7 @@ function Closed({ shared }: { shared: boolean }) {
       </div>
       <div className="border-t border-(--border-subtle) bg-(--surface-raised)">
         <ChatInput
+          {...(band ? { agentBand: band } : {})}
           value={text}
           onChange={setText}
           onSend={() => setText('')}
@@ -173,20 +200,39 @@ function Closed({ shared }: { shared: boolean }) {
   )
 }
 
-const CLOSED_STATES = [
+const CLOSED_STATES: {
+  id: string
+  title: string
+  description: string
+  agent: AgentPageStep
+}[] = [
   {
     id: 'closed',
     title: 'Where a chat opens its browser',
     description:
       'A project chat’s header carries the browser button beside its other controls; pressed, the browser opens beside this chat.',
-    shared: false,
+    agent: 'none',
   },
   {
     id: 'closed-shared',
     title: 'The agent shares a browser, not showing yet',
     description:
-      'The chat’s agent opened a browser: a dot on the button says so until the person opens it. Nothing opens on its own.',
-    shared: true,
+      'The chat’s agent opened a browser and its turn runs: a dot on the button, and a band of the composer says the agent is using a page, where, what it is doing now, and Watch. Nothing opens on its own.',
+    agent: 'working',
+  },
+  {
+    id: 'closed-agent-open',
+    title: 'The agent is done, its page still open',
+    description:
+      'The agent is done driving for now (its latest step is no pointing call, it asks the person, or its turn ended) but its page stays open: a quiet band in neutral colours, no pulsing dot and no caption — The agent’s page is open, its address, Watch and a Close (x). Press Close: the agent’s page closes and the band goes.',
+    agent: 'open',
+  },
+  {
+    id: 'closed-agent-closed',
+    title: 'The agent’s page closed',
+    description:
+      'After Close on the quiet band: no band, no dot on the browser button; the composer is as before the agent opened a page.',
+    agent: 'closed',
   },
 ]
 
@@ -244,8 +290,36 @@ const STATES: {
     id: 'shared',
     title: 'The agent shares its browser',
     description:
-      'The agent’s browser shows beside the chat with Agent driving: the page takes picks and marks, not presses, until Take over. Its message carries the page.',
+      'The agent’s browser shows beside the chat with Agent driving: the page takes picks and marks, not presses, until Take over. The composer’s band says what the agent is using; no Watch, it already shows.',
     props: { device: 'desktop', shared: true },
+  },
+  {
+    id: 'agent-reading',
+    title: 'Watching the agent read its page',
+    description:
+      'The agent’s pointer, labelled Agent in its colour, sits on what it read last; the band says Reading the page.',
+    props: { device: 'desktop', agent: 'reading' },
+  },
+  {
+    id: 'agent-picking',
+    title: 'Watching the agent pick',
+    description:
+      'Before it picks, the agent’s pointer moves to what it picks and outlines it; the band says Picking “Start trial” link.',
+    props: { device: 'desktop', agent: 'picking' },
+  },
+  {
+    id: 'agent-marking',
+    title: 'Watching the agent mark an area',
+    description:
+      'The pointer moves to the area and its outline draws itself; once added, the agent’s note badge shows as before. The band says Marking an area.',
+    props: { device: 'desktop', agent: 'marking' },
+  },
+  {
+    id: 'agent-scrolling',
+    title: 'Watching the agent scroll',
+    description:
+      'The scroll itself shows in the live page; the band says Scrolling down while the pointer stays where it was.',
+    props: { device: 'desktop', agent: 'scrolling' },
   },
   {
     id: 'lost',
@@ -275,7 +349,7 @@ export const REMOTE_BROWSER_SCENES: Scene[] = [
     id: 'remote-browser',
     title: 'Browser beside the chat',
     component:
-      'RemoteBrowserView / RemoteBrowserBeside / RemoteBrowserNotes / RemoteBrowserButton / RemoteBrowserShareCard',
+      'RemoteBrowserView / RemoteBrowserBeside / RemoteBrowserNotes / RemoteBrowserButton / AgentPageBand / AgentOnPage',
     group: 'Chat',
     wide: true,
     description:
@@ -287,7 +361,7 @@ export const REMOTE_BROWSER_SCENES: Scene[] = [
         description: s.description,
         render: () => (
           <At>
-            <Closed shared={s.shared} />
+            <Closed agent={s.agent} />
           </At>
         ),
       })),

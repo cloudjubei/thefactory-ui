@@ -57,6 +57,7 @@ import {
   storedChatAskRows,
 } from '../../../headless/utils/cliRunner'
 import { cliRowAsks, withAsksAwaitingOutcome } from '../../../headless/utils/pendingToolGrants'
+import { askDecisionSentHere } from '../../../headless/hooks/chatAsksCache'
 import { nativeRadii, nativeShadows, nativeSpace } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
 import type { ChatVideoAttachments } from '../../../headless/utils/videoAttachmentTypes'
@@ -355,7 +356,7 @@ export default function MessageList({
   )
   const shownAsksRef = useRef<CliPendingAsk[]>([])
   const pendingRowAsks = useMemo(
-    () => withAsksAwaitingOutcome(rowAsks, shownAsksRef.current, decidedIds),
+    () => withAsksAwaitingOutcome(rowAsks, shownAsksRef.current, decidedIds, askDecisionSentHere),
     [rowAsks, decidedIds],
   )
   shownAsksRef.current = pendingRowAsks

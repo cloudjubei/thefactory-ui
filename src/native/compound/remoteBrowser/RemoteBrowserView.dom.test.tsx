@@ -57,6 +57,11 @@ vi.mock('../chat/NoteForAgentSheet', () => ({
     ) : null,
 }))
 
+vi.mock('./AgentOnPage', () => ({
+  default: ({ mark }: { mark: { action: string } | null }) =>
+    mark ? <div data-testid="agent-on-page">{mark.action}</div> : null,
+}))
+
 afterEach(cleanup)
 
 const STATE: RemoteBrowserState = {
@@ -113,5 +118,56 @@ describe('native RemoteBrowserView pointing from outside', () => {
     fireEvent.click(screen.getByText('Add'))
     expect(store.addDraft).toHaveBeenCalledExactlyOnceWith('Bigger')
     expect(pointing.onNoteAdded).toHaveBeenCalledOnce()
+  })
+})
+
+describe('native RemoteBrowserView watching the agent', () => {
+  const store = { resize: vi.fn(), cancelDraft: vi.fn() } as unknown as RemoteBrowserStore
+  const live: RemoteBrowserState = {
+    ...STATE,
+    draft: null,
+    frame: {
+      data: 'iVBOR',
+      metadata: {
+        deviceWidth: 1000,
+        deviceHeight: 800,
+        pageScaleFactor: 1,
+        offsetTop: 0,
+        scrollOffsetX: 0,
+        scrollOffsetY: 0,
+      },
+    },
+  }
+
+  it('draws what the agent does on the page shown', () => {
+    render(
+      <RemoteBrowserView
+        state={{
+          ...live,
+          agentActivity: { sessionId: 's', action: 'reading', phase: 'start' },
+        }}
+        store={store}
+      />,
+    )
+    expect(screen.getByTestId('agent-on-page').textContent).toBe('reading')
+  })
+
+  it('draws no agent while it does nothing', () => {
+    render(<RemoteBrowserView state={live} store={store} />)
+    expect(screen.queryByTestId('agent-on-page')).toBeNull()
+  })
+
+  it('says Agent driving only while the agent drives its page, else names it quietly', () => {
+    const agentPage: RemoteBrowserState = {
+      ...live,
+      sessions: [{ ...live.sessions[0], holder: { kind: 'agent', runId: 'r' } }],
+    }
+    const view = render(<RemoteBrowserView state={agentPage} store={store} agentDriving />)
+    expect(screen.getByText('Agent driving')).toBeTruthy()
+    view.rerender(<RemoteBrowserView state={agentPage} store={store} />)
+    expect(screen.getByText('Agent’s page')).toBeTruthy()
+    expect(screen.queryByText('Agent driving')).toBeNull()
+    view.rerender(<RemoteBrowserView state={live} store={store} agentDriving />)
+    expect(screen.getByText('You’re driving')).toBeTruthy()
   })
 })

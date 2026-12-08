@@ -1,8 +1,7 @@
-import type { GetProcessGroupSignOffResponse } from '../api/generated/types.gen'
+import type { GetProcessGroupSignOffResponse, TicketRecording } from '../api/generated/types.gen'
 import type { TicketPost, TicketPostView } from './ticketPostTypes'
 import type {
   ExternalRef,
-  LoomWalkthroughItem,
   ProcessDecisionClient,
   ProcessGroupGoingLive,
   ProcessGroupLegStatus,
@@ -59,6 +58,8 @@ export interface GroupSignOffRepo {
   leftForYou: GroupSignOffLeftForYou
   /** Its run waits for other work before its proof. */
   wait?: GroupSignOffRepoWait
+  /** Its work branch holds commits its pull request does not. */
+  unpublished?: true
 }
 
 /** What a repo's run still leaves for the person at the sign-off. */
@@ -96,6 +97,10 @@ export interface GroupSignOffComplete {
   completing?: true
   /** While completing: the repos being resolved before the merge, by leg id. */
   resolving?: string[]
+  /** A person held the final steps: nothing is approved or merged until they resume. */
+  held?: true
+  /** The repos whose work is not all published, by leg id: Complete waits until each is published again. */
+  unpublished?: string[]
 }
 
 export type GroupReviewHandoff = NonNullable<GetProcessGroupSignOffResponse['reviewHandoff']>
@@ -130,12 +135,15 @@ export interface GroupSignOffData {
   ticketPost?: TicketPost
   outputs: SignOffOutputView[]
   goingLive: ProcessGroupGoingLive
-  walkthrough: LoomWalkthroughItem[]
+  /** The ticket's one recording: merged script, primary link, extras, report videos. */
+  recording: TicketRecording
   attachments: GroupSignOffAttachment[]
   /** What every repo still leaves for the person, added up; clean only when none leaves anything. */
   leftForYou: GroupSignOffLeftForYou & { clean: boolean }
   complete?: GroupSignOffComplete
   reviewHandoff?: GroupReviewHandoff
+  /** It was cancelled and can be taken back up. */
+  canRevive: boolean
 }
 
 /** The one decision, as a person takes it. */
@@ -206,10 +214,12 @@ export type SignOffOutputsHeld = Omit<SignOffOutputsState, 'data' | 'readError'>
 
 /** One group run's sign-off, as `GroupSignOffStore` keeps it. */
 export interface GroupSignOffState extends SignOffOutputsState<GroupSignOffData> {
-  /** The decision, retry or handoff being sent. */
+  /** The decision, completion action, retry or handoff being sent. */
   acting:
     | GroupSignOffDecision['choice']
     | 'complete'
+    | 'hold'
+    | 'resume'
     | 'retry'
     | 'bring-in-pushed'
     | GroupReviewHandoffAction
@@ -221,6 +231,10 @@ export interface GroupSignOffState extends SignOffOutputsState<GroupSignOffData>
   handoffRepeatedRefusal?: string
   /** Attachments being fetched, or that failed to, by evidence id. */
   fetches: Readonly<Record<string, SignOffAttachmentFetch>>
+  /** A recording link or upload being sent. It does not take the decision's busy. */
+  recordingBusy: 'link' | 'file' | undefined
+  /** Why the last recording save failed. The typed link stays. */
+  recordingError: string | null
 }
 
 /** Where a group run's one sign-off stands. */
@@ -231,6 +245,12 @@ export type GroupSignOffPhase =
   | 'submitted'
   | 'review-handoff'
   | 'ended'
+
+/** The hold or the resume a Complete under way offers. */
+export interface GroupSignOffCompleteHold {
+  action: 'hold' | 'resume'
+  label: string
+}
 
 /** A link safe to open, with its words. */
 export interface GroupSignOffLink {
@@ -262,6 +282,8 @@ export interface GroupSignOffRepoRow {
   waitLine?: string
   /** While deciding: its run holds changes not started, which the sign-off offers to start or withdraw. */
   changesWaiting?: true
+  /** Its work branch holds commits its pull request does not, in a line. */
+  unpublishedLine?: string
 }
 
 /** One thing to attach. */
@@ -274,6 +296,49 @@ export interface GroupSignOffAttachmentRow {
   attachment: GroupSignOffAttachment
   busy: boolean
   error?: string
+}
+
+/** One repo's steps in the ticket's merged walkthrough script. */
+export interface GroupSignOffRecordingScriptItem {
+  id: string
+  title: string
+  steps: string[]
+  open: string
+  mustShow: string[]
+}
+
+/** One repo's part of the ticket script. */
+export interface GroupSignOffRecordingScript {
+  projectId: string
+  name: string
+  items: GroupSignOffRecordingScriptItem[]
+}
+
+/** An extra link already on the recording. This area does not edit the list. */
+export interface GroupSignOffRecordingExtra {
+  id: string
+  url: string
+  label?: string
+}
+
+/** A video filed on the report, never a Slack attachment. */
+export interface GroupSignOffRecordingVideo {
+  id: string
+  name: string
+}
+
+/** The ticket recording as the group sign-off area shows it. */
+export interface GroupSignOffRecordingView {
+  script: GroupSignOffRecordingScript[]
+  primary?: string
+  extras: GroupSignOffRecordingExtra[]
+  videos: GroupSignOffRecordingVideo[]
+  /** Deciding, and the primary link is missing: Slack cannot be posted yet. */
+  needsLoomForSlack: boolean
+  /** After sign-off: an edit updates the report only. */
+  reportOnly: boolean
+  /** The viewer may change the link and upload a video. */
+  editable: boolean
 }
 
 /** The sign-off as its screens show it. */
@@ -295,13 +360,17 @@ export interface GroupSignOffScreen {
   /** The lead answer is Complete: sending it completes the work instead of approving it. */
   completes?: true
   reviewHandoff?: GroupReviewHandoffView
+  /** Complete cannot be sent: why, naming the repos with work not published. */
+  completeBlocked?: string
+  /** While completing: hold the final steps, or resume them once held. */
+  completeHold?: GroupSignOffCompleteHold
   /** The repos changes can be requested of. */
   sendBack: GroupSignOffRepoRow[]
   canRetry: boolean
   canBringInPushed: boolean
   attachments: GroupSignOffAttachmentRow[]
-  /** How many Loom walkthrough items wait for a recording. */
-  loomLeft: number
+  /** The ticket's recording, above the shared Slack draft and every repo. */
+  recording: GroupSignOffRecordingView
   /** The outputs with an edit not saved: a decision waits for them. */
   unsaved: string[]
   /** What the repos still leave for the person, in a line: nothing only when every repo is clean. */

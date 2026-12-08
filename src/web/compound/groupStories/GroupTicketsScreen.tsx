@@ -19,7 +19,7 @@ export type GroupTicketsScreenProps = {
   onOpenStory: (groupStoryId: string) => void
   /** Open a ticket's chat, once it has started — its review chat too. */
   onOpenChat: (context: ChatContext) => void
-  /** Open Settings → Group, for a group with no Jira. */
+  /** Open Settings → Group, for a group with no ticket connection. */
   onOpenSettings: () => void
   /** Open a run's page: the run working a ticket, or the run a round started as a run is reviewed in — with the ticket's key. */
   onOpenRun: (scope: WorkScope, runId: string, ticketKey?: string) => void
@@ -57,7 +57,7 @@ export function openTicketRun(
 }
 
 /**
- * A group's Tickets tab: its Jira tickets by tab, to open, discuss, take or
+ * A group's Tickets tab: its tickets (Jira or Azure DevOps) by tab, to open, discuss, take or
  * review — from an update its Slack thread brought too — each saying the run
  * working it, live, with a way to open it. The agent picked for a review
  * stays picked for the next one.

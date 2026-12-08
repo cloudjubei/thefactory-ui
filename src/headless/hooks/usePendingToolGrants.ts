@@ -14,7 +14,12 @@ import {
 import { useApi } from '../api'
 import { extractErrorMessage } from '../api/errorMessage'
 import { QUESTION_SEND_FAILED } from '../utils/agentQuestionConstants'
-import { pendingChatActionsCache } from './chatAsksCache'
+import {
+  askDecisionSentHere,
+  forgetAskDecisionSent,
+  markAskDecisionSent,
+  pendingChatActionsCache,
+} from './chatAsksCache'
 import { loadProjectFilePaths } from '../contexts/FilesContext'
 import type { AnswerFilesSource } from '../utils/processParkNoteTypes'
 import type {
@@ -224,23 +229,35 @@ export function usePendingToolGrants(ctx: ChatContext, runId?: string): UsePendi
   const cliActionsRef = useRef(cliActions)
   cliActionsRef.current = cliActions
   const loadSeqRef = useRef(0)
-  const loadCliActions = useCallback(async () => {
-    // Sequence guard: a slow response for the PREVIOUS chat (or an older
-    // refresh) must not clobber the list a newer load already applied.
-    const seq = ++loadSeqRef.current
-    try {
-      const { data } = await listPendingCliAgentActions({
-        query: { chatContextId },
-        throwOnError: true,
-      })
-      // Drop notification-only kinds (e.g. auth-expired) — they're not
-      // approvable grants and must never surface as a permission popup.
-      if (loadSeqRef.current === seq) setCliActions(data.filter(isToolGrantAction))
-    } catch {
-      // Keep what is shown: an empty list read every row's ask as "did not
-      // run" while the backend restarted, and nothing re-read it after.
-    }
-  }, [chatContextId])
+  const loadCliActions = useCallback(
+    async (rereading = false): Promise<void> => {
+      // Sequence guard: a slow response for the PREVIOUS chat (or an older
+      // refresh) must not clobber the list a newer load already applied.
+      const seq = ++loadSeqRef.current
+      try {
+        const { data } = await listPendingCliAgentActions({
+          query: { chatContextId },
+          throwOnError: true,
+        })
+        if (loadSeqRef.current !== seq) return
+        // Drop notification-only kinds (e.g. auth-expired) — they're not
+        // approvable grants and must never surface as a permission popup.
+        const next = data.filter(isToolGrantAction)
+        const nextIds = new Set(next.map((a) => a.id))
+        const vanishedUndecided = cliActionsRef.current.some(
+          (a) => !nextIds.has(a.id) && !askDecisionSentHere(a.id),
+        )
+        setCliActions(next)
+        // An ask gone with no decision sent from here may be a read the backend
+        // answered too early (a restart before its asks loaded): read once more.
+        if (vanishedUndecided && !rereading) await loadCliActions(true)
+      } catch {
+        // Keep what is shown: an empty list read every row's ask as "did not
+        // run" while the backend restarted, and nothing re-read it after.
+      }
+    },
+    [chatContextId, setCliActions],
+  )
   useEffect(() => {
     void loadCliActions()
     const off = ws.on('cli:run-update', (data) => {
@@ -276,6 +293,7 @@ export function usePendingToolGrants(ctx: ChatContext, runId?: string): UsePendi
               // host whitelists these — a decision cannot redirect the run.
               ...(metadata ? { metadata } : {}),
             }
+      markAskDecisionSent(action.id)
       try {
         // Trusting the site is its own rule, made first; the ask itself is then approved.
         const site = decision === 'trust-site' ? trustableSiteOf(action) : undefined
@@ -287,6 +305,7 @@ export function usePendingToolGrants(ctx: ChatContext, runId?: string): UsePendi
         // approval expired while it was displayed). Re-read server truth so a
         // dead grant stops rendering, then rethrow — the deciding surface must
         // SHOW the refusal; a silent no-op is what lost the launch approval.
+        forgetAskDecisionSent(action.id)
         void loadCliActions()
         throw err
       }
@@ -296,6 +315,7 @@ export function usePendingToolGrants(ctx: ChatContext, runId?: string): UsePendi
 
   const answerCli = useCallback(
     async (actionId: string, answer: string, files?: readonly string[]) => {
+      markAskDecisionSent(actionId)
       try {
         await decideCliAgentAction({
           path: { actionId },
@@ -304,6 +324,7 @@ export function usePendingToolGrants(ctx: ChatContext, runId?: string): UsePendi
         })
         setCliActions((prev) => prev.filter((a) => a.id !== actionId))
       } catch (err) {
+        forgetAskDecisionSent(actionId)
         void loadCliActions()
         throw new Error(extractErrorMessage(err, QUESTION_SEND_FAILED))
       }
@@ -321,10 +342,12 @@ export function usePendingToolGrants(ctx: ChatContext, runId?: string): UsePendi
    */
   const cancelCli = useCallback(
     async (actionId: string) => {
+      markAskDecisionSent(actionId)
       try {
         await cancelCliAgentAction({ path: { actionId }, body: {}, throwOnError: true })
         setCliActions((prev) => prev.filter((a) => a.id !== actionId))
       } catch (err) {
+        forgetAskDecisionSent(actionId)
         void loadCliActions()
         throw err
       }
@@ -334,10 +357,12 @@ export function usePendingToolGrants(ctx: ChatContext, runId?: string): UsePendi
 
   const resolveRemedyCli = useCallback(
     async (actionId: string, body: AgentRemedyDecision) => {
+      markAskDecisionSent(actionId)
       try {
         await decideCliAgentAction({ path: { actionId }, body, throwOnError: true })
         setCliActions((prev) => prev.filter((a) => a.id !== actionId))
       } catch (err) {
+        forgetAskDecisionSent(actionId)
         void loadCliActions()
         throw err
       }

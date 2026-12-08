@@ -380,18 +380,21 @@ export function withDecidedAction(
 }
 
 /**
- * The asks a turn's rows tie to: those pending now, plus any that just left
- * the pending list but whose decision has not arrived — those read as under
- * way (`decidedOnRow: false`), not as "did not run", for that moment.
+ * The asks a turn's rows tie to: those pending now, plus any this client sent
+ * a decision for that left the pending list before that decision arrived —
+ * those read as under way (`decidedOnRow: false`) until it does. An ask that
+ * left the list with no decision sent from here is let go, so its row shows
+ * what the chat stored for it rather than waiting on an outcome nobody asked for.
  */
 export function withAsksAwaitingOutcome(
   pending: readonly CliPendingAsk[],
   previous: readonly CliPendingAsk[],
   decidedIds: ReadonlySet<string>,
+  decidedHere: (actionId: string) => boolean,
 ): CliPendingAsk[] {
   const pendingIds = new Set(pending.map((a) => a.id))
   const awaiting = previous
-    .filter((a) => !pendingIds.has(a.id) && !decidedIds.has(a.id))
+    .filter((a) => !pendingIds.has(a.id) && !decidedIds.has(a.id) && decidedHere(a.id))
     .map((a) => ({ ...a, decidedOnRow: false, awaitingOutcome: true }))
   return [...pending, ...awaiting]
 }

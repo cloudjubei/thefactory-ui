@@ -11,6 +11,8 @@ import {
   type ProcessGroupResumeInput,
   type ProcessGroupRun,
   type ProcessIntegrationMode,
+  projectRefView,
+  useProjectsOptional,
 } from '../../../headless'
 import { nativeRadii, nativeSpace } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
@@ -42,6 +44,11 @@ export default function ProcessGroupParkReview({
   onResume,
   onLegSettings,
 }: ProcessGroupParkReviewProps) {
+  const allProjects = useProjectsOptional()?.allProjects
+  const nameOf = (projectId: string) => {
+    const ref = projectRefView(projectId, allProjects)
+    return ref.tools ? ref.label : projectId
+  }
   const { theme, status } = useNativeTheme()
   const view = processGroupParkView(group)
   const [modes, setModes] = useState<Record<string, ProcessIntegrationMode>>({})
@@ -102,11 +109,11 @@ export default function ProcessGroupParkReview({
             numberOfLines={1}
             style={{ flex: 1, minWidth: 0, fontSize: 12, color: theme.text.primary }}
           >
-            {leg.projectId} <Text style={{ color: theme.text.muted }}>· {leg.title}</Text>
+            {nameOf(leg.projectId)} <Text style={{ color: theme.text.muted }}>· {leg.title}</Text>
           </Text>
           <SegmentedControl
             size="sm"
-            ariaLabel={`How ${leg.projectId} is merged`}
+            ariaLabel={`How ${nameOf(leg.projectId)} is merged`}
             value={modeOf(leg.id, mode)}
             onChange={(v) =>
               setModes((prev) => ({ ...prev, [leg.id]: v as ProcessIntegrationMode }))

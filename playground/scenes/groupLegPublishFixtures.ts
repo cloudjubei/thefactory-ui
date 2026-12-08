@@ -122,6 +122,10 @@ export const LEG_PUBLISH_STATES = {
     rows: rowsOf(DOCS_PUBLISHED),
     data: { repos: [{ ...DOCS, publication: DOCS_PUBLICATION }, API] },
   },
+  unpublished: {
+    rows: rowsOf(DOCS_PUBLISHED),
+    data: { repos: [{ ...DOCS, publication: DOCS_PUBLICATION, unpublished: true }, API] },
+  },
   refused: {
     rows: rowsOf(DOCS_READY),
     data: { repos: [DOCS, API] },

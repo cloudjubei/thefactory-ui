@@ -479,3 +479,27 @@ describe('chatHeaderView — context fill', () => {
     expect(chatHeaderView({ context, now: 0, contextFill }).contextFill).toBe(contextFill)
   })
 })
+
+describe('chatHeaderView for a tools story', () => {
+  const tools = { name: 'Acme web Tools', ref: '5' }
+  const story = { id: 's', title: 'Seed demo data', status: 'in_progress' as const, features: [] }
+
+  it('titles the chat by the tools and the story number in them', () => {
+    const context: ChatContext = { type: 'STORY', projectId: 'acme-web-tools', storyId: 's' }
+    expect(chatHeaderView({ context, now: 0, story, tools }).title).toBe(
+      'Acme web Tools #5 · Seed demo data',
+    )
+  })
+
+  it('names an agent run of it the same way before the story is read', () => {
+    const context: ChatContext = {
+      type: 'AGENT_RUN_STORY',
+      projectId: 'acme-web-tools',
+      storyId: 's',
+      agentRunId: 'a',
+    }
+    expect(chatHeaderView({ context, now: 0, tools: { ...tools, ref: '?' } }).title).toBe(
+      'Agent Run · Acme web Tools #?',
+    )
+  })
+})

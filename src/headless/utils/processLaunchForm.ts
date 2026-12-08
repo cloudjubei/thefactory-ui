@@ -5,10 +5,19 @@ import type {
   WorkScope,
 } from 'thefactory-tools/types'
 import { processInputConditionHolds, processInputsProblem } from 'thefactory-tools/utils'
-import { PROCESS_INPUT_VALUES_KEY } from 'thefactory-tools/constants'
+import {
+  PROCESS_ID_PATTERN,
+  PROCESS_INPUT_VALUES_KEY,
+  PROCESS_INPUT_VARIANT_DUPLICATE,
+  PROCESS_INPUT_VARIANT_NOT_RECORD,
+} from 'thefactory-tools/constants'
+import { asToolsFileRef } from './ownerTools'
+import type { ToolsTreeRoot } from './ownerToolsTypes'
+import { patchToolsChipOf } from './toolsFileChip'
 
 import {
   PROCESS_LAUNCH_COPY,
+  PROCESS_LAUNCH_ROW_MARK,
   PROCESS_LAUNCH_SHORT_KINDS,
   PROCESS_LAUNCH_SHORT_REF,
 } from './processLaunchFormConstants'
@@ -18,7 +27,9 @@ import type {
   ProcessLaunchInputValues,
   ProcessLaunchLayout,
   ProcessLaunchNoteName,
+  ProcessLaunchPatchSource,
   ProcessLaunchProblem,
+  ProcessLaunchProblemTone,
   ProcessLaunchRefDraft,
   ProcessLaunchRepo,
   ProcessLaunchRepos,
@@ -123,6 +134,7 @@ function askedRefs(value: unknown, repos: ProcessLaunchRepos): ProcessLaunchRefD
     ...(typeof entry.patchNote === 'string' && entry.patchNote
       ? { patchNote: entry.patchNote }
       : {}),
+    ...(asToolsFileRef(entry.patchTools) ? { patchTools: asToolsFileRef(entry.patchTools) } : {}),
   }))
 }
 
@@ -132,6 +144,7 @@ function askedField(
   repos: ProcessLaunchRepos,
 ): ProcessLaunchFieldDraft {
   if (field.kind === 'refs') return askedRefs(value, repos)
+  if (field.kind === 'tools-file') return asToolsFileRef(value) ?? ''
   if (field.kind === 'choice') {
     const offered = (field.options ?? []).some((option) => option.value === value)
     return offered ? String(value) : blankField(field, repos)
@@ -150,7 +163,9 @@ function askedVariants(
     return {
       key: `v${at}`,
       label: typeof variant.label === 'string' ? variant.label : '',
-      ...(typeof variant.id === 'string' && variant.id ? { id: variant.id } : {}),
+      ...(typeof variant.id === 'string' && PROCESS_ID_PATTERN.test(variant.id)
+        ? { id: variant.id }
+        : {}),
       values: Object.fromEntries(
         (input.fields ?? []).map((field) => [
           field.name,
@@ -276,33 +291,59 @@ export function setProcessLaunchVariantField(
 }
 
 /**
- * One repo's row of a refs value, changed. A note taken as the patch replaces
- * any patch text; an empty patch clears the patch, its note and its name. Pure.
+ * One repo's row of a refs value, changed. A note or a tools file taken as
+ * the patch replaces any other patch; an empty patch clears the patch, its
+ * note, its tools file and its name. Pure.
  */
 export function setProcessLaunchRef(
   refs: readonly ProcessLaunchRefDraft[],
   repoKey: string,
-  change: Partial<Pick<ProcessLaunchRefDraft, 'ref' | 'patch' | 'patchNote' | 'patchLabel'>>,
+  change: Partial<
+    Pick<ProcessLaunchRefDraft, 'ref' | 'patch' | 'patchNote' | 'patchLabel' | 'patchTools'>
+  >,
 ): ProcessLaunchRefDraft[] {
   return refs.map((row) => {
     if (row.repo.key !== repoKey) return row
-    if (change.patchNote) return { ...row, ...change, patch: '' }
     const next = { ...row, ...change }
+    if (change.patchNote) {
+      delete next.patchTools
+      return { ...next, patch: '' }
+    }
+    if (change.patchTools) {
+      delete next.patchNote
+      delete next.patchLabel
+      return { ...next, patch: '' }
+    }
     if (change.patch === '') {
       delete next.patchNote
       delete next.patchLabel
+      delete next.patchTools
     }
     return next
   })
 }
 
+/** Where a repo's patch is picked from: a tools file once one is, else a note. Pure. */
+export function processLaunchPatchSource(row: ProcessLaunchRefDraft): ProcessLaunchPatchSource {
+  return row.patchTools ? 'tools' : 'note'
+}
+
+/** Whether a repo's patch can be picked from a tools file: there are tools, or it already is one. Pure. */
+export function processLaunchPatchFromTools(
+  row: ProcessLaunchRefDraft,
+  roots: readonly ToolsTreeRoot[],
+): boolean {
+  return roots.length > 0 || row.patchTools !== undefined
+}
+
 function patchOf(
   row: ProcessLaunchRefDraft | undefined,
-): Pick<ProcessLaunchRefDraft, 'patch' | 'patchNote' | 'patchLabel'> {
+): Pick<ProcessLaunchRefDraft, 'patch' | 'patchNote' | 'patchLabel' | 'patchTools'> {
   return {
     patch: row?.patch ?? '',
     ...(row?.patchNote ? { patchNote: row.patchNote } : {}),
     ...(row?.patchLabel ? { patchLabel: row.patchLabel } : {}),
+    ...(row?.patchTools ? { patchTools: row.patchTools } : {}),
   }
 }
 
@@ -367,7 +408,13 @@ function refsValue(rows: readonly ProcessLaunchRefDraft[]) {
       ...(row.repo.role ? { role: row.repo.role } : {}),
       ...(row.repo.project ? { project: row.repo.project } : {}),
       ref: row.ref.trim(),
-      ...(row.patchNote ? { patchNote: row.patchNote } : row.patch ? { patch: row.patch } : {}),
+      ...(row.patchNote
+        ? { patchNote: row.patchNote }
+        : row.patchTools
+          ? { patchTools: row.patchTools }
+          : row.patch
+            ? { patch: row.patch }
+            : {}),
     }))
 }
 
@@ -375,15 +422,23 @@ function fieldValue(
   kind: ProcessInputField['kind'],
   held: ProcessLaunchFieldDraft | undefined,
 ): unknown {
-  if (typeof held !== 'string') return refsValue(held ?? [])
+  if (kind === 'tools-file') return asToolsFileRef(held) ?? ''
+  if (held === undefined) return refsValue([])
+  if (typeof held !== 'string') return Array.isArray(held) ? refsValue(held) : ''
   return kind === 'number' ? numberOf(held) : held
 }
 
 const isLeftOut = (value: unknown): boolean =>
   value === '' || (Array.isArray(value) && value.length === 0)
 
-function variantValue(input: ProcessInput, variant: ProcessLaunchVariantDraft) {
+/** A variant's label as sent: its own, else "Variant N" by where it sits. Pure. */
+function variantLabel(variant: ProcessLaunchVariantDraft, at: number): string {
+  return variant.label.trim() || PROCESS_LAUNCH_COPY.unnamedVariant(at + 1)
+}
+
+function variantValue(input: ProcessInput, variant: ProcessLaunchVariantDraft, at: number) {
   const fields = input.fields ?? []
+  const label = variantLabel(variant, at)
   const shown = shownNames(fields, variant.values)
   const entries = fields.flatMap((field) => {
     if (!shown.has(field.name)) return []
@@ -391,8 +446,11 @@ function variantValue(input: ProcessInput, variant: ProcessLaunchVariantDraft) {
     return isLeftOut(value) ? [] : [[field.name, value] as const]
   })
   return {
-    id: variant.id ?? processLaunchVariantId(variant.label),
-    label: variant.label.trim(),
+    id:
+      variant.id ??
+      (processLaunchVariantId(label) ||
+        processLaunchVariantId(PROCESS_LAUNCH_COPY.unnamedVariant(at + 1))),
+    label,
     ...(entries.length > 0 ? { values: Object.fromEntries(entries) } : {}),
   }
 }
@@ -411,7 +469,7 @@ export function processLaunchInputValues(
     if (!shown.has(input.name)) return []
     const value =
       input.kind === 'variants'
-        ? processLaunchVariants(draft, input.name).map((v) => variantValue(input, v))
+        ? processLaunchVariants(draft, input.name).map((v, at) => variantValue(input, v, at))
         : fieldValue(input.kind, draft.values[input.name] as ProcessLaunchFieldDraft | undefined)
     return isLeftOut(value) ? [] : [[input.name, value] as const]
   })
@@ -450,7 +508,7 @@ function variantProblem(
   message: string,
 ): ProcessLaunchProblem {
   const variants = processLaunchVariants(draft, input.name)
-  const sent = variants.map((variant) => variantValue(input, variant))
+  const sent = variants.map((variant, at) => variantValue(input, variant, at))
   const at = sent.findIndex(
     (_, end) => problemOf([input], { [input.name]: sent.slice(0, end + 1) }) !== undefined,
   )
@@ -476,6 +534,32 @@ function variantProblem(
 }
 
 /**
+ * A launch's refusal in the person's words: a variant is known to them by its
+ * label, never by the id the form makes from it. Anything else as it is. Pure.
+ */
+export function processLaunchPlainProblem(
+  inputs: readonly ProcessInput[],
+  draft: ProcessLaunchDraft,
+  message: string,
+): string {
+  for (const input of inputs) {
+    if (input.kind !== 'variants') continue
+    const seen = new Set<string>()
+    for (const [at, variant] of processLaunchVariants(draft, input.name).entries()) {
+      if (message === PROCESS_INPUT_VARIANT_NOT_RECORD(input.label, at + 1)) {
+        return PROCESS_LAUNCH_COPY.variantNeedsLabel(input.label, at + 1)
+      }
+      const { id, label } = variantValue(input, variant, at)
+      if (seen.has(id) && message === PROCESS_INPUT_VARIANT_DUPLICATE(input.label, id)) {
+        return PROCESS_LAUNCH_COPY.variantTwice(input.label, label)
+      }
+      seen.add(id)
+    }
+  }
+  return message
+}
+
+/**
  * The first thing wrong with a form, in the words a launch refuses it with, and
  * the field that holds it. `undefined` when it would start. Pure.
  */
@@ -484,8 +568,18 @@ export function processLaunchProblem(
   draft: ProcessLaunchDraft,
 ): ProcessLaunchProblem | undefined {
   const values = processLaunchInputValues(inputs, draft)
-  const message = problemOf(inputs, values)
-  if (!message) return undefined
+  const refused = problemOf(inputs, values)
+  if (!refused) return undefined
+  const found = firstProblem(inputs, draft, values, refused)
+  return { ...found, message: processLaunchPlainProblem(inputs, draft, refused) }
+}
+
+function firstProblem(
+  inputs: readonly ProcessInput[],
+  draft: ProcessLaunchDraft,
+  values: Readonly<Record<string, unknown>>,
+  message: string,
+): ProcessLaunchProblem {
   const input = inputs.find((one) => {
     const checked = withItsCondition(one, inputs)
     return problemOf(checked, valuesOf(checked, values)) === message
@@ -497,52 +591,199 @@ export function processLaunchProblem(
   return { message, fieldKey: input.name }
 }
 
+/** Why an item fails as the form has it, and not for the item beside it that its requirement names. */
+function ownProblem<T extends ProcessInput | ProcessInputField>(
+  item: T,
+  items: readonly T[],
+  check: (checked: readonly T[]) => string | undefined,
+): string | undefined {
+  const checked = withItsCondition(item, items)
+  const message = check(checked)
+  if (!message || checked.length < 2) return message
+  return check([checked[1]!]) === message ? undefined : message
+}
+
+const namesOnly = (
+  sent: readonly ReturnType<typeof variantValue>[],
+): { id: string; label: string }[] => sent.map(({ id, label }) => ({ id, label }))
+
+function variantProblems(input: ProcessInput, draft: ProcessLaunchDraft): ProcessLaunchProblem[] {
+  const variants = processLaunchVariants(draft, input.name)
+  const sent = variants.map((variant, at) => variantValue(input, variant, at))
+  const fields = input.fields ?? []
+  const named = (upTo: number) =>
+    problemOf([{ ...input, fields: [] }], { [input.name]: namesOnly(sent.slice(0, upTo)) })
+  return variants.flatMap((variant, at) => {
+    const prefix = `${input.name}.${variant.key}`
+    const alone = sent[at]!
+    const filled: Record<string, unknown> = alone.values ?? {}
+    const naming = named(at) === undefined ? named(at + 1) : undefined
+    const own = fields.flatMap((field): ProcessLaunchProblem[] => {
+      const message = ownProblem(field, fields, (checked) =>
+        problemOf([{ ...input, fields: [...checked] }], {
+          [input.name]: [{ ...alone, values: valuesOf(checked, filled) }],
+        }),
+      )
+      return message
+        ? [{ message, fieldKey: `${prefix}.${field.name}`, variantKey: variant.key }]
+        : []
+    })
+    const label = naming
+      ? [
+          {
+            message: processLaunchPlainProblem([input], draft, naming),
+            fieldKey: `${prefix}.label`,
+            variantKey: variant.key,
+          },
+        ]
+      : []
+    return [...label, ...own]
+  })
+}
+
+/**
+ * Everything wrong with a form, each in the words a launch refuses it with and
+ * by the field that holds it, in the order the form draws them. Pure.
+ */
+export function processLaunchProblems(
+  inputs: readonly ProcessInput[],
+  draft: ProcessLaunchDraft,
+): ProcessLaunchProblem[] {
+  const values = processLaunchInputValues(inputs, draft)
+  return inputs.flatMap((input): ProcessLaunchProblem[] => {
+    if (input.kind === 'variants' && input.name in values) return variantProblems(input, draft)
+    const message = ownProblem(input, inputs, (checked) =>
+      problemOf(checked, valuesOf(checked, values)),
+    )
+    return message ? [{ message, fieldKey: input.name }] : []
+  })
+}
+
+/** A form with a field the person edited and left: its problem shows from now on. Pure. */
+export function leaveProcessLaunchField(
+  draft: ProcessLaunchDraft,
+  fieldKey: string,
+): ProcessLaunchDraft {
+  const left = draft.left ?? []
+  return left.includes(fieldKey) ? draft : { ...draft, left: [...left, fieldKey] }
+}
+
+/** A form whose Start run was pressed while something was wrong: every problem shows. Pure. */
+export function pressProcessLaunch(draft: ProcessLaunchDraft): ProcessLaunchDraft {
+  return draft.pressed ? draft : { ...draft, pressed: true }
+}
+
+/** Where one repo's row of a refs field is named in what the person left. Pure. */
+export function processLaunchRefRowKey(fieldKey: string, row: ProcessLaunchRefDraft): string {
+  return `${fieldKey}${PROCESS_LAUNCH_ROW_MARK}${row.repo.key}`
+}
+
+/**
+ * The problems a card shows in red: every one once Start run was pressed,
+ * else only those of fields the person edited and left. Pure.
+ */
+export function processLaunchMarked(
+  problems: readonly ProcessLaunchProblem[],
+  draft: ProcessLaunchDraft,
+): ProcessLaunchProblem[] {
+  if (draft.pressed) return [...problems]
+  const left = draft.left ?? []
+  return problems.filter(
+    ({ fieldKey }) =>
+      fieldKey !== '' &&
+      left.some(
+        (key) => key === fieldKey || key.startsWith(`${fieldKey}${PROCESS_LAUNCH_ROW_MARK}`),
+      ),
+  )
+}
+
+/** Whether a field is drawn in red. Pure. */
+export function processLaunchFieldMarked(
+  marked: readonly ProcessLaunchProblem[],
+  fieldKey: string,
+): boolean {
+  return marked.some((problem) => problem.fieldKey === fieldKey)
+}
+
+/**
+ * Whether one repo's ref is drawn in red: its field shows a problem, its ref
+ * is empty, and Start run was pressed or this ref was edited and left. Pure.
+ */
+export function processLaunchRefMarked(
+  marked: readonly ProcessLaunchProblem[],
+  draft: ProcessLaunchDraft,
+  fieldKey: string,
+  row: ProcessLaunchRefDraft,
+): boolean {
+  if (row.ref.trim() !== '' || !processLaunchFieldMarked(marked, fieldKey)) return false
+  return (
+    draft.pressed === true || (draft.left ?? []).includes(processLaunchRefRowKey(fieldKey, row))
+  )
+}
+
+/** How the card says the form's first problem: quietly, until Start run is pressed. Pure. */
+export function processLaunchProblemTone(draft: ProcessLaunchDraft): ProcessLaunchProblemTone {
+  return draft.pressed ? 'error' : 'hint'
+}
+
 /** A ref as a chip shows it: a commit by its first characters, anything else whole. Pure. */
 export function processLaunchShortRef(ref: string): string {
   return /^[0-9a-f]{12,}$/i.test(ref) ? ref.slice(0, PROCESS_LAUNCH_SHORT_REF) : ref
 }
 
-function variantChips(
-  variant: ProcessLaunchVariantDraft,
+function patchChip(
+  row: ProcessLaunchRefDraft,
   notes: readonly ProcessLaunchNoteName[],
+  roots: readonly ToolsTreeRoot[],
 ): ProcessLaunchVariantChip[] {
-  const patchName = (row: ProcessLaunchRefDraft) =>
+  const key = `patch:${row.repo.key}`
+  const file = patchToolsChipOf(row, roots)
+  if (file) return [{ key, kind: 'tools', file }]
+  if (!row.patch && !row.patchNote) return []
+  const text =
     row.patchLabel ??
     notes.find((note) => note.id === row.patchNote)?.label ??
     PROCESS_LAUNCH_COPY.patchWritten
-  return Object.values(variant.values).flatMap((value) => {
+  return [{ key, kind: 'patch', text }]
+}
+
+function variantChips(
+  variant: ProcessLaunchVariantDraft,
+  notes: readonly ProcessLaunchNoteName[],
+  roots: readonly ToolsTreeRoot[],
+): ProcessLaunchVariantChip[] {
+  return Object.entries(variant.values).flatMap(([name, value]) => {
     if (typeof value === 'string') return []
-    return value.flatMap((row): ProcessLaunchVariantChip[] => [
-      ...(row.ref.trim()
-        ? [
-            {
-              key: `ref:${row.repo.key}`,
-              kind: 'ref' as const,
-              text: processLaunchShortRef(row.ref.trim()),
-            },
-          ]
-        : []),
-      ...(row.patch || row.patchNote
-        ? [
-            {
-              key: `patch:${row.repo.key}`,
-              kind: 'patch' as const,
-              text: patchName(row),
-            },
-          ]
-        : []),
-    ])
+    const file = asToolsFileRef(value)
+    if (file) return [{ key: `file:${name}`, kind: 'file' as const, text: file.path }]
+    if (!Array.isArray(value)) return []
+    return (value as readonly ProcessLaunchRefDraft[]).flatMap(
+      (row): ProcessLaunchVariantChip[] => [
+        ...(row.ref.trim()
+          ? [
+              {
+                key: `ref:${row.repo.key}`,
+                kind: 'ref' as const,
+                text: processLaunchShortRef(row.ref.trim()),
+              },
+            ]
+          : []),
+        ...patchChip(row, notes, roots),
+      ],
+    )
   })
 }
 
 /**
  * Each variant folded to one line: its name, and the refs and patches it is
- * made of, a patch in a note by the note's name from `notes`. Pure.
+ * made of, a patch in a note by the note's name from `notes`, a patch in a
+ * tools file by its owner's name from `roots`. Pure.
  */
 export function processLaunchVariantRows(
   variants: readonly ProcessLaunchVariantDraft[],
-  problem: ProcessLaunchProblem | undefined,
+  marked: readonly ProcessLaunchProblem[],
   notes: readonly ProcessLaunchNoteName[] = [],
+  roots: readonly ToolsTreeRoot[] = [],
 ): ProcessLaunchVariantRow[] {
   return variants.map((variant, at) => {
     const name = variant.label.trim()
@@ -550,8 +791,8 @@ export function processLaunchVariantRows(
       key: variant.key,
       name: name || PROCESS_LAUNCH_COPY.unnamedVariant(at + 1),
       unnamed: name === '',
-      chips: variantChips(variant, notes),
-      bad: problem?.variantKey === variant.key,
+      chips: variantChips(variant, notes, roots),
+      bad: marked.some((problem) => problem.variantKey === variant.key),
     }
   })
 }

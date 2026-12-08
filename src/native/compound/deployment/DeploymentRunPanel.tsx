@@ -6,6 +6,7 @@ import {
   DEPLOYMENT_COMMITS,
   DEPLOYMENT_PROGRESS,
   DEPLOYMENT_RETRY,
+  DEPLOYMENT_SIGN_IN_HOLD_NOTE,
   DEPLOYMENT_STARTED_BY,
   DEPLOYMENT_STEP_CARRIED,
   DEPLOYMENT_STEP_CONFIRMED,
@@ -31,6 +32,8 @@ import { Button } from '../../primitives/Button'
 import DurationChip from '../chips/DurationChip'
 import ToneBadge from '../chips/ToneBadge'
 import { TerminalOutput } from '../TerminalOutput'
+import DeploymentFixerOutput from './DeploymentFixerOutput'
+import DeploymentSignInAsk from './DeploymentSignInAsk'
 import DeploymentStepList from './DeploymentStepList'
 
 export type DeploymentRunPanelProps = {
@@ -186,11 +189,37 @@ export default function DeploymentRunPanel({
         </View>
       )
     }
+    if (kind === 'sign-in' && row.heldForSignIn) {
+      return (
+        <DeploymentSignInAsk
+          provider={row.heldForSignIn.provider}
+          title={row.stateLabel}
+          line={DEPLOYMENT_SIGN_IN_HOLD_NOTE}
+          {...(row.heldForSignIn.region ? { region: row.heldForSignIn.region } : {})}
+        />
+      )
+    }
+    if (kind === 'fixing' && row.fixing) {
+      return (
+        <View style={{ gap: 8 }}>
+          {output(log)}
+          <DeploymentFixerOutput projectId={run.projectId} fixing={row.fixing} />
+        </View>
+      )
+    }
+    if (kind === 'starting' && row.starting) {
+      return (
+        <View style={{ gap: 8 }}>
+          {line(`${row.starting.label} ${row.starting.url}`)}
+          {output(log)}
+        </View>
+      )
+    }
     if (kind === 'failure' && failure) {
       return (
         <View style={{ gap: 8 }}>
           {output(log)}
-          <View style={callout('stuck')}>
+          <View style={callout(failure.environment ? 'on_hold' : 'stuck')}>
             {title(failure.reason)}
             <View style={buttons}>
               {asksSignIn && signIn.spec ? (
@@ -272,6 +301,14 @@ export default function DeploymentRunPanel({
           ? `${DEPLOYMENT_PROGRESS(run.doneCount, run.total)} · ${run.progress}`
           : DEPLOYMENT_STARTED_BY(run.started)}
       </Text>
+      {run.signIn ? (
+        <DeploymentSignInAsk
+          provider={run.signIn.provider}
+          title={run.signIn.title}
+          line={run.signIn.line}
+          {...(run.signIn.region ? { region: run.signIn.region } : {})}
+        />
+      ) : null}
       <DeploymentStepList
         rows={shown.rows}
         earlier={shown.earlier}

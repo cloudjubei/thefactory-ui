@@ -3,9 +3,11 @@ import { Text, View } from 'react-native'
 import { nativeFontFamilies, nativeRadii, nativeSpace } from '../../tokens/native'
 // Spacing/radii tokens are integer-keyed objects (e.g. `nativeSpace[3]`), not callables.
 import { useNativeTheme } from '../hooks/useNativeTheme'
+import ProjectName from './chips/ProjectName'
 import { Button } from '../primitives/Button'
 import { FEATURE_REQUEST_OPEN_FULL_LABEL } from '../../headless/utils/featureRequestViewConstants'
 import { canSettleFeatureRequest } from '../../headless/utils/featureRequestView'
+import { useProjectRef } from '../../headless/hooks/useOwnerTools'
 import type {
   FeatureRequestLinkView,
   FeatureRequestSettledView,
@@ -158,6 +160,10 @@ export function FeatureRequestCard({
     takenOver,
     workNotStarted,
   } = request
+  const targetRef = useProjectRef(targetProjectId)
+  const fromRef = useProjectRef(fromProjectId ?? '')
+  const targetName = targetRef.tools ? targetRef.label : targetProjectId
+  const fromName = fromProjectId ? (fromRef.tools ? fromRef.label : fromProjectId) : undefined
   const canDecide = status === 'pending' && (onAccept || onReject)
   const [choosing, setChoosing] = useState(false)
   const mono = { fontFamily: nativeFontFamilies.mono }
@@ -177,12 +183,16 @@ export function FeatureRequestCard({
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: nativeSpace[2] }}>
         <Text style={{ fontSize: 12, color: theme.text.secondary }}>Feature request</Text>
         {fromProjectId ? (
-          <Text style={{ fontSize: 11, color: theme.text.secondary, ...mono }}>
-            {fromProjectId}
-          </Text>
+          <ProjectName
+            projectId={fromProjectId}
+            style={{ fontSize: 11, color: theme.text.secondary, ...mono }}
+          />
         ) : null}
         <Text style={{ fontSize: 12, color: theme.text.muted }}>→</Text>
-        <Text style={{ fontSize: 11, color: theme.text.primary, ...mono }}>{targetProjectId}</Text>
+        <ProjectName
+          projectId={targetProjectId}
+          style={{ fontSize: 11, color: theme.text.primary, ...mono }}
+        />
         <View style={{ marginLeft: 'auto' }}>
           <Text style={{ fontSize: 10, fontWeight: '600', color: STATUS_COLOR[status] }}>
             {STATUS_LABEL[status]}
@@ -219,8 +229,7 @@ export function FeatureRequestCard({
         <Text style={{ fontSize: 11, color: '#d97706' }}>⚠ {waitCycleWarning}</Text>
       ) : cycleDetected ? (
         <Text style={{ fontSize: 11, color: '#d97706' }}>
-          ⚠ {targetProjectId} is already waiting on {fromProjectId ?? 'this project'} — this may
-          deadlock.
+          ⚠ {targetName} is already waiting on {fromName ?? 'this project'} — this may deadlock.
         </Text>
       ) : null}
 
@@ -288,7 +297,7 @@ export function FeatureRequestCard({
       ) : null}
       {canSettleFeatureRequest({ status }) ? (
         <FeatureRequestSettleActions
-          fromLabel={fromProjectId ?? targetProjectId}
+          fromLabel={fromName ?? targetName}
           onMarkDelivered={onMarkDelivered}
           onHandOver={onHandOver}
           busy={busy}

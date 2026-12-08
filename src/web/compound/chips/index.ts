@@ -8,6 +8,7 @@ export { default as CostChip, type CostChipProps } from './CostChip'
 export { default as PlanWindowChip, type PlanWindowChipProps } from './PlanWindowChip'
 export { default as DurationChip, type DurationChipProps } from './DurationChip'
 export { default as ProjectChip, type ProjectChipProps } from './ProjectChip'
+export { default as ToolsFileChip, type ToolsFileChipProps } from './ToolsFileChip'
 export {
   default as StatusChip,
   StatusIcon,
@@ -30,6 +31,7 @@ export {
   type TicketPreviewPanelProps,
 } from './TicketCard'
 export { default as TicketLinkChip, type TicketLinkChipProps } from './TicketLinkChip'
+export { default as TicketMark, type TicketMarkProps } from './TicketMark'
 export { default as HandoffButton, type HandoffButtonProps } from './HandoffButton'
 export { default as HelpChip, type HelpChipProps } from './HelpChip'
 export { default as RefChip, type RefChipKind, type RefChipProps } from './RefChip'

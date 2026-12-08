@@ -3,11 +3,13 @@ import { Pressable, Text, View } from 'react-native'
 
 import ReferenceTextarea from '../files/ReferenceTextarea'
 import ChainChip from '../process/ChainChip'
+import LaunchLiveBackendRow from './LaunchLiveBackendRow'
 import LaunchLiveCheckRow from './LaunchLiveCheckRow'
 import {
   LAUNCH_FEATURE_ADDED,
   LAUNCH_FEATURE_LEFT_OUT,
   LAUNCH_FEATURES_HEADING,
+  LIVE_BACKEND_PROOF_KIND,
   PROOF_PLAN_EDITED_LABEL,
   PROOF_PLAN_EMPTY_LABEL,
   PROOF_PLAN_EMPTY_SHORT,
@@ -343,6 +345,35 @@ export default function LaunchFeatureList({
                     </Text>
                   </Pressable>
                 ) : null}
+                {!open && proof.liveBackend ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`${proof.liveBackend.chip}: ${row.title}`}
+                    disabled={busy}
+                    onPress={() => toggleEditing(row.featureId)}
+                    testID="launch-live-backend-chip"
+                    style={{
+                      minHeight: 32,
+                      justifyContent: 'center',
+                      borderWidth: 1,
+                      borderColor: proof.liveBackend.on
+                        ? theme.accent.primary
+                        : theme.border.default,
+                      backgroundColor: theme.surface.raised,
+                      borderRadius: nativeRadii.round,
+                      paddingHorizontal: 10,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 12,
+                        color: proof.liveBackend.on ? theme.text.primary : theme.text.muted,
+                      }}
+                    >
+                      {proof.liveBackend.chip}
+                    </Text>
+                  </Pressable>
+                ) : null}
                 {!open && row.proofLabels.length === 0 ? (
                   <Text style={{ fontSize: 12, color: theme.text.muted }}>
                     {PROOF_PLAN_EMPTY_SHORT}
@@ -436,6 +467,24 @@ export default function LaunchFeatureList({
                       busy={busy}
                       {...(projectId ? { projectId } : {})}
                       onChange={(change) => onLiveCheckChange(row.featureId, change)}
+                    />
+                  </View>
+                ) : null}
+                {proof.liveBackend ? (
+                  <View
+                    style={{
+                      borderWidth: 1,
+                      borderColor: theme.border.subtle,
+                      backgroundColor: theme.surface.raised,
+                      borderRadius: nativeRadii[2],
+                      padding: 8,
+                    }}
+                  >
+                    <LaunchLiveBackendRow
+                      view={proof.liveBackend}
+                      title={row.title}
+                      busy={busy}
+                      onToggle={() => onToggleKind(row.featureId, LIVE_BACKEND_PROOF_KIND)}
                     />
                   </View>
                 ) : null}

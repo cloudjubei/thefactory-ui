@@ -1,5 +1,6 @@
 import { listProjects } from './generated'
 import { bridgeMessageName, type BridgeRequest } from '../utils/appBridge'
+import { visibleProjects } from '../utils/ownerTools'
 
 /**
  * Dispatch an `overseer:projects.*` bridge request for an embedded app — currently `projects.list`,
@@ -16,7 +17,7 @@ export async function dispatchProjectsBridge(req: BridgeRequest): Promise<unknow
     switch (name) {
       case 'projects.list': {
         const res = await listProjects({ throwOnError: true })
-        return res.data
+        return visibleProjects(res.data)
       }
       default:
         throw new Error(`Unknown projects bridge op: ${name}`)

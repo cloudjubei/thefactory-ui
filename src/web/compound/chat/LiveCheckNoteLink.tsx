@@ -4,6 +4,7 @@ import {
   openTestAccountNotes,
   resolveResourceNav,
   useProjectNotes,
+  useProjectsOptional,
   useReferenceRendering,
 } from '../../../headless'
 import { IconDocument } from '../../icons'
@@ -20,13 +21,14 @@ export type LiveCheckNoteLinkProps = {
 export default function LiveCheckNoteLink({ projectId }: LiveCheckNoteLinkProps) {
   const { notes } = useProjectNotes(projectId)
   const onOpen = useReferenceRendering()?.onOpen
+  const allProjects = useProjectsOptional()?.allProjects
   const navigate = useNavigate()
   const note = openTestAccountNotes(notes)[0]
   if (!note) return null
   const open = () => {
     const link = { kind: 'note' as const, projectId, noteId: note.id }
     if (onOpen) return onOpen(link)
-    const nav = resolveResourceNav(link)
+    const nav = resolveResourceNav(link, allProjects)
     if (nav.type === 'path') navigate(nav.path)
   }
   return (

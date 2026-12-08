@@ -1,3 +1,4 @@
+import { isToolsProject } from '../utils/ownerTools'
 import { useMemo } from 'react'
 import type { ChatContext, ProcessRun } from 'thefactory-tools/types'
 import { getChatContextKey, processRunIdOfChatContext } from 'thefactory-tools/utils'
@@ -44,7 +45,7 @@ export function useChatList(scope: ChatListScope, seen: ChatsSeenMap): ChatListR
   const now = useProcessStopClock()
   const { resolveDependency } = useStories()
   const { projectId: activeProjectId } = useActiveProject()
-  const { projects } = useProjects()
+  const { allProjects: projects } = useProjects()
   const { groups } = useProjectsGroups()
 
   return useMemo(() => {
@@ -65,7 +66,13 @@ export function useChatList(scope: ChatListScope, seen: ChatsSeenMap): ChatListR
       const resolved = resolveDependency(dependency)
       if (!('kind' in resolved)) return undefined
       const item = resolved.kind === 'feature' ? resolved.feature : resolved.story
-      return { title: item.title, status: item.status, ref: `#${resolved.display}` }
+      const tools = projectById.get(context.projectId ?? '')
+      const ref = `#${resolved.display}`
+      return {
+        title: item.title,
+        status: item.status,
+        ref: tools && isToolsProject(tools) ? `${tools.title || tools.id} ${ref}` : ref,
+      }
     }
 
     return listed.map((chat) => {

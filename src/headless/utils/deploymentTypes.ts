@@ -2,6 +2,8 @@ import type {
   DeploymentGroupRun,
   DeploymentRecipe,
   DeploymentRun,
+  DeploymentSignInAskKind,
+  DeploymentSignInNeed,
   DeploymentStep,
   DeploymentStepKind,
   ProcessDecisionClient,
@@ -31,6 +33,8 @@ export type DeploymentRunRecord = DeploymentRun & { agent?: DeploymentRunAgent }
 export interface DeploymentStartBody extends DeploymentAgentFields {
   skipStepIds?: string[]
   decidedVia: ProcessDecisionClient
+  /** A group deployment the project starts again in. */
+  groupRunId?: string
 }
 
 export interface DeploymentGroupStartProject {
@@ -128,6 +132,84 @@ export interface DeploymentStepRowView {
   attempt: number
   /** What its last attempt saw of the deploy and the Slack message. */
   lines: DeploymentStepLineView[]
+  /** The agent fixing it right now. */
+  fixing?: DeploymentFixingView
+  /** A project Overseer is starting for it right now. */
+  starting?: DeploymentStartingView
+  /** It holds for a sign-in. */
+  heldForSignIn?: DeploymentSignInView
+}
+
+/** The agent fixing a step: its round, and its run once it has one. */
+export interface DeploymentFixingView {
+  round: number
+  agentRunId?: string
+  label: string
+}
+
+/** A project being started for a step. */
+export interface DeploymentStartingView {
+  projectId: string
+  url: string
+  label: string
+}
+
+/** A sign-in a run asks for while it goes on: what it says, and the provider to sign in to. */
+export interface DeploymentRunSignInView {
+  provider: string
+  kind: DeploymentSignInAskKind
+  title: string
+  line: string
+  region?: string
+}
+
+/** A start that waits on a sign-in first: what it says, and the provider to sign in to. */
+export interface DeploymentStartSignInView {
+  provider: string
+  title: string
+  line: string
+  note: string
+  region?: string
+}
+
+/** Start again of a stopped or failed run: its optional steps, picked as that run had them. */
+export interface DeploymentRestartView {
+  projectId: string
+  runId: string
+  groupRunId?: string
+  optionalSteps: DeploymentStepRowView[]
+  runCount: number
+  label: string
+  canStart: boolean
+}
+
+/** A start held for a sign-in, to go once the person is signed in. */
+export type DeploymentPendingStart =
+  | {
+      kind: 'project'
+      projectId: string
+      title: string
+      skipStepIds: string[]
+      agent: DeploymentAgentFields
+      groupRunId?: string
+    }
+  | {
+      kind: 'group'
+      projects: Array<DeploymentGroupStartProject & { title: string }>
+      agent: DeploymentAgentFields
+    }
+
+/** A start that asked for a sign-in first, waiting for it. */
+export interface DeploymentSignInAsk {
+  need: DeploymentSignInNeed
+  start: DeploymentPendingStart
+}
+
+/** The OS notification of a run that asks for a sign-in. */
+export interface DeploymentSignInNotification {
+  title: string
+  tag: string
+  body: string
 }
 
 export interface DeploymentConfirmView {
@@ -156,6 +238,8 @@ export interface DeploymentSignInView {
 export interface DeploymentFailureView {
   stepId: string
   reason: string
+  /** It failed on something outside the code: the person sees to it, then retries. */
+  environment: boolean
   /** The person has to sign in before Retry can work. */
   signIn?: DeploymentSignInView
   /** Only a failed optional step can be carried on past. */
@@ -190,6 +274,8 @@ export interface DeploymentRunView {
   stoppedAt?: string
   /** The step to open first: the one it is at. */
   currentStepId?: string
+  /** A sign-in it asks for ahead of its deploy check. */
+  signIn?: DeploymentRunSignInView
 }
 
 /** A row of the past deployments. */
@@ -253,6 +339,9 @@ export interface DeploymentStepEditorView {
   /** Which flags the kind takes. */
   takesFixWithAgent: boolean
   takesConfirm: boolean
+  takesNeedsRunning: boolean
+  /** The projects it needs running, as typed. */
+  needsRunning: Array<{ projectId: string; url: string }>
   problems: string[]
 }
 
@@ -282,6 +371,10 @@ export interface DeploymentState {
   stopAsked?: string
   /** Runs seen going on here: they stay current once they end. */
   watched: readonly string[]
+  /** The sign-in a start with the picks now would ask for: null when none, absent until checked. */
+  signInNeed?: DeploymentSignInNeed | null
+  /** A start waiting for the person to sign in. */
+  signInAsk?: DeploymentSignInAsk
   loaded: boolean
   error: string | null
   /** Why the last recipe save was refused, problem by problem. */
@@ -300,3 +393,6 @@ export type DeploymentStepBodyKind =
   | 'carried'
   | 'confirmed'
   | 'output'
+  | 'sign-in'
+  | 'fixing'
+  | 'starting'

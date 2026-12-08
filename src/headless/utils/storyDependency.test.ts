@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { GetStoryResponse } from '../api/generated'
 import {
+  dependencyChipFor,
   dependencyChipOf,
   foreignDependency,
   resolveForeignDependency,
@@ -307,5 +308,71 @@ describe('featureShownStatus', () => {
     expect(featureShownStatus('in_progress', [featureRef('pending')], [], 's9')).toBe('in_progress')
     expect(featureShownStatus('done', [], [storyRef('pending')], 's9')).toBe('done')
     expect(featureShownStatus('pending', [lost], [], 's9')).toBe('pending')
+  })
+})
+
+describe('dependencyChipFor', () => {
+  const TOOLS = 'acme-web-tools'
+  const projects = [
+    { id: BACKEND, title: 'Backend' },
+    { id: TOOLS, title: 'Acme web Tools', toolsOf: { projectId: 'acme-web' } },
+  ]
+  const toolsStories: ForeignStoriesState = {
+    status: 'loaded',
+    lookup: storyLookup([story(STORY, [FEATURE])]),
+    at: 0,
+  }
+
+  it('names a tools story by the tools, with the wrench and its number', () => {
+    const dep = { projectId: TOOLS, storyId: STORY }
+    const chip = dependencyChipFor(
+      resolveForeignDependency(dep, toolsStories, TOOLS),
+      `${TOOLS}/${STORY}`,
+      projects,
+    )
+    expect(chip).toMatchObject({
+      kind: 'story',
+      display: '1',
+      project: 'Acme web Tools',
+      tools: true,
+    })
+  })
+
+  it('names a tools feature the same way', () => {
+    const dep = { projectId: TOOLS, storyId: STORY, featureId: FEATURE }
+    const chip = dependencyChipFor(
+      resolveForeignDependency(dep, toolsStories, TOOLS),
+      `${TOOLS}/${STORY}.${FEATURE}`,
+      projects,
+    )
+    expect(chip).toMatchObject({ kind: 'feature', display: '1.1', tools: true })
+  })
+
+  it('never shows the tools project id for a tools story not found', () => {
+    const chip = dependencyChipFor(
+      resolveForeignDependency({ projectId: TOOLS, storyId: UNKNOWN }, toolsStories, TOOLS),
+      `${TOOLS}/${UNKNOWN}`,
+      projects,
+    )
+    expect(chip).toEqual({ kind: 'missing', display: '?', project: 'Acme web Tools', tools: true })
+  })
+
+  it('names a tools story still loading by the tools', () => {
+    const chip = dependencyChipFor(
+      resolveForeignDependency({ projectId: TOOLS, storyId: STORY }, undefined, 'Acme web Tools'),
+      `${TOOLS}/${STORY}`,
+      projects,
+    )
+    expect(chip).toMatchObject({ kind: 'loading', project: 'Acme web Tools', tools: true })
+  })
+
+  it('leaves any other reference as the plain chip, a missing one as written', () => {
+    const lookup = storyLookup([story(STORY)])
+    expect(
+      dependencyChipFor(resolveInLookup(lookup, STORY, undefined, STORY), STORY, projects),
+    ).toEqual(dependencyChipOf(resolveInLookup(lookup, STORY, undefined, STORY)))
+    expect(
+      dependencyChipFor(resolveInLookup(lookup, UNKNOWN, undefined, UNKNOWN), UNKNOWN, undefined),
+    ).toEqual({ kind: 'missing', display: UNKNOWN })
   })
 })

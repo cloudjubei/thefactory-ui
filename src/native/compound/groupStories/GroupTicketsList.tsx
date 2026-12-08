@@ -101,12 +101,12 @@ export default function GroupTicketsList({
   if (view.kind === 'loading') {
     return <Text style={[note, { padding: nativeSpace[3] }]}>{GROUP_TICKETS_TEXT.loading}</Text>
   }
-  if (view.kind === 'no-jira') {
+  if (view.kind === 'not-connected') {
     return (
       <View style={{ gap: nativeSpace[2], padding: nativeSpace[3], alignItems: 'flex-start' }}>
-        <Text style={note}>{GROUP_TICKETS_TEXT.noJira}</Text>
+        <Text style={note}>{GROUP_TICKETS_TEXT.notConnected}</Text>
         <Button size="sm" variant="link" onPress={onOpenSettings}>
-          {GROUP_TICKETS_TEXT.connectJira}
+          {GROUP_TICKETS_TEXT.connect}
         </Button>
       </View>
     )

@@ -27,6 +27,12 @@ import {
   withLiveCheckDraft,
 } from './liveCheckLaunch'
 import { LIVE_CHECK_PROOF_KIND } from './liveCheckLaunchConstants'
+import {
+  launchLiveBackendView,
+  withLiveRelatedNotes,
+  withoutLiveRelatedNotes,
+} from './liveBackendLaunch'
+import { LIVE_BACKEND_PROOF_KIND } from './liveBackendLaunchConstants'
 import type { LiveCheckDraft } from './liveCheckLaunchTypes'
 import {
   PROOF_KIND_STATUS_TONES,
@@ -93,7 +99,18 @@ export function proofPlanSummaryLine(plan: ProofPlan): string {
 }
 
 function launchDraft(plan: LaunchProofPlan, edits: LaunchProofPlanEdits): ProofPlanDraft {
-  return edits[plan.featureId] ?? launchStartDraft(plan)
+  const edited = edits[plan.featureId]
+  if (edited) return edited
+  const start = launchStartDraft(plan)
+  return plan.liveRelated
+    ? { ...start, notes: withoutLiveRelatedNotes(start.notes, plan.liveRelated) }
+    : start
+}
+
+function sentDraft(plan: LaunchProofPlan, draft: ProofPlanDraft): ProofPlanDraft {
+  if (!plan.liveRelated) return draft
+  const on = draft.kinds.includes(LIVE_BACKEND_PROOF_KIND)
+  return { ...draft, notes: withLiveRelatedNotes(draft.notes, plan.liveRelated, on) }
 }
 
 /**
@@ -112,6 +129,7 @@ export function launchProofPlanRows(
     const draft = launchDraft(plan, edits)
     const unavailable = new Map((plan.unavailable ?? []).map((u) => [u.kind, u.reason]))
     const offer = plan.liveCheckOffer
+    const related = plan.liveRelated
     const allKinds = proofKindOptions().map((option) => {
       const checked = draft.kinds.includes(option.kind)
       const reason = unavailable.get(option.kind)
@@ -123,7 +141,9 @@ export function launchProofPlanRows(
       }
     })
     const kinds = allKinds.filter(
-      (k) => k.kind !== LIVE_CHECK_PROOF_KIND || (offer === undefined && k.checked),
+      (k) =>
+        (k.kind !== LIVE_CHECK_PROOF_KIND || (offer === undefined && k.checked)) &&
+        (k.kind !== LIVE_BACKEND_PROOF_KIND || related === undefined),
     )
     return {
       featureId: plan.featureId,
@@ -147,6 +167,14 @@ export function launchProofPlanRows(
         : {}),
       ...(plan.added ? { added: plan.added } : {}),
       ...(offer ? { liveCheck: launchLiveCheckView(offer, liveCheckDraftOf(draft)) } : {}),
+      ...(related
+        ? {
+            liveBackend: launchLiveBackendView(
+              related,
+              draft.kinds.includes(LIVE_BACKEND_PROOF_KIND),
+            ),
+          }
+        : {}),
     }
   })
 }
@@ -211,7 +239,7 @@ export function proofPlanMetadata(
 ): ProofPlanLaunchMetadata | undefined {
   const proofPlans: Record<string, ProofPlan> = {}
   for (const plan of proposal?.proofPlans ?? []) {
-    const draft = launchDraft(plan, edits)
+    const draft = sentDraft(plan, launchDraft(plan, edits))
     const confirmed = proofPlanOfDraft(
       canonicalize ? { ...draft, notes: canonicalize(draft.notes, plan.plan.notes) } : draft,
     )
@@ -268,7 +296,12 @@ export function launchFeatureRows(
   const labels = (row: LaunchProofPlanRow | undefined): string[] =>
     row
       ? row.kinds
-          .filter((k) => k.checked && !(row.liveCheck && k.kind === LIVE_CHECK_PROOF_KIND))
+          .filter(
+            (k) =>
+              k.checked &&
+              !(row.liveCheck && k.kind === LIVE_CHECK_PROOF_KIND) &&
+              !(row.liveBackend && k.kind === LIVE_BACKEND_PROOF_KIND),
+          )
           .map((k) => k.label)
       : []
   const rows: LaunchFeatureRow[] = (view?.features ?? []).map((feature) => {

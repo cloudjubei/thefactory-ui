@@ -1,14 +1,21 @@
 import type { ProcessDecisionClient } from 'thefactory-tools/types'
+import type { ChatAttachmentFile } from '../api/chatAttachmentUploadTypes'
 import { errorStatus, extractErrorMessage } from '../api/errorMessage'
 import {
   completeGroupSignOff,
   decideGroupSignOff,
   deliverGroupReviewHandoff,
+  holdGroupSignOffComplete,
+  resumeGroupSignOffComplete,
   readGroupSignOff,
   readSignOffAttachment,
   retryGroupSignOff,
   bringInGroupSignOffPushed,
+  saveGroupRecordingLink,
+  uploadGroupRecordingFile,
 } from '../api/groupSignOffApi'
+import type { RawFileUploadOptions } from '../api/rawFileUpload'
+import { draftsWithRecordingLink, recordingSaveRewritesDrafts } from '../utils/groupRecording'
 import { groupReviewHandoffView, groupSignOffPhase } from '../utils/groupSignOff'
 import {
   GROUP_REVIEW_HANDOFF_TEXT,
@@ -22,6 +29,7 @@ import type {
   GroupSignOffDecision,
   GroupSignOffState,
 } from '../utils/groupSignOffTypes'
+import { loomLinkProblem } from '../utils/runWalkthrough'
 import { SIGN_OFF_OUTPUTS_EMPTY, SignOffOutputsStore, without } from './signOffOutputsStore'
 
 const EMPTY: GroupSignOffState = {
@@ -30,6 +38,8 @@ const EMPTY: GroupSignOffState = {
   acting: undefined,
   actionError: null,
   fetches: {},
+  recordingBusy: undefined,
+  recordingError: null,
 }
 
 /**
@@ -190,25 +200,64 @@ export class GroupSignOffStore extends SignOffOutputsStore<GroupSignOffData, Gro
       this._state.acting ||
       !before?.complete ||
       before.complete.completing ||
+      before.complete.unpublished?.length ||
       before.reviewHandoff?.offered
-    )
+    ) {
       return false
+    }
+    return this._optimistic(
+      'complete',
+      { ...before, canDecide: false, complete: { ...before.complete, completing: true } },
+      () => completeGroupSignOff(this._groupRunId, { decidedVia: this._client() }),
+      GROUP_SIGN_OFF_COMPLETE_TEXT.failed,
+    )
+  }
+
+  /**
+   * Hold the final steps of a Complete, or resume them, shown at once: the
+   * view says held (or not) before the answer comes, and goes back, with why,
+   * when it is refused. Sent once however often it is pressed; nothing is sent
+   * unless a Complete is under way and stands the other way.
+   */
+  holdComplete = (): Promise<boolean> => this._setHeld(true)
+
+  resumeComplete = (): Promise<boolean> => this._setHeld(false)
+
+  private async _setHeld(held: boolean): Promise<boolean> {
+    const before = this._state.data
+    const complete = before?.complete
+    if (this._state.acting || !before || !complete?.completing || !!complete.held === held) {
+      return false
+    }
+    const { held: _, ...rest } = complete
+    const after = held ? { ...rest, held: true as const } : rest
+    return this._optimistic(
+      held ? 'hold' : 'resume',
+      { ...before, complete: after },
+      () =>
+        (held ? holdGroupSignOffComplete : resumeGroupSignOffComplete)(this._groupRunId, {
+          decidedVia: this._client(),
+        }),
+      held ? GROUP_SIGN_OFF_COMPLETE_TEXT.holdFailed : GROUP_SIGN_OFF_COMPLETE_TEXT.resumeFailed,
+    )
+  }
+
+  private async _optimistic(
+    acting: NonNullable<GroupSignOffState['acting']>,
+    shown: GroupSignOffData,
+    send: () => Promise<unknown>,
+    failed: string,
+  ): Promise<boolean> {
+    const before = this._state.data
     this._resumeError = false
-    this._set({
-      acting: 'complete',
-      actionError: null,
-      data: { ...before, canDecide: false, complete: { ...before.complete, completing: true } },
-    })
+    this._set({ acting, actionError: null, data: shown })
     this._version += 1
     try {
-      await completeGroupSignOff(this._groupRunId, { decidedVia: this._client() })
+      await send()
       await this.refresh()
       return true
     } catch (err) {
-      this._set({
-        data: before,
-        actionError: extractErrorMessage(err, GROUP_SIGN_OFF_COMPLETE_TEXT.failed),
-      })
+      this._set({ data: before, actionError: extractErrorMessage(err, failed) })
       await this.refresh()
       return false
     } finally {
@@ -225,6 +274,66 @@ export class GroupSignOffStore extends SignOffOutputsStore<GroupSignOffData, Gro
       () => bringInGroupSignOffPushed(this._groupRunId),
       GROUP_SIGN_OFF_TEXT.bringInFailed,
     )
+
+  /**
+   * Save the primary link and read the sign-off again. While the sign-off is
+   * still open, an unsaved draft keeps its surrounding text and only its loom
+   * block changes. Nothing is posted and the decision is not taken. A failure
+   * leaves the draft, the decision and the last read as they were.
+   */
+  saveRecordingLink = async (url: string): Promise<boolean> => {
+    const trimmed = url.trim()
+    if (!trimmed || this._state.recordingBusy) return false
+    const problem = loomLinkProblem(trimmed)
+    if (problem) {
+      this._set({ recordingError: problem })
+      return false
+    }
+    const before = this._state.data
+    this._set({ recordingBusy: 'link', recordingError: null })
+    try {
+      const saved = await saveGroupRecordingLink(this._groupRunId, trimmed)
+      if (before && recordingSaveRewritesDrafts(before)) {
+        this._set({ drafts: draftsWithRecordingLink(this._state.drafts, saved) })
+      }
+      if (this._state.data) this._set({ data: { ...this._state.data, recording: saved } })
+      await this.refresh()
+      return true
+    } catch (err) {
+      this._set({
+        recordingError: extractErrorMessage(err, GROUP_SIGN_OFF_TEXT.recordingLinkFailed),
+      })
+      return false
+    } finally {
+      this._set({ recordingBusy: undefined })
+    }
+  }
+
+  /**
+   * Upload a video onto the ticket's report. It does not rewrite a Slack
+   * draft, post, or decide. A failure leaves the draft and the decision as
+   * they were.
+   */
+  uploadRecording = async (
+    file: ChatAttachmentFile,
+    options: RawFileUploadOptions,
+  ): Promise<boolean> => {
+    if (this._state.recordingBusy) return false
+    this._set({ recordingBusy: 'file', recordingError: null })
+    try {
+      const saved = await uploadGroupRecordingFile(this._groupRunId, file, options)
+      if (this._state.data) this._set({ data: { ...this._state.data, recording: saved } })
+      await this.refresh()
+      return true
+    } catch (err) {
+      this._set({
+        recordingError: extractErrorMessage(err, GROUP_SIGN_OFF_TEXT.recordingUploadFailed),
+      })
+      return false
+    } finally {
+      this._set({ recordingBusy: undefined })
+    }
+  }
 
   /** An attachment's bytes, for a client to save. */
   readAttachment = async (attachment: GroupSignOffAttachment): Promise<ArrayBuffer | undefined> => {

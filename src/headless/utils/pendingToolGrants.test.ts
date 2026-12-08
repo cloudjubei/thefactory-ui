@@ -856,21 +856,37 @@ describe('withDecidedAction', () => {
 
 describe('withAsksAwaitingOutcome', () => {
   const ask = (id: string) => ({ id, toolName: 'addStory', decidedOnRow: true })
+  const sentHere =
+    (...ids: string[]) =>
+    (id: string) =>
+      ids.includes(id)
 
-  it('keeps an ask that just left the pending list as under way until its decision is known', () => {
-    // Observed: approving flashed every row "did not run" — the pending list
-    // dropped the ask on click, before the decision itself arrived.
-    expect(withAsksAwaitingOutcome([], [ask('a1')], new Set())).toEqual([
+  it('keeps an ask decided here that just left the pending list as under way until its decision is known', () => {
+    expect(withAsksAwaitingOutcome([], [ask('a1')], new Set(), sentHere('a1'))).toEqual([
       { ...ask('a1'), decidedOnRow: false, awaitingOutcome: true },
     ])
   })
 
+  it('keeps holding it on later reads while its decision has not arrived', () => {
+    const first = withAsksAwaitingOutcome([], [ask('a1')], new Set(), sentHere('a1'))
+    expect(withAsksAwaitingOutcome([], first, new Set(), sentHere('a1'))).toEqual(first)
+  })
+
   it('lets it go once its decision is known', () => {
-    expect(withAsksAwaitingOutcome([], [ask('a1')], new Set(['a1']))).toEqual([])
+    expect(withAsksAwaitingOutcome([], [ask('a1')], new Set(['a1']), sentHere('a1'))).toEqual([])
+  })
+
+  it('lets go an ask that left the list with no decision sent from here, back to its stored row', () => {
+    expect(withAsksAwaitingOutcome([], [ask('a1')], new Set(), sentHere())).toEqual([])
+    expect(withAsksAwaitingOutcome([], [ask('a1'), ask('a2')], new Set(), sentHere('a2'))).toEqual([
+      { ...ask('a2'), decidedOnRow: false, awaitingOutcome: true },
+    ])
   })
 
   it('leaves asks still pending as they are', () => {
-    expect(withAsksAwaitingOutcome([ask('a1')], [ask('a1')], new Set())).toEqual([ask('a1')])
+    expect(withAsksAwaitingOutcome([ask('a1')], [ask('a1')], new Set(), sentHere('a1'))).toEqual([
+      ask('a1'),
+    ])
   })
 })
 

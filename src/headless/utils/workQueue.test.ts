@@ -32,6 +32,7 @@ describe('workQueueView', () => {
     const view = workQueueView(queueOf(), { slots: { cap: 10, live: 3, waiting: [] } })
     expect(view.rows).toEqual([])
     expect(view.capLine).toBe('3 of 10 running')
+    expect(view.slots).toEqual({ live: 3, cap: 10 })
     expect(view.capReached).toBe(false)
     expect(view.waitingLine).toBeUndefined()
   })
@@ -39,6 +40,7 @@ describe('workQueueView', () => {
   it('says nothing of the cap before the slots are read', () => {
     const view = workQueueView(queueOf(story('a')))
     expect(view.capLine).toBeUndefined()
+    expect(view.slots).toBeUndefined()
     expect(view.capReached).toBe(false)
   })
 

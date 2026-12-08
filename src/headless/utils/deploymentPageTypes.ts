@@ -1,5 +1,7 @@
 import type {
   DeploymentNotStarted,
+  DeploymentRestartView,
+  DeploymentStartSignInView,
   DeploymentPastRowView,
   DeploymentRecipeView,
   DeploymentRunView,
@@ -9,8 +11,14 @@ import type {
 export interface DeploymentProjectPageView {
   hasRecipe: boolean
   recipe: DeploymentRecipeView
-  /** The run going on, failed, or seen going on here. */
+  /** The newest run, as it is or as it ended. */
   current?: DeploymentRunView
+  /** Start again, when the current run stopped or failed. */
+  restart?: DeploymentRestartView
+  /** A start waiting for a sign-in. */
+  signInAsk?: DeploymentStartSignInView
+  /** The recipe folds under the current run: it still goes on, or offers Start again. */
+  recipeFolded: boolean
   past: DeploymentPastRowView[]
 }
 
@@ -34,6 +42,11 @@ export interface DeploymentGroupStackView {
   projectId: string
   title: string
   run: DeploymentRunView
+  groupRunId?: string
+  /** Start again, when its run stopped or failed. */
+  restart?: DeploymentRestartView
+  /** The runs a start again took the place of, newest first. */
+  earlier: DeploymentRunView[]
 }
 
 export interface DeploymentGroupPageView {
@@ -43,7 +56,12 @@ export interface DeploymentGroupPageView {
   picks: DeploymentGroupPickView[]
   startLabel: string
   canStart: boolean
-  /** No project of the group deploys: a group deployment can start. */
+  /** A project of the group with a recipe is outside every group deployment shown: it can start. */
   showStart: boolean
+  /** A start waiting for a sign-in. */
+  signInAsk?: DeploymentStartSignInView
   past: DeploymentPastRowView[]
 }
+
+/** Each project's optional steps turned off for its start again, by project. */
+export type DeploymentRestartPicks = Readonly<Record<string, readonly string[]>>

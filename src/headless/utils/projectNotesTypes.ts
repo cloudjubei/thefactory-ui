@@ -42,12 +42,15 @@ export type ProjectNoteFormValues = {
   description: string
   access: ProjectNoteAccess
   purpose: NotePurposeChoice
+  /** A decision's Replaces field: `&` notes and `@` files, as typed. */
+  replaces: string
 }
 
 /** Per-field validation messages; absent keys are valid. */
 export type ProjectNoteFormErrors = {
   label?: string
   value?: string
+  replaces?: string
 }
 
 /** POST body for a new note. */
@@ -58,6 +61,8 @@ export type ProjectNoteCreateBody = {
   description?: string
   access: ProjectNoteAccess
   purpose?: ProjectNotePurpose
+  /** For a decision: the note ids and file paths it replaces. */
+  supersedes?: string[]
 }
 
 /** PATCH body carrying only the fields the user actually changed. */
@@ -69,6 +74,8 @@ export type ProjectNotePatchBody = {
   access?: ProjectNoteAccess
   /** `null` takes the purpose off. */
   purpose?: ProjectNotePurpose | null
+  /** What a decision replaces; empty takes it all off. */
+  supersedes?: string[]
 }
 
 /** A patch as the generated client types it, which has no `null` for taking a purpose off yet. */

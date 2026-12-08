@@ -16,7 +16,7 @@ import { useProjectsOptional } from './ProjectsContext'
 import { useOptionalProjectsGroups } from './ProjectsGroupsContext'
 import { useOptionalProviderConnections } from './ProviderConnectionsContext'
 
-/** What a link in a chat needs to be shown as a ticket: the chat's Jira site, and its tickets' previews. */
+/** What a link in a chat needs to be shown as a ticket: the chat's ticket site, and its tickets' previews. */
 export type TicketLinksValue = {
   site: TicketSite
   previews: Pick<TicketPreviewStore, 'getState' | 'subscribe' | 'request'>
@@ -27,7 +27,7 @@ const TicketLinksContext = createContext<TicketLinksValue | undefined>(undefined
 const IDLE: TicketPreviewState = { kind: 'idle' }
 const noStore = () => () => undefined
 
-/** Hands a chat's Jira site and previews to the text inside it. A showcase passes fake ones. */
+/** Hands a chat's ticket site and previews to the text inside it. A showcase passes fake ones. */
 export function TicketLinksProvider({
   value,
   children,
@@ -38,7 +38,7 @@ export function TicketLinksProvider({
   return <TicketLinksContext.Provider value={value}>{children}</TicketLinksContext.Provider>
 }
 
-/** The chat's Jira site and previews, or `undefined` where no Jira is bound: links stay links. */
+/** The chat's ticket site and previews, or `undefined` where no ticket system is bound: links stay links. */
 export function useTicketLinks(): TicketLinksValue | undefined {
   return useContext(TicketLinksContext)
 }
@@ -61,10 +61,10 @@ export function useTicketPreview(key: string | undefined, eager = false): Ticket
 }
 
 /**
- * A chat's ticket links, worked out from what the app has loaded: the Jira site
- * of the chat's own binding (`chatTicketSite`), and previews read through that
- * same scope, kept for the session. Without a binding to Jira it provides
- * nothing and every link stays a link.
+ * A chat's ticket links, worked out from what the app has loaded: the ticket
+ * site (Jira or Azure DevOps) of the chat's own binding (`chatTicketSite`), and
+ * previews read through that same scope, kept for the session. Without such a
+ * binding it provides nothing and every link stays a link.
  */
 export function ChatTicketLinksProvider({
   projectId,
@@ -81,9 +81,14 @@ export function ChatTicketLinksProvider({
   const found = chatTicketSite({ projectId, groupId, projects, groups, connections })
   const baseUrl = found?.baseUrl
   const projectKeys = found?.projectKeys.join(',') ?? ''
+  const provider = found?.provider
   const value = useMemo<TicketLinksValue | undefined>(() => {
     if (!baseUrl) return undefined
-    const site = { baseUrl, projectKeys: projectKeys ? projectKeys.split(',') : [] }
+    const site = {
+      baseUrl,
+      projectKeys: projectKeys ? projectKeys.split(',') : [],
+      ...(provider ? { provider } : {}),
+    }
     const scope = projectId ? `project:${projectId}` : `group:${groupId}`
     const previews = ticketPreviewStoreFor(`${scope}@${baseUrl}`, async (ticketKey) => {
       const { data } = projectId
@@ -95,6 +100,6 @@ export function ChatTicketLinksProvider({
       return data
     })
     return { site, previews }
-  }, [projectId, groupId, baseUrl, projectKeys])
+  }, [projectId, groupId, baseUrl, projectKeys, provider])
   return <TicketLinksProvider value={value}>{children}</TicketLinksProvider>
 }

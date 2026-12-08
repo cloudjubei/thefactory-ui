@@ -11,7 +11,7 @@ import { processLibraryGroup } from '../utils/processView'
 export function useProcessLibraryGroup(
   projectId: string | undefined,
 ): { id: string; name: string | undefined } | undefined {
-  const { projects } = useProjects()
+  const { allProjects: projects } = useProjects()
   const { groups } = useProjectsGroups()
   const project = projectId ? projects.find((one) => one.id === projectId) : undefined
   return useMemo(() => processLibraryGroup(project, groups), [project, groups])

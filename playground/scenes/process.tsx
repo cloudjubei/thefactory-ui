@@ -290,7 +290,7 @@ export const PROCESS_SCENES: Scene[] = [
     component: 'RunHead (ProcessPipeline)',
     group: 'Process',
     description:
-      'The header of every page of a process run. The chat button is on the top run and on a nested run at any depth — each opens the one chat of the whole run tree; its dot says that chat has news. A group run’s header follows the same layout on the same HeaderBar: the run tile named “Group run”, the title and status pill over a line of its projects merged, time and spend; on the right Resume when it can, the same chat button with its dot, the red Stop square while it runs, and ⋯ for copying the link and deleting an ended run.',
+      'The header of every page of a process run. The chat button is on the top run and on a nested run at any depth — each opens the one chat of the whole run tree; its dot says that chat has news. A group run’s header follows the same layout on the same HeaderBar: the run tile named “Group run”, the title and status pill over a line of its projects merged, time and spend; on the right Resume or Revive when it can, the same chat button with its dot, the red Stop square while it runs, and ⋯ for copying the link and deleting an ended run.',
     states: [
       headState(
         'top-level',

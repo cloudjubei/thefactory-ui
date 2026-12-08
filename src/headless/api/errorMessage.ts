@@ -8,7 +8,7 @@ interface AxiosLikeError {
   code?: string
   response?: {
     status?: number
-    data?: { error?: unknown }
+    data?: { error?: unknown } & Record<string, unknown>
   }
 }
 
@@ -21,6 +21,11 @@ function asAxiosLike(err: unknown): AxiosLikeError | null {
 /** The HTTP status a failed backend call answered with, or `undefined` when there was none. */
 export function errorStatus(err: unknown): number | undefined {
   return asAxiosLike(err)?.response?.status
+}
+
+/** A field of the body a failed backend call answered with, beside its `error`. */
+export function errorBodyField(err: unknown, field: string): unknown {
+  return asAxiosLike(err)?.response?.data?.[field]
 }
 
 /** Whether a backend call failed because it ran out of time. */

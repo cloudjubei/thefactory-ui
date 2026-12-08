@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 
 import {
   GROUP_REVIEW_HANDOFF_TEXT,
+  GROUP_SIGN_OFF_COMPLETE_TEXT,
   GROUP_SIGN_OFF_DEFAULT_LAYOUT,
   GROUP_SIGN_OFF_LAYOUT_LABELS,
   GROUP_SIGN_OFF_LAYOUTS,
@@ -33,6 +34,7 @@ import ParkAnswers from '../ParkAnswers'
 import ParkNoteComposer from '../ParkNoteComposer'
 import RunNeedsYouCard from '../RunNeedsYouCard'
 import type { StorySignoffExtraChip } from '../StorySignoffReview'
+import GroupRecordingPanel, { type GroupRecordingControls } from './GroupRecordingPanel'
 import GroupReviewHandoff from './GroupReviewHandoff'
 import SignOffOutputPanel from './SignOffOutputPanel'
 import TicketPostNote, { type TicketPostNoteProps } from './TicketPostNote'
@@ -47,6 +49,10 @@ export type GroupSignOffProps = {
   onDeliverHandoff?: ((action: GroupReviewHandoffAction) => Promise<boolean>) | undefined
   /** Complete, when the sign-off leads with it: merges every pull request and moves the ticket. */
   onComplete?: () => Promise<boolean>
+  /** Hold the final steps of a Complete under way. */
+  onHoldComplete?: () => Promise<boolean>
+  /** Resume a held Complete. */
+  onResumeComplete?: () => Promise<boolean>
   onRetry: () => Promise<boolean>
   /** Bring in what someone else pushed to a repo's branch, then try again what failed. */
   onBringInPushed?: () => Promise<boolean>
@@ -55,8 +61,10 @@ export type GroupSignOffProps = {
   onOpenRun: (runId: string, projectId: string) => void
   /** A repo's proof, with the output chips set beside its own. */
   renderEvidence: (repo: GroupSignOffRepoRow, chips: readonly StorySignoffExtraChip[]) => ReactNode
-  /** What is still to record, once the pull requests are open. */
-  loom?: ReactNode
+  /** Save and upload on the ticket recording. Absent, the fields still show when editable. */
+  recording?: GroupRecordingControls
+  /** The demo for the recording, right below it. */
+  demo?: ReactNode
   layout?: GroupSignOffLayout
   outputLayout?: SignOffOutputLayout
   submittedLayout?: GroupSignOffSubmittedLayout
@@ -98,6 +106,11 @@ function RepoFacts({ repo, plain = false }: { repo: GroupSignOffRepoRow; plain?:
       {repo.waitLine ? (
         <span className="wrap-break-word" style={{ color: 'var(--status-queued-soft-fg)' }}>
           {repo.waitLine}
+        </span>
+      ) : null}
+      {repo.unpublishedLine ? (
+        <span className="wrap-break-word" style={{ color: 'var(--status-review-soft-fg)' }}>
+          {repo.unpublishedLine}
         </span>
       ) : null}
       {repo.filesLine || repo.branchLine ? (
@@ -237,7 +250,6 @@ function Decision({
   repoRows,
   requesting,
   ticketPost,
-  ticketUpdate,
 }: Pick<
   GroupSignOffProps,
   | 'screen'
@@ -248,7 +260,6 @@ function Decision({
   | 'onDeliverHandoff'
   | 'requesting'
   | 'ticketPost'
-  | 'ticketUpdate'
 > & {
   repoRows: ReactNode
 }) {
@@ -289,14 +300,16 @@ function Decision({
       ) : (
         <Alert variant="info">{screen.leftForYou.line}</Alert>
       )}
-      {screen.loomLeft > 0 ? (
-        <span className="text-[12.5px] text-(--text-secondary)">
-          {GROUP_SIGN_OFF_TEXT.loomLeft(screen.loomLeft)}
-        </span>
-      ) : null}
-      {ticketUpdate}
       {screen.unsaved.length > 0 ? (
         <Alert variant="info">{GROUP_SIGN_OFF_TEXT.unsaved(screen.unsaved.join(' and '))}</Alert>
+      ) : null}
+      {screen.completeBlocked && !noting ? (
+        <div className="flex flex-col gap-2">
+          <Alert variant="info">{screen.completeBlocked}</Alert>
+          <Button size="sm" variant="primary" className="w-fit" disabled>
+            {GROUP_SIGN_OFF_COMPLETE_TEXT.label}
+          </Button>
+        </div>
       ) : null}
       {noting && screen.choices.length > 0 ? (
         <RequestChanges
@@ -327,6 +340,27 @@ function Decision({
       {actionError ? <Alert variant="error">{actionError}</Alert> : null}
     </RunNeedsYouCard>
   )
+}
+
+/** Hold or Resume while a Complete is under way. */
+function StandingActions({ screen, acting, onHoldComplete, onResumeComplete }: GroupSignOffProps) {
+  const hold = screen.completeHold
+  const onHold = hold?.action === 'resume' ? onResumeComplete : onHoldComplete
+  if (hold && onHold) {
+    return (
+      <Button
+        size="sm"
+        variant="secondary"
+        className="w-fit"
+        loading={acting === hold.action}
+        disabled={acting !== undefined}
+        onClick={() => void onHold()}
+      >
+        {hold.label}
+      </Button>
+    )
+  }
+  return null
 }
 
 function Attachments({
@@ -393,7 +427,8 @@ function Submitted({
   onBringInPushed,
   onDownload,
   onOpenRun,
-  loom,
+  recording,
+  demo,
   ticketUpdate,
   submittedLayout = GROUP_SIGN_OFF_SUBMITTED_DEFAULT_LAYOUT,
 }: GroupSignOffProps) {
@@ -443,29 +478,33 @@ function Submitted({
       <Attachments rows={screen.attachments} onDownload={onDownload} />
     </Card>
   )
-  const record = loom ? <Card title={GROUP_SIGN_OFF_TEXT.record}>{loom}</Card> : null
   const head = (
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-2">
         <ToneBadge tone={screen.badge.tone}>{screen.badge.label}</ToneBadge>
       </div>
       <Head screen={screen} />
-      {ticketUpdate}
     </div>
+  )
+  const recordingArea = (
+    <GroupRecordingPanel
+      recording={screen.recording}
+      {...(recording ? { controls: recording } : {})}
+    />
   )
   if (submittedLayout === 'columns') {
     return (
       <div className="flex flex-col gap-4">
         {head}
+        {recordingArea}
+        {demo}
+        {ticketUpdate}
         <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
           <div className="flex min-w-0 flex-col gap-4">
             {pullRequests}
             {attach}
           </div>
-          <div className="flex min-w-0 flex-col gap-4">
-            {post}
-            {record}
-          </div>
+          <div className="flex min-w-0 flex-col gap-4">{post}</div>
         </div>
       </div>
     )
@@ -473,9 +512,11 @@ function Submitted({
   return (
     <div className="flex flex-col gap-4">
       {head}
+      {recordingArea}
+      {demo}
+      {ticketUpdate}
       {submittedLayout === 'post-first' ? post : pullRequests}
       {submittedLayout === 'post-first' ? pullRequests : post}
-      {record}
       {attach}
     </div>
   )
@@ -628,10 +669,10 @@ function Evidence({
 }
 
 /**
- * A ticket's one sign-off across its repos, top to bottom: the decision, with
- * which repos get a pull request and why any are left out, and every repo's
- * evidence behind the same chips as a run's, the group's outputs beside them.
- * Once approved it shows what came of it and what is left to do by hand.
+ * A ticket's one sign-off across its repos, top to bottom: the decision, then
+ * the ticket's recording, then the shared Slack draft, then every repo's
+ * evidence. Building and ended stay the short strip. Once approved the same
+ * recording sits above the Slack output; an edit then updates the report only.
  */
 export default function GroupSignOff(props: GroupSignOffProps) {
   const {
@@ -673,6 +714,8 @@ export default function GroupSignOff(props: GroupSignOffProps) {
           ))}
         </div>
         <span className="text-[12.5px] text-(--text-secondary)">{screen.line}</span>
+        <StandingActions {...props} />
+        {actionError ? <Alert variant="error">{actionError}</Alert> : null}
       </div>
     )
   }
@@ -694,7 +737,6 @@ export default function GroupSignOff(props: GroupSignOffProps) {
       {...(onComplete ? { onComplete } : {})}
       requesting={requesting === true}
       {...(ticketPost ? { ticketPost } : {})}
-      {...(ticketUpdate ? { ticketUpdate } : {})}
       repoRows={
         !screen.reviewHandoff && layout === 'decision-first' ? (
           <RepoRows repos={screen.repos} onOpenRun={onOpenRun} ticketPost={ticketPost} />
@@ -732,6 +774,12 @@ export default function GroupSignOff(props: GroupSignOffProps) {
         {decision}
         {repos}
       </div>
+      <GroupRecordingPanel
+        recording={screen.recording}
+        {...(props.recording ? { controls: props.recording } : {})}
+      />
+      {screen.phase === 'review-handoff' ? props.demo : null}
+      {ticketUpdate}
       <EvidenceHeading>{evidence}</EvidenceHeading>
     </div>
   )

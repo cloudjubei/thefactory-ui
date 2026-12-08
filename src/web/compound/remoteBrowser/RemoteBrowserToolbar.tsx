@@ -3,6 +3,7 @@ import {
   REMOTE_BROWSER_TEXT,
   canGoBack,
   canGoForward,
+  driverBadge,
   driverOf,
   shownSession,
   type RemoteBrowserState,
@@ -19,6 +20,8 @@ export type RemoteBrowserToolbarProps = {
   compact?: boolean
   /** The page's size in the view, which a newly opened page takes. */
   viewport?: { width: number; height: number }
+  /** The agent drives its page now, from `useAgentDriving`: its badge says Agent driving. */
+  agentDriving?: boolean
 }
 
 function NavButton({
@@ -56,6 +59,7 @@ export default function RemoteBrowserToolbar({
   store,
   compact = false,
   viewport,
+  agentDriving = false,
 }: RemoteBrowserToolbarProps) {
   const [typed, setTyped] = useState(state.address)
   const editing = useRef(false)
@@ -65,6 +69,7 @@ export default function RemoteBrowserToolbar({
 
   const session = shownSession(state)
   const agentDrives = driverOf(state) === 'agent'
+  const badge = driverBadge(agentDrives, agentDriving)
   const lost = state.status === 'reconnecting' || state.status === 'ended'
   const stuck = lost || agentDrives
   const opening = state.status === 'opening'
@@ -130,23 +135,16 @@ export default function RemoteBrowserToolbar({
   )
   const driver = session ? (
     <span className="inline-flex shrink-0 items-center gap-1.5">
+      <ToneBadge tone={badge.tone}>{badge.label}</ToneBadge>
       {agentDrives ? (
-        <>
-          <ToneBadge tone="running">{REMOTE_BROWSER_TEXT.agentDrives}</ToneBadge>
-          <Button variant="secondary" size="sm" onClick={() => store.takeOver()}>
-            {REMOTE_BROWSER_TEXT.takeOver}
-          </Button>
-        </>
-      ) : (
-        <>
-          <ToneBadge tone="empty">{REMOTE_BROWSER_TEXT.youDrive}</ToneBadge>
-          {session.holder?.kind === 'agent' ? (
-            <Button variant="ghost" size="sm" onClick={() => store.handBack()}>
-              {REMOTE_BROWSER_TEXT.handBack}
-            </Button>
-          ) : null}
-        </>
-      )}
+        <Button variant="secondary" size="sm" onClick={() => store.takeOver()}>
+          {REMOTE_BROWSER_TEXT.takeOver}
+        </Button>
+      ) : session.holder?.kind === 'agent' ? (
+        <Button variant="ghost" size="sm" onClick={() => store.handBack()}>
+          {REMOTE_BROWSER_TEXT.handBack}
+        </Button>
+      ) : null}
     </span>
   ) : null
   const progress = opening ? (

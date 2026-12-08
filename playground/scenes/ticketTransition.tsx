@@ -3,6 +3,7 @@ import {
   TICKET_TRANSITION_LAYOUT_LABELS,
   TICKET_TRANSITION_LAYOUTS,
   TICKET_TRANSITION_STANDING,
+  ticketTransitionStatuses,
   type TicketStatusList,
   type TicketTransitionLayout,
   type TicketTransitionStanding,
@@ -178,6 +179,35 @@ export const TICKET_TRANSITION_SCENES: Scene[] = [
         'Comment only, the same as Jira.',
         { statuses: GITHUB_STATES, provider: 'github', initial: '' },
       ),
+      {
+        id: 'azure-devops-state',
+        title: 'An Azure DevOps connection',
+        description:
+          'Azure DevOps lists no states here, so the state is typed by name, the same way as Jira when its list cannot be read. There is no fixed list like GitHub’s. Sign-off moves the work item to that state and posts no comment: on Azure DevOps write-back may change a work item’s state and nothing else.',
+        render: () =>
+          page(
+            <Field
+              standing={TICKET_TRANSITION_STANDING.azureMoves}
+              statuses={ticketTransitionStatuses('azure-devops', { kind: 'reading' })}
+              provider="azure-devops"
+              initial="Resolved"
+            />,
+          ),
+      },
+      {
+        id: 'azure-devops-no-state',
+        title: 'An Azure DevOps connection, no state set',
+        description: 'Nothing moves, and no comment is posted.',
+        render: () =>
+          page(
+            <Field
+              standing={TICKET_TRANSITION_STANDING.azureNoState}
+              statuses={ticketTransitionStatuses('azure-devops', { kind: 'reading' })}
+              provider="azure-devops"
+              initial=""
+            />,
+          ),
+      },
       standing('write-back-off', 'Write-back off', TICKET_TRANSITION_STANDING.off),
       standing(
         'write-back-off-empty',

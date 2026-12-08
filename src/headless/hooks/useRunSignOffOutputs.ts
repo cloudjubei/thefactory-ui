@@ -23,7 +23,7 @@ export function useRunSignOffOutputs(
   revision?: string | number,
 ): UseRunSignOffOutputs {
   const { token } = useAuth()
-  const { projects } = useProjects()
+  const { allProjects: projects } = useProjects()
   const store = useMemo(() => new RunSignOffOutputsStore(runId ?? ''), [runId])
   const state = useSyncExternalStore(store.subscribe, store.getState, store.getState)
 

@@ -5,6 +5,7 @@ import {
   DEPLOYMENT_COMMITS,
   DEPLOYMENT_PROGRESS,
   DEPLOYMENT_RETRY,
+  DEPLOYMENT_SIGN_IN_HOLD_NOTE,
   DEPLOYMENT_STARTED_BY,
   DEPLOYMENT_STEP_CARRIED,
   DEPLOYMENT_STEP_CONFIRMED,
@@ -28,6 +29,8 @@ import { Button } from '../../primitives/Button'
 import DurationChip from '../chips/DurationChip'
 import ToneBadge from '../chips/ToneBadge'
 import { TerminalOutput } from '../TerminalOutput'
+import DeploymentFixerOutput from './DeploymentFixerOutput'
+import DeploymentSignInAsk from './DeploymentSignInAsk'
 import DeploymentStepList from './DeploymentStepList'
 
 export type DeploymentRunPanelProps = {
@@ -64,8 +67,11 @@ function Output({ text }: { text: string | undefined }) {
  * Stop; each step open on a press with its output streaming in; the step that
  * waits on the person open with its confirmation — the exact commit shown —
  * and a failed step with Retry, and Carry on where it is optional, which asks
- * once more before it goes on. A step that waits on a sign-in offers it in
- * place, before Retry, until the person is signed in.
+ * once more before it goes on. A deploy check that holds for a sign-in offers
+ * it in place and carries on by itself; a run whose sign-in ends before its
+ * deploy check asks above its steps. An agent fixing a step shows from the
+ * moment it starts, a project started for a step shows starting, and a
+ * failure outside the code reads as needing the person.
  */
 export default function DeploymentRunPanel({
   run,
@@ -166,11 +172,40 @@ export default function DeploymentRunPanel({
         </div>
       )
     }
+    if (kind === 'sign-in' && row.heldForSignIn) {
+      return (
+        <DeploymentSignInAsk
+          provider={row.heldForSignIn.provider}
+          title={row.stateLabel}
+          line={DEPLOYMENT_SIGN_IN_HOLD_NOTE}
+          {...(row.heldForSignIn.region ? { region: row.heldForSignIn.region } : {})}
+        />
+      )
+    }
+    if (kind === 'fixing' && row.fixing) {
+      return (
+        <div className="flex flex-col gap-2">
+          <Output text={log} />
+          <DeploymentFixerOutput projectId={run.projectId} fixing={row.fixing} />
+        </div>
+      )
+    }
+    if (kind === 'starting' && row.starting) {
+      return (
+        <div className="flex flex-col gap-2">
+          <div className="text-xs font-medium text-(--text-secondary)">
+            {row.starting.label}{' '}
+            <span className="font-mono text-(--text-muted)">{row.starting.url}</span>
+          </div>
+          <Output text={log} />
+        </div>
+      )
+    }
     if (kind === 'failure' && failure) {
       return (
         <div className="flex flex-col gap-2">
           <Output text={log} />
-          <div className={BAD}>
+          <div className={failure.environment ? NEEDS : BAD}>
             <div className="text-[13px] font-semibold text-(--text-primary)">{failure.reason}</div>
             <div className="mt-1 flex flex-wrap items-center gap-2">
               {asksSignIn && signIn.spec ? (
@@ -252,6 +287,14 @@ export default function DeploymentRunPanel({
         </div>
         {stopButton(DEPLOYMENT_STOP)}
       </div>
+      {run.signIn ? (
+        <DeploymentSignInAsk
+          provider={run.signIn.provider}
+          title={run.signIn.title}
+          line={run.signIn.line}
+          {...(run.signIn.region ? { region: run.signIn.region } : {})}
+        />
+      ) : null}
       <DeploymentStepList
         rows={shown.rows}
         earlier={shown.earlier}

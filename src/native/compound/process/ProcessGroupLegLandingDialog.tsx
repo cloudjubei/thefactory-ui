@@ -9,6 +9,7 @@ import {
   type ProcessGroupLeg,
   type ProcessGroupRun,
   type UseProcessGroupRun,
+  useProjectRef,
 } from '../../../headless'
 import { nativeRadii, nativeSpace } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
@@ -46,6 +47,8 @@ export default function ProcessGroupLegLandingDialog({
 }: ProcessGroupLegLandingDialogProps) {
   const { theme, status } = useNativeTheme()
   const landing = useProcessGroupLegLanding(leg.id, checkLanding, markLanded)
+  const legRef = useProjectRef(leg.projectId)
+  const legName = legRef.tools ? legRef.label : leg.projectId
   const plans = useProcessGroupRebuildPlans(
     processGroupLandingPlanLegIds(group, leg.id),
     planRebuild,
@@ -54,10 +57,10 @@ export default function ProcessGroupLegLandingDialog({
   const next = view?.landed ? processGroupLandedNextView(group, leg.id, plans[leg.id]) : undefined
   const tone = view?.landed ? status.done : status.stuck
   return (
-    <Modal isOpen onClose={onClose} title={`Mark ${leg.projectId} as merged?`}>
+    <Modal isOpen onClose={onClose} title={`Mark ${legName} as merged?`}>
       <View style={{ gap: nativeSpace[3] }}>
         <Text style={{ fontSize: 13, color: theme.text.secondary }}>
-          {`Use this when ${leg.projectId}’s work reached its base branch another way. It counts as merged only once every feature of “${leg.title}” is done and the commit that brought it in is on the base branch.`}
+          {`Use this when ${legName}’s work reached its base branch another way. It counts as merged only once every feature of “${leg.title}” is done and the commit that brought it in is on the base branch.`}
         </Text>
         <Field label="Commit" hint="Leave empty to have it found from its runs and their chats.">
           <Input

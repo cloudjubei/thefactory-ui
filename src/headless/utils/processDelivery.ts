@@ -6,6 +6,7 @@ import type {
 } from 'thefactory-tools/types'
 import { PROCESS_PUBLISH_STEP_ID } from 'thefactory-tools/constants'
 import { isProcessPublicationOpen, processPublishBranchName } from 'thefactory-tools/utils'
+import { GROUP_SIGN_OFF_COMPLETE_TEXT } from './groupSignOffConstants'
 import {
   PROCESS_PUBLISH_BRANCH_INPUT_KEY,
   PROCESS_DELIVERY_LEG_STATUSES,
@@ -263,6 +264,16 @@ export function processDeliveryRepoOf(
   return data?.repos.find((repo) =>
     key.legId && repo.legId ? repo.legId === key.legId : repo.projectId === key.projectId,
   )
+}
+
+/**
+ * What a repo's published work says when its branch holds work its pull
+ * request does not, as the sign-off flags it; nothing once it is merging. Pure.
+ */
+export function processDeliveryUnpublishedLine(
+  repo: ProcessDeliveryRepo | undefined,
+): string | undefined {
+  return repo?.unpublished && !repo.merge ? GROUP_SIGN_OFF_COMPLETE_TEXT.unpublishedRepo : undefined
 }
 
 /** Whether a merge is still on its way in some repo: it is read again until none is. Pure. */

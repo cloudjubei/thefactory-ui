@@ -34,7 +34,7 @@ type Held = { projectId: string; ms: number | undefined; inherited: Inherited }
  * from another client shows. A save shows at once and is put back if refused.
  */
 export function useProjectServeSettings(projectId: string): UseProjectServeSettings {
-  const { projects } = useProjects()
+  const { allProjects: projects } = useProjects()
   const groups = useOptionalProjectsGroups()?.groups
   const project = projects.find((item) => item.id === projectId)
   const [held, setHeld] = useState<Held | undefined>()

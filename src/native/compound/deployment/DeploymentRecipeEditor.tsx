@@ -10,6 +10,11 @@ import {
   DEPLOYMENT_KIND_LABEL,
   DEPLOYMENT_MOVE_DOWN,
   DEPLOYMENT_MOVE_UP,
+  DEPLOYMENT_NEEDS_RUNNING,
+  DEPLOYMENT_NEEDS_RUNNING_ADD,
+  DEPLOYMENT_NEEDS_RUNNING_PICK,
+  DEPLOYMENT_NEEDS_RUNNING_URL,
+  DEPLOYMENT_NEEDS_RUNNING_URL_PLACEHOLDER,
   DEPLOYMENT_REMOVE_STEP,
   DEPLOYMENT_SAVE_RECIPE,
   DEPLOYMENT_STEP_LABEL_FIELD,
@@ -128,6 +133,59 @@ export default function DeploymentRecipeEditor({ draft }: DeploymentRecipeEditor
               />
             </View>
           ))}
+          {step.takesNeedsRunning ? (
+            <View style={{ gap: 6 }}>
+              <Text style={{ fontSize: 11, color: theme.text.muted }}>
+                {DEPLOYMENT_NEEDS_RUNNING}
+              </Text>
+              {step.needsRunning.map((need, i) => (
+                <View key={i} style={{ gap: 4 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <View style={{ flex: 1 }}>
+                      <Select
+                        value={need.projectId}
+                        onValueChange={(projectId) =>
+                          draft.setNeed(index, i, 'projectId', projectId)
+                        }
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder={DEPLOYMENT_NEEDS_RUNNING_PICK} />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {draft.neededProjects.map((project) => (
+                            <SelectItem key={project.id} value={project.id}>
+                              {project.title}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </View>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      accessibilityLabel={DEPLOYMENT_REMOVE_STEP}
+                      onPress={() => draft.removeNeed(index, i)}
+                    >
+                      <IconDelete size={16} color={theme.text.secondary} />
+                    </Button>
+                  </View>
+                  <Input
+                    size="sm"
+                    accessibilityLabel={DEPLOYMENT_NEEDS_RUNNING_URL}
+                    placeholder={DEPLOYMENT_NEEDS_RUNNING_URL_PLACEHOLDER}
+                    value={need.url}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    style={{ fontFamily: nativeFontFamilies.mono }}
+                    onChangeText={(text) => draft.setNeed(index, i, 'url', text)}
+                  />
+                </View>
+              ))}
+              <Button variant="ghost" size="sm" onPress={() => draft.addNeed(index)}>
+                {DEPLOYMENT_NEEDS_RUNNING_ADD}
+              </Button>
+            </View>
+          ) : null}
           <Switch
             checked={step.optional}
             onCheckedChange={(on) => draft.setFlag(index, 'optional', on)}

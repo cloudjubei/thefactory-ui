@@ -12,6 +12,7 @@ import {
   REMOTE_BROWSER_MOVE_EVERY_MS,
   REMOTE_BROWSER_RESIZE_AFTER_MS,
   REMOTE_BROWSER_TEXT,
+  agentActivityMark,
   boxBetween,
   driverOf,
   fitFrame,
@@ -37,6 +38,7 @@ import Skeleton from '../../primitives/Skeleton'
 import Spinner from '../../primitives/Spinner'
 import AppPageNotes from '../chat/AppPageNotes'
 import NoteForAgentPopover from '../chat/NoteForAgentPopover'
+import AgentOnPage from './AgentOnPage'
 import RemoteBrowserToolbar from './RemoteBrowserToolbar'
 
 export type RemoteBrowserViewProps = {
@@ -51,6 +53,8 @@ export type RemoteBrowserViewProps = {
    * notes to number on it. Absent, the page keeps the browser's own mode and staged notes.
    */
   pointing?: AppPagePointing
+  /** The agent drives its page now, from `useAgentDriving`: its bar says Agent driving, else Agent's page. */
+  agentDriving?: boolean
   className?: string
 }
 
@@ -166,7 +170,8 @@ function PageSkeleton() {
  * A browser beside a chat, live: the page's frames as they come, driven by pointer, wheel and
  * keys mapped onto the page, or — in Pick and Mark — an element or an area pressed on the page,
  * each opening a note for the agent. Who drives shows in its bar; while the agent does, the page
- * only takes picks and marks until the person takes over.
+ * only takes picks and marks until the person takes over, and the agent's pointer shows what it
+ * is doing on the page.
  */
 export default function RemoteBrowserView({
   state,
@@ -174,6 +179,7 @@ export default function RemoteBrowserView({
   compact = false,
   toolbar = true,
   pointing,
+  agentDriving = false,
   className,
 }: RemoteBrowserViewProps) {
   const mode = pointing?.mode ?? state.mode
@@ -303,6 +309,7 @@ export default function RemoteBrowserView({
           store={store}
           compact={compact}
           viewport={size.width && size.height ? size : undefined}
+          agentDriving={agentDriving}
         />
       ) : null}
       <div
@@ -361,6 +368,7 @@ export default function RemoteBrowserView({
             {...(pointing.onLinkNote ? { onLinkNote: pointing.onLinkNote } : {})}
           />
         ) : null}
+        <AgentOnPage mark={agentActivityMark(state, fit)} />
         <div className="pointer-events-none absolute inset-0">
           {(pointing ? [] : state.notes).map((note, index) => {
             const box = shownBox(note)

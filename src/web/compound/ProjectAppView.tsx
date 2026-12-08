@@ -17,6 +17,7 @@ import {
   buildBridgeResponse,
   buildNavOpenMessage,
   parseBridgeMessage,
+  safeOrigin,
   type BridgeRequest,
 } from '../../headless/utils/appBridge'
 import { useAppElementPicker } from '../../headless/hooks/useAppElementPicker'
@@ -388,11 +389,3 @@ function boxBetween(a: Point, b: Point) {
 }
 
 const onApp = (note: AppNote) => note.source?.kind !== 'website'
-
-function safeOrigin(u: string): string | null {
-  try {
-    return new URL(u).origin
-  } catch {
-    return null
-  }
-}

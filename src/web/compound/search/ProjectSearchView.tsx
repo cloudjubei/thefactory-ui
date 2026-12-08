@@ -49,7 +49,7 @@ export default function ProjectSearchView({ scope, onOpenResource }: ProjectSear
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
   const search = useProjectSearch(scope, params.get(PROJECT_SEARCH_QUERY_PARAM) ?? '')
-  const projects = useProjectsOptional()?.projects
+  const projects = useProjectsOptional()?.allProjects
   const groupId = scope?.kind === 'group' ? scope.groupId : undefined
   const titleOf = (projectId: string) =>
     projects?.find((p) => p.id === projectId)?.title ?? projectId

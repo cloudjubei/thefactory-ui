@@ -1,3 +1,4 @@
+import { chatToolsRef } from '../utils/chatToolsRef'
 import { useMemo } from 'react'
 import type { ChatContext } from 'thefactory-tools/types'
 import { isChatArchivedFromList, processRunIdOfChatContext } from 'thefactory-tools/utils'
@@ -24,9 +25,10 @@ export function useChatHeaderView(
   messages?: readonly Pick<ChatMessageLike, 'usage' | 'model'>[],
 ): ChatHeaderView {
   const { getChat } = useChats()
-  const { projects } = useProjects()
+  const { allProjects: projects } = useProjects()
   const { getGroupById } = useProjectsGroups()
-  const { getStory, getFeature, storyDisplayIndex, featureDisplayIndex } = useStories()
+  const { getStory, getFeature, storyDisplayIndex, featureDisplayIndex, resolveDependency } =
+    useStories()
   const { run } = useProcessRun(processRunIdOfChatContext(context))
   const now = useDurationTimer(run?.totals?.ticking === true)
   const chat = getChat(context)
@@ -37,9 +39,14 @@ export function useChatHeaderView(
     ? projects.find((p) => p.id === context.projectId)?.title
     : undefined
   const group = context.groupId ? getGroupById(context.groupId) : undefined
-  const story = context.storyId ? getStory(context.storyId) : undefined
-  const feature =
-    context.storyId && context.featureId
+  const tools = useMemo(
+    () => chatToolsRef(context, projects, resolveDependency),
+    [context, projects, resolveDependency],
+  )
+  const story = tools ? tools.story : context.storyId ? getStory(context.storyId) : undefined
+  const feature = tools
+    ? tools.feature
+    : context.storyId && context.featureId
       ? getFeature(context.storyId, context.featureId)
       : undefined
   const chatTitle = chat?.title ?? undefined
@@ -61,6 +68,7 @@ export function useChatHeaderView(
         ...(messagesCost ? { messagesCost } : {}),
         ...(listHidden ? { listHidden } : {}),
         ...(contextFill ? { contextFill } : {}),
+        ...(tools ? { tools } : {}),
       }),
     [
       context,
@@ -76,6 +84,7 @@ export function useChatHeaderView(
       messagesCost,
       listHidden,
       contextFill,
+      tools,
     ],
   )
 }

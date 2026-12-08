@@ -55,6 +55,7 @@ function form(overrides: Partial<ProjectNoteFormValues> = {}): ProjectNoteFormVa
     description: 'Account for the app under test',
     access: 'ask',
     purpose: 'none',
+    replaces: '',
     ...overrides,
   }
 }
@@ -68,6 +69,7 @@ describe('emptyNoteForm', () => {
       description: '',
       access: 'ask',
       purpose: 'none',
+      replaces: '',
     })
   })
 
@@ -87,6 +89,7 @@ describe('noteFormValues', () => {
       description: 'Account for the app under test',
       access: 'ask',
       purpose: 'none',
+      replaces: '',
     })
   })
 

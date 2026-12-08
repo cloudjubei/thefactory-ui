@@ -4,11 +4,17 @@ import {
   launchPlanningChoice,
   launchPlanningMetadata,
   extractErrorMessage,
+  featureProcessMetadata,
+  groupFeatureProcessChoice,
+  groupFeatureProcessDefault,
   groupLaunchFakeDataChoices,
   groupLaunchFakeDataMetadata,
   changeGroupLiveCheckPick,
   groupLaunchLiveCheckMetadata,
+  groupLaunchLiveTestsMetadata,
+  toggleGroupLiveTests,
   type GroupLaunchLiveCheckPicks,
+  type GroupLaunchLiveTestsOff,
   groupRunStartedWords,
   launchAgentPickMetadata,
   launchAgentPickRunner,
@@ -39,9 +45,11 @@ import Alert from '../../primitives/Alert'
 import { Button } from '../../primitives/Button'
 import { Modal } from '../../primitives/Modal'
 import BaseBranchChooser from '../chat/BaseBranchChooser'
+import FeatureProcessChooser from '../chat/FeatureProcessChooser'
 import LaunchFakeDataChoice from '../chat/LaunchFakeDataChoice'
 import LaunchPlanFirstToggle from '../chat/LaunchPlanFirstToggle'
 import GroupLegLiveChecks from '../chat/GroupLegLiveChecks'
+import GroupLegLiveTests from '../chat/GroupLegLiveTests'
 import TicketMoveField from '../chat/TicketMoveField'
 import LaunchCapsFields from '../chat/LaunchCapsFields'
 import { TurnLimitField } from '../TurnLimitField'
@@ -62,6 +70,10 @@ export type GroupStoryRunDialogProps = {
   basePicks: Readonly<Record<string, string>>
   /** The host previews again with the new pick. */
   onPickBase: (projectId: string, branch: string) => void
+  /** How every part works its features, as the person picked it; each story process's own until then. */
+  featureProcessPick?: string
+  /** The host previews again with the new pick, so the live tests offered match it. */
+  onPickFeatureProcess: (processId: string) => void
   /** The app's model chip — the agent every part runs on. */
   renderModelChip?: (picked: LaunchModelChipSlot) => ReactNode
   /** Start the run; a rejection's reason is shown in the dialog. */
@@ -88,6 +100,8 @@ export default function GroupStoryRunDialog({
   previewError,
   basePicks,
   onPickBase,
+  featureProcessPick,
+  onPickFeatureProcess,
   renderModelChip,
   onStart,
   onOpenRun,
@@ -106,6 +120,7 @@ export default function GroupStoryRunDialog({
   const [moveTicket, setMoveTicket] = useState(true)
   const [fakeDataPicks, setFakeDataPicks] = useState<Record<string, FakeDataInProduct>>({})
   const [liveCheckPicks, setLiveCheckPicks] = useState<GroupLaunchLiveCheckPicks>({})
+  const [liveTestsOff, setLiveTestsOff] = useState<GroupLaunchLiveTestsOff>({})
   const [planningPick, setPlanningPick] = useState<boolean | undefined>(undefined)
   const planning = launchPlanningChoice(true, planningPick) ?? true
 
@@ -117,6 +132,7 @@ export default function GroupStoryRunDialog({
       setMoveTicket(true)
       setFakeDataPicks({})
       setLiveCheckPicks({})
+      setLiveTestsOff({})
       setPlanningPick(undefined)
     }
     wasOpen.current = isOpen
@@ -155,8 +171,10 @@ export default function GroupStoryRunDialog({
       turnLimit: processTurnLimitOfView(turnLimit),
       ...capsMeta,
       ...(Object.keys(basePicks).length > 0 ? { baseBranches: { ...basePicks } } : {}),
+      ...featureProcessMetadata(featureProcessPick),
       ...groupLaunchFakeDataMetadata(preview?.legs ?? [], fakeDataPicks),
       ...groupLaunchLiveCheckMetadata(preview?.legs ?? [], liveCheckPicks),
+      ...groupLaunchLiveTestsMetadata(preview?.legs ?? [], liveTestsOff),
       ...launchPlanningMetadata(planning),
       ...(ticketMove ? { ticketMove } : {}),
     })
@@ -261,6 +279,16 @@ export default function GroupStoryRunDialog({
                             )
                           }
                         />
+                        <GroupLegLiveTests
+                          leg={leg}
+                          off={liveTestsOff}
+                          busy={busy}
+                          onToggle={(featureId) =>
+                            setLiveTestsOff((prev) =>
+                              toggleGroupLiveTests(prev, leg.projectId, featureId),
+                            )
+                          }
+                        />
                         {leg.baseBranches ? (
                           <div className="flex">
                             <BaseBranchChooser
@@ -308,9 +336,15 @@ export default function GroupStoryRunDialog({
           ) : null}
 
           {ticketMoveLayout === 'settings' ? ticketField : null}
-          {renderModelChip ? (
-            <div className="flex flex-wrap items-center gap-2">{renderModelChip(slot)}</div>
-          ) : null}
+          <div className="flex flex-wrap items-center gap-2">
+            <FeatureProcessChooser
+              choice={groupFeatureProcessChoice(featureProcessPick)}
+              defaultChoice={groupFeatureProcessDefault()}
+              busy={busy}
+              onChoose={onPickFeatureProcess}
+            />
+            {renderModelChip ? renderModelChip(slot) : null}
+          </div>
           <LaunchPlanFirstToggle value={planning} busy={busy} onChange={setPlanningPick} />
           <LaunchCapsFields
             fields={capFields}

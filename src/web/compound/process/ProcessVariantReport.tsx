@@ -20,6 +20,7 @@ import CheckChip from '../chips/CheckChip'
 import CostChip from '../chips/CostChip'
 import DurationChip from '../chips/DurationChip'
 import RefChip from '../chips/RefChip'
+import ToolsFileChip from '../chips/ToolsFileChip'
 import ToneBadge from '../chips/ToneBadge'
 import Markdown from '../Markdown'
 import ScriptStepLog from './ScriptStepLog'
@@ -47,7 +48,9 @@ export function VariantFacts({ facts }: { facts: readonly ProcessVariantFact[] }
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       {facts.map((fact) =>
-        fact.kind === 'ref' ? (
+        fact.kind === 'tools' ? (
+          <ToolsFileChip key={fact.key} file={fact.file} />
+        ) : fact.kind === 'ref' ? (
           <RefChip key={fact.key} value={fact.text} kind="commit" />
         ) : (
           <span

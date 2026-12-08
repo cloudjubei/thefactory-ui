@@ -45,6 +45,8 @@ export interface WorkQueueView {
   rows: WorkQueueRowView[]
   /** The cap in use, "7 of 10 running"; absent until the slots are read. */
   capLine?: string
+  /** The live runs and the cap, for a slot meter; absent until the slots are read. */
+  slots?: { live: number; cap: number }
   /** No slot is free: queued work waits until a run finishes. */
   capReached: boolean
   /** Runs launched past the cap, waiting their turn. */

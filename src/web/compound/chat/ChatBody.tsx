@@ -4,6 +4,8 @@ import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import type { LaunchModelChipSlot } from '../../../headless/utils/launchAgentPickTypes'
 import { useProjectsOptional } from '../../../headless/contexts/ProjectsContext'
 import { chatTitleFromContextId } from '../../../headless/utils/sendChatMessageView'
+import { useStoriesOptional } from '../../../headless/contexts/StoriesContext'
+import { chatToolsRef } from '../../../headless/utils/chatToolsRef'
 import { chatSentVideoMarks } from '../../../headless/utils/videoMarks'
 import { processRunLink } from '../../../headless/utils/resourceNav'
 import Alert from '../../primitives/Alert'
@@ -228,11 +230,6 @@ export type ChatBodyProps = {
   emptyStateContent?: ReactNode
   /** Forwarded to the MessageList: the conversation's opening, above every message. */
   leadingContent?: ReactNode
-  /**
-   * What the chat's agent shares (`RemoteBrowserShareCard` for the browser it drives), in the
-   * conversation under its latest message.
-   */
-  agentShare?: ReactNode
 
   /** Host-supplied tool-preview fetcher — see `MessageList.previewTool`. */
   previewTool?: (toolCallId: string, toolName: string, args: unknown) => Promise<ToolPreviewResult>
@@ -302,7 +299,6 @@ function ChatBodyInner({
   scrollToBottomSignal,
   emptyStateContent,
   leadingContent,
-  agentShare,
   previewTool,
   grants,
   credentialCaptures,
@@ -316,12 +312,19 @@ function ChatBodyInner({
   const { isSending, pendingAssistant } = liveState
   // Hosts rarely pass chatTitle; derive it from this chat's context id so
   // sendChatMessage cards name the sender instead of "an agent".
-  const projects = useProjectsOptional()?.projects
+  const projects = useProjectsOptional()?.allProjects
+  const stories = useStoriesOptional()
   const chatTitle = useMemo(
     () =>
       chatTitleProp ??
-      chatTitleFromContextId(chatId, (id) => projects?.find((p) => p.id === id)?.title),
-    [chatTitleProp, chatId, projects],
+      chatTitleFromContextId(
+        chatId,
+        (id) => projects?.find((p) => p.id === id)?.title,
+        stories
+          ? (context) => chatToolsRef(context, projects, stories.resolveDependency)
+          : undefined,
+      ),
+    [chatTitleProp, chatId, projects, stories],
   )
   // While a CLI run streams, show the live Agent-run panel for its runId rather
   // than the raw-text pending bubble (which popped in blocks and then flashed
@@ -569,11 +572,10 @@ function ChatBodyInner({
               transcript={isAgentRunChatKey(chatId)}
               leadingContent={leadingContent}
               tailContent={
-                agentShare || shownDecidedLines.length > 0 || parkedAsks.length > 0 ? (
+                shownDecidedLines.length > 0 || parkedAsks.length > 0 ? (
                   // Settled and set-aside asks no longer hold the agent up on the
                   // person, so they read in the conversation rather than in the way.
                   <div className="flex flex-col gap-2">
-                    {agentShare ? <div className="max-w-[420px]">{agentShare}</div> : null}
                     {shownDecidedLines.map(({ id, line }) => (
                       <ToolAskDecidedRow key={id} line={line} />
                     ))}
@@ -705,18 +707,19 @@ function ChatBodyInner({
                 onSend={(content, attachments, meta) => {
                   const route = composerMessageRoute(grants, ownRun.run)
                   if (route.kind === 'decision-note') {
-                    const note = composerAnswerNote(content, attachments ?? [])
-                    return void answerDecisionCardWithNote(route.grant, note).then((ok) =>
-                      ok
-                        ? addDecidedLine(route.grant.id, COMPOSER_ANSWER_TEXT.noteSent)
-                        : onInputChange(content),
-                    )
+                    const note = composerAnswerNote(content, attachments ?? [], meta?.appNotes)
+                    return answerDecisionCardWithNote(route.grant, note).then((ok) => {
+                      if (ok) addDecidedLine(route.grant.id, COMPOSER_ANSWER_TEXT.noteSent)
+                      else onInputChange(content)
+                      return ok
+                    })
                   }
                   if (route.kind === 'run-gate-note') {
-                    const note = composerAnswerNote(content, attachments ?? [])
-                    return void ownRun
-                      .answerGate(reviewGateNoteAnswer(note))
-                      .then((ok) => (ok ? undefined : onInputChange(content)))
+                    const note = composerAnswerNote(content, attachments ?? [], meta?.appNotes)
+                    return ownRun.answerGate(reviewGateNoteAnswer(note)).then((ok) => {
+                      if (!ok) onInputChange(content)
+                      return ok
+                    })
                   }
                   return busy && pendingQueue
                     ? pendingQueue.enqueue({

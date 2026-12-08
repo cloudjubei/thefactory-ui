@@ -40,3 +40,4 @@ export {
   type ReferenceParse,
   type ReferenceSuggestion,
 } from './reference'
+export { default as ToolsFilePicker, type ToolsFilePickerProps } from './ToolsFilePicker'

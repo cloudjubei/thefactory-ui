@@ -11,7 +11,7 @@ import type { GroupTicketRow, GroupTicketSectionView, GroupTicketsView } from '.
 const row = (key: string): GroupTicketRow => ({
   key,
   summary: `Summary of ${key}`,
-  chip: { key, label: key, hint: key },
+  chip: { key, provider: 'jira', label: key, hint: key },
   chatOpen: false,
   reviewOpen: false,
   actions: [],
@@ -146,9 +146,9 @@ describe('groupTicketSidebarView', () => {
       kind: 'note',
       line: GROUP_TICKETS_TEXT.loading,
     })
-    expect(groupTicketSidebarView({ kind: 'no-jira' })).toEqual({
+    expect(groupTicketSidebarView({ kind: 'not-connected' })).toEqual({
       kind: 'note',
-      line: GROUP_TICKETS_TEXT.noJira,
+      line: GROUP_TICKETS_TEXT.notConnected,
     })
     expect(groupTicketSidebarView({ kind: 'failed', error: 'Tabs failed.' })).toEqual({
       kind: 'note',

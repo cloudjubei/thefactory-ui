@@ -2703,6 +2703,23 @@ describe('storedChatAskRows — an API chat’s rows show its asks as a CLI turn
     expect(m!.toolCall).not.toHaveProperty('approvalId')
   })
 
+  it('shows an ask decided here with its outcome once the stored row has it', () => {
+    const settled = row('a1', 'success')
+    const [m] = storedChatAskRows(
+      [{ ...settled, toolResult: { ...settled.toolResult, result: 'done' } }],
+      [ask('a1', { awaitingOutcome: true })],
+      [],
+    )
+    expect(m!.toolResult).toMatchObject({ type: 'success', result: 'done' })
+    expect(m!.toolCall).not.toHaveProperty('approvalId')
+  })
+
+  it('leaves a row whose ask left the list undecided on its stored state, never under way', () => {
+    const [m] = storedChatAskRows([row('a1')], [], [])
+    expect(m!.toolResult?.type).toBe('require_confirmation')
+    expect(m!.toolCall).not.toHaveProperty('approvalId')
+  })
+
   it('gives a settled row what its action recorded carrying the call out', () => {
     const recorded = '{"activityId":"x","outcome":"failed","code":"adapter-failed"}'
     const [m] = storedChatAskRows(

@@ -7,6 +7,7 @@ import type { ScriptStepLogView } from './scriptStepLogViewTypes'
 import type { ReportProofRow, ReportTile, SignoffReportView } from './signoffReportTypes'
 import type { StepsStripEntry } from './stepsStripTypes'
 import type { SignoffTally } from './storySignoffTypes'
+import type { ToolsFileChipView } from './toolsFileChipTypes'
 import type { TryItView } from './tryItViewTypes'
 
 /** What one run of a tree filed, as `GET /process-runs/:runId/evidence` says, ready to draw. */
@@ -24,12 +25,10 @@ export type ProcessRunEvidenceGroupView = {
 
 export type ProcessVariantLaneStatus = 'queued' | 'running' | 'parked' | 'done' | 'stopped'
 
-/** A ref or patch of a variant, as a chip. */
-export type ProcessVariantFact = {
-  key: string
-  kind: 'ref' | 'patch'
-  text: string
-}
+/** A ref or patch of a variant, as a chip: a patch from a tools file as that file. */
+export type ProcessVariantFact =
+  | { key: string; kind: 'ref' | 'patch'; text: string }
+  | { key: string; kind: 'tools'; file: ToolsFileChipView }
 
 /** One variant of a run: what its lane and its section say. */
 export type ProcessVariantLane = {

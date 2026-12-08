@@ -157,6 +157,7 @@ export function supervisorPanelView(
     switchLabel: SUPERVISOR_PANEL_COPY.switchLabel,
     switchDetail: enabled ? SUPERVISOR_PANEL_COPY.on : SUPERVISOR_PANEL_COPY.off,
     ...(fallbackLine ? { fallbackLine } : {}),
+    ...(overseer && model ? { fallbackUses: SUPERVISOR_PANEL_COPY.fallbackUses } : {}),
     ...(overseer
       ? { fallback: { ...(model ? { model } : {}), pick: supervisorFallbackPick(model) } }
       : {}),

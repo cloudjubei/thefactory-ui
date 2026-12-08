@@ -25,7 +25,7 @@ export function useIncomingFeatureRequest(
   requestId: string | undefined,
 ): IncomingFeatureRequestState {
   const decision = useFeatureRequestDecision(requestId)
-  const { projects } = useProjects()
+  const { allProjects: projects } = useProjects()
   const { getStory, storyDisplayIndex } = useStories()
   const projectLabel = useCallback(
     (id: string) => projects.find((p) => p.id === id)?.title ?? id,

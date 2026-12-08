@@ -1,9 +1,13 @@
 import { useEffect, useRef } from 'react'
+import type { DeploymentRun } from 'thefactory-tools/types'
 import { getChatContextKey, processRunChatContext } from 'thefactory-tools/utils'
+import { useApi } from '../api/ApiContext'
 import { useAppSettings } from '../contexts/AppSettingsContext'
 import { useChats } from '../contexts/createChatsContext'
 import { chatAsksNewsSince, chatNewsSince } from '../utils/chatNews'
 import { chatNotifyLevel } from '../utils/chatNotify'
+import { deploymentSignInNews } from '../utils/deployment'
+import { DEPLOYMENT_RUN_UPDATE_EVENT } from '../utils/deploymentConstants'
 import { CHAT_NEEDS_YOU_NOTIFICATION, CHAT_NEWS_NOTIFICATION } from '../utils/chatNotifyConstants'
 import type { ChatNewsMarks } from '../utils/chatNewsTypes'
 import type { ChatNotifyLevel } from '../utils/chatNotifyTypes'
@@ -14,7 +18,12 @@ import { useProcessRuns } from './useProcessRuns'
 import { useProcessStopClock } from './useProcessStopClock'
 
 /** What the host posts as an OS notification — `run` names the process run one about a run's stop opens. */
-export type ChatNewsNotification = { title: string; tag: string; run?: ProcessRunStopNews }
+export type ChatNewsNotification = {
+  title: string
+  tag: string
+  body?: string
+  run?: ProcessRunStopNews
+}
 
 /**
  * Tells the host each time news reaches a chat, or an ask comes to wait on
@@ -23,7 +32,10 @@ export type ChatNewsNotification = { title: string; tag: string; run?: ProcessRu
  * A process run's chats are never told, whatever is written in them: its run
  * is, once, when it comes to need the person — a stop that is theirs, or an
  * ask waiting in its chat (`processRunStopsSince`) — with the run to open.
- * Only what arrives after it mounts counts. The host decides whether to post.
+ * A deployment that asks the person to sign in — its deploy check holds for
+ * one, or the sign-in ends soon with one ahead — is told once per ask, as its
+ * run update arrives. Only what arrives after it mounts counts. The host
+ * decides whether to post.
  */
 export function useChatNewsNotifier(notify: (notification: ChatNewsNotification) => void): void {
   const { chats } = useChats()
@@ -37,6 +49,22 @@ export function useChatNewsNotifier(notify: (notification: ChatNewsNotification)
   const { runs, isLoaded: runsLoaded } = useProcessRuns()
   const stopNow = useProcessStopClock()
   const stopMarks = useRef<ProcessRunStopMarks | undefined>(undefined)
+  const { ws } = useApi()
+  const signInMarks = useRef<ReadonlyMap<string, string>>(new Map())
+
+  useEffect(
+    () =>
+      ws.on<{ run?: Pick<DeploymentRun, 'id' | 'title' | 'signIn'> }>(
+        DEPLOYMENT_RUN_UPDATE_EVENT,
+        (data) => {
+          if (!data?.run) return
+          const news = deploymentSignInNews(data.run, signInMarks.current)
+          signInMarks.current = news.marks
+          if (news.notification) notify(news.notification)
+        },
+      ),
+    [ws, notify],
+  )
 
   useEffect(() => {
     const check = chatNewsSince(chats, news.current.marks, news.current.since, (chat) =>

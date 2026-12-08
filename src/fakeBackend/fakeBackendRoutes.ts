@@ -1,6 +1,53 @@
-import type { DeploymentStep, ProcessRun } from 'thefactory-tools/types'
+import type {
+  DeploymentStep,
+  ProcessRun,
+  WorkQueueEntry,
+  WorkQueueScope,
+} from 'thefactory-tools/types'
 import type {
   AnswerRunThroughIssueData,
+  AddToGroupQueueData,
+  AddToGroupQueueResponse,
+  AddToOverseerQueueData,
+  AddToOverseerQueueResponse,
+  AddToProjectQueueData,
+  AddToProjectQueueResponse,
+  GetGroupQueueData,
+  GetGroupQueueResponse,
+  GetGroupSupervisorData,
+  GetGroupSupervisorResponse,
+  GetOverseerQueueData,
+  GetOverseerQueueResponse,
+  GetOverseerSupervisorData,
+  GetOverseerSupervisorResponse,
+  GetProcessRunSlotsData,
+  GetProcessRunSlotsResponse,
+  GetProjectQueueData,
+  GetProjectQueueResponse,
+  GetProjectSupervisorData,
+  GetProjectSupervisorResponse,
+  ListStopsData,
+  ListStopsResponse,
+  MoveInGroupQueueData,
+  MoveInGroupQueueResponse,
+  MoveInOverseerQueueData,
+  MoveInOverseerQueueResponse,
+  MoveInProjectQueueData,
+  MoveInProjectQueueResponse,
+  RemoveFromGroupQueueData,
+  RemoveFromGroupQueueResponse,
+  RemoveFromOverseerQueueData,
+  RemoveFromOverseerQueueResponse,
+  RemoveFromProjectQueueData,
+  RemoveFromProjectQueueResponse,
+  ResumeProcessRunData,
+  ResumeProcessRunResponse,
+  SetGroupSupervisorData,
+  SetGroupSupervisorResponse,
+  SetOverseerSupervisorData,
+  SetOverseerSupervisorResponse,
+  SetProjectSupervisorData,
+  SetProjectSupervisorResponse,
   AnswerRunThroughIssueResponse,
   AddChatMessagesData,
   AddChatMessagesResponse,
@@ -350,6 +397,10 @@ import { FakeTicketInbox } from './FakeTicketInbox'
 import { FakeProviderSignIns } from './FakeProviderSignIns'
 import { FakeBackendSocket } from './FakeBackendSocket'
 import { FakeRemoteBrowsers } from './FakeRemoteBrowsers'
+import { FakeSupervisors } from './FakeSupervisors'
+import { FakeWorkQueues } from './FakeWorkQueues'
+import { FAKE_WORK_QUEUE_REFUSED } from './fakeWorkQueueConstants'
+import { FAKE_RUN_SLOTS } from './fixtures/workQueue'
 import { FAKE_BROWSER_REFUSED } from './fakeRemoteBrowserConstants'
 
 const FAKE_JIRA_CLOUD_ID = '11111111-2222-4333-8444-555555555555'
@@ -373,6 +424,7 @@ const readByPost = route('POST')
 const write = route('POST')
 const put = route('PUT')
 const remove = route('DELETE')
+const patch = route('PATCH')
 
 const publicRead = <TData extends ContractData, TResponse>(
   path: TData['url'],
@@ -1157,7 +1209,26 @@ function deploymentRoutes(fake: FakeDeployments): FakeRoute[] {
       method: 'POST',
       path: '/api/v1/projects/{id}/deployments',
       answer: ({ params, body, refuse }) =>
-        fake.start(params.id ?? '', body as { skipStepIds?: string[] }, refuse),
+        fake.start(
+          params.id ?? '',
+          body as { skipStepIds?: string[]; groupRunId?: string },
+          refuse,
+        ),
+    },
+    {
+      method: 'POST',
+      path: '/api/v1/projects/{id}/deployments/sign-in-check',
+      answer: ({ params, body }) =>
+        fake.signInNeed([{ projectId: params.id ?? '', ...(body as { skipStepIds?: string[] }) }]),
+    },
+    {
+      method: 'POST',
+      path: '/api/v1/groups/{id}/deployments/sign-in-check',
+      answer: ({ body }) =>
+        fake.signInNeed(
+          (body as { projects?: Array<{ projectId: string; skipStepIds?: string[] }> }).projects ??
+            [],
+        ),
     },
     {
       method: 'GET',
@@ -1293,11 +1364,158 @@ function remoteBrowserRoutes(browsers: FakeRemoteBrowsers): FakeRoute[] {
   ]
 }
 
+const projectScope = ({ params }: FakeRouteRequest): WorkQueueScope => ({
+  kind: 'project',
+  projectId: params.projectId ?? '',
+})
+
+const groupScope = ({ params }: FakeRouteRequest): WorkQueueScope => ({
+  kind: 'group',
+  groupId: params.groupId ?? '',
+})
+
+const overseerScope = (): WorkQueueScope => ({ kind: 'overseer' })
+
+function queueEntryOf({ body, invalid }: FakeRouteRequest): WorkQueueEntry {
+  const { entry } = (body ?? {}) as { entry?: WorkQueueEntry }
+  return entry ?? invalid(FAKE_WORK_QUEUE_REFUSED.noEntry)
+}
+
+function queueIndexOf({ body }: FakeRouteRequest): number | undefined {
+  const { index } = (body ?? {}) as { index?: unknown }
+  return typeof index === 'number' ? index : undefined
+}
+
+/**
+ * Each scope's work queue — a project's, a group's, the Overseer's — read with
+ * its states, titles, places and the work it may add, and changed by add, move
+ * and remove, all held by `queues`.
+ */
+function workQueueRoutes(queues: FakeWorkQueues): FakeRoute[] {
+  const answers = (scopeOf: (request: FakeRouteRequest) => WorkQueueScope) => ({
+    read: (request: FakeRouteRequest) => queues.read(scopeOf(request), request.refuse),
+    add: (request: FakeRouteRequest) =>
+      queues.add(scopeOf(request), queueEntryOf(request), queueIndexOf(request), request.refuse),
+    move: (request: FakeRouteRequest) =>
+      queues.move(
+        scopeOf(request),
+        queueEntryOf(request),
+        queueIndexOf(request) ?? request.invalid(FAKE_WORK_QUEUE_REFUSED.noIndex),
+        request.refuse,
+      ),
+    remove: (request: FakeRouteRequest) =>
+      queues.remove(scopeOf(request), queueEntryOf(request), request.refuse),
+  })
+  const project = answers(projectScope)
+  const group = answers(groupScope)
+  const overseer = answers(overseerScope)
+  return [
+    read<GetProjectQueueData, GetProjectQueueResponse>(
+      '/api/v1/projects/{projectId}/queue',
+      project.read,
+    ),
+    write<AddToProjectQueueData, AddToProjectQueueResponse>(
+      '/api/v1/projects/{projectId}/queue',
+      project.add,
+    ),
+    patch<MoveInProjectQueueData, MoveInProjectQueueResponse>(
+      '/api/v1/projects/{projectId}/queue',
+      project.move,
+    ),
+    remove<RemoveFromProjectQueueData, RemoveFromProjectQueueResponse>(
+      '/api/v1/projects/{projectId}/queue',
+      project.remove,
+    ),
+    read<GetGroupQueueData, GetGroupQueueResponse>('/api/v1/groups/{groupId}/queue', group.read),
+    write<AddToGroupQueueData, AddToGroupQueueResponse>(
+      '/api/v1/groups/{groupId}/queue',
+      group.add,
+    ),
+    patch<MoveInGroupQueueData, MoveInGroupQueueResponse>(
+      '/api/v1/groups/{groupId}/queue',
+      group.move,
+    ),
+    remove<RemoveFromGroupQueueData, RemoveFromGroupQueueResponse>(
+      '/api/v1/groups/{groupId}/queue',
+      group.remove,
+    ),
+    read<GetOverseerQueueData, GetOverseerQueueResponse>('/api/v1/queue', overseer.read),
+    write<AddToOverseerQueueData, AddToOverseerQueueResponse>('/api/v1/queue', overseer.add),
+    patch<MoveInOverseerQueueData, MoveInOverseerQueueResponse>('/api/v1/queue', overseer.move),
+    remove<RemoveFromOverseerQueueData, RemoveFromOverseerQueueResponse>(
+      '/api/v1/queue',
+      overseer.remove,
+    ),
+    read<GetProcessRunSlotsData, GetProcessRunSlotsResponse>(
+      '/api/v1/process-runs/slots',
+      () => FAKE_RUN_SLOTS,
+    ),
+  ]
+}
+
+/**
+ * Each scope's supervisor, switched and read, the Overseer's fallback model,
+ * the stops it hands over by scope, and the resume an answer goes through,
+ * all held by `supervisors`.
+ */
+function supervisorRoutes(supervisors: FakeSupervisors): FakeRoute[] {
+  const change = ({ body }: FakeRouteRequest) => (body ?? {}) as SetOverseerSupervisorData['body']
+  return [
+    read<GetProjectSupervisorData, GetProjectSupervisorResponse>(
+      '/api/v1/projects/{projectId}/supervisor',
+      (request) => supervisors.read(projectScope(request), request.refuse),
+    ),
+    put<SetProjectSupervisorData, SetProjectSupervisorResponse>(
+      '/api/v1/projects/{projectId}/supervisor',
+      (request) => {
+        const { fallbackModel: _ignored, ...switches } = change(request)
+        return supervisors.set(projectScope(request), switches, request.refuse)
+      },
+    ),
+    read<GetGroupSupervisorData, GetGroupSupervisorResponse>(
+      '/api/v1/groups/{groupId}/supervisor',
+      (request) => supervisors.read(groupScope(request), request.refuse),
+    ),
+    put<SetGroupSupervisorData, SetGroupSupervisorResponse>(
+      '/api/v1/groups/{groupId}/supervisor',
+      (request) => {
+        const { fallbackModel: _ignored, ...switches } = change(request)
+        return supervisors.set(groupScope(request), switches, request.refuse)
+      },
+    ),
+    read<GetOverseerSupervisorData, GetOverseerSupervisorResponse>(
+      '/api/v1/supervisor',
+      (request) => supervisors.read(overseerScope(), request.refuse),
+    ),
+    put<SetOverseerSupervisorData, SetOverseerSupervisorResponse>('/api/v1/supervisor', (request) =>
+      supervisors.set(overseerScope(), change(request), request.refuse),
+    ),
+    read<ListStopsData, ListStopsResponse>('/api/v1/stops', ({ query, invalid, refuse }) => {
+      const scope = query.get('scope')
+      const id = query.get('id')?.trim()
+      if (scope === 'overseer') return supervisors.stops(overseerScope(), refuse)
+      if (scope !== 'project' && scope !== 'group') {
+        return invalid(FAKE_WORK_QUEUE_REFUSED.stopsIdRequired)
+      }
+      if (!id) return refuse(400, FAKE_WORK_QUEUE_REFUSED.stopsIdRequired)
+      return supervisors.stops(
+        scope === 'project' ? { kind: 'project', projectId: id } : { kind: 'group', groupId: id },
+        refuse,
+      )
+    }),
+    write<ResumeProcessRunData, ResumeProcessRunResponse>(
+      '/api/v1/process-runs/{runId}/resume',
+      ({ params, refuse }) => supervisors.resume(params.runId ?? '', refuse),
+    ),
+  ]
+}
+
 /**
  * The route table one fake server answers from: every read, the tickets it
  * has shown, which start new for each table, the run-through's issues, which
- * start unanswered for each table, the deployments, which start as seeded, and
- * the browsers beside the chats, whose frames go out through `socket`.
+ * start unanswered for each table, the deployments, which start as seeded,
+ * the browsers beside the chats, whose frames go out through `socket`, and the
+ * work queues and supervisors, which start as seeded.
  */
 export function fakeBackendRoutes(socket = new FakeBackendSocket()): readonly FakeRoute[] {
   const signIns = new FakeProviderSignIns()
@@ -1306,7 +1524,14 @@ export function fakeBackendRoutes(socket = new FakeBackendSocket()): readonly Fa
     ...runThroughReviewRoutes(new FakeRunThroughReview()),
     ...ticketRoutes(new FakeTicketInbox(), signIns),
     ...providerSignInRoutes(signIns),
-    ...deploymentRoutes(new FakeDeployments()),
+    ...deploymentRoutes(
+      new FakeDeployments({
+        awsSignInEndsAt: () =>
+          signIns.connections().find((c) => c.provider === 'aws')?.signInEndsAt ?? undefined,
+      }),
+    ),
     ...remoteBrowserRoutes(new FakeRemoteBrowsers(socket)),
+    ...workQueueRoutes(new FakeWorkQueues()),
+    ...supervisorRoutes(new FakeSupervisors()),
   ]
 }

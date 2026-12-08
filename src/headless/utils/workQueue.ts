@@ -79,7 +79,12 @@ export function workQueueView(
   return {
     scope: queue.scope,
     rows,
-    ...(slots ? { capLine: WORK_QUEUE_COPY.capLine(slots.live, slots.cap) } : {}),
+    ...(slots
+      ? {
+          capLine: WORK_QUEUE_COPY.capLine(slots.live, slots.cap),
+          slots: { live: slots.live, cap: slots.cap },
+        }
+      : {}),
     capReached: slots !== undefined && liveRuns >= cap,
     ...(slots && slots.waiting.length > 0
       ? { waitingLine: WORK_QUEUE_COPY.waitingLine(slots.waiting.length) }
