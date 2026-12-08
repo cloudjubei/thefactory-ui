@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { groupReviewHandoffView, signOffSectionKey } from '../utils/groupSignOff'
+import {
+  groupReviewHandoffView,
+  groupSignOffScreen,
+  signOffSectionKey,
+} from '../utils/groupSignOff'
 import type { GroupSignOffData, SignOffOutputDocument } from '../utils/groupSignOffTypes'
 
 const api = vi.hoisted(() => ({
@@ -42,6 +46,7 @@ const view = (evidenceId: string | undefined, over: Partial<GroupSignOffData> = 
     goingLive: { steps: [], words: '' },
     walkthrough: [],
     attachments: [],
+    leftForYou: { clean: true, needsYou: 0, followUps: 0, changes: 0 },
     ...over,
   }) as GroupSignOffData
 
@@ -486,7 +491,7 @@ describe('review handoff delivery', () => {
     api.deliverGroupReviewHandoff.mockResolvedValueOnce(handoffView('posted'))
     await s.deliverHandoff('send')
     expect(api.deliverGroupReviewHandoff).toHaveBeenCalledTimes(2)
-    expect(projected(s)).toMatchObject({ delivery: 'posted', tracking: true })
+    expect(projected(s)).toMatchObject({ delivery: 'posted', action: 'resume-tracking' })
   })
 
   it('restores Retry on reconnect when a later read confirms the same refusal', async () => {
@@ -562,7 +567,7 @@ describe('review handoff delivery', () => {
       api.deliverGroupReviewHandoff.mockResolvedValueOnce(handoffView('posted'))
       await s.deliverHandoff('send')
       expect(api.deliverGroupReviewHandoff).toHaveBeenCalledTimes(3)
-      expect(projected(s)).toMatchObject({ delivery: 'posted', tracking: true })
+      expect(projected(s)).toMatchObject({ delivery: 'posted', action: 'resume-tracking' })
     },
   )
 
@@ -577,7 +582,7 @@ describe('review handoff delivery', () => {
     expect(api.deliverGroupReviewHandoff).toHaveBeenCalledTimes(1)
   })
 
-  it.each(['ready', 'failed', 'uncertain', 'unavailable'] as const)(
+  it.each(['ready', 'failed', 'uncertain', 'manual-only', 'unavailable'] as const)(
     'never blindly resends after a transport error and a %s read',
     async (delivery) => {
       const s = await readyToSend()
@@ -595,6 +600,95 @@ describe('review handoff delivery', () => {
       expect(api.deliverGroupReviewHandoff).toHaveBeenCalledTimes(1)
     },
   )
+
+  it.each([
+    { initial: 'ready', action: 'send', recorded: 'posted' },
+    { initial: 'manual-only', action: 'confirm-manual', recorded: 'manual-confirmed' },
+  ] as const)(
+    'resumes tracking after $recorded is read and the board is reloaded',
+    async ({ initial, action, recorded }) => {
+      const initialStore = await readyToSend(handoffView(initial))
+      const saved = { ...handoffView(recorded), canDecide: false }
+      expect(await initialStore.deliverHandoff('resume-tracking')).toBe(false)
+      api.deliverGroupReviewHandoff.mockRejectedValueOnce(
+        refused(400, 'Interrupted before tracking'),
+      )
+      api.readGroupSignOff.mockResolvedValueOnce(saved)
+      expect(await initialStore.deliverHandoff(action)).toBe(false)
+      expect(projected(initialStore)).toMatchObject({
+        delivery: recorded,
+        action: 'resume-tracking',
+      })
+      expect(await initialStore.deliverHandoff(action)).toBe(false)
+
+      const reloaded = await readyToSend(saved)
+      expect(projected(reloaded)).toMatchObject({ delivery: recorded, action: 'resume-tracking' })
+      expect(api.deliverGroupReviewHandoff).toHaveBeenCalledTimes(1)
+      const pending = deferred<GroupSignOffData>()
+      api.deliverGroupReviewHandoff.mockReturnValueOnce(pending.promise)
+      const resumed = reloaded.deliverHandoff('resume-tracking')
+      expect(projected(reloaded)).toMatchObject({ pending: 'resume-tracking' })
+      expect(await reloaded.deliverHandoff('resume-tracking')).toBe(false)
+      expect(api.deliverGroupReviewHandoff).toHaveBeenCalledTimes(2)
+      expect(api.deliverGroupReviewHandoff).toHaveBeenLastCalledWith('g1', action, 'web')
+      pending.resolve({
+        ...saved,
+        reviewHandoff: {
+          ...saved.reviewHandoff!,
+          review: {
+            id: 'review',
+            at: 1,
+            by: 'person',
+            legs: {},
+            held: {},
+            observations: {},
+            status: 'awaiting-review',
+          },
+        },
+      })
+      expect(await resumed).toBe(true)
+      expect(
+        groupSignOffScreen(reloaded.getState().data!, reloaded.getState(), (id) => id),
+      ).toMatchObject({
+        badge: { label: 'Awaiting review' },
+        reviewHandoff: { delivery: recorded, tracking: true },
+        choices: [],
+      })
+      expect(projected(reloaded)?.action).toBeUndefined()
+    },
+  )
+
+  it('reports a failed resume and waits for a fresh read before offering it again', async () => {
+    const saved = handoffView('posted')
+    const s = await readyToSend(saved)
+    api.deliverGroupReviewHandoff.mockRejectedValueOnce(refused(400, 'Tracking unavailable'))
+    api.readGroupSignOff.mockRejectedValueOnce(new Error('Offline'))
+    expect(await s.deliverHandoff('resume-tracking')).toBe(false)
+    expect(s.getState().actionError).toBe('Tracking unavailable')
+    expect(projected(s)?.action).toBeUndefined()
+    expect(await s.deliverHandoff('send')).toBe(false)
+    api.readGroupSignOff.mockResolvedValueOnce(saved)
+    await s.refresh()
+    expect(projected(s)).toMatchObject({ delivery: 'posted', action: 'resume-tracking' })
+    expect(api.deliverGroupReviewHandoff).toHaveBeenCalledTimes(1)
+  })
+
+  it('offers manual confirmation after a credential refusal disables Slack posting', async () => {
+    const s = await readyToSend()
+    const detail = 'Slack did not post the update. Reconnect your Slack account.'
+    const manual = handoffView('manual-only')
+    manual.reviewHandoff!.deliveryDetail = detail
+    api.deliverGroupReviewHandoff.mockRejectedValueOnce(refused(400, detail))
+    api.readGroupSignOff.mockResolvedValueOnce(manual)
+    expect(await s.deliverHandoff('send')).toBe(false)
+    expect(projected(s)).toMatchObject({
+      delivery: 'manual-only',
+      action: 'confirm-manual',
+      detail,
+    })
+    expect(await s.deliverHandoff('send')).toBe(false)
+    expect(api.deliverGroupReviewHandoff).toHaveBeenCalledTimes(1)
+  })
 
   it('uses readiness, sends once, and adopts the server response', async () => {
     const handoff = {

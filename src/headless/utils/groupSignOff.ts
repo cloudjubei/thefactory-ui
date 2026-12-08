@@ -278,12 +278,18 @@ export function groupReviewHandoffView(
   >,
 ): GroupReviewHandoffView | undefined {
   const handoff = data.reviewHandoff
-  const tracking = groupSignOffPhase(data) === 'review-handoff'
-  if (!handoff || (!tracking && (!handoff.offered || !data.canDecide))) return undefined
+  if (!handoff) return undefined
+  const tracking = Boolean(handoff.review)
+  const recorded = handoff.delivery === 'posted' || handoff.delivery === 'manual-confirmed'
+  if (!tracking && !recorded && (!handoff.offered || !data.canDecide)) return undefined
   const { channel, text, deliveryDetail, problems } = handoff
-  const delivery = !tracking && state?.handoffUnconfirmed ? 'uncertain' : handoff.delivery
+  const delivery =
+    !tracking && !recorded && state?.handoffUnconfirmed ? 'uncertain' : handoff.delivery
+  const acting = state?.acting
   const pending =
-    state?.acting === 'send' || state?.acting === 'confirm-manual' ? state.acting : undefined
+    acting === 'send' || acting === 'confirm-manual' || acting === 'resume-tracking'
+      ? acting
+      : undefined
   const url = ticketLink(channel?.permalink)
   const destination =
     channel && url
@@ -292,6 +298,18 @@ export function groupReviewHandoffView(
           label: `${channel.name ? `#${channel.name.replace(/^#/, '')}` : 'Slack'}${channel.kind === 'thread' ? ' · ticket thread' : ' · channel'}`,
         }
       : undefined
+  if (recorded && !tracking) {
+    return {
+      delivery,
+      problems,
+      ...(text !== undefined ? { text } : {}),
+      ...(destination ? { destination } : {}),
+      ...(pending === 'resume-tracking' ? { pending } : {}),
+      ...(handoff.offered && !problems.length && !pending && !state?.readError
+        ? { action: 'resume-tracking' }
+        : {}),
+    }
+  }
   const repeatedRefusal =
     !tracking && state?.handoffUnconfirmed ? state.handoffRepeatedRefusal : undefined
   const retryWithRisk =
@@ -401,6 +419,8 @@ export function groupSignOffScreen(
   const head = phase === 'review-handoff' ? reviewHead(review) : headOf(phase, data.repos, nameOf)
   if (handoff?.pending === 'send') {
     head.badge = { label: 'Sending', tone: 'working' }
+  } else if (handoff?.pending === 'resume-tracking') {
+    head.badge = { label: handoffText.resuming, tone: 'working' }
   } else if (handoff?.delivery === 'uncertain' && !handoff.tracking) {
     head.badge = { label: handoffText.unconfirmed, tone: 'stuck' }
   }

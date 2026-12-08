@@ -99,7 +99,7 @@ export interface GroupSignOffComplete {
 }
 
 export type GroupReviewHandoff = NonNullable<GetProcessGroupSignOffResponse['reviewHandoff']>
-export type GroupReviewHandoffAction = 'send' | 'confirm-manual'
+export type GroupReviewHandoffAction = 'send' | 'confirm-manual' | 'resume-tracking'
 
 export type GroupReviewHandoffView = {
   text?: string
