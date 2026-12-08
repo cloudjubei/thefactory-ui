@@ -11620,7 +11620,7 @@ export const listProjectGroupStories = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * The group’s tickets within its Jira binding, in board order: one of its tabs (`tab`), or by default the person’s in the open sprint. Each is marked with the group story already working it, its tab, its sprint and whether it is the person’s; the answer counts each tab’s tickets.
+ * The group’s tickets within its ticket binding (Jira, or Azure DevOps keyed by work item number; `provider` says which), in board order: one of its tabs (`tab`), or by default the person’s in the open sprint. Each is marked with the group story already working it, its tab, its sprint and whether it is the person’s; the answer counts each tab’s tickets.
  */
 export const listGroupTickets = <ThrowOnError extends boolean = false>(
   options: Options<ListGroupTicketsData, ThrowOnError>,
@@ -12311,7 +12311,7 @@ export const handOverSignInReturn = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * One ticket as a link to it previews it, read through the group’s Jira binding: type, title, status, priority and assignee by name. A key outside the binding’s Jira projects is refused.
+ * One ticket as a link to it previews it, read through the group’s ticket binding: type, title, status, priority and assignee by name. Jira takes an issue key, and one outside the binding’s Jira projects is refused; Azure DevOps takes a work item number.
  */
 export const readGroupTicketPreview = <ThrowOnError extends boolean = false>(
   options: Options<ReadGroupTicketPreviewData, ThrowOnError>,
@@ -12328,7 +12328,7 @@ export const readGroupTicketPreview = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * One ticket as a link to it previews it, read through the project’s effective Jira binding: its own, else its main group’s. A key outside the binding’s Jira projects is refused.
+ * One ticket as a link to it previews it, read through the project’s effective ticket binding: its own, else its main group’s. Jira takes an issue key, and one outside the binding’s Jira projects is refused; Azure DevOps takes a work item number.
  */
 export const readProjectTicketPreview = <ThrowOnError extends boolean = false>(
   options: Options<ReadProjectTicketPreviewData, ThrowOnError>,
