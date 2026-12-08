@@ -41,6 +41,7 @@ export class GroupSignOffStore extends SignOffOutputsStore<GroupSignOffData, Gro
   private readonly _groupRunId: string
   private readonly _client: () => ProcessDecisionClient
   private _handoffRefusal?: string
+  private _resumeError = false
 
   constructor(groupRunId: string, client: () => ProcessDecisionClient) {
     super({ kind: 'group', groupRunId }, EMPTY)
@@ -53,6 +54,10 @@ export class GroupSignOffStore extends SignOffOutputsStore<GroupSignOffData, Gro
   }
 
   protected override _take(data: GroupSignOffData): void {
+    if (data.reviewHandoff?.review && this._resumeError) {
+      this._resumeError = false
+      this._set({ actionError: null })
+    }
     super._take(data)
     const handoff = data.reviewHandoff
     const delivery = handoff?.delivery
@@ -87,6 +92,7 @@ export class GroupSignOffStore extends SignOffOutputsStore<GroupSignOffData, Gro
     failed: string,
   ): Promise<boolean> {
     if (this._state.acting) return false
+    this._resumeError = false
     this._set({ acting, actionError: null })
     this._version += 1
     try {
@@ -133,6 +139,7 @@ export class GroupSignOffStore extends SignOffOutputsStore<GroupSignOffData, Gro
           ? 'send'
           : 'confirm-manual'
         : action
+    this._resumeError = false
     this._set({ acting: action, actionError: null, handoffRepeatedRefusal: undefined })
     this._version += 1
     try {
@@ -163,6 +170,7 @@ export class GroupSignOffStore extends SignOffOutputsStore<GroupSignOffData, Gro
       await this.refresh()
       const tracking = Boolean(this._state.data?.reviewHandoff?.review)
       if (!tracking && action === 'resume-tracking') {
+        this._resumeError = true
         this._set({ actionError: extractErrorMessage(err, GROUP_REVIEW_HANDOFF_TEXT.resumeFailed) })
       }
       return tracking
@@ -185,6 +193,7 @@ export class GroupSignOffStore extends SignOffOutputsStore<GroupSignOffData, Gro
       before.reviewHandoff?.offered
     )
       return false
+    this._resumeError = false
     this._set({
       acting: 'complete',
       actionError: null,

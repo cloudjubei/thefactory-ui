@@ -670,6 +670,43 @@ describe('review handoff delivery', () => {
     api.readGroupSignOff.mockResolvedValueOnce(saved)
     await s.refresh()
     expect(projected(s)).toMatchObject({ delivery: 'posted', action: 'resume-tracking' })
+    expect(s.getState().actionError).toBe('Tracking unavailable')
+    expect(api.deliverGroupReviewHandoff).toHaveBeenCalledTimes(1)
+  })
+
+  it('clears the resume error when a reconnect confirms tracking after response loss', async () => {
+    const saved = handoffView('posted')
+    const s = await readyToSend(saved)
+    api.deliverGroupReviewHandoff.mockRejectedValueOnce(new Error('Response lost'))
+    api.readGroupSignOff.mockRejectedValueOnce(new Error('Offline'))
+    expect(await s.deliverHandoff('resume-tracking')).toBe(false)
+    expect(s.getState()).toMatchObject({ actionError: 'Response lost', readError: 'Offline' })
+
+    api.readGroupSignOff.mockResolvedValueOnce({
+      ...saved,
+      canDecide: false,
+      reviewHandoff: {
+        ...saved.reviewHandoff!,
+        review: {
+          id: 'review',
+          at: 1,
+          by: 'person',
+          legs: {},
+          held: {},
+          observations: {},
+          status: 'awaiting-review',
+        },
+      },
+    })
+    await s.refresh()
+
+    const state = s.getState()
+    expect(groupSignOffScreen(state.data!, state, (id) => id)).toMatchObject({
+      badge: { label: 'Awaiting review' },
+      reviewHandoff: { tracking: true },
+    })
+    expect(state.readError).toBeNull()
+    expect(state.actionError).toBeNull()
     expect(api.deliverGroupReviewHandoff).toHaveBeenCalledTimes(1)
   })
 
