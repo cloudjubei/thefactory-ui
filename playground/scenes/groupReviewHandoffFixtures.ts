@@ -68,6 +68,7 @@ export function reviewHandoffFixture(id: ReviewHandoffCase): GroupSignOffData {
     repos: id === 'no-pr' ? [excluded] : [included, second, excluded],
     outputs: [],
     goingLive: { steps: [], words: id === 'no-pr' ? '' : 'Merge acme-be first, then acme-web.' },
+    recordingRequired: true,
     recording: {
       script: [],
       extras: [],

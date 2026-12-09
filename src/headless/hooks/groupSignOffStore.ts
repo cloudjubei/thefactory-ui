@@ -2,18 +2,22 @@ import type { ProcessDecisionClient } from 'thefactory-tools/types'
 import type { ChatAttachmentFile } from '../api/chatAttachmentUploadTypes'
 import { errorStatus, extractErrorMessage } from '../api/errorMessage'
 import {
+  addGroupRecordingExtra,
   completeGroupSignOff,
   decideGroupSignOff,
   deliverGroupReviewHandoff,
+  editGroupRecordingExtra,
   holdGroupSignOffComplete,
   resumeGroupSignOffComplete,
   readGroupSignOff,
   readSignOffAttachment,
+  removeGroupRecordingExtra,
   retryGroupSignOff,
   bringInGroupSignOffPushed,
   saveGroupRecordingLink,
   uploadGroupRecordingFile,
 } from '../api/groupSignOffApi'
+import type { TicketRecording } from '../api/generated'
 import type { RawFileUploadOptions } from '../api/rawFileUpload'
 import { draftsWithRecordingLink, recordingSaveRewritesDrafts } from '../utils/groupRecording'
 import { groupReviewHandoffView, groupSignOffPhase } from '../utils/groupSignOff'
@@ -31,6 +35,12 @@ import type {
 } from '../utils/groupSignOffTypes'
 import { loomLinkProblem } from '../utils/runWalkthrough'
 import { SIGN_OFF_OUTPUTS_EMPTY, SignOffOutputsStore, without } from './signOffOutputsStore'
+
+/** A label is one line. Empty is allowed: the route stores no label. */
+function extraLabelProblem(label: string | undefined): string | undefined {
+  if (label != null && /[\r\n]/.test(label)) return GROUP_SIGN_OFF_TEXT.recordingExtraLabelLine
+  return undefined
+}
 
 const EMPTY: GroupSignOffState = {
   ...SIGN_OFF_OUTPUTS_EMPTY,
@@ -328,6 +338,90 @@ export class GroupSignOffStore extends SignOffOutputsStore<GroupSignOffData, Gro
     } finally {
       this._set({ recordingBusy: undefined })
     }
+  }
+
+  /**
+   * Add, edit or remove one extra, then read the sign-off again. The list
+   * painted is the recording the route returned, never an order guessed
+   * ahead of it. A second save while one is in flight is ignored. A refusal
+   * shows the error and leaves the last good read. While the sign-off is
+   * still open, an unsaved draft keeps its surrounding text and only its
+   * loom block changes. Nothing is posted and the decision is not taken.
+   */
+  private _saveExtra = async (
+    send: () => Promise<TicketRecording>,
+    failed: string,
+  ): Promise<boolean> => {
+    if (this._state.recordingBusy) return false
+    const before = this._state.data
+    this._set({ recordingBusy: 'extra', recordingError: null })
+    try {
+      const saved = await send()
+      if (before && recordingSaveRewritesDrafts(before)) {
+        this._set({ drafts: draftsWithRecordingLink(this._state.drafts, saved) })
+      }
+      if (this._state.data) this._set({ data: { ...this._state.data, recording: saved } })
+      await this.refresh()
+      return true
+    } catch (err) {
+      this._set({
+        recordingError: extractErrorMessage(err, failed),
+      })
+      return false
+    } finally {
+      this._set({ recordingBusy: undefined })
+    }
+  }
+
+  addRecordingExtra = async (url: string, label?: string): Promise<boolean> => {
+    if (this._state.recordingBusy) return false
+    const trimmed = url.trim()
+    if (!trimmed) return false
+    const problem = loomLinkProblem(trimmed)
+    if (problem) {
+      this._set({ recordingError: problem })
+      return false
+    }
+    const labelProblem = extraLabelProblem(label)
+    if (labelProblem) {
+      this._set({ recordingError: labelProblem })
+      return false
+    }
+    const trimmedLabel = label?.trim()
+    const body = trimmedLabel ? { url: trimmed, label: trimmedLabel } : { url: trimmed }
+    return this._saveExtra(
+      () => addGroupRecordingExtra(this._groupRunId, body),
+      GROUP_SIGN_OFF_TEXT.recordingExtraFailed,
+    )
+  }
+
+  editRecordingExtra = async (id: string, url: string, label?: string): Promise<boolean> => {
+    if (this._state.recordingBusy) return false
+    const trimmed = url.trim()
+    if (!id || !trimmed) return false
+    const problem = loomLinkProblem(trimmed)
+    if (problem) {
+      this._set({ recordingError: problem })
+      return false
+    }
+    const labelProblem = extraLabelProblem(label)
+    if (labelProblem) {
+      this._set({ recordingError: labelProblem })
+      return false
+    }
+    return this._saveExtra(
+      () =>
+        editGroupRecordingExtra(this._groupRunId, id, { url: trimmed, label: label?.trim() ?? '' }),
+      GROUP_SIGN_OFF_TEXT.recordingExtraFailed,
+    )
+  }
+
+  removeRecordingExtra = (id: string): Promise<boolean> => {
+    if (!id || this._state.recordingBusy) return Promise.resolve(false)
+    return this._saveExtra(
+      () => removeGroupRecordingExtra(this._groupRunId, id),
+      GROUP_SIGN_OFF_TEXT.recordingExtraRemoveFailed,
+    )
   }
 
   /**

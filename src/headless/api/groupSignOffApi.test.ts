@@ -4,6 +4,8 @@ const client = vi.hoisted(() => ({
   get: vi.fn(),
   post: vi.fn(),
   put: vi.fn(),
+  patch: vi.fn(),
+  delete: vi.fn(),
   instance: { get: vi.fn(), post: vi.fn() },
   getConfig: vi.fn(() => ({ baseURL: 'http://backend' })),
 }))
@@ -15,12 +17,15 @@ import { groupSignOffScreen } from '../utils/groupSignOff'
 import type { GroupSignOffDecisionBody } from '../utils/groupSignOffTypes'
 import type { GetProcessGroupSignOffResponse } from './generated/types.gen'
 import {
+  addGroupRecordingExtra,
   bringInGroupSignOffPushed,
   completeGroupSignOff,
   decideGroupSignOff,
   deliverGroupReviewHandoff,
+  editGroupRecordingExtra,
   readGroupSignOff,
   readSignOffAttachment,
+  removeGroupRecordingExtra,
   retryGroupSignOff,
   saveGroupRecordingLink,
   uploadGroupRecordingFile,
@@ -31,6 +36,8 @@ beforeEach(() => {
     client.get,
     client.post,
     client.put,
+    client.patch,
+    client.delete,
     client.instance.get,
     client.instance.post,
   ]) {
@@ -128,6 +135,7 @@ describe('the group sign-off calls', () => {
       canRevive: false,
       canBringInPushed: false,
       canEditOutputs: true,
+      recordingRequired: true,
       tickets: [],
       ticketPost: { tickets: [] },
       repos: [],
@@ -206,6 +214,71 @@ describe('the group sign-off calls', () => {
       }),
     )
     expect(client.post.mock.calls[0]?.[0].url).not.toContain('sign-off')
+  })
+
+  it('adds, edits and removes an extra on the ticket recording routes, and does not decide', async () => {
+    const labeled = {
+      script: [],
+      extras: [{ id: 'e', url: 'https://www.loom.com/share/extra', label: 'Mobile' }],
+      videos: [],
+      primary: 'https://www.loom.com/share/a',
+    }
+    client.post.mockResolvedValueOnce({ data: labeled })
+    expect(
+      await addGroupRecordingExtra('g 1', {
+        url: 'https://www.loom.com/share/extra',
+        label: 'Mobile',
+      }),
+    ).toEqual(labeled)
+    expect(client.post).toHaveBeenCalledWith(
+      expect.objectContaining({
+        url: '/api/v1/process-group-runs/{groupRunId}/recording/extras',
+        path: { groupRunId: 'g 1' },
+        body: { url: 'https://www.loom.com/share/extra', label: 'Mobile' },
+      }),
+    )
+    expect(client.post.mock.calls[0]?.[0].url).not.toContain('sign-off')
+
+    const unlabeled = {
+      ...labeled,
+      extras: [labeled.extras[0]!, { id: 'f', url: 'https://www.loom.com/share/bare' }],
+    }
+    client.post.mockResolvedValueOnce({ data: unlabeled })
+    expect(await addGroupRecordingExtra('g 1', { url: 'https://www.loom.com/share/bare' })).toEqual(
+      unlabeled,
+    )
+
+    const edited = {
+      ...unlabeled,
+      extras: [{ id: 'e', url: 'https://www.loom.com/share/next' }, unlabeled.extras[1]!],
+    }
+    client.patch.mockResolvedValueOnce({ data: edited })
+    expect(
+      await editGroupRecordingExtra('g 1', 'e', {
+        url: 'https://www.loom.com/share/next',
+        label: '',
+      }),
+    ).toEqual(edited)
+    expect(client.patch).toHaveBeenCalledWith(
+      expect.objectContaining({
+        url: '/api/v1/process-group-runs/{groupRunId}/recording/extras/{extraId}',
+        path: { groupRunId: 'g 1', extraId: 'e' },
+        body: { url: 'https://www.loom.com/share/next', label: '' },
+      }),
+    )
+
+    const removed = { ...edited, extras: [edited.extras[1]!] }
+    client.delete.mockResolvedValueOnce({ data: removed })
+    expect(await removeGroupRecordingExtra('g 1', 'e')).toEqual(removed)
+    expect(client.delete).toHaveBeenCalledWith(
+      expect.objectContaining({
+        url: '/api/v1/process-group-runs/{groupRunId}/recording/extras/{extraId}',
+        path: { groupRunId: 'g 1', extraId: 'e' },
+      }),
+    )
+    expect(client.post.mock.calls.every((call) => !String(call[0]?.url).includes('sign-off'))).toBe(
+      true,
+    )
   })
 
   it('uploads a video as the raw recording file, not a sign-off or a Slack attachment', async () => {
