@@ -548,7 +548,16 @@ describe('showcase registry', () => {
     const scene = SCENES.find((s) => s.id === 'group-leg-committed-nothing')
     const html = (id: string) =>
       renderToStaticMarkup(<>{scene?.states.find((s) => s.id === id)?.render()}</>)
-    expect(scene?.states.map((s) => s.id)).toEqual(['settling', 'settled', 'settled-phone'])
+    expect(scene?.states.map((s) => s.id)).toEqual([
+      'settling',
+      'settled',
+      'settled-phone',
+      'group-going',
+      'group-all-merged',
+      'group-all-nothing-changed',
+      'group-mixed',
+      'group-waits-on-nothing-changed',
+    ])
     for (const id of ['settling', 'settled']) {
       const legs = html(id)
       expect(legs, id).toContain('Done · nothing changed')

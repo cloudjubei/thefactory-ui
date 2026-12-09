@@ -60,6 +60,10 @@ export const PROCESS_GROUP_LEG_FOLLOWS_OPEN_RUN =
 /** The label for opening a leg's own run when it waits on nothing of yours. */
 export const PROCESS_GROUP_LEG_OPEN_LABEL = 'Open its pipeline'
 
+/** A group run's projects beside its count of them: "3 projects · 2 of 3 done". */
+export const PROCESS_GROUP_TOTALS_LINE = (total: number, count: string): string =>
+  `${total} project${total === 1 ? '' : 's'} · ${count}`
+
 /** The one action a group run's chat card offers. */
 export const PROCESS_GROUP_CARD_CTA = 'Open the group run'
 

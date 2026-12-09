@@ -1,4 +1,8 @@
-import { isWalkthroughProof, processGroupLegMergeGate } from 'thefactory-tools/utils'
+import {
+  isWalkthroughProof,
+  processGroupLegMergeGate,
+  processGroupLegWaitReason,
+} from 'thefactory-tools/utils'
 import type { ProcessGroupRun } from 'thefactory-tools/types'
 
 import { acceptanceCriteriaLine } from './acceptanceJudgement'
@@ -313,8 +317,9 @@ export function signoffFeaturesDelivered(digest: Pick<StoryDigest, 'total' | 'fa
 
 /**
  * A group leg whose dependencies are not merged yet, as its sign-off says it:
- * "Merges after thefactory-backend is merged" and each leg it waits on with
- * where it stands. Absent when it may merge now.
+ * "Merges after thefactory-backend is merged", or "Goes after … is done" for a
+ * leg whose run committed nothing, and each leg it waits on with where it
+ * stands. Absent when it may merge now.
  */
 export function signoffMergeHold(
   group: Pick<ProcessGroupRun, 'legs'>,
@@ -324,10 +329,13 @@ export function signoffMergeHold(
   const gate = processGroupLegMergeGate(group, legId)
   if (gate.canMerge) return undefined
   const names = gate.waitingOn.map((leg) => nameOf(leg.projectId))
-  const listed =
-    names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
   return {
-    reason: `Merges after ${listed} ${names.length === 1 ? 'is' : 'are'} merged`,
+    reason: processGroupLegWaitReason(
+      gate.waitingOn.map((ref, i) => ({
+        name: names[i],
+        ...(ref.committedNothing ? { committedNothing: ref.committedNothing } : {}),
+      })),
+    ),
     waitingOn: gate.waitingOn.map((ref, i) => {
       const view = processGroupLegStatusView(group.legs.find((leg) => leg.id === ref.legId) ?? ref)
       return { key: ref.legId, name: names[i], status: view.label.toLowerCase(), tone: view.tone }

@@ -655,6 +655,24 @@ describe('signoffMergeHold', () => {
       },
     ])
   })
+
+  it('says it goes after a project whose run committed nothing is done, by its display name', () => {
+    const settling: ProcessGroupLeg = { ...leg('backend', 'integrating'), committedNothing: true }
+    const group = { legs: [settling, leg('ui', 'at-sign-off', ['backend'])] }
+    expect(signoffMergeHold(group, 'ui', nameOf)?.reason).toBe(
+      'Goes after thefactory-backend is done',
+    )
+  })
+
+  it('says it merges after the project with work and goes after the one that changed nothing', () => {
+    const settling: ProcessGroupLeg = { ...leg('backend', 'integrating'), committedNothing: true }
+    const group = {
+      legs: [leg('db', 'running'), settling, leg('ui', 'at-sign-off', ['db', 'backend'])],
+    }
+    expect(signoffMergeHold(group, 'ui', nameOf)?.reason).toBe(
+      'Merges after thefactory-db is merged and thefactory-backend is done',
+    )
+  })
 })
 
 describe('signoffGroupHold', () => {

@@ -1,14 +1,22 @@
 import { useState } from 'react'
 import { MemoryRouter } from 'react-router-dom'
+import { processGroupLegRows } from 'thefactory-ui/headless'
 import AlreadyMergedOffer from '../../src/web/compound/process/AlreadyMergedOffer'
-import { ProcessGroupLegCard } from '../../src/web/compound/process/ProcessGroupPipeline'
-import type { Scene } from '../showcase/types'
+import {
+  ProcessGroupLegCard,
+  ProcessGroupRunHeader,
+} from '../../src/web/compound/process/ProcessGroupPipeline'
+import ProcessGroupRunChip from '../../src/web/compound/process/ProcessGroupRunChip'
+import type { Scene, SceneState } from '../showcase/types'
 import { OnFixtures } from './onFixtures'
 import {
   ALREADY_MERGED_OFFER_PROJECT,
   ALREADY_MERGED_OFFER_STATES,
+  COMMITTED_NOTHING_GROUP_NOW,
+  COMMITTED_NOTHING_GROUP_STATES,
   COMMITTED_NOTHING_LEG_STATES,
   type AlreadyMergedOfferStateId,
+  type CommittedNothingGroupStateId,
   type CommittedNothingLegStateId,
 } from './committedNothingFixtures'
 
@@ -30,6 +38,46 @@ function Legs({ id, width = 720 }: { id: CommittedNothingLegStateId; width?: num
     </div>
   )
 }
+
+/** A group run's header, its chat card and its legs in one state: the count, the headline and the wait line. */
+function GroupTotals({ id }: { id: CommittedNothingGroupStateId }) {
+  const { group } = COMMITTED_NOTHING_GROUP_STATES[id]
+  return (
+    <OnFixtures routes={{ '/api/v1/process-group-runs/{groupRunId}': () => group }}>
+      <div className="flex max-w-[720px] flex-col gap-3 p-4">
+        <div className="overflow-hidden rounded-lg border border-(--border-subtle)">
+          <ProcessGroupRunHeader group={group} now={COMMITTED_NOTHING_GROUP_NOW} menu={[]} />
+        </div>
+        <div className="max-w-sm">
+          <ProcessGroupRunChip groupRunId={group.id} onOpen={noop} />
+        </div>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {processGroupLegRows(group)
+            .flat()
+            .map((row) => (
+              <ProcessGroupLegCard
+                key={row.leg.id}
+                row={row}
+                delivery={undefined}
+                now={COMMITTED_NOTHING_GROUP_NOW}
+                onOpen={noop}
+                onMarkLanded={noop}
+              />
+            ))}
+        </div>
+      </div>
+    </OnFixtures>
+  )
+}
+
+const groupStates: SceneState[] = (
+  Object.keys(COMMITTED_NOTHING_GROUP_STATES) as CommittedNothingGroupStateId[]
+).map((id) => ({
+  id,
+  title: COMMITTED_NOTHING_GROUP_STATES[id].title,
+  description: COMMITTED_NOTHING_GROUP_STATES[id].description,
+  render: () => <GroupTotals id={id} />,
+}))
 
 /** The offer in one state; pressing it shows it going at once. */
 function Offer({ id }: { id: AlreadyMergedOfferStateId }) {
@@ -55,10 +103,10 @@ export const COMMITTED_NOTHING_SCENES: Scene[] = [
   {
     id: 'group-leg-committed-nothing',
     title: 'Group leg that committed nothing',
-    component: 'ProcessGroupLegCard',
+    component: 'ProcessGroupLegCard · ProcessGroupRunHeader · ProcessGroupRunChip',
     group: 'Process',
     description:
-      'A group leg whose run committed nothing reads as done with nothing changed in the repo once approved — while it settles and after — never Merging or Merged; a leg that merged work beside it for contrast. Native: ?view=group-leg-committed-nothing&state=settling|settled.',
+      'A group leg whose run committed nothing reads as done with nothing changed in the repo once approved — while it settles and after — never Merging or Merged; a leg that merged work beside it for contrast. Its group counts it as done: "N of M done" while legs go, then "merged", "done · nothing changed" or both, with the headline to match; a leg needing it goes after it is done. Native: ?view=group-leg-committed-nothing&state=settling|settled|group-going|group-all-merged|group-all-nothing-changed|group-mixed|group-waits-on-nothing-changed.',
     states: [
       {
         id: 'settling',
@@ -79,6 +127,7 @@ export const COMMITTED_NOTHING_SCENES: Scene[] = [
         description: 'The small-screen width: the mobile app’s native page follows this.',
         render: () => <Legs id="settled" width={390} />,
       },
+      ...groupStates,
     ],
   },
   {

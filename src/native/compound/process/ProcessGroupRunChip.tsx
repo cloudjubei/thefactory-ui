@@ -25,7 +25,7 @@ export type ProcessGroupRunChipProps = {
  * Native peer of
  * [web's `ProcessGroupRunChip`](../../../web/compound/process/ProcessGroupRunChip.tsx).
  * The card a group launch leaves in the chat — how many projects, how many
- * merged, and what it waits on. It reports and never decides: every decision is
+ * done, and what it waits on. It reports and never decides: every decision is
  * made in the group run it opens.
  */
 export default function ProcessGroupRunChip({ groupRunId, onOpen }: ProcessGroupRunChipProps) {

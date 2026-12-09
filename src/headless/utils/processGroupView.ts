@@ -1,4 +1,5 @@
 import {
+  PROCESS_GROUP_DONE_HEADLINE,
   PROCESS_GROUP_LANDING_SOURCE_WORDS,
   PROCESS_GROUP_LEG_BASE_FELL_BACK,
   PROCESS_GROUP_REOPEN_CANCELLED,
@@ -10,6 +11,7 @@ import {
 import { processGroupLegWaitLine } from './processRunWait'
 import type {
   ProcessGroupLeg,
+  ProcessGroupLegCounts,
   ProcessGroupLegLandingCheck,
   ProcessGroupRebuildPlan,
   ProcessGroupResumeChoice,
@@ -19,6 +21,9 @@ import type {
 } from 'thefactory-tools/types'
 import {
   isProcessGroupOnBranch,
+  processGroupCountLine,
+  processGroupDoneHeadline,
+  processGroupLegCounts,
   processGroupLegIntegrationModes,
   processGroupLegLandingRefusal,
   processGroupLegMergeGate,
@@ -48,6 +53,7 @@ import {
   PROCESS_GROUP_MOVING_LEG_STATUSES,
   PROCESS_GROUP_PARTLY_DONE_BADGE,
   PROCESS_GROUP_RESUME_AGENT,
+  PROCESS_GROUP_TOTALS_LINE,
 } from './processGroupViewConstants'
 import type {
   ProcessGroupBadgeInput,
@@ -165,16 +171,14 @@ export function processGroupBadge(
   return PROCESS_RUN_STATUS_VIEW[group.status]
 }
 
-/** How many legs are merged, of how many that will be (skipped and rejected ones left out). */
-export function processGroupProgress(group: Pick<ProcessGroupRun, 'legs'>): {
-  merged: number
-  total: number
-} {
-  const counted = group.legs.filter((l) => l.status !== 'skipped' && l.status !== 'rejected')
-  return {
-    merged: counted.filter((l) => MERGED.includes(l.status)).length,
-    total: counted.length,
-  }
+/**
+ * A group run's projects and how many are done ({@link processGroupCountLine}):
+ * "N of M done" while some still go, then what they did. Skipped and rejected
+ * legs are left out. Pure.
+ */
+export function processGroupTotalsLine(group: Pick<ProcessGroupRun, 'legs'>): string {
+  const counts = processGroupLegCounts(group)
+  return PROCESS_GROUP_TOTALS_LINE(counts.total, processGroupCountLine(counts))
 }
 
 /**
@@ -268,21 +272,27 @@ function legWaitsFor(group: ProcessGroupRun, leg: ProcessGroupLeg): string | und
 /** The card a group run leaves in the chat. Its one action opens the group run. */
 export function processGroupCardView(group: ProcessGroupRun): ProcessGroupCardView {
   const badge = processGroupBadge(group)
-  const { merged, total } = processGroupProgress(group)
-  const sub = `${total} project${total === 1 ? '' : 's'} · ${merged} merged`
   return {
     title: group.title,
     badge,
-    sub,
-    ...cardBody(group, badge.tone, merged),
+    sub: processGroupTotalsLine(group),
+    ...cardBody(group, badge.tone, processGroupLegCounts(group)),
     cta: PROCESS_GROUP_CARD_CTA,
   }
+}
+
+function doneHeadline(counts: ProcessGroupLegCounts): string {
+  const headline = processGroupDoneHeadline(counts)
+  if (!headline) return PROCESS_RUN_WORDS.done
+  return headline === PROCESS_GROUP_DONE_HEADLINE.merged
+    ? `${PROCESS_RUN_WORDS.done} · ${headline}`
+    : headline
 }
 
 function cardBody(
   group: ProcessGroupRun,
   tone: ProcessStatusTone,
-  merged: number,
+  counts: ProcessGroupLegCounts,
 ): { body?: { text: string; tone: ProcessStatusTone } } {
   if (group.park) return { body: { text: group.park.message, tone } }
   const rejected = group.legs.filter((l) => l.status === 'rejected').length
@@ -291,8 +301,8 @@ function cardBody(
       body: {
         text:
           rejected > 0
-            ? `${PROCESS_RUN_WORDS.done} · ${merged} merged, ${rejected} rejected`
-            : `${PROCESS_RUN_WORDS.done} · every project merged`,
+            ? `${PROCESS_RUN_WORDS.done} · ${counts.merged} merged, ${rejected} rejected`
+            : doneHeadline(counts),
         tone: 'done',
       },
     }
