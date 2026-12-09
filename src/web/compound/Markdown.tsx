@@ -15,6 +15,9 @@ import { useEffectiveReferenceRenderer } from '../../headless/contexts/Reference
 import { useTicketLinks } from '../../headless/contexts/TicketLinksContext'
 import { ticketLinkOf } from '../../headless/utils/ticketLinks'
 import TicketLinkChip from './chips/TicketLinkChip'
+import GroupStoryLinkChip from './chips/GroupStoryLinkChip'
+import { useChatActions } from '../../headless/contexts/ChatActionsContext'
+import { groupStoryLinkOf } from '../../headless/utils/chatMadeLinks'
 
 // Markdown renderer for chat / story content.
 //
@@ -275,6 +278,7 @@ export default function Markdown({
 }: MarkdownProps) {
   const renderReference = useEffectiveReferenceRenderer(ownRenderReference, typedReferences)
   const ticketSite = useTicketLinks()?.site
+  const openGroupStory = useChatActions()?.openGroupStory
   const rehypePlugins = useMemo(() => {
     const plugins: NonNullable<Options['rehypePlugins']> = []
     if (allowHtml) {
@@ -376,43 +380,56 @@ export default function Markdown({
           },
         }
       : base
-    if (!onResourceLink) return linked
-    return {
-      ...linked,
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      a: ({ children, href, target: _target, rel: _rel, ...props }) => {
-        const link =
-          typeof href === 'string'
-            ? (parseResourceLink(href) ?? parseAppUrlAsResourceLink(href, appOrigin))
-            : undefined
-        const chip = link && renderReference ? renderReference({ type: 'link', link }) : undefined
-        if (chip !== undefined) return <>{chip}</>
-        const ticket = typeof href === 'string' ? ticketLinkOf(href, ticketSite) : undefined
-        if (ticket) return <TicketLinkChip link={ticket} />
-        if (link) {
-          return (
-            <a
-              className={`${linkClass} cursor-pointer`}
-              href={href}
-              onClick={(e) => {
-                e.preventDefault()
-                onResourceLink(link)
-              }}
-              {...props}
-            >
-              {children}
-            </a>
-          )
+    const opened: Partial<Components> = !onResourceLink
+      ? linked
+      : {
+          ...linked,
+          // eslint-disable-next-line @typescript-eslint/no-unused-vars
+          a: ({ children, href, target: _target, rel: _rel, ...props }) => {
+            const link =
+              typeof href === 'string'
+                ? (parseResourceLink(href) ?? parseAppUrlAsResourceLink(href, appOrigin))
+                : undefined
+            const chip =
+              link && renderReference ? renderReference({ type: 'link', link }) : undefined
+            if (chip !== undefined) return <>{chip}</>
+            const ticket = typeof href === 'string' ? ticketLinkOf(href, ticketSite) : undefined
+            if (ticket) return <TicketLinkChip link={ticket} />
+            if (link) {
+              return (
+                <a
+                  className={`${linkClass} cursor-pointer`}
+                  href={href}
+                  onClick={(e) => {
+                    e.preventDefault()
+                    onResourceLink(link)
+                  }}
+                  {...props}
+                >
+                  {children}
+                </a>
+              )
+            }
+            if (!href) return <span>{children}</span>
+            return (
+              <a className={linkClass} href={href} target="_blank" rel="noreferrer" {...props}>
+                {children}
+              </a>
+            )
+          },
         }
-        if (!href) return <span>{children}</span>
-        return (
-          <a className={linkClass} href={href} target="_blank" rel="noreferrer" {...props}>
-            {children}
-          </a>
-        )
+    if (!openGroupStory) return opened
+    return {
+      ...opened,
+      a: (props) => {
+        const story =
+          typeof props.href === 'string' ? groupStoryLinkOf(props.href, appOrigin) : undefined
+        if (story) return <GroupStoryLinkChip {...story} onOpen={openGroupStory} />
+        const A = opened.a as FC<typeof props>
+        return <A {...props} />
       },
     }
-  }, [onResourceLink, renderReference, appOrigin, onAccent, ticketSite])
+  }, [onResourceLink, renderReference, appOrigin, onAccent, ticketSite, openGroupStory])
 
   const shownComponents = useMemo(
     () => (inline ? { ...activeComponents, ...INLINE_PARAGRAPH } : activeComponents),

@@ -8,9 +8,9 @@ export interface CapabilitySettingsProps {
 
 /**
  * A project's or a group's capabilities in its Settings: device automation,
- * tool sets, and the flags for connector write-back, auto-merge and
- * auto-follow-up. Each stays off until it is turned on. The badge says what
- * is on. Native peer: `native/compound/settings/CapabilitySettings`.
+ * tool sets, the flags for connector write-back, auto-merge and
+ * auto-follow-up, and the recording at sign-off. Each stays off until it is
+ * turned on. The badge says what is on. Native peer: `native/compound/settings/CapabilitySettings`.
  */
 export default function CapabilitySettings({ owner }: CapabilitySettingsProps) {
   const settings = useCapabilitySettings(owner)

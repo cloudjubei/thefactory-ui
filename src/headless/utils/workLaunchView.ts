@@ -142,15 +142,18 @@ export function launchSuggestionBody(
 
 /**
  * The agent work started in a chat runs on, as a launch carries it: the
- * person's active CLI pick with its model, login and effort, else the API at
- * the agent-run effort. Pure.
+ * person's active CLI pick with its model, login and effort, or the API at the
+ * agent-run effort. A CLI runner with no CLI picked stays a CLI launch — the
+ * server takes the chat's CLI or says why it cannot start — never the API in
+ * its place. Pure.
  */
 export function workLaunchChatAgent(
   runnerKind: 'api' | 'cli',
   cli: ActivityCliModel | null,
   apiEffort: CliReasoningEffort | null,
 ): Record<string, unknown> {
-  if (runnerKind === 'cli' && cli) {
+  if (runnerKind === 'cli') {
+    if (!cli) return { runner: 'cli' }
     return {
       runner: 'cli',
       cliTool: cli.cli,

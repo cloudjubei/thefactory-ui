@@ -15,7 +15,15 @@ export type StoryStatus = Status
 // `review` is the gold palette of work that passed verification and waits for
 // its sign-off: the stored `reviewable` status, and the story-level overlay of a
 // pipeline parked at its sign-off gate (`processStatusOverlay`).
-export type StatusSemanticKey = 'queued' | 'working' | 'done' | 'stuck' | 'onhold' | 'review'
+/** `accent` is a moved feature's: closed here, its work carried on in another project. */
+export type StatusSemanticKey =
+  | 'queued'
+  | 'working'
+  | 'done'
+  | 'stuck'
+  | 'onhold'
+  | 'review'
+  | 'accent'
 
 export const STATUS_LABELS: Record<StoryStatus, string> = {
   done: 'Done',
@@ -24,6 +32,7 @@ export const STATUS_LABELS: Record<StoryStatus, string> = {
   pending: 'Pending',
   blocked: 'Blocked',
   deferred: 'Deferred',
+  moved: 'Moved',
 }
 
 export const STATUS_ORDER: StoryStatus[] = [
@@ -33,12 +42,19 @@ export const STATUS_ORDER: StoryStatus[] = [
   'done',
   'deferred',
   'blocked',
+  'moved',
 ]
 
+/** The statuses a story itself takes: only a feature is ever moved. */
+export const STORY_STATUS_ORDER: StoryStatus[] = STATUS_ORDER.filter((s) => s !== 'moved')
+
 // `in_progress` and `reviewable` belong to the process — its developer starting
-// and its verification passing — so a person is never offered them.
+// and its verification passing — and `moved` to a feature's move, so a person
+// is never offered them.
+const NOT_SETTABLE: readonly StoryStatus[] = ['in_progress', 'reviewable', 'moved']
+
 export const SETTABLE_STATUS_ORDER: StoryStatus[] = STATUS_ORDER.filter(
-  (s) => s !== 'in_progress' && s !== 'reviewable',
+  (s) => !NOT_SETTABLE.includes(s),
 )
 
 const SEMANTIC: Record<StoryStatus, StatusSemanticKey> = {
@@ -48,6 +64,12 @@ const SEMANTIC: Record<StoryStatus, StatusSemanticKey> = {
   done: 'done',
   blocked: 'stuck',
   deferred: 'onhold',
+  moved: 'accent',
+}
+
+/** Whether a person may change a status from this one: never a moved feature's, which only its move set. Pure. */
+export function statusSettableFrom(status: StoryStatus | string): boolean {
+  return status !== 'moved'
 }
 
 export function isStoryStatus(status: string): status is StoryStatus {

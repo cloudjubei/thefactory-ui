@@ -21,6 +21,7 @@ import { Button } from '../../primitives/Button'
 import { Switch } from '../../primitives/Switch'
 import DeploymentPastList from './DeploymentPastList'
 import DeploymentRecipeEditor from './DeploymentRecipeEditor'
+import DeploymentReleasePick from './DeploymentReleasePick'
 import DeploymentRestart from './DeploymentRestart'
 import DeploymentRunPanel from './DeploymentRunPanel'
 import DeploymentSignInAsk from './DeploymentSignInAsk'
@@ -76,6 +77,11 @@ export default function DeploymentProjectPage({
           ) : (
             <View />
           )
+        }
+        renderBody={(row) =>
+          page.recipe.release && row.id === page.recipe.release.stepId ? (
+            <DeploymentReleasePick release={page.recipe.release} onChange={deployment.setRelease} />
+          ) : null
         }
       />
       <View

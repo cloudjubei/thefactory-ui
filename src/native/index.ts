@@ -461,6 +461,10 @@ export {
 } from './compound/stories/DependencyBullet'
 export { default as DependencyRef, type DependencyRefProps } from './compound/stories/DependencyRef'
 export {
+  default as FeatureMovedNow,
+  type FeatureMovedNowProps,
+} from './compound/stories/FeatureMovedNow'
+export {
   default as ExclamationChip,
   type ExclamationChipProps,
 } from './compound/stories/ExclamationChip'
@@ -885,6 +889,15 @@ export {
   type DesignReferenceChipProps,
 } from './compound/design/DesignReferenceChip'
 export {
+  default as DesignProposalChip,
+  type DesignProposalChipProps,
+} from './compound/design/DesignProposalChip'
+export {
+  default as GroupStoryLinkChip,
+  type GroupStoryLinkChipProps,
+} from './compound/chips/GroupStoryLinkChip'
+export { default as ChatMadeItems, type ChatMadeItemsProps } from './compound/chat/ChatMadeItems'
+export {
   DesignStorageMeter,
   DesignStorageWarning,
   type DesignStorageMeterProps,
@@ -1041,6 +1054,8 @@ export {
 export {
   default as CapabilitySettingsPanel,
   CapabilitySettingsBadge,
+  CapabilitySettingRow,
+  type CapabilitySettingRowProps,
   type CapabilitySettingsPanelProps,
 } from './compound/settings/CapabilitySettingsPanel'
 export {
@@ -1437,6 +1452,10 @@ export {
   default as StoryReadinessBadge,
   type StoryReadinessBadgeProps,
 } from './compound/stories/StoryReadinessBadge'
+export {
+  default as StoriesLoadError,
+  type StoriesLoadErrorProps,
+} from './compound/stories/StoriesLoadError'
 export {
   default as DeploymentProjectPage,
   type DeploymentProjectPageProps,

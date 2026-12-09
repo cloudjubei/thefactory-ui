@@ -79,7 +79,7 @@ export const QUEUED_WORK_VIEWS: readonly NativeView[] = [
   {
     id: 'queued-check-step',
     title:
-      'Checks step in the queue (?state=queued-next|queued-in-line|queued-for-project|running|done)',
+      'Checks step in the queue (?state=queued-next|queued-in-line|queued-for-project|queued-for-project-holder-waits|running|done)',
     render: (address) => <QueuedStep id={address.get('state')} />,
   },
 ]

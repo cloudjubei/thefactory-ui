@@ -18,6 +18,7 @@ import {
 import {
   DEPLOYMENT_GROUP_RUN_UPDATE_EVENT,
   DEPLOYMENT_OUTPUT_EVENT,
+  DEPLOYMENT_RELEASE_DEFAULT_PICK,
   DEPLOYMENT_RUN_UPDATE_EVENT,
 } from '../utils/deploymentConstants'
 import {
@@ -37,15 +38,34 @@ import type {
 import type {
   DeploymentGroupRunUpdate,
   DeploymentOwner,
+  DeploymentReleaseInput,
+  DeploymentReleasePick,
   DeploymentRunRecord,
   DeploymentRunView,
   DeploymentState,
 } from '../utils/deploymentTypes'
 import type { LaunchModelChipSlot } from '../utils/launchAgentPickTypes'
+import { deploymentReleaseInput, deploymentRestartRelease } from '../utils/deploymentNpm'
 import { DeploymentStore } from './deploymentStore'
 import { useLaunchAgentPick } from './useLaunchAgentPick'
 
 const TICK_MS = 1000
+
+const releaseOf = (
+  recipe: Parameters<typeof deploymentReleaseInput>[0],
+  pick: DeploymentReleasePick,
+): { release?: DeploymentReleaseInput } => {
+  const release = deploymentReleaseInput(recipe, pick)
+  return release ? { release } : {}
+}
+
+const restartReleaseOf = (
+  run: DeploymentRunRecord,
+  recipe: Parameters<typeof deploymentRestartRelease>[1],
+): { release?: DeploymentReleaseInput } => {
+  const release = deploymentRestartRelease(run, recipe)
+  return release ? { release } : {}
+}
 
 const ownerKey = (owner: DeploymentOwner): string =>
   owner.kind === 'project'
@@ -197,6 +217,7 @@ function useDeploymentStore(
           skipStepIds: deploymentRestartSkips(run, recipe, restartPicksRef.current[run.projectId]),
           agent: agentRef.current(),
           ...(run.groupRunId ? { groupRunId: run.groupRunId } : {}),
+          ...restartReleaseOf(run, recipe),
         })
         if (started) setRestartPicks(({ [run.projectId]: _gone, ...rest }) => rest)
         return started !== undefined
@@ -219,6 +240,8 @@ export type UseProjectDeployment = DeploymentRunActions & {
   saveRecipe: (steps: DeploymentStep[]) => Promise<boolean>
   clearRecipeProblems: () => void
   toggleSkip: (stepId: string) => void
+  /** Pick the version a publish moves to, or the dry run, for the next start. */
+  setRelease: (patch: Partial<DeploymentReleasePick>) => void
   /** The shared launch chip's slot: the agent that fixes failures. */
   modelChip: LaunchModelChipSlot
   start: () => Promise<boolean>
@@ -242,6 +265,9 @@ export function useProjectDeployment(projectId: string): UseProjectDeployment {
     deploymentAgentFields(pickRef.current),
   )
   const [skipsPicked, setSkips] = useState<string[]>([])
+  const [releasePick, setReleasePick] = useState<DeploymentReleasePick>(
+    DEPLOYMENT_RELEASE_DEFAULT_PICK,
+  )
   const recipe = state.recipes[projectId]
   const skips = useMemo(() => deploymentValidSkips(recipe, skipsPicked), [recipe, skipsPicked])
   const project = projects.find((p) => p.id === projectId)
@@ -252,6 +278,12 @@ export function useProjectDeployment(projectId: string): UseProjectDeployment {
     if (recipe)
       void store.checkSignIn([{ projectId, skipStepIds: skipsKey ? skipsKey.split(',') : [] }])
   }, [store, projectId, recipe, skipsKey, connections])
+  const activeRun = runs.some((r) => isDeploymentRunActive(r.status))
+  const publishes = !!recipe?.steps.some((s) => s.kind === 'publish-npm')
+  useEffect(() => {
+    if (publishes && !activeRun) void store.readPackage(projectId)
+  }, [store, projectId, publishes, activeRun])
+  const pkg = state.packages[projectId]
   const page = useMemo(
     () =>
       deploymentProjectPageView({
@@ -262,8 +294,10 @@ export function useProjectDeployment(projectId: string): UseProjectDeployment {
         ...(state.signInAsk ? { signInAsk: state.signInAsk } : {}),
         titles,
         now,
+        release: releasePick,
+        ...(pkg !== undefined ? { package: pkg } : {}),
       }),
-    [recipe, runs, skips, restartPicks, projectId, state.signInAsk, titles, now],
+    [recipe, runs, skips, restartPicks, projectId, state.signInAsk, titles, now, releasePick, pkg],
   )
   const neededProjects = useMemo(() => {
     const ids = new Set(
@@ -291,12 +325,14 @@ export function useProjectDeployment(projectId: string): UseProjectDeployment {
     saveRecipe: (steps) => store.saveRecipe(projectId, steps),
     clearRecipeProblems: store.clearRecipeProblems,
     toggleSkip: (stepId) => setSkips((s) => toggleDeploymentSkip(s, stepId)),
+    setRelease: (patch) => setReleasePick((current) => ({ ...current, ...patch })),
     modelChip: slot,
     start: async () =>
       (await store.start(projectId, {
         title,
         skipStepIds: skips,
         agent: deploymentAgentFields(pick),
+        ...releaseOf(recipe, releasePick),
       })) !== undefined,
     stopAsked: stopRun ? deploymentRunView(stopRun, now, titles) : undefined,
     runView,

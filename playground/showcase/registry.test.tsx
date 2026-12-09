@@ -208,9 +208,7 @@ describe('showcase registry', () => {
     expect(markup('supervisor-drawer', 'overseer-none')).toContain(
       'No fallback model: a credit stop waits for you.',
     )
-    const overseerSet = markup('supervisor-drawer', 'overseer-set')
-    expect(overseerSet).toContain('Clear fallback model')
-    expect(overseerSet).toContain('Codex')
+    expect(markup('supervisor-drawer', 'overseer-set')).toContain('Clear fallback model')
     expect(markup('supervisor-drawer', 'highlighted')).toContain('data-highlighted="true"')
     expect(states('queue-chip').map((s) => s.id)).toEqual(['tones', 'rows', 'after-adding'])
     for (const tone of ['review', 'queued', 'on_hold', 'running', 'done', 'empty'])

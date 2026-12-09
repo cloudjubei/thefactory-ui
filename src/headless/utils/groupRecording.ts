@@ -111,20 +111,26 @@ export function draftsWithRecordingLink(
 
 /**
  * A link save may rewrite an unsaved Slack draft only while the sign-off is
- * still open. After sign-off the save writes the report recording alone.
+ * still open and the group records its work. After sign-off the save writes
+ * the report recording alone.
  */
 export function recordingSaveRewritesDrafts(data: GroupSignOffData): boolean {
-  return data.canDecide && data.canEditOutputs
+  return data.recordingRequired && data.canDecide && data.canEditOutputs
 }
 
 type NameOf = (projectId: string) => string
 
-/** The ticket recording as the group sign-off's one area shows it. Pure. */
+/**
+ * The ticket recording as the group sign-off's one area shows it. Undefined
+ * when the group does not record its work: no area, and no Loom link asked
+ * for, whatever was saved before. Pure.
+ */
 export function groupSignOffRecording(
   data: GroupSignOffData,
   phase: GroupSignOffPhase,
   nameOf: NameOf,
-): GroupSignOffRecordingView {
+): GroupSignOffRecordingView | undefined {
+  if (!data.recordingRequired) return undefined
   const { recording } = data
   const flag = (recording as { editable?: unknown }).editable
   return {

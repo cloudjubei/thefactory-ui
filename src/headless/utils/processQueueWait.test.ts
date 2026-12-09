@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  processQueueWaitHolder,
   processQueueWaitLine,
   processQueueWaitPlace,
   processQueueWaitView,
@@ -108,6 +109,65 @@ describe('processQueueWaitView', () => {
     expect(
       processQueueWaitView({ reason: HOST_REASON, since: 9_000, scope: 'host' }, 1_000).waited,
     ).toBe('0s')
+  })
+})
+
+describe('processQueueWaitHolder', () => {
+  const owner = { title: 'Fix login', reason: 'Checks', runId: 'r2' }
+
+  it('names the run and step holding the project’s turn, and for how long', () => {
+    expect(
+      processQueueWaitHolder({ kind: 'check', label: '/work/app', since: 0, owner }, 252_000),
+    ).toBe('Held by Fix login · Checks · 4m 12s')
+  })
+
+  it('says when the holder itself still waits for a slot', () => {
+    expect(
+      processQueueWaitHolder(
+        { kind: 'check', label: '/work/app', since: 0, owner, waitingForMachine: true },
+        3_000,
+      ),
+    ).toBe('Held by Fix login · Checks · 3s · waiting for a slot')
+  })
+
+  it('names the kind of work when no run owns it', () => {
+    expect(processQueueWaitHolder({ kind: 'check', label: '/w', since: 0 }, 1_000)).toBe(
+      'Held by another check run · 1s',
+    )
+    expect(processQueueWaitHolder({ kind: 'generator', label: '/w', since: 0 }, 1_000)).toBe(
+      'Held by a code generator · 1s',
+    )
+  })
+
+  it('says nothing when no holder was told', () => {
+    expect(processQueueWaitHolder(undefined, 0)).toBeUndefined()
+  })
+})
+
+describe('processQueueWaitView — who holds the turn', () => {
+  it('names the holder of the project’s turn beneath its reason and place', () => {
+    const view = processQueueWaitView(
+      {
+        reason: PROJECT_REASON,
+        since: 0,
+        scope: 'project',
+        position: 2,
+        holder: {
+          kind: 'check',
+          label: '/work/app',
+          since: 0,
+          owner: { title: 'Fix login', reason: 'Checks' },
+        },
+      },
+      63_000,
+    )
+    expect(view).toEqual({
+      headline: PROJECT_REASON,
+      place: '2nd in line',
+      detail: undefined,
+      holder: 'Held by Fix login · Checks · 1m 03s',
+      waited: '1m 03s',
+    })
   })
 })
 

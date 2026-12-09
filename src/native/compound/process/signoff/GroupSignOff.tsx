@@ -75,7 +75,7 @@ export type GroupSignOffProps = {
   renderEvidence: (repo: GroupSignOffRepoRow, chips: readonly StorySignoffExtraChip[]) => ReactNode
   /** Save and upload on the ticket recording. `pickVideo` is the section's picker. */
   recording?: GroupRecordingControls
-  /** The demo for the recording, right below it. */
+  /** The demo for the recording, right below it; shown only when the sign-off asks for a recording. */
   demo?: ReactNode
   layout?: GroupSignOffLayout
   outputLayout?: SignOffOutputLayout
@@ -495,11 +495,15 @@ function Submitted({
         <ToneBadge tone={screen.badge.tone} label={screen.badge.label} />
         <Head screen={screen} />
       </View>
-      <GroupRecordingPanel
-        recording={screen.recording}
-        {...(recording ? { controls: recording } : {})}
-      />
-      {demo}
+      {screen.recording ? (
+        <>
+          <GroupRecordingPanel
+            recording={screen.recording}
+            {...(recording ? { controls: recording } : {})}
+          />
+          {demo}
+        </>
+      ) : null}
       {ticketUpdate}
       {postFirst ? post : pullRequests}
       {postFirst ? pullRequests : post}
@@ -759,10 +763,12 @@ export default function GroupSignOff(props: GroupSignOffProps) {
           {repos}
         </View>
       )}
-      <GroupRecordingPanel
-        recording={screen.recording}
-        {...(props.recording ? { controls: props.recording } : {})}
-      />
+      {screen.recording ? (
+        <GroupRecordingPanel
+          recording={screen.recording}
+          {...(props.recording ? { controls: props.recording } : {})}
+        />
+      ) : null}
       {screen.phase === 'review-handoff' ? props.demo : null}
       {ticketUpdate}
       {evidence}

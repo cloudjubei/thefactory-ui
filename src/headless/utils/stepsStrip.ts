@@ -33,6 +33,7 @@ const STATUS_TONE: Record<StatusSemanticKey, ProcessStatusTone> = {
   stuck: 'stuck',
   onhold: 'on_hold',
   review: 'review',
+  accent: 'empty',
 }
 
 /**
@@ -74,7 +75,7 @@ export function storyStatusTone(status: StoryStatus): ProcessStatusTone {
 }
 
 function workPhase(status: StoryStatus): StepsStripPhase {
-  if (status === 'done' || status === 'reviewable') return 'done'
+  if (status === 'done' || status === 'reviewable' || status === 'moved') return 'done'
   return status === 'in_progress' ? 'current' : 'upcoming'
 }
 

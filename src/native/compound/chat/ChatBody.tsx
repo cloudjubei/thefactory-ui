@@ -438,14 +438,12 @@ function ChatBodyInner({
         composerAnswerNote(text, attachments ?? [], meta?.appNotes),
       )
       if (ok) addDecidedLine(route.grant.id, COMPOSER_ANSWER_TEXT.noteSent)
-      else onInputChange(text)
       return ok
     }
     if (route.kind === 'run-gate-note') {
       const ok = await ownRun.answerGate(
         reviewGateNoteAnswer(composerAnswerNote(text, attachments ?? [], meta?.appNotes)),
       )
-      if (!ok) onInputChange(text)
       return ok
     }
     if (busy && pendingQueue) {
@@ -498,6 +496,7 @@ function ChatBodyInner({
       ...(chatTitle ? { chatTitle } : {}),
       ...(onResourceLink ? { onResourceLink } : {}),
       ...(onOpenGroupStory ? { openGroupStory: onOpenGroupStory } : {}),
+      ...(renderReference ? { renderReference } : {}),
     }),
     [
       openReview,
@@ -509,6 +508,7 @@ function ChatBodyInner({
       chatTitle,
       onResourceLink,
       onOpenGroupStory,
+      renderReference,
     ],
   )
   const receiptShas = useMemo(() => commitReceiptShas(decidedAsks), [decidedAsks])

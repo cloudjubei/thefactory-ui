@@ -14,6 +14,7 @@ import {
   checkDeploymentSignIn,
   checkGroupDeploymentSignIn,
   confirmDeploymentStep,
+  getDeploymentPackage,
   getDeploymentRecipe,
   getDeploymentStepLog,
   listDeployments,
@@ -49,12 +50,14 @@ import type {
   DeploymentGroupStartProject,
   DeploymentOwner,
   DeploymentPendingStart,
+  DeploymentReleaseInput,
   DeploymentRunRecord,
   DeploymentState,
 } from '../utils/deploymentTypes'
 
 const EMPTY: DeploymentState = {
   recipes: {},
+  packages: {},
   runs: {},
   starting: [],
   groupRuns: [],
@@ -91,6 +94,7 @@ export class DeploymentStore {
   private readonly _client: () => ProcessDecisionClient
   private readonly _now: () => number
   private _reads = 0
+  private readonly _packageReads = new Map<string, number>()
   private _starts = 0
   private _checks = 0
   private readonly _logReads = new Set<string>()
@@ -206,6 +210,22 @@ export class DeploymentStore {
     }
   }
 
+  /**
+   * Read the package the project's publish puts out. One that fails stays
+   * unread; a read a newer one overtook is dropped.
+   */
+  readPackage = async (projectId: string): Promise<void> => {
+    const read = (this._packageReads.get(projectId) ?? 0) + 1
+    this._packageReads.set(projectId, read)
+    try {
+      const pkg = await getDeploymentPackage(projectId)
+      if (read !== this._packageReads.get(projectId)) return
+      this._set({ packages: { ...this._state.packages, [projectId]: pkg } })
+    } catch {
+      return
+    }
+  }
+
   /** Save the recipe; a refusal's problems come back one by one. True when saved. */
   saveRecipe = async (projectId: string, steps: DeploymentStep[]): Promise<boolean> => {
     if (this._state.savingRecipe) return false
@@ -292,6 +312,8 @@ export class DeploymentStore {
       skipStepIds: string[]
       agent: DeploymentAgentFields
       groupRunId?: string
+      /** The version and dry run, for a recipe that publishes. */
+      release?: DeploymentReleaseInput
     },
   ): Promise<DeploymentRunRecord | undefined> => {
     const recipe = this._state.recipes[projectId]
@@ -317,6 +339,8 @@ export class DeploymentStore {
         ...input.agent,
         ...(input.skipStepIds.length > 0 ? { skipStepIds: input.skipStepIds } : {}),
         ...(input.groupRunId ? { groupRunId: input.groupRunId } : {}),
+        ...(input.release ? { version: input.release.version } : {}),
+        ...(input.release?.dryRun ? { dryRun: true } : {}),
         decidedVia: this._client(),
       })
       this._set({

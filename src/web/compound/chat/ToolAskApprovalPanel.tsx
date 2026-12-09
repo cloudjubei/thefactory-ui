@@ -357,6 +357,7 @@ export default function ToolAskApprovalPanel({
           {...(body.projectId ? { projectId: body.projectId } : {})}
           entries={body.entries}
           newScreens={body.newScreens}
+          {...(body.cases ? { cases: body.cases } : {})}
         />
       ) : body.kind === 'evaluation-launch' ? (
         <EvaluationLaunchAskBody body={body} />

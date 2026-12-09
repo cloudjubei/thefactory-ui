@@ -7,6 +7,7 @@ import ReferenceChip from '../compound/chips/ReferenceChip'
 import NeedsYouReferenceChip from '../compound/chips/NeedsYouReferenceChip'
 import RunReferenceChip from '../compound/chips/RunReferenceChip'
 import DesignReferenceChip from '../compound/design/DesignReferenceChip'
+import DesignProposalChip from '../compound/design/DesignProposalChip'
 import EvidenceReferenceChip from '../compound/chips/EvidenceReferenceChip'
 import type { UikitFileMeta } from '../compound/files/FileDisplay'
 import ProjectFileChip from '../compound/files/ProjectFileChip'
@@ -22,7 +23,8 @@ import {
  * the whole file; a process run as a live
  * {@link RunReferenceChip}, one of its "Needs you" items as a live
  * {@link NeedsYouReferenceChip}; a cited evidence item as a live
- * {@link EvidenceReferenceChip} that opens it in place; any other reference or in-app link — a folder, a
+ * {@link EvidenceReferenceChip} that opens it in place; a design proposal link as a live
+ * {@link DesignProposalChip}; any other reference or in-app link — a folder, a
  * process — as a {@link ReferenceChip} that opens it. `undefined` — so the token
  * reads as text or code — for a file the project does not have, or a
  * reference that resolves to nothing.
@@ -59,6 +61,14 @@ export function useReferenceRenderer({
           <span className="inline-block align-middle">
             <ProjectFileChip file={meta} {...(onOpen ? { onOpenInFiles: onOpen } : {})} />
           </span>
+        )
+      }
+      if (target.type === 'link' && target.link.kind === 'design' && target.link.proposalId) {
+        return (
+          <DesignProposalChip
+            link={{ ...target.link, proposalId: target.link.proposalId }}
+            {...(onOpen ? { onOpen } : {})}
+          />
         )
       }
       const description = target.type === 'link' ? describeLink(target.link) : describe(target)

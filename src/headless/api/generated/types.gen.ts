@@ -513,7 +513,14 @@ export type StandaloneTask = {
   contextFiles?: Array<string>
 }
 
-export type Status = 'pending' | 'in_progress' | 'reviewable' | 'done' | 'blocked' | 'deferred'
+export type Status =
+  | 'pending'
+  | 'in_progress'
+  | 'reviewable'
+  | 'done'
+  | 'blocked'
+  | 'deferred'
+  | 'moved'
 
 export type FeatureSetup = 'fake-data' | 'dev-simulation'
 
@@ -677,9 +684,15 @@ export type FeatureFinding = {
   reviewRunId: string
 }
 
+export type FeatureMovedTo = {
+  projectId: string
+  storyId: string
+  featureId: string
+}
+
 export type Feature = {
   id: string
-  status: Status
+  status: 'pending' | 'in_progress' | 'reviewable' | 'done' | 'blocked' | 'deferred' | 'moved'
   title: string
   description: string
   context: Array<string>
@@ -722,6 +735,11 @@ export type Feature = {
     at: string
   }
   findings?: Array<FeatureFinding>
+  movedTo?: {
+    projectId: string
+    storyId: string
+    featureId: string
+  }
   createdAt: string
   updatedAt: string
   completedAt?: string
@@ -3145,6 +3163,7 @@ export type ProjectPlatformInput = {
   mobileFakeDataIos?: string
   mobileCaptureProblem?: string
   proofData?: 'fake-data' | 'live'
+  signOffRecording?: boolean
   changedPaths?: Array<string>
 }
 
@@ -3181,6 +3200,7 @@ export type ProjectPlatformSource = {
     isUiApp?: unknown
     processProofData?: unknown
   }
+  signOffRecording?: boolean
 }
 
 export type ToolName =
@@ -3430,6 +3450,9 @@ export type ToolName =
   | 'setCliModelEffort'
   | 'getActiveRunnerKind'
   | 'setActiveRunnerKind'
+  | 'getAgentRunnerSelection'
+  | 'setAgentRunCliPick'
+  | 'setAgentRunApiEffort'
   | 'listWebSearchKeys'
   | 'getWebSearchKey'
   | 'setWebSearchKey'
@@ -3726,6 +3749,7 @@ export type ToolName =
   | 'deleteFeature'
   | 'setFeatureStatus'
   | 'removeBlocker'
+  | 'moveFeature'
   | 'addStoryNote'
   | 'updateStoryNote'
   | 'removeStoryNote'
@@ -5082,6 +5106,7 @@ export type CapabilitySettings = {
   connectorWriteBack?: boolean
   autoMerge?: boolean
   autoFollowUp?: boolean
+  signOffRecording?: boolean
 }
 
 export type UiStackEnvFile = {
@@ -5183,6 +5208,7 @@ export type ProjectsGroup = {
     connectorWriteBack?: boolean
     autoMerge?: boolean
     autoFollowUp?: boolean
+    signOffRecording?: boolean
   }
   serveStack?: {
     entry: string
@@ -5537,6 +5563,7 @@ export type ProjectRegistryMetadata = {
     connectorWriteBack?: boolean
     autoMerge?: boolean
     autoFollowUp?: boolean
+    signOffRecording?: boolean
   }
   checkEnv?: {
     values?: {
@@ -5623,6 +5650,7 @@ export type ProjectRegistryEntry = {
       connectorWriteBack?: boolean
       autoMerge?: boolean
       autoFollowUp?: boolean
+      signOffRecording?: boolean
     }
     checkEnv?: {
       values?: {
@@ -5712,6 +5740,7 @@ export type ChatContextArguments = {
       connectorWriteBack?: boolean
       autoMerge?: boolean
       autoFollowUp?: boolean
+      signOffRecording?: boolean
     }
     serveStack?: {
       entry: string
@@ -5790,7 +5819,7 @@ export type ChatContextArguments = {
   }
   feature?: {
     id: string
-    status: Status
+    status: 'pending' | 'in_progress' | 'reviewable' | 'done' | 'blocked' | 'deferred' | 'moved'
     title: string
     description: string
     context: Array<string>
@@ -5833,6 +5862,11 @@ export type ChatContextArguments = {
       at: string
     }
     findings?: Array<FeatureFinding>
+    movedTo?: {
+      projectId: string
+      storyId: string
+      featureId: string
+    }
     createdAt: string
     updatedAt: string
     completedAt?: string
@@ -5873,6 +5907,7 @@ export type ChatContextArgumentsGroup = {
       connectorWriteBack?: boolean
       autoMerge?: boolean
       autoFollowUp?: boolean
+      signOffRecording?: boolean
     }
     serveStack?: {
       entry: string
@@ -5923,6 +5958,7 @@ export type ChatContextArgumentsGroupTopic = {
       connectorWriteBack?: boolean
       autoMerge?: boolean
       autoFollowUp?: boolean
+      signOffRecording?: boolean
     }
     serveStack?: {
       entry: string
@@ -5973,6 +6009,7 @@ export type ChatContextArgumentsGroupStory = {
       connectorWriteBack?: boolean
       autoMerge?: boolean
       autoFollowUp?: boolean
+      signOffRecording?: boolean
     }
     serveStack?: {
       entry: string
@@ -6111,7 +6148,7 @@ export type ChatContextArgumentsFeature = {
   }
   feature: {
     id: string
-    status: Status
+    status: 'pending' | 'in_progress' | 'reviewable' | 'done' | 'blocked' | 'deferred' | 'moved'
     title: string
     description: string
     context: Array<string>
@@ -6154,6 +6191,11 @@ export type ChatContextArgumentsFeature = {
       at: string
     }
     findings?: Array<FeatureFinding>
+    movedTo?: {
+      projectId: string
+      storyId: string
+      featureId: string
+    }
     createdAt: string
     updatedAt: string
     completedAt?: string
@@ -6242,7 +6284,7 @@ export type ChatContextArgumentsAgentRunFeature = {
   }
   feature: {
     id: string
-    status: Status
+    status: 'pending' | 'in_progress' | 'reviewable' | 'done' | 'blocked' | 'deferred' | 'moved'
     title: string
     description: string
     context: Array<string>
@@ -6285,6 +6327,11 @@ export type ChatContextArgumentsAgentRunFeature = {
       at: string
     }
     findings?: Array<FeatureFinding>
+    movedTo?: {
+      projectId: string
+      storyId: string
+      featureId: string
+    }
     createdAt: string
     updatedAt: string
     completedAt?: string
@@ -8692,6 +8739,26 @@ export type CliTurnImages = {
   missed: Array<CliTurnImageMissed>
 }
 
+export type NpmPlatform = {
+  os: string
+  cpu: string
+  libc?: string
+}
+
+export type LockedPlatformPackage = {
+  path: string
+  resolved: string
+  integrity: string
+}
+
+export type PlatformPackagesOutcome = {
+  added: Array<string>
+  failed: Array<{
+    path: string
+    reason: string
+  }>
+}
+
 export type CliChatAttachment = {
   file: string
   staged: CliStagedFile
@@ -10912,11 +10979,30 @@ export type AzureWorkItemComment = {
     uniqueName?: string
   }
   createdDate?: string
+  attachments?: Array<AzureWorkItemAttachment>
 }
 
 export type AzureWorkItemState = {
   name: string
   category?: 'Proposed' | 'InProgress' | 'Resolved' | 'Completed' | 'Removed'
+}
+
+export type AzureBoardColumnType = 'incoming' | 'inProgress' | 'outgoing'
+
+export type AzureBoardColumn = {
+  name: string
+  columnType?: 'incoming' | 'inProgress' | 'outgoing'
+  states: Array<string>
+}
+
+export type AzureBoard = {
+  name: string
+  columns: Array<AzureBoardColumn>
+}
+
+export type AzureBoardRef = {
+  id: string
+  name: string
 }
 
 export type AzureBoardsUser = {
@@ -11446,6 +11532,16 @@ export type JiraBoard = {
   projectKey?: string
 }
 
+export type JiraBoardColumn = {
+  name: string
+  statuses: Array<string>
+}
+
+export type JiraBoardColumns = {
+  board: JiraBoard
+  columns: Array<JiraBoardColumn>
+}
+
 export type JiraWorklog = {
   id: string
   author?: {
@@ -11495,6 +11591,22 @@ export type JiraIssueCreateInput = {
 export type JsonObject = {
   [key: string]: unknown
 }
+
+export type NpmConnection = {
+  registry: string
+  token: string
+}
+
+export type NpmConnectionCheck =
+  | {
+      ok: true
+      username: string
+    }
+  | {
+      ok: false
+      error: string
+      status?: number
+    }
 
 export type MethodParams = {
   [key: string]: string | number | boolean | unknown
@@ -11830,8 +11942,22 @@ export type CliConfigsActiveState = {
 
 export type AgentRunnerKind = 'api' | 'cli'
 
+export type AgentRunCliPick = {
+  cli: string
+  model?: string
+  credentialId?: string
+  effort?: string
+}
+
 export type AgentRunnerSelectionState = {
   activeRunnerKind?: 'api' | 'cli'
+  cli?: {
+    cli: string
+    model?: string
+    credentialId?: string
+    effort?: string
+  }
+  apiEffort?: string
 }
 
 export type RedactedLlmConfigEntry = {
@@ -12274,6 +12400,8 @@ export type DeploymentStepKind =
   | 'wait-ci'
   | 'wait-deploy'
   | 'merge'
+  | 'publish-npm'
+  | 'bump-dependents'
 
 export type DeploymentDeployService = 'amplify'
 
@@ -12377,6 +12505,67 @@ export type DeploymentSlackReport = {
   reason?: string
 }
 
+export type DeploymentPackFile = {
+  path: string
+  size: number
+}
+
+export type DeploymentPublishPlan = {
+  package: string
+  from: string
+  version: string
+  files: Array<DeploymentPackFile>
+}
+
+export type DeploymentPublishReport = {
+  package: string
+  from?: string
+  version: string
+  files?: Array<DeploymentPackFile>
+  alreadyPublished?: true
+  dryRun?: true
+}
+
+export type DeploymentDependencyField =
+  | 'dependencies'
+  | 'devDependencies'
+  | 'peerDependencies'
+  | 'optionalDependencies'
+
+export type DeploymentDependentState = 'changed' | 'pushed' | 'current' | 'linked'
+
+export type DeploymentDependentChange =
+  | {
+      state: 'changed'
+      field: DeploymentDependencyField
+      from: string
+      to: string
+      text: string
+    }
+  | {
+      state: 'current' | 'linked'
+      field: DeploymentDependencyField
+      from: string
+    }
+
+export type DeploymentDependentBump = {
+  projectId: string
+  state: DeploymentDependentState
+  field?: 'dependencies' | 'devDependencies' | 'peerDependencies' | 'optionalDependencies'
+  from?: string
+  to?: string
+  sha?: string
+}
+
+export type DeploymentRelease = {
+  package: string
+  version: string
+  url: string
+  tag: string
+  branch: string
+  alreadyPublished?: true
+}
+
 export type DeploymentStepAttempt = {
   startedAt: number
   endedAt?: number
@@ -12422,6 +12611,15 @@ export type DeploymentStepAttempt = {
     url: string
   }
   environment?: string
+  publish?: {
+    package: string
+    from?: string
+    version: string
+    files?: Array<DeploymentPackFile>
+    alreadyPublished?: true
+    dryRun?: true
+  }
+  bumps?: Array<DeploymentDependentBump>
 }
 
 export type DeploymentStepState = {
@@ -12447,6 +12645,13 @@ export type DeploymentPendingConfirmation = {
   branch: string
   sha: string
   commits: Array<DeploymentPendingCommit>
+  publish?: {
+    package: string
+    from: string
+    version: string
+    files: Array<DeploymentPackFile>
+  }
+  bumps?: Array<DeploymentDependentBump>
 }
 
 export type DeploymentDecisionAction =
@@ -12502,6 +12707,8 @@ export type DeploymentSignInDemand = {
   boundMs: number
 }
 
+export type DeploymentVersionInput = string
+
 export type DeploymentRun = {
   id: string
   projectId: string
@@ -12520,6 +12727,13 @@ export type DeploymentRun = {
     branch: string
     sha: string
     commits: Array<DeploymentPendingCommit>
+    publish?: {
+      package: string
+      from: string
+      version: string
+      files: Array<DeploymentPackFile>
+    }
+    bumps?: Array<DeploymentDependentBump>
   }
   pendingSkip?: {
     stepId: string
@@ -12546,6 +12760,16 @@ export type DeploymentRun = {
     reason: string
     endsAt?: number
     askedAt: number
+  }
+  version?: string
+  dryRun?: true
+  release?: {
+    package: string
+    version: string
+    url: string
+    tag: string
+    branch: string
+    alreadyPublished?: true
   }
   costUsd?: number
   createdAt: number
@@ -12650,12 +12874,50 @@ export type DeploymentDeployQuery = {
   branch: string
 }
 
+export type DeploymentPackageFacts = {
+  name: string
+  version: string
+  private?: true
+  scripts: Array<string>
+}
+
+export type DeploymentPackageUser = {
+  projectId: string
+}
+
+export type DeploymentNpmCommandResult = {
+  exitCode: number
+  timedOut?: boolean
+  aborted?: boolean
+  outputTail: string
+  stdout: string
+}
+
+export type DeploymentStepOutcome =
+  | {
+      kind: 'passed'
+      summary?: string
+      sha?: string
+    }
+  | {
+      kind: 'failed'
+      error: string
+      exitCode?: number
+    }
+  | {
+      kind: 'paused'
+    }
+
+export type DeploymentVersionBump = 'patch' | 'minor' | 'major'
+
 export type StartDeploymentInput = {
   projectId: string
   recipe: DeploymentRecipe
   title: string
   skipStepIds?: Array<string>
   decidedVia: string
+  version?: string
+  dryRun?: boolean
   groupRunId?: string
   agent?: {
     runner?: 'api' | 'cli'
@@ -12682,6 +12944,8 @@ export type StartDeploymentGroupInput = {
     recipe: DeploymentRecipe
     title: string
     skipStepIds?: Array<string>
+    version?: string
+    dryRun?: boolean
   }>
 }
 
@@ -14385,7 +14649,7 @@ export type FeatureRequestWaitSide = {
   features: Array<{
     id: string
     title: string
-    status: Status
+    status: 'pending' | 'in_progress' | 'reviewable' | 'done' | 'blocked' | 'deferred' | 'moved'
     blockers?: Array<string>
     questions?: Array<FeatureQuestion>
   }>
@@ -14480,7 +14744,7 @@ export type FeatureRequestPatch = {
 export type FeatureRequestOutcomeInput = {
   features?: Array<{
     title: string
-    status: Status
+    status: 'pending' | 'in_progress' | 'reviewable' | 'done' | 'blocked' | 'deferred' | 'moved'
     questions?: Array<FeatureQuestion>
   }>
   review?: {
@@ -14707,6 +14971,29 @@ export type GrepFilesQuery = {
   limit?: number
   context?: number
 }
+
+export type GrepLineOptions = {
+  limit?: number
+  context?: number
+}
+
+export type GrepLine = {
+  text: string
+  line: number
+  match: boolean
+}
+
+export type GrepFound =
+  | {
+      notice: true
+      text: string
+    }
+  | {
+      notice: false
+      lines: Array<GrepLine>
+      totalMatches: number
+      limit?: number
+    }
 
 export type GrepFilesResult =
   | {
@@ -15420,6 +15707,7 @@ export type GitPushRefWithCredentialOptions = {
   forceWithLease?: {
     expect?: string
   }
+  tags?: Array<string>
   timeoutMs?: number
 }
 
@@ -16256,6 +16544,37 @@ export type GroupStoryLink = {
   storyId: string
 }
 
+export type GroupStoryNewProjectFeature = {
+  title: string
+  description: string
+  acceptance: string
+  context?: Array<string>
+}
+
+export type ProcessGroupNewProjectRemote = 'github' | 'none'
+
+export type ProcessGroupNewProjectPlan = {
+  projectId: string
+  title: string
+  path: string
+  scaffoldFrom: string
+  remote: ProcessGroupNewProjectRemote
+  groupId: string
+}
+
+export type GroupStoryNewProject = {
+  projectId: string
+  title: string
+  path: string
+  scaffoldFrom: string
+  remote: 'github' | 'none'
+  groupId: string
+  storyTitle?: string
+  features?: Array<GroupStoryNewProjectFeature>
+  dependsOn?: Array<string>
+  neededBy?: Array<string>
+}
+
 export type PlanChangeQuestion = {
   question: string
   answer?: string
@@ -16302,6 +16621,7 @@ export type GroupStory = {
   description: string
   parts: Array<GroupStoryPart>
   links?: Array<GroupStoryLink>
+  newProjects?: Array<GroupStoryNewProject>
   externalIds?: Array<ExternalRef>
   approvedProposal?: {
     actionId: string
@@ -16318,6 +16638,7 @@ export type GroupStoryCreateInput = {
   description?: string
   parts: Array<GroupStoryPart>
   links?: Array<GroupStoryLink>
+  newProjects?: Array<GroupStoryNewProject>
   externalIds?: Array<ExternalRef>
   approvedProposal?: {
     actionId: string
@@ -16331,6 +16652,7 @@ export type GroupStoryUpdateInput = {
   description?: string
   parts?: Array<GroupStoryPart>
   links?: Array<GroupStoryLink>
+  newProjects?: Array<GroupStoryNewProject>
   externalIds?: Array<ExternalRef>
   approvedProposal?: {
     actionId: string
@@ -16401,7 +16723,7 @@ export type GroupStoryPartStory = {
     blockers?: Array<string>
   } & {
     features: Array<{
-      status: Status
+      status: 'pending' | 'in_progress' | 'reviewable' | 'done' | 'blocked' | 'deferred' | 'moved'
     }>
   }
 }
@@ -16413,7 +16735,17 @@ export type GroupStoryPlan = {
   }
   tracked: Array<string>
   problems: Array<string>
-  status?: 'pending' | 'in_progress' | 'reviewable' | 'done' | 'blocked' | 'deferred'
+  status?: 'pending' | 'in_progress' | 'reviewable' | 'done' | 'blocked' | 'deferred' | 'moved'
+}
+
+export type GroupStoryNewProjectLeg = {
+  projectId: string
+  storyId: string
+  dependsOn: Array<string>
+  newStory: {
+    title: string
+    features: Array<GroupStoryNewProjectFeature>
+  }
 }
 
 export type HostFileSample = {
@@ -16756,6 +17088,7 @@ export type LiveCheckProjectFacts = {
     mobileFakeDataIos?: string
     mobileCaptureProblem?: string
     proofData?: 'fake-data' | 'live'
+    signOffRecording?: boolean
     changedPaths?: Array<string>
   }
   accounts: TestAccountsSummary
@@ -17464,7 +17797,7 @@ export type McpSignInFailure = {
   message?: string
 }
 
-export type McpServerSource = 'project' | 'group'
+export type McpServerSource = 'project' | 'group' | 'connection'
 
 export type ResolvedMcpServer = {
   connection: McpServerConnection
@@ -17573,6 +17906,16 @@ export type McpOAuthTokenFields = {
   refreshToken: string | unknown
   expiresAt: string | unknown
   scopes: Array<string> | unknown
+}
+
+export type McpServerEntry = {
+  id: string
+  name: string
+  provider: string
+  baseUrl?: string
+  config?: {
+    [key: string]: string
+  }
 }
 
 export type McpHostJobNote = {
@@ -18895,6 +19238,7 @@ export type HostPackageInstallResult = {
   exitCode: number | unknown
   changedFiles: Array<string>
   output?: string
+  linkedLocally?: Array<string>
   agentInstruction: string
 }
 
@@ -20618,6 +20962,19 @@ export type ProcessQueueWait = {
   since: number
   scope?: 'project' | 'host' | 'launch'
   position?: number
+  holder?: {
+    kind: 'check' | 'ui-build' | 'mobile-build' | 'compile' | 'generator'
+    label: string
+    since: number
+    owner?: {
+      title: string
+      reason: string
+      runId?: string
+      stepId?: string
+      agentRunId?: string
+    }
+    waitingForMachine?: boolean
+  }
 }
 
 export type ProcessQueuedFor = {
@@ -21086,6 +21443,19 @@ export type ProcessLedgerEntry = {
     since: number
     scope?: 'project' | 'host' | 'launch'
     position?: number
+    holder?: {
+      kind: 'check' | 'ui-build' | 'mobile-build' | 'compile' | 'generator'
+      label: string
+      since: number
+      owner?: {
+        title: string
+        reason: string
+        runId?: string
+        stepId?: string
+        agentRunId?: string
+      }
+      waitingForMachine?: boolean
+    }
   }
   queuedFor?: Array<ProcessQueuedFor>
   checksTime?: {
@@ -23497,6 +23867,17 @@ export type ProcessGroupPlanHold = {
   checks?: Array<ProcessGroupPlanCheck>
 }
 
+export type ProcessGroupNewProject = {
+  projectId: string
+  title: string
+  path: string
+  scaffoldFrom: string
+  remote: 'github' | 'none'
+  groupId: string
+  createdAt?: number
+  error?: string
+}
+
 export type ProcessGroupLegStatus =
   | 'planning'
   | 'blocked'
@@ -23882,6 +24263,7 @@ export type ProcessGroupParkReason =
   | 'sign-off'
   | 'sign-off-failed'
   | 'awaiting-review'
+  | 'new-project-failed'
 
 export type ProcessGroupContractBlock = {
   consumerId: string
@@ -24048,6 +24430,7 @@ export type ProcessGroupRun = {
     }
     checks?: Array<ProcessGroupPlanCheck>
   }
+  newProjects?: Array<ProcessGroupNewProject>
   planApprovedDismissedAt?: number
   legs: Array<ProcessGroupLeg>
   signOffs?: Array<ProcessGroupSignOffRecord>
@@ -25962,6 +26345,7 @@ export type ProjectSpecCreateInput = {
       connectorWriteBack?: boolean
       autoMerge?: boolean
       autoFollowUp?: boolean
+      signOffRecording?: boolean
     }
     checkEnv?: {
       values?: {
@@ -26090,6 +26474,7 @@ export type ProjectSpecEditInput = {
       connectorWriteBack?: boolean
       autoMerge?: boolean
       autoFollowUp?: boolean
+      signOffRecording?: boolean
     }
     checkEnv?: {
       values?: {
@@ -26341,6 +26726,14 @@ export type ProjectCheckSiblingSnapshot = {
   uncommittedLeftOut?: boolean
 }
 
+export type ProjectPackageSpecKind = 'path' | 'workspace' | 'registry'
+
+export type ProjectPackageLocalLink = {
+  packageName: string
+  kind: ProjectPackageSpecKind
+  toRoot: string
+}
+
 export type ProjectCheckHostTreeOptions = {
   branch?: string
   isolate?: boolean
@@ -26348,6 +26741,7 @@ export type ProjectCheckHostTreeOptions = {
   siblingSnapshots?: Array<ProjectCheckSiblingSnapshot>
   installFromLockfile?: boolean
   signal?: unknown
+  packageLinks?: Array<ProjectPackageLocalLink>
 }
 
 export type ProjectCheckBaselineCache = unknown
@@ -26381,6 +26775,19 @@ export type ProjectCheckQueueWait = {
   reason: string
   since: number
   position?: number
+  holder?: {
+    kind: 'check' | 'ui-build' | 'mobile-build' | 'compile' | 'generator'
+    label: string
+    since: number
+    owner?: {
+      title: string
+      reason: string
+      runId?: string
+      stepId?: string
+      agentRunId?: string
+    }
+    waitingForMachine?: boolean
+  }
 }
 
 export type ProjectCheckQueueEntry = {
@@ -26409,6 +26816,37 @@ export type MachineWorkQueueWaiting = {
   label: string
   since: number
   position: number
+}
+
+export type ProjectCheckTurnWaiting = {
+  kind: 'check' | 'ui-build' | 'mobile-build' | 'compile' | 'generator'
+  label: string
+  since: number
+  position: number
+  owner?: {
+    title: string
+    reason: string
+    runId?: string
+    stepId?: string
+    agentRunId?: string
+  }
+}
+
+export type ProjectCheckTurnSnapshot = {
+  holder?: {
+    kind: 'check' | 'ui-build' | 'mobile-build' | 'compile' | 'generator'
+    label: string
+    since: number
+    owner?: {
+      title: string
+      reason: string
+      runId?: string
+      stepId?: string
+      agentRunId?: string
+    }
+    waitingForMachine?: boolean
+  }
+  waiting: Array<ProjectCheckTurnWaiting>
 }
 
 export type MachineWorkQueueSnapshot = {
@@ -26541,6 +26979,12 @@ export type SandboxDependencyFacts = {
   outOfTreeLinks?: Array<string>
 }
 
+export type SandboxLocalPackage = {
+  packageName: string
+  tarball: string
+  file: string
+}
+
 export type SandboxDependencyPlan = {
   manager: SandboxDependencyManager
   command: string
@@ -26555,6 +26999,15 @@ export type SandboxDependencyPlan = {
     [key: string]: string
   }
   pathPrepend: Array<string>
+  localPackages?: Array<SandboxLocalPackage>
+}
+
+export type SandboxLocalPackagesPacked = {
+  packages: Array<SandboxLocalPackage>
+  failures: Array<{
+    packageName: string
+    reason: string
+  }>
 }
 
 export type SandboxDependencyOutcome =
@@ -26642,6 +27095,7 @@ export type ProjectCheckPlacementDecision =
           [key: string]: string
         }
         pathPrepend: Array<string>
+        localPackages?: Array<SandboxLocalPackage>
       }
     }
 
@@ -27791,6 +28245,87 @@ export type LegacyNoteStorePlan = {
       }
 }
 
+export type ProjectPackageDependencyField =
+  | 'dependencies'
+  | 'devDependencies'
+  | 'optionalDependencies'
+  | 'peerDependencies'
+
+export type ProjectPackageManifestFacts = {
+  projectId: string
+  root?: string
+  manifest?: {
+    [key: string]: unknown
+  }
+}
+
+export type ProjectPackageLink = {
+  fromProjectId: string
+  toProjectId: string
+  packageName: string
+  spec: string
+  kind: ProjectPackageSpecKind
+  field: ProjectPackageDependencyField
+  toRoot?: string
+}
+
+export type LinkedLocalPackageOutcome =
+  | 'linked'
+  | 'replaced-copy'
+  | 'replaced-link'
+  | 'unchanged'
+  | 'skipped'
+
+export type LinkedLocalPackage = {
+  packageName: string
+  target: string
+  outcome: LinkedLocalPackageOutcome
+  reason?: string
+}
+
+export type LinkLocalPackagesResult = {
+  packages: Array<LinkedLocalPackage>
+  separated: Array<string>
+}
+
+export type ProjectScaffoldSourceEntry = {
+  name: string
+  isFile: boolean
+}
+
+export type ProjectScaffoldTarget = {
+  name: string
+  description: string
+}
+
+export type ProjectScaffoldPlan = {
+  copy: Array<string>
+  skipped: Array<string>
+  packageJson: {
+    [key: string]: unknown
+  }
+  written: {
+    [key: string]: string
+  }
+}
+
+export type ProjectScaffoldInput = {
+  name: string
+  description: string
+  sourcePath: string
+  targetPath: string
+  branch?: string
+  author?: {
+    name: string
+    email: string
+  }
+}
+
+export type ProjectScaffoldResult = {
+  files: Array<string>
+  commit: string
+}
+
 export type ProjectScript = {
   name: string
   body: string
@@ -27912,6 +28447,25 @@ export type GroupTicketTabsRead = {
   custom: boolean
 }
 
+export type GroupTicketBoardColumnKind = 'incoming' | 'inProgress' | 'outgoing'
+
+export type GroupTicketBoardColumn = {
+  name: string
+  statuses: Array<string>
+  kind?: 'incoming' | 'inProgress' | 'outgoing'
+}
+
+export type GroupTicketBoardStatus = {
+  name: string
+  category?: 'new' | 'indeterminate' | 'done'
+}
+
+export type GroupTicketBoardColumns = {
+  boardName: string
+  columns: Array<GroupTicketBoardColumn>
+  otherStatuses?: Array<GroupTicketBoardStatus>
+}
+
 export type ProjectGroupMembershipChange = {
   projectId: string
   retireId?: string
@@ -27940,6 +28494,7 @@ export type ProjectsGroupCreateInput = {
     connectorWriteBack?: boolean
     autoMerge?: boolean
     autoFollowUp?: boolean
+    signOffRecording?: boolean
   }
   serveStack?: {
     entry: string
@@ -28037,7 +28592,7 @@ export type FeatureCreateInput = {
   description: string
   context: Array<string>
 } & {
-  status?: 'pending' | 'in_progress' | 'reviewable' | 'done' | 'blocked' | 'deferred'
+  status?: 'pending' | 'in_progress' | 'reviewable' | 'done' | 'blocked' | 'deferred' | 'moved'
   plan?: string
   kind?: 'design' | 'code'
   followUp?: 'code-review'
@@ -28087,8 +28642,14 @@ export type FakeDataSources = {
   }
 }
 
+export type LiveProofProject = {
+  proofData?: 'fake-data' | 'live'
+  signOffRecording?: boolean
+}
+
 export type LiveProofScreensInput = {
   proofData?: 'fake-data' | 'live'
+  signOffRecording?: boolean
   mockBackend?: boolean
 }
 
@@ -28311,6 +28872,7 @@ export type ProofScopeInput = {
     mobileFakeDataIos?: string
     mobileCaptureProblem?: string
     proofData?: 'fake-data' | 'live'
+    signOffRecording?: boolean
     changedPaths?: Array<string>
   }
   isUiApp?: boolean
@@ -28329,6 +28891,7 @@ export type ProofScopeProjectSource = {
     isUiApp?: unknown
     processProofData?: unknown
   }
+  signOffRecording?: boolean
   id: string
 }
 
@@ -28352,6 +28915,7 @@ export type ProofScopeReadOptions = {
     mobileFakeDataIos?: string
     mobileCaptureProblem?: string
     proofData?: 'fake-data' | 'live'
+    signOffRecording?: boolean
     changedPaths?: Array<string>
   }
   workspace?: Array<ProofScopeWorkspaceProject>
@@ -28472,6 +29036,7 @@ export type LaunchProofPlanInput = {
     overCap: boolean
   }
   proofData?: 'fake-data' | 'live'
+  signOffRecording?: boolean
   backendProvenBy?: string
   scope?: {
     kind: ProofScopeKind
@@ -32795,6 +33360,9 @@ export type CaptureToolSet = {
     | 'setCliModelEffort'
     | 'getActiveRunnerKind'
     | 'setActiveRunnerKind'
+    | 'getAgentRunnerSelection'
+    | 'setAgentRunCliPick'
+    | 'setAgentRunApiEffort'
     | 'listWebSearchKeys'
     | 'getWebSearchKey'
     | 'setWebSearchKey'
@@ -33091,6 +33659,7 @@ export type CaptureToolSet = {
     | 'deleteFeature'
     | 'setFeatureStatus'
     | 'removeBlocker'
+    | 'moveFeature'
     | 'addStoryNote'
     | 'updateStoryNote'
     | 'removeStoryNote'
@@ -33401,6 +33970,9 @@ export type CaptureToolSet = {
     | 'setCliModelEffort'
     | 'getActiveRunnerKind'
     | 'setActiveRunnerKind'
+    | 'getAgentRunnerSelection'
+    | 'setAgentRunCliPick'
+    | 'setAgentRunApiEffort'
     | 'listWebSearchKeys'
     | 'getWebSearchKey'
     | 'setWebSearchKey'
@@ -33697,6 +34269,7 @@ export type CaptureToolSet = {
     | 'deleteFeature'
     | 'setFeatureStatus'
     | 'removeBlocker'
+    | 'moveFeature'
     | 'addStoryNote'
     | 'updateStoryNote'
     | 'removeStoryNote'
@@ -34014,6 +34587,9 @@ export type CaptureToolSet = {
     | 'setCliModelEffort'
     | 'getActiveRunnerKind'
     | 'setActiveRunnerKind'
+    | 'getAgentRunnerSelection'
+    | 'setAgentRunCliPick'
+    | 'setAgentRunApiEffort'
     | 'listWebSearchKeys'
     | 'getWebSearchKey'
     | 'setWebSearchKey'
@@ -34310,6 +34886,7 @@ export type CaptureToolSet = {
     | 'deleteFeature'
     | 'setFeatureStatus'
     | 'removeBlocker'
+    | 'moveFeature'
     | 'addStoryNote'
     | 'updateStoryNote'
     | 'removeStoryNote'
@@ -34620,6 +35197,9 @@ export type CaptureToolSet = {
     | 'setCliModelEffort'
     | 'getActiveRunnerKind'
     | 'setActiveRunnerKind'
+    | 'getAgentRunnerSelection'
+    | 'setAgentRunCliPick'
+    | 'setAgentRunApiEffort'
     | 'listWebSearchKeys'
     | 'getWebSearchKey'
     | 'setWebSearchKey'
@@ -34916,6 +35496,7 @@ export type CaptureToolSet = {
     | 'deleteFeature'
     | 'setFeatureStatus'
     | 'removeBlocker'
+    | 'moveFeature'
     | 'addStoryNote'
     | 'updateStoryNote'
     | 'removeStoryNote'
@@ -35227,6 +35808,9 @@ export type CaptureToolSet = {
     | 'setCliModelEffort'
     | 'getActiveRunnerKind'
     | 'setActiveRunnerKind'
+    | 'getAgentRunnerSelection'
+    | 'setAgentRunCliPick'
+    | 'setAgentRunApiEffort'
     | 'listWebSearchKeys'
     | 'getWebSearchKey'
     | 'setWebSearchKey'
@@ -35523,6 +36107,7 @@ export type CaptureToolSet = {
     | 'deleteFeature'
     | 'setFeatureStatus'
     | 'removeBlocker'
+    | 'moveFeature'
     | 'addStoryNote'
     | 'updateStoryNote'
     | 'removeStoryNote'
@@ -35833,6 +36418,9 @@ export type CaptureToolSet = {
     | 'setCliModelEffort'
     | 'getActiveRunnerKind'
     | 'setActiveRunnerKind'
+    | 'getAgentRunnerSelection'
+    | 'setAgentRunCliPick'
+    | 'setAgentRunApiEffort'
     | 'listWebSearchKeys'
     | 'getWebSearchKey'
     | 'setWebSearchKey'
@@ -36129,6 +36717,7 @@ export type CaptureToolSet = {
     | 'deleteFeature'
     | 'setFeatureStatus'
     | 'removeBlocker'
+    | 'moveFeature'
     | 'addStoryNote'
     | 'updateStoryNote'
     | 'removeStoryNote'
@@ -36942,7 +37531,7 @@ export type ScriptFeature = {
   acceptance?: string
   setup?: 'fake-data' | 'dev-simulation'
   followUp?: 'code-review'
-  status?: 'pending' | 'in_progress' | 'reviewable' | 'done' | 'blocked' | 'deferred'
+  status?: 'pending' | 'in_progress' | 'reviewable' | 'done' | 'blocked' | 'deferred' | 'moved'
   proofPlan?: {
     kinds: Array<
       | 'unit-tests'
@@ -37070,11 +37659,13 @@ export type SignOffOutputLegChecks = {
 
 export type SignOffOutputBriefFacts = {
   legs?: Array<SignOffOutputLegChecks>
+  signOffRecording: boolean
 }
 
 export type SignOffOutputDeliveryCheck = {
   template?: string
   branch?: string
+  signOffRecording: boolean
 }
 
 export type TicketRecordingExtraInput = {
@@ -37357,7 +37948,7 @@ export type AwaitedWorkObservation = {
     status: Status
     features: Array<{
       id: string
-      status: Status
+      status: 'pending' | 'in_progress' | 'reviewable' | 'done' | 'blocked' | 'deferred' | 'moved'
       followUp?: 'code-review'
     }>
   }
@@ -37507,7 +38098,7 @@ export type FeatureEditInput = {
   description?: string
   context?: Array<string>
 } & {
-  status?: 'pending' | 'in_progress' | 'reviewable' | 'done' | 'blocked' | 'deferred'
+  status?: 'pending' | 'in_progress' | 'reviewable' | 'done' | 'blocked' | 'deferred' | 'moved'
   plan?: string
   kind?: 'design' | 'code'
   followUp?: 'code-review'
@@ -37639,6 +38230,7 @@ export type RetireQuestionsOptions = {
   answer?: string
   askedSince?: string
   askedBefore?: string
+  blockersOnly?: boolean
 }
 
 export type AcceptanceProject = {
@@ -37650,6 +38242,18 @@ export type AcceptanceProject = {
 export type AcceptanceProjects = {
   project: AcceptanceProject
   known: Array<AcceptanceProject>
+}
+
+export type FeatureMoveTarget = {
+  projectId: string
+  storyId?: string
+  storyTitle?: string
+}
+
+export type FeatureMoveResult = {
+  movedTo: FeatureMovedTo
+  source: Story
+  target: Story
 }
 
 export type FeatureLandingCandidate = {
@@ -37701,7 +38305,7 @@ export type AgentStory = Story & {
 export type FeatureSummary = {
   id: string
   title: string
-  status: Status
+  status: 'pending' | 'in_progress' | 'reviewable' | 'done' | 'blocked' | 'deferred' | 'moved'
 }
 
 export type StorySummary = {
@@ -37735,6 +38339,34 @@ export type StoryNoteListing = {
   featureId?: string
 }
 
+export type StoryWriteItem = {
+  id: string
+  title: string
+  status: Status
+}
+
+export type StoryWriteResult = {
+  done: string
+  storyId: string
+  story: StoryWriteItem
+  feature?: {
+    id: string
+    title: string
+    status: Status
+  }
+  changed?: {
+    [key: string]: string
+  }
+  more: string
+}
+
+export type StoryWrite = {
+  action: string
+  featureId?: string
+  fields?: Array<string>
+  dryRun?: boolean
+}
+
 export type StoryDeletion = {
   deleted: {
     id: string
@@ -37758,6 +38390,7 @@ export type StoryFeatureCensus = {
   inProgress: number
   blocked: number
   deferred: number
+  moved: number
   outstanding: number
   signOffReady: boolean
   label: string
@@ -37799,7 +38432,7 @@ export type StoryReadiness = {
 export type StoryEditInput = {
   title?: string
   description?: string
-  status?: 'pending' | 'in_progress' | 'reviewable' | 'done' | 'blocked' | 'deferred'
+  status?: 'pending' | 'in_progress' | 'reviewable' | 'done' | 'blocked' | 'deferred' | 'moved'
   blockers?: Array<string>
   rejection?: string
   proofPlan?: {
@@ -37882,6 +38515,7 @@ export type WorkHandoverInput = {
     inProgress: number
     blocked: number
     deferred: number
+    moved: number
     outstanding: number
     signOffReady: boolean
     label: string
@@ -37918,7 +38552,7 @@ export type StoryBlockerWait = {
 export type WorkableFeature = {
   id: string
   title: string
-  status: Status
+  status: 'pending' | 'in_progress' | 'reviewable' | 'done' | 'blocked' | 'deferred' | 'moved'
   blockers?: Array<string>
   kind?: 'design' | 'code'
 }
@@ -39006,6 +39640,28 @@ export type ToolMissStats = {
 
 export type Args = {
   [key: string]: unknown
+}
+
+export type ToolArgScopedSynonyms = {
+  tool: string
+  at: string
+  field: string
+  words: Array<string>
+  several?: 'largest'
+}
+
+export type ToolArgLineWindow = {
+  tools: Array<string>
+  offset: string
+  count: string
+  first: string
+  last: string
+}
+
+export type ToolArgSpreadList = {
+  tool: string
+  at: string
+  text: string
 }
 
 export type ToolArgCorrected = {
@@ -42062,6 +42718,7 @@ export type StartProcessGroupRunInput = {
     }
     checks?: Array<ProcessGroupPlanCheck>
   }
+  newProjects?: Array<ProcessGroupNewProjectPlan>
   id?: string
   groupId: string
   title: string
@@ -42189,6 +42846,18 @@ export type LegRoles = {
 export type ProcessGroupLegBaseChange = {
   baseBranch?: string | unknown
   stackAfter?: string | unknown
+}
+
+export type ProcessGroupCreatePlannedProjectInput = {
+  group: ProcessGroupRun
+  project: ProcessGroupNewProject
+  legs: Array<ProcessGroupLeg>
+}
+
+export type ProcessGroupCreatedProject = {
+  storyIds?: {
+    [key: string]: string
+  }
 }
 
 export type ProcessHandFinishInput = {
@@ -47901,6 +48570,19 @@ export type ProcessStepState = {
       since: number
       scope?: 'project' | 'host' | 'launch'
       position?: number
+      holder?: {
+        kind: 'check' | 'ui-build' | 'mobile-build' | 'compile' | 'generator'
+        label: string
+        since: number
+        owner?: {
+          title: string
+          reason: string
+          runId?: string
+          stepId?: string
+          agentRunId?: string
+        }
+        waitingForMachine?: boolean
+      }
     }
     queuedFor?: Array<ProcessQueuedFor>
     checksTime?: {
@@ -48318,6 +49000,7 @@ export type ProcessGroupResumeChoice =
   | 'retry-sign-off'
   | 'refresh-contract'
   | 'recheck-contract'
+  | 'retry-new-project'
   | 'abandon'
 
 export type ProcessGroupParkChoice = {
@@ -49981,79 +50664,6 @@ export type ProcessAgentPauseView = {
   actions: Array<'resume' | 'retry' | 'stop'>
 }
 
-export type ToolArgSpreadList = {
-  tool: string
-  at: string
-  text: string
-}
-
-export type GrepFound =
-  | {
-      notice: true
-      text: string
-    }
-  | {
-      notice: false
-      lines: Array<GrepLine>
-      totalMatches: number
-      limit?: number
-    }
-
-export type ToolArgScopedSynonyms = {
-  tool: string
-  at: string
-  field: string
-  words: Array<string>
-  several?: 'largest'
-}
-
-export type ToolArgLineWindow = {
-  tools: Array<string>
-  offset: string
-  count: string
-  first: string
-  last: string
-}
-
-export type StoryWrite = {
-  action: string
-  featureId?: string
-  fields?: Array<string>
-  dryRun?: boolean
-}
-
-export type StoryWriteItem = {
-  id: string
-  title: string
-  status: Status
-}
-
-export type StoryWriteResult = {
-  done: string
-  storyId: string
-  story: StoryWriteItem
-  feature?: {
-    id: string
-    title: string
-    status: Status
-  }
-  changed?: {
-    [key: string]: string
-  }
-  more: string
-}
-
-export type GrepLine = {
-  text: string
-  line: number
-  match: boolean
-}
-
-export type GrepLineOptions = {
-  limit?: number
-  context?: number
-}
-
 export type HealthData = {
   body?: never
   path?: never
@@ -51250,6 +51860,7 @@ export type ListProjectsGroupsResponses = {
       connectorWriteBack?: boolean
       autoMerge?: boolean
       autoFollowUp?: boolean
+      signOffRecording?: boolean
     }
     serveStack?: {
       entry: string
@@ -51317,6 +51928,7 @@ export type CreateProjectsGroupResponses = {
       connectorWriteBack?: boolean
       autoMerge?: boolean
       autoFollowUp?: boolean
+      signOffRecording?: boolean
     }
     serveStack?: {
       entry: string
@@ -51454,6 +52066,43 @@ export type GetProjectsGroupConstellationResponses = {
 export type GetProjectsGroupConstellationResponse =
   GetProjectsGroupConstellationResponses[keyof GetProjectsGroupConstellationResponses]
 
+export type ListGroupPackageLinksData = {
+  body?: never
+  path: {
+    groupId: string
+  }
+  query?: never
+  url: '/api/v1/groups/{groupId}/package-links'
+}
+
+export type ListGroupPackageLinksErrors = {
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type ListGroupPackageLinksError =
+  ListGroupPackageLinksErrors[keyof ListGroupPackageLinksErrors]
+
+export type ListGroupPackageLinksResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    links: Array<ProjectPackageLink>
+  }
+}
+
+export type ListGroupPackageLinksResponse =
+  ListGroupPackageLinksResponses[keyof ListGroupPackageLinksResponses]
+
 export type DeleteProjectsGroupData = {
   body?: never
   path: {
@@ -51484,6 +52133,7 @@ export type DeleteProjectsGroupResponses = {
       connectorWriteBack?: boolean
       autoMerge?: boolean
       autoFollowUp?: boolean
+      signOffRecording?: boolean
     }
     serveStack?: {
       entry: string
@@ -51553,6 +52203,7 @@ export type GetProjectsGroupResponses = {
       connectorWriteBack?: boolean
       autoMerge?: boolean
       autoFollowUp?: boolean
+      signOffRecording?: boolean
     }
     serveStack?: {
       entry: string
@@ -51631,6 +52282,7 @@ export type UpdateProjectsGroupResponses = {
       connectorWriteBack?: boolean
       autoMerge?: boolean
       autoFollowUp?: boolean
+      signOffRecording?: boolean
     }
     serveStack?: {
       entry: string
@@ -51701,6 +52353,7 @@ export type ReorderProjectInGroupResponses = {
       connectorWriteBack?: boolean
       autoMerge?: boolean
       autoFollowUp?: boolean
+      signOffRecording?: boolean
     }
     serveStack?: {
       entry: string
@@ -51769,6 +52422,7 @@ export type ReorderProjectsGroupsResponses = {
       connectorWriteBack?: boolean
       autoMerge?: boolean
       autoFollowUp?: boolean
+      signOffRecording?: boolean
     }
     serveStack?: {
       entry: string
@@ -52376,6 +53030,66 @@ export type StartGroupMcpServerSignInResponses = {
 
 export type StartGroupMcpServerSignInResponse =
   StartGroupMcpServerSignInResponses[keyof StartGroupMcpServerSignInResponses]
+
+export type MoveGroupMcpServerToConnectionsData = {
+  body?: never
+  path: {
+    id: string
+    serverId: string
+  }
+  query?: never
+  url: '/api/v1/projects-groups/{id}/mcp-servers/{serverId}/move-to-connections'
+}
+
+export type MoveGroupMcpServerToConnectionsErrors = {
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type MoveGroupMcpServerToConnectionsError =
+  MoveGroupMcpServerToConnectionsErrors[keyof MoveGroupMcpServerToConnectionsErrors]
+
+export type MoveGroupMcpServerToConnectionsResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    id: string
+    name: string
+    url: string
+    authType: 'none' | 'bearer' | 'oauth'
+    hasCredential: boolean
+    /**
+     * The person says it only reads: its tools run unasked, and runs get them.
+     */
+    onlyReads: boolean
+    client?: {
+      clientId: string
+      /**
+       * The return address registered with the client.
+       */
+      redirectUrl?: string
+      hasClientSecret: boolean
+    }
+    /**
+     * Why its last sign-in failed, until the next one starts.
+     */
+    signInFailure?: string
+    source: McpServerSource
+    groupId?: string
+  }
+}
+
+export type MoveGroupMcpServerToConnectionsResponse =
+  MoveGroupMcpServerToConnectionsResponses[keyof MoveGroupMcpServerToConnectionsResponses]
 
 export type TestGroupMcpServerData = {
   body?: never
@@ -53007,6 +53721,66 @@ export type StartProjectMcpServerSignInResponses = {
 export type StartProjectMcpServerSignInResponse =
   StartProjectMcpServerSignInResponses[keyof StartProjectMcpServerSignInResponses]
 
+export type MoveProjectMcpServerToConnectionsData = {
+  body?: never
+  path: {
+    id: string
+    serverId: string
+  }
+  query?: never
+  url: '/api/v1/projects/{id}/mcp-servers/{serverId}/move-to-connections'
+}
+
+export type MoveProjectMcpServerToConnectionsErrors = {
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type MoveProjectMcpServerToConnectionsError =
+  MoveProjectMcpServerToConnectionsErrors[keyof MoveProjectMcpServerToConnectionsErrors]
+
+export type MoveProjectMcpServerToConnectionsResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    id: string
+    name: string
+    url: string
+    authType: 'none' | 'bearer' | 'oauth'
+    hasCredential: boolean
+    /**
+     * The person says it only reads: its tools run unasked, and runs get them.
+     */
+    onlyReads: boolean
+    client?: {
+      clientId: string
+      /**
+       * The return address registered with the client.
+       */
+      redirectUrl?: string
+      hasClientSecret: boolean
+    }
+    /**
+     * Why its last sign-in failed, until the next one starts.
+     */
+    signInFailure?: string
+    source: McpServerSource
+    groupId?: string
+  }
+}
+
+export type MoveProjectMcpServerToConnectionsResponse =
+  MoveProjectMcpServerToConnectionsResponses[keyof MoveProjectMcpServerToConnectionsResponses]
+
 export type TestProjectMcpServerData = {
   body?: never
   path: {
@@ -53584,6 +54358,53 @@ export type AnswerFeatureQuestionResponses = {
 
 export type AnswerFeatureQuestionResponse =
   AnswerFeatureQuestionResponses[keyof AnswerFeatureQuestionResponses]
+
+export type MoveFeatureData = {
+  body: {
+    target: FeatureMoveTarget
+  }
+  path: {
+    projectId: string
+    storyId: string
+    featureId: string
+  }
+  query?: never
+  url: '/api/v1/projects/{projectId}/stories/{storyId}/features/{featureId}/move'
+}
+
+export type MoveFeatureErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type MoveFeatureError = MoveFeatureErrors[keyof MoveFeatureErrors]
+
+export type MoveFeatureResponses = {
+  /**
+   * Default Response
+   */
+  200: FeatureMoveResult
+}
+
+export type MoveFeatureResponse = MoveFeatureResponses[keyof MoveFeatureResponses]
 
 export type ReorderFeaturesData = {
   body: ReorderPayload
@@ -59106,7 +59927,23 @@ export type PreviewProcessGroupRunData = {
     groupId: string
     legs: Array<{
       projectId: string
-      storyId: string
+      /**
+       * The story it works. A leg in a new project has none yet: this is only its key for `dependsOn` (the project id when absent).
+       */
+      storyId?: string
+      /**
+       * A leg in a new project: its story’s title.
+       */
+      newStoryTitle?: string
+      /**
+       * A leg in a new project: the features its story gets.
+       */
+      features?: Array<{
+        title: string
+        description: string
+        acceptance: string
+        context?: Array<string>
+      }>
       /**
        * Projects of this launch whose leg must be merged before this one starts.
        */
@@ -59120,6 +59957,17 @@ export type PreviewProcessGroupRunData = {
        * The work elsewhere this leg’s run waits for before its proof; an empty list waits for nothing.
        */
       waitsFor?: Array<ProcessWaitFor>
+    }>
+    /**
+     * Projects the launch creates once approved, before any leg starts: each checked against this machine.
+     */
+    newProjects?: Array<{
+      projectId: string
+      title: string
+      path: string
+      scaffoldFrom: string
+      remote: string
+      groupId?: string
     }>
     /**
      * The group story this launches, so the card can name its ticket.
@@ -59160,6 +60008,10 @@ export type PreviewProcessGroupRunResponses = {
     groupTitle?: string
     buildMode?: 'merge-first' | 'on-branch'
     legs: Array<{
+      /**
+       * It works in a project the launch creates once approved: it has no story yet.
+       */
+      newProject?: boolean
       projectId: string
       projectTitle: string
       storyId: string
@@ -59246,6 +60098,10 @@ export type PreviewProcessGroupRunResponses = {
      * Leg ids by dependency level: each level starts once the one before is merged.
      */
     waves: Array<Array<string>>
+    /**
+     * The projects the launch creates once approved, before any leg starts.
+     */
+    newProjects?: Array<ProcessGroupNewProjectPlan>
     problems: Array<string>
     ticketMove?: {
       ticketKey: string
@@ -59899,6 +60755,10 @@ export type GetProcessGroupSignOffResponses = {
     }>
     outputs: Array<SignOffOutputView>
     goingLive: ProcessGroupGoingLive
+    /**
+     * Whether a person records the group's work at sign-off: the group's own signOffRecording capability. False: show no recording area and ask for no Loom link.
+     */
+    recordingRequired: boolean
     recording: TicketRecording
     attachments: Array<{
       evidenceId: string
@@ -60440,6 +61300,10 @@ export type SignOffProcessGroupRunResponses = {
     }>
     outputs: Array<SignOffOutputView>
     goingLive: ProcessGroupGoingLive
+    /**
+     * Whether a person records the group's work at sign-off: the group's own signOffRecording capability. False: show no recording area and ask for no Loom link.
+     */
+    recordingRequired: boolean
     recording: TicketRecording
     attachments: Array<{
       evidenceId: string
@@ -60972,6 +61836,10 @@ export type DeliverProcessGroupReviewHandoffResponses = {
     }>
     outputs: Array<SignOffOutputView>
     goingLive: ProcessGroupGoingLive
+    /**
+     * Whether a person records the group's work at sign-off: the group's own signOffRecording capability. False: show no recording area and ask for no Loom link.
+     */
+    recordingRequired: boolean
     recording: TicketRecording
     attachments: Array<{
       evidenceId: string
@@ -62437,6 +63305,10 @@ export type RetryProcessGroupPullRequestsResponses = {
     }>
     outputs: Array<SignOffOutputView>
     goingLive: ProcessGroupGoingLive
+    /**
+     * Whether a person records the group's work at sign-off: the group's own signOffRecording capability. False: show no recording area and ask for no Loom link.
+     */
+    recordingRequired: boolean
     recording: TicketRecording
     attachments: Array<{
       evidenceId: string
@@ -62966,6 +63838,10 @@ export type BringInProcessGroupPushedCommitsResponses = {
     }>
     outputs: Array<SignOffOutputView>
     goingLive: ProcessGroupGoingLive
+    /**
+     * Whether a person records the group's work at sign-off: the group's own signOffRecording capability. False: show no recording area and ask for no Loom link.
+     */
+    recordingRequired: boolean
     recording: TicketRecording
     attachments: Array<{
       evidenceId: string
@@ -64522,6 +65398,10 @@ export type AttachProcessGroupLegPullRequestResponses = {
     }>
     outputs: Array<SignOffOutputView>
     goingLive: ProcessGroupGoingLive
+    /**
+     * Whether a person records the group's work at sign-off: the group's own signOffRecording capability. False: show no recording area and ask for no Loom link.
+     */
+    recordingRequired: boolean
     recording: TicketRecording
     attachments: Array<{
       evidenceId: string
@@ -65061,6 +65941,10 @@ export type ResolveProcessGroupLegBaseResponses = {
     }>
     outputs: Array<SignOffOutputView>
     goingLive: ProcessGroupGoingLive
+    /**
+     * Whether a person records the group's work at sign-off: the group's own signOffRecording capability. False: show no recording area and ask for no Loom link.
+     */
+    recordingRequired: boolean
     recording: TicketRecording
     attachments: Array<{
       evidenceId: string
@@ -65895,6 +66779,10 @@ export type AskForProcessGroupRunTicketFeedbackChangesResponses = {
     }>
     outputs: Array<SignOffOutputView>
     goingLive: ProcessGroupGoingLive
+    /**
+     * Whether a person records the group's work at sign-off: the group's own signOffRecording capability. False: show no recording area and ask for no Loom link.
+     */
+    recordingRequired: boolean
     recording: TicketRecording
     attachments: Array<{
       evidenceId: string
@@ -66551,13 +67439,13 @@ export type GetProcessRunSlotsResponses = {
    */
   200: {
     /**
-     * The most process runs live at once.
+     * The most process runs working at once.
      */
     cap: number
     /**
-     * The top-level runs holding a slot now.
+     * The top-level runs working now, each holding a slot; a run parked — waiting on a person, other work or a slot — holds none.
      */
-    live: number
+    working: number
     waiting: Array<{
       runId: string
       scope: WorkScope
@@ -66596,7 +67484,7 @@ export type GetProcessRunSlotsResponse =
 export type SetProcessRunSlotCapData = {
   body: {
     /**
-     * The most process runs live at once; a launch beyond it waits its turn and starts by itself once a run finishes.
+     * The most process runs working at once; a run beyond it waits its turn and starts by itself once a slot frees.
      */
     cap: number
   }
@@ -66636,13 +67524,13 @@ export type SetProcessRunSlotCapResponses = {
    */
   200: {
     /**
-     * The most process runs live at once.
+     * The most process runs working at once.
      */
     cap: number
     /**
-     * The top-level runs holding a slot now.
+     * The top-level runs working now, each holding a slot; a run parked — waiting on a person, other work or a slot — holds none.
      */
-    live: number
+    working: number
     waiting: Array<{
       runId: string
       scope: WorkScope
@@ -67715,7 +68603,7 @@ export type SetProjectSupervisorData = {
      */
     agent?: boolean
     /**
-     * The model the supervisor’s agent turns run on; null goes back to the Overseer’s fallback model.
+     * The model the supervisor’s agent turns run on; null goes back to the Overseer’s fallback model, else the agent you run agents on.
      */
     agentModel?: ProcessRunModel | unknown
   }
@@ -67954,7 +68842,7 @@ export type SetGroupSupervisorData = {
      */
     agent?: boolean
     /**
-     * The model the supervisor’s agent turns run on; null goes back to the Overseer’s fallback model.
+     * The model the supervisor’s agent turns run on; null goes back to the Overseer’s fallback model, else the agent you run agents on.
      */
     agentModel?: ProcessRunModel | unknown
   }
@@ -68192,7 +69080,7 @@ export type SetOverseerSupervisorData = {
      */
     agent?: boolean
     /**
-     * The model the supervisor’s agent turns run on; null goes back to the Overseer’s fallback model.
+     * The model the supervisor’s agent turns run on; null goes back to the Overseer’s fallback model, else the agent you run agents on.
      */
     agentModel?: ProcessRunModel | unknown
     /**
@@ -69581,7 +70469,13 @@ export type ListRunWalkthroughItemsResponses = {
   /**
    * Default Response
    */
-  200: Array<LoomWalkthroughItem>
+  200: {
+    /**
+     * Whether a person records the run's work at sign-off: a group's run reads its group's signOffRecording, a project's run its project's over its main group's. False: items is empty and no recording is asked for.
+     */
+    recordingRequired: boolean
+    items: Array<LoomWalkthroughItem>
+  }
 }
 
 export type ListRunWalkthroughItemsResponse =
@@ -73110,6 +74004,61 @@ export type FindJiraCloudIdResponses = {
 
 export type FindJiraCloudIdResponse = FindJiraCloudIdResponses[keyof FindJiraCloudIdResponses]
 
+export type CheckProviderConnectionData = {
+  body?: never
+  path: {
+    id: string
+  }
+  query?: never
+  url: '/api/v1/provider-connections/{id}/check'
+}
+
+export type CheckProviderConnectionErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  503: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type CheckProviderConnectionError =
+  CheckProviderConnectionErrors[keyof CheckProviderConnectionErrors]
+
+export type CheckProviderConnectionResponses = {
+  /**
+   * Default Response
+   */
+  200: NpmConnectionCheck
+}
+
+export type CheckProviderConnectionResponse =
+  CheckProviderConnectionResponses[keyof CheckProviderConnectionResponses]
+
 export type ListCliAuthCachesData = {
   body?: never
   path?: never
@@ -73569,6 +74518,13 @@ export type GetActiveRunnerKindResponses = {
   200: {
     activeRunnerKind?: 'api' | 'cli'
     activeLlmConfigId?: string
+    cli?: {
+      cli: CliTool
+      model?: string
+      credentialId?: string
+      effort?: 'low' | 'medium' | 'high' | 'xhigh' | 'max'
+    }
+    apiEffort?: 'low' | 'medium' | 'high' | 'xhigh' | 'max'
   }
 }
 
@@ -73608,6 +74564,81 @@ export type SetActiveRunnerKindResponses = {
 
 export type SetActiveRunnerKindResponse =
   SetActiveRunnerKindResponses[keyof SetActiveRunnerKindResponses]
+
+export type SetAgentRunCliPickData = {
+  body: {
+    pick:
+      | {
+          cli: CliTool
+          model?: string
+          credentialId?: string
+          effort?: 'low' | 'medium' | 'high' | 'xhigh' | 'max'
+        }
+      | unknown
+  }
+  path?: never
+  query?: never
+  url: '/api/v1/agent-runner/cli'
+}
+
+export type SetAgentRunCliPickErrors = {
+  /**
+   * Default Response
+   */
+  503: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type SetAgentRunCliPickError = SetAgentRunCliPickErrors[keyof SetAgentRunCliPickErrors]
+
+export type SetAgentRunCliPickResponses = {
+  /**
+   * Default Response
+   */
+  204: void
+}
+
+export type SetAgentRunCliPickResponse =
+  SetAgentRunCliPickResponses[keyof SetAgentRunCliPickResponses]
+
+export type SetAgentRunApiEffortData = {
+  body: {
+    effort: CliReasoningEffort | unknown
+  }
+  path?: never
+  query?: never
+  url: '/api/v1/agent-runner/api-effort'
+}
+
+export type SetAgentRunApiEffortErrors = {
+  /**
+   * Default Response
+   */
+  503: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type SetAgentRunApiEffortError = SetAgentRunApiEffortErrors[keyof SetAgentRunApiEffortErrors]
+
+export type SetAgentRunApiEffortResponses = {
+  /**
+   * Default Response
+   */
+  204: void
+}
+
+export type SetAgentRunApiEffortResponse =
+  SetAgentRunApiEffortResponses[keyof SetAgentRunApiEffortResponses]
 
 export type SetAgentRunLlmConfigData = {
   body: {
@@ -82729,6 +83760,50 @@ export type GetProjectCheckHostConsentResponses = {
 export type GetProjectCheckHostConsentResponse =
   GetProjectCheckHostConsentResponses[keyof GetProjectCheckHostConsentResponses]
 
+export type GetProjectCheckTurnData = {
+  body?: never
+  path: {
+    projectId: string
+  }
+  query?: never
+  url: '/api/v1/projects/{projectId}/check-turn'
+}
+
+export type GetProjectCheckTurnErrors = {
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type GetProjectCheckTurnError = GetProjectCheckTurnErrors[keyof GetProjectCheckTurnErrors]
+
+export type GetProjectCheckTurnResponses = {
+  /**
+   * Default Response
+   */
+  200: ProjectCheckTurnSnapshot
+}
+
+export type GetProjectCheckTurnResponse =
+  GetProjectCheckTurnResponses[keyof GetProjectCheckTurnResponses]
+
 export type GetProjectServeSettingsData = {
   body?: never
   path: {
@@ -88251,6 +89326,14 @@ export type StartDeploymentData = {
      * A group deployment to start the project again in: its new run takes the place of its ended one there.
      */
     groupRunId?: string
+    /**
+     * The version the recipe’s publish-npm step moves the package to: `patch` (the default), `minor`, `major`, or an exact version such as `1.4.0` or `1.4.0-rc.1`. Only for a recipe that publishes; else 400.
+     */
+    version?: string
+    /**
+     * Rehearse: the run stops once the publish step listed the files it would publish, publishing and pushing nothing. Only for a recipe that publishes, with nothing pushed before it; else 400.
+     */
+    dryRun?: boolean
     runner?: 'api' | 'cli'
     /**
      * The CLI picked on the launch.
@@ -88971,6 +90054,14 @@ export type StartGroupDeploymentData = {
     projects: Array<{
       projectId: string
       skipStepIds?: Array<string>
+      /**
+       * The version the recipe’s publish-npm step moves the package to: `patch` (the default), `minor`, `major`, or an exact version such as `1.4.0` or `1.4.0-rc.1`. Only for a recipe that publishes; else 400.
+       */
+      version?: string
+      /**
+       * Rehearse: the run stops once the publish step listed the files it would publish, publishing and pushing nothing. Only for a recipe that publishes, with nothing pushed before it; else 400.
+       */
+      dryRun?: boolean
     }>
     /**
      * Where the person decided: their client (e.g. `overseer-web`) or the chat card they approved.
@@ -89257,6 +90348,84 @@ export type GetDeploymentCheckoutResponses = {
 export type GetDeploymentCheckoutResponse =
   GetDeploymentCheckoutResponses[keyof GetDeploymentCheckoutResponses]
 
+export type GetDeploymentPackageData = {
+  body?: never
+  path: {
+    projectId: string
+  }
+  query?: never
+  url: '/api/v1/projects/{projectId}/deployment-package'
+}
+
+export type GetDeploymentPackageErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type GetDeploymentPackageError = GetDeploymentPackageErrors[keyof GetDeploymentPackageErrors]
+
+export type GetDeploymentPackageResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    package:
+      | {
+          name: string
+          /**
+           * Empty when its package.json holds none.
+           */
+          version: string
+          /**
+           * Read in the deployment’s own clone, else in the person’s checkout when there is no clone yet.
+           */
+          source: 'clone' | 'checkout'
+        }
+      | unknown
+  }
+}
+
+export type GetDeploymentPackageResponse =
+  GetDeploymentPackageResponses[keyof GetDeploymentPackageResponses]
+
 export type SearchGroupFilesData = {
   body: {
     query: string
@@ -89354,6 +90523,7 @@ export type ListGroupStoriesResponses = {
     description: string
     parts: Array<GroupStoryPart>
     links?: Array<GroupStoryLink>
+    newProjects?: Array<GroupStoryNewProject>
     externalIds?: Array<ExternalRef>
     approvedProposal?: {
       actionId: string
@@ -89371,7 +90541,7 @@ export type ListGroupStoriesResponses = {
       projectTitle: string
       storyId: string
       storyTitle?: string
-      status?: 'pending' | 'in_progress' | 'reviewable' | 'done' | 'blocked' | 'deferred'
+      status?: 'pending' | 'in_progress' | 'reviewable' | 'done' | 'blocked' | 'deferred' | 'moved'
       featuresDone: number
       featuresTotal: number
       /**
@@ -89389,6 +90559,11 @@ export type ListGroupStoriesResponses = {
         id: string
         title: string
         status: Status
+        movedTo?: {
+          projectId: string
+          storyId: string
+          featureId: string
+        }
       }>
     }>
     /**
@@ -89399,7 +90574,7 @@ export type ListGroupStoriesResponses = {
       projectTitle: string
       storyId: string
       storyTitle?: string
-      status?: 'pending' | 'in_progress' | 'reviewable' | 'done' | 'blocked' | 'deferred'
+      status?: 'pending' | 'in_progress' | 'reviewable' | 'done' | 'blocked' | 'deferred' | 'moved'
       featuresDone: number
       featuresTotal: number
     }>
@@ -89408,7 +90583,7 @@ export type ListGroupStoriesResponses = {
      */
     steps: Array<Array<string>>
     problems: Array<string>
-    status?: 'pending' | 'in_progress' | 'reviewable' | 'done' | 'blocked' | 'deferred'
+    status?: 'pending' | 'in_progress' | 'reviewable' | 'done' | 'blocked' | 'deferred' | 'moved'
     latestRun?: {
       groupRunId: string
       title: string
@@ -89547,6 +90722,7 @@ export type CreateGroupStoryResponses = {
     description: string
     parts: Array<GroupStoryPart>
     links?: Array<GroupStoryLink>
+    newProjects?: Array<GroupStoryNewProject>
     externalIds?: Array<ExternalRef>
     approvedProposal?: {
       actionId: string
@@ -89564,7 +90740,7 @@ export type CreateGroupStoryResponses = {
       projectTitle: string
       storyId: string
       storyTitle?: string
-      status?: 'pending' | 'in_progress' | 'reviewable' | 'done' | 'blocked' | 'deferred'
+      status?: 'pending' | 'in_progress' | 'reviewable' | 'done' | 'blocked' | 'deferred' | 'moved'
       featuresDone: number
       featuresTotal: number
       /**
@@ -89582,6 +90758,11 @@ export type CreateGroupStoryResponses = {
         id: string
         title: string
         status: Status
+        movedTo?: {
+          projectId: string
+          storyId: string
+          featureId: string
+        }
       }>
     }>
     /**
@@ -89592,7 +90773,7 @@ export type CreateGroupStoryResponses = {
       projectTitle: string
       storyId: string
       storyTitle?: string
-      status?: 'pending' | 'in_progress' | 'reviewable' | 'done' | 'blocked' | 'deferred'
+      status?: 'pending' | 'in_progress' | 'reviewable' | 'done' | 'blocked' | 'deferred' | 'moved'
       featuresDone: number
       featuresTotal: number
     }>
@@ -89601,7 +90782,7 @@ export type CreateGroupStoryResponses = {
      */
     steps: Array<Array<string>>
     problems: Array<string>
-    status?: 'pending' | 'in_progress' | 'reviewable' | 'done' | 'blocked' | 'deferred'
+    status?: 'pending' | 'in_progress' | 'reviewable' | 'done' | 'blocked' | 'deferred' | 'moved'
     latestRun?: {
       groupRunId: string
       title: string
@@ -89724,6 +90905,7 @@ export type GetGroupStoryResponses = {
     description: string
     parts: Array<GroupStoryPart>
     links?: Array<GroupStoryLink>
+    newProjects?: Array<GroupStoryNewProject>
     externalIds?: Array<ExternalRef>
     approvedProposal?: {
       actionId: string
@@ -89741,7 +90923,7 @@ export type GetGroupStoryResponses = {
       projectTitle: string
       storyId: string
       storyTitle?: string
-      status?: 'pending' | 'in_progress' | 'reviewable' | 'done' | 'blocked' | 'deferred'
+      status?: 'pending' | 'in_progress' | 'reviewable' | 'done' | 'blocked' | 'deferred' | 'moved'
       featuresDone: number
       featuresTotal: number
       /**
@@ -89759,6 +90941,11 @@ export type GetGroupStoryResponses = {
         id: string
         title: string
         status: Status
+        movedTo?: {
+          projectId: string
+          storyId: string
+          featureId: string
+        }
       }>
     }>
     /**
@@ -89769,7 +90956,7 @@ export type GetGroupStoryResponses = {
       projectTitle: string
       storyId: string
       storyTitle?: string
-      status?: 'pending' | 'in_progress' | 'reviewable' | 'done' | 'blocked' | 'deferred'
+      status?: 'pending' | 'in_progress' | 'reviewable' | 'done' | 'blocked' | 'deferred' | 'moved'
       featuresDone: number
       featuresTotal: number
     }>
@@ -89778,7 +90965,7 @@ export type GetGroupStoryResponses = {
      */
     steps: Array<Array<string>>
     problems: Array<string>
-    status?: 'pending' | 'in_progress' | 'reviewable' | 'done' | 'blocked' | 'deferred'
+    status?: 'pending' | 'in_progress' | 'reviewable' | 'done' | 'blocked' | 'deferred' | 'moved'
     latestRun?: {
       groupRunId: string
       title: string
@@ -89918,6 +91105,7 @@ export type UpdateGroupStoryResponses = {
     description: string
     parts: Array<GroupStoryPart>
     links?: Array<GroupStoryLink>
+    newProjects?: Array<GroupStoryNewProject>
     externalIds?: Array<ExternalRef>
     approvedProposal?: {
       actionId: string
@@ -89935,7 +91123,7 @@ export type UpdateGroupStoryResponses = {
       projectTitle: string
       storyId: string
       storyTitle?: string
-      status?: 'pending' | 'in_progress' | 'reviewable' | 'done' | 'blocked' | 'deferred'
+      status?: 'pending' | 'in_progress' | 'reviewable' | 'done' | 'blocked' | 'deferred' | 'moved'
       featuresDone: number
       featuresTotal: number
       /**
@@ -89953,6 +91141,11 @@ export type UpdateGroupStoryResponses = {
         id: string
         title: string
         status: Status
+        movedTo?: {
+          projectId: string
+          storyId: string
+          featureId: string
+        }
       }>
     }>
     /**
@@ -89963,7 +91156,7 @@ export type UpdateGroupStoryResponses = {
       projectTitle: string
       storyId: string
       storyTitle?: string
-      status?: 'pending' | 'in_progress' | 'reviewable' | 'done' | 'blocked' | 'deferred'
+      status?: 'pending' | 'in_progress' | 'reviewable' | 'done' | 'blocked' | 'deferred' | 'moved'
       featuresDone: number
       featuresTotal: number
     }>
@@ -89972,7 +91165,7 @@ export type UpdateGroupStoryResponses = {
      */
     steps: Array<Array<string>>
     problems: Array<string>
-    status?: 'pending' | 'in_progress' | 'reviewable' | 'done' | 'blocked' | 'deferred'
+    status?: 'pending' | 'in_progress' | 'reviewable' | 'done' | 'blocked' | 'deferred' | 'moved'
     latestRun?: {
       groupRunId: string
       title: string
@@ -90065,6 +91258,10 @@ export type PreviewGroupStoryRunResponses = {
     groupTitle?: string
     buildMode?: 'merge-first' | 'on-branch'
     legs: Array<{
+      /**
+       * It works in a project the launch creates once approved: it has no story yet.
+       */
+      newProject?: boolean
       projectId: string
       projectTitle: string
       storyId: string
@@ -90151,6 +91348,10 @@ export type PreviewGroupStoryRunResponses = {
      * Leg ids by dependency level: each level starts once the one before is merged.
      */
     waves: Array<Array<string>>
+    /**
+     * The projects the launch creates once approved, before any leg starts.
+     */
+    newProjects?: Array<ProcessGroupNewProjectPlan>
     problems: Array<string>
     ticketMove?: {
       ticketKey: string

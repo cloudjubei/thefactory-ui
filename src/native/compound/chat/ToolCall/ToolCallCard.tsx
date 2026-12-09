@@ -55,6 +55,7 @@ import { StatusChip, StatusIcon, statusVisual } from './StatusIcon'
 import ToolArgInline from './ToolArgInline'
 import ToolOriginBadge from './ToolOriginBadge'
 import ToolRowMilestoneLine from './ToolRowMilestoneLine'
+import ChatMadeItems from '../ChatMadeItems'
 import { toolRowFellShort, toolRowMilestone } from '../../../../headless/utils/gitSetupApproval'
 import { commitReceiptView } from '../../../../headless/utils/gitChangeApproval'
 import { CommitReceiptConnected } from '../CommitReceipt'
@@ -448,6 +449,13 @@ function ToolCallCardInner({
       ) : null}
 
       {milestone ? <ToolRowMilestoneLine milestone={milestone} /> : null}
+
+      <ChatMadeItems
+        name={toolCall.name}
+        args={toolCall.arguments}
+        result={result}
+        resultType={resultType}
+      />
 
       {isSendChatMessageTool(toolCall.name) ? (
         <View

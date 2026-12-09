@@ -1,5 +1,5 @@
 import { createContext, useContext, type ReactNode } from 'react'
-import type { ResourceLink } from 'thefactory-tools/types'
+import type { ReferenceTarget, ResourceLink } from 'thefactory-tools/types'
 
 /** What a card inside a chat's timeline can ask of the chat around it. */
 export type ChatActions = {
@@ -21,6 +21,8 @@ export type ChatActions = {
   onResourceLink?: (link: ResourceLink) => void
   /** Opens a group story, for a card that made one. Without it the card names the story and opens nothing. */
   openGroupStory?: (groupId: string, groupStoryId: string) => void
+  /** The chat's own chips, for a card that shows a story or feature its call made. */
+  renderReference?: (target: ReferenceTarget) => ReactNode | undefined
 }
 
 const ChatActionsContext = createContext<ChatActions | undefined>(undefined)

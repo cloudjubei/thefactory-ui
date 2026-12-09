@@ -1,8 +1,14 @@
 import type { ProviderConnectionCreateInput } from '../api/generated'
 import type { ProviderConnectionScope } from './providerConnectionScopeTypes'
 
-/** What a connection is for: tickets, Slack, an MCP server, a recording site, or a provider signed in to as the person. */
-export type ConnectionKind = 'tickets' | 'slack' | 'mcp-server' | 'recording-site' | 'sign-in'
+/** What a connection is for: tickets, Slack, an MCP server, a recording site, npm publishing, or a provider signed in to as the person. */
+export type ConnectionKind =
+  | 'tickets'
+  | 'slack'
+  | 'mcp-server'
+  | 'recording-site'
+  | 'npm'
+  | 'sign-in'
 
 /** The kinds the New connection form offers. */
 export type NewConnectionKind = Exclude<ConnectionKind, 'sign-in'>
@@ -21,7 +27,7 @@ export type ConnectionSectionsShown = {
 }
 
 /** What a connection's row offers beside Delete and its Used by. */
-export type ConnectionRowActions = { importTickets: boolean; edit: boolean }
+export type ConnectionRowActions = { importTickets: boolean; edit: boolean; check: boolean }
 
 /** A recording site the New connection form offers; one that already has a connection is taken. */
 export type RecordingSiteChoice = { id: string; name: string; taken: boolean }

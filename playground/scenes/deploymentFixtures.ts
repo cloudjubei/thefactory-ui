@@ -14,6 +14,7 @@ import {
   deploymentStepEditorViews,
   NO_LAUNCH_AGENT_PICK,
   type DeploymentGroupRunRecord,
+  type DeploymentReleasePick,
   type DeploymentNotStarted,
   type DeploymentRestartPicks,
   type DeploymentSignInAsk,
@@ -401,6 +402,8 @@ export function projectDeployment(input: {
   signInAsk?: DeploymentSignInAsk
   stopAsked?: string
   error?: string
+  release?: DeploymentReleasePick
+  onRelease?: (patch: Partial<DeploymentReleasePick>) => void
 }): UseProjectDeployment {
   const runs = input.runs ?? []
   const stopRun = runs.find((r) => r.id === input.stopAsked)
@@ -416,6 +419,7 @@ export function projectDeployment(input: {
       ...(input.signInAsk ? { signInAsk: input.signInAsk } : {}),
       titles: Object.fromEntries(GROUP_PROJECTS.map((p) => [p.id, p.title])),
       now: DEPLOY_NOW,
+      ...(input.release ? { release: input.release } : {}),
     }),
     steps: input.recipe?.steps ?? [],
     recipeProblems: [],
@@ -423,6 +427,7 @@ export function projectDeployment(input: {
     saveRecipe: resolved,
     clearRecipeProblems: noop,
     toggleSkip: noop,
+    setRelease: input.onRelease ?? noop,
     modelChip: chipSlot,
     start: resolved,
     stopAsked: stopRun ? deploymentRunView(stopRun, DEPLOY_NOW) : undefined,

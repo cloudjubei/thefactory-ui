@@ -6,6 +6,7 @@ const api = vi.hoisted(() => ({
   checkDeploymentSignIn: vi.fn(),
   checkGroupDeploymentSignIn: vi.fn(),
   confirmDeploymentStep: vi.fn(),
+  getDeploymentPackage: vi.fn(),
   getDeploymentRecipe: vi.fn(),
   getDeploymentStepLog: vi.fn(),
   listDeployments: vi.fn(),
@@ -131,6 +132,38 @@ describe('reading', () => {
     failing.reject(new Error('late'))
     await overtaken
     expect(store.getState().error).toBeNull()
+  })
+})
+
+describe('reading the package a publish puts out', () => {
+  const pkg = (version: string) => ({ name: 'video', version, source: 'clone' as const })
+
+  it('keeps each project’s package, null when it has none', async () => {
+    const store = new DeploymentStore(GROUP, () => 'web')
+    expect(store.getState().packages).toEqual({})
+    api.getDeploymentPackage.mockImplementation(async (id: string) =>
+      id === 'web' ? null : pkg('0.3.0'),
+    )
+    await store.readPackage('cornice-be')
+    await store.readPackage('web')
+    expect(store.getState().packages).toEqual({ 'cornice-be': pkg('0.3.0'), web: null })
+    expect(api.getDeploymentPackage.mock.calls).toEqual([['cornice-be'], ['web']])
+  })
+
+  it('leaves it unread when the read fails, and drops a read a newer one overtook', async () => {
+    const store = new DeploymentStore(PROJECT, () => 'web')
+    api.getDeploymentPackage.mockRejectedValueOnce(refusal(500, 'Disk full.'))
+    await store.readPackage('cornice-be')
+    expect(store.getState().packages).toEqual({})
+    expect(store.getState().error).toBeNull()
+
+    const slow = deferred<ReturnType<typeof pkg>>()
+    api.getDeploymentPackage.mockReturnValueOnce(slow.promise).mockResolvedValueOnce(pkg('0.4.0'))
+    const first = store.readPackage('cornice-be')
+    await store.readPackage('cornice-be')
+    slow.resolve(pkg('0.3.0'))
+    await first
+    expect(store.getState().packages['cornice-be']).toEqual(pkg('0.4.0'))
   })
 })
 
@@ -295,6 +328,32 @@ describe('starting a project’s deployment', () => {
     api.startDeployment.mockResolvedValueOnce(runAt(0, 'running'))
     await store.start('cornice-be', { title: 't', skipStepIds: [], agent: {} })
     expect(api.startDeployment).toHaveBeenCalledWith('cornice-be', { decidedVia: 'web' })
+  })
+
+  it('sends the version picked, and the dry run only when asked', async () => {
+    const store = await storeWith([])
+    api.startDeployment.mockResolvedValue(runAt(0, 'running', { status: 'succeeded' }))
+    await store.start('cornice-be', {
+      title: 't',
+      skipStepIds: [],
+      agent: {},
+      release: { version: 'minor', dryRun: false },
+    })
+    expect(api.startDeployment).toHaveBeenLastCalledWith('cornice-be', {
+      version: 'minor',
+      decidedVia: 'web',
+    })
+    await store.start('cornice-be', {
+      title: 't',
+      skipStepIds: [],
+      agent: {},
+      release: { version: '2.0.0-rc.1', dryRun: true },
+    })
+    expect(api.startDeployment).toHaveBeenLastCalledWith('cornice-be', {
+      version: '2.0.0-rc.1',
+      dryRun: true,
+      decidedVia: 'web',
+    })
   })
 
   it('takes the start back with why when refused', async () => {

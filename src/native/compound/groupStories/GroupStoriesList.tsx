@@ -16,8 +16,7 @@ import {
   groupStoryTicketChip,
   isLiveGroupStoryRun,
   STATUS_LABELS,
-  STATUS_OPTIONS,
-  STATUS_ORDER,
+  STORY_STATUS_ORDER,
   statusKey,
   type GroupStoryListFilter,
   type GroupStoryRunFilter,
@@ -248,11 +247,11 @@ function GroupStoriesToolbar({
               <SelectItem value="not-done">
                 <StatusFilterRow color={STATUS_DOT_COLOR.queued} label="Not done" />
               </SelectItem>
-              {STATUS_OPTIONS.map((o) => (
-                <SelectItem key={o.value} value={o.value}>
+              {STORY_STATUS_ORDER.map((status) => (
+                <SelectItem key={status} value={status}>
                   <StatusFilterRow
-                    color={STATUS_DOT_COLOR[statusKey(o.value)]}
-                    label={STATUS_LABELS[o.value]}
+                    color={STATUS_DOT_COLOR[statusKey(status)]}
+                    label={STATUS_LABELS[status]}
                   />
                 </SelectItem>
               ))}
@@ -436,7 +435,7 @@ function GroupStoriesBoard({
   actions: (story: GroupStoryView) => RowActions
 }) {
   const { theme } = useNativeTheme()
-  const sections = STATUS_ORDER.map((status) => ({
+  const sections = STORY_STATUS_ORDER.map((status) => ({
     status,
     stories: stories.filter((s) => (s.status ?? 'pending') === status),
   }))

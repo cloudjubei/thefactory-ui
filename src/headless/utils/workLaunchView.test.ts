@@ -234,7 +234,10 @@ describe('workLaunchChatAgent', () => {
       effort: 'xhigh',
     })
     expect(workLaunchChatAgent('api', null, null)).toEqual({ runner: 'api' })
-    expect(workLaunchChatAgent('cli', null, 'medium')).toEqual({ runner: 'api', effort: 'medium' })
+  })
+
+  it('stays on the CLI with no CLI picked, so the launch says why it cannot start', () => {
+    expect(workLaunchChatAgent('cli', null, 'medium')).toEqual({ runner: 'cli' })
   })
 })
 

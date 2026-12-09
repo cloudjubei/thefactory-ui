@@ -21,6 +21,7 @@ import { Button } from '../../primitives/Button'
 import { Switch } from '../../primitives/Switch'
 import DeploymentPastList from './DeploymentPastList'
 import DeploymentRecipeEditor from './DeploymentRecipeEditor'
+import DeploymentReleasePick from './DeploymentReleasePick'
 import DeploymentRestart from './DeploymentRestart'
 import DeploymentRunPanel from './DeploymentRunPanel'
 import DeploymentSignInAsk from './DeploymentSignInAsk'
@@ -63,6 +64,11 @@ function StartForm({
           ) : (
             <span />
           )
+        }
+        renderBody={(row) =>
+          recipe.release && row.id === recipe.release.stepId ? (
+            <DeploymentReleasePick release={recipe.release} onChange={deployment.setRelease} />
+          ) : null
         }
       />
       <div className="flex flex-wrap items-center justify-end gap-2">

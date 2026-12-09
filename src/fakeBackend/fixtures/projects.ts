@@ -74,6 +74,7 @@ export const FAKE_GROUPS: ListProjectsGroupsResponse = [
     type: 'MAIN',
     active: true,
     projects: MEMBERS.map(({ id }) => id),
+    capabilities: { signOffRecording: true },
     ...FAKE_STAMP,
   },
 ]

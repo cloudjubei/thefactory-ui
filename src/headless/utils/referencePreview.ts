@@ -35,6 +35,7 @@ const STATUS_TONE: Record<StatusSemanticKey, ProcessStatusTone> = {
   stuck: 'stuck',
   onhold: 'on_hold',
   review: 'review',
+  accent: 'empty',
 }
 
 function caption(description: ReferenceDescription): string {

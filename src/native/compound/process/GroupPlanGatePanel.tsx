@@ -4,6 +4,7 @@ import {
   GROUP_PLAN_COPY,
   GROUP_PLAN_PHASE_LINES,
   type GroupPlanLegRow,
+  type GroupPlanOrderView,
   type GroupPlanPhase,
   type PlanGateOpenField,
   type StoryPlanDecision,
@@ -11,12 +12,17 @@ import {
 } from '../../../headless'
 import { nativeRadii } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
+import GroupPlanOrder from './GroupPlanOrder'
 import PlanGateDecisions from './PlanGateDecisions'
 import PlanGatePanel from './PlanGatePanel'
 
 export type GroupPlanGatePanelProps = {
   phase: GroupPlanPhase
   rows: GroupPlanLegRow[]
+  /** The order the projects run in, and the projects the plan creates; none for a single story. */
+  order?: GroupPlanOrderView
+  /** The new projects shown open at first, as a tap would open them. */
+  initialNewOpen?: readonly string[]
   decisions: StoryPlanDecision[]
   onDecide: (choice: StoryPlanDecision['choice'], note?: string) => void
   onAnswer?: (legId: string, questionId: string, answer: string) => void
@@ -32,6 +38,8 @@ export type GroupPlanGatePanelProps = {
 export default function GroupPlanGatePanel({
   phase,
   rows,
+  order,
+  initialNewOpen,
   decisions,
   onDecide,
   onAnswer,
@@ -65,6 +73,12 @@ export default function GroupPlanGatePanel({
       <Text style={{ fontSize: 12.5, color: theme.text.primary }}>
         {GROUP_PLAN_PHASE_LINES[phase]}
       </Text>
+      {order ? (
+        <GroupPlanOrder
+          order={order}
+          {...(initialNewOpen ? { initialOpen: initialNewOpen } : {})}
+        />
+      ) : null}
       {rows.map((row) => (
         <View
           key={row.legId}

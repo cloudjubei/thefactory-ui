@@ -160,7 +160,7 @@ describe('the group sign-off calls', () => {
       },
       (id) => id,
     )
-    expect(screen.recording.script).toEqual([
+    expect(screen.recording?.script).toEqual([
       { projectId: 'be', name: 'be', items: [expect.objectContaining({ id: pending.id })] },
       { projectId: 'web', name: 'web', items: [expect.objectContaining({ id: recorded.id })] },
     ])

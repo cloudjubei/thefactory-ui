@@ -1,6 +1,9 @@
-import type { ProcessQueueWait } from 'thefactory-tools/types'
+import type { ProcessQueueWait, ProjectCheckTurnHolder } from 'thefactory-tools/types'
 
 import {
+  PROCESS_QUEUE_WAIT_HELD_BY,
+  PROCESS_QUEUE_WAIT_HOLDER_KINDS,
+  PROCESS_QUEUE_WAIT_HOLDER_WAITS,
   PROCESS_QUEUE_WAIT_IN_LINE,
   PROCESS_QUEUE_WAIT_NEXT,
   PROCESS_QUEUE_WAIT_ORDINAL_DEFAULT,
@@ -36,10 +39,31 @@ export function processQueueWaitPlace(position: number | undefined): string | un
 }
 
 /**
+ * Who holds the project's turn a wait is behind — the run and its step, else
+ * the kind of work — how long it has held it on `now`'s clock, and whether it
+ * still waits for a slot itself; `undefined` when no holder was told. Pure.
+ */
+export function processQueueWaitHolder(
+  holder: ProjectCheckTurnHolder | undefined,
+  now: number,
+): string | undefined {
+  if (!holder) return undefined
+  const who = holder.owner
+    ? `${holder.owner.title}${PROCESS_QUEUE_WAIT_SEPARATOR}${holder.owner.reason}`
+    : PROCESS_QUEUE_WAIT_HOLDER_KINDS[holder.kind]
+  return [
+    PROCESS_QUEUE_WAIT_HELD_BY(who),
+    formatProcessDuration(now - holder.since),
+    ...(holder.waitingForMachine ? [PROCESS_QUEUE_WAIT_HOLDER_WAITS] : []),
+  ].join(PROCESS_QUEUE_WAIT_SEPARATOR)
+}
+
+/**
  * A step waiting its turn, read on `now`'s clock: a wait for the machine's
  * heavy work or a held container as "Waiting for a slot" with the host's reason
  * beneath it; a wait behind the project's own check run, or any wait not
- * placed in a line, by its reason. Either with its place when one was told. Pure.
+ * placed in a line, by its reason. Either with its place when one was told, and
+ * who holds the project's turn when the wait is behind one. Pure.
  */
 export function processQueueWaitView(queued: ProcessQueueWait, now: number): ProcessQueueWaitView {
   const headline = headlineOf(queued)
@@ -48,6 +72,7 @@ export function processQueueWaitView(queued: ProcessQueueWait, now: number): Pro
     headline,
     place: processQueueWaitPlace(queued.position),
     detail: reason && reason !== headline ? reason : undefined,
+    holder: processQueueWaitHolder(queued.holder, now),
     waited: formatProcessDuration(now - queued.since),
   }
 }
