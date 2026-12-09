@@ -1,5 +1,6 @@
 import { type ReactNode } from 'react'
 import Code from '../../Code'
+import { FeatureCard } from '../../FeatureCard'
 import TrainerSuggestionLaunch from './TrainerSuggestionLaunch'
 import RecommendProgressPreview from './RecommendProgressPreview'
 import {
@@ -22,7 +23,10 @@ import { WriteToolsPreview, type ToolPreview } from './WriteToolsPreview'
 import {
   canonicalToolPreviewName,
   extract,
+  grepQuerySummary,
+  grepQueryView,
   lineRangeLabel,
+  plainFeatureCard,
   readRangeChars,
   reorderedFeatureId,
   reorderedFeatures,
@@ -54,6 +58,10 @@ import { TICKET_STORY_PROPOSAL_TOOL } from '../../../../headless/utils/ticketSto
 import { TicketStoryProposalConnected } from '../TicketStoryProposalCard'
 import { featureRequestBriefOfToolArgs } from '../../../../headless/utils/featureRequestView'
 import FeatureRequestBriefCard from '../../FeatureRequestBriefCard'
+import { FILE_GREP_DEFAULT_PATH } from 'thefactory-tools/constants'
+import { isDesignProposalTool } from '../../../../headless/utils/chatMadeLinks'
+import { DESIGN_PROPOSAL_TOOLS } from '../../../../headless/utils/chatMadeLinksConstants'
+import DesignProposalToolPreview from './DesignProposalToolPreview'
 import { parseResourceLink } from 'thefactory-tools/utils'
 import type { ResourceLink } from 'thefactory-tools/types'
 
@@ -265,6 +273,7 @@ export const RECOGNIZED_TOOL_PREVIEW_NAMES: ReadonlySet<string> = new Set([
   ...Object.values(TICKET_STATUS_MOVE_TOOLS),
   TICKET_STORY_PROPOSAL_TOOL,
   ...RUN_PROPOSAL_TOOL_NAMES,
+  ...DESIGN_PROPOSAL_TOOLS,
 ])
 
 /** Compact one-line summary of a training experiment spec ({sweep?, fixed?, seeds?, environments?,
@@ -337,6 +346,19 @@ export function renderToolPreview({
         args={toolCall?.arguments}
         result={result}
         {...(resultType !== undefined ? { resultType } : {})}
+      />
+    )
+  }
+
+  // ---- a design proposal made, decided or looked at: what it proposes, then a chip to it ----
+  if (isDesignProposalTool(toolCall?.name) && resultType !== 'errored') {
+    return (
+      <DesignProposalToolPreview
+        name={name}
+        args={args}
+        result={result}
+        resultType={resultType}
+        {...(hooks?.onResourceLink ? { onResourceLink: hooks.onResourceLink } : {})}
       />
     )
   }
@@ -427,13 +449,20 @@ export function renderToolPreview({
     const older: FeatureShape | undefined = answer
       ? undefined
       : writtenFeature(result, featureId, storyOf)
+    const base: FeatureShape | undefined = feature ?? answer?.feature
     const nextFeature: FeatureShape | undefined =
-      older ?? (feature ? { ...feature, ...patch } : answer?.feature)
+      older ?? (base ? { ...base, ...patch } : undefined)
     const story = known ?? resultStory
     const isComplete = !isInFlight
     const completedCard =
-      isComplete && hooks?.renderFeatureCard && story && nextFeature
-        ? hooks.renderFeatureCard(story, nextFeature)
+      isComplete && story && nextFeature
+        ? (hooks?.renderFeatureCard?.(story, nextFeature) ??
+          (resultType === 'success' ? (
+            <FeatureCard
+              feature={plainFeatureCard(nextFeature)}
+              headerLeft={hooks?.renderStoryBullet?.(story.id)}
+            />
+          ) : undefined))
         : undefined
     if (!feature && !nextFeature) {
       return <div className="text-[11px] text-(--text-secondary)">No feature data</div>
@@ -489,8 +518,13 @@ export function renderToolPreview({
       ? writtenFeature(result, undefined, storyOf)
       : undefined
     const card =
-      hooks?.renderFeatureCard && resultStory && completedFeature
-        ? hooks.renderFeatureCard(resultStory, completedFeature)
+      resultStory && completedFeature
+        ? (hooks?.renderFeatureCard?.(resultStory, completedFeature) ?? (
+            <FeatureCard
+              feature={plainFeatureCard(completedFeature)}
+              headerLeft={hooks?.renderStoryBullet?.(resultStory.id)}
+            />
+          ))
         : undefined
     if (card) return <>{card}</>
     return (
@@ -1014,20 +1048,15 @@ export function renderToolPreview({
   if (name === 'grepFiles') {
     const queries = extract(args, ['queries']) as Array<Record<string, unknown>> | undefined
     const safe = Array.isArray(queries) ? queries : []
-    const resultMap =
-      result && typeof result === 'object' && !Array.isArray(result)
-        ? (result as Record<string, unknown[]>)
-        : {}
     return (
       <div className="text-xs space-y-2">
         {safe.length > 0 ? (
           safe.map((q, idx) => {
-            const path = tryString(extract(q, ['path'])) || '(unknown)'
+            const path = tryString(extract(q, ['path'])) || FILE_GREP_DEFAULT_PATH
             const pattern = tryString(extract(q, ['pattern'])) || ''
-            const matches = Array.isArray(resultMap[path]) ? resultMap[path] : undefined
-            const suffix = resultType === 'success' && matches ? `: ${matches.length} matches` : ''
+            const view = resultType === 'success' ? grepQueryView(result, idx) : undefined
             return (
-              <div key={`${path}-${idx}`} className="space-y-0.5">
+              <div key={`${path}-${idx}`} className="space-y-1">
                 <Row>
                   <span className="font-mono text-[11px] break-words">
                     {pattern || '(no pattern)'}
@@ -1035,10 +1064,35 @@ export function renderToolPreview({
                 </Row>
                 <Row className="flex items-center gap-1.5 flex-wrap">
                   <span className="font-mono text-[11px]">{path}</span>
-                  {suffix ? (
-                    <span className="font-mono text-[11px] text-(--text-secondary)">{suffix}</span>
+                  {view ? (
+                    <span className="font-mono text-[11px] text-(--text-secondary)">
+                      : {grepQuerySummary(view)}
+                    </span>
                   ) : null}
                 </Row>
+                {view?.kind === 'found'
+                  ? view.files.map((file) => (
+                      <div key={file.path} className="pl-2">
+                        {file.path !== path ? (
+                          <div className="font-mono text-[11px] text-(--text-secondary) break-words">
+                            {file.path}
+                          </div>
+                        ) : null}
+                        <PreLimited
+                          lines={file.lines}
+                          maxLines={6}
+                          renderTruncationMessage={(omitted) => <>+ {omitted} more</>}
+                        />
+                      </div>
+                    ))
+                  : null}
+                {view?.kind === 'found'
+                  ? view.notes.map((note, n) => (
+                      <div key={n} className="pl-2 text-[11px] text-(--text-secondary) break-words">
+                        {note}
+                      </div>
+                    ))
+                  : null}
               </div>
             )
           })

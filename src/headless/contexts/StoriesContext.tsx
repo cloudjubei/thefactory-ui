@@ -41,6 +41,10 @@ import type {
   ResolvedStoryRef,
 } from '../utils/storyDependencyTypes'
 import { REVALIDATE_TIMEOUT_MS, acceptOkOr304, readEtagHeader } from '../utils/swrFetch'
+import {
+  STORIES_FIRST_READ_TIMEOUT_MESSAGE,
+  STORIES_FIRST_READ_TIMEOUT_MS,
+} from '../utils/storiesLoadConstants'
 import { wsEventConcernsProject } from '../utils/wsEventProject'
 import { InflightRequests } from '../utils/inflightRequests'
 import { featureWriteError } from '../utils/storyWriteErrors'
@@ -206,9 +210,11 @@ export function StoriesProvider({ children }: { children: ReactNode }) {
   const abortRef = useRef<AbortController | null>(null)
 
   const refreshGenRef = useRef(0)
+  const readingRef = useRef<{ projectId: string; again: boolean } | null>(null)
   const refresh = useCallback(async () => {
-    const gen = ++refreshGenRef.current
     const reqProjectId = activeProjectId
+    if (reqProjectId !== latestProjectIdRef.current) return
+    const gen = ++refreshGenRef.current
     if (!reqProjectId) {
       setStoriesRaw([])
       setOrder([])
@@ -219,10 +225,20 @@ export function StoriesProvider({ children }: { children: ReactNode }) {
     abortRef.current?.abort()
     const controller = new AbortController()
     abortRef.current = controller
-    const timeoutId = setTimeout(() => controller.abort(), REVALIDATE_TIMEOUT_MS)
+    readingRef.current = { projectId: reqProjectId, again: false }
 
     const storiesEntry = storiesCache.get(reqProjectId)
     const orderEntry = orderCache.get(reqProjectId)
+    const firstRead = !storiesEntry || !orderEntry
+    if (firstRead) setIsLoaded(false)
+    let timedOut = false
+    const timeoutId = setTimeout(
+      () => {
+        timedOut = true
+        controller.abort()
+      },
+      firstRead ? STORIES_FIRST_READ_TIMEOUT_MS : REVALIDATE_TIMEOUT_MS,
+    )
 
     try {
       const [storiesRes, orderRes] = await Promise.all([
@@ -260,12 +276,25 @@ export function StoriesProvider({ children }: { children: ReactNode }) {
     } catch (err) {
       // Aborts are expected (supersede or timeout) — leave existing state
       // untouched so the cached data stays visible.
-      if (controller.signal.aborted) return
+      if (controller.signal.aborted && !(timedOut && firstRead)) return
       if (gen !== refreshGenRef.current || latestProjectIdRef.current !== reqProjectId) return
-      setLoadError(err instanceof Error ? err : new Error(String(err)))
+      setLoadError(
+        timedOut
+          ? new Error(STORIES_FIRST_READ_TIMEOUT_MESSAGE)
+          : err instanceof Error
+            ? err
+            : new Error(String(err)),
+      )
     } finally {
       clearTimeout(timeoutId)
-      if (latestProjectIdRef.current === reqProjectId) setIsLoaded(true)
+      if (gen === refreshGenRef.current) {
+        const again = readingRef.current?.again ?? false
+        readingRef.current = null
+        if (latestProjectIdRef.current === reqProjectId) {
+          setIsLoaded(true)
+          if (again) void refresh()
+        }
+      }
     }
   }, [activeProjectId])
 
@@ -305,7 +334,10 @@ export function StoriesProvider({ children }: { children: ReactNode }) {
   useEffect(
     () =>
       ws.on('stories:updated', (data: unknown) => {
-        if (wsEventConcernsProject(data, activeProjectId)) void refresh()
+        if (!wsEventConcernsProject(data, activeProjectId)) return
+        const reading = readingRef.current
+        if (reading && reading.projectId === activeProjectId) reading.again = true
+        else void refresh()
       }),
     [ws, refresh, activeProjectId],
   )

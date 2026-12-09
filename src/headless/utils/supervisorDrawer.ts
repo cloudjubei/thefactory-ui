@@ -3,12 +3,15 @@ import { workQueueEntryKey } from 'thefactory-tools/utils'
 
 import {
   QUEUE_CHIP_COPY,
+  SUPERVISOR_DRAWER_CLOSED,
   SUPERVISOR_DRAWER_COPY,
   SUPERVISOR_DRAWER_TAB_LABELS,
 } from './supervisorDrawerConstants'
 import type {
   QueueChipView,
+  ScopedSupervisorDrawer,
   SupervisorButtonView,
+  SupervisorDrawerState,
   SupervisorDrawerTabView,
 } from './supervisorDrawerTypes'
 import type { SupervisorPanelView } from './supervisorPanelTypes'
@@ -29,7 +32,7 @@ export function supervisorButtonView(
     : !on
       ? SUPERVISOR_DRAWER_COPY.off
       : queue?.slots
-        ? SUPERVISOR_DRAWER_COPY.slots(queue.slots.live, queue.slots.cap)
+        ? SUPERVISOR_DRAWER_COPY.slots(queue.slots.working, queue.slots.cap)
         : undefined
   return {
     on,
@@ -39,9 +42,9 @@ export function supervisorButtonView(
   }
 }
 
-/** One cell per slot, filled for each live run. Pure. */
-export function supervisorSlotMeter({ live, cap }: { live: number; cap: number }): boolean[] {
-  return Array.from({ length: cap }, (_, i) => i < live)
+/** One cell per slot, filled for each working run. Pure. */
+export function supervisorSlotMeter({ working, cap }: { working: number; cap: number }): boolean[] {
+  return Array.from({ length: cap }, (_, i) => i < working)
 }
 
 /** The drawer's tabs: Asks and Queue with their counts, then What it did. Pure. */
@@ -82,4 +85,28 @@ export function queueChipView(
   return startable
     ? { kind: 'add', label: QUEUE_CHIP_COPY.add, title: QUEUE_CHIP_COPY.addTitle }
     : undefined
+}
+
+/** The drawer as the header button toggles it: open on Asks, or closed. Pure. */
+export function supervisorDrawerToggled(state: SupervisorDrawerState): SupervisorDrawerState {
+  return state.open ? { ...SUPERVISOR_DRAWER_CLOSED } : { open: true }
+}
+
+/** The drawer as a queue chip opens it: on Queue, with that entry outlined. Pure. */
+export function supervisorDrawerOnQueue(highlightKey: string): SupervisorDrawerState {
+  return { open: true, tab: 'queue', highlightKey }
+}
+
+/**
+ * The drawer shown for the scope on screen: as held while it is the scope the
+ * drawer was opened for, closed for any other, so nothing in it acts on a
+ * scope it was not opened for. Pure.
+ */
+export function supervisorDrawerShown(
+  held: ScopedSupervisorDrawer,
+  scopeKey: string | undefined,
+): SupervisorDrawerState {
+  return held.state.open && held.scopeKey === scopeKey
+    ? held.state
+    : { ...SUPERVISOR_DRAWER_CLOSED }
 }

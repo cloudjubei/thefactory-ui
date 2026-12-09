@@ -1,3 +1,4 @@
+import type { DeploymentPackageVersion } from '../headless/utils/deploymentTypes'
 import type {
   DeploymentGroupRun,
   DeploymentRecipe,
@@ -13,6 +14,10 @@ import {
   FAKE_AWS_SIGN_IN_ERROR,
   FAKE_DEPLOY_AT,
   FAKE_DEPLOY_SHA,
+  FAKE_NPM_DEPENDENTS,
+  FAKE_NPM_FILES,
+  FAKE_NPM_FROM,
+  FAKE_NPM_PACKAGE,
   FAKE_ONE_COMMAND_STEPS,
   FAKE_PENDING_COMMITS,
   FAKE_RELEASE_NO_TESTS_STEPS,
@@ -25,6 +30,12 @@ import {
   fakeRecipe,
 } from './fixtures/deployments'
 import { FAKE_GROUP_ID, MEMBERS } from './fixtures/projects'
+import {
+  fakeNextVersion,
+  fakeNpmPackageUrl,
+  fakeReleaseProblem,
+  fakeReleaseTag,
+} from './fakeDeploymentReleaseUtils'
 
 const MIN = 60_000
 const DAY = 24 * 60 * MIN
@@ -63,6 +74,8 @@ const NEEDS: Record<DeploymentStep['kind'], Array<keyof DeploymentStep>> = {
   'wait-ci': ['branch'],
   'wait-deploy': ['service', 'app', 'branch'],
   merge: ['from', 'branch'],
+  'publish-npm': [],
+  'bump-dependents': ['branch'],
 }
 
 const waits = (step: DeploymentStep) => step.kind === 'wait-ci' || step.kind === 'wait-deploy'
@@ -72,6 +85,7 @@ export function fakeRecipeProblems(steps: readonly DeploymentStep[]): string[] {
   if (steps.length === 0) return ['A deployment recipe needs at least one step.']
   const problems: string[] = []
   let checkedOut = false
+  let published = false
   const placed = new Set<string>()
   for (const step of steps) {
     const at = `Step "${step.id}"`
@@ -85,6 +99,9 @@ export function fakeRecipeProblems(steps: readonly DeploymentStep[]): string[] {
       problems.push(`${at}: needs a checkout step before it.`)
     }
     if (step.kind === 'checkout') checkedOut = true
+    if (step.kind === 'publish-npm') published = true
+    if (step.kind === 'bump-dependents' && !published)
+      problems.push(`${at}: needs a publish-npm step before it, whose version it moves to.`)
     if (step.needsRunning !== undefined) {
       if (step.kind !== 'command')
         problems.push(`${at}: a ${step.kind} step does not take "needsRunning".`)
@@ -222,6 +239,16 @@ export class FakeDeployments {
     return { recipe: this._recipes.get(projectId) ?? null }
   }
 
+  /** The package the project's publish puts out, at the version every fake publish moves from. */
+  package(projectId: string): { package: DeploymentPackageVersion | null } {
+    const publishes = this._recipes.get(projectId)?.steps.some((s) => s.kind === 'publish-npm')
+    return {
+      package: publishes
+        ? { name: FAKE_NPM_PACKAGE, version: FAKE_NPM_FROM, source: 'clone' }
+        : null,
+    }
+  }
+
   saveRecipe(projectId: string, steps: DeploymentStep[], refuse: Refuse): DeploymentRecipe {
     const problems = fakeRecipeProblems(steps)
     if (problems.length > 0) refuse(400, problems.join(' '))
@@ -287,7 +314,7 @@ export class FakeDeployments {
 
   start(
     projectId: string,
-    body: { skipStepIds?: string[]; groupRunId?: string },
+    body: { skipStepIds?: string[]; groupRunId?: string; version?: string; dryRun?: boolean },
     refuse: Refuse,
     groupRunId?: string,
   ): DeploymentRun {
@@ -300,6 +327,13 @@ export class FakeDeployments {
       if (signIn) refuse(409, signIn.reason, { signIn })
     }
     const recipe = this._recipes.get(projectId)!
+    const release = fakeReleaseProblem({
+      recipe,
+      skipStepIds: body.skipStepIds ?? [],
+      ...(body.version !== undefined ? { version: body.version } : {}),
+      ...(body.dryRun !== undefined ? { dryRun: body.dryRun } : {}),
+    })
+    if (release) refuse(400, release)
     const skipped = new Set(body.skipStepIds ?? [])
     const run: DeploymentRun = {
       id: `deploy-${this._next++}`,
@@ -319,6 +353,8 @@ export class FakeDeployments {
       decisions: [{ action: 'start', decidedBy: 'person', decidedVia: 'web', at: FAKE_DEPLOY_AT }],
       createdAt: FAKE_DEPLOY_AT + this._next * MIN,
       updatedAt: FAKE_DEPLOY_AT + this._next * MIN,
+      ...(body.version !== undefined ? { version: body.version } : {}),
+      ...(body.dryRun ? { dryRun: true as const } : {}),
     }
     this._walk(run)
     this._runs.set(run.id, run)
@@ -424,7 +460,7 @@ export class FakeDeployments {
       at: this._at(run),
     })
     delete run.pendingConfirmation
-    this._pass(run, run.recipe.steps[run.cursor]!)
+    this._confirmed(run, run.recipe.steps[run.cursor]!)
     run.cursor += 1
     run.status = 'running'
     this._walk(run)
@@ -558,6 +594,87 @@ export class FakeDeployments {
     this._slackSeen(step, state.attempts.at(-1)!)
   }
 
+  /** A confirmed step goes: a publish records its release, a bump pushes each project; any other passes. */
+  private _confirmed(run: DeploymentRun, step: DeploymentStep): void {
+    const state = run.steps[step.id]!
+    const attempt = state.attempts.at(-1)
+    if (step.kind === 'publish-npm' && attempt?.publish) {
+      const { package: name, version } = attempt.publish
+      state.status = 'passed'
+      attempt.endedAt = this._at(run)
+      attempt.sha = FAKE_DEPLOY_SHA
+      attempt.summary = `Published ${name}@${version}.`
+      run.release = {
+        package: name,
+        version,
+        url: fakeNpmPackageUrl(name, version),
+        tag: fakeReleaseTag(name, version, step.folder),
+        branch: run.checkout?.branch ?? 'main',
+      }
+      return
+    }
+    if (step.kind === 'bump-dependents' && attempt?.bumps) {
+      state.status = 'passed'
+      attempt.endedAt = this._at(run)
+      for (const bump of attempt.bumps) if (bump.state === 'changed') bump.state = 'pushed'
+      return
+    }
+    this._pass(run, step)
+  }
+
+  /** A publish lists its files: a dry run ends there; else it waits for the version to be confirmed. */
+  private _publishing(run: DeploymentRun, step: DeploymentStep): boolean {
+    const state = run.steps[step.id]!
+    const version = fakeNextVersion(FAKE_NPM_FROM, run.version ?? 'patch')!
+    const at = this._at(run)
+    const plan = { package: FAKE_NPM_PACKAGE, from: FAKE_NPM_FROM, version, files: FAKE_NPM_FILES }
+    if (run.dryRun) {
+      state.status = 'passed'
+      state.attempts.push({ ...fakeAttempt(step.id, at), publish: { ...plan, dryRun: true } })
+      for (const later of run.recipe.steps.slice(run.cursor + 1)) {
+        if (run.steps[later.id]!.status === 'pending') run.steps[later.id]!.status = 'skipped'
+      }
+      return false
+    }
+    state.status = 'waiting'
+    state.attempts.push({ startedAt: at, logBytes: 0, publish: { ...plan } })
+    run.status = 'awaiting-confirmation'
+    run.pendingConfirmation = {
+      stepId: step.id,
+      what: `Publish ${FAKE_NPM_PACKAGE}@${version} to npm`,
+      branch: run.checkout?.branch ?? 'main',
+      sha: FAKE_DEPLOY_SHA,
+      commits: [],
+      publish: plan,
+    }
+    return true
+  }
+
+  /** A bump moves each project that uses the package, waiting for the whole list to be confirmed. */
+  private _bumping(run: DeploymentRun, step: DeploymentStep): void {
+    const state = run.steps[step.id]!
+    const spec = `^${run.release?.version ?? ''}`
+    const bumps = FAKE_NPM_DEPENDENTS.map((d, i) => ({
+      projectId: d.projectId,
+      state: 'changed' as const,
+      field: 'dependencies' as const,
+      from: d.from,
+      to: spec,
+      sha: `${i + 1}`.repeat(40),
+    }))
+    state.status = 'waiting'
+    state.attempts.push({ startedAt: this._at(run), logBytes: 0, bumps })
+    run.status = 'awaiting-confirmation'
+    run.pendingConfirmation = {
+      stepId: step.id,
+      what: `Move ${bumps.length} projects to ${FAKE_NPM_PACKAGE} ${spec} on ${step.branch}`,
+      branch: step.branch!,
+      sha: FAKE_DEPLOY_SHA,
+      commits: bumps.map((b) => ({ sha: b.sha, subject: `${b.projectId}: ${b.from} → ${b.to}` })),
+      bumps: bumps.map((b) => ({ ...b })),
+    }
+  }
+
   private _slackSeen(step: DeploymentStep, attempt: DeploymentStepAttempt): void {
     if (!step.slackChannel) return
     attempt.slack = {
@@ -662,6 +779,15 @@ export class FakeDeployments {
           sha: FAKE_DEPLOY_SHA,
           commits: FAKE_PENDING_COMMITS,
         }
+        return
+      }
+      if (step.kind === 'publish-npm' && state.attempts.length === 0) {
+        if (this._publishing(run, step)) return
+        run.cursor += 1
+        continue
+      }
+      if (step.kind === 'bump-dependents' && state.attempts.length === 0) {
+        this._bumping(run, step)
         return
       }
       if (step.kind === 'wait-deploy' && state.attempts.length === 0) {

@@ -181,6 +181,9 @@ import type {
   CheckProjectTemplateUpdatesData,
   CheckProjectTemplateUpdatesErrors,
   CheckProjectTemplateUpdatesResponses,
+  CheckProviderConnectionData,
+  CheckProviderConnectionErrors,
+  CheckProviderConnectionResponses,
   ChooseDesignProposalData,
   ChooseDesignProposalErrors,
   ChooseDesignProposalResponses,
@@ -622,6 +625,9 @@ import type {
   GetDeploymentGroupRunData,
   GetDeploymentGroupRunErrors,
   GetDeploymentGroupRunResponses,
+  GetDeploymentPackageData,
+  GetDeploymentPackageErrors,
+  GetDeploymentPackageResponses,
   GetDeploymentRecipeData,
   GetDeploymentRecipeErrors,
   GetDeploymentRecipeResponses,
@@ -830,6 +836,9 @@ import type {
   GetProjectCheckHostConsentData,
   GetProjectCheckHostConsentErrors,
   GetProjectCheckHostConsentResponses,
+  GetProjectCheckTurnData,
+  GetProjectCheckTurnErrors,
+  GetProjectCheckTurnResponses,
   GetProjectData,
   GetProjectDesignData,
   GetProjectDesignErrors,
@@ -1106,6 +1115,9 @@ import type {
   ListGroupNotesData,
   ListGroupNotesErrors,
   ListGroupNotesResponses,
+  ListGroupPackageLinksData,
+  ListGroupPackageLinksErrors,
+  ListGroupPackageLinksResponses,
   ListGroupReviewEvidenceData,
   ListGroupReviewEvidenceErrors,
   ListGroupReviewEvidenceResponses,
@@ -1273,6 +1285,12 @@ import type {
   MergeCliRunReviewResponses,
   MetricsData,
   MetricsResponses,
+  MoveFeatureData,
+  MoveFeatureErrors,
+  MoveFeatureResponses,
+  MoveGroupMcpServerToConnectionsData,
+  MoveGroupMcpServerToConnectionsErrors,
+  MoveGroupMcpServerToConnectionsResponses,
   MoveInGroupQueueData,
   MoveInGroupQueueErrors,
   MoveInGroupQueueResponses,
@@ -1282,6 +1300,9 @@ import type {
   MoveInProjectQueueData,
   MoveInProjectQueueErrors,
   MoveInProjectQueueResponses,
+  MoveProjectMcpServerToConnectionsData,
+  MoveProjectMcpServerToConnectionsErrors,
+  MoveProjectMcpServerToConnectionsResponses,
   OpenCredentialCaptureData,
   OpenCredentialCaptureErrors,
   OpenCredentialCaptureResponses,
@@ -1734,6 +1755,12 @@ import type {
   SetActiveRunnerKindData,
   SetActiveRunnerKindErrors,
   SetActiveRunnerKindResponses,
+  SetAgentRunApiEffortData,
+  SetAgentRunApiEffortErrors,
+  SetAgentRunApiEffortResponses,
+  SetAgentRunCliPickData,
+  SetAgentRunCliPickErrors,
+  SetAgentRunCliPickResponses,
   SetAgentRunLlmConfigData,
   SetAgentRunLlmConfigErrors,
   SetAgentRunLlmConfigResponses,
@@ -2478,6 +2505,23 @@ export const getProjectsGroupConstellation = <ThrowOnError extends boolean = fal
     ...options,
   })
 
+/**
+ * Which of the group’s projects uses which one’s package, by package name whatever the spec — a folder, a workspace package or a registry version. Registry versions are linked locally: the sibling’s checkout stands in for the published copy.
+ */
+export const listGroupPackageLinks = <ThrowOnError extends boolean = false>(
+  options: Options<ListGroupPackageLinksData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<
+    ListGroupPackageLinksResponses,
+    ListGroupPackageLinksErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/groups/{groupId}/package-links',
+    ...options,
+  })
+
 export const deleteProjectsGroup = <ThrowOnError extends boolean = false>(
   options: Options<DeleteProjectsGroupData, ThrowOnError>,
 ) =>
@@ -2553,7 +2597,7 @@ export const reorderProjectsGroups = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * The servers that reach this group or project. A project’s list includes those it gets from its main group (`source: "group"`); change those on the group.
+ * The servers that reach this group or project: those held on it, a project’s main group’s (`source: "group"`; change those on the group), and the MCP server connections whose Used by reaches it (`source: "connection"`; changed from any group or project they reach, Used by in Settings → Connections).
  */
 export const listGroupMcpServers = <ThrowOnError extends boolean = false>(
   options: Options<ListGroupMcpServersData, ThrowOnError>,
@@ -2569,6 +2613,9 @@ export const listGroupMcpServers = <ThrowOnError extends boolean = false>(
     ...options,
   })
 
+/**
+ * Add a server as an MCP server connection used by this group or project: it lists in Settings → Connections (`provider: "mcp-server"`), where its Used by can reach others. 400 for a bad url, or a name or url another server reaching here or another MCP server connection has.
+ */
 export const addGroupMcpServer = <ThrowOnError extends boolean = false>(
   options: Options<AddGroupMcpServerData, ThrowOnError>,
 ) =>
@@ -2712,6 +2759,23 @@ export const startGroupMcpServerSignIn = <ThrowOnError extends boolean = false>(
   })
 
 /**
+ * Move a server held on this group or project into an MCP server connection used by it, keeping its credential, client and only-reads switch; the server leaves the group or project. Its id changes to the connection’s; its tools keep their names. For a server added before servers were connections. 404 for a server not held here (a main group’s is moved on the group).
+ */
+export const moveGroupMcpServerToConnections = <ThrowOnError extends boolean = false>(
+  options: Options<MoveGroupMcpServerToConnectionsData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    MoveGroupMcpServerToConnectionsResponses,
+    MoveGroupMcpServerToConnectionsErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects-groups/{id}/mcp-servers/{serverId}/move-to-connections',
+    ...options,
+  })
+
+/**
  * Ask the server for its tools now. Takes up to 5s when it is down.
  */
 export const testGroupMcpServer = <ThrowOnError extends boolean = false>(
@@ -2729,7 +2793,7 @@ export const testGroupMcpServer = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * The servers that reach this group or project. A project’s list includes those it gets from its main group (`source: "group"`); change those on the group.
+ * The servers that reach this group or project: those held on it, a project’s main group’s (`source: "group"`; change those on the group), and the MCP server connections whose Used by reaches it (`source: "connection"`; changed from any group or project they reach, Used by in Settings → Connections).
  */
 export const listProjectMcpServers = <ThrowOnError extends boolean = false>(
   options: Options<ListProjectMcpServersData, ThrowOnError>,
@@ -2745,6 +2809,9 @@ export const listProjectMcpServers = <ThrowOnError extends boolean = false>(
     ...options,
   })
 
+/**
+ * Add a server as an MCP server connection used by this group or project: it lists in Settings → Connections (`provider: "mcp-server"`), where its Used by can reach others. 400 for a bad url, or a name or url another server reaching here or another MCP server connection has.
+ */
 export const addProjectMcpServer = <ThrowOnError extends boolean = false>(
   options: Options<AddProjectMcpServerData, ThrowOnError>,
 ) =>
@@ -2884,6 +2951,23 @@ export const startProjectMcpServerSignIn = <ThrowOnError extends boolean = false
     responseType: 'json',
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/projects/{id}/mcp-servers/{serverId}/sign-in',
+    ...options,
+  })
+
+/**
+ * Move a server held on this group or project into an MCP server connection used by it, keeping its credential, client and only-reads switch; the server leaves the group or project. Its id changes to the connection’s; its tools keep their names. For a server added before servers were connections. 404 for a server not held here (a main group’s is moved on the group).
+ */
+export const moveProjectMcpServerToConnections = <ThrowOnError extends boolean = false>(
+  options: Options<MoveProjectMcpServerToConnectionsData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    MoveProjectMcpServerToConnectionsResponses,
+    MoveProjectMcpServerToConnectionsErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects/{id}/mcp-servers/{serverId}/move-to-connections',
     ...options,
   })
 
@@ -3085,6 +3169,20 @@ export const answerFeatureQuestion = <ThrowOnError extends boolean = false>(
     responseType: 'json',
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/projects/{projectId}/stories/{storyId}/features/{featureId}/answer',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+export const moveFeature = <ThrowOnError extends boolean = false>(
+  options: Options<MoveFeatureData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<MoveFeatureResponses, MoveFeatureErrors, ThrowOnError>({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects/{projectId}/stories/{storyId}/features/{featureId}/move',
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -5879,7 +5977,7 @@ export const getGroupReviewEvidenceContent = <ThrowOnError extends boolean = fal
   })
 
 /**
- * What a person has to record for a run, step by step, and what they attached so far.
+ * What a person has to record for a run, step by step, and what they attached so far — with whether anyone records the work at sign-off; no items when nobody does.
  */
 export const listRunWalkthroughItems = <ThrowOnError extends boolean = false>(
   options: Options<ListRunWalkthroughItemsData, ThrowOnError>,
@@ -6953,6 +7051,23 @@ export const findJiraCloudId = <ThrowOnError extends boolean = false>(
     ...options,
   })
 
+/**
+ * Check a stored npm connection against its registry (`/-/whoami`): `ok` with the user its token signs in as, or why the registry did not take it (`status` when it answered). Only an npm connection can be checked here (400).
+ */
+export const checkProviderConnection = <ThrowOnError extends boolean = false>(
+  options: Options<CheckProviderConnectionData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    CheckProviderConnectionResponses,
+    CheckProviderConnectionErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/provider-connections/{id}/check',
+    ...options,
+  })
+
 export const listCliAuthCaches = <ThrowOnError extends boolean = false>(
   options?: Options<ListCliAuthCachesData, ThrowOnError>,
 ) =>
@@ -7137,6 +7252,40 @@ export const setActiveRunnerKind = <ThrowOnError extends boolean = false>(
   >({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/agent-runner/active',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+export const setAgentRunCliPick = <ThrowOnError extends boolean = false>(
+  options: Options<SetAgentRunCliPickData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    SetAgentRunCliPickResponses,
+    SetAgentRunCliPickErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/agent-runner/cli',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+export const setAgentRunApiEffort = <ThrowOnError extends boolean = false>(
+  options: Options<SetAgentRunApiEffortData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    SetAgentRunApiEffortResponses,
+    SetAgentRunApiEffortErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/agent-runner/api-effort',
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -9666,6 +9815,23 @@ export const revokeProjectCheckHostConsent = <ThrowOnError extends boolean = fal
   })
 
 /**
+ * Who holds this project’s turn for whole-project checks — one runs at a time per project — since when and for which run or agent, and who waits for it in the order they would run.
+ */
+export const getProjectCheckTurn = <ThrowOnError extends boolean = false>(
+  options: Options<GetProjectCheckTurnData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<
+    GetProjectCheckTurnResponses,
+    GetProjectCheckTurnErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects/{projectId}/check-turn',
+    ...options,
+  })
+
+/**
  * Whether this project’s checks may fall back from the sandbox to the host. Allow is granted from the park card the first time they must; revoke here to ask again.
  */
 export const getProjectCheckHostConsent = <ThrowOnError extends boolean = false>(
@@ -11223,7 +11389,7 @@ export const getDeploymentRecipe = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * Save the project’s deployment recipe: ordered steps of one shape (checkout, command, commit, push, wait-ci, merge). A recipe that cannot run — a missing field, a field its kind does not take, a push before a checkout, a command folder that is a project’s checkout — is refused with every problem.
+ * Save the project’s deployment recipe: ordered steps of one shape (checkout, command, commit, push, wait-ci, wait-deploy, merge, publish-npm, bump-dependents). A recipe that cannot run — a missing field, a field its kind does not take, a push before a checkout, a command folder that is a project’s checkout — is refused with every problem.
  */
 export const saveDeploymentRecipe = <ThrowOnError extends boolean = false>(
   options: Options<SaveDeploymentRecipeData, ThrowOnError>,
@@ -11257,7 +11423,7 @@ export const listDeployments = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * Start deploying the project with its recipe. `skipStepIds` may name only optional steps. The launch chip’s pick (`runner`, `cliTool`, `model`, `cliCredentialId`, `effort`) is kept on the run as `agent` and runs its fixer and conflict resolver; with none picked, the agent the person runs agents on. One deployment per project at a time: another while one runs → 409. `groupRunId` starts the project again in that group deployment, its new run in the place of its ended one: refused for a project not in it (400) or one still deploying there (409). A recipe with a deploy check whose sign-in is missing or ends before the run would reach it → 409 with `signIn`: the sign-in to make first, then start again.
+ * Start deploying the project with its recipe. `skipStepIds` may name only optional steps. The launch chip’s pick (`runner`, `cliTool`, `model`, `cliCredentialId`, `effort`) is kept on the run as `agent` and runs its fixer and conflict resolver; with none picked, the agent the person runs agents on. One deployment per project at a time: another while one runs → 409. `groupRunId` starts the project again in that group deployment, its new run in the place of its ended one: refused for a project not in it (400) or one still deploying there (409). A recipe with a deploy check whose sign-in is missing or ends before the run would reach it → 409 with `signIn`: the sign-in to make first, then start again. A recipe with a publish-npm step takes `version` (default `patch`) and `dryRun`; either given to a recipe without one, an invalid version, or a dry run that would push before its publish → 400.
  */
 export const startDeployment = <ThrowOnError extends boolean = false>(
   options: Options<StartDeploymentData, ThrowOnError>,
@@ -11333,7 +11499,7 @@ export const deleteDeployment = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * One deployment run: every step, its attempts, and what waits for confirmation.
+ * One deployment run: every step, its attempts (a publish’s `publish`, a bump’s `bumps`), what waits for confirmation, and `release` — the package, version, url and tag it published.
  */
 export const getDeployment = <ThrowOnError extends boolean = false>(
   options: Options<GetDeploymentData, ThrowOnError>,
@@ -11363,7 +11529,7 @@ export const getDeploymentStepLog = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * Confirm the promotion the run waits on — the step and the exact commit the person saw. Any other commit or step is refused (409); nothing is ever pushed without this.
+ * Confirm the promotion the run waits on — the step and the exact commit the person saw. Any other commit or step is refused (409); nothing is ever pushed or published without this. A publish waits with `pendingConfirmation.publish` (package, version, files); a bump of the projects that use it with `pendingConfirmation.bumps`, its `sha` standing for all their commits.
  */
 export const confirmDeploymentStep = <ThrowOnError extends boolean = false>(
   options: Options<ConfirmDeploymentStepData, ThrowOnError>,
@@ -11460,7 +11626,7 @@ export const listGroupDeployments = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * Deploy several of the group’s projects at once, each on its own run with its own recipe and the one agent picked. Every project is checked; the ones that pass start and each that cannot is named in `notStarted` (kept on the group run too). Refused only when none can start: 409 when each was already deploying, else 400. One sign-in covers every project: when their deploy checks need one first, none starts → 409 with `signIn`.
+ * Deploy several of the group’s projects at once, each on its own run with its own recipe and the one agent picked. Every project is checked; the ones that pass start and each that cannot is named in `notStarted` (kept on the group run too). Refused only when none can start: 409 when each was already deploying, else 400. One sign-in covers every project: when their deploy checks need one first, none starts → 409 with `signIn`. Each project may take its own `version` and `dryRun`, as a single start does.
  */
 export const startGroupDeployment = <ThrowOnError extends boolean = false>(
   options: Options<StartGroupDeploymentData, ThrowOnError>,
@@ -11528,6 +11694,23 @@ export const getDeploymentCheckout = <ThrowOnError extends boolean = false>(
     responseType: 'json',
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/projects/{projectId}/deployment-checkout',
+    ...options,
+  })
+
+/**
+ * The name and version of the package the project’s publish step puts out, as its package.json holds them now: in the deployment’s clone, else in the person’s checkout. null for a recipe that publishes nothing, or a folder with no package.json naming a package.
+ */
+export const getDeploymentPackage = <ThrowOnError extends boolean = false>(
+  options: Options<GetDeploymentPackageData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<
+    GetDeploymentPackageResponses,
+    GetDeploymentPackageErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects/{projectId}/deployment-package',
     ...options,
   })
 

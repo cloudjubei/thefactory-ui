@@ -96,6 +96,11 @@ const SEMANTIC_FILL: Record<StatusSemanticKey, { bg: string; border: string; fg:
     fg: nativePalette.blue[800],
     border: nativePalette.blue[500],
   },
+  accent: {
+    bg: nativePalette.brand[100],
+    fg: nativePalette.brand[700],
+    border: nativePalette.brand[500],
+  },
 }
 
 const FEATURE_DEFAULT = {

@@ -68,6 +68,51 @@ const requestStory = (storyId: string, title: string, blocker: string): Story =>
   ...FAKE_STAMP,
 })
 
+/** The story a moved feature went to, in another project of the group. */
+export const MOVED_TARGET_STORY: Story = {
+  id: '7d0c1a52-3f4e-4b8a-9c21-5e6f7a8b9c0d',
+  title: 'Video in its own package',
+  description: 'Recording, trimming and joining videos, as a package of their own.',
+  status: 'pending',
+  features: [
+    feature({
+      id: 'a3b4c5d6-e7f8-4901-8a2b-3c4d5e6f7a8b',
+      title: 'Trim and join clips',
+      status: 'pending',
+    }),
+  ],
+  ...FAKE_STAMP,
+}
+
+/** A story one of whose features was moved to another project's story. */
+export const MOVED_STORY: Story = {
+  id: 's-recordings',
+  title: 'Run recordings',
+  description: 'Record a run’s screen and show it on its sign-off.',
+  status: 'in_progress',
+  features: [
+    feature({
+      id: 'f-record',
+      title: 'Record a run’s screen',
+      status: 'done',
+      completedAt: FAKE_AT,
+    }),
+    feature({
+      id: 'f-trim-here',
+      title: 'Trim and join clips',
+      status: 'moved',
+      movedTo: {
+        projectId: 'thefactory-backend',
+        storyId: MOVED_TARGET_STORY.id,
+        featureId: MOVED_TARGET_STORY.features[0]!.id,
+      },
+    }),
+    feature({ id: 'f-show', title: 'Show the video on the sign-off', status: 'in_progress' }),
+    feature({ id: 'f-keep', title: 'Keep videos 30 days', status: 'pending' }),
+  ],
+  ...FAKE_STAMP,
+}
+
 /** A project's stories, in the order the list shows them. Any project not named here has none. */
 export const FAKE_STORIES_BY_PROJECT: Record<string, Story[]> = {
   [FAKE_PROJECT_ID]: [
@@ -84,8 +129,10 @@ export const FAKE_STORIES_BY_PROJECT: Record<string, Story[]> = {
       BACKEND_REQUEST.title,
       BACKEND_REQUEST.statusReason,
     ),
+    MOVED_TARGET_STORY,
   ],
   'thefactory-ui': [
     requestStory(UI_REQUEST.handling.storyId, UI_REQUEST.title, UI_REQUEST.statusReason),
+    MOVED_STORY,
   ],
 }

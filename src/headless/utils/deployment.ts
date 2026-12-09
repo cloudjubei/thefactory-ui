@@ -37,6 +37,7 @@ import {
   DEPLOYMENT_FOLD_AROUND,
   DEPLOYMENT_JOB_LINE,
   DEPLOYMENT_JOB_WAITING,
+  DEPLOYMENT_KIND_ALWAYS_CONFIRMS,
   DEPLOYMENT_KIND_FIELDS,
   DEPLOYMENT_KIND_TAKES_CONFIRM,
   DEPLOYMENT_KIND_TAKES_FIX,
@@ -50,6 +51,7 @@ import {
   DEPLOYMENT_SLACK_NO_CONNECTION,
   DEPLOYMENT_SLACK_NOT_FOUND,
   DEPLOYMENT_START,
+  DEPLOYMENT_START_DRY_RUN,
   DEPLOYMENT_STARTING_ID_PREFIX,
   DEPLOYMENT_STEP_STATE_LABEL,
   DEPLOYMENT_STOPPED_AT,
@@ -83,6 +85,7 @@ import type {
   DeploymentLogState,
   DeploymentPastRowView,
   DeploymentRecipeView,
+  DeploymentReleasePick,
   DeploymentRestartView,
   DeploymentRunSignInView,
   DeploymentSignInNotification,
@@ -97,6 +100,12 @@ import type {
   DeploymentStepRowView,
   DeploymentStepState,
 } from './deploymentTypes'
+import {
+  deploymentBumpConfirmParts,
+  deploymentPublishConfirmParts,
+  deploymentReleaseCard,
+  deploymentReleaseStartView,
+} from './deploymentNpm'
 import type { LaunchAgentPick } from './launchAgentPickTypes'
 import { launchAgentPickMetadata } from './launchAgentPick'
 import { clockOf, providerSignInSpec } from './providerSignIn'
@@ -206,7 +215,8 @@ function stepTags(step: DeploymentStep): string[] {
   if (step.kind === 'wait-deploy') tags.push(DEPLOYMENT_TAG_DEPLOY)
   if (step.slackChannel) tags.push(DEPLOYMENT_TAG_SLACK)
   if (step.needsRunning?.length) tags.push(DEPLOYMENT_TAG_NEEDS_RUNNING)
-  if (step.confirm) tags.push(DEPLOYMENT_TAG_CONFIRM)
+  if (step.confirm || DEPLOYMENT_KIND_ALWAYS_CONFIRMS.includes(step.kind))
+    tags.push(DEPLOYMENT_TAG_CONFIRM)
   return tags
 }
 
@@ -303,6 +313,7 @@ export function deploymentStepRows(
     const starting = live && last?.starting ? last.starting : undefined
     const held = run ? heldForSignIn(run, step) : undefined
     const startingTitle = starting ? (input.titles?.[starting.projectId] ?? starting.projectId) : ''
+    const release = run ? deploymentReleaseCard(run, step) : undefined
     const stateLabel = held
       ? DEPLOYMENT_WAITING_SIGN_IN(deploymentProviderName(held.provider))
       : starting
@@ -346,6 +357,7 @@ export function deploymentStepRows(
           }
         : {}),
       ...(held ? { heldForSignIn: held } : {}),
+      ...(release ? { release } : {}),
     }
   })
 }
@@ -361,12 +373,20 @@ function nextStepTitle(run: DeploymentRun): string | undefined {
   return next ? deploymentStepTitle(next) : undefined
 }
 
-/** The confirmation a run waits on: the question, what it does and the exact commit. Pure. */
-export function deploymentConfirmView(run: DeploymentRun): DeploymentConfirmView | undefined {
+/**
+ * The confirmation a run waits on: the question, what it does and the exact
+ * commit; a publish with its version, tag and files, a bump with each project
+ * it moves. Pure.
+ */
+export function deploymentConfirmView(
+  run: DeploymentRun,
+  titles?: Readonly<Record<string, string>>,
+): DeploymentConfirmView | undefined {
   const pending = run.pendingConfirmation
   if (run.status !== 'awaiting-confirmation' || !pending) return undefined
   const step = run.recipe.steps.find((s) => s.id === pending.stepId)
   const merge = step?.kind === 'merge' && step.from
+  const npm = deploymentPublishConfirmParts(pending) ?? deploymentBumpConfirmParts(pending, titles)
   return {
     stepId: pending.stepId,
     question: merge
@@ -380,6 +400,7 @@ export function deploymentConfirmView(run: DeploymentRun): DeploymentConfirmView
     button: merge
       ? DEPLOYMENT_CONFIRM_MERGE_BUTTON
       : DEPLOYMENT_CONFIRM_PUSH_BUTTON(pending.branch),
+    ...npm,
   }
 }
 
@@ -622,7 +643,7 @@ export function deploymentRunView(
   const steps = deploymentStepRows(run.recipe.steps, { run, now, ...(titles ? { titles } : {}) })
   const signIn = deploymentRunSignInView(run, now)
   const at = run.recipe.steps[run.cursor]
-  const confirm = deploymentConfirmView(run)
+  const confirm = deploymentConfirmView(run, titles)
   const failure = deploymentFailureView(run)
   const duration = runDuration(run, now)
   const active = isDeploymentRunActive(run.status)
@@ -668,14 +689,24 @@ export function foldDeploymentSteps(
   return { rows: rows.slice(from, to), earlier: from, later: rows.length - to }
 }
 
-/** The start form: the recipe's rows with the skips picked, and whether Start is on. Pure. */
+/**
+ * The start form: the recipe's rows with the skips picked, the version and dry
+ * run when it publishes, and whether Start is on. Pure.
+ */
 export function deploymentRecipeView(
   recipe: DeploymentRecipe | null | undefined,
   skips: readonly string[],
-  input: { active: boolean; now: number },
+  input: {
+    active: boolean
+    now: number
+    release?: { pick: DeploymentReleasePick; from?: string }
+  },
 ): DeploymentRecipeView {
   const steps = recipe ? deploymentStepRows(recipe.steps, { skips, now: input.now }) : []
   const runCount = steps.filter((s) => s.state !== 'skipped').length
+  const release = input.release
+    ? deploymentReleaseStartView(recipe, input.release.pick, skips, input.release.from)
+    : undefined
   const blocked =
     steps.length === 0
       ? DEPLOYMENT_NO_RECIPE_BLOCK
@@ -686,9 +717,10 @@ export function deploymentRecipeView(
     steps,
     stepCount: steps.length,
     runCount,
-    startLabel: DEPLOYMENT_START(runCount),
-    canStart: blocked === undefined && runCount > 0,
+    startLabel: release?.dryRun ? DEPLOYMENT_START_DRY_RUN(runCount) : DEPLOYMENT_START(runCount),
+    canStart: blocked === undefined && runCount > 0 && !release?.problem,
     ...(blocked ? { blocked } : {}),
+    ...(release ? { release } : {}),
   }
 }
 

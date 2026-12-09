@@ -8,7 +8,6 @@ import {
   useConnectionsUsedIn,
   useNewConnectionSources,
   useProviderConnections,
-  withoutProviderSignIns,
   type ConnectionUsedIn,
 } from '../../../headless'
 import { nativeRadii, nativeSpace } from '../../../tokens/native'
@@ -31,7 +30,7 @@ export default function ScopedConnectionsSettings({ usedIn }: ScopedConnectionsS
   const { connections, all, names, title } = useConnectionsUsedIn(usedIn)
   const sources = useNewConnectionSources()
   const [adding, setAdding] = useState(false)
-  const shown = withoutProviderSignIns(connections)
+  const shown = connections
 
   return (
     <View style={{ gap: nativeSpace[3] }}>

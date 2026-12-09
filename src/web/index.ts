@@ -384,6 +384,10 @@ export {
 } from './compound/stories'
 export { default as BlockersField, type BlockersFieldProps } from './compound/stories/BlockersField'
 export {
+  default as FeatureMovedNow,
+  type FeatureMovedNowProps,
+} from './compound/stories/FeatureMovedNow'
+export {
   default as ProofPlanEditor,
   type ProofPlanEditorProps,
 } from './compound/stories/ProofPlanEditor'
@@ -901,6 +905,8 @@ export {
 export {
   default as CapabilitySettingsPanel,
   CapabilitySettingsBadge,
+  CapabilitySettingRow,
+  type CapabilitySettingRowProps,
   type CapabilitySettingsPanelProps,
 } from './compound/settings/CapabilitySettingsPanel'
 export {
@@ -1033,6 +1039,15 @@ export {
   default as DesignReferenceChip,
   type DesignReferenceChipProps,
 } from './compound/design/DesignReferenceChip'
+export {
+  default as DesignProposalChip,
+  type DesignProposalChipProps,
+} from './compound/design/DesignProposalChip'
+export {
+  default as GroupStoryLinkChip,
+  type GroupStoryLinkChipProps,
+} from './compound/chips/GroupStoryLinkChip'
+export { default as ChatMadeItems, type ChatMadeItemsProps } from './compound/chat/ChatMadeItems'
 export { default as StorageUsageSettings } from './compound/settings/StorageUsageSettings'
 export { default as UsageSettings } from './compound/settings/UsageSettings'
 export {
@@ -1519,6 +1534,10 @@ export {
   default as StoryReadinessBadge,
   type StoryReadinessBadgeProps,
 } from './compound/stories/StoryReadinessBadge'
+export {
+  default as StoriesLoadError,
+  type StoriesLoadErrorProps,
+} from './compound/stories/StoriesLoadError'
 export {
   default as DeploymentProjectPage,
   type DeploymentProjectPageProps,

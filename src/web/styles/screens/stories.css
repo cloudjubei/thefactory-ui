@@ -360,6 +360,12 @@
 .status-bullet--onhold {
   background: var(--status-on_hold-bg);
 }
+.status-bullet--review {
+  background: var(--status-review-bg);
+}
+.status-bullet--accent {
+  background: var(--accent-primary);
+}
 
 /* Picker popover */
 .standard-picker {

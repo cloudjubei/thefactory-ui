@@ -4,7 +4,10 @@ import type { WorkQueueEntry, WorkQueueRead } from 'thefactory-tools/types'
 import {
   queueChipView,
   supervisorButtonView,
+  supervisorDrawerOnQueue,
+  supervisorDrawerShown,
   supervisorDrawerTabs,
+  supervisorDrawerToggled,
   supervisorSlotMeter,
 } from './supervisorDrawer'
 import { supervisorPanelView } from './supervisorPanel'
@@ -55,7 +58,7 @@ const stop = (runId: string): ScopeStop =>
     manager: { on: true, handling: false, escalated: false },
   }) as unknown as ScopeStop
 
-const SLOTS = { slots: { cap: 10, live: 7, waiting: [] } }
+const SLOTS = { slots: { cap: 10, working: 7, waiting: [] } }
 
 describe('supervisorButtonView', () => {
   it('reads on with the slots in use and the asks waiting', () => {
@@ -89,12 +92,12 @@ describe('supervisorButtonView', () => {
 })
 
 describe('supervisorSlotMeter', () => {
-  it('fills a cell for each live run, one cell per slot', () => {
-    expect(supervisorSlotMeter({ live: 3, cap: 5 })).toEqual([true, true, true, false, false])
+  it('fills a cell for each working run, one cell per slot', () => {
+    expect(supervisorSlotMeter({ working: 3, cap: 5 })).toEqual([true, true, true, false, false])
   })
 
   it('fills no more cells than there are slots', () => {
-    expect(supervisorSlotMeter({ live: 4, cap: 2 })).toEqual([true, true])
+    expect(supervisorSlotMeter({ working: 4, cap: 2 })).toEqual([true, true])
   })
 })
 
@@ -169,5 +172,50 @@ describe('queueChipView', () => {
   it('shows nothing for work done or running that is not queued, or before the queue is read', () => {
     expect(queueChipView(view, story('d'), false)).toBeUndefined()
     expect(queueChipView(undefined, story('a'), true)).toBeUndefined()
+  })
+})
+
+describe('supervisorDrawerToggled', () => {
+  it('opens a closed drawer on Asks', () => {
+    expect(supervisorDrawerToggled({ open: false })).toEqual({ open: true })
+  })
+
+  it('closes an open drawer, forgetting its tab and outlined entry', () => {
+    expect(
+      supervisorDrawerToggled({ open: true, tab: 'queue', highlightKey: 'story:p/a' }),
+    ).toEqual({ open: false })
+  })
+})
+
+describe('supervisorDrawerOnQueue', () => {
+  it('opens the drawer on Queue with the entry outlined', () => {
+    expect(supervisorDrawerOnQueue('story:p/a')).toEqual({
+      open: true,
+      tab: 'queue',
+      highlightKey: 'story:p/a',
+    })
+  })
+})
+
+describe('supervisorDrawerShown', () => {
+  const opened = { open: true, tab: 'queue', highlightKey: 'story:p/a' } as const
+
+  it('shows the drawer as held for the scope it was opened for', () => {
+    expect(supervisorDrawerShown({ scopeKey: 'p', state: opened }, 'p')).toEqual(opened)
+    expect(supervisorDrawerShown({ state: opened }, undefined)).toEqual(opened)
+  })
+
+  it('shows it closed for any other scope', () => {
+    expect(supervisorDrawerShown({ scopeKey: 'p', state: opened }, 'q')).toEqual({ open: false })
+    expect(supervisorDrawerShown({ scopeKey: 'p', state: opened }, undefined)).toEqual({
+      open: false,
+    })
+    expect(supervisorDrawerShown({ state: opened }, 'p')).toEqual({ open: false })
+  })
+
+  it('shows a closed drawer closed', () => {
+    expect(supervisorDrawerShown({ scopeKey: 'p', state: { open: false } }, 'p')).toEqual({
+      open: false,
+    })
   })
 })

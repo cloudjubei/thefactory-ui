@@ -10,6 +10,7 @@ export const NEW_CONNECTION_KIND_OPTIONS: readonly NewConnectionKindOption[] = [
   { kind: 'slack', label: 'Slack' },
   { kind: 'mcp-server', label: 'MCP server' },
   { kind: 'recording-site', label: 'Recording site' },
+  { kind: 'npm', label: 'npm' },
 ]
 
 /** The kind the New connection form opens on. */

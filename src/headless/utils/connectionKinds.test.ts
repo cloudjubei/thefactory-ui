@@ -60,6 +60,7 @@ describe('connectionKindOf', () => {
     ['mcp-server', 'mcp-server'],
     ['recording-site', 'recording-site'],
     ['aws', 'sign-in'],
+    ['npm', 'npm'],
   ])('%s is a %s connection', (provider, kind) => {
     expect(connectionKindOf(provider)).toBe(kind)
   })
@@ -82,6 +83,13 @@ describe('connectionLine', () => {
     expect(connectionLine(SLACK('s'))).toBe('Slack · Signed in')
   })
 
+  it('says an npm connection’s registry, the public one when none is set', () => {
+    expect(connectionLine({ provider: 'npm' })).toBe('registry.npmjs.org')
+    expect(connectionLine({ provider: 'npm', baseUrl: 'https://npm.acme.dev' })).toBe(
+      'npm.acme.dev',
+    )
+  })
+
   it('keeps the ticket line as it was', () => {
     expect(
       connectionLine({ provider: 'jira', username: 'a@b.c', baseUrl: 'https://x.atlassian.net' }),
@@ -91,15 +99,27 @@ describe('connectionLine', () => {
 
 describe('connectionRowActions', () => {
   it('lets a ticket connection import tickets and be edited', () => {
-    expect(connectionRowActions('jira')).toEqual({ importTickets: true, edit: true })
+    expect(connectionRowActions('jira')).toEqual({ importTickets: true, edit: true, check: false })
   })
 
   it('lets Slack be edited but not import tickets', () => {
-    expect(connectionRowActions('slack')).toEqual({ importTickets: false, edit: true })
+    expect(connectionRowActions('slack')).toEqual({
+      importTickets: false,
+      edit: true,
+      check: false,
+    })
+  })
+
+  it('lets npm be checked against its registry and edited', () => {
+    expect(connectionRowActions('npm')).toEqual({ importTickets: false, edit: true, check: true })
   })
 
   it.each(['mcp-server', 'recording-site'])('leaves %s with delete alone', (provider) => {
-    expect(connectionRowActions(provider)).toEqual({ importTickets: false, edit: false })
+    expect(connectionRowActions(provider)).toEqual({
+      importTickets: false,
+      edit: false,
+      check: false,
+    })
   })
 })
 
@@ -284,14 +304,16 @@ describe('recordingSiteChoices', () => {
 
 describe('newConnectionScope', () => {
   it('uses a new connection added in a group’s or project’s settings there', () => {
-    for (const kind of ['tickets', 'slack', 'mcp-server', 'recording-site'] as const) {
+    for (const kind of ['tickets', 'slack', 'mcp-server', 'recording-site', 'npm'] as const) {
       expect(newConnectionScope(kind, { groupId: 'osc' })).toEqual({ groupIds: ['osc'] })
       expect(newConnectionScope(kind, { projectId: 'app' })).toEqual({ projectIds: ['app'] })
     }
   })
 
-  it('leaves a ticket connection added in Settings used everywhere, as before', () => {
+  it('leaves a ticket or npm connection added in Settings used everywhere', () => {
     expect(newConnectionScope('tickets', undefined)).toBeUndefined()
+    expect(newConnectionScope('npm', undefined)).toBeUndefined()
+    expect(asksUsedByAfterCreate('npm', undefined)).toBe(false)
   })
 
   it('starts every other kind added in Settings used nowhere', () => {
@@ -399,6 +421,14 @@ describe('connectionDeleteCopy', () => {
     })
   })
 
+  it('words deleting an npm connection by what stops publishing', () => {
+    expect(connectionDeleteCopy({ name: 'npm', provider: 'npm' })).toEqual({
+      title: 'Delete npm connection',
+      description:
+        'This removes "npm". Deployments that publish to npm can no longer publish with it.',
+    })
+  })
+
   it('words deleting a recording site, leaving the person’s sign-in', () => {
     expect(connectionDeleteCopy({ name: 'Loom', provider: 'recording-site' }).title).toBe(
       'Delete recording site',
@@ -414,12 +444,13 @@ describe('connectionDeleteCopy', () => {
 })
 
 describe('NEW_CONNECTION_KIND_OPTIONS', () => {
-  it('offers the four kinds with short labels', () => {
+  it('offers the five kinds with short labels', () => {
     expect(NEW_CONNECTION_KIND_OPTIONS.map((o) => o.label)).toEqual([
       'Tickets',
       'Slack',
       'MCP server',
       'Recording site',
+      'npm',
     ])
   })
 })

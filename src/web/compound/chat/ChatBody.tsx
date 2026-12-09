@@ -1,6 +1,6 @@
 import type { ChatContextBoundary, ReferenceTarget, WorkScope } from 'thefactory-tools/types'
 import type { ToolPreviewResult } from '../../../headless/api/sdkTypes'
-import { useCallback, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { LaunchModelChipSlot } from '../../../headless/utils/launchAgentPickTypes'
 import { useProjectsOptional } from '../../../headless/contexts/ProjectsContext'
 import { chatTitleFromContextId } from '../../../headless/utils/sendChatMessageView'
@@ -33,6 +33,7 @@ import { ToolAskDecidedRow } from './ToolAskCard'
 import { panelApprovalGrants } from '../../../headless/utils/approvalGrant'
 import {
   answerDecisionCardWithNote,
+  composerAnswerHandBack,
   composerAnswerNote,
   composerClearsOnSend,
   composerMessageRoute,
@@ -311,6 +312,14 @@ function ChatBodyInner({
   pendingQueue,
 }: ChatBodyProps) {
   const { isSending, pendingAssistant } = liveState
+  const composerNow = useRef({ text: inputValue, attachments: inputProps?.attachments ?? [] })
+  composerNow.current = { text: inputValue, attachments: inputProps?.attachments ?? [] }
+  const handBackRefused = (sent: Parameters<typeof composerAnswerHandBack>[0]) => {
+    const back = composerAnswerHandBack(sent, composerNow.current)
+    if (!back) return
+    onInputChange(back.text)
+    inputProps?.onChangeAttachments?.(back.attachments)
+  }
   // Hosts rarely pass chatTitle; derive it from this chat's context id so
   // sendChatMessage cards name the sender instead of "an agent".
   const projects = useProjectsOptional()?.allProjects
@@ -484,6 +493,7 @@ function ChatBodyInner({
       ...(chatTitle ? { chatTitle } : {}),
       ...(onResourceLink ? { onResourceLink } : {}),
       ...(onOpenGroupStory ? { openGroupStory: onOpenGroupStory } : {}),
+      ...(renderReference ? { renderReference } : {}),
     }),
     [
       openReview,
@@ -495,6 +505,7 @@ function ChatBodyInner({
       chatTitle,
       onResourceLink,
       onOpenGroupStory,
+      renderReference,
     ],
   )
   const receiptShas = useMemo(() => commitReceiptShas(decidedAsks), [decidedAsks])
@@ -707,18 +718,23 @@ function ChatBodyInner({
                 onChange={onInputChange}
                 onSend={(content, attachments, meta) => {
                   const route = composerMessageRoute(grants, ownRun.run)
+                  const sent = {
+                    text: content,
+                    attachments: attachments ?? [],
+                    appNotes: meta?.appNotes,
+                  }
                   if (route.kind === 'decision-note') {
                     const note = composerAnswerNote(content, attachments ?? [], meta?.appNotes)
                     return answerDecisionCardWithNote(route.grant, note).then((ok) => {
                       if (ok) addDecidedLine(route.grant.id, COMPOSER_ANSWER_TEXT.noteSent)
-                      else onInputChange(content)
+                      else handBackRefused(sent)
                       return ok
                     })
                   }
                   if (route.kind === 'run-gate-note') {
                     const note = composerAnswerNote(content, attachments ?? [], meta?.appNotes)
                     return ownRun.answerGate(reviewGateNoteAnswer(note)).then((ok) => {
-                      if (!ok) onInputChange(content)
+                      if (!ok) handBackRefused(sent)
                       return ok
                     })
                   }

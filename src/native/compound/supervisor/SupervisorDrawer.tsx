@@ -213,7 +213,7 @@ export default function SupervisorDrawer({
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
             <Text style={{ fontSize: 12, color: theme.text.secondary }}>{queue.view.capLine}</Text>
             <View
-              accessibilityLabel={SUPERVISOR_DRAWER_COPY.meterLabel(slots.live, slots.cap)}
+              accessibilityLabel={SUPERVISOR_DRAWER_COPY.meterLabel(slots.working, slots.cap)}
               style={{ flexDirection: 'row', gap: 3 }}
             >
               {supervisorSlotMeter(slots).map((filled, i) => (

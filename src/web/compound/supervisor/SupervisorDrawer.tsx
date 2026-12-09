@@ -92,14 +92,14 @@ function Fallback({
   )
 }
 
-function Meter({ live, cap }: { live: number; cap: number }) {
+function Meter({ working, cap }: { working: number; cap: number }) {
   return (
     <span
       role="img"
-      aria-label={SUPERVISOR_DRAWER_COPY.meterLabel(live, cap)}
+      aria-label={SUPERVISOR_DRAWER_COPY.meterLabel(working, cap)}
       className="flex gap-[3px]"
     >
-      {supervisorSlotMeter({ live, cap }).map((filled, i) => (
+      {supervisorSlotMeter({ working, cap }).map((filled, i) => (
         <span
           key={i}
           data-filled={filled}
@@ -196,7 +196,7 @@ export default function SupervisorDrawer({
         {queue.view?.capLine && slots ? (
           <div className="flex flex-wrap items-center gap-2.5">
             <span className="text-[12px] text-(--text-secondary)">{queue.view.capLine}</span>
-            <Meter live={slots.live} cap={slots.cap} />
+            <Meter working={slots.working} cap={slots.cap} />
             {queue.view.waitingLine ? (
               <span className="text-[12px] text-(--text-secondary)">{queue.view.waitingLine}</span>
             ) : null}

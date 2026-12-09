@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { RunWalkthroughItem } from '../utils/runWalkthroughTypes'
+import type { RunWalkthroughItem, RunWalkthroughRead } from '../utils/runWalkthroughTypes'
 
 const api = vi.hoisted(() => ({
   readRunWalkthrough: vi.fn(),
@@ -45,7 +45,7 @@ const refusal = (status: number, error: string) => ({
 const sender = () => ({ apiBaseUrl: 'http://b', token: 't', sendFileFromUri: undefined })
 
 const loaded = async (items: RunWalkthroughItem[]) => {
-  api.readRunWalkthrough.mockResolvedValueOnce(items)
+  api.readRunWalkthrough.mockResolvedValueOnce({ recordingRequired: true, items })
   const store = new RunWalkthroughStore('r1', sender)
   await store.refresh()
   return store
@@ -60,6 +60,15 @@ describe('RunWalkthroughStore', () => {
     const store = await loaded([item('a')])
     expect(api.readRunWalkthrough).toHaveBeenCalledWith('r1')
     expect(store.getState().items?.map((i) => i.id)).toEqual(['a'])
+  })
+
+  it('holds whether the work is recorded at sign-off', async () => {
+    const store = await loaded([item('a')])
+    expect(store.getState().recordingRequired).toBe(true)
+    api.readRunWalkthrough.mockResolvedValueOnce({ recordingRequired: false, items: [item('a')] })
+    await store.refresh()
+    expect(store.getState().recordingRequired).toBe(false)
+    expect(store.getState().items).toEqual([])
   })
 
   it('has nothing to show of a run it cannot read', async () => {
@@ -77,21 +86,21 @@ describe('RunWalkthroughStore', () => {
   })
 
   it('drops a read a newer one overtook', async () => {
-    const first = deferred<RunWalkthroughItem[]>()
-    const second = deferred<RunWalkthroughItem[]>()
+    const first = deferred<RunWalkthroughRead>()
+    const second = deferred<RunWalkthroughRead>()
     api.readRunWalkthrough.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)
     const store = new RunWalkthroughStore('r1', sender)
     const a = store.refresh()
     const b = store.refresh()
-    second.resolve([item('new')])
+    second.resolve({ recordingRequired: true, items: [item('new')] })
     await b
-    first.resolve([item('old')])
+    first.resolve({ recordingRequired: true, items: [item('old')] })
     await a
     expect(store.getState().items?.map((i) => i.id)).toEqual(['new'])
   })
 
   it('tells who listens, and stops once they leave', async () => {
-    api.readRunWalkthrough.mockResolvedValue([])
+    api.readRunWalkthrough.mockResolvedValue({ recordingRequired: true, items: [] })
     const store = new RunWalkthroughStore('r1', sender)
     const listener = vi.fn()
     const leave = store.subscribe(listener)
@@ -214,24 +223,24 @@ describe('RunWalkthroughStore', () => {
     const sent = deferred<RunWalkthroughItem>()
     api.attachRunWalkthroughLink.mockReturnValue(sent.promise)
     const attaching = store.attachLink('a', 'https://loom.com/1')
-    const read = deferred<RunWalkthroughItem[]>()
+    const read = deferred<RunWalkthroughRead>()
     api.readRunWalkthrough.mockReturnValueOnce(read.promise)
     const reading = store.refresh()
     sent.resolve(linked('a'))
     await attaching
-    read.resolve([item('a')])
+    read.resolve({ recordingRequired: true, items: [item('a')] })
     await reading
     expect(store.getState().items?.[0]?.result?.kind).toBe('link')
   })
 
   it('leaves a result a slower read had not seen', async () => {
     const store = await loaded([item('a')])
-    const read = deferred<RunWalkthroughItem[]>()
+    const read = deferred<RunWalkthroughRead>()
     api.readRunWalkthrough.mockReturnValueOnce(read.promise)
     const reading = store.refresh()
     api.attachRunWalkthroughLink.mockResolvedValue(linked('a'))
     await store.attachLink('a', 'https://loom.com/1')
-    read.resolve([item('a')])
+    read.resolve({ recordingRequired: true, items: [item('a')] })
     await reading
     expect(store.getState().items?.[0]?.result?.kind).toBe('link')
   })

@@ -15,7 +15,7 @@ import {
   groupStoryTicketChip,
   isLiveGroupStoryRun,
   STATUS_LABELS,
-  STATUS_ORDER,
+  STORY_STATUS_ORDER,
   statusKey,
   type GroupStoryListFilter,
   type GroupStoryRunFilter,
@@ -266,6 +266,7 @@ function StatusFilter({
           value={value}
           isAllAllowed
           includeNotDone
+          options={STORY_STATUS_ORDER}
           onSelect={(next) => {
             onChange(next)
             picker.close()
@@ -441,7 +442,7 @@ function GroupStoriesBoard({
   position: ReadonlyMap<string, number>
   actions: (story: GroupStoryView) => RowActions
 }) {
-  const columns = STATUS_ORDER.map((status) => ({
+  const columns = STORY_STATUS_ORDER.map((status) => ({
     status,
     stories: stories.filter((s) => (s.status ?? 'pending') === status),
   }))

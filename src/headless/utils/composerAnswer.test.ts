@@ -4,6 +4,7 @@ import { getChatContextKey, processRunChatContext } from 'thefactory-tools/utils
 import {
   type ComposerReviewRun,
   answerDecisionCardWithNote,
+  composerAnswerHandBack,
   composerAnswerNote,
   composerClearsOnSend,
   composerMessageRoute,
@@ -186,5 +187,53 @@ describe('composerClearsOnSend', () => {
     expect(composerClearsOnSend({ kind: 'send' }, false)).toBe(false)
     expect(composerClearsOnSend({ kind: 'send' }, true)).toBe(true)
     expect(composerClearsOnSend({ kind: 'send' }, undefined)).toBe(true)
+  })
+})
+
+describe('composerAnswerHandBack', () => {
+  const sent = { text: 'Ship it', attachments: ['.factory/attachments/plan.pdf'] }
+
+  it('puts back the text and files of a refused message the composer emptied', () => {
+    expect(composerAnswerHandBack(sent, { text: '', attachments: [] })).toEqual({
+      text: 'Ship it',
+      attachments: ['.factory/attachments/plan.pdf'],
+    })
+  })
+
+  it('puts them ahead of what the person typed or attached since, once each', () => {
+    const back = composerAnswerHandBack(sent, {
+      text: 'Wait',
+      attachments: ['.factory/attachments/new.png', '.factory/attachments/plan.pdf'],
+    })
+    expect(back?.text.startsWith('Ship it')).toBe(true)
+    expect(back?.text.endsWith('Wait')).toBe(true)
+    expect(back?.attachments).toEqual([
+      '.factory/attachments/plan.pdf',
+      '.factory/attachments/new.png',
+    ])
+  })
+
+  it('keeps what was typed since when the message had no text', () => {
+    expect(
+      composerAnswerHandBack(
+        { text: '', attachments: ['a.png'] },
+        { text: 'Wait', attachments: [] },
+      ),
+    ).toEqual({ text: 'Wait', attachments: ['a.png'] })
+  })
+
+  it('hands nothing back for a message with app notes, which the composer still holds', () => {
+    expect(
+      composerAnswerHandBack(
+        { ...sent, appNotes: [{ id: 'n' }] },
+        { text: 'Ship it', attachments: [] },
+      ),
+    ).toBeNull()
+    expect(
+      composerAnswerHandBack({ ...sent, appNotes: [] }, { text: '', attachments: [] }),
+    ).toEqual({
+      text: 'Ship it',
+      attachments: ['.factory/attachments/plan.pdf'],
+    })
   })
 })

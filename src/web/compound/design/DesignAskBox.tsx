@@ -1,5 +1,7 @@
 import { designAskSummary, useActiveProject, useDesignPreview } from '../../../headless'
 import type { DesignAskEntry } from '../../../headless/utils/toolAskCardTypes'
+import type { DesignDraftCases } from '../../../headless/utils/chatMadeLinksTypes'
+import { CHAT_MADE_TEXT } from '../../../headless/utils/chatMadeLinksConstants'
 import type { DesignIndex } from '../../../headless/api'
 import DesignPill from './DesignPill'
 
@@ -8,6 +10,8 @@ export type DesignAskBoxProps = {
   projectId?: string
   entries: DesignAskEntry[]
   newScreens: Array<{ name: string; closest: string[]; why: string }>
+  /** An HTML draft's cases: the choices it asks between and the variants each is drawn in. */
+  cases?: DesignDraftCases
 }
 
 /** What a design ask files, against a design already read — drawn the same with or without the API. */
@@ -15,6 +19,7 @@ export function DesignAskSummaryBox({
   index,
   entries,
   newScreens,
+  cases,
 }: Omit<DesignAskBoxProps, 'projectId'> & { index: DesignIndex }) {
   const summary = designAskSummary(index, entries)
   return (
@@ -57,6 +62,18 @@ export function DesignAskSummaryBox({
           Variants, given once: {summary.variants.join(', ')}
         </span>
       ) : null}
+      {cases?.choices.length ? (
+        <span className="text-(--text-secondary)">
+          {CHAT_MADE_TEXT.choices}:{' '}
+          <span className="text-(--text-primary)">{cases.choices.join(' · ')}</span>
+        </span>
+      ) : null}
+      {cases?.variants.length ? (
+        <span className="text-(--text-secondary)">
+          {CHAT_MADE_TEXT.variants}:{' '}
+          <span className="text-(--text-primary)">{cases.variants.join(' · ')}</span>
+        </span>
+      ) : null}
       {newScreens.map((n) => (
         <div
           key={n.name}
@@ -82,8 +99,15 @@ export function DesignAskSummaryBox({
  * the one the design already has, or a new one — the states it replaces or
  * adds, the variants once, and why a new screen is not one it resembles.
  */
-export default function DesignAskBox({ projectId, entries, newScreens }: DesignAskBoxProps) {
+export default function DesignAskBox({ projectId, entries, newScreens, cases }: DesignAskBoxProps) {
   const active = useActiveProject().projectId ?? undefined
   const { index } = useDesignPreview(projectId ?? active)
-  return <DesignAskSummaryBox index={index} entries={entries} newScreens={newScreens} />
+  return (
+    <DesignAskSummaryBox
+      index={index}
+      entries={entries}
+      newScreens={newScreens}
+      {...(cases ? { cases } : {})}
+    />
+  )
 }

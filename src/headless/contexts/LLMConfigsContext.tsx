@@ -6,6 +6,8 @@ import {
   getActiveRunnerKind as apiGetActiveRunnerKind,
   listLlmConfigs,
   setActiveRunnerKind as apiSetActiveRunnerKind,
+  setAgentRunApiEffort as apiSetAgentRunApiEffort,
+  setAgentRunCliPick as apiSetAgentRunCliPick,
   setAgentRunLlmConfig as apiSetAgentRunLlmConfig,
   updateLlmConfig,
   type CliReasoningEffort,
@@ -17,7 +19,7 @@ import {
 import { useApi } from '../api'
 import { useAuth } from '../api/AuthContext'
 import { AGENT_RUNNER_EVENT, LLM_CONFIGS_EVENT } from '../utils/credentialStoreEventConstants'
-import { agentRunnerSelectionUpdate } from '../utils/agentRunnerSelection'
+import { agentRunCliPickBody, agentRunnerSelectionUpdate } from '../utils/agentRunnerSelection'
 import { activeLlmConfig } from '../utils/modelChip'
 import { asEffortLevel } from '../utils/modelEffort'
 import type { SyncKVStorage } from '../hooks/useStorageBackedState'
@@ -63,9 +65,9 @@ export type LLMConfigsContextValue = {
   activeRunnerKind: 'api' | 'cli'
   /** Switch the Run button between API and CLI — the ONLY thing that flips it (settings never do). */
   setActiveRunnerKind: (kind: 'api' | 'cli') => void
-  /** CLI pick for agent runs when {@link activeRunnerKind} is `'cli'`; null = none chosen yet. */
+  /** CLI pick for agent runs when {@link activeRunnerKind} is `'cli'`; null = none chosen yet. Backend-persisted, shared by every device, and what a supervisor starts work on. */
   activeAgentRunCliModel: ActivityCliModel | null
-  /** Set (or clear) the agent-run CLI pick; does NOT touch the API config selection. */
+  /** Set (or clear) the agent-run CLI pick, here at once and on the server; does NOT touch the API config selection. */
   setActiveAgentRunCliModel: (model: ActivityCliModel | null) => void
   /** Recently-used agent-run CLI picks, most-recent first. */
   recentAgentRunCliModels: ActivityCliModel[]
@@ -84,9 +86,9 @@ export type LLMConfigsContextValue = {
   activeActivityApiEffort: CliReasoningEffort | null
   /** Set (or clear, with `null`) the API effort for activities. */
   setActiveActivityApiEffort: (effort: CliReasoningEffort | null) => void
-  /** The effort agent runs work at on an API model; null = the config's default. */
+  /** The effort agent runs work at on an API model; null = the config's default. Backend-persisted, shared by every device. */
   activeAgentRunApiEffort: CliReasoningEffort | null
-  /** Set (or clear, with `null`) the API effort for agent runs. */
+  /** Set (or clear, with `null`) the API effort for agent runs, here at once and on the server. */
   setActiveAgentRunApiEffort: (effort: CliReasoningEffort | null) => void
   createConfig: (input: LlmConfigCreateInput) => Promise<GetLlmConfigResponse>
   updateConfig: (id: string, patch: LlmConfigEditInput) => Promise<GetLlmConfigResponse>
@@ -98,10 +100,8 @@ const ACTIVE_CHAT_LS_KEY = 'thefactory-overseer-web:activeChatConfigId'
 const ACTIVE_ACTIVITY_LS_KEY = 'thefactory-overseer-web:activeActivityConfigId'
 const ACTIVE_ACTIVITY_CLI_MODEL_LS_KEY = 'thefactory-overseer-web:activeActivityCliModel'
 const RECENT_ACTIVITY_CLI_MODEL_LS_KEY = 'thefactory-overseer-web:recentActivityCliModels'
-const ACTIVE_AGENT_RUN_CLI_MODEL_LS_KEY = 'thefactory-overseer-web:activeAgentRunCliModel'
 const RECENT_AGENT_RUN_CLI_MODEL_LS_KEY = 'thefactory-overseer-web:recentAgentRunCliModels'
 const ACTIVE_ACTIVITY_API_EFFORT_LS_KEY = 'thefactory-overseer-web:activeActivityApiEffort'
-const ACTIVE_AGENT_RUN_API_EFFORT_LS_KEY = 'thefactory-overseer-web:activeAgentRunApiEffort'
 const RECENT_CHAT_LS_KEY = 'thefactory-overseer-web:recentChatConfigIds'
 const RECENT_AGENT_RUN_LS_KEY = 'thefactory-overseer-web:recentAgentRunConfigIds'
 const RECENT_ACTIVITY_LS_KEY = 'thefactory-overseer-web:recentActivityConfigIds'
@@ -231,18 +231,18 @@ export function LLMConfigsProvider({ storage, children }: LLMConfigsProviderProp
   const [recentActivityCliModels, setRecentActivityCliModels] = useState<ActivityCliModel[]>(() =>
     readRecentCliModels(storage, RECENT_ACTIVITY_CLI_MODEL_LS_KEY),
   )
-  // Agent-run selection. The runner kind and the API config are backend-
-  // persisted (hydrated below); the CLI pick is client-side, like the activity
-  // selection above, and travels with each Run.
+  // Agent-run selection: the runner kind, the API config, the CLI pick and the
+  // API effort are all backend-persisted (hydrated below), so every device and
+  // a supervisor's starts use the same choice.
   const [activeRunnerKind, setActiveRunnerKindState] = useState<'api' | 'cli'>('api')
   // Count the person's picks, so a backend read that was already out when they
   // picked never overwrites the pick with what the server held before it.
   const runnerKindPicksRef = useRef(0)
   const agentRunConfigPicksRef = useRef(0)
+  const agentRunCliPicksRef = useRef(0)
+  const agentRunApiEffortPicksRef = useRef(0)
   const [activeAgentRunCliModel, setActiveAgentRunCliModelState] =
-    useState<ActivityCliModel | null>(() =>
-      readCliModel(storage, ACTIVE_AGENT_RUN_CLI_MODEL_LS_KEY),
-    )
+    useState<ActivityCliModel | null>(null)
   const [recentAgentRunCliModels, setRecentAgentRunCliModels] = useState<ActivityCliModel[]>(() =>
     readRecentCliModels(storage, RECENT_AGENT_RUN_CLI_MODEL_LS_KEY),
   )
@@ -251,9 +251,7 @@ export function LLMConfigsProvider({ storage, children }: LLMConfigsProviderProp
       readEffort(storage, ACTIVE_ACTIVITY_API_EFFORT_LS_KEY),
     )
   const [activeAgentRunApiEffort, setActiveAgentRunApiEffortState] =
-    useState<CliReasoningEffort | null>(() =>
-      readEffort(storage, ACTIVE_AGENT_RUN_API_EFFORT_LS_KEY),
-    )
+    useState<CliReasoningEffort | null>(null)
   const [recentChatIds, setRecentChatIds] = useState<string[]>(() =>
     readRecents(storage, RECENT_CHAT_LS_KEY),
   )
@@ -284,13 +282,19 @@ export function LLMConfigsProvider({ storage, children }: LLMConfigsProviderProp
   const hydrateAgentRunner = useCallback(async () => {
     const runnerKindPicks = runnerKindPicksRef.current
     const agentRunConfigPicks = agentRunConfigPicksRef.current
+    const cliPicks = agentRunCliPicksRef.current
+    const apiEffortPicks = agentRunApiEffortPicksRef.current
     const res = await apiGetActiveRunnerKind({ throwOnError: false }).catch(() => undefined)
     const update = agentRunnerSelectionUpdate(res?.data, {
       runnerKind: runnerKindPicksRef.current !== runnerKindPicks,
       llmConfig: agentRunConfigPicksRef.current !== agentRunConfigPicks,
+      cli: agentRunCliPicksRef.current !== cliPicks,
+      apiEffort: agentRunApiEffortPicksRef.current !== apiEffortPicks,
     })
     if (update.runnerKind) setActiveRunnerKindState(update.runnerKind)
     if (update.llmConfigId !== undefined) setActiveAgentRunConfigIdState(update.llmConfigId)
+    if (update.cliModel !== undefined) setActiveAgentRunCliModelState(update.cliModel)
+    if (update.apiEffort !== undefined) setActiveAgentRunApiEffortState(update.apiEffort)
   }, [])
 
   const setActiveAgentRun = useCallback(
@@ -361,8 +365,8 @@ export function LLMConfigsProvider({ storage, children }: LLMConfigsProviderProp
 
   const setActiveAgentRunCliModel = useCallback(
     (model: ActivityCliModel | null) => {
+      agentRunCliPicksRef.current += 1
       setActiveAgentRunCliModelState(model)
-      writeCliModel(storage, ACTIVE_AGENT_RUN_CLI_MODEL_LS_KEY, model)
       if (model) {
         setRecentAgentRunCliModels((prev) => {
           const next = pushRecentCliModel(prev, model)
@@ -370,8 +374,14 @@ export function LLMConfigsProvider({ storage, children }: LLMConfigsProviderProp
           return next
         })
       }
+      void apiSetAgentRunCliPick({
+        body: { pick: agentRunCliPickBody(model) },
+        throwOnError: false,
+      })
+        .then((res) => (res.error ? hydrateAgentRunner() : undefined))
+        .catch(() => hydrateAgentRunner())
     },
-    [storage],
+    [storage, hydrateAgentRunner],
   )
 
   const setActiveActivityApiEffort = useCallback(
@@ -384,10 +394,13 @@ export function LLMConfigsProvider({ storage, children }: LLMConfigsProviderProp
 
   const setActiveAgentRunApiEffort = useCallback(
     (effort: CliReasoningEffort | null) => {
+      agentRunApiEffortPicksRef.current += 1
       setActiveAgentRunApiEffortState(effort)
-      writeEffort(storage, ACTIVE_AGENT_RUN_API_EFFORT_LS_KEY, effort)
+      void apiSetAgentRunApiEffort({ body: { effort }, throwOnError: false })
+        .then((res) => (res.error ? hydrateAgentRunner() : undefined))
+        .catch(() => hydrateAgentRunner())
     },
-    [storage],
+    [hydrateAgentRunner],
   )
 
   const refresh = useCallback(async () => {

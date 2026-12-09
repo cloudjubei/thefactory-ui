@@ -75,11 +75,13 @@ export function isEmptyChatDraft(draft: ChatDraft): boolean {
   return !hasContent(draft) && draft.pending.length === 0
 }
 
-function uniqueInOrder(values: readonly string[]): string[] {
+/** The values without repeats, each where it first appears. Pure. */
+export function uniqueInOrder(values: readonly string[]): string[] {
   return [...new Set(values)]
 }
 
-function joinTexts(first: string, second: string): string {
+/** Two drafts' texts as one, the first ahead; an empty one adds nothing. Pure. */
+export function joinTexts(first: string, second: string): string {
   if (first.trim().length === 0) return second
   if (second.trim().length === 0) return first
   return `${first}${PENDING_MESSAGE_SEPARATOR}${second}`

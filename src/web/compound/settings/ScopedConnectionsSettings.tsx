@@ -7,7 +7,6 @@ import {
   useConnectionsUsedIn,
   useNewConnectionSources,
   useProviderConnections,
-  withoutProviderSignIns,
   type ConnectionUsedIn,
 } from '../../../headless'
 import { Button } from '../../primitives/Button'
@@ -31,7 +30,7 @@ export default function ScopedConnectionsSettings({ usedIn }: ScopedConnectionsS
   const { connections, all, names, title } = useConnectionsUsedIn(usedIn)
   const sources = useNewConnectionSources()
   const [adding, setAdding] = useState(false)
-  const shown = withoutProviderSignIns(connections)
+  const shown = connections
 
   return (
     <section className="flex flex-col gap-3 max-w-2xl">

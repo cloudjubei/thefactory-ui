@@ -1091,6 +1091,7 @@ export {
   withProcessChecks,
 } from './utils/processChecksView'
 export {
+  processQueueWaitHolder,
   processQueueWaitLine,
   processQueueWaitPlace,
   processQueueWaitView,
@@ -1755,13 +1756,17 @@ export {
   SETTABLE_STATUS_ORDER,
   STATUS_LABELS,
   STATUS_ORDER,
+  STORY_STATUS_ORDER,
   isStoryStatus,
   statusKey,
   statusLabel,
+  statusSettableFrom,
   type StatusPickerValue,
   type StatusSemanticKey,
   type StoryStatus,
 } from './utils/status'
+export { groupStoryPartMovedFeatures } from './utils/featureMoved'
+export { FEATURE_MOVED_NOW } from './utils/featureMovedConstants'
 export {
   featureProcessOverlay,
   isFeatureInLiveRun,
@@ -2968,6 +2973,10 @@ export {
   type UseConnectionsUsedIn,
 } from './hooks/useConnectionsUsedIn'
 export { useConnectionSectionsShown } from './hooks/useConnectionSectionsShown'
+export * from './utils/npmConnection'
+export * from './utils/npmConnectionConstants'
+export type * from './utils/npmConnectionTypes'
+export * from './hooks/useNpmConnectionChecks'
 export { useNewConnectionSources } from './hooks/useNewConnectionSources'
 export {
   asksUsedByAfterCreate,
@@ -3200,7 +3209,7 @@ export { useStoryPlan, type UseStoryPlan } from './hooks/useStoryPlan'
 export { StoryPlanStore } from './hooks/storyPlanStore'
 export { useGroupPlan, type UseGroupPlan } from './hooks/useGroupPlan'
 export { GroupPlanStore } from './hooks/groupPlanStore'
-export { readGroupPlan, sendGroupPlanDecision } from './api/groupPlanApi'
+export { readGroupPlan, readGroupPlanRun, sendGroupPlanDecision } from './api/groupPlanApi'
 export { sendPlanApprovedDismissal } from './api/planApprovedApi'
 export {
   groupPlanDecisions,
@@ -3210,6 +3219,9 @@ export {
   withGroupPlanAnswer,
 } from './utils/groupPlanGate'
 export * from './utils/groupPlanGateConstants'
+export { groupPlanOrderView } from './utils/groupPlanOrder'
+export * from './utils/groupPlanOrderConstants'
+export type * from './utils/groupPlanOrderTypes'
 export {
   planGateChangedRows,
   planGateChangesNothing,
@@ -3322,7 +3334,7 @@ export type {
 } from './utils/processDeliveryTypes'
 
 // Project groups (MAIN exclusive + SCOPE overlapping) — sidebar / nav source
-// of truth across clients. Listens to the `projectsGroups:updated` WS topic.
+// of truth across clients. Refreshes on the `projects:updated` WS topic, which carries group changes too.
 export {
   ProjectsGroupsProvider,
   ProjectsGroupsContext,
@@ -3746,6 +3758,30 @@ export type {
   TicketStatusMoveOutcome,
   TicketStatusMoveView,
 } from './utils/ticketStatusMoveTypes'
+export {
+  chatMadeItems,
+  designDraftCases,
+  designProposalCallView,
+  designProposalDescription,
+  groupStoryLinkOf,
+  isDesignProposalTool,
+} from './utils/chatMadeLinks'
+export {
+  CHAT_MADE_TEXT,
+  DESIGN_PROPOSAL_MAKING_TOOLS,
+  DESIGN_PROPOSAL_TOOLS,
+  MADE_FEATURE_TOOL,
+  MADE_GROUP_STORY_TOOL,
+  MADE_STORY_TOOL,
+} from './utils/chatMadeLinksConstants'
+export type {
+  ChatMadeItem,
+  ChatMadeItemsInput,
+  DesignDraftCases,
+  DesignProposalCallView,
+  DesignProposalMade,
+  GroupStoryLink,
+} from './utils/chatMadeLinksTypes'
 export {
   isTicketStoryProposalTool,
   ticketStoryFeaturesFold,
@@ -4543,7 +4579,7 @@ export type {
 } from './utils/processBaseBranchTypes'
 export { useAgentTypeSettings, type UseAgentTypeSettings } from './hooks/useAgentTypeSettings'
 export { useCapabilitySettings, type UseCapabilitySettings } from './hooks/useCapabilitySettings'
-export { capabilitySettingsView } from './utils/capabilitySettings'
+export { capabilitySettingsView, signOffRecordingSettingRow } from './utils/capabilitySettings'
 export type {
   CapabilityBadge,
   CapabilitySettingsInput,
@@ -4894,6 +4930,7 @@ export {
 } from './utils/colleagueReviewDecision'
 export {
   answerDecisionCardWithNote,
+  composerAnswerHandBack,
   composerAnswerNote,
   composerClearsOnSend,
   composerMessageRoute,
@@ -4903,7 +4940,7 @@ export {
   type ComposerReviewRun,
 } from './utils/composerAnswer'
 export { COMPOSER_ANSWER_FILES_LABEL, COMPOSER_ANSWER_TEXT } from './utils/composerAnswerConstants'
-export type { ComposerMessageRoute } from './utils/composerAnswerTypes'
+export type { ComposerDraftPart, ComposerMessageRoute } from './utils/composerAnswerTypes'
 export {
   ASK_COLLEAGUE_REVIEW_DECISION_TOOL_NAME,
   INLINE_REVIEW_DECISION_ACTIONS,
@@ -5366,6 +5403,7 @@ export type {
   LoomWalkthroughRow,
   LoomWalkthroughView,
   RunWalkthroughItem,
+  RunWalkthroughRead,
   RunWalkthroughSending,
   RunWalkthroughState,
 } from './utils/runWalkthroughTypes'
@@ -7054,12 +7092,15 @@ export {
   switchSupervisor,
 } from './api/supervisorApi'
 export { useSupervisor, type UseSupervisor, type UseSupervisorOptions } from './hooks/useSupervisor'
+export { useSupervisorDrawer } from './hooks/useSupervisorDrawer'
 export * from './utils/launchPlanning'
 export * from './utils/launchPlanningConstants'
 export type * from './utils/launchPlanningTypes'
 export * from './utils/storyReadinessView'
 export * from './utils/storyReadinessViewConstants'
 export type * from './utils/storyReadinessViewTypes'
+export * from './utils/storiesLoad'
+export * from './utils/storiesLoadConstants'
 export * from './utils/tryItView'
 export * from './utils/tryItViewConstants'
 export type * from './utils/tryItViewTypes'
@@ -7071,6 +7112,7 @@ export {
 } from './hooks/useEvidenceGrantUrl'
 export * from './utils/deployment'
 export * from './utils/deploymentConstants'
+export * from './utils/deploymentNpm'
 export type * from './utils/deploymentTypes'
 export * from './utils/deploymentPage'
 export type * from './utils/deploymentPageTypes'

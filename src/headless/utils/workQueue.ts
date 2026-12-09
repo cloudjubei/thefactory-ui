@@ -39,7 +39,7 @@ export function workQueueView(
 ): WorkQueueView {
   const { states, titles, wheres } = queue
   const cap = slots?.cap ?? WORK_QUEUE_DEFAULT_RUN_CAP
-  const liveRuns = slots ? slots.live + slots.waiting.length : 0
+  const liveRuns = slots ? slots.working + slots.waiting.length : 0
   const pickerState: WorkQueueState = { liveRuns, entries: { ...states } }
   const starts = new Set(nextQueuedStart(queue, pickerState, cap).map(workQueueEntryKey))
   const last = queue.entries.length - 1
@@ -81,8 +81,8 @@ export function workQueueView(
     rows,
     ...(slots
       ? {
-          capLine: WORK_QUEUE_COPY.capLine(slots.live, slots.cap),
-          slots: { live: slots.live, cap: slots.cap },
+          capLine: WORK_QUEUE_COPY.capLine(slots.working, slots.cap),
+          slots: { working: slots.working, cap: slots.cap },
         }
       : {}),
     capReached: slots !== undefined && liveRuns >= cap,

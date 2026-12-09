@@ -4,6 +4,16 @@ import type { ChatAttachmentFile } from '../api'
 /** What a person records for a run, and what they attached so far. */
 export type RunWalkthroughItem = LoomWalkthroughItem
 
+/** What a run's walkthrough read answers. */
+export interface RunWalkthroughRead {
+  /**
+   * A person records the run's work at sign-off: the flag of the run at the
+   * root of its nesting. False: `items` is empty.
+   */
+  recordingRequired: boolean
+  items: RunWalkthroughItem[]
+}
+
 /** An attachment on its way. */
 export interface RunWalkthroughSending {
   kind: 'link' | 'file'
@@ -13,6 +23,8 @@ export interface RunWalkthroughSending {
 
 /** A run's walkthrough, as `RunWalkthroughStore` keeps it. */
 export interface RunWalkthroughState {
+  /** Whether the work is recorded at sign-off; undefined until read. Only `true` shows a walkthrough. */
+  recordingRequired: boolean | undefined
   /** Undefined until read; a run that cannot be read has none to show. */
   items: readonly RunWalkthroughItem[] | undefined
   /** What is being attached, by item id. */

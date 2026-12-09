@@ -1,4 +1,5 @@
-import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
+import { Suspense, createElement, startTransition, useLayoutEffect } from 'react'
+import { act, cleanup, render, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ProcessRunModel, WorkQueueScope } from 'thefactory-tools/types'
 import type { SupervisorRecord } from '../utils/supervisorPanelTypes'
@@ -12,7 +13,7 @@ vi.mock('../api/supervisorApi', () => ({
 }))
 
 import { clearSupervisorQueueCaches } from './supervisorQueueCache'
-import { useSupervisor } from './useSupervisor'
+import { useSupervisor, type UseSupervisor } from './useSupervisor'
 
 const SCOPE: WorkQueueScope = { kind: 'group', groupId: 'factory' }
 const OFF: SupervisorRecord = { scope: SCOPE, enabled: false, agent: true, actions: [] }
@@ -272,5 +273,88 @@ describe('useSupervisor — kept across views', () => {
     api.read.mockReturnValue(deferred<SupervisorRecord>().promise)
     rerender({ scope: SCOPE })
     expect(result.current.view?.enabled).toBe(true)
+  })
+})
+
+const OTHER: WorkQueueScope = { kind: 'project', projectId: 'other' }
+
+describe('useSupervisor — writes go to the scope on screen', () => {
+  it('writes nothing from a switch drawn for a scope no longer shown', async () => {
+    api.read.mockResolvedValue(OFF)
+    api.stops.mockResolvedValue([])
+    const { result, rerender } = renderHook(({ scope }) => useSupervisor(scope), {
+      initialProps: SCOPE_PROPS,
+    })
+    await waitFor(() => expect(result.current.view).toBeDefined())
+    const drawnForGroup = result.current.setEnabled
+    rerender({ scope: OTHER })
+    await waitFor(() => expect(result.current.view).toBeDefined())
+    act(() => drawnForGroup(true))
+    expect(api.set).not.toHaveBeenCalled()
+  })
+
+  it('writes to the scope shown even when a render that never showed moved to another', async () => {
+    api.read.mockResolvedValue(OFF)
+    api.stops.mockResolvedValue([])
+    api.set.mockReturnValue(deferred<SupervisorRecord>().promise)
+    const onScreen: { current?: UseSupervisor } = {}
+    const never = new Promise<never>(() => {})
+    function Probe({ scope, hold }: { scope: WorkQueueScope; hold: boolean }) {
+      const supervisor = useSupervisor(scope)
+      useLayoutEffect(() => {
+        onScreen.current = supervisor
+      })
+      if (hold) throw never
+      return null
+    }
+    const page = (scope: WorkQueueScope, hold: boolean) =>
+      createElement(Suspense, { fallback: null }, createElement(Probe, { scope, hold }))
+    const { rerender } = render(page(SCOPE, false))
+    await waitFor(() => expect(onScreen.current?.view).toBeDefined())
+    act(() => startTransition(() => rerender(page(OTHER, true))))
+    act(() => onScreen.current?.setEnabled(true))
+    expect(api.set).toHaveBeenCalledTimes(1)
+    expect(api.set).toHaveBeenCalledWith(SCOPE, true)
+  })
+
+  it('sends one write for two clicks before the screen redraws', async () => {
+    api.set.mockReturnValue(deferred<SupervisorRecord>().promise)
+    const { result } = await mounted()
+    const drawn = result.current.setEnabled
+    act(() => {
+      drawn(true)
+      drawn(true)
+    })
+    expect(api.set).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps a switch’s answer over a read that was on its way when it was sent', async () => {
+    const answer = deferred<SupervisorRecord>()
+    api.set.mockReturnValue(answer.promise)
+    const { result } = await mounted()
+    const stale = deferred<SupervisorRecord>()
+    api.read.mockReturnValueOnce(stale.promise)
+    act(() => result.current.refresh())
+    act(() => result.current.setEnabled(true))
+    await act(async () => answer.resolve(ON))
+    api.read.mockResolvedValue(ON)
+    await act(async () => stale.resolve(OFF))
+    expect(result.current.view?.enabled).toBe(true)
+  })
+
+  it('reads once more after the read on its way rather than stacking reads', async () => {
+    const { result } = await mounted()
+    const slow = deferred<SupervisorRecord>()
+    api.read.mockReturnValueOnce(slow.promise)
+    act(() => {
+      result.current.refresh()
+      result.current.refresh()
+      result.current.refresh()
+    })
+    expect(api.read).toHaveBeenCalledTimes(2)
+    api.read.mockResolvedValue(ON)
+    await act(async () => slow.resolve(OFF))
+    await waitFor(() => expect(result.current.view?.enabled).toBe(true))
+    expect(api.read).toHaveBeenCalledTimes(3)
   })
 })

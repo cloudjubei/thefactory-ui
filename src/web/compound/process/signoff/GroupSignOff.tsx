@@ -57,7 +57,7 @@ export type GroupSignOffProps = {
   renderEvidence: (repo: GroupSignOffRepoRow, chips: readonly StorySignoffExtraChip[]) => ReactNode
   /** Save and upload on the ticket recording. Absent, the fields still show when editable. */
   recording?: GroupRecordingControls
-  /** The demo for the recording, right below it. */
+  /** The demo for the recording, right below it; shown only when the sign-off asks for a recording. */
   demo?: ReactNode
   layout?: GroupSignOffLayout
   outputLayout?: SignOffOutputLayout
@@ -458,18 +458,20 @@ function Submitted({
       <Head screen={screen} />
     </div>
   )
-  const recordingArea = (
-    <GroupRecordingPanel
-      recording={screen.recording}
-      {...(recording ? { controls: recording } : {})}
-    />
-  )
+  const recordingArea = screen.recording ? (
+    <>
+      <GroupRecordingPanel
+        recording={screen.recording}
+        {...(recording ? { controls: recording } : {})}
+      />
+      {demo}
+    </>
+  ) : null
   if (submittedLayout === 'columns') {
     return (
       <div className="flex flex-col gap-4">
         {head}
         {recordingArea}
-        {demo}
         {ticketUpdate}
         <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
           <div className="flex min-w-0 flex-col gap-4">
@@ -485,7 +487,6 @@ function Submitted({
     <div className="flex flex-col gap-4">
       {head}
       {recordingArea}
-      {demo}
       {ticketUpdate}
       {submittedLayout === 'post-first' ? post : pullRequests}
       {submittedLayout === 'post-first' ? pullRequests : post}
@@ -713,10 +714,12 @@ export default function GroupSignOff(props: GroupSignOffProps) {
           ) : null
         }
       />
-      <GroupRecordingPanel
-        recording={screen.recording}
-        {...(props.recording ? { controls: props.recording } : {})}
-      />
+      {screen.recording ? (
+        <GroupRecordingPanel
+          recording={screen.recording}
+          {...(props.recording ? { controls: props.recording } : {})}
+        />
+      ) : null}
       {ticketUpdate}
       <EvidenceHeading>{evidence}</EvidenceHeading>
     </div>

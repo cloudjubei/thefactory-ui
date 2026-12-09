@@ -14,10 +14,14 @@ import {
   extractErrorMessage,
   inkBadgeLook,
   navRowTitle,
+  NPM_CONNECTION_COPY,
+  npmConnectionEditPatch,
+  npmConnectionRowLines,
   providerSignInsShown,
   useAppSettings,
   useConnectionScopeNames,
   useNewConnectionSources,
+  useNpmConnectionChecks,
   useProviderConnections,
   withoutProviderSignIns,
   type ConnectionScopeChange,
@@ -34,6 +38,7 @@ import ConnectionScopeChip from './ConnectionScopeChip'
 import ConnectionUsedByEditor from './ConnectionUsedByEditor'
 import ImportTicketsModal from './ImportTicketsModal'
 import NewConnectionForm from './NewConnectionForm'
+import NpmConnectionForm from './NpmConnectionForm'
 import ProviderConnectionsForm from './ProviderConnectionsForm'
 import ProviderSignInRow from './ProviderSignInRow'
 
@@ -57,7 +62,8 @@ function routeTitle(route: Route | null): string {
  * (AWS) below. An MCP server or recording site added here goes straight on to its Used by.
  */
 export default function ProviderConnectionsSettings() {
-  const { theme } = useNativeTheme()
+  const { theme, status } = useNativeTheme()
+  const npmChecks = useNpmConnectionChecks()
   const {
     isLoaded,
     loadError,
@@ -99,6 +105,9 @@ export default function ProviderConnectionsSettings() {
   const row = (c: GetProviderConnectionResponse, key: string, divided: boolean) => {
     const badge = connectorNewItemsIndicator(newItems[c.id])
     const actions = connectionRowActions(c.provider)
+    const lines = actions.check
+      ? npmConnectionRowLines(c, npmChecks.checks[c.id], Date.now())
+      : { line: connectionLine(c) }
     return (
       <View
         key={key}
@@ -116,14 +125,27 @@ export default function ProviderConnectionsSettings() {
             {c.name}
           </Text>
           <Text style={{ fontSize: 14, color: theme.text.secondary }} numberOfLines={1}>
-            {connectionLine(c)}
+            {lines.line}
           </Text>
+          {lines.error ? (
+            <Text style={{ fontSize: 14, color: status.stuck.softFg }}>{lines.error}</Text>
+          ) : null}
           <ConnectionScopeChip
             label={connectionScopeLabel(connectionScopeOf(c), names)}
             onPress={() => setRoute({ kind: 'usedBy', connection: c })}
           />
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: nativeSpace[2] }}>
+          {actions.check ? (
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={npmChecks.checks[c.id]?.state === 'checking'}
+              onPress={() => void npmChecks.check(c.id)}
+            >
+              {NPM_CONNECTION_COPY.check}
+            </Button>
+          ) : null}
           {actions.importTickets ? (
             <Button
               variant="secondary"
@@ -182,7 +204,7 @@ export default function ProviderConnectionsSettings() {
         <Text style={{ fontSize: 14, color: theme.text.secondary }}>Loading…</Text>
       ) : listed.length === 0 ? (
         <Text style={{ fontSize: 14, color: theme.text.secondary }}>
-          No connections yet. Tap + to add tickets, Slack, an MCP server or a recording site.
+          No connections yet. Tap + to add tickets, Slack, an MCP server, a recording site or npm.
         </Text>
       ) : (
         sections.map((section) => (
@@ -216,7 +238,7 @@ export default function ProviderConnectionsSettings() {
         Ticket connections: “Import tickets” turns an item assigned to you into a Story in a
         project. One a project or group uses is checked every few minutes, and Import tickets shows
         how many are new. Slack, MCP servers and recording sites show in the settings of the groups
-        and projects that use them. Sign-ins such as AWS are used by features like deployments.
+        and projects that use them. npm and sign-ins such as AWS are used by deployments.
       </Text>
 
       <Modal
@@ -240,7 +262,17 @@ export default function ProviderConnectionsSettings() {
             onCancel={() => setRoute(null)}
           />
         ) : null}
-        {route?.kind === 'edit' ? (
+        {route?.kind === 'edit' && connectionRowActions(route.connection.provider).check ? (
+          <NpmConnectionForm
+            editing={route.connection}
+            onSubmit={async (draft) => {
+              await updateConnection(route.connection.id, npmConnectionEditPatch(draft))
+              setRoute(null)
+            }}
+            onCancel={() => setRoute(null)}
+          />
+        ) : null}
+        {route?.kind === 'edit' && !connectionRowActions(route.connection.provider).check ? (
           <ProviderConnectionsForm
             mode={{
               kind: 'edit',

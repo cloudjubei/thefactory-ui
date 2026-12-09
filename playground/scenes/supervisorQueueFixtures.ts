@@ -103,12 +103,12 @@ export const QUEUE_CASES: readonly { id: QueueCase; label: string; note: string 
   {
     id: 'mixed',
     label: 'Every state',
-    note: 'Running, next, waiting for a slot, waiting on blockers, not ready with planning off, and done; 9 of 10 running, so one starts next and the other waits for a slot.',
+    note: 'Running, next, waiting for a slot, waiting on blockers, not ready with planning off, and done; 9 of 10 working, so one starts next and the other waits for a slot.',
   },
   {
     id: 'cap-reached',
     label: 'Cap reached',
-    note: '10 of 10 running and one run waiting for a slot: nothing starts, and every startable entry waits for a slot.',
+    note: '10 of 10 working and one run waiting for a slot: nothing starts, and every startable entry waits for a slot.',
   },
 ]
 
@@ -116,11 +116,11 @@ export const queueCase = (value: string | null | undefined): QueueCase =>
   QUEUE_CASES.find((c) => c.id === value)?.id ?? 'mixed'
 
 const SLOTS: Readonly<Record<QueueCase, WorkQueueSlots>> = {
-  empty: { cap: 10, live: 3, waiting: [] },
-  mixed: { cap: 10, live: 9, waiting: [] },
+  empty: { cap: 10, working: 3, waiting: [] },
+  mixed: { cap: 10, working: 9, waiting: [] },
   'cap-reached': {
     cap: 10,
-    live: 10,
+    working: 10,
     waiting: [
       { runId: 'run-late', projectId: PROJECT, title: 'Tool-call slips page', position: 1 },
     ],
@@ -775,7 +775,7 @@ export function toneQueue(): Pick<UseWorkQueue, 'view' | 'add'> {
         wheres: {},
         candidates: [],
       },
-      { slots: { cap: 10, live: 9, waiting: [] } },
+      { slots: { cap: 10, working: 9, waiting: [] } },
     ),
     add: () => {},
   }

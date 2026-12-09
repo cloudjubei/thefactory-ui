@@ -54,10 +54,18 @@ import {
   upsertDeploymentRun,
   utf8ByteLength,
 } from './deployment'
-import type { DeploymentStepState } from './deploymentTypes'
+import type { DeploymentReleasePick, DeploymentStepState } from './deploymentTypes'
 import { pickLaunchApi, pickLaunchCli } from './launchAgentPick'
 import { NO_LAUNCH_AGENT_PICK } from './launchAgentPickConstants'
-import { ONE_STEP_RECIPE, OSC_RECIPE, OSC_STEPS, T0, runAt } from './testUtils/deploymentFakes'
+import {
+  NPM_RECIPE,
+  NPM_STEPS,
+  ONE_STEP_RECIPE,
+  OSC_RECIPE,
+  OSC_STEPS,
+  T0,
+  runAt,
+} from './testUtils/deploymentFakes'
 
 const SHA = 'f03b7d1c2e4a5b6c7d8e9f00112233445566778899'
 const MIN = 60_000
@@ -182,6 +190,28 @@ describe('deploymentStepRows', () => {
     expect(rows[0]!.stage).toEqual({ label: 'On dev' })
   })
 
+  it('tags the npm steps as confirmed by the person, and shows what a publish put out', () => {
+    expect(deploymentStepRows(NPM_STEPS, { now: T0 }).map((r) => r.tags)).toEqual([
+      [],
+      [],
+      ['You confirm'],
+      ['You confirm'],
+    ])
+    const run = runAt(3, 'pending', {}, NPM_RECIPE)
+    run.steps.publish!.attempts[0]!.publish = { package: 'pkg', version: '1.0.0', files: [] }
+    run.release = {
+      package: 'pkg',
+      version: '1.0.0',
+      url: 'https://www.npmjs.com/package/pkg/v/1.0.0',
+      tag: 'pkg@1.0.0',
+      branch: 'main',
+    }
+    const rows = deploymentStepRows(NPM_STEPS, { run, now: T0 })
+    expect(rows[2]!.release).toMatchObject({ title: 'pkg@1.0.0', tag: 'latest' })
+    expect(rows[1]).not.toHaveProperty('release')
+    expect(deploymentStepRows(NPM_STEPS, { now: T0 })[2]).not.toHaveProperty('release')
+  })
+
   it('names the folder a label-less command runs in', () => {
     expect(deploymentStepRows(ONE_STEP_RECIPE.steps, { now: T0 })[0]!.detail).toBe(
       'in /srv/hosting',
@@ -270,6 +300,68 @@ describe('deploymentConfirmView', () => {
       ],
       button: 'Push dev',
     })
+  })
+
+  it('asks to publish the exact version with its tag and files, in place of the push words', () => {
+    const run = runAt(
+      2,
+      'waiting',
+      {
+        status: 'awaiting-confirmation',
+        pendingConfirmation: {
+          stepId: 'publish',
+          what: 'Publish pkg@2.0.0 to npm',
+          branch: 'main',
+          sha: SHA,
+          commits: [],
+          publish: {
+            package: 'pkg',
+            from: '1.0.0',
+            version: '2.0.0',
+            files: [{ path: 'a.js', size: 2048 }],
+          },
+        },
+      },
+      NPM_RECIPE,
+    )
+    expect(deploymentConfirmView(run)).toMatchObject({
+      question: 'Publish pkg@2.0.0 to npm?',
+      button: 'Publish 2.0.0',
+      shortSha: 'f03b7d1',
+      publish: {
+        tag: 'latest',
+        files: [{ path: 'a.js', size: '2 KB' }],
+        filesSummary: '1 file · 2 KB',
+      },
+    })
+    expect(deploymentConfirmView(run)).not.toHaveProperty('bumps')
+  })
+
+  it('asks to bump the projects that use it, by their titles', () => {
+    const run = runAt(
+      3,
+      'waiting',
+      {
+        status: 'awaiting-confirmation',
+        pendingConfirmation: {
+          stepId: 'bump',
+          what: 'Move 1 project to pkg ^2.0.0 on dev',
+          branch: 'dev',
+          sha: SHA,
+          commits: [{ sha: SHA, subject: 'ui: ^1.0.0 → ^2.0.0' }],
+          bumps: [{ projectId: 'ui', state: 'changed', from: '^1.0.0', to: '^2.0.0', sha: SHA }],
+        },
+      },
+      NPM_RECIPE,
+    )
+    expect(deploymentConfirmView(run, { ui: 'Factory UI' })).toMatchObject({
+      question: 'Move 1 project to ^2.0.0?',
+      button: 'Bump 1 project',
+      bumps: [{ projectId: 'ui', title: 'Factory UI', from: '^1.0.0', to: '^2.0.0' }],
+    })
+    expect(deploymentRunView(run, T0, { ui: 'Factory UI' }).confirm?.bumps?.[0]?.title).toBe(
+      'Factory UI',
+    )
   })
 
   it('asks to merge for a merge step', () => {
@@ -479,6 +571,40 @@ describe('deploymentRecipeView', () => {
       blocked: 'Add a recipe first',
       stepCount: 0,
     })
+  })
+
+  it('offers the version and dry run on a recipe that publishes, and keeps Start off on a bad one', () => {
+    const release = (over: Partial<DeploymentReleasePick>) => ({
+      pick: { bump: 'minor' as const, exact: '', dryRun: false, ...over },
+      from: '0.1.0',
+    })
+    const view = deploymentRecipeView(NPM_RECIPE, [], {
+      active: false,
+      now: T0,
+      release: release({}),
+    })
+    expect(view).toMatchObject({
+      startLabel: 'Start · 4 steps',
+      canStart: true,
+      release: { stepId: 'publish', bump: 'minor', from: '0.1.0', to: '0.2.0' },
+    })
+    expect(
+      deploymentRecipeView(NPM_RECIPE, [], {
+        active: false,
+        now: T0,
+        release: release({ dryRun: true }),
+      }),
+    ).toMatchObject({ startLabel: 'Dry run · 4 steps', canStart: true })
+    expect(
+      deploymentRecipeView(NPM_RECIPE, [], {
+        active: false,
+        now: T0,
+        release: release({ bump: 'exact', exact: 'next' }),
+      }).canStart,
+    ).toBe(false)
+    expect(
+      deploymentRecipeView(OSC_RECIPE, [], { active: false, now: T0, release: release({}) }),
+    ).not.toHaveProperty('release')
   })
 
   it('keeps Start off when every step is off', () => {

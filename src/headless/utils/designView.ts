@@ -16,6 +16,7 @@ import type {
   StorageUsageStanding,
 } from '../api'
 import {
+  designShownOfEntry,
   designShownOfVersion,
   designVariantName,
   findDesignScreen,
@@ -360,11 +361,18 @@ export function designPreviewShown(index: DesignIndex, screenId: string): Design
   return undefined
 }
 
-/** What a design reference's chip previews: the state it names, or what its screen shows. Pure. */
+/** What a design reference's chip previews: a proposal's first image, the state it names, or what its screen shows. Pure. */
 export function designReferencePreview(
   index: DesignIndex,
-  link: { screenId?: string; stateId?: string },
+  link: { screenId?: string; stateId?: string; proposalId?: string },
 ): DesignShown | undefined {
+  if (link.proposalId) {
+    const proposal = index.proposals.find((p) => p.id === link.proposalId)
+    const entry = proposal?.entries[0]
+    if (!proposal || !entry) return undefined
+    const where = designCompareRows(index, proposal).find((r) => r.entryId === entry.id)
+    return designShownOfEntry(proposal, entry, where?.screenName)
+  }
   if (link.stateId) {
     const found = findDesignState(index, link.stateId)
     if (!found) return undefined

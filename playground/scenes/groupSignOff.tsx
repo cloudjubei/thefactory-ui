@@ -189,6 +189,13 @@ const DOCUMENTS = {
   slack: doc('slack', 'Slack Message', 'acme-be', SLACK),
 }
 
+/** The same outputs for a group that does not record its work: no walkthrough line, no {{loom}}. */
+const DOCUMENTS_NOT_RECORDED = {
+  'pr-be': doc('pr-be', 'PR Text', 'acme-be', BE_PR.replace(' See the walkthrough: {{loom}}', '')),
+  'pr-web': DOCUMENTS['pr-web'],
+  slack: doc('slack', 'Slack Message', 'acme-be', SLACK.replace('Walkthrough: {{loom}}\n', '')),
+}
+
 /**
  * What each recording screen shows once it has settled:
  * - missing: script open, “Add a Loom link to post to Slack”, Slack still has {{loom}}.
@@ -291,6 +298,7 @@ const data = (over: Partial<GroupSignOffData> = {}): GroupSignOffData => ({
     steps: [],
     words: 'Merge acme-be first, then acme-web.',
   },
+  recordingRequired: false,
   recording: { script: [], extras: [], videos: [] },
   attachments: [],
   leftForYou: { needsYou: 0, followUps: 0, changes: 0, clean: true },
@@ -670,7 +678,7 @@ function DraftThenSave() {
     ...(primary ? { primary } : {}),
   }
   return signOffBoard({
-    view: data({ recording }),
+    view: data({ recordingRequired: true, recording }),
     held: state({ drafts: { [SLACK_KEY]: { text: draft, baseEvidenceId: 'slack' } } }),
     opens: 'output-Slack Message',
     ticketUpdate: (
@@ -700,6 +708,7 @@ function ReportOnlyEdit() {
   return signOffBoard({
     view: submitted({
       canEditOutputs: true,
+      recordingRequired: true,
       recording: {
         ...RECORDING_SAVED,
         primary,
@@ -1063,6 +1072,33 @@ export const GROUP_SIGN_OFF_SCENES: Scene[] = [
           ),
       },
       {
+        id: 'recording-off',
+        title: 'Group does not record its work',
+        description:
+          'The group leaves Recording at sign-off off: no recording area, no “Loom link needed for Slack” pill. The Slack message is still the group’s own output.',
+        render: () =>
+          page(
+            signOffBoard({
+              view: data({ recordingRequired: false }),
+              held: state({ documents: DOCUMENTS_NOT_RECORDED }),
+              opens: 'output-Slack Message',
+            }),
+          ),
+      },
+      {
+        id: 'recording-required',
+        title: 'Group records its work',
+        description:
+          'The group turns Recording at sign-off on: the recording area sits above the evidence with the “Loom link needed for Slack” pill until a link is saved.',
+        render: () =>
+          page(
+            signOffBoard({
+              view: data({ recordingRequired: true, recording: RECORDING_EMPTY }),
+              recording: idleRecording,
+            }),
+          ),
+      },
+      {
         id: 'recording-missing',
         title: 'Recording, no Loom link yet',
         description:
@@ -1070,7 +1106,7 @@ export const GROUP_SIGN_OFF_SCENES: Scene[] = [
         render: () =>
           page(
             signOffBoard({
-              view: data({ recording: RECORDING_EMPTY }),
+              view: data({ recordingRequired: true, recording: RECORDING_EMPTY }),
               recording: idleRecording,
             }),
           ),
@@ -1083,7 +1119,7 @@ export const GROUP_SIGN_OFF_SCENES: Scene[] = [
         render: () =>
           page(
             signOffBoard({
-              view: data({ recording: RECORDING_SAVED }),
+              view: data({ recordingRequired: true, recording: RECORDING_SAVED }),
               recording: idleRecording,
             }),
           ),
@@ -1096,7 +1132,7 @@ export const GROUP_SIGN_OFF_SCENES: Scene[] = [
         render: () =>
           page(
             signOffBoard({
-              view: data({ recording: RECORDING_UPLOAD }),
+              view: data({ recordingRequired: true, recording: RECORDING_UPLOAD }),
               held: state({
                 documents: {
                   ...DOCUMENTS,
@@ -1116,7 +1152,11 @@ export const GROUP_SIGN_OFF_SCENES: Scene[] = [
         render: () =>
           page(
             signOffBoard({
-              view: data({ repos: [BE, WEB, SDK], recording: RECORDING_SAVED }),
+              view: data({
+                repos: [BE, WEB, SDK],
+                recordingRequired: true,
+                recording: RECORDING_SAVED,
+              }),
               recording: idleRecording,
             }),
           ),
@@ -1510,6 +1550,7 @@ export const GROUP_SIGN_OFF_SCENES: Scene[] = [
           page(
             signOffBoard({
               view: submitted({
+                recordingRequired: true,
                 recording: {
                   ...RECORDING_SAVED,
                   videos: [{ id: 'vid-1', name: 'renewal-date.mp4', evidenceId: 'vid-1' }],
@@ -1527,7 +1568,21 @@ export const GROUP_SIGN_OFF_SCENES: Scene[] = [
         render: () =>
           page(
             signOffBoard({
-              view: submitted({ recording: RECORDING_EMPTY }),
+              view: submitted({ recordingRequired: true, recording: RECORDING_EMPTY }),
+              held: FILLED,
+              demo: <GroupSignOffDemoShowcase id="ready" />,
+            }),
+          ),
+      },
+      {
+        id: 'demo-recording-off',
+        title: 'No demo without a recording',
+        description:
+          'The group does not record at sign-off: no recording area and no demo card, even with a demo ready.',
+        render: () =>
+          page(
+            signOffBoard({
+              view: submitted({ recordingRequired: false }),
               held: FILLED,
               demo: <GroupSignOffDemoShowcase id="ready" />,
             }),

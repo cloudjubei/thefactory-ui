@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type {
   WorkQueue,
   WorkQueueCandidate,
@@ -67,18 +67,20 @@ export function useWorkQueue(
 ): UseWorkQueue {
   const scopeKey = scope ? supervisorQueueCacheKey(scope) : undefined
   const scopeRef = useRef(scope)
-  scopeRef.current = scope
   const scopeKeyRef = useRef(scopeKey)
-  scopeKeyRef.current = scopeKey
   const onErrorRef = useRef(onError)
-  onErrorRef.current = onError
   const [held, setHeld] = useState<HeldShown<WorkQueueShown>>()
   const shown =
     held && held.key === scopeKey ? held.shown : scopeKey ? workQueueCache.get(scopeKey) : undefined
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string>()
   const shownRef = useRef(shown)
-  shownRef.current = shown
+  useLayoutEffect(() => {
+    scopeRef.current = scope
+    scopeKeyRef.current = scopeKey
+    onErrorRef.current = onError
+    shownRef.current = shown
+  })
   const change = useRef(0)
 
   const show = useCallback((key: string, next: WorkQueueShown) => {

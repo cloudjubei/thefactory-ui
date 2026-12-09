@@ -57,7 +57,8 @@ export const SCOPE_NAMES: ConnectionScopeNames = {
   projects: SCOPE_PROJECTS.map((p) => ({ id: p.id, title: p.title, mainGroupId: p.mainGroupId })),
 }
 
-const connection = (
+/** A connection as the backend lists it, redacted. */
+export const connection = (
   id: string,
   name: string,
   provider: string,
@@ -227,14 +228,17 @@ function routesFor(
 export function OnConnectionScope({
   connections = SCOPED_CONNECTIONS,
   groups = SCOPE_GROUPS,
+  routes = {},
   children,
 }: {
   connections?: readonly ScopedConnection[]
   groups?: ListProjectsGroupsResponse
+  /** Answers this state gives beside the connections'. */
+  routes?: FixtureRoutes
   children: ReactNode
 }) {
   return (
-    <OnFixtures routes={routesFor(connections, groups)}>
+    <OnFixtures routes={{ ...routes, ...routesFor(connections, groups) }}>
       <ProviderConnectionsProvider>{children}</ProviderConnectionsProvider>
     </OnFixtures>
   )

@@ -1,3 +1,4 @@
+import type { DesignDraftCases } from './chatMadeLinksTypes'
 import type { WorkLaunchMode } from 'thefactory-tools/types'
 import type { PendingToolGrantDecision } from './chatTypes'
 import type { EvaluationLaunchAskBodyView } from './evaluationLaunchAskViewTypes'
@@ -89,6 +90,8 @@ export type ToolAskBody =
       entries: DesignAskEntry[]
       /** New screens the agent says are not one of those they resemble. */
       newScreens: Array<{ name: string; closest: string[]; why: string }>
+      /** An HTML draft's cases: each choice a proposal, each variant an image of it. */
+      cases?: DesignDraftCases
     }
   /** A ticket's status move: its system, the ticket and the target the agent asked for. Nothing has moved yet. */
   | {
