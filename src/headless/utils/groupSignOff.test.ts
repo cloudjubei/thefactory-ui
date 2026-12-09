@@ -716,6 +716,7 @@ describe('groupSignOffScreen', () => {
       nameOf,
     )
     expect(GROUP_SIGN_OFF_TEXT.addLoomForSlack).toBe('Add a Loom link to post to Slack')
+    expect(GROUP_SIGN_OFF_TEXT.addAnotherRecording).toBe('Add another recording')
     expect(screen.recording?.needsLoomForSlack).toBe(true)
     expect(screen.recording?.reportOnly).toBe(false)
     expect(screen.recording?.editable).toBe(true)
@@ -1423,6 +1424,19 @@ describe('the ticket recording loom block', () => {
   it('keeps an opener that never closes, and still fills a placeholder after it', () => {
     expect(fillManagedRecordingBlock('<!-- loom --> still open\n{{loom}}', primary)).toBe(
       `<!-- loom --> still open\n<!-- loom -->\n${primary}\n<!-- /loom -->`,
+    )
+  })
+
+  it('fills the block with the primary first and extras in saved order, and keeps a pasted link', () => {
+    const loom = groupRecordingLoomText({
+      primary,
+      extras: [
+        { id: 'e', url: 'https://www.loom.com/share/extra', label: 'Mobile' },
+        { id: 'f', url: 'https://www.loom.com/share/bare' },
+      ],
+    })
+    expect(fillManagedRecordingBlock(`Intro\n{{loom}}\nSee also ${pasted}`, loom)).toBe(
+      `Intro\n<!-- loom -->\n${primary}\nMobile https://www.loom.com/share/extra\nhttps://www.loom.com/share/bare\n<!-- /loom -->\nSee also ${pasted}`,
     )
   })
 

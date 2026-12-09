@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
-import { GROUP_SIGN_OFF_TEXT, type GroupSignOffRecordingView } from '../../../../headless'
+import {
+  GROUP_SIGN_OFF_TEXT,
+  type GroupSignOffRecordingExtra,
+  type GroupSignOffRecordingView,
+} from '../../../../headless'
 import type { ChatAttachmentFile } from '../../../../headless/api'
 import { IconChevronRight } from '../../../icons'
 import Alert from '../../../primitives/Alert'
@@ -12,9 +16,14 @@ import ToneBadge from '../../chips/ToneBadge'
 export type GroupRecordingControls = {
   saving: boolean
   uploading: boolean
+  /** An extra is being added, edited or removed. */
+  extraBusy: boolean
   error?: string | null
   onSaveLink: (url: string) => Promise<boolean>
   onUpload: (file: ChatAttachmentFile) => Promise<boolean>
+  onAddExtra: (url: string, label?: string) => Promise<boolean>
+  onEditExtra: (id: string, url: string, label?: string) => Promise<boolean>
+  onRemoveExtra: (id: string) => Promise<boolean>
 }
 
 /**
@@ -106,20 +115,188 @@ function Videos({ recording }: { recording: GroupSignOffRecordingView }) {
   )
 }
 
-function Extras({ recording }: { recording: GroupSignOffRecordingView }) {
+function ExtraLink({ extra }: { extra: GroupSignOffRecordingExtra }) {
+  return (
+    <a
+      href={extra.url}
+      target="_blank"
+      rel="noreferrer noopener"
+      className="min-w-0 text-[12.5px] font-medium text-(--accent-primary) hover:underline"
+    >
+      {extra.label ?? extra.url}
+      {extra.label ? (
+        <span className="ml-2 font-normal text-(--text-secondary)">{extra.url}</span>
+      ) : null}
+    </a>
+  )
+}
+
+function ExtraDraft({
+  label,
+  url,
+  busy,
+  submitLabel,
+  onSubmit,
+  onCancel,
+}: {
+  label: string
+  url: string
+  busy: boolean
+  submitLabel: string
+  onSubmit: (url: string, label: string) => Promise<boolean>
+  onCancel: () => void
+}) {
+  const [nextLabel, setNextLabel] = useState(label)
+  const [nextUrl, setNextUrl] = useState(url)
+  return (
+    <div className="flex flex-col gap-2">
+      <label className="flex flex-col gap-1">
+        <span className="text-[11.5px] font-medium text-(--text-secondary)">
+          {GROUP_SIGN_OFF_TEXT.recordingExtraLabel}
+        </span>
+        <Input
+          size="sm"
+          value={nextLabel}
+          disabled={busy}
+          aria-label={GROUP_SIGN_OFF_TEXT.recordingExtraLabel}
+          onChange={(event) => setNextLabel(event.target.value)}
+        />
+      </label>
+      <label className="flex flex-col gap-1">
+        <span className="text-[11.5px] font-medium text-(--text-secondary)">
+          {GROUP_SIGN_OFF_TEXT.recordingExtraLink}
+        </span>
+        <Input
+          size="sm"
+          value={nextUrl}
+          disabled={busy}
+          autoCapitalize="off"
+          autoCorrect="off"
+          spellCheck={false}
+          inputMode="url"
+          aria-label={GROUP_SIGN_OFF_TEXT.recordingExtraLink}
+          onChange={(event) => setNextUrl(event.target.value)}
+        />
+      </label>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          type="button"
+          size="sm"
+          variant="primary"
+          disabled={busy || nextUrl.trim() === ''}
+          onClick={() => void onSubmit(nextUrl, nextLabel)}
+        >
+          {submitLabel}
+        </Button>
+        <Button type="button" size="sm" variant="secondary" disabled={busy} onClick={onCancel}>
+          {GROUP_SIGN_OFF_TEXT.cancelExtra}
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+function ExtraEditor({
+  recording,
+  controls,
+}: {
+  recording: GroupSignOffRecordingView
+  controls: GroupRecordingControls
+}) {
+  const [adding, setAdding] = useState(false)
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const busy = controls.saving || controls.uploading || controls.extraBusy
+  return (
+    <div className="flex flex-col gap-2">
+      {recording.extras.length > 0 ? (
+        <ul className="m-0 flex list-none flex-col gap-2 p-0">
+          {recording.extras.map((extra) => (
+            <li key={extra.id}>
+              {editingId === extra.id ? (
+                <ExtraDraft
+                  label={extra.label ?? ''}
+                  url={extra.url}
+                  busy={busy}
+                  submitLabel={GROUP_SIGN_OFF_TEXT.saveExtra}
+                  onCancel={() => setEditingId(null)}
+                  onSubmit={async (url, label) => {
+                    const ok = await controls.onEditExtra(extra.id, url, label)
+                    if (ok) setEditingId(null)
+                    return ok
+                  }}
+                />
+              ) : (
+                <div className="flex flex-wrap items-center gap-2">
+                  <ExtraLink extra={extra} />
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    disabled={busy}
+                    onClick={() => setEditingId(extra.id)}
+                  >
+                    {GROUP_SIGN_OFF_TEXT.editExtra}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="danger"
+                    disabled={busy}
+                    onClick={() => void controls.onRemoveExtra(extra.id)}
+                  >
+                    {GROUP_SIGN_OFF_TEXT.removeExtra}
+                  </Button>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <div>
+        <Button
+          type="button"
+          size="sm"
+          variant="secondary"
+          disabled={busy}
+          onClick={() => setAdding(true)}
+        >
+          {GROUP_SIGN_OFF_TEXT.addAnotherRecording}
+        </Button>
+      </div>
+      {adding ? (
+        <ExtraDraft
+          label=""
+          url=""
+          busy={busy}
+          submitLabel={GROUP_SIGN_OFF_TEXT.addExtra}
+          onCancel={() => setAdding(false)}
+          onSubmit={async (url, label) => {
+            const ok = await controls.onAddExtra(url, label)
+            if (ok) setAdding(false)
+            return ok
+          }}
+        />
+      ) : null}
+    </div>
+  )
+}
+
+function Extras({
+  recording,
+  controls,
+}: {
+  recording: GroupSignOffRecordingView
+  controls?: GroupRecordingControls
+}) {
+  if (recording.editable && recording.primary && controls) {
+    return <ExtraEditor recording={recording} controls={controls} />
+  }
   if (recording.extras.length === 0) return null
   return (
     <ul className="m-0 flex list-none flex-col gap-1 p-0">
       {recording.extras.map((extra) => (
         <li key={extra.id}>
-          <a
-            href={extra.url}
-            target="_blank"
-            rel="noreferrer noopener"
-            className="text-[12.5px] font-medium text-(--accent-primary) hover:underline"
-          >
-            {extra.label ?? extra.url}
-          </a>
+          <ExtraLink extra={extra} />
         </li>
       ))}
     </ul>
@@ -135,7 +312,8 @@ function Fields({
 }) {
   const [url, setUrl] = useRecordingLink(recording.primary)
   const fileInput = useRef<HTMLInputElement>(null)
-  const busy = controls?.saving === true || controls?.uploading === true
+  const busy =
+    controls?.saving === true || controls?.uploading === true || controls?.extraBusy === true
   const save = () => {
     if (!controls || url.trim() === '') return
     void controls.onSaveLink(url)
@@ -262,7 +440,7 @@ export default function GroupRecordingPanel({
       ) : recording.primary ? (
         <ReadOnlyLink url={recording.primary} />
       ) : null}
-      <Extras recording={recording} />
+      <Extras recording={recording} {...(controls ? { controls } : {})} />
       <Videos recording={recording} />
       {controls?.error ? <Alert variant="error">{controls.error}</Alert> : null}
     </section>

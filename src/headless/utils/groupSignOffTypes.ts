@@ -214,8 +214,8 @@ export interface GroupSignOffState extends SignOffOutputsState<GroupSignOffData>
   actionError: string | null
   /** Attachments being fetched, or that failed to, by evidence id. */
   fetches: Readonly<Record<string, SignOffAttachmentFetch>>
-  /** A recording link or upload being sent. It does not take the decision's busy. */
-  recordingBusy: 'link' | 'file' | undefined
+  /** A recording link, extra, or upload being sent. It does not take the decision's busy. */
+  recordingBusy: 'link' | 'file' | 'extra' | undefined
   /** Why the last recording save failed. The typed link stays. */
   recordingError: string | null
 }
@@ -291,7 +291,7 @@ export interface GroupSignOffRecordingScript {
   items: GroupSignOffRecordingScriptItem[]
 }
 
-/** An extra link already on the recording. This area does not edit the list. */
+/** An extra link on the recording. Editable once the primary link is saved. */
 export interface GroupSignOffRecordingExtra {
   id: string
   url: string
