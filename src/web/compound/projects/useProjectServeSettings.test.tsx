@@ -24,6 +24,7 @@ const harness = vi.hoisted(() => ({
 vi.mock('../../../headless/contexts/ProjectsContext', () => ({
   useProjects: () => ({
     projects: harness.projects,
+    allProjects: harness.projects,
     isLoaded: true,
     loadError: null,
     activeProjectId: harness.projects[0]?.id,

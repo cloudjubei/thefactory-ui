@@ -1027,7 +1027,7 @@ describe('fakeBackendRoutes: work queues and supervisors', () => {
   it('reads the run slots', () => {
     expect(table()('GET', '/api/v1/process-runs/slots')).toEqual({
       status: 200,
-      body: { cap: 10, live: 7, waiting: [] },
+      body: { cap: 10, live: 7, waiting: [], planningWaiting: [] },
     })
   })
 
