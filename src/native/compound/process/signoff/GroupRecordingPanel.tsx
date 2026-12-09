@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Linking, Pressable, Text, View } from 'react-native'
 
-import { GROUP_SIGN_OFF_TEXT, type GroupSignOffRecordingView } from '../../../../headless'
+import {
+  GROUP_SIGN_OFF_TEXT,
+  type GroupSignOffRecordingExtra,
+  type GroupSignOffRecordingView,
+} from '../../../../headless'
 import type { ChatAttachmentFile } from '../../../../headless/api'
 import { nativeRadii, nativeSpace } from '../../../../tokens/native'
 import { useNativeTheme } from '../../../hooks/useNativeTheme'
@@ -15,9 +19,14 @@ import ToneBadge from '../../chips/ToneBadge'
 export type GroupRecordingControls = {
   saving: boolean
   uploading: boolean
+  /** An extra is being added, edited or removed. */
+  extraBusy: boolean
   error?: string | null
   onSaveLink: (url: string) => Promise<boolean>
   onUpload: (file: ChatAttachmentFile) => Promise<boolean>
+  onAddExtra: (url: string, label?: string) => Promise<boolean>
+  onEditExtra: (id: string, url: string, label?: string) => Promise<boolean>
+  onRemoveExtra: (id: string) => Promise<boolean>
   pickVideo?: () => Promise<ChatAttachmentFile[]>
 }
 
@@ -101,6 +110,179 @@ function Script({ recording }: { recording: GroupSignOffRecordingView }) {
   )
 }
 
+function ExtraLink({ extra }: { extra: GroupSignOffRecordingExtra }) {
+  const { theme } = useNativeTheme()
+  return (
+    <Pressable
+      accessibilityRole="link"
+      onPress={() => void Linking.openURL(extra.url)}
+      style={{ flexGrow: 1, flexShrink: 1, gap: 2 }}
+    >
+      <Text style={{ fontSize: 13, fontWeight: '500', color: theme.accent.primary }}>
+        {extra.label ?? extra.url}
+      </Text>
+      {extra.label ? (
+        <Text style={{ fontSize: 12.5, color: theme.text.secondary }}>{extra.url}</Text>
+      ) : null}
+    </Pressable>
+  )
+}
+
+function ExtraDraft({
+  label,
+  url,
+  busy,
+  submitLabel,
+  onSubmit,
+  onCancel,
+}: {
+  label: string
+  url: string
+  busy: boolean
+  submitLabel: string
+  onSubmit: (url: string, label: string) => Promise<boolean>
+  onCancel: () => void
+}) {
+  const { theme } = useNativeTheme()
+  const [nextLabel, setNextLabel] = useState(label)
+  const [nextUrl, setNextUrl] = useState(url)
+  return (
+    <View style={{ gap: nativeSpace[2] }}>
+      <Text style={{ fontSize: 12, fontWeight: '500', color: theme.text.secondary }}>
+        {GROUP_SIGN_OFF_TEXT.recordingExtraLabel}
+      </Text>
+      <Input
+        size="sm"
+        value={nextLabel}
+        disabled={busy}
+        accessibilityLabel={GROUP_SIGN_OFF_TEXT.recordingExtraLabel}
+        onChangeText={setNextLabel}
+      />
+      <Text style={{ fontSize: 12, fontWeight: '500', color: theme.text.secondary }}>
+        {GROUP_SIGN_OFF_TEXT.recordingExtraLink}
+      </Text>
+      <Input
+        size="sm"
+        value={nextUrl}
+        disabled={busy}
+        autoCapitalize="none"
+        autoCorrect={false}
+        keyboardType="url"
+        accessibilityLabel={GROUP_SIGN_OFF_TEXT.recordingExtraLink}
+        onChangeText={setNextUrl}
+      />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: nativeSpace[2] }}>
+        <Button
+          size="sm"
+          variant="primary"
+          disabled={busy || nextUrl.trim() === ''}
+          onPress={() => void onSubmit(nextUrl, nextLabel)}
+        >
+          {submitLabel}
+        </Button>
+        <Button size="sm" variant="secondary" disabled={busy} onPress={onCancel}>
+          {GROUP_SIGN_OFF_TEXT.cancelExtra}
+        </Button>
+      </View>
+    </View>
+  )
+}
+
+function ExtraEditor({
+  recording,
+  controls,
+}: {
+  recording: GroupSignOffRecordingView
+  controls: GroupRecordingControls
+}) {
+  const [adding, setAdding] = useState(false)
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const busy = controls.saving || controls.uploading || controls.extraBusy
+  return (
+    <View style={{ gap: nativeSpace[2] }}>
+      {recording.extras.map((extra) =>
+        editingId === extra.id ? (
+          <ExtraDraft
+            key={extra.id}
+            label={extra.label ?? ''}
+            url={extra.url}
+            busy={busy}
+            submitLabel={GROUP_SIGN_OFF_TEXT.saveExtra}
+            onCancel={() => setEditingId(null)}
+            onSubmit={async (url, label) => {
+              const ok = await controls.onEditExtra(extra.id, url, label)
+              if (ok) setEditingId(null)
+              return ok
+            }}
+          />
+        ) : (
+          <View
+            key={extra.id}
+            style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}
+          >
+            <ExtraLink extra={extra} />
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={busy}
+              onPress={() => setEditingId(extra.id)}
+            >
+              {GROUP_SIGN_OFF_TEXT.editExtra}
+            </Button>
+            <Button
+              size="sm"
+              variant="danger"
+              disabled={busy}
+              onPress={() => void controls.onRemoveExtra(extra.id)}
+            >
+              {GROUP_SIGN_OFF_TEXT.removeExtra}
+            </Button>
+          </View>
+        ),
+      )}
+      <View style={{ alignItems: 'flex-start' }}>
+        <Button size="sm" variant="secondary" disabled={busy} onPress={() => setAdding(true)}>
+          {GROUP_SIGN_OFF_TEXT.addAnotherRecording}
+        </Button>
+      </View>
+      {adding ? (
+        <ExtraDraft
+          label=""
+          url=""
+          busy={busy}
+          submitLabel={GROUP_SIGN_OFF_TEXT.addExtra}
+          onCancel={() => setAdding(false)}
+          onSubmit={async (url, label) => {
+            const ok = await controls.onAddExtra(url, label)
+            if (ok) setAdding(false)
+            return ok
+          }}
+        />
+      ) : null}
+    </View>
+  )
+}
+
+function Extras({
+  recording,
+  controls,
+}: {
+  recording: GroupSignOffRecordingView
+  controls?: GroupRecordingControls
+}) {
+  if (recording.editable && recording.primary && controls) {
+    return <ExtraEditor recording={recording} controls={controls} />
+  }
+  if (recording.extras.length === 0) return null
+  return (
+    <View style={{ gap: nativeSpace[2] }}>
+      {recording.extras.map((extra) => (
+        <ExtraLink key={extra.id} extra={extra} />
+      ))}
+    </View>
+  )
+}
+
 function Fields({
   recording,
   controls,
@@ -109,7 +291,8 @@ function Fields({
   controls?: GroupRecordingControls
 }) {
   const [url, setUrl] = useRecordingLink(recording.primary)
-  const busy = controls?.saving === true || controls?.uploading === true
+  const busy =
+    controls?.saving === true || controls?.uploading === true || controls?.extraBusy === true
   const pick = async () => {
     const files = await controls?.pickVideo?.()
     const file = files?.[0]
@@ -229,17 +412,7 @@ export default function GroupRecordingPanel({
           </Text>
         </Pressable>
       ) : null}
-      {recording.extras.map((extra) => (
-        <Pressable
-          key={extra.id}
-          accessibilityRole="link"
-          onPress={() => void Linking.openURL(extra.url)}
-        >
-          <Text style={{ fontSize: 13, fontWeight: '500', color: theme.accent.primary }}>
-            {extra.label ?? extra.url}
-          </Text>
-        </Pressable>
-      ))}
+      <Extras recording={recording} {...(controls ? { controls } : {})} />
       {recording.videos.map((video) => (
         <Text key={video.id} style={{ fontSize: 13, color: theme.text.secondary }}>
           {`${video.name} · ${GROUP_SIGN_OFF_TEXT.reportAttachment}`}

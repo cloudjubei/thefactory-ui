@@ -8,11 +8,14 @@ import type {
 import type { ChatAttachmentFile } from './chatAttachmentUploadTypes'
 import { client } from './generated/client.gen'
 import {
+  addProcessGroupRecordingExtra,
   bringInProcessGroupPushedCommits,
   completeProcessGroupRun,
   deliverProcessGroupReviewHandoff,
+  editProcessGroupRecordingExtra,
   getProcessGroupSignOff,
   holdProcessGroupRunComplete,
+  removeProcessGroupRecordingExtra,
   resumeProcessGroupRunComplete,
   retryProcessGroupPullRequests,
   setProcessGroupRecordingLink,
@@ -133,6 +136,45 @@ export async function saveGroupRecordingLink(
   const { data } = await setProcessGroupRecordingLink({
     path: { groupRunId },
     body: { url },
+    throwOnError: true,
+  })
+  return data
+}
+
+/** Add an optional Loom link. The answer is the recording; nothing is posted or decided. */
+export async function addGroupRecordingExtra(
+  groupRunId: string,
+  body: { url: string; label?: string },
+): Promise<TicketRecording> {
+  const { data } = await addProcessGroupRecordingExtra({
+    path: { groupRunId },
+    body,
+    throwOnError: true,
+  })
+  return data
+}
+
+/** Change one extra. An empty label clears it. The answer is the recording. */
+export async function editGroupRecordingExtra(
+  groupRunId: string,
+  extraId: string,
+  body: { url?: string; label?: string },
+): Promise<TicketRecording> {
+  const { data } = await editProcessGroupRecordingExtra({
+    path: { groupRunId, extraId },
+    body,
+    throwOnError: true,
+  })
+  return data
+}
+
+/** Remove one extra. The answer is the recording; the others stay in saved order. */
+export async function removeGroupRecordingExtra(
+  groupRunId: string,
+  extraId: string,
+): Promise<TicketRecording> {
+  const { data } = await removeProcessGroupRecordingExtra({
+    path: { groupRunId, extraId },
     throwOnError: true,
   })
   return data

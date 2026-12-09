@@ -38,6 +38,12 @@ export type UseGroupSignOff = {
   readAttachment: (attachment: GroupSignOffAttachment) => Promise<ArrayBuffer | undefined>
   /** Save the ticket's primary Loom link. It does not post or decide. */
   saveRecordingLink: (url: string) => Promise<boolean>
+  /** Add an optional Loom link. It does not post or decide. */
+  addRecordingExtra: (url: string, label?: string) => Promise<boolean>
+  /** Change one extra. An empty label clears it. It does not post or decide. */
+  editRecordingExtra: (id: string, url: string, label?: string) => Promise<boolean>
+  /** Remove one extra. It does not post or decide. */
+  removeRecordingExtra: (id: string) => Promise<boolean>
   /** Upload a video onto the ticket's report. It does not post or decide. */
   uploadRecording: (file: ChatAttachmentFile) => Promise<boolean>
   recordingBusy: GroupSignOffState['recordingBusy']
@@ -117,6 +123,9 @@ export function useGroupSignOff(groupRunId: string | undefined): UseGroupSignOff
       bringInPushed: store.bringInPushed,
       readAttachment: store.readAttachment,
       saveRecordingLink: store.saveRecordingLink,
+      addRecordingExtra: store.addRecordingExtra,
+      editRecordingExtra: store.editRecordingExtra,
+      removeRecordingExtra: store.removeRecordingExtra,
       uploadRecording,
       recordingBusy: state.recordingBusy,
       recordingError: state.recordingError,
