@@ -24,6 +24,8 @@ import { groupReviewHandoffView, groupSignOffPhase } from '../utils/groupSignOff
 import {
   GROUP_REVIEW_HANDOFF_TEXT,
   GROUP_SIGN_OFF_COMPLETE_TEXT,
+  GROUP_SIGN_OFF_READ_RETRY_EVERY_MS,
+  GROUP_SIGN_OFF_READ_RETRY_MS,
   GROUP_SIGN_OFF_TEXT,
 } from '../utils/groupSignOffConstants'
 import type {
@@ -62,6 +64,9 @@ export class GroupSignOffStore extends SignOffOutputsStore<GroupSignOffData, Gro
   private readonly _client: () => ProcessDecisionClient
   private _handoffRefusal?: string
   private _resumeError = false
+  private _watchers = 0
+  private _readRetry?: ReturnType<typeof setTimeout>
+  private _readRetries = 0
 
   constructor(groupRunId: string, client: () => ProcessDecisionClient) {
     super({ kind: 'group', groupRunId }, EMPTY)
@@ -79,6 +84,7 @@ export class GroupSignOffStore extends SignOffOutputsStore<GroupSignOffData, Gro
       this._set({ actionError: null })
     }
     super._take(data)
+    this._stopReadRetry()
     const handoff = data.reviewHandoff
     const delivery = handoff?.delivery
     const confirmedRefusal =
@@ -101,6 +107,48 @@ export class GroupSignOffStore extends SignOffOutputsStore<GroupSignOffData, Gro
     }
   }
 
+  /**
+   * Retry a failed read, waiting longer each time, while a screen shows this
+   * sign-off: a failed read withholds the preview, so nothing else would bring
+   * it back while the connection stays up. Returns the stop.
+   */
+  watch = (): (() => void) => {
+    this._watchers += 1
+    this._retryRead()
+    let stopped = false
+    return () => {
+      if (stopped) return
+      stopped = true
+      this._watchers -= 1
+      if (!this._watchers) this._stopReadRetry()
+    }
+  }
+
+  protected override _afterRead(): void {
+    this._retryRead()
+  }
+
+  private _retryRead(): void {
+    if (!this._state.readError) {
+      this._stopReadRetry()
+      return
+    }
+    if (!this._watchers || this._readRetry) return
+    const wait =
+      GROUP_SIGN_OFF_READ_RETRY_MS[this._readRetries] ?? GROUP_SIGN_OFF_READ_RETRY_EVERY_MS
+    this._readRetries += 1
+    this._readRetry = setTimeout(() => {
+      this._readRetry = undefined
+      void this.refresh()
+    }, wait)
+  }
+
+  private _stopReadRetry(): void {
+    clearTimeout(this._readRetry)
+    this._readRetry = undefined
+    this._readRetries = 0
+  }
+
   protected override _canWriteOutput(): boolean {
     return !this._handoffActing()
   }
@@ -110,11 +158,13 @@ export class GroupSignOffStore extends SignOffOutputsStore<GroupSignOffData, Gro
     return acting === 'send' || acting === 'confirm-manual' || acting === 'resume-tracking'
   }
 
-  /** An output edit or rewrite can change the Slack message, so read the view again. */
-  protected override async _afterSave(): Promise<void> {
+  /** Even a lost edit or rewrite response may mean the Slack draft changed. */
+  protected override async _afterOutputWrite(status?: number): Promise<void> {
     if (this._state.data?.reviewHandoff?.offered) {
       this._version += 1
       await this.refresh()
+    } else {
+      await super._afterOutputWrite(status)
     }
   }
 

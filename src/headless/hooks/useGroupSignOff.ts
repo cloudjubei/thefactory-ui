@@ -77,6 +77,8 @@ export function useGroupSignOff(groupRunId: string | undefined): UseGroupSignOff
     if (token && groupRunId) void store.refresh()
   }, [token, groupRunId, store])
 
+  useEffect(() => (token && groupRunId ? store.watch() : undefined), [token, groupRunId, store])
+
   useEffect(() => {
     if (!token || !groupRunId) return
     const offUpdate = ws.on(GROUP_SIGN_OFF_EVENT, (data: unknown) => {

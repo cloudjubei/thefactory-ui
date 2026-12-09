@@ -6,6 +6,8 @@ import {
   type GroupReviewHandoffView,
   type GroupSignOffScreen,
 } from '../../../../headless'
+import { SIGN_OFF_OUTPUTS_EMPTY } from '../../../../headless/hooks/signOffOutputsStore'
+import { groupReviewHandoffView } from '../../../../headless/utils/groupSignOff'
 import NativeHandoff from '../../../../native/compound/process/signoff/GroupReviewHandoff'
 import NativeBoard from '../../../../native/compound/process/signoff/GroupSignOff'
 import WebHandoff from './GroupReviewHandoff'
@@ -210,6 +212,77 @@ describe.each([
     fireEvent.click(screen.getByRole('button', { name: copy.confirm }))
     fireEvent.click(screen.getByRole('button', { name: copy.confirmLabel }))
     expect(onDeliver).toHaveBeenCalledExactlyOnceWith('confirm-manual')
+  })
+
+  it('only copies the fresh Slack text after a failed preview read and reconnect', async () => {
+    const onCopy = vi.fn(async () => true)
+    vi.stubGlobal(
+      'navigator',
+      Object.create(navigator, { clipboard: { value: { writeText: onCopy } } }),
+    )
+    try {
+      const onDeliver = vi.fn(async () => true)
+      const props = { busy: false, acting: undefined, onDeliver, onCopy }
+      const preview = (text: string, recordingBusy: 'link' | undefined, readError: string | null) =>
+        groupReviewHandoffView(
+          {
+            canDecide: true,
+            reviewHandoff: { offered: true, delivery: 'manual-only', problems: [], text },
+          },
+          { ...SIGN_OFF_OUTPUTS_EMPTY, acting: undefined, recordingBusy, readError },
+        )!
+      const { rerender } = render(<Handoff {...props} view={preview('Old text', 'link', null)} />)
+      rerender(<Handoff {...props} view={preview('Old text', undefined, 'Offline')} />)
+      const copyButton = () => screen.getByRole('button', { name: copy.copy })
+      expect(copyButton().hasAttribute('disabled')).toBe(true)
+      expect(screen.queryByText('Old text')).toBeNull()
+      fireEvent.click(copyButton())
+      expect(onCopy).not.toHaveBeenCalled()
+      expect(screen.getByRole('button', { name: copy.confirm }).hasAttribute('disabled')).toBe(true)
+
+      rerender(<Handoff {...props} view={preview('Fresh text', undefined, null)} />)
+      expect(copyButton().hasAttribute('disabled')).toBe(false)
+      await act(async () => {
+        fireEvent.click(copyButton())
+      })
+      expect(onCopy).toHaveBeenCalledExactlyOnceWith('Fresh text')
+      expect(onDeliver).not.toHaveBeenCalled()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('shows Copied only for the exact text on screen', async () => {
+    const onCopy = vi.fn(async () => true)
+    vi.stubGlobal(
+      'navigator',
+      Object.create(navigator, { clipboard: { value: { writeText: onCopy } } }),
+    )
+    try {
+      const props = { busy: false, acting: undefined, onDeliver: undefined, onCopy }
+      const { rerender } = render(<Handoff {...props} view={{ ...manual, text: 'Text A' }} />)
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: copy.copy }))
+      })
+      expect(onCopy).toHaveBeenCalledExactlyOnceWith('Text A')
+      expect(screen.getByText(copy.copied)).toBeTruthy()
+
+      rerender(<Handoff {...props} view={{ ...manual, text: 'Text A', previewRefreshing: true }} />)
+      expect(screen.queryByText(copy.copied)).toBeNull()
+      rerender(<Handoff {...props} view={{ ...manual, text: 'Text B' }} />)
+      expect(screen.getByText('Text B')).toBeTruthy()
+      expect(screen.queryByText(copy.copied)).toBeNull()
+
+      onCopy.mockRejectedValueOnce(new Error('Denied'))
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: copy.copy }))
+      })
+      expect(screen.getByText(copy.copyFailed)).toBeTruthy()
+      rerender(<Handoff {...props} view={{ ...manual, text: 'Text C' }} />)
+      expect(screen.queryByText(copy.copyFailed)).toBeNull()
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it('shows request feedback and blocks retry for an ordinary uncertain outcome', () => {

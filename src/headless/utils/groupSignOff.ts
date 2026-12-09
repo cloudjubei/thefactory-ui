@@ -307,7 +307,7 @@ const outputSections = (data: SignOffOutputsData) =>
 
 /** Display the server's exact preview and readiness, never infer eligibility from repo rows. */
 export function groupReviewHandoffView(
-  data: GroupSignOffData,
+  data: Pick<GroupSignOffData, 'reviewHandoff' | 'canDecide'>,
   state?: Pick<
     GroupSignOffState,
     | 'acting'
@@ -340,18 +340,16 @@ export function groupReviewHandoffView(
           label: `${channel.name ? `#${channel.name.replace(/^#/, '')}` : 'Slack'}${channel.kind === 'thread' ? ' · ticket thread' : ' · channel'}`,
         }
       : undefined
-  const previewRefreshing = Boolean(
-    state?.recordingBusy || state?.saving.length || state?.rewriting.length,
-  )
+  const writing = Boolean(state?.recordingBusy || state?.saving.length || state?.rewriting.length)
+  const previewRefreshing = writing || Boolean(state?.readError)
   if (recorded && !tracking) {
     return {
       delivery,
       problems,
-      ...(previewRefreshing ? { previewRefreshing: true } : {}),
       ...(text !== undefined ? { text } : {}),
       ...(destination ? { destination } : {}),
       ...(pending === 'resume-tracking' ? { pending } : {}),
-      ...(handoff.offered && !problems.length && !pending && !state?.readError
+      ...(handoff.offered && !problems.length && !pending && !writing && !state?.readError
         ? { action: 'resume-tracking' }
         : {}),
     }

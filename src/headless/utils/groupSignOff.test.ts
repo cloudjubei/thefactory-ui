@@ -592,6 +592,59 @@ describe('groupSignOffScreen', () => {
     })
   })
 
+  it.each(['posted', 'manual-confirmed'] as const)(
+    'keeps the recorded %s message visible when a background read fails',
+    (delivery) => {
+      const screen = groupSignOffScreen(
+        data({
+          canDecide: false,
+          reviewHandoff: { offered: true, delivery, problems: [], text: 'Sent message' },
+        }),
+        state({ readError: 'Offline' }),
+        nameOf,
+      )
+      expect(screen.reviewHandoff).toMatchObject({ delivery, text: 'Sent message' })
+      expect(screen.reviewHandoff?.previewRefreshing).toBeUndefined()
+      expect(screen.reviewHandoff?.action).toBeUndefined()
+    },
+  )
+
+  it.each([
+    { delivery: 'posted', writes: { recordingBusy: 'file' } },
+    { delivery: 'manual-confirmed', writes: { recordingBusy: 'link' } },
+    { delivery: 'posted', writes: { saving: ['k'] } },
+    { delivery: 'manual-confirmed', writes: { rewriting: ['k'] } },
+  ] as const)(
+    'keeps the recorded $delivery message visible during a write ($writes)',
+    ({ delivery, writes }) => {
+      const screen = groupSignOffScreen(
+        data({ reviewHandoff: { offered: true, delivery, problems: [], text: 'Sent message' } }),
+        state({
+          ...writes,
+          saving: [...(writes.saving ?? [])],
+          rewriting: [...(writes.rewriting ?? [])],
+        }),
+        nameOf,
+      )
+      expect(screen.reviewHandoff).toMatchObject({ delivery, text: 'Sent message' })
+      expect(screen.reviewHandoff?.previewRefreshing).toBeUndefined()
+      expect(screen.reviewHandoff?.action).toBeUndefined()
+    },
+  )
+
+  it.each(['ready', 'manual-only'] as const)(
+    'withholds the %s preview the actions use while the read has failed',
+    (delivery) => {
+      const screen = groupSignOffScreen(
+        data({ reviewHandoff: { offered: true, delivery, problems: [], text: 'Preview' } }),
+        state({ readError: 'Offline' }),
+        nameOf,
+      )
+      expect(screen.reviewHandoff).toMatchObject({ delivery, previewRefreshing: true })
+      expect(screen.reviewHandoff?.action).toBeUndefined()
+    },
+  )
+
   it.each([
     {
       delivery: 'posted',
