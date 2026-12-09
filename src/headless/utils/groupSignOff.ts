@@ -480,6 +480,11 @@ export function groupSignOffScreen(
   const complete = deciding && !handoff ? data.complete : undefined
   const completeBlocked = completeBlockedLine(data, complete, nameOf)
   const completing = phase === 'completing'
+  const recording = groupSignOffRecording(
+    data,
+    phase === 'review-handoff' ? 'submitted' : phase,
+    nameOf,
+  )
   return {
     phase,
     ...head,
@@ -509,11 +514,7 @@ export function groupSignOffScreen(
     canRetry: !handoff && data.canRetry,
     canBringInPushed: !handoff && data.canBringInPushed === true,
     attachments: data.attachments.map((a) => attachmentRow(a, state, nameOf)),
-    recording: groupSignOffRecording(
-      data,
-      phase === 'review-handoff' ? 'submitted' : phase,
-      nameOf,
-    ),
+    ...(recording ? { recording } : {}),
     unsaved: [...new Set(unsaved)],
     leftForYou: leftForYouOf(data, nameOf),
   }

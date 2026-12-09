@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ProcessRunModel, WorkQueueScope } from 'thefactory-tools/types'
 import { sameProcessRunModel } from 'thefactory-tools/utils'
 
@@ -25,7 +25,7 @@ export type UseSupervisor = {
   view: SupervisorPanelView | undefined
   loading: boolean
   error?: string
-  /** Switch it on or off at once; the same value again sends nothing. */
+  /** Switch the scope shown on or off at once; the same value again sends nothing, nor does a switch drawn for a scope no longer shown. */
   setEnabled: (enabled: boolean) => void
   /** The Overseer's only: set the model a credit stop moves a run to at once, `null` clearing it; the same model again sends nothing. */
   setFallbackModel: (model: ProcessRunModel | null) => void
@@ -37,8 +37,12 @@ export type UseSupervisor = {
  * The supervisor of a project, a group or the whole Overseer: its switch, what
  * it did, and the stops it hands over with their answers ready; the
  * Overseer's also its fallback model. The switch and the fallback show at
- * once and are taken back when refused. What each scope shows is kept across
- * views: a remount shows it at once, without loading, and reads again behind it.
+ * once and are taken back when refused; each goes to the scope of the render
+ * it was drawn in, and only while that scope is still the one shown. A read on
+ * its way when a change is sent or answered is dropped and read again after,
+ * and reads asked for while one is on its way make one more read. What each
+ * scope shows is kept across views: a remount shows it at once, without
+ * loading, and reads again behind it.
  */
 export function useSupervisor(
   scope: WorkQueueScope | undefined,
@@ -46,11 +50,13 @@ export function useSupervisor(
 ): UseSupervisor {
   const scopeKey = scope ? supervisorQueueCacheKey(scope) : undefined
   const scopeRef = useRef(scope)
-  scopeRef.current = scope
   const scopeKeyRef = useRef(scopeKey)
-  scopeKeyRef.current = scopeKey
   const onErrorRef = useRef(onError)
-  onErrorRef.current = onError
+  useLayoutEffect(() => {
+    scopeRef.current = scope
+    scopeKeyRef.current = scopeKey
+    onErrorRef.current = onError
+  })
   const [held, setHeld] = useState<HeldShown<SupervisorShown>>()
   const shown =
     held && held.key === scopeKey
@@ -61,6 +67,7 @@ export function useSupervisor(
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string>()
   const read = useRef(0)
+  const reading = useRef<{ key: string; again: boolean } | null>(null)
   const switching = useRef(0)
   const falling = useRef(0)
 
@@ -79,6 +86,12 @@ export function useSupervisor(
       const current = scopeRef.current
       const key = scopeKeyRef.current
       if (!current || !key) return
+      if (reading.current?.key === key) {
+        reading.current.again = true
+        return
+      }
+      const token = { key, again: false }
+      reading.current = token
       const at = ++read.current
       if (busy) setLoading(true)
       void Promise.all([readSupervisor(current), readScopeStops(current).catch(() => [])])
@@ -93,11 +106,19 @@ export function useSupervisor(
         })
         .finally(() => {
           if (busy) setLoading(false)
+          if (reading.current !== token) return
+          reading.current = null
+          if (token.again && key === scopeKeyRef.current) reread(false)
         })
     },
     [update],
   )
   const refresh = useCallback(() => reread(true), [reread])
+
+  const fence = useCallback(() => {
+    read.current++
+    if (reading.current) reading.current.again = true
+  }, [])
 
   useEffect(() => {
     setHeld(undefined)
@@ -109,65 +130,69 @@ export function useSupervisor(
     () => (shown ? supervisorPanelView(shown.record, shown.stops, shown.picks) : undefined),
     [shown],
   )
-  const enabledRef = useRef<boolean | undefined>(undefined)
-  enabledRef.current = view?.enabled
-  const fallbackRef = useRef(view?.fallback)
-  fallbackRef.current = view?.fallback
 
   const setEnabled = useCallback(
     (enabled: boolean) => {
-      const current = scopeRef.current
-      const key = scopeKeyRef.current
-      if (!current || !key) return
-      if (enabledRef.current === undefined || enabledRef.current === enabled) return
+      if (!scope || !scopeKey || scopeKey !== scopeKeyRef.current) return
+      const latest = supervisorCache.get(scopeKey)
+      if (!latest || supervisorPanelView(latest.record, [], latest.picks).enabled === enabled)
+        return
       const at = ++switching.current
-      enabledRef.current = enabled
-      update(key, (s) => s && { ...s, picks: { ...s.picks, enabled } })
-      switchSupervisor(current, enabled)
+      fence()
+      update(scopeKey, (s) => s && { ...s, picks: { ...s.picks, enabled } })
+      switchSupervisor(scope, enabled)
         .then((answer) => {
           if (at !== switching.current) return
+          fence()
           update(
-            key,
+            scopeKey,
             (s) => s && { ...s, record: answer, picks: { ...s.picks, enabled: undefined } },
           )
         })
         .catch((err: unknown) => {
-          if (at === switching.current)
-            update(key, (s) => s && { ...s, picks: { ...s.picks, enabled: undefined } })
+          if (at === switching.current) {
+            fence()
+            update(scopeKey, (s) => s && { ...s, picks: { ...s.picks, enabled: undefined } })
+          }
           onErrorRef.current?.(extractErrorMessage(err, SUPERVISOR_PANEL_COPY.switchFailed))
         })
     },
-    [update],
+    [scope, scopeKey, update, fence],
   )
 
   const setFallbackModel = useCallback(
     (model: ProcessRunModel | null) => {
-      const current = fallbackRef.current
-      const key = scopeKeyRef.current
-      if (!current || !key || sameProcessRunModel(current.model, model ?? undefined)) return
+      if (!scopeKey || scopeKey !== scopeKeyRef.current) return
+      const latest = supervisorCache.get(scopeKey)
+      const current = latest && supervisorPanelView(latest.record, [], latest.picks).fallback
+      if (!current || sameProcessRunModel(current.model, model ?? undefined)) return
       const at = ++falling.current
-      fallbackRef.current = { pick: current.pick, ...(model ? { model } : {}) }
-      update(key, (s) => s && { ...s, picks: { ...s.picks, fallback: model } })
+      fence()
+      update(scopeKey, (s) => s && { ...s, picks: { ...s.picks, fallback: model } })
       setSupervisorFallback(model)
         .then((answer) => {
           if (at !== falling.current) return
+          fence()
           update(
-            key,
+            scopeKey,
             (s) => s && { ...s, record: answer, picks: { ...s.picks, fallback: undefined } },
           )
         })
         .catch((err: unknown) => {
-          if (at === falling.current)
-            update(key, (s) => s && { ...s, picks: { ...s.picks, fallback: undefined } })
+          if (at === falling.current) {
+            fence()
+            update(scopeKey, (s) => s && { ...s, picks: { ...s.picks, fallback: undefined } })
+          }
           onErrorRef.current?.(extractErrorMessage(err, SUPERVISOR_PANEL_COPY.fallbackFailed))
         })
     },
-    [update],
+    [scopeKey, update, fence],
   )
 
   const toggle = useCallback(() => {
-    if (enabledRef.current !== undefined) setEnabled(!enabledRef.current)
-  }, [setEnabled])
+    const latest = scopeKey ? supervisorCache.get(scopeKey) : undefined
+    if (latest) setEnabled(!supervisorPanelView(latest.record, [], latest.picks).enabled)
+  }, [scopeKey, setEnabled])
 
   return {
     view,

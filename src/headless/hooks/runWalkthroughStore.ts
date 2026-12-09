@@ -14,7 +14,12 @@ import type {
   RunWalkthroughState,
 } from '../utils/runWalkthroughTypes'
 
-const EMPTY: RunWalkthroughState = { items: undefined, sending: {}, errors: {} }
+const EMPTY: RunWalkthroughState = {
+  recordingRequired: undefined,
+  items: undefined,
+  sending: {},
+  errors: {},
+}
 
 const without = <T>(map: Readonly<Record<string, T>>, key: string): Record<string, T> => {
   const { [key]: _gone, ...rest } = map
@@ -24,8 +29,8 @@ const without = <T>(map: Readonly<Record<string, T>>, key: string): Record<strin
 type FileSender = () => Omit<RawFileUploadOptions, 'onProgress'>
 
 /**
- * One run's Loom walkthrough, as its sign-off shows it: what is left to record
- * and what was attached. One attachment at a time to an item; a run with no
+ * One run's Loom walkthrough, as its sign-off shows it: whether the work is
+ * recorded at all, what is left to record and what was attached. One attachment at a time to an item; a run with no
  * checkout to read simply has nothing to show.
  */
 export class RunWalkthroughStore {
@@ -55,8 +60,10 @@ export class RunWalkthroughStore {
   refresh = async (): Promise<void> => {
     const read = ++this._reads
     try {
-      const items = await readRunWalkthrough(this._runId)
-      if (read === this._reads) this._set({ items })
+      const { recordingRequired, items } = await readRunWalkthrough(this._runId)
+      if (read === this._reads) {
+        this._set({ recordingRequired, items: recordingRequired ? items : [] })
+      }
     } catch {
       return
     }

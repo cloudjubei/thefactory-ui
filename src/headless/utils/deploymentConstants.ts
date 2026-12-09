@@ -1,5 +1,10 @@
 import type { DeploymentRunStatus, DeploymentStepKind } from 'thefactory-tools/types'
-import type { DeploymentStepFieldKey, DeploymentStepState } from './deploymentTypes'
+import type {
+  DeploymentReleaseBump,
+  DeploymentReleasePick,
+  DeploymentStepFieldKey,
+  DeploymentStepState,
+} from './deploymentTypes'
 import type { ProcessStatusTone } from './processView'
 
 export const DEPLOYMENT_RUN_UPDATE_EVENT = 'deployment:run-update'
@@ -38,6 +43,8 @@ export const DEPLOYMENT_KIND_LABEL: Record<DeploymentStepKind, string> = {
   'wait-ci': 'Wait for checks',
   'wait-deploy': 'Deploy on Amplify',
   merge: 'Merge',
+  'publish-npm': 'Publish to npm',
+  'bump-dependents': 'Bump dependents',
 }
 
 export const DEPLOYMENT_TAG_AGENT = 'Agent'
@@ -57,11 +64,18 @@ export const DEPLOYMENT_KIND_FIELDS: Record<DeploymentStepKind, readonly Deploym
     'wait-ci': ['branch', 'timeoutMinutes', 'slackChannel'],
     'wait-deploy': ['app', 'region', 'branch', 'timeoutMinutes', 'slackChannel'],
     merge: ['from', 'branch'],
+    'publish-npm': ['folder', 'timeoutMinutes'],
+    'bump-dependents': ['branch', 'timeoutMinutes'],
   }
 
 export const DEPLOYMENT_KIND_TAKES_FIX: readonly DeploymentStepKind[] = ['command']
 export const DEPLOYMENT_KIND_TAKES_CONFIRM: readonly DeploymentStepKind[] = ['push', 'merge']
 export const DEPLOYMENT_KIND_TAKES_NEEDS_RUNNING: readonly DeploymentStepKind[] = ['command']
+/** The kinds a person always confirms before they change anything outside the clone. */
+export const DEPLOYMENT_KIND_ALWAYS_CONFIRMS: readonly DeploymentStepKind[] = [
+  'publish-npm',
+  'bump-dependents',
+]
 
 export const DEPLOYMENT_FIELD_COPY: Record<
   DeploymentStepFieldKey,
@@ -238,3 +252,56 @@ export const DEPLOYMENT_FIXER_LINES = 6
 
 /** The chat event a fixer's transcript is read again on. */
 export const DEPLOYMENT_CHATS_UPDATED_EVENT = 'chats:updated'
+
+export const DEPLOYMENT_RELEASE_BUMPS: ReadonlyArray<{
+  value: DeploymentReleaseBump
+  label: string
+}> = [
+  { value: 'patch', label: 'Patch' },
+  { value: 'minor', label: 'Minor' },
+  { value: 'major', label: 'Major' },
+  { value: 'exact', label: 'Exact' },
+]
+
+/** A start that publishes moves a patch, for real, until the person picks otherwise. */
+export const DEPLOYMENT_RELEASE_DEFAULT_PICK: DeploymentReleasePick = {
+  bump: 'patch',
+  exact: '',
+  dryRun: false,
+}
+
+/** The dist-tag a release is published under. */
+export const DEPLOYMENT_DEFAULT_DIST_TAG = 'latest'
+
+export const DEPLOYMENT_VERSION_LABEL = 'Version'
+export const DEPLOYMENT_EXACT_VERSION_LABEL = 'Exact version'
+export const DEPLOYMENT_EXACT_VERSION_PLACEHOLDER = '1.4.0'
+export const DEPLOYMENT_EXACT_VERSION_EMPTY = 'Type the exact version, such as 1.4.0.'
+export const DEPLOYMENT_VERSION_FROM_PACKAGE = 'from the version in its package.json'
+export const DEPLOYMENT_DRY_RUN_LABEL = 'Dry run'
+export const DEPLOYMENT_DRY_RUN_NOTE =
+  'A dry run builds and lists the files, and publishes nothing.'
+export const DEPLOYMENT_START_DRY_RUN = (count: number): string =>
+  `Dry run · ${count} step${count === 1 ? '' : 's'}`
+
+export const DEPLOYMENT_PUBLISH_QUESTION = (name: string, version: string): string =>
+  `Publish ${name}@${version} to npm?`
+export const DEPLOYMENT_PUBLISH_NOTE =
+  'Anyone can install it once it is published. A version can never be published twice.'
+export const DEPLOYMENT_PUBLISH_BUTTON = (version: string): string => `Publish ${version}`
+export const DEPLOYMENT_TAG_WORD = 'Tag'
+export const DEPLOYMENT_PACK_FILES = (count: number, size: string): string =>
+  `${count} file${count === 1 ? '' : 's'} · ${size}`
+
+export const DEPLOYMENT_BUMP_QUESTION = (count: number, version: string): string =>
+  `Move ${count} project${count === 1 ? '' : 's'} to ${version}?`
+export const DEPLOYMENT_BUMP_NOTE = (branch: string): string =>
+  `Each gets a commit on ${branch} that moves it in package.json and its lockfile.`
+export const DEPLOYMENT_BUMP_BUTTON = (count: number): string =>
+  `Bump ${count} project${count === 1 ? '' : 's'}`
+
+export const DEPLOYMENT_RELEASE_ALREADY = 'It was on the registry already: nothing was published.'
+export const DEPLOYMENT_RELEASE_DRY_RUN_TAG = 'Dry run'
+export const DEPLOYMENT_RELEASE_DRY_RUN_LINE = (files: string): string =>
+  `Would publish ${files}. Nothing was published.`
+export const DEPLOYMENT_RELEASE_AT_COMMIT = (sha: string): string => `commit ${sha}`

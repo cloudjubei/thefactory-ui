@@ -49,6 +49,7 @@ const view = (evidenceId: string | undefined, over: Partial<GroupSignOffData> = 
       },
     ],
     goingLive: { steps: [], words: '' },
+    recordingRequired: true,
     recording: { script: [], extras: [], videos: [] },
     attachments: [],
     leftForYou: { clean: true, needsYou: 0, followUps: 0, changes: 0 },

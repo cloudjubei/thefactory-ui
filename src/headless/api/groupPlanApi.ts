@@ -1,7 +1,7 @@
 import type { ProcessDecisionClient } from 'thefactory-tools/types'
 
-import type { GroupPlanView } from '../utils/groupPlanGateTypes'
-import { decideProcessGroupPlan, getProcessGroupPlan } from './generated'
+import type { GroupPlanRun, GroupPlanView } from '../utils/groupPlanGateTypes'
+import { decideProcessGroupPlan, getProcessGroupPlan, getProcessGroupRun } from './generated'
 
 /** A group run's plan while its stories are planned; `undefined` once it is not. */
 export async function readGroupPlan(groupRunId: string): Promise<GroupPlanView | undefined> {
@@ -12,6 +12,13 @@ export async function readGroupPlan(groupRunId: string): Promise<GroupPlanView |
     if ((err as { response?: { status?: number } }).response?.status === 404) return undefined
     throw err
   }
+}
+
+/** The group run's legs and the projects it creates: the order its plan runs in. */
+export async function readGroupPlanRun(groupRunId: string): Promise<GroupPlanRun> {
+  const { data } = await getProcessGroupRun({ path: { groupRunId }, throwOnError: true })
+  const { legs, newProjects } = data as GroupPlanRun
+  return { legs, ...(newProjects ? { newProjects } : {}) }
 }
 
 /** Decide the whole group's plan at its gate; the answer is the plan as it is now. */

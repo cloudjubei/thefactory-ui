@@ -9,7 +9,14 @@ import {
   toggleDeploymentPickSkip,
 } from './deploymentPage'
 import type { DeploymentGroupRunRecord } from './deploymentTypes'
-import { ONE_STEP_RECIPE, OSC_RECIPE, OSC_STEPS, T0, runAt } from './testUtils/deploymentFakes'
+import {
+  NPM_RECIPE,
+  ONE_STEP_RECIPE,
+  OSC_RECIPE,
+  OSC_STEPS,
+  T0,
+  runAt,
+} from './testUtils/deploymentFakes'
 
 const MIN = 60_000
 const PROJECTS = [
@@ -41,6 +48,53 @@ describe('deploymentProjectPageView', () => {
     expect(
       deploymentProjectPageView({ recipe: OSC_RECIPE, runs: [], skips: [], now: T0 }).current,
     ).toBeUndefined()
+  })
+
+  it('puts the version picked on the publish step, from the version the runs before read', () => {
+    const pick = { bump: 'major' as const, exact: '', dryRun: true }
+    const released = runAt(4, 'pending', { id: 'r', status: 'succeeded' }, NPM_RECIPE)
+    released.release = { package: 'p', version: '1.2.3', url: 'u', tag: 't', branch: 'main' }
+    const page = deploymentProjectPageView({
+      recipe: NPM_RECIPE,
+      runs: [released],
+      skips: [],
+      now: T0,
+      release: pick,
+    })
+    expect(page.recipe.release).toMatchObject({ from: '1.2.3', to: '2.0.0', dryRun: true })
+    expect(page.recipe.startLabel).toBe('Dry run · 4 steps')
+    const fresh = deploymentProjectPageView({
+      recipe: NPM_RECIPE,
+      runs: [],
+      skips: [],
+      now: T0,
+      release: pick,
+    })
+    expect(fresh.recipe.release).not.toHaveProperty('from')
+    expect(
+      deploymentProjectPageView({ recipe: NPM_RECIPE, runs: [], skips: [], now: T0 }).recipe,
+    ).not.toHaveProperty('release')
+  })
+
+  it('moves from the version the package holds now once read, over the runs’ guess', () => {
+    const pick = { bump: 'minor' as const, exact: '', dryRun: false }
+    const released = runAt(4, 'pending', { id: 'r', status: 'succeeded' }, NPM_RECIPE)
+    released.release = { package: 'p', version: '1.2.3', url: 'u', tag: 't', branch: 'main' }
+    const view = (pkg?: { name: string; version: string; source: 'clone' } | null) =>
+      deploymentProjectPageView({
+        recipe: NPM_RECIPE,
+        runs: [released],
+        skips: [],
+        now: T0,
+        release: pick,
+        ...(pkg !== undefined ? { package: pkg } : {}),
+      }).recipe.release
+    expect(view({ name: 'p', version: '1.4.0', source: 'clone' })).toMatchObject({
+      from: '1.4.0',
+      to: '1.5.0',
+    })
+    expect(view()).toMatchObject({ from: '1.2.3', to: '1.3.0' })
+    expect(view(null)).not.toHaveProperty('from')
   })
 
   it('offers Start again in place of a stopped or failed newest run, its skips as it had them', () => {

@@ -15,6 +15,7 @@ import {
   DEPLOYMENT_STOP,
   DEPLOYMENT_STOP_DEPLOYMENT,
   DEPLOYMENT_STOPPED_NOTE,
+  DEPLOYMENT_TAG_WORD,
   deploymentStepBody,
   foldDeploymentSteps,
   needsProviderSignIn,
@@ -30,6 +31,7 @@ import DurationChip from '../chips/DurationChip'
 import ToneBadge from '../chips/ToneBadge'
 import { TerminalOutput } from '../TerminalOutput'
 import DeploymentFixerOutput from './DeploymentFixerOutput'
+import DeploymentReleaseCard from './DeploymentReleaseCard'
 import DeploymentSignInAsk from './DeploymentSignInAsk'
 import DeploymentStepList from './DeploymentStepList'
 
@@ -94,6 +96,17 @@ export default function DeploymentRunPanel({
     ) : null
 
   const body = (row: DeploymentStepRowView) => {
+    const inner = openBody(row)
+    if (!row.release) return inner
+    return (
+      <div className="flex flex-col gap-2">
+        <DeploymentReleaseCard release={row.release} />
+        {inner}
+      </div>
+    )
+  }
+
+  const openBody = (row: DeploymentStepRowView) => {
     if (!open.has(row.id)) return null
     const log = row.attempt > 0 ? actions.logOf(run.id, row.id, row.attempt) : undefined
     const kind = deploymentStepBody(run, row)
@@ -103,14 +116,53 @@ export default function DeploymentRunPanel({
       return (
         <div className={NEEDS}>
           <div className="text-[13px] font-semibold text-(--text-primary)">{confirm.question}</div>
-          <div className="text-xs text-(--text-secondary)">{confirm.what}</div>
-          <div className="flex items-center gap-1.5 text-xs text-(--text-secondary)">
-            <span>{DEPLOYMENT_AT_COMMIT}</span>
-            <code className="font-mono text-[11.5px] text-(--text-primary)" title={confirm.sha}>
-              {confirm.shortSha}
-            </code>
-          </div>
-          {confirm.commits.length > 0 ? (
+          <div className="text-xs text-(--text-secondary)">{confirm.note ?? confirm.what}</div>
+          {confirm.bumps ? null : (
+            <div className="flex flex-wrap items-center gap-1.5 text-xs text-(--text-secondary)">
+              {confirm.publish ? (
+                <>
+                  <span>{DEPLOYMENT_TAG_WORD}</span>
+                  <code className="font-mono text-[11.5px] text-(--text-primary)">
+                    {confirm.publish.tag}
+                  </code>
+                  <span>·</span>
+                </>
+              ) : null}
+              <span>{DEPLOYMENT_AT_COMMIT}</span>
+              <code className="font-mono text-[11.5px] text-(--text-primary)" title={confirm.sha}>
+                {confirm.shortSha}
+              </code>
+            </div>
+          )}
+          {confirm.publish ? (
+            <details open>
+              <summary className="cursor-pointer text-xs text-(--text-secondary)">
+                {confirm.publish.filesSummary}
+              </summary>
+              <ul className="mt-1.5 flex flex-col gap-1 text-xs">
+                {confirm.publish.files.map((f) => (
+                  <li key={f.path} className="flex items-baseline gap-2">
+                    <code className="font-mono text-[11px] text-(--text-primary)">{f.path}</code>
+                    <span className="text-(--text-muted)">{f.size}</span>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ) : null}
+          {confirm.bumps ? (
+            <ul className="mt-0.5 flex flex-col gap-1 text-xs">
+              {confirm.bumps.map((b) => (
+                <li key={b.projectId} className="flex flex-wrap items-baseline gap-2">
+                  <span className="w-40 shrink-0 truncate font-medium text-(--text-primary)">
+                    {b.title}
+                  </span>
+                  <code className="font-mono text-[11px] text-(--text-muted)">{b.from}</code>
+                  <span className="text-(--text-muted)">→</span>
+                  <code className="font-mono text-[11px] text-(--text-primary)">{b.to}</code>
+                </li>
+              ))}
+            </ul>
+          ) : confirm.commits.length > 0 ? (
             <details open>
               <summary className="cursor-pointer text-xs text-(--text-secondary)">
                 {DEPLOYMENT_COMMITS(confirm.commits.length)}

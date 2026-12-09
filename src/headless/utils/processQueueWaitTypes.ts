@@ -6,6 +6,8 @@ export type ProcessQueueWaitView = {
   place: string | undefined
   /** The host's reason, when the headline does not say it already. */
   detail: string | undefined
+  /** Who holds the project's turn it waits for, and for how long; unset when none was told. */
+  holder: string | undefined
   /** How long it has waited so far, e.g. "4m 12s". */
   waited: string
 }

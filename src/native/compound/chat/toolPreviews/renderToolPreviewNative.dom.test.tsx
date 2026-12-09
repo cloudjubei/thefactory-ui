@@ -34,6 +34,7 @@ vi.mock('../../Code', () => ({ default: () => null }))
 vi.mock('./TrainerSuggestionLaunch', () => ({ default: () => null }))
 vi.mock('./WriteToolsPreview', () => ({}))
 vi.mock('./WriteMultiToolsPreview', () => ({}))
+vi.mock('./DesignProposalToolPreview', () => ({ default: () => null }))
 
 afterEach(cleanup)
 

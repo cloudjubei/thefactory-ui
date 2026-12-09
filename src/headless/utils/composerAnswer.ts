@@ -8,7 +8,8 @@ import {
 import { isColleagueReviewDecisionGrant, isProcessActionsGate } from './colleagueReviewDecision'
 import type { ReviewDecisionArgs, ReviewGateAnswer } from './colleagueReviewDecisionTypes'
 import { COMPOSER_ANSWER_FILES_LABEL, COMPOSER_ANSWER_NOTES_LABEL } from './composerAnswerConstants'
-import type { ComposerMessageRoute } from './composerAnswerTypes'
+import { joinTexts, uniqueInOrder } from './chatDraft'
+import type { ComposerDraftPart, ComposerMessageRoute } from './composerAnswerTypes'
 
 type GrantLike = { toolName?: string | undefined; args?: unknown; detail?: unknown }
 
@@ -90,6 +91,23 @@ export function composerClearsOnSend(
   hostClears: boolean | undefined,
 ): boolean {
   return route.kind !== 'send' || hostClears !== false
+}
+
+/**
+ * What the composer holds once a card or run approval refuses the message it was answered with, or
+ * `null` when it holds it still. A message with app notes is kept in the composer until the answer
+ * is taken; one without empties it at once, so its text and files come back here as a failed send's
+ * do: the sent text ahead of anything typed since, its files ahead of any added since. Pure.
+ */
+export function composerAnswerHandBack(
+  sent: ComposerDraftPart & { appNotes?: readonly unknown[] | undefined },
+  current: ComposerDraftPart,
+): { text: string; attachments: string[] } | null {
+  if (sent.appNotes?.length) return null
+  return {
+    text: joinTexts(sent.text, current.text),
+    attachments: uniqueInOrder([...sent.attachments, ...current.attachments]),
+  }
 }
 
 /** What answering the decision card with the person's typed note carries. Pure. */

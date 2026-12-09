@@ -11,6 +11,7 @@ import {
   isStartingDeploymentRun,
   sortDeploymentRuns,
 } from './deployment'
+import { deploymentStartFromVersion } from './deploymentNpm'
 import {
   DEPLOYMENT_GROUP_START,
   DEPLOYMENT_ONE_AT_A_TIME,
@@ -27,9 +28,20 @@ import type {
 import type {
   DeploymentGroupRunRecord,
   DeploymentNotStarted,
+  DeploymentPackageVersion,
+  DeploymentReleasePick,
   DeploymentRunRecord,
   DeploymentSignInAsk,
 } from './deploymentTypes'
+
+function releaseOf(
+  pick: DeploymentReleasePick,
+  runs: readonly DeploymentRunRecord[],
+  pkg: DeploymentPackageVersion | null | undefined,
+): { pick: DeploymentReleasePick; from?: string } {
+  const from = deploymentStartFromVersion(pkg, runs)
+  return from ? { pick, from } : { pick }
+}
 
 /** A project's page: its recipe and start form, the newest run as it is or ended, and the ones before. Pure. */
 export function deploymentProjectPageView(input: {
@@ -40,6 +52,10 @@ export function deploymentProjectPageView(input: {
   signInAsk?: DeploymentSignInAsk
   titles?: Readonly<Record<string, string>>
   now: number
+  /** The version and dry run picked, for a recipe that publishes. */
+  release?: DeploymentReleasePick
+  /** The package its publish puts out: null when it has none, absent until read. */
+  package?: DeploymentPackageVersion | null
 }): DeploymentProjectPageView {
   const current = sortDeploymentRuns(input.runs)[0]
   const active = input.runs.some((r) => isDeploymentRunActive(r.status))
@@ -52,7 +68,11 @@ export function deploymentProjectPageView(input: {
   const ask = input.signInAsk?.start.kind === 'project' ? input.signInAsk : undefined
   return {
     hasRecipe: (input.recipe?.steps.length ?? 0) > 0,
-    recipe: deploymentRecipeView(input.recipe, input.skips, { active, now: input.now }),
+    recipe: deploymentRecipeView(input.recipe, input.skips, {
+      active,
+      now: input.now,
+      ...(input.release ? { release: releaseOf(input.release, input.runs, input.package) } : {}),
+    }),
     ...(current ? { current: deploymentRunView(current, input.now, input.titles) } : {}),
     ...(restart ? { restart } : {}),
     ...(ask

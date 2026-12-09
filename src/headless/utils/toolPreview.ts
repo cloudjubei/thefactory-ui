@@ -1,6 +1,26 @@
+import { FILE_GREP_DEFAULT_PATH } from 'thefactory-tools/constants'
 import type { StoryWriteItem, StoryWriteResult } from 'thefactory-tools/types'
 import type { ToolPreviewResult } from '../api/sdkTypes'
+import { isStoryStatus } from './status'
 import { PROJECT_SCRIPT_TOOL } from './toolAskCardConstants'
+import {
+  GREP_FILE_LINE,
+  GREP_FILE_MATCH_LINE,
+  GREP_FOLDER_MATCH_LINE,
+  GREP_GAP_LINE,
+  GREP_CUT_NOTICE_PATTERN,
+  GREP_LIMIT_NOTICE_PATTERN,
+  GREP_NOT_SHOWN_NOTICE_PATTERN,
+  GREP_NOTICE_LINE,
+} from './toolPreviewConstants'
+import type {
+  GrepFileMatches,
+  GrepLineAt,
+  GrepQueryView,
+  PlainFeatureCardData,
+} from './toolPreviewTypes'
+import { CHAT_MADE_TEXT } from './chatMadeLinksConstants'
+import { cleanCliToolName } from './cliRunner'
 
 /**
  * Defensive accessors used by the tool-call preview registry on both web
@@ -226,6 +246,8 @@ const TEXT_ARG_FIELDS = ['query', 'search', 'q', 'prompt', ...PATTERN_ARG_FIELDS
 // Native search tools whose headline is the pattern, not a path (our `grepFile`,
 // which also carries a `path`, is intentionally NOT here — it shows its path).
 const PATTERN_FIRST_TOOLS = new Set(['glob', 'grep', 'ripgrep', 'search'])
+const DESIGN_PROPOSE_TOOLS = ['proposeDesign', 'proposeDesignDraft']
+const DESIGN_PROPOSE_NAME_FIELDS = ['title', 'screenName']
 
 function firstStringField(record: Record<string, unknown>, fields: string[]): string | undefined {
   for (const field of fields) {
@@ -271,6 +293,13 @@ export function toolArgDisplay(toolCall: {
   if (typeof args === 'string') return args.trim() ? { kind: 'text', text: args } : null
   if (!args || typeof args !== 'object') return null
   const record = args as Record<string, unknown>
+
+  if (DESIGN_PROPOSE_TOOLS.includes(cleanCliToolName(toolCall.name ?? ''))) {
+    const named = firstStringField(record, DESIGN_PROPOSE_NAME_FIELDS)
+    if (named) return { kind: 'text', text: named }
+    const file = firstStringField(record, PATH_ARG_FIELDS)
+    return file ? { kind: 'path', path: file } : { kind: 'text', text: CHAT_MADE_TEXT.draftFile }
+  }
 
   const command = firstStringField(record, COMMAND_ARG_FIELDS)
   if (command) {
@@ -493,6 +522,170 @@ export function writtenFeature<F extends { id: string }>(
       ? held[held.length - 1]
       : undefined
   return found ?? answered
+}
+
+/**
+ * A written feature as a plain card draws it when the host has no richer card for it: its title,
+ * else its id, and its status, else pending. Pure.
+ */
+export function plainFeatureCard(feature: {
+  id: string
+  title?: string
+  description?: string
+  status?: string
+}): PlainFeatureCardData {
+  return {
+    id: feature.id,
+    title: feature.title || feature.id,
+    ...(feature.description ? { description: feature.description } : {}),
+    status: feature.status && isStoryStatus(feature.status) ? feature.status : 'pending',
+  }
+}
+
+function isFolderQuery(path: string): boolean {
+  return path === '' || path === FILE_GREP_DEFAULT_PATH || path.endsWith('/')
+}
+
+function isOneFileSearch(lines: string[], path: string): boolean {
+  return (
+    !isFolderQuery(path) &&
+    lines.some((line) => GREP_FILE_MATCH_LINE.test(line)) &&
+    lines.every((line) => GREP_FILE_LINE.test(line) || GREP_NOTICE_LINE.test(line))
+  )
+}
+
+function oneFileLine(line: string, path: string): GrepLineAt | undefined {
+  if (!GREP_FILE_LINE.test(line)) return undefined
+  return { path, text: line, match: GREP_FILE_MATCH_LINE.test(line) }
+}
+
+function folderLine(line: string, paths: string[]): GrepLineAt | undefined {
+  const around = paths.find(
+    (path) => line.startsWith(`${path}-`) && /^\d+-/.test(line.slice(path.length + 1)),
+  )
+  if (around) return { path: around, text: line.slice(around.length + 1), match: false }
+  const match = GREP_FOLDER_MATCH_LINE.exec(line)
+  if (!match) return undefined
+  return { path: match[1]!, text: line.slice(match[1]!.length + 1), match: true }
+}
+
+function folderMatchPaths(lines: string[]): string[] {
+  const paths = new Set<string>()
+  for (const line of lines) {
+    const match = GREP_FOLDER_MATCH_LINE.exec(line)
+    if (match) paths.add(match[1]!)
+  }
+  return [...paths].sort((a, b) => b.length - a.length)
+}
+
+function folderMatchCount(lines: string[]): number {
+  const paths = folderMatchPaths(lines)
+  return lines.filter((line) => folderLine(line, paths)?.match).length
+}
+
+function isDanglingFolderLine(line: string, lines: string[]): boolean {
+  if (line === GREP_GAP_LINE) return true
+  return !GREP_NOTICE_LINE.test(line) && !folderLine(line, folderMatchPaths(lines))
+}
+
+/**
+ * A folder search's lines before the call's room cut it short, without the lines around a match
+ * the cut left out: those name a file no shown match is in, or read as more matches than were shown.
+ */
+function withoutCutTail(lines: string[], shownMatches: number): string[] {
+  const kept = [...lines]
+  while (
+    kept.length > 0 &&
+    (isDanglingFolderLine(kept[kept.length - 1]!, kept) || folderMatchCount(kept) > shownMatches)
+  ) {
+    kept.pop()
+  }
+  return kept
+}
+
+function shownLines(lines: string[], oneFile: boolean): string[] {
+  const cutAt = lines.findIndex((line) => GREP_CUT_NOTICE_PATTERN.test(line))
+  if (oneFile || cutAt < 0) return lines
+  const shown = Number(GREP_CUT_NOTICE_PATTERN.exec(lines[cutAt]!)!.groups!.shown)
+  return [...withoutCutTail(lines.slice(0, cutAt), shown), ...lines.slice(cutAt)]
+}
+
+function noticeTotal(lines: string[], pattern: RegExp): number | undefined {
+  for (const line of lines) {
+    const total = pattern.exec(line)?.groups?.total
+    if (total !== undefined) return Number(total)
+  }
+  return undefined
+}
+
+/**
+ * What the `grepFiles` query at `index` answered: its error, or its matching lines split by the
+ * file they are in (a folder search leads each line with the file's path), all the matches there
+ * were when its limit or the call's room cut them short, and any other notice; none when it has no
+ * answer. Pure.
+ */
+export function grepQueryView(result: unknown, index: number): GrepQueryView | undefined {
+  if (!Array.isArray(result)) return undefined
+  const answer = asRecord(result[index])
+  if (typeof answer.error === 'string') return { kind: 'error', error: answer.error }
+  if (typeof answer.matches !== 'string') return undefined
+  const path = typeof answer.path === 'string' ? answer.path : ''
+  const all = answer.matches.split(/\r?\n/).filter((line) => line.trim() !== '')
+  const oneFile = isOneFileSearch(
+    all.filter((line) => line !== GREP_GAP_LINE),
+    path,
+  )
+  const lines = shownLines(all, oneFile)
+  const paths = oneFile ? [] : folderMatchPaths(lines)
+  const totalMatches =
+    noticeTotal(lines, GREP_LIMIT_NOTICE_PATTERN) ??
+    noticeTotal(lines, GREP_CUT_NOTICE_PATTERN) ??
+    noticeTotal(lines, GREP_NOT_SHOWN_NOTICE_PATTERN)
+  const files = new Map<string, GrepFileMatches>()
+  const notes: string[] = []
+  let last: string | undefined
+  let gap = false
+  for (const line of lines) {
+    if (line === GREP_GAP_LINE) {
+      gap = true
+      continue
+    }
+    const at = oneFile ? oneFileLine(line, path) : folderLine(line, paths)
+    if (!at) {
+      if (!GREP_LIMIT_NOTICE_PATTERN.test(line)) notes.push(line)
+      continue
+    }
+    const file = files.get(at.path) ?? { path: at.path, matches: 0, lines: [] }
+    files.set(at.path, file)
+    if (gap && last === at.path) file.lines.push(GREP_GAP_LINE)
+    file.lines.push(at.text)
+    if (at.match) file.matches += 1
+    last = at.path
+    gap = false
+  }
+  const shown = [...files.values()]
+  return {
+    kind: 'found',
+    files: shown,
+    matches: shown.reduce((sum, file) => sum + file.matches, 0),
+    ...(totalMatches === undefined ? {} : { totalMatches }),
+    notes,
+  }
+}
+
+const countOf = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+
+/** One `grepFiles` query's outcome in a few words: its matches and files, or its error. Pure. */
+export function grepQuerySummary(view: GrepQueryView): string {
+  if (view.kind === 'error') return view.error
+  if (view.matches === 0) {
+    return view.totalMatches ? `None of ${view.totalMatches} matches shown` : 'No matches'
+  }
+  const matches =
+    view.totalMatches === undefined
+      ? countOf(view.matches, 'match', 'matches')
+      : `${view.matches} of ${view.totalMatches} matches`
+  return view.files.length > 1 ? `${matches} in ${view.files.length} files` : matches
 }
 
 /**

@@ -55,7 +55,7 @@ const noop = () => {}
 
 const fakeRecipeOf = (steps: DeploymentStep[]) => ({ version: 1 as const, steps, updatedAt: 0 })
 
-function Chip() {
+export function Chip() {
   return (
     <ModelChip
       editable
@@ -82,7 +82,7 @@ function Chip() {
   )
 }
 
-function Project({
+export function Project({
   deployment,
   draft = recipeDraft(undefined),
   runId,

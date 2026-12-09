@@ -83,6 +83,7 @@ export type QueuedCheckStateId =
   | 'queued-next'
   | 'queued-in-line'
   | 'queued-for-project'
+  | 'queued-for-project-holder-waits'
   | 'running'
   | 'done'
 
@@ -120,13 +121,50 @@ export const QUEUED_CHECK_STATES: readonly QueuedCheckState[] = [
     id: 'queued-for-project',
     title: 'Waiting behind its project',
     description:
-      'Another check run of the same project holds its turn: the step says so in the host’s words, with its place.',
+      'Another check run of the same project holds its turn: the step says so in the host’s words, with its place, and names the run and step holding the turn and for how long.',
     attempt: checksAttempt({
       queued: {
         reason: PROJECT_REASON,
         since: QUEUED_NOW - MIN - 3_000,
         scope: 'project',
         position: 1,
+        holder: {
+          kind: 'check',
+          label: '/work/thefactory-tools',
+          since: QUEUED_NOW - 7 * MIN - 20_000,
+          owner: {
+            title: 'Speed up checks',
+            reason: 'Checks',
+            runId: 'run-other',
+            stepId: 'checks',
+          },
+        },
+      },
+    }),
+  },
+  {
+    id: 'queued-for-project-holder-waits',
+    title: 'Behind a holder waiting for a slot',
+    description:
+      'The run holding the project’s turn got it but still waits for a slot on the machine itself: the holder line says so, so the wait is not mistaken for a stuck check.',
+    attempt: checksAttempt({
+      queued: {
+        reason: PROJECT_REASON,
+        since: QUEUED_NOW - 40_000,
+        scope: 'project',
+        position: 2,
+        holder: {
+          kind: 'check',
+          label: '/work/thefactory-tools',
+          since: QUEUED_NOW - 25_000,
+          owner: {
+            title: 'Fix login',
+            reason: 'Agent check',
+            runId: 'run-agent',
+            stepId: 'implement',
+          },
+          waitingForMachine: true,
+        },
       },
     }),
   },

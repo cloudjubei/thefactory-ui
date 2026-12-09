@@ -21,6 +21,8 @@ import type { NativeView } from './views'
 /**
  * Phone states of the ticket recording, at `?view=group-sign-off&state=`.
  * Once settled:
+ * - recording-off: the group does not record its work: no recording area, no Loom pill.
+ * - recording-required: the group records its work: the area and “Loom link needed for Slack”.
  * - recording-missing: script open, “Add a Loom link to post to Slack”, draft still has {{loom}}.
  * - recording-saved: script collapsed, link and Upload video still visible.
  * - recording-upload: “renewal-date.mp4 · Report attachment”, no primary, {{loom}} unresolved.
@@ -91,6 +93,7 @@ const base = (over: Partial<GroupSignOffData> = {}): GroupSignOffData => ({
     },
   ],
   goingLive: { steps: [], words: '' },
+  recordingRequired: true,
   recording: { script: SCRIPT, extras: [], videos: [] },
   attachments: [],
   leftForYou: { needsYou: 0, followUps: 0, changes: 0, clean: true },
@@ -296,6 +299,14 @@ function Board({ stateId }: { stateId: string }) {
       />
     )
   }
+  if (stateId === 'recording-off') {
+    return (
+      <Frame
+        view={base({ recordingRequired: false, recording: { script: [], extras: [], videos: [] } })}
+        draft={'Ready for review. Merge the backend first.'}
+      />
+    )
+  }
   if (stateId === 'recording-report-readonly') {
     return (
       <Frame
@@ -317,6 +328,15 @@ function Board({ stateId }: { stateId: string }) {
           },
         })}
         draft={'Walkthrough: https://www.loom.com/share/8c1d2f\nSigned off.'}
+      />
+    )
+  }
+  if (stateId === 'recording-required') {
+    return (
+      <Frame
+        view={base({ recordingRequired: true })}
+        controls={idle}
+        draft={'Walkthrough: {{loom}}'}
       />
     )
   }

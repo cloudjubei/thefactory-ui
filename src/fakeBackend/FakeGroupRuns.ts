@@ -1,0 +1,83 @@
+import type {
+  ProcessGroupParkReason,
+  ProcessGroupResumeChoice,
+  ProcessGroupResumeInput,
+  ProcessGroupRun,
+} from 'thefactory-tools/types'
+import type { GetProcessGroupPlanResponse } from '../headless/api/generated/types.gen'
+import {
+  FAKE_NEW_PROJECT_FAILED_GROUP_RUN,
+  FAKE_NEW_PROJECT_GROUP_RUN,
+  FAKE_NEW_PROJECT_PLAN,
+} from './fixtures/groupNewProject'
+
+type Refuse = (status: 400 | 404 | 409, message: string) => never
+
+const ANSWERS: Partial<Record<ProcessGroupParkReason, readonly ProcessGroupResumeChoice[]>> = {
+  'new-project-failed': ['retry-new-project', 'abandon'],
+}
+
+/**
+ * The fake backend's group runs: one whose plan creates a new project, its
+ * stories at the plan gate, and one stopped because its new project could not
+ * be created — answered as the real backend answers: Try again creates it and
+ * starts the legs that wait for nothing; Stop ends the run.
+ */
+export class FakeGroupRuns {
+  private readonly _runs = new Map<string, ProcessGroupRun>(
+    [FAKE_NEW_PROJECT_GROUP_RUN, FAKE_NEW_PROJECT_FAILED_GROUP_RUN].map((r) => [
+      r.id,
+      structuredClone(r),
+    ]),
+  )
+  private readonly _plans = new Map<string, GetProcessGroupPlanResponse>([
+    [FAKE_NEW_PROJECT_PLAN.groupRunId, FAKE_NEW_PROJECT_PLAN],
+  ])
+
+  list(groupId: string): ProcessGroupRun[] {
+    return [...this._runs.values()].filter((r) => r.groupId === groupId)
+  }
+
+  run(groupRunId: string): ProcessGroupRun | undefined {
+    return this._runs.get(groupRunId)
+  }
+
+  plan(groupRunId: string): GetProcessGroupPlanResponse | undefined {
+    return this._plans.get(groupRunId)
+  }
+
+  resume(
+    groupRunId: string,
+    input: ProcessGroupResumeInput,
+    refuse: Refuse,
+    now: number = Date.now(),
+  ): ProcessGroupRun {
+    const run = this._runs.get(groupRunId) ?? refuse(404, 'Group run not found.')
+    if (!run.park) {
+      return refuse(409, 'The group run is not waiting on an answer.')
+    }
+    if (!(ANSWERS[run.park.reason] ?? ['abandon']).includes(input.choice)) {
+      return refuse(400, `This stop does not take ${input.choice}.`)
+    }
+    const { park: _park, ...going } = run
+    const next =
+      input.choice === 'abandon'
+        ? { ...going, status: 'cancelled' as const, updatedAt: now }
+        : this._created({ ...going, status: 'running', updatedAt: now }, now)
+    this._runs.set(groupRunId, next)
+    return next
+  }
+
+  private _created(run: ProcessGroupRun, now: number): ProcessGroupRun {
+    return {
+      ...run,
+      newProjects: (run.newProjects ?? []).map(({ error: _error, ...p }) => ({
+        ...p,
+        createdAt: p.createdAt ?? now,
+      })),
+      legs: run.legs.map((l) =>
+        l.status === 'blocked' && l.dependsOn.length === 0 ? { ...l, status: 'starting' } : l,
+      ),
+    }
+  }
+}

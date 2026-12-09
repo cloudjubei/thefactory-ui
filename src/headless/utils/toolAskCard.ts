@@ -4,6 +4,7 @@
 
 import type { ProcessGroupBuildMode, WorkLaunchMode } from 'thefactory-tools/types'
 import { grantDetailView } from './approvalGrant'
+import { designDraftCases } from './chatMadeLinks'
 import { getToolHeaderPath } from './toolPreview'
 import { cleanCliToolName } from './cliRunner'
 import { evaluationLaunchAskView } from './evaluationLaunchAskView'
@@ -171,6 +172,7 @@ function designAskView(
     const target = designEntry(args)
     const why = text(args.why)
     const name = text(args.screenName)
+    const cases = designDraftCases(text(args.html))
     return {
       icon: 'file',
       ask: DESIGN_ASK.draft,
@@ -183,7 +185,8 @@ function designAskView(
       body: {
         kind: 'design',
         ...project,
-        entries: [{ ...target, file }],
+        entries: [{ ...target, ...(file ? { file } : {}) }],
+        ...(cases ? { cases } : {}),
         newScreens:
           name && why
             ? [

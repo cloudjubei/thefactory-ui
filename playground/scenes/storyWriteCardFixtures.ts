@@ -20,6 +20,10 @@ export type StoryWriteCall = {
   result: unknown
   /** The chat's story list does not hold the story the call wrote. */
   unknown?: boolean
+  /** How the call ended, when it did not go through; it went through when left out. */
+  resultType?: 'not_allowed' | 'aborted'
+  /** The host draws no feature card of its own, as in a group or Overseer chat. */
+  noHostCard?: boolean
 }
 
 export const FAKE_STORY: FakeStory = {
@@ -122,9 +126,22 @@ export const STORY_WRITE_CALLS: StoryWriteCall[] = [
     ),
   },
   {
+    id: 'add-feature-unknown',
+    title: 'addFeature · story not in the list',
+    description: 'A plain feature card, from the id, title and status the answer gives.',
+    name: 'addFeature',
+    args: { storyId: FAKE_STORY.id, featureInput: { title: RECOVER.title } },
+    result: answer(
+      `addFeature went through on feature ${RECOVER.id} of story ${FAKE_STORY.id}.`,
+      RECOVER,
+    ),
+    unknown: true,
+  },
+  {
     id: 'add-feature-whole',
     title: 'addFeature · whole story (older chat)',
-    description: "The new feature card: the last feature of the older chat's whole story.",
+    description:
+      "A plain feature card: the last feature of the older chat's whole story, when the list does not hold it.",
     name: 'addFeature',
     args: { storyId: FAKE_STORY.id, featureInput: { title: RECOVER.title } },
     result: FAKE_STORY,
@@ -170,7 +187,8 @@ export const STORY_WRITE_CALLS: StoryWriteCall[] = [
   {
     id: 'update-feature-whole',
     title: 'updateFeature · whole story (older chat)',
-    description: 'The feature card, from the whole story an older chat stored.',
+    description:
+      'A plain feature card, from the whole story an older chat stored, when the list does not hold it.',
     name: 'updateFeature',
     args: UPDATE_FEATURE_ARGS,
     result: FAKE_STORY,
@@ -179,7 +197,7 @@ export const STORY_WRITE_CALLS: StoryWriteCall[] = [
   {
     id: 'update-feature-unknown',
     title: 'updateFeature · story not in the list',
-    description: 'The feature card, from the id, title and status the answer gives.',
+    description: 'A plain feature card, from the id, title and status the answer gives.',
     name: 'updateFeature',
     args: UPDATE_FEATURE_ARGS,
     result: answer(
@@ -187,6 +205,17 @@ export const STORY_WRITE_CALLS: StoryWriteCall[] = [
       REMEMBER,
     ),
     unknown: true,
+  },
+  {
+    id: 'update-feature-denied',
+    title: 'updateFeature · not allowed',
+    description:
+      'A write that did not go through draws no feature card, even when the host has none of its own.',
+    name: 'updateFeature',
+    args: { storyId: FAKE_STORY.id, featureId: REMEMBER.id, patch: { status: 'done' } },
+    result: 'The person did not allow this call.',
+    resultType: 'not_allowed',
+    noHostCard: true,
   },
   {
     id: 'reorder-feature-answer',
@@ -241,3 +270,17 @@ export const READ_RANGES_RESULT = READ_RANGES_QUERIES.map((query, idx) => ({
   ...query,
   content: 'x'.repeat(READ_CHARS[idx] ?? 0),
 }))
+
+export function storyBulletOf(storyId: string): {
+  kind: 'story'
+  display: string
+  storyId: string
+  story: { id: string; title: string; status: FakeStatus }
+} {
+  return {
+    kind: 'story',
+    display: '#12',
+    storyId,
+    story: { id: storyId, title: FAKE_STORY.title, status: FAKE_STORY.status },
+  }
+}

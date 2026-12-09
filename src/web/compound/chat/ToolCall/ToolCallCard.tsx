@@ -51,6 +51,7 @@ import {
   storedSecretView,
 } from '../../../../headless/utils/storedSecretView'
 import ToolAskRowCard from '../ToolAskRowCard'
+import ChatMadeItems from '../ChatMadeItems'
 import type { ResourceLink } from 'thefactory-tools/types'
 import type { PendingToolGrant } from '../../../../headless/utils/chatTypes'
 import { toolAskRowView } from '../../../../headless/utils/toolAskRow'
@@ -399,6 +400,15 @@ function ToolCallCardInner({
       ) : null}
 
       {milestone ? <ToolRowMilestoneLine milestone={milestone} /> : null}
+
+      {/* What the call made or named — a design proposal, a story, a feature,
+          a group story — opens from the row itself, not only from its hover. */}
+      <ChatMadeItems
+        name={toolCall.name}
+        args={toolCall.arguments}
+        result={result}
+        resultType={resultType}
+      />
 
       {/* A message into another chat speaks for the person there: what goes
           where is read on the row itself, before and after the decision —

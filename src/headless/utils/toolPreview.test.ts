@@ -1,12 +1,20 @@
 import { describe, expect, it } from 'vitest'
-import { ToolSchemas } from 'thefactory-tools/constants'
+import {
+  FILE_GREP_CUT_NOTICE,
+  FILE_GREP_LIMIT_NOTICE,
+  FILE_GREP_NOT_SHOWN_NOTICE,
+  ToolSchemas,
+} from 'thefactory-tools/constants'
 import {
   MAX_TOOL_PREVIEW_CHARS,
   canonicalToolPreviewName,
   chatToolPreviewOf,
   getToolHeaderPath,
+  grepQuerySummary,
+  grepQueryView,
   isFilePathTool,
   lineRangeLabel,
+  plainFeatureCard,
   readRangeChars,
   reorderedFeatureId,
   reorderedFeatures,
@@ -105,6 +113,28 @@ describe('shellToolPreview', () => {
 })
 
 describe('toolArgDisplay', () => {
+  it('shows a design proposal by its title or screen, never the draft it carries', () => {
+    const html = '<html>'.padEnd(400, 'x')
+    expect(
+      toolArgDisplay({
+        name: 'mcp__thefactory__proposeDesignDraft',
+        arguments: { appId: 'a', html, title: 'Builder — density', screenName: 'Builder' },
+      }),
+    ).toEqual({ kind: 'text', text: 'Builder — density' })
+    expect(
+      toolArgDisplay({ name: 'proposeDesign', arguments: { appId: 'a', screenName: 'Builder' } }),
+    ).toEqual({ kind: 'text', text: 'Builder' })
+    expect(
+      toolArgDisplay({ name: 'proposeDesignDraft', arguments: { appId: 'a', path: 'd/x.html' } }),
+    ).toEqual({ kind: 'path', path: 'd/x.html' })
+    expect(toolArgDisplay({ name: 'proposeDesignDraft', arguments: { appId: 'a', html } })).toEqual(
+      {
+        kind: 'text',
+        text: 'Draft',
+      },
+    )
+  })
+
   it('shows a script with the arguments it is passed', () => {
     expect(
       toolArgDisplay({
@@ -660,5 +690,278 @@ describe('toolRowReason', () => {
     expect(toolRowReason('not_allowed', undefined)).toBeUndefined()
     expect(toolRowReason('success', { error: 'not read' })).toBeUndefined()
     expect(toolRowReason(undefined, { error: 'not read' })).toBeUndefined()
+  })
+})
+
+describe('plainFeatureCard', () => {
+  it("draws a written feature's own id, title and status", () => {
+    expect(plainFeatureCard({ id: 'f2', title: 'Remember this device', status: 'done' })).toEqual({
+      id: 'f2',
+      title: 'Remember this device',
+      status: 'done',
+    })
+  })
+
+  it('keeps a description the feature carries', () => {
+    expect(
+      plainFeatureCard({ id: 'f2', title: 'T', description: 'Why it matters.', status: 'blocked' }),
+    ).toEqual({ id: 'f2', title: 'T', description: 'Why it matters.', status: 'blocked' })
+  })
+
+  it('names an untitled feature by its id and reads a missing status as pending', () => {
+    expect(plainFeatureCard({ id: 'f9' })).toEqual({ id: 'f9', title: 'f9', status: 'pending' })
+  })
+})
+
+describe('grepQueryView', () => {
+  const found = (path: string, matches: string) => [{ path, pattern: 'x', matches }]
+
+  it("reads one file's matching lines", () => {
+    expect(grepQueryView(found('src/a.ts', '12:const x\n40:x()'), 0)).toEqual({
+      kind: 'found',
+      files: [{ path: 'src/a.ts', matches: 2, lines: ['12:const x', '40:x()'] }],
+      matches: 2,
+      notes: [],
+    })
+  })
+
+  it("keeps one file's context lines and the gaps between its groups", () => {
+    const view = grepQueryView(found('src/a.ts', '11-before\n12:x\n13-after\n--\n39-y\n40:x'), 0)
+    expect(view).toEqual({
+      kind: 'found',
+      files: [
+        {
+          path: 'src/a.ts',
+          matches: 2,
+          lines: ['11-before', '12:x', '13-after', '--', '39-y', '40:x'],
+        },
+      ],
+      matches: 2,
+      notes: [],
+    })
+  })
+
+  it("splits a folder search by file, in the order found, each line without its file's path", () => {
+    const view = grepQueryView(found('.', 'src/a.ts:3:x\nsrc/b.ts:7:x\nsrc/b.ts:9:xx'), 0)
+    expect(view).toEqual({
+      kind: 'found',
+      files: [
+        { path: 'src/a.ts', matches: 1, lines: ['3:x'] },
+        { path: 'src/b.ts', matches: 2, lines: ['7:x', '9:xx'] },
+      ],
+      matches: 3,
+      notes: [],
+    })
+  })
+
+  it('gives context lines to their file when paths hold dashes and digits', () => {
+    const text = [
+      'src/my-file-2-b.ts-2-before',
+      'src/my-file-2-b.ts:3:x',
+      'src/my-file-2-b.ts-4-after',
+      '--',
+      '2024-notes/x-1.md-9-before',
+      '2024-notes/x-1.md:10:x',
+      '--',
+      '2024-notes/x-1.md:30:x',
+    ].join('\n')
+    expect(grepQueryView(found('.', text), 0)).toEqual({
+      kind: 'found',
+      files: [
+        { path: 'src/my-file-2-b.ts', matches: 1, lines: ['2-before', '3:x', '4-after'] },
+        { path: '2024-notes/x-1.md', matches: 2, lines: ['9-before', '10:x', '--', '30:x'] },
+      ],
+      matches: 3,
+      notes: [],
+    })
+  })
+
+  it('reads a folder search whose every path starts with digits as a folder search', () => {
+    expect(grepQueryView(found('notes', '2024-01/a.md-1-before\n2024-01/a.md:2:x'), 0)).toEqual({
+      kind: 'found',
+      files: [{ path: '2024-01/a.md', matches: 1, lines: ['1-before', '2:x'] }],
+      matches: 1,
+      notes: [],
+    })
+  })
+
+  it("does not take a context line holding ':12:' for a match in another file", () => {
+    const view = grepQueryView(found('.', 'src/a.ts-1-b ? c:12:d\nsrc/a.ts:2:x'), 0)
+    expect(view).toMatchObject({
+      files: [{ path: 'src/a.ts', matches: 1, lines: ['1-b ? c:12:d', '2:x'] }],
+    })
+  })
+
+  it("reads a query's limit as the matches it found in all, not as a note", () => {
+    const text = `1:x\n2:x\n${FILE_GREP_LIMIT_NOTICE(2, 9)}`
+    expect(grepQueryView(found('src/a.ts', text), 0)).toEqual({
+      kind: 'found',
+      files: [{ path: 'src/a.ts', matches: 2, lines: ['1:x', '2:x'] }],
+      matches: 2,
+      totalMatches: 9,
+      notes: [],
+    })
+  })
+
+  it('keeps any other notice as a note', () => {
+    const cut = FILE_GREP_CUT_NOTICE({
+      path: 'src/a.ts',
+      limit: 20000,
+      totalMatches: 120,
+      shownMatches: 1,
+      shownLastLine: 1,
+    })
+    const view = grepQueryView(found('src/a.ts', `1:x\n\n${cut}`), 0)
+    expect(view).toMatchObject({ matches: 1, totalMatches: 120, notes: [cut] })
+    expect(grepQueryView(found('doc.pdf', '[a scanned PDF: no text]'), 0)).toEqual({
+      kind: 'found',
+      files: [],
+      matches: 0,
+      notes: ['[a scanned PDF: no text]'],
+    })
+  })
+
+  const cutAt = (path: string, shownMatches: number, totalMatches: number) =>
+    FILE_GREP_CUT_NOTICE({ path, limit: 20000, totalMatches, shownMatches, shownLastLine: 1 })
+  const notShown = (path: string, totalMatches: number) =>
+    FILE_GREP_NOT_SHOWN_NOTICE({
+      path,
+      limit: 20000,
+      totalMatches,
+      shownMatches: totalMatches,
+      shownLastLine: 9,
+    })
+
+  it('reads a query the call had no room for as all its matches, none shown', () => {
+    const notice = notShown('src', 120)
+    const view = grepQueryView(found('src', notice), 0)
+    expect(view).toEqual({
+      kind: 'found',
+      files: [],
+      matches: 0,
+      totalMatches: 120,
+      notes: [notice],
+    })
+    expect(grepQuerySummary(view!)).toBe('None of 120 matches shown')
+  })
+
+  it("takes a query's limit over the call's room for all the matches", () => {
+    const text = `${notShown('src', 3)}\n${FILE_GREP_LIMIT_NOTICE(3, 12)}`
+    const view = grepQueryView(found('src', text), 0)
+    expect(view).toMatchObject({ matches: 0, totalMatches: 12, notes: [notShown('src', 3)] })
+    expect(grepQuerySummary(view!)).toBe('None of 12 matches shown')
+    const cut = cutAt('src', 1, 3)
+    const limited = `src/a.ts:1:x\n\n${cut}\n${FILE_GREP_LIMIT_NOTICE(3, 12)}`
+    expect(grepQuerySummary(grepQueryView(found('src', limited), 0)!)).toBe('1 of 12 matches')
+  })
+
+  it('leaves out the lines around a match the cut left out, in a file no shown match is in', () => {
+    const cut = cutAt('src', 1, 120)
+    const view = grepQueryView(found('src', `src/a.ts:1:x\n--\nsrc/b.ts-4-ctx\n\n${cut}`), 0)
+    expect(view).toEqual({
+      kind: 'found',
+      files: [{ path: 'src/a.ts', matches: 1, lines: ['1:x'] }],
+      matches: 1,
+      totalMatches: 120,
+      notes: [cut],
+    })
+    expect(grepQuerySummary(view!)).toBe('1 of 120 matches')
+    expect(grepQueryView(found('src', `src/a.ts:1:x\nsrc/b.ts-4-ctx\n\n${cut}`), 0)).toEqual(view)
+  })
+
+  it("does not take a cut-off line around a match holding ':3:' for another file's match", () => {
+    const cut = cutAt('.', 1, 120)
+    const text = `src/a.ts:1:x\n--\nsrc/b.ts-3-q\nsrc/b.ts-4-a:3:b\n\n${cut}`
+    const view = grepQueryView(found('.', text), 0)
+    expect(view).toEqual({
+      kind: 'found',
+      files: [{ path: 'src/a.ts', matches: 1, lines: ['1:x'] }],
+      matches: 1,
+      totalMatches: 120,
+      notes: [cut],
+    })
+    expect(grepQuerySummary(view!)).toBe('1 of 120 matches')
+    expect(grepQueryView(found('.', `src/a.ts:1:x\nsrc/b.ts-4-a:3:b\n\n${cut}`), 0)).toEqual(view)
+  })
+
+  it("keeps the shown lines around a cut folder search's last match", () => {
+    const cut = cutAt('.', 2, 9)
+    const text = `src/a.ts:1:x\n--\nsrc/b.ts-3-q\nsrc/b.ts:4:x\nsrc/b.ts-5-r\n\n${cut}`
+    expect(grepQueryView(found('.', text), 0)).toMatchObject({
+      files: [
+        { path: 'src/a.ts', matches: 1, lines: ['1:x'] },
+        { path: 'src/b.ts', matches: 1, lines: ['3-q', '4:x', '5-r'] },
+      ],
+      matches: 2,
+      totalMatches: 9,
+    })
+  })
+
+  it("keeps a cut one-file search's lines after its last match", () => {
+    const cut = cutAt('src/a.ts', 1, 9)
+    expect(grepQueryView(found('src/a.ts', `1:x\n2-after\n\n${cut}`), 0)).toMatchObject({
+      files: [{ path: 'src/a.ts', matches: 1, lines: ['1:x', '2-after'] }],
+      totalMatches: 9,
+    })
+  })
+
+  it('reads a search of the project or of a folder as a folder search, all-digit file names too', () => {
+    const lines = '10:5:x\n10:7:x'
+    for (const path of ['.', '', 'src/']) {
+      expect(grepQueryView(found(path, lines), 0)).toMatchObject({
+        files: [{ path: '10', matches: 2, lines: ['5:x', '7:x'] }],
+      })
+    }
+    expect(grepQueryView(found('src/a.ts', lines), 0)).toMatchObject({
+      files: [{ path: 'src/a.ts', matches: 2, lines: ['10:5:x', '10:7:x'] }],
+    })
+  })
+
+  it('finds nothing in an empty answer', () => {
+    expect(grepQueryView(found('src', ''), 0)).toEqual({
+      kind: 'found',
+      files: [],
+      matches: 0,
+      notes: [],
+    })
+  })
+
+  it("reads a query's error", () => {
+    const result = [found('a', '1:x')[0], { path: 'b', pattern: '(', error: 'Invalid regex' }]
+    expect(grepQueryView(result, 1)).toEqual({ kind: 'error', error: 'Invalid regex' })
+  })
+
+  it('has nothing for a query without an answer', () => {
+    expect(grepQueryView(found('a', '1:x'), 1)).toBeUndefined()
+    expect(grepQueryView({ 'src/a.ts': ['1:x'] }, 0)).toBeUndefined()
+    expect(grepQueryView(undefined, 0)).toBeUndefined()
+    expect(grepQueryView([{ path: 'a', pattern: 'x' }], 0)).toBeUndefined()
+  })
+})
+
+describe('grepQuerySummary', () => {
+  const view = (matches: number, files: number, totalMatches?: number) => ({
+    kind: 'found' as const,
+    files: Array.from({ length: files }, (_, i) => ({ path: `f${i}`, matches: 1, lines: [] })),
+    matches,
+    ...(totalMatches === undefined ? {} : { totalMatches }),
+    notes: [],
+  })
+
+  it('counts matches, and the files they are in when more than one', () => {
+    expect(grepQuerySummary(view(1, 1))).toBe('1 match')
+    expect(grepQuerySummary(view(4, 1))).toBe('4 matches')
+    expect(grepQuerySummary(view(4, 3))).toBe('4 matches in 3 files')
+  })
+
+  it('says how many of all the matches a limited query shows', () => {
+    expect(grepQuerySummary(view(2, 1, 9))).toBe('2 of 9 matches')
+    expect(grepQuerySummary(view(2, 2, 9))).toBe('2 of 9 matches in 2 files')
+  })
+
+  it('says when nothing matched, and names an error', () => {
+    expect(grepQuerySummary(view(0, 0))).toBe('No matches')
+    expect(grepQuerySummary(view(0, 0, 7))).toBe('None of 7 matches shown')
+    expect(grepQuerySummary({ kind: 'error', error: 'Invalid regex' })).toBe('Invalid regex')
   })
 })

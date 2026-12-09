@@ -1,5 +1,5 @@
 import { LOOM_WALKTHROUGH_TEXT } from '../utils/runWalkthroughConstants'
-import type { RunWalkthroughItem } from '../utils/runWalkthroughTypes'
+import type { RunWalkthroughItem, RunWalkthroughRead } from '../utils/runWalkthroughTypes'
 import type { ChatAttachmentFile } from './chatAttachmentUploadTypes'
 import { client } from './generated/client.gen'
 import { sendRawFile, type RawFileUploadOptions } from './rawFileUpload'
@@ -10,10 +10,10 @@ const walkthroughUrl = (runId: string): string =>
 const itemUrl = (runId: string, itemId: string): string =>
   `${walkthroughUrl(runId)}/${encodeURIComponent(itemId)}`
 
-/** What a person records for a run. Written by hand until the SDK is generated from these routes. */
-export async function readRunWalkthrough(runId: string): Promise<RunWalkthroughItem[]> {
+/** What a person records for a run, and whether the work is recorded at sign-off at all. */
+export async function readRunWalkthrough(runId: string): Promise<RunWalkthroughRead> {
   const { data } = await client.get({ url: walkthroughUrl(runId), throwOnError: true })
-  return data as RunWalkthroughItem[]
+  return data as RunWalkthroughRead
 }
 
 export async function attachRunWalkthroughLink(

@@ -92,7 +92,9 @@ export default function DesignReferenceChip({
         <BottomSheet
           isOpen={sheetOpen}
           onClose={() => setSheetOpen(false)}
-          title={description.label}
+          title={
+            description.title ? `${description.label} ${description.title}` : description.label
+          }
           footer={
             onOpen ? (
               <Button

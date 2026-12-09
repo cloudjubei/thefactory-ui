@@ -14,6 +14,12 @@ import {
 } from './fixtures/projects'
 import { FAKE_RUN_THROUGH_RUN_ID } from './fixtures/runThroughRun'
 import {
+  FAKE_NEW_PROJECT,
+  FAKE_NEW_PROJECT_FAILED_GROUP_RUN,
+  FAKE_NEW_PROJECT_GROUP_RUN,
+  FAKE_NEW_PROJECT_PLAN,
+} from './fixtures/groupNewProject'
+import {
   FAKE_GROUP_LAUNCH_VALUES,
   FAKE_GROUP_LEGS_RUN_ID,
   FAKE_GROUP_PROCESS_RUN_ID,
@@ -479,6 +485,16 @@ describe('fakeBackendRoutes', () => {
       items: [],
     })
     expect(refused.status).toBe(404)
+  })
+
+  it('lists the group recording its work at sign-off, and a project leaving that to its group', () => {
+    const groups = get('/api/v1/projects-groups').body as { capabilities?: unknown }[]
+    expect(groups[0]?.capabilities).toEqual({ signOffRecording: true })
+    const projects = get('/api/v1/projects').body as {
+      id: string
+      metadata?: { capabilities?: unknown }
+    }[]
+    expect(projects.find((p) => p.id === FAKE_PROJECT_ID)?.metadata?.capabilities).toBeUndefined()
   })
 
   it('answers the run list with the project asked for only', () => {
@@ -1027,7 +1043,7 @@ describe('fakeBackendRoutes: work queues and supervisors', () => {
   it('reads the run slots', () => {
     expect(table()('GET', '/api/v1/process-runs/slots')).toEqual({
       status: 200,
-      body: { cap: 10, live: 7, waiting: [], planningWaiting: [] },
+      body: { cap: 10, working: 7, waiting: [], planningWaiting: [] },
     })
   })
 
@@ -1076,5 +1092,33 @@ describe('fakeBackendRoutes: work queues and supervisors', () => {
         .stops,
     ).toHaveLength(1)
     expect(answer('POST', '/api/v1/process-runs/nope/resume', {}).status).toBe(404)
+  })
+})
+
+describe('fakeBackendRoutes: a group run that creates a new project', () => {
+  it('reads the group run and its plan, and Try again creates the project', () => {
+    const routes = fakeBackendRoutes()
+    const answer = (method: string, pathname: string, body?: unknown) =>
+      answerFakeRequest(
+        {
+          method,
+          pathname,
+          query: new URLSearchParams(),
+          authorization: `Bearer ${TOKEN}`,
+          body,
+        },
+        { routes, token: TOKEN },
+      )
+    const planned = `/api/v1/process-group-runs/${FAKE_NEW_PROJECT_GROUP_RUN.id}`
+    const failed = `/api/v1/process-group-runs/${FAKE_NEW_PROJECT_FAILED_GROUP_RUN.id}`
+    expect(answer('GET', planned).body).toMatchObject({ newProjects: [FAKE_NEW_PROJECT] })
+    expect(answer('GET', `${planned}/plan`).body).toEqual(FAKE_NEW_PROJECT_PLAN)
+    expect(answer('GET', `${failed}/plan`).status).toBe(404)
+    expect(answer('GET', '/api/v1/process-group-runs/nope').status).toBe(404)
+    expect(answer('POST', `${failed}/resume`, { choice: 'retry-leg' }).status).toBe(400)
+    const retried = answer('POST', `${failed}/resume`, { choice: 'retry-new-project' })
+    expect(retried.status).toBe(200)
+    expect(retried.body).toMatchObject({ status: 'running' })
+    expect(answer('GET', failed).body).toMatchObject({ status: 'running' })
   })
 })

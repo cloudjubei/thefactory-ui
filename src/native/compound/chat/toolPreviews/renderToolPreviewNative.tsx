@@ -3,7 +3,10 @@ import { Pressable, Text, View } from 'react-native'
 
 import {
   extract,
+  grepQuerySummary,
+  grepQueryView,
   lineRangeLabel,
+  plainFeatureCard,
   readRangeChars,
   reorderedFeatureId,
   reorderedFeatures,
@@ -29,6 +32,10 @@ import { TICKET_STORY_PROPOSAL_TOOL } from '../../../../headless/utils/ticketSto
 import { TicketStoryProposalConnected } from '../TicketStoryProposalCard'
 import { featureRequestBriefOfToolArgs } from '../../../../headless/utils/featureRequestView'
 import FeatureRequestBriefCard from '../../FeatureRequestBriefCard'
+import { FILE_GREP_DEFAULT_PATH } from 'thefactory-tools/constants'
+import { isDesignProposalTool } from '../../../../headless/utils/chatMadeLinks'
+import { DESIGN_PROPOSAL_TOOLS } from '../../../../headless/utils/chatMadeLinksConstants'
+import DesignProposalToolPreview from './DesignProposalToolPreview'
 import { parseResourceLink } from 'thefactory-tools/utils'
 import type { ResourceLink } from 'thefactory-tools/types'
 import type { ToolCallLike, ToolResultTypeLike } from '../../../../headless/utils/chatTypes'
@@ -36,6 +43,7 @@ import { nativeFontFamilies, nativeSpace } from '../../../../tokens/native'
 import { red } from '../../../../tokens/colors'
 import { useNativeTheme } from '../../../hooks/useNativeTheme'
 import Code from '../../Code'
+import { FeatureCard } from '../../FeatureCard'
 import TrainerSuggestionLaunch from './TrainerSuggestionLaunch'
 import RecommendProgressPreview from './RecommendProgressPreview'
 import {
@@ -226,6 +234,7 @@ export const RECOGNIZED_TOOL_PREVIEW_NAMES: ReadonlySet<string> = new Set([
   ...Object.values(TICKET_STATUS_MOVE_TOOLS),
   TICKET_STORY_PROPOSAL_TOOL,
   ...RUN_PROPOSAL_TOOL_NAMES,
+  ...DESIGN_PROPOSAL_TOOLS,
 ])
 
 /** Compact one-line summary of a training experiment spec — mirrors web's `summarizeExperimentSpec`. */
@@ -297,6 +306,19 @@ export function renderToolPreviewNative({
         args={toolCall?.arguments}
         result={result}
         {...(resultType !== undefined ? { resultType } : {})}
+      />
+    )
+  }
+
+  if (isDesignProposalTool(toolCall?.name) && resultType !== 'errored') {
+    return (
+      <DesignProposalToolPreview
+        name={name}
+        args={args}
+        result={result}
+        resultType={resultType}
+        {...(projectId ? { projectId } : {})}
+        {...(hooks?.onResourceLink ? { onResourceLink: hooks.onResourceLink } : {})}
       />
     )
   }
@@ -385,13 +407,20 @@ export function renderToolPreviewNative({
     const older: FeatureShape | undefined = answer
       ? undefined
       : writtenFeature(result, featureId, storyOf)
+    const base: FeatureShape | undefined = feature ?? answer?.feature
     const nextFeature: FeatureShape | undefined =
-      older ?? (feature ? { ...feature, ...patch } : answer?.feature)
+      older ?? (base ? { ...base, ...patch } : undefined)
     const story = known ?? resultStory
     const isComplete = !isInFlight
     const completedCard =
-      isComplete && hooks?.renderFeatureCard && story && nextFeature
-        ? hooks.renderFeatureCard(story, nextFeature)
+      isComplete && story && nextFeature
+        ? (hooks?.renderFeatureCard?.(story, nextFeature) ??
+          (resultType === 'success' ? (
+            <FeatureCard
+              feature={plainFeatureCard(nextFeature)}
+              headerLeft={hooks?.renderStoryBullet?.(story.id)}
+            />
+          ) : undefined))
         : undefined
     if (!feature && !nextFeature) {
       return <SecondaryText>No feature data</SecondaryText>
@@ -448,8 +477,13 @@ export function renderToolPreviewNative({
       ? writtenFeature(result, undefined, storyOf)
       : undefined
     const card =
-      hooks?.renderFeatureCard && resultStory && completedFeature
-        ? hooks.renderFeatureCard(resultStory, completedFeature)
+      resultStory && completedFeature
+        ? (hooks?.renderFeatureCard?.(resultStory, completedFeature) ?? (
+            <FeatureCard
+              feature={plainFeatureCard(completedFeature)}
+              headerLeft={hooks?.renderStoryBullet?.(resultStory.id)}
+            />
+          ))
         : undefined
     if (card) return <>{card}</>
     return (
@@ -592,18 +626,13 @@ export function renderToolPreviewNative({
   if (name === 'grepFiles') {
     const queries = extract(args, ['queries']) as Array<Record<string, unknown>> | undefined
     const safe = Array.isArray(queries) ? queries : []
-    const resultMap =
-      result && typeof result === 'object' && !Array.isArray(result)
-        ? (result as Record<string, unknown[]>)
-        : {}
     return (
       <View style={{ gap: nativeSpace[2] }}>
         {safe.length > 0 ? (
           safe.map((q, idx) => {
-            const path = tryString(extract(q, ['path'])) || '(unknown)'
+            const path = tryString(extract(q, ['path'])) || FILE_GREP_DEFAULT_PATH
             const pattern = tryString(extract(q, ['pattern'])) || ''
-            const matches = Array.isArray(resultMap[path]) ? resultMap[path] : undefined
-            const suffix = resultType === 'success' && matches ? `: ${matches.length} matches` : ''
+            const view = resultType === 'success' ? grepQueryView(result, idx) : undefined
             return (
               <View key={`${path}-${idx}`} style={{ gap: 2 }}>
                 <Row>
@@ -611,7 +640,7 @@ export function renderToolPreviewNative({
                 </Row>
                 <Row>
                   <MonoText>{path}</MonoText>
-                  {suffix ? (
+                  {view ? (
                     <Text
                       style={{
                         fontFamily: nativeFontFamilies.mono,
@@ -619,10 +648,29 @@ export function renderToolPreviewNative({
                         color: theme.text.secondary,
                       }}
                     >
-                      {suffix}
+                      : {grepQuerySummary(view)}
                     </Text>
                   ) : null}
                 </Row>
+                {view?.kind === 'found'
+                  ? view.files.map((file) => (
+                      <View key={file.path} style={{ paddingLeft: nativeSpace[2] }}>
+                        {file.path !== path ? <SecondaryText>{file.path}</SecondaryText> : null}
+                        <PreLimited
+                          lines={file.lines}
+                          maxLines={6}
+                          renderTruncationMessage={(omitted) => `+ ${omitted} more`}
+                        />
+                      </View>
+                    ))
+                  : null}
+                {view?.kind === 'found'
+                  ? view.notes.map((note, n) => (
+                      <View key={n} style={{ paddingLeft: nativeSpace[2] }}>
+                        <SecondaryText>{note}</SecondaryText>
+                      </View>
+                    ))
+                  : null}
               </View>
             )
           })

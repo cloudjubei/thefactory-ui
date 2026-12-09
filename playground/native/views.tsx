@@ -81,6 +81,7 @@ import { GROUP_STOP_HELD_VIEWS } from './groupStopHeldViews'
 import { TICKET_FEEDBACK_VIEWS } from './ticketFeedbackViews'
 import { GROUP_REVIEW_HANDOFF_VIEWS } from './groupReviewHandoffViews'
 import { GROUP_SIGN_OFF_VIEWS } from './groupSignOffViews'
+import { SIGN_OFF_RECORDING_SETTING_VIEWS } from './signOffRecordingSettingViews'
 import { GROUP_SIGN_OFF_DEMO_VIEWS } from './groupSignOffDemoViews'
 import { GROUP_RUN_HEADER_VIEWS } from './groupRunHeaderViews'
 import { TICKET_UPDATE_VIEWS } from './ticketUpdateViews'
@@ -134,6 +135,7 @@ import { TICKET_TAB_VIEWS } from './ticketTabsViews'
 import { REVIEW_CHAT_SLOT_VIEWS } from './reviewChatSlotViews'
 import { REVIEW_GAP_VIEWS } from './reviewGapViews'
 import { TICKET_VIEWS } from './ticketViews'
+import { CHAT_MADE_LINKS_VIEWS } from './chatMadeLinksViews'
 import { TICKET_RUN_VIEWS } from './ticketRunViews'
 import { TEST_WITH_ME_VIEWS } from './testWithMeViews'
 import { TRY_ON_PHONE_VIEWS } from './tryOnPhoneViews'
@@ -148,6 +150,7 @@ import { ALREADY_HANDLED_VIEWS } from './alreadyHandledViews'
 import { GROUP_RUN_ADD_LEG_VIEWS } from './groupRunAddLegViews'
 import { GROUP_STORY_VIEWS } from './groupStoryViews'
 import { OWNER_TOOLS_VIEWS } from './ownerToolsViews'
+import { NEW_PACKAGE_VIEWS } from './newPackageViews'
 import { PLAN_APPROVED_VIEWS } from './planApprovedViews'
 import { STORY_PLAN_REVIEW_VIEWS } from './storyPlanReviewViews'
 import { CHAT_MESSAGING_VIEWS } from './chatMessagingViews'
@@ -820,6 +823,7 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...TICKET_UPDATE_VIEWS,
   ...GROUP_REVIEW_HANDOFF_VIEWS,
   ...GROUP_SIGN_OFF_VIEWS,
+  ...SIGN_OFF_RECORDING_SETTING_VIEWS,
   ...GROUP_SIGN_OFF_DEMO_VIEWS,
   ...GROUP_RUN_HEADER_VIEWS,
   ...TICKET_FEEDBACK_VIEWS,
@@ -832,6 +836,7 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...USAGE_SOURCE_VIEWS,
   FILE_PANE_INCOMING_VIEW,
   ...TICKET_VIEWS,
+  ...CHAT_MADE_LINKS_VIEWS,
   ...SEND_TO_DEVELOPER_VIEWS,
   ...RETRY_NOTE_DETAIL_VIEWS,
   ...READY_ANSWER_VIEWS,
@@ -862,6 +867,7 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...GROUP_STORY_VIEWS,
   ...OWNER_TOOLS_VIEWS,
   ...PLAN_APPROVED_VIEWS,
+  ...NEW_PACKAGE_VIEWS,
   ...STORY_PLAN_REVIEW_VIEWS,
   ...RUN_THROUGH_VIEWS,
   ...TRY_IT_VIEWS,

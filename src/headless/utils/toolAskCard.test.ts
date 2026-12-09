@@ -912,6 +912,26 @@ describe('toolAskCardView — design asks', () => {
     })
   })
 
+  it('shows a draft written whole by the choices and variants it declares, never its HTML', () => {
+    const html =
+      '<script type="application/json" id="design-cases">{"choose":{"look":["compact","roomy"]},"variants":{"mode":["light","dark"]}}</script>'
+    const view = toolAskCardView(
+      sandbox('proposeDesignDraft', { html, title: 'Builder — density', screenId: 's1' }),
+    )
+    expect(view).toMatchObject({
+      headline: 'Propose “Builder — density”',
+      body: {
+        kind: 'design',
+        entries: [{ screenId: 's1' }],
+        cases: { choices: ['Compact', 'Roomy'], variants: ['Light', 'Dark'] },
+      },
+    })
+    expect(JSON.stringify(view)).not.toContain('<script')
+    expect(
+      toolAskCardView(sandbox('proposeDesignDraft', { html: '<p>no cases</p>' })).body,
+    ).not.toHaveProperty('cases')
+  })
+
   it('shows a playground save by the state it makes and where, and why a new screen', () => {
     expect(
       toolAskCardView(

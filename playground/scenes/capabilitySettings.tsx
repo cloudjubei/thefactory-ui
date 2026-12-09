@@ -55,7 +55,7 @@ export const CAPABILITY_SETTINGS_SCENES: Scene[] = [
     component: 'CapabilitySettingsPanel',
     group: 'Settings',
     description:
-      'Project and group capability settings. Device automation, tool sets, connector write-back, auto-merge and auto-follow-up stay off until they are turned on. The badge names what is on.',
+      'Project and group capability settings. Device automation, tool sets, connector write-back, auto-merge, auto-follow-up and the recording at sign-off stay off until they are turned on. The badge names what is on.',
     states: [
       {
         id: 'all-off',

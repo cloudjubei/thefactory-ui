@@ -1,10 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import {
-  extractErrorMessage,
-  updateProject,
-  updateProjectsGroup,
-  type UpdateProjectsGroupData,
-} from '../api'
+import { extractErrorMessage, updateProject, updateProjectsGroup } from '../api'
 import { putProjectDataRecord, queryProjectData } from '../api/projectData'
 import { useProjects } from '../contexts/ProjectsContext'
 import { useProjectsGroups } from '../contexts/ProjectsGroupsContext'
@@ -76,7 +71,7 @@ function useHeld<T>(
 
 /**
  * Read and change one project or group's capabilities: device automation and
- * tool sets on the project's `agent-tool-sets` record, and the three flags on
+ * tool sets on the project's `agent-tool-sets` record, and the flags on
  * the project (over its main group) or on the group. Every power stays off
  * until it is exactly turned on.
  */
@@ -186,13 +181,9 @@ export function useCapabilitySettings(owner: CapabilitySettingsOwner): UseCapabi
             throwOnError: true,
           })
         } else {
-          // `capabilities` is the group's stored flags. The generated edit body
-          // lags that field; the tools contract accepts the object, or null to clear it.
           await updateProjectsGroup({
             path: { id: owner.groupId },
-            body: {
-              capabilities: empty ? null : next,
-            } as unknown as UpdateProjectsGroupData['body'],
+            body: { capabilities: empty ? null : next },
             throwOnError: true,
           })
         }

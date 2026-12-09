@@ -256,7 +256,7 @@ export const PROCESS_CHECKS_SCENES: Scene[] = [
     component: 'ProcessCheckList, PipelineNode (ProcessPipeline), TimeDetailsPanel',
     group: 'Process',
     description:
-      'A checks step under its pipeline node and in its side panel. Heavy work shares the machine, so a step can wait for a slot — its row says “Waiting for a slot” with its place in line and how long, and the list under it adds the host’s reason. A whole-project check also runs one at a time per project, so a step can wait its turn behind another check run of the same project, said in the host’s words. A wait counts as waiting, never as the step’s work.',
+      'A checks step under its pipeline node and in its side panel. Heavy work shares the machine, so a step can wait for a slot — its row says “Waiting for a slot” with its place in line and how long, and the list under it adds the host’s reason. A whole-project check also runs one at a time per project, so a step can wait its turn behind another check run of the same project, said in the host’s words, with the run and step holding the turn named beneath. A check takes its project’s turn only once it has a slot, so a holder rarely waits for a slot itself; when it does, the holder line says so. A wait counts as waiting, never as the step’s work.',
     states: [
       ...QUEUED_SCENE_STATES,
       {

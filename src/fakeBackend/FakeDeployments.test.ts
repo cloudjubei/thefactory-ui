@@ -3,6 +3,8 @@ import { FAKE_ENVIRONMENT_REASON, FakeDeployments, fakeRecipeProblems } from './
 import {
   FAKE_AWS_SIGN_IN_ERROR,
   FAKE_DEPLOY_SHA,
+  FAKE_NPM_FILES,
+  FAKE_NPM_RELEASE_STEPS,
   FAKE_ONE_COMMAND_STEPS,
 } from './fixtures/deployments'
 import { FAKE_GROUP_ID } from './fixtures/projects'
@@ -416,5 +418,119 @@ describe('FakeDeployments', () => {
     })
     fake.skip(run.id, { stepId: 'ci-dev' }, refuse)
     expect(run.steps['ci-dev']!.status).toBe('skipped')
+  })
+
+  describe('publishing to npm', () => {
+    const npmFake = () => {
+      const fake = new FakeDeployments()
+      fake.saveRecipe('thefactory-ui', FAKE_NPM_RELEASE_STEPS, refuse)
+      return fake
+    }
+
+    it('reads the package a publish puts out, none for a recipe that publishes nothing', () => {
+      const fake = npmFake()
+      expect(fake.package('thefactory-ui')).toEqual({
+        package: { name: 'thefactory-ui', version: '0.4.2', source: 'clone' },
+      })
+      expect(fake.package('thefactory-tools')).toEqual({ package: null })
+      expect(fake.package('nope')).toEqual({ package: null })
+    })
+
+    it('waits at the publish with the version picked and the files, then records the release', () => {
+      const fake = npmFake()
+      const run = fake.start('thefactory-ui', { version: 'minor' }, refuse)
+      expect(run).toMatchObject({ status: 'awaiting-confirmation', version: 'minor' })
+      expect(run.pendingConfirmation).toMatchObject({
+        stepId: 'publish',
+        sha: FAKE_DEPLOY_SHA,
+        commits: [],
+        publish: {
+          package: 'thefactory-ui',
+          from: '0.4.2',
+          version: '0.5.0',
+          files: FAKE_NPM_FILES,
+        },
+      })
+      const published = fake.confirm(run.id, { stepId: 'publish', sha: FAKE_DEPLOY_SHA }, refuse)
+      expect(published.release).toEqual({
+        package: 'thefactory-ui',
+        version: '0.5.0',
+        url: 'https://www.npmjs.com/package/thefactory-ui/v/0.5.0',
+        tag: 'v0.5.0',
+        branch: 'main',
+      })
+      expect(published.steps.publish).toMatchObject({
+        status: 'passed',
+        attempts: [{ sha: FAKE_DEPLOY_SHA, publish: { version: '0.5.0', files: FAKE_NPM_FILES } }],
+      })
+      expect(published.status).toBe('awaiting-confirmation')
+      expect(published.pendingConfirmation).toMatchObject({
+        stepId: 'bump',
+        branch: 'dev',
+        bumps: [
+          { projectId: 'thefactory-overseer-web', state: 'changed', from: '^0.4.2', to: '^0.5.0' },
+          { projectId: 'overseer-local', state: 'changed', from: '~0.4.0', to: '^0.5.0' },
+        ],
+      })
+      const bumped = fake.confirm(
+        run.id,
+        { stepId: 'bump', sha: published.pendingConfirmation!.sha },
+        refuse,
+      )
+      expect(bumped.status).toBe('succeeded')
+      expect(bumped.steps.bump!.attempts.at(-1)!.bumps!.map((b) => b.state)).toEqual([
+        'pushed',
+        'pushed',
+      ])
+    })
+
+    it('publishes a patch by default and an exact version as typed', () => {
+      expect(
+        npmFake().start('thefactory-ui', {}, refuse).pendingConfirmation?.publish?.version,
+      ).toBe('0.4.3')
+      expect(
+        npmFake().start('thefactory-ui', { version: '1.0.0-rc.1' }, refuse).pendingConfirmation
+          ?.publish?.version,
+      ).toBe('1.0.0-rc.1')
+    })
+
+    it('ends a dry run at its publish, listing the files and publishing nothing', () => {
+      const run = npmFake().start('thefactory-ui', { version: 'major', dryRun: true }, refuse)
+      expect(run).toMatchObject({ status: 'succeeded', dryRun: true })
+      expect(run.release).toBeUndefined()
+      expect(run.pendingConfirmation).toBeUndefined()
+      expect(run.steps.publish!.attempts[0]!.publish).toEqual({
+        package: 'thefactory-ui',
+        from: '0.4.2',
+        version: '1.0.0',
+        files: FAKE_NPM_FILES,
+        dryRun: true,
+      })
+      expect(run.steps.bump!.status).toBe('skipped')
+    })
+
+    it('refuses a version or dry run for a recipe that publishes nothing, or a bad version', () => {
+      expect(
+        refusal(() =>
+          new FakeDeployments().start('thefactory-overseer-web', { dryRun: true }, refuse),
+        ),
+      ).toMatchObject({ status: 400, error: expect.stringContaining('publish-npm') })
+      expect(
+        refusal(() => npmFake().start('thefactory-ui', { version: 'soon' }, refuse)),
+      ).toMatchObject({ status: 400, error: expect.stringContaining('"soon" is not a version') })
+    })
+
+    it('takes the npm kinds in a recipe, a bump only after a publish', () => {
+      expect(fakeRecipeProblems(FAKE_NPM_RELEASE_STEPS)).toEqual([])
+      expect(
+        fakeRecipeProblems([
+          { id: 'c', kind: 'checkout', branch: 'main' },
+          { id: 'b', kind: 'bump-dependents' },
+        ]),
+      ).toEqual([
+        'Step "b": a bump-dependents step needs "branch".',
+        'Step "b": needs a publish-npm step before it, whose version it moves to.',
+      ])
+    })
   })
 })

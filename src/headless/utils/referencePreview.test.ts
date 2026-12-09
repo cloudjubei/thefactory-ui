@@ -68,6 +68,17 @@ describe('referencePreview', () => {
     expect(view.status).toEqual({ label: 'Deferred', tone: 'on_hold' })
   })
 
+  it('shows a moved feature as Moved, in the plain tone', () => {
+    const view = referencePreview({
+      kind: 'feature',
+      label: '#2.3',
+      title: 'Trim and join clips',
+      status: 'moved',
+      facts: [],
+    })
+    expect(view.status).toEqual({ label: 'Moved', tone: 'empty' })
+  })
+
   it('tells a folder from a file, and shows a note’s description as its line', () => {
     expect(
       referencePreview({

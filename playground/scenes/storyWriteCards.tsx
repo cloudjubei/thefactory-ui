@@ -1,4 +1,10 @@
-import { FeatureCard, StoryCard, renderToolPreview, type ToolPreviewHooks } from 'thefactory-ui/web'
+import {
+  DependencyBulletBase,
+  FeatureCard,
+  StoryCard,
+  renderToolPreview,
+  type ToolPreviewHooks,
+} from 'thefactory-ui/web'
 import type { StoryStatus } from 'thefactory-ui/headless'
 import type { Scene } from '../showcase/types'
 import {
@@ -6,9 +12,11 @@ import {
   READ_RANGES_RESULT,
   STORY_WRITE_CALLS,
   listedFeature,
+  storyBulletOf,
   storyListOf,
   type StoryWriteCall,
 } from './storyWriteCardFixtures'
+import { GREP_FILES_CALLS, type GrepFilesCall } from './grepFilesCardFixtures'
 
 function hooksFor(call: StoryWriteCall): ToolPreviewHooks {
   const listed = storyListOf(call)
@@ -25,8 +33,9 @@ function hooksFor(call: StoryWriteCall): ToolPreviewHooks {
         }}
       />
     ),
+    renderStoryBullet: (storyId) => <DependencyBulletBase resolved={storyBulletOf(storyId)} />,
     renderFeatureCard: (story, feature) => {
-      const stored = listedFeature(call, story.id, feature.id)
+      const stored = call.noHostCard ? undefined : listedFeature(call, story.id, feature.id)
       if (!stored) return null
       return (
         <FeatureCard
@@ -48,7 +57,7 @@ function StoryWritePreview({ call }: { call: StoryWriteCall }) {
       {renderToolPreview({
         toolCall: { toolCallId: call.id, name: call.name, arguments: call.args },
         result: call.result,
-        resultType: 'success',
+        resultType: call.resultType ?? 'success',
         hooks: hooksFor(call),
       })}
     </div>
@@ -65,6 +74,18 @@ function ReadRangesPreview() {
           arguments: READ_RANGES_ARGS,
         },
         result: READ_RANGES_RESULT,
+        resultType: 'success',
+      })}
+    </div>
+  )
+}
+
+function GrepFilesPreview({ call }: { call: GrepFilesCall }) {
+  return (
+    <div className="w-[560px] max-w-full p-4">
+      {renderToolPreview({
+        toolCall: { toolCallId: call.id, name: 'grepFiles', arguments: call.args },
+        result: call.result,
         resultType: 'success',
       })}
     </div>
@@ -101,5 +122,19 @@ export const STORY_WRITE_CARD_SCENES: Scene[] = [
         render: () => <ReadRangesPreview />,
       },
     ],
+  },
+  {
+    id: 'grep-files-card',
+    title: 'Grep files card',
+    component: 'renderToolPreview (grepFiles)',
+    group: 'Chat',
+    description:
+      'Each query names its pattern and path and counts its matches; the matching lines show under the file they are in.',
+    states: GREP_FILES_CALLS.map((call) => ({
+      id: call.id,
+      title: call.title,
+      description: call.description,
+      render: () => <GrepFilesPreview call={call} />,
+    })),
   },
 ]

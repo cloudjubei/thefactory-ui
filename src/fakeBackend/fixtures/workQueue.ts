@@ -68,10 +68,10 @@ export const FAKE_QUEUE_STATES: Readonly<Record<string, WorkQueueEntryState>> = 
   [fakeWorkKey(BACKEND_REQUEST_STORY)]: { waitingOn: [EMPTY_STORY.title] },
 }
 
-/** The run cap across the Overseer, seven of ten slots held, none waiting. */
+/** The run cap across the Overseer, seven of ten runs working, none waiting. */
 export const FAKE_RUN_SLOTS: GetProcessRunSlotsResponse = {
   cap: 10,
-  live: 7,
+  working: 7,
   waiting: [],
   planningWaiting: [],
 }

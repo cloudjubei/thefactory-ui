@@ -17,6 +17,7 @@ import {
   mcpServerConnectionBody,
   mcpServerConnectionDraftProblem,
   newConnectionScope,
+  npmConnectionBody,
   recordingSiteChoices,
   recordingSiteConnectionBody,
   slackClientIdProblem,
@@ -38,6 +39,7 @@ import Field from '../../primitives/Field'
 import { Input } from '../../primitives/Input'
 import SegmentedControl from '../../primitives/SegmentedControl'
 import { CopyButton } from '../CopyButton'
+import NpmConnectionForm from './NpmConnectionForm'
 import ProviderConnectionsForm from './ProviderConnectionsForm'
 
 export type NewConnectionFormProps = {
@@ -67,8 +69,8 @@ type PartProps = Omit<NewConnectionFormProps, 'initialKind'> & {
 const MUTED = 'm-0 text-[12.5px] text-(--text-secondary)'
 
 /**
- * One form for every kind of connection: tickets, Slack, an MCP server or a
- * recording site, chosen at the top. In a group's or project's settings the new
+ * One form for every kind of connection: tickets, Slack, an MCP server, a
+ * recording site or npm, chosen at the top. In a group's or project's settings the new
  * connection is used there; in Settings → Connections a ticket connection is
  * used everywhere and the other kinds start used nowhere.
  */
@@ -91,6 +93,7 @@ export default function NewConnectionForm({
       {kind === 'slack' ? <SlackPart {...part} /> : null}
       {kind === 'mcp-server' ? <McpServerPart {...part} /> : null}
       {kind === 'recording-site' ? <RecordingSitePart {...part} /> : null}
+      {kind === 'npm' ? <NpmPart {...part} /> : null}
     </div>
   )
 }
@@ -263,6 +266,19 @@ function McpServerPart({
         }}
       />
     </div>
+  )
+}
+
+function NpmPart({ scope, onCreate, onCreated, onCancel }: PartProps) {
+  return (
+    <NpmConnectionForm
+      onSubmit={async (draft) => {
+        const added = await onCreate(npmConnectionBody(draft, scope))
+        if (onCreated) onCreated(added, 'npm')
+        else onCancel()
+      }}
+      onCancel={onCancel}
+    />
   )
 }
 

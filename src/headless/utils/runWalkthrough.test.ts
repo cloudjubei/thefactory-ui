@@ -14,6 +14,7 @@ const item = (id: string, over: Partial<RunWalkthroughItem> = {}): RunWalkthroug
 })
 
 const state = (over: Partial<RunWalkthroughState> = {}): RunWalkthroughState => ({
+  recordingRequired: true,
   items: undefined,
   sending: {},
   errors: {},
@@ -38,6 +39,15 @@ describe('a Loom link', () => {
 })
 
 describe('the walkthrough’s view', () => {
+  it('is nothing when the work is not recorded at sign-off, or before that is known', () => {
+    expect(loomWalkthroughView(state({ recordingRequired: false, items: [item('a')] }))).toBe(
+      undefined,
+    )
+    expect(loomWalkthroughView(state({ recordingRequired: undefined, items: [item('a')] }))).toBe(
+      undefined,
+    )
+  })
+
   it('is nothing until read, and nothing for a run with no items', () => {
     expect(loomWalkthroughView(state())).toBeUndefined()
     expect(loomWalkthroughView(state({ items: [] }))).toBeUndefined()

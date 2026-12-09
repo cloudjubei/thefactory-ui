@@ -24,7 +24,7 @@ export type ProcessCheckListProps = {
  * whole suite and why — and how long it took; then what it formatted and
  * committed with the work after its format check failed. While the step waits its turn — for a
  * slot on the machine or behind another check run of the project — that wait, its place in line,
- * how long it has lasted, and the host's reason beneath.
+ * how long it has lasted, who holds the project's turn, and the host's reason beneath.
  * Nothing for any other step.
  */
 export default function ProcessCheckList({ step, latest, now }: ProcessCheckListProps) {
@@ -49,6 +49,11 @@ export default function ProcessCheckList({ step, latest, now }: ProcessCheckList
             {waiting.waited}
           </span>
         </p>
+        {waiting.holder ? (
+          <p className="m-0 min-w-0 break-words text-[11px] text-(--text-secondary)">
+            {waiting.holder}
+          </p>
+        ) : null}
         {waiting.detail ? (
           <p className="m-0 min-w-0 break-words text-[11px] text-(--text-muted)">
             {waiting.detail}

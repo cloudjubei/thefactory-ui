@@ -94,6 +94,7 @@ import { PROVIDER_CONNECTION_FORM_SCENES } from '../scenes/providerConnectionFor
 import { CONNECTION_SCOPE_SCENES } from '../scenes/connectionScope'
 import { CONNECTION_KINDS_SCENES } from '../scenes/connectionKinds'
 import { SIGN_OFF_OUTPUT_SETTINGS_SCENES } from '../scenes/signOffOutputSettings'
+import { SIGN_OFF_RECORDING_SETTING_SCENES } from '../scenes/signOffRecordingSetting'
 import { PR_FIRST_DELIVERY_SCENES } from '../scenes/prFirstDelivery'
 import { GROUP_LEG_PUBLISH_SCENES } from '../scenes/groupLegPublish'
 import { GROUP_LEG_SETTINGS_SCENES } from '../scenes/groupLegSettings'
@@ -106,6 +107,7 @@ import { TICKET_TRANSITION_SCENES } from '../scenes/ticketTransition'
 import { TICKET_STATUS_MOVE_SCENES } from '../scenes/ticketStatusMove'
 import { TICKET_LINK_CHIP_SCENES } from '../scenes/ticketLinkChip'
 import { TICKET_STORY_PROPOSAL_SCENES } from '../scenes/ticketStoryProposal'
+import { CHAT_MADE_LINKS_SCENES } from '../scenes/chatMadeLinks'
 import { MODEL_EFFORT_SCENES } from '../scenes/modelEffort'
 import { OPEN_RUN_SCENES } from '../scenes/openRun'
 import { PRIMITIVE_SCENES } from '../scenes/primitives'
@@ -126,6 +128,9 @@ import { LIVE_CHECK_SCENES } from '../scenes/liveCheck'
 import { DECISION_NOTE_SCENES } from '../scenes/decisionNotes'
 import { LIVE_BACKEND_SCENES } from '../scenes/liveBackend'
 import { GROUP_PLAN_GATE_SCENES } from '../scenes/groupPlanGate'
+import { NEW_PACKAGE_DESIGN_SCENES } from '../scenes/newPackageDesigns'
+import { NEW_PACKAGE_SCENES } from '../scenes/newPackage'
+import { NPM_PUBLISH_SCENES } from '../scenes/npmPublish'
 import { PLAN_GATE_SCENES } from '../scenes/planGate'
 import { STORY_PLAN_REVIEW_SCENES } from '../scenes/storyPlanReview'
 import { REGENERATED_MERGE_SCENES } from '../scenes/regeneratedMerge'
@@ -263,6 +268,8 @@ export const SCENES: readonly Scene[] = [
   ...PLAN_GATE_SCENES,
   ...STORY_PLAN_REVIEW_SCENES,
   ...GROUP_PLAN_GATE_SCENES,
+  ...NEW_PACKAGE_DESIGN_SCENES,
+  ...NEW_PACKAGE_SCENES,
   ...BEFORE_AFTER_VIDEO_SCENES,
   ...ANSWER_FILES_SCENES,
   ...VIDEO_SETTINGS_SCENES,
@@ -316,6 +323,7 @@ export const SCENES: readonly Scene[] = [
   ...PROVIDER_CONNECTION_FORM_SCENES,
   ...CONNECTION_SCOPE_SCENES,
   ...CONNECTION_KINDS_SCENES,
+  ...NPM_PUBLISH_SCENES,
   ...SIGN_OFF_OUTPUT_SETTINGS_SCENES,
   ...PR_FIRST_DELIVERY_SCENES,
   ...GROUP_LEG_PUBLISH_SCENES,
@@ -329,6 +337,7 @@ export const SCENES: readonly Scene[] = [
   ...TICKET_STATUS_MOVE_SCENES,
   ...TICKET_LINK_CHIP_SCENES,
   ...TICKET_STORY_PROPOSAL_SCENES,
+  ...CHAT_MADE_LINKS_SCENES,
   ...WORKFLOW_GUARD_SCENES,
   ...KNOWLEDGE_SCENES,
   ...GROUP_HOME_SCENES,
@@ -382,6 +391,7 @@ export const SCENES: readonly Scene[] = [
   ...GIT_PUSH_AFTER_SCENES,
   ...USAGE_SCENES,
   ...CAPABILITY_SETTINGS_SCENES,
+  ...SIGN_OFF_RECORDING_SETTING_SCENES,
   ...CLI_CAPABILITY_CARD_SCENES,
   ...BACKEND_CONNECTION_SCENES,
   ...DOCKER_DISK_SCENES,

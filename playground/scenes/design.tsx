@@ -628,6 +628,7 @@ function askCard(tool: string, args: Record<string, unknown>) {
             index={sample()}
             entries={body.entries}
             newScreens={body.newScreens}
+            {...(body.cases ? { cases: body.cases } : {})}
           />
         ) : null}
       </ToolAskCard>
@@ -1048,6 +1049,18 @@ export const DESIGN_SCENES: Scene[] = [
     description:
       'An agent’s design ask in the chat, in names: the screen it found, the states it replaces or adds, the variants once, and why a new screen is not one it resembles.',
     states: [
+      {
+        id: 'html-draft-cases',
+        title: 'An HTML draft written whole: its choices and variants, not its HTML',
+        render: () =>
+          askCard('proposeDesignDraft', {
+            appId: 'army',
+            title: 'Army setup — density',
+            screenName: 'Army setup',
+            reason: 'Two densities to choose between, each light and dark.',
+            html: '<script type="application/json" id="design-cases">{"choose":{"density":["compact","roomy"]},"variants":{"mode":["light","dark"]}}</script><main>…</main>',
+          }),
+      },
       {
         id: 'found-screen',
         title: 'Into a screen the design already has',

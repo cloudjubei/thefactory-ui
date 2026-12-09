@@ -16,6 +16,7 @@ import {
   DEPLOYMENT_STOP,
   DEPLOYMENT_STOP_DEPLOYMENT,
   DEPLOYMENT_STOPPED_NOTE,
+  DEPLOYMENT_TAG_WORD,
   deploymentStepBody,
   foldDeploymentSteps,
   needsProviderSignIn,
@@ -33,6 +34,7 @@ import DurationChip from '../chips/DurationChip'
 import ToneBadge from '../chips/ToneBadge'
 import { TerminalOutput } from '../TerminalOutput'
 import DeploymentFixerOutput from './DeploymentFixerOutput'
+import DeploymentReleaseCard from './DeploymentReleaseCard'
 import DeploymentSignInAsk from './DeploymentSignInAsk'
 import DeploymentStepList from './DeploymentStepList'
 
@@ -102,6 +104,21 @@ export default function DeploymentRunPanel({
   } as const
 
   const body = (row: DeploymentStepRowView) => {
+    const inner = openBody(row)
+    if (!row.release) return inner
+    return (
+      <View style={{ gap: 8 }}>
+        <DeploymentReleaseCard release={row.release} />
+        {inner}
+      </View>
+    )
+  }
+
+  const mono = (text: string, color: string, fontSize = 11.5) => (
+    <Text style={{ fontFamily: nativeFontFamilies.mono, fontSize, color }}>{text}</Text>
+  )
+
+  const openBody = (row: DeploymentStepRowView) => {
     if (!open.has(row.id)) return null
     const log = row.attempt > 0 ? actions.logOf(run.id, row.id, row.attempt) : undefined
     const kind = deploymentStepBody(run, row)
@@ -111,20 +128,44 @@ export default function DeploymentRunPanel({
       return (
         <View style={callout('on_hold')}>
           {title(confirm.question)}
-          {line(confirm.what)}
-          <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
-            {line(DEPLOYMENT_AT_COMMIT)}
-            <Text
-              style={{
-                fontFamily: nativeFontFamilies.mono,
-                fontSize: 11.5,
-                color: theme.text.primary,
-              }}
-            >
-              {confirm.shortSha}
-            </Text>
-          </View>
-          {confirm.commits.length > 0 ? (
+          {line(confirm.note ?? confirm.what)}
+          {confirm.bumps ? null : (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+              {confirm.publish ? line(DEPLOYMENT_TAG_WORD) : null}
+              {confirm.publish ? mono(confirm.publish.tag, theme.text.primary) : null}
+              {confirm.publish ? line('·') : null}
+              {line(DEPLOYMENT_AT_COMMIT)}
+              {mono(confirm.shortSha, theme.text.primary)}
+            </View>
+          )}
+          {confirm.publish ? (
+            <View style={{ gap: 4 }}>
+              {line(confirm.publish.filesSummary)}
+              {confirm.publish.files.map((f) => (
+                <View key={f.path} style={{ flexDirection: 'row', gap: 8 }}>
+                  {mono(f.path, theme.text.primary, 11)}
+                  <Text style={{ fontSize: 12, color: theme.text.muted }}>{f.size}</Text>
+                </View>
+              ))}
+            </View>
+          ) : null}
+          {confirm.bumps ? (
+            <View style={{ gap: 4 }}>
+              {confirm.bumps.map((b) => (
+                <View
+                  key={b.projectId}
+                  style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}
+                >
+                  <Text style={{ fontSize: 12, fontWeight: '500', color: theme.text.primary }}>
+                    {b.title}
+                  </Text>
+                  {mono(b.from, theme.text.muted, 11)}
+                  <Text style={{ fontSize: 12, color: theme.text.muted }}>→</Text>
+                  {mono(b.to, theme.text.primary, 11)}
+                </View>
+              ))}
+            </View>
+          ) : confirm.commits.length > 0 ? (
             <View style={{ gap: 4 }}>
               {line(DEPLOYMENT_COMMITS(confirm.commits.length))}
               {confirm.commits.map((c) => (
