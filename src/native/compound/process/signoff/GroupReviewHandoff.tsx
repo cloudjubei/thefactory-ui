@@ -32,7 +32,7 @@ export default function GroupReviewHandoff({
   const reviewUpdate = view.tracking || recorded
   const pending =
     view.pending ?? (acting === 'send' || acting === 'confirm-manual' ? acting : undefined)
-  const disabled = busy || Boolean(pending) || !onDeliver || !view.action
+  const disabled = busy || view.previewRefreshing || Boolean(pending) || !onDeliver || !view.action
   const destination = view.destination
   const body = { color: theme.text.secondary, fontSize: 14 } as const
   return (
@@ -105,6 +105,7 @@ export default function GroupReviewHandoff({
         <View style={{ gap: 8 }}>
           <Button
             variant="secondary"
+            disabled={view.previewRefreshing === true}
             onPress={async () => {
               try {
                 if (!onCopy || (await onCopy(view.text ?? '')) === false)

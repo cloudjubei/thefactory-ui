@@ -91,9 +91,21 @@ export class GroupSignOffStore extends SignOffOutputsStore<GroupSignOffData, Gro
     }
   }
 
-  /** A saved edit changes the Slack message the handoff shows, so the view is read again. */
+  protected override _canWriteOutput(): boolean {
+    return !this._handoffActing()
+  }
+
+  private _handoffActing(): boolean {
+    const { acting } = this._state
+    return acting === 'send' || acting === 'confirm-manual' || acting === 'resume-tracking'
+  }
+
+  /** An output edit or rewrite can change the Slack message, so read the view again. */
   protected override async _afterSave(): Promise<void> {
-    if (this._state.data?.reviewHandoff?.offered) await this.refresh()
+    if (this._state.data?.reviewHandoff?.offered) {
+      this._version += 1
+      await this.refresh()
+    }
   }
 
   private async _act(
@@ -131,11 +143,13 @@ export class GroupSignOffStore extends SignOffOutputsStore<GroupSignOffData, Gro
 
   /** Send, confirm a manual post, or resume tracking only as the current server view allows. */
   deliverHandoff = async (action: GroupReviewHandoffAction): Promise<boolean> => {
-    const { acting, data, drafts, saving } = this._state
+    const { acting, data, drafts, saving, rewriting, recordingBusy } = this._state
     if (
       acting ||
       !data ||
+      recordingBusy ||
       saving.length ||
+      rewriting.length ||
       Object.keys(drafts).length ||
       groupReviewHandoffView(data, this._state)?.action !== action
     ) {
@@ -283,7 +297,7 @@ export class GroupSignOffStore extends SignOffOutputsStore<GroupSignOffData, Gro
    */
   saveRecordingLink = async (url: string): Promise<boolean> => {
     const trimmed = url.trim()
-    if (!trimmed || this._state.recordingBusy) return false
+    if (!trimmed || this._state.recordingBusy || this._handoffActing()) return false
     const problem = loomLinkProblem(trimmed)
     if (problem) {
       this._set({ recordingError: problem })
@@ -293,6 +307,8 @@ export class GroupSignOffStore extends SignOffOutputsStore<GroupSignOffData, Gro
     this._set({ recordingBusy: 'link', recordingError: null })
     try {
       const saved = await saveGroupRecordingLink(this._groupRunId, trimmed)
+      // Discard any read that began before the managed Loom block was updated.
+      this._version += 1
       if (before && recordingSaveRewritesDrafts(before)) {
         this._set({ drafts: draftsWithRecordingLink(this._state.drafts, saved) })
       }
@@ -303,6 +319,11 @@ export class GroupSignOffStore extends SignOffOutputsStore<GroupSignOffData, Gro
       this._set({
         recordingError: extractErrorMessage(err, GROUP_SIGN_OFF_TEXT.recordingLinkFailed),
       })
+      // A lost save response does not prove the server kept the old preview.
+      if (this._state.data?.reviewHandoff?.offered) {
+        this._version += 1
+        await this.refresh()
+      }
       return false
     } finally {
       this._set({ recordingBusy: undefined })

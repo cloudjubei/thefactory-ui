@@ -27,7 +27,7 @@ export default function GroupReviewHandoff({
   const reviewUpdate = view.tracking || recorded
   const pending =
     view.pending ?? (acting === 'send' || acting === 'confirm-manual' ? acting : undefined)
-  const disabled = busy || Boolean(pending) || !onDeliver || !view.action
+  const disabled = busy || view.previewRefreshing || Boolean(pending) || !onDeliver || !view.action
   const heading = reviewUpdate ? copy.tracking : copy.heading
   return (
     <section aria-label={heading} className="flex min-w-0 flex-col gap-2.5">
@@ -95,6 +95,7 @@ export default function GroupReviewHandoff({
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
           <Button
             variant="secondary"
+            disabled={view.previewRefreshing === true}
             onClick={async () => {
               try {
                 await navigator.clipboard.writeText(view.text ?? '')

@@ -114,6 +114,8 @@ export type GroupReviewHandoffView = {
   delivery: GroupReviewHandoff['delivery']
   action?: GroupReviewHandoffAction
   pending?: GroupReviewHandoffAction
+  /** A write may have changed the message; wait for the sign-off read. */
+  previewRefreshing?: true
   tracking?: true
   /** Retry is a deliberate override, not confirmation that the last attempt failed. */
   retryWithRisk?: true

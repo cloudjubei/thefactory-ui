@@ -166,6 +166,52 @@ describe.each([
   { platform: 'web', Handoff: WebHandoff },
   { platform: 'native', Handoff: NativeHandoff },
 ])('$platform Slack handoff', ({ Handoff }) => {
+  it('disables Send and Retry until the preview refresh finishes', () => {
+    const onDeliver = vi.fn(async () => true)
+    const props = { busy: false, acting: undefined, onDeliver, onCopy: undefined }
+    const ready: GroupReviewHandoffView = { ...manual, action: 'send', delivery: 'ready' }
+    const { rerender } = render(<Handoff {...props} view={{ ...ready, previewRefreshing: true }} />)
+    const send = screen.getByRole('button', { name: copy.send })
+    expect(send.hasAttribute('disabled')).toBe(true)
+    fireEvent.click(send)
+    rerender(
+      <Handoff {...props} view={{ ...ready, delivery: 'failed', previewRefreshing: true }} />,
+    )
+    const retry = screen.getByRole('button', { name: copy.retry })
+    expect(retry.hasAttribute('disabled')).toBe(true)
+    fireEvent.click(retry)
+    expect(onDeliver).not.toHaveBeenCalled()
+
+    rerender(<Handoff {...props} view={{ ...ready, text: 'Updated preview' }} />)
+    fireEvent.click(screen.getByRole('button', { name: copy.send }))
+    expect(onDeliver).toHaveBeenCalledExactlyOnceWith('send')
+  })
+
+  it('disables Copy and Confirm posted and dismisses an open confirmation during refresh', () => {
+    const onDeliver = vi.fn(async () => true)
+    const props = { busy: false, acting: undefined, onDeliver, onCopy: undefined }
+    const { rerender } = render(<Handoff {...props} view={manual} />)
+    fireEvent.click(screen.getByRole('button', { name: copy.confirm }))
+    expect(screen.getByRole('dialog', { name: copy.confirmTitle })).toBeTruthy()
+
+    rerender(<Handoff {...props} view={{ ...manual, previewRefreshing: true }} />)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByRole('button', { name: copy.copy }).hasAttribute('disabled')).toBe(true)
+    const confirm = screen.getByRole('button', { name: copy.confirm })
+    expect(confirm.hasAttribute('disabled')).toBe(true)
+    fireEvent.click(confirm)
+    expect(onDeliver).not.toHaveBeenCalled()
+
+    // Even an unchanged read must not reopen the dismissed confirmation.
+    rerender(<Handoff {...props} view={manual} />)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    rerender(<Handoff {...props} view={{ ...manual, text: 'Updated preview' }} />)
+    expect(screen.getByText('Updated preview')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: copy.confirm }))
+    fireEvent.click(screen.getByRole('button', { name: copy.confirmLabel }))
+    expect(onDeliver).toHaveBeenCalledExactlyOnceWith('confirm-manual')
+  })
+
   it('shows request feedback and blocks retry for an ordinary uncertain outcome', () => {
     const onDeliver = vi.fn(async () => false)
     const props = { busy: false, acting: undefined, onDeliver, onCopy: undefined }

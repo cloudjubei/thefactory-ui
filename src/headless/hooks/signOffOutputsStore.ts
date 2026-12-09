@@ -87,7 +87,11 @@ export abstract class SignOffOutputsStore<
   /** The view the outputs are read from. */
   protected abstract _readView(): Promise<D>
 
-  /** What a store does once a section's edit is saved; nothing unless it says. */
+  protected _canWriteOutput(): boolean {
+    return true
+  }
+
+  /** What a store does after an edit or rewrite is filed; nothing unless it says. */
   protected async _afterSave(): Promise<void> {}
 
   subscribe = (listener: () => void): (() => void) => {
@@ -205,7 +209,7 @@ export abstract class SignOffOutputsStore<
 
   saveDraft = async (key: string): Promise<boolean> => {
     const draft = this._state.drafts[key]
-    if (!draft || this._state.saving.includes(key)) return false
+    if (!draft || this._state.saving.includes(key) || !this._canWriteOutput()) return false
     if (signOffOutputProblem(draft.text) !== undefined) return false
     this._put({ saving: [...this._state.saving, key] })
     this._version += 1
@@ -253,7 +257,7 @@ export abstract class SignOffOutputsStore<
   keepEdit = async (key: string): Promise<boolean> => {
     const draft = this._state.drafts[key]
     const evidenceId = sectionsOf(this._state.data).find((s) => s.key === key)?.evidenceId
-    if (!draft || !evidenceId) return false
+    if (!draft || !evidenceId || !this._canWriteOutput()) return false
     const { notice: _answered, ...kept } = draft
     this._setDraft(key, { ...kept, baseEvidenceId: evidenceId })
     return this.saveDraft(key)
@@ -268,7 +272,14 @@ export abstract class SignOffOutputsStore<
    */
   rewrite = async (key: string, testDetail: SignOffOutputTestDetail): Promise<boolean> => {
     const evidenceId = sectionsOf(this._state.data).find((s) => s.key === key)?.evidenceId
-    if (!evidenceId || this._state.drafts[key] || this._state.rewriting.includes(key)) return false
+    if (
+      !evidenceId ||
+      this._state.drafts[key] ||
+      this._state.rewriting.includes(key) ||
+      !this._canWriteOutput()
+    ) {
+      return false
+    }
     this._put({
       testDetails: { ...this._state.testDetails, [key]: testDetail },
       rewriting: [...this._state.rewriting, key],
@@ -277,6 +288,7 @@ export abstract class SignOffOutputsStore<
     this._version += 1
     try {
       this._filed(key, await rewriteSignOffOutput(this._target, evidenceId, testDetail), testDetail)
+      await this._afterSave()
       return true
     } catch (err) {
       this._put({
