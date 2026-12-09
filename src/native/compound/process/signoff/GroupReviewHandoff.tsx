@@ -26,13 +26,15 @@ export default function GroupReviewHandoff({
 }) {
   const { theme } = useNativeTheme()
   const confirmation = useGroupReviewHandoffConfirmation(view)
-  const [feedback, setFeedback] = useState('')
+  const [copied, setCopied] = useState<{ text: string; message: string }>()
   const manual = view.delivery === 'manual-only'
   const recorded = view.delivery === 'posted' || view.delivery === 'manual-confirmed'
   const reviewUpdate = view.tracking || recorded
   const pending =
     view.pending ?? (acting === 'send' || acting === 'confirm-manual' ? acting : undefined)
   const disabled = busy || view.previewRefreshing || Boolean(pending) || !onDeliver || !view.action
+  const feedback =
+    copied && !view.previewRefreshing && copied.text === view.text ? copied.message : undefined
   const destination = view.destination
   const body = { color: theme.text.secondary, fontSize: 14 } as const
   return (
@@ -73,7 +75,7 @@ export default function GroupReviewHandoff({
           {pending === 'send' ? copy.sending : copy.confirming}
         </Text>
       ) : null}
-      {view.text !== undefined ? (
+      {view.text !== undefined && !view.previewRefreshing ? (
         <View style={{ gap: 6 }}>
           <Text style={{ ...body, fontWeight: '600' }}>
             {reviewUpdate ? copy.update : copy.preview}
@@ -107,12 +109,12 @@ export default function GroupReviewHandoff({
             variant="secondary"
             disabled={view.previewRefreshing === true}
             onPress={async () => {
+              const text = view.text ?? ''
               try {
-                if (!onCopy || (await onCopy(view.text ?? '')) === false)
-                  setFeedback(copy.copyFailed)
-                else setFeedback(copy.copied)
+                const done = onCopy ? (await onCopy(text)) !== false : false
+                setCopied({ text, message: done ? copy.copied : copy.copyFailed })
               } catch {
-                setFeedback(copy.copyFailed)
+                setCopied({ text, message: copy.copyFailed })
               }
             }}
           >

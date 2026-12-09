@@ -21,13 +21,15 @@ export default function GroupReviewHandoff({
   onDeliver: ((action: GroupReviewHandoffAction) => Promise<boolean>) | undefined
 }) {
   const confirmation = useGroupReviewHandoffConfirmation(view)
-  const [feedback, setFeedback] = useState('')
+  const [copied, setCopied] = useState<{ text: string; message: string }>()
   const manual = view.delivery === 'manual-only'
   const recorded = view.delivery === 'posted' || view.delivery === 'manual-confirmed'
   const reviewUpdate = view.tracking || recorded
   const pending =
     view.pending ?? (acting === 'send' || acting === 'confirm-manual' ? acting : undefined)
   const disabled = busy || view.previewRefreshing || Boolean(pending) || !onDeliver || !view.action
+  const feedback =
+    copied && !view.previewRefreshing && copied.text === view.text ? copied.message : undefined
   const heading = reviewUpdate ? copy.tracking : copy.heading
   return (
     <section aria-label={heading} className="flex min-w-0 flex-col gap-2.5">
@@ -71,7 +73,7 @@ export default function GroupReviewHandoff({
           {pending === 'send' ? copy.sending : copy.confirming}
         </p>
       ) : null}
-      {view.text !== undefined ? (
+      {view.text !== undefined && !view.previewRefreshing ? (
         <details open={!reviewUpdate && !pending}>
           <summary className="cursor-pointer text-sm font-medium">
             {reviewUpdate ? copy.update : copy.preview}
@@ -97,11 +99,12 @@ export default function GroupReviewHandoff({
             variant="secondary"
             disabled={view.previewRefreshing === true}
             onClick={async () => {
+              const text = view.text ?? ''
               try {
-                await navigator.clipboard.writeText(view.text ?? '')
-                setFeedback(copy.copied)
+                await navigator.clipboard.writeText(text)
+                setCopied({ text, message: copy.copied })
               } catch {
-                setFeedback(copy.copyFailed)
+                setCopied({ text, message: copy.copyFailed })
               }
             }}
           >

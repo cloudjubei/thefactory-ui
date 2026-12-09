@@ -91,8 +91,13 @@ export abstract class SignOffOutputsStore<
     return true
   }
 
-  /** What a store does after an edit or rewrite is filed; nothing unless it says. */
-  protected async _afterSave(): Promise<void> {}
+  /** Reconcile after an output write settles. All stores reread on conflicts. */
+  protected async _afterOutputWrite(status?: number): Promise<void> {
+    if (status === 404 || status === 409) await this.refresh()
+  }
+
+  /** What a store does once a read and the reads folded into it settle; nothing unless it says. */
+  protected _afterRead(): void {}
 
   subscribe = (listener: () => void): (() => void) => {
     this._listeners.add(listener)
@@ -148,6 +153,7 @@ export abstract class SignOffOutputsStore<
       }
       if (await this._readDocuments()) this._readAgain = true
     } while (this._readAgain)
+    this._afterRead()
   }
 
   /** Read every document not held yet. Whether one was found superseded, so the view is out of date. */
@@ -217,7 +223,7 @@ export abstract class SignOffOutputsStore<
       const filed = await saveSignOffOutput(this._target, draft.baseEvidenceId, draft.text)
       this._filed(key, filed)
       this._put({ drafts: without(this._state.drafts, key) })
-      await this._afterSave()
+      await this._afterOutputWrite()
       return true
     } catch (err) {
       await this._saveFailed(key, draft, err)
@@ -244,13 +250,13 @@ export abstract class SignOffOutputsStore<
     const status = errorStatus(err)
     if (status === 404 || status === 409) {
       this._setDraft(key, { ...draft, notice: status === 404 ? 'changed' : 'closed' })
-      await this.refresh()
-      return
+    } else {
+      this._setDraft(key, {
+        ...draft,
+        error: extractErrorMessage(err, SIGN_OFF_OUTPUT_TEXT.saveFailed),
+      })
     }
-    this._setDraft(key, {
-      ...draft,
-      error: extractErrorMessage(err, SIGN_OFF_OUTPUT_TEXT.saveFailed),
-    })
+    await this._afterOutputWrite(status)
   }
 
   /** Put the person's edit over the version that moved on under it. */
@@ -288,7 +294,7 @@ export abstract class SignOffOutputsStore<
     this._version += 1
     try {
       this._filed(key, await rewriteSignOffOutput(this._target, evidenceId, testDetail), testDetail)
-      await this._afterSave()
+      await this._afterOutputWrite()
       return true
     } catch (err) {
       this._put({
@@ -299,8 +305,7 @@ export abstract class SignOffOutputsStore<
             : extractErrorMessage(err, SIGN_OFF_OUTPUT_TEXT.rewriteFailed),
         },
       })
-      const status = errorStatus(err)
-      if (status === 404 || status === 409) await this.refresh()
+      await this._afterOutputWrite(errorStatus(err))
       return false
     } finally {
       this._put({

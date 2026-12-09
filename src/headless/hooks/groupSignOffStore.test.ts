@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   groupReviewHandoffView,
   groupSignOffScreen,
@@ -170,6 +170,105 @@ describe('reading the sign-off', () => {
     await s.refresh()
     expect(s.getState().documentErrors).toEqual({})
     expect(s.getState().documents.a).toBeDefined()
+  })
+})
+
+describe('retrying a failed read', () => {
+  const manual = (text: string) =>
+    view('a', {
+      reviewHandoff: { offered: true, delivery: 'manual-only', problems: [], text },
+    })
+  const projected = (s: GroupSignOffStore) =>
+    groupReviewHandoffView(s.getState().data!, s.getState())
+  const failedRead = async (s: GroupSignOffStore) => {
+    api.readGroupSignOff.mockRejectedValueOnce(new Error('Offline'))
+    await s.refresh()
+    expect(s.getState().readError).toBe('Offline')
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('retries with backoff while watched until a read brings the preview back', async () => {
+    api.readGroupSignOff.mockResolvedValueOnce(manual('Old text'))
+    const s = store()
+    await s.refresh()
+    const stop = s.watch()
+    await failedRead(s)
+    expect(projected(s)).toMatchObject({ previewRefreshing: true })
+    expect(projected(s)?.action).toBeUndefined()
+
+    api.readGroupSignOff.mockRejectedValueOnce(new Error('Still offline'))
+    await vi.advanceTimersByTimeAsync(1_999)
+    expect(api.readGroupSignOff).toHaveBeenCalledTimes(2)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(api.readGroupSignOff).toHaveBeenCalledTimes(3)
+    expect(s.getState().readError).toBe('Still offline')
+
+    api.readGroupSignOff.mockResolvedValueOnce(manual('New text'))
+    await vi.advanceTimersByTimeAsync(4_999)
+    expect(api.readGroupSignOff).toHaveBeenCalledTimes(3)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(api.readGroupSignOff).toHaveBeenCalledTimes(4)
+    expect(s.getState().readError).toBeNull()
+    expect(projected(s)).toMatchObject({ text: 'New text', action: 'confirm-manual' })
+    expect(projected(s)?.previewRefreshing).toBeUndefined()
+
+    await vi.advanceTimersByTimeAsync(120_000)
+    expect(api.readGroupSignOff).toHaveBeenCalledTimes(4)
+    stop()
+  })
+
+  it('backs off to a steady interval and never stacks retries', async () => {
+    api.readGroupSignOff.mockResolvedValueOnce(manual('Text'))
+    const s = store()
+    await s.refresh()
+    const stop = s.watch()
+    api.readGroupSignOff.mockRejectedValue(new Error('Offline'))
+    await s.refresh()
+    await s.refresh()
+    await s.refresh()
+    expect(api.readGroupSignOff).toHaveBeenCalledTimes(4)
+    for (const [wait, calls] of [
+      [2_000, 5],
+      [5_000, 6],
+      [15_000, 7],
+      [30_000, 8],
+      [30_000, 9],
+    ] as const) {
+      await vi.advanceTimersByTimeAsync(wait - 1)
+      expect(api.readGroupSignOff).toHaveBeenCalledTimes(calls - 1)
+      await vi.advanceTimersByTimeAsync(1)
+      expect(api.readGroupSignOff).toHaveBeenCalledTimes(calls)
+    }
+    stop()
+  })
+
+  it('does not retry once stopped, or while nothing watches', async () => {
+    api.readGroupSignOff.mockResolvedValueOnce(manual('Text'))
+    const s = store()
+    await s.refresh()
+    api.readGroupSignOff.mockRejectedValue(new Error('Offline'))
+    await failedRead(s)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(api.readGroupSignOff).toHaveBeenCalledTimes(2)
+
+    const stop = s.watch()
+    stop()
+    stop()
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(api.readGroupSignOff).toHaveBeenCalledTimes(2)
+
+    const again = s.watch()
+    await vi.advanceTimersByTimeAsync(2_000)
+    expect(api.readGroupSignOff).toHaveBeenCalledTimes(3)
+    again()
+    await vi.advanceTimersByTimeAsync(120_000)
+    expect(api.readGroupSignOff).toHaveBeenCalledTimes(3)
   })
 })
 
@@ -552,21 +651,83 @@ describe('review handoff delivery', () => {
     expect(projected(s)).toMatchObject({ text: 'rewritten', action: 'send' })
   })
 
-  it('waits for a successful reread after a lost recording write response', async () => {
-    const initial = handoffView('manual-only')
-    const s = await readyToSend(initial)
-    api.saveGroupRecordingLink.mockRejectedValueOnce(new Error('Write response lost'))
+  it.each([
+    { delivery: 'ready', action: 'send' },
+    { delivery: 'manual-only', action: 'confirm-manual' },
+  ] as const)(
+    'keeps $action blocked after a lost rewrite response until a fresh read',
+    async ({ delivery, action }) => {
+      const handoff = handoffView(delivery).reviewHandoff!
+      const initial = view('a', { reviewHandoff: handoff })
+      const s = await readyToSend(initial)
+      const read = deferred<GroupSignOffData>()
+      api.rewriteSignOffOutput.mockRejectedValueOnce(new Error('Rewrite response lost'))
+      api.readGroupSignOff.mockReturnValueOnce(read.promise)
+
+      const rewriting = s.rewrite(KEY, 'detailed')
+      await vi.waitFor(() => expect(api.readGroupSignOff).toHaveBeenCalledTimes(2))
+      expect(await s.deliverHandoff(action)).toBe(false)
+      read.reject(new Error('Offline'))
+      expect(await rewriting).toBe(false)
+      expect(s.getState().rewriteErrors[KEY]).toBe('Rewrite response lost')
+      expect(projected(s)).toMatchObject({ text: handoff.text, previewRefreshing: true })
+      expect(await s.deliverHandoff(action)).toBe(false)
+      expect(api.deliverGroupReviewHandoff).not.toHaveBeenCalled()
+
+      const updated = view('b', { reviewHandoff: { ...handoff, text: 'Rewritten preview' } })
+      api.readGroupSignOff.mockResolvedValueOnce(updated)
+      await s.refresh()
+      expect(projected(s)).toMatchObject({ text: 'Rewritten preview', action })
+      expect(projected(s)?.previewRefreshing).toBeUndefined()
+    },
+  )
+
+  it('does not expose a stale preview when a failed edit is discarded before reconnect', async () => {
+    const handoff = handoffView('manual-only').reviewHandoff!
+    const s = await readyToSend(view('a', { reviewHandoff: handoff }))
+    s.startEdit(KEY)
+    s.changeDraft(KEY, 'my edit')
+    api.saveSignOffOutput.mockRejectedValueOnce(new Error('Save response lost'))
     api.readGroupSignOff.mockRejectedValueOnce(new Error('Offline'))
-    expect(await s.saveRecordingLink('https://www.loom.com/share/new-recording')).toBe(false)
-    expect(s.getState().readError).toBe('Offline')
+
+    expect(await s.saveDraft(KEY)).toBe(false)
+    expect(s.getState().drafts[KEY]?.error).toBe('Save response lost')
+    s.cancelEdit(KEY)
+    expect(projected(s)?.previewRefreshing).toBe(true)
     expect(await s.deliverHandoff('confirm-manual')).toBe(false)
     expect(api.deliverGroupReviewHandoff).not.toHaveBeenCalled()
 
-    const reviewHandoff = { ...initial.reviewHandoff!, text: 'Updated preview' }
-    api.readGroupSignOff.mockResolvedValueOnce({ ...initial, reviewHandoff })
+    api.readGroupSignOff.mockResolvedValueOnce(
+      view('b', { reviewHandoff: { ...handoff, text: 'Saved preview' } }),
+    )
     await s.refresh()
-    expect(projected(s)).toMatchObject({ text: 'Updated preview', action: 'confirm-manual' })
+    expect(projected(s)).toMatchObject({ text: 'Saved preview', action: 'confirm-manual' })
   })
+
+  it.each([true, false])(
+    'waits for a fresh preview after an offline read (write acknowledged: %s)',
+    async (acknowledged) => {
+      const initial = handoffView('manual-only')
+      const s = await readyToSend(initial)
+      const primary = 'https://www.loom.com/share/new-recording'
+      if (acknowledged) {
+        api.saveGroupRecordingLink.mockResolvedValueOnce({ ...initial.recording, primary })
+      } else {
+        api.saveGroupRecordingLink.mockRejectedValueOnce(new Error('Write response lost'))
+      }
+      api.readGroupSignOff.mockRejectedValueOnce(new Error('Offline'))
+      expect(await s.saveRecordingLink(primary)).toBe(acknowledged)
+      expect(s.getState().readError).toBe('Offline')
+      expect(projected(s)?.previewRefreshing).toBe(true)
+      expect(await s.deliverHandoff('confirm-manual')).toBe(false)
+      expect(api.deliverGroupReviewHandoff).not.toHaveBeenCalled()
+
+      const reviewHandoff = { ...initial.reviewHandoff!, text: 'Updated preview' }
+      api.readGroupSignOff.mockResolvedValueOnce({ ...initial, reviewHandoff })
+      await s.refresh()
+      expect(projected(s)).toMatchObject({ text: 'Updated preview', action: 'confirm-manual' })
+    },
+  )
 
   it.each([
     { delivery: 'ready', action: 'send' },
@@ -833,6 +994,49 @@ describe('review handoff delivery', () => {
       action: 'confirm-manual',
       detail,
     })
+    expect(await s.deliverHandoff('send')).toBe(false)
+    expect(api.deliverGroupReviewHandoff).toHaveBeenCalledTimes(1)
+  })
+
+  it('offers the manual path once a reconnect reads the credential refusal as manual-only', async () => {
+    const s = await readyToSend()
+    const detail = 'Slack did not post the update. Reconnect your Slack account.'
+    const manual = handoffView('manual-only')
+    manual.reviewHandoff!.deliveryDetail = detail
+    api.deliverGroupReviewHandoff.mockRejectedValueOnce(refused(400, detail))
+    api.readGroupSignOff.mockRejectedValueOnce(new Error('Offline'))
+    expect(await s.deliverHandoff('send')).toBe(false)
+    expect(projected(s)).toMatchObject({ delivery: 'uncertain' })
+    expect(projected(s)?.action).toBeUndefined()
+
+    api.readGroupSignOff.mockResolvedValueOnce(manual)
+    await s.refresh()
+    expect(projected(s)).toMatchObject({
+      delivery: 'manual-only',
+      action: 'confirm-manual',
+      detail,
+      text: 'Review the PRs',
+    })
+    expect(projected(s)?.previewRefreshing).toBeUndefined()
+    expect(projected(s)?.retryWithRisk).toBeUndefined()
+    expect(await s.deliverHandoff('send')).toBe(false)
+    expect(api.deliverGroupReviewHandoff).toHaveBeenCalledTimes(1)
+    api.deliverGroupReviewHandoff.mockResolvedValueOnce(handoffView('manual-confirmed'))
+    await s.deliverHandoff('confirm-manual')
+    expect(api.deliverGroupReviewHandoff).toHaveBeenLastCalledWith('g1', 'confirm-manual', 'web')
+  })
+
+  it('keeps a repeated refusal unconfirmed when the next read is manual-only', async () => {
+    const s = await readyToSend(handoffView('failed'))
+    const detail = handoffView('failed').reviewHandoff!.deliveryDetail!
+    const manual = handoffView('manual-only')
+    manual.reviewHandoff!.deliveryDetail = detail
+    api.deliverGroupReviewHandoff.mockRejectedValueOnce(refused(400, detail))
+    api.readGroupSignOff.mockResolvedValueOnce(manual)
+    expect(await s.deliverHandoff('send')).toBe(false)
+    expect(projected(s)).toMatchObject({ delivery: 'uncertain', detail })
+    expect(projected(s)?.action).toBeUndefined()
+    expect(await s.deliverHandoff('confirm-manual')).toBe(false)
     expect(await s.deliverHandoff('send')).toBe(false)
     expect(api.deliverGroupReviewHandoff).toHaveBeenCalledTimes(1)
   })

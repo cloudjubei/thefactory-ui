@@ -10,6 +10,12 @@ export const GROUP_BUILD_MODE_INPUT_KEY = 'groupBuildMode'
 /** The event every fill and edit of a group run's sign-off rides on. */
 export const GROUP_SIGN_OFF_EVENT = 'process:group-run-update'
 
+/** Waits before each retry of a failed sign-off read, in order. */
+export const GROUP_SIGN_OFF_READ_RETRY_MS: readonly number[] = [2_000, 5_000, 15_000]
+
+/** The wait between retries once {@link GROUP_SIGN_OFF_READ_RETRY_MS} is used up. */
+export const GROUP_SIGN_OFF_READ_RETRY_EVERY_MS = 30_000
+
 /** What a person may put in an output at most, as the route takes it. */
 export const SIGN_OFF_OUTPUT_MAX_CHARS = 200_000
 
