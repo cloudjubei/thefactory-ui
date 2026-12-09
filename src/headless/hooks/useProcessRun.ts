@@ -60,6 +60,7 @@ import { AGENT_PAUSE_COPY } from '../utils/processAgentPauseConstants'
 import type { AgentPauseAction, ProcessRunWithPause } from '../utils/processAgentPauseTypes'
 import { ProcessRunAnswersInFlight } from '../utils/ProcessRunAnswersInFlight'
 import {
+  processResumeAnswer,
   processRunAnswering,
   processRunRecordIsStale,
   processRunShownWhileAnswering,
@@ -364,7 +365,7 @@ export function useProcessRun(runId: string | undefined): UseProcessRun {
 
   const sendAnswer = useCallback(
     (
-      answer: { choice: ProcessResumeChoice; recovery?: string },
+      answer: { choice: ProcessResumeChoice; recovery?: string; wayless?: true },
       fields: Omit<ResumeProcessRunData['body'], 'choice' | 'decidedVia'>,
       refused: string,
     ) =>
@@ -468,7 +469,7 @@ export function useProcessRun(runId: string | undefined): UseProcessRun {
       recovery?: string,
     ) =>
       sendAnswer(
-        { choice, ...(recovery ? { recovery } : {}) },
+        processResumeAnswer(choice, recovery, integration),
         {
           ...(recovery ? { recovery } : {}),
           ...(note ? { note } : {}),

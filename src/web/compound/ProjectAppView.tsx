@@ -8,7 +8,8 @@ import {
   type ReactNode,
   type Ref,
 } from 'react'
-import { appNoteTargetLabel } from 'thefactory-tools/utils'
+import { appNoteTargetLabel, isProjectAppRecordEntriesMessage } from 'thefactory-tools/utils'
+import { projectAppRecordRelay } from '../../headless/api/ProjectAppRecordRelay'
 import { AppCaptureRequests, type ProjectAppViewHandle } from '../../headless/utils/appCapture'
 import { useLiveAppCapture } from '../../headless/hooks/useLiveAppCapture'
 export type { ProjectAppViewHandle } from '../../headless/utils/appCapture'
@@ -122,6 +123,7 @@ export default function ProjectAppView({
   }, [mode])
 
   const expectedOrigin = url ? safeOrigin(url) : null
+  const [loads, setLoads] = useState(0)
   const mountKey = `${url}:${remountKey}`
   const picker = useAppElementPicker({
     active: !!url && mode === 'pick',
@@ -200,6 +202,13 @@ export default function ProjectAppView({
 
   useEffect(() => {
     if (!expectedOrigin) return
+    return projectAppRecordRelay.attach({
+      post: (message) => iframeRef.current?.contentWindow?.postMessage(message, expectedOrigin),
+    })
+  }, [expectedOrigin, remountKey, loads])
+
+  useEffect(() => {
+    if (!expectedOrigin) return
     const onMessage = async (event: MessageEvent) => {
       const iframe = iframeRef.current
       if (!iframe || event.source !== iframe.contentWindow) return
@@ -208,6 +217,10 @@ export default function ProjectAppView({
       const req = parseBridgeMessage(event.data)
       if (!req) return
       if (pickerRef.current.receive(req.type, req.payload)) return
+      if (isProjectAppRecordEntriesMessage(req)) {
+        projectAppRecordRelay.receive(req.payload)
+        return
+      }
       const onNav = navChangedRef.current
       if (onNav && bridgeMessageName(req.type) === NAV_CHANGED_MESSAGE) {
         const reported = parseAppDeepLink(req.payload)
@@ -269,6 +282,7 @@ export default function ProjectAppView({
         key={remountKey}
         src={url}
         onLoad={() => {
+          setLoads((count) => count + 1)
           captureRef.current?.cancel()
           picker.sync()
           places.readPage()

@@ -48,7 +48,7 @@ export default function AlreadyMergedOffer({
         <Text style={{ fontSize: 12.5, fontWeight: '600', color: theme.text.primary }}>
           {offer.text}
         </Text>
-        <CommitChip projectId={projectId} sha={offer.sha} />
+        {offer.sha ? <CommitChip projectId={projectId} sha={offer.sha} /> : null}
       </View>
       {offer.features.length > 0 ? (
         <View style={{ gap: 4 }}>

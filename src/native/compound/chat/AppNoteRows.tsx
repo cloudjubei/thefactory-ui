@@ -135,7 +135,7 @@ export default function AppNoteRows({
             )
             const actions = (
               <View style={{ flexDirection: narrow ? 'row' : 'column', gap: 4 }}>
-                {onShowNote ? (
+                {onShowNote && row.showable ? (
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={APP_NOTE_TEXT.showOnPage}

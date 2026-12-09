@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useAppSettings, useActiveProject } from '../../../headless'
+import { SHORTCUT_LABELS, useAppSettings, useActiveProject } from '../../../headless'
 import { useShortcuts } from '../shortcuts/ShortcutsContext'
 import { CommandPalette, type CommandPaletteItem } from '../CommandPalette'
 
@@ -9,7 +9,12 @@ import { CommandPalette, type CommandPaletteItem } from '../CommandPalette'
  * project to the library's `<CommandPalette>`. The palette itself knows nothing
  * about React Router or our shortcut format.
  */
-export default function CommandMenu() {
+export type CommandMenuProps = {
+  /** Offers "Report an issue" with its shortcut; called inside the click or key press that chose it. */
+  onReportIssue?: () => void
+}
+
+export default function CommandMenu({ onReportIssue }: CommandMenuProps = {}) {
   const { register, prettyCombo } = useShortcuts()
   const { settings } = useAppSettings()
   const { projectId } = useActiveProject()
@@ -57,8 +62,19 @@ export default function CommandMenu() {
         if (projectPrefix) navigate(`${projectPrefix}/stories?new=1`)
       },
     })
+    if (onReportIssue) {
+      list.push({
+        id: 'report-issue',
+        label: SHORTCUT_LABELS.reportIssue,
+        shortcut: combos.reportIssue,
+        run: () => {
+          close()
+          onReportIssue()
+        },
+      })
+    }
     return list
-  }, [navigate, projectId, combos.newStory])
+  }, [navigate, projectId, combos.newStory, combos.reportIssue, onReportIssue])
 
   return (
     <CommandPalette

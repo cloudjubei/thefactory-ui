@@ -8,7 +8,11 @@ import {
   processAlreadyOnBaseSignOff,
   processNamedLandingConfirm,
   processNamedLandingInput,
+  processNamedLandingAsks,
+  processNamedLandingShown,
   processNothingToMergeSignOff,
+  processReportApproveWords,
+  processSignOffWayless,
 } from './processAlreadyLanded'
 import { PROCESS_NAMED_LANDING_COPY } from './processAlreadyLandedConstants'
 
@@ -86,6 +90,20 @@ describe('processAlreadyLandedOffer', () => {
     })
   })
 
+  it('says nothing changed in the repo and names no commit when the branch committed nothing', () => {
+    const nothing = {
+      ...preview,
+      check: { ...preview.check, committedNothing: true as const },
+      features: [],
+    }
+    const offer = processAlreadyLandedOffer(run, nothing)
+    expect(offer?.text).toBe('Done — nothing changed in the repo.')
+    expect(offer).not.toHaveProperty('sha')
+    expect(offer?.features).toEqual([])
+    expect(offer?.label).toBe('Finish as done')
+    expect(JSON.stringify(offer)).not.toMatch(/already merged|as merged/)
+  })
+
   it("names a group leg's features in the leg's project, and bare ids for a run on no story", () => {
     const leg = { ...run, projectId: 'docs', scope: { kind: 'group' as const, groupId: 'g1' } }
     expect(processAlreadyLandedOffer(leg, preview)?.features[0]?.dependency).toBe(
@@ -146,23 +164,111 @@ describe('processAlreadyOnBaseSignOff', () => {
 describe('processNothingToMergeSignOff', () => {
   const branch = { name: 'work', baseRef: 'main' }
 
-  it('accepts a report when the branch changed nothing, asking nothing more', () => {
+  it('accepts a report when the branch changed nothing, saying nothing changed in the repo', () => {
     expect(processNothingToMergeSignOff(branch, true)).toEqual({
-      notice: 'Nothing changed, so there is nothing to merge.',
+      notice: 'Nothing changed in the repo, so approving only marks the run done.',
       approveLabel: 'Accept report',
       approveDoes: 'Closes the run with this report.',
       decision: { mode: 'merge' },
     })
   })
 
-  it('sends the first way the run allows', () => {
+  it('sends the first way the run allows where an approval must carry one', () => {
     expect(processNothingToMergeSignOff(branch, true, ['pull-request'])?.decision).toEqual({
       mode: 'pull-request',
     })
   })
 
+  it('sends no way at all where an approval may stand without one', () => {
+    const accept = processNothingToMergeSignOff(branch, true, ['squash'], true)
+    expect(accept).toBeDefined()
+    expect(accept && 'decision' in accept).toBe(false)
+  })
+
   it('stands aside while there is work to merge', () => {
     expect(processNothingToMergeSignOff(branch, undefined)).toBeUndefined()
+    expect(processNothingToMergeSignOff(branch, undefined, undefined, true)).toBeUndefined()
+  })
+})
+
+describe('processSignOffWayless', () => {
+  const plan = (after: string[] = []) =>
+    ({
+      steps: [
+        { id: 'review', name: 'Review', kind: 'agent' },
+        { id: 'sign-off', name: 'Sign-off', kind: 'gate' },
+        ...after.map((kind) => ({ id: kind, name: kind, kind })),
+      ],
+    }) as unknown as ProcessRun['plan']
+  const at = (stepId: string | undefined) =>
+    stepId ? { reason: 'gate' as const, stepId, message: 'm', parkedAt: 1 } : undefined
+
+  it('holds at a gate of a root run that only a cleanup follows', () => {
+    expect(processSignOffWayless({ plan: plan(), park: at('sign-off') })).toBe(true)
+    expect(processSignOffWayless({ plan: plan(['cleanup']), park: at('sign-off') })).toBe(true)
+  })
+
+  it('does not hold where more work follows, for a group’s leg, or with no stop', () => {
+    expect(processSignOffWayless({ plan: plan(['gate']), park: at('sign-off') })).toBe(false)
+    expect(processSignOffWayless({ plan: plan(), park: at('review') })).toBe(false)
+    expect(processSignOffWayless({ plan: plan(), park: at('sign-off'), groupRunId: 'g' })).toBe(
+      false,
+    )
+    expect(processSignOffWayless({ plan: plan(), park: at(undefined) })).toBe(false)
+  })
+})
+
+describe('processReportApproveWords', () => {
+  const ending = {
+    plan: {
+      steps: [
+        { id: 'sign-off', name: 'Sign-off', kind: 'gate' },
+        { id: 'cleanup', name: 'Cleanup', kind: 'cleanup' },
+      ],
+    } as unknown as ProcessRun['plan'],
+    park: { reason: 'gate' as const, stepId: 'sign-off', message: 'm', parkedAt: 1 },
+  }
+  const going = {
+    ...ending,
+    plan: {
+      steps: [
+        { id: 'sign-off', name: 'Sign-off', kind: 'gate' },
+        { id: 'post', name: 'Post', kind: 'agent' },
+      ],
+    } as unknown as ProcessRun['plan'],
+  }
+
+  it('says what a settled sign-off says', () => {
+    expect(
+      processReportApproveWords(ending, true, {
+        approveLabel: 'Accept report',
+        approveDoes: 'Closes.',
+      }),
+    ).toEqual({ label: 'Accept report', detail: 'Closes.' })
+    expect(
+      processReportApproveWords(ending, true, { approveLabel: 'Approve — already on main' }),
+    ).toEqual({
+      label: 'Approve — already on main',
+      detail: 'Signs the run off and brings its work in.',
+    })
+  })
+
+  it('brings the work in where the approval does', () => {
+    expect(processReportApproveWords(ending, true)).toEqual({
+      label: 'Approve',
+      detail: 'Signs the run off and brings its work in.',
+    })
+  })
+
+  it('closes the run with its report where the approval brings nothing in and ends it', () => {
+    expect(processReportApproveWords(ending, false)).toEqual({
+      label: 'Accept report',
+      detail: 'Closes the run with this report.',
+    })
+  })
+
+  it('only approves, with no words of its own, where more of the run follows', () => {
+    expect(processReportApproveWords(going, false)).toEqual({ label: 'Approve' })
   })
 })
 
@@ -203,5 +309,41 @@ describe('processNamedLandingConfirm', () => {
       PROCESS_NAMED_LANDING_COPY.confirmByCommit('origin/dev~2'),
     )
     expect(PROCESS_NAMED_LANDING_COPY.confirmByCommit('x')).toMatch(/Nothing is merged or pushed/)
+  })
+})
+
+describe('processNamedLandingShown', () => {
+  const branch = { name: 'factory/x', baseRef: 'main', baseSha: 'a'.repeat(40) }
+  const atSignOff = {
+    id: 'r',
+    status: 'parked',
+    workBranch: branch,
+    ledger: [],
+    plan: { steps: [{ id: 'sign-off', name: 'Sign-off', kind: 'gate' }] },
+    park: { reason: 'gate', stepId: 'sign-off', message: 'm', parkedAt: 1 },
+  } as unknown as ProcessRun
+  const stopped = { ...atSignOff, status: 'failed', park: undefined } as unknown as ProcessRun
+
+  it('waits at a sign-off until it is known whether the branch committed anything', () => {
+    expect(processNamedLandingShown(atSignOff, undefined)).toBe(false)
+    expect(processNamedLandingShown(atSignOff, { nothingToMerge: true })).toBe(false)
+    expect(processNamedLandingShown(atSignOff, {})).toBe(true)
+  })
+
+  it('is offered where the run takes it without asking, once it stopped', () => {
+    expect(processNamedLandingShown(stopped, undefined)).toBe(true)
+  })
+
+  it('is never offered where the run does not take it', () => {
+    const repoFree = { ...atSignOff, plan: { ...atSignOff.plan, repoEffects: 'none' as const } }
+    expect(processNamedLandingShown(repoFree, {})).toBe(false)
+    expect(processNamedLandingShown({ ...atSignOff, workBranch: undefined }, {})).toBe(false)
+  })
+
+  it('asks a project with no git of its own nothing first', () => {
+    const shadow = { ...atSignOff, workBranch: { ...branch, shadow: true as const } }
+    expect(processNamedLandingAsks(shadow)).toBe(false)
+    expect(processNamedLandingAsks(atSignOff)).toBe(true)
+    expect(processNamedLandingAsks(stopped)).toBe(false)
   })
 })

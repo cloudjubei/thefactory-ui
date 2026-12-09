@@ -165,6 +165,8 @@ export type StorySignoffReviewProps = {
   choices?: readonly ProcessParkChoice[]
   /** Set when approving must say how the work comes in — the run's work branch. */
   workBranch?: Pick<ProcessWorkBranch, 'name' | 'baseRef' | 'shadow'>
+  /** Approving may choose no way of bringing the work in when its branch committed nothing (`processSignOffWayless`). */
+  wayless?: boolean
   /** The only ways approving may bring the work in, when they are narrowed (`processRunIntegrationModes`). */
   integrationModes?: readonly ProcessIntegrationMode[]
   /** Answer the gate; resolves `false` when refused — the reason is then in `error`. */
@@ -325,6 +327,7 @@ function StorySignoffPanel({
   featureSplits,
   choices,
   workBranch,
+  wayless = false,
   integrationModes,
   onChoose,
   error,
@@ -391,7 +394,12 @@ function StorySignoffPanel({
   )
   const runChanges = useProcessRunChanges(workBranch ? storyRunId : undefined)
   const acceptReport = workBranch
-    ? processNothingToMergeSignOff(workBranch, landingOptions?.nothingToMerge, integrationModes)
+    ? processNothingToMergeSignOff(
+        workBranch,
+        landingOptions?.nothingToMerge,
+        integrationModes,
+        wayless,
+      )
     : undefined
   const alreadyOnBase =
     workBranch && !acceptReport
@@ -781,8 +789,8 @@ function StorySignoffPanel({
   const answers = processParkAnswersView(offered, manager, selected)
   const send = (answer: ParkAnswerView, note: string | undefined) => {
     if (answer.choice === 'approve' && workBranch) {
-      const settled = acceptReport?.decision ?? alreadyOnBase?.decision
-      if (settled) return decide('approve', note, settled)
+      if (acceptReport) return decide('approve', note, acceptReport.decision)
+      if (alreadyOnBase) return decide('approve', note, alreadyOnBase.decision)
       if (soleMode) return decide('approve', note, { mode: soleMode })
       return setStep('integration')
     }

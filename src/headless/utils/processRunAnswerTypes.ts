@@ -14,6 +14,8 @@ export interface ProcessAnswerInFlight {
   parkedAt?: number
   /** With a step finished by hand: the later step the run moves to. */
   toStepId?: string
+  /** With `approve`: no way of bringing the work in was chosen, as for work whose branch committed nothing. */
+  wayless?: true
 }
 
 /** An answer on its way, with the run as it stood at the stop it answers. */

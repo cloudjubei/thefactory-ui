@@ -6,6 +6,8 @@ import {
   isResumeParkChoice,
   processAlreadyOnBaseSignOff,
   processNothingToMergeSignOff,
+  processReportApproveWords,
+  processSignOffWayless,
   processAnswerPendingLine,
   processParkAnswersView,
   processVariantReport,
@@ -14,7 +16,6 @@ import {
   soleIntegrationMode,
   useProcessIntegrationOptions,
   useProcessRunEvidence,
-  PROCESS_ACCEPT_REPORT_COPY,
   SIGNOFF_LOAD_FAILED,
   type ParkAnswerView,
   type ProcessIntegrationDecision,
@@ -130,7 +131,12 @@ export function RunReportDecision({
   const reads = workBranch && !workBranch.shadow
   const { options, error: optionsError } = useProcessIntegrationOptions(reads ? run.id : undefined)
   const accept = workBranch
-    ? processNothingToMergeSignOff(workBranch, options?.nothingToMerge, integrationModes)
+    ? processNothingToMergeSignOff(
+        workBranch,
+        options?.nothingToMerge,
+        integrationModes,
+        processSignOffWayless(run),
+      )
     : undefined
   const alreadyOnBase =
     workBranch && !accept
@@ -153,15 +159,13 @@ export function RunReportDecision({
       })
       .finally(() => setSending(undefined))
   }
+  const approveWords = processReportApproveWords(run, !!workBranch, accept ?? alreadyOnBase)
   const offered = (choices ?? []).filter(isResumeParkChoice).map((c) =>
     c.choice === 'approve'
       ? {
           ...c,
-          label:
-            accept?.approveLabel ??
-            alreadyOnBase?.approveLabel ??
-            PROCESS_ACCEPT_REPORT_COPY.approveRun,
-          detail: accept?.approveDoes ?? PROCESS_ACCEPT_REPORT_COPY.approveRunDoes,
+          label: approveWords.label,
+          ...(approveWords.detail ? { detail: approveWords.detail } : {}),
         }
       : c,
   )
@@ -171,8 +175,8 @@ export function RunReportDecision({
   const answers = processParkAnswersView(offered, manager, selected)
   const send = (answer: ParkAnswerView, note: string | undefined) => {
     if (answer.choice === 'approve' && workBranch) {
-      const settled = accept?.decision ?? alreadyOnBase?.decision
-      if (settled) return decide('approve', note, settled)
+      if (accept) return decide('approve', note, accept.decision)
+      if (alreadyOnBase) return decide('approve', note, alreadyOnBase.decision)
       if (soleMode) return decide('approve', note, { mode: soleMode })
       return setStep('integration')
     }

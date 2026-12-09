@@ -14,6 +14,8 @@ import {
   refuseDraftVideoMark,
   removePendingMessage,
   setDraftAppNotes,
+  setDraftRecordings,
+  seedChatDraft,
   setDraftVideoMarks,
   restoreUnsent,
   serializeChatDraft,
@@ -27,6 +29,7 @@ import {
   CHAT_DRAFT_STORAGE_PREFIX,
   EMPTY_CHAT_DRAFT,
 } from './chatDraftConstants'
+import type { ChatRecordingRef } from 'thefactory-tools/types'
 import type { AppNote } from './appNotesTypes'
 import type {
   ChatComposerBlockers,
@@ -779,5 +782,144 @@ describe('app notes in the draft', () => {
     const noted = setDraftAppNotes(draft({ text: 'x' }), [note('app-note-1', '#renewal')])
     expect(noted).toEqual(draft({ text: 'x', appNotes: [note('app-note-1', '#renewal')] }))
     expect(setDraftAppNotes(noted, [])).toEqual(draft({ text: 'x' }))
+  })
+})
+
+describe('recordings in the draft', () => {
+  const rec = (name: string): ChatRecordingRef => ({
+    clip: `.factory/attachments/c/${name}.webm`,
+    bundle: `.factory/attachments/c/${name}.webm.recording`,
+    streams: ['video', 'console'],
+    ticked: ['video'],
+  })
+
+  it('counts a draft holding only a recording as something to keep and send', () => {
+    expect(isEmptyChatDraft(draft({ recordings: [rec('a')] }))).toBe(false)
+  })
+
+  it('keeps recordings through storage, and drops a stored one that is not a ref', () => {
+    const full = draft({
+      text: 'here',
+      recordings: [rec('a')],
+      pending: [{ ...item('1', 'queued'), recordings: [rec('b')] }],
+    })
+    expect(parseChatDraft(serializeChatDraft(full, NOW), NOW)).toEqual(full)
+    const raw = JSON.stringify({ savedAt: NOW, recordings: [{ bundle: 'x' }] })
+    expect(parseChatDraft(raw, NOW)).toBeNull()
+  })
+
+  it('queues the composer’s recordings with the message, and clears them from the composer', () => {
+    const next = enqueueMessage(draft({ recordings: [rec('a')] }), 'q1', {
+      text: '',
+      attachments: [],
+    })
+    expect(next.recordings).toBeUndefined()
+    expect(next.pending).toEqual([{ ...item('q1', ''), recordings: [rec('a')] }])
+  })
+
+  it('moves a queued message’s recordings back into the composer to edit', () => {
+    const next = editPendingMessage(
+      draft({ recordings: [rec('a')], pending: [{ ...item('q1', 'x'), recordings: [rec('b')] }] }),
+      'q1',
+    )
+    expect(next.recordings).toEqual([rec('a'), rec('b')])
+  })
+
+  it('sends the queue’s and the composer’s recordings as one message, each bundle once', () => {
+    const { message, rest, taken } = takeOutgoing(
+      draft({
+        text: 'look',
+        recordings: [rec('b'), rec('a')],
+        pending: [{ ...item('q1', 'first'), recordings: [rec('a')] }],
+      }),
+      identity,
+    )
+    expect(message.recordings).toEqual([rec('a'), rec('b')])
+    expect(rest).toEqual(EMPTY_CHAT_DRAFT)
+    expect(taken.composer?.recordings).toEqual([rec('b'), rec('a')])
+    expect(mergeOutgoing([{ text: 'x', attachments: [] }], identity).recordings).toBeUndefined()
+  })
+
+  it('keeps the composer’s recordings when the queue alone is sent', () => {
+    const { rest } = takePending(
+      draft({ recordings: [rec('a')], pending: [item('q1', 'queued')] }),
+      identity,
+    )
+    expect(rest.recordings).toEqual([rec('a')])
+  })
+
+  it('puts a failed send’s recordings in front of any added since', () => {
+    const next = restoreUnsent(draft({ recordings: [rec('b')] }), {
+      pending: [],
+      composer: { text: '', attachments: [], recordings: [rec('a')] },
+    })
+    expect(next.recordings).toEqual([rec('a'), rec('b')])
+  })
+
+  it('sets the composer’s recordings, and drops the field once none are left', () => {
+    expect(setDraftRecordings(draft(), [rec('a')]).recordings).toEqual([rec('a')])
+    expect('recordings' in setDraftRecordings(draft({ recordings: [rec('a')] }), [])).toBe(false)
+  })
+})
+
+describe('seedChatDraft', () => {
+  const rec: ChatRecordingRef = {
+    clip: '.factory/attachments/c/a.webm',
+    bundle: '.factory/attachments/c/a.webm.recording',
+    streams: ['video'],
+    ticked: ['video'],
+  }
+  const note: AppNote = {
+    id: 'app-note-1',
+    projectId: '',
+    comment: 'This',
+    targets: [{ kind: 'element', selector: '#a', outerHtml: '<p id="a"></p>' }],
+  }
+
+  it('fills an empty draft with the seed', () => {
+    expect(
+      seedChatDraft(EMPTY_CHAT_DRAFT, {
+        text: 'It broke',
+        notes: [note],
+        files: ['.factory/attachments/c/shot.png'],
+        recordings: [rec],
+      }),
+    ).toEqual({
+      ...EMPTY_CHAT_DRAFT,
+      text: 'It broke',
+      attachments: ['.factory/attachments/c/shot.png'],
+      appNotes: [note],
+      recordings: [rec],
+    })
+  })
+
+  it('adds the seed after what the draft holds, each file and recording once', () => {
+    const next = seedChatDraft(
+      draft({ text: 'typed', attachments: ['a.png'], recordings: [rec] }),
+      { text: 'seeded', files: ['a.png', 'b.png'], recordings: [rec] },
+    )
+    expect(next.text).toBe('typed\n\nseeded')
+    expect(next.attachments).toEqual(['a.png', 'b.png'])
+    expect(next.recordings).toEqual([rec])
+  })
+
+  it('adds the marks on a seeded clip after the marks the draft holds, each moment once', () => {
+    const held = { video: rec.clip!, timeSec: 2, note: 'held' }
+    const next = seedChatDraft(draft({ videoMarks: [held] }), {
+      recordings: [rec],
+      videoMarks: [
+        { video: rec.clip!, timeSec: 2, note: 'again' },
+        { video: rec.clip!, timeSec: 18, note: 'Pressed Run sign-off' },
+      ],
+    })
+    expect(next.videoMarks).toEqual([
+      held,
+      { video: rec.clip!, timeSec: 18, note: 'Pressed Run sign-off' },
+    ])
+  })
+
+  it('leaves a draft as it is for an empty seed', () => {
+    const before = draft({ text: 'typed' })
+    expect(seedChatDraft(before, {})).toEqual(before)
   })
 })

@@ -163,6 +163,22 @@ describe('processStatusOverlay', () => {
     })
   })
 
+  it('a run of a process that changes no repo never shows merging', () => {
+    const stuck = approvedRun({ mode: 'squash', status: 'integrating', at: 2 })
+    expect(
+      processStatusOverlay({ ...stuck, plan: { ...stuck.plan, repoEffects: 'none' } }, NOW),
+    ).toBeUndefined()
+  })
+
+  it('an attempt on a branch that committed nothing never shows merging', () => {
+    expect(
+      processStatusOverlay(
+        approvedRun({ mode: 'squash', status: 'integrating', committedNothing: true, at: 2 }),
+        NOW,
+      ),
+    ).toBeUndefined()
+  })
+
   it('approved work being brought into a project without git of its own says so without git words', () => {
     expect(
       processStatusOverlay(approvedRun({ mode: 'merge', status: 'integrating', at: 2 }, true), NOW)

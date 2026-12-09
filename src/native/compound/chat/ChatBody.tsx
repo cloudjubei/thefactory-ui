@@ -435,14 +435,16 @@ function ChatBodyInner({
     if (route.kind === 'decision-note') {
       const ok = await answerDecisionCardWithNote(
         route.grant,
-        composerAnswerNote(text, attachments ?? [], meta?.appNotes),
+        composerAnswerNote(text, attachments ?? [], meta?.appNotes, meta?.recordings),
       )
       if (ok) addDecidedLine(route.grant.id, COMPOSER_ANSWER_TEXT.noteSent)
       return ok
     }
     if (route.kind === 'run-gate-note') {
       const ok = await ownRun.answerGate(
-        reviewGateNoteAnswer(composerAnswerNote(text, attachments ?? [], meta?.appNotes)),
+        reviewGateNoteAnswer(
+          composerAnswerNote(text, attachments ?? [], meta?.appNotes, meta?.recordings),
+        ),
       )
       return ok
     }
@@ -451,6 +453,7 @@ function ChatBodyInner({
         text,
         attachments,
         ...(meta?.appNotes?.length ? { appNotes: meta.appNotes } : {}),
+        ...(meta?.recordings?.length ? { recordings: meta.recordings } : {}),
       })
       return
     }

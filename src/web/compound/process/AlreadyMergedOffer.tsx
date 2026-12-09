@@ -32,7 +32,7 @@ export default function AlreadyMergedOffer({
     <div className="flex flex-col gap-1.5 rounded-md border border-(--status-done-soft-border) bg-(--status-done-soft-bg) p-2.5">
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-[12.5px] font-semibold text-(--text-primary)">{offer.text}</span>
-        <CommitChip projectId={projectId} sha={offer.sha} />
+        {offer.sha ? <CommitChip projectId={projectId} sha={offer.sha} /> : null}
       </div>
       {offer.features.length > 0 ? (
         <div className="flex flex-col gap-1">

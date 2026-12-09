@@ -6,7 +6,6 @@ import {
   CAPABILITY_PER_PROJECT,
   CAPABILITY_SCOPE_FLAG,
   CAPABILITY_SCOPE_SIGN_OFF_RECORDING,
-  CAPABILITY_SECTION_SIGN_OFF,
   CAPABILITY_SETTINGS_SCOPE_INTRO,
   capabilityBadgeOnCount,
 } from './capabilitySettingsConstants'
@@ -251,7 +250,7 @@ describe('capabilitySettingsView', () => {
       own: { autoMerge: true },
       toolSets: { ok: false },
     })
-    expect(view.sections.map((section) => section.id)).toEqual(['tool-sets', 'flags', 'sign-off'])
+    expect(view.sections.map((section) => section.id)).toEqual(['tool-sets', 'flags'])
     expect(view.sections[0]?.rows).toEqual([])
     expect(view.badge).toMatchObject({ on: true, label: 'Auto-merge' })
     expect(view.badge.title).toContain('could not be read')
@@ -259,32 +258,40 @@ describe('capabilitySettingsView', () => {
 })
 
 describe('the sign-off recording switch', () => {
-  it('is off when unset, and sits in its own sign-off section with the tools wording', () => {
+  it('is off when unset, with the tools wording, beside the sign-off outputs and in no Capabilities section', () => {
     const view = project(undefined)
-    const recording = row(view, 'flag-signOffRecording')
+    const recording = view.signOffRecording
     expect(recording).toMatchObject({
+      id: 'flag-signOffRecording',
       on: false,
       label: CAPABILITY_SETTING_LABELS.signOffRecording.label,
       detail: CAPABILITY_SETTING_LABELS.signOffRecording.description,
     })
-    const section = view.sections.find((item) => item.id === 'sign-off')
-    expect(section?.heading).toBe(CAPABILITY_SECTION_SIGN_OFF)
-    expect(section?.rows.map((item) => item.id)).toEqual(['flag-signOffRecording'])
+    expect(view.sections.map((item) => item.id)).not.toContain('sign-off')
+    expect(view.sections.flatMap((item) => item.rows).map((item) => item.id)).not.toContain(
+      'flag-signOffRecording',
+    )
     expect(row(view, 'flag-autoMerge')).toBeDefined()
-    expect(
-      view.sections.find((item) => item.id === 'flags')?.rows.map((item) => item.id),
-    ).not.toContain('flag-signOffRecording')
+  })
+
+  it('leaves the Capabilities badge to what Capabilities lists', () => {
+    expect(project(undefined, { signOffRecording: true }).badge.on).toBe(false)
+    const group = capabilitySettingsView({
+      scope: 'group',
+      groupKind: 'MAIN',
+      own: { signOffRecording: true, autoMerge: true },
+    })
+    expect(group.badge).toMatchObject({ on: true, label: 'Auto-merge' })
   })
 
   it('shows what a project takes from its main group, and lets it choose for itself', () => {
     const inherited = project(undefined, { signOffRecording: true })
-    expect(row(inherited, 'flag-signOffRecording')).toMatchObject({
+    expect(inherited.signOffRecording).toMatchObject({
       on: true,
       sourceLabel: 'On — Factory turns this on',
     })
-    expect(inherited.badge.label).toBe(CAPABILITY_SETTING_LABELS.signOffRecording.label)
     const own = project({ signOffRecording: false }, { signOffRecording: true })
-    expect(row(own, 'flag-signOffRecording')).toMatchObject({
+    expect(own.signOffRecording).toMatchObject({
       on: false,
       sourceLabel: 'Set on this project',
       inheritLabel: "Use Factory's setting",
@@ -313,23 +320,21 @@ describe('the sign-off recording switch', () => {
       groupKind: 'SCOPE',
       own: { signOffRecording: true, autoMerge: true },
     })
-    expect(row(view, 'flag-signOffRecording')).toMatchObject({
+    expect(view.signOffRecording).toMatchObject({
       on: true,
       disabled: false,
       sourceLabel: CAPABILITY_SCOPE_SIGN_OFF_RECORDING,
     })
     expect(row(view, 'flag-autoMerge').disabled).toBe(true)
-    expect(view.badge).toMatchObject({
-      on: true,
-      label: CAPABILITY_SETTING_LABELS.signOffRecording.label,
-    })
+    expect(view.badge.on).toBe(false)
   })
 })
 
 describe('signOffRecordingSettingRow', () => {
   it('is the sign-off recording row of a view, for a panel that shows that switch alone', () => {
     const view = project(undefined, { signOffRecording: true })
-    expect(signOffRecordingSettingRow(view)).toBe(row(view, 'flag-signOffRecording'))
+    expect(signOffRecordingSettingRow(view)).toBe(view.signOffRecording)
+    expect(signOffRecordingSettingRow(view)?.on).toBe(true)
   })
 
   it('is undefined while there is no view', () => {

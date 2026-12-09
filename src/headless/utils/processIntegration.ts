@@ -5,9 +5,12 @@ import type {
   ProcessRun,
   ProcessWorkBranch,
 } from 'thefactory-tools/types'
+import { PROCESS_REPO_UNCHANGED_TEXT } from 'thefactory-tools/constants'
 import {
+  isProcessIntegrationLanded,
   isProcessIntegrationRequired,
   isProcessRunAwaitingIntegration,
+  isProcessRunRepoUnchanged,
   processAlreadyLandedText,
   processRegeneratedMergeNote,
   processGroupLegIntegrationModes,
@@ -22,6 +25,7 @@ import {
   PROCESS_INTEGRATION_NEVER_TRIED_TITLE,
   PROCESS_INTEGRATION_PR_LINK,
   PROCESS_INTEGRATION_SHADOW,
+  PROCESS_INTEGRATION_WAYLESS,
 } from './processIntegrationConstants'
 import { PROCESS_INTEGRATION_CHECK_MERGE } from './processIntegrationFormConstants'
 import type { ProcessIntegrationChoice, ProcessIntegrationView } from './processIntegrationTypes'
@@ -122,14 +126,30 @@ const MODE_FAILED: Record<ProcessIntegrationMode, (baseRef: string) => string> =
   'pull-request': () => 'Pull request not opened',
 }
 
+const doneTitle = (mode: ProcessIntegrationMode | undefined, baseRef: string): string =>
+  mode ? MODE_DONE[mode](baseRef) : PROCESS_INTEGRATION_WAYLESS.done(baseRef)
+
+const busyTitle = (mode: ProcessIntegrationMode | undefined, branch: ProcessWorkBranch): string =>
+  mode ? MODE_BUSY[mode](branch) : PROCESS_INTEGRATION_WAYLESS.busy(branch.baseRef)
+
+const failedTitle = (mode: ProcessIntegrationMode | undefined, baseRef: string): string =>
+  mode ? MODE_FAILED[mode](baseRef) : PROCESS_INTEGRATION_WAYLESS.failed(baseRef)
+
 /**
  * What bringing a root run's approved work in came to: happening, landed (the
  * merged commit, or the pull request to open), or not landed — with the reason
- * and a retry. `undefined` for a run with nothing to bring in.
+ * and a retry. A run that changed nothing in the repo
+ * ({@link isProcessRunRepoUnchanged}) reads only as done once it is, naming no
+ * commit. `undefined` for a run with nothing to bring in.
  */
 export function processIntegrationView(run: ProcessRun): ProcessIntegrationView | undefined {
   const { workBranch, integration } = run
   if (!workBranch || run.parentRunId) return undefined
+  if (isProcessRunRepoUnchanged(run)) {
+    return isProcessIntegrationLanded(integration)
+      ? { tone: 'done', title: PROCESS_REPO_UNCHANGED_TEXT.done, canRetry: false, busy: false }
+      : undefined
+  }
   if (workBranch.shadow) return shadowIntegrationView(run)
   if (!integration && (run.status === 'running' || run.status === 'parked')) {
     return conflictResolutionView(run)
@@ -150,7 +170,7 @@ export function processIntegrationView(run: ProcessRun): ProcessIntegrationView 
   if (integration.status === 'integrating') {
     return {
       tone: 'working',
-      title: MODE_BUSY[integration.mode](workBranch),
+      title: busyTitle(integration.mode, workBranch),
       ...(integration.landing?.checkMerge
         ? { detail: PROCESS_INTEGRATION_CHECK_MERGE.busy(workBranch.baseRef) }
         : {}),
@@ -161,7 +181,7 @@ export function processIntegrationView(run: ProcessRun): ProcessIntegrationView 
   if (integration.status === 'failed') {
     return {
       tone: 'stuck',
-      title: MODE_FAILED[integration.mode](workBranch.baseRef),
+      title: failedTitle(integration.mode, workBranch.baseRef),
       ...(integration.error ? { detail: integration.error } : {}),
       ...checks,
       ...(integration.moved ? { moved: true } : {}),
@@ -186,7 +206,7 @@ export function processIntegrationView(run: ProcessRun): ProcessIntegrationView 
       tone: 'done',
       title: landedBy
         ? processAlreadyLandedText(workBranch.baseRef, landedBy)
-        : MODE_DONE[integration.mode](workBranch.baseRef),
+        : doneTitle(integration.mode, workBranch.baseRef),
       ...(landedBy ? { sha: landedBy.commit } : {}),
       canRetry: false,
       busy: false,
@@ -196,7 +216,7 @@ export function processIntegrationView(run: ProcessRun): ProcessIntegrationView 
     const regenerated = processRegeneratedMergeNote(integration)
     return {
       tone: 'done',
-      title: MODE_DONE[integration.mode](workBranch.baseRef),
+      title: doneTitle(integration.mode, workBranch.baseRef),
       ...(regenerated ? { detail: regenerated } : {}),
       ...(sha ? { sha } : {}),
       ...checks,
@@ -304,11 +324,12 @@ function shadowIntegrationView(run: ProcessRun): ProcessIntegrationView | undefi
 /**
  * The run badge while approved work is being merged ("Merging"), or after it
  * was not ("Not merged") — said without git words for a project with no git of
- * its own.
+ * its own. None for a run that changed nothing in the repo ({@link isProcessRunRepoUnchanged}).
  */
 export function processIntegrationBadge(
   run: ProcessRun,
 ): { label: string; tone: ProcessStatusTone } | undefined {
+  if (isProcessRunRepoUnchanged(run)) return undefined
   if (run.integration?.status === 'integrating') {
     return {
       label: run.workBranch?.shadow

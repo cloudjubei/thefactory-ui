@@ -146,6 +146,37 @@ describe('showcase registry', () => {
     }
   })
 
+  it('shows the checks on this machine in every state the story names', () => {
+    const scene = SCENES.find((s) => s.id === 'machine-check-limits')
+    const markup = (state: string) =>
+      renderToStaticMarkup(<>{scene?.states.find((s) => s.id === state)?.render()}</>)
+    const states = [
+      'loading',
+      'defaults',
+      'some-saved',
+      'typed',
+      'saving',
+      'save-error',
+      'invalid-input',
+      'read-error',
+    ]
+    expect(scene?.states.map((s) => s.id)).toEqual(states)
+    expect(markup('loading')).toMatch(/Loading…/)
+    expect(markup('defaults')).toMatch(/Longest wait \(minutes\)[\s\S]*value="10"/)
+    expect(markup('defaults')).not.toMatch(/Clear mine/)
+    expect(markup('some-saved')).toMatch(
+      /Yours · default 2[\s\S]*Clear mine[\s\S]*From the server’s environment · default 6144 MB/,
+    )
+    expect(markup('save-error')).toMatch(/Test memory: not saved\./)
+    expect(markup('invalid-input')).toMatch(
+      /Enter a whole number of 1 or more\.[\s\S]*Enter a number above 0\./,
+    )
+    expect(markup('read-error')).toMatch(/Could not reach the backend/)
+    for (const state of states) {
+      expect(markup(state)).not.toMatch(/\bland(ed|ing|s)?\b|\bslot/i)
+    }
+  })
+
   it('has well-formed, unique scene and state ids', () => {
     expect(sceneProblems(SCENES)).toEqual([])
   })
@@ -499,6 +530,42 @@ describe('showcase registry', () => {
       expect(markup(id), id).not.toMatch(/unknown \(subscription\)/i)
     }
     expect(markup('plan-and-api-key-cost')).toMatch(/\$0\.02 \+ \$\?/)
+  })
+
+  it('shows finishing a run with nothing to merge, a branch that committed nothing naming no commit', () => {
+    const scene = SCENES.find((s) => s.id === 'settle-run-proposal')
+    const html = (id: string) =>
+      renderToStaticMarkup(<>{scene?.states.find((s) => s.id === id)?.render()}</>)
+    expect(scene?.states.map((s) => s.id)).toEqual(['already-merged', 'committed-nothing'])
+    expect(html('already-merged')).toContain('3e4fceb')
+    const nothing = html('committed-nothing')
+    expect(nothing).toContain('Done — nothing changed in the repo.')
+    expect(nothing).not.toContain('3e4fceb')
+    expect(nothing).not.toMatch(/Finish as merged|already merged/i)
+  })
+
+  it('shows a group leg whose run committed nothing as done with nothing changed, never merging or merged', () => {
+    const scene = SCENES.find((s) => s.id === 'group-leg-committed-nothing')
+    const html = (id: string) =>
+      renderToStaticMarkup(<>{scene?.states.find((s) => s.id === id)?.render()}</>)
+    expect(scene?.states.map((s) => s.id)).toEqual(['settling', 'settled', 'settled-phone'])
+    for (const id of ['settling', 'settled']) {
+      const legs = html(id)
+      expect(legs, id).toContain('Done · nothing changed')
+      expect(legs.split('Done · nothing changed')[1], id).toMatch(/Merg/)
+    }
+  })
+
+  it('shows the run page offer to finish a branch that committed nothing naming no commit', () => {
+    const scene = SCENES.find((s) => s.id === 'already-merged-offer')
+    const html = (id: string) =>
+      renderToStaticMarkup(<>{scene?.states.find((s) => s.id === id)?.render()}</>)
+    expect(scene?.states.map((s) => s.id)).toEqual(['already-merged', 'committed-nothing'])
+    expect(html('already-merged')).toContain('Finish as already merged')
+    const nothing = html('committed-nothing')
+    expect(nothing).toContain('Done — nothing changed in the repo.')
+    expect(nothing).toContain('Finish as done')
+    expect(nothing).not.toMatch(/already merged|since /i)
   })
 
   it('draws every state of the server card', () => {

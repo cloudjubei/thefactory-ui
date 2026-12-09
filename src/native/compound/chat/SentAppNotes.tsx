@@ -2,6 +2,7 @@ import { Text, View } from 'react-native'
 import { appNoteRows } from '../../../headless/utils/appNotes'
 import { APP_NOTE_TEXT } from '../../../headless/utils/appNotesConstants'
 import type { AppNote } from '../../../headless/utils/appNotesTypes'
+import { sentNoteWhere } from '../../../headless/utils/chatRecordingView'
 import { nativeSpace } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
 import AppNoteNumber from './AppNoteNumber'
@@ -15,7 +16,7 @@ export interface SentAppNotesProps {
   align?: 'start' | 'end'
 }
 
-/** A message's notes under it: number, picture, what it points at and its note; an agent's in its colour. Native peer of web's `SentAppNotes`. */
+/** A message's notes under it: number, picture, what it points at, where on Overseer a note of Overseer itself was made, and its note; an agent's in its colour. Native peer of web's `SentAppNotes`. */
 export default function SentAppNotes({ notes, pictureSourceOf, align = 'end' }: SentAppNotesProps) {
   const { theme } = useNativeTheme()
   const rows = appNoteRows(notes)
@@ -29,37 +30,43 @@ export default function SentAppNotes({ notes, pictureSourceOf, align = 'end' }: 
         alignSelf: align === 'end' ? 'flex-end' : 'flex-start',
       }}
     >
-      {rows.map((row) => (
-        <View
-          key={row.id}
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: nativeSpace[3],
-            paddingHorizontal: nativeSpace[3],
-            paddingVertical: nativeSpace[2],
-            borderRadius: 8,
-            borderWidth: 1,
-            borderColor: theme.border.subtle,
-            backgroundColor: theme.surface.raised,
-          }}
-        >
-          <View accessibilityLabel={row.agent ? APP_NOTE_TEXT.agentNote(row.number) : undefined}>
-            <AppNoteNumber number={row.number} agent={row.agent} />
+      {rows.map((row, index) => {
+        const where = notes[index] ? sentNoteWhere(notes[index]) : ''
+        return (
+          <View
+            key={row.id}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: nativeSpace[3],
+              paddingHorizontal: nativeSpace[3],
+              paddingVertical: nativeSpace[2],
+              borderRadius: 8,
+              borderWidth: 1,
+              borderColor: theme.border.subtle,
+              backgroundColor: theme.surface.raised,
+            }}
+          >
+            <View accessibilityLabel={row.agent ? APP_NOTE_TEXT.agentNote(row.number) : undefined}>
+              <AppNoteNumber number={row.number} agent={row.agent} />
+            </View>
+            <AppNotePicture
+              row={row}
+              size="small"
+              source={row.screenshotFile ? pictureSourceOf?.(row.screenshotFile) : undefined}
+            />
+            <Text style={{ flexShrink: 1, fontSize: 13, color: theme.text.primary }}>
+              <Text style={{ fontWeight: '600' }}>{row.label}</Text>
+              {where ? (
+                <Text style={{ fontSize: 11, color: theme.text.muted }}>{` ${where}`}</Text>
+              ) : null}
+              {row.comment ? (
+                <Text style={{ color: theme.text.secondary }}>{` — ${row.comment}`}</Text>
+              ) : null}
+            </Text>
           </View>
-          <AppNotePicture
-            row={row}
-            size="small"
-            source={row.screenshotFile ? pictureSourceOf?.(row.screenshotFile) : undefined}
-          />
-          <Text style={{ flexShrink: 1, fontSize: 13, color: theme.text.primary }}>
-            <Text style={{ fontWeight: '600' }}>{row.label}</Text>
-            {row.comment ? (
-              <Text style={{ color: theme.text.secondary }}>{` — ${row.comment}`}</Text>
-            ) : null}
-          </Text>
-        </View>
-      ))}
+        )
+      })}
     </View>
   )
 }

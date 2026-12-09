@@ -32,6 +32,22 @@ export {
 export { DOCKER_DISK_TEXT } from './utils/dockerDiskConstants'
 export type { DockerDisk, DockerDiskFacts } from './utils/dockerDiskTypes'
 export {
+  useMachineCheckLimits,
+  type MachineCheckLimitsControls,
+} from './hooks/useMachineCheckLimits'
+export { MachineCheckLimitsStore } from './hooks/machineCheckLimitsStore'
+export {
+  machineCheckLimitsAfterReset,
+  machineCheckLimitsAfterSave,
+  machineCheckLimitSourceText,
+  machineCheckLimitsView,
+  machineCheckLimitText,
+  machineCheckLimitValueText,
+  parseMachineCheckLimit,
+} from './utils/machineCheckLimits'
+export * from './utils/machineCheckLimitsConstants'
+export type * from './utils/machineCheckLimitsTypes'
+export {
   useDependencySelector,
   type FeatureLike,
   type StoryLike,
@@ -873,7 +889,19 @@ export type { ParsedDataUri } from './utils/dataUriTypes'
 
 // Keyboard-shortcut combo parsing + matching + pretty-printing.
 // `Mod` resolves to ⌘ or Ctrl based on the consumer's `ShortcutsModifier`.
-export { comboMatches, prettyCombo } from './utils/comboMatcher'
+export {
+  comboMatches,
+  comboOfKeyEvent,
+  prettyCombo,
+  shortcutMayFire,
+  type ComboKeyEvent,
+  type ShortcutTarget,
+} from './utils/comboMatcher'
+export {
+  SHORTCUT_CAPTURE_ATTRIBUTE,
+  SHORTCUT_KEYS,
+  SHORTCUT_LABELS,
+} from './utils/shortcutsConstants'
 
 // Tool-call preview helpers — shared between web + native tool-preview
 // renderers so a single source of truth governs extraction logic and the
@@ -2229,6 +2257,7 @@ export type {
   ChatContextLike,
   ChatLiveStateLike,
   ChatMessageLike,
+  ChatMessageRecordingLike,
   MessageUsageLike,
   PendingQuestionGrant,
   UserAsk,
@@ -2359,13 +2388,135 @@ export {
   removePendingMessage,
   restoreUnsent,
   serializeChatDraft,
+  seedChatDraft,
   setDraftAppNotes,
+  setDraftRecordings,
   setDraftVideoMarks,
   takeOutgoing,
   takePending,
   type ChatDraftTake,
   type TakenChatDraft,
 } from './utils/chatDraft'
+export { draftRecordingsOf, mergeDraftRecordings } from './utils/chatDraftRecordings'
+export type { AssistantSeed, OpenAssistantWith } from './utils/assistantTypes'
+export { useOpenAssistantWith } from './hooks/useOpenAssistantWith'
+
+// The recorder behind "Report an issue": a clip of the screen the host hands
+// over, with the page's changes (rrweb), console, network, errors and
+// diagnostics, each timed from the clip start and redacted; sent into a chat
+// as a clip plus its bundle.
+export { Recorder } from './api/Recorder'
+export { ClipRecorder } from './api/ClipRecorder'
+export { RecordingTaps, recordingTaps } from './api/RecordingTaps'
+export {
+  ConsoleRecorderSource,
+  DiagnosticsRecorderSource,
+  DomRecorderSource,
+  ErrorsRecorderSource,
+  NetworkRecorderSource,
+  type NetworkRecorderSourceOptions,
+} from './api/recorderSources'
+export { RecordingUploadError, postChatRecording, uploadRecording } from './api/recordingUpload'
+export { useRecorder, type UseRecorder } from './hooks/useRecorder'
+export {
+  CHAT_RECORDINGS_PATH,
+  RECORDER_BODY_MAX,
+  RECORDER_CLIP_MIME_TYPES,
+  RECORDER_CLIP_NAME,
+  RECORDER_CLIP_TIMESLICE_MS,
+  RECORDER_CONSOLE_LEVELS,
+  RECORDER_CUT_MARK,
+  RECORDER_DIAGNOSTICS_INTERVAL_MS,
+  RECORDER_DISPLAY_MEDIA_OPTIONS,
+  RECORDER_LOCAL_PROTOCOL,
+  RECORDER_LOCAL_ROOT,
+  RECORDER_SCREEN_UNAVAILABLE,
+  RECORDER_TEXT_MAX,
+  RECORDING_UPLOAD_FAILED,
+} from './utils/recorderConstants'
+export {
+  bodyTextOf,
+  chatRecordingsUrlOf,
+  clipMimeTypeOf,
+  consoleTextOf,
+  cutText,
+  headersOf,
+  localAddressOf,
+  reasonOf,
+  recordingManifestOf,
+  recordingTimeOf,
+  uncapturedInputSelector,
+  withoutLocalAddress,
+  wsSocketUrlOf,
+} from './utils/recorderUtils'
+export type * from './utils/recorderTypes'
+
+// Report an issue on Overseer itself: report mode's steps (pointing, recording,
+// review, opening), the pill's reading, the review's rows, and the hand-over to
+// a new Assistant chat; App pages shown add their streams while a clip runs.
+export {
+  ProjectAppRecordRelay,
+  projectAppRecordRelay,
+  type ProjectAppRecordFrame,
+} from './api/ProjectAppRecordRelay'
+export {
+  useReportIssue,
+  type UseReportIssue,
+  type UseReportIssueOptions,
+} from './hooks/useReportIssue'
+export {
+  markedToast,
+  overseerElementSelector,
+  recordingPillOf,
+  recordingRefWithProject,
+  regionInPicture,
+  reportClock,
+  reportIssueMarkRows,
+  reportIssueOpenLabel,
+  reportIssueReducer,
+  reportIssueSeed,
+  reportIssueStreamRows,
+  reportIssueWhere,
+  screenAccessBlocked,
+  stoppedAtCap,
+  withOverseerProject,
+} from './utils/reportIssue'
+export {
+  REPORT_ISSUE_CAP_SLACK_MS,
+  REPORT_ISSUE_CHROME_ATTRIBUTE,
+  REPORT_ISSUE_IDLE,
+  REPORT_ISSUE_OUTER_HTML_MAX,
+  REPORT_ISSUE_STREAMS,
+  REPORT_ISSUE_TEXT,
+  REPORT_ISSUE_TICK_MS,
+  REPORT_ISSUE_TOAST_MS,
+  REPORT_ISSUE_WARN_LEFT_MS,
+} from './utils/reportIssueConstants'
+export type * from './utils/reportIssueTypes'
+export {
+  evidenceProjectOf,
+  evidenceProjectOptions,
+  filesBesideRecordings,
+  marksBesideRecordings,
+  recordingClips,
+  recordingDraftLine,
+  recordingMarksOf,
+  recordingRefsOf,
+  recordingSentLine,
+  recordingTickRows,
+  recordingTitle,
+  replaceRecording,
+  sentNoteWhere,
+  sentRecordingTitle,
+  withEvidenceProject,
+  withRecordingTick,
+  withoutRecording,
+} from './utils/chatRecordingView'
+export {
+  CHAT_RECORDING_NO_PROJECT_VALUE,
+  CHAT_RECORDING_TEXT,
+} from './utils/chatRecordingViewConstants'
+export type * from './utils/chatRecordingViewTypes'
 export { ChatDraftStore } from './utils/chatDraftStore'
 export {
   ChatAttachmentUploadStore,
@@ -3455,6 +3606,7 @@ export {
   appPageMarks,
   appNoteRect,
   appNoteRows,
+  appNoteShowPage,
   appNotesSummary,
   appNoteTargetOfArea,
   appNoteTargetOfPick,
@@ -3497,6 +3649,7 @@ export type {
   AppNotePage,
   AppNotePageName,
   AppNoteRow,
+  AppNoteShowPage,
   AppNoteSocket,
   AppNoteSource,
   AppNoteTarget,
@@ -4034,7 +4187,11 @@ export {
   processAlreadyOnBaseSignOff,
   processNamedLandingConfirm,
   processNamedLandingInput,
+  processNamedLandingAsks,
+  processNamedLandingShown,
   processNothingToMergeSignOff,
+  processReportApproveWords,
+  processSignOffWayless,
 } from './utils/processAlreadyLanded'
 export {
   PROCESS_ACCEPT_REPORT_COPY,
@@ -4453,8 +4610,10 @@ export {
   optimisticMirrorRun,
   parkPendingAnswerKey,
   processAnswerPendingLine,
+  processResumeAnswer,
   processRunAnswering,
   processRunRecordIsStale,
+  processRunAnsweredDone,
   processRunShownWhileAnswering,
 } from './utils/processRunAnswer'
 export { PROCESS_ANSWER_PENDING_FALLBACK } from './utils/processRunAnswerConstants'
@@ -4501,6 +4660,7 @@ export {
   PROCESS_INTEGRATION_DETAILS_HEAD,
   PROCESS_INTEGRATION_NEVER_TRIED,
   PROCESS_INTEGRATION_SHADOW,
+  PROCESS_INTEGRATION_WAYLESS,
   PROCESS_INTEGRATION_PR_LINK,
   PROCESS_INTEGRATION_RETRY,
   PROCESS_INTEGRATION_RETRY_HEAD,

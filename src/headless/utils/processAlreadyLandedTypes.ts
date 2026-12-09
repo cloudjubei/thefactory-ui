@@ -12,10 +12,10 @@ export interface ProcessRunLandingPreview {
 
 /** "Finish as already landed" on an approved run whose work did not land, as the run page offers it. */
 export interface ProcessAlreadyLandedOffer {
-  /** "Nothing to merge — this work was already on <base> (since <commit>)." */
+  /** "Nothing to merge — this work was already on <base> (since <commit>)."; "Done — nothing changed in the repo." for a branch that committed nothing. */
   text: string
-  /** The commit the base has held the work since, in full. */
-  sha: string
+  /** The commit the base has held the work since, in full; none where the branch committed nothing. */
+  sha?: string
   /** The features of its story the run worked, as dependencies, and whether finishing makes each done. */
   features: Array<{ dependency: string; title: string; becomesDone: boolean }>
   label: string
@@ -49,8 +49,11 @@ export interface ProcessNothingToMergeSignOff {
   approveLabel: string
   /** What accepting does. */
   approveDoes: string
-  /** What accepting sends: nothing is merged, so nothing more is asked. */
-  decision: ProcessIntegrationDecision
+  /**
+   * What accepting sends where an approval must carry a way: the first offered —
+   * nothing is merged, so nothing more is asked. Absent: it sends no way at all.
+   */
+  decision?: ProcessIntegrationDecision
 }
 
 /** What a person names the work as merged by: the pull request that brought it in, or the commit on the base. */

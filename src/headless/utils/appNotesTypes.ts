@@ -225,8 +225,13 @@ export type AppNoteRow = {
   /** What the picture shows when there is no screenshot: the element's text, or nothing for an area. */
   pictureText: string
   pictureKind: 'element' | 'area'
+  /** A page beside the chat can show it: false for a note made on Overseer itself. */
+  showable: boolean
   screenshotFile?: string
 }
+
+/** The page beside the chat that shows a note: its project's app or website. */
+export type AppNoteShowPage = { kind: 'app' | 'website'; projectId: string }
 
 export interface AppNoteComposerProps {
   appNotes?: AppNote[]

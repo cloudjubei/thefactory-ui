@@ -33,7 +33,11 @@ import type {
 } from '../api'
 import { useApi, useAuth, type UploadChatFile } from '../api'
 import { ChatAttachmentUploadStore } from '../utils/chatAttachmentUploads'
-import type { ChatContextCheckpointEvent, VideoMarkedMoment } from 'thefactory-tools/types'
+import type {
+  ChatContextCheckpointEvent,
+  ChatRecordingRef,
+  VideoMarkedMoment,
+} from 'thefactory-tools/types'
 import { ChatContextCheckpointLog } from '../utils/ChatContextCheckpointLog'
 import { chatContextCheckpointOfEvent } from '../utils/chatContextFill'
 import { errorStatus } from '../api/errorMessage'
@@ -138,6 +142,8 @@ export type ChatSendOptions = {
   appNotes?: AppNote[]
   /** Moments the person marked on the chat's videos. */
   videoMarks?: VideoMarkedMoment[]
+  /** Recordings kept in this chat (`POST /chat-recordings` answered them). A recording alone is enough to send. */
+  recordings?: ChatRecordingRef[]
   /**
    * The backend refused one of the marks: nothing was sent, and the reason goes by the mark
    * rather than in the chat's send error.
@@ -145,7 +151,10 @@ export type ChatSendOptions = {
   onVideoMarkRefused?: (reason: string) => void
 }
 
-type SentChatMessage = ChatMessage & { videoMarks?: VideoMarkedMoment[] }
+type SentChatMessage = ChatMessage & {
+  videoMarks?: VideoMarkedMoment[]
+  recordings?: ChatRecordingRef[]
+}
 
 export type ChatsContextValue = {
   /** True once the first chat-list fetch for the active project has completed. */
@@ -383,6 +392,7 @@ function buildUserMessage(
   files?: string[],
   videoMarks?: VideoMarkedMoment[],
   appNotes?: AppNote[],
+  recordings?: ChatRecordingRef[],
 ): SentChatMessage {
   const ts = nowIso()
   const notes = appNotesToSend(appNotes ?? [])
@@ -395,6 +405,7 @@ function buildUserMessage(
     ...(files && files.length > 0 ? { files } : {}),
     ...(videoMarks && videoMarks.length > 0 ? { videoMarks } : {}),
     ...(notes.length > 0 ? { appNotes: notes } : {}),
+    ...(recordings && recordings.length > 0 ? { recordings } : {}),
   }
 }
 
@@ -1104,11 +1115,13 @@ export function createChatsContext(deps: CreateChatsContextDeps): {
         const trimmed = content.trim()
         const videoMarks = options.videoMarks ?? []
         const appNotes = appNotesToSend(options.appNotes ?? [])
+        const recordings = options.recordings ?? []
         if (
           trimmed.length === 0 &&
           !attachments?.length &&
           videoMarks.length === 0 &&
-          appNotes.length === 0
+          appNotes.length === 0 &&
+          recordings.length === 0
         )
           return false
 
@@ -1130,7 +1143,7 @@ export function createChatsContext(deps: CreateChatsContextDeps): {
         // call resolves — the finally then leaves the live state (isSending /
         // cliRunId) for the run's terminal `cli:run-update` to clear.
         let detachedCli = false
-        const userMessage = buildUserMessage(trimmed, attachments, videoMarks, appNotes)
+        const userMessage = buildUserMessage(trimmed, attachments, videoMarks, appNotes, recordings)
         try {
           const { settings, systemPrompt } = buildToolSettings(ctx)
 

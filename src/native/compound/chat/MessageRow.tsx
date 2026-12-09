@@ -9,6 +9,12 @@ import type { ChatFileSaving } from '../../../headless/utils/chatFileSaveTypes'
 import type { ChatVideoAttachments } from '../../../headless/utils/videoAttachmentTypes'
 import SentAppNotes from './SentAppNotes'
 import MessageFiles from './MessageFiles'
+import SentRecordings from './SentRecordings'
+import {
+  filesBesideRecordings,
+  marksBesideRecordings,
+  recordingRefsOf,
+} from '../../../headless/utils/chatRecordingView'
 import { IconToolbox } from '../../icons'
 import type {
   AlwaysAllowScope,
@@ -551,7 +557,9 @@ function MessageRow({
     : rawModelStr && modelDisplayName(rawModelStr)
   const modelDotColor = cliTag ? cliDotColor(cliTag.cli) : theme.accent.primary
   const usageSource = messageUsageSourceLabel(msg.usage, msg.model)
-  const files = msg.files
+  const recordings = recordingRefsOf(msg.recordings)
+  const otherFiles = filesBesideRecordings(msg.files, recordings)
+  const otherMarks = marksBesideRecordings(msg.videoMarks, recordings)
 
   return (
     <View
@@ -857,14 +865,22 @@ function MessageRow({
           </View>
         )}
 
-        {(isUser || isAssistant) && (files?.length || msg.videoMarks?.length) ? (
+        {isUser && recordings.length ? (
+          <SentRecordings
+            recordings={recordings}
+            {...(msg.videoMarks?.length ? { videoMarks: msg.videoMarks } : {})}
+            {...(videoAttachments ? { videoAttachments } : {})}
+          />
+        ) : null}
+
+        {(isUser || isAssistant) && (otherFiles.length || otherMarks.length) ? (
           <MessageFiles
-            paths={files ?? []}
+            paths={otherFiles}
             align={isUser ? 'end' : 'start'}
             {...(attachmentImages ? { images: attachmentImages } : {})}
             {...(videoAttachments ? { videoAttachments } : {})}
             {...(isAssistant && fileSaving ? { saving: fileSaving } : {})}
-            {...(msg.videoMarks?.length ? { videoMarks: msg.videoMarks } : {})}
+            {...(otherMarks.length ? { videoMarks: otherMarks } : {})}
           />
         ) : null}
 

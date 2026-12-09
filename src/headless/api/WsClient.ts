@@ -1,5 +1,7 @@
 import ReconnectingWebSocket from 'reconnecting-websocket'
 import type { Options as RWSOptions } from 'reconnecting-websocket'
+import { recordingTaps } from './RecordingTaps'
+import { wsSocketUrlOf } from '../utils/recorderUtils'
 
 export type WsEventHandler<T = unknown> = (data: T) => void
 
@@ -94,7 +96,9 @@ export class WsClient {
    */
   send(message: object): boolean {
     if (!this.socket || this.state !== 'open') return false
-    this.socket.send(JSON.stringify(message))
+    const frame = JSON.stringify(message)
+    this.socket.send(frame)
+    this.tapFrame('out', frame)
     return true
   }
 
@@ -116,10 +120,24 @@ export class WsClient {
     }
   }
 
+  private tapFrame(direction: 'in' | 'out', frame: string) {
+    if (!recordingTaps.listening()) return
+    recordingTaps.emit({
+      kind: 'ws',
+      at: Date.now(),
+      url: wsSocketUrlOf(this.baseUrl),
+      direction,
+      size: frame.length,
+      body: frame,
+    })
+  }
+
   private onMessage(ev: MessageEvent) {
+    const frame = String(ev.data)
+    this.tapFrame('in', frame)
     let parsed: unknown
     try {
-      parsed = JSON.parse(String(ev.data))
+      parsed = JSON.parse(frame)
     } catch {
       return
     }

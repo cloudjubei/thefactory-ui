@@ -70,6 +70,18 @@ describe('AppNoteRows', () => {
     expect(rows[0]!.getAttribute('data-linked')).toBe('false')
   })
 
+  it('offers no Show on page for a note on Overseer itself', () => {
+    const overseer: AppNote = {
+      id: 'o',
+      projectId: '',
+      comment: '',
+      targets: [{ kind: 'element', selector: '#s', outerHtml: '<button>Save</button>' }],
+      source: { kind: 'overseer', path: '/stories', title: 'Stories' },
+    }
+    const view = render(<AppNoteRows notes={[NOTES[0]!, overseer]} onShowNote={vi.fn()} />)
+    expect(view.getAllByLabelText('Show it on the page')).toHaveLength(1)
+  })
+
   it('collapses to one line with a chevron and opens again', () => {
     const view = render(<AppNoteRows notes={NOTES} />)
     const toggle = view.getByLabelText('Collapse notes')

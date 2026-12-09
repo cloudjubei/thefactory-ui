@@ -79,3 +79,10 @@ export const PROCESS_INTEGRATION_SHADOW = {
   integratingBadge: PROCESS_RUN_WORDS.bringingIn,
   awaitingBadge: PROCESS_RUN_WORDS.notBroughtIn,
 } as const
+
+/** An attempt to bring work in that recorded no way of doing it, said without naming one. */
+export const PROCESS_INTEGRATION_WAYLESS = {
+  busy: (baseRef: string) => `Bringing the work into ${baseRef}…`,
+  done: (baseRef: string) => `Brought into ${baseRef}`,
+  failed: (baseRef: string) => `Not brought into ${baseRef}`,
+} as const

@@ -1,6 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef } from 'react'
 import type { ReactNode } from 'react'
-import { comboMatches, prettyCombo as pretty } from '../../../headless'
+import {
+  SHORTCUT_CAPTURE_ATTRIBUTE,
+  comboMatches,
+  prettyCombo as pretty,
+  shortcutMayFire,
+} from '../../../headless'
 import type { ShortcutsModifier } from '../../../headless/types/settings'
 
 export type ShortcutHandler = (e: KeyboardEvent) => boolean | void
@@ -11,6 +16,8 @@ export type Shortcut = {
   handler: ShortcutHandler
   description?: string
   scope?: 'global' | 'list' | 'panel' | 'modal'
+  /** Fires inside text fields too, with or without a modifier held. */
+  firesInEditable?: boolean
 }
 
 export type ShortcutsApi = {
@@ -43,15 +50,15 @@ export function ShortcutsProvider({ modifier, children }: ShortcutsProviderProps
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null
       const tag = (target?.tagName || '').toLowerCase()
-      const isEditable =
-        (target && target.isContentEditable) ||
-        tag === 'input' ||
-        tag === 'textarea' ||
-        tag === 'select'
+      const editable =
+        !!target?.isContentEditable || tag === 'input' || tag === 'textarea' || tag === 'select'
+      const capturing = !!target?.hasAttribute?.(SHORTCUT_CAPTURE_ATTRIBUTE)
+      const modified = e.metaKey || e.ctrlKey || e.altKey || e.shiftKey
 
       for (const sc of mapRef.current.values()) {
         try {
-          if (isEditable && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey) continue
+          const firesInEditable = sc.firesInEditable === true
+          if (!shortcutMayFire({ editable, capturing, modified, firesInEditable })) continue
           if (comboMatches(sc.comboKeys, e, modifier)) {
             const res = sc.handler(e)
             if (res !== false) {

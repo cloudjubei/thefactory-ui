@@ -30,6 +30,46 @@ export const FAKE_BACKEND_NO_RECORD_CODE = 'FAKE_BACKEND_NO_RECORD'
 
 export const FAKE_BACKEND_BAD_BODY_CODE = 'FAKE_BACKEND_BAD_BODY'
 
+/** The media type a file is uploaded as: its route is handed the bytes, never JSON. */
+export const FAKE_BACKEND_RAW_BODY_MEDIA_TYPE = 'application/octet-stream'
+
+/** Why the real backend refuses a chat's file or recording, word for word where it has words. */
+export const FAKE_CHAT_ATTACHMENT_REFUSED = {
+  badContext: '`context` must be a chat context, as JSON.',
+  notProjectChat: (projectId: string) => `The chat is not one of project ${projectId}'s chats.`,
+  noFile: 'The upload carries no file.',
+  noName: 'The upload names no file.',
+  notAChatVideo: 'This chat has no such video.',
+  clip: (clip: string) => `${clip} is not a video attached in this chat.`,
+  kept: (clip: string) =>
+    `${clip} has a recording already: a clip keeps the one recording first sent with it.`,
+} as const
+
+/** The `code` a refused recording answers with, as the real backend's. */
+export const FAKE_CHAT_RECORDING_REFUSED_CODE = 'RECORDING_REFUSED'
+
+/** The folder each chat's files are kept in, below the attachment store, before its number. */
+export const FAKE_CHAT_ATTACHMENT_DIR_PREFIX = 'fake-chat-'
+
+/** Where a chat's files are kept below a project, as the real store keeps them. */
+export const FAKE_CHAT_ATTACHMENTS_DIR = '.factory/attachments'
+
+/** What a recording's bundle path ends in, beside its clip. */
+export const FAKE_RECORDING_BUNDLE_SUFFIX = '.recording'
+
+/** The streams a recording may hold, in the recorder's order. */
+export const FAKE_RECORDING_STREAM_NAMES: readonly string[] = [
+  'video',
+  'console',
+  'network',
+  'errors',
+  'dom',
+  'diagnostics',
+]
+
+/** How a recording with no clip names its bundle, before its number. */
+export const FAKE_CHAT_RECORDING_NAME_PREFIX = 'recording-'
+
 export const FAKE_BACKEND_BAD_REQUEST_CODE = 'FAKE_BACKEND_BAD_REQUEST'
 
 export const FAKE_BACKEND_FAILED_CODE = 'FAKE_BACKEND_FAILED'

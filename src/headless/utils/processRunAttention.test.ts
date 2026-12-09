@@ -176,6 +176,23 @@ describe('processRunAttentionSection', () => {
     ).toBe('merging')
   })
 
+  it('never puts a run of a process that changes no repo under Merging', () => {
+    const stuck = approved({
+      status: 'running',
+      integration: { mode: 'merge', status: 'integrating', at: 2 },
+    })
+    const repoFree = { ...stuck, plan: { ...stuck.plan, repoEffects: 'none' as const } }
+    expect(processRunAttentionSection(repoFree, NOW)).toBe('running')
+  })
+
+  it('never puts an attempt on a branch that committed nothing under Merging', () => {
+    const run = approved({
+      status: 'running',
+      integration: { mode: 'merge', status: 'integrating', committedNothing: true, at: 2 },
+    })
+    expect(processRunAttentionSection(run, NOW)).toBe('running')
+  })
+
   it('puts approved work that was not merged under Needs you — someone has to try again', () => {
     expect(
       processRunAttentionSection(

@@ -133,6 +133,24 @@ describe('composerAnswerNote', () => {
     )
     expect(composerAnswerNote('ok', [], [])).toBe('ok')
   })
+  it('names the recordings’ clips and bundles among the files', () => {
+    expect(
+      composerAnswerNote(
+        'look',
+        ['a.png'],
+        [],
+        [
+          {
+            clip: 'c/clip.webm',
+            bundle: 'c/clip.webm.recording',
+            streams: ['video'],
+            ticked: ['video'],
+          },
+          { clip: null, bundle: 'c/r.recording', streams: ['console'], ticked: [] },
+        ],
+      ),
+    ).toBe('look\n\nFiles: a.png, c/clip.webm, c/clip.webm.recording, c/r.recording')
+  })
 })
 
 describe('reviewDecisionNoteMetadata', () => {
@@ -220,6 +238,35 @@ describe('composerAnswerHandBack', () => {
         { text: 'Wait', attachments: [] },
       ),
     ).toEqual({ text: 'Wait', attachments: ['a.png'] })
+  })
+
+  it('hands back the refused message’s recordings ahead of any kept since, each once', () => {
+    const rec = (name: string) => ({
+      clip: null,
+      bundle: `.factory/attachments/c/${name}.recording`,
+      streams: ['console' as const],
+      ticked: [],
+    })
+    expect(
+      composerAnswerHandBack(
+        { ...sent, recordings: [rec('a')] },
+        { text: '', attachments: [], recordings: [rec('b'), rec('a')] },
+      ),
+    ).toEqual({
+      text: 'Ship it',
+      attachments: ['.factory/attachments/plan.pdf'],
+      recordings: [rec('a'), rec('b')],
+    })
+    expect(
+      composerAnswerHandBack(
+        { ...sent, recordings: [] },
+        { text: '', attachments: [], recordings: [rec('b')] },
+      ),
+    ).toEqual({
+      text: 'Ship it',
+      attachments: ['.factory/attachments/plan.pdf'],
+      recordings: [rec('b')],
+    })
   })
 
   it('hands nothing back for a message with app notes, which the composer still holds', () => {

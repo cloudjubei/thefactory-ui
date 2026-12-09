@@ -12,8 +12,10 @@ import {
   optimisticMirrorRun,
   parkPendingAnswerKey,
   processAnswerPendingLine,
+  processRunAnsweredDone,
   processRunAnswering,
   processRunRecordIsStale,
+  processResumeAnswer,
   processRunShownWhileAnswering,
 } from './processRunAnswer'
 import { PROCESS_ANSWER_PENDING_FALLBACK } from './processRunAnswerConstants'
@@ -139,6 +141,113 @@ describe('optimisticAnsweredRun', () => {
         'retry',
       ),
     ).toBeUndefined()
+  })
+})
+
+describe('optimisticAnsweredRun at a sign-off that changes no repo', () => {
+  const signOff = (over: RunInput = {}, after: ProcessRun['plan']['steps'] = []): ProcessRun =>
+    run({
+      plan: {
+        steps: [
+          { id: 'report', name: 'Report', kind: 'report' },
+          { id: 'sign-off', name: 'Sign-off', kind: 'gate' },
+          ...after,
+        ],
+      } as unknown as ProcessRun['plan'],
+      ledger: [
+        { id: 'r1', stepId: 'report', iteration: 1, status: 'done', outcome: 'passed' },
+        { id: 'g1', stepId: 'sign-off', iteration: 1, status: 'running' },
+      ] as ProcessRun['ledger'],
+      park: { reason: 'gate', stepId: 'sign-off', message: 'Read the report.', parkedAt: 6 },
+      ...over,
+    })
+  const repoFree = (over: RunInput = {}, after: ProcessRun['plan']['steps'] = []) => {
+    const stopped = signOff({ workBranch: undefined, ...over }, after)
+    return { ...stopped, plan: { ...stopped.plan, repoEffects: 'none' as const } }
+  }
+  const cleanup = [
+    { id: 'cleanup', name: 'Cleanup', kind: 'cleanup' },
+  ] as ProcessRun['plan']['steps']
+
+  it('reads an approval that ends a run of a process changing no repo as done at once', () => {
+    const shown = optimisticAnsweredRun(repoFree(), 'approve')
+    expect(shown?.status).toBe('succeeded')
+    expect(shown && 'park' in shown).toBe(false)
+    expect(shown && 'cursor' in shown).toBe(false)
+    expect(shown?.integration).toBeUndefined()
+    expect(shown?.ledger.at(-1)).toMatchObject({
+      stepId: 'sign-off',
+      status: 'done',
+      outcome: 'passed',
+    })
+    expect(shown?.ledger[0]).toEqual(repoFree().ledger[0])
+  })
+
+  it('reads it done when only a cleanup follows, and of a run that holds a branch from before', () => {
+    expect(optimisticAnsweredRun(repoFree({}, cleanup), 'approve')?.status).toBe('succeeded')
+    const branched = repoFree({ workBranch: { name: 'factory/x', baseRef: 'main', baseSha: 'b' } })
+    expect(optimisticAnsweredRun(branched, 'approve')?.integration).toBeUndefined()
+    expect(optimisticAnsweredRun(branched, 'approve')?.status).toBe('succeeded')
+  })
+
+  it('reads the last approval of a run on no work branch as done', () => {
+    expect(optimisticAnsweredRun(signOff({ workBranch: undefined }), 'approve')?.status).toBe(
+      'succeeded',
+    )
+  })
+
+  it('reads a way-less approval of work whose branch committed nothing as done, nothing changed', () => {
+    const shown = optimisticAnsweredRun(signOff({}, cleanup), 'approve', { wayless: true })
+    expect(shown?.status).toBe('succeeded')
+    expect(shown?.integration).toEqual({ status: 'already-landed', committedNothing: true, at: 6 })
+  })
+
+  it('assumes nothing of an approval that brings work in, or that more work follows', () => {
+    expect(optimisticAnsweredRun(signOff(), 'approve')).toBeUndefined()
+    expect(optimisticAnsweredRun(signOff(), 'approve', { wayless: false })).toBeUndefined()
+    const more = [{ id: 'publish', name: 'Publish', kind: 'agent' }] as ProcessRun['plan']['steps']
+    expect(optimisticAnsweredRun(repoFree({}, more), 'approve')).toBeUndefined()
+    expect(optimisticAnsweredRun(signOff({}, more), 'approve', { wayless: true })).toBeUndefined()
+  })
+
+  it('assumes nothing of a run changing a repo on a branch, approved at a last gate that is no sign-off', () => {
+    const confirm = run({
+      plan: {
+        steps: [
+          { id: 'report', name: 'Report', kind: 'report' },
+          { id: 'confirm', name: 'Confirm', kind: 'gate', gateKind: 'publish' },
+          ...cleanup,
+        ],
+      } as unknown as ProcessRun['plan'],
+      park: { reason: 'gate', stepId: 'confirm', message: 'Confirm?', parkedAt: 6 },
+    })
+    expect(optimisticAnsweredRun(confirm, 'approve')).toBeUndefined()
+    expect(optimisticAnsweredRun(confirm, 'approve', { wayless: true })).toBeUndefined()
+    expect(optimisticAnsweredRun({ ...confirm, workBranch: undefined }, 'approve')?.status).toBe(
+      'succeeded',
+    )
+  })
+
+  it('assumes nothing of a group’s leg or a nested run, nor of any other answer', () => {
+    expect(
+      optimisticAnsweredRun(signOff({ groupRunId: 'g' }, cleanup), 'approve', { wayless: true }),
+    ).toBeUndefined()
+    expect(optimisticAnsweredRun(repoFree({ groupRunId: 'g' }), 'approve')).toBeUndefined()
+    expect(optimisticAnsweredRun(repoFree({ parentRunId: 'p' }), 'approve')).toBeUndefined()
+    expect(optimisticAnsweredRun(repoFree(), 'request-changes')).toBeUndefined()
+    expect(optimisticAnsweredRun(repoFree(), 'reject')).toBeUndefined()
+  })
+
+  it('is what is shown while a way-less approval is on its way', () => {
+    const stopped = signOff({}, cleanup)
+    const answering = processRunAnswering(stopped, {
+      choice: 'approve',
+      parkedAt: 6,
+      wayless: true,
+    })
+    expect(processRunShownWhileAnswering(stopped, answering)?.status).toBe('succeeded')
+    const withWay = processRunAnswering(stopped, { choice: 'approve', parkedAt: 6 })
+    expect(processRunShownWhileAnswering(stopped, withWay)).toBe(stopped)
   })
 })
 
@@ -290,5 +399,31 @@ describe('parkPendingAnswerKey', () => {
     expect(
       parkPendingAnswerKey(processParkAnswersView(offered), { choice: 'approve' }),
     ).toBeUndefined()
+  })
+})
+
+describe('processRunAnsweredDone', () => {
+  it('holds while an answer is on its way and the run shown already reads as done', () => {
+    expect(processRunAnsweredDone({ status: 'succeeded' }, { choice: 'approve' })).toBe(true)
+  })
+
+  it('does not hold with no answer on its way, or a run still going or stopped', () => {
+    expect(processRunAnsweredDone({ status: 'succeeded' }, undefined)).toBe(false)
+    expect(processRunAnsweredDone({ status: 'running' }, { choice: 'retry' })).toBe(false)
+    expect(processRunAnsweredDone({ status: 'parked' }, { choice: 'approve' })).toBe(false)
+  })
+})
+
+describe('processResumeAnswer', () => {
+  it('marks an approval that chose no way of bringing the work in as way-less', () => {
+    expect(processResumeAnswer('approve')).toEqual({ choice: 'approve', wayless: true })
+  })
+
+  it('sends an approval with a way chosen, and any other answer, as it is', () => {
+    expect(processResumeAnswer('approve', undefined, { mode: 'merge' })).toEqual({
+      choice: 'approve',
+    })
+    expect(processResumeAnswer('request-changes')).toEqual({ choice: 'request-changes' })
+    expect(processResumeAnswer('retry', 'rebase')).toEqual({ choice: 'retry', recovery: 'rebase' })
   })
 })

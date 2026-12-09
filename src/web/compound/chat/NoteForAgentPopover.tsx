@@ -1,9 +1,18 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import {
+  useContext,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+} from 'react'
 import { createPortal } from 'react-dom'
 
 import { VIDEO_MARK_TEXT } from '../../../headless'
 import { Button } from '../../primitives/Button'
 import { Textarea } from '../../primitives/Textarea'
+import { NoteForAgentPopoverHost } from './noteForAgentPopoverHost'
 
 export type NoteForAgentPopoverProps = {
   /** What it opens from, which it stays beside. */
@@ -61,6 +70,7 @@ export default function NoteForAgentPopover({
   const [place, setPlace] = useState<CSSProperties>()
   const rootRef = useRef<HTMLDivElement>(null)
   const titleId = useId()
+  const host = useContext(NoteForAgentPopoverHost)
 
   useLayoutEffect(() => {
     const follow = () => {
@@ -91,7 +101,7 @@ export default function NoteForAgentPopover({
       ref={rootRef}
       role="dialog"
       aria-labelledby={titleId}
-      className="ui-tooltip flex max-w-[calc(100vw-16px)] flex-col gap-2 p-2.5"
+      className="ui-tooltip pointer-events-auto flex max-w-[calc(100vw-16px)] flex-col gap-2 p-2.5"
       style={{ position: 'fixed', width: WIDTH_PX, ...place }}
       onKeyDown={(event) => {
         if (event.key === 'Escape') {
@@ -126,6 +136,6 @@ export default function NoteForAgentPopover({
         </Button>
       </div>
     </div>,
-    document.body,
+    host ?? document.body,
   )
 }

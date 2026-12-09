@@ -37,8 +37,6 @@ export const CAPABILITY_SECTION_TOOL_SETS_NOTE =
 
 export const CAPABILITY_SECTION_FLAGS = 'Automatic actions'
 
-export const CAPABILITY_SECTION_SIGN_OFF = 'Sign-off'
-
 /** Where a group's device automation and tool sets are actually chosen. */
 export const CAPABILITY_PER_PROJECT = 'Each project turns this on in its own settings.'
 

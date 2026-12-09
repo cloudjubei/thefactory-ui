@@ -7,6 +7,7 @@ import {
   appPageMarks,
   appNoteRect,
   appNoteRows,
+  appNoteShowPage,
   appNotesOf,
   appNotesSummary,
   appNotesToSend,
@@ -233,6 +234,7 @@ describe('appNoteRows and appNotesSummary', () => {
         agent: false,
         pictureText: 'Upgrade',
         pictureKind: 'element',
+        showable: true,
         screenshotFile: '.factory/attachments/u.png',
       },
       {
@@ -244,11 +246,47 @@ describe('appNoteRows and appNotesSummary', () => {
         agent: true,
         pictureText: '',
         pictureKind: 'area',
+        showable: true,
       },
     ])
   })
   it('lists every note on one line for a collapsed list', () => {
     expect(appNotesSummary(appNoteRows(notes))).toBe('1. “Upgrade” button  ·  2. Area on Billing')
+  })
+})
+
+describe('appNoteShowPage', () => {
+  const note = (source: AppNote['source'], projectId = 'p'): AppNote => ({
+    id: 'a',
+    projectId,
+    comment: '',
+    targets: [],
+    ...(source ? { source } : {}),
+  })
+  it('opens the app of an app note, or of a note with no source', () => {
+    expect(appNoteShowPage(note({ kind: 'app', title: 'Billing' }))).toEqual({
+      kind: 'app',
+      projectId: 'p',
+    })
+    expect(appNoteShowPage(note(undefined, 'q'))).toEqual({ kind: 'app', projectId: 'q' })
+  })
+  it('opens the website of a website note', () => {
+    expect(appNoteShowPage(note({ kind: 'website', url: 'https://acme.dev' }))).toEqual({
+      kind: 'website',
+      projectId: 'p',
+    })
+  })
+  it('has no page for a note on Overseer itself, whatever project it carries', () => {
+    expect(appNoteShowPage(note({ kind: 'overseer', path: '/stories', title: 'Stories' }))).toBe(
+      null,
+    )
+    expect(
+      appNoteShowPage(note({ kind: 'overseer', path: '/stories', title: 'Stories' }, '')),
+    ).toBe(null)
+  })
+  it('marks an Overseer note row as not showable', () => {
+    const [row] = appNoteRows([note({ kind: 'overseer', path: '/stories', title: 'Stories' })])
+    expect(row?.showable).toBe(false)
   })
 })
 

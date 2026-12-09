@@ -312,13 +312,22 @@ function ChatBodyInner({
   pendingQueue,
 }: ChatBodyProps) {
   const { isSending, pendingAssistant } = liveState
-  const composerNow = useRef({ text: inputValue, attachments: inputProps?.attachments ?? [] })
-  composerNow.current = { text: inputValue, attachments: inputProps?.attachments ?? [] }
+  const composerNow = useRef({
+    text: inputValue,
+    attachments: inputProps?.attachments ?? [],
+    recordings: inputProps?.recordings,
+  })
+  composerNow.current = {
+    text: inputValue,
+    attachments: inputProps?.attachments ?? [],
+    recordings: inputProps?.recordings,
+  }
   const handBackRefused = (sent: Parameters<typeof composerAnswerHandBack>[0]) => {
     const back = composerAnswerHandBack(sent, composerNow.current)
     if (!back) return
     onInputChange(back.text)
     inputProps?.onChangeAttachments?.(back.attachments)
+    if (back.recordings) inputProps?.onChangeRecordings?.(back.recordings)
   }
   // Hosts rarely pass chatTitle; derive it from this chat's context id so
   // sendChatMessage cards name the sender instead of "an agent".
@@ -722,9 +731,15 @@ function ChatBodyInner({
                     text: content,
                     attachments: attachments ?? [],
                     appNotes: meta?.appNotes,
+                    recordings: meta?.recordings,
                   }
                   if (route.kind === 'decision-note') {
-                    const note = composerAnswerNote(content, attachments ?? [], meta?.appNotes)
+                    const note = composerAnswerNote(
+                      content,
+                      attachments ?? [],
+                      meta?.appNotes,
+                      meta?.recordings,
+                    )
                     return answerDecisionCardWithNote(route.grant, note).then((ok) => {
                       if (ok) addDecidedLine(route.grant.id, COMPOSER_ANSWER_TEXT.noteSent)
                       else handBackRefused(sent)
@@ -732,7 +747,12 @@ function ChatBodyInner({
                     })
                   }
                   if (route.kind === 'run-gate-note') {
-                    const note = composerAnswerNote(content, attachments ?? [], meta?.appNotes)
+                    const note = composerAnswerNote(
+                      content,
+                      attachments ?? [],
+                      meta?.appNotes,
+                      meta?.recordings,
+                    )
                     return ownRun.answerGate(reviewGateNoteAnswer(note)).then((ok) => {
                       if (!ok) handBackRefused(sent)
                       return ok
@@ -743,6 +763,7 @@ function ChatBodyInner({
                         text: content,
                         attachments,
                         ...(meta?.appNotes?.length ? { appNotes: meta.appNotes } : {}),
+                        ...(meta?.recordings?.length ? { recordings: meta.recordings } : {}),
                       })
                     : onSend(content, attachments, meta)
                 }}

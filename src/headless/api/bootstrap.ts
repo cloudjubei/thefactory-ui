@@ -9,7 +9,7 @@
  * function value (which would otherwise produce `Authorization: Basic
  * btoa(':')` and overwrite the bearer we want).
  */
-import type { AxiosError, InternalAxiosRequestConfig } from 'axios'
+import type { AxiosError, AxiosResponse, InternalAxiosRequestConfig } from 'axios'
 import { client } from './generated/client.gen'
 import type { ConfigureBackendClientOptions } from './ApiContext'
 import { readBackendStarting } from './backendStartup'
@@ -18,9 +18,38 @@ import {
   isGitReauthorizationResponse,
   recordGitReauthorization,
 } from './gitCredentialReauthorization'
+import { recordingTaps } from './RecordingTaps'
+import { headersOf } from '../utils/recorderUtils'
 
 let activeRequestInterceptorId: number | null = null
 let activeResponseInterceptorId: number | null = null
+
+const requestStartedAt = new WeakMap<object, number>()
+
+function tapExchange(
+  config: InternalAxiosRequestConfig | undefined,
+  response: AxiosResponse | undefined,
+  failure: string | undefined,
+): void {
+  if (!config || !recordingTaps.listening()) return
+  const at = Date.now()
+  const startedAt = requestStartedAt.get(config)
+  recordingTaps.emit({
+    kind: 'http',
+    at: startedAt ?? at,
+    method: (config.method ?? 'get').toUpperCase(),
+    url: client.instance.getUri(config),
+    ...(response ? { status: response.status } : {}),
+    ...(startedAt !== undefined ? { durationMs: at - startedAt } : {}),
+    ...(failure && !response ? { failure } : {}),
+    ...(headersOf(config.headers) ? { requestHeaders: headersOf(config.headers) } : {}),
+    ...(response && headersOf(response.headers)
+      ? { responseHeaders: headersOf(response.headers) }
+      : {}),
+    ...(config.data !== undefined ? { requestBody: config.data } : {}),
+    ...(response && response.data !== undefined ? { responseBody: response.data } : {}),
+  })
+}
 
 export function configureBackendClient({
   baseUrl,
@@ -45,16 +74,19 @@ export function configureBackendClient({
       if (token) {
         config.headers.set('Authorization', `Bearer ${token}`)
       }
+      if (recordingTaps.listening()) requestStartedAt.set(config, Date.now())
       return config
     },
   )
 
   activeResponseInterceptorId = client.instance.interceptors.response.use(
     (response) => {
+      tapExchange(response.config, response, undefined)
       onAuthorized()
       return response
     },
     (error: AxiosError) => {
+      tapExchange(error.config, error.response, error.message)
       if (isGitReauthorizationResponse(error)) recordGitReauthorization(error)
       else if (error.response?.status === 401) onUnauthorized()
       const starting = readBackendStarting(error)

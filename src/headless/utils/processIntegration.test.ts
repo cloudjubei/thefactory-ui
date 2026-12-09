@@ -640,3 +640,106 @@ describe('processIntegrationView — a conflict on landing sent to an agent', ()
     expect(processIntegrationView(landed)?.title).toBe('Merged into main as one commit')
   })
 })
+
+describe('a run that changed nothing in the repo', () => {
+  const DONE = 'Done — nothing changed in the repo.'
+  const repoFree = (over: Partial<ProcessRun> = {}): ProcessRun => {
+    const base = run(over)
+    return { ...base, plan: { ...base.plan, repoEffects: 'none' } }
+  }
+  const committedNothing = {
+    status: 'already-landed' as const,
+    committedNothing: true as const,
+    at: 2,
+  }
+  const oldEmpty = {
+    status: 'already-landed' as const,
+    mode: 'merge' as const,
+    sha: workBranch.baseSha,
+    landedBy: { commit: workBranch.baseSha, subject: 'An unrelated commit' },
+    at: 2,
+  }
+
+  it('reads work whose branch committed nothing as done, naming no commit and no merge', () => {
+    for (const integration of [committedNothing, oldEmpty]) {
+      const view = processIntegrationView(run({ integration }))
+      expect(view).toEqual({ tone: 'done', title: DONE, canRetry: false, busy: false })
+      expect(view?.title).not.toMatch(/merge|land|commit/i)
+    }
+  })
+
+  it('reads a process that changes no repo, holding a branch from before, the same once it ended', () => {
+    expect(processIntegrationView(repoFree({ integration: committedNothing }))?.title).toBe(DONE)
+    expect(processIntegrationView(repoFree({ integration: oldEmpty }))?.title).toBe(DONE)
+  })
+
+  it('shows nothing for a process that changes no repo with no attempt, or one under way', () => {
+    expect(processIntegrationView(repoFree())).toBeUndefined()
+    expect(processIntegrationView(repoFree({ workBranch: undefined }))).toBeUndefined()
+    expect(
+      processIntegrationView(
+        repoFree({ integration: { status: 'integrating', mode: 'merge', at: 1 } }),
+      ),
+    ).toBeUndefined()
+  })
+
+  it('still names the commit that already held work the branch did commit', () => {
+    const view = processIntegrationView(
+      run({ integration: { ...oldEmpty, sha: SHA, landedBy: { commit: SHA } } }),
+    )
+    expect(view?.sha).toBe(SHA)
+    expect(view?.title).not.toBe(DONE)
+  })
+
+  it('words an attempt that recorded no way without naming one', () => {
+    expect(
+      processIntegrationView(
+        run({ status: 'running', integration: { status: 'integrating', at: 1 } }),
+      )?.title,
+    ).toBe('Bringing the work into main…')
+    expect(processIntegrationView(run({ integration: { status: 'failed', at: 1 } }))?.title).toBe(
+      'Not brought into main',
+    )
+    expect(
+      processIntegrationView(run({ integration: { status: 'integrated', at: 1 } }))?.title,
+    ).toBe('Brought into main')
+  })
+
+  it('carries no Merging or Not merged badge', () => {
+    expect(
+      processIntegrationBadge(
+        repoFree({ integration: { status: 'integrating', mode: 'merge', at: 1 } }),
+      ),
+    ).toBeUndefined()
+    expect(processIntegrationBadge(repoFree())).toBeUndefined()
+    expect(processIntegrationBadge(run({ integration: committedNothing }))).toBeUndefined()
+  })
+
+  it('never reads an attempt under way on a branch that committed nothing as Merging', () => {
+    const integrating = {
+      status: 'integrating' as const,
+      mode: 'merge' as const,
+      committedNothing: true as const,
+      at: 1,
+    }
+    expect(
+      processIntegrationView(run({ status: 'running', integration: integrating })),
+    ).toBeUndefined()
+    expect(
+      processIntegrationBadge(run({ status: 'running', integration: integrating })),
+    ).toBeUndefined()
+    expect(
+      processIntegrationBadge(
+        run({ status: 'running', integration: { status: 'integrating', mode: 'merge', at: 1 } }),
+      )?.label,
+    ).toBe('Merging')
+  })
+
+  it('asks no way of bringing work in at its sign-off', () => {
+    const parked = repoFree({
+      status: 'parked',
+      park: { reason: 'gate', stepId: 'sign-off', message: 'm', parkedAt: 1 },
+    })
+    expect(isIntegratingApproval(parked, 'approve')).toBe(false)
+  })
+})

@@ -12,8 +12,8 @@ export interface CapabilitySettingsProps {
 /**
  * Native peer of [web's `CapabilitySettings`](../../../web/compound/settings/CapabilitySettings.tsx):
  * device automation, tool sets, connector write-back, auto-merge,
- * auto-follow-up and the recording at sign-off. Each stays off until it is
- * turned on, and the badge says what is on.
+ * and auto-follow-up. Each stays off until it is turned on, and the badge
+ * says what is on. The recording at sign-off is with the sign-off outputs.
  */
 export default function CapabilitySettings({ owner }: CapabilitySettingsProps) {
   const { theme } = useNativeTheme()

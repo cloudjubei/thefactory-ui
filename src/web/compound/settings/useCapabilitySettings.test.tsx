@@ -239,9 +239,11 @@ function panel(): UseCapabilitySettings {
 }
 
 function flag(id: string) {
-  const found = panel()
-    .view?.sections.flatMap((section) => section.rows)
-    .find((item) => item.id === id)
+  const view = panel().view
+  const found = [
+    ...(view?.sections.flatMap((section) => section.rows) ?? []),
+    ...(view ? [view.signOffRecording] : []),
+  ].find((item) => item.id === id)
   if (!found) throw new Error(`missing row ${id}`)
   return found
 }

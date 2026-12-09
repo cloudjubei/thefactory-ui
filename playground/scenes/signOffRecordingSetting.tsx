@@ -1,106 +1,74 @@
 import { useState, type ReactNode } from 'react'
 import {
-  SIGN_OFF_OUTPUT_COPY,
   capabilitySettingsView,
-  signOffOutputSettingViews,
-  signOffOutputsIntro,
   signOffRecordingSettingRow,
-  signOffTemplateChoices,
   type CapabilitySettingsInput,
-  type CapabilitySettingsRow,
   type CapabilitySettingsView,
 } from 'thefactory-ui/headless'
 import {
-  CapabilitySettingRow,
   CapabilitySettingsPanel,
   SegmentedControl,
   SignOffOutputSettingsPanel,
+  SignOffRecordingSetting,
 } from 'thefactory-ui/web'
 import type { Scene, SceneState } from '../showcase/types'
+import {
+  fakeSignOffOutputsProps,
+  GROUP_OFF,
+  GROUP_ON,
+  PROJECT_INHERITS,
+  PROJECT_OWN_OFF,
+  SCOPE_GROUP,
+} from './signOffRecordingSettingFixtures'
 
 const page = (node: ReactNode) => <div className="w-[720px] max-w-full p-4">{node}</div>
 const phone = (node: ReactNode) => <div className="w-[390px] max-w-full p-4">{node}</div>
 
 const noop = () => {}
-const kept = async () => true
 
-/** Where the recording-at-sign-off switch sits in a project's or group's Settings. */
+/**
+ * Where the recording-at-sign-off switch sits in a project's or group's
+ * Settings: `outputs` (B) ships; `capabilities` (A) and `actions` (C) were
+ * considered, and are kept here as the record of the choice.
+ */
 type Placement = 'capabilities' | 'outputs' | 'actions'
 
-const PLACEMENTS: readonly Placement[] = ['capabilities', 'outputs', 'actions']
+const PLACEMENTS: readonly Placement[] = ['outputs', 'capabilities', 'actions']
 
 const PLACEMENT_LABELS: Record<Placement, string> = {
-  capabilities: 'Own section',
-  outputs: 'With sign-off outputs',
-  actions: 'In automatic actions',
+  outputs: 'B · With sign-off outputs (ships)',
+  capabilities: 'A · Own section (considered)',
+  actions: 'C · In automatic actions (considered)',
 }
 
 const PLACEMENT_DESCRIPTIONS: Record<Placement, string> = {
-  capabilities:
-    'Ships. Capabilities gets a Sign-off section under Automatic actions, with this one switch. It is a capability like the others: one badge, one place to look.',
   outputs:
-    'The same switch at the top of Sign-off outputs, beside the Slack message and PR text it affects. Capabilities does not list it.',
+    'Ships (B). The switch heads the sign-off block, above the Slack message and PR text it affects, and that block is the last thing in project and group Settings. Capabilities does not list it.',
+  capabilities:
+    'Considered (A). Capabilities gets a Sign-off section under Automatic actions, with this one switch.',
   actions:
-    'One more row under Automatic actions, no new heading. The shortest page, but it reads as something agents do on their own.',
+    'Considered (C). One more row under Automatic actions, no new heading. The shortest page, but it reads as something agents do on their own.',
 }
 
-const PR_TEXT = { label: 'PR Text', templateNoteId: 'pr', perRepo: true }
-const SLACK = { label: 'Slack Message', templateNoteId: 'slack', perRepo: false }
-const NOTES = [
-  { id: 'pr', label: 'PR text template', kind: 'note' },
-  { id: 'slack', label: 'Slack post template', kind: 'note' },
-]
-
-const GROUP_ON: CapabilitySettingsInput = {
-  scope: 'group',
-  groupKind: 'MAIN',
-  own: { signOffRecording: true, autoFollowUp: true },
-}
-
-const PROJECT_INHERITS: CapabilitySettingsInput = {
-  scope: 'project',
-  groupTitle: 'Factory',
-  inherited: { signOffRecording: true },
-  toolSets: { ok: true, content: undefined },
-}
-
-const PROJECT_OWN_OFF: CapabilitySettingsInput = {
-  scope: 'project',
-  groupTitle: 'Factory',
-  own: { signOffRecording: false },
-  inherited: { signOffRecording: true },
-  toolSets: { ok: true, content: undefined },
-}
-
-const GROUP_OFF: CapabilitySettingsInput = { scope: 'group', groupKind: 'MAIN' }
-
-const SCOPE_GROUP: CapabilitySettingsInput = {
-  scope: 'group',
-  groupKind: 'SCOPE',
-  own: { signOffRecording: true },
-}
-
-const isRecording = (row: CapabilitySettingsRow) =>
-  row.action.kind === 'flag' && row.action.key === 'signOffRecording'
-
-/** The view with the recording row left out, for a placement that shows it elsewhere. */
-function withoutRecording(view: CapabilitySettingsView): CapabilitySettingsView {
+/** A (considered): the recording switch in a Sign-off section of its own in Capabilities. */
+function recordingOwnSection(view: CapabilitySettingsView): CapabilitySettingsView {
   return {
     ...view,
-    sections: view.sections
-      .map((section) => ({ ...section, rows: section.rows.filter((row) => !isRecording(row)) }))
-      .filter((section) => section.rows.length > 0 || section.note),
+    sections: [
+      ...view.sections,
+      { id: 'sign-off', heading: 'Sign-off', rows: [view.signOffRecording] },
+    ],
   }
 }
 
-/** The view with the recording row moved under Automatic actions. */
+/** C (considered): the recording switch as one more row under Automatic actions. */
 function recordingInActions(view: CapabilitySettingsView): CapabilitySettingsView {
-  const row = signOffRecordingSettingRow(view)
-  const rest = withoutRecording(view)
   return {
-    ...rest,
-    sections: rest.sections.map((section) =>
-      section.id === 'flags' && row ? { ...section, rows: [...section.rows, row] } : section,
+    ...view,
+    sections: view.sections.map((section) =>
+      section.id === 'flags'
+        ? { ...section, rows: [...section.rows, view.signOffRecording] }
+        : section,
     ),
   }
 }
@@ -118,74 +86,94 @@ function Capabilities({ view }: { view: CapabilitySettingsView }) {
 }
 
 function Outputs({ input, recording }: { input: CapabilitySettingsInput; recording?: ReactNode }) {
-  const owner =
-    input.scope === 'group'
-      ? { kind: 'group' as const, groupId: 'factory' }
-      : { kind: 'project' as const, projectId: 'web' }
   return (
     <div className="flex flex-col gap-4">
       {recording}
-      <SignOffOutputSettingsPanel
-        views={signOffOutputSettingViews({
-          own: input.scope === 'group' ? [PR_TEXT, SLACK] : [],
-          ownNotes: input.scope === 'group' ? NOTES : [],
-          notesRead: true,
-          ...(input.scope === 'project'
-            ? {
-                mainGroup: {
-                  id: 'factory',
-                  title: 'Factory',
-                  type: 'MAIN' as const,
-                  signOffOutputs: [PR_TEXT, SLACK],
-                },
-                groupNotes: NOTES,
-              }
-            : {}),
-        })}
-        own={input.scope === 'group' ? [PR_TEXT, SLACK] : []}
-        choices={signOffTemplateChoices(input.scope === 'group' ? NOTES : [])}
-        noNotes={
-          input.scope === 'group'
-            ? SIGN_OFF_OUTPUT_COPY.noNotesGroup
-            : SIGN_OFF_OUTPUT_COPY.noNotesProject
-        }
-        intro={signOffOutputsIntro(owner, input.scope === 'group' ? 'Factory' : 'Web', 'MAIN')}
-        canAdd
-        error={null}
-        busy={false}
-        onSave={kept}
-        onRemove={kept}
-      />
+      <SignOffOutputSettingsPanel {...fakeSignOffOutputsProps(input)} />
     </div>
+  )
+}
+
+/** The sign-off block as Settings shows it, last: the recording switch, then the outputs. */
+function SignOffBlock({ input }: { input: CapabilitySettingsInput }) {
+  const row = signOffRecordingSettingRow(capabilitySettingsView(input))
+  return (
+    <Outputs
+      input={input}
+      recording={
+        row ? (
+          <SignOffRecordingSetting
+            row={row}
+            busy={false}
+            error={null}
+            onToggle={noop}
+            onInherit={noop}
+          />
+        ) : null
+      }
+    />
   )
 }
 
 /** One placement of the switch, drawn with the real panels. */
 function Placed({ placement, input }: { placement: Placement; input: CapabilitySettingsInput }) {
   const view = capabilitySettingsView(input)
-  if (placement === 'capabilities') return <Capabilities view={view} />
+  if (placement === 'capabilities') return <Capabilities view={recordingOwnSection(view)} />
   if (placement === 'actions') return <Capabilities view={recordingInActions(view)} />
-  const row = signOffRecordingSettingRow(view)
   return (
     <div className="flex flex-col gap-8">
-      <Outputs
-        input={input}
-        recording={
-          row ? (
-            <div className="max-w-2xl rounded-lg border border-(--border-subtle) p-3">
-              <CapabilitySettingRow row={row} busy={false} onToggle={noop} onInherit={noop} />
-            </div>
-          ) : null
-        }
-      />
-      <Capabilities view={withoutRecording(view)} />
+      <Capabilities view={view} />
+      <SignOffBlock input={input} />
+    </div>
+  )
+}
+
+/** The sections a project's and a group's Settings show before the sign-off block, by name. */
+const SECTIONS_BEFORE: Record<'project' | 'group', readonly string[]> = {
+  project: [
+    'Tickets',
+    'Devices',
+    'Serving',
+    'Host checks',
+    'MCP servers',
+    'Delivery',
+    'Agent types',
+    'Capabilities',
+    'Tools',
+  ],
+  group: [
+    'Tickets',
+    'Slack',
+    'Recordings',
+    'Ticket tabs',
+    'MCP servers',
+    'Delivery',
+    'Agent types',
+    'Capabilities',
+    'Tools',
+  ],
+}
+
+/** A whole Settings column: the other sections by name, then the sign-off block, last. */
+function SettingsColumn({ input }: { input: CapabilitySettingsInput }) {
+  return (
+    <div className="flex flex-col gap-6">
+      {SECTIONS_BEFORE[input.scope].map((name) => (
+        <div
+          key={name}
+          className="max-w-2xl rounded-lg border border-dashed border-(--border-subtle) px-3 py-2 text-sm text-(--text-muted)"
+        >
+          {name}
+        </div>
+      ))}
+      <SignOffBlock input={input} />
     </div>
   )
 }
 
 /** The three placements on one board, with the switch above them, for the project and its group. */
 function ChoosePlacement() {
-  const [placement, setPlacement] = useState<Placement>('capabilities')
+  const [placement, setPlacement] = useState<Placement>('outputs')
   const [scope, setScope] = useState<'project' | 'group'>('project')
   return (
     <div className="flex flex-col gap-4">
@@ -230,51 +218,64 @@ export const SIGN_OFF_RECORDING_SETTING_SCENES: Scene[] = [
   {
     id: 'sign-off-recording-setting',
     title: 'Recording at sign-off setting',
-    component: 'CapabilitySettingsPanel',
+    component: 'SignOffOutputSettings, SignOffRecordingSetting, SignOffOutputSettingsPanel',
     group: 'Settings',
     wide: true,
     description:
-      'The switch that says a person records the work, e.g. a Loom, for the sign-off. Off unless turned on. A project takes its main group’s and can choose for itself. Off removes the recording area, the Loom pill and the walkthrough at sign-off.',
+      'The switch that says a person records the work, e.g. a Loom, for the sign-off. Off unless turned on. A project takes its main group’s and can choose for itself. Off removes the recording area, the Loom pill and the walkthrough at sign-off. It heads the sign-off block — with the sign-off outputs — which is the last thing in project and group Settings (placement B).',
     states: [
       {
-        id: 'choose-placement',
-        title: 'Pick a placement',
-        description: 'The three placements on one board, for a project and for its group.',
-        render: () => page(<ChoosePlacement />),
+        id: 'settings-project-last',
+        title: 'Project Settings: the sign-off block last',
+        description:
+          'The whole column: every other section first, then the recording switch and the sign-off outputs.',
+        render: () => page(<SettingsColumn input={PROJECT_INHERITS} />),
       },
-      ...placementStates,
+      {
+        id: 'settings-group-last',
+        title: 'Group Settings: the sign-off block last',
+        render: () => page(<SettingsColumn input={GROUP_ON} />),
+      },
       {
         id: 'group-off',
         title: 'Group, off',
         description: 'Unset is off: the group’s sign-off shows no recording.',
-        render: () => page(<Capabilities view={capabilitySettingsView(GROUP_OFF)} />),
+        render: () => page(<SignOffBlock input={GROUP_OFF} />),
       },
       {
         id: 'project-inherits',
         title: 'Project takes its group’s',
         description:
           'On because Factory turns it on. No way back to show: it already follows the group.',
-        render: () => page(<Capabilities view={capabilitySettingsView(PROJECT_INHERITS)} />),
+        render: () => page(<SignOffBlock input={PROJECT_INHERITS} />),
       },
       {
         id: 'project-own-off',
         title: 'Project chooses off',
         description:
           'Off on this project over the group’s on, with the way back to Factory’s setting.',
-        render: () => page(<Capabilities view={capabilitySettingsView(PROJECT_OWN_OFF)} />),
+        render: () => page(<SignOffBlock input={PROJECT_OWN_OFF} />),
       },
       {
         id: 'scope-group',
         title: 'Scope group',
         description:
           'Its automatic actions are locked, but this switch stays: the group’s own sign-off reads it.',
-        render: () => page(<Capabilities view={capabilitySettingsView(SCOPE_GROUP)} />),
+        render: () => page(<SignOffBlock input={SCOPE_GROUP} />),
       },
       {
         id: 'phone',
         title: 'On a phone',
-        render: () => phone(<Capabilities view={capabilitySettingsView(PROJECT_OWN_OFF)} />),
+        render: () => phone(<SignOffBlock input={PROJECT_OWN_OFF} />),
       },
+      {
+        id: 'choose-placement',
+        title: 'The placements weighed',
+        description:
+          'The record of the choice: B ships; A and C were considered. Switch between them for a project and its group.',
+        render: () => page(<ChoosePlacement />),
+      },
+      ...placementStates,
     ],
   },
 ]

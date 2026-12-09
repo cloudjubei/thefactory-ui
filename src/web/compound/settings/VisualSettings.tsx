@@ -1,4 +1,3 @@
-import { useCallback } from 'react'
 import {
   useAppSettings,
   AVAILABLE_THEMES,
@@ -9,9 +8,8 @@ import {
   type ShortcutsModifier,
   type Theme,
 } from '../../../headless'
-import { Button } from '../../primitives/Button'
 import BadgeSettings from './BadgeSettings'
-import { Input } from '../../primitives/Input'
+import ShortcutsSettings from './ShortcutsSettings'
 import {
   Select,
   SelectContent,
@@ -38,22 +36,6 @@ export type VisualSettingsProps = {
 
 export default function VisualSettings({ onOpenNotifications }: VisualSettingsProps = {}) {
   const { settings, setTheme, setUserPreferences } = useAppSettings()
-
-  const captureCombo = useCallback((e: React.KeyboardEvent<HTMLInputElement>): string => {
-    const parts: string[] = []
-    if (e.metaKey || e.ctrlKey) parts.push('Mod')
-    if (e.shiftKey) parts.push('Shift')
-    if (e.altKey) parts.push('Alt')
-    const key = e.key
-    if (key && key !== 'Shift' && key !== 'Meta' && key !== 'Control' && key !== 'Alt') {
-      if (key.length === 1) {
-        parts.push(key.toUpperCase())
-      } else {
-        parts.push(key)
-      }
-    }
-    return parts.length ? parts.join('+') : ''
-  }, [])
 
   const onShortcutChange = (keyName: keyof ShortcutsConfig, combo: string) => {
     setUserPreferences({
@@ -134,73 +116,11 @@ export default function VisualSettings({ onOpenNotifications }: VisualSettingsPr
 
       <BadgeSettings onOpenNotifications={onOpenNotifications} />
 
-      <div className="space-y-2 mt-8">
-        <h3 className="text-lg font-semibold">Keyboard Shortcuts</h3>
-        <p className="text-[12px] text-(--text-secondary)">
-          Click a field and press the desired key combination. Mod maps to your selected modifier
-          (Cmd on macOS, Ctrl on Windows/Linux).
-        </p>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-3">
-          <div>
-            <label className="block text-sm font-medium mb-1">Command Menu</label>
-            <Input
-              value={settings.userPreferences.shortcuts.commandMenu}
-              onChange={() => {}}
-              onKeyDown={(e) => {
-                e.preventDefault()
-                const v = captureCombo(e)
-                if (v) onShortcutChange('commandMenu', v)
-              }}
-              placeholder="Press keys..."
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium mb-1">New Story</label>
-            <Input
-              value={settings.userPreferences.shortcuts.newStory}
-              onChange={() => {}}
-              onKeyDown={(e) => {
-                e.preventDefault()
-                const v = captureCombo(e)
-                if (v) onShortcutChange('newStory', v)
-              }}
-              placeholder="Press keys..."
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium mb-1">Help Menu</label>
-            <Input
-              value={settings.userPreferences.shortcuts.help}
-              onChange={() => {}}
-              onKeyDown={(e) => {
-                e.preventDefault()
-                const v = captureCombo(e)
-                if (v) onShortcutChange('help', v)
-              }}
-              placeholder="Press keys..."
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium mb-1">Add Feature to UI Improvements</label>
-            <Input
-              value={settings.userPreferences.shortcuts.addUiFeature}
-              onChange={() => {}}
-              onKeyDown={(e) => {
-                e.preventDefault()
-                const v = captureCombo(e)
-                if (v) onShortcutChange('addUiFeature', v)
-              }}
-              placeholder="Press keys..."
-            />
-          </div>
-        </div>
-        <div className="mt-2">
-          <Button onClick={resetShortcutsToDefault} variant="outline">
-            Reset to defaults
-          </Button>
-        </div>
-      </div>
+      <ShortcutsSettings
+        shortcuts={settings.userPreferences.shortcuts}
+        onChange={onShortcutChange}
+        onReset={resetShortcutsToDefault}
+      />
     </div>
   )
 }

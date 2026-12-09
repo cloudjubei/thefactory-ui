@@ -14,6 +14,7 @@ import type {
   ChatBackgroundJobResult,
   ChatOpenChangesCard,
   ChatOpenQuestionsCard,
+  ChatRecordingRef,
   ProcessManagerChatCard,
   LLMCostSourceKind,
   UsageCompletenessReason,
@@ -145,6 +146,12 @@ export type MessageUsageLike = {
   cliTool?: string
 }
 
+/**
+ * A recording as a message carries it. Its clip is read loosely, as the generated API types leave
+ * a nullable string `unknown`; `recordingRefsOf` reads it back as a `ChatRecordingRef`.
+ */
+export type ChatMessageRecordingLike = Omit<ChatRecordingRef, 'clip'> & { clip: unknown }
+
 export type ChatMessageLike = {
   id?: string
   role: 'user' | 'assistant' | 'system' | 'tool' | string
@@ -169,6 +176,8 @@ export type ChatMessageLike = {
   videoMarks?: VideoMarkedMoment[]
   /** Things pointed at on a page with a note each: the person's on their message, an agent's on its reply. */
   appNotes?: AppNote[]
+  /** Recordings kept in the chat that the person's message carries: each clip with its marks and what it holds. */
+  recordings?: ChatMessageRecordingLike[]
   /** On a call that started a subagent: what that subagent said and called, in order. */
   subagentMessages?: ChatMessageLike[]
   /**

@@ -1,3 +1,4 @@
+import type { ChatRecordingRef } from 'thefactory-tools/types'
 import { attachmentDisplayName, isVideoPath } from 'thefactory-tools/utils'
 import {
   useCallback,
@@ -40,6 +41,10 @@ import { useChatDropTarget } from './ChatDropController'
 import VideoAttachmentCard from './VideoAttachmentCard'
 
 import AppNoteRows from './AppNoteRows'
+import ComposerEvidenceProject from './ComposerEvidenceProject'
+import ComposerRecordingRows from './ComposerRecordingRows'
+import { recordingClips } from '../../../headless/utils/chatRecordingView'
+import type { EvidenceProjectOption } from '../../../headless/utils/chatRecordingViewTypes'
 import AppPointingBar from './AppPointingBar'
 import ComposerAddMenu from './ComposerAddMenu'
 import { APP_NOTE_TEXT } from '../../../headless/utils/appNotesConstants'
@@ -53,6 +58,14 @@ export type ChatInputProps = AppNoteComposerProps & {
   attachments?: ChatInputAttachment[]
   onChange: (val: string) => void
   onChangeAttachments?: (next: ChatInputAttachment[]) => void
+  /** Recordings kept in the chat, waiting to go with the message (`useChatComposer`'s `recordings`). */
+  recordings?: ChatRecordingRef[]
+  /** Absent, the recordings are read-only: no ticks to change, no Remove, no Project to change. */
+  onChangeRecordings?: (next: ChatRecordingRef[]) => void
+  /** The projects the evidence of Overseer itself can be about. Absent, the app's projects. */
+  evidenceProjects?: readonly EvidenceProjectOption[]
+  /** Opens the folds of the recordings waiting, for a showcase scene. */
+  recordingsExpanded?: boolean
 
   /** Restore caret/selection when switching chats. */
   selectionStart?: number
@@ -123,6 +136,7 @@ export type ChatInputProps = AppNoteComposerProps & {
 }
 
 const MAX_INPUT_HEIGHT_PX = 250
+const NO_RECORDINGS: ChatRecordingRef[] = []
 
 export default function ChatInput({
   value,
@@ -140,6 +154,10 @@ export default function ChatInput({
   attachments,
   onChange,
   onChangeAttachments,
+  recordings = NO_RECORDINGS,
+  onChangeRecordings,
+  evidenceProjects,
+  recordingsExpanded = false,
   selectionStart,
   selectionEnd,
   onSelectionChange,
@@ -170,15 +188,18 @@ export default function ChatInput({
   const safeValue = value ?? ''
   const safeAttachments = attachments ?? []
   const markedVideos = videoAttachments?.marks ? videoMarkVideos(videoAttachments.marks.items) : []
-  const markedElsewhere = markedVideos.filter((path) => !safeAttachments.includes(path))
+  const clips = recordingClips(recordings)
+  const markedElsewhere = markedVideos.filter(
+    (path) => !safeAttachments.includes(path) && !clips.includes(path),
+  )
   const uploads = useChatUploads(attachmentUploads)
   const holdingForUpload = isChatUploading(uploads)
 
   const [flashBlocked, setFlashBlocked] = useState(false)
   const [submittingNotes, setSubmittingNotes] = useState(false)
   const noteSendingRef = useRef(false)
-  const draftRef = useRef({ value: safeValue, attachments: safeAttachments, appNotes })
-  draftRef.current = { value: safeValue, attachments: safeAttachments, appNotes }
+  const draftRef = useRef({ value: safeValue, attachments: safeAttachments, appNotes, recordings })
+  draftRef.current = { value: safeValue, attachments: safeAttachments, appNotes, recordings }
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const chatInputRef = useRef<HTMLDivElement>(null)
@@ -431,6 +452,7 @@ export default function ChatInput({
     onChange('')
     onChangeAttachments?.([])
     onChangeAppNotes?.([])
+    onChangeRecordings?.([])
     onSelectionChange?.({ selectionStart: 0, selectionEnd: 0 })
   }
 
@@ -445,21 +467,29 @@ export default function ChatInput({
       (!safeValue.trim() &&
         safeAttachments.length === 0 &&
         appNotes.length === 0 &&
+        recordings.length === 0 &&
         markedVideos.length === 0)
     )
       return
     if (noteSendingRef.current) return
+    const sentRecordings = recordings.length ? { recordings } : {}
     if (appNotes.length) {
       noteSendingRef.current = true
       setSubmittingNotes(true)
       try {
-        const sent = await onSend(safeValue, safeAttachments, { reason: 'user', appNotes })
+        const sent = await onSend(safeValue, safeAttachments, {
+          reason: 'user',
+          appNotes,
+          ...sentRecordings,
+        })
         // False means the transport did not take the message. The composer has
         // already put the notes back; clearing them here would empty the chips.
         if (clearOnSend && sent !== false) {
           // Picks stay editable during the send. Only consume the unchanged submitted objects.
           const current = draftRef.current
           onChangeAppNotes?.(current.appNotes.filter((pick) => !appNotes.includes(pick)))
+          if (recordings.length)
+            onChangeRecordings?.(current.recordings.filter((ref) => !recordings.includes(ref)))
           if (current.value === safeValue) {
             onChange('')
             onSelectionChange?.({ selectionStart: 0, selectionEnd: 0 })
@@ -476,7 +506,7 @@ export default function ChatInput({
         setSubmittingNotes(false)
       }
     } else {
-      void onSend(safeValue, safeAttachments, { reason: 'user' })
+      void onSend(safeValue, safeAttachments, { reason: 'user', ...sentRecordings })
       if (clearOnSend) clearInput()
     }
     requestAnimationFrame(() => {
@@ -583,6 +613,7 @@ export default function ChatInput({
     (safeValue.trim().length > 0 ||
       safeAttachments.length > 0 ||
       appNotes.length > 0 ||
+      recordings.length > 0 ||
       markedVideos.length > 0) &&
     isConfigured &&
     !holdingForUpload &&
@@ -592,7 +623,7 @@ export default function ChatInput({
 
   const resolvedPlaceholder =
     placeholder ??
-    (appNotes.length > 0
+    (appNotes.length > 0 || recordings.length > 0
       ? APP_NOTE_TEXT.messagePlaceholder
       : isConfigured
         ? 'Type your message…'
@@ -639,6 +670,7 @@ export default function ChatInput({
     !isThinking &&
     isConfigured &&
     appNotes.length === 0 &&
+    recordings.length === 0 &&
     Array.isArray(suggestedActions) &&
     suggestedActions.length > 0
 
@@ -682,6 +714,12 @@ export default function ChatInput({
               flashBlocked ? 'border-red-500 ring-2 ring-red-500/60' : '',
             ].join(' ')}
           >
+            <ComposerRecordingRows
+              recordings={recordings}
+              {...(onChangeRecordings ? { onChangeRecordings } : {})}
+              {...(videoAttachments ? { videoAttachments } : {})}
+              initialExpanded={recordingsExpanded}
+            />
             <AppNoteRows
               notes={appNotes}
               {...(onChangeAppNotes ? { onChangeNotes: onChangeAppNotes } : {})}
@@ -690,6 +728,13 @@ export default function ChatInput({
               {...(onShowNote ? { onShowNote } : {})}
               {...(linkedNoteId !== undefined ? { linkedNoteId } : {})}
               {...(onLinkNote ? { onLinkNote } : {})}
+            />
+            <ComposerEvidenceProject
+              notes={appNotes}
+              recordings={recordings}
+              {...(onChangeAppNotes ? { onChangeNotes: onChangeAppNotes } : {})}
+              {...(onChangeRecordings ? { onChangeRecordings } : {})}
+              {...(evidenceProjects ? { projects: evidenceProjects } : {})}
             />
             <div className="relative p-1">
               <FileMentionsTextarea
