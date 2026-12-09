@@ -3,10 +3,11 @@ import type { GroupReviewHandoffView } from '../utils/groupSignOffTypes'
 
 /** A manual confirmation belongs only to the preview and Slack destination shown when opened. */
 export function useGroupReviewHandoffConfirmation(view: GroupReviewHandoffView) {
-  const { action, text, destination } = view
+  const { action, text, destination, previewRefreshing } = view
   const [pending, setPending] = useState<{ text: string; url?: string; label?: string }>()
   const isCurrent =
     pending !== undefined &&
+    !previewRefreshing &&
     action === 'confirm-manual' &&
     pending.text === text &&
     pending.url === destination?.url &&
@@ -18,7 +19,7 @@ export function useGroupReviewHandoffConfirmation(view: GroupReviewHandoffView) 
   return {
     isCurrent,
     open: () => {
-      if (action === 'confirm-manual' && text !== undefined) {
+      if (!previewRefreshing && action === 'confirm-manual' && text !== undefined) {
         setPending({ text, url: destination?.url, label: destination?.label })
       }
     },

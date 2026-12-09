@@ -14,6 +14,7 @@ const api = vi.hoisted(() => ({
   bringInGroupSignOffPushed: vi.fn(),
   readSignOffOutput: vi.fn(),
   saveSignOffOutput: vi.fn(),
+  rewriteSignOffOutput: vi.fn(),
   readSignOffAttachment: vi.fn(),
   completeGroupSignOff: vi.fn(),
   holdGroupSignOffComplete: vi.fn(),
@@ -480,6 +481,107 @@ describe('review handoff delivery', () => {
   }
   const projected = (s: GroupSignOffStore) =>
     groupReviewHandoffView(s.getState().data!, s.getState())
+
+  it.each([
+    { delivery: 'ready', action: 'send' },
+    { delivery: 'manual-only', action: 'confirm-manual' },
+  ] as const)(
+    'blocks $action through the recording save and preview read',
+    async ({ delivery, action }) => {
+      const initial = handoffView(delivery)
+      const s = await readyToSend(initial)
+      const primary = 'https://www.loom.com/share/new-recording'
+      const recording = { ...initial.recording, primary }
+      const write = deferred<typeof recording>()
+      const read = deferred<GroupSignOffData>()
+      const updated = {
+        ...initial,
+        recording,
+        reviewHandoff: { ...initial.reviewHandoff!, text: primary },
+      }
+      api.saveGroupRecordingLink.mockReturnValueOnce(write.promise)
+      api.readGroupSignOff.mockReturnValueOnce(read.promise)
+      api.deliverGroupReviewHandoff.mockResolvedValue(updated)
+
+      const saving = s.saveRecordingLink(primary)
+      const duringWrite = s.deliverHandoff(action)
+      expect(api.deliverGroupReviewHandoff).not.toHaveBeenCalled()
+      expect(await duringWrite).toBe(false)
+
+      write.resolve(recording)
+      await vi.waitFor(() => expect(api.readGroupSignOff).toHaveBeenCalledTimes(2))
+      expect(projected(s)).toMatchObject({
+        text: initial.reviewHandoff?.text,
+        previewRefreshing: true,
+      })
+      const duringRead = s.deliverHandoff(action)
+      expect(api.deliverGroupReviewHandoff).not.toHaveBeenCalled()
+      expect(await duringRead).toBe(false)
+
+      read.resolve(updated)
+      expect(await saving).toBe(true)
+      expect(projected(s)).toMatchObject({ text: primary, action })
+      expect(projected(s)?.previewRefreshing).toBeUndefined()
+      await s.deliverHandoff(action)
+      expect(api.deliverGroupReviewHandoff).toHaveBeenCalledTimes(1)
+    },
+  )
+
+  it('blocks delivery until a rewritten output is reflected in the preview', async () => {
+    const initial = view('a', { reviewHandoff: handoffView('ready').reviewHandoff! })
+    api.readSignOffOutput.mockResolvedValueOnce(doc('a', 'original'))
+    const s = await readyToSend(initial)
+    const write = deferred<SignOffOutputDocument>()
+    const read = deferred<GroupSignOffData>()
+    api.rewriteSignOffOutput.mockReturnValueOnce(write.promise)
+    api.readGroupSignOff.mockReturnValueOnce(read.promise)
+
+    const rewriting = s.rewrite(KEY, 'detailed')
+    expect(await s.deliverHandoff('send')).toBe(false)
+    write.resolve(doc('b', 'rewritten'))
+    await vi.waitFor(() => expect(api.readGroupSignOff).toHaveBeenCalledTimes(2))
+    expect(await s.deliverHandoff('send')).toBe(false)
+    expect(api.deliverGroupReviewHandoff).not.toHaveBeenCalled()
+
+    read.resolve(view('b', { reviewHandoff: { ...initial.reviewHandoff!, text: 'rewritten' } }))
+    expect(await rewriting).toBe(true)
+    expect(projected(s)).toMatchObject({ text: 'rewritten', action: 'send' })
+  })
+
+  it('waits for a successful reread after a lost recording write response', async () => {
+    const initial = handoffView('manual-only')
+    const s = await readyToSend(initial)
+    api.saveGroupRecordingLink.mockRejectedValueOnce(new Error('Write response lost'))
+    api.readGroupSignOff.mockRejectedValueOnce(new Error('Offline'))
+    expect(await s.saveRecordingLink('https://www.loom.com/share/new-recording')).toBe(false)
+    expect(s.getState().readError).toBe('Offline')
+    expect(await s.deliverHandoff('confirm-manual')).toBe(false)
+    expect(api.deliverGroupReviewHandoff).not.toHaveBeenCalled()
+
+    const reviewHandoff = { ...initial.reviewHandoff!, text: 'Updated preview' }
+    api.readGroupSignOff.mockResolvedValueOnce({ ...initial, reviewHandoff })
+    await s.refresh()
+    expect(projected(s)).toMatchObject({ text: 'Updated preview', action: 'confirm-manual' })
+  })
+
+  it.each([
+    { delivery: 'ready', action: 'send' },
+    { delivery: 'manual-only', action: 'confirm-manual' },
+  ] as const)(
+    'does not start a recording link write during $action',
+    async ({ delivery, action }) => {
+      const initial = handoffView(delivery)
+      const s = await readyToSend(initial)
+      const pending = deferred<GroupSignOffData>()
+      api.deliverGroupReviewHandoff.mockReturnValueOnce(pending.promise)
+      const deliveryRequest = s.deliverHandoff(action)
+      const saving = s.saveRecordingLink('https://www.loom.com/share/new-recording')
+      expect(api.saveGroupRecordingLink).not.toHaveBeenCalled()
+      expect(await saving).toBe(false)
+      pending.resolve(initial)
+      await deliveryRequest
+    },
+  )
 
   it('marks the request pending synchronously and retries only after a recorded refusal', async () => {
     const s = await readyToSend()

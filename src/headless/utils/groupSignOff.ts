@@ -310,7 +310,13 @@ export function groupReviewHandoffView(
   data: GroupSignOffData,
   state?: Pick<
     GroupSignOffState,
-    'acting' | 'handoffUnconfirmed' | 'handoffRepeatedRefusal' | 'readError'
+    | 'acting'
+    | 'handoffUnconfirmed'
+    | 'handoffRepeatedRefusal'
+    | 'readError'
+    | 'recordingBusy'
+    | 'saving'
+    | 'rewriting'
   >,
 ): GroupReviewHandoffView | undefined {
   const handoff = data.reviewHandoff
@@ -334,10 +340,14 @@ export function groupReviewHandoffView(
           label: `${channel.name ? `#${channel.name.replace(/^#/, '')}` : 'Slack'}${channel.kind === 'thread' ? ' · ticket thread' : ' · channel'}`,
         }
       : undefined
+  const previewRefreshing = Boolean(
+    state?.recordingBusy || state?.saving.length || state?.rewriting.length,
+  )
   if (recorded && !tracking) {
     return {
       delivery,
       problems,
+      ...(previewRefreshing ? { previewRefreshing: true } : {}),
       ...(text !== undefined ? { text } : {}),
       ...(destination ? { destination } : {}),
       ...(pending === 'resume-tracking' ? { pending } : {}),
@@ -371,6 +381,7 @@ export function groupReviewHandoffView(
     ...(retryWithRisk && action === 'send' ? { retryWithRisk: true } : {}),
     ...(action ? { action } : {}),
     ...(tracking ? { tracking: true } : {}),
+    ...(!tracking && previewRefreshing ? { previewRefreshing: true } : {}),
     ...(!tracking && pending ? { pending } : {}),
   }
 }
