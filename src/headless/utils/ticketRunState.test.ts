@@ -260,7 +260,7 @@ describe('ticketRunState', () => {
       name: 'Group run',
       state: 'Running',
       label: 'Group run · Running',
-      hint: '2 projects · 0 merged',
+      hint: '2 projects · 0 of 2 done',
       tone: 'running',
       asks: false,
       live: true,

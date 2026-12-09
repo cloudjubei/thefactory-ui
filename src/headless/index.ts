@@ -4351,7 +4351,7 @@ export {
   processGroupLandingPlanLegIds,
   processGroupLegRows,
   processGroupParkView,
-  processGroupProgress,
+  processGroupTotalsLine,
   processGroupResumeInput,
   processGroupResumeRebuildLegIds,
   processGroupResumeView,

@@ -12,7 +12,7 @@ import {
   processGroupDraftsTicketUpdate,
   processGroupLegRows,
   processGroupParkView,
-  processGroupProgress,
+  processGroupTotalsLine,
   processGroupLandedNextView,
   processGroupLandingPlanLegIds,
   processGroupResumeInput,
@@ -161,19 +161,42 @@ describe('processGroupBadge', () => {
   })
 })
 
-describe('processGroupProgress', () => {
-  it('counts merged legs, leaving skipped and rejected ones out of both sides', () => {
+describe('processGroupTotalsLine', () => {
+  it('counts the projects done while some still go, leaving skipped and rejected ones out', () => {
     expect(
-      processGroupProgress({
+      processGroupTotalsLine({
         legs: [
           leg('a', { status: 'integrated' }),
-          leg('b', { status: 'rebuilding' }),
+          leg('b', { status: 'integrating', committedNothing: true }),
           leg('c', { status: 'skipped' }),
           leg('e', { status: 'rejected' }),
           leg('d'),
         ],
       }),
-    ).toEqual({ merged: 2, total: 3 })
+    ).toBe('3 projects · 2 of 3 done')
+  })
+
+  it.each([
+    ['every project merged work', [leg('a', { status: 'integrated' })], '1 project · 1 merged'],
+    [
+      'no project changed anything',
+      [
+        leg('a', { status: 'integrated', committedNothing: true }),
+        leg('b', { status: 'rebuilding', committedNothing: true }),
+      ],
+      '2 projects · 2 done · nothing changed',
+    ],
+    [
+      'some merged and some changed nothing',
+      [
+        leg('a', { status: 'integrated' }),
+        leg('b', { status: 'rebuild-failed' }),
+        leg('c', { status: 'integrated', committedNothing: true }),
+      ],
+      '3 projects · 2 merged · 1 nothing changed',
+    ],
+  ])('splits what the projects did once all are done: %s', (_, legs, line) => {
+    expect(processGroupTotalsLine({ legs })).toBe(line)
   })
 })
 
@@ -473,7 +496,7 @@ describe('processGroupCardView', () => {
     expect(processGroupCardView(parked)).toEqual({
       title: 'Messaging',
       badge: { label: 'Needs you', tone: 'on_hold' },
-      sub: '2 projects · 0 merged',
+      sub: '2 projects · 0 of 2 done',
       body: { text: 'tools stopped.', tone: 'on_hold' },
       cta: 'Open the group run',
     })
@@ -498,6 +521,60 @@ describe('processGroupCardView', () => {
         group({ status: 'succeeded', legs: [leg('a', { status: 'integrated' })] }),
       ).body,
     ).toEqual({ text: 'Done · every project merged', tone: 'done' })
+  })
+
+  it('says nothing changed in any project when no project committed anything', () => {
+    const view = processGroupCardView(
+      group({
+        status: 'succeeded',
+        legs: [
+          leg('a', { status: 'integrated', committedNothing: true }),
+          leg('b', { status: 'integrated', committedNothing: true }),
+        ],
+      }),
+    )
+    expect(view.sub).toBe('2 projects · 2 done · nothing changed')
+    expect(view.body).toEqual({ text: 'Done — nothing changed in any project', tone: 'done' })
+  })
+
+  it('says every project done when some merged work and some changed nothing', () => {
+    const view = processGroupCardView(
+      group({
+        status: 'succeeded',
+        legs: [
+          leg('a', { status: 'integrated' }),
+          leg('b', { status: 'integrated', committedNothing: true }),
+        ],
+      }),
+    )
+    expect(view.sub).toBe('2 projects · 1 merged · 1 nothing changed')
+    expect(view.body).toEqual({ text: 'Every project done', tone: 'done' })
+  })
+
+  it('says only done when it finished with a project that is not done', () => {
+    expect(
+      processGroupCardView(
+        group({
+          status: 'succeeded',
+          legs: [leg('a', { status: 'integrated' }), leg('b', { status: 'cancelled' })],
+        }),
+      ).body,
+    ).toEqual({ text: 'Done', tone: 'done' })
+  })
+
+  it('counts only the projects that merged work beside the rejected ones', () => {
+    expect(
+      processGroupCardView(
+        group({
+          status: 'succeeded',
+          legs: [
+            leg('a', { status: 'integrated' }),
+            leg('b', { status: 'integrated', committedNothing: true }),
+            leg('c', { status: 'rejected' }),
+          ],
+        }),
+      ).body?.text,
+    ).toBe('Done · 1 merged, 1 rejected')
   })
 
   it('counts the rejected projects when it finished with some', () => {

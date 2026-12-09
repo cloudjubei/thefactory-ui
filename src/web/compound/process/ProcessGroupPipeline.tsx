@@ -18,7 +18,7 @@ import {
   processGroupBadge,
   processGroupCanRevive,
   processGroupLegRows,
-  processGroupProgress,
+  processGroupTotalsLine,
   processGroupResumeRebuildLegIds,
   processGroupResumeView,
   processGroupWorkMs,
@@ -595,7 +595,7 @@ export type ProcessGroupRunHeaderProps = {
 }
 
 /**
- * A group run's header: its title and status over its projects merged, time
+ * A group run's header: its title and status over how many of its projects are done, time
  * and spend; Resume or Revive when it can be, add a project, its chat, Stop
  * while it runs and the ⋯ menu.
  */
@@ -610,7 +610,6 @@ export function ProcessGroupRunHeader({
   menu,
 }: ProcessGroupRunHeaderProps) {
   const badge = processGroupBadge(group)
-  const { merged, total } = processGroupProgress(group)
   const workMs = processGroupWorkMs(group.totals, now)
   const spend = costChipLabel(group.totals)
   return (
@@ -621,9 +620,7 @@ export function ProcessGroupRunHeader({
       pill={<StatusPill tone={badge.tone}>{badge.label}</StatusPill>}
       meta={
         <>
-          <span className="min-w-0 truncate">
-            {total} project{total === 1 ? '' : 's'} · {merged} merged
-          </span>
+          <span className="min-w-0 truncate">{processGroupTotalsLine(group)}</span>
           {workMs !== undefined ? (
             <DurationChip
               label={formatProcessDuration(workMs)}
