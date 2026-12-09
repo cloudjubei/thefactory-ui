@@ -74,6 +74,33 @@ export const FAKE_ONE_COMMAND_STEPS: DeploymentStep[] = [
   },
 ]
 
+/** The package a fake project publishes to npm, and the version its package.json holds. */
+export const FAKE_NPM_PACKAGE = 'thefactory-ui'
+export const FAKE_NPM_FROM = '0.4.2'
+
+/** The files `npm pack --dry-run` lists for the fake package. */
+export const FAKE_NPM_FILES = [
+  { path: 'dist/index.js', size: 48_210 },
+  { path: 'dist/index.d.ts', size: 6_140 },
+  { path: 'dist/web/index.js', size: 131_904 },
+  { path: 'package.json', size: 1_320 },
+  { path: 'README.md', size: 2_048 },
+]
+
+/** The projects that use the fake package, and how they name it now. */
+export const FAKE_NPM_DEPENDENTS = [
+  { projectId: 'thefactory-overseer-web', from: '^0.4.2' },
+  { projectId: 'overseer-local', from: '~0.4.0' },
+]
+
+/** A package's release: build it, publish it to npm, then move the projects that use it. */
+export const FAKE_NPM_RELEASE_STEPS: DeploymentStep[] = [
+  { id: 'checkout-main', kind: 'checkout', branch: 'main' },
+  { id: 'build', kind: 'command', label: 'Build', command: 'npm run build' },
+  { id: 'publish', kind: 'publish-npm' },
+  { id: 'bump', kind: 'bump-dependents', branch: 'dev' },
+]
+
 export const fakeRecipe = (steps: DeploymentStep[]): DeploymentRecipe => ({
   version: 1,
   steps,

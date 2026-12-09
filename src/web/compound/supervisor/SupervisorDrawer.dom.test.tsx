@@ -29,7 +29,7 @@ describe('SupervisorDrawer', () => {
     expect(within(drawer).getByRole('heading', { name: 'Supervisor' })).toBeTruthy()
     expect(screen.getByText('TheFactory Tools')).toBeTruthy()
     expect(screen.getByText(/^On: answers routine stops/)).toBeTruthy()
-    expect(screen.getByText('7 of 10 running')).toBeTruthy()
+    expect(screen.getByText('7 of 10 working')).toBeTruthy()
     const meter = screen.getByRole('img', { name: '7 of 10 slots in use' })
     const cells = [...meter.querySelectorAll('[data-filled]')].map((c) =>
       c.getAttribute('data-filled'),

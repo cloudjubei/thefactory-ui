@@ -8,11 +8,13 @@ import type {
   DeploymentGroupRunRecord,
   DeploymentGroupStartBody,
   DeploymentGroupStarted,
+  DeploymentPackageVersion,
   DeploymentRunRecord,
   DeploymentStartBody,
   DeploymentStepLog,
 } from '../utils/deploymentTypes'
 import { client } from './generated/client.gen'
+import { getDeploymentPackage as getDeploymentPackageCall } from './generated/sdk.gen'
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' }
 
@@ -47,6 +49,14 @@ export async function saveDeploymentRecipe(
     throwOnError: true,
   })
   return data as DeploymentRecipe
+}
+
+/** The package the project's publish puts out, as its package.json holds it now; null when it has none. */
+export async function getDeploymentPackage(
+  projectId: string,
+): Promise<DeploymentPackageVersion | null> {
+  const { data } = await getDeploymentPackageCall({ path: { projectId }, throwOnError: true })
+  return (data as { package: DeploymentPackageVersion | null }).package
 }
 
 export async function listDeployments(projectId: string): Promise<DeploymentRunRecord[]> {

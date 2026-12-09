@@ -18,6 +18,7 @@ import {
   mcpServerConnectionBody,
   mcpServerConnectionDraftProblem,
   newConnectionScope,
+  npmConnectionBody,
   recordingSiteChoices,
   recordingSiteConnectionBody,
   slackClientIdProblem,
@@ -41,6 +42,7 @@ import Field from '../../primitives/Field'
 import { Input } from '../../primitives/Input'
 import SegmentedControl from '../../primitives/SegmentedControl'
 import { useClipboardHost } from '../ClipboardHostContext'
+import NpmConnectionForm from './NpmConnectionForm'
 import ProviderConnectionsForm from './ProviderConnectionsForm'
 
 export type NewConnectionFormProps = {
@@ -92,6 +94,7 @@ export default function NewConnectionForm({
       {kind === 'slack' ? <SlackPart {...part} /> : null}
       {kind === 'mcp-server' ? <McpServerPart {...part} /> : null}
       {kind === 'recording-site' ? <RecordingSitePart {...part} /> : null}
+      {kind === 'npm' ? <NpmPart {...part} /> : null}
     </View>
   )
 }
@@ -306,6 +309,19 @@ function McpServerPart({
         }}
       />
     </View>
+  )
+}
+
+function NpmPart({ scope, onCreate, onCreated, onCancel }: PartProps) {
+  return (
+    <NpmConnectionForm
+      onSubmit={async (draft) => {
+        const added = await onCreate(npmConnectionBody(draft, scope))
+        if (onCreated) onCreated(added, 'npm')
+        else onCancel()
+      }}
+      onCancel={onCancel}
+    />
   )
 }
 

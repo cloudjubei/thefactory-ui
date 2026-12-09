@@ -54,7 +54,7 @@ describe('SupervisorDrawer (native)', () => {
     expect(screen.getByRole('heading').textContent).toBe('Supervisor')
     expect(screen.getByText('TheFactory Tools')).toBeTruthy()
     expect(screen.getByText(/^On: answers routine stops/)).toBeTruthy()
-    expect(screen.getByText('7 of 10 running')).toBeTruthy()
+    expect(screen.getByText('7 of 10 working')).toBeTruthy()
     expect(screen.getByLabelText('7 of 10 slots in use')).toBeTruthy()
     expect(screen.getAllByTestId('slot-filled')).toHaveLength(7)
     expect(screen.getAllByTestId('slot-free')).toHaveLength(3)

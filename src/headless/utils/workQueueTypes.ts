@@ -13,10 +13,10 @@ export type WorkQueueRowState =
 /** The status token a state's chip takes. */
 export type WorkQueueTone = 'empty' | 'done' | 'running' | 'on_hold' | 'review' | 'queued'
 
-/** The live process runs against the cap, and the runs waiting for a slot. */
+/** The working process runs against the cap, and the runs waiting for a slot. */
 export interface WorkQueueSlots {
   cap: number
-  live: number
+  working: number
   waiting: readonly { runId: string; projectId: string; title: string; position: number }[]
 }
 
@@ -43,10 +43,10 @@ export interface WorkQueueRowView {
 export interface WorkQueueView {
   scope: WorkQueueScope
   rows: WorkQueueRowView[]
-  /** The cap in use, "7 of 10 running"; absent until the slots are read. */
+  /** The cap in use, "7 of 10 working"; absent until the slots are read. */
   capLine?: string
-  /** The live runs and the cap, for a slot meter; absent until the slots are read. */
-  slots?: { live: number; cap: number }
+  /** The working runs and the cap, for a slot meter; absent until the slots are read. */
+  slots?: { working: number; cap: number }
   /** No slot is free: queued work waits until a run finishes. */
   capReached: boolean
   /** Runs launched past the cap, waiting their turn. */

@@ -34,7 +34,7 @@ export function fakeWorkQueue(spy: () => Spy, empty = false): UseWorkQueue {
         wheres: { 'story:tools/a': 'Tools', 'story:tools/b': 'Tools', 'story:tools/c': 'Tools' },
         candidates,
       },
-      { slots: { cap: 10, live: 7, waiting: [] } },
+      { slots: { cap: 10, working: 7, waiting: [] } },
     ),
     candidates,
     loading: false,

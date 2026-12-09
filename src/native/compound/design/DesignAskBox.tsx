@@ -2,6 +2,8 @@ import { Text, View } from 'react-native'
 import { designAskSummary, useActiveProject, useDesignPreview } from '../../../headless'
 import type { DesignIndex } from '../../../headless/api'
 import type { DesignAskEntry } from '../../../headless/utils/toolAskCardTypes'
+import type { DesignDraftCases } from '../../../headless/utils/chatMadeLinksTypes'
+import { CHAT_MADE_TEXT } from '../../../headless/utils/chatMadeLinksConstants'
 import { nativeRadii } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
 
@@ -10,6 +12,8 @@ export type DesignAskBoxProps = {
   projectId?: string
   entries: DesignAskEntry[]
   newScreens: Array<{ name: string; closest: string[]; why: string }>
+  /** An HTML draft's cases: the choices it asks between and the variants each is drawn in. */
+  cases?: DesignDraftCases
 }
 
 function Pill({ tone, label }: { tone: 'review' | 'running'; label: string }) {
@@ -35,6 +39,7 @@ export function DesignAskSummaryBox({
   index,
   entries,
   newScreens,
+  cases,
 }: Omit<DesignAskBoxProps, 'projectId'> & { index: DesignIndex }) {
   const { theme, status } = useNativeTheme()
   const summary = designAskSummary(index, entries)
@@ -80,6 +85,18 @@ export function DesignAskSummaryBox({
       {summary.variants.length > 0 ? (
         <Text style={muted}>Variants, given once: {summary.variants.join(', ')}</Text>
       ) : null}
+      {cases?.choices.length ? (
+        <Text style={muted}>
+          {`${CHAT_MADE_TEXT.choices}: `}
+          <Text style={{ color: theme.text.primary }}>{cases.choices.join(' · ')}</Text>
+        </Text>
+      ) : null}
+      {cases?.variants.length ? (
+        <Text style={muted}>
+          {`${CHAT_MADE_TEXT.variants}: `}
+          <Text style={{ color: theme.text.primary }}>{cases.variants.join(' · ')}</Text>
+        </Text>
+      ) : null}
       {newScreens.map((n) => (
         <View
           key={n.name}
@@ -108,8 +125,15 @@ export function DesignAskSummaryBox({
  * card — each screen it files into, found or new, the states it replaces or
  * adds, the variants once, and why a new screen is not one it resembles.
  */
-export default function DesignAskBox({ projectId, entries, newScreens }: DesignAskBoxProps) {
+export default function DesignAskBox({ projectId, entries, newScreens, cases }: DesignAskBoxProps) {
   const active = useActiveProject().projectId ?? undefined
   const { index } = useDesignPreview(projectId ?? active)
-  return <DesignAskSummaryBox index={index} entries={entries} newScreens={newScreens} />
+  return (
+    <DesignAskSummaryBox
+      index={index}
+      entries={entries}
+      newScreens={newScreens}
+      {...(cases ? { cases } : {})}
+    />
+  )
 }

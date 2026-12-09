@@ -404,6 +404,7 @@ const LOOM_ITEMS: RunWalkthroughItem[] = [
 ]
 
 const loomState = (over: Partial<RunWalkthroughState> = {}): RunWalkthroughState => ({
+  recordingRequired: true,
   items: LOOM_ITEMS,
   sending: {},
   errors: {},
@@ -475,7 +476,18 @@ const loomLayoutStates: SceneState[] = LOOM_WALKTHROUGH_LAYOUTS.flatMap((layout)
   },
 ])
 
-function SignoffChips({ left, active = false }: { left: number; active?: boolean }) {
+function SignoffChips({
+  left,
+  active = false,
+  recorded = true,
+}: {
+  left: number
+  active?: boolean
+  recorded?: boolean
+}) {
+  const view = loomWalkthroughView(
+    loomState(recorded ? {} : { recordingRequired: false, items: [] }),
+  )
   const tabs = reviewTabs({
     screens: 0,
     walkthroughs: 0,
@@ -484,7 +496,7 @@ function SignoffChips({ left, active = false }: { left: number; active?: boolean
     testChecks: 1,
     buildChecks: 1,
     changedFiles: undefined,
-    loom: { total: 3, left },
+    ...(view ? { loom: { total: view.rows.length, left } } : {}),
   })
   const passed = (id: 'tests' | 'build' | 'report') =>
     ({
@@ -519,7 +531,7 @@ function SignoffChips({ left, active = false }: { left: number; active?: boolean
           />
         ))}
       </div>
-      {active ? (
+      {active && view ? (
         <div className="px-5 pb-5">
           {loomPanel(left === 0 ? { state: { items: recordedItems() } } : {})}
         </div>
@@ -751,6 +763,13 @@ export const TICKET_SCENES: Scene[] = [
         title: 'The chip, with steps left',
         description: 'It counts what is left to record, and carries no pass mark until nothing is.',
         render: () => page(<SignoffChips left={2} />),
+      },
+      {
+        id: 'not-recorded',
+        title: 'Work not recorded at sign-off',
+        description:
+          'Recording at sign-off is off for this run’s project or group: no Loom chip and no walkthrough, only Report, Tests and Build.',
+        render: () => page(<SignoffChips left={0} recorded={false} />),
       },
       {
         id: 'chip-opened',

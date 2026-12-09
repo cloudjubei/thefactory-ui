@@ -12,6 +12,7 @@ import {
   storyChipLabel,
 } from '../../headless/utils/referenceTargets'
 import DesignReferenceChip from '../compound/design/DesignReferenceChip'
+import DesignProposalChip from '../compound/design/DesignProposalChip'
 import EvidenceReferenceChip from '../compound/chips/EvidenceReferenceChip'
 import type { UikitFileMeta } from '../compound/files/FileDisplay'
 import ProjectFileChip from '../compound/files/ProjectFileChip'
@@ -22,7 +23,8 @@ import ProjectFileChip from '../compound/files/ProjectFileChip'
  * {@link RunReferenceChip}, one of its "Needs you" items as a live
  * {@link NeedsYouReferenceChip}, a cited evidence item as a live
  * {@link EvidenceReferenceChip} that opens it in place — a design screen or item
- * as a {@link DesignReferenceChip}, whose long press shows its miniature. A
+ * as a {@link DesignReferenceChip}, whose long press shows its miniature, a
+ * design proposal link as a live {@link DesignProposalChip}. A
  * file the project has (`onResolveFile`) is a {@link ProjectFileChip}, whose
  * sheet opens it in Files or previews it; a file it does not have reads as
  * code, and a reference that resolves to nothing reads as text.
@@ -56,6 +58,14 @@ export function useReferenceRenderer({
         const meta = onResolveFile?.(target.reference.path) ?? null
         if (!meta) return undefined
         return <ProjectFileChip file={meta} {...(onOpen ? { onOpenInFiles: onOpen } : {})} />
+      }
+      if (target.type === 'link' && target.link.kind === 'design' && target.link.proposalId) {
+        return (
+          <DesignProposalChip
+            link={{ ...target.link, proposalId: target.link.proposalId }}
+            {...(onOpen ? { onOpen } : {})}
+          />
+        )
       }
       const description = target.type === 'link' ? describeLink(target.link) : describe(target)
       const item = referencedNeedsYouItem(target)

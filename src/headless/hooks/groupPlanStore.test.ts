@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const api = vi.hoisted(() => ({ readGroupPlan: vi.fn(), sendGroupPlanDecision: vi.fn() }))
+const api = vi.hoisted(() => ({
+  readGroupPlan: vi.fn(),
+  readGroupPlanRun: vi.fn(),
+  sendGroupPlanDecision: vi.fn(),
+}))
 vi.mock('../api/groupPlanApi', () => api)
 const storyApi = vi.hoisted(() => ({ saveStoryPlanAnswer: vi.fn(), readStoryPlan: vi.fn() }))
 vi.mock('../api/storyPlanApi', () => storyApi)
@@ -34,6 +38,20 @@ const VIEW = {
   ],
 }
 
+const RUN = {
+  legs: [{ id: 'a', projectId: 'web', dependsOn: [] }],
+  newProjects: [
+    {
+      projectId: 'video',
+      title: 'Video',
+      path: '/work/video',
+      scaffoldFrom: 'web',
+      remote: 'github',
+      groupId: 'factory',
+    },
+  ],
+}
+
 const deferred = <T>() => {
   let resolve!: (v: T) => void
   let reject!: (e: unknown) => void
@@ -44,6 +62,7 @@ const deferred = <T>() => {
 beforeEach(() => {
   for (const fn of [...Object.values(api), ...Object.values(storyApi)]) fn.mockReset()
   api.readGroupPlan.mockResolvedValue(VIEW)
+  api.readGroupPlanRun.mockResolvedValue(RUN)
 })
 
 describe('GroupPlanStore', () => {
@@ -52,6 +71,21 @@ describe('GroupPlanStore', () => {
     await Promise.all([store.refresh(), store.refresh()])
     expect(api.readGroupPlan).toHaveBeenCalledTimes(1)
     expect(store.getState()).toMatchObject({ view: VIEW, loaded: true })
+  })
+
+  it('reads the group run’s legs and new projects with the plan, for its order', async () => {
+    const store = new GroupPlanStore('g1', () => 'web')
+    await store.refresh()
+    expect(api.readGroupPlanRun).toHaveBeenCalledWith('g1')
+    expect(store.getState().run).toEqual(RUN)
+  })
+
+  it('shows the plan without its order when the group run cannot be read', async () => {
+    api.readGroupPlanRun.mockRejectedValue(new Error('gone'))
+    const store = new GroupPlanStore('g1', () => 'web')
+    await store.refresh()
+    expect(store.getState()).toMatchObject({ view: VIEW, loaded: true, error: null })
+    expect(store.getState().run).toBeUndefined()
   })
 
   it('shows a decision at once and sends it once, however often it is pressed', async () => {

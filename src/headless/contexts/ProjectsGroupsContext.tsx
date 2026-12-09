@@ -82,8 +82,7 @@ export function ProjectsGroupsProvider({ children }: { children: ReactNode }) {
     void refresh()
   }, [token, refresh])
 
-  // The backend broadcasts updates whenever a group is created / mutated.
-  useEffect(() => ws.on('projectsGroups:updated', () => void refresh()), [ws, refresh])
+  useEffect(() => ws.on('projects:updated', () => void refresh()), [ws, refresh])
 
   const getGroupById = useCallback((id: string) => groups.find((g) => g.id === id), [groups])
 

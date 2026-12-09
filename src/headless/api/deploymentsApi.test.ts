@@ -13,6 +13,7 @@ import {
   confirmDeploymentStep,
   getDeployment,
   getDeploymentGroupRun,
+  getDeploymentPackage,
   getDeploymentRecipe,
   getDeploymentStepLog,
   listDeployments,
@@ -44,6 +45,18 @@ describe('the deployment reads', () => {
       '/api/v1/projects/web%20app/deployment-recipe',
       '/api/v1/projects/web%20app/deployments',
       '/api/v1/groups/o%20s/deployments',
+    ])
+  })
+
+  it('read the package a project’s publish puts out through the generated call, null when none', async () => {
+    const pkg = { name: 'video', version: '0.3.0', source: 'clone' }
+    client.get.mockResolvedValueOnce({ data: { package: pkg } })
+    client.get.mockResolvedValueOnce({ data: { package: null } })
+    expect(await getDeploymentPackage('web app')).toEqual(pkg)
+    expect(await getDeploymentPackage('docs')).toBeNull()
+    expect(client.get.mock.calls.map(([o]) => [o.url, o.path, o.throwOnError])).toEqual([
+      ['/api/v1/projects/{projectId}/deployment-package', { projectId: 'web app' }, true],
+      ['/api/v1/projects/{projectId}/deployment-package', { projectId: 'docs' }, true],
     ])
   })
 

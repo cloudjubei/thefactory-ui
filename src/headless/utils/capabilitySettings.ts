@@ -1,4 +1,8 @@
 import {
+  CAPABILITY_ACTION_FLAG_KEYS,
+  CAPABILITY_SCOPE_SIGN_OFF_RECORDING,
+  CAPABILITY_SECTION_SIGN_OFF,
+  CAPABILITY_SIGN_OFF_FLAG_KEYS,
   AGENT_TOOL_SETS_KEY,
   AGENT_TOOL_SETS_RECORD_TYPE,
   CAPABILITY_BADGE_OFF,
@@ -278,11 +282,12 @@ function onNames(rows: readonly CapabilitySettingsRow[]): string[] {
 }
 
 /**
- * The capabilities panel for a project or a group: device automation, tool sets
- * and the three flags, each off unless it is exactly on, plus the badge that
- * says so at a glance. A group does not choose device automation or tool sets.
- * A scope group's flags are shown off and locked, because projects do not
- * inherit them. Pure.
+ * The capabilities panel for a project or a group: device automation, tool sets,
+ * the automatic actions and the sign-off recording, each off unless it is
+ * exactly on, plus the badge that says so at a glance. A group does not choose
+ * device automation or tool sets. A scope group's automatic actions are shown
+ * off and locked, because projects do not inherit them; its sign-off recording
+ * stays switchable, because the group's own sign-off reads it. Pure.
  */
 export function capabilitySettingsView(input: CapabilitySettingsInput): CapabilitySettingsView {
   const own = readStoredFlags(input.own)
@@ -294,14 +299,22 @@ export function capabilitySettingsView(input: CapabilitySettingsInput): Capabili
       ? readStoredToolSets(input.toolSets.content)
       : undefined
 
-  const flags = CAPABILITY_FLAG_KEYS.map((key) =>
-    input.scope === 'group'
-      ? flagRow(key, scopeGroup ? false : own[key] === true, {
-          disabled: scopeGroup,
-          ...(scopeGroup ? { sourceLabel: CAPABILITY_SCOPE_FLAG } : {}),
-        })
-      : projectFlagRow(key, own[key], inherited[key], input.groupTitle),
-  )
+  const rowFor = (key: CapabilityFlagKey): CapabilitySettingsRow => {
+    if (input.scope === 'project') {
+      return projectFlagRow(key, own[key], inherited[key], input.groupTitle)
+    }
+    if (!scopeGroup) return flagRow(key, own[key] === true, { disabled: false })
+    if (key === 'signOffRecording') {
+      return flagRow(key, own[key] === true, {
+        disabled: false,
+        sourceLabel: CAPABILITY_SCOPE_SIGN_OFF_RECORDING,
+      })
+    }
+    return flagRow(key, false, { disabled: true, sourceLabel: CAPABILITY_SCOPE_FLAG })
+  }
+  const actionFlags = CAPABILITY_ACTION_FLAG_KEYS.map(rowFor)
+  const signOffFlags = CAPABILITY_SIGN_OFF_FLAG_KEYS.map(rowFor)
+  const flags = [...actionFlags, ...signOffFlags]
 
   const device = deviceRow(storedTools?.deviceAutomation === true, input.scope === 'project')
   const sets = toolSetRows(storedTools?.toolSets ?? [], input.scope === 'project')
@@ -323,7 +336,8 @@ export function capabilitySettingsView(input: CapabilitySettingsInput): Capabili
       rows: [],
     })
   }
-  sections.push({ id: 'flags', heading: CAPABILITY_SECTION_FLAGS, rows: flags })
+  sections.push({ id: 'flags', heading: CAPABILITY_SECTION_FLAGS, rows: actionFlags })
+  sections.push({ id: 'sign-off', heading: CAPABILITY_SECTION_SIGN_OFF, rows: signOffFlags })
 
   const counted = input.scope === 'project' && !toolSetsFailed ? [device, ...sets, ...flags] : flags
   return {
@@ -337,4 +351,17 @@ export function capabilitySettingsView(input: CapabilitySettingsInput): Capabili
     badge: badgeFor(onNames(counted), toolSetsFailed),
     sections,
   }
+}
+
+/**
+ * The sign-off recording row of a capabilities view, for a panel that shows
+ * that one switch beside the sign-off outputs. Undefined while there is no view.
+ * Pure.
+ */
+export function signOffRecordingSettingRow(
+  view: CapabilitySettingsView | undefined,
+): CapabilitySettingsRow | undefined {
+  return view?.sections
+    .flatMap((section) => section.rows)
+    .find((row) => row.action.kind === 'flag' && row.action.key === 'signOffRecording')
 }

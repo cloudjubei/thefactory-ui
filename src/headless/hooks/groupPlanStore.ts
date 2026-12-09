@@ -1,7 +1,7 @@
 import type { ProcessDecisionClient } from 'thefactory-tools/types'
 
 import { extractErrorMessage } from '../api/errorMessage'
-import { readGroupPlan, sendGroupPlanDecision } from '../api/groupPlanApi'
+import { readGroupPlan, readGroupPlanRun, sendGroupPlanDecision } from '../api/groupPlanApi'
 import { saveStoryPlanAnswer } from '../api/storyPlanApi'
 import { withGroupPlanAnswer } from '../utils/groupPlanGate'
 import { GROUP_PLAN_COPY } from '../utils/groupPlanGateConstants'
@@ -41,9 +41,12 @@ export class GroupPlanStore {
   }
 
   refresh = (): Promise<void> => {
-    this._reading ??= readGroupPlan(this._groupRunId)
+    this._reading ??= Promise.all([
+      readGroupPlan(this._groupRunId),
+      readGroupPlanRun(this._groupRunId).catch(() => undefined),
+    ])
       .then(
-        (view) => this._set({ view, loaded: true, error: null }),
+        ([view, run]) => this._set({ view, run, loaded: true, error: null }),
         (err: unknown) =>
           this._set({ loaded: true, error: extractErrorMessage(err, GROUP_PLAN_COPY.readFailed) }),
       )

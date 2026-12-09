@@ -3,6 +3,29 @@ import type { WorkQueueTone } from './workQueueTypes'
 /** The drawer's tabs: what it asks the person, the queue, and what it did. */
 export type SupervisorDrawerTab = 'asks' | 'queue' | 'actions'
 
+/** Whether a scope's supervisor drawer is open, on which tab, with which queue entry outlined. */
+export interface SupervisorDrawerState {
+  open: boolean
+  tab?: SupervisorDrawerTab
+  highlightKey?: string
+}
+
+/** The drawer as held, with the key of the scope it was opened for; absent without a scope. */
+export interface ScopedSupervisorDrawer {
+  scopeKey?: string
+  state: SupervisorDrawerState
+}
+
+/** A page's supervisor drawer: shown only for the scope it was opened for, closed once that scope changes. */
+export interface UseSupervisorDrawer {
+  state: SupervisorDrawerState
+  /** Open the drawer on Asks, or close it. */
+  toggle: () => void
+  /** Open the drawer's Queue tab with this entry outlined. */
+  openQueue: (entryKey: string) => void
+  close: () => void
+}
+
 /** The header pill's read of a scope's supervisor. */
 export interface SupervisorButtonView {
   on: boolean

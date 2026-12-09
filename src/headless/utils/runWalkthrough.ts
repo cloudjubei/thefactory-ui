@@ -34,10 +34,14 @@ function resultOf(item: RunWalkthroughItem): LoomWalkthroughRow['result'] {
     : { kind: 'file', label }
 }
 
-/** What the walkthrough's tab shows, or `undefined` when the run has nothing to record. */
+/**
+ * What the walkthrough's tab shows, or `undefined` when the run has nothing to
+ * record: the work is not recorded at sign-off, that is not known yet, or no
+ * item was planned.
+ */
 export function loomWalkthroughView(state: RunWalkthroughState): LoomWalkthroughView | undefined {
-  const { items, sending, errors } = state
-  if (!items || items.length === 0) return undefined
+  const { recordingRequired, items, sending, errors } = state
+  if (recordingRequired !== true || !items || items.length === 0) return undefined
   const rows = items.map((item, index): LoomWalkthroughRow => {
     const result = resultOf(item)
     const words = sendingWords(sending[item.id])

@@ -45,6 +45,8 @@ const FIXTURE_ROUTES: FixtureRoutes = {
   '/api/v1/projects-groups/{id}/constellation': () => FAKE_GROUP_CONSTELLATION,
   '/api/v1/projects/{projectId}/stories': ({ projectId }) =>
     FAKE_STORIES_BY_PROJECT[projectId ?? ''] ?? [],
+  '/api/v1/projects/{projectId}/stories/order': ({ projectId }) =>
+    (FAKE_STORIES_BY_PROJECT[projectId ?? ''] ?? []).map((story) => story.id),
   '/api/v1/projects/{projectId}/data': () => [],
   '/api/v1/process-runs': (_, query) => fakeProcessRunsMatching(query),
   '/api/v1/processes': () => FAKE_PROCESSES,

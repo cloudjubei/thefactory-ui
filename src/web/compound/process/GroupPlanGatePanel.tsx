@@ -2,17 +2,23 @@ import {
   GROUP_PLAN_COPY,
   GROUP_PLAN_PHASE_LINES,
   type GroupPlanLegRow,
+  type GroupPlanOrderView,
   type GroupPlanPhase,
   type PlanGateOpenField,
   type StoryPlanDecision,
   type StoryPlanLayout,
 } from '../../../headless'
+import GroupPlanOrder from './GroupPlanOrder'
 import PlanGateDecisions from './PlanGateDecisions'
 import PlanGatePanel from './PlanGatePanel'
 
 export type GroupPlanGatePanelProps = {
   phase: GroupPlanPhase
   rows: GroupPlanLegRow[]
+  /** The order the projects run in, and the projects the plan creates; none for a single story. */
+  order?: GroupPlanOrderView
+  /** The new projects shown open at first, as a tap would open them. */
+  initialNewOpen?: readonly string[]
   decisions: StoryPlanDecision[]
   onDecide: (choice: StoryPlanDecision['choice'], note?: string) => void
   onAnswer?: (legId: string, questionId: string, answer: string) => void
@@ -29,8 +35,9 @@ export type GroupPlanGatePanelProps = {
 /**
  * A group's one plan gate: every story of the group, in every project, as its
  * plan would leave it — each with the same panel a single story's gate shows,
- * every feature it adds or changes read field by field — and one set of
- * answers for the whole group. Each story opens its own
+ * every feature it adds or changes read field by field — under the order the
+ * projects run in and the projects the plan creates, and one set of answers
+ * for the whole group. Each story opens its own
  * planning run — where a plan that could not be applied is answered — and,
  * off the group run, the gate opens the group run too.
  * Native peer: `native/compound/process/GroupPlanGatePanel`.
@@ -38,6 +45,8 @@ export type GroupPlanGatePanelProps = {
 export default function GroupPlanGatePanel({
   phase,
   rows,
+  order,
+  initialNewOpen,
   decisions,
   onDecide,
   onAnswer,
@@ -64,6 +73,12 @@ export default function GroupPlanGatePanel({
         ) : null}
       </div>
       <span className="text-[12.5px] text-(--text-primary)">{GROUP_PLAN_PHASE_LINES[phase]}</span>
+      {order ? (
+        <GroupPlanOrder
+          order={order}
+          {...(initialNewOpen ? { initialOpen: initialNewOpen } : {})}
+        />
+      ) : null}
       {rows.map((row) => (
         <div
           key={row.legId}

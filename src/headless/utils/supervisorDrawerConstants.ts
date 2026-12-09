@@ -1,14 +1,16 @@
-import type { SupervisorDrawerTab } from './supervisorDrawerTypes'
+import type { SupervisorDrawerState, SupervisorDrawerTab } from './supervisorDrawerTypes'
+
+export const SUPERVISOR_DRAWER_CLOSED: Readonly<SupervisorDrawerState> = { open: false }
 
 export const SUPERVISOR_DRAWER_COPY = {
   title: 'Supervisor',
   close: 'Close',
   openChat: 'Open its chat',
   off: 'Off',
-  slots: (live: number, cap: number): string => `${live}/${cap}`,
+  slots: (working: number, cap: number): string => `${working}/${cap}`,
   buttonLabel: (on: boolean, asks: number): string =>
     `Supervisor, ${on ? 'on' : 'off'}${asks > 0 ? `, ${asks === 1 ? '1 ask' : `${asks} asks`}` : ''}`,
-  meterLabel: (live: number, cap: number): string => `${live} of ${cap} slots in use`,
+  meterLabel: (working: number, cap: number): string => `${working} of ${cap} slots in use`,
   queueHint: 'Starts in this order, when a slot is free and nothing blocks it.',
   openRun: 'Open run',
   noAsks: 'Nothing waits for you.',

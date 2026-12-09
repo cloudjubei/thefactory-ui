@@ -60,6 +60,7 @@ const data = (over: Partial<GroupSignOffData> = {}): GroupSignOffData => ({
   repos: [repo('be'), repo('web')],
   outputs: [],
   goingLive: { steps: [], words: '' },
+  recordingRequired: true,
   recording: { script: [], extras: [], videos: [] },
   attachments: [],
   leftForYou: { needsYou: 0, followUps: 0, changes: 0, clean: true },
@@ -715,15 +716,15 @@ describe('groupSignOffScreen', () => {
       nameOf,
     )
     expect(GROUP_SIGN_OFF_TEXT.addLoomForSlack).toBe('Add a Loom link to post to Slack')
-    expect(screen.recording.needsLoomForSlack).toBe(true)
-    expect(screen.recording.reportOnly).toBe(false)
-    expect(screen.recording.editable).toBe(true)
-    expect(screen.recording.primary).toBeUndefined()
-    expect(screen.recording.videos).toEqual([{ id: 'v', name: 'clip.mp4' }])
-    expect(screen.recording.extras).toEqual([
+    expect(screen.recording?.needsLoomForSlack).toBe(true)
+    expect(screen.recording?.reportOnly).toBe(false)
+    expect(screen.recording?.editable).toBe(true)
+    expect(screen.recording?.primary).toBeUndefined()
+    expect(screen.recording?.videos).toEqual([{ id: 'v', name: 'clip.mp4' }])
+    expect(screen.recording?.extras).toEqual([
       { id: 'x', url: 'https://www.loom.com/share/extra', label: 'Mobile' },
     ])
-    expect(screen.recording.script).toEqual([
+    expect(screen.recording?.script).toEqual([
       {
         projectId: 'be',
         name: 'Backend',
@@ -740,6 +741,19 @@ describe('groupSignOffScreen', () => {
     ])
   })
 
+  it('shows no recording and asks for no Loom link when the group does not record its work', () => {
+    const screen = groupSignOffScreen(
+      data({
+        recordingRequired: false,
+        recording: { script: [], extras: [], videos: [] },
+      }),
+      state(),
+      nameOf,
+    )
+    expect(screen.recording).toBeUndefined()
+    expect(screen.phase).toBe('deciding')
+  })
+
   it('keeps a saved primary off the Slack hold, and a submitted edit on the report', () => {
     const primary = 'https://www.loom.com/share/8c1d2f'
     const saved = groupSignOffScreen(
@@ -747,8 +761,8 @@ describe('groupSignOffScreen', () => {
       state(),
       nameOf,
     )
-    expect(saved.recording.primary).toBe(primary)
-    expect(saved.recording.needsLoomForSlack).toBe(false)
+    expect(saved.recording?.primary).toBe(primary)
+    expect(saved.recording?.needsLoomForSlack).toBe(false)
     const recording = { script: [], extras: [], videos: [], primary }
     const submitted = data({
       canDecide: false,
@@ -761,12 +775,12 @@ describe('groupSignOffScreen', () => {
     })
     const readOnly = groupSignOffScreen(submitted, state(), nameOf)
     expect(readOnly.phase).toBe('submitted')
-    expect(readOnly.recording.reportOnly).toBe(true)
-    expect(readOnly.recording.editable).toBe(false)
-    expect(readOnly.recording.needsLoomForSlack).toBe(false)
+    expect(readOnly.recording?.reportOnly).toBe(true)
+    expect(readOnly.recording?.editable).toBe(false)
+    expect(readOnly.recording?.needsLoomForSlack).toBe(false)
     const editor = groupSignOffScreen({ ...submitted, canEditOutputs: true }, state(), nameOf)
-    expect(editor.recording.reportOnly).toBe(true)
-    expect(editor.recording.editable).toBe(true)
+    expect(editor.recording?.reportOnly).toBe(true)
+    expect(editor.recording?.editable).toBe(true)
     const flagged = groupSignOffScreen(
       data({
         canEditOutputs: false,
@@ -775,7 +789,7 @@ describe('groupSignOffScreen', () => {
       state(),
       nameOf,
     )
-    expect(flagged.recording.editable).toBe(true)
+    expect(flagged.recording?.editable).toBe(true)
   })
 
   it('names each output with an edit not saved, once', () => {

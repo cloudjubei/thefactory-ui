@@ -24,6 +24,7 @@ import {
   type GroupStoryView,
   type MarkdownSection,
   type TicketChipView,
+  groupStoryPartMovedFeatures,
 } from '../../../headless'
 import { IconChat, IconChevron, IconDelete, IconEdit } from '../../icons'
 import { Button } from '../../primitives/Button'
@@ -509,6 +510,7 @@ function PartCard({
   const needs = groupStoryNeedTitles(part, story)
   const place = groupStoryPartPlace(story, part)
   const tools = useToolsProjectIds().has(part.projectId)
+  const moved = groupStoryPartMovedFeatures(part)
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-(--border-subtle) bg-(--surface-raised) p-3">
       <div className="flex items-center gap-2">
@@ -546,6 +548,18 @@ function PartCard({
           </>
         ) : null}
       </div>
+      {moved.map((f) => (
+        <div key={f.id} className="flex min-w-0 items-center gap-1.5">
+          <StatusControl status="moved" />
+          <button
+            type="button"
+            className="min-w-0 truncate text-left text-[11.5px] text-(--text-secondary) hover:underline"
+            onClick={() => onOpenPartStory(part.projectId, part.storyId)}
+          >
+            {f.title}
+          </button>
+        </div>
+      ))}
     </div>
   )
 }

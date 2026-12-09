@@ -29,10 +29,10 @@ const readOf = (
 
 describe('workQueueView', () => {
   it('reads an empty queue with no rows and the cap in use once the slots are read', () => {
-    const view = workQueueView(queueOf(), { slots: { cap: 10, live: 3, waiting: [] } })
+    const view = workQueueView(queueOf(), { slots: { cap: 10, working: 3, waiting: [] } })
     expect(view.rows).toEqual([])
-    expect(view.capLine).toBe('3 of 10 running')
-    expect(view.slots).toEqual({ live: 3, cap: 10 })
+    expect(view.capLine).toBe('3 of 10 working')
+    expect(view.slots).toEqual({ working: 3, cap: 10 })
     expect(view.capReached).toBe(false)
     expect(view.waitingLine).toBeUndefined()
   })
@@ -57,7 +57,7 @@ describe('workQueueView', () => {
         titles: { 'story:tools/first': 'Queue panel' },
         wheres: { 'story:tools/first': 'Tools' },
       }),
-      { slots: { cap: 2, live: 1, waiting: [] } },
+      { slots: { cap: 2, working: 1, waiting: [] } },
     )
     expect(view.rows.map((r) => [r.state, r.stateLabel])).toEqual([
       ['done', 'Done'],
@@ -79,7 +79,7 @@ describe('workQueueView', () => {
       readOf([story('plans'), story('skips', { planning: false })], {
         states: { 'story:tools/plans': { ready: false }, 'story:tools/skips': { ready: false } },
       }),
-      { slots: { cap: 10, live: 0, waiting: [] } },
+      { slots: { cap: 10, working: 0, waiting: [] } },
     )
     expect(view.rows.map((r) => r.state)).toEqual(['next', 'not-ready'])
     expect(view.rows[1]?.skipsPlanning).toBe(true)
@@ -88,7 +88,7 @@ describe('workQueueView', () => {
   })
 
   it('reads an entry the host knows nothing of as queued', () => {
-    const view = workQueueView(queueOf(story('a')), { slots: { cap: 10, live: 0, waiting: [] } })
+    const view = workQueueView(queueOf(story('a')), { slots: { cap: 10, working: 0, waiting: [] } })
     expect(view.rows[0]?.state).toBe('queued')
   })
 
@@ -96,11 +96,11 @@ describe('workQueueView', () => {
     const view = workQueueView(readOf([story('a')], { states: { 'story:tools/a': {} } }), {
       slots: {
         cap: 3,
-        live: 2,
+        working: 2,
         waiting: [{ runId: 'r9', projectId: 'tools', title: 'Late', position: 1 }],
       },
     })
-    expect(view.capLine).toBe('2 of 3 running')
+    expect(view.capLine).toBe('2 of 3 working')
     expect(view.capReached).toBe(true)
     expect(view.waitingLine).toBe('1 run waiting for a slot')
     expect(view.rows[0]?.state).toBe('slot')

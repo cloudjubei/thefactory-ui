@@ -10,10 +10,14 @@ export type CapabilitySettingsScope = 'project' | 'group'
 export type CapabilityGroupKind = 'MAIN' | 'SCOPE'
 
 /**
- * The three host-side flags stored on a project and on a group. Each is off
- * unless it is exactly `true`.
+ * The host-side flags stored on a project and on a group. Each is off unless it
+ * is exactly `true`.
  */
-export type CapabilityFlagKey = 'connectorWriteBack' | 'autoMerge' | 'autoFollowUp'
+export type CapabilityFlagKey =
+  | 'connectorWriteBack'
+  | 'autoMerge'
+  | 'autoFollowUp'
+  | 'signOffRecording'
 
 /** Flags a record actually states. A missing key is not a choice. */
 export type CapabilityFlagMap = Partial<Record<CapabilityFlagKey, boolean>>

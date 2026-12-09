@@ -4,6 +4,7 @@ import {
   groupPlanApprovedOf,
   groupPlanDecisions,
   groupPlanLegRows,
+  groupPlanOrderView,
   groupPlanPhase,
   useGroupPlan,
   useProjectsOptional,
@@ -48,10 +49,12 @@ export default function GroupPlanGate({
     )
   }
   const phase = groupPlanPhase(plan.view)
+  const order = plan.run ? groupPlanOrderView(plan.run, names) : undefined
   return (
     <GroupPlanGatePanel
       phase={phase}
       rows={groupPlanLegRows(plan.view, names)}
+      {...(order ? { order } : {})}
       decisions={groupPlanDecisions(phase, plan.deciding)}
       onDecide={(choice, note) => void plan.decide(choice, note)}
       onAnswer={(legId, q, a) => void plan.answer(legId, q, a)}

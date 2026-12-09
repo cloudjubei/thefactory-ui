@@ -379,7 +379,7 @@ describe('processRunStripEntries', () => {
 describe('storyStripEntries', () => {
   const feature = (
     id: string,
-    status: 'pending' | 'in_progress' | 'reviewable' | 'done' | 'blocked' | 'deferred',
+    status: 'pending' | 'in_progress' | 'reviewable' | 'done' | 'blocked' | 'deferred' | 'moved',
   ) => ({
     id,
     title: `Feature ${id}`,
@@ -406,6 +406,7 @@ describe('storyStripEntries', () => {
         feature('d', 'pending'),
         feature('e', 'blocked'),
         feature('f', 'deferred'),
+        feature('g', 'moved'),
       ],
     }
     expect(storyStripEntries(story, (id) => `#${id}`).map((e) => [e.phase, e.tone])).toEqual([
@@ -415,6 +416,7 @@ describe('storyStripEntries', () => {
       ['upcoming', 'queued'],
       ['upcoming', 'stuck'],
       ['upcoming', 'on_hold'],
+      ['done', 'empty'],
     ])
   })
 
@@ -457,6 +459,10 @@ describe('storyStatusTone', () => {
   it('maps the on-hold status to the package’s on_hold tone', () => {
     expect(storyStatusTone('deferred')).toBe('on_hold')
     expect(storyStatusTone('in_progress')).toBe('working')
+  })
+
+  it('draws a moved feature in the plain tone: closed here, not done', () => {
+    expect(storyStatusTone('moved')).toBe('empty')
   })
 })
 

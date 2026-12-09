@@ -1,3 +1,4 @@
+import { CAPABILITY_SETTING_LABELS } from 'thefactory-tools/constants'
 import type { CapabilityFlagKey } from './capabilitySettingsTypes'
 
 /** The settings section's heading. */
@@ -36,17 +37,37 @@ export const CAPABILITY_SECTION_TOOL_SETS_NOTE =
 
 export const CAPABILITY_SECTION_FLAGS = 'Automatic actions'
 
+export const CAPABILITY_SECTION_SIGN_OFF = 'Sign-off'
+
 /** Where a group's device automation and tool sets are actually chosen. */
 export const CAPABILITY_PER_PROJECT = 'Each project turns this on in its own settings.'
 
 /** Under a scope group's flag switch, which does not pass the flag on. */
 export const CAPABILITY_SCOPE_FLAG = 'A scope group does not pass this on.'
 
-/** The flag keys, in the order the panel lists them. */
-export const CAPABILITY_FLAG_KEYS = [
+/**
+ * Under a scope group's sign-off recording switch: unlike the other flags it
+ * counts, because the group's own sign-off reads it.
+ */
+export const CAPABILITY_SCOPE_SIGN_OFF_RECORDING =
+  "For this group's own sign-off. Projects take it from their main group."
+
+/** The flags under Automatic actions. */
+export const CAPABILITY_ACTION_FLAG_KEYS = [
   'connectorWriteBack',
   'autoMerge',
   'autoFollowUp',
+] as const satisfies readonly CapabilityFlagKey[]
+
+/** The flags under Sign-off. */
+export const CAPABILITY_SIGN_OFF_FLAG_KEYS = [
+  'signOffRecording',
+] as const satisfies readonly CapabilityFlagKey[]
+
+/** The flag keys, in the order the panel lists them. */
+export const CAPABILITY_FLAG_KEYS = [
+  ...CAPABILITY_ACTION_FLAG_KEYS,
+  ...CAPABILITY_SIGN_OFF_FLAG_KEYS,
 ] as const satisfies readonly CapabilityFlagKey[]
 
 /** Copy for one flag. */
@@ -63,6 +84,10 @@ export const CAPABILITY_FLAG_COPY: Record<CapabilityFlagKey, { label: string; de
   autoFollowUp: {
     label: 'Auto-follow-up',
     detail: 'Start a follow-up turn when a run finishes. Off waits for you.',
+  },
+  signOffRecording: {
+    label: CAPABILITY_SETTING_LABELS.signOffRecording.label,
+    detail: CAPABILITY_SETTING_LABELS.signOffRecording.description,
   },
 }
 

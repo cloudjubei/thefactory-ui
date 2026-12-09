@@ -20,7 +20,7 @@ import type {
 } from '../../headless/api/generated/types.gen'
 import { FAKE_GROUP_ID, FAKE_PROJECT_ID, FAKE_PROJECTS, MEMBERS } from './projects'
 import { FAKE_STAMP } from './stamps'
-import { STORY } from './stories'
+import { MOVED_STORY, MOVED_TARGET_STORY, STORY } from './stories'
 
 export const FAKE_OVERSEER: OverseerState = {
   path: '/fake/overseer',
@@ -217,6 +217,52 @@ export const FAKE_GROUP_STORIES: ListGroupStoriesResponse = [
     ],
     linkViews: [],
     steps: [[STORY.id]],
+    problems: [],
+    status: 'in_progress',
+    ...FAKE_STAMP,
+  },
+  {
+    id: 'group-story-moved',
+    groupId: FAKE_GROUP_ID,
+    groupTitle: 'Overseer',
+    title: 'Video in its own package',
+    description: 'Recording, trimming and joining videos move into a package of their own.',
+    parts: [
+      { projectId: 'thefactory-ui', storyId: MOVED_STORY.id },
+      { projectId: 'thefactory-backend', storyId: MOVED_TARGET_STORY.id },
+    ],
+    partViews: [
+      {
+        projectId: 'thefactory-ui',
+        projectTitle: 'TheFactory UI',
+        storyId: MOVED_STORY.id,
+        storyTitle: MOVED_STORY.title,
+        status: MOVED_STORY.status,
+        featuresDone: 1,
+        featuresTotal: MOVED_STORY.features.length,
+        needs: [],
+        step: 1,
+        features: MOVED_STORY.features.map(({ id, title, status }) => ({ id, title, status })),
+      },
+      {
+        projectId: 'thefactory-backend',
+        projectTitle: 'TheFactory Backend',
+        storyId: MOVED_TARGET_STORY.id,
+        storyTitle: MOVED_TARGET_STORY.title,
+        status: MOVED_TARGET_STORY.status,
+        featuresDone: 0,
+        featuresTotal: MOVED_TARGET_STORY.features.length,
+        needs: [],
+        step: 1,
+        features: MOVED_TARGET_STORY.features.map(({ id, title, status }) => ({
+          id,
+          title,
+          status,
+        })),
+      },
+    ],
+    linkViews: [],
+    steps: [[MOVED_STORY.id, MOVED_TARGET_STORY.id]],
     problems: [],
     status: 'in_progress',
     ...FAKE_STAMP,

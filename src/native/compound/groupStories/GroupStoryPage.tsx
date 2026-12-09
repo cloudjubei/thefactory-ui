@@ -25,6 +25,7 @@ import {
   type GroupStoryView,
   type MarkdownSection,
   type TicketChipView,
+  groupStoryPartMovedFeatures,
 } from '../../../headless'
 import { nativeRadii, nativeSpace } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
@@ -563,6 +564,7 @@ function PartCard({
   const needs = groupStoryNeedTitles(part, story)
   const place = groupStoryPartPlace(story, part)
   const tools = useToolsProjectIds().has(part.projectId)
+  const moved = groupStoryPartMovedFeatures(part)
   return (
     <View
       style={{
@@ -611,6 +613,19 @@ function PartCard({
           </>
         ) : null}
       </View>
+      {moved.map((f) => (
+        <Pressable
+          key={f.id}
+          accessibilityRole="button"
+          onPress={() => onOpenPartStory(part.projectId, part.storyId)}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}
+        >
+          <StatusControl status="moved" />
+          <Text numberOfLines={1} style={{ flex: 1, fontSize: 12, color: theme.text.secondary }}>
+            {f.title}
+          </Text>
+        </Pressable>
+      ))}
     </View>
   )
 }

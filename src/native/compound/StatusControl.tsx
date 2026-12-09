@@ -7,6 +7,7 @@ import {
   isStoryStatus,
   statusKey,
   statusLabel,
+  statusSettableFrom,
   type StatusSemanticKey,
   type StoryStatus,
 } from '../../headless/utils/status'
@@ -25,6 +26,7 @@ export const STATUS_DOT_COLOR: Record<StatusSemanticKey, string> = {
   stuck: nativePalette.red[500],
   onhold: nativePalette.purple[500],
   review: nativePalette.blue[500],
+  accent: nativePalette.brand[500],
 }
 
 export interface StatusControlProps {
@@ -71,6 +73,11 @@ const SEMANTIC_COLORS: Record<StatusSemanticKey, StatusColors> = {
     fg: nativePalette.gold[800],
     border: nativePalette.gold[300],
   },
+  accent: {
+    bg: nativePalette.brand[100],
+    fg: nativePalette.brand[700],
+    border: nativePalette.brand[300],
+  },
 }
 
 function resolve(status: StoryStatus | string): { colors: StatusColors; label: string } {
@@ -82,7 +89,7 @@ export default function StatusControl({ status, onChange, size = 'sm' }: StatusC
   const { theme } = useNativeTheme()
   const [open, setOpen] = useState(false)
   const { colors, label } = resolve(status)
-  const interactive = onChange != null
+  const interactive = onChange != null && statusSettableFrom(status)
   const padX = size === 'md' ? nativeSpace[6] : nativeSpace[5]
   const padY = size === 'md' ? nativeSpace[3] : nativeSpace[2]
   const fontSize = size === 'md' ? 13 : 11

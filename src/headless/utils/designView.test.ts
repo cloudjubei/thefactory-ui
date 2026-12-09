@@ -487,6 +487,14 @@ describe('filing, components and previews', () => {
     expect(designReferencePreview(design(), { screenId: 's1' })?.ref).toEqual({ versionId: 'v2' })
     expect(designReferencePreview(design(), {})).toBeUndefined()
   })
+
+  it('previews a proposal by its first image, named by its screen', () => {
+    const shown = designReferencePreview(design(), { proposalId: 'faction' })
+    expect(shown?.ref).toEqual({ proposalId: 'faction', entryId: 'e1' })
+    expect(shown?.name).toContain('Army setup')
+    expect(designReferencePreview(design(), { proposalId: 'old' })).toBeUndefined()
+    expect(designReferencePreview(design(), { proposalId: 'nope' })).toBeUndefined()
+  })
 })
 
 describe('designDeleteSummary', () => {

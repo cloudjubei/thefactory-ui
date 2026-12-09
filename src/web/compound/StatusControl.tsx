@@ -8,6 +8,7 @@ import {
   isStoryStatus,
   statusKey,
   statusLabel,
+  statusSettableFrom,
   type StatusPickerValue,
   type StatusSemanticKey,
   type StoryStatus,
@@ -219,7 +220,7 @@ export default function StatusControl({
   const containerRef = useRef<HTMLDivElement>(null)
   const bulletRef = useRef<HTMLButtonElement>(null)
 
-  const isEditable = !!onChange
+  const isEditable = !!onChange && statusSettableFrom(status)
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

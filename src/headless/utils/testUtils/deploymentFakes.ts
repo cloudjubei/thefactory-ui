@@ -34,6 +34,16 @@ export const ONE_STEP_RECIPE: DeploymentRecipe = {
   updatedAt: T0,
 }
 
+/** A recipe that builds a package, publishes it to npm, then moves the projects that use it. */
+export const NPM_STEPS: DeploymentStep[] = [
+  { id: 'checkout', kind: 'checkout', branch: 'main' },
+  { id: 'build', kind: 'command', command: 'npm run build' },
+  { id: 'publish', kind: 'publish-npm' },
+  { id: 'bump', kind: 'bump-dependents', branch: 'dev' },
+]
+
+export const NPM_RECIPE: DeploymentRecipe = { version: 1, steps: NPM_STEPS, updatedAt: T0 }
+
 const attempt = (over: Partial<DeploymentStepAttempt> = {}): DeploymentStepAttempt => ({
   startedAt: T0,
   endedAt: T0 + 65_000,

@@ -52,17 +52,20 @@ export interface CapabilitySettingsPanelProps {
   onInherit: (row: CapabilitySettingsRow) => void
 }
 
-function Row({
-  row,
-  busy,
-  onToggle,
-  onInherit,
-}: {
+export interface CapabilitySettingRowProps {
   row: CapabilitySettingsRow
   busy: boolean
   onToggle: (row: CapabilitySettingsRow, on: boolean) => void
   onInherit: (row: CapabilitySettingsRow) => void
-}) {
+}
+
+/** One capability switch: label, detail, where its value comes from, and the way back to the group's. */
+export function CapabilitySettingRow({
+  row,
+  busy,
+  onToggle,
+  onInherit,
+}: CapabilitySettingRowProps) {
   const { theme } = useNativeTheme()
   return (
     <View
@@ -137,7 +140,13 @@ export default function CapabilitySettingsPanel({
             ) : null}
           </View>
           {section.rows.map((item) => (
-            <Row key={item.id} row={item} busy={busy} onToggle={onToggle} onInherit={onInherit} />
+            <CapabilitySettingRow
+              key={item.id}
+              row={item}
+              busy={busy}
+              onToggle={onToggle}
+              onInherit={onInherit}
+            />
           ))}
         </View>
       ))}

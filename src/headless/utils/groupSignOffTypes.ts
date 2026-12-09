@@ -119,6 +119,11 @@ export interface GroupSignOffData {
   ticketPost?: TicketPost
   outputs: SignOffOutputView[]
   goingLive: ProcessGroupGoingLive
+  /**
+   * A person records the work at sign-off: the group's own `signOffRecording`
+   * capability. False: `recording` is empty and nothing asks for a Loom link.
+   */
+  recordingRequired: boolean
   /** The ticket's one recording: merged script, primary link, extras, report videos. */
   recording: TicketRecording
   attachments: GroupSignOffAttachment[]
@@ -340,8 +345,8 @@ export interface GroupSignOffScreen {
   canRetry: boolean
   canBringInPushed: boolean
   attachments: GroupSignOffAttachmentRow[]
-  /** The ticket's recording, above the shared Slack draft and every repo. */
-  recording: GroupSignOffRecordingView
+  /** The ticket's recording, above the shared Slack draft and every repo; absent when the group does not record its work. */
+  recording?: GroupSignOffRecordingView
   /** The outputs with an edit not saved: a decision waits for them. */
   unsaved: string[]
   /** What the repos still leave for the person, in a line: nothing only when every repo is clean. */

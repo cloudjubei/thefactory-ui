@@ -13,6 +13,9 @@ import {
 } from 'thefactory-tools/utils'
 import type { ReferenceTarget, ResourceLink } from 'thefactory-tools/types'
 import { useOptionalApi } from '../../headless/api/ApiContext'
+import { useChatActions } from '../../headless/contexts/ChatActionsContext'
+import { groupStoryLinkOf } from '../../headless/utils/chatMadeLinks'
+import GroupStoryLinkChip from './chips/GroupStoryLinkChip'
 import { useEffectiveReferenceRenderer } from '../../headless/contexts/ReferenceRenderingContext'
 import { useTicketLinks } from '../../headless/contexts/TicketLinksContext'
 import { ticketLinkOf } from '../../headless/utils/ticketLinks'
@@ -82,6 +85,7 @@ export default function Markdown({
   const renderReference = useEffectiveReferenceRenderer(ownRenderReference, typedReferences)
   const { theme } = useNativeTheme()
   const ticketSite = useTicketLinks()?.site
+  const openGroupStory = useChatActions()?.openGroupStory
   // Mobile has no `window.location`; the configured backend/app origin from
   // ApiProvider is the same-origin base web uses `window.location.origin` for.
   const appOrigin = useOptionalApi()?.apiBaseUrl ?? ''
@@ -110,7 +114,7 @@ export default function Markdown({
   )
 
   const rules = useMemo<RenderRules | undefined>(() => {
-    if (!renderReference && !ticketSite) return undefined
+    if (!renderReference && !ticketSite && !openGroupStory) return undefined
     return {
       code_inline: (node, _children, _parent, ruleStyles, inheritedStyles = {}) => {
         const parsed = renderReference ? parseReferenceToken(node.content) : undefined
@@ -132,6 +136,14 @@ export default function Markdown({
             </Text>
           )
         }
+        const story = openGroupStory ? groupStoryLinkOf(href, appOrigin) : undefined
+        if (story) {
+          return (
+            <Text key={node.key}>
+              <GroupStoryLinkChip {...story} onOpen={openGroupStory} />
+            </Text>
+          )
+        }
         if (node.markup === 'linkify') return <Text key={node.key}>{children}</Text>
         const link = parseResourceLink(href) ?? parseAppUrlAsResourceLink(href, appOrigin)
         const chip = link ? renderReference?.({ type: 'link', link }) : undefined
@@ -143,7 +155,7 @@ export default function Markdown({
         )
       },
     }
-  }, [renderReference, onLinkPress, appOrigin, ticketSite])
+  }, [renderReference, onLinkPress, appOrigin, ticketSite, openGroupStory])
 
   const markdownit = useMemo(() => {
     if (!ticketSite) return undefined

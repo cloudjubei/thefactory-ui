@@ -1,4 +1,5 @@
-import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
+import { Suspense, createElement, startTransition, useLayoutEffect } from 'react'
+import { act, cleanup, render, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type {
   WorkQueue,
@@ -23,7 +24,7 @@ vi.mock('../api/workQueueApi', () => ({
 }))
 
 import { clearSupervisorQueueCaches } from './supervisorQueueCache'
-import { useWorkQueue } from './useWorkQueue'
+import { useWorkQueue, type UseWorkQueue } from './useWorkQueue'
 
 const SCOPE: WorkQueueScope = { kind: 'project', projectId: 'tools' }
 const story = (storyId: string): WorkQueueEntry => ({ kind: 'story', projectId: 'tools', storyId })
@@ -63,7 +64,7 @@ function deferred<T>() {
 
 async function mounted(onError = vi.fn()) {
   api.read.mockResolvedValue(readOf([A, B, C]))
-  api.slots.mockResolvedValue({ cap: 10, live: 7, waiting: [] })
+  api.slots.mockResolvedValue({ cap: 10, working: 7, waiting: [] })
   const hook = renderHook(() => useWorkQueue(SCOPE, { onError }))
   await waitFor(() => expect(hook.result.current.view?.rows).toHaveLength(3))
   return { ...hook, onError }
@@ -80,7 +81,7 @@ describe('useWorkQueue', () => {
     const { result } = await mounted()
     expect(api.read).toHaveBeenCalledWith(SCOPE)
     expect(ids(result.current.view)).toEqual(['a', 'b', 'c'])
-    expect(result.current.view?.capLine).toBe('7 of 10 running')
+    expect(result.current.view?.capLine).toBe('7 of 10 working')
     expect(result.current.loading).toBe(false)
   })
 
@@ -205,7 +206,7 @@ describe('useWorkQueue', () => {
 
   it('says why the queue could not be read', async () => {
     api.read.mockRejectedValue(new Error('Gone away'))
-    api.slots.mockResolvedValue({ cap: 10, live: 0, waiting: [] })
+    api.slots.mockResolvedValue({ cap: 10, working: 0, waiting: [] })
     const { result } = renderHook(() => useWorkQueue(SCOPE))
     await waitFor(() => expect(result.current.error).toBe('Gone away'))
     expect(result.current.loading).toBe(false)
@@ -228,7 +229,7 @@ describe('useWorkQueue — kept across views', () => {
     first.unmount()
     const { result } = remounted()
     expect(ids(result.current.view)).toEqual(['a', 'b', 'c'])
-    expect(result.current.view?.capLine).toBe('7 of 10 running')
+    expect(result.current.view?.capLine).toBe('7 of 10 working')
     expect(result.current.candidates).toEqual([{ entry: D, title: 'Delta', where: 'Tools' }])
     expect(result.current.loading).toBe(false)
     expect(api.read).toHaveBeenCalledTimes(2)
@@ -297,7 +298,7 @@ describe('useWorkQueue — kept across views', () => {
 
   it('shows each scope’s own last read when the scope changes, never another’s', async () => {
     api.read.mockResolvedValue(readOf([A, B, C]))
-    api.slots.mockResolvedValue({ cap: 10, live: 7, waiting: [] })
+    api.slots.mockResolvedValue({ cap: 10, working: 7, waiting: [] })
     const { result, rerender } = renderHook(({ scope }) => useWorkQueue(scope), {
       initialProps: SCOPE_PROPS,
     })
@@ -322,5 +323,31 @@ describe('useWorkQueue — kept across views', () => {
     expect(ids(result.current.view)).toEqual(['a', 'b', 'c'])
     await act(async () => read.resolve(readOf([B, C])))
     await waitFor(() => expect(ids(result.current.view)).toEqual(['b', 'c']))
+  })
+})
+
+describe('useWorkQueue — changes go to the scope on screen', () => {
+  it('changes the queue shown even when a render that never showed moved to another scope', async () => {
+    api.read.mockResolvedValue(readOf([A, B, C]))
+    api.slots.mockResolvedValue({ cap: 10, working: 7, waiting: [] })
+    api.remove.mockReturnValue(deferred<WorkQueue>().promise)
+    const onScreen: { current?: UseWorkQueue } = {}
+    const never = new Promise<never>(() => {})
+    function Probe({ scope, hold }: { scope: WorkQueueScope; hold: boolean }) {
+      const queue = useWorkQueue(scope)
+      useLayoutEffect(() => {
+        onScreen.current = queue
+      })
+      if (hold) throw never
+      return null
+    }
+    const page = (scope: WorkQueueScope, hold: boolean) =>
+      createElement(Suspense, { fallback: null }, createElement(Probe, { scope, hold }))
+    const { rerender } = render(page(SCOPE, false))
+    await waitFor(() => expect(onScreen.current?.view?.rows).toHaveLength(3))
+    act(() => startTransition(() => rerender(page({ kind: 'project', projectId: 'other' }, true))))
+    act(() => onScreen.current?.remove(B))
+    expect(api.remove).toHaveBeenCalledTimes(1)
+    expect(api.remove).toHaveBeenCalledWith(SCOPE, B)
   })
 })

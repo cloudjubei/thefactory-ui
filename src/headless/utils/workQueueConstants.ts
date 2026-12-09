@@ -9,8 +9,8 @@ export const WORK_QUEUE_COPY = {
   moveUp: 'Move up',
   moveDown: 'Move down',
   skipsPlanning: 'No planning',
-  capLine: (live: number, cap: number): string => `${live} of ${cap} running`,
-  capReached: 'Cap reached: the next start waits for a run to finish.',
+  capLine: (working: number, cap: number): string => `${working} of ${cap} working`,
+  capReached: 'Cap reached: the next start waits for a free slot.',
   waitingLine: (count: number): string =>
     count === 1 ? '1 run waiting for a slot' : `${count} runs waiting for a slot`,
   waitingOn: (names: readonly string[]): string => `Waits on ${names.join(', ')}`,

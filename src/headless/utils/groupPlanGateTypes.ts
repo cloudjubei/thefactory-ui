@@ -1,3 +1,5 @@
+import type { ProcessGroupRun } from 'thefactory-tools/types'
+
 import type { GetProcessGroupPlanResponse } from '../api/generated/types.gen'
 
 import type { PlanGateFeatureView } from './planGateChangesTypes'
@@ -25,9 +27,14 @@ export type GroupPlanLegRow = {
   stopped?: string
 }
 
+/** What the group plan reads of its group run: its legs and the projects it creates. */
+export type GroupPlanRun = Pick<ProcessGroupRun, 'legs' | 'newProjects'>
+
 /** What the group plan store holds. */
 export type GroupPlanState = {
   view: GroupPlanView | undefined
+  /** The group run's legs and new projects, for the order; absent until read, or when it could not be. */
+  run?: GroupPlanRun
   loaded: boolean
   error: string | null
   /** The decision on its way, by its choice. */

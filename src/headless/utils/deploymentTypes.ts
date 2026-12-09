@@ -35,6 +35,78 @@ export interface DeploymentStartBody extends DeploymentAgentFields {
   decidedVia: ProcessDecisionClient
   /** A group deployment the project starts again in. */
   groupRunId?: string
+  /** The version a recipe's publish step moves the package to: a bump or an exact version. */
+  version?: string
+  /** Rehearse the publish: list the files, publish nothing. */
+  dryRun?: boolean
+}
+
+/** How a start picks the version a publish moves to: a bump, or an exact version typed. */
+export type DeploymentReleaseBump = 'patch' | 'minor' | 'major' | 'exact'
+
+/** The version and dry run picked for a start of a recipe that publishes. */
+export interface DeploymentReleasePick {
+  bump: DeploymentReleaseBump
+  /** The exact version typed, used when `bump` is `exact`. */
+  exact: string
+  dryRun: boolean
+}
+
+/** The package a project's publish step puts out, as its package.json holds it now. */
+export interface DeploymentPackageVersion {
+  name: string
+  version: string
+  source: 'clone' | 'checkout'
+}
+
+/** What a start of a recipe that publishes sends with it. */
+export interface DeploymentReleaseInput {
+  version: string
+  dryRun: boolean
+}
+
+/** The version and dry run on the start form's publish step. */
+export interface DeploymentReleaseStartView {
+  stepId: string
+  bump: DeploymentReleaseBump
+  exact: string
+  dryRun: boolean
+  /** The version the package moves from, when a run before read it. */
+  from?: string
+  /** The version it moves to, when known. */
+  to?: string
+  /** Why Start cannot go with this pick. */
+  problem?: string
+}
+
+/** One file a publish puts on npm, its size in words. */
+export interface DeploymentPackFileView {
+  path: string
+  size: string
+}
+
+/** A publish waiting to be confirmed: the dist-tag and the files npm pack listed. */
+export interface DeploymentPublishConfirmView {
+  tag: string
+  files: DeploymentPackFileView[]
+  filesSummary: string
+}
+
+/** One project a bump moves to the published version. */
+export interface DeploymentBumpView {
+  projectId: string
+  title: string
+  from: string
+  to: string
+}
+
+/** What a publish step put out: the package and version, its tag and where to see it. */
+export interface DeploymentReleaseCardView {
+  title: string
+  tag: string
+  url?: string
+  urlLabel?: string
+  line: string
 }
 
 export interface DeploymentGroupStartProject {
@@ -138,6 +210,8 @@ export interface DeploymentStepRowView {
   starting?: DeploymentStartingView
   /** It holds for a sign-in. */
   heldForSignIn?: DeploymentSignInView
+  /** What its publish put out, or would have on a dry run. */
+  release?: DeploymentReleaseCardView
 }
 
 /** The agent fixing a step: its round, and its run once it has one. */
@@ -192,6 +266,7 @@ export type DeploymentPendingStart =
       skipStepIds: string[]
       agent: DeploymentAgentFields
       groupRunId?: string
+      release?: DeploymentReleaseInput
     }
   | {
       kind: 'group'
@@ -221,6 +296,12 @@ export interface DeploymentConfirmView {
   shortSha: string
   commits: Array<{ sha: string; shortSha: string; subject: string }>
   button: string
+  /** What confirming means, beyond what it does. */
+  note?: string
+  /** A publish to npm: its tag and files. */
+  publish?: DeploymentPublishConfirmView
+  /** A bump of the projects that use the package: each and its change. */
+  bumps?: DeploymentBumpView[]
 }
 
 export interface DeploymentCarryOnAskView {
@@ -300,6 +381,8 @@ export interface DeploymentRecipeView {
   canStart: boolean
   /** Why Start is off, when it is. */
   blocked?: string
+  /** The version and dry run, when the recipe publishes to npm. */
+  release?: DeploymentReleaseStartView
 }
 
 /** One step of the recipe as the editor holds it while typing. */
@@ -356,6 +439,8 @@ export type DeploymentAction =
 export interface DeploymentState {
   /** Each project's recipe; null when it has none, absent until read. */
   recipes: Readonly<Record<string, DeploymentRecipe | null>>
+  /** Each project's package its publish puts out; null when it has none, absent until read. */
+  packages: Readonly<Record<string, DeploymentPackageVersion | null>>
   /** Every run read or heard, by id, as the backend last sent it. */
   runs: Readonly<Record<string, DeploymentRunRecord>>
   /** Starts on their way, shown at once. */

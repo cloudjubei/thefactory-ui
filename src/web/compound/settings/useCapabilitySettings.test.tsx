@@ -182,6 +182,7 @@ const harness = vi.hoisted(() => ({
 vi.mock('../../../headless/contexts/ProjectsContext', () => ({
   useProjects: () => ({
     projects: harness.projects,
+    allProjects: harness.projects,
     isLoaded: true,
     loadError: null,
     activeProjectId: undefined,
@@ -315,6 +316,39 @@ describe('useCapabilitySettings', () => {
     await show({ kind: 'group', groupId: 'east' })
     expect(flag('flag-connectorWriteBack').on).toBe(false)
     expect(flag('flag-autoMerge').on).toBe(true)
+  })
+
+  it('turns the recording at sign-off on for a group at once, and for a project over its group', async () => {
+    harness.groups = [group('east')]
+    await show({ kind: 'group', groupId: 'east' })
+    const save = openGate()
+    harness.updateProjectsGroup.mockImplementation(save.start)
+    await act(async () => {
+      panel().toggle(flag('flag-signOffRecording'), true)
+    })
+    expect(flag('flag-signOffRecording').on).toBe(true)
+    expect(harness.updateProjectsGroup).toHaveBeenCalledWith(
+      expect.objectContaining({
+        path: { id: 'east' },
+        body: { capabilities: { signOffRecording: true } },
+      }),
+    )
+    save.pending[0]?.resolve({})
+
+    harness.groups = [group('east', { signOffRecording: true })]
+    harness.projects = [{ id: 'web', mainGroupId: 'east', metadata: { note: 'kept' } }]
+    await show({ kind: 'project', projectId: 'web' })
+    expect(flag('flag-signOffRecording').on).toBe(true)
+    await act(async () => {
+      panel().toggle(flag('flag-signOffRecording'), false)
+    })
+    expect(flag('flag-signOffRecording').on).toBe(false)
+    expect(harness.updateProject).toHaveBeenCalledWith(
+      expect.objectContaining({
+        path: { id: 'web' },
+        body: { metadata: { note: 'kept', capabilities: { signOffRecording: false } } },
+      }),
+    )
   })
 
   it('rolls a failed save back while the owner stays, and shows the error', async () => {

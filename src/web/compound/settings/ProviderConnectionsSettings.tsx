@@ -10,10 +10,14 @@ import {
   connectionScopeOf,
   connectionScopeSections,
   extractErrorMessage,
+  NPM_CONNECTION_COPY,
+  npmConnectionEditPatch,
+  npmConnectionRowLines,
   providerSignInsShown,
   useAppSettings,
   useConnectionScopeNames,
   useNewConnectionSources,
+  useNpmConnectionChecks,
   useProviderConnections,
   withoutProviderSignIns,
 } from '../../../headless'
@@ -25,6 +29,7 @@ import { Alert, Button, ConfirmDialog, Modal } from '../..'
 import { IconDelete, IconEdit, IconPlus } from '../../icons'
 import NavIndicator from '../shell/NavIndicator'
 import NewConnectionForm from './NewConnectionForm'
+import NpmConnectionForm from './NpmConnectionForm'
 import ProviderConnectionsForm from './ProviderConnectionsForm'
 import ImportTicketsModal from './ImportTicketsModal'
 import ProviderSignInRow from './ProviderSignInRow'
@@ -63,6 +68,7 @@ export default function ProviderConnectionsSettings() {
   const names = useConnectionScopeNames()
   const sources = useNewConnectionSources()
   const [modal, setModal] = useState<ModalRoute | null>(null)
+  const npmChecks = useNpmConnectionChecks()
   const [scopeError, setScopeError] = useState<string | null>(null)
   const listed = withoutProviderSignIns(connections)
   const sections = connectionScopeSections(listed, names)
@@ -78,12 +84,18 @@ export default function ProviderConnectionsSettings() {
   const row = (c: GetProviderConnectionResponse, key: string) => {
     const badge = connectorNewItemsIndicator(newItems[c.id])
     const actions = connectionRowActions(c.provider)
+    const lines = actions.check
+      ? npmConnectionRowLines(c, npmChecks.checks[c.id], Date.now())
+      : { line: connectionLine(c) }
     return (
       <div key={key} className="p-3 flex flex-row items-center gap-2 justify-between">
         <div className="min-w-0 flex-1 flex flex-col gap-1">
           <div className="min-w-0">
             <div className="font-medium truncate">{c.name}</div>
-            <div className="text-sm text-(--text-secondary) truncate">{connectionLine(c)}</div>
+            <div className="text-sm text-(--text-secondary) truncate">{lines.line}</div>
+            {lines.error ? (
+              <div className="text-sm text-(--status-stuck-soft-fg)">{lines.error}</div>
+            ) : null}
           </div>
           <div className="min-w-0">
             <ConnectionScopeChip
@@ -93,6 +105,16 @@ export default function ProviderConnectionsSettings() {
           </div>
         </div>
         <div className="flex items-center gap-2 shrink-0">
+          {actions.check ? (
+            <Button
+              onClick={() => void npmChecks.check(c.id)}
+              variant="secondary"
+              size="sm"
+              disabled={npmChecks.checks[c.id]?.state === 'checking'}
+            >
+              {NPM_CONNECTION_COPY.check}
+            </Button>
+          ) : null}
           {actions.importTickets ? (
             <Button
               onClick={() => setModal({ kind: 'import', connection: c })}
@@ -158,7 +180,8 @@ export default function ProviderConnectionsSettings() {
           </div>
         ) : listed.length === 0 ? (
           <div className="border rounded-md p-4 text-sm text-(--text-secondary) border-(--border-subtle)">
-            No connections yet. Click + to add tickets, Slack, an MCP server or a recording site.
+            No connections yet. Click + to add tickets, Slack, an MCP server, a recording site or
+            npm.
           </div>
         ) : (
           sections.map((section) => (
@@ -192,7 +215,7 @@ export default function ProviderConnectionsSettings() {
         Ticket connections: “Import tickets” turns an item assigned to you into a Story in a project
         — ready to build. One a project or group uses is checked every few minutes, and Import
         tickets shows how many are new. Slack, MCP servers and recording sites show in the settings
-        of the groups and projects that use them. Sign-ins such as AWS are used by features like
+        of the groups and projects that use them. npm and sign-ins such as AWS are used by
         deployments.
       </div>
 
@@ -213,7 +236,19 @@ export default function ProviderConnectionsSettings() {
           />
         </Modal>
       )}
-      {modal?.kind === 'edit' && (
+      {modal?.kind === 'edit' && connectionRowActions(modal.connection.provider).check && (
+        <Modal isOpen onClose={() => setModal(null)} title={`Edit: ${modal.connection.name}`}>
+          <NpmConnectionForm
+            editing={modal.connection}
+            onSubmit={async (draft) => {
+              await updateConnection(modal.connection.id, npmConnectionEditPatch(draft))
+              setModal(null)
+            }}
+            onCancel={() => setModal(null)}
+          />
+        </Modal>
+      )}
+      {modal?.kind === 'edit' && !connectionRowActions(modal.connection.provider).check && (
         <Modal isOpen onClose={() => setModal(null)} title={`Edit: ${modal.connection.name}`}>
           <ProviderConnectionsForm
             mode={{

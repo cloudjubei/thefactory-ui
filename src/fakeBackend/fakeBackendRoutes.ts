@@ -1,5 +1,6 @@
 import type {
   DeploymentStep,
+  ProcessGroupResumeInput,
   ProcessRun,
   WorkQueueEntry,
   WorkQueueScope,
@@ -395,6 +396,7 @@ import { FAKE_STORIES_BY_PROJECT } from './fixtures/stories'
 import { FAKE_TICKET_CONNECTION } from './fixtures/ticketConnections'
 import { FakeRunThroughReview, type FakeRunThroughReviewAnswer } from './FakeRunThroughReview'
 import { FakeDeployments } from './FakeDeployments'
+import { FakeGroupRuns } from './FakeGroupRuns'
 import { FakeTicketInbox } from './FakeTicketInbox'
 import { FakeProviderSignIns } from './FakeProviderSignIns'
 import { FakeBackendSocket } from './FakeBackendSocket'
@@ -1192,6 +1194,29 @@ type DeploymentStepBody = { stepId: string; sha: string }
  * Deployments, written by hand as the SDK is until it is generated from these
  * routes: each answer the shape the backend's routes send.
  */
+function groupRunRoutes(fake: FakeGroupRuns): FakeRoute[] {
+  return [
+    {
+      method: 'GET',
+      path: '/api/v1/process-group-runs/{groupRunId}',
+      answer: ({ params, missing }) =>
+        fake.run(params.groupRunId ?? '') ?? missing('Group run not found.'),
+    },
+    {
+      method: 'GET',
+      path: '/api/v1/process-group-runs/{groupRunId}/plan',
+      answer: ({ params, missing }) =>
+        fake.plan(params.groupRunId ?? '') ?? missing('The group run is not planning.'),
+    },
+    {
+      method: 'POST',
+      path: '/api/v1/process-group-runs/{groupRunId}/resume',
+      answer: ({ params, body, refuse }) =>
+        fake.resume(params.groupRunId ?? '', body as ProcessGroupResumeInput, refuse),
+    },
+  ]
+}
+
 function deploymentRoutes(fake: FakeDeployments): FakeRoute[] {
   const step = (body: unknown) => body as DeploymentStepBody
   return [
@@ -1208,6 +1233,11 @@ function deploymentRoutes(fake: FakeDeployments): FakeRoute[] {
     },
     {
       method: 'GET',
+      path: '/api/v1/projects/{projectId}/deployment-package',
+      answer: ({ params }) => fake.package(params.projectId ?? ''),
+    },
+    {
+      method: 'GET',
       path: '/api/v1/projects/{id}/deployments',
       answer: ({ params }) => fake.runs(params.id ?? ''),
     },
@@ -1217,7 +1247,12 @@ function deploymentRoutes(fake: FakeDeployments): FakeRoute[] {
       answer: ({ params, body, refuse }) =>
         fake.start(
           params.id ?? '',
-          body as { skipStepIds?: string[]; groupRunId?: string },
+          body as {
+            skipStepIds?: string[]
+            groupRunId?: string
+            version?: string
+            dryRun?: boolean
+          },
           refuse,
         ),
     },
@@ -1519,7 +1554,7 @@ function supervisorRoutes(supervisors: FakeSupervisors): FakeRoute[] {
 /**
  * The route table one fake server answers from: every read, the tickets it
  * has shown, which start new for each table, the run-through's issues, which
- * start unanswered for each table, the deployments, which start as seeded,
+ * start unanswered for each table, the deployments and the group runs, which start as seeded,
  * the browsers beside the chats, whose frames go out through `socket`, and the
  * work queues and supervisors, which start as seeded.
  */
@@ -1536,6 +1571,7 @@ export function fakeBackendRoutes(socket = new FakeBackendSocket()): readonly Fa
           signIns.connections().find((c) => c.provider === 'aws')?.signInEndsAt ?? undefined,
       }),
     ),
+    ...groupRunRoutes(new FakeGroupRuns()),
     ...remoteBrowserRoutes(new FakeRemoteBrowsers(socket)),
     ...workQueueRoutes(new FakeWorkQueues()),
     ...supervisorRoutes(new FakeSupervisors()),

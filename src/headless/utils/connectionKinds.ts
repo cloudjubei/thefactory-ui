@@ -1,5 +1,6 @@
 import {
   MCP_SERVER_CONNECTION_PROVIDER,
+  NPM_PROVIDER,
   RECORDING_SITE_CONNECTION_PROVIDER,
 } from 'thefactory-tools/constants'
 import { recordingSiteIdOfConnection } from 'thefactory-tools/utils'
@@ -21,6 +22,8 @@ import type {
 } from './connectionKindsTypes'
 import { mcpServerDraftProblem, mcpServerHost } from './mcpServers'
 import type { McpServerDraft, McpServerRow } from './mcpServersTypes'
+import { npmRegistryHost } from './npmConnection'
+import { NPM_CONNECTION_COPY } from './npmConnectionConstants'
 import { isOAuthConnection, providerConnectionLine } from './providerConnectionForm'
 import { scopeForUsedIn } from './providerConnectionScope'
 import type { ConnectionUsedIn, ProviderConnectionScope } from './providerConnectionScopeTypes'
@@ -33,6 +36,7 @@ export function connectionKindOf(provider: string): ConnectionKind {
   if (provider === SLACK_PROVIDER) return 'slack'
   if (provider === MCP_SERVER_CONNECTION_PROVIDER) return 'mcp-server'
   if (provider === RECORDING_SITE_CONNECTION_PROVIDER) return 'recording-site'
+  if (provider === NPM_PROVIDER) return 'npm'
   return providerSignInSpec(provider) ? 'sign-in' : 'tickets'
 }
 
@@ -47,6 +51,7 @@ export function connectionLine(connection: ConnectionOfKind): string {
   if (kind === 'recording-site') {
     return `${CONNECTION_KIND_COPY.recordingSite} · ${CONNECTION_KIND_COPY.ownSignIn}`
   }
+  if (kind === 'npm') return npmRegistryHost(connection.baseUrl)
   if (kind === 'slack') {
     return [
       CONNECTION_KIND_COPY.slack,
@@ -58,10 +63,14 @@ export function connectionLine(connection: ConnectionOfKind): string {
   return providerConnectionLine(connection)
 }
 
-/** What a connection's row offers beside Delete and its Used by: tickets import and edit, Slack edits, the rest neither. Pure. */
+/** What a connection's row offers beside Delete and its Used by: tickets import and edit, Slack edits, npm edits and checks, the rest none. Pure. */
 export function connectionRowActions(provider: string): ConnectionRowActions {
   const kind = connectionKindOf(provider)
-  return { importTickets: kind === 'tickets', edit: kind === 'tickets' || kind === 'slack' }
+  return {
+    importTickets: kind === 'tickets',
+    edit: kind === 'tickets' || kind === 'slack' || kind === 'npm',
+    check: kind === 'npm',
+  }
 }
 
 /** The sections a group's or project's settings show, from the connections it may use. Pure. */
@@ -178,6 +187,12 @@ export function connectionDeleteCopy(connection: {
     return {
       title: CONNECTION_KIND_COPY.deleteMcpTitle,
       description: CONNECTION_KIND_COPY.deleteMcp(name),
+    }
+  }
+  if (kind === 'npm') {
+    return {
+      title: NPM_CONNECTION_COPY.deleteTitle,
+      description: NPM_CONNECTION_COPY.deleteText(name),
     }
   }
   if (kind === 'recording-site') {
