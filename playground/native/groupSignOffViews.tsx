@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { ScrollView, Text, View } from 'react-native'
 import {
   fillManagedRecordingBlock,
@@ -24,11 +24,16 @@ import type { NativeView } from './views'
  * - recording-off: the group does not record its work: no recording area, no Loom pill.
  * - recording-required: the group records its work: the area and “Loom link needed for Slack”.
  * - recording-missing: script open, “Add a Loom link to post to Slack”, draft still has {{loom}}.
- * - recording-saved: script collapsed, link and Upload video still visible.
- * - recording-upload: “renewal-date.mp4 · Report attachment”, no primary, {{loom}} unresolved.
+ * - recording-saved: script collapsed, link, Upload video and “Add another recording” still visible.
+ * - recording-upload: “renewal-date.mp4 · Report attachment”, no primary, {{loom}} unresolved. No “Add another recording”.
  * - recording-switch: recording stays above the repo switch.
  * - recording-draft: edited draft, then Save link rewrites only the managed block.
+ * - recording-extras: primary saved. Labeled extra Mobile, then an unlabeled link. “Add another recording”
+ *   stays. The Slack text lists the primary, then “Mobile <url>”, then the bare url, and keeps the
+ *   note above and the pasted link below. Add, edit and remove follow that saved order.
  * - recording-report: submitted, “Updates the report only”, Slack text stays put.
+ * - recording-report-extras: the same two extras, “Updates the report only”, Submitted. Add, edit
+ *   and remove change the list only. The Slack text, including “Signed off.”, stays.
  * - recording-report-readonly: saved link and video, no fields.
  */
 const PRIMARY = 'https://www.loom.com/share/8c1d2f'
@@ -36,6 +41,19 @@ const PRIMARY = 'https://www.loom.com/share/8c1d2f'
 const DRAFT_AROUND_LOOM = `Note before the walkthrough.
 {{loom}}
 See also https://pasted.example/keep`
+
+const EXTRA_MOBILE = {
+  id: 'mobile',
+  url: 'https://www.loom.com/share/mobile',
+  label: 'Mobile',
+}
+const EXTRA_BARE = { id: 'bare', url: 'https://www.loom.com/share/bare' }
+const EXTRAS_START: GroupSignOffData['recording']['extras'] = [EXTRA_MOBILE, EXTRA_BARE]
+const EXTRAS_DRAFT = fillManagedRecordingBlock(
+  DRAFT_AROUND_LOOM,
+  groupRecordingLoomText({ primary: PRIMARY, extras: EXTRAS_START }),
+)
+const EXTRAS_REPORT_SLACK = `${EXTRAS_DRAFT}\nSigned off.`
 
 const SCRIPT: GroupSignOffData['recording']['script'] = [
   {
@@ -133,9 +151,17 @@ const pickVideo = async (): Promise<ChatAttachmentFile[]> => [
   { name: 'renewal-date.mp4', size: 1200, uri: 'file:///renewal-date.mp4' },
 ]
 
+const idleExtras = {
+  extraBusy: false,
+  onAddExtra: async () => false,
+  onEditExtra: async () => false,
+  onRemoveExtra: async () => false,
+}
+
 const idle: GroupRecordingControls = {
   saving: false,
   uploading: false,
+  ...idleExtras,
   onSaveLink: async () => false,
   onUpload: async () => false,
   pickVideo,
@@ -199,6 +225,7 @@ function DraftThenSave() {
       controls={{
         saving: false,
         uploading: false,
+        ...idleExtras,
         pickVideo,
         onSaveLink: async (url) => {
           const next = url.trim()
@@ -248,6 +275,7 @@ function ReportEdit() {
       controls={{
         saving: false,
         uploading: false,
+        ...idleExtras,
         pickVideo,
         onSaveLink: async (url) => {
           setPrimary(url.trim())
@@ -262,9 +290,105 @@ function ReportEdit() {
   )
 }
 
+function ExtrasPhone({ reportOnly }: { reportOnly: boolean }) {
+  const [extras, setExtras] = useState(EXTRAS_START)
+  const [primary, setPrimary] = useState(PRIMARY)
+  const [draft, setDraft] = useState(EXTRAS_DRAFT)
+  const nextId = useRef(3)
+  const slack = reportOnly ? EXTRAS_REPORT_SLACK : draft
+  const rewrite = (nextPrimary: string, next: typeof extras) => {
+    if (reportOnly) return
+    setDraft((text) =>
+      fillManagedRecordingBlock(
+        text,
+        groupRecordingLoomText({ primary: nextPrimary, extras: next }),
+      ),
+    )
+  }
+  const key = signOffSectionKey('Slack Message', 'acme-be')
+  return (
+    <Frame
+      view={base({
+        ...(reportOnly
+          ? {
+              canDecide: false,
+              canEditOutputs: true,
+              status: 'succeeded' as const,
+              repos: [
+                {
+                  ...repo('acme-be', 'Backend'),
+                  pullRequest: {
+                    state: 'opened' as const,
+                    title: 'Backend',
+                    url: 'https://github.com/acme/be/pull/1',
+                  },
+                },
+              ],
+            }
+          : {}),
+        recording: { script: SCRIPT, extras, videos: [], primary },
+      })}
+      state={
+        reportOnly
+          ? held({ documents: { slack: doc(EXTRAS_REPORT_SLACK) } })
+          : held({
+              documents: { slack: doc(DRAFT_AROUND_LOOM) },
+              drafts: { [key]: { text: draft, baseEvidenceId: 'slack' } },
+            })
+      }
+      draft={slack}
+      controls={{
+        saving: false,
+        uploading: false,
+        extraBusy: false,
+        pickVideo,
+        onSaveLink: async (url) => {
+          const next = url.trim()
+          if (!next) return false
+          setPrimary(next)
+          rewrite(next, extras)
+          return true
+        },
+        onUpload: async () => false,
+        onAddExtra: async (url, label) => {
+          const id = `extra-${nextId.current}`
+          nextId.current += 1
+          const item = {
+            id,
+            url: url.trim(),
+            ...(label?.trim() ? { label: label.trim() } : {}),
+          }
+          const next = [...extras, item]
+          setExtras(next)
+          rewrite(primary, next)
+          return true
+        },
+        onEditExtra: async (id, url, label) => {
+          const next = extras.map((extra) =>
+            extra.id === id
+              ? { id, url: url.trim(), ...(label?.trim() ? { label: label.trim() } : {}) }
+              : extra,
+          )
+          setExtras(next)
+          rewrite(primary, next)
+          return true
+        },
+        onRemoveExtra: async (id) => {
+          const next = extras.filter((extra) => extra.id !== id)
+          setExtras(next)
+          rewrite(primary, next)
+          return true
+        },
+      }}
+    />
+  )
+}
+
 function Board({ stateId }: { stateId: string }) {
   if (stateId === 'recording-draft') return <DraftThenSave />
   if (stateId === 'recording-report') return <ReportEdit />
+  if (stateId === 'recording-extras') return <ExtrasPhone reportOnly={false} />
+  if (stateId === 'recording-report-extras') return <ExtrasPhone reportOnly />
   if (stateId === 'recording-saved') {
     return (
       <Frame

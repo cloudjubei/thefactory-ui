@@ -172,9 +172,13 @@ export default function GroupSignOffSection({
         recording={{
           saving: signOff.recordingBusy === 'link',
           uploading: signOff.recordingBusy === 'file',
+          extraBusy: signOff.recordingBusy === 'extra',
           error: signOff.recordingError,
           onSaveLink: signOff.saveRecordingLink,
           onUpload: signOff.uploadRecording,
+          onAddExtra: signOff.addRecordingExtra,
+          onEditExtra: signOff.editRecordingExtra,
+          onRemoveExtra: signOff.removeRecordingExtra,
         }}
       />
       {testRepo?.runId ? (

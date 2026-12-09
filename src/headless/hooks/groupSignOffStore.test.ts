@@ -15,6 +15,9 @@ const api = vi.hoisted(() => ({
   resumeGroupSignOffComplete: vi.fn(),
   saveGroupRecordingLink: vi.fn(),
   uploadGroupRecordingFile: vi.fn(),
+  addGroupRecordingExtra: vi.fn(),
+  editGroupRecordingExtra: vi.fn(),
+  removeGroupRecordingExtra: vi.fn(),
 }))
 
 vi.mock('../api/groupSignOffApi', () => api)
@@ -741,5 +744,173 @@ describe('the ticket recording', () => {
     await s.refresh()
     expect(s.getState().data).toBeUndefined()
     expect(s.getState().readError).toBe('Disk full.')
+  })
+
+  it('adds extras in the server’s order, and does not post or decide', async () => {
+    api.readGroupSignOff.mockResolvedValueOnce(view('c', { recording: saved }))
+    const s = store()
+    await s.refresh()
+    s.startEdit(KEY)
+    s.changeDraft(KEY, 'Intro\n{{loom}}\nSee also https://pasted.example/keep')
+    const pending = deferred<typeof saved>()
+    api.addGroupRecordingExtra.mockReturnValueOnce(pending.promise)
+    const adding = s.addRecordingExtra('https://www.loom.com/share/a', 'Mobile')
+    expect(s.getState().recordingBusy).toBe('extra')
+    expect(s.getState().data?.recording.extras).toEqual([])
+    expect(s.getState().drafts[KEY]?.text).toContain('{{loom}}')
+    expect(await s.addRecordingExtra('https://www.loom.com/share/b')).toBe(false)
+    expect(api.addGroupRecordingExtra).toHaveBeenCalledTimes(1)
+    const server = {
+      ...saved,
+      extras: [
+        { id: 'b', url: 'https://www.loom.com/share/b' },
+        { id: 'a', url: 'https://www.loom.com/share/a', label: 'Mobile' },
+      ],
+    }
+    api.readGroupSignOff.mockResolvedValueOnce(view('c', { recording: server }))
+    pending.resolve(server)
+    expect(await adding).toBe(true)
+    expect(api.addGroupRecordingExtra).toHaveBeenCalledWith('g1', {
+      url: 'https://www.loom.com/share/a',
+      label: 'Mobile',
+    })
+    expect(s.getState().data?.recording.extras).toEqual(server.extras)
+    expect(s.getState().drafts[KEY]?.text).toBe(
+      'Intro\n<!-- loom -->\nhttps://www.loom.com/share/8c1d2f\nhttps://www.loom.com/share/b\nMobile https://www.loom.com/share/a\n<!-- /loom -->\nSee also https://pasted.example/keep',
+    )
+    expect(s.getState().acting).toBeUndefined()
+    expect(api.decideGroupSignOff).not.toHaveBeenCalled()
+    expect(api.completeGroupSignOff).not.toHaveBeenCalled()
+    expect(api.retryGroupSignOff).not.toHaveBeenCalled()
+    expect(api.bringInGroupSignOffPushed).not.toHaveBeenCalled()
+    expect(api.saveGroupRecordingLink).not.toHaveBeenCalled()
+  })
+
+  it('edits and removes one extra, and a refusal leaves the last good list', async () => {
+    const start = {
+      ...saved,
+      extras: [
+        { id: 'a', url: 'https://www.loom.com/share/a', label: 'Mobile' },
+        { id: 'b', url: 'https://www.loom.com/share/b' },
+      ],
+    }
+    api.readGroupSignOff.mockResolvedValueOnce(view('c', { recording: start }))
+    const s = store()
+    await s.refresh()
+    const edited = {
+      ...start,
+      extras: [{ id: 'a', url: 'https://www.loom.com/share/a' }, start.extras[1]!],
+    }
+    api.editGroupRecordingExtra.mockResolvedValueOnce(edited)
+    api.readGroupSignOff.mockResolvedValueOnce(view('c', { recording: edited }))
+    expect(await s.editRecordingExtra('a', 'https://www.loom.com/share/a', '   ')).toBe(true)
+    expect(api.editGroupRecordingExtra).toHaveBeenCalledWith('g1', 'a', {
+      url: 'https://www.loom.com/share/a',
+      label: '',
+    })
+    expect(s.getState().data?.recording.extras).toEqual(edited.extras)
+    expect(api.decideGroupSignOff).not.toHaveBeenCalled()
+
+    api.removeGroupRecordingExtra.mockRejectedValueOnce(refused(404, 'That recording is gone.'))
+    const reads = api.readGroupSignOff.mock.calls.length
+    expect(await s.removeRecordingExtra('a')).toBe(false)
+    expect(s.getState().recordingError).toBe('That recording is gone.')
+    expect(s.getState().data?.recording.extras).toEqual(edited.extras)
+    expect(s.getState().data?.recording.primary).toBe(primary)
+    expect(api.readGroupSignOff).toHaveBeenCalledTimes(reads)
+
+    const removed = { ...edited, extras: [edited.extras[1]!] }
+    api.removeGroupRecordingExtra.mockResolvedValueOnce(removed)
+    api.readGroupSignOff.mockResolvedValueOnce(view('c', { recording: removed }))
+    expect(await s.removeRecordingExtra('a')).toBe(true)
+    expect(s.getState().data?.recording.extras).toEqual([
+      { id: 'b', url: 'https://www.loom.com/share/b' },
+    ])
+    expect(api.decideGroupSignOff).not.toHaveBeenCalled()
+    expect(api.completeGroupSignOff).not.toHaveBeenCalled()
+  })
+
+  it('does not let an extra stand in for a missing primary', async () => {
+    const s = await opened()
+    s.startEdit(KEY)
+    s.changeDraft(KEY, 'Keep {{loom}} and https://pasted.example/keep')
+    const extraOnly = {
+      script: [],
+      extras: [{ id: 'e', url: 'https://www.loom.com/share/e', label: 'Mobile' }],
+      videos: [] as { id: string; name: string; evidenceId: string }[],
+    }
+    api.addGroupRecordingExtra.mockResolvedValueOnce(extraOnly)
+    api.readGroupSignOff.mockResolvedValueOnce(view('a', { recording: extraOnly }))
+    expect(await s.addRecordingExtra('https://www.loom.com/share/e', 'Mobile')).toBe(true)
+    expect(s.getState().drafts[KEY]?.text).toBe('Keep {{loom}} and https://pasted.example/keep')
+    expect(s.getState().data?.recording.primary).toBeUndefined()
+    expect(s.getState().data?.recording.extras).toEqual(extraOnly.extras)
+    expect(api.decideGroupSignOff).not.toHaveBeenCalled()
+  })
+
+  it('does not send a broken extra, and leaves the list alone', async () => {
+    const s = await opened()
+    expect(await s.addRecordingExtra('https://www.loom.com/share/e', 'a\nb')).toBe(false)
+    expect(s.getState().recordingError).toBe('A label stays on one line.')
+    expect(await s.editRecordingExtra('e', 'ftp://a.b/c', 'Mobile')).toBe(false)
+    expect(await s.addRecordingExtra('  ')).toBe(false)
+    expect(await s.removeRecordingExtra('')).toBe(false)
+    expect(api.addGroupRecordingExtra).not.toHaveBeenCalled()
+    expect(api.editGroupRecordingExtra).not.toHaveBeenCalled()
+    expect(api.removeGroupRecordingExtra).not.toHaveBeenCalled()
+    expect(api.decideGroupSignOff).not.toHaveBeenCalled()
+    expect(s.getState().data?.recording.extras).toEqual([])
+  })
+
+  it('leaves the Slack draft and the sign-off alone after sign-off', async () => {
+    const start = {
+      ...saved,
+      extras: [{ id: 'a', url: 'https://www.loom.com/share/a', label: 'Mobile' }],
+    }
+    api.readGroupSignOff.mockResolvedValueOnce(
+      view('c', { canDecide: false, canEditOutputs: true, status: 'succeeded', recording: start }),
+    )
+    const s = store()
+    await s.refresh()
+    s.startEdit(KEY)
+    s.changeDraft(KEY, 'Leave {{loom}} and https://pasted.example/keep\nSigned off.')
+    const edited = {
+      ...start,
+      extras: [{ id: 'a', url: 'https://www.loom.com/share/next', label: 'Phone' }],
+    }
+    api.editGroupRecordingExtra.mockResolvedValueOnce(edited)
+    api.readGroupSignOff.mockResolvedValueOnce(
+      view('c', {
+        canDecide: false,
+        canEditOutputs: true,
+        status: 'succeeded',
+        recording: edited,
+      }),
+    )
+    expect(await s.editRecordingExtra('a', 'https://www.loom.com/share/next', 'Phone')).toBe(true)
+    expect(s.getState().drafts[KEY]?.text).toBe(
+      'Leave {{loom}} and https://pasted.example/keep\nSigned off.',
+    )
+    expect(s.getState().data?.canDecide).toBe(false)
+    expect(s.getState().data?.status).toBe('succeeded')
+    expect(s.getState().data?.recording.extras).toEqual(edited.extras)
+    expect(api.decideGroupSignOff).not.toHaveBeenCalled()
+    expect(api.saveGroupRecordingLink).not.toHaveBeenCalled()
+  })
+
+  it('keeps extras on the recording when a later read fails', async () => {
+    const recording = {
+      ...saved,
+      extras: [{ id: 'e', url: 'https://www.loom.com/share/extra', label: 'Mobile' }],
+    }
+    api.readGroupSignOff.mockResolvedValueOnce(view('a', { recording, attachments: [] }))
+    const s = store()
+    await s.refresh()
+    api.readGroupSignOff.mockRejectedValueOnce(refused(500, 'Disk full.'))
+    await s.refresh()
+    expect(s.getState().readError).toBe('Disk full.')
+    expect(s.getState().data?.recording.extras).toEqual(recording.extras)
+    expect(s.getState().data?.attachments).toEqual([])
+    expect(s.getState().data?.repos).toEqual([])
   })
 })

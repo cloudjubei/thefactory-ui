@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import {
   ApiProvider,
@@ -199,11 +199,18 @@ const DOCUMENTS_NOT_RECORDED = {
 /**
  * What each recording screen shows once it has settled:
  * - missing: script open, “Add a Loom link to post to Slack”, Slack still has {{loom}}.
- * - saved: script collapsed, primary link and upload still visible, pill “Loom link saved”.
- * - upload: a video named as a report attachment, no primary, {{loom}} still unresolved.
+ * - saved: script collapsed, primary link, upload and “Add another recording” still visible, pill “Loom link saved”.
+ * - upload: a video named as a report attachment, no primary, {{loom}} still unresolved. No “Add another recording”.
  * - switch: the recording stays above the evidence while the repo control changes.
  * - draft: an edited Slack draft, then Save link rewrites only the managed block.
+ * - extras: primary saved, script collapsed. A labeled extra (Mobile) then an unlabeled link.
+ *   “Add another recording” stays under them. The Slack draft lists the primary, then
+ *   “Mobile <url>”, then the bare url, and keeps the note above and the pasted link below.
+ *   Add, edit and remove follow that saved order and leave the note and pasted link.
  * - report: submitted, “Updates the report only”, fields open, Slack text stays put.
+ * - report-extras: the same two extras on the submitted sign-off, “Updates the report only”,
+ *   badge “Submitted”. Add, edit and remove change the list only. The Slack text, including
+ *   “Signed off.”, and the submitted state stay as they were.
  * - report-readonly: the same area, link and video, no fields.
  */
 const RECORDING_SCRIPT: GroupSignOffData['recording']['script'] = [
@@ -223,6 +230,8 @@ const RECORDING_SCRIPT: GroupSignOffData['recording']['script'] = [
   },
 ]
 
+const PRIMARY_LINK = 'https://www.loom.com/share/8c1d2f'
+
 const RECORDING_EMPTY: GroupSignOffData['recording'] = {
   script: RECORDING_SCRIPT,
   extras: [],
@@ -231,7 +240,7 @@ const RECORDING_EMPTY: GroupSignOffData['recording'] = {
 
 const RECORDING_SAVED: GroupSignOffData['recording'] = {
   ...RECORDING_EMPTY,
-  primary: 'https://www.loom.com/share/8c1d2f',
+  primary: PRIMARY_LINK,
 }
 
 const RECORDING_UPLOAD: GroupSignOffData['recording'] = {
@@ -242,6 +251,19 @@ const RECORDING_UPLOAD: GroupSignOffData['recording'] = {
 const DRAFT_AROUND_LOOM = `Note before the walkthrough.
 {{loom}}
 See also https://pasted.example/keep`
+
+const EXTRA_MOBILE = {
+  id: 'mobile',
+  url: 'https://www.loom.com/share/mobile',
+  label: 'Mobile',
+}
+const EXTRA_BARE = { id: 'bare', url: 'https://www.loom.com/share/bare' }
+const EXTRAS_START = [EXTRA_MOBILE, EXTRA_BARE]
+const EXTRAS_DRAFT = fillManagedRecordingBlock(
+  DRAFT_AROUND_LOOM,
+  groupRecordingLoomText({ primary: PRIMARY_LINK, extras: EXTRAS_START }),
+)
+const EXTRAS_REPORT_SLACK = `${EXTRAS_DRAFT}\nSigned off.`
 
 const SLACK_KEY = signOffSectionKey('Slack Message', 'acme-be')
 
@@ -661,9 +683,17 @@ const PARTLY_FAILED = submitted({
   ],
 })
 
+const idleExtras = {
+  extraBusy: false,
+  onAddExtra: async () => false,
+  onEditExtra: async () => false,
+  onRemoveExtra: async () => false,
+}
+
 const idleRecording: GroupRecordingControls = {
   saving: false,
   uploading: false,
+  ...idleExtras,
   onSaveLink: async () => false,
   onUpload: async () => false,
 }
@@ -687,6 +717,7 @@ function DraftThenSave() {
     recording: {
       saving: false,
       uploading: false,
+      ...idleExtras,
       onSaveLink: async (url) => {
         const next = url.trim()
         const filled = { ...recording, primary: next }
@@ -719,12 +750,104 @@ function ReportOnlyEdit() {
     recording: {
       saving: false,
       uploading: false,
+      ...idleExtras,
       onSaveLink: async (url) => {
         setPrimary(url.trim())
         return true
       },
       onUpload: async (file) => {
         setVideoName(file.name)
+        return true
+      },
+    },
+  })
+}
+
+type RecordingExtra = GroupSignOffData['recording']['extras'][number]
+
+function ExtrasBoard({ reportOnly }: { reportOnly: boolean }) {
+  const [extras, setExtras] = useState<RecordingExtra[]>(EXTRAS_START)
+  const [primary, setPrimary] = useState(PRIMARY_LINK)
+  const [draft, setDraft] = useState(EXTRAS_DRAFT)
+  const nextId = useRef(3)
+  const slack = reportOnly ? EXTRAS_REPORT_SLACK : draft
+  const rewrite = (nextPrimary: string, next: RecordingExtra[]) => {
+    if (reportOnly) return
+    setDraft((text) =>
+      fillManagedRecordingBlock(
+        text,
+        groupRecordingLoomText({ primary: nextPrimary, extras: next }),
+      ),
+    )
+  }
+  const recording: GroupSignOffData['recording'] = {
+    ...RECORDING_EMPTY,
+    primary,
+    extras,
+  }
+  return signOffBoard({
+    view: reportOnly ? submitted({ canEditOutputs: true, recording }) : data({ recording }),
+    held: reportOnly
+      ? state({
+          documents: {
+            ...DOCUMENTS,
+            slack: doc('slack', 'Slack Message', 'acme-be', EXTRAS_REPORT_SLACK),
+          },
+        })
+      : state({
+          documents: {
+            ...DOCUMENTS,
+            slack: doc('slack', 'Slack Message', 'acme-be', DRAFT_AROUND_LOOM),
+          },
+          drafts: { [SLACK_KEY]: { text: draft, baseEvidenceId: 'slack' } },
+        }),
+    opens: 'output-Slack Message',
+    ticketUpdate: (
+      <pre className="m-0 whitespace-pre-wrap text-[12.5px] text-(--text-primary)">{slack}</pre>
+    ),
+    recording: {
+      saving: false,
+      uploading: false,
+      extraBusy: false,
+      onSaveLink: async (url) => {
+        const next = url.trim()
+        if (!next) return false
+        setPrimary(next)
+        rewrite(next, extras)
+        return true
+      },
+      onUpload: async () => false,
+      onAddExtra: async (url, label) => {
+        const id = `extra-${nextId.current}`
+        nextId.current += 1
+        const item: RecordingExtra = {
+          id,
+          url: url.trim(),
+          ...(label?.trim() ? { label: label.trim() } : {}),
+        }
+        const next = [...extras, item]
+        setExtras(next)
+        rewrite(primary, next)
+        return true
+      },
+      onEditExtra: async (id, url, label) => {
+        const next = extras.map((extra) =>
+          extra.id === id
+            ? {
+                id,
+                url: url.trim(),
+                ...(label?.trim() ? { label: label.trim() } : {}),
+              }
+            : extra,
+        )
+        setExtras(next)
+        rewrite(primary, next)
+        return true
+      },
+      onRemoveExtra: async (id) => {
+        const next = extras.filter((extra) => extra.id !== id)
+        setExtras(next)
+        rewrite(primary, next)
         return true
       },
     },
@@ -1115,7 +1238,7 @@ export const GROUP_SIGN_OFF_SCENES: Scene[] = [
         id: 'recording-saved',
         title: 'Recording, Loom link saved',
         description:
-          'The script has collapsed. The link field and Upload video stay visible. The pill says Loom link saved.',
+          'The script has collapsed. The link field, Upload video and Add another recording stay visible. The pill says Loom link saved.',
         render: () =>
           page(
             signOffBoard({
@@ -1167,6 +1290,13 @@ export const GROUP_SIGN_OFF_SCENES: Scene[] = [
         description:
           'The draft has a note, {{loom}}, and a link pasted underneath. Save link rewrites only the managed block and keeps both. Upload adds a report attachment and does not fill {{loom}}.',
         render: () => page(<DraftThenSave />),
+      },
+      {
+        id: 'recording-extras',
+        title: 'Extra recordings, before sign-off',
+        description:
+          'A labeled extra (Mobile) and an unlabeled link sit under the primary, in that order, and Add another recording stays. The Slack draft lists the primary first, then those extras, and keeps the note above and the pasted link below. Add another, edit one or remove one: the draft follows the saved order and nothing is posted.',
+        render: () => page(<ExtrasBoard reportOnly={false} />),
       },
       {
         id: 'request-changes',
@@ -1540,6 +1670,13 @@ export const GROUP_SIGN_OFF_SCENES: Scene[] = [
         description:
           'The area says “Updates the report only”. Saving the link or uploading a video changes the recording. The Slack message and the signed-off state stay as they are.',
         render: () => page(<ReportOnlyEdit />),
+      },
+      {
+        id: 'recording-report-extras',
+        title: 'Submitted extras update the report only',
+        description:
+          'The area says “Updates the report only” and the sign-off says Submitted. The same labeled and unlabeled extras are listed, and Add another recording stays. Add, edit and remove change that list only. The Slack text, including “Signed off.”, stays as it was.',
+        render: () => page(<ExtrasBoard reportOnly />),
       },
       {
         id: 'recording-report-readonly',

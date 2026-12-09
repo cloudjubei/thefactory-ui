@@ -61,6 +61,7 @@ export const PROCESS_EDITOR_COPY = {
   largeLoopNeedsCap: (attempts: number): string => `Over ${attempts} attempts needs a spend cap`,
 } as const
 
+/** Every input kind the process editor can add, including a tools file. */
 export const PROCESS_INPUT_KIND_LABELS: Readonly<Record<ProcessInputKind, string>> = {
   text: 'Text',
   'note-reference': 'Note',
