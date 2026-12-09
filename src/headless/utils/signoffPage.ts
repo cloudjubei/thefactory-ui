@@ -42,7 +42,7 @@ import type { TryItView } from './tryItViewTypes'
 import type { VerifyAttemptStanding } from './verifyProofTypes'
 import type { RunReviewFacts } from './runReviewTypes'
 import type { VerifyReviewStatus } from './processView'
-import { PROCESS_GROUP_LEG_STATUS_VIEW } from './processGroupViewConstants'
+import { processGroupLegStatusView } from './processGroupView'
 import type { StoryDigest } from './storySignoffTypes'
 
 /** A feature's acceptance text as its criteria, one per line, bullets and numbering dropped. */
@@ -328,12 +328,10 @@ export function signoffMergeHold(
     names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
   return {
     reason: `Merges after ${listed} ${names.length === 1 ? 'is' : 'are'} merged`,
-    waitingOn: gate.waitingOn.map((leg, i) => ({
-      key: leg.legId,
-      name: names[i],
-      status: PROCESS_GROUP_LEG_STATUS_VIEW[leg.status].label.toLowerCase(),
-      tone: PROCESS_GROUP_LEG_STATUS_VIEW[leg.status].tone,
-    })),
+    waitingOn: gate.waitingOn.map((ref, i) => {
+      const view = processGroupLegStatusView(group.legs.find((leg) => leg.id === ref.legId) ?? ref)
+      return { key: ref.legId, name: names[i], status: view.label.toLowerCase(), tone: view.tone }
+    }),
   }
 }
 

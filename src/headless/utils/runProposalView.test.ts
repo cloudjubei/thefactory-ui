@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { PROCESS_REPO_UNCHANGED_TEXT } from 'thefactory-tools/constants'
 
 import {
   isRunProposalGrant,
@@ -23,6 +24,7 @@ import {
   RUN_PROPOSAL_PARK,
   RUN_PROPOSAL_RESOLVE_CONFLICT,
   RUN_PROPOSAL_ALREADY_LANDED,
+  RUN_PROPOSAL_COMMITTED_NOTHING,
   RUN_PROPOSAL_REVIVE,
   RUN_PROPOSAL_SEND_BACK,
   RUN_PROPOSAL_STOP,
@@ -645,6 +647,56 @@ describe('runProposalView — the run’s other buttons', () => {
     expect(view.title).toBe('')
     expect(view.sections).toEqual([])
     expect(view.effect).toMatch(/goes on to its proof/)
+  })
+
+  it('shows finishing a run whose branch committed nothing as done with nothing changed, naming no commit', () => {
+    const view = runProposalView('settleRunAlreadyLanded', {}, undefined, {
+      runTitle: 'Compare variants',
+      committedNothing: true,
+      baseRef: 'dev',
+      features: [{ id: 'f1', title: 'Pick a variant', status: 'reviewable', after: 'done' }],
+      effect: 'Finish “Compare variants”: Done — nothing changed in the repo. …',
+    })!
+    expect(view).toMatchObject({
+      kind: 'already-landed',
+      kindLabel: RUN_PROPOSAL_COMMITTED_NOTHING.kindLabel,
+      tone: 'done',
+      title: 'Compare variants',
+      effect: 'Finish “Compare variants”: Done — nothing changed in the repo. …',
+      approveLabel: RUN_PROPOSAL_COMMITTED_NOTHING.approveLabel,
+    })
+    expect(view.sections).toEqual([
+      {
+        key: 'repo',
+        label: RUN_PROPOSAL_LINE_LABELS.repo,
+        summary: PROCESS_REPO_UNCHANGED_TEXT.done,
+      },
+      {
+        key: 'done',
+        label: RUN_PROPOSAL_LINE_LABELS.marksDone,
+        summary: 'Pick a variant',
+        items: ['Pick a variant'],
+      },
+    ])
+    expect(JSON.stringify(view)).not.toMatch(/merge/i)
+  })
+
+  it('names no commit for a run that committed nothing even when the host also sent a lander, and falls back to its own words', () => {
+    const view = runProposalView('settleRunAlreadyLanded', {}, undefined, {
+      runTitle: 'Answer',
+      committedNothing: true,
+      landedBy: { commit: '1a4a545a0000000000000000000000000000beef', subject: 'unrelated' },
+      baseRef: 'dev',
+    })!
+    expect(view.sections).toEqual([
+      {
+        key: 'repo',
+        label: RUN_PROPOSAL_LINE_LABELS.repo,
+        summary: PROCESS_REPO_UNCHANGED_TEXT.done,
+      },
+    ])
+    expect(view.effect).toBe(RUN_PROPOSAL_COMMITTED_NOTHING.effect)
+    expect(JSON.stringify(view)).not.toMatch(/1a4a545|merge/i)
   })
 
   it('shows finishing a run as already landed, with where the work is and the features it makes done', () => {

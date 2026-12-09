@@ -26,7 +26,7 @@ export default function ShortcutsHelp() {
       list().flatMap((s) =>
         s.description ? [{ id: s.id, description: s.description, combo: s.comboKeys }] : [],
       ),
-    [list],
+    [list, open],
   )
 
   return (

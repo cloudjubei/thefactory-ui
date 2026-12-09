@@ -20,6 +20,7 @@ import type {
   AppNoteElementTarget,
   AppNoteInput,
   AppNoteRow,
+  AppNoteShowPage,
   AppPageFound,
   AppPointingChoices,
   AppPointingProject,
@@ -284,6 +285,15 @@ export function appPointingModes(canCapture: boolean): typeof APP_POINTING_MODES
     : APP_POINTING_MODES.filter((mode) => mode.value !== 'capture')
 }
 
+/**
+ * The page beside the chat that shows a note: its project's website for a website note, else its
+ * project's app; none for a note made on Overseer itself, whatever project it names.
+ */
+export function appNoteShowPage(note: AppNote): AppNoteShowPage | null {
+  if (note.source?.kind === 'overseer') return null
+  return { kind: note.source?.kind === 'website' ? 'website' : 'app', projectId: note.projectId }
+}
+
 /** Notes as their rows and badges show them, numbered in order. */
 export function appNoteRows(notes: readonly AppNote[]): AppNoteRow[] {
   return notes.map((note, index) => {
@@ -297,6 +307,7 @@ export function appNoteRows(notes: readonly AppNote[]): AppNoteRow[] {
       agent: note.author === 'agent',
       pictureText: first ? appNoteTargetText(first) : '',
       pictureKind: first?.kind === 'area' ? 'area' : 'element',
+      showable: appNoteShowPage(note) !== null,
       ...(note.screenshotFile ? { screenshotFile: note.screenshotFile } : {}),
     }
   })

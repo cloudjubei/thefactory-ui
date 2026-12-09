@@ -82,11 +82,14 @@ import { TICKET_FEEDBACK_VIEWS } from './ticketFeedbackViews'
 import { GROUP_REVIEW_HANDOFF_VIEWS } from './groupReviewHandoffViews'
 import { GROUP_SIGN_OFF_VIEWS } from './groupSignOffViews'
 import { SIGN_OFF_RECORDING_SETTING_VIEWS } from './signOffRecordingSettingViews'
+import { REPO_UNCHANGED_SIGN_OFF_VIEWS } from './repoUnchangedSignOffViews'
 import { GROUP_SIGN_OFF_DEMO_VIEWS } from './groupSignOffDemoViews'
 import { GROUP_RUN_HEADER_VIEWS } from './groupRunHeaderViews'
 import { TICKET_UPDATE_VIEWS } from './ticketUpdateViews'
 import { NAMED_LANDING_VIEWS } from './namedLandingViews'
 import { GROUP_ADD_REPO_VIEWS } from './groupAddRepoViews'
+import { SETTLE_RUN_PROPOSAL_VIEWS } from './settleRunProposalViews'
+import { COMMITTED_NOTHING_VIEWS } from './committedNothingViews'
 import { FILE_PREVIEW_VIEWS } from './filePreviewViews'
 import { GIT_CREDENTIAL_VIEWS } from './gitCredentialViews'
 import { IN_APP_SIGN_IN_VIEWS } from './inAppSignInViews'
@@ -155,6 +158,7 @@ import { PLAN_APPROVED_VIEWS } from './planApprovedViews'
 import { STORY_PLAN_REVIEW_VIEWS } from './storyPlanReviewViews'
 import { CHAT_MESSAGING_VIEWS } from './chatMessagingViews'
 import { VIDEO_TIMELINE_VIEWS } from './videoTimelineViews'
+import { CHAT_RECORDING_VIEWS } from './chatRecordingViews'
 import { RUN_THROUGH_PLAYER, RUN_THROUGH_VIEWS } from './runThroughViews'
 import { TRY_IT_VIEWS } from './tryItViews'
 import { CHECK_RUN_VIEWS } from './checkRunViews'
@@ -168,6 +172,7 @@ import { STORY_WRITE_CARD_VIEWS } from './storyWriteCardViews'
 import { GIT_FILE_STATUS_ICON_VIEWS } from './gitFileStatusIconViews'
 import { GIT_RENAMED_ROW_VIEWS } from './gitRenamedRowViews'
 import { DOCKER_DISK_VIEWS } from './dockerDiskViews'
+import { MACHINE_CHECK_LIMITS_VIEWS } from './machineCheckLimitsViews'
 import { RUN_CHAT_QUIET_VIEWS } from './runChatQuietViews'
 import { SHARED_RUN_VIEWS } from './sharedRunViews'
 
@@ -823,12 +828,15 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...TICKET_UPDATE_VIEWS,
   ...GROUP_REVIEW_HANDOFF_VIEWS,
   ...GROUP_SIGN_OFF_VIEWS,
+  ...REPO_UNCHANGED_SIGN_OFF_VIEWS,
   ...SIGN_OFF_RECORDING_SETTING_VIEWS,
   ...GROUP_SIGN_OFF_DEMO_VIEWS,
   ...GROUP_RUN_HEADER_VIEWS,
   ...TICKET_FEEDBACK_VIEWS,
   ...NAMED_LANDING_VIEWS,
   ...GROUP_ADD_REPO_VIEWS,
+  ...SETTLE_RUN_PROPOSAL_VIEWS,
+  ...COMMITTED_NOTHING_VIEWS,
   ...FILE_PREVIEW_VIEWS,
   ...GIT_CREDENTIAL_VIEWS,
   ...FILE_TREE_VIEWS,
@@ -884,11 +892,13 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...REMOTE_BROWSER_VIEWS,
   ...CHAT_MESSAGING_VIEWS,
   ...VIDEO_TIMELINE_VIEWS,
+  ...CHAT_RECORDING_VIEWS,
   ...TRAINER_SUGGESTION_VIEWS,
   ...STORY_WRITE_CARD_VIEWS,
   ...GIT_FILE_STATUS_ICON_VIEWS,
   ...GIT_RENAMED_ROW_VIEWS,
   ...DOCKER_DISK_VIEWS,
+  ...MACHINE_CHECK_LIMITS_VIEWS,
   ...SHARED_RUN_VIEWS,
   ...RUN_CHAT_QUIET_VIEWS,
 ]

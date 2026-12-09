@@ -8,7 +8,7 @@ export interface FakeRouteRequest {
   /** The path's `{parameters}`, decoded. */
   params: Record<string, string>
   query: URLSearchParams
-  /** The request's JSON body, parsed. */
+  /** The request's JSON body, parsed; a file uploaded as raw bytes, as a `Uint8Array`. */
   body: unknown
   /** Ends the answer as a 404 saying what the fixtures do not hold. */
   missing: (message: string) => never

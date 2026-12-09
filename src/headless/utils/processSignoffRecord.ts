@@ -1,6 +1,8 @@
 import type { ProcessLedgerEntry, ProcessRun, ProcessStepState } from 'thefactory-tools/types'
+import { PROCESS_REPO_UNCHANGED_TEXT } from 'thefactory-tools/constants'
 import {
   getChatContextKey,
+  isProcessRunRepoUnchanged,
   processRegeneratedMergeNote,
   processRunChatContext,
 } from 'thefactory-tools/utils'
@@ -23,18 +25,21 @@ import type {
  * how approved work came in — and, when its merge rebuilt conflicting generated
  * files with no one asked again, which and where its checks passed — and the
  * proof a request for changes required — then
- * the earlier ones, newest first. `undefined` while no attempt was decided.
+ * the earlier ones, newest first. A run that changed nothing in the repo names
+ * no way its work came in by: its approval says it is done. `undefined` while
+ * no attempt was decided.
  */
 export function processSignoffRecord(
-  run: Pick<ProcessRun, 'id' | 'scope' | 'workBranch' | 'integration'>,
+  run: Pick<ProcessRun, 'id' | 'scope' | 'workBranch' | 'integration' | 'plan'>,
   state: Pick<ProcessStepState, 'entries'>,
 ): ProcessSignoffRecordView | undefined {
+  const unchanged = isProcessRunRepoUnchanged(run)
   const decisions: ProcessSignoffDecisionView[] = []
   state.entries.forEach((entry, index) => {
     const override = entry.override
     if (!override) return
     const integration =
-      override.integration && run.workBranch && !run.workBranch.shadow
+      !unchanged && override.integration && run.workBranch && !run.workBranch.shadow
         ? processIntegrationChoices(run.workBranch).find((c) => c.mode === override.integration)
             ?.label
         : undefined
@@ -56,9 +61,13 @@ export function processSignoffRecord(
   })
   const last = decisions.pop()
   if (!last) return undefined
-  const merged =
-    last.choice === 'approve' ? processRegeneratedMergeNote(run.integration) : undefined
-  return { latest: merged ? { ...last, merged } : last, earlier: decisions.reverse() }
+  const outcome =
+    last.choice !== 'approve'
+      ? undefined
+      : unchanged
+        ? PROCESS_REPO_UNCHANGED_TEXT.done
+        : processRegeneratedMergeNote(run.integration)
+  return { latest: outcome ? { ...last, outcome } : last, earlier: decisions.reverse() }
 }
 
 /** Who took a decision and where, in words; none when the decision does not say. */

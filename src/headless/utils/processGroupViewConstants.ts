@@ -28,6 +28,16 @@ export const PROCESS_GROUP_LEG_STATUS_VIEW: Record<
   skipped: { label: 'Skipped', tone: 'empty' },
 }
 
+/** How a leg whose run committed nothing reads once approved: done with nothing changed in the repo, never merging or merged. */
+export const PROCESS_GROUP_COMMITTED_NOTHING_LEG_VIEW: Partial<
+  Record<ProcessGroupLegStatus, { label: string; tone: ProcessStatusTone }>
+> = {
+  integrating: { label: 'Done · nothing changed', tone: 'done' },
+  integrated: { label: 'Done · nothing changed', tone: 'done' },
+  rebuilding: { label: 'Nothing changed · building', tone: 'working' },
+  'rebuild-failed': { label: 'Nothing changed · build failed', tone: 'stuck' },
+}
+
 /** Where a leg stands while its project's work moves on by itself: a group with one is not just waiting. */
 export const PROCESS_GROUP_MOVING_LEG_STATUSES: readonly ProcessGroupLegStatus[] = [
   'starting',

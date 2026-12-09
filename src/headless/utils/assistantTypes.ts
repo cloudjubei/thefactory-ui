@@ -1,7 +1,9 @@
-import type { ChatContext } from 'thefactory-tools/types'
+import type { ChatContext, ChatRecordingRef } from 'thefactory-tools/types'
 
+import type { AppNote } from './appNotesTypes'
 import type { ChatListChat } from './chatListTypes'
 import type { ChatRowStatus } from './chatRowStatus'
+import type { ChatVideoMarkDraft } from './videoMarksTypes'
 
 /** What the Assistant reads of a conversation — a summary or a loaded chat. */
 export type AssistantChat = ChatListChat
@@ -42,3 +44,22 @@ export type AssistantRowsInput = {
   open?: ChatContext
   statusOf: (chat: AssistantChat) => AssistantRowStatus
 }
+
+/** What a new Assistant chat opens with, ready in its composer. */
+export type AssistantSeed = {
+  text?: string
+  notes?: AppNote[]
+  /** Attachment paths already kept in the new chat's store. */
+  files?: string[]
+  /** Recordings already kept in the new chat's store. */
+  recordings?: ChatRecordingRef[]
+  /** Moments marked on those recordings' clips, as the composer's video marks. */
+  videoMarks?: ChatVideoMarkDraft[]
+}
+
+/**
+ * Open a new Assistant chat with its composer seeded. `context` is the chat the
+ * files and recordings were kept in; a new one when absent. Returns the chat it
+ * opened.
+ */
+export type OpenAssistantWith = (seed: AssistantSeed, context?: ChatContext) => ChatContext

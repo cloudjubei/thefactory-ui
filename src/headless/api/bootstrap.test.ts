@@ -2,6 +2,8 @@ import type { AxiosAdapter, InternalAxiosRequestConfig } from 'axios'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { configureBackendClient } from './bootstrap'
 import { client } from './generated/client.gen'
+import { recordingTaps } from './RecordingTaps'
+import type { RecordingTap } from '../utils/recorderTypes'
 
 type Reply = { status: number; data?: unknown; headers?: Record<string, string> }
 
@@ -107,5 +109,59 @@ describe('configureBackendClient', () => {
 
     expect(api.onAuthorized).toHaveBeenCalledTimes(1)
     expect(api.seen[0].headers.get('Authorization')).toBe('Bearer tok')
+  })
+
+  it('reports each exchange to a listening recorder, with its timing and headers', async () => {
+    const api = configure([{ status: 200, data: { ok: true }, headers: { 'x-n': '1' } }])
+    eject = api.eject
+    const seen: RecordingTap[] = []
+    const stop = recordingTaps.listen((tap) => seen.push(tap))
+    try {
+      await client.post({ url: '/api/v1/chats', body: { a: 1 }, throwOnError: true })
+    } finally {
+      stop()
+    }
+    expect(seen).toHaveLength(1)
+    expect(seen[0]).toMatchObject({
+      kind: 'http',
+      method: 'POST',
+      url: 'http://backend:7001/api/v1/chats',
+      status: 200,
+      responseHeaders: { 'x-n': '1' },
+      responseBody: { ok: true },
+    })
+    const tap = seen[0] as Extract<RecordingTap, { kind: 'http' }>
+    expect(tap.requestHeaders?.Authorization).toBe('Bearer tok')
+    expect(tap.durationMs).toBeGreaterThanOrEqual(0)
+    expect(typeof tap.at).toBe('number')
+  })
+
+  it('reports a refused exchange with its status, and one with no answer as a failure', async () => {
+    const api = configure([{ status: 404, data: { error: 'gone' } }])
+    eject = api.eject
+    const seen: RecordingTap[] = []
+    const stop = recordingTaps.listen((tap) => seen.push(tap))
+    try {
+      await expect(get()).rejects.toBeTruthy()
+      client.setConfig({
+        adapter: async (config: InternalAxiosRequestConfig) => {
+          throw Object.assign(new Error('Network Error'), { isAxiosError: true, config })
+        },
+      } as Parameters<typeof client.setConfig>[0])
+      await expect(get()).rejects.toBeTruthy()
+    } finally {
+      stop()
+    }
+    expect(seen[0]).toMatchObject({ kind: 'http', method: 'GET', status: 404 })
+    expect(seen[1]).toMatchObject({ kind: 'http', failure: 'Network Error' })
+  })
+
+  it('reports nothing when no recorder listens', async () => {
+    const api = configure([{ status: 200 }])
+    eject = api.eject
+    const emit = vi.spyOn(recordingTaps, 'emit')
+    await get()
+    expect(emit).not.toHaveBeenCalled()
+    emit.mockRestore()
   })
 })

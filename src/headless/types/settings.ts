@@ -27,14 +27,15 @@ export type ShortcutsConfig = {
   commandMenu: string
   newStory: string
   help: string
-  addUiFeature: string
+  /** Record the screen and open a new Assistant chat about what went wrong; fires in text fields too. */
+  reportIssue: string
 }
 
 export const DEFAULT_SHORTCUTS: ShortcutsConfig = {
   commandMenu: 'Mod+K',
   newStory: 'Mod+N',
   help: 'Mod+/',
-  addUiFeature: 'Mod+Shift+F',
+  reportIssue: 'Mod+Alt+Shift+F',
 }
 
 export type StoriesViewMode = 'list' | 'board'

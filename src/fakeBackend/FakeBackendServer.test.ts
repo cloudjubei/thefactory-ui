@@ -13,6 +13,14 @@ const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11'
 const ROUTES: FakeRoute[] = [
   { method: 'GET', path: '/api/v1/items', answer: ({ query }) => ({ kind: query.get('kind') }) },
   { method: 'POST', path: '/api/v1/echo', answer: ({ body }) => body },
+  {
+    method: 'POST',
+    path: '/api/v1/bytes',
+    answer: ({ body }) => ({
+      isBytes: body instanceof Uint8Array,
+      size: (body as Uint8Array).length,
+    }),
+  },
 ]
 
 const started: FakeBackendServer[] = []
@@ -112,6 +120,17 @@ describe('FakeBackendServer', () => {
     expect(res.status).toBe(400)
     expect(await res.json()).toMatchObject({ route: 'POST /api/v1/echo' })
     expect((await fetch(`${server.url}/`)).status).toBe(200)
+  })
+
+  it('hands a file sent as raw bytes to its route as the bytes, as uploads send one', async () => {
+    const server = await start()
+    const res = await fetch(`${server.url}/api/v1/bytes`, {
+      method: 'POST',
+      headers: { ...AUTH, 'Content-Type': 'application/octet-stream' },
+      body: new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 0x7b]),
+    })
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ isBytes: true, size: 5 })
   })
 
   it('refuses a read with no token', async () => {

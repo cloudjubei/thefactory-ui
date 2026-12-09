@@ -1,4 +1,14 @@
-import type { ProcessResumeChoice, ProcessRun, ProcessRunCursor } from 'thefactory-tools/types'
+import type {
+  ProcessIntegrationDecision,
+  ProcessResumeChoice,
+  ProcessRun,
+  ProcessRunCursor,
+} from 'thefactory-tools/types'
+import {
+  isProcessIntegrationRequired,
+  isProcessRepoFree,
+  processRunCommittedNothingApprovable,
+} from 'thefactory-tools/utils'
 
 import type { ParkAnswerView, ParkAnswersView } from './processParkAnswersTypes'
 import {
@@ -13,20 +23,75 @@ import {
 import type { ProcessAnswerInFlight, ProcessRunAnswering } from './processRunAnswerTypes'
 
 /**
+ * The answer a stop is sent with, as it is held while on its way: an approval
+ * that chose no way of bringing the work in is `wayless`, so a sign-off whose
+ * branch committed nothing reads as done at once ({@link optimisticAnsweredRun}). Pure.
+ */
+export function processResumeAnswer(
+  choice: ProcessResumeChoice,
+  recovery?: string,
+  integration?: ProcessIntegrationDecision,
+): Pick<ProcessAnswerInFlight, 'choice' | 'recovery' | 'wayless'> & {
+  choice: ProcessResumeChoice
+} {
+  return {
+    choice,
+    ...(recovery ? { recovery } : {}),
+    ...(choice === 'approve' && !integration ? { wayless: true as const } : {}),
+  }
+}
+
+/**
  * A stopped run as it reads the moment its stop is answered, before the host
- * replies: going on from the step it stopped at, its stop gone. `undefined`
- * where nothing can be assumed — an answer that may end the run or decide
- * where it goes, any answer at a gate, a run that is not stopped, or one whose
- * stop belongs to a nested run. Pure.
+ * replies: going on from the step it stopped at, its stop gone — or, approved
+ * at a gate that ends it with nothing to bring into a repo
+ * ({@link approvedDone}), done. `undefined` where nothing can be assumed — an
+ * answer that may end the run or decide where it goes, any other answer at a
+ * gate, a run that is not stopped, or one whose stop belongs to a nested run.
+ * `wayless`: the approval chose no way of bringing work in. Pure.
  */
 export function optimisticAnsweredRun<T extends ProcessRun>(
   run: T,
   choice: ProcessResumeChoice,
+  answer: { wayless?: boolean } = {},
 ): T | undefined {
   const park = run.park
   if (run.status !== 'parked' || !park || park.childRunId) return undefined
-  if (park.reason === 'gate' || !PROCESS_ANSWER_CONTINUES.has(choice)) return undefined
+  if (park.reason === 'gate') {
+    return choice === 'approve' ? approvedDone(run, answer.wayless === true) : undefined
+  }
+  if (!PROCESS_ANSWER_CONTINUES.has(choice)) return undefined
   return goingOn(run)
+}
+
+/**
+ * A run approved at its gate, done, when the approval ends it and brings
+ * nothing into a repo: a root run — no group's leg — with only a cleanup
+ * after the gate, of a process that changes no repo or on no work branch, or
+ * approved with no way chosen where its branch committed nothing. `undefined`
+ * for any other approval. Pure.
+ */
+function approvedDone<T extends ProcessRun>(run: T, wayless: boolean): T | undefined {
+  const stepId = run.park?.stepId
+  if (!stepId || run.parentRunId || !processRunCommittedNothingApprovable(run, stepId)) {
+    return undefined
+  }
+  const bringsIn = isProcessIntegrationRequired(run, stepId)
+  if (bringsIn && !wayless) return undefined
+  if (!bringsIn && run.workBranch && !isProcessRepoFree(run.plan)) return undefined
+  const { park, cursor: _cursor, ...rest } = run
+  const latest = run.ledger.filter((e) => e.stepId === stepId).at(-1)
+  const ledger = run.ledger.map((entry) =>
+    entry === latest ? { ...entry, status: 'done' as const, outcome: 'passed' as const } : entry,
+  )
+  return {
+    ...rest,
+    status: 'succeeded',
+    ledger,
+    ...(bringsIn
+      ? { integration: { status: 'already-landed', committedNothing: true, at: park!.parkedAt } }
+      : {}),
+  } as T
 }
 
 /**
@@ -81,7 +146,23 @@ export function processRunShownWhileAnswering<T extends ProcessRun>(
   if (answering.choice === PROCESS_FINISH_BY_HAND) {
     return answering.toStepId ? (optimisticHandFinishedRun(run, answering.toStepId) ?? run) : run
   }
-  return optimisticAnsweredRun(run, answering.choice) ?? run
+  return (
+    optimisticAnsweredRun(run, answering.choice, {
+      ...(answering.wayless ? { wayless: true } : {}),
+    }) ?? run
+  )
+}
+
+/**
+ * Whether the run shown while an answer is on its way already reads as done by
+ * it ({@link optimisticAnsweredRun}): its stop's card then goes, with nothing
+ * left to answer. Pure.
+ */
+export function processRunAnsweredDone(
+  shown: Pick<ProcessRun, 'status'>,
+  answering: Pick<ProcessAnswerInFlight, 'choice'> | undefined,
+): boolean {
+  return answering !== undefined && shown.status === 'succeeded'
 }
 
 /**

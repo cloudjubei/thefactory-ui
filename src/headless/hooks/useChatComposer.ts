@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useRef, useSyncExternalStore } from 'react'
+import type { ChatRecordingRef } from 'thefactory-tools/types'
 import { getChatContextKey } from 'thefactory-tools/utils'
 import type { ChatContext } from '../api'
 import { useChats } from '../contexts/createChatsContext'
@@ -12,6 +13,7 @@ import {
   removePendingMessage,
   restoreUnsent,
   setDraftAppNotes,
+  setDraftRecordings,
   setDraftVideoMarks,
   takeOutgoing,
   takePending,
@@ -56,6 +58,11 @@ export type ChatPendingQueue = {
 export type ChatComposerSendMeta = {
   reason?: 'user' | 'suggested_action'
   appNotes?: AppNote[]
+  /**
+   * The recordings the composer showed with the message, for a host that answers a card with it.
+   * The composer's own send takes them from the draft.
+   */
+  recordings?: ChatRecordingRef[]
 }
 
 export type UseChatComposer = {
@@ -83,6 +90,12 @@ export type UseChatComposer = {
   appNotes: AppNote[]
   setAppNotes: (notes: AppNote[]) => void
   /**
+   * Recordings kept in this chat, waiting to go with the next message. A recording-only send
+   * still goes out; a send that does not reach the server puts them back.
+   */
+  recordings: ChatRecordingRef[]
+  setRecordings: (recordings: ChatRecordingRef[]) => void
+  /**
    * Send what the composer holds — after anything still queued, as one
    * message. Resolves false when the send does not reach the server: the
    * notes are put back, and a `clearOnSend` input must not clear them.
@@ -103,6 +116,7 @@ export type UseChatComposerOptions = {
 
 const NO_MARKS: ChatVideoMarkDraft[] = []
 const NO_NOTES: AppNote[] = []
+const NO_RECORDINGS: ChatRecordingRef[] = []
 
 let pendingIdSeq = 0
 function nextPendingId(): string {
@@ -189,11 +203,13 @@ export function useChatComposer(
       const { message } = taken
       const marks = message.videoMarks ?? NO_MARKS
       const notes = appNotesToSend(message.appNotes ?? NO_NOTES)
+      const recordings = message.recordings ?? NO_RECORDINGS
       if (
         message.text.length === 0 &&
         message.attachments.length === 0 &&
         marks.length === 0 &&
-        notes.length === 0
+        notes.length === 0 &&
+        recordings.length === 0
       ) {
         return false
       }
@@ -204,6 +220,7 @@ export function useChatComposer(
         delivered = await sendMessage(ctx, message.text, message.attachments, {
           videoMarks: videoMarksToSend(marks),
           ...(notes.length > 0 ? { appNotes: notes } : {}),
+          ...(recordings.length > 0 ? { recordings } : {}),
           onVideoMarkRefused: (reason) => {
             refusal = reason
           },
@@ -228,6 +245,11 @@ export function useChatComposer(
 
   const setAppNotes = useCallback(
     (appNotes: AppNote[]) => update((prev) => setDraftAppNotes(prev, appNotes)),
+    [update],
+  )
+
+  const setRecordings = useCallback(
+    (recordings: ChatRecordingRef[]) => update((prev) => setDraftRecordings(prev, recordings)),
     [update],
   )
 
@@ -294,6 +316,8 @@ export function useChatComposer(
     videoMarks,
     appNotes: noteItems,
     setAppNotes,
+    recordings: draft.recordings ?? NO_RECORDINGS,
+    setRecordings,
     send,
     queue,
   }

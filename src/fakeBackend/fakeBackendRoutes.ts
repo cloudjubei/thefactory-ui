@@ -301,10 +301,23 @@ import type {
   PickRemoteBrowserElementResponse,
   MarkRemoteBrowserAreaData,
   MarkRemoteBrowserAreaResponse,
+  GetChatAttachmentDigestData,
+  GetChatAttachmentDigestResponse,
+  GetChatVideoTimelineData,
+  GetChatVideoTimelineResponse,
+  KeepChatRecordingData,
+  KeepChatRecordingResponse,
+  UploadAnyChatAttachmentData,
+  UploadAnyChatAttachmentResponse,
+  UploadChatAttachmentData,
+  UploadChatAttachmentResponse,
 } from '../headless/api/generated/types.gen'
+import type { ChatRecordingBody } from '../headless/utils/recorderTypes'
 import type { TicketFeedbackData } from '../headless/utils/ticketFeedbackTypes'
 import {
   FAKE_BACKEND_VERSION,
+  FAKE_CHAT_ATTACHMENT_REFUSED,
+  FAKE_CHAT_RECORDING_REFUSED_CODE,
   FAKE_PROCESS_STEP_KINDS,
   FAKE_SIGN_IN_REFUSED,
 } from './fakeBackendConstants'
@@ -395,6 +408,7 @@ import { FAKE_AT } from './fixtures/stamps'
 import { FAKE_STORIES_BY_PROJECT } from './fixtures/stories'
 import { FAKE_TICKET_CONNECTION } from './fixtures/ticketConnections'
 import { FakeRunThroughReview, type FakeRunThroughReviewAnswer } from './FakeRunThroughReview'
+import { FakeChatAttachments } from './FakeChatAttachments'
 import { FakeDeployments } from './FakeDeployments'
 import { FakeGroupRuns } from './FakeGroupRuns'
 import { FakeTicketInbox } from './FakeTicketInbox'
@@ -1427,6 +1441,88 @@ function queueIndexOf({ body }: FakeRouteRequest): number | undefined {
   return typeof index === 'number' ? index : undefined
 }
 
+function queryContextOf({ query, refuse }: FakeRouteRequest): ChatContext {
+  try {
+    const context = JSON.parse(query.get('context') ?? '') as unknown
+    if (
+      context &&
+      typeof context === 'object' &&
+      !Array.isArray(context) &&
+      typeof (context as { type?: unknown }).type === 'string'
+    ) {
+      return context as ChatContext
+    }
+  } catch {
+    return refuse(400, FAKE_CHAT_ATTACHMENT_REFUSED.badContext)
+  }
+  return refuse(400, FAKE_CHAT_ATTACHMENT_REFUSED.badContext)
+}
+
+const bytesOf = (body: unknown): Uint8Array | undefined =>
+  body instanceof Uint8Array ? body : undefined
+
+/**
+ * A chat's files and recordings: an upload kept in the chat's folder, a project
+ * chat's on its project, a recording beside its clip, and each kept video's
+ * digest and timeline, all held by `attachments`.
+ */
+function chatAttachmentRoutes(attachments: FakeChatAttachments): FakeRoute[] {
+  return [
+    write<UploadAnyChatAttachmentData, UploadAnyChatAttachmentResponse>(
+      '/api/v1/chat-attachments',
+      (request) =>
+        attachments.keepFile(
+          queryContextOf(request),
+          request.query.get('name') ?? '',
+          bytesOf(request.body),
+          request.refuse,
+        ),
+    ),
+    write<UploadChatAttachmentData, UploadChatAttachmentResponse>(
+      '/api/v1/projects/{projectId}/chat-attachments',
+      (request) => {
+        const context = queryContextOf(request)
+        const projectId = request.params.projectId ?? ''
+        if (context.projectId !== projectId) {
+          return request.refuse(400, FAKE_CHAT_ATTACHMENT_REFUSED.notProjectChat(projectId))
+        }
+        return attachments.keepFile(
+          context,
+          request.query.get('name') ?? '',
+          bytesOf(request.body),
+          request.refuse,
+        )
+      },
+    ),
+    write<KeepChatRecordingData, KeepChatRecordingResponse>('/api/v1/chat-recordings', (request) =>
+      attachments.keepRecording(
+        queryContextOf(request),
+        request.body as ChatRecordingBody,
+        (status, message) =>
+          request.refuse(status, message, { code: FAKE_CHAT_RECORDING_REFUSED_CODE }),
+      ),
+    ),
+    read<GetChatAttachmentDigestData, GetChatAttachmentDigestResponse>(
+      '/api/v1/chat-attachments/digest',
+      (request) =>
+        attachments.digest(
+          queryContextOf(request),
+          request.query.get('path') ?? '',
+          request.refuse,
+        ),
+    ),
+    read<GetChatVideoTimelineData, GetChatVideoTimelineResponse>(
+      '/api/v1/chat-attachments/timeline',
+      (request) =>
+        attachments.timeline(
+          queryContextOf(request),
+          request.query.get('path') ?? '',
+          request.refuse,
+        ),
+    ),
+  ]
+}
+
 /**
  * Each scope's work queue — a project's, a group's, the Overseer's — read with
  * its states, titles, places and the work it may add, and changed by add, move
@@ -1556,7 +1652,8 @@ function supervisorRoutes(supervisors: FakeSupervisors): FakeRoute[] {
  * has shown, which start new for each table, the run-through's issues, which
  * start unanswered for each table, the deployments and the group runs, which start as seeded,
  * the browsers beside the chats, whose frames go out through `socket`, and the
- * work queues and supervisors, which start as seeded.
+ * work queues and supervisors, which start as seeded, and the chats' files and
+ * recordings, which start with none.
  */
 export function fakeBackendRoutes(socket = new FakeBackendSocket()): readonly FakeRoute[] {
   const signIns = new FakeProviderSignIns()
@@ -1575,5 +1672,6 @@ export function fakeBackendRoutes(socket = new FakeBackendSocket()): readonly Fa
     ...remoteBrowserRoutes(new FakeRemoteBrowsers(socket)),
     ...workQueueRoutes(new FakeWorkQueues()),
     ...supervisorRoutes(new FakeSupervisors()),
+    ...chatAttachmentRoutes(new FakeChatAttachments()),
   ]
 }

@@ -131,9 +131,9 @@ export default function AppNoteRows({
                   }
                   className="field-sizing-content min-h-[44px] w-full resize-none rounded-md border border-(--border-subtle) bg-(--surface-base) px-2 py-1 text-[13px] text-(--text-primary) [grid-area:note] placeholder:text-(--text-muted) focus:outline-none focus:ring-2 focus:ring-(--focus-ring)"
                 />
-                {onShowNote || onChangeNotes ? (
+                {(onShowNote && row.showable) || onChangeNotes ? (
                   <div className="flex flex-col gap-1 [grid-area:act] @max-[420px]:flex-row">
-                    {onShowNote ? (
+                    {onShowNote && row.showable ? (
                       <button
                         type="button"
                         aria-label={APP_NOTE_TEXT.showOnPage}

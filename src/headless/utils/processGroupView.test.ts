@@ -178,6 +178,31 @@ describe('processGroupProgress', () => {
 })
 
 describe('processGroupLegRows', () => {
+  it.each([
+    ['while it settles', 'integrating', 'Done · nothing changed', 'done'],
+    ['once settled', 'integrated', 'Done · nothing changed', 'done'],
+    ['while others build on it', 'rebuilding', 'Nothing changed · building', 'working'],
+    ['when that build failed', 'rebuild-failed', 'Nothing changed · build failed', 'stuck'],
+  ] as const)(
+    'reads a leg whose run committed nothing as done with nothing changed %s, never merging or merged',
+    (_, status, label, tone) => {
+      const [[row]] = processGroupLegRows(
+        group({ legs: [leg('docs', { status, committedNothing: true })] }),
+      )
+      expect([row.label, row.tone]).toEqual([label, tone])
+      expect(row.label).not.toMatch(/merg/i)
+    },
+  )
+
+  it('reads a leg that merged work as merging, then merged', () => {
+    const rows = processGroupLegRows(
+      group({
+        legs: [leg('docs', { status: 'integrating' }), leg('api', { status: 'integrated' })],
+      }),
+    ).flat()
+    expect(rows.map((r) => r.label)).toEqual([PROCESS_RUN_WORDS.merging, 'Merged'])
+  })
+
   it('offers the settings of a leg waiting to start or failed to start, and of no running one', () => {
     const g = group({
       legs: [

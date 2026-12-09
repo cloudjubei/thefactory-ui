@@ -26,6 +26,22 @@ export type AppPointingBarProps = {
   noteCount?: number
   /** A phone's Chat button: the chat with every note. */
   onShowChat?: () => void
+  /** What the bar is for, instead of `Pointing at …`: `Reporting an issue`. */
+  heading?: string
+  /** Where it points, beside the heading, instead of the page's address. */
+  where?: string
+  /** The modes offered, of those the page allows; all of them when left out. */
+  modes?: readonly AppPointingMode[]
+  /** Beside the modes: Record, while reporting an issue. */
+  actions?: ReactNode
+  /** At the end of the modes' row: Open in Assistant, while reporting an issue. */
+  trailing?: ReactNode
+  /** Instead of the mode's hint: a fix-it the person needs first. */
+  notice?: ReactNode
+  /** Docked over the page it points at, pushing it down, instead of above the composer. */
+  placement?: 'top' | 'bottom'
+  /** What Close says it does, for its label. */
+  closeLabel?: string
 }
 
 const MODE_ICON: Record<AppPointingMode, ReactNode> = {
@@ -73,12 +89,20 @@ function Caption({ text, className }: { text: string | null | undefined; classNa
   )
 }
 
-function CloseButton({ onClose, large }: { onClose: () => void; large?: boolean }) {
+function CloseButton({
+  onClose,
+  large,
+  label = APP_POINTING_TEXT.closeLabel,
+}: {
+  onClose: () => void
+  large?: boolean
+  label?: string
+}) {
   return (
     <button
       type="button"
-      aria-label={APP_POINTING_TEXT.closeLabel}
-      title={APP_POINTING_TEXT.closeLabel}
+      aria-label={label}
+      title={label}
       onClick={onClose}
       className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-(--color-red-600) bg-(--surface-raised) pl-1.5 pr-2.5 font-semibold text-(--color-red-700) hover:bg-(--color-red-50) focus:outline-none focus:ring-2 focus:ring-(--focus-ring) ${
         large ? 'h-10 text-sm' : 'h-[30px] text-[13px]'
@@ -143,22 +167,34 @@ export default function AppPointingBar({
   compact = false,
   noteCount = 0,
   onShowChat,
+  heading,
+  where,
+  modes: offered,
+  actions,
+  trailing,
+  notice,
+  placement = 'bottom',
+  closeLabel,
 }: AppPointingBarProps) {
   const agentDrives = !!pointing.agentDrives
   const working = agentDrives && !!pointing.agentWorking
   const [optionsOpen, setOptionsOpen] = useState(false)
-  const title = !agentDrives
-    ? APP_POINTING_TEXT.pointingAt(pointing.name)
-    : working
-      ? REMOTE_BROWSER_AGENT_TEXT.usingThisPage
-      : REMOTE_BROWSER_AGENT_TEXT.agentsPage
+  const title = heading
+    ? heading
+    : !agentDrives
+      ? APP_POINTING_TEXT.pointingAt(pointing.name)
+      : working
+        ? REMOTE_BROWSER_AGENT_TEXT.usingThisPage
+        : REMOTE_BROWSER_AGENT_TEXT.agentsPage
   const titleColor = !agentDrives
     ? 'text-(--accent-soft-fg)'
     : working
       ? 'text-(--status-running-soft-fg)'
       : 'text-(--text-primary)'
   const live = agentDrives && !working ? null : <Live agent={working} />
-  const modes = appPointingModes(!!pointing.capture)
+  const modes = appPointingModes(!!pointing.capture).filter(
+    (mode) => !offered || offered.includes(mode.value),
+  )
   if (compact)
     return (
       <div
@@ -223,7 +259,9 @@ export default function AppPointingBar({
       data-app-pointing
       role="region"
       aria-label={title}
-      className="flex shrink-0 flex-col gap-1.5 border-t-2 border-(--accent-primary) bg-(--accent-soft-bg) px-3 py-2"
+      className={`flex shrink-0 flex-col gap-1.5 border-(--accent-primary) bg-(--accent-soft-bg) px-3 py-2 ${
+        placement === 'top' ? 'relative z-20 border-b-2 shadow-(--shadow-2)' : 'border-t-2'
+      }`}
     >
       <div className="flex items-center gap-2">
         {live}
@@ -231,7 +269,7 @@ export default function AppPointingBar({
           {title}
         </span>
         <span className="min-w-0 flex-1 truncate text-[12px] text-(--text-secondary)">
-          {pointing.source.url ?? ''}
+          {where ?? (pointing.source.kind === 'overseer' ? '' : (pointing.source.url ?? ''))}
         </span>
         <button
           type="button"
@@ -250,7 +288,7 @@ export default function AppPointingBar({
         {agentDrives ? (
           <HideButton onHide={pointing.onClose} working={working} />
         ) : (
-          <CloseButton onClose={pointing.onClose} />
+          <CloseButton onClose={pointing.onClose} {...(closeLabel ? { label: closeLabel } : {})} />
         )}
       </div>
       {working ? <Caption text={pointing.agentCaption} className="pl-4" /> : null}
@@ -263,13 +301,17 @@ export default function AppPointingBar({
           onChange={(value) => pointing.onModeChange(value as AppPointingMode)}
           className="shrink-0 flex-nowrap"
         />
+        {actions}
         {working ? (
           <KeepsWorking className="min-w-0 flex-1 truncate" />
+        ) : notice ? (
+          <span className="flex min-w-0 flex-1 items-center gap-2">{notice}</span>
         ) : (
           <span className="min-w-0 flex-1 truncate text-[12px] text-(--text-secondary)">
             {hint}
           </span>
         )}
+        {trailing}
       </div>
       {optionsOpen ? (
         <div className="flex flex-col border-t border-(--accent-soft-border) pt-1">

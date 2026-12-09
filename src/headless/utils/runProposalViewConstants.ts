@@ -1,4 +1,5 @@
 import type { ProcessWaitAction } from 'thefactory-tools/types'
+import { PROCESS_COMMITTED_NOTHING_SETTLE_COPY } from 'thefactory-tools/constants'
 
 /** A run chat's proposal to add a feature to the run, waiting to start. */
 export const PROPOSE_RUN_FEATURE_TOOL_NAME = 'proposeRunFeature'
@@ -246,6 +247,14 @@ export const RUN_PROPOSAL_ALREADY_LANDED = {
   effect:
     'Its base branch already holds the work: nothing is merged, its features are made done, its work branch is removed and the run moves to History.',
   approveLabel: 'Finish as merged',
+} as const
+
+/** Finishing a run whose work branch committed nothing: done, nothing changed in the repo, no commit named. */
+export const RUN_PROPOSAL_COMMITTED_NOTHING = {
+  kindLabel: PROCESS_COMMITTED_NOTHING_SETTLE_COPY.label,
+  effect:
+    'Its work branch committed nothing: its features are made done, its work branch is removed and the run moves to History.',
+  approveLabel: 'Finish',
 } as const
 
 export const RUN_PROPOSAL_SEND_BACK = {

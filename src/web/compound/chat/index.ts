@@ -44,6 +44,15 @@ export { default as AppNoteRows, type AppNoteRowsProps } from './AppNoteRows'
 export { default as AppPointingBar, type AppPointingBarProps } from './AppPointingBar'
 export { default as ComposerAddMenu, type ComposerAddMenuProps } from './ComposerAddMenu'
 export { default as SentAppNotes, type SentAppNotesProps } from './SentAppNotes'
+export {
+  default as ComposerRecordingRows,
+  type ComposerRecordingRowsProps,
+} from './ComposerRecordingRows'
+export {
+  default as ComposerEvidenceProject,
+  type ComposerEvidenceProjectProps,
+} from './ComposerEvidenceProject'
+export { default as SentRecordings, type SentRecordingsProps } from './SentRecordings'
 export { default as AppPageNotes, type AppPageNotesProps } from './AppPageNotes'
 export { default as PageBesideChat, type PageBesideChatProps } from './PageBesideChat'
 export {

@@ -706,6 +706,15 @@ export {
   type ComposerAddMenuProps,
 } from './compound/chat/ComposerAddMenu'
 export { default as SentAppNotes, type SentAppNotesProps } from './compound/chat/SentAppNotes'
+export {
+  default as ComposerRecordingRows,
+  type ComposerRecordingRowsProps,
+} from './compound/chat/ComposerRecordingRows'
+export {
+  default as ComposerEvidenceProject,
+  type ComposerEvidenceProjectProps,
+} from './compound/chat/ComposerEvidenceProject'
+export { default as SentRecordings, type SentRecordingsProps } from './compound/chat/SentRecordings'
 export { default as AppPageNotes, type AppPageNotesProps } from './compound/chat/AppPageNotes'
 export { default as PageBesideChat, type PageBesideChatProps } from './compound/chat/PageBesideChat'
 export {
@@ -1067,6 +1076,10 @@ export {
   type SignOffOutputSettingsPanelProps,
 } from './compound/settings/SignOffOutputSettingsPanel'
 export {
+  default as SignOffRecordingSetting,
+  type SignOffRecordingSettingProps,
+} from './compound/settings/SignOffRecordingSetting'
+export {
   default as DeliverySettings,
   type DeliverySettingsProps,
 } from './compound/settings/DeliverySettings'
@@ -1202,6 +1215,11 @@ export {
   default as DockerDiskPanel,
   type DockerDiskPanelProps,
 } from './compound/settings/DockerDiskPanel'
+export {
+  default as MachineCheckLimitsPanel,
+  type MachineCheckLimitsPanelProps,
+} from './compound/settings/MachineCheckLimitsPanel'
+export { default as MachineCheckLimitsSettingsPanel } from './compound/settings/MachineCheckLimitsSettingsPanel'
 export {
   default as UsageSettingsView,
   type UsageSettingsViewProps,

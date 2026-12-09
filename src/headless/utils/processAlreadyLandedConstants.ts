@@ -11,15 +11,15 @@ export const PROCESS_ALREADY_LANDED_FEATURE_STAYS = 'stays as it is'
 /** How a feature finishing makes done reads. */
 export const PROCESS_ALREADY_LANDED_FEATURE_DONE = 'becomes done'
 
-/** A sign-off with nothing to merge: it accepts a report. */
+/** A sign-off that brings nothing into a repo: it accepts a report. */
 export const PROCESS_ACCEPT_REPORT_COPY = {
   approve: 'Accept report',
   /** Approving a run with no story, whose work still has to come in. */
   approveRun: 'Approve',
   approveRunDoes: 'Signs the run off and brings its work in.',
   does: 'Closes the run with this report.',
-  notice: 'Nothing changed, so there is nothing to merge.',
-  accepted: 'Report accepted. Nothing changed, so nothing merged.',
+  notice: 'Nothing changed in the repo, so approving only marks the run done.',
+  accepted: 'Report accepted.',
 } as const
 
 /** Finishing a run as merged by a pull request link or a commit the person names. */

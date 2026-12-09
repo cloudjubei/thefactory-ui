@@ -49,6 +49,21 @@ describe('mergeSettings', () => {
     )
   })
 
+  it('keeps only the shortcuts there are, with Report an issue on Mod+Alt+Shift+F', () => {
+    const out = mergeSettings({
+      userPreferences: {
+        ...DEFAULT_APP_SETTINGS.userPreferences,
+        shortcuts: { addUiFeature: 'Mod+Shift+F', help: 'Mod+H' } as never,
+      },
+    })
+    expect(out.userPreferences.shortcuts).toEqual({
+      commandMenu: 'Mod+K',
+      newStory: 'Mod+N',
+      help: 'Mod+H',
+      reportIssue: 'Mod+Alt+Shift+F',
+    })
+  })
+
   it('deep-merges notifications and its sub-records', () => {
     const out = mergeSettings({
       notifications: {

@@ -2,7 +2,11 @@ import { readFileSync } from 'node:fs'
 import { FAKE_GROUP_ID, FAKE_GROUPS } from './fixtures/projects'
 import { describe, expect, it, vi } from 'vitest'
 import { FakeBackendSocket } from './FakeBackendSocket'
-import { FAKE_BACKEND_HAND_WRITTEN_ROUTES } from './fakeBackendConstants'
+import {
+  FAKE_BACKEND_HAND_WRITTEN_ROUTES,
+  FAKE_CHAT_ATTACHMENT_REFUSED,
+  FAKE_CHAT_RECORDING_REFUSED_CODE,
+} from './fakeBackendConstants'
 import { fakeBackendRoutes } from './fakeBackendRoutes'
 import { answerFakeRequest, matchFakeRoute } from './fakeBackendUtils'
 import { FAKE_CHATS } from './fixtures/chats'
@@ -955,6 +959,130 @@ describe('fakeBackendRoutes', () => {
 
   it('lists no open sign-in session: it runs no browser to show one in', () => {
     expect(get('/api/v1/sign-in-sessions')).toEqual({ status: 200, body: { sessions: [] } })
+  })
+})
+
+describe('fakeBackendRoutes: chat files and recordings', () => {
+  const ask = (
+    routes: ReturnType<typeof fakeBackendRoutes>,
+    method: string,
+    pathname: string,
+    search: Record<string, string>,
+    body?: unknown,
+  ) =>
+    answerFakeRequest(
+      {
+        method,
+        pathname,
+        query: new URLSearchParams(search),
+        authorization: `Bearer ${TOKEN}`,
+        body,
+      },
+      { routes, token: TOKEN },
+    )
+  const GENERAL = { type: 'GENERAL' }
+  const PROJECT = { type: 'PROJECT', projectId: FAKE_PROJECT_ID }
+  const clipQuery = (context: unknown) => ({
+    name: 'recording-2026-12-09T10-00-00-000Z.webm',
+    context: JSON.stringify(context),
+  })
+  const MANIFEST = {
+    v: 1,
+    startedAt: '2026-12-09T10:00:00.000Z',
+    durationMs: 4000,
+    clip: null,
+    source: { kind: 'overseer', path: '/assistant', title: 'Assistant' },
+    client: { app: 'web' },
+    streams: {
+      video: { file: 'clip', count: 1, truncated: false },
+      console: { file: 'console.jsonl', count: 1, truncated: false },
+    },
+    ticked: ['video'],
+  }
+
+  it('keeps a clip, its recording beside it, and a message that carries the recording', () => {
+    const routes = fakeBackendRoutes()
+    const upload = ask(
+      routes,
+      'POST',
+      '/api/v1/chat-attachments',
+      clipQuery(GENERAL),
+      new Uint8Array([1, 2, 3]),
+    )
+    expect(upload.status).toBe(200)
+    const clip = (upload.body as { path: string }).path
+    const kept = ask(
+      routes,
+      'POST',
+      '/api/v1/chat-recordings',
+      { context: JSON.stringify(GENERAL) },
+      { clip, manifest: MANIFEST, streams: { console: [{ t: 1, level: 'log', text: 'hi' }] } },
+    )
+    expect(kept.status).toBe(200)
+    const { ref } = kept.body as { bundle: string; ref: Record<string, unknown> }
+    expect(ref).toMatchObject({ clip, streams: ['video', 'console'], ticked: ['video'] })
+    const message = { role: 'user', content: 'The list jumps.', recordings: [ref] }
+    expect(
+      ask(routes, 'POST', '/api/v1/chats/messages', {}, { context: GENERAL, messages: [message] })
+        .status,
+    ).toBe(200)
+    const chat = ask(routes, 'POST', '/api/v1/chats/get', {}, { context: GENERAL }).body as {
+      messages: { recordings?: unknown[] }[]
+    }
+    expect(chat.messages.at(-1)?.recordings).toEqual([ref])
+    expect(
+      ask(routes, 'GET', '/api/v1/chat-attachments/digest', {
+        path: clip,
+        context: JSON.stringify(GENERAL),
+      }).body,
+    ).toEqual({ stage: 'ready', sizeBytes: 3 })
+    expect(
+      ask(routes, 'GET', '/api/v1/chat-attachments/timeline', {
+        path: clip,
+        context: JSON.stringify(GENERAL),
+      }).body,
+    ).toMatchObject({ state: 'done', entries: [] })
+  })
+
+  it('keeps a project chat’s file on its project, and refuses another chat there', () => {
+    const routes = fakeBackendRoutes()
+    const path = `/api/v1/projects/${FAKE_PROJECT_ID}/chat-attachments`
+    expect(ask(routes, 'POST', path, clipQuery(PROJECT), new Uint8Array([1])).status).toBe(200)
+    const other = ask(routes, 'POST', path, clipQuery(GENERAL), new Uint8Array([1]))
+    expect(other.status).toBe(400)
+    expect(other.body).toMatchObject({
+      error: FAKE_CHAT_ATTACHMENT_REFUSED.notProjectChat(FAKE_PROJECT_ID),
+    })
+  })
+
+  it('refuses a context that is not a chat, and a body sent as JSON instead of the file', () => {
+    const routes = fakeBackendRoutes()
+    const bad = { name: 'a.webm', context: '{nope' }
+    expect(ask(routes, 'POST', '/api/v1/chat-attachments', bad, new Uint8Array([1])).body).toEqual(
+      expect.objectContaining({ error: FAKE_CHAT_ATTACHMENT_REFUSED.badContext }),
+    )
+    expect(
+      ask(routes, 'POST', '/api/v1/chat-recordings', { context: '[]' }, { clip: null }).status,
+    ).toBe(400)
+    expect(
+      ask(routes, 'GET', '/api/v1/chat-attachments/digest', { path: 'x', context: '' }).status,
+    ).toBe(400)
+    expect(
+      ask(routes, 'POST', '/api/v1/chat-attachments', clipQuery(GENERAL), { not: 'bytes' }).body,
+    ).toEqual(expect.objectContaining({ error: FAKE_CHAT_ATTACHMENT_REFUSED.noFile }))
+  })
+
+  it('refuses a recording of a clip the chat never kept with the real code', () => {
+    const routes = fakeBackendRoutes()
+    const answer = ask(
+      routes,
+      'POST',
+      '/api/v1/chat-recordings',
+      { context: JSON.stringify(GENERAL) },
+      { clip: '.factory/attachments/x/a.webm', manifest: MANIFEST, streams: {} },
+    )
+    expect(answer.status).toBe(400)
+    expect(answer.body).toMatchObject({ code: FAKE_CHAT_RECORDING_REFUSED_CODE })
   })
 })
 

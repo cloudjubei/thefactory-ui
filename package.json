@@ -123,6 +123,7 @@
   "dependencies": {
     "@radix-ui/react-select": "^2.2.6",
     "@radix-ui/react-slot": "^1.2.3",
+    "@rrweb/record": "^2.4.0",
     "axios": "^1.16.1",
     "clsx": "^2.1.1",
     "prismjs": "^1.30.0",

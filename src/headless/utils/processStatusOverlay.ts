@@ -1,5 +1,10 @@
 import type { ProcessRun } from 'thefactory-tools/types'
-import { isProcessRunAwaitingIntegration, processRunStopHolder } from 'thefactory-tools/utils'
+import {
+  isProcessRepoFree,
+  isProcessRunCommittedNothing,
+  isProcessRunAwaitingIntegration,
+  processRunStopHolder,
+} from 'thefactory-tools/utils'
 
 import { isProcessRunActive } from './processRunCurrent'
 import { isProcessRunWaitingOnWork } from './processRunWait'
@@ -188,6 +193,7 @@ function landingOverlay(
   run: Pick<ProcessRun, 'id' | 'status'> &
     Partial<Pick<ProcessRun, 'plan' | 'ledger' | 'workBranch' | 'parentRunId' | 'integration'>>,
 ): ProcessStatusOverlay | undefined {
+  if (isProcessRepoFree(run.plan) || isProcessRunCommittedNothing(run)) return undefined
   if (run.integration?.status === 'integrating') {
     return {
       label: run.workBranch?.shadow

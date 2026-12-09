@@ -1,6 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 import Alert from '../../primitives/Alert'
 import { Button } from '../../primitives/Button'
+import { recordingTaps } from '../../../headless/api/RecordingTaps'
 
 type Props = {
   /** A short label for the screen, surfaced when something goes wrong. */
@@ -26,6 +27,12 @@ export default class ScreenErrorBoundary extends Component<Props, State> {
 
   componentDidCatch(error: Error, info: ErrorInfo): void {
     console.error(`[${this.props.screen}] render error`, error, info.componentStack)
+    recordingTaps.emit({
+      kind: 'render',
+      at: Date.now(),
+      message: `[${this.props.screen}] ${error.message}`,
+      stack: `${error.stack ?? ''}${info.componentStack ?? ''}`,
+    })
   }
 
   reset = (): void => {

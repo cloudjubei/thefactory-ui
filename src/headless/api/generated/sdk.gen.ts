@@ -723,6 +723,9 @@ import type {
   GetLlmConfigData,
   GetLlmConfigErrors,
   GetLlmConfigResponses,
+  GetMachineCheckLimitsData,
+  GetMachineCheckLimitsErrors,
+  GetMachineCheckLimitsResponses,
   GetOverseerData,
   GetOverseerGitBranchesData,
   GetOverseerGitBranchesErrors,
@@ -1009,6 +1012,9 @@ import type {
   InitializeRepoResponses,
   InstallVideoSetupToolData,
   InstallVideoSetupToolResponses,
+  KeepChatRecordingData,
+  KeepChatRecordingErrors,
+  KeepChatRecordingResponses,
   KeepDesignProposalAsAlternativeData,
   KeepDesignProposalAsAlternativeErrors,
   KeepDesignProposalAsAlternativeResponses,
@@ -1404,6 +1410,9 @@ import type {
   PutKnowledgeEvaluationDefaultsData,
   PutKnowledgeEvaluationDefaultsErrors,
   PutKnowledgeEvaluationDefaultsResponses,
+  PutMachineCheckLimitsData,
+  PutMachineCheckLimitsErrors,
+  PutMachineCheckLimitsResponses,
   PutProjectDataData,
   PutProjectDataErrors,
   PutProjectDataResponses,
@@ -8156,6 +8165,27 @@ export const getChatVideoTimeline = <ThrowOnError extends boolean = false>(
     ...options,
   })
 
+/**
+ * Keep a recording in any chat — project, group or the general chat: the bundle of console, network, errors, page changes and diagnostics is checked and redacted again, and written beside its clip (uploaded first through `POST /chat-attachments`). A clip keeps the first recording sent with it: another answers 409. A webm clip is remuxed in place, whole, so it seeks, and its digest made again. Answers the bundle’s path and the ref a message carries for it in `recordings`.
+ */
+export const keepChatRecording = <ThrowOnError extends boolean = false>(
+  options: Options<KeepChatRecordingData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    KeepChatRecordingResponses,
+    KeepChatRecordingErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/chat-recordings',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
 export const listFiles = <ThrowOnError extends boolean = false>(
   options: Options<ListFilesData, ThrowOnError>,
 ) =>
@@ -9815,23 +9845,6 @@ export const revokeProjectCheckHostConsent = <ThrowOnError extends boolean = fal
   })
 
 /**
- * Who holds this project’s turn for whole-project checks — one runs at a time per project — since when and for which run or agent, and who waits for it in the order they would run.
- */
-export const getProjectCheckTurn = <ThrowOnError extends boolean = false>(
-  options: Options<GetProjectCheckTurnData, ThrowOnError>,
-) =>
-  (options.client ?? client).get<
-    GetProjectCheckTurnResponses,
-    GetProjectCheckTurnErrors,
-    ThrowOnError
-  >({
-    responseType: 'json',
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/projects/{projectId}/check-turn',
-    ...options,
-  })
-
-/**
  * Whether this project’s checks may fall back from the sandbox to the host. Allow is granted from the park card the first time they must; revoke here to ask again.
  */
 export const getProjectCheckHostConsent = <ThrowOnError extends boolean = false>(
@@ -9845,6 +9858,23 @@ export const getProjectCheckHostConsent = <ThrowOnError extends boolean = false>
     responseType: 'json',
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/projects/{projectId}/check-host-consent',
+    ...options,
+  })
+
+/**
+ * Who holds this project’s turn for whole-project checks — one runs at a time per project — since when and for which run or agent, and who waits for it in the order they would run.
+ */
+export const getProjectCheckTurn = <ThrowOnError extends boolean = false>(
+  options: Options<GetProjectCheckTurnData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<
+    GetProjectCheckTurnResponses,
+    GetProjectCheckTurnErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects/{projectId}/check-turn',
     ...options,
   })
 
@@ -10352,6 +10382,38 @@ export const putUserSetting = <ThrowOnError extends boolean = false>(
     responseType: 'json',
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/settings/{key}',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+export const getMachineCheckLimits = <ThrowOnError extends boolean = false>(
+  options?: Options<GetMachineCheckLimitsData, ThrowOnError>,
+) =>
+  (options?.client ?? client).get<
+    GetMachineCheckLimitsResponses,
+    GetMachineCheckLimitsErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/machine/check-limits',
+    ...options,
+  })
+
+export const putMachineCheckLimits = <ThrowOnError extends boolean = false>(
+  options: Options<PutMachineCheckLimitsData, ThrowOnError>,
+) =>
+  (options.client ?? client).put<
+    PutMachineCheckLimitsResponses,
+    PutMachineCheckLimitsErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/machine/check-limits',
     ...options,
     headers: {
       'Content-Type': 'application/json',

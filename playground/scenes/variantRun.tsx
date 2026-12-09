@@ -463,7 +463,8 @@ export const VARIANT_RUN_SCENES: Scene[] = [
       {
         id: 'done',
         title: 'All done',
-        description: 'Accept report leads: nothing changed, so there is nothing to merge.',
+        description:
+          'Accept report leads: nothing changed in the repo, so approving only marks the run done.',
         render: () => <Run state="done" />,
       },
       {

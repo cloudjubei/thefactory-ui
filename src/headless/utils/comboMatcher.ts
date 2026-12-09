@@ -46,9 +46,27 @@ function parseCombo(combo: string): ComboParts {
   return out
 }
 
+/** What a combo is matched against: a keyboard event's modifiers, key, and the key's place. */
+export type ComboKeyEvent = {
+  metaKey: boolean
+  ctrlKey: boolean
+  shiftKey: boolean
+  altKey: boolean
+  key: string
+  code?: string
+}
+
+const MODIFIER_KEYS = new Set(['Shift', 'Meta', 'Control', 'Alt', 'AltGraph', 'OS'])
+
+/** The letter or digit a key's place names (`KeyF` → `F`, `Digit7` → `7`), or none. */
+function placeCharacter(code: string | undefined): string | null {
+  const match = /^(?:Key([A-Z])|Digit([0-9]))$/.exec(code ?? '')
+  return match ? (match[1] ?? match[2]) : null
+}
+
 export function comboMatches(
   combo: string,
-  e: { metaKey: boolean; ctrlKey: boolean; shiftKey: boolean; altKey: boolean; key: string },
+  e: ComboKeyEvent,
   modifier: ShortcutsModifier,
 ): boolean {
   const need = parseCombo(combo)
@@ -58,11 +76,32 @@ export function comboMatches(
   if (need.ctrl && !e.ctrlKey) return false
   if (need.meta && !e.metaKey) return false
   if (need.shift && !e.shiftKey) return false
-  if (need.alt && !e.altKey) return false
+  if (need.alt !== e.altKey) return false
 
   if (!need.base) return false
-  if (need.base.length === 1) return e.key.toLowerCase() === need.base.toLowerCase()
+  if (need.base.length === 1) {
+    const base = need.base.toLowerCase()
+    if (e.key.toLowerCase() === base) return true
+    return e.altKey && placeCharacter(e.code)?.toLowerCase() === base
+  }
   return e.key === need.base
+}
+
+/**
+ * A pressed combo as Settings stores it — `Mod+Alt+Shift+F` — or `''` while
+ * only modifiers are down. With Alt (Option) held the key is named by its
+ * place, as Option on a Mac types another character.
+ */
+export function comboOfKeyEvent(e: ComboKeyEvent): string {
+  if (MODIFIER_KEYS.has(e.key)) return ''
+  const parts: string[] = []
+  if (e.metaKey || e.ctrlKey) parts.push('Mod')
+  if (e.altKey) parts.push('Alt')
+  if (e.shiftKey) parts.push('Shift')
+  const place = e.altKey ? placeCharacter(e.code) : null
+  if (place) parts.push(place)
+  else parts.push(e.key.length === 1 ? e.key.toUpperCase() : e.key)
+  return parts.join('+')
 }
 
 export function prettyCombo(combo: string, modifier: ShortcutsModifier): string {
@@ -83,4 +122,27 @@ export function prettyCombo(combo: string, modifier: ShortcutsModifier): string 
       return p.toUpperCase()
     })
     .join('+')
+}
+
+/** Where a key was pressed, for {@link shortcutMayFire}. */
+export type ShortcutTarget = {
+  /** A text field, text area, select or editable element has the focus. */
+  editable: boolean
+  /** The focus is on a field taking a new combo in Settings. */
+  capturing: boolean
+  /** Mod, Ctrl, Alt or Shift is held. */
+  modified: boolean
+  /** The shortcut fires inside text fields too, modifier or not. */
+  firesInEditable: boolean
+}
+
+/**
+ * Whether a shortcut may fire where the key was pressed: never in a field
+ * taking a new combo; in a text field only with a modifier held, unless the
+ * shortcut fires there anyway. Pure.
+ */
+export function shortcutMayFire(target: ShortcutTarget): boolean {
+  if (target.capturing) return false
+  if (!target.editable) return true
+  return target.modified || target.firesInEditable
 }

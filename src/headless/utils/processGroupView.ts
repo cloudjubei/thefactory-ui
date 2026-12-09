@@ -36,6 +36,7 @@ import { isGroupPublishPark } from './processDelivery'
 import { processGroupLegSettable } from './processGroupLegSettings'
 import {
   PROCESS_GROUP_CARD_CTA,
+  PROCESS_GROUP_COMMITTED_NOTHING_LEG_VIEW,
   PROCESS_GROUP_HELD_STATUS,
   PROCESS_GROUP_LANDED_RESUME_NEXT,
   PROCESS_GROUP_LANDING_FEATURES_DONE,
@@ -192,7 +193,7 @@ export function processGroupLegRows(group: ProcessGroupRun): ProcessGroupLegRow[
       const held = leg.status === 'at-sign-off' && isProcessGroupOnBranch(group)
       const view = held
         ? { label: GROUP_SIGN_OFF_TEXT.finished, tone: 'review' as const }
-        : PROCESS_GROUP_LEG_STATUS_VIEW[leg.status]
+        : processGroupLegStatusView(leg)
       const totals = group.totals?.legs[leg.id]
       const waitsFor = held ? GROUP_SIGN_OFF_TEXT.heldLine : legWaitsFor(group, leg)
       return [
@@ -225,6 +226,19 @@ export function processGroupLegRows(group: ProcessGroupRun): ProcessGroupLegRow[
       ]
     }),
   )
+}
+
+/** How a leg's status reads: done with nothing changed for a leg whose run committed nothing, never merging or merged. */
+export function processGroupLegStatusView(
+  leg: Pick<ProcessGroupLeg, 'status' | 'committedNothing'>,
+): {
+  label: string
+  tone: ProcessStatusTone
+} {
+  const unchanged = leg.committedNothing
+    ? PROCESS_GROUP_COMMITTED_NOTHING_LEG_VIEW[leg.status]
+    : undefined
+  return unchanged ?? PROCESS_GROUP_LEG_STATUS_VIEW[leg.status]
 }
 
 function publishesNow(group: ProcessGroupRun, leg: ProcessGroupLeg): boolean {

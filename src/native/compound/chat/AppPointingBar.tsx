@@ -258,7 +258,7 @@ export default function AppPointingBar({
         {live}
         <Text style={{ fontSize: 13, fontWeight: '600', color: titleColor }}>{title}</Text>
         <Text numberOfLines={1} style={{ flex: 1, fontSize: 12, color: theme.text.secondary }}>
-          {pointing.source.url ?? ''}
+          {pointing.source.kind === 'overseer' ? '' : (pointing.source.url ?? '')}
         </Text>
         <Pressable
           accessibilityRole="button"

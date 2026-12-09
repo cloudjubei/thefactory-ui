@@ -1,3 +1,4 @@
+import type { ChatRecordingRef } from 'thefactory-tools/types'
 import type { SyncKVStorage } from '../hooks/useStorageBackedState'
 import type { AppNote } from './appNotesTypes'
 import type { ChatVideoMarkDraft } from './videoMarksTypes'
@@ -15,6 +16,8 @@ export type PendingChatMessage = {
   videoMarks?: ChatVideoMarkDraft[]
   /** App notes waiting to go with this message, as the composer held them. */
   appNotes?: AppNote[]
+  /** Recordings kept in the chat, waiting to go with this message, as the composer held them. */
+  recordings?: ChatRecordingRef[]
 }
 
 /**
@@ -28,6 +31,8 @@ export type ChatDraft = {
   videoMarks?: ChatVideoMarkDraft[]
   /** App notes to go with the message; left out while there are none. */
   appNotes?: AppNote[]
+  /** Recordings kept in the chat, to go with the message; left out while there are none. */
+  recordings?: ChatRecordingRef[]
   pending: PendingChatMessage[]
   /**
    * The queue waits for the person instead of going out on its own — set when
@@ -49,6 +54,8 @@ export type OutgoingChatMessage = {
   videoMarks?: ChatVideoMarkDraft[]
   /** App notes to send with this message. A note-only message has text of `''`. */
   appNotes?: AppNote[]
+  /** Recordings to send with this message. A recording-only message has text of `''`. */
+  recordings?: ChatRecordingRef[]
 }
 
 /**

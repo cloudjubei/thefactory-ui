@@ -1,4 +1,5 @@
 import type { ProcessRunModel } from 'thefactory-tools/types'
+import { PROCESS_REPO_UNCHANGED_TEXT } from 'thefactory-tools/constants'
 import { processAlreadyLandedText, processWaitForLabels } from 'thefactory-tools/utils'
 import { PROCESS_WAIT_ACTION_LABELS } from './processRunWaitConstants'
 import {
@@ -43,6 +44,7 @@ import {
   RUN_PROPOSAL_CHANGE_WORDS,
   RUN_PROPOSAL_DEFER,
   RUN_PROPOSAL_ALREADY_LANDED,
+  RUN_PROPOSAL_COMMITTED_NOTHING,
   RUN_PROPOSAL_CLOSURE,
   RUN_PROPOSAL_DELETE,
   RUN_PROPOSAL_TURN_LIMIT,
@@ -706,6 +708,26 @@ function runActionView(
       .map(record)
       .filter((f) => text(f, 'after') === 'done' && text(f, 'status') !== 'done')
       .map((f) => text(f, 'title') ?? text(f, 'id') ?? '')
+    if (hostDetail.committedNothing === true) {
+      return {
+        ...base,
+        kind: 'already-landed',
+        kindLabel: RUN_PROPOSAL_COMMITTED_NOTHING.kindLabel,
+        tone: 'done',
+        title: runTitle,
+        sections: [
+          ...run,
+          {
+            key: 'repo',
+            label: RUN_PROPOSAL_LINE_LABELS.repo,
+            summary: PROCESS_REPO_UNCHANGED_TEXT.done,
+          },
+          ...itemsSection('done', RUN_PROPOSAL_LINE_LABELS.marksDone, becomesDone),
+        ],
+        effect: effect ?? RUN_PROPOSAL_COMMITTED_NOTHING.effect,
+        approveLabel: RUN_PROPOSAL_COMMITTED_NOTHING.approveLabel,
+      }
+    }
     return {
       ...base,
       kind: 'already-landed',

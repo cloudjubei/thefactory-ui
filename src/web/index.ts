@@ -476,7 +476,7 @@ export {
 export { default as ActionRuleRow, type ActionRuleRowProps } from './compound/rules/ActionRuleRow'
 
 // Shell-level connected components: command menu + shortcuts help overlay.
-export { default as CommandMenu } from './compound/shell/CommandMenu'
+export { default as CommandMenu, type CommandMenuProps } from './compound/shell/CommandMenu'
 export { default as ShortcutsHelp } from './compound/shell/ShortcutsHelp'
 
 // Stories Kanban board.
@@ -582,6 +582,12 @@ export {
   type ComposerAddMenuProps,
   SentAppNotes,
   type SentAppNotesProps,
+  ComposerRecordingRows,
+  type ComposerRecordingRowsProps,
+  ComposerEvidenceProject,
+  type ComposerEvidenceProjectProps,
+  SentRecordings,
+  type SentRecordingsProps,
   AppPageNotes,
   type AppPageNotesProps,
   PageBesideChat,
@@ -775,6 +781,55 @@ export {
   type ShortcutsProviderProps,
 } from './compound/shortcuts/ShortcutsContext'
 export { ShortcutsProviderConnected } from './compound/shortcuts/ShortcutsProviderConnected'
+export {
+  ReportIssueShortcut,
+  type ReportIssueShortcutProps,
+} from './compound/shortcuts/ReportIssueShortcut'
+
+// The browser side of the recorder: the screen through `getDisplayMedia`, the
+// clip through MediaRecorder, and every stream's source (rrweb, console,
+// network, errors, diagnostics) on this window.
+export {
+  DisplayMediaHost,
+  browserClipPlatform,
+  browserRecorderSources,
+  overseerRecordingSource,
+  type BrowserRecorderSourcesOptions,
+} from './utils/browserRecorder'
+
+// Report an issue on Overseer itself (web and desktop): the frame around the
+// shell that docks the pointing bar, records under the pill and opens the
+// review; its parts for showcases; and the hosts for screen access and Capture.
+export {
+  default as ReportIssueFrame,
+  useReportIssueApi,
+  type ReportIssueApi,
+  type ReportIssueFrameProps,
+} from './compound/reportIssue/ReportIssueFrame'
+export {
+  default as ReportIssueBar,
+  type ReportIssueBarProps,
+} from './compound/reportIssue/ReportIssueBar'
+export {
+  default as RecordingPill,
+  type RecordingPillProps,
+} from './compound/reportIssue/RecordingPill'
+export {
+  default as ReportIssueReviewSheet,
+  type ReportIssueReviewSheetProps,
+} from './compound/reportIssue/ReportIssueReviewSheet'
+export {
+  default as OverseerPointingLayer,
+  type OverseerPointingLayerProps,
+} from './compound/reportIssue/OverseerPointingLayer'
+export {
+  overseerCaptureAdapter,
+  windowCaptureOf,
+  windowScreenAccess,
+  type WindowCaptureService,
+  type WindowSnapshot,
+} from './utils/reportIssueHosts'
+export { overseerPickMarkup } from './utils/overseerPick'
 
 // Browser-storage bindings + connected settings providers — the per-device
 // `localStorage` adapter every browser client shares, plus the
@@ -918,6 +973,10 @@ export {
   type SignOffOutputSettingsPanelProps,
 } from './compound/settings/SignOffOutputSettingsPanel'
 export {
+  default as SignOffRecordingSetting,
+  type SignOffRecordingSettingProps,
+} from './compound/settings/SignOffRecordingSetting'
+export {
   default as DeliverySettings,
   type DeliverySettingsProps,
 } from './compound/settings/DeliverySettings'
@@ -1006,6 +1065,11 @@ export {
 export { default as DataLocationSettingsPanel } from './compound/settings/DataLocationSettingsPanel'
 export { default as DatabaseSettings } from './compound/settings/DatabaseSettings'
 export { default as DockerDiskPanel } from './compound/settings/DockerDiskPanel'
+export {
+  default as MachineCheckLimitsPanel,
+  type MachineCheckLimitsPanelProps,
+} from './compound/settings/MachineCheckLimitsPanel'
+export { default as MachineCheckLimitsSettingsPanel } from './compound/settings/MachineCheckLimitsSettingsPanel'
 export { default as GitCredentialsForm } from './compound/settings/GitCredentialsForm'
 export type { GitCredentialsFormProps } from './compound/settings/GitCredentialsForm'
 export { default as GitCredentialsSettings } from './compound/settings/GitCredentialsSettings'
@@ -1517,6 +1581,7 @@ export {
   default as NoteForAgentPopover,
   type NoteForAgentPopoverProps,
 } from './compound/chat/NoteForAgentPopover'
+export { NoteForAgentPopoverHost } from './compound/chat/noteForAgentPopoverHost'
 export {
   default as SupervisorButton,
   type SupervisorButtonProps,

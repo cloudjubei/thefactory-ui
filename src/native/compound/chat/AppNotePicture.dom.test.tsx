@@ -47,6 +47,7 @@ const ROW: AppNoteRow = {
   agent: false,
   pictureText: 'North Star',
   pictureKind: 'element',
+  showable: true,
   screenshotFile: 'shot.png',
 }
 

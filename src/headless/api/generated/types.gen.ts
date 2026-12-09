@@ -2196,11 +2196,19 @@ export type ChatAppNoteTarget =
       rect: ChatAppNoteRect
     }
 
-export type ChatAppNoteSource = {
+export type ChatAppNotePageSource = {
   kind: 'app' | 'website'
   url?: string
   title?: string
 }
+
+export type ChatAppNoteOverseerSource = {
+  kind: 'overseer'
+  path: string
+  title: string
+}
+
+export type ChatAppNoteSource = ChatAppNotePageSource | ChatAppNoteOverseerSource
 
 export type ChatAppNoteAuthor = 'person' | 'agent'
 
@@ -2216,13 +2224,67 @@ export type ChatAppNote = {
   comment: string
   targets: Array<ChatAppNoteTarget>
   screenshotFile?: string
-  source?: {
-    kind: 'app' | 'website'
-    url?: string
-    title?: string
-  }
+  source?: ChatAppNotePageSource | ChatAppNoteOverseerSource
   author?: 'person' | 'agent'
   kind?: 'pick' | 'mark' | 'capture'
+}
+
+export type RecordingStreamName = 'video' | 'console' | 'network' | 'errors' | 'dom' | 'diagnostics'
+
+export type RecordingSource =
+  | {
+      kind: 'overseer'
+      path: string
+      title: string
+      projectId?: string
+    }
+  | {
+      kind: 'app'
+      projectId: string
+      url: string
+      title?: string
+    }
+  | {
+      kind: 'website'
+      url: string
+      title?: string
+    }
+  | {
+      kind: 'agent-session'
+      sessionId: string
+      projectId?: string
+      url?: string
+    }
+
+export type ChatRecordingRef = {
+  clip: string | unknown
+  bundle: string
+  streams: Array<RecordingStreamName>
+  ticked: Array<RecordingStreamName>
+  source?:
+    | {
+        kind: 'overseer'
+        path: string
+        title: string
+        projectId?: string
+      }
+    | {
+        kind: 'app'
+        projectId: string
+        url: string
+        title?: string
+      }
+    | {
+        kind: 'website'
+        url: string
+        title?: string
+      }
+    | {
+        kind: 'agent-session'
+        sessionId: string
+        projectId?: string
+        url?: string
+      }
 }
 
 export type ChatBackgroundJobResult = {
@@ -2274,6 +2336,7 @@ export type CompletionUserMessage = {
   videoMarks?: Array<VideoMarkedMoment>
   images?: Array<CompletionImage>
   appNotes?: Array<ChatAppNote>
+  recordings?: Array<ChatRecordingRef>
   handoffFrom?: string
   startsContext?: true
   backgroundResults?: Array<ChatBackgroundJobResult>
@@ -2875,7 +2938,7 @@ export type AppNotePage = {
   holder: 'person' | 'agent'
   url: string
   title: string
-  kind: 'app' | 'website'
+  kind: 'app' | 'website' | 'overseer'
   snapshot?: string
   snapshotError?: string
 }
@@ -3714,6 +3777,7 @@ export type ToolName =
   | 'getEscalationReport'
   | 'verifyProductImagery'
   | 'classifyProductImagery'
+  | 'readRecording'
   | 'researchWeb'
   | 'recordReviewEvidence'
   | 'flagRunThroughIssue'
@@ -4420,6 +4484,7 @@ export type Chat = {
     startsContext?: true
     appNotes?: Array<ChatAppNote>
     videoMarks?: Array<VideoMarkedMoment>
+    recordings?: Array<ChatRecordingRef>
     answersHandoffFrom?: string
     backgroundResults?: Array<{
       jobId: string
@@ -4670,6 +4735,7 @@ export type ChatCreateInput = {
     startsContext?: true
     appNotes?: Array<ChatAppNote>
     videoMarks?: Array<VideoMarkedMoment>
+    recordings?: Array<ChatRecordingRef>
     answersHandoffFrom?: string
     backgroundResults?: Array<{
       jobId: string
@@ -4809,6 +4875,7 @@ export type ChatEditInput = {
     startsContext?: true
     appNotes?: Array<ChatAppNote>
     videoMarks?: Array<VideoMarkedMoment>
+    recordings?: Array<ChatRecordingRef>
     answersHandoffFrom?: string
     backgroundResults?: Array<{
       jobId: string
@@ -19842,7 +19909,7 @@ export type ProcessBaseConflict = {
 }
 
 export type ProcessRunIntegration = {
-  mode: ProcessIntegrationMode
+  mode?: 'merge' | 'squash' | 'pull-request'
   status: 'integrating' | 'integrated' | 'already-landed' | 'failed'
   landing?: {
     identity?: {
@@ -19890,6 +19957,7 @@ export type ProcessRunIntegration = {
     pullRequestUrl?: string
     named?: true
   }
+  committedNothing?: true
   pullRequestUrl?: string
   compareUrl?: string
   branch?: string
@@ -19935,7 +20003,7 @@ export type ProcessRunReopening = {
   error?: string
   approvalEntryId?: string
   integration?: {
-    mode: ProcessIntegrationMode
+    mode?: 'merge' | 'squash' | 'pull-request'
     status: 'integrating' | 'integrated' | 'already-landed' | 'failed'
     landing?: {
       identity?: {
@@ -19983,6 +20051,7 @@ export type ProcessRunReopening = {
       pullRequestUrl?: string
       named?: true
     }
+    committedNothing?: true
     pullRequestUrl?: string
     compareUrl?: string
     branch?: string
@@ -20077,7 +20146,7 @@ export type ProcessPlanAmendment = {
     error?: string
     approvalEntryId?: string
     integration?: {
-      mode: ProcessIntegrationMode
+      mode?: 'merge' | 'squash' | 'pull-request'
       status: 'integrating' | 'integrated' | 'already-landed' | 'failed'
       landing?: {
         identity?: {
@@ -20125,6 +20194,7 @@ export type ProcessPlanAmendment = {
         pullRequestUrl?: string
         named?: true
       }
+      committedNothing?: true
       pullRequestUrl?: string
       compareUrl?: string
       branch?: string
@@ -20247,6 +20317,7 @@ export type ProcessPlan = {
   amendments?: Array<ProcessPlanAmendment>
   signOff?: 'automatic'
   unreadWhenDone?: true
+  repoEffects?: 'none'
   features?: Array<ProcessSubject>
   inputs?: Array<ProcessInput>
 }
@@ -20500,6 +20571,7 @@ export type ProcessEntryOverride = {
   files?: Array<string>
   recovery?: string
   integration?: 'merge' | 'squash' | 'pull-request'
+  committedNothing?: true
   landing?: {
     identity?: {
       name: string
@@ -20957,6 +21029,36 @@ export type ProcessScriptFile = {
 
 export type ProjectCheckQueueScope = 'project' | 'host' | 'launch'
 
+export type HeavyJobKind = 'check' | 'ui-build' | 'mobile-build' | 'compile' | 'generator'
+
+export type MachineWorkQueueJob = {
+  kind: HeavyJobKind
+  label: string
+  since: number
+}
+
+export type ProjectCheckTurnOwner = {
+  title: string
+  reason: string
+  runId?: string
+  stepId?: string
+  agentRunId?: string
+}
+
+export type ProjectCheckTurnHolder = {
+  kind: 'check' | 'ui-build' | 'mobile-build' | 'compile' | 'generator'
+  label: string
+  since: number
+  owner?: {
+    title: string
+    reason: string
+    runId?: string
+    stepId?: string
+    agentRunId?: string
+  }
+  waitingForMachine?: boolean
+}
+
 export type ProcessQueueWait = {
   reason: string
   since: number
@@ -21090,6 +21192,7 @@ export type ProcessLedgerEntry = {
     files?: Array<string>
     recovery?: string
     integration?: 'merge' | 'squash' | 'pull-request'
+    committedNothing?: true
     landing?: {
       identity?: {
         name: string
@@ -22860,7 +22963,7 @@ export type ProcessRun = {
     shadow?: boolean
   }
   integration?: {
-    mode: ProcessIntegrationMode
+    mode?: 'merge' | 'squash' | 'pull-request'
     status: 'integrating' | 'integrated' | 'already-landed' | 'failed'
     landing?: {
       identity?: {
@@ -22908,6 +23011,7 @@ export type ProcessRun = {
       pullRequestUrl?: string
       named?: true
     }
+    committedNothing?: true
     pullRequestUrl?: string
     compareUrl?: string
     branch?: string
@@ -23024,6 +23128,7 @@ export type ProcessRun = {
     amendments?: Array<ProcessPlanAmendment>
     signOff?: 'automatic'
     unreadWhenDone?: true
+    repoEffects?: 'none'
     features?: Array<ProcessSubject>
     inputs?: Array<ProcessInput>
   }
@@ -23753,7 +23858,7 @@ export type ProcessStopCauseRun = {
     shadow?: boolean
   }
   integration?: {
-    mode: ProcessIntegrationMode
+    mode?: 'merge' | 'squash' | 'pull-request'
     status: 'integrating' | 'integrated' | 'already-landed' | 'failed'
     landing?: {
       identity?: {
@@ -23801,6 +23906,7 @@ export type ProcessStopCauseRun = {
       pullRequestUrl?: string
       named?: true
     }
+    committedNothing?: true
     pullRequestUrl?: string
     compareUrl?: string
     branch?: string
@@ -23987,6 +24093,7 @@ export type ProcessGroupLeg = {
     reason: string
     at: number
   }
+  committedNothing?: true
   waitsFor?: Array<ProcessWaitFor>
   baseFellBack?: {
     from: string
@@ -26653,6 +26760,21 @@ export type ProjectAppPickHighlightedMessage = {
   payload: ProjectAppPickSelectedPayload
 }
 
+export type ProjectAppRecordStartPayload = {
+  startedAt?: number
+}
+
+export type ProjectAppRecordStartMessage = {
+  type: string
+  payload: ProjectAppRecordStartPayload
+}
+
+export type ProjectAppRecordStopMessage = {
+  type: string
+}
+
+export type ProjectAppRecordStream = 'console' | 'network' | 'errors'
+
 export type ProjectAppDataPut = {
   type: string
   key: string | unknown
@@ -26790,27 +26912,6 @@ export type ProjectCheckQueueWait = {
   }
 }
 
-export type ProjectCheckQueueEntry = {
-  waitedMs: number
-  expectedMs?: number
-  finalProof?: boolean
-}
-
-export type ProjectCheckHostLimits = {
-  heavyAtOnce: number
-  testMemoryMb: number
-}
-
-export type ProjectCheckExpectedScope = 'whole' | 'narrowed'
-
-export type HeavyJobKind = 'check' | 'ui-build' | 'mobile-build' | 'compile' | 'generator'
-
-export type MachineWorkQueueJob = {
-  kind: HeavyJobKind
-  label: string
-  since: number
-}
-
 export type MachineWorkQueueWaiting = {
   kind: 'check' | 'ui-build' | 'mobile-build' | 'compile' | 'generator'
   label: string
@@ -26848,6 +26949,33 @@ export type ProjectCheckTurnSnapshot = {
   }
   waiting: Array<ProjectCheckTurnWaiting>
 }
+
+export type ProjectCheckQueueEntry = {
+  waitedMs: number
+  expectedMs?: number
+  finalProof?: boolean
+}
+
+export type ProjectCheckHostLimits = {
+  heavyAtOnce: number
+  testMemoryMb: number
+  loadPerCore: number
+  loadWaitMaxMs: number
+  timeLimitFactor: number
+  learnedLimitCapFactor: number
+}
+
+export type ProjectCheckLoadLimits = {
+  loadPerCore: number
+  loadWaitMaxMs: number
+}
+
+export type ProjectCheckTimeLimits = {
+  timeLimitFactor: number
+  learnedLimitCapFactor: number
+}
+
+export type ProjectCheckExpectedScope = 'whole' | 'narrowed'
 
 export type MachineWorkQueueSnapshot = {
   slots: number
@@ -31992,6 +32120,250 @@ export type RecordingFetchTimings = {
   signInMaxMs: number
 }
 
+export type RecordingLineStreamName = 'console' | 'network' | 'errors' | 'dom' | 'diagnostics'
+
+export type RecordingClient = {
+  app: 'web' | 'desktop' | 'agent'
+  version?: string
+}
+
+export type RecordingStreamInfo = {
+  file: string
+  count: number
+  truncated: boolean
+}
+
+export type RecordingManifest = {
+  v: 1
+  startedAt: string
+  durationMs: number
+  clip: string | unknown
+  source: RecordingSource
+  client: RecordingClient
+  streams: {
+    video?: {
+      file: string
+      count: number
+      truncated: boolean
+    }
+    console?: {
+      file: string
+      count: number
+      truncated: boolean
+    }
+    network?: {
+      file: string
+      count: number
+      truncated: boolean
+    }
+    errors?: {
+      file: string
+      count: number
+      truncated: boolean
+    }
+    dom?: {
+      file: string
+      count: number
+      truncated: boolean
+    }
+    diagnostics?: {
+      file: string
+      count: number
+      truncated: boolean
+    }
+  }
+  ticked: Array<RecordingStreamName>
+}
+
+export type RecordingConsoleEntry = {
+  t: number
+  level: string
+  text: string
+  source?: string
+}
+
+export type RecordingNetworkEntry = {
+  t: number
+  kind: 'http' | 'ws'
+  method?: string
+  url: string
+  status?: number
+  durationMs?: number
+  failure?: string
+  requestHeaders?: {
+    [key: string]: string
+  }
+  responseHeaders?: {
+    [key: string]: string
+  }
+  requestBody?: string
+  responseBody?: string
+  direction?: 'in' | 'out'
+  size?: number
+}
+
+export type RecordingErrorEntry = {
+  t: number
+  message: string
+  stack?: string
+  kind: 'error' | 'unhandledrejection' | 'render'
+}
+
+export type RecordingDomEvent = {
+  type: number
+  timestamp?: number
+  data?: unknown
+  [key: string]: unknown
+}
+
+export type RecordingDomEntry = {
+  t: number
+  event: RecordingDomEvent
+}
+
+export type RecordingDiagnosticsEntry = {
+  t: number
+  fps?: number
+  heapMb?: number
+  ws?: string
+}
+
+export type RecordingStreamEntries = {
+  console: RecordingConsoleEntry
+  network: RecordingNetworkEntry
+  errors: RecordingErrorEntry
+  dom: RecordingDomEntry
+  diagnostics: RecordingDiagnosticsEntry
+}
+
+export type RecordingEntry =
+  | RecordingConsoleEntry
+  | RecordingNetworkEntry
+  | RecordingErrorEntry
+  | RecordingDomEntry
+  | RecordingDiagnosticsEntry
+
+export type RecordingBundleInput = {
+  manifest: unknown
+  streams: unknown
+}
+
+export type RecordingReadStream = RecordingStreamName | 'timeline'
+
+export type RecordingReadFilter = {
+  level?: string
+  urlContains?: string
+  status?: number | string
+  kind?: string
+}
+
+export type RecordingReadArgs = {
+  stream?: RecordingStreamName | 'timeline'
+  from?: number
+  to?: number
+  around?: number
+  filter?: {
+    level?: string
+    urlContains?: string
+    status?: number | string
+    kind?: string
+  }
+  limit?: number
+}
+
+export type RecordingStreamSummary = {
+  stream: RecordingStreamName
+  count: number
+  truncated: boolean
+  ticked: boolean
+}
+
+export type RecordingSummary = {
+  recording: string
+  startedAt: string
+  durationSec: number
+  clip: string | unknown
+  source: RecordingSource
+  client: RecordingClient
+  streams: Array<RecordingStreamSummary>
+  marks: Array<VideoMark>
+}
+
+export type RecordingTimelineEntry = {
+  sec: number
+  stream: RecordingStreamName
+  entry: {
+    [key: string]: unknown
+  }
+}
+
+export type RecordingStreamRead = {
+  recording: string
+  stream: RecordingReadStream
+  fromSec: number
+  toSec: number
+  matched: number
+  entries: Array<{
+    [key: string]: unknown
+  }>
+  more?: true
+}
+
+export type RecordingRead = RecordingSummary | RecordingStreamRead
+
+export type RecordingExcerpts = {
+  console?: Array<string>
+  network?: Array<string>
+  errors?: Array<string>
+  dom?: Array<string>
+  diagnostics?: Array<string>
+}
+
+export type RecordingExcerptsByBundle = {
+  [key: string]: RecordingExcerpts
+}
+
+export type RecordingPromptEntry = {
+  ref: ChatRecordingRef
+  openedAt?: string
+  excerpts?: {
+    console?: Array<string>
+    network?: Array<string>
+    errors?: Array<string>
+    dom?: Array<string>
+    diagnostics?: Array<string>
+  }
+}
+
+export type RecordingLocation = {
+  dir: string
+  marks?: Array<VideoMark>
+  source?:
+    | {
+        kind: 'overseer'
+        path: string
+        title: string
+        projectId?: string
+      }
+    | {
+        kind: 'app'
+        projectId: string
+        url: string
+        title?: string
+      }
+    | {
+        kind: 'website'
+        url: string
+        title?: string
+      }
+    | {
+        kind: 'agent-session'
+        sessionId: string
+        projectId?: string
+        url?: string
+      }
+}
+
 export type ChatReference =
   | {
       kind: 'file'
@@ -32092,6 +32464,7 @@ export type FoundReference = ParsedReference & {
 export type ReferenceOptions = {
   attachments?: Array<string>
   marks?: Array<VideoMarkedMoment>
+  recordings?: Array<RecordingPromptEntry>
 }
 
 export type ChatAttachmentsOwner = {
@@ -33624,6 +33997,7 @@ export type CaptureToolSet = {
     | 'getEscalationReport'
     | 'verifyProductImagery'
     | 'classifyProductImagery'
+    | 'readRecording'
     | 'researchWeb'
     | 'recordReviewEvidence'
     | 'flagRunThroughIssue'
@@ -34234,6 +34608,7 @@ export type CaptureToolSet = {
     | 'getEscalationReport'
     | 'verifyProductImagery'
     | 'classifyProductImagery'
+    | 'readRecording'
     | 'researchWeb'
     | 'recordReviewEvidence'
     | 'flagRunThroughIssue'
@@ -34851,6 +35226,7 @@ export type CaptureToolSet = {
     | 'getEscalationReport'
     | 'verifyProductImagery'
     | 'classifyProductImagery'
+    | 'readRecording'
     | 'researchWeb'
     | 'recordReviewEvidence'
     | 'flagRunThroughIssue'
@@ -35461,6 +35837,7 @@ export type CaptureToolSet = {
     | 'getEscalationReport'
     | 'verifyProductImagery'
     | 'classifyProductImagery'
+    | 'readRecording'
     | 'researchWeb'
     | 'recordReviewEvidence'
     | 'flagRunThroughIssue'
@@ -36072,6 +36449,7 @@ export type CaptureToolSet = {
     | 'getEscalationReport'
     | 'verifyProductImagery'
     | 'classifyProductImagery'
+    | 'readRecording'
     | 'researchWeb'
     | 'recordReviewEvidence'
     | 'flagRunThroughIssue'
@@ -36682,6 +37060,7 @@ export type CaptureToolSet = {
     | 'getEscalationReport'
     | 'verifyProductImagery'
     | 'classifyProductImagery'
+    | 'readRecording'
     | 'researchWeb'
     | 'recordReviewEvidence'
     | 'flagRunThroughIssue'
@@ -38047,6 +38426,7 @@ export type LiveRunFeatureRun = {
     amendments?: Array<ProcessPlanAmendment>
     signOff?: 'automatic'
     unreadWhenDone?: true
+    repoEffects?: 'none'
     features?: Array<ProcessSubject>
     inputs?: Array<ProcessInput>
   }
@@ -40445,6 +40825,7 @@ export type UiCloseResult = {
   ok: boolean
   videoPath?: string
   noBuildReason?: string
+  recordingPath?: string
 }
 
 export type UiMeasurement = {
@@ -40461,6 +40842,7 @@ export type UiConsoleMessage = {
   type: string
   text: string
   location?: string
+  sec?: number
 }
 
 export type UiNetworkRequest = {
@@ -40470,6 +40852,7 @@ export type UiNetworkRequest = {
   ok?: boolean
   resourceType?: string
   failure?: string
+  sec?: number
 }
 
 export type UiActionRequest = {
@@ -40483,6 +40866,49 @@ export type UiActionRequest = {
 export type UiActionDecision = {
   allowed: boolean
   reason?: string
+}
+
+export type UiRecordedExchange = {
+  t: number
+  method: string
+  url: string
+  status?: number
+  durationMs?: number
+  failure?: string
+  requestHeaders?: {
+    [key: string]: string
+  }
+  responseHeaders?: {
+    [key: string]: string
+  }
+}
+
+export type UiRecordingManifestInput = {
+  sessionId: string
+  url?: string
+  zeroWallMs: number
+  endWallMs: number
+  clip: string | unknown
+  truncated: {
+    console?: boolean
+    network?: boolean
+    errors?: boolean
+    dom?: boolean
+    diagnostics?: boolean
+  }
+  holder?:
+    | {
+        kind: 'person'
+      }
+    | {
+        kind: 'agent'
+        runId?: string
+      }
+}
+
+export type UiSessionWindow = {
+  fromSec: number
+  toSec: number
 }
 
 export type RawConsoleInput = {
@@ -42021,6 +42447,7 @@ export type NamedLandingRun = {
     amendments?: Array<ProcessPlanAmendment>
     signOff?: 'automatic'
     unreadWhenDone?: true
+    repoEffects?: 'none'
     features?: Array<ProcessSubject>
     inputs?: Array<ProcessInput>
   }
@@ -42037,7 +42464,7 @@ export type NamedLandingRun = {
   }
   parentRunId?: string
   integration?: {
-    mode: ProcessIntegrationMode
+    mode?: 'merge' | 'squash' | 'pull-request'
     status: 'integrating' | 'integrated' | 'already-landed' | 'failed'
     landing?: {
       identity?: {
@@ -42085,6 +42512,7 @@ export type NamedLandingRun = {
       pullRequestUrl?: string
       named?: true
     }
+    committedNothing?: true
     pullRequestUrl?: string
     compareUrl?: string
     branch?: string
@@ -42661,6 +43089,7 @@ export type FeatureSplitRun = {
     amendments?: Array<ProcessPlanAmendment>
     signOff?: 'automatic'
     unreadWhenDone?: true
+    repoEffects?: 'none'
     features?: Array<ProcessSubject>
     inputs?: Array<ProcessInput>
   }
@@ -42689,6 +43118,7 @@ export type FollowUpRun = {
     amendments?: Array<ProcessPlanAmendment>
     signOff?: 'automatic'
     unreadWhenDone?: true
+    repoEffects?: 'none'
     features?: Array<ProcessSubject>
     inputs?: Array<ProcessInput>
   }
@@ -43061,6 +43491,7 @@ export type CarryingRun = {
     amendments?: Array<ProcessPlanAmendment>
     signOff?: 'automatic'
     unreadWhenDone?: true
+    repoEffects?: 'none'
     features?: Array<ProcessSubject>
     inputs?: Array<ProcessInput>
   }
@@ -43259,6 +43690,7 @@ export type ProofChangeRun = {
     amendments?: Array<ProcessPlanAmendment>
     signOff?: 'automatic'
     unreadWhenDone?: true
+    repoEffects?: 'none'
     features?: Array<ProcessSubject>
     inputs?: Array<ProcessInput>
   }
@@ -43305,6 +43737,7 @@ export type RecheckRun = {
     amendments?: Array<ProcessPlanAmendment>
     signOff?: 'automatic'
     unreadWhenDone?: true
+    repoEffects?: 'none'
     features?: Array<ProcessSubject>
     inputs?: Array<ProcessInput>
   }
@@ -43459,6 +43892,7 @@ export type RetryRun = {
     amendments?: Array<ProcessPlanAmendment>
     signOff?: 'automatic'
     unreadWhenDone?: true
+    repoEffects?: 'none'
     features?: Array<ProcessSubject>
     inputs?: Array<ProcessInput>
   }
@@ -43625,6 +44059,7 @@ export type FollowUpsRun = {
     amendments?: Array<ProcessPlanAmendment>
     signOff?: 'automatic'
     unreadWhenDone?: true
+    repoEffects?: 'none'
     features?: Array<ProcessSubject>
     inputs?: Array<ProcessInput>
   }
@@ -43788,6 +44223,7 @@ export type ReviewGapRun = {
     amendments?: Array<ProcessPlanAmendment>
     signOff?: 'automatic'
     unreadWhenDone?: true
+    repoEffects?: 'none'
     features?: Array<ProcessSubject>
     inputs?: Array<ProcessInput>
   }
@@ -43949,6 +44385,7 @@ export type ReviewLoopRun = {
     amendments?: Array<ProcessPlanAmendment>
     signOff?: 'automatic'
     unreadWhenDone?: true
+    repoEffects?: 'none'
     features?: Array<ProcessSubject>
     inputs?: Array<ProcessInput>
   }
@@ -44014,12 +44451,13 @@ export type ClosureRun = {
     amendments?: Array<ProcessPlanAmendment>
     signOff?: 'automatic'
     unreadWhenDone?: true
+    repoEffects?: 'none'
     features?: Array<ProcessSubject>
     inputs?: Array<ProcessInput>
   }
   ledger: Array<ProcessLedgerEntry>
   integration?: {
-    mode: ProcessIntegrationMode
+    mode?: 'merge' | 'squash' | 'pull-request'
     status: 'integrating' | 'integrated' | 'already-landed' | 'failed'
     landing?: {
       identity?: {
@@ -44067,6 +44505,7 @@ export type ClosureRun = {
       pullRequestUrl?: string
       named?: true
     }
+    committedNothing?: true
     pullRequestUrl?: string
     compareUrl?: string
     branch?: string
@@ -44119,6 +44558,7 @@ export type SendToDeveloperRun = {
     amendments?: Array<ProcessPlanAmendment>
     signOff?: 'automatic'
     unreadWhenDone?: true
+    repoEffects?: 'none'
     features?: Array<ProcessSubject>
     inputs?: Array<ProcessInput>
   }
@@ -44479,6 +44919,7 @@ export type HeldRun = {
     amendments?: Array<ProcessPlanAmendment>
     signOff?: 'automatic'
     unreadWhenDone?: true
+    repoEffects?: 'none'
     features?: Array<ProcessSubject>
     inputs?: Array<ProcessInput>
   }
@@ -44494,7 +44935,7 @@ export type HeldRun = {
   }
   parentRunId?: string
   integration?: {
-    mode: ProcessIntegrationMode
+    mode?: 'merge' | 'squash' | 'pull-request'
     status: 'integrating' | 'integrated' | 'already-landed' | 'failed'
     landing?: {
       identity?: {
@@ -44542,6 +44983,7 @@ export type HeldRun = {
       pullRequestUrl?: string
       named?: true
     }
+    committedNothing?: true
     pullRequestUrl?: string
     compareUrl?: string
     branch?: string
@@ -44832,6 +45274,8 @@ export type ProcessParallelGroup = {
 
 export type ProcessSignOff = 'person' | 'automatic'
 
+export type ProcessRepoEffects = 'changes' | 'none'
+
 export type ProcessDefinition = {
   id: string
   name: string
@@ -44852,6 +45296,7 @@ export type ProcessDefinition = {
   }
   signOff?: 'person' | 'automatic'
   unreadWhenDone?: boolean
+  repoEffects?: 'changes' | 'none'
   defaultSpendUsdCap?: number
 }
 
@@ -45080,6 +45525,7 @@ export type ProcessNestedChecksRun = {
     amendments?: Array<ProcessPlanAmendment>
     signOff?: 'automatic'
     unreadWhenDone?: true
+    repoEffects?: 'none'
     features?: Array<ProcessSubject>
     inputs?: Array<ProcessInput>
   }
@@ -45324,7 +45770,7 @@ export type ProcessRunChatState = {
       shadow?: boolean
     }
     integration?: {
-      mode: ProcessIntegrationMode
+      mode?: 'merge' | 'squash' | 'pull-request'
       status: 'integrating' | 'integrated' | 'already-landed' | 'failed'
       landing?: {
         identity?: {
@@ -45372,6 +45818,7 @@ export type ProcessRunChatState = {
         pullRequestUrl?: string
         named?: true
       }
+      committedNothing?: true
       pullRequestUrl?: string
       compareUrl?: string
       branch?: string
@@ -45488,6 +45935,7 @@ export type ProcessRunChatState = {
       amendments?: Array<ProcessPlanAmendment>
       signOff?: 'automatic'
       unreadWhenDone?: true
+      repoEffects?: 'none'
       features?: Array<ProcessSubject>
       inputs?: Array<ProcessInput>
     }
@@ -46096,6 +46544,7 @@ export type ProcessRunChatState = {
     pullRequestUrl?: string
     named?: true
   }
+  committedNothing?: true
   workspaceBranch?: {
     name: string
     tipSha: string
@@ -46334,6 +46783,8 @@ export type ProcessIntegrationDecision = {
   bringInPushed?: true
 }
 
+export type ProcessIntegrationRetryDecision = ProcessIntegrationDecision | 'committed-nothing'
+
 export type ProcessIntegrationRetryOptions = {
   bringInPushed?: true
 }
@@ -46536,6 +46987,7 @@ export type ProcessIntegrationOutcome = {
     pullRequestUrl?: string
     named?: true
   }
+  committedNothing?: true
   pullRequestUrl?: string
   compareUrl?: string
   branch?: string
@@ -46797,7 +47249,7 @@ export type ProcessRunSummary = {
     shadow?: boolean
   }
   integration?: {
-    mode: ProcessIntegrationMode
+    mode?: 'merge' | 'squash' | 'pull-request'
     status: 'integrating' | 'integrated' | 'already-landed' | 'failed'
     landing?: {
       identity?: {
@@ -46845,6 +47297,7 @@ export type ProcessRunSummary = {
       pullRequestUrl?: string
       named?: true
     }
+    committedNothing?: true
     pullRequestUrl?: string
     compareUrl?: string
     branch?: string
@@ -46961,6 +47414,7 @@ export type ProcessRunSummary = {
     amendments?: Array<ProcessPlanAmendment>
     signOff?: 'automatic'
     unreadWhenDone?: true
+    repoEffects?: 'none'
     features?: Array<ProcessSubject>
     inputs?: Array<ProcessInput>
   }
@@ -48217,6 +48671,7 @@ export type ProcessStepState = {
       files?: Array<string>
       recovery?: string
       integration?: 'merge' | 'squash' | 'pull-request'
+      committedNothing?: true
       landing?: {
         identity?: {
           name: string
@@ -49255,6 +49710,7 @@ export type ParkChoicesRun = {
     amendments?: Array<ProcessPlanAmendment>
     signOff?: 'automatic'
     unreadWhenDone?: true
+    repoEffects?: 'none'
     features?: Array<ProcessSubject>
     inputs?: Array<ProcessInput>
   }
@@ -49308,7 +49764,7 @@ export type ParkChoicesRun = {
     [key: string]: number
   }
   integration?: {
-    mode: ProcessIntegrationMode
+    mode?: 'merge' | 'squash' | 'pull-request'
     status: 'integrating' | 'integrated' | 'already-landed' | 'failed'
     landing?: {
       identity?: {
@@ -49356,6 +49812,7 @@ export type ParkChoicesRun = {
       pullRequestUrl?: string
       named?: true
     }
+    committedNothing?: true
     pullRequestUrl?: string
     compareUrl?: string
     branch?: string
@@ -49824,6 +50281,7 @@ export type AddMessagesInput = {
     startsContext?: true
     appNotes?: Array<ChatAppNote>
     videoMarks?: Array<VideoMarkedMoment>
+    recordings?: Array<ChatRecordingRef>
     answersHandoffFrom?: string
     backgroundResults?: Array<{
       jobId: string
@@ -68578,6 +69036,7 @@ export type GetProjectSupervisorResponses = {
           }
       reason?: string
       storyVersion?: string
+      agentEpoch?: string
       result?: string
     }>
     fallbackModel?: {
@@ -68704,6 +69163,7 @@ export type SetProjectSupervisorResponses = {
           }
       reason?: string
       storyVersion?: string
+      agentEpoch?: string
       result?: string
     }>
     fallbackModel?: {
@@ -68817,6 +69277,7 @@ export type GetGroupSupervisorResponses = {
           }
       reason?: string
       storyVersion?: string
+      agentEpoch?: string
       result?: string
     }>
     fallbackModel?: {
@@ -68943,6 +69404,7 @@ export type SetGroupSupervisorResponses = {
           }
       reason?: string
       storyVersion?: string
+      agentEpoch?: string
       result?: string
     }>
     fallbackModel?: {
@@ -69055,6 +69517,7 @@ export type GetOverseerSupervisorResponses = {
           }
       reason?: string
       storyVersion?: string
+      agentEpoch?: string
       result?: string
     }>
     fallbackModel?: {
@@ -69184,6 +69647,7 @@ export type SetOverseerSupervisorResponses = {
           }
       reason?: string
       storyVersion?: string
+      agentEpoch?: string
       result?: string
     }>
     fallbackModel?: {
@@ -77338,6 +77802,100 @@ export type GetChatVideoTimelineResponses = {
 export type GetChatVideoTimelineResponse =
   GetChatVideoTimelineResponses[keyof GetChatVideoTimelineResponses]
 
+export type KeepChatRecordingData = {
+  body: {
+    /**
+     * The clip’s path, as its upload answered it; `null` for a recording with no clip.
+     */
+    clip: string | unknown
+    /**
+     * The bundle’s RecordingManifest (thefactory-tools). Checked and redacted again here; `clip` is set from the clip sent.
+     */
+    manifest: unknown
+    streams?: {
+      /**
+       * Console lines, each with `t` in milliseconds from the clip’s start. Malformed entries are dropped.
+       */
+      console?: Array<unknown>
+      /**
+       * HTTP requests and WebSocket frames, each with `t` in milliseconds from the clip’s start. Malformed entries are dropped.
+       */
+      network?: Array<unknown>
+      /**
+       * Errors and unhandled rejections, each with `t` in milliseconds from the clip’s start. Malformed entries are dropped.
+       */
+      errors?: Array<unknown>
+      /**
+       * Page changes, as rrweb events, each with `t` in milliseconds from the clip’s start. Malformed entries are dropped.
+       */
+      dom?: Array<unknown>
+      /**
+       * Frame rate, heap and socket readings, each with `t` in milliseconds from the clip’s start. Malformed entries are dropped.
+       */
+      diagnostics?: Array<unknown>
+      [key: string]: unknown
+    }
+  }
+  path?: never
+  query: {
+    /**
+     * The chat’s context, as JSON.
+     */
+    context: string
+  }
+  url: '/api/v1/chat-recordings'
+}
+
+export type KeepChatRecordingErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type KeepChatRecordingError = KeepChatRecordingErrors[keyof KeepChatRecordingErrors]
+
+export type KeepChatRecordingResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    /**
+     * The bundle’s path in the chat’s attachment store.
+     */
+    bundle: string
+    ref: ChatRecordingRef
+  }
+}
+
+export type KeepChatRecordingResponse = KeepChatRecordingResponses[keyof KeepChatRecordingResponses]
+
 export type ListFilesData = {
   body?: never
   path: {
@@ -81703,6 +82261,7 @@ export type SendCompletionWithToolsResponses = {
           startsContext?: true
           appNotes?: Array<ChatAppNote>
           videoMarks?: Array<VideoMarkedMoment>
+          recordings?: Array<ChatRecordingRef>
           answersHandoffFrom?: string
           backgroundResults?: Array<{
             jobId: string
@@ -81861,6 +82420,7 @@ export type SendChatCompletionWithToolsData = {
       startsContext?: true
       appNotes?: Array<ChatAppNote>
       videoMarks?: Array<VideoMarkedMoment>
+      recordings?: Array<ChatRecordingRef>
       answersHandoffFrom?: string
       backgroundResults?: Array<{
         jobId: string
@@ -82026,6 +82586,7 @@ export type SendChatCompletionWithToolsResponses = {
           startsContext?: true
           appNotes?: Array<ChatAppNote>
           videoMarks?: Array<VideoMarkedMoment>
+          recordings?: Array<ChatRecordingRef>
           answersHandoffFrom?: string
           backgroundResults?: Array<{
             jobId: string
@@ -82193,6 +82754,7 @@ export type SendChatWithCliData = {
       startsContext?: true
       appNotes?: Array<ChatAppNote>
       videoMarks?: Array<VideoMarkedMoment>
+      recordings?: Array<ChatRecordingRef>
       answersHandoffFrom?: string
       backgroundResults?: Array<{
         jobId: string
@@ -82542,6 +83104,7 @@ export type ResumeCompletionResponses = {
           startsContext?: true
           appNotes?: Array<ChatAppNote>
           videoMarks?: Array<VideoMarkedMoment>
+          recordings?: Array<ChatRecordingRef>
           answersHandoffFrom?: string
           backgroundResults?: Array<{
             jobId: string
@@ -85723,6 +86286,277 @@ export type PutUserSettingResponses = {
 }
 
 export type PutUserSettingResponse = PutUserSettingResponses[keyof PutUserSettingResponses]
+
+export type GetMachineCheckLimitsData = {
+  body?: never
+  path?: never
+  query?: never
+  url: '/api/v1/machine/check-limits'
+}
+
+export type GetMachineCheckLimitsErrors = {
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type GetMachineCheckLimitsError =
+  GetMachineCheckLimitsErrors[keyof GetMachineCheckLimitsErrors]
+
+export type GetMachineCheckLimitsResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    heavyAtOnce: {
+      /**
+       * The limit in effect now.
+       */
+      value: number
+      /**
+       * The limit this machine has when none is saved or set.
+       */
+      default: number
+      /**
+       * Where the value comes from: saved in the app, the backend’s environment, or this machine’s default.
+       */
+      source: 'saved' | 'env' | 'default'
+    }
+    testMemoryMb: {
+      /**
+       * The limit in effect now.
+       */
+      value: number
+      /**
+       * The limit this machine has when none is saved or set.
+       */
+      default: number
+      /**
+       * Where the value comes from: saved in the app, the backend’s environment, or this machine’s default.
+       */
+      source: 'saved' | 'env' | 'default'
+    }
+    loadPerCore: {
+      /**
+       * The limit in effect now.
+       */
+      value: number
+      /**
+       * The limit this machine has when none is saved or set.
+       */
+      default: number
+      /**
+       * Where the value comes from: saved in the app, the backend’s environment, or this machine’s default.
+       */
+      source: 'saved' | 'env' | 'default'
+    }
+    loadWaitMaxMs: {
+      /**
+       * The limit in effect now.
+       */
+      value: number
+      /**
+       * The limit this machine has when none is saved or set.
+       */
+      default: number
+      /**
+       * Where the value comes from: saved in the app, the backend’s environment, or this machine’s default.
+       */
+      source: 'saved' | 'env' | 'default'
+    }
+    timeLimitFactor: {
+      /**
+       * The limit in effect now.
+       */
+      value: number
+      /**
+       * The limit this machine has when none is saved or set.
+       */
+      default: number
+      /**
+       * Where the value comes from: saved in the app, the backend’s environment, or this machine’s default.
+       */
+      source: 'saved' | 'env' | 'default'
+    }
+    learnedLimitCapFactor: {
+      /**
+       * The limit in effect now.
+       */
+      value: number
+      /**
+       * The limit this machine has when none is saved or set.
+       */
+      default: number
+      /**
+       * Where the value comes from: saved in the app, the backend’s environment, or this machine’s default.
+       */
+      source: 'saved' | 'env' | 'default'
+    }
+  }
+}
+
+export type GetMachineCheckLimitsResponse =
+  GetMachineCheckLimitsResponses[keyof GetMachineCheckLimitsResponses]
+
+export type PutMachineCheckLimitsData = {
+  body: {
+    /**
+     * How many heavy checks (builds, type checks, whole test suites) run at once; a whole number of at least 1.
+     */
+    heavyAtOnce?: number | unknown
+    /**
+     * The memory, in MB, every test run on the machine shares; a whole number of at least 1.
+     */
+    testMemoryMb?: number | unknown
+    /**
+     * How many times its cores the machine’s load may reach before heavy work waits while other heavy work runs; over 0, fractions allowed.
+     */
+    loadPerCore?: number | unknown
+    /**
+     * The longest, in ms, heavy work waits for a busy machine; a whole number of at least 0, 0 never waits.
+     */
+    loadWaitMaxMs?: number | unknown
+    /**
+     * What every check’s time limit is multiplied by, a project’s own limits included; over 0, fractions allowed.
+     */
+    timeLimitFactor?: number | unknown
+    /**
+     * The most a learned time limit may reach, as a multiple of its kind’s own limit; at least 1.
+     */
+    learnedLimitCapFactor?: number | unknown
+  }
+  path?: never
+  query?: never
+  url: '/api/v1/machine/check-limits'
+}
+
+export type PutMachineCheckLimitsErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type PutMachineCheckLimitsError =
+  PutMachineCheckLimitsErrors[keyof PutMachineCheckLimitsErrors]
+
+export type PutMachineCheckLimitsResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    heavyAtOnce: {
+      /**
+       * The limit in effect now.
+       */
+      value: number
+      /**
+       * The limit this machine has when none is saved or set.
+       */
+      default: number
+      /**
+       * Where the value comes from: saved in the app, the backend’s environment, or this machine’s default.
+       */
+      source: 'saved' | 'env' | 'default'
+    }
+    testMemoryMb: {
+      /**
+       * The limit in effect now.
+       */
+      value: number
+      /**
+       * The limit this machine has when none is saved or set.
+       */
+      default: number
+      /**
+       * Where the value comes from: saved in the app, the backend’s environment, or this machine’s default.
+       */
+      source: 'saved' | 'env' | 'default'
+    }
+    loadPerCore: {
+      /**
+       * The limit in effect now.
+       */
+      value: number
+      /**
+       * The limit this machine has when none is saved or set.
+       */
+      default: number
+      /**
+       * Where the value comes from: saved in the app, the backend’s environment, or this machine’s default.
+       */
+      source: 'saved' | 'env' | 'default'
+    }
+    loadWaitMaxMs: {
+      /**
+       * The limit in effect now.
+       */
+      value: number
+      /**
+       * The limit this machine has when none is saved or set.
+       */
+      default: number
+      /**
+       * Where the value comes from: saved in the app, the backend’s environment, or this machine’s default.
+       */
+      source: 'saved' | 'env' | 'default'
+    }
+    timeLimitFactor: {
+      /**
+       * The limit in effect now.
+       */
+      value: number
+      /**
+       * The limit this machine has when none is saved or set.
+       */
+      default: number
+      /**
+       * Where the value comes from: saved in the app, the backend’s environment, or this machine’s default.
+       */
+      source: 'saved' | 'env' | 'default'
+    }
+    learnedLimitCapFactor: {
+      /**
+       * The limit in effect now.
+       */
+      value: number
+      /**
+       * The limit this machine has when none is saved or set.
+       */
+      default: number
+      /**
+       * Where the value comes from: saved in the app, the backend’s environment, or this machine’s default.
+       */
+      source: 'saved' | 'env' | 'default'
+    }
+  }
+}
+
+export type PutMachineCheckLimitsResponse =
+  PutMachineCheckLimitsResponses[keyof PutMachineCheckLimitsResponses]
 
 export type ListWebSearchKeysData = {
   body?: never

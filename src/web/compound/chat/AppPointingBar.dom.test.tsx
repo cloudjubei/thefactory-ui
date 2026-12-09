@@ -45,6 +45,41 @@ describe('AppPointingBar', () => {
     expect(view.getByText('Browse: use the page as normal')).toBeTruthy()
   })
 
+  it('docks over Overseer itself while reporting an issue, with its own heading, place and actions', () => {
+    const bar = pointing({ source: { kind: 'overseer', path: '/home', title: 'Home' } })
+    const view = render(
+      <AppPointingBar
+        pointing={bar}
+        heading="Reporting an issue"
+        where="Overseer · TheFactory UI · Home"
+        modes={['pick', 'mark']}
+        placement="top"
+        closeLabel="Stop reporting"
+        actions={<button type="button">Record</button>}
+        trailing={<button type="button">Open in Assistant</button>}
+      />,
+    )
+    expect(view.getByText('Reporting an issue')).toBeTruthy()
+    expect(view.getByText('Overseer · TheFactory UI · Home')).toBeTruthy()
+    expect(view.getAllByRole('radio').map((radio) => radio.textContent)).toEqual(['Pick', 'Mark'])
+    expect(view.getByRole('button', { name: 'Record' })).toBeTruthy()
+    expect(view.getByRole('button', { name: 'Open in Assistant' })).toBeTruthy()
+    expect(view.getByRole('region').className).toContain('border-b-2')
+    fireEvent.click(view.getByLabelText('Stop reporting'))
+    expect(bar.onClose).toHaveBeenCalledOnce()
+  })
+
+  it('shows a fix-it instead of the hint when one is needed', () => {
+    const view = render(
+      <AppPointingBar
+        pointing={pointing()}
+        notice={<span>Overseer may not record the screen.</span>}
+      />,
+    )
+    expect(view.getByText('Overseer may not record the screen.')).toBeTruthy()
+    expect(view.queryByText('Pick: click anything to add a note')).toBeNull()
+  })
+
   it('closes with the red Close', () => {
     const bar = pointing()
     const view = render(<AppPointingBar pointing={bar} />)

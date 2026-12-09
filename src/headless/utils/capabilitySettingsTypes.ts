@@ -77,6 +77,8 @@ export interface CapabilitySettingsView {
   intro: string
   badge: CapabilityBadge
   sections: CapabilitySettingsSection[]
+  /** The sign-off recording switch: in no section, as Settings shows it with the sign-off outputs. */
+  signOffRecording: CapabilitySettingsRow
 }
 
 /**

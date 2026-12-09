@@ -642,6 +642,19 @@ describe('signoffMergeHold', () => {
     expect(hold?.reason).toBe('Merges after thefactory-a and thefactory-b are merged')
     expect(hold?.waitingOn.map((l) => l.status)).toEqual(['waiting on another project', 'sign off'])
   })
+
+  it('reads a leg it waits on whose run committed nothing as done with nothing changed, never merging', () => {
+    const settling: ProcessGroupLeg = { ...leg('backend', 'integrating'), committedNothing: true }
+    const group = { legs: [settling, leg('ui', 'at-sign-off', ['backend'])] }
+    expect(signoffMergeHold(group, 'ui', nameOf)?.waitingOn).toEqual([
+      {
+        key: 'backend',
+        name: 'thefactory-backend',
+        status: 'done · nothing changed',
+        tone: 'done',
+      },
+    ])
+  })
 })
 
 describe('signoffGroupHold', () => {

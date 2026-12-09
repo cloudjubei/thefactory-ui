@@ -8,7 +8,17 @@
 // type in `./types/settings.ts` AND the merge below — the helper is the
 // one place that enumerates every nested object that needs deep merging.
 
-import { DEFAULT_APP_SETTINGS, type AppSettings } from '../types/settings'
+import { DEFAULT_APP_SETTINGS, type AppSettings, type ShortcutsConfig } from '../types/settings'
+
+function shortcutsOf(stored: Partial<ShortcutsConfig> | undefined): ShortcutsConfig {
+  const defaults = DEFAULT_APP_SETTINGS.userPreferences.shortcuts
+  const out = { ...defaults }
+  for (const key of Object.keys(defaults) as (keyof ShortcutsConfig)[]) {
+    const combo = stored?.[key]
+    if (typeof combo === 'string') out[key] = combo
+  }
+  return out
+}
 
 export function mergeSettings(parsed: Partial<AppSettings>): AppSettings {
   return {
@@ -17,10 +27,7 @@ export function mergeSettings(parsed: Partial<AppSettings>): AppSettings {
     userPreferences: {
       ...DEFAULT_APP_SETTINGS.userPreferences,
       ...(parsed.userPreferences ?? {}),
-      shortcuts: {
-        ...DEFAULT_APP_SETTINGS.userPreferences.shortcuts,
-        ...(parsed.userPreferences?.shortcuts ?? {}),
-      },
+      shortcuts: shortcutsOf(parsed.userPreferences?.shortcuts),
     },
     notifications: {
       ...DEFAULT_APP_SETTINGS.notifications,

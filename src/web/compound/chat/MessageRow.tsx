@@ -8,6 +8,12 @@ import type { UikitFileMeta } from '../files/FileDisplay'
 import type { ChatFileSaving } from '../../../headless/utils/chatFileSaveTypes'
 import type { ChatVideoAttachments } from '../../../headless/utils/videoAttachmentTypes'
 import MessageFiles from './MessageFiles'
+import SentRecordings from './SentRecordings'
+import {
+  filesBesideRecordings,
+  marksBesideRecordings,
+  recordingRefsOf,
+} from '../../../headless/utils/chatRecordingView'
 import Tooltip from '../../primitives/Tooltip'
 import { IconRefresh, IconToolbox } from '../../icons'
 import { SubagentSteps, ToolCallCard, type ToolCall, type ToolResultType } from './ToolCall'
@@ -432,6 +438,9 @@ function MessageRow({
   const isSystem = role === 'system'
   const isUser = role === 'user'
   const isAssistant = role === 'assistant'
+  const recordings = recordingRefsOf(msg.recordings)
+  const otherFiles = filesBesideRecordings(msg.files, recordings)
+  const otherMarks = marksBesideRecordings(msg.videoMarks, recordings)
   const isTool = role === 'tool' || !!msg.toolCall
   const answeredQuestion = msg.toolCall
     ? answeredQuestionOf({
@@ -680,15 +689,23 @@ function MessageRow({
             </div>
           ) : null}
 
-          {(isUser || isAssistant) && (msg.files?.length || msg.videoMarks?.length) ? (
+          {isUser && recordings.length ? (
+            <SentRecordings
+              recordings={recordings}
+              {...(msg.videoMarks?.length ? { videoMarks: msg.videoMarks } : {})}
+              {...(videoAttachments ? { videoAttachments } : {})}
+            />
+          ) : null}
+
+          {(isUser || isAssistant) && (otherFiles.length || otherMarks.length) ? (
             <MessageFiles
-              paths={msg.files ?? []}
+              paths={otherFiles}
               align={isUser ? 'end' : 'start'}
               keyPrefix={String(globalIndex)}
               {...(getAttachmentPreviewUrl ? { getPreviewUrl: getAttachmentPreviewUrl } : {})}
               {...(videoAttachments ? { videoAttachments } : {})}
               {...(isAssistant && fileSaving ? { saving: fileSaving } : {})}
-              {...(msg.videoMarks?.length ? { videoMarks: msg.videoMarks } : {})}
+              {...(otherMarks.length ? { videoMarks: otherMarks } : {})}
             />
           ) : null}
 

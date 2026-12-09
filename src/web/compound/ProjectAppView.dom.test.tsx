@@ -458,3 +458,45 @@ describe('ProjectAppView keeps notes on what they point at', () => {
     expect(pointing.onAddNote).toHaveBeenCalledWith(expect.anything(), '', { title: 'Invoices' })
   })
 })
+
+describe('ProjectAppView while Overseer records', () => {
+  it('tells the App page the clip runs, and keeps the entries it sends in the recording', async () => {
+    const { projectAppRecordRelay } = await import('../../headless/api/ProjectAppRecordRelay')
+    const handler = vi.fn()
+    const { container } = render(
+      <ProjectAppView url="https://app.test/view" onBridgeMessage={handler} />,
+    )
+    const frame = container.querySelector('iframe')!
+    const post = vi.spyOn(frame.contentWindow!, 'postMessage')
+    const pushed: unknown[] = []
+    const stops = projectAppRecordRelay.sources().map((source) =>
+      source.start({
+        now: () => 1_000,
+        push: (_stream, at, entry) => pushed.push({ at, entry }),
+      }),
+    )
+    try {
+      expect(post).toHaveBeenCalledWith(
+        { type: 'overseer:record.start', payload: { startedAt: 1_000 } },
+        'https://app.test',
+      )
+      await act(async () => {
+        window.dispatchEvent(
+          new MessageEvent('message', {
+            data: {
+              type: 'overseer:record.entries',
+              payload: { stream: 'errors', entries: [{ t: 250, message: 'boom', kind: 'error' }] },
+            },
+            source: frame.contentWindow,
+            origin: 'https://app.test',
+          }),
+        )
+      })
+      expect(pushed).toEqual([{ at: 1_250, entry: { message: 'boom', kind: 'error' } }])
+      expect(handler).not.toHaveBeenCalled()
+    } finally {
+      stops.forEach((stop) => stop())
+    }
+    expect(post).toHaveBeenLastCalledWith({ type: 'overseer:record.stop' }, 'https://app.test')
+  })
+})

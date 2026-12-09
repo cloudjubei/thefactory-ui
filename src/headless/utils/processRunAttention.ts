@@ -5,6 +5,7 @@ import type {
   ProcessWaitingRequest,
 } from 'thefactory-tools/types'
 import {
+  isProcessRunRepoUnchanged,
   isProcessRunAwaitingIntegration,
   processRunDecision,
   processRunSendBackGateId,
@@ -64,7 +65,7 @@ export function processRunAttentionSection(
 ): ProcessRunAttentionSectionId | undefined {
   const asks = (chatNews?.asks ?? 0) > 0
   if (!isProcessRunCurrent(run)) return asks ? 'needs-you' : undefined
-  if (run.integration?.status === 'integrating') return 'merging'
+  if (run.integration?.status === 'integrating' && !isProcessRunRepoUnchanged(run)) return 'merging'
   if (run.status === 'parked') {
     if (
       isProcessParkWaitingElsewhere(run.park) ||

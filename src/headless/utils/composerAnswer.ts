@@ -1,4 +1,4 @@
-import type { ChatAppNote, ProcessRun, ProcessStep } from 'thefactory-tools/types'
+import type { ChatAppNote, ChatRecordingRef, ProcessRun, ProcessStep } from 'thefactory-tools/types'
 import {
   appNoteKindLabel,
   appNoteTargetLabel,
@@ -9,7 +9,12 @@ import { isColleagueReviewDecisionGrant, isProcessActionsGate } from './colleagu
 import type { ReviewDecisionArgs, ReviewGateAnswer } from './colleagueReviewDecisionTypes'
 import { COMPOSER_ANSWER_FILES_LABEL, COMPOSER_ANSWER_NOTES_LABEL } from './composerAnswerConstants'
 import { joinTexts, uniqueInOrder } from './chatDraft'
-import type { ComposerDraftPart, ComposerMessageRoute } from './composerAnswerTypes'
+import { mergeDraftRecordings } from './chatDraftRecordings'
+import type {
+  ComposerDraftPart,
+  ComposerHandBack,
+  ComposerMessageRoute,
+} from './composerAnswerTypes'
 
 type GrantLike = { toolName?: string | undefined; args?: unknown; detail?: unknown }
 
@@ -29,14 +34,22 @@ function appNoteLine(note: ChatAppNote, number: number): string {
 
 /**
  * The note a card is answered with: what the person typed, the composer's app notes numbered as
- * they saw them, and their files (each note's picture among them) named after it. Pure.
+ * they saw them, and their files (each note's picture, and each recording's clip and bundle, among
+ * them) named after it. Pure.
  */
 export function composerAnswerNote(
   text: string,
   files: readonly string[],
   notes: readonly ChatAppNote[] = [],
+  recordings: readonly ChatRecordingRef[] = [],
 ): string {
-  const named = [...new Set([...files, ...notes.flatMap((note) => note.screenshotFile ?? [])])]
+  const named = [
+    ...new Set([
+      ...files,
+      ...notes.flatMap((note) => note.screenshotFile ?? []),
+      ...recordings.flatMap((ref) => (ref.clip ? [ref.clip, ref.bundle] : [ref.bundle])),
+    ]),
+  ]
   return [
     text.trim(),
     notes.length
@@ -96,17 +109,19 @@ export function composerClearsOnSend(
 /**
  * What the composer holds once a card or run approval refuses the message it was answered with, or
  * `null` when it holds it still. A message with app notes is kept in the composer until the answer
- * is taken; one without empties it at once, so its text and files come back here as a failed send's
- * do: the sent text ahead of anything typed since, its files ahead of any added since. Pure.
+ * is taken; one without empties it at once, so its text, files and recordings come back here as a
+ * failed send's do: each ahead of what was typed, added or kept since. Pure.
  */
 export function composerAnswerHandBack(
   sent: ComposerDraftPart & { appNotes?: readonly unknown[] | undefined },
   current: ComposerDraftPart,
-): { text: string; attachments: string[] } | null {
+): ComposerHandBack | null {
   if (sent.appNotes?.length) return null
+  const recordings = mergeDraftRecordings(sent.recordings, current.recordings)
   return {
     text: joinTexts(sent.text, current.text),
     attachments: uniqueInOrder([...sent.attachments, ...current.attachments]),
+    ...(recordings.length ? { recordings } : {}),
   }
 }
 

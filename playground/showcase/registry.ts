@@ -7,12 +7,16 @@ import { ANSWER_FILES_SCENES } from '../scenes/answerFiles'
 import { ASK_ROW_SCENES } from '../scenes/askRows'
 import { BACKEND_CONNECTION_SCENES } from '../scenes/backendConnection'
 import { DOCKER_DISK_SCENES } from '../scenes/dockerDisk'
+import { MACHINE_CHECK_LIMITS_SCENES } from '../scenes/machineCheckLimits'
+import { SHORTCUTS_SETTINGS_SCENES } from '../scenes/shortcutsSettings'
 import { BEFORE_AFTER_VIDEO_SCENES } from '../scenes/beforeAfterVideo'
 import { APP_BRIDGE_ASK_SCENES } from '../scenes/appBridgeAsks'
 import { APP_FEATURE_REQUEST_SCENES } from '../scenes/appFeatureRequest'
 import { APP_NOTE_SCENES } from '../scenes/appNotes'
 import { APP_NOTE_SEND_SCENES } from '../scenes/appNoteSend'
 import { POINTING_SCENES } from '../scenes/pointing'
+import { REPORT_ISSUE_SCENES } from '../scenes/reportIssue'
+import { CHAT_RECORDING_SCENES } from '../scenes/chatRecordings'
 import { SCREENSHOT_ANNOTATION_SCENES } from '../scenes/screenshotAnnotation'
 import { REMOTE_BROWSER_SCENES } from '../scenes/remoteBrowser'
 import { APP_UNREAD_SCENES } from '../scenes/appUnread'
@@ -32,6 +36,8 @@ import { CAPABILITY_SETTINGS_SCENES } from '../scenes/capabilitySettings'
 import { CLI_CAPABILITY_CARD_SCENES } from '../scenes/cliCapabilityCard'
 import { CHAT_CHANGES_SCENES } from '../scenes/chatChanges'
 import { GROUP_ADD_REPO_SCENES } from '../scenes/groupAddRepo'
+import { SETTLE_RUN_PROPOSAL_SCENES } from '../scenes/settleRunProposal'
+import { COMMITTED_NOTHING_SCENES } from '../scenes/committedNothing'
 import { CHAT_CHANGES_DOCK_SCENES } from '../scenes/chatChangesDock'
 import { CHECK_RUN_SCENES } from '../scenes/checkRun'
 import { SUPERVISOR_QUEUE_SCENES } from '../scenes/supervisorQueue'
@@ -174,6 +180,7 @@ import { AWS_SIGN_IN_SCENES } from '../scenes/awsSignIn'
 import { UI_IMPACT_SCENES } from '../scenes/uiImpact'
 import { USAGE_SCENES } from '../scenes/usage'
 import { VARIANT_RUN_SCENES } from '../scenes/variantRun'
+import { REPO_UNCHANGED_SIGN_OFF_SCENES } from '../scenes/repoUnchangedSignOff'
 import { GROUP_PROCESS_LAUNCH_SCENES } from '../scenes/groupProcessLaunch'
 import { GROUP_RUN_LEGS_SCENES } from '../scenes/groupRunLegs'
 import { SCRIPT_STEP_SCENES } from '../scenes/scriptStep'
@@ -234,6 +241,8 @@ export const SCENES: readonly Scene[] = [
   ...STORY_WRITE_CARD_SCENES,
   ...CHAT_CHANGES_SCENES,
   ...GROUP_ADD_REPO_SCENES,
+  ...SETTLE_RUN_PROPOSAL_SCENES,
+  ...COMMITTED_NOTHING_SCENES,
   ...CHAT_CHANGES_DOCK_SCENES,
   ...CHECKS_UNFINISHED_SCENES,
   ...SIGNOFF_ANSWER_IN_VIEW_SCENES,
@@ -249,6 +258,7 @@ export const SCENES: readonly Scene[] = [
   ...RUN_TIME_DETAILS_SCENES,
   ...PROCESS_LAUNCH_SCENES,
   ...VARIANT_RUN_SCENES,
+  ...REPO_UNCHANGED_SIGN_OFF_SCENES,
   ...GROUP_PROCESS_LAUNCH_SCENES,
   ...GROUP_RUN_LEGS_SCENES,
   ...SCRIPT_STEP_SCENES,
@@ -395,6 +405,10 @@ export const SCENES: readonly Scene[] = [
   ...CLI_CAPABILITY_CARD_SCENES,
   ...BACKEND_CONNECTION_SCENES,
   ...DOCKER_DISK_SCENES,
+  ...MACHINE_CHECK_LIMITS_SCENES,
+  ...SHORTCUTS_SETTINGS_SCENES,
+  ...REPORT_ISSUE_SCENES,
+  ...CHAT_RECORDING_SCENES,
   ...PROJECT_OVERVIEW_MODEL_SCENES,
   ...PRIMITIVE_SCENES,
   ...GIT_FILE_STATUS_ICON_SCENES,

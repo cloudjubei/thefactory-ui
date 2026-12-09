@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import type { ProcessLedgerEntry } from 'thefactory-tools/types'
+import type { ProcessLedgerEntry, ProcessPlan } from 'thefactory-tools/types'
 import { getChatContextKey, processRunChatContext } from 'thefactory-tools/utils'
 
 import { processSignoffDiscussDraft, processSignoffRecord } from './processSignoffRecord'
 
 const workBranch = { name: 'factory/x-1', baseRef: 'system-scope', baseSha: 'a'.repeat(40) }
-const ids = { id: 'run-1', scope: { kind: 'project', projectId: 'p' } } as const
+const ids = {
+  id: 'run-1' as const,
+  scope: { kind: 'project' as const, projectId: 'p' },
+  plan: { steps: [] } as unknown as ProcessPlan,
+}
 
 const entry = (id: string, overrides: Partial<ProcessLedgerEntry> = {}): ProcessLedgerEntry => ({
   id,
@@ -27,6 +31,71 @@ const closed = entry('e3', { outcome: 'skipped', summary: 'Closed without a deci
 const approved = entry('e4', {
   outcome: 'passed',
   override: { choice: 'approve', at: 300, integration: 'squash' },
+})
+
+describe('processSignoffRecord of a run that changed nothing in the repo', () => {
+  const DONE = 'Done — nothing changed in the repo.'
+  const merged = entry('e1', {
+    outcome: 'passed',
+    override: { choice: 'approve', at: 300, integration: 'merge' },
+  })
+  const wayless = entry('e1', {
+    outcome: 'passed',
+    override: { choice: 'approve', at: 300, committedNothing: true },
+  })
+
+  it('says it is done with nothing changed, naming no way it came in by', () => {
+    const runs = [
+      {
+        ...ids,
+        workBranch,
+        integration: { status: 'already-landed' as const, committedNothing: true as const, at: 1 },
+      },
+      {
+        ...ids,
+        workBranch,
+        integration: {
+          status: 'already-landed' as const,
+          mode: 'merge' as const,
+          sha: workBranch.baseSha,
+          landedBy: { commit: workBranch.baseSha },
+          at: 1,
+        },
+      },
+      { ...ids, workBranch, plan: { repoEffects: 'none' as const } },
+    ]
+    for (const run of runs) {
+      for (const decided of [merged, wayless]) {
+        const latest = processSignoffRecord(run as never, { entries: [decided] })?.latest
+        expect(latest?.integration).toBeUndefined()
+        expect(latest?.outcome).toBe(DONE)
+      }
+    }
+  })
+
+  it('says nothing of the repo for a request for changes', () => {
+    const asking = entry('e1', { override: { choice: 'request-changes', at: 1, note: 'x' } })
+    const run = { ...ids, plan: { repoEffects: 'none' as const } }
+    expect(
+      processSignoffRecord(run as never, { entries: [asking] })?.latest.outcome,
+    ).toBeUndefined()
+  })
+
+  it('still names the way for work the branch did commit', () => {
+    const run = {
+      ...ids,
+      workBranch,
+      integration: {
+        status: 'integrated' as const,
+        mode: 'merge' as const,
+        sha: 'b'.repeat(40),
+        at: 1,
+      },
+    }
+    const latest = processSignoffRecord(run, { entries: [merged] })?.latest
+    expect(latest?.integration).toBe('Merge')
+    expect(latest?.outcome).toBeUndefined()
+  })
 })
 
 describe('processSignoffRecord', () => {
@@ -63,12 +132,12 @@ describe('processSignoffRecord', () => {
       { ...ids, workBranch, integration },
       { entries: [asked, approved] },
     )
-    expect(record?.latest.merged).toBe(
+    expect(record?.latest.outcome).toBe(
       'Merged after regenerating gen/list.ts; checks passed at ccccccc.',
     )
     expect(
       processSignoffRecord({ ...ids, workBranch, integration }, { entries: [approved, asked] })
-        ?.latest.merged,
+        ?.latest.outcome,
     ).toBeUndefined()
   })
 

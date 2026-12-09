@@ -56,6 +56,7 @@ import {
   useDurationTimer,
   formatProcessDuration,
   isIntegratingApproval,
+  processSignOffWayless,
   isReflectedPark,
   PROCESS_PARK_ASK_AGENT_COPY,
   processParkAskableStepId,
@@ -141,6 +142,7 @@ import {
   optimisticMirrorRun,
   parkPendingAnswerKey,
   processAnswerPendingLine,
+  processRunAnsweredDone,
   processParkAnswersView,
   processHandFinishView,
   parkAnswerRetryPickStart,
@@ -716,6 +718,7 @@ function ProcessPipelineAt({
       : undefined
   const showStopCard =
     (run.status === 'parked' || answering !== undefined) &&
+    !processRunAnsweredDone(run, answering) &&
     !signoff &&
     !isProcessRunWaitingOnWork(stopRun) &&
     !!stopPark &&
@@ -1158,7 +1161,7 @@ function ProcessPipelineAt({
                     ? { changeScreensDecision: run.changeScreensDecision }
                     : {})}
                   {...(run.workBranch && isIntegratingApproval(run, 'approve')
-                    ? { workBranch: run.workBranch }
+                    ? { workBranch: run.workBranch, wayless: processSignOffWayless(run) }
                     : {})}
                   {...(integrationModes ? { integrationModes } : {})}
                   onChoose={choose}

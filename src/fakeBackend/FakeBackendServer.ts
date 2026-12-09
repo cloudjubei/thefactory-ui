@@ -6,6 +6,7 @@ import {
   FAKE_BACKEND_ALLOWED_METHODS,
   FAKE_BACKEND_BAD_BODY_CODE,
   FAKE_BACKEND_HOST,
+  FAKE_BACKEND_RAW_BODY_MEDIA_TYPE,
   FAKE_BACKEND_VERSION,
   FAKE_BACKEND_WS_CLOSE_OPCODE,
   FAKE_BACKEND_WS_GUID,
@@ -15,10 +16,13 @@ import type { FakeAnswer, FakeBackendServerOptions } from './fakeBackendTypes'
 import { answerFakeRequest } from './fakeBackendUtils'
 import { readClientTextFrames, textFrame } from './fakeSocketFrames'
 
-async function readJsonBody(request: IncomingMessage): Promise<unknown> {
+async function readBody(request: IncomingMessage): Promise<unknown> {
   const chunks: Buffer[] = []
   for await (const chunk of request) chunks.push(chunk as Buffer)
-  const text = Buffer.concat(chunks).toString('utf8')
+  const bytes = Buffer.concat(chunks)
+  const mediaType = request.headers['content-type']?.split(';')[0]?.trim().toLowerCase()
+  if (mediaType === FAKE_BACKEND_RAW_BODY_MEDIA_TYPE) return new Uint8Array(bytes)
+  const text = bytes.toString('utf8')
   return text ? JSON.parse(text) : undefined
 }
 
@@ -96,7 +100,7 @@ export class FakeBackendServer {
     }
     let body: unknown
     try {
-      body = await readJsonBody(request)
+      body = await readBody(request)
     } catch (err) {
       const route = `${method} ${url.pathname}`
       const why = err instanceof Error ? err.message : String(err)

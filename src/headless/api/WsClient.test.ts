@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
 import type ReconnectingWebSocket from 'reconnecting-websocket'
 import { WsClient, type WsConnectionState } from './WsClient'
+import { recordingTaps } from './RecordingTaps'
+import type { RecordingTap } from '../utils/recorderTypes'
 
 /**
  * reconnecting-websocket is mocked so tests don't open real sockets. The mock
@@ -260,5 +262,45 @@ describe('WsClient', () => {
     socket.fire('close', {})
     expect(client.send({ type: 'x' })).toBe(false)
     expect(socket.send).not.toHaveBeenCalled()
+  })
+
+  it('reports frames each way to a listening recorder, naming the socket without its token', () => {
+    const { client, socket } = connect('secret-tok')
+    socket.fire('open', {})
+    const seen: RecordingTap[] = []
+    const stop = recordingTaps.listen((tap) => seen.push(tap))
+    try {
+      socket.fire('message', { data: '{"event":"chats:updated","data":{}}' })
+      client.send({ type: 'ping' })
+    } finally {
+      stop()
+    }
+    expect(seen).toEqual([
+      {
+        kind: 'ws',
+        at: expect.any(Number),
+        url: 'ws://api.test/ws',
+        direction: 'in',
+        size: 35,
+        body: '{"event":"chats:updated","data":{}}',
+      },
+      {
+        kind: 'ws',
+        at: expect.any(Number),
+        url: 'ws://api.test/ws',
+        direction: 'out',
+        size: 15,
+        body: '{"type":"ping"}',
+      },
+    ])
+  })
+
+  it('reports no frames when no recorder listens', () => {
+    const { client, socket } = connect()
+    socket.fire('open', {})
+    const emit = vi.spyOn(recordingTaps, 'emit')
+    socket.fire('message', { data: '{"event":"x","data":1}' })
+    client.send({ type: 'ping' })
+    expect(emit).not.toHaveBeenCalled()
   })
 })
