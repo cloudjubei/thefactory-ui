@@ -35,6 +35,7 @@ export const STORY_PLAN_STORY_FIELD_LABELS: Record<StoryPlanStoryField, string> 
 export const STORY_PLAN_FEATURE_FIELD_LABELS: Record<StoryPlanFeatureField, string> = {
   title: 'title',
   description: 'description',
+  kind: 'kind',
   acceptance: 'acceptance',
   plan: 'plan',
   context: 'context files',

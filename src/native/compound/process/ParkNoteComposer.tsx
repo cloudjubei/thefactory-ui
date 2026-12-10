@@ -4,10 +4,9 @@ import { Text, View } from 'react-native'
 import {
   PARK_NOTE_CANCEL,
   PARK_NOTE_COPY,
-  PARK_NOTE_MAX_LENGTH,
   REQUEST_PROOF_HEADING,
   parkDetailForNote,
-  parkNoteCounter,
+  parkNoteLimit,
   parkNoteToSend,
   toggleRequestedProof,
   type AnswerFilesSource,
@@ -24,6 +23,7 @@ import { useCanonicalizeReferences } from '../../../headless/contexts/ReferenceR
 import ReferenceTextarea from '../files/ReferenceTextarea'
 import AnswerFiles from './AnswerFiles'
 import type { ChatAttachmentFile } from '../../../headless/api'
+import NoteLimit from './NoteLimit'
 
 export type ParkNoteComposerProps = {
   /** The composer's words, when they are not a gate's — an answer to a waiting agent. */
@@ -73,7 +73,7 @@ export default function ParkNoteComposer({
   const [files, setFiles] = useState<string[]>(() => [...(initialFiles ?? [])])
   const [proof, setProof] = useState<ProofKind[]>(() => [...(proofPreset ?? [])])
   const copy = givenCopy ?? PARK_NOTE_COPY
-  const counter = parkNoteCounter(draft)
+  const limit = parkNoteLimit(draft)
   const note = parkNoteToSend(draft)
   const canonicalize = useCanonicalizeReferences()
   const edit = (text: string) => {
@@ -89,7 +89,7 @@ export default function ParkNoteComposer({
         value={draft}
         onChangeText={edit}
         placeholder={copy.prompt}
-        textInputProps={{ maxLength: PARK_NOTE_MAX_LENGTH, accessibilityLabel: copy.prompt }}
+        textInputProps={{ accessibilityLabel: copy.prompt }}
       />
       {detail ? (
         <Text
@@ -144,7 +144,7 @@ export default function ParkNoteComposer({
         <Button
           size="sm"
           variant="primary"
-          disabled={required && note === undefined}
+          disabled={(required && note === undefined) || limit.over}
           loading={busy}
           onPress={() =>
             onSend(
@@ -159,19 +159,7 @@ export default function ParkNoteComposer({
         <Button size="sm" variant="ghost" disabled={busy} onPress={onCancel}>
           {PARK_NOTE_CANCEL}
         </Button>
-        {counter ? (
-          <Text
-            accessibilityLiveRegion="polite"
-            style={{
-              marginLeft: 'auto',
-              fontSize: 11,
-              fontVariant: ['tabular-nums'],
-              color: theme.text.muted,
-            }}
-          >
-            {counter}
-          </Text>
-        ) : null}
+        <NoteLimit limit={limit} style={{ marginLeft: 'auto', flexShrink: 1 }} />
       </View>
     </View>
   )

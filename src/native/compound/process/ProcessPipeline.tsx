@@ -87,6 +87,7 @@ import {
   processRunManagerLine,
   processBaseMovedView,
   processRunManagerView,
+  runSupervisorOn,
   processRunStopHolderOf,
   PROCESS_LIVE_TONE,
   PROCESS_NESTED_RUN_OPEN,
@@ -175,6 +176,8 @@ import {
   useRunSignOffOutputs,
   processWaitingTitleLine,
   PROCESS_PARKED_TICK_MS,
+  processActionError,
+  isStoryPlanningRun,
 } from '../../../headless'
 import { projectRefView } from '../../../headless/utils/ownerTools'
 import type { ChatContext } from '../../../headless/api'
@@ -219,6 +222,7 @@ import RunPublishNow from './RunPublishNow'
 import RunStepSpendChip from './RunStepSpendChip'
 import RunModelControl from './RunModelControl'
 import { RunManagerChip } from './RunManagerChip'
+import { RunSupervisorSwitch } from './RunSupervisorSwitch'
 import RunChatButton, { type RunChatButtonProps } from './RunChatButton'
 import RunDiagnosticsView from './RunDiagnosticsView'
 import StorySignoffReview from './StorySignoffReview'
@@ -283,12 +287,13 @@ import {
   type AgentPauseAction,
   type AgentPauseStepView,
 } from '../../../headless'
+import PlanningRunBuild from './PlanningRunBuild'
 
 export type ProcessPipelineProps = {
   /** The top-level run. Drilling into a nested node stays inside this component. */
   runId: string
-  /** Push another run's own screen: how a variant opens. Without it the pipeline drills in place. */
-  onOpenRun?: (runId: string) => void
+  /** Push another run's own screen: how a variant opens, and the run building a planning run's plan — under `projectId` when that run is a project's, else the screen's own owner. Without it the pipeline drills in place. */
+  onOpenRun?: (runId: string, projectId: string | undefined) => void
   /** Open the agent-run chat a step owns as a full page — the step screen's ↗. */
   onOpenAgentRun?: (ref: ProcessNodeRunRef) => void
   /**
@@ -415,6 +420,7 @@ function ProcessPipelineAt({
     setTurnLimit,
     attachGroupStory,
     setManager,
+    setSupervisor,
     setModel,
     retryIntegration,
     resolveIntegrationConflict,
@@ -497,7 +503,7 @@ function ProcessPipelineAt({
     }).isUnread
   const canChat = runChatContext !== undefined && !!onOpenRunChat
   const atTop = stack.length === 0 && !run?.parentRunId
-  const actionError = runActionError ?? runChat.error
+  const actionError = processActionError({ nested, own: runActionError, chat: runChat.error })
   const openTreeChat = runChat.open
   const openRunChat = useCallback(
     async (draft?: string) => {
@@ -748,7 +754,7 @@ function ProcessPipelineAt({
     : states
   const openVariant = (lane: ProcessVariantLane) => {
     if (!lane.runId) return
-    if (onOpenRun) onOpenRun(lane.runId)
+    if (onOpenRun) onOpenRun(lane.runId, undefined)
     else drillTo(lane.runId)
   }
   const stepsCard = (style?: typeof flush) => (
@@ -858,6 +864,10 @@ function ProcessPipelineAt({
                 }
               : {})}
             {...(managerView ? { manager: { view: managerView, onSwitch: setManager } } : {})}
+            supervisor={{
+              on: runSupervisorOn(run),
+              onSwitch: (enabled) => void setSupervisor(enabled),
+            }}
             {...(signoff && reportText && onSaveFile
               ? {
                   onDownloadReport: () =>
@@ -872,6 +882,17 @@ function ProcessPipelineAt({
               : {})}
             {...(chatButton ? { chat: chatButton } : {})}
           />
+          {isStoryPlanningRun(run) && run.projectId && run.storyId ? (
+            <PlanningRunBuild
+              run={{
+                id: run.id,
+                ledger: run.ledger,
+                projectId: run.projectId,
+                storyId: run.storyId,
+              }}
+              {...(onOpenRun ? { onOpenRun } : {})}
+            />
+          ) : null}
           {actionError && !signoff ? (
             <View
               accessibilityRole="alert"
@@ -1399,6 +1420,7 @@ function RunHead({
   onSetTurnLimit,
   model,
   manager,
+  supervisor,
   chat,
 }: {
   run: ProcessRun
@@ -1423,6 +1445,8 @@ function RunHead({
   model?: { view: RunModelChipView; chip?: ReactNode }
   /** The run's agent manager: what it is, and the switch while the run is live. */
   manager?: { view: ProcessRunManagerView; onSwitch: (enabled: boolean) => Promise<boolean> }
+  /** The run's Supervisor switch: on or off, and the switch while the run is live. */
+  supervisor?: { on: boolean; onSwitch: (enabled: boolean) => void }
   /** The whole run tree's chat: open it, and whether it has news. */
   chat?: RunChatButtonProps
 }) {
@@ -1549,6 +1573,12 @@ function RunHead({
             <RunManagerChip
               view={manager.view}
               {...(stoppable ? { onSwitch: manager.onSwitch } : {})}
+            />
+          ) : null}
+          {supervisor && depth === 0 ? (
+            <RunSupervisorSwitch
+              on={supervisor.on}
+              {...(stoppable ? { onSwitch: supervisor.onSwitch } : {})}
             />
           ) : null}
           <RunModelControl view={modelView} {...(model?.chip ? { chip: model.chip } : {})} />

@@ -6,6 +6,7 @@ import {
   processHandFinishConfirm,
   processHandFinishFollowTip,
   processHandFinishProblem,
+  parkNoteLimit,
   type ProcessHandFinishDraft,
   type ProcessHandFinishView,
 } from '../../../headless'
@@ -23,6 +24,7 @@ import {
   SelectValue,
 } from '../../primitives/Select'
 import { Textarea } from '../../primitives/Textarea'
+import NoteLimit from './NoteLimit'
 
 export type HandFinishOfferProps = {
   view: ProcessHandFinishView
@@ -54,6 +56,7 @@ export function HandFinishOffer({ view, busy = false, onSend, start }: HandFinis
   }
   const [tried, setTried] = useState(false)
   const problem = processHandFinishProblem(draft)
+  const noteLimit = parkNoteLimit(draft.note ?? '')
 
   if (!open) {
     return (
@@ -134,6 +137,7 @@ export function HandFinishOffer({ view, busy = false, onSend, start }: HandFinis
           value={draft.note ?? ''}
           onChangeText={(note) => setDraft({ ...draft, note })}
         />
+        <NoteLimit limit={noteLimit} />
       </Field>
       <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: nativeSpace[2] }}>
         <Button size="sm" variant="ghost" onPress={() => setOpen(false)}>
@@ -141,7 +145,7 @@ export function HandFinishOffer({ view, busy = false, onSend, start }: HandFinis
         </Button>
         <Button
           size="sm"
-          disabled={busy}
+          disabled={busy || noteLimit.over}
           onPress={() => {
             setTried(true)
             if (!problem) setConfirming(true)
@@ -160,7 +164,7 @@ export function HandFinishOffer({ view, busy = false, onSend, start }: HandFinis
               <Button size="sm" variant="ghost" onPress={() => setConfirming(false)}>
                 {PROCESS_HAND_FINISH_COPY.cancel}
               </Button>
-              <Button size="sm" disabled={busy} onPress={send}>
+              <Button size="sm" disabled={busy || noteLimit.over} onPress={send}>
                 {PROCESS_HAND_FINISH_COPY.confirmLabel}
               </Button>
             </View>

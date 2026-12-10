@@ -1,10 +1,12 @@
 import { useCallback, useState, type ReactNode } from 'react'
 import { Pressable, ScrollView, Switch, Text, View } from 'react-native'
+import type { ProcessRun } from 'thefactory-tools/types'
 
 import {
   type RunModelChipSlot,
   costChipLabel,
   formatProcessDuration,
+  groupPlanDismissal,
   groupPlanShows,
   isGroupPublishPark,
   isGroupSignOffPark,
@@ -45,6 +47,8 @@ import {
   type ProcessStatusTone,
   projectRefView,
   useProjectsOptional,
+  useProcessGroupLegWaitingOnYou,
+  usePlanDismissed,
 } from '../../../headless'
 import { nativeRadii, nativeSpace } from '../../../tokens/native'
 import type { ChatAttachmentFile } from '../../../headless/api'
@@ -145,6 +149,7 @@ export default function ProcessGroupPipeline({
     deleteGroupRun,
   } = useProcessGroupRun(groupRunId)
   const addLeg = useGroupRunAddLeg(group)
+  const planDismissed = usePlanDismissed(groupPlanDismissal(groupRunId)).dismissed
   const resumePlans = useProcessGroupRebuildPlans(
     processGroupResumeRebuildLegIds(group),
     planRebuild,
@@ -304,6 +309,7 @@ export default function ProcessGroupPipeline({
         held: Boolean(group.planHold),
         planned: Boolean(group.plannedBy),
         status: group.status,
+        dismissed: planDismissed || group.planDismissedAt !== undefined,
       }) ? (
         <View style={{ marginHorizontal: nativeSpace[3], marginTop: nativeSpace[3] }}>
           <GroupPlanGate
@@ -395,6 +401,18 @@ export default function ProcessGroupPipeline({
                   onOpen={onOpenLegRun}
                   onMarkLanded={setLandingLeg}
                   onSettings={setSettingsLeg}
+                  {...(row.leg.status === 'needs-you' && row.leg.runId
+                    ? {
+                        waitingOnYou: (
+                          <LegWaitingOnYouLive
+                            runId={row.leg.runId}
+                            leg={row.leg}
+                            now={now}
+                            tone={row.tone}
+                          />
+                        ),
+                      }
+                    : {})}
                   {...(row.publishesNow && row.leg.runId
                     ? { publish: <RunPublishNow runId={row.leg.runId} /> }
                     : {})}
@@ -571,6 +589,43 @@ export default function ProcessGroupPipeline({
 }
 
 /**
+ * Native peer of web's `LegWaitingOnYou`: how long a leg that needs the person
+ * has waited on them, from its run's park, in its tone.
+ */
+export function LegWaitingOnYou({
+  leg,
+  run,
+  now,
+  tone,
+}: {
+  leg: Pick<ProcessGroupLeg, 'status'>
+  run: Pick<ProcessRun, 'status' | 'park'> | undefined
+  now: number
+  tone: ProcessStatusTone
+}) {
+  const { status } = useNativeTheme()
+  const text = useProcessGroupLegWaitingOnYou(leg, run, now)
+  if (!text) return null
+  return <Text style={{ fontSize: 11, fontWeight: '500', color: status[tone].softFg }}>{text}</Text>
+}
+
+/** {@link LegWaitingOnYou} off the leg's run, read live. */
+function LegWaitingOnYouLive({
+  runId,
+  leg,
+  now,
+  tone,
+}: {
+  runId: string
+  leg: Pick<ProcessGroupLeg, 'status'>
+  now: number
+  tone: ProcessStatusTone
+}) {
+  const { run } = useProcessRun(runId)
+  return <LegWaitingOnYou leg={leg} run={run} now={now} tone={tone} />
+}
+
+/**
  * A leg's run's wait for other work, read live from its run, with Continue now
  * and Stop waiting on the leg itself; what the leg says of it until the run is read.
  */
@@ -613,6 +668,8 @@ export type ProcessGroupLegCardProps = {
   wait?: ReactNode
   /** Its own publish card, while it waits at its publish gate and the group does not. */
   publish?: ReactNode
+  /** How long it has waited on the person, beside its work time, while it needs them. */
+  waitingOnYou?: ReactNode
 }
 
 export type ProcessGroupRunHeaderProps = {
@@ -714,6 +771,7 @@ export function ProcessGroupLegCard({
   onSettings,
   wait,
   publish,
+  waitingOnYou,
 }: ProcessGroupLegCardProps) {
   const { theme, status } = useNativeTheme()
   const { leg, totals } = row
@@ -839,6 +897,7 @@ export function ProcessGroupLegCard({
           </Pressable>
         ) : null}
         <View style={{ flex: 1 }} />
+        {waitingOnYou}
         {workMs !== undefined ? (
           <Text style={{ fontSize: 11, color: theme.text.muted }}>
             {formatProcessDuration(workMs)}

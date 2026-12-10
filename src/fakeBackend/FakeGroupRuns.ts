@@ -4,7 +4,10 @@ import type {
   ProcessGroupResumeInput,
   ProcessGroupRun,
 } from 'thefactory-tools/types'
-import type { GetProcessGroupPlanResponse } from '../headless/api/generated/types.gen'
+import type {
+  GetProcessGroupPlanResponse,
+  ListGroupStoriesResponse,
+} from '../headless/api/generated/types.gen'
 import {
   FAKE_LEG_PLANNED_GROUP_RUN,
   FAKE_LEG_PLANNED_PLAN,
@@ -12,8 +15,13 @@ import {
   FAKE_NEW_PROJECT_GROUP_RUN,
   FAKE_NEW_PROJECT_PLAN,
 } from './fixtures/groupNewProject'
+import { FAKE_REJECTED_PLAN, FAKE_REJECTED_PLAN_GROUP_RUN } from './fixtures/groupPlanRejected'
 
 type Refuse = (status: 400 | 404 | 409, message: string) => never
+
+type GroupStories = ListGroupStoriesResponse
+
+const ENDED: readonly ProcessGroupRun['status'][] = ['succeeded', 'failed', 'cancelled']
 
 const ANSWERS: Partial<Record<ProcessGroupParkReason, readonly ProcessGroupResumeChoice[]>> = {
   'new-project-failed': ['retry-new-project', 'abandon'],
@@ -24,17 +32,22 @@ const ANSWERS: Partial<Record<ProcessGroupParkReason, readonly ProcessGroupResum
  * stories at the plan gate, one launched with none whose leg planner planned
  * one at the gate, and one stopped because its new project could not
  * be created — answered as the real backend answers: Try again creates it and
- * starts the legs that wait for nothing; Stop ends the run.
+ * starts the legs that wait for nothing; Stop ends the run. One more ended
+ * with its plan rejected, whose plan the person can dismiss for good.
  */
 export class FakeGroupRuns {
   private readonly _runs = new Map<string, ProcessGroupRun>(
-    [FAKE_NEW_PROJECT_GROUP_RUN, FAKE_NEW_PROJECT_FAILED_GROUP_RUN, FAKE_LEG_PLANNED_GROUP_RUN].map(
-      (r) => [r.id, structuredClone(r)],
-    ),
+    [
+      FAKE_NEW_PROJECT_GROUP_RUN,
+      FAKE_NEW_PROJECT_FAILED_GROUP_RUN,
+      FAKE_LEG_PLANNED_GROUP_RUN,
+      FAKE_REJECTED_PLAN_GROUP_RUN,
+    ].map((r) => [r.id, structuredClone(r)]),
   )
   private readonly _plans = new Map<string, GetProcessGroupPlanResponse>([
     [FAKE_NEW_PROJECT_PLAN.groupRunId, FAKE_NEW_PROJECT_PLAN],
     [FAKE_LEG_PLANNED_PLAN.groupRunId, FAKE_LEG_PLANNED_PLAN],
+    [FAKE_REJECTED_PLAN.groupRunId, structuredClone(FAKE_REJECTED_PLAN)],
   ])
 
   list(groupId: string): ProcessGroupRun[] {
@@ -47,6 +60,29 @@ export class FakeGroupRuns {
 
   plan(groupRunId: string): GetProcessGroupPlanResponse | undefined {
     return this._plans.get(groupRunId)
+  }
+
+  /** Group stories as the host reads them: each latest run's plan said dismissed once it was. */
+  groupStories(stories: GroupStories): GroupStories {
+    return stories.map((story) => {
+      const latest = story.latestRun
+      if (!latest || this._runs.get(latest.groupRunId)?.planDismissedAt === undefined) return story
+      return { ...story, latestRun: { ...latest, planDismissed: true } }
+    })
+  }
+
+  /** Keep the person's dismissal of a group run's plan, as the host does: refused while it is decided. */
+  dismissPlan(groupRunId: string, refuse: Refuse, now: number = Date.now()): ProcessGroupRun {
+    const run = this._runs.get(groupRunId) ?? refuse(404, 'Group run not found.')
+    if (run.planDismissedAt !== undefined) return run
+    if (run.planHold && !ENDED.includes(run.status)) {
+      return refuse(409, 'This group’s plan is still being decided — approve or reject it first.')
+    }
+    const next = { ...run, planDismissedAt: now }
+    this._runs.set(groupRunId, next)
+    const plan = this._plans.get(groupRunId)
+    if (plan) this._plans.set(groupRunId, { ...plan, planDismissedAt: now })
+    return next
   }
 
   resume(

@@ -6,6 +6,7 @@ import {
   GROUP_STORY_ACTION_LABELS,
   GROUP_STORY_PAGE_LABELS,
   groupStoryLinksText,
+  groupPlanDismissal,
   groupPlanShows,
   groupStoryNeedTitles,
   groupStoryPartName,
@@ -26,6 +27,7 @@ import {
   type MarkdownSection,
   type TicketChipView,
   groupStoryPartMovedFeatures,
+  usePlanDismissed,
 } from '../../../headless'
 import { nativeRadii, nativeSpace } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
@@ -89,12 +91,16 @@ export default function GroupStoryPage({
   const linksText = groupStoryLinksText(story)
   const runButton = groupStoryRunButton(story)
   const latest = story.latestRun
+  const planDismissed = usePlanDismissed(
+    latest ? groupPlanDismissal(latest.groupRunId) : undefined,
+  ).dismissed
   const planRunId =
     latest &&
     groupPlanShows({
       held: Boolean(latest.planning),
       planned: Boolean(latest.planned),
       status: latest.status,
+      dismissed: planDismissed || Boolean(latest.planDismissed),
     })
       ? latest.groupRunId
       : undefined

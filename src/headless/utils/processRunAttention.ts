@@ -16,6 +16,7 @@ import {
 
 import type { ProcessRunChatNews } from './chatChannelTypes'
 import { cleanCliToolName } from './cliRunner'
+import { featureRequestChatContext } from './featureRequestView'
 import { GROUP_SIGN_OFF_TEXT } from './groupSignOffConstants'
 import { isHeldForGroupSignOff } from './groupSignOffHold'
 import { latestProcessChecks } from './processChecksView'
@@ -24,6 +25,7 @@ import { isOutsideWaitPending } from './processOutsideWait'
 import { isProcessRunCurrent } from './processRunCurrent'
 import {
   PROCESS_RUN_ATTENTION_SECTIONS,
+  PROCESS_RUN_NEED_ACCEPT_REQUEST,
   PROCESS_RUN_NEED_ATTEMPT,
   PROCESS_RUN_NEED_BASE_CONFLICT,
   PROCESS_RUN_NEED_CHAT_ASKS,
@@ -40,7 +42,9 @@ import type {
   ProcessRunAttentionSection,
   ProcessRunAttentionSectionId,
   ProcessRunListRow,
+  ProcessRunNeedLookup,
 } from './processRunAttentionTypes'
+import { processRunAcceptRequest } from './processRunAcceptRequest'
 import { processRunManagerLine } from './processRunStop'
 import { isProcessParkWaitingElsewhere, processRunWaitingLine } from './processRunWait'
 import { processRunBadge, processRunChain, processRunChipLabel } from './processView'
@@ -94,10 +98,11 @@ export function processRunNeedLine(
   run: ProcessRun,
   now: number,
   chatNews?: ProcessRunChatNews,
+  lookup?: ProcessRunNeedLookup,
 ): string | undefined {
   switch (processRunAttentionSection(run, now, chatNews)) {
     case 'needs-you':
-      return needsYouLine(run, now, chatNews?.asks ?? 0)
+      return needsYouLine(run, now, chatNews?.asks ?? 0, lookup)
     case 'sign-off':
       return signOffLine(run)
     case 'running':
@@ -115,21 +120,37 @@ export function processRunNeedLine(
   }
 }
 
-/** A row of the Processes list — see {@link ProcessRunListRow}. Pure. */
+/**
+ * A row of the Processes list — see {@link ProcessRunListRow}: a stop that
+ * waits on the person accepting a request opens that request's card. Pure.
+ */
 export function processRunListRow(
   run: ProcessRun,
   now: number,
   chatNews?: ProcessRunChatNews,
+  lookup?: ProcessRunNeedLookup,
 ): ProcessRunListRow {
   const section = processRunAttentionSection(run, now, chatNews)
+  const accept = section === 'needs-you' ? acceptOf(run, now, lookup) : undefined
+  const acceptProject = accept?.projectId ?? accept?.request?.targetProjectId
   return {
     title: run.title.trim() || processRunChain(run),
-    line: processRunNeedLine(run, now, chatNews) ?? processRunChipLabel(run, now),
+    line: processRunNeedLine(run, now, chatNews, lookup) ?? processRunChipLabel(run, now),
     tone: processRunBadge(run, now).tone,
     ...(section ? { section } : {}),
     asks: section === 'needs-you',
     live: section === 'running' || section === 'merging',
     fresh: (chatNews?.unread ?? 0) > 0,
+    ...(accept && acceptProject
+      ? {
+          accept: {
+            opens: featureRequestChatContext({
+              id: accept.requestId,
+              targetProjectId: acceptProject,
+            }),
+          },
+        }
+      : {}),
   }
 }
 
@@ -191,7 +212,21 @@ const firstLine = (text: string): string =>
     .map((line) => line.trim())
     .find((line) => line !== '') ?? ''
 
-function needsYouLine(run: ProcessRun, now: number, chatAsks: number): string {
+/** The request a stop the person holds waits on them to accept, with the request as read. */
+function acceptOf(run: ProcessRun, now: number, lookup: ProcessRunNeedLookup | undefined) {
+  if (processRunStopHolder(run, now) !== 'person') return undefined
+  const accept = processRunAcceptRequest(run)
+  if (!accept) return undefined
+  const request = lookup?.request?.(accept.requestId)
+  return { ...accept, ...(request ? { request } : {}) }
+}
+
+function needsYouLine(
+  run: ProcessRun,
+  now: number,
+  chatAsks: number,
+  lookup: ProcessRunNeedLookup | undefined,
+): string {
   const stoppedForYou = run.status === 'parked' && processRunStopHolder(run, now) === 'person'
   if (chatAsks > 0 && !stoppedForYou) return need('answer', PROCESS_RUN_NEED_CHAT_ASKS(chatAsks))
   if (isProcessRunAwaitingIntegration(run)) return need('retry', notMergedWhat(run))
@@ -202,6 +237,12 @@ function needsYouLine(run: ProcessRun, now: number, chatAsks: number): string {
   }
   const park = run.park
   if (!park) return PROCESS_RUN_WORDS.needsYou
+  const accept = acceptOf(run, now, lookup)
+  if (accept) {
+    const projectId = accept.projectId ?? accept.request?.targetProjectId
+    const project = projectId ? (lookup?.projectTitle?.(projectId) ?? projectId) : undefined
+    return need('accept', PROCESS_RUN_NEED_ACCEPT_REQUEST(accept.request?.title, project))
+  }
   if (park.ask) return askLine(park.ask)
   if (park.baseConflict)
     return need('decide', PROCESS_RUN_NEED_BASE_CONFLICT(park.baseConflict.baseRef))

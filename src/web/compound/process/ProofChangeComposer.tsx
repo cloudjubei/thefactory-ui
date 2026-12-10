@@ -1,7 +1,6 @@
 import { useState } from 'react'
 
 import {
-  PARK_NOTE_MAX_LENGTH,
   PROOF_CHANGE_CANCEL_LABEL,
   PROOF_CHANGE_HEADING,
   PROOF_CHANGE_KEPT_CHIP,
@@ -18,6 +17,7 @@ import {
 import { Button } from '../../primitives/Button'
 import { Switch } from '../../primitives/Switch'
 import ToneBadge from '../chips/ToneBadge'
+import NoteLimit from './NoteLimit'
 
 export type ProofChangeComposerProps = {
   offer: ProcessProofChangeOffer
@@ -104,12 +104,12 @@ export default function ProofChangeComposer({
       <textarea
         rows={2}
         value={draft.note}
-        maxLength={PARK_NOTE_MAX_LENGTH}
         onChange={(e) => setDraft((d) => ({ ...d, note: e.target.value }))}
         placeholder={PROOF_CHANGE_NOTE_PLACEHOLDER}
         aria-label={PROOF_CHANGE_NOTE_PLACEHOLDER}
         className="w-full rounded-md border border-(--border-subtle) bg-(--surface-raised) px-2 py-1.5 text-[12.5px] text-(--text-primary)"
       />
+      <NoteLimit limit={view.noteLimit} />
       {view.problem ? (
         <span role="status" className="text-[11px] text-(--text-secondary)">
           {view.problem}

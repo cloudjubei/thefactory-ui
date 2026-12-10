@@ -2,20 +2,18 @@ import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import {
   TICKET_UPDATE_COPY,
-  useReviewEvidenceImage,
   useTicketUpdate,
   type ProcessDeliveryLink,
-  type TicketUpdateCardFile,
   type TicketUpdateCardView,
   type TicketUpdateDraftView,
 } from '../../../headless'
-import { IconAttach } from '../../icons'
 import Alert from '../../primitives/Alert'
 import { Button } from '../../primitives/Button'
 import { ConfirmDialog } from '../../primitives/Modal'
 import { Textarea } from '../../primitives/Textarea'
 import ToneBadge from '../chips/ToneBadge'
 import { SignOffOutputText } from './signoff/SignOffOutputPanel'
+import SignOffAttachedFiles from './SignOffAttachedFiles'
 import TicketInReviewLine from './TicketInReviewLine'
 
 export type TicketUpdateCardProps = {
@@ -42,24 +40,6 @@ function OutLink({ link }: { link: ProcessDeliveryLink }) {
 }
 
 /** One file the post attaches: a picture drawn small once its bytes are read, else a clip. */
-function AttachedFile({ file }: { file: TicketUpdateCardFile }) {
-  const { dataUri } = useReviewEvidenceImage(
-    file.thumbnail ? file.projectId : undefined,
-    file.evidenceId,
-    file.thumbnail?.mediaType,
-  )
-  return (
-    <span className="inline-flex min-w-0 items-center gap-1 rounded-md border border-(--border-subtle) bg-(--surface-raised) px-1.5 py-0.5 font-medium text-(--text-primary)">
-      {dataUri ? (
-        <img src={dataUri} alt="" className="size-8 shrink-0 rounded object-cover" />
-      ) : (
-        <IconAttach className="size-3.5 shrink-0 text-(--text-muted)" />
-      )}
-      <span className="min-w-0 break-all">{file.name}</span>
-    </span>
-  )
-}
-
 /**
  * "Post the ticket update" on a sign-off: the shared post word for word, the
  * channel it goes to, what holds it back, a confirm, and once posted where it
@@ -88,14 +68,7 @@ export default function TicketUpdateCard({
         {view.channelLink ? <OutLink link={view.channelLink} /> : null}
       </div>
       {view.text !== undefined ? <SignOffOutputText segments={view.segments} /> : null}
-      {view.attachments ? (
-        <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-[12px]">
-          <span className="text-(--text-muted)">{view.attachments.label}</span>
-          {view.attachments.files.map((file) => (
-            <AttachedFile key={file.key} file={file} />
-          ))}
-        </div>
-      ) : null}
+      {view.attachments ? <SignOffAttachedFiles attachments={view.attachments} /> : null}
       {view.attachHint ? (
         <span className="text-[12px] text-(--text-muted) wrap-break-word">{view.attachHint}</span>
       ) : null}

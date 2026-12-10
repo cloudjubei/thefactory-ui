@@ -20,7 +20,6 @@ import {
   PROCESS_WAIT_ACTION_SETTLES,
   PROCESS_WAIT_CONFIRM_COPY,
   PROCESS_WAIT_HOW_WORDS,
-  PROCESS_WAIT_NOTE_MAX_CHARS,
   PROCESS_WAIT_SETTLED_TONE,
 } from './processRunWaitConstants'
 import type {
@@ -202,12 +201,12 @@ export function processWaitConfirmView(
   }
 }
 
-/** What a person's action on a wait sends: the app they decided on, and their note when they gave one. Pure. */
+/** What a person's action on a wait sends: the app they decided on, and their note, trimmed and never cut short, when they gave one. Pure. */
 export function processWaitActionBody(
   decidedVia: ProcessWaitActionBody['decidedVia'],
   note?: string,
 ): ProcessWaitActionBody {
-  const trimmed = note?.trim().slice(0, PROCESS_WAIT_NOTE_MAX_CHARS)
+  const trimmed = note?.trim()
   return { decidedVia, ...(trimmed ? { note: trimmed } : {}) }
 }
 

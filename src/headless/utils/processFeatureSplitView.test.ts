@@ -1,3 +1,4 @@
+import { PROCESS_NOTE_MAX_CHARS } from 'thefactory-tools/constants'
 import { describe, expect, it } from 'vitest'
 import type { ProcessFeatureSplitOffer } from 'thefactory-tools/types'
 
@@ -115,6 +116,21 @@ describe('featureSplitView', () => {
     )
     expect(view.problem).toBe('Unit tests can’t be produced here: No test command.')
     expect(view.canSend).toBe(false)
+  })
+
+  it('holds back a why past the shared cap and says so beside it', () => {
+    const draft = { ...featureSplitDraftStart(bare), moved: [0], title: 'T' }
+    const over = featureSplitView(bare, {
+      ...draft,
+      note: `  ${'w'.repeat(PROCESS_NOTE_MAX_CHARS + 5)}`,
+    })
+    expect([over.canSend, over.noteLimit.over, over.noteLimit.tooLong]).toEqual([
+      false,
+      true,
+      'Too long to send — keep it to at most 2000 characters.',
+    ])
+    const short = featureSplitView(bare, { ...draft, note: 'Split for review.' })
+    expect([short.canSend, short.noteLimit]).toEqual([true, { over: false }])
   })
 
   it('offers no proof change at a stop that has none', () => {

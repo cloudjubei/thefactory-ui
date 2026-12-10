@@ -19,7 +19,7 @@ export const TICKET_UPDATE_COPY = {
     } attached, so colleagues can review the pull requests.`,
   attached: 'Attached',
   attachHint:
-    'To attach a screenshot or video filed on the sign-off, name its file in the words in backticks, like `after.png`.',
+    'To attach a screenshot or video filed on the sign-off, cite it in the words in backticks by its reference, like `&web/evidence/<id>`, or name its file, like `after.png`.',
   confirm: 'Post',
   cancel: 'Not yet',
   posted: (where: string) => `Posted to ${where}.`,

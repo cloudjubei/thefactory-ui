@@ -5,6 +5,7 @@ import {
   processHandFinishConfirm,
   processHandFinishFollowTip,
   processHandFinishProblem,
+  parkNoteLimit,
   type ProcessHandFinishDraft,
   type ProcessHandFinishView,
 } from '../../../headless'
@@ -14,6 +15,7 @@ import { Input } from '../../primitives/Input'
 import { Modal } from '../../primitives/Modal'
 import { NativeSelect } from '../../primitives/NativeSelect'
 import { Textarea } from '../../primitives/Textarea'
+import NoteLimit from './NoteLimit'
 
 export type HandFinishOfferProps = {
   view: ProcessHandFinishView
@@ -44,6 +46,7 @@ export function HandFinishOffer({ view, busy = false, onSend, start }: HandFinis
   }
   const [tried, setTried] = useState(false)
   const problem = processHandFinishProblem(draft)
+  const noteLimit = parkNoteLimit(draft.note ?? '')
 
   if (!open) {
     return (
@@ -108,6 +111,7 @@ export function HandFinishOffer({ view, busy = false, onSend, start }: HandFinis
           value={draft.note ?? ''}
           onChange={(e) => setDraft({ ...draft, note: e.target.value })}
         />
+        <NoteLimit limit={noteLimit} />
       </Field>
       <div className="flex justify-end gap-2">
         <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>
@@ -115,7 +119,7 @@ export function HandFinishOffer({ view, busy = false, onSend, start }: HandFinis
         </Button>
         <Button
           size="sm"
-          disabled={busy}
+          disabled={busy || noteLimit.over}
           onClick={() => {
             setTried(true)
             if (!problem) setConfirming(true)
@@ -137,7 +141,7 @@ export function HandFinishOffer({ view, busy = false, onSend, start }: HandFinis
               <Button variant="ghost" size="sm" onClick={() => setConfirming(false)}>
                 {PROCESS_HAND_FINISH_COPY.cancel}
               </Button>
-              <Button size="sm" disabled={busy} onClick={send}>
+              <Button size="sm" disabled={busy || noteLimit.over} onClick={send}>
                 {PROCESS_HAND_FINISH_COPY.confirmLabel}
               </Button>
             </div>

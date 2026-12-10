@@ -1,6 +1,7 @@
 import type { ProofKind } from 'thefactory-tools/types'
 
 import type { ProofChangeDraft, ProofChangeView } from './processProofChangeViewTypes'
+import type { ParkNoteLimit } from './processParkNoteTypes'
 
 /** What a person picks when moving part of a feature into a follow-up at a stop, before sending it. */
 export interface FeatureSplitDraft {
@@ -37,6 +38,8 @@ export interface FeatureSplitView {
   /** The proof editor, while changing it. */
   proof?: ProofChangeView
   note: string
+  /** How the note stands against the shared note cap: past it, it cannot be sent. */
+  noteLimit: ParkNoteLimit
   /** Why it cannot be sent as it stands. */
   problem?: string
   canSend: boolean

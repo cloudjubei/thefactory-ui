@@ -11,7 +11,6 @@ import {
   FEATURE_SPLIT_SEND_LABEL,
   FEATURE_SPLIT_STAYS_CHIP,
   FEATURE_SPLIT_TITLE_PLACEHOLDER,
-  PARK_NOTE_MAX_LENGTH,
   featureSplitDraftStart,
   featureSplitView,
   toggleFeatureSplitPoint,
@@ -25,6 +24,7 @@ import { useNativeTheme } from '../../hooks/useNativeTheme'
 import { Button } from '../../primitives/Button'
 import { Switch } from '../../primitives/Switch'
 import ToneBadge from '../chips/ToneBadge'
+import NoteLimit from './NoteLimit'
 
 export type FeatureSplitComposerProps = {
   offer: ProcessFeatureSplitOffer
@@ -156,13 +156,13 @@ export default function FeatureSplitComposer({
       <TextInput
         multiline
         value={draft.note}
-        maxLength={PARK_NOTE_MAX_LENGTH}
         onChangeText={(note) => setDraft((d) => ({ ...d, note }))}
         placeholder={FEATURE_SPLIT_NOTE_PLACEHOLDER}
         placeholderTextColor={theme.text.muted}
         accessibilityLabel={FEATURE_SPLIT_NOTE_PLACEHOLDER}
         style={{ ...field, minHeight: 48 }}
       />
+      <NoteLimit limit={view.noteLimit} />
       {view.problem ? (
         <Text
           accessibilityLiveRegion="polite"

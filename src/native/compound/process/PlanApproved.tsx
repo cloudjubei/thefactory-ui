@@ -1,4 +1,4 @@
-import { usePlanApprovedDismissed, type PlanApprovedView } from '../../../headless'
+import { usePlanDismissed, type PlanApprovedView } from '../../../headless'
 import PlanApprovedLine from './PlanApprovedLine'
 
 export type PlanApprovedProps = {
@@ -8,7 +8,7 @@ export type PlanApprovedProps = {
 
 /** Native peer of the web `PlanApproved`. */
 export default function PlanApproved({ view, onOpenRun }: PlanApprovedProps) {
-  const { dismissed, dismiss } = usePlanApprovedDismissed(view)
+  const { dismissed, dismiss } = usePlanDismissed(view)
   if (dismissed) return null
   return <PlanApprovedLine view={view} {...(onOpenRun ? { onOpenRun } : {})} onDismiss={dismiss} />
 }

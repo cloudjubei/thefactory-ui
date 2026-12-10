@@ -118,6 +118,10 @@ import { SEND_TO_DEVELOPER_VIEWS } from './sendToDeveloperViews'
 import { RETRY_NOTE_DETAIL_VIEWS } from './retryNoteDetailViews'
 import { READY_ANSWER_VIEWS } from './readyAnswerViews'
 import { HAND_FINISH_VIEWS } from './handFinishViews'
+import { NOTE_CAP_VIEWS } from './noteCapViews'
+import { LEG_WAITING_ON_YOU_VIEWS } from './legWaitingOnYouViews'
+import { PLANNING_RUN_BUILD_VIEWS } from './planningRunBuildViews'
+import { ACCEPT_REQUEST_STOP_VIEWS } from './acceptRequestStopViews'
 import { STOP_CAUSE_VIEWS } from './stopCauseViews'
 import { BACKGROUND_JOB_VIEWS } from './backgroundJobViews'
 import { COLLEAGUE_REVIEW_VIEWS } from './colleagueReviewViews'
@@ -849,6 +853,10 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...RETRY_NOTE_DETAIL_VIEWS,
   ...READY_ANSWER_VIEWS,
   ...HAND_FINISH_VIEWS,
+  ...NOTE_CAP_VIEWS,
+  ...LEG_WAITING_ON_YOU_VIEWS,
+  ...PLANNING_RUN_BUILD_VIEWS,
+  ...ACCEPT_REQUEST_STOP_VIEWS,
   ...STOP_CAUSE_VIEWS,
   ...BACKGROUND_JOB_VIEWS,
   ...COLLEAGUE_REVIEW_VIEWS,

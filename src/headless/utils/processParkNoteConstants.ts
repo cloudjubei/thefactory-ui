@@ -1,12 +1,13 @@
+import { PROCESS_NOTE_MAX_CHARS_TEXT } from 'thefactory-tools/constants'
 import type { ProcessParkAction, ProcessWaitingKind, ProofKind } from 'thefactory-tools/types'
 
 import type { ParkNoteCopy, RequestProofChoice } from './processParkNoteTypes'
 
-/** The longest note the backend's resume accepts. */
-export const PARK_NOTE_MAX_LENGTH = 2000
-
-/** The length from which the composer shows how much of the limit is used. */
+/** The length from which a note field shows how much of the shared note cap is used. */
 export const PARK_NOTE_COUNTER_FROM = 1800
+
+/** What a note field says when its note is past the cap, so Send is held back. */
+export const PARK_NOTE_TOO_LONG = `Too long to send — keep it to ${PROCESS_NOTE_MAX_CHARS_TEXT}.`
 
 /** The park choices that ask for a note before they are sent. */
 export const PARK_NOTE_CHOICES: ReadonlySet<ProcessParkAction> = new Set([

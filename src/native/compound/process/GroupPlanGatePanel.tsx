@@ -12,6 +12,7 @@ import {
 } from '../../../headless'
 import { nativeRadii } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
+import { IconClose } from '../../icons'
 import GroupPlanOrder from './GroupPlanOrder'
 import PlanGateDecisions from './PlanGateDecisions'
 import PlanGatePanel from './PlanGatePanel'
@@ -28,6 +29,8 @@ export type GroupPlanGatePanelProps = {
   onAnswer?: (legId: string, questionId: string, answer: string) => void
   onOpenRun?: (row: GroupPlanLegRow) => void
   onOpenGroupRun?: () => void
+  /** Closes the plan for good, once its group run ended without it; no close when unset. */
+  onDismiss?: () => void
   initialLayout?: StoryPlanLayout
   /** The drafted field shown open at first, as a tap would open it. */
   initialOpen?: PlanGateOpenField
@@ -45,6 +48,7 @@ export default function GroupPlanGatePanel({
   onAnswer,
   onOpenRun,
   onOpenGroupRun,
+  onDismiss,
   initialLayout,
   initialOpen,
   error,
@@ -67,6 +71,16 @@ export default function GroupPlanGatePanel({
             >
               {GROUP_PLAN_COPY.openGroupRun}
             </Text>
+          </Pressable>
+        ) : null}
+        {onDismiss ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={GROUP_PLAN_COPY.dismiss}
+            onPress={onDismiss}
+            hitSlop={8}
+          >
+            <IconClose size={14} color={theme.text.muted} />
           </Pressable>
         ) : null}
       </View>

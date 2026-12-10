@@ -7,6 +7,26 @@ import {
   type GroupSignOffRepo,
 } from 'thefactory-ui/headless'
 
+import { EVIDENCE_IDS, EVIDENCE_PROJECT } from './evidenceLinksFixtures'
+
+/** What the hand-off goes out with: a screenshot and a walkthrough, each a filed item its chip opens. */
+const HANDOFF_ATTACHMENTS = [
+  {
+    name: 'Plan page — renewal date, AFTER.png',
+    mediaType: 'image/png',
+    projectId: EVIDENCE_PROJECT,
+    evidenceId: EVIDENCE_IDS.shot,
+    downloadPath: `/projects/${EVIDENCE_PROJECT}/review-evidence/${EVIDENCE_IDS.shot}/content?download=true`,
+  },
+  {
+    name: 'Walkthrough — renewal date.webm',
+    mediaType: 'video/webm',
+    projectId: EVIDENCE_PROJECT,
+    evidenceId: EVIDENCE_IDS.recording,
+    downloadPath: `/projects/${EVIDENCE_PROJECT}/review-evidence/${EVIDENCE_IDS.recording}/content?download=true`,
+  },
+]
+
 export const REVIEW_HANDOFF_CASES = [
   'ready',
   'blocked',
@@ -84,6 +104,7 @@ export function reviewHandoffFixture(id: ReviewHandoffCase): GroupSignOffData {
           reviewHandoff: {
             offered: true,
             text,
+            attachments: HANDOFF_ATTACHMENTS,
             channel: {
               kind: 'thread',
               name: 'eng-reviews',

@@ -8,6 +8,7 @@ import type {
   FeatureSplitView,
 } from './processFeatureSplitViewTypes'
 import { FEATURE_SPLIT_COUNT, FEATURE_SPLIT_PICK_POINTS } from './processFeatureSplitViewConstants'
+import { parkNoteLimit } from './processParkNote'
 
 /**
  * Where a split starts: no point picked, no title, the proof as a change of
@@ -57,6 +58,7 @@ export function featureSplitView(
           { movePoints: draft.moved.map((i) => i + 1), followUpTitle: draft.title },
           changing ? { kinds: draft.proof!.kinds } : undefined,
         )
+  const noteLimit = parkNoteLimit(draft.note)
   return {
     points: offer.points.map((text, index) => ({
       index,
@@ -70,8 +72,9 @@ export function featureSplitView(
     changeProof: changing,
     ...(changing ? { proof: proofChangeView(proofOffer!, draft.proof!) } : {}),
     note: draft.note,
+    noteLimit,
     ...(problem ? { problem } : {}),
-    canSend: problem === undefined,
+    canSend: problem === undefined && !noteLimit.over,
   }
 }
 

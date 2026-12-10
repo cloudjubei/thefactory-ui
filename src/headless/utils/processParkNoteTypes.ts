@@ -27,3 +27,13 @@ export interface AnswerFilesSource {
   /** The project's files to pick from — absent where there is no project, as in a group's chat. */
   loadProjectFiles?: () => Promise<string[]>
 }
+
+/** How a note stands against the shared note cap, as every note field shows it. */
+export interface ParkNoteLimit {
+  /** `1850 / 2000` once the note nears the cap; absent before then. */
+  counter?: string
+  /** The note is past the cap: Send is held back, and nothing is cut short. */
+  over: boolean
+  /** Why it cannot be sent, while it is over. */
+  tooLong?: string
+}

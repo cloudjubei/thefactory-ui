@@ -17,4 +17,5 @@ export const GROUP_PLAN_COPY = {
   openGroupRun: 'Open the group run',
   decideFailed: 'The decision did not go through. Try again.',
   readFailed: 'The group’s plan could not be read.',
+  dismiss: 'Dismiss',
 } as const

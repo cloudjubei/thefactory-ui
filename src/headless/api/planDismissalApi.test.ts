@@ -7,16 +7,16 @@ const client = vi.hoisted(() => ({
 
 vi.mock('./generated/client.gen', () => ({ client }))
 
-import { sendPlanApprovedDismissal } from './planApprovedApi'
+import { sendPlanDismissal } from './planDismissalApi'
 
 beforeEach(() => {
   client.post.mockReset()
   client.post.mockResolvedValue({ data: {} })
 })
 
-describe('sendPlanApprovedDismissal', () => {
+describe('sendPlanDismissal', () => {
   it('keeps a story’s dismissal on its implementation run', async () => {
-    await sendPlanApprovedDismissal({ runId: 'impl-1', on: 'run' })
+    await sendPlanDismissal({ runId: 'impl-1', on: 'run' })
     expect(client.post).toHaveBeenCalledTimes(1)
     expect(client.post).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -28,11 +28,11 @@ describe('sendPlanApprovedDismissal', () => {
   })
 
   it('keeps a group’s dismissal on its group run', async () => {
-    await sendPlanApprovedDismissal({ runId: 'g1', on: 'group-run' })
+    await sendPlanDismissal({ runId: 'g1', on: 'group-run' })
     expect(client.post).toHaveBeenCalledTimes(1)
     expect(client.post).toHaveBeenCalledWith(
       expect.objectContaining({
-        url: '/api/v1/process-group-runs/{groupRunId}/plan-approved/dismiss',
+        url: '/api/v1/process-group-runs/{groupRunId}/plan/dismiss',
         path: { groupRunId: 'g1' },
         throwOnError: true,
       }),
@@ -41,6 +41,6 @@ describe('sendPlanApprovedDismissal', () => {
 
   it('fails when the host refuses it', async () => {
     client.post.mockRejectedValueOnce(new Error('404'))
-    await expect(sendPlanApprovedDismissal({ runId: 'gone', on: 'run' })).rejects.toThrow('404')
+    await expect(sendPlanDismissal({ runId: 'gone', on: 'run' })).rejects.toThrow('404')
   })
 })

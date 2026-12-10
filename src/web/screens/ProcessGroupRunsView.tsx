@@ -135,6 +135,7 @@ export default function ProcessGroupRunsView({
           mode={mode}
           selectedRunId={toolsRunId}
           onSelectRun={setToolsRunId}
+          {...(onOpenChat ? { onOpenChat } : {})}
         />
       </div>
     </div>
@@ -163,6 +164,7 @@ export default function ProcessGroupRunsView({
           {...(onOpenChat ? { onOpenChat } : {})}
           {...(renderChat ? { renderChat } : {})}
           {...(renderModelChip ? { renderModelChip } : {})}
+          onOpenRun={(runId) => setToolsRunId(runId)}
           narrow={narrow}
         />
       </div>
@@ -194,6 +196,7 @@ export default function ProcessGroupRunsView({
               {...(onOpenChat ? { onOpenChat } : {})}
               {...(renderChat ? { renderChat } : {})}
               {...(renderModelChip ? { renderModelChip } : {})}
+              onOpenRun={(runId) => setOpenLeg({ groupRunId: selectedGroupRunId, runId })}
               narrow={narrow}
             />
           </div>
@@ -303,11 +306,14 @@ function GroupToolsRuns({
   mode,
   selectedRunId,
   onSelectRun,
+  onOpenChat,
 }: {
   groupId: string
   mode: Mode
   selectedRunId: string | undefined
   onSelectRun: (runId: string) => void
+  /** Open a chat by its context — a request a run's stop waits on the person to accept. */
+  onOpenChat?: (context: ChatContext) => void
 }) {
   const owner = useMemo(() => ({ groupId }), [groupId])
   const { toolsProject, label } = useOwnerTools(owner)
@@ -330,6 +336,7 @@ function GroupToolsRuns({
           selectedRunId={selectedRunId}
           onSelectRun={open}
           homeOf={home}
+          {...(onOpenChat ? { onOpenChat } : {})}
         />
       </div>
     ) : null
@@ -347,6 +354,7 @@ function GroupToolsRuns({
           selectedRunId={selectedRunId}
           onSelectRun={open}
           homeOf={home}
+          {...(onOpenChat ? { onOpenChat } : {})}
         />
       ))}
     </div>

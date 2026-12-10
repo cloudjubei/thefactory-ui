@@ -1,9 +1,8 @@
 import { signOffOutputSegments } from './groupSignOff'
+import { ticketUpdateCardFile } from './ticketUpdateFile'
 import { TICKET_UPDATE_COPY } from './ticketUpdateConstants'
 import { resolveResourceNav } from './resourceNav'
 import type {
-  TicketUpdateAttachment,
-  TicketUpdateCardFile,
   TicketUpdateCardView,
   TicketUpdateChannel,
   TicketUpdateDraftView,
@@ -14,14 +13,6 @@ import type {
 } from './ticketUpdateTypes'
 
 const isWebLink = (url: string): boolean => /^https?:\/\//i.test(url)
-
-const cardFile = (file: TicketUpdateAttachment): TicketUpdateCardFile => ({
-  key: file.evidenceId,
-  name: file.name,
-  projectId: file.projectId,
-  evidenceId: file.evidenceId,
-  ...(file.mediaType?.startsWith('image/') ? { thumbnail: { mediaType: file.mediaType } } : {}),
-})
 
 function placeOf(channel: TicketUpdateChannel | undefined): string | undefined {
   if (!channel) return undefined
@@ -100,7 +91,12 @@ export function ticketUpdateCard(state: TicketUpdateState): TicketUpdateCardView
         }
       : {}),
     ...(attached.length > 0
-      ? { attachments: { label: TICKET_UPDATE_COPY.attached, files: attached.map(cardFile) } }
+      ? {
+          attachments: {
+            label: TICKET_UPDATE_COPY.attached,
+            files: attached.map(ticketUpdateCardFile),
+          },
+        }
       : {}),
     ...(posted ? {} : { attachHint: TICKET_UPDATE_COPY.attachHint }),
     problems: data.problems,

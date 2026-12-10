@@ -424,8 +424,8 @@ describe('processWaitActionBody', () => {
     expect(processWaitActionBody('desktop')).toEqual({ decidedVia: 'desktop' })
   })
 
-  it('cuts a note to what the route takes', () => {
-    expect(processWaitActionBody('web', 'x'.repeat(2500)).note).toHaveLength(2000)
+  it('never cuts a note short: the field holds an over-cap note back instead', () => {
+    expect(processWaitActionBody('web', 'x'.repeat(2500)).note).toHaveLength(2500)
   })
 })
 

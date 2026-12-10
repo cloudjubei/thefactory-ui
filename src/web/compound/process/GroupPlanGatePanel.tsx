@@ -8,6 +8,7 @@ import {
   type StoryPlanDecision,
   type StoryPlanLayout,
 } from '../../../headless'
+import { IconClose } from '../../icons'
 import GroupPlanOrder from './GroupPlanOrder'
 import PlanGateDecisions from './PlanGateDecisions'
 import PlanGatePanel from './PlanGatePanel'
@@ -26,6 +27,8 @@ export type GroupPlanGatePanelProps = {
   onOpenRun?: (row: GroupPlanLegRow) => void
   /** Opens the group run; no link when unset — the page already is the group run. */
   onOpenGroupRun?: () => void
+  /** Closes the plan for good, once its group run ended without it; no close when unset. */
+  onDismiss?: () => void
   initialLayout?: StoryPlanLayout
   /** The drafted field shown open at first, as a tap would open it. */
   initialOpen?: PlanGateOpenField
@@ -39,7 +42,8 @@ export type GroupPlanGatePanelProps = {
  * projects run in and the projects the plan creates, and one set of answers
  * for the whole group. Each story opens its own
  * planning run — where a plan that could not be applied is answered — and,
- * off the group run, the gate opens the group run too.
+ * off the group run, the gate opens the group run too. Once its group run
+ * ended without the plan going ahead, an x closes it for good.
  * Native peer: `native/compound/process/GroupPlanGatePanel`.
  */
 export default function GroupPlanGatePanel({
@@ -52,6 +56,7 @@ export default function GroupPlanGatePanel({
   onAnswer,
   onOpenRun,
   onOpenGroupRun,
+  onDismiss,
   initialLayout,
   initialOpen,
   error,
@@ -69,6 +74,17 @@ export default function GroupPlanGatePanel({
             onClick={onOpenGroupRun}
           >
             {GROUP_PLAN_COPY.openGroupRun}
+          </button>
+        ) : null}
+        {onDismiss ? (
+          <button
+            type="button"
+            aria-label={GROUP_PLAN_COPY.dismiss}
+            title={GROUP_PLAN_COPY.dismiss}
+            className={`rounded p-0.5 text-(--text-muted) hover:bg-(--surface-hover) hover:text-(--text-primary) ${onOpenGroupRun ? '' : 'ml-auto'}`}
+            onClick={onDismiss}
+          >
+            <IconClose className="h-3.5 w-3.5" />
           </button>
         ) : null}
       </div>

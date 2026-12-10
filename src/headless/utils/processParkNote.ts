@@ -5,6 +5,7 @@ import type {
   ProofKind,
   ProofKindUnavailable,
 } from 'thefactory-tools/types'
+import { PROCESS_NOTE_MAX_CHARS } from 'thefactory-tools/constants'
 import { canonicalProofKinds } from 'thefactory-tools/utils'
 
 import {
@@ -13,9 +14,9 @@ import {
   ANSWER_FILES_MAX,
   PARK_NOTE_CHOICES,
   PARK_NOTE_COUNTER_FROM,
-  PARK_NOTE_MAX_LENGTH,
   PARK_NOTE_COPY,
   PARK_NOTE_REQUIRED_CHOICES,
+  PARK_NOTE_TOO_LONG,
   REQUEST_PROOF_CHOICES,
   RETRY_NOTE_COPY,
   SEND_TO_DEVELOPER_NOTE_COPY,
@@ -23,7 +24,7 @@ import {
   WAITING_NOTE_COPY,
 } from './processParkNoteConstants'
 import { LIVE_CHECK_SEND_NOTE_COPY } from './liveCheckWatchConstants'
-import type { ParkNoteCopy, RequestProofChoice } from './processParkNoteTypes'
+import type { ParkNoteCopy, ParkNoteLimit, RequestProofChoice } from './processParkNoteTypes'
 
 /** The text a way on drafts for the earlier gate it decides — a message to send — for the person to edit before it goes. Pure. */
 export function parkRecoveryDraft(offer: Pick<ProcessParkChoice, 'recovery'>): string | undefined {
@@ -94,10 +95,18 @@ export function waitingNoteCopy(kind: ProcessWaitingKind): ParkNoteCopy {
   return WAITING_NOTE_COPY[kind]
 }
 
-/** `1850 / 2000` once a draft nears the limit; nothing before then. */
-export function parkNoteCounter(draft: string): string | undefined {
-  if (draft.length < PARK_NOTE_COUNTER_FROM) return undefined
-  return `${draft.length} / ${PARK_NOTE_MAX_LENGTH}`
+/**
+ * How a draft stands against the shared note cap, counting what it sends (its
+ * edges trimmed): a counter once it nears the cap, and over it — Send held
+ * back, with why — once past. Pure.
+ */
+export function parkNoteLimit(draft: string): ParkNoteLimit {
+  const length = draft.trim().length
+  if (length < PARK_NOTE_COUNTER_FROM) return { over: false }
+  const counter = `${length} / ${PROCESS_NOTE_MAX_CHARS}`
+  return length > PROCESS_NOTE_MAX_CHARS
+    ? { counter, over: true, tooLong: PARK_NOTE_TOO_LONG }
+    : { counter, over: false }
 }
 
 /** The proof a request requires once one kind is switched on or off, canonical. Pure. */
@@ -123,9 +132,9 @@ export function requestProofChoices(
   })
 }
 
-/** The note a draft sends: trimmed, within the limit, and none at all when blank. */
+/** The note a draft sends: trimmed, never cut short, and none at all when blank. */
 export function parkNoteToSend(draft: string): string | undefined {
-  const note = draft.trim().slice(0, PARK_NOTE_MAX_LENGTH)
+  const note = draft.trim()
   return note === '' ? undefined : note
 }
 

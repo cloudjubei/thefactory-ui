@@ -16,6 +16,7 @@ export const PROCESS_RUN_ATTENTION_SECTIONS: readonly ProcessRunAttentionSection
 
 /** The verb each kind of need opens with. */
 export const PROCESS_RUN_NEED_VERBS = {
+  accept: 'Accept',
   answer: 'Answer',
   approve: 'Approve',
   unblock: 'Unblock',
@@ -94,3 +95,7 @@ export const PROCESS_RUN_WAITING_TITLE = (count: number): string =>
 
 /** What a row's dot says: its run's own chat holds a reply the person has not read. */
 export const PROCESS_RUN_FRESH_TITLE = 'Its chat has a reply you have not read'
+
+/** A request the run's stop waits on a person to accept — after "Accept:": by its title once read, and its project when known. */
+export const PROCESS_RUN_NEED_ACCEPT_REQUEST = (title?: string, project?: string): string =>
+  `${title ? `request “${title}”` : 'a request'}${project ? ` in ${project}` : ''}`

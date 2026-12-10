@@ -1,4 +1,4 @@
-import type { PlanApprovedDismissal } from '../utils/planApprovedTypes'
+import type { PlanDismissal } from '../utils/planDismissalTypes'
 
 /**
  * The approved lines the person dismissed, by key: a dismissal hides the line
@@ -6,12 +6,12 @@ import type { PlanApprovedDismissal } from '../utils/planApprovedTypes'
  * cannot be kept the line shows again. A second press while it is hidden is
  * the same one.
  */
-export class PlanApprovedDismissals {
+export class PlanDismissals {
   private readonly _dismissed = new Set<string>()
   private readonly _listeners = new Set<() => void>()
-  private readonly _send: (dismissal: PlanApprovedDismissal) => Promise<void>
+  private readonly _send: (dismissal: PlanDismissal) => Promise<void>
 
-  constructor(send: (dismissal: PlanApprovedDismissal) => Promise<void>) {
+  constructor(send: (dismissal: PlanDismissal) => Promise<void>) {
     this._send = send
   }
 
@@ -23,7 +23,7 @@ export class PlanApprovedDismissals {
   isDismissed = (key: string): boolean => this._dismissed.has(key)
 
   /** Hide the line and keep it hidden on its run; `false` when it could not be kept and shows again. */
-  dismiss = async (dismissal: PlanApprovedDismissal): Promise<boolean> => {
+  dismiss = async (dismissal: PlanDismissal): Promise<boolean> => {
     if (this._dismissed.has(dismissal.key)) return true
     this._dismissed.add(dismissal.key)
     this._notify()

@@ -10,6 +10,7 @@ import { useNativeTheme } from '../../../hooks/useNativeTheme'
 import Alert from '../../../primitives/Alert'
 import { Button } from '../../../primitives/Button'
 import { ConfirmDialog } from '../../../primitives/Modal'
+import SignOffAttachedFiles from '../SignOffAttachedFiles'
 
 export default function GroupReviewHandoff({
   view,
@@ -92,6 +93,7 @@ export default function GroupReviewHandoff({
           >
             {view.text}
           </Text>
+          {view.attachments ? <SignOffAttachedFiles attachments={view.attachments} /> : null}
         </View>
       ) : null}
       {view.retryWithRisk && !pending ? <Alert variant="info">{copy.retryRisk}</Alert> : null}

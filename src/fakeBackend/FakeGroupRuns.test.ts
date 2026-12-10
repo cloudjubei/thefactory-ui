@@ -8,6 +8,11 @@ import {
   FAKE_NEW_PROJECT_GROUP_RUN,
   FAKE_NEW_PROJECT_PLAN,
 } from './fixtures/groupNewProject'
+import {
+  FAKE_REJECTED_PLAN,
+  FAKE_REJECTED_PLAN_GROUP_RUN,
+  FAKE_REJECTED_PLAN_GROUP_STORY,
+} from './fixtures/groupPlanRejected'
 
 const refuse = (status: number, message: string): never => {
   throw new Error(`${status} ${message}`)
@@ -28,6 +33,7 @@ describe('FakeGroupRuns', () => {
       FAKE_NEW_PROJECT_GROUP_RUN.id,
       FAKE_NEW_PROJECT_FAILED_GROUP_RUN.id,
       FAKE_LEG_PLANNED_GROUP_RUN.id,
+      FAKE_REJECTED_PLAN_GROUP_RUN.id,
     ])
     expect(fake.list('other')).toEqual([])
   })
@@ -78,5 +84,37 @@ describe('FakeGroupRuns', () => {
       fake.resume(FAKE_NEW_PROJECT_FAILED_GROUP_RUN.id, { choice: 'abandon' }, refuse),
     ).toThrow(/^409 /)
     expect(() => fake.resume('nope', { choice: 'abandon' }, refuse)).toThrow(/^404 /)
+  })
+
+  it('serves a group run whose plan was rejected, ended, and its group story showing it', () => {
+    const fake = new FakeGroupRuns()
+    expect(fake.plan(FAKE_REJECTED_PLAN_GROUP_RUN.id)).toEqual(FAKE_REJECTED_PLAN)
+    const [story] = fake.groupStories([FAKE_REJECTED_PLAN_GROUP_STORY])
+    expect(story?.latestRun).toMatchObject({ planning: true, status: 'cancelled' })
+    expect(story?.latestRun).not.toHaveProperty('planDismissed')
+  })
+
+  it('keeps a dismissal of an ended plan on its run, plan and group story, once', () => {
+    const fake = new FakeGroupRuns()
+    const run = fake.dismissPlan(FAKE_REJECTED_PLAN_GROUP_RUN.id, refuse, 1000)
+    expect(run.planDismissedAt).toBe(1000)
+    expect(fake.run(run.id)?.planDismissedAt).toBe(1000)
+    expect(fake.plan(run.id)?.planDismissedAt).toBe(1000)
+    expect(fake.dismissPlan(run.id, refuse, 2000).planDismissedAt).toBe(1000)
+    const [story] = fake.groupStories([FAKE_REJECTED_PLAN_GROUP_STORY])
+    expect(story?.latestRun?.planDismissed).toBe(true)
+  })
+
+  it('refuses to dismiss a plan still being decided, and a run it does not have', () => {
+    const fake = new FakeGroupRuns()
+    expect(() => fake.dismissPlan(FAKE_LEG_PLANNED_GROUP_RUN.id, refuse)).toThrow(/^409 /)
+    expect(fake.run(FAKE_LEG_PLANNED_GROUP_RUN.id)?.planDismissedAt).toBeUndefined()
+    expect(() => fake.dismissPlan('nope', refuse)).toThrow(/^404 /)
+  })
+
+  it('leaves a group story with no run of its own as it is', () => {
+    const fake = new FakeGroupRuns()
+    const bare = { ...FAKE_REJECTED_PLAN_GROUP_STORY, latestRun: undefined }
+    expect(fake.groupStories([bare])).toEqual([bare])
   })
 })

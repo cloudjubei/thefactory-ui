@@ -54,7 +54,9 @@ import {
   runSignOffOutputPanel,
   type RunSignOffOutputState,
 } from './runSignOffOutputsFixtures'
+import { EVIDENCE_ROUTES } from './evidenceLinksFixtures'
 import { GroupSignOffDemoShowcase } from './groupSignOffDemo'
+import { OnFixtures } from './onFixtures'
 import { TicketFeedbackDemo } from './ticketFeedback'
 import { TicketUpdateDemo } from './ticketUpdate'
 
@@ -514,7 +516,11 @@ function signOffBoard({
 
 function ReviewHandoffBoard({ id }: { id: ReviewHandoffCase }) {
   const demo = useReviewHandoffDemo(id)
-  return signOffBoard({ view: demo.data, held: demo.state, onDeliverHandoff: demo.deliver })
+  return (
+    <OnFixtures routes={EVIDENCE_ROUTES}>
+      {signOffBoard({ view: demo.data, held: demo.state, onDeliverHandoff: demo.deliver })}
+    </OnFixtures>
+  )
 }
 
 const output = (label: string, view = data(), held = state()): SignOffOutputChipView['panel'] => {

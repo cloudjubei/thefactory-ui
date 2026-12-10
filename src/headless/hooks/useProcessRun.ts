@@ -29,6 +29,7 @@ import {
   reviveProcessRun,
   sendProcessRunBackForChanges,
   setProcessRunManager,
+  setProcessRunSupervisor,
   setProcessRunModel,
   setProcessRunTurnLimit,
   startProcessRunChanges,
@@ -52,6 +53,8 @@ import { featureSplitResumeFields } from '../utils/processFeatureSplitView'
 import type { FeatureSplitDraft } from '../utils/processFeatureSplitViewTypes'
 import type { LaunchAgentPick } from '../utils/launchAgentPickTypes'
 import { runModelChangeBody } from '../utils/runModelChange'
+import { withRunSupervisor } from '../utils/runSupervisor'
+import { RUN_SUPERVISOR_COPY } from '../utils/runSupervisorConstants'
 import { reviewGateResumeBody } from '../utils/colleagueReviewDecision'
 import { processWaitActionBody } from '../utils/processRunWait'
 import type { ProcessWaitPending } from '../utils/processRunWaitTypes'
@@ -176,6 +179,12 @@ export type UseProcessRun = {
    * refused; the reason is in `actionError`.
    */
   setManager: (enabled: boolean) => Promise<boolean>
+  /**
+   * Switch the scope's supervisor on or off for the run — shown at once, put
+   * back if the host refuses it. Resolves `false` when it was refused; the
+   * reason is in `actionError`.
+   */
+  setSupervisor: (enabled: boolean) => Promise<boolean>
   /**
    * Run the run's step agents — its nested runs' too — on `pick` from their
    * next step: an agent at work finishes its step first. Resolves `false` when
@@ -696,6 +705,29 @@ export function useProcessRun(runId: string | undefined): UseProcessRun {
     [runId, setRun],
   )
 
+  const setSupervisor = useCallback(
+    async (enabled: boolean) => {
+      if (!runId || !heldRun) return false
+      const before = heldRun
+      setActionError(null)
+      setRun(withRunSupervisor(before, enabled, Date.now()))
+      try {
+        const { data } = await setProcessRunSupervisor({
+          path: { runId },
+          body: { enabled },
+          throwOnError: true,
+        })
+        setRun(data as ProcessRun)
+        return true
+      } catch (err) {
+        setRun(before)
+        setActionError(extractErrorMessage(err, RUN_SUPERVISOR_COPY.failed))
+        return false
+      }
+    },
+    [runId, heldRun, setRun],
+  )
+
   const setModel = useCallback(
     async (pick: LaunchAgentPick) => {
       if (!runId) return false
@@ -898,6 +930,7 @@ export function useProcessRun(runId: string | undefined): UseProcessRun {
       setTurnLimit,
       attachGroupStory,
       setManager,
+      setSupervisor,
       setModel,
       retryIntegration,
       resolveIntegrationConflict,
@@ -934,6 +967,7 @@ export function useProcessRun(runId: string | undefined): UseProcessRun {
       setTurnLimit,
       attachGroupStory,
       setManager,
+      setSupervisor,
       setModel,
       retryIntegration,
       resolveIntegrationConflict,

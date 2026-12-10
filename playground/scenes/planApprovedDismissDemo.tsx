@@ -1,5 +1,5 @@
 import { useMemo, useState, useSyncExternalStore } from 'react'
-import { PlanApprovedDismissals, type PlanApprovedView } from 'thefactory-ui/headless'
+import { PlanDismissals, type PlanApprovedView } from 'thefactory-ui/headless'
 import PlanApprovedLine from '../../src/web/compound/process/PlanApprovedLine'
 
 const KEEP_MS = 900
@@ -22,7 +22,7 @@ export function PlanApprovedDismissDemo({
   const [kept, setKept] = useState(false)
   const dismissals = useMemo(
     () =>
-      new PlanApprovedDismissals(
+      new PlanDismissals(
         () =>
           new Promise<void>((resolve, reject) =>
             setTimeout(() => {

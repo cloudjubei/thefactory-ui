@@ -8,7 +8,8 @@ import { IconCheckCircle, IconClose } from '../../icons'
 export type PlanApprovedLineProps = {
   view: PlanApprovedView
   onOpenRun?: () => void
-  onDismiss: () => void
+  /** Dismiss it; no Dismiss without it — a line that is the way to its run stays. */
+  onDismiss?: () => void
 }
 
 /** Native peer of the web `PlanApprovedLine`. */
@@ -44,18 +45,20 @@ export default function PlanApprovedLine({ view, onOpenRun, onDismiss }: PlanApp
           <Text
             style={{ fontSize: 11.5, color: theme.text.secondary, textDecorationLine: 'underline' }}
           >
-            {PLAN_APPROVED_COPY.openRun}
+            {view.openLabel ?? PLAN_APPROVED_COPY.openRun}
           </Text>
         </Pressable>
       ) : null}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={PLAN_APPROVED_COPY.dismiss}
-        onPress={onDismiss}
-        hitSlop={8}
-      >
-        <IconClose size={14} color={theme.text.muted} />
-      </Pressable>
+      {onDismiss ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={PLAN_APPROVED_COPY.dismiss}
+          onPress={onDismiss}
+          hitSlop={8}
+        >
+          <IconClose size={14} color={theme.text.muted} />
+        </Pressable>
+      ) : null}
     </View>
   )
 }

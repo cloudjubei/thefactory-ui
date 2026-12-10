@@ -66,6 +66,7 @@ import {
   processRunManagerLine,
   processBaseMovedView,
   processRunManagerView,
+  runSupervisorOn,
   processRunPersonEnding,
   processRunStopHolderOf,
   processRunRevivable,
@@ -160,6 +161,8 @@ import {
   useRunSignOffOutputs,
   processWaitingTitleLine,
   PROCESS_PARKED_TICK_MS,
+  processActionError,
+  isStoryPlanningRun,
 } from '../../../headless'
 import { projectRefView } from '../../../headless/utils/ownerTools'
 import Alert from '../../primitives/Alert'
@@ -217,6 +220,7 @@ import RunPublishNow from './RunPublishNow'
 import RunStepSpendChip from './RunStepSpendChip'
 import RunModelControl from './RunModelControl'
 import { RunManagerChip } from './RunManagerChip'
+import { RunSupervisorSwitch } from './RunSupervisorSwitch'
 import RunDiagnosticsView from './RunDiagnosticsView'
 import RunChatButton, { type RunChatButtonProps } from './RunChatButton'
 import WaitingDelegated from './WaitingDelegated'
@@ -279,6 +283,7 @@ import {
 import type { ChatContext } from '../../../headless/api'
 import { runStoryRef } from '../../../headless/utils/runStoryRef'
 import { getChatContextKey } from 'thefactory-tools/utils'
+import PlanningRunBuild from './PlanningRunBuild'
 
 export type ProcessPipelineProps = {
   /** The top-level run. Drilling into a nested node stays inside this component. */
@@ -300,6 +305,8 @@ export type ProcessPipelineProps = {
   onOpenChat?: (context: ChatContext) => void
   /** Open the group run a project's run is a leg of. */
   onOpenGroupRun?: (groupRunId: string) => void
+  /** Open another run's page — the run building a planning run's approved plan. */
+  onOpenRun?: (runId: string, projectId: string | undefined) => void
   /**
    * Render the run's own chat in the sidebar docked beside the run. `onClose`
    * closes it. Without it the chat opens through `onOpenChat`. A run that
@@ -358,6 +365,7 @@ function ProcessPipelineAt({
   renderAgentRun,
   onOpenChat,
   onOpenGroupRun,
+  onOpenRun,
   renderChat,
   narrow = false,
   renderModelChip,
@@ -383,6 +391,7 @@ function ProcessPipelineAt({
     setTurnLimit,
     attachGroupStory,
     setManager,
+    setSupervisor,
     setModel,
     retryIntegration,
     resolveIntegrationConflict,
@@ -450,7 +459,7 @@ function ProcessPipelineAt({
   const runChatUnread = useRunChatUnread(runChatContext)
   const canChat = runChatContext !== undefined && (!!renderChat || !!onOpenChat)
   const atTop = stack.length === 0 && !run?.parentRunId
-  const actionError = runActionError ?? runChat.error
+  const actionError = processActionError({ nested, own: runActionError, chat: runChat.error })
   const openTreeChat = runChat.open
 
   const showRunChat = useCallback(
@@ -813,6 +822,10 @@ function ProcessPipelineAt({
                 }
               : {})}
             {...(managerView ? { manager: { view: managerView, onSwitch: setManager } } : {})}
+            supervisor={{
+              on: runSupervisorOn(run),
+              onSwitch: (enabled) => void setSupervisor(enabled),
+            }}
             reportText={signoff ? reportText : undefined}
             {...(chatButton ? { chat: chatButton } : {})}
             {...(run.groupRunId && onOpenGroupRun
@@ -820,6 +833,17 @@ function ProcessPipelineAt({
               : {})}
           />
 
+          {isStoryPlanningRun(run) && run.projectId && run.storyId ? (
+            <PlanningRunBuild
+              run={{
+                id: run.id,
+                ledger: run.ledger,
+                projectId: run.projectId,
+                storyId: run.storyId,
+              }}
+              {...(onOpenRun ? { onOpenRun } : {})}
+            />
+          ) : null}
           {actionError && !signoff ? (
             <div
               role="alert"
@@ -1286,6 +1310,7 @@ export function RunHead({
   onSetTurnLimit,
   model,
   manager,
+  supervisor,
   reportText,
   chat,
 }: {
@@ -1310,6 +1335,8 @@ export function RunHead({
   model?: { view: RunModelChipView; chip?: ReactNode }
   /** The run's agent manager: what it is, and the switch while the run is live. */
   manager?: { view: ProcessRunManagerView; onSwitch: (enabled: boolean) => Promise<boolean> }
+  /** The run's Supervisor switch: on or off, and the switch while the run is live. */
+  supervisor?: { on: boolean; onSwitch: (enabled: boolean) => void }
   reportText?: string
   /** The whole run tree's chat: open it, and whether it has news. */
   chat?: RunChatButtonProps
@@ -1419,6 +1446,12 @@ export function RunHead({
               <RunManagerChip
                 view={manager.view}
                 {...(stoppable ? { onSwitch: manager.onSwitch } : {})}
+              />
+            ) : null}
+            {supervisor && depth === 0 ? (
+              <RunSupervisorSwitch
+                on={supervisor.on}
+                {...(stoppable ? { onSwitch: supervisor.onSwitch } : {})}
               />
             ) : null}
             <RunModelControl view={modelView} {...(model?.chip ? { chip: model.chip } : {})} />

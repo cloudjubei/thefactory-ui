@@ -92,6 +92,24 @@ export const GROUP_APPLY_FAILED = group([
   { ...apiLeg, status: 'parked', park: APPLY_FAILED, plan: API_PLAN },
 ])
 
+/** Rejected: every story stays as it was, and its group run ended — the plan can be closed for good. */
+export const GROUP_REJECTED: GroupPlanView = {
+  ...group([
+    { ...appLeg, status: 'cancelled' },
+    { ...apiLeg, status: 'cancelled' },
+  ]),
+  ended: true,
+}
+
+/** The group run stopped while its plan was decided: nothing of the plan went ahead. */
+export const GROUP_STOPPED: GroupPlanView = {
+  ...group([
+    { ...appLeg, status: 'parked', park: AT_GATE },
+    { ...apiLeg, status: 'parked', park: AT_GATE },
+  ]),
+  ended: true,
+}
+
 const APPROVAL_AT = Date.UTC(2026, 11, 2, 9, 41)
 
 /** Approved and released: the group's implementation runs, each story on its own run. */
