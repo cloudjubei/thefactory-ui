@@ -264,6 +264,18 @@ export const BOX_OFFER_EDITED: ReviewPasteBox = {
   },
 }
 
+/** A start refused because one of the update's files is no longer in Slack; the person attached it again. */
+export const BOX_FILES_GONE: ReviewPasteBox = {
+  ...BOX_FROM_OFFER,
+  offer: { ...BOX_FROM_OFFER.offer!, missing: ['weekly-email-outlook.png'] },
+  draft: {
+    ...BOX_FROM_OFFER.draft,
+    files: [{ file: { name: 'weekly-email-outlook.png', size: 201_000, blob: new Blob([]) } }],
+  },
+  error:
+    'The update’s file weekly-email-outlook.png is no longer in Slack: attach it yourself, or start without it',
+}
+
 export const POSTED_LINK = 'https://acme.slack.com/archives/C07REVIEWS/p1763380900000300'
 
 /** Round 2 with its reply posted in the thread. */

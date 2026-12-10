@@ -15,6 +15,8 @@ export interface ColleagueReviewStartBody extends TicketPlanBody {
   text?: string
   offerId?: string
   attachments?: string[]
+  /** Start though some of the update's files are no longer in Slack: those are left out. */
+  withoutMissingFiles?: boolean
   /** How the round is reviewed; the group's default when left out. */
   mode?: ColleagueReviewMode
 }
@@ -53,6 +55,13 @@ export type ReviewStartedDestination =
   | { kind: 'chat'; context: ChatContext }
   | { kind: 'run'; scope: WorkScope; runId: string }
 
+/** One of an update's files from Slack as the paste box lists it. */
+export interface ReviewBoxSlackFile {
+  name: string
+  /** A start found it no longer in Slack. */
+  missing: boolean
+}
+
 /** A file the person attached to an update; `path` once it is uploaded, so a retry sends it once. */
 export interface ReviewDraftFile {
   file: ChatAttachmentFile
@@ -73,7 +82,7 @@ export type ReviewStartPhase =
 /** What came of starting a round: the round, or why not with the draft to try again from. */
 export type ReviewStartOutcome =
   | { ok: true; started: ColleagueReviewStarted }
-  | { ok: false; error: string; draft: ReviewDraft }
+  | { ok: false; error: string; draft: ReviewDraft; missingFiles?: string[] }
 
 /** An update the watched Slack thread brought, as the paste box starts from it. */
 export interface ReviewBoxOffer {
@@ -86,6 +95,8 @@ export interface ReviewBoxOffer {
   files: string[]
   /** Its text as Slack had it; absent while it is read. */
   text?: string
+  /** Its files a start found no longer in Slack: the next start goes without them. */
+  missing?: string[]
 }
 
 /** The paste box, open on one ticket. */

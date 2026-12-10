@@ -3,7 +3,12 @@ import { Linking, Pressable, Text, View } from 'react-native'
 import type { ChatAttachmentFile } from '../../../headless/api/chatAttachmentUploadTypes'
 import { reviewBoxOfferLine } from '../../../headless/utils/colleagueReviewSource'
 import { REVIEW_OFFER_TEXT } from '../../../headless/utils/colleagueReviewSourceConstants'
-import { reviewBoxProblem, withReviewFiles } from '../../../headless/utils/colleagueReviewStart'
+import {
+  reviewBoxProblem,
+  reviewBoxSlackFiles,
+  reviewBoxStartLabel,
+  withReviewFiles,
+} from '../../../headless/utils/colleagueReviewStart'
 import {
   COLLEAGUE_REVIEW_FILES_MAX,
   COLLEAGUE_REVIEW_MODES,
@@ -88,31 +93,34 @@ function FromSlack({ offer, now }: { offer: ReviewBoxOffer; now: number }) {
   )
 }
 
-/** The files the update came with in Slack: the backend fetches them itself. */
-function SlackFiles({ files }: { files: readonly string[] }) {
-  const { theme } = useNativeTheme()
+/** The files the update came with in Slack: the backend fetches them itself. Those a start found gone are struck through. */
+function SlackFiles({ offer }: { offer: ReviewBoxOffer }) {
+  const { theme, status } = useNativeTheme()
+  const files = reviewBoxSlackFiles(offer)
   if (files.length === 0) return null
   return (
     <View style={{ gap: 4 }}>
       <Text style={{ fontSize: 12, color: theme.text.muted }}>{REVIEW_OFFER_TEXT.slackFiles}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-        {files.map((name, at) => (
+        {files.map(({ name, missing }, at) => (
           <Text
             key={`${name}-${at}`}
             numberOfLines={1}
+            accessibilityLabel={missing ? `${name}, ${TEXT.missingInSlack}` : name}
             style={{
               maxWidth: 220,
               borderWidth: 1,
               borderStyle: 'dashed',
-              borderColor: theme.border.default,
+              borderColor: missing ? status.stuck.softFg : theme.border.default,
               borderRadius: nativeRadii[2],
               paddingHorizontal: 8,
               paddingVertical: 2,
               fontSize: 12,
-              color: theme.text.secondary,
+              color: missing ? status.stuck.softFg : theme.text.secondary,
             }}
           >
-            {name}
+            <Text style={missing ? { textDecorationLine: 'line-through' } : undefined}>{name}</Text>
+            {missing ? ` · ${TEXT.missingInSlack}` : null}
           </Text>
         ))}
       </View>
@@ -165,7 +173,7 @@ export function ColleagueReviewPasteForm({
           onChangeText={(text) => onChange({ ...draft, text })}
         />
       </View>
-      {offer ? <SlackFiles files={offer.files} /> : null}
+      {offer ? <SlackFiles offer={offer} /> : null}
       {draft.files.length > 0 ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
           {draft.files.map(({ file }, at) => (
@@ -215,7 +223,9 @@ export function ColleagueReviewPasteForm({
           </Text>
         </View>
       ) : null}
-      {box.error ? <Alert variant="error">{box.error}</Alert> : null}
+      {box.error ? (
+        <Alert variant={offer?.missing?.length ? 'info' : 'error'}>{box.error}</Alert>
+      ) : null}
       {problem && !reading && draft.text.trim() !== '' ? (
         <Text style={{ fontSize: 12, color: status.stuck.softFg }}>{problem}</Text>
       ) : null}
@@ -248,7 +258,7 @@ export function ColleagueReviewPasteForm({
         </View>
       ) : null}
       <Button variant="primary" disabled={problem !== undefined} onPress={onStart}>
-        {box.nextRound ? TEXT.startNext : TEXT.start}
+        {reviewBoxStartLabel(box)}
       </Button>
     </View>
   )

@@ -567,7 +567,8 @@ export const GROUP_TICKET_TAB_SCENES: Scene[] = [
       {
         id: 'tabs-in-progress',
         title: 'In progress: Carry on on yours',
-        description: 'Yours offer Carry on, opening its group story; Others only Discuss.',
+        description:
+          'Yours offer Carry on, opening its group story; Others only Discuss, unless an update from Slack waits on one (or its review is open): it offers Review in any tab, before its status moves to In review.',
         render: () => tabs({ state: PROGRESS_TAB() }),
       },
       {

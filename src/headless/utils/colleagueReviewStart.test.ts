@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
+  reviewBoxAfterFailure,
   reviewBoxOf,
   reviewBoxProblem,
+  reviewBoxSlackFiles,
+  reviewBoxStartLabel,
   reviewBoxWithOffer,
   reviewChatContext,
   reviewDraftProblem,
@@ -9,6 +12,7 @@ import {
   reviewStartBody,
   reviewStartedDestination,
   reviewStartLabel,
+  reviewStartMissingFiles,
   reviewStartMode,
   withReviewFiles,
 } from './colleagueReviewStart'
@@ -247,6 +251,17 @@ describe('reviewStartBody', () => {
     ).toEqual({ offerId: 'offer-1', text: 'Edited', attachments: ['up/b.md'] })
   })
 
+  it('starts without the update’s files no longer in Slack once the person was told of them', () => {
+    const told = { ...filled, offer: { ...filled.offer!, missing: ['a.pdf'] } }
+    expect(reviewStartBody(told, ['up/a.pdf'])).toEqual({
+      offerId: 'offer-1',
+      attachments: ['up/a.pdf'],
+      withoutMissingFiles: true,
+    })
+    const none = { ...filled, offer: { ...filled.offer!, missing: [] } }
+    expect(reviewStartBody(none, [])).toEqual({ offerId: 'offer-1' })
+  })
+
   it('says how the round is reviewed when told', () => {
     expect(reviewStartBody(filled, [], 'process')).toEqual({ offerId: 'offer-1', mode: 'process' })
     expect(reviewStartBody(filled, [], 'inline')).toEqual({ offerId: 'offer-1', mode: 'inline' })
@@ -279,6 +294,97 @@ describe('reviewStartedDestination', () => {
     expect(reviewStartedDestination({ mode: 'inline', context })).toEqual({
       kind: 'chat',
       context,
+    })
+  })
+})
+
+describe('the update’s files no longer in Slack', () => {
+  const filled = reviewBoxOf('OSC-402', false, ON_TICKET, OFFER)
+  const draft = { text: 'Done', files: [] }
+  const withFiles = (files: string[], missing?: string[]): ReviewPasteBox => ({
+    ...filled,
+    offer: { ...filled.offer!, files, ...(missing ? { missing } : {}) },
+  })
+
+  describe('reviewStartMissingFiles', () => {
+    const refusal = (data: unknown) => ({ isAxiosError: true, response: { status: 409, data } })
+
+    it('reads the names a refusal gave', () => {
+      expect(
+        reviewStartMissingFiles(refusal({ error: 'x', missingFiles: ['a.pdf', 'b.pdf'] })),
+      ).toEqual(['a.pdf', 'b.pdf'])
+    })
+
+    it.each([
+      ['a refusal naming none', refusal({ error: 'x' })],
+      ['an empty list', refusal({ error: 'x', missingFiles: [] })],
+      ['a list that is not of names', refusal({ error: 'x', missingFiles: ['a.pdf', 3] })],
+      ['not a list', refusal({ error: 'x', missingFiles: 'a.pdf' })],
+      ['an error with no answer', new Error('offline')],
+    ])('reads none from %s', (_shape, err) => {
+      expect(reviewStartMissingFiles(err)).toBeUndefined()
+    })
+  })
+
+  describe('reviewBoxAfterFailure', () => {
+    it('keeps the draft and why, and marks the files the refusal named on the update', () => {
+      expect(
+        reviewBoxAfterFailure(withFiles(['a.pdf', 'b.pdf']), {
+          ok: false,
+          error: 'gone',
+          draft,
+          missingFiles: ['a.pdf'],
+        }),
+      ).toEqual({ ...withFiles(['a.pdf', 'b.pdf'], ['a.pdf']), draft, error: 'gone' })
+    })
+
+    it('keeps what was marked when a later start fails for another reason', () => {
+      expect(
+        reviewBoxAfterFailure(withFiles(['a.pdf'], ['a.pdf']), {
+          ok: false,
+          error: 'Jira down',
+          draft,
+        }),
+      ).toEqual({ ...withFiles(['a.pdf'], ['a.pdf']), draft, error: 'Jira down' })
+    })
+
+    it('marks nothing on a pasted update', () => {
+      const pasted: ReviewPasteBox = { ticketKey: 'OSC-1', nextRound: false, draft }
+      expect(
+        reviewBoxAfterFailure(pasted, { ok: false, error: 'gone', draft, missingFiles: ['a.pdf'] }),
+      ).toEqual({ ...pasted, error: 'gone' })
+    })
+  })
+
+  describe('reviewBoxSlackFiles', () => {
+    it('lists the update’s files, each said to be still in Slack or not', () => {
+      expect(reviewBoxSlackFiles(withFiles(['a.pdf', 'b.pdf'], ['b.pdf']).offer!)).toEqual([
+        { name: 'a.pdf', missing: false },
+        { name: 'b.pdf', missing: true },
+      ])
+    })
+
+    it('says every file is there before a start was refused', () => {
+      expect(reviewBoxSlackFiles(withFiles(['a.pdf']).offer!)).toEqual([
+        { name: 'a.pdf', missing: false },
+      ])
+    })
+  })
+
+  describe('reviewBoxStartLabel', () => {
+    it('starts a review, or a next round', () => {
+      expect(reviewBoxStartLabel(withFiles(['a.pdf']))).toBe('Start review')
+      expect(reviewBoxStartLabel({ ...withFiles(['a.pdf']), nextRound: true })).toBe('Start round')
+    })
+
+    it('starts without the files no longer in Slack once told of them', () => {
+      expect(reviewBoxStartLabel(withFiles(['a.pdf'], ['a.pdf']))).toBe('Start without it')
+      expect(reviewBoxStartLabel(withFiles(['a.pdf', 'b.pdf'], ['a.pdf', 'b.pdf']))).toBe(
+        'Start without them',
+      )
+      expect(reviewBoxStartLabel({ ...withFiles(['a.pdf'], ['a.pdf']), nextRound: true })).toBe(
+        'Start without it',
+      )
     })
   })
 })

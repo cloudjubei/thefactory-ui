@@ -26,6 +26,8 @@ export const REVIEW_START_TEXT = {
   filesHint: 'Screenshots, documents, a video or a transcript.',
   start: 'Start review',
   startNext: 'Start round',
+  startWithout: (count: number) => (count === 1 ? 'Start without it' : 'Start without them'),
+  missingInSlack: 'No longer in Slack',
   uploading: (done: number, total: number) => `Files ${done}/${total}…`,
   starting: 'Starting…',
   failed: 'The review did not start.',

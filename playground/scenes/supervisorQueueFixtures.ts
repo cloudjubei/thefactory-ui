@@ -326,10 +326,17 @@ const STOPS: ScopeStop[] = [
     title: 'Video digest, round 2',
     forPerson: {
       question: 'The diff adds src/proof/fakeTimeline.ts, a proof file. Send it back to drop it?',
-      recommended: { choice: 'rework', label: 'Send it back', note: 'Drop the proof file' },
+      recommended: {
+        choice: 'request-changes',
+        label: 'Request changes',
+        note: 'Drop the proof file',
+      },
       options: [
-        { choice: 'rework', label: 'Send it back', note: 'Drop the proof file' },
-        { choice: 'approve', label: 'Approve as it is' },
+        { choice: 'approve', label: 'Approve as one commit', integration: 'squash' },
+        { choice: 'approve', label: 'Approve and merge', integration: 'merge' },
+        { choice: 'approve', label: 'Approve as a pull request', integration: 'pull-request' },
+        { choice: 'request-changes', label: 'Request changes', note: 'Drop the proof file' },
+        { choice: 'reject', label: 'Reject' },
       ],
     },
     asks: [{ actionId: 'ask-1', kind: 'tool', toolName: 'writeFile' }],
@@ -768,7 +775,7 @@ export const SUPERVISOR_DRAWER_CASES: readonly {
   {
     id: 'asks',
     label: 'Asks',
-    note: 'Three asks, each with its answers ready, the recommended one first, and Open run. The last is a plan its planner flagged already built: the question points to the planner’s own question with its answers, “Already built” and its line under it, the planner’s flags and question behind Why, and Approve & start recommended — it goes with the answer picked on the plan — never Reject by default.',
+    note: 'Three asks, each with its answers ready, the recommended one first, and Open run. The sign-off is never approved by the supervisor: it offers one approval per way the work can come in — the way last chosen for the run first — beside Request changes and Reject, and a click resumes the sign-off as the sign-off card does. The last is a plan its planner flagged already built: the question points to the planner’s own question with its answers, “Already built” and its line under it, the planner’s flags and question behind Why, and Approve & start recommended — it goes with the answer picked on the plan — never Reject by default.',
   },
   {
     id: 'queue',

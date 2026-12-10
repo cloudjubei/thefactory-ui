@@ -993,6 +993,36 @@ describe('GroupTicketsStore', () => {
       expect(offerOf(store)).toEqual(OFFER)
       expect(count(store)).toBe(2)
     })
+
+    it('brings back the update’s files no longer in Slack, and starts without them when told', async () => {
+      const store = await offeredStore()
+      reviewApi.startColleagueReview.mockRejectedValueOnce({
+        isAxiosError: true,
+        response: { status: 409, data: { error: 'a.pdf is gone', missingFiles: ['a.pdf'] } },
+      })
+      const box = {
+        id: 'o1',
+        author: 'Ana',
+        postedAt: OFFER.postedAt,
+        files: ['a.pdf'],
+        text: 'A-1 done',
+      }
+      const outcome = await store.review('A-1', { text: 'A-1 done', files: [] }, vi.fn(), box)
+      expect(outcome).toMatchObject({ ok: false, error: 'a.pdf is gone', missingFiles: ['a.pdf'] })
+      reviewApi.startColleagueReview.mockResolvedValueOnce({
+        mode: 'process',
+        runId: 'run-1',
+        round: 1,
+      } as never)
+      await store.review('A-1', { text: 'A-1 done', files: [] }, vi.fn(), {
+        ...box,
+        missing: ['a.pdf'],
+      })
+      expect(reviewApi.startColleagueReview).toHaveBeenLastCalledWith('osc', 'A-1', {
+        offerId: 'o1',
+        withoutMissingFiles: true,
+      })
+    })
   })
 
   describe('tabs', () => {

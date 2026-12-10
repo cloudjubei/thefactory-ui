@@ -2,7 +2,12 @@ import { useRef, type ReactNode } from 'react'
 import type { ChatAttachmentFile } from '../../../headless/api/chatAttachmentUploadTypes'
 import { reviewBoxOfferLine } from '../../../headless/utils/colleagueReviewSource'
 import { REVIEW_OFFER_TEXT } from '../../../headless/utils/colleagueReviewSourceConstants'
-import { reviewBoxProblem, withReviewFiles } from '../../../headless/utils/colleagueReviewStart'
+import {
+  reviewBoxProblem,
+  reviewBoxSlackFiles,
+  reviewBoxStartLabel,
+  withReviewFiles,
+} from '../../../headless/utils/colleagueReviewStart'
 import {
   COLLEAGUE_REVIEW_FILES_MAX,
   COLLEAGUE_REVIEW_MODES,
@@ -71,20 +76,28 @@ function FromSlack({ offer, now }: { offer: ReviewBoxOffer; now: number }) {
   )
 }
 
-/** The files the update came with in Slack: the backend fetches them itself. */
-function SlackFiles({ files }: { files: readonly string[] }) {
+/** The files the update came with in Slack: the backend fetches them itself. Those a start found gone are struck through. */
+function SlackFiles({ offer }: { offer: ReviewBoxOffer }) {
+  const files = reviewBoxSlackFiles(offer)
   if (files.length === 0) return null
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <span className="text-[11.5px] text-(--text-muted)">{REVIEW_OFFER_TEXT.slackFiles}</span>
       <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
-        {files.map((name, at) => (
+        {files.map(({ name, missing }, at) => (
           <li
             key={`${name}-${at}`}
-            title={name}
-            className="flex items-center gap-1 rounded-md border border-dashed border-(--border-default) px-2 py-0.5 text-[11.5px] text-(--text-secondary)"
+            title={missing ? `${name} · ${TEXT.missingInSlack}` : name}
+            className={`flex items-center gap-1 rounded-md border border-dashed px-2 py-0.5 text-[11.5px] ${
+              missing
+                ? 'border-(--status-stuck-soft-fg) text-(--status-stuck-soft-fg)'
+                : 'border-(--border-default) text-(--text-secondary)'
+            }`}
           >
-            <span className="max-w-[200px] truncate">{name}</span>
+            <span className={`max-w-[200px] truncate ${missing ? 'line-through' : ''}`}>
+              {name}
+            </span>
+            {missing ? <span className="shrink-0">{TEXT.missingInSlack}</span> : null}
           </li>
         ))}
       </ul>
@@ -147,7 +160,7 @@ export function ColleagueReviewPasteForm({
           className="min-h-[160px] resize-y text-[13px]"
         />
       </label>
-      {offer ? <SlackFiles files={offer.files} /> : null}
+      {offer ? <SlackFiles offer={offer} /> : null}
       <div className="flex min-w-0 flex-col gap-1.5">
         {draft.files.length > 0 ? (
           <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
@@ -198,7 +211,9 @@ export function ColleagueReviewPasteForm({
           </span>
         </div>
       </div>
-      {box.error ? <Alert variant="error">{box.error}</Alert> : null}
+      {box.error ? (
+        <Alert variant={offer?.missing?.length ? 'info' : 'error'}>{box.error}</Alert>
+      ) : null}
       {problem && !reading && draft.text.trim() !== '' ? (
         <span className="text-[11.5px] text-(--status-stuck-soft-fg)">{problem}</span>
       ) : null}
@@ -228,7 +243,7 @@ export function ColleagueReviewPasteForm({
       ) : null}
       <div className="flex justify-end">
         <Button variant="primary" disabled={problem !== undefined} onClick={onStart}>
-          {box.nextRound ? TEXT.startNext : TEXT.start}
+          {reviewBoxStartLabel(box)}
         </Button>
       </div>
     </div>

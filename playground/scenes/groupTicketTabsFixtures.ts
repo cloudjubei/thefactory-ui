@@ -169,7 +169,20 @@ export const IN_PROGRESS_TICKETS: GroupTicket[] = [
   ticket(
     'OSC-421',
     'Coach notes lose their line breaks after an edit',
-    inProgress({ mine: false, assignee: 'Priya Shah', tabId: 'in-progress' }),
+    inProgress({
+      mine: false,
+      assignee: 'Priya Shah',
+      tabId: 'in-progress',
+      reviewOffer: {
+        id: 'offer-priya-early',
+        kind: 'first-round',
+        author: 'Priya Shah',
+        postedAt: AGO(40),
+        permalink: 'https://acme.slack.com/archives/C07REVIEWS/p1763380300000100',
+        state: 'new',
+        files: 3,
+      },
+    }),
   ),
 ]
 

@@ -146,6 +146,7 @@ export const PROJECT_ICON_REGISTRY: Record<ProjectIconKey, (props: any) => JSX.E
   // Business
   handshake: Icons.IconHandshake,
   presentation: Icons.IconPresentation,
+  video: Icons.IconVideoCamera,
   calendar: Icons.IconCalendar,
   users: Icons.IconUsers,
   megaphone: Icons.IconMegaphone,

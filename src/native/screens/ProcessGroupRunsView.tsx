@@ -3,15 +3,19 @@ import { Pressable, ScrollView, Text, View } from 'react-native'
 import type { WorkScope } from 'thefactory-tools/types'
 
 import {
+  groupOwnRunListRequest,
+  groupOwnRuns,
   groupToolsRunListRequest,
   processGroupCardView,
   processRunAttentionSections,
   useAppSettings,
   useOwnerTools,
   useProcessGroupRuns,
+  useProcessRunChatNews,
   useProcessRuns,
   useProcessStopClock,
   type ProcessGroupRun,
+  type ProcessRun,
   type ProcessNodeRunRef,
 } from '../../headless'
 import { nativeRadii, nativeSpace } from '../../tokens/native'
@@ -38,7 +42,7 @@ export type ProcessGroupRunsViewProps = {
   narrow?: boolean
   /** Push a process's launch screen for the group; without it no Start a run is offered. */
   onStartRun?: (processId: string) => void
-  /** Push the pipeline screen of one of the group tools' runs, in the group. */
+  /** Push the pipeline screen of a run the group owns or of one of its tools' runs, in the group. */
   onSelectRun?: (runId: string, scope: WorkScope) => void
 }
 
@@ -46,8 +50,9 @@ type Mode = 'current' | 'history'
 
 /**
  * Native peer of [web's `ProcessGroupRunsView`](../../web/screens/ProcessGroupRunsView.tsx).
- * A group's runs across its projects as a Current / History LIST. Mobile is
- * push-nav, so a row navigates to the group run's pipeline screen rather than
+ * A group's runs as a Current / History LIST: the runs the group owns itself
+ * above its group runs across its projects, the group tools' runs below.
+ * Mobile is push-nav, so a row navigates to its pipeline screen rather than
  * filling a detail pane.
  */
 export default function ProcessGroupRunsView({
@@ -71,6 +76,12 @@ export default function ProcessGroupRunsView({
     if (selectedIsHistory) setMode('history')
   }, [selectedIsHistory])
   const rows = mode === 'current' ? current : history
+  const ownRequest = useMemo(() => groupOwnRunListRequest(groupId), [groupId])
+  const own = useProcessRuns(ownRequest)
+  const ownRows = useMemo(
+    () => groupOwnRuns(mode === 'current' ? own.current : own.history),
+    [mode, own.current, own.history],
+  )
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.surface.base }}>
@@ -102,16 +113,25 @@ export default function ProcessGroupRunsView({
       {onStartRun ? <ProcessLaunchRows scope={scope} onStartRun={onStartRun} /> : null}
 
       <ScrollView contentContainerStyle={{ padding: nativeSpace[2], gap: nativeSpace[1] }}>
+        <GroupOwnRuns
+          groupId={groupId}
+          runs={ownRows}
+          mode={mode}
+          onSelectRun={onSelectRun}
+          {...(onOpenChat ? { onOpenChat } : {})}
+        />
         {!isLoaded ? (
           <Text style={{ padding: nativeSpace[1], fontSize: 12, color: theme.text.muted }}>
             Loading group runs…
           </Text>
         ) : rows.length === 0 ? (
-          <Text style={{ padding: nativeSpace[1], fontSize: 12, color: theme.text.muted }}>
-            {mode === 'current'
-              ? 'No work is running across this group. Ask its chat to start some.'
-              : 'No finished group runs yet.'}
-          </Text>
+          ownRows.length > 0 ? null : (
+            <Text style={{ padding: nativeSpace[1], fontSize: 12, color: theme.text.muted }}>
+              {mode === 'current'
+                ? 'No work is running across this group. Ask its chat to start some.'
+                : 'No finished group runs yet.'}
+            </Text>
+          )
         ) : (
           rows.map((group) => (
             <GroupRunRow
@@ -197,6 +217,74 @@ function GroupRunRow({
 }
 
 const NO_NEWS = new Map()
+const noHome = (): undefined => undefined
+
+/** Native peer of web's group own runs: above the group runs, grouped by what each needs while current. */
+function GroupOwnRuns({
+  groupId,
+  runs,
+  mode,
+  onSelectRun,
+  onOpenChat,
+}: {
+  groupId: string
+  runs: readonly ProcessRun[]
+  mode: Mode
+  onSelectRun: ((runId: string, scope: WorkScope) => void) | undefined
+  /** Open a chat by its context — a request a run's stop waits on the person to accept. */
+  onOpenChat?: (context: ChatContext) => void
+}) {
+  const { theme } = useNativeTheme()
+  const scope = useMemo((): WorkScope => ({ kind: 'group', groupId }), [groupId])
+  const now = useProcessStopClock()
+  const chatNews = useProcessRunChatNews(undefined)
+  const badgeColor = useAppSettings().settings.notifications.badgeColors.processes
+  const sections = useMemo(
+    () => (mode === 'current' ? processRunAttentionSections(runs, now, chatNews) : []),
+    [mode, runs, now, chatNews],
+  )
+  const open = useCallback((runId: string) => onSelectRun?.(runId, scope), [onSelectRun, scope])
+  if (runs.length === 0) return null
+  return (
+    <View
+      style={{
+        marginBottom: nativeSpace[2],
+        paddingBottom: nativeSpace[2],
+        borderBottomWidth: 1,
+        borderBottomColor: theme.border.subtle,
+      }}
+    >
+      {mode === 'history'
+        ? runs.map((run) => (
+            <RunRow
+              key={run.id}
+              run={run}
+              now={now}
+              stopNow={now}
+              chatNews={chatNews.get(run.id)}
+              selected={false}
+              home={undefined}
+              onPress={() => open(run.id)}
+              {...(onOpenChat ? { onOpenChat } : {})}
+            />
+          ))
+        : sections.map((section) => (
+            <RunSection
+              key={section.id}
+              section={section}
+              badgeColor={badgeColor}
+              now={now}
+              stopNow={now}
+              chatNews={chatNews}
+              selectedRunId={undefined}
+              onSelectRun={open}
+              homeOf={noHome}
+              {...(onOpenChat ? { onOpenChat } : {})}
+            />
+          ))}
+    </View>
+  )
+}
 
 /** Native peer of web's group tools runs: under the group runs, each wearing the tools chip. */
 function GroupToolsRuns({

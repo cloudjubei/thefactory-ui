@@ -148,6 +148,36 @@ describe('supervisorPanelView', () => {
     expect(supervisorPanelView(RECORD, [STOP]).asks[0]?.finding).toBeUndefined()
   })
 
+  it('keeps how each ready approval of a sign-off brings the work in, ignoring a way it does not know', () => {
+    const signOff = {
+      ...STOP,
+      reason: 'gate',
+      stepId: 'sign-off',
+      stepName: 'Sign-off',
+      forPerson: {
+        question: 'Approve it, and how?',
+        recommended: { choice: 'approve', label: 'Approve as one commit', integration: 'squash' },
+        options: [
+          { choice: 'approve', label: 'Approve as one commit', integration: 'squash' },
+          { choice: 'approve', label: 'Approve and merge', integration: 'merge' },
+          { choice: 'approve', label: 'Approve somehow', integration: 'rebase' },
+          { choice: 'request-changes', label: 'Request changes' },
+        ],
+      },
+    } as unknown as ScopeStop
+    expect(supervisorPanelView(RECORD, [signOff]).asks[0]?.answers).toEqual([
+      {
+        choice: 'approve',
+        label: 'Approve as one commit',
+        integration: 'squash',
+        recommended: true,
+      },
+      { choice: 'approve', label: 'Approve and merge', integration: 'merge', recommended: false },
+      { choice: 'approve', label: 'Approve somehow', recommended: false },
+      { choice: 'request-changes', label: 'Request changes', recommended: false },
+    ])
+  })
+
   it('names the stop’s reason when it has no step', () => {
     const view = supervisorPanelView(RECORD, [{ ...STOP, stepName: undefined, stepId: undefined }])
     expect(view.asks[0]?.where).toBe('step-failed')

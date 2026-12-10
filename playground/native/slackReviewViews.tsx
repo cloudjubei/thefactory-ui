@@ -24,6 +24,7 @@ import { SlackReviewSettingsPanel } from '../../src/native/compound/settings/Gro
 import { useNativeTheme } from '../../src/native/hooks/useNativeTheme'
 import { REVIEW_TICKET, ROUND_TWO } from '../scenes/colleagueReviewFixtures'
 import {
+  BOX_FILES_GONE,
   BOX_FROM_OFFER,
   BOX_READING_OFFER,
   offeredTickets,
@@ -178,6 +179,7 @@ function Tickets() {
 const BOXES: Record<string, ReviewPasteBox> = {
   filled: BOX_FROM_OFFER,
   reading: BOX_READING_OFFER,
+  'files-gone': BOX_FILES_GONE,
 }
 
 function Paste({ address }: { address: URLSearchParams }) {

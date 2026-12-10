@@ -144,6 +144,7 @@ export const PROJECT_ICON_REGISTRY: Record<ProjectIconKey, IconComponent> = {
   // Business
   handshake: Icons.IconHandshake,
   presentation: Icons.IconPresentation,
+  video: Icons.IconVideoCamera,
   calendar: Icons.IconCalendar,
   users: Icons.IconUsers,
   megaphone: Icons.IconMegaphone,
