@@ -240,6 +240,43 @@ const ACTIONS: SupervisorRecord['actions'] = [
   },
 ]
 
+/** The planner's question about the images work it flagged already built. */
+export const IMAGES_QUESTION = 'Prove it at head, or close the story as done?'
+
+/** What the plan at the images story's gate shows already built, read off it with no agent. */
+export const IMAGES_FINDING = {
+  kind: 'already-built' as const,
+  summary: 'Shipped on dev in 4f2a1c0: src/cliAgentRunner/cliImages.ts sends images to each CLI.',
+  why: [
+    'The planner flagged it already built:',
+    '- feat2: Shipped on dev in 4f2a1c0: src/cliAgentRunner/cliImages.ts sends images to each CLI.',
+    '- The story: docs/CLI_IMAGES.md describes it.',
+    '',
+    `The planner asks: ${IMAGES_QUESTION}`,
+    '- Prove at head — A verifier proves it on the base; nothing is built again.',
+    '- Close as done — The story is marked done with the evidence.',
+  ].join('\n'),
+  choice: 'approve' as const,
+  question: {
+    id: 'q1',
+    question: IMAGES_QUESTION,
+    answers: ['Prove at head', 'Close as done'],
+    picked: 'Prove at head',
+  },
+  from: 'plan' as const,
+  at: AT - MINUTE,
+}
+
+/** What the supervisor's agent found on a sign-off, from its own call. */
+export const SIGN_OFF_FINDING = {
+  kind: 'recommend' as const,
+  summary: 'The proof file is a test seam: send it back to move it into the test.',
+  why: 'src/proof/fakeTimeline.ts is imported only by the verifier’s proof script; the shipped screens never read it. Moving it under test/ keeps the proof and ships nothing fake.',
+  choice: 'request-changes' as const,
+  from: 'call' as const,
+  at: AT - MINUTE,
+}
+
 const STOP_BASE = {
   rootRunId: 'run-queue-panel',
   signature: 'sig',
@@ -297,7 +334,85 @@ const STOPS: ScopeStop[] = [
     },
     asks: [{ actionId: 'ask-1', kind: 'tool', toolName: 'writeFile' }],
   },
+  {
+    ...STOP_BASE,
+    runId: 'run-images',
+    rootRunId: 'run-images',
+    parkedAt: AT - MINUTE,
+    reason: 'gate',
+    stepId: 'plan-gate',
+    stepName: 'Plan gate',
+    detail: 'The plan waits for you.',
+    title: 'A CLI agent turn can carry images',
+    forPerson: {
+      question: `The planner asks: “${IMAGES_QUESTION}” — Prove at head · Close as done. Answer it on the plan; approving goes with “Prove at head”.`,
+      recommended: { choice: 'approve', label: 'Approve & start' },
+      options: [
+        { choice: 'approve', label: 'Approve & start' },
+        { choice: 'request-changes', label: 'Request changes' },
+        { choice: 'reject', label: 'Reject' },
+      ],
+      finding: IMAGES_FINDING,
+    },
+    asks: [],
+  },
 ] as ScopeStop[]
+
+/** How a supervisor's ask in its chat is shown. */
+export type SupervisorChatAskCase = 'plan-already-built' | 'agent-found'
+
+export const SUPERVISOR_CHAT_ASK_CASES: readonly {
+  id: SupervisorChatAskCase
+  label: string
+  note: string
+}[] = [
+  {
+    id: 'plan-already-built',
+    label: 'Plan gate, already built',
+    note: 'The supervisor’s ask at a plan gate whose planner flagged the work already built: “Already built” in orange leads the card with its line, the planner’s flags and question behind Why; the gate card under it approves, which goes with the planner’s answer picked on the plan.',
+  },
+  {
+    id: 'agent-found',
+    label: 'Sign-off, agent found',
+    note: 'The supervisor’s ask at a sign-off after its agent looked: “Agent found” leads with the line it recorded, what it checked behind Why; the card under it is the run’s own request for changes.',
+  },
+]
+
+/** The grant a supervisor's ask in its chat is decided on: the run's own call, with what was found on its stop. */
+export function supervisorChatAskGrant(which: SupervisorChatAskCase) {
+  const plan = which === 'plan-already-built'
+  const finding = plan ? IMAGES_FINDING : SIGN_OFF_FINDING
+  const args = plan
+    ? { runId: 'run-images', choice: 'approve' }
+    : { runId: 'run-proof', choice: 'request-changes', note: 'Move the seam into the test.' }
+  const hostDetail = plan
+    ? {
+        runTitle: 'A CLI agent turn can carry images',
+        gateName: 'Plan gate',
+        choice: 'approve',
+        label: 'Approve & start',
+        effect: 'Approve Plan gate: apply the plan to the story and start its implementation.',
+      }
+    : {
+        runTitle: 'Timeline proof',
+        gateName: 'Sign-off',
+        choice: 'request-changes',
+        label: 'Request changes',
+        note: 'Move the seam into the test.',
+        effect: 'Request changes at Sign-off: the developer gets your note.',
+      }
+  return {
+    label: 'decideRunGate',
+    toolName: 'decideRunGate',
+    args,
+    detail: { tool: 'decideRunGate', args, detail: hostDetail, why: finding.why, finding },
+  }
+}
+
+export const supervisorChatAskCase = (value: unknown): SupervisorChatAskCase =>
+  SUPERVISOR_CHAT_ASK_CASES.some((c) => c.id === value)
+    ? (value as SupervisorChatAskCase)
+    : 'plan-already-built'
 
 /** Where the supervisor panel is shown. */
 export type SupervisorCase = 'on' | 'off' | 'quiet' | 'overseer-none' | 'overseer-set'
@@ -306,7 +421,7 @@ export const SUPERVISOR_CASES: readonly { id: SupervisorCase; label: string; not
   {
     id: 'on',
     label: 'On, with actions and asks',
-    note: 'Two stops handed over, each with its answers ready and the recommended one first; five things it did, newest first, on the manager’s Handled cards.',
+    note: 'Three stops handed over, each with its answers ready and the recommended one first — one its planner flagged already built, flagged with its line and Why, pointing to the planner’s question; five things it did, newest first, on the manager’s Handled cards.',
   },
   {
     id: 'off',
@@ -616,7 +731,7 @@ export const SUPERVISOR_BUTTON_CASES: readonly {
   {
     id: 'asks',
     label: 'With asks',
-    note: 'On with two asks waiting: the purple bubble counts them.',
+    note: 'On with three asks waiting: the purple bubble counts them.',
   },
   { id: 'open', label: 'Drawer open', note: 'Pressed while its drawer is open.' },
 ]
@@ -653,7 +768,7 @@ export const SUPERVISOR_DRAWER_CASES: readonly {
   {
     id: 'asks',
     label: 'Asks',
-    note: 'Two asks, each with its answers ready, the recommended one first, and Open run.',
+    note: 'Three asks, each with its answers ready, the recommended one first, and Open run. The last is a plan its planner flagged already built: the question points to the planner’s own question with its answers, “Already built” and its line under it, the planner’s flags and question behind Why, and Approve & start recommended — it goes with the answer picked on the plan — never Reject by default.',
   },
   {
     id: 'queue',

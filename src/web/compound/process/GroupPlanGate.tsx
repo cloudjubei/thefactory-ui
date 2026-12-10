@@ -5,6 +5,7 @@ import {
   groupPlanDecisions,
   groupPlanLegRows,
   groupPlanOrderView,
+  groupPlanRunAsPlanned,
   groupPlanPhase,
   useGroupPlan,
   useProjectsOptional,
@@ -49,7 +50,9 @@ export default function GroupPlanGate({
     )
   }
   const phase = groupPlanPhase(plan.view)
-  const order = plan.run ? groupPlanOrderView(plan.run, names) : undefined
+  const order = plan.run
+    ? groupPlanOrderView(groupPlanRunAsPlanned(plan.run, plan.view), names)
+    : undefined
   return (
     <GroupPlanGatePanel
       phase={phase}

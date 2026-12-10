@@ -10,8 +10,8 @@ import {
   type AppLastOpenedStore,
   type UseAppLastOpenedApi,
 } from '../../../headless/hooks/useAppLastOpened'
+import { APP_LAST_OPENED_STORAGE_PREFIX as LS_PREFIX } from '../../../headless/utils/projectStorageKeysConstants'
 
-const LS_PREFIX = 'app:last-opened:'
 const EVT_KEY = 'app-last-opened-changed'
 
 function lsKey(projectId: string) {

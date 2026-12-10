@@ -14,7 +14,7 @@ import type { Scene, SceneState } from '../showcase/types'
 import { GROUP_STOP_HELD_STATES, type GroupStopHeldStateId } from './groupStopHeldFixtures'
 
 const noop = () => undefined
-const MEMORY: SyncKVStorage = { get: () => null, set: noop }
+const MEMORY: SyncKVStorage = { get: () => null, set: noop, keys: () => [] }
 const NO_TOKEN = { read: () => null, write: noop }
 
 function Offline({ children }: { children: ReactNode }) {

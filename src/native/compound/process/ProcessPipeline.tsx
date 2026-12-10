@@ -45,6 +45,7 @@ import {
   usePendingAsksByChat,
   useProcessRunAlreadyLanded,
   useProcessRunStopCause,
+  useRunSupervisorFinding,
   type ProcessAlreadyMergedAction,
   type ChatsSeenMap,
   type RunNeedsYouActions,
@@ -553,6 +554,7 @@ function ProcessPipelineAt({
   const runTitle = useRunTitle(run)
   const causeRoot = stack.length > 0 ? drilledRoot : run
   const causeHolder = (nested.run ? nested : own).answering?.stopped ?? nested.run ?? run
+  const supervisorFinding = useRunSupervisorFinding(nested.run ?? run)
   const stopCause = useProcessRunStopCause(
     causeRoot,
     causeHolder,
@@ -928,6 +930,7 @@ function ProcessPipelineAt({
                   </>
                 }
                 tone={stopTone}
+                {...(supervisorFinding ? { finding: supervisorFinding } : {})}
                 {...(answering
                   ? { label: PARK_ANSWERS_COPY.answerSent }
                   : isOutsideWaitPending(stopRun.park)
@@ -1097,6 +1100,7 @@ function ProcessPipelineAt({
             <View style={{ paddingHorizontal: nativeSpace[3], paddingTop: nativeSpace[3] }}>
               <RunReportReview
                 run={run}
+                {...(supervisorFinding ? { finding: supervisorFinding } : {})}
                 now={now}
                 choices={processRunParkChoices(run)}
                 {...(stopManager ? { manager: stopManager } : {})}
@@ -1136,6 +1140,7 @@ function ProcessPipelineAt({
                   projectId={evidenceHomeOf(run)}
                   storyId={run.storyId}
                   storyRunId={run.id}
+                  {...(supervisorFinding ? { finding: supervisorFinding } : {})}
                   {...(run.featureSplits ? { featureSplits: run.featureSplits } : {})}
                   choices={processRunParkChoices(run)}
                   {...(stopManager ? { manager: stopManager } : {})}

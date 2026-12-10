@@ -18,6 +18,7 @@ import {
   IconWrench,
 } from '../../icons'
 import RichText from '../files/RichText'
+import SupervisorFindingLine from '../supervisor/SupervisorFindingLine'
 import { TOOL_ASK_COPY } from '../../../headless/utils/toolAskCardConstants'
 import type {
   ToolAskCardView,
@@ -75,7 +76,8 @@ export type ToolAskCardProps = {
 
 /**
  * The one card every tool that waits on the person shares: the host's plain
- * sentence of what it wants under a tool tile, the headline, the agent's
+ * sentence of what it wants under a tool tile, what was found on the stop a
+ * supervisor's ask is about leading it, the headline, the agent's
  * reason, the thing itself, the consequence, and [verb] [Not now] [Decide
  * later]. A destructive ask gets a red header and a danger button.
  */
@@ -117,6 +119,7 @@ export default function ToolAskCard({
         {headerAction}
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3.5">
+        {view.finding ? <SupervisorFindingLine finding={view.finding} /> : null}
         <div className="text-[16px] font-semibold leading-snug text-(--text-primary)">
           {view.headline}
         </div>

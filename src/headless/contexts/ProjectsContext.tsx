@@ -4,8 +4,14 @@ import { listProjects, type GetProjectResponse } from '../api/generated'
 import { useApi } from '../api/ApiContext'
 import { useAppSettings } from './AppSettingsContext'
 import { useAuth } from '../api/AuthContext'
-import { resolveActiveProjectId } from '../utils/activeProject'
+import { renameActiveProjectSelection, resolveActiveProjectSelection } from '../utils/activeProject'
+import type { ActiveProjectSelection } from '../utils/activeProjectTypes'
 import { visibleProjects } from '../utils/ownerTools'
+import {
+  moveProjectRenameStorage,
+  readProjectRenamed,
+  renameProjectInList,
+} from '../utils/projectRenameKeysUtils'
 
 export type ProjectsContextValue = {
   /** True once the first fetch has completed, whether it succeeded or failed. */
@@ -29,15 +35,16 @@ export const ProjectsContext = createContext<ProjectsContextValue | null>(null)
 export function ProjectsProvider({ children }: { children: ReactNode }) {
   const { token } = useAuth()
   const { ws } = useApi()
-  const { settings, setUserPreferences } = useAppSettings()
+  const { settings, storage, setUserPreferences } = useAppSettings()
 
   const [allProjects, setProjects] = useState<GetProjectResponse[]>([])
   const projects = useMemo(() => visibleProjects(allProjects), [allProjects])
   const [isLoaded, setIsLoaded] = useState(false)
   const [loadError, setLoadError] = useState<Error | null>(null)
-  const [activeProjectId, setActiveProjectId] = useState<string | undefined>(
-    settings.userPreferences.lastActiveProjectId,
-  )
+  const [selection, setSelection] = useState<ActiveProjectSelection>(() => ({
+    id: settings.userPreferences.lastActiveProjectId,
+  }))
+  const activeProjectId = selection.id
 
   const refresh = useCallback(async () => {
     try {
@@ -56,18 +63,35 @@ export function ProjectsProvider({ children }: { children: ReactNode }) {
     void refresh()
   }, [token, refresh])
 
-  useEffect(() => ws.on('projects:updated', () => void refresh()), [ws, refresh])
+  const lastActiveProjectId = settings.userPreferences.lastActiveProjectId
 
-  // If the persisted active id no longer matches a project, fall back to the
-  // most recently updated one. Only runs after the first load has completed.
+  useEffect(
+    () =>
+      ws.on('projects:updated', (data: unknown) => {
+        const rename = readProjectRenamed(data)
+        if (rename) {
+          moveProjectRenameStorage(storage, rename)
+          setProjects((current) => renameProjectInList(current, rename))
+          setSelection((current) => renameActiveProjectSelection(current, rename))
+          if (lastActiveProjectId === rename.fromId) {
+            setUserPreferences({ lastActiveProjectId: rename.toId })
+          }
+        }
+        void refresh()
+      }),
+    [ws, refresh, storage, lastActiveProjectId, setUserPreferences],
+  )
+
+  // If the active id no longer matches a project, fall back to the most recently
+  // updated one until it is listed again. Only runs after the first load has completed.
   useEffect(() => {
     if (!isLoaded) return
-    setActiveProjectId((current) => resolveActiveProjectId(current, projects))
-  }, [isLoaded, projects, activeProjectId])
+    setSelection((current) => resolveActiveProjectSelection(current, projects))
+  }, [isLoaded, projects, selection])
 
   const selectProject = useCallback(
     (id: string | undefined) => {
-      setActiveProjectId(id)
+      setSelection({ id })
       setUserPreferences({ lastActiveProjectId: id })
     },
     [setUserPreferences],

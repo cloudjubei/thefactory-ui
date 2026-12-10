@@ -180,6 +180,28 @@ describe('storyPlanGateView', () => {
   })
 })
 
+describe('storyPlanGateView — work already built', () => {
+  it('lists what the planner found already built, by feature or the story, with where it is', () => {
+    const view = storyPlanGateView(
+      reading({
+        built: [
+          { featureId: 'f1', evidence: 'On dev in 4f2a.', at: T },
+          { evidence: 'All of it ships on dev.', at: T },
+        ],
+      }),
+    )
+    expect(view.built).toEqual([
+      { featureId: 'f1', about: 'Theme tokens', evidence: 'On dev in 4f2a.' },
+      { about: STORY_PLAN_GATE_COPY.wholeStory, evidence: 'All of it ships on dev.' },
+    ])
+  })
+
+  it('lists nothing when the planner flagged nothing, or its host keeps no flags', () => {
+    expect(storyPlanGateView(reading()).built).toEqual([])
+    expect(storyPlanGateView(reading({ built: undefined })).built).toEqual([])
+  })
+})
+
 describe('withPlanQuestionAnswer', () => {
   it('shows the answer at once on the question, leaving the others', () => {
     const answered = withPlanQuestionAnswer(reading(), 'q1', 'No')

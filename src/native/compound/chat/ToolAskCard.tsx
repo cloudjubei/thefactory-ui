@@ -20,6 +20,7 @@ import {
   IconWrench,
 } from '../../icons'
 import RichText from '../files/RichText'
+import SupervisorFindingLine from '../supervisor/SupervisorFindingLine'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
 import { nativeRadii, nativeSpace } from '../../../tokens/native'
 import { TOOL_ASK_COPY } from '../../../headless/utils/toolAskCardConstants'
@@ -151,6 +152,7 @@ export default function ToolAskCard({
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ padding: nativeSpace[3], gap: nativeSpace[3] }}
       >
+        {view.finding ? <SupervisorFindingLine finding={view.finding} /> : null}
         <Text style={{ fontSize: 16, fontWeight: '600', color: theme.text.primary }}>
           {view.headline}
         </Text>

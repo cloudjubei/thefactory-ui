@@ -38,6 +38,7 @@ export const STORY_PLAN_REVIEW_HIDDEN_LINE = (count: number): string =>
   `${count} unchanged ${count === 1 ? 'feature' : 'features'} hidden · show all`
 
 export const STORY_PLAN_REVIEW_COUNT_LABELS = {
+  built: (n: number) => `${n} already built`,
   new: (n: number) => `${n} new ${n === 1 ? 'feature' : 'features'}`,
   changed: (n: number) => `${n} changed`,
   dropped: (n: number) => `${n} dropped`,
@@ -99,3 +100,6 @@ export const STORY_PLAN_REVIEW_TARGET_ATTR = 'data-story-plan-target'
 
 /** Where the Overview's jump lands. */
 export const STORY_PLAN_OVERVIEW_TARGET = 'overview'
+
+/** The colour of the already-built count: it asks for a look before anything is built again. */
+export const STORY_PLAN_REVIEW_BUILT_TONE: StoryPlanReviewTone = 'on_hold'

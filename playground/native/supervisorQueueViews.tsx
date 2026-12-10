@@ -1,7 +1,16 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { ScrollView, Text, View } from 'react-native'
-import { FilesProvider, useProjects } from 'thefactory-ui/headless'
+import {
+  FilesProvider,
+  runProposalAskView,
+  runProposalView,
+  supervisorFindingView,
+  toolAskWithFinding,
+  useProjects,
+} from 'thefactory-ui/headless'
 import ApprovalPanel from '../../src/native/compound/chat/ApprovalPanel'
+import ToolAskCard from '../../src/native/compound/chat/ToolAskCard'
+import RunNeedsYouCard from '../../src/native/compound/process/RunNeedsYouCard'
 import GroupStoryRunDialog from '../../src/native/compound/groupStories/GroupStoryRunDialog'
 import StoryReadinessBadge from '../../src/native/compound/stories/StoryReadinessBadge'
 import { ModelChip } from '../../src/native/compound/ModelChip'
@@ -17,6 +26,7 @@ import {
   BOARD_ADDED_ENTRY,
   BOARD_ROW_ENTRIES,
   boardLaunchChipProps,
+  IMAGES_FINDING,
   planFirstCase,
   planFirstGrant,
   planFirstLaunchRoutes,
@@ -24,6 +34,8 @@ import {
   readinessCase,
   readinessFixture,
   supervisorButtonCase,
+  supervisorChatAskCase,
+  supervisorChatAskGrant,
   supervisorDrawerCase,
   toneQueue,
   useBoardButtonSupervisor,
@@ -32,6 +44,7 @@ import {
   useBoardWorkQueue,
   type PlanFirstCase,
   type SupervisorButtonCase,
+  type SupervisorChatAskCase,
   type SupervisorDrawerCase,
 } from '../scenes/supervisorQueueFixtures'
 import type { NativeView } from './views'
@@ -163,6 +176,40 @@ function LaunchCard({ which }: { which: PlanFirstCase }) {
   )
 }
 
+/** A supervisor's ask in its chat, on the run's own gate card, led by what was found on the stop. */
+function ChatAsk({ which }: { which: SupervisorChatAskCase }) {
+  const grant = supervisorChatAskGrant(which)
+  const proposal = runProposalView(grant.toolName, grant.args, undefined, grant.detail.detail)
+  if (!proposal) return null
+  return (
+    <Phone>
+      <ToolAskCard
+        view={toolAskWithFinding(runProposalAskView(proposal, grant.args), grant)}
+        busy={false}
+        onApprove={noop}
+        onDeny={noop}
+        onLater={noop}
+      />
+    </Phone>
+  )
+}
+
+/** A plan gate's "Needs you" on the run's page, led by what its plan shows already built. */
+function NeedsYou() {
+  const { theme } = useNativeTheme()
+  return (
+    <Phone>
+      <RunNeedsYouCard
+        tone="review"
+        where={<Text style={{ fontSize: 12, color: theme.text.secondary }}>Plan gate</Text>}
+        finding={supervisorFindingView(IMAGES_FINDING)}
+      >
+        <Text style={{ fontSize: 15, color: theme.text.primary }}>The plan waits for you.</Text>
+      </RunNeedsYouCard>
+    </Phone>
+  )
+}
+
 export const SUPERVISOR_QUEUE_VIEWS: readonly NativeView[] = [
   {
     id: 'supervisor-button',
@@ -180,6 +227,19 @@ export const SUPERVISOR_QUEUE_VIEWS: readonly NativeView[] = [
       const which = supervisorDrawerCase(address.get('state'))
       return <Drawer key={which} which={which} />
     },
+  },
+  {
+    id: 'supervisor-ask-in-chat',
+    title: 'Supervisor ask in its chat (?state=plan-already-built|agent-found, ?theme=dark)',
+    render: (address) => {
+      const which = supervisorChatAskCase(address.get('state'))
+      return <ChatAsk key={which} which={which} />
+    },
+  },
+  {
+    id: 'run-needs-you-finding',
+    title: 'Run “Needs you” led by what was found (?theme=dark)',
+    render: () => <NeedsYou />,
   },
   {
     id: 'queue-chip',

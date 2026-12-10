@@ -116,3 +116,22 @@ export function groupPlanOrderView(
     newProjects: newProjects.map((p) => newProjectView(p, group.legs, steps, nameOf)),
   }
 }
+
+/**
+ * A group run as approving its plan would start it, for its order: the new
+ * projects its leg planners planned on its group story added to its own, and
+ * its legs in the order the plan view reads — the run's own when the view has
+ * none. The run as it is when they planned none. Pure.
+ */
+export function groupPlanRunAsPlanned(
+  run: { legs: readonly OrderLeg[] } & Pick<ProcessGroupRun, 'newProjects'>,
+  view:
+    | { newProjects?: readonly ProcessGroupNewProject[]; order?: readonly OrderLeg[] }
+    | undefined,
+): { legs: readonly OrderLeg[] } & Pick<ProcessGroupRun, 'newProjects'> {
+  if (!view?.newProjects?.length) return run
+  return {
+    legs: view.order ?? run.legs,
+    newProjects: [...(run.newProjects ?? []), ...view.newProjects],
+  }
+}

@@ -108,6 +108,16 @@ export default function PlanGatePanel({
               ))}
             </div>
           </div>
+          {view.built.length > 0 ? (
+            <Section title={STORY_PLAN_GATE_COPY.alreadyBuilt}>
+              {view.built.map((row, i) => (
+                <span key={i} className="text-[12.5px] text-(--text-primary)">
+                  <span className="font-semibold">{row.about}</span>{' '}
+                  <span className="text-(--text-secondary)">— {row.evidence}</span>
+                </span>
+              ))}
+            </Section>
+          ) : null}
           {view.changeRequests.length > 0 ? (
             <Section title={STORY_PLAN_GATE_COPY.changeRequests}>
               {view.changeRequests.map((note, i) => (

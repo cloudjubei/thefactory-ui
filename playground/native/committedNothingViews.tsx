@@ -90,7 +90,7 @@ function Offer({ id }: { id: AlreadyMergedOfferStateId }) {
 
 /**
  * A group leg that committed nothing at `?view=group-leg-committed-nothing&state=settling|settled`,
- * its group's count, headline and wait line at `&state=group-going|group-all-merged|group-all-nothing-changed|group-mixed|group-waits-on-nothing-changed`,
+ * its group's count, headline and wait line at `&state=group-going|group-all-merged|group-all-nothing-changed|group-mixed|group-waits-on-nothing-changed|group-rejected|group-left-out|group-all-skipped`,
  * and the run page's offer to finish a run with nothing to merge at
  * `?view=already-merged-offer&state=already-merged|committed-nothing`, on a phone.
  */
@@ -98,7 +98,7 @@ export const COMMITTED_NOTHING_VIEWS: NativeView[] = [
   {
     id: 'group-leg-committed-nothing',
     title:
-      'Group leg that committed nothing (?state=settling|settled|group-going|group-all-merged|group-all-nothing-changed|group-mixed|group-waits-on-nothing-changed)',
+      'Group leg that committed nothing (?state=settling|settled|group-going|group-all-merged|group-all-nothing-changed|group-mixed|group-waits-on-nothing-changed|group-rejected|group-left-out|group-all-skipped)',
     render: (address) => {
       const asked = address.get('state') ?? 'settled'
       if (asked in COMMITTED_NOTHING_GROUP_STATES) {

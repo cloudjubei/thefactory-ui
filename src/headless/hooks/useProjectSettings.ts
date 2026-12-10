@@ -6,11 +6,10 @@ import {
   type ProjectSettings,
 } from '../types/settings'
 import type { SyncKVStorage } from './useStorageBackedState'
-
-const STORAGE_PREFIX = 'thefactory.projectSettings.'
+import { PROJECT_SETTINGS_STORAGE_PREFIX } from '../utils/projectStorageKeysConstants'
 
 function storageKey(projectId: string): string {
-  return `${STORAGE_PREFIX}${projectId}`
+  return `${PROJECT_SETTINGS_STORAGE_PREFIX}${projectId}`
 }
 
 function readSettings(storage: SyncKVStorage, projectId: string | undefined): ProjectSettings {

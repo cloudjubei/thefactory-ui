@@ -48,4 +48,43 @@ describe('SupervisorAskCard', () => {
     expect(screen.getByText('— A base-fix run first')).toBeTruthy()
     expect(screen.getByText('2 tool calls wait for approval')).toBeTruthy()
   })
+
+  it('flags work its agent found already built, the full text a press away', () => {
+    const base = ask()
+    render(
+      <SupervisorAskCard
+        ask={{
+          ...base,
+          finding: {
+            alreadyBuilt: true,
+            label: 'Already built',
+            summary: 'Shipped on dev in 4f2a.',
+            why: 'Commit 4f2a sends images to each CLI.',
+          },
+        }}
+      />,
+    )
+    expect(screen.getByText('Already built')).toBeTruthy()
+    expect(screen.getByText('Shipped on dev in 4f2a.')).toBeTruthy()
+    expect(screen.queryByText('Commit 4f2a sends images to each CLI.')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Why' }))
+    expect(screen.getByText('Commit 4f2a sends images to each CLI.')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Less' }))
+    expect(screen.queryByText('Commit 4f2a sends images to each CLI.')).toBeNull()
+  })
+
+  it('shows what its agent found with nothing to open when the line says it all', () => {
+    const base = ask()
+    render(
+      <SupervisorAskCard
+        ask={{
+          ...base,
+          finding: { alreadyBuilt: false, label: 'Agent found', summary: 'Approving stands.' },
+        }}
+      />,
+    )
+    expect(screen.getByText('Agent found')).toBeTruthy()
+    expect(screen.getByText('Approving stands.')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Why' })).toBeNull()
+  })
 })

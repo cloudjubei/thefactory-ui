@@ -21,6 +21,7 @@ import {
   processStepStuckView,
   useProcessRunAlreadyLanded,
   useProcessRunStopCause,
+  useRunSupervisorFinding,
   type ProcessAlreadyMergedAction,
   parkNoteCopy,
   liveCheckWatchView,
@@ -538,6 +539,7 @@ function ProcessPipelineAt({
   const runTitle = useRunTitle(run)
   const causeRoot = stack.length > 0 ? drilledRoot : run
   const causeHolder = (nested.run ? nested : own).answering?.stopped ?? nested.run ?? run
+  const supervisorFinding = useRunSupervisorFinding(nested.run ?? run)
   const stopCause = useProcessRunStopCause(
     causeRoot,
     causeHolder,
@@ -866,6 +868,7 @@ function ProcessPipelineAt({
                 </>
               }
               tone={stopTone}
+              {...(supervisorFinding ? { finding: supervisorFinding } : {})}
               {...(answering
                 ? { label: PARK_ANSWERS_COPY.answerSent }
                 : isOutsideWaitPending(stopRun.park)
@@ -1023,6 +1026,7 @@ function ProcessPipelineAt({
             <div className="mx-auto w-full max-w-[1120px] px-3 pb-4 pt-3 sm:px-6">
               <RunReportReview
                 run={run}
+                {...(supervisorFinding ? { finding: supervisorFinding } : {})}
                 now={now}
                 choices={processRunParkChoices(run)}
                 {...(stopManager ? { manager: stopManager } : {})}
@@ -1060,6 +1064,7 @@ function ProcessPipelineAt({
                   projectId={evidenceHomeOf(run)}
                   storyId={run.storyId}
                   storyRunId={run.id}
+                  {...(supervisorFinding ? { finding: supervisorFinding } : {})}
                   {...(run.featureSplits ? { featureSplits: run.featureSplits } : {})}
                   choices={processRunParkChoices(run)}
                   {...(stopManager ? { manager: stopManager } : {})}

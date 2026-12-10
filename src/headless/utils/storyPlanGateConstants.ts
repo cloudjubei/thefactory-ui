@@ -66,6 +66,8 @@ export const STORY_PLAN_GATE_COPY = {
   features: 'Features',
   notReady: 'Still missing after the plan',
   changeRequests: 'You asked for',
+  alreadyBuilt: 'Already built',
+  wholeStory: 'The story',
   before: 'Before',
   after: 'After',
   loading: 'Reading the plan…',

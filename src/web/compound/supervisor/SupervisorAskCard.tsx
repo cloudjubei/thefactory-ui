@@ -7,6 +7,7 @@ import type {
   SupervisorAskView,
 } from '../../../headless/utils/supervisorPanelTypes'
 import { IconChevronRight } from '../../icons'
+import SupervisorFindingLine from './SupervisorFindingLine'
 
 export type SupervisorAskCardProps = {
   ask: SupervisorAskView
@@ -16,7 +17,11 @@ export type SupervisorAskCardProps = {
   onAnswer?: (ask: SupervisorAskView, answer: SupervisorAnswerView) => void
 }
 
-/** A stop the supervisor hands to the person: the run, where it stopped, the question and its answers ready, then Open run. */
+/**
+ * A stop the supervisor hands to the person: the run, where it stopped, the
+ * question, what its agent found — flagged when the work is already built,
+ * the full text a press away — its answers ready, then Open run.
+ */
 export default function SupervisorAskCard({ ask, onOpenRun, onAnswer }: SupervisorAskCardProps) {
   return (
     <div
@@ -30,6 +35,7 @@ export default function SupervisorAskCard({ ask, onOpenRun, onAnswer }: Supervis
         </span>
       </div>
       <div className="text-[13px] text-(--text-primary)">{ask.question}</div>
+      {ask.finding ? <SupervisorFindingLine finding={ask.finding} /> : null}
       <div className="flex flex-col gap-1.5">
         {ask.answers.map((answer) => {
           const body = (

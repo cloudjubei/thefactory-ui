@@ -17,7 +17,7 @@ import { SEND_TO_DEVELOPER_SPENT_RUN, sendToDeveloperRun } from './sendToDevelop
 
 const noop = () => {}
 const handedOn = async () => true
-const MEMORY: SyncKVStorage = { get: () => null, set: noop }
+const MEMORY: SyncKVStorage = { get: () => null, set: noop, keys: () => [] }
 const NO_TOKEN = { read: () => null, write: noop }
 
 /** Signed out with no backend and no project in view: each state draws only what it is given. */

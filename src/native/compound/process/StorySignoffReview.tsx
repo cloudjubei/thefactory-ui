@@ -96,6 +96,7 @@ import {
   type StorySignoff,
   type UseReviewEvidence,
   useRunNeedsYou,
+  type SupervisorFindingView,
 } from '../../../headless'
 import { useReferenceRendering } from '../../../headless/contexts/ReferenceRenderingContext'
 import { nativeRadii } from '../../../tokens/native'
@@ -202,6 +203,8 @@ export type StorySignoffReviewProps = {
   manager?: ProcessManagerEscalationView
   /** Open the run's chat to ask the manager about the decision. */
   onAskManager?: () => void
+  /** What was found on the sign-off — already built, or the answer recommended — leading its "Needs you". */
+  finding?: SupervisorFindingView
   /** What bringing the work in came to — shown inside the decision. */
   integration?: ReactNode
   /** The run's steps, folded under their line — right below the decision. */
@@ -343,6 +346,7 @@ function StorySignoffPanel({
   droppedAccepted = [],
   manager,
   onAskManager,
+  finding,
   integration,
   steps,
   details,
@@ -980,6 +984,7 @@ function StorySignoffPanel({
         tone="review"
         where={<VerdictBadge verdict={signoff.verdict} tally={signoff.digest.tally} />}
         {...(onAskManager ? { onAskManager } : {})}
+        {...(finding ? { finding } : {})}
       >
         <View style={{ gap: 6 }}>
           <Text style={{ fontSize: 16, fontWeight: '600', color: theme.text.primary }}>

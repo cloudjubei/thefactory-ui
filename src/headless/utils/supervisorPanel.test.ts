@@ -5,6 +5,7 @@ import {
   supervisorFallbackPick,
   supervisorFallbackSlot,
   supervisorPanelView,
+  supervisorRunFinding,
 } from './supervisorPanel'
 import type { ScopeStop, SupervisorRecord } from './supervisorPanelTypes'
 
@@ -116,6 +117,37 @@ describe('supervisorPanelView', () => {
     ])
   })
 
+  it('shows what the supervisor’s agent found, already-built work flagged, why only when it says more', () => {
+    const found = (finding: Record<string, unknown>) =>
+      supervisorPanelView(RECORD, [
+        { ...STOP, forPerson: { ...STOP.forPerson!, finding } } as ScopeStop,
+      ]).asks[0]?.finding
+    expect(
+      found({
+        kind: 'already-built',
+        summary: 'Shipped on dev in 4f2a.',
+        why: 'Commit 4f2a sends images to each CLI.',
+        from: 'call',
+        at: 1,
+      }),
+    ).toEqual({
+      alreadyBuilt: true,
+      label: 'Already built',
+      summary: 'Shipped on dev in 4f2a.',
+      why: 'Commit 4f2a sends images to each CLI.',
+    })
+    expect(
+      found({
+        kind: 'recommend',
+        summary: 'Approving stands.',
+        why: 'Approving stands.',
+        from: 'text',
+        at: 1,
+      }),
+    ).toEqual({ alreadyBuilt: false, label: 'Agent found', summary: 'Approving stands.' })
+    expect(supervisorPanelView(RECORD, [STOP]).asks[0]?.finding).toBeUndefined()
+  })
+
   it('names the stop’s reason when it has no step', () => {
     const view = supervisorPanelView(RECORD, [{ ...STOP, stepName: undefined, stepId: undefined }])
     expect(view.asks[0]?.where).toBe('step-failed')
@@ -223,5 +255,34 @@ describe('supervisorFallbackSlot', () => {
     slot.onPick('opus')
     slot.onPickEffort('high')
     expect(set).not.toHaveBeenCalled()
+  })
+})
+
+describe('supervisorRunFinding', () => {
+  const finding = {
+    kind: 'already-built' as const,
+    summary: 'On dev in 4f2a.',
+    why: 'Commit 4f2a.',
+    from: 'plan' as const,
+    at: 1,
+  }
+  const view = supervisorPanelView(RECORD, [
+    { ...STOP, forPerson: { ...STOP.forPerson!, finding } } as ScopeStop,
+  ])
+
+  it('is what was found on the run’s own stop, at the park it waits at', () => {
+    expect(supervisorRunFinding(view, { id: 'r2', park: { parkedAt: 5_000 } })).toEqual({
+      alreadyBuilt: true,
+      label: 'Already built',
+      summary: 'On dev in 4f2a.',
+      why: 'Commit 4f2a.',
+    })
+  })
+
+  it('is nothing for another run, a park it left, or no view', () => {
+    expect(supervisorRunFinding(view, { id: 'r1', park: { parkedAt: 5_000 } })).toBeUndefined()
+    expect(supervisorRunFinding(view, { id: 'r2', park: { parkedAt: 6_000 } })).toBeUndefined()
+    expect(supervisorRunFinding(view, { id: 'r2' })).toBeUndefined()
+    expect(supervisorRunFinding(undefined, { id: 'r2', park: { parkedAt: 5_000 } })).toBeUndefined()
   })
 })

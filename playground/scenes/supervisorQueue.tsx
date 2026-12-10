@@ -1,6 +1,12 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { MemoryRouter } from 'react-router-dom'
-import { FilesProvider, useProjects } from 'thefactory-ui/headless'
+import {
+  FilesProvider,
+  runProposalAskView,
+  runProposalView,
+  toolAskWithFinding,
+  useProjects,
+} from 'thefactory-ui/headless'
 import { workQueueEntryKey } from 'thefactory-tools/utils'
 import {
   BoardView,
@@ -13,6 +19,7 @@ import {
 } from 'thefactory-ui/web'
 import type { SupervisorDrawerTab } from 'thefactory-ui/headless'
 import ApprovalPanel from '../../src/web/compound/chat/ApprovalPanel'
+import ToolAskCard from '../../src/web/compound/chat/ToolAskCard'
 import { FAKE_PROJECT_ID } from '../../src/fakeBackend/fixtures/projects'
 import type { Scene } from '../showcase/types'
 import { fakeDataGroupPreview } from './fakeDataInProductFixtures'
@@ -23,6 +30,7 @@ import {
   PLAN_FIRST_CASES,
   READINESS_CASES,
   SUPERVISOR_BUTTON_CASES,
+  SUPERVISOR_CHAT_ASK_CASES,
   SUPERVISOR_DRAWER_CASES,
   planFirstCase,
   planFirstGrant,
@@ -32,6 +40,8 @@ import {
   readinessCase,
   readinessFixture,
   supervisorButtonCase,
+  supervisorChatAskCase,
+  supervisorChatAskGrant,
   supervisorDrawerCase,
   toneQueue,
   useBoardButtonSupervisor,
@@ -42,6 +52,7 @@ import {
   type PlanFirstCase,
   type ReadinessCase,
   type SupervisorButtonCase,
+  type SupervisorChatAskCase,
   type SupervisorDrawerCase,
 } from './supervisorQueueFixtures'
 
@@ -242,6 +253,24 @@ function LaunchCard({ which }: { which: PlanFirstCase }) {
   )
 }
 
+/** A supervisor's ask in its chat, as the run's own gate card shows it, led by what was found on the stop. */
+function ChatAsk({ which }: { which: SupervisorChatAskCase }) {
+  const grant = supervisorChatAskGrant(which)
+  const proposal = runProposalView(grant.toolName, grant.args, undefined, grant.detail.detail)
+  if (!proposal) return null
+  return (
+    <Column>
+      <ToolAskCard
+        view={toolAskWithFinding(runProposalAskView(proposal, grant.args), grant)}
+        busy={false}
+        onApprove={noop}
+        onDeny={noop}
+        onLater={noop}
+      />
+    </Column>
+  )
+}
+
 /** The group story's Run dialog: one toggle for every part; Start says what it sent. */
 function GroupRunDialog() {
   return (
@@ -296,7 +325,7 @@ export const SUPERVISOR_QUEUE_SCENES: Scene[] = [
       'SupervisorDrawer · useSupervisor · useWorkQueue · ManagerOutcomeCardView · ModelChip (launch)',
     group: 'Process',
     description:
-      'A scope’s supervisor, docked on the right like the project chat (a bottom sheet on the phone). The header: close, the shield tile, “Supervisor” over the scope’s name, the switch, Open its chat, one line of what the switch means now, and “n of 10 working” over a ten-slot meter — a run parked waiting on you, other work or a slot holds none. On the Overseer only, the fallback model row on the launch model chip, with Clear, and its line. Three tabs: Asks (purple count) with each ask’s ready answers and Open run; Queue (count) with “Starts in this order, when a slot is free and nothing blocks it.”, Add, and move up, down and remove; What it did on the manager’s Handled cards. A row’s Queue chip opens it on Queue with that row outlined. It belongs to the scope it was opened for: moving to another project, group or the Overseer closes it, and it stays closed on coming back.',
+      'A scope’s supervisor, docked on the right like the project chat (a bottom sheet on the phone). The header: close, the shield tile, “Supervisor” over the scope’s name, the switch, Open its chat, one line of what the switch means now, and “n of 10 working” over a ten-slot meter — a run parked waiting on you, other work or a slot holds none. On the Overseer only, the fallback model row on the launch model chip, with Clear, and its line. Three tabs: Asks (purple count) with each ask’s ready answers, what the supervisor’s agent found when it looked (“Already built” in orange, else “Agent found”, the full text behind Why) and Open run; Queue (count) with “Starts in this order, when a slot is free and nothing blocks it.”, Add, and move up, down and remove; What it did on the manager’s Handled cards. A row’s Queue chip opens it on Queue with that row outlined. It belongs to the scope it was opened for: moving to another project, group or the Overseer closes it, and it stays closed on coming back.',
     states: SUPERVISOR_DRAWER_CASES.map((item) => ({
       id: item.id,
       title: item.label,
@@ -315,6 +344,33 @@ export const SUPERVISOR_QUEUE_SCENES: Scene[] = [
     play: (values) => (
       <Drawer key={supervisorDrawerCase(values.case)} which={supervisorDrawerCase(values.case)} />
     ),
+  },
+  {
+    id: 'supervisor-ask-in-chat',
+    title: 'Supervisor ask in its chat',
+    component: 'ToolAskCard · runProposalAskView · toolAskWithFinding · SupervisorFindingLine',
+    group: 'Process',
+    description:
+      'The supervisor’s ask waits in its scope’s chat on the run’s own card. What was found on the stop leads it on every tool — “Already built” in orange when the work is there, else “Agent found” — in one line, its full text closed behind Why; the run’s gate card, what approving does and the buttons stay as they are under it.',
+    states: SUPERVISOR_CHAT_ASK_CASES.map((item) => ({
+      id: item.id,
+      title: item.label,
+      description: item.note,
+      render: () => <ChatAsk key={item.id} which={item.id} />,
+    })),
+    controls: [
+      {
+        id: 'case',
+        label: 'Ask',
+        kind: 'choice',
+        options: SUPERVISOR_CHAT_ASK_CASES.map(({ id, label }) => ({ id, label })),
+        default: 'plan-already-built',
+      },
+    ],
+    play: (values) => {
+      const which = supervisorChatAskCase(values.case)
+      return <ChatAsk key={which} which={which} />
+    },
   },
   {
     id: 'queue-chip',

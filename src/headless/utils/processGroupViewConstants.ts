@@ -38,6 +38,9 @@ export const PROCESS_GROUP_COMMITTED_NOTHING_LEG_VIEW: Partial<
   'rebuild-failed': { label: 'Nothing changed · build failed', tone: 'stuck' },
 }
 
+/** How a leg the group's sign-off left out reads: done for the legs needing it, never merged. */
+export const PROCESS_GROUP_LEFT_OUT_LEG_VIEW = { label: 'Left out', tone: 'empty' } as const
+
 /** Where a leg stands while its project's work moves on by itself: a group with one is not just waiting. */
 export const PROCESS_GROUP_MOVING_LEG_STATUSES: readonly ProcessGroupLegStatus[] = [
   'starting',
@@ -60,9 +63,9 @@ export const PROCESS_GROUP_LEG_FOLLOWS_OPEN_RUN =
 /** The label for opening a leg's own run when it waits on nothing of yours. */
 export const PROCESS_GROUP_LEG_OPEN_LABEL = 'Open its pipeline'
 
-/** A group run's projects beside its count of them: "3 projects · 2 of 3 done". */
+/** A group run's projects beside its count of them: "3 projects · 2 of 3 done"; the count alone when none is counted. */
 export const PROCESS_GROUP_TOTALS_LINE = (total: number, count: string): string =>
-  `${total} project${total === 1 ? '' : 's'} · ${count}`
+  total === 0 ? count : `${total} project${total === 1 ? '' : 's'} · ${count}`
 
 /** The one action a group run's chat card offers. */
 export const PROCESS_GROUP_CARD_CTA = 'Open the group run'

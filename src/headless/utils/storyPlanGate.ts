@@ -19,6 +19,7 @@ import {
 import type {
   StoryPlanDecision,
   StoryPlanFeatureRow,
+  StoryPlanBuiltRow,
   StoryPlanGateView,
   StoryPlanQuestionRow,
   StoryPlanRunPhase,
@@ -80,6 +81,22 @@ function questionRow(
   }
 }
 
+/** What the planner found already built, each by its feature's title — or the story — with where it is. Pure. */
+export function storyPlanBuiltRows(
+  view: Pick<StoryPlanReading['view'], 'features' | 'built'>,
+): StoryPlanBuiltRow[] {
+  const titles = new Map(view.features.map((f) => [f.id, f.title]))
+  return (view.built ?? []).map((b) =>
+    b.featureId !== undefined
+      ? {
+          featureId: b.featureId,
+          about: titles.get(b.featureId) ?? b.featureId,
+          evidence: b.evidence,
+        }
+      : { about: STORY_PLAN_GATE_COPY.wholeStory, evidence: b.evidence },
+  )
+}
+
 /**
  * The plan gate: a one-line sum of how the plan leaves the features, each spec
  * change before and after, each feature marked — new first — with what changed,
@@ -122,6 +139,7 @@ export function storyPlanGateView(reading: Pick<StoryPlanReading, 'view'>): Stor
         ...view.features.filter((f) => f.mark === 'new'),
       ].map(side),
     },
+    built: storyPlanBuiltRows(view),
   }
 }
 

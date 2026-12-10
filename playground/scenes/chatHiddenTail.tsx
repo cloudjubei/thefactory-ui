@@ -9,7 +9,7 @@ import {
 import type { Scene } from '../showcase/types'
 
 const noop = () => {}
-const MEMORY: SyncKVStorage = { get: () => null, set: noop }
+const MEMORY: SyncKVStorage = { get: () => null, set: noop, keys: () => [] }
 const ACTIONS: ChatActions = {
   openReview: noop,
   reviewTargetOf: (runId) => runId ?? 'turn-1',

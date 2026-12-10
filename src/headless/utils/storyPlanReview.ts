@@ -6,7 +6,7 @@ import type {
 } from 'thefactory-tools/types'
 
 import { planGateFeatureViews } from './planGateChanges'
-import { storyPlanGateView } from './storyPlanGate'
+import { storyPlanBuiltRows, storyPlanGateView } from './storyPlanGate'
 import {
   STORY_PLAN_FEATURE_FIELD_LABELS,
   STORY_PLAN_STORY_FIELD_LABELS,
@@ -16,6 +16,7 @@ import {
   STORY_PLAN_OVERVIEW_TARGET,
   STORY_PLAN_REVIEW_BUTTONS,
   STORY_PLAN_REVIEW_COPY,
+  STORY_PLAN_REVIEW_BUILT_TONE,
   STORY_PLAN_REVIEW_COUNT_LABELS,
   STORY_PLAN_REVIEW_MARK_LABELS,
   STORY_PLAN_REVIEW_QUESTIONS_LINE,
@@ -108,7 +109,8 @@ function reviewQuestion(
 
 /**
  * The story's plan as its page reviews it while it waits for the person: the
- * counts — new, changed, dropped, the story's own fields, unchanged — each
+ * counts — already built first, new, changed, dropped, the story's own fields,
+ * unchanged — each
  * jumping to its first item, every feature the plan marks or asks about with
  * what it changes, the features it adds after the story's own, the questions
  * as rows of answers with what each does, and the questions line. Pure.
@@ -172,7 +174,22 @@ export function storyPlanReviewView(
       : []
   }
   const unchanged = view.features.filter((f) => f.mark === 'unchanged').length
+  const built = storyPlanBuiltRows(view)
+  const firstBuilt = built[0]
   const counts: StoryPlanReviewCount[] = [
+    ...(firstBuilt
+      ? [
+          {
+            key: 'built' as const,
+            label: STORY_PLAN_REVIEW_COUNT_LABELS.built(built.length),
+            tone: STORY_PLAN_REVIEW_BUILT_TONE,
+            target:
+              firstBuilt.featureId !== undefined
+                ? storyPlanFeatureTarget(firstBuilt.featureId)
+                : STORY_PLAN_OVERVIEW_TARGET,
+          },
+        ]
+      : []),
     ...counted('new'),
     ...counted('changed'),
     ...counted('dropped'),
@@ -218,6 +235,7 @@ export function storyPlanReviewView(
       .map((q) => reviewQuestion(q, answering)),
     unchanged,
     hidden: own.filter((f) => f.mark === 'unchanged' && !features[f.id]).length,
+    built,
   }
 }
 

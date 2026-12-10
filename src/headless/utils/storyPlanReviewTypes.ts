@@ -2,7 +2,7 @@ import type { ProcessRun, StoryPlanFeatureMark } from 'thefactory-tools/types'
 
 import type { ListReveal } from './listReorderTypes'
 import type { PlanGateFeatureView } from './planGateChangesTypes'
-import type { StoryPlanDecision, StoryPlanSpecRow } from './storyPlanGateTypes'
+import type { StoryPlanBuiltRow, StoryPlanDecision, StoryPlanSpecRow } from './storyPlanGateTypes'
 
 /** The colour a plan count and mark are drawn in: a status tone, or muted grey. */
 export type StoryPlanReviewTone = 'review' | 'on_hold' | 'stuck' | 'muted'
@@ -11,7 +11,7 @@ export type StoryPlanReviewTone = 'review' | 'on_hold' | 'stuck' | 'muted'
 export type StoryPlanReviewTarget = string
 
 /** What a count on the strip's second line counts. */
-export type StoryPlanReviewCountKey = 'new' | 'changed' | 'dropped' | 'spec' | 'unchanged'
+export type StoryPlanReviewCountKey = 'built' | 'new' | 'changed' | 'dropped' | 'spec' | 'unchanged'
 
 /** One count on the strip's second line: coloured text, jumping to its first item when it has one. */
 export type StoryPlanReviewCount = {
@@ -88,6 +88,8 @@ export type StoryPlanReviewView = {
   unchanged: number
   /** The unchanged features no question is about: hidden while only what the plan changes shows. */
   hidden: number
+  /** What the planner found already built, under the counts. */
+  built: StoryPlanBuiltRow[]
 }
 
 /** Where the story's planning stands on its page: the plan waits for the person, or a quiet line. */

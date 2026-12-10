@@ -13,7 +13,7 @@ import type { Scene } from '../showcase/types'
 import { RETRY_AFTER_UNCHANGED, RETRY_NOTE_DRAFT } from './retryNoteDetailFixtures'
 
 const noop = () => {}
-const MEMORY: SyncKVStorage = { get: () => null, set: noop }
+const MEMORY: SyncKVStorage = { get: () => null, set: noop, keys: () => [] }
 const NO_TOKEN = { read: () => null, write: noop }
 
 /** Signed out with no backend: the composer draws only what it is given. */

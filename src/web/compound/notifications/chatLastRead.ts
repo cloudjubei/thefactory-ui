@@ -14,8 +14,8 @@ import {
 } from '../../../headless/hooks/useChatLastRead'
 import { getChatContextKey } from 'thefactory-tools/utils'
 import type { ChatContext } from '../../../headless/api'
+import { CHAT_LAST_READ_STORAGE_PREFIX as LS_PREFIX } from '../../../headless/utils/projectStorageKeysConstants'
 
-const LS_PREFIX = 'chat:last-read:'
 const EVT_KEY = 'chat-last-read-changed'
 
 function lsKey(chatKey: string) {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ProcessGroupNewProject } from 'thefactory-tools/types'
 
-import { groupPlanOrderView } from './groupPlanOrder'
+import { groupPlanOrderView, groupPlanRunAsPlanned } from './groupPlanOrder'
 
 const leg = (id: string, projectId: string, dependsOn: string[] = []) => ({
   id,
@@ -152,5 +152,52 @@ describe('groupPlanOrderView', () => {
     expect(view?.newProjects[0].lines.find((l) => l.label === 'Order')?.value).toBe(
       'No leg works in it yet',
     )
+  })
+})
+
+describe('groupPlanRunAsPlanned', () => {
+  const run = { legs: [leg('t1', 'tools'), leg('b1', 'backend')], newProjects: [VIDEO] }
+  const AUDIO = { ...VIDEO, projectId: 'audio', title: 'Audio', path: '/work/audio' }
+
+  it('shows the run as approving would start it: the projects its leg planners planned, in the order they planned', () => {
+    const order = [leg('audio', 'audio'), leg('t1', 'tools', ['audio']), leg('b1', 'backend')]
+    expect(groupPlanRunAsPlanned(run, { newProjects: [AUDIO], order })).toEqual({
+      legs: order,
+      newProjects: [VIDEO, AUDIO],
+    })
+  })
+
+  it('lists planned projects on the run’s own legs when approving could not take them in', () => {
+    expect(groupPlanRunAsPlanned({ legs: run.legs }, { newProjects: [AUDIO] })).toEqual({
+      legs: run.legs,
+      newProjects: [AUDIO],
+    })
+  })
+
+  it('is the run as it is when its leg planners planned no project', () => {
+    expect(groupPlanRunAsPlanned(run, {})).toEqual(run)
+    expect(groupPlanRunAsPlanned(run, undefined)).toEqual(run)
+  })
+
+  it('orders a planned project ahead of the legs that need it in the strip', () => {
+    const view = groupPlanOrderView(
+      groupPlanRunAsPlanned(
+        { legs: [leg('t1', 'tools'), leg('b1', 'backend')] },
+        {
+          newProjects: [AUDIO],
+          order: [
+            leg('audio', 'audio'),
+            leg('t1', 'tools', ['audio']),
+            leg('b1', 'backend', ['t1']),
+          ],
+        },
+      ),
+      NAMES,
+    )
+    expect(view?.steps.map((s) => s.map((c) => [c.projectName, c.isNew]))).toEqual([
+      [['Audio', true]],
+      [['Tools', false]],
+      [['Backend', false]],
+    ])
   })
 })

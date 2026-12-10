@@ -4,6 +4,7 @@ import { chatDraftStorageKey, serializeChatDraft } from './chatDraft'
 import { CHAT_DRAFT_MAX_AGE_MS, EMPTY_CHAT_DRAFT } from './chatDraftConstants'
 import type { SyncKVStorage } from '../hooks/useStorageBackedState'
 import type { ChatDraft } from './chatDraftTypes'
+import { moveProjectRenameStorage } from './projectRenameKeysUtils'
 
 const NOW = 1_800_000_000_000
 const KEY = '/projects/p1'
@@ -20,6 +21,9 @@ class MemoryStorage implements SyncKVStorage {
   }
   remove(key: string): void {
     this.values.delete(key)
+  }
+  keys(): string[] {
+    return [...this.values.keys()]
   }
 }
 
@@ -117,6 +121,7 @@ describe('ChatDraftStore', () => {
     const plain: SyncKVStorage = {
       get: (key) => storage.get(key),
       set: (key, value) => storage.set(key, value),
+      keys: () => storage.keys(),
     }
     const s = new ChatDraftStore({ storage: plain, now: () => now })
     s.update(KEY, withText('typed'))
@@ -179,6 +184,9 @@ describe('ChatDraftStore', () => {
       set: () => {
         throw new Error('quota')
       },
+      keys: () => {
+        throw new Error('blocked')
+      },
     }
     const s = new ChatDraftStore({ storage: failing, now: () => now })
     expect(s.get(KEY)).toEqual(EMPTY_CHAT_DRAFT)
@@ -194,5 +202,76 @@ describe('ChatDraftStore', () => {
     expect(JSON.parse(storage.get(chatDraftStorageKey(KEY))!).text).toBe('x')
     vi.advanceTimersByTime(1000)
     expect(storage.sets).toBe(1)
+  })
+
+  describe('renameProject', () => {
+    const rename = { fromId: 'p1', toId: 'p9' }
+    const textAt = (chatKey: string) => {
+      const raw = storage.get(chatDraftStorageKey(chatKey))
+      return raw ? JSON.parse(raw).text : null
+    }
+
+    it('writes a keystroke still waiting under the new key and never back under the old one', () => {
+      storage.set(
+        chatDraftStorageKey(KEY),
+        serializeChatDraft(withText('hel')(EMPTY_CHAT_DRAFT), NOW)!,
+      )
+      const s = store()
+      s.update(KEY, withText('hello'))
+      moveProjectRenameStorage(storage, rename)
+      s.renameProject(rename)
+      vi.advanceTimersByTime(1000)
+      expect(textAt('/projects/p9')).toBe('hello')
+      expect(storage.values.has(chatDraftStorageKey(KEY))).toBe(false)
+      expect(s.get('/projects/p9').text).toBe('hello')
+    })
+
+    it('keeps the newest text when it runs before the stored keys move', () => {
+      storage.set(
+        chatDraftStorageKey(KEY),
+        serializeChatDraft(withText('hel')(EMPTY_CHAT_DRAFT), NOW)!,
+      )
+      const s = store()
+      s.update(KEY, withText('hello'))
+      s.renameProject(rename)
+      moveProjectRenameStorage(storage, rename)
+      vi.advanceTimersByTime(1000)
+      expect(textAt('/projects/p9')).toBe('hello')
+      expect(storage.values.has(chatDraftStorageKey(KEY))).toBe(false)
+    })
+
+    it('moves a loaded draft of a nested chat and tells the new key’s subscribers', () => {
+      const nested = '/projects/p1/stories/s1/features/f1'
+      const s = store()
+      s.update(nested, withText('queued'))
+      s.flush()
+      const listener = vi.fn()
+      s.subscribe('/projects/p9/stories/s1/features/f1', listener)
+      s.renameProject(rename)
+      expect(s.get('/projects/p9/stories/s1/features/f1').text).toBe('queued')
+      expect(listener).toHaveBeenCalledTimes(1)
+    })
+
+    it('keeps a draft already held under the new key', () => {
+      const s = store()
+      s.update('/projects/p9', withText('newer'))
+      s.update(KEY, withText('older'))
+      s.renameProject(rename)
+      s.flush()
+      expect(s.get('/projects/p9').text).toBe('newer')
+      expect(textAt('/projects/p9')).toBe('newer')
+      expect(storage.values.has(chatDraftStorageKey(KEY))).toBe(false)
+    })
+
+    it('leaves other projects’ drafts alone', () => {
+      const s = store()
+      s.update('/projects/p10', withText('other'))
+      s.update('/groups/p1', withText('group'))
+      s.renameProject(rename)
+      s.flush()
+      expect(textAt('/projects/p10')).toBe('other')
+      expect(textAt('/groups/p1')).toBe('group')
+      expect(s.get('/projects/p10').text).toBe('other')
+    })
   })
 })

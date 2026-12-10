@@ -24,7 +24,7 @@ import type { Scene } from '../showcase/types'
 import { PLAN_APPROVED_RUNS, PLAN_DRAFTING, PLAN_READY, PLAN_REVISING } from './planGateFixtures'
 
 const noop = () => {}
-const MEMORY: SyncKVStorage = { get: () => null, set: noop }
+const MEMORY: SyncKVStorage = { get: () => null, set: noop, keys: () => [] }
 const NO_TOKEN = { read: () => null, write: noop }
 const READY = storyPlanGateView(PLAN_READY)
 const DRAFTING = storyPlanGateView(PLAN_DRAFTING)

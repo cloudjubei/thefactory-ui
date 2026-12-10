@@ -1,5 +1,4 @@
 import {
-  PROCESS_GROUP_DONE_HEADLINE,
   PROCESS_GROUP_LANDING_SOURCE_WORDS,
   PROCESS_GROUP_LEG_BASE_FELL_BACK,
   PROCESS_GROUP_REOPEN_CANCELLED,
@@ -45,6 +44,7 @@ import {
   PROCESS_GROUP_HELD_STATUS,
   PROCESS_GROUP_LANDED_RESUME_NEXT,
   PROCESS_GROUP_LANDING_FEATURES_DONE,
+  PROCESS_GROUP_LEFT_OUT_LEG_VIEW,
   PROCESS_GROUP_LEG_FOLLOWS_OPEN_RUN,
   PROCESS_GROUP_LEG_OPEN_LABEL,
   PROCESS_GROUP_LEG_PUBLISHES_NOW,
@@ -66,8 +66,6 @@ import type {
 } from './processGroupViewTypes'
 import { PROCESS_LIVE_TONE, PROCESS_RUN_STATUS_VIEW, type ProcessStatusTone } from './processView'
 import { PROCESS_RUN_WORDS } from './processViewConstants'
-
-const MERGED = ['integrated', 'rebuilding', 'rebuild-failed']
 
 const legTitle = (group: ProcessGroupRun, id: string): string =>
   group.legs.find((l) => l.id === id)?.projectId ?? id
@@ -148,8 +146,8 @@ export function processGroupLiveState(
  * How a group run reads in one word: a project ready for its own sign-off is
  * "Sign off", the group's own stop or a project's ask "Needs you" — "Manager
  * on it" while its manager holds the group's own stop — projects that only
- * wait on other work "Waiting", and one that ended with only some projects
- * merged "Partly done".
+ * wait on other work "Waiting", and one that ended with some projects done
+ * — merged or with nothing changed, never left out — "Partly done".
  */
 export function processGroupBadge(
   group: ProcessGroupBadgeInput,
@@ -165,7 +163,7 @@ export function processGroupBadge(
   if (live === 'sign-off') return { label: PROCESS_RUN_WORDS.signOff, tone: 'review' }
   if (live === 'needs-you') return { label: PROCESS_RUN_WORDS.needsYou, tone: 'on_hold' }
   if (live === 'waiting') return { label: PROCESS_RUN_WORDS.waiting, tone: 'queued' }
-  if (group.status === 'failed' && group.legs.some((l) => MERGED.includes(l.status))) {
+  if (group.status === 'failed' && processGroupLegCounts(group).done > 0) {
     return PROCESS_GROUP_PARTLY_DONE_BADGE
   }
   return PROCESS_RUN_STATUS_VIEW[group.status]
@@ -173,8 +171,8 @@ export function processGroupBadge(
 
 /**
  * A group run's projects and how many are done ({@link processGroupCountLine}):
- * "N of M done" while some still go, then what they did. Skipped and rejected
- * legs are left out. Pure.
+ * "N of M done" while some still go, then what they did. Skipped, left-out and
+ * rejected legs are left out; the count alone when none is left. Pure.
  */
 export function processGroupTotalsLine(group: Pick<ProcessGroupRun, 'legs'>): string {
   const counts = processGroupLegCounts(group)
@@ -232,13 +230,18 @@ export function processGroupLegRows(group: ProcessGroupRun): ProcessGroupLegRow[
   )
 }
 
-/** How a leg's status reads: done with nothing changed for a leg whose run committed nothing, never merging or merged. */
+/**
+ * How a leg's status reads: left out for a leg the group's sign-off left out,
+ * done with nothing changed for a leg whose run committed nothing, never
+ * merging or merged.
+ */
 export function processGroupLegStatusView(
-  leg: Pick<ProcessGroupLeg, 'status' | 'committedNothing'>,
+  leg: Pick<ProcessGroupLeg, 'status' | 'committedNothing' | 'leftOut'>,
 ): {
   label: string
   tone: ProcessStatusTone
 } {
+  if (leg.leftOut) return PROCESS_GROUP_LEFT_OUT_LEG_VIEW
   const unchanged = leg.committedNothing
     ? PROCESS_GROUP_COMMITTED_NOTHING_LEG_VIEW[leg.status]
     : undefined
@@ -281,30 +284,15 @@ export function processGroupCardView(group: ProcessGroupRun): ProcessGroupCardVi
   }
 }
 
-function doneHeadline(counts: ProcessGroupLegCounts): string {
-  const headline = processGroupDoneHeadline(counts)
-  if (!headline) return PROCESS_RUN_WORDS.done
-  return headline === PROCESS_GROUP_DONE_HEADLINE.merged
-    ? `${PROCESS_RUN_WORDS.done} · ${headline}`
-    : headline
-}
-
 function cardBody(
   group: ProcessGroupRun,
   tone: ProcessStatusTone,
   counts: ProcessGroupLegCounts,
 ): { body?: { text: string; tone: ProcessStatusTone } } {
   if (group.park) return { body: { text: group.park.message, tone } }
-  const rejected = group.legs.filter((l) => l.status === 'rejected').length
   if (group.status === 'succeeded') {
     return {
-      body: {
-        text:
-          rejected > 0
-            ? `${PROCESS_RUN_WORDS.done} · ${counts.merged} merged, ${rejected} rejected`
-            : doneHeadline(counts),
-        tone: 'done',
-      },
+      body: { text: processGroupDoneHeadline(counts) ?? PROCESS_RUN_WORDS.done, tone: 'done' },
     }
   }
   if (group.status === 'failed' && group.error) {

@@ -14,6 +14,8 @@ const STORAGE_KEY = 'thefactory.appSettings'
 
 export type AppSettingsContextValue = {
   settings: AppSettings
+  /** The device storage the settings live in, for state kept beside them (e.g. moved on a project rename). */
+  storage: SyncKVStorage
   setTheme: (theme: Theme) => void
   setUserPreferences: (patch: Partial<UserPreferences>) => void
   setNotifications: (patch: Partial<NotificationPrefs>) => void
@@ -100,8 +102,8 @@ export function AppSettingsProvider({
   )
 
   const value = useMemo<AppSettingsContextValue>(
-    () => ({ settings, setTheme, setUserPreferences, setNotifications }),
-    [settings, setTheme, setUserPreferences, setNotifications],
+    () => ({ settings, storage, setTheme, setUserPreferences, setNotifications }),
+    [settings, storage, setTheme, setUserPreferences, setNotifications],
   )
 
   return <AppSettingsContext.Provider value={value}>{children}</AppSettingsContext.Provider>

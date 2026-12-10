@@ -147,6 +147,34 @@ describe('processGroupBadge', () => {
     ).toEqual({ label: 'Partly done', tone: 'stuck' })
   })
 
+  it('reads a group run whose only merged project was left out as failed', () => {
+    expect(
+      processGroupBadge(
+        group({
+          status: 'failed',
+          legs: [
+            leg('tools', { status: 'integrated', leftOut: { at: 1, reason: 'not needed' } }),
+            leg('ui', { status: 'skipped' }),
+          ],
+        }),
+      ),
+    ).toEqual(PROCESS_RUN_STATUS_VIEW.failed)
+  })
+
+  it('reads a group run that failed with a project done with nothing changed as partly done', () => {
+    expect(
+      processGroupBadge(
+        group({
+          status: 'failed',
+          legs: [
+            leg('docs', { status: 'integrating', committedNothing: true }),
+            leg('ui', { status: 'rejected' }),
+          ],
+        }),
+      ),
+    ).toEqual({ label: 'Partly done', tone: 'stuck' })
+  })
+
   it('reads a group run that failed with nothing merged as failed', () => {
     expect(
       processGroupBadge(group({ status: 'failed', legs: [leg('ui', { status: 'skipped' })] })),
@@ -195,6 +223,27 @@ describe('processGroupTotalsLine', () => {
       ],
       '3 projects · 2 merged · 1 nothing changed',
     ],
+    [
+      'a left-out project that reads merged',
+      [
+        leg('a', { status: 'integrated' }),
+        leg('b', { status: 'integrated', leftOut: { at: 1, reason: 'not needed' } }),
+      ],
+      '1 project · 1 merged',
+    ],
+    [
+      'every project skipped or left out',
+      [
+        leg('a', { status: 'skipped' }),
+        leg('b', { status: 'integrated', leftOut: { at: 1, reason: 'not needed' } }),
+      ],
+      'nothing to bring in',
+    ],
+    [
+      'every project skipped but a rejected one',
+      [leg('a', { status: 'skipped' }), leg('b', { status: 'rejected' })],
+      '1 rejected',
+    ],
   ])('splits what the projects did once all are done: %s', (_, legs, line) => {
     expect(processGroupTotalsLine({ legs })).toBe(line)
   })
@@ -214,6 +263,16 @@ describe('processGroupLegRows', () => {
       )
       expect([row.label, row.tone]).toEqual([label, tone])
       expect(row.label).not.toMatch(/merg/i)
+    },
+  )
+
+  it.each(['integrated', 'rebuilding', 'skipped'] as const)(
+    'reads a leg the group left out as left out, never merged, while %s',
+    (status) => {
+      const [[row]] = processGroupLegRows(
+        group({ legs: [leg('docs', { status, leftOut: { at: 1, reason: 'not needed' } })] }),
+      )
+      expect([row.label, row.tone]).toEqual(['Left out', 'empty'])
     },
   )
 
@@ -574,7 +633,7 @@ describe('processGroupCardView', () => {
           ],
         }),
       ).body?.text,
-    ).toBe('Done · 1 merged, 1 rejected')
+    ).toBe('Done · 1 merged · 1 nothing changed · 1 rejected')
   })
 
   it('counts the rejected projects when it finished with some', () => {
@@ -585,7 +644,67 @@ describe('processGroupCardView', () => {
           legs: [leg('a', { status: 'integrated' }), leg('b', { status: 'rejected' })],
         }),
       ).body?.text,
-    ).toBe('Done · 1 merged, 1 rejected')
+    ).toBe('Done · 1 merged · 1 rejected')
+  })
+
+  it('names only the rejected projects when every other one was skipped', () => {
+    const view = processGroupCardView(
+      group({
+        status: 'succeeded',
+        legs: [leg('a', { status: 'skipped' }), leg('b', { status: 'rejected' })],
+      }),
+    )
+    expect(view.sub).toBe('1 rejected')
+    expect(view.body).toEqual({ text: 'Done · 1 rejected', tone: 'done' })
+  })
+
+  it('says nothing to bring in when every project was skipped or left out', () => {
+    const view = processGroupCardView(
+      group({
+        status: 'succeeded',
+        legs: [
+          leg('a', { status: 'skipped' }),
+          leg('b', { status: 'integrated', leftOut: { at: 1, reason: 'not needed' } }),
+        ],
+      }),
+    )
+    expect(view.sub).toBe('nothing to bring in')
+    expect(view.body).toEqual({ text: 'Done · nothing to bring in', tone: 'done' })
+  })
+
+  it('leaves a left-out project out of what merged', () => {
+    const view = processGroupCardView(
+      group({
+        status: 'succeeded',
+        legs: [
+          leg('a', { status: 'integrated' }),
+          leg('b', { status: 'integrated', leftOut: { at: 1, reason: 'not needed' } }),
+        ],
+      }),
+    )
+    expect(view.sub).toBe('1 project · 1 merged')
+    expect(view.body).toEqual({ text: 'Done · every project merged', tone: 'done' })
+  })
+
+  it('names the rejected projects in the count of a group that ended partly done', () => {
+    const view = processGroupCardView(
+      group({
+        status: 'failed',
+        error: 'Partly done — 2 merged · 1 nothing changed · 1 rejected (d)',
+        legs: [
+          leg('a', { status: 'integrated' }),
+          leg('b', { status: 'integrated' }),
+          leg('c', { status: 'integrated', committedNothing: true }),
+          leg('d', { status: 'rejected' }),
+        ],
+      }),
+    )
+    expect(view.badge).toEqual({ label: 'Partly done', tone: 'stuck' })
+    expect(view.sub).toBe('3 projects · 2 merged · 1 nothing changed · 1 rejected')
+    expect(view.body).toEqual({
+      text: 'Partly done — 2 merged · 1 nothing changed · 1 rejected (d)',
+      tone: 'stuck',
+    })
   })
 
   it('says why it failed, and nothing while nothing is for you', () => {

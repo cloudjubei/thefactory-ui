@@ -12,6 +12,8 @@ export interface SyncKVStorage {
   set(key: string, value: string): void
   /** Optional removal. Callers without it fall back to writing an empty value. */
   remove?(key: string): void
+  /** Every stored key, so keyed state can be moved (e.g. on a project rename). */
+  keys(): string[]
   /** Optional cross-context listener. Returns an unsubscribe function. */
   subscribe?(key: string, listener: (next: string | null) => void): () => void
 }

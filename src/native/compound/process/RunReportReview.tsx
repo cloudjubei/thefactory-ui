@@ -31,6 +31,7 @@ import {
   type ProofKind,
   type ProofKindUnavailable,
   type RunThroughReportView,
+  type SupervisorFindingView,
 } from '../../../headless'
 import { nativeRadii, nativeSpace } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
@@ -58,6 +59,8 @@ export type RunReportReviewProps = {
   error?: string | null
   manager?: ProcessManagerEscalationView
   onAskManager?: () => void
+  /** What was found on the sign-off — already built, or the answer recommended — leading its "Needs you". */
+  finding?: SupervisorFindingView
   proofUnavailable?: readonly ProofKindUnavailable[]
   integration?: ReactNode
   steps?: ReactNode
@@ -118,6 +121,7 @@ export function RunReportDecision({
   error,
   manager,
   onAskManager,
+  finding,
   proofUnavailable,
   integration,
   view,
@@ -193,6 +197,7 @@ export function RunReportDecision({
       tone="review"
       where={<VerdictBadge verdict={view.verdict} {...(view.tally ? { tally: view.tally } : {})} />}
       {...(onAskManager ? { onAskManager } : {})}
+      {...(finding ? { finding } : {})}
     >
       <Text style={{ fontSize: 17, fontWeight: '600', color: theme.text.primary }}>
         {view.headline}

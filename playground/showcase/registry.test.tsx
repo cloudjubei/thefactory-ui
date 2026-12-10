@@ -131,6 +131,20 @@ describe('showcase registry', () => {
     }
   })
 
+  it('leads a run’s “Needs you” with what the supervisor found, its full text behind Why', () => {
+    const scene = SCENES.find((s) => s.id === 'run-needs-you')
+    const markup = (state: string) =>
+      renderToStaticMarkup(<>{scene?.states.find((s) => s.id === state)?.render()}</>)
+    const built = markup('supervisor-already-built')
+    expect(built).toMatch(
+      /Already built[\s\S]*The storage interface is on main since 9c1e2a4[\s\S]*Why/,
+    )
+    expect(built).not.toContain('docs/STORAGE.md documents it')
+    expect(markup('supervisor-found')).toMatch(/Agent found[\s\S]*Implement was close/)
+    for (const state of ['supervisor-already-built', 'supervisor-found'])
+      expect(markup(state)).not.toMatch(/\bland(ed|ing|s)?\b/i)
+  })
+
   it('shows a “Needs you” placement question open, being added, added and refused', () => {
     const scene = SCENES.find((s) => s.id === 'run-needs-you-items')
     const markup = (state: string) =>
@@ -200,7 +214,7 @@ describe('showcase registry', () => {
     expect(states('supervisor-button').map((s) => s.id)).toEqual(['on', 'off', 'asks', 'open'])
     expect(markup('supervisor-button', 'on')).toMatch(/Supervisor.*9\/10/)
     expect(markup('supervisor-button', 'off')).toContain('Off')
-    expect(markup('supervisor-button', 'asks')).toContain('aria-label="Supervisor, on, 2 asks"')
+    expect(markup('supervisor-button', 'asks')).toContain('aria-label="Supervisor, on, 3 asks"')
     expect(markup('supervisor-button', 'open')).toContain('aria-pressed="true"')
     expect(states('supervisor-drawer').map((s) => s.id)).toEqual([
       'asks',
@@ -219,9 +233,21 @@ describe('showcase registry', () => {
       'Recommended',
       'Fix main first',
       'Open run',
-      '9 of 10 running',
+      '9 of 10 working',
+      'Already built',
+      'Shipped on dev in 4f2a1c0: src/cliAgentRunner/cliImages.ts sends images to each CLI.',
+      'The planner asks: “Prove it at head, or close the story as done?” — Prove at head · Close as done.',
     ])
       expect(asks).toContain(part)
+    expect(states('supervisor-ask-in-chat').map((s) => s.id)).toEqual([
+      'plan-already-built',
+      'agent-found',
+    ])
+    const chatAsk = markup('supervisor-ask-in-chat', 'plan-already-built')
+    for (const part of ['Already built', 'Shipped on dev in 4f2a1c0', 'Why', 'Plan gate'])
+      expect(chatAsk).toContain(part)
+    expect(chatAsk).not.toContain('The planner flagged it already built:')
+    expect(markup('supervisor-ask-in-chat', 'agent-found')).toContain('Agent found')
     const queue = markup('supervisor-drawer', 'queue')
     for (const label of [
       'Starts in this order',
@@ -557,6 +583,9 @@ describe('showcase registry', () => {
       'group-all-nothing-changed',
       'group-mixed',
       'group-waits-on-nothing-changed',
+      'group-rejected',
+      'group-left-out',
+      'group-all-skipped',
     ])
     for (const id of ['settling', 'settled']) {
       const legs = html(id)

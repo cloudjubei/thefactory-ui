@@ -25,6 +25,7 @@ const noop = () => {}
 const STARTS: Record<string, PlanReviewStart> = {
   'waiting-big': { big: true },
   'waiting-small': {},
+  'already-built': { built: true },
   'all-features': { big: true, only: false },
   'changed-open': { open: ['tests'] },
   'overview-open': { overviewOpen: true },

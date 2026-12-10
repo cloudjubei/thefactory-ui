@@ -43,6 +43,13 @@ export type StoryPlanQuestionRow = {
 /** A feature in the before/after layout. */
 export type StoryPlanSideRow = { id: string; title: string; mark: StoryPlanFeatureMark }
 
+/** Work the planner found already built: the feature, or the story as a whole, and where it is. */
+export type StoryPlanBuiltRow = {
+  featureId?: string
+  about: string
+  evidence: string
+}
+
 /** The plan gate: the story as it would be after the plan. */
 export type StoryPlanGateView = {
   summary: string
@@ -52,6 +59,8 @@ export type StoryPlanGateView = {
   notReady: string[]
   changeRequests: string[]
   sideBySide: { before: StoryPlanSideRow[]; after: StoryPlanSideRow[] }
+  /** What the planner found already built, first on the gate. */
+  built: StoryPlanBuiltRow[]
   /** Above Approve: how many open questions will take their recommended answer; absent when none will. */
   openQuestionsLine?: string
 }

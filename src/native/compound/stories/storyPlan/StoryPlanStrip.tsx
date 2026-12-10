@@ -182,6 +182,18 @@ export default function StoryPlanStrip({ review, onOpenRun }: StoryPlanStripProp
           />
         </View>
       ) : null}
+      {review.waiting && view && view.built.length > 0 ? (
+        <View style={{ gap: 2 }}>
+          {view.built.map((row, i) => (
+            <View key={i} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
+              <Text style={{ fontSize: 12.5, fontWeight: '600', color: theme.text.primary }}>
+                {row.about}
+              </Text>
+              <Text style={{ fontSize: 12.5, color: theme.text.secondary }}>— {row.evidence}</Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
       {review.error ? (
         <Text style={{ fontSize: 12, color: status.stuck.softFg }}>{review.error}</Text>
       ) : null}

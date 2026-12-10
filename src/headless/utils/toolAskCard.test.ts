@@ -13,6 +13,7 @@ import {
   toolAskDecidedLine,
   toolAskDecidedLinesAwaitingRows,
   toolAskScopeOptions,
+  toolAskWithFinding,
 } from './toolAskCard'
 import { LAUNCH_FEATURE_PICK_NONE } from './launchFeaturePickConstants'
 import {
@@ -388,6 +389,59 @@ describe('toolAskCardView — chats, files and deletes', () => {
     })
   })
 
+  it('leads a supervisor’s ask with what was found, its full text behind Why, never repeated as the headline', () => {
+    const finding = { kind: 'already-built', summary: 'On dev in 4f2a.', from: 'call', at: 1 }
+    const view = toolAskCardView({
+      label: 'setRunModel',
+      toolName: 'setRunModel',
+      args: { entry: 'e1' },
+      detail: {
+        tool: 'setRunModel',
+        args: { entry: 'e1' },
+        detail: 'Already built — On dev in 4f2a.',
+        why: 'Commit 4f2a sends images to each CLI.',
+        finding,
+      },
+    })
+    expect(view.finding).toEqual({
+      alreadyBuilt: true,
+      label: 'Already built',
+      summary: 'On dev in 4f2a.',
+      why: 'Commit 4f2a sends images to each CLI.',
+    })
+    expect(view.headline).toBe('Use setRunModel')
+    expect(view.why).toBeUndefined()
+    expect(view.body).toEqual({
+      kind: 'details',
+      text: JSON.stringify({ tool: 'setRunModel', args: { entry: 'e1' } }, null, 2),
+    })
+  })
+
+  it('keeps the host’s own sentence as the headline under what was found', () => {
+    const view = toolAskCardView({
+      label: 'deleteStory',
+      toolName: 'deleteStory',
+      args: { storyId: 's1', reason: 'Duplicate.' },
+      detail: {
+        detail: 'Delete “Dark mode”.',
+        why: 'The planner’s question points here.',
+        finding: { kind: 'recommend', summary: 'A duplicate of s2.', from: 'text', at: 1 },
+      },
+    })
+    expect(view).toMatchObject({
+      headline: 'Delete “Dark mode”.',
+      why: 'Duplicate.',
+      finding: { alreadyBuilt: false, summary: 'A duplicate of s2.' },
+    })
+  })
+
+  it('reads nothing found from a payload without a finding or with a broken one', () => {
+    expect(toolAskCardView({ label: 'x', detail: { detail: 'Hi.' } }).finding).toBeUndefined()
+    expect(
+      toolAskCardView({ label: 'x', detail: { detail: 'Hi.', finding: { kind: 'odd' } } }).finding,
+    ).toBeUndefined()
+  })
+
   it('falls back to the tool’s name when the host wrote no sentence', () => {
     expect(toolAskCardView({ label: 'Network unlock', detail: { host: 'x' } }).headline).toBe(
       'Use Network unlock',
@@ -735,6 +789,41 @@ describe('groupWorkAskView', () => {
     const view = groupWorkAskView({ legs: [leg('a')] }, undefined)
     expect(view).toMatchObject({ tag: '1 project', headline: 'Start work across 1 project' })
     expect(view.why).toBeUndefined()
+  })
+})
+
+describe('toolAskWithFinding', () => {
+  it('leads a run’s gate card with what the supervisor found, the host’s own card kept', () => {
+    const proposal = {
+      kind: 'gate',
+      kindLabel: 'Reject',
+      tone: 'stuck',
+      title: 'Plan approval',
+      sections: [],
+      effect: 'Reject at Plan approval: discard the plan.',
+      approveLabel: 'Reject',
+    } as unknown as RunProposalView
+    const card = runProposalAskView(proposal, { runId: 'r1', choice: 'reject' })
+    const grant = {
+      label: 'decideRunGate',
+      toolName: 'decideRunGate',
+      detail: {
+        tool: 'decideRunGate',
+        detail: { gateName: 'Plan approval', effect: 'Reject at Plan approval.' },
+        why: 'The planner flagged it already built.',
+        finding: { kind: 'already-built', summary: 'On dev in 4f2a.', from: 'plan', at: 1 },
+      },
+    }
+    expect(toolAskWithFinding(card, grant)).toEqual({
+      ...card,
+      finding: {
+        alreadyBuilt: true,
+        label: 'Already built',
+        summary: 'On dev in 4f2a.',
+        why: 'The planner flagged it already built.',
+      },
+    })
+    expect(toolAskWithFinding(card, { label: 'x', detail: {} })).toBe(card)
   })
 })
 

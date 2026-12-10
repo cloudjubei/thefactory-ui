@@ -129,3 +129,81 @@ export const FAKE_NEW_PROJECT_PLAN: GetProcessGroupPlanResponse = {
     },
   ],
 }
+
+const LEG_PLANNED_LEGS: ProcessGroupLeg[] = [
+  leg({ id: 'leg-tools', projectId: 'thefactory-tools', title: 'Video in its own package' }),
+  leg({ id: 'leg-backend', projectId: 'thefactory-backend', title: 'Backend reads the package' }),
+]
+
+const LEG_PLANNED_HOLD = {
+  legs: [
+    { legId: 'leg-tools', runId: 'run-plan-tools' },
+    { legId: 'leg-backend', runId: 'run-plan-backend' },
+  ],
+}
+
+/** A fake group story run launched with no new project, whose tools planner planned one at the gate. */
+export const FAKE_LEG_PLANNED_GROUP_RUN: ProcessGroupRun = {
+  id: 'group-run-leg-planned-package',
+  groupId: FAKE_GROUP_ID,
+  title: 'thefactory-video: video in its own package',
+  groupStoryId: 'group-story-video-package',
+  status: 'running',
+  legs: LEG_PLANNED_LEGS,
+  planHold: LEG_PLANNED_HOLD,
+  startedAt: FAKE_AT_MS,
+  updatedAt: FAKE_AT_MS,
+}
+
+/** That run's plan at its gate: the project its tools planner planned, and the order approving starts. */
+export const FAKE_LEG_PLANNED_PLAN: GetProcessGroupPlanResponse = {
+  groupRunId: FAKE_LEG_PLANNED_GROUP_RUN.id,
+  groupId: FAKE_GROUP_ID,
+  title: FAKE_LEG_PLANNED_GROUP_RUN.title,
+  legs: [
+    {
+      legId: 'leg-tools',
+      projectId: 'thefactory-tools',
+      storyId: 'story-leg-tools',
+      title: 'Video in its own package',
+      runId: 'run-plan-tools',
+      status: 'parked',
+      park: AT_GATE,
+      plan: planned('leg-tools', [
+        ['f-move', 'Move the video core into thefactory-video'],
+        ['f-use', 'thefactory-tools uses thefactory-video'],
+      ]),
+    },
+    {
+      legId: 'leg-backend',
+      projectId: 'thefactory-backend',
+      storyId: 'story-leg-backend',
+      title: 'Backend reads the package',
+      runId: 'run-plan-backend',
+      status: 'parked',
+      park: AT_GATE,
+      plan: planned('leg-backend', [
+        ['f-read', 'Backend video imports come from thefactory-video'],
+      ]),
+    },
+  ],
+  newProjects: [
+    {
+      ...FAKE_NEW_PROJECT,
+      storyTitle: 'Create the thefactory-video package',
+      features: [
+        {
+          title: 'Package scaffold',
+          description: 'The package builds and tests on its own.',
+          acceptance: 'npm run build passes in thefactory-video.',
+        },
+      ],
+      neededBy: ['leg-tools'],
+    },
+  ],
+  order: [
+    { id: FAKE_NEW_PROJECT.projectId, projectId: FAKE_NEW_PROJECT.projectId, dependsOn: [] },
+    { id: 'leg-tools', projectId: 'thefactory-tools', dependsOn: [FAKE_NEW_PROJECT.projectId] },
+    { id: 'leg-backend', projectId: 'thefactory-backend', dependsOn: ['leg-tools'] },
+  ],
+}

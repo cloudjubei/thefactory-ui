@@ -106,7 +106,7 @@ export const COMMITTED_NOTHING_SCENES: Scene[] = [
     component: 'ProcessGroupLegCard · ProcessGroupRunHeader · ProcessGroupRunChip',
     group: 'Process',
     description:
-      'A group leg whose run committed nothing reads as done with nothing changed in the repo once approved — while it settles and after — never Merging or Merged; a leg that merged work beside it for contrast. Its group counts it as done: "N of M done" while legs go, then "merged", "done · nothing changed" or both, with the headline to match; a leg needing it goes after it is done. Native: ?view=group-leg-committed-nothing&state=settling|settled|group-going|group-all-merged|group-all-nothing-changed|group-mixed|group-waits-on-nothing-changed.',
+      'A group leg whose run committed nothing reads as done with nothing changed in the repo once approved — while it settles and after — never Merging or Merged; a leg that merged work beside it for contrast. Its group counts it as done: "N of M done" while legs go, then "merged", "done · nothing changed" or both, with the headline to match; a leg needing it goes after it is done. A group with a rejected, skipped or left-out leg ends failed: "Partly done" once some project is done, its count naming the rejected ones and its end summary naming each leg; with every leg skipped or left out it reads "nothing to bring in". A left-out leg reads "Left out", never merged. Native: ?view=group-leg-committed-nothing&state=settling|settled|group-going|group-all-merged|group-all-nothing-changed|group-mixed|group-waits-on-nothing-changed|group-rejected|group-left-out|group-all-skipped.',
     states: [
       {
         id: 'settling',
