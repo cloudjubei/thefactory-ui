@@ -6,6 +6,8 @@ import ChatFilePreviewDialog from './ChatFilePreviewDialog'
 
 export type AttachmentFileChipProps = {
   path: string
+  /** The name shown, when it is not the path's own: a filed item's label. */
+  name?: string
   /** A file an agent showed: its preview offers "Save to project". */
   saving?: ChatFileSaving
   /** Where the chat's files are read from: with it, the chip opens the document preview. */
@@ -21,6 +23,7 @@ const revoke = (url: string) => URL.revokeObjectURL(url)
  */
 export default function AttachmentFileChip({
   path,
+  name,
   saving,
   getPreviewUrl,
 }: AttachmentFileChipProps) {
@@ -31,7 +34,11 @@ export default function AttachmentFileChip({
   )
   return (
     <>
-      <ChatFileChip path={path} {...(sourceOf ? { onOpen: () => setOpen(true) } : {})} />
+      <ChatFileChip
+        path={path}
+        {...(name ? { name } : {})}
+        {...(sourceOf ? { onOpen: () => setOpen(true) } : {})}
+      />
       {sourceOf && open ? (
         <ChatFilePreviewDialog
           path={path}

@@ -17,6 +17,9 @@ import {
   launchFakeDataMetadata,
   launchFakeDataOffered,
   launchProcessPickers,
+  launchSupervisorAsked,
+  launchSupervisorChoice,
+  launchSupervisorMetadata,
   launchWorstCaseLine,
   pressProcessLaunch,
   processGrantTurnLimitView,
@@ -56,10 +59,12 @@ import { nativeSpace } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
 import { Textarea } from '../../primitives/Textarea'
 import { TurnLimitField } from '../TurnLimitField'
+import { RunSupervisorSwitch } from '../process/RunSupervisorSwitch'
 import BaseBranchChooser from './BaseBranchChooser'
 import LaunchCapsFields from './LaunchCapsFields'
 import LaunchFakeDataChoice from './LaunchFakeDataChoice'
 import LaunchGroupStoryChooser from './LaunchGroupStoryChooser'
+import LaunchSupervisorHint from './LaunchSupervisorHint'
 import ProcessLaunchFields from './ProcessLaunchFields'
 import ToolAskCard from './ToolAskCard'
 
@@ -138,6 +143,9 @@ export default function ProcessRunLaunchPanel({
   const capsMeta = launchCapsMetadata(capFields)
   const [fakeDataPick, setFakeDataPick] = useState<FakeDataInProduct | undefined>(undefined)
   const fakeData = launchFakeDataChoice(launchFakeDataOffered(form?.proposal), fakeDataPick)
+  const [supervisorPick, setSupervisorPick] = useState<boolean | undefined>(undefined)
+  const supervisorAsked = launchSupervisorAsked(runProposalArgs(grant))
+  const supervisor = launchSupervisorChoice(supervisorPick, supervisorAsked)
   const baseBranch = baseBranchChoice(form?.baseBranches, summary.baseBranch, basePick)
   const variantCount = (form?.inputs ?? [])
     .filter((input) => input.kind === 'variants')
@@ -166,6 +174,7 @@ export default function ProcessRunLaunchPanel({
               ...capsMeta,
               ...baseBranchMetadata(baseBranch),
               ...launchFakeDataMetadata(fakeData),
+              ...launchSupervisorMetadata(supervisor, supervisorAsked),
               ...(groupStoryPick ? { groupStoryId: groupStoryPick } : {}),
             }
           : undefined,
@@ -255,7 +264,9 @@ export default function ProcessRunLaunchPanel({
               onChoose={setBasePick}
             />
             {renderModelChip ? renderModelChip(launchModelChipSlotOf(chipSlot, summary)) : null}
+            <RunSupervisorSwitch on={supervisor} disabled={busy} onSwitch={setSupervisorPick} />
           </View>
+          <LaunchSupervisorHint on={supervisor} />
           <TurnLimitField
             {...turnLimitStart}
             limited={turnLimit.limited}

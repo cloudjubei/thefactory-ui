@@ -1,10 +1,11 @@
-import type { ProcessRun } from 'thefactory-tools/types'
+import type { ProcessGroupRun, ProcessRun } from 'thefactory-tools/types'
 import type { PendingToolGrant } from 'thefactory-ui/headless'
 import { processRunManagerView } from 'thefactory-ui/headless'
+import { GROUP_RUN_HEADER_STATES } from './groupRunHeaderFixtures'
 import { planFirstGrant } from './supervisorQueueFixtures'
 
 export type SupervisorSwitchCase = 'on' | 'off'
-export type SupervisorSwitchWhere = 'launch' | 'header' | 'ended'
+export type SupervisorSwitchWhere = 'launch' | 'header' | 'group' | 'ended'
 
 export const SUPERVISOR_SWITCH_CASES: readonly {
   id: SupervisorSwitchCase
@@ -26,6 +27,7 @@ export const SUPERVISOR_SWITCH_CASES: readonly {
 export const SUPERVISOR_SWITCH_WHERE: readonly { id: SupervisorSwitchWhere; label: string }[] = [
   { id: 'launch', label: 'Launch card' },
   { id: 'header', label: 'Run page head' },
+  { id: 'group', label: 'Group run head' },
   { id: 'ended', label: 'Ended run' },
 ]
 
@@ -77,3 +79,9 @@ export function supervisorSwitchRun(which: SupervisorSwitchCase): ProcessRun {
 
 /** The run's manager chip beside the switch, as its page head shows it. */
 export const supervisorSwitchManagerView = (run: ProcessRun) => processRunManagerView(run, 1)
+
+/** A running group run, the supervisor switched off for it in the off case, for the group run page head. */
+export function supervisorSwitchGroupRun(which: SupervisorSwitchCase): ProcessGroupRun {
+  const group = GROUP_RUN_HEADER_STATES.running.group
+  return which === 'off' ? { ...group, supervisorOff: { at: 1 } } : group
+}

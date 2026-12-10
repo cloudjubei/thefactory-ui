@@ -358,6 +358,7 @@ export function groupReviewHandoffView(
     return {
       delivery,
       problems,
+      ...(handoff.label ? { label: handoff.label } : {}),
       ...(text !== undefined ? { text } : {}),
       ...(destination ? { destination } : {}),
       ...attachments,
@@ -386,6 +387,7 @@ export function groupReviewHandoffView(
   return {
     delivery,
     problems,
+    ...(handoff.label ? { label: handoff.label } : {}),
     ...(text !== undefined ? { text } : {}),
     ...(destination ? { destination } : {}),
     ...attachments,

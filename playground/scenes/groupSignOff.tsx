@@ -468,6 +468,8 @@ type Board = {
   ticketUpdate?: ReactNode
   onDeliverHandoff?: ComponentProps<typeof GroupSignOff>['onDeliverHandoff']
   demo?: ReactNode
+  outputActions?: SignOffOutputActions
+  handoffFlag?: ComponentProps<typeof GroupSignOff>['handoffFlag']
 }
 
 function signOffBoard({
@@ -485,12 +487,15 @@ function signOffBoard({
   ticketUpdate,
   onDeliverHandoff,
   demo,
+  outputActions = actions,
+  handoffFlag,
 }: Board) {
   return (
     <GroupSignOff
       screen={groupSignOffScreen(view, held, nameOf)}
       outputs={chipsOf(view, held)}
-      outputActions={actions}
+      outputActions={outputActions}
+      {...(handoffFlag ? { handoffFlag } : {})}
       onDecide={refused}
       onDeliverHandoff={onDeliverHandoff}
       onComplete={refused}
@@ -518,7 +523,13 @@ function ReviewHandoffBoard({ id }: { id: ReviewHandoffCase }) {
   const demo = useReviewHandoffDemo(id)
   return (
     <OnFixtures routes={EVIDENCE_ROUTES}>
-      {signOffBoard({ view: demo.data, held: demo.state, onDeliverHandoff: demo.deliver })}
+      {signOffBoard({
+        view: demo.data,
+        held: demo.state,
+        onDeliverHandoff: demo.deliver,
+        outputActions: demo.outputActions,
+        ...(demo.flag ? { handoffFlag: demo.flag } : {}),
+      })}
     </OnFixtures>
   )
 }

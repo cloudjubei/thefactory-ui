@@ -56900,6 +56900,10 @@ export type StartProcessRunData = {
     questionCap?: number
     checkTimeoutMs?: number
     fakeDataInProduct?: 'ship' | 'keep-out'
+    /**
+     * false starts the run with the supervisor switched off for it: its stops go to you. On when absent.
+     */
+    supervisor?: boolean
   }
   path?: never
   query?: never

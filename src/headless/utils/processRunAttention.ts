@@ -25,6 +25,7 @@ import { isOutsideWaitPending } from './processOutsideWait'
 import { isProcessRunCurrent } from './processRunCurrent'
 import {
   PROCESS_RUN_ATTENTION_SECTIONS,
+  PROCESS_RUN_NEED_ACCEPT_HANDED_ON,
   PROCESS_RUN_NEED_ACCEPT_REQUEST,
   PROCESS_RUN_NEED_ATTEMPT,
   PROCESS_RUN_NEED_BASE_CONFLICT,
@@ -221,6 +222,17 @@ function acceptOf(run: ProcessRun, now: number, lookup: ProcessRunNeedLookup | u
   return { ...accept, ...(request ? { request } : {}) }
 }
 
+function handedOnFrom(
+  takenOverFrom: string[] | undefined,
+  lookup: ProcessRunNeedLookup | undefined,
+): string | undefined {
+  if (!takenOverFrom?.length) return undefined
+  return PROCESS_RUN_NEED_ACCEPT_HANDED_ON(
+    takenOverFrom.length,
+    lookup?.request?.(takenOverFrom[0])?.title,
+  )
+}
+
 function needsYouLine(
   run: ProcessRun,
   now: number,
@@ -241,7 +253,9 @@ function needsYouLine(
   if (accept) {
     const projectId = accept.projectId ?? accept.request?.targetProjectId
     const project = projectId ? (lookup?.projectTitle?.(projectId) ?? projectId) : undefined
-    return need('accept', PROCESS_RUN_NEED_ACCEPT_REQUEST(accept.request?.title, project))
+    const what = PROCESS_RUN_NEED_ACCEPT_REQUEST(accept.request?.title, project)
+    const from = handedOnFrom(accept.request?.takenOverFrom, lookup)
+    return need('accept', from ? `${what} ${from}` : what)
   }
   if (park.ask) return askLine(park.ask)
   if (park.baseConflict)

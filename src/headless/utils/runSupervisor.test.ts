@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { ProcessRun } from 'thefactory-tools/types'
+import type { ProcessGroupRun, ProcessRun } from 'thefactory-tools/types'
 import {
   launchSupervisorAsked,
   launchSupervisorChoice,
@@ -50,6 +50,14 @@ describe('withRunSupervisor', () => {
     expect(withRunSupervisor(off, true, 9)).toEqual(run)
     expect(withRunSupervisor(off, false, 9)).toBe(off)
     expect(withRunSupervisor(run, true, 9)).toBe(run)
+  })
+
+  it('switches a group run the same way, its legs untouched', () => {
+    const group = { id: 'g', legs: [{ id: 'be' }] } as unknown as ProcessGroupRun
+    const off = withRunSupervisor(group, false, 4)
+    expect(off).toEqual({ id: 'g', legs: [{ id: 'be' }], supervisorOff: { at: 4 } })
+    expect(off.legs).toBe(group.legs)
+    expect(withRunSupervisor(off, true, 6)).toEqual(group)
   })
 })
 

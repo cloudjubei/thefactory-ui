@@ -7,5 +7,10 @@ export const ticketUpdateCardFile = (file: TicketUpdateAttachment): TicketUpdate
   projectId: file.projectId,
   evidenceId: file.evidenceId,
   link: { kind: 'evidence', projectId: file.projectId, evidenceId: file.evidenceId },
+  kind: file.mediaType?.startsWith('image/')
+    ? 'image'
+    : file.mediaType?.startsWith('video/')
+      ? 'video'
+      : 'file',
   ...(file.mediaType?.startsWith('image/') ? { thumbnail: { mediaType: file.mediaType } } : {}),
 })

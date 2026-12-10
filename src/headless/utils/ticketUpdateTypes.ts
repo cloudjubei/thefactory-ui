@@ -72,6 +72,8 @@ export interface TicketUpdateCardFile {
   evidenceId: string
   /** The filed item it is, to open as its evidence chip does: a picture large, a recording playing. */
   link: EvidenceLink
+  /** Which of the chat's cards shows it: a picture, a recording, or any other file. */
+  kind: 'image' | 'video' | 'file'
   /** A picture, drawn small beside its name. */
   thumbnail?: { mediaType: string }
 }

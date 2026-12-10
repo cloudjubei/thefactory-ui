@@ -186,6 +186,19 @@ describe('processRunStartBody', () => {
     })
   })
 
+  it('sends the Supervisor switch, for a project’s run and a group’s', () => {
+    expect(processRunStartBody(PROJECT, 'x', { supervisor: false })).toEqual({
+      scope: PROJECT,
+      processId: 'x',
+      supervisor: false,
+    })
+    expect(processRunStartBody(GROUP, 'survey', { supervisor: true })).toEqual({
+      scope: GROUP,
+      processId: 'survey',
+      supervisor: true,
+    })
+  })
+
   it('names the scope alone, never a project beside a group', () => {
     const body = processRunStartBody(GROUP, 'survey', { projectId: 'p' })
     expect(body).toEqual({ scope: GROUP, processId: 'survey' })

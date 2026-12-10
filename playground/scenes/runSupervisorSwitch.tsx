@@ -9,6 +9,7 @@ import {
 import { RunSupervisorSwitch } from 'thefactory-ui/web'
 import ApprovalPanel from '../../src/web/compound/chat/ApprovalPanel'
 import { RunManagerChip } from '../../src/web/compound/process/RunManagerChip'
+import { ProcessGroupRunHeader } from '../../src/web/compound/process/ProcessGroupPipeline'
 import { FAKE_PROJECT_ID } from '../../src/fakeBackend/fixtures/projects'
 import type { Scene } from '../showcase/types'
 import { OnFixtures } from './onFixtures'
@@ -17,6 +18,7 @@ import {
   SUPERVISOR_SWITCH_WHERE,
   supervisorSwitchCase,
   supervisorSwitchGrant,
+  supervisorSwitchGroupRun,
   supervisorSwitchManagerView,
   supervisorSwitchRun,
   supervisorSwitchSentLine,
@@ -24,6 +26,7 @@ import {
   type SupervisorSwitchCase,
   type SupervisorSwitchWhere,
 } from './runSupervisorSwitchFixtures'
+import { GROUP_RUN_HEADER_NOW } from './groupRunHeaderFixtures'
 import { planFirstLaunchRoutes } from './supervisorQueueFixtures'
 
 const noop = () => {}
@@ -78,8 +81,28 @@ function RunHead({ which, ended }: { which: SupervisorSwitchCase; ended: boolean
   )
 }
 
+/** The group run page's head: the switch beside its chat, for the group run and every leg's run. */
+function GroupHead({ which }: { which: SupervisorSwitchCase }) {
+  const [group, setGroup] = useState(() => supervisorSwitchGroupRun(which))
+  return (
+    <div className="w-full max-w-[720px] overflow-hidden rounded-lg border border-(--border-subtle)">
+      <ProcessGroupRunHeader
+        group={group}
+        now={GROUP_RUN_HEADER_NOW}
+        supervisor={{
+          on: runSupervisorOn(group),
+          onSwitch: (enabled: boolean) => setGroup((g) => withRunSupervisor(g, enabled, 2)),
+        }}
+        onStop={noop}
+        menu={[]}
+      />
+    </div>
+  )
+}
+
 function Switched({ which, where }: { which: SupervisorSwitchCase; where: SupervisorSwitchWhere }) {
   if (where === 'launch') return <LaunchCard which={which} />
+  if (where === 'group') return <GroupHead key={which} which={which} />
   return <RunHead key={`${which}-${where}`} which={which} ended={where === 'ended'} />
 }
 
@@ -88,10 +111,10 @@ export const RUN_SUPERVISOR_SWITCH_SCENES: Scene[] = [
     id: 'run-supervisor-switch',
     title: 'Run: Supervisor switch',
     component:
-      'RunSupervisorSwitch · LaunchSupervisorHint · ApprovalPanel (startFeatureWork) · ProcessPipeline head',
+      'RunSupervisorSwitch · LaunchSupervisorHint · ApprovalPanel (startFeatureWork) · ProcessPipeline head · ProcessGroupRunHeader',
     group: 'Process',
     description:
-      'Every launch card has a “Supervisor” chip beside the model chip, on by default: the project’s, group’s and Overseer’s supervisors handle the run. Off, the hint “Off: the supervisor leaves this run to you” shows under the chips and Start run sends supervisor: false — no supervisor answers, asks about or looks at the run or its nested runs, and every stop comes to you. The run page head carries the same chip beside the manager chip: it flips at once when pressed, and only shows once the run has ended. The group story Run dialog and the chat’s group launch card carry it too, for every part.',
+      'Every launch card has a “Supervisor” chip beside the model chip, on by default: the project’s, group’s and Overseer’s supervisors handle the run. Off, the hint “Off: the supervisor leaves this run to you” shows under the chips and Start run sends supervisor: false — no supervisor answers, asks about or looks at the run or its nested runs, and every stop comes to you. The run page head carries the same chip beside the manager chip: it flips at once when pressed, and once the run has ended it only shows. The group run head carries it too, switching the group run and every leg’s run. The group story Run dialog, the chat’s group launch card and a process’s form launch card carry it on launch.',
     states: [
       ...SUPERVISOR_SWITCH_CASES.map((item) => ({
         id: `launch-${item.id}`,
@@ -111,6 +134,20 @@ export const RUN_SUPERVISOR_SWITCH_SCENES: Scene[] = [
         description:
           'Off: the supervisor leaves the run to you; pressing it switches it on at once.',
         render: () => <RunHead which="off" ended={false} />,
+      },
+      {
+        id: 'group-on',
+        title: 'Group run head: on',
+        description:
+          'Beside the chat button; pressing it switches the group run and its legs’ runs off at once.',
+        render: () => <GroupHead which="on" />,
+      },
+      {
+        id: 'group-off',
+        title: 'Group run head: off',
+        description:
+          'Off for the group run and every leg’s run; pressing it switches it on at once.',
+        render: () => <GroupHead which="off" />,
       },
       {
         id: 'ended-off',
@@ -133,6 +170,23 @@ export const RUN_SUPERVISOR_SWITCH_SCENES: Scene[] = [
         kind: 'choice',
         options: SUPERVISOR_SWITCH_WHERE.map(({ id, label }) => ({ id, label })),
         default: 'launch',
+      },
+    ],
+    presets: [
+      {
+        id: 'launch-off',
+        name: 'Launch card, off',
+        values: { supervisor: 'off', where: 'launch' },
+      },
+      {
+        id: 'head-off',
+        name: 'Run page head, off',
+        values: { supervisor: 'off', where: 'header' },
+      },
+      {
+        id: 'group-off',
+        name: 'Group run head, off',
+        values: { supervisor: 'off', where: 'group' },
       },
     ],
     play: (values) => (

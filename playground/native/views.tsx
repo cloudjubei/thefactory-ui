@@ -168,6 +168,7 @@ import { TRY_IT_VIEWS } from './tryItViews'
 import { CHECK_RUN_VIEWS } from './checkRunViews'
 import { QUEUED_WORK_VIEWS } from './queuedWorkViews'
 import { SUPERVISOR_QUEUE_VIEWS } from './supervisorQueueViews'
+import { RUN_SUPERVISOR_SWITCH_VIEWS } from './runSupervisorSwitchViews'
 import { RUN_THROUGH_ISSUE_REVIEW_VIEWS } from './runThroughIssueReviewViews'
 import { EVIDENCE_LINK_VIEWS } from './evidenceLinksViews'
 import { AGENT_PAUSE_VIEWS } from './agentPauseViews'
@@ -890,6 +891,7 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...CHECK_RUN_VIEWS,
   ...QUEUED_WORK_VIEWS,
   ...SUPERVISOR_QUEUE_VIEWS,
+  ...RUN_SUPERVISOR_SWITCH_VIEWS,
   ...RUN_THROUGH_ISSUE_REVIEW_VIEWS,
   ...EVIDENCE_LINK_VIEWS,
   ...AGENT_PAUSE_VIEWS,

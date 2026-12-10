@@ -1,25 +1,36 @@
 import { useState } from 'react'
 import {
   GROUP_REVIEW_HANDOFF_TEXT as copy,
+  SIGN_OFF_ATTACHMENTS_TEXT as attachCopy,
+  useSignOffAttachmentEdit,
   type GroupReviewHandoffAction,
   type GroupReviewHandoffView,
+  type SignOffAttachmentEditTarget,
+  type SignOffAttachmentFlag,
 } from '../../../../headless'
 import { useGroupReviewHandoffConfirmation } from '../../../../headless/hooks/useGroupReviewHandoffConfirmation'
 import Alert from '../../../primitives/Alert'
 import { Button } from '../../../primitives/Button'
 import { ConfirmDialog } from '../../../primitives/Modal'
 import SignOffAttachedFiles from '../SignOffAttachedFiles'
+import SignOffMessageEditor from '../SignOffMessageEditor'
 
 export default function GroupReviewHandoff({
   view,
   busy,
   acting,
   onDeliver,
+  edit,
+  initialFlag,
 }: {
   view: GroupReviewHandoffView
   busy: boolean
   acting: string | undefined
   onDeliver: ((action: GroupReviewHandoffAction) => Promise<boolean>) | undefined
+  /** The shared output's document and its edit: with it, the preview can be edited and its attachments removed. */
+  edit?: SignOffAttachmentEditTarget
+  /** Opens the edit flagged on these lines, for a showcase scene. */
+  initialFlag?: SignOffAttachmentFlag
 }) {
   const confirmation = useGroupReviewHandoffConfirmation(view)
   const [copied, setCopied] = useState<{ text: string; message: string }>()
@@ -32,6 +43,13 @@ export default function GroupReviewHandoff({
   const feedback =
     copied && !view.previewRefreshing && copied.text === view.text ? copied.message : undefined
   const heading = reviewUpdate ? copy.tracking : copy.heading
+  const message = useSignOffAttachmentEdit(edit, initialFlag)
+  const changeable = message.canEdit && !reviewUpdate && !pending
+  const draft = message.editing ? message.draft : undefined
+  const removal =
+    changeable && !message.busy
+      ? { onRemove: message.remove, removing: message.removing }
+      : { removing: message.removing }
   return (
     <section aria-label={heading} className="flex min-w-0 flex-col gap-2.5">
       <h3 className="m-0 text-sm font-semibold">{heading}</h3>
@@ -74,7 +92,14 @@ export default function GroupReviewHandoff({
           {pending === 'send' ? copy.sending : copy.confirming}
         </p>
       ) : null}
-      {view.text !== undefined && !view.previewRefreshing ? (
+      {draft && changeable ? (
+        <div className="flex min-w-0 flex-col gap-2">
+          <SignOffMessageEditor label={copy.preview} draft={draft} message={message} />
+          {view.attachments ? (
+            <SignOffAttachedFiles attachments={view.attachments} {...removal} />
+          ) : null}
+        </div>
+      ) : view.text !== undefined && !view.previewRefreshing ? (
         <details open={!reviewUpdate && !pending}>
           <summary className="cursor-pointer text-sm font-medium">
             {reviewUpdate ? copy.update : copy.preview}
@@ -82,9 +107,14 @@ export default function GroupReviewHandoff({
           <pre className="m-0 mt-2 whitespace-pre-wrap wrap-anywhere rounded-md border border-(--border-subtle) p-3 text-sm">
             {view.text}
           </pre>
+          {changeable ? (
+            <Button className="mt-2" size="sm" variant="secondary" onClick={message.startEdit}>
+              {attachCopy.edit}
+            </Button>
+          ) : null}
           {view.attachments ? (
             <div className="mt-2">
-              <SignOffAttachedFiles attachments={view.attachments} />
+              <SignOffAttachedFiles attachments={view.attachments} {...removal} />
             </div>
           ) : null}
         </details>

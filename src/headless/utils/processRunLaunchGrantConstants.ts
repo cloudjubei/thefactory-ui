@@ -19,6 +19,7 @@ export const PROCESS_RUN_START_BODY_KEYS: readonly string[] = [
   'checkTimeoutMs',
   'fakeDataInProduct',
   'groupStoryId',
+  'supervisor',
 ]
 
 /** What of a decision is about a project's checkout, which a group's run has none of. */
