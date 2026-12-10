@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Text, View } from 'react-native'
 import type { ProcessWaitAction } from 'thefactory-tools/types'
 
-import { PROCESS_RUN_WAIT_COPY, PROCESS_WAIT_NOTE_MAX_CHARS } from '../../../headless'
+import { PROCESS_RUN_WAIT_COPY, parkNoteLimit } from '../../../headless'
 import type {
   ProcessRunWaitView,
   ProcessWaitConfirmView,
@@ -14,6 +14,7 @@ import { Modal } from '../../primitives/Modal'
 import Spinner from '../../primitives/Spinner'
 import { Textarea } from '../../primitives/Textarea'
 import ToneBadge from '../chips/ToneBadge'
+import NoteLimit from './NoteLimit'
 
 export type RunWaitCardProps = {
   view: ProcessRunWaitView
@@ -43,6 +44,7 @@ export default function RunWaitCard({
   const { theme, status } = useNativeTheme()
   const [asking, setAsking] = useState<ProcessWaitAction | undefined>(confirming)
   const [note, setNote] = useState('')
+  const noteLimit = parkNoteLimit(note)
   const confirm = asking && confirmOf ? confirmOf(asking) : undefined
   const tone = status[view.tone]
   const small = compact ? 11.5 : 13
@@ -136,16 +138,16 @@ export default function RunWaitCard({
               <Textarea
                 rows={2}
                 value={note}
-                maxLength={PROCESS_WAIT_NOTE_MAX_CHARS}
                 placeholder={confirm.notePlaceholder}
                 onChangeText={setNote}
               />
+              <NoteLimit limit={noteLimit} />
             </View>
             <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: nativeSpace[2] }}>
               <Button size="sm" variant="ghost" onPress={() => setAsking(undefined)}>
                 {confirm.cancel}
               </Button>
-              <Button size="sm" variant="primary" onPress={send}>
+              <Button size="sm" variant="primary" disabled={noteLimit.over} onPress={send}>
                 {confirm.confirm}
               </Button>
             </View>

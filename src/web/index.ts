@@ -1596,6 +1596,14 @@ export {
   type LaunchPlanFirstToggleProps,
 } from './compound/chat/LaunchPlanFirstToggle'
 export {
+  RunSupervisorSwitch,
+  type RunSupervisorSwitchProps,
+} from './compound/process/RunSupervisorSwitch'
+export {
+  default as LaunchSupervisorHint,
+  type LaunchSupervisorHintProps,
+} from './compound/chat/LaunchSupervisorHint'
+export {
   default as StoryReadinessBadge,
   type StoryReadinessBadgeProps,
 } from './compound/stories/StoryReadinessBadge'

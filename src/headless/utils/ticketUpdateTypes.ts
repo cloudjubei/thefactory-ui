@@ -1,3 +1,4 @@
+import type { EvidenceLink } from './evidenceReferenceTypes'
 import type { SignOffTextSegment } from './groupSignOffTypes'
 import type { ProcessDeliveryLink } from './processDeliveryTypes'
 
@@ -69,6 +70,8 @@ export interface TicketUpdateCardFile {
   name: string
   projectId: string
   evidenceId: string
+  /** The filed item it is, to open as its evidence chip does: a picture large, a recording playing. */
+  link: EvidenceLink
   /** A picture, drawn small beside its name. */
   thumbnail?: { mediaType: string }
 }

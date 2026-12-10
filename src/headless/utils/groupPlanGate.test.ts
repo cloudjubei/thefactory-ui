@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 
 import {
   groupPlanDecisions,
+  groupPlanDismissal,
+  groupPlanDismissible,
   groupPlanLegRows,
   groupPlanMovedBy,
   groupPlanPhase,
@@ -80,6 +82,38 @@ describe('groupPlanPhase', () => {
     expect(
       groupPlanPhase(view([leg('a', 'web', 'failed'), leg('b', 'api', 'parked', AT_GATE)])),
     ).toBe('rejected')
+  })
+})
+
+describe('groupPlanPhase once its group run ended', () => {
+  it('is stopped once its group run ended while the plan was decided', () => {
+    const ended = { ...view([leg('a', 'web', 'parked', AT_GATE)]), ended: true as const }
+    expect(groupPlanPhase(ended)).toBe('stopped')
+    expect(groupPlanDecisions(groupPlanPhase(ended), undefined)).toEqual([])
+  })
+
+  it('stays rejected once a story’s planning ended without its plan', () => {
+    const ended = { ...view([leg('a', 'web', 'cancelled')]), ended: true as const }
+    expect(groupPlanPhase(ended)).toBe('rejected')
+  })
+})
+
+describe('groupPlanDismissible', () => {
+  it('is dismissible once its group run ended without the plan going ahead', () => {
+    expect(groupPlanDismissible({ ...view([leg('a', 'web', 'cancelled')]), ended: true })).toBe(
+      true,
+    )
+  })
+
+  it('is not while the plan is decided, even rejected before its group run ends', () => {
+    expect(groupPlanDismissible(view([leg('a', 'web', 'parked', AT_GATE)]))).toBe(false)
+    expect(groupPlanDismissible(view([leg('a', 'web', 'cancelled')]))).toBe(false)
+  })
+})
+
+describe('groupPlanDismissal', () => {
+  it('is kept on the group run, by the group run', () => {
+    expect(groupPlanDismissal('g1')).toEqual({ key: 'g1', runId: 'g1', on: 'group-run' })
   })
 })
 

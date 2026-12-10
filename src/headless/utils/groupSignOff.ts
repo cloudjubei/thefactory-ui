@@ -13,6 +13,8 @@ import {
   SIGN_OFF_OUTPUT_TEXT,
 } from './groupSignOffConstants'
 import { ticketPostView } from './ticketPost'
+import { ticketUpdateCardFile } from './ticketUpdateFile'
+import { TICKET_UPDATE_COPY } from './ticketUpdateConstants'
 import {
   SIGN_OFF_OUTPUT_TEST_DETAIL_LABELS,
   SIGN_OFF_OUTPUT_TEST_DETAILS,
@@ -325,6 +327,16 @@ export function groupReviewHandoffView(
   const recorded = handoff.delivery === 'posted' || handoff.delivery === 'manual-confirmed'
   if (!tracking && !recorded && (!handoff.offered || !data.canDecide)) return undefined
   const { channel, text, deliveryDetail, problems } = handoff
+  const attached = handoff.attachments ?? []
+  const attachments =
+    attached.length > 0
+      ? {
+          attachments: {
+            label: TICKET_UPDATE_COPY.attached,
+            files: attached.map(ticketUpdateCardFile),
+          },
+        }
+      : {}
   const delivery =
     !tracking && !recorded && state?.handoffUnconfirmed ? 'uncertain' : handoff.delivery
   const acting = state?.acting
@@ -348,6 +360,7 @@ export function groupReviewHandoffView(
       problems,
       ...(text !== undefined ? { text } : {}),
       ...(destination ? { destination } : {}),
+      ...attachments,
       ...(pending === 'resume-tracking' ? { pending } : {}),
       ...(handoff.offered && !problems.length && !pending && !writing && !state?.readError
         ? { action: 'resume-tracking' }
@@ -375,6 +388,7 @@ export function groupReviewHandoffView(
     problems,
     ...(text !== undefined ? { text } : {}),
     ...(destination ? { destination } : {}),
+    ...attachments,
     ...(detail ? { detail } : {}),
     ...(retryWithRisk && action === 'send' ? { retryWithRisk: true } : {}),
     ...(action ? { action } : {}),

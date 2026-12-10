@@ -3,12 +3,14 @@ import { useEffect, useState, type ReactNode } from 'react'
 import {
   PARK_ANSWERS_COPY,
   parkDetailForNote,
+  parkNoteLimit,
   type ParkAnswerView,
   type ParkAnswersView,
 } from '../../../headless'
 import { Button } from '../../primitives/Button'
 import { Textarea } from '../../primitives/Textarea'
 import { PickTag, PickUpFrontHeading, PickUpFrontLead, PickUpFrontOthers } from './PickUpFront'
+import NoteLimit from './NoteLimit'
 
 export type ParkAnswersProps = {
   view: ParkAnswersView
@@ -57,6 +59,8 @@ export default function ParkAnswers({
   const send = (answer: ParkAnswerView, note: string | undefined) =>
     answer.confirm ? setConfirming(answer) : onSend(answer, note)
   const leadNote = editing || adding ? draft.trim() || undefined : lead.note
+  const leadLimit = parkNoteLimit(leadNote ?? '')
+  const tooLong = (answer: ParkAnswerView) => parkNoteLimit(answer.note ?? '').over
 
   return (
     <div className="flex flex-col gap-2.5">
@@ -108,12 +112,13 @@ export default function ParkAnswers({
             />
           </div>
         ) : null}
+        <NoteLimit limit={leadLimit} />
         {leadExtra}
         <div className="flex flex-wrap items-center gap-2">
           <Button
             size="sm"
             variant={lead.confirm ? 'danger' : 'primary'}
-            disabled={busy}
+            disabled={busy || leadLimit.over}
             loading={pendingKey === lead.key}
             onClick={() => send(lead, leadNote)}
           >
@@ -177,7 +182,7 @@ export default function ParkAnswers({
             <button
               key={answer.key}
               type="button"
-              disabled={busy}
+              disabled={busy || tooLong(answer)}
               aria-busy={pendingKey === answer.key || undefined}
               title={answer.does}
               onClick={() => send(answer, answer.note)}

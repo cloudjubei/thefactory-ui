@@ -30,6 +30,7 @@ import {
   type ProcessRunHome,
   type ProcessRunAttentionSection,
   type ProcessRunChatNews,
+  useProcessRunNeedLookup,
 } from '../../headless'
 import DotBadge from '../primitives/DotBadge'
 import { nativeRadii, nativeSpace } from '../../tokens/native'
@@ -57,7 +58,7 @@ export type ProcessRunsViewProps = {
   onOpenAgentRun?: (ref: ProcessNodeRunRef) => void
   /** Accepted for parity with the web peer; the drill is a pushed pipeline screen on mobile. */
   renderAgentRun?: (ref: ProcessNodeRunRef, onBack: () => void) => ReactNode
-  /** Accepted for parity with the web peer; the pushed pipeline screen takes its own `onOpenChat`. */
+  /** Open a chat by its context: a request a run's stop waits on the person to accept. The pushed pipeline screen takes its own `onOpenChat`. */
   onOpenChat?: (context: ChatContext) => void
   /** Accepted for parity; mobile is always single-pane (push-nav). */
   narrow?: boolean
@@ -83,6 +84,7 @@ export default function ProcessRunsView({
   selectedRunId,
   onSelectRun: onSelectRunProp,
   onOpenSettings,
+  onOpenChat,
   onStartRun,
   chatsSeen,
 }: ProcessRunsViewProps) {
@@ -210,6 +212,7 @@ export default function ProcessRunsView({
                   selectedRunId={selectedRunId}
                   onSelectRun={onSelectRun}
                   homeOf={homeOf}
+                  {...(onOpenChat ? { onOpenChat } : {})}
                 />
               ))
             : rows.map((run) => (
@@ -222,6 +225,7 @@ export default function ProcessRunsView({
                   selected={run.id === selectedRunId}
                   home={homeOf(run)}
                   onPress={() => onSelectRun(run.id, run.scope)}
+                  {...(onOpenChat ? { onOpenChat } : {})}
                 />
               ))}
         </ScrollView>
@@ -239,6 +243,7 @@ export function RunSection({
   selectedRunId,
   onSelectRun,
   homeOf,
+  onOpenChat,
 }: {
   section: ProcessRunAttentionSection
   badgeColor: BadgeColor
@@ -251,6 +256,8 @@ export function RunSection({
   onSelectRun: (runId: string, scope: WorkScope) => void
   /** The home project a run names on its row: one listed here from another project. */
   homeOf: (run: ProcessRun) => ProcessRunHome | undefined
+  /** Open a chat by its context — a request a run's stop waits on the person to accept. */
+  onOpenChat?: (context: ChatContext) => void
 }) {
   const { status } = useNativeTheme()
   const fg = status[section.tone].softFg
@@ -290,6 +297,7 @@ export function RunSection({
           selected={run.id === selectedRunId}
           home={homeOf(run)}
           onPress={() => onSelectRun(run.id, run.scope)}
+          {...(onOpenChat ? { onOpenChat } : {})}
         />
       ))}
     </View>
@@ -304,6 +312,7 @@ export function RunRow({
   selected,
   home,
   onPress,
+  onOpenChat,
 }: {
   run: ProcessRun
   /** The list's live clock — a running row's elapsed ticks against it. */
@@ -314,9 +323,13 @@ export function RunRow({
   /** Its home project, when it is listed here from another project. */
   home: ProcessRunHome | undefined
   onPress: () => void
+  /** Open a chat by its context: the line of a stop waiting on a request to be accepted opens it. */
+  onOpenChat?: (context: ChatContext) => void
 }) {
   const { theme, status } = useNativeTheme()
-  const row = processRunListRow(run, stopNow, chatNews)
+  const lookup = useProcessRunNeedLookup(run)
+  const row = processRunListRow(run, stopNow, chatNews, lookup)
+  const accept = row.accept
   const variant = status[row.tone]
   const spend = processRunSpend(run)
   const work = processRunWorkLabel(run, now)
@@ -360,17 +373,38 @@ export function RunRow({
           paddingLeft: 16,
         }}
       >
-        <Text
-          numberOfLines={1}
-          style={{
-            flex: 1,
-            fontSize: 11.5,
-            fontWeight: row.asks ? '600' : '400',
-            color: row.asks ? variant.softFg : theme.text.secondary,
-          }}
-        >
-          {row.line}
-        </Text>
+        {accept && onOpenChat ? (
+          <Pressable
+            accessibilityRole="link"
+            accessibilityLabel={row.line}
+            onPress={() => onOpenChat(accept.opens)}
+            style={{ flex: 1 }}
+          >
+            <Text
+              numberOfLines={1}
+              style={{
+                fontSize: 11.5,
+                fontWeight: '600',
+                color: variant.softFg,
+                textDecorationLine: 'underline',
+              }}
+            >
+              {row.line}
+            </Text>
+          </Pressable>
+        ) : (
+          <Text
+            numberOfLines={1}
+            style={{
+              flex: 1,
+              fontSize: 11.5,
+              fontWeight: row.asks ? '600' : '400',
+              color: row.asks ? variant.softFg : theme.text.secondary,
+            }}
+          >
+            {row.line}
+          </Text>
+        )}
         {home ? <ProjectChip label={home.label} tools={home.tools} nonActionable /> : null}
         {spend ? <CostChip label={spend.label} cost={run.totals} title={spend.title} /> : null}
       </View>

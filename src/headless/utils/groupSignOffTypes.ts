@@ -1,3 +1,4 @@
+import type { TicketUpdateCardFile } from './ticketUpdateTypes'
 import type { GetProcessGroupSignOffResponse, TicketRecording } from '../api/generated/types.gen'
 import type { TicketPost, TicketPostView } from './ticketPostTypes'
 import type {
@@ -119,6 +120,8 @@ export type GroupReviewHandoffView = {
   tracking?: true
   /** Retry is a deliberate override, not confirmation that the last attempt failed. */
   retryWithRisk?: true
+  /** The files it goes out with, each to open from its chip. */
+  attachments?: { label: string; files: readonly TicketUpdateCardFile[] }
 }
 
 /** What `GET /process-group-runs/:id/sign-off` answers. */

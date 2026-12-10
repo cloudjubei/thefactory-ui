@@ -1,3 +1,5 @@
+import type { PlanDismissal } from './planDismissalTypes'
+
 /**
  * A plan approved while the implementation it started runs: the compact line
  * the story page, the group story page and the group run keep showing until
@@ -14,8 +16,7 @@ export type PlanApprovedView = {
   /** The project of a story's implementation run; absent for a group run. */
   projectId?: string
   /** Where a dismissal is kept: on the story's implementation run, or on the group run. */
-  on: 'run' | 'group-run'
+  on: PlanDismissal['on']
+  /** The words of the link to the implementation run, where they are not the usual ones. */
+  openLabel?: string
 }
-
-/** What a dismissal names: the line, by key, and the run it is kept on. */
-export type PlanApprovedDismissal = Pick<PlanApprovedView, 'key' | 'runId' | 'on'>

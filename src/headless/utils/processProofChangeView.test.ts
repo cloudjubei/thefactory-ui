@@ -1,3 +1,4 @@
+import { PROCESS_NOTE_MAX_CHARS } from 'thefactory-tools/constants'
 import { describe, expect, it } from 'vitest'
 import type { ProcessProofChangeOffer } from 'thefactory-tools/types'
 
@@ -126,6 +127,24 @@ describe('proofChangeView', () => {
   it('says why it cannot be sent while it changes nothing', () => {
     const view = proofChangeView(library, { kinds: [...library.current], save: false, note: '' })
     expect([view.canSend, view.problem]).toEqual([false, 'That is the proof it already needs.'])
+  })
+
+  it('holds back a note past the shared cap, counting it, and never cuts it', () => {
+    const long = 'n'.repeat(PROCESS_NOTE_MAX_CHARS + 1)
+    const view = proofChangeView(library, { ...proofChangeDraftStart(library), note: long })
+    expect(view).toMatchObject({
+      canSend: false,
+      note: long,
+      noteLimit: {
+        over: true,
+        counter: `${PROCESS_NOTE_MAX_CHARS + 1} / ${PROCESS_NOTE_MAX_CHARS}`,
+      },
+    })
+    const atCap = proofChangeView(library, {
+      ...proofChangeDraftStart(library),
+      note: 'n'.repeat(PROCESS_NOTE_MAX_CHARS),
+    })
+    expect([atCap.canSend, atCap.noteLimit.over]).toEqual([true, false])
   })
 
   it('says why it cannot be sent with nothing picked', () => {

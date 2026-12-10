@@ -1,4 +1,4 @@
-import type { ProcessRun } from 'thefactory-tools/types'
+import type { ChatContext, FeatureRequest, ProcessRun } from 'thefactory-tools/types'
 import type { ProcessStatusTone } from './processView'
 
 /** Where a current run sits in the Processes list: what it waits on, or what it is doing. */
@@ -42,4 +42,21 @@ export interface ProcessRunListRow {
   live: boolean
   /** Its own chat holds a reply the person has not read: the row carries a dot. */
   fresh: boolean
+  /** Its stop waits on the person accepting a request: the line opens that request's card. */
+  accept?: { opens: ChatContext }
+}
+
+/** A request a run's stop waits on a person to accept, and the project it was sent to when known. */
+export interface ProcessRunAcceptRequest {
+  requestId: string
+  projectId?: string
+}
+
+/**
+ * What a run's line reads beyond the run itself: the requests it may wait on,
+ * as the shared request feed has them, and how a project is named.
+ */
+export interface ProcessRunNeedLookup {
+  request?: (requestId: string) => Pick<FeatureRequest, 'title' | 'targetProjectId'> | undefined
+  projectTitle?: (projectId: string) => string | undefined
 }

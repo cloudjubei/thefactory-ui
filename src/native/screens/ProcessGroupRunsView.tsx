@@ -32,7 +32,7 @@ export type ProcessGroupRunsViewProps = {
   onOpenAgentRun?: (ref: ProcessNodeRunRef) => void
   /** Accepted for parity with the web peer; the drill is a pushed pipeline screen on mobile. */
   renderAgentRun?: (ref: ProcessNodeRunRef, onBack: () => void) => ReactNode
-  /** Accepted for parity with the web peer; the pushed pipeline screen takes its own `onOpenChat`. */
+  /** Open a chat by its context: a request a run's stop waits on the person to accept. The pushed pipeline screen takes its own `onOpenChat`. */
   onOpenChat?: (context: ChatContext) => void
   /** Accepted for parity; mobile is always single-pane (push-nav). */
   narrow?: boolean
@@ -56,6 +56,7 @@ export default function ProcessGroupRunsView({
   onSelectGroupRun,
   onStartRun,
   onSelectRun,
+  onOpenChat,
 }: ProcessGroupRunsViewProps) {
   const { theme } = useNativeTheme()
   const scope = useMemo((): WorkScope => ({ kind: 'group', groupId }), [groupId])
@@ -121,7 +122,12 @@ export default function ProcessGroupRunsView({
             />
           ))
         )}
-        <GroupToolsRuns groupId={groupId} mode={mode} onSelectRun={onSelectRun} />
+        <GroupToolsRuns
+          groupId={groupId}
+          mode={mode}
+          onSelectRun={onSelectRun}
+          {...(onOpenChat ? { onOpenChat } : {})}
+        />
       </ScrollView>
     </View>
   )
@@ -197,9 +203,12 @@ function GroupToolsRuns({
   groupId,
   mode,
   onSelectRun,
+  onOpenChat,
 }: {
   groupId: string
   mode: Mode
+  /** Open a chat by its context — a request a run's stop waits on the person to accept. */
+  onOpenChat?: (context: ChatContext) => void
   onSelectRun: ((runId: string, scope: WorkScope) => void) | undefined
 }) {
   const { theme } = useNativeTheme()
@@ -236,6 +245,7 @@ function GroupToolsRuns({
               selected={false}
               home={home()}
               onPress={() => open(run.id)}
+              {...(onOpenChat ? { onOpenChat } : {})}
             />
           ))
         : sections.map((section) => (
@@ -249,6 +259,7 @@ function GroupToolsRuns({
               selectedRunId={undefined}
               onSelectRun={open}
               homeOf={home}
+              {...(onOpenChat ? { onOpenChat } : {})}
             />
           ))}
     </View>

@@ -1,23 +1,21 @@
 import { useState, type ReactNode } from 'react'
-import { Image, Linking, Pressable, Text, View } from 'react-native'
+import { Linking, Pressable, Text, View } from 'react-native'
 import {
   TICKET_UPDATE_COPY,
-  useReviewEvidenceImage,
   useTicketUpdate,
   type ProcessDeliveryLink,
-  type TicketUpdateCardFile,
   type TicketUpdateCardView,
   type TicketUpdateDraftView,
 } from '../../../headless'
 import { nativeRadii, nativeSpace } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
-import { IconAttach } from '../../icons'
 import Alert from '../../primitives/Alert'
 import { Button } from '../../primitives/Button'
 import { ConfirmDialog } from '../../primitives/Modal'
 import { Textarea } from '../../primitives/Textarea'
 import ToneBadge from '../chips/ToneBadge'
 import { SignOffOutputText } from './signoff/SignOffOutputPanel'
+import SignOffAttachedFiles from './SignOffAttachedFiles'
 import TicketInReviewLine from './TicketInReviewLine'
 
 export type TicketUpdateCardProps = {
@@ -49,44 +47,6 @@ function OutLink({ link }: { link: ProcessDeliveryLink }) {
         {`${link.label} ↗`}
       </Text>
     </Pressable>
-  )
-}
-
-/** Native peer of web's `AttachedFile`: a picture drawn small once its bytes are read, else a clip. */
-function AttachedFile({ file }: { file: TicketUpdateCardFile }) {
-  const { theme } = useNativeTheme()
-  const { dataUri } = useReviewEvidenceImage(
-    file.thumbnail ? file.projectId : undefined,
-    file.evidenceId,
-    file.thumbnail?.mediaType,
-  )
-  return (
-    <View
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 4,
-        paddingHorizontal: 6,
-        paddingVertical: 2,
-        borderRadius: nativeRadii[2],
-        borderWidth: 1,
-        borderColor: theme.border.subtle,
-        backgroundColor: theme.surface.raised,
-      }}
-    >
-      {dataUri ? (
-        <Image
-          source={{ uri: dataUri }}
-          accessibilityIgnoresInvertColors
-          style={{ width: 32, height: 32, borderRadius: nativeRadii[1] }}
-        />
-      ) : (
-        <IconAttach size={14} color={theme.text.muted} />
-      )}
-      <Text style={{ flexShrink: 1, fontSize: 12, fontWeight: '500', color: theme.text.primary }}>
-        {file.name}
-      </Text>
-    </View>
   )
 }
 
@@ -130,14 +90,7 @@ export default function TicketUpdateCard({
         {view.channelLink ? <OutLink link={view.channelLink} /> : null}
       </View>
       {view.text !== undefined ? <SignOffOutputText segments={view.segments} /> : null}
-      {view.attachments ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
-          <Text style={{ fontSize: 12, color: theme.text.muted }}>{view.attachments.label}</Text>
-          {view.attachments.files.map((file) => (
-            <AttachedFile key={file.key} file={file} />
-          ))}
-        </View>
-      ) : null}
+      {view.attachments ? <SignOffAttachedFiles attachments={view.attachments} /> : null}
       {view.attachHint ? (
         <Text style={{ fontSize: 12, lineHeight: 17, color: theme.text.muted }}>
           {view.attachHint}

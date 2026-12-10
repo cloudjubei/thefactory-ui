@@ -18,6 +18,7 @@ import {
   useDurationTimer,
   PROCESS_RUN_LIST_COPY,
   useProcessRunChatNews,
+  useProcessRunNeedLookup,
   useProcessRuns,
   useProcessStopClock,
   useProjectsOptional,
@@ -214,6 +215,7 @@ export default function ProcessRunsView({
                 selectedRunId={selectedRunId}
                 onSelectRun={onSelectRun}
                 homeOf={homeOf}
+                {...(onOpenChat ? { onOpenChat } : {})}
               />
             ))}
           </div>
@@ -226,6 +228,7 @@ export default function ProcessRunsView({
             selectedRunId={selectedRunId}
             onSelectRun={onSelectRun}
             homeOf={homeOf}
+            {...(onOpenChat ? { onOpenChat } : {})}
           />
         )}
       </div>
@@ -245,6 +248,9 @@ export default function ProcessRunsView({
         {...(renderChat ? { renderChat } : {})}
         {...(renderModelChip ? { renderModelChip } : {})}
         {...(onOpenGroupRun ? { onOpenGroupRun } : {})}
+        onOpenRun={(runId, runProjectId) =>
+          onSelectRun(runId, { kind: 'project', projectId: runProjectId ?? projectId })
+        }
         narrow={narrow}
       />
     </div>
@@ -272,6 +278,7 @@ export function RunSection({
   selectedRunId,
   onSelectRun,
   homeOf,
+  onOpenChat,
 }: {
   section: ProcessRunAttentionSection
   badgeColor: BadgeColor
@@ -282,6 +289,8 @@ export function RunSection({
   onSelectRun: (runId: string, scope: WorkScope) => void
   /** The home project a run names on its row: one listed here from another project. */
   homeOf?: (run: ProcessRun) => ProcessRunHome | undefined
+  /** Open a chat by its context — a request a run's stop waits on the person to accept. */
+  onOpenChat?: (context: ChatContext) => void
 }) {
   const count = section.runs.length
   return (
@@ -317,6 +326,7 @@ export function RunSection({
         selectedRunId={selectedRunId}
         onSelectRun={onSelectRun}
         {...(homeOf ? { homeOf } : {})}
+        {...(onOpenChat ? { onOpenChat } : {})}
       />
     </section>
   )
@@ -330,6 +340,7 @@ export function ProcessRunList({
   selectedRunId,
   onSelectRun,
   homeOf,
+  onOpenChat,
 }: {
   runs: readonly ProcessRun[]
   now: number
@@ -340,6 +351,8 @@ export function ProcessRunList({
   selectedRunId: string | undefined
   onSelectRun: (runId: string, scope: WorkScope) => void
   homeOf?: (run: ProcessRun) => ProcessRunHome | undefined
+  /** Open a chat by its context — a request a run's stop waits on the person to accept. */
+  onOpenChat?: (context: ChatContext) => void
 }) {
   return (
     <ul className="flex flex-col gap-1">
@@ -353,6 +366,7 @@ export function ProcessRunList({
             selected={run.id === selectedRunId}
             home={homeOf?.(run)}
             onClick={() => onSelectRun(run.id, run.scope)}
+            {...(onOpenChat ? { onOpenChat } : {})}
           />
         </li>
       ))}
@@ -368,6 +382,7 @@ function RunRow({
   selected,
   home,
   onClick,
+  onOpenChat,
 }: {
   run: ProcessRun
   /** The list's live clock — a running row's elapsed ticks against it. */
@@ -378,8 +393,12 @@ function RunRow({
   /** Its home project, when it is listed here from another project. */
   home: ProcessRunHome | undefined
   onClick: () => void
+  /** Open a chat by its context: the line of a stop waiting on a request to be accepted opens it. */
+  onOpenChat?: (context: ChatContext) => void
 }) {
-  const row = processRunListRow(run, stopNow, chatNews)
+  const lookup = useProcessRunNeedLookup(run)
+  const row = processRunListRow(run, stopNow, chatNews, lookup)
+  const accept = row.accept
   const spend = processRunSpend(run)
   const work = processRunWorkLabel(run, now)
   const label = `${row.title} · ${row.line}`
@@ -419,15 +438,27 @@ function RunRow({
         {work ? <span className={`shrink-0 ${DURATION_CHIP_CLASS}`}>{work}</span> : null}
       </div>
       <div className="pointer-events-none flex items-center gap-2 pl-4">
-        <span
-          className={`min-w-0 flex-1 truncate text-[11.5px] ${
-            row.asks ? 'font-semibold' : 'text-(--text-secondary)'
-          }`}
-          style={row.asks ? { color: `var(--status-${row.tone}-soft-fg)` } : undefined}
-          title={row.line}
-        >
-          {row.line}
-        </span>
+        {accept && onOpenChat ? (
+          <button
+            type="button"
+            className="pointer-events-auto relative min-w-0 flex-1 truncate text-left text-[11.5px] font-semibold underline-offset-2 hover:underline"
+            style={{ color: `var(--status-${row.tone}-soft-fg)` }}
+            title={row.line}
+            onClick={() => onOpenChat(accept.opens)}
+          >
+            {row.line}
+          </button>
+        ) : (
+          <span
+            className={`min-w-0 flex-1 truncate text-[11.5px] ${
+              row.asks ? 'font-semibold' : 'text-(--text-secondary)'
+            }`}
+            style={row.asks ? { color: `var(--status-${row.tone}-soft-fg)` } : undefined}
+            title={row.line}
+          >
+            {row.line}
+          </span>
+        )}
         {home ? (
           <ProjectChip label={home.label} tools={home.tools} nonActionable className="shrink-0" />
         ) : null}

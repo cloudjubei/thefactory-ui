@@ -10,7 +10,6 @@ import {
   FEATURE_SPLIT_SEND_LABEL,
   FEATURE_SPLIT_STAYS_CHIP,
   FEATURE_SPLIT_TITLE_PLACEHOLDER,
-  PARK_NOTE_MAX_LENGTH,
   featureSplitDraftStart,
   featureSplitView,
   toggleFeatureSplitPoint,
@@ -22,6 +21,7 @@ import {
 import { Button } from '../../primitives/Button'
 import { Switch } from '../../primitives/Switch'
 import ToneBadge from '../chips/ToneBadge'
+import NoteLimit from './NoteLimit'
 
 export type FeatureSplitComposerProps = {
   offer: ProcessFeatureSplitOffer
@@ -128,12 +128,12 @@ export default function FeatureSplitComposer({
       <textarea
         rows={2}
         value={draft.note}
-        maxLength={PARK_NOTE_MAX_LENGTH}
         onChange={(e) => setDraft((d) => ({ ...d, note: e.target.value }))}
         placeholder={FEATURE_SPLIT_NOTE_PLACEHOLDER}
         aria-label={FEATURE_SPLIT_NOTE_PLACEHOLDER}
         className={field}
       />
+      <NoteLimit limit={view.noteLimit} />
       {view.problem ? (
         <span role="status" className="text-[11px] text-(--text-secondary)">
           {view.problem}

@@ -197,8 +197,6 @@ import type {
   ListGroupNotesResponse,
   SearchGroupFilesData,
   SearchGroupFilesResponse,
-  ListGroupStoriesData,
-  ListGroupStoriesResponse,
   ListLlmConfigsData,
   ListLlmConfigsResponse,
   ListOverseerAuthProvidersData,
@@ -391,6 +389,7 @@ import {
 } from './fixtures/projects'
 import { FAKE_GROUP_CONSTELLATION } from './fixtures/projectsGroups'
 import { fakeGroupSearch } from './fixtures/groupMemberReads'
+import { FAKE_REJECTED_PLAN_GROUP_STORY } from './fixtures/groupPlanRejected'
 import {
   FAKE_GROUP_LAUNCH_PROCESSES,
   FAKE_GROUP_PROCESS_RUN_ID,
@@ -826,10 +825,6 @@ const READS: readonly FakeRoute[] = [
       return fakeGroupSearch(params.groupId ?? '', query) ?? missing(`No group ${params.groupId}.`)
     },
   ),
-  read<ListGroupStoriesData, ListGroupStoriesResponse>(
-    '/api/v1/groups/{groupId}/group-stories',
-    ({ params }) => FAKE_GROUP_STORIES.filter((story) => story.groupId === params.groupId),
-  ),
   read<ListGroupAgentTypesData, ListGroupAgentTypesResponse>(
     '/api/v1/groups/{groupId}/agent-types',
     () => GROUP_DATA,
@@ -1221,6 +1216,21 @@ function groupRunRoutes(fake: FakeGroupRuns): FakeRoute[] {
       path: '/api/v1/process-group-runs/{groupRunId}/plan',
       answer: ({ params, missing }) =>
         fake.plan(params.groupRunId ?? '') ?? missing('The group run is not planning.'),
+    },
+    {
+      method: 'POST',
+      path: '/api/v1/process-group-runs/{groupRunId}/plan/dismiss',
+      answer: ({ params, refuse }) => fake.dismissPlan(params.groupRunId ?? '', refuse),
+    },
+    {
+      method: 'GET',
+      path: '/api/v1/groups/{groupId}/group-stories',
+      answer: ({ params }) =>
+        fake.groupStories(
+          [...FAKE_GROUP_STORIES, FAKE_REJECTED_PLAN_GROUP_STORY].filter(
+            (story) => story.groupId === params.groupId,
+          ),
+        ),
     },
     {
       method: 'POST',

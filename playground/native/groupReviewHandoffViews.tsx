@@ -7,6 +7,8 @@ import {
   useReviewHandoffDemo,
   type ReviewHandoffCase,
 } from '../scenes/groupReviewHandoffFixtures'
+import { EVIDENCE_ROUTES } from '../scenes/evidenceLinksFixtures'
+import { OnFixtures } from '../scenes/onFixtures'
 import type { NativeView } from './views'
 
 const noop = () => {}
@@ -24,21 +26,23 @@ function Board({ id }: { id: ReviewHandoffCase }) {
   const { theme } = useNativeTheme()
   const demo = useReviewHandoffDemo(id)
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: theme.surface.base }}>
-      <View style={{ width: 980, maxWidth: '100%', padding: 12 }}>
-        <GroupSignOff
-          screen={demo.screen}
-          outputs={[]}
-          outputActions={actions}
-          onDecide={refused}
-          onDeliverHandoff={demo.deliver}
-          onRetry={refused}
-          onCopy={(text: string) => navigator.clipboard.writeText(text)}
-          onOpenRun={noop}
-          renderEvidence={() => null}
-        />
-      </View>
-    </ScrollView>
+    <OnFixtures routes={EVIDENCE_ROUTES}>
+      <ScrollView style={{ flex: 1, backgroundColor: theme.surface.base }}>
+        <View style={{ width: 980, maxWidth: '100%', padding: 12 }}>
+          <GroupSignOff
+            screen={demo.screen}
+            outputs={[]}
+            outputActions={actions}
+            onDecide={refused}
+            onDeliverHandoff={demo.deliver}
+            onRetry={refused}
+            onCopy={(text: string) => navigator.clipboard.writeText(text)}
+            onOpenRun={noop}
+            renderEvidence={() => null}
+          />
+        </View>
+      </ScrollView>
+    </OnFixtures>
   )
 }
 

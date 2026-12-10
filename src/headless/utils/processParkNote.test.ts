@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
+import { PROCESS_NOTE_MAX_CHARS } from 'thefactory-tools/constants'
 import type { ProcessParkAction } from 'thefactory-tools/types'
 
 import {
   choiceTakesNote,
   parkAnswerOpensNote,
   parkNoteCopy,
-  parkNoteCounter,
+  parkNoteLimit,
   parkNoteRequired,
   parkNoteToSend,
   requestProofChoices,
@@ -21,7 +22,6 @@ import {
   ACCEPT_DROPPED_NOTE_COPY,
   PARK_NOTE_COPY,
   PARK_NOTE_COUNTER_FROM,
-  PARK_NOTE_MAX_LENGTH,
   REQUEST_PROOF_CHOICES,
   TRY_IT_PROOF_KIND,
   RETRY_NOTE_COPY,
@@ -149,30 +149,43 @@ describe('PARK_NOTE_COPY', () => {
   })
 })
 
-describe('parkNoteCounter', () => {
-  it('matches the backend’s note limit', () => {
-    expect(PARK_NOTE_MAX_LENGTH).toBe(2000)
-    expect(PARK_NOTE_COUNTER_FROM).toBeLessThan(PARK_NOTE_MAX_LENGTH)
+describe('parkNoteLimit', () => {
+  it('counts from below the shared note cap', () => {
+    expect(PARK_NOTE_COUNTER_FROM).toBeLessThan(PROCESS_NOTE_MAX_CHARS)
   })
 
-  it('stays quiet while the note is well under the limit', () => {
-    expect(parkNoteCounter('')).toBeUndefined()
-    expect(parkNoteCounter('Tighten the empty state.')).toBeUndefined()
-    expect(parkNoteCounter('x'.repeat(PARK_NOTE_COUNTER_FROM - 1))).toBeUndefined()
+  it('stays quiet while the note is well under the cap', () => {
+    expect(parkNoteLimit('')).toEqual({ over: false })
+    expect(parkNoteLimit('Tighten the empty state.')).toEqual({ over: false })
+    expect(parkNoteLimit('x'.repeat(PARK_NOTE_COUNTER_FROM - 1))).toEqual({ over: false })
   })
 
-  it('counts once the note nears the limit', () => {
-    expect(parkNoteCounter('x'.repeat(PARK_NOTE_COUNTER_FROM))).toBe(
-      `${PARK_NOTE_COUNTER_FROM} / ${PARK_NOTE_MAX_LENGTH}`,
-    )
-    expect(parkNoteCounter('x'.repeat(PARK_NOTE_MAX_LENGTH))).toBe(
-      `${PARK_NOTE_MAX_LENGTH} / ${PARK_NOTE_MAX_LENGTH}`,
-    )
+  it('counts once the note nears the cap, still sendable at the cap itself', () => {
+    expect(parkNoteLimit('x'.repeat(PARK_NOTE_COUNTER_FROM))).toEqual({
+      counter: `${PARK_NOTE_COUNTER_FROM} / ${PROCESS_NOTE_MAX_CHARS}`,
+      over: false,
+    })
+    expect(parkNoteLimit('x'.repeat(PROCESS_NOTE_MAX_CHARS))).toEqual({
+      counter: `${PROCESS_NOTE_MAX_CHARS} / ${PROCESS_NOTE_MAX_CHARS}`,
+      over: false,
+    })
   })
 
-  it('counts what the field holds, whitespace and line breaks included', () => {
-    const lines = `${'a'.repeat(900)}\n\n${' '.repeat(950)}`
-    expect(parkNoteCounter(lines)).toBe(`${lines.length} / ${PARK_NOTE_MAX_LENGTH}`)
+  it('refuses a note past the cap and says why', () => {
+    const limit = parkNoteLimit('x'.repeat(PROCESS_NOTE_MAX_CHARS + 1))
+    expect(limit.over).toBe(true)
+    expect(limit.counter).toBe(`${PROCESS_NOTE_MAX_CHARS + 1} / ${PROCESS_NOTE_MAX_CHARS}`)
+    expect(limit.tooLong).toBe('Too long to send — keep it to at most 2000 characters.')
+  })
+
+  it('counts what is sent: edges trimmed, line breaks inside kept', () => {
+    const padded = `  ${'z'.repeat(PROCESS_NOTE_MAX_CHARS)}\n\n  `
+    expect(parkNoteLimit(padded).over).toBe(false)
+    const lines = `${'a'.repeat(1000)}\n\n${'b'.repeat(1000)}`
+    expect(parkNoteLimit(lines)).toMatchObject({
+      counter: `${lines.length} / ${PROCESS_NOTE_MAX_CHARS}`,
+      over: true,
+    })
   })
 })
 
@@ -190,13 +203,10 @@ describe('parkNoteToSend', () => {
     )
   })
 
-  it('never sends more than the backend accepts', () => {
-    expect(parkNoteToSend('y'.repeat(PARK_NOTE_MAX_LENGTH + 50))).toBe(
-      'y'.repeat(PARK_NOTE_MAX_LENGTH),
-    )
-    expect(parkNoteToSend(`  ${'z'.repeat(PARK_NOTE_MAX_LENGTH)}  `)).toBe(
-      'z'.repeat(PARK_NOTE_MAX_LENGTH),
-    )
+  it('never cuts a note short: an over-cap note goes whole, for the composer to hold back', () => {
+    const long = 'y'.repeat(PROCESS_NOTE_MAX_CHARS + 50)
+    expect(parkNoteToSend(long)).toBe(long)
+    expect(parkNoteToSend(`  ${long}  `)).toBe(long)
   })
 })
 

@@ -1,6 +1,7 @@
 import type { ProofKind, ProofKindStatus } from 'thefactory-tools/types'
 
 import type { StoryStepTone } from './storySignoffTypes'
+import type { ParkNoteLimit } from './processParkNoteTypes'
 
 /** What a person picks when changing what proves a feature at a stop, before sending it. */
 export interface ProofChangeDraft {
@@ -47,6 +48,8 @@ export interface ProofChangeView {
   canSave: boolean
   save: boolean
   note: string
+  /** How the note stands against the shared note cap: past it, it cannot be sent. */
+  noteLimit: ParkNoteLimit
   /** Why it cannot be sent as it stands. */
   problem?: string
   canSend: boolean

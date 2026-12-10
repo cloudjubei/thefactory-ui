@@ -16,6 +16,7 @@ import {
   PROOF_CHANGE_VIDEO_KEPT,
 } from './processProofChangeViewConstants'
 import { PROOF_KIND_STATUS_TONES, PROOF_KIND_STATUS_WORDS } from './proofPlanViewConstants'
+import { parkNoteLimit } from './processParkNote'
 
 const keptWhy = (kind: ProofKind) =>
   kind === 'ui-video' ? PROOF_CHANGE_VIDEO_KEPT : PROOF_CHANGE_SCREENS_KEPT
@@ -107,6 +108,7 @@ export function proofChangeView(
     offer.unavailable,
     canSave && draft.save,
   )
+  const noteLimit = parkNoteLimit(draft.note)
   return {
     ...(offer.featureId ? { featureId: offer.featureId } : {}),
     kinds: PROOF_KINDS.map((kind) => {
@@ -140,7 +142,8 @@ export function proofChangeView(
     canSave,
     save: canSave && draft.save,
     note: draft.note,
+    noteLimit,
     ...(problem ? { problem } : {}),
-    canSend: problem === undefined,
+    canSend: problem === undefined && !noteLimit.over,
   }
 }

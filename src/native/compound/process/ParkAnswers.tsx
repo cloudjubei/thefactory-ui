@@ -4,6 +4,7 @@ import { Pressable, Text, View } from 'react-native'
 import {
   PARK_ANSWERS_COPY,
   parkDetailForNote,
+  parkNoteLimit,
   type ParkAnswerView,
   type ParkAnswersView,
 } from '../../../headless'
@@ -12,6 +13,7 @@ import { useNativeTheme } from '../../hooks/useNativeTheme'
 import { Button } from '../../primitives/Button'
 import { Textarea } from '../../primitives/Textarea'
 import { PickTag, PickUpFrontHeading, PickUpFrontLead, PickUpFrontOthers } from './PickUpFront'
+import NoteLimit from './NoteLimit'
 
 export type ParkAnswersProps = {
   view: ParkAnswersView
@@ -63,6 +65,8 @@ export default function ParkAnswers({
   const send = (answer: ParkAnswerView, note: string | undefined) =>
     answer.confirm ? setConfirming(answer) : onSend(answer, note)
   const leadNote = editing || adding ? draft.trim() || undefined : lead.note
+  const leadLimit = parkNoteLimit(leadNote ?? '')
+  const tooLong = (answer: ParkAnswerView) => parkNoteLimit(answer.note ?? '').over
   const caption = {
     fontSize: 10.5,
     fontWeight: '600',
@@ -131,12 +135,13 @@ export default function ParkAnswers({
             />
           </View>
         ) : null}
+        <NoteLimit limit={leadLimit} />
         {leadExtra}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
           <Button
             size="sm"
             variant={lead.confirm ? 'danger' : 'primary'}
-            disabled={busy}
+            disabled={busy || leadLimit.over}
             loading={pendingKey === lead.key}
             onPress={() => send(lead, leadNote)}
           >
@@ -227,7 +232,7 @@ export default function ParkAnswers({
               label={pendingKey === answer.key ? `${answer.label}…` : answer.label}
               hint={answer.does}
               color={answer.confirm ? status.stuck.softFg : theme.accent.primary}
-              disabled={busy}
+              disabled={busy || tooLong(answer)}
               onPress={() => send(answer, answer.note)}
             />
           ))}

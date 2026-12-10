@@ -8,6 +8,7 @@ import { useGroupReviewHandoffConfirmation } from '../../../../headless/hooks/us
 import Alert from '../../../primitives/Alert'
 import { Button } from '../../../primitives/Button'
 import { ConfirmDialog } from '../../../primitives/Modal'
+import SignOffAttachedFiles from '../SignOffAttachedFiles'
 
 export default function GroupReviewHandoff({
   view,
@@ -81,6 +82,11 @@ export default function GroupReviewHandoff({
           <pre className="m-0 mt-2 whitespace-pre-wrap wrap-anywhere rounded-md border border-(--border-subtle) p-3 text-sm">
             {view.text}
           </pre>
+          {view.attachments ? (
+            <div className="mt-2">
+              <SignOffAttachedFiles attachments={view.attachments} />
+            </div>
+          ) : null}
         </details>
       ) : null}
       {view.retryWithRisk && !pending ? <Alert variant="info">{copy.retryRisk}</Alert> : null}

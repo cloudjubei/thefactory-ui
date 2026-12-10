@@ -41,6 +41,7 @@ import { COMMITTED_NOTHING_SCENES } from '../scenes/committedNothing'
 import { CHAT_CHANGES_DOCK_SCENES } from '../scenes/chatChangesDock'
 import { CHECK_RUN_SCENES } from '../scenes/checkRun'
 import { SUPERVISOR_QUEUE_SCENES } from '../scenes/supervisorQueue'
+import { RUN_SUPERVISOR_SWITCH_SCENES } from '../scenes/runSupervisorSwitch'
 import { CHECKS_UNFINISHED_SCENES } from '../scenes/checksUnfinished'
 import { SIGNOFF_ANSWER_IN_VIEW_SCENES } from '../scenes/signoffAnswerInView'
 import { COMMIT_CHECKS_SCENES } from '../scenes/commitChecks'
@@ -59,6 +60,10 @@ import { SEND_TO_DEVELOPER_UNCHECKED_SCENES } from '../scenes/sendToDeveloperUnc
 import { RETRY_NOTE_DETAIL_SCENES } from '../scenes/retryNoteDetail'
 import { READY_ANSWER_SCENES } from '../scenes/readyAnswers'
 import { HAND_FINISH_SCENES } from '../scenes/handFinish'
+import { NOTE_CAP_SCENES } from '../scenes/noteCap'
+import { LEG_WAITING_ON_YOU_SCENES } from '../scenes/legWaitingOnYou'
+import { PLANNING_RUN_BUILD_SCENES } from '../scenes/planningRunBuild'
+import { ACCEPT_REQUEST_STOP_SCENES } from '../scenes/acceptRequestStop'
 import { STOP_CAUSE_SCENES } from '../scenes/stopCause'
 import { REVIEW_GAP_SCENES } from '../scenes/reviewGap'
 import { RUN_WAITS_FOR_SCENES } from '../scenes/runWaitsFor'
@@ -134,6 +139,7 @@ import { LIVE_CHECK_SCENES } from '../scenes/liveCheck'
 import { DECISION_NOTE_SCENES } from '../scenes/decisionNotes'
 import { LIVE_BACKEND_SCENES } from '../scenes/liveBackend'
 import { GROUP_PLAN_GATE_SCENES } from '../scenes/groupPlanGate'
+import { GROUP_PLAN_ENDED_PAGE_SCENES } from '../scenes/groupPlanEndedPage'
 import { NEW_PACKAGE_DESIGN_SCENES } from '../scenes/newPackageDesigns'
 import { NEW_PACKAGE_SCENES } from '../scenes/newPackage'
 import { NPM_PUBLISH_SCENES } from '../scenes/npmPublish'
@@ -248,6 +254,7 @@ export const SCENES: readonly Scene[] = [
   ...SIGNOFF_ANSWER_IN_VIEW_SCENES,
   ...CHECK_RUN_SCENES,
   ...SUPERVISOR_QUEUE_SCENES,
+  ...RUN_SUPERVISOR_SWITCH_SCENES,
   ...COMMIT_RECEIPT_SCENES,
   ...CHAT_PAUSED_RUN_SCENES,
   ...FEATURE_REQUEST_CARD_SCENES,
@@ -278,6 +285,7 @@ export const SCENES: readonly Scene[] = [
   ...PLAN_GATE_SCENES,
   ...STORY_PLAN_REVIEW_SCENES,
   ...GROUP_PLAN_GATE_SCENES,
+  ...GROUP_PLAN_ENDED_PAGE_SCENES,
   ...NEW_PACKAGE_DESIGN_SCENES,
   ...NEW_PACKAGE_SCENES,
   ...BEFORE_AFTER_VIDEO_SCENES,
@@ -296,6 +304,10 @@ export const SCENES: readonly Scene[] = [
   ...RETRY_NOTE_DETAIL_SCENES,
   ...READY_ANSWER_SCENES,
   ...HAND_FINISH_SCENES,
+  ...NOTE_CAP_SCENES,
+  ...LEG_WAITING_ON_YOU_SCENES,
+  ...PLANNING_RUN_BUILD_SCENES,
+  ...ACCEPT_REQUEST_STOP_SCENES,
   ...STOP_CAUSE_SCENES,
   ...REVIEW_GAP_SCENES,
   ...CIRCLING_SCENES,

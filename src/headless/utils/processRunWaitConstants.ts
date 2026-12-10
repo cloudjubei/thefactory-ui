@@ -8,9 +8,6 @@ import type { ProcessStatusTone } from './processView'
 /** The tone of a wait that is still open: queued, like work that carries on by itself. */
 export const PROCESS_RUN_WAIT_TONE: ProcessStatusTone = 'queued'
 
-/** The longest note a person's action on a wait takes. */
-export const PROCESS_WAIT_NOTE_MAX_CHARS = 2000
-
 /** What a run's wait for other work says, on a run, a leg, a sign-off and a list row alike. */
 export const PROCESS_RUN_WAIT_COPY = {
   label: 'Waiting',

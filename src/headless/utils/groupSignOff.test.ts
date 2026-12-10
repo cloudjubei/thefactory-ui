@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { TICKET_UPDATE_COPY } from './ticketUpdateConstants'
 import type { ProcessPlan, ProcessRun } from 'thefactory-tools/types'
 
 import {
@@ -573,6 +574,88 @@ describe('groupSignOffScreen', () => {
       expect(screen.reviewHandoff?.action).toBe(action)
     },
   )
+
+  it('lists the files the hand-off goes out with, each a picture or a recording to open', () => {
+    const shot = {
+      name: 'Your week — AFTER.png',
+      mediaType: 'image/png',
+      projectId: 'web',
+      evidenceId: 'ev-shot',
+      downloadPath: '/projects/web/review-evidence/ev-shot/content?download=true',
+    }
+    const walk = {
+      ...shot,
+      name: 'Walkthrough.webm',
+      mediaType: 'video/webm',
+      evidenceId: 'ev-walk',
+    }
+    const screen = groupSignOffScreen(
+      data({
+        reviewHandoff: {
+          offered: true,
+          delivery: 'blocked',
+          problems: ['Still to fill: {{loom}}.'],
+          text: 'Review this',
+          attachments: [shot, walk],
+        },
+      }),
+      state(),
+      nameOf,
+    )
+    expect(screen.reviewHandoff?.attachments).toEqual({
+      label: TICKET_UPDATE_COPY.attached,
+      files: [
+        {
+          key: 'ev-shot',
+          name: 'Your week — AFTER.png',
+          projectId: 'web',
+          evidenceId: 'ev-shot',
+          link: { kind: 'evidence', projectId: 'web', evidenceId: 'ev-shot' },
+          thumbnail: { mediaType: 'image/png' },
+        },
+        {
+          key: 'ev-walk',
+          name: 'Walkthrough.webm',
+          projectId: 'web',
+          evidenceId: 'ev-walk',
+          link: { kind: 'evidence', projectId: 'web', evidenceId: 'ev-walk' },
+        },
+      ],
+    })
+  })
+
+  it('still lists the files once the hand-off was sent, and none when it has none', () => {
+    const file = {
+      name: 'a.png',
+      mediaType: 'image/png',
+      projectId: 'web',
+      evidenceId: 'ev-a',
+      downloadPath: '/x',
+    }
+    const sent = groupSignOffScreen(
+      data({
+        canDecide: false,
+        reviewHandoff: {
+          offered: true,
+          delivery: 'posted',
+          problems: [],
+          text: 'Sent',
+          attachments: [file],
+        },
+      }),
+      state(),
+      nameOf,
+    )
+    expect(sent.reviewHandoff?.attachments?.files.map((f) => f.key)).toEqual(['ev-a'])
+    const none = groupSignOffScreen(
+      data({
+        reviewHandoff: { offered: true, delivery: 'ready', problems: [], text: 'Review this' },
+      }),
+      state(),
+      nameOf,
+    )
+    expect(none.reviewHandoff).not.toHaveProperty('attachments')
+  })
 
   it('shows a send request separately from repo facts and suppresses legacy completing', () => {
     const screen = groupSignOffScreen(

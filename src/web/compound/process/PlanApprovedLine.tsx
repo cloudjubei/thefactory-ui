@@ -5,7 +5,8 @@ export type PlanApprovedLineProps = {
   view: PlanApprovedView
   /** Opens the implementation run; no link when unset — the page already is that run. */
   onOpenRun?: () => void
-  onDismiss: () => void
+  /** Dismiss it; no Dismiss without it — a line that is the way to its run stays. */
+  onDismiss?: () => void
 }
 
 /**
@@ -35,18 +36,20 @@ export default function PlanApprovedLine({ view, onOpenRun, onDismiss }: PlanApp
           className="text-[11.5px] underline text-(--text-secondary)"
           onClick={onOpenRun}
         >
-          {PLAN_APPROVED_COPY.openRun}
+          {view.openLabel ?? PLAN_APPROVED_COPY.openRun}
         </button>
       ) : null}
-      <button
-        type="button"
-        aria-label={PLAN_APPROVED_COPY.dismiss}
-        title={PLAN_APPROVED_COPY.dismiss}
-        className="rounded p-0.5 text-(--text-muted) hover:bg-(--surface-hover) hover:text-(--text-primary)"
-        onClick={onDismiss}
-      >
-        <IconClose className="h-3.5 w-3.5" />
-      </button>
+      {onDismiss ? (
+        <button
+          type="button"
+          aria-label={PLAN_APPROVED_COPY.dismiss}
+          title={PLAN_APPROVED_COPY.dismiss}
+          className="rounded p-0.5 text-(--text-muted) hover:bg-(--surface-hover) hover:text-(--text-primary)"
+          onClick={onDismiss}
+        >
+          <IconClose className="h-3.5 w-3.5" />
+        </button>
+      ) : null}
     </div>
   )
 }

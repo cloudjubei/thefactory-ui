@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-import { PROCESS_RUN_WAIT_COPY, PROCESS_WAIT_NOTE_MAX_CHARS } from '../../../headless'
+import { PROCESS_RUN_WAIT_COPY, parkNoteLimit } from '../../../headless'
 import type {
   ProcessRunWaitView,
   ProcessWaitConfirmView,
@@ -11,6 +11,7 @@ import { Modal } from '../../primitives/Modal'
 import Spinner from '../../primitives/Spinner'
 import { Textarea } from '../../primitives/Textarea'
 import ToneBadge from '../chips/ToneBadge'
+import NoteLimit from './NoteLimit'
 
 export type RunWaitCardProps = {
   view: ProcessRunWaitView
@@ -43,6 +44,7 @@ export default function RunWaitCard({
 }: RunWaitCardProps) {
   const [asking, setAsking] = useState<ProcessWaitAction | undefined>(confirming)
   const [note, setNote] = useState('')
+  const noteLimit = parkNoteLimit(note)
   const confirm = asking && confirmOf ? confirmOf(asking) : undefined
   const open = (action: ProcessWaitAction) => {
     setNote('')
@@ -133,16 +135,16 @@ export default function RunWaitCard({
               <Textarea
                 rows={2}
                 value={note}
-                maxLength={PROCESS_WAIT_NOTE_MAX_CHARS}
                 placeholder={confirm.notePlaceholder}
                 onChange={(e) => setNote(e.target.value)}
               />
+              <NoteLimit limit={noteLimit} />
             </label>
             <div className="flex justify-end gap-2">
               <Button size="sm" variant="ghost" onClick={() => setAsking(undefined)}>
                 {confirm.cancel}
               </Button>
-              <Button size="sm" variant="primary" onClick={send}>
+              <Button size="sm" variant="primary" disabled={noteLimit.over} onClick={send}>
                 {confirm.confirm}
               </Button>
             </div>

@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { Text, TextInput, View } from 'react-native'
 
 import {
-  PARK_NOTE_MAX_LENGTH,
   PROOF_CHANGE_CANCEL_LABEL,
   PROOF_CHANGE_HEADING,
   PROOF_CHANGE_KEPT_CHIP,
@@ -21,6 +20,7 @@ import { useNativeTheme } from '../../hooks/useNativeTheme'
 import { Button } from '../../primitives/Button'
 import { Switch } from '../../primitives/Switch'
 import ToneBadge from '../chips/ToneBadge'
+import NoteLimit from './NoteLimit'
 
 export type ProofChangeComposerProps = {
   offer: ProcessProofChangeOffer
@@ -117,7 +117,6 @@ export default function ProofChangeComposer({
       <TextInput
         multiline
         value={draft.note}
-        maxLength={PARK_NOTE_MAX_LENGTH}
         onChangeText={(note) => setDraft((d) => ({ ...d, note }))}
         placeholder={PROOF_CHANGE_NOTE_PLACEHOLDER}
         placeholderTextColor={theme.text.muted}
@@ -133,6 +132,7 @@ export default function ProofChangeComposer({
           color: theme.text.primary,
         }}
       />
+      <NoteLimit limit={view.noteLimit} />
       {view.problem ? (
         <Text
           accessibilityLiveRegion="polite"

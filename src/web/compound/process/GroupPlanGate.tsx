@@ -3,11 +3,14 @@ import { useMemo } from 'react'
 import {
   groupPlanApprovedOf,
   groupPlanDecisions,
+  groupPlanDismissal,
+  groupPlanDismissible,
   groupPlanLegRows,
   groupPlanOrderView,
   groupPlanRunAsPlanned,
   groupPlanPhase,
   useGroupPlan,
+  usePlanDismissed,
   useProjectsOptional,
 } from '../../../headless'
 import GroupPlanGatePanel from './GroupPlanGatePanel'
@@ -27,7 +30,8 @@ export type GroupPlanGateProps = {
  * A group run planned first, at its one plan gate: every story, in every
  * project, read and decided through the group's plan route, a decision shown
  * at once and taken back when refused. Once approved and released, a compact
- * approved line while the group's implementation runs, until dismissed.
+ * approved line while the group's implementation runs, until dismissed; once
+ * its group run ended without the plan, the plan until dismissed.
  */
 export default function GroupPlanGate({
   groupRunId,
@@ -41,7 +45,8 @@ export default function GroupPlanGate({
     () => Object.fromEntries((projects ?? []).map((p) => [p.id, p.title])),
     [projects],
   )
-  if (!plan.view) return null
+  const { dismissed, dismiss } = usePlanDismissed(groupPlanDismissal(groupRunId))
+  if (!plan.view || dismissed || plan.view.planDismissedAt !== undefined) return null
   if (plan.view.approved) {
     const approved = groupPlanApprovedOf(plan.view)
     if (!approved) return null
@@ -63,6 +68,7 @@ export default function GroupPlanGate({
       onAnswer={(legId, q, a) => void plan.answer(legId, q, a)}
       {...(onOpenRun ? { onOpenRun: (row) => onOpenRun(row.runId, row.projectId) } : {})}
       {...(onOpenGroupRun ? { onOpenGroupRun } : {})}
+      {...(groupPlanDismissible(plan.view) ? { onDismiss: dismiss } : {})}
       error={plan.error}
     />
   )

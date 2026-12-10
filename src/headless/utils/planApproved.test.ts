@@ -4,9 +4,10 @@ import {
   groupPlanApprovedOf,
   groupPlanShows,
   planApprovedMeta,
+  planningRunBuildOf,
   storyPlanApprovedOf,
 } from './planApproved'
-import { PLAN_APPROVED_LINE } from './planApprovedConstants'
+import { PLAN_APPROVED_COPY, PLAN_APPROVED_LINE } from './planApprovedConstants'
 import type { GroupPlanView } from './groupPlanGateTypes'
 
 const at = (n: number) => `at ${n}`
@@ -27,6 +28,7 @@ const planning = (id: string, override?: object) =>
 const implementation = (id: string, status: string, plannedBy?: string, storyId = 's1') =>
   ({
     id,
+    title: `Build ${id}`,
     projectId: 'web',
     storyId,
     status,
@@ -120,7 +122,7 @@ describe('groupPlanApprovedOf', () => {
   })
 
   it('is gone once the person dismissed it on the group run', () => {
-    const dismissed = { ...view({ at: 8 }), planApprovedDismissedAt: 9 }
+    const dismissed = { ...view({ at: 8 }), planDismissedAt: 9 }
     expect(groupPlanApprovedOf(dismissed, at)).toBeUndefined()
   })
 
@@ -146,5 +148,76 @@ describe('groupPlanShows', () => {
 
   it('is nothing for a group run never planned first', () => {
     expect(groupPlanShows({ held: false, planned: false, status: 'running' })).toBe(false)
+  })
+
+  it('is nothing once the person dismissed it, held or approved', () => {
+    expect(
+      groupPlanShows({ held: true, planned: false, status: 'cancelled', dismissed: true }),
+    ).toBe(false)
+    expect(groupPlanShows({ held: false, planned: true, status: 'running', dismissed: true })).toBe(
+      false,
+    )
+    expect(
+      groupPlanShows({ held: true, planned: false, status: 'cancelled', dismissed: false }),
+    ).toBe(true)
+  })
+})
+
+describe('planningRunBuildOf', () => {
+  const approval = { choice: 'approve', at: 5, decidedBy: 'person', decidedVia: 'web' }
+
+  it('links a planning run to the run building its plan, with who approved it and when', () => {
+    const plan = planning('plan-1', approval)
+    const runs = [plan, implementation('impl-1', 'running', 'plan-1')]
+    expect(planningRunBuildOf(runs, plan, at)).toEqual({
+      key: 'plan-1',
+      line: 'Plan approved · building in “Build impl-1”',
+      meta: 'by you · at 5',
+      runId: 'impl-1',
+      projectId: 'web',
+      on: 'run',
+      openLabel: PLAN_APPROVED_COPY.open,
+    })
+  })
+
+  it('keeps the link once the build has ended, and whatever was dismissed on the story', () => {
+    const plan = planning('plan-1', approval)
+    const built = {
+      ...(implementation('impl-1', 'succeeded', 'plan-1') as object),
+      planApprovedDismissedAt: 9,
+    }
+    expect(planningRunBuildOf([built as never], plan, at)?.runId).toBe('impl-1')
+  })
+
+  it('prefers a build still going over one that ended', () => {
+    const plan = planning('plan-1', approval)
+    const runs = [
+      implementation('impl-old', 'cancelled', 'plan-1'),
+      implementation('impl-new', 'running', 'plan-1'),
+    ]
+    expect(planningRunBuildOf(runs, plan, at)?.runId).toBe('impl-new')
+  })
+
+  it('names a build with no title by its short id', () => {
+    const plan = planning('plan-1', approval)
+    const untitled = {
+      ...(implementation('impl-1234567890', 'running', 'plan-1') as object),
+      title: '  ',
+    }
+    expect(planningRunBuildOf([untitled as never], plan, at)?.line).toBe(
+      'Plan approved · building in “impl-123”',
+    )
+  })
+
+  it('is nothing for a planning run with no build, another plan’s build, or another story’s', () => {
+    const plan = planning('plan-1', approval)
+    expect(planningRunBuildOf([plan], plan, at)).toBeUndefined()
+    expect(
+      planningRunBuildOf([implementation('impl-1', 'running', 'plan-2')], plan, at),
+    ).toBeUndefined()
+    expect(
+      planningRunBuildOf([implementation('impl-1', 'running', 'plan-1', 's2')], plan, at),
+    ).toBeUndefined()
+    expect(planningRunBuildOf([implementation('impl-1', 'running')], plan, at)).toBeUndefined()
   })
 })

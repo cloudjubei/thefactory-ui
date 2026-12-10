@@ -1,9 +1,11 @@
 import { useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { Pressable, ScrollView, Text, View } from 'react-native'
 import {
-  PlanApprovedDismissals,
+  PlanDismissals,
   groupPlanApprovedOf,
   groupPlanDecisions,
+  groupPlanDismissal,
+  groupPlanDismissible,
   groupPlanLegRows,
   groupPlanPhase,
   storyPlanApprovedOf,
@@ -13,7 +15,13 @@ import {
 } from 'thefactory-ui/headless'
 import GroupPlanGatePanel from '../../src/native/compound/process/GroupPlanGatePanel'
 import PlanApprovedLine from '../../src/native/compound/process/PlanApprovedLine'
-import { GROUP_PROJECT_NAMES, GROUP_READY, GROUP_RELEASED } from '../scenes/groupPlanGateFixtures'
+import {
+  GROUP_PROJECT_NAMES,
+  GROUP_READY,
+  GROUP_REJECTED,
+  GROUP_RELEASED,
+  GROUP_STOPPED,
+} from '../scenes/groupPlanGateFixtures'
 import {
   ZNR_861_NOTHING,
   ZNR_861_ONE_LEG,
@@ -21,6 +29,14 @@ import {
   ZNR_861_TWO_LEGS,
 } from '../scenes/groupPlanGateChangesFixtures'
 import { PLAN_APPROVED_RUNS, PLAN_READY } from '../scenes/planGateFixtures'
+import GroupStoryPage from '../../src/native/compound/groupStories/GroupStoryPage'
+import {
+  endedPlanRoutes,
+  endedPlanStory,
+  NEW_RUN_STORY,
+  type EndedPlanHost,
+} from '../scenes/groupPlanEndedRoutes'
+import { OnFixtures } from '../scenes/onFixtures'
 import type { NativeView } from './views'
 
 const noop = () => {}
@@ -43,7 +59,7 @@ function Dismissing({ view, fails }: { view: PlanApprovedView; fails: boolean })
   const [round, setRound] = useState(0)
   const dismissals = useMemo(
     () =>
-      new PlanApprovedDismissals(
+      new PlanDismissals(
         () =>
           new Promise<void>((resolve, reject) =>
             setTimeout(() => (fails ? reject(new Error('refused')) : resolve()), 900),
@@ -79,6 +95,84 @@ function Approved({ state }: { state: string }) {
   return <PlanApprovedLine view={STORY} onOpenRun={noop} onDismiss={noop} />
 }
 
+/**
+ * A group's plan that ended without going ahead, its x wired as the app wires
+ * it against a host that keeps the dismissal or refuses it (`fails`).
+ */
+function EndedPlan({ view, fails }: { view: GroupPlanView; fails?: boolean }) {
+  const [round, setRound] = useState(0)
+  const dismissal = groupPlanDismissal(view.groupRunId)
+  const dismissals = useMemo(
+    () =>
+      new PlanDismissals(
+        () =>
+          new Promise<void>((resolve, reject) =>
+            setTimeout(() => (fails ? reject(new Error('refused')) : resolve()), 900),
+          ),
+      ),
+    [fails, round],
+  )
+  const isDismissed = () => dismissals.isDismissed(dismissal.key)
+  const dismissed = useSyncExternalStore(dismissals.subscribe, isDismissed, isDismissed)
+  if (dismissed) {
+    return (
+      <Pressable onPress={() => setRound((n) => n + 1)}>
+        <Text style={{ fontSize: 12, color: '#888' }}>Closed · Show again</Text>
+      </Pressable>
+    )
+  }
+  const phase = groupPlanPhase(view)
+  return (
+    <GroupPlanGatePanel
+      phase={phase}
+      rows={groupPlanLegRows(view, GROUP_PROJECT_NAMES)}
+      decisions={groupPlanDecisions(phase, undefined)}
+      onDecide={noop}
+      onOpenRun={noop}
+      onOpenGroupRun={noop}
+      {...(groupPlanDismissible(view)
+        ? { onDismiss: () => void dismissals.dismiss(dismissal) }
+        : {})}
+    />
+  )
+}
+
+function Ended({ state }: { state: string }) {
+  if (state === 'stopped') return <EndedPlan view={GROUP_STOPPED} />
+  if (state === 'dismiss-refused') return <EndedPlan view={GROUP_REJECTED} fails />
+  return <EndedPlan view={GROUP_REJECTED} />
+}
+
+const HOSTS: Record<string, EndedPlanHost> = {
+  ended: 'keeps',
+  refused: 'refuses',
+  dismissed: 'kept',
+  'new-run': 'kept',
+}
+
+/** The group story page on the fake backend, its latest run's plan ended: the x, kept or refused. */
+function EndedPlanPage({ state }: { state: string }) {
+  const host = HOSTS[state] ?? 'keeps'
+  const routes = useMemo(() => endedPlanRoutes(host), [host])
+  const story = useMemo(
+    () => (state === 'new-run' ? NEW_RUN_STORY : endedPlanStory(host)),
+    [host, state],
+  )
+  return (
+    <OnFixtures routes={routes}>
+      <GroupStoryPage
+        story={story}
+        onRun={noop}
+        onOpenRun={noop}
+        onOpenLegRun={noop}
+        onEdit={noop}
+        onDelete={async () => {}}
+        onOpenPartStory={noop}
+      />
+    </OnFixtures>
+  )
+}
+
 const CHANGES: Record<string, { view: GroupPlanView; open?: PlanGateOpenField }> = {
   changes: { view: ZNR_861_ONE_LEG },
   'changes-open': { view: ZNR_861_ONE_LEG, open: { featureId: 'f-tier-lineups', field: 'plan' } },
@@ -108,7 +202,11 @@ function DraftedGate({ state }: { state: string }) {
  * on the run or refused, `dismiss|dismiss-refused` — and the group gate
  * on the group story, each story opening its own planning run (`plan-gate-links`)
  * — and what the group's plan drafts, field by field (`group-plan-gate-changes`,
- * `?state=changes|changes-open|changes-two-legs|changes-nothing`).
+ * `?state=changes|changes-open|changes-two-legs|changes-nothing`) — and a
+ * group's plan that ended without going ahead, closed for good with its x
+ * (`group-plan-ended`, `?state=rejected|stopped|dismiss-refused`), and on
+ * the group story page on the fake backend (`group-plan-ended-page`,
+ * `?state=ended|refused|dismissed|new-run`).
  */
 export const PLAN_APPROVED_VIEWS: NativeView[] = [
   {
@@ -143,6 +241,24 @@ export const PLAN_APPROVED_VIEWS: NativeView[] = [
     render: (address) => (
       <Phone>
         <DraftedGate state={address.get('state') ?? 'changes'} />
+      </Phone>
+    ),
+  },
+  {
+    id: 'group-plan-ended',
+    title: 'Group plan ended without going ahead — closed for good with its x',
+    render: (address) => (
+      <Phone>
+        <Ended state={address.get('state') ?? 'rejected'} />
+      </Phone>
+    ),
+  },
+  {
+    id: 'group-plan-ended-page',
+    title: 'Group story — a plan that ended, closed for good on the fake backend',
+    render: (address) => (
+      <Phone>
+        <EndedPlanPage state={address.get('state') ?? 'ended'} />
       </Phone>
     ),
   },

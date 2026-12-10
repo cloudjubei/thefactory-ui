@@ -1,10 +1,12 @@
 import { Fragment, useCallback, useEffect, useState, type ReactNode } from 'react'
 import { getChatContext } from 'thefactory-tools/utils'
+import type { ProcessRun } from 'thefactory-tools/types'
 
 import {
   type RunModelChipSlot,
   costChipLabel,
   formatProcessDuration,
+  groupPlanDismissal,
   groupPlanShows,
   isGroupPublishPark,
   isGroupSignOffPark,
@@ -44,6 +46,8 @@ import {
   type ProcessRunBranch,
   type ProcessRunChatOpened,
   type ProcessStatusTone,
+  useProcessGroupLegWaitingOnYou,
+  usePlanDismissed,
 } from '../../../headless'
 import Alert from '../../primitives/Alert'
 import { Button } from '../../primitives/Button'
@@ -157,6 +161,7 @@ export default function ProcessGroupPipeline({
     deleteGroupRun,
   } = useProcessGroupRun(groupRunId)
   const addLeg = useGroupRunAddLeg(group)
+  const planDismissed = usePlanDismissed(groupPlanDismissal(groupRunId)).dismissed
   const resumePlans = useProcessGroupRebuildPlans(
     processGroupResumeRebuildLegIds(group),
     planRebuild,
@@ -317,6 +322,7 @@ export default function ProcessGroupPipeline({
         held: Boolean(group.planHold),
         planned: Boolean(group.plannedBy),
         status: group.status,
+        dismissed: planDismissed || group.planDismissedAt !== undefined,
       }) ? (
         <div className="mx-3 mt-3">
           <GroupPlanGate
@@ -391,6 +397,18 @@ export default function ProcessGroupPipeline({
                     onOpen={onOpenLegRun}
                     onMarkLanded={setLandingLeg}
                     onSettings={setSettingsLeg}
+                    {...(row.leg.status === 'needs-you' && row.leg.runId
+                      ? {
+                          waitingOnYou: (
+                            <LegWaitingOnYouLive
+                              runId={row.leg.runId}
+                              leg={row.leg}
+                              now={now}
+                              tone={row.tone}
+                            />
+                          ),
+                        }
+                      : {})}
                     {...(row.publishesNow && row.leg.runId
                       ? { publish: <RunPublishNow runId={row.leg.runId} /> }
                       : {})}
@@ -668,6 +686,43 @@ export function ProcessGroupRunHeader({
   )
 }
 
+/** How long a leg that needs the person has waited on them, from its run's park, in its tone. */
+export function LegWaitingOnYou({
+  leg,
+  run,
+  now,
+  tone,
+}: {
+  leg: Pick<ProcessGroupLeg, 'status'>
+  run: Pick<ProcessRun, 'status' | 'park'> | undefined
+  now: number
+  tone: ProcessStatusTone
+}) {
+  const text = useProcessGroupLegWaitingOnYou(leg, run, now)
+  if (!text) return null
+  return (
+    <span className="font-medium" style={{ color: `var(--status-${tone}-soft-fg)` }}>
+      {text}
+    </span>
+  )
+}
+
+/** {@link LegWaitingOnYou} off the leg's run, read live. */
+function LegWaitingOnYouLive({
+  runId,
+  leg,
+  now,
+  tone,
+}: {
+  runId: string
+  leg: Pick<ProcessGroupLeg, 'status'>
+  now: number
+  tone: ProcessStatusTone
+}) {
+  const { run } = useProcessRun(runId)
+  return <LegWaitingOnYou leg={leg} run={run} now={now} tone={tone} />
+}
+
 /**
  * A leg's run's wait for other work, read live from its run, with Continue now
  * and Stop waiting on the leg itself; what the leg says of it until the run is read.
@@ -710,6 +765,8 @@ export type ProcessGroupLegCardProps = {
   wait?: ReactNode
   /** Its own publish card, while it waits at its publish gate and the group does not. */
   publish?: ReactNode
+  /** How long it has waited on the person, beside its work time, while it needs them. */
+  waitingOnYou?: ReactNode
 }
 
 /**
@@ -725,6 +782,7 @@ export function ProcessGroupLegCard({
   onSettings,
   wait,
   publish,
+  waitingOnYou,
 }: ProcessGroupLegCardProps) {
   const { leg, totals } = row
   const workMs = processGroupWorkMs(totals, now)
@@ -811,6 +869,7 @@ export function ProcessGroupLegCard({
           </button>
         ) : null}
         <span className="ml-auto flex items-center gap-2 text-[11px] tabular-nums text-(--text-muted)">
+          {waitingOnYou}
           {workMs !== undefined ? <span>{formatProcessDuration(workMs)}</span> : null}
           {spend ? (
             <CostChip label={spend} cost={totals} title="This project’s runs" appearance="text" />

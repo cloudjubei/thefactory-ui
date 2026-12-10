@@ -3,10 +3,9 @@ import { useState } from 'react'
 import {
   PARK_NOTE_CANCEL,
   PARK_NOTE_COPY,
-  PARK_NOTE_MAX_LENGTH,
   REQUEST_PROOF_HEADING,
   parkDetailForNote,
-  parkNoteCounter,
+  parkNoteLimit,
   parkNoteToSend,
   toggleRequestedProof,
   type AnswerFilesSource,
@@ -20,6 +19,7 @@ import { Button } from '../../primitives/Button'
 import { Switch } from '../../primitives/Switch'
 import ReferenceTextarea from '../files/ReferenceTextarea'
 import AnswerFiles from './AnswerFiles'
+import NoteLimit from './NoteLimit'
 
 export type ParkNoteComposerProps = {
   /** The composer's words, when they are not a gate's — an answer to a waiting agent. */
@@ -102,7 +102,7 @@ export default function ParkNoteComposer({
   const [files, setFiles] = useState<string[]>(() => [...(initialFiles ?? [])])
   const [proof, setProof] = useState<ProofKind[]>(() => [...(proofPreset ?? [])])
   const copy = givenCopy ?? PARK_NOTE_COPY
-  const counter = parkNoteCounter(draft)
+  const limit = parkNoteLimit(draft)
   const note = parkNoteToSend(draft)
   const canonicalize = useCanonicalizeReferences()
   const edit = (text: string) => {
@@ -117,7 +117,6 @@ export default function ParkNoteComposer({
         autoFocus
         value={draft}
         onChange={edit}
-        maxLength={PARK_NOTE_MAX_LENGTH}
         placeholder={copy.prompt}
         ariaLabel={copy.prompt}
         className="text-[12.5px]"
@@ -139,7 +138,7 @@ export default function ParkNoteComposer({
         <Button
           size="sm"
           variant="primary"
-          disabled={required && note === undefined}
+          disabled={(required && note === undefined) || limit.over}
           loading={busy}
           onClick={() =>
             onSend(
@@ -154,11 +153,7 @@ export default function ParkNoteComposer({
         <Button size="sm" variant="ghost" disabled={busy} onClick={onCancel}>
           {PARK_NOTE_CANCEL}
         </Button>
-        {counter ? (
-          <span className="ml-auto text-[11px] tabular-nums text-(--text-muted)" aria-live="polite">
-            {counter}
-          </span>
-        ) : null}
+        <NoteLimit limit={limit} className="ml-auto" />
       </div>
     </div>
   )

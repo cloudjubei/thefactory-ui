@@ -925,3 +925,103 @@ describe('a leg held for its group’s one sign-off', () => {
     expect(processRunAttentionSection(stopped, NOW)).toBe('needs-you')
   })
 })
+
+describe('a stop that waits on a person accepting a request', () => {
+  const heldOnRequest = (projectId?: string, park: Partial<ProcessPark> = {}): ProcessRun =>
+    parked(
+      {
+        reason: 'step-waiting',
+        ask: ask({ kind: 'blocker', detail: 'Needs the export API.' }),
+        ...park,
+      },
+      {
+        manager: {
+          releasedHold: {
+            runId: 'r',
+            parkedAt: 0,
+            dependsOn: {
+              kind: 'feature-request',
+              requestId: 'fr-1',
+              ...(projectId ? { projectId } : {}),
+            },
+            resume: 'resolved',
+            stuck: 'with-person',
+            releasedAt: 1,
+          },
+        } as ProcessRun['manager'],
+      },
+    )
+  const lookup = {
+    request: (id: string) =>
+      id === 'fr-1' ? { title: 'Export API for reports', targetProjectId: 'backend' } : undefined,
+    projectTitle: (id: string) => (id === 'backend' ? 'Backend' : undefined),
+  }
+
+  it('reads Accept, naming the request and its project, in Needs you', () => {
+    const held = heldOnRequest('backend')
+    expect(processRunAttentionSection(held, NOW)).toBe('needs-you')
+    expect(processRunNeedLine(held, NOW, undefined, lookup)).toBe(
+      'Accept: request “Export API for reports” in Backend',
+    )
+  })
+
+  it('takes the project from the request when the hold did not name it', () => {
+    expect(processRunNeedLine(heldOnRequest(), NOW, undefined, lookup)).toBe(
+      'Accept: request “Export API for reports” in Backend',
+    )
+  })
+
+  it('still says what to accept before the request is read', () => {
+    expect(processRunNeedLine(heldOnRequest('backend'), NOW)).toBe('Accept: a request in backend')
+    expect(processRunNeedLine(heldOnRequest(), NOW)).toBe('Accept: a request')
+  })
+
+  it('opens the request’s card from its row, once its project is known', () => {
+    expect(processRunListRow(heldOnRequest('backend'), NOW, undefined, lookup)).toMatchObject({
+      section: 'needs-you',
+      line: 'Accept: request “Export API for reports” in Backend',
+      asks: true,
+      accept: {
+        opens: { type: 'FEATURE_REQUEST', projectId: 'backend', featureRequestId: 'fr-1' },
+      },
+    })
+    expect(processRunListRow(heldOnRequest(), NOW).accept).toBeUndefined()
+  })
+
+  it('opens the request’s card in the request’s project when the hold did not name it', () => {
+    expect(processRunListRow(heldOnRequest(), NOW, undefined, lookup).accept).toMatchObject({
+      opens: { type: 'FEATURE_REQUEST', projectId: 'backend', featureRequestId: 'fr-1' },
+    })
+  })
+
+  it('reads Accept for a request hold refused before it began, on a stop with no ask', () => {
+    const refused = parked(
+      { reason: 'step-failed', message: 'Implement failed.' },
+      {
+        manager: {
+          releasedHold: {
+            runId: 'r',
+            parkedAt: 0,
+            dependsOn: { kind: 'feature-request', requestId: 'fr-1', projectId: 'backend' },
+            resume: 'update-base',
+            stuck: 'with-person',
+            releasedAt: 0,
+          },
+        } as ProcessRun['manager'],
+      },
+    )
+    expect(processRunAttentionSection(refused, NOW)).toBe('needs-you')
+    expect(processRunNeedLine(refused, NOW, undefined, lookup)).toBe(
+      'Accept: request “Export API for reports” in Backend',
+    )
+    expect(processRunListRow(refused, NOW, undefined, lookup).accept).toMatchObject({
+      opens: { type: 'FEATURE_REQUEST', projectId: 'backend', featureRequestId: 'fr-1' },
+    })
+  })
+
+  it('leaves a later stop of the same run as it reads', () => {
+    const later = heldOnRequest('backend', { parkedAt: 9 })
+    expect(processRunNeedLine(later, NOW, undefined, lookup)).toBe('Unblock: Needs the export API.')
+    expect(processRunListRow(later, NOW, undefined, lookup).accept).toBeUndefined()
+  })
+})

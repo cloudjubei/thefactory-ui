@@ -20,9 +20,12 @@ import {
   GROUP_PLANNING,
   GROUP_PROJECT_NAMES,
   GROUP_READY,
+  GROUP_REJECTED,
   GROUP_RELEASED,
   GROUP_REVISING,
+  GROUP_STOPPED,
 } from './groupPlanGateFixtures'
+import { GroupPlanEndedDismissDemo } from './groupPlanEndedDismissDemo'
 import {
   ZNR_861_NOTHING,
   ZNR_861_ONE_LEG,
@@ -41,6 +44,7 @@ function Gate({
   onGroupStory,
   names = GROUP_PROJECT_NAMES,
   initialOpen,
+  onDismiss,
 }: {
   view: GroupPlanView
   deciding?: string
@@ -49,6 +53,7 @@ function Gate({
   onGroupStory?: boolean
   names?: Record<string, string>
   initialOpen?: PlanGateOpenField
+  onDismiss?: boolean
 }) {
   const phase = groupPlanPhase(view)
   return (
@@ -62,6 +67,7 @@ function Gate({
         onOpenRun={noop}
         {...(onGroupStory ? { onOpenGroupRun: noop } : {})}
         {...(initialOpen ? { initialOpen } : {})}
+        {...(onDismiss ? { onDismiss: noop } : {})}
       />
       {after}
     </PlanGateFrame>
@@ -163,6 +169,46 @@ export const GROUP_PLAN_GATE_SCENES: Scene[] = [
         description:
           'Nothing has started. The story whose plan failed says why and opens its run, which asks Try again or Start without the plan.',
         render: () => <Gate view={GROUP_APPLY_FAILED} />,
+      },
+      {
+        id: 'rejected',
+        title: 'Rejected: closed with the x',
+        description:
+          'Once the group’s plan was rejected its group run ended, and nothing of the plan went ahead. The plan stays on the group story — each story still opens its planning run, to check what was planned — with an x beside Open the group run that closes it for good. The x shows only once the group run ended without its plan (rejected, or the run stopped or cancelled while the plan was decided); a plan still being decided has none. A new run of the same group story shows its own plan.',
+        render: () => <Gate view={GROUP_REJECTED} onGroupStory onDismiss />,
+      },
+      {
+        id: 'stopped',
+        title: 'Run stopped while the plan was decided',
+        description:
+          'The group run was stopped or cancelled while every story waited at its gate: Planning stopped, no answers, and the same x.',
+        render: () => <Gate view={GROUP_STOPPED} onGroupStory onDismiss />,
+      },
+      {
+        id: 'rejected-dismiss',
+        title: 'Rejected: the x, kept',
+        description:
+          'Press the x: the plan goes at once, on every screen showing it, and the group story’s plan box with it. It is kept on the group run, so it stays closed after a reload and on every device, on the group story and the group run alike.',
+        render: () => (
+          <div className="max-w-[640px]">
+            <GroupPlanEndedDismissDemo
+              view={GROUP_REJECTED}
+              names={GROUP_PROJECT_NAMES}
+              fails={false}
+            />
+          </div>
+        ),
+      },
+      {
+        id: 'rejected-dismiss-refused',
+        title: 'Rejected: the x, refused',
+        description:
+          'When the host cannot keep the dismissal the plan comes back, as it was, and the x can be pressed again.',
+        render: () => (
+          <div className="max-w-[640px]">
+            <GroupPlanEndedDismissDemo view={GROUP_REJECTED} names={GROUP_PROJECT_NAMES} fails />
+          </div>
+        ),
       },
       {
         id: 'changes',
