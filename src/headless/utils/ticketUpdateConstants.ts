@@ -37,3 +37,12 @@ export const TICKET_UPDATE_COPY = {
   retryingMove: 'Trying again…',
   moveFailed: 'The ticket could not be moved.',
 } as const
+
+/** A sound file's name. */
+export const ATTACHMENT_AUDIO_EXT = /\.(mp3|m4a|wav|ogg|oga|aac|flac|opus)$/i
+
+/** A PDF's name. */
+export const ATTACHMENT_PDF_EXT = /\.pdf$/i
+
+/** A file of words a page can show as they are. */
+export const ATTACHMENT_TEXT_EXT = /\.(md|markdown|txt|log|json|csv|tsv|ya?ml)$/i

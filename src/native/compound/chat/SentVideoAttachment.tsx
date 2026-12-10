@@ -66,8 +66,6 @@ export interface SentVideoAttachmentProps {
   initialMarkSec?: number
   /** Holds the playhead's row at this moment whatever plays, for a showcase view. */
   fixedPlayheadSec?: number
-  /** A tap on the poster opens it full screen at once, as a sign-off's attachments do. */
-  fullscreenOnTap?: boolean
 }
 
 const TILE_WIDTH = 208
@@ -137,7 +135,6 @@ export default function SentVideoAttachment({
   marks,
   initialMarkSec,
   fixedPlayheadSec,
-  fullscreenOnTap = false,
 }: SentVideoAttachmentProps) {
   const { theme, status } = useNativeTheme()
   const { renderInlineVideo } = useMediaHost()
@@ -255,9 +252,7 @@ export default function SentVideoAttachment({
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={VIDEO_PLAYBACK_TEXT.play(name)}
-                onPress={() =>
-                  fullscreenOnTap ? play({ fullscreen: true }) : tapped ? play() : setTapped(true)
-                }
+                onPress={() => (tapped ? play() : setTapped(true))}
                 style={{
                   position: 'absolute',
                   width: '100%',

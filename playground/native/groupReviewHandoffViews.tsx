@@ -23,7 +23,7 @@ function Board({ id }: { id: ReviewHandoffCase }) {
             screen={demo.screen}
             outputs={demo.outputs}
             outputActions={demo.outputActions}
-            {...(demo.flag ? { handoffFlag: demo.flag } : {})}
+            {...(demo.flags ? { handoffFlags: demo.flags } : {})}
             onDecide={refused}
             onDeliverHandoff={demo.deliver}
             onRetry={refused}

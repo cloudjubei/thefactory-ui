@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState } from 'react'
 import { attachmentDisplayName } from 'thefactory-tools/utils'
 import { FullScreenOverlay } from '../../primitives/FullScreenOverlay'
 import ImageViewer from '../files/ImageViewer'
@@ -13,10 +13,6 @@ export type SentImageAttachmentProps = {
   saving?: ChatFileSaving
   /** Starts in its full-size view, as a showcase state shows it. */
   defaultOpen?: boolean
-  /** The name shown, when it is not the path's own: a filed item's label. */
-  name?: string
-  /** Buttons always shown in the thumbnail's corner, as Remove. */
-  actions?: ReactNode
 }
 
 /**
@@ -32,12 +28,10 @@ export function SentImageAttachment({
   getPreviewUrl,
   saving,
   defaultOpen = false,
-  name: shown,
-  actions,
 }: SentImageAttachmentProps) {
   const [url, setUrl] = useState<string | null>(null)
   const [open, setOpen] = useState(defaultOpen)
-  const name = shown ?? attachmentDisplayName(path)
+  const name = attachmentDisplayName(path)
 
   useEffect(() => {
     let live = true
@@ -58,21 +52,12 @@ export function SentImageAttachment({
   }, [path, getPreviewUrl])
 
   if (!url) {
-    const chip = (
+    return (
       <AttachmentFileChip
         path={path}
         getPreviewUrl={getPreviewUrl}
-        {...(shown ? { name: shown } : {})}
         {...(saving ? { saving } : {})}
       />
-    )
-    return actions ? (
-      <span className="inline-flex items-center gap-1 self-start">
-        {chip}
-        {actions}
-      </span>
-    ) : (
-      chip
     )
   }
 
@@ -95,10 +80,9 @@ export function SentImageAttachment({
             {name}
           </span>
         </button>
-        {saving || actions ? (
-          <span className="absolute right-1 top-1 flex gap-1">
-            {saving ? <ChatFileSaveButton source={path} saving={saving} variant="overlay" /> : null}
-            {actions}
+        {saving ? (
+          <span className="absolute right-1 top-1 flex">
+            <ChatFileSaveButton source={path} saving={saving} variant="overlay" />
           </span>
         ) : null}
       </span>

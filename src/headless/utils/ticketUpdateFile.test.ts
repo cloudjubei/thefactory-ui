@@ -18,6 +18,7 @@ describe('ticketUpdateCardFile', () => {
       evidenceId: 'ev-1',
       link: { kind: 'evidence', projectId: 'web', evidenceId: 'ev-1' },
       kind: 'image',
+      mediaType: 'image/png',
       thumbnail: { mediaType: 'image/png' },
     })
   })
@@ -28,9 +29,19 @@ describe('ticketUpdateCardFile', () => {
     expect(card).not.toHaveProperty('thumbnail')
   })
 
-  it('shows a file of any other kind, or of none, as a file', () => {
-    expect(ticketUpdateCardFile({ ...file, mediaType: 'text/markdown' }).kind).toBe('file')
-    expect(ticketUpdateCardFile(file).kind).toBe('file')
-    expect(ticketUpdateCardFile(file)).not.toHaveProperty('thumbnail')
+  it('tells a sound, a PDF and words apart, by media type or else by name', () => {
+    expect(ticketUpdateCardFile({ ...file, mediaType: 'audio/mpeg' }).kind).toBe('audio')
+    expect(ticketUpdateCardFile({ ...file, mediaType: 'application/pdf' }).kind).toBe('pdf')
+    expect(ticketUpdateCardFile({ ...file, name: 'Report.PDF' }).kind).toBe('pdf')
+    expect(ticketUpdateCardFile({ ...file, mediaType: 'text/markdown' }).kind).toBe('text')
+    expect(ticketUpdateCardFile({ ...file, name: 'notes.md' }).kind).toBe('text')
+    expect(ticketUpdateCardFile({ ...file, name: 'voice.m4a' }).kind).toBe('audio')
+  })
+
+  it('keeps its media type for its file-type icon, and shows anything else as a file', () => {
+    expect(ticketUpdateCardFile({ ...file, mediaType: 'audio/mpeg' }).mediaType).toBe('audio/mpeg')
+    expect(ticketUpdateCardFile({ ...file, name: 'figures.xlsx' }).kind).toBe('file')
+    expect(ticketUpdateCardFile({ ...file, name: 'figures.xlsx' })).not.toHaveProperty('mediaType')
+    expect(ticketUpdateCardFile({ ...file, name: 'figures.xlsx' })).not.toHaveProperty('thumbnail')
   })
 })

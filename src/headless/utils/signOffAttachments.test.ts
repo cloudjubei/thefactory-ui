@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { EvidenceReferenceState } from './evidenceReferenceTypes'
 import type { SignOffOutputChipView, SignOffOutputSectionView } from './groupSignOffTypes'
 import {
+  attachmentPreviewText,
   handoffOutputSection,
   shownAttachments,
   signOffAttachmentMedia,
@@ -133,5 +134,16 @@ describe('shownAttachments', () => {
   it('leaves out the files being removed', () => {
     expect(shownAttachments([shot, walk], new Set([WALK]))).toEqual([shot])
     expect(shownAttachments([shot, walk], new Set())).toEqual([shot, walk])
+  })
+})
+
+describe('attachmentPreviewText', () => {
+  it('keeps words short enough to read whole as they are', () => {
+    expect(attachmentPreviewText('# Notes\n\nAll good.')).toBe('# Notes\n\nAll good.')
+  })
+
+  it('cuts long words at the limit, saying more follows', () => {
+    const long = 'x'.repeat(30)
+    expect(attachmentPreviewText(long, 10)).toBe(`${'x'.repeat(10)}\n…`)
   })
 })

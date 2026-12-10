@@ -64,6 +64,9 @@ export interface TicketUpdateAttachment {
   downloadPath: string
 }
 
+/** What an attached file is shown as. */
+export type TicketUpdateFileKind = 'image' | 'video' | 'audio' | 'pdf' | 'text' | 'file'
+
 /** One file on the ticket update card. */
 export interface TicketUpdateCardFile {
   key: string
@@ -72,8 +75,10 @@ export interface TicketUpdateCardFile {
   evidenceId: string
   /** The filed item it is, to open as its evidence chip does: a picture large, a recording playing. */
   link: EvidenceLink
-  /** Which of the chat's cards shows it: a picture, a recording, or any other file. */
-  kind: 'image' | 'video' | 'file'
+  /** What it is shown as: a picture, a recording, a sound, a PDF, words, or any other file. */
+  kind: TicketUpdateFileKind
+  /** Its media type, as filed: what its file-type icon is drawn from. */
+  mediaType?: string
   /** A picture, drawn small beside its name. */
   thumbnail?: { mediaType: string }
 }

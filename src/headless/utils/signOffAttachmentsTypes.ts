@@ -14,7 +14,13 @@ export type SignOffAttachmentRemoval = {
   flagged: string[]
 }
 
-/** A removed attachment whose lines still speak of it: the edit stays open on them. */
+/** How taking one attachment out went: saved or not, and the lines that still speak of it. */
+export type SignOffAttachmentRemoved = {
+  saved: boolean
+  flagged: string[]
+}
+
+/** A removed attachment whose lines still speak of it: flagged, for the person to reword. */
 export type SignOffAttachmentFlag = {
   name: string
   lines: string[]

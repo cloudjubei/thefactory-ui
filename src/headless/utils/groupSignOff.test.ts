@@ -614,6 +614,7 @@ describe('groupSignOffScreen', () => {
           evidenceId: 'ev-shot',
           link: { kind: 'evidence', projectId: 'web', evidenceId: 'ev-shot' },
           kind: 'image',
+          mediaType: 'image/png',
           thumbnail: { mediaType: 'image/png' },
         },
         {
@@ -623,6 +624,7 @@ describe('groupSignOffScreen', () => {
           evidenceId: 'ev-walk',
           link: { kind: 'evidence', projectId: 'web', evidenceId: 'ev-walk' },
           kind: 'video',
+          mediaType: 'video/webm',
         },
       ],
     })

@@ -1,15 +1,11 @@
 import {
-  SIGN_OFF_ATTACHMENT_VIDEO_VIEW,
   SIGN_OFF_ATTACHMENTS_TEXT as copy,
   shownAttachments,
-  useSignOffAttachmentMedia,
   type TicketUpdateCardFile,
 } from '../../../headless'
 import { IconDelete } from '../../icons'
 import { Button } from '../../primitives/Button'
-import AttachmentFileChip from '../chat/AttachmentFileChip'
-import SentVideoAttachment from '../chat/SentVideoAttachment'
-import SignOffImageAttachment from './SignOffImageAttachment'
+import SignOffAttachmentTile from './SignOffAttachmentTile'
 
 export type SignOffAttachedFilesProps = {
   attachments: { label: string; files: readonly TicketUpdateCardFile[] }
@@ -33,50 +29,11 @@ function RemoveButton({ name, onRemove }: { name: string; onRemove: () => void }
   )
 }
 
-function AttachedFile({
-  file,
-  onRemove,
-}: {
-  file: TicketUpdateCardFile
-  onRemove?: (file: TicketUpdateCardFile) => void
-}) {
-  const { previewUrl, videoSource } = useSignOffAttachmentMedia(file.link)
-  const remove = onRemove ? (
-    <RemoveButton name={file.name} onRemove={() => onRemove(file)} />
-  ) : undefined
-  if (file.kind === 'image') {
-    return (
-      <SignOffImageAttachment
-        path={file.evidenceId}
-        name={file.name}
-        getPreviewUrl={previewUrl}
-        {...(remove ? { actions: remove } : {})}
-      />
-    )
-  }
-  if (file.kind === 'video') {
-    return (
-      <SentVideoAttachment
-        name={file.name}
-        view={SIGN_OFF_ATTACHMENT_VIDEO_VIEW}
-        source={videoSource}
-        {...(remove ? { actions: remove } : {})}
-      />
-    )
-  }
-  return (
-    <span className="inline-flex items-center gap-1 self-start">
-      <AttachmentFileChip path={file.name} name={file.name} />
-      {remove}
-    </span>
-  )
-}
-
 /**
- * The files a Slack post goes out with: a picture as a small thumbnail whose
- * hover callout shows it larger with Full screen and its buttons, a recording
- * as the chat's player with full screen, any other file as its chip. With `onRemove`, each carries the
- * delete button, and a file taken out is gone at once. Native peer:
+ * The files a Slack post goes out with, each as the same small tile — its
+ * picture, play button or type, its type icon and its name — whose hover
+ * callout shows it larger with Full screen and, with `onRemove`, the delete
+ * button; a file taken out is gone at once. Native peer:
  * `native/compound/process/SignOffAttachedFiles`.
  */
 export default function SignOffAttachedFiles({
@@ -91,7 +48,13 @@ export default function SignOffAttachedFiles({
       <span className="text-[12px] text-(--text-muted)">{attachments.label}</span>
       <div className="flex min-w-0 flex-wrap items-start gap-2">
         {files.map((file) => (
-          <AttachedFile key={file.key} file={file} {...(onRemove ? { onRemove } : {})} />
+          <SignOffAttachmentTile
+            key={file.key}
+            file={file}
+            {...(onRemove
+              ? { actions: <RemoveButton name={file.name} onRemove={() => onRemove(file)} /> }
+              : {})}
+          />
         ))}
       </div>
     </div>
