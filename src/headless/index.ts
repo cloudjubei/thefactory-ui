@@ -156,6 +156,7 @@ export {
   useProjectsGroupConstellation,
   type UseProjectsGroupConstellation,
 } from './hooks/useProjectsGroupConstellation'
+export { groupOwnRunListRequest, groupOwnRuns } from './utils/groupOwnRuns'
 export {
   asToolsFileRef,
   chatRouteScope,
@@ -5045,8 +5046,11 @@ export type {
   ReviewWaitingOnView,
 } from './utils/colleagueReviewCardTypes'
 export {
+  reviewBoxAfterFailure,
   reviewBoxOf,
   reviewBoxProblem,
+  reviewBoxSlackFiles,
+  reviewBoxStartLabel,
   reviewBoxWithOffer,
   reviewChatContext,
   reviewDraftProblem,
@@ -5054,6 +5058,7 @@ export {
   reviewStartBody,
   reviewStartedDestination,
   reviewStartLabel,
+  reviewStartMissingFiles,
   reviewStartMode,
   withReviewFiles,
 } from './utils/colleagueReviewStart'
@@ -5073,6 +5078,7 @@ export type {
   ColleagueReviewStartedInRun,
   ReviewStartedDestination,
   ReviewBoxOffer,
+  ReviewBoxSlackFile,
   ReviewDraft,
   ReviewDraftFile,
   ReviewFileUpload,

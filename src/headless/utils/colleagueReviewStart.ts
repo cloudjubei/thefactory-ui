@@ -2,6 +2,7 @@ import { CHAT_ATTACHMENT_MAX_BYTES } from 'thefactory-tools/constants'
 import { getChatContext } from 'thefactory-tools/utils'
 import type { ChatContext } from '../api'
 import type { ChatAttachmentFile } from '../api/chatAttachmentUploadTypes'
+import { errorBodyField } from '../api/errorMessage'
 import { attachmentUploadError } from './chatDrop'
 import {
   COLLEAGUE_REVIEW_FILES_MAX,
@@ -18,10 +19,12 @@ import type {
   ColleagueReviewStartedInline,
   ColleagueReviewStartedInRun,
   ReviewBoxOffer,
+  ReviewBoxSlackFile,
   ReviewDraft,
   ReviewDraftFile,
   ReviewPasteBox,
   ReviewStartedDestination,
+  ReviewStartOutcome,
   ReviewStartPhase,
 } from './colleagueReviewStartTypes'
 
@@ -146,8 +149,44 @@ export function reviewStartBody(
     ...(offer ? { offerId: offer.id } : {}),
     ...(edited ? { text: draft.text } : {}),
     ...(attachments.length > 0 ? { attachments: [...attachments] } : {}),
+    ...(offer?.missing?.length ? { withoutMissingFiles: true } : {}),
     ...(mode ? { mode } : {}),
   }
+}
+
+/** The update's files a refused start named as no longer in Slack, or `undefined` when it named none. */
+export function reviewStartMissingFiles(err: unknown): string[] | undefined {
+  const named = errorBodyField(err, 'missingFiles')
+  if (!Array.isArray(named) || named.length === 0) return undefined
+  return named.every((name) => typeof name === 'string') ? [...named] : undefined
+}
+
+/** The box again after its start failed: the draft and why, and the update's files the refusal found no longer in Slack. Pure. */
+export function reviewBoxAfterFailure(
+  box: ReviewPasteBox,
+  failed: Extract<ReviewStartOutcome, { ok: false }>,
+): ReviewPasteBox {
+  const { offer } = box
+  const missing = failed.missingFiles
+  return {
+    ...box,
+    draft: failed.draft,
+    error: failed.error,
+    ...(offer && missing ? { offer: { ...offer, missing: [...missing] } } : {}),
+  }
+}
+
+/** The update's files from Slack, each said to be there still or not. Pure. */
+export function reviewBoxSlackFiles(offer: ReviewBoxOffer): ReviewBoxSlackFile[] {
+  const missing = new Set(offer.missing ?? [])
+  return offer.files.map((name) => ({ name, missing: missing.has(name) }))
+}
+
+/** What the box's Start says: without the update's files no longer in Slack once a start found them. Pure. */
+export function reviewBoxStartLabel(box: ReviewPasteBox): string {
+  const missing = box.offer?.missing?.length ?? 0
+  if (missing > 0) return REVIEW_START_TEXT.startWithout(missing)
+  return box.nextRound ? REVIEW_START_TEXT.startNext : REVIEW_START_TEXT.start
 }
 
 /** How a round is reviewed: the person's pick, else the group's default, else in the chat. Pure. */

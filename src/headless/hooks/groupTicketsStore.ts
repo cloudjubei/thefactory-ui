@@ -7,7 +7,11 @@ import {
   startGroupTicketPlan,
 } from '../api/groupTicketsApi'
 import { readGroupTicketTabs } from '../api/groupTicketTabsApi'
-import { reviewChatContext, reviewStartBody } from '../utils/colleagueReviewStart'
+import {
+  reviewChatContext,
+  reviewStartBody,
+  reviewStartMissingFiles,
+} from '../utils/colleagueReviewStart'
 import { REVIEW_OFFER_TEXT } from '../utils/colleagueReviewSourceConstants'
 import type { TicketReviewOffer } from '../utils/colleagueReviewSourceTypes'
 import { REVIEW_START_TEXT } from '../utils/colleagueReviewStartConstants'
@@ -553,10 +557,15 @@ export class GroupTicketsStore {
       done: files.filter((f) => f.path).length,
       total,
     })
-    const fail = (error: string): ReviewStartOutcome => {
+    const fail = (error: string, missingFiles?: string[]): ReviewStartOutcome => {
       this._reviewPhase(ticketKey, undefined)
       if (onTicket) this._unsettle(ticketKey, onTicket)
-      return { ok: false, error, draft: { ...draft, files } }
+      return {
+        ok: false,
+        error,
+        draft: { ...draft, files },
+        ...(missingFiles ? { missingFiles } : {}),
+      }
     }
     this._reviewPhase(ticketKey, total > 0 ? uploading() : { step: 'starting' })
     for (const [at, entry] of files.entries()) {
@@ -584,7 +593,7 @@ export class GroupTicketsStore {
       if (started.mode === 'inline') this.markReviewOpen(ticketKey)
       return { ok: true, started }
     } catch (err) {
-      return fail(extractErrorMessage(err, REVIEW_START_TEXT.failed))
+      return fail(extractErrorMessage(err, REVIEW_START_TEXT.failed), reviewStartMissingFiles(err))
     }
   }
 

@@ -1,4 +1,6 @@
+import { PROCESS_INTEGRATION_MODES } from 'thefactory-tools/constants'
 import type {
+  ProcessIntegrationMode,
   ProcessManagerInterventionCard,
   ProcessRunModel,
   SupervisorFinding,
@@ -68,25 +70,29 @@ export function supervisorFindingView(
   }
 }
 
+type ScopeStopAnswer = NonNullable<ScopeStop['forPerson']>['recommended']
+
+/** One of a stop's answers as its ask card shows it: how an approval brings the work in kept, read loosely. Pure. */
+function answerView(answer: ScopeStopAnswer, recommended: boolean): SupervisorAnswerView {
+  const integration = (answer as { integration?: unknown }).integration
+  return {
+    choice: answer.choice,
+    label: answer.label,
+    ...(answer.note ? { note: answer.note } : {}),
+    ...(PROCESS_INTEGRATION_MODES.includes(integration as ProcessIntegrationMode)
+      ? { integration: integration as ProcessIntegrationMode }
+      : {}),
+    recommended,
+  }
+}
+
 function askView(stop: ScopeStop): SupervisorAskView | undefined {
   const asked = stop.forPerson
   if (!asked || stop.managerHandling) return undefined
-  const recommended: SupervisorAnswerView = {
-    choice: asked.recommended.choice,
-    label: asked.recommended.label,
-    ...(asked.recommended.note ? { note: asked.recommended.note } : {}),
-    recommended: true,
-  }
+  const recommended = answerView(asked.recommended, true)
   const others = asked.options
     .filter((o) => o.choice !== asked.recommended.choice || o.label !== asked.recommended.label)
-    .map(
-      (o): SupervisorAnswerView => ({
-        choice: o.choice,
-        label: o.label,
-        ...(o.note ? { note: o.note } : {}),
-        recommended: false,
-      }),
-    )
+    .map((o) => answerView(o, false))
   return {
     key: `${stop.runId}:${stop.parkedAt}`,
     runId: stop.runId,

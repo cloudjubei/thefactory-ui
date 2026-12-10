@@ -1,4 +1,5 @@
 import type {
+  ProcessIntegrationMode,
   ProcessManagerInterventionCard,
   ProcessRunModel,
   WorkScope,
@@ -27,11 +28,12 @@ export interface SupervisorActionView {
   projectId?: string
 }
 
-/** One answer the supervisor prepared for a stop it hands over. */
+/** One answer the supervisor prepared for a stop it hands over: approving a sign-off, with how the work comes in. */
 export interface SupervisorAnswerView {
   choice: string
   label: string
   note?: string
+  integration?: ProcessIntegrationMode
   recommended: boolean
 }
 

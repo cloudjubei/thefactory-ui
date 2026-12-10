@@ -46,6 +46,7 @@ import {
 import type { Scene, SceneState } from '../showcase/types'
 import { REVIEW_CHAT_ID, REVIEW_GROUP, REVIEW_TICKET, ROUND_TWO } from './colleagueReviewFixtures'
 import {
+  BOX_FILES_GONE,
   BOX_FROM_OFFER,
   BOX_OFFER_EDITED,
   BOX_READING_OFFER,
@@ -846,6 +847,13 @@ export const SLACK_REVIEW_SCENES: Scene[] = [
             }}
           />
         ),
+      },
+      {
+        id: 'files-gone',
+        title: 'A file no longer in Slack',
+        description:
+          'Its message lost the file, or is gone. The file is struck through, the reason shown as a note, and Start goes on without it; the person may attach it again first.',
+        render: () => <Box box={BOX_FILES_GONE} />,
       },
       {
         id: 'mode-inline',

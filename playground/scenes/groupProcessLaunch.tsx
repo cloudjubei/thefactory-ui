@@ -11,6 +11,10 @@ import {
   type FakeProcessLaunchBody,
 } from '../../src/fakeBackend/fixtures/groupProcessLaunch'
 import { FAKE_GROUP_ID } from '../../src/fakeBackend/fixtures/projects'
+import {
+  FAKE_REVIEW_RUN,
+  fakeProcessRunsMatching,
+} from '../../src/fakeBackend/fixtures/processRuns'
 import type { Scene } from '../showcase/types'
 import { Click } from './clickOnce'
 import { OnFixtures, type FixtureRoutes } from './onFixtures'
@@ -112,6 +116,22 @@ function Tab({ state, open }: { state: TabState; open?: string }) {
   )
 }
 
+const OWN_RUN_ROUTES: FixtureRoutes = {
+  ...ROUTES,
+  '/api/v1/process-runs': (_, query) => fakeProcessRunsMatching(query, [FAKE_REVIEW_RUN]),
+}
+
+/** The tab of a group that owns a run itself: a ticket's review, listed above its group runs. */
+function OwnRunsTab() {
+  return (
+    <OnFixtures routes={OWN_RUN_ROUTES}>
+      <div className="h-[420px] w-full">
+        <ProcessGroupRunsView groupId={FAKE_GROUP_ID} onSelectGroupRun={noop} onOpenRun={noop} />
+      </div>
+    </OnFixtures>
+  )
+}
+
 export const GROUP_PROCESS_LAUNCH_SCENES: Scene[] = [
   {
     id: 'group-process-launch',
@@ -127,6 +147,13 @@ export const GROUP_PROCESS_LAUNCH_SCENES: Scene[] = [
         title: 'Processes tab',
         description: 'Start a run sits beside Current and History, a menu when there are several.',
         render: () => <Tab state="idle" />,
+      },
+      {
+        id: 'own-runs',
+        title: 'Runs the group owns',
+        description:
+          'A run the group owns itself, such as a ticket’s review, is listed above the group runs, grouped by what it needs; it opens in place. With one there, the empty group-runs line is not shown.',
+        render: () => <OwnRunsTab />,
       },
       {
         id: 'menu',

@@ -96,6 +96,51 @@ describe('groupTicketRowActions', () => {
     expect(groupTicketRowActions(row, undefined)).toEqual(['discuss'])
   })
 
+  describe('someone else’s ticket with an update from Slack, on a tab that offers no review', () => {
+    const inProgress = tab('t', { yours: ['carry-on', 'discuss'], others: ['discuss'] })
+    const theirs = { mine: false, canTake: false, reviewOpen: false }
+    const update = { state: 'new' as const }
+
+    it('offers Review while the update waits', () => {
+      expect(groupTicketRowActions({ ...theirs, reviewOffer: update }, inProgress)).toEqual([
+        'review',
+        'discuss',
+      ])
+    })
+
+    it('offers nothing more for an update put aside: the tab decides then', () => {
+      expect(
+        groupTicketRowActions({ ...theirs, reviewOffer: { state: 'dismissed' } }, inProgress),
+      ).toEqual(['discuss'])
+    })
+
+    it('offers Review while its review is open, never Approve & merge the tab leaves out', () => {
+      expect(groupTicketRowActions({ ...theirs, reviewOpen: true }, inProgress)).toEqual([
+        'review',
+        'discuss',
+      ])
+    })
+
+    it('offers nothing more on a ticket with no update and no open review', () => {
+      expect(groupTicketRowActions(theirs, inProgress)).toEqual(['discuss'])
+    })
+
+    it('offers nothing more on the person’s own ticket', () => {
+      expect(
+        groupTicketRowActions(
+          { ...theirs, mine: true, reviewOffer: update, reviewOpen: true },
+          inProgress,
+        ),
+      ).toEqual(['discuss'])
+    })
+
+    it('offers nothing on a ticket in no tab but Discuss', () => {
+      expect(groupTicketRowActions({ ...theirs, reviewOffer: update }, undefined)).toEqual([
+        'discuss',
+      ])
+    })
+  })
+
   it('reads a row with no word on whose it is as someone else’s', () => {
     expect(groupTicketRowActions({ canTake: true, reviewOpen: false }, every)).toEqual([
       'review',

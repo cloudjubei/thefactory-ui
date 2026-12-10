@@ -19,6 +19,10 @@ import {
 } from '../../src/fakeBackend/fixtures/groupProcessLaunch'
 import { FAKE_GROUP_STORIES } from '../../src/fakeBackend/fixtures/account'
 import { FAKE_GROUP_ID } from '../../src/fakeBackend/fixtures/projects'
+import {
+  FAKE_REVIEW_RUN,
+  fakeProcessRunsMatching,
+} from '../../src/fakeBackend/fixtures/processRuns'
 import { OnFixtures, type FixtureRoutes } from '../scenes/onFixtures'
 import type { NativeView } from './views'
 
@@ -90,6 +94,22 @@ function Rows({ state }: { state: RowsState }) {
   )
 }
 
+const OWN_RUN_ROUTES: FixtureRoutes = {
+  ...ROUTES,
+  '/api/v1/process-runs': (_, query) => fakeProcessRunsMatching(query, [FAKE_REVIEW_RUN]),
+}
+
+/** A group that owns a run itself: a ticket's review, listed above its group runs. */
+function OwnRuns() {
+  return (
+    <OnFixtures routes={OWN_RUN_ROUTES}>
+      <View style={{ width: 390, maxWidth: '100%', height: 520 }}>
+        <ProcessGroupRunsView groupId={FAKE_GROUP_ID} onSelectGroupRun={noop} onSelectRun={noop} />
+      </View>
+    </OnFixtures>
+  )
+}
+
 function Form({ processId }: { processId: string }) {
   const key = `native-group-launch:${processId}`
   useEffect(() => () => processLaunchDrafts.clear(key), [key])
@@ -122,6 +142,11 @@ export const GROUP_PROCESS_LAUNCH_VIEWS: NativeView[] = [
       const state = address.get('state')
       return <Rows state={state === 'starting' || state === 'refused' ? state : 'idle'} />
     },
+  },
+  {
+    id: 'group-own-runs',
+    title: 'Group: runs the group owns',
+    render: () => <OwnRuns />,
   },
   {
     id: 'group-launch-form',

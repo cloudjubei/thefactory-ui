@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { useApi } from '../api/ApiContext'
 import { useAuth } from '../api/AuthContext'
 import {
+  reviewBoxAfterFailure,
   reviewBoxOf,
   reviewBoxProblem,
   reviewBoxWithOffer,
@@ -322,7 +323,7 @@ export function useReviewPasteBox(
       const outcome = await going
       if (!outcome) return undefined
       if (outcome.ok) return outcome.started
-      const failed: ReviewPasteBox = { ...open, draft: outcome.draft, error: outcome.error }
+      const failed = reviewBoxAfterFailure(open, outcome)
       if (boxRef.current) kept.current.set(open.ticketKey, failed)
       else setBox(failed)
       return undefined
