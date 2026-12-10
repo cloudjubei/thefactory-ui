@@ -135,7 +135,7 @@ const fileState = (over: Partial<UseSignOffFiles> = {}): UseSignOffFiles => ({
   adding: null,
   error: null,
   added: [],
-  add: async () => true,
+  add: async () => undefined,
   ...over,
 })
 

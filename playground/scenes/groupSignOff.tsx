@@ -48,6 +48,7 @@ import {
   REVIEW_HANDOFF_CASES,
   useReviewHandoffDemo,
   type ReviewHandoffCase,
+  HANDOFF_UPLOAD,
 } from './groupReviewHandoffFixtures'
 import {
   RUN_SIGN_OFF_OUTPUT_ACTIONS,
@@ -470,6 +471,7 @@ type Board = {
   demo?: ReactNode
   outputActions?: SignOffOutputActions
   handoffFlags?: ComponentProps<typeof GroupSignOff>['handoffFlags']
+  handoffAdd?: ComponentProps<typeof GroupSignOff>['handoffAdd']
 }
 
 function signOffBoard({
@@ -489,6 +491,7 @@ function signOffBoard({
   demo,
   outputActions = actions,
   handoffFlags,
+  handoffAdd,
 }: Board) {
   return (
     <GroupSignOff
@@ -496,6 +499,7 @@ function signOffBoard({
       outputs={chipsOf(view, held)}
       outputActions={outputActions}
       {...(handoffFlags ? { handoffFlags } : {})}
+      {...(handoffAdd ? { handoffAdd } : {})}
       onDecide={refused}
       onDeliverHandoff={onDeliverHandoff}
       onComplete={refused}
@@ -529,6 +533,7 @@ function ReviewHandoffBoard({ id }: { id: ReviewHandoffCase }) {
         onDeliverHandoff: demo.deliver,
         outputActions: demo.outputActions,
         ...(demo.flags ? { handoffFlags: demo.flags } : {}),
+        handoffAdd: { upload: HANDOFF_UPLOAD, ...(demo.addOpen ? { open: true } : {}) },
       })}
     </OnFixtures>
   )

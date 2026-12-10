@@ -46,9 +46,16 @@ import ParkNoteComposer from '../ParkNoteComposer'
 import RunNeedsYouCard from '../RunNeedsYouCard'
 import type { StorySignoffExtraChip } from '../StorySignoffReview'
 import GroupRecordingPanel, { type GroupRecordingControls } from './GroupRecordingPanel'
+import type { SignOffAttachmentUpload } from '../SignOffAttachmentAdd'
 import GroupReviewHandoff from './GroupReviewHandoff'
 import SignOffOutputPanel from './SignOffOutputPanel'
 import TicketPostNote from './TicketPostNote'
+
+/** What the hand-off's Add can file from the device, and whether it starts open. */
+export type GroupHandoffAdd = {
+  upload?: SignOffAttachmentUpload
+  open?: boolean
+}
 
 export type GroupSignOffProps = {
   screen: GroupSignOffScreen
@@ -56,6 +63,8 @@ export type GroupSignOffProps = {
   outputActions: SignOffOutputActions
   /** Opens the hand-off's edit flagged on these lines, for a showcase scene. */
   handoffFlags?: readonly SignOffAttachmentFlag[]
+  /** Where a file from the device is filed for the hand-off's Add, and Add open, for a showcase scene. */
+  handoffAdd?: GroupHandoffAdd
   acting?: string | undefined
   actionError?: string | null
   onDecide: (decision: GroupSignOffDecision) => Promise<boolean>
@@ -272,6 +281,7 @@ function Decision({
   outputs,
   outputActions,
   handoffFlags,
+  handoffAdd,
 }: Pick<
   GroupSignOffProps,
   | 'screen'
@@ -284,6 +294,7 @@ function Decision({
   | 'outputs'
   | 'outputActions'
   | 'handoffFlags'
+  | 'handoffAdd'
 > & {
   repoRows: ReactNode
 }) {
@@ -316,6 +327,9 @@ function Decision({
           onCopy={onCopy}
           {...(message ? { edit: { section: message, actions: outputActions } } : {})}
           {...(handoffFlags ? { initialFlags: handoffFlags } : {})}
+          filed={screen.attachments.map((row) => row.attachment)}
+          {...(handoffAdd?.upload ? { upload: handoffAdd.upload } : {})}
+          {...(handoffAdd?.open ? { addOpen: true } : {})}
         />
       ) : null}
       {screen.ticketPost ? <TicketPostNote view={screen.ticketPost} /> : null}
@@ -744,6 +758,7 @@ export default function GroupSignOff(props: GroupSignOffProps) {
       outputs={outputs}
       outputActions={outputActions}
       {...(props.handoffFlags ? { handoffFlags: props.handoffFlags } : {})}
+      {...(props.handoffAdd ? { handoffAdd: props.handoffAdd } : {})}
       {...(onCopy ? { onCopy } : {})}
       {...(onComplete ? { onComplete } : {})}
       repoRows={

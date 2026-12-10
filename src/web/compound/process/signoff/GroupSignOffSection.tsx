@@ -146,6 +146,7 @@ export default function GroupSignOffSection({
         actionError={signOff.actionError}
         onDecide={signOff.decide}
         onDeliverHandoff={signOff.deliverHandoff}
+        handoffAdd={{ upload: { places: filePlaces, files: { ...signOffFiles, add: addFile } } }}
         onComplete={signOff.complete}
         onHoldComplete={signOff.holdComplete}
         onResumeComplete={signOff.resumeComplete}
@@ -157,7 +158,9 @@ export default function GroupSignOffSection({
         demo={<GroupSignOffDemo groupRunId={group.id} repos={demoRepos} />}
         ticketUpdate={
           <div className="flex min-w-0 flex-col gap-2">
-            <SignOffFileAdd places={filePlaces} files={{ ...signOffFiles, add: addFile }} />
+            {!screen.reviewHandoff ? (
+              <SignOffFileAdd places={filePlaces} files={{ ...signOffFiles, add: addFile }} />
+            ) : null}
             {!screen.reviewHandoff ? (
               <GroupTicketUpdatePanel
                 groupRunId={group.id}

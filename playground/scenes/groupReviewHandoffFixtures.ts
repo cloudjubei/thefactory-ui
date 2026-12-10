@@ -2,15 +2,22 @@ import { useRef, useState } from 'react'
 import {
   type GroupReviewHandoffAction,
   type GroupSignOffState,
+  attachmentCitation,
+  groupSignOffFilePlaces,
   groupSignOffScreen,
+  joinSignOffMessage,
   signOffOutputChips,
   signOffSectionKey,
+  splitSignOffMessage,
+  withAttachmentCited,
   withoutAttachment,
+  type GroupSignOffAttachment,
   type GroupSignOffData,
   type GroupSignOffRepo,
   type SignOffAttachmentFlag,
   type SignOffOutputActions,
   type SignOffOutputDraft,
+  type UseSignOffFiles,
 } from 'thefactory-ui/headless'
 
 import { EVIDENCE_IDS, EVIDENCE_PROJECT } from './evidenceLinksFixtures'
@@ -73,6 +80,9 @@ export const REVIEW_HANDOFF_CASES = [
   'attachments-flagged',
   'attachments-flagged-editing',
   'attachments-editing',
+  'attachments-uncited',
+  'attachments-add',
+  'attachments-added',
 ] as const
 export type ReviewHandoffCase = (typeof REVIEW_HANDOFF_CASES)[number]
 
@@ -252,6 +262,7 @@ export function useReviewHandoffDemo(initial: ReviewHandoffCase) {
     outputs: signOffOutputChips(data, state, nameOf),
     outputActions: slack.actions,
     ...(withSlack && slack.flags ? { flags: slack.flags } : {}),
+    ...(initial === 'attachments-add' ? { addOpen: true } : {}),
     deliver: async (action: GroupReviewHandoffAction) => {
       if (inFlight.current || !['ready', 'manual', 'failed', 'repeated-refusal'].includes(id))
         return false
@@ -281,6 +292,9 @@ const ATTACHMENT_CASES = [
   'attachments-flagged',
   'attachments-flagged-editing',
   'attachments-editing',
+  'attachments-uncited',
+  'attachments-add',
+  'attachments-added',
 ] as const satisfies readonly ReviewHandoffCase[]
 
 const isAttachmentCase = (id: ReviewHandoffCase) =>
@@ -313,6 +327,39 @@ const attachedTo = (text: string) =>
 
 const FLAGGED = withoutAttachment(SLACK_TEXT, SHOT_FILE)
 
+/** The person's own Proof words, the two items they kept left in the block: neither cited in the words. */
+const UNCITED_TEXT = joinSignOffMessage(
+  `${splitSignOffMessage(SLACK_TEXT).words.split('*Proof:*')[0]}*Proof:*\nLoom + screenshots showing the plan page before and after.`,
+  [attachmentCitation(SHOT_FILE), attachmentCitation(WALK_FILE)],
+)
+
+/** Only the screenshot attached: the rest is filed, for Add to offer. */
+const ADD_TEXT = HANDOFF_ATTACHMENTS.slice(1).reduce(
+  (left, file) => withoutAttachment(left, file).text,
+  SLACK_TEXT,
+)
+
+/** Playground only. Add's own file from the disk: its button shows, and nothing is filed. */
+export const HANDOFF_UPLOAD: {
+  places: ReturnType<typeof groupSignOffFilePlaces>
+  files: UseSignOffFiles
+} = {
+  places: groupSignOffFilePlaces('review-handoff', [
+    { legId: 'acme-be', name: 'acme-be', runId: 'run-be' },
+  ]),
+  files: { adding: null, error: null, added: [], add: async () => undefined },
+}
+
+/** Everything filed for the work, as the sign-off lists it: what Add offers what is not attached from. */
+const FILED: GroupSignOffAttachment[] = HANDOFF_ATTACHMENTS.map((file) => ({
+  ...file,
+  kind: file.mediaType.startsWith('image/')
+    ? 'screenshot'
+    : file.mediaType.startsWith('video/')
+      ? 'recording'
+      : 'file',
+}))
+
 /** Where each attachments case starts: the message filed, and the edit already open on it. */
 function attachmentStart(id: ReviewHandoffCase): {
   text: string
@@ -332,6 +379,11 @@ function attachmentStart(id: ReviewHandoffCase): {
   }
   if (id === 'attachments-editing') {
     return { text: SLACK_TEXT, draft: { text: SLACK_TEXT, baseEvidenceId: 'slack-1' } }
+  }
+  if (id === 'attachments-uncited') return { text: UNCITED_TEXT }
+  if (id === 'attachments-add') return { text: ADD_TEXT }
+  if (id === 'attachments-added') {
+    return { text: withAttachmentCited(ADD_TEXT, attachmentCitation(HANDOFF_ATTACHMENTS[2]!)) }
   }
   return { text: SLACK_TEXT }
 }
@@ -392,6 +444,7 @@ function withSlackMessage(
   return {
     data: {
       ...data,
+      attachments: FILED,
       canEditOutputs: true,
       outputs: [
         {

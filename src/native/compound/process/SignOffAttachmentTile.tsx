@@ -18,8 +18,10 @@ import ImageViewer from '../files/ImageViewer'
 
 export type SignOffAttachmentTileProps = {
   file: TicketUpdateCardFile
-  /** Shown in the tile's corner, as Remove. */
+  /** Shown in the tile's corner, as Remove, or Attach in a picker. */
   actions?: ReactNode
+  /** Attached, but nothing in the message's words speaks of it: a red border and a line saying so. */
+  uncited?: boolean
 }
 
 const TILE_WIDTH = 96
@@ -31,8 +33,12 @@ const TILE_MEDIA_HEIGHT = 72
  * the image viewer, a recording in the host's player, words as they are, and
  * a PDF or a sound in the device's own viewer.
  */
-export default function SignOffAttachmentTile({ file, actions }: SignOffAttachmentTileProps) {
-  const { theme } = useNativeTheme()
+export default function SignOffAttachmentTile({
+  file,
+  actions,
+  uncited = false,
+}: SignOffAttachmentTileProps) {
+  const { theme, status } = useNativeTheme()
   const { renderVideo } = useMediaHost()
   const { media } = useSignOffAttachmentMedia(file.link)
   const kind = file.kind
@@ -62,7 +68,7 @@ export default function SignOffAttachmentTile({ file, actions }: SignOffAttachme
           overflow: 'hidden',
           borderRadius: nativeRadii[3],
           borderWidth: 1,
-          borderColor: theme.border.subtle,
+          borderColor: uncited ? status.stuck.softFg : theme.border.subtle,
           backgroundColor: theme.surface.raised,
         }}
       >
@@ -132,6 +138,19 @@ export default function SignOffAttachmentTile({ file, actions }: SignOffAttachme
         >
           {file.name}
         </Text>
+        {uncited ? (
+          <Text
+            style={{
+              paddingHorizontal: 8,
+              paddingBottom: 6,
+              fontSize: 11,
+              lineHeight: 15,
+              color: status.stuck.softFg,
+            }}
+          >
+            {copy.uncited}
+          </Text>
+        ) : null}
       </View>
       <FullScreenOverlay isOpen={open} onClose={() => setOpen(false)} title={file.name}>
         {kind === 'image' && imageUrl ? (

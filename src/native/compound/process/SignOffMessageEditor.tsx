@@ -13,7 +13,7 @@ import SignOffAttachmentFlags from './SignOffAttachmentFlags'
 export type SignOffMessageEditorProps = {
   label: string
   draft: SignOffOutputDraftView
-  message: Pick<UseSignOffAttachmentEdit, 'flags' | 'change' | 'save' | 'cancel'>
+  message: Pick<UseSignOffAttachmentEdit, 'words' | 'flags' | 'change' | 'save' | 'cancel'>
 }
 
 /** Native peer of web's `SignOffMessageEditor`: a Slack preview's message edited in place. */
@@ -26,7 +26,7 @@ export default function SignOffMessageEditor({ label, draft, message }: SignOffM
       <Textarea
         accessibilityLabel={label}
         rows={12}
-        value={draft.text}
+        value={message.words}
         onChangeText={message.change}
       />
       {draft.problem ? <Alert variant="error">{draft.problem}</Alert> : null}

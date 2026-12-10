@@ -4224,10 +4224,25 @@ export {
   handoffOutputSection,
   shownAttachments,
   signOffAttachmentMedia,
+  withAttaching,
   withoutAttachment,
 } from './utils/signOffAttachments'
+export {
+  addableAttachments,
+  attachmentCitation,
+  joinSignOffMessage,
+  splitSignOffMessage,
+  uncitedAttachments,
+  withAttachmentCited,
+  withSignOffWords,
+} from './utils/signOffMessage'
+export type {
+  SignOffCitation,
+  SignOffFiledItem,
+  SignOffMessageParts,
+} from './utils/signOffMessageTypes'
 export { SignOffRemovalQueue } from './utils/signOffRemovalQueue'
-export { ticketUpdateFileKind } from './utils/ticketUpdateFile'
+export { ticketUpdateCardFile, ticketUpdateFileKind } from './utils/ticketUpdateFile'
 export { SIGN_OFF_ATTACHMENTS_TEXT } from './utils/signOffAttachmentsConstants'
 export type {
   SignOffAttachmentEditTarget,

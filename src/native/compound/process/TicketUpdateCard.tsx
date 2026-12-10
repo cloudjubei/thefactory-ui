@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { Linking, Pressable, Text, View } from 'react-native'
 import {
   TICKET_UPDATE_COPY,
@@ -8,6 +8,7 @@ import {
   type TicketUpdateDraftView,
   SIGN_OFF_ATTACHMENTS_TEXT,
   handoffOutputSection,
+  uncitedAttachments,
   useSignOffAttachmentEdit,
   type SignOffAttachmentEditTarget,
   type SignOffOutputActions,
@@ -78,9 +79,18 @@ export default function TicketUpdateCard({
   const message = useSignOffAttachmentEdit(edit)
   const changeable = message.canEdit && !posted && view.phase !== 'posting'
   const draft = message.editing ? message.draft : undefined
-  const removal = changeable
-    ? { onRemove: message.remove, removing: message.removing }
-    : { removing: message.removing }
+  const uncited = useMemo(
+    () =>
+      message.text !== undefined && view.attachments
+        ? uncitedAttachments(message.text, view.attachments.files)
+        : undefined,
+    [message.text, view.attachments],
+  )
+  const removal = {
+    removing: message.removing,
+    ...(uncited ? { uncited } : {}),
+    ...(changeable ? { onRemove: message.remove } : {}),
+  }
   return (
     <View
       accessibilityLabel={view.title}

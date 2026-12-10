@@ -42,7 +42,7 @@ export default function SignOffFileAdd({ places, files, pickFiles }: SignOffFile
             onPress={() => {
               void pickFiles()
                 .catch((): ChatAttachmentFile[] => [])
-                .then(([file]) => (file ? files.add(place.target, file) : false))
+                .then(([file]) => (file ? files.add(place.target, file) : undefined))
             }}
           >
             <IconAttach size={14} color={theme.text.secondary} />

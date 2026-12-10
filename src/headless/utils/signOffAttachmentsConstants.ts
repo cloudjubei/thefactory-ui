@@ -15,6 +15,14 @@ export const SIGN_OFF_ATTACHMENTS_TEXT = {
   cancel: 'Cancel',
   flagged: (name: string) => `Removed ${name}. The message still mentions it:`,
   editMessage: 'Edit message',
+  uncited: 'Not cited in the message',
+  attached: 'Attached',
+  add: 'Add',
+  addOne: (name: string) => `Attach ${name}`,
+  filed: 'Filed for this work',
+  noneFiled: 'Everything filed is attached.',
+  fromDisk: 'From your disk',
+  close: 'Done',
 } as const
 
 /** How much of a file's words its preview shows. */

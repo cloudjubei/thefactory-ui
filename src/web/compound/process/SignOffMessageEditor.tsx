@@ -11,13 +11,13 @@ import SignOffAttachmentFlags from './SignOffAttachmentFlags'
 export type SignOffMessageEditorProps = {
   label: string
   draft: SignOffOutputDraftView
-  message: Pick<UseSignOffAttachmentEdit, 'flags' | 'change' | 'save' | 'cancel'>
+  message: Pick<UseSignOffAttachmentEdit, 'words' | 'flags' | 'change' | 'save' | 'cancel'>
 }
 
 /**
  * A Slack preview's message being edited in place: the lines a removed
- * attachment left still speaking of it on top, then the words, Save and
- * Cancel. Native peer: `native/compound/process/SignOffMessageEditor`.
+ * attachment left still speaking of it on top, then its words — the items it
+ * attaches kept apart, so editing never takes one out — Save and Cancel. Native peer: `native/compound/process/SignOffMessageEditor`.
  */
 export default function SignOffMessageEditor({ label, draft, message }: SignOffMessageEditorProps) {
   return (
@@ -27,7 +27,7 @@ export default function SignOffMessageEditor({ label, draft, message }: SignOffM
       <Textarea
         aria-label={label}
         rows={12}
-        value={draft.text}
+        value={message.words}
         onChange={(e) => message.change(e.target.value)}
       />
       {draft.problem ? <Alert variant="error">{draft.problem}</Alert> : null}

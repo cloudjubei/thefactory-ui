@@ -1,13 +1,17 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Linking, Text, View } from 'react-native'
 import {
   GROUP_REVIEW_HANDOFF_TEXT as copy,
   SIGN_OFF_ATTACHMENTS_TEXT as attachCopy,
+  addableAttachments,
+  uncitedAttachments,
   useSignOffAttachmentEdit,
+  withAttaching,
   type GroupReviewHandoffAction,
   type GroupReviewHandoffView,
   type SignOffAttachmentEditTarget,
   type SignOffAttachmentFlag,
+  type SignOffFiledItem,
 } from '../../../../headless'
 import { useGroupReviewHandoffConfirmation } from '../../../../headless/hooks/useGroupReviewHandoffConfirmation'
 import { useNativeTheme } from '../../../hooks/useNativeTheme'
@@ -15,6 +19,7 @@ import Alert from '../../../primitives/Alert'
 import { Button } from '../../../primitives/Button'
 import { ConfirmDialog } from '../../../primitives/Modal'
 import SignOffAttachedFiles from '../SignOffAttachedFiles'
+import type { SignOffAttachmentUpload } from '../SignOffAttachmentAdd'
 import SignOffAttachmentFlags from '../SignOffAttachmentFlags'
 import SignOffMessageEditor from '../SignOffMessageEditor'
 
@@ -26,6 +31,9 @@ export default function GroupReviewHandoff({
   onCopy,
   edit,
   initialFlags,
+  filed,
+  upload,
+  addOpen,
 }: {
   view: GroupReviewHandoffView
   busy: boolean
@@ -36,6 +44,12 @@ export default function GroupReviewHandoff({
   edit?: SignOffAttachmentEditTarget
   /** Opens the edit flagged on these lines, for a showcase scene. */
   initialFlags?: readonly SignOffAttachmentFlag[]
+  /** What was filed for this work: what Add offers that is not attached. */
+  filed?: readonly SignOffFiledItem[]
+  /** Where a file from the device is filed, the filing and the picker: Add offers it too. */
+  upload?: SignOffAttachmentUpload
+  /** Opens Add, for a showcase scene. */
+  addOpen?: boolean
 }) {
   const { theme } = useNativeTheme()
   const confirmation = useGroupReviewHandoffConfirmation(view)
@@ -53,9 +67,33 @@ export default function GroupReviewHandoff({
   const message = useSignOffAttachmentEdit(edit, initialFlags)
   const changeable = message.canEdit && !reviewUpdate && !pending
   const draft = message.editing ? message.draft : undefined
-  const removal = changeable
-    ? { onRemove: message.remove, removing: message.removing }
-    : { removing: message.removing }
+  const attached = view.attachments?.files
+  const shown = useMemo(
+    () => withAttaching(attached ?? [], message.attaching, message.removing),
+    [attached, message.attaching, message.removing],
+  )
+  const uncited = useMemo(
+    () => (message.text !== undefined ? uncitedAttachments(message.text, shown) : undefined),
+    [message.text, shown],
+  )
+  const addable = useMemo(() => addableAttachments(filed ?? [], shown), [filed, shown])
+  const removal = {
+    removing: message.removing,
+    attaching: message.attaching,
+    ...(uncited ? { uncited } : {}),
+    ...(changeable
+      ? {
+          onRemove: message.remove,
+          add: {
+            filed: addable,
+            onAttach: message.attach,
+            ...(upload && upload.places.length > 0 ? { upload } : {}),
+            ...(addOpen ? { defaultOpen: true } : {}),
+          },
+        }
+      : {}),
+  }
+  const attachments = view.attachments ?? { label: attachCopy.attached, files: [] }
   return (
     <View style={{ gap: 10 }}>
       <Text accessibilityRole="header" style={{ color: theme.text.primary, fontWeight: '600' }}>
@@ -97,9 +135,7 @@ export default function GroupReviewHandoff({
       {draft && changeable ? (
         <View style={{ gap: 8 }}>
           <SignOffMessageEditor label={copy.preview} draft={draft} message={message} />
-          {view.attachments ? (
-            <SignOffAttachedFiles attachments={view.attachments} {...removal} />
-          ) : null}
+          <SignOffAttachedFiles attachments={attachments} {...removal} />
         </View>
       ) : view.text !== undefined ? (
         <View style={{ gap: 6 }}>
@@ -127,9 +163,7 @@ export default function GroupReviewHandoff({
               </Button>
             </View>
           ) : null}
-          {view.attachments ? (
-            <SignOffAttachedFiles attachments={view.attachments} {...removal} />
-          ) : null}
+          <SignOffAttachedFiles attachments={attachments} {...removal} />
           <SignOffAttachmentFlags
             flags={message.flags}
             {...(changeable ? { onEdit: message.startEdit } : {})}
