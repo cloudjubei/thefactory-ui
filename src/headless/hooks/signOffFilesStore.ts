@@ -3,7 +3,7 @@ import { extractErrorMessage } from '../api/errorMessage'
 import type { RawFileUploadOptions } from '../api/rawFileUpload'
 import { addSignOffFile } from '../api/signOffFileApi'
 import { SIGN_OFF_FILE_TEXT } from '../utils/signOffFileConstants'
-import type { SignOffFileTarget, SignOffFilesState } from '../utils/signOffFileTypes'
+import type { SignOffFile, SignOffFileTarget, SignOffFilesState } from '../utils/signOffFileTypes'
 
 type FileSender = () => Omit<RawFileUploadOptions, 'onProgress'>
 
@@ -34,19 +34,23 @@ export class SignOffFilesStore {
     for (const listener of this._listeners) listener()
   }
 
-  add = async (target: SignOffFileTarget, file: ChatAttachmentFile): Promise<boolean> => {
+  /** Add one file, filed as the person's: the item it was filed as, or nothing when it was not. */
+  add = async (
+    target: SignOffFileTarget,
+    file: ChatAttachmentFile,
+  ): Promise<SignOffFile | undefined> => {
     if (this._state.adding !== null) {
       this._set({ error: SIGN_OFF_FILE_TEXT.busy })
-      return false
+      return undefined
     }
     this._set({ adding: file.name, error: null })
     try {
       const added = await addSignOffFile(target, file, this._fileSender())
       this._set({ adding: null, added: [...this._state.added, added] })
-      return true
+      return added
     } catch (err) {
       this._set({ adding: null, error: extractErrorMessage(err, SIGN_OFF_FILE_TEXT.failed) })
-      return false
+      return undefined
     }
   }
 }

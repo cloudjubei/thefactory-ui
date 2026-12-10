@@ -2,6 +2,7 @@ import { ScrollView, View } from 'react-native'
 import GroupSignOff from '../../src/native/compound/process/signoff/GroupSignOff'
 import { useNativeTheme } from '../../src/native/hooks/useNativeTheme'
 import {
+  HANDOFF_UPLOAD,
   REVIEW_HANDOFF_CASES,
   useReviewHandoffDemo,
   type ReviewHandoffCase,
@@ -24,6 +25,7 @@ function Board({ id }: { id: ReviewHandoffCase }) {
             outputs={demo.outputs}
             outputActions={demo.outputActions}
             {...(demo.flags ? { handoffFlags: demo.flags } : {})}
+            handoffAdd={{ upload: HANDOFF_UPLOAD, ...(demo.addOpen ? { open: true } : {}) }}
             onDecide={refused}
             onDeliverHandoff={demo.deliver}
             onRetry={refused}

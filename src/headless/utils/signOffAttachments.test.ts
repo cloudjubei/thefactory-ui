@@ -6,6 +6,7 @@ import {
   attachmentPreviewText,
   handoffOutputSection,
   shownAttachments,
+  withAttaching,
   signOffAttachmentMedia,
   withoutAttachment,
 } from './signOffAttachments'
@@ -145,5 +146,15 @@ describe('attachmentPreviewText', () => {
   it('cuts long words at the limit, saying more follows', () => {
     const long = 'x'.repeat(30)
     expect(attachmentPreviewText(long, 10)).toBe(`${'x'.repeat(10)}\n…`)
+  })
+})
+
+describe('withAttaching', () => {
+  it('shows the files being attached after those attached, each once, those removed left out', () => {
+    const a = { evidenceId: 'a' }
+    const b = { evidenceId: 'b' }
+    const c = { evidenceId: 'c' }
+    expect(withAttaching([a, b], [b, c], new Set(['a']))).toEqual([b, c])
+    expect(withAttaching([], [c], new Set())).toEqual([c])
   })
 })

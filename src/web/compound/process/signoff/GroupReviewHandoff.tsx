@@ -1,12 +1,18 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import {
   GROUP_REVIEW_HANDOFF_TEXT as copy,
   SIGN_OFF_ATTACHMENTS_TEXT as attachCopy,
+  addableAttachments,
+  uncitedAttachments,
   useSignOffAttachmentEdit,
+  withAttaching,
   type GroupReviewHandoffAction,
   type GroupReviewHandoffView,
   type SignOffAttachmentEditTarget,
   type SignOffAttachmentFlag,
+  type SignOffFiledItem,
+  type SignOffFilePlace,
+  type UseSignOffFiles,
 } from '../../../../headless'
 import { useGroupReviewHandoffConfirmation } from '../../../../headless/hooks/useGroupReviewHandoffConfirmation'
 import Alert from '../../../primitives/Alert'
@@ -23,6 +29,9 @@ export default function GroupReviewHandoff({
   onDeliver,
   edit,
   initialFlags,
+  filed,
+  upload,
+  addOpen,
 }: {
   view: GroupReviewHandoffView
   busy: boolean
@@ -32,6 +41,12 @@ export default function GroupReviewHandoff({
   edit?: SignOffAttachmentEditTarget
   /** Opens the edit flagged on these lines, for a showcase scene. */
   initialFlags?: readonly SignOffAttachmentFlag[]
+  /** What was filed for this work: what Add offers that is not attached. */
+  filed?: readonly SignOffFiledItem[]
+  /** Where a file from the person's disk is filed, and the filing: Add offers it too. */
+  upload?: { places: readonly SignOffFilePlace[]; files: UseSignOffFiles }
+  /** Opens Add, for a showcase scene. */
+  addOpen?: boolean
 }) {
   const confirmation = useGroupReviewHandoffConfirmation(view)
   const [copied, setCopied] = useState<{ text: string; message: string }>()
@@ -47,9 +62,33 @@ export default function GroupReviewHandoff({
   const message = useSignOffAttachmentEdit(edit, initialFlags)
   const changeable = message.canEdit && !reviewUpdate && !pending
   const draft = message.editing ? message.draft : undefined
-  const removal = changeable
-    ? { onRemove: message.remove, removing: message.removing }
-    : { removing: message.removing }
+  const attached = view.attachments?.files
+  const shown = useMemo(
+    () => withAttaching(attached ?? [], message.attaching, message.removing),
+    [attached, message.attaching, message.removing],
+  )
+  const uncited = useMemo(
+    () => (message.text !== undefined ? uncitedAttachments(message.text, shown) : undefined),
+    [message.text, shown],
+  )
+  const addable = useMemo(() => addableAttachments(filed ?? [], shown), [filed, shown])
+  const removal = {
+    removing: message.removing,
+    attaching: message.attaching,
+    ...(uncited ? { uncited } : {}),
+    ...(changeable
+      ? {
+          onRemove: message.remove,
+          add: {
+            filed: addable,
+            onAttach: message.attach,
+            ...(upload && upload.places.length > 0 ? { upload } : {}),
+            ...(addOpen ? { defaultOpen: true } : {}),
+          },
+        }
+      : {}),
+  }
+  const attachments = view.attachments ?? { label: attachCopy.attached, files: [] }
   return (
     <section aria-label={heading} className="flex min-w-0 flex-col gap-2.5">
       <h3 className="m-0 text-sm font-semibold">{heading}</h3>
@@ -95,9 +134,7 @@ export default function GroupReviewHandoff({
       {draft && changeable ? (
         <div className="flex min-w-0 flex-col gap-2">
           <SignOffMessageEditor label={copy.preview} draft={draft} message={message} />
-          {view.attachments ? (
-            <SignOffAttachedFiles attachments={view.attachments} {...removal} />
-          ) : null}
+          <SignOffAttachedFiles attachments={attachments} {...removal} />
         </div>
       ) : view.text !== undefined ? (
         <details open={!reviewUpdate && !pending}>
@@ -115,11 +152,9 @@ export default function GroupReviewHandoff({
               {attachCopy.edit}
             </Button>
           ) : null}
-          {view.attachments ? (
-            <div className="mt-2">
-              <SignOffAttachedFiles attachments={view.attachments} {...removal} />
-            </div>
-          ) : null}
+          <div className="mt-2">
+            <SignOffAttachedFiles attachments={attachments} {...removal} />
+          </div>
           {message.flags.length > 0 ? (
             <div className="mt-2">
               <SignOffAttachmentFlags

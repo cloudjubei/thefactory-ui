@@ -22,6 +22,10 @@ export type SignOffAttachmentTileProps = {
   file: TicketUpdateCardFile
   /** Shown beside Full screen in its callout, as Remove. */
   actions?: ReactNode
+  /** Attached, but nothing in the message's words speaks of it: a red border and a line saying so. */
+  uncited?: boolean
+  /** A button always shown in the tile's top-right corner, as Attach in a picker. */
+  corner?: ReactNode
 }
 
 type Player = {
@@ -76,7 +80,12 @@ function CalloutText({ text }: { text: string | undefined }) {
  * a PDF or words opens it full screen; clicking a recording or a sound plays
  * or pauses the one in the callout.
  */
-export default function SignOffAttachmentTile({ file, actions }: SignOffAttachmentTileProps) {
+export default function SignOffAttachmentTile({
+  file,
+  actions,
+  uncited = false,
+  corner,
+}: SignOffAttachmentTileProps) {
   const { media, videoSource } = useSignOffAttachmentMedia(file.link)
   const kind = file.kind
   const needsUrl = kind === 'pdf' || kind === 'audio' || kind === 'text'
@@ -167,7 +176,9 @@ export default function SignOffAttachmentTile({ file, actions }: SignOffAttachme
 
   return (
     <>
-      <div className="flex w-24 shrink-0 flex-col overflow-hidden rounded-md border border-(--border-subtle) bg-(--surface-overlay) hover:border-(--border-strong)">
+      <div
+        className={`relative flex w-24 shrink-0 flex-col overflow-hidden rounded-md border bg-(--surface-overlay) ${uncited ? 'border-(--status-stuck-soft-fg)' : 'border-(--border-subtle) hover:border-(--border-strong)'}`}
+      >
         <Tooltip
           content={callout}
           placement="top"
@@ -206,7 +217,9 @@ export default function SignOffAttachmentTile({ file, actions }: SignOffAttachme
               {file.name}
             </span>
           </span>
+          {uncited ? <span className="text-(--status-stuck-soft-fg)">{copy.uncited}</span> : null}
         </div>
+        {corner ? <span className="absolute right-1 top-1 flex">{corner}</span> : null}
       </div>
       {kind !== 'video' ? (
         <FullScreenOverlay isOpen={open} onClose={() => setOpen(false)} title={file.name}>

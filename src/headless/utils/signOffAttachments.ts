@@ -74,6 +74,20 @@ export function shownAttachments<T extends { evidenceId: string }>(
   return files.filter((file) => !removing.has(file.evidenceId))
 }
 
+/** The files shown: those attached and those being attached, each once, none being removed. Pure. */
+export function withAttaching<T extends { evidenceId: string }>(
+  files: readonly T[],
+  attaching: readonly T[],
+  removing: ReadonlySet<string>,
+): T[] {
+  const shown = shownAttachments(files, removing)
+  const known = new Set(shown.map((f) => f.evidenceId))
+  return [
+    ...shown,
+    ...attaching.filter((f) => !known.has(f.evidenceId) && !removing.has(f.evidenceId)),
+  ]
+}
+
 /** A file's words as its preview shows them: whole, or cut at `max` with a line saying more follows. Pure. */
 export function attachmentPreviewText(
   text: string,

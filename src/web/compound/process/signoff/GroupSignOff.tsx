@@ -24,6 +24,8 @@ import {
   type SignOffOutputLayout,
   handoffOutputSection,
   type SignOffAttachmentFlag,
+  type SignOffFilePlace,
+  type UseSignOffFiles,
 } from '../../../../headless'
 import { IconChevronRight, IconDownload } from '../../../icons'
 import Alert from '../../../primitives/Alert'
@@ -41,12 +43,20 @@ import GroupReviewHandoff from './GroupReviewHandoff'
 import SignOffOutputPanel from './SignOffOutputPanel'
 import TicketPostNote, { type TicketPostNoteProps } from './TicketPostNote'
 
+/** What the hand-off's Add can file from the person's disk, and whether it starts open. */
+export type GroupHandoffAdd = {
+  upload?: { places: readonly SignOffFilePlace[]; files: UseSignOffFiles }
+  open?: boolean
+}
+
 export type GroupSignOffProps = {
   screen: GroupSignOffScreen
   outputs: readonly SignOffOutputChipView[]
   outputActions: SignOffOutputActions
   /** Opens the hand-off's edit flagged on these lines, for a showcase scene. */
   handoffFlags?: readonly SignOffAttachmentFlag[]
+  /** Where a file from the person's disk is filed for the hand-off's Add, and Add open, for a showcase scene. */
+  handoffAdd?: GroupHandoffAdd
   acting?: string | undefined
   actionError?: string | null
   onDecide: (decision: GroupSignOffDecision) => Promise<boolean>
@@ -257,6 +267,7 @@ function Decision({
   outputs,
   outputActions,
   handoffFlags,
+  handoffAdd,
 }: Pick<
   GroupSignOffProps,
   | 'screen'
@@ -270,6 +281,7 @@ function Decision({
   | 'outputs'
   | 'outputActions'
   | 'handoffFlags'
+  | 'handoffAdd'
 > & {
   repoRows: ReactNode
 }) {
@@ -300,6 +312,9 @@ function Decision({
           onDeliver={onDeliverHandoff}
           {...(message ? { edit: { section: message, actions: outputActions } } : {})}
           {...(handoffFlags ? { initialFlags: handoffFlags } : {})}
+          filed={screen.attachments.map((row) => row.attachment)}
+          {...(handoffAdd?.upload ? { upload: handoffAdd.upload } : {})}
+          {...(handoffAdd?.open ? { addOpen: true } : {})}
         />
       ) : null}
       {screen.ticketPost ? <TicketPostNote view={screen.ticketPost} {...ticketPost} /> : null}
@@ -751,6 +766,8 @@ export default function GroupSignOff(props: GroupSignOffProps) {
       onDeliverHandoff={props.onDeliverHandoff}
       outputs={outputs}
       outputActions={outputActions}
+      {...(props.handoffFlags ? { handoffFlags: props.handoffFlags } : {})}
+      {...(props.handoffAdd ? { handoffAdd: props.handoffAdd } : {})}
       {...(onComplete ? { onComplete } : {})}
       requesting={requesting === true}
       {...(ticketPost ? { ticketPost } : {})}

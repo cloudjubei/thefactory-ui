@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import { attachmentCitation } from './signOffMessage'
 import { SignOffRemovalQueue } from './signOffRemovalQueue'
 
 const A = '00000000-0000-4000-8000-00000000000a'
@@ -97,5 +98,24 @@ describe('SignOffRemovalQueue', () => {
     await s.settle()
     await second
     expect(s.saved.at(-1)).toBe('Something else entirely')
+  })
+
+  it('attaches an item at once, in the block, and a removal after it builds on it', async () => {
+    const s = saver()
+    const queue = new SignOffRemovalQueue(s.save, () => TEXT)
+    const D = '00000000-0000-4000-8000-00000000000d'
+    const added = queue.attach(attachmentCitation({ projectId: 'web', evidenceId: D }))
+    const removed = queue.remove(file(C))
+    await s.settle()
+    expect(await added).toEqual({ saved: true, flagged: [] })
+    expect(await removed).toEqual({ saved: true, flagged: [] })
+    expect(s.saved[0]).toContain(`\`&web/evidence/${D}\``)
+    expect(s.saved[1]).toContain(`\`&web/evidence/${D}\``)
+    expect(s.saved[1]).not.toContain(C)
+    expect(s.saved[1].split('\n\n')[0]).toBe(
+      ['*Proof:*', `• Before and after \`&web/evidence/${A}\` \`&web/evidence/${B}\``, 'Done'].join(
+        '\n',
+      ),
+    )
   })
 })
