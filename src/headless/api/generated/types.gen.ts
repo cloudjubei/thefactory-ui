@@ -1490,6 +1490,7 @@ export type CliRunFailureKind =
   | 'native-tool-used'
   | 'launch-failed'
   | 'sandbox-unavailable'
+  | 'sandbox-image-missing'
   | 'idle-timeout'
   | 'unknown'
 
@@ -3621,6 +3622,7 @@ export type ToolName =
   | 'readGroupStoryPresence'
   | 'createGroupStory'
   | 'updateGroupStory'
+  | 'setGroupStoryNewProject'
   | 'deleteGroupStory'
   | 'ingestProject'
   | 'ingestAll'
@@ -3819,6 +3821,7 @@ export type ToolName =
   | 'removeStoryNote'
   | 'askPlanQuestion'
   | 'dropPlanFeature'
+  | 'flagPlanBuilt'
   | 'listTests'
   | 'runTests'
   | 'runAllTests'
@@ -16642,6 +16645,37 @@ export type GroupStoryNewProject = {
   neededBy?: Array<string>
 }
 
+export type GroupStoryNewProjectInput = {
+  projectId: string
+  title: string
+  path: string
+  scaffoldFrom: string
+  remote: 'github' | 'none'
+  storyTitle?: string
+  features?: Array<GroupStoryNewProjectFeature>
+  dependsOn?: Array<string>
+  neededBy?: Array<string>
+} & {
+  groupId?: string
+}
+
+export type GroupStoryNewProjectChange = {
+  project?: {
+    projectId: string
+    title: string
+    path: string
+    scaffoldFrom: string
+    remote: 'github' | 'none'
+    storyTitle?: string
+    features?: Array<GroupStoryNewProjectFeature>
+    dependsOn?: Array<string>
+    neededBy?: Array<string>
+  } & {
+    groupId?: string
+  }
+  drop?: string
+}
+
 export type PlanChangeQuestion = {
   question: string
   answer?: string
@@ -16791,6 +16825,7 @@ export type GroupStoryPartStory = {
   } & {
     features: Array<{
       status: 'pending' | 'in_progress' | 'reviewable' | 'done' | 'blocked' | 'deferred' | 'moved'
+      blockers?: Array<string>
     }>
   }
 }
@@ -20491,6 +20526,22 @@ export type ProcessWaitingAsk = {
     at: number
   }
   agentFailed?: true
+  failureKind?:
+    | 'auth-expired'
+    | 'rate-limited'
+    | 'quota-exceeded'
+    | 'account-disabled'
+    | 'model-unavailable'
+    | 'provider-error'
+    | 'network-unreachable'
+    | 'sandbox-killed'
+    | 'tool-protocol'
+    | 'native-tool-used'
+    | 'launch-failed'
+    | 'sandbox-unavailable'
+    | 'sandbox-image-missing'
+    | 'idle-timeout'
+    | 'unknown'
   preExistingBreak?: {
     source: ProcessPreExistingBreakSource
     checks: Array<string>
@@ -21152,6 +21203,22 @@ export type ProcessLedgerEntry = {
       at: number
     }
     agentFailed?: true
+    failureKind?:
+      | 'auth-expired'
+      | 'rate-limited'
+      | 'quota-exceeded'
+      | 'account-disabled'
+      | 'model-unavailable'
+      | 'provider-error'
+      | 'network-unreachable'
+      | 'sandbox-killed'
+      | 'tool-protocol'
+      | 'native-tool-used'
+      | 'launch-failed'
+      | 'sandbox-unavailable'
+      | 'sandbox-image-missing'
+      | 'idle-timeout'
+      | 'unknown'
     preExistingBreak?: {
       source: ProcessPreExistingBreakSource
       checks: Array<string>
@@ -22012,6 +22079,22 @@ export type ProcessPark = {
       at: number
     }
     agentFailed?: true
+    failureKind?:
+      | 'auth-expired'
+      | 'rate-limited'
+      | 'quota-exceeded'
+      | 'account-disabled'
+      | 'model-unavailable'
+      | 'provider-error'
+      | 'network-unreachable'
+      | 'sandbox-killed'
+      | 'tool-protocol'
+      | 'native-tool-used'
+      | 'launch-failed'
+      | 'sandbox-unavailable'
+      | 'sandbox-image-missing'
+      | 'idle-timeout'
+      | 'unknown'
     preExistingBreak?: {
       source: ProcessPreExistingBreakSource
       checks: Array<string>
@@ -23279,6 +23362,22 @@ export type ProcessRun = {
         at: number
       }
       agentFailed?: true
+      failureKind?:
+        | 'auth-expired'
+        | 'rate-limited'
+        | 'quota-exceeded'
+        | 'account-disabled'
+        | 'model-unavailable'
+        | 'provider-error'
+        | 'network-unreachable'
+        | 'sandbox-killed'
+        | 'tool-protocol'
+        | 'native-tool-used'
+        | 'launch-failed'
+        | 'sandbox-unavailable'
+        | 'sandbox-image-missing'
+        | 'idle-timeout'
+        | 'unknown'
       preExistingBreak?: {
         source: ProcessPreExistingBreakSource
         checks: Array<string>
@@ -23759,6 +23858,22 @@ export type ProcessStopCauseRun = {
         at: number
       }
       agentFailed?: true
+      failureKind?:
+        | 'auth-expired'
+        | 'rate-limited'
+        | 'quota-exceeded'
+        | 'account-disabled'
+        | 'model-unavailable'
+        | 'provider-error'
+        | 'network-unreachable'
+        | 'sandbox-killed'
+        | 'tool-protocol'
+        | 'native-tool-used'
+        | 'launch-failed'
+        | 'sandbox-unavailable'
+        | 'sandbox-image-missing'
+        | 'idle-timeout'
+        | 'unknown'
       preExistingBreak?: {
         source: ProcessPreExistingBreakSource
         checks: Array<string>
@@ -24371,6 +24486,7 @@ export type ProcessGroupParkReason =
   | 'sign-off-failed'
   | 'awaiting-review'
   | 'new-project-failed'
+  | 'plan-merge-refused'
 
 export type ProcessGroupContractBlock = {
   consumerId: string
@@ -24538,6 +24654,9 @@ export type ProcessGroupRun = {
     checks?: Array<ProcessGroupPlanCheck>
   }
   newProjects?: Array<ProcessGroupNewProject>
+  replan?: {
+    error?: string
+  }
   planApprovedDismissedAt?: number
   legs: Array<ProcessGroupLeg>
   signOffs?: Array<ProcessGroupSignOffRecord>
@@ -24983,6 +25102,22 @@ export type ProcessManagerReleasedHoldInput = {
           at: number
         }
         agentFailed?: true
+        failureKind?:
+          | 'auth-expired'
+          | 'rate-limited'
+          | 'quota-exceeded'
+          | 'account-disabled'
+          | 'model-unavailable'
+          | 'provider-error'
+          | 'network-unreachable'
+          | 'sandbox-killed'
+          | 'tool-protocol'
+          | 'native-tool-used'
+          | 'launch-failed'
+          | 'sandbox-unavailable'
+          | 'sandbox-image-missing'
+          | 'idle-timeout'
+          | 'unknown'
         preExistingBreak?: {
           source: ProcessPreExistingBreakSource
           checks: Array<string>
@@ -25313,6 +25448,22 @@ export type ProcessManagerHoldRun = {
         at: number
       }
       agentFailed?: true
+      failureKind?:
+        | 'auth-expired'
+        | 'rate-limited'
+        | 'quota-exceeded'
+        | 'account-disabled'
+        | 'model-unavailable'
+        | 'provider-error'
+        | 'network-unreachable'
+        | 'sandbox-killed'
+        | 'tool-protocol'
+        | 'native-tool-used'
+        | 'launch-failed'
+        | 'sandbox-unavailable'
+        | 'sandbox-image-missing'
+        | 'idle-timeout'
+        | 'unknown'
       preExistingBreak?: {
         source: ProcessPreExistingBreakSource
         checks: Array<string>
@@ -25828,6 +25979,22 @@ export type ProcessManagerCardStandingRun = {
         at: number
       }
       agentFailed?: true
+      failureKind?:
+        | 'auth-expired'
+        | 'rate-limited'
+        | 'quota-exceeded'
+        | 'account-disabled'
+        | 'model-unavailable'
+        | 'provider-error'
+        | 'network-unreachable'
+        | 'sandbox-killed'
+        | 'tool-protocol'
+        | 'native-tool-used'
+        | 'launch-failed'
+        | 'sandbox-unavailable'
+        | 'sandbox-image-missing'
+        | 'idle-timeout'
+        | 'unknown'
       preExistingBreak?: {
         source: ProcessPreExistingBreakSource
         checks: Array<string>
@@ -33841,6 +34008,7 @@ export type CaptureToolSet = {
     | 'readGroupStoryPresence'
     | 'createGroupStory'
     | 'updateGroupStory'
+    | 'setGroupStoryNewProject'
     | 'deleteGroupStory'
     | 'ingestProject'
     | 'ingestAll'
@@ -34039,6 +34207,7 @@ export type CaptureToolSet = {
     | 'removeStoryNote'
     | 'askPlanQuestion'
     | 'dropPlanFeature'
+    | 'flagPlanBuilt'
     | 'listTests'
     | 'runTests'
     | 'runAllTests'
@@ -34452,6 +34621,7 @@ export type CaptureToolSet = {
     | 'readGroupStoryPresence'
     | 'createGroupStory'
     | 'updateGroupStory'
+    | 'setGroupStoryNewProject'
     | 'deleteGroupStory'
     | 'ingestProject'
     | 'ingestAll'
@@ -34650,6 +34820,7 @@ export type CaptureToolSet = {
     | 'removeStoryNote'
     | 'askPlanQuestion'
     | 'dropPlanFeature'
+    | 'flagPlanBuilt'
     | 'listTests'
     | 'runTests'
     | 'runAllTests'
@@ -35070,6 +35241,7 @@ export type CaptureToolSet = {
     | 'readGroupStoryPresence'
     | 'createGroupStory'
     | 'updateGroupStory'
+    | 'setGroupStoryNewProject'
     | 'deleteGroupStory'
     | 'ingestProject'
     | 'ingestAll'
@@ -35268,6 +35440,7 @@ export type CaptureToolSet = {
     | 'removeStoryNote'
     | 'askPlanQuestion'
     | 'dropPlanFeature'
+    | 'flagPlanBuilt'
     | 'listTests'
     | 'runTests'
     | 'runAllTests'
@@ -35681,6 +35854,7 @@ export type CaptureToolSet = {
     | 'readGroupStoryPresence'
     | 'createGroupStory'
     | 'updateGroupStory'
+    | 'setGroupStoryNewProject'
     | 'deleteGroupStory'
     | 'ingestProject'
     | 'ingestAll'
@@ -35879,6 +36053,7 @@ export type CaptureToolSet = {
     | 'removeStoryNote'
     | 'askPlanQuestion'
     | 'dropPlanFeature'
+    | 'flagPlanBuilt'
     | 'listTests'
     | 'runTests'
     | 'runAllTests'
@@ -36293,6 +36468,7 @@ export type CaptureToolSet = {
     | 'readGroupStoryPresence'
     | 'createGroupStory'
     | 'updateGroupStory'
+    | 'setGroupStoryNewProject'
     | 'deleteGroupStory'
     | 'ingestProject'
     | 'ingestAll'
@@ -36491,6 +36667,7 @@ export type CaptureToolSet = {
     | 'removeStoryNote'
     | 'askPlanQuestion'
     | 'dropPlanFeature'
+    | 'flagPlanBuilt'
     | 'listTests'
     | 'runTests'
     | 'runAllTests'
@@ -36904,6 +37081,7 @@ export type CaptureToolSet = {
     | 'readGroupStoryPresence'
     | 'createGroupStory'
     | 'updateGroupStory'
+    | 'setGroupStoryNewProject'
     | 'deleteGroupStory'
     | 'ingestProject'
     | 'ingestAll'
@@ -37102,6 +37280,7 @@ export type CaptureToolSet = {
     | 'removeStoryNote'
     | 'askPlanQuestion'
     | 'dropPlanFeature'
+    | 'flagPlanBuilt'
     | 'listTests'
     | 'runTests'
     | 'runAllTests'
@@ -39048,6 +39227,12 @@ export type StoryPlanAsk = {
   featureId?: string
 }
 
+export type StoryPlanBuilt = {
+  featureId?: string
+  evidence: string
+  at: string
+}
+
 export type StoryPlanChangeRequest = {
   note: string
   at: string
@@ -39060,6 +39245,7 @@ export type StoryPlanDraft = {
   features: Array<StoryPlanDraftFeature>
   questions: Array<StoryPlanQuestion>
   changeRequests: Array<StoryPlanChangeRequest>
+  built?: Array<StoryPlanBuilt>
   createdAt: string
   updatedAt: string
 }
@@ -39100,6 +39286,7 @@ export type StoryPlanView = {
   questions: Array<StoryPlanQuestion>
   changeRequests: Array<StoryPlanChangeRequest>
   notReady: Array<StoryReadinessProblem>
+  built?: Array<StoryPlanBuilt>
 }
 
 export type StoryPlanStart = 'plan' | 'implement'
@@ -39206,10 +39393,58 @@ export type SupervisorAnswer = {
   note?: string
 }
 
+export type SupervisorFindingKind = 'already-built' | 'recommend'
+
+export type SupervisorFindingSource = 'call' | 'text' | 'plan'
+
+export type SupervisorFindingQuestion = {
+  id: string
+  question: string
+  answers: Array<string>
+  picked: string
+}
+
+export type SupervisorFinding = {
+  kind: SupervisorFindingKind
+  summary: string
+  why?: string
+  choice?: ProcessResumeChoice | 'delegate' | 'recover'
+  note?: string
+  question?: {
+    id: string
+    question: string
+    answers: Array<string>
+    picked: string
+  }
+  from: SupervisorFindingSource
+  at: number
+}
+
+export type SupervisorPlanAtGate = {
+  built: Array<StoryPlanBuilt>
+  questions: Array<StoryPlanQuestion>
+  updatedAt: string
+}
+
 export type SupervisorForPerson = {
   question: string
   recommended: SupervisorAnswer
   options: Array<SupervisorAnswer>
+  finding?: {
+    kind: SupervisorFindingKind
+    summary: string
+    why?: string
+    choice?: ProcessResumeChoice | 'delegate' | 'recover'
+    note?: string
+    question?: {
+      id: string
+      question: string
+      answers: Array<string>
+      picked: string
+    }
+    from: SupervisorFindingSource
+    at: number
+  }
 }
 
 export type SupervisorStop = {
@@ -39222,6 +39457,7 @@ export type SupervisorStop = {
   signature: string
   managerHandling: boolean
   waitsUntil?: number
+  waitsOnSandbox?: true
   routine?: {
     choice: ProcessParkAction
     note: string
@@ -39237,6 +39473,28 @@ export type SupervisorStop = {
     question: string
     recommended: SupervisorAnswer
     options: Array<SupervisorAnswer>
+    finding?: {
+      kind: SupervisorFindingKind
+      summary: string
+      why?: string
+      choice?: ProcessResumeChoice | 'delegate' | 'recover'
+      note?: string
+      question?: {
+        id: string
+        question: string
+        answers: Array<string>
+        picked: string
+      }
+      from: SupervisorFindingSource
+      at: number
+    }
+  }
+}
+
+export type SupervisorSandbox = {
+  docker: boolean
+  images: {
+    [key: string]: boolean
   }
 }
 
@@ -39271,6 +39529,9 @@ export type SupervisorSweepInput = {
   signOffs?: {
     [key: string]: SupervisorSignOffChange
   }
+  plans?: {
+    [key: string]: SupervisorPlanAtGate
+  }
   fallbackModel?: {
     runner: 'cli' | 'api'
     cli?: string
@@ -39278,6 +39539,12 @@ export type SupervisorSweepInput = {
     effort?: string
   }
   answered?: Array<SupervisorAnswered>
+  sandbox?: {
+    docker: boolean
+    images: {
+      [key: string]: boolean
+    }
+  }
   now: number
 }
 
@@ -42600,6 +42867,22 @@ export type NamedLandingRun = {
         at: number
       }
       agentFailed?: true
+      failureKind?:
+        | 'auth-expired'
+        | 'rate-limited'
+        | 'quota-exceeded'
+        | 'account-disabled'
+        | 'model-unavailable'
+        | 'provider-error'
+        | 'network-unreachable'
+        | 'sandbox-killed'
+        | 'tool-protocol'
+        | 'native-tool-used'
+        | 'launch-failed'
+        | 'sandbox-unavailable'
+        | 'sandbox-image-missing'
+        | 'idle-timeout'
+        | 'unknown'
       preExistingBreak?: {
         source: ProcessPreExistingBreakSource
         checks: Array<string>
@@ -42787,6 +43070,22 @@ export type CloseRun = {
         at: number
       }
       agentFailed?: true
+      failureKind?:
+        | 'auth-expired'
+        | 'rate-limited'
+        | 'quota-exceeded'
+        | 'account-disabled'
+        | 'model-unavailable'
+        | 'provider-error'
+        | 'network-unreachable'
+        | 'sandbox-killed'
+        | 'tool-protocol'
+        | 'native-tool-used'
+        | 'launch-failed'
+        | 'sandbox-unavailable'
+        | 'sandbox-image-missing'
+        | 'idle-timeout'
+        | 'unknown'
       preExistingBreak?: {
         source: ProcessPreExistingBreakSource
         checks: Array<string>
@@ -42993,6 +43292,22 @@ export type FeatureSplitRun = {
         at: number
       }
       agentFailed?: true
+      failureKind?:
+        | 'auth-expired'
+        | 'rate-limited'
+        | 'quota-exceeded'
+        | 'account-disabled'
+        | 'model-unavailable'
+        | 'provider-error'
+        | 'network-unreachable'
+        | 'sandbox-killed'
+        | 'tool-protocol'
+        | 'native-tool-used'
+        | 'launch-failed'
+        | 'sandbox-unavailable'
+        | 'sandbox-image-missing'
+        | 'idle-timeout'
+        | 'unknown'
       preExistingBreak?: {
         source: ProcessPreExistingBreakSource
         checks: Array<string>
@@ -43269,6 +43584,20 @@ export type ProcessGroupDemoChecksInput = {
   kinds: Array<ProjectCheckKind>
 }
 
+export type ProcessGroupLegCounts = {
+  total: number
+  done: number
+  merged: number
+  nothingChanged: number
+  rejected: number
+  skipped: number
+}
+
+export type ProcessGroupWaitedLeg = {
+  name: string
+  committedNothing?: true
+}
+
 export type LegRoles = {
   [key: string]: ProcessGroupHandoffLegInput | unknown
 }
@@ -43288,6 +43617,27 @@ export type ProcessGroupCreatedProject = {
   storyIds?: {
     [key: string]: string
   }
+}
+
+export type ProcessGroupReplannedLeg = unknown
+
+export type ProcessGroupReplan = {
+  legs: Array<ProcessGroupReplannedLeg>
+  newProjects: Array<ProcessGroupNewProjectPlan>
+}
+
+export type ProcessGroupReplanAdded = {
+  newProjectIds: Array<string>
+  legIds: Array<string>
+  dependsOn: {
+    [key: string]: Array<string>
+  }
+}
+
+export type ProcessGroupReplanMerge = {
+  legs: Array<ProcessGroupLeg>
+  newProjects: Array<ProcessGroupNewProject>
+  added: ProcessGroupReplanAdded
 }
 
 export type ProcessHandFinishInput = {
@@ -43594,6 +43944,22 @@ export type ProofChangeRun = {
         at: number
       }
       agentFailed?: true
+      failureKind?:
+        | 'auth-expired'
+        | 'rate-limited'
+        | 'quota-exceeded'
+        | 'account-disabled'
+        | 'model-unavailable'
+        | 'provider-error'
+        | 'network-unreachable'
+        | 'sandbox-killed'
+        | 'tool-protocol'
+        | 'native-tool-used'
+        | 'launch-failed'
+        | 'sandbox-unavailable'
+        | 'sandbox-image-missing'
+        | 'idle-timeout'
+        | 'unknown'
       preExistingBreak?: {
         source: ProcessPreExistingBreakSource
         checks: Array<string>
@@ -43791,6 +44157,22 @@ export type RecheckRun = {
         at: number
       }
       agentFailed?: true
+      failureKind?:
+        | 'auth-expired'
+        | 'rate-limited'
+        | 'quota-exceeded'
+        | 'account-disabled'
+        | 'model-unavailable'
+        | 'provider-error'
+        | 'network-unreachable'
+        | 'sandbox-killed'
+        | 'tool-protocol'
+        | 'native-tool-used'
+        | 'launch-failed'
+        | 'sandbox-unavailable'
+        | 'sandbox-image-missing'
+        | 'idle-timeout'
+        | 'unknown'
       preExistingBreak?: {
         source: ProcessPreExistingBreakSource
         checks: Array<string>
@@ -43963,6 +44345,22 @@ export type FollowUpsRun = {
         at: number
       }
       agentFailed?: true
+      failureKind?:
+        | 'auth-expired'
+        | 'rate-limited'
+        | 'quota-exceeded'
+        | 'account-disabled'
+        | 'model-unavailable'
+        | 'provider-error'
+        | 'network-unreachable'
+        | 'sandbox-killed'
+        | 'tool-protocol'
+        | 'native-tool-used'
+        | 'launch-failed'
+        | 'sandbox-unavailable'
+        | 'sandbox-image-missing'
+        | 'idle-timeout'
+        | 'unknown'
       preExistingBreak?: {
         source: ProcessPreExistingBreakSource
         checks: Array<string>
@@ -44127,6 +44525,22 @@ export type ReviewGapRun = {
         at: number
       }
       agentFailed?: true
+      failureKind?:
+        | 'auth-expired'
+        | 'rate-limited'
+        | 'quota-exceeded'
+        | 'account-disabled'
+        | 'model-unavailable'
+        | 'provider-error'
+        | 'network-unreachable'
+        | 'sandbox-killed'
+        | 'tool-protocol'
+        | 'native-tool-used'
+        | 'launch-failed'
+        | 'sandbox-unavailable'
+        | 'sandbox-image-missing'
+        | 'idle-timeout'
+        | 'unknown'
       preExistingBreak?: {
         source: ProcessPreExistingBreakSource
         checks: Array<string>
@@ -44289,6 +44703,22 @@ export type ReviewLoopRun = {
         at: number
       }
       agentFailed?: true
+      failureKind?:
+        | 'auth-expired'
+        | 'rate-limited'
+        | 'quota-exceeded'
+        | 'account-disabled'
+        | 'model-unavailable'
+        | 'provider-error'
+        | 'network-unreachable'
+        | 'sandbox-killed'
+        | 'tool-protocol'
+        | 'native-tool-used'
+        | 'launch-failed'
+        | 'sandbox-unavailable'
+        | 'sandbox-image-missing'
+        | 'idle-timeout'
+        | 'unknown'
       preExistingBreak?: {
         source: ProcessPreExistingBreakSource
         checks: Array<string>
@@ -44611,6 +45041,22 @@ export type SendToDeveloperRun = {
         at: number
       }
       agentFailed?: true
+      failureKind?:
+        | 'auth-expired'
+        | 'rate-limited'
+        | 'quota-exceeded'
+        | 'account-disabled'
+        | 'model-unavailable'
+        | 'provider-error'
+        | 'network-unreachable'
+        | 'sandbox-killed'
+        | 'tool-protocol'
+        | 'native-tool-used'
+        | 'launch-failed'
+        | 'sandbox-unavailable'
+        | 'sandbox-image-missing'
+        | 'idle-timeout'
+        | 'unknown'
       preExistingBreak?: {
         source: ProcessPreExistingBreakSource
         checks: Array<string>
@@ -44823,6 +45269,22 @@ export type HeldRun = {
         at: number
       }
       agentFailed?: true
+      failureKind?:
+        | 'auth-expired'
+        | 'rate-limited'
+        | 'quota-exceeded'
+        | 'account-disabled'
+        | 'model-unavailable'
+        | 'provider-error'
+        | 'network-unreachable'
+        | 'sandbox-killed'
+        | 'tool-protocol'
+        | 'native-tool-used'
+        | 'launch-failed'
+        | 'sandbox-unavailable'
+        | 'sandbox-image-missing'
+        | 'idle-timeout'
+        | 'unknown'
       preExistingBreak?: {
         source: ProcessPreExistingBreakSource
         checks: Array<string>
@@ -46086,6 +46548,22 @@ export type ProcessRunChatState = {
           at: number
         }
         agentFailed?: true
+        failureKind?:
+          | 'auth-expired'
+          | 'rate-limited'
+          | 'quota-exceeded'
+          | 'account-disabled'
+          | 'model-unavailable'
+          | 'provider-error'
+          | 'network-unreachable'
+          | 'sandbox-killed'
+          | 'tool-protocol'
+          | 'native-tool-used'
+          | 'launch-failed'
+          | 'sandbox-unavailable'
+          | 'sandbox-image-missing'
+          | 'idle-timeout'
+          | 'unknown'
         preExistingBreak?: {
           source: ProcessPreExistingBreakSource
           checks: Array<string>
@@ -47563,6 +48041,22 @@ export type ProcessRunSummary = {
         at: number
       }
       agentFailed?: true
+      failureKind?:
+        | 'auth-expired'
+        | 'rate-limited'
+        | 'quota-exceeded'
+        | 'account-disabled'
+        | 'model-unavailable'
+        | 'provider-error'
+        | 'network-unreachable'
+        | 'sandbox-killed'
+        | 'tool-protocol'
+        | 'native-tool-used'
+        | 'launch-failed'
+        | 'sandbox-unavailable'
+        | 'sandbox-image-missing'
+        | 'idle-timeout'
+        | 'unknown'
       preExistingBreak?: {
         source: ProcessPreExistingBreakSource
         checks: Array<string>
@@ -48345,6 +48839,22 @@ export type ProcessStepResult = {
       at: number
     }
     agentFailed?: true
+    failureKind?:
+      | 'auth-expired'
+      | 'rate-limited'
+      | 'quota-exceeded'
+      | 'account-disabled'
+      | 'model-unavailable'
+      | 'provider-error'
+      | 'network-unreachable'
+      | 'sandbox-killed'
+      | 'tool-protocol'
+      | 'native-tool-used'
+      | 'launch-failed'
+      | 'sandbox-unavailable'
+      | 'sandbox-image-missing'
+      | 'idle-timeout'
+      | 'unknown'
     preExistingBreak?: {
       source: ProcessPreExistingBreakSource
       checks: Array<string>
@@ -48631,6 +49141,22 @@ export type ProcessStepState = {
         at: number
       }
       agentFailed?: true
+      failureKind?:
+        | 'auth-expired'
+        | 'rate-limited'
+        | 'quota-exceeded'
+        | 'account-disabled'
+        | 'model-unavailable'
+        | 'provider-error'
+        | 'network-unreachable'
+        | 'sandbox-killed'
+        | 'tool-protocol'
+        | 'native-tool-used'
+        | 'launch-failed'
+        | 'sandbox-unavailable'
+        | 'sandbox-image-missing'
+        | 'idle-timeout'
+        | 'unknown'
       preExistingBreak?: {
         source: ProcessPreExistingBreakSource
         checks: Array<string>
@@ -49114,6 +49640,7 @@ export type ProcessGroupLegRef = {
   projectId: string
   title: string
   status: ProcessGroupLegStatus
+  committedNothing?: true
 }
 
 export type ProcessGroupLegMergeGate =
@@ -49456,6 +49983,7 @@ export type ProcessGroupResumeChoice =
   | 'refresh-contract'
   | 'recheck-contract'
   | 'retry-new-project'
+  | 'retry-plan-merge'
   | 'abandon'
 
 export type ProcessGroupParkChoice = {
@@ -49614,6 +50142,22 @@ export type ParkChoicesRun = {
         at: number
       }
       agentFailed?: true
+      failureKind?:
+        | 'auth-expired'
+        | 'rate-limited'
+        | 'quota-exceeded'
+        | 'account-disabled'
+        | 'model-unavailable'
+        | 'provider-error'
+        | 'network-unreachable'
+        | 'sandbox-killed'
+        | 'tool-protocol'
+        | 'native-tool-used'
+        | 'launch-failed'
+        | 'sandbox-unavailable'
+        | 'sandbox-image-missing'
+        | 'idle-timeout'
+        | 'unknown'
       preExistingBreak?: {
         source: ProcessPreExistingBreakSource
         checks: Array<string>
@@ -60683,6 +61227,7 @@ export type GetProcessGroupPlanResponses = {
         questions: Array<StoryPlanQuestion>
         changeRequests: Array<StoryPlanChangeRequest>
         notReady: Array<StoryReadinessProblem>
+        built?: Array<StoryPlanBuilt>
       }
       featureChanges?: Array<{
         featureId: string
@@ -60702,6 +61247,12 @@ export type GetProcessGroupPlanResponses = {
       decidedVia?: string
     }
     planApprovedDismissedAt?: number
+    newProjects?: Array<GroupStoryNewProject>
+    order?: Array<{
+      id: string
+      projectId: string
+      dependsOn: Array<string>
+    }>
   }
 }
 
@@ -60775,6 +61326,7 @@ export type DecideProcessGroupPlanResponses = {
         questions: Array<StoryPlanQuestion>
         changeRequests: Array<StoryPlanChangeRequest>
         notReady: Array<StoryReadinessProblem>
+        built?: Array<StoryPlanBuilt>
       }
       featureChanges?: Array<{
         featureId: string
@@ -60794,6 +61346,12 @@ export type DecideProcessGroupPlanResponses = {
       decidedVia?: string
     }
     planApprovedDismissedAt?: number
+    newProjects?: Array<GroupStoryNewProject>
+    order?: Array<{
+      id: string
+      projectId: string
+      dependsOn: Array<string>
+    }>
   }
 }
 
@@ -68889,6 +69447,7 @@ export type ListStopsResponses = {
       signature: string
       managerHandling: boolean
       waitsUntil?: number
+      waitsOnSandbox?: true
       routine?: {
         choice: ProcessParkAction
         note: string
@@ -68904,6 +69463,21 @@ export type ListStopsResponses = {
         question: string
         recommended: SupervisorAnswer
         options: Array<SupervisorAnswer>
+        finding?: {
+          kind: SupervisorFindingKind
+          summary: string
+          why?: string
+          choice?: ProcessResumeChoice | 'delegate' | 'recover'
+          note?: string
+          question?: {
+            id: string
+            question: string
+            answers: Array<string>
+            picked: string
+          }
+          from: SupervisorFindingSource
+          at: number
+        }
       }
       scope: WorkScope
       /**
@@ -68993,6 +69567,36 @@ export type GetProjectSupervisorResponses = {
       signature: string
       chatContextId: string
       startedAt: number
+      finding?: {
+        kind: SupervisorFindingKind
+        summary: string
+        why?: string
+        choice?: ProcessResumeChoice | 'delegate' | 'recover'
+        note?: string
+        question?: {
+          id: string
+          question: string
+          answers: Array<string>
+          picked: string
+        }
+        from: SupervisorFindingSource
+        at: number
+      }
+      stopFinding?: {
+        kind: SupervisorFindingKind
+        summary: string
+        why?: string
+        choice?: ProcessResumeChoice | 'delegate' | 'recover'
+        note?: string
+        question?: {
+          id: string
+          question: string
+          answers: Array<string>
+          picked: string
+        }
+        from: SupervisorFindingSource
+        at: number
+      }
     }
     actions: Array<{
       id: string
@@ -69037,6 +69641,21 @@ export type GetProjectSupervisorResponses = {
       reason?: string
       storyVersion?: string
       agentEpoch?: string
+      finding?: {
+        kind: SupervisorFindingKind
+        summary: string
+        why?: string
+        choice?: ProcessResumeChoice | 'delegate' | 'recover'
+        note?: string
+        question?: {
+          id: string
+          question: string
+          answers: Array<string>
+          picked: string
+        }
+        from: SupervisorFindingSource
+        at: number
+      }
       result?: string
     }>
     fallbackModel?: {
@@ -69120,6 +69739,36 @@ export type SetProjectSupervisorResponses = {
       signature: string
       chatContextId: string
       startedAt: number
+      finding?: {
+        kind: SupervisorFindingKind
+        summary: string
+        why?: string
+        choice?: ProcessResumeChoice | 'delegate' | 'recover'
+        note?: string
+        question?: {
+          id: string
+          question: string
+          answers: Array<string>
+          picked: string
+        }
+        from: SupervisorFindingSource
+        at: number
+      }
+      stopFinding?: {
+        kind: SupervisorFindingKind
+        summary: string
+        why?: string
+        choice?: ProcessResumeChoice | 'delegate' | 'recover'
+        note?: string
+        question?: {
+          id: string
+          question: string
+          answers: Array<string>
+          picked: string
+        }
+        from: SupervisorFindingSource
+        at: number
+      }
     }
     actions: Array<{
       id: string
@@ -69164,6 +69813,21 @@ export type SetProjectSupervisorResponses = {
       reason?: string
       storyVersion?: string
       agentEpoch?: string
+      finding?: {
+        kind: SupervisorFindingKind
+        summary: string
+        why?: string
+        choice?: ProcessResumeChoice | 'delegate' | 'recover'
+        note?: string
+        question?: {
+          id: string
+          question: string
+          answers: Array<string>
+          picked: string
+        }
+        from: SupervisorFindingSource
+        at: number
+      }
       result?: string
     }>
     fallbackModel?: {
@@ -69234,6 +69898,36 @@ export type GetGroupSupervisorResponses = {
       signature: string
       chatContextId: string
       startedAt: number
+      finding?: {
+        kind: SupervisorFindingKind
+        summary: string
+        why?: string
+        choice?: ProcessResumeChoice | 'delegate' | 'recover'
+        note?: string
+        question?: {
+          id: string
+          question: string
+          answers: Array<string>
+          picked: string
+        }
+        from: SupervisorFindingSource
+        at: number
+      }
+      stopFinding?: {
+        kind: SupervisorFindingKind
+        summary: string
+        why?: string
+        choice?: ProcessResumeChoice | 'delegate' | 'recover'
+        note?: string
+        question?: {
+          id: string
+          question: string
+          answers: Array<string>
+          picked: string
+        }
+        from: SupervisorFindingSource
+        at: number
+      }
     }
     actions: Array<{
       id: string
@@ -69278,6 +69972,21 @@ export type GetGroupSupervisorResponses = {
       reason?: string
       storyVersion?: string
       agentEpoch?: string
+      finding?: {
+        kind: SupervisorFindingKind
+        summary: string
+        why?: string
+        choice?: ProcessResumeChoice | 'delegate' | 'recover'
+        note?: string
+        question?: {
+          id: string
+          question: string
+          answers: Array<string>
+          picked: string
+        }
+        from: SupervisorFindingSource
+        at: number
+      }
       result?: string
     }>
     fallbackModel?: {
@@ -69361,6 +70070,36 @@ export type SetGroupSupervisorResponses = {
       signature: string
       chatContextId: string
       startedAt: number
+      finding?: {
+        kind: SupervisorFindingKind
+        summary: string
+        why?: string
+        choice?: ProcessResumeChoice | 'delegate' | 'recover'
+        note?: string
+        question?: {
+          id: string
+          question: string
+          answers: Array<string>
+          picked: string
+        }
+        from: SupervisorFindingSource
+        at: number
+      }
+      stopFinding?: {
+        kind: SupervisorFindingKind
+        summary: string
+        why?: string
+        choice?: ProcessResumeChoice | 'delegate' | 'recover'
+        note?: string
+        question?: {
+          id: string
+          question: string
+          answers: Array<string>
+          picked: string
+        }
+        from: SupervisorFindingSource
+        at: number
+      }
     }
     actions: Array<{
       id: string
@@ -69405,6 +70144,21 @@ export type SetGroupSupervisorResponses = {
       reason?: string
       storyVersion?: string
       agentEpoch?: string
+      finding?: {
+        kind: SupervisorFindingKind
+        summary: string
+        why?: string
+        choice?: ProcessResumeChoice | 'delegate' | 'recover'
+        note?: string
+        question?: {
+          id: string
+          question: string
+          answers: Array<string>
+          picked: string
+        }
+        from: SupervisorFindingSource
+        at: number
+      }
       result?: string
     }>
     fallbackModel?: {
@@ -69474,6 +70228,36 @@ export type GetOverseerSupervisorResponses = {
       signature: string
       chatContextId: string
       startedAt: number
+      finding?: {
+        kind: SupervisorFindingKind
+        summary: string
+        why?: string
+        choice?: ProcessResumeChoice | 'delegate' | 'recover'
+        note?: string
+        question?: {
+          id: string
+          question: string
+          answers: Array<string>
+          picked: string
+        }
+        from: SupervisorFindingSource
+        at: number
+      }
+      stopFinding?: {
+        kind: SupervisorFindingKind
+        summary: string
+        why?: string
+        choice?: ProcessResumeChoice | 'delegate' | 'recover'
+        note?: string
+        question?: {
+          id: string
+          question: string
+          answers: Array<string>
+          picked: string
+        }
+        from: SupervisorFindingSource
+        at: number
+      }
     }
     actions: Array<{
       id: string
@@ -69518,6 +70302,21 @@ export type GetOverseerSupervisorResponses = {
       reason?: string
       storyVersion?: string
       agentEpoch?: string
+      finding?: {
+        kind: SupervisorFindingKind
+        summary: string
+        why?: string
+        choice?: ProcessResumeChoice | 'delegate' | 'recover'
+        note?: string
+        question?: {
+          id: string
+          question: string
+          answers: Array<string>
+          picked: string
+        }
+        from: SupervisorFindingSource
+        at: number
+      }
       result?: string
     }>
     fallbackModel?: {
@@ -69604,6 +70403,36 @@ export type SetOverseerSupervisorResponses = {
       signature: string
       chatContextId: string
       startedAt: number
+      finding?: {
+        kind: SupervisorFindingKind
+        summary: string
+        why?: string
+        choice?: ProcessResumeChoice | 'delegate' | 'recover'
+        note?: string
+        question?: {
+          id: string
+          question: string
+          answers: Array<string>
+          picked: string
+        }
+        from: SupervisorFindingSource
+        at: number
+      }
+      stopFinding?: {
+        kind: SupervisorFindingKind
+        summary: string
+        why?: string
+        choice?: ProcessResumeChoice | 'delegate' | 'recover'
+        note?: string
+        question?: {
+          id: string
+          question: string
+          answers: Array<string>
+          picked: string
+        }
+        from: SupervisorFindingSource
+        at: number
+      }
     }
     actions: Array<{
       id: string
@@ -69648,6 +70477,21 @@ export type SetOverseerSupervisorResponses = {
       reason?: string
       storyVersion?: string
       agentEpoch?: string
+      finding?: {
+        kind: SupervisorFindingKind
+        summary: string
+        why?: string
+        choice?: ProcessResumeChoice | 'delegate' | 'recover'
+        note?: string
+        question?: {
+          id: string
+          question: string
+          answers: Array<string>
+          picked: string
+        }
+        from: SupervisorFindingSource
+        at: number
+      }
       result?: string
     }>
     fallbackModel?: {
@@ -91440,6 +92284,21 @@ export type ListGroupStoriesResponses = {
         projectId: string
         storyId: string
         status: ProcessGroupLegStatus
+        leftOut?: {
+          reason: string
+          at: number
+        }
+        committedNothing?: true
+        landedBy?: {
+          commit: string
+          baseRef: string
+          subject?: string
+          runId?: string
+          source: ProcessGroupLegLandingSource
+          pullRequestUrl?: string
+          note?: string
+          at: number
+        }
       }>
       startedAt: number
     }
@@ -91639,6 +92498,21 @@ export type CreateGroupStoryResponses = {
         projectId: string
         storyId: string
         status: ProcessGroupLegStatus
+        leftOut?: {
+          reason: string
+          at: number
+        }
+        committedNothing?: true
+        landedBy?: {
+          commit: string
+          baseRef: string
+          subject?: string
+          runId?: string
+          source: ProcessGroupLegLandingSource
+          pullRequestUrl?: string
+          note?: string
+          at: number
+        }
       }>
       startedAt: number
     }
@@ -91822,6 +92696,21 @@ export type GetGroupStoryResponses = {
         projectId: string
         storyId: string
         status: ProcessGroupLegStatus
+        leftOut?: {
+          reason: string
+          at: number
+        }
+        committedNothing?: true
+        landedBy?: {
+          commit: string
+          baseRef: string
+          subject?: string
+          runId?: string
+          source: ProcessGroupLegLandingSource
+          pullRequestUrl?: string
+          note?: string
+          at: number
+        }
       }>
       startedAt: number
     }
@@ -92022,6 +92911,21 @@ export type UpdateGroupStoryResponses = {
         projectId: string
         storyId: string
         status: ProcessGroupLegStatus
+        leftOut?: {
+          reason: string
+          at: number
+        }
+        committedNothing?: true
+        landedBy?: {
+          commit: string
+          baseRef: string
+          subject?: string
+          runId?: string
+          source: ProcessGroupLegLandingSource
+          pullRequestUrl?: string
+          note?: string
+          at: number
+        }
       }>
       startedAt: number
     }

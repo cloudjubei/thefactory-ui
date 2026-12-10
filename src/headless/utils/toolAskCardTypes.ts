@@ -3,6 +3,7 @@ import type { WorkLaunchMode } from 'thefactory-tools/types'
 import type { PendingToolGrantDecision } from './chatTypes'
 import type { EvaluationLaunchAskBodyView } from './evaluationLaunchAskViewTypes'
 import type { TicketProvider } from './ticketProviderTypes'
+import type { SupervisorFindingView } from './supervisorPanelTypes'
 
 /** The tile a waiting tool's card shows in its header. */
 export type ToolAskIcon =
@@ -144,6 +145,8 @@ export type ToolAskCardView = {
   /** The approve button's verb. */
   verb: string
   body: ToolAskBody
+  /** What was found on the stop a supervisor's ask is about: it leads the card, its full text behind Why. */
+  finding?: SupervisorFindingView
 }
 
 /** One place an approval may reach: this once, or always in a place. */

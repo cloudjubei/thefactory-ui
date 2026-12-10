@@ -1,4 +1,8 @@
-import type { ProcessManagerInterventionCard, ProcessRunModel } from 'thefactory-tools/types'
+import type {
+  ProcessManagerInterventionCard,
+  ProcessRunModel,
+  SupervisorFinding,
+} from 'thefactory-tools/types'
 
 import { pickLaunchApi, pickLaunchCli, pickLaunchEffort, pickLaunchModel } from './launchAgentPick'
 import { NO_LAUNCH_AGENT_PICK } from './launchAgentPickConstants'
@@ -16,6 +20,7 @@ import type {
   SupervisorAnswerView,
   SupervisorAskView,
   SupervisorFallbackView,
+  SupervisorFindingView,
   SupervisorPanelPicks,
   SupervisorPanelView,
   SupervisorRecord,
@@ -46,6 +51,20 @@ function actionView(action: SupervisorAction): SupervisorActionView {
     standing: { intervention },
     ...(action.runId ? { runId: action.runId } : {}),
     ...(action.projectId ? { projectId: action.projectId } : {}),
+  }
+}
+
+/** What was found on a stop as its cards show it: flagged when already built, why only when it says more. Pure. */
+export function supervisorFindingView(
+  finding: Pick<SupervisorFinding, 'kind' | 'summary' | 'why'>,
+): SupervisorFindingView {
+  const alreadyBuilt = finding.kind === 'already-built'
+  const why = finding.why?.trim()
+  return {
+    alreadyBuilt,
+    label: alreadyBuilt ? SUPERVISOR_PANEL_COPY.alreadyBuilt : SUPERVISOR_PANEL_COPY.found,
+    summary: finding.summary,
+    ...(why && why !== finding.summary.trim() ? { why } : {}),
   }
 }
 
@@ -80,6 +99,7 @@ function askView(stop: ScopeStop): SupervisorAskView | undefined {
     question: asked.question,
     answers: [recommended, ...others],
     toolAsks: stop.asks.length,
+    ...(asked.finding ? { finding: supervisorFindingView(asked.finding) } : {}),
   }
 }
 
@@ -167,4 +187,14 @@ export function supervisorPanelView(
       .map(actionView),
     asks: stops.flatMap((stop) => askView(stop) ?? []),
   }
+}
+
+/** What was found on a run's own stop, at the park it waits at now, as the scope's supervisor hands it over. Pure. */
+export function supervisorRunFinding(
+  view: Pick<SupervisorPanelView, 'asks'> | undefined,
+  run: { id: string; park?: { parkedAt: number } },
+): SupervisorFindingView | undefined {
+  const parkedAt = run.park?.parkedAt
+  if (!view || parkedAt === undefined) return undefined
+  return view.asks.find((a) => a.runId === run.id && a.parkedAt === parkedAt)?.finding
 }

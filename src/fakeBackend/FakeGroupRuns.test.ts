@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 
 import { FakeGroupRuns } from './FakeGroupRuns'
 import {
+  FAKE_LEG_PLANNED_GROUP_RUN,
+  FAKE_LEG_PLANNED_PLAN,
   FAKE_NEW_PROJECT_FAILED_GROUP_RUN,
   FAKE_NEW_PROJECT_GROUP_RUN,
   FAKE_NEW_PROJECT_PLAN,
@@ -25,8 +27,18 @@ describe('FakeGroupRuns', () => {
     expect(fake.list(FAKE_NEW_PROJECT_GROUP_RUN.groupId).map((r) => r.id)).toEqual([
       FAKE_NEW_PROJECT_GROUP_RUN.id,
       FAKE_NEW_PROJECT_FAILED_GROUP_RUN.id,
+      FAKE_LEG_PLANNED_GROUP_RUN.id,
     ])
     expect(fake.list('other')).toEqual([])
+  })
+
+  it('serves a run launched with no new project with the one its leg planner planned on its plan', () => {
+    const fake = new FakeGroupRuns()
+    expect(fake.run(FAKE_LEG_PLANNED_GROUP_RUN.id)?.newProjects).toBeUndefined()
+    expect(fake.plan(FAKE_LEG_PLANNED_GROUP_RUN.id)).toMatchObject({
+      newProjects: [expect.objectContaining({ projectId: 'thefactory-video' })],
+      order: FAKE_LEG_PLANNED_PLAN.order,
+    })
   })
 
   it('creates the new project on Try again, and the legs that wait for nothing start', () => {

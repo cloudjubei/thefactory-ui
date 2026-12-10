@@ -15,6 +15,10 @@ export const SUPERVISOR_PANEL_COPY = {
   clearFallbackLabel: 'Clear fallback model',
   fallbackFailed: 'The fallback model did not change.',
   recommended: 'Recommended',
+  alreadyBuilt: 'Already built',
+  found: 'Agent found',
+  showWhy: 'Why',
+  hideWhy: 'Less',
   toolAsks: (count: number): string =>
     count === 1 ? '1 tool call waits for approval' : `${count} tool calls wait for approval`,
   switchFailed: 'The supervisor did not switch.',

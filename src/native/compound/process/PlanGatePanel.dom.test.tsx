@@ -56,3 +56,28 @@ describe('native PlanGatePanel — Changes', () => {
     expect(screen.getByText(PLAN_GATE_CHANGES_COPY.noFeatureChanges)).toBeTruthy()
   })
 })
+
+describe('native PlanGatePanel — already built', () => {
+  it('shows first what the planner found already built, by feature or the story, with where it is', () => {
+    const view = storyPlanGateView({
+      view: {
+        ...READING_VIEW,
+        built: [
+          { featureId: 'f-kept', evidence: 'On dev in 4f2a.', at: 'T' },
+          { evidence: 'All of it ships on dev.', at: 'T' },
+        ],
+      },
+    })
+    render(<PlanGatePanel view={view} changes={[]} />)
+    expect(screen.getByText('Already built')).toBeTruthy()
+    expect(screen.getByText('Theme tokens')).toBeTruthy()
+    expect(screen.getByText('— On dev in 4f2a.')).toBeTruthy()
+    expect(screen.getByText('The story')).toBeTruthy()
+    expect(screen.getByText('— All of it ships on dev.')).toBeTruthy()
+  })
+
+  it('shows no such section when nothing is flagged', () => {
+    render(<PlanGatePanel view={storyPlanGateView({ view: READING_VIEW })} changes={[]} />)
+    expect(screen.queryByText('Already built')).toBeNull()
+  })
+})

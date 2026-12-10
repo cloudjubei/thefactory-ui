@@ -30,7 +30,7 @@ import {
 const noop = () => {}
 const never = () => new Promise<void>(noop)
 
-const MEMORY: SyncKVStorage = { get: () => null, set: noop }
+const MEMORY: SyncKVStorage = { get: () => null, set: noop, keys: () => [] }
 
 /**
  * What the chat's cards read around them — the project, its stories, its git — with no backend:

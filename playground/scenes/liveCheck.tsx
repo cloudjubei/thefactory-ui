@@ -54,7 +54,7 @@ import { OnFixtures } from './onFixtures'
 const noop = () => {}
 const resolved = async () => {}
 const handedOn = async () => true
-const MEMORY: SyncKVStorage = { get: () => null, set: noop }
+const MEMORY: SyncKVStorage = { get: () => null, set: noop, keys: () => [] }
 const NO_TOKEN = { read: () => null, write: noop }
 const NOW = Date.parse('2026-11-12T09:00:00Z')
 const unresolved = (id: string): DependencyResolution => ({

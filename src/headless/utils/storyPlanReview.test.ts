@@ -224,6 +224,37 @@ describe('storyPlanReviewView — the strip', () => {
   })
 })
 
+describe('storyPlanReviewView — work already built', () => {
+  it('counts what the planner found already built first, jumping to it, and lists where it is', () => {
+    const view = storyPlanReviewView(
+      reading({
+        features: [{ id: 'f1', title: 'Images', mark: 'unchanged', changed: [] }],
+        built: [
+          { featureId: 'f1', evidence: 'On dev in 4f2a.', at: T },
+          { evidence: 'All of it.', at: T },
+        ],
+      }),
+    )
+    expect(view.counts[0]).toEqual({
+      key: 'built',
+      label: '2 already built',
+      tone: 'on_hold',
+      target: 'feature:f1',
+    })
+    expect(view.built).toEqual([
+      { featureId: 'f1', about: 'Images', evidence: 'On dev in 4f2a.' },
+      { about: 'The story', evidence: 'All of it.' },
+    ])
+  })
+
+  it('jumps to the overview when only the story is flagged, and counts nothing without flags', () => {
+    expect(
+      storyPlanReviewView(reading({ built: [{ evidence: 'All of it.', at: T }] })).counts[0],
+    ).toMatchObject({ key: 'built', label: '1 already built', target: STORY_PLAN_OVERVIEW_TARGET })
+    expect(storyPlanReviewView(reading()).counts.some((c) => c.key === 'built')).toBe(false)
+  })
+})
+
 describe('storyPlanReviewView — the features', () => {
   it('marks each feature of the story the plan changes or drops, with what a change writes', () => {
     const { features } = storyPlanReviewView(BIG)

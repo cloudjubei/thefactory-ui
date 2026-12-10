@@ -14,6 +14,8 @@ import GroupPlanGatePanel from '../../src/web/compound/process/GroupPlanGatePane
 import ProcessGroupParkReview from '../../src/web/compound/process/ProcessGroupParkReview'
 import { FAKE_GROUP_STORIES } from '../../src/fakeBackend/fixtures/account'
 import {
+  FAKE_LEG_PLANNED_GROUP_RUN,
+  FAKE_LEG_PLANNED_PLAN,
   FAKE_NEW_PROJECT,
   FAKE_NEW_PROJECT_FAILED_GROUP_RUN,
   FAKE_NEW_PROJECT_GROUP_RUN,
@@ -29,10 +31,13 @@ const asyncNoop = async () => {}
 
 const GROUP_RUN_ROUTES: FixtureRoutes = {
   '/api/v1/process-group-runs/{groupRunId}': ({ groupRunId }) =>
-    [FAKE_NEW_PROJECT_GROUP_RUN, FAKE_NEW_PROJECT_FAILED_GROUP_RUN].find(
-      (r) => r.id === groupRunId,
-    ),
-  '/api/v1/process-group-runs/{groupRunId}/plan': () => FAKE_NEW_PROJECT_PLAN,
+    [
+      FAKE_NEW_PROJECT_GROUP_RUN,
+      FAKE_NEW_PROJECT_FAILED_GROUP_RUN,
+      FAKE_LEG_PLANNED_GROUP_RUN,
+    ].find((r) => r.id === groupRunId),
+  '/api/v1/process-group-runs/{groupRunId}/plan': ({ groupRunId }) =>
+    groupRunId === FAKE_LEG_PLANNED_PLAN.groupRunId ? FAKE_LEG_PLANNED_PLAN : FAKE_NEW_PROJECT_PLAN,
 }
 
 function Frame({ children, width = 760 }: { children: ReactNode; width?: number }) {
@@ -133,6 +138,17 @@ export const NEW_PACKAGE_SCENES: Scene[] = [
         render: () => (
           <Frame>
             <OpenedGate />
+          </Frame>
+        ),
+      },
+      {
+        id: 'planned-by-a-leg',
+        title: 'Planned by a story’s planner',
+        description:
+          'Launched with no new project, one story’s planner planned the package at the gate (setGroupStoryNewProject). The gate shows it as a launch-planned one: marked New, folded under the strip, first in the order, the stories that need it after it — approving creates it and starts its leg first.',
+        render: () => (
+          <Frame>
+            <GroupPlanGate groupRunId={FAKE_LEG_PLANNED_GROUP_RUN.id} onOpenRun={noop} />
           </Frame>
         ),
       },

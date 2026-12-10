@@ -9,7 +9,10 @@ import {
   storyPlanDecisions,
   storyPlanReviewButtons,
 } from '../../../../headless'
-import { storyPlanReviewOf } from '../../../../headless/utils/storyPlanReview.fixture'
+import {
+  STORY_PLAN_REVIEW_READING,
+  storyPlanReviewOf,
+} from '../../../../headless/utils/storyPlanReview.fixture'
 import StoryPlanStrip from './StoryPlanStrip'
 
 vi.mock('../../process/ParkNoteComposer', () => ({
@@ -247,5 +250,34 @@ describe('StoryPlanStrip — once decided', () => {
       />,
     )
     expect(container.innerHTML).toBe('')
+  })
+})
+
+describe('StoryPlanStrip — already built', () => {
+  const built = () =>
+    storyPlanReviewOf({
+      ...STORY_PLAN_REVIEW_READING,
+      view: {
+        ...STORY_PLAN_REVIEW_READING.view,
+        built: [
+          { featureId: 'docs', evidence: 'On dev in 4f2a.', at: 'T' },
+          { evidence: 'All of it ships on dev.', at: 'T' },
+        ],
+      },
+    })
+
+  it('counts what the planner found already built and says where each is', () => {
+    const jump = vi.fn()
+    render(<StoryPlanStrip review={{ ...built(), jump }} onOpenRun={vi.fn()} />)
+    fireEvent.click(screen.getByText('2 already built'))
+    expect(jump).toHaveBeenCalledWith('feature:docs')
+    expect(screen.getByText('Docs')).toBeTruthy()
+    expect(screen.getByText('— On dev in 4f2a.')).toBeTruthy()
+    expect(screen.getByText('The story')).toBeTruthy()
+  })
+
+  it('says nothing about it when nothing is flagged', () => {
+    render(<StoryPlanStrip review={storyPlanReviewOf()} onOpenRun={vi.fn()} />)
+    expect(screen.queryByText(/already built/)).toBeNull()
   })
 })

@@ -21,7 +21,7 @@ import { FAKE_GROUP_CONSTELLATION } from '../../src/fakeBackend/fixtures/project
 import { FAKE_STORIES_BY_PROJECT } from '../../src/fakeBackend/fixtures/stories'
 
 const noop = () => {}
-const MEMORY: SyncKVStorage = { get: () => null, set: noop }
+const MEMORY: SyncKVStorage = { get: () => null, set: noop, keys: () => [] }
 const TOKEN = 'fake-playground'
 const BASE_URL = 'http://fake-backend.invalid'
 

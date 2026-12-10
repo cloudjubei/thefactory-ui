@@ -5,9 +5,11 @@ import {
   PROCESS_MANAGER_FOUND_LABEL,
   PROCESS_MANAGER_TRIED_LABEL,
   type ProcessManagerEscalationView,
+  type SupervisorFindingView,
 } from '../../../headless'
 import { Button } from '../../primitives/Button'
 import { IconChat } from '../../icons'
+import SupervisorFindingLine from '../supervisor/SupervisorFindingLine'
 
 /** Where the "Needs you" card sits, for the steps that point up to it. */
 export const RUN_NEEDS_YOU_CARD_ID = 'run-needs-you'
@@ -21,20 +23,23 @@ export type RunNeedsYouCardProps = {
   tone: 'on_hold' | 'review'
   /** Open the run's chat to ask the manager about it. */
   onAskManager?: () => void
+  /** What was found on the stop — already built, or the answer recommended — first, its full text behind Why. */
+  finding?: SupervisorFindingView
   children: ReactNode
   className?: string
 }
 
 /**
  * The one thing that needs the person, at the top of the run: where it
- * stopped, what happened, the manager's word on it and the answers to choose
- * from. Everything else on the page sits below it.
+ * stopped, what was found on it, what happened, the manager's word on it and
+ * the answers to choose from. Everything else on the page sits below it.
  */
 export default function RunNeedsYouCard({
   where,
   label = PARK_ANSWERS_COPY.needsYou,
   tone,
   onAskManager,
+  finding,
   children,
   className = 'mx-3 mt-3',
 }: RunNeedsYouCardProps) {
@@ -58,6 +63,7 @@ export default function RunNeedsYouCard({
           </Button>
         ) : null}
       </div>
+      {finding ? <SupervisorFindingLine finding={finding} /> : null}
       {children}
     </section>
   )

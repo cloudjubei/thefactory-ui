@@ -28,7 +28,7 @@ vi.mock('./ProjectsContext', () => ({
   useActiveProject: () => ({ projectId: api.projectId, project: null }),
 }))
 
-const storage = { get: vi.fn(), set: vi.fn() }
+const storage = { get: vi.fn(), set: vi.fn(), keys: vi.fn() }
 let projectNumber = 0
 
 function bundle(path = 'changed.ts') {

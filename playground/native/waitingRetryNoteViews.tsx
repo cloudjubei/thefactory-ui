@@ -14,7 +14,7 @@ import type { NativeView } from './views'
 
 const noop = () => {}
 const handedOn = async () => true
-const MEMORY: SyncKVStorage = { get: () => null, set: noop }
+const MEMORY: SyncKVStorage = { get: () => null, set: noop, keys: () => [] }
 const NO_TOKEN = { read: () => null, write: noop }
 
 /**

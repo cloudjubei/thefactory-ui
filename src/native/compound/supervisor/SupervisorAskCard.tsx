@@ -9,6 +9,7 @@ import type {
 } from '../../../headless/utils/supervisorPanelTypes'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
 import { IconChevronRight } from '../../icons'
+import SupervisorFindingLine from './SupervisorFindingLine'
 
 export type SupervisorAskCardProps = {
   ask: SupervisorAskView
@@ -16,7 +17,7 @@ export type SupervisorAskCardProps = {
   onAnswer?: (ask: SupervisorAskView, answer: SupervisorAnswerView) => void
 }
 
-/** Native peer of the web `SupervisorAskCard`. */
+/** Native peer of the web `SupervisorAskCard`: what its agent found under the question, the full text a press away. */
 export default function SupervisorAskCard({ ask, onOpenRun, onAnswer }: SupervisorAskCardProps) {
   const { theme, status } = useNativeTheme()
   return (
@@ -40,6 +41,7 @@ export default function SupervisorAskCard({ ask, onOpenRun, onAnswer }: Supervis
         </Text>
       </View>
       <Text style={{ fontSize: 13, color: theme.text.primary }}>{ask.question}</Text>
+      {ask.finding ? <SupervisorFindingLine finding={ask.finding} /> : null}
       <View style={{ gap: 6 }}>
         {ask.answers.map((answer) => {
           const body = (

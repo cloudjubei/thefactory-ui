@@ -2,6 +2,8 @@ import { chatDraftStorageKey, parseChatDraft, serializeChatDraft } from './chatD
 import { CHAT_DRAFT_WRITE_DEBOUNCE_MS, EMPTY_CHAT_DRAFT } from './chatDraftConstants'
 import type { SyncKVStorage } from '../hooks/useStorageBackedState'
 import type { ChatDraft, ChatDraftListener, ChatDraftStoreOptions } from './chatDraftTypes'
+import type { ProjectRename } from './projectRenameKeysTypes'
+import { renameProjectInChatKey } from './projectRenameKeysUtils'
 
 /**
  * Every chat's unsent draft, keyed by chat context key. Reads are served from
@@ -64,6 +66,29 @@ export class ChatDraftStore {
     const keys = [...this._dirty]
     this._dirty.clear()
     for (const chatKey of keys) this._write(chatKey, this._drafts.get(chatKey) ?? EMPTY_CHAT_DRAFT)
+  }
+
+  /**
+   * Moves the drafts held in memory for a renamed project to its new chat keys, writing any
+   * that were still waiting under the new key, so nothing is written back under the old one.
+   * A draft already held under the new key wins.
+   */
+  renameProject(rename: ProjectRename): void {
+    const moved: string[] = []
+    for (const [chatKey, draft] of [...this._drafts]) {
+      const toKey = renameProjectInChatKey(chatKey, rename)
+      if (toKey === chatKey) continue
+      this._drafts.delete(chatKey)
+      const dirty = this._dirty.delete(chatKey)
+      if (this._drafts.has(toKey)) continue
+      this._drafts.set(toKey, draft)
+      if (dirty) this._dirty.add(toKey)
+      moved.push(toKey)
+    }
+    this.flush()
+    for (const toKey of moved) {
+      for (const listener of this._listeners.get(toKey) ?? []) listener()
+    }
   }
 
   dispose(): void {

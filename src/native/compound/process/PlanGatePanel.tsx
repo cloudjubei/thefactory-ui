@@ -114,6 +114,20 @@ export default function PlanGatePanel({
               ))}
             </View>
           </View>
+          {view.built.length > 0 ? (
+            <Section title={STORY_PLAN_GATE_COPY.alreadyBuilt}>
+              {view.built.map((row, i) => (
+                <View key={i} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
+                  <Text style={{ fontSize: 12.5, fontWeight: '600', color: theme.text.primary }}>
+                    {row.about}
+                  </Text>
+                  <Text style={{ fontSize: 12.5, color: theme.text.secondary }}>
+                    — {row.evidence}
+                  </Text>
+                </View>
+              ))}
+            </Section>
+          ) : null}
           {view.changeRequests.length > 0 ? (
             <Section title={STORY_PLAN_GATE_COPY.changeRequests}>
               {view.changeRequests.map((note, i) => (

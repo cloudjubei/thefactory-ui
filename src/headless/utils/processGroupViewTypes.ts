@@ -10,7 +10,7 @@ import type { ProcessStatusTone } from './processView'
 /** What a group run's one-word state is read from: its status and where each leg stands. */
 export interface ProcessGroupBadgeInput {
   status: ProcessGroupRun['status']
-  legs: readonly Pick<ProcessGroupLeg, 'status'>[]
+  legs: readonly Pick<ProcessGroupLeg, 'status' | 'leftOut' | 'committedNothing' | 'landedBy'>[]
   /** Built on branches, its legs have no sign-off of their own: `park` says when its one is due. */
   buildMode?: ProcessGroupRun['buildMode']
   park?: Pick<NonNullable<ProcessGroupRun['park']>, 'reason' | 'hold'>

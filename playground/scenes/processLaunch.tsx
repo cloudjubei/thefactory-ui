@@ -153,7 +153,7 @@ function Fields({ typed, note, open }: { typed?: LaunchCapsTyped; note?: string;
   )
 }
 
-const MEMORY: SyncKVStorage = { get: () => null, set: noop }
+const MEMORY: SyncKVStorage = { get: () => null, set: noop, keys: () => [] }
 const NO_TOKEN = { read: () => null, write: noop }
 
 function ProjectDefaults({

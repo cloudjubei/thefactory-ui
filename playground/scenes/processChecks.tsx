@@ -56,7 +56,7 @@ function attempt(over: Partial<ProcessLedgerEntry>): ProcessLedgerEntry {
 }
 
 const noop = () => {}
-const MEMORY: SyncKVStorage = { get: () => null, set: noop }
+const MEMORY: SyncKVStorage = { get: () => null, set: noop, keys: () => [] }
 const NO_TOKEN = { read: () => null, write: noop }
 const unresolved = (id: string): DependencyResolution => ({
   id,

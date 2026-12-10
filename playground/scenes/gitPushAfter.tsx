@@ -15,7 +15,7 @@ import type { Scene } from '../showcase/types'
 const noop = () => {}
 const done = async () => undefined
 
-const MEMORY: SyncKVStorage = { get: () => null, set: noop }
+const MEMORY: SyncKVStorage = { get: () => null, set: noop, keys: () => [] }
 
 const STATUS: GitStatus = { staged: [], unstaged: [], untracked: [] }
 

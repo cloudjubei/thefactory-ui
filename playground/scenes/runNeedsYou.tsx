@@ -13,9 +13,11 @@ import type {
   ProcessManagerEscalationView,
   ProcessRunManagerView,
   RunNeedsYouActions,
+  SupervisorFindingView,
   UseProcessCleanup,
 } from 'thefactory-ui/headless'
 import { PROCESS_MANAGER_STATUS_LOOKING } from 'thefactory-tools/constants'
+import { supervisorFindingView } from 'thefactory-ui/headless'
 // Not on the package's public surface: the pipeline draws its stop, its steps and its details
 // itself. The showcase reaches into the source for them, as the playground renders the library
 // from source.
@@ -317,6 +319,20 @@ const BLOCKED_MANAGER = escalation({
   ],
 })
 
+/** What the supervisor's agent found on #37.1's out-of-turns stop: Implement is already on main. */
+const ALREADY_BUILT_FINDING = supervisorFindingView({
+  kind: 'already-built',
+  summary: 'The storage interface is on main since 9c1e2a4: src/storage/LargeFileStore.ts.',
+  why: 'main 9c1e2a4 adds LargeFileStore with the local-disk backend and its tests (src/storage/LargeFileStore.test.ts, 14 passing); docs/STORAGE.md documents it. The developer spent its turns rewriting the same interface on the work branch. Bringing main in and closing the feature as done leaves nothing to build.',
+})
+
+/** What the supervisor's agent found on the same stop when the work is not there yet. */
+const RECOMMEND_FINDING = supervisorFindingView({
+  kind: 'recommend',
+  summary: 'Implement was close: raise the limit and carry on from its handover note.',
+  why: 'The last 30 turns each passed one more test (41 → 71 of 80). Nothing on main covers it.',
+})
+
 const frame = (node: ReactNode) => (
   <MemoryRouter>
     <div className="flex max-w-[860px] flex-col pb-4">{node}</div>
@@ -328,11 +344,13 @@ const card = (
   where: { feature?: string; step: string },
   manager?: ProcessManagerEscalationView,
   answering?: ProcessAnswerInFlight,
+  finding?: SupervisorFindingView,
 ) =>
   frame(
     <RunNeedsYouCard
       tone={run.park?.reason === 'gate' ? 'review' : 'on_hold'}
       {...(answering ? { label: PARK_ANSWERS_COPY.answerSent } : {})}
+      {...(finding ? { finding } : {})}
       where={
         <>
           {where.feature ? <ToneBadge tone="on_hold">{where.feature}</ToneBadge> : null}
@@ -583,6 +601,34 @@ export const RUN_NEEDS_YOU_SCENES: Scene[] = [
         description:
           'When the manager is off, or could not write answers, the card offers the stop’s own choices the same way — the stop’s primary choice in front, “Bring in main” among them when main moved.',
         render: () => card(OUT_OF_TURNS, { feature: '#37.1', step: 'Implement' }),
+      },
+      {
+        id: 'supervisor-already-built',
+        title: 'The supervisor found it already built',
+        description:
+          'What the supervisor found on the stop leads the card, as on its drawer and its ask in the chat: “Already built” in orange with the line, the full text behind Why. The manager’s answers stay under it.',
+        render: () =>
+          card(
+            OUT_OF_TURNS,
+            { feature: '#37.1', step: 'Implement' },
+            MAIN_HAS_IT_MANAGER,
+            undefined,
+            ALREADY_BUILT_FINDING,
+          ),
+      },
+      {
+        id: 'supervisor-found',
+        title: 'The supervisor found an answer',
+        description:
+          '“Agent found” with the line it recorded, what it checked behind Why, above the answers.',
+        render: () =>
+          card(
+            OUT_OF_TURNS,
+            { feature: '#37.1', step: 'Implement' },
+            OUT_OF_TURNS_MANAGER,
+            undefined,
+            RECOMMEND_FINDING,
+          ),
       },
       {
         id: 'answer-sent',

@@ -30,7 +30,7 @@ import { useDemoStoryPlanReview, type PlanReviewStart } from './storyPlanReviewD
 import { planReviewFeatures } from './storyPlanReviewFixtures'
 
 const noop = () => {}
-const MEMORY: SyncKVStorage = { get: () => null, set: noop }
+const MEMORY: SyncKVStorage = { get: () => null, set: noop, keys: () => [] }
 const NO_TOKEN = { read: () => null, write: noop }
 
 function Page({ children, width }: { children: ReactNode; width: number }) {
@@ -171,7 +171,7 @@ export const STORY_PLAN_REVIEW_SCENES: Scene[] = [
     kind: 'screen',
     wide: true,
     description:
-      'While a story’s planning run waits at its plan gate, the plan is reviewed on the story page itself. The header holds its plan pill and readiness until the decision. Under it a strip on the review ground: Review the plan, how many planner questions are left (a press outlines the first), Open the planning run, and Reject, Request changes (a note for the planner) and Approve plan. Its second line counts what the plan does as coloured text — new features, changed, dropped, the story’s own fields written — each jumping to its first item, then the unchanged count and Only what the plan changes, on to start. In the list, new features show in place on the soft new ground, changed ones say what the plan writes with Show what changes opening each field before and after, dropped ones are struck through; the planner’s questions sit on the feature they are about as rows of answers, each saying what picking it does, or the person’s own words. A decision shows at once as one quiet line, the pill and readiness back.',
+      'While a story’s planning run waits at its plan gate, the plan is reviewed on the story page itself. The header holds its plan pill and readiness until the decision. Under it a strip on the review ground: Review the plan, how many planner questions are left (a press outlines the first), Open the planning run, and Reject, Request changes (a note for the planner) and Approve plan. Its second line counts what the plan does as coloured text — already built first, then new features, changed, dropped, the story’s own fields written — each jumping to its first item, then the unchanged count and Only what the plan changes, on to start; under it, each feature (or the story) the planner found already built, with where it is. In the list, new features show in place on the soft new ground, changed ones say what the plan writes with Show what changes opening each field before and after, dropped ones are struck through; the planner’s questions sit on the feature they are about as rows of answers, each saying what picking it does, or the person’s own words. A decision shows at once as one quiet line, the pill and readiness back.',
     states: [
       state(
         'waiting-big',
@@ -184,6 +184,12 @@ export const STORY_PLAN_REVIEW_SCENES: Scene[] = [
         'Plan waiting: a six-feature story',
         'The same review on a small story, with a question about the story as a whole under Overview.',
         {},
+      ),
+      state(
+        'already-built',
+        'A feature already built',
+        'The planner found a feature already built: “1 already built” leads the counts in orange and jumps to it, and the line under the strip says which feature and where it is, so the person sees it before anything is built again.',
+        { built: true },
       ),
       state(
         'all-features',

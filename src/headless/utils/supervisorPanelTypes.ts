@@ -35,6 +35,16 @@ export interface SupervisorAnswerView {
   recommended: boolean
 }
 
+/** What the supervisor's agent found on a stop, as its ask card shows it: the line, and the full text to open. */
+export interface SupervisorFindingView {
+  /** The work the stop is about is already built: flagged first. */
+  alreadyBuilt: boolean
+  label: string
+  summary: string
+  /** The full text, when it says more than the line. */
+  why?: string
+}
+
 /** A stop the supervisor hands to the person, with its answers ready. */
 export interface SupervisorAskView {
   key: string
@@ -54,6 +64,8 @@ export interface SupervisorAskView {
   answers: SupervisorAnswerView[]
   /** Tool calls in the run waiting on an approval. */
   toolAsks: number
+  /** What the supervisor's agent found when it looked. */
+  finding?: SupervisorFindingView
 }
 
 /** The Overseer's fallback model, as its chip picks it. */

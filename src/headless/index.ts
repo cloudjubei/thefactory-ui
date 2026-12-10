@@ -2937,6 +2937,7 @@ export {
   toolAskDecidedLine,
   toolAskDecidedLinesAwaitingRows,
   toolAskScopeOptions,
+  toolAskWithFinding,
 } from './utils/toolAskCard'
 export { toolAskRowView } from './utils/toolAskRow'
 export {
@@ -3370,7 +3371,7 @@ export {
   withGroupPlanAnswer,
 } from './utils/groupPlanGate'
 export * from './utils/groupPlanGateConstants'
-export { groupPlanOrderView } from './utils/groupPlanOrder'
+export { groupPlanOrderView, groupPlanRunAsPlanned } from './utils/groupPlanOrder'
 export * from './utils/groupPlanOrderConstants'
 export type * from './utils/groupPlanOrderTypes'
 export {
@@ -3515,6 +3516,9 @@ export {
   useProjectsOptional,
   type ProjectsContextValue,
 } from './contexts/ProjectsContext'
+export * from './utils/projectRenameKeysUtils'
+export * from './utils/projectRenameKeysTypes'
+export * from './utils/projectStorageKeysConstants'
 
 // Catalog of project templates the user can fork from. Bundles the
 // `createFromTemplate` mutation alongside the catalog read — matches the
@@ -7256,6 +7260,7 @@ export {
 } from './api/supervisorApi'
 export { useSupervisor, type UseSupervisor, type UseSupervisorOptions } from './hooks/useSupervisor'
 export { useSupervisorDrawer } from './hooks/useSupervisorDrawer'
+export { useRunSupervisorFinding } from './hooks/useRunSupervisorFinding'
 export * from './utils/launchPlanning'
 export * from './utils/launchPlanningConstants'
 export type * from './utils/launchPlanningTypes'

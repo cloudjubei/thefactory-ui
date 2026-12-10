@@ -7,10 +7,12 @@
  *  - `readChatsSeen()` / `writeChatsSeen()` are imperative APIs that hit
  *    `localStorage` directly. Tests, scripts, and one-off callers use them.
  *  - `useChatsSeen()` is the React hook layer backed by
- *    `useSyncExternalStore` + an in-memory snapshot. Integrates with React's
- *    scheduler — same-tab writes notify subscribers via `queueMicrotask`
- *    (storage events don't fire in the originating document); cross-tab
- *    writes hydrate via the `storage` event.
+ *    `useSyncExternalStore` + an in-memory snapshot that is re-read whenever
+ *    the stored value differs from the one it was parsed from, so a write that
+ *    skipped this module (a project rename moving the map) shows on the next
+ *    render. Same-tab writes notify subscribers via `queueMicrotask` (storage
+ *    events don't fire in the originating document); cross-tab writes notify
+ *    via the `storage` event.
  *
  * Pure helpers (`isChatUnread`, `markSeen`) live in
  * `thefactory-ui/headless` — this file is the browser binding only.
@@ -18,31 +20,25 @@
 
 import { useSyncExternalStore } from 'react'
 import type { ChatsSeenMap } from '../../../headless/utils/chatRowStatus'
+import { CHATS_SEEN_STORAGE_KEY as STORAGE_KEY } from '../../../headless/utils/projectStorageKeysConstants'
 
 export type { ChatsSeenMap }
 
-const STORAGE_KEY = 'thefactory.chatsSeen'
 const EVT_KEY = 'thefactory.chatsSeen:changed'
 
 export const CHATS_SEEN_EVENT = EVT_KEY
 
 export function readChatsSeen(): ChatsSeenMap {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY)
-    if (!raw) return {}
-    const parsed = JSON.parse(raw)
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
-    return parsed as ChatsSeenMap
-  } catch {
-    return {}
-  }
+  return parseChatsSeen(readRaw())
 }
 
 export function writeChatsSeen(next: ChatsSeenMap): void {
+  const raw = JSON.stringify(next)
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
+    window.localStorage.setItem(STORAGE_KEY, raw)
+    snapshotRaw = raw
   } catch {
-    /* localStorage unavailable or quota exceeded */
+    snapshotRaw = readRaw()
   }
   snapshot = next
   queueMicrotask(notify)
@@ -53,7 +49,27 @@ export function writeChatsSeen(next: ChatsSeenMap): void {
   }
 }
 
-let snapshot: ChatsSeenMap = typeof window !== 'undefined' ? readChatsSeen() : {}
+function readRaw(): string | null {
+  try {
+    return window.localStorage.getItem(STORAGE_KEY)
+  } catch {
+    return null
+  }
+}
+
+function parseChatsSeen(raw: string | null): ChatsSeenMap {
+  if (!raw) return {}
+  try {
+    const parsed = JSON.parse(raw)
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
+    return parsed as ChatsSeenMap
+  } catch {
+    return {}
+  }
+}
+
+let snapshotRaw: string | null = null
+let snapshot: ChatsSeenMap = {}
 const listeners = new Set<() => void>()
 
 function notify() {
@@ -63,7 +79,6 @@ function notify() {
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', (ev) => {
     if (ev.key !== STORAGE_KEY) return
-    snapshot = readChatsSeen()
     notify()
   })
 }
@@ -74,6 +89,11 @@ function subscribe(cb: () => void): () => void {
 }
 
 function getSnapshot(): ChatsSeenMap {
+  const raw = readRaw()
+  if (raw !== snapshotRaw) {
+    snapshotRaw = raw
+    snapshot = parseChatsSeen(raw)
+  }
   return snapshot
 }
 

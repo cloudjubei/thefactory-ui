@@ -22,7 +22,7 @@ import type { Scene } from '../showcase/types'
 const noop = () => {}
 const NOW = 1_000
 
-const MEMORY: SyncKVStorage = { get: () => null, set: noop }
+const MEMORY: SyncKVStorage = { get: () => null, set: noop, keys: () => [] }
 
 const FEATURES = [
   { id: 'f1', title: 'Faction cards in the army builder', status: 'in_progress' as StoryStatus },

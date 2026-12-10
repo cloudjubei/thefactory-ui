@@ -32,7 +32,7 @@ const ATTACHED = [
 
 const FULL = Array.from({ length: 10 }, (_, i) => `data/extract-${i + 1}.json`)
 
-const MEMORY: SyncKVStorage = { get: () => null, set: noop }
+const MEMORY: SyncKVStorage = { get: () => null, set: noop, keys: () => [] }
 const NO_TOKEN = { read: () => null, write: noop }
 
 /** Signed out with no backend and no project in view: nothing is read, so each state draws only what it is given. */

@@ -21,12 +21,46 @@ describe('group totals on the committed-nothing scene', () => {
       'Done — nothing changed in any project',
     ],
     ['group-mixed', '3 projects · 2 merged · 1 nothing changed', 'Every project done'],
+    ['group-left-out', '1 project · 1 merged', 'Done · every project merged'],
   ])(
     'counts and heads a finished group: %s',
     async (id, count, headline) => {
       const view = show(id)
       await waitFor(() => expect(view.getByText(headline)).toBeTruthy(), { timeout: 10000 })
       expect(view.getAllByText(count)).toHaveLength(2)
+    },
+    15000,
+  )
+
+  it.each([
+    [
+      'group-rejected',
+      '3 projects · 2 merged · 1 nothing changed · 1 rejected',
+      'Partly done',
+      'Partly done — 2 merged · 1 nothing changed · 1 rejected (shop-docs)',
+    ],
+    [
+      'group-all-skipped',
+      'nothing to bring in',
+      'Failed',
+      'Nothing to bring in: shop-api was skipped and shop-web was left out.',
+    ],
+  ])(
+    'counts a group that ended failed and says why: %s',
+    async (id, count, badge, summary) => {
+      const view = show(id)
+      await waitFor(() => expect(view.getByText(summary)).toBeTruthy(), { timeout: 10000 })
+      expect(view.getAllByText(count)).toHaveLength(2)
+      expect(view.getAllByText(badge).length).toBeGreaterThan(0)
+    },
+    15000,
+  )
+
+  it.each(['group-left-out', 'group-all-skipped'])(
+    'reads a left-out project as left out, never merged: %s',
+    async (id) => {
+      const view = show(id)
+      await waitFor(() => expect(view.getByText('Left out')).toBeTruthy(), { timeout: 10000 })
     },
     15000,
   )

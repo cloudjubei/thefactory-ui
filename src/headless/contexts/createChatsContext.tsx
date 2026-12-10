@@ -78,6 +78,7 @@ import type { CliRunEndRecord } from '../utils/cliRunActivityTypes'
 import { appNotesToSend } from '../utils/appNotes'
 import type { AppNote } from '../utils/appNotesTypes'
 import { ChatDraftStore } from '../utils/chatDraftStore'
+import { readProjectRenamed } from '../utils/projectRenameKeysUtils'
 import { CHAT_TURN_LIMIT_START } from '../utils/chatTurnLimitConstants'
 import type { ChatDraft, ChatDraftListener } from '../utils/chatDraftTypes'
 import type { SyncKVStorage } from '../hooks/useStorageBackedState'
@@ -574,6 +575,14 @@ export function createChatsContext(deps: CreateChatsContextDeps): {
     useEffect(
       () => subscribeAppHidden?.(() => draftStore.flush()),
       [draftStore, subscribeAppHidden],
+    )
+    useEffect(
+      () =>
+        ws.on('projects:updated', (data: unknown) => {
+          const rename = readProjectRenamed(data)
+          if (rename) draftStore.renameProject(rename)
+        }),
+      [ws, draftStore],
     )
     const getDraftState = useCallback(
       (ctx: ChatCtx): ChatDraft => draftStore.get(getChatContextKey(ctx)),

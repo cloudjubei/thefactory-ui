@@ -17,7 +17,7 @@ import type { Scene, SceneState } from '../showcase/types'
 import { LEG_SETTINGS_STATES, type LegSettingsStateId } from './groupLegSettingsFixtures'
 
 const noop = () => undefined
-const MEMORY: SyncKVStorage = { get: () => null, set: noop }
+const MEMORY: SyncKVStorage = { get: () => null, set: noop, keys: () => [] }
 const NO_TOKEN = { read: () => null, write: noop }
 
 /** Signed out with no backend: the stop's note box reads nothing, so a state draws only what it is given. */

@@ -35,7 +35,11 @@ import DependencyBullet from '../stories/DependencyBullet'
 import RunProposalLandingEditor from './RunProposalLandingEditor'
 import RunProposalEditPanel from './RunProposalEditPanel'
 import ToolAskCard from './ToolAskCard'
-import { runProposalAskView, toolAskDecidedLine } from '../../../headless/utils/toolAskCard'
+import {
+  runProposalAskView,
+  toolAskDecidedLine,
+  toolAskWithFinding,
+} from '../../../headless/utils/toolAskCard'
 import type { ToolAskDecidedLine } from '../../../headless/utils/toolAskCardTypes'
 
 export type RunProposalApprovalPanelProps = {
@@ -152,7 +156,7 @@ export default function RunProposalApprovalPanel({
     view?.edit ? runProposalEditStart(view.edit, runProposalHostDetail(grant)) : undefined,
   )
   if (!view) return null
-  const askView = runProposalAskView(view, args)
+  const askView = toolAskWithFinding(runProposalAskView(view, args), grant)
   const editProblem =
     view.edit && editState ? runProposalEditProblem(view.edit, editState) : undefined
   const landingProblem =

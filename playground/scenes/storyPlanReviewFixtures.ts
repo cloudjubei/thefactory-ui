@@ -114,6 +114,7 @@ export type PlanReviewAnswers = 'open' | 'answered' | 'own'
 export function planReviewReading(
   big: boolean,
   answers: PlanReviewAnswers = 'open',
+  built = false,
 ): StoryPlanReading {
   const features = planReviewFeatures(big)
   const questions = [...QUESTIONS, ...(big ? [] : [STORY_QUESTION])].map((q) =>
@@ -163,6 +164,18 @@ export function planReviewReading(
       questions,
       changeRequests: [],
       notReady: [],
+      ...(built
+        ? {
+            built: [
+              {
+                featureId: 'pricing',
+                evidence:
+                  'On dev since 4f2a1c0: src/llmCosts/runPricing.ts prices each agent run from the current table.',
+                at: T,
+              },
+            ],
+          }
+        : {}),
     },
     planned: {
       id: 'story-ongoing',

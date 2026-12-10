@@ -17,6 +17,8 @@ import GroupPlanGatePanel from '../../src/native/compound/process/GroupPlanGateP
 import ProcessGroupParkReview from '../../src/native/compound/process/ProcessGroupParkReview'
 import { FAKE_GROUP_STORIES } from '../../src/fakeBackend/fixtures/account'
 import {
+  FAKE_LEG_PLANNED_GROUP_RUN,
+  FAKE_LEG_PLANNED_PLAN,
   FAKE_NEW_PROJECT,
   FAKE_NEW_PROJECT_FAILED_GROUP_RUN,
   FAKE_NEW_PROJECT_GROUP_RUN,
@@ -34,10 +36,13 @@ const MOVED_GROUP_STORY = FAKE_GROUP_STORIES.find((s) => s.id === 'group-story-m
 
 const ROUTES: FixtureRoutes = {
   '/api/v1/process-group-runs/{groupRunId}': ({ groupRunId }) =>
-    [FAKE_NEW_PROJECT_GROUP_RUN, FAKE_NEW_PROJECT_FAILED_GROUP_RUN].find(
-      (r) => r.id === groupRunId,
-    ),
-  '/api/v1/process-group-runs/{groupRunId}/plan': () => FAKE_NEW_PROJECT_PLAN,
+    [
+      FAKE_NEW_PROJECT_GROUP_RUN,
+      FAKE_NEW_PROJECT_FAILED_GROUP_RUN,
+      FAKE_LEG_PLANNED_GROUP_RUN,
+    ].find((r) => r.id === groupRunId),
+  '/api/v1/process-group-runs/{groupRunId}/plan': ({ groupRunId }) =>
+    groupRunId === FAKE_LEG_PLANNED_PLAN.groupRunId ? FAKE_LEG_PLANNED_PLAN : FAKE_NEW_PROJECT_PLAN,
 }
 
 function Phone({ children }: { children: ReactNode }) {
@@ -107,6 +112,9 @@ function Features() {
 const PLAN_STATES: Record<string, () => ReactNode> = {
   order: () => <GroupPlanGate groupRunId={FAKE_NEW_PROJECT_GROUP_RUN.id} onOpenRun={noop} />,
   'order-open': () => <OpenedGate />,
+  'planned-by-a-leg': () => (
+    <GroupPlanGate groupRunId={FAKE_LEG_PLANNED_GROUP_RUN.id} onOpenRun={noop} />
+  ),
   'create-failed': () => (
     <ProcessGroupParkReview group={FAKE_NEW_PROJECT_FAILED_GROUP_RUN} onResume={async () => true} />
   ),
@@ -114,7 +122,7 @@ const PLAN_STATES: Record<string, () => ReactNode> = {
 
 /**
  * A run that creates a new package, on a phone: the group plan's order strip
- * and new project (`?view=group-plan-new-project&state=order|order-open|create-failed`)
+ * and new project (`?view=group-plan-new-project&state=order|order-open|planned-by-a-leg|create-failed`)
  * and a moved feature (`?view=feature-moved&state=feature-list|group-story-part`).
  */
 export const NEW_PACKAGE_VIEWS: NativeView[] = [

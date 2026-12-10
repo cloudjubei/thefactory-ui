@@ -75,8 +75,10 @@ function Decisions({ review }: { review: StoryPlanReview }) {
  * the plan, how many questions are left — a press outlines the first — Open
  * the planning run, and the gate's three answers, Request changes taking a
  * note for the planner; then what the plan does, as coloured counts that each
- * jump to their first item, and the switch showing only what it changes. A
- * decision shows at once as one quiet line, held while it goes.
+ * jump to their first item — already built first — and the switch showing
+ * only what it changes; then each feature, or the story, the planner found
+ * already built, with where. A decision shows at once as one quiet line, held
+ * while it goes.
  * Native peer: `native/compound/stories/storyPlan/StoryPlanStrip`.
  */
 export default function StoryPlanStrip({ review, onOpenRun }: StoryPlanStripProps) {
@@ -180,6 +182,16 @@ export default function StoryPlanStrip({ review, onOpenRun }: StoryPlanStripProp
             onCheckedChange={review.setOnly}
             label={STORY_PLAN_REVIEW_COPY.only}
           />
+        </div>
+      ) : null}
+      {review.waiting && view && view.built.length > 0 ? (
+        <div className="flex flex-col gap-0.5">
+          {view.built.map((row, i) => (
+            <span key={i} className="text-[12.5px] text-(--text-primary)">
+              <span className="font-semibold">{row.about}</span>{' '}
+              <span className="text-(--text-secondary)">— {row.evidence}</span>
+            </span>
+          ))}
         </div>
       ) : null}
       {review.error ? (

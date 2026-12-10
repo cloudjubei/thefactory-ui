@@ -38,6 +38,8 @@ import {
   isLiveGroupStoryRun,
 } from './groupStoryView'
 import { processGroupBadge } from './processGroupView'
+import { PROCESS_GROUP_PARTLY_DONE_BADGE } from './processGroupViewConstants'
+import { PROCESS_RUN_STATUS_VIEW } from './processView'
 import { PROCESS_RUN_WORDS } from './processViewConstants'
 
 function part(projectId: string, over: Partial<GroupStoryPartView> = {}): GroupStoryPartView {
@@ -661,6 +663,21 @@ describe('groupStoryRunState on a run built on branches', () => {
       processGroupBadge(onBranch({ status: 'parked', legs, park: { reason } }).latestRun!).label
     expect(badgeOf('sign-off')).toBe(PROCESS_RUN_WORDS.signOff)
     expect(badgeOf('sign-off-failed')).toBe(PROCESS_RUN_WORDS.needsYou)
+  })
+
+  it('reads an ended run whose only finished project was left out as failed, and one that changed nothing as partly done', () => {
+    type Leg = NonNullable<GroupStoryView['latestRun']>['legs'][number]
+    const rejected: Leg = { legId: 'api', projectId: 'api', storyId: 's-api', status: 'rejected' }
+    const badgeOf = (leg: Leg) =>
+      processGroupBadge({ status: 'failed', legs: [leg, rejected] }).label
+    const ended = { legId: 'ui', projectId: 'ui', storyId: 's-ui', status: 'integrated' } as const
+    expect(badgeOf({ ...ended, leftOut: { reason: 'Not needed', at: 1 } })).toBe(
+      PROCESS_RUN_STATUS_VIEW.failed.label,
+    )
+    expect(badgeOf({ ...ended, committedNothing: true })).toBe(
+      PROCESS_GROUP_PARTLY_DONE_BADGE.label,
+    )
+    expect(badgeOf(ended)).toBe(PROCESS_GROUP_PARTLY_DONE_BADGE.label)
   })
 })
 

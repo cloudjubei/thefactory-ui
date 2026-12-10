@@ -68,6 +68,7 @@ import { useApi } from '../api/ApiContext'
 import { useActiveProject } from './ProjectsContext'
 import { ProjectResourceCache } from '../utils/projectResourceCache'
 import type { SyncKVStorage } from '../hooks/useStorageBackedState'
+import { MERGE_PREFS_STORAGE_PREFIX } from '../utils/projectStorageKeysConstants'
 import { wsEventConcernsProject } from '../utils/wsEventProject'
 import { afterPrimaryLoads } from '../utils/afterPrimaryLoads'
 import { gitBundleQuery, gitBundleShows, nextGitBundle } from '../utils/gitBundle'
@@ -244,12 +245,10 @@ const DEFAULT_MERGE_PREFS: MergePreferences = {
   deleteRemoteAfterMerge: false,
 }
 
-const MERGE_PREFS_KEY_PREFIX = 'git.mergePrefs:'
-
 function readMergePrefs(storage: SyncKVStorage, projectId: string | undefined): MergePreferences {
   if (!projectId) return DEFAULT_MERGE_PREFS
   try {
-    const raw = storage.get(`${MERGE_PREFS_KEY_PREFIX}${projectId}`)
+    const raw = storage.get(`${MERGE_PREFS_STORAGE_PREFIX}${projectId}`)
     if (!raw) return DEFAULT_MERGE_PREFS
     const parsed = JSON.parse(raw)
     return {
@@ -268,7 +267,7 @@ function persistMergePrefs(
 ) {
   if (!projectId) return
   try {
-    storage.set(`${MERGE_PREFS_KEY_PREFIX}${projectId}`, JSON.stringify(prefs))
+    storage.set(`${MERGE_PREFS_STORAGE_PREFIX}${projectId}`, JSON.stringify(prefs))
   } catch {
     // private mode / MMKV write failure — best-effort, never block on
     // storage failure

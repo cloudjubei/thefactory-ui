@@ -66,7 +66,7 @@ const page = (node: ReactNode) => (
   </MemoryRouter>
 )
 
-const MEMORY: SyncKVStorage = { get: () => null, set: noop }
+const MEMORY: SyncKVStorage = { get: () => null, set: noop, keys: () => [] }
 const NO_TOKEN = { read: () => null, write: noop }
 
 /** Signed out with no backend: the note box reads no files, so it draws only what it is given. */

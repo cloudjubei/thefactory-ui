@@ -48,12 +48,46 @@ describe('committed-nothing native views', () => {
       'Done — nothing changed in any project',
     ],
     ['group-mixed', '3 projects · 2 merged · 1 nothing changed', 'Every project done'],
+    ['group-left-out', '1 project · 1 merged', 'Done · every project merged'],
   ])(
     'counts and heads a finished group on a phone: %s',
     async (state, count, headline) => {
       show('group-leg-committed-nothing', state)
       await waitFor(() => expect(screen.getByText(headline)).toBeTruthy(), { timeout: 10000 })
       expect(screen.getAllByText(count)).toHaveLength(2)
+    },
+    15000,
+  )
+
+  it.each([
+    [
+      'group-rejected',
+      '3 projects · 2 merged · 1 nothing changed · 1 rejected',
+      'Partly done',
+      'Partly done — 2 merged · 1 nothing changed · 1 rejected (shop-docs)',
+    ],
+    [
+      'group-all-skipped',
+      'nothing to bring in',
+      'Failed',
+      'Nothing to bring in: shop-api was skipped and shop-web was left out.',
+    ],
+  ])(
+    'counts a group that ended failed on a phone and says why: %s',
+    async (id, count, badge, summary) => {
+      show('group-leg-committed-nothing', id)
+      await waitFor(() => expect(screen.getByText(summary)).toBeTruthy(), { timeout: 10000 })
+      expect(screen.getAllByText(count)).toHaveLength(2)
+      expect(screen.getAllByText(badge).length).toBeGreaterThan(0)
+    },
+    15000,
+  )
+
+  it.each(['group-left-out', 'group-all-skipped'])(
+    'reads a left-out project as left out on a phone, never merged: %s',
+    async (id) => {
+      show('group-leg-committed-nothing', id)
+      await waitFor(() => expect(screen.getByText('Left out')).toBeTruthy(), { timeout: 10000 })
     },
     15000,
   )

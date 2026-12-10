@@ -22,6 +22,7 @@ function memoryStorage(): SyncKVStorage & { values: Map<string, string> } {
     set: (key, value) => {
       values.set(key, value)
     },
+    keys: () => [...values.keys()],
   }
 }
 

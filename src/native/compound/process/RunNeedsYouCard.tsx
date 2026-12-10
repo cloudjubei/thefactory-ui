@@ -6,11 +6,13 @@ import {
   PROCESS_MANAGER_FOUND_LABEL,
   PROCESS_MANAGER_TRIED_LABEL,
   type ProcessManagerEscalationView,
+  type SupervisorFindingView,
 } from '../../../headless'
 import { nativeRadii, nativeSpace } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
 import { IconChat } from '../../icons'
 import { Button } from '../../primitives/Button'
+import SupervisorFindingLine from '../supervisor/SupervisorFindingLine'
 
 export type RunNeedsYouCardProps = {
   /** The step it stopped at, as chips — a feature's reference, then the step. */
@@ -21,6 +23,8 @@ export type RunNeedsYouCardProps = {
   tone: 'on_hold' | 'review'
   /** Open the run's chat to ask the manager about it. */
   onAskManager?: () => void
+  /** What was found on the stop — already built, or the answer recommended — first, its full text behind Why. */
+  finding?: SupervisorFindingView
   children: ReactNode
   /** Laid over the card's own style — the sign-off places it flush in its column. */
   style?: StyleProp<ViewStyle>
@@ -30,14 +34,15 @@ export type RunNeedsYouCardProps = {
  * Native peer of
  * [web's `RunNeedsYouCard`](../../../web/compound/process/RunNeedsYouCard.tsx).
  * The one thing that needs the person, at the top of the run: where it
- * stopped, what happened, the manager's word on it and the answers to choose
- * from. Everything else on the page sits below it.
+ * stopped, what was found on it, what happened, the manager's word on it and
+ * the answers to choose from. Everything else on the page sits below it.
  */
 export default function RunNeedsYouCard({
   where,
   label = PARK_ANSWERS_COPY.needsYou,
   tone,
   onAskManager,
+  finding,
   children,
   style,
 }: RunNeedsYouCardProps) {
@@ -73,6 +78,7 @@ export default function RunNeedsYouCard({
           </Button>
         ) : null}
       </View>
+      {finding ? <SupervisorFindingLine finding={finding} /> : null}
       {children}
     </View>
   )

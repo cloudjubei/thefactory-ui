@@ -6,6 +6,8 @@ import type {
 } from 'thefactory-tools/types'
 import type { GetProcessGroupPlanResponse } from '../headless/api/generated/types.gen'
 import {
+  FAKE_LEG_PLANNED_GROUP_RUN,
+  FAKE_LEG_PLANNED_PLAN,
   FAKE_NEW_PROJECT_FAILED_GROUP_RUN,
   FAKE_NEW_PROJECT_GROUP_RUN,
   FAKE_NEW_PROJECT_PLAN,
@@ -19,19 +21,20 @@ const ANSWERS: Partial<Record<ProcessGroupParkReason, readonly ProcessGroupResum
 
 /**
  * The fake backend's group runs: one whose plan creates a new project, its
- * stories at the plan gate, and one stopped because its new project could not
+ * stories at the plan gate, one launched with none whose leg planner planned
+ * one at the gate, and one stopped because its new project could not
  * be created — answered as the real backend answers: Try again creates it and
  * starts the legs that wait for nothing; Stop ends the run.
  */
 export class FakeGroupRuns {
   private readonly _runs = new Map<string, ProcessGroupRun>(
-    [FAKE_NEW_PROJECT_GROUP_RUN, FAKE_NEW_PROJECT_FAILED_GROUP_RUN].map((r) => [
-      r.id,
-      structuredClone(r),
-    ]),
+    [FAKE_NEW_PROJECT_GROUP_RUN, FAKE_NEW_PROJECT_FAILED_GROUP_RUN, FAKE_LEG_PLANNED_GROUP_RUN].map(
+      (r) => [r.id, structuredClone(r)],
+    ),
   )
   private readonly _plans = new Map<string, GetProcessGroupPlanResponse>([
     [FAKE_NEW_PROJECT_PLAN.groupRunId, FAKE_NEW_PROJECT_PLAN],
+    [FAKE_LEG_PLANNED_PLAN.groupRunId, FAKE_LEG_PLANNED_PLAN],
   ])
 
   list(groupId: string): ProcessGroupRun[] {

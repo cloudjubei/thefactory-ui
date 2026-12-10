@@ -50,7 +50,7 @@ const unresolved = (id: string): DependencyResolution => ({
   code: 'STORY_NOT_FOUND',
   message: '',
 })
-const MEMORY: SyncKVStorage = { get: () => null, set: noop }
+const MEMORY: SyncKVStorage = { get: () => null, set: noop, keys: () => [] }
 const NO_TOKEN = { read: () => null, write: noop }
 
 function Frame({ children, width = 720 }: { children: ReactNode; width?: number }) {

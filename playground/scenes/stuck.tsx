@@ -101,7 +101,7 @@ function Pressed({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
-const MEMORY: SyncKVStorage = { get: () => null, set: noop }
+const MEMORY: SyncKVStorage = { get: () => null, set: noop, keys: () => [] }
 const NO_TOKEN = { read: () => null, write: noop }
 
 /** The composer's slot, signed out with no backend: nothing is read, so a state draws only what it is given. */

@@ -28,6 +28,7 @@ export type PlanReviewStart = {
   noteOpen?: boolean
   ownOpen?: string[]
   stage?: Exclude<StoryPlanReviewStage, 'waiting'>
+  built?: boolean
 }
 
 const toggled = (set: ReadonlySet<string>, id: string, on: boolean) => {
@@ -39,7 +40,9 @@ const toggled = (set: ReadonlySet<string>, id: string, on: boolean) => {
 
 /** The story page's plan review over fixed sample data, every press working as the app's does. */
 export function useDemoStoryPlanReview(start: PlanReviewStart): StoryPlanReview {
-  const [reading, setReading] = useState(() => planReviewReading(!!start.big, start.answers))
+  const [reading, setReading] = useState(() =>
+    planReviewReading(!!start.big, start.answers, !!start.built),
+  )
   const [only, setOnly] = useState(start.only ?? true)
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set(start.open))
   const [overviewOpen, setOverviewOpen] = useState(!!start.overviewOpen)
