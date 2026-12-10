@@ -20,6 +20,7 @@ import {
   resumeProcessGroupRun,
   reviveProcessGroupRun,
   setProcessGroupLegBase,
+  setProcessGroupRunSupervisor,
   useApi,
   useAuth,
 } from '../api'
@@ -27,6 +28,8 @@ import { GROUP_SIGN_OFF_TEXT } from '../utils/groupSignOffConstants'
 import { processGroupWithLegBase } from '../utils/processGroupLegSettings'
 import { processGroupCanRevive, processGroupRevivedShown } from '../utils/processGroupView'
 import { PROCESS_GROUP_LEG_SETTINGS_COPY } from '../utils/processGroupLegSettingsConstants'
+import { withRunSupervisor } from '../utils/runSupervisor'
+import { RUN_SUPERVISOR_COPY } from '../utils/runSupervisorConstants'
 import type { DeleteProcessRunResult, ProcessRunBranch } from './useProcessRun'
 
 /** A `process:group-run-update` event as it arrives on the socket. */
@@ -61,6 +64,8 @@ export type UseProcessGroupRun = {
   planRebuild: (legId: string) => Promise<ProcessGroupRebuildPlan | undefined>
   /** Change where a leg that is not running starts — shown at once, put back if refused. */
   setLegBase: (legId: string, change: ProcessGroupLegBaseChange) => Promise<boolean>
+  /** Switch the supervisor on or off for the group run and its legs' runs — shown at once, put back if refused. */
+  setSupervisor: (enabled: boolean) => Promise<boolean>
   /** Resume an ended group run whose skipped legs can now start. */
   reopen: () => Promise<boolean>
   /** Take a cancelled group run back up — shown going again at once, put back with why if refused. */
@@ -229,6 +234,29 @@ export function useProcessGroupRun(groupRunId: string | undefined): UseProcessGr
     [groupRunId, group],
   )
 
+  const setSupervisor = useCallback(
+    async (enabled: boolean): Promise<boolean> => {
+      if (!groupRunId || !group) return false
+      setActionError(null)
+      const before = group
+      setGroup(withRunSupervisor(group, enabled, Date.now()))
+      try {
+        const { data } = await setProcessGroupRunSupervisor({
+          path: { groupRunId },
+          body: { enabled },
+          throwOnError: true,
+        })
+        setGroup(data as ProcessGroupRun)
+        return true
+      } catch (err) {
+        setGroup(before)
+        setActionError(extractErrorMessage(err, RUN_SUPERVISOR_COPY.failed))
+        return false
+      }
+    },
+    [groupRunId, group],
+  )
+
   const planRebuild = useCallback(
     async (legId: string): Promise<ProcessGroupRebuildPlan | undefined> => {
       if (!groupRunId) return undefined
@@ -317,6 +345,7 @@ export function useProcessGroupRun(groupRunId: string | undefined): UseProcessGr
       markLanded,
       planRebuild,
       setLegBase,
+      setSupervisor,
       reopen,
       revive,
       listBranches,
@@ -335,6 +364,7 @@ export function useProcessGroupRun(groupRunId: string | undefined): UseProcessGr
       markLanded,
       planRebuild,
       setLegBase,
+      setSupervisor,
       reopen,
       revive,
       listBranches,

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Image, Pressable, Text, View } from 'react-native'
 import { attachmentDisplayName } from 'thefactory-tools/utils'
 
@@ -10,7 +10,12 @@ import type { ChatFileSaving } from '../../../headless/utils/chatFileSaveTypes'
 import AttachmentFileChip from './AttachmentFileChip'
 import ChatFileSaveButton from './ChatFileSaveButton'
 import type { NativeAttachmentImages } from './chatNativeTypes'
-import { SENT_IMAGE_THUMB_HEIGHT, SENT_IMAGE_THUMB_WIDTH } from './sentImageAttachmentConstants'
+import {
+  SENT_IMAGE_COMPACT_THUMB_HEIGHT,
+  SENT_IMAGE_COMPACT_THUMB_WIDTH,
+  SENT_IMAGE_THUMB_HEIGHT,
+  SENT_IMAGE_THUMB_WIDTH,
+} from './sentImageAttachmentConstants'
 
 export type SentImageAttachmentProps = {
   path: string
@@ -21,6 +26,12 @@ export type SentImageAttachmentProps = {
   defaultOpen?: boolean
   /** Starts with its whole name shown, as after a long press, as a showcase state shows it. */
   defaultWholeName?: boolean
+  /** The name shown, when it is not the path's own: a filed item's label. */
+  name?: string
+  /** Buttons always shown in the thumbnail's corner, as Remove. */
+  actions?: ReactNode
+  /** A small thumbnail, as a sign-off's attachments show theirs: a tap still opens it full size. */
+  compact?: boolean
 }
 
 /**
@@ -36,16 +47,36 @@ export default function SentImageAttachment({
   saving,
   defaultOpen = false,
   defaultWholeName = false,
+  name: shown,
+  actions,
+  compact = false,
 }: SentImageAttachmentProps) {
   const { theme } = useNativeTheme()
+  const thumbWidth = compact ? SENT_IMAGE_COMPACT_THUMB_WIDTH : SENT_IMAGE_THUMB_WIDTH
+  const thumbHeight = compact ? SENT_IMAGE_COMPACT_THUMB_HEIGHT : SENT_IMAGE_THUMB_HEIGHT
   const [failed, setFailed] = useState(false)
   const [open, setOpen] = useState(defaultOpen)
   const [wholeName, setWholeName] = useState(defaultWholeName)
-  const name = attachmentDisplayName(path)
+  const name = shown ?? attachmentDisplayName(path)
   const source = images.sourceOf(path)
 
   if (!source || failed) {
-    return <AttachmentFileChip path={path} images={images} {...(saving ? { saving } : {})} />
+    const chip = (
+      <AttachmentFileChip
+        path={path}
+        images={images}
+        {...(shown ? { name: shown } : {})}
+        {...(saving ? { saving } : {})}
+      />
+    )
+    return actions ? (
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start' }}>
+        {chip}
+        {actions}
+      </View>
+    ) : (
+      chip
+    )
   }
 
   return (
@@ -64,7 +95,7 @@ export default function SentImageAttachment({
             backgroundColor: theme.surface.muted,
           }}
         >
-          <View style={{ width: SENT_IMAGE_THUMB_WIDTH, height: SENT_IMAGE_THUMB_HEIGHT }}>
+          <View style={{ width: thumbWidth, height: thumbHeight }}>
             <Image
               source={source}
               onError={() => setFailed(true)}
@@ -76,7 +107,7 @@ export default function SentImageAttachment({
           <Text
             {...(wholeName ? {} : { numberOfLines: 1 })}
             style={{
-              width: SENT_IMAGE_THUMB_WIDTH,
+              width: thumbWidth,
               paddingHorizontal: nativeSpace[3],
               paddingVertical: nativeSpace[2],
               borderTopWidth: 1,
@@ -89,9 +120,10 @@ export default function SentImageAttachment({
             {name}
           </Text>
         </Pressable>
-        {saving ? (
-          <View style={{ position: 'absolute', right: 4, top: 4 }}>
-            <ChatFileSaveButton source={path} saving={saving} variant="overlay" />
+        {saving || actions ? (
+          <View style={{ position: 'absolute', right: 4, top: 4, flexDirection: 'row', gap: 4 }}>
+            {saving ? <ChatFileSaveButton source={path} saving={saving} variant="overlay" /> : null}
+            {actions}
           </View>
         ) : null}
       </View>

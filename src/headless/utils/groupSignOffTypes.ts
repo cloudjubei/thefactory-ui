@@ -108,6 +108,8 @@ export type GroupReviewHandoff = NonNullable<GetProcessGroupSignOffResponse['rev
 export type GroupReviewHandoffAction = 'send' | 'confirm-manual' | 'resume-tracking'
 
 export type GroupReviewHandoffView = {
+  /** The shared output it posts, e.g. "Slack Message": its document is what an edit changes. */
+  label?: string
   text?: string
   destination?: GroupSignOffLink
   problems: readonly string[]

@@ -3,8 +3,14 @@ import {
   type GroupReviewHandoffAction,
   type GroupSignOffState,
   groupSignOffScreen,
+  signOffOutputChips,
+  signOffSectionKey,
+  withoutAttachment,
   type GroupSignOffData,
   type GroupSignOffRepo,
+  type SignOffAttachmentFlag,
+  type SignOffOutputActions,
+  type SignOffOutputDraft,
 } from 'thefactory-ui/headless'
 
 import { EVIDENCE_IDS, EVIDENCE_PROJECT } from './evidenceLinksFixtures'
@@ -41,6 +47,10 @@ export const REVIEW_HANDOFF_CASES = [
   'partial',
   'closed',
   'completed',
+  'attachments',
+  'attachments-removed',
+  'attachments-flagged',
+  'attachments-editing',
 ] as const
 export type ReviewHandoffCase = (typeof REVIEW_HANDOFF_CASES)[number]
 
@@ -200,18 +210,26 @@ export function useReviewHandoffDemo(initial: ReviewHandoffCase) {
   const [pending, setPending] = useState<GroupReviewHandoffAction>()
   const inFlight = useRef(false)
   const [manual, setManual] = useState(false)
-  const data = reviewHandoffFixture(id)
-  if (manual && data.reviewHandoff) data.reviewHandoff.delivery = 'manual-confirmed'
+  const slack = useSlackMessageDemo(initial)
+  const fixed = reviewHandoffFixture(id)
+  if (manual && fixed.reviewHandoff) fixed.reviewHandoff.delivery = 'manual-confirmed'
   const acting = id === 'sending' ? 'send' : pending
-  const state = reviewHandoffState(data, acting)
+  const base = reviewHandoffState(fixed, acting)
   if (id === 'repeated-refusal') {
-    state.handoffUnconfirmed = true
-    state.handoffRepeatedRefusal = repeatedRefusal
+    base.handoffUnconfirmed = true
+    base.handoffRepeatedRefusal = repeatedRefusal
   }
+  const withSlack = isAttachmentCase(initial) ? withSlackMessage(fixed, base, slack) : undefined
+  const data = withSlack?.data ?? fixed
+  const state = withSlack ? { ...withSlack.state, data } : base
+  const nameOf = (projectId: string) => projectId
   return {
     data,
     state,
-    screen: groupSignOffScreen(data, state, (projectId) => projectId),
+    screen: groupSignOffScreen(data, state, nameOf),
+    outputs: signOffOutputChips(data, state, nameOf),
+    outputActions: slack.actions,
+    ...(withSlack && slack.flag ? { flag: slack.flag } : {}),
     deliver: async (action: GroupReviewHandoffAction) => {
       if (inFlight.current || !['ready', 'manual', 'failed', 'repeated-refusal'].includes(id))
         return false
@@ -223,6 +241,149 @@ export function useReviewHandoffDemo(initial: ReviewHandoffCase) {
       setPending(undefined)
       inFlight.current = false
       return id !== 'ready'
+    },
+  }
+}
+
+const SLACK = 'Slack Message'
+const SLACK_PROJECT = 'acme-be'
+const SLACK_KEY = signOffSectionKey(SLACK, SLACK_PROJECT)
+const SHOT_CITED = `\`&${EVIDENCE_PROJECT}/evidence/${EVIDENCE_IDS.shot}\``
+const WALK_CITED = `\`&${EVIDENCE_PROJECT}/evidence/${EVIDENCE_IDS.recording}\``
+const SHOT_FILE = HANDOFF_ATTACHMENTS[0]!
+const WALK_FILE = HANDOFF_ATTACHMENTS[1]!
+
+const ATTACHMENT_CASES = [
+  'attachments',
+  'attachments-removed',
+  'attachments-flagged',
+  'attachments-editing',
+] as const satisfies readonly ReviewHandoffCase[]
+
+const isAttachmentCase = (id: ReviewHandoffCase) =>
+  (ATTACHMENT_CASES as readonly ReviewHandoffCase[]).includes(id)
+
+/** The shared Slack Message as filed: the screenshot cited in a sentence, the walkthrough on a line of its own. */
+const SLACK_TEXT = `ENG-214 · Renewal date on the plan page is ready for review.
+
+Backend: ${backend}
+Web: ${web}
+Walkthrough: https://loom.example/share/renewal
+
+*Proof:*
+The plan page before and after, with its renewal date ${SHOT_CITED}
+• ${WALK_CITED}`
+
+/** The words as they go out: each citation dropped, a line left with none dropped too. */
+const postedText = (text: string) =>
+  [SHOT_FILE, WALK_FILE].reduce((left, file) => withoutAttachment(left, file).text, text)
+
+/** What the post attaches: each file its words cite. */
+const attachedTo = (text: string) =>
+  HANDOFF_ATTACHMENTS.filter((file) => text.includes(`/evidence/${file.evidenceId}`))
+
+const FLAGGED = withoutAttachment(SLACK_TEXT, SHOT_FILE)
+
+/** Where each attachments case starts: the message filed, and the edit already open on it. */
+function attachmentStart(id: ReviewHandoffCase): {
+  text: string
+  draft?: SignOffOutputDraft
+  flag?: SignOffAttachmentFlag
+} {
+  if (id === 'attachments-removed') return { text: withoutAttachment(SLACK_TEXT, WALK_FILE).text }
+  if (id === 'attachments-flagged') {
+    return {
+      text: SLACK_TEXT,
+      draft: { text: FLAGGED.text, baseEvidenceId: 'slack-1' },
+      flag: { name: SHOT_FILE.name, lines: FLAGGED.flagged },
+    }
+  }
+  if (id === 'attachments-editing') {
+    return { text: SLACK_TEXT, draft: { text: SLACK_TEXT, baseEvidenceId: 'slack-1' } }
+  }
+  return { text: SLACK_TEXT }
+}
+
+/**
+ * Playground only. The shared Slack Message of an attachments case, edited in
+ * the page: removing an attachment or saving an edit files a new version, and
+ * the hand-off's words and attachments follow it, as the server's would.
+ */
+function useSlackMessageDemo(id: ReviewHandoffCase) {
+  const start = attachmentStart(id)
+  const [doc, setDoc] = useState({ evidenceId: 'slack-1', text: start.text })
+  const [draft, setDraftState] = useState<SignOffOutputDraft | undefined>(start.draft)
+  const [saving, setSaving] = useState(false)
+  const latest = useRef(start.draft)
+  const setDraft = (
+    next: (now: SignOffOutputDraft | undefined) => SignOffOutputDraft | undefined,
+  ) => {
+    latest.current = next(latest.current)
+    setDraftState(latest.current)
+  }
+  const actions: SignOffOutputActions = {
+    startEdit: () => setDraft((now) => now ?? { text: doc.text, baseEvidenceId: doc.evidenceId }),
+    changeDraft: (_key, text) => setDraft((now) => (now ? { ...now, text } : now)),
+    cancelEdit: () => setDraft(() => undefined),
+    saveDraft: async () => {
+      const edit = latest.current
+      if (!edit) return false
+      setSaving(true)
+      await new Promise<void>((resolve) => setTimeout(resolve, 500))
+      setDoc((now) => ({ evidenceId: `${now.evidenceId}+`, text: edit.text }))
+      setDraft(() => undefined)
+      setSaving(false)
+      return true
+    },
+    keepEdit: async () => false,
+    rewrite: async () => false,
+  }
+  return { doc, draft, saving, actions, flag: start.flag }
+}
+
+/** An attachments case's sign-off: the shared Slack Message as its output, its hand-off following it. */
+function withSlackMessage(
+  data: GroupSignOffData,
+  state: GroupSignOffState,
+  slack: ReturnType<typeof useSlackMessageDemo>,
+): { data: GroupSignOffData; state: GroupSignOffState } {
+  const handoff = data.reviewHandoff
+  const attached = attachedTo(slack.doc.text)
+  return {
+    data: {
+      ...data,
+      canEditOutputs: true,
+      outputs: [
+        {
+          label: SLACK,
+          perRepo: false,
+          sections: [{ projectId: SLACK_PROJECT, evidenceId: slack.doc.evidenceId }],
+        },
+      ],
+      ...(handoff
+        ? {
+            reviewHandoff: {
+              ...handoff,
+              label: SLACK,
+              text: postedText(slack.doc.text),
+              attachments: attached,
+            },
+          }
+        : {}),
+    },
+    state: {
+      ...state,
+      documents: {
+        [slack.doc.evidenceId]: {
+          evidenceId: slack.doc.evidenceId,
+          projectId: SLACK_PROJECT,
+          label: SLACK,
+          text: slack.doc.text,
+          editable: true,
+        },
+      },
+      drafts: slack.draft ? { [SLACK_KEY]: slack.draft } : {},
+      saving: slack.saving ? [SLACK_KEY] : [],
     },
   }
 }

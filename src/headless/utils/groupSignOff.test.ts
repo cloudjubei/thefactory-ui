@@ -595,6 +595,7 @@ describe('groupSignOffScreen', () => {
           offered: true,
           delivery: 'blocked',
           problems: ['Still to fill: {{loom}}.'],
+          label: 'Slack Message',
           text: 'Review this',
           attachments: [shot, walk],
         },
@@ -602,6 +603,7 @@ describe('groupSignOffScreen', () => {
       state(),
       nameOf,
     )
+    expect(screen.reviewHandoff?.label).toBe('Slack Message')
     expect(screen.reviewHandoff?.attachments).toEqual({
       label: TICKET_UPDATE_COPY.attached,
       files: [
@@ -611,6 +613,7 @@ describe('groupSignOffScreen', () => {
           projectId: 'web',
           evidenceId: 'ev-shot',
           link: { kind: 'evidence', projectId: 'web', evidenceId: 'ev-shot' },
+          kind: 'image',
           thumbnail: { mediaType: 'image/png' },
         },
         {
@@ -619,6 +622,7 @@ describe('groupSignOffScreen', () => {
           projectId: 'web',
           evidenceId: 'ev-walk',
           link: { kind: 'evidence', projectId: 'web', evidenceId: 'ev-walk' },
+          kind: 'video',
         },
       ],
     })

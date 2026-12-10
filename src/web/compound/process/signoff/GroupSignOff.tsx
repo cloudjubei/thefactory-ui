@@ -22,6 +22,8 @@ import {
   type SignOffOutputActions,
   type SignOffOutputChipView,
   type SignOffOutputLayout,
+  handoffOutputSection,
+  type SignOffAttachmentFlag,
 } from '../../../../headless'
 import { IconChevronRight, IconDownload } from '../../../icons'
 import Alert from '../../../primitives/Alert'
@@ -43,6 +45,8 @@ export type GroupSignOffProps = {
   screen: GroupSignOffScreen
   outputs: readonly SignOffOutputChipView[]
   outputActions: SignOffOutputActions
+  /** Opens the hand-off's edit flagged on these lines, for a showcase scene. */
+  handoffFlag?: SignOffAttachmentFlag
   acting?: string | undefined
   actionError?: string | null
   onDecide: (decision: GroupSignOffDecision) => Promise<boolean>
@@ -250,6 +254,9 @@ function Decision({
   repoRows,
   requesting,
   ticketPost,
+  outputs,
+  outputActions,
+  handoffFlag,
 }: Pick<
   GroupSignOffProps,
   | 'screen'
@@ -260,6 +267,9 @@ function Decision({
   | 'onDeliverHandoff'
   | 'requesting'
   | 'ticketPost'
+  | 'outputs'
+  | 'outputActions'
+  | 'handoffFlag'
 > & {
   repoRows: ReactNode
 }) {
@@ -268,6 +278,7 @@ function Decision({
   const [legId, setLegId] = useState(screen.sendBack[0]?.legId)
   const busy = acting !== undefined || screen.unsaved.length > 0
   const answers = groupSignOffAnswers(screen.choices, selected)
+  const message = handoffOutputSection(outputs, screen.reviewHandoff?.label)
   const send = (answer: ParkAnswerView) => {
     if (answer.choice === 'request-changes') return setNoting(true)
     if (answer.choice === 'approve' && screen.completes && onComplete) return void onComplete()
@@ -287,6 +298,8 @@ function Decision({
           busy={busy || noting}
           acting={acting}
           onDeliver={onDeliverHandoff}
+          {...(message ? { edit: { section: message, actions: outputActions } } : {})}
+          {...(handoffFlag ? { initialFlag: handoffFlag } : {})}
         />
       ) : null}
       {screen.ticketPost ? <TicketPostNote view={screen.ticketPost} {...ticketPost} /> : null}
@@ -699,6 +712,7 @@ export default function GroupSignOff(props: GroupSignOffProps) {
       screen={screen}
       outputs={outputs}
       outputActions={outputActions}
+      {...(props.handoffFlag ? { handoffFlag: props.handoffFlag } : {})}
       {...(outputLayout ? { outputLayout } : {})}
       {...(ticketPost ? { ticketPost } : {})}
       renderEvidence={renderEvidence}
@@ -735,6 +749,8 @@ export default function GroupSignOff(props: GroupSignOffProps) {
       actionError={actionError ?? null}
       onDecide={onDecide}
       onDeliverHandoff={props.onDeliverHandoff}
+      outputs={outputs}
+      outputActions={outputActions}
       {...(onComplete ? { onComplete } : {})}
       requesting={requesting === true}
       {...(ticketPost ? { ticketPost } : {})}

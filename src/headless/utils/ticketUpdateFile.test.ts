@@ -17,14 +17,20 @@ describe('ticketUpdateCardFile', () => {
       projectId: 'web',
       evidenceId: 'ev-1',
       link: { kind: 'evidence', projectId: 'web', evidenceId: 'ev-1' },
+      kind: 'image',
       thumbnail: { mediaType: 'image/png' },
     })
   })
 
-  it('draws no thumbnail for a recording or a file of no known kind', () => {
-    expect(ticketUpdateCardFile({ ...file, mediaType: 'video/webm' })).not.toHaveProperty(
-      'thumbnail',
-    )
+  it('shows a recording as one, with no thumbnail', () => {
+    const card = ticketUpdateCardFile({ ...file, mediaType: 'video/webm' })
+    expect(card.kind).toBe('video')
+    expect(card).not.toHaveProperty('thumbnail')
+  })
+
+  it('shows a file of any other kind, or of none, as a file', () => {
+    expect(ticketUpdateCardFile({ ...file, mediaType: 'text/markdown' }).kind).toBe('file')
+    expect(ticketUpdateCardFile(file).kind).toBe('file')
     expect(ticketUpdateCardFile(file)).not.toHaveProperty('thumbnail')
   })
 })

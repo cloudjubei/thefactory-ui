@@ -34,6 +34,7 @@ import {
   useProcessGroupRebuildPlans,
   useGroupRunAddLeg,
   useProcessGroupRun,
+  runSupervisorOn,
   useProcessGroupRunChat,
   useProcessDelivery,
   useProcessRun,
@@ -70,6 +71,7 @@ import OverflowMenu, { type OverflowMenuItem } from '../OverflowMenu'
 import ChatKindTile from '../chat/ChatKindTile'
 import { IconCopy, IconDelete } from '../../icons'
 import RunChatButton from './RunChatButton'
+import { RunSupervisorSwitch } from './RunSupervisorSwitch'
 import { useRunChatUnread } from './useRunChatUnread'
 import GroupSignOffSection from './signoff/GroupSignOffSection'
 import { GroupTicketUpdateDraftPanel } from './TicketUpdateCard'
@@ -155,6 +157,7 @@ export default function ProcessGroupPipeline({
     markLanded,
     planRebuild,
     setLegBase,
+    setSupervisor,
     reopen,
     revive,
     listBranches,
@@ -272,6 +275,10 @@ export default function ProcessGroupPipeline({
               chat: <RunChatButton onOpen={() => void openChat()} unread={!docked && chatUnread} />,
             }
           : {})}
+        supervisor={{
+          on: runSupervisorOn(group),
+          ...(ended ? {} : { onSwitch: (enabled: boolean) => void setSupervisor(enabled) }),
+        }}
         {...(ended ? {} : { onStop: () => setConfirmStop(true) })}
         menu={menu}
       />
@@ -605,6 +612,8 @@ export type ProcessGroupRunHeaderProps = {
   onRevive?: () => void
   /** Add a project, while the group run takes one. */
   addLeg?: ReactNode
+  /** The group run's Supervisor switch; switchable only while it runs. */
+  supervisor?: { on: boolean; onSwitch?: (enabled: boolean) => void }
   /** The run chat's button. */
   chat?: ReactNode
   /** Stop, while it runs. */
@@ -623,6 +632,7 @@ export function ProcessGroupRunHeader({
   onResume,
   onRevive,
   addLeg,
+  supervisor,
   chat,
   onStop,
   menu,
@@ -663,6 +673,12 @@ export function ProcessGroupRunHeader({
             </Button>
           ) : null}
           {addLeg}
+          {supervisor ? (
+            <RunSupervisorSwitch
+              on={supervisor.on}
+              {...(supervisor.onSwitch ? { onSwitch: supervisor.onSwitch } : {})}
+            />
+          ) : null}
           {chat}
           {onStop ? (
             <button

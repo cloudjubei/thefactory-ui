@@ -1019,6 +1019,61 @@ describe('a stop that waits on a person accepting a request', () => {
     })
   })
 
+  describe('when the request took over another request’s work', () => {
+    const handedOn = (takenOverFrom: string[] | undefined, titles: Record<string, string>) => ({
+      request: (id: string) =>
+        id === 'fr-1'
+          ? {
+              title: 'Export API for reports',
+              targetProjectId: 'backend',
+              ...(takenOverFrom ? { takenOverFrom } : {}),
+            }
+          : titles[id]
+            ? { title: titles[id], targetProjectId: 'web' }
+            : undefined,
+      projectTitle: lookup.projectTitle,
+    })
+
+    it('says which request it was handed on from, by title once read', () => {
+      const read = handedOn(['fr-0'], { 'fr-0': 'Report export endpoint' })
+      expect(processRunNeedLine(heldOnRequest('backend'), NOW, undefined, read)).toBe(
+        'Accept: request “Export API for reports” in Backend (handed on from “Report export endpoint”)',
+      )
+      expect(processRunListRow(heldOnRequest('backend'), NOW, undefined, read)).toMatchObject({
+        line: 'Accept: request “Export API for reports” in Backend (handed on from “Report export endpoint”)',
+        accept: {
+          opens: { type: 'FEATURE_REQUEST', projectId: 'backend', featureRequestId: 'fr-1' },
+        },
+      })
+    })
+
+    it('says it came from another request before the original is read', () => {
+      expect(processRunNeedLine(heldOnRequest(), NOW, undefined, handedOn(['fr-0'], {}))).toBe(
+        'Accept: request “Export API for reports” in Backend (handed on from another request)',
+      )
+    })
+
+    it('counts the requests when several were handed on to it', () => {
+      const two = handedOn(['fr-0', 'fr-9'], { 'fr-0': 'Report export endpoint' })
+      expect(processRunNeedLine(heldOnRequest('backend'), NOW, undefined, two)).toBe(
+        'Accept: request “Export API for reports” in Backend (handed on from 2 requests)',
+      )
+      const three = handedOn(['fr-0', 'fr-8', 'fr-9'], {})
+      expect(processRunNeedLine(heldOnRequest('backend'), NOW, undefined, three)).toBe(
+        'Accept: request “Export API for reports” in Backend (handed on from 3 requests)',
+      )
+    })
+
+    it('reads as before when nothing was handed on to it', () => {
+      expect(processRunNeedLine(heldOnRequest('backend'), NOW, undefined, handedOn([], {}))).toBe(
+        'Accept: request “Export API for reports” in Backend',
+      )
+      expect(
+        processRunNeedLine(heldOnRequest('backend'), NOW, undefined, handedOn(undefined, {})),
+      ).toBe('Accept: request “Export API for reports” in Backend')
+    })
+  })
+
   it('leaves a later stop of the same run as it reads', () => {
     const later = heldOnRequest('backend', { parkedAt: 9 })
     expect(processRunNeedLine(later, NOW, undefined, lookup)).toBe('Unblock: Needs the export API.')

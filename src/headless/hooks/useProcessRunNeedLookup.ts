@@ -15,7 +15,8 @@ import { holdFeatureRequests } from './useCrossProjectRequests'
 /**
  * What a run's line in a list reads beyond the run: the request its stop waits
  * on a person to accept, from the shared request feed — held only while it
- * waits on one — and each project's title.
+ * waits on one — with the requests whose work was handed on to it, and each
+ * project's title.
  */
 export function useProcessRunNeedLookup(
   run: Pick<ProcessRun, 'id' | 'status' | 'park' | 'manager'>,

@@ -30,6 +30,8 @@ import {
   type SignOffOutputActions,
   type SignOffOutputChipView,
   type SignOffOutputLayout,
+  handoffOutputSection,
+  type SignOffAttachmentFlag,
 } from '../../../../headless'
 import { nativeRadii, nativeSpace } from '../../../../tokens/native'
 import { useNativeTheme } from '../../../hooks/useNativeTheme'
@@ -52,6 +54,8 @@ export type GroupSignOffProps = {
   screen: GroupSignOffScreen
   outputs: readonly SignOffOutputChipView[]
   outputActions: SignOffOutputActions
+  /** Opens the hand-off's edit flagged on these lines, for a showcase scene. */
+  handoffFlag?: SignOffAttachmentFlag
   acting?: string | undefined
   actionError?: string | null
   onDecide: (decision: GroupSignOffDecision) => Promise<boolean>
@@ -265,9 +269,21 @@ function Decision({
   onDeliverHandoff,
   onCopy,
   repoRows,
+  outputs,
+  outputActions,
+  handoffFlag,
 }: Pick<
   GroupSignOffProps,
-  'screen' | 'acting' | 'actionError' | 'onDecide' | 'onComplete' | 'onDeliverHandoff' | 'onCopy'
+  | 'screen'
+  | 'acting'
+  | 'actionError'
+  | 'onDecide'
+  | 'onComplete'
+  | 'onDeliverHandoff'
+  | 'onCopy'
+  | 'outputs'
+  | 'outputActions'
+  | 'handoffFlag'
 > & {
   repoRows: ReactNode
 }) {
@@ -276,6 +292,7 @@ function Decision({
   const [noting, setNoting] = useState(false)
   const [legId, setLegId] = useState(screen.sendBack[0]?.legId)
   const busy = acting !== undefined || screen.unsaved.length > 0
+  const message = handoffOutputSection(outputs, screen.reviewHandoff?.label)
   const answers = groupSignOffAnswers(screen.choices, selected)
   const send = (answer: ParkAnswerView) => {
     if (answer.choice === 'request-changes') return setNoting(true)
@@ -297,6 +314,8 @@ function Decision({
           acting={acting}
           onDeliver={onDeliverHandoff}
           onCopy={onCopy}
+          {...(message ? { edit: { section: message, actions: outputActions } } : {})}
+          {...(handoffFlag ? { initialFlag: handoffFlag } : {})}
         />
       ) : null}
       {screen.ticketPost ? <TicketPostNote view={screen.ticketPost} /> : null}
@@ -722,6 +741,9 @@ export default function GroupSignOff(props: GroupSignOffProps) {
       actionError={actionError ?? null}
       onDecide={onDecide}
       onDeliverHandoff={props.onDeliverHandoff}
+      outputs={outputs}
+      outputActions={outputActions}
+      {...(props.handoffFlag ? { handoffFlag: props.handoffFlag } : {})}
       {...(onCopy ? { onCopy } : {})}
       {...(onComplete ? { onComplete } : {})}
       repoRows={

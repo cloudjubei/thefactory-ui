@@ -177,6 +177,8 @@ export default function GroupSignOffSection({
             {!screen.reviewHandoff ? (
               <GroupTicketUpdatePanel
                 groupRunId={group.id}
+                outputs={signOff.outputs}
+                outputActions={signOff.outputActions}
                 revision={`${group.updatedAt}:${signOffFiles.added.length}:${signOff.outputs
                   .flatMap((output) => output.panel.sections.map((section) => section.text ?? ''))
                   .join('\u0000')}`}

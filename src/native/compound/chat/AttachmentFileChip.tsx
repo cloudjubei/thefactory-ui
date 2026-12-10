@@ -8,6 +8,8 @@ import type { NativeAttachmentImages } from './chatNativeTypes'
 
 export interface AttachmentFileChipProps {
   path: string
+  /** The name shown, when it is not the path's own: a filed item's label. */
+  name?: string
   /** A file an agent showed: its preview offers "Save to project". */
   saving?: ChatFileSaving
   /** Where the chat's files are read from: with it, a tap opens the document preview. */
@@ -19,7 +21,12 @@ export interface AttachmentFileChipProps {
  * opens it in the document preview; when an agent showed it, Save to project
  * sits in the preview's header. Native mirror of web's `AttachmentFileChip`.
  */
-export default function AttachmentFileChip({ path, saving, images }: AttachmentFileChipProps) {
+export default function AttachmentFileChip({
+  path,
+  name,
+  saving,
+  images,
+}: AttachmentFileChipProps) {
   const [open, setOpen] = useState(false)
   const sourceOf = useMemo<ChatFileSourceOf | undefined>(() => {
     if (!images) return undefined
@@ -31,7 +38,11 @@ export default function AttachmentFileChip({ path, saving, images }: AttachmentF
   }, [images])
   return (
     <>
-      <ChatFileChip path={path} {...(sourceOf ? { onOpen: () => setOpen(true) } : {})} />
+      <ChatFileChip
+        path={path}
+        {...(name ? { name } : {})}
+        {...(sourceOf ? { onOpen: () => setOpen(true) } : {})}
+      />
       {sourceOf && open ? (
         <ChatFilePreviewSheet
           path={path}

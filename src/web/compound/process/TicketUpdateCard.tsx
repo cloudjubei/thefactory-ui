@@ -1,9 +1,15 @@
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import {
+  SIGN_OFF_ATTACHMENTS_TEXT,
   TICKET_UPDATE_COPY,
+  handoffOutputSection,
+  useSignOffAttachmentEdit,
   useTicketUpdate,
   type ProcessDeliveryLink,
+  type SignOffAttachmentEditTarget,
+  type SignOffOutputActions,
+  type SignOffOutputChipView,
   type TicketUpdateCardView,
   type TicketUpdateDraftView,
 } from '../../../headless'
@@ -14,6 +20,7 @@ import { Textarea } from '../../primitives/Textarea'
 import ToneBadge from '../chips/ToneBadge'
 import { SignOffOutputText } from './signoff/SignOffOutputPanel'
 import SignOffAttachedFiles from './SignOffAttachedFiles'
+import SignOffMessageEditor from './SignOffMessageEditor'
 import TicketInReviewLine from './TicketInReviewLine'
 
 export type TicketUpdateCardProps = {
@@ -24,6 +31,8 @@ export type TicketUpdateCardProps = {
   onRetryMove?: () => unknown
   /** Start on the confirm — for a fixed showcase state. */
   initialConfirming?: boolean
+  /** The shared output's document and its edit: with it, the post can be edited and its attachments removed. */
+  edit?: SignOffAttachmentEditTarget
 }
 
 function OutLink({ link }: { link: ProcessDeliveryLink }) {
@@ -50,9 +59,17 @@ export default function TicketUpdateCard({
   onPost,
   onRetryMove,
   initialConfirming = false,
+  edit,
 }: TicketUpdateCardProps) {
   const [confirming, setConfirming] = useState(initialConfirming)
   const posted = view.phase === 'posted'
+  const message = useSignOffAttachmentEdit(edit)
+  const changeable = message.canEdit && !posted && view.phase !== 'posting'
+  const draft = message.editing ? message.draft : undefined
+  const removal =
+    changeable && !message.busy
+      ? { onRemove: message.remove, removing: message.removing }
+      : { removing: message.removing }
   return (
     <section
       aria-label={view.title}
@@ -67,8 +84,21 @@ export default function TicketUpdateCard({
         <span className="min-w-0 wrap-break-word">{view.where}</span>
         {view.channelLink ? <OutLink link={view.channelLink} /> : null}
       </div>
-      {view.text !== undefined ? <SignOffOutputText segments={view.segments} /> : null}
-      {view.attachments ? <SignOffAttachedFiles attachments={view.attachments} /> : null}
+      {draft && changeable ? (
+        <SignOffMessageEditor label={view.label} draft={draft} message={message} />
+      ) : view.text !== undefined ? (
+        <SignOffOutputText segments={view.segments} />
+      ) : null}
+      {!draft && changeable ? (
+        <div>
+          <Button size="sm" variant="secondary" onClick={message.startEdit}>
+            {SIGN_OFF_ATTACHMENTS_TEXT.edit}
+          </Button>
+        </div>
+      ) : null}
+      {view.attachments ? (
+        <SignOffAttachedFiles attachments={view.attachments} {...removal} />
+      ) : null}
       {view.attachHint ? (
         <span className="text-[12px] text-(--text-muted) wrap-break-word">{view.attachHint}</span>
       ) : null}
@@ -142,14 +172,27 @@ export function GroupTicketUpdatePanel({
   groupRunId,
   revision,
   posted,
+  outputs,
+  outputActions,
 }: {
   groupRunId: string
   revision?: string | number
   posted?: ReactNode
+  /** The sign-off's outputs and their edit: the shared one is what the post's edit changes. */
+  outputs?: readonly SignOffOutputChipView[]
+  outputActions?: SignOffOutputActions
 }) {
   const { card, post, retryMove } = useTicketUpdate({ kind: 'group', groupRunId }, revision)
   if (!card) return null
-  const update = <TicketUpdateCard view={card} onPost={post} onRetryMove={retryMove} />
+  const section = outputs && outputActions ? handoffOutputSection(outputs, card.label) : undefined
+  const update = (
+    <TicketUpdateCard
+      view={card}
+      onPost={post}
+      onRetryMove={retryMove}
+      {...(section && outputActions ? { edit: { section, actions: outputActions } } : {})}
+    />
+  )
   return card.phase === 'posted' && posted ? (
     <div className="flex min-w-0 flex-col gap-2">
       {update}

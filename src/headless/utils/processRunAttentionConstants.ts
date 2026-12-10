@@ -99,3 +99,7 @@ export const PROCESS_RUN_FRESH_TITLE = 'Its chat has a reply you have not read'
 /** A request the run's stop waits on a person to accept — after "Accept:": by its title once read, and its project when known. */
 export const PROCESS_RUN_NEED_ACCEPT_REQUEST = (title?: string, project?: string): string =>
   `${title ? `request “${title}”` : 'a request'}${project ? ` in ${project}` : ''}`
+
+/** Where the request to accept came from, when other requests' work was handed on to it — after its name: the original by title once read, or how many. */
+export const PROCESS_RUN_NEED_ACCEPT_HANDED_ON = (count: number, title?: string): string =>
+  `(handed on from ${count > 1 ? `${count} requests` : title ? `“${title}”` : 'another request'})`

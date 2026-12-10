@@ -26,6 +26,45 @@ export const ACCEPT_REQUEST: FeatureRequest = {
 
 upsertFeatureRequest(ACCEPT_REQUEST)
 
+/** A request first sent to shop-web, whose work a person handed on to shop-api. */
+export const ACCEPT_REQUEST_ORIGINAL: FeatureRequest = {
+  ...ACCEPT_REQUEST,
+  id: 'fr-report-export-endpoint',
+  title: 'Report export endpoint',
+  targetProjectId: 'shop-web',
+  requestedBy: {
+    fromProjectId: 'shop-admin',
+    fromChatContext: { type: 'PROJECT', projectId: 'shop-admin' },
+  },
+  status: 'handed_over',
+  createdAt: '2026-12-05T11:00:00.000Z',
+  updatedAt: '2026-12-05T12:20:00.000Z',
+  handedOverTo: {
+    projectId: 'shop-api',
+    ref: 'fr-export-api-handed-on',
+    requestId: 'fr-export-api-handed-on',
+    at: '2026-12-05T12:20:00.000Z',
+  },
+}
+
+/** The request that took the original's work over: the one waiting to be accepted. */
+export const ACCEPT_REQUEST_HANDED_ON: FeatureRequest = {
+  ...ACCEPT_REQUEST,
+  id: 'fr-export-api-handed-on',
+  takenOverFrom: [ACCEPT_REQUEST_ORIGINAL.id],
+}
+
+/** The same, handed on from a request the feed has not read yet. */
+const ACCEPT_REQUEST_HANDED_ON_UNREAD: FeatureRequest = {
+  ...ACCEPT_REQUEST,
+  id: 'fr-export-api-from-unread',
+  takenOverFrom: ['fr-original-not-read'],
+}
+
+upsertFeatureRequest(ACCEPT_REQUEST_ORIGINAL)
+upsertFeatureRequest(ACCEPT_REQUEST_HANDED_ON)
+upsertFeatureRequest(ACCEPT_REQUEST_HANDED_ON_UNREAD)
+
 const run = (id: string, title: string, over: Partial<ProcessRun>): ProcessRun => ({
   id,
   projectId: 'shop-web',
@@ -107,5 +146,17 @@ export const ACCEPT_REQUEST_SECTIONS = processRunAttentionSections(
 /** The same before the request is read: it still says what to accept, and where. */
 export const ACCEPT_REQUEST_UNREAD_SECTIONS = processRunAttentionSections(
   [heldOnRequest('fr-not-read-yet'), QUESTION],
+  ACCEPT_REQUEST_NOW,
+)
+
+/** The Needs you section when the request took over another request's work, the original read. */
+export const ACCEPT_REQUEST_HANDED_ON_SECTIONS = processRunAttentionSections(
+  [heldOnRequest(ACCEPT_REQUEST_HANDED_ON.id), QUESTION],
+  ACCEPT_REQUEST_NOW,
+)
+
+/** The same before the original is read: it says the request came from another one. */
+export const ACCEPT_REQUEST_HANDED_ON_UNREAD_SECTIONS = processRunAttentionSections(
+  [heldOnRequest(ACCEPT_REQUEST_HANDED_ON_UNREAD.id), QUESTION],
   ACCEPT_REQUEST_NOW,
 )

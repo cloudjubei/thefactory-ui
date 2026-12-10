@@ -1,7 +1,6 @@
 import { ScrollView, View } from 'react-native'
 import GroupSignOff from '../../src/native/compound/process/signoff/GroupSignOff'
 import { useNativeTheme } from '../../src/native/hooks/useNativeTheme'
-import type { SignOffOutputActions } from 'thefactory-ui/headless'
 import {
   REVIEW_HANDOFF_CASES,
   useReviewHandoffDemo,
@@ -13,15 +12,6 @@ import type { NativeView } from './views'
 
 const noop = () => {}
 const refused = async () => false
-const actions: SignOffOutputActions = {
-  startEdit: noop,
-  changeDraft: noop,
-  cancelEdit: noop,
-  saveDraft: refused,
-  keepEdit: refused,
-  rewrite: refused,
-}
-
 function Board({ id }: { id: ReviewHandoffCase }) {
   const { theme } = useNativeTheme()
   const demo = useReviewHandoffDemo(id)
@@ -31,8 +21,9 @@ function Board({ id }: { id: ReviewHandoffCase }) {
         <View style={{ width: 980, maxWidth: '100%', padding: 12 }}>
           <GroupSignOff
             screen={demo.screen}
-            outputs={[]}
-            outputActions={actions}
+            outputs={demo.outputs}
+            outputActions={demo.outputActions}
+            {...(demo.flag ? { handoffFlag: demo.flag } : {})}
             onDecide={refused}
             onDeliverHandoff={demo.deliver}
             onRetry={refused}

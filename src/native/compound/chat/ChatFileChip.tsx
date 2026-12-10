@@ -11,6 +11,8 @@ import FileTypeIcon from '../files/FileTypeIcon'
 
 export interface ChatFileChipProps {
   path: string
+  /** The name shown, when it is not the path's own: a filed item's label. */
+  name?: string
   /** Opens the file; without it the chip is only a label. */
   onOpen?: () => void
   /** Starts with its whole name shown, as after a long press, as a showcase state shows it. */
@@ -51,14 +53,15 @@ const SHAPE: Record<ChatFileChipLook, ViewStyle> = {
  */
 export default function ChatFileChip({
   path,
+  name: shown,
   onOpen,
   defaultWholeName = false,
 }: ChatFileChipProps) {
   const { theme } = useNativeTheme()
   const look = useChatFileChipLook()
   const [wholeName, setWholeName] = useState(defaultWholeName)
-  const name = attachmentDisplayName(path)
-  const kind = chatFileKind(path)
+  const name = shown ?? attachmentDisplayName(path)
+  const kind = chatFileKind(shown ?? path)
   const lines = wholeName ? {} : { numberOfLines: 1 }
   const wraps =
     wholeName && look !== 'tile'

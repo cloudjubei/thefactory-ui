@@ -57,6 +57,8 @@ export interface ProcessRunAcceptRequest {
  * as the shared request feed has them, and how a project is named.
  */
 export interface ProcessRunNeedLookup {
-  request?: (requestId: string) => Pick<FeatureRequest, 'title' | 'targetProjectId'> | undefined
+  request?: (
+    requestId: string,
+  ) => Pick<FeatureRequest, 'title' | 'targetProjectId' | 'takenOverFrom'> | undefined
   projectTitle?: (projectId: string) => string | undefined
 }

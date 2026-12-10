@@ -2,8 +2,12 @@ import { useState } from 'react'
 import { Linking, Text, View } from 'react-native'
 import {
   GROUP_REVIEW_HANDOFF_TEXT as copy,
+  SIGN_OFF_ATTACHMENTS_TEXT as attachCopy,
+  useSignOffAttachmentEdit,
   type GroupReviewHandoffAction,
   type GroupReviewHandoffView,
+  type SignOffAttachmentEditTarget,
+  type SignOffAttachmentFlag,
 } from '../../../../headless'
 import { useGroupReviewHandoffConfirmation } from '../../../../headless/hooks/useGroupReviewHandoffConfirmation'
 import { useNativeTheme } from '../../../hooks/useNativeTheme'
@@ -11,6 +15,7 @@ import Alert from '../../../primitives/Alert'
 import { Button } from '../../../primitives/Button'
 import { ConfirmDialog } from '../../../primitives/Modal'
 import SignOffAttachedFiles from '../SignOffAttachedFiles'
+import SignOffMessageEditor from '../SignOffMessageEditor'
 
 export default function GroupReviewHandoff({
   view,
@@ -18,12 +23,18 @@ export default function GroupReviewHandoff({
   acting,
   onDeliver,
   onCopy,
+  edit,
+  initialFlag,
 }: {
   view: GroupReviewHandoffView
   busy: boolean
   acting: string | undefined
   onDeliver: ((action: GroupReviewHandoffAction) => Promise<boolean>) | undefined
   onCopy: ((text: string) => unknown) | undefined
+  /** The shared output's document and its edit: with it, the preview can be edited and its attachments removed. */
+  edit?: SignOffAttachmentEditTarget
+  /** Opens the edit flagged on these lines, for a showcase scene. */
+  initialFlag?: SignOffAttachmentFlag
 }) {
   const { theme } = useNativeTheme()
   const confirmation = useGroupReviewHandoffConfirmation(view)
@@ -38,6 +49,13 @@ export default function GroupReviewHandoff({
     copied && !view.previewRefreshing && copied.text === view.text ? copied.message : undefined
   const destination = view.destination
   const body = { color: theme.text.secondary, fontSize: 14 } as const
+  const message = useSignOffAttachmentEdit(edit, initialFlag)
+  const changeable = message.canEdit && !reviewUpdate && !pending
+  const draft = message.editing ? message.draft : undefined
+  const removal =
+    changeable && !message.busy
+      ? { onRemove: message.remove, removing: message.removing }
+      : { removing: message.removing }
   return (
     <View style={{ gap: 10 }}>
       <Text accessibilityRole="header" style={{ color: theme.text.primary, fontWeight: '600' }}>
@@ -76,7 +94,14 @@ export default function GroupReviewHandoff({
           {pending === 'send' ? copy.sending : copy.confirming}
         </Text>
       ) : null}
-      {view.text !== undefined && !view.previewRefreshing ? (
+      {draft && changeable ? (
+        <View style={{ gap: 8 }}>
+          <SignOffMessageEditor label={copy.preview} draft={draft} message={message} />
+          {view.attachments ? (
+            <SignOffAttachedFiles attachments={view.attachments} {...removal} />
+          ) : null}
+        </View>
+      ) : view.text !== undefined && !view.previewRefreshing ? (
         <View style={{ gap: 6 }}>
           <Text style={{ ...body, fontWeight: '600' }}>
             {reviewUpdate ? copy.update : copy.preview}
@@ -93,7 +118,16 @@ export default function GroupReviewHandoff({
           >
             {view.text}
           </Text>
-          {view.attachments ? <SignOffAttachedFiles attachments={view.attachments} /> : null}
+          {changeable ? (
+            <View style={{ alignSelf: 'flex-start' }}>
+              <Button size="sm" variant="secondary" onPress={message.startEdit}>
+                {attachCopy.edit}
+              </Button>
+            </View>
+          ) : null}
+          {view.attachments ? (
+            <SignOffAttachedFiles attachments={view.attachments} {...removal} />
+          ) : null}
         </View>
       ) : null}
       {view.retryWithRisk && !pending ? <Alert variant="info">{copy.retryRisk}</Alert> : null}

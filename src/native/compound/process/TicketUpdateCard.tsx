@@ -6,6 +6,12 @@ import {
   type ProcessDeliveryLink,
   type TicketUpdateCardView,
   type TicketUpdateDraftView,
+  SIGN_OFF_ATTACHMENTS_TEXT,
+  handoffOutputSection,
+  useSignOffAttachmentEdit,
+  type SignOffAttachmentEditTarget,
+  type SignOffOutputActions,
+  type SignOffOutputChipView,
 } from '../../../headless'
 import { nativeRadii, nativeSpace } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
@@ -16,6 +22,7 @@ import { Textarea } from '../../primitives/Textarea'
 import ToneBadge from '../chips/ToneBadge'
 import { SignOffOutputText } from './signoff/SignOffOutputPanel'
 import SignOffAttachedFiles from './SignOffAttachedFiles'
+import SignOffMessageEditor from './SignOffMessageEditor'
 import TicketInReviewLine from './TicketInReviewLine'
 
 export type TicketUpdateCardProps = {
@@ -26,6 +33,8 @@ export type TicketUpdateCardProps = {
   onRetryMove?: () => unknown
   /** Start on the confirm — for a fixed showcase state. */
   initialConfirming?: boolean
+  /** The shared output's document and its edit: with it, the post can be edited and its attachments removed. */
+  edit?: SignOffAttachmentEditTarget
 }
 
 function OutLink({ link }: { link: ProcessDeliveryLink }) {
@@ -60,10 +69,18 @@ export default function TicketUpdateCard({
   onPost,
   onRetryMove,
   initialConfirming = false,
+  edit,
 }: TicketUpdateCardProps) {
   const { theme, status } = useNativeTheme()
   const [confirming, setConfirming] = useState(initialConfirming)
   const posted = view.phase === 'posted'
+  const message = useSignOffAttachmentEdit(edit)
+  const changeable = message.canEdit && !posted && view.phase !== 'posting'
+  const draft = message.editing ? message.draft : undefined
+  const removal =
+    changeable && !message.busy
+      ? { onRemove: message.remove, removing: message.removing }
+      : { removing: message.removing }
   return (
     <View
       accessibilityLabel={view.title}
@@ -89,8 +106,21 @@ export default function TicketUpdateCard({
         </Text>
         {view.channelLink ? <OutLink link={view.channelLink} /> : null}
       </View>
-      {view.text !== undefined ? <SignOffOutputText segments={view.segments} /> : null}
-      {view.attachments ? <SignOffAttachedFiles attachments={view.attachments} /> : null}
+      {draft && changeable ? (
+        <SignOffMessageEditor label={view.label} draft={draft} message={message} />
+      ) : view.text !== undefined ? (
+        <SignOffOutputText segments={view.segments} />
+      ) : null}
+      {!draft && changeable ? (
+        <View style={{ alignSelf: 'flex-start' }}>
+          <Button size="sm" variant="secondary" onPress={message.startEdit}>
+            {SIGN_OFF_ATTACHMENTS_TEXT.edit}
+          </Button>
+        </View>
+      ) : null}
+      {view.attachments ? (
+        <SignOffAttachedFiles attachments={view.attachments} {...removal} />
+      ) : null}
       {view.attachHint ? (
         <Text style={{ fontSize: 12, lineHeight: 17, color: theme.text.muted }}>
           {view.attachHint}
@@ -166,14 +196,27 @@ export function GroupTicketUpdatePanel({
   groupRunId,
   revision,
   posted,
+  outputs,
+  outputActions,
 }: {
   groupRunId: string
   revision?: string | number
   posted?: ReactNode
+  /** The sign-off's outputs and their edit: the shared one is what the post's edit changes. */
+  outputs?: readonly SignOffOutputChipView[]
+  outputActions?: SignOffOutputActions
 }) {
   const { card, post, retryMove } = useTicketUpdate({ kind: 'group', groupRunId }, revision)
   if (!card) return null
-  const update = <TicketUpdateCard view={card} onPost={post} onRetryMove={retryMove} />
+  const section = outputs && outputActions ? handoffOutputSection(outputs, card.label) : undefined
+  const update = (
+    <TicketUpdateCard
+      view={card}
+      onPost={post}
+      onRetryMove={retryMove}
+      {...(section && outputActions ? { edit: { section, actions: outputActions } } : {})}
+    />
+  )
   return card.phase === 'posted' && posted ? (
     <View style={{ gap: nativeSpace[2] }}>
       {update}

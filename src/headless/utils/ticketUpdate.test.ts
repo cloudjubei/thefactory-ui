@@ -165,6 +165,7 @@ describe('ticketUpdateCard', () => {
           projectId: 'api',
           evidenceId: 'ev-PROOF_ABC-1.md',
           link: { kind: 'evidence', projectId: 'api', evidenceId: 'ev-PROOF_ABC-1.md' },
+          kind: 'file',
         },
         {
           key: 'ev-after.png',
@@ -172,6 +173,7 @@ describe('ticketUpdateCard', () => {
           projectId: 'api',
           evidenceId: 'ev-after.png',
           link: { kind: 'evidence', projectId: 'api', evidenceId: 'ev-after.png' },
+          kind: 'image',
           thumbnail: { mediaType: 'image/png' },
         },
       ],
