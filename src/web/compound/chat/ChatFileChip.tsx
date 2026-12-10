@@ -7,8 +7,6 @@ import { iconForExt } from '../files/FileTypeIcon'
 
 export type ChatFileChipProps = {
   path: string
-  /** The name shown, when it is not the path's own: a filed item's label. */
-  name?: string
   /** Opens the file; without it the chip is only a label. */
   onOpen?: () => void
 }
@@ -31,10 +29,10 @@ const SHAPE: Record<ChatFileChipLook, string> = {
  * type in place of the extension, `tile` is a small card with the type under
  * the name.
  */
-export default function ChatFileChip({ path, name: shown, onOpen }: ChatFileChipProps) {
+export default function ChatFileChip({ path, onOpen }: ChatFileChipProps) {
   const look = useChatFileChipLook()
-  const name = shown ?? attachmentDisplayName(path)
-  const kind = chatFileKind(shown ?? path)
+  const name = attachmentDisplayName(path)
+  const kind = chatFileKind(path)
   const ext = extFromTypeOrName(undefined, name)
   const className = [BASE, SHAPE[look], onOpen ? ACTIVE : ''].filter(Boolean).join(' ')
 

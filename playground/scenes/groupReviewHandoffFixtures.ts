@@ -31,6 +31,27 @@ const HANDOFF_ATTACHMENTS = [
     evidenceId: EVIDENCE_IDS.recording,
     downloadPath: `/projects/${EVIDENCE_PROJECT}/review-evidence/${EVIDENCE_IDS.recording}/content?download=true`,
   },
+  {
+    name: 'Renewal date proof.pdf',
+    mediaType: 'application/pdf',
+    projectId: EVIDENCE_PROJECT,
+    evidenceId: EVIDENCE_IDS.pdf,
+    downloadPath: `/projects/${EVIDENCE_PROJECT}/review-evidence/${EVIDENCE_IDS.pdf}/content?download=true`,
+  },
+  {
+    name: 'Voice note.wav',
+    mediaType: 'audio/wav',
+    projectId: EVIDENCE_PROJECT,
+    evidenceId: EVIDENCE_IDS.audio,
+    downloadPath: `/projects/${EVIDENCE_PROJECT}/review-evidence/${EVIDENCE_IDS.audio}/content?download=true`,
+  },
+  {
+    name: 'Notes.md',
+    mediaType: 'text/markdown',
+    projectId: EVIDENCE_PROJECT,
+    evidenceId: EVIDENCE_IDS.notes,
+    downloadPath: `/projects/${EVIDENCE_PROJECT}/review-evidence/${EVIDENCE_IDS.notes}/content?download=true`,
+  },
 ]
 
 export const REVIEW_HANDOFF_CASES = [
@@ -50,6 +71,7 @@ export const REVIEW_HANDOFF_CASES = [
   'attachments',
   'attachments-removed',
   'attachments-flagged',
+  'attachments-flagged-editing',
   'attachments-editing',
 ] as const
 export type ReviewHandoffCase = (typeof REVIEW_HANDOFF_CASES)[number]
@@ -229,7 +251,7 @@ export function useReviewHandoffDemo(initial: ReviewHandoffCase) {
     screen: groupSignOffScreen(data, state, nameOf),
     outputs: signOffOutputChips(data, state, nameOf),
     outputActions: slack.actions,
-    ...(withSlack && slack.flag ? { flag: slack.flag } : {}),
+    ...(withSlack && slack.flags ? { flags: slack.flags } : {}),
     deliver: async (action: GroupReviewHandoffAction) => {
       if (inFlight.current || !['ready', 'manual', 'failed', 'repeated-refusal'].includes(id))
         return false
@@ -257,13 +279,19 @@ const ATTACHMENT_CASES = [
   'attachments',
   'attachments-removed',
   'attachments-flagged',
+  'attachments-flagged-editing',
   'attachments-editing',
 ] as const satisfies readonly ReviewHandoffCase[]
 
 const isAttachmentCase = (id: ReviewHandoffCase) =>
   (ATTACHMENT_CASES as readonly ReviewHandoffCase[]).includes(id)
 
-/** The shared Slack Message as filed: the screenshot cited in a sentence, the walkthrough on a line of its own. */
+const cite = (evidenceId: string) => `\`&${EVIDENCE_PROJECT}/evidence/${evidenceId}\``
+
+/**
+ * The shared Slack Message as filed: the screenshot cited in a sentence, the
+ * walkthrough on a line of its own, and a PDF, a voice note and notes.
+ */
 const SLACK_TEXT = `ENG-214 · Renewal date on the plan page is ready for review.
 
 Backend: ${backend}
@@ -272,11 +300,12 @@ Walkthrough: https://loom.example/share/renewal
 
 *Proof:*
 The plan page before and after, with its renewal date ${SHOT_CITED}
-• ${WALK_CITED}`
+• ${WALK_CITED}
+• ${cite(EVIDENCE_IDS.pdf)} ${cite(EVIDENCE_IDS.audio)} ${cite(EVIDENCE_IDS.notes)}`
 
 /** The words as they go out: each citation dropped, a line left with none dropped too. */
 const postedText = (text: string) =>
-  [SHOT_FILE, WALK_FILE].reduce((left, file) => withoutAttachment(left, file).text, text)
+  HANDOFF_ATTACHMENTS.reduce((left, file) => withoutAttachment(left, file).text, text)
 
 /** What the post attaches: each file its words cite. */
 const attachedTo = (text: string) =>
@@ -288,14 +317,17 @@ const FLAGGED = withoutAttachment(SLACK_TEXT, SHOT_FILE)
 function attachmentStart(id: ReviewHandoffCase): {
   text: string
   draft?: SignOffOutputDraft
-  flag?: SignOffAttachmentFlag
+  flags?: SignOffAttachmentFlag[]
 } {
   if (id === 'attachments-removed') return { text: withoutAttachment(SLACK_TEXT, WALK_FILE).text }
   if (id === 'attachments-flagged') {
+    return { text: FLAGGED.text, flags: [{ name: SHOT_FILE.name, lines: FLAGGED.flagged }] }
+  }
+  if (id === 'attachments-flagged-editing') {
     return {
-      text: SLACK_TEXT,
+      text: FLAGGED.text,
       draft: { text: FLAGGED.text, baseEvidenceId: 'slack-1' },
-      flag: { name: SHOT_FILE.name, lines: FLAGGED.flagged },
+      flags: [{ name: SHOT_FILE.name, lines: FLAGGED.flagged }],
     }
   }
   if (id === 'attachments-editing') {
@@ -311,7 +343,12 @@ function attachmentStart(id: ReviewHandoffCase): {
  */
 function useSlackMessageDemo(id: ReviewHandoffCase) {
   const start = attachmentStart(id)
-  const [doc, setDoc] = useState({ evidenceId: 'slack-1', text: start.text })
+  const [doc, setDocState] = useState({ evidenceId: 'slack-1', text: start.text })
+  const filed = useRef(doc)
+  const setDoc = (next: (now: typeof doc) => typeof doc) => {
+    filed.current = next(filed.current)
+    setDocState(filed.current)
+  }
   const [draft, setDraftState] = useState<SignOffOutputDraft | undefined>(start.draft)
   const [saving, setSaving] = useState(false)
   const latest = useRef(start.draft)
@@ -322,7 +359,10 @@ function useSlackMessageDemo(id: ReviewHandoffCase) {
     setDraftState(latest.current)
   }
   const actions: SignOffOutputActions = {
-    startEdit: () => setDraft((now) => now ?? { text: doc.text, baseEvidenceId: doc.evidenceId }),
+    startEdit: () =>
+      setDraft(
+        (now) => now ?? { text: filed.current.text, baseEvidenceId: filed.current.evidenceId },
+      ),
     changeDraft: (_key, text) => setDraft((now) => (now ? { ...now, text } : now)),
     cancelEdit: () => setDraft(() => undefined),
     saveDraft: async () => {
@@ -338,7 +378,7 @@ function useSlackMessageDemo(id: ReviewHandoffCase) {
     keepEdit: async () => false,
     rewrite: async () => false,
   }
-  return { doc, draft, saving, actions, flag: start.flag }
+  return { doc, draft, saving, actions, ...(start.flags ? { flags: start.flags } : {}) }
 }
 
 /** An attachments case's sign-off: the shared Slack Message as its output, its hand-off following it. */

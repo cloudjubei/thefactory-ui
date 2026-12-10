@@ -16,7 +16,62 @@ export const EVIDENCE_IDS = {
   tip: 'c07e51b9-2c3d-4e5f-8a6b-7c8d9e0f1a2b',
   recording: RECORDING_ID,
   gone: '0f13aa77-3d4e-4f5a-9b6c-8d9e0f1a2b3c',
+  pdf: '9d2f61a4-5b6c-4d7e-8f90-a1b2c3d4e5f6',
+  audio: 'e3b8a0c1-7d6e-4f5a-9b8c-0d1e2f3a4b5c',
+  notes: '4a7c9e1b-3d5f-4a6b-8c9d-0e1f2a3b4c5d',
 } as const
+
+/** A one-page PDF, as a PDF viewer reads it. */
+const PDF_URL = `data:application/pdf;base64,${btoa(
+  [
+    '%PDF-1.4',
+    '1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj',
+    '2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj',
+    '3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 160]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj',
+    '4 0 obj<</Length 52>>stream',
+    'BT /F1 18 Tf 24 90 Td (Renewal date proof) Tj ET',
+    'endstream endobj',
+    '5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj',
+    'trailer<</Root 1 0 R>>',
+    '%%EOF',
+  ].join('\n'),
+)}`
+
+/** Half a second of a quiet tone, as a sound player reads it. */
+const AUDIO_URL = (() => {
+  const rate = 8000
+  const samples = rate / 2
+  const bytes = new Uint8Array(44 + samples)
+  const view = new DataView(bytes.buffer)
+  const text = (at: number, word: string) =>
+    [...word].forEach((ch, i) => view.setUint8(at + i, ch.charCodeAt(0)))
+  text(0, 'RIFF')
+  view.setUint32(4, 36 + samples, true)
+  text(8, 'WAVEfmt ')
+  view.setUint32(16, 16, true)
+  view.setUint16(20, 1, true)
+  view.setUint16(22, 1, true)
+  view.setUint32(24, rate, true)
+  view.setUint32(28, rate, true)
+  view.setUint16(32, 1, true)
+  view.setUint16(34, 8, true)
+  text(36, 'data')
+  view.setUint32(40, samples, true)
+  for (let i = 0; i < samples; i++) bytes[44 + i] = 128 + Math.round(20 * Math.sin(i / 4))
+  return `data:audio/wav;base64,${btoa(String.fromCharCode(...bytes))}`
+})()
+
+/** A notes file's words. */
+const NOTES_URL = `data:text/markdown;charset=utf-8,${encodeURIComponent(
+  '# Renewal date\n\n- Shown under the plan name\n- Hidden on a plan with no renewal\n',
+)}`
+
+/** Where each file's content plays or reads from, as `media-url` answers it. */
+const CONTENT_URLS: Record<string, string> = {
+  [EVIDENCE_IDS.pdf]: PDF_URL,
+  [EVIDENCE_IDS.audio]: AUDIO_URL,
+  [EVIDENCE_IDS.notes]: NOTES_URL,
+}
 
 const image = (kind: Parameters<typeof shot>[0]) => ({
   kind: 'image' as const,
@@ -63,6 +118,9 @@ const ITEMS: Record<string, ResolvedReviewEvidence> = {
     at: 201,
     recording,
   }),
+  [EVIDENCE_IDS.pdf]: item(EVIDENCE_IDS.pdf, { kind: 'report', title: 'Renewal date proof' }),
+  [EVIDENCE_IDS.audio]: item(EVIDENCE_IDS.audio, { kind: 'report', title: 'Voice note' }),
+  [EVIDENCE_IDS.notes]: item(EVIDENCE_IDS.notes, { kind: 'report', title: 'Notes' }),
   [RECORDING_ID]: item(RECORDING_ID, {
     kind: 'recording',
     title: 'Run-through',
@@ -111,8 +169,8 @@ export const EVIDENCE_ROUTES: FixtureRoutes = {
     return at === null ? found : { ...found, at: Number(at) }
   },
   '/api/v1/projects/{projectId}/review-evidence': () => FILINGS,
-  'POST /api/v1/projects/{projectId}/review-evidence/{evidenceId}/media-url': () => ({
-    url: VIDEO,
+  'POST /api/v1/projects/{projectId}/review-evidence/{evidenceId}/media-url': (params) => ({
+    url: CONTENT_URLS[params.evidenceId ?? ''] ?? VIDEO,
     expiresAt: FOREVER,
   }),
 }

@@ -2,6 +2,7 @@ import { evidenceMediaUrl } from './evidenceReference'
 import type { EvidenceReferenceState } from './evidenceReferenceTypes'
 import type { SignOffOutputChipView, SignOffOutputSectionView } from './groupSignOffTypes'
 import {
+  SIGN_OFF_ATTACHMENT_PREVIEW_MAX_CHARS,
   SIGN_OFF_ATTACHMENT_BARE_LINE,
   SIGN_OFF_ATTACHMENT_SPACE_BEFORE_PUNCTUATION,
 } from './signOffAttachmentsConstants'
@@ -71,4 +72,12 @@ export function shownAttachments<T extends { evidenceId: string }>(
   removing: ReadonlySet<string>,
 ): T[] {
   return files.filter((file) => !removing.has(file.evidenceId))
+}
+
+/** A file's words as its preview shows them: whole, or cut at `max` with a line saying more follows. Pure. */
+export function attachmentPreviewText(
+  text: string,
+  max: number = SIGN_OFF_ATTACHMENT_PREVIEW_MAX_CHARS,
+): string {
+  return text.length > max ? `${text.slice(0, max)}\n…` : text
 }

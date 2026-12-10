@@ -20,6 +20,7 @@ import { Textarea } from '../../primitives/Textarea'
 import ToneBadge from '../chips/ToneBadge'
 import { SignOffOutputText } from './signoff/SignOffOutputPanel'
 import SignOffAttachedFiles from './SignOffAttachedFiles'
+import SignOffAttachmentFlags from './SignOffAttachmentFlags'
 import SignOffMessageEditor from './SignOffMessageEditor'
 import TicketInReviewLine from './TicketInReviewLine'
 
@@ -66,10 +67,9 @@ export default function TicketUpdateCard({
   const message = useSignOffAttachmentEdit(edit)
   const changeable = message.canEdit && !posted && view.phase !== 'posting'
   const draft = message.editing ? message.draft : undefined
-  const removal =
-    changeable && !message.busy
-      ? { onRemove: message.remove, removing: message.removing }
-      : { removing: message.removing }
+  const removal = changeable
+    ? { onRemove: message.remove, removing: message.removing }
+    : { removing: message.removing }
   return (
     <section
       aria-label={view.title}
@@ -98,6 +98,12 @@ export default function TicketUpdateCard({
       ) : null}
       {view.attachments ? (
         <SignOffAttachedFiles attachments={view.attachments} {...removal} />
+      ) : null}
+      {!draft && message.flags.length > 0 ? (
+        <SignOffAttachmentFlags
+          flags={message.flags}
+          {...(changeable ? { onEdit: message.startEdit } : {})}
+        />
       ) : null}
       {view.attachHint ? (
         <span className="text-[12px] text-(--text-muted) wrap-break-word">{view.attachHint}</span>

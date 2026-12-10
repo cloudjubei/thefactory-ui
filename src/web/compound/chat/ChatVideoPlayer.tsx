@@ -18,6 +18,10 @@ export type ChatVideoPlayerControl = {
   /** Moves to that moment, playing on if it was playing and staying paused if it was paused. */
   seek: (atSec: number) => void
   pause: () => void
+  /** Plays on from where it is. */
+  resume: () => void
+  /** Whether it is paused. */
+  paused: () => boolean
   /** Where the playhead is now. */
   time: () => number
 }
@@ -63,6 +67,10 @@ export default function ChatVideoPlayer({
         video.currentTime = atSec
       },
       pause: () => videoRef.current?.pause(),
+      resume: () => {
+        videoRef.current?.play().catch(() => {})
+      },
+      paused: () => videoRef.current?.paused ?? true,
       time: () => videoRef.current?.currentTime ?? 0,
     }
     return () => {

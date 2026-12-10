@@ -288,6 +288,42 @@ function iconForExt(ext: string | null, size: number): ReactNode {
           textColor="#c92a2a"
         />
       )
+    case 'mp4':
+    case 'webm':
+    case 'mov':
+    case 'quicktime':
+    case 'm4v':
+    case 'mkv':
+    case 'x-matroska':
+      return (
+        <IconFileBadge
+          size={size}
+          badgeText="VID"
+          fill="#f3f0ff"
+          stroke="#d0bfff"
+          textColor="#6741d9"
+        />
+      )
+    case 'mp3':
+    case 'mpeg':
+    case 'm4a':
+    case 'x-m4a':
+    case 'wav':
+    case 'x-wav':
+    case 'ogg':
+    case 'oga':
+    case 'aac':
+    case 'flac':
+    case 'opus':
+      return (
+        <IconFileBadge
+          size={size}
+          badgeText="AUD"
+          fill="#fff4e6"
+          stroke="#ffd8a8"
+          textColor="#d9480f"
+        />
+      )
     case 'zip':
     case 'tar':
     case 'gz':

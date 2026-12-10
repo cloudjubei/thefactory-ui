@@ -13,6 +13,7 @@ import Alert from '../../../primitives/Alert'
 import { Button } from '../../../primitives/Button'
 import { ConfirmDialog } from '../../../primitives/Modal'
 import SignOffAttachedFiles from '../SignOffAttachedFiles'
+import SignOffAttachmentFlags from '../SignOffAttachmentFlags'
 import SignOffMessageEditor from '../SignOffMessageEditor'
 
 export default function GroupReviewHandoff({
@@ -21,7 +22,7 @@ export default function GroupReviewHandoff({
   acting,
   onDeliver,
   edit,
-  initialFlag,
+  initialFlags,
 }: {
   view: GroupReviewHandoffView
   busy: boolean
@@ -30,7 +31,7 @@ export default function GroupReviewHandoff({
   /** The shared output's document and its edit: with it, the preview can be edited and its attachments removed. */
   edit?: SignOffAttachmentEditTarget
   /** Opens the edit flagged on these lines, for a showcase scene. */
-  initialFlag?: SignOffAttachmentFlag
+  initialFlags?: readonly SignOffAttachmentFlag[]
 }) {
   const confirmation = useGroupReviewHandoffConfirmation(view)
   const [copied, setCopied] = useState<{ text: string; message: string }>()
@@ -43,13 +44,12 @@ export default function GroupReviewHandoff({
   const feedback =
     copied && !view.previewRefreshing && copied.text === view.text ? copied.message : undefined
   const heading = reviewUpdate ? copy.tracking : copy.heading
-  const message = useSignOffAttachmentEdit(edit, initialFlag)
+  const message = useSignOffAttachmentEdit(edit, initialFlags)
   const changeable = message.canEdit && !reviewUpdate && !pending
   const draft = message.editing ? message.draft : undefined
-  const removal =
-    changeable && !message.busy
-      ? { onRemove: message.remove, removing: message.removing }
-      : { removing: message.removing }
+  const removal = changeable
+    ? { onRemove: message.remove, removing: message.removing }
+    : { removing: message.removing }
   return (
     <section aria-label={heading} className="flex min-w-0 flex-col gap-2.5">
       <h3 className="m-0 text-sm font-semibold">{heading}</h3>
@@ -99,12 +99,15 @@ export default function GroupReviewHandoff({
             <SignOffAttachedFiles attachments={view.attachments} {...removal} />
           ) : null}
         </div>
-      ) : view.text !== undefined && !view.previewRefreshing ? (
+      ) : view.text !== undefined ? (
         <details open={!reviewUpdate && !pending}>
           <summary className="cursor-pointer text-sm font-medium">
             {reviewUpdate ? copy.update : copy.preview}
           </summary>
-          <pre className="m-0 mt-2 whitespace-pre-wrap wrap-anywhere rounded-md border border-(--border-subtle) p-3 text-sm">
+          <pre
+            aria-busy={view.previewRefreshing ? true : undefined}
+            className={`m-0 mt-2 whitespace-pre-wrap wrap-anywhere rounded-md border border-(--border-subtle) p-3 text-sm transition-opacity ${view.previewRefreshing ? 'opacity-60' : ''}`}
+          >
             {view.text}
           </pre>
           {changeable ? (
@@ -115,6 +118,14 @@ export default function GroupReviewHandoff({
           {view.attachments ? (
             <div className="mt-2">
               <SignOffAttachedFiles attachments={view.attachments} {...removal} />
+            </div>
+          ) : null}
+          {message.flags.length > 0 ? (
+            <div className="mt-2">
+              <SignOffAttachmentFlags
+                flags={message.flags}
+                {...(changeable ? { onEdit: message.startEdit } : {})}
+              />
             </div>
           ) : null}
         </details>

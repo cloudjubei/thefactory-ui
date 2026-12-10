@@ -6,11 +6,12 @@ import {
 import Alert from '../../primitives/Alert'
 import { Button } from '../../primitives/Button'
 import { Textarea } from '../../primitives/Textarea'
+import SignOffAttachmentFlags from './SignOffAttachmentFlags'
 
 export type SignOffMessageEditorProps = {
   label: string
   draft: SignOffOutputDraftView
-  message: Pick<UseSignOffAttachmentEdit, 'flag' | 'change' | 'save' | 'cancel'>
+  message: Pick<UseSignOffAttachmentEdit, 'flags' | 'change' | 'save' | 'cancel'>
 }
 
 /**
@@ -22,18 +23,7 @@ export default function SignOffMessageEditor({ label, draft, message }: SignOffM
   return (
     <div className="flex min-w-0 flex-col gap-2">
       <span className="text-sm font-medium">{label}</span>
-      {message.flag ? (
-        <Alert variant="info">
-          <span className="flex flex-col gap-1">
-            <span>{copy.flagged(message.flag.name)}</span>
-            {message.flag.lines.map((line) => (
-              <code key={line} className="wrap-anywhere">
-                {line}
-              </code>
-            ))}
-          </span>
-        </Alert>
-      ) : null}
+      <SignOffAttachmentFlags flags={message.flags} />
       <Textarea
         aria-label={label}
         rows={12}

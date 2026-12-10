@@ -15,6 +15,7 @@ import Alert from '../../../primitives/Alert'
 import { Button } from '../../../primitives/Button'
 import { ConfirmDialog } from '../../../primitives/Modal'
 import SignOffAttachedFiles from '../SignOffAttachedFiles'
+import SignOffAttachmentFlags from '../SignOffAttachmentFlags'
 import SignOffMessageEditor from '../SignOffMessageEditor'
 
 export default function GroupReviewHandoff({
@@ -24,7 +25,7 @@ export default function GroupReviewHandoff({
   onDeliver,
   onCopy,
   edit,
-  initialFlag,
+  initialFlags,
 }: {
   view: GroupReviewHandoffView
   busy: boolean
@@ -34,7 +35,7 @@ export default function GroupReviewHandoff({
   /** The shared output's document and its edit: with it, the preview can be edited and its attachments removed. */
   edit?: SignOffAttachmentEditTarget
   /** Opens the edit flagged on these lines, for a showcase scene. */
-  initialFlag?: SignOffAttachmentFlag
+  initialFlags?: readonly SignOffAttachmentFlag[]
 }) {
   const { theme } = useNativeTheme()
   const confirmation = useGroupReviewHandoffConfirmation(view)
@@ -49,13 +50,12 @@ export default function GroupReviewHandoff({
     copied && !view.previewRefreshing && copied.text === view.text ? copied.message : undefined
   const destination = view.destination
   const body = { color: theme.text.secondary, fontSize: 14 } as const
-  const message = useSignOffAttachmentEdit(edit, initialFlag)
+  const message = useSignOffAttachmentEdit(edit, initialFlags)
   const changeable = message.canEdit && !reviewUpdate && !pending
   const draft = message.editing ? message.draft : undefined
-  const removal =
-    changeable && !message.busy
-      ? { onRemove: message.remove, removing: message.removing }
-      : { removing: message.removing }
+  const removal = changeable
+    ? { onRemove: message.remove, removing: message.removing }
+    : { removing: message.removing }
   return (
     <View style={{ gap: 10 }}>
       <Text accessibilityRole="header" style={{ color: theme.text.primary, fontWeight: '600' }}>
@@ -101,19 +101,21 @@ export default function GroupReviewHandoff({
             <SignOffAttachedFiles attachments={view.attachments} {...removal} />
           ) : null}
         </View>
-      ) : view.text !== undefined && !view.previewRefreshing ? (
+      ) : view.text !== undefined ? (
         <View style={{ gap: 6 }}>
           <Text style={{ ...body, fontWeight: '600' }}>
             {reviewUpdate ? copy.update : copy.preview}
           </Text>
           <Text
             selectable
+            accessibilityState={{ busy: view.previewRefreshing === true }}
             style={{
               ...body,
               borderWidth: 1,
               borderColor: theme.border.subtle,
               borderRadius: 6,
               padding: 10,
+              opacity: view.previewRefreshing ? 0.6 : 1,
             }}
           >
             {view.text}
@@ -128,6 +130,10 @@ export default function GroupReviewHandoff({
           {view.attachments ? (
             <SignOffAttachedFiles attachments={view.attachments} {...removal} />
           ) : null}
+          <SignOffAttachmentFlags
+            flags={message.flags}
+            {...(changeable ? { onEdit: message.startEdit } : {})}
+          />
         </View>
       ) : null}
       {view.retryWithRisk && !pending ? <Alert variant="info">{copy.retryRisk}</Alert> : null}

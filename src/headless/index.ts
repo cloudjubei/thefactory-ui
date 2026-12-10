@@ -4220,29 +4220,32 @@ export type {
 } from './utils/processAlreadyLandedTypes'
 export { ticketUpdateCard, ticketUpdateDraftCard } from './utils/ticketUpdate'
 export {
+  attachmentPreviewText,
   handoffOutputSection,
   shownAttachments,
   signOffAttachmentMedia,
   withoutAttachment,
 } from './utils/signOffAttachments'
-export {
-  SIGN_OFF_ATTACHMENT_VIDEO_VIEW,
-  SIGN_OFF_ATTACHMENTS_TEXT,
-} from './utils/signOffAttachmentsConstants'
+export { SignOffRemovalQueue } from './utils/signOffRemovalQueue'
+export { ticketUpdateFileKind } from './utils/ticketUpdateFile'
+export { SIGN_OFF_ATTACHMENTS_TEXT } from './utils/signOffAttachmentsConstants'
 export type {
   SignOffAttachmentEditTarget,
   SignOffAttachmentFlag,
   SignOffAttachmentMedia,
   SignOffAttachmentRemoval,
+  SignOffAttachmentRemoved,
 } from './utils/signOffAttachmentsTypes'
 export { useSignOffAttachmentEdit } from './hooks/useSignOffAttachmentEdit'
 export type { UseSignOffAttachmentEdit } from './hooks/useSignOffAttachmentEdit'
 export { useSignOffAttachmentMedia } from './hooks/useSignOffAttachmentMedia'
 export type { UseSignOffAttachmentMedia } from './hooks/useSignOffAttachmentMedia'
+export { useSignOffAttachmentText } from './hooks/useSignOffAttachmentText'
 export { TICKET_UPDATE_COPY } from './utils/ticketUpdateConstants'
 export type {
   TicketUpdateAttachment,
   TicketUpdateCardFile,
+  TicketUpdateFileKind,
   TicketUpdateCardView,
   TicketUpdateDraftView,
   TicketUpdateInReviewMove,

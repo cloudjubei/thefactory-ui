@@ -46,7 +46,7 @@ export type GroupSignOffProps = {
   outputs: readonly SignOffOutputChipView[]
   outputActions: SignOffOutputActions
   /** Opens the hand-off's edit flagged on these lines, for a showcase scene. */
-  handoffFlag?: SignOffAttachmentFlag
+  handoffFlags?: readonly SignOffAttachmentFlag[]
   acting?: string | undefined
   actionError?: string | null
   onDecide: (decision: GroupSignOffDecision) => Promise<boolean>
@@ -256,7 +256,7 @@ function Decision({
   ticketPost,
   outputs,
   outputActions,
-  handoffFlag,
+  handoffFlags,
 }: Pick<
   GroupSignOffProps,
   | 'screen'
@@ -269,7 +269,7 @@ function Decision({
   | 'ticketPost'
   | 'outputs'
   | 'outputActions'
-  | 'handoffFlag'
+  | 'handoffFlags'
 > & {
   repoRows: ReactNode
 }) {
@@ -299,7 +299,7 @@ function Decision({
           acting={acting}
           onDeliver={onDeliverHandoff}
           {...(message ? { edit: { section: message, actions: outputActions } } : {})}
-          {...(handoffFlag ? { initialFlag: handoffFlag } : {})}
+          {...(handoffFlags ? { initialFlags: handoffFlags } : {})}
         />
       ) : null}
       {screen.ticketPost ? <TicketPostNote view={screen.ticketPost} {...ticketPost} /> : null}
@@ -712,7 +712,7 @@ export default function GroupSignOff(props: GroupSignOffProps) {
       screen={screen}
       outputs={outputs}
       outputActions={outputActions}
-      {...(props.handoffFlag ? { handoffFlag: props.handoffFlag } : {})}
+      {...(props.handoffFlags ? { handoffFlags: props.handoffFlags } : {})}
       {...(outputLayout ? { outputLayout } : {})}
       {...(ticketPost ? { ticketPost } : {})}
       renderEvidence={renderEvidence}
