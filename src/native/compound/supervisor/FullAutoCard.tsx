@@ -131,19 +131,7 @@ export default function FullAutoCard({ card, at, onUndo, onOpenRun }: FullAutoCa
             {escalated ? FULL_AUTO_COPY.escalated : FULL_AUTO_COPY.answered}
           </Text>
         </View>
-        <Text style={{ fontSize: 12, color: theme.text.secondary }}>{card.stop}</Text>
-        <Text
-          style={{
-            flexShrink: 1,
-            fontSize: 13,
-            fontWeight: '600',
-            color: theme.text.primary,
-            textDecorationLine: card.undo === 'undone' ? 'line-through' : 'none',
-            opacity: card.undo === 'undone' ? 0.7 : 1,
-          }}
-        >
-          {card.headline}
-        </Text>
+        <Text style={{ flex: 1, fontSize: 12, color: theme.text.secondary }}>{card.stop}</Text>
         {runId && onOpenRun ? (
           <Pressable accessibilityRole="link" hitSlop={8} onPress={() => onOpenRun(runId)}>
             <Text style={{ fontSize: 12, color: theme.accent.primary }}>{at}</Text>
@@ -152,6 +140,17 @@ export default function FullAutoCard({ card, at, onUndo, onOpenRun }: FullAutoCa
           <Text style={{ fontSize: 12, color: theme.text.muted }}>{at}</Text>
         )}
       </View>
+      <Text
+        style={{
+          fontSize: 13.5,
+          fontWeight: '600',
+          color: theme.text.primary,
+          textDecorationLine: card.undo === 'undone' ? 'line-through' : 'none',
+          opacity: card.undo === 'undone' ? 0.7 : 1,
+        }}
+      >
+        {card.headline}
+      </Text>
       <Text style={{ fontSize: 12.5, lineHeight: 18, color: theme.text.primary }}>{card.why}</Text>
       <FullAutoChecks checks={card.checks} />
       {card.evidence.length > 0 ? (

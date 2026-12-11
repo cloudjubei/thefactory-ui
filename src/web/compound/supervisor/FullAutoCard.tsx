@@ -112,12 +112,7 @@ export default function FullAutoCard({ card, at, onUndo, onOpenRun }: FullAutoCa
           )}
           {escalated ? FULL_AUTO_COPY.escalated : FULL_AUTO_COPY.answered}
         </span>
-        <span className="text-[12px] text-(--text-secondary)">{card.stop}</span>
-        <b
-          className={`min-w-0 flex-1 text-[13px] font-semibold text-(--text-primary) ${card.undo === 'undone' ? 'line-through opacity-70' : ''}`}
-        >
-          {card.headline}
-        </b>
+        <span className="min-w-0 flex-1 text-[12px] text-(--text-secondary)">{card.stop}</span>
         {runId && onOpenRun ? (
           <button
             type="button"
@@ -130,6 +125,11 @@ export default function FullAutoCard({ card, at, onUndo, onOpenRun }: FullAutoCa
           <span className="text-[12px] text-(--text-muted)">{at}</span>
         )}
       </div>
+      <b
+        className={`text-[13.5px] font-semibold text-(--text-primary) ${card.undo === 'undone' ? 'line-through opacity-70' : ''}`}
+      >
+        {card.headline}
+      </b>
       <p className="m-0 text-[12.5px] leading-normal text-(--text-primary)">{card.why}</p>
       <FullAutoChecks checks={card.checks} />
       {card.evidence.length > 0 ? (

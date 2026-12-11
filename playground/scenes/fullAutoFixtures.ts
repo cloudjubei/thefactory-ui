@@ -166,7 +166,7 @@ const DECLINED: SupervisorAction = {
   what: 'Full auto answered “Export API” with Decline',
   parkedAt: FULL_AUTO_NOW - 13 * MINUTE,
   choice: 'decline',
-  result: 'Filed “Live export checks need EXPORT_TOKEN in CI”',
+  result: 'Live export checks need EXPORT_TOKEN in CI',
   fullAuto: {
     stopKind: 'permission',
     decision: 'act',
