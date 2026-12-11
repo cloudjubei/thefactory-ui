@@ -21,7 +21,7 @@ import {
   type FileChangeOrigin,
   type PendingFileChange,
 } from '../utils/pendingFileChange'
-import { classifyFileByExtension } from '../utils/filePaneKind'
+import { filePreviewKindOf } from 'thefactory-tools/utils'
 import { useApi } from '../api/ApiContext'
 import { useActiveProject } from './ProjectsContext'
 import { ProjectResourceCache } from '../utils/projectResourceCache'
@@ -437,7 +437,7 @@ export function FilesProvider({ children }: { children: ReactNode }) {
     // Images / PDFs / unknown binaries go through the raw-bytes endpoint
     // (consumers fetch a blob URL). Skip the text read so we don't surface
     // a decode error in the FilePane's text branch for binary clicks.
-    const kind = classifyFileByExtension(selectedPath)
+    const kind = filePreviewKindOf(selectedPath)
     if (kind !== 'markdown' && kind !== 'html' && kind !== 'text') {
       return
     }

@@ -11,7 +11,7 @@ export const CHAT_RECORDING_TEXT = {
   sentKept: (names: string) => `Kept in the recording: ${names}`,
   sentIn: (names: string) => `In the message: ${names}`,
   tickLabel: (name: string) => `${name} in the message`,
-  marks: REPORT_ISSUE_TEXT.marks,
+  notes: (count: number) => (count === 1 ? '1 note' : `${count} notes`),
   remove: 'Remove the recording',
   expand: 'Show what goes in the message',
   collapse: 'Hide what goes in the message',

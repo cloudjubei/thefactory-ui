@@ -1,4 +1,4 @@
-import type { ChatRecordingRef, VideoMarkedMoment } from 'thefactory-tools/types'
+import type { ChatRecordingRef } from 'thefactory-tools/types'
 import type { ChatVideoAttachments } from '../../../headless'
 import { useProjectsOptional } from '../../../headless/contexts/ProjectsContext'
 import { recordingSentLine, sentRecordingTitle } from '../../../headless/utils/chatRecordingView'
@@ -8,8 +8,6 @@ import ChatVideoAttachment from './ChatVideoAttachment'
 
 export type SentRecordingsProps = {
   recordings: readonly ChatRecordingRef[]
-  /** The moments the message marked: those on a recording's clip show under its card. */
-  videoMarks?: VideoMarkedMoment[]
   /** Where the chat's clips play from. Absent, a recording shows its heading and line only. */
   videoAttachments?: ChatVideoAttachments
   /** `end` under a person's message, `start` under an agent's reply. */
@@ -17,13 +15,12 @@ export type SentRecordingsProps = {
 }
 
 /**
- * The recordings a message carried, under it: each clip's card with its length and play, the
- * moments marked on it with their notes, then what was recorded, about which project, and one
+ * The recordings a message carried, under it: each clip's card with its length and play, then
+ * what was recorded, about which project, and one
  * line naming what stayed in the recording and what went in the message.
  */
 export default function SentRecordings({
   recordings,
-  videoMarks,
   videoAttachments,
   align = 'end',
 }: SentRecordingsProps) {
@@ -57,7 +54,6 @@ export default function SentRecordings({
                 chat={videoAttachments}
                 place="sent"
                 fallback={null}
-                {...(videoMarks?.length ? { sentMarks: videoMarks } : {})}
               />
             ) : null}
             <div className="w-56 max-w-full rounded-md border border-(--border-subtle) bg-(--surface-overlay) py-1.5">

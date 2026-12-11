@@ -1,25 +1,20 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 
 import {
   useVideoPlayback,
   VIDEO_ATTACHMENT_TEXT,
-  VIDEO_MARK_TEXT,
   VIDEO_PLAYBACK_TEXT,
   VIDEO_TIMELINE_TEXT,
-  videoMarkTimeOf,
   videoPlayerWidthCss,
   videoTimelineRowAt,
   type ChatVideoSource,
-  type SentVideoMarkRow,
   type VideoAttachmentView,
   type VideoTimelineView,
 } from '../../../headless'
-import { formatVideoTime } from 'thefactory-tools/utils'
 import { useIsNarrowViewport } from '../../hooks/useIsNarrowViewport'
 import {
   IconClose,
   IconError,
-  IconFlag,
   IconInfo,
   IconListBullets,
   IconMaximize,
@@ -27,11 +22,9 @@ import {
   IconVideo,
 } from '../../icons'
 import ChatVideoPlayer, { type ChatVideoPlayerControl } from './ChatVideoPlayer'
-import SentVideoMarks from './SentVideoMarks'
 import VideoCostChip from './VideoCostChip'
 import VideoDetailsOpener from './VideoDetailsOpener'
 import VideoDetailsPanel from './VideoDetailsPanel'
-import VideoMarkPopover from './VideoMarkPopover'
 import VideoTimelineList from './VideoTimelineList'
 import VideoTimelineScreen from './VideoTimelineScreen'
 
@@ -50,21 +43,8 @@ export type SentVideoAttachmentProps = {
   timeline?: VideoTimelineView
   timelineOpen?: boolean
   onTimelineOpenChange?: (open: boolean) => void
-  /**
-   * Given, a playing video offers the flag, which marks the moment it is at for the next message,
-   * and each timeline row offers Mark, which marks its own.
-   */
-  onMark?: (timeSec: number, note: string) => void
-  /** The note of the mark already waiting at a moment, which marking it again opens with. */
-  markNoteAt?: (timeSec: number) => string | undefined
-  /** The moments the message marked on this video, under the card. */
-  marks?: SentVideoMarkRow[]
-  /** Opens the flag's popover at this moment once the video plays, for a showcase scene. */
-  initialMarkSec?: number
   /** Holds the playhead's row at this moment whatever plays, for a showcase scene. */
   fixedPlayheadSec?: number
-  /** Opens the note box on the timeline row at this time, for a showcase scene. */
-  initialRowMarkSec?: number
   /** Opens the close-up viewer on this close-up of the timeline, for a showcase scene. */
   initialCloseUpIndex?: number
 }
@@ -75,27 +55,17 @@ function OverlayButton({
   label,
   onClick,
   children,
-  pressed,
-  buttonRef,
 }: {
   label: string
   onClick: () => void
   children: ReactNode
-  /** A button that opens something says whether it is open, and is tinted while it is. */
-  pressed?: boolean
-  buttonRef?: { current: HTMLButtonElement | null }
 }) {
   return (
     <button
-      ref={buttonRef}
       type="button"
       aria-label={label}
       title={label}
-      {...(pressed !== undefined ? { 'aria-expanded': pressed, 'aria-haspopup': 'dialog' } : {})}
-      className={[
-        'flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-white focus-visible:outline-2 focus-visible:outline-white',
-        pressed ? 'bg-(--accent-primary)' : 'bg-black/60 hover:bg-black/80',
-      ].join(' ')}
+      className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-md bg-black/60 text-white hover:bg-black/80 focus-visible:outline-2 focus-visible:outline-white"
       onClick={onClick}
     >
       {children}
@@ -111,9 +81,7 @@ function OverlayButton({
  * Actions such as Save to project stay in the corner the whole time.
  *
  * Timeline opens the video's digest under the card, or as a screen of its own on a
- * small one; each time plays the video from there. The flag pauses it and marks the
- * moment for the next message; a row's Mark marks its moment the same way. The marks
- * a message carries are rows under the card.
+ * small one; each time plays the video from there.
  */
 export default function SentVideoAttachment({
   name,
@@ -126,12 +94,7 @@ export default function SentVideoAttachment({
   timeline,
   timelineOpen = false,
   onTimelineOpenChange,
-  onMark,
-  markNoteAt,
-  marks,
-  initialMarkSec,
   fixedPlayheadSec,
-  initialRowMarkSec,
   initialCloseUpIndex,
 }: SentVideoAttachmentProps) {
   const playback = useVideoPlayback(source, view.frame)
@@ -139,16 +102,12 @@ export default function SentVideoAttachment({
   const narrow = useIsNarrowViewport()
   const [tapped, setTapped] = useState(false)
   const [playheadSec, setPlayheadSec] = useState<number>()
-  const [markingSec, setMarkingSec] = useState<number>()
   const fullscreenRef = useRef<(() => void) | null>(null)
   const controlRef = useRef<ChatVideoPlayerControl | null>(null)
-  const flagRef = useRef<HTMLButtonElement | null>(null)
   const failed = view.state === 'failed'
   const preparing = view.state === 'preparing'
   const problem = state.failure ? VIDEO_PLAYBACK_TEXT.failure[state.failure] : undefined
-  const marking = markingSec !== undefined
-  const canMark = !!onMark && isOpen && !!state.source
-  const shown = showControls || tapped || marking
+  const shown = showControls || tapped
   const playhead = fixedPlayheadSec ?? (isOpen ? playheadSec : undefined)
   const playheadIndex =
     playhead !== undefined && timeline?.state === 'rows'
@@ -174,32 +133,9 @@ export default function SentVideoAttachment({
     else play({ atSec })
   }
 
-  const startMark = () => {
-    controlRef.current?.pause()
-    setMarkingSec(videoMarkTimeOf(controlRef.current?.time() ?? playheadSec ?? 0))
-  }
-
-  const endMark = () => {
-    setMarkingSec(undefined)
-    flagRef.current?.focus()
-  }
-
-  useEffect(() => {
-    if (initialMarkSec !== undefined && canMark) setMarkingSec(initialMarkSec)
-  }, [initialMarkSec, canMark])
-
-  useEffect(() => {
-    if (!isOpen) setMarkingSec(undefined)
-  }, [isOpen])
-
   const fold = timelineOpen && !narrow && timeline
   const wide = isOpen || !!fold
-  const listExtras = {
-    ...(onMark ? { onMark } : {}),
-    ...(markNoteAt ? { markNoteAt } : {}),
-    ...(initialRowMarkSec !== undefined ? { initialMarkSec: initialRowMarkSec } : {}),
-    ...(initialCloseUpIndex !== undefined ? { initialCloseUpIndex } : {}),
-  }
+  const listExtras = initialCloseUpIndex !== undefined ? { initialCloseUpIndex } : {}
 
   const card = (
     <div
@@ -273,16 +209,6 @@ export default function SentVideoAttachment({
           <span className="pointer-events-none absolute right-1 top-1 flex gap-1">
             {canPlay ? (
               <span className={`flex gap-1 ${chrome}`}>
-                {canMark ? (
-                  <OverlayButton
-                    label={VIDEO_MARK_TEXT.flag(name)}
-                    onClick={marking ? endMark : startMark}
-                    pressed={marking}
-                    buttonRef={flagRef}
-                  >
-                    <IconFlag className="h-[15px] w-[15px]" />
-                  </OverlayButton>
-                ) : null}
                 <OverlayButton label={VIDEO_PLAYBACK_TEXT.fullScreen(name)} onClick={goFullscreen}>
                   <IconMaximize className="h-4 w-4 [&_polyline]:stroke-white" />
                 </OverlayButton>
@@ -299,7 +225,7 @@ export default function SentVideoAttachment({
       </div>
       <div className="flex min-w-0 flex-col gap-0.5 px-2 py-1.5 text-[11px] leading-[15px] text-(--text-secondary)">
         <span className="flex min-w-0 items-center gap-1.5 font-medium text-(--text-primary)">
-          <span title={name} className="truncate">
+          <span title={name} className="min-w-0 truncate">
             {name}
           </span>
           {view.size ? (
@@ -374,16 +300,7 @@ export default function SentVideoAttachment({
 
   return (
     <>
-      {marks?.length ? (
-        <div className="flex max-w-full flex-col items-end">
-          <div className="flex w-fit max-w-full flex-col gap-1">
-            {card}
-            <SentVideoMarks name={name} rows={marks} onPlay={playFrom} />
-          </div>
-        </div>
-      ) : (
-        card
-      )}
+      {card}
       {timeline && onTimelineOpenChange && narrow ? (
         <VideoTimelineScreen
           isOpen={timelineOpen}
@@ -396,18 +313,6 @@ export default function SentVideoAttachment({
             playFrom(atSec)
           }}
           {...listExtras}
-        />
-      ) : null}
-      {marking && onMark ? (
-        <VideoMarkPopover
-          anchorRef={flagRef}
-          time={formatVideoTime(markingSec)}
-          note={markNoteAt?.(markingSec)}
-          onCancel={endMark}
-          onAdd={(note) => {
-            onMark(markingSec, note)
-            endMark()
-          }}
         />
       ) : null}
     </>

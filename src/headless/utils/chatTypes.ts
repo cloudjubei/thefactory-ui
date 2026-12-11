@@ -19,7 +19,6 @@ import type {
   LLMCostSourceKind,
   UsageCompletenessReason,
   UsageTokenFields,
-  VideoMarkedMoment,
 } from 'thefactory-tools/types'
 
 import type { AgentQuestion } from './agentQuestionTypes'
@@ -172,11 +171,9 @@ export type ChatMessageLike = {
   cliRunId?: string
   /** Files sent with a message, or an agent's reply showed: project-relative attachment paths. */
   files?: string[]
-  /** Moments the person marked on the chat's videos, each with the still that shows it. */
-  videoMarks?: VideoMarkedMoment[]
   /** Things pointed at on a page with a note each: the person's on their message, an agent's on its reply. */
   appNotes?: AppNote[]
-  /** Recordings kept in the chat that the person's message carries: each clip with its marks and what it holds. */
+  /** Recordings kept in the chat that the person's message carries: each clip with its notes and what it holds. */
   recordings?: ChatMessageRecordingLike[]
   /** On a call that started a subagent: what that subagent said and called, in order. */
   subagentMessages?: ChatMessageLike[]

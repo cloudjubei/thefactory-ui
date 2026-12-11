@@ -1,11 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import type { VideoMarkedMoment } from 'thefactory-tools/types'
 import { attachmentDisplayName } from 'thefactory-tools/utils'
 
 import {
-  composerVideoMarkRows,
-  sentVideoMarkRows,
-  videoMarkNoteAt,
   useChatVideoMedia,
   useVideoDigest,
   useVideoTimeline,
@@ -14,7 +10,6 @@ import {
   videoTimelineView,
   type ChatVideoAttachments,
 } from '../../../headless'
-import ComposerVideoMarks from './ComposerVideoMarks'
 import SentVideoAttachment from './SentVideoAttachment'
 import VideoAttachmentCard from './VideoAttachmentCard'
 
@@ -28,14 +23,11 @@ export type ChatVideoAttachmentProps = {
   fallback: ReactNode
   /** Buttons always shown in the poster's corner, as Save to project — `sent` only. */
   actions?: ReactNode
-  /** The moments the sent message marked, on this video or others — `sent` only. */
-  sentMarks?: VideoMarkedMoment[]
 }
 
 /**
  * A chat's video bound to its path: its chip follows the digest wherever it is shown. Its timeline
- * is read once it is opened or marks need its stills; in the composer the marks waiting for the
- * next message are listed under the card.
+ * is read once it is opened, with the chat's notes on its moments under the rows they fall in.
  */
 export default function ChatVideoAttachment({
   path,
@@ -44,25 +36,20 @@ export default function ChatVideoAttachment({
   onRemove,
   fallback,
   actions,
-  sentMarks,
 }: ChatVideoAttachmentProps) {
   const { digest, missing } = useVideoDigest(chat, path)
   const view = useMemo(() => videoAttachmentView(digest), [digest])
   const { stillUrl: posterUrl, source } = useChatVideoMedia(chat, path, view.poster)
   const [timelineOpen, setTimelineOpen] = useState(false)
-  const marks = chat.marks
-  const composerMarked = place === 'composer' && !!marks?.items.some((one) => one.video === path)
-  const sentMarked = place === 'sent' && !!sentMarks?.some((one) => one.video === path)
-  const timeline = useVideoTimeline(chat, path, timelineOpen || composerMarked || sentMarked)
-  const chatSentMarks = chat.sentMarks
-  const composerItems = marks?.items
+  const timeline = useVideoTimeline(chat, path, timelineOpen)
+  const { sentNotes, composerNotes } = chat
   const timelineShown = useMemo(
     () =>
       videoTimelineView(
         timeline,
-        place === 'sent' ? videoTimelineMarksOf(path, chatSentMarks, composerItems) : undefined,
+        place === 'sent' ? videoTimelineMarksOf(path, sentNotes, composerNotes) : undefined,
       ),
-    [timeline, place, path, chatSentMarks, composerItems],
+    [timeline, place, path, sentNotes, composerNotes],
   )
   const name = attachmentDisplayName(path)
   if (missing) return <>{fallback}</>
@@ -79,17 +66,10 @@ export default function ChatVideoAttachment({
         timeline={timelineShown}
         timelineOpen={timelineOpen}
         onTimelineOpenChange={setTimelineOpen}
-        {...(marks
-          ? {
-              onMark: (timeSec, note) => marks.add({ video: path, timeSec, note }),
-              markNoteAt: (timeSec) => videoMarkNoteAt(marks.items, path, timeSec),
-            }
-          : {})}
-        {...(sentMarked ? { marks: sentVideoMarkRows(sentMarks, path, timeline) } : {})}
       />
     )
   }
-  const card = (
+  return (
     <VideoAttachmentCard
       name={name}
       view={view}
@@ -97,16 +77,5 @@ export default function ChatVideoAttachment({
       {...(onRemove ? { onRemove } : {})}
       {...setup}
     />
-  )
-  if (!composerMarked || !marks) return card
-  return (
-    <div className="flex max-w-full flex-col gap-1">
-      {card}
-      <ComposerVideoMarks
-        rows={composerVideoMarkRows(marks.items, path, timeline)}
-        onNote={marks.setNote}
-        onRemove={marks.remove}
-      />
-    </div>
   )
 }

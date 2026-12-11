@@ -64,3 +64,24 @@ export function liveAgentAppNotes(
     ...[...live.changed.values()].filter((note) => !held.has(note.id)),
   ]
 }
+
+/**
+ * The agent's notes to show, reply by reply: each stored reply's notes changed or left out as the
+ * socket said since (a reply left with none dropped), then the ones it added that no reply holds yet, as the reply being written.
+ */
+export function liveAgentAppNoteReplies(
+  stored: readonly (readonly AppNote[])[],
+  live: LiveAgentAppNotes,
+): readonly (readonly AppNote[])[] {
+  if (live.changed.size === 0 && live.removed.size === 0) return stored
+  const held = new Set(stored.flatMap((reply) => reply.map((note) => note.id)))
+  const added = [...live.changed.values()].filter((note) => !held.has(note.id))
+  const replies = stored
+    .map((reply) =>
+      reply.flatMap((note) =>
+        live.removed.has(note.id) ? [] : [live.changed.get(note.id) ?? note],
+      ),
+    )
+    .filter((reply) => reply.length > 0)
+  return added.length > 0 ? [...replies, added] : replies
+}

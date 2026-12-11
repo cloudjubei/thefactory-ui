@@ -27,6 +27,9 @@ import GroupSignOff from './GroupSignOff'
 import GroupSignOffDemo from './GroupSignOffDemo'
 import TestWithMeCard from './TestWithMeCard'
 
+/** A group's sign-off takes proof against no feature of its own: its repos' runs carry them. */
+const NO_PROOF_FEATURES = { features: [] }
+
 export type GroupSignOffSectionProps = {
   /** The host's model chip, for the agent "Test with me" starts its helper on. */
   renderModelChip?: (slot: RunModelChipSlot) => ReactNode
@@ -66,8 +69,12 @@ export default function GroupSignOffSection({
   const signOffFiles = useSignOffFiles()
   const { refresh } = signOff
   const addFile = useCallback(
-    async (target: SignOffFileTarget, file: Parameters<UseSignOffFiles['add']>[1]) => {
-      const added = await signOffFiles.add(target, file)
+    async (
+      target: SignOffFileTarget,
+      file: Parameters<UseSignOffFiles['add']>[1],
+      proof?: Parameters<UseSignOffFiles['add']>[2],
+    ) => {
+      const added = await signOffFiles.add(target, file, proof)
       if (added) void refresh()
       return added
     },
@@ -152,6 +159,7 @@ export default function GroupSignOffSection({
         onResumeComplete={signOff.resumeComplete}
         onRetry={signOff.retry}
         onBringInPushed={signOff.bringInPushed}
+        onRemoveAttachment={signOff.removeAttachment}
         onResolveBase={signOff.resolveBase}
         onDownload={download}
         onOpenRun={onOpenLegRun}
@@ -160,7 +168,11 @@ export default function GroupSignOffSection({
         ticketUpdate={
           <div className="flex min-w-0 flex-col gap-2">
             {!screen.reviewHandoff ? (
-              <SignOffFileAdd places={filePlaces} files={{ ...signOffFiles, add: addFile }} />
+              <SignOffFileAdd
+                places={filePlaces}
+                files={{ ...signOffFiles, add: addFile }}
+                proof={NO_PROOF_FEATURES}
+              />
             ) : null}
             {!screen.reviewHandoff ? (
               <GroupTicketUpdatePanel

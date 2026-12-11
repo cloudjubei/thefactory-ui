@@ -121,6 +121,7 @@ export const REMOTE_BROWSER_AGENT_TEXT = {
   picking: (label: string) => `Picking ${label}`,
   pickingSomething: 'Picking on the page',
   marking: 'Marking an area',
+  capturing: 'Taking a picture',
   scrolling: (direction: string) => `Scrolling ${direction}`,
   scrollingTo: (label: string) => `Scrolling to ${label}`,
   scrollingPage: 'Scrolling the page',

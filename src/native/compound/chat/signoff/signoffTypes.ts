@@ -27,6 +27,8 @@ export type InlineVideoHandle = {
   seek?: (atSec: number) => void
   /** Stops where it is, for the flag. */
   pause?: () => void
+  /** Plays on from where it is: a bar of the caller's own. */
+  play?: () => void
   /** Where the playhead is now. */
   time?: () => number
 }
@@ -46,6 +48,13 @@ export type InlineVideo = {
   onTimeChange?: (atSec: number) => void
   /** How long the video runs, once the player knows. */
   onDuration?: (durationSec: number) => void
+  /**
+   * False: the player draws no controls of its own, since the caller has its bar (a file's viewer,
+   * with its notes' flags) and plays, pauses and seeks through the handle. Left out, it shows them.
+   */
+  controls?: boolean
+  /** True: it plays without sound until this turns false (a tile's callout starts so). */
+  muted?: boolean
 }
 
 /**

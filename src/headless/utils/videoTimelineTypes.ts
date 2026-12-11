@@ -1,6 +1,5 @@
 import type {
   VideoCloseUp,
-  VideoMarkedMoment,
   VideoTimeline,
   VideoTimelineAction,
   VideoTimelineSound,
@@ -75,10 +74,10 @@ export type VideoTimelineMarkLine = {
   tag: string
 }
 
-/** A mark of one video, as the timeline takes it. */
-export type VideoTimelineMarkInput = Pick<VideoMarkedMoment, 'timeSec' | 'note'>
+/** A moment a note points at on one video, as the timeline takes it. */
+export type VideoTimelineMarkInput = { timeSec: number; note?: string }
 
-/** One video's marks: those its chat's messages sent, and those waiting in the composer. */
+/** One video's noted moments: those its chat's messages sent, and those waiting in the composer. */
 export type VideoTimelineMarks = {
   sent: readonly VideoTimelineMarkInput[]
   composer: readonly VideoTimelineMarkInput[]

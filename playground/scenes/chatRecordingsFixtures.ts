@@ -1,5 +1,5 @@
-import type { ChatRecordingRef, VideoMarkedMoment } from 'thefactory-tools/types'
-import type { AppNote, ChatVideoMarkDraft, ProjectsContextValue } from 'thefactory-ui/headless'
+import type { ChatRecordingRef } from 'thefactory-tools/types'
+import type { AppNote, ProjectsContextValue } from 'thefactory-ui/headless'
 import type { GetProjectResponse } from '../../src/headless/api/generated'
 import { REPORT_NOTES, REPORT_PROJECTS, REPORT_SOURCE } from './reportIssueFixtures'
 
@@ -28,16 +28,20 @@ export const RECORDING_NO_PROJECT: ChatRecordingRef = {
   source: { ...REPORT_SOURCE },
 }
 
-/** The two marks made while recording, as the composer holds them. */
-export const RECORDING_MARKS: ChatVideoMarkDraft[] = [
-  { video: RECORDING_CLIP, timeSec: 4, note: 'Pressed Run sign-off' },
-  { video: RECORDING_CLIP, timeSec: 13, note: '' },
-]
+const moment = (id: string, timeSec: number, comment: string): AppNote => ({
+  id,
+  projectId: 'thefactory-ui',
+  comment,
+  targets: [{ kind: 'moment', timeSec }],
+  source: { kind: 'attachment', file: RECORDING_CLIP, media: 'video', title: 'recording.webm' },
+  author: 'person',
+  kind: 'mark',
+})
 
-/** The marks as a sent message keeps them. */
-export const RECORDING_SENT_MARKS: VideoMarkedMoment[] = [
-  { video: RECORDING_CLIP, timeSec: 4, note: 'Pressed Run sign-off' },
-  { video: RECORDING_CLIP, timeSec: 13, note: '' },
+/** The two moments marked while recording, as notes on the clip. */
+export const RECORDING_MOMENTS: AppNote[] = [
+  moment('mark-1', 4, 'Pressed Run sign-off'),
+  moment('mark-2', 13, ''),
 ]
 
 /** The report's notes on Overseer itself, about TheFactory UI. */

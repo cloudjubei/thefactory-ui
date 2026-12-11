@@ -93,3 +93,6 @@ export const REPORT_ISSUE_TEXT = {
   openSettings: 'Open settings',
   screenFailed: 'The screen could not be recorded.',
 } as const
+
+/** A marked moment is kept to a tenth of a second: a player's time is finer than a person can point. */
+export const REPORT_ISSUE_MOMENT_STEPS_PER_SEC = 10

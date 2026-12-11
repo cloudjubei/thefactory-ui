@@ -1,10 +1,17 @@
 import { describe, expect, it } from 'vitest'
+import { NEEDS_YOU_PROVEN_SUMMARY } from 'thefactory-tools/constants'
 import { processNeedsYouItemId } from 'thefactory-tools/utils'
 import type { ProcessNeedsYouResolution } from 'thefactory-tools/types'
 
-import { runNeedsYouDiscussDraft, runNeedsYouTriageBrief, runNeedsYouView } from './runNeedsYouView'
+import {
+  runNeedsYouDiscussDraft,
+  runNeedsYouProvingCard,
+  runNeedsYouTriageBrief,
+  runNeedsYouView,
+} from './runNeedsYouView'
 import {
   NEEDS_YOU_ALL_DECIDED,
+  NEEDS_YOU_COVERED_OUTCOME,
   NEEDS_YOU_FINE_OUTCOME,
   NEEDS_YOU_NOTHING,
   NEEDS_YOU_QUOTE_HEADING,
@@ -158,6 +165,66 @@ describe('runNeedsYouView', () => {
       OWN,
     ).cards
     expect(card.outcome).toBe('New story “Test robustness” created')
+  })
+})
+
+describe('an item covered by filed proof', () => {
+  it('is settled, says it is covered by the proof in the person’s words, and carries the ids', () => {
+    const [card] = runNeedsYouView(
+      [CACHING],
+      settled(CACHING, {
+        decidedBy: 'person',
+        summary: 'Passing run',
+        evidenceIds: ['ev-1', 'ev-2'],
+      }),
+      OWN,
+    ).cards
+    expect(card).toMatchObject({
+      open: false,
+      outcome: NEEDS_YOU_COVERED_OUTCOME('Passing run'),
+      evidenceIds: ['ev-1', 'ev-2'],
+    })
+  })
+
+  it('covers an item the agent deferred once proof is cited', () => {
+    const view = runNeedsYouView(
+      [CACHING],
+      settled(CACHING, { decidedBy: 'agent', evidenceIds: ['ev-1'] }),
+      OWN,
+    )
+    expect(view).toMatchObject({ openCount: 0, summary: NEEDS_YOU_ALL_DECIDED })
+    expect(view.cards[0]?.outcome).toBe(NEEDS_YOU_COVERED_OUTCOME(undefined))
+  })
+
+  it('says only that it is covered when the backend recorded its own words for it', () => {
+    const [card] = runNeedsYouView(
+      [CACHING],
+      settled(CACHING, { summary: NEEDS_YOU_PROVEN_SUMMARY, evidenceIds: ['ev-1'] }),
+      OWN,
+    ).cards
+    expect(card?.outcome).toBe(NEEDS_YOU_COVERED_OUTCOME(undefined))
+  })
+
+  it('carries no ids on an item settled in words alone', () => {
+    const [card] = runNeedsYouView([CACHING], settled(CACHING), OWN).cards
+    expect(card).not.toHaveProperty('evidenceIds')
+  })
+})
+
+describe('runNeedsYouProvingCard', () => {
+  const [open] = runNeedsYouView([CACHING], undefined, OWN).cards
+
+  it('shows an open item covered at once while its proof is filed', () => {
+    expect(runNeedsYouProvingCard(open!, 'Passing run')).toMatchObject({
+      open: false,
+      outcome: NEEDS_YOU_COVERED_OUTCOME('Passing run'),
+    })
+  })
+
+  it('leaves a card alone with nothing being filed, or one already settled', () => {
+    expect(runNeedsYouProvingCard(open!, undefined)).toBe(open)
+    const [done] = runNeedsYouView([CACHING], settled(CACHING), OWN).cards
+    expect(runNeedsYouProvingCard(done!, 'Passing run')).toBe(done)
   })
 })
 

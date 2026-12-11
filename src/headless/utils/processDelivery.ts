@@ -334,15 +334,23 @@ export function processMergeRows(data: ProcessDeliveryData | undefined): Process
 
 /**
  * Each repo's base standing at a run's sign-off, with "Bring in <base>" while
- * it conflicts; the runs in `resolving` show it on its way. Only the repos the
+ * it conflicts and "Bring them in" while commits were pushed to its pull
+ * request since publish; the runs in `resolving` and `bringingInPushed` show
+ * each on its way. Only the repos the
  * host says a standing of. Pure.
  */
 export function processSignOffBaseRows(
   data: ProcessDeliveryData | undefined,
   resolving: readonly string[],
+  bringingInPushed: readonly string[] = [],
 ): ProcessSignOffBaseRow[] {
   return (data?.repos ?? []).flatMap((repo) => {
-    const base = signOffBaseStandingRow(repo, repo.baseBranch, resolving.includes(repo.runId))
+    const base = signOffBaseStandingRow(
+      repo,
+      repo.baseBranch,
+      resolving.includes(repo.runId),
+      bringingInPushed.includes(repo.runId),
+    )
     return base ? [{ runId: repo.runId, projectId: repo.projectId, name: repo.name, base }] : []
   })
 }

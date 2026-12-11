@@ -201,6 +201,8 @@ export interface ProcessDeliveryState {
   legs: Readonly<Record<string, ProcessLegPublish>>
   /** The runs whose base is being brought in at their sign-off, from the press until the host answers. */
   resolvingBase: readonly string[]
+  /** Runs whose commits pushed since publish are being brought in, from the press until the host answers. */
+  bringingInPushed: readonly string[]
   /** Bringing the base in at the publish gate, from the press until the gate is answered. */
   bringingInBase: boolean
 }

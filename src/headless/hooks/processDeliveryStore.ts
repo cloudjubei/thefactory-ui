@@ -15,7 +15,11 @@ import {
   processPublishEditsChanged,
 } from '../utils/processDelivery'
 import { PROCESS_PUBLISH_COPY } from '../utils/processDeliveryConstants'
-import { SIGN_OFF_BASE_STANDING_COPY } from '../utils/signOffBaseStandingConstants'
+import { bringInProcessRunPushed } from '../api/processRunBringInPushedApi'
+import {
+  SIGN_OFF_BASE_STANDING_COPY,
+  SIGN_OFF_PUSHED_COPY,
+} from '../utils/signOffBaseStandingConstants'
 import type {
   ProcessDeliveryData,
   ProcessDeliveryState,
@@ -33,6 +37,7 @@ const EMPTY: ProcessDeliveryState = {
   actionError: null,
   legs: {},
   resolvingBase: [],
+  bringingInPushed: [],
   bringingInBase: false,
 }
 
@@ -203,6 +208,32 @@ export class ProcessDeliveryStore {
       return false
     } finally {
       this._set({ resolvingBase: this._state.resolvingBase.filter((id) => id !== runId) })
+    }
+  }
+
+  /**
+   * Bring in what was pushed to a run's pull request since publish, at its
+   * sign-off: shown on its way at once and read again once the host answers;
+   * put back with why when refused. Sent once however often it is pressed;
+   * nothing is sent unless its repo shows commits pushed.
+   */
+  bringInPushed = async (runId: string): Promise<boolean> => {
+    const repo = this._state.data?.repos.find((r) => r.runId === runId)
+    if (!repo?.baseStandingView?.pushed || this._state.bringingInPushed.includes(runId)) {
+      return false
+    }
+    this._set({ bringingInPushed: [...this._state.bringingInPushed, runId], actionError: null })
+    try {
+      await bringInProcessRunPushed(runId, this._client())
+      await this.refresh()
+      return true
+    } catch (err) {
+      this._set({ actionError: extractErrorMessage(err, SIGN_OFF_PUSHED_COPY.bringInFailed) })
+      return false
+    } finally {
+      this._set({
+        bringingInPushed: this._state.bringingInPushed.filter((id) => id !== runId),
+      })
     }
   }
 

@@ -36,3 +36,9 @@ export const PENDING_STACK_TEXT = {
   attachmentsOnly: 'Attachments only',
   queueButton: 'Add to pending — sent when the agent finishes',
 } as const
+
+/** The retired field drafts kept marked video moments in, before they became notes. */
+export const CHAT_DRAFT_RETIRED_MARKS_FIELD = 'videoMarks'
+
+/** A note made from a draft's marked moment is `mark-1`, `mark-2`, the next free number. */
+export const CHAT_DRAFT_MARK_NOTE_ID_PREFIX = 'mark-'

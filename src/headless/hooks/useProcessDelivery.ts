@@ -47,6 +47,8 @@ export type UseProcessDelivery = {
   signOffBase: ProcessSignOffBaseRow[]
   /** Bring a run's base in at its sign-off, shown on its way at once. Resolves `false` when refused. */
   resolveBase: (runId: string) => Promise<boolean>
+  /** Bring in what was pushed to a run's pull request since publish, shown on its way at once. Resolves `false` when refused. */
+  bringInPushed: (runId: string) => Promise<boolean>
   /** Bringing the base in at the publish gate is on its way. */
   bringingInBase: boolean
   /** Bring the base in at the publish gate by answering it with `answer`, shown on its way at once. */
@@ -116,9 +118,10 @@ export function useProcessDelivery(
       publishWhenReady: store?.publishWhenReady ?? NO_PUBLISH,
       withdrawPublishWhenReady: store?.withdrawPublishWhenReady ?? NO_PUBLISH,
       signOffBase: state?.data
-        ? processSignOffBaseRows(state.data, state.resolvingBase)
+        ? processSignOffBaseRows(state.data, state.resolvingBase, state.bringingInPushed)
         : NO_BASE_ROWS,
       resolveBase: store?.resolveBase ?? NO_PUBLISH,
+      bringInPushed: store?.bringInPushed ?? NO_PUBLISH,
       bringingInBase: state?.bringingInBase ?? false,
       bringInBase: store?.bringInBase ?? NO_PUBLISH,
       actionError: state?.actionError ?? null,

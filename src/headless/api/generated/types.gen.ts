@@ -2123,36 +2123,20 @@ export type CompletionSystemMessage = {
   error?: string
 }
 
-export type VideoMark = {
-  timeSec: number
-  note?: string
-}
-
-export type VideoMarkStill = {
-  timeSec: number
-  file: string
-}
-
-export type VideoMarkedMoment = VideoMark & {
-  video: string
-  still?: {
-    timeSec: number
-    file: string
-  }
-}
-
 export type CompletionImage = {
   base64?: string
   mediaType?: string
   url?: string
 }
 
+export type ChatAppNoteRectSpace = 'app-viewport' | 'media-px' | 'page-pt'
+
 export type ChatAppNoteRect = {
   x: number
   y: number
   width: number
   height: number
-  space: 'app-viewport'
+  space: ChatAppNoteRectSpace
 }
 
 export type ChatAppElementDetails = {
@@ -2169,6 +2153,14 @@ export type ChatAppElementDetails = {
   }
 }
 
+export type ChatAppNoteLinesTarget = {
+  kind: 'lines'
+  startLine: number
+  endLine: number
+  quote?: string
+  selection?: string
+}
+
 export type ChatAppNoteTarget =
   | {
       kind: 'element'
@@ -2179,7 +2171,7 @@ export type ChatAppNoteTarget =
         y: number
         width: number
         height: number
-        space: 'app-viewport'
+        space: ChatAppNoteRectSpace
       }
       details?: {
         tag?: string
@@ -2198,7 +2190,21 @@ export type ChatAppNoteTarget =
   | {
       kind: 'area'
       rect: ChatAppNoteRect
+      page?: number
+      wholePage?: true
     }
+  | {
+      kind: 'moment'
+      timeSec: number
+      rect?: {
+        x: number
+        y: number
+        width: number
+        height: number
+        space: ChatAppNoteRectSpace
+      }
+    }
+  | ChatAppNoteLinesTarget
 
 export type ChatAppNotePageSource = {
   kind: 'app' | 'website'
@@ -2212,7 +2218,19 @@ export type ChatAppNoteOverseerSource = {
   title: string
 }
 
-export type ChatAppNoteSource = ChatAppNotePageSource | ChatAppNoteOverseerSource
+export type ChatAppNoteMedia = 'image' | 'video' | 'document' | 'html'
+
+export type ChatAppNoteAttachmentSource = {
+  kind: 'attachment'
+  file: string
+  media: ChatAppNoteMedia
+  title?: string
+}
+
+export type ChatAppNoteSource =
+  | ChatAppNotePageSource
+  | ChatAppNoteOverseerSource
+  | ChatAppNoteAttachmentSource
 
 export type ChatAppNoteAuthor = 'person' | 'agent'
 
@@ -2228,7 +2246,7 @@ export type ChatAppNote = {
   comment: string
   targets: Array<ChatAppNoteTarget>
   screenshotFile?: string
-  source?: ChatAppNotePageSource | ChatAppNoteOverseerSource
+  source?: ChatAppNotePageSource | ChatAppNoteOverseerSource | ChatAppNoteAttachmentSource
   author?: 'person' | 'agent'
   kind?: 'pick' | 'mark' | 'capture'
 }
@@ -2337,7 +2355,6 @@ export type CompletionUserMessage = {
     repeats?: number
   }
   files?: Array<string>
-  videoMarks?: Array<VideoMarkedMoment>
   images?: Array<CompletionImage>
   appNotes?: Array<ChatAppNote>
   recordings?: Array<ChatRecordingRef>
@@ -2892,6 +2909,11 @@ export type AppNoteMarkArea = {
   y?: number
   width?: number
   height?: number
+  timeSec?: number
+  page?: number
+  startLine?: number
+  endLine?: number
+  selection?: string
   ref?: string
   selector?: string
 }
@@ -2910,22 +2932,71 @@ export type AppNoteScrollTo = {
 export type AppNoteLookAt = {
   ref?: string
   selector?: string
+  timeSec?: number
+  page?: number
+  startLine?: number
+  endLine?: number
 }
 
-export type AppNoteLooked = {
-  sessionId: string
-  url: string
-  title: string
-  picture: string
+export type AppNoteLinesText = {
+  startLine: number
+  endLine: number
+  text: string
+  notice?: string
+}
+
+export type AppNoteLinesRead = {
+  startLine: number
+  endLine: number
+  text: string
+  notice?: string
+  file: string
+  media: 'document'
+  lineCount: number
+}
+
+export type AppNoteLooked =
+  | ({
+      picture: string
+    } & (
+      | {
+          sessionId: string
+          url: string
+          title: string
+        }
+      | {
+          file: string
+          media: ChatAppNoteMedia
+        }
+    ))
+  | AppNoteLinesRead
+
+export type AppNoteLinesRefused = 'unreadable' | 'tooLarge' | 'notText'
+
+export type AppNoteFileLines =
+  | {
+      ok: true
+      lines: Array<string>
+    }
+  | {
+      ok: false
+      refused: AppNoteLinesRefused
+    }
+
+export type AppNoteCaptureAt = {
+  timeSec?: number
+  page?: number
+  startLine?: number
+  endLine?: number
+  x?: number
+  y?: number
+  width?: number
+  height?: number
 }
 
 export type AppNotePageOptions = {
   sessionId?: string
-}
-
-export type AppNoteOptions = {
-  sessionId?: string
-  picture?: boolean
+  file?: string
 }
 
 export type UiSessionHolder =
@@ -2942,10 +3013,28 @@ export type AppNotePage = {
   holder: 'person' | 'agent'
   url: string
   title: string
-  kind: 'app' | 'website' | 'overseer'
+  kind: 'app' | 'website' | 'attachment'
+  file?: string
+  runScripts?: boolean
   snapshot?: string
   snapshotError?: string
 }
+
+export type AppNoteAttachmentView = {
+  file: string
+  media: ChatAppNoteMedia
+  title: string
+  width?: number
+  height?: number
+  durationSec?: number
+  pages?: Array<{
+    width: number
+    height: number
+  }>
+  lineCount?: number
+}
+
+export type AppNoteOpened = AppNotePage | AppNoteAttachmentView
 
 export type ChatAppNoteKindLabel = 'Pick' | 'Mark' | 'Capture'
 
@@ -2956,7 +3045,8 @@ export type AppNoteListed = {
   author: ChatAppNoteAuthor
   kind: ChatAppNoteKindLabel
   label: string
-  page: string
+  where: string
+  file?: string
   comment: string
   selector?: string
   screenshotFile?: string
@@ -2981,10 +3071,17 @@ export type AppNoteShown = {
   noteId: string
 }
 
-export type AppNoteActivityAction = 'opening' | 'reading' | 'picking' | 'marking' | 'scrolling'
+export type AppNoteActivityAction =
+  | 'opening'
+  | 'reading'
+  | 'picking'
+  | 'marking'
+  | 'scrolling'
+  | 'capturing'
 
 export type AppNoteActivity = {
-  sessionId: string
+  sessionId?: string
+  file?: string
   action: AppNoteActivityAction
   phase: 'start' | 'end'
   label?: string
@@ -2993,6 +3090,12 @@ export type AppNoteActivity = {
     y: number
     width: number
     height: number
+    timeSec?: number
+    page?: number
+  }
+  lines?: {
+    startLine: number
+    endLine: number
   }
 }
 
@@ -3000,6 +3103,76 @@ export type AppNoteChange = {
   action: 'added' | 'updated' | 'removed' | 'shown'
   note: ChatAppNote
   sessionId?: string
+}
+
+export type AppNoteAttachment = AppNoteAttachmentView & {
+  path: string
+}
+
+export type AppNoteBox = {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+export type AppNoteSize = {
+  width: number
+  height: number
+}
+
+export type AppNotePdfTextItem = {
+  str: string
+  transform: Array<number>
+  width: number
+  height: number
+  hasEOL?: boolean
+}
+
+export type AppNoteTextRun = {
+  str: string
+  x: number
+  y: number
+  width: number
+  height: number
+  endsLine?: boolean
+}
+
+export type AppNotePageText = {
+  width: number
+  height: number
+  runs: Array<AppNoteTextRun>
+}
+
+export type AppNoteOutlineEntry = {
+  title: string
+  level: number
+  page: number | unknown
+}
+
+export type AppNoteDocumentText = {
+  pages: Array<AppNotePageText>
+  outline: Array<AppNoteOutlineEntry>
+}
+
+export type AppNoteWhole = {
+  kind: 'whole'
+  timeSec?: number
+  page?: number
+}
+
+export type AppNoteHtmlUrl = {
+  url: string
+  expiresAt: string
+}
+
+export type AppNoteFileUrlParts = {
+  runScripts?: boolean
+  expiresAt?: string
+}
+
+export type FileAt = AppNoteCaptureAt & {
+  selection?: string
 }
 
 export type BackgroundJobRoute = 'api-run' | 'cli-run' | 'api-chat'
@@ -3303,8 +3476,10 @@ export type ToolName =
   | 'getGroupAgentTypeSlotDefaults'
   | 'saveGroupAgentTypeSlotDefaults'
   | 'appNoteOpenPage'
+  | 'appNoteOpenAttachment'
   | 'appNotePick'
   | 'appNoteMark'
+  | 'appNoteCapture'
   | 'appNoteScroll'
   | 'appNoteLook'
   | 'appNoteList'
@@ -4490,7 +4665,6 @@ export type Chat = {
     handoffFrom?: string
     startsContext?: true
     appNotes?: Array<ChatAppNote>
-    videoMarks?: Array<VideoMarkedMoment>
     recordings?: Array<ChatRecordingRef>
     answersHandoffFrom?: string
     backgroundResults?: Array<{
@@ -4652,12 +4826,27 @@ export type ChatSummary = {
   interruptedToolCalls: number
 }
 
+export type FilePreviewForm = 'lines' | 'pages' | 'picture' | 'video' | 'webPage' | 'none'
+
+export type ChatAppNoteDocumentForm = 'lines' | 'pages'
+
 export type ChatAppNotePageInput = {
   id: string
   projectId: string
   comment: string
   target: ChatAppNoteTarget
-  page: ChatAppNoteSource
+  page: ChatAppNotePageSource | ChatAppNoteOverseerSource
+  screenshotFile?: string
+  author?: 'person' | 'agent'
+  kind?: 'pick' | 'mark' | 'capture'
+}
+
+export type ChatAppNoteAttachmentInput = {
+  id: string
+  projectId: string
+  comment: string
+  target: ChatAppNoteTarget | Array<ChatAppNoteTarget>
+  source: ChatAppNoteAttachmentSource
   screenshotFile?: string
   author?: 'person' | 'agent'
   kind?: 'pick' | 'mark' | 'capture'
@@ -4752,7 +4941,6 @@ export type ChatCreateInput = {
     handoffFrom?: string
     startsContext?: true
     appNotes?: Array<ChatAppNote>
-    videoMarks?: Array<VideoMarkedMoment>
     recordings?: Array<ChatRecordingRef>
     answersHandoffFrom?: string
     backgroundResults?: Array<{
@@ -4892,7 +5080,6 @@ export type ChatEditInput = {
     handoffFrom?: string
     startsContext?: true
     appNotes?: Array<ChatAppNote>
-    videoMarks?: Array<VideoMarkedMoment>
     recordings?: Array<ChatRecordingRef>
     answersHandoffFrom?: string
     backgroundResults?: Array<{
@@ -8850,8 +9037,18 @@ export type LockedPlatformPackage = {
   integrity: string
 }
 
+export type NativeExecutableFormat = 'elf' | 'mach-o' | 'pe'
+
+export type LockedInstallScriptPackage = {
+  path: string
+  resolved: string
+  integrity: string
+  bins: Array<string>
+}
+
 export type PlatformPackagesOutcome = {
   added: Array<string>
+  restored: Array<string>
   failed: Array<{
     path: string
     reason: string
@@ -11284,6 +11481,7 @@ export type ConnectorWriteConfiguration = {
       [key: string]: string
     }
   }
+  writeBack: boolean
 }
 
 export type ConnectorWritePolicyReason =
@@ -11292,6 +11490,7 @@ export type ConnectorWritePolicyReason =
   | 'project-scoped-jira'
   | 'classic-jira-basic'
   | 'read-only-binding'
+  | 'write-back-off'
   | 'connection-unavailable'
   | 'unsupported-provider'
   | 'invalid-configuration'
@@ -12311,6 +12510,10 @@ export type ModelChoice =
 
 export type ProjectOverviewModelSetting = {
   model: ModelChoice | unknown
+}
+
+export type AttachedHtmlSettings = {
+  runScripts: boolean
 }
 
 export type ResearchVerdictStatus =
@@ -14225,6 +14428,13 @@ export type EventLoopBlockedReport = {
   asleep: boolean | unknown
   loadAverage: number
   rssBytes: number
+  majorPageFaults: number
+  involuntaryContextSwitches: number
+}
+
+export type ProcessFaultCounters = {
+  majorPageFaults: number
+  involuntaryContextSwitches: number
 }
 
 export type LateTickInput = {
@@ -14971,6 +15181,8 @@ export type PdfExtraction = {
   failure?: 'encrypted' | 'no-text' | 'unparseable' | 'unavailable' | 'too-large' | 'timeout'
   error?: string
 }
+
+export type FilePreviewKind = 'markdown' | 'html' | 'text' | 'image' | 'pdf' | 'video' | 'binary'
 
 export type FilesResult = {
   [key: string]: string | Array<string>
@@ -17028,6 +17240,22 @@ export type HostPathInspection = {
   gitBranch?: string
   suggestedId?: string
   suggestedTitle?: string
+}
+
+export type HostPressureLevel = 'normal' | 'warn' | 'critical' | 'unknown'
+
+export type HostMemorySample = {
+  memorystatusLevel?: number
+  pressureLevel: HostPressureLevel
+  sampledAt?: number
+}
+
+export type HostPressureSnapshot = {
+  memorystatusLevel?: number
+  pressureLevel: 'normal' | 'warn' | 'critical' | 'unknown'
+  sampledAt?: number
+  loadPerCore: number
+  ageMs?: number
 }
 
 export type SuspendedGapInput = {
@@ -20706,6 +20934,14 @@ export type ProcessWaitingAsk = {
 
 export type ProcessChecksScopeAsk = 'full'
 
+export type ProcessBaseCatchUpPoint = 'verify' | 'publish'
+
+export type ProcessBaseCatchUp = {
+  before: ProcessBaseCatchUpPoint
+  stepId: string
+  baseSha: string
+}
+
 export type ProcessProofPlanChange = {
   featureId?: string
   stepId?: string
@@ -21132,6 +21368,8 @@ export type ProcessBaseUpdate = {
   sha: string
   at: number
   exportsUnchecked?: Array<string>
+  before?: 'verify' | 'publish'
+  touchesWork?: boolean
 }
 
 export type ProcessEntryCost = {
@@ -21391,6 +21629,11 @@ export type ProcessLedgerEntry = {
   rechecks?: string
   checksScope?: 'full'
   gateChecks?: string
+  baseCatchUp?: {
+    before: ProcessBaseCatchUpPoint
+    stepId: string
+    baseSha: string
+  }
   override?: {
     definitionChoice?: 'frozen' | 'current'
     definitions?: {
@@ -21628,6 +21871,8 @@ export type ProcessLedgerEntry = {
     sha: string
     at: number
     exportsUnchecked?: Array<string>
+    before?: 'verify' | 'publish'
+    touchesWork?: boolean
   }
   baseConflict?: {
     baseRef: string
@@ -22118,6 +22363,11 @@ export type ProcessPendingEntry = {
   rechecksEntryId?: string
   checksScope?: 'full'
   gateChecksFor?: string
+  baseCatchUpFor?: {
+    before: ProcessBaseCatchUpPoint
+    stepId: string
+    baseSha: string
+  }
   readinessOnly?: true
   answersEntryId?: string
 }
@@ -22139,6 +22389,11 @@ export type ProcessTransition =
       rechecksEntryId?: string
       checksScope?: 'full'
       gateChecksFor?: string
+      baseCatchUpFor?: {
+        before: ProcessBaseCatchUpPoint
+        stepId: string
+        baseSha: string
+      }
       readinessOnly?: true
       answersEntryId?: string
     }
@@ -22159,6 +22414,11 @@ export type ProcessTransition =
         rechecksEntryId?: string
         checksScope?: 'full'
         gateChecksFor?: string
+        baseCatchUpFor?: {
+          before: ProcessBaseCatchUpPoint
+          stepId: string
+          baseSha: string
+        }
         readinessOnly?: true
         answersEntryId?: string
       }
@@ -22196,6 +22456,11 @@ export type ProcessPark = {
     rechecksEntryId?: string
     checksScope?: 'full'
     gateChecksFor?: string
+    baseCatchUpFor?: {
+      before: ProcessBaseCatchUpPoint
+      stepId: string
+      baseSha: string
+    }
     readinessOnly?: true
     answersEntryId?: string
   }
@@ -22357,6 +22622,7 @@ export type ProcessNeedsYouResolution = {
   decidedBy?: 'person' | 'agent' | 'manager' | 'process'
   agent?: string
   instruction?: string
+  evidenceIds?: Array<string>
   at: number
 }
 
@@ -22382,6 +22648,7 @@ export type ProcessResumeOptions = {
     decidedBy?: 'person' | 'agent' | 'manager' | 'process'
     agent?: string
     instruction?: string
+    evidenceIds?: Array<string>
     at: number
   }
   landing?: {
@@ -22452,6 +22719,7 @@ export type ProcessResumeOptions = {
   recovery?: string
   parkedAt?: number
   resolveBaseConflict?: true
+  bringInPushed?: true
 }
 
 export type ProcessRunRevival = {
@@ -22637,6 +22905,13 @@ export type ProcessRunTotals = {
       tools: Array<ProcessToolTime>
     }
   }
+}
+
+export type ProcessRunProvenOn = {
+  baseRef: string
+  baseSha: string
+  at: number
+  heldFrom?: string
 }
 
 export type ProcessWaitForHow = 'branch' | 'commit' | 'pull-request'
@@ -23490,6 +23765,11 @@ export type ProcessRun = {
       rechecksEntryId?: string
       checksScope?: 'full'
       gateChecksFor?: string
+      baseCatchUpFor?: {
+        before: ProcessBaseCatchUpPoint
+        stepId: string
+        baseSha: string
+      }
       readinessOnly?: true
       answersEntryId?: string
     }
@@ -23675,6 +23955,12 @@ export type ProcessRun = {
     }
   }
   baseUpdates?: Array<ProcessBaseUpdate>
+  provenOn?: {
+    baseRef: string
+    baseSha: string
+    at: number
+    heldFrom?: string
+  }
   waitsFor?: Array<ProcessWaitFor>
   wait?: {
     entries: Array<ProcessWaitForStanding>
@@ -23769,6 +24055,11 @@ export type ProcessRun = {
         rechecksEntryId?: string
         checksScope?: 'full'
         gateChecksFor?: string
+        baseCatchUpFor?: {
+          before: ProcessBaseCatchUpPoint
+          stepId: string
+          baseSha: string
+        }
         readinessOnly?: true
         answersEntryId?: string
       }
@@ -23789,6 +24080,11 @@ export type ProcessRun = {
           rechecksEntryId?: string
           checksScope?: 'full'
           gateChecksFor?: string
+          baseCatchUpFor?: {
+            before: ProcessBaseCatchUpPoint
+            stepId: string
+            baseSha: string
+          }
           readinessOnly?: true
           answersEntryId?: string
         }
@@ -23994,6 +24290,11 @@ export type ProcessStopCauseRun = {
       rechecksEntryId?: string
       checksScope?: 'full'
       gateChecksFor?: string
+      baseCatchUpFor?: {
+        before: ProcessBaseCatchUpPoint
+        stepId: string
+        baseSha: string
+      }
       readinessOnly?: true
       answersEntryId?: string
     }
@@ -25371,6 +25672,11 @@ export type ProcessManagerReleasedHoldInput = {
         rechecksEntryId?: string
         checksScope?: 'full'
         gateChecksFor?: string
+        baseCatchUpFor?: {
+          before: ProcessBaseCatchUpPoint
+          stepId: string
+          baseSha: string
+        }
         readinessOnly?: true
         answersEntryId?: string
       }
@@ -25720,6 +26026,11 @@ export type ProcessManagerHoldRun = {
       rechecksEntryId?: string
       checksScope?: 'full'
       gateChecksFor?: string
+      baseCatchUpFor?: {
+        before: ProcessBaseCatchUpPoint
+        stepId: string
+        baseSha: string
+      }
       readinessOnly?: true
       answersEntryId?: string
     }
@@ -26265,6 +26576,11 @@ export type ProcessManagerCardStandingRun = {
       rechecksEntryId?: string
       checksScope?: 'full'
       gateChecksFor?: string
+      baseCatchUpFor?: {
+        before: ProcessBaseCatchUpPoint
+        stepId: string
+        baseSha: string
+      }
       readinessOnly?: true
       answersEntryId?: string
     }
@@ -27675,6 +27991,26 @@ export type MachineWorkQueueSnapshot = {
   waiting: Array<MachineWorkQueueWaiting>
   load?: number
   cores?: number
+}
+
+export type ProjectCheckWorkWaitScope = ProjectCheckQueueScope | 'load'
+
+export type ProjectCheckWorkEvent = {
+  phase: 'waiting' | 'granted' | 'released'
+  kind: HeavyJobKind
+  label: string
+  scope?: ProjectCheckQueueScope | 'load'
+  reason?: string
+  waitedMs?: number
+  heldMs?: number
+}
+
+export type ProjectCheckRunEvent = {
+  phase: 'check-started' | 'check-ended'
+  kind: string
+  repo: string
+  status?: string
+  durationMs?: number
 }
 
 export type ProjectCheckResumeRunner = 'vitest'
@@ -33017,17 +33353,6 @@ export type RecordingStreamSummary = {
   ticked: boolean
 }
 
-export type RecordingSummary = {
-  recording: string
-  startedAt: string
-  durationSec: number
-  clip: string | unknown
-  source: RecordingSource
-  client: RecordingClient
-  streams: Array<RecordingStreamSummary>
-  marks: Array<VideoMark>
-}
-
 export type RecordingTimelineEntry = {
   sec: number
   stream: RecordingStreamName
@@ -33047,8 +33372,6 @@ export type RecordingStreamRead = {
   }>
   more?: true
 }
-
-export type RecordingRead = RecordingSummary | RecordingStreamRead
 
 export type RecordingExcerpts = {
   console?: Array<string>
@@ -33076,7 +33399,8 @@ export type RecordingPromptEntry = {
 
 export type RecordingLocation = {
   dir: string
-  marks?: Array<VideoMark>
+  clip?: string
+  notes?: Array<ChatAppNote>
   source?:
     | {
         kind: 'overseer'
@@ -33202,7 +33526,6 @@ export type FoundReference = ParsedReference & {
 
 export type ReferenceOptions = {
   attachments?: Array<string>
-  marks?: Array<VideoMarkedMoment>
   recordings?: Array<RecordingPromptEntry>
 }
 
@@ -33604,6 +33927,16 @@ export type LoomWalkthroughAttachment = {
   url?: string
 }
 
+export type ReviewEvidenceRanOn = 'host'
+
+export type ReviewEvidenceTestRunResult = 'passed' | 'failed'
+
+export type ReviewEvidenceTestRun = {
+  command: string
+  commit?: string
+  result: ReviewEvidenceTestRunResult
+}
+
 export type LoomWalkthroughFileKind = 'video' | 'image' | 'file'
 
 export type LoomWalkthroughResult =
@@ -33779,6 +34112,13 @@ export type ReviewEvidenceRef = {
     url?: string
   }
   filedBy?: 'person'
+  ranOn?: 'host'
+  needsYouItemId?: string
+  testRun?: {
+    command: string
+    commit?: string
+    result: ReviewEvidenceTestRunResult
+  }
   testDetail?: 'plain' | 'detailed'
   ticketRecording?: {
     script: Array<TicketRecordingLeg>
@@ -33911,6 +34251,7 @@ export type ReviewEvidenceHostFields = {
     at?: number
   }
   filedBy?: 'person'
+  ranOn?: 'host'
   ticketRecording?: {
     script: Array<TicketRecordingLeg>
     primary?: string
@@ -34130,6 +34471,13 @@ export type CitedReviewEvidence = {
     url?: string
   }
   filedBy?: 'person'
+  ranOn?: 'host'
+  needsYouItemId?: string
+  testRun?: {
+    command: string
+    commit?: string
+    result: ReviewEvidenceTestRunResult
+  }
   testDetail?: 'plain' | 'detailed'
   ticketRecording?: {
     script: Array<TicketRecordingLeg>
@@ -34258,8 +34606,10 @@ export type CaptureToolSet = {
     | 'getGroupAgentTypeSlotDefaults'
     | 'saveGroupAgentTypeSlotDefaults'
     | 'appNoteOpenPage'
+    | 'appNoteOpenAttachment'
     | 'appNotePick'
     | 'appNoteMark'
+    | 'appNoteCapture'
     | 'appNoteScroll'
     | 'appNoteLook'
     | 'appNoteList'
@@ -34872,8 +35222,10 @@ export type CaptureToolSet = {
     | 'getGroupAgentTypeSlotDefaults'
     | 'saveGroupAgentTypeSlotDefaults'
     | 'appNoteOpenPage'
+    | 'appNoteOpenAttachment'
     | 'appNotePick'
     | 'appNoteMark'
+    | 'appNoteCapture'
     | 'appNoteScroll'
     | 'appNoteLook'
     | 'appNoteList'
@@ -35493,8 +35845,10 @@ export type CaptureToolSet = {
     | 'getGroupAgentTypeSlotDefaults'
     | 'saveGroupAgentTypeSlotDefaults'
     | 'appNoteOpenPage'
+    | 'appNoteOpenAttachment'
     | 'appNotePick'
     | 'appNoteMark'
+    | 'appNoteCapture'
     | 'appNoteScroll'
     | 'appNoteLook'
     | 'appNoteList'
@@ -36107,8 +36461,10 @@ export type CaptureToolSet = {
     | 'getGroupAgentTypeSlotDefaults'
     | 'saveGroupAgentTypeSlotDefaults'
     | 'appNoteOpenPage'
+    | 'appNoteOpenAttachment'
     | 'appNotePick'
     | 'appNoteMark'
+    | 'appNoteCapture'
     | 'appNoteScroll'
     | 'appNoteLook'
     | 'appNoteList'
@@ -36722,8 +37078,10 @@ export type CaptureToolSet = {
     | 'getGroupAgentTypeSlotDefaults'
     | 'saveGroupAgentTypeSlotDefaults'
     | 'appNoteOpenPage'
+    | 'appNoteOpenAttachment'
     | 'appNotePick'
     | 'appNoteMark'
+    | 'appNoteCapture'
     | 'appNoteScroll'
     | 'appNoteLook'
     | 'appNoteList'
@@ -37336,8 +37694,10 @@ export type CaptureToolSet = {
     | 'getGroupAgentTypeSlotDefaults'
     | 'saveGroupAgentTypeSlotDefaults'
     | 'appNoteOpenPage'
+    | 'appNoteOpenAttachment'
     | 'appNotePick'
     | 'appNoteMark'
+    | 'appNoteCapture'
     | 'appNoteScroll'
     | 'appNoteLook'
     | 'appNoteList'
@@ -37950,6 +38310,12 @@ export type RecordReviewEvidenceFiling = {
     variant?: string
   }
   approach?: string
+  needsYouItemId?: string
+  testRun?: {
+    command: string
+    commit?: string
+    result: ReviewEvidenceTestRunResult
+  }
   capturedOn?: string
   verdict?: 'approved' | 'changes-requested' | 'rejected'
   verdictReason?: string
@@ -38551,6 +38917,12 @@ export type ScriptEvidence = {
     variant?: string
   }
   approach?: string
+  needsYouItemId?: string
+  testRun?: {
+    command: string
+    commit?: string
+    result: ReviewEvidenceTestRunResult
+  }
   capturedOn?: string
   verdict?: 'approved' | 'changes-requested' | 'rejected'
   verdictReason?: string
@@ -38728,6 +39100,14 @@ export type RunFinalChecks = {
 export type SignOffFileInput = {
   sourcePath: string
   name: string
+  featureId?: string
+  needsYouItemId?: string
+  label?: string
+  testRun?: {
+    command: string
+    commit?: string
+    result: ReviewEvidenceTestRunResult
+  }
 }
 
 export type ResolvedSignOffOutput = {
@@ -42041,7 +42421,7 @@ export type UiNoteTargetResult = {
           y: number
           width: number
           height: number
-          space: 'app-viewport'
+          space: ChatAppNoteRectSpace
         }
         details?: {
           tag?: string
@@ -42060,7 +42440,21 @@ export type UiNoteTargetResult = {
     | {
         kind: 'area'
         rect: ChatAppNoteRect
+        page?: number
+        wholePage?: true
       }
+    | {
+        kind: 'moment'
+        timeSec: number
+        rect?: {
+          x: number
+          y: number
+          width: number
+          height: number
+          space: ChatAppNoteRectSpace
+        }
+      }
+    | ChatAppNoteLinesTarget
   screenshotPath?: string
 }
 
@@ -42297,26 +42691,6 @@ export type VideoTimeline = {
   onEveryScreen: Array<string>
   entries: Array<VideoTimelineEntry>
 }
-
-export type VideoMarkCheck =
-  | {
-      ok: true
-      mark: VideoMark
-    }
-  | {
-      ok: false
-      reason: string
-    }
-
-export type VideoMarkedMomentCheck =
-  | {
-      ok: true
-      moment: VideoMarkedMoment
-    }
-  | {
-      ok: false
-      reason: string
-    }
 
 export type VideoMomentCandidate = {
   timeSec: number
@@ -43507,6 +43881,11 @@ export type NamedLandingRun = {
       rechecksEntryId?: string
       checksScope?: 'full'
       gateChecksFor?: string
+      baseCatchUpFor?: {
+        before: ProcessBaseCatchUpPoint
+        stepId: string
+        baseSha: string
+      }
       readinessOnly?: true
       answersEntryId?: string
     }
@@ -43653,6 +44032,53 @@ export type ChecksOutcome = {
   checkedSha?: string
 }
 
+export type ProcessBaseCatchUpAt = {
+  before: ProcessBaseCatchUpPoint
+  checkId: string
+}
+
+export type ProcessProofBaseView = {
+  sha: string
+  text: string
+  stale?: string
+}
+
+export type CatchUpRun = {
+  plan: {
+    definitionId: string
+    definitionScope: ProcessScope
+    definitionVersion: number
+    name: string
+    steps: Array<ProcessPlanStep>
+    loops: Array<ProcessLoop>
+    frozenAt: number
+    amendments?: Array<ProcessPlanAmendment>
+    signOff?: 'automatic'
+    unreadWhenDone?: true
+    repoEffects?: 'none'
+    features?: Array<ProcessSubject>
+    inputs?: Array<ProcessInput>
+  }
+  ledger: Array<ProcessLedgerEntry>
+} & {
+  workBranch?: {
+    name: string
+    baseSha: string
+    baseRef: string
+    stackedOn?: {
+      runId: string
+      branch: string
+    }
+    shadow?: boolean
+  }
+  parentRunId?: string
+}
+
+export type ProofBase = {
+  baseSha: string
+  heldFrom?: string
+}
+
 export type ProcessChangeBriefRole = 'reviewer' | 'developer'
 
 export type ProcessChangeBriefLimits = {
@@ -43748,6 +44174,11 @@ export type CloseRun = {
       rechecksEntryId?: string
       checksScope?: 'full'
       gateChecksFor?: string
+      baseCatchUpFor?: {
+        before: ProcessBaseCatchUpPoint
+        stepId: string
+        baseSha: string
+      }
       readinessOnly?: true
       answersEntryId?: string
     }
@@ -43972,6 +44403,11 @@ export type FeatureSplitRun = {
       rechecksEntryId?: string
       checksScope?: 'full'
       gateChecksFor?: string
+      baseCatchUpFor?: {
+        before: ProcessBaseCatchUpPoint
+        stepId: string
+        baseSha: string
+      }
       readinessOnly?: true
       answersEntryId?: string
     }
@@ -44400,6 +44836,7 @@ export type ProcessHandFinishInput = {
 export type ProcessHandFinishTarget = {
   stepId: string
   label: string
+  skipsProof?: Array<string>
 }
 
 export type ProcessKeepOutDeclaration = {
@@ -44656,6 +45093,11 @@ export type ProofChangeRun = {
       rechecksEntryId?: string
       checksScope?: 'full'
       gateChecksFor?: string
+      baseCatchUpFor?: {
+        before: ProcessBaseCatchUpPoint
+        stepId: string
+        baseSha: string
+      }
       readinessOnly?: true
       answersEntryId?: string
     }
@@ -44871,6 +45313,11 @@ export type RecheckRun = {
       rechecksEntryId?: string
       checksScope?: 'full'
       gateChecksFor?: string
+      baseCatchUpFor?: {
+        before: ProcessBaseCatchUpPoint
+        stepId: string
+        baseSha: string
+      }
       readinessOnly?: true
       answersEntryId?: string
     }
@@ -45061,6 +45508,11 @@ export type FollowUpsRun = {
       rechecksEntryId?: string
       checksScope?: 'full'
       gateChecksFor?: string
+      baseCatchUpFor?: {
+        before: ProcessBaseCatchUpPoint
+        stepId: string
+        baseSha: string
+      }
       readinessOnly?: true
       answersEntryId?: string
     }
@@ -45243,6 +45695,11 @@ export type ReviewGapRun = {
       rechecksEntryId?: string
       checksScope?: 'full'
       gateChecksFor?: string
+      baseCatchUpFor?: {
+        before: ProcessBaseCatchUpPoint
+        stepId: string
+        baseSha: string
+      }
       readinessOnly?: true
       answersEntryId?: string
     }
@@ -45423,6 +45880,11 @@ export type ReviewLoopRun = {
       rechecksEntryId?: string
       checksScope?: 'full'
       gateChecksFor?: string
+      baseCatchUpFor?: {
+        before: ProcessBaseCatchUpPoint
+        stepId: string
+        baseSha: string
+      }
       readinessOnly?: true
       answersEntryId?: string
     }
@@ -45764,6 +46226,11 @@ export type SendToDeveloperRun = {
       rechecksEntryId?: string
       checksScope?: 'full'
       gateChecksFor?: string
+      baseCatchUpFor?: {
+        before: ProcessBaseCatchUpPoint
+        stepId: string
+        baseSha: string
+      }
       readinessOnly?: true
       answersEntryId?: string
     }
@@ -45923,6 +46390,17 @@ export type ProcessPublicationAdoption = {
 
 export type ProcessBaseStandingState = 'clean' | 'behind' | 'conflicts' | 'unknown'
 
+export type ProcessPublicationPushed = {
+  commits: number
+  sha: string
+}
+
+export type ProcessPublicationPushedRead = {
+  publishedSha?: string
+  remoteSha?: string
+  commits?: number
+}
+
 export type ProcessBaseStanding = {
   state: ProcessBaseStandingState
   baseRef: string
@@ -45930,6 +46408,10 @@ export type ProcessBaseStanding = {
   headSha?: string
   behindBy?: number
   files?: Array<string>
+  pushed?: {
+    commits: number
+    sha: string
+  }
   readAt: number
 }
 
@@ -45941,6 +46423,18 @@ export type ProcessBaseStandingView = {
   resolve?: {
     label: string
     detail: string
+  }
+  pushed?: {
+    text: string
+    bringIn: {
+      label: string
+      detail: string
+    }
+  }
+  proof?: {
+    sha: string
+    text: string
+    stale?: string
   }
 }
 
@@ -45994,6 +46488,11 @@ export type HeldRun = {
       rechecksEntryId?: string
       checksScope?: 'full'
       gateChecksFor?: string
+      baseCatchUpFor?: {
+        before: ProcessBaseCatchUpPoint
+        stepId: string
+        baseSha: string
+      }
       readinessOnly?: true
       answersEntryId?: string
     }
@@ -46584,6 +47083,7 @@ export type ExtendProcessRunOptions = {
     decidedBy?: 'person' | 'agent' | 'manager' | 'process'
     agent?: string
     instruction?: string
+    evidenceIds?: Array<string>
     at: number
   }
   model?: {
@@ -46840,6 +47340,7 @@ export type StageProcessRunChangeOptions = {
     decidedBy?: 'person' | 'agent' | 'manager' | 'process'
     agent?: string
     instruction?: string
+    evidenceIds?: Array<string>
     at: number
   }
 }
@@ -47277,6 +47778,11 @@ export type ProcessRunChatState = {
         rechecksEntryId?: string
         checksScope?: 'full'
         gateChecksFor?: string
+        baseCatchUpFor?: {
+          before: ProcessBaseCatchUpPoint
+          stepId: string
+          baseSha: string
+        }
         readinessOnly?: true
         answersEntryId?: string
       }
@@ -47462,6 +47968,12 @@ export type ProcessRunChatState = {
       }
     }
     baseUpdates?: Array<ProcessBaseUpdate>
+    provenOn?: {
+      baseRef: string
+      baseSha: string
+      at: number
+      heldFrom?: string
+    }
     waitsFor?: Array<ProcessWaitFor>
     wait?: {
       entries: Array<ProcessWaitForStanding>
@@ -47556,6 +48068,11 @@ export type ProcessRunChatState = {
           rechecksEntryId?: string
           checksScope?: 'full'
           gateChecksFor?: string
+          baseCatchUpFor?: {
+            before: ProcessBaseCatchUpPoint
+            stepId: string
+            baseSha: string
+          }
           readinessOnly?: true
           answersEntryId?: string
         }
@@ -47576,6 +48093,11 @@ export type ProcessRunChatState = {
             rechecksEntryId?: string
             checksScope?: 'full'
             gateChecksFor?: string
+            baseCatchUpFor?: {
+              before: ProcessBaseCatchUpPoint
+              stepId: string
+              baseSha: string
+            }
             readinessOnly?: true
             answersEntryId?: string
           }
@@ -47843,6 +48365,7 @@ export type ProcessNeedsYouItem = {
     decidedBy?: 'person' | 'agent' | 'manager' | 'process'
     agent?: string
     instruction?: string
+    evidenceIds?: Array<string>
     at: number
   }
 }
@@ -48011,6 +48534,8 @@ export type ProcessWorkBranchBaseUpdate =
       commits: number
       sha: string
       exportsUnchecked?: Array<string>
+      before?: 'verify' | 'publish'
+      touchesWork?: boolean
     })
   | ({
       status: 'conflicts'
@@ -48024,6 +48549,26 @@ export type ProcessBaseUpdateOffer = {
   moved: ProcessBaseMoved
   primary: boolean
   signOff?: true
+}
+
+export type ProcessRepublish = {
+  mode: 'squash' | 'push'
+  remoteBranch: string
+}
+
+export type ProcessPublishConflict = {
+  baseRef: string
+  baseSha: string
+  commits: number
+  paths: Array<string>
+  workSha?: string
+  keptOneSide?: Array<ProcessKeptOneSide>
+  lostExports?: Array<CodeIntelExportedSymbol>
+  notRebuilt?: {
+    paths: Array<string>
+    reason: string
+  }
+  at: number
 }
 
 export type ProcessIntegrationDecision = {
@@ -48791,6 +49336,11 @@ export type ProcessRunSummary = {
       rechecksEntryId?: string
       checksScope?: 'full'
       gateChecksFor?: string
+      baseCatchUpFor?: {
+        before: ProcessBaseCatchUpPoint
+        stepId: string
+        baseSha: string
+      }
       readinessOnly?: true
       answersEntryId?: string
     }
@@ -48975,6 +49525,12 @@ export type ProcessRunSummary = {
       }
     }
   }
+  provenOn?: {
+    baseRef: string
+    baseSha: string
+    at: number
+    heldFrom?: string
+  }
   waitsFor?: Array<ProcessWaitFor>
   wait?: {
     entries: Array<ProcessWaitForStanding>
@@ -49064,6 +49620,11 @@ export type ProcessRunSummary = {
         rechecksEntryId?: string
         checksScope?: 'full'
         gateChecksFor?: string
+        baseCatchUpFor?: {
+          before: ProcessBaseCatchUpPoint
+          stepId: string
+          baseSha: string
+        }
         readinessOnly?: true
         answersEntryId?: string
       }
@@ -49084,6 +49645,11 @@ export type ProcessRunSummary = {
           rechecksEntryId?: string
           checksScope?: 'full'
           gateChecksFor?: string
+          baseCatchUpFor?: {
+            before: ProcessBaseCatchUpPoint
+            stepId: string
+            baseSha: string
+          }
           readinessOnly?: true
           answersEntryId?: string
         }
@@ -49404,6 +49970,8 @@ export type ProcessStepContinuation = {
     sha: string
     at: number
     exportsUnchecked?: Array<string>
+    before?: 'verify' | 'publish'
+    touchesWork?: boolean
   }
   runRef?: {
     runId: string
@@ -49570,6 +50138,8 @@ export type ProcessStepResult = {
     sha: string
     at: number
     exportsUnchecked?: Array<string>
+    before?: 'verify' | 'publish'
+    touchesWork?: boolean
   }
   baseConflict?: {
     baseRef: string
@@ -49979,6 +50549,11 @@ export type ProcessStepState = {
     rechecks?: string
     checksScope?: 'full'
     gateChecks?: string
+    baseCatchUp?: {
+      before: ProcessBaseCatchUpPoint
+      stepId: string
+      baseSha: string
+    }
     override?: {
       definitionChoice?: 'frozen' | 'current'
       definitions?: {
@@ -50216,6 +50791,8 @@ export type ProcessStepState = {
       sha: string
       at: number
       exportsUnchecked?: Array<string>
+      before?: 'verify' | 'publish'
+      touchesWork?: boolean
     }
     baseConflict?: {
       baseRef: string
@@ -50913,6 +51490,11 @@ export type ParkChoicesRun = {
       rechecksEntryId?: string
       checksScope?: 'full'
       gateChecksFor?: string
+      baseCatchUpFor?: {
+        before: ProcessBaseCatchUpPoint
+        stepId: string
+        baseSha: string
+      }
       readinessOnly?: true
       answersEntryId?: string
     }
@@ -51664,7 +52246,6 @@ export type AddMessagesInput = {
     handoffFrom?: string
     startsContext?: true
     appNotes?: Array<ChatAppNote>
-    videoMarks?: Array<VideoMarkedMoment>
     recordings?: Array<ChatRecordingRef>
     answersHandoffFrom?: string
     backgroundResults?: Array<{
@@ -51972,7 +52553,7 @@ export type RemoteBrowserNoteResult = {
           y: number
           width: number
           height: number
-          space: 'app-viewport'
+          space: ChatAppNoteRectSpace
         }
         details?: {
           tag?: string
@@ -51991,7 +52572,21 @@ export type RemoteBrowserNoteResult = {
     | {
         kind: 'area'
         rect: ChatAppNoteRect
+        page?: number
+        wholePage?: true
       }
+    | {
+        kind: 'moment'
+        timeSec: number
+        rect?: {
+          x: number
+          y: number
+          width: number
+          height: number
+          space: ChatAppNoteRectSpace
+        }
+      }
+    | ChatAppNoteLinesTarget
   /**
    * The crop, kept among the chat’s attachments.
    */
@@ -52269,6 +52864,13 @@ export type FiledReviewEvidence = {
     url?: string
   }
   filedBy?: 'person'
+  ranOn?: 'host'
+  needsYouItemId?: string
+  testRun?: {
+    command: string
+    commit?: string
+    result: ReviewEvidenceTestRunResult
+  }
   testDetail?: 'plain' | 'detailed'
   ticketRecording?: {
     script: Array<TicketRecordingLeg>
@@ -57701,11 +58303,11 @@ export type GetProcessRunTicketPostResponses = {
       title?: string
       url?: string
       /**
-       * Approving posts the comment here.
+       * Approving writes here: its comment, its move, or both.
        */
       posts: boolean
       /**
-       * What stops the post, when it does not.
+       * What stops the post, or its comment while the ticket still moves.
        */
       why?: string
     }>
@@ -57714,7 +58316,7 @@ export type GetProcessRunTicketPostResponses = {
      */
     comment?: string
     /**
-     * The move made on each ticket once its comment is sent.
+     * The move made on each ticket that moves. Absent when no ticket moves.
      */
     transition?: string
     /**
@@ -58056,6 +58658,10 @@ export type GetProcessRunDeliveryResponses = {
         headSha?: string
         behindBy?: number
         files?: Array<string>
+        pushed?: {
+          commits: number
+          sha: string
+        }
         readAt: number
       }
       /**
@@ -58070,6 +58676,18 @@ export type GetProcessRunDeliveryResponses = {
           label: string
           detail: string
         }
+        pushed?: {
+          text: string
+          bringIn: {
+            label: string
+            detail: string
+          }
+        }
+        proof?: {
+          sha: string
+          text: string
+          stale?: string
+        }
       }
       /**
        * Offered while it waits at its own sign-off with no open pull request: attaching one a person opened, which approving then merges as it stands.
@@ -58078,6 +58696,10 @@ export type GetProcessRunDeliveryResponses = {
         label: string
         detail: string
       }
+      /**
+       * While it waits at its own sign-off: why its open pull request was not brought up to the base it brought in. Reading the sign-off tries it again once a minute has passed.
+       */
+      republishFailed?: string
     }>
   }
 }
@@ -58233,6 +58855,10 @@ export type UpdateProcessRunDeliveryResponses = {
         headSha?: string
         behindBy?: number
         files?: Array<string>
+        pushed?: {
+          commits: number
+          sha: string
+        }
         readAt: number
       }
       /**
@@ -58247,6 +58873,18 @@ export type UpdateProcessRunDeliveryResponses = {
           label: string
           detail: string
         }
+        pushed?: {
+          text: string
+          bringIn: {
+            label: string
+            detail: string
+          }
+        }
+        proof?: {
+          sha: string
+          text: string
+          stale?: string
+        }
       }
       /**
        * Offered while it waits at its own sign-off with no open pull request: attaching one a person opened, which approving then merges as it stands.
@@ -58255,6 +58893,10 @@ export type UpdateProcessRunDeliveryResponses = {
         label: string
         detail: string
       }
+      /**
+       * While it waits at its own sign-off: why its open pull request was not brought up to the base it brought in. Reading the sign-off tries it again once a minute has passed.
+       */
+      republishFailed?: string
     }>
   }
 }
@@ -58388,6 +59030,10 @@ export type WithdrawProcessRunPublishWhenReadyResponses = {
         headSha?: string
         behindBy?: number
         files?: Array<string>
+        pushed?: {
+          commits: number
+          sha: string
+        }
         readAt: number
       }
       /**
@@ -58402,6 +59048,18 @@ export type WithdrawProcessRunPublishWhenReadyResponses = {
           label: string
           detail: string
         }
+        pushed?: {
+          text: string
+          bringIn: {
+            label: string
+            detail: string
+          }
+        }
+        proof?: {
+          sha: string
+          text: string
+          stale?: string
+        }
       }
       /**
        * Offered while it waits at its own sign-off with no open pull request: attaching one a person opened, which approving then merges as it stands.
@@ -58410,6 +59068,10 @@ export type WithdrawProcessRunPublishWhenReadyResponses = {
         label: string
         detail: string
       }
+      /**
+       * While it waits at its own sign-off: why its open pull request was not brought up to the base it brought in. Reading the sign-off tries it again once a minute has passed.
+       */
+      republishFailed?: string
     }>
   }
 }
@@ -58558,6 +59220,10 @@ export type PublishProcessRunWhenReadyResponses = {
         headSha?: string
         behindBy?: number
         files?: Array<string>
+        pushed?: {
+          commits: number
+          sha: string
+        }
         readAt: number
       }
       /**
@@ -58572,6 +59238,18 @@ export type PublishProcessRunWhenReadyResponses = {
           label: string
           detail: string
         }
+        pushed?: {
+          text: string
+          bringIn: {
+            label: string
+            detail: string
+          }
+        }
+        proof?: {
+          sha: string
+          text: string
+          stale?: string
+        }
       }
       /**
        * Offered while it waits at its own sign-off with no open pull request: attaching one a person opened, which approving then merges as it stands.
@@ -58580,6 +59258,10 @@ export type PublishProcessRunWhenReadyResponses = {
         label: string
         detail: string
       }
+      /**
+       * While it waits at its own sign-off: why its open pull request was not brought up to the base it brought in. Reading the sign-off tries it again once a minute has passed.
+       */
+      republishFailed?: string
     }>
   }
 }
@@ -58722,6 +59404,10 @@ export type PublishProcessRunNowResponses = {
         headSha?: string
         behindBy?: number
         files?: Array<string>
+        pushed?: {
+          commits: number
+          sha: string
+        }
         readAt: number
       }
       /**
@@ -58736,6 +59422,18 @@ export type PublishProcessRunNowResponses = {
           label: string
           detail: string
         }
+        pushed?: {
+          text: string
+          bringIn: {
+            label: string
+            detail: string
+          }
+        }
+        proof?: {
+          sha: string
+          text: string
+          stale?: string
+        }
       }
       /**
        * Offered while it waits at its own sign-off with no open pull request: attaching one a person opened, which approving then merges as it stands.
@@ -58744,6 +59442,10 @@ export type PublishProcessRunNowResponses = {
         label: string
         detail: string
       }
+      /**
+       * While it waits at its own sign-off: why its open pull request was not brought up to the base it brought in. Reading the sign-off tries it again once a minute has passed.
+       */
+      republishFailed?: string
     }>
   }
 }
@@ -59017,6 +59719,7 @@ export type ListProcessRunNeedsYouItemsResponses = {
         decidedBy?: 'person' | 'agent' | 'manager' | 'process'
         agent?: string
         instruction?: string
+        evidenceIds?: Array<string>
         at: number
       }
       /**
@@ -59589,6 +60292,107 @@ export type BringInProcessRunPushedCommitsResponses = {
 
 export type BringInProcessRunPushedCommitsResponse =
   BringInProcessRunPushedCommitsResponses[keyof BringInProcessRunPushedCommitsResponses]
+
+export type GetProcessRunSignOffAttachmentsData = {
+  body?: never
+  path: {
+    runId: string
+  }
+  query?: never
+  url: '/api/v1/process-runs/{runId}/sign-off/attachments'
+}
+
+export type GetProcessRunSignOffAttachmentsErrors = {
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type GetProcessRunSignOffAttachmentsError =
+  GetProcessRunSignOffAttachmentsErrors[keyof GetProcessRunSignOffAttachmentsErrors]
+
+export type GetProcessRunSignOffAttachmentsResponses = {
+  /**
+   * What a run’s sign-off attaches to its pull request and Slack post.
+   */
+  200: {
+    attachments: Array<{
+      evidenceId: string
+      projectId: string
+      kind: 'screenshot' | 'recording' | 'file' | 'link'
+      name: string
+      mediaType?: string
+      /**
+       * Where its file downloads from; absent for a link.
+       */
+      downloadPath?: string
+      /**
+       * A walkthrough a person gave as a link.
+       */
+      url?: string
+    }>
+    /**
+     * The run has not ended: an attachment can be left out of its sign-off.
+     */
+    canRemove: boolean
+  }
+}
+
+export type GetProcessRunSignOffAttachmentsResponse =
+  GetProcessRunSignOffAttachmentsResponses[keyof GetProcessRunSignOffAttachmentsResponses]
+
+export type RemoveProcessRunSignOffAttachmentData = {
+  body?: never
+  path: {
+    runId: string
+    evidenceId: string
+  }
+  query?: never
+  url: '/api/v1/process-runs/{runId}/sign-off/attachments/{evidenceId}'
+}
+
+export type RemoveProcessRunSignOffAttachmentErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type RemoveProcessRunSignOffAttachmentError =
+  RemoveProcessRunSignOffAttachmentErrors[keyof RemoveProcessRunSignOffAttachmentErrors]
+
+export type RemoveProcessRunSignOffAttachmentResponses = {
+  /**
+   * Default Response
+   */
+  200: ProcessRun
+}
+
+export type RemoveProcessRunSignOffAttachmentResponse =
+  RemoveProcessRunSignOffAttachmentResponses[keyof RemoveProcessRunSignOffAttachmentResponses]
 
 export type AttachProcessRunPullRequestData = {
   body: {
@@ -60447,6 +61251,10 @@ export type GetProcessRunTicketUpdateResponses = {
       ts: string
       permalink: string
       postedAt: string
+      /**
+       * The person posted it in Slack themselves and gave its link: nothing was sent.
+       */
+      byHand?: true
       inReview?: {
         ticketKey: string
         /**
@@ -60621,6 +61429,10 @@ export type PostProcessRunTicketUpdateResponses = {
       ts: string
       permalink: string
       postedAt: string
+      /**
+       * The person posted it in Slack themselves and gave its link: nothing was sent.
+       */
+      byHand?: true
       inReview?: {
         ticketKey: string
         /**
@@ -60780,6 +61592,10 @@ export type RetryProcessRunTicketUpdateInReviewMoveResponses = {
       ts: string
       permalink: string
       postedAt: string
+      /**
+       * The person posted it in Slack themselves and gave its link: nothing was sent.
+       */
+      byHand?: true
       inReview?: {
         ticketKey: string
         /**
@@ -62634,6 +63450,10 @@ export type GetProcessGroupSignOffResponses = {
         ts: string
         permalink: string
         postedAt: string
+        /**
+         * The person posted it in Slack themselves and gave its link: nothing was sent.
+         */
+        byHand?: true
         inReview?: {
           ticketKey: string
           /**
@@ -62765,11 +63585,11 @@ export type GetProcessGroupSignOffResponses = {
         title?: string
         url?: string
         /**
-         * Approving posts the comment here.
+         * Approving writes here: its comment, its move, or both.
          */
         posts: boolean
         /**
-         * What stops the post, when it does not.
+         * What stops the post, or its comment while the ticket still moves.
          */
         why?: string
       }>
@@ -62778,7 +63598,7 @@ export type GetProcessGroupSignOffResponses = {
        */
       comment?: string
       /**
-       * The move made on each ticket once its comment is sent.
+       * The move made on each ticket that moves. Absent when no ticket moves.
        */
       transition?: string
       /**
@@ -62844,11 +63664,11 @@ export type GetProcessGroupSignOffResponses = {
           title?: string
           url?: string
           /**
-           * Approving posts the comment here.
+           * Approving writes here: its comment, its move, or both.
            */
           posts: boolean
           /**
-           * What stops the post, when it does not.
+           * What stops the post, or its comment while the ticket still moves.
            */
           why?: string
         }>
@@ -62857,7 +63677,7 @@ export type GetProcessGroupSignOffResponses = {
          */
         comment?: string
         /**
-         * The move made on each ticket once its comment is sent.
+         * The move made on each ticket that moves. Absent when no ticket moves.
          */
         transition?: string
         /**
@@ -62917,6 +63737,10 @@ export type GetProcessGroupSignOffResponses = {
         headSha?: string
         behindBy?: number
         files?: Array<string>
+        pushed?: {
+          commits: number
+          sha: string
+        }
         readAt: number
       }
       /**
@@ -62931,6 +63755,18 @@ export type GetProcessGroupSignOffResponses = {
           label: string
           detail: string
         }
+        pushed?: {
+          text: string
+          bringIn: {
+            label: string
+            detail: string
+          }
+        }
+        proof?: {
+          sha: string
+          text: string
+          stale?: string
+        }
       }
       /**
        * Offered while it waits at its own sign-off with no open pull request: attaching one a person opened, which approving then merges as it stands.
@@ -62939,6 +63775,10 @@ export type GetProcessGroupSignOffResponses = {
         label: string
         detail: string
       }
+      /**
+       * While it waits at its own sign-off: why its open pull request was not brought up to the base it brought in. Reading the sign-off tries it again once a minute has passed.
+       */
+      republishFailed?: string
     }>
     outputs: Array<SignOffOutputView>
     goingLive: ProcessGroupGoingLive
@@ -62987,7 +63827,7 @@ export type GetProcessGroupSignOffResponses = {
        */
       ticketKey?: string
       /**
-       * The status the group names for merged tickets.
+       * The status the ticket moves to: the group's merged-ticket status, else its binding's sign-off move.
        */
       moveTo?: string
       /**
@@ -63179,6 +64019,10 @@ export type SignOffProcessGroupRunResponses = {
         ts: string
         permalink: string
         postedAt: string
+        /**
+         * The person posted it in Slack themselves and gave its link: nothing was sent.
+         */
+        byHand?: true
         inReview?: {
           ticketKey: string
           /**
@@ -63310,11 +64154,11 @@ export type SignOffProcessGroupRunResponses = {
         title?: string
         url?: string
         /**
-         * Approving posts the comment here.
+         * Approving writes here: its comment, its move, or both.
          */
         posts: boolean
         /**
-         * What stops the post, when it does not.
+         * What stops the post, or its comment while the ticket still moves.
          */
         why?: string
       }>
@@ -63323,7 +64167,7 @@ export type SignOffProcessGroupRunResponses = {
        */
       comment?: string
       /**
-       * The move made on each ticket once its comment is sent.
+       * The move made on each ticket that moves. Absent when no ticket moves.
        */
       transition?: string
       /**
@@ -63389,11 +64233,11 @@ export type SignOffProcessGroupRunResponses = {
           title?: string
           url?: string
           /**
-           * Approving posts the comment here.
+           * Approving writes here: its comment, its move, or both.
            */
           posts: boolean
           /**
-           * What stops the post, when it does not.
+           * What stops the post, or its comment while the ticket still moves.
            */
           why?: string
         }>
@@ -63402,7 +64246,7 @@ export type SignOffProcessGroupRunResponses = {
          */
         comment?: string
         /**
-         * The move made on each ticket once its comment is sent.
+         * The move made on each ticket that moves. Absent when no ticket moves.
          */
         transition?: string
         /**
@@ -63462,6 +64306,10 @@ export type SignOffProcessGroupRunResponses = {
         headSha?: string
         behindBy?: number
         files?: Array<string>
+        pushed?: {
+          commits: number
+          sha: string
+        }
         readAt: number
       }
       /**
@@ -63476,6 +64324,18 @@ export type SignOffProcessGroupRunResponses = {
           label: string
           detail: string
         }
+        pushed?: {
+          text: string
+          bringIn: {
+            label: string
+            detail: string
+          }
+        }
+        proof?: {
+          sha: string
+          text: string
+          stale?: string
+        }
       }
       /**
        * Offered while it waits at its own sign-off with no open pull request: attaching one a person opened, which approving then merges as it stands.
@@ -63484,6 +64344,10 @@ export type SignOffProcessGroupRunResponses = {
         label: string
         detail: string
       }
+      /**
+       * While it waits at its own sign-off: why its open pull request was not brought up to the base it brought in. Reading the sign-off tries it again once a minute has passed.
+       */
+      republishFailed?: string
     }>
     outputs: Array<SignOffOutputView>
     goingLive: ProcessGroupGoingLive
@@ -63532,7 +64396,7 @@ export type SignOffProcessGroupRunResponses = {
        */
       ticketKey?: string
       /**
-       * The status the group names for merged tickets.
+       * The status the ticket moves to: the group's merged-ticket status, else its binding's sign-off move.
        */
       moveTo?: string
       /**
@@ -63610,6 +64474,10 @@ export type SignOffProcessGroupRunResponse =
 export type DeliverProcessGroupReviewHandoffData = {
   body: {
     action: 'send' | 'confirm-manual'
+    /**
+     * With confirm-manual: the link of the message the person posted in Slack themselves. With it, the post is kept as theirs, its ticket moves to in review and its replies are watched.
+     */
+    permalink?: string
     decidedVia?: 'web' | 'desktop' | 'mobile'
   }
   path: {
@@ -63715,6 +64583,10 @@ export type DeliverProcessGroupReviewHandoffResponses = {
         ts: string
         permalink: string
         postedAt: string
+        /**
+         * The person posted it in Slack themselves and gave its link: nothing was sent.
+         */
+        byHand?: true
         inReview?: {
           ticketKey: string
           /**
@@ -63846,11 +64718,11 @@ export type DeliverProcessGroupReviewHandoffResponses = {
         title?: string
         url?: string
         /**
-         * Approving posts the comment here.
+         * Approving writes here: its comment, its move, or both.
          */
         posts: boolean
         /**
-         * What stops the post, when it does not.
+         * What stops the post, or its comment while the ticket still moves.
          */
         why?: string
       }>
@@ -63859,7 +64731,7 @@ export type DeliverProcessGroupReviewHandoffResponses = {
        */
       comment?: string
       /**
-       * The move made on each ticket once its comment is sent.
+       * The move made on each ticket that moves. Absent when no ticket moves.
        */
       transition?: string
       /**
@@ -63925,11 +64797,11 @@ export type DeliverProcessGroupReviewHandoffResponses = {
           title?: string
           url?: string
           /**
-           * Approving posts the comment here.
+           * Approving writes here: its comment, its move, or both.
            */
           posts: boolean
           /**
-           * What stops the post, when it does not.
+           * What stops the post, or its comment while the ticket still moves.
            */
           why?: string
         }>
@@ -63938,7 +64810,7 @@ export type DeliverProcessGroupReviewHandoffResponses = {
          */
         comment?: string
         /**
-         * The move made on each ticket once its comment is sent.
+         * The move made on each ticket that moves. Absent when no ticket moves.
          */
         transition?: string
         /**
@@ -63998,6 +64870,10 @@ export type DeliverProcessGroupReviewHandoffResponses = {
         headSha?: string
         behindBy?: number
         files?: Array<string>
+        pushed?: {
+          commits: number
+          sha: string
+        }
         readAt: number
       }
       /**
@@ -64012,6 +64888,18 @@ export type DeliverProcessGroupReviewHandoffResponses = {
           label: string
           detail: string
         }
+        pushed?: {
+          text: string
+          bringIn: {
+            label: string
+            detail: string
+          }
+        }
+        proof?: {
+          sha: string
+          text: string
+          stale?: string
+        }
       }
       /**
        * Offered while it waits at its own sign-off with no open pull request: attaching one a person opened, which approving then merges as it stands.
@@ -64020,6 +64908,10 @@ export type DeliverProcessGroupReviewHandoffResponses = {
         label: string
         detail: string
       }
+      /**
+       * While it waits at its own sign-off: why its open pull request was not brought up to the base it brought in. Reading the sign-off tries it again once a minute has passed.
+       */
+      republishFailed?: string
     }>
     outputs: Array<SignOffOutputView>
     goingLive: ProcessGroupGoingLive
@@ -64068,7 +64960,7 @@ export type DeliverProcessGroupReviewHandoffResponses = {
        */
       ticketKey?: string
       /**
-       * The status the group names for merged tickets.
+       * The status the ticket moves to: the group's merged-ticket status, else its binding's sign-off move.
        */
       moveTo?: string
       /**
@@ -64684,6 +65576,10 @@ export type GetProcessGroupRunDeliveryResponses = {
         headSha?: string
         behindBy?: number
         files?: Array<string>
+        pushed?: {
+          commits: number
+          sha: string
+        }
         readAt: number
       }
       /**
@@ -64698,6 +65594,18 @@ export type GetProcessGroupRunDeliveryResponses = {
           label: string
           detail: string
         }
+        pushed?: {
+          text: string
+          bringIn: {
+            label: string
+            detail: string
+          }
+        }
+        proof?: {
+          sha: string
+          text: string
+          stale?: string
+        }
       }
       /**
        * Offered while it waits at its own sign-off with no open pull request: attaching one a person opened, which approving then merges as it stands.
@@ -64706,6 +65614,10 @@ export type GetProcessGroupRunDeliveryResponses = {
         label: string
         detail: string
       }
+      /**
+       * While it waits at its own sign-off: why its open pull request was not brought up to the base it brought in. Reading the sign-off tries it again once a minute has passed.
+       */
+      republishFailed?: string
     }>
   }
 }
@@ -64861,6 +65773,10 @@ export type UpdateProcessGroupRunDeliveryResponses = {
         headSha?: string
         behindBy?: number
         files?: Array<string>
+        pushed?: {
+          commits: number
+          sha: string
+        }
         readAt: number
       }
       /**
@@ -64875,6 +65791,18 @@ export type UpdateProcessGroupRunDeliveryResponses = {
           label: string
           detail: string
         }
+        pushed?: {
+          text: string
+          bringIn: {
+            label: string
+            detail: string
+          }
+        }
+        proof?: {
+          sha: string
+          text: string
+          stale?: string
+        }
       }
       /**
        * Offered while it waits at its own sign-off with no open pull request: attaching one a person opened, which approving then merges as it stands.
@@ -64883,6 +65811,10 @@ export type UpdateProcessGroupRunDeliveryResponses = {
         label: string
         detail: string
       }
+      /**
+       * While it waits at its own sign-off: why its open pull request was not brought up to the base it brought in. Reading the sign-off tries it again once a minute has passed.
+       */
+      republishFailed?: string
     }>
   }
 }
@@ -65050,6 +65982,10 @@ export type PublishProcessGroupRunResponses = {
         headSha?: string
         behindBy?: number
         files?: Array<string>
+        pushed?: {
+          commits: number
+          sha: string
+        }
         readAt: number
       }
       /**
@@ -65064,6 +66000,18 @@ export type PublishProcessGroupRunResponses = {
           label: string
           detail: string
         }
+        pushed?: {
+          text: string
+          bringIn: {
+            label: string
+            detail: string
+          }
+        }
+        proof?: {
+          sha: string
+          text: string
+          stale?: string
+        }
       }
       /**
        * Offered while it waits at its own sign-off with no open pull request: attaching one a person opened, which approving then merges as it stands.
@@ -65072,6 +66020,10 @@ export type PublishProcessGroupRunResponses = {
         label: string
         detail: string
       }
+      /**
+       * While it waits at its own sign-off: why its open pull request was not brought up to the base it brought in. Reading the sign-off tries it again once a minute has passed.
+       */
+      republishFailed?: string
     }>
   }
 }
@@ -65184,6 +66136,10 @@ export type RetryProcessGroupPullRequestsResponses = {
         ts: string
         permalink: string
         postedAt: string
+        /**
+         * The person posted it in Slack themselves and gave its link: nothing was sent.
+         */
+        byHand?: true
         inReview?: {
           ticketKey: string
           /**
@@ -65315,11 +66271,11 @@ export type RetryProcessGroupPullRequestsResponses = {
         title?: string
         url?: string
         /**
-         * Approving posts the comment here.
+         * Approving writes here: its comment, its move, or both.
          */
         posts: boolean
         /**
-         * What stops the post, when it does not.
+         * What stops the post, or its comment while the ticket still moves.
          */
         why?: string
       }>
@@ -65328,7 +66284,7 @@ export type RetryProcessGroupPullRequestsResponses = {
        */
       comment?: string
       /**
-       * The move made on each ticket once its comment is sent.
+       * The move made on each ticket that moves. Absent when no ticket moves.
        */
       transition?: string
       /**
@@ -65394,11 +66350,11 @@ export type RetryProcessGroupPullRequestsResponses = {
           title?: string
           url?: string
           /**
-           * Approving posts the comment here.
+           * Approving writes here: its comment, its move, or both.
            */
           posts: boolean
           /**
-           * What stops the post, when it does not.
+           * What stops the post, or its comment while the ticket still moves.
            */
           why?: string
         }>
@@ -65407,7 +66363,7 @@ export type RetryProcessGroupPullRequestsResponses = {
          */
         comment?: string
         /**
-         * The move made on each ticket once its comment is sent.
+         * The move made on each ticket that moves. Absent when no ticket moves.
          */
         transition?: string
         /**
@@ -65467,6 +66423,10 @@ export type RetryProcessGroupPullRequestsResponses = {
         headSha?: string
         behindBy?: number
         files?: Array<string>
+        pushed?: {
+          commits: number
+          sha: string
+        }
         readAt: number
       }
       /**
@@ -65481,6 +66441,18 @@ export type RetryProcessGroupPullRequestsResponses = {
           label: string
           detail: string
         }
+        pushed?: {
+          text: string
+          bringIn: {
+            label: string
+            detail: string
+          }
+        }
+        proof?: {
+          sha: string
+          text: string
+          stale?: string
+        }
       }
       /**
        * Offered while it waits at its own sign-off with no open pull request: attaching one a person opened, which approving then merges as it stands.
@@ -65489,6 +66461,10 @@ export type RetryProcessGroupPullRequestsResponses = {
         label: string
         detail: string
       }
+      /**
+       * While it waits at its own sign-off: why its open pull request was not brought up to the base it brought in. Reading the sign-off tries it again once a minute has passed.
+       */
+      republishFailed?: string
     }>
     outputs: Array<SignOffOutputView>
     goingLive: ProcessGroupGoingLive
@@ -65537,7 +66513,7 @@ export type RetryProcessGroupPullRequestsResponses = {
        */
       ticketKey?: string
       /**
-       * The status the group names for merged tickets.
+       * The status the ticket moves to: the group's merged-ticket status, else its binding's sign-off move.
        */
       moveTo?: string
       /**
@@ -65617,7 +66593,16 @@ export type BringInProcessGroupPushedCommitsData = {
   path: {
     groupRunId: string
   }
-  query?: never
+  query?: {
+    /**
+     * Only this repo’s leg; every pushed one when left out.
+     */
+    legId?: string
+    /**
+     * The app the person asked on.
+     */
+    decidedVia?: 'web' | 'desktop' | 'mobile'
+  }
   url: '/api/v1/process-group-runs/{groupRunId}/sign-off/bring-in-pushed'
 }
 
@@ -65717,6 +66702,10 @@ export type BringInProcessGroupPushedCommitsResponses = {
         ts: string
         permalink: string
         postedAt: string
+        /**
+         * The person posted it in Slack themselves and gave its link: nothing was sent.
+         */
+        byHand?: true
         inReview?: {
           ticketKey: string
           /**
@@ -65848,11 +66837,11 @@ export type BringInProcessGroupPushedCommitsResponses = {
         title?: string
         url?: string
         /**
-         * Approving posts the comment here.
+         * Approving writes here: its comment, its move, or both.
          */
         posts: boolean
         /**
-         * What stops the post, when it does not.
+         * What stops the post, or its comment while the ticket still moves.
          */
         why?: string
       }>
@@ -65861,7 +66850,7 @@ export type BringInProcessGroupPushedCommitsResponses = {
        */
       comment?: string
       /**
-       * The move made on each ticket once its comment is sent.
+       * The move made on each ticket that moves. Absent when no ticket moves.
        */
       transition?: string
       /**
@@ -65927,11 +66916,11 @@ export type BringInProcessGroupPushedCommitsResponses = {
           title?: string
           url?: string
           /**
-           * Approving posts the comment here.
+           * Approving writes here: its comment, its move, or both.
            */
           posts: boolean
           /**
-           * What stops the post, when it does not.
+           * What stops the post, or its comment while the ticket still moves.
            */
           why?: string
         }>
@@ -65940,7 +66929,7 @@ export type BringInProcessGroupPushedCommitsResponses = {
          */
         comment?: string
         /**
-         * The move made on each ticket once its comment is sent.
+         * The move made on each ticket that moves. Absent when no ticket moves.
          */
         transition?: string
         /**
@@ -66000,6 +66989,10 @@ export type BringInProcessGroupPushedCommitsResponses = {
         headSha?: string
         behindBy?: number
         files?: Array<string>
+        pushed?: {
+          commits: number
+          sha: string
+        }
         readAt: number
       }
       /**
@@ -66014,6 +67007,18 @@ export type BringInProcessGroupPushedCommitsResponses = {
           label: string
           detail: string
         }
+        pushed?: {
+          text: string
+          bringIn: {
+            label: string
+            detail: string
+          }
+        }
+        proof?: {
+          sha: string
+          text: string
+          stale?: string
+        }
       }
       /**
        * Offered while it waits at its own sign-off with no open pull request: attaching one a person opened, which approving then merges as it stands.
@@ -66022,6 +67027,10 @@ export type BringInProcessGroupPushedCommitsResponses = {
         label: string
         detail: string
       }
+      /**
+       * While it waits at its own sign-off: why its open pull request was not brought up to the base it brought in. Reading the sign-off tries it again once a minute has passed.
+       */
+      republishFailed?: string
     }>
     outputs: Array<SignOffOutputView>
     goingLive: ProcessGroupGoingLive
@@ -66070,7 +67079,7 @@ export type BringInProcessGroupPushedCommitsResponses = {
        */
       ticketKey?: string
       /**
-       * The status the group names for merged tickets.
+       * The status the ticket moves to: the group's merged-ticket status, else its binding's sign-off move.
        */
       moveTo?: string
       /**
@@ -66144,6 +67153,564 @@ export type BringInProcessGroupPushedCommitsResponses = {
 
 export type BringInProcessGroupPushedCommitsResponse =
   BringInProcessGroupPushedCommitsResponses[keyof BringInProcessGroupPushedCommitsResponses]
+
+export type RemoveProcessGroupSignOffAttachmentData = {
+  body?: never
+  path: {
+    groupRunId: string
+    evidenceId: string
+  }
+  query?: never
+  url: '/api/v1/process-group-runs/{groupRunId}/sign-off/attachments/{evidenceId}'
+}
+
+export type RemoveProcessGroupSignOffAttachmentErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type RemoveProcessGroupSignOffAttachmentError =
+  RemoveProcessGroupSignOffAttachmentErrors[keyof RemoveProcessGroupSignOffAttachmentErrors]
+
+export type RemoveProcessGroupSignOffAttachmentResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    groupRunId: string
+    title: string
+    status: ProcessRunStatus
+    /**
+     * The group waits for its one decision.
+     */
+    canDecide: boolean
+    reviewHandoff?: {
+      /**
+       * The sign-off shows it: offered now, or posted already.
+       */
+      offered: boolean
+      /**
+       * The shared output’s label.
+       */
+      label?: string
+      /**
+       * The post, word for word, as it goes out.
+       */
+      text?: string
+      channel?: {
+        kind: 'channel' | 'thread'
+        /**
+         * The channel’s name, once Slack named it.
+         */
+        name?: string
+        /**
+         * The channel’s link, or the watched thread’s.
+         */
+        permalink: string
+      }
+      /**
+       * Why it cannot be posted now; empty when it can, or once it was.
+       */
+      problems: Array<string>
+      /**
+       * The files that go with the post — each file its text names in backticks or cites by its reference, attached to the one message — before it is posted and after.
+       */
+      attachments?: Array<{
+        /**
+         * The name its text cites and it is attached under.
+         */
+        name: string
+        mediaType?: string
+        /**
+         * The store it is filed in.
+         */
+        projectId: string
+        /**
+         * The filed item it is.
+         */
+        evidenceId: string
+        /**
+         * Where its bytes are downloaded, relative to /api/v1.
+         */
+        downloadPath: string
+      }>
+      posted?: {
+        /**
+         * The conversation id it was posted in.
+         */
+        channel: string
+        ts: string
+        permalink: string
+        postedAt: string
+        /**
+         * The person posted it in Slack themselves and gave its link: nothing was sent.
+         */
+        byHand?: true
+        inReview?: {
+          ticketKey: string
+          /**
+           * When the move was last tried.
+           */
+          at: string
+          move: {
+            moved: boolean
+            /**
+             * The status it was to move to.
+             */
+            status: string
+            /**
+             * The status it left, when it moved.
+             */
+            from?: string
+            /**
+             * One line: moved, or there already.
+             */
+            detail?: string
+            /**
+             * Why it was not moved.
+             */
+            error?: string
+          }
+          /**
+           * The ticket tracker refused the move: trying it again is offered.
+           */
+          canRetry: boolean
+        }
+      }
+      edit?: {
+        /**
+         * The written output, else its template filled with what is known so far.
+         */
+        text: string
+        /**
+         * It is the template filled in, not the written output.
+         */
+        draft: boolean
+        template?: {
+          /**
+           * The note’s name.
+           */
+          label: string
+          noteId: string
+          /**
+           * The group whose note it is.
+           */
+          groupId?: string
+          /**
+           * The project whose note it is.
+           */
+          projectId?: string
+        }
+      }
+      delivery:
+        | 'ready'
+        | 'manual-only'
+        | 'failed'
+        | 'uncertain'
+        | 'posted'
+        | 'manual-confirmed'
+        | 'blocked'
+      deliveryDetail?: string
+      review?: {
+        id: string
+        by: 'person'
+        at: number
+        note?: string
+        decision?:
+          | {
+              decidedBy: 'person'
+              decidedVia: ProcessPersonDecisionVia
+            }
+          | {
+              decidedBy: 'agent'
+              decidedVia: 'tool'
+              toolName: string
+              chatContextId: string
+            }
+          | {
+              decidedBy: 'manager'
+              decidedVia: 'manager'
+              toolName: string
+              chatContextId: string
+            }
+          | DelegatedDecision
+          | {
+              decidedBy: 'process'
+              decidedVia: 'process'
+            }
+        legs: {
+          [key: string]: ProcessGroupHandoffLeg
+        }
+        held: {
+          [key: string]: number
+        }
+        delivery?: {
+          outcome: 'delivered' | 'failed' | 'skipped'
+          channel?: string
+          detail?: string
+          at: number
+        }
+        observations: {
+          [key: string]: ProcessGroupHandoffObservation
+        }
+        status: 'awaiting-review' | 'complete'
+        completedAt?: number
+      }
+    }
+    /**
+     * A pull request failed and can be tried again.
+     */
+    canRetry: boolean
+    /**
+     * A pull request failed because someone else pushed to its branch: `bringInProcessGroupPushedCommits` brings their commits in, then tries it again.
+     */
+    canBringInPushed: boolean
+    /**
+     * Outputs can still be changed.
+     */
+    canEditOutputs: boolean
+    tickets: Array<ExternalRef>
+    ticketPost: {
+      tickets: Array<{
+        provider: string
+        externalId: string
+        title?: string
+        url?: string
+        /**
+         * Approving writes here: its comment, its move, or both.
+         */
+        posts: boolean
+        /**
+         * What stops the post, or its comment while the ticket still moves.
+         */
+        why?: string
+      }>
+      /**
+       * The comment, word for word. Absent when no ticket gets one.
+       */
+      comment?: string
+      /**
+       * The move made on each ticket that moves. Absent when no ticket moves.
+       */
+      transition?: string
+      /**
+       * Why the story's own tickets are left out, when they are.
+       */
+      waiting?: string
+    }
+    repos: Array<{
+      legId: string
+      projectId: string
+      title: string
+      status: ProcessGroupLegStatus
+      runId?: string
+      branch?: string
+      baseRef?: string
+      /**
+       * The proof its sign-off shows: outputs and walkthrough filings left out.
+       */
+      evidence: Array<FiledReviewEvidence>
+      pullRequest: {
+        /**
+         * Where it stands: `to-open` before approving, `opened` or `failed` after.
+         */
+        state:
+          | 'waiting'
+          | 'unread'
+          | 'to-open'
+          | 'left-out'
+          | 'opening'
+          | 'opened'
+          | 'failed'
+          | 'by-hand'
+          | 'merged'
+        /**
+         * Its title, split out of its PR Text.
+         */
+        title?: string
+        /**
+         * Why this repo gets none.
+         */
+        leftOut?: string
+        files?: Array<string>
+        generated?: Array<string>
+        url?: string
+        /**
+         * Where to open it by hand, on a host with no API.
+         */
+        compareUrl?: string
+        error?: string
+        /**
+         * Its push was refused because someone else pushed to its published branch: `bringInProcessGroupPushedCommits` brings their commits in.
+         */
+        moved?: true
+        /**
+         * A person opened it and attached it at the sign-off: approving merges it as it stands, never squashed or force-pushed.
+         */
+        adopted?: true
+      }
+      ticketPost?: {
+        tickets: Array<{
+          provider: string
+          externalId: string
+          title?: string
+          url?: string
+          /**
+           * Approving writes here: its comment, its move, or both.
+           */
+          posts: boolean
+          /**
+           * What stops the post, or its comment while the ticket still moves.
+           */
+          why?: string
+        }>
+        /**
+         * The comment, word for word. Absent when no ticket gets one.
+         */
+        comment?: string
+        /**
+         * The move made on each ticket that moves. Absent when no ticket moves.
+         */
+        transition?: string
+        /**
+         * Why the story's own tickets are left out, when they are.
+         */
+        waiting?: string
+      }
+      /**
+       * What a leg’s run still leaves for the person at the sign-off.
+       */
+      leftForYou: {
+        /**
+         * Its final report’s "Needs you" items nobody has settled.
+         */
+        needsYou: number
+        /**
+         * Its story’s code-review follow-ups still pending.
+         */
+        followUps: number
+        /**
+         * Changes approved on its run that have not started: approving waits until they start or are withdrawn.
+         */
+        changes: number
+      }
+      /**
+       * Its run waits for other work before its proof.
+       */
+      wait?: {
+        /**
+         * Every entry it waits for, by label.
+         */
+        waitsFor: Array<string>
+        /**
+         * Those not on the base yet.
+         */
+        waitingOn: Array<string>
+        /**
+         * When it stopped at its wait step, while it waits there.
+         */
+        since?: number
+        /**
+         * How the wait was settled, once it was.
+         */
+        settled?: 'on-base' | 'continued' | 'dropped'
+      }
+      /**
+       * Its work branch holds commits its open pull request does not: publish again before Complete.
+       */
+      unpublished?: true
+      /**
+       * While it waits at its own sign-off: where its branch under review stands against its base, read off the request and kept briefly (`unknown` while first read).
+       */
+      baseStanding?: {
+        state: 'clean' | 'behind' | 'conflicts' | 'unknown'
+        baseRef: string
+        baseSha?: string
+        headSha?: string
+        behindBy?: number
+        files?: Array<string>
+        pushed?: {
+          commits: number
+          sha: string
+        }
+        readAt: number
+      }
+      /**
+       * What the sign-off shows of `baseStanding`: a badge, a sentence, a warning beside Approve, and the resolve step when it calls for one.
+       */
+      baseStandingView?: {
+        state: 'clean' | 'behind' | 'conflicts' | 'unknown'
+        badge: string
+        text: string
+        approveWarning?: string
+        resolve?: {
+          label: string
+          detail: string
+        }
+        pushed?: {
+          text: string
+          bringIn: {
+            label: string
+            detail: string
+          }
+        }
+        proof?: {
+          sha: string
+          text: string
+          stale?: string
+        }
+      }
+      /**
+       * Offered while it waits at its own sign-off with no open pull request: attaching one a person opened, which approving then merges as it stands.
+       */
+      attachPullRequest?: {
+        label: string
+        detail: string
+      }
+      /**
+       * While it waits at its own sign-off: why its open pull request was not brought up to the base it brought in. Reading the sign-off tries it again once a minute has passed.
+       */
+      republishFailed?: string
+    }>
+    outputs: Array<SignOffOutputView>
+    goingLive: ProcessGroupGoingLive
+    /**
+     * Whether a person records the group's work at sign-off: the group's own signOffRecording capability. False: show no recording area and ask for no Loom link.
+     */
+    recordingRequired: boolean
+    recording: TicketRecording
+    attachments: Array<{
+      evidenceId: string
+      projectId: string
+      kind: 'screenshot' | 'recording' | 'file' | 'link'
+      name: string
+      mediaType?: string
+      /**
+       * Where its file downloads from; absent for a link.
+       */
+      downloadPath?: string
+      /**
+       * A walkthrough a person gave as a link.
+       */
+      url?: string
+    }>
+    /**
+     * What every leg still leaves for the person, added up.
+     */
+    leftForYou: {
+      needsYou: number
+      followUps: number
+      changes: number
+      /**
+       * Nothing is left on any leg.
+       */
+      clean: boolean
+    }
+    /**
+     * Complete: every pull request merged by its host, conflicting legs resolved first, then the ticket moved. Offered only while every leg still to merge has its pull request open.
+     */
+    complete?: {
+      /**
+       * How many pull requests it merges.
+       */
+      pullRequests: number
+      /**
+       * The group story’s ticket it moves.
+       */
+      ticketKey?: string
+      /**
+       * The status the ticket moves to: the group's merged-ticket status, else its binding's sign-off move.
+       */
+      moveTo?: string
+      /**
+       * A Complete was asked and the group run is carrying it out.
+       */
+      completing?: true
+      /**
+       * While completing: the legs being resolved before the merge, by leg id.
+       */
+      resolving?: Array<string>
+      /**
+       * A person held the final steps: nothing is approved or merged until `resumeProcessGroupRunComplete`.
+       */
+      held?: true
+      /**
+       * The legs whose branch holds work their pull request does not, by leg id: Complete is refused until each is published again.
+       */
+      unpublished?: Array<string>
+    }
+    /**
+     * It was cancelled and `reviveProcessGroupRun` takes it back up.
+     */
+    canRevive: boolean
+    demo?: {
+      groupRunId: string
+      /**
+       * The one branch name, the same in every repo.
+       */
+      branch: string
+      note: string
+      by: 'person' | 'agent'
+      startedAt: number
+      state: 'building' | 'ready' | 'stale' | 'failed' | 'stopped'
+      legs: Array<{
+        legId: string
+        projectId: string
+        /**
+         * `stale`: ready, but its pull request moved past what it was built on. `stopped`: stopped by a person or a restart.
+         */
+        status: 'waiting' | 'building' | 'ready' | 'failed' | 'stopped' | 'stale'
+        /**
+         * Its pull request’s head, else its work branch’s tip.
+         */
+        builtOn?: string
+        /**
+         * The published work it was built from; once that moves it is stale.
+         */
+        workSha?: string
+        tip?: string
+        /**
+         * What the demo adds, in its agent’s words.
+         */
+        adds?: string
+        /**
+         * How to use it while recording.
+         */
+        howTo?: string
+        /**
+         * The checks that passed.
+         */
+        checks?: Array<string>
+        error?: string
+        /**
+         * The repos a waiting one waits for.
+         */
+        waitsFor?: Array<string>
+      }>
+    }
+  }
+}
+
+export type RemoveProcessGroupSignOffAttachmentResponse =
+  RemoveProcessGroupSignOffAttachmentResponses[keyof RemoveProcessGroupSignOffAttachmentResponses]
 
 export type GetProcessGroupRunTicketUpdateData = {
   body?: never
@@ -66232,6 +67799,10 @@ export type GetProcessGroupRunTicketUpdateResponses = {
       ts: string
       permalink: string
       postedAt: string
+      /**
+       * The person posted it in Slack themselves and gave its link: nothing was sent.
+       */
+      byHand?: true
       inReview?: {
         ticketKey: string
         /**
@@ -66406,6 +67977,10 @@ export type PostProcessGroupRunTicketUpdateResponses = {
       ts: string
       permalink: string
       postedAt: string
+      /**
+       * The person posted it in Slack themselves and gave its link: nothing was sent.
+       */
+      byHand?: true
       inReview?: {
         ticketKey: string
         /**
@@ -66565,6 +68140,10 @@ export type RetryProcessGroupRunTicketUpdateInReviewMoveResponses = {
       ts: string
       permalink: string
       postedAt: string
+      /**
+       * The person posted it in Slack themselves and gave its link: nothing was sent.
+       */
+      byHand?: true
       inReview?: {
         ticketKey: string
         /**
@@ -67277,6 +68856,10 @@ export type AttachProcessGroupLegPullRequestResponses = {
         ts: string
         permalink: string
         postedAt: string
+        /**
+         * The person posted it in Slack themselves and gave its link: nothing was sent.
+         */
+        byHand?: true
         inReview?: {
           ticketKey: string
           /**
@@ -67408,11 +68991,11 @@ export type AttachProcessGroupLegPullRequestResponses = {
         title?: string
         url?: string
         /**
-         * Approving posts the comment here.
+         * Approving writes here: its comment, its move, or both.
          */
         posts: boolean
         /**
-         * What stops the post, when it does not.
+         * What stops the post, or its comment while the ticket still moves.
          */
         why?: string
       }>
@@ -67421,7 +69004,7 @@ export type AttachProcessGroupLegPullRequestResponses = {
        */
       comment?: string
       /**
-       * The move made on each ticket once its comment is sent.
+       * The move made on each ticket that moves. Absent when no ticket moves.
        */
       transition?: string
       /**
@@ -67487,11 +69070,11 @@ export type AttachProcessGroupLegPullRequestResponses = {
           title?: string
           url?: string
           /**
-           * Approving posts the comment here.
+           * Approving writes here: its comment, its move, or both.
            */
           posts: boolean
           /**
-           * What stops the post, when it does not.
+           * What stops the post, or its comment while the ticket still moves.
            */
           why?: string
         }>
@@ -67500,7 +69083,7 @@ export type AttachProcessGroupLegPullRequestResponses = {
          */
         comment?: string
         /**
-         * The move made on each ticket once its comment is sent.
+         * The move made on each ticket that moves. Absent when no ticket moves.
          */
         transition?: string
         /**
@@ -67560,6 +69143,10 @@ export type AttachProcessGroupLegPullRequestResponses = {
         headSha?: string
         behindBy?: number
         files?: Array<string>
+        pushed?: {
+          commits: number
+          sha: string
+        }
         readAt: number
       }
       /**
@@ -67574,6 +69161,18 @@ export type AttachProcessGroupLegPullRequestResponses = {
           label: string
           detail: string
         }
+        pushed?: {
+          text: string
+          bringIn: {
+            label: string
+            detail: string
+          }
+        }
+        proof?: {
+          sha: string
+          text: string
+          stale?: string
+        }
       }
       /**
        * Offered while it waits at its own sign-off with no open pull request: attaching one a person opened, which approving then merges as it stands.
@@ -67582,6 +69181,10 @@ export type AttachProcessGroupLegPullRequestResponses = {
         label: string
         detail: string
       }
+      /**
+       * While it waits at its own sign-off: why its open pull request was not brought up to the base it brought in. Reading the sign-off tries it again once a minute has passed.
+       */
+      republishFailed?: string
     }>
     outputs: Array<SignOffOutputView>
     goingLive: ProcessGroupGoingLive
@@ -67630,7 +69233,7 @@ export type AttachProcessGroupLegPullRequestResponses = {
        */
       ticketKey?: string
       /**
-       * The status the group names for merged tickets.
+       * The status the ticket moves to: the group's merged-ticket status, else its binding's sign-off move.
        */
       moveTo?: string
       /**
@@ -67820,6 +69423,10 @@ export type ResolveProcessGroupLegBaseResponses = {
         ts: string
         permalink: string
         postedAt: string
+        /**
+         * The person posted it in Slack themselves and gave its link: nothing was sent.
+         */
+        byHand?: true
         inReview?: {
           ticketKey: string
           /**
@@ -67951,11 +69558,11 @@ export type ResolveProcessGroupLegBaseResponses = {
         title?: string
         url?: string
         /**
-         * Approving posts the comment here.
+         * Approving writes here: its comment, its move, or both.
          */
         posts: boolean
         /**
-         * What stops the post, when it does not.
+         * What stops the post, or its comment while the ticket still moves.
          */
         why?: string
       }>
@@ -67964,7 +69571,7 @@ export type ResolveProcessGroupLegBaseResponses = {
        */
       comment?: string
       /**
-       * The move made on each ticket once its comment is sent.
+       * The move made on each ticket that moves. Absent when no ticket moves.
        */
       transition?: string
       /**
@@ -68030,11 +69637,11 @@ export type ResolveProcessGroupLegBaseResponses = {
           title?: string
           url?: string
           /**
-           * Approving posts the comment here.
+           * Approving writes here: its comment, its move, or both.
            */
           posts: boolean
           /**
-           * What stops the post, when it does not.
+           * What stops the post, or its comment while the ticket still moves.
            */
           why?: string
         }>
@@ -68043,7 +69650,7 @@ export type ResolveProcessGroupLegBaseResponses = {
          */
         comment?: string
         /**
-         * The move made on each ticket once its comment is sent.
+         * The move made on each ticket that moves. Absent when no ticket moves.
          */
         transition?: string
         /**
@@ -68103,6 +69710,10 @@ export type ResolveProcessGroupLegBaseResponses = {
         headSha?: string
         behindBy?: number
         files?: Array<string>
+        pushed?: {
+          commits: number
+          sha: string
+        }
         readAt: number
       }
       /**
@@ -68117,6 +69728,18 @@ export type ResolveProcessGroupLegBaseResponses = {
           label: string
           detail: string
         }
+        pushed?: {
+          text: string
+          bringIn: {
+            label: string
+            detail: string
+          }
+        }
+        proof?: {
+          sha: string
+          text: string
+          stale?: string
+        }
       }
       /**
        * Offered while it waits at its own sign-off with no open pull request: attaching one a person opened, which approving then merges as it stands.
@@ -68125,6 +69748,10 @@ export type ResolveProcessGroupLegBaseResponses = {
         label: string
         detail: string
       }
+      /**
+       * While it waits at its own sign-off: why its open pull request was not brought up to the base it brought in. Reading the sign-off tries it again once a minute has passed.
+       */
+      republishFailed?: string
     }>
     outputs: Array<SignOffOutputView>
     goingLive: ProcessGroupGoingLive
@@ -68173,7 +69800,7 @@ export type ResolveProcessGroupLegBaseResponses = {
        */
       ticketKey?: string
       /**
-       * The status the group names for merged tickets.
+       * The status the ticket moves to: the group's merged-ticket status, else its binding's sign-off move.
        */
       moveTo?: string
       /**
@@ -68658,6 +70285,10 @@ export type AskForProcessGroupRunTicketFeedbackChangesResponses = {
         ts: string
         permalink: string
         postedAt: string
+        /**
+         * The person posted it in Slack themselves and gave its link: nothing was sent.
+         */
+        byHand?: true
         inReview?: {
           ticketKey: string
           /**
@@ -68789,11 +70420,11 @@ export type AskForProcessGroupRunTicketFeedbackChangesResponses = {
         title?: string
         url?: string
         /**
-         * Approving posts the comment here.
+         * Approving writes here: its comment, its move, or both.
          */
         posts: boolean
         /**
-         * What stops the post, when it does not.
+         * What stops the post, or its comment while the ticket still moves.
          */
         why?: string
       }>
@@ -68802,7 +70433,7 @@ export type AskForProcessGroupRunTicketFeedbackChangesResponses = {
        */
       comment?: string
       /**
-       * The move made on each ticket once its comment is sent.
+       * The move made on each ticket that moves. Absent when no ticket moves.
        */
       transition?: string
       /**
@@ -68868,11 +70499,11 @@ export type AskForProcessGroupRunTicketFeedbackChangesResponses = {
           title?: string
           url?: string
           /**
-           * Approving posts the comment here.
+           * Approving writes here: its comment, its move, or both.
            */
           posts: boolean
           /**
-           * What stops the post, when it does not.
+           * What stops the post, or its comment while the ticket still moves.
            */
           why?: string
         }>
@@ -68881,7 +70512,7 @@ export type AskForProcessGroupRunTicketFeedbackChangesResponses = {
          */
         comment?: string
         /**
-         * The move made on each ticket once its comment is sent.
+         * The move made on each ticket that moves. Absent when no ticket moves.
          */
         transition?: string
         /**
@@ -68941,6 +70572,10 @@ export type AskForProcessGroupRunTicketFeedbackChangesResponses = {
         headSha?: string
         behindBy?: number
         files?: Array<string>
+        pushed?: {
+          commits: number
+          sha: string
+        }
         readAt: number
       }
       /**
@@ -68955,6 +70590,18 @@ export type AskForProcessGroupRunTicketFeedbackChangesResponses = {
           label: string
           detail: string
         }
+        pushed?: {
+          text: string
+          bringIn: {
+            label: string
+            detail: string
+          }
+        }
+        proof?: {
+          sha: string
+          text: string
+          stale?: string
+        }
       }
       /**
        * Offered while it waits at its own sign-off with no open pull request: attaching one a person opened, which approving then merges as it stands.
@@ -68963,6 +70610,10 @@ export type AskForProcessGroupRunTicketFeedbackChangesResponses = {
         label: string
         detail: string
       }
+      /**
+       * While it waits at its own sign-off: why its open pull request was not brought up to the base it brought in. Reading the sign-off tries it again once a minute has passed.
+       */
+      republishFailed?: string
     }>
     outputs: Array<SignOffOutputView>
     goingLive: ProcessGroupGoingLive
@@ -69011,7 +70662,7 @@ export type AskForProcessGroupRunTicketFeedbackChangesResponses = {
        */
       ticketKey?: string
       /**
-       * The status the group names for merged tickets.
+       * The status the ticket moves to: the group's merged-ticket status, else its binding's sign-off move.
        */
       moveTo?: string
       /**
@@ -69182,7 +70833,7 @@ export type DeleteProcessGroupRunDemoResponses = {
       }>
     }
     /**
-     * At the sign-off, after the ticket update was posted, with nothing building.
+     * At the sign-off with nothing building, before or after the ticket update is posted.
      */
     canBuild: boolean
   }
@@ -69267,7 +70918,7 @@ export type GetProcessGroupRunDemoResponses = {
       }>
     }
     /**
-     * At the sign-off, after the ticket update was posted, with nothing building.
+     * At the sign-off with nothing building, before or after the ticket update is posted.
      */
     canBuild: boolean
   }
@@ -69379,7 +71030,7 @@ export type BuildProcessGroupRunDemoResponses = {
       }>
     }
     /**
-     * At the sign-off, after the ticket update was posted, with nothing building.
+     * At the sign-off with nothing building, before or after the ticket update is posted.
      */
     canBuild: boolean
   }
@@ -69484,7 +71135,7 @@ export type RebuildProcessGroupRunDemoResponses = {
       }>
     }
     /**
-     * At the sign-off, after the ticket update was posted, with nothing building.
+     * At the sign-off with nothing building, before or after the ticket update is posted.
      */
     canBuild: boolean
   }
@@ -69589,7 +71240,7 @@ export type StopProcessGroupRunDemoResponses = {
       }>
     }
     /**
-     * At the sign-off, after the ticket update was posted, with nothing building.
+     * At the sign-off with nothing building, before or after the ticket update is posted.
      */
     canBuild: boolean
   }
@@ -72784,6 +74435,10 @@ export type GetReviewEvidenceContentData = {
      * Hand the file over as a download, under its own name.
      */
     download?: boolean
+    /**
+     * On a paged document (PDF): the page, from 1, served as a PNG picture instead, drawn as a chat’s PDF page is and kept beside the file.
+     */
+    page?: string
   }
   url: '/api/v1/projects/{projectId}/review-evidence/{evidenceId}/content'
 }
@@ -72920,13 +74575,65 @@ export type ListGroupReviewEvidenceTextsResponses = {
 export type ListGroupReviewEvidenceTextsResponse =
   ListGroupReviewEvidenceTextsResponses[keyof ListGroupReviewEvidenceTextsResponses]
 
-export type GetGroupReviewEvidenceContentData = {
+export type CreateGroupReviewEvidenceMediaUrlData = {
   body?: never
   path: {
     groupId: string
     evidenceId: string
   }
   query?: never
+  url: '/api/v1/groups/{groupId}/review-evidence/{evidenceId}/media-url'
+}
+
+export type CreateGroupReviewEvidenceMediaUrlErrors = {
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type CreateGroupReviewEvidenceMediaUrlError =
+  CreateGroupReviewEvidenceMediaUrlErrors[keyof CreateGroupReviewEvidenceMediaUrlErrors]
+
+export type CreateGroupReviewEvidenceMediaUrlResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    url: string
+    expiresAt: string
+  }
+}
+
+export type CreateGroupReviewEvidenceMediaUrlResponse =
+  CreateGroupReviewEvidenceMediaUrlResponses[keyof CreateGroupReviewEvidenceMediaUrlResponses]
+
+export type GetGroupReviewEvidenceContentData = {
+  body?: never
+  path: {
+    groupId: string
+    evidenceId: string
+  }
+  query?: {
+    /**
+     * Short-lived evidence grant.
+     */
+    mediaToken?: string
+    /**
+     * Hand the file over as a download, under its own name.
+     */
+    download?: boolean
+    /**
+     * On a paged document (PDF): the page, from 1, served as a PNG picture instead, drawn as a chat’s PDF page is and kept beside the file.
+     */
+    page?: string
+  }
   url: '/api/v1/groups/{groupId}/review-evidence/{evidenceId}/content'
 }
 
@@ -73124,6 +74831,27 @@ export type AddRunSignOffFileData = {
      * The file’s name, with no folders in it: how the sign-off lists it, and how a ticket update cites it in backticks.
      */
     name: string
+    /**
+     * The feature it proves: one the run carries.
+     */
+    featureId?: string
+    /**
+     * The “Needs you” item it proves, by id (`ny-` and 8 hex digits): one the run’s final report lists.
+     */
+    needsYouItemId?: string
+    /**
+     * What it shows, in the person’s words: listed and cited by in place of its name.
+     */
+    label?: string
+    /**
+     * For a test run’s log or output: the command as it was run.
+     */
+    testCommand?: string
+    /**
+     * For a test run: the commit it ran on, a 7 to 40 character hex sha.
+     */
+    testCommit?: string
+    testResult?: 'passed' | 'failed'
   }
   url: '/api/v1/process-runs/{runId}/sign-off/files'
 }
@@ -73180,6 +74908,20 @@ export type AddRunSignOffFileResponses = {
      * Where its bytes are downloaded, relative to /api/v1.
      */
     downloadPath: string
+    /**
+     * The feature it proves.
+     */
+    featureId?: string
+    /**
+     * The “Needs you” item it proves.
+     */
+    needsYouItemId?: string
+    testRun?: {
+      command: string
+      commit?: string
+      result: ReviewEvidenceTestRunResult
+    }
+    ranOn?: 'host'
   }
 }
 
@@ -73199,6 +74941,27 @@ export type AddGroupSignOffFileData = {
      * The leg whose run the file is added to.
      */
     legId: string
+    /**
+     * The feature it proves: one the run carries.
+     */
+    featureId?: string
+    /**
+     * The “Needs you” item it proves, by id (`ny-` and 8 hex digits): one the run’s final report lists.
+     */
+    needsYouItemId?: string
+    /**
+     * What it shows, in the person’s words: listed and cited by in place of its name.
+     */
+    label?: string
+    /**
+     * For a test run’s log or output: the command as it was run.
+     */
+    testCommand?: string
+    /**
+     * For a test run: the commit it ran on, a 7 to 40 character hex sha.
+     */
+    testCommit?: string
+    testResult?: 'passed' | 'failed'
   }
   url: '/api/v1/process-group-runs/{groupRunId}/sign-off/files'
 }
@@ -73255,6 +75018,20 @@ export type AddGroupSignOffFileResponses = {
      * Where its bytes are downloaded, relative to /api/v1.
      */
     downloadPath: string
+    /**
+     * The feature it proves.
+     */
+    featureId?: string
+    /**
+     * The “Needs you” item it proves.
+     */
+    needsYouItemId?: string
+    testRun?: {
+      command: string
+      commit?: string
+      result: ReviewEvidenceTestRunResult
+    }
+    ranOn?: 'host'
   }
 }
 
@@ -79727,7 +81504,7 @@ export type CreateChatMediaUrlData = {
   body: {
     context: ChatContext
     /**
-     * The video’s path, as its upload returned it.
+     * The file’s path, as its upload returned it: a video, an image, a document (PDF, markdown, text or code) or an HTML file.
      */
     path: string
     /**
@@ -79771,7 +81548,7 @@ export type CreateChatMediaUrlResponses = {
    */
   200: {
     /**
-     * The video, relative to the server, needing no bearer.
+     * The file, relative to the server, needing no bearer.
      */
     url: string
     /**
@@ -79782,11 +81559,74 @@ export type CreateChatMediaUrlResponses = {
      * When both stop working; ask again after that.
      */
     expiresAt: string
+    /**
+     * The file’s size in bytes, as the viewer’s header shows it.
+     */
+    size?: number
+    /**
+     * A paged document’s (PDF) pages, each its size in PDF points: `url` with `page=N` added shows page N as a picture.
+     */
+    pages?: Array<{
+      width: number
+      height: number
+    }>
+    /**
+     * A document shown as lines (markdown, text, code): how many it has, as a note on lines counts them. `url` serves its text. Absent when it cannot be read as text.
+     */
+    lineCount?: number
   }
 }
 
 export type CreateChatMediaUrlResponse =
   CreateChatMediaUrlResponses[keyof CreateChatMediaUrlResponses]
+
+export type ReadChatDocumentTextData = {
+  body: {
+    context: ChatContext
+    /**
+     * The PDF’s path, as its upload returned it.
+     */
+    path: string
+  }
+  path?: never
+  query?: never
+  url: '/api/v1/chat-attachments/document-text'
+}
+
+export type ReadChatDocumentTextErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type ReadChatDocumentTextError = ReadChatDocumentTextErrors[keyof ReadChatDocumentTextErrors]
+
+export type ReadChatDocumentTextResponses = {
+  /**
+   * Default Response
+   */
+  200: AppNoteDocumentText
+}
+
+export type ReadChatDocumentTextResponse =
+  ReadChatDocumentTextResponses[keyof ReadChatDocumentTextResponses]
 
 export type GetChatMediaData = {
   body?: never
@@ -79797,13 +81637,17 @@ export type GetChatMediaData = {
      */
     context?: string
     /**
-     * The video’s path.
+     * The file’s path.
      */
     path?: string
     /**
      * A still or close-up of that video, served instead.
      */
     still?: string
+    /**
+     * On a paged document (PDF): the page, from 1, served as a PNG picture instead. Not on a document shown as lines.
+     */
+    page?: string
     /**
      * When the URL ends, in Unix seconds.
      */
@@ -84403,7 +86247,6 @@ export type SendCompletionWithToolsResponses = {
           handoffFrom?: string
           startsContext?: true
           appNotes?: Array<ChatAppNote>
-          videoMarks?: Array<VideoMarkedMoment>
           recordings?: Array<ChatRecordingRef>
           answersHandoffFrom?: string
           backgroundResults?: Array<{
@@ -84562,7 +86405,6 @@ export type SendChatCompletionWithToolsData = {
       handoffFrom?: string
       startsContext?: true
       appNotes?: Array<ChatAppNote>
-      videoMarks?: Array<VideoMarkedMoment>
       recordings?: Array<ChatRecordingRef>
       answersHandoffFrom?: string
       backgroundResults?: Array<{
@@ -84728,7 +86570,6 @@ export type SendChatCompletionWithToolsResponses = {
           handoffFrom?: string
           startsContext?: true
           appNotes?: Array<ChatAppNote>
-          videoMarks?: Array<VideoMarkedMoment>
           recordings?: Array<ChatRecordingRef>
           answersHandoffFrom?: string
           backgroundResults?: Array<{
@@ -84896,7 +86737,6 @@ export type SendChatWithCliData = {
       handoffFrom?: string
       startsContext?: true
       appNotes?: Array<ChatAppNote>
-      videoMarks?: Array<VideoMarkedMoment>
       recordings?: Array<ChatRecordingRef>
       answersHandoffFrom?: string
       backgroundResults?: Array<{
@@ -85246,7 +87086,6 @@ export type ResumeCompletionResponses = {
           handoffFrom?: string
           startsContext?: true
           appNotes?: Array<ChatAppNote>
-          videoMarks?: Array<VideoMarkedMoment>
           recordings?: Array<ChatRecordingRef>
           answersHandoffFrom?: string
           backgroundResults?: Array<{

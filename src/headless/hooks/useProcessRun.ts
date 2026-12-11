@@ -228,12 +228,14 @@ export type UseProcessRun = {
   askAgent: () => Promise<ProcessRunChatOpened | undefined>
   /**
    * Settle one of the final report's "Needs you" items — fine as it is unless
-   * `kind` says it is left for later. Resolves `false` when it was refused.
+   * `kind` says it is left for later; covered by the filed proof `evidenceIds`
+   * cites. Resolves `false` when it was refused.
    */
   resolveNeedsYou: (
     itemId: string,
     kind?: 'resolved' | 'deferred',
     summary?: string,
+    evidenceIds?: readonly string[],
   ) => Promise<boolean>
   /**
    * Choose a placement a "Needs you" item offers, by its index: its feature is
@@ -772,13 +774,23 @@ export function useProcessRun(runId: string | undefined): UseProcessRun {
   }, [runId])
 
   const resolveNeedsYou = useCallback(
-    async (itemId: string, kind?: 'resolved' | 'deferred', summary?: string) => {
+    async (
+      itemId: string,
+      kind?: 'resolved' | 'deferred',
+      summary?: string,
+      evidenceIds?: readonly string[],
+    ) => {
       if (!runId) return false
       setActionError(null)
       try {
         const { data } = await resolveProcessRunNeedsYouItem({
           path: { runId },
-          body: { itemId, ...(kind ? { kind } : {}), ...(summary ? { summary } : {}) },
+          body: {
+            itemId,
+            ...(kind ? { kind } : {}),
+            ...(summary ? { summary } : {}),
+            ...(evidenceIds?.length ? { evidenceIds: [...evidenceIds] } : {}),
+          },
           throwOnError: true,
         })
         setRun(data as ProcessRun)

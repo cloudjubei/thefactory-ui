@@ -47,9 +47,12 @@ const ROW: AppNoteRow = {
   agent: false,
   pictureText: 'North Star',
   pictureKind: 'element',
+  pictureFit: 'readable',
   showable: true,
   screenshotFile: 'shot.png',
 }
+
+const FRAME: AppNoteRow = { ...ROW, where: 'Mark · 0:13', pictureKind: 'area', pictureFit: 'whole' }
 
 const latest = () => images[images.length - 1]
 
@@ -66,15 +69,28 @@ describe('native AppNotePicture', () => {
       position: 'absolute',
       left: 0,
       top: 0,
-      width: 520,
-      height: 1300,
+      width: 500,
+      height: 1250,
+    })
+  })
+
+  it('fits a picture of an attached file whole into the room inside the border, centred', () => {
+    render(<AppNotePicture row={FRAME} source={{ uri: 'file:frame' }} />)
+    expect(latest().resizeMode).toBe('contain')
+    act(() => latest().onLoad?.({ nativeEvent: { source: { width: 720, height: 405 } } }))
+    expect(latest().style).toMatchObject({
+      position: 'absolute',
+      left: 0,
+      top: (36 - (405 * 50) / 720) / 2,
+      width: 50,
+      height: (405 * 50) / 720,
     })
   })
 
   it('asks the picture’s size where the load does not tell it', () => {
     render(<AppNotePicture row={ROW} source={{ uri: 'file:shot' }} />)
     act(() => latest().onLoad?.({ nativeEvent: {} }))
-    expect(latest().style).toMatchObject({ width: 520, height: 1300 })
+    expect(latest().style).toMatchObject({ width: 500, height: 1250 })
   })
 
   it('forgets an old picture’s size when the picture changes', () => {

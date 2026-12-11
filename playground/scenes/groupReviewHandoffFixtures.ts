@@ -65,6 +65,9 @@ export const REVIEW_HANDOFF_CASES = [
   'ready',
   'blocked',
   'manual',
+  'recording-own',
+  'posted-myself',
+  'posted-myself-unlinked',
   'mixed',
   'no-pr',
   'sending',
@@ -87,6 +90,15 @@ export const REVIEW_HANDOFF_CASES = [
 ] as const
 export type ReviewHandoffCase = (typeof REVIEW_HANDOFF_CASES)[number]
 
+const OWN_POST_CASES = [
+  'ready',
+  'manual',
+  'failed',
+  'repeated-refusal',
+] as const satisfies readonly ReviewHandoffCase[]
+const OWN_POST_LINK =
+  'https://acme.slack.com/archives/C123/p1700000600000200?thread_ts=1700000000.000100&cid=C123'
+
 const repeatedRefusal = 'Slack did not post the update (Slack chat.postMessage: not_in_channel).'
 const backend = 'https://github.com/acme/acme-be/pull/481'
 const web = 'https://github.com/acme/acme-web/pull/1207'
@@ -107,8 +119,15 @@ function repo(projectId: string, pullRequest: GroupSignOffRepo['pullRequest']): 
 export function reviewHandoffFixture(id: ReviewHandoffCase): GroupSignOffData {
   const blocked = id === 'blocked'
   const mergeMyself = id === 'merge-myself'
+  const ownRecorded =
+    id === 'posted-myself' ? 'linked' : id === 'posted-myself-unlinked' ? 'unlinked' : undefined
   const after =
-    id === 'awaiting' || mergeMyself || id === 'partial' || id === 'closed' || id === 'completed'
+    id === 'awaiting' ||
+    mergeMyself ||
+    id === 'partial' ||
+    id === 'closed' ||
+    id === 'completed' ||
+    Boolean(ownRecorded)
   const firstMerged = after && id !== 'awaiting'
   const observed = (state: 'open' | 'merged' | 'approved' | 'closed') => ({
     state,
@@ -166,17 +185,31 @@ export function reviewHandoffFixture(id: ReviewHandoffCase): GroupSignOffData {
                   'Add the walkthrough link ({{loom}}) before sending.',
                 ]
               : [],
-            delivery: after
-              ? 'posted'
-              : blocked
-                ? 'blocked'
-                : id === 'manual'
-                  ? 'manual-only'
-                  : id === 'repeated-refusal'
-                    ? 'failed'
-                    : id === 'failed' || id === 'uncertain'
-                      ? id
-                      : 'ready',
+            delivery:
+              ownRecorded === 'unlinked'
+                ? 'manual-confirmed'
+                : after
+                  ? 'posted'
+                  : blocked
+                    ? 'blocked'
+                    : id === 'manual'
+                      ? 'manual-only'
+                      : id === 'repeated-refusal'
+                        ? 'failed'
+                        : id === 'failed' || id === 'uncertain'
+                          ? id
+                          : 'ready',
+            ...(ownRecorded === 'linked'
+              ? {
+                  posted: {
+                    channel: 'C123',
+                    ts: '1700000600.000200',
+                    permalink: OWN_POST_LINK,
+                    postedAt: '2026-12-11T10:00:00.000Z',
+                    byHand: true,
+                  },
+                }
+              : {}),
             ...(id === 'repeated-refusal' ? { deliveryDetail: repeatedRefusal } : {}),
             ...(id === 'failed' ? { deliveryDetail: 'Slack rejected the request.' } : {}),
             ...(after
@@ -260,12 +293,22 @@ export function useReviewHandoffDemo(initial: ReviewHandoffCase) {
   const [id, setId] = useState(initial)
   const [pending, setPending] = useState<GroupReviewHandoffAction>()
   const inFlight = useRef(false)
-  const [manual, setManual] = useState(false)
+  const [manual, setManual] = useState<'linked' | 'unlinked'>()
   const [merging, setMerging] = useState(false)
   const slack = useSlackMessageDemo(initial)
   const fixed = merging ? mergingFixture(reviewHandoffFixture(id)) : reviewHandoffFixture(id)
-  if (manual && fixed.reviewHandoff) fixed.reviewHandoff.delivery = 'manual-confirmed'
-  const acting = id === 'sending' ? 'send' : pending
+  if (manual === 'unlinked' && fixed.reviewHandoff)
+    fixed.reviewHandoff.delivery = 'manual-confirmed'
+  if (manual === 'linked' && fixed.reviewHandoff) {
+    fixed.reviewHandoff.posted = {
+      channel: 'C123',
+      ts: '1700000600.000200',
+      permalink: OWN_POST_LINK,
+      postedAt: '2026-12-11T10:00:00.000Z',
+      byHand: true,
+    }
+  }
+  const acting = id === 'sending' ? 'send' : id === 'recording-own' ? 'confirm-manual' : pending
   const base = reviewHandoffState(fixed, acting)
   if (id === 'repeated-refusal') {
     base.handoffUnconfirmed = true
@@ -288,17 +331,17 @@ export function useReviewHandoffDemo(initial: ReviewHandoffCase) {
       setMerging(true)
       return true
     },
-    deliver: async (action: GroupReviewHandoffAction) => {
-      if (inFlight.current || !['ready', 'manual', 'failed', 'repeated-refusal'].includes(id))
+    deliver: async (action: GroupReviewHandoffAction, link?: string) => {
+      if (inFlight.current || !(OWN_POST_CASES as readonly ReviewHandoffCase[]).includes(id))
         return false
       inFlight.current = true
       setPending(action)
       await new Promise<void>((resolve) => setTimeout(resolve, 900))
-      if (action === 'confirm-manual') setManual(true)
-      setId(id === 'ready' ? 'failed' : 'awaiting')
+      if (action === 'confirm-manual') setManual(link?.trim() ? 'linked' : 'unlinked')
+      setId(id === 'ready' && action === 'send' ? 'failed' : 'awaiting')
       setPending(undefined)
       inFlight.current = false
-      return id !== 'ready'
+      return id !== 'ready' || action !== 'send'
     },
   }
 }

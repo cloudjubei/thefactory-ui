@@ -577,6 +577,79 @@ describe('groupSignOffScreen', () => {
     },
   )
 
+  it.each([
+    { delivery: 'ready', ownPost: true },
+    { delivery: 'failed', ownPost: true },
+    { delivery: 'manual-only', ownPost: true },
+    { delivery: 'blocked', ownPost: false },
+    { delivery: 'uncertain', ownPost: false },
+  ] as const)(
+    'offers “I posted it myself” while delivery is $delivery: $ownPost',
+    ({ delivery, ownPost }) => {
+      const screen = groupSignOffScreen(
+        data({
+          reviewHandoff: {
+            offered: true,
+            delivery,
+            text: 'Review this',
+            problems: delivery === 'blocked' || delivery === 'uncertain' ? ['Check Slack.'] : [],
+          },
+        }),
+        state(),
+        nameOf,
+      )
+      expect(Boolean(screen.reviewHandoff?.ownPost)).toBe(ownPost)
+    },
+  )
+
+  it('withholds “I posted it myself” while a handoff request is pending', () => {
+    const screen = groupSignOffScreen(
+      data({
+        reviewHandoff: { offered: true, delivery: 'ready', problems: [], text: 'Review this' },
+      }),
+      state({ acting: 'confirm-manual' }),
+      nameOf,
+    )
+    expect(screen.reviewHandoff).toMatchObject({ pending: 'confirm-manual' })
+    expect(screen.reviewHandoff?.ownPost).toBeUndefined()
+  })
+
+  it.each([
+    { delivery: 'posted', byHand: true, recorded: 'linked' },
+    { delivery: 'manual-confirmed', byHand: false, recorded: 'unlinked' },
+    { delivery: 'posted', byHand: false, recorded: undefined },
+  ] as const)(
+    'says a $delivery update posted by hand ($byHand) is the person’s: $recorded',
+    ({ delivery, byHand, recorded }) => {
+      const posted = {
+        channel: 'C1',
+        ts: '1.2',
+        permalink: 'https://acme.slack.com/archives/C1/p12',
+        postedAt: '2026-12-11T10:00:00.000Z',
+        ...(byHand ? { byHand: true as const } : {}),
+      }
+      for (const review of [undefined, { status: 'awaiting-review', legs: {}, observations: {} }]) {
+        const screen = groupSignOffScreen(
+          data({
+            canDecide: false,
+            reviewHandoff: {
+              offered: true,
+              delivery,
+              problems: [],
+              text: 'Sent',
+              ...(delivery === 'posted' ? { posted } : {}),
+              ...(review ? { review } : {}),
+            } as NonNullable<GroupSignOffData['reviewHandoff']>,
+          }),
+          state(),
+          nameOf,
+        )
+        expect(screen.reviewHandoff?.ownPostRecorded).toBe(recorded)
+        expect(screen.reviewHandoff?.ownPost).toBeUndefined()
+      }
+    },
+  )
+
   it('lists the files the hand-off goes out with, each a picture or a recording to open', () => {
     const shot = {
       name: 'Your week — AFTER.png',
@@ -986,6 +1059,71 @@ describe('groupSignOffScreen', () => {
       canBringInPushed: true,
     })
     expect(groupSignOffScreen(failed, state(), nameOf).canBringInPushed).toBe(false)
+  })
+
+  it('shows commits pushed to a repo’s pull request on its row, on their way at once while asked', () => {
+    const pushed = repo('be', {
+      baseStanding: {
+        state: 'clean',
+        baseRef: 'main',
+        pushed: { commits: 2, sha: 'p' },
+        readAt: 1,
+      },
+      baseStandingView: {
+        state: 'clean',
+        badge: 'Up to date',
+        text: 'Merges cleanly.',
+        pushed: {
+          text: '2 commits pushed since publish',
+          bringIn: { label: 'Bring them in', detail: 'Merged into the work.' },
+        },
+      },
+    })
+    const shown = groupSignOffScreen(data({ repos: [pushed] }), state(), nameOf)
+    expect(shown.repos[0]?.base?.pushed).toEqual({
+      text: '2 commits pushed since publish',
+      bringIn: { label: 'Bring them in', detail: 'Merged into the work.', busy: false },
+    })
+    const asked = groupSignOffScreen(
+      data({ repos: [pushed] }),
+      state({ acting: 'bring-in-pushed' }),
+      nameOf,
+    )
+    expect(asked.repos[0]?.base?.pushed?.bringIn.busy).toBe(true)
+    const web = { ...pushed, legId: 'web', projectId: 'web' }
+    const oneRow = groupSignOffScreen(
+      data({ repos: [pushed, web] }),
+      state({ acting: 'bring-in-pushed', bringingInLeg: 'web' }),
+      nameOf,
+    )
+    expect(oneRow.repos.map((row) => row.base?.pushed?.bringIn.busy)).toEqual([false, true])
+  })
+
+  describe('removing an attachment', () => {
+    const shot = (evidenceId: string) => ({
+      evidenceId,
+      projectId: 'be',
+      name: `Screen ${evidenceId}`,
+      kind: 'screenshot' as const,
+      downloadPath: `/projects/be/evidence/${evidenceId}/file?download=true`,
+    })
+    const withShots = (over: Partial<GroupSignOffData> = {}) =>
+      data({ attachments: [shot('e1'), shot('e2')], ...over })
+
+    it('offers it while the group is going, and takes one being removed off at once', () => {
+      const screen = groupSignOffScreen(withShots(), state({ removingAttachments: ['e1'] }), nameOf)
+      expect(screen.canRemoveAttachments).toBe(true)
+      expect(screen.attachments.map((row) => row.key)).toEqual(['e2'])
+    })
+
+    it.each(['succeeded', 'failed', 'cancelled'] as const)(
+      'offers nothing once the group %s',
+      (status) => {
+        expect(
+          groupSignOffScreen(withShots({ status }), state(), nameOf).canRemoveAttachments,
+        ).toBe(false)
+      },
+    )
   })
 
   it('counts a by-hand repo among the pull requests still to open', () => {

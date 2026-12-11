@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { gitHookRejection, isGitRefUnavailableResponse, videoMarkRefusal } from './helpers'
+import { gitHookRejection, isGitRefUnavailableResponse, appNoteRefusal } from './helpers'
 
 const httpError = (status: number, code?: string) => ({
   response: { status, data: { error: 'nope', ...(code ? { code } : {}) } },
@@ -37,18 +37,18 @@ describe('gitHookRejection', () => {
   })
 })
 
-describe('videoMarkRefusal', () => {
-  it('reads why the backend refused a send over one of its marks', () => {
-    const reason = 'This video is 00:16 long (16 s), so there is nothing at 21 s to mark.'
+describe('appNoteRefusal', () => {
+  it('reads why the backend refused a send over one of its notes', () => {
+    const reason = 'Note 2: signup-run.mp4 is 0:42 long; there is nothing at 0:50.'
     const answer = {
-      response: { status: 400, data: { error: reason, code: 'VIDEO_MARK_REFUSED' } },
+      response: { status: 400, data: { error: reason, code: 'APP_NOTE_REFUSED' } },
     }
-    expect(videoMarkRefusal(answer)).toBe(reason)
+    expect(appNoteRefusal(answer)).toBe(reason)
   })
 
   it('is undefined for any other failure', () => {
-    expect(videoMarkRefusal(httpError(400))).toBeUndefined()
-    expect(videoMarkRefusal(httpError(500, 'INTERNAL_ERROR'))).toBeUndefined()
-    expect(videoMarkRefusal(new Error('VIDEO_MARK_REFUSED'))).toBeUndefined()
+    expect(appNoteRefusal(httpError(400))).toBeUndefined()
+    expect(appNoteRefusal(httpError(500, 'INTERNAL_ERROR'))).toBeUndefined()
+    expect(appNoteRefusal(new Error('APP_NOTE_REFUSED'))).toBeUndefined()
   })
 })

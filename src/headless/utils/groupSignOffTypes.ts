@@ -123,6 +123,10 @@ export type GroupReviewHandoffView = {
   tracking?: true
   /** Retry is a deliberate override, not confirmation that the last attempt failed. */
   retryWithRisk?: true
+  /** The person can say they posted it in Slack themselves, with its message link or without. */
+  ownPost?: true
+  /** It was posted by the person themselves: with its link, so its ticket moves and replies are watched, or without one. */
+  ownPostRecorded?: 'linked' | 'unlinked'
   /** The files it goes out with, each to open from its chip. */
   attachments?: { label: string; files: readonly TicketUpdateCardFile[] }
 }
@@ -247,6 +251,10 @@ export interface GroupSignOffState extends SignOffOutputsState<GroupSignOffData>
   handoffRepeatedRefusal?: string
   /** Attachments being fetched, or that failed to, by evidence id. */
   fetches: Readonly<Record<string, SignOffAttachmentFetch>>
+  /** With `acting` on `bring-in-pushed`: the one repo's leg asked, every pushed one when unset. */
+  bringingInLeg?: string
+  /** Attachments being removed: off the list from the press until the host answers. */
+  removingAttachments?: readonly string[]
   /** A recording link, extra, or upload being sent. It does not take the decision's busy. */
   recordingBusy: 'link' | 'file' | 'extra' | undefined
   /** Why the last recording save failed. The typed link stays. */
@@ -398,6 +406,8 @@ export interface GroupSignOffScreen {
   canRetry: boolean
   canBringInPushed: boolean
   attachments: GroupSignOffAttachmentRow[]
+  /** An attachment can be removed: the group has not ended. */
+  canRemoveAttachments?: boolean
   /** The ticket's recording, above the shared Slack draft and every repo; absent when the group does not record its work. */
   recording?: GroupSignOffRecordingView
   /** The outputs with an edit not saved: a decision waits for them. */

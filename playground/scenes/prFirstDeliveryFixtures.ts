@@ -14,6 +14,7 @@ import {
   processPublishEdits,
   processPublishView,
   processSignOffBaseRows,
+  runSignOffAttachmentsView,
   type DeliveryFormDraft,
   type DeliveryMainGroup,
   type DeliveryOwner,
@@ -306,11 +307,69 @@ const UP_TO_DATE_WITH_DEV = {
   },
 }
 
-/** A run's base standing at its sign-off: conflicting, being brought in, and brought in. */
+const PUSHED_SINCE_PUBLISH = {
+  baseStanding: { ...UP_TO_DATE_WITH_DEV.baseStanding, pushed: { commits: 1, sha: '1a4a545' } },
+  baseStandingView: {
+    ...UP_TO_DATE_WITH_DEV.baseStandingView,
+    pushed: {
+      text: '1 commit pushed since publish',
+      bringIn: {
+        label: 'Bring them in',
+        detail:
+          'Their commits are merged into the work, the checks run again, and the pull request is updated. Nothing is merged into the base.',
+      },
+    },
+  },
+}
+
+const RUN_ATTACHMENTS = {
+  attachments: [
+    {
+      evidenceId: 'shot-1',
+      projectId: 'web',
+      kind: 'screenshot' as const,
+      name: 'Settings screen, dark',
+      mediaType: 'image/png',
+      downloadPath: '/projects/web/review-evidence/shot-1/content?download=true',
+    },
+    {
+      evidenceId: 'shot-2',
+      projectId: 'web',
+      kind: 'screenshot' as const,
+      name: 'Settings screen, light',
+      mediaType: 'image/png',
+      downloadPath: '/projects/web/review-evidence/shot-2/content?download=true',
+    },
+  ],
+  canRemove: true,
+}
+const runAttachments = (removing: string[] = []) =>
+  runSignOffAttachmentsView(
+    { data: RUN_ATTACHMENTS, readError: null, actionError: null, removing, fetches: {} },
+    (id) => (id === 'web' ? 'Web' : id),
+  )
+
+/** A run's sign-off attachments: each with Remove, and one being removed. */
+export const RUN_SIGN_OFF_ATTACHMENT_STATES = {
+  'run-attachments': runAttachments(),
+  'run-attachment-removing': runAttachments(['shot-1']),
+}
+
+/** A run's base standing at its sign-off: conflicting, being brought in, brought in, and with commits pushed since publish. */
 export const RUN_SIGN_OFF_BASE_STATES: Record<
-  'sign-off-conflict' | 'sign-off-bringing-in' | 'sign-off-brought-in',
+  | 'sign-off-conflict'
+  | 'sign-off-bringing-in'
+  | 'sign-off-brought-in'
+  | 'sign-off-pushed'
+  | 'sign-off-pushed-bringing-in',
   ProcessSignOffBaseRow[]
 > = {
+  'sign-off-pushed': processSignOffBaseRows({ repos: [{ ...WEB, ...PUSHED_SINCE_PUBLISH }] }, []),
+  'sign-off-pushed-bringing-in': processSignOffBaseRows(
+    { repos: [{ ...WEB, ...PUSHED_SINCE_PUBLISH }] },
+    [],
+    [WEB.runId],
+  ),
   'sign-off-conflict': processSignOffBaseRows({ repos: [{ ...WEB, ...CONFLICTS_WITH_DEV }] }, []),
   'sign-off-bringing-in': processSignOffBaseRows({ repos: [{ ...WEB, ...CONFLICTS_WITH_DEV }] }, [
     WEB.runId,

@@ -14,6 +14,7 @@ import {
   removeGroupRecordingExtra,
   retryGroupSignOff,
   bringInGroupSignOffPushed,
+  removeGroupSignOffAttachment,
   saveGroupRecordingLink,
   uploadGroupRecordingFile,
   resolveGroupSignOffLegBase,
@@ -27,6 +28,7 @@ import {
   GROUP_SIGN_OFF_COMPLETE_TEXT,
   GROUP_SIGN_OFF_READ_RETRY_EVERY_MS,
   GROUP_SIGN_OFF_READ_RETRY_MS,
+  GROUP_SIGN_OFF_ATTACHMENT_REMOVE_TEXT,
   GROUP_SIGN_OFF_TEXT,
 } from '../utils/groupSignOffConstants'
 import type {
@@ -203,9 +205,13 @@ export class GroupSignOffStore extends SignOffOutputsStore<GroupSignOffData, Gro
           GROUP_SIGN_OFF_TEXT.decideFailed,
         )
 
-  /** Send, confirm a manual post, or resume tracking only as the current server view allows. */
-  deliverHandoff = async (action: GroupReviewHandoffAction): Promise<boolean> => {
+  /**
+   * Send, record the person's own post (with its message link, when given), or
+   * resume tracking, only as the current server view allows.
+   */
+  deliverHandoff = async (action: GroupReviewHandoffAction, link?: string): Promise<boolean> => {
     const { acting, data, drafts, saving, rewriting, recordingBusy } = this._state
+    const shown = data ? groupReviewHandoffView(data, this._state) : undefined
     if (
       acting ||
       !data ||
@@ -213,10 +219,11 @@ export class GroupSignOffStore extends SignOffOutputsStore<GroupSignOffData, Gro
       saving.length ||
       rewriting.length ||
       Object.keys(drafts).length ||
-      groupReviewHandoffView(data, this._state)?.action !== action
+      !(action === 'confirm-manual' ? shown?.ownPost : shown?.action === action)
     ) {
       return false
     }
+    const permalink = action === 'confirm-manual' ? link?.trim() || undefined : undefined
     // The wire action matches the durable delivery record. The backend checks that
     // record under its handoff lock and skips delivery when resuming the transition.
     const wireAction =
@@ -229,11 +236,21 @@ export class GroupSignOffStore extends SignOffOutputsStore<GroupSignOffData, Gro
     this._set({ acting: action, actionError: null, handoffRepeatedRefusal: undefined })
     this._version += 1
     try {
-      const next = await deliverGroupReviewHandoff(this._groupRunId, wireAction, this._client())
+      const next = await deliverGroupReviewHandoff(
+        this._groupRunId,
+        wireAction,
+        this._client(),
+        ...(permalink ? ([permalink] as const) : ([] as const)),
+      )
       this._version += 1
       this._take(next)
       return Boolean(next.reviewHandoff?.review)
     } catch (err) {
+      if (action === 'confirm-manual' && errorStatus(err) === 400) {
+        this._set({ actionError: extractErrorMessage(err, GROUP_REVIEW_HANDOFF_TEXT.failed) })
+        await this.refresh()
+        return Boolean(this._state.data?.reviewHandoff?.review)
+      }
       // A network error or even a 400 can follow a Slack post. Read the durable
       // result; cached readiness is never permission to send another message.
       // The endpoint returns the same detail it records on a definite Slack
@@ -373,12 +390,56 @@ export class GroupSignOffStore extends SignOffOutputsStore<GroupSignOffData, Gro
     }
   }
 
-  bringInPushed = (): Promise<boolean> =>
-    this._act(
-      'bring-in-pushed',
-      () => bringInGroupSignOffPushed(this._groupRunId),
-      GROUP_SIGN_OFF_TEXT.bringInFailed,
-    )
+  /**
+   * Leave one attachment out of the sign-off: off the list at once, the
+   * sign-off shown as the host answers; back with why when refused. Sent once
+   * however often it is pressed, and only for one the sign-off lists.
+   */
+  removeAttachment = async (evidenceId: string): Promise<boolean> => {
+    const removing = this._state.removingAttachments ?? []
+    const listed = this._state.data?.attachments.some((a) => a.evidenceId === evidenceId)
+    if (!listed || removing.includes(evidenceId)) return false
+    this._set({ removingAttachments: [...removing, evidenceId], actionError: null })
+    this._version += 1
+    try {
+      this._take(await removeGroupSignOffAttachment(this._groupRunId, evidenceId))
+      return true
+    } catch (err) {
+      this._set({
+        actionError: extractErrorMessage(err, GROUP_SIGN_OFF_ATTACHMENT_REMOVE_TEXT.failed),
+      })
+      return false
+    } finally {
+      this._set({
+        removingAttachments: (this._state.removingAttachments ?? []).filter(
+          (id) => id !== evidenceId,
+        ),
+      })
+    }
+  }
+
+  /**
+   * Bring in what was pushed: one repo's, by leg id, or every pushed one —
+   * shown working at once on that repo, or all of them — as the person's
+   * decision on this app.
+   */
+  bringInPushed = async (legId?: string): Promise<boolean> => {
+    if (this._state.acting) return false
+    this._set({ bringingInLeg: legId })
+    try {
+      return await this._act(
+        'bring-in-pushed',
+        () =>
+          bringInGroupSignOffPushed(this._groupRunId, {
+            ...(legId ? { legId } : {}),
+            decidedVia: this._client(),
+          }),
+        GROUP_SIGN_OFF_TEXT.bringInFailed,
+      )
+    } finally {
+      this._set({ bringingInLeg: undefined })
+    }
+  }
 
   /**
    * Save the primary link and read the sign-off again. While the sign-off is

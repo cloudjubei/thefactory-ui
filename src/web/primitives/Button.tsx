@@ -21,6 +21,8 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant
   size?: ButtonSize
   loading?: boolean
+  /** A toggle: pressed draws it pressed (accent border and tint) and says so; left out, it is no toggle. */
+  pressed?: boolean
 }
 
 const variantClass: Record<ButtonVariant, string> = {
@@ -49,6 +51,7 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
     variant = 'primary',
     size = 'md',
     loading = false,
+    pressed,
     disabled,
     children,
     ...props
@@ -60,10 +63,17 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
 
   return (
     <Comp
-      className={cn(variantClass[variant], sizeClass[size], loading && 'relative', className)}
+      className={cn(
+        variantClass[variant],
+        sizeClass[size],
+        loading && 'relative',
+        pressed && 'btn-pressed',
+        className,
+      )}
       ref={ref}
       disabled={isDisabled}
       aria-busy={loading || undefined}
+      {...(pressed !== undefined ? { 'aria-pressed': pressed } : {})}
       {...props}
     >
       {loading && (

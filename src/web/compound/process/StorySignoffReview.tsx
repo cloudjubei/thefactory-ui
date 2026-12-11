@@ -358,8 +358,12 @@ function StorySignoffPanel({
   const signOffFiles = useSignOffFiles()
   const { reload: reloadEvidence } = evidence
   const addFile = useCallback(
-    async (target: SignOffFileTarget, file: Parameters<UseSignOffFiles['add']>[1]) => {
-      const added = await signOffFiles.add(target, file)
+    async (
+      target: SignOffFileTarget,
+      file: Parameters<UseSignOffFiles['add']>[1],
+      proof?: Parameters<UseSignOffFiles['add']>[2],
+    ) => {
+      const added = await signOffFiles.add(target, file, proof)
       if (added) void reloadEvidence()
       return added
     },
@@ -999,6 +1003,7 @@ function StorySignoffPanel({
                 },
               ]}
               files={{ ...signOffFiles, add: addFile }}
+              proof={{ features: features.map(({ id, title }) => ({ id, title })) }}
             />
           ) : null}
           {canDecide ? (

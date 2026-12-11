@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { ChatMessageLike } from '../../../headless/utils/chatTypes'
 import MessageRow from './MessageRow'
+import { ChatAttachmentsProvider } from './attachments/ChatAttachmentsContext'
 
 vi.mock('react-native', async () => (await import('../supervisor/nativeTestMocks')).reactNativeMock)
 vi.mock('../../hooks/useNativeTheme', async () => {
@@ -15,7 +16,11 @@ vi.mock('../../icons', () => ({
   IconToolbox: () => null,
   IconDelete: () => null,
   IconRefreshChat: () => null,
+  IconChevronRight: () => null,
+  IconGlobe: () => null,
+  IconMonitor: () => null,
 }))
+vi.mock('../files/FileTypeIcon', () => ({ default: () => null }))
 vi.mock('../Markdown', () => ({ default: () => null }))
 vi.mock('../files/RichText', () => ({ default: () => null }))
 vi.mock('./MessageFiles', () => ({ default: () => null }))
@@ -109,5 +114,22 @@ describe('app notes on a message (native)', () => {
   it('shows an agent’s notes on its reply', () => {
     at({ role: 'assistant', content: 'Here.', appNotes: [{ ...note, author: 'agent' }] })
     expect(screen.getByText('“Upgrade” button')).toBeTruthy()
+  })
+
+  it('marks the row of the sent note the chat opened', () => {
+    render(
+      <ChatAttachmentsProvider value={{ onOpen: vi.fn(), onOpenNote: vi.fn(), openNoteId: 'n' }}>
+        <MessageRow
+          msg={{ role: 'user', content: '', appNotes: [note] }}
+          globalIndex={0}
+          totalMessages={1}
+          isThinking={false}
+          isLast
+          prevUserMessagesLen={0}
+          enhancedTotalLength={1}
+        />
+      </ChatAttachmentsProvider>,
+    )
+    expect(screen.getByLabelText('Open note 1').getAttribute('aria-selected')).toBe('true')
   })
 })

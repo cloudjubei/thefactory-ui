@@ -59,6 +59,40 @@ describe('ChatDraftStore', () => {
     expect(store().get(KEY)).toEqual(stored)
   })
 
+  it('turns a stored draft’s marked video moments into notes once and writes it back', () => {
+    const video = '.factory/attachments/chat/0a1b2c-run.mp4'
+    storage.set(
+      chatDraftStorageKey(KEY),
+      JSON.stringify({
+        savedAt: NOW,
+        text: 'x',
+        videoMarks: [{ video, timeSec: 4, note: 'Here' }],
+      }),
+    )
+    const draft = store().get(KEY)
+    expect(draft).not.toHaveProperty('videoMarks')
+    expect(draft.appNotes).toEqual([
+      expect.objectContaining({
+        id: 'mark-1',
+        comment: 'Here',
+        targets: [{ kind: 'moment', timeSec: 4 }],
+      }),
+    ])
+    const written = storage.values.get(chatDraftStorageKey(KEY))!
+    expect(written).not.toContain('"videoMarks"')
+    expect(JSON.parse(written).appNotes).toHaveLength(1)
+  })
+
+  it('leaves a stored draft with no marks unwritten on load', () => {
+    storage.set(
+      chatDraftStorageKey(KEY),
+      serializeChatDraft({ ...EMPTY_CHAT_DRAFT, text: 'a' }, NOW)!,
+    )
+    const sets = storage.sets
+    store().get(KEY)
+    expect(storage.sets).toBe(sets)
+  })
+
   it('drops an expired draft and its entry on load', () => {
     storage.set(
       chatDraftStorageKey(KEY),

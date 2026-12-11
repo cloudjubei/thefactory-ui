@@ -96,6 +96,14 @@
   background: color-mix(in srgb, var(--border-default) 20%, transparent);
 }
 
+/* Pressed: a toggle that is on (Point at it, Pin) */
+.btn.btn-pressed,
+.btn.btn-pressed:hover {
+  border-color: var(--accent-primary);
+  background: var(--accent-soft-bg);
+  color: var(--accent-primary);
+}
+
 /* Ghost */
 .btn-ghost {
   background: transparent;

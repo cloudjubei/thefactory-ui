@@ -35,6 +35,14 @@ describe('SignOffFilesStore', () => {
     expect(api.addSignOffFile).toHaveBeenCalledWith(TARGET, FILE, sender)
   })
 
+  it('sends what a file proves with it', async () => {
+    api.addSignOffFile.mockResolvedValue(FILED)
+    const store = new SignOffFilesStore(() => sender)
+    const proof = { featureId: 'f1', label: 'After reload' }
+    await store.add(TARGET, FILE, proof)
+    expect(api.addSignOffFile).toHaveBeenCalledWith(TARGET, FILE, sender, proof)
+  })
+
   it('takes one file at a time', async () => {
     api.addSignOffFile.mockReturnValue(new Promise(() => {}))
     const store = new SignOffFilesStore(() => sender)

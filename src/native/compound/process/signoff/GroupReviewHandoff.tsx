@@ -17,6 +17,8 @@ import { useGroupReviewHandoffConfirmation } from '../../../../headless/hooks/us
 import { useNativeTheme } from '../../../hooks/useNativeTheme'
 import Alert from '../../../primitives/Alert'
 import { Button } from '../../../primitives/Button'
+import Field from '../../../primitives/Field'
+import { Input } from '../../../primitives/Input'
 import { ConfirmDialog } from '../../../primitives/Modal'
 import SignOffAttachedFiles from '../SignOffAttachedFiles'
 import type { SignOffAttachmentUpload } from '../SignOffAttachmentAdd'
@@ -38,7 +40,7 @@ export default function GroupReviewHandoff({
   view: GroupReviewHandoffView
   busy: boolean
   acting: string | undefined
-  onDeliver: ((action: GroupReviewHandoffAction) => Promise<boolean>) | undefined
+  onDeliver: ((action: GroupReviewHandoffAction, link?: string) => Promise<boolean>) | undefined
   onCopy: ((text: string) => unknown) | undefined
   /** The shared output's document and its edit: with it, the preview can be edited and its attachments removed. */
   edit?: SignOffAttachmentEditTarget
@@ -54,6 +56,7 @@ export default function GroupReviewHandoff({
   const { theme } = useNativeTheme()
   const confirmation = useGroupReviewHandoffConfirmation(view)
   const [copied, setCopied] = useState<{ text: string; message: string }>()
+  const [link, setLink] = useState('')
   const manual = view.delivery === 'manual-only'
   const recorded = view.delivery === 'posted' || view.delivery === 'manual-confirmed'
   const reviewUpdate = view.tracking || recorded
@@ -100,6 +103,11 @@ export default function GroupReviewHandoff({
         {reviewUpdate ? copy.tracking : copy.heading}
       </Text>
       {recorded && !view.tracking ? <Alert variant="info">{copy.resumeDetail}</Alert> : null}
+      {view.ownPostRecorded ? (
+        <Alert variant="info">
+          {view.ownPostRecorded === 'linked' ? copy.recordedLinked : copy.recordedUnlinked}
+        </Alert>
+      ) : null}
       {!reviewUpdate ? <Text style={body}>{copy.effect}</Text> : null}
       {destination ? (
         <Text
@@ -206,20 +214,27 @@ export default function GroupReviewHandoff({
         </View>
       ) : !reviewUpdate &&
         (view.action === 'send' || view.delivery === 'blocked' || pending === 'send') ? (
-        <Button
-          disabled={disabled || view.action !== 'send'}
-          accessibilityState={{
-            disabled: disabled || view.action !== 'send',
-            busy: pending === 'send',
-          }}
-          onPress={() => void onDeliver?.('send')}
-        >
-          {pending === 'send'
-            ? copy.sending
-            : view.delivery === 'failed' || view.retryWithRisk
-              ? copy.retry
-              : copy.send}
-        </Button>
+        <View style={{ gap: 8 }}>
+          <Button
+            disabled={disabled || view.action !== 'send'}
+            accessibilityState={{
+              disabled: disabled || view.action !== 'send',
+              busy: pending === 'send',
+            }}
+            onPress={() => void onDeliver?.('send')}
+          >
+            {pending === 'send'
+              ? copy.sending
+              : view.delivery === 'failed' || view.retryWithRisk
+                ? copy.retry
+                : copy.send}
+          </Button>
+          {view.ownPost ? (
+            <Button variant="secondary" disabled={disabled} onPress={confirmation.open}>
+              {copy.confirm}
+            </Button>
+          ) : null}
+        </View>
       ) : null}
       {manual && feedback ? (
         <Text accessibilityLiveRegion="polite" style={body}>
@@ -230,12 +245,31 @@ export default function GroupReviewHandoff({
         isOpen={confirmation.isCurrent && !disabled}
         onClose={confirmation.close}
         onConfirm={async () => {
-          if (confirmation.isCurrent && !disabled) await onDeliver?.('confirm-manual')
+          if (confirmation.isCurrent && !disabled) {
+            if (await onDeliver?.('confirm-manual', link)) setLink('')
+          }
         }}
         title={copy.confirmTitle}
         description={copy.confirmDetail}
         confirmLabel={copy.confirmLabel}
-      />
+      >
+        <View style={{ marginTop: 12 }}>
+          <Field
+            label={copy.ownPostLink}
+            hint={link.trim() ? copy.ownPostLinked : copy.ownPostUnlinked}
+          >
+            <Input
+              accessibilityLabel={copy.ownPostLink}
+              value={link}
+              placeholder={copy.ownPostLinkPlaceholder}
+              keyboardType="url"
+              autoCapitalize="none"
+              autoCorrect={false}
+              onChangeText={setLink}
+            />
+          </Field>
+        </View>
+      </ConfirmDialog>
     </View>
   )
 }

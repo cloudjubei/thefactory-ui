@@ -1,12 +1,34 @@
 import { SIGN_OFF_FILE_TEXT } from './signOffFileConstants'
-import type { SignOffFilePlace, SignOffFileTarget } from './signOffFileTypes'
+import type { SignOffFilePlace, SignOffFileProof, SignOffFileTarget } from './signOffFileTypes'
 
-/** Where a file goes for a target, its name escaped, under `/api/v1`. Pure. */
-export function signOffFileUrl(target: SignOffFileTarget, name: string): string {
+/** What a file proves as its upload's query: each given field, the test run flat. */
+function proofQuery(proof: SignOffFileProof): string {
+  const fields: [string, string | undefined][] = [
+    ['featureId', proof.featureId],
+    ['needsYouItemId', proof.needsYouItemId],
+    ['label', proof.label],
+    ['testCommand', proof.testRun?.command],
+    ['testCommit', proof.testRun?.commit],
+    ['testResult', proof.testRun?.result],
+  ]
+  return fields
+    .filter((field): field is [string, string] => field[1] !== undefined)
+    .map(([key, value]) => `&${key}=${encodeURIComponent(value)}`)
+    .join('')
+}
+
+/** Where a file goes for a target, its name and what it proves escaped, under `/api/v1`. Pure. */
+export function signOffFileUrl(
+  target: SignOffFileTarget,
+  name: string,
+  proof: SignOffFileProof = {},
+): string {
   const named = `name=${encodeURIComponent(name)}`
-  return target.kind === 'run'
-    ? `/api/v1/process-runs/${encodeURIComponent(target.runId)}/sign-off/files?${named}`
-    : `/api/v1/process-group-runs/${encodeURIComponent(target.groupRunId)}/sign-off/files?${named}&legId=${encodeURIComponent(target.legId)}`
+  const base =
+    target.kind === 'run'
+      ? `/api/v1/process-runs/${encodeURIComponent(target.runId)}/sign-off/files?${named}`
+      : `/api/v1/process-group-runs/${encodeURIComponent(target.groupRunId)}/sign-off/files?${named}&legId=${encodeURIComponent(target.legId)}`
+  return `${base}${proofQuery(proof)}`
 }
 
 /**
@@ -22,5 +44,6 @@ export function groupSignOffFilePlaces(
     key: repo.legId,
     label: withRun.length === 1 ? SIGN_OFF_FILE_TEXT.add : SIGN_OFF_FILE_TEXT.addTo(repo.name),
     target: { kind: 'group', groupRunId, legId: repo.legId },
+    ...(withRun.length === 1 ? {} : { repo: repo.name }),
   }))
 }

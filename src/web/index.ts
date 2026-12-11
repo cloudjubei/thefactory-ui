@@ -93,7 +93,6 @@ export {
   FileDisplay,
   FileMentionsTextarea,
   FileMentionsTextareaConnected,
-  classifyFileByExtension,
   FileInfoButton,
   FilePane,
   FilePaneHeader,
@@ -118,7 +117,6 @@ export {
   type FileMentionsTextareaProps,
   type FileMentionsTextareaConnectedProps,
   type FilePaneHeaderProps,
-  type FilePaneKind,
   type FilePaneProps,
   type FilePreviewDialogConnectedProps,
   type FilePreviewDialogProps,
@@ -1698,3 +1696,39 @@ export {
   type GroupPlanGatePanelProps,
 } from './compound/process/GroupPlanGatePanel'
 export { default as GroupPlanGate, type GroupPlanGateProps } from './compound/process/GroupPlanGate'
+export { loadPdfjsDocument, renderPdfjsPage, type PdfjsDocument } from './utils/pdfjsDocument'
+export {
+  default as AttachmentViewer,
+  type AttachmentViewerProps,
+} from './compound/chat/attachments/AttachmentViewer'
+export {
+  default as AttachmentPointingBar,
+  type AttachmentPointingBarProps,
+} from './compound/chat/attachments/AttachmentPointingBar'
+export {
+  default as AttachmentNotesPanel,
+  type AttachmentNotesPanelProps,
+} from './compound/chat/attachments/AttachmentNotesPanel'
+export {
+  default as AttachmentTileView,
+  type AttachmentTileProps,
+} from './compound/chat/attachments/AttachmentTile'
+export {
+  default as ChatAttachmentTile,
+  ChatVideoTile,
+  type ChatAttachmentTileProps,
+} from './compound/chat/attachments/ChatAttachmentTile'
+export { default as PdfPageViewer, type PdfPageViewerProps } from './compound/files/PdfPageViewer'
+export type {
+  PdfPagesDocument,
+  PdfPagesLoader,
+  PdfPageViewerStart,
+} from './compound/files/pdfPageViewerTypes'
+export { PdfPagesProvider, usePdfPagesLoader } from './compound/files/PdfPagesContext'
+export type { ChatFileViewing } from './compound/chat/attachments/chatFileViewingTypes'
+export {
+  ChatFileViewingProvider,
+  useChatFileViewing,
+} from './compound/chat/attachments/ChatFileViewingContext'
+export { pdfjsPagesLoader } from './compound/files/pdfjsPagesLoader'
+export { default as AttachedHtmlSettings } from './compound/settings/AttachedHtmlSettings'
