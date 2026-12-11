@@ -69,7 +69,7 @@ export default function ManagerTab({ view, budget, headline, onOpenChat }: Manag
               padding: nativeSpace[2],
             }}
           >
-            <Text style={{ fontSize: 12, color: status.on_hold.fg }}>{budget.spent}</Text>
+            <Text style={{ fontSize: 12, color: status.on_hold.softFg }}>{budget.spent}</Text>
           </View>
         ) : null}
         {budget.rows.map((row) => (
@@ -77,7 +77,10 @@ export default function ManagerTab({ view, budget, headline, onOpenChat }: Manag
             <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
               <Text style={{ fontSize: 12, color: theme.text.secondary }}>{row.label}</Text>
               <Text
-                style={{ fontSize: 12, color: row.spent ? status.on_hold.fg : theme.text.muted }}
+                style={{
+                  fontSize: 12,
+                  color: row.spent ? status.on_hold.softFg : theme.text.muted,
+                }}
               >
                 {row.used} / {row.limit}
               </Text>
@@ -97,7 +100,7 @@ export default function ManagerTab({ view, budget, headline, onOpenChat }: Manag
                 style={{
                   height: 6,
                   width: `${Math.round(row.fraction * 100)}%`,
-                  backgroundColor: row.spent ? status.on_hold.fg : status.done.fg,
+                  backgroundColor: row.spent ? status.on_hold.bg : status.done.bg,
                 }}
               />
             </View>
