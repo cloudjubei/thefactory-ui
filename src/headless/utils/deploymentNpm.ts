@@ -17,6 +17,9 @@ import {
   DEPLOYMENT_DEFAULT_DIST_TAG,
   DEPLOYMENT_EXACT_VERSION_EMPTY,
   DEPLOYMENT_PACK_FILES,
+  DEPLOYMENT_PUBLISH_APPROVAL_ACTION,
+  DEPLOYMENT_PUBLISH_APPROVAL_LINE,
+  DEPLOYMENT_PUBLISH_APPROVAL_TITLE,
   DEPLOYMENT_PUBLISH_BUTTON,
   DEPLOYMENT_PUBLISH_NOTE,
   DEPLOYMENT_PUBLISH_QUESTION,
@@ -30,6 +33,7 @@ import {
 import type {
   DeploymentBumpView,
   DeploymentPackageVersion,
+  DeploymentPublishApprovalView,
   DeploymentPublishConfirmView,
   DeploymentReleaseCardView,
   DeploymentReleaseInput,
@@ -201,6 +205,23 @@ function hostOf(url: string): string | undefined {
     return new URL(url).host.replace(/^www\./, '')
   } catch {
     return undefined
+  }
+}
+
+/** npm's page a running publish step waits on the person to approve it on, and what to tell them. Pure. */
+export function deploymentPublishApproval(
+  run: Pick<DeploymentRun, 'steps'>,
+  step: DeploymentStep,
+): DeploymentPublishApprovalView | undefined {
+  if (step.kind !== 'publish-npm') return undefined
+  const state = run.steps[step.id]
+  const publish = state?.attempts.at(-1)?.publish
+  if (state?.status !== 'running' || !publish?.approval) return undefined
+  return {
+    title: DEPLOYMENT_PUBLISH_APPROVAL_TITLE(`${publish.package}@${publish.version}`),
+    line: DEPLOYMENT_PUBLISH_APPROVAL_LINE,
+    url: publish.approval.url,
+    action: DEPLOYMENT_PUBLISH_APPROVAL_ACTION,
   }
 }
 

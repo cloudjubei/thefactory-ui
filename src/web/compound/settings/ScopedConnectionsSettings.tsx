@@ -26,7 +26,7 @@ export type ScopedConnectionsSettingsProps = {
  * project from the start; who uses each is changed in Settings → Connections.
  */
 export default function ScopedConnectionsSettings({ usedIn }: ScopedConnectionsSettingsProps) {
-  const { createConnection, oauth, isLoaded } = useProviderConnections()
+  const { createConnection, oauth, npmSignIn, isLoaded } = useProviderConnections()
   const { connections, all, names, title } = useConnectionsUsedIn(usedIn)
   const sources = useNewConnectionSources()
   const [adding, setAdding] = useState(false)
@@ -84,6 +84,7 @@ export default function ScopedConnectionsSettings({ usedIn }: ScopedConnectionsS
             usedIn={usedIn}
             connections={all}
             oauth={oauth}
+            npmSignIn={npmSignIn}
             sites={sources.sites}
             slackRedirectUrl={sources.slackRedirectUrl}
             onCreate={createConnection}

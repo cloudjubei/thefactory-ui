@@ -14,6 +14,7 @@ import {
   PublishNowAction,
 } from 'thefactory-ui/web'
 import { ProcessCleanupBody } from '../../src/web/compound/process/signoff/ProcessCleanupCard'
+import { RunSignoffBaseCard } from '../../src/web/compound/process/RunSignoffBase'
 import type { Scene, SceneState } from '../showcase/types'
 import {
   CONTEXT_DOC_CLEANUP,
@@ -22,8 +23,10 @@ import {
   PUBLICATION_STATES,
   PUBLISH_NOW_STATES,
   PUBLISH_STATES,
+  RUN_SIGN_OFF_BASE_STATES,
   deliveryFormDraft,
   deliveryFormView,
+  publishBringInBase,
   publishCardView,
   withWhenReady,
   type DeliveryFormState,
@@ -126,9 +129,11 @@ function Publish({ state, stopping = false }: { state: PublishState; stopping?: 
   )
   const [chosen, setChosen] = useState<Record<string, ProcessPublishWhenReady>>({})
   const view = publishCardView({ ...withWhenReady(state, chosen), edits })
+  const bringInBase = publishBringInBase(state)
   return (
     <PublishCard
       view={view}
+      {...(bringInBase ? { bringInBase, onBringInBase: noop } : {})}
       onEdit={(projectId, field, value) =>
         setEdits((was) => ({ ...was, [projectId]: { ...was[projectId]!, [field]: value } }))
       }
@@ -179,6 +184,16 @@ const PUBLISH_STATE_TEXT: Record<string, { title: string; description: string }>
     title: 'Publishing once ready',
     description:
       'The person chose Publish when ready: it opens by itself once the run underneath allows, exactly once. Don’t wait takes the choice back.',
+  },
+  conflict: {
+    title: 'Publishing conflicted with the base',
+    description:
+      'The publish was refused because the work conflicts with dev: the error says where, and Bring in dev sits beside it. It merges dev in, runs the checks again, then publishes to the same pull request. Open pull request steps back.',
+  },
+  'conflict-bringing-in': {
+    title: 'Bringing the base in',
+    description:
+      'Shown working at once on the press: the button says Bringing in dev… and Open pull request stays off until the gate is answered.',
   },
   notices: {
     title: 'Notices under a repo',
@@ -279,6 +294,44 @@ const publicationStates: SceneState[] = [
         <div className="flex min-w-0 flex-wrap items-center gap-2 rounded-lg border border-(--border-subtle) bg-(--surface-raised) px-3 py-2">
           <PublicationChip view={PUBLICATION_STATES.open} withBranch />
         </div>,
+      ),
+  },
+  {
+    id: 'sign-off-conflict',
+    title: 'At the sign-off, conflicting with its base',
+    description:
+      'Under the In review chip: the branch under review conflicts with dev. The badge, the sentence, the conflicting files, the warning that approving would stop on them, and Bring in dev, which resolves them and updates the same pull request.',
+    render: () =>
+      page(
+        <RunSignoffBaseCard
+          rows={RUN_SIGN_OFF_BASE_STATES['sign-off-conflict']}
+          onBringIn={noop}
+        />,
+      ),
+  },
+  {
+    id: 'sign-off-bringing-in',
+    title: 'At the sign-off, bringing the base in',
+    description: 'Shown working at once on the press, before the host answers.',
+    render: () =>
+      page(
+        <RunSignoffBaseCard
+          rows={RUN_SIGN_OFF_BASE_STATES['sign-off-bringing-in']}
+          onBringIn={noop}
+        />,
+      ),
+  },
+  {
+    id: 'sign-off-brought-in',
+    title: 'At the sign-off, after the bring-in',
+    description:
+      'Back at the sign-off with dev brought in: the same pull request reads Up to date, with nothing to do.',
+    render: () =>
+      page(
+        <RunSignoffBaseCard
+          rows={RUN_SIGN_OFF_BASE_STATES['sign-off-brought-in']}
+          onBringIn={noop}
+        />,
       ),
   },
 ]

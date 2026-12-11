@@ -4577,6 +4577,16 @@ export type Chat = {
   updatedAt?: string
 }
 
+export type SettleInterruptedToolCallsOptions = {
+  markedBefore?: string
+  includePending?: boolean
+}
+
+export type SettledToolMessages = {
+  messages: Array<CompletionMessage>
+  settled: number
+}
+
 export type ChatSummary = {
   title?: string
   contextBoundary?: {
@@ -4639,6 +4649,7 @@ export type ChatSummary = {
   messageCount: number
   messageTimes: Array<string | unknown>
   needsYouTimes: Array<string | unknown>
+  interruptedToolCalls: number
 }
 
 export type ChatAppNotePageInput = {
@@ -6503,6 +6514,7 @@ export type VerificationCheck = {
   label: string
   kind: VerificationCheckKind
   command?: string
+  iterationCommand?: string
   paths?: Array<string>
   configPath?: string
   tier?: 'compile' | 'unit' | 'integration' | 'live' | 'e2e'
@@ -6600,6 +6612,7 @@ export type VerificationCheckResult = {
   summary: string
   details?: string
   command?: string
+  gateCommand?: string
   testScope?: 'related' | 'full'
   testScopeReason?: string
   testScopeSince?: string
@@ -10057,10 +10070,21 @@ export type CommittedBuildStamp = {
   published: Array<string>
 }
 
+export type CommittedBuildGateBuild = {
+  commit: string
+  root: string
+  paths: Array<string>
+}
+
 export type PublishCommittedBuildOptions = {
   commit?: string
   script?: string
   ifChanged?: boolean
+  gateBuild?: {
+    commit: string
+    root: string
+    paths: Array<string>
+  }
 }
 
 export type PublishCommittedBuildOutcome =
@@ -11704,6 +11728,26 @@ export type NpmConnectionCheck =
       status?: number
     }
 
+export type NpmWebLogin = {
+  loginUrl: string
+  doneUrl: string
+}
+
+export type NpmWebAuth = {
+  authUrl: string
+  doneUrl: string
+}
+
+export type NpmWebAuthCheck =
+  | {
+      status: 'done'
+      token: string
+    }
+  | {
+      status: 'waiting'
+      retryAfterMs: number
+    }
+
 export type MethodParams = {
   [key: string]: string | number | boolean | unknown
 }
@@ -12613,6 +12657,11 @@ export type DeploymentPublishPlan = {
   files: Array<DeploymentPackFile>
 }
 
+export type DeploymentPublishApproval = {
+  url: string
+  askedAt: number
+}
+
 export type DeploymentPublishReport = {
   package: string
   from?: string
@@ -12620,6 +12669,10 @@ export type DeploymentPublishReport = {
   files?: Array<DeploymentPackFile>
   alreadyPublished?: true
   dryRun?: true
+  approval?: {
+    url: string
+    askedAt: number
+  }
 }
 
 export type DeploymentDependencyField =
@@ -12714,6 +12767,10 @@ export type DeploymentStepAttempt = {
     files?: Array<DeploymentPackFile>
     alreadyPublished?: true
     dryRun?: true
+    approval?: {
+      url: string
+      askedAt: number
+    }
   }
   bumps?: Array<DeploymentDependentBump>
 }
@@ -16661,18 +16718,36 @@ export type GroupStoryNewProjectFeature = {
   kind?: 'design' | 'code'
 }
 
+export type ProjectRepoVisibility = 'private' | 'public'
+
+export type ProjectLicense = 'Apache-2.0' | 'FSL-1.1-ALv2' | 'UNLICENSED'
+
+export type ProjectNpmAccess = 'public' | 'restricted' | 'none'
+
+export type ProjectPublishing = {
+  visibility: ProjectRepoVisibility
+  license: ProjectLicense
+  npmAccess: ProjectNpmAccess
+}
+
 export type ProcessGroupNewProjectRemote = 'github' | 'none'
 
 export type ProcessGroupNewProjectPlan = {
+  visibility: 'private' | 'public'
+  license: 'Apache-2.0' | 'FSL-1.1-ALv2' | 'UNLICENSED'
+  npmAccess: 'public' | 'restricted' | 'none'
   projectId: string
   title: string
   path: string
   scaffoldFrom: string
-  remote: ProcessGroupNewProjectRemote
+  remote: 'github' | 'none'
   groupId: string
 }
 
 export type GroupStoryNewProject = {
+  visibility: 'private' | 'public'
+  license: 'Apache-2.0' | 'FSL-1.1-ALv2' | 'UNLICENSED'
+  npmAccess: 'public' | 'restricted' | 'none'
   projectId: string
   title: string
   path: string
@@ -16686,6 +16761,9 @@ export type GroupStoryNewProject = {
 }
 
 export type GroupStoryNewProjectInput = {
+  visibility: 'private' | 'public'
+  license: 'Apache-2.0' | 'FSL-1.1-ALv2' | 'UNLICENSED'
+  npmAccess: 'public' | 'restricted' | 'none'
   projectId: string
   title: string
   path: string
@@ -16701,6 +16779,9 @@ export type GroupStoryNewProjectInput = {
 
 export type GroupStoryNewProjectChange = {
   project?: {
+    visibility: 'private' | 'public'
+    license: 'Apache-2.0' | 'FSL-1.1-ALv2' | 'UNLICENSED'
+    npmAccess: 'public' | 'restricted' | 'none'
     projectId: string
     title: string
     path: string
@@ -20230,6 +20311,7 @@ export type ProcessPlanAmendment = {
   sendBackLoopId?: string
   closedEntryId?: string
   signOffRecheck?: true
+  contractRefresh?: true
   reopened?: {
     status: 'succeeded' | 'failed'
     endedAt?: number
@@ -21308,6 +21390,7 @@ export type ProcessLedgerEntry = {
   continues?: string
   rechecks?: string
   checksScope?: 'full'
+  gateChecks?: string
   override?: {
     definitionChoice?: 'frozen' | 'current'
     definitions?: {
@@ -22034,6 +22117,7 @@ export type ProcessPendingEntry = {
   resumesEntryId?: string
   rechecksEntryId?: string
   checksScope?: 'full'
+  gateChecksFor?: string
   readinessOnly?: true
   answersEntryId?: string
 }
@@ -22054,6 +22138,7 @@ export type ProcessTransition =
       resumesEntryId?: string
       rechecksEntryId?: string
       checksScope?: 'full'
+      gateChecksFor?: string
       readinessOnly?: true
       answersEntryId?: string
     }
@@ -22073,6 +22158,7 @@ export type ProcessTransition =
         resumesEntryId?: string
         rechecksEntryId?: string
         checksScope?: 'full'
+        gateChecksFor?: string
         readinessOnly?: true
         answersEntryId?: string
       }
@@ -22109,6 +22195,7 @@ export type ProcessPark = {
     resumesEntryId?: string
     rechecksEntryId?: string
     checksScope?: 'full'
+    gateChecksFor?: string
     readinessOnly?: true
     answersEntryId?: string
   }
@@ -23402,6 +23489,7 @@ export type ProcessRun = {
       resumesEntryId?: string
       rechecksEntryId?: string
       checksScope?: 'full'
+      gateChecksFor?: string
       readinessOnly?: true
       answersEntryId?: string
     }
@@ -23680,6 +23768,7 @@ export type ProcessRun = {
         resumesEntryId?: string
         rechecksEntryId?: string
         checksScope?: 'full'
+        gateChecksFor?: string
         readinessOnly?: true
         answersEntryId?: string
       }
@@ -23699,6 +23788,7 @@ export type ProcessRun = {
           resumesEntryId?: string
           rechecksEntryId?: string
           checksScope?: 'full'
+          gateChecksFor?: string
           readinessOnly?: true
           answersEntryId?: string
         }
@@ -23903,6 +23993,7 @@ export type ProcessStopCauseRun = {
       resumesEntryId?: string
       rechecksEntryId?: string
       checksScope?: 'full'
+      gateChecksFor?: string
       readinessOnly?: true
       answersEntryId?: string
     }
@@ -24171,6 +24262,9 @@ export type ProcessGroupPlanHold = {
 }
 
 export type ProcessGroupNewProject = {
+  visibility: 'private' | 'public'
+  license: 'Apache-2.0' | 'FSL-1.1-ALv2' | 'UNLICENSED'
+  npmAccess: 'public' | 'restricted' | 'none'
   projectId: string
   title: string
   path: string
@@ -24196,6 +24290,8 @@ export type ProcessGroupLegStatus =
   | 'integrated'
   | 'rebuilding'
   | 'rebuild-failed'
+  | 'package-publishing'
+  | 'package-publish-failed'
   | 'integration-failed'
   | 'failed'
   | 'cancelled'
@@ -24208,6 +24304,65 @@ export type ProcessGroupRebuildSkip = {
   by: ProcessGroupAnswerer
   note?: string
   at: number
+}
+
+export type ProcessGroupPackagePublishWaiter = {
+  legId: string
+  projectId: string
+  spec: string
+}
+
+export type ProcessGroupPackagePublishState =
+  | 'starting'
+  | 'publishing'
+  | 'confirming'
+  | 'published'
+  | 'failed'
+  | 'skipped'
+
+export type ProcessGroupPackagePublishProblemKind =
+  | 'no-recipe'
+  | 'no-npm-connection'
+  | 'no-version'
+  | 'unreadable'
+  | 'start-refused'
+  | 'failed'
+  | 'declined'
+  | 'not-met'
+
+export type ProcessGroupPackagePublishProblem = {
+  kind: ProcessGroupPackagePublishProblemKind
+  message: string
+}
+
+export type ProcessGroupPackagePublishSkip = {
+  by: ProcessGroupAnswerer
+  note?: string
+  at: number
+}
+
+export type ProcessGroupPackagePublish = {
+  packageName: string
+  from: string
+  bump?: 'patch' | 'minor' | 'major'
+  version?: string
+  waiting: Array<ProcessGroupPackagePublishWaiter>
+  state: ProcessGroupPackagePublishState
+  waitReason: string
+  deploymentRunId?: string
+  earlierDeploymentRunIds?: Array<string>
+  published?: string
+  problem?: {
+    kind: ProcessGroupPackagePublishProblemKind
+    message: string
+  }
+  skipped?: {
+    by: ProcessGroupAnswerer
+    note?: string
+    at: number
+  }
+  decidedAt: number
+  updatedAt: number
 }
 
 export type ProcessGroupLegLandingSource =
@@ -24259,6 +24414,41 @@ export type ProcessGroupLeg = {
     by: ProcessGroupAnswerer
     note?: string
     at: number
+  }
+  packagePublish?: {
+    packageName: string
+    from: string
+    bump?: 'patch' | 'minor' | 'major'
+    version?: string
+    waiting: Array<{
+      legId: string
+      projectId: string
+      spec: string
+    }>
+    state: 'starting' | 'publishing' | 'confirming' | 'published' | 'failed' | 'skipped'
+    waitReason: string
+    deploymentRunId?: string
+    earlierDeploymentRunIds?: Array<string>
+    published?: string
+    problem?: {
+      kind:
+        | 'no-recipe'
+        | 'no-npm-connection'
+        | 'no-version'
+        | 'unreadable'
+        | 'start-refused'
+        | 'failed'
+        | 'declined'
+        | 'not-met'
+      message: string
+    }
+    skipped?: {
+      by: 'person' | 'agent'
+      note?: string
+      at: number
+    }
+    decidedAt: number
+    updatedAt: number
   }
   noticedParkAt?: number
   startedAt?: number
@@ -24560,6 +24750,7 @@ export type ProcessGroupCompleting = {
 export type ProcessGroupParkReason =
   | 'contract-not-ready'
   | 'prerequisite-build-failed'
+  | 'package-publish-failed'
   | 'leg-failed'
   | 'leg-start-failed'
   | 'integration-failed'
@@ -25179,6 +25370,7 @@ export type ProcessManagerReleasedHoldInput = {
         resumesEntryId?: string
         rechecksEntryId?: string
         checksScope?: 'full'
+        gateChecksFor?: string
         readinessOnly?: true
         answersEntryId?: string
       }
@@ -25527,6 +25719,7 @@ export type ProcessManagerHoldRun = {
       resumesEntryId?: string
       rechecksEntryId?: string
       checksScope?: 'full'
+      gateChecksFor?: string
       readinessOnly?: true
       answersEntryId?: string
     }
@@ -25752,6 +25945,11 @@ export type ProcessManagerVerdict =
   | {
       verdict: 'ordinary'
     }
+
+export type ProcessManagerBaseFailureAnswer = {
+  choice: ProcessParkAction
+  note: string
+}
 
 export type ProcessManagerRun = {
   id: string
@@ -26001,6 +26199,10 @@ export type ProcessManagerPolicyInput = {
   }
   commitResetsToHead?: Array<string>
   baseFailure?: boolean
+  baseFailureAnswer?: {
+    choice: ProcessParkAction
+    note: string
+  }
   diagnosis?: Array<string>
   choices?: Array<string>
   personOnlyChoices?: Array<string>
@@ -26062,6 +26264,7 @@ export type ProcessManagerCardStandingRun = {
       resumesEntryId?: string
       rechecksEntryId?: string
       checksScope?: 'full'
+      gateChecksFor?: string
       readinessOnly?: true
       answersEntryId?: string
     }
@@ -26559,6 +26762,10 @@ export type ProcessManagerBriefInput = {
     detail: string
     runs: number
     projects: number
+  }
+  baseFailureAnswer?: {
+    choice: ProcessParkAction
+    note: string
   }
 }
 
@@ -27885,12 +28092,18 @@ export type ProjectCheckPreStep = {
   resolvesTo?: Array<string>
 }
 
+export type ProjectCheckIterationRun = {
+  argv: Array<string>
+  command: string
+}
+
 export type ProjectCheck = {
   verification?: {
     id: string
     label: string
     kind: VerificationCheckKind
     command?: string
+    iterationCommand?: string
     paths?: Array<string>
     configPath?: string
     tier?: 'compile' | 'unit' | 'integration' | 'live' | 'e2e'
@@ -27963,6 +28176,11 @@ export type ProjectCheck = {
   preSteps?: Array<ProjectCheckPreStep>
   envFile?: string
   resolvesTo?: Array<string>
+  iterationRun?: {
+    argv: Array<string>
+    command: string
+  }
+  gateCommand?: string
 }
 
 export type AndroidBuildVariant = {
@@ -28698,6 +28916,30 @@ export type ProjectGeneratorFingerprintFacts = {
   inputs: Array<ProjectGeneratorFingerprintInput>
 }
 
+export type ProjectKind = 'library' | 'product'
+
+export type ProjectLicenceChoice = {
+  license: ProjectLicense
+  npmAccess: ProjectNpmAccess
+}
+
+export type ProjectLicensor = {
+  licensor: string
+  year: number
+}
+
+export type ProjectLicenceInput = {
+  license: 'Apache-2.0' | 'FSL-1.1-ALv2' | 'UNLICENSED'
+  npmAccess: 'public' | 'restricted' | 'none'
+  licensor: string
+  year: number
+  path: string
+}
+
+export type ProjectLicenceResult = {
+  files: Array<string>
+}
+
 export type DecisionFields = {
   id: string
   purpose?: 'test-accounts' | 'test-device' | 'decision'
@@ -28914,6 +29156,7 @@ export type ProjectScaffoldSourceEntry = {
 export type ProjectScaffoldTarget = {
   name: string
   description: string
+  licence: ProjectLicenceChoice & ProjectLicensor
 }
 
 export type ProjectScaffoldPlan = {
@@ -28930,6 +29173,10 @@ export type ProjectScaffoldPlan = {
 export type ProjectScaffoldInput = {
   name: string
   description: string
+  licence: {
+    license: ProjectLicense
+    npmAccess: ProjectNpmAccess
+  }
   sourcePath: string
   targetPath: string
   branch?: string
@@ -39727,11 +39974,30 @@ export type SupervisorRoutine = {
     model?: string
     effort?: string
   }
-  integration?: 'squash'
   baseFailures?: {
     baseRef: string
     files: Array<string>
   }
+}
+
+export type SupervisorBaseFailureRoutine = {
+  choice: ProcessParkAction & ('continue' | 'update-base')
+  note: string
+  model?: {
+    runner: 'cli' | 'api'
+    cli?: string
+    model?: string
+    effort?: string
+  }
+  baseFailures?: {
+    baseRef: string
+    files: Array<string>
+  }
+}
+
+export type SupervisorBaseFailureBase = {
+  changed?: Array<string>
+  broughtIn?: boolean
 }
 
 export type SupervisorBaseFailureTracked = {
@@ -39746,6 +40012,7 @@ export type SupervisorAnswer = {
   choice: ProcessParkAction
   label: string
   note?: string
+  integration?: 'merge' | 'squash' | 'pull-request'
 }
 
 export type SupervisorFindingKind = 'already-built' | 'recommend'
@@ -39812,6 +40079,8 @@ export type SupervisorStop = {
   signature: string
   managerHandling: boolean
   supervisorOff?: true
+  signOff?: true
+  personOnly?: true
   waitsUntil?: number
   waitsOnSandbox?: true
   routine?: {
@@ -39823,7 +40092,6 @@ export type SupervisorStop = {
       model?: string
       effort?: string
     }
-    integration?: 'squash'
     baseFailures?: {
       baseRef: string
       files: Array<string>
@@ -39878,8 +40146,19 @@ export type SupervisorAnswered = {
   choice: ProcessParkAction
 }
 
+export type SupervisorTreeRef = {
+  kind: 'run' | 'group'
+  id: string
+}
+
+export type SupervisorTreeBelow = {
+  runIds: Array<string>
+  groupRunIds: Array<string>
+}
+
 export type SupervisorSweepInput = {
   runs: Array<ProcessRun>
+  groupRuns?: Array<ProcessGroupRun>
   asks?: Array<SupervisorAsk>
   queue?: {
     queue: WorkQueue
@@ -39888,6 +40167,9 @@ export type SupervisorSweepInput = {
   }
   signOffs?: {
     [key: string]: SupervisorSignOffChange
+  }
+  signOffModes?: {
+    [key: string]: Array<ProcessIntegrationMode>
   }
   plans?: {
     [key: string]: SupervisorPlanAtGate
@@ -43224,6 +43506,7 @@ export type NamedLandingRun = {
       resumesEntryId?: string
       rechecksEntryId?: string
       checksScope?: 'full'
+      gateChecksFor?: string
       readinessOnly?: true
       answersEntryId?: string
     }
@@ -43390,6 +43673,42 @@ export type ProcessChangeBriefInput = {
   }
 }
 
+export type ProcessChecksGateRun = {
+  plan: {
+    definitionId: string
+    definitionScope: ProcessScope
+    definitionVersion: number
+    name: string
+    steps: Array<ProcessPlanStep>
+    loops: Array<ProcessLoop>
+    frozenAt: number
+    amendments?: Array<ProcessPlanAmendment>
+    signOff?: 'automatic'
+    unreadWhenDone?: true
+    repoEffects?: 'none'
+    features?: Array<ProcessSubject>
+    inputs?: Array<ProcessInput>
+  }
+  ledger: Array<ProcessLedgerEntry>
+} & {
+  parentRunId?: string
+  workBranch?: {
+    name: string
+    baseSha: string
+    baseRef: string
+    stackedOn?: {
+      runId: string
+      branch: string
+    }
+    shadow?: boolean
+  }
+}
+
+export type ProcessChecksGateAt = {
+  tip?: string
+  nested?: Array<ProcessChecksGateRun>
+}
+
 export type CirclingRun = {
   plan: {
     steps: Array<ProcessPlanStep>
@@ -43428,6 +43747,7 @@ export type CloseRun = {
       resumesEntryId?: string
       rechecksEntryId?: string
       checksScope?: 'full'
+      gateChecksFor?: string
       readinessOnly?: true
       answersEntryId?: string
     }
@@ -43651,6 +43971,7 @@ export type FeatureSplitRun = {
       resumesEntryId?: string
       rechecksEntryId?: string
       checksScope?: 'full'
+      gateChecksFor?: string
       readinessOnly?: true
       answersEntryId?: string
     }
@@ -44003,6 +44324,13 @@ export type ProcessGroupLegBaseChange = {
   stackAfter?: string | unknown
 }
 
+export type ProcessGroupNewProjectPublishing = {
+  visibility: 'private' | 'public'
+  license: 'Apache-2.0' | 'FSL-1.1-ALv2' | 'UNLICENSED'
+  npmAccess: 'public' | 'restricted' | 'none'
+  projectId: string
+}
+
 export type ProcessGroupCreatePlannedProjectInput = {
   group: ProcessGroupRun
   project: ProcessGroupNewProject
@@ -44013,6 +44341,28 @@ export type ProcessGroupCreatedProject = {
   storyIds?: {
     [key: string]: string
   }
+}
+
+export type ProcessGroupPackagePublishNeed = {
+  packageName: string
+  from?: string
+  waiting: Array<ProcessGroupPackagePublishWaiter>
+}
+
+export type ProcessGroupPackagePublishReading = {
+  state: ProcessGroupPackagePublishState
+  published?: string
+  problem?: {
+    kind: ProcessGroupPackagePublishProblemKind
+    message: string
+  }
+}
+
+export type ProcessGroupPackagePublishHold = {
+  legId: string
+  packageName: string
+  version?: string
+  reason: string
 }
 
 export type ProcessGroupReplannedLeg = unknown
@@ -44305,6 +44655,7 @@ export type ProofChangeRun = {
       resumesEntryId?: string
       rechecksEntryId?: string
       checksScope?: 'full'
+      gateChecksFor?: string
       readinessOnly?: true
       answersEntryId?: string
     }
@@ -44519,6 +44870,7 @@ export type RecheckRun = {
       resumesEntryId?: string
       rechecksEntryId?: string
       checksScope?: 'full'
+      gateChecksFor?: string
       readinessOnly?: true
       answersEntryId?: string
     }
@@ -44708,6 +45060,7 @@ export type FollowUpsRun = {
       resumesEntryId?: string
       rechecksEntryId?: string
       checksScope?: 'full'
+      gateChecksFor?: string
       readinessOnly?: true
       answersEntryId?: string
     }
@@ -44889,6 +45242,7 @@ export type ReviewGapRun = {
       resumesEntryId?: string
       rechecksEntryId?: string
       checksScope?: 'full'
+      gateChecksFor?: string
       readinessOnly?: true
       answersEntryId?: string
     }
@@ -45068,6 +45422,7 @@ export type ReviewLoopRun = {
       resumesEntryId?: string
       rechecksEntryId?: string
       checksScope?: 'full'
+      gateChecksFor?: string
       readinessOnly?: true
       answersEntryId?: string
     }
@@ -45408,6 +45763,7 @@ export type SendToDeveloperRun = {
       resumesEntryId?: string
       rechecksEntryId?: string
       checksScope?: 'full'
+      gateChecksFor?: string
       readinessOnly?: true
       answersEntryId?: string
     }
@@ -45637,6 +45993,7 @@ export type HeldRun = {
       resumesEntryId?: string
       rechecksEntryId?: string
       checksScope?: 'full'
+      gateChecksFor?: string
       readinessOnly?: true
       answersEntryId?: string
     }
@@ -46919,6 +47276,7 @@ export type ProcessRunChatState = {
         resumesEntryId?: string
         rechecksEntryId?: string
         checksScope?: 'full'
+        gateChecksFor?: string
         readinessOnly?: true
         answersEntryId?: string
       }
@@ -47197,6 +47555,7 @@ export type ProcessRunChatState = {
           resumesEntryId?: string
           rechecksEntryId?: string
           checksScope?: 'full'
+          gateChecksFor?: string
           readinessOnly?: true
           answersEntryId?: string
         }
@@ -47216,6 +47575,7 @@ export type ProcessRunChatState = {
             resumesEntryId?: string
             rechecksEntryId?: string
             checksScope?: 'full'
+            gateChecksFor?: string
             readinessOnly?: true
             answersEntryId?: string
           }
@@ -48430,6 +48790,7 @@ export type ProcessRunSummary = {
       resumesEntryId?: string
       rechecksEntryId?: string
       checksScope?: 'full'
+      gateChecksFor?: string
       readinessOnly?: true
       answersEntryId?: string
     }
@@ -48702,6 +49063,7 @@ export type ProcessRunSummary = {
         resumesEntryId?: string
         rechecksEntryId?: string
         checksScope?: 'full'
+        gateChecksFor?: string
         readinessOnly?: true
         answersEntryId?: string
       }
@@ -48721,6 +49083,7 @@ export type ProcessRunSummary = {
           resumesEntryId?: string
           rechecksEntryId?: string
           checksScope?: 'full'
+          gateChecksFor?: string
           readinessOnly?: true
           answersEntryId?: string
         }
@@ -49615,6 +49978,7 @@ export type ProcessStepState = {
     continues?: string
     rechecks?: string
     checksScope?: 'full'
+    gateChecks?: string
     override?: {
       definitionChoice?: 'frozen' | 'current'
       definitions?: {
@@ -50412,6 +50776,8 @@ export type ProcessGroupResumeChoice =
   | 'skip-leg'
   | 'retry-rebuild'
   | 'skip-rebuild'
+  | 'retry-package-publish'
+  | 'skip-package-publish'
   | 'retry-integration'
   | 'retry-sign-off'
   | 'refresh-contract'
@@ -50452,6 +50818,10 @@ export type ProcessGroupAction =
     }
   | {
       kind: 'rebuild-leg'
+      legId: string
+    }
+  | {
+      kind: 'publish-package'
       legId: string
     }
   | {
@@ -50542,6 +50912,7 @@ export type ParkChoicesRun = {
       resumesEntryId?: string
       rechecksEntryId?: string
       checksScope?: 'full'
+      gateChecksFor?: string
       readinessOnly?: true
       answersEntryId?: string
     }
@@ -61911,6 +62282,8 @@ export type ResumeProcessGroupRunData = {
       | 'skip-leg'
       | 'retry-rebuild'
       | 'skip-rebuild'
+      | 'retry-package-publish'
+      | 'skip-package-publish'
       | 'retry-integration'
       | 'retry-sign-off'
       | 'refresh-contract'
@@ -62059,6 +62432,7 @@ export type DecideProcessGroupPlanData = {
     choice: 'approve' | 'request-changes' | 'reject'
     note?: string
     decidedVia?: string
+    newProjects?: Array<ProcessGroupNewProjectPublishing>
   }
   path: {
     groupRunId: string
@@ -70244,6 +70618,8 @@ export type ListStopsResponses = {
       signature: string
       managerHandling: boolean
       supervisorOff?: true
+      signOff?: true
+      personOnly?: true
       waitsUntil?: number
       waitsOnSandbox?: true
       routine?: {
@@ -70255,7 +70631,6 @@ export type ListStopsResponses = {
           model?: string
           effort?: string
         }
-        integration?: 'squash'
         baseFailures?: {
           baseRef: string
           files: Array<string>
@@ -76964,6 +77339,114 @@ export type FinishGithubSignInResponses = {
 export type FinishGithubSignInResponse =
   FinishGithubSignInResponses[keyof FinishGithubSignInResponses]
 
+export type StartNpmSignInData = {
+  body: {
+    /**
+     * The registry to sign in to, an http or https url; registry.npmjs.org when absent.
+     */
+    registry?: string
+    /**
+     * The new connection’s name; `npm` when absent.
+     */
+    name?: string
+    /**
+     * The groups and projects the new connection is used by; absent means everywhere. Every id must name an existing group or project.
+     */
+    scope?: {
+      groupIds?: Array<string>
+      projectIds?: Array<string>
+    }
+  }
+  path?: never
+  query?: never
+  url: '/api/v1/provider-connections/npm/sign-in'
+}
+
+export type StartNpmSignInErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  502: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type StartNpmSignInError = StartNpmSignInErrors[keyof StartNpmSignInErrors]
+
+export type StartNpmSignInResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    /**
+     * What `providerConnections:signIn` and the sign-in routes know this sign-in by.
+     */
+    signInId: string
+    session: SignInSessionState
+  }
+}
+
+export type StartNpmSignInResponse = StartNpmSignInResponses[keyof StartNpmSignInResponses]
+
+export type ReadNpmSignInData = {
+  body?: never
+  path: {
+    signInId: string
+  }
+  query?: never
+  url: '/api/v1/provider-connections/npm/sign-ins/{signInId}'
+}
+
+export type ReadNpmSignInErrors = {
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type ReadNpmSignInError = ReadNpmSignInErrors[keyof ReadNpmSignInErrors]
+
+export type ReadNpmSignInResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    signInId: string
+    status: 'waiting' | 'signed-in' | 'declined' | 'failed'
+    connectionId?: string
+    /**
+     * Why it failed, in the provider’s words for the person; only a plugged-in provider such as AWS says.
+     */
+    error?: string
+    /**
+     * Who the kept connection signs in as, once its check said.
+     */
+    username?: string
+  }
+}
+
+export type ReadNpmSignInResponse = ReadNpmSignInResponses[keyof ReadNpmSignInResponses]
+
 export type ListActionRulesData = {
   body?: never
   path?: never
@@ -78178,6 +78661,7 @@ export type ListChatSummariesResponses = {
     messageCount: number
     messageTimes: Array<string | unknown>
     needsYouTimes: Array<string | unknown>
+    interruptedToolCalls: number
   }>
 }
 
@@ -78263,6 +78747,7 @@ export type GetChatSummaryResponses = {
     messageCount: number
     messageTimes: Array<string | unknown>
     needsYouTimes: Array<string | unknown>
+    interruptedToolCalls: number
   }
 }
 
@@ -95184,6 +95669,10 @@ export type StartColleagueReviewData = {
      */
     attachments?: Array<string>
     /**
+     * With `offerId`: start though some of the update’s files are no longer in Slack (its message lost them, or is gone). Those are left out and named on the round’s text; the ones Slack still has are fetched. Without it, such files refuse the start with 409 and `missingFiles`.
+     */
+    withoutMissingFiles?: boolean
+    /**
      * How the round is reviewed: `inline` in the review chat, which ends the round on a decision card for the person; `process` as a run of the colleague review process, whose approval the person decides at, nothing posted or merged before they choose. The group’s default when absent, else inline. Both are refused (409) while a run still holds the review chat.
      */
     mode?: 'inline' | 'process'
@@ -95227,10 +95716,10 @@ export type StartColleagueReviewErrors = {
    */
   409: {
     error: string
-    code?: string
-    requestId?: string
-    reason?: 're-authorize'
-    credentialId?: string
+    /**
+     * The names of the offered update’s files no longer in Slack: start again with `withoutMissingFiles`, attaching them yourself if you have them.
+     */
+    missingFiles?: Array<string>
   }
   /**
    * Default Response

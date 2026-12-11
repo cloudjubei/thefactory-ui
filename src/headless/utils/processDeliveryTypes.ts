@@ -4,6 +4,7 @@ import type {
   ProcessRunPublication,
 } from 'thefactory-tools/types'
 import type { ProcessStatusTone } from './processView'
+import type { SignOffBaseStandingRow, SignOffBaseStandingSource } from './signOffBaseStandingTypes'
 
 /** Whose delivery is read: one run's, or every leg's of a group run. */
 export type ProcessDeliveryTarget =
@@ -40,7 +41,7 @@ export type ProcessPublishWhenReady = 'offered' | 'chosen'
  * One repo of a run's delivery, as `GET …/delivery` answers it: what the
  * publish card shows and edits, what was published, and how its merge goes.
  */
-export interface ProcessDeliveryRepo {
+export interface ProcessDeliveryRepo extends SignOffBaseStandingSource {
   runId: string
   projectId: string
   /** The group leg it is, in a group run. */
@@ -198,6 +199,18 @@ export interface ProcessDeliveryState {
   actionError: string | null
   /** Each leg published on its own, by project id. */
   legs: Readonly<Record<string, ProcessLegPublish>>
+  /** The runs whose base is being brought in at their sign-off, from the press until the host answers. */
+  resolvingBase: readonly string[]
+  /** Bringing the base in at the publish gate, from the press until the gate is answered. */
+  bringingInBase: boolean
+}
+
+/** One repo's base standing at a run's sign-off. */
+export interface ProcessSignOffBaseRow {
+  runId: string
+  projectId: string
+  name: string
+  base: SignOffBaseStandingRow
 }
 
 /** Where a press of Publish now stands: not pressed, on its way, sent, or refused with why. */

@@ -10,7 +10,10 @@ import type { ProcessStatusTone } from './processView'
 /** What a group run's one-word state is read from: its status and where each leg stands. */
 export interface ProcessGroupBadgeInput {
   status: ProcessGroupRun['status']
-  legs: readonly Pick<ProcessGroupLeg, 'status' | 'leftOut' | 'committedNothing' | 'landedBy'>[]
+  legs: readonly Pick<
+    ProcessGroupLeg,
+    'status' | 'leftOut' | 'committedNothing' | 'landedBy' | 'packagePublish'
+  >[]
   /** Built on branches, its legs have no sign-off of their own: `park` says when its one is due. */
   buildMode?: ProcessGroupRun['buildMode']
   park?: Pick<NonNullable<ProcessGroupRun['park']>, 'reason' | 'hold'>
@@ -48,6 +51,32 @@ export interface ProcessGroupLegRow {
   settable?: true
   /** Why it started from another branch than the one it named. */
   fellBack?: string
+  /** The package it makes, published before the legs waiting on it start. */
+  packagePublish?: ProcessGroupPackagePublishView
+}
+
+/** A merged leg's package publish, shown between it and the legs waiting on it. */
+export interface ProcessGroupPackagePublishView {
+  legId: string
+  /** The project that makes the package, whose deployment publishes it. */
+  projectId: string
+  kind: string
+  /** The package and the version it publishes. */
+  title: string
+  label: string
+  tone: ProcessStatusTone
+  /** The version it moves from and to. */
+  bump?: string
+  /** The legs waiting on it, by name. */
+  waiting: string
+  /** The deployment publishing it, while there is one. */
+  deploymentRunId?: string
+  /** It waits for the person's confirm in its deployment. */
+  confirming: boolean
+  /** Why it stopped short. */
+  problem?: string
+  /** What it published, or that it was carried on without. */
+  done?: string
 }
 
 /** Resuming an ended group run: what it starts, or why it cannot yet. */

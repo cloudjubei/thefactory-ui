@@ -7,8 +7,10 @@ import {
   listConnectionAssignedItems,
   listConnectionStatuses,
   listProviderConnections,
+  readNpmSignIn,
   readProviderOAuthSetup,
   readProviderSignIn,
+  startNpmSignIn,
   startProviderOAuth,
   updateProviderConnection,
   type GetProviderConnectionResponse,
@@ -67,6 +69,8 @@ export type ProviderConnectionsContextValue = {
   deleteConnection: (id: string) => Promise<void>
   /** Sign in with a provider inside the app: which ones can, the session to show, and how it ended. */
   oauth: ProviderOAuthActions
+  /** Sign in to npm in the person's own browser, kept as an npm connection: the same sign-in flow as `oauth`. */
+  npmSignIn: ProviderOAuthActions
   refresh: () => Promise<void>
   /** The statuses a sign-off can move a ticket to through this connection, within these project keys. */
   listStatuses: (connectionId: string, projectKeys: readonly string[]) => Promise<string[]>
@@ -226,6 +230,30 @@ export function ProviderConnectionsProvider({ children }: { children: ReactNode 
     [oauthSetup, refresh, ws],
   )
 
+  const npmSignIn = useMemo<ProviderOAuthActions>(
+    () => ({
+      ...oauth,
+      start: async (_provider, { name, registry, scope }) => {
+        const { data } = await startNpmSignIn({
+          body: { name, ...(registry ? { registry } : {}), ...(scope ? { scope } : {}) },
+          throwOnError: true,
+        })
+        return { signInId: data.signInId, session: data.session }
+      },
+      read: async (signInId) => {
+        try {
+          const { data } = await readNpmSignIn({ path: { signInId }, throwOnError: true })
+          if (data.status === 'signed-in') await refresh()
+          return data
+        } catch (err) {
+          if (errorStatus(err) === 404) return undefined
+          throw err
+        }
+      },
+    }),
+    [oauth, refresh],
+  )
+
   const deleteConnection = useCallback(
     async (id: string) => {
       await deleteProviderConnection({ path: { id }, throwOnError: true })
@@ -297,6 +325,7 @@ export function ProviderConnectionsProvider({ children }: { children: ReactNode 
       setConnectionScope,
       deleteConnection,
       oauth,
+      npmSignIn,
       refresh,
       listStatuses,
       listAssignedItems,
@@ -313,6 +342,7 @@ export function ProviderConnectionsProvider({ children }: { children: ReactNode 
       setConnectionScope,
       deleteConnection,
       oauth,
+      npmSignIn,
       refresh,
       listStatuses,
       listAssignedItems,

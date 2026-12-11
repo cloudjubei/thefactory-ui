@@ -8,6 +8,7 @@ import {
   deploymentBumpConfirmParts,
   deploymentKnownPackageVersion,
   deploymentPackFilesSummary,
+  deploymentPublishApproval,
   deploymentPublishConfirmParts,
   deploymentReleaseCard,
   deploymentReleaseInput,
@@ -313,6 +314,41 @@ describe('deploymentBumpConfirmParts', () => {
     })
     expect(deploymentBumpConfirmParts(pending({}))).toBeUndefined()
     expect(deploymentBumpConfirmParts(pending({ bumps: [] }))).toBeUndefined()
+  })
+})
+
+describe('deploymentPublishApproval', () => {
+  const publishStep = NPM_STEPS[2]!
+  const APPROVE = 'https://www.npmjs.com/auth/cli/approve-1'
+  const holding = (over: { status?: 'running' | 'failed'; url?: string } = {}) => {
+    const run = runAt(2, over.status ?? 'running', {}, NPM_RECIPE)
+    run.steps.publish!.attempts[0] = {
+      ...run.steps.publish!.attempts[0]!,
+      publish: {
+        package: 'thefactory-video',
+        version: '0.2.0',
+        ...(over.url !== undefined ? { approval: { url: over.url, askedAt: T0 } } : {}),
+      },
+    }
+    return run
+  }
+
+  it('shows npm’s approval page while the publish waits on the person', () => {
+    expect(deploymentPublishApproval(holding({ url: APPROVE }), publishStep)).toEqual({
+      title: 'npm asks you to approve publishing thefactory-video@0.2.0',
+      line: 'Your npm account signs in with two-factor authentication. Approve on npm’s page; the publish carries on by itself.',
+      url: APPROVE,
+      action: 'Approve on npm',
+    })
+  })
+
+  it('shows nothing once the publish is not waiting, for another step, or with no page', () => {
+    expect(deploymentPublishApproval(holding(), publishStep)).toBeUndefined()
+    expect(
+      deploymentPublishApproval(holding({ status: 'failed', url: APPROVE }), publishStep),
+    ).toBeUndefined()
+    expect(deploymentPublishApproval(holding({ url: APPROVE }), NPM_STEPS[1]!)).toBeUndefined()
+    expect(deploymentPublishApproval(publishedRun(), publishStep)).toBeUndefined()
   })
 })
 

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Text, View, type ViewStyle } from 'react-native'
+import { Linking, Text, View, type ViewStyle } from 'react-native'
 import {
   DEPLOYMENT_AT_COMMIT,
   DEPLOYMENT_CARRY_ON,
@@ -105,10 +105,25 @@ export default function DeploymentRunPanel({
 
   const body = (row: DeploymentStepRowView) => {
     const inner = openBody(row)
-    if (!row.release) return inner
+    if (!row.release && !row.approval) return inner
+    const approval = row.approval
     return (
       <View style={{ gap: 8 }}>
-        <DeploymentReleaseCard release={row.release} />
+        {approval ? (
+          <View style={callout('on_hold')}>
+            {title(approval.title)}
+            {line(approval.line)}
+            <View style={{ flexDirection: 'row' }}>
+              <Button
+                size="sm"
+                onPress={() => void Linking.openURL(approval.url).catch(() => undefined)}
+              >
+                {`${approval.action} ↗`}
+              </Button>
+            </View>
+          </View>
+        ) : null}
+        {row.release ? <DeploymentReleaseCard release={row.release} /> : null}
         {inner}
       </View>
     )

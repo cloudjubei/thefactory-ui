@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import {
   FilesProvider,
@@ -6,6 +6,9 @@ import {
   groupPlanLegRows,
   groupPlanOrderView,
   groupPlanPhase,
+  groupPlanPublishingWith,
+  groupPlanRunAsPlanned,
+  type GroupPlanPublishingField,
   useProjects,
 } from 'thefactory-ui/headless'
 import { FeatureMovedNow, GroupStoryPage, StatusControl } from 'thefactory-ui/web'
@@ -20,10 +23,14 @@ import {
   FAKE_NEW_PROJECT_FAILED_GROUP_RUN,
   FAKE_NEW_PROJECT_GROUP_RUN,
   FAKE_NEW_PROJECT_PLAN,
+  FAKE_PRODUCT_PROJECT,
+  FAKE_PUBLISHING_GROUP_RUN,
+  FAKE_PUBLISHING_PLAN,
 } from '../../src/fakeBackend/fixtures/groupNewProject'
 import { FAKE_PROJECTS } from '../../src/fakeBackend/fixtures/projects'
 import { MOVED_STORY } from '../../src/fakeBackend/fixtures/stories'
 import type { Scene } from '../showcase/types'
+import type { ProjectPublishing } from 'thefactory-tools/types'
 import { OnFixtures, type FixtureRoutes } from './onFixtures'
 
 const noop = () => {}
@@ -35,9 +42,11 @@ const GROUP_RUN_ROUTES: FixtureRoutes = {
       FAKE_NEW_PROJECT_GROUP_RUN,
       FAKE_NEW_PROJECT_FAILED_GROUP_RUN,
       FAKE_LEG_PLANNED_GROUP_RUN,
+      FAKE_PUBLISHING_GROUP_RUN,
     ].find((r) => r.id === groupRunId),
   '/api/v1/process-group-runs/{groupRunId}/plan': ({ groupRunId }) =>
-    groupRunId === FAKE_LEG_PLANNED_PLAN.groupRunId ? FAKE_LEG_PLANNED_PLAN : FAKE_NEW_PROJECT_PLAN,
+    [FAKE_LEG_PLANNED_PLAN, FAKE_PUBLISHING_PLAN].find((p) => p.groupRunId === groupRunId) ??
+    FAKE_NEW_PROJECT_PLAN,
 }
 
 function Frame({ children, width = 760 }: { children: ReactNode; width?: number }) {
@@ -66,6 +75,46 @@ function OpenedGate() {
       rows={groupPlanLegRows(FAKE_NEW_PROJECT_PLAN, NAMES)}
       {...(order ? { order } : {})}
       initialNewOpen={[FAKE_NEW_PROJECT.projectId]}
+      decisions={groupPlanDecisions(phase, undefined)}
+      onDecide={noop}
+      onAnswer={noop}
+      onOpenRun={noop}
+    />
+  )
+}
+
+/**
+ * The gate of a plan that creates a library and a part of the product, each
+ * with its defaults; a chip changes its choice on the board, as the gate does.
+ */
+function PublishingGate({ open }: { open?: GroupPlanPublishingField }) {
+  const [chosen, setChosen] = useState<Record<string, ProjectPublishing>>({})
+  const phase = groupPlanPhase(FAKE_PUBLISHING_PLAN)
+  const shown = FAKE_PUBLISHING_PLAN.newProjects ?? []
+  const order = groupPlanOrderView(
+    groupPlanRunAsPlanned(FAKE_PUBLISHING_GROUP_RUN, FAKE_PUBLISHING_PLAN, chosen),
+    NAMES,
+    shown.map((p) => p.projectId),
+  )
+  const choose = (projectId: string, field: GroupPlanPublishingField, value: string) => {
+    const planned = shown.find((p) => p.projectId === projectId)!
+    setChosen((was) => ({
+      ...was,
+      [projectId]: groupPlanPublishingWith(was[projectId] ?? planned, field, value),
+    }))
+  }
+  return (
+    <GroupPlanGatePanel
+      phase={phase}
+      rows={groupPlanLegRows(FAKE_PUBLISHING_PLAN, NAMES)}
+      {...(order ? { order } : {})}
+      onChoose={choose}
+      {...(open
+        ? {
+            initialPublishingOpen: { projectId: FAKE_PRODUCT_PROJECT.projectId, field: open },
+            initialNewOpen: [FAKE_PRODUCT_PROJECT.projectId],
+          }
+        : {})}
       decisions={groupPlanDecisions(phase, undefined)}
       onDecide={noop}
       onAnswer={noop}
@@ -149,6 +198,28 @@ export const NEW_PACKAGE_SCENES: Scene[] = [
         render: () => (
           <Frame>
             <GroupPlanGate groupRunId={FAKE_LEG_PLANNED_GROUP_RUN.id} onOpenRun={noop} />
+          </Frame>
+        ),
+      },
+      {
+        id: 'publishing',
+        title: 'Its repo, licence and npm: a library and a product part',
+        description:
+          'Each planned new project shows its repository visibility, licence and npm access as chips under its line. The planners pick them by kind: the standalone library (thefactory-video) defaults to Repo: Private, Licence: Apache-2.0, npm: Public; the part of the product (thefactory-player) to Repo: Private, Licence: FSL-1.1-ALv2, npm: Not published. A tap on a chip opens its choices in place; the pick shows at once and goes to the backend with Approve. Picking Unlicensed closes public npm.',
+        render: () => (
+          <Frame>
+            <GroupPlanGate groupRunId={FAKE_PUBLISHING_GROUP_RUN.id} onOpenRun={noop} />
+          </Frame>
+        ),
+      },
+      {
+        id: 'publishing-open',
+        title: 'A licence chip opened',
+        description:
+          'The product part’s Licence chip opened: Apache-2.0, FSL-1.1-ALv2 or Unlicensed. Picking one closes the choices and the chip shows it; npm drops Public when Unlicensed is picked.',
+        render: () => (
+          <Frame>
+            <PublishingGate open="license" />
           </Frame>
         ),
       },

@@ -7,6 +7,7 @@ import type {
   ProcessPublishBody,
 } from '../utils/processDeliveryTypes'
 import { client } from './generated/client.gen'
+import { resolveProcessRunBase } from './generated/sdk.gen'
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' }
 
@@ -79,4 +80,12 @@ export async function publishProcessRunNow(runId: string): Promise<ProcessDelive
     throwOnError: true,
   })
   return data as ProcessDeliveryData
+}
+
+/** Bring a run's base in at its sign-off: an agent resolves the conflicts and the same pull request is updated. */
+export async function resolveProcessRunSignOffBase(
+  runId: string,
+  decidedVia: ProcessDecisionClient,
+): Promise<void> {
+  await resolveProcessRunBase({ path: { runId }, body: { decidedVia }, throwOnError: true })
 }

@@ -50,6 +50,8 @@ import {
   projectDeployment,
   recipeDraft,
 } from '../scenes/deploymentFixtures'
+import { FAKE_NPM_RELEASE_STEPS, fakeRecipe } from '../../src/fakeBackend/fixtures/deployments'
+import { npmRuns } from '../../src/fakeBackend/fixtures/npmReleaseRuns'
 import { OnAwsSignIn } from '../scenes/awsSignInFixtures'
 import { OnFixtures } from '../scenes/onFixtures'
 import type { NativeView } from './views'
@@ -97,7 +99,17 @@ function Group({ deployment }: { deployment: UseGroupDeployment }) {
 const live = (run: typeof RUNNING) =>
   projectDeployment({ recipe: RELEASE_RECIPE, runs: [run, ...PAST], skips: ['slack-tests'] })
 
+const NPM_RUNS = npmRuns('thefactory-ui')
+
 const PROJECT_STATES: Record<string, () => ReactNode> = {
+  'npm-approve': () => (
+    <Project
+      deployment={projectDeployment({
+        recipe: fakeRecipe(FAKE_NPM_RELEASE_STEPS),
+        runs: [NPM_RUNS.approve, NPM_RUNS.pastDone],
+      })}
+    />
+  ),
   'empty-recipe': () => <Project deployment={projectDeployment({ recipe: null })} />,
   'recipe-problems': () => (
     <Project

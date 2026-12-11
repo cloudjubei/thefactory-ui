@@ -21,6 +21,8 @@ export const PROCESS_GROUP_LEG_STATUS_VIEW: Record<
   integrated: { label: 'Merged', tone: 'done' },
   rebuilding: { label: 'Merged · building', tone: 'working' },
   'rebuild-failed': { label: 'Merged · build failed', tone: 'stuck' },
+  'package-publishing': { label: 'Merged · publishing', tone: 'working' },
+  'package-publish-failed': { label: 'Merged · not published', tone: 'stuck' },
   'integration-failed': { label: 'Merge failed', tone: 'stuck' },
   failed: { label: PROCESS_RUN_WORDS.failed, tone: 'stuck' },
   cancelled: { label: PROCESS_RUN_WORDS.cancelled, tone: 'empty' },
@@ -36,6 +38,8 @@ export const PROCESS_GROUP_COMMITTED_NOTHING_LEG_VIEW: Partial<
   integrated: { label: 'Done · nothing changed', tone: 'done' },
   rebuilding: { label: 'Nothing changed · building', tone: 'working' },
   'rebuild-failed': { label: 'Nothing changed · build failed', tone: 'stuck' },
+  'package-publishing': { label: 'Nothing changed · publishing', tone: 'working' },
+  'package-publish-failed': { label: 'Nothing changed · not published', tone: 'stuck' },
 }
 
 /** How a leg the group's sign-off left out reads: done for the legs needing it, never merged. */
@@ -48,6 +52,7 @@ export const PROCESS_GROUP_MOVING_LEG_STATUSES: readonly ProcessGroupLegStatus[]
   'manager-on-it',
   'integrating',
   'rebuilding',
+  'package-publishing',
 ]
 
 /** What opening a leg's own run is for, by where the leg stands; anything else just opens it. */

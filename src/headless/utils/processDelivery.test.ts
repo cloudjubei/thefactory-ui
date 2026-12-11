@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { ProcessRunPublication } from 'thefactory-tools/types'
+import type { ProcessParkChoice, ProcessRunPublication } from 'thefactory-tools/types'
 
 import {
   isGroupPublishPark,
@@ -17,9 +17,12 @@ import {
   processPublishBody,
   processPublishEdits,
   processPublishEditsChanged,
+  processPublishBringInBase,
   processPublishView,
   processRunPublishesNow,
+  processSignOffBaseRows,
 } from './processDelivery'
+import { SIGN_OFF_BASE_STANDING_COPY } from './signOffBaseStandingConstants'
 import { GROUP_SIGN_OFF_COMPLETE_TEXT } from './groupSignOffConstants'
 import {
   PROCESS_MERGE_PHASE_VIEW,
@@ -567,5 +570,101 @@ describe('processRunPublishesNow', () => {
     ['a run with no input', run({ input: undefined })],
   ])('offers nothing for %s', (_label, r) => {
     expect(processRunPublishesNow(r)).toBe(false)
+  })
+})
+
+describe('processSignOffBaseRows', () => {
+  const conflicting = repo({
+    baseStanding: { state: 'conflicts', baseRef: 'main', files: ['src/a.ts'], readAt: 1 },
+    baseStandingView: {
+      state: 'conflicts',
+      badge: 'Conflicts with main',
+      text: 'Bringing main in conflicts in src/a.ts.',
+      approveWarning: 'Approving will stop on the conflicts with main. Resolve them first.',
+      resolve: { label: 'Resolve conflicts', detail: 'An agent brings the base in.' },
+    },
+  })
+
+  it('lists only the repos the host says a base standing of', () => {
+    const rows = processSignOffBaseRows(data(conflicting, repo({ projectId: 'api' })), [])
+    expect(rows).toEqual([
+      {
+        runId: conflicting.runId,
+        projectId: 'web',
+        name: 'Web',
+        base: expect.objectContaining({
+          badge: { label: 'Conflicts with main', tone: 'stuck' },
+          files: ['src/a.ts'],
+          bringIn: {
+            label: SIGN_OFF_BASE_STANDING_COPY.bringIn('main'),
+            detail: 'An agent brings the base in.',
+            busy: false,
+          },
+        }),
+      },
+    ])
+  })
+
+  it('shows the bring-in working at once for the run asked of', () => {
+    const [row] = processSignOffBaseRows(data(conflicting), [conflicting.runId])
+    expect(row?.base.bringIn?.busy).toBe(true)
+    expect(row?.base.badge.tone).toBe('working')
+  })
+
+  it('lists nothing before the delivery is read', () => {
+    expect(processSignOffBaseRows(undefined, [])).toEqual([])
+  })
+})
+
+describe('processPublishBringInBase', () => {
+  const offered: ProcessParkChoice = {
+    choice: 'update-base',
+    label: 'Bring main in',
+    detail: 'Merge the base in.',
+  }
+  const view = (rows = [repo({ baseBranch: 'develop' })]) =>
+    processPublishView(data(...rows), {}, { publishing: false })
+
+  it('offers Bring in <base> while the gate offers the base update', () => {
+    expect(processPublishBringInBase(view(), [offered], false)).toEqual({
+      label: SIGN_OFF_BASE_STANDING_COPY.bringIn('develop'),
+      detail: 'Merge the base in.',
+      busy: false,
+    })
+  })
+
+  it('shows it working at once once pressed', () => {
+    expect(processPublishBringInBase(view(), [offered], true)).toEqual({
+      label: SIGN_OFF_BASE_STANDING_COPY.bringingIn('develop'),
+      detail: 'Merge the base in.',
+      busy: true,
+    })
+  })
+
+  it('offers nothing when the gate does not offer it, or before the card is read', () => {
+    expect(
+      processPublishBringInBase(
+        view(),
+        [{ choice: 'approve', label: 'Publish', detail: 'Opens it.' }],
+        false,
+      ),
+    ).toBe(undefined)
+    expect(processPublishBringInBase(undefined, [offered], false)).toBeUndefined()
+  })
+
+  it('names the base of the repo with changes', () => {
+    const rows = [
+      repo({ projectId: 'docs', changed: false, baseBranch: 'trunk' }),
+      repo({ baseBranch: 'develop' }),
+    ]
+    expect(processPublishBringInBase(view(rows), [offered], false)?.label).toBe('Bring in develop')
+  })
+  it('names the first repo’s base when none has changes', () => {
+    const rows = [repo({ changed: false, baseBranch: 'trunk' })]
+    expect(processPublishBringInBase(view(rows), [offered], false)?.label).toBe('Bring in trunk')
+  })
+
+  it('offers nothing when the card holds no repo', () => {
+    expect(processPublishBringInBase(view([]), [offered], false)).toBeUndefined()
   })
 })

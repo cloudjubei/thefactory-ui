@@ -12,6 +12,7 @@ const api = vi.hoisted(() => ({
   deliverGroupReviewHandoff: vi.fn(),
   retryGroupSignOff: vi.fn(),
   bringInGroupSignOffPushed: vi.fn(),
+  resolveGroupSignOffLegBase: vi.fn(),
   readSignOffOutput: vi.fn(),
   saveSignOffOutput: vi.fn(),
   rewriteSignOffOutput: vi.fn(),
@@ -1087,6 +1088,71 @@ describe('review handoff delivery', () => {
     expect(await delivery).toBe(true)
     expect(await s.deliverHandoff('confirm-manual')).toBe(false)
     expect(api.decideGroupSignOff).not.toHaveBeenCalled()
+  })
+})
+
+describe('bringing a repo’s base in', () => {
+  const conflicting = {
+    legId: 'leg-be',
+    projectId: 'be',
+    baseRef: 'main',
+    baseStandingView: {
+      state: 'conflicts',
+      badge: 'Conflicts with main',
+      text: 'Bringing main in conflicts.',
+      resolve: { label: 'Resolve conflicts', detail: 'An agent brings the base in.' },
+    },
+  } as unknown as GroupSignOffData['repos'][number]
+  const withConflict = async () => {
+    api.readGroupSignOff.mockResolvedValueOnce(view('a', { repos: [conflicting] }))
+    const s = store()
+    await s.refresh()
+    return s
+  }
+
+  it('shows the bring-in working at once, then takes what the route answers', async () => {
+    const s = await withConflict()
+    const answer = deferred<GroupSignOffData>()
+    api.resolveGroupSignOffLegBase.mockReturnValueOnce(answer.promise)
+    const sent = s.resolveBase('leg-be')
+    expect(s.getState()).toMatchObject({ acting: 'resolve-base', resolvingBase: 'leg-be' })
+    answer.resolve(view('a', { canDecide: false, repos: [{ ...conflicting, status: 'running' }] }))
+    expect(await sent).toBe(true)
+    expect(api.resolveGroupSignOffLegBase).toHaveBeenCalledWith('g1', 'leg-be', 'web')
+    expect(s.getState().acting).toBeUndefined()
+    expect(s.getState().resolvingBase).toBeUndefined()
+    expect(s.getState().data?.canDecide).toBe(false)
+  })
+
+  it('goes back and says why when it is refused', async () => {
+    const s = await withConflict()
+    api.resolveGroupSignOffLegBase.mockRejectedValueOnce(refused(400, 'be is not held.'))
+    api.readGroupSignOff.mockResolvedValueOnce(view('a', { repos: [conflicting] }))
+    expect(await s.resolveBase('leg-be')).toBe(false)
+    expect(s.getState().actionError).toBe('be is not held.')
+    expect(s.getState().resolvingBase).toBeUndefined()
+  })
+
+  it('sends it once, however often it is pressed', async () => {
+    const s = await withConflict()
+    const answer = deferred<GroupSignOffData>()
+    api.resolveGroupSignOffLegBase.mockReturnValueOnce(answer.promise)
+    const sent = s.resolveBase('leg-be')
+    expect(await s.resolveBase('leg-be')).toBe(false)
+    answer.resolve(view('a'))
+    await sent
+    expect(api.resolveGroupSignOffLegBase).toHaveBeenCalledTimes(1)
+  })
+
+  it('sends nothing for a repo the sign-off offers no bring-in for', async () => {
+    const s = await withConflict()
+    expect(await s.resolveBase('leg-web')).toBe(false)
+    api.readGroupSignOff.mockResolvedValueOnce(
+      view('a', { repos: [{ ...conflicting, baseStandingView: undefined }] }),
+    )
+    await s.refresh()
+    expect(await s.resolveBase('leg-be')).toBe(false)
+    expect(api.resolveGroupSignOffLegBase).not.toHaveBeenCalled()
   })
 })
 

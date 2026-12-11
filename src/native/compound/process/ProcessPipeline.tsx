@@ -281,6 +281,7 @@ import { PROCESS_OUTSIDE_WAIT_COPY } from '../../../headless/utils/processOutsid
 import PublicationChip from './PublicationChip'
 import RunMergeProgress from './RunMergeProgress'
 import RunPublishCard from './RunPublishCard'
+import RunSignoffBase from './RunSignoffBase'
 import AgentPausePanel, { AgentPauseMarker } from './AgentPauseStep'
 import {
   useAgentPauseDecision,
@@ -1134,6 +1135,7 @@ function ProcessPipelineAt({
                 integration={
                   <>
                     <SignoffPublication run={run} />
+                    <RunSignoffBase runId={run.id} parkedAt={run.park?.parkedAt} />
                     <IntegrationResult
                       run={run}
                       embedded
@@ -1169,6 +1171,7 @@ function ProcessPipelineAt({
                   integration={
                     <>
                       <SignoffPublication run={run} />
+                      <RunSignoffBase runId={run.id} parkedAt={run.park?.parkedAt} />
                       <IntegrationResult
                         run={run}
                         embedded
@@ -2073,6 +2076,7 @@ function ParkBlock({
         runId={run.id}
         parkedAt={park.parkedAt}
         embedded={embedded}
+        choices={processRunParkChoices(run)}
         onAnswer={onAnswer}
       />
     )

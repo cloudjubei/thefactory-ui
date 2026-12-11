@@ -2,9 +2,21 @@ import type {
   ProcessGroupLeg,
   ProcessGroupNewProject,
   ProcessGroupRun,
+  ProjectPublishing,
 } from 'thefactory-tools/types'
 import type { GetProcessGroupPlanResponse } from '../../headless/api/generated/types.gen'
 import { FAKE_GROUP_ID } from './projects'
+
+const LIBRARY_PUBLISHING: ProjectPublishing = {
+  visibility: 'private',
+  license: 'Apache-2.0',
+  npmAccess: 'public',
+}
+const PRODUCT_PUBLISHING: ProjectPublishing = {
+  visibility: 'private',
+  license: 'FSL-1.1-ALv2',
+  npmAccess: 'none',
+}
 import { FAKE_AT_MS } from './stamps'
 
 /** The project a fake group plan creates: its legs wait for nothing, the others wait for it. */
@@ -14,6 +26,18 @@ export const FAKE_NEW_PROJECT: ProcessGroupNewProject = {
   path: '/fake/projects/thefactory-video',
   scaffoldFrom: 'thefactory-tools',
   remote: 'github',
+  ...LIBRARY_PUBLISHING,
+  groupId: FAKE_GROUP_ID,
+}
+
+/** A part of the product a fake group plan creates beside the library: FSL-licensed, not published to npm. */
+export const FAKE_PRODUCT_PROJECT: ProcessGroupNewProject = {
+  projectId: 'thefactory-player',
+  title: 'TheFactory Player',
+  path: '/fake/projects/thefactory-player',
+  scaffoldFrom: 'thefactory-ui',
+  remote: 'github',
+  ...PRODUCT_PUBLISHING,
   groupId: FAKE_GROUP_ID,
 }
 
@@ -205,5 +229,48 @@ export const FAKE_LEG_PLANNED_PLAN: GetProcessGroupPlanResponse = {
     { id: FAKE_NEW_PROJECT.projectId, projectId: FAKE_NEW_PROJECT.projectId, dependsOn: [] },
     { id: 'leg-tools', projectId: 'thefactory-tools', dependsOn: [FAKE_NEW_PROJECT.projectId] },
     { id: 'leg-backend', projectId: 'thefactory-backend', dependsOn: ['leg-tools'] },
+  ],
+}
+
+/** A fake group story run whose planners planned a library and a part of the product, at its plan gate. */
+export const FAKE_PUBLISHING_GROUP_RUN: ProcessGroupRun = {
+  ...FAKE_LEG_PLANNED_GROUP_RUN,
+  id: 'group-run-new-package-publishing',
+  title: 'thefactory-video and its player',
+}
+
+/** That run's plan: the library with its defaults (Apache-2.0, public npm) and the product part with its own (FSL-1.1-ALv2, unpublished). */
+export const FAKE_PUBLISHING_PLAN: GetProcessGroupPlanResponse = {
+  ...FAKE_LEG_PLANNED_PLAN,
+  groupRunId: FAKE_PUBLISHING_GROUP_RUN.id,
+  title: FAKE_PUBLISHING_GROUP_RUN.title,
+  newProjects: [
+    ...(FAKE_LEG_PLANNED_PLAN.newProjects ?? []),
+    {
+      ...FAKE_PRODUCT_PROJECT,
+      storyTitle: 'Create the player',
+      features: [
+        {
+          title: 'Player scaffold',
+          description: 'The player builds and tests on its own.',
+          acceptance: 'npm run build passes in thefactory-player.',
+        },
+      ],
+      neededBy: ['leg-backend'],
+    },
+  ],
+  order: [
+    { id: FAKE_NEW_PROJECT.projectId, projectId: FAKE_NEW_PROJECT.projectId, dependsOn: [] },
+    {
+      id: FAKE_PRODUCT_PROJECT.projectId,
+      projectId: FAKE_PRODUCT_PROJECT.projectId,
+      dependsOn: [],
+    },
+    { id: 'leg-tools', projectId: 'thefactory-tools', dependsOn: [FAKE_NEW_PROJECT.projectId] },
+    {
+      id: 'leg-backend',
+      projectId: 'thefactory-backend',
+      dependsOn: ['leg-tools', FAKE_PRODUCT_PROJECT.projectId],
+    },
   ],
 }

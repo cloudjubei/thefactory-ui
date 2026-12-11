@@ -202,10 +202,19 @@ export const GROUP_SIGN_OFF_CHOICE_TEXT = {
 
 export const GROUP_SIGN_OFF_COMPLETE_TEXT = {
   label: 'Complete',
-  does: (pullRequests: number, ticketKey?: string, moveTo?: string) =>
-    ticketKey && moveTo
-      ? `Merges ${plural(pullRequests, 'pull request')}, then moves ${ticketKey} to ${moveTo}`
-      : `Merges ${plural(pullRequests, 'pull request')}`,
+  does: (
+    pullRequests: number,
+    ticketKey?: string,
+    moveTo?: string,
+    bringsIn?: { baseRef: string; repos: string },
+  ) => {
+    const merges = plural(pullRequests, 'pull request')
+    const move = ticketKey && moveTo ? `, then moves ${ticketKey} to ${moveTo}` : ''
+    return bringsIn
+      ? `Brings ${bringsIn.baseRef} into ${bringsIn.repos} first, then merges ${merges}${move}`
+      : `Merges ${merges}${move}`
+  },
+  theBase: 'the base',
   badge: 'Completing',
   starting: 'Completing…',
   resolving: (repos: string) => `Resolving conflicts in ${repos}, then merging…`,

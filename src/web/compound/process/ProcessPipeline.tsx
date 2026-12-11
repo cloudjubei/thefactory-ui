@@ -274,6 +274,7 @@ import {
 import { reviewBranchStopRows } from '../../../headless/utils/colleagueReviewBranchUpdates'
 import PublicationChip from './PublicationChip'
 import RunPublishCard from './RunPublishCard'
+import RunSignoffBase from './RunSignoffBase'
 import AgentPausePanel, { AgentPauseMarker } from './AgentPauseStep'
 import {
   useAgentPauseDecision,
@@ -1063,6 +1064,7 @@ function ProcessPipelineAt({
                 integration={
                   <>
                     <SignoffPublication run={run} />
+                    <RunSignoffBase runId={run.id} parkedAt={run.park?.parkedAt} />
                     <IntegrationResult
                       run={run}
                       embedded
@@ -1096,6 +1098,7 @@ function ProcessPipelineAt({
                   integration={
                     <>
                       <SignoffPublication run={run} />
+                      <RunSignoffBase runId={run.id} parkedAt={run.park?.parkedAt} />
                       <IntegrationResult
                         run={run}
                         embedded
@@ -1863,6 +1866,7 @@ export function ParkBlock({
         runId={run.id}
         parkedAt={park.parkedAt}
         embedded={embedded}
+        choices={processRunParkChoices(run)}
         onAnswer={onAnswer}
       />
     )

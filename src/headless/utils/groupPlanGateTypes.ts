@@ -1,4 +1,4 @@
-import type { ProcessGroupRun } from 'thefactory-tools/types'
+import type { ProcessGroupRun, ProjectPublishing } from 'thefactory-tools/types'
 
 import type { GetProcessGroupPlanResponse } from '../api/generated/types.gen'
 
@@ -39,4 +39,6 @@ export type GroupPlanState = {
   error: string | null
   /** The decision on its way, by its choice. */
   deciding?: 'approve' | 'request-changes' | 'reject'
+  /** How the person chose to publish new projects the gate shows, by project id; sent with the approval. */
+  chosen?: Record<string, ProjectPublishing>
 }

@@ -57,6 +57,8 @@ import CostChip from '../chips/CostChip'
 import DurationChip from '../chips/DurationChip'
 import ProcessGroupLegLandingDialog from './ProcessGroupLegLandingDialog'
 import ProcessGroupLegSettingsDialog from './ProcessGroupLegSettingsDialog'
+import GroupPackagePublishCard from './GroupPackagePublishCard'
+import GroupPackagePublishDeployment from './GroupPackagePublishDeployment'
 import GroupPublishCard from './GroupPublishCard'
 import GroupRunAddLegDialog, { GroupRunAddLegButton } from './GroupRunAddLegDialog'
 import { MergeProgressRowView } from './MergeProgressList'
@@ -449,6 +451,24 @@ export default function ProcessGroupPipeline({
                 )
               })}
             </div>
+            {wave.map((row) =>
+              row.packagePublish ? (
+                <GroupPackagePublishCard
+                  key={`publish-${row.leg.id}`}
+                  view={row.packagePublish}
+                  {...(row.packagePublish.deploymentRunId && !row.packagePublish.done
+                    ? {
+                        deployment: (
+                          <GroupPackagePublishDeployment
+                            projectId={row.packagePublish.projectId}
+                            runId={row.packagePublish.deploymentRunId}
+                          />
+                        ),
+                      }
+                    : {})}
+                />
+              ) : null,
+            )}
           </li>
         ))}
       </ol>

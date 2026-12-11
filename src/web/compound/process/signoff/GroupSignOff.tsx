@@ -11,6 +11,7 @@ import {
   GROUP_SIGN_OFF_TEXT,
   PROCESS_INTEGRATION_BRING_IN,
   groupSignOffAnswers,
+  groupSignOffRepoRowsPlace,
   requestProofChoices,
   type GroupSignOffAttachmentRow,
   type GroupSignOffDecision,
@@ -40,6 +41,7 @@ import RunNeedsYouCard from '../RunNeedsYouCard'
 import type { StorySignoffExtraChip } from '../StorySignoffReview'
 import GroupRecordingPanel, { type GroupRecordingControls } from './GroupRecordingPanel'
 import GroupReviewHandoff from './GroupReviewHandoff'
+import SignOffBaseNote from './SignOffBaseNote'
 import SignOffOutputPanel from './SignOffOutputPanel'
 import TicketPostNote, { type TicketPostNoteProps } from './TicketPostNote'
 
@@ -70,6 +72,8 @@ export type GroupSignOffProps = {
   onRetry: () => Promise<boolean>
   /** Bring in what someone else pushed to a repo's branch, then try again what failed. */
   onBringInPushed?: () => Promise<boolean>
+  /** Bring one repo's base in, by leg id; no button without it. */
+  onResolveBase?: (legId: string) => Promise<boolean>
   onDownload: (row: GroupSignOffAttachmentRow) => void
   /** Open a repo's own run. */
   onOpenRun: (runId: string, projectId: string) => void
@@ -110,7 +114,15 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
-function RepoFacts({ repo, plain = false }: { repo: GroupSignOffRepoRow; plain?: boolean }) {
+function RepoFacts({
+  repo,
+  plain = false,
+  onResolveBase,
+}: {
+  repo: GroupSignOffRepoRow
+  plain?: boolean
+  onResolveBase?: GroupSignOffProps['onResolveBase']
+}) {
   return (
     <div className="flex min-w-0 flex-col gap-0.5 text-[12px] text-(--text-secondary)">
       {repo.prTitle ? (
@@ -143,6 +155,12 @@ function RepoFacts({ repo, plain = false }: { repo: GroupSignOffRepoRow; plain?:
         </a>
       ) : null}
       {repo.error && !plain ? <Alert variant="error">{repo.error}</Alert> : null}
+      {repo.base && !plain ? (
+        <SignOffBaseNote
+          view={repo.base}
+          {...(onResolveBase ? { onBringIn: () => void onResolveBase(repo.legId) } : {})}
+        />
+      ) : null}
     </div>
   )
 }
@@ -162,10 +180,12 @@ function RepoHead({ repo }: { repo: GroupSignOffRepoRow }) {
 function RepoRows({
   repos,
   onOpenRun,
+  onResolveBase,
   ticketPost,
 }: {
   repos: readonly GroupSignOffRepoRow[]
   onOpenRun: GroupSignOffProps['onOpenRun']
+  onResolveBase?: GroupSignOffProps['onResolveBase']
   ticketPost?: GroupSignOffProps['ticketPost']
 }) {
   return (
@@ -184,7 +204,7 @@ function RepoRows({
               </button>
             ) : null}
           </div>
-          <RepoFacts repo={repo} />
+          <RepoFacts repo={repo} {...(onResolveBase ? { onResolveBase } : {})} />
           {repo.ticketPost ? <TicketPostNote view={repo.ticketPost} {...ticketPost} /> : null}
         </div>
       ))}
@@ -453,6 +473,7 @@ function Submitted({
   actionError,
   onRetry,
   onBringInPushed,
+  onResolveBase,
   onDownload,
   onOpenRun,
   recording,
@@ -464,7 +485,11 @@ function Submitted({
   const bringIn = screen.canBringInPushed ? onBringInPushed : undefined
   const pullRequests = (
     <Card title={GROUP_SIGN_OFF_TEXT.pullRequests}>
-      <RepoRows repos={screen.repos} onOpenRun={onOpenRun} />
+      <RepoRows
+        repos={screen.repos}
+        onOpenRun={onOpenRun}
+        {...(onResolveBase ? { onResolveBase } : {})}
+      />
       {screen.goingLive ? <GoingLive words={screen.goingLive} /> : null}
       {screen.canRetry ? (
         <div className="flex flex-wrap items-center gap-2">
@@ -555,12 +580,16 @@ function RepoFold({
   repo,
   open,
   onToggle,
+  showsBase,
+  onResolveBase,
   ticketPost,
   children,
 }: {
   repo: GroupSignOffRepoRow
   open: boolean
   onToggle: () => void
+  showsBase: boolean
+  onResolveBase?: GroupSignOffProps['onResolveBase']
   ticketPost?: Pick<TicketPostNoteProps, 'layout' | 'startOpen'> | undefined
   children: ReactNode
 }) {
@@ -583,6 +612,14 @@ function RepoFold({
       {repo.error ? (
         <div className="px-4 pb-3">
           <Alert variant="error">{repo.error}</Alert>
+        </div>
+      ) : null}
+      {repo.base && showsBase ? (
+        <div className="px-4 pb-3">
+          <SignOffBaseNote
+            view={repo.base}
+            {...(onResolveBase ? { onBringIn: () => void onResolveBase(repo.legId) } : {})}
+          />
         </div>
       ) : null}
       {repo.ticketPost ? (
@@ -611,11 +648,19 @@ function Evidence({
   outputLayout,
   renderEvidence,
   layout,
+  showsBase,
   ticketPost,
+  onResolveBase,
 }: Pick<
   GroupSignOffProps,
-  'screen' | 'outputs' | 'outputActions' | 'outputLayout' | 'renderEvidence' | 'ticketPost'
-> & { layout: GroupSignOffLayout }) {
+  | 'screen'
+  | 'outputs'
+  | 'outputActions'
+  | 'outputLayout'
+  | 'renderEvidence'
+  | 'ticketPost'
+  | 'onResolveBase'
+> & { layout: GroupSignOffLayout; showsBase: boolean }) {
   const { repos } = screen
   const [picked, setPicked] = useState<string | undefined>(undefined)
   const shown = repos.find((r) => r.legId === picked) ?? repos[0]
@@ -640,6 +685,8 @@ function Evidence({
             repo={repo}
             open={repo.legId === shown.legId}
             onToggle={() => setPicked(repo.legId)}
+            showsBase={showsBase}
+            {...(onResolveBase ? { onResolveBase } : {})}
             ticketPost={ticketPost}
           >
             {repo.legId === shown.legId ? renderEvidence(repo, chips) : null}
@@ -651,30 +698,38 @@ function Evidence({
   if (layout === 'side-by-side') {
     return (
       <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-[260px_minmax(0,1fr)]">
-        <div
-          className="flex flex-col gap-1.5"
-          role="tablist"
-          aria-label={GROUP_SIGN_OFF_TEXT.repos}
-        >
-          {repos.map((repo) => (
-            <button
-              key={repo.legId}
-              type="button"
-              role="tab"
-              aria-selected={repo.legId === shown.legId}
-              onClick={() => setPicked(repo.legId)}
-              className={`flex min-w-0 flex-col gap-1 rounded-lg border px-3 py-2 text-left hover:bg-(--surface-hover) ${
-                repo.legId === shown.legId
-                  ? 'border-(--accent-primary)/60 bg-(--surface-raised)'
-                  : 'border-(--border-subtle) bg-(--surface-base)'
-              }`}
-            >
-              <RepoHead repo={repo} />
-              {repo.line ? (
-                <span className="text-[11.5px] text-(--text-secondary)">{repo.line}</span>
-              ) : null}
-            </button>
-          ))}
+        <div className="flex min-w-0 flex-col gap-2">
+          <div
+            className="flex flex-col gap-1.5"
+            role="tablist"
+            aria-label={GROUP_SIGN_OFF_TEXT.repos}
+          >
+            {repos.map((repo) => (
+              <button
+                key={repo.legId}
+                type="button"
+                role="tab"
+                aria-selected={repo.legId === shown.legId}
+                onClick={() => setPicked(repo.legId)}
+                className={`flex min-w-0 flex-col gap-1 rounded-lg border px-3 py-2 text-left hover:bg-(--surface-hover) ${
+                  repo.legId === shown.legId
+                    ? 'border-(--accent-primary)/60 bg-(--surface-raised)'
+                    : 'border-(--border-subtle) bg-(--surface-base)'
+                }`}
+              >
+                <RepoHead repo={repo} />
+                {repo.line ? (
+                  <span className="text-[11.5px] text-(--text-secondary)">{repo.line}</span>
+                ) : null}
+              </button>
+            ))}
+          </div>
+          {shown.base && showsBase ? (
+            <SignOffBaseNote
+              view={shown.base}
+              {...(onResolveBase ? { onBringIn: () => void onResolveBase(shown.legId) } : {})}
+            />
+          ) : null}
         </div>
         <div className="min-w-0">{renderEvidence(shown, chips)}</div>
       </div>
@@ -722,6 +777,7 @@ export default function GroupSignOff(props: GroupSignOffProps) {
   } = props
   const [pickedLayout, setPickedLayout] = useState(GROUP_SIGN_OFF_DEFAULT_LAYOUT)
   const layout = fixedLayout ?? pickedLayout
+  const rowsPlace = groupSignOffRepoRowsPlace(screen, layout)
   const evidence = (
     <Evidence
       screen={screen}
@@ -732,6 +788,8 @@ export default function GroupSignOff(props: GroupSignOffProps) {
       {...(ticketPost ? { ticketPost } : {})}
       renderEvidence={renderEvidence}
       layout={layout}
+      showsBase={rowsPlace === undefined}
+      {...(props.onResolveBase ? { onResolveBase: props.onResolveBase } : {})}
     />
   )
   if (screen.phase === 'building' || screen.phase === 'completing' || screen.phase === 'ended') {
@@ -772,16 +830,25 @@ export default function GroupSignOff(props: GroupSignOffProps) {
       requesting={requesting === true}
       {...(ticketPost ? { ticketPost } : {})}
       repoRows={
-        !screen.reviewHandoff && layout === 'decision-first' ? (
-          <RepoRows repos={screen.repos} onOpenRun={onOpenRun} ticketPost={ticketPost} />
+        rowsPlace === 'decision' ? (
+          <RepoRows
+            repos={screen.repos}
+            onOpenRun={onOpenRun}
+            {...(props.onResolveBase ? { onResolveBase: props.onResolveBase } : {})}
+            ticketPost={ticketPost}
+          />
         ) : null
       }
     />
   )
   const repos =
-    screen.reviewHandoff && layout !== 'repo-folds' ? (
+    rowsPlace === 'pull-requests' ? (
       <Card title={GROUP_SIGN_OFF_TEXT.pullRequests}>
-        <RepoRows repos={screen.repos} onOpenRun={onOpenRun} />
+        <RepoRows
+          repos={screen.repos}
+          onOpenRun={onOpenRun}
+          {...(props.onResolveBase ? { onResolveBase: props.onResolveBase } : {})}
+        />
       </Card>
     ) : null
   const split = repos && layout === 'side-by-side'

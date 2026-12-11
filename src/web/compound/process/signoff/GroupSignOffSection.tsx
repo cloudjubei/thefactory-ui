@@ -152,6 +152,7 @@ export default function GroupSignOffSection({
         onResumeComplete={signOff.resumeComplete}
         onRetry={signOff.retry}
         onBringInPushed={signOff.bringInPushed}
+        onResolveBase={signOff.resolveBase}
         onDownload={download}
         onOpenRun={onOpenLegRun}
         renderEvidence={renderEvidence}

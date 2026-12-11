@@ -35,6 +35,8 @@ export type UseGroupSignOff = {
   resumeComplete: () => Promise<boolean>
   retry: () => Promise<boolean>
   bringInPushed: () => Promise<boolean>
+  /** Bring one repo's base in, by leg id: its row shows it working at once. */
+  resolveBase: (legId: string) => Promise<boolean>
   readAttachment: (attachment: GroupSignOffAttachment) => Promise<ArrayBuffer | undefined>
   /** Save the ticket's primary Loom link. It does not post or decide. */
   saveRecordingLink: (url: string) => Promise<boolean>
@@ -123,6 +125,7 @@ export function useGroupSignOff(groupRunId: string | undefined): UseGroupSignOff
       resumeComplete: store.resumeComplete,
       retry: store.retry,
       bringInPushed: store.bringInPushed,
+      resolveBase: store.resolveBase,
       readAttachment: store.readAttachment,
       saveRecordingLink: store.saveRecordingLink,
       addRecordingExtra: store.addRecordingExtra,

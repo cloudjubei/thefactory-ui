@@ -1,5 +1,6 @@
 import type {
   DeploymentStep,
+  ProcessGroupNewProjectPublishing,
   ProcessGroupResumeInput,
   ProcessRun,
   WorkQueueEntry,
@@ -1230,6 +1231,16 @@ function groupRunRoutes(fake: FakeGroupRuns): FakeRoute[] {
           [...FAKE_GROUP_STORIES, FAKE_REJECTED_PLAN_GROUP_STORY].filter(
             (story) => story.groupId === params.groupId,
           ),
+        ),
+    },
+    {
+      method: 'POST',
+      path: '/api/v1/process-group-runs/{groupRunId}/plan',
+      answer: ({ params, body, refuse }) =>
+        fake.decide(
+          params.groupRunId ?? '',
+          body as { choice: string; newProjects?: ProcessGroupNewProjectPublishing[] },
+          refuse,
         ),
     },
     {

@@ -1443,6 +1443,9 @@ import type {
   ReadGroupToolFileData,
   ReadGroupToolFileErrors,
   ReadGroupToolFileResponses,
+  ReadNpmSignInData,
+  ReadNpmSignInErrors,
+  ReadNpmSignInResponses,
   ReadOverseerGithubSignInData,
   ReadOverseerGithubSignInErrors,
   ReadOverseerGithubSignInResponses,
@@ -1927,6 +1930,9 @@ import type {
   StartGroupMcpServerSignInData,
   StartGroupMcpServerSignInErrors,
   StartGroupMcpServerSignInResponses,
+  StartNpmSignInData,
+  StartNpmSignInErrors,
+  StartNpmSignInResponses,
   StartOverseerGithubSignInData,
   StartOverseerGithubSignInErrors,
   StartOverseerGithubSignInResponses,
@@ -7471,6 +7477,36 @@ export const finishGithubSignIn = <ThrowOnError extends boolean = false>(
     ...options,
   })
 
+/**
+ * Sign in to npm in the person’s own browser, as `npm login --auth-type=web` does: the answer is the `signInId` and the session to show, a prompt whose `url` (npm’s login page) the client opens in the device’s default browser. This backend asks npm, as often as npm says, until the person signed in; the token npm hands back is kept as an npm connection, as a pasted token is, in `scope`, and checked against the registry. `providerConnections:signIn` says how it ended, with `connectionId` and who it signs in as; closing the session or leaving it open too long ends it with nothing kept. Asking again while a sign-in to the same registry is open answers the open one. 400 for a registry that is not an http url or a malformed `scope`, 502 when the registry offers no browser sign-in or could not be reached.
+ */
+export const startNpmSignIn = <ThrowOnError extends boolean = false>(
+  options: Options<StartNpmSignInData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<StartNpmSignInResponses, StartNpmSignInErrors, ThrowOnError>({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/provider-connections/npm/sign-in',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+/**
+ * Where an npm sign-in stands, for a client that was away when `providerConnections:signIn` went out. 404 when this backend no longer holds it.
+ */
+export const readNpmSignIn = <ThrowOnError extends boolean = false>(
+  options: Options<ReadNpmSignInData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<ReadNpmSignInResponses, ReadNpmSignInErrors, ThrowOnError>({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/provider-connections/npm/sign-ins/{signInId}',
+    ...options,
+  })
+
 export const listActionRules = <ThrowOnError extends boolean = false>(
   options?: Options<ListActionRulesData, ThrowOnError>,
 ) =>
@@ -12138,7 +12174,7 @@ export const getColleagueReview = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * Review a colleague’s update on the ticket: the pasted text and its files, or an update the group’s watched Slack thread offered (`offerId`), start the next round of the ticket’s review. Inline, in its review chat (opened on the first round; `context`, `chatContextId`), whose agent reads the ticket whole and the pull requests, checks every claim and requirement, records the round and drafts the reply. Nothing is posted. With `mode: process` (or the group’s default) the round is reviewed in a colleague review run alone (`runId`, in `projectId`): its review is a turn of the run’s own chat, no other chat is opened or told, and the person chooses at its approval what is done. 409 while a run still holds the ticket’s review.
+ * Review a colleague’s update on the ticket: the pasted text and its files, or an update the group’s watched Slack thread offered (`offerId`), start the next round of the ticket’s review. An offer’s files no longer in Slack refuse it with 409 and `missingFiles` unless `withoutMissingFiles` is set. Inline, in its review chat (opened on the first round; `context`, `chatContextId`), whose agent reads the ticket whole and the pull requests, checks every claim and requirement, records the round and drafts the reply. Nothing is posted. With `mode: process` (or the group’s default) the round is reviewed in a colleague review run alone (`runId`, in `projectId`): its review is a turn of the run’s own chat, no other chat is opened or told, and the person chooses at its approval what is done. 409 while a run still holds the ticket’s review.
  */
 export const startColleagueReview = <ThrowOnError extends boolean = false>(
   options: Options<StartColleagueReviewData, ThrowOnError>,

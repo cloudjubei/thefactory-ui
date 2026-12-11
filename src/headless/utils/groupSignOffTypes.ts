@@ -17,6 +17,7 @@ import type { CheckMethodRow } from './checkMethodTypes'
 import type { TicketChipView } from './groupTicketTypes'
 import type { ProcessStatusTone } from './processView'
 import type { GroupSignOffRepoWait } from './processRunWaitTypes'
+import type { SignOffBaseStandingRow, SignOffBaseStandingSource } from './signOffBaseStandingTypes'
 
 /** Where a repo stands with its pull request, as the group sign-off route says it. */
 export type GroupSignOffPullRequestState =
@@ -43,7 +44,7 @@ export interface GroupSignOffPullRequest {
   moved?: true
 }
 
-export interface GroupSignOffRepo {
+export interface GroupSignOffRepo extends SignOffBaseStandingSource {
   legId: string
   projectId: string
   title: string
@@ -234,8 +235,11 @@ export interface GroupSignOffState extends SignOffOutputsState<GroupSignOffData>
     | 'resume'
     | 'retry'
     | 'bring-in-pushed'
+    | 'resolve-base'
     | GroupReviewHandoffAction
     | undefined
+  /** The leg whose base is being brought in, from the press until the host answers. */
+  resolvingBase?: string
   actionError: string | null
   /** The request failed without establishing what the backend recorded. Never resend from stale readiness. */
   handoffUnconfirmed?: true
@@ -296,6 +300,8 @@ export interface GroupSignOffRepoRow {
   changesWaiting?: true
   /** Its work branch holds commits its pull request does not, in a line. */
   unpublishedLine?: string
+  /** Where its branch stands against its base, and bringing the base in while it conflicts. */
+  base?: SignOffBaseStandingRow
 }
 
 /** One thing to attach. */
@@ -465,6 +471,9 @@ export interface SignOffOutputActions {
 
 /** How the group sign-off lays out its repos' evidence. */
 export type GroupSignOffLayout = 'decision-first' | 'repo-folds' | 'side-by-side'
+
+/** Where a board draws its repo rows, which carry each repo's PR facts and base standing: inside the decision, in the Pull requests card, or nowhere so the evidence carries them. */
+export type GroupSignOffRepoRowsPlace = 'decision' | 'pull-requests'
 
 /** How an output's panel lays out its sections. */
 export type SignOffOutputLayout = 'stacked' | 'repo-switch' | 'columns'

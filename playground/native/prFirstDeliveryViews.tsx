@@ -13,6 +13,7 @@ import PublicationChip from '../../src/native/compound/process/PublicationChip'
 import PublishCard from '../../src/native/compound/process/PublishCard'
 import { PublishNowAction } from '../../src/native/compound/process/RunPublishNow'
 import { ProcessCleanupBody } from '../../src/native/compound/process/signoff/ProcessCleanupCard'
+import { RunSignoffBaseCard } from '../../src/native/compound/process/RunSignoffBase'
 import { useNativeTheme } from '../../src/native/hooks/useNativeTheme'
 import {
   CONTEXT_DOC_CLEANUP,
@@ -21,8 +22,10 @@ import {
   PUBLICATION_STATES,
   PUBLISH_NOW_STATES,
   PUBLISH_STATES,
+  RUN_SIGN_OFF_BASE_STATES,
   deliveryFormDraft,
   deliveryFormView,
+  publishBringInBase,
   publishCardView,
   withWhenReady,
   type DeliveryFormState,
@@ -61,9 +64,11 @@ function Publish({ state, stopping }: { state: PublishState; stopping: boolean }
     () => state.edits ?? Object.fromEntries(state.data.repos.map((r) => [r.projectId, r])),
   )
   const [chosen, setChosen] = useState<Record<string, ProcessPublishWhenReady>>({})
+  const bringInBase = publishBringInBase(state)
   return (
     <PublishCard
       view={publishCardView({ ...withWhenReady(state, chosen), edits })}
+      {...(bringInBase ? { bringInBase, onBringInBase: noop } : {})}
       onEdit={(projectId, field, value) =>
         setEdits((was) => ({ ...was, [projectId]: { ...was[projectId]!, [field]: value } }))
       }
@@ -98,7 +103,8 @@ const pick = <T,>(states: Record<string, T>, id: string | null, fallback: string
  * PR-first delivery on a phone, on the showcase's fixtures: the delivery form
  * (`?state=` one of the `delivery-settings` scene's), the publish card
  * (`?state=` one of `publish-card`'s, or `stop`), the In review badge
- * (`?state=open|merged|closed|no-pull-request|sign-off`), the merge after
+ * (`?state=open|merged|closed|no-pull-request|sign-off`), a run's base standing at
+ * its sign-off (`?state=sign-off-conflict|sign-off-bringing-in|sign-off-brought-in`), the merge after
  * Accept (`?state=` one of `merge-progress`'s) and context docs in the cleanup list.
  */
 export const PR_FIRST_DELIVERY_VIEWS: NativeView[] = [
@@ -143,6 +149,15 @@ export const PR_FIRST_DELIVERY_VIEWS: NativeView[] = [
     title: 'In review and the pull request',
     render: (address) => {
       const id = address.get('state') ?? 'open'
+      const base = RUN_SIGN_OFF_BASE_STATES[id as keyof typeof RUN_SIGN_OFF_BASE_STATES]
+      if (base) {
+        return (
+          <Phone>
+            <PublicationChip view={PUBLICATION_STATES.open} withBranch />
+            <RunSignoffBaseCard rows={base} onBringIn={noop} />
+          </Phone>
+        )
+      }
       const view = pick(PUBLICATION_STATES, id === 'sign-off' ? 'open' : id, 'open')
       return (
         <Phone>

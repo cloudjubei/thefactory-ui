@@ -5,22 +5,32 @@ import {
   GROUP_PLAN_ORDER_LABEL,
   type GroupPlanNewProjectView,
   type GroupPlanOrderView,
+  type GroupPlanPublishingField,
 } from '../../../headless'
 import { IconChevronDown, IconChevronRight } from '../../icons'
+import NewProjectPublishing from './NewProjectPublishing'
 import PlanGateMarkChip from './PlanGateMarkChip'
 
 export type GroupPlanOrderProps = {
   order: GroupPlanOrderView
   /** The new projects shown open at first, as a tap would open them. */
   initialOpen?: readonly string[]
+  /** Changes one publishing choice of a new project the gate may still change. */
+  onChoose?: (projectId: string, field: GroupPlanPublishingField, value: string) => void
+  /** The publishing chip shown open at first, on its new project, as a tap would open it. */
+  initialPublishingOpen?: { projectId: string; field: GroupPlanPublishingField }
 }
 
 function NewProjectFold({
   project,
   initialOpen,
+  onChoose,
+  initialPublishingOpen,
 }: {
   project: GroupPlanNewProjectView
   initialOpen: boolean
+  onChoose?: GroupPlanOrderProps['onChoose']
+  initialPublishingOpen?: GroupPlanPublishingField
 }) {
   const [open, setOpen] = useState(initialOpen)
   const Chevron = open ? IconChevronDown : IconChevronRight
@@ -46,6 +56,15 @@ function NewProjectFold({
         </span>
         <span className="min-w-0 flex-1 truncate text-(--text-secondary)">{project.line}</span>
       </button>
+      <div className="ml-5">
+        <NewProjectPublishing
+          chips={project.publishing}
+          {...(onChoose && project.editable
+            ? { onChoose: (field, value) => onChoose(project.projectId, field, value) }
+            : {})}
+          {...(initialPublishingOpen ? { initialOpen: initialPublishingOpen } : {})}
+        />
+      </div>
       {open ? (
         <div className="ml-5 flex flex-col gap-1 text-[12px]">
           {project.lines.map((l) => (
@@ -73,9 +92,16 @@ function NewProjectFold({
  * The order a group plan's projects run in — a strip of project chips, step
  * by step, joined by → — and each project the plan creates folded to one line
  * (folder · from · remote) that opens to its full setup and place in the
- * order. Native peer: `native/compound/process/GroupPlanOrder`.
+ * order, its repository visibility, licence and npm access as chips the
+ * person may change before approving. Native peer:
+ * `native/compound/process/GroupPlanOrder`.
  */
-export default function GroupPlanOrder({ order, initialOpen = [] }: GroupPlanOrderProps) {
+export default function GroupPlanOrder({
+  order,
+  initialOpen = [],
+  onChoose,
+  initialPublishingOpen,
+}: GroupPlanOrderProps) {
   return (
     <>
       <div
@@ -104,6 +130,10 @@ export default function GroupPlanOrder({ order, initialOpen = [] }: GroupPlanOrd
           key={p.projectId}
           project={p}
           initialOpen={initialOpen.includes(p.projectId)}
+          {...(onChoose ? { onChoose } : {})}
+          {...(initialPublishingOpen?.projectId === p.projectId
+            ? { initialPublishingOpen: initialPublishingOpen.field }
+            : {})}
         />
       ))}
     </>

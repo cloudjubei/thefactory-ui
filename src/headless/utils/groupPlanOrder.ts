@@ -1,14 +1,27 @@
+import {
+  PROJECT_LICENSES,
+  PROJECT_NPM_ACCESSES,
+  PROJECT_REPO_VISIBILITIES,
+} from 'thefactory-tools/constants'
 import type {
   ProcessGroupLeg,
   ProcessGroupNewProject,
+  ProcessGroupNewProjectPlan,
+  ProcessGroupNewProjectPublishing,
   ProcessGroupRun,
+  ProjectPublishing,
 } from 'thefactory-tools/types'
 
-import { GROUP_PLAN_NEW_PROJECT_COPY as COPY } from './groupPlanOrderConstants'
+import {
+  GROUP_PLAN_NEW_PROJECT_COPY as COPY,
+  GROUP_PLAN_PUBLISHING_COPY as PUBLISHING,
+} from './groupPlanOrderConstants'
 import type {
   GroupPlanNewProjectView,
   GroupPlanOrderChip,
   GroupPlanOrderView,
+  GroupPlanPublishingChip,
+  GroupPlanPublishingField,
 } from './groupPlanOrderTypes'
 
 type OrderLeg = Pick<ProcessGroupLeg, 'id' | 'projectId' | 'dependsOn'>
@@ -40,11 +53,72 @@ function legSteps(legs: readonly OrderLeg[]): Map<string, number> {
   return steps
 }
 
+const PUBLISHING_VALUES: Readonly<Record<GroupPlanPublishingField, readonly string[]>> = {
+  visibility: PROJECT_REPO_VISIBILITIES,
+  license: PROJECT_LICENSES,
+  npmAccess: PROJECT_NPM_ACCESSES,
+}
+
+const PUBLISHING_FIELDS = Object.keys(PUBLISHING_VALUES) as GroupPlanPublishingField[]
+
+const closedPublic = (p: { license: string; npmAccess: string }) =>
+  p.license === 'UNLICENSED' && p.npmAccess === 'public'
+
+function publishingChips(project: ProjectPublishing): GroupPlanPublishingChip[] {
+  return PUBLISHING_FIELDS.map((field) => {
+    const labels: Readonly<Record<string, string>> = PUBLISHING.values[field]
+    const value = project[field]
+    return {
+      field,
+      label: PUBLISHING.chip(PUBLISHING.fields[field], labels[value] ?? value),
+      value,
+      options: PUBLISHING_VALUES[field].map((option) => ({
+        value: option,
+        label: labels[option] ?? option,
+        ...(field === 'npmAccess' && closedPublic({ ...project, npmAccess: option })
+          ? { disabled: true as const }
+          : {}),
+      })),
+    }
+  })
+}
+
+/**
+ * A new project's publishing once one choice is changed; choosing an
+ * unlicensed licence closes public npm (none), and public npm is not taken
+ * for an unlicensed project. Pure.
+ */
+export function groupPlanPublishingWith(
+  current: ProjectPublishing,
+  field: GroupPlanPublishingField,
+  value: string,
+): ProjectPublishing {
+  const next = { ...current, [field]: value } as ProjectPublishing
+  if (!closedPublic(next)) return next
+  return field === 'license' ? { ...next, npmAccess: 'none' } : current
+}
+
+/**
+ * What approving sends of the person's publishing choices: one per project
+ * the gate shows whose chosen publishing differs from its plan. Pure.
+ */
+export function groupPlanPublishingChoices(
+  shown: readonly ProcessGroupNewProjectPlan[] | undefined,
+  chosen: Readonly<Record<string, ProjectPublishing>>,
+): ProcessGroupNewProjectPublishing[] {
+  return (shown ?? []).flatMap((project) => {
+    const choice = chosen[project.projectId]
+    if (!choice || PUBLISHING_FIELDS.every((f) => choice[f] === project[f])) return []
+    return [{ projectId: project.projectId, ...choice }]
+  })
+}
+
 function newProjectView(
   project: ProcessGroupNewProject,
   legs: readonly OrderLeg[],
   steps: ReadonlyMap<string, number>,
   nameOf: (projectId: string) => string,
+  editable: boolean,
 ): GroupPlanNewProjectView {
   const own = legs.filter((l) => l.projectId === project.projectId)
   const ownIds = new Set(own.map((l) => l.id))
@@ -77,6 +151,8 @@ function newProjectView(
       { label: COPY.labels.remote, value: COPY.remote[project.remote] },
       { label: COPY.labels.order, value: order },
     ],
+    publishing: publishingChips(project),
+    editable,
     ...(project.error && project.createdAt === undefined ? { error: project.error } : {}),
   }
 }
@@ -86,11 +162,13 @@ function newProjectView(
  * the latest leg it waits for, one chip per project in a step, a project the
  * plan creates marked new — and each new project folded to one line (folder,
  * the project its setup copies, its remote) that opens to its setup and place
- * in the order. Nothing for a single leg that creates no project. Pure.
+ * in the order, with its publishing as chips — those in `editable` the
+ * person may change. Nothing for a single leg that creates no project. Pure.
  */
 export function groupPlanOrderView(
   group: { legs: readonly OrderLeg[] } & Pick<ProcessGroupRun, 'newProjects'>,
   projectNames: Readonly<Record<string, string>>,
+  editable: readonly string[] = [],
 ): GroupPlanOrderView | undefined {
   const newProjects = group.newProjects ?? []
   if (group.legs.length < 2 && newProjects.length === 0) return undefined
@@ -113,7 +191,9 @@ export function groupPlanOrderView(
   }
   return {
     steps: strip.filter((s) => s.length > 0),
-    newProjects: newProjects.map((p) => newProjectView(p, group.legs, steps, nameOf)),
+    newProjects: newProjects.map((p) =>
+      newProjectView(p, group.legs, steps, nameOf, editable.includes(p.projectId)),
+    ),
   }
 }
 
@@ -121,17 +201,22 @@ export function groupPlanOrderView(
  * A group run as approving its plan would start it, for its order: the new
  * projects its leg planners planned on its group story added to its own, and
  * its legs in the order the plan view reads — the run's own when the view has
- * none. The run as it is when they planned none. Pure.
+ * none — each planned project as the person chose to publish it (`chosen`).
+ * The run as it is when they planned none. Pure.
  */
 export function groupPlanRunAsPlanned(
   run: { legs: readonly OrderLeg[] } & Pick<ProcessGroupRun, 'newProjects'>,
   view:
     | { newProjects?: readonly ProcessGroupNewProject[]; order?: readonly OrderLeg[] }
     | undefined,
+  chosen: Readonly<Record<string, ProjectPublishing>> = {},
 ): { legs: readonly OrderLeg[] } & Pick<ProcessGroupRun, 'newProjects'> {
   if (!view?.newProjects?.length) return run
   return {
     legs: view.order ?? run.legs,
-    newProjects: [...(run.newProjects ?? []), ...view.newProjects],
+    newProjects: [
+      ...(run.newProjects ?? []),
+      ...view.newProjects.map((p) => ({ ...p, ...chosen[p.projectId] })),
+    ],
   }
 }

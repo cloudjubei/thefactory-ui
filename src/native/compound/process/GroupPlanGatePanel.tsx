@@ -5,6 +5,7 @@ import {
   GROUP_PLAN_PHASE_LINES,
   type GroupPlanLegRow,
   type GroupPlanOrderView,
+  type GroupPlanPublishingField,
   type GroupPlanPhase,
   type PlanGateOpenField,
   type StoryPlanDecision,
@@ -24,6 +25,10 @@ export type GroupPlanGatePanelProps = {
   order?: GroupPlanOrderView
   /** The new projects shown open at first, as a tap would open them. */
   initialNewOpen?: readonly string[]
+  /** Changes one publishing choice of a new project the gate may still change. */
+  onChoose?: (projectId: string, field: GroupPlanPublishingField, value: string) => void
+  /** The publishing chip shown open at first, on its new project, as a tap would open it. */
+  initialPublishingOpen?: { projectId: string; field: GroupPlanPublishingField }
   decisions: StoryPlanDecision[]
   onDecide: (choice: StoryPlanDecision['choice'], note?: string) => void
   onAnswer?: (legId: string, questionId: string, answer: string) => void
@@ -43,6 +48,8 @@ export default function GroupPlanGatePanel({
   rows,
   order,
   initialNewOpen,
+  onChoose,
+  initialPublishingOpen,
   decisions,
   onDecide,
   onAnswer,
@@ -91,6 +98,8 @@ export default function GroupPlanGatePanel({
         <GroupPlanOrder
           order={order}
           {...(initialNewOpen ? { initialOpen: initialNewOpen } : {})}
+          {...(onChoose ? { onChoose } : {})}
+          {...(initialPublishingOpen ? { initialPublishingOpen } : {})}
         />
       ) : null}
       {rows.map((row) => (

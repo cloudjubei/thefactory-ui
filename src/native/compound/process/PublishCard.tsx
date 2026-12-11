@@ -5,6 +5,7 @@ import {
   type ProcessPublishEdit,
   type ProcessPublishRow,
   type ProcessPublishView,
+  type SignOffBringInBase,
 } from '../../../headless'
 import { nativeFontFamilies, nativeRadii, nativeSpace } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
@@ -30,6 +31,9 @@ export interface PublishCardProps {
   onPublishWhenReady?: (runId: string) => void
   /** Forget that choice. */
   onWithdrawWhenReady?: (runId: string) => void
+  /** Bring the base in after a publish that conflicted with it, while the gate offers it. */
+  bringInBase?: SignOffBringInBase
+  onBringInBase?: () => void
 }
 
 function RepoRow({
@@ -190,6 +194,8 @@ export default function PublishCard({
   initialStopping = false,
   onPublishWhenReady,
   onWithdrawWhenReady,
+  bringInBase,
+  onBringInBase,
 }: PublishCardProps) {
   const { theme, status } = useNativeTheme()
   const [stopping, setStopping] = useState(initialStopping)
@@ -252,10 +258,31 @@ export default function PublishCard({
             </Text>
           ) : null}
           {view.error ? <Alert>{view.error}</Alert> : null}
+          {bringInBase && onBringInBase ? (
+            <View style={{ gap: 4 }}>
+              <Button
+                size="sm"
+                loading={bringInBase.busy}
+                disabled={bringInBase.busy || busy}
+                onPress={onBringInBase}
+              >
+                {bringInBase.label}
+              </Button>
+              <Text style={{ fontSize: 12, color: theme.text.secondary }}>
+                {bringInBase.detail}
+              </Text>
+            </View>
+          ) : null}
         </>
       )}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: nativeSpace[2] }}>
-        <Button size="sm" disabled={!view?.canPublish} loading={busy} onPress={onPublish}>
+        <Button
+          size="sm"
+          variant={bringInBase ? 'ghost' : 'primary'}
+          disabled={!view?.canPublish || bringInBase?.busy === true}
+          loading={busy}
+          onPress={onPublish}
+        >
           {busy ? PROCESS_PUBLISH_COPY.publishing : PROCESS_PUBLISH_COPY.publish}
         </Button>
         {onStop ? (

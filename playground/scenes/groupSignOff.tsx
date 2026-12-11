@@ -506,6 +506,7 @@ function signOffBoard({
       onHoldComplete={refused}
       onResumeComplete={refused}
       onRetry={refused}
+      onResolveBase={refused}
       onDownload={noop}
       onOpenRun={noop}
       renderEvidence={evidenceOpening(opens)}
@@ -715,6 +716,61 @@ const PARTLY_FAILED = submitted({
         error: 'GitHub refused the push: the token has no write access to acme-web.',
       },
     },
+  ],
+})
+
+const BE_CONFLICTS: GroupSignOffRepo = {
+  ...BE_OPENED,
+  status: 'at-sign-off',
+  baseStanding: {
+    state: 'conflicts',
+    baseRef: 'main',
+    files: ['src/billing/renewal.ts', 'src/billing/plan.test.ts'],
+    readAt: 1,
+  },
+  baseStandingView: {
+    state: 'conflicts',
+    badge: 'Conflicts with main',
+    text: 'Bringing main in conflicts in src/billing/renewal.ts, src/billing/plan.test.ts.',
+    approveWarning: 'Approving will stop on the conflicts with main. Resolve them first.',
+    resolve: {
+      label: 'Resolve conflicts',
+      detail:
+        'An agent brings the base in on the branch under review and resolves the conflicts, the checks run again, and the work comes back to this sign-off. Nothing is merged.',
+    },
+  },
+}
+const BE_UP_TO_DATE: GroupSignOffRepo = {
+  ...BE_OPENED,
+  status: 'at-sign-off',
+  baseStanding: { state: 'clean', baseRef: 'main', readAt: 2 },
+  baseStandingView: {
+    state: 'clean',
+    badge: 'Up to date',
+    text: 'Has everything on main and merges cleanly.',
+  },
+}
+const BASE_CONFLICT = data({
+  ...COMPLETE_READY,
+  repos: [BE_CONFLICTS, COMPLETE_READY.repos[1]!],
+})
+const BASE_CONFLICT_APPROVE = data({
+  repos: [BE_CONFLICTS, WEB],
+})
+const BASE_CONFLICT_PR_FAILED = submitted({
+  status: 'parked',
+  canRetry: true,
+  repos: [
+    {
+      ...BE_CONFLICTS,
+      status: 'integration-failed',
+      pullRequest: {
+        state: 'failed',
+        title: 'ENG-214 Return the renewal date',
+        error: 'GitHub could not open the pull request: it conflicts with main.',
+      },
+    },
+    WEB_OPENED,
   ],
 })
 
@@ -1517,6 +1573,66 @@ export const GROUP_SIGN_OFF_SCENES: Scene[] = [
               }),
             }),
           ),
+      },
+      {
+        id: 'base-conflict',
+        title: 'A repo conflicts with its base',
+        description:
+          'Backend’s branch conflicts with main: its row says so, names the files, and offers Bring in main. Complete says it brings main into Backend first, then merges.',
+        render: () => page(signOffBoard({ view: BASE_CONFLICT })),
+      },
+      {
+        id: 'base-conflict-side-by-side',
+        title: 'A repo conflicts with its base, side by side',
+        description:
+          'In the side-by-side layout the picked repo’s base standing sits under the repo tabs: the badge, the files and Bring in main, kept out of the tab itself.',
+        render: () => page(signOffBoard({ view: BASE_CONFLICT_APPROVE, layout: 'side-by-side' })),
+      },
+      {
+        id: 'base-conflict-approve',
+        title: 'A repo conflicts with its base, before any pull request',
+        description:
+          'Without Complete, the row also warns that approving would stop on the conflicts, beside Bring in main.',
+        render: () => page(signOffBoard({ view: BASE_CONFLICT_APPROVE })),
+      },
+      {
+        id: 'base-bringing-in',
+        title: 'Bringing the base in',
+        description:
+          'Shown working at once on the press: the badge and the button say Bringing in main…, before the host answers.',
+        render: () =>
+          page(
+            signOffBoard({
+              view: BASE_CONFLICT,
+              held: state({ acting: 'resolve-base', resolvingBase: 'acme-be' }),
+            }),
+          ),
+      },
+      {
+        id: 'base-brought-in',
+        title: 'After the bring-in',
+        description:
+          'Back at the sign-off with main brought in: the same pull request reads Up to date and Complete says only the merges.',
+        render: () =>
+          page(
+            signOffBoard({
+              view: data({ ...COMPLETE_READY, repos: [BE_UP_TO_DATE, COMPLETE_READY.repos[1]!] }),
+            }),
+          ),
+      },
+      {
+        id: 'base-conflict-pr-failed',
+        title: 'A pull request that failed on a conflict',
+        description:
+          'Opening Backend’s pull request failed because it conflicts with main: the error, the files, and Bring in main sit on its row beside Try again.',
+        render: () => page(signOffBoard({ view: BASE_CONFLICT_PR_FAILED })),
+      },
+      {
+        id: 'base-conflict-pr-failed-folds',
+        title: 'A pull request that failed on a conflict, with repo folds',
+        description:
+          'Once submitted the Pull requests card carries Backend’s base standing and Bring in main, so the repo folds below leave it out: one button, in one place.',
+        render: () => page(signOffBoard({ view: BASE_CONFLICT_PR_FAILED, layout: 'repo-folds' })),
       },
       {
         id: 'completing-hold',

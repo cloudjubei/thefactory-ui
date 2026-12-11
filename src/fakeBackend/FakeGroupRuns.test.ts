@@ -7,6 +7,8 @@ import {
   FAKE_NEW_PROJECT_FAILED_GROUP_RUN,
   FAKE_NEW_PROJECT_GROUP_RUN,
   FAKE_NEW_PROJECT_PLAN,
+  FAKE_PRODUCT_PROJECT,
+  FAKE_PUBLISHING_GROUP_RUN,
 } from './fixtures/groupNewProject'
 import {
   FAKE_REJECTED_PLAN,
@@ -34,6 +36,7 @@ describe('FakeGroupRuns', () => {
       FAKE_NEW_PROJECT_FAILED_GROUP_RUN.id,
       FAKE_LEG_PLANNED_GROUP_RUN.id,
       FAKE_REJECTED_PLAN_GROUP_RUN.id,
+      FAKE_PUBLISHING_GROUP_RUN.id,
     ])
     expect(fake.list('other')).toEqual([])
   })
@@ -45,6 +48,45 @@ describe('FakeGroupRuns', () => {
       newProjects: [expect.objectContaining({ projectId: 'thefactory-video' })],
       order: FAKE_LEG_PLANNED_PLAN.order,
     })
+  })
+
+  it('plans a library and a part of the product, each with its own publishing', () => {
+    const plan = new FakeGroupRuns().plan(FAKE_PUBLISHING_GROUP_RUN.id)!
+    expect(
+      plan.newProjects!.map((p) => [p.projectId, p.visibility, p.license, p.npmAccess]),
+    ).toEqual([
+      ['thefactory-video', 'private', 'Apache-2.0', 'public'],
+      [FAKE_PRODUCT_PROJECT.projectId, 'private', 'FSL-1.1-ALv2', 'none'],
+    ])
+  })
+
+  it('takes the publishing chosen with an approval onto the plan, and refuses a project it does not show', () => {
+    const fake = new FakeGroupRuns()
+    const chosen = {
+      projectId: FAKE_PRODUCT_PROJECT.projectId,
+      visibility: 'public',
+      license: 'UNLICENSED',
+      npmAccess: 'restricted',
+    } as const
+    const view = fake.decide(
+      FAKE_PUBLISHING_GROUP_RUN.id,
+      { choice: 'approve', newProjects: [chosen] },
+      refuse,
+    )
+    expect(view.newProjects![1]).toMatchObject(chosen)
+    expect(fake.plan(FAKE_PUBLISHING_GROUP_RUN.id)!.newProjects![1]).toMatchObject(chosen)
+    expect(() =>
+      fake.decide(
+        FAKE_PUBLISHING_GROUP_RUN.id,
+        { choice: 'approve', newProjects: [{ ...chosen, projectId: 'ghost' }] },
+        refuse,
+      ),
+    ).toThrow('400')
+    expect(() => fake.decide('nope', { choice: 'approve' }, refuse)).toThrow('404')
+    expect(
+      fake.decide(FAKE_PUBLISHING_GROUP_RUN.id, { choice: 'reject', newProjects: [] }, refuse)
+        .newProjects![1],
+    ).toMatchObject(chosen)
   })
 
   it('creates the new project on Try again, and the legs that wait for nothing start', () => {

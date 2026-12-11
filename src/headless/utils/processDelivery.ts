@@ -1,5 +1,6 @@
 import type {
   ProcessGroupRun,
+  ProcessParkChoice,
   ProcessRun,
   ProcessRunPublication,
   ProcessStep,
@@ -7,6 +8,9 @@ import type {
 import { PROCESS_PUBLISH_STEP_ID } from 'thefactory-tools/constants'
 import { isProcessPublicationOpen, processPublishBranchName } from 'thefactory-tools/utils'
 import { GROUP_SIGN_OFF_COMPLETE_TEXT } from './groupSignOffConstants'
+import { signOffBaseStandingRow } from './signOffBaseStanding'
+import { SIGN_OFF_BASE_STANDING_COPY } from './signOffBaseStandingConstants'
+import type { SignOffBringInBase } from './signOffBaseStandingTypes'
 import {
   PROCESS_PUBLISH_BRANCH_INPUT_KEY,
   PROCESS_DELIVERY_LEG_STATUSES,
@@ -32,6 +36,7 @@ import type {
   ProcessPublishEdit,
   ProcessPublishRow,
   ProcessPublishView,
+  ProcessSignOffBaseRow,
 } from './processDeliveryTypes'
 
 const isWebLink = (url: string | undefined): url is string =>
@@ -325,4 +330,40 @@ export function processMergeRows(data: ProcessDeliveryData | undefined): Process
       },
     ]
   })
+}
+
+/**
+ * Each repo's base standing at a run's sign-off, with "Bring in <base>" while
+ * it conflicts; the runs in `resolving` show it on its way. Only the repos the
+ * host says a standing of. Pure.
+ */
+export function processSignOffBaseRows(
+  data: ProcessDeliveryData | undefined,
+  resolving: readonly string[],
+): ProcessSignOffBaseRow[] {
+  return (data?.repos ?? []).flatMap((repo) => {
+    const base = signOffBaseStandingRow(repo, repo.baseBranch, resolving.includes(repo.runId))
+    return base ? [{ runId: repo.runId, projectId: repo.projectId, name: repo.name, base }] : []
+  })
+}
+
+/**
+ * "Bring in <base>" beside the publish card's error, while the run's gate
+ * offers bringing the base in after a publish that conflicted with it; on its
+ * way at once once pressed. Named for the base of the repo with changes. Pure.
+ */
+export function processPublishBringInBase(
+  view: ProcessPublishView | undefined,
+  choices: readonly ProcessParkChoice[],
+  busy: boolean,
+): SignOffBringInBase | undefined {
+  const offered = choices.find((c) => c.choice === 'update-base')
+  const baseRef = (view?.rows.find((row) => row.changed) ?? view?.rows[0])?.baseBranch
+  if (!offered || !baseRef) return undefined
+  const copy = SIGN_OFF_BASE_STANDING_COPY
+  return {
+    label: busy ? copy.bringingIn(baseRef) : copy.bringIn(baseRef),
+    detail: offered.detail,
+    busy,
+  }
 }

@@ -7,6 +7,7 @@ vi.mock('./generated/client.gen', () => ({ client }))
 import {
   publishProcessGroup,
   readProcessDelivery,
+  resolveProcessRunSignOffBase,
   saveProcessPublishEdits,
 } from './processDeliveryApi'
 
@@ -20,6 +21,18 @@ beforeEach(() => {
 })
 
 describe('the delivery calls', () => {
+  it('bring a run’s base in at its sign-off through the SDK, as the person on their app', async () => {
+    await resolveProcessRunSignOffBase('r 1', 'mobile')
+    expect(client.post).toHaveBeenCalledWith(
+      expect.objectContaining({
+        url: '/api/v1/process-runs/{runId}/sign-off/resolve-base',
+        path: { runId: 'r 1' },
+        body: { decidedVia: 'mobile' },
+        throwOnError: true,
+      }),
+    )
+  })
+
   it('read a run’s delivery, the id encoded', async () => {
     expect(await readProcessDelivery({ kind: 'run', runId: 'r 1' })).toBe('answer')
     expect(client.get).toHaveBeenCalledWith({

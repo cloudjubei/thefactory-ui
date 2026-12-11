@@ -1,3 +1,5 @@
+import type { ProjectPublishing } from 'thefactory-tools/types'
+
 /** One project's chip on the group plan's order strip. */
 export type GroupPlanOrderChip = {
   legId: string
@@ -5,6 +7,25 @@ export type GroupPlanOrderChip = {
   projectName: string
   /** A project the plan creates. */
   isNew: boolean
+}
+
+/** One of a new project's publishing choices: its repository's visibility, its licence or its npm access. */
+export type GroupPlanPublishingField = keyof ProjectPublishing
+
+/** A value a publishing chip may be changed to. */
+export type GroupPlanPublishingOption = {
+  value: string
+  label: string
+  /** Not offered with the project's other choices: public npm for an unlicensed project. */
+  disabled?: true
+}
+
+/** One publishing choice of a new project, as a chip the person may change before approving. */
+export type GroupPlanPublishingChip = {
+  field: GroupPlanPublishingField
+  label: string
+  value: string
+  options: GroupPlanPublishingOption[]
 }
 
 /** One line of a planned new project's setup, opened. */
@@ -21,6 +42,10 @@ export type GroupPlanNewProjectView = {
   /** Folded: its folder, the project its setup copies and its remote. */
   line: string
   lines: GroupPlanNewProjectLine[]
+  /** Its repository visibility, licence and npm access, as chips. */
+  publishing: GroupPlanPublishingChip[]
+  /** Whether the person may still change its publishing at the gate. */
+  editable: boolean
   /** Why creating it failed the last time, while it is still not created. */
   error?: string
 }

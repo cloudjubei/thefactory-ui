@@ -6,6 +6,7 @@ import {
   processMergeActive,
   processMergeRows,
   processPublishView,
+  processSignOffBaseRows,
 } from '../utils/processDelivery'
 import { PROCESS_DELIVERY_POLL_MS } from '../utils/processDeliveryConstants'
 import type {
@@ -15,6 +16,7 @@ import type {
   ProcessMergeRow,
   ProcessPublishEdit,
   ProcessPublishView,
+  ProcessSignOffBaseRow,
 } from '../utils/processDeliveryTypes'
 import { ProcessDeliveryStore } from './processDeliveryStore'
 
@@ -41,9 +43,20 @@ export type UseProcessDelivery = {
   publishWhenReady: (runId: string) => Promise<boolean>
   /** Forget the choice to publish a run's repo once it can. Resolves `false` when refused. */
   withdrawPublishWhenReady: (runId: string) => Promise<boolean>
+  /** Each repo's base standing at a run's sign-off, with "Bring in <base>" while it conflicts. */
+  signOffBase: ProcessSignOffBaseRow[]
+  /** Bring a run's base in at its sign-off, shown on its way at once. Resolves `false` when refused. */
+  resolveBase: (runId: string) => Promise<boolean>
+  /** Bringing the base in at the publish gate is on its way. */
+  bringingInBase: boolean
+  /** Bring the base in at the publish gate by answering it with `answer`, shown on its way at once. */
+  bringInBase: (answer: () => Promise<boolean>) => Promise<boolean>
+  /** Why the last action was refused. */
+  actionError: string | null
 }
 
 const NO_ROWS: ProcessMergeRow[] = []
+const NO_BASE_ROWS: ProcessSignOffBaseRow[] = []
 
 /**
  * A run's or a group run's delivery — the publish card, what was published and
@@ -102,6 +115,13 @@ export function useProcessDelivery(
       publishLeg: store?.publishLeg ?? NO_PUBLISH,
       publishWhenReady: store?.publishWhenReady ?? NO_PUBLISH,
       withdrawPublishWhenReady: store?.withdrawPublishWhenReady ?? NO_PUBLISH,
+      signOffBase: state?.data
+        ? processSignOffBaseRows(state.data, state.resolvingBase)
+        : NO_BASE_ROWS,
+      resolveBase: store?.resolveBase ?? NO_PUBLISH,
+      bringingInBase: state?.bringingInBase ?? false,
+      bringInBase: store?.bringInBase ?? NO_PUBLISH,
+      actionError: state?.actionError ?? null,
     }),
     [state, store],
   )
