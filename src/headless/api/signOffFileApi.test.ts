@@ -62,4 +62,16 @@ describe('addSignOffFile', () => {
       ),
     ).rejects.toMatchObject({ message: SIGN_OFF_FILE_TEXT.noUriSender })
   })
+
+  it('names what the file proves in where it is sent', async () => {
+    await addSignOffFile(
+      { kind: 'run', runId: 'r1' },
+      { name: 'run.log', size: 1, blob: new Blob(['x']) },
+      noSender,
+      { needsYouItemId: 'ny-0a1b2c3d', testRun: { command: 'npm test', result: 'passed' } },
+    )
+    expect(client.instance.post.mock.calls[0]?.[0]).toBe(
+      '/api/v1/process-runs/r1/sign-off/files?name=run.log&needsYouItemId=ny-0a1b2c3d&testCommand=npm%20test&testResult=passed',
+    )
+  })
 })

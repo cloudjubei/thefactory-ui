@@ -9,7 +9,7 @@ import VideoTimelineList, { type VideoTimelineListProps } from './VideoTimelineL
 
 export interface VideoTimelineScreenProps extends Pick<
   VideoTimelineListProps,
-  'onMark' | 'markNoteAt' | 'initialMenuSec' | 'initialCloseUpIndex'
+  'initialCloseUpIndex'
 > {
   isOpen: boolean
   name: string

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Image, Text, View } from 'react-native'
-import { appNotePictureFit } from '../../../headless/utils/appNotePicture'
+import { appNotePictureFit, appNotePictureRoom } from '../../../headless/utils/appNotePicture'
+import { APP_NOTE_PICTURE_BORDER_PX } from '../../../headless/utils/appNotesConstants'
 import type { AppNoteRow } from '../../../headless/utils/appNotesTypes'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
 
@@ -13,10 +14,17 @@ export interface AppNotePictureProps {
 
 const SIZE = { row: { width: 52, height: 38 }, small: { width: 44, height: 28 } } as const
 
+const ROOM = {
+  row: appNotePictureRoom(SIZE.row, APP_NOTE_PICTURE_BORDER_PX),
+  small: appNotePictureRoom(SIZE.small, APP_NOTE_PICTURE_BORDER_PX),
+} as const
+
+const RESIZE = { readable: 'cover', whole: 'contain' } as const
+
 /**
  * What a note points at: its screenshot, or the element's words, or an area's dashed outline. A
- * large or tall screenshot shows its top-left part at a readable scale, not the whole squashed.
- * Native peer of web's `AppNotePicture`.
+ * large or tall screenshot of an app shows its top-left part at a readable scale; a picture of an
+ * attached file (a crop, a frame, a page area) shows whole, centred. Native peer of web's `AppNotePicture`.
  */
 export default function AppNotePicture({ row, source, size = 'row' }: AppNotePictureProps) {
   const { theme } = useNativeTheme()
@@ -24,14 +32,16 @@ export default function AppNotePicture({ row, source, size = 'row' }: AppNotePic
     null,
   )
   const drawn =
-    source && natural?.uri === source.uri ? appNotePictureFit(natural, SIZE[size]) : null
+    source && natural?.uri === source.uri
+      ? appNotePictureFit(natural, ROOM[size], row.pictureFit)
+      : null
   return (
     <View
       testID="app-note-picture"
       style={{
         ...SIZE[size],
         borderRadius: 6,
-        borderWidth: 1,
+        borderWidth: APP_NOTE_PICTURE_BORDER_PX,
         borderColor: theme.border.subtle,
         backgroundColor: theme.surface.muted,
         alignItems: 'center',
@@ -50,12 +60,8 @@ export default function AppNotePicture({ row, source, size = 'row' }: AppNotePic
             if (loaded?.width && loaded.height) keep(loaded.width, loaded.height)
             else Image.getSize(source.uri, keep, () => {})
           }}
-          resizeMode="cover"
-          style={
-            drawn
-              ? { position: 'absolute', left: 0, top: 0, width: drawn.width, height: drawn.height }
-              : { width: '100%', height: '100%' }
-          }
+          resizeMode={RESIZE[row.pictureFit]}
+          style={drawn ? { position: 'absolute', ...drawn } : { width: '100%', height: '100%' }}
         />
       ) : row.pictureKind === 'area' ? (
         <View

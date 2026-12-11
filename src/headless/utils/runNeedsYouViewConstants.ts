@@ -60,3 +60,7 @@ export const RUN_CHAT_OPENING = 'Opening the run’s chat…'
 
 /** The run chat's composer placeholder. */
 export const RUN_CHAT_PLACEHOLDER = 'Ask about this run, or tell it what to change…'
+
+/** The outcome line of an item covered by filed proof, in the person's words when they gave any. */
+export const NEEDS_YOU_COVERED_OUTCOME = (summary: string | undefined): string =>
+  summary ? `Covered by proof: ${summary}` : 'Covered by proof'

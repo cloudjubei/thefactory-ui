@@ -1,11 +1,13 @@
 import type { ChatContextBoundary, ReferenceTarget, WorkScope } from 'thefactory-tools/types'
+import { ChatAttachmentsProvider } from './attachments/ChatAttachmentsContext'
+import type { NativeChatAttachments } from './attachments/attachmentViewerTypes'
 import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import type { LaunchModelChipSlot } from '../../../headless/utils/launchAgentPickTypes'
 import { useProjectsOptional } from '../../../headless/contexts/ProjectsContext'
 import { chatTitleFromContextId } from '../../../headless/utils/sendChatMessageView'
 import { useStoriesOptional } from '../../../headless/contexts/StoriesContext'
 import { chatToolsRef } from '../../../headless/utils/chatToolsRef'
-import { chatSentVideoMarks } from '../../../headless/utils/videoMarks'
+import { chatAppNotesOf } from '../../../headless/utils/appNotes'
 import { processRunLink } from '../../../headless/utils/resourceNav'
 import { Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native'
 import Alert from '../../primitives/Alert'
@@ -246,6 +248,11 @@ export interface ChatBodyProps {
    * and the queue goes out as one message once the turn ends.
    */
   pendingQueue?: ChatPendingQueue
+  /**
+   * What the chat does with its files and their notes: open a file full screen, point at it, open
+   * a sent note where it was made. Left out, files keep their thumbnails and chips.
+   */
+  attachments?: NativeChatAttachments
 }
 
 const NO_IDS: ReadonlySet<string> = new Set()
@@ -310,7 +317,7 @@ function ChatBodyInner({
   const stories = useStoriesOptional()
   const chatVideos = inputProps?.videoAttachments
   const videoAttachments = useMemo(
-    () => (chatVideos ? { ...chatVideos, sentMarks: chatSentVideoMarks(messages) } : undefined),
+    () => (chatVideos ? { ...chatVideos, sentNotes: chatAppNotesOf(messages) } : undefined),
     [chatVideos, messages],
   )
   const chatTitle = useMemo(
@@ -789,7 +796,9 @@ function ChatBodyInner({
 export default function ChatBody(props: ChatBodyProps) {
   return (
     <ChatTicketLinksProvider projectId={props.projectId} groupId={props.groupId}>
-      <ChatBodyInner {...props} />
+      <ChatAttachmentsProvider value={props.attachments ?? null}>
+        <ChatBodyInner {...props} />
+      </ChatAttachmentsProvider>
     </ChatTicketLinksProvider>
   )
 }

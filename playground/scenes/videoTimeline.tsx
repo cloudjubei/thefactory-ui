@@ -1,20 +1,14 @@
-import { useMemo, useState } from 'react'
-import type { VideoMarkedMoment } from 'thefactory-tools/types'
+import { useState } from 'react'
 import {
-  addVideoMark,
-  removeVideoMark,
-  setVideoMarkNote,
   videoAttachmentView,
-  videoMarkNoteAt,
   videoTimelineMarksOf,
   videoTimelineView,
+  type AppNote,
   type ChatVideoAttachments,
   type ChatVideoDigest,
-  type ChatVideoMarkDraft,
-  type ChatVideoMarks,
   type ChatVideoTimeline,
 } from 'thefactory-ui/headless'
-import { ChatInput, MessageRow } from 'thefactory-ui/web'
+import { MessageRow } from 'thefactory-ui/web'
 import type { ChatMessageLike } from '../../src/headless/utils/chatTypes'
 // Not on the package's public surface: the card and the screen draw these themselves.
 import SentVideoAttachment from '../../src/web/compound/chat/SentVideoAttachment'
@@ -32,11 +26,8 @@ import {
 } from './videoAttachments'
 import {
   CHECKOUT_VIDEO_URL,
-  COMPOSER_MARKS,
-  EARLIER_VIDEO,
-  SENT_MARKS,
   TIMELINES,
-  TIMELINE_MARKS,
+  TIMELINE_NOTES,
   TIMELINE_VIDEO,
   TIMELINE_VIDEO_NAME,
   videoUrlOf,
@@ -77,13 +68,7 @@ function TimelineCard({
   )
 }
 
-function Playing({
-  markAtSec,
-  showControls = false,
-}: {
-  markAtSec?: number
-  showControls?: boolean
-}) {
+function Playing({ showControls = false }: { showControls?: boolean }) {
   const [timelineOpen, setTimelineOpen] = useState(true)
   return (
     <Frame width={560}>
@@ -98,124 +83,54 @@ function Playing({
           timelineOpen={timelineOpen}
           onTimelineOpenChange={setTimelineOpen}
           fixedPlayheadSec={13}
-          onMark={noop}
-          {...(markAtSec !== undefined ? { initialMarkSec: markAtSec } : {})}
         />
       </Pressed>
     </Frame>
   )
 }
 
-/** The composer's marks as a scene keeps them: in its own state, so notes and × work. */
-function useSceneMarks(initial: ChatVideoMarkDraft[]): ChatVideoMarks {
-  const [items, setItems] = useState(initial)
-  return useMemo(
-    () => ({
-      items,
-      add: (mark) => setItems((prev) => addVideoMark(prev, mark)),
-      setNote: (key, note) => setItems((prev) => setVideoMarkNote(prev, key, note)),
-      remove: (key) => setItems((prev) => removeVideoMark(prev, key)),
-    }),
-    [items],
-  )
-}
-
-/**
- * A sent card with its timeline open and the composer under it, sharing one set of marks: a row's
- * Mark puts its moment in the composer, and the marks show under the rows they fall in.
- */
-function MarkFromRow({
+/** A sent card with its timeline open, the chat's notes on its moments under the rows they fall in. */
+function NotedTimeline({
   timeline = TIMELINES.checkout,
   sent = [],
   waiting = [],
-  markAtSec,
   closeUpIndex,
 }: {
   timeline?: ChatVideoTimeline
-  sent?: VideoMarkedMoment[]
-  waiting?: ChatVideoMarkDraft[]
-  markAtSec?: number
+  sent?: AppNote[]
+  waiting?: AppNote[]
   closeUpIndex?: number
 }) {
-  const marks = useSceneMarks(waiting)
   const [timelineOpen, setTimelineOpen] = useState(true)
   return (
     <Frame width={560}>
-      <div className="flex flex-col gap-4">
-        <SentVideoAttachment
-          name={TIMELINE_VIDEO_NAME}
-          view={videoAttachmentView(READY)}
-          posterUrl={POSTER}
-          source={sourceOf(videoUrlOf(timeline))}
-          timeline={videoTimelineView(
-            timeline,
-            videoTimelineMarksOf(TIMELINE_VIDEO, sent, marks.items),
-          )}
-          timelineOpen={timelineOpen}
-          onTimelineOpenChange={setTimelineOpen}
-          onMark={(timeSec, note) => marks.add({ video: TIMELINE_VIDEO, timeSec, note })}
-          markNoteAt={(timeSec) => videoMarkNoteAt(marks.items, TIMELINE_VIDEO, timeSec)}
-          {...(markAtSec !== undefined ? { initialRowMarkSec: markAtSec } : {})}
-          {...(closeUpIndex !== undefined ? { initialCloseUpIndex: closeUpIndex } : {})}
-        />
-        <ChatInput
-          value=""
-          onChange={noop}
-          onSend={noop}
-          attachments={[]}
-          onChangeAttachments={noop}
-          getAttachmentPreviewUrl={previewUrl}
-          videoAttachments={chatWith(marks)}
-        />
-      </div>
-    </Frame>
-  )
-}
-
-const chatWith = (marks?: ChatVideoMarks): ChatVideoAttachments => ({
-  context: CONTEXT,
-  fixedDigests: { [TIMELINE_VIDEO]: READY_LANDSCAPE, [EARLIER_VIDEO]: READY_LANDSCAPE },
-  fixedMedia: {
-    [TIMELINE_VIDEO]: { video: CHECKOUT_VIDEO_URL, still: POSTER },
-    [EARLIER_VIDEO]: { video: CHECKOUT_VIDEO_URL, still: POSTER },
-  },
-  fixedTimelines: { [TIMELINE_VIDEO]: TIMELINES.checkout, [EARLIER_VIDEO]: TIMELINES.checkout },
-  ...(marks ? { marks } : {}),
-})
-
-function Composer({ marks, attached = true }: { marks: ChatVideoMarkDraft[]; attached?: boolean }) {
-  const handle = useSceneMarks(marks)
-  return (
-    <Frame>
-      <ChatInput
-        value="Here is where it breaks"
-        onChange={noop}
-        onSend={noop}
-        attachments={attached ? [TIMELINE_VIDEO] : []}
-        onChangeAttachments={noop}
-        getAttachmentPreviewUrl={previewUrl}
-        videoAttachments={chatWith(handle)}
+      <SentVideoAttachment
+        name={TIMELINE_VIDEO_NAME}
+        view={videoAttachmentView(READY)}
+        posterUrl={POSTER}
+        source={sourceOf(videoUrlOf(timeline))}
+        timeline={videoTimelineView(timeline, videoTimelineMarksOf(TIMELINE_VIDEO, sent, waiting))}
+        timelineOpen={timelineOpen}
+        onTimelineOpenChange={setTimelineOpen}
+        {...(closeUpIndex !== undefined ? { initialCloseUpIndex: closeUpIndex } : {})}
       />
     </Frame>
   )
 }
 
-function Sent({
-  files = [TIMELINE_VIDEO],
-  videoMarks,
-  text = 'Here is where it breaks',
-}: {
-  files?: string[]
-  videoMarks?: VideoMarkedMoment[]
-  text?: string
-}) {
-  const marks = useSceneMarks([])
+const CHAT: ChatVideoAttachments = {
+  context: CONTEXT,
+  fixedDigests: { [TIMELINE_VIDEO]: READY_LANDSCAPE },
+  fixedMedia: { [TIMELINE_VIDEO]: { video: CHECKOUT_VIDEO_URL, still: POSTER } },
+  fixedTimelines: { [TIMELINE_VIDEO]: TIMELINES.checkout },
+}
+
+function Sent() {
   const msg = {
     id: 'u1',
     role: 'user',
-    content: text,
-    files,
-    ...(videoMarks ? { videoMarks } : {}),
+    content: 'Here is where it breaks',
+    files: [TIMELINE_VIDEO],
   } as ChatMessageLike
   return (
     <Frame width={560}>
@@ -228,7 +143,7 @@ function Sent({
         prevUserMessagesLen={1}
         enhancedTotalLength={1}
         getAttachmentPreviewUrl={previewUrl}
-        videoAttachments={chatWith(marks)}
+        videoAttachments={CHAT}
       />
     </Frame>
   )
@@ -286,7 +201,7 @@ export const VIDEO_TIMELINE_SCENES: Scene[] = [
       {
         id: 'playing',
         title: 'Open while playing',
-        description: 'The player above, the fold under it, the flag in the corner.',
+        description: 'The player above, the fold under it, full screen and close in the corner.',
         render: () => <Playing showControls />,
       },
       timelineState(
@@ -352,120 +267,28 @@ export const VIDEO_TIMELINE_SCENES: Scene[] = [
         render: () => <Sent />,
       },
       {
-        id: 'row-mark',
-        title: 'Mark from a row',
-        description:
-          'Decision 4A: hovering or focusing a row shows Mark at its end, beside the row’s own play button, not in it. The composer under the card gets what Add to message adds.',
-        render: () => <MarkFromRow />,
-      },
-      {
-        id: 'row-mark-open',
-        title: 'Marking a row',
-        description:
-          'Mark on the 00:13 row opens the flag’s own note box under the row: Mark 00:13, the row’s text, the optional note, Cancel and Add to message.',
-        render: () => <MarkFromRow markAtSec={13} />,
-      },
-      {
         id: 'marks-in-timeline',
-        title: 'Marks in the timeline',
+        title: 'Noted moments in the timeline',
         description:
-          'Decision 5B: each of the person’s marks of the video is a line under the row it falls in: the flag, its time, its note or No note, and Sent or In your message. The rows are as they were.',
-        render: () => <MarkFromRow sent={TIMELINE_MARKS.sent} waiting={TIMELINE_MARKS.composer} />,
+          'Each moment the chat’s notes point at on the video is a line under the row it falls in: the flag, its time, the note’s comment or No note, and Sent or In your message. The rows are as they were. Moments are made in the viewer beside the chat (Point at it), not from the timeline.',
+        render: () => (
+          <NotedTimeline sent={TIMELINE_NOTES.sent} waiting={TIMELINE_NOTES.composer} />
+        ),
       },
       {
         id: 'close-up-viewer',
         title: 'Close-up opened',
         description:
           'Decision 6A: a close-up line is a button of its own. It opens the crop at its real size over the chat, with its time, place and text, the arrows through every close-up of the video and Play from its time.',
-        render: () => <MarkFromRow timeline={TIMELINES.closeUps} closeUpIndex={0} />,
+        render: () => <NotedTimeline timeline={TIMELINES.closeUps} closeUpIndex={0} />,
         overlay: true,
       },
       {
         id: 'close-up-viewer-middle',
         title: 'Close-up, one of several',
         description: 'The second of four: both arrows step, the count says where it is.',
-        render: () => <MarkFromRow timeline={TIMELINES.closeUps} closeUpIndex={1} />,
+        render: () => <NotedTimeline timeline={TIMELINES.closeUps} closeUpIndex={1} />,
         overlay: true,
-      },
-    ],
-  },
-  {
-    id: 'video-mark',
-    title: 'Mark a moment',
-    component: 'SentVideoAttachment · VideoMarkPopover',
-    group: 'Chat',
-    description:
-      'Decision 2A: a flag joins the player’s corner buttons while it plays. It pauses, and asks for an optional note; Add to message puts the mark in the composer. Escape or Cancel close it with no mark.',
-    states: [
-      {
-        id: 'flag',
-        title: 'The flag',
-        description: 'Playing: flag, full screen and close, in view on hover or focus.',
-        render: () => <Playing showControls />,
-      },
-      {
-        id: 'popover',
-        title: 'Marking 00:13',
-        description: 'Paused at 00:13: the time, the note, Cancel and Add to message.',
-        render: () => <Playing markAtSec={13} />,
-      },
-    ],
-  },
-  {
-    id: 'video-marks',
-    title: 'Marks on a message',
-    component: 'ChatInput · ComposerVideoMarks · SentVideoMarks',
-    group: 'Chat',
-    description:
-      'Decision 3C: each mark is a row under its video, with the still at or before it. In the composer each takes a note and can go; once sent, each plays the video from its moment.',
-    states: [
-      {
-        id: 'composer-none',
-        title: 'Composer, no marks',
-        render: () => <Composer marks={COMPOSER_MARKS.none} />,
-      },
-      {
-        id: 'composer-one',
-        title: 'Composer, one mark',
-        render: () => <Composer marks={COMPOSER_MARKS.one} />,
-      },
-      {
-        id: 'composer-three',
-        title: 'Composer, three marks',
-        description: 'In time order, with and without notes.',
-        render: () => <Composer marks={COMPOSER_MARKS.three} />,
-      },
-      {
-        id: 'composer-refused',
-        title: 'A mark refused',
-        description: 'The send came back: the reason by the mark, the composer as it was.',
-        render: () => <Composer marks={COMPOSER_MARKS.refused} />,
-      },
-      {
-        id: 'composer-earlier-video',
-        title: 'Marks on a video sent before',
-        description:
-          'The video went with an earlier message: its card stands over its marks, with no way off.',
-        render: () => (
-          <Composer
-            attached={false}
-            marks={[{ ...COMPOSER_MARKS.one[0]!, video: EARLIER_VIDEO }]}
-          />
-        ),
-      },
-      {
-        id: 'sent',
-        title: 'Sent',
-        description:
-          'Under the sent card: each mark’s still, time in the accent, and note or No note.',
-        render: () => <Sent videoMarks={SENT_MARKS} />,
-      },
-      {
-        id: 'sent-marks-only',
-        title: 'Sent, marks alone',
-        description:
-          'A message that only marks a video sent before: the card shows with its marks.',
-        render: () => <Sent files={[]} videoMarks={SENT_MARKS} text="These two" />,
       },
     ],
   },

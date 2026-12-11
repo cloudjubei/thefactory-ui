@@ -7,6 +7,7 @@ import {
   GROUP_SIGN_OFF_ATTACHMENT_KINDS,
   GROUP_SIGN_OFF_CHOICE_TEXT,
   GROUP_SIGN_OFF_COMPLETE_TEXT,
+  GROUP_SIGN_OFF_ENDED_STATUSES,
   GROUP_SIGN_OFF_PR_BADGE,
   GROUP_SIGN_OFF_PR_TEXT,
   GROUP_SIGN_OFF_TEXT,
@@ -114,8 +115,9 @@ function repoBase(
   repo: GroupSignOffRepo,
   resolving: boolean,
   warnsApprove: boolean,
+  bringingInPushed = false,
 ): GroupSignOffRepoRow['base'] {
-  const base = signOffBaseStandingRow(repo, repo.baseRef ?? '', resolving)
+  const base = signOffBaseStandingRow(repo, repo.baseRef ?? '', resolving, bringingInPushed)
   if (!base || warnsApprove) return base
   const { approveWarning: _, ...rest } = base
   return rest
@@ -135,7 +137,13 @@ function repoRow(
   const link = pullRequestLink(repo)
   const ticketPost = deciding && showTicketPost ? ticketPostView(repo.ticketPost) : undefined
   const waitLine = groupSignOffWaitLine(repo.wait, baseRef)
-  const base = repoBase(repo, state.resolvingBase === legId, deciding && !completes)
+  const base = repoBase(
+    repo,
+    state.resolvingBase === legId,
+    deciding && !completes,
+    state.acting === 'bring-in-pushed' &&
+      (state.bringingInLeg === undefined || state.bringingInLeg === legId),
+  )
   return {
     legId,
     projectId,
@@ -160,9 +168,10 @@ function repoRow(
   }
 }
 
-function attachmentRow(
+/** One attachment as a sign-off's list shows it, with its download working or failed. Pure. */
+export function attachmentRow(
   attachment: GroupSignOffAttachment,
-  state: GroupSignOffState,
+  state: Pick<GroupSignOffState, 'fetches'>,
   nameOf: NameOf,
 ): GroupSignOffAttachmentRow {
   const fetch = state.fetches[attachment.evidenceId]
@@ -417,10 +426,17 @@ export function groupReviewHandoffView(
       : undefined
   const writing = Boolean(state?.recordingBusy || state?.saving.length || state?.rewriting.length)
   const previewRefreshing = writing || Boolean(state?.readError)
+  const ownPostRecorded: GroupReviewHandoffView['ownPostRecorded'] = handoff.posted?.byHand
+    ? 'linked'
+    : handoff.delivery === 'manual-confirmed'
+      ? 'unlinked'
+      : undefined
+  const ownPostShown = ownPostRecorded ? { ownPostRecorded } : {}
   if (recorded && !tracking) {
     return {
       delivery,
       problems,
+      ...ownPostShown,
       ...(handoff.label ? { label: handoff.label } : {}),
       ...(text !== undefined ? { text } : {}),
       ...(destination ? { destination } : {}),
@@ -456,7 +472,8 @@ export function groupReviewHandoffView(
     ...attachments,
     ...(detail ? { detail } : {}),
     ...(retryWithRisk && action === 'send' ? { retryWithRisk: true } : {}),
-    ...(action ? { action } : {}),
+    ...(action ? { action, ownPost: true } : {}),
+    ...ownPostShown,
     ...(tracking ? { tracking: true } : {}),
     ...(!tracking && previewRefreshing ? { previewRefreshing: true } : {}),
     ...(!tracking && pending ? { pending } : {}),
@@ -609,7 +626,10 @@ export function groupSignOffScreen(
     ),
     canRetry: !handoff && data.canRetry,
     canBringInPushed: !handoff && data.canBringInPushed === true,
-    attachments: data.attachments.map((a) => attachmentRow(a, state, nameOf)),
+    attachments: data.attachments
+      .filter((a) => !state.removingAttachments?.includes(a.evidenceId))
+      .map((a) => attachmentRow(a, state, nameOf)),
+    canRemoveAttachments: !GROUP_SIGN_OFF_ENDED_STATUSES.includes(data.status),
     ...(recording ? { recording } : {}),
     unsaved: [...new Set(unsaved)],
     leftForYou: leftForYouOf(data, nameOf),

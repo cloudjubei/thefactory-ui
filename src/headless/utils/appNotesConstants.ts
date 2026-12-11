@@ -1,5 +1,7 @@
 import type {
   AppNote,
+  AppNotePictureFit,
+  AppNoteSource,
   AppPointingMode,
   AppPointingOptions,
   LiveAgentAppNotes,
@@ -7,12 +9,17 @@ import type {
 
 export const APP_NOTE_ID_PREFIX = 'app-note-'
 
+/** The `code` a send answers with when the backend refuses one of its notes. */
+export const APP_NOTE_REFUSED_CODE = 'APP_NOTE_REFUSED'
+
 /** The socket event for a note the chat's agent made, changed, removed or showed. */
 export const APP_NOTE_CHANGED_EVENT = 'chats:app-note'
 
 export const APP_NOTE_CHANGE_ACTIONS: readonly string[] = ['added', 'updated', 'removed', 'shown']
 
 export const NO_APP_NOTES: readonly AppNote[] = []
+
+export const NO_AGENT_REPLIES: readonly (readonly AppNote[])[] = []
 
 /** No note changed since the chat's messages were read. */
 export const APP_NOTE_NO_LIVE_CHANGES: LiveAgentAppNotes = {
@@ -72,12 +79,23 @@ export const APP_NOTE_TEXT = {
   remove: (number: number) => `Remove note ${number}`,
   noteFor: (number: number) => `Note ${number} for the agent`,
   collapse: 'Collapse notes',
+  moreBelow: 'More below',
   expand: 'Expand notes',
   agent: 'Agent',
   agentBadge: 'A',
   agentNote: (number: number) => `Agent note ${number}`,
   notesOnMessage: 'Notes',
+  openNote: (number: number) => `Open note ${number}`,
+  openAgentNote: (number: number) => `Open agent note ${number}`,
+  group: (name: string, count: string) => `${name} · ${count}`,
   messagePlaceholder: 'Add a message (optional)…',
+} as const
+
+/** The note box a pick, mark or moment opens: its label and buttons. */
+export const NOTE_FOR_AGENT_TEXT = {
+  noteLabel: 'Note for the agent (optional)',
+  cancel: 'Cancel',
+  add: 'Add to message',
 } as const
 
 export const APP_POINTING_TEXT = {
@@ -120,3 +138,14 @@ export const APP_POINTING_TEXT = {
  * larger picture shows its top-left part, readable, instead of the whole squashed.
  */
 export const APP_NOTE_PICTURE_READABLE_PX = 160
+
+/** A note thumbnail's border, in pixels: its picture is laid out inside it. */
+export const APP_NOTE_PICTURE_BORDER_PX = 1
+
+/** How each source's pictures sit in a thumbnail; a note with no source reads as an app note. */
+export const APP_NOTE_PICTURE_FIT_OF_SOURCE: Record<AppNoteSource['kind'], AppNotePictureFit> = {
+  app: 'readable',
+  website: 'readable',
+  overseer: 'readable',
+  attachment: 'whole',
+}

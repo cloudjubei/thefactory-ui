@@ -15,6 +15,8 @@ export type DesignHost = {
   renderVideo?: (uri: string) => ReactNode
   /** Save a file that cannot be previewed to a place the person picks. */
   downloadFile?: (uri: string, fileName: string) => Promise<void>
+  /** Hand a file to the system's share sheet, where it can be printed, sent or saved. */
+  shareFile?: (uri: string, fileName: string) => Promise<void>
   topInset?: number
   bottomInset?: number
 }

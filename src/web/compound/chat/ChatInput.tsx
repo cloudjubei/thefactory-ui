@@ -1,3 +1,4 @@
+import { useChatFileViewing } from './attachments/ChatFileViewingContext'
 import type { ChatRecordingRef } from 'thefactory-tools/types'
 import { attachmentDisplayName, isVideoPath } from 'thefactory-tools/utils'
 import {
@@ -34,8 +35,9 @@ import {
 import DictationWave from './DictationWave'
 import { PENDING_STACK_TEXT } from '../../../headless/utils/chatDraftConstants'
 import { isImageAttachment } from '../../../headless/utils/chatDrop'
-import { videoMarkVideos } from '../../../headless/utils/videoMarks'
 import ChatUploadStrip from './ChatUploadStrip'
+import ChatAttachmentTile, { ChatVideoTile } from './attachments/ChatAttachmentTile'
+import { attachmentFileOf } from '../../../headless/utils/attachmentPointing'
 import ChatVideoAttachment from './ChatVideoAttachment'
 import { useChatDropTarget } from './ChatDropController'
 import VideoAttachmentCard from './VideoAttachmentCard'
@@ -43,7 +45,6 @@ import VideoAttachmentCard from './VideoAttachmentCard'
 import AppNoteRows from './AppNoteRows'
 import ComposerEvidenceProject from './ComposerEvidenceProject'
 import ComposerRecordingRows from './ComposerRecordingRows'
-import { recordingClips } from '../../../headless/utils/chatRecordingView'
 import type { EvidenceProjectOption } from '../../../headless/utils/chatRecordingViewTypes'
 import AppPointingBar from './AppPointingBar'
 import ComposerAddMenu from './ComposerAddMenu'
@@ -185,13 +186,9 @@ export default function ChatInput({
   leftHints,
   rightHints,
 }: ChatInputProps) {
+  const fileViewing = useChatFileViewing()
   const safeValue = value ?? ''
   const safeAttachments = attachments ?? []
-  const markedVideos = videoAttachments?.marks ? videoMarkVideos(videoAttachments.marks.items) : []
-  const clips = recordingClips(recordings)
-  const markedElsewhere = markedVideos.filter(
-    (path) => !safeAttachments.includes(path) && !clips.includes(path),
-  )
   const uploads = useChatUploads(attachmentUploads)
   const holdingForUpload = isChatUploading(uploads)
 
@@ -467,8 +464,7 @@ export default function ChatInput({
       (!safeValue.trim() &&
         safeAttachments.length === 0 &&
         appNotes.length === 0 &&
-        recordings.length === 0 &&
-        markedVideos.length === 0)
+        recordings.length === 0)
     )
       return
     if (noteSendingRef.current) return
@@ -613,8 +609,7 @@ export default function ChatInput({
     (safeValue.trim().length > 0 ||
       safeAttachments.length > 0 ||
       appNotes.length > 0 ||
-      recordings.length > 0 ||
-      markedVideos.length > 0) &&
+      recordings.length > 0) &&
     isConfigured &&
     !holdingForUpload &&
     !submittingNotes
@@ -780,14 +775,9 @@ export default function ChatInput({
             </div>
 
             {/* Attachments + bottom hints */}
-            {(safeAttachments.length > 0 ||
-              failedUploads.length > 0 ||
-              markedElsewhere.length > 0 ||
-              showHints) && (
+            {(safeAttachments.length > 0 || failedUploads.length > 0 || showHints) && (
               <div className="px-2 py-1.5 border-t border-(--border-subtle)">
-                {safeAttachments.length > 0 ||
-                failedUploads.length > 0 ||
-                markedElsewhere.length > 0 ? (
+                {safeAttachments.length > 0 || failedUploads.length > 0 ? (
                   <div className="flex flex-wrap gap-1 mb-2">
                     {failedUploads.map((upload) => (
                       <FailedUploadChip
@@ -798,6 +788,24 @@ export default function ChatInput({
                       />
                     ))}
                     {safeAttachments.map((p) => {
+                      const remove = onChangeAttachments
+                        ? () => onChangeAttachments(safeAttachments.filter((x) => x !== p))
+                        : undefined
+                      if (fileViewing && attachmentFileOf(p)) {
+                        const tile = {
+                          path: p,
+                          viewing: fileViewing,
+                          ...(getAttachmentPreviewUrl
+                            ? { getPreviewUrl: getAttachmentPreviewUrl }
+                            : {}),
+                          ...(remove ? { onRemove: remove } : {}),
+                        }
+                        return videoAttachments && isVideoPath(p) ? (
+                          <ChatVideoTile key={p} {...tile} chat={videoAttachments} />
+                        ) : (
+                          <ChatAttachmentTile key={p} {...tile} />
+                        )
+                      }
                       const chip = (
                         <span
                           key={p}
@@ -845,21 +853,6 @@ export default function ChatInput({
                         />
                       )
                     })}
-                    {videoAttachments
-                      ? markedElsewhere.map((path) => (
-                          <ChatVideoAttachment
-                            key={path}
-                            path={path}
-                            chat={videoAttachments}
-                            place="composer"
-                            fallback={
-                              <span className="inline-flex items-center rounded-full border border-(--border-subtle) bg-(--surface-overlay) px-2 py-[1px] text-[11px] text-(--text-secondary)">
-                                {attachmentDisplayName(path)}
-                              </span>
-                            }
-                          />
-                        ))
-                      : null}
                   </div>
                 ) : null}
 

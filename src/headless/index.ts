@@ -2252,7 +2252,6 @@ export {
 } from './hooks/useReferences'
 
 // File-extension → renderer-kind classifier (markdown / html / image / pdf / text / binary).
-export { classifyFileByExtension, type FilePaneKind } from './utils/filePaneKind'
 
 // Chat-view domain types (shared between web and native chat compounds)
 export type {
@@ -2328,7 +2327,7 @@ export {
   getResponseDataMessage,
   gitHookRejection,
   unwrapGitEnvelope,
-  videoMarkRefusal,
+  appNoteRefusal,
   type ServerError,
 } from './api/helpers'
 export {
@@ -2386,14 +2385,12 @@ export {
   pendingSendNowMode,
   pendingStackView,
   pendingTurnStep,
-  refuseDraftVideoMark,
   removePendingMessage,
   restoreUnsent,
   serializeChatDraft,
   seedChatDraft,
   setDraftAppNotes,
   setDraftRecordings,
-  setDraftVideoMarks,
   takeOutgoing,
   takePending,
   type ChatDraftTake,
@@ -2499,10 +2496,9 @@ export {
   evidenceProjectOf,
   evidenceProjectOptions,
   filesBesideRecordings,
-  marksBesideRecordings,
   recordingClips,
   recordingDraftLine,
-  recordingMarksOf,
+  recordingAppNotesOf,
   recordingRefsOf,
   recordingSentLine,
   recordingTickRows,
@@ -2520,6 +2516,7 @@ export {
 } from './utils/chatRecordingViewConstants'
 export type * from './utils/chatRecordingViewTypes'
 export { ChatDraftStore } from './utils/chatDraftStore'
+export { chatDraftWithMarksAsNotes } from './utils/chatDraftMigration'
 export {
   ChatAttachmentUploadStore,
   chatUploadFailureText,
@@ -2562,26 +2559,6 @@ export {
 export { VIDEO_TIMELINE_PLACE, VIDEO_TIMELINE_TEXT } from './utils/videoTimelineConstants'
 export type * from './utils/videoTimelineTypes'
 export { useVideoTimeline } from './hooks/useVideoTimeline'
-export {
-  addVideoMark,
-  chatSentVideoMarks,
-  composerVideoMarkRows,
-  mergeVideoMarks,
-  removeVideoMark,
-  sentVideoMarkRows,
-  setVideoMarkNote,
-  videoMarkKey,
-  videoMarkNoteAt,
-  videoMarkTimeOf,
-  videoMarkVideos,
-  videoMarksOf,
-  videoMarksToSend,
-  withMarkedVideos,
-  withVideoMarkRefusal,
-  withoutVideoMarkRefusals,
-} from './utils/videoMarks'
-export { VIDEO_MARK_REFUSED_CODE, VIDEO_MARK_TEXT } from './utils/videoMarksConstants'
-export type * from './utils/videoMarksTypes'
 export { videoSetupView, NO_VIDEO_SETUP_JOBS } from './utils/videoSetup'
 export { VIDEO_SETUP_TEXT } from './utils/videoSetupConstants'
 export type * from './utils/videoSetupTypes'
@@ -3613,19 +3590,33 @@ export {
   type UseAppPagePlacesResult,
 } from './hooks/useAppPagePlaces'
 export {
+  useLiveAgentAppNoteChanges,
   useLiveAgentAppNotes,
+  type UseLiveAgentAppNoteChangesOptions,
   type UseLiveAgentAppNotesOptions,
 } from './hooks/useLiveAgentAppNotes'
-export { appNoteChangeFor, liveAgentAppNotes, withAppNoteChange } from './utils/appNoteChanges'
 export {
+  appNoteChangeFor,
+  liveAgentAppNoteReplies,
+  liveAgentAppNotes,
+  withAppNoteChange,
+} from './utils/appNoteChanges'
+export {
+  agentAppNoteReplies,
   agentAppNotesOf,
   appNoteLabel,
+  appNoteOpensPicture,
   appNotePage,
+  appNotePictureKind,
+  appNotesOf,
   appPageMarks,
   appNoteRect,
   appNoteRows,
+  appNoteRowsUnderHead,
   appNoteShowPage,
+  appNoteSourceAddress,
   appNotesSummary,
+  appNoteTargetBox,
   appNoteTargetOfArea,
   appNoteTargetOfPick,
   appNoteTargetText,
@@ -3636,26 +3627,40 @@ export {
   appPointingModes,
   appPointingSource,
   appViewTitle,
+  chatAppNotesOf,
+  nextAppNoteId,
   parseAppElementPick,
+  websitePointingSource,
   withAppNote,
 } from './utils/appNotes'
-export { appNotePictureFit } from './utils/appNotePicture'
+export { appNotePictureFit, appNotePictureRoom } from './utils/appNotePicture'
 export {
   APP_NOTE_CHANGED_EVENT,
   APP_NOTE_FLASH_MS,
   APP_NOTE_MIN_MARK_PX,
   APP_NOTE_PICTURE_READABLE_PX,
+  APP_NOTE_PICTURE_FIT_OF_SOURCE,
   APP_NOTE_TEXT,
   APP_POINTING_DEFAULT_OPTIONS,
   APP_POINTING_MODES,
   APP_POINTING_OPTIONS,
   APP_POINTING_TEXT,
+  APP_NOTE_REFUSED_CODE,
+  NOTE_FOR_AGENT_TEXT,
   PAGE_BESIDE_CHAT_MIN_WIDTH_PX,
 } from './utils/appNotesConstants'
 export type {
   AppElementPick,
   AppNote,
   AppNoteAreaTarget,
+  AppNoteAttachmentSource,
+  AppNoteLinesTarget,
+  AppNoteMomentTarget,
+  AppNotePictureKind,
+  AppNotePictureFit,
+  AppNotePictureDrawn,
+  AppPointingPage,
+  AttachmentPlace,
   AppNoteAuthor,
   AppNoteChange,
   AppNoteChangedEvent,
@@ -4289,10 +4294,35 @@ export { SIGN_OFF_FILE_TEXT } from './utils/signOffFileConstants'
 export type {
   SignOffFile,
   SignOffFilePlace,
+  SignOffFileProof,
   SignOffFilesState,
   SignOffFileTarget,
 } from './utils/signOffFileTypes'
 export { useSignOffFiles, type UseSignOffFiles } from './hooks/useSignOffFiles'
+export {
+  emptyHostProofDraft,
+  fileHostProof,
+  hostProofLine,
+  hostProofProblem,
+  hostProofSummary,
+  hostProofUploads,
+} from './utils/hostProof'
+export { HOST_PROOF_LOG_NAME, HOST_PROOF_TEXT } from './utils/hostProofConstants'
+export type {
+  HostProofAdd,
+  HostProofDraft,
+  HostProofFeature,
+  HostProofFiled,
+  HostProofMode,
+  HostProofSettle,
+  HostProofUpload,
+} from './utils/hostProofTypes'
+export { useNeedsYouProof } from './hooks/useNeedsYouProof'
+export {
+  NO_NEEDS_YOU_PROOF,
+  settleNeedsYouProof,
+  startNeedsYouProof,
+} from './hooks/needsYouProofState'
 export { ticketFeedbackCard, ticketFeedbackPick, ticketFeedbackTime } from './utils/ticketFeedback'
 export { TICKET_FEEDBACK_COPY, TICKET_FEEDBACK_SOURCE } from './utils/ticketFeedbackConstants'
 export type {
@@ -5575,6 +5605,7 @@ export { isHeldForGroupSignOff } from './utils/groupSignOffHold'
 export {
   GROUP_HANDOFF_MERGE_TEXT,
   GROUP_REVIEW_HANDOFF_TEXT,
+  GROUP_SIGN_OFF_ATTACHMENT_REMOVE_TEXT,
   GROUP_SIGN_OFF_COMPLETE_TEXT,
   GROUP_SIGN_OFF_DEFAULT_LAYOUT,
   GROUP_SIGN_OFF_LAYOUT_LABELS,
@@ -5627,10 +5658,23 @@ export type {
   SignOffOutputsState,
   SignOffTextSegment,
 } from './utils/groupSignOffTypes'
+export {
+  useRunSignOffAttachments,
+  type UseRunSignOffAttachments,
+} from './hooks/useRunSignOffAttachments'
+export { RunSignOffAttachmentsStore } from './hooks/runSignOffAttachmentsStore'
+export { runSignOffAttachmentsView } from './utils/runSignOffAttachments'
+export { RUN_SIGN_OFF_ATTACHMENTS_TEXT } from './utils/runSignOffAttachmentsConstants'
+export type {
+  RunSignOffAttachmentsData,
+  RunSignOffAttachmentsState,
+  RunSignOffAttachmentsView,
+} from './utils/runSignOffAttachmentsTypes'
 export { signOffBaseStandingRow } from './utils/signOffBaseStanding'
 export {
   SIGN_OFF_BASE_STANDING_COPY,
   SIGN_OFF_BASE_STANDING_TONES,
+  SIGN_OFF_PUSHED_COPY,
 } from './utils/signOffBaseStandingConstants'
 export type {
   SignOffBaseStanding,
@@ -5638,6 +5682,8 @@ export type {
   SignOffBaseStandingRow,
   SignOffBaseStandingSource,
   SignOffBringInBase,
+  SignOffProofBaseRow,
+  SignOffPushedRow,
 } from './utils/signOffBaseStandingTypes'
 export { useRunWalkthrough, type UseRunWalkthrough } from './hooks/useRunWalkthrough'
 export { loomLinkProblem, loomWalkthroughView } from './utils/runWalkthrough'
@@ -6056,6 +6102,7 @@ export {
   runNeedsYouItemParts,
   runNeedsYouTriageBrief,
   runNeedsYouOutcome,
+  runNeedsYouProvingCard,
   runNeedsYouResolveAction,
   runNeedsYouView,
 } from './utils/runNeedsYouView'
@@ -6107,7 +6154,9 @@ export type {
   RunCarriedOutChangeItem,
   RunCarriedOutChangesView,
 } from './utils/runCarriedOutChangesViewTypes'
+export { NEEDS_YOU_PROVEN_SUMMARY } from 'thefactory-tools/constants'
 export {
+  NEEDS_YOU_COVERED_OUTCOME,
   NEEDS_YOU_DISCUSS_LABEL,
   NEEDS_YOU_TRIAGE_LABEL,
   NEEDS_YOU_FINE_LABEL,
@@ -6121,9 +6170,12 @@ export {
 export type {
   NeedsYouCard,
   NeedsYouCardsView,
+  NeedsYouProof,
+  NeedsYouProofState,
   NeedsYouResolveAction,
   RunNeedsYouActions,
   RunNeedsYouFocus,
+  RunNeedsYouProofActions,
 } from './utils/runNeedsYouViewTypes'
 export { RunNeedsYouProvider, useRunNeedsYou } from './contexts/RunNeedsYouContext'
 export {
@@ -7376,3 +7428,108 @@ export * from './hooks/useDeploymentOpenSteps'
 export * from './hooks/useDeploymentFixerTranscript'
 export * from './hooks/useDeploymentRecipeDraft'
 export * from './hooks/useDeploymentNeedsYouCount'
+export {
+  appPointingModesOf,
+  attachmentFileNotes,
+  attachmentFileOf,
+  attachmentLinesTarget,
+  attachmentNoteSource,
+  attachmentNoteTicks,
+  attachmentPlaceOf,
+  attachmentPointingAdapter,
+  attachmentPointingFirstMode,
+  attachmentPointingModes,
+  attachmentPointingPlace,
+  attachmentVideoFlagNote,
+  attachmentVideoFlags,
+  attachmentWhere,
+  attachmentWholeTarget,
+  momentClock,
+  momentTimeOf,
+} from './utils/attachmentPointing'
+export {
+  ATTACHMENT_KIND_NAMES,
+  ATTACHMENT_MOMENT_STEPS_PER_SEC,
+  ATTACHMENT_POINTING_FIRST_MODE,
+  ATTACHMENT_POINTING_HINTS,
+  ATTACHMENT_POINTING_MODES_OF,
+  ATTACHMENT_POINTING_TEXT,
+  ATTACHMENT_VIEWER_OF_FORM,
+} from './utils/attachmentPointingConstants'
+export type * from './utils/attachmentPointingTypes'
+export { attachmentTileOf } from './utils/attachmentTile'
+export { appNoteGroups } from './utils/appNoteGroups'
+export type * from './utils/appNoteGroupsTypes'
+export { nextNotesPanel, notesPanelView } from './utils/notesPanel'
+export { NOTES_PANEL_START, NOTES_PANEL_TEXT } from './utils/notesPanelConstants'
+export type * from './utils/notesPanelTypes'
+export { useNotesPanel, useNotesPanelShownNote, type UseNotesPanel } from './hooks/useNotesPanel'
+export { sentNoteFileNotes, sentNoteOpening } from './utils/sentNoteOpening'
+export type * from './utils/sentNoteOpeningTypes'
+export {
+  agentPageNow,
+  chatFilePointable,
+  composerNoteChatOpening,
+  messageClock,
+  nextChatFile,
+  openedSentNoteId,
+  openedSentNoteOf,
+  pointAtChatFile,
+  sentNoteChatOpening,
+} from './utils/chatFileOpening'
+export type * from './utils/chatFileOpeningTypes'
+export { appNoteToolRow } from './utils/appNoteToolRows'
+export {
+  APP_NOTE_TOOL_FILE_ARGS,
+  APP_NOTE_TOOL_LABELS,
+  APP_NOTE_TOOL_ROW_TEXT,
+} from './utils/appNoteToolRowsConstants'
+export type * from './utils/appNoteToolRowsTypes'
+export {
+  attachedHtmlFrameMessage,
+  attachedHtmlFrameStart,
+  attachedHtmlNoteSource,
+  attachedHtmlOnFile,
+  nextAttachedHtmlFrame,
+} from './utils/attachedHtmlFrame'
+export type * from './utils/attachedHtmlFrameTypes'
+export { useAttachedHtmlFrameHost } from './hooks/useAttachedHtmlFrameHost'
+export {
+  markdownBlockAt,
+  markdownBlocksOf,
+  markdownHeadingAt,
+  markdownOutlineOf,
+} from './utils/markdownBlocks'
+export type * from './utils/markdownBlocksTypes'
+export {
+  pdfFindOnPage,
+  pdfFitWidthScale,
+  pdfNextRotation,
+  pdfPageAtScroll,
+  pdfPageWithin,
+  pdfTextLayerRuns,
+  pdfZoomStep,
+} from './utils/pdfDocument'
+export { PDF_ROTATIONS, PDF_VIEWER_TEXT, PDF_ZOOM_STEPS } from './utils/pdfDocumentConstants'
+export type * from './utils/pdfDocumentTypes'
+export { PdfDocumentModel } from './utils/PdfDocumentModel'
+export { PdfDocumentTextModel } from './utils/PdfDocumentTextModel'
+export { useChatPdfWords } from './hooks/useChatPdfWords'
+export { useChatPdfPageAddresses, type ChatPdfPageAddressOf } from './hooks/useChatPdfPageAddresses'
+export {
+  readAttachedHtmlSettings,
+  useAttachedHtmlSettings,
+  writeAttachedHtmlSettings,
+  type UseAttachedHtmlSettings,
+} from './hooks/useAttachedHtmlSettings'
+export {
+  useAttachmentPointing,
+  type AttachmentMediaState,
+  type AttachmentPointing,
+  type UseAttachmentPointingOptions,
+} from './hooks/useAttachmentPointing'
+export {
+  readChatAttachmentMedia,
+  readChatDocumentTextOf,
+  type ChatAttachmentMedia,
+} from './api/attachmentMediaApi'

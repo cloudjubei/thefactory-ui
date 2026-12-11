@@ -27,7 +27,6 @@ import { Modal } from '../../primitives/Modal'
 import { Button } from '../../primitives/Button'
 import DictationWave from './DictationWave'
 import { isImageAttachment } from '../../../headless/utils/chatDrop'
-import { videoMarkVideos } from '../../../headless/utils/videoMarks'
 import ChatUploadStrip from './ChatUploadStrip'
 import ChatVideoAttachment from './ChatVideoAttachment'
 import type { NativeAttachmentImages } from './chatNativeTypes'
@@ -35,9 +34,13 @@ import { COMPOSER_IMAGE_THUMB_SIZE } from './sentImageAttachmentConstants'
 import VideoAttachmentCard from './VideoAttachmentCard'
 
 import AppNoteRows from './AppNoteRows'
+import ChatVideoTile from './attachments/ChatVideoTile'
+import AttachmentPointingAwayBar from './attachments/AttachmentPointingAwayBar'
+import AttachmentTile from './attachments/AttachmentTile'
+import { useChatAttachments } from './attachments/ChatAttachmentsContext'
+import { attachmentTileOf } from '../../../headless/utils/attachmentTile'
 import ComposerEvidenceProject from './ComposerEvidenceProject'
 import ComposerRecordingRows from './ComposerRecordingRows'
-import { recordingClips } from '../../../headless/utils/chatRecordingView'
 import type { EvidenceProjectOption } from '../../../headless/utils/chatRecordingViewTypes'
 import AppPointingBar from './AppPointingBar'
 import ComposerAddMenu from './ComposerAddMenu'
@@ -160,6 +163,7 @@ export default function ChatInput({
   hints,
 }: ChatInputProps) {
   const { theme } = useNativeTheme()
+  const viewing = useChatAttachments()
   const inputRef = useRef<FileMentionsTextareaHandle>(null)
   const [submitting, setSubmitting] = useState(false)
   const draftRef = useRef({ value, attachments, appNotes, recordings })
@@ -233,17 +237,11 @@ export default function ChatInput({
     if (autoFocus) inputRef.current?.focus()
   }, [autoFocus])
 
-  const markedVideos = videoAttachments?.marks ? videoMarkVideos(videoAttachments.marks.items) : []
-  const clips = recordingClips(recordings)
-  const markedElsewhere = markedVideos.filter(
-    (path) => !attachments.includes(path) && !clips.includes(path),
-  )
   const hasContent =
     value.trim().length > 0 ||
     attachments.length > 0 ||
     appNotes.length > 0 ||
-    recordings.length > 0 ||
-    markedVideos.length > 0
+    recordings.length > 0
   const thinkingBlocks = isThinking && !queueWhileThinking
   const canSend = useMemo(
     () =>
@@ -262,8 +260,7 @@ export default function ChatInput({
         (!text.trim() &&
           attachments.length === 0 &&
           appNotes.length === 0 &&
-          recordings.length === 0 &&
-          markedVideos.length === 0) ||
+          recordings.length === 0) ||
         thinkingBlocks ||
         submitting ||
         !isConfigured ||
@@ -298,7 +295,6 @@ export default function ChatInput({
       value,
       appNotes,
       recordings,
-      markedVideos.length,
       onChangeAppNotes,
       onChangeRecordings,
       disconnected,
@@ -337,8 +333,8 @@ export default function ChatInput({
 
   const failedUploads = uploads.filter((upload) => upload.status === 'failed')
   const runningUploads = uploads.filter((upload) => upload.status === 'uploading')
-  const videos = videoAttachments ? attachments.filter((path) => isVideoPath(path)) : []
-  const others = videoAttachments ? attachments.filter((path) => !isVideoPath(path)) : attachments
+  const videos = videoAttachments && !viewing ? attachments.filter((path) => isVideoPath(path)) : []
+  const others = attachments.filter((path) => !videos.includes(path))
   const removePath = (path: string) =>
     onChangeAttachments?.(attachments.filter((attached) => attached !== path))
   const pill = (path: string, key: string) => (
@@ -371,10 +367,35 @@ export default function ChatInput({
     </View>
   )
 
+  const tileOf = (path: string) => {
+    const tile = viewing
+      ? attachmentTileOf(path, { pointing: !!viewing.pointing, removable: !!onChangeAttachments })
+      : null
+    const attachment = tile?.attachment
+    if (!viewing || !tile || !attachment) return null
+    const source = attachmentImages?.sourceOf(path)
+    const page = tile.preview === 'pdf' ? attachmentImages?.pageSourceOf?.(path, 1) : undefined
+    const pointing = viewing.pointing
+    const props = {
+      tile,
+      ...(source ? { imageSource: source } : {}),
+      ...(page ? { pageSource: page } : {}),
+      onOpen: () => viewing.onOpen(attachment),
+      ...(pointing ? { onPointAt: () => pointing.onPointAt(attachment) } : {}),
+      ...(onChangeAttachments ? { onRemove: () => removePath(path) } : {}),
+    }
+    return videoAttachments && isVideoPath(path) ? (
+      <ChatVideoTile key={path} {...props} chat={videoAttachments} />
+    ) : (
+      <AttachmentTile key={path} {...props} />
+    )
+  }
+
   return (
     <>
       {agentBand ?? null}
       {pointing ? <AppPointingBar pointing={pointing} /> : null}
+      {viewing?.away ? <AttachmentPointingAwayBar away={viewing.away} /> : null}
       {attachmentUploads ? (
         <ChatUploadStrip uploads={runningUploads} onStop={attachmentUploads.stop} />
       ) : null}
@@ -433,29 +454,13 @@ export default function ChatInput({
             ))
           : null}
 
-        {videoAttachments
-          ? markedElsewhere.map((path) => (
-              <ChatVideoAttachment
-                key={path}
-                path={path}
-                chat={videoAttachments}
-                place="composer"
-                fallback={
-                  <Text key={path} style={{ fontSize: 12, color: theme.text.secondary }}>
-                    {attachmentDisplayName(path)}
-                  </Text>
-                }
-              />
-            ))
-          : null}
-
         {others.length > 0 && (
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={{ gap: nativeSpace[2] }}
           >
-            {others.map((path, i) => pill(path, `${i}-${path}`))}
+            {others.map((path, i) => tileOf(path) ?? pill(path, `${i}-${path}`))}
           </ScrollView>
         )}
 

@@ -32,7 +32,10 @@ vi.mock('../../icons', () => ({
   IconChevronDown: () => null,
   IconClose: () => null,
   IconEye: () => null,
+  IconGlobe: () => null,
+  IconMonitor: () => null,
 }))
+vi.mock('../files/FileTypeIcon', () => ({ default: () => null }))
 
 afterEach(() => {
   cleanup()
@@ -74,7 +77,8 @@ describe('native AppNoteRows', () => {
     )
     await act(async () => {})
     expect(view.getByText('2 notes for the agent')).toBeTruthy()
-    expect(view.getByText('Pick · Billing')).toBeTruthy()
+    expect(view.getByText('Billing')).toBeTruthy()
+    expect(view.getAllByText('Pick').length).toBeGreaterThan(0)
     expect(view.getByLabelText('Agent note 2')).toBeTruthy()
     expect(view.container.querySelector('img')?.getAttribute('src')).toBe(
       'file:///.factory/attachments/u.png',
@@ -136,4 +140,46 @@ describe('native AppNoteRows', () => {
     expect(body.contains(view.getByLabelText('Note 1 for the agent'))).toBe(true)
     expect(view.queryAllByTestId('app-note-line')).toHaveLength(0)
   })
+
+  it('groups notes on the chat’s files under each file, each keeping the number it was made with', () => {
+    const onFile = (id: string, file: string, line: number): AppNote => ({
+      id,
+      projectId: '',
+      comment: id,
+      targets: [{ kind: 'lines', startLine: line, endLine: line }],
+      source: { kind: 'attachment', file, media: 'document', title: file.split('/').at(-1)! },
+    })
+    const view = render(
+      <AppNoteRows
+        notes={[
+          onFile('one', '.factory/attachments/a/annual.ts', 3),
+          onFile('two', '.factory/attachments/a/notes.md', 5),
+          onFile('three', '.factory/attachments/a/annual.ts', 9),
+        ]}
+      />,
+    )
+    const text = view.container.textContent ?? ''
+    expect(text.indexOf('annual.ts')).toBeLessThan(text.indexOf('notes.md'))
+    expect(view.getAllByRole('header')).toHaveLength(2)
+    expect(view.getAllByText('· 2 notes')).toHaveLength(1)
+    expect(view.getAllByText('· 1 note')).toHaveLength(1)
+    const badges = [...view.container.querySelectorAll('span')]
+      .map((span) => span.textContent)
+      .filter((value) => value === '1' || value === '2' || value === '3')
+    expect(badges).toEqual(['1', '3', '2'])
+  })
+
+  it('puts even one page of the app’s notes under its head, as every client does', () => {
+    const view = render(<AppNoteRows notes={[NOTE_FOR_GROUPS]} />)
+    expect(view.getAllByRole('header')).toHaveLength(1)
+    expect(view.getByLabelText('Billing · 1 note')).toBeTruthy()
+  })
 })
+
+const NOTE_FOR_GROUPS: AppNote = {
+  id: 'g',
+  projectId: 'p',
+  comment: '',
+  targets: [{ kind: 'element', selector: '#u', outerHtml: '<button>Upgrade</button>' }],
+  source: { kind: 'app', title: 'Billing', url: '/settings/billing' },
+}

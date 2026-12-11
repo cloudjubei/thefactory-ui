@@ -12,7 +12,7 @@ import { nativeRadii } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
 import { IconPlus } from '../../icons'
 import { Button } from '../../primitives/Button'
-import SignOffAttachmentTile from './SignOffAttachmentTile'
+import SignOffAttachment from './SignOffAttachment'
 import SignOffFileAdd from './signoff/SignOffFileAdd'
 
 /** Where a file from the person's device is filed, the filing, and the app's file picker. */
@@ -80,7 +80,7 @@ export default function SignOffAttachmentAdd({
       {filed.length > 0 ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: 8 }}>
           {filed.map((file) => (
-            <SignOffAttachmentTile
+            <SignOffAttachment
               key={file.key}
               file={file}
               actions={

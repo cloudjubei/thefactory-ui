@@ -1,20 +1,15 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Image, Pressable, Text, View, useWindowDimensions } from 'react-native'
 
-import { formatVideoTime } from 'thefactory-tools/utils'
-
 import {
   nativeVideoFailureKind,
   useVideoPlayback,
   VIDEO_ATTACHMENT_TEXT,
-  VIDEO_MARK_TEXT,
   VIDEO_PLAYBACK_TEXT,
   VIDEO_TIMELINE_TEXT,
-  videoMarkTimeOf,
   videoPlayerSize,
   videoTimelineRowAt,
   type ChatVideoSource,
-  type SentVideoMarkRow,
   type VideoAttachmentView,
   type VideoTimelineView,
 } from '../../../headless'
@@ -23,7 +18,6 @@ import { useNativeTheme } from '../../hooks/useNativeTheme'
 import {
   IconClose,
   IconError,
-  IconFlag,
   IconInfo,
   IconListBullets,
   IconMaximize,
@@ -33,10 +27,8 @@ import {
 import BottomSheet from '../../primitives/BottomSheet'
 import { useMediaHost } from './signoff/MediaHostContext'
 import type { InlineVideoHandle } from './signoff/signoffTypes'
-import SentVideoMarks from './SentVideoMarks'
 import VideoCostChip from './VideoCostChip'
 import VideoDetailsBody from './VideoDetailsBody'
-import VideoMarkSheet from './VideoMarkSheet'
 import VideoTimelineScreen from './VideoTimelineScreen'
 
 export interface SentVideoAttachmentProps {
@@ -53,17 +45,6 @@ export interface SentVideoAttachmentProps {
   /** The timeline's screen is open. */
   timelineOpen?: boolean
   onTimelineOpenChange?: (open: boolean) => void
-  /**
-   * Given, a playing video offers the flag, which marks the moment it is at for the next message,
-   * and a long press on a timeline row offers Mark, which marks its own.
-   */
-  onMark?: (timeSec: number, note: string) => void
-  /** The note of the mark already waiting at a moment, which marking it again opens with. */
-  markNoteAt?: (timeSec: number) => string | undefined
-  /** The moments the message marked on this video, under the card. */
-  marks?: SentVideoMarkRow[]
-  /** Opens the flag's sheet at this moment once the video plays, for a showcase view. */
-  initialMarkSec?: number
   /** Holds the playhead's row at this moment whatever plays, for a showcase view. */
   fixedPlayheadSec?: number
 }
@@ -79,19 +60,15 @@ function OverlayButton({
   label,
   onPress,
   children,
-  pressedColor,
 }: {
   label: string
   onPress: () => void
   children: ReactNode
-  /** A button that opens something is tinted this while it is open. */
-  pressedColor?: string
 }) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      {...(pressedColor !== undefined ? { accessibilityState: { expanded: true } } : {})}
       onPress={onPress}
       hitSlop={6}
       style={{
@@ -100,7 +77,7 @@ function OverlayButton({
         alignItems: 'center',
         justifyContent: 'center',
         borderRadius: nativeRadii[3],
-        backgroundColor: pressedColor ?? OVERLAY_BG,
+        backgroundColor: OVERLAY_BG,
       }}
     >
       {children}
@@ -116,9 +93,7 @@ function OverlayButton({
  * to project stay in the corner the whole time.
  *
  * Timeline opens the video's digest as a screen of its own; a time there plays
- * the video from that moment. The flag pauses it and marks the moment for the
- * next message; a long press on a row marks its moment the same way. The marks a
- * message carries are rows under the card.
+ * the video from that moment.
  */
 export default function SentVideoAttachment({
   name,
@@ -130,10 +105,6 @@ export default function SentVideoAttachment({
   timeline,
   timelineOpen = false,
   onTimelineOpenChange,
-  onMark,
-  markNoteAt,
-  marks,
-  initialMarkSec,
   fixedPlayheadSec,
 }: SentVideoAttachmentProps) {
   const { theme, status } = useNativeTheme()
@@ -148,14 +119,11 @@ export default function SentVideoAttachment({
   const playheadRef = useRef<number | undefined>(undefined)
   const playingRef = useRef(false)
   const [playheadSec, setPlayheadSec] = useState<number>()
-  const [markingSec, setMarkingSec] = useState<number>()
   const failed = view.state === 'failed'
   const preparing = view.state === 'preparing'
   const problem = state.failure ? VIDEO_PLAYBACK_TEXT.failure[state.failure] : undefined
   const size = isOpen ? videoPlayerSize(frame ?? UNKNOWN_FRAME, room) : undefined
   const url = state.source?.url
-  const marking = markingSec !== undefined
-  const canMark = !!onMark && isOpen && !!url
   const playhead = fixedPlayheadSec ?? (isOpen ? playheadSec : undefined)
   const playheadIndex =
     playhead !== undefined && timeline?.state === 'rows'
@@ -199,19 +167,6 @@ export default function SentVideoAttachment({
     handle.seek(atSec)
     if (!playingRef.current) handle.pause?.()
   }
-
-  const startMark = () => {
-    handleRef.current?.pause?.()
-    setMarkingSec(videoMarkTimeOf(handleRef.current?.time?.() ?? playheadRef.current ?? 0))
-  }
-
-  useEffect(() => {
-    if (initialMarkSec !== undefined && canMark) setMarkingSec(initialMarkSec)
-  }, [initialMarkSec, canMark])
-
-  useEffect(() => {
-    if (!isOpen) setMarkingSec(undefined)
-  }, [isOpen])
 
   return (
     <>
@@ -289,20 +244,11 @@ export default function SentVideoAttachment({
               >
                 {canPlay && (tapped || isOpen) ? (
                   <>
-                    {canMark ? (
-                      <OverlayButton
-                        label={VIDEO_MARK_TEXT.flag(name)}
-                        onPress={marking ? () => setMarkingSec(undefined) : startMark}
-                        {...(marking ? { pressedColor: theme.accent.primary } : {})}
-                      >
-                        <IconFlag size={15} color="#ffffff" />
-                      </OverlayButton>
-                    ) : null}
                     <OverlayButton
                       label={VIDEO_PLAYBACK_TEXT.fullScreen(name)}
                       onPress={goFullscreen}
                     >
-                      <IconMaximize size={16} stroke="#ffffff" />
+                      <IconMaximize size={16} color="#ffffff" />
                     </OverlayButton>
                     {isOpen ? (
                       <OverlayButton label={VIDEO_PLAYBACK_TEXT.collapse(name)} onPress={collapse}>
@@ -452,14 +398,6 @@ export default function SentVideoAttachment({
             ) : null}
           </View>
         </View>
-        {marks?.length ? (
-          <SentVideoMarks
-            name={name}
-            rows={marks}
-            onPlay={playFrom}
-            width={size?.width ?? TILE_WIDTH}
-          />
-        ) : null}
       </View>
       <BottomSheet isOpen={open} onClose={() => setOpen(false)} title={name}>
         <VideoDetailsBody view={view} />
@@ -474,20 +412,6 @@ export default function SentVideoAttachment({
           onPlayFrom={(atSec) => {
             onTimelineOpenChange(false)
             playFrom(atSec)
-          }}
-          {...(onMark ? { onMark } : {})}
-          {...(markNoteAt ? { markNoteAt } : {})}
-        />
-      ) : null}
-      {onMark ? (
-        <VideoMarkSheet
-          isOpen={marking}
-          time={formatVideoTime(markingSec ?? 0)}
-          note={markingSec !== undefined ? markNoteAt?.(markingSec) : undefined}
-          onCancel={() => setMarkingSec(undefined)}
-          onAdd={(note) => {
-            if (markingSec !== undefined) onMark(markingSec, note)
-            setMarkingSec(undefined)
           }}
         />
       ) : null}

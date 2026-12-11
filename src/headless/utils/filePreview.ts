@@ -1,7 +1,8 @@
 import type { ReferenceDescription } from 'thefactory-tools/types'
 import type { FileMeta } from '../api/generated'
 import { errorStatus, extractErrorMessage } from '../api/errorMessage'
-import { classifyFileByExtension, type FilePaneKind } from './filePaneKind'
+import type { FilePreviewKind } from 'thefactory-tools/types'
+import { filePreviewKindOf } from 'thefactory-tools/utils'
 import {
   FILE_PREVIEW_COPY,
   FILE_PREVIEW_FALLBACK_MEDIA_TYPE,
@@ -42,7 +43,7 @@ export function filePreviewTarget(
 
 /** How a file's contents are read for its preview, by its kind. Pure. */
 export function filePreviewSource(path: string): FilePreviewSource {
-  const kind = classifyFileByExtension(path)
+  const kind = filePreviewKindOf(path)
   if (kind === 'markdown' || kind === 'html' || kind === 'text') return 'text'
   if (kind === 'image' || kind === 'pdf') return 'bytes'
   return 'none'
@@ -130,7 +131,7 @@ export function ownFileDescription(
 }
 
 /** The panes a file's switch offers, by its kind; none where there is one way to show it. Pure. */
-export function filePreviewPanes(kind: FilePaneKind): readonly FilePreviewPane[] {
+export function filePreviewPanes(kind: FilePreviewKind): readonly FilePreviewPane[] {
   return FILE_PREVIEW_PANES[kind] ?? []
 }
 
@@ -138,6 +139,6 @@ export function filePreviewPanes(kind: FilePaneKind): readonly FilePreviewPane[]
  * The pane a file opens on: what it renders to — a markdown file being
  * edited, its source beside that. Pure.
  */
-export function filePreviewInitialPane(kind: FilePaneKind, editing: boolean): FilePreviewPane {
+export function filePreviewInitialPane(kind: FilePreviewKind, editing: boolean): FilePreviewPane {
   return kind === 'markdown' && editing ? 'both' : 'preview'
 }

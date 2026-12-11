@@ -1,7 +1,6 @@
 import type { ChatRecordingRef } from 'thefactory-tools/types'
 import type { SyncKVStorage } from '../hooks/useStorageBackedState'
 import type { AppNote } from './appNotesTypes'
-import type { ChatVideoMarkDraft } from './videoMarksTypes'
 
 /**
  * A message the person sent while the agent was still busy. It waits in the
@@ -12,8 +11,6 @@ export type PendingChatMessage = {
   text: string
   /** Attachment paths, as the composer held them. */
   attachments: string[]
-  /** Moments marked on the chat's videos, as the composer held them. */
-  videoMarks?: ChatVideoMarkDraft[]
   /** App notes waiting to go with this message, as the composer held them. */
   appNotes?: AppNote[]
   /** Recordings kept in the chat, waiting to go with this message, as the composer held them. */
@@ -27,8 +24,6 @@ export type PendingChatMessage = {
 export type ChatDraft = {
   text: string
   attachments: string[]
-  /** Moments marked on the chat's videos, to go with the message; left out while there are none. */
-  videoMarks?: ChatVideoMarkDraft[]
   /** App notes to go with the message; left out while there are none. */
   appNotes?: AppNote[]
   /** Recordings kept in the chat, to go with the message; left out while there are none. */
@@ -51,7 +46,6 @@ export type StoredChatDraft = ChatDraft & {
 export type OutgoingChatMessage = {
   text: string
   attachments: string[]
-  videoMarks?: ChatVideoMarkDraft[]
   /** App notes to send with this message. A note-only message has text of `''`. */
   appNotes?: AppNote[]
   /** Recordings to send with this message. A recording-only message has text of `''`. */

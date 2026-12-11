@@ -13,17 +13,13 @@ vi.stubGlobal(
   },
 )
 vi.mock('./SentRecordings', () => ({
-  default: ({ recordings, videoMarks }: { recordings: unknown[]; videoMarks?: unknown[] }) => (
-    <div data-testid="recordings">
-      {JSON.stringify({ recordings, marks: videoMarks?.length ?? 0 })}
-    </div>
+  default: ({ recordings }: { recordings: unknown[] }) => (
+    <div data-testid="recordings">{JSON.stringify({ recordings })}</div>
   ),
 }))
 vi.mock('./MessageFiles', () => ({
-  default: ({ paths, videoMarks }: { paths: string[]; videoMarks?: { video: string }[] }) => (
-    <div data-testid="files">
-      {JSON.stringify({ paths, marks: (videoMarks ?? []).map((mark) => mark.video) })}
-    </div>
+  default: ({ paths }: { paths: string[] }) => (
+    <div data-testid="files">{JSON.stringify({ paths })}</div>
   ),
 }))
 
@@ -37,10 +33,6 @@ const RECORDING = {
   streams: ['video' as const],
   ticked: ['video' as const],
 }
-const marks = [
-  { video: CLIP, timeSec: 18, note: 'Pressed Run sign-off' },
-  { video: OTHER, timeSec: 2 },
-]
 
 const at = (msg: ChatMessageLike) =>
   render(
@@ -56,21 +48,18 @@ const at = (msg: ChatMessageLike) =>
   )
 
 describe('recordings on a message', () => {
-  it('shows a recording’s clip and its marks once, on the recording', () => {
+  it('shows a recording’s clip once, on the recording', () => {
     at({
       role: 'user',
       content: 'It broke',
       files: [CLIP, OTHER, 'plan.pdf'],
-      videoMarks: marks,
       recordings: [RECORDING],
     })
     expect(JSON.parse(screen.getByTestId('recordings').textContent ?? '')).toEqual({
       recordings: [RECORDING],
-      marks: 2,
     })
     expect(JSON.parse(screen.getByTestId('files').textContent ?? '')).toEqual({
       paths: [OTHER, 'plan.pdf'],
-      marks: [OTHER],
     })
   })
 

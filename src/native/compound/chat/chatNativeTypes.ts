@@ -39,6 +39,14 @@ export type NativeToolCallRenderArgs = {
 export type NativeAttachmentImages = {
   /** Where a sent file's image is read from, or `undefined` where it cannot be. */
   sourceOf: (path: string) => { uri: string; headers?: Record<string, string> } | undefined
+  /**
+   * Where a PDF's page is read from as a picture (the backend's `?page=N` on its signed address),
+   * or `undefined` where it cannot be: its tile shows the first page. Left out, PDFs show their icon.
+   */
+  pageSourceOf?: (
+    path: string,
+    page: number,
+  ) => { uri: string; headers?: Record<string, string> } | undefined
   /** Safe-area insets for the full-size view, supplied by the host. */
   topInset?: number
   bottomInset?: number

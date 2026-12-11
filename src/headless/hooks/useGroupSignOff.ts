@@ -34,10 +34,13 @@ export type UseGroupSignOff = {
   /** Resume a held Complete, shown going again at once. */
   resumeComplete: () => Promise<boolean>
   retry: () => Promise<boolean>
-  bringInPushed: () => Promise<boolean>
+  /** Bring in what was pushed: one repo's, by leg id, or every pushed one. */
+  bringInPushed: (legId?: string) => Promise<boolean>
   /** Bring one repo's base in, by leg id: its row shows it working at once. */
   resolveBase: (legId: string) => Promise<boolean>
   readAttachment: (attachment: GroupSignOffAttachment) => Promise<ArrayBuffer | undefined>
+  /** Leave one attachment out of the sign-off, by evidence id: off the list at once, its record kept. */
+  removeAttachment: (evidenceId: string) => Promise<boolean>
   /** Save the ticket's primary Loom link. It does not post or decide. */
   saveRecordingLink: (url: string) => Promise<boolean>
   /** Add an optional Loom link. It does not post or decide. */
@@ -127,6 +130,7 @@ export function useGroupSignOff(groupRunId: string | undefined): UseGroupSignOff
       bringInPushed: store.bringInPushed,
       resolveBase: store.resolveBase,
       readAttachment: store.readAttachment,
+      removeAttachment: store.removeAttachment,
       saveRecordingLink: store.saveRecordingLink,
       addRecordingExtra: store.addRecordingExtra,
       editRecordingExtra: store.editRecordingExtra,

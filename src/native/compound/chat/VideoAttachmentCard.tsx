@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Image, Pressable, Text, View } from 'react-native'
 
 import {
@@ -21,6 +21,8 @@ export interface VideoAttachmentCardProps {
   onRemove?: () => void
   onOpenSetup?: () => void
   onRetry?: () => void
+  /** In the card's lower corner, as Point at it. */
+  actions?: ReactNode
 }
 
 const RED = '#e4445a'
@@ -33,6 +35,7 @@ export default function VideoAttachmentCard({
   onRemove,
   onOpenSetup,
   onRetry,
+  actions,
 }: VideoAttachmentCardProps) {
   const { theme, status } = useNativeTheme()
   const [open, setOpen] = useState(false)
@@ -153,6 +156,9 @@ export default function VideoAttachmentCard({
             </View>
           ) : null}
         </View>
+        {actions ? (
+          <View style={{ position: 'absolute', bottom: 6, right: 6 }}>{actions}</View>
+        ) : null}
         {onRemove ? (
           <Pressable
             accessibilityRole="button"

@@ -718,6 +718,39 @@ export { default as SentRecordings, type SentRecordingsProps } from './compound/
 export { default as AppPageNotes, type AppPageNotesProps } from './compound/chat/AppPageNotes'
 export { default as PageBesideChat, type PageBesideChatProps } from './compound/chat/PageBesideChat'
 export {
+  default as PointingDock,
+  PointingCloseButton,
+  PointingLiveDot,
+  PointingModeIcon,
+  type PointingDockProps,
+} from './compound/chat/pointing/PointingDock'
+export { default as AppNoteGroupHead } from './compound/chat/AppNoteGroupHead'
+export {
+  default as AttachmentViewer,
+  type AttachmentViewerProps,
+} from './compound/chat/attachments/AttachmentViewer'
+export {
+  default as AttachmentPointingDock,
+  type AttachmentPointingDockProps,
+} from './compound/chat/attachments/AttachmentPointingDock'
+export {
+  default as AttachmentNotesPanel,
+  type AttachmentNotesPanelProps,
+} from './compound/chat/attachments/AttachmentNotesPanel'
+export {
+  default as AttachmentTile,
+  type AttachmentTileProps,
+} from './compound/chat/attachments/AttachmentTile'
+export {
+  default as ChatVideoTile,
+  type ChatVideoTileProps,
+} from './compound/chat/attachments/ChatVideoTile'
+export {
+  ChatAttachmentsProvider,
+  useChatAttachments,
+} from './compound/chat/attachments/ChatAttachmentsContext'
+export type * from './compound/chat/attachments/attachmentViewerTypes'
+export {
   default as AppPageCaptureLayer,
   type AppPageCaptureLayerProps,
 } from './compound/chat/AppPageCaptureLayer'
@@ -1341,6 +1374,10 @@ export {
   type SavedRulesSettingsProps,
 } from './compound/rules/SavedRulesSettings'
 export { default as ChatMessagingSetting } from './compound/settings/ChatMessagingSetting'
+export {
+  default as AttachedHtmlSetting,
+  type AttachedHtmlSettingProps,
+} from './compound/settings/AttachedHtmlSetting'
 export {
   default as ChatRulesPanel,
   type ChatRulesPanelProps,

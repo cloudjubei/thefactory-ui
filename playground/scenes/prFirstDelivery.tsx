@@ -15,6 +15,7 @@ import {
 } from 'thefactory-ui/web'
 import { ProcessCleanupBody } from '../../src/web/compound/process/signoff/ProcessCleanupCard'
 import { RunSignoffBaseCard } from '../../src/web/compound/process/RunSignoffBase'
+import SignOffAttachmentList from '../../src/web/compound/process/signoff/SignOffAttachmentList'
 import type { Scene, SceneState } from '../showcase/types'
 import {
   CONTEXT_DOC_CLEANUP,
@@ -23,6 +24,7 @@ import {
   PUBLICATION_STATES,
   PUBLISH_NOW_STATES,
   PUBLISH_STATES,
+  RUN_SIGN_OFF_ATTACHMENT_STATES,
   RUN_SIGN_OFF_BASE_STATES,
   deliveryFormDraft,
   deliveryFormView,
@@ -318,6 +320,75 @@ const publicationStates: SceneState[] = [
         <RunSignoffBaseCard
           rows={RUN_SIGN_OFF_BASE_STATES['sign-off-bringing-in']}
           onBringIn={noop}
+        />,
+      ),
+  },
+  {
+    id: 'run-attachments',
+    title: 'At the sign-off, what it attaches, each with Remove',
+    description:
+      'Under the base standing: what the run’s pull request and Slack post attach, each downloadable and with Remove while the run goes on — asked first, gone at once, the record kept.',
+    render: () =>
+      page(
+        <SignOffAttachmentList
+          rows={RUN_SIGN_OFF_ATTACHMENT_STATES['run-attachments'].rows}
+          onDownload={noop}
+          onRemove={async () => false}
+        />,
+      ),
+  },
+  {
+    id: 'run-attachment-remove-confirm',
+    title: 'At the sign-off, removing an attachment: asked first',
+    description: 'Remove opens a confirm naming the file; Keep closes it, changing nothing.',
+    overlay: true,
+    render: () =>
+      page(
+        <SignOffAttachmentList
+          rows={RUN_SIGN_OFF_ATTACHMENT_STATES['run-attachments'].rows}
+          onDownload={noop}
+          onRemove={async () => false}
+          confirming="shot-1"
+        />,
+      ),
+  },
+  {
+    id: 'run-attachment-removing',
+    title: 'At the sign-off, an attachment removed',
+    description: 'Gone from the list at once on the confirm, before the host answers.',
+    render: () =>
+      page(
+        <SignOffAttachmentList
+          rows={RUN_SIGN_OFF_ATTACHMENT_STATES['run-attachment-removing'].rows}
+          onDownload={noop}
+          onRemove={async () => false}
+        />,
+      ),
+  },
+  {
+    id: 'sign-off-pushed',
+    title: 'At the sign-off, commits pushed since publish',
+    description:
+      'Someone pushed a commit to the published pull request: the card says how many and offers Bring them in, which merges them into the work, runs the checks again and updates the pull request.',
+    render: () =>
+      page(
+        <RunSignoffBaseCard
+          rows={RUN_SIGN_OFF_BASE_STATES['sign-off-pushed']}
+          onBringIn={noop}
+          onBringInPushed={noop}
+        />,
+      ),
+  },
+  {
+    id: 'sign-off-pushed-bringing-in',
+    title: 'At the sign-off, bringing the pushed commits in',
+    description: 'Shown working at once on the press, before the host answers.',
+    render: () =>
+      page(
+        <RunSignoffBaseCard
+          rows={RUN_SIGN_OFF_BASE_STATES['sign-off-pushed-bringing-in']}
+          onBringIn={noop}
+          onBringInPushed={noop}
         />,
       ),
   },

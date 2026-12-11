@@ -1,4 +1,5 @@
 import { type ReactNode } from 'react'
+import { filePreviewKindOf } from 'thefactory-tools/utils'
 import {
   IconFileBadge,
   IconFileDefault,
@@ -23,6 +24,16 @@ export type FileTypeIconProps = {
 // public `FileTypeIcon` wraps in a `<span>` for sizing/layout; FileDisplay
 // uses its own `.fd-icon` span instead.
 export function iconForExt(ext: string | null, size = 20): ReactNode {
+  if (ext && filePreviewKindOf(`file.${ext}`) === 'video')
+    return (
+      <IconFileBadge
+        size={size}
+        badgeText={ext.slice(0, 4).toUpperCase()}
+        fill="#e0f2fe"
+        stroke="#7dd3fc"
+        textColor="#0369a1"
+      />
+    )
   switch (ext) {
     case 'md':
     case 'markdown':

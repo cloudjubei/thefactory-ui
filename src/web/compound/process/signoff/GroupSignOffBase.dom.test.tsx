@@ -34,7 +34,7 @@ vi.mock('../../../../native/icons', () => ({
   IconChevronDown: () => null,
   IconChevronRight: () => null,
 }))
-vi.mock('../../../../native/compound/process/SignOffAttachmentTile', () => ({
+vi.mock('../../../../native/compound/process/SignOffAttachment', () => ({
   default: () => null,
 }))
 vi.mock('../../../../native/primitives/SegmentedControl', () => ({ default: () => null }))

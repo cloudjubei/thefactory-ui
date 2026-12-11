@@ -108,9 +108,11 @@ import { HOST_CHECK_CONSENT_VIEWS } from './hostCheckConsentViews'
 import { SUPERSEDED_FILINGS_VIEWS } from './supersededFilingsViews'
 import { PROOF_SCOPE_VIEWS } from './proofScopeViews'
 import { AGENT_DEFERRED_NEEDS_YOU_VIEWS } from './agentDeferredNeedsYouViews'
+import { HOST_PROOF_VIEWS } from './hostProofViews'
 import { SPEND_LIMIT_VIEWS } from './spendLimitViews'
 import { MERGE_RECOVERY_VIEWS } from './mergeRecoveriesViews'
 import { MERGE_BASE_STOP_VIEWS } from './mergeBaseStopViews'
+import { SIGN_OFF_PROOF_BASE_VIEWS } from './signOffProofBaseViews'
 import { FILE_PANE_INCOMING_VIEW } from './filePaneIncomingView'
 import { SHOWN_FILE_VIEWS } from './shownFileViews'
 import { USAGE_SOURCE_VIEWS } from './usageSourceViews'
@@ -150,6 +152,7 @@ import { TRY_ON_PHONE_VIEWS } from './tryOnPhoneViews'
 import { VARIANT_VIEWS } from './variantViews'
 import { GROUP_PROCESS_LAUNCH_VIEWS } from './groupProcessLaunchViews'
 import { APP_NOTE_VIEWS } from './appNotesViews'
+import { ATTACHMENT_POINTING_VIEWS } from './attachmentPointingViews'
 import { POINTING_VIEWS } from './pointingViews'
 import { GROUP_SEARCH_VIEWS } from './groupSearchViews'
 import { SCREENSHOT_ANNOTATION_VIEWS } from './screenshotAnnotationViews'
@@ -811,6 +814,7 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...DEPLOYMENT_VIEWS,
   ...MERGE_RECOVERY_VIEWS,
   ...MERGE_BASE_STOP_VIEWS,
+  ...SIGN_OFF_PROOF_BASE_VIEWS,
   ...PROJECT_SERVE_SETTINGS_VIEWS,
   ...BUILD_LIMIT_AFTER_SAVE_VIEWS,
   ...PROJECT_CHECK_SETTINGS_VIEWS,
@@ -822,6 +826,7 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...SUPERSEDED_FILINGS_VIEWS,
   ...PROOF_SCOPE_VIEWS,
   ...AGENT_DEFERRED_NEEDS_YOU_VIEWS,
+  ...HOST_PROOF_VIEWS,
   ...PLAN_WINDOW_VIEWS,
   ...FAKE_DATA_VIEWS,
   ...LIVE_CHECK_VIEWS,
@@ -898,6 +903,7 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...EVIDENCE_LINK_VIEWS,
   ...AGENT_PAUSE_VIEWS,
   ...APP_NOTE_VIEWS,
+  ...ATTACHMENT_POINTING_VIEWS,
   ...POINTING_VIEWS,
   ...GROUP_SEARCH_VIEWS,
   ...SCREENSHOT_ANNOTATION_VIEWS,

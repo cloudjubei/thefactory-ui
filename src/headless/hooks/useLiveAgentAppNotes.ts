@@ -6,28 +6,30 @@ import { appNoteChangeFor, liveAgentAppNotes, withAppNoteChange } from '../utils
 import { APP_NOTE_CHANGED_EVENT, APP_NOTE_NO_LIVE_CHANGES } from '../utils/appNotesConstants'
 import type { AppNote, AppNotePage, AppNoteSocket, LiveAgentAppNotes } from '../utils/appNotesTypes'
 
-export type UseLiveAgentAppNotesOptions = {
+export type UseLiveAgentAppNoteChangesOptions = {
   /** The chat whose agent's notes these are: a project, group or Overseer chat. */
   context: ChatContext
-  /** The notes on the agent's stored replies: `agentAppNotesOf(messages)`. */
-  agentNotes: readonly AppNote[]
   /** The agent showed a note, with the page beside the chat that still shows it when one does. */
   onShown?: (id: string, page?: AppNotePage) => void
   /** Defaults to the app's socket. */
   socket?: AppNoteSocket
 }
 
+export type UseLiveAgentAppNotesOptions = UseLiveAgentAppNoteChangesOptions & {
+  /** The notes on the agent's stored replies: `agentAppNotesOf(messages)`. */
+  agentNotes: readonly AppNote[]
+}
+
 /**
- * The chat agent's notes as they are now: those on its stored replies, with what `chats:app-note`
- * said since (added, changed, removed) laid over them, and `onShown` for a note it showed, naming
- * its page in whichever of the chat's projects it is. Starts again for another chat.
+ * What `chats:app-note` said of the chat agent's notes since its messages were read (added,
+ * changed, removed), and `onShown` for a note it showed, naming its page in whichever of the
+ * chat's projects it is. Starts again for another chat.
  */
-export function useLiveAgentAppNotes({
+export function useLiveAgentAppNoteChanges({
   context,
-  agentNotes,
   onShown,
   socket,
-}: UseLiveAgentAppNotesOptions): readonly AppNote[] {
+}: UseLiveAgentAppNoteChangesOptions): LiveAgentAppNotes {
   const app = useOptionalApi()
   const usedSocket = socket ?? app?.ws
   const chatKey = getChatContextKey(context)
@@ -58,6 +60,17 @@ export function useLiveAgentAppNotes({
     })
   }, [usedSocket, chatKey])
 
-  const notes = live.chatKey === chatKey ? live.notes : APP_NOTE_NO_LIVE_CHANGES
-  return useMemo(() => liveAgentAppNotes(agentNotes, notes), [agentNotes, notes])
+  return live.chatKey === chatKey ? live.notes : APP_NOTE_NO_LIVE_CHANGES
+}
+
+/**
+ * The chat agent's notes as they are now: those on its stored replies, with what `chats:app-note`
+ * said since (added, changed, removed) laid over them, and `onShown` for a note it showed.
+ */
+export function useLiveAgentAppNotes({
+  agentNotes,
+  ...options
+}: UseLiveAgentAppNotesOptions): readonly AppNote[] {
+  const live = useLiveAgentAppNoteChanges(options)
+  return useMemo(() => liveAgentAppNotes(agentNotes, live), [agentNotes, live])
 }

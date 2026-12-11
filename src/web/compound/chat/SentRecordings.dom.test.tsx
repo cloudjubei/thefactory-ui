@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { cleanup, render } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { ChatRecordingRef, VideoMarkedMoment } from 'thefactory-tools/types'
+import type { ChatRecordingRef } from 'thefactory-tools/types'
 import type { ChatVideoAttachments } from '../../../headless'
 import {
   ProjectsContext,
@@ -10,9 +10,7 @@ import {
 import SentRecordings from './SentRecordings'
 
 vi.mock('./ChatVideoAttachment', () => ({
-  default: ({ path, sentMarks }: { path: string; sentMarks?: VideoMarkedMoment[] }) => (
-    <div data-testid="clip">{`${path} · ${sentMarks?.length ?? 0} marks`}</div>
-  ),
+  default: ({ path }: { path: string }) => <div data-testid="clip">{path}</div>,
 }))
 
 afterEach(cleanup)
@@ -25,7 +23,6 @@ const REF: ChatRecordingRef = {
   ticked: ['video', 'network'],
   source: { kind: 'overseer', path: '/', title: 'Home', projectId: 'hidden' },
 }
-const MARKS: VideoMarkedMoment[] = [{ video: CLIP, timeSec: 18, note: 'Pressed Run sign-off' }]
 const CHAT = {} as ChatVideoAttachments
 
 const withProjects = (children: ReactNode) => (
@@ -42,13 +39,9 @@ const withProjects = (children: ReactNode) => (
 )
 
 describe('SentRecordings', () => {
-  it('plays the clip with its marks, then names the project and what went where', () => {
-    const view = render(
-      withProjects(
-        <SentRecordings recordings={[REF]} videoMarks={MARKS} videoAttachments={CHAT} />,
-      ),
-    )
-    expect(view.getByTestId('clip').textContent).toBe(`${CLIP} · 1 marks`)
+  it('plays the clip, then names the project and what went where', () => {
+    const view = render(withProjects(<SentRecordings recordings={[REF]} videoAttachments={CHAT} />))
+    expect(view.getByTestId('clip').textContent).toBe(CLIP)
     expect(view.getByText('Recording · Overseer · TheFactory UI · Home')).toBeTruthy()
     expect(view.getByText('Kept in the recording: console · In the message: network')).toBeTruthy()
   })

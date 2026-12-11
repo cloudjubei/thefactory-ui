@@ -2,11 +2,14 @@ import {
   appNoteKindLabel,
   appNoteSourceLabel,
   appNoteTargetLabel,
+  chatAppNoteOfAttachment,
   chatAppNoteOfPage,
 } from 'thefactory-tools/utils'
+import { validateChatAppNote } from 'thefactory-tools/validations'
 import {
   APP_NOTE_ID_PREFIX,
   APP_NOTE_LABEL_MAX_CHARS,
+  APP_NOTE_PICTURE_FIT_OF_SOURCE,
   APP_NOTE_TEXT,
   APP_POINTING_MODES,
   APP_POINTING_TEXT,
@@ -16,9 +19,10 @@ import type {
   AppElementPick,
   AppNote,
   AppNoteAreaTarget,
-  AppNoteAuthor,
+  AppNoteBox,
   AppNoteElementTarget,
   AppNoteInput,
+  AppNotePictureKind,
   AppNoteRow,
   AppNoteShowPage,
   AppPageFound,
@@ -114,12 +118,14 @@ export function appNoteTargetOfArea(rect: {
  * the host leaves unnamed takes its view's name, else the name the view found.
  */
 export function withAppNote(notes: readonly AppNote[], input: AppNoteInput): AppNote[] {
+  const id = nextAppNoteId(notes.map((item) => item.id))
+  if (input.source.kind === 'attachment') return [...notes, attachmentNote(id, input, input.source)]
   const note = chatAppNoteOfPage({
-    id: nextAppNoteId(notes.map((item) => item.id)),
+    id,
     projectId: input.projectId,
     comment: input.comment,
     target: input.target,
-    page: namedAppPage(input),
+    page: namedAppPage(input, input.source),
     ...(input.author ? { author: input.author } : {}),
     ...(input.kind ? { kind: input.kind } : {}),
     ...(input.screenshotFile ? { screenshotFile: input.screenshotFile } : {}),
@@ -130,7 +136,28 @@ export function withAppNote(notes: readonly AppNote[], input: AppNoteInput): App
   ]
 }
 
-function namedAppPage({ source, deepLink, page }: AppNoteInput): AppNoteSource {
+function attachmentNote(
+  id: string,
+  input: AppNoteInput,
+  source: Extract<AppNoteSource, { kind: 'attachment' }>,
+): AppNote {
+  const kind = input.kind === 'pick' && input.target.kind !== 'element' ? 'mark' : input.kind
+  return chatAppNoteOfAttachment({
+    id,
+    projectId: input.projectId,
+    comment: input.comment,
+    target: input.target,
+    source,
+    ...(input.author ? { author: input.author } : {}),
+    ...(kind ? { kind } : {}),
+    ...(input.screenshotFile ? { screenshotFile: input.screenshotFile } : {}),
+  })
+}
+
+function namedAppPage(
+  { deepLink, page }: AppNoteInput,
+  source: Exclude<AppNoteSource, { kind: 'attachment' }>,
+): Exclude<AppNoteSource, { kind: 'attachment' }> {
   if (source.kind !== 'app' || source.title?.trim()) return source
   const title = (deepLink ? appViewTitle(deepLink.view) : '') || page?.title?.trim() || ''
   return title ? { ...source, title } : source
@@ -233,7 +260,9 @@ function roleOf(target: AppNoteElementTarget, tag: string): string {
 
 /** The words an element shows, cut short: what its picture and label quote. */
 export function appNoteTargetText(target: AppNoteTarget): string {
-  if (target.kind === 'area') return ''
+  if (target.kind === 'lines')
+    return clipped(wordsOf(target.selection ?? '') || wordsOf(target.quote?.split('\n')[0] ?? ''))
+  if (target.kind !== 'element') return ''
   const tag = tagOf(target)
   const role = roleOf(target, tag)
   const text =
@@ -287,11 +316,51 @@ export function appPointingModes(canCapture: boolean): typeof APP_POINTING_MODES
 
 /**
  * The page beside the chat that shows a note: its project's website for a website note, else its
- * project's app; none for a note made on Overseer itself, whatever project it names.
+ * project's app; none for a note made on Overseer itself, whatever project it names, nor for a
+ * website note no project holds (one made after an attached HTML file left it).
  */
 export function appNoteShowPage(note: AppNote): AppNoteShowPage | null {
   if (note.source?.kind === 'overseer') return null
+  if (note.source?.kind === 'website' && !note.projectId) return null
+  if (note.source?.kind === 'attachment') {
+    const first = note.targets[0]
+    return {
+      kind: 'attachment',
+      projectId: note.projectId,
+      file: note.source.file,
+      media: note.source.media,
+      title: appNoteSourceLabel(note.source),
+      ...(first?.kind === 'moment' ? { timeSec: first.timeSec } : {}),
+      ...(first?.kind === 'area' && first.page !== undefined ? { page: first.page } : {}),
+      ...(first?.kind === 'lines' ? { line: first.startLine } : {}),
+    }
+  }
   return { kind: note.source?.kind === 'website' ? 'website' : 'app', projectId: note.projectId }
+}
+
+/**
+ * Whether opening a note opens its kept picture: a note with no page to open and no file (on
+ * Overseer itself, or a website no project holds), that has a picture. Pure.
+ */
+export function appNoteOpensPicture(note: AppNote): boolean {
+  return (
+    !!note.screenshotFile && note.source?.kind !== 'attachment' && appNoteShowPage(note) === null
+  )
+}
+
+/** A website as a note's page: the address and title it shows. Pure. */
+export function websitePointingSource(
+  url: string | undefined,
+  title: string | undefined,
+): AppNoteSource {
+  return { kind: 'website', ...(url ? { url } : {}), ...(title ? { title } : {}) }
+}
+
+/** What a note's picture shows when it has none, by its first target. */
+export function appNotePictureKind(target: AppNoteTarget | undefined): AppNotePictureKind {
+  if (!target || target.kind === 'element') return 'element'
+  if (target.kind === 'area') return target.page !== undefined ? 'page' : 'area'
+  return target.kind
 }
 
 /** Notes as their rows and badges show them, numbered in order. */
@@ -306,11 +375,24 @@ export function appNoteRows(notes: readonly AppNote[]): AppNoteRow[] {
       comment: note.comment,
       agent: note.author === 'agent',
       pictureText: first ? appNoteTargetText(first) : '',
-      pictureKind: first?.kind === 'area' ? 'area' : 'element',
-      showable: appNoteShowPage(note) !== null,
+      pictureKind: appNotePictureKind(first),
+      pictureFit: APP_NOTE_PICTURE_FIT_OF_SOURCE[note.source?.kind ?? 'app'],
+      ...(note.source?.kind === 'attachment' ? { file: note.source.file } : {}),
+      showable: appNoteShowPage(note) !== null || appNoteOpensPicture(note),
       ...(note.screenshotFile ? { screenshotFile: note.screenshotFile } : {}),
     }
   })
+}
+
+/**
+ * Notes as rows under a head that already names their file or page (a group, one file's panel):
+ * each says only how it was made (`Mark`, `Pick`), numbered in order.
+ */
+export function appNoteRowsUnderHead(notes: readonly AppNote[]): AppNoteRow[] {
+  return appNoteRows(notes).map((row, index) => ({
+    ...row,
+    where: appNoteKindLabel(notes[index]!),
+  }))
 }
 
 /** Every note on one line, for a collapsed list. */
@@ -318,17 +400,25 @@ export function appNotesSummary(rows: readonly AppNoteRow[]): string {
   return rows.map((row) => `${row.number}. ${row.label}`).join('  ·  ')
 }
 
-/** Where a note sits on its page: its first target with a place, in app viewport points. */
-export function appNoteRect(
-  note: AppNote,
-): { x: number; y: number; width: number; height: number } | null {
+/** A target's box in its own space, or null for one with none (lines, a whole moment). */
+export function appNoteTargetBox(target: AppNoteTarget): AppNoteBox | null {
+  if (target.kind === 'lines' || !target.rect) return null
+  const { x, y, width, height } = target.rect
+  return { x, y, width, height }
+}
+
+/** Where a note sits: its first target with a box, in that target's space. */
+export function appNoteRect(note: AppNote): AppNoteBox | null {
   for (const target of note.targets) {
-    if (target.rect) {
-      const { x, y, width, height } = target.rect
-      return { x, y, width, height }
-    }
+    const box = appNoteTargetBox(target)
+    if (box) return box
   }
   return null
+}
+
+/** The address of the page a note's source is, or nothing for Overseer, the app with none, or a file. */
+export function appNoteSourceAddress(source: AppNoteSource | undefined): string {
+  return source && 'url' in source ? (source.url ?? '') : ''
 }
 
 /**
@@ -359,6 +449,11 @@ export function appPageMarks(
   return marks
 }
 
+/** Every note a chat's messages carry, the person's and the agents', in order. */
+export function chatAppNotesOf(messages: readonly ChatMessageLike[]): AppNote[] {
+  return messages.flatMap((message) => message.appNotes ?? [])
+}
+
 /** The notes agents made in a chat, from every message in order. */
 export function agentAppNotesOf(messages: readonly ChatMessageLike[]): AppNote[] {
   return messages.flatMap((message) =>
@@ -366,137 +461,24 @@ export function agentAppNotesOf(messages: readonly ChatMessageLike[]): AppNote[]
   )
 }
 
-const plain = (value: unknown): Record<string, unknown> | null =>
-  value && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : null
-
-const strings = (value: unknown): string[] | undefined =>
-  Array.isArray(value) && value.every((item) => typeof item === 'string') ? value : undefined
-
-const stringRecord = (value: unknown): Record<string, string> | undefined => {
-  const record = plain(value)
-  if (!record) return undefined
-  const entries = Object.entries(record)
-  if (!entries.every(([, item]) => typeof item === 'string')) return undefined
-  return Object.fromEntries(entries) as Record<string, string>
-}
-
-function viewportRect(value: unknown): AppNoteElementTarget['rect'] | null {
-  const rect = plain(value)
-  if (!rect || rect.space !== 'app-viewport') return null
-  if (!finite(rect.x) || !finite(rect.y) || !finite(rect.width) || !finite(rect.height)) return null
-  if (rect.width <= 0 || rect.height <= 0) return null
-  return {
-    x: rect.x,
-    y: rect.y,
-    width: rect.width,
-    height: rect.height,
-    space: 'app-viewport',
-  }
-}
-
-function detailsOf(value: unknown): AppNoteElementTarget['details'] | undefined {
-  const record = plain(value)
-  if (!record) return undefined
-  const details: NonNullable<AppNoteElementTarget['details']> = {}
-  if (typeof record.tag === 'string') details.tag = record.tag
-  if (typeof record.id === 'string') details.id = record.id
-  if (typeof record.text === 'string') details.text = record.text
-  const classes = strings(record.classes)
-  if (classes) details.classes = classes
-  const styles = stringRecord(record.styles)
-  if (styles && Object.keys(styles).length > 0) details.styles = styles
-  const component = plain(record.component)
-  if (component && typeof component.name === 'string' && component.name) {
-    const stack = strings(component.stack)
-    details.component = stack ? { name: component.name, stack } : { name: component.name }
-  }
-  return Object.keys(details).length > 0 ? details : undefined
-}
-
-function targetOf(value: unknown): AppNote['targets'][number] | null {
-  const record = plain(value)
-  if (!record) return null
-  if (record.kind === 'area') {
-    const rect = viewportRect(record.rect)
-    return rect ? { kind: 'area', rect } : null
-  }
-  if (
-    record.kind !== 'element' ||
-    typeof record.selector !== 'string' ||
-    !record.selector.trim() ||
-    typeof record.outerHtml !== 'string'
-  )
-    return null
-  if (record.rect !== undefined && !viewportRect(record.rect)) return null
-  const rect = record.rect === undefined ? undefined : viewportRect(record.rect)
-  const details = record.details === undefined ? undefined : detailsOf(record.details)
-  const target: AppNoteElementTarget = {
-    kind: 'element',
-    selector: record.selector,
-    outerHtml: record.outerHtml,
-    ...(rect ? { rect } : {}),
-    ...(details ? { details } : {}),
-  }
-  return target
-}
-
-const AUTHORS: readonly AppNoteAuthor[] = ['person', 'agent']
-
-function sourceOf(value: unknown): AppNoteSource | null {
-  const record = plain(value)
-  if (!record || (record.kind !== 'app' && record.kind !== 'website')) return null
-  if (record.url !== undefined && typeof record.url !== 'string') return null
-  if (record.title !== undefined && typeof record.title !== 'string') return null
-  return {
-    kind: record.kind,
-    ...(typeof record.url === 'string' ? { url: record.url } : {}),
-    ...(typeof record.title === 'string' ? { title: record.title } : {}),
-  }
+/**
+ * Each agent reply's notes, apart and whole, in order: a note's number is its place in its own
+ * message (as its tool row and the thread say), never its place among every agent note. Replies
+ * with no agent note are left out.
+ */
+export function agentAppNoteReplies(messages: readonly ChatMessageLike[]): AppNote[][] {
+  return messages.flatMap((message) => {
+    const notes = message.appNotes ?? []
+    return notes.some((note) => note.author === 'agent') ? [notes] : []
+  })
 }
 
 function appNoteOfStored(value: unknown): AppNote | null {
-  const record = plain(value)
-  if (!record) return null
-  if (typeof record.id !== 'string' || !record.id) return null
-  if (typeof record.projectId !== 'string' || !record.projectId) return null
-  if (typeof record.comment !== 'string') return null
-  if (!Array.isArray(record.targets) || record.targets.length === 0) return null
-  const targets: AppNote['targets'] = []
-  for (const target of record.targets) {
-    const parsed = targetOf(target)
-    if (!parsed) return null
-    targets.push(parsed)
-  }
-  const note: AppNote = {
-    id: record.id,
-    projectId: record.projectId,
-    comment: record.comment,
-    targets,
-  }
-  if (typeof record.view === 'string') note.view = record.view
-  if (record.params !== undefined) {
-    const params = stringRecord(record.params)
-    if (!params) return null
-    note.params = params
-  }
-  if (record.source !== undefined) {
-    const source = sourceOf(record.source)
-    if (!source) return null
-    note.source = source
-  }
-  if (record.author !== undefined) {
-    if (!AUTHORS.includes(record.author as AppNoteAuthor)) return null
-    note.author = record.author as AppNoteAuthor
-  }
-  if (record.screenshotFile !== undefined) {
-    if (typeof record.screenshotFile !== 'string') return null
-    const kept = keptAttachmentPath(record.screenshotFile)
-    if (!kept) return null
-    note.screenshotFile = kept
-  }
-  return note
+  if (!validateChatAppNote(value as AppNote).valid) return null
+  const note = value as AppNote
+  if (note.screenshotFile === undefined) return note
+  const kept = keptAttachmentPath(note.screenshotFile)
+  return kept ? { ...note, screenshotFile: kept } : null
 }
 
 /** Notes read back from a stored draft. A note that is not one is dropped, and so is a data URL. */

@@ -1,4 +1,4 @@
-import type { FilePaneKind } from './filePaneKind'
+import type { FilePreviewKind } from 'thefactory-tools/types'
 
 /** The file a preview shows: by its own project, which may not be the one on screen. */
 export type FilePreviewTarget = {
@@ -28,7 +28,7 @@ export type FilePreviewInfo = {
 
 /** A file's contents, read the way its kind is read. */
 export type FilePreviewContent = {
-  kind: FilePaneKind
+  kind: FilePreviewKind
   /** The text of a markdown, html or text file; `null` for any other kind. */
   text: string | null
   /** The raw bytes of an image or PDF; `null` for any other kind. */

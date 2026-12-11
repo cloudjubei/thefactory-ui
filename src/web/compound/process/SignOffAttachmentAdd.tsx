@@ -8,7 +8,7 @@ import {
 } from '../../../headless'
 import { IconPlus } from '../../icons'
 import { Button } from '../../primitives/Button'
-import SignOffAttachmentTile from './SignOffAttachmentTile'
+import SignOffAttachment from './SignOffAttachment'
 import SignOffFileAdd from './signoff/SignOffFileAdd'
 
 export type SignOffAttachmentAddProps = {
@@ -60,7 +60,7 @@ export default function SignOffAttachmentAdd({
       {filed.length > 0 ? (
         <div className="flex min-w-0 flex-wrap items-start gap-2">
           {filed.map((file) => (
-            <SignOffAttachmentTile
+            <SignOffAttachment
               key={file.key}
               file={file}
               corner={

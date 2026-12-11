@@ -296,6 +296,8 @@ export type ConfirmDialogProps = {
   onConfirm: () => void | Promise<void>
   title?: ReactNode
   description?: ReactNode
+  /** What the person fills in before confirming, under the description. */
+  children?: ReactNode
   confirmLabel?: string
   cancelLabel?: string
   destructive?: boolean
@@ -315,6 +317,7 @@ export function ConfirmDialog({
   onConfirm,
   title = 'Are you sure?',
   description,
+  children,
   confirmLabel = 'Confirm',
   cancelLabel = 'Cancel',
   destructive = false,
@@ -361,6 +364,7 @@ export function ConfirmDialog({
           {description}
         </p>
       )}
+      {children}
     </Modal>
   )
 }

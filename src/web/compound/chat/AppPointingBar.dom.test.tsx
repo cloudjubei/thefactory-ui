@@ -220,4 +220,45 @@ describe('AppPointingBar', () => {
     expect(view.getByText('Agent is using this page')).toBeTruthy()
     expect(view.container.querySelector('[data-agent-caption]')).toBeNull()
   })
+
+  it('points at a file: its own hint, Capture offered by the modes, a title that truncates and its whole name on hover', () => {
+    const bar = pointing({ mode: 'mark' })
+    const title = 'Pointing at quarterly-pricing-review-annual-and-monthly-plans-final-v3.pdf'
+    const view = render(
+      <AppPointingBar
+        pointing={bar}
+        heading={title}
+        where="PDF · page 1 of 4"
+        hint="Mark: drag across an area of a page"
+        modes={['browse', 'mark', 'capture']}
+      />,
+    )
+    const heading = view.getByText(title)
+    expect(heading.className).toContain('truncate')
+    expect(heading.getAttribute('title')).toBe(title)
+    expect(view.getByText('Mark: drag across an area of a page')).toBeTruthy()
+    expect(view.getByRole('radio', { name: 'Capture' })).toBeTruthy()
+    expect(view.queryByRole('radio', { name: 'Pick' })).toBeNull()
+  })
+
+  it('keeps the where line and the hint whole beside the chat: only the title truncates', () => {
+    const view = render(
+      <AppPointingBar
+        pointing={pointing({ mode: 'pick' })}
+        heading="Pointing at acme.dev/signup"
+        where="Website · left landing-v2.html"
+        hint="Pick: click anything to add a note"
+      />,
+    )
+    for (const text of ['Website · left landing-v2.html', 'Pick: click anything to add a note']) {
+      const line = view.getByText(text)
+      expect(line.className).not.toContain('truncate')
+      expect(line.className).toContain('[overflow-wrap:anywhere]')
+    }
+  })
+
+  it('has no Options where they would change nothing', () => {
+    const view = render(<AppPointingBar pointing={pointing()} optionsShown={false} />)
+    expect(view.queryByRole('button', { name: 'Options' })).toBeNull()
+  })
 })

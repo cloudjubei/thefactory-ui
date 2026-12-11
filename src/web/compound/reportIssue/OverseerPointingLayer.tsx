@@ -11,6 +11,7 @@ import { createPortal } from 'react-dom'
 import { appNoteTargetLabel } from 'thefactory-tools/utils'
 import {
   appNoteRect,
+  appNoteTargetBox,
   appNoteTargetOfArea,
   appNoteTargetOfPick,
   appPageMarks,
@@ -182,7 +183,7 @@ export default function OverseerPointingLayer({
     return appNoteRect(note)
   }
   const marks = surface ? appPageMarks(pointing.notes, boxOf) : []
-  const draftBox = draft?.target.rect ?? null
+  const draftBox = draft ? appNoteTargetBox(draft.target) : null
   const dragBox = drag ? boxBetween(drag.from, drag.to) : null
   const nextNumber = pointing.notes.filter((note) => note.author !== 'agent').length + 1
   const capturing = mode === 'capture' && !!pointing.capture
