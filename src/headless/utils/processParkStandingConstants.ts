@@ -24,6 +24,8 @@ export const PROCESS_PARK_ANSWER_WORDS: Record<ProcessResumeChoice, string> = {
   'split-follow-up': 'moved part of it into a follow-up',
   recapture: 'had the proof captured again',
   'retry-when-clean': 'had it tried again once the checkout is clean',
+  decline: 'declined it',
+  defer: 'left the feature for later',
 }
 
 /** Who answered a park, as a closing line names them. */

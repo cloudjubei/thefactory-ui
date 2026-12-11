@@ -8,6 +8,10 @@ import {
 import { nativeRadii, nativeSpace } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
 import { Button } from '../../primitives/Button'
+import type { UseRunFullAuto } from '../../../headless/hooks/useRunFullAuto'
+import { FULL_AUTO_COPY } from '../../../headless/utils/fullAutoCardConstants'
+import { formatDateTime } from '../../../headless/utils/time'
+import FullAutoCard from '../supervisor/FullAutoCard'
 import RunManagerBar from './RunManagerBar'
 import { RunManagerChip } from './RunManagerChip'
 
@@ -18,14 +22,23 @@ export type ManagerTabProps = {
   headline?: string
   /** Open the run's chat, where the manager works. */
   onOpenChat?: () => void
+  /** On a full-auto run: what full auto answered and handed over, with Undo. */
+  fullAuto?: UseRunFullAuto
 }
 
 /**
  * Native peer of web's `ManagerTab`: the manager its launch froze, what it is
- * doing, what it used of each limit and what its turns cost so far, and the
- * way to its conversation in the run's chat.
+ * doing, what it used of each limit and what its turns cost so far, on a
+ * full-auto run what full auto answered with Undo, and the way to its
+ * conversation in the run's chat.
  */
-export default function ManagerTab({ view, budget, headline, onOpenChat }: ManagerTabProps) {
+export default function ManagerTab({
+  view,
+  budget,
+  headline,
+  onOpenChat,
+  fullAuto,
+}: ManagerTabProps) {
   const { theme, status } = useNativeTheme()
   const heading = {
     fontSize: 10,
@@ -107,6 +120,28 @@ export default function ManagerTab({ view, budget, headline, onOpenChat }: Manag
           </View>
         ))}
       </View>
+      {fullAuto ? (
+        <View accessibilityLabel={FULL_AUTO_COPY.heading} style={{ gap: nativeSpace[2] }}>
+          <Text style={heading}>{FULL_AUTO_COPY.heading}</Text>
+          {fullAuto.error ? (
+            <Text accessibilityRole="alert" style={{ fontSize: 12, color: status.stuck.fg }}>
+              {fullAuto.error}
+            </Text>
+          ) : null}
+          {fullAuto.cards.length === 0 ? (
+            <Text style={{ fontSize: 12, color: theme.text.muted }}>{FULL_AUTO_COPY.none}</Text>
+          ) : (
+            fullAuto.cards.map((card) => (
+              <FullAutoCard
+                key={card.id}
+                card={card}
+                at={formatDateTime(new Date(card.at))}
+                onUndo={fullAuto.undo}
+              />
+            ))
+          )}
+        </View>
+      ) : null}
       <View
         accessibilityLabel={PROCESS_MANAGER_TAB_COPY.conversation}
         style={{ gap: nativeSpace[2] }}

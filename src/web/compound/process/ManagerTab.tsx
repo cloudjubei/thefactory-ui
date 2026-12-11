@@ -5,7 +5,11 @@ import {
   type ProcessManagerBudgetView,
   type ProcessRunManagerView,
 } from '../../../headless'
+import type { UseRunFullAuto } from '../../../headless/hooks/useRunFullAuto'
+import { FULL_AUTO_COPY } from '../../../headless/utils/fullAutoCardConstants'
+import { formatDateTime } from '../../../headless/utils/time'
 import { Button } from '../../primitives/Button'
+import FullAutoCard from '../supervisor/FullAutoCard'
 import RunManagerBar from './RunManagerBar'
 import { RunManagerChip } from './RunManagerChip'
 
@@ -18,14 +22,24 @@ export type ManagerTabProps = {
   chat?: ReactNode
   /** Open the run's chat where the app opens it, when it cannot be embedded here. */
   onOpenChat?: () => void
+  /** On a full-auto run: what full auto answered and handed over, with Undo. */
+  fullAuto?: UseRunFullAuto
 }
 
 /**
  * A run's Manager tab, read live off the run: the manager its launch froze,
  * what it is doing on the stop, what it used of each limit and what its turns
- * cost so far, and its conversation in the run's chat.
+ * cost so far, on a full-auto run what full auto answered with Undo, and its
+ * conversation in the run's chat.
  */
-export default function ManagerTab({ view, budget, headline, chat, onOpenChat }: ManagerTabProps) {
+export default function ManagerTab({
+  view,
+  budget,
+  headline,
+  chat,
+  onOpenChat,
+  fullAuto,
+}: ManagerTabProps) {
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 px-3 pb-3">
       <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -88,6 +102,30 @@ export default function ManagerTab({ view, budget, headline, chat, onOpenChat }:
           ))}
         </div>
       </section>
+      {fullAuto ? (
+        <section aria-label={FULL_AUTO_COPY.heading} className="flex flex-col gap-2">
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-(--text-muted)">
+            {FULL_AUTO_COPY.heading}
+          </span>
+          {fullAuto.error ? (
+            <div role="alert" className="text-[12px] text-(--status-stuck-fg)">
+              {fullAuto.error}
+            </div>
+          ) : null}
+          {fullAuto.cards.length === 0 ? (
+            <span className="text-[12px] text-(--text-muted)">{FULL_AUTO_COPY.none}</span>
+          ) : (
+            fullAuto.cards.map((card) => (
+              <FullAutoCard
+                key={card.id}
+                card={card}
+                at={formatDateTime(new Date(card.at))}
+                onUndo={fullAuto.undo}
+              />
+            ))
+          )}
+        </section>
+      ) : null}
       <section
         aria-label={PROCESS_MANAGER_TAB_COPY.conversation}
         className="flex min-h-[360px] flex-1 flex-col gap-2"

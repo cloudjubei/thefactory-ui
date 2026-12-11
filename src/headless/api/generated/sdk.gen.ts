@@ -2028,6 +2028,12 @@ import type {
   TrustSiteData,
   TrustSiteErrors,
   TrustSiteResponses,
+  UndoGroupSupervisorActionData,
+  UndoGroupSupervisorActionErrors,
+  UndoGroupSupervisorActionResponses,
+  UndoProjectSupervisorActionData,
+  UndoProjectSupervisorActionErrors,
+  UndoProjectSupervisorActionResponses,
   UnsubscribeProjectDataSourceData,
   UnsubscribeProjectDataSourceErrors,
   UnsubscribeProjectDataSourceResponses,
@@ -5531,6 +5537,20 @@ export const listStops = <ThrowOnError extends boolean = false>(
     ...options,
   })
 
+export const undoProjectSupervisorAction = <ThrowOnError extends boolean = false>(
+  options: Options<UndoProjectSupervisorActionData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    UndoProjectSupervisorActionResponses,
+    UndoProjectSupervisorActionErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects/{projectId}/supervisor/actions/{actionId}/undo',
+    ...options,
+  })
+
 export const getProjectSupervisor = <ThrowOnError extends boolean = false>(
   options: Options<GetProjectSupervisorData, ThrowOnError>,
 ) =>
@@ -5561,6 +5581,20 @@ export const setProjectSupervisor = <ThrowOnError extends boolean = false>(
       'Content-Type': 'application/json',
       ...options.headers,
     },
+  })
+
+export const undoGroupSupervisorAction = <ThrowOnError extends boolean = false>(
+  options: Options<UndoGroupSupervisorActionData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    UndoGroupSupervisorActionResponses,
+    UndoGroupSupervisorActionErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/groups/{groupId}/supervisor/actions/{actionId}/undo',
+    ...options,
   })
 
 export const getGroupSupervisor = <ThrowOnError extends boolean = false>(

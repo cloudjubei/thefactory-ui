@@ -4608,6 +4608,8 @@ export {
 export { requestChangesProofPreset, uiChangeScopeOf } from 'thefactory-tools/utils'
 export {
   ACCEPT_DROPPED_NOTE_COPY,
+  DECLINE_NOTE_COPY,
+  DEFER_NOTE_COPY,
   ANSWER_FILES_CHOICES,
   ANSWER_FILES_COPY,
   ANSWER_FILES_MAX,
@@ -7330,6 +7332,9 @@ export { useWorkQueue, type UseWorkQueue, type UseWorkQueueOptions } from './hoo
 export * from './utils/supervisorPanel'
 export * from './utils/supervisorPanelConstants'
 export type * from './utils/supervisorPanelTypes'
+export * from './utils/fullAutoCard'
+export * from './utils/fullAutoCardConstants'
+export type * from './utils/fullAutoCardTypes'
 export * from './utils/supervisorDrawer'
 export * from './utils/supervisorDrawerConstants'
 export type * from './utils/supervisorDrawerTypes'
@@ -7338,10 +7343,12 @@ export {
   readSupervisor,
   setSupervisorFallback,
   switchSupervisor,
+  undoSupervisorAction,
 } from './api/supervisorApi'
 export { useSupervisor, type UseSupervisor, type UseSupervisorOptions } from './hooks/useSupervisor'
 export { useSupervisorDrawer } from './hooks/useSupervisorDrawer'
 export { useRunSupervisorFinding } from './hooks/useRunSupervisorFinding'
+export { useRunFullAuto, type UseRunFullAuto } from './hooks/useRunFullAuto'
 export * from './utils/launchPlanning'
 export * from './utils/launchPlanningConstants'
 export type * from './utils/launchPlanningTypes'

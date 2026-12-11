@@ -6,7 +6,8 @@ import type {
   SupervisorAnswerView,
   SupervisorAskView,
 } from '../../../headless/utils/supervisorPanelTypes'
-import { IconChevronRight } from '../../icons'
+import { FULL_AUTO_COPY } from '../../../headless/utils/fullAutoCardConstants'
+import { IconChevronRight, IconWarningTriangle } from '../../icons'
 import SupervisorFindingLine from './SupervisorFindingLine'
 
 export type SupervisorAskCardProps = {
@@ -20,7 +21,8 @@ export type SupervisorAskCardProps = {
 /**
  * A stop the supervisor hands to the person: the run, where it stopped, the
  * question, what its agent found — flagged when the work is already built,
- * the full text a press away — its answers ready, then Open run.
+ * the full text a press away — its answers ready, then Open run. One full
+ * auto handed over names the trigger that fired beside the title.
  */
 export default function SupervisorAskCard({ ask, onOpenRun, onAnswer }: SupervisorAskCardProps) {
   return (
@@ -29,7 +31,23 @@ export default function SupervisorAskCard({ ask, onOpenRun, onAnswer }: Supervis
       style={{ borderColor: 'var(--status-on_hold-soft-border)' }}
     >
       <div className="flex flex-col">
-        <span className="text-[14px] font-semibold text-(--text-primary)">{ask.title}</span>
+        <span className="flex flex-wrap items-center gap-2">
+          <span className="text-[14px] font-semibold text-(--text-primary)">{ask.title}</span>
+          {ask.trigger ? (
+            <span
+              title={FULL_AUTO_COPY.triggerTitle}
+              className="inline-flex shrink-0 items-center gap-1 rounded-full border px-2 text-[11px] font-semibold leading-[18px]"
+              style={{
+                background: 'var(--status-on_hold-soft-bg)',
+                color: 'var(--status-on_hold-soft-fg)',
+                borderColor: 'var(--status-on_hold-soft-border)',
+              }}
+            >
+              <IconWarningTriangle className="size-3" />
+              {ask.trigger}
+            </span>
+          ) : null}
+        </span>
         <span className="text-[12px] text-(--text-secondary)">
           {ask.scopeLabel} · {ask.where}
         </span>

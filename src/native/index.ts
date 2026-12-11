@@ -1459,6 +1459,11 @@ export {
 } from './compound/supervisor/SupervisorDrawer'
 export { default as QueueChip, type QueueChipProps } from './compound/supervisor/QueueChip'
 export {
+  default as FullAutoCard,
+  FullAutoChecks,
+  type FullAutoCardProps,
+} from './compound/supervisor/FullAutoCard'
+export {
   default as SupervisorSheet,
   type SupervisorSheetProps,
 } from './compound/supervisor/SupervisorSheet'

@@ -178,6 +178,59 @@ describe('supervisorPanelView', () => {
     ])
   })
 
+  it('keeps full auto’s answers off the Handled cards and on its own cards, an undo on its way read as done', () => {
+    const fullAuto = {
+      stopKind: 'permission' as const,
+      decision: 'act' as const,
+      answer: { choice: 'decline' as const, note: 'Nothing to prove with it.' },
+      why: 'Every test would skip.',
+      evidence: ['LIVE_TOKEN unset'],
+      checks: [],
+      targetKey: 'r9:permission:decline',
+    }
+    const record: SupervisorRecord = {
+      ...RECORD,
+      actions: [
+        ...RECORD.actions,
+        { id: 'f1', at: 8_000, kind: 'full-auto', what: 'Declined', runId: 'r9', fullAuto },
+      ],
+    }
+    const view = supervisorPanelView(record, [])
+    expect(view.actions.map((a) => a.id)).toEqual(['a4', 'a3', 'a1'])
+    expect(view.fullAuto.map((c) => [c.id, c.undo])).toEqual([['f1', 'available']])
+    expect(supervisorPanelView(record, [], { undoing: ['f1'] }).fullAuto[0]!.undo).toBe('undone')
+    expect(supervisorPanelView(undefined, []).fullAuto).toEqual([])
+  })
+
+  it('names the trigger on an ask full auto handed over, and only on that stop', () => {
+    const escalation = {
+      id: 'e1',
+      at: 6_000,
+      kind: 'asked' as const,
+      what: 'Needs you',
+      runId: 'r2',
+      parkedAt: 5_000,
+      fullAuto: {
+        stopKind: 'plan-gate' as const,
+        decision: 'escalate' as const,
+        trigger: 'dependency' as const,
+        why: 'A new package.',
+        evidence: [],
+        checks: [],
+        targetKey: 'r2:plan-gate:approve',
+      },
+    }
+    const earlier = {
+      ...escalation,
+      id: 'e0',
+      parkedAt: 1_000,
+      fullAuto: { ...escalation.fullAuto, trigger: 'cost' as const },
+    }
+    const record: SupervisorRecord = { ...RECORD, actions: [earlier, escalation] }
+    expect(supervisorPanelView(record, [STOP]).asks[0]!.trigger).toBe('T5 New dependency')
+    expect(supervisorPanelView(RECORD, [STOP]).asks[0]!.trigger).toBeUndefined()
+  })
+
   it('names the stop’s reason when it has no step', () => {
     const view = supervisorPanelView(RECORD, [{ ...STOP, stepName: undefined, stepId: undefined }])
     expect(view.asks[0]?.where).toBe('step-failed')
