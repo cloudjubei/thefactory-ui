@@ -8,7 +8,9 @@ import {
   readSupervisor,
   setSupervisorFallback,
   switchSupervisor,
+  undoSupervisorAction,
 } from '../api/supervisorApi'
+import { FULL_AUTO_COPY } from '../utils/fullAutoCardConstants'
 import { supervisorPanelView } from '../utils/supervisorPanel'
 import { SUPERVISOR_PANEL_COPY } from '../utils/supervisorPanelConstants'
 import type { SupervisorPanelView } from '../utils/supervisorPanelTypes'
@@ -31,6 +33,8 @@ export type UseSupervisor = {
   setFallbackModel: (model: ProcessRunModel | null) => void
   toggle: () => void
   refresh: () => void
+  /** Undo an answer full auto gave: shown undone at once, taken back when refused; one already undone, or not full auto's, sends nothing. */
+  undo: (actionId: string) => void
 }
 
 /**
@@ -189,6 +193,38 @@ export function useSupervisor(
     [scopeKey, update, fence],
   )
 
+  const undo = useCallback(
+    (actionId: string) => {
+      if (!scope || !scopeKey || scopeKey !== scopeKeyRef.current) return
+      const latest = supervisorCache.get(scopeKey)
+      const card =
+        latest &&
+        supervisorPanelView(latest.record, [], latest.picks).fullAuto.find((c) => c.id === actionId)
+      if (card?.undo !== 'available') return
+      const without = (s: SupervisorShown) => ({
+        ...s,
+        picks: { ...s.picks, undoing: (s.picks.undoing ?? []).filter((id) => id !== actionId) },
+      })
+      fence()
+      update(
+        scopeKey,
+        (s) =>
+          s && { ...s, picks: { ...s.picks, undoing: [...(s.picks.undoing ?? []), actionId] } },
+      )
+      undoSupervisorAction(scope, actionId)
+        .then((answer) => {
+          fence()
+          update(scopeKey, (s) => s && without({ ...s, record: answer }))
+        })
+        .catch((err: unknown) => {
+          fence()
+          update(scopeKey, (s) => s && without(s))
+          onErrorRef.current?.(extractErrorMessage(err, FULL_AUTO_COPY.undoFailed))
+        })
+    },
+    [scope, scopeKey, update, fence],
+  )
+
   const toggle = useCallback(() => {
     const latest = scopeKey ? supervisorCache.get(scopeKey) : undefined
     if (latest) setEnabled(!supervisorPanelView(latest.record, [], latest.picks).enabled)
@@ -202,5 +238,6 @@ export function useSupervisor(
     setFallbackModel,
     toggle,
     refresh,
+    undo,
   }
 }

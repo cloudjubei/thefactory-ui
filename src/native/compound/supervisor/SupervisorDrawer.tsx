@@ -7,6 +7,7 @@ import type { UseWorkQueue } from '../../../headless/hooks/useWorkQueue'
 import type { LaunchModelChipSlot } from '../../../headless/utils/launchAgentPickTypes'
 import { supervisorDrawerTabs, supervisorSlotMeter } from '../../../headless/utils/supervisorDrawer'
 import { SUPERVISOR_DRAWER_COPY } from '../../../headless/utils/supervisorDrawerConstants'
+import { FULL_AUTO_COPY } from '../../../headless/utils/fullAutoCardConstants'
 import type { SupervisorDrawerTab } from '../../../headless/utils/supervisorDrawerTypes'
 import { supervisorFallbackSlot } from '../../../headless/utils/supervisorPanel'
 import { SUPERVISOR_PANEL_COPY } from '../../../headless/utils/supervisorPanelConstants'
@@ -23,12 +24,14 @@ import { useNativeTheme } from '../../hooks/useNativeTheme'
 import { IconChat, IconChevronDown, IconShieldCheck } from '../../icons'
 import { Switch } from '../../primitives/Switch'
 import { ManagerOutcomeCardView, type ManagerCardLinks } from '../chat/ManagerCards'
+import FullAutoCard from './FullAutoCard'
 import SupervisorAskCard from './SupervisorAskCard'
 import SupervisorQueueList from './SupervisorQueueList'
 import { SUPERVISOR_SHEET_SCROLL_MARGIN } from './supervisorSheetConstants'
 
 export type SupervisorDrawerProps = {
-  supervisor: Pick<UseSupervisor, 'view' | 'error' | 'setEnabled' | 'setFallbackModel'>
+  supervisor: Pick<UseSupervisor, 'view' | 'error' | 'setEnabled' | 'setFallbackModel'> &
+    Partial<Pick<UseSupervisor, 'undo'>>
   queue: Pick<
     UseWorkQueue,
     'view' | 'candidates' | 'error' | 'moveUp' | 'moveDown' | 'remove' | 'add'
@@ -343,8 +346,34 @@ export default function SupervisorDrawer({
             />
           </View>
         ) : null}
+        {tab === 'actions' && view && view.fullAuto.length > 0 ? (
+          <View accessibilityLabel={FULL_AUTO_COPY.section} style={{ gap: 8 }}>
+            <Text
+              style={{
+                fontSize: 10,
+                fontWeight: '600',
+                letterSpacing: 0.6,
+                textTransform: 'uppercase',
+                color: theme.text.muted,
+              }}
+            >
+              {FULL_AUTO_COPY.section}
+            </Text>
+            {view.fullAuto.map((card) => (
+              <FullAutoCard
+                key={card.id}
+                card={card}
+                at={formatDateTime(new Date(card.at))}
+                {...(supervisor.undo ? { onUndo: supervisor.undo } : {})}
+                {...(onOpenRun && card.scope
+                  ? { onOpenRun: (runId: string) => onOpenRun(runId, card.scope!) }
+                  : {})}
+              />
+            ))}
+          </View>
+        ) : null}
         {tab === 'actions' && view ? (
-          view.actions.length === 0 ? (
+          view.actions.length === 0 && view.fullAuto.length === 0 ? (
             <Text style={quiet}>{SUPERVISOR_DRAWER_COPY.noActions}</Text>
           ) : (
             view.actions.map((action) => (

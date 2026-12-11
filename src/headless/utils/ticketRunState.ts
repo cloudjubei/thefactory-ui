@@ -115,9 +115,9 @@ function saidOfRun(run: ProcessRun, now: number): Said {
   return { state: line, tone, asks: false, live: section === 'running' || section === 'merging' }
 }
 
-function saidOfGroupRun(group: ProcessGroupRun, now: number): Said {
-  const { label, tone } = processGroupBadge(group, now)
-  switch (processGroupLiveState(group, now)) {
+function saidOfGroupRun(group: ProcessGroupRun): Said {
+  const { label, tone } = processGroupBadge(group)
+  switch (processGroupLiveState(group)) {
     case 'sign-off':
       return {
         state: TICKET_RUN_TEXT.waitingForYouAt(PROCESS_RUN_WORDS.signOff),
@@ -202,7 +202,6 @@ function groupCandidate(
   groupStoryId: string,
   groups: readonly ProcessGroupRun[] | undefined,
   done: boolean,
-  now: number,
 ): Candidate[] {
   const group = shownOf(groups, isProcessRunActive, done)
   if (!group) return []
@@ -210,7 +209,7 @@ function groupCandidate(
   const open: TicketRunOpen = { kind: 'group-run', groupRunId: group.id, groupStoryId }
   return [
     {
-      state: stateOf('group', saidOfGroupRun(group, now), card.body?.text ?? card.sub, open),
+      state: stateOf('group', saidOfGroupRun(group), card.body?.text ?? card.sub, open),
       at: group.updatedAt,
     },
   ]
@@ -243,7 +242,7 @@ export function ticketRunState(
     ...(story?.parts ?? []).flatMap((part) =>
       runCandidate('story', index.stories.get(storyKey(part.projectId, part.storyId)), done, now),
     ),
-    ...(story ? groupCandidate(story.id, index.groupRuns.get(story.id), done, now) : []),
+    ...(story ? groupCandidate(story.id, index.groupRuns.get(story.id), done) : []),
   ]
   return candidates.sort((a, b) => rank(a) - rank(b) || b.at - a.at)[0]?.state
 }

@@ -16,6 +16,7 @@ import {
   launchFakeDataMetadata,
   launchFakeDataOffered,
   launchProcessPickers,
+  launchManagerAsked,
   launchSupervisorAsked,
   launchSupervisorChoice,
   launchSupervisorMetadata,
@@ -28,6 +29,7 @@ import {
   processRunAskView,
   processTurnLimitOfView,
   startProcessRunGrantSummary,
+  useLaunchManager,
   useLaunchableProcesses,
   useStorylessProcesses,
   useProcessRunLaunch,
@@ -61,6 +63,7 @@ import BaseBranchChooser from './BaseBranchChooser'
 import LaunchCapsFields from './LaunchCapsFields'
 import LaunchFakeDataChoice from './LaunchFakeDataChoice'
 import LaunchGroupStoryChooser from './LaunchGroupStoryChooser'
+import LaunchManagerChip from './LaunchManagerChip'
 import LaunchSupervisorHint from './LaunchSupervisorHint'
 import ProcessLaunchFields from './ProcessLaunchFields'
 import ToolAskCard from './ToolAskCard'
@@ -141,6 +144,12 @@ export default function ProcessRunLaunchPanel({
   const [supervisorPick, setSupervisorPick] = useState<boolean | undefined>(undefined)
   const supervisorAsked = launchSupervisorAsked(runProposalArgs(grant))
   const supervisor = launchSupervisorChoice(supervisorPick, supervisorAsked)
+  const runChipSlot = launchModelChipSlotOf(chipSlot, summary)
+  const manager = useLaunchManager({
+    ...(scope ? { scope } : {}),
+    asked: launchManagerAsked(runProposalArgs(grant)),
+    runSlot: runChipSlot,
+  })
   const baseBranch = baseBranchChoice(form?.baseBranches, summary.baseBranch, basePick)
   const variantCount = (form?.inputs ?? [])
     .filter((input) => input.kind === 'variants')
@@ -170,6 +179,7 @@ export default function ProcessRunLaunchPanel({
               ...baseBranchMetadata(baseBranch),
               ...launchFakeDataMetadata(fakeData),
               ...launchSupervisorMetadata(supervisor, supervisorAsked),
+              ...manager.metadata,
               ...(groupStoryPick ? { groupStoryId: groupStoryPick } : {}),
             }
           : undefined,
@@ -206,7 +216,7 @@ export default function ProcessRunLaunchPanel({
         view={view}
         busy={busy}
         error={error ?? refused ?? null}
-        ready={draft !== undefined && launchCapsValid(capFields)}
+        ready={draft !== undefined && launchCapsValid(capFields) && manager.view.valid}
         {...(cardProblem !== undefined ? { problem: cardProblem } : {})}
         problemTone={refusal === undefined && draft ? processLaunchProblemTone(draft) : 'error'}
         {...(problemFields ? { problemFields } : {})}
@@ -247,7 +257,7 @@ export default function ProcessRunLaunchPanel({
               busy={busy}
               onChoose={setBasePick}
             />
-            {renderModelChip ? renderModelChip(launchModelChipSlotOf(chipSlot, summary)) : null}
+            {renderModelChip ? renderModelChip(runChipSlot) : null}
             <RunSupervisorSwitch on={supervisor} disabled={busy} onSwitch={setSupervisorPick} />
           </div>
           <LaunchSupervisorHint on={supervisor} />
@@ -264,6 +274,14 @@ export default function ProcessRunLaunchPanel({
             {...(worstCase ? { worstCase } : {})}
             busy={busy}
             onChange={(capKey, text) => setCapsTyped((prev) => ({ ...prev, [capKey]: text }))}
+          />
+          <LaunchManagerChip
+            view={manager.view}
+            modelSlot={manager.modelSlot}
+            {...(renderModelChip ? { renderModelChip } : {})}
+            busy={busy}
+            onLimit={manager.onLimit}
+            onAutonomy={manager.onAutonomy}
           />
         </div>
 

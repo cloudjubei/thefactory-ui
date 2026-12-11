@@ -12,6 +12,8 @@ export const PROCESS_ANSWER_CONTINUES: ReadonlySet<ProcessResumeChoice> = new Se
   'allow-site',
   'resolved',
   'more-info',
+  'decline',
+  'defer',
   'update-base',
   'resolve-base-conflict',
   'send-to-developer',
@@ -41,6 +43,8 @@ export const PROCESS_ANSWER_PENDING_LINES: Partial<Record<ProcessResumeChoice, s
   'change-proof': 'Changing the proof…',
   'split-follow-up': 'Moving the points…',
   'accept-dropped-change': 'Recording your answer…',
+  decline: 'Declining it…',
+  defer: 'Leaving it for later…',
 }
 
 /** What the card says while the base branch is brought in. */

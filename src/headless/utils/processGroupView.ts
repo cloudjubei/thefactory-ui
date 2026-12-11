@@ -125,11 +125,10 @@ export function groupSignOffCounts(
  */
 export function processGroupLiveState(
   group: ProcessGroupBadgeInput,
-  now: number = Date.now(),
 ): ProcessGroupLiveState | undefined {
   if (group.status === 'parked') {
     if (group.park?.reason === 'sign-off') return 'sign-off'
-    return processGroupRunStopHolder(group, now) === 'manager' ? 'running' : 'needs-you'
+    return processGroupRunStopHolder(group) === 'manager' ? 'running' : 'needs-you'
   }
   if (group.status !== 'running' && group.status !== 'pending') return undefined
   const ownSignOffs = !isProcessGroupOnBranch(group)
@@ -152,17 +151,14 @@ export function processGroupLiveState(
  * wait on other work "Waiting", and one that ended with some projects done
  * — merged or with nothing changed, never left out — "Partly done".
  */
-export function processGroupBadge(
-  group: ProcessGroupBadgeInput,
-  now: number = Date.now(),
-): {
+export function processGroupBadge(group: ProcessGroupBadgeInput): {
   label: string
   tone: ProcessStatusTone
 } {
-  if (group.park?.reason !== 'sign-off' && processGroupRunStopHolder(group, now) === 'manager') {
+  if (group.park?.reason !== 'sign-off' && processGroupRunStopHolder(group) === 'manager') {
     return { label: PROCESS_RUN_WORDS.managerOnIt, tone: PROCESS_LIVE_TONE }
   }
-  const live = processGroupLiveState(group, now)
+  const live = processGroupLiveState(group)
   if (live === 'sign-off') return { label: PROCESS_RUN_WORDS.signOff, tone: 'review' }
   if (live === 'needs-you') return { label: PROCESS_RUN_WORDS.needsYou, tone: 'on_hold' }
   if (live === 'waiting') return { label: PROCESS_RUN_WORDS.waiting, tone: 'queued' }
@@ -322,13 +318,10 @@ function cardBody(
  * choices its park offers, and — to try a failed merge again — the leg, on the
  * mode it was merged with (merge when none) and the modes it may take.
  */
-export function processGroupParkView(
-  group: ProcessGroupRun,
-  now: number = Date.now(),
-): ProcessGroupParkView | undefined {
+export function processGroupParkView(group: ProcessGroupRun): ProcessGroupParkView | undefined {
   const park = group.park
   if (group.status !== 'parked' || !park) return undefined
-  const hold = processGroupRunStopHolder(group, now) === 'manager' ? park.hold : undefined
+  const hold = processGroupRunStopHolder(group) === 'manager' ? park.hold : undefined
   const leg = park.legId ? group.legs.find((l) => l.id === park.legId) : undefined
   const retriesMerge = leg !== undefined && park.reason === 'integration-failed'
   return {

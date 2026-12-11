@@ -482,6 +482,7 @@ export function useBoardSupervisor(which: SupervisorCase): UseSupervisor {
     setFallbackModel,
     toggle: () => setEnabled((on) => !on),
     refresh: () => {},
+    undo: () => {},
   }
 }
 

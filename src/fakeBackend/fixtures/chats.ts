@@ -194,6 +194,9 @@ export function fakeChatSummaryOf({ messages = [], ...chat }: Chat): GetChatSumm
     messageCount: messages.length,
     messageTimes: messages.map(() => FAKE_AT),
     needsYouTimes: [],
-    interruptedToolCalls: 0,
+    interruptedToolCalls: messages.filter(
+      (m) =>
+        m.role === 'tool' && (m.toolResult?.type === 'running' || m.toolResult?.type === 'pending'),
+    ).length,
   }
 }

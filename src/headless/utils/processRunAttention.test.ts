@@ -774,10 +774,6 @@ describe('a run whose stop its manager has', () => {
       },
     },
   )
-  const off = parked(
-    { stepId: 'verify' },
-    { input: { manager: { enabled: false } }, manager: { turn } },
-  )
 
   it('sits under Running, reading “Manager on it” in the running tone, live', () => {
     for (const r of [nested, looking, signOffPreRead]) {
@@ -802,18 +798,17 @@ describe('a run whose stop its manager has', () => {
     expect(processRunWaitingCount([nested, looking, signOffPreRead], NOW)).toBe(0)
   })
 
-  it('needs the person again once the manager hands it on, is off, or its turn goes stale', () => {
+  it('needs the person again once the manager hands it on or its turn goes stale', () => {
     const stale = 500 + 3 * 60 * 60 * 1000
     for (const [r, now] of [
       [handedOn, NOW],
-      [off, NOW],
       [looking, stale],
     ] as const) {
       expect(processRunAttentionSection(r, now)).toBe('needs-you')
       expect(processRunBadge(r, now).label).toBe('Needs you')
     }
     expect(processRunAttentionSection(signOffPreRead, stale)).toBe('sign-off')
-    expect(processRunWaitingCount([handedOn, off, looking], stale)).toBe(3)
+    expect(processRunWaitingCount([handedOn, looking], stale)).toBe(2)
   })
 })
 
@@ -887,7 +882,7 @@ describe('a leg held for its group’s one sign-off', () => {
 
   it('waits whoever has the stop', () => {
     const managed = held({
-      manager: { enabled: true, status: 'looking', stopKey: 'x' } as ProcessRun['manager'],
+      manager: { status: 'looking', stopKey: 'x' } as ProcessRun['manager'],
     })
     expect(processRunAttentionSection(managed, NOW)).toBe('waiting')
   })

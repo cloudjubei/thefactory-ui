@@ -3,12 +3,14 @@ import type {
   ProcessManagerBriefCard,
   ProcessManagerChatCard,
   ProcessManagerEscalationCard,
+  ProcessManagerFullAutoCard,
   ProcessManagerInterventionCard,
   ProcessManagerPreReadCard,
   ReferenceTarget,
   ResourceLink,
 } from 'thefactory-tools/types'
 import { useManagerCardStanding } from '../../../headless/hooks/useManagerCardStanding'
+import { useRunChatFullAuto } from '../../../headless/hooks/useRunChatFullAuto'
 import type {
   ManagerInterventionStanding,
   ManagerPreReadStanding,
@@ -48,6 +50,7 @@ import {
 } from '../../icons'
 import Markdown from '../Markdown'
 import { CirclingNotice } from '../process/CirclingNotice'
+import FullAutoCard from '../supervisor/FullAutoCard'
 import ParkClosureLine from './ParkClosureLine'
 
 /** How a manager card renders references and in-app links in what it quotes. */
@@ -426,13 +429,30 @@ export function ManagerEscalationCardView({
   )
 }
 
-/**
- * A message's manager card drawn on its own — an outcome, or an escalation —
- * read live off the run it was posted for (`processRunId`), so what was
- * answered, settled or undone anywhere shows here at once. A brief is drawn by
- * its exchange.
- */
-export function ManagerCardView({
+/** A full-auto answer the run's chat was told of: live off its scope's record, with its undo. */
+function ManagerFullAutoCardView({
+  card,
+  processRunId,
+  at,
+}: {
+  card: ProcessManagerFullAutoCard
+  processRunId?: string
+  at?: string
+}) {
+  const { view, undo, error } = useRunChatFullAuto(card, processRunId)
+  return (
+    <div className="flex flex-col gap-1">
+      <FullAutoCard card={view} at={at ?? ''} {...(undo ? { onUndo: undo } : {})} />
+      {error ? (
+        <div role="alert" className="text-[12px] text-(--status-stuck-fg)">
+          {error}
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+function ManagerStandingCardView({
   card,
   processRunId,
   at,
@@ -440,7 +460,7 @@ export function ManagerCardView({
   links,
   children,
 }: {
-  card: Exclude<ProcessManagerChatCard, ProcessManagerBriefCard>
+  card: Exclude<ProcessManagerChatCard, ProcessManagerBriefCard | ProcessManagerFullAutoCard>
   /** The run the card was posted for — the top-level run keeping the manager's record. */
   processRunId?: string
   at?: string
@@ -469,5 +489,50 @@ export function ManagerCardView({
       {...(reply ? { reply } : {})}
       links={links}
     />
+  )
+}
+
+/**
+ * A message's manager card drawn on its own — an outcome, an escalation or a
+ * full-auto answer — read live off the run it was posted for
+ * (`processRunId`), so what was answered, settled or undone anywhere shows
+ * here at once. A brief is drawn by its exchange.
+ */
+export function ManagerCardView({
+  card,
+  processRunId,
+  at,
+  reply,
+  links,
+  children,
+}: {
+  card: Exclude<ProcessManagerChatCard, ProcessManagerBriefCard>
+  /** The run the card was posted for — the top-level run keeping the manager's record. */
+  processRunId?: string
+  at?: string
+  /** What the agent said at the end of the turn the card reports on. */
+  reply?: string
+  links: ManagerCardLinks
+  children?: ReactNode
+}) {
+  if (card.kind === 'full-auto') {
+    return (
+      <ManagerFullAutoCardView
+        card={card}
+        {...(processRunId ? { processRunId } : {})}
+        {...(at ? { at } : {})}
+      />
+    )
+  }
+  return (
+    <ManagerStandingCardView
+      card={card}
+      {...(processRunId ? { processRunId } : {})}
+      {...(at ? { at } : {})}
+      {...(reply ? { reply } : {})}
+      links={links}
+    >
+      {children}
+    </ManagerStandingCardView>
   )
 }

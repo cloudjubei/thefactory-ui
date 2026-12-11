@@ -331,7 +331,7 @@ describe('processTallyByProject', () => {
       expect(tally.get('p1')).toEqual({ running: 3, waiting: 0, failed: 0, unread: 0 })
     })
 
-    it('waits on the person once it waits on a card, its turn goes stale, or it is off', () => {
+    it('waits on the person once it waits on a card or its turn goes stale', () => {
       const waitingOn = [{ actionId: 'a', toolName: 'askUser', kind: 'question', at: 950 }]
       const tally = processTallyByProject(
         [
@@ -339,15 +339,10 @@ describe('processTallyByProject', () => {
             park: failedPark,
             manager: { turn: { ...turn, waitingOn } },
           }),
-          run('r2', 'p1', 'parked', {
-            park: failedPark,
-            manager: { turn },
-            input: { manager: { enabled: false } },
-          }),
         ],
         NOW,
       )
-      expect(tally.get('p1')).toEqual({ running: 0, waiting: 2, failed: 0, unread: 0 })
+      expect(tally.get('p1')).toEqual({ running: 0, waiting: 1, failed: 0, unread: 0 })
       const stale = processTallyByProject(
         [run('r1', 'p1', 'parked', { park: failedPark, manager: { turn } })],
         900 + 3 * 60 * 60 * 1000,

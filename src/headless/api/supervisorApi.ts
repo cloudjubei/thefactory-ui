@@ -1,5 +1,6 @@
 import type { ProcessRunModel, WorkQueueScope } from 'thefactory-tools/types'
 
+import { SUPERVISOR_PANEL_COPY } from '../utils/supervisorPanelConstants'
 import type { ScopeStop, SupervisorRecord } from '../utils/supervisorPanelTypes'
 import {
   getGroupSupervisor,
@@ -9,6 +10,8 @@ import {
   setGroupSupervisor,
   setOverseerSupervisor,
   setProjectSupervisor,
+  undoGroupSupervisorAction,
+  undoProjectSupervisorAction,
 } from './generated'
 
 /** A scope's supervisor: its switch, what it did, and its fallback model. */
@@ -61,4 +64,27 @@ export async function readScopeStops(scope: WorkQueueScope): Promise<ScopeStop[]
     throwOnError: true,
   })
   return (data as { stops: ScopeStop[] }).stops
+}
+
+/**
+ * Undo an answer full auto gave in a project or a group: it is never given
+ * there again and the stop is the person's. The answer is the scope's record
+ * as it is now; the Overseer keeps no full-auto answers.
+ */
+export async function undoSupervisorAction(
+  scope: WorkQueueScope,
+  actionId: string,
+): Promise<SupervisorRecord> {
+  if (scope.kind === 'overseer') throw new Error(SUPERVISOR_PANEL_COPY.noUndoHere)
+  const { data } =
+    scope.kind === 'project'
+      ? await undoProjectSupervisorAction({
+          path: { projectId: scope.projectId, actionId },
+          throwOnError: true,
+        })
+      : await undoGroupSupervisorAction({
+          path: { groupId: scope.groupId, actionId },
+          throwOnError: true,
+        })
+  return data as SupervisorRecord
 }

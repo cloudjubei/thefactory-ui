@@ -11,6 +11,7 @@ import {
   launchPlanningAsked,
   launchPlanningChoice,
   launchPlanningMetadata,
+  launchManagerAsked,
   launchSupervisorAsked,
   launchSupervisorChoice,
   launchSupervisorMetadata,
@@ -50,6 +51,7 @@ import {
   featureProcessMetadata,
   groupFeatureProcessChoice,
   groupFeatureProcessDefault,
+  useLaunchManager,
 } from '../../../headless'
 import { grantDecideErrorMessage } from '../../../headless/utils/pendingToolGrants'
 import { runProposalArgs } from '../../../headless/utils/runProposalView'
@@ -65,6 +67,7 @@ import FeatureProcessChooser from './FeatureProcessChooser'
 import LaunchFakeDataChoice from './LaunchFakeDataChoice'
 import LaunchPlanFirstToggle from './LaunchPlanFirstToggle'
 import LaunchSupervisorHint from './LaunchSupervisorHint'
+import LaunchManagerChip from './LaunchManagerChip'
 import { RunSupervisorSwitch } from '../process/RunSupervisorSwitch'
 import GroupLegLiveChecks from './GroupLegLiveChecks'
 import GroupLegLiveTests from './GroupLegLiveTests'
@@ -142,6 +145,11 @@ export default function GroupWorkLaunchPanel({
   const supervisor = launchSupervisorChoice(supervisorPick, supervisorAsked)
   const [liveCheckPicks, setLiveCheckPicks] = useState<GroupLaunchLiveCheckPicks>({})
   const [liveTestsOff, setLiveTestsOff] = useState<GroupLaunchLiveTestsOff>({})
+  const manager = useLaunchManager({
+    ...(launchGroupId ? { scope: { kind: 'group' as const, groupId: launchGroupId } } : {}),
+    asked: launchManagerAsked(runProposalArgs(grant)),
+    runSlot: chipSlot,
+  })
   const fakeData = groupLaunchFakeDataChoices(preview?.legs ?? [], fakeDataPicks)
   const [capsTyped, setCapsTyped] = useState<LaunchCapsTyped>({})
   const capFields = launchCapFields({
@@ -194,6 +202,7 @@ export default function GroupWorkLaunchPanel({
               ...groupLaunchFakeDataMetadata(preview?.legs ?? [], fakeDataPicks),
               ...launchPlanningMetadata(planning, planningAsked),
               ...launchSupervisorMetadata(supervisor, supervisorAsked),
+              ...manager.metadata,
               ...groupLaunchLiveCheckMetadata(preview?.legs ?? [], liveCheckPicks),
               ...groupLaunchLiveTestsMetadata(preview?.legs ?? [], liveTestsOff),
               ...(ticketMove ? { ticketMove } : {}),
@@ -216,7 +225,7 @@ export default function GroupWorkLaunchPanel({
         view={view}
         busy={busy}
         error={error}
-        ready={canStart && launchCapsValid(capFields)}
+        ready={canStart && launchCapsValid(capFields) && manager.view.valid}
         onApprove={() => decide('once')}
         onDeny={() => decide('deny')}
         onLater={onDecideLater}
@@ -435,6 +444,14 @@ export default function GroupWorkLaunchPanel({
             note={LAUNCH_CAPS_COPY.legsDefault}
             busy={busy}
             onChange={(key, text) => setCapsTyped((prev) => ({ ...prev, [key]: text }))}
+          />
+          <LaunchManagerChip
+            view={manager.view}
+            modelSlot={manager.modelSlot}
+            {...(renderModelChip ? { renderModelChip } : {})}
+            busy={busy}
+            onLimit={manager.onLimit}
+            onAutonomy={manager.onAutonomy}
           />
           <Textarea
             rows={2}
