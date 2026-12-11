@@ -1,4 +1,3 @@
-import { DEFAULT_PROCESS_MANAGER_SETTINGS } from 'thefactory-tools/constants'
 import type {
   DeploymentStep,
   ProcessGroupResumeInput,
@@ -370,6 +369,7 @@ import {
 import { FAKE_CONTEXT_READOUT } from './fixtures/chatContext'
 import { PLAY_INDEX } from './fixtures/design'
 import { FAKE_FEATURE_REQUESTS } from './fixtures/featureRequests'
+import { FAKE_MANAGER_DEFAULTS } from './fixtures/managerDefaults'
 import { BRANCHES, DONE_GIT, fakeGitBundle, LOG } from './fixtures/git'
 import { codeOnlyOverview } from './fixtures/knowledge'
 import { FAKE_DATA_SUBSCRIPTIONS, FAKE_SOURCE_RECORDS, TASK_SOURCE } from './fixtures/liveData'
@@ -1621,7 +1621,7 @@ function workQueueRoutes(queues: FakeWorkQueues): FakeRoute[] {
 
 /** A scope's manager defaults as the fake holds them: none of its own, the built-in ones in effect. */
 function managerDefaultsOf(scope: WorkQueueScope): GetOverseerManagerDefaultsResponse {
-  return { scope, defaults: {}, effective: DEFAULT_PROCESS_MANAGER_SETTINGS }
+  return { scope, defaults: {}, effective: FAKE_MANAGER_DEFAULTS }
 }
 
 /**
