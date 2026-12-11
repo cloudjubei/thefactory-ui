@@ -176,7 +176,7 @@ export default function FullAutoCard({ card, at, onUndo, onOpenRun }: FullAutoCa
       {card.undo === 'undone' ? (
         <div className="text-[12px] text-(--text-secondary)">
           <b className="font-semibold text-(--text-primary)">{FULL_AUTO_COPY.undone}</b> ·{' '}
-          {FULL_AUTO_COPY.undoneDetail}
+          {card.undoneDetail ?? FULL_AUTO_COPY.undoneDetail}
         </div>
       ) : null}
     </article>

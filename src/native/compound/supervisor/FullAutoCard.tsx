@@ -215,7 +215,7 @@ export default function FullAutoCard({ card, at, onUndo, onOpenRun }: FullAutoCa
           <Text style={{ fontWeight: '600', color: theme.text.primary }}>
             {FULL_AUTO_COPY.undone}
           </Text>
-          {` · ${FULL_AUTO_COPY.undoneDetail}`}
+          {` · ${card.undoneDetail ?? FULL_AUTO_COPY.undoneDetail}`}
         </Text>
       ) : null}
     </View>

@@ -13,22 +13,26 @@ import {
   type SupervisorDrawerTab,
   type SyncKVStorage,
 } from 'thefactory-ui/headless'
-import { ManagerTab, SegmentedControl, SupervisorDrawer } from 'thefactory-ui/web'
+import { FullAutoCard, ManagerTab, SegmentedControl, SupervisorDrawer } from 'thefactory-ui/web'
 import { WaitingCard } from '../../src/web/compound/process/ProcessPipeline'
 import type { Scene } from '../showcase/types'
 import {
   ASK_CASES,
   FULL_AUTO_CASES,
   FULL_AUTO_NOW,
+  RUN_CHAT_FULL_AUTO_CASES,
   askCase,
   askNoteFor,
   askWaitingView,
   fullAutoCase,
   fullAutoRun,
+  runChatFullAutoCase,
   useFullAutoRun,
   useFullAutoSupervisor,
+  useRunChatFullAutoCase,
   type AskCase,
   type FullAutoCase,
+  type RunChatFullAutoCase,
 } from './fullAutoFixtures'
 import { useBoardWorkQueue } from './supervisorQueueFixtures'
 
@@ -82,6 +86,18 @@ function Drawer({ tab }: { tab: SupervisorDrawerTab }) {
   )
 }
 
+const CHAT_TIME = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' })
+
+/** A run's own chat with full auto's card in it, as the case leaves it. */
+function RunChatCase({ which }: { which: RunChatFullAutoCase }) {
+  const { view, undo } = useRunChatFullAutoCase(which)
+  return (
+    <div className="flex w-full max-w-[720px] flex-col gap-3 rounded-lg border border-(--border-subtle) bg-(--surface-base) p-4">
+      <FullAutoCard card={view} at={CHAT_TIME.format(new Date(view.at))} onUndo={undo} />
+    </div>
+  )
+}
+
 /** A run's waiting card offering Decline or Defer, its composer open for the case's words. */
 function Ask({ which }: { which: AskCase }): ReactNode {
   const noteFor = askNoteFor(which)
@@ -119,9 +135,10 @@ function Ask({ which }: { which: AskCase }): ReactNode {
  * Web, no login:
  * - /?scene=full-auto-manager-tab&state=plan-gate|sign-off|declined|deferred|escalated|undone
  * - /?scene=full-auto-drawer&state=answers|asks
+ * - /?scene=full-auto-run-chat&state=told|reparked|ran|merged
  * - /?scene=defer-decline-asks&state=decline|decline-note|defer|defer-note
  *
- * Native: ?view=full-auto-manager-tab&full=…, ?view=full-auto-drawer&tab=…, ?view=defer-decline-asks&ask=…
+ * Native: ?view=full-auto-manager-tab&full=…, ?view=full-auto-drawer&tab=…, ?view=full-auto-run-chat&chat=…, ?view=defer-decline-asks&ask=…
  */
 export const FULL_AUTO_SCENES: Scene[] = [
   {
@@ -170,6 +187,30 @@ export const FULL_AUTO_SCENES: Scene[] = [
         render: () => <Drawer tab="asks" />,
       },
     ],
+  },
+  {
+    id: 'full-auto-run-chat',
+    title: 'Run chat: full-auto answers',
+    component: 'ManagerCards · FullAutoCard',
+    group: 'Process',
+    description:
+      'Each answer full auto gives is also a card in the run’s own chat, the same card as on the Manager tab, kept live: Undo here or anywhere shows at once. Once undone it says what the undo reached: the stop waits for you again when nothing ran past it; otherwise the steps that already ran, or the merge, stay and are named.',
+    states: RUN_CHAT_FULL_AUTO_CASES.map((item) => ({
+      id: item.id,
+      title: item.label,
+      description: item.note,
+      render: () => <RunChatCase key={item.id} which={item.id} />,
+    })),
+    controls: [
+      {
+        id: 'chat',
+        label: 'Run chat',
+        kind: 'choice',
+        options: RUN_CHAT_FULL_AUTO_CASES.map(({ id, label }) => ({ id, label })),
+        default: 'told',
+      },
+    ],
+    play: (values) => <RunChatCase key={values.chat} which={runChatFullAutoCase(values.chat)} />,
   },
   {
     id: 'defer-decline-asks',

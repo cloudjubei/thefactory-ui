@@ -5,13 +5,19 @@ import {
 import type {
   ProcessFullAutoAnswer,
   ProcessFullAutoTriggerCheck,
+  ProcessManagerFullAutoCard,
   ProcessResumeChoice,
   ProcessRun,
   WorkScope,
 } from 'thefactory-tools/types'
 import { processRunManagerSettings } from 'thefactory-tools/utils'
 
-import { FULL_AUTO_STOP_LABELS, FULL_AUTO_TRIGGER_TAG } from './fullAutoCardConstants'
+import {
+  FULL_AUTO_COPY,
+  FULL_AUTO_STOP_LABELS,
+  FULL_AUTO_TRIGGER_TAG,
+  FULL_AUTO_UNDO_REACHED,
+} from './fullAutoCardConstants'
 import type { FullAutoCardView, FullAutoCheckView } from './fullAutoCardTypes'
 import { PROCESS_GROUP_MODE_LABELS } from './processGroupViewConstants'
 import { PROCESS_SIGNOFF_DECISION_VIEW } from './processSignoffRecordConstants'
@@ -34,6 +40,12 @@ function answerHeadline(answer: Pick<ProcessFullAutoAnswer, 'choice' | 'label' |
   const decided = PROCESS_SIGNOFF_DECISION_VIEW[answer.choice as ProcessResumeChoice]
   const said = decided?.label ?? answer.label ?? answer.choice
   return answer.integration ? `${said} · ${PROCESS_GROUP_MODE_LABELS[answer.integration]}` : said
+}
+
+function undoneDetail(reached: SupervisorAction['undoOutcome']): string {
+  return reached
+    ? FULL_AUTO_UNDO_REACHED[reached.outcome](reached.steps ?? [])
+    : FULL_AUTO_COPY.undoneDetail
 }
 
 /**
@@ -74,6 +86,7 @@ export function fullAutoCardView(
     filed: answered && action.result ? action.result.split('\n').filter(Boolean) : [],
     undo: !answered ? 'none' : undone ? 'undone' : 'available',
     ...(action.undoneAt !== undefined ? { undoneAt: action.undoneAt } : {}),
+    ...(answered && undone ? { undoneDetail: undoneDetail(action.undoOutcome) } : {}),
     ...(action.runId ? { runId: action.runId } : {}),
     ...(action.rootRunId ? { rootRunId: action.rootRunId } : {}),
     ...(action.projectId ? { scope: { kind: 'project', projectId: action.projectId } } : {}),
@@ -88,6 +101,32 @@ export function fullAutoCards(
   return (actions ?? [])
     .flatMap((a) => fullAutoCardView(a, undoing.includes(a.id)) ?? [])
     .sort((a, b) => b.at - a.at)
+}
+
+/**
+ * The full-auto answer a run's chat was told of (`card`, posted for the
+ * top-level run `rootRunId`), as its card shows it: live off the scope's
+ * record (`cards`) when it is there, so an undo anywhere shows at once; else
+ * as the chat was told it, its undo still offered. Pure.
+ */
+export function fullAutoChatCardView(
+  card: ProcessManagerFullAutoCard,
+  rootRunId: string | undefined,
+  cards: readonly FullAutoCardView[],
+): FullAutoCardView {
+  const live = cards.find((c) => c.id === card.actionId)
+  if (live) return live
+  return fullAutoCardView({
+    id: card.actionId,
+    at: card.at,
+    kind: 'full-auto',
+    what: card.record.why,
+    runId: card.runId,
+    ...(rootRunId ? { rootRunId } : {}),
+    parkedAt: card.parkedAt,
+    ...(card.record.answer ? { choice: card.record.answer.choice } : {}),
+    fullAuto: card.record,
+  })!
 }
 
 /** The cards about one run: as the top-level run, or as the run that stopped. Pure. */

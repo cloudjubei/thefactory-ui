@@ -7349,6 +7349,7 @@ export { useSupervisor, type UseSupervisor, type UseSupervisorOptions } from './
 export { useSupervisorDrawer } from './hooks/useSupervisorDrawer'
 export { useRunSupervisorFinding } from './hooks/useRunSupervisorFinding'
 export { useRunFullAuto, type UseRunFullAuto } from './hooks/useRunFullAuto'
+export { useRunChatFullAuto, type UseRunChatFullAuto } from './hooks/useRunChatFullAuto'
 export * from './utils/launchPlanning'
 export * from './utils/launchPlanningConstants'
 export type * from './utils/launchPlanningTypes'

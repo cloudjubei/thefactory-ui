@@ -1,14 +1,18 @@
 import { useMemo, useState } from 'react'
 import type {
   ProcessFullAutoTriggerCheck,
+  ProcessManagerFullAutoCard,
   ProcessPlan,
   ProcessRun,
   ProcessWaitingAsk,
 } from 'thefactory-tools/types'
 import {
+  fullAutoCards,
+  fullAutoChatCardView,
   processWaitingView,
   supervisorPanelView,
   runFullAutoCards,
+  type FullAutoCardView,
   type ProcessWaitingView,
   type ScopeStop,
   type SupervisorAction,
@@ -420,3 +424,80 @@ export function askWaitingView(which: AskCase): ProcessWaitingView {
 /** The choice whose note composer a case opens with. */
 export const askNoteFor = (which: AskCase): 'decline' | 'defer' | undefined =>
   which === 'decline-note' ? 'decline' : which === 'defer-note' ? 'defer' : undefined
+
+export type RunChatFullAutoCase = 'told' | 'reparked' | 'ran' | 'merged'
+
+export const RUN_CHAT_FULL_AUTO_CASES: readonly {
+  id: RunChatFullAutoCase
+  label: string
+  note: string
+}[] = [
+  {
+    id: 'told',
+    label: 'In the run’s chat',
+    note: 'Full auto approved the plan: the run’s own chat shows the same card as the Manager tab, with its checks and Undo.',
+  },
+  {
+    id: 'reparked',
+    label: 'Undone: the stop is back',
+    note: 'Nothing ran past the plan gate yet, so Undo put the stop back: the card says it waits for you again.',
+  },
+  {
+    id: 'ran',
+    label: 'Undone after work ran',
+    note: 'The run had already moved on: the card names the steps that ran, which stay.',
+  },
+  {
+    id: 'merged',
+    label: 'Undone after the merge',
+    note: 'The sign-off was approved and merged: the merge stays, and the card says a merge is not undone here.',
+  },
+]
+
+export const runChatFullAutoCase = (value: string | null | undefined): RunChatFullAutoCase =>
+  RUN_CHAT_FULL_AUTO_CASES.find((c) => c.id === value)?.id ?? 'told'
+
+const RUN_CHAT_ACTIONS: Record<RunChatFullAutoCase, SupervisorAction> = {
+  told: PLAN_GATE,
+  reparked: {
+    ...PLAN_GATE,
+    undoneAt: FULL_AUTO_NOW - MINUTE,
+    undoOutcome: { outcome: 'reparked' },
+  },
+  ran: {
+    ...PLAN_GATE,
+    undoneAt: FULL_AUTO_NOW - MINUTE,
+    undoOutcome: { outcome: 'ran', steps: ['implement', 'checks'] },
+  },
+  merged: { ...APPROVE, undoneAt: FULL_AUTO_NOW - MINUTE, undoOutcome: { outcome: 'merged' } },
+}
+
+/** The card the run's chat was told of in the case, as the backend writes it. */
+export function runChatFullAutoCard(which: RunChatFullAutoCase): ProcessManagerFullAutoCard {
+  const action = RUN_CHAT_ACTIONS[which]
+  return {
+    kind: 'full-auto',
+    actionId: action.id,
+    runId: action.runId!,
+    parkedAt: action.parkedAt!,
+    at: action.at,
+    record: action.fullAuto!,
+  }
+}
+
+/** The card a run's chat shows in the case: as told while unread, else live off the record; Undo changing it in the page. */
+export function useRunChatFullAutoCase(which: RunChatFullAutoCase): {
+  view: FullAutoCardView
+  undo: (id: string) => void
+} {
+  const [undone, setUndone] = useState<readonly string[]>([])
+  return useMemo(() => {
+    const record = { ...fullAutoRecord('plan-gate'), actions: [RUN_CHAT_ACTIONS[which]] }
+    const cards =
+      which === 'told' && undone.length === 0 ? [] : fullAutoCards(record.actions, undone)
+    return {
+      view: fullAutoChatCardView(runChatFullAutoCard(which), RUN_ID, cards),
+      undo: (id: string) => setUndone((now) => [...now, id]),
+    }
+  }, [which, undone])
+}

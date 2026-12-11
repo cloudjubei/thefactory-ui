@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import type { ProcessFullAutoTriggerCheck } from 'thefactory-tools/types'
 
-import { fullAutoCards, fullAutoCardView, runFullAutoCards, runFullAutoScope } from './fullAutoCard'
-import { FULL_AUTO_COPY } from './fullAutoCardConstants'
+import {
+  fullAutoCards,
+  fullAutoCardView,
+  fullAutoChatCardView,
+  runFullAutoCards,
+  runFullAutoScope,
+} from './fullAutoCard'
+import { FULL_AUTO_COPY, FULL_AUTO_UNDO_REACHED } from './fullAutoCardConstants'
 import type { SupervisorAction } from './supervisorPanelTypes'
 
 const clean = (trigger: ProcessFullAutoTriggerCheck['trigger']): ProcessFullAutoTriggerCheck => ({
@@ -162,6 +168,24 @@ describe('fullAutoCardView', () => {
     expect(fullAutoCardView(SIGN_OFF, true)!.undo).toBe('undone')
   })
 
+  it.each([
+    [{ outcome: 'reparked' as const }, FULL_AUTO_UNDO_REACHED.reparked([])],
+    [
+      { outcome: 'ran' as const, steps: ['implement', 'checks'] },
+      'Already ran: implement, checks. That stays.',
+    ],
+    [{ outcome: 'ran' as const }, FULL_AUTO_UNDO_REACHED.ran([])],
+    [{ outcome: 'merged' as const }, FULL_AUTO_UNDO_REACHED.merged([])],
+  ])('says what undoing it reached: %j', (undoOutcome, detail) => {
+    expect(fullAutoCardView({ ...SIGN_OFF, undoneAt: 9_000, undoOutcome })!.undoneDetail).toBe(
+      detail,
+    )
+  })
+
+  it('says only that it is undone while the undo is on its way', () => {
+    expect(fullAutoCardView(SIGN_OFF, true)!.undoneDetail).toBe(FULL_AUTO_COPY.undoneDetail)
+  })
+
   it('makes no card of what full auto did not decide: plain actions, a refusal, a kind with no record', () => {
     expect(PLAIN.map((a) => fullAutoCardView(a))).toEqual([
       undefined,
@@ -223,9 +247,40 @@ describe('runFullAutoScope', () => {
   })
 })
 
+describe('fullAutoChatCardView', () => {
+  const card = {
+    kind: 'full-auto' as const,
+    actionId: 'fa-1',
+    runId: 'leg-1',
+    parkedAt: 2_500,
+    at: 3_000,
+    record: SIGN_OFF.fullAuto!,
+  }
+
+  it('shows the answer a run’s chat was told of, from the scope’s record while it is there', () => {
+    const live = fullAutoCardView({ ...SIGN_OFF, undoneAt: 9_000 })!
+    expect(fullAutoChatCardView(card, 'root-1', [live])).toBe(live)
+  })
+
+  it('shows it as the chat was told while the record is not read, its undo still offered', () => {
+    expect(fullAutoChatCardView(card, 'root-1', [])).toMatchObject({
+      id: 'fa-1',
+      at: 3_000,
+      kind: 'answered',
+      stop: 'Sign-off',
+      runId: 'leg-1',
+      rootRunId: 'root-1',
+      undo: 'available',
+    })
+  })
+})
+
 describe('FULL_AUTO_COPY', () => {
   it('keeps its words short and never says land', () => {
-    for (const words of Object.values(FULL_AUTO_COPY)) {
+    for (const words of [
+      ...Object.values(FULL_AUTO_COPY),
+      ...Object.values(FULL_AUTO_UNDO_REACHED).map((say) => say(['implement'])),
+    ]) {
       expect(words.length).toBeLessThan(70)
       expect(words.toLowerCase()).not.toMatch(/\bland/)
     }
