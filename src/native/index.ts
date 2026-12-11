@@ -1479,6 +1479,7 @@ export {
   default as LaunchManagerChip,
   type LaunchManagerChipProps,
 } from './compound/chat/LaunchManagerChip'
+export { default as ManagerTab, type ManagerTabProps } from './compound/process/ManagerTab'
 export {
   default as StoryReadinessBadge,
   type StoryReadinessBadgeProps,

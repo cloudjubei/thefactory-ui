@@ -1,6 +1,7 @@
 import { processManagerSettingsProblem } from 'thefactory-tools/utils'
 import type {
   ProcessManagerAutonomy,
+  ProcessManagerLimitKey,
   ProcessManagerLimits,
   ProcessManagerSettingsInput,
   ProcessRunModel,
@@ -18,7 +19,6 @@ import type {
   LaunchManagerMetadataInput,
   LaunchManagerView,
   LaunchManagerViewInput,
-  ProcessManagerLimitKey,
 } from './launchManagerTypes'
 import { LAUNCH_CAP_MINUTE_MS } from './processLaunchCapsConstants'
 import { processManagerSummary } from './processManagerView'
