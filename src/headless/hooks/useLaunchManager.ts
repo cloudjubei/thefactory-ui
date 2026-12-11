@@ -16,10 +16,7 @@ import {
   launchManagerView,
 } from '../utils/launchManager'
 import { LAUNCH_MANAGER_OVERSEER_SCOPE } from '../utils/launchManagerConstants'
-import type {
-  LaunchManagerMetadata,
-  LaunchManagerView,
-} from '../utils/launchManagerTypes'
+import type { LaunchManagerMetadata, LaunchManagerView } from '../utils/launchManagerTypes'
 import type { LaunchModelChipSlot } from '../utils/launchAgentPickTypes'
 import { useLaunchAgentPick } from './useLaunchAgentPick'
 

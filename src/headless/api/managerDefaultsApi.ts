@@ -12,7 +12,10 @@ export async function readEffectiveManagerDefaults(
 ): Promise<ProcessManagerSettings> {
   const { data } =
     scope.kind === 'project'
-      ? await getProjectManagerDefaults({ path: { projectId: scope.projectId }, throwOnError: true })
+      ? await getProjectManagerDefaults({
+          path: { projectId: scope.projectId },
+          throwOnError: true,
+        })
       : scope.kind === 'group'
         ? await getGroupManagerDefaults({ path: { groupId: scope.groupId }, throwOnError: true })
         : await getOverseerManagerDefaults({ throwOnError: true })

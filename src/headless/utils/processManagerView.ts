@@ -10,11 +10,18 @@ import {
   processRunManagerSettings,
   processRunModel,
 } from 'thefactory-tools/utils'
-import type { ProcessManagerAutonomy, ProcessManagerLimits, ProcessRun } from 'thefactory-tools/types'
+import type {
+  ProcessManagerAutonomy,
+  ProcessManagerLimits,
+  ProcessRun,
+} from 'thefactory-tools/types'
 
 import { LAUNCH_MANAGER_COPY, PROCESS_MANAGER_AUTONOMY_OPTIONS } from './launchManagerConstants'
 import { durationLabel } from './processLaunchCaps'
-import { PROCESS_MANAGER_ESCALATED_STATUS, PROCESS_MANAGER_HANDED_ON } from './processManagerViewConstants'
+import {
+  PROCESS_MANAGER_ESCALATED_STATUS,
+  PROCESS_MANAGER_HANDED_ON,
+} from './processManagerViewConstants'
 import type { ProcessRunManagerView } from './processManagerViewTypes'
 import { runModelShortLabel } from './runModelChange'
 import { timeAgo } from './time'
@@ -58,7 +65,9 @@ export function processRunManagerView(run: ProcessRun, now: number): ProcessRunM
   const preRead =
     run.status === 'parked' && run.park?.reason === 'gate' ? manager?.preRead : undefined
   return {
-    label: LAUNCH_MANAGER_COPY.chip(model ? runModelShortLabel(model) : LAUNCH_MANAGER_COPY.runModel),
+    label: LAUNCH_MANAGER_COPY.chip(
+      model ? runModelShortLabel(model) : LAUNCH_MANAGER_COPY.runModel,
+    ),
     detail: processManagerSummary(settings.autonomy, settings.limits),
     ...(state === 'looking'
       ? { status: { state, text: PROCESS_MANAGER_STATUS_LOOKING } }
