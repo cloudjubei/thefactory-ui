@@ -1,5 +1,7 @@
 import type { AxiosAdapter, InternalAxiosRequestConfig } from 'axios'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { FACTORY_CLIENT_HEADER, PROCESS_DECISION_CLIENTS } from 'thefactory-tools/constants'
+import type { ProcessDecisionClient } from 'thefactory-tools/types'
 import { configureBackendClient } from './bootstrap'
 import { client } from './generated/client.gen'
 import { recordingTaps } from './RecordingTaps'
@@ -32,7 +34,11 @@ function scriptAdapter(replies: Reply[]) {
   return { adapter, seen }
 }
 
-function configure(replies: Reply[]) {
+function configure(
+  replies: Reply[],
+  app: ProcessDecisionClient = 'web',
+  getToken: () => string | null = () => 'tok',
+) {
   const callbacks = {
     onUnauthorized: vi.fn(),
     onAuthorized: vi.fn(),
@@ -40,7 +46,8 @@ function configure(replies: Reply[]) {
   }
   const eject = configureBackendClient({
     baseUrl: 'http://backend:7001/',
-    getToken: () => 'tok',
+    getToken,
+    client: app,
     ...callbacks,
   })
   const script = scriptAdapter(replies)
@@ -163,5 +170,32 @@ describe('configureBackendClient', () => {
     await get()
     expect(emit).not.toHaveBeenCalled()
     emit.mockRestore()
+  })
+
+  it('names the app on every request, signed in or not, whatever the method', async () => {
+    for (const app of PROCESS_DECISION_CLIENTS) {
+      for (const token of ['tok', null]) {
+        const api = configure([{ status: 200 }, { status: 200 }, { status: 200 }], app, () => token)
+        eject = api.eject
+        await get()
+        await client.post({ url: '/api/v1/chats', body: { a: 1 }, throwOnError: true })
+        await client.get({ url: '/api/v1/process-runs/run-1', throwOnError: true })
+        expect(api.seen.map((config) => config.headers.get(FACTORY_CLIENT_HEADER))).toEqual([
+          app,
+          app,
+          app,
+        ])
+        expect(api.seen[0].headers.get('Authorization') ?? null).toBe(token && `Bearer ${token}`)
+        eject()
+      }
+    }
+  })
+
+  it('names only the app it was last configured for', async () => {
+    eject = configure([], 'desktop').eject
+    const api = configure([{ status: 200 }], 'mobile')
+    eject = api.eject
+    await get()
+    expect(api.seen[0].headers.get(FACTORY_CLIENT_HEADER)).toBe('mobile')
   })
 })

@@ -30,6 +30,8 @@ export interface ConfigureBackendClientOptions {
   onAuthorized: () => void
   /** A call was refused because the backend is still starting; reports its progress. */
   onStarting: (startup: BackendStartup) => void
+  /** The app this is, named on every request so the backend's request log can tell the apps apart. */
+  client: ProcessDecisionClient
 }
 
 export interface ApiContextValue {
@@ -110,6 +112,7 @@ export function ApiProvider({
       onUnauthorized: () => authRef.current.markUnauthorized(),
       onAuthorized: () => authRef.current.clearUnauthorized(),
       onStarting: (startup) => setStartupStatus({ ready: false, startup }),
+      client,
     })
     configuredBaseUrlRef.current = apiBaseUrl
   }

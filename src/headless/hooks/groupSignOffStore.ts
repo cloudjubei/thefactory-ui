@@ -267,23 +267,32 @@ export class GroupSignOffStore extends SignOffOutputsStore<GroupSignOffData, Gro
 
   /**
    * Complete, shown at once: the view says it is completing before the answer
-   * comes, and goes back to how it was, with why, when it is refused. Sent once
-   * however often it is pressed; nothing is sent unless the sign-off offers it.
+   * comes, and goes back to how it was, with why, when it is refused. On a run
+   * awaiting review it takes the review over, which the view sets aside at
+   * once. Sent once however often it is pressed; nothing is sent unless the
+   * sign-off offers it.
    */
   complete = async (): Promise<boolean> => {
     const before = this._state.data
+    const takesOver = before?.reviewHandoff?.review?.status === 'awaiting-review'
     if (
       this._state.acting ||
       !before?.complete ||
       before.complete.completing ||
       before.complete.unpublished?.length ||
-      before.reviewHandoff?.offered
+      (before.reviewHandoff?.offered && !takesOver)
     ) {
       return false
     }
+    const { reviewHandoff, ...rest } = before
     return this._optimistic(
       'complete',
-      { ...before, canDecide: false, complete: { ...before.complete, completing: true } },
+      {
+        ...rest,
+        ...(reviewHandoff && !takesOver ? { reviewHandoff } : {}),
+        canDecide: false,
+        complete: { ...before.complete, completing: true },
+      },
       () => completeGroupSignOff(this._groupRunId, { decidedVia: this._client() }),
       GROUP_SIGN_OFF_COMPLETE_TEXT.failed,
     )

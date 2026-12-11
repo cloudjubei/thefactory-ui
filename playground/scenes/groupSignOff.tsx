@@ -472,6 +472,7 @@ type Board = {
   outputActions?: SignOffOutputActions
   handoffFlags?: ComponentProps<typeof GroupSignOff>['handoffFlags']
   handoffAdd?: ComponentProps<typeof GroupSignOff>['handoffAdd']
+  onComplete?: () => Promise<boolean>
 }
 
 function signOffBoard({
@@ -492,6 +493,7 @@ function signOffBoard({
   outputActions = actions,
   handoffFlags,
   handoffAdd,
+  onComplete = refused,
 }: Board) {
   return (
     <GroupSignOff
@@ -502,7 +504,7 @@ function signOffBoard({
       {...(handoffAdd ? { handoffAdd } : {})}
       onDecide={refused}
       onDeliverHandoff={onDeliverHandoff}
-      onComplete={refused}
+      onComplete={onComplete}
       onHoldComplete={refused}
       onResumeComplete={refused}
       onRetry={refused}
@@ -532,6 +534,7 @@ function ReviewHandoffBoard({ id }: { id: ReviewHandoffCase }) {
         view: demo.data,
         held: demo.state,
         onDeliverHandoff: demo.deliver,
+        onComplete: demo.complete,
         outputActions: demo.outputActions,
         ...(demo.flags ? { handoffFlags: demo.flags } : {}),
         handoffAdd: { upload: HANDOFF_UPLOAD, ...(demo.addOpen ? { open: true } : {}) },
@@ -1209,7 +1212,9 @@ export const GROUP_SIGN_OFF_SCENES: Scene[] = [
         id: `handoff-${id}`,
         title: `Review handoff · ${id}`,
         description:
-          'Playground server snapshot. Send simulates a refusal, Retry and Confirm posted start review tracking. No Slack messages are sent.',
+          id === 'merge-myself'
+            ? 'Playground server snapshot of a run awaiting review that Complete is offered on. Merge it myself asks first, then shows the Complete under way. Nothing is merged.'
+            : 'Playground server snapshot. Send simulates a refusal, Retry and Confirm posted start review tracking. No Slack messages are sent.',
         render: () => page(<ReviewHandoffBoard key={id} id={id} />),
       })),
       {

@@ -40,6 +40,7 @@ import ParkNoteComposer from '../ParkNoteComposer'
 import RunNeedsYouCard from '../RunNeedsYouCard'
 import type { StorySignoffExtraChip } from '../StorySignoffReview'
 import GroupRecordingPanel, { type GroupRecordingControls } from './GroupRecordingPanel'
+import GroupMergeMyself from './GroupMergeMyself'
 import GroupReviewHandoff from './GroupReviewHandoff'
 import SignOffBaseNote from './SignOffBaseNote'
 import SignOffOutputPanel from './SignOffOutputPanel'
@@ -350,6 +351,9 @@ function Decision({
       )}
       {screen.unsaved.length > 0 ? (
         <Alert variant="info">{GROUP_SIGN_OFF_TEXT.unsaved(screen.unsaved.join(' and '))}</Alert>
+      ) : null}
+      {screen.mergeMyself && onComplete ? (
+        <GroupMergeMyself view={screen.mergeMyself} busy={busy} onMerge={onComplete} />
       ) : null}
       {screen.completeBlocked && !noting ? (
         <div className="flex flex-col gap-2">

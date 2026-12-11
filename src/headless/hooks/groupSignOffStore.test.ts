@@ -1230,6 +1230,72 @@ describe('Complete', () => {
   })
 })
 
+describe('Complete on a run awaiting review', () => {
+  const offered = { pullRequests: 2, ticketKey: 'ZNR-859', moveTo: 'In QA' }
+  const review = {
+    id: 'review',
+    at: 1,
+    by: 'person' as const,
+    held: {},
+    status: 'awaiting-review' as const,
+    legs: {},
+    observations: {},
+  }
+  const handoff = (status: 'awaiting-review' | 'complete' = 'awaiting-review') => ({
+    offered: true,
+    delivery: 'posted' as const,
+    problems: [],
+    review: { ...review, status },
+  })
+  const awaiting = async (reviewHandoff: GroupSignOffData['reviewHandoff'] = handoff()) => {
+    api.readGroupSignOff.mockResolvedValueOnce(
+      view('a', { canDecide: false, complete: offered, reviewHandoff }),
+    )
+    const s = store()
+    await s.refresh()
+    return s
+  }
+
+  it('shows it completing at once, the review set aside, and sends who took it', async () => {
+    const s = await awaiting()
+    const completing = deferred<unknown>()
+    api.completeGroupSignOff.mockReturnValueOnce(completing.promise)
+    api.readGroupSignOff.mockResolvedValueOnce(
+      view('a', { canDecide: false, complete: { ...offered, completing: true } }),
+    )
+    const sent = s.complete()
+    expect(s.getState().acting).toBe('complete')
+    expect(s.getState().data?.complete).toEqual({ ...offered, completing: true })
+    expect(s.getState().data).not.toHaveProperty('reviewHandoff')
+    completing.resolve({ id: 'g1' })
+    expect(await sent).toBe(true)
+    expect(api.completeGroupSignOff).toHaveBeenCalledWith('g1', { decidedVia: 'web' })
+  })
+
+  it('puts the review back, saying why, when it is refused', async () => {
+    const s = await awaiting()
+    api.completeGroupSignOff.mockRejectedValueOnce(refused(400, 'web already merged on the host.'))
+    api.readGroupSignOff.mockResolvedValueOnce(
+      view('a', { canDecide: false, complete: offered, reviewHandoff: handoff() }),
+    )
+    expect(await s.complete()).toBe(false)
+    expect(s.getState().actionError).toBe('web already merged on the host.')
+    expect(s.getState().data?.reviewHandoff?.review?.status).toBe('awaiting-review')
+    expect(s.getState().data?.complete?.completing).toBeUndefined()
+  })
+
+  it('sends nothing for a handoff offered but not sent, nor one already complete', async () => {
+    for (const reviewHandoff of [
+      { offered: true, delivery: 'ready' as const, problems: [] },
+      handoff('complete'),
+    ]) {
+      const s = await awaiting(reviewHandoff)
+      expect(await s.complete()).toBe(false)
+    }
+    expect(api.completeGroupSignOff).not.toHaveBeenCalled()
+  })
+})
+
 describe('holding and resuming a Complete', () => {
   const completing = { pullRequests: 2, completing: true as const }
   const under = async (complete: GroupSignOffData['complete'] = completing) => {

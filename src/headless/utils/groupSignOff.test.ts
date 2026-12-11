@@ -22,6 +22,7 @@ import {
   recordingSaveRewritesDrafts,
 } from './groupRecording'
 import {
+  GROUP_HANDOFF_MERGE_TEXT,
   GROUP_SIGN_OFF_CHOICE_TEXT,
   GROUP_SIGN_OFF_COMPLETE_TEXT,
   GROUP_SIGN_OFF_TEXT,
@@ -836,6 +837,98 @@ describe('groupSignOffScreen', () => {
       expect(screen.repos[1]?.link?.url).toBe(pullRequest.url)
     },
   )
+
+  describe('merging a handed-off run yourself', () => {
+    const noBase = ({ baseRef: _base, ...rest }: GroupSignOffRepo): GroupSignOffRepo => rest
+    const awaiting = (over: Partial<GroupSignOffData> = {}) =>
+      data({
+        canDecide: false,
+        repos: [repo('be', { baseRef: 'dev' }), repo('web', { baseRef: 'dev' }), repo('docs')],
+        complete: { pullRequests: 2, ticketKey: 'ZNR-859', moveTo: 'In QA' },
+        reviewHandoff: {
+          offered: true,
+          delivery: 'posted',
+          problems: [],
+          review: {
+            id: 'review',
+            at: 1,
+            by: 'person',
+            held: {},
+            status: 'awaiting-review',
+            legs: {
+              be: { role: 'required' },
+              web: { role: 'required' },
+              docs: { role: 'excluded' },
+            },
+            observations: {},
+          },
+        },
+        ...over,
+      })
+
+    it('offers it while the run awaits review and Complete is offered, saying what it does', () => {
+      const screen = groupSignOffScreen(awaiting(), state(), nameOf)
+      expect(screen.phase).toBe('review-handoff')
+      expect(screen.mergeMyself).toEqual({
+        label: GROUP_HANDOFF_MERGE_TEXT.label,
+        detail:
+          'Brings in dev, resolves conflicts, merges both pull requests, then moves ZNR-859 to In QA',
+      })
+      expect(screen.choices).toEqual([])
+    })
+
+    it('builds its words from the bases, the count and the move it is given', () => {
+      const one = groupSignOffScreen(
+        awaiting({
+          repos: [repo('be', { baseRef: 'develop' }), repo('web', { baseRef: 'main' })],
+          complete: { pullRequests: 1 },
+        }),
+        state(),
+        nameOf,
+      )
+      expect(one.mergeMyself?.detail).toBe(
+        'Brings in develop and main, resolves conflicts, merges the pull request',
+      )
+      const three = groupSignOffScreen(
+        awaiting({
+          repos: [
+            { ...noBase(repo('be')), baseStanding: { baseRef: 'trunk' } as never },
+            noBase(repo('web')),
+          ],
+          complete: { pullRequests: 3, ticketKey: 'ENG-9' },
+        }),
+        state(),
+        nameOf,
+      )
+      expect(three.mergeMyself?.detail).toBe(
+        'Brings in trunk, resolves conflicts, merges all 3 pull requests',
+      )
+    })
+
+    it('says why it cannot be sent while a repo has work not published', () => {
+      const screen = groupSignOffScreen(
+        awaiting({ complete: { pullRequests: 2, unpublished: ['be'] } }),
+        state(),
+        nameOf,
+      )
+      expect(screen.mergeMyself?.blocked).toBe(GROUP_SIGN_OFF_COMPLETE_TEXT.unpublished('Backend'))
+    })
+
+    it('offers nothing without Complete, once completing, or with the handoff no longer awaiting review', () => {
+      const without = awaiting()
+      delete without.complete
+      const complete = awaiting()
+      complete.reviewHandoff!.review!.status = 'complete'
+      for (const view of [
+        without,
+        awaiting({ complete: { pullRequests: 2, completing: true } }),
+        complete,
+        awaiting({ reviewHandoff: { offered: true, delivery: 'posted', problems: [] } }),
+      ]) {
+        expect(groupSignOffScreen(view, state(), nameOf).mergeMyself).toBeUndefined()
+      }
+    })
+  })
 
   it('says so when the decision opens none', () => {
     const screen = groupSignOffScreen(

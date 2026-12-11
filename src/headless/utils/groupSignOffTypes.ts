@@ -268,6 +268,15 @@ export interface GroupSignOffCompleteHold {
   label: string
 }
 
+/** Complete offered on a run awaiting review: the person merges it themselves. */
+export interface GroupSignOffMergeMyself {
+  label: string
+  /** What it does, in a line. */
+  detail: string
+  /** Why it cannot be sent now, naming the repos with work not published. */
+  blocked?: string
+}
+
 /** A link safe to open, with its words. */
 export interface GroupSignOffLink {
   label: string
@@ -382,6 +391,8 @@ export interface GroupSignOffScreen {
   completeBlocked?: string
   /** While completing: hold the final steps, or resume them once held. */
   completeHold?: GroupSignOffCompleteHold
+  /** While the run awaits review: Complete, to merge it without the reviewers. */
+  mergeMyself?: GroupSignOffMergeMyself
   /** The repos changes can be requested of. */
   sendBack: GroupSignOffRepoRow[]
   canRetry: boolean
