@@ -1,3 +1,4 @@
+import { DEFAULT_PROCESS_MANAGER_SETTINGS } from 'thefactory-tools/constants'
 import { readFileSync } from 'node:fs'
 import { FAKE_GROUP_ID, FAKE_GROUPS } from './fixtures/projects'
 import { describe, expect, it, vi } from 'vitest'
@@ -1166,6 +1167,19 @@ describe('fakeBackendRoutes: work queues and supervisors', () => {
     })
     expect(answer('POST', `${project}/queue`, {}).status).toBe(400)
     expect(answer('PATCH', `${project}/queue`, { entry: next }).status).toBe(400)
+  })
+
+  it('reads each scope’s manager defaults: none of its own, the built-in ones in effect', () => {
+    const answer = table()
+    for (const path of [project, group, '/api/v1']) {
+      expect(answer('GET', `${path}/manager-defaults`)).toMatchObject({
+        status: 200,
+        body: { defaults: {}, effective: DEFAULT_PROCESS_MANAGER_SETTINGS },
+      })
+    }
+    expect(answer('GET', `${project}/manager-defaults`).body).toMatchObject({
+      scope: { kind: 'project', projectId: FAKE_PROJECT_ID },
+    })
   })
 
   it('reads the run slots', () => {

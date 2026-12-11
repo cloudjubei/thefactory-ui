@@ -15,6 +15,9 @@ const MINUTE = 60_000
 
 const runOf = (runId: string) => FAKE_PROCESS_RUNS.find((run) => run.id === runId)!
 
+/** The full-auto answer every fresh fake server holds, to undo. */
+export const FAKE_SUPERVISOR_FULL_AUTO_ID = 'fake-act-full-auto'
+
 /** What every scope's supervisor did, oldest first, as a fresh fake server holds it. */
 export const FAKE_SUPERVISOR_ACTIONS: readonly FakeAction[] = [
   {
@@ -45,6 +48,35 @@ export const FAKE_SUPERVISOR_ACTIONS: readonly FakeAction[] = [
     projectId: 'thefactory-overseer-mobile',
     result: 'Send it back, with that answer ready.',
   },
+  {
+    id: FAKE_SUPERVISOR_FULL_AUTO_ID,
+    at: FAKE_AT_MS - 4 * MINUTE,
+    kind: 'full-auto',
+    what: 'Full auto answered “Sign-in redirect” with Decline: the live check would prove nothing',
+    runId: 'run-web-parked',
+    rootRunId: 'run-web-parked',
+    projectId: 'thefactory-overseer-web',
+    choice: 'decline',
+    fullAuto: {
+      stopKind: 'permission',
+      decision: 'act',
+      answer: {
+        choice: 'decline',
+        note: 'SIGN_IN_TOKEN is unset here, so every live test would skip.',
+      },
+      why: 'The live check would prove nothing: its token is unset.',
+      evidence: ['SIGN_IN_TOKEN: unset', 'proof plan: unit tests'],
+      checks: [
+        { trigger: 'security', fired: false, rule: 'clean', evidence: [] },
+        { trigger: 'contract', fired: false, rule: 'clean', evidence: [] },
+        { trigger: 'expectation', fired: false, rule: 'clean', evidence: [] },
+        { trigger: 'destructive', fired: false, rule: 'clean', evidence: [] },
+        { trigger: 'dependency', fired: false, rule: 'clean', evidence: [] },
+        { trigger: 'cost', fired: false, rule: 'clean', evidence: [] },
+      ],
+      targetKey: 'run-web-parked:permission:decline',
+    },
+  },
 ]
 
 type FakeStopPark = Pick<
@@ -63,7 +95,7 @@ const stopOf = (runId: string, stop: FakeStopPark): FakeStop => {
     signature: `fake-${runId}`,
     managerHandling: false,
     asks: [],
-    manager: { on: true, handling: false, escalated: true },
+    manager: { handling: false, escalated: true },
     ...stop,
   }
 }

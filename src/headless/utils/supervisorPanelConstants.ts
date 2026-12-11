@@ -23,6 +23,7 @@ export const SUPERVISOR_PANEL_COPY = {
     count === 1 ? '1 tool call waits for approval' : `${count} tool calls wait for approval`,
   switchFailed: 'The supervisor did not switch.',
   loadFailed: 'The supervisor could not be read.',
+  noUndoHere: 'Full auto answers only in a project or a group.',
 } as const
 
 type ActionKind = SupervisorAction['kind']
@@ -40,6 +41,7 @@ export const SUPERVISOR_ACTION_WHY: Readonly<Record<ActionKind, string>> = {
   'agent-asked': 'The agent looked into it and asks you.',
   'agent-undecided': 'The agent could not settle it, so it is yours.',
   'agent-failed': 'The agent could not start, so it is yours.',
+  'full-auto': 'Full auto answered it by its rules.',
 }
 
 /** What "Did:" names when the action carried no tool or choice. */
@@ -55,4 +57,5 @@ export const SUPERVISOR_ACTION_DID: Readonly<Record<ActionKind, string>> = {
   'agent-asked': 'ask',
   'agent-undecided': 'hand to you',
   'agent-failed': 'hand to you',
+  'full-auto': 'answer',
 }

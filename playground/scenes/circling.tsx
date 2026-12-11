@@ -154,10 +154,10 @@ const HANDED_ON: ProcessManagerEscalation = {
   recommendedChoice: 'retry',
 }
 
-const MANAGER_OFF_RUN = featureRun(
+const UNLOOKED_RUN = featureRun(
   [attempt({ summary: FIRST.summary, circling: FIRST })],
   parkOn('Implement is going in circles: ran out of turns (50 of 50); changed nothing.', FIRST),
-  { input: { runner: 'api', manager: { enabled: false } } },
+  { input: { runner: 'api' } },
 )
 
 const AGAIN_RUN = featureRun(
@@ -321,7 +321,7 @@ export const CIRCLING_SCENES: Scene[] = [
     component: 'ParkBlock (ProcessPipeline) · CirclingNotice · CirclingChip · ManagerCards',
     group: 'Process',
     description:
-      'An agent step that ran out of turns, or nearly, and made no progress is flagged as going in circles. The flag blocks nothing: the stop keeps its normal choices — the raise and its turn picker included — and shows the flag, its evidence and the manager’s recommendation right beside them. The manager only diagnoses such a stop and hands it to the person with its recommendation; with the manager off, the flag and evidence show alone.',
+      'An agent step that ran out of turns, or nearly, and made no progress is flagged as going in circles. The flag blocks nothing: the stop keeps its normal choices — the raise and its turn picker included — and shows the flag, its evidence and the manager’s recommendation right beside them. The manager only diagnoses such a stop and hands it to the person with its recommendation; before it has looked, the flag and evidence show alone.',
     states: [
       {
         id: 'plain-turn-limit',
@@ -339,10 +339,10 @@ export const CIRCLING_SCENES: Scene[] = [
       },
       {
         id: 'manager-off',
-        title: 'Flagged, with the manager off',
+        title: 'Flagged, before the manager looked',
         description:
-          'The developer used all 50 turns and left no commit. With the manager off there is no recommendation: the flag and its evidence show beside the normal choices.',
-        render: () => park(MANAGER_OFF_RUN),
+          'The developer used all 50 turns and left no commit. Before the manager looks there is no recommendation: the flag and its evidence show beside the normal choices.',
+        render: () => park(UNLOOKED_RUN),
       },
       {
         id: 'near-limit-repeated',

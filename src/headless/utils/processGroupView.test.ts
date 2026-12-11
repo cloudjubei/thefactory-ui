@@ -1219,7 +1219,7 @@ describe('processGroupDraftsTicketUpdate', () => {
 })
 
 describe('a group run’s own stop the manager holds on its cause', () => {
-  const held = (until?: number) =>
+  const held = () =>
     group({
       status: 'parked',
       park: {
@@ -1231,33 +1231,35 @@ describe('a group run’s own stop the manager holds on its cause', () => {
           at: 20,
           label: 'its cause',
           why: 'The failing files are outside this leg’s change: main’s own break.',
-          ...(until !== undefined ? { until } : {}),
         },
       },
     })
 
-  it('reads as running and the manager’s, not as needing you', () => {
-    expect(processGroupLiveState(held(), 30)).toBe('running')
-    expect(processGroupBadge(held(), 30)).toEqual({
+  it('reads as running and the manager’s, not as needing you, however long it holds', () => {
+    expect(processGroupLiveState(held())).toBe('running')
+    expect(processGroupBadge(held())).toEqual({
       label: PROCESS_RUN_WORDS.managerOnIt,
       tone: PROCESS_LIVE_TONE,
     })
   })
 
-  it('is the person’s again once the hold gives up', () => {
-    expect(processGroupLiveState(held(100), 100)).toBe('needs-you')
-    expect(processGroupBadge(held(100), 100)).toEqual({ label: 'Needs you', tone: 'on_hold' })
-    expect(processGroupLiveState(held(100), 99)).toBe('running')
+  it('is the person’s once nothing holds it', () => {
+    const released = group({
+      status: 'parked',
+      park: { reason: 'integration-failed', legId: 'ui', message: 'm', parkedAt: 10 },
+    })
+    expect(processGroupLiveState(released)).toBe('needs-you')
+    expect(processGroupBadge(released)).toEqual({ label: 'Needs you', tone: 'on_hold' })
+    expect(processGroupParkView(released)!.heldBy).toBeUndefined()
   })
 
   it('shows what the manager waits on, and keeps the stop’s answers', () => {
-    const view = processGroupParkView(held(), 30)!
+    const view = processGroupParkView(held())!
     expect(view.heldBy).toEqual({
       status: 'Manager is holding this, waiting on its cause.',
       why: 'The failing files are outside this leg’s change: main’s own break.',
     })
     expect(view.choices.length).toBeGreaterThan(0)
-    expect(processGroupParkView(held(100), 100)!.heldBy).toBeUndefined()
   })
 })
 

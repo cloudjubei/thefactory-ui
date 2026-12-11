@@ -1,4 +1,7 @@
-import { PROCESS_MANAGER_INPUT_KEY } from 'thefactory-tools/constants'
+import {
+  DEFAULT_PROCESS_MANAGER_SETTINGS,
+  PROCESS_MANAGER_INPUT_KEY,
+} from 'thefactory-tools/constants'
 import type { ProcessLedgerEntry, ProcessPlan, ProcessRun } from 'thefactory-tools/types'
 import type { FixtureRoutes } from './onFixtures'
 
@@ -43,7 +46,7 @@ const stopped = (over: Partial<ProcessRun>): ProcessRun => ({
   projectId: 'thefactory-tools',
   scope: { kind: 'project' as const, projectId: 'thefactory-tools' },
   title: 'One large-file storage interface, local disk first',
-  input: { [PROCESS_MANAGER_INPUT_KEY]: { enabled: false } },
+  input: { [PROCESS_MANAGER_INPUT_KEY]: DEFAULT_PROCESS_MANAGER_SETTINGS },
   status: 'parked',
   loopCounts: {},
   startedAt: STOPPED_AT - 1_800_000,

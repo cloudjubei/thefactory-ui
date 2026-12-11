@@ -8,7 +8,8 @@ import type {
   SupervisorAskView,
 } from '../../../headless/utils/supervisorPanelTypes'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
-import { IconChevronRight } from '../../icons'
+import { FULL_AUTO_COPY } from '../../../headless/utils/fullAutoCardConstants'
+import { IconChevronRight, IconWarningTriangle } from '../../icons'
 import SupervisorFindingLine from './SupervisorFindingLine'
 
 export type SupervisorAskCardProps = {
@@ -17,7 +18,7 @@ export type SupervisorAskCardProps = {
   onAnswer?: (ask: SupervisorAskView, answer: SupervisorAnswerView) => void
 }
 
-/** Native peer of the web `SupervisorAskCard`: what its agent found under the question, the full text a press away. */
+/** Native peer of the web `SupervisorAskCard`: what its agent found under the question, the full text a press away, and the trigger full auto handed it over on. */
 export default function SupervisorAskCard({ ask, onOpenRun, onAnswer }: SupervisorAskCardProps) {
   const { theme, status } = useNativeTheme()
   return (
@@ -33,9 +34,38 @@ export default function SupervisorAskCard({ ask, onOpenRun, onAnswer }: Supervis
       }}
     >
       <View>
-        <Text style={{ fontSize: 14, fontWeight: '600', color: theme.text.primary }}>
-          {ask.title}
-        </Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+          <Text style={{ fontSize: 14, fontWeight: '600', color: theme.text.primary }}>
+            {ask.title}
+          </Text>
+          {ask.trigger ? (
+            <View
+              accessibilityLabel={`${FULL_AUTO_COPY.triggerTitle}: ${ask.trigger}`}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 4,
+                borderWidth: 1,
+                borderRadius: 999,
+                paddingHorizontal: 8,
+                backgroundColor: status.on_hold.softBg,
+                borderColor: status.on_hold.softBorder,
+              }}
+            >
+              <IconWarningTriangle size={12} color={status.on_hold.softFg} />
+              <Text
+                style={{
+                  fontSize: 11,
+                  fontWeight: '600',
+                  lineHeight: 18,
+                  color: status.on_hold.softFg,
+                }}
+              >
+                {ask.trigger}
+              </Text>
+            </View>
+          ) : null}
+        </View>
         <Text style={{ fontSize: 12, color: theme.text.secondary }}>
           {ask.scopeLabel} · {ask.where}
         </Text>

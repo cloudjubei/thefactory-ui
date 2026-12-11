@@ -183,7 +183,8 @@ export function launchCapsValid(fields: readonly LaunchCapFieldView[]): boolean 
   return fields.every((field) => !field.error)
 }
 
-function durationLabel(ms: number): string {
+/** A duration in short: "45m", "2h", "1h 30m". Pure. */
+export function durationLabel(ms: number): string {
   const minutes = Math.round(ms / LAUNCH_CAP_MINUTE_MS)
   const hours = Math.floor(minutes / 60)
   const rest = minutes % 60

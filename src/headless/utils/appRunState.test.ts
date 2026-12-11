@@ -1,4 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import {
+  DEFAULT_PROCESS_MANAGER_SETTINGS,
+  PROCESS_MANAGER_INPUT_KEY,
+} from 'thefactory-tools/constants'
 import type { ProcessRun } from 'thefactory-tools/types'
 import { BRIDGE_PREFIX } from './appBridge'
 import { AppRunChangeFilter, appRunQueryOf, appRunStateOf, openChildRunId } from './appRunState'
@@ -30,7 +34,7 @@ function run(over: Partial<ProcessRun> = {}): ProcessRun {
     ledger: [],
     startedAt: 0,
     updatedAt: 10,
-    input: { manager: { enabled: false } },
+    input: { [PROCESS_MANAGER_INPUT_KEY]: DEFAULT_PROCESS_MANAGER_SETTINGS },
     ...over,
   } as ProcessRun
 }
@@ -153,7 +157,6 @@ describe('appRunStateOf', () => {
     const managed = run({
       status: 'parked',
       park: { reason: 'step-failed', stepId: 'features:f1', message: 'Checks failed', parkedAt: 5 },
-      input: { manager: { enabled: true } },
       manager: { turn: { startedAt: NOW - 1000, chatContextId: 'c' } },
     } as never)
     expect(appRunStateOf([managed], NOW)).toMatchObject({ state: 'running' })

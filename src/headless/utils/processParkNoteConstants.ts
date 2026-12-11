@@ -15,12 +15,16 @@ export const PARK_NOTE_CHOICES: ReadonlySet<ProcessParkAction> = new Set([
   'more-info',
   'send-to-developer',
   'accept-dropped-change',
+  'decline',
+  'defer',
 ])
 
 /** The park choices whose note is the whole answer, so they cannot be sent empty. */
 export const PARK_NOTE_REQUIRED_CHOICES: ReadonlySet<ProcessParkAction> = new Set([
   'more-info',
   'accept-dropped-change',
+  'decline',
+  'defer',
 ])
 
 /** The composer's words at a gate: a request for changes always sends the work back to be fixed. */
@@ -58,6 +62,18 @@ export const PARK_RECOVERY_DRAFT_COPY: ParkNoteCopy = {
 export const ACCEPT_DROPPED_NOTE_COPY: ParkNoteCopy = {
   prompt: 'Why was dropping it right?',
   submitLabel: 'Accept',
+}
+
+/** The composer's words when a person declines what an agent asked permission for. */
+export const DECLINE_NOTE_COPY: ParkNoteCopy = {
+  prompt: 'Why decline? The agent carries on without it.',
+  submitLabel: 'Decline',
+}
+
+/** The composer's words when a person leaves a blocked feature open for later. */
+export const DEFER_NOTE_COPY: ParkNoteCopy = {
+  prompt: 'Why leave it for later? The feature stays open.',
+  submitLabel: 'Defer',
 }
 
 export const PARK_NOTE_CANCEL = 'Cancel'
