@@ -4031,6 +4031,7 @@ export type CompletionSettings = {
   }
   cliContextStaleTurns?: number
   seedCeilingFraction?: number
+  endOfTurnCheckpoints?: boolean
 }
 
 export type HistorySettings = {
@@ -51635,6 +51636,7 @@ export type UpdateCompletionSettingsInput = {
       }
       cliContextStaleTurns?: number
       seedCeilingFraction?: number
+      endOfTurnCheckpoints?: boolean
     }
   }
 }
@@ -52332,6 +52334,12 @@ export type ProcessRunView = ProcessRun & {
      * The line a person reads: since when, and the next try.
      */
     summary: string
+  }
+  managerBudget?: {
+    limits: ProcessManagerLimits
+    used: ProcessManagerLimits
+    exhausted?: 'turns' | 'spendUsd' | 'wallClockMs' | 'questions'
+    compact: boolean
   }
 }
 
@@ -85055,6 +85063,7 @@ export type SendChatWithCliData = {
       }
       cliContextStaleTurns?: number
       seedCeilingFraction?: number
+      endOfTurnCheckpoints?: boolean
     }
     systemPrompt?: string
     runner?: 'api' | 'cli'
