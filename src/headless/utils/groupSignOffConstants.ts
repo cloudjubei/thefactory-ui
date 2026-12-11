@@ -233,6 +233,25 @@ export const GROUP_SIGN_OFF_COMPLETE_TEXT = {
   unpublishedRepo: 'Has work not published yet.',
 } as const
 
+/** Merging a run that awaits review without the reviewers: Complete, offered on the review's card. */
+export const GROUP_HANDOFF_MERGE_TEXT = {
+  label: 'Merge it myself',
+  does: (bases: string, pullRequests: number, ticketKey?: string, moveTo?: string) => {
+    const merges =
+      pullRequests === 1
+        ? 'the pull request'
+        : pullRequests === 2
+          ? 'both pull requests'
+          : `all ${pullRequests} pull requests`
+    const move = ticketKey && moveTo ? `, then moves ${ticketKey} to ${moveTo}` : ''
+    return `Brings in ${bases}, resolves conflicts, merges ${merges}${move}`
+  },
+  confirmTitle: 'Merge it yourself?',
+  confirmDetail: (does: string) =>
+    `${does}. The run stops waiting on the review and finishes once everything is merged.`,
+  confirmLabel: 'Merge it myself',
+} as const
+
 export const GROUP_SIGN_OFF_PR_BADGE = {
   waiting: { label: 'Not finished', tone: 'queued' },
   unread: { label: 'Could not read', tone: 'stuck' },

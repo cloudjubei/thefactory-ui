@@ -76,6 +76,7 @@ beforeEach(() => {
   eject = configureBackendClient({
     baseUrl: 'http://messaging.test',
     getToken: () => token,
+    client: 'web',
     onUnauthorized: vi.fn(),
     onAuthorized: vi.fn(),
     onStarting: vi.fn(),

@@ -2,6 +2,7 @@ import { groupSignOffWaitLine } from './processRunWait'
 import type { ProcessParkChoice, SignOffOutputTestDetail } from 'thefactory-tools/types'
 
 import {
+  GROUP_HANDOFF_MERGE_TEXT,
   GROUP_REVIEW_HANDOFF_TEXT as handoffText,
   GROUP_SIGN_OFF_ATTACHMENT_KINDS,
   GROUP_SIGN_OFF_CHOICE_TEXT,
@@ -30,6 +31,7 @@ import type {
   GroupSignOffPhase,
   GroupSignOffPullRequestState,
   GroupSignOffLayout,
+  GroupSignOffMergeMyself,
   GroupSignOffRepo,
   GroupSignOffRepoRow,
   GroupSignOffRepoRowsPlace,
@@ -244,6 +246,33 @@ function completeBlockedLine(
     return nameOf(repo?.projectId ?? legId)
   })
   return GROUP_SIGN_OFF_COMPLETE_TEXT.unpublished(listWords(names))
+}
+
+/**
+ * Complete on a run awaiting review, while the server offers it and none is
+ * under way: what it does, from the bases of the repos the review requires,
+ * the pull requests it merges and the ticket's move, and why it cannot be
+ * sent while work is unpublished.
+ */
+function mergeMyselfOf(
+  data: GroupSignOffData,
+  phase: GroupSignOffPhase,
+  nameOf: NameOf,
+): GroupSignOffMergeMyself | undefined {
+  const review = data.reviewHandoff?.review
+  const complete = data.complete
+  if (phase !== 'review-handoff' || review?.status !== 'awaiting-review') return undefined
+  if (!complete || complete.completing) return undefined
+  const required = data.repos.filter((r) => review.legs[r.legId]?.role === 'required')
+  const bases = [...new Set(required.flatMap((r) => r.baseStanding?.baseRef ?? r.baseRef ?? []))]
+  const detail = GROUP_HANDOFF_MERGE_TEXT.does(
+    bases.length > 0 ? listWords(bases) : GROUP_SIGN_OFF_COMPLETE_TEXT.theBase,
+    complete.pullRequests,
+    complete.ticketKey,
+    complete.moveTo,
+  )
+  const blocked = completeBlockedLine(data, complete, nameOf)
+  return { label: GROUP_HANDOFF_MERGE_TEXT.label, detail, ...(blocked ? { blocked } : {}) }
 }
 
 /** While completing: Hold, or Resume once held. */
@@ -545,6 +574,7 @@ export function groupSignOffScreen(
   const completes = complete ? completeDoes(complete, data.repos, nameOf) : undefined
   const completeBlocked = completeBlockedLine(data, complete, nameOf)
   const completing = phase === 'completing'
+  const mergeMyself = mergeMyselfOf(data, phase, nameOf)
   const recording = groupSignOffRecording(
     data,
     phase === 'review-handoff' ? 'submitted' : phase,
@@ -558,6 +588,7 @@ export function groupSignOffScreen(
       : {}),
     ...(completing ? { line: completingLine(data, state, nameOf) } : {}),
     ...(completing ? { completeHold: completeHoldOf(data.complete) } : {}),
+    ...(mergeMyself ? { mergeMyself } : {}),
     title: data.title,
     tickets: data.tickets.map((ref) => ticketRefChipView(ref)),
     repos,

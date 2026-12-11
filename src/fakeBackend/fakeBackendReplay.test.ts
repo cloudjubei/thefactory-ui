@@ -157,6 +157,7 @@ beforeAll(async () => {
   configureBackendClient({
     baseUrl: server.url,
     getToken: () => token,
+    client: 'web',
     onUnauthorized,
     onAuthorized: () => undefined,
     onStarting,

@@ -72,6 +72,7 @@ export const REVIEW_HANDOFF_CASES = [
   'repeated-refusal',
   'uncertain',
   'awaiting',
+  'merge-myself',
   'partial',
   'closed',
   'completed',
@@ -105,19 +106,23 @@ function repo(projectId: string, pullRequest: GroupSignOffRepo['pullRequest']): 
 /** Each case stays settled on its selected server view, independently of copy or dialog actions. */
 export function reviewHandoffFixture(id: ReviewHandoffCase): GroupSignOffData {
   const blocked = id === 'blocked'
-  const after = id === 'awaiting' || id === 'partial' || id === 'closed' || id === 'completed'
+  const mergeMyself = id === 'merge-myself'
+  const after =
+    id === 'awaiting' || mergeMyself || id === 'partial' || id === 'closed' || id === 'completed'
   const firstMerged = after && id !== 'awaiting'
   const observed = (state: 'open' | 'merged' | 'approved' | 'closed') => ({
     state,
     verified: state === 'merged',
     at: 1,
   })
-  const included = repo('acme-be', { state: 'opened', title: 'PR #481', url: backend })
+  const onDev = (r: GroupSignOffRepo): GroupSignOffRepo =>
+    mergeMyself ? { ...r, baseRef: 'dev' } : r
+  const included = onDev(repo('acme-be', { state: 'opened', title: 'PR #481', url: backend }))
   const excluded = repo('acme-docs', { state: 'left-out', leftOut: 'No changes.' })
   const second =
     id === 'mixed'
       ? repo('acme-web', { state: 'to-open' })
-      : repo('acme-web', { state: 'opened', title: 'PR #1207', url: web })
+      : onDev(repo('acme-web', { state: 'opened', title: 'PR #1207', url: web }))
   const text = `ENG-214 · Renewal date on the plan page is ready for review.\n\nBackend: ${backend}\nWeb: ${blocked ? '[missing link]' : web}\nWalkthrough: ${blocked ? '{{loom}}' : 'https://loom.example/share/renewal'}\n\nMerge the backend first, then the web.`
   return {
     groupRunId: 'review-handoff',
@@ -140,6 +145,9 @@ export function reviewHandoffFixture(id: ReviewHandoffCase): GroupSignOffData {
     canRevive: false,
     attachments: [],
     leftForYou: { needsYou: 0, followUps: 0, changes: 0, clean: true },
+    ...(mergeMyself
+      ? { complete: { pullRequests: 2, ticketKey: 'ENG-214', moveTo: 'In QA' } }
+      : {}),
     ...(id === 'mixed' || id === 'no-pr'
       ? {}
       : {
@@ -210,6 +218,16 @@ export function reviewHandoffFixture(id: ReviewHandoffCase): GroupSignOffData {
   }
 }
 
+/** Playground only. A run taken over with Complete reads as the server's: the review set aside, Complete under way. */
+function mergingFixture(data: GroupSignOffData): GroupSignOffData {
+  const { reviewHandoff: _review, ...rest } = data
+  return {
+    ...rest,
+    canDecide: false,
+    ...(data.complete ? { complete: { ...data.complete, completing: true } } : {}),
+  }
+}
+
 export function reviewHandoffState(
   data: GroupSignOffData,
   acting: GroupSignOffState['acting'],
@@ -234,6 +252,7 @@ export function reviewHandoffState(
 
 /** Playground only. Each selected case represents a fresh read of a fixed server view.
  * Ready settles to a definite failure; Retry and manual confirmation settle to awaiting review.
+ * Merge it myself, once confirmed, shows the Complete under way.
  * Partial, closed, and completed are separately reloadable server snapshots.
  * Repeated refusal starts on a board that has already re-read the matching failed record.
  */
@@ -242,8 +261,9 @@ export function useReviewHandoffDemo(initial: ReviewHandoffCase) {
   const [pending, setPending] = useState<GroupReviewHandoffAction>()
   const inFlight = useRef(false)
   const [manual, setManual] = useState(false)
+  const [merging, setMerging] = useState(false)
   const slack = useSlackMessageDemo(initial)
-  const fixed = reviewHandoffFixture(id)
+  const fixed = merging ? mergingFixture(reviewHandoffFixture(id)) : reviewHandoffFixture(id)
   if (manual && fixed.reviewHandoff) fixed.reviewHandoff.delivery = 'manual-confirmed'
   const acting = id === 'sending' ? 'send' : pending
   const base = reviewHandoffState(fixed, acting)
@@ -263,6 +283,11 @@ export function useReviewHandoffDemo(initial: ReviewHandoffCase) {
     outputActions: slack.actions,
     ...(withSlack && slack.flags ? { flags: slack.flags } : {}),
     ...(initial === 'attachments-add' ? { addOpen: true } : {}),
+    complete: async () => {
+      if (id !== 'merge-myself' || merging) return false
+      setMerging(true)
+      return true
+    },
     deliver: async (action: GroupReviewHandoffAction) => {
       if (inFlight.current || !['ready', 'manual', 'failed', 'repeated-refusal'].includes(id))
         return false

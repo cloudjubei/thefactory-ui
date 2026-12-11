@@ -5573,6 +5573,7 @@ export {
 } from './utils/groupRecording'
 export { isHeldForGroupSignOff } from './utils/groupSignOffHold'
 export {
+  GROUP_HANDOFF_MERGE_TEXT,
   GROUP_REVIEW_HANDOFF_TEXT,
   GROUP_SIGN_OFF_COMPLETE_TEXT,
   GROUP_SIGN_OFF_DEFAULT_LAYOUT,
@@ -5596,6 +5597,7 @@ export type {
   GroupSignOffData,
   GroupSignOffDecision,
   GroupSignOffLayout,
+  GroupSignOffMergeMyself,
   GroupSignOffRepoRowsPlace,
   GroupSignOffLink,
   GroupSignOffPhase,

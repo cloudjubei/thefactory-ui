@@ -7,9 +7,11 @@
  * header is set on every outgoing request, and any axios `auth` field is
  * stripped so the xhr adapter never synthesises a Basic header from a
  * function value (which would otherwise produce `Authorization: Basic
- * btoa(':')` and overwrite the bearer we want).
+ * btoa(':')` and overwrite the bearer we want). It also names the app on every
+ * request (`FACTORY_CLIENT_HEADER`), for the backend's request log.
  */
 import type { AxiosError, AxiosResponse, InternalAxiosRequestConfig } from 'axios'
+import { FACTORY_CLIENT_HEADER } from 'thefactory-tools/constants'
 import { client } from './generated/client.gen'
 import type { ConfigureBackendClientOptions } from './ApiContext'
 import { readBackendStarting } from './backendStartup'
@@ -57,6 +59,7 @@ export function configureBackendClient({
   onUnauthorized,
   onAuthorized,
   onStarting,
+  client: app,
 }: ConfigureBackendClientOptions): () => void {
   client.setConfig({
     baseURL: baseUrl.replace(/\/+$/, ''),
@@ -74,6 +77,7 @@ export function configureBackendClient({
       if (token) {
         config.headers.set('Authorization', `Bearer ${token}`)
       }
+      config.headers.set(FACTORY_CLIENT_HEADER, app)
       if (recordingTaps.listening()) requestStartedAt.set(config, Date.now())
       return config
     },

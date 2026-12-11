@@ -28,6 +28,7 @@ function Board({ id }: { id: ReviewHandoffCase }) {
             handoffAdd={{ upload: HANDOFF_UPLOAD, ...(demo.addOpen ? { open: true } : {}) }}
             onDecide={refused}
             onDeliverHandoff={demo.deliver}
+            onComplete={demo.complete}
             onRetry={refused}
             onCopy={(text: string) => navigator.clipboard.writeText(text)}
             onOpenRun={noop}
