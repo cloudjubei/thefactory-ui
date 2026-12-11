@@ -177,7 +177,8 @@ export const FULL_AUTO_SCENES: Scene[] = [
       {
         id: 'answers',
         title: 'What it did',
-        description: 'Five answers and one hand-over, newest first; Undo on each answer.',
+        description:
+          'Six answers — one on a group run’s own stop, a leg run again — and one hand-over, newest first; Undo on each answer.',
         render: () => <Drawer tab="actions" />,
       },
       {

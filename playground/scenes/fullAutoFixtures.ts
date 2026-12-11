@@ -230,6 +230,25 @@ const ESCALATED: SupervisorAction = {
   },
 }
 
+const GROUP_RETRY: SupervisorAction = {
+  id: 'fa-group-retry',
+  at: FULL_AUTO_NOW - 9 * MINUTE,
+  kind: 'full-auto',
+  what: 'Full auto answered “Export across projects” with Run this leg again',
+  runId: 'group-export',
+  rootRunId: 'group-export',
+  parkedAt: FULL_AUTO_NOW - 10 * MINUTE,
+  fullAuto: {
+    stopKind: 'other',
+    decision: 'act',
+    groupAnswer: { choice: 'retry-leg', label: 'Run this leg again' },
+    why: 'The backend leg could not start; it runs once more, as no trigger fired.',
+    evidence: [],
+    checks: ALL_CLEAR,
+    targetKey: 'full-auto:group-export/leg-backend:other:retry-leg',
+  },
+}
+
 const ACTIONS: Record<FullAutoCase, SupervisorAction[]> = {
   'plan-gate': [PLAN_GATE],
   'sign-off': [UPDATE_BASE, APPROVE],
@@ -268,7 +287,7 @@ const ESCALATED_STOP = {
 export function fullAutoRecord(which: FullAutoCase | 'all'): SupervisorRecord {
   const actions =
     which === 'all'
-      ? [PLAN_GATE, UPDATE_BASE, DECLINED, DEFERRED, APPROVE, ESCALATED]
+      ? [PLAN_GATE, UPDATE_BASE, DECLINED, GROUP_RETRY, DEFERRED, APPROVE, ESCALATED]
       : ACTIONS[which]
   return {
     scope: { kind: 'project', projectId: PROJECT },
