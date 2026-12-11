@@ -2015,11 +2015,124 @@ export type ProcessManagerEscalationCard = {
   escalation: ProcessManagerEscalation
 }
 
+export type ProcessFullAutoStopKind =
+  | 'plan-gate'
+  | 'sign-off'
+  | 'checks'
+  | 'unchanged-fix'
+  | 'agent-lost'
+  | 'blocker'
+  | 'permission'
+  | 'turn-limit'
+  | 'other'
+
+export type ProcessIntegrationMode = 'merge' | 'squash' | 'pull-request'
+
+export type ProcessFullAutoFiling = {
+  projectId?: string
+  title: string
+  why: string
+  kind: 'tooling' | 'base-failure' | 'cross-project'
+}
+
+export type ProcessFullAutoAnswer = {
+  choice: ProcessParkAction
+  label?: string
+  note?: string
+  integration?: 'merge' | 'squash' | 'pull-request'
+  retryMode?: 'continue' | 'fresh'
+  questionAnswers?: {
+    [key: string]: string
+  }
+  file?: Array<ProcessFullAutoFiling>
+}
+
+export type ProcessFullAutoTrigger =
+  | 'security'
+  | 'contract'
+  | 'expectation'
+  | 'destructive'
+  | 'dependency'
+  | 'cost'
+
+export type ProcessFullAutoTriggerCheck = {
+  trigger: ProcessFullAutoTrigger
+  fired: boolean
+  rule: string
+  evidence: Array<string>
+  judged?: true
+}
+
+export type ProcessFullAutoDecision =
+  | {
+      kind: 'act'
+      stopKind: ProcessFullAutoStopKind
+      answer: ProcessFullAutoAnswer
+      why: string
+      checks: Array<ProcessFullAutoTriggerCheck>
+      evidence: Array<string>
+    }
+  | {
+      kind: 'escalate'
+      stopKind: ProcessFullAutoStopKind
+      trigger: ProcessFullAutoTrigger
+      why: string
+      checks: Array<ProcessFullAutoTriggerCheck>
+      recommended?: {
+        choice: ProcessParkAction
+        label?: string
+        note?: string
+        integration?: 'merge' | 'squash' | 'pull-request'
+        retryMode?: 'continue' | 'fresh'
+        questionAnswers?: {
+          [key: string]: string
+        }
+        file?: Array<ProcessFullAutoFiling>
+      }
+    }
+  | {
+      kind: 'judgement'
+      stopKind: ProcessFullAutoStopKind
+      why: string
+      checks: Array<ProcessFullAutoTriggerCheck>
+    }
+
+export type ProcessFullAutoRecord = {
+  stopKind: ProcessFullAutoStopKind
+  decision: 'act' | 'escalate' | 'judgement'
+  answer?: {
+    choice: ProcessParkAction
+    label?: string
+    note?: string
+    integration?: 'merge' | 'squash' | 'pull-request'
+    retryMode?: 'continue' | 'fresh'
+    questionAnswers?: {
+      [key: string]: string
+    }
+    file?: Array<ProcessFullAutoFiling>
+  }
+  trigger?: 'security' | 'contract' | 'expectation' | 'destructive' | 'dependency' | 'cost'
+  why: string
+  evidence: Array<string>
+  checks: Array<ProcessFullAutoTriggerCheck>
+  targetKey: string
+}
+
+export type ProcessManagerFullAutoCard = {
+  kind: 'full-auto'
+  actionId: string
+  runId: string
+  parkedAt: number
+  at: number
+  record: ProcessFullAutoRecord
+}
+
 export type ProcessManagerChatCard =
   | ProcessManagerBriefCard
   | ProcessManagerInterventionCard
   | ProcessManagerPreReadCard
   | ProcessManagerEscalationCard
+  | ProcessManagerFullAutoCard
 
 export type ChatOpenChangesCard = {
   kind: 'unfit' | 'waiting'
@@ -2061,6 +2174,7 @@ export type CompletionMessageBase = {
     | ProcessManagerInterventionCard
     | ProcessManagerPreReadCard
     | ProcessManagerEscalationCard
+    | ProcessManagerFullAutoCard
   openChangesCard?: {
     kind: 'unfit' | 'waiting'
     runId: string
@@ -2100,6 +2214,7 @@ export type CompletionSystemMessage = {
     | ProcessManagerInterventionCard
     | ProcessManagerPreReadCard
     | ProcessManagerEscalationCard
+    | ProcessManagerFullAutoCard
   openChangesCard?: {
     kind: 'unfit' | 'waiting'
     runId: string
@@ -2316,6 +2431,7 @@ export type CompletionUserMessage = {
     | ProcessManagerInterventionCard
     | ProcessManagerPreReadCard
     | ProcessManagerEscalationCard
+    | ProcessManagerFullAutoCard
   openChangesCard?: {
     kind: 'unfit' | 'waiting'
     runId: string
@@ -2496,6 +2612,7 @@ export type CompletionAssistantMessage = {
     | ProcessManagerInterventionCard
     | ProcessManagerPreReadCard
     | ProcessManagerEscalationCard
+    | ProcessManagerFullAutoCard
   openChangesCard?: {
     kind: 'unfit' | 'waiting'
     runId: string
@@ -2588,6 +2705,7 @@ export type CompletionToolMessage = {
     | ProcessManagerInterventionCard
     | ProcessManagerPreReadCard
     | ProcessManagerEscalationCard
+    | ProcessManagerFullAutoCard
   openChangesCard?: {
     kind: 'unfit' | 'waiting'
     runId: string
@@ -4510,6 +4628,7 @@ export type Chat = {
       | ProcessManagerInterventionCard
       | ProcessManagerPreReadCard
       | ProcessManagerEscalationCard
+      | ProcessManagerFullAutoCard
     openChangesCard?: {
       kind: 'unfit' | 'waiting'
       runId: string
@@ -4678,6 +4797,7 @@ export type ChatAudienceMessage = {
     | ProcessManagerInterventionCard
     | ProcessManagerPreReadCard
     | ProcessManagerEscalationCard
+    | ProcessManagerFullAutoCard
   openChangesCard?: {
     kind: 'unfit' | 'waiting'
     runId: string
@@ -4772,6 +4892,7 @@ export type ChatCreateInput = {
       | ProcessManagerInterventionCard
       | ProcessManagerPreReadCard
       | ProcessManagerEscalationCard
+      | ProcessManagerFullAutoCard
     openChangesCard?: {
       kind: 'unfit' | 'waiting'
       runId: string
@@ -4912,6 +5033,7 @@ export type ChatEditInput = {
       | ProcessManagerInterventionCard
       | ProcessManagerPreReadCard
       | ProcessManagerEscalationCard
+      | ProcessManagerFullAutoCard
     openChangesCard?: {
       kind: 'unfit' | 'waiting'
       runId: string
@@ -19871,8 +19993,6 @@ export type ProcessLoop = {
   maxIterations: number
 }
 
-export type ProcessIntegrationMode = 'merge' | 'squash' | 'pull-request'
-
 export type ProcessIntegrationIdentity = {
   name: string
   email: string
@@ -21713,86 +21833,6 @@ export type ChecksHolder = {
   }
   ledger?: Array<ProcessLedgerEntry>
 }
-
-export type ProcessFullAutoTrigger =
-  | 'security'
-  | 'contract'
-  | 'expectation'
-  | 'destructive'
-  | 'dependency'
-  | 'cost'
-
-export type ProcessFullAutoTriggerCheck = {
-  trigger: ProcessFullAutoTrigger
-  fired: boolean
-  rule: string
-  evidence: Array<string>
-  judged?: true
-}
-
-export type ProcessFullAutoStopKind =
-  | 'plan-gate'
-  | 'sign-off'
-  | 'checks'
-  | 'unchanged-fix'
-  | 'agent-lost'
-  | 'blocker'
-  | 'permission'
-  | 'turn-limit'
-  | 'other'
-
-export type ProcessFullAutoFiling = {
-  projectId?: string
-  title: string
-  why: string
-  kind: 'tooling' | 'base-failure' | 'cross-project'
-}
-
-export type ProcessFullAutoAnswer = {
-  choice: ProcessParkAction
-  label?: string
-  note?: string
-  integration?: 'merge' | 'squash' | 'pull-request'
-  retryMode?: 'continue' | 'fresh'
-  questionAnswers?: {
-    [key: string]: string
-  }
-  file?: Array<ProcessFullAutoFiling>
-}
-
-export type ProcessFullAutoDecision =
-  | {
-      kind: 'act'
-      stopKind: ProcessFullAutoStopKind
-      answer: ProcessFullAutoAnswer
-      why: string
-      checks: Array<ProcessFullAutoTriggerCheck>
-      evidence: Array<string>
-    }
-  | {
-      kind: 'escalate'
-      stopKind: ProcessFullAutoStopKind
-      trigger: ProcessFullAutoTrigger
-      why: string
-      checks: Array<ProcessFullAutoTriggerCheck>
-      recommended?: {
-        choice: ProcessParkAction
-        label?: string
-        note?: string
-        integration?: 'merge' | 'squash' | 'pull-request'
-        retryMode?: 'continue' | 'fresh'
-        questionAnswers?: {
-          [key: string]: string
-        }
-        file?: Array<ProcessFullAutoFiling>
-      }
-    }
-  | {
-      kind: 'judgement'
-      stopKind: ProcessFullAutoStopKind
-      why: string
-      checks: Array<ProcessFullAutoTriggerCheck>
-    }
 
 export type ProcessFullAutoDiffStatus = 'added' | 'modified' | 'deleted' | 'renamed'
 
@@ -24295,27 +24335,6 @@ export type ProcessFullAutoProposed = {
     model?: string
     effort?: string
   }
-}
-
-export type ProcessFullAutoRecord = {
-  stopKind: ProcessFullAutoStopKind
-  decision: 'act' | 'escalate' | 'judgement'
-  answer?: {
-    choice: ProcessParkAction
-    label?: string
-    note?: string
-    integration?: 'merge' | 'squash' | 'pull-request'
-    retryMode?: 'continue' | 'fresh'
-    questionAnswers?: {
-      [key: string]: string
-    }
-    file?: Array<ProcessFullAutoFiling>
-  }
-  trigger?: 'security' | 'contract' | 'expectation' | 'destructive' | 'dependency' | 'cost'
-  why: string
-  evidence: Array<string>
-  checks: Array<ProcessFullAutoTriggerCheck>
-  targetKey: string
 }
 
 export type ProcessManagerAutonomy = 'recommend' | 'act' | 'fullAuto'
@@ -47168,6 +47187,44 @@ export type ProcessNestedChecksReuse = {
 
 export type ProcessWaitingItemChoice = 'allow' | 'allow-site' | 'decline'
 
+export type ProcessAnsweredStop = {
+  parkedAt: number
+  choice: string
+}
+
+export type ProcessAnswerReach =
+  | {
+      kind: 'held'
+    }
+  | {
+      kind: 'standing'
+    }
+  | {
+      kind: 'repark'
+      stepId: string
+      reason: ProcessParkReason
+    }
+  | {
+      kind: 'ran'
+      steps: Array<string>
+    }
+  | {
+      kind: 'merged'
+    }
+
+export type ProcessAnswerTakenBack =
+  | {
+      outcome: 'reparked'
+      run: ProcessRun
+    }
+  | {
+      outcome: 'ran'
+      steps: Array<string>
+    }
+  | {
+      outcome: 'merged'
+    }
+
 export type ProcessChangeRequest = {
   from: 'sign-off' | 'checks' | 'code-review' | 'report'
   recheckOf?: 'built-on'
@@ -52113,6 +52170,7 @@ export type AddMessagesInput = {
       | ProcessManagerInterventionCard
       | ProcessManagerPreReadCard
       | ProcessManagerEscalationCard
+      | ProcessManagerFullAutoCard
     openChangesCard?: {
       kind: 'unfit' | 'waiting'
       runId: string
@@ -71309,6 +71367,10 @@ export type UndoProjectSupervisorActionResponses = {
         targetKey: string
       }
       undoneAt?: number
+      undoOutcome?: {
+        outcome: 'reparked' | 'ran' | 'merged'
+        steps?: Array<string>
+      }
     }>
     fallbackModel?: {
       runner: 'cli' | 'api'
@@ -71492,6 +71554,10 @@ export type GetProjectSupervisorResponses = {
         targetKey: string
       }
       undoneAt?: number
+      undoOutcome?: {
+        outcome: 'reparked' | 'ran' | 'merged'
+        steps?: Array<string>
+      }
     }>
     fallbackModel?: {
       runner: 'cli' | 'api'
@@ -71688,6 +71754,10 @@ export type SetProjectSupervisorResponses = {
         targetKey: string
       }
       undoneAt?: number
+      undoOutcome?: {
+        outcome: 'reparked' | 'ran' | 'merged'
+        steps?: Array<string>
+      }
     }>
     fallbackModel?: {
       runner: 'cli' | 'api'
@@ -71883,6 +71953,10 @@ export type UndoGroupSupervisorActionResponses = {
         targetKey: string
       }
       undoneAt?: number
+      undoOutcome?: {
+        outcome: 'reparked' | 'ran' | 'merged'
+        steps?: Array<string>
+      }
     }>
     fallbackModel?: {
       runner: 'cli' | 'api'
@@ -72066,6 +72140,10 @@ export type GetGroupSupervisorResponses = {
         targetKey: string
       }
       undoneAt?: number
+      undoOutcome?: {
+        outcome: 'reparked' | 'ran' | 'merged'
+        steps?: Array<string>
+      }
     }>
     fallbackModel?: {
       runner: 'cli' | 'api'
@@ -72262,6 +72340,10 @@ export type SetGroupSupervisorResponses = {
         targetKey: string
       }
       undoneAt?: number
+      undoOutcome?: {
+        outcome: 'reparked' | 'ran' | 'merged'
+        steps?: Array<string>
+      }
     }>
     fallbackModel?: {
       runner: 'cli' | 'api'
@@ -72444,6 +72526,10 @@ export type GetOverseerSupervisorResponses = {
         targetKey: string
       }
       undoneAt?: number
+      undoOutcome?: {
+        outcome: 'reparked' | 'ran' | 'merged'
+        steps?: Array<string>
+      }
     }>
     fallbackModel?: {
       runner: 'cli' | 'api'
@@ -72643,6 +72729,10 @@ export type SetOverseerSupervisorResponses = {
         targetKey: string
       }
       undoneAt?: number
+      undoOutcome?: {
+        outcome: 'reparked' | 'ran' | 'merged'
+        steps?: Array<string>
+      }
     }>
     fallbackModel?: {
       runner: 'cli' | 'api'
@@ -85621,6 +85711,7 @@ export type SendCompletionWithToolsResponses = {
             | ProcessManagerInterventionCard
             | ProcessManagerPreReadCard
             | ProcessManagerEscalationCard
+            | ProcessManagerFullAutoCard
           openChangesCard?: {
             kind: 'unfit' | 'waiting'
             runId: string
@@ -85780,6 +85871,7 @@ export type SendChatCompletionWithToolsData = {
         | ProcessManagerInterventionCard
         | ProcessManagerPreReadCard
         | ProcessManagerEscalationCard
+        | ProcessManagerFullAutoCard
       openChangesCard?: {
         kind: 'unfit' | 'waiting'
         runId: string
@@ -85946,6 +86038,7 @@ export type SendChatCompletionWithToolsResponses = {
             | ProcessManagerInterventionCard
             | ProcessManagerPreReadCard
             | ProcessManagerEscalationCard
+            | ProcessManagerFullAutoCard
           openChangesCard?: {
             kind: 'unfit' | 'waiting'
             runId: string
@@ -86114,6 +86207,7 @@ export type SendChatWithCliData = {
         | ProcessManagerInterventionCard
         | ProcessManagerPreReadCard
         | ProcessManagerEscalationCard
+        | ProcessManagerFullAutoCard
       openChangesCard?: {
         kind: 'unfit' | 'waiting'
         runId: string
@@ -86465,6 +86559,7 @@ export type ResumeCompletionResponses = {
             | ProcessManagerInterventionCard
             | ProcessManagerPreReadCard
             | ProcessManagerEscalationCard
+            | ProcessManagerFullAutoCard
           openChangesCard?: {
             kind: 'unfit' | 'waiting'
             runId: string
