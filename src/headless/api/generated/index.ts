@@ -4950,6 +4950,7 @@ export type {
   ProcessFullAutoGroupAnswer,
   ProcessFullAutoGroupDecision,
   ProcessFullAutoGroupStop,
+  ProcessFullAutoHandFinish,
   ProcessFullAutoHistory,
   ProcessFullAutoModes,
   ProcessFullAutoPackage,
