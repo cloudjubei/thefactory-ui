@@ -2035,6 +2035,11 @@ export type ProcessFullAutoFiling = {
   kind: 'tooling' | 'base-failure' | 'cross-project'
 }
 
+export type ProcessFullAutoHandFinish = {
+  toStepId: string
+  commit: string
+}
+
 export type ProcessFullAutoAnswer = {
   choice: ProcessParkAction
   label?: string
@@ -2045,6 +2050,10 @@ export type ProcessFullAutoAnswer = {
     [key: string]: string
   }
   file?: Array<ProcessFullAutoFiling>
+  handFinish?: {
+    toStepId: string
+    commit: string
+  }
 }
 
 export type ProcessFullAutoTrigger =
@@ -2088,6 +2097,10 @@ export type ProcessFullAutoDecision =
           [key: string]: string
         }
         file?: Array<ProcessFullAutoFiling>
+        handFinish?: {
+          toStepId: string
+          commit: string
+        }
       }
     }
   | {
@@ -2130,6 +2143,10 @@ export type ProcessFullAutoRecord = {
       [key: string]: string
     }
     file?: Array<ProcessFullAutoFiling>
+    handFinish?: {
+      toStepId: string
+      commit: string
+    }
   }
   trigger?: 'security' | 'contract' | 'expectation' | 'destructive' | 'dependency' | 'cost'
   why: string
@@ -20806,6 +20823,7 @@ export type ProcessHostDecision = {
   because: string
   recheck?: 'built-on'
   calm?: true
+  fullAuto?: true
 }
 
 export type ProcessDecidedVia = ProcessPersonDecisionVia | 'tool' | 'manager' | 'api' | 'process'
@@ -20888,6 +20906,7 @@ export type ProcessEntryOverride = {
     because: string
     recheck?: 'built-on'
     calm?: true
+    fullAuto?: true
   }
   decidedVia?: ProcessPersonDecisionVia | 'tool' | 'manager' | 'api' | 'process'
   toolName?: string
@@ -21277,6 +21296,7 @@ export type ProcessRetryDecision = {
     because: string
     recheck?: 'built-on'
     calm?: true
+    fullAuto?: true
   }
 } & {
   of: string
@@ -21529,6 +21549,7 @@ export type ProcessLedgerEntry = {
       because: string
       recheck?: 'built-on'
       calm?: true
+      fullAuto?: true
     }
     decidedVia?: ProcessPersonDecisionVia | 'tool' | 'manager' | 'api' | 'process'
     toolName?: string
@@ -21811,6 +21832,7 @@ export type ProcessLedgerEntry = {
       because: string
       recheck?: 'built-on'
       calm?: true
+      fullAuto?: true
     }
   } & {
     of: string
@@ -22567,6 +22589,7 @@ export type ProcessResumeOptions = {
     because: string
     recheck?: 'built-on'
     calm?: true
+    fullAuto?: true
   }
   retryMode?: 'continue' | 'fresh'
   turnLimit?: {
@@ -22807,6 +22830,7 @@ export type ProcessWaitDecision = {
     because: string
     recheck?: 'built-on'
     calm?: true
+    fullAuto?: true
   }
 } & (
   | {
@@ -40795,6 +40819,10 @@ export type SupervisorStop = {
         [key: string]: string
       }
       file?: Array<ProcessFullAutoFiling>
+      handFinish?: {
+        toStepId: string
+        commit: string
+      }
     }
     trigger?: 'security' | 'contract' | 'expectation' | 'destructive' | 'dependency' | 'cost'
     why: string
@@ -45079,9 +45107,20 @@ export type ProcessHandFinishInput = {
   commit: string
   toStepId: string
   note?: string
-  decision: {
-    decidedBy: 'person'
-    decidedVia: ProcessPersonDecisionVia
+  decision:
+    | {
+        decidedBy: 'person'
+        decidedVia: ProcessPersonDecisionVia
+      }
+    | {
+        decidedBy: 'process'
+        decidedVia: 'process'
+      }
+  byHost?: {
+    because: string
+    recheck?: 'built-on'
+    calm?: true
+    fullAuto?: true
   }
   parkedAt?: number
 }
@@ -50685,6 +50724,7 @@ export type ProcessStepState = {
         because: string
         recheck?: 'built-on'
         calm?: true
+        fullAuto?: true
       }
       decidedVia?: ProcessPersonDecisionVia | 'tool' | 'manager' | 'api' | 'process'
       toolName?: string
@@ -50967,6 +51007,7 @@ export type ProcessStepState = {
         because: string
         recheck?: 'built-on'
         calm?: true
+        fullAuto?: true
       }
     } & {
       of: string
@@ -71273,6 +71314,10 @@ export type ListStopsResponses = {
             [key: string]: string
           }
           file?: Array<ProcessFullAutoFiling>
+          handFinish?: {
+            toStepId: string
+            commit: string
+          }
         }
         trigger?: 'security' | 'contract' | 'expectation' | 'destructive' | 'dependency' | 'cost'
         why: string
@@ -71487,6 +71532,10 @@ export type UndoProjectSupervisorActionResponses = {
             [key: string]: string
           }
           file?: Array<ProcessFullAutoFiling>
+          handFinish?: {
+            toStepId: string
+            commit: string
+          }
         }
         trigger?: 'security' | 'contract' | 'expectation' | 'destructive' | 'dependency' | 'cost'
         why: string
@@ -71679,6 +71728,10 @@ export type GetProjectSupervisorResponses = {
             [key: string]: string
           }
           file?: Array<ProcessFullAutoFiling>
+          handFinish?: {
+            toStepId: string
+            commit: string
+          }
         }
         trigger?: 'security' | 'contract' | 'expectation' | 'destructive' | 'dependency' | 'cost'
         why: string
@@ -71884,6 +71937,10 @@ export type SetProjectSupervisorResponses = {
             [key: string]: string
           }
           file?: Array<ProcessFullAutoFiling>
+          handFinish?: {
+            toStepId: string
+            commit: string
+          }
         }
         trigger?: 'security' | 'contract' | 'expectation' | 'destructive' | 'dependency' | 'cost'
         why: string
@@ -72088,6 +72145,10 @@ export type UndoGroupSupervisorActionResponses = {
             [key: string]: string
           }
           file?: Array<ProcessFullAutoFiling>
+          handFinish?: {
+            toStepId: string
+            commit: string
+          }
         }
         trigger?: 'security' | 'contract' | 'expectation' | 'destructive' | 'dependency' | 'cost'
         why: string
@@ -72280,6 +72341,10 @@ export type GetGroupSupervisorResponses = {
             [key: string]: string
           }
           file?: Array<ProcessFullAutoFiling>
+          handFinish?: {
+            toStepId: string
+            commit: string
+          }
         }
         trigger?: 'security' | 'contract' | 'expectation' | 'destructive' | 'dependency' | 'cost'
         why: string
@@ -72485,6 +72550,10 @@ export type SetGroupSupervisorResponses = {
             [key: string]: string
           }
           file?: Array<ProcessFullAutoFiling>
+          handFinish?: {
+            toStepId: string
+            commit: string
+          }
         }
         trigger?: 'security' | 'contract' | 'expectation' | 'destructive' | 'dependency' | 'cost'
         why: string
@@ -72676,6 +72745,10 @@ export type GetOverseerSupervisorResponses = {
             [key: string]: string
           }
           file?: Array<ProcessFullAutoFiling>
+          handFinish?: {
+            toStepId: string
+            commit: string
+          }
         }
         trigger?: 'security' | 'contract' | 'expectation' | 'destructive' | 'dependency' | 'cost'
         why: string
@@ -72884,6 +72957,10 @@ export type SetOverseerSupervisorResponses = {
             [key: string]: string
           }
           file?: Array<ProcessFullAutoFiling>
+          handFinish?: {
+            toStepId: string
+            commit: string
+          }
         }
         trigger?: 'security' | 'contract' | 'expectation' | 'destructive' | 'dependency' | 'cost'
         why: string
