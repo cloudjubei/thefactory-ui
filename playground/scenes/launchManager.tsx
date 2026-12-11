@@ -127,13 +127,15 @@ export const LAUNCH_MANAGER_SCENES: Scene[] = [
       {
         id: 'head-defaults',
         title: 'Run page head',
-        description: 'One read-only chip: the manager on the run’s model, the frozen limits beside.',
+        description:
+          'One read-only chip: the manager on the run’s model, the frozen limits beside.',
         render: () => <RunHead which="defaults" />,
       },
       {
         id: 'head-edited',
         title: 'Run page head: own model and limits',
-        description: 'The manager runs on the model picked for it, with the limits typed at launch.',
+        description:
+          'The manager runs on the model picked for it, with the limits typed at launch.',
         render: () => <RunHead which="edited" />,
       },
     ],

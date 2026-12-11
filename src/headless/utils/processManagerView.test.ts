@@ -198,7 +198,12 @@ describe('processRunManagerView', () => {
 describe('processManagerLimitsSummary', () => {
   it('reads each limit in short, minutes under an hour as minutes', () => {
     expect(
-      processManagerLimitsSummary({ turns: 1, spendUsd: 0.5, wallClockMs: 45 * 60_000, questions: 2 }),
+      processManagerLimitsSummary({
+        turns: 1,
+        spendUsd: 0.5,
+        wallClockMs: 45 * 60_000,
+        questions: 2,
+      }),
     ).toBe('1 turn · $0.5 · 45m · 2 questions')
   })
 })

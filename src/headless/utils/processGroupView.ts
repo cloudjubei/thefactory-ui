@@ -148,9 +148,7 @@ export function processGroupLiveState(
  * wait on other work "Waiting", and one that ended with some projects done
  * — merged or with nothing changed, never left out — "Partly done".
  */
-export function processGroupBadge(
-  group: ProcessGroupBadgeInput,
-): {
+export function processGroupBadge(group: ProcessGroupBadgeInput): {
   label: string
   tone: ProcessStatusTone
 } {
@@ -313,9 +311,7 @@ function cardBody(
  * choices its park offers, and — to try a failed merge again — the leg, on the
  * mode it was merged with (merge when none) and the modes it may take.
  */
-export function processGroupParkView(
-  group: ProcessGroupRun,
-): ProcessGroupParkView | undefined {
+export function processGroupParkView(group: ProcessGroupRun): ProcessGroupParkView | undefined {
   const park = group.park
   if (group.status !== 'parked' || !park) return undefined
   const hold = processGroupRunStopHolder(group) === 'manager' ? park.hold : undefined
