@@ -99,7 +99,7 @@ describe('processRunManagerLine', () => {
     expect(processRunManagerLine(withManager({ turn, preRead }, gate), 120)).toBeUndefined()
   })
 
-  it('is nothing once the stop is the person’s: handed on, waiting on a card, stale, off, or never engaged', () => {
+  it('is nothing once the stop is the person’s: handed on, waiting on a card, stale, or never engaged', () => {
     const escalation = {
       runId: 'r',
       parkedAt: 100,
@@ -122,12 +122,6 @@ describe('processRunManagerLine', () => {
     ).toBeUndefined()
     expect(
       processRunManagerLine(withManager({ claim }), 100 + PROCESS_MANAGER_CLAIM_STALE_MS),
-    ).toBeUndefined()
-    expect(
-      processRunManagerLine(
-        run({ input: { manager: { enabled: false } }, manager: { turn } }),
-        120,
-      ),
     ).toBeUndefined()
     expect(processRunManagerLine(run(), 120)).toBeUndefined()
     expect(processRunManagerLine(run({ manager: { turn } }, null), 120)).toBeUndefined()

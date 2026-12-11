@@ -2083,6 +2083,7 @@ export * from './utils/processLaunchCapsConstants'
 export type {
   LaunchCapFieldsInput,
   LaunchCapFieldView,
+  LaunchLimitFieldView,
   LaunchCapKey,
   LaunchCaps,
   LaunchCapsTyped,
@@ -4161,7 +4162,31 @@ export {
   PROCESS_STEP_SPEND_CHIP,
   PROCESS_STEP_SPEND_TITLE,
 } from './utils/processStepSpendViewConstants'
-export { projectManagerSettingsOf, processRunManagerView } from './utils/processManagerView'
+export {
+  processManagerLimitsSummary,
+  processManagerSummary,
+  processRunManagerView,
+} from './utils/processManagerView'
+export {
+  launchManagerAsked,
+  launchManagerMetadata,
+  launchManagerModelOf,
+  launchManagerModelSlotOf,
+  launchManagerView,
+} from './utils/launchManager'
+export * from './utils/launchManagerConstants'
+export type {
+  LaunchManagerLimitFieldView,
+  LaunchManagerLimitsTyped,
+  LaunchManagerMetadata,
+  LaunchManagerMetadataInput,
+  LaunchManagerPick,
+  LaunchManagerView,
+  LaunchManagerViewInput,
+  ProcessManagerLimitKey,
+} from './utils/launchManagerTypes'
+export { useLaunchManager, type UseLaunchManager } from './hooks/useLaunchManager'
+export { readEffectiveManagerDefaults } from './api/managerDefaultsApi'
 export type { ProcessManagerAutonomy, ProcessRunStopHolder } from 'thefactory-tools/types'
 export { processRunStopHolder, processRunStopHolderOf } from 'thefactory-tools/utils'
 export type {
@@ -4170,10 +4195,6 @@ export type {
   ProcessRunManagerView,
 } from './utils/processManagerViewTypes'
 export {
-  PROCESS_MANAGER_AUTONOMY_LABEL,
-  PROCESS_MANAGER_AUTONOMY_OPTIONS,
-  PROCESS_MANAGER_PROJECT_DETAIL,
-  PROCESS_MANAGER_PROJECT_LABEL,
   PROCESS_MANAGER_FOUND_LABEL,
   PROCESS_MANAGER_OPEN_CHAT_LABEL,
   PROCESS_MANAGER_PRE_READ_TITLE,

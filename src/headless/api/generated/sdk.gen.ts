@@ -685,6 +685,9 @@ import type {
   GetGitTextRecoveryData,
   GetGitTextRecoveryErrors,
   GetGitTextRecoveryResponses,
+  GetGroupManagerDefaultsData,
+  GetGroupManagerDefaultsErrors,
+  GetGroupManagerDefaultsResponses,
   GetGroupQueueData,
   GetGroupQueueErrors,
   GetGroupQueueResponses,
@@ -742,6 +745,9 @@ import type {
   GetOverseerGitStatusData,
   GetOverseerGitStatusErrors,
   GetOverseerGitStatusResponses,
+  GetOverseerManagerDefaultsData,
+  GetOverseerManagerDefaultsErrors,
+  GetOverseerManagerDefaultsResponses,
   GetOverseerQueueData,
   GetOverseerQueueErrors,
   GetOverseerQueueResponses,
@@ -853,6 +859,9 @@ import type {
   GetProjectKnowledgeOverviewData,
   GetProjectKnowledgeOverviewErrors,
   GetProjectKnowledgeOverviewResponses,
+  GetProjectManagerDefaultsData,
+  GetProjectManagerDefaultsErrors,
+  GetProjectManagerDefaultsResponses,
   GetProjectQueueData,
   GetProjectQueueErrors,
   GetProjectQueueResponses,
@@ -1806,6 +1815,9 @@ import type {
   SetColleagueReviewSourceSettingsData,
   SetColleagueReviewSourceSettingsErrors,
   SetColleagueReviewSourceSettingsResponses,
+  SetGroupManagerDefaultsData,
+  SetGroupManagerDefaultsErrors,
+  SetGroupManagerDefaultsResponses,
   SetGroupMcpServerClientData,
   SetGroupMcpServerClientErrors,
   SetGroupMcpServerClientResponses,
@@ -1818,6 +1830,9 @@ import type {
   SetGroupTicketTabsData,
   SetGroupTicketTabsErrors,
   SetGroupTicketTabsResponses,
+  SetOverseerManagerDefaultsData,
+  SetOverseerManagerDefaultsErrors,
+  SetOverseerManagerDefaultsResponses,
   SetOverseerRemoteData,
   SetOverseerRemoteResponses,
   SetOverseerSupervisorData,
@@ -1838,9 +1853,6 @@ import type {
   SetProcessRunCleanupOffData,
   SetProcessRunCleanupOffErrors,
   SetProcessRunCleanupOffResponses,
-  SetProcessRunManagerData,
-  SetProcessRunManagerErrors,
-  SetProcessRunManagerResponses,
   SetProcessRunModelData,
   SetProcessRunModelErrors,
   SetProcessRunModelResponses,
@@ -1862,6 +1874,9 @@ import type {
   SetProjectDeviceAutomationData,
   SetProjectDeviceAutomationErrors,
   SetProjectDeviceAutomationResponses,
+  SetProjectManagerDefaultsData,
+  SetProjectManagerDefaultsErrors,
+  SetProjectManagerDefaultsResponses,
   SetProjectMcpServerClientData,
   SetProjectMcpServerClientErrors,
   SetProjectMcpServerClientResponses,
@@ -3964,24 +3979,6 @@ export const finishProcessRunStepByHand = <ThrowOnError extends boolean = false>
     },
   })
 
-export const setProcessRunManager = <ThrowOnError extends boolean = false>(
-  options: Options<SetProcessRunManagerData, ThrowOnError>,
-) =>
-  (options.client ?? client).put<
-    SetProcessRunManagerResponses,
-    SetProcessRunManagerErrors,
-    ThrowOnError
-  >({
-    responseType: 'json',
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/process-runs/{runId}/manager',
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      ...options.headers,
-    },
-  })
-
 export const setProcessRunSupervisor = <ThrowOnError extends boolean = false>(
   options: Options<SetProcessRunSupervisorData, ThrowOnError>,
 ) =>
@@ -5623,6 +5620,102 @@ export const setOverseerSupervisor = <ThrowOnError extends boolean = false>(
     responseType: 'json',
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/supervisor',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+export const getProjectManagerDefaults = <ThrowOnError extends boolean = false>(
+  options: Options<GetProjectManagerDefaultsData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<
+    GetProjectManagerDefaultsResponses,
+    GetProjectManagerDefaultsErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects/{projectId}/manager-defaults',
+    ...options,
+  })
+
+export const setProjectManagerDefaults = <ThrowOnError extends boolean = false>(
+  options: Options<SetProjectManagerDefaultsData, ThrowOnError>,
+) =>
+  (options.client ?? client).put<
+    SetProjectManagerDefaultsResponses,
+    SetProjectManagerDefaultsErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects/{projectId}/manager-defaults',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+export const getGroupManagerDefaults = <ThrowOnError extends boolean = false>(
+  options: Options<GetGroupManagerDefaultsData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<
+    GetGroupManagerDefaultsResponses,
+    GetGroupManagerDefaultsErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/groups/{groupId}/manager-defaults',
+    ...options,
+  })
+
+export const setGroupManagerDefaults = <ThrowOnError extends boolean = false>(
+  options: Options<SetGroupManagerDefaultsData, ThrowOnError>,
+) =>
+  (options.client ?? client).put<
+    SetGroupManagerDefaultsResponses,
+    SetGroupManagerDefaultsErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/groups/{groupId}/manager-defaults',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+export const getOverseerManagerDefaults = <ThrowOnError extends boolean = false>(
+  options?: Options<GetOverseerManagerDefaultsData, ThrowOnError>,
+) =>
+  (options?.client ?? client).get<
+    GetOverseerManagerDefaultsResponses,
+    GetOverseerManagerDefaultsErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/manager-defaults',
+    ...options,
+  })
+
+export const setOverseerManagerDefaults = <ThrowOnError extends boolean = false>(
+  options: Options<SetOverseerManagerDefaultsData, ThrowOnError>,
+) =>
+  (options.client ?? client).put<
+    SetOverseerManagerDefaultsResponses,
+    SetOverseerManagerDefaultsErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/manager-defaults',
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -12138,7 +12231,7 @@ export const getColleagueReview = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * Review a colleague’s update on the ticket: the pasted text and its files, or an update the group’s watched Slack thread offered (`offerId`), start the next round of the ticket’s review. Inline, in its review chat (opened on the first round; `context`, `chatContextId`), whose agent reads the ticket whole and the pull requests, checks every claim and requirement, records the round and drafts the reply. Nothing is posted. With `mode: process` (or the group’s default) the round is reviewed in a colleague review run alone (`runId`, in `projectId`): its review is a turn of the run’s own chat, no other chat is opened or told, and the person chooses at its approval what is done. 409 while a run still holds the ticket’s review.
+ * Review a colleague’s update on the ticket: the pasted text and its files, or an update the group’s watched Slack thread offered (`offerId`), start the next round of the ticket’s review. An offer’s files no longer in Slack refuse it with 409 and `missingFiles` unless `withoutMissingFiles` is set. Inline, in its review chat (opened on the first round; `context`, `chatContextId`), whose agent reads the ticket whole and the pull requests, checks every claim and requirement, records the round and drafts the reply. Nothing is posted. With `mode: process` (or the group’s default) the round is reviewed in a colleague review run alone (`runId`, in `projectId`): its review is a turn of the run’s own chat, no other chat is opened or told, and the person chooses at its approval what is done. 409 while a run still holds the ticket’s review.
  */
 export const startColleagueReview = <ThrowOnError extends boolean = false>(
   options: Options<StartColleagueReviewData, ThrowOnError>,

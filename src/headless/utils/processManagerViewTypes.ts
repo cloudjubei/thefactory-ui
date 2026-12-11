@@ -33,10 +33,10 @@ export interface ProcessManagerPreReadView {
 
 /** Everything a run's page shows of its agent manager. */
 export interface ProcessRunManagerView {
-  enabled: boolean
-  /** The switch's label and what it means now. */
-  switchLabel: string
-  switchDetail: string
+  /** The head chip: "Manager · Opus 5.5". */
+  label: string
+  /** How far it goes and its limits, in one line. */
+  detail: string
   /** What it is doing on the park the run waits at. */
   status?: { state: ProcessManagerParkStatus; text: string }
   escalation?: ProcessManagerEscalationView

@@ -2,12 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { PROCESS_MANAGER_STATUS_LOOKING } from 'thefactory-tools/constants'
 import type { ProcessRun, ProcessRunManager } from 'thefactory-tools/types'
 
-import { projectManagerSettingsOf, processRunManagerView } from './processManagerView'
-import {
-  PROCESS_MANAGER_SWITCH_DETAIL_OFF,
-  PROCESS_MANAGER_SWITCH_DETAIL_ON,
-  PROCESS_MANAGER_SWITCH_DETAIL_REVERSED,
-} from './processManagerViewConstants'
+import { processManagerLimitsSummary, processRunManagerView } from './processManagerView'
 
 function run(over: Partial<ProcessRun> = {}, manager?: ProcessRunManager): ProcessRun {
   return {
@@ -38,11 +33,40 @@ function run(over: Partial<ProcessRun> = {}, manager?: ProcessRunManager): Proce
 const turn = { runId: 'run-1', parkedAt: 1, signature: 's', startedAt: 100, chatContextId: 'c' }
 
 describe('processRunManagerView', () => {
-  it('is on by default, doing nothing yet', () => {
-    expect(processRunManagerView(run(), 200)).toEqual({
-      enabled: true,
-      switchLabel: 'Manager on',
-      switchDetail: PROCESS_MANAGER_SWITCH_DETAIL_ON,
+  it('names the run’s own model and the default limits when the launch froze nothing', () => {
+    expect(processRunManagerView(run({ input: {} }), 200)).toEqual({
+      label: 'Manager · API',
+      detail: 'Act · 20 turns · $10 · 2h · 5 questions',
+    })
+  })
+
+  it('says the run’s model when the run names none', () => {
+    expect(processRunManagerView(run(), 200).label).toBe('Manager · Run’s model')
+  })
+
+  it('names the model, limits and autonomy its launch froze', () => {
+    const frozen = run({
+      input: {
+        manager: {
+          model: { runner: 'cli', cli: 'claude-code', model: 'claude-opus-4-1' },
+          limits: { turns: 4, spendUsd: 2.5, wallClockMs: 90 * 60_000, questions: 1 },
+          autonomy: 'recommend',
+        },
+      },
+    })
+    expect(processRunManagerView(frozen, 200)).toEqual({
+      label: 'Manager · Opus 4.1',
+      detail: 'Recommend · 4 turns · $2.5 · 1h 30m · 1 question',
+    })
+  })
+
+  it('falls back to the run’s CLI when the manager has no model of its own', () => {
+    const onCli = run({
+      input: { runner: 'cli', cliRunner: { cli: 'codex' }, manager: { autonomy: 'fullAuto' } },
+    })
+    expect(processRunManagerView(onCli, 200)).toMatchObject({
+      label: 'Manager · Codex',
+      detail: expect.stringMatching(/^Full auto · /),
     })
   })
 
@@ -169,33 +193,13 @@ describe('processRunManagerView', () => {
     })
     expect(processRunManagerView(run({}, { preRead }), 200).preRead).toBeUndefined()
   })
-
-  it('is off when the launch or the person switched it off, saying why', () => {
-    const launched = processRunManagerView(run({ input: { manager: { enabled: false } } }), 200)
-    expect(launched).toMatchObject({
-      enabled: false,
-      switchLabel: 'Manager off',
-      switchDetail: PROCESS_MANAGER_SWITCH_DETAIL_OFF,
-    })
-    const undone = processRunManagerView(run({}, { off: { at: 1, reason: 'reversed' } }), 200)
-    expect(undone.switchDetail).toBe(PROCESS_MANAGER_SWITCH_DETAIL_REVERSED)
-  })
 })
 
-describe('projectManagerSettingsOf', () => {
-  it('reads a project’s setting, on and acting where it says nothing', () => {
-    expect(projectManagerSettingsOf(undefined)).toEqual({ enabled: true, autonomy: 'act' })
-    expect(projectManagerSettingsOf({ processManager: { autonomy: 'observe' } })).toEqual({
-      enabled: true,
-      autonomy: 'observe',
-    })
-  })
-
-  it('ignores a setting that is not one', () => {
-    expect(projectManagerSettingsOf({ processManager: { autonomy: 'full' } })).toEqual({
-      enabled: true,
-      autonomy: 'act',
-    })
+describe('processManagerLimitsSummary', () => {
+  it('reads each limit in short, minutes under an hour as minutes', () => {
+    expect(
+      processManagerLimitsSummary({ turns: 1, spendUsd: 0.5, wallClockMs: 45 * 60_000, questions: 2 }),
+    ).toBe('1 turn · $0.5 · 45m · 2 questions')
   })
 })
 

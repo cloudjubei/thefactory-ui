@@ -1474,6 +1474,11 @@ export {
   default as LaunchSupervisorHint,
   type LaunchSupervisorHintProps,
 } from './compound/chat/LaunchSupervisorHint'
+export { RunManagerChip, type RunManagerChipProps } from './compound/process/RunManagerChip'
+export {
+  default as LaunchManagerChip,
+  type LaunchManagerChipProps,
+} from './compound/chat/LaunchManagerChip'
 export {
   default as StoryReadinessBadge,
   type StoryReadinessBadgeProps,

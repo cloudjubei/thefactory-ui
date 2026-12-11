@@ -1,7 +1,12 @@
 import { useState } from 'react'
 import { Pressable, Text, View } from 'react-native'
 
-import { LAUNCH_CAPS_COPY, type LaunchCapFieldView, type LaunchCapKey } from '../../../headless'
+import {
+  LAUNCH_CAPS_COPY,
+  type LaunchCapFieldView,
+  type LaunchCapKey,
+  type LaunchLimitFieldView,
+} from '../../../headless'
 import { nativeSpace } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
 import { IconChevron } from '../../icons'
@@ -26,7 +31,7 @@ export function LaunchCapField({
   busy,
   onChange,
 }: {
-  field: LaunchCapFieldView
+  field: LaunchLimitFieldView
   busy: boolean
   onChange: (text: string) => void
 }) {

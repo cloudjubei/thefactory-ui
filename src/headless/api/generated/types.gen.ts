@@ -5545,18 +5545,6 @@ export type ProjectDataRoot =
 
 export type ProjectTicketConnectionSetting = TicketConnectionBinding | 'none'
 
-export type ProcessManagerAutonomy = 'observe' | 'recommend' | 'act'
-
-export type ProcessManagerSettings = {
-  enabled: boolean
-  autonomy: ProcessManagerAutonomy
-}
-
-export type ProcessManagerSettingsInput = {
-  enabled?: boolean
-  autonomy?: 'observe' | 'recommend' | 'act'
-}
-
 export type ProcessBudget = {
   spendUsdCap?: number
   stepSpendUsdCap?: number
@@ -5633,10 +5621,6 @@ export type ProjectRegistryMetadata = {
   appDir?: string
   isUiApp?: boolean
   workspaceIncludes?: Array<string>
-  processManager?: {
-    enabled?: boolean
-    autonomy?: 'observe' | 'recommend' | 'act'
-  }
   processDefaultCaps?: {
     spendUsdCap?: number
     stepSpendUsdCap?: number
@@ -5720,10 +5704,6 @@ export type ProjectRegistryEntry = {
     appDir?: string
     isUiApp?: boolean
     workspaceIncludes?: Array<string>
-    processManager?: {
-      enabled?: boolean
-      autonomy?: 'observe' | 'recommend' | 'act'
-    }
     processDefaultCaps?: {
       spendUsdCap?: number
       stepSpendUsdCap?: number
@@ -21721,6 +21701,44 @@ export type ChecksHolder = {
   ledger?: Array<ProcessLedgerEntry>
 }
 
+export type ProcessManagerAutonomy = 'recommend' | 'act' | 'fullAuto'
+
+export type ProcessManagerLimits = {
+  turns: number
+  spendUsd: number
+  wallClockMs: number
+  questions: number
+}
+
+export type ProcessManagerSettings = {
+  model?: {
+    runner: 'cli' | 'api'
+    cli?: string
+    model?: string
+    effort?: string
+  }
+  limits: ProcessManagerLimits
+  autonomy: ProcessManagerAutonomy
+}
+
+export type ProcessManagerSettingsInput = {
+  model?: {
+    runner: 'cli' | 'api'
+    cli?: string
+    model?: string
+    effort?: string
+  }
+  limits?: {
+    turns?: number
+    spendUsd?: number
+    wallClockMs?: number
+    questions?: number
+  }
+  autonomy?: 'recommend' | 'act' | 'fullAuto'
+}
+
+export type ProcessManagerStarter = 'person' | 'supervisor'
+
 export type ProcessManagerSignature = {
   runId: string
   stepId?: string
@@ -21757,7 +21775,7 @@ export type ProcessManagerHold = {
   resume: 'retry' | 'update-base' | 'resolved'
   why: string
   at: number
-  until?: number
+  byPerson?: boolean
 }
 
 export type ProcessManagerCauseProject = {
@@ -22904,8 +22922,6 @@ export type ProcessManagerTurnCost = {
   }
 }
 
-export type ProcessManagerOffReason = 'person' | 'reversed'
-
 export type ProcessRunManager = {
   interventions?: Array<ProcessManagerIntervention>
   staleTurns?: Array<ProcessManagerStaleTurnRecord>
@@ -22956,7 +22972,7 @@ export type ProcessRunManager = {
     resume: 'retry' | 'update-base' | 'resolved'
     why: string
     at: number
-    until?: number
+    byPerson?: boolean
   }
   causeOffer?: {
     runId: string
@@ -23058,10 +23074,6 @@ export type ProcessRunManager = {
     at: number
     summary: string
     items: Array<ProcessManagerNeedsYouFinding>
-  }
-  off?: {
-    at: number
-    reason: ProcessManagerOffReason
   }
   reversedKeys?: Array<string>
 }
@@ -23784,7 +23796,7 @@ export type ProcessRun = {
       resume: 'retry' | 'update-base' | 'resolved'
       why: string
       at: number
-      until?: number
+      byPerson?: boolean
     }
     causeOffer?: {
       runId: string
@@ -23886,10 +23898,6 @@ export type ProcessRun = {
       at: number
       summary: string
       items: Array<ProcessManagerNeedsYouFinding>
-    }
-    off?: {
-      at: number
-      reason: ProcessManagerOffReason
     }
     reversedKeys?: Array<string>
   }
@@ -24614,7 +24622,6 @@ export type ProcessGroupParkHold = {
   at: number
   label: string
   why: string
-  until?: number
 }
 
 export type ProcessGroupPark = {
@@ -24655,7 +24662,6 @@ export type ProcessGroupPark = {
     at: number
     label: string
     why: string
-    until?: number
   }
 }
 
@@ -24895,7 +24901,6 @@ export type ProcessGroupRun = {
       at: number
       label: string
       why: string
-      until?: number
     }
   }
   parkedMs?: number
@@ -24969,7 +24974,6 @@ export type ProcessStopCauseGroupRun = {
       at: number
       label: string
       why: string
-      until?: number
     }
   }
   legs: Array<ProcessGroupLeg>
@@ -25062,7 +25066,7 @@ export type ProcessManagerReleasedHoldInput = {
         resume: 'retry' | 'update-base' | 'resolved'
         why: string
         at: number
-        until?: number
+        byPerson?: boolean
       }
       causeOffer?: {
         runId: string
@@ -25164,10 +25168,6 @@ export type ProcessManagerReleasedHoldInput = {
         at: number
         summary: string
         items: Array<ProcessManagerNeedsYouFinding>
-      }
-      off?: {
-        at: number
-        reason: ProcessManagerOffReason
       }
       reversedKeys?: Array<string>
     }
@@ -25414,7 +25414,7 @@ export type ProcessManagerHoldRun = {
       resume: 'retry' | 'update-base' | 'resolved'
       why: string
       at: number
-      until?: number
+      byPerson?: boolean
     }
     causeOffer?: {
       runId: string
@@ -25516,10 +25516,6 @@ export type ProcessManagerHoldRun = {
       at: number
       summary: string
       items: Array<ProcessManagerNeedsYouFinding>
-    }
-    off?: {
-      at: number
-      reason: ProcessManagerOffReason
     }
     reversedKeys?: Array<string>
   }
@@ -25764,6 +25760,11 @@ export type ProcessManagerVerdict =
       verdict: 'ordinary'
     }
 
+export type ProcessManagerBaseFailureAnswer = {
+  choice: ProcessParkAction
+  note: string
+}
+
 export type ProcessManagerRun = {
   id: string
   storyId?: string
@@ -25867,7 +25868,7 @@ export type ProcessManagerRun = {
       resume: 'retry' | 'update-base' | 'resolved'
       why: string
       at: number
-      until?: number
+      byPerson?: boolean
     }
     causeOffer?: {
       runId: string
@@ -25970,10 +25971,6 @@ export type ProcessManagerRun = {
       summary: string
       items: Array<ProcessManagerNeedsYouFinding>
     }
-    off?: {
-      at: number
-      reason: ProcessManagerOffReason
-    }
     reversedKeys?: Array<string>
   }
 }
@@ -26012,6 +26009,10 @@ export type ProcessManagerPolicyInput = {
   }
   commitResetsToHead?: Array<string>
   baseFailure?: boolean
+  baseFailureAnswer?: {
+    choice: ProcessParkAction
+    note: string
+  }
   diagnosis?: Array<string>
   choices?: Array<string>
   personOnlyChoices?: Array<string>
@@ -26260,7 +26261,7 @@ export type ProcessManagerCardStandingRun = {
       resume: 'retry' | 'update-base' | 'resolved'
       why: string
       at: number
-      until?: number
+      byPerson?: boolean
     }
     causeOffer?: {
       runId: string
@@ -26363,10 +26364,6 @@ export type ProcessManagerCardStandingRun = {
       summary: string
       items: Array<ProcessManagerNeedsYouFinding>
     }
-    off?: {
-      at: number
-      reason: ProcessManagerOffReason
-    }
     reversedKeys?: Array<string>
   }
   needsYouResolutions?: {
@@ -26428,7 +26425,7 @@ export type ProcessManagerBriefInput = {
         resume: 'retry' | 'update-base' | 'resolved'
         why: string
         at: number
-        until?: number
+        byPerson?: boolean
       }
       causeOffer?: {
         runId: string
@@ -26531,10 +26528,6 @@ export type ProcessManagerBriefInput = {
         summary: string
         items: Array<ProcessManagerNeedsYouFinding>
       }
-      off?: {
-        at: number
-        reason: ProcessManagerOffReason
-      }
       reversedKeys?: Array<string>
     }
   } & {
@@ -26548,7 +26541,7 @@ export type ProcessManagerBriefInput = {
   holder: ProcessRun
   signature: ProcessManagerSignature
   kind: 'triage' | 'diagnose' | 'pre-read'
-  autonomy?: 'observe' | 'recommend' | 'act'
+  autonomy?: 'recommend' | 'act' | 'fullAuto'
   diagnosis?: Array<string>
   openBaseFix?:
     | {
@@ -26570,6 +26563,10 @@ export type ProcessManagerBriefInput = {
     detail: string
     runs: number
     projects: number
+  }
+  baseFailureAnswer?: {
+    choice: ProcessParkAction
+    note: string
   }
 }
 
@@ -26920,10 +26917,6 @@ export type ProjectSpecCreateInput = {
     appDir?: string
     isUiApp?: boolean
     workspaceIncludes?: Array<string>
-    processManager?: {
-      enabled?: boolean
-      autonomy?: 'observe' | 'recommend' | 'act'
-    }
     processDefaultCaps?: {
       spendUsdCap?: number
       stepSpendUsdCap?: number
@@ -27049,10 +27042,6 @@ export type ProjectSpecEditInput = {
     appDir?: string
     isUiApp?: boolean
     workspaceIncludes?: Array<string>
-    processManager?: {
-      enabled?: boolean
-      autonomy?: 'observe' | 'recommend' | 'act'
-    }
     processDefaultCaps?: {
       spendUsdCap?: number
       stepSpendUsdCap?: number
@@ -39738,11 +39727,30 @@ export type SupervisorRoutine = {
     model?: string
     effort?: string
   }
-  integration?: 'squash'
   baseFailures?: {
     baseRef: string
     files: Array<string>
   }
+}
+
+export type SupervisorBaseFailureRoutine = {
+  choice: ProcessParkAction & ('continue' | 'update-base')
+  note: string
+  model?: {
+    runner: 'cli' | 'api'
+    cli?: string
+    model?: string
+    effort?: string
+  }
+  baseFailures?: {
+    baseRef: string
+    files: Array<string>
+  }
+}
+
+export type SupervisorBaseFailureBase = {
+  changed?: Array<string>
+  broughtIn?: boolean
 }
 
 export type SupervisorBaseFailureTracked = {
@@ -39757,6 +39765,7 @@ export type SupervisorAnswer = {
   choice: ProcessParkAction
   label: string
   note?: string
+  integration?: 'merge' | 'squash' | 'pull-request'
 }
 
 export type SupervisorFindingKind = 'already-built' | 'recommend'
@@ -39823,6 +39832,8 @@ export type SupervisorStop = {
   signature: string
   managerHandling: boolean
   supervisorOff?: true
+  signOff?: true
+  personOnly?: true
   waitsUntil?: number
   waitsOnSandbox?: true
   routine?: {
@@ -39834,7 +39845,6 @@ export type SupervisorStop = {
       model?: string
       effort?: string
     }
-    integration?: 'squash'
     baseFailures?: {
       baseRef: string
       files: Array<string>
@@ -39910,6 +39920,9 @@ export type SupervisorSweepInput = {
   }
   signOffs?: {
     [key: string]: SupervisorSignOffChange
+  }
+  signOffModes?: {
+    [key: string]: Array<ProcessIntegrationMode>
   }
   plans?: {
     [key: string]: SupervisorPlanAtGate
@@ -46179,10 +46192,6 @@ export type ProcessDefinition = {
   shadowsGlobal?: boolean
   shadowsGroup?: boolean
   seeded?: boolean
-  manager?: {
-    enabled?: boolean
-    autonomy?: 'observe' | 'recommend' | 'act'
-  }
   signOff?: 'person' | 'automatic'
   unreadWhenDone?: boolean
   repoEffects?: 'changes' | 'none'
@@ -47312,7 +47321,7 @@ export type ProcessRunChatState = {
         resume: 'retry' | 'update-base' | 'resolved'
         why: string
         at: number
-        until?: number
+        byPerson?: boolean
       }
       causeOffer?: {
         runId: string
@@ -47414,10 +47423,6 @@ export type ProcessRunChatState = {
         at: number
         summary: string
         items: Array<ProcessManagerNeedsYouFinding>
-      }
-      off?: {
-        at: number
-        reason: ProcessManagerOffReason
       }
       reversedKeys?: Array<string>
     }
@@ -48817,7 +48822,7 @@ export type ProcessRunSummary = {
       resume: 'retry' | 'update-base' | 'resolved'
       why: string
       at: number
-      until?: number
+      byPerson?: boolean
     }
     causeOffer?: {
       runId: string
@@ -48911,10 +48916,6 @@ export type ProcessRunSummary = {
     relooked?: {
       runId: string
       parkedAt: number
-    }
-    off?: {
-      at: number
-      reason: ProcessManagerOffReason
     }
     reversedKeys?: Array<string>
   }
@@ -56425,7 +56426,6 @@ export type ListProcessStopsResponses = {
           at: number
           label: string
           why: string
-          until?: number
         }
         cause?: {
           kind: ProcessStopCauseKind
@@ -56460,7 +56460,6 @@ export type ListProcessStopsResponses = {
         at: number
         label: string
         why: string
-        until?: number
       }
       cause?: {
         kind: ProcessStopCauseKind
@@ -56926,6 +56925,21 @@ export type StartProcessRunData = {
      * false starts the run with the supervisor switched off for it: its stops go to you. On when absent.
      */
     supervisor?: boolean
+    manager?: {
+      model?: {
+        runner: 'cli' | 'api'
+        cli?: string
+        model?: string
+        effort?: string
+      }
+      limits?: {
+        turns?: number
+        spendUsd?: number
+        wallClockMs?: number
+        questions?: number
+      }
+      autonomy?: 'recommend' | 'act' | 'fullAuto'
+    }
   }
   path?: never
   query?: never
@@ -59522,42 +59536,6 @@ export type FinishProcessRunStepByHandResponses = {
 
 export type FinishProcessRunStepByHandResponse =
   FinishProcessRunStepByHandResponses[keyof FinishProcessRunStepByHandResponses]
-
-export type SetProcessRunManagerData = {
-  body: {
-    enabled: boolean
-  }
-  path: {
-    runId: string
-  }
-  query?: never
-  url: '/api/v1/process-runs/{runId}/manager'
-}
-
-export type SetProcessRunManagerErrors = {
-  /**
-   * Default Response
-   */
-  404: {
-    error: string
-    code?: string
-    requestId?: string
-    reason?: 're-authorize'
-    credentialId?: string
-  }
-}
-
-export type SetProcessRunManagerError = SetProcessRunManagerErrors[keyof SetProcessRunManagerErrors]
-
-export type SetProcessRunManagerResponses = {
-  /**
-   * Default Response
-   */
-  200: ProcessRunView
-}
-
-export type SetProcessRunManagerResponse =
-  SetProcessRunManagerResponses[keyof SetProcessRunManagerResponses]
 
 export type SetProcessRunSupervisorData = {
   body: {
@@ -70266,6 +70244,8 @@ export type ListStopsResponses = {
       signature: string
       managerHandling: boolean
       supervisorOff?: true
+      signOff?: true
+      personOnly?: true
       waitsUntil?: number
       waitsOnSandbox?: true
       routine?: {
@@ -70277,7 +70257,6 @@ export type ListStopsResponses = {
           model?: string
           effort?: string
         }
-        integration?: 'squash'
         baseFailures?: {
           baseRef: string
           files: Array<string>
@@ -70316,10 +70295,6 @@ export type ListStopsResponses = {
         toolName?: string
       }>
       manager: {
-        /**
-         * The run’s manager is switched on.
-         */
-        on: boolean
         /**
          * It is handling this stop now.
          */
@@ -71341,6 +71316,356 @@ export type SetOverseerSupervisorResponses = {
 
 export type SetOverseerSupervisorResponse =
   SetOverseerSupervisorResponses[keyof SetOverseerSupervisorResponses]
+
+export type GetProjectManagerDefaultsData = {
+  body?: never
+  path: {
+    projectId: string
+  }
+  query?: never
+  url: '/api/v1/projects/{projectId}/manager-defaults'
+}
+
+export type GetProjectManagerDefaultsErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type GetProjectManagerDefaultsError =
+  GetProjectManagerDefaultsErrors[keyof GetProjectManagerDefaultsErrors]
+
+export type GetProjectManagerDefaultsResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    scope: WorkQueueScope
+    defaults: ProcessManagerSettingsInput
+    effective: ProcessManagerSettings
+  }
+}
+
+export type GetProjectManagerDefaultsResponse =
+  GetProjectManagerDefaultsResponses[keyof GetProjectManagerDefaultsResponses]
+
+export type SetProjectManagerDefaultsData = {
+  body: ProcessManagerSettingsInput
+  path: {
+    projectId: string
+  }
+  query?: never
+  url: '/api/v1/projects/{projectId}/manager-defaults'
+}
+
+export type SetProjectManagerDefaultsErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type SetProjectManagerDefaultsError =
+  SetProjectManagerDefaultsErrors[keyof SetProjectManagerDefaultsErrors]
+
+export type SetProjectManagerDefaultsResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    scope: WorkQueueScope
+    defaults: ProcessManagerSettingsInput
+    effective: ProcessManagerSettings
+  }
+}
+
+export type SetProjectManagerDefaultsResponse =
+  SetProjectManagerDefaultsResponses[keyof SetProjectManagerDefaultsResponses]
+
+export type GetGroupManagerDefaultsData = {
+  body?: never
+  path: {
+    groupId: string
+  }
+  query?: never
+  url: '/api/v1/groups/{groupId}/manager-defaults'
+}
+
+export type GetGroupManagerDefaultsErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type GetGroupManagerDefaultsError =
+  GetGroupManagerDefaultsErrors[keyof GetGroupManagerDefaultsErrors]
+
+export type GetGroupManagerDefaultsResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    scope: WorkQueueScope
+    defaults: ProcessManagerSettingsInput
+    effective: ProcessManagerSettings
+  }
+}
+
+export type GetGroupManagerDefaultsResponse =
+  GetGroupManagerDefaultsResponses[keyof GetGroupManagerDefaultsResponses]
+
+export type SetGroupManagerDefaultsData = {
+  body: ProcessManagerSettingsInput
+  path: {
+    groupId: string
+  }
+  query?: never
+  url: '/api/v1/groups/{groupId}/manager-defaults'
+}
+
+export type SetGroupManagerDefaultsErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type SetGroupManagerDefaultsError =
+  SetGroupManagerDefaultsErrors[keyof SetGroupManagerDefaultsErrors]
+
+export type SetGroupManagerDefaultsResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    scope: WorkQueueScope
+    defaults: ProcessManagerSettingsInput
+    effective: ProcessManagerSettings
+  }
+}
+
+export type SetGroupManagerDefaultsResponse =
+  SetGroupManagerDefaultsResponses[keyof SetGroupManagerDefaultsResponses]
+
+export type GetOverseerManagerDefaultsData = {
+  body?: never
+  path?: never
+  query?: never
+  url: '/api/v1/manager-defaults'
+}
+
+export type GetOverseerManagerDefaultsErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type GetOverseerManagerDefaultsError =
+  GetOverseerManagerDefaultsErrors[keyof GetOverseerManagerDefaultsErrors]
+
+export type GetOverseerManagerDefaultsResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    scope: WorkQueueScope
+    defaults: ProcessManagerSettingsInput
+    effective: ProcessManagerSettings
+  }
+}
+
+export type GetOverseerManagerDefaultsResponse =
+  GetOverseerManagerDefaultsResponses[keyof GetOverseerManagerDefaultsResponses]
+
+export type SetOverseerManagerDefaultsData = {
+  body: ProcessManagerSettingsInput
+  path?: never
+  query?: never
+  url: '/api/v1/manager-defaults'
+}
+
+export type SetOverseerManagerDefaultsErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type SetOverseerManagerDefaultsError =
+  SetOverseerManagerDefaultsErrors[keyof SetOverseerManagerDefaultsErrors]
+
+export type SetOverseerManagerDefaultsResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    scope: WorkQueueScope
+    defaults: ProcessManagerSettingsInput
+    effective: ProcessManagerSettings
+  }
+}
+
+export type SetOverseerManagerDefaultsResponse =
+  SetOverseerManagerDefaultsResponses[keyof SetOverseerManagerDefaultsResponses]
 
 export type GetProcessRunCleanupData = {
   body?: never
@@ -93111,7 +93436,6 @@ export type ListGroupStoriesResponses = {
           at: number
           label: string
           why: string
-          until?: number
         }
       }
       waitingOn?: string
@@ -93327,7 +93651,6 @@ export type CreateGroupStoryResponses = {
           at: number
           label: string
           why: string
-          until?: number
         }
       }
       waitingOn?: string
@@ -93526,7 +93849,6 @@ export type GetGroupStoryResponses = {
           at: number
           label: string
           why: string
-          until?: number
         }
       }
       waitingOn?: string
@@ -93743,7 +94065,6 @@ export type UpdateGroupStoryResponses = {
           at: number
           label: string
           why: string
-          until?: number
         }
       }
       waitingOn?: string
@@ -94004,6 +94325,21 @@ export type RunGroupStoryData = {
      * false starts the group run and every part with the supervisor switched off for them; on when absent.
      */
     supervisor?: boolean
+    manager?: {
+      model?: {
+        runner: 'cli' | 'api'
+        cli?: string
+        model?: string
+        effort?: string
+      }
+      limits?: {
+        turns?: number
+        spendUsd?: number
+        wallClockMs?: number
+        questions?: number
+      }
+      autonomy?: 'recommend' | 'act' | 'fullAuto'
+    }
     turnLimit?: {
       limitTurns: boolean
       maxTurns: number
@@ -95208,6 +95544,10 @@ export type StartColleagueReviewData = {
      */
     attachments?: Array<string>
     /**
+     * With `offerId`: start though some of the update’s files are no longer in Slack (its message lost them, or is gone). Those are left out and named on the round’s text; the ones Slack still has are fetched. Without it, such files refuse the start with 409 and `missingFiles`.
+     */
+    withoutMissingFiles?: boolean
+    /**
      * How the round is reviewed: `inline` in the review chat, which ends the round on a decision card for the person; `process` as a run of the colleague review process, whose approval the person decides at, nothing posted or merged before they choose. The group’s default when absent, else inline. Both are refused (409) while a run still holds the review chat.
      */
     mode?: 'inline' | 'process'
@@ -95251,10 +95591,10 @@ export type StartColleagueReviewErrors = {
    */
   409: {
     error: string
-    code?: string
-    requestId?: string
-    reason?: 're-authorize'
-    credentialId?: string
+    /**
+     * The names of the offered update’s files no longer in Slack: start again with `withoutMissingFiles`, attaching them yourself if you have them.
+     */
+    missingFiles?: Array<string>
   }
   /**
    * Default Response
