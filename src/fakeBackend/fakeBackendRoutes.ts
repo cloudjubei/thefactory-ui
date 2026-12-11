@@ -55,6 +55,10 @@ import type {
   SetOverseerSupervisorResponse,
   SetProjectSupervisorData,
   SetProjectSupervisorResponse,
+  UndoGroupSupervisorActionData,
+  UndoGroupSupervisorActionResponse,
+  UndoProjectSupervisorActionData,
+  UndoProjectSupervisorActionResponse,
   AnswerRunThroughIssueResponse,
   AddChatMessagesData,
   AddChatMessagesResponse,
@@ -1653,6 +1657,16 @@ function supervisorRoutes(supervisors: FakeSupervisors): FakeRoute[] {
         const { fallbackModel: _ignored, ...switches } = change(request)
         return supervisors.set(groupScope(request), switches, request.refuse)
       },
+    ),
+    write<UndoProjectSupervisorActionData, UndoProjectSupervisorActionResponse>(
+      '/api/v1/projects/{projectId}/supervisor/actions/{actionId}/undo',
+      (request) =>
+        supervisors.undo(projectScope(request), request.params.actionId ?? '', request.refuse),
+    ),
+    write<UndoGroupSupervisorActionData, UndoGroupSupervisorActionResponse>(
+      '/api/v1/groups/{groupId}/supervisor/actions/{actionId}/undo',
+      (request) =>
+        supervisors.undo(groupScope(request), request.params.actionId ?? '', request.refuse),
     ),
     read<GetOverseerSupervisorData, GetOverseerSupervisorResponse>(
       '/api/v1/supervisor',

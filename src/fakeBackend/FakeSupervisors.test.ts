@@ -5,6 +5,7 @@ import { FAKE_GROUP_ID, FAKE_PROJECT_ID } from './fixtures/projects'
 import {
   FAKE_SUPERVISOR_ACTIONS,
   FAKE_SUPERVISOR_FALLBACK,
+  FAKE_SUPERVISOR_FULL_AUTO_ID,
   FAKE_SUPERVISOR_STOPS,
 } from './fixtures/supervisor'
 
@@ -18,7 +19,7 @@ const refuse = (status: number, message: string): never => {
 }
 
 describe('FakeSupervisors', () => {
-  it('reads each scope’s supervisor on, with three things it did, and no fallback off the Overseer', () => {
+  it('reads each scope’s supervisor on, with four things it did, and no fallback off the Overseer', () => {
     const record = new FakeSupervisors().read(PROJECT, refuse)
     expect(record).toEqual({
       scope: PROJECT,
@@ -26,7 +27,26 @@ describe('FakeSupervisors', () => {
       agent: true,
       actions: FAKE_SUPERVISOR_ACTIONS,
     })
-    expect(record.actions.map((a) => a.kind)).toEqual(['answered', 'started', 'agent-asked'])
+    expect(record.actions.map((a) => a.kind)).toEqual([
+      'answered',
+      'started',
+      'agent-asked',
+      'full-auto',
+    ])
+  })
+
+  it('undoes a full-auto answer once, in a project or a group, and refuses anything else', () => {
+    const supervisors = new FakeSupervisors()
+    const id = FAKE_SUPERVISOR_FULL_AUTO_ID
+    const undone = supervisors.undo(GROUP, id, refuse)
+    expect(undone.actions.find((a) => a.id === id)?.undoneAt).toEqual(expect.any(Number))
+    expect(supervisors.read(PROJECT, refuse).actions.find((a) => a.id === id)?.undoneAt).toBe(
+      undone.actions.find((a) => a.id === id)?.undoneAt,
+    )
+    expect(() => supervisors.undo(PROJECT, id, refuse)).toThrow(/^400 /)
+    expect(() => supervisors.undo(PROJECT, 'fake-act-retry', refuse)).toThrow(/^400 /)
+    expect(() => supervisors.undo(PROJECT, 'nothing', refuse)).toThrow(/^404 /)
+    expect(() => supervisors.undo(OVERSEER, id, refuse)).toThrow(/^404 /)
   })
 
   it('reads the Overseer’s with its fallback model', () => {
