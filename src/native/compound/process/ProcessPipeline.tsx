@@ -2707,7 +2707,7 @@ export function WaitingCard({
         <View style={{ gap: 10 }}>
           {noteFor === 'retry' ? retryOptions : null}
           <ParkNoteComposer
-            copy={waitingNoteCopy(view.kind)}
+            copy={waitingNoteCopy(view.kind, noteFor)}
             required={parkNoteRequired(noteFor)}
             {...(answerFiles && answerTakesFiles(noteFor)
               ? {
