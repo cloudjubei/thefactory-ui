@@ -112,6 +112,18 @@ describe('the group sign-off calls', () => {
     )
   })
 
+  it('sends the link of the message the person posted themselves', async () => {
+    const reviewHandoff = { offered: true, delivery: 'posted', problems: [] }
+    client.post.mockResolvedValueOnce({ data: { reviewHandoff } })
+    const link = 'https://acme.slack.com/archives/C1/p1700000600000200'
+    await deliverGroupReviewHandoff('g1', 'confirm-manual', 'web', link)
+    expect(client.post).toHaveBeenCalledWith(
+      expect.objectContaining({
+        body: { action: 'confirm-manual', decidedVia: 'web', permalink: link },
+      }),
+    )
+  })
+
   const decision = {
     choice: 'request-changes',
     legId: 'be',

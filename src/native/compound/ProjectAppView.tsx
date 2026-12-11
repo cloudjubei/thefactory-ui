@@ -14,7 +14,11 @@ import {
   type BridgeRequest,
 } from '../../headless/utils/appBridge'
 import { useAppElementPicker } from '../../headless/hooks/useAppElementPicker'
-import { appNoteTargetOfArea, appNoteTargetOfPick } from '../../headless/utils/appNotes'
+import {
+  appNoteTargetBox,
+  appNoteTargetOfArea,
+  appNoteTargetOfPick,
+} from '../../headless/utils/appNotes'
 import { useAppPagePlaces } from '../../headless/hooks/useAppPagePlaces'
 import {
   APP_NOTE_MIN_MARK_PX,
@@ -100,6 +104,7 @@ export default function ProjectAppView({
   const { theme } = useNativeTheme()
   const mode = pointing?.mode ?? 'browse'
   const [draft, setDraft] = useState<AppNoteDraft | null>(null)
+  const draftBox = draft ? appNoteTargetBox(draft.target) : null
   const [drag, setDrag] = useState<{ from: Point; to: Point } | null>(null)
   useEffect(() => {
     setDraft(null)
@@ -280,12 +285,12 @@ export default function ProjectAppView({
           ) : null}
         </View>
       ) : null}
-      {draft?.target.rect ? (
+      {draftBox ? (
         <View
           pointerEvents="none"
           style={{
             position: 'absolute',
-            ...boxStyle(draft.target.rect),
+            ...boxStyle(draftBox),
             borderWidth: 3,
             borderRadius: 6,
             borderColor: theme.accent.primary,

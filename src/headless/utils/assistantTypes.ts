@@ -3,7 +3,6 @@ import type { ChatContext, ChatRecordingRef } from 'thefactory-tools/types'
 import type { AppNote } from './appNotesTypes'
 import type { ChatListChat } from './chatListTypes'
 import type { ChatRowStatus } from './chatRowStatus'
-import type { ChatVideoMarkDraft } from './videoMarksTypes'
 
 /** What the Assistant reads of a conversation — a summary or a loaded chat. */
 export type AssistantChat = ChatListChat
@@ -53,8 +52,6 @@ export type AssistantSeed = {
   files?: string[]
   /** Recordings already kept in the new chat's store. */
   recordings?: ChatRecordingRef[]
-  /** Moments marked on those recordings' clips, as the composer's video marks. */
-  videoMarks?: ChatVideoMarkDraft[]
 }
 
 /**

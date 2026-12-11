@@ -19,6 +19,8 @@ export interface FullScreenOverlayProps {
   /** Safe-area insets supplied by the host (avoids a safe-area dependency here). */
   topInset?: number
   bottomInset?: number
+  /** Closed, the children stay mounted, hidden and untouchable: opening shows them as they were. */
+  keepMounted?: boolean
 }
 
 /**
@@ -37,6 +39,7 @@ export default function FullScreenOverlay({
   hideHeader = false,
   topInset = 0,
   bottomInset = 0,
+  keepMounted = false,
 }: FullScreenOverlayProps) {
   const { theme } = useNativeTheme()
   // Two-step mount so the close animation is visible.
@@ -55,9 +58,9 @@ export default function FullScreenOverlay({
       easing: isOpen ? Easing.out(Easing.cubic) : Easing.in(Easing.cubic),
       useNativeDriver: true,
     }).start(({ finished }) => {
-      if (finished && !isOpen) setRendered(false)
+      if (finished && !isOpen && !keepMounted) setRendered(false)
     })
-  }, [isOpen, rendered, progress])
+  }, [isOpen, rendered, progress, keepMounted])
 
   useEffect(() => {
     if (!rendered) return
@@ -76,6 +79,9 @@ export default function FullScreenOverlay({
   return (
     <OverlayPortal>
       <Animated.View
+        pointerEvents={isOpen ? 'auto' : 'none'}
+        accessibilityElementsHidden={!isOpen}
+        importantForAccessibility={isOpen ? 'auto' : 'no-hide-descendants'}
         style={[
           StyleSheet.absoluteFill,
           {

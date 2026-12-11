@@ -23,6 +23,14 @@ export interface SignOffBringInBase {
   busy: boolean
 }
 
+/** Commits pushed to a repo's open pull request since publish, as a sign-off row shows them. */
+export interface SignOffPushedRow {
+  /** How many, in a line. */
+  text: string
+  /** Merge them into the work, check it again and update the pull request. */
+  bringIn: SignOffBringInBase
+}
+
 /** Where a repo's branch stands against its base, as a sign-off row shows it. */
 export interface SignOffBaseStandingRow {
   state: SignOffBaseStandingFacts['state']
@@ -35,4 +43,16 @@ export interface SignOffBaseStandingRow {
   approveWarning?: string
   /** Offered while it conflicts, or on its way once asked. */
   bringIn?: SignOffBringInBase
+  /** What was pushed to its pull request since publish, with bringing it in. */
+  pushed?: SignOffPushedRow
+  /** The base its proof ran on. */
+  proof?: SignOffProofBaseRow
+}
+
+/** The base a repo's proof ran on, as a sign-off row shows it. */
+export interface SignOffProofBaseRow {
+  /** "Proven on <sha>". */
+  text: string
+  /** Set once the base moved on since: the proof is older than it. */
+  stale?: string
 }

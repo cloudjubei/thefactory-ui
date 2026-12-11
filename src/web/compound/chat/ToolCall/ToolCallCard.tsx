@@ -56,6 +56,8 @@ import type { ResourceLink } from 'thefactory-tools/types'
 import type { PendingToolGrant } from '../../../../headless/utils/chatTypes'
 import { toolAskRowView } from '../../../../headless/utils/toolAskRow'
 import { findToolsRowView } from '../../../../headless/utils/toolCatalogueUtils'
+import { appNoteToolRow } from '../../../../headless/utils/appNoteToolRows'
+import { useChatFileViewing } from '../attachments/ChatFileViewingContext'
 
 // Web small-screen breakpoint mirrors the rest of the package
 // (`FileSelector`, `CollapsibleSidebar`) so a single CSS-media-query value
@@ -137,6 +139,12 @@ export type ToolCallCardProps = {
   ask?: PendingToolGrant
   /** Start with the ask's card open. */
   askOpen?: boolean
+  /**
+   * The place of the page the agent has open beside the chat, as notes name it: a pointing tool's
+   * row names it when the call names no file or address. Defaults to the chat's
+   * (`ChatFileViewingProvider`).
+   */
+  appNotePlace?: string
 }
 
 const CHAT_ONLY: readonly AlwaysAllowScope[] = ['chat']
@@ -165,7 +173,10 @@ function ToolCallCardInner({
   sourceChatTitle,
   ask,
   askOpen = false,
+  appNotePlace,
 }: ToolCallCardProps) {
+  const viewing = useChatFileViewing()
+  const pageNow = appNotePlace ?? viewing?.pageNow ?? ''
   const [argsOpen, setArgsOpen] = useState(false)
   const askView = useMemo(
     () => (ask && selectable ? toolAskRowView(ask) : undefined),
@@ -194,6 +205,16 @@ function ToolCallCardInner({
     () => findToolsRowView(toolCall, result, resultType),
     [toolCall, result, resultType],
   )
+  const noteRow = useMemo(
+    () =>
+      appNoteToolRow(
+        toolCall.name,
+        toolCall.arguments,
+        resultType === 'success' ? result : undefined,
+        pageNow,
+      ),
+    [toolCall.name, toolCall.arguments, result, resultType, pageNow],
+  )
   const job = useBackgroundJobRow({ name: toolCall.name, args: toolCall.arguments, result })
   const inBackground = resultType === BACKGROUND_TOOL_RESULT_TYPE
   const jobIcon = inBackground && job.view ? backgroundJobIconOf(job.view) : undefined
@@ -210,11 +231,12 @@ function ToolCallCardInner({
   // snippet); the full args expand under the chevron. Falls back to a JSON
   // one-liner when no single field stands in for the call.
   const argDisplay = useMemo(() => {
+    if (noteRow) return noteRow.arg ? { kind: 'text' as const, text: noteRow.arg } : null
     if (!hasArgs) return null
     return (
       toolArgDisplay(toolCall) ?? { kind: 'text' as const, text: jsonString(toolCall.arguments) }
     )
-  }, [hasArgs, toolCall])
+  }, [hasArgs, toolCall, noteRow])
   const timeLabel = durationMs ? formatDurationMs(durationMs) : ''
   const milestone = toolRowMilestone(
     toolCall.name,
@@ -272,7 +294,9 @@ function ToolCallCardInner({
             fellShort={jobIcon?.fellShort ?? toolRowFellShort(resultType, milestone)}
             alreadyHandled={alreadyHandled !== undefined}
           />
-          <span className="min-w-0 truncate font-semibold">{lookup?.label ?? toolCall.name}</span>
+          <span className="min-w-0 truncate font-semibold">
+            {noteRow?.label ?? lookup?.label ?? toolCall.name}
+          </span>
           <ToolOriginBadge origin={toolCall.origin} />
           {askView ? (
             <>

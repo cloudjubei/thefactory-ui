@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { appNoteChangeFor, liveAgentAppNotes, withAppNoteChange } from './appNoteChanges'
+import {
+  appNoteChangeFor,
+  liveAgentAppNoteReplies,
+  liveAgentAppNotes,
+  withAppNoteChange,
+} from './appNoteChanges'
 import { APP_NOTE_NO_LIVE_CHANGES } from './appNotesConstants'
 import type { AppNote, LiveAgentAppNotes } from './appNotesTypes'
 
@@ -110,6 +115,27 @@ describe('liveAgentAppNotes', () => {
       agent('a2', 'Changed'),
       agent('a3'),
       agent('a4', 'New'),
+    ])
+  })
+})
+
+describe('liveAgentAppNoteReplies', () => {
+  it('is the stored replies while nothing changed', () => {
+    const stored = [[agent('a1')], [agent('b1')]]
+    expect(liveAgentAppNoteReplies(stored, APP_NOTE_NO_LIVE_CHANGES)).toBe(stored)
+  })
+
+  it('changes notes in their reply, leaves out removed ones and adds new ones as the reply being written', () => {
+    const live: LiveAgentAppNotes = {
+      changed: new Map([
+        ['b1', agent('b1', 'Changed')],
+        ['c1', agent('c1', 'New')],
+      ]),
+      removed: new Set(['a1']),
+    }
+    expect(liveAgentAppNoteReplies([[agent('a1')], [agent('b1'), agent('b2')]], live)).toEqual([
+      [agent('b1', 'Changed'), agent('b2')],
+      [agent('c1', 'New')],
     ])
   })
 })

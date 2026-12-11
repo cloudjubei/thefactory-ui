@@ -15,6 +15,7 @@ import { APP_FEATURE_REQUEST_SCENES } from '../scenes/appFeatureRequest'
 import { APP_NOTE_SCENES } from '../scenes/appNotes'
 import { APP_NOTE_SEND_SCENES } from '../scenes/appNoteSend'
 import { POINTING_SCENES } from '../scenes/pointing'
+import { ATTACHMENT_POINTING_SCENES } from '../scenes/attachmentPointing'
 import { REPORT_ISSUE_SCENES } from '../scenes/reportIssue'
 import { CHAT_RECORDING_SCENES } from '../scenes/chatRecordings'
 import { SCREENSHOT_ANNOTATION_SCENES } from '../scenes/screenshotAnnotation'
@@ -32,6 +33,7 @@ import { CIRCLING_SCENES } from '../scenes/circling'
 import { INTEGRATION_STOP_SCENES } from '../scenes/integrationStop'
 import { MERGE_RECOVERY_SCENES } from '../scenes/mergeRecoveries'
 import { MERGE_BASE_STOP_SCENES } from '../scenes/mergeBaseStop'
+import { SIGN_OFF_PROOF_BASE_SCENES } from '../scenes/signOffProofBase'
 import { CAPABILITY_SETTINGS_SCENES } from '../scenes/capabilitySettings'
 import { CLI_CAPABILITY_CARD_SCENES } from '../scenes/cliCapabilityCard'
 import { CHAT_CHANGES_SCENES } from '../scenes/chatChanges'
@@ -160,6 +162,7 @@ import { AGENT_PAUSE_SCENES } from '../scenes/agentPause'
 import { TEST_WITH_ME_SCENES } from '../scenes/testWithMe'
 import { TRY_ON_PHONE_SCENES } from '../scenes/tryOnPhone'
 import { RUN_NEEDS_YOU_SCENES } from '../scenes/runNeedsYou'
+import { HOST_PROOF_SCENES } from '../scenes/hostProof'
 import { RUNNING_TONE_SCENES } from '../scenes/runningTone'
 import { RUN_TIME_DETAILS_SCENES } from '../scenes/runTimeDetails'
 import { SEND_CHAT_MESSAGE_SCENES } from '../scenes/sendChatMessage'
@@ -321,6 +324,7 @@ export const SCENES: readonly Scene[] = [
   ...MERGE_RECOVERY_SCENES,
   ...INTEGRATION_STOP_SCENES,
   ...MERGE_BASE_STOP_SCENES,
+  ...SIGN_OFF_PROOF_BASE_SCENES,
   ...SPEND_LIMIT_SCENES,
   ...RETRY_DEFINITIONS_SCENES,
   ...WAITING_RETRY_NOTE_SCENES,
@@ -337,6 +341,7 @@ export const SCENES: readonly Scene[] = [
   ...TRY_ON_PHONE_SCENES,
   ...TEST_WITH_ME_SCENES,
   ...RUN_NEEDS_YOU_SCENES,
+  ...HOST_PROOF_SCENES,
   ...RUN_WAITS_FOR_SCENES,
   ...NEEDS_YOU_REFERENCE_SCENES,
   ...RUNNING_TONE_SCENES,
@@ -411,6 +416,7 @@ export const SCENES: readonly Scene[] = [
   ...APP_NOTE_SCENES,
   ...APP_NOTE_SEND_SCENES,
   ...POINTING_SCENES,
+  ...ATTACHMENT_POINTING_SCENES,
   ...SCREENSHOT_ANNOTATION_SCENES,
   ...REMOTE_BROWSER_SCENES,
   ...DOCUMENT_REPORT_SCENES,

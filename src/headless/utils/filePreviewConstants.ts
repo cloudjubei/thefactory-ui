@@ -1,4 +1,4 @@
-import type { FilePaneKind } from './filePaneKind'
+import type { FilePreviewKind } from 'thefactory-tools/types'
 import type { FilePreviewPane } from './filePreviewTypes'
 
 /** The button beside "Open in Files" that opens a file in a popup. */
@@ -65,7 +65,7 @@ export const FILE_PREVIEW_PANE_LABELS: Record<FilePreviewPane, string> = {
  * offers them: a markdown file its source, both, or its preview; an html file
  * its source or the page — a phone has no room for both.
  */
-export const FILE_PREVIEW_PANES: Partial<Record<FilePaneKind, readonly FilePreviewPane[]>> = {
+export const FILE_PREVIEW_PANES: Partial<Record<FilePreviewKind, readonly FilePreviewPane[]>> = {
   markdown: ['edit', 'both', 'preview'],
   html: ['edit', 'preview'],
 }

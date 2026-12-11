@@ -1,11 +1,10 @@
 import type {
   VideoDigestStage,
-  VideoMarkedMoment,
   VideoTokenEstimate,
   VideoTranscriptState,
 } from 'thefactory-tools/types'
 import type { ChatContext } from '../api/generated'
-import type { ChatVideoMarks } from './videoMarksTypes'
+import type { AppNote } from './appNotesTypes'
 import type { VideoFrame } from './videoPlaybackTypes'
 import type { ChatVideoTimeline } from './videoTimelineTypes'
 
@@ -95,14 +94,13 @@ export type ChatVideoAttachments = {
   fixedMedia?: Record<string, ChatVideoFixedMedia>
   /** A fixed timeline per path in place of the backend's, for a showcase scene. */
   fixedTimelines?: Record<string, ChatVideoTimeline>
+  /** The composer's notes (`useChatComposer`'s `appNotes`): their moments show under the timelines' rows. */
+  composerNotes?: readonly AppNote[]
+  /** Changes the composer's notes, as removing a recording takes its clip's notes off. */
+  onChangeComposerNotes?: (notes: AppNote[]) => void
   /**
-   * The composer's marks (`useChatComposer`'s `videoMarks`). Given, a playing video offers the
-   * flag, and the composer lists the marks under their video.
+   * Every note the chat's messages carry (`chatAppNotesOf(messages)`), for the timelines that show
+   * their moments under their rows. The chat body fills it in from its messages.
    */
-  marks?: ChatVideoMarks
-  /**
-   * Every mark the chat's messages sent, for the timelines that show them under their rows. The
-   * chat body fills it in from its messages.
-   */
-  sentMarks?: VideoMarkedMoment[]
+  sentNotes?: readonly AppNote[]
 }

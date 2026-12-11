@@ -28,7 +28,7 @@ export function remoteBrowserMarks(
 }
 
 function onPage(note: AppNote, address: string): boolean {
-  const url = note.source?.kind === 'overseer' ? undefined : note.source?.url
+  const url = note.source && 'url' in note.source ? note.source.url : undefined
   return !url || !address || pageOf(url) === pageOf(address)
 }
 

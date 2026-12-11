@@ -14,6 +14,7 @@ import PublishCard from '../../src/native/compound/process/PublishCard'
 import { PublishNowAction } from '../../src/native/compound/process/RunPublishNow'
 import { ProcessCleanupBody } from '../../src/native/compound/process/signoff/ProcessCleanupCard'
 import { RunSignoffBaseCard } from '../../src/native/compound/process/RunSignoffBase'
+import SignOffAttachmentList from '../../src/native/compound/process/signoff/SignOffAttachmentList'
 import { useNativeTheme } from '../../src/native/hooks/useNativeTheme'
 import {
   CONTEXT_DOC_CLEANUP,
@@ -22,6 +23,7 @@ import {
   PUBLICATION_STATES,
   PUBLISH_NOW_STATES,
   PUBLISH_STATES,
+  RUN_SIGN_OFF_ATTACHMENT_STATES,
   RUN_SIGN_OFF_BASE_STATES,
   deliveryFormDraft,
   deliveryFormView,
@@ -149,12 +151,29 @@ export const PR_FIRST_DELIVERY_VIEWS: NativeView[] = [
     title: 'In review and the pull request',
     render: (address) => {
       const id = address.get('state') ?? 'open'
+      const attached =
+        RUN_SIGN_OFF_ATTACHMENT_STATES[
+          (id === 'run-attachment-remove-confirm'
+            ? 'run-attachments'
+            : id) as keyof typeof RUN_SIGN_OFF_ATTACHMENT_STATES
+        ]
+      if (attached) {
+        return (
+          <Phone>
+            <SignOffAttachmentList
+              rows={attached.rows}
+              onRemove={async () => false}
+              {...(id === 'run-attachment-remove-confirm' ? { confirming: 'shot-1' } : {})}
+            />
+          </Phone>
+        )
+      }
       const base = RUN_SIGN_OFF_BASE_STATES[id as keyof typeof RUN_SIGN_OFF_BASE_STATES]
       if (base) {
         return (
           <Phone>
             <PublicationChip view={PUBLICATION_STATES.open} withBranch />
-            <RunSignoffBaseCard rows={base} onBringIn={noop} />
+            <RunSignoffBaseCard rows={base} onBringIn={noop} onBringInPushed={noop} />
           </Phone>
         )
       }

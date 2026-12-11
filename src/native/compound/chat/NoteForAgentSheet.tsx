@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Text, View } from 'react-native'
 
-import { VIDEO_MARK_TEXT } from '../../../headless'
+import { NOTE_FOR_AGENT_TEXT } from '../../../headless'
 import { nativeSpace } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
 import BottomSheet from '../../primitives/BottomSheet'
@@ -32,7 +32,7 @@ export default function NoteForAgentSheet({
   title,
   where,
   initialNote = '',
-  addLabel = VIDEO_MARK_TEXT.add,
+  addLabel = NOTE_FOR_AGENT_TEXT.add,
   onCancel,
   onAdd,
 }: NoteForAgentSheetProps) {
@@ -68,7 +68,7 @@ export default function NoteForAgentSheet({
       footer={
         <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: nativeSpace[3] }}>
           <Button variant="secondary" onPress={onCancel}>
-            {VIDEO_MARK_TEXT.cancel}
+            {NOTE_FOR_AGENT_TEXT.cancel}
           </Button>
           <Button onPress={() => onAdd(note)}>{addLabel}</Button>
         </View>
@@ -76,13 +76,13 @@ export default function NoteForAgentSheet({
     >
       <View style={{ gap: nativeSpace[2], paddingBottom: nativeSpace[3] }}>
         <Text style={{ fontSize: 12, color: theme.text.secondary }}>
-          {VIDEO_MARK_TEXT.noteLabel}
+          {NOTE_FOR_AGENT_TEXT.noteLabel}
         </Text>
         <Textarea
           rows={3}
           value={note}
           onChangeText={setNote}
-          accessibilityLabel={VIDEO_MARK_TEXT.noteLabel}
+          accessibilityLabel={NOTE_FOR_AGENT_TEXT.noteLabel}
         />
       </View>
     </BottomSheet>

@@ -22,13 +22,6 @@ import type {
 } from './chatDraftTypes'
 import { appNotesOf, mergeAppNotes } from './appNotes'
 import type { AppNote } from './appNotesTypes'
-import {
-  mergeVideoMarks,
-  videoMarksOf,
-  withVideoMarkRefusal,
-  withoutVideoMarkRefusals,
-} from './videoMarks'
-import type { ChatVideoMarkDraft } from './videoMarksTypes'
 import type { ChatRecordingRef } from 'thefactory-tools/types'
 import { draftRecordingsOf, mergeDraftRecordings } from './chatDraftRecordings'
 import type { AssistantSeed } from './assistantTypes'
@@ -53,18 +46,9 @@ function hasContent(message: OutgoingChatMessage): boolean {
   return (
     message.text.trim().length > 0 ||
     message.attachments.length > 0 ||
-    (message.videoMarks?.length ?? 0) > 0 ||
     (message.appNotes?.length ?? 0) > 0 ||
     (message.recordings?.length ?? 0) > 0
   )
-}
-
-/** The value with these marks, or with no `videoMarks` at all when there are none. */
-function withMarks<T extends object>(value: T, marks: ChatVideoMarkDraft[]): T {
-  const next: T & { videoMarks?: ChatVideoMarkDraft[] } = { ...value }
-  if (marks.length > 0) next.videoMarks = marks
-  else delete next.videoMarks
-  return next
 }
 
 /** The value with these notes, or with no `appNotes` at all when there are none. */
@@ -102,10 +86,7 @@ export function joinTexts(first: string, second: string): string {
 /** The stored form of a draft, or `null` when there is nothing worth keeping. */
 export function serializeChatDraft(draft: ChatDraft, now: number): string | null {
   if (isEmptyChatDraft(draft)) return null
-  const stored: StoredChatDraft = withNotes(
-    withMarks({ ...draft, savedAt: now }, withoutVideoMarkRefusals(draft.videoMarks ?? [])),
-    draft.appNotes ?? [],
-  )
+  const stored: StoredChatDraft = withNotes({ ...draft, savedAt: now }, draft.appNotes ?? [])
   return JSON.stringify(stored)
 }
 
@@ -118,17 +99,11 @@ function pendingOf(value: unknown): PendingChatMessage[] {
   const items: PendingChatMessage[] = []
   for (const entry of value) {
     if (typeof entry !== 'object' || entry === null) continue
-    const { id, text, attachments, videoMarks, appNotes, recordings } = entry as Record<
-      string,
-      unknown
-    >
+    const { id, text, attachments, appNotes, recordings } = entry as Record<string, unknown>
     if (typeof id !== 'string') continue
     const parsed = withRecordings(
       withNotes(
-        withMarks(
-          { id, text: typeof text === 'string' ? text : '', attachments: stringsOf(attachments) },
-          videoMarksOf(videoMarks),
-        ),
+        { id, text: typeof text === 'string' ? text : '', attachments: stringsOf(attachments) },
         appNotesOf(appNotes),
       ),
       draftRecordingsOf(recordings),
@@ -160,15 +135,12 @@ export function parseChatDraft(
   if (now - stored.savedAt > maxAgeMs) return null
   const draft: ChatDraft = withRecordings(
     withNotes(
-      withMarks(
-        {
-          text: typeof stored.text === 'string' ? stored.text : '',
-          attachments: stringsOf(stored.attachments),
-          pending: pendingOf(stored.pending),
-          paused: stored.paused === true,
-        },
-        videoMarksOf(stored.videoMarks),
-      ),
+      {
+        text: typeof stored.text === 'string' ? stored.text : '',
+        attachments: stringsOf(stored.attachments),
+        pending: pendingOf(stored.pending),
+        paused: stored.paused === true,
+      },
       appNotesOf(stored.appNotes),
     ),
     draftRecordingsOf(stored.recordings),
@@ -178,32 +150,25 @@ export function parseChatDraft(
 
 /**
  * Queue a message sent while the agent is busy, clearing the composer it came from. The
- * composer's marks and app notes go with it, as they were made for this message.
+ * composer's notes go with it, as they were made for this message.
  */
 export function enqueueMessage(
   draft: ChatDraft,
   id: string,
   message: OutgoingChatMessage,
 ): ChatDraft {
-  const marks = withoutVideoMarkRefusals(mergeVideoMarks(message.videoMarks, draft.videoMarks))
   const notes = mergeAppNotes(message.appNotes, draft.appNotes)
   const recordings = mergeDraftRecordings(message.recordings, draft.recordings)
-  if (!hasContent({ ...message, videoMarks: marks, appNotes: notes, recordings })) return draft
+  if (!hasContent({ ...message, appNotes: notes, recordings })) return draft
   const queued = withRecordings(
     withNotes(
-      withMarks(
-        { id, text: message.text.trim(), attachments: uniqueInOrder(message.attachments) },
-        marks,
-      ),
+      { id, text: message.text.trim(), attachments: uniqueInOrder(message.attachments) },
       notes,
     ),
     recordings,
   )
   return withRecordings(
-    withNotes(
-      withMarks({ ...draft, text: '', attachments: [], pending: [...draft.pending, queued] }, []),
-      [],
-    ),
+    withNotes({ ...draft, text: '', attachments: [], pending: [...draft.pending, queued] }, []),
     [],
   )
 }
@@ -219,14 +184,11 @@ export function editPendingMessage(draft: ChatDraft, id: string): ChatDraft {
   if (!target) return draft
   return withRecordings(
     withNotes(
-      withMarks(
-        {
-          ...withoutPending(draft, id),
-          text: joinTexts(draft.text, target.text),
-          attachments: uniqueInOrder([...draft.attachments, ...target.attachments]),
-        },
-        mergeVideoMarks(draft.videoMarks, target.videoMarks),
-      ),
+      {
+        ...withoutPending(draft, id),
+        text: joinTexts(draft.text, target.text),
+        attachments: uniqueInOrder([...draft.attachments, ...target.attachments]),
+      },
       mergeAppNotes(draft.appNotes, target.appNotes),
     ),
     mergeDraftRecordings(draft.recordings, target.recordings),
@@ -248,23 +210,18 @@ export function mergeOutgoing(
 ): OutgoingChatMessage {
   const texts: string[] = []
   const attachments: string[] = []
-  let marks: ChatVideoMarkDraft[] = []
   let notes: AppNote[] = []
   let recordings: ChatRecordingRef[] = []
   for (const message of messages) {
     const text = message.text.trim()
     if (text.length > 0) texts.push(canonicalize(text))
     attachments.push(...message.attachments)
-    marks = mergeVideoMarks(marks, message.videoMarks)
     notes = mergeAppNotes(notes, message.appNotes)
     recordings = mergeDraftRecordings(recordings, message.recordings)
   }
   return withRecordings(
     withNotes(
-      withMarks(
-        { text: texts.join(PENDING_MESSAGE_SEPARATOR), attachments: uniqueInOrder(attachments) },
-        withoutVideoMarkRefusals(marks),
-      ),
+      { text: texts.join(PENDING_MESSAGE_SEPARATOR), attachments: uniqueInOrder(attachments) },
       notes,
     ),
     recordings,
@@ -278,13 +235,7 @@ export function takeOutgoing(
 ): ChatDraftTake {
   const composer: OutgoingChatMessage | null = hasContent(draft)
     ? withRecordings(
-        withNotes(
-          withMarks(
-            { text: draft.text, attachments: draft.attachments },
-            withoutVideoMarkRefusals(draft.videoMarks ?? []),
-          ),
-          draft.appNotes ?? [],
-        ),
+        withNotes({ text: draft.text, attachments: draft.attachments }, draft.appNotes ?? []),
         draft.recordings ?? [],
       )
     : null
@@ -317,26 +268,18 @@ export function restoreUnsent(draft: ChatDraft, taken: TakenChatDraft): ChatDraf
   const composer = taken.composer
   return withRecordings(
     withNotes(
-      withMarks(
-        {
-          text: composer ? joinTexts(composer.text, draft.text) : draft.text,
-          attachments: composer
-            ? uniqueInOrder([...composer.attachments, ...draft.attachments])
-            : draft.attachments,
-          pending: [...taken.pending, ...draft.pending],
-          paused: taken.pending.length > 0 ? true : draft.paused,
-        },
-        mergeVideoMarks(composer?.videoMarks, draft.videoMarks),
-      ),
+      {
+        text: composer ? joinTexts(composer.text, draft.text) : draft.text,
+        attachments: composer
+          ? uniqueInOrder([...composer.attachments, ...draft.attachments])
+          : draft.attachments,
+        pending: [...taken.pending, ...draft.pending],
+        paused: taken.pending.length > 0 ? true : draft.paused,
+      },
       mergeAppNotes(composer?.appNotes, draft.appNotes),
     ),
     mergeDraftRecordings(composer?.recordings, draft.recordings),
   )
-}
-
-/** The draft with the composer's marks set to these. */
-export function setDraftVideoMarks(draft: ChatDraft, marks: ChatVideoMarkDraft[]): ChatDraft {
-  return withMarks(draft, marks)
 }
 
 /** The draft with the composer's app notes set to these. An empty list leaves the field off. */
@@ -353,23 +296,15 @@ export function setDraftRecordings(draft: ChatDraft, recordings: ChatRecordingRe
 export function seedChatDraft(draft: ChatDraft, seed: AssistantSeed): ChatDraft {
   return withRecordings(
     withNotes(
-      withMarks(
-        {
-          ...draft,
-          text: joinTexts(draft.text, seed.text ?? ''),
-          attachments: uniqueInOrder([...draft.attachments, ...(seed.files ?? [])]),
-        },
-        mergeVideoMarks(draft.videoMarks, seed.videoMarks),
-      ),
+      {
+        ...draft,
+        text: joinTexts(draft.text, seed.text ?? ''),
+        attachments: uniqueInOrder([...draft.attachments, ...(seed.files ?? [])]),
+      },
       mergeAppNotes(draft.appNotes, seed.notes),
     ),
     mergeDraftRecordings(draft.recordings, seed.recordings),
   )
-}
-
-/** The draft with a refused send's reason by the composer's mark it is about. */
-export function refuseDraftVideoMark(draft: ChatDraft, reason: string): ChatDraft {
-  return withMarks(draft, withVideoMarkRefusal(draft.videoMarks ?? [], reason))
 }
 
 export function isComposerBlocked(blockers: ChatComposerBlockers): boolean {

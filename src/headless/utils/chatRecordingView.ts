@@ -140,26 +140,16 @@ export function replaceRecording(
   return recordings.map((ref) => (ref.bundle === next.bundle ? next : ref))
 }
 
-/** The marks made on a recording's clip; none for a recording without one. Pure. */
-export function recordingMarksOf<M extends { video: string }>(
-  marks: readonly M[],
-  ref: ChatRecordingRef,
-): M[] {
-  return ref.clip ? marks.filter((mark) => mark.video === ref.clip) : []
+/** The notes on a recording's clip (its moments); none for a recording without one. Pure. */
+export function recordingAppNotesOf(notes: readonly AppNote[], ref: ChatRecordingRef): AppNote[] {
+  return ref.clip
+    ? notes.filter((note) => note.source?.kind === 'attachment' && note.source.file === ref.clip)
+    : []
 }
 
-/** The clips of these recordings, for the files and marks shown beside them. Pure. */
+/** The clips of these recordings, for the files shown beside them. Pure. */
 export function recordingClips(recordings: readonly ChatRecordingRef[] | undefined): string[] {
   return (recordings ?? []).flatMap((ref) => (ref.clip ? [ref.clip] : []))
-}
-
-/** The marks on videos other than these recordings' clips, which the recordings show themselves. Pure. */
-export function marksBesideRecordings<M extends { video: string }>(
-  marks: readonly M[] | undefined,
-  recordings: readonly ChatRecordingRef[] | undefined,
-): M[] {
-  const clips = new Set(recordingClips(recordings))
-  return (marks ?? []).filter((mark) => !clips.has(mark.video))
 }
 
 /** A message's files without these recordings' clips, which their own cards show. Pure. */

@@ -33,15 +33,11 @@ import type {
 } from '../api'
 import { useApi, useAuth, type UploadChatFile } from '../api'
 import { ChatAttachmentUploadStore } from '../utils/chatAttachmentUploads'
-import type {
-  ChatContextCheckpointEvent,
-  ChatRecordingRef,
-  VideoMarkedMoment,
-} from 'thefactory-tools/types'
+import type { ChatContextCheckpointEvent, ChatRecordingRef } from 'thefactory-tools/types'
 import { ChatContextCheckpointLog } from '../utils/ChatContextCheckpointLog'
 import { chatContextCheckpointOfEvent } from '../utils/chatContextFill'
 import { errorStatus } from '../api/errorMessage'
-import { videoMarkRefusal } from '../api/helpers'
+import { appNoteRefusal } from '../api/helpers'
 import {
   buildChatPromptVariables,
   chatRestartMessages,
@@ -141,19 +137,16 @@ const FALLBACK_COMPLETION_SETTINGS: CompletionSettings = {
 export type ChatSendOptions = {
   /** App notes from the launching chat's draft. A note-only send has no text. */
   appNotes?: AppNote[]
-  /** Moments the person marked on the chat's videos. */
-  videoMarks?: VideoMarkedMoment[]
   /** Recordings kept in this chat (`POST /chat-recordings` answered them). A recording alone is enough to send. */
   recordings?: ChatRecordingRef[]
   /**
-   * The backend refused one of the marks: nothing was sent, and the reason goes by the mark
+   * The backend refused one of the notes: nothing was sent, and the reason goes by the notes
    * rather than in the chat's send error.
    */
-  onVideoMarkRefused?: (reason: string) => void
+  onAppNoteRefused?: (reason: string) => void
 }
 
 type SentChatMessage = ChatMessage & {
-  videoMarks?: VideoMarkedMoment[]
   recordings?: ChatRecordingRef[]
 }
 
@@ -223,7 +216,7 @@ export type ChatsContextValue = {
    *
    * Resolves `true` once the user message reached the server (a failure after
    * that still lands as `sendError`), `false` when it did not — the caller then
-   * puts the text back. `options.appNotes` and `options.videoMarks` ride on the user message,
+   * puts the text back. `options.appNotes` and `options.recordings` ride on the user message,
    * on an API turn and a CLI turn alike. A note alone is enough to send.
    */
   sendMessage: (
@@ -391,7 +384,6 @@ function nowIso(): string {
 function buildUserMessage(
   content: string,
   files?: string[],
-  videoMarks?: VideoMarkedMoment[],
   appNotes?: AppNote[],
   recordings?: ChatRecordingRef[],
 ): SentChatMessage {
@@ -404,7 +396,6 @@ function buildUserMessage(
     completedAt: ts,
     durationMs: 0,
     ...(files && files.length > 0 ? { files } : {}),
-    ...(videoMarks && videoMarks.length > 0 ? { videoMarks } : {}),
     ...(notes.length > 0 ? { appNotes: notes } : {}),
     ...(recordings && recordings.length > 0 ? { recordings } : {}),
   }
@@ -1122,13 +1113,11 @@ export function createChatsContext(deps: CreateChatsContextDeps): {
         options: ChatSendOptions = {},
       ): Promise<boolean> => {
         const trimmed = content.trim()
-        const videoMarks = options.videoMarks ?? []
         const appNotes = appNotesToSend(options.appNotes ?? [])
         const recordings = options.recordings ?? []
         if (
           trimmed.length === 0 &&
           !attachments?.length &&
-          videoMarks.length === 0 &&
           appNotes.length === 0 &&
           recordings.length === 0
         )
@@ -1152,7 +1141,7 @@ export function createChatsContext(deps: CreateChatsContextDeps): {
         // call resolves — the finally then leaves the live state (isSending /
         // cliRunId) for the run's terminal `cli:run-update` to clear.
         let detachedCli = false
-        const userMessage = buildUserMessage(trimmed, attachments, videoMarks, appNotes, recordings)
+        const userMessage = buildUserMessage(trimmed, attachments, appNotes, recordings)
         try {
           const { settings, systemPrompt } = buildToolSettings(ctx)
 
@@ -1240,9 +1229,9 @@ export function createChatsContext(deps: CreateChatsContextDeps): {
           await reloadChat(ctx)
           return delivered
         } catch (err) {
-          const refusal = delivered ? undefined : videoMarkRefusal(err)
-          if (refusal && options.onVideoMarkRefused) {
-            options.onVideoMarkRefused(refusal)
+          const refusal = delivered ? undefined : appNoteRefusal(err)
+          if (refusal && options.onAppNoteRefused) {
+            options.onAppNoteRefused(refusal)
             void reloadChat(ctx)
             return delivered
           }

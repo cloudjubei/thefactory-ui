@@ -1,17 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 
 import {
-  VIDEO_MARK_TEXT,
   VIDEO_TIMELINE_TEXT,
   videoTimelineCloseUps,
   type VideoTimelineGlyph,
   type VideoTimelineMarkLine,
-  type VideoTimelineRow,
   type VideoTimelineView,
 } from '../../../headless'
 import { IconFlag, IconPointer, IconSoundLevels, IconSpeech } from '../../icons'
 import VideoCloseUpViewer from './VideoCloseUpViewer'
-import VideoMarkPopover from './VideoMarkPopover'
 
 export type VideoTimelineListProps = {
   view: VideoTimelineView
@@ -20,12 +17,6 @@ export type VideoTimelineListProps = {
   onPlayFrom: (atSec: number) => void
   /** Leaves out the caption, where a screen's header says the same. */
   hideCaption?: boolean
-  /** Given, each row offers Mark, which puts its moment in the composer with an optional note. */
-  onMark?: (timeSec: number, note: string) => void
-  /** The note of the mark already waiting at a moment, which Mark opens with. */
-  markNoteAt?: (timeSec: number) => string | undefined
-  /** Opens the note box on the row at this time, for a showcase scene. */
-  initialMarkSec?: number
   /** Opens the viewer on this close-up, by its place among them all, for a showcase scene. */
   initialCloseUpIndex?: number
 }
@@ -84,40 +75,18 @@ function MarkLine({ mark }: { mark: VideoTimelineMarkLine }) {
 /**
  * A video's timeline in time order: each moment's time plays the video from there, the row at the
  * playhead stands out. While it is being made, or when it failed or holds nothing, one line says so.
- * Given `onMark`, a row shows Mark on hover or focus, which opens the flag's note box under it.
- * Each close-up opens at its real size in a viewer that steps through them all. The person's marks
- * are lines under the rows they fall in, sent or waiting in the composer.
+ * Each close-up opens at its real size in a viewer that steps through them all. The moments the
+ * chat's notes point at are lines under the rows they fall in, sent or waiting in the composer.
  */
 export default function VideoTimelineList({
   view,
   playheadIndex,
   onPlayFrom,
   hideCaption = false,
-  onMark,
-  markNoteAt,
-  initialMarkSec,
   initialCloseUpIndex,
 }: VideoTimelineListProps) {
-  const [marking, setMarking] = useState<VideoTimelineRow>()
   const [viewing, setViewing] = useState<number | undefined>(initialCloseUpIndex)
-  const rowRefs = useRef<Record<string, HTMLLIElement | null>>({})
-  const pillRefs = useRef<Record<string, HTMLButtonElement | null>>({})
-  const markAnchorRef = useRef<HTMLElement | null>(null)
-  markAnchorRef.current = marking ? (rowRefs.current[marking.key] ?? null) : null
   const closeUps = useMemo(() => videoTimelineCloseUps(view), [view])
-  const rows = view.state === 'rows' ? view.rows : undefined
-
-  useEffect(() => {
-    if (initialMarkSec === undefined || !onMark) return
-    const row = rows?.find((one) => one.timeSec === initialMarkSec)
-    if (row) setMarking(row)
-  }, [initialMarkSec, onMark, rows])
-
-  const endMark = () => {
-    const key = marking?.key
-    setMarking(undefined)
-    if (key) pillRefs.current[key]?.focus()
-  }
 
   const caption = hideCaption ? null : (
     <div className="flex items-baseline gap-2 px-2 pb-1">
@@ -155,9 +124,6 @@ export default function VideoTimelineList({
         {view.rows.map((row, index) => (
           <li
             key={row.key}
-            ref={(element) => {
-              rowRefs.current[row.key] = element
-            }}
             aria-current={index === playheadIndex ? 'time' : undefined}
             className={[
               'group/row relative rounded-md',
@@ -167,10 +133,7 @@ export default function VideoTimelineList({
             <button
               type="button"
               title={VIDEO_TIMELINE_TEXT.playFrom(row.time)}
-              className={[
-                'flex w-full cursor-pointer items-start gap-2 rounded-md px-2 py-1.5 text-left focus-visible:outline-2 focus-visible:outline-(--accent-primary)',
-                onMark ? 'pr-16' : '',
-              ].join(' ')}
+              className="flex w-full cursor-pointer items-start gap-2 rounded-md px-2 py-1.5 text-left focus-visible:outline-2 focus-visible:outline-(--accent-primary)"
               onClick={() => onPlayFrom(row.timeSec)}
             >
               <span className="w-[38px] shrink-0 text-[11px] leading-4 tabular-nums text-(--accent-primary)">
@@ -210,43 +173,9 @@ export default function VideoTimelineList({
                 ))}
               </ul>
             ) : null}
-            {onMark ? (
-              <button
-                type="button"
-                ref={(element) => {
-                  pillRefs.current[row.key] = element
-                }}
-                aria-label={VIDEO_MARK_TEXT.title(row.time)}
-                aria-haspopup="dialog"
-                aria-expanded={marking?.key === row.key}
-                className={[
-                  'absolute right-1.5 top-1.5 inline-flex h-5 cursor-pointer items-center gap-1 rounded-full border px-1.5 text-[10px] font-medium focus-visible:outline-2 focus-visible:outline-(--accent-primary)',
-                  marking?.key === row.key
-                    ? 'border-(--accent-soft-border) bg-(--accent-soft-bg) text-(--accent-soft-fg) opacity-100'
-                    : 'pointer-events-none border-(--border-default) bg-(--surface-raised) text-(--text-secondary) opacity-0 hover:text-(--text-primary) group-hover/row:pointer-events-auto group-hover/row:opacity-100 group-focus-within/row:pointer-events-auto group-focus-within/row:opacity-100',
-                ].join(' ')}
-                onClick={() => (marking?.key === row.key ? endMark() : setMarking(row))}
-              >
-                <IconFlag className="h-2.5 w-2.5" />
-                {VIDEO_TIMELINE_TEXT.mark}
-              </button>
-            ) : null}
           </li>
         ))}
       </ol>
-      {marking && onMark ? (
-        <VideoMarkPopover
-          anchorRef={markAnchorRef}
-          time={marking.time}
-          where={marking.text}
-          note={markNoteAt?.(marking.timeSec)}
-          onCancel={endMark}
-          onAdd={(note) => {
-            onMark(marking.timeSec, note)
-            endMark()
-          }}
-        />
-      ) : null}
       <VideoCloseUpViewer
         closeUps={closeUps}
         index={viewing}

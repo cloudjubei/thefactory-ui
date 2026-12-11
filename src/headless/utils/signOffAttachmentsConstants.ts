@@ -6,9 +6,6 @@ export const SIGN_OFF_ATTACHMENT_SPACE_BEFORE_PUNCTUATION = /\s+([,.;:])/g
 
 /** What the attachments on a sign-off's Slack preview say. */
 export const SIGN_OFF_ATTACHMENTS_TEXT = {
-  remove: (name: string) => `Remove ${name}`,
-  open: (name: string) => `Open ${name}`,
-  fullScreen: (name: string) => `${name} full screen`,
   edit: 'Edit',
   save: 'Save',
   saving: 'Saving…',

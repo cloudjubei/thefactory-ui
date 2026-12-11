@@ -6,7 +6,7 @@ import { useProjectsOptional } from '../../../headless/contexts/ProjectsContext'
 import { chatTitleFromContextId } from '../../../headless/utils/sendChatMessageView'
 import { useStoriesOptional } from '../../../headless/contexts/StoriesContext'
 import { chatToolsRef } from '../../../headless/utils/chatToolsRef'
-import { chatSentVideoMarks } from '../../../headless/utils/videoMarks'
+import { chatAppNotesOf } from '../../../headless/utils/appNotes'
 import { processRunLink } from '../../../headless/utils/resourceNav'
 import Alert from '../../primitives/Alert'
 import AgentQuestionCard from './AgentQuestionCard'
@@ -355,7 +355,7 @@ function ChatBodyInner({
   const cliRunId = useShownLiveRun(chatId, liveState.cliRunId ?? activeCliRunId, messages)
   const chatVideos = inputProps?.videoAttachments
   const videoAttachments = useMemo(
-    () => (chatVideos ? { ...chatVideos, sentMarks: chatSentVideoMarks(messages) } : undefined),
+    () => (chatVideos ? { ...chatVideos, sentNotes: chatAppNotesOf(messages) } : undefined),
     [chatVideos, messages],
   )
   // A capture is only actionable when the host wired both resolutions, so an

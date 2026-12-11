@@ -1,5 +1,10 @@
 import { chatDraftStorageKey, parseChatDraft, serializeChatDraft } from './chatDraft'
-import { CHAT_DRAFT_WRITE_DEBOUNCE_MS, EMPTY_CHAT_DRAFT } from './chatDraftConstants'
+import {
+  CHAT_DRAFT_RETIRED_MARKS_FIELD,
+  CHAT_DRAFT_WRITE_DEBOUNCE_MS,
+  EMPTY_CHAT_DRAFT,
+} from './chatDraftConstants'
+import { chatDraftWithMarksAsNotes } from './chatDraftMigration'
 import type { SyncKVStorage } from '../hooks/useStorageBackedState'
 import type { ChatDraft, ChatDraftListener, ChatDraftStoreOptions } from './chatDraftTypes'
 import type { ProjectRename } from './projectRenameKeysTypes'
@@ -116,10 +121,29 @@ export class ChatDraftStore {
     } catch {
       return EMPTY_CHAT_DRAFT
     }
-    const draft = parseChatDraft(raw, this._now())
+    const migrated = this._migrated(storageKey, raw)
+    const draft = parseChatDraft(migrated, this._now())
     if (draft) return draft
     if (raw) this._remove(storageKey)
     return EMPTY_CHAT_DRAFT
+  }
+
+  /** A stored draft that still holds marked video moments, with them as notes, written back once. */
+  private _migrated(storageKey: string, raw: string | null): string | null {
+    if (!raw || !raw.includes(`"${CHAT_DRAFT_RETIRED_MARKS_FIELD}"`)) return raw
+    let value: unknown
+    try {
+      value = JSON.parse(raw)
+    } catch {
+      return raw
+    }
+    const migrated = JSON.stringify(chatDraftWithMarksAsNotes(value))
+    try {
+      this._storage?.set(storageKey, migrated)
+    } catch {
+      return migrated
+    }
+    return migrated
   }
 
   private _write(chatKey: string, draft: ChatDraft): void {

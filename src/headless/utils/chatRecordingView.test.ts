@@ -4,10 +4,9 @@ import type { AppNote } from './appNotesTypes'
 import {
   evidenceProjectOf,
   evidenceProjectOptions,
-  marksBesideRecordings,
   recordingClips,
   recordingDraftLine,
-  recordingMarksOf,
+  recordingAppNotesOf,
   recordingSentLine,
   recordingTickRows,
   recordingTitle,
@@ -180,20 +179,22 @@ describe('withRecordingTick', () => {
   })
 })
 
-describe('recording marks', () => {
-  const marks = [
-    { video: '.factory/attachments/c/clip.webm', timeSec: 3, note: '' },
-    { video: '.factory/attachments/c/other.webm', timeSec: 1, note: '' },
+describe('recording notes', () => {
+  const on = (id: string, file: string): AppNote => ({
+    id,
+    projectId: '',
+    comment: '',
+    targets: [{ kind: 'moment', timeSec: 3 }],
+    source: { kind: 'attachment', file, media: 'video' },
+  })
+  const notes = [
+    on('a', '.factory/attachments/c/clip.webm'),
+    on('b', '.factory/attachments/c/other.webm'),
   ]
 
-  it('finds the marks on a recording’s clip, and none without one', () => {
-    expect(recordingMarksOf(marks, ref())).toEqual([marks[0]])
-    expect(recordingMarksOf(marks, ref({ clip: null }))).toEqual([])
-  })
-
-  it('keeps the marks on other videos for the files beside the recordings', () => {
-    expect(marksBesideRecordings(marks, [ref()])).toEqual([marks[1]])
-    expect(marksBesideRecordings(undefined, [ref()])).toEqual([])
+  it('finds the notes on a recording’s clip, and none without one', () => {
+    expect(recordingAppNotesOf(notes, ref())).toEqual([notes[0]])
+    expect(recordingAppNotesOf(notes, ref({ clip: null }))).toEqual([])
   })
 
   it('lists the clips of recordings that have one', () => {

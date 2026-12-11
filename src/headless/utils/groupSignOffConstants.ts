@@ -70,18 +70,25 @@ export const GROUP_REVIEW_HANDOFF_TEXT = {
   send: 'Send Slack message & await review',
   sending: 'Sending Slack message…',
   retry: 'Retry Slack send',
-  manual: 'Slack posting is off. Copy the update, post it in Slack yourself, then confirm here.',
+  manual: 'Slack posting is off. Copy the update, post it in Slack yourself, then say so here.',
   copy: 'Copy Slack message',
   copied: 'Copied. Posting is still up to you.',
   copyFailed: 'Select and copy the preview text.',
-  confirm: 'Confirm posted…',
-  confirmTitle: 'Confirm you posted the update',
+  confirm: 'I posted it myself',
+  confirmTitle: 'You posted it yourself',
   confirmDetail:
-    'This records the manual handoff and starts tracking the open PRs. Overseer won’t send anything or merge any PRs.',
-  confirmLabel: 'Confirm posted & await review',
+    'This records your post and starts tracking the open PRs. Overseer won’t send anything or merge any PRs.',
+  confirmLabel: 'Record & await review',
+  ownPostLink: 'Message link',
+  ownPostLinkPlaceholder: 'https://…slack.com/archives/…',
+  ownPostUnlinked: 'Optional. Without it, the ticket won’t move and replies won’t be watched.',
+  ownPostLinked: 'The ticket moves to in review and replies are watched.',
+  recordedLinked: 'You posted it yourself. Replies to it are watched.',
+  recordedUnlinked:
+    'Recorded without a message link: the ticket won’t move and replies won’t be watched.',
   failed: 'The review handoff did not go through.',
   notPosted: 'Slack did not receive the message. You can retry.',
-  confirming: 'Recording your confirmation…',
+  confirming: 'Recording your post…',
   unconfirmed: 'Delivery unconfirmed',
   uncertain:
     'We couldn’t confirm delivery. Check Slack before taking another action. Sending again is disabled.',
@@ -320,3 +327,16 @@ export const SIGN_OFF_OUTPUT_TEXT = {
   rewriteFailed: 'It could not be rewritten.',
   rewriteTimedOut: 'The rewrite took too long, so nothing changed. Try again.',
 } as const
+
+/** Removing an attachment from a group's sign-off: asked first, its record kept. */
+export const GROUP_SIGN_OFF_ATTACHMENT_REMOVE_TEXT = {
+  remove: 'Remove',
+  label: (name: string) => `Remove ${name}`,
+  confirm: (name: string) =>
+    `Remove ${name}? The pull requests and the Slack post leave it out. It stays filed.`,
+  keep: 'Keep',
+  failed: 'The attachment could not be removed.',
+} as const
+
+/** The statuses of a group run whose sign-off can no longer change. */
+export const GROUP_SIGN_OFF_ENDED_STATUSES: readonly string[] = ['succeeded', 'failed', 'cancelled']

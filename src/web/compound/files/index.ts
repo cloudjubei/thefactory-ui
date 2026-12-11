@@ -10,12 +10,7 @@ export {
 } from './FileMentionsTextareaConnected'
 export { default as FileSelector, type FileSelectorProps } from './FileSelector'
 export { default as FileTree, type FileTreeEntry, type FileTreeProps } from './FileTree'
-export {
-  default as FilePane,
-  classifyFileByExtension,
-  type FilePaneKind,
-  type FilePaneProps,
-} from './FilePane'
+export { default as FilePane, type FilePaneProps } from './FilePane'
 export {
   default as FileInfoButton,
   type FileInfoButtonProps,

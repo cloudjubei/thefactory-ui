@@ -21,6 +21,8 @@ export type PageBesideChatProps = {
   onNarrowChange?: (narrow: boolean) => void
   /** Capture from the pointing bar: its picture is cropped over the page. */
   capture?: AppPageCapture
+  /** The page over the whole screen (an attached file's Full screen); the chat stays as it is. */
+  fullScreen?: boolean
   className?: string
 }
 
@@ -29,7 +31,8 @@ export type PageBesideChatProps = {
  * column; on a phone, or in a space too narrow for both, the page covers the chat with the bar
  * under it until the person goes to the chat. The chat and the page each stay where they are in
  * the tree whatever opens, closes or narrows, so neither is mounted again: the chat keeps its
- * scroll and the page stays loaded while the chat is shown.
+ * scroll and the page stays loaded while the chat is shown. In full screen (an attached file's
+ * Full screen) the page takes the whole screen over everything, the chat kept underneath.
  */
 export default function PageBesideChat({
   page,
@@ -39,6 +42,7 @@ export default function PageBesideChat({
   chatShown = false,
   onNarrowChange,
   capture,
+  fullScreen = false,
   className,
 }: PageBesideChatProps) {
   const ref = useRef<HTMLDivElement>(null)
@@ -60,8 +64,9 @@ export default function PageBesideChat({
     return () => observer.disconnect()
   }, [])
   const phone = compact || narrow
-  const beside = page != null && !phone
-  const over = page != null && phone
+  const full = page != null && fullScreen
+  const beside = page != null && !phone && !full
+  const over = page != null && phone && !full
   return (
     <div
       ref={ref}
@@ -70,11 +75,14 @@ export default function PageBesideChat({
       {page != null ? (
         <div
           {...(over ? { 'data-testid': 'page-over-chat' } : {})}
+          {...(full ? { 'data-testid': 'page-full-screen' } : {})}
           aria-hidden={(over && chatShown) || undefined}
           className={
-            over
-              ? `absolute inset-0 z-10 flex flex-col bg-(--surface-base) ${chatShown ? 'invisible' : ''}`
-              : 'flex min-h-0 min-w-0 flex-1 flex-col bg-(--surface-muted)'
+            full
+              ? 'fixed inset-0 z-[60] flex flex-col bg-(--surface-base)'
+              : over
+                ? `absolute inset-0 z-10 flex flex-col bg-(--surface-base) ${chatShown ? 'invisible' : ''}`
+                : 'flex min-h-0 min-w-0 flex-1 flex-col bg-(--surface-muted)'
           }
         >
           <div className="relative flex min-h-0 flex-1 flex-col">

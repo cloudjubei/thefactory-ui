@@ -1,13 +1,15 @@
 import { View } from 'react-native'
-import type { VideoMarkedMoment } from 'thefactory-tools/types'
 import { isVideoPath } from 'thefactory-tools/utils'
 
 import { nativeSpace } from '../../../tokens/native'
 import { isImageAttachment } from '../../../headless/utils/chatDrop'
 import type { ChatFileSaving } from '../../../headless/utils/chatFileSaveTypes'
 import type { ChatVideoAttachments } from '../../../headless/utils/videoAttachmentTypes'
-import { withMarkedVideos } from '../../../headless/utils/videoMarks'
+import { attachmentTileOf } from '../../../headless/utils/attachmentTile'
 import AttachmentFileChip from './AttachmentFileChip'
+import AttachmentTile from './attachments/AttachmentTile'
+import ChatVideoTile from './attachments/ChatVideoTile'
+import { useChatAttachments } from './attachments/ChatAttachmentsContext'
 import ChatFileSaveButton from './ChatFileSaveButton'
 import ChatVideoAttachment from './ChatVideoAttachment'
 import SentImageAttachment from './SentImageAttachment'
@@ -21,16 +23,14 @@ export interface MessageFilesProps {
   videoAttachments?: ChatVideoAttachments
   /** Files an agent showed: each offers "Save to project". */
   saving?: ChatFileSaving
-  /** The moments the message marked: each marked video shows, with its marks under it. */
-  videoMarks?: VideoMarkedMoment[]
 }
 
 /**
- * The files on a message, under it: images as thumbnails, videos as posters,
- * the rest as chips that open the document preview. Files an agent showed
- * carry Save to project on the thumbnail or poster, and in the preview. A video
- * the message marked shows too, sent with it or before, its marks under it.
- * Native mirror of web's `MessageFiles`.
+ * The files on a message, under it. Where the chat opens its files in a viewer, every file a viewer
+ * shows is the one attachment tile (a tap opens it full screen; holding it offers Point at it, Full
+ * screen), videos too, with their digest's poster. Elsewhere images are thumbnails, videos their
+ * cards and the rest chips that open the document preview. Files an agent showed carry Save to
+ * project. Native mirror of web's `MessageFiles`.
  */
 export default function MessageFiles({
   paths,
@@ -38,10 +38,10 @@ export default function MessageFiles({
   images,
   videoAttachments,
   saving,
-  videoMarks,
 }: MessageFilesProps) {
   const save = saving ? { saving } : {}
   const read = images ? { images } : {}
+  const viewing = useChatAttachments()
   return (
     <View
       style={{
@@ -52,8 +52,33 @@ export default function MessageFiles({
         marginTop: nativeSpace[2],
       }}
     >
-      {withMarkedVideos(paths, videoAttachments ? videoMarks : undefined).map((path, i) => {
+      {paths.map((path, i) => {
         const key = `att-${i}-${path}`
+        const tile = viewing
+          ? attachmentTileOf(path, { pointing: !!viewing.pointing, removable: false })
+          : null
+        const attachment = tile?.attachment
+        if (viewing && tile && attachment) {
+          const source = images?.sourceOf(path)
+          const page = tile.preview === 'pdf' ? images?.pageSourceOf?.(path, 1) : undefined
+          const props = {
+            tile,
+            ...(source ? { imageSource: source } : {}),
+            ...(page ? { pageSource: page } : {}),
+            onOpen: () => viewing.onOpen(attachment),
+            ...(viewing.pointing
+              ? { onPointAt: () => viewing.pointing?.onPointAt(attachment) }
+              : {}),
+            ...(saving
+              ? { actions: <ChatFileSaveButton source={path} saving={saving} variant="overlay" /> }
+              : {}),
+          }
+          return videoAttachments && isVideoPath(path) ? (
+            <ChatVideoTile key={key} {...props} chat={videoAttachments} />
+          ) : (
+            <AttachmentTile key={key} {...props} />
+          )
+        }
         if (images && isImageAttachment(path)) {
           return <SentImageAttachment key={key} path={path} images={images} {...save} />
         }
@@ -66,9 +91,10 @@ export default function MessageFiles({
             chat={videoAttachments}
             place="sent"
             fallback={chip}
-            {...(videoMarks?.length ? { sentMarks: videoMarks } : {})}
             {...(saving
-              ? { actions: <ChatFileSaveButton source={path} saving={saving} variant="overlay" /> }
+              ? {
+                  actions: <ChatFileSaveButton source={path} saving={saving} variant="overlay" />,
+                }
               : {})}
           />
         )

@@ -1,15 +1,19 @@
+import PdfPageViewer from './PdfPageViewer'
+import { usePdfPagesLoader } from './PdfPagesContext'
+
 export type PdfViewerProps = {
   src: string
   title?: string
 }
 
 /**
- * Renders a PDF using the browser's native viewer via `<object>`. The
- * native viewer supplies zoom, pagination, search, etc. — consumer just
- * supplies a fetchable URL (typically a blob URL so auth headers can flow
- * through `fetch`).
+ * A PDF preview: the page viewer where the app gives a loader (`PdfPagesProvider`), with find,
+ * select and copy, zoom, the page box, the outline, rotate, print and download; otherwise the
+ * browser's own viewer via `<object>`. The consumer supplies a fetchable URL.
  */
 export function PdfViewer({ src, title }: PdfViewerProps) {
+  const load = usePdfPagesLoader()
+  if (load) return <PdfPageViewer url={src} title={title ?? 'document.pdf'} load={load} />
   return (
     <object
       type="application/pdf"

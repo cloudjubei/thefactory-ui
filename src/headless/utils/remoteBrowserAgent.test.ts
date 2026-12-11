@@ -41,6 +41,7 @@ describe('agentActivityCaption', () => {
     expect(agentActivityCaption(step('marking', { label: 'Area on Pricing' }))).toBe(
       'Marking an area',
     )
+    expect(agentActivityCaption(step('capturing'))).toBe('Taking a picture')
   })
 
   it('opens a page by its host, from its label or else the page’s address', () => {

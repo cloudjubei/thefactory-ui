@@ -1,5 +1,5 @@
 import { Text, View } from 'react-native'
-import type { ChatRecordingRef, VideoMarkedMoment } from 'thefactory-tools/types'
+import type { ChatRecordingRef } from 'thefactory-tools/types'
 import type { ChatVideoAttachments } from '../../../headless'
 import { useProjectsOptional } from '../../../headless/contexts/ProjectsContext'
 import { recordingSentLine, sentRecordingTitle } from '../../../headless/utils/chatRecordingView'
@@ -11,8 +11,6 @@ import ChatVideoAttachment from './ChatVideoAttachment'
 
 export interface SentRecordingsProps {
   recordings: readonly ChatRecordingRef[]
-  /** The moments the message marked: those on a recording's clip show under its card. */
-  videoMarks?: VideoMarkedMoment[]
   /** Where the chat's clips play from. Absent, a recording shows its heading and line only. */
   videoAttachments?: ChatVideoAttachments
   /** `end` under a person's message, `start` under an agent's reply. */
@@ -20,14 +18,13 @@ export interface SentRecordingsProps {
 }
 
 /**
- * The recordings a message carried, under it: each clip's card with its length and play, the
- * marks with their notes, then what was recorded, about which project, and what stayed in the
+ * The recordings a message carried, under it: each clip's card with its length and play, then
+ * what was recorded, about which project, and what stayed in the
  * recording and what went in the message. Native peer of web's `SentRecordings`; mobile plays
  * the recordings the other clients send.
  */
 export default function SentRecordings({
   recordings,
-  videoMarks,
   videoAttachments,
   align = 'end',
 }: SentRecordingsProps) {
@@ -53,7 +50,6 @@ export default function SentRecordings({
                 chat={videoAttachments}
                 place="sent"
                 fallback={null}
-                {...(videoMarks?.length ? { sentMarks: videoMarks } : {})}
               />
             ) : null}
             <View

@@ -6,6 +6,8 @@ import ChatBody from './ChatBody'
 import { useChatComposer } from '../../../headless/hooks/useChatComposer'
 import type { AppNote } from '../../../headless/utils/appNotesTypes'
 import type { ChatDraft } from '../../../headless/utils/chatDraftTypes'
+import { attachmentFileOf } from '../../../headless/utils/attachmentPointing'
+import { ChatAttachmentsProvider } from './attachments/ChatAttachmentsContext'
 
 vi.mock('nativewind', () => ({ useColorScheme: () => ({ colorScheme: 'light' }) }))
 vi.mock('react-native', () => ({
@@ -58,7 +60,11 @@ vi.mock('../../icons', () => ({
   IconPlus: () => null,
   IconGlobe: () => null,
   IconMonitor: () => null,
+  IconMaximize: () => null,
+  IconPlay: () => null,
+  IconPointer: () => null,
 }))
+vi.mock('../files/FileTypeIcon', () => ({ default: () => null }))
 vi.mock('../../primitives/BottomSheet', () => ({
   default: ({ isOpen, children }: { isOpen: boolean; children: ReactNode }) =>
     isOpen ? <div>{children}</div> : null,
@@ -196,6 +202,25 @@ describe('native app notes send', () => {
     })
     expect(enqueue).not.toHaveBeenCalled()
     expect(view.queryByLabelText('Note 1 for the agent')).toBeNull()
+  })
+
+  it('says which file is still pointed at while its viewer is away, over the composer', () => {
+    const attachment = attachmentFileOf('.factory/attachments/7f/0a1b31-signup-run.mp4')!
+    const view = render(
+      <ChatAttachmentsProvider
+        value={{ onOpen: vi.fn(), away: { attachment, onShowFile: vi.fn() } }}
+      >
+        <ChatInput value="" onChange={() => {}} onSend={vi.fn()} />
+      </ChatAttachmentsProvider>,
+    )
+    expect(view.getByText('Pointing at signup-run.mp4')).toBeTruthy()
+    cleanup()
+    const plain = render(
+      <ChatAttachmentsProvider value={{ onOpen: vi.fn() }}>
+        <ChatInput value="" onChange={() => {}} onSend={vi.fn()} />
+      </ChatAttachmentsProvider>,
+    )
+    expect(plain.queryByText('Pointing at signup-run.mp4')).toBeNull()
   })
 
   it('queues note-only drafts while busy when text queueing is enabled', async () => {

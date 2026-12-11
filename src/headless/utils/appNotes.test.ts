@@ -1,12 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  agentAppNoteReplies,
   agentAppNotesOf,
   appNoteLabel,
   appNoteMarkup,
+  appNoteOpensPicture,
   appNotePage,
   appPageMarks,
   appNoteRect,
   appNoteRows,
+  appNoteRowsUnderHead,
   appNoteShowPage,
   appNotesOf,
   appNotesSummary,
@@ -23,6 +26,7 @@ import {
   appViewTitle,
   nextAppNoteId,
   parseAppElementPick,
+  websitePointingSource,
   withAppNote,
 } from './appNotes'
 import { APP_NOTE_LABEL_MAX_CHARS } from './appNotesConstants'
@@ -151,6 +155,38 @@ describe('appNoteLabel and appNoteMarkup', () => {
   })
 })
 
+describe('appNoteRowsUnderHead', () => {
+  it('keeps each row as appNoteRows makes it, saying only how the note was made', () => {
+    const notes: AppNote[] = [
+      {
+        id: 'a',
+        projectId: 'p',
+        comment: 'Too red',
+        kind: 'capture',
+        targets: [{ kind: 'area', rect: { x: 0, y: 0, width: 4, height: 4, space: 'media-px' } }],
+        source: {
+          kind: 'attachment',
+          file: '.factory/attachments/c/0a1b2c-error.png',
+          media: 'image',
+        },
+      },
+      {
+        id: 'b',
+        projectId: 'p',
+        comment: '',
+        targets: [{ kind: 'element', selector: '#a', outerHtml: '<b>a</b>' }],
+        source: { kind: 'app', title: 'Billing', url: '/b' },
+      },
+    ]
+    const full = appNoteRows(notes)
+    expect(appNoteRowsUnderHead(notes)).toEqual([
+      { ...full[0], where: 'Capture' },
+      { ...full[1], where: 'Pick' },
+    ])
+    expect(full.map((row) => row.where)).toEqual(['Capture · error.png', 'Pick · Billing'])
+  })
+})
+
 describe('appNotePage and appNoteWhere', () => {
   const base: AppNote = {
     id: 'n',
@@ -234,6 +270,7 @@ describe('appNoteRows and appNotesSummary', () => {
         agent: false,
         pictureText: 'Upgrade',
         pictureKind: 'element',
+        pictureFit: 'readable',
         showable: true,
         screenshotFile: '.factory/attachments/u.png',
       },
@@ -246,9 +283,37 @@ describe('appNoteRows and appNotesSummary', () => {
         agent: true,
         pictureText: '',
         pictureKind: 'area',
+        pictureFit: 'readable',
         showable: true,
       },
     ])
+  })
+  it('draws a picture of an attached file whole, and a picture of a page readable', () => {
+    const fits = appNoteRows([
+      {
+        id: 'f',
+        projectId: '',
+        comment: '',
+        targets: [],
+        source: { kind: 'attachment', file: 'a.mp4', media: 'video' },
+      },
+      {
+        id: 'w',
+        projectId: '',
+        comment: '',
+        targets: [],
+        source: { kind: 'website', url: 'https://acme.dev' },
+      },
+      {
+        id: 'o',
+        projectId: '',
+        comment: '',
+        targets: [],
+        source: { kind: 'overseer', path: '/stories', title: 'Stories' },
+      },
+      { id: 'n', projectId: 'p', comment: '', targets: [] },
+    ]).map((row) => row.pictureFit)
+    expect(fits).toEqual(['whole', 'readable', 'readable', 'readable'])
   })
   it('lists every note on one line for a collapsed list', () => {
     expect(appNotesSummary(appNoteRows(notes))).toBe('1. “Upgrade” button  ·  2. Area on Billing')
@@ -276,6 +341,13 @@ describe('appNoteShowPage', () => {
       projectId: 'p',
     })
   })
+  it('has no page for a website note no project holds (made after an attached file left)', () => {
+    expect(appNoteShowPage(note({ kind: 'website', url: 'https://acme.dev/signup' }, ''))).toBe(
+      null,
+    )
+    const [row] = appNoteRows([note({ kind: 'website', url: 'https://acme.dev/signup' }, '')])
+    expect(row?.showable).toBe(false)
+  })
   it('has no page for a note on Overseer itself, whatever project it carries', () => {
     expect(appNoteShowPage(note({ kind: 'overseer', path: '/stories', title: 'Stories' }))).toBe(
       null,
@@ -287,6 +359,50 @@ describe('appNoteShowPage', () => {
   it('marks an Overseer note row as not showable', () => {
     const [row] = appNoteRows([note({ kind: 'overseer', path: '/stories', title: 'Stories' })])
     expect(row?.showable).toBe(false)
+  })
+  it('opens the picture of a note with no page to open, on Overseer or a website no project holds', () => {
+    const shot = '.factory/attachments/c/shot.png'
+    const overseer = {
+      ...note({ kind: 'overseer', path: '/stories', title: 'Stories' }),
+      screenshotFile: shot,
+    }
+    const stray = {
+      ...note({ kind: 'website', url: 'https://acme.dev/signup' }, ''),
+      screenshotFile: shot,
+    }
+    expect(appNoteOpensPicture(overseer)).toBe(true)
+    expect(appNoteOpensPicture(stray)).toBe(true)
+    expect(appNoteRows([overseer, stray]).map((row) => row.showable)).toEqual([true, true])
+  })
+  it('opens no picture for a note with a page, on a file or with no picture', () => {
+    const shot = '.factory/attachments/c/shot.png'
+    expect(
+      appNoteOpensPicture({
+        ...note({ kind: 'website', url: 'https://acme.dev' }),
+        screenshotFile: shot,
+      }),
+    ).toBe(false)
+    expect(appNoteOpensPicture({ ...note({ kind: 'app' }), screenshotFile: shot })).toBe(false)
+    expect(
+      appNoteOpensPicture({
+        ...note({ kind: 'attachment', file: 'a.png', media: 'image' }),
+        screenshotFile: shot,
+      }),
+    ).toBe(false)
+    expect(
+      appNoteOpensPicture(note({ kind: 'overseer', path: '/stories', title: 'Stories' })),
+    ).toBe(false)
+  })
+})
+
+describe('websitePointingSource', () => {
+  it('is a website note’s page by the address and title it shows, leaving out what it lacks', () => {
+    expect(websitePointingSource('https://acme.dev/pricing', 'Pricing')).toEqual({
+      kind: 'website',
+      url: 'https://acme.dev/pricing',
+      title: 'Pricing',
+    })
+    expect(websitePointingSource(undefined, '')).toEqual({ kind: 'website' })
   })
 })
 
@@ -408,6 +524,26 @@ describe('agentAppNotesOf', () => {
         { role: 'assistant', content: '', appNotes: [agent('y')] },
       ]).map((note) => note.id),
     ).toEqual(['x', 'y'])
+  })
+})
+
+describe('agentAppNoteReplies', () => {
+  it('keeps each reply’s notes apart and whole, so each keeps its number in its message', () => {
+    const note = (id: string, author: AppNote['author']): AppNote => ({
+      id,
+      projectId: 'p',
+      comment: '',
+      author,
+      targets: [{ kind: 'element', selector: '#a', outerHtml: '<b />' }],
+    })
+    expect(
+      agentAppNoteReplies([
+        { role: 'user', content: '', appNotes: [note('mine', 'person')] },
+        { role: 'assistant', content: '', appNotes: [note('x', 'agent'), note('z', 'agent')] },
+        { role: 'assistant', content: '' },
+        { role: 'assistant', content: '', appNotes: [note('y', 'agent')] },
+      ]).map((reply) => reply.map((one) => one.id)),
+    ).toEqual([['x', 'z'], ['y']])
   })
 })
 

@@ -10,6 +10,8 @@ const api = vi.hoisted(() => ({
 }))
 
 vi.mock('../api/processDeliveryApi', () => api)
+const pushedApi = vi.hoisted(() => ({ bringInProcessRunPushed: vi.fn() }))
+vi.mock('../api/processRunBringInPushedApi', () => pushedApi)
 
 import { PROCESS_PUBLISH_COPY } from '../utils/processDeliveryConstants'
 import type { ProcessDeliveryData, ProcessDeliveryRepo } from '../utils/processDeliveryTypes'
@@ -38,6 +40,7 @@ const deferred = <T>() => {
 
 beforeEach(() => {
   for (const fn of Object.values(api)) fn.mockReset()
+  pushedApi.bringInProcessRunPushed.mockReset()
   api.readProcessDelivery.mockResolvedValue(DATA)
 })
 
@@ -519,6 +522,68 @@ describe('bringing a run’s base in at its sign-off', () => {
     await store.refresh()
     expect(await store.resolveBase('run-web')).toBe(false)
     expect(api.resolveProcessRunSignOffBase).not.toHaveBeenCalled()
+  })
+})
+
+describe('bringing in commits pushed to a run’s pull request since publish', () => {
+  const pushed = repo({
+    baseStandingView: {
+      state: 'clean',
+      badge: 'Up to date',
+      text: 'Has everything on main and merges cleanly.',
+      pushed: {
+        text: '1 commit pushed since publish',
+        bringIn: { label: 'Bring them in', detail: 'Merged into the work.' },
+      },
+    },
+  })
+  const opened = async () => {
+    api.readProcessDelivery.mockResolvedValue({ repos: [pushed] })
+    const store = new ProcessDeliveryStore(RUN, () => 'mobile')
+    await store.refresh()
+    return store
+  }
+
+  it('shows it on its way at once, sends who asked, then reads the delivery again', async () => {
+    const store = await opened()
+    const answer = deferred<unknown>()
+    pushedApi.bringInProcessRunPushed.mockReturnValue(answer.promise)
+    const sent = store.bringInPushed('run-web')
+    expect(store.getState().bringingInPushed).toEqual(['run-web'])
+    api.readProcessDelivery.mockResolvedValue(DATA)
+    answer.resolve({ id: 'run-web' })
+    expect(await sent).toBe(true)
+    expect(pushedApi.bringInProcessRunPushed).toHaveBeenCalledWith('run-web', 'mobile')
+    expect(store.getState().bringingInPushed).toEqual([])
+    expect(store.getState().data).toEqual(DATA)
+  })
+
+  it('goes back and says why when refused', async () => {
+    const store = await opened()
+    pushedApi.bringInProcessRunPushed.mockRejectedValue(new Error('Nothing was pushed.'))
+    expect(await store.bringInPushed('run-web')).toBe(false)
+    expect(store.getState()).toMatchObject({
+      bringingInPushed: [],
+      actionError: 'Nothing was pushed.',
+    })
+  })
+
+  it('sends it once, however often it is pressed', async () => {
+    const store = await opened()
+    const answer = deferred<unknown>()
+    pushedApi.bringInProcessRunPushed.mockReturnValue(answer.promise)
+    const sent = store.bringInPushed('run-web')
+    expect(await store.bringInPushed('run-web')).toBe(false)
+    answer.resolve({})
+    await sent
+    expect(pushedApi.bringInProcessRunPushed).toHaveBeenCalledTimes(1)
+  })
+
+  it('sends nothing for a run with nothing pushed', async () => {
+    const store = new ProcessDeliveryStore(RUN, () => 'web')
+    await store.refresh()
+    expect(await store.bringInPushed('run-web')).toBe(false)
+    expect(pushedApi.bringInProcessRunPushed).not.toHaveBeenCalled()
   })
 })
 

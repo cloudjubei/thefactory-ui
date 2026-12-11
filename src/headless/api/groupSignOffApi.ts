@@ -10,6 +10,7 @@ import { client } from './generated/client.gen'
 import {
   addProcessGroupRecordingExtra,
   bringInProcessGroupPushedCommits,
+  removeProcessGroupSignOffAttachment,
   completeProcessGroupRun,
   deliverProcessGroupReviewHandoff,
   editProcessGroupRecordingExtra,
@@ -55,10 +56,11 @@ export async function deliverGroupReviewHandoff(
   groupRunId: string,
   action: Exclude<GroupReviewHandoffAction, 'resume-tracking'>,
   decidedVia: ProcessDecisionClient,
+  permalink?: string,
 ): Promise<GroupSignOffData> {
   const { data } = await deliverProcessGroupReviewHandoff({
     path: { groupRunId },
-    body: { action, decidedVia },
+    body: { action, decidedVia, ...(permalink ? { permalink } : {}) },
     throwOnError: true,
   })
   return signOffData(data)
@@ -120,10 +122,30 @@ export async function retryGroupSignOff(groupRunId: string): Promise<GroupSignOf
   return signOffData(data)
 }
 
-/** Try again what failed, what someone else pushed to a repo's branch brought in first. */
-export async function bringInGroupSignOffPushed(groupRunId: string): Promise<GroupSignOffData> {
+/**
+ * Bring in what someone else pushed: a refused push tried again on top of it,
+ * and each repo at its sign-off with commits pushed since publish — only
+ * `legId`'s when named — as the person's decision on `decidedVia`.
+ */
+export async function bringInGroupSignOffPushed(
+  groupRunId: string,
+  asked: { legId?: string; decidedVia?: ProcessDecisionClient } = {},
+): Promise<GroupSignOffData> {
   const { data } = await bringInProcessGroupPushedCommits({
     path: { groupRunId },
+    query: asked,
+    throwOnError: true,
+  })
+  return signOffData(data)
+}
+
+/** Leave one attachment out of the group's sign-off, its record kept: the sign-off as it reads then. */
+export async function removeGroupSignOffAttachment(
+  groupRunId: string,
+  evidenceId: string,
+): Promise<GroupSignOffData> {
+  const { data } = await removeProcessGroupSignOffAttachment({
+    path: { groupRunId, evidenceId },
     throwOnError: true,
   })
   return signOffData(data)

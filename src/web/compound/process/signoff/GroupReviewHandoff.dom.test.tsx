@@ -79,6 +79,7 @@ afterEach(cleanup)
 
 const manual: GroupReviewHandoffView = {
   action: 'confirm-manual',
+  ownPost: true,
   delivery: 'manual-only',
   text: 'Please review the PRs',
   destination: { label: '#engineering', url: 'https://app.slack.com/archives/C1' },

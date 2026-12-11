@@ -1,14 +1,9 @@
 import { Text, View } from 'react-native'
-import {
-  SIGN_OFF_ATTACHMENTS_TEXT as copy,
-  withAttaching,
-  type TicketUpdateCardFile,
-} from '../../../headless'
+import { withAttaching } from '../../../headless/utils/signOffAttachments'
+import type { TicketUpdateCardFile } from '../../../headless/utils/ticketUpdateTypes'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
-import { IconDelete } from '../../icons'
-import { Button } from '../../primitives/Button'
+import SignOffAttachment from './SignOffAttachment'
 import SignOffAttachmentAdd, { type SignOffAttachmentAddProps } from './SignOffAttachmentAdd'
-import SignOffAttachmentTile from './SignOffAttachmentTile'
 
 export type SignOffAttachedFilesProps = {
   attachments: { label: string; files: readonly TicketUpdateCardFile[] }
@@ -24,19 +19,12 @@ export type SignOffAttachedFilesProps = {
   add?: SignOffAttachmentAddProps
 }
 
-function RemoveButton({ name, onRemove }: { name: string; onRemove: () => void }) {
-  return (
-    <Button variant="danger" size="icon" onPress={onRemove} accessibilityLabel={copy.remove(name)}>
-      <IconDelete size={16} />
-    </Button>
-  )
-}
-
 /**
  * Native peer of web's `SignOffAttachedFiles`: the files a Slack post goes out
- * with, each as the same small tile, which opens full screen when tapped, with
- * the delete button in its corner when it can be taken out; one attached shows
- * at once, one the words do not speak of is flagged in red. With `add`, Add follows.
+ * with, each as the standard attachment tile with pointing left out, which opens
+ * full screen when tapped and offers Remove in its callout when it can be taken
+ * out; one attached shows at once, one the words do not speak of is flagged in
+ * red. With `add`, Add follows.
  */
 export default function SignOffAttachedFiles({
   attachments,
@@ -58,13 +46,11 @@ export default function SignOffAttachedFiles({
             style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: 8 }}
           >
             {files.map((file) => (
-              <SignOffAttachmentTile
+              <SignOffAttachment
                 key={file.key}
                 file={file}
                 uncited={uncited?.has(file.evidenceId) === true}
-                {...(onRemove
-                  ? { actions: <RemoveButton name={file.name} onRemove={() => onRemove(file)} /> }
-                  : {})}
+                {...(onRemove ? { onRemove: () => onRemove(file) } : {})}
               />
             ))}
           </View>

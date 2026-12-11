@@ -1,3 +1,4 @@
+import { groupOfEvidenceHome } from '../utils/evidenceHome'
 import { client } from './generated/client.gen'
 
 export type ReviewEvidenceMediaUrl = {
@@ -6,13 +7,20 @@ export type ReviewEvidenceMediaUrl = {
   expiresAt: string
 }
 
-/** Authenticated grant request; the resulting URL needs no bearer header. */
+/**
+ * Authenticated grant request; the resulting URL needs no bearer header. `home` is the store
+ * the item is filed in: a project's id, or a group's store key ({@link groupOfEvidenceHome}).
+ */
 export async function readReviewEvidenceMediaUrl(
-  projectId: string,
+  home: string,
   evidenceId: string,
 ): Promise<ReviewEvidenceMediaUrl> {
+  const groupId = groupOfEvidenceHome(home)
+  const owner = groupId
+    ? `groups/${encodeURIComponent(groupId)}`
+    : `projects/${encodeURIComponent(home)}`
   const { data } = await client.post({
-    url: `/api/v1/projects/${encodeURIComponent(projectId)}/review-evidence/${encodeURIComponent(evidenceId)}/media-url`,
+    url: `/api/v1/${owner}/review-evidence/${encodeURIComponent(evidenceId)}/media-url`,
     throwOnError: true,
   })
   return data as ReviewEvidenceMediaUrl

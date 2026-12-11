@@ -28,7 +28,7 @@ import {
   type SignOffFilePlace,
   type UseSignOffFiles,
 } from '../../../../headless'
-import { IconChevronRight, IconDownload } from '../../../icons'
+import { IconChevronRight } from '../../../icons'
 import Alert from '../../../primitives/Alert'
 import { Button } from '../../../primitives/Button'
 import SegmentedControl from '../../../primitives/SegmentedControl'
@@ -42,6 +42,7 @@ import type { StorySignoffExtraChip } from '../StorySignoffReview'
 import GroupRecordingPanel, { type GroupRecordingControls } from './GroupRecordingPanel'
 import GroupMergeMyself from './GroupMergeMyself'
 import GroupReviewHandoff from './GroupReviewHandoff'
+import SignOffAttachmentList from './SignOffAttachmentList'
 import SignOffBaseNote from './SignOffBaseNote'
 import SignOffOutputPanel from './SignOffOutputPanel'
 import TicketPostNote, { type TicketPostNoteProps } from './TicketPostNote'
@@ -63,7 +64,9 @@ export type GroupSignOffProps = {
   acting?: string | undefined
   actionError?: string | null
   onDecide: (decision: GroupSignOffDecision) => Promise<boolean>
-  onDeliverHandoff?: ((action: GroupReviewHandoffAction) => Promise<boolean>) | undefined
+  onDeliverHandoff?:
+    | ((action: GroupReviewHandoffAction, link?: string) => Promise<boolean>)
+    | undefined
   /** Complete, when the sign-off leads with it: merges every pull request and moves the ticket. */
   onComplete?: () => Promise<boolean>
   /** Hold the final steps of a Complete under way. */
@@ -72,10 +75,14 @@ export type GroupSignOffProps = {
   onResumeComplete?: () => Promise<boolean>
   onRetry: () => Promise<boolean>
   /** Bring in what someone else pushed to a repo's branch, then try again what failed. */
-  onBringInPushed?: () => Promise<boolean>
+  onBringInPushed?: (legId?: string) => Promise<boolean>
   /** Bring one repo's base in, by leg id; no button without it. */
   onResolveBase?: (legId: string) => Promise<boolean>
   onDownload: (row: GroupSignOffAttachmentRow) => void
+  /** Leave one attachment out of the sign-off, by evidence id, once confirmed; no Remove without it. */
+  onRemoveAttachment?: (evidenceId: string) => Promise<boolean>
+  /** Open the remove confirm on this attachment — for a fixed showcase state. */
+  removeConfirming?: string
   /** Open a repo's own run. */
   onOpenRun: (runId: string, projectId: string) => void
   /** A repo's proof, with the output chips set beside its own. */
@@ -119,10 +126,12 @@ function RepoFacts({
   repo,
   plain = false,
   onResolveBase,
+  onBringInPushed,
 }: {
   repo: GroupSignOffRepoRow
   plain?: boolean
   onResolveBase?: GroupSignOffProps['onResolveBase']
+  onBringInPushed?: GroupSignOffProps['onBringInPushed']
 }) {
   return (
     <div className="flex min-w-0 flex-col gap-0.5 text-[12px] text-(--text-secondary)">
@@ -160,6 +169,7 @@ function RepoFacts({
         <SignOffBaseNote
           view={repo.base}
           {...(onResolveBase ? { onBringIn: () => void onResolveBase(repo.legId) } : {})}
+          {...(onBringInPushed ? { onBringInPushed: () => void onBringInPushed(repo.legId) } : {})}
         />
       ) : null}
     </div>
@@ -182,11 +192,13 @@ function RepoRows({
   repos,
   onOpenRun,
   onResolveBase,
+  onBringInPushed,
   ticketPost,
 }: {
   repos: readonly GroupSignOffRepoRow[]
   onOpenRun: GroupSignOffProps['onOpenRun']
   onResolveBase?: GroupSignOffProps['onResolveBase']
+  onBringInPushed?: GroupSignOffProps['onBringInPushed']
   ticketPost?: GroupSignOffProps['ticketPost']
 }) {
   return (
@@ -205,7 +217,11 @@ function RepoRows({
               </button>
             ) : null}
           </div>
-          <RepoFacts repo={repo} {...(onResolveBase ? { onResolveBase } : {})} />
+          <RepoFacts
+            repo={repo}
+            {...(onResolveBase ? { onResolveBase } : {})}
+            {...(onBringInPushed ? { onBringInPushed } : {})}
+          />
           {repo.ticketPost ? <TicketPostNote view={repo.ticketPost} {...ticketPost} /> : null}
         </div>
       ))}
@@ -415,60 +431,6 @@ function StandingActions({ screen, acting, onHoldComplete, onResumeComplete }: G
   return null
 }
 
-function Attachments({
-  rows,
-  onDownload,
-}: {
-  rows: readonly GroupSignOffAttachmentRow[]
-  onDownload: GroupSignOffProps['onDownload']
-}) {
-  if (rows.length === 0) {
-    return (
-      <span className="text-[12.5px] text-(--text-muted)">{GROUP_SIGN_OFF_TEXT.attachNone}</span>
-    )
-  }
-  return (
-    <ul className="m-0 flex list-none flex-col divide-y divide-(--border-subtle) rounded-lg border border-(--border-subtle) bg-(--surface-base) p-0">
-      {rows.map((row) => (
-        <li key={row.key} className="flex min-w-0 flex-col gap-1 px-3 py-2">
-          <div className="flex min-w-0 items-center gap-2">
-            <span className="flex min-w-0 flex-1 flex-col">
-              <span className="wrap-break-word text-[12.5px] font-medium text-(--text-primary)">
-                {row.name}
-              </span>
-              <span className="text-[11.5px] text-(--text-muted)">
-                {row.kindLabel} · {row.projectName}
-              </span>
-            </span>
-            {row.link ? (
-              <a
-                href={row.link.url}
-                target="_blank"
-                rel="noreferrer noopener"
-                className="shrink-0 text-[12px] font-medium text-(--accent-primary) hover:underline"
-              >
-                {row.link.label}
-              </a>
-            ) : row.attachment.downloadPath ? (
-              <Button
-                size="sm"
-                variant="secondary"
-                className="shrink-0 gap-1.5"
-                loading={row.busy}
-                onClick={() => onDownload(row)}
-              >
-                <IconDownload className="size-3.5" />
-                {GROUP_SIGN_OFF_TEXT.download}
-              </Button>
-            ) : null}
-          </div>
-          {row.error ? <Alert variant="error">{row.error}</Alert> : null}
-        </li>
-      ))}
-    </ul>
-  )
-}
-
 function Submitted({
   screen,
   outputs,
@@ -479,6 +441,8 @@ function Submitted({
   onBringInPushed,
   onResolveBase,
   onDownload,
+  onRemoveAttachment,
+  removeConfirming,
   onOpenRun,
   recording,
   demo,
@@ -493,6 +457,7 @@ function Submitted({
         repos={screen.repos}
         onOpenRun={onOpenRun}
         {...(onResolveBase ? { onResolveBase } : {})}
+        {...(onBringInPushed ? { onBringInPushed } : {})}
       />
       {screen.goingLive ? <GoingLive words={screen.goingLive} /> : null}
       {screen.canRetry ? (
@@ -532,7 +497,14 @@ function Submitted({
   ))
   const attach = (
     <Card title={GROUP_SIGN_OFF_TEXT.attach}>
-      <Attachments rows={screen.attachments} onDownload={onDownload} />
+      <SignOffAttachmentList
+        rows={screen.attachments}
+        onDownload={onDownload}
+        {...(onRemoveAttachment && screen.canRemoveAttachments
+          ? { onRemove: onRemoveAttachment }
+          : {})}
+        {...(removeConfirming ? { confirming: removeConfirming } : {})}
+      />
     </Card>
   )
   const head = (
@@ -586,6 +558,7 @@ function RepoFold({
   onToggle,
   showsBase,
   onResolveBase,
+  onBringInPushed,
   ticketPost,
   children,
 }: {
@@ -594,6 +567,7 @@ function RepoFold({
   onToggle: () => void
   showsBase: boolean
   onResolveBase?: GroupSignOffProps['onResolveBase']
+  onBringInPushed?: GroupSignOffProps['onBringInPushed']
   ticketPost?: Pick<TicketPostNoteProps, 'layout' | 'startOpen'> | undefined
   children: ReactNode
 }) {
@@ -623,6 +597,9 @@ function RepoFold({
           <SignOffBaseNote
             view={repo.base}
             {...(onResolveBase ? { onBringIn: () => void onResolveBase(repo.legId) } : {})}
+            {...(onBringInPushed
+              ? { onBringInPushed: () => void onBringInPushed(repo.legId) }
+              : {})}
           />
         </div>
       ) : null}
@@ -655,6 +632,7 @@ function Evidence({
   showsBase,
   ticketPost,
   onResolveBase,
+  onBringInPushed,
 }: Pick<
   GroupSignOffProps,
   | 'screen'
@@ -664,6 +642,7 @@ function Evidence({
   | 'renderEvidence'
   | 'ticketPost'
   | 'onResolveBase'
+  | 'onBringInPushed'
 > & { layout: GroupSignOffLayout; showsBase: boolean }) {
   const { repos } = screen
   const [picked, setPicked] = useState<string | undefined>(undefined)
@@ -691,6 +670,7 @@ function Evidence({
             onToggle={() => setPicked(repo.legId)}
             showsBase={showsBase}
             {...(onResolveBase ? { onResolveBase } : {})}
+            {...(onBringInPushed ? { onBringInPushed } : {})}
             ticketPost={ticketPost}
           >
             {repo.legId === shown.legId ? renderEvidence(repo, chips) : null}
@@ -732,6 +712,9 @@ function Evidence({
             <SignOffBaseNote
               view={shown.base}
               {...(onResolveBase ? { onBringIn: () => void onResolveBase(shown.legId) } : {})}
+              {...(onBringInPushed
+                ? { onBringInPushed: () => void onBringInPushed(shown.legId) }
+                : {})}
             />
           ) : null}
         </div>
@@ -794,6 +777,7 @@ export default function GroupSignOff(props: GroupSignOffProps) {
       layout={layout}
       showsBase={rowsPlace === undefined}
       {...(props.onResolveBase ? { onResolveBase: props.onResolveBase } : {})}
+      {...(props.onBringInPushed ? { onBringInPushed: props.onBringInPushed } : {})}
     />
   )
   if (screen.phase === 'building' || screen.phase === 'completing' || screen.phase === 'ended') {
@@ -839,6 +823,7 @@ export default function GroupSignOff(props: GroupSignOffProps) {
             repos={screen.repos}
             onOpenRun={onOpenRun}
             {...(props.onResolveBase ? { onResolveBase: props.onResolveBase } : {})}
+            {...(props.onBringInPushed ? { onBringInPushed: props.onBringInPushed } : {})}
             ticketPost={ticketPost}
           />
         ) : null
@@ -852,6 +837,7 @@ export default function GroupSignOff(props: GroupSignOffProps) {
           repos={screen.repos}
           onOpenRun={onOpenRun}
           {...(props.onResolveBase ? { onResolveBase: props.onResolveBase } : {})}
+          {...(props.onBringInPushed ? { onBringInPushed: props.onBringInPushed } : {})}
         />
       </Card>
     ) : null
@@ -887,6 +873,18 @@ export default function GroupSignOff(props: GroupSignOffProps) {
       ) : null}
       {screen.phase === 'review-handoff' ? props.demo : null}
       {ticketUpdate}
+      {screen.attachments.length > 0 ? (
+        <Card title={GROUP_SIGN_OFF_TEXT.attach}>
+          <SignOffAttachmentList
+            rows={screen.attachments}
+            onDownload={props.onDownload}
+            {...(props.onRemoveAttachment && screen.canRemoveAttachments
+              ? { onRemove: props.onRemoveAttachment }
+              : {})}
+            {...(props.removeConfirming ? { confirming: props.removeConfirming } : {})}
+          />
+        </Card>
+      ) : null}
       <EvidenceHeading>{evidence}</EvidenceHeading>
     </div>
   )

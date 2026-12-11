@@ -15,6 +15,7 @@ import {
   REPORT_ISSUE_STREAMS,
   REPORT_ISSUE_TEXT,
   REPORT_ISSUE_WARN_LEFT_MS,
+  REPORT_ISSUE_MOMENT_STEPS_PER_SEC,
 } from './reportIssueConstants'
 import type {
   RecordingPillView,
@@ -28,7 +29,8 @@ import type {
   ScreenAccessStatus,
   SelectorElement,
 } from './reportIssueTypes'
-import { videoMarkTimeOf } from './videoMarks'
+import { attachmentDisplayName, chatAppNoteOfAttachment } from 'thefactory-tools/utils'
+import { nextAppNoteId } from './appNotes'
 
 function withMark(
   marks: readonly ReportIssueMark[],
@@ -286,28 +288,52 @@ export function recordingRefWithProject(
   return { ...ref, source: projectId ? { ...rest, projectId } : rest }
 }
 
+/** The recorder's marked moments as moment notes on the kept clip, after the notes already held. */
+function withMarkedMoments(
+  notes: readonly AppNote[],
+  marks: readonly ReportIssueMark[],
+  clip: string,
+  projectId: string,
+): AppNote[] {
+  const made = [...notes]
+  for (const mark of marks) {
+    made.push(
+      chatAppNoteOfAttachment({
+        id: nextAppNoteId(made.map((note) => note.id)),
+        projectId,
+        comment: mark.note,
+        target: {
+          kind: 'moment',
+          timeSec:
+            Math.round((mark.atMs / 1000) * REPORT_ISSUE_MOMENT_STEPS_PER_SEC) /
+            REPORT_ISSUE_MOMENT_STEPS_PER_SEC,
+        },
+        source: {
+          kind: 'attachment',
+          file: clip,
+          media: 'video',
+          title: attachmentDisplayName(clip),
+        },
+      }),
+    )
+  }
+  return made
+}
+
 /**
- * What the new Assistant chat's composer opens with: the message, the notes, the recording and
- * its marked moments as the clip's video marks, all about the project picked. Pure.
+ * What the new Assistant chat's composer opens with: the message, the notes, the recording, and
+ * its marked moments as moment notes on the clip, all about the project picked. Pure.
  */
 export function reportIssueSeed(input: ReportIssueSeedInput): AssistantSeed {
   const text = input.text.trim()
-  const notes = withOverseerProject(input.notes, input.projectId)
   const ref = input.ref ? recordingRefWithProject(input.ref, input.projectId) : null
   const clip = ref?.clip ?? null
+  const picked = withOverseerProject(input.notes, input.projectId)
+  const notes = clip ? withMarkedMoments(picked, input.marks, clip, input.projectId) : picked
   return {
     ...(text ? { text } : {}),
     ...(notes.length ? { notes } : {}),
     ...(ref ? { recordings: [ref] } : {}),
-    ...(clip && input.marks.length
-      ? {
-          videoMarks: input.marks.map((mark) => ({
-            video: clip,
-            timeSec: videoMarkTimeOf(mark.atMs / 1000),
-            note: mark.note,
-          })),
-        }
-      : {}),
   }
 }
 

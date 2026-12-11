@@ -2,26 +2,38 @@ import { useEffect, useState } from 'react'
 import { Pressable, Text, View } from 'react-native'
 
 import {
+  HOST_PROOF_TEXT,
   NEEDS_YOU_DISCUSS_LABEL,
   NEEDS_YOU_FOCUS_LIT_MS,
   NEEDS_YOU_TRIAGE_LABEL,
   runNeedsYouChoosingCard,
+  runNeedsYouProvingCard,
   runNeedsYouView,
+  useNeedsYouProof,
   useRunNeedsYou,
   useRunNeedsYouOffers,
+  type HostProofDraft,
   type NeedsYouCardsView,
+  type NeedsYouProofState,
   type ReportSectionView,
   type RunNeedsYouActions,
 } from '../../../../headless'
 import { useNativeTheme } from '../../../hooks/useNativeTheme'
-import { IconChat, IconCheck } from '../../../icons'
+import { IconAttach, IconChat, IconCheck } from '../../../icons'
 import { nativeRadii } from '../../../../tokens/native'
+import Alert from '../../../primitives/Alert'
+import EvidenceReferenceChip from '../../chips/EvidenceReferenceChip'
 import Markdown from '../../Markdown'
+import HostProofForm from './HostProofForm'
 import NeedsYouOffers from './NeedsYouOffers'
 import SignoffSection from './SignoffSection'
 
 export type NeedsYouSectionProps = {
   section: ReportSectionView<string[]>
+  /** Where proof starts — a form open, a card being filed — as a showcase state shows it. */
+  proofState?: Partial<NeedsYouProofState>
+  /** What an open proof form starts with, as a showcase state shows it. */
+  proofDraft?: HostProofDraft
 }
 
 /**
@@ -30,7 +42,7 @@ export type NeedsYouSectionProps = {
  * manager at once — with how many decisions are left; anywhere else, the
  * report's plain list.
  */
-export default function NeedsYouSection({ section }: NeedsYouSectionProps) {
+export default function NeedsYouSection({ section, proofState, proofDraft }: NeedsYouSectionProps) {
   const { theme } = useNativeTheme()
   const actions = useRunNeedsYou()
   const body = { fontSize: 13, color: theme.text.secondary } as const
@@ -43,7 +55,12 @@ export default function NeedsYouSection({ section }: NeedsYouSectionProps) {
         defaultOpen={section.open}
         attention={view.attention}
       >
-        <NeedsYouCards view={view} actions={actions} />
+        <NeedsYouCards
+          view={view}
+          actions={actions}
+          proofState={proofState}
+          proofDraft={proofDraft}
+        />
       </SignoffSection>
     )
   }
@@ -75,13 +92,18 @@ export default function NeedsYouSection({ section }: NeedsYouSectionProps) {
 function NeedsYouCards({
   view,
   actions,
+  proofState,
+  proofDraft,
 }: {
   view: NeedsYouCardsView
   actions: RunNeedsYouActions
+  proofState: Partial<NeedsYouProofState> | undefined
+  proofDraft: HostProofDraft | undefined
 }) {
   const { theme, status } = useNativeTheme()
   const [lit, setLit] = useState<string | undefined>()
   const offers = useRunNeedsYouOffers(actions.offers)
+  const proof = useNeedsYouProof(actions.proof, proofState)
   const focus = actions.focus
   useEffect(() => {
     if (!focus) return
@@ -95,7 +117,13 @@ function NeedsYouCards({
     )
   }
   const onTriage = view.openCount > 0 ? actions.onTriage : undefined
-  const cards = view.cards.map((card) => runNeedsYouChoosingCard(card, offers.choices[card.id]))
+  const cards = view.cards.map((card) =>
+    runNeedsYouProvingCard(
+      runNeedsYouChoosingCard(card, offers.choices[card.id]),
+      proof.proving[card.id],
+    ),
+  )
+  const store = actions.evidenceStore
   return (
     <View style={{ gap: 8 }}>
       {onTriage ? (
@@ -158,7 +186,31 @@ function NeedsYouCards({
               </Text>
             ) : null}
           </View>
+          {store && card.evidenceIds?.length ? (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+              <Text style={{ fontSize: 11.5, color: theme.text.muted }}>
+                {HOST_PROOF_TEXT.coveredBy}
+              </Text>
+              {card.evidenceIds.map((evidenceId) => (
+                <EvidenceReferenceChip
+                  key={evidenceId}
+                  link={{ kind: 'evidence', projectId: store, evidenceId }}
+                />
+              ))}
+            </View>
+          ) : null}
           <NeedsYouOffers card={card} offers={offers} />
+          {proof.errors[card.id] ? <Alert variant="error">{proof.errors[card.id]}</Alert> : null}
+          {actions.proof && card.open && proof.formFor === card.id ? (
+            <HostProofForm
+              {...(actions.proof.features ? { features: actions.proof.features } : {})}
+              {...(actions.proof.pickFiles ? { pickFiles: actions.proof.pickFiles } : {})}
+              submitLabel={HOST_PROOF_TEXT.submitAndSettle}
+              onSubmit={(draft) => proof.file(card, draft)}
+              onCancel={proof.close}
+              {...(proofDraft ? { initial: proofDraft } : {})}
+            />
+          ) : null}
           {card.open ? (
             <View style={{ flexDirection: 'row', gap: 6 }}>
               <Pressable
@@ -181,6 +233,29 @@ function NeedsYouCards({
                   {NEEDS_YOU_DISCUSS_LABEL}
                 </Text>
               </Pressable>
+              {actions.proof ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: proof.formFor === card.id }}
+                  onPress={() => (proof.formFor === card.id ? proof.close() : proof.open(card.id))}
+                  style={({ pressed }) => ({
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 6,
+                    height: 32,
+                    paddingHorizontal: 10,
+                    borderRadius: nativeRadii[2],
+                    borderWidth: 1,
+                    borderColor: theme.border.default,
+                    backgroundColor: pressed ? theme.surface.muted : theme.surface.raised,
+                  })}
+                >
+                  <IconAttach size={14} color={theme.text.secondary} />
+                  <Text style={{ fontSize: 13, color: theme.text.secondary }}>
+                    {HOST_PROOF_TEXT.open}
+                  </Text>
+                </Pressable>
+              ) : null}
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={card.resolve.label}

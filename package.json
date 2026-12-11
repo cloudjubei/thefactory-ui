@@ -49,6 +49,11 @@
       "import": "./dist/native/ProjectAppView/index.js",
       "react-native": "./dist/native/ProjectAppView/index.js"
     },
+    "./native/AttachedHtmlView": {
+      "types": "./dist/native/AttachedHtmlView/index.d.ts",
+      "import": "./dist/native/AttachedHtmlView/index.js",
+      "react-native": "./dist/native/AttachedHtmlView/index.js"
+    },
     "./native/styles": "./dist/native/styles/tokens.css",
     "./package.json": "./package.json"
   },
@@ -126,6 +131,7 @@
     "@rrweb/record": "^2.4.0",
     "axios": "^1.16.1",
     "clsx": "^2.1.1",
+    "pdfjs-dist": "^6.1.200",
     "prismjs": "^1.30.0",
     "qrcode-generator": "^2.0.4",
     "react-markdown": "^10.1.0",

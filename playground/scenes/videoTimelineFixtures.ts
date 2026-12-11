@@ -1,6 +1,5 @@
-import type { VideoMarkedMoment } from 'thefactory-tools/types'
 import type {
-  ChatVideoMarkDraft,
+  AppNote,
   ChatVideoTimeline,
   ChatVideoTimelineEntry,
   ChatVideoTimelineStill,
@@ -165,49 +164,24 @@ export const TIMELINES = {
 export const videoUrlOf = (timeline: ChatVideoTimeline | undefined) =>
   timeline === TIMELINES.long ? LONG_VIDEO_URL : CHECKOUT_VIDEO_URL
 
-/** Marks waiting in the composer: none, one, three, and one the backend refused. */
-export const COMPOSER_MARKS = {
-  none: [],
-  one: [{ video: TIMELINE_VIDEO, timeSec: 13, note: 'card declined, but the card is fine' }],
-  three: [
-    { video: TIMELINE_VIDEO, timeSec: 6, note: '' },
-    { video: TIMELINE_VIDEO, timeSec: 13, note: 'card declined, but the card is fine' },
-    { video: TIMELINE_VIDEO, timeSec: 15.2, note: 'and it says nothing else' },
-  ],
-  refused: [
-    { video: TIMELINE_VIDEO, timeSec: 6, note: '' },
-    {
-      video: TIMELINE_VIDEO,
-      timeSec: 21,
-      note: 'after the retry',
-      refusal: 'This video is 00:16 long (16 s), so there is nothing at 21 s to mark.',
-    },
-  ],
-} satisfies Record<string, ChatVideoMarkDraft[]>
+const momentNote = (id: string, timeSec: number, comment: string): AppNote => ({
+  id,
+  projectId: '',
+  comment,
+  targets: [{ kind: 'moment', timeSec }],
+  source: { kind: 'attachment', file: TIMELINE_VIDEO, media: 'video', title: TIMELINE_VIDEO_NAME },
+  kind: 'mark',
+})
 
-/** A sent message's marks, each with the still the backend chose for it. */
-export const SENT_MARKS: VideoMarkedMoment[] = [
-  {
-    video: TIMELINE_VIDEO,
-    timeSec: 6,
-    still: { timeSec: 4, file: 'stills/t-00m04.0s.jpg' },
-  },
-  {
-    video: TIMELINE_VIDEO,
-    timeSec: 13,
-    note: 'card declined, but the card is fine',
-    still: { timeSec: 13, file: 'stills/t-00m13.0s.jpg' },
-  },
-]
-
-/** The person's marks of the checkout video: sent with earlier messages, and waiting in the composer. */
-export const TIMELINE_MARKS = {
+/** Notes on the video's moments: those its chat's messages sent, and those waiting in the composer. */
+export const TIMELINE_NOTES = {
   sent: [
-    ...SENT_MARKS,
-    { video: TIMELINE_VIDEO, timeSec: 15.2, note: 'and it says nothing else' },
-  ] satisfies VideoMarkedMoment[],
+    momentNote('sent-1', 6, ''),
+    momentNote('sent-2', 13, 'card declined, but the card is fine'),
+    momentNote('sent-3', 15.2, 'and it says nothing else'),
+  ],
   composer: [
-    { video: TIMELINE_VIDEO, timeSec: 3.4, note: '' },
-    { video: TIMELINE_VIDEO, timeSec: 13.5, note: 'try the same card again' },
-  ] satisfies ChatVideoMarkDraft[],
-}
+    momentNote('draft-1', 3.4, ''),
+    momentNote('draft-2', 13.5, 'try the same card again'),
+  ],
+} satisfies Record<'sent' | 'composer', AppNote[]>
