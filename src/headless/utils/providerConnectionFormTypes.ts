@@ -56,7 +56,7 @@ export type ProviderConnectionSpec = {
 /**
  * What starting a sign-in sends. `connectionId` renews that connection in place;
  * `clientId` is the person's own Slack app's; `region` is the region an AWS sign-in goes to;
- * `scope` is who a new connection is used by.
+ * `scope` is who a new connection is used by; `registry` is the npm registry an npm sign-in goes to.
  */
 export type ProviderOAuthStartBody = {
   name: string
@@ -64,6 +64,7 @@ export type ProviderOAuthStartBody = {
   connectionId?: string
   clientId?: string
   region?: string
+  registry?: string
   scope?: ProviderConnectionScope
 }
 

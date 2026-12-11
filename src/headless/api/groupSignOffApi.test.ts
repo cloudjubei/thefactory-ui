@@ -26,6 +26,7 @@ import {
   readGroupSignOff,
   readSignOffAttachment,
   removeGroupRecordingExtra,
+  resolveGroupSignOffLegBase,
   retryGroupSignOff,
   saveGroupRecordingLink,
   uploadGroupRecordingFile,
@@ -47,6 +48,20 @@ beforeEach(() => {
 })
 
 describe('the group sign-off calls', () => {
+  it('brings one leg’s base in on its route, as the person on their app', async () => {
+    const recording = { script: [], extras: [], videos: [] }
+    client.post.mockResolvedValueOnce({ data: { recording } })
+    expect(await resolveGroupSignOffLegBase('g 1', 'leg be', 'desktop')).toEqual({ recording })
+    expect(client.post).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        url: '/api/v1/process-group-runs/{groupRunId}/legs/{legId}/resolve-base',
+        path: { groupRunId: 'g 1', legId: 'leg be' },
+        body: { decidedVia: 'desktop' },
+        throwOnError: true,
+      }),
+    )
+  })
+
   it('completes through the SDK and returns the run, not a sign-off view', async () => {
     const run = { id: 'g 1', status: 'succeeded' }
     client.post.mockResolvedValueOnce({ data: run })

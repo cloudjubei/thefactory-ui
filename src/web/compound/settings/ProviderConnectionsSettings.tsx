@@ -62,6 +62,7 @@ export default function ProviderConnectionsSettings() {
     setConnectionScope,
     deleteConnection,
     oauth,
+    npmSignIn,
   } = useProviderConnections()
   const { settings } = useAppSettings()
   const look = inkBadgeLook(settings.userPreferences)
@@ -224,6 +225,7 @@ export default function ProviderConnectionsSettings() {
           <NewConnectionForm
             connections={connections}
             oauth={oauth}
+            npmSignIn={npmSignIn}
             sites={sources.sites}
             slackRedirectUrl={sources.slackRedirectUrl}
             onCreate={createConnection}

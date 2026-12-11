@@ -26,7 +26,7 @@ export type ScopedConnectionsSettingsProps = {
 /** Native peer of web's `ScopedConnectionsSettings`: the connections a group or project may use, and Add for every kind, used by it from the start. */
 export default function ScopedConnectionsSettings({ usedIn }: ScopedConnectionsSettingsProps) {
   const { theme } = useNativeTheme()
-  const { createConnection, oauth, isLoaded } = useProviderConnections()
+  const { createConnection, oauth, npmSignIn, isLoaded } = useProviderConnections()
   const { connections, all, names, title } = useConnectionsUsedIn(usedIn)
   const sources = useNewConnectionSources()
   const [adding, setAdding] = useState(false)
@@ -104,6 +104,7 @@ export default function ScopedConnectionsSettings({ usedIn }: ScopedConnectionsS
             usedIn={usedIn}
             connections={all}
             oauth={oauth}
+            npmSignIn={npmSignIn}
             sites={sources.sites}
             slackRedirectUrl={sources.slackRedirectUrl}
             onCreate={createConnection}

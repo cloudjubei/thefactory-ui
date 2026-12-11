@@ -6,6 +6,7 @@ import {
   type ConnectionUsedIn,
   type McpServerDraft,
   type NewConnectionKind,
+  type ProviderOAuthState,
 } from 'thefactory-ui/headless'
 import GroupTicketSettings from '../../src/native/compound/projects/GroupTicketSettings'
 import GroupRecordingsSettings from '../../src/native/compound/settings/GroupRecordingsSettings'
@@ -14,6 +15,7 @@ import McpServerSettings from '../../src/native/compound/settings/McpServerSetti
 import NewConnectionForm from '../../src/native/compound/settings/NewConnectionForm'
 import ProviderConnectionsSettings from '../../src/native/compound/settings/ProviderConnectionsSettings'
 import { KIND_CONNECTIONS, OnConnectionScope } from '../scenes/connectionScopeFixtures'
+import { NPM_SIGN_IN_STANDINGS, type NpmSignInStanding } from '../scenes/npmSignInFixtures'
 import type { NativeView } from './views'
 
 const noop = () => {}
@@ -24,7 +26,18 @@ const TYPED_SERVER: McpServerDraft = {
   authType: 'oauth',
 }
 
-const KINDS: readonly NewConnectionKind[] = ['tickets', 'slack', 'mcp-server', 'recording-site']
+const KINDS: readonly NewConnectionKind[] = [
+  'tickets',
+  'slack',
+  'mcp-server',
+  'recording-site',
+  'npm',
+]
+
+const npmStandingOf = (state: string): NpmSignInStanding | undefined => {
+  const standing = state.replace(/^npm-?/, '') || 'idle'
+  return standing in NPM_SIGN_IN_STANDINGS ? (standing as NpmSignInStanding) : undefined
+}
 
 function Phone({ children }: { children: ReactNode }) {
   return (
@@ -38,18 +51,22 @@ function NewConnectionOnBoard({
   usedIn,
   kind,
   mcpDraft,
+  npmSignIn,
 }: {
   usedIn?: ConnectionUsedIn
   kind: NewConnectionKind
   mcpDraft?: McpServerDraft
+  npmSignIn?: ProviderOAuthState
 }) {
-  const { connections, oauth } = useProviderConnections()
+  const { connections, oauth, npmSignIn: npmSignInActions } = useProviderConnections()
   const sources = useNewConnectionSources()
   return (
     <NewConnectionForm
       {...(usedIn ? { usedIn } : {})}
       connections={connections}
       oauth={oauth}
+      npmSignIn={npmSignInActions}
+      {...(npmSignIn ? { initialNpmSignIn: npmSignIn } : {})}
       sites={sources.sites}
       slackRedirectUrl={sources.slackRedirectUrl}
       onCreate={() => new Promise(noop)}
@@ -67,7 +84,7 @@ const kindOf = (state: string | null): NewConnectionKind =>
  * The phone's peers of the web connection-kind scenes:
  * `?view=connection-kinds-group-settings&state=covision|osc`,
  * `?view=connection-kinds-settings&state=with-kinds`,
- * `?view=new-connection-form&state=tickets|slack|slack-group|mcp-server|mcp-server-taken|recording-site|recording-site-taken`.
+ * `?view=new-connection-form&state=tickets|slack|slack-group|mcp-server|mcp-server-taken|recording-site|recording-site-taken|npm|npm-waiting|npm-signed-in|npm-failed`.
  */
 export const CONNECTION_KINDS_VIEWS: NativeView[] = [
   {
@@ -106,6 +123,7 @@ export const CONNECTION_KINDS_VIEWS: NativeView[] = [
       const kind = kindOf(state)
       const usedIn =
         state === 'slack-group' || state === 'recording-site' ? { groupId: 'covision' } : undefined
+      const npmStanding = kind === 'npm' ? npmStandingOf(state) : undefined
       const mcpDraft =
         state === 'mcp-server-taken'
           ? { ...TYPED_SERVER, url: 'https://mcp.zenor.example.invalid/mcp' }
@@ -119,6 +137,7 @@ export const CONNECTION_KINDS_VIEWS: NativeView[] = [
               kind={kind}
               {...(usedIn ? { usedIn } : {})}
               {...(kind === 'mcp-server' ? { mcpDraft } : {})}
+              {...(npmStanding ? { npmSignIn: NPM_SIGN_IN_STANDINGS[npmStanding] } : {})}
             />
           </Phone>
         </OnConnectionScope>

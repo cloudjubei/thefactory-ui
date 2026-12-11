@@ -56,13 +56,18 @@ export default function GroupPlanGate({
   }
   const phase = groupPlanPhase(plan.view)
   const order = plan.run
-    ? groupPlanOrderView(groupPlanRunAsPlanned(plan.run, plan.view), names)
+    ? groupPlanOrderView(
+        groupPlanRunAsPlanned(plan.run, plan.view, plan.chosen),
+        names,
+        (plan.view.newProjects ?? []).map((p) => p.projectId),
+      )
     : undefined
   return (
     <GroupPlanGatePanel
       phase={phase}
       rows={groupPlanLegRows(plan.view, names)}
       {...(order ? { order } : {})}
+      onChoose={plan.choose}
       decisions={groupPlanDecisions(phase, plan.deciding)}
       onDecide={(choice, note) => void plan.decide(choice, note)}
       onAnswer={(legId, q, a) => void plan.answer(legId, q, a)}

@@ -37,7 +37,7 @@ export default defineConfig({
     'fake-backend/cli': 'src/fakeBackend/cli.ts',
   },
   format: ['esm'],
-  dts: true,
+  dts: process.env.TSUP_DTS !== '0',
   sourcemap: true,
   clean: true,
   target: 'es2022',

@@ -6,6 +6,7 @@ const api = vi.hoisted(() => ({
   publishProcessGroup: vi.fn(),
   publishProcessRunWhenReady: vi.fn(),
   withdrawProcessRunWhenReady: vi.fn(),
+  resolveProcessRunSignOffBase: vi.fn(),
 }))
 
 vi.mock('../api/processDeliveryApi', () => api)
@@ -458,5 +459,95 @@ describe('ProcessDeliveryStore — publishing once the work beneath allows', () 
     const store = new ProcessDeliveryStore(RUN, () => 'web')
     expect(await store.publishWhenReady('run-web')).toBe(false)
     expect(api.publishProcessRunWhenReady).not.toHaveBeenCalled()
+  })
+})
+
+describe('bringing a run’s base in at its sign-off', () => {
+  const conflicting = repo({
+    baseStandingView: {
+      state: 'conflicts',
+      badge: 'Conflicts with main',
+      text: 'Bringing main in conflicts.',
+      resolve: { label: 'Resolve conflicts', detail: 'An agent brings the base in.' },
+    },
+  })
+  const opened = async () => {
+    api.readProcessDelivery.mockResolvedValue({ repos: [conflicting] })
+    const store = new ProcessDeliveryStore(RUN, () => 'desktop')
+    await store.refresh()
+    return store
+  }
+
+  it('shows it on its way at once, sends who asked, then reads the delivery again', async () => {
+    const store = await opened()
+    const answer = deferred<unknown>()
+    api.resolveProcessRunSignOffBase.mockReturnValue(answer.promise)
+    const sent = store.resolveBase('run-web')
+    expect(store.getState().resolvingBase).toEqual(['run-web'])
+    api.readProcessDelivery.mockResolvedValue(DATA)
+    answer.resolve({ id: 'run-web' })
+    expect(await sent).toBe(true)
+    expect(api.resolveProcessRunSignOffBase).toHaveBeenCalledWith('run-web', 'desktop')
+    expect(store.getState().resolvingBase).toEqual([])
+    expect(store.getState().data).toEqual(DATA)
+  })
+
+  it('goes back and says why when refused', async () => {
+    const store = await opened()
+    api.resolveProcessRunSignOffBase.mockRejectedValue(new Error('Not at its sign-off.'))
+    expect(await store.resolveBase('run-web')).toBe(false)
+    expect(store.getState()).toMatchObject({
+      resolvingBase: [],
+      actionError: 'Not at its sign-off.',
+    })
+  })
+
+  it('sends it once, however often it is pressed', async () => {
+    const store = await opened()
+    const answer = deferred<unknown>()
+    api.resolveProcessRunSignOffBase.mockReturnValue(answer.promise)
+    const sent = store.resolveBase('run-web')
+    expect(await store.resolveBase('run-web')).toBe(false)
+    answer.resolve({})
+    await sent
+    expect(api.resolveProcessRunSignOffBase).toHaveBeenCalledTimes(1)
+  })
+
+  it('sends nothing for a run the delivery offers no bring-in for', async () => {
+    const store = new ProcessDeliveryStore(RUN, () => 'web')
+    expect(await store.resolveBase('run-web')).toBe(false)
+    await store.refresh()
+    expect(await store.resolveBase('run-web')).toBe(false)
+    expect(api.resolveProcessRunSignOffBase).not.toHaveBeenCalled()
+  })
+})
+
+describe('bringing the base in at the publish gate', () => {
+  it('shows it on its way at once until the gate is answered', async () => {
+    const store = new ProcessDeliveryStore(RUN, () => 'web')
+    const answer = deferred<boolean>()
+    const sent = store.bringInBase(() => answer.promise)
+    expect(store.getState().bringingInBase).toBe(true)
+    answer.resolve(true)
+    expect(await sent).toBe(true)
+    expect(store.getState().bringingInBase).toBe(false)
+  })
+
+  it('answers once however often it is pressed, and goes back when refused', async () => {
+    const store = new ProcessDeliveryStore(RUN, () => 'web')
+    const answer = deferred<boolean>()
+    const send = vi.fn(() => answer.promise)
+    const sent = store.bringInBase(send)
+    expect(await store.bringInBase(send)).toBe(false)
+    answer.resolve(false)
+    expect(await sent).toBe(false)
+    expect(send).toHaveBeenCalledTimes(1)
+    expect(store.getState().bringingInBase).toBe(false)
+  })
+
+  it('goes back when the answer throws', async () => {
+    const store = new ProcessDeliveryStore(RUN, () => 'web')
+    expect(await store.bringInBase(() => Promise.reject(new Error('lost')))).toBe(false)
+    expect(store.getState()).toMatchObject({ bringingInBase: false, actionError: 'lost' })
   })
 })

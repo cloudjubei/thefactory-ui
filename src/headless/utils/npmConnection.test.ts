@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   npmConnectionBody,
+  npmSignInBody,
+  npmSignInRegistryProblem,
   npmConnectionDraftOf,
   npmConnectionDraftProblem,
   npmConnectionEditPatch,
@@ -63,6 +65,27 @@ describe('npmConnectionBody', () => {
       baseUrl: 'https://npm.acme.dev/',
       scope: { groupIds: ['g1'] },
     })
+  })
+})
+
+describe('npmSignInBody', () => {
+  it('signs in to the registry typed, named by it, used by whom it starts with', () => {
+    expect(npmSignInBody(' ', undefined)).toEqual({ name: 'npm' })
+    expect(npmSignInBody(' https://npm.acme.dev/ ', { groupIds: ['g1'] })).toEqual({
+      name: 'npm · npm.acme.dev',
+      registry: 'https://npm.acme.dev/',
+      scope: { groupIds: ['g1'] },
+    })
+  })
+})
+
+describe('npmSignInRegistryProblem', () => {
+  it('lets an empty or http registry sign in, and says why another cannot', () => {
+    expect(npmSignInRegistryProblem('')).toBeUndefined()
+    expect(npmSignInRegistryProblem('https://npm.acme.dev')).toBeUndefined()
+    expect(npmSignInRegistryProblem('ftp://npm.acme.dev')).toBe(
+      '"ftp://npm.acme.dev" is not an http or https registry url.',
+    )
   })
 })
 

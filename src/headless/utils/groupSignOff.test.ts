@@ -5,6 +5,7 @@ import type { ProcessPlan, ProcessRun } from 'thefactory-tools/types'
 import {
   groupSignOffAnswers,
   groupSignOffPhase,
+  groupSignOffRepoRowsPlace,
   groupSignOffScreen,
   signOffAttachmentFileName,
   signOffOutputChips,
@@ -1300,10 +1301,131 @@ describe('groupSignOffScreen — Complete', () => {
     })
   })
 
+  describe('a repo in conflict with its base', () => {
+    const conflicting = (projectId: string, baseRef = 'main'): GroupSignOffRepo => ({
+      ...opened(projectId),
+      baseRef,
+      baseStanding: { state: 'conflicts', baseRef, files: ['src/a.ts'], readAt: 1 },
+      baseStandingView: {
+        state: 'conflicts',
+        badge: `Conflicts with ${baseRef}`,
+        text: `Bringing ${baseRef} in conflicts in src/a.ts.`,
+        approveWarning: `Approving will stop on the conflicts with ${baseRef}. Resolve them first.`,
+        resolve: { label: 'Resolve conflicts', detail: 'An agent brings the base in.' },
+      },
+    })
+
+    it('says Complete brings the base in first', () => {
+      const screen = groupSignOffScreen(
+        data({
+          repos: [conflicting('be'), opened('web')],
+          complete: { pullRequests: 2, ticketKey: 'ZNR-821', moveTo: 'In QA' },
+        }),
+        state(),
+        nameOf,
+      )
+      const does = GROUP_SIGN_OFF_COMPLETE_TEXT.does(2, 'ZNR-821', 'In QA', {
+        baseRef: 'main',
+        repos: 'Backend',
+      })
+      expect(does).toBe(
+        'Brings main into Backend first, then merges 2 pull requests, then moves ZNR-821 to In QA',
+      )
+      expect(screen.choices[0]?.detail).toBe(does)
+      expect(screen.plan).toBe(does)
+    })
+
+    it('names the base as "the base" when the conflicting repos differ in it', () => {
+      const screen = groupSignOffScreen(
+        data({
+          repos: [conflicting('be', 'main'), conflicting('web', 'develop')],
+          complete: { pullRequests: 2 },
+        }),
+        state(),
+        nameOf,
+      )
+      expect(screen.choices[0]?.detail).toBe(
+        'Brings the base into Backend and web first, then merges 2 pull requests',
+      )
+    })
+
+    it('keeps the approve warning off the rows when Complete brings the base in', () => {
+      const screen = groupSignOffScreen(
+        data({ repos: [conflicting('be'), opened('web')], complete: { pullRequests: 2 } }),
+        state(),
+        nameOf,
+      )
+      expect(screen.repos[0]?.base).toMatchObject({
+        badge: { label: 'Conflicts with main', tone: 'stuck' },
+        files: ['src/a.ts'],
+        bringIn: { label: 'Bring in main', busy: false },
+      })
+      expect(screen.repos[0]?.base?.approveWarning).toBeUndefined()
+      expect(screen.repos[1]?.base).toBeUndefined()
+    })
+
+    it('warns beside Approve on the row without Complete', () => {
+      const screen = groupSignOffScreen(data({ repos: [conflicting('be')] }), state(), nameOf)
+      expect(screen.repos[0]?.base?.approveWarning).toBe(
+        'Approving will stop on the conflicts with main. Resolve them first.',
+      )
+    })
+
+    it('shows the bring-in working at once on the repo asked of, not the others', () => {
+      const screen = groupSignOffScreen(
+        data({ repos: [conflicting('be'), conflicting('web')] }),
+        state({ acting: 'resolve-base', resolvingBase: 'be' }),
+        nameOf,
+      )
+      expect(screen.repos[0]?.base).toMatchObject({
+        badge: { tone: 'working' },
+        bringIn: { busy: true },
+      })
+      expect(screen.repos[1]?.base?.bringIn?.busy).toBe(false)
+    })
+
+    it('offers the bring-in after a failed pull request open', () => {
+      const failed: GroupSignOffRepo = {
+        ...conflicting('be'),
+        pullRequest: { state: 'failed', error: 'Merge conflict with main.' },
+      }
+      const screen = groupSignOffScreen(
+        data({ canDecide: false, repos: [failed] }),
+        state(),
+        nameOf,
+      )
+      expect(screen.phase).toBe('submitted')
+      expect(screen.repos[0]?.error).toBe('Merge conflict with main.')
+      expect(screen.repos[0]?.base?.bringIn).toMatchObject({ label: 'Bring in main' })
+      expect(screen.repos[0]?.base?.approveWarning).toBeUndefined()
+    })
+
+    it('reads clean after the bring-in, and Complete says only the merges', () => {
+      const clean: GroupSignOffRepo = {
+        ...opened('be'),
+        baseStanding: { state: 'clean', baseRef: 'main', readAt: 2 },
+        baseStandingView: { state: 'clean', badge: 'Up to date', text: 'Merges cleanly.' },
+      }
+      const screen = groupSignOffScreen(
+        data({ repos: [clean, opened('web')], complete: { pullRequests: 2 } }),
+        state(),
+        nameOf,
+      )
+      expect(screen.repos[0]?.base).toEqual({
+        state: 'clean',
+        badge: { label: 'Up to date', tone: 'done' },
+        text: 'Merges cleanly.',
+        files: [],
+      })
+      expect(screen.choices[0]?.detail).toBe('Merges 2 pull requests')
+    })
+  })
+
   it('never says land, landed or landing', () => {
     const words =
       JSON.stringify(GROUP_SIGN_OFF_COMPLETE_TEXT) +
       GROUP_SIGN_OFF_COMPLETE_TEXT.does(2, 'A-1', 'Done') +
+      GROUP_SIGN_OFF_COMPLETE_TEXT.does(2, 'A-1', 'Done', { baseRef: 'main', repos: 'be' }) +
       GROUP_SIGN_OFF_COMPLETE_TEXT.resolving('be') +
       GROUP_SIGN_OFF_COMPLETE_TEXT.merging(2, 'A-1', 'Done') +
       GROUP_SIGN_OFF_COMPLETE_TEXT.unpublished('be')
@@ -1775,4 +1897,24 @@ describe('the ticket recording loom block', () => {
     expect(recordingSaveRewritesDrafts(data({ canDecide: false }))).toBe(false)
     expect(recordingSaveRewritesDrafts(data({ canEditOutputs: false }))).toBe(false)
   })
+})
+
+describe('groupSignOffRepoRowsPlace', () => {
+  const handoff = { reviewHandoff: {} as never }
+  it.each([
+    ['deciding', {}, 'decision-first', 'decision'],
+    ['deciding', {}, 'repo-folds', undefined],
+    ['deciding', {}, 'side-by-side', undefined],
+    ['review-handoff', handoff, 'decision-first', 'pull-requests'],
+    ['review-handoff', handoff, 'side-by-side', 'pull-requests'],
+    ['review-handoff', handoff, 'repo-folds', undefined],
+    ['submitted', {}, 'decision-first', 'pull-requests'],
+    ['submitted', {}, 'repo-folds', 'pull-requests'],
+    ['submitted', handoff, 'side-by-side', 'pull-requests'],
+  ] as const)(
+    'puts the repo rows of a %s board %o laid out %s in %s',
+    (phase, extra, layout, place) => {
+      expect(groupSignOffRepoRowsPlace({ phase, ...extra }, layout)).toBe(place)
+    },
+  )
 })

@@ -16,6 +16,7 @@ import {
   bringInGroupSignOffPushed,
   saveGroupRecordingLink,
   uploadGroupRecordingFile,
+  resolveGroupSignOffLegBase,
 } from '../api/groupSignOffApi'
 import type { TicketRecording } from '../api/generated'
 import type { RawFileUploadOptions } from '../api/rawFileUpload'
@@ -36,6 +37,7 @@ import type {
   GroupSignOffState,
 } from '../utils/groupSignOffTypes'
 import { loomLinkProblem } from '../utils/runWalkthrough'
+import { SIGN_OFF_BASE_STANDING_COPY } from '../utils/signOffBaseStandingConstants'
 import { SIGN_OFF_OUTPUTS_EMPTY, SignOffOutputsStore, without } from './signOffOutputsStore'
 
 /** A label is one line. Empty is allowed: the route stores no label. */
@@ -341,6 +343,26 @@ export class GroupSignOffStore extends SignOffOutputsStore<GroupSignOffData, Gro
 
   retry = (): Promise<boolean> =>
     this._act('retry', () => retryGroupSignOff(this._groupRunId), GROUP_SIGN_OFF_TEXT.retryFailed)
+
+  /**
+   * Bring one repo's base in, shown on its way at once: its row works from the
+   * press until the route answers, then shows what the route said. Sent once
+   * however often it is pressed; nothing is sent unless the repo offers it.
+   */
+  resolveBase = async (legId: string): Promise<boolean> => {
+    const repo = this._state.data?.repos.find((r) => r.legId === legId)
+    if (this._state.acting || !repo?.baseStandingView?.resolve) return false
+    this._set({ resolvingBase: legId })
+    try {
+      return await this._act(
+        'resolve-base',
+        () => resolveGroupSignOffLegBase(this._groupRunId, legId, this._client()),
+        SIGN_OFF_BASE_STANDING_COPY.bringInFailed,
+      )
+    } finally {
+      this._set({ resolvingBase: undefined })
+    }
+  }
 
   bringInPushed = (): Promise<boolean> =>
     this._act(

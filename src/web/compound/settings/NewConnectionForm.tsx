@@ -31,6 +31,7 @@ import {
   type NewConnectionBody,
   type NewConnectionKind,
   type ProviderOAuthActions,
+  type ProviderOAuthState,
 } from '../../../headless'
 import type { GetProviderConnectionResponse } from '../../../headless/api'
 import Alert from '../../primitives/Alert'
@@ -48,6 +49,8 @@ export type NewConnectionFormProps = {
   /** Every connection held, to tell what is taken. */
   connections: readonly GetProviderConnectionResponse[]
   oauth: ProviderOAuthActions
+  /** npm's sign-in in the person's browser; absent offers an npm token alone. */
+  npmSignIn?: ProviderOAuthActions
   /** The recording sites there are; undefined while they are read. */
   sites: readonly { id: string; name: string }[] | undefined
   /** Where Slack sends the person back to, to register with their Slack app. */
@@ -60,6 +63,8 @@ export type NewConnectionFormProps = {
   initialKind?: NewConnectionKind
   /** Start with this server typed, for a fixed showcase state. */
   initialMcpDraft?: McpServerDraft
+  /** Start npm's sign-in in this state, for a fixed showcase state. */
+  initialNpmSignIn?: ProviderOAuthState
 }
 
 type PartProps = Omit<NewConnectionFormProps, 'initialKind'> & {
@@ -269,9 +274,16 @@ function McpServerPart({
   )
 }
 
-function NpmPart({ scope, onCreate, onCreated, onCancel }: PartProps) {
+function NpmPart({ scope, npmSignIn, initialNpmSignIn, onCreate, onCreated, onCancel }: PartProps) {
+  const scopeKey = JSON.stringify(scope ?? null)
+  const scopedSignIn = useMemo(
+    () => (npmSignIn ? withSignInScope(npmSignIn, JSON.parse(scopeKey) ?? undefined) : undefined),
+    [npmSignIn, scopeKey],
+  )
   return (
     <NpmConnectionForm
+      {...(scopedSignIn ? { signIn: scopedSignIn } : {})}
+      {...(initialNpmSignIn ? { initialSignIn: initialNpmSignIn } : {})}
       onSubmit={async (draft) => {
         const added = await onCreate(npmConnectionBody(draft, scope))
         if (onCreated) onCreated(added, 'npm')

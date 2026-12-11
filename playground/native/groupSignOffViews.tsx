@@ -118,6 +118,53 @@ const base = (over: Partial<GroupSignOffData> = {}): GroupSignOffData => ({
   ...over,
 })
 
+const opened = (projectId: string, title: string): GroupSignOffRepo => ({
+  ...repo(projectId, title),
+  pullRequest: {
+    state: 'opened',
+    title,
+    url: `https://github.com/acme/${projectId}/pull/12`,
+  },
+})
+
+const CONFLICTS: Pick<GroupSignOffRepo, 'baseStanding' | 'baseStandingView'> = {
+  baseStanding: {
+    state: 'conflicts',
+    baseRef: 'main',
+    files: ['src/billing/renewal.ts', 'src/billing/plan.test.ts'],
+    readAt: 1,
+  },
+  baseStandingView: {
+    state: 'conflicts',
+    badge: 'Conflicts with main',
+    text: 'Bringing main in conflicts in src/billing/renewal.ts, src/billing/plan.test.ts.',
+    approveWarning: 'Approving will stop on the conflicts with main. Resolve them first.',
+    resolve: {
+      label: 'Resolve conflicts',
+      detail:
+        'An agent brings the base in on the branch under review and resolves the conflicts, the checks run again, and the work comes back to this sign-off. Nothing is merged.',
+    },
+  },
+}
+
+const UP_TO_DATE: Pick<GroupSignOffRepo, 'baseStanding' | 'baseStandingView'> = {
+  baseStanding: { state: 'clean', baseRef: 'main', readAt: 2 },
+  baseStandingView: {
+    state: 'clean',
+    badge: 'Up to date',
+    text: 'Has everything on main and merges cleanly.',
+  },
+}
+
+const COMPLETE = { pullRequests: 2, ticketKey: 'ENG-214', moveTo: 'In QA' }
+
+/** A repo in conflict with its base, before and after Bring in main, at a Complete. */
+const baseStanding = (standing: typeof CONFLICTS): GroupSignOffData =>
+  base({
+    repos: [{ ...opened('acme-be', 'Backend'), ...standing }, opened('acme-web', 'Web')],
+    complete: COMPLETE,
+  })
+
 const held = (over: Partial<GroupSignOffState> = {}): GroupSignOffState => ({
   data: undefined,
   readError: null,
@@ -188,6 +235,7 @@ function Frame({
           outputActions={actions}
           onDecide={async () => false}
           onRetry={async () => false}
+          onResolveBase={async () => false}
           onOpenRun={() => undefined}
           renderEvidence={(repoRow) => (
             <Text style={{ fontSize: 13, color: theme.text.secondary }}>{repoRow.storyTitle}</Text>
@@ -385,6 +433,16 @@ function ExtrasPhone({ reportOnly }: { reportOnly: boolean }) {
 }
 
 function Board({ stateId }: { stateId: string }) {
+  if (stateId === 'base-conflict') return <Frame view={baseStanding(CONFLICTS)} />
+  if (stateId === 'base-bringing-in') {
+    return (
+      <Frame
+        view={baseStanding(CONFLICTS)}
+        state={held({ acting: 'resolve-base', resolvingBase: 'acme-be' })}
+      />
+    )
+  }
+  if (stateId === 'base-brought-in') return <Frame view={baseStanding(UP_TO_DATE)} />
   if (stateId === 'recording-draft') return <DraftThenSave />
   if (stateId === 'recording-report') return <ReportEdit />
   if (stateId === 'recording-extras') return <ExtrasPhone reportOnly={false} />

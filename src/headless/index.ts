@@ -3375,7 +3375,12 @@ export {
   withGroupPlanAnswer,
 } from './utils/groupPlanGate'
 export * from './utils/groupPlanGateConstants'
-export { groupPlanOrderView, groupPlanRunAsPlanned } from './utils/groupPlanOrder'
+export {
+  groupPlanOrderView,
+  groupPlanPublishingChoices,
+  groupPlanPublishingWith,
+  groupPlanRunAsPlanned,
+} from './utils/groupPlanOrder'
 export * from './utils/groupPlanOrderConstants'
 export type * from './utils/groupPlanOrderTypes'
 export {
@@ -3452,6 +3457,8 @@ export {
   processPublishEdits,
   processPublishEditsChanged,
   processPublishView,
+  processPublishBringInBase,
+  processSignOffBaseRows,
   processRunPublishesNow,
 } from './utils/processDelivery'
 export {
@@ -3489,6 +3496,7 @@ export type {
   ProcessPublishWhenReady,
   ProcessPublishNowState,
   ProcessPublishView,
+  ProcessSignOffBaseRow,
 } from './utils/processDeliveryTypes'
 
 // Project groups (MAIN exclusive + SCOPE overlapping) — sidebar / nav source
@@ -4432,9 +4440,15 @@ export type {
   ProcessGroupBadgeInput,
   ProcessGroupLegRow,
   ProcessGroupLiveState,
+  ProcessGroupPackagePublishView,
   ProcessGroupParkView,
   ProcessGroupResumeView,
 } from './utils/processGroupViewTypes'
+export { processGroupPackagePublishView } from './utils/processGroupPackagePublish'
+export {
+  PROCESS_GROUP_PACKAGE_PUBLISH_COPY,
+  PROCESS_GROUP_PACKAGE_PUBLISH_STATE_VIEW,
+} from './utils/processGroupPackagePublishConstants'
 export {
   processGroupLegSettable,
   processGroupLegSettingsChange,
@@ -5543,6 +5557,7 @@ export { evidenceDataUri } from './hooks/evidenceImageLoader'
 export {
   groupSignOffAnswers,
   groupSignOffPhase,
+  groupSignOffRepoRowsPlace,
   groupSignOffScreen,
   signOffAttachmentFileName,
   signOffOutputChips,
@@ -5581,6 +5596,7 @@ export type {
   GroupSignOffData,
   GroupSignOffDecision,
   GroupSignOffLayout,
+  GroupSignOffRepoRowsPlace,
   GroupSignOffLink,
   GroupSignOffPhase,
   GroupSignOffPullRequest,
@@ -5609,6 +5625,18 @@ export type {
   SignOffOutputsState,
   SignOffTextSegment,
 } from './utils/groupSignOffTypes'
+export { signOffBaseStandingRow } from './utils/signOffBaseStanding'
+export {
+  SIGN_OFF_BASE_STANDING_COPY,
+  SIGN_OFF_BASE_STANDING_TONES,
+} from './utils/signOffBaseStandingConstants'
+export type {
+  SignOffBaseStanding,
+  SignOffBaseStandingFacts,
+  SignOffBaseStandingRow,
+  SignOffBaseStandingSource,
+  SignOffBringInBase,
+} from './utils/signOffBaseStandingTypes'
 export { useRunWalkthrough, type UseRunWalkthrough } from './hooks/useRunWalkthrough'
 export { loomLinkProblem, loomWalkthroughView } from './utils/runWalkthrough'
 export {

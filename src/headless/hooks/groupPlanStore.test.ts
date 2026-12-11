@@ -102,8 +102,44 @@ describe('GroupPlanStore', () => {
     expect(await again).toBe(true)
     expect(await other).toBe(false)
     expect(api.sendGroupPlanDecision).toHaveBeenCalledTimes(1)
-    expect(api.sendGroupPlanDecision).toHaveBeenCalledWith('g1', 'approve', undefined, 'mobile')
+    expect(api.sendGroupPlanDecision).toHaveBeenCalledWith('g1', 'approve', undefined, 'mobile', [])
     expect(store.getState().deciding).toBeUndefined()
+  })
+
+  it('shows a publishing choice at once and sends the changed ones with the approval only', async () => {
+    const planned = {
+      projectId: 'video',
+      title: 'Video',
+      path: '/work/video',
+      scaffoldFrom: 'web',
+      remote: 'github',
+      visibility: 'private',
+      license: 'FSL-1.1-ALv2',
+      npmAccess: 'none',
+      groupId: 'factory',
+    }
+    api.readGroupPlan.mockResolvedValue({ ...VIEW, newProjects: [planned] })
+    api.sendGroupPlanDecision.mockResolvedValue({ ...VIEW, newProjects: [planned] })
+    const store = new GroupPlanStore('g1', () => 'web')
+    await store.refresh()
+    store.choose('video', 'license', 'UNLICENSED')
+    store.choose('video', 'visibility', 'public')
+    store.choose('ghost', 'license', 'Apache-2.0')
+    expect(store.getState().chosen).toEqual({
+      video: { visibility: 'public', license: 'UNLICENSED', npmAccess: 'none' },
+    })
+    await store.decide('request-changes', 'Split it')
+    expect(api.sendGroupPlanDecision).toHaveBeenLastCalledWith(
+      'g1',
+      'request-changes',
+      'Split it',
+      'web',
+      [],
+    )
+    await store.decide('approve')
+    expect(api.sendGroupPlanDecision).toHaveBeenLastCalledWith('g1', 'approve', undefined, 'web', [
+      { projectId: 'video', visibility: 'public', license: 'UNLICENSED', npmAccess: 'none' },
+    ])
   })
 
   it('takes a refused decision back, saying so', async () => {

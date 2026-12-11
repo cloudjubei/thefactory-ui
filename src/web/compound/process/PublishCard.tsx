@@ -4,6 +4,7 @@ import {
   type ProcessPublishEdit,
   type ProcessPublishRow,
   type ProcessPublishView,
+  type SignOffBringInBase,
 } from '../../../headless'
 import Alert from '../../primitives/Alert'
 import { Button } from '../../primitives/Button'
@@ -27,6 +28,9 @@ export interface PublishCardProps {
   onPublishWhenReady?: (runId: string) => void
   /** Forget that choice. */
   onWithdrawWhenReady?: (runId: string) => void
+  /** Bring the base in after a publish that conflicted with it, while the gate offers it. */
+  bringInBase?: SignOffBringInBase
+  onBringInBase?: () => void
 }
 
 function RepoRow({
@@ -158,6 +162,8 @@ export default function PublishCard({
   initialStopping = false,
   onPublishWhenReady,
   onWithdrawWhenReady,
+  bringInBase,
+  onBringInBase,
 }: PublishCardProps) {
   const [stopping, setStopping] = useState(initialStopping)
   const busy = view?.publishing === true
@@ -210,10 +216,29 @@ export default function PublishCard({
             </span>
           ) : null}
           {view.error ? <Alert>{view.error}</Alert> : null}
+          {bringInBase && onBringInBase ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                size="sm"
+                loading={bringInBase.busy}
+                disabled={bringInBase.busy || busy}
+                onClick={onBringInBase}
+              >
+                {bringInBase.label}
+              </Button>
+              <span className="text-[12px] text-(--text-secondary)">{bringInBase.detail}</span>
+            </div>
+          ) : null}
         </>
       )}
       <div className="flex flex-wrap gap-2">
-        <Button size="sm" disabled={!view?.canPublish} loading={busy} onClick={onPublish}>
+        <Button
+          size="sm"
+          variant={bringInBase ? 'ghost' : 'primary'}
+          disabled={!view?.canPublish || bringInBase?.busy === true}
+          loading={busy}
+          onClick={onPublish}
+        >
           {busy ? PROCESS_PUBLISH_COPY.publishing : PROCESS_PUBLISH_COPY.publish}
         </Button>
         {onStop ? (

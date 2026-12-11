@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { ScrollView, Text, View } from 'react-native'
 import {
   FilesProvider,
@@ -6,6 +6,9 @@ import {
   groupPlanLegRows,
   groupPlanOrderView,
   groupPlanPhase,
+  groupPlanPublishingWith,
+  groupPlanRunAsPlanned,
+  type GroupPlanPublishingField,
   useProjects,
 } from 'thefactory-ui/headless'
 import { useNativeTheme } from '../../src/native/hooks/useNativeTheme'
@@ -23,11 +26,15 @@ import {
   FAKE_NEW_PROJECT_FAILED_GROUP_RUN,
   FAKE_NEW_PROJECT_GROUP_RUN,
   FAKE_NEW_PROJECT_PLAN,
+  FAKE_PRODUCT_PROJECT,
+  FAKE_PUBLISHING_GROUP_RUN,
+  FAKE_PUBLISHING_PLAN,
 } from '../../src/fakeBackend/fixtures/groupNewProject'
 import { FAKE_PROJECTS } from '../../src/fakeBackend/fixtures/projects'
 import { MOVED_STORY } from '../../src/fakeBackend/fixtures/stories'
 import { OnFixtures, type FixtureRoutes } from '../scenes/onFixtures'
 import type { NativeView } from './views'
+import type { ProjectPublishing } from 'thefactory-tools/types'
 
 const noop = () => {}
 const asyncNoop = async () => {}
@@ -40,9 +47,11 @@ const ROUTES: FixtureRoutes = {
       FAKE_NEW_PROJECT_GROUP_RUN,
       FAKE_NEW_PROJECT_FAILED_GROUP_RUN,
       FAKE_LEG_PLANNED_GROUP_RUN,
+      FAKE_PUBLISHING_GROUP_RUN,
     ].find((r) => r.id === groupRunId),
   '/api/v1/process-group-runs/{groupRunId}/plan': ({ groupRunId }) =>
-    groupRunId === FAKE_LEG_PLANNED_PLAN.groupRunId ? FAKE_LEG_PLANNED_PLAN : FAKE_NEW_PROJECT_PLAN,
+    [FAKE_LEG_PLANNED_PLAN, FAKE_PUBLISHING_PLAN].find((p) => p.groupRunId === groupRunId) ??
+    FAKE_NEW_PROJECT_PLAN,
 }
 
 function Phone({ children }: { children: ReactNode }) {
@@ -66,6 +75,46 @@ function OpenedGate() {
       rows={groupPlanLegRows(FAKE_NEW_PROJECT_PLAN, NAMES)}
       {...(order ? { order } : {})}
       initialNewOpen={[FAKE_NEW_PROJECT.projectId]}
+      decisions={groupPlanDecisions(phase, undefined)}
+      onDecide={noop}
+      onAnswer={noop}
+      onOpenRun={noop}
+    />
+  )
+}
+
+/**
+ * The gate of a plan that creates a library and a part of the product, each
+ * with its defaults; a chip changes its choice on the board, as the gate does.
+ */
+function PublishingGate({ open }: { open?: GroupPlanPublishingField }) {
+  const [chosen, setChosen] = useState<Record<string, ProjectPublishing>>({})
+  const phase = groupPlanPhase(FAKE_PUBLISHING_PLAN)
+  const shown = FAKE_PUBLISHING_PLAN.newProjects ?? []
+  const order = groupPlanOrderView(
+    groupPlanRunAsPlanned(FAKE_PUBLISHING_GROUP_RUN, FAKE_PUBLISHING_PLAN, chosen),
+    NAMES,
+    shown.map((p) => p.projectId),
+  )
+  const choose = (projectId: string, field: GroupPlanPublishingField, value: string) => {
+    const planned = shown.find((p) => p.projectId === projectId)!
+    setChosen((was) => ({
+      ...was,
+      [projectId]: groupPlanPublishingWith(was[projectId] ?? planned, field, value),
+    }))
+  }
+  return (
+    <GroupPlanGatePanel
+      phase={phase}
+      rows={groupPlanLegRows(FAKE_PUBLISHING_PLAN, NAMES)}
+      {...(order ? { order } : {})}
+      onChoose={choose}
+      {...(open
+        ? {
+            initialPublishingOpen: { projectId: FAKE_PRODUCT_PROJECT.projectId, field: open },
+            initialNewOpen: [FAKE_PRODUCT_PROJECT.projectId],
+          }
+        : {})}
       decisions={groupPlanDecisions(phase, undefined)}
       onDecide={noop}
       onAnswer={noop}
@@ -115,6 +164,8 @@ const PLAN_STATES: Record<string, () => ReactNode> = {
   'planned-by-a-leg': () => (
     <GroupPlanGate groupRunId={FAKE_LEG_PLANNED_GROUP_RUN.id} onOpenRun={noop} />
   ),
+  publishing: () => <GroupPlanGate groupRunId={FAKE_PUBLISHING_GROUP_RUN.id} onOpenRun={noop} />,
+  'publishing-open': () => <PublishingGate open="license" />,
   'create-failed': () => (
     <ProcessGroupParkReview group={FAKE_NEW_PROJECT_FAILED_GROUP_RUN} onResume={async () => true} />
   ),
@@ -122,7 +173,7 @@ const PLAN_STATES: Record<string, () => ReactNode> = {
 
 /**
  * A run that creates a new package, on a phone: the group plan's order strip
- * and new project (`?view=group-plan-new-project&state=order|order-open|planned-by-a-leg|create-failed`)
+ * and new project (`?view=group-plan-new-project&state=order|order-open|planned-by-a-leg|publishing|publishing-open|create-failed`)
  * and a moved feature (`?view=feature-moved&state=feature-list|group-story-part`).
  */
 export const NEW_PACKAGE_VIEWS: NativeView[] = [

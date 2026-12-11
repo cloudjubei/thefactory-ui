@@ -4,6 +4,8 @@ import { extractErrorMessage } from '../api/errorMessage'
 import { readGroupPlan, readGroupPlanRun, sendGroupPlanDecision } from '../api/groupPlanApi'
 import { saveStoryPlanAnswer } from '../api/storyPlanApi'
 import { withGroupPlanAnswer } from '../utils/groupPlanGate'
+import { groupPlanPublishingChoices, groupPlanPublishingWith } from '../utils/groupPlanOrder'
+import type { GroupPlanPublishingField } from '../utils/groupPlanOrderTypes'
 import { GROUP_PLAN_COPY } from '../utils/groupPlanGateConstants'
 import { STORY_PLAN_GATE_COPY } from '../utils/storyPlanGateConstants'
 import type { GroupPlanState } from '../utils/groupPlanGateTypes'
@@ -61,7 +63,17 @@ export class GroupPlanStore {
       return this._deciding.choice === choice ? this._deciding.sending : Promise.resolve(false)
     }
     this._set({ deciding: choice, error: null })
-    const sending = sendGroupPlanDecision(this._groupRunId, choice, note, this._client())
+    const publishing =
+      choice === 'approve'
+        ? groupPlanPublishingChoices(this._state.view?.newProjects, this._state.chosen ?? {})
+        : []
+    const sending = sendGroupPlanDecision(
+      this._groupRunId,
+      choice,
+      note,
+      this._client(),
+      publishing,
+    )
       .then(
         (view) => {
           this._set({ view })
@@ -78,6 +90,21 @@ export class GroupPlanStore {
       })
     this._deciding = { choice, sending }
     return sending
+  }
+
+  /** Change one publishing choice of a new project the gate shows, at once; it goes with the approval. */
+  choose = (projectId: string, field: GroupPlanPublishingField, value: string): void => {
+    const planned = this._state.view?.newProjects?.find((p) => p.projectId === projectId)
+    if (!planned) return
+    const chosen = this._state.chosen ?? {}
+    const current = chosen[projectId] ?? {
+      visibility: planned.visibility,
+      license: planned.license,
+      npmAccess: planned.npmAccess,
+    }
+    this._set({
+      chosen: { ...chosen, [projectId]: groupPlanPublishingWith(current, field, value) },
+    })
   }
 
   answer = async (legId: string, questionId: string, answer: string): Promise<boolean> => {

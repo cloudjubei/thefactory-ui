@@ -5,12 +5,14 @@ import {
   useProviderConnections,
   useNewConnectionSources,
   type DeploymentReleasePick,
+  type ProviderOAuthState,
 } from 'thefactory-ui/headless'
 import { NewConnectionForm, ProviderConnectionsSettings } from 'thefactory-ui/web'
 import { FAKE_NPM_RELEASE_STEPS, fakeRecipe } from '../../src/fakeBackend/fixtures/deployments'
 import { npmRuns } from '../../src/fakeBackend/fixtures/npmReleaseRuns'
 import type { Scene, SceneState } from '../showcase/types'
 import { KIND_CONNECTIONS, OnConnectionScope, connection } from './connectionScopeFixtures'
+import { NPM_SIGN_IN_STANDINGS } from './npmSignInFixtures'
 import { Project } from './deployment'
 import { projectDeployment, recipeDraft } from './deploymentFixtures'
 
@@ -88,6 +90,13 @@ const PUBLISH_STATES: SceneState[] = [
     render: () => live(RUNS.confirm),
   },
   {
+    id: 'approve',
+    title: 'Approve the publish on npm',
+    description:
+      'An npm account with two-factor sign-in: npm holds the publish, and the step shows npm’s approval page to open in the browser. Once approved there, the publish carries on by itself.',
+    render: () => live(RUNS.approve),
+  },
+  {
     id: 'bump',
     title: 'Published, bump dependents',
     description:
@@ -138,14 +147,16 @@ const CHECKS = {
       : { ok: true, username: 'kchmurzynski' },
 }
 
-function NewNpmConnection() {
-  const { connections, oauth } = useProviderConnections()
+function NewNpmConnection({ signIn }: { signIn?: ProviderOAuthState }) {
+  const { connections, oauth, npmSignIn } = useProviderConnections()
   const sources = useNewConnectionSources()
   return (
     <div className="rounded-lg border border-(--border-subtle) p-4">
       <NewConnectionForm
         connections={connections}
         oauth={oauth}
+        npmSignIn={npmSignIn}
+        {...(signIn ? { initialNpmSignIn: signIn } : {})}
         sites={sources.sites}
         slackRedirectUrl={sources.slackRedirectUrl}
         onCreate={() => new Promise(noop)}
@@ -161,12 +172,49 @@ const page = (node: ReactNode) => <div className="w-[760px] max-w-full p-4">{nod
 const CONNECTION_STATES: SceneState[] = [
   {
     id: 'add',
-    title: 'Add: npm is a kind',
-    description: 'The New connection form on npm: the access token and an optional registry.',
+    title: 'Add: sign in with npm, or paste a token',
+    description:
+      'The New connection form on npm: “Sign in with npm” first (opens npm in the browser), then the token way with a link to npm’s token page and which token to make, and an optional registry for both.',
     render: () =>
       page(
         <OnConnectionScope connections={KIND_CONNECTIONS}>
           <NewNpmConnection />
+        </OnConnectionScope>,
+      ),
+  },
+  {
+    id: 'sign-in-waiting',
+    title: 'Sign in: waiting for the browser',
+    description:
+      'npm’s page is open in the person’s browser: the button says it waits; pressing it again shows the sign-in again. The app’s own sign-in view shows npm’s page to open again or close.',
+    render: () =>
+      page(
+        <OnConnectionScope connections={KIND_CONNECTIONS}>
+          <NewNpmConnection signIn={NPM_SIGN_IN_STANDINGS.waiting} />
+        </OnConnectionScope>,
+      ),
+  },
+  {
+    id: 'sign-in-done',
+    title: 'Sign in: signed in',
+    description:
+      'npm handed back the token: it is kept as an npm connection, checked, and shows in the list once Done closes the form.',
+    render: () =>
+      page(
+        <OnConnectionScope connections={KIND_CONNECTIONS}>
+          <NewNpmConnection signIn={NPM_SIGN_IN_STANDINGS['signed-in']} />
+        </OnConnectionScope>,
+      ),
+  },
+  {
+    id: 'sign-in-failed',
+    title: 'Sign in: failed',
+    description:
+      'The sign-in ended without a token (open too long, closed, npm said no): why, above the same form, to sign in again or paste a token.',
+    render: () =>
+      page(
+        <OnConnectionScope connections={KIND_CONNECTIONS}>
+          <NewNpmConnection signIn={NPM_SIGN_IN_STANDINGS.failed} />
         </OnConnectionScope>,
       ),
   },
@@ -205,7 +253,7 @@ export const NPM_PUBLISH_SCENES: Scene[] = [
     component: 'ProviderConnectionsSettings · NewConnectionForm · NpmConnectionForm',
     group: 'Settings',
     description:
-      'Design A “A kind of connection”: npm in the New connection form, then a normal connection row with Check, Edit and Delete.',
+      'Design A “A kind of connection”: npm in the New connection form (sign in with npm, or a token from npm’s page), then a normal connection row with Check, Edit and Delete.',
     states: CONNECTION_STATES,
   },
 ]

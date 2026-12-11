@@ -103,6 +103,7 @@ import type {
 import {
   deploymentBumpConfirmParts,
   deploymentPublishConfirmParts,
+  deploymentPublishApproval,
   deploymentReleaseCard,
   deploymentReleaseStartView,
 } from './deploymentNpm'
@@ -314,6 +315,7 @@ export function deploymentStepRows(
     const held = run ? heldForSignIn(run, step) : undefined
     const startingTitle = starting ? (input.titles?.[starting.projectId] ?? starting.projectId) : ''
     const release = run ? deploymentReleaseCard(run, step) : undefined
+    const approval = run ? deploymentPublishApproval(run, step) : undefined
     const stateLabel = held
       ? DEPLOYMENT_WAITING_SIGN_IN(deploymentProviderName(held.provider))
       : starting
@@ -358,6 +360,7 @@ export function deploymentStepRows(
         : {}),
       ...(held ? { heldForSignIn: held } : {}),
       ...(release ? { release } : {}),
+      ...(approval ? { approval } : {}),
     }
   })
 }

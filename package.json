@@ -195,6 +195,7 @@
           "label": "Build",
           "kind": "command",
           "command": "npm run build",
+          "iterationCommand": "TSUP_DTS=0 npm run build",
           "tier": "compile"
         },
         {

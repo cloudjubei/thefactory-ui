@@ -29,8 +29,10 @@ import type {
   GroupSignOffData,
   GroupSignOffPhase,
   GroupSignOffPullRequestState,
+  GroupSignOffLayout,
   GroupSignOffRepo,
   GroupSignOffRepoRow,
+  GroupSignOffRepoRowsPlace,
   GroupSignOffScreen,
   GroupSignOffState,
   SignOffOutputChipView,
@@ -48,6 +50,7 @@ import { groupSignOffRecording } from './groupRecording'
 import { processParkAnswersView } from './processParkAnswers'
 import type { ParkAnswersView } from './processParkAnswersTypes'
 import { fileNameSlug } from './reviewEvidenceView'
+import { signOffBaseStandingRow } from './signOffBaseStanding'
 
 type NameOf = (projectId: string) => string
 
@@ -104,18 +107,33 @@ function pullRequestLine(repo: GroupSignOffRepo): string | undefined {
   return undefined
 }
 
+/** A repo's base standing on its row: the approve warning only while Approve, not Complete, is the answer. */
+function repoBase(
+  repo: GroupSignOffRepo,
+  resolving: boolean,
+  warnsApprove: boolean,
+): GroupSignOffRepoRow['base'] {
+  const base = signOffBaseStandingRow(repo, repo.baseRef ?? '', resolving)
+  if (!base || warnsApprove) return base
+  const { approveWarning: _, ...rest } = base
+  return rest
+}
+
 function repoRow(
   repo: GroupSignOffRepo,
   nameOf: NameOf,
   deciding: boolean,
   showTicketPost: boolean,
+  state: GroupSignOffState,
+  completes: boolean,
 ): GroupSignOffRepoRow {
   const { legId, projectId, title, runId, branch, baseRef, pullRequest } = repo
-  const { state, files, generated, error } = pullRequest
+  const { state: prState, files, generated, error } = pullRequest
   const line = pullRequestLine(repo)
   const link = pullRequestLink(repo)
   const ticketPost = deciding && showTicketPost ? ticketPostView(repo.ticketPost) : undefined
   const waitLine = groupSignOffWaitLine(repo.wait, baseRef)
+  const base = repoBase(repo, state.resolvingBase === legId, deciding && !completes)
   return {
     legId,
     projectId,
@@ -123,19 +141,20 @@ function repoRow(
     storyTitle: title,
     ...(runId ? { runId } : {}),
     ...(branch && baseRef ? { branchLine: `${branch} → ${baseRef}` } : {}),
-    badge: GROUP_SIGN_OFF_PR_BADGE[state],
+    badge: GROUP_SIGN_OFF_PR_BADGE[prState],
     ...(line ? { line } : {}),
     ...(pullRequest.title ? { prTitle: pullRequest.title } : {}),
-    ...(files && state === 'to-open'
+    ...(files && prState === 'to-open'
       ? { filesLine: GROUP_SIGN_OFF_PR_TEXT.files(files.length, generated?.length ?? 0) }
       : {}),
     ...(link ? { link } : {}),
     ...(error ? { error } : {}),
-    busy: state === 'opening',
+    busy: prState === 'opening',
     ...(ticketPost ? { ticketPost } : {}),
     ...(waitLine ? { waitLine } : {}),
     ...(deciding && repo.leftForYou.changes > 0 ? { changesWaiting: true as const } : {}),
     ...(repo.unpublished ? { unpublishedLine: GROUP_SIGN_OFF_COMPLETE_TEXT.unpublishedRepo } : {}),
+    ...(base ? { base } : {}),
   }
 }
 
@@ -158,17 +177,32 @@ function attachmentRow(
   }
 }
 
-const completeDoes = ({ pullRequests, ticketKey, moveTo }: GroupSignOffComplete): string =>
-  GROUP_SIGN_OFF_COMPLETE_TEXT.does(pullRequests, ticketKey, moveTo)
+/** What Complete does: the base brought into the repos that conflict with it first, then the merges and the ticket's move. */
+function completeDoes(
+  { pullRequests, ticketKey, moveTo }: GroupSignOffComplete,
+  repos: readonly GroupSignOffRepo[],
+  nameOf: NameOf,
+): string {
+  const conflicting = repos.filter((r) => r.baseStandingView?.state === 'conflicts')
+  const bases = [...new Set(conflicting.map((r) => r.baseStanding?.baseRef ?? r.baseRef))]
+  const bringsIn =
+    conflicting.length > 0
+      ? {
+          baseRef: bases.length === 1 && bases[0] ? bases[0] : GROUP_SIGN_OFF_COMPLETE_TEXT.theBase,
+          repos: listWords(conflicting.map((r) => nameOf(r.projectId))),
+        }
+      : undefined
+  return GROUP_SIGN_OFF_COMPLETE_TEXT.does(pullRequests, ticketKey, moveTo, bringsIn)
+}
 
 function decisionChoices(
   toOpen: number,
   opened: number,
-  complete: GroupSignOffComplete | undefined,
+  completes: string | undefined,
   hideLead: boolean,
 ): ProcessParkChoice[] {
   const text = GROUP_SIGN_OFF_CHOICE_TEXT
-  const lead = hideLead ? [] : [leadChoice(toOpen, opened, complete)]
+  const lead = hideLead ? [] : [leadChoice(toOpen, opened, completes)]
   return [
     ...lead,
     { choice: 'request-changes', label: text.requestChanges, detail: text.requestChangesDoes },
@@ -179,14 +213,14 @@ function decisionChoices(
 function leadChoice(
   toOpen: number,
   opened: number,
-  complete: GroupSignOffComplete | undefined,
+  completes: string | undefined,
 ): ProcessParkChoice {
   const text = GROUP_SIGN_OFF_CHOICE_TEXT
-  return complete
+  return completes !== undefined
     ? {
         choice: 'approve',
         label: GROUP_SIGN_OFF_COMPLETE_TEXT.label,
-        detail: completeDoes(complete),
+        detail: completes,
         primary: true,
       }
     : {
@@ -464,6 +498,21 @@ function handoffRepoRow(
   }
 }
 
+/**
+ * Where the board draws its repo rows: Submitted always lists them under Pull
+ * requests; a review handoff lists them there unless the evidence folds them;
+ * otherwise only the decision-first layout puts them inside the decision.
+ * `undefined` leaves the repo facts and base standing to the evidence.
+ */
+export function groupSignOffRepoRowsPlace(
+  screen: Pick<GroupSignOffScreen, 'phase' | 'reviewHandoff'>,
+  layout: GroupSignOffLayout,
+): GroupSignOffRepoRowsPlace | undefined {
+  if (screen.phase === 'submitted') return 'pull-requests'
+  if (screen.reviewHandoff) return layout === 'repo-folds' ? undefined : 'pull-requests'
+  return layout === 'decision-first' ? 'decision' : undefined
+}
+
 /** The whole sign-off as its screens show it. `nameOf` gives a project's name. Pure. */
 export function groupSignOffScreen(
   data: GroupSignOffData,
@@ -474,8 +523,9 @@ export function groupSignOffScreen(
   const deciding = phase === 'deciding'
   const handoff = groupReviewHandoffView(data, state)
   const review = data.reviewHandoff?.review
+  const offersComplete = deciding && !handoff && !!data.complete
   const repos = data.repos.map((repo) =>
-    handoffRepoRow(repoRow(repo, nameOf, deciding, !handoff), review),
+    handoffRepoRow(repoRow(repo, nameOf, deciding, !handoff, state, offersComplete), review),
   )
   const head = phase === 'review-handoff' ? reviewHead(review) : headOf(phase, data.repos, nameOf)
   if (handoff?.pending === 'send') {
@@ -492,6 +542,7 @@ export function groupSignOffScreen(
     state.drafts[key] ? [output.label] : [],
   )
   const complete = deciding && !handoff ? data.complete : undefined
+  const completes = complete ? completeDoes(complete, data.repos, nameOf) : undefined
   const completeBlocked = completeBlockedLine(data, complete, nameOf)
   const completing = phase === 'completing'
   const recording = groupSignOffRecording(
@@ -512,13 +563,13 @@ export function groupSignOffScreen(
     repos,
     ...(ticketPost ? { ticketPost } : {}),
     ...(deciding && !handoff
-      ? { plan: complete ? completeDoes(complete) : GROUP_SIGN_OFF_TEXT.plan(toOpen, opened) }
+      ? { plan: completes ?? GROUP_SIGN_OFF_TEXT.plan(toOpen, opened) }
       : {}),
     ...(handoff ? { reviewHandoff: handoff } : {}),
     ...(data.goingLive.words ? { goingLive: data.goingLive.words } : {}),
     choices:
       deciding && handoff?.delivery !== 'uncertain'
-        ? decisionChoices(toOpen, opened, complete, Boolean(handoff || completeBlocked))
+        ? decisionChoices(toOpen, opened, completes, Boolean(handoff || completeBlocked))
         : [],
     ...(complete ? { completes: true as const } : {}),
     ...(completeBlocked ? { completeBlocked } : {}),

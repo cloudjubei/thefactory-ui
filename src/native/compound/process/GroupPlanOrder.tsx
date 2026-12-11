@@ -6,24 +6,34 @@ import {
   GROUP_PLAN_ORDER_LABEL,
   type GroupPlanNewProjectView,
   type GroupPlanOrderView,
+  type GroupPlanPublishingField,
 } from '../../../headless'
 import { nativeRadii } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
 import { IconChevronDown, IconChevronRight } from '../../icons'
+import NewProjectPublishing from './NewProjectPublishing'
 import PlanGateMarkChip from './PlanGateMarkChip'
 
 export type GroupPlanOrderProps = {
   order: GroupPlanOrderView
   /** The new projects shown open at first, as a tap would open them. */
   initialOpen?: readonly string[]
+  /** Changes one publishing choice of a new project the gate may still change. */
+  onChoose?: (projectId: string, field: GroupPlanPublishingField, value: string) => void
+  /** The publishing chip shown open at first, on its new project, as a tap would open it. */
+  initialPublishingOpen?: { projectId: string; field: GroupPlanPublishingField }
 }
 
 function NewProjectFold({
   project,
   initialOpen,
+  onChoose,
+  initialPublishingOpen,
 }: {
   project: GroupPlanNewProjectView
   initialOpen: boolean
+  onChoose?: GroupPlanOrderProps['onChoose']
+  initialPublishingOpen?: GroupPlanPublishingField
 }) {
   const { theme, status } = useNativeTheme()
   const [open, setOpen] = useState(initialOpen)
@@ -69,6 +79,18 @@ function NewProjectFold({
           {project.line}
         </Text>
       </Pressable>
+      <View style={{ marginLeft: 20 }}>
+        <NewProjectPublishing
+          chips={project.publishing}
+          {...(onChoose && project.editable
+            ? {
+                onChoose: (field: GroupPlanPublishingField, value: string) =>
+                  onChoose(project.projectId, field, value),
+              }
+            : {})}
+          {...(initialPublishingOpen ? { initialOpen: initialPublishingOpen } : {})}
+        />
+      </View>
       {open ? (
         <View style={{ gap: 4, marginLeft: 20 }}>
           {project.lines.map((l) => (
@@ -98,7 +120,12 @@ function NewProjectFold({
 }
 
 /** Native peer of the web `GroupPlanOrder`. */
-export default function GroupPlanOrder({ order, initialOpen = [] }: GroupPlanOrderProps) {
+export default function GroupPlanOrder({
+  order,
+  initialOpen = [],
+  onChoose,
+  initialPublishingOpen,
+}: GroupPlanOrderProps) {
   const { theme } = useNativeTheme()
   return (
     <>
@@ -137,6 +164,10 @@ export default function GroupPlanOrder({ order, initialOpen = [] }: GroupPlanOrd
           key={p.projectId}
           project={p}
           initialOpen={initialOpen.includes(p.projectId)}
+          {...(onChoose ? { onChoose } : {})}
+          {...(initialPublishingOpen?.projectId === p.projectId
+            ? { initialPublishingOpen: initialPublishingOpen.field }
+            : {})}
         />
       ))}
     </>

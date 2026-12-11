@@ -9,6 +9,7 @@ import { GroupPlanStore } from './groupPlanStore'
 export type UseGroupPlan = GroupPlanState & {
   decide: GroupPlanStore['decide']
   answer: GroupPlanStore['answer']
+  choose: GroupPlanStore['choose']
 }
 
 /**
@@ -54,6 +55,7 @@ export function useGroupPlan(
       ...(state ?? EMPTY),
       decide: store?.decide ?? NO_DECIDE,
       answer: store?.answer ?? NO_ANSWER,
+      choose: store?.choose ?? NO_CHOOSE,
     }),
     [state, store],
   )
@@ -64,3 +66,4 @@ const NO_SUBSCRIBE = () => () => undefined
 const NO_STATE = (): GroupPlanState | undefined => undefined
 const NO_DECIDE = async () => false
 const NO_ANSWER = async () => false
+const NO_CHOOSE = () => undefined

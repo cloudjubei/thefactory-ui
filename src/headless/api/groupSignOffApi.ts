@@ -16,6 +16,7 @@ import {
   getProcessGroupSignOff,
   holdProcessGroupRunComplete,
   removeProcessGroupRecordingExtra,
+  resolveProcessGroupLegBase,
   resumeProcessGroupRunComplete,
   retryProcessGroupPullRequests,
   setProcessGroupRecordingLink,
@@ -123,6 +124,20 @@ export async function retryGroupSignOff(groupRunId: string): Promise<GroupSignOf
 export async function bringInGroupSignOffPushed(groupRunId: string): Promise<GroupSignOffData> {
   const { data } = await bringInProcessGroupPushedCommits({
     path: { groupRunId },
+    throwOnError: true,
+  })
+  return signOffData(data)
+}
+
+/** Bring one leg's base in on its branch under review: an agent resolves the conflicts and the same pull request is updated. */
+export async function resolveGroupSignOffLegBase(
+  groupRunId: string,
+  legId: string,
+  decidedVia: ProcessDecisionClient,
+): Promise<GroupSignOffData> {
+  const { data } = await resolveProcessGroupLegBase({
+    path: { groupRunId, legId },
+    body: { decidedVia },
     throwOnError: true,
   })
   return signOffData(data)

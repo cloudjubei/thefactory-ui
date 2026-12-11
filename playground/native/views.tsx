@@ -90,6 +90,7 @@ import { NAMED_LANDING_VIEWS } from './namedLandingViews'
 import { GROUP_ADD_REPO_VIEWS } from './groupAddRepoViews'
 import { SETTLE_RUN_PROPOSAL_VIEWS } from './settleRunProposalViews'
 import { COMMITTED_NOTHING_VIEWS } from './committedNothingViews'
+import { GROUP_PACKAGE_PUBLISH_VIEWS } from './groupPackagePublishViews'
 import { FILE_PREVIEW_VIEWS } from './filePreviewViews'
 import { GIT_CREDENTIAL_VIEWS } from './gitCredentialViews'
 import { IN_APP_SIGN_IN_VIEWS } from './inAppSignInViews'
@@ -842,6 +843,7 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...GROUP_ADD_REPO_VIEWS,
   ...SETTLE_RUN_PROPOSAL_VIEWS,
   ...COMMITTED_NOTHING_VIEWS,
+  ...GROUP_PACKAGE_PUBLISH_VIEWS,
   ...FILE_PREVIEW_VIEWS,
   ...GIT_CREDENTIAL_VIEWS,
   ...FILE_TREE_VIEWS,

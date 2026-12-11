@@ -300,6 +300,14 @@ export const DEPLOYMENT_BUMP_NOTE = (branch: string): string =>
 export const DEPLOYMENT_BUMP_BUTTON = (count: number): string =>
   `Bump ${count} project${count === 1 ? '' : 's'}`
 
+export const DEPLOYMENT_PUBLISH_APPROVAL_TITLE = (packageVersion: string): string =>
+  `npm asks you to approve publishing ${packageVersion}`
+
+export const DEPLOYMENT_PUBLISH_APPROVAL_LINE =
+  'Your npm account signs in with two-factor authentication. Approve on npm’s page; the publish carries on by itself.'
+
+export const DEPLOYMENT_PUBLISH_APPROVAL_ACTION = 'Approve on npm'
+
 export const DEPLOYMENT_RELEASE_ALREADY = 'It was on the registry already: nothing was published.'
 export const DEPLOYMENT_RELEASE_DRY_RUN_TAG = 'Dry run'
 export const DEPLOYMENT_RELEASE_DRY_RUN_LINE = (files: string): string =>

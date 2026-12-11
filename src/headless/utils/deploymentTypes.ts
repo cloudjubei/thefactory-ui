@@ -109,6 +109,14 @@ export interface DeploymentReleaseCardView {
   line: string
 }
 
+/** npm's page a publish waits on the person to approve it on, under its step. */
+export interface DeploymentPublishApprovalView {
+  title: string
+  line: string
+  url: string
+  action: string
+}
+
 export interface DeploymentGroupStartProject {
   projectId: string
   skipStepIds?: string[]
@@ -212,6 +220,7 @@ export interface DeploymentStepRowView {
   heldForSignIn?: DeploymentSignInView
   /** What its publish put out, or would have on a dry run. */
   release?: DeploymentReleaseCardView
+  approval?: DeploymentPublishApprovalView
 }
 
 /** The agent fixing a step: its round, and its run once it has one. */

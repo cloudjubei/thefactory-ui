@@ -1,6 +1,7 @@
 import { NPM_DEFAULT_REGISTRY, NPM_PROVIDER } from 'thefactory-tools/constants'
 import { npmConnectionProblem } from 'thefactory-tools/utils'
 import type { NewConnectionBody } from './connectionKindsTypes'
+import type { ProviderOAuthStartBody } from './providerConnectionFormTypes'
 import { NPM_CONNECTION_COPY as COPY } from './npmConnectionConstants'
 import type {
   NpmConnectionCheckState,
@@ -46,6 +47,24 @@ export function npmConnectionBody(
     ...(registry ? { baseUrl: registry } : {}),
     ...(scope ? { scope } : {}),
   }
+}
+
+/** What an npm sign-in sends: the registry typed, the connection named by it, used by whom it starts with. Pure. */
+export function npmSignInBody(
+  registry: string,
+  scope: ProviderConnectionScope | undefined,
+): ProviderOAuthStartBody {
+  const typed = registry.trim()
+  return {
+    name: nameFor(typed),
+    ...(typed ? { registry: typed } : {}),
+    ...(scope ? { scope } : {}),
+  }
+}
+
+/** Why the registry typed cannot be signed in to, in plain words; empty signs in to the public one. Pure. */
+export function npmSignInRegistryProblem(registry: string): string | undefined {
+  return npmConnectionProblem({ provider: NPM_PROVIDER, token: NPM_PROVIDER, baseUrl: registry })
 }
 
 /** The form an npm connection's Edit opens on: its registry, the token left empty. Pure. */

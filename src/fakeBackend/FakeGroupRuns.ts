@@ -1,4 +1,5 @@
 import type {
+  ProcessGroupNewProjectPublishing,
   ProcessGroupParkReason,
   ProcessGroupResumeChoice,
   ProcessGroupResumeInput,
@@ -14,6 +15,8 @@ import {
   FAKE_NEW_PROJECT_FAILED_GROUP_RUN,
   FAKE_NEW_PROJECT_GROUP_RUN,
   FAKE_NEW_PROJECT_PLAN,
+  FAKE_PUBLISHING_GROUP_RUN,
+  FAKE_PUBLISHING_PLAN,
 } from './fixtures/groupNewProject'
 import { FAKE_REJECTED_PLAN, FAKE_REJECTED_PLAN_GROUP_RUN } from './fixtures/groupPlanRejected'
 
@@ -42,13 +45,14 @@ export class FakeGroupRuns {
       FAKE_NEW_PROJECT_FAILED_GROUP_RUN,
       FAKE_LEG_PLANNED_GROUP_RUN,
       FAKE_REJECTED_PLAN_GROUP_RUN,
+      FAKE_PUBLISHING_GROUP_RUN,
     ].map((r) => [r.id, structuredClone(r)]),
   )
-  private readonly _plans = new Map<string, GetProcessGroupPlanResponse>([
-    [FAKE_NEW_PROJECT_PLAN.groupRunId, FAKE_NEW_PROJECT_PLAN],
-    [FAKE_LEG_PLANNED_PLAN.groupRunId, FAKE_LEG_PLANNED_PLAN],
-    [FAKE_REJECTED_PLAN.groupRunId, structuredClone(FAKE_REJECTED_PLAN)],
-  ])
+  private readonly _plans = new Map<string, GetProcessGroupPlanResponse>(
+    [FAKE_NEW_PROJECT_PLAN, FAKE_LEG_PLANNED_PLAN, FAKE_REJECTED_PLAN, FAKE_PUBLISHING_PLAN].map(
+      (p) => [p.groupRunId, structuredClone(p)],
+    ),
+  )
 
   list(groupId: string): ProcessGroupRun[] {
     return [...this._runs.values()].filter((r) => r.groupId === groupId)
@@ -82,6 +86,44 @@ export class FakeGroupRuns {
     this._runs.set(groupRunId, next)
     const plan = this._plans.get(groupRunId)
     if (plan) this._plans.set(groupRunId, { ...plan, planDismissedAt: now })
+    return next
+  }
+
+  /**
+   * A decision at the plan gate, as the real backend takes it: approving
+   * writes the publishing chosen for the new projects the plan shows, and
+   * refuses one it does not show. The plan stays at its gate.
+   */
+  decide(
+    groupRunId: string,
+    body: { choice: string; newProjects?: readonly ProcessGroupNewProjectPublishing[] },
+    refuse: Refuse,
+  ): GetProcessGroupPlanResponse {
+    const plan = this._plans.get(groupRunId) ?? refuse(404, 'The group run is not planning.')
+    if (body.choice !== 'approve' || !body.newProjects?.length) return plan
+    const shown = plan.newProjects ?? []
+    const unknown = body.newProjects.find((c) => !shown.some((p) => p.projectId === c.projectId))
+    if (unknown) {
+      return refuse(
+        400,
+        `There is no new project ${unknown.projectId} planned to choose its publishing for.`,
+      )
+    }
+    const next = {
+      ...plan,
+      newProjects: shown.map((p) => {
+        const choice = body.newProjects!.find((c) => c.projectId === p.projectId)
+        return choice
+          ? {
+              ...p,
+              visibility: choice.visibility,
+              license: choice.license,
+              npmAccess: choice.npmAccess,
+            }
+          : p
+      }),
+    }
+    this._plans.set(groupRunId, next)
     return next
   }
 

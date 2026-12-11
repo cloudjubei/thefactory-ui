@@ -1,6 +1,7 @@
 import type {
   DeliverySettings,
   ProcessCleanupList,
+  ProcessParkChoice,
   ProcessRunPublication,
 } from 'thefactory-tools/types'
 import { PROCESS_CLEANUP_HOST_REASONS } from 'thefactory-tools/constants'
@@ -9,8 +10,10 @@ import {
   deliverySettingsView,
   processMergeRows,
   processPublicationView,
+  processPublishBringInBase,
   processPublishEdits,
   processPublishView,
+  processSignOffBaseRows,
   type DeliveryFormDraft,
   type DeliveryMainGroup,
   type DeliveryOwner,
@@ -20,6 +23,8 @@ import {
   type ProcessPublishEdit,
   type ProcessPublishWhenReady,
   type ProcessPublishNowState,
+  type ProcessSignOffBaseRow,
+  type SignOffBringInBase,
   type UseProcessCleanup,
 } from 'thefactory-ui/headless'
 
@@ -180,6 +185,8 @@ export type PublishState = {
   edits?: Record<string, ProcessPublishEdit>
   publishing?: boolean
   error?: string
+  /** The gate offers bringing the base in after a publish that conflicted: offered, or pressed. */
+  bringInBase?: 'offered' | 'pressed'
 }
 
 const STACKED_WAIT =
@@ -222,6 +229,16 @@ export const PUBLISH_STATES: Record<string, PublishState> = {
   'waits-offered': {
     data: { repos: [{ ...WEB, error: STACKED_WAIT, whenReady: 'offered' }] },
   },
+  conflict: {
+    data: { repos: [WEB] },
+    error: 'The work conflicts with dev in src/theme.ts. Nothing was published.',
+    bringInBase: 'offered',
+  },
+  'conflict-bringing-in': {
+    data: { repos: [WEB] },
+    error: 'The work conflicts with dev in src/theme.ts. Nothing was published.',
+    bringInBase: 'pressed',
+  },
   'waits-chosen': {
     data: { repos: [{ ...WEB, error: STACKED_WAIT, whenReady: 'chosen' }] },
   },
@@ -240,6 +257,68 @@ export function withWhenReady(
       ),
     },
   }
+}
+
+/** What the publish gate offers after a publish that conflicted with its base, as tools words it. */
+const UPDATE_BASE_CHOICE: ProcessParkChoice = {
+  choice: 'update-base',
+  label: 'Bring dev in and re-check',
+  detail:
+    'The work conflicts with its base. Merge the base into the work, run the checks again, then publish to the same pull request.',
+}
+
+/** "Bring in <base>" on a publish card's state, when its gate offers it. */
+export function publishBringInBase(state: PublishState): SignOffBringInBase | undefined {
+  if (!state.bringInBase) return undefined
+  return processPublishBringInBase(
+    publishCardView(state),
+    [UPDATE_BASE_CHOICE],
+    state.bringInBase === 'pressed',
+  )
+}
+
+const CONFLICTS_WITH_DEV = {
+  baseStanding: {
+    state: 'conflicts' as const,
+    baseRef: 'dev',
+    files: ['src/theme.ts', 'src/tokens/colors.ts'],
+    readAt: 1,
+  },
+  baseStandingView: {
+    state: 'conflicts' as const,
+    badge: 'Conflicts with dev',
+    text: 'Bringing dev in conflicts in src/theme.ts, src/tokens/colors.ts.',
+    approveWarning: 'Approving will stop on the conflicts with dev. Resolve them first.',
+    resolve: {
+      label: 'Resolve conflicts',
+      detail:
+        'An agent brings the base in on the branch under review and resolves the conflicts, the checks run again, and the work comes back to this sign-off. Nothing is merged.',
+    },
+  },
+}
+
+const UP_TO_DATE_WITH_DEV = {
+  baseStanding: { state: 'clean' as const, baseRef: 'dev', readAt: 2 },
+  baseStandingView: {
+    state: 'clean' as const,
+    badge: 'Up to date',
+    text: 'Has everything on dev and merges cleanly.',
+  },
+}
+
+/** A run's base standing at its sign-off: conflicting, being brought in, and brought in. */
+export const RUN_SIGN_OFF_BASE_STATES: Record<
+  'sign-off-conflict' | 'sign-off-bringing-in' | 'sign-off-brought-in',
+  ProcessSignOffBaseRow[]
+> = {
+  'sign-off-conflict': processSignOffBaseRows({ repos: [{ ...WEB, ...CONFLICTS_WITH_DEV }] }, []),
+  'sign-off-bringing-in': processSignOffBaseRows({ repos: [{ ...WEB, ...CONFLICTS_WITH_DEV }] }, [
+    WEB.runId,
+  ]),
+  'sign-off-brought-in': processSignOffBaseRows(
+    { repos: [{ ...WEB, ...UP_TO_DATE_WITH_DEV }] },
+    [],
+  ),
 }
 
 export function publishCardView(state: PublishState) {

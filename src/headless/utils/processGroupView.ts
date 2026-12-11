@@ -26,6 +26,7 @@ import {
   processGroupLegIntegrationModes,
   processGroupLegLandingRefusal,
   processGroupLegMergeGate,
+  processGroupLegPublishHold,
   processGroupLegWaves,
   processGroupParkChoices,
   processGroupRunStopHolder,
@@ -38,6 +39,7 @@ import {
 import { GROUP_SIGN_OFF_TEXT } from './groupSignOffConstants'
 import { isGroupPublishPark } from './processDelivery'
 import { processGroupLegSettable } from './processGroupLegSettings'
+import { processGroupPackagePublishView } from './processGroupPackagePublish'
 import {
   PROCESS_GROUP_CARD_CTA,
   PROCESS_GROUP_COMMITTED_NOTHING_LEG_VIEW,
@@ -133,6 +135,7 @@ export function processGroupLiveState(
   const ownSignOffs = !isProcessGroupOnBranch(group)
   if (ownSignOffs && group.legs.some((l) => l.status === 'at-sign-off')) return 'sign-off'
   if (group.legs.some((l) => l.status === 'needs-you')) return 'needs-you'
+  if (group.legs.some((l) => l.packagePublish?.state === 'confirming')) return 'needs-you'
   if (
     group.legs.some((l) => l.status === 'waiting') &&
     !group.legs.some((l) => PROCESS_GROUP_MOVING_LEG_STATUSES.includes(l.status))
@@ -198,6 +201,7 @@ export function processGroupLegRows(group: ProcessGroupRun): ProcessGroupLegRow[
         : processGroupLegStatusView(leg)
       const totals = group.totals?.legs[leg.id]
       const waitsFor = held ? GROUP_SIGN_OFF_TEXT.heldLine : legWaitsFor(group, leg)
+      const packagePublish = processGroupPackagePublishView(group, leg)
       return [
         {
           leg,
@@ -216,6 +220,7 @@ export function processGroupLegRows(group: ProcessGroupRun): ProcessGroupLegRow[
           ...(leg.status === 'at-publish' && !groupPublishes ? { publishes: true as const } : {}),
           ...(publishesNow(group, leg) ? { publishesNow: true as const } : {}),
           ...(processGroupLegSettable(group, leg) ? { settable: true as const } : {}),
+          ...(packagePublish ? { packagePublish } : {}),
           ...(leg.baseFellBack
             ? {
                 fellBack: PROCESS_GROUP_LEG_BASE_FELL_BACK(
@@ -263,6 +268,8 @@ function legWaitsFor(group: ProcessGroupRun, leg: ProcessGroupLeg): string | und
   }
   if (leg.status === 'waiting') return processGroupLegWaitLine(leg)
   if (leg.status !== 'blocked') return undefined
+  const hold = processGroupLegPublishHold(group, leg)
+  if (hold) return hold.reason
   const met = isProcessGroupOnBranch(group) ? ['integrated', 'at-sign-off'] : ['integrated']
   const waiting = leg.dependsOn.filter(
     (d) => !met.includes(group.legs.find((l) => l.id === d)?.status ?? ''),

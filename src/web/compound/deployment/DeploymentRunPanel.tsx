@@ -97,10 +97,29 @@ export default function DeploymentRunPanel({
 
   const body = (row: DeploymentStepRowView) => {
     const inner = openBody(row)
-    if (!row.release) return inner
+    if (!row.release && !row.approval) return inner
     return (
       <div className="flex flex-col gap-2">
-        <DeploymentReleaseCard release={row.release} />
+        {row.approval ? (
+          <div className={NEEDS}>
+            <div className="text-[13px] font-semibold text-(--text-primary)">
+              {row.approval.title}
+            </div>
+            <div className="text-xs text-(--text-secondary)">{row.approval.line}</div>
+            <div>
+              <a
+                href={row.approval.url}
+                target="_blank"
+                rel="noreferrer"
+                onClick={(e) => e.stopPropagation()}
+                className="inline-flex h-7 items-center rounded-md bg-(--accent-primary) px-3 text-xs font-medium text-(--text-on-accent) hover:opacity-90"
+              >
+                {row.approval.action} ↗
+              </a>
+            </div>
+          </div>
+        ) : null}
+        {row.release ? <DeploymentReleaseCard release={row.release} /> : null}
         {inner}
       </div>
     )

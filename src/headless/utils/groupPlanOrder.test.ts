@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { ProcessGroupNewProject } from 'thefactory-tools/types'
 
-import { groupPlanOrderView, groupPlanRunAsPlanned } from './groupPlanOrder'
+import {
+  groupPlanOrderView,
+  groupPlanPublishingChoices,
+  groupPlanPublishingWith,
+  groupPlanRunAsPlanned,
+} from './groupPlanOrder'
 
 const leg = (id: string, projectId: string, dependsOn: string[] = []) => ({
   id,
@@ -15,8 +20,45 @@ const VIDEO: ProcessGroupNewProject = {
   path: '/work/video',
   scaffoldFrom: 'tools',
   remote: 'github',
+  visibility: 'private',
+  license: 'Apache-2.0',
+  npmAccess: 'public',
   groupId: 'factory',
 }
+
+const PRODUCT = { visibility: 'private', license: 'FSL-1.1-ALv2', npmAccess: 'none' } as const
+
+const LIBRARY_CHIPS = [
+  {
+    field: 'visibility',
+    label: 'Repo: Private',
+    value: 'private',
+    options: [
+      { value: 'private', label: 'Private' },
+      { value: 'public', label: 'Public' },
+    ],
+  },
+  {
+    field: 'license',
+    label: 'Licence: Apache-2.0',
+    value: 'Apache-2.0',
+    options: [
+      { value: 'Apache-2.0', label: 'Apache-2.0' },
+      { value: 'FSL-1.1-ALv2', label: 'FSL-1.1-ALv2' },
+      { value: 'UNLICENSED', label: 'Unlicensed' },
+    ],
+  },
+  {
+    field: 'npmAccess',
+    label: 'npm: Public',
+    value: 'public',
+    options: [
+      { value: 'public', label: 'Public' },
+      { value: 'restricted', label: 'Restricted' },
+      { value: 'none', label: 'Not published' },
+    ],
+  },
+]
 
 const NAMES = { tools: 'Tools', ui: 'UI', backend: 'Backend' }
 
@@ -104,6 +146,8 @@ describe('groupPlanOrderView', () => {
         projectId: 'video',
         title: 'Video',
         line: '/work/video · from Tools · GitHub',
+        publishing: LIBRARY_CHIPS,
+        editable: false,
         lines: [
           { label: 'Project', value: 'video', mono: true },
           { label: 'Title', value: 'Video' },
@@ -155,6 +199,80 @@ describe('groupPlanOrderView', () => {
   })
 })
 
+describe('a new project’s publishing on the gate', () => {
+  it('shows a product’s choices as chips, editable only for the projects the gate may change', () => {
+    const view = groupPlanOrderView(
+      {
+        legs: [leg('l-app', 'app'), leg('l-video', 'video')],
+        newProjects: [VIDEO, { ...VIDEO, projectId: 'app', title: 'App', ...PRODUCT }],
+      },
+      NAMES,
+      ['app'],
+    )
+    const [video, app] = view!.newProjects
+    expect(video.editable).toBe(false)
+    expect(app.editable).toBe(true)
+    expect(app.publishing.map((c) => [c.field, c.label, c.value])).toEqual([
+      ['visibility', 'Repo: Private', 'private'],
+      ['license', 'Licence: FSL-1.1-ALv2', 'FSL-1.1-ALv2'],
+      ['npmAccess', 'npm: Not published', 'none'],
+    ])
+  })
+
+  it('never offers public npm to an unlicensed project', () => {
+    const view = groupPlanOrderView(
+      {
+        legs: [leg('l-video', 'video')],
+        newProjects: [{ ...VIDEO, license: 'UNLICENSED', npmAccess: 'restricted' }],
+      },
+      NAMES,
+    )
+    const npm = view!.newProjects[0].publishing.find((c) => c.field === 'npmAccess')!
+    expect(npm.options).toEqual([
+      { value: 'public', label: 'Public', disabled: true },
+      { value: 'restricted', label: 'Restricted' },
+      { value: 'none', label: 'Not published' },
+    ])
+  })
+
+  it('changes one choice, closing public npm when the licence becomes unlicensed', () => {
+    const library = { visibility: 'private', license: 'Apache-2.0', npmAccess: 'public' } as const
+    expect(groupPlanPublishingWith(library, 'visibility', 'public')).toEqual({
+      ...library,
+      visibility: 'public',
+    })
+    expect(groupPlanPublishingWith(library, 'license', 'UNLICENSED')).toEqual({
+      visibility: 'private',
+      license: 'UNLICENSED',
+      npmAccess: 'none',
+    })
+    expect(
+      groupPlanPublishingWith({ ...PRODUCT, license: 'UNLICENSED' }, 'npmAccess', 'public'),
+    ).toEqual({
+      ...PRODUCT,
+      license: 'UNLICENSED',
+    })
+    expect(groupPlanPublishingWith(PRODUCT, 'npmAccess', 'restricted')).toEqual({
+      ...PRODUCT,
+      npmAccess: 'restricted',
+    })
+  })
+
+  it('sends only the choices that change a project the gate shows', () => {
+    const shown = [VIDEO, { ...VIDEO, projectId: 'app', ...PRODUCT }]
+    expect(
+      groupPlanPublishingChoices(shown, {
+        video: { visibility: 'public', license: 'Apache-2.0', npmAccess: 'public' },
+        app: PRODUCT,
+        gone: PRODUCT,
+      }),
+    ).toEqual([
+      { projectId: 'video', visibility: 'public', license: 'Apache-2.0', npmAccess: 'public' },
+    ])
+    expect(groupPlanPublishingChoices(undefined, { video: PRODUCT })).toEqual([])
+  })
+})
+
 describe('groupPlanRunAsPlanned', () => {
   const run = { legs: [leg('t1', 'tools'), leg('b1', 'backend')], newProjects: [VIDEO] }
   const AUDIO = { ...VIDEO, projectId: 'audio', title: 'Audio', path: '/work/audio' }
@@ -172,6 +290,17 @@ describe('groupPlanRunAsPlanned', () => {
       legs: run.legs,
       newProjects: [AUDIO],
     })
+  })
+
+  it('shows the planned projects as the person chose to publish them', () => {
+    const order = [leg('audio', 'audio'), leg('t1', 'tools', ['audio'])]
+    expect(
+      groupPlanRunAsPlanned(
+        run,
+        { newProjects: [AUDIO], order },
+        { audio: PRODUCT, video: PRODUCT },
+      ).newProjects,
+    ).toEqual([VIDEO, { ...AUDIO, ...PRODUCT }])
   })
 
   it('is the run as it is when its leg planners planned no project', () => {
