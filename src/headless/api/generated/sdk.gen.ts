@@ -293,6 +293,9 @@ import type {
   CreateGroupNoteData,
   CreateGroupNoteErrors,
   CreateGroupNoteResponses,
+  CreateGroupReviewEvidenceMediaUrlData,
+  CreateGroupReviewEvidenceMediaUrlErrors,
+  CreateGroupReviewEvidenceMediaUrlResponses,
   CreateGroupStoryData,
   CreateGroupStoryErrors,
   CreateGroupStoryResponses,
@@ -817,6 +820,9 @@ import type {
   GetProcessRunOutputErrors,
   GetProcessRunOutputResponses,
   GetProcessRunResponses,
+  GetProcessRunSignOffAttachmentsData,
+  GetProcessRunSignOffAttachmentsErrors,
+  GetProcessRunSignOffAttachmentsResponses,
   GetProcessRunSignOffOutputsData,
   GetProcessRunSignOffOutputsErrors,
   GetProcessRunSignOffOutputsResponses,
@@ -1433,6 +1439,9 @@ import type {
   RateChatResponses,
   ReadChatAttachmentData,
   ReadChatAttachmentErrors,
+  ReadChatDocumentTextData,
+  ReadChatDocumentTextErrors,
+  ReadChatDocumentTextResponses,
   ReadCliAgentActionJiraMoveData,
   ReadCliAgentActionJiraMoveResponses,
   ReadFileData,
@@ -1523,6 +1532,12 @@ import type {
   RemoveProcessGroupRecordingExtraData,
   RemoveProcessGroupRecordingExtraErrors,
   RemoveProcessGroupRecordingExtraResponses,
+  RemoveProcessGroupSignOffAttachmentData,
+  RemoveProcessGroupSignOffAttachmentErrors,
+  RemoveProcessGroupSignOffAttachmentResponses,
+  RemoveProcessRunSignOffAttachmentData,
+  RemoveProcessRunSignOffAttachmentErrors,
+  RemoveProcessRunSignOffAttachmentResponses,
   RemoveProjectMcpServerData,
   RemoveProjectMcpServerErrors,
   RemoveProjectMcpServerResponses,
@@ -3913,6 +3928,34 @@ export const bringInProcessRunPushedCommits = <ThrowOnError extends boolean = fa
     },
   })
 
+export const getProcessRunSignOffAttachments = <ThrowOnError extends boolean = false>(
+  options: Options<GetProcessRunSignOffAttachmentsData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<
+    GetProcessRunSignOffAttachmentsResponses,
+    GetProcessRunSignOffAttachmentsErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-runs/{runId}/sign-off/attachments',
+    ...options,
+  })
+
+export const removeProcessRunSignOffAttachment = <ThrowOnError extends boolean = false>(
+  options: Options<RemoveProcessRunSignOffAttachmentData, ThrowOnError>,
+) =>
+  (options.client ?? client).delete<
+    RemoveProcessRunSignOffAttachmentResponses,
+    RemoveProcessRunSignOffAttachmentErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-runs/{runId}/sign-off/attachments/{evidenceId}',
+    ...options,
+  })
+
 export const attachProcessRunPullRequest = <ThrowOnError extends boolean = false>(
   options: Options<AttachProcessRunPullRequestData, ThrowOnError>,
 ) =>
@@ -4900,6 +4943,20 @@ export const bringInProcessGroupPushedCommits = <ThrowOnError extends boolean = 
     responseType: 'json',
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/process-group-runs/{groupRunId}/sign-off/bring-in-pushed',
+    ...options,
+  })
+
+export const removeProcessGroupSignOffAttachment = <ThrowOnError extends boolean = false>(
+  options: Options<RemoveProcessGroupSignOffAttachmentData, ThrowOnError>,
+) =>
+  (options.client ?? client).delete<
+    RemoveProcessGroupSignOffAttachmentResponses,
+    RemoveProcessGroupSignOffAttachmentErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-group-runs/{groupRunId}/sign-off/attachments/{evidenceId}',
     ...options,
   })
 
@@ -6069,7 +6126,7 @@ export const listReviewEvidenceTexts = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * A short-lived signed content URL for a player or image that cannot send a bearer. Relative to the server and scoped to this evidence only.
+ * A short-lived signed content URL for a player or image that cannot send a bearer. Relative to the server and scoped to this evidence only; on a PDF, `page=N` added shows page N as a picture.
  */
 export const createReviewEvidenceMediaUrl = <ThrowOnError extends boolean = false>(
   options: Options<CreateReviewEvidenceMediaUrlData, ThrowOnError>,
@@ -6115,7 +6172,7 @@ export const getReviewEvidenceTryItFile = <ThrowOnError extends boolean = false>
   })
 
 /**
- * The filed file’s bytes. 409 for a page to try, which opens only sandboxed at the URL createReviewEvidenceTryItUrl mints.
+ * The filed file’s bytes; with `page`, that page of a PDF as a PNG (404 for a page it does not have, or a file that is no paged document). 409 for a page to try, which opens only sandboxed at the URL createReviewEvidenceTryItUrl mints.
  */
 export const getReviewEvidenceContent = <ThrowOnError extends boolean = false>(
   options: Options<GetReviewEvidenceContentData, ThrowOnError>,
@@ -6187,7 +6244,24 @@ export const listGroupReviewEvidenceTexts = <ThrowOnError extends boolean = fals
   })
 
 /**
- * The bytes of a file one of the group’s own runs filed.
+ * A short-lived signed content URL for one of the group’s filed items, for a player or image that cannot send a bearer. Relative to the server and scoped to this item only; on a PDF, `page=N` added shows page N as a picture.
+ */
+export const createGroupReviewEvidenceMediaUrl = <ThrowOnError extends boolean = false>(
+  options: Options<CreateGroupReviewEvidenceMediaUrlData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    CreateGroupReviewEvidenceMediaUrlResponses,
+    CreateGroupReviewEvidenceMediaUrlErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/groups/{groupId}/review-evidence/{evidenceId}/media-url',
+    ...options,
+  })
+
+/**
+ * The bytes of a file one of the group’s own runs filed; with `page`, that page of a PDF as a PNG (404 for a page it does not have, or a file that is no paged document).
  */
 export const getGroupReviewEvidenceContent = <ThrowOnError extends boolean = false>(
   options: Options<GetGroupReviewEvidenceContentData, ThrowOnError>,
@@ -6259,7 +6333,7 @@ export const attachRunWalkthroughFile = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * Add a file of a person’s own — a screenshot, an email render — to a run’s sign-off: filed under the run as theirs, so the sign-off and its ticket update see it. The file is the raw body.
+ * Add a file of a person’s own — a screenshot, an email render — to a run’s sign-off: filed under the run as theirs, so the sign-off and its ticket update see it, ran on the host. With `featureId`, `needsYouItemId`, `label` and a test run’s `testCommand`/`testCommit`/`testResult`, it is proof of that feature or “Needs you” item. The file is the raw body.
  */
 export const addRunSignOffFile = <ThrowOnError extends boolean = false>(
   options: Options<AddRunSignOffFileData, ThrowOnError>,
@@ -6281,7 +6355,7 @@ export const addRunSignOffFile = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * Add a file of a person’s own to a group’s one sign-off, on the leg they chose: filed under that leg’s run as theirs. The file is the raw body.
+ * Add a file of a person’s own to a group’s one sign-off, on the leg they chose: filed under that leg’s run as theirs, ran on the host, with what it proves as for a run’s. The file is the raw body.
  */
 export const addGroupSignOffFile = <ThrowOnError extends boolean = false>(
   options: Options<AddGroupSignOffFileData, ThrowOnError>,
@@ -8359,7 +8433,7 @@ export const readChatAttachment = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * A short-lived signed URL for one of a chat’s videos, or a video its story names, and, beside it, for a still or close-up of it. They need no bearer, so a `<video>` or `<img>` can use them; the path is relative to the server.
+ * A short-lived signed URL for one of a chat’s videos, or a video its story names, and, beside it, for a still or close-up of it; or for one of its images, documents (a PDF with its pages in points; markdown, text or code with its line count) or HTML files. They need no bearer, so a `<video>`, `<img>` or frame can use them; the path is relative to the server.
  */
 export const createChatMediaUrl = <ThrowOnError extends boolean = false>(
   options: Options<CreateChatMediaUrlData, ThrowOnError>,
@@ -8380,7 +8454,28 @@ export const createChatMediaUrl = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * The file a signed URL from `POST /chat-attachments/media-url` is for, from disk, in ranges. The signature is the only thing that opens this route: a bearer does not.
+ * One of a chat’s PDFs as a viewer finds in it: each page’s size and text runs in points from its top-left (the page as `POST /chat-attachments/media-url` draws it with `page=N`), and its own outline with the page each heading goes to. Read once and kept beside the file. For Find and Outline where pages are shown as pictures.
+ */
+export const readChatDocumentText = <ThrowOnError extends boolean = false>(
+  options: Options<ReadChatDocumentTextData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    ReadChatDocumentTextResponses,
+    ReadChatDocumentTextErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/chat-attachments/document-text',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+/**
+ * The file a signed URL from `POST /chat-attachments/media-url` is for, from disk, in ranges; a markdown, text or code document as plain text; with `page`, that page of a PDF as a PNG; an HTML file with the attached-file bridge first and, as Settings say (`/settings/attached-html`), its own scripts running in a sandbox (`sandbox allow-scripts`) or none but the bridge. The signature is the only thing that opens this route: a bearer does not.
  */
 export const getChatMedia = <ThrowOnError extends boolean = false>(
   options?: Options<GetChatMediaData, ThrowOnError>,
