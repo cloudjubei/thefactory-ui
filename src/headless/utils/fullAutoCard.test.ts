@@ -49,7 +49,7 @@ const DECLINE: SupervisorAction = {
   what: 'Full auto answered “Live check” with Decline',
   runId: 'run-2',
   choice: 'decline',
-  result: 'Filed “Live checks need a token in CI”\nFiled “Skip live tests without a token”',
+  result: 'Live checks need a token in CI\nSkip live tests without a token',
   fullAuto: {
     stopKind: 'permission',
     decision: 'act',
@@ -135,8 +135,8 @@ describe('fullAutoCardView', () => {
       ['T2', false],
     ])
     expect(card.filed).toEqual([
-      'Filed “Live checks need a token in CI”',
-      'Filed “Skip live tests without a token”',
+      'Live checks need a token in CI',
+      'Skip live tests without a token',
     ])
     expect(card.scope).toBeUndefined()
   })
