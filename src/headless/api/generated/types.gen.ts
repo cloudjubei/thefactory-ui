@@ -4577,6 +4577,16 @@ export type Chat = {
   updatedAt?: string
 }
 
+export type SettleInterruptedToolCallsOptions = {
+  markedBefore?: string
+  includePending?: boolean
+}
+
+export type SettledToolMessages = {
+  messages: Array<CompletionMessage>
+  settled: number
+}
+
 export type ChatSummary = {
   title?: string
   contextBoundary?: {
@@ -4639,6 +4649,7 @@ export type ChatSummary = {
   messageCount: number
   messageTimes: Array<string | unknown>
   needsYouTimes: Array<string | unknown>
+  interruptedToolCalls: number
 }
 
 export type ChatAppNotePageInput = {
@@ -39878,8 +39889,19 @@ export type SupervisorAnswered = {
   choice: ProcessParkAction
 }
 
+export type SupervisorTreeRef = {
+  kind: 'run' | 'group'
+  id: string
+}
+
+export type SupervisorTreeBelow = {
+  runIds: Array<string>
+  groupRunIds: Array<string>
+}
+
 export type SupervisorSweepInput = {
   runs: Array<ProcessRun>
+  groupRuns?: Array<ProcessGroupRun>
   asks?: Array<SupervisorAsk>
   queue?: {
     queue: WorkQueue
@@ -78178,6 +78200,7 @@ export type ListChatSummariesResponses = {
     messageCount: number
     messageTimes: Array<string | unknown>
     needsYouTimes: Array<string | unknown>
+    interruptedToolCalls: number
   }>
 }
 
@@ -78263,6 +78286,7 @@ export type GetChatSummaryResponses = {
     messageCount: number
     messageTimes: Array<string | unknown>
     needsYouTimes: Array<string | unknown>
+    interruptedToolCalls: number
   }
 }
 

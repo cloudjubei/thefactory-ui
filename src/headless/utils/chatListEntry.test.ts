@@ -33,6 +33,7 @@ const summary = (n: number, updatedAt = 'u1'): ChatSummaryLike => ({
   messageCount: n,
   messageTimes: Array.from({ length: n }, (_, i) => `t${i}`),
   needsYouTimes: [],
+  interruptedToolCalls: 0,
 })
 
 describe('chat list entries', () => {
