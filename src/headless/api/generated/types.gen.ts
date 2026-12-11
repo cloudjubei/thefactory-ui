@@ -1945,6 +1945,7 @@ export type ProcessManagerEscalationReason =
   | 'not-started'
   | 'circling'
   | 'cross-project'
+  | 'budget'
 
 export type ProcessParkAction = ProcessResumeChoice | 'delegate' | 'recover'
 
@@ -1985,6 +1986,7 @@ export type ProcessManagerEscalation = {
     | 'not-started'
     | 'circling'
     | 'cross-project'
+    | 'budget'
   what: string
   found: string
   tried: Array<string>
@@ -21717,12 +21719,24 @@ export type ProcessManagerSettings = {
     model?: string
     effort?: string
   }
+  fallbackModel?: {
+    runner: 'cli' | 'api'
+    cli?: string
+    model?: string
+    effort?: string
+  }
   limits: ProcessManagerLimits
   autonomy: ProcessManagerAutonomy
 }
 
 export type ProcessManagerSettingsInput = {
   model?: {
+    runner: 'cli' | 'api'
+    cli?: string
+    model?: string
+    effort?: string
+  }
+  fallbackModel?: {
     runner: 'cli' | 'api'
     cli?: string
     model?: string
@@ -21737,14 +21751,53 @@ export type ProcessManagerSettingsInput = {
   autonomy?: 'recommend' | 'act' | 'fullAuto'
 }
 
-export type ProcessManagerStarter = 'person' | 'supervisor'
+export type ProcessManagerLimitKey = 'turns' | 'spendUsd' | 'wallClockMs' | 'questions'
 
-export type ProcessManagerSignature = {
+export type ProcessManagerBudget = {
+  limits: ProcessManagerLimits
+  used: ProcessManagerLimits
+  exhausted?: 'turns' | 'spendUsd' | 'wallClockMs' | 'questions'
+  compact: boolean
+}
+
+export type ProcessManagerStaleTurnRecord = {
   runId: string
+  parkedAt: number
+  signature: string
   stepId?: string
-  reason: ProcessParkReason
-  failureKeys: Array<string>
-  tip?: string
+  startedAt: number
+  at: number
+}
+
+export type ProcessManagerWaitingAsk = {
+  actionId: string
+  toolName: string
+  kind: string
+  at: number
+}
+
+export type ProcessManagerTurn = {
+  runId: string
+  parkedAt: number
+  signature: string
+  startedAt: number
+  chatContextId: string
+  waitingOn?: Array<ProcessManagerWaitingAsk>
+  resumedAt?: number
+  hintsGiven?: Array<string>
+}
+
+export type ProcessManagerClaim = {
+  runId: string
+  parkedAt: number
+  at: number
+}
+
+export type ProcessManagerStandDown = {
+  runId: string
+  parkedAt: number
+  at: number
+  by: 'person-message' | 'person-answer'
 }
 
 export type ProcessManagerHoldResume = 'retry' | 'update-base' | 'resolved'
@@ -21778,6 +21831,414 @@ export type ProcessManagerHold = {
   byPerson?: boolean
 }
 
+export type ProcessManagerCauseOffer = {
+  runId: string
+  parkedAt: number
+  at: number
+  cause: {
+    projectId: string
+    kind: ProcessManagerCauseKind
+    missing: string
+    evidence: string
+    path?: string
+  }
+}
+
+export type ProcessManagerHoldStuck = 'with-person' | 'waits-on-holder'
+
+export type ProcessManagerReleasedHold = {
+  runId: string
+  parkedAt: number
+  dependsOn:
+    | {
+        kind: 'run'
+        runId: string
+      }
+    | {
+        kind: 'feature-request'
+        requestId: string
+        projectId?: string
+      }
+    | {
+        kind: 'base-fix'
+        sha: string
+      }
+    | {
+        kind: 'stop-cause'
+        key: string
+        runId: string
+        detail: string
+      }
+  resume: 'retry' | 'update-base' | 'resolved'
+  stuck: 'with-person' | 'waits-on-holder'
+  releasedAt: number
+}
+
+export type ProcessManagerLastEscalation = {
+  signature: string
+  at: number
+}
+
+export type ProcessManagerCauseChange = {
+  runId: string
+  parkedAt: number
+  at: number
+  why: string
+}
+
+export type ProcessManagerTurnCost = {
+  runId: string
+  parkedAt: number
+  turnStartedAt: number
+  from: number
+  to: number
+  cost?: {
+    costUsd?: number
+    unpricedTokens?: number
+    includedTokens?: number
+    listCostUsd?: number
+    byModel?: Array<ModelSpend>
+  }
+  time?: {
+    agentMs: number
+    thinkingMs: number
+    toolMs: number
+    systemMs: number
+    otherMs: number
+    tools: Array<ProcessToolTime>
+  }
+}
+
+export type ProcessRunManager = {
+  interventions?: Array<ProcessManagerIntervention>
+  staleTurns?: Array<ProcessManagerStaleTurnRecord>
+  turn?: {
+    runId: string
+    parkedAt: number
+    signature: string
+    startedAt: number
+    chatContextId: string
+    waitingOn?: Array<ProcessManagerWaitingAsk>
+    resumedAt?: number
+    hintsGiven?: Array<string>
+  }
+  claim?: {
+    runId: string
+    parkedAt: number
+    at: number
+  }
+  standDown?: {
+    runId: string
+    parkedAt: number
+    at: number
+    by: 'person-message' | 'person-answer'
+  }
+  hold?: {
+    runId: string
+    parkedAt: number
+    dependsOn:
+      | {
+          kind: 'run'
+          runId: string
+        }
+      | {
+          kind: 'feature-request'
+          requestId: string
+          projectId?: string
+        }
+      | {
+          kind: 'base-fix'
+          sha: string
+        }
+      | {
+          kind: 'stop-cause'
+          key: string
+          runId: string
+          detail: string
+        }
+    resume: 'retry' | 'update-base' | 'resolved'
+    why: string
+    at: number
+    byPerson?: boolean
+  }
+  causeOffer?: {
+    runId: string
+    parkedAt: number
+    at: number
+    cause: {
+      projectId: string
+      kind: ProcessManagerCauseKind
+      missing: string
+      evidence: string
+      path?: string
+    }
+  }
+  releasedHold?: {
+    runId: string
+    parkedAt: number
+    dependsOn:
+      | {
+          kind: 'run'
+          runId: string
+        }
+      | {
+          kind: 'feature-request'
+          requestId: string
+          projectId?: string
+        }
+      | {
+          kind: 'base-fix'
+          sha: string
+        }
+      | {
+          kind: 'stop-cause'
+          key: string
+          runId: string
+          detail: string
+        }
+    resume: 'retry' | 'update-base' | 'resolved'
+    stuck: 'with-person' | 'waits-on-holder'
+    releasedAt: number
+  }
+  escalation?: {
+    runId: string
+    parkedAt: number
+    at: number
+    signature: string
+    why:
+      | 'credentials'
+      | 'permission'
+      | 'spend'
+      | 'scope'
+      | 'destructive'
+      | 'repeated-failure'
+      | 'guard-limit'
+      | 'out-of-turns'
+      | 'judgement'
+      | 'hold-timeout'
+      | 'no-decision'
+      | 'not-started'
+      | 'circling'
+      | 'cross-project'
+      | 'budget'
+    what: string
+    found: string
+    tried: Array<string>
+    recommendation: string
+    recommendedChoice?: ProcessResumeChoice | 'delegate' | 'recover'
+    answers?: Array<ProcessManagerAnswer>
+    hostAnswers?: true
+    moreTries?: {
+      verdict: 'helps' | 'pointless'
+      why: string
+    }
+    startError?: string
+    handover?: {
+      said?: Array<string>
+      wrote?: Array<string>
+      tools?: Array<ProcessHandoverToolResult>
+      leftOpen?: Array<string>
+      running?: Array<string>
+    }
+  }
+  lastEscalated?: {
+    signature: string
+    at: number
+  }
+  causeChanged?: {
+    runId: string
+    parkedAt: number
+    at: number
+    why: string
+  }
+  relooked?: {
+    runId: string
+    parkedAt: number
+  }
+  turnCosts?: Array<ProcessManagerTurnCost>
+  preRead?: {
+    runId: string
+    parkedAt: number
+    at: number
+    summary: string
+    items: Array<ProcessManagerNeedsYouFinding>
+  }
+  reversedKeys?: Array<string>
+  questions?: number
+}
+
+export type ProcessManagerBudgetInput = {
+  limits: ProcessManagerLimits
+  manager?: {
+    interventions?: Array<ProcessManagerIntervention>
+    staleTurns?: Array<ProcessManagerStaleTurnRecord>
+    turn?: {
+      runId: string
+      parkedAt: number
+      signature: string
+      startedAt: number
+      chatContextId: string
+      waitingOn?: Array<ProcessManagerWaitingAsk>
+      resumedAt?: number
+      hintsGiven?: Array<string>
+    }
+    claim?: {
+      runId: string
+      parkedAt: number
+      at: number
+    }
+    standDown?: {
+      runId: string
+      parkedAt: number
+      at: number
+      by: 'person-message' | 'person-answer'
+    }
+    hold?: {
+      runId: string
+      parkedAt: number
+      dependsOn:
+        | {
+            kind: 'run'
+            runId: string
+          }
+        | {
+            kind: 'feature-request'
+            requestId: string
+            projectId?: string
+          }
+        | {
+            kind: 'base-fix'
+            sha: string
+          }
+        | {
+            kind: 'stop-cause'
+            key: string
+            runId: string
+            detail: string
+          }
+      resume: 'retry' | 'update-base' | 'resolved'
+      why: string
+      at: number
+      byPerson?: boolean
+    }
+    causeOffer?: {
+      runId: string
+      parkedAt: number
+      at: number
+      cause: {
+        projectId: string
+        kind: ProcessManagerCauseKind
+        missing: string
+        evidence: string
+        path?: string
+      }
+    }
+    releasedHold?: {
+      runId: string
+      parkedAt: number
+      dependsOn:
+        | {
+            kind: 'run'
+            runId: string
+          }
+        | {
+            kind: 'feature-request'
+            requestId: string
+            projectId?: string
+          }
+        | {
+            kind: 'base-fix'
+            sha: string
+          }
+        | {
+            kind: 'stop-cause'
+            key: string
+            runId: string
+            detail: string
+          }
+      resume: 'retry' | 'update-base' | 'resolved'
+      stuck: 'with-person' | 'waits-on-holder'
+      releasedAt: number
+    }
+    escalation?: {
+      runId: string
+      parkedAt: number
+      at: number
+      signature: string
+      why:
+        | 'credentials'
+        | 'permission'
+        | 'spend'
+        | 'scope'
+        | 'destructive'
+        | 'repeated-failure'
+        | 'guard-limit'
+        | 'out-of-turns'
+        | 'judgement'
+        | 'hold-timeout'
+        | 'no-decision'
+        | 'not-started'
+        | 'circling'
+        | 'cross-project'
+        | 'budget'
+      what: string
+      found: string
+      tried: Array<string>
+      recommendation: string
+      recommendedChoice?: ProcessResumeChoice | 'delegate' | 'recover'
+      answers?: Array<ProcessManagerAnswer>
+      hostAnswers?: true
+      moreTries?: {
+        verdict: 'helps' | 'pointless'
+        why: string
+      }
+      startError?: string
+      handover?: {
+        said?: Array<string>
+        wrote?: Array<string>
+        tools?: Array<ProcessHandoverToolResult>
+        leftOpen?: Array<string>
+        running?: Array<string>
+      }
+    }
+    lastEscalated?: {
+      signature: string
+      at: number
+    }
+    causeChanged?: {
+      runId: string
+      parkedAt: number
+      at: number
+      why: string
+    }
+    relooked?: {
+      runId: string
+      parkedAt: number
+    }
+    turnCosts?: Array<ProcessManagerTurnCost>
+    preRead?: {
+      runId: string
+      parkedAt: number
+      at: number
+      summary: string
+      items: Array<ProcessManagerNeedsYouFinding>
+    }
+    reversedKeys?: Array<string>
+    questions?: number
+  }
+  contextFill?: number
+}
+
+export type ProcessManagerStarter = 'person' | 'supervisor'
+
+export type ProcessManagerSignature = {
+  runId: string
+  stepId?: string
+  reason: ProcessParkReason
+  failureKeys: Array<string>
+  tip?: string
+}
+
 export type ProcessManagerCauseProject = {
   id: string
   root?: string
@@ -21806,19 +22267,6 @@ export type ProcessManagerCauseStop = {
   projectId: string
   stepName: string
   message: string
-}
-
-export type ProcessManagerCauseOffer = {
-  runId: string
-  parkedAt: number
-  at: number
-  cause: {
-    projectId: string
-    kind: ProcessManagerCauseKind
-    missing: string
-    evidence: string
-    path?: string
-  }
 }
 
 export type ProcessStopCauseKind =
@@ -22817,267 +23265,6 @@ export type ProcessRunCarriedOutChange = {
   entryId: string
 }
 
-export type ProcessManagerStaleTurnRecord = {
-  runId: string
-  parkedAt: number
-  signature: string
-  stepId?: string
-  startedAt: number
-  at: number
-}
-
-export type ProcessManagerWaitingAsk = {
-  actionId: string
-  toolName: string
-  kind: string
-  at: number
-}
-
-export type ProcessManagerTurn = {
-  runId: string
-  parkedAt: number
-  signature: string
-  startedAt: number
-  chatContextId: string
-  waitingOn?: Array<ProcessManagerWaitingAsk>
-  resumedAt?: number
-  hintsGiven?: Array<string>
-}
-
-export type ProcessManagerClaim = {
-  runId: string
-  parkedAt: number
-  at: number
-}
-
-export type ProcessManagerStandDown = {
-  runId: string
-  parkedAt: number
-  at: number
-  by: 'person-message' | 'person-answer'
-}
-
-export type ProcessManagerHoldStuck = 'with-person' | 'waits-on-holder'
-
-export type ProcessManagerReleasedHold = {
-  runId: string
-  parkedAt: number
-  dependsOn:
-    | {
-        kind: 'run'
-        runId: string
-      }
-    | {
-        kind: 'feature-request'
-        requestId: string
-        projectId?: string
-      }
-    | {
-        kind: 'base-fix'
-        sha: string
-      }
-    | {
-        kind: 'stop-cause'
-        key: string
-        runId: string
-        detail: string
-      }
-  resume: 'retry' | 'update-base' | 'resolved'
-  stuck: 'with-person' | 'waits-on-holder'
-  releasedAt: number
-}
-
-export type ProcessManagerLastEscalation = {
-  signature: string
-  at: number
-}
-
-export type ProcessManagerCauseChange = {
-  runId: string
-  parkedAt: number
-  at: number
-  why: string
-}
-
-export type ProcessManagerTurnCost = {
-  runId: string
-  parkedAt: number
-  turnStartedAt: number
-  from: number
-  to: number
-  cost?: {
-    costUsd?: number
-    unpricedTokens?: number
-    includedTokens?: number
-    listCostUsd?: number
-    byModel?: Array<ModelSpend>
-  }
-  time?: {
-    agentMs: number
-    thinkingMs: number
-    toolMs: number
-    systemMs: number
-    otherMs: number
-    tools: Array<ProcessToolTime>
-  }
-}
-
-export type ProcessRunManager = {
-  interventions?: Array<ProcessManagerIntervention>
-  staleTurns?: Array<ProcessManagerStaleTurnRecord>
-  turn?: {
-    runId: string
-    parkedAt: number
-    signature: string
-    startedAt: number
-    chatContextId: string
-    waitingOn?: Array<ProcessManagerWaitingAsk>
-    resumedAt?: number
-    hintsGiven?: Array<string>
-  }
-  claim?: {
-    runId: string
-    parkedAt: number
-    at: number
-  }
-  standDown?: {
-    runId: string
-    parkedAt: number
-    at: number
-    by: 'person-message' | 'person-answer'
-  }
-  hold?: {
-    runId: string
-    parkedAt: number
-    dependsOn:
-      | {
-          kind: 'run'
-          runId: string
-        }
-      | {
-          kind: 'feature-request'
-          requestId: string
-          projectId?: string
-        }
-      | {
-          kind: 'base-fix'
-          sha: string
-        }
-      | {
-          kind: 'stop-cause'
-          key: string
-          runId: string
-          detail: string
-        }
-    resume: 'retry' | 'update-base' | 'resolved'
-    why: string
-    at: number
-    byPerson?: boolean
-  }
-  causeOffer?: {
-    runId: string
-    parkedAt: number
-    at: number
-    cause: {
-      projectId: string
-      kind: ProcessManagerCauseKind
-      missing: string
-      evidence: string
-      path?: string
-    }
-  }
-  releasedHold?: {
-    runId: string
-    parkedAt: number
-    dependsOn:
-      | {
-          kind: 'run'
-          runId: string
-        }
-      | {
-          kind: 'feature-request'
-          requestId: string
-          projectId?: string
-        }
-      | {
-          kind: 'base-fix'
-          sha: string
-        }
-      | {
-          kind: 'stop-cause'
-          key: string
-          runId: string
-          detail: string
-        }
-    resume: 'retry' | 'update-base' | 'resolved'
-    stuck: 'with-person' | 'waits-on-holder'
-    releasedAt: number
-  }
-  escalation?: {
-    runId: string
-    parkedAt: number
-    at: number
-    signature: string
-    why:
-      | 'credentials'
-      | 'permission'
-      | 'spend'
-      | 'scope'
-      | 'destructive'
-      | 'repeated-failure'
-      | 'guard-limit'
-      | 'out-of-turns'
-      | 'judgement'
-      | 'hold-timeout'
-      | 'no-decision'
-      | 'not-started'
-      | 'circling'
-      | 'cross-project'
-    what: string
-    found: string
-    tried: Array<string>
-    recommendation: string
-    recommendedChoice?: ProcessResumeChoice | 'delegate' | 'recover'
-    answers?: Array<ProcessManagerAnswer>
-    hostAnswers?: true
-    moreTries?: {
-      verdict: 'helps' | 'pointless'
-      why: string
-    }
-    startError?: string
-    handover?: {
-      said?: Array<string>
-      wrote?: Array<string>
-      tools?: Array<ProcessHandoverToolResult>
-      leftOpen?: Array<string>
-      running?: Array<string>
-    }
-  }
-  lastEscalated?: {
-    signature: string
-    at: number
-  }
-  causeChanged?: {
-    runId: string
-    parkedAt: number
-    at: number
-    why: string
-  }
-  relooked?: {
-    runId: string
-    parkedAt: number
-  }
-  turnCosts?: Array<ProcessManagerTurnCost>
-  preRead?: {
-    runId: string
-    parkedAt: number
-    at: number
-    summary: string
-    items: Array<ProcessManagerNeedsYouFinding>
-  }
-  reversedKeys?: Array<string>
-}
-
 export type ProcessRunSupervisorOff = {
   at: number
 }
@@ -23857,6 +24044,7 @@ export type ProcessRun = {
         | 'not-started'
         | 'circling'
         | 'cross-project'
+        | 'budget'
       what: string
       found: string
       tried: Array<string>
@@ -23900,6 +24088,7 @@ export type ProcessRun = {
       items: Array<ProcessManagerNeedsYouFinding>
     }
     reversedKeys?: Array<string>
+    questions?: number
   }
   supervisorOff?: {
     at: number
@@ -25127,6 +25316,7 @@ export type ProcessManagerReleasedHoldInput = {
           | 'not-started'
           | 'circling'
           | 'cross-project'
+          | 'budget'
         what: string
         found: string
         tried: Array<string>
@@ -25170,6 +25360,7 @@ export type ProcessManagerReleasedHoldInput = {
         items: Array<ProcessManagerNeedsYouFinding>
       }
       reversedKeys?: Array<string>
+      questions?: number
     }
   }
   holder?: {
@@ -25475,6 +25666,7 @@ export type ProcessManagerHoldRun = {
         | 'not-started'
         | 'circling'
         | 'cross-project'
+        | 'budget'
       what: string
       found: string
       tried: Array<string>
@@ -25518,6 +25710,7 @@ export type ProcessManagerHoldRun = {
       items: Array<ProcessManagerNeedsYouFinding>
     }
     reversedKeys?: Array<string>
+    questions?: number
   }
 } & {
   park?: {
@@ -25929,6 +26122,7 @@ export type ProcessManagerRun = {
         | 'not-started'
         | 'circling'
         | 'cross-project'
+        | 'budget'
       what: string
       found: string
       tried: Array<string>
@@ -25972,6 +26166,7 @@ export type ProcessManagerRun = {
       items: Array<ProcessManagerNeedsYouFinding>
     }
     reversedKeys?: Array<string>
+    questions?: number
   }
 }
 
@@ -26322,6 +26517,7 @@ export type ProcessManagerCardStandingRun = {
         | 'not-started'
         | 'circling'
         | 'cross-project'
+        | 'budget'
       what: string
       found: string
       tried: Array<string>
@@ -26365,6 +26561,7 @@ export type ProcessManagerCardStandingRun = {
       items: Array<ProcessManagerNeedsYouFinding>
     }
     reversedKeys?: Array<string>
+    questions?: number
   }
   needsYouResolutions?: {
     [key: string]: ProcessNeedsYouResolution
@@ -26486,6 +26683,7 @@ export type ProcessManagerBriefInput = {
           | 'not-started'
           | 'circling'
           | 'cross-project'
+          | 'budget'
         what: string
         found: string
         tried: Array<string>
@@ -26529,6 +26727,7 @@ export type ProcessManagerBriefInput = {
         items: Array<ProcessManagerNeedsYouFinding>
       }
       reversedKeys?: Array<string>
+      questions?: number
     }
   } & {
     storyId?: string
@@ -47382,6 +47581,7 @@ export type ProcessRunChatState = {
           | 'not-started'
           | 'circling'
           | 'cross-project'
+          | 'budget'
         what: string
         found: string
         tried: Array<string>
@@ -47425,6 +47625,7 @@ export type ProcessRunChatState = {
         items: Array<ProcessManagerNeedsYouFinding>
       }
       reversedKeys?: Array<string>
+      questions?: number
     }
     supervisorOff?: {
       at: number
@@ -48883,6 +49084,7 @@ export type ProcessRunSummary = {
         | 'not-started'
         | 'circling'
         | 'cross-project'
+        | 'budget'
       what: string
       found: string
       tried: Array<string>
@@ -48918,6 +49120,7 @@ export type ProcessRunSummary = {
       parkedAt: number
     }
     reversedKeys?: Array<string>
+    questions?: number
   }
 }
 
@@ -56927,6 +57130,12 @@ export type StartProcessRunData = {
     supervisor?: boolean
     manager?: {
       model?: {
+        runner: 'cli' | 'api'
+        cli?: string
+        model?: string
+        effort?: string
+      }
+      fallbackModel?: {
         runner: 'cli' | 'api'
         cli?: string
         model?: string
@@ -94327,6 +94536,12 @@ export type RunGroupStoryData = {
     supervisor?: boolean
     manager?: {
       model?: {
+        runner: 'cli' | 'api'
+        cli?: string
+        model?: string
+        effort?: string
+      }
+      fallbackModel?: {
         runner: 'cli' | 'api'
         cli?: string
         model?: string
