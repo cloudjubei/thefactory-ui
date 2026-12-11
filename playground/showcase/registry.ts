@@ -44,6 +44,7 @@ import { SUPERVISOR_QUEUE_SCENES } from '../scenes/supervisorQueue'
 import { RUN_SUPERVISOR_SWITCH_SCENES } from '../scenes/runSupervisorSwitch'
 import { LAUNCH_MANAGER_SCENES } from '../scenes/launchManager'
 import { MANAGER_TAB_SCENES } from '../scenes/managerTab'
+import { FULL_AUTO_SCENES } from '../scenes/fullAuto'
 import { CHECKS_UNFINISHED_SCENES } from '../scenes/checksUnfinished'
 import { SIGNOFF_ANSWER_IN_VIEW_SCENES } from '../scenes/signoffAnswerInView'
 import { COMMIT_CHECKS_SCENES } from '../scenes/commitChecks'
@@ -259,6 +260,7 @@ export const SCENES: readonly Scene[] = [
   ...RUN_SUPERVISOR_SWITCH_SCENES,
   ...LAUNCH_MANAGER_SCENES,
   ...MANAGER_TAB_SCENES,
+  ...FULL_AUTO_SCENES,
   ...COMMIT_RECEIPT_SCENES,
   ...CHAT_PAUSED_RUN_SCENES,
   ...FEATURE_REQUEST_CARD_SCENES,

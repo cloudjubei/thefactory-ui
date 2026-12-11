@@ -95,8 +95,17 @@ export function parkNoteRequired(
   return PARK_NOTE_REQUIRED_CHOICES.has(choice) || offer?.noteRequired === true
 }
 
-/** The composer's words for answering a waiting agent: an answer to a question, else more info. */
-export function waitingNoteCopy(kind: ProcessWaitingKind): ParkNoteCopy {
+/**
+ * The composer's words for answering a waiting agent: why, under the choice's
+ * own name, when it is declined or its feature deferred; else an answer to a
+ * question, else more info. Pure.
+ */
+export function waitingNoteCopy(
+  kind: ProcessWaitingKind,
+  choice?: ProcessParkAction,
+): ParkNoteCopy {
+  if (choice === 'decline') return DECLINE_NOTE_COPY
+  if (choice === 'defer') return DEFER_NOTE_COPY
   return WAITING_NOTE_COPY[kind]
 }
 

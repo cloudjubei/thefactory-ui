@@ -156,6 +156,13 @@ describe('waitingNoteCopy', () => {
       })
     }
   })
+
+  it('asks why under the choice’s own name when a permission is declined or a blocked feature deferred', () => {
+    expect(waitingNoteCopy('permission', 'decline')).toBe(DECLINE_NOTE_COPY)
+    expect(waitingNoteCopy('blocker', 'defer')).toBe(DEFER_NOTE_COPY)
+    expect(waitingNoteCopy('blocker', 'more-info')).toEqual(waitingNoteCopy('blocker'))
+    expect(waitingNoteCopy('question', 'retry')).toEqual(waitingNoteCopy('question'))
+  })
 })
 
 describe('PARK_NOTE_COPY', () => {

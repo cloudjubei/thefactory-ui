@@ -2517,7 +2517,7 @@ export function WaitingCard({
         <div className="flex flex-col gap-2.5">
           {noteFor === 'retry' ? retryOptions : null}
           <ParkNoteComposer
-            copy={waitingNoteCopy(view.kind)}
+            copy={waitingNoteCopy(view.kind, noteFor)}
             required={parkNoteRequired(noteFor)}
             {...(answerFiles && answerTakesFiles(noteFor) ? { answerFiles } : {})}
             onSend={(note, _proof, files) =>
