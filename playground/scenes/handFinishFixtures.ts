@@ -1,4 +1,7 @@
-import { PROCESS_MANAGER_INPUT_KEY } from 'thefactory-tools/constants'
+import {
+  DEFAULT_PROCESS_MANAGER_SETTINGS,
+  PROCESS_MANAGER_INPUT_KEY,
+} from 'thefactory-tools/constants'
 import type { ProcessLedgerEntry, ProcessPlan } from 'thefactory-tools/types'
 import type { ProcessManagerEscalationView, ProcessRunWithPause } from 'thefactory-ui/headless'
 import type { FixtureRoutes } from './onFixtures'
@@ -45,7 +48,7 @@ export const HAND_FINISH_RUN: ProcessRunWithPause = {
   scope: { kind: 'project', projectId: 'thefactory-tools' },
   projectId: 'thefactory-tools',
   title: 'One large-file storage interface, local disk first',
-  input: { [PROCESS_MANAGER_INPUT_KEY]: { enabled: false } },
+  input: { [PROCESS_MANAGER_INPUT_KEY]: DEFAULT_PROCESS_MANAGER_SETTINGS },
   status: 'parked',
   loopCounts: {},
   startedAt: STOPPED_AT - 2_400_000,

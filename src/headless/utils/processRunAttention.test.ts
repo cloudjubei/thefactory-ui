@@ -882,7 +882,7 @@ describe('a leg held for its group’s one sign-off', () => {
 
   it('waits whoever has the stop', () => {
     const managed = held({
-      manager: { enabled: true, status: 'looking', stopKey: 'x' } as ProcessRun['manager'],
+      manager: { status: 'looking', stopKey: 'x' } as ProcessRun['manager'],
     })
     expect(processRunAttentionSection(managed, NOW)).toBe('waiting')
   })
