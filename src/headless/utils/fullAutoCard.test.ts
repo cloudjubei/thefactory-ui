@@ -247,6 +247,43 @@ describe('runFullAutoScope', () => {
   })
 })
 
+describe('a group run’s own stop', () => {
+  const GROUP: SupervisorAction = {
+    id: 'fa-group',
+    at: 4_000,
+    kind: 'full-auto',
+    what: 'Full auto answered “Export across projects” with Run this leg again',
+    runId: 'group-1',
+    rootRunId: 'group-1',
+    parkedAt: 3_900,
+    fullAuto: {
+      stopKind: 'other',
+      decision: 'act',
+      groupAnswer: { choice: 'retry-leg', label: 'Run this leg again' },
+      why: 'Run this leg again: once more, as no trigger fired.',
+      evidence: [],
+      checks: ALL_CLEAN,
+      targetKey: 'full-auto:group-1/leg-a:other:retry-leg',
+    },
+  }
+
+  it('shows the answer full auto gave it, with its checks and an undo', () => {
+    expect(fullAutoCardView(GROUP)).toMatchObject({
+      kind: 'answered',
+      headline: 'Run this leg again',
+      undo: 'available',
+    })
+  })
+
+  it('names the answer by its choice when it has no label', () => {
+    const bare = {
+      ...GROUP,
+      fullAuto: { ...GROUP.fullAuto!, groupAnswer: { choice: 'retry-leg' as const } },
+    }
+    expect(fullAutoCardView(bare)!.headline).toBe('retry-leg')
+  })
+})
+
 describe('fullAutoChatCardView', () => {
   const card = {
     kind: 'full-auto' as const,

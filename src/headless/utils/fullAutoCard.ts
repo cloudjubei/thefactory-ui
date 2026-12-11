@@ -78,7 +78,11 @@ export function fullAutoCardView(
     at: action.at,
     kind: answered ? 'answered' : 'escalated',
     stop: FULL_AUTO_STOP_LABELS[record.stopKind],
-    headline: answered && record.answer ? answerHeadline(record.answer) : (fired ?? record.why),
+    headline: !answered
+      ? (fired ?? record.why)
+      : record.answer
+        ? answerHeadline(record.answer)
+        : (record.groupAnswer?.label ?? record.groupAnswer?.choice ?? record.why),
     why: record.why,
     evidence: [...record.evidence],
     checks,
