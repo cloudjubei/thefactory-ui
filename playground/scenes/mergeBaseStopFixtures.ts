@@ -1,4 +1,5 @@
 import {
+  DEFAULT_PROCESS_MANAGER_SETTINGS,
   COLLEAGUE_REVIEW_PROCESS_DEFINITION,
   PROCESS_MANAGER_INPUT_KEY,
 } from 'thefactory-tools/constants'
@@ -144,7 +145,7 @@ const run = (
   projectId: 'coach-be',
   scope: { kind: 'project' as const, projectId: 'coach-be' },
   title: 'Review of COACH-799, round 2',
-  input: { runner: 'api', [PROCESS_MANAGER_INPUT_KEY]: { enabled: false }, ...input },
+  input: { runner: 'api', [PROCESS_MANAGER_INPUT_KEY]: DEFAULT_PROCESS_MANAGER_SETTINGS, ...input },
   ticketReview: { groupId: 'coach', ticketKey: 'COACH-799', round: 2 },
   status: 'parked',
   loopCounts: {},
