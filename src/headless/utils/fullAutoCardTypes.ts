@@ -37,6 +37,8 @@ export interface FullAutoCardView {
   filed: string[]
   undo: FullAutoUndoState
   undoneAt?: number
+  /** Once undone: what the undo reached — the stop back, or what already ran and stays. */
+  undoneDetail?: string
   runId?: string
   rootRunId?: string
   scope?: WorkScope

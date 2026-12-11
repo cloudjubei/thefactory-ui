@@ -20,6 +20,18 @@ export const FULL_AUTO_COPY = {
   triggerTitle: 'Full auto handed this to you on this trigger',
 } as const
 
+/** What undoing a full-auto answer reached, as its card says it: the stop back, or what already ran and stays. */
+export const FULL_AUTO_UNDO_REACHED: Readonly<
+  Record<'reparked' | 'ran' | 'merged', (steps: readonly string[]) => string>
+> = {
+  reparked: () => 'The stop waits for you again.',
+  ran: (steps) =>
+    steps.length > 0
+      ? `Already ran: ${steps.join(', ')}. That stays.`
+      : 'It already ran. That stays.',
+  merged: () => 'Its merge stays: a merge is not undone here.',
+}
+
 /** A stop's kind as a full-auto card names it. */
 export const FULL_AUTO_STOP_LABELS: Readonly<Record<ProcessFullAutoStopKind, string>> = {
   'plan-gate': 'Plan gate',

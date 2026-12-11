@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import { ASK_CASES, FULL_AUTO_CASES, askWaitingView, fullAutoRecord } from './fullAutoFixtures'
+import {
+  ASK_CASES,
+  FULL_AUTO_CASES,
+  RUN_CHAT_FULL_AUTO_CASES,
+  askWaitingView,
+  fullAutoRecord,
+  runChatFullAutoCard,
+} from './fullAutoFixtures'
 import { fullAutoCards, runFullAutoScope } from 'thefactory-ui/headless'
 import { fullAutoRun } from './fullAutoFixtures'
 
@@ -19,6 +26,14 @@ describe('full-auto scene fixtures', () => {
     })
     for (const which of FULL_AUTO_CASES.map((c) => c.id)) {
       expect(fullAutoCards(fullAutoRecord(which).actions).length).toBeGreaterThan(0)
+    }
+  })
+
+  it('write each run-chat case’s card for a full-auto answer of the run', () => {
+    for (const which of RUN_CHAT_FULL_AUTO_CASES.map((c) => c.id)) {
+      const card = runChatFullAutoCard(which)
+      expect(card.kind).toBe('full-auto')
+      expect(card.record.decision).toBe('act')
     }
   })
 })
