@@ -1,18 +1,13 @@
-import { useMemo, useState, type ReactNode } from 'react'
-import type { ChatRecordingRef, VideoMarkedMoment } from 'thefactory-tools/types'
+import { useState, type ReactNode } from 'react'
+import type { ChatRecordingRef } from 'thefactory-tools/types'
 import {
   ProjectsContext,
-  addVideoMark,
-  removeVideoMark,
   restoreUnsent,
-  setVideoMarkNote,
   takeOutgoing,
   type AppNote,
   type ChatDraft,
   type ChatVideoAttachments,
   type ChatVideoDigest,
-  type ChatVideoMarkDraft,
-  type ChatVideoMarks,
 } from 'thefactory-ui/headless'
 import { ChatInput, MessageRow } from 'thefactory-ui/web'
 import type { ChatMessageLike } from '../../src/headless/utils/chatTypes'
@@ -24,12 +19,11 @@ import { CHECKOUT_VIDEO_URL, TIMELINES } from './videoTimelineFixtures'
 import {
   RECORDING,
   RECORDING_CLIP,
-  RECORDING_MARKS,
+  RECORDING_MOMENTS,
   RECORDING_NOTES,
   RECORDING_NO_PROJECT,
   RECORDING_PROJECTS,
   RECORDING_REFUSAL,
-  RECORDING_SENT_MARKS,
   RECORDING_TEXT,
   RECORDING_WITH_NETWORK,
 } from './chatRecordingsFixtures'
@@ -43,25 +37,18 @@ const READY: ChatVideoDigest = {
   ...LANDSCAPE,
 }
 
-function useSceneMarks(initial: ChatVideoMarkDraft[]): ChatVideoMarks {
-  const [items, setItems] = useState(initial)
-  return useMemo(
-    () => ({
-      items,
-      add: (mark) => setItems((prev) => addVideoMark(prev, mark)),
-      setNote: (key, note) => setItems((prev) => setVideoMarkNote(prev, key, note)),
-      remove: (key) => setItems((prev) => removeVideoMark(prev, key)),
-    }),
-    [items],
-  )
-}
-
-const chatWith = (marks?: ChatVideoMarks): ChatVideoAttachments => ({
+const chatWith = (
+  composerNotes?: AppNote[],
+  onChangeComposerNotes?: (notes: AppNote[]) => void,
+  sentNotes?: AppNote[],
+): ChatVideoAttachments => ({
   context: CONTEXT,
   fixedDigests: { [RECORDING_CLIP]: READY },
   fixedMedia: { [RECORDING_CLIP]: { video: CHECKOUT_VIDEO_URL, still: POSTER } },
   fixedTimelines: { [RECORDING_CLIP]: TIMELINES.checkout },
-  ...(marks ? { marks } : {}),
+  ...(composerNotes ? { composerNotes } : {}),
+  ...(onChangeComposerNotes ? { onChangeComposerNotes } : {}),
+  ...(sentNotes ? { sentNotes } : {}),
 })
 
 function Projects({ children }: { children: ReactNode }) {
@@ -80,7 +67,6 @@ function Composer({
   const [text, setText] = useState(draft.text)
   const [notes, setNotes] = useState<AppNote[]>(draft.appNotes ?? [])
   const [recordings, setRecordings] = useState<ChatRecordingRef[]>(draft.recordings ?? [])
-  const marks = useSceneMarks(draft.videoMarks ?? [])
   return (
     <Frame width={720}>
       <Projects>
@@ -101,7 +87,7 @@ function Composer({
           onChangeRecordings={setRecordings}
           recordingsExpanded={expanded}
           getAttachmentPreviewUrl={previewUrl}
-          videoAttachments={chatWith(marks)}
+          videoAttachments={chatWith(notes, setNotes)}
         />
       </Projects>
     </Frame>
@@ -111,8 +97,7 @@ function Composer({
 const draftOf = (recording: ChatRecordingRef, notes: AppNote[] = RECORDING_NOTES): ChatDraft => ({
   text: RECORDING_TEXT,
   attachments: [],
-  videoMarks: RECORDING_MARKS,
-  appNotes: notes,
+  appNotes: [...notes, ...RECORDING_MOMENTS],
   recordings: [recording],
   pending: [],
   paused: false,
@@ -126,20 +111,16 @@ const refusedDraft = (): ChatDraft =>
 
 function Sent({
   recordings,
-  videoMarks = RECORDING_SENT_MARKS,
-  notes = RECORDING_NOTES,
+  notes = [...RECORDING_NOTES, ...RECORDING_MOMENTS],
 }: {
   recordings: ChatRecordingRef[]
-  videoMarks?: VideoMarkedMoment[]
   notes?: AppNote[]
 }) {
-  const marks = useSceneMarks([])
   const msg = {
     id: 'u1',
     role: 'user',
     content: RECORDING_TEXT,
     recordings,
-    videoMarks,
     appNotes: notes,
   } as ChatMessageLike
   return (
@@ -154,7 +135,7 @@ function Sent({
           prevUserMessagesLen={1}
           enhancedTotalLength={1}
           getAttachmentPreviewUrl={previewUrl}
-          videoAttachments={chatWith(marks)}
+          videoAttachments={chatWith(undefined, undefined, notes)}
         />
       </Projects>
     </Frame>
@@ -170,20 +151,20 @@ export const CHAT_RECORDING_SCENES: Scene[] = [
     component: 'ChatInput · ComposerRecordingRows · ComposerEvidenceProject · SentRecordings',
     group: 'Chat',
     description:
-      'Report an issue, Review A, after Open in Assistant: the recording waits in the composer as a note-style row (the clip’s picture and length, Recording · Overseer · <screen>, the marks counted, what goes in the message and what stays in the recording). The chevron opens the marks and a tick per stream; × takes it off. A Project control shows the project the evidence is about and stamps it on the recording and the notes. Once sent, the clip card plays in place, its marks under it, with Kept in the recording and In the message.',
+      'Report an issue, Review A, after Open in Assistant: the recording waits in the composer as a note-style row (the clip’s picture and length, Recording · Overseer · <screen>, the moments noted counted, what goes in the message and what stays in the recording). The moments marked while recording are moment notes on the clip, among the composer’s notes. The chevron opens a tick per stream; × takes the recording and its moment notes off. A Project control shows the project the evidence is about and stamps it on the recording and the notes. Once sent, the clip card plays in place with Kept in the recording and In the message; its moments are notes under the message, and lines under the timeline’s rows.',
     states: [
       {
         id: 'composer-collapsed',
         title: 'Composer, recording folded',
         description:
-          'The row, the two notes for the agent, Project TheFactory UI and the message, as Open in Assistant left them.',
+          'The row (2 notes), the notes for the agent with the two moments on the clip, Project TheFactory UI and the message, as Open in Assistant left them.',
         render: () => <Composer draft={draftOf(RECORDING)} />,
       },
       {
         id: 'composer-expanded',
         title: 'Composer, recording open',
         description:
-          'The chevron open: the two marks with their notes, then In the message with a tick per stream (Video ticked) and Inputs are masked and tokens removed.',
+          'The chevron open: In the message with a tick per stream (Video ticked) and Inputs are masked and tokens removed.',
         render: () => <Composer draft={draftOf(RECORDING)} expanded />,
       },
       {
@@ -204,7 +185,7 @@ export const CHAT_RECORDING_SCENES: Scene[] = [
         id: 'sent-video-only',
         title: 'Sent, video only',
         description:
-          'The clip card plays in place, its marks under it with their notes, Recording · Overseer · TheFactory UI · Home and Kept in the recording: console, network, errors, page changes, diagnostics; then the notes with where they were made.',
+          'The clip card plays in place, Recording · Overseer · TheFactory UI · Home and Kept in the recording: console, network, errors, page changes, diagnostics; then the notes, the clip’s moments among them, with where they were made.',
         render: () => <Sent recordings={[RECORDING]} />,
       },
       {
@@ -221,7 +202,6 @@ export const CHAT_RECORDING_SCENES: Scene[] = [
         render: () => (
           <Sent
             recordings={[{ ...RECORDING, clip: null, streams: ['console', 'network'], ticked: [] }]}
-            videoMarks={[]}
             notes={[]}
           />
         ),
@@ -230,7 +210,7 @@ export const CHAT_RECORDING_SCENES: Scene[] = [
         id: 'refused-send',
         title: 'Send refused, recording kept',
         description:
-          'The send came back refused: the reason over the composer, and the recording, its marks, the notes and the message back where they were.',
+          'The send came back refused: the reason over the composer, and the recording, its moment notes, the other notes and the message back where they were.',
         render: () => <Composer draft={refusedDraft()} notice={RECORDING_REFUSAL} />,
       },
     ],

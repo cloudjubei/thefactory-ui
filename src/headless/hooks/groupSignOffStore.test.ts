@@ -25,6 +25,7 @@ const api = vi.hoisted(() => ({
   addGroupRecordingExtra: vi.fn(),
   editGroupRecordingExtra: vi.fn(),
   removeGroupRecordingExtra: vi.fn(),
+  removeGroupSignOffAttachment: vi.fn(),
 }))
 
 vi.mock('../api/groupSignOffApi', () => api)
@@ -558,11 +559,85 @@ describe('the decision', () => {
     const s = await opened()
     api.bringInGroupSignOffPushed.mockResolvedValueOnce(view('a', { canRetry: false }))
     expect(await s.bringInPushed()).toBe(true)
-    expect(api.bringInGroupSignOffPushed).toHaveBeenCalledWith('g1')
+    expect(api.bringInGroupSignOffPushed).toHaveBeenCalledWith('g1', { decidedVia: 'web' })
     api.bringInGroupSignOffPushed.mockRejectedValueOnce(refused(400, 'No push was refused.'))
     api.readGroupSignOff.mockResolvedValueOnce(view('a'))
     expect(await s.bringInPushed()).toBe(false)
     expect(s.getState().actionError).toBe('No push was refused.')
+  })
+})
+
+describe('bringing in one repo’s pushed commits', () => {
+  it('sends the leg and who asked, shows that repo working at once, and only it', async () => {
+    const s = await opened()
+    const answer = deferred<GroupSignOffData>()
+    api.bringInGroupSignOffPushed.mockReturnValueOnce(answer.promise)
+    const sent = s.bringInPushed('be')
+    expect(s.getState()).toMatchObject({ acting: 'bring-in-pushed', bringingInLeg: 'be' })
+    expect(await s.bringInPushed('web')).toBe(false)
+    answer.resolve(view('a'))
+    expect(await sent).toBe(true)
+    expect(api.bringInGroupSignOffPushed).toHaveBeenCalledTimes(1)
+    expect(api.bringInGroupSignOffPushed).toHaveBeenCalledWith('g1', {
+      legId: 'be',
+      decidedVia: 'web',
+    })
+    expect(s.getState().bringingInLeg).toBeUndefined()
+  })
+})
+
+describe('removing an attachment from the sign-off', () => {
+  const shot = {
+    evidenceId: 'e1',
+    projectId: 'be',
+    name: 'Screen of be',
+    kind: 'screenshot' as const,
+    downloadPath: '/projects/be/evidence/e1/file?download=true',
+  }
+  const other = { ...shot, evidenceId: 'e2', name: 'Screen of web' }
+  const withShots = (attachments = [shot, other]) => view('a', { attachments })
+  const shown = (s: GroupSignOffStore) =>
+    groupSignOffScreen(s.getState().data!, s.getState(), (id) => id).attachments.map(
+      (row) => row.key,
+    )
+  const openedWithShots = async () => {
+    api.readGroupSignOff.mockResolvedValueOnce(withShots())
+    const s = store()
+    await s.refresh()
+    return s
+  }
+
+  it('takes it off the list at once, then shows the sign-off as the host answers', async () => {
+    const s = await openedWithShots()
+    const answer = deferred<GroupSignOffData>()
+    api.removeGroupSignOffAttachment.mockReturnValueOnce(answer.promise)
+    const removing = s.removeAttachment('e1')
+    expect(shown(s)).toEqual(['e2'])
+    answer.resolve(withShots([other]))
+    expect(await removing).toBe(true)
+    expect(api.removeGroupSignOffAttachment).toHaveBeenCalledWith('g1', 'e1')
+    expect(s.getState().removingAttachments).toEqual([])
+    expect(shown(s)).toEqual(['e2'])
+  })
+
+  it('puts it back and says why when refused', async () => {
+    const s = await openedWithShots()
+    api.removeGroupSignOffAttachment.mockRejectedValueOnce(refused(400, 'This sign-off is over.'))
+    expect(await s.removeAttachment('e1')).toBe(false)
+    expect(shown(s)).toEqual(['e1', 'e2'])
+    expect(s.getState().actionError).toBe('This sign-off is over.')
+  })
+
+  it('sends it once however often it is pressed, and nothing for one not listed', async () => {
+    const s = await openedWithShots()
+    const answer = deferred<GroupSignOffData>()
+    api.removeGroupSignOffAttachment.mockReturnValueOnce(answer.promise)
+    const removing = s.removeAttachment('e1')
+    expect(await s.removeAttachment('e1')).toBe(false)
+    expect(await s.removeAttachment('ghost')).toBe(false)
+    answer.resolve(withShots([other]))
+    await removing
+    expect(api.removeGroupSignOffAttachment).toHaveBeenCalledTimes(1)
   })
 })
 
@@ -748,6 +823,67 @@ describe('review handoff delivery', () => {
       await deliveryRequest
     },
   )
+
+  it.each(['ready', 'failed', 'manual-only'] as const)(
+    'records the person’s own post while delivery is %s, showing it pending at once',
+    async (delivery) => {
+      const s = await readyToSend(handoffView(delivery))
+      const pending = deferred<GroupSignOffData>()
+      api.deliverGroupReviewHandoff.mockReturnValueOnce(pending.promise)
+      const link = 'https://acme.slack.com/archives/C1/p1700000600000200'
+
+      const recording = s.deliverHandoff('confirm-manual', `  ${link} `)
+
+      expect(projected(s)).toMatchObject({ pending: 'confirm-manual' })
+      expect(api.deliverGroupReviewHandoff).toHaveBeenCalledWith(
+        'g1',
+        'confirm-manual',
+        'web',
+        link,
+      )
+      pending.resolve(handoffView('posted'))
+      await recording
+    },
+  )
+
+  it('records the person’s own post with no link when none is given', async () => {
+    const s = await readyToSend()
+    api.deliverGroupReviewHandoff.mockResolvedValueOnce(handoffView('manual-confirmed'))
+    await s.deliverHandoff('confirm-manual', '   ')
+    expect(api.deliverGroupReviewHandoff).toHaveBeenCalledWith('g1', 'confirm-manual', 'web')
+  })
+
+  it.each(['blocked', 'uncertain'] as const)(
+    'does not record the person’s own post while delivery is %s',
+    async (delivery) => {
+      const s = await readyToSend(handoffView(delivery))
+      expect(await s.deliverHandoff('confirm-manual')).toBe(false)
+      expect(api.deliverGroupReviewHandoff).not.toHaveBeenCalled()
+    },
+  )
+
+  it('says why a link was refused and keeps Send offered, nothing having been sent', async () => {
+    const s = await readyToSend()
+    const why = 'That message is not in the group’s watched thread.'
+    api.deliverGroupReviewHandoff.mockRejectedValueOnce(refused(400, why))
+    api.readGroupSignOff.mockResolvedValueOnce(handoffView('ready'))
+
+    expect(await s.deliverHandoff('confirm-manual', 'https://acme.slack.com/x')).toBe(false)
+
+    expect(s.getState().actionError).toBe(why)
+    expect(projected(s)).toMatchObject({ delivery: 'ready', action: 'send', ownPost: true })
+  })
+
+  it('reads what was recorded when the answer to the person’s own post is lost', async () => {
+    const s = await readyToSend()
+    api.deliverGroupReviewHandoff.mockRejectedValueOnce(new Error('Network down'))
+    api.readGroupSignOff.mockResolvedValueOnce(handoffView('ready'))
+
+    expect(await s.deliverHandoff('confirm-manual', 'https://acme.slack.com/x')).toBe(false)
+
+    expect(projected(s)).toMatchObject({ delivery: 'uncertain' })
+    expect(projected(s)?.ownPost).toBeUndefined()
+  })
 
   it('marks the request pending synchronously and retries only after a recorded refusal', async () => {
     const s = await readyToSend()

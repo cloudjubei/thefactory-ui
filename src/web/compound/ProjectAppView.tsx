@@ -23,7 +23,11 @@ import {
 } from '../../headless/utils/appBridge'
 import { useAppElementPicker } from '../../headless/hooks/useAppElementPicker'
 import { useAppPagePlaces } from '../../headless/hooks/useAppPagePlaces'
-import { appNoteTargetOfArea, appNoteTargetOfPick } from '../../headless/utils/appNotes'
+import {
+  appNoteTargetBox,
+  appNoteTargetOfArea,
+  appNoteTargetOfPick,
+} from '../../headless/utils/appNotes'
 import {
   APP_NOTE_MIN_MARK_PX,
   APP_POINTING_TEXT,
@@ -257,7 +261,7 @@ export default function ProjectAppView({
     return () => window.removeEventListener('message', onMessage)
   }, [expectedOrigin])
 
-  const draftRect = draft?.target.rect ?? null
+  const draftRect = draft ? appNoteTargetBox(draft.target) : null
   const dragBox = drag ? boxBetween(drag.from, drag.to) : null
   const nextNumber = (pointing?.notes.filter((note) => note.author !== 'agent').length ?? 0) + 1
 

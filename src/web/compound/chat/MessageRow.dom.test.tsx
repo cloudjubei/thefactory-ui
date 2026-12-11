@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { ChatMessageLike } from '../../../headless/utils/chatTypes'
 import MessageRow from './MessageRow'
+import { ChatFileViewingProvider } from './attachments/ChatFileViewingContext'
 
 vi.stubGlobal(
   'ResizeObserver',
@@ -93,5 +94,27 @@ describe('app notes on a message', () => {
   it('shows an agent’s notes on its reply, as the agent’s', () => {
     at({ role: 'assistant', content: 'Here.', appNotes: [{ ...note, author: 'agent' }] })
     expect(screen.getByLabelText('Agent note 1')).toBeTruthy()
+  })
+
+  it('marks the note the chat has open beside it', () => {
+    render(
+      <ChatFileViewingProvider value={{ onOpen: vi.fn(), onOpenNote: vi.fn(), openNoteId: 'n' }}>
+        <MessageRow
+          msg={{ role: 'user', content: '', appNotes: [note, { ...note, id: 'm' }] }}
+          globalIndex={0}
+          totalMessages={1}
+          isThinking={false}
+          isLast
+          prevUserMessagesLen={0}
+          enhancedTotalLength={1}
+        />
+      </ChatFileViewingProvider>,
+    )
+    expect(screen.getByRole('button', { name: 'Open note 1' }).getAttribute('aria-current')).toBe(
+      'true',
+    )
+    expect(
+      screen.getByRole('button', { name: 'Open note 2' }).getAttribute('aria-current'),
+    ).toBeNull()
   })
 })

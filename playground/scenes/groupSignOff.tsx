@@ -46,6 +46,7 @@ import type { StorySignoffExtraChip } from '../../src/web/compound/process/Story
 import type { Scene, SceneState } from '../showcase/types'
 import {
   REVIEW_HANDOFF_CASES,
+  reviewHandoffFixture,
   useReviewHandoffDemo,
   type ReviewHandoffCase,
   HANDOFF_UPLOAD,
@@ -473,6 +474,8 @@ type Board = {
   handoffFlags?: ComponentProps<typeof GroupSignOff>['handoffFlags']
   handoffAdd?: ComponentProps<typeof GroupSignOff>['handoffAdd']
   onComplete?: () => Promise<boolean>
+  onRemoveAttachment?: (evidenceId: string) => Promise<boolean>
+  removeConfirming?: string
 }
 
 function signOffBoard({
@@ -494,6 +497,8 @@ function signOffBoard({
   handoffFlags,
   handoffAdd,
   onComplete = refused,
+  onRemoveAttachment,
+  removeConfirming,
 }: Board) {
   return (
     <GroupSignOff
@@ -508,8 +513,11 @@ function signOffBoard({
       onHoldComplete={refused}
       onResumeComplete={refused}
       onRetry={refused}
+      onBringInPushed={refused}
       onResolveBase={refused}
       onDownload={noop}
+      {...(onRemoveAttachment ? { onRemoveAttachment } : {})}
+      {...(removeConfirming ? { removeConfirming } : {})}
       onOpenRun={noop}
       renderEvidence={evidenceOpening(opens)}
       {...(layout ? { layout } : {})}
@@ -753,6 +761,48 @@ const BE_UP_TO_DATE: GroupSignOffRepo = {
     text: 'Has everything on main and merges cleanly.',
   },
 }
+const BE_PUSHED: GroupSignOffRepo = {
+  ...BE_UP_TO_DATE,
+  baseStanding: { ...BE_UP_TO_DATE.baseStanding!, pushed: { commits: 2, sha: '1a4a545' } },
+  baseStandingView: {
+    ...BE_UP_TO_DATE.baseStandingView!,
+    pushed: {
+      text: '2 commits pushed since publish',
+      bringIn: {
+        label: 'Bring them in',
+        detail:
+          'Their commits are merged into the work, the checks run again, and the pull request is updated. Nothing is merged into the base.',
+      },
+    },
+  },
+}
+const PUSHED_SINCE_PUBLISH = data({
+  ...COMPLETE_READY,
+  canBringInPushed: true,
+  repos: [BE_PUSHED, COMPLETE_READY.repos[1]!],
+})
+const ATTACHMENTS_OPEN = submitted({ status: 'parked' })
+/** The Slack review handoff's preview, with the sign-off's own attachments below it. */
+const handoffWithAttachments = (): GroupSignOffData => {
+  const fixture = reviewHandoffFixture('ready')
+  const { attachments: _files, ...preview } = fixture.reviewHandoff!
+  return { ...fixture, reviewHandoff: preview, attachments: ATTACHMENTS }
+}
+const ATTACHMENTS_DECIDING = data({ ...COMPLETE_READY, attachments: ATTACHMENTS })
+const WEB_PUSHED: GroupSignOffRepo = {
+  ...BE_PUSHED,
+  ...COMPLETE_READY.repos[1]!,
+  baseStanding: BE_PUSHED.baseStanding!,
+  baseStandingView: {
+    ...BE_PUSHED.baseStandingView!,
+    pushed: { ...BE_PUSHED.baseStandingView!.pushed!, text: '1 commit pushed since publish' },
+  },
+}
+const PUSHED_TWO_REPOS = data({
+  ...COMPLETE_READY,
+  canBringInPushed: true,
+  repos: [BE_PUSHED, WEB_PUSHED],
+})
 const BASE_CONFLICT = data({
   ...COMPLETE_READY,
   repos: [BE_CONFLICTS, COMPLETE_READY.repos[1]!],
@@ -1214,7 +1264,9 @@ export const GROUP_SIGN_OFF_SCENES: Scene[] = [
         description:
           id === 'merge-myself'
             ? 'Playground server snapshot of a run awaiting review that Complete is offered on. Merge it myself asks first, then shows the Complete under way. Nothing is merged.'
-            : 'Playground server snapshot. Send simulates a refusal, Retry and Confirm posted start review tracking. No Slack messages are sent.',
+            : id.startsWith('posted-myself') || id === 'recording-own'
+              ? 'Playground server snapshot of “I posted it myself”: with a message link the post is kept as the person’s (ticket moves, replies watched); without one, the note says neither happens. No Slack messages are sent.'
+              : 'Playground server snapshot. Send simulates a refusal, Retry and I posted it myself start review tracking. No Slack messages are sent.',
         render: () => page(<ReviewHandoffBoard key={id} id={id} />),
       })),
       {
@@ -1622,6 +1674,106 @@ export const GROUP_SIGN_OFF_SCENES: Scene[] = [
           page(
             signOffBoard({
               view: data({ ...COMPLETE_READY, repos: [BE_UP_TO_DATE, COMPLETE_READY.repos[1]!] }),
+            }),
+          ),
+      },
+      {
+        id: 'pushed-since-publish',
+        title: 'Commits pushed to a pull request since publish',
+        description:
+          'Someone pushed 2 commits to Backend’s published pull request: its row says so and offers Bring them in, which merges them into the work, runs the checks again and updates the pull request.',
+        render: () => page(signOffBoard({ view: PUSHED_SINCE_PUBLISH })),
+      },
+      {
+        id: 'pushed-bringing-in',
+        title: 'Bringing the pushed commits in',
+        description: 'Shown working at once on the press, before the host answers.',
+        render: () =>
+          page(
+            signOffBoard({
+              view: PUSHED_SINCE_PUBLISH,
+              held: state({ acting: 'bring-in-pushed' }),
+            }),
+          ),
+      },
+      {
+        id: 'pushed-bringing-in-one',
+        title: 'Bringing one repo’s pushed commits in',
+        description:
+          'Two repos were pushed to; Bring them in on acme-web’s row brings in only that repo: its row shows it working at once, the other stays as it was.',
+        render: () =>
+          page(
+            signOffBoard({
+              view: PUSHED_TWO_REPOS,
+              held: state({ acting: 'bring-in-pushed', bringingInLeg: 'acme-web' }),
+            }),
+          ),
+      },
+      {
+        id: 'attachment-remove-deciding',
+        title: 'Attachments before the decision, each with Remove',
+        description:
+          'Before approving, what the pull requests and the Slack post will attach is listed below the ticket update, each with Remove: asked first, gone at once, the record kept.',
+        render: () =>
+          page(signOffBoard({ view: ATTACHMENTS_DECIDING, onRemoveAttachment: refused })),
+      },
+      {
+        id: 'attachment-removing-deciding',
+        title: 'An attachment removed before the decision',
+        description: 'Gone from the list at once on the confirm, before the host answers.',
+        render: () =>
+          page(
+            signOffBoard({
+              view: ATTACHMENTS_DECIDING,
+              held: state({ removingAttachments: ['shot-1'] }),
+              onRemoveAttachment: refused,
+            }),
+          ),
+      },
+      {
+        id: 'attachment-remove-handoff',
+        title: 'Attachments during the Slack review handoff, each with Remove',
+        description:
+          'While the Slack update is previewed, the sign-off’s attachments sit below it with Remove: leaving one out drops it from the preview’s files and the pull requests, its record kept.',
+        render: () =>
+          page(
+            signOffBoard({
+              view: handoffWithAttachments(),
+              onRemoveAttachment: refused,
+            }),
+          ),
+      },
+      {
+        id: 'attachment-remove',
+        title: 'Attachments, each with Remove',
+        description:
+          'While the group is going, each attachment has Remove. It asks first; the record stays filed, and the pull requests and the Slack post leave it out.',
+        render: () => page(signOffBoard({ view: ATTACHMENTS_OPEN, onRemoveAttachment: refused })),
+      },
+      {
+        id: 'attachment-remove-confirm',
+        title: 'Remove an attachment: asked first',
+        overlay: true,
+        description: 'Remove opens a confirm naming the file; Keep closes it, changing nothing.',
+        render: () =>
+          page(
+            signOffBoard({
+              view: ATTACHMENTS_OPEN,
+              onRemoveAttachment: refused,
+              removeConfirming: 'shot-1',
+            }),
+          ),
+      },
+      {
+        id: 'attachment-removing',
+        title: 'An attachment removed',
+        description: 'Gone from the list at once on the confirm, before the host answers.',
+        render: () =>
+          page(
+            signOffBoard({
+              view: ATTACHMENTS_OPEN,
+              held: state({ removingAttachments: ['shot-1'] }),
+              onRemoveAttachment: refused,
             }),
           ),
       },

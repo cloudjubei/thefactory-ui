@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useWebSearchKeys, useWebSearchBrowserSetting } from '../../../headless'
 import { revealStoredWebSearchKey } from '../../../headless/api'
 import { Alert, Button, SecretInput, Switch } from '../..'
+import AttachedHtmlSettings from './AttachedHtmlSettings'
 
 // Three fixed providers we surface (same set as `overseer-local`'s
 // WebSearchSettings). Other provider names backed by the backend are still
@@ -104,6 +105,9 @@ export default function WebSearchSettings() {
         {browserError && (
           <Alert className="mt-2">Couldn’t save that setting: {browserError.message}</Alert>
         )}
+        <div className="mt-5">
+          <AttachedHtmlSettings />
+        </div>
       </div>
     </div>
   )

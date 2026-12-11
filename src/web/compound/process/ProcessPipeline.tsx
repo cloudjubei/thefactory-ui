@@ -1,3 +1,4 @@
+import { PROCESS_RUN_TERMINAL_STATUSES } from 'thefactory-tools/constants'
 import { evidenceHomeOf } from '../../../headless/utils/evidenceHome'
 import { Fragment, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { processRunEntryOf } from '../../../headless/utils/processRunEntry'
@@ -164,6 +165,7 @@ import {
   PROCESS_PARKED_TICK_MS,
   processActionError,
   isStoryPlanningRun,
+  useSignOffFiles,
 } from '../../../headless'
 import { projectRefView } from '../../../headless/utils/ownerTools'
 import Alert from '../../primitives/Alert'
@@ -284,6 +286,7 @@ import { reviewBranchStopRows } from '../../../headless/utils/colleagueReviewBra
 import PublicationChip from './PublicationChip'
 import RunPublishCard from './RunPublishCard'
 import RunSignoffBase from './RunSignoffBase'
+import RunSignOffAttachments from './RunSignOffAttachments'
 import AgentPausePanel, { AgentPauseMarker } from './AgentPauseStep'
 import {
   useAgentPauseDecision,
@@ -420,6 +423,7 @@ function ProcessPipelineAt({
     decideWait,
     decideAgentPause,
   } = own
+  const proofFiles = useSignOffFiles()
   const agentPause = useAgentPauseDecision(heldRun, decideAgentPause)
   const ownRun = agentPause.shownRun
   const answerFiles = useMemo<AnswerFilesSource>(
@@ -621,6 +625,16 @@ function ProcessPipelineAt({
           onTriage: (cards) => void sendToRunChat(runNeedsYouTriageBrief(cards, run.id)),
           offers: { runId: run.id, onChoose: chooseNeedsYouOffer },
           ...(needsYouFocus ? { focus: needsYouFocus } : {}),
+          evidenceStore: evidenceHomeOf(run),
+          ...(PROCESS_RUN_TERMINAL_STATUSES.includes(run.status)
+            ? {}
+            : {
+                proof: {
+                  add: (file, filed) => proofFiles.add({ kind: 'run', runId: run.id }, file, filed),
+                  onSettle: (card, evidenceIds, summary) =>
+                    resolveNeedsYou(card.id, 'resolved', summary, evidenceIds),
+                },
+              }),
         }
       : undefined
   const states = processStepStates(run)
@@ -1107,6 +1121,7 @@ function ProcessPipelineAt({
                       <>
                         <SignoffPublication run={run} />
                         <RunSignoffBase runId={run.id} parkedAt={run.park?.parkedAt} />
+                        <RunSignOffAttachments runId={run.id} parkedAt={run.park?.parkedAt} />
                         <IntegrationResult
                           run={run}
                           embedded
@@ -1141,6 +1156,7 @@ function ProcessPipelineAt({
                         <>
                           <SignoffPublication run={run} />
                           <RunSignoffBase runId={run.id} parkedAt={run.park?.parkedAt} />
+                          <RunSignOffAttachments runId={run.id} parkedAt={run.park?.parkedAt} />
                           <IntegrationResult
                             run={run}
                             embedded

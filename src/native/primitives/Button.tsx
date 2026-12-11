@@ -31,6 +31,8 @@ export interface ButtonProps extends Omit<PressableProps, 'children' | 'style' |
   size?: ButtonSize
   loading?: boolean
   disabled?: boolean
+  /** A toggle: pressed draws it pressed (accent border and tint) and says so; left out, it is no toggle. */
+  pressed?: boolean
   className?: string
   style?: StyleProp<ViewStyle>
   textStyle?: StyleProp<TextStyle>
@@ -208,6 +210,7 @@ const Button = forwardRef<RNView, ButtonProps>(function Button(
     size = 'md',
     loading = false,
     disabled = false,
+    pressed,
     children,
     className,
     style,
@@ -218,6 +221,17 @@ const Button = forwardRef<RNView, ButtonProps>(function Button(
 ) {
   const v = variantStyles(variant)
   const s = sizeStyles(size)
+  const { theme } = useNativeTheme()
+  const toggled: VariantStyle | null = pressed
+    ? {
+        container: {
+          backgroundColor: nativeAlpha(theme.accent.primary, 0.1),
+          borderWidth: 1,
+          borderColor: theme.accent.primary,
+        },
+        text: { color: theme.accent.primary },
+      }
+    : null
   const isDisabled = disabled || loading
 
   return (
@@ -225,20 +239,25 @@ const Button = forwardRef<RNView, ButtonProps>(function Button(
       ref={ref}
       disabled={isDisabled}
       accessibilityRole="button"
-      accessibilityState={{ disabled: isDisabled, busy: loading }}
+      accessibilityState={{
+        disabled: isDisabled,
+        busy: loading,
+        ...(pressed !== undefined ? { selected: pressed } : {}),
+      }}
       className={className}
       // Order matters: size first, variant second (so 'link' can zero out the
       // size's horizontal padding), then the consumer's `style` wins last.
-      style={({ pressed }) => [
+      style={({ pressed: touching }) => [
         {
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'center',
           borderRadius: nativeRadii[2],
-          opacity: isDisabled ? 0.55 : pressed ? 0.8 : 1,
+          opacity: isDisabled ? 0.55 : touching ? 0.8 : 1,
         },
         s.container,
         v.container,
+        toggled?.container,
         style,
       ]}
       {...props}
@@ -266,7 +285,7 @@ const Button = forwardRef<RNView, ButtonProps>(function Button(
           opacity: loading ? 0 : 1,
         }}
       >
-        {renderButtonChildren(children, [s.text, v.text, textStyle])}
+        {renderButtonChildren(children, [s.text, v.text, toggled?.text, textStyle])}
       </View>
     </Pressable>
   )

@@ -29,9 +29,10 @@ describe('AppNoteRows', () => {
     const view = render(<AppNoteRows notes={NOTES} getPictureUrl={getPictureUrl} />)
     expect(view.getByText('2 notes for the agent')).toBeTruthy()
     expect(view.getByText('“Upgrade” button')).toBeTruthy()
-    expect(view.getByText('Pick · Billing')).toBeTruthy()
+    expect(view.getByText('Billing')).toBeTruthy()
+    expect(view.getByText('Pick')).toBeTruthy()
     expect(view.getByText('Area on Billing')).toBeTruthy()
-    expect(view.getByText('Mark · Billing')).toBeTruthy()
+    expect(view.getByText('Mark')).toBeTruthy()
     expect((view.getByLabelText('Note 1 for the agent') as HTMLTextAreaElement).value).toBe(
       'Make it bigger',
     )
@@ -100,6 +101,51 @@ describe('AppNoteRows', () => {
     expect(view.getByLabelText('Agent note 2')).toBeTruthy()
   })
 
+  it('fades the list’s foot while more notes sit below, until scrolled to the end', () => {
+    const view = render(<AppNoteRows notes={NOTES} />)
+    const list = view.getByTestId('app-note-rows-list')
+    Object.defineProperty(list, 'clientHeight', { value: 300, configurable: true })
+    Object.defineProperty(list, 'scrollHeight', { value: 420, configurable: true })
+    fireEvent.scroll(list, { target: { scrollTop: 0 } })
+    expect(view.getByTestId('app-note-rows-more')).toBeTruthy()
+    fireEvent.scroll(list, { target: { scrollTop: 120 } })
+    expect(view.queryByTestId('app-note-rows-more')).toBeNull()
+  })
+
+  it('offers More below while notes sit below, which scrolls the list to its end', () => {
+    const view = render(<AppNoteRows notes={NOTES} />)
+    const list = view.getByTestId('app-note-rows-list')
+    Object.defineProperty(list, 'clientHeight', { value: 300, configurable: true })
+    Object.defineProperty(list, 'scrollHeight', { value: 420, configurable: true })
+    const scrollTo = vi.fn()
+    list.scrollTo = scrollTo
+    fireEvent.scroll(list, { target: { scrollTop: 0 } })
+    fireEvent.click(view.getByRole('button', { name: 'More below' }))
+    expect(scrollTo).toHaveBeenCalledWith({ top: 420, behavior: 'smooth' })
+  })
+
+  it('puts More below under the list, never over its notes; only the fade lies over them', () => {
+    const view = render(<AppNoteRows notes={NOTES} />)
+    const list = view.getByTestId('app-note-rows-list')
+    Object.defineProperty(list, 'clientHeight', { value: 300, configurable: true })
+    Object.defineProperty(list, 'scrollHeight', { value: 420, configurable: true })
+    fireEvent.scroll(list, { target: { scrollTop: 0 } })
+    const fade = view.getByTestId('app-note-rows-fade')
+    expect(fade.className).toContain('pointer-events-none')
+    expect(fade.querySelector('button')).toBeNull()
+    const more = view.getByTestId('app-note-rows-more')
+    expect(more.className).not.toContain('absolute')
+    expect(more.contains(view.getByRole('button', { name: 'More below' }))).toBe(true)
+    expect(list.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    fireEvent.scroll(list, { target: { scrollTop: 120 } })
+    expect(view.queryByTestId('app-note-rows-fade')).toBeNull()
+  })
+
+  it('shows no fade on a list that fits', () => {
+    const view = render(<AppNoteRows notes={NOTES} />)
+    expect(view.queryByTestId('app-note-rows-more')).toBeNull()
+  })
+
   it('shows nothing without notes', () => {
     const view = render(<AppNoteRows notes={[]} />)
     expect(view.container.innerHTML).toBe('')
@@ -114,7 +160,7 @@ describe('AppNoteRows', () => {
     expect(row.className).toContain(
       "@max-[420px]:[grid-template-areas:'num_pic_head_act'_'note_note_note_note']",
     )
-    expect(row.parentElement!.className).toContain('@container')
+    expect(row.closest('[class*="@container"]')).not.toBeNull()
   })
 
   it('without pictures, keeps the same lines with no picture column', () => {
@@ -122,5 +168,47 @@ describe('AppNoteRows', () => {
     expect(view.getAllByRole('listitem')[0]!.className).toContain(
       "@max-[420px]:[grid-template-areas:'num_head_act'_'note_note_note']",
     )
+  })
+
+  it('groups the rows by file, each note keeping the number it was made with', () => {
+    const video = { kind: 'attachment' as const, file: 'a/0a1b31-run.mp4', media: 'video' as const }
+    const image = {
+      kind: 'attachment' as const,
+      file: 'a/0a1b2c-shot.png',
+      media: 'image' as const,
+    }
+    const notes: AppNote[] = [
+      {
+        id: 'v1',
+        projectId: '',
+        comment: '',
+        targets: [{ kind: 'moment', timeSec: 1 }],
+        source: video,
+      },
+      {
+        id: 'i1',
+        projectId: '',
+        comment: '',
+        targets: [{ kind: 'area', rect: { x: 0, y: 0, width: 4, height: 4, space: 'media-px' } }],
+        source: image,
+      },
+      {
+        id: 'v2',
+        projectId: '',
+        comment: '',
+        targets: [{ kind: 'moment', timeSec: 2 }],
+        source: video,
+      },
+    ]
+    const view = render(<AppNoteRows notes={notes} />)
+    expect(view.getAllByRole('group').map((group) => group.getAttribute('aria-label'))).toEqual([
+      'run.mp4 · 2 notes',
+      'shot.png · 1 note',
+    ])
+    expect(
+      view
+        .getAllByLabelText(/^Note \d for the agent$/)
+        .map((box) => box.getAttribute('aria-label')),
+    ).toEqual(['Note 1 for the agent', 'Note 3 for the agent', 'Note 2 for the agent'])
   })
 })

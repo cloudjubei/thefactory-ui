@@ -1,5 +1,7 @@
 import type { ProcessNeedsYouResolution } from 'thefactory-tools/types'
 
+import type { ChatAttachmentFile } from '../api/chatAttachmentUploadTypes'
+import type { HostProofAdd, HostProofDraft, HostProofFeature } from './hostProofTypes'
 import type { RunNeedsYouOfferActions } from './runNeedsYouOffersTypes'
 
 /** What an open card's ✓ records for the person: fine as it is, or the agent's deferral kept. */
@@ -27,6 +29,8 @@ export type NeedsYouCard = {
   outcome: string | undefined
   /** What its ✓ records. */
   resolve: NeedsYouResolveAction
+  /** The filed proof that covers it, by evidence id. */
+  evidenceIds?: string[]
 }
 
 /** The "Needs you" section as cards, with the line its header says. */
@@ -58,4 +62,38 @@ export type RunNeedsYouActions = {
   offers?: RunNeedsYouOfferActions
   /** The item a link opened the run on: the report is shown and the item brought into view, lit. */
   focus?: RunNeedsYouFocus
+  /** The evidence store the run files into (`evidenceHomeOf`): where a covered item's proof is read from. */
+  evidenceStore?: string
+  /** Proof from the person's own machine filed against an item, settling it covered by that proof. */
+  proof?: RunNeedsYouProofActions
+}
+
+/** How a run's "Needs you" cards take proof from the person's own machine. */
+export type RunNeedsYouProofActions = {
+  /** Files one piece of proof under the run being signed off. */
+  add: HostProofAdd
+  /** The run's features, any of which the proof may also prove. */
+  features?: readonly HostProofFeature[]
+  /** The app's file picker, where it has no browser one. */
+  pickFiles?: () => Promise<ChatAttachmentFile[]>
+  /** Settle the item covered by the filed proof, in `summary`'s words: whether it was recorded. */
+  onSettle: (card: NeedsYouCard, evidenceIds: string[], summary: string) => Promise<boolean>
+}
+
+/** Proof being filed for the cards: the form open, the items shown covered while filing, and why one was not. */
+export type NeedsYouProofState = {
+  /** The card whose form is open. */
+  formFor: string | undefined
+  /** The cards shown covered while their proof is filed, by id, with the words it records. */
+  proving: Readonly<Record<string, string>>
+  /** Why a card's proof did not go through, by id. */
+  errors: Readonly<Record<string, string>>
+}
+
+/** Proof for a run's "Needs you" cards, as they file it. */
+export type NeedsYouProof = NeedsYouProofState & {
+  open: (cardId: string) => void
+  close: () => void
+  /** File the form's proof against the card and settle it, shown covered at once. */
+  file: (card: NeedsYouCard, draft: HostProofDraft) => void
 }

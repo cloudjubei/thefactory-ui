@@ -3,10 +3,7 @@ import { IconChevronLeft } from '../../icons'
 import { FullScreenOverlay } from '../../primitives/FullScreenOverlay'
 import VideoTimelineList, { type VideoTimelineListProps } from './VideoTimelineList'
 
-export type VideoTimelineScreenProps = Pick<
-  VideoTimelineListProps,
-  'onMark' | 'markNoteAt' | 'initialMarkSec' | 'initialCloseUpIndex'
-> & {
+export type VideoTimelineScreenProps = Pick<VideoTimelineListProps, 'initialCloseUpIndex'> & {
   isOpen: boolean
   name: string
   view: VideoTimelineView

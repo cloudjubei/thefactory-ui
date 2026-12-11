@@ -611,6 +611,21 @@ describe('processSignOffBaseRows', () => {
     expect(row?.base.badge.tone).toBe('working')
   })
 
+  it('shows bringing in what was pushed working at once for the run asked of, and only it', () => {
+    const pushedView = {
+      ...conflicting.baseStandingView!,
+      pushed: {
+        text: '1 commit pushed since publish',
+        bringIn: { label: 'Bring them in', detail: 'Merged into the work.' },
+      },
+    }
+    const pushed = repo({ ...conflicting, baseStandingView: pushedView })
+    const other = repo({ ...pushed, runId: 'run-api', projectId: 'api' })
+    const rows = processSignOffBaseRows(data(pushed, other), [], [pushed.runId])
+    expect(rows.map((row) => row.base.pushed?.bringIn.busy)).toEqual([true, false])
+    expect(rows[0]?.base.bringIn?.busy).toBe(false)
+  })
+
   it('lists nothing before the delivery is read', () => {
     expect(processSignOffBaseRows(undefined, [])).toEqual([])
   })

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useSyncExternalStore } from 'react'
+import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { ChatRecordingRef } from 'thefactory-tools/types'
 import { getChatContextKey } from 'thefactory-tools/utils'
 import type { ChatContext } from '../api'
@@ -9,12 +9,10 @@ import {
   editPendingMessage,
   enqueueMessage,
   pendingSendNowMode,
-  refuseDraftVideoMark,
   removePendingMessage,
   restoreUnsent,
   setDraftAppNotes,
   setDraftRecordings,
-  setDraftVideoMarks,
   takeOutgoing,
   takePending,
   type ChatDraftTake,
@@ -26,13 +24,6 @@ import type {
   PendingChatMessage,
   PendingSendNowMode,
 } from '../utils/chatDraftTypes'
-import {
-  addVideoMark,
-  removeVideoMark,
-  setVideoMarkNote,
-  videoMarksToSend,
-} from '../utils/videoMarks'
-import type { ChatVideoMarkDraft, ChatVideoMarks } from '../utils/videoMarksTypes'
 
 /** A chat's pending queue, as the composer area shows and drives it. */
 export type ChatPendingQueue = {
@@ -78,17 +69,14 @@ export type UseChatComposer = {
   /** Files on their way into this chat's composer, kept above it so they go on across chat switches. */
   uploads: ChatUploads
   /**
-   * Moments marked on the chat's videos, waiting to go with the next message. Hand it to the
-   * chat's `ChatVideoAttachments` as `marks`, so its players offer the flag.
-   */
-  videoMarks: ChatVideoMarks
-  /**
    * App notes waiting to go with the next message. A note-only send (no text) still goes out.
    * Notes picked while a send is in flight stay; a send that does not reach the server puts its
    * notes back.
    */
   appNotes: AppNote[]
   setAppNotes: (notes: AppNote[]) => void
+  /** Why the last send was refused over one of its notes (`Note 2: …`); gone once the notes change or a send goes through. */
+  noteRefusal: string | null
   /**
    * Recordings kept in this chat, waiting to go with the next message. A recording-only send
    * still goes out; a send that does not reach the server puts them back.
@@ -114,7 +102,6 @@ export type UseChatComposerOptions = {
   onSent?: () => void
 }
 
-const NO_MARKS: ChatVideoMarkDraft[] = []
 const NO_NOTES: AppNote[] = []
 const NO_RECORDINGS: ChatRecordingRef[] = []
 
@@ -191,6 +178,8 @@ export function useChatComposer(
     [attachmentUploads, addAttachment, contextKey],
   )
 
+  const [noteRefusal, setNoteRefusal] = useState<string | null>(null)
+
   const dispatch = useCallback(
     async (take: (prev: ChatDraft) => ChatDraftTake): Promise<boolean> => {
       const ctx = contextRef.current
@@ -201,13 +190,11 @@ export function useChatComposer(
       })
       if (!taken) return false
       const { message } = taken
-      const marks = message.videoMarks ?? NO_MARKS
       const notes = appNotesToSend(message.appNotes ?? NO_NOTES)
       const recordings = message.recordings ?? NO_RECORDINGS
       if (
         message.text.length === 0 &&
         message.attachments.length === 0 &&
-        marks.length === 0 &&
         notes.length === 0 &&
         recordings.length === 0
       ) {
@@ -218,21 +205,18 @@ export function useChatComposer(
       let refusal: string | undefined
       try {
         delivered = await sendMessage(ctx, message.text, message.attachments, {
-          videoMarks: videoMarksToSend(marks),
           ...(notes.length > 0 ? { appNotes: notes } : {}),
           ...(recordings.length > 0 ? { recordings } : {}),
-          onVideoMarkRefused: (reason) => {
+          onAppNoteRefused: (reason) => {
             refusal = reason
           },
         })
       } catch {
         delivered = false
       }
+      setNoteRefusal(delivered ? null : (refusal ?? null))
       if (delivered) return true
-      updateDraftState(ctx, (prev) => {
-        const restored = restoreUnsent(prev, taken!.taken)
-        return refusal ? refuseDraftVideoMark(restored, refusal) : restored
-      })
+      updateDraftState(ctx, (prev) => restoreUnsent(prev, taken!.taken))
       return false
     },
     [sendMessage, updateDraftState],
@@ -244,7 +228,10 @@ export function useChatComposer(
   )
 
   const setAppNotes = useCallback(
-    (appNotes: AppNote[]) => update((prev) => setDraftAppNotes(prev, appNotes)),
+    (appNotes: AppNote[]) => {
+      setNoteRefusal(null)
+      update((prev) => setDraftAppNotes(prev, appNotes))
+    },
     [update],
   )
 
@@ -288,24 +275,6 @@ export function useChatComposer(
   )
 
   const noteItems = draft.appNotes ?? NO_NOTES
-  const markItems = draft.videoMarks ?? NO_MARKS
-  const videoMarks = useMemo<ChatVideoMarks>(
-    () => ({
-      items: markItems,
-      add: (mark) =>
-        update((prev) => setDraftVideoMarks(prev, addVideoMark(prev.videoMarks ?? NO_MARKS, mark))),
-      setNote: (key, note) =>
-        update((prev) =>
-          setDraftVideoMarks(prev, setVideoMarkNote(prev.videoMarks ?? NO_MARKS, key, note)),
-        ),
-      remove: (key) =>
-        update((prev) =>
-          setDraftVideoMarks(prev, removeVideoMark(prev.videoMarks ?? NO_MARKS, key)),
-        ),
-    }),
-    [markItems, update],
-  )
-
   return {
     text: draft.text,
     attachments: draft.attachments,
@@ -313,9 +282,9 @@ export function useChatComposer(
     setAttachments,
     addAttachment,
     uploads,
-    videoMarks,
     appNotes: noteItems,
     setAppNotes,
+    noteRefusal,
     recordings: draft.recordings ?? NO_RECORDINGS,
     setRecordings,
     send,

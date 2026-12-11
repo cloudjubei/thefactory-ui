@@ -16,7 +16,6 @@ vi.mock('../../icons', () => ({
   IconClose: () => null,
   IconVideo: () => null,
 }))
-vi.mock('./ComposerVideoMarks', () => ({ default: () => null }))
 
 afterEach(cleanup)
 

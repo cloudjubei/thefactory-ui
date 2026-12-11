@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Image, Pressable, Text, View } from 'react-native'
 
 import {
@@ -6,27 +6,18 @@ import {
   videoTimelineCloseUps,
   type VideoTimelineGlyph,
   type VideoTimelineMarkLine,
-  type VideoTimelineRow,
   type VideoTimelineView,
 } from '../../../headless'
 import { nativeRadii, nativeSpace } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
-import { IconFlag, IconPlay, IconPointer, IconSoundLevels, IconSpeech } from '../../icons'
-import ActionMenu from '../ActionMenu'
+import { IconFlag, IconPointer, IconSoundLevels, IconSpeech } from '../../icons'
 import VideoCloseUpScreen from './VideoCloseUpScreen'
-import VideoMarkSheet from './VideoMarkSheet'
 
 export interface VideoTimelineListProps {
   view: VideoTimelineView
   /** The row the playhead is at, or -1. */
   playheadIndex: number
   onPlayFrom: (atSec: number) => void
-  /** Given, a long press on a row offers Mark, which puts its moment in the composer. */
-  onMark?: (timeSec: number, note: string) => void
-  /** The note of the mark already waiting at a moment, which Mark opens with. */
-  markNoteAt?: (timeSec: number) => string | undefined
-  /** Opens the long press's sheet on the row at this time, for a showcase view. */
-  initialMenuSec?: number
   /** Opens this close-up's screen, by its place among them all, for a showcase view. */
   initialCloseUpIndex?: number
 }
@@ -107,78 +98,21 @@ function MarkLine({ mark }: { mark: VideoTimelineMarkLine }) {
 /**
  * A video's timeline in time order: each moment's time plays the video from there, the row at the
  * playhead stands out. While it is being made, or when it failed or holds nothing, one line says so.
- * Given `onMark`, a long press on a row offers Play from and Mark, which opens the flag's note
- * sheet. Each close-up opens a screen of its own that steps through them all. The person's marks
- * are lines under the rows they fall in. Native peer of web's `VideoTimelineList`.
+ * Each close-up opens a screen of its own that steps through them all. The moments the chat's
+ * notes point at are lines under the rows they fall in. Native peer of web's `VideoTimelineList`.
  */
 export default function VideoTimelineList({
   view,
   playheadIndex,
   onPlayFrom,
-  onMark,
-  markNoteAt,
-  initialMenuSec,
   initialCloseUpIndex,
 }: VideoTimelineListProps) {
   const { theme } = useNativeTheme()
-  const [menuRow, setMenuRow] = useState<VideoTimelineRow>()
-  const [marking, setMarking] = useState<VideoTimelineRow>()
   const [viewing, setViewing] = useState<number | undefined>(initialCloseUpIndex)
   const closeUps = useMemo(() => videoTimelineCloseUps(view), [view])
-  const rows = view.state === 'rows' ? view.rows : undefined
-
-  useEffect(() => {
-    if (initialMenuSec === undefined || !onMark) return
-    const row = rows?.find((one) => one.timeSec === initialMenuSec)
-    if (row) setMenuRow(row)
-  }, [initialMenuSec, onMark, rows])
 
   const sheets = (
     <>
-      {onMark ? (
-        <>
-          <ActionMenu
-            isOpen={!!menuRow}
-            onClose={() => setMenuRow(undefined)}
-            {...(menuRow ? { title: menuRow.text } : {})}
-            actions={
-              menuRow
-                ? [
-                    {
-                      key: 'play',
-                      label: VIDEO_TIMELINE_TEXT.playFrom(menuRow.time),
-                      icon: <IconPlay size={18} fill={theme.accent.primary} />,
-                      onPress: () => {
-                        setMenuRow(undefined)
-                        onPlayFrom(menuRow.timeSec)
-                      },
-                    },
-                    {
-                      key: 'mark',
-                      label: VIDEO_TIMELINE_TEXT.markFrom(menuRow.time),
-                      icon: <IconFlag size={18} color={theme.accent.primary} />,
-                      onPress: () => {
-                        setMenuRow(undefined)
-                        setMarking(menuRow)
-                      },
-                    },
-                  ]
-                : []
-            }
-          />
-          <VideoMarkSheet
-            isOpen={!!marking}
-            time={marking?.time ?? ''}
-            where={marking?.text ?? ''}
-            note={marking ? markNoteAt?.(marking.timeSec) : undefined}
-            onCancel={() => setMarking(undefined)}
-            onAdd={(note) => {
-              if (marking) onMark(marking.timeSec, note)
-              setMarking(undefined)
-            }}
-          />
-        </>
-      ) : null}
       <VideoCloseUpScreen
         closeUps={closeUps}
         index={viewing}
@@ -228,7 +162,6 @@ export default function VideoTimelineList({
             accessibilityRole="button"
             accessibilityHint={VIDEO_TIMELINE_TEXT.playFrom(row.time)}
             onPress={() => onPlayFrom(row.timeSec)}
-            {...(onMark ? { onLongPress: () => setMenuRow(row) } : {})}
             style={({ pressed }) => ({
               flexDirection: 'row',
               alignItems: 'flex-start',

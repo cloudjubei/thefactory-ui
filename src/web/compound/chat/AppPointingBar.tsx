@@ -1,6 +1,10 @@
 import { useState, type ReactNode } from 'react'
 import { REMOTE_BROWSER_AGENT_TEXT } from '../../../headless/utils/remoteBrowserConstants'
-import { appPointingHint, appPointingModes } from '../../../headless/utils/appNotes'
+import {
+  appNoteSourceAddress,
+  appPointingHint,
+  appPointingModes,
+} from '../../../headless/utils/appNotes'
 import {
   APP_NOTE_TEXT,
   APP_POINTING_OPTIONS,
@@ -38,10 +42,14 @@ export type AppPointingBarProps = {
   trailing?: ReactNode
   /** Instead of the mode's hint: a fix-it the person needs first. */
   notice?: ReactNode
+  /** The mode's hint for what is pointed at (a file's), instead of a page's. */
+  hint?: string
   /** Docked over the page it points at, pushing it down, instead of above the composer. */
   placement?: 'top' | 'bottom'
   /** What Close says it does, for its label. */
   closeLabel?: string
+  /** Options and its switches; left out where they change nothing (an attached file). */
+  optionsShown?: boolean
 }
 
 const MODE_ICON: Record<AppPointingMode, ReactNode> = {
@@ -62,6 +70,8 @@ const MODE_ICON: Record<AppPointingMode, ReactNode> = {
     </span>
   ),
 }
+
+const HINT_LINE = 'min-w-0 flex-1 basis-[16rem] text-[12px] [overflow-wrap:anywhere]'
 
 function Live({ agent }: { agent?: boolean }) {
   return (
@@ -173,8 +183,10 @@ export default function AppPointingBar({
   actions,
   trailing,
   notice,
+  hint: givenHint,
   placement = 'bottom',
   closeLabel,
+  optionsShown = true,
 }: AppPointingBarProps) {
   const agentDrives = !!pointing.agentDrives
   const working = agentDrives && !!pointing.agentWorking
@@ -192,7 +204,7 @@ export default function AppPointingBar({
       ? 'text-(--status-running-soft-fg)'
       : 'text-(--text-primary)'
   const live = agentDrives && !working ? null : <Live agent={working} />
-  const modes = appPointingModes(!!pointing.capture).filter(
+  const modes = appPointingModes(!!pointing.capture || !!offered?.includes('capture')).filter(
     (mode) => !offered || offered.includes(mode.value),
   )
   if (compact)
@@ -204,7 +216,9 @@ export default function AppPointingBar({
         <div className="flex items-center gap-2">
           {live}
           <span className="flex min-w-0 flex-1 flex-col">
-            <span className={`truncate text-sm font-semibold ${titleColor}`}>{title}</span>
+            <span title={title} className={`truncate text-sm font-semibold ${titleColor}`}>
+              {title}
+            </span>
             {working ? (
               <>
                 <Caption text={pointing.agentCaption} />
@@ -253,7 +267,7 @@ export default function AppPointingBar({
         </div>
       </div>
     )
-  const hint = appPointingHint(pointing.mode, pointing.capture?.phase)
+  const hint = givenHint ?? appPointingHint(pointing.mode, pointing.capture?.phase)
   return (
     <div
       data-app-pointing
@@ -265,26 +279,33 @@ export default function AppPointingBar({
     >
       <div className="flex items-center gap-2">
         {live}
-        <span className={`shrink-0 whitespace-nowrap text-[13px] font-semibold ${titleColor}`}>
-          {title}
+        <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
+          <span
+            title={title}
+            className={`min-w-0 max-w-full truncate whitespace-nowrap text-[13px] font-semibold ${titleColor}`}
+          >
+            {title}
+          </span>
+          <span className="min-w-0 text-[12px] text-(--text-secondary) [overflow-wrap:anywhere]">
+            {where ?? appNoteSourceAddress(pointing.source)}
+          </span>
         </span>
-        <span className="min-w-0 flex-1 truncate text-[12px] text-(--text-secondary)">
-          {where ?? (pointing.source.kind === 'overseer' ? '' : (pointing.source.url ?? ''))}
-        </span>
-        <button
-          type="button"
-          aria-label={APP_POINTING_TEXT.options}
-          title={APP_POINTING_TEXT.options}
-          aria-expanded={optionsOpen}
-          onClick={() => setOptionsOpen(!optionsOpen)}
-          className={`inline-flex size-[30px] shrink-0 items-center justify-center rounded-lg border focus:outline-none focus:ring-2 focus:ring-(--focus-ring) ${
-            optionsOpen
-              ? 'border-(--accent-primary) bg-(--surface-raised) text-(--accent-primary)'
-              : 'border-(--border-default) bg-(--surface-raised) text-(--text-secondary) hover:bg-(--surface-hover)'
-          }`}
-        >
-          <IconSettings className="size-4" />
-        </button>
+        {optionsShown ? (
+          <button
+            type="button"
+            aria-label={APP_POINTING_TEXT.options}
+            title={APP_POINTING_TEXT.options}
+            aria-expanded={optionsOpen}
+            onClick={() => setOptionsOpen(!optionsOpen)}
+            className={`inline-flex size-[30px] shrink-0 items-center justify-center rounded-lg border focus:outline-none focus:ring-2 focus:ring-(--focus-ring) ${
+              optionsOpen
+                ? 'border-(--accent-primary) bg-(--surface-raised) text-(--accent-primary)'
+                : 'border-(--border-default) bg-(--surface-raised) text-(--text-secondary) hover:bg-(--surface-hover)'
+            }`}
+          >
+            <IconSettings className="size-4" />
+          </button>
+        ) : null}
         {agentDrives ? (
           <HideButton onHide={pointing.onClose} working={working} />
         ) : (
@@ -292,7 +313,7 @@ export default function AppPointingBar({
         )}
       </div>
       {working ? <Caption text={pointing.agentCaption} className="pl-4" /> : null}
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
         <SegmentedControl
           size="sm"
           ariaLabel={APP_POINTING_TEXT.modes}
@@ -307,13 +328,11 @@ export default function AppPointingBar({
         ) : notice ? (
           <span className="flex min-w-0 flex-1 items-center gap-2">{notice}</span>
         ) : (
-          <span className="min-w-0 flex-1 truncate text-[12px] text-(--text-secondary)">
-            {hint}
-          </span>
+          <span className={`${HINT_LINE} text-(--text-secondary)`}>{hint}</span>
         )}
-        {trailing}
+        {trailing ? <span className="ml-auto flex shrink-0">{trailing}</span> : null}
       </div>
-      {optionsOpen ? (
+      {optionsShown && optionsOpen ? (
         <div className="flex flex-col border-t border-(--accent-soft-border) pt-1">
           {APP_POINTING_OPTIONS.map((option) => (
             <div

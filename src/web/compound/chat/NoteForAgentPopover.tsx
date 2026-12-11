@@ -9,7 +9,7 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 
-import { VIDEO_MARK_TEXT } from '../../../headless'
+import { NOTE_FOR_AGENT_TEXT } from '../../../headless'
 import { Button } from '../../primitives/Button'
 import { Textarea } from '../../primitives/Textarea'
 import { NoteForAgentPopoverHost } from './noteForAgentPopoverHost'
@@ -62,7 +62,7 @@ export default function NoteForAgentPopover({
   where,
   align = 'end',
   initialNote = '',
-  addLabel = VIDEO_MARK_TEXT.add,
+  addLabel = NOTE_FOR_AGENT_TEXT.add,
   onCancel,
   onAdd,
 }: NoteForAgentPopoverProps) {
@@ -118,7 +118,7 @@ export default function NoteForAgentPopover({
         <span className="min-w-0 truncate text-[11px] text-(--text-muted)">{where}</span>
       </div>
       <label className="flex flex-col gap-1 text-[11px] text-(--text-secondary)">
-        {VIDEO_MARK_TEXT.noteLabel}
+        {NOTE_FOR_AGENT_TEXT.noteLabel}
         <Textarea
           autoFocus
           rows={3}
@@ -129,7 +129,7 @@ export default function NoteForAgentPopover({
       </label>
       <div className="flex justify-end gap-1.5">
         <Button variant="secondary" size="sm" onClick={onCancel}>
-          {VIDEO_MARK_TEXT.cancel}
+          {NOTE_FOR_AGENT_TEXT.cancel}
         </Button>
         <Button size="sm" onClick={() => onAdd(note)}>
           {addLabel}

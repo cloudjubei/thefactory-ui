@@ -23,7 +23,8 @@ import { default as MarkdownEditor, MARKDOWN_PANE_OPTIONS } from '../MarkdownEdi
 import type { MarkdownEditorPaneView } from '../MarkdownEditor'
 import { default as HtmlEditor } from './HtmlEditor'
 import type { FileInfoData } from './FileInfoButton'
-import { classifyFileByExtension, type FilePaneKind } from '../../../headless/utils/filePaneKind'
+import type { FilePreviewKind } from 'thefactory-tools/types'
+import { filePreviewKindOf } from 'thefactory-tools/utils'
 import type { PendingFileChange } from '../../../headless/utils/pendingFileChange'
 import { revealTextLine } from '../../utils/revealTextLine'
 import {
@@ -31,9 +32,6 @@ import {
   saveRetainedMarkdown,
   shiftRetainedReferences,
 } from './retainedMarkdownReferences'
-
-export { classifyFileByExtension }
-export type { FilePaneKind }
 
 export type FilePaneProps = {
   filePath: string | null
@@ -65,7 +63,7 @@ export type FilePaneProps = {
    */
   revokeBinaryUrl?: (url: string) => void
   /** Optional override; defaults to extension-based classification. */
-  classifyFile?: (path: string | null | undefined) => FilePaneKind
+  classifyFile?: (path: string | null | undefined) => FilePreviewKind
   /**
    * Full file metadata. Powers the info button in the header (path / size /
    * type / mtime / ctime callout) and the fallback info card for the
@@ -99,7 +97,7 @@ export function FilePane({
   onDelete,
   getBinaryUrl,
   revokeBinaryUrl,
-  classifyFile = classifyFileByExtension,
+  classifyFile = filePreviewKindOf,
   fileInfo,
   focusLine,
   initialPaneView = 'both',

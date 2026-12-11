@@ -12,6 +12,7 @@ export interface AppPageNotesProps {
 }
 
 const PAD = 4
+const AGENT_BADGE_PREFIX = new RegExp(`^${APP_NOTE_TEXT.agentBadge}`)
 
 /** Notes drawn over a page: outline and numbered badge each, the agent's in its colour; a press on a badge links its row. Native peer of web's `AppPageNotes`. */
 export default function AppPageNotes({
@@ -58,7 +59,9 @@ export default function AppPageNotes({
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={
-                mark.agent ? APP_NOTE_TEXT.agentNote(Number(mark.badge.slice(1))) : mark.badge
+                mark.agent
+                  ? APP_NOTE_TEXT.agentNote(Number(mark.badge.replace(AGENT_BADGE_PREFIX, '')))
+                  : mark.badge
               }
               onPress={() => onLinkNote?.(linked ? null : mark.id)}
               style={{

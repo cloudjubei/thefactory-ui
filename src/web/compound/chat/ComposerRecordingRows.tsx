@@ -1,16 +1,14 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useState } from 'react'
 import type { ChatRecordingRef } from 'thefactory-tools/types'
 import {
-  composerVideoMarkRows,
   useChatVideoMedia,
   useVideoDigest,
-  useVideoTimeline,
   videoAttachmentView,
   type ChatVideoAttachments,
 } from '../../../headless'
 import {
   recordingDraftLine,
-  recordingMarksOf,
+  recordingAppNotesOf,
   recordingTickRows,
   recordingTitle,
   replaceRecording,
@@ -18,9 +16,7 @@ import {
   withoutRecording,
 } from '../../../headless/utils/chatRecordingView'
 import { CHAT_RECORDING_TEXT } from '../../../headless/utils/chatRecordingViewConstants'
-import { videoMarkKey } from '../../../headless/utils/videoMarks'
 import { IconChevronDown, IconClose, IconVideo } from '../../icons'
-import ComposerVideoMarks from './ComposerVideoMarks'
 
 export type ComposerRecordingRowsProps = {
   recordings: readonly ChatRecordingRef[]
@@ -39,8 +35,7 @@ type RowProps = {
   initialExpanded: boolean
   posterUrl?: string | null
   length?: string
-  markCount: number
-  marks?: ReactNode
+  noteCount: number
 }
 
 const ICON_BUTTON =
@@ -53,12 +48,11 @@ function RecordingRow({
   initialExpanded,
   posterUrl,
   length,
-  markCount,
-  marks,
+  noteCount,
 }: RowProps) {
   const [expanded, setExpanded] = useState(initialExpanded)
   const toggleLabel = expanded ? CHAT_RECORDING_TEXT.collapse : CHAT_RECORDING_TEXT.expand
-  const facts = [length, markCount ? CHAT_RECORDING_TEXT.marks(markCount) : '']
+  const facts = [length, noteCount ? CHAT_RECORDING_TEXT.notes(noteCount) : '']
     .filter(Boolean)
     .join(CHAT_RECORDING_TEXT.separator)
   return (
@@ -117,7 +111,6 @@ function RecordingRow({
       </div>
       {expanded ? (
         <div className="flex flex-col gap-2 border-t border-(--border-subtle) pt-2">
-          {marks}
           <div className="flex flex-col gap-1">
             <span className="text-[12px] font-semibold text-(--text-secondary)">
               {CHAT_RECORDING_TEXT.inMessageHeading}
@@ -158,42 +151,27 @@ function ClipRecordingRow({
   clip,
   chat,
   ...row
-}: Omit<RowProps, 'posterUrl' | 'length' | 'markCount' | 'marks'> & {
+}: Omit<RowProps, 'posterUrl' | 'length' | 'noteCount'> & {
   clip: string
   chat: ChatVideoAttachments
 }) {
   const { digest } = useVideoDigest(chat, clip)
   const view = useMemo(() => videoAttachmentView(digest), [digest])
   const { stillUrl } = useChatVideoMedia(chat, clip, view.poster)
-  const marked = chat.marks ? recordingMarksOf(chat.marks.items, row.recording) : []
-  const timeline = useVideoTimeline(chat, clip, marked.length > 0)
-  const marks = chat.marks
   return (
     <RecordingRow
       {...row}
       posterUrl={stillUrl}
       {...(view.length ? { length: view.length } : {})}
-      markCount={marked.length}
-      {...(marks && marked.length
-        ? {
-            marks: (
-              <ComposerVideoMarks
-                rows={composerVideoMarkRows(marks.items, clip, timeline)}
-                onNote={marks.setNote}
-                onRemove={marks.remove}
-              />
-            ),
-          }
-        : {})}
+      noteCount={recordingAppNotesOf(chat.composerNotes ?? [], row.recording).length}
     />
   )
 }
 
 /**
  * The recordings waiting in the composer, as rows like its notes: each a picture of its clip with
- * the clip's length, what was recorded and how many moments were marked, and one line saying what
- * goes in the message and what stays in the recording. The chevron opens the marks, each with its
- * note, and a tick per stream to change before sending; × takes the recording and its marks off.
+ * the clip's length, what was recorded and how many moments its notes point at, and one line saying what
+ * goes in the message and what stays in the recording. The chevron opens a tick per stream to change before sending; × takes the recording and its notes off.
  */
 export default function ComposerRecordingRows({
   recordings,
@@ -203,9 +181,10 @@ export default function ComposerRecordingRows({
 }: ComposerRecordingRowsProps) {
   if (!recordings.length) return null
   const remove = (ref: ChatRecordingRef) => {
-    const marks = videoAttachments?.marks
-    if (marks)
-      for (const mark of recordingMarksOf(marks.items, ref)) marks.remove(videoMarkKey(mark))
+    const notes = videoAttachments?.composerNotes ?? []
+    const onClip = recordingAppNotesOf(notes, ref)
+    if (onClip.length)
+      videoAttachments?.onChangeComposerNotes?.(notes.filter((note) => !onClip.includes(note)))
     onChangeRecordings?.(withoutRecording(recordings, ref.bundle))
   }
   return (
@@ -228,7 +207,7 @@ export default function ComposerRecordingRows({
         return ref.clip && videoAttachments ? (
           <ClipRecordingRow key={ref.bundle} clip={ref.clip} chat={videoAttachments} {...row} />
         ) : (
-          <RecordingRow key={ref.bundle} markCount={0} {...row} />
+          <RecordingRow key={ref.bundle} noteCount={0} {...row} />
         )
       })}
     </ul>

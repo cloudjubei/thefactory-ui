@@ -55,8 +55,30 @@ export type AppNoteTarget = ChatAppNoteTarget
 /** A picked element as a note carries it. */
 export type AppNoteElementTarget = Extract<ChatAppNoteTarget, { kind: 'element' }>
 
-/** A marked area as a note carries it. */
+/** A marked area as a note carries it: on a page, an image, a video frame or a document page. */
 export type AppNoteAreaTarget = Extract<ChatAppNoteTarget, { kind: 'area' }>
+
+/** A moment of a video, optionally an area of its frame. */
+export type AppNoteMomentTarget = Extract<ChatAppNoteTarget, { kind: 'moment' }>
+
+/** Lines of a text document (markdown, text, code), 1-based and inclusive. */
+export type AppNoteLinesTarget = Extract<ChatAppNoteTarget, { kind: 'lines' }>
+
+/** A file attached in the chat, as a note's source. */
+export type AppNoteAttachmentSource = Extract<ChatAppNoteSource, { kind: 'attachment' }>
+
+/** What a note's picture shows when it has none: an element's words, an area, a moment, a document page or lines. */
+export type AppNotePictureKind = 'element' | 'area' | 'moment' | 'page' | 'lines'
+
+/**
+ * How a note's picture sits in its thumbnail: `readable` (a picture of an app or a page: its
+ * top-left part at a readable scale) or `whole` (a crop, a frame or a page area of an attached
+ * file: scaled whole into the box, centred).
+ */
+export type AppNotePictureFit = 'readable' | 'whole'
+
+/** Where a note's picture is drawn in its thumbnail, in the thumbnail's pixels. */
+export type AppNotePictureDrawn = { left: number; top: number; width: number; height: number }
 
 /** A box on a page, in the page's own CSS pixels. */
 export type AppNoteBox = { x: number; y: number; width: number; height: number }
@@ -222,16 +244,36 @@ export type AppNoteRow = {
   where: string
   comment: string
   agent: boolean
-  /** What the picture shows when there is no screenshot: the element's text, or nothing for an area. */
+  /** What the picture shows when there is no screenshot: the element's words, the selected or first quoted line of lines, else nothing. */
   pictureText: string
-  pictureKind: 'element' | 'area'
-  /** A page beside the chat can show it: false for a note made on Overseer itself. */
+  pictureKind: AppNotePictureKind
+  pictureFit: AppNotePictureFit
+  /** The attached file it is on, for a note on a chat's file. */
+  file?: string
+  /** Show opens it: its page or file, else its kept picture; false with none of them. */
   showable: boolean
   screenshotFile?: string
 }
 
-/** The page beside the chat that shows a note: its project's app or website. */
-export type AppNoteShowPage = { kind: 'app' | 'website'; projectId: string }
+/** Where in an attached file a note is: its moment, its page, or its first line. */
+export type AttachmentPlace = { timeSec?: number; page?: number; line?: number }
+
+/**
+ * What opens beside the chat: a project's app or website, or a file attached in the chat (at a
+ * place, for a note on it).
+ */
+export type AppNoteShowPage =
+  | { kind: 'app' | 'website'; projectId: string }
+  | ({
+      kind: 'attachment'
+      projectId: string
+      file: string
+      media: AppNoteAttachmentSource['media']
+      title: string
+    } & AttachmentPlace)
+
+/** What a chat points at beside it: the same shapes a note opens. */
+export type AppPointingPage = AppNoteShowPage
 
 export interface AppNoteComposerProps {
   appNotes?: AppNote[]

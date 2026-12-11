@@ -1,4 +1,4 @@
-import { classifyFileByExtension } from '../utils/filePaneKind'
+import { filePreviewKindOf } from 'thefactory-tools/utils'
 import { filePreviewFailure, filePreviewMediaType, filePreviewSource } from '../utils/filePreview'
 import type {
   FilePreviewCalls,
@@ -54,7 +54,7 @@ export class FilePreviewLoader {
       this.set({
         status: 'ready',
         target,
-        kind: classifyFileByExtension(path),
+        kind: filePreviewKindOf(path),
         text,
         bytes,
         mediaType: filePreviewMediaType(path),

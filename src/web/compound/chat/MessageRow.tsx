@@ -1,3 +1,4 @@
+import { useChatFileViewing } from './attachments/ChatFileViewingContext'
 import type { ReferenceTarget } from 'thefactory-tools/types'
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import Markdown from '../Markdown'
@@ -9,11 +10,7 @@ import type { ChatFileSaving } from '../../../headless/utils/chatFileSaveTypes'
 import type { ChatVideoAttachments } from '../../../headless/utils/videoAttachmentTypes'
 import MessageFiles from './MessageFiles'
 import SentRecordings from './SentRecordings'
-import {
-  filesBesideRecordings,
-  marksBesideRecordings,
-  recordingRefsOf,
-} from '../../../headless/utils/chatRecordingView'
+import { filesBesideRecordings, recordingRefsOf } from '../../../headless/utils/chatRecordingView'
 import Tooltip from '../../primitives/Tooltip'
 import { IconRefresh, IconToolbox } from '../../icons'
 import { SubagentSteps, ToolCallCard, type ToolCall, type ToolResultType } from './ToolCall'
@@ -300,6 +297,7 @@ function MessageRow({
   setLastMessageRef,
   decidedAsk,
 }: MessageRowProps) {
+  const fileViewing = useChatFileViewing()
   const role = msg.role
   const deleteBinding: MessageDeleteBinding | undefined =
     onDeleteLastMessage && deleteControl
@@ -440,7 +438,6 @@ function MessageRow({
   const isAssistant = role === 'assistant'
   const recordings = recordingRefsOf(msg.recordings)
   const otherFiles = filesBesideRecordings(msg.files, recordings)
-  const otherMarks = marksBesideRecordings(msg.videoMarks, recordings)
   const isTool = role === 'tool' || !!msg.toolCall
   const answeredQuestion = msg.toolCall
     ? answeredQuestionOf({
@@ -692,12 +689,11 @@ function MessageRow({
           {isUser && recordings.length ? (
             <SentRecordings
               recordings={recordings}
-              {...(msg.videoMarks?.length ? { videoMarks: msg.videoMarks } : {})}
               {...(videoAttachments ? { videoAttachments } : {})}
             />
           ) : null}
 
-          {(isUser || isAssistant) && (otherFiles.length || otherMarks.length) ? (
+          {(isUser || isAssistant) && otherFiles.length ? (
             <MessageFiles
               paths={otherFiles}
               align={isUser ? 'end' : 'start'}
@@ -705,7 +701,6 @@ function MessageRow({
               {...(getAttachmentPreviewUrl ? { getPreviewUrl: getAttachmentPreviewUrl } : {})}
               {...(videoAttachments ? { videoAttachments } : {})}
               {...(isAssistant && fileSaving ? { saving: fileSaving } : {})}
-              {...(otherMarks.length ? { videoMarks: otherMarks } : {})}
             />
           ) : null}
 
@@ -714,6 +709,12 @@ function MessageRow({
               notes={msg.appNotes}
               align={isUser ? 'end' : 'start'}
               {...(getAttachmentPreviewUrl ? { getPictureUrl: getAttachmentPreviewUrl } : {})}
+              {...(fileViewing?.onOpenNote
+                ? {
+                    onOpenNote: (noteId: string) => fileViewing.onOpenNote?.(msg, noteId),
+                  }
+                : {})}
+              {...(fileViewing?.openNoteId ? { openNoteId: fileViewing.openNoteId } : {})}
             />
           ) : null}
 

@@ -9,12 +9,9 @@ import type { ChatFileSaving } from '../../../headless/utils/chatFileSaveTypes'
 import type { ChatVideoAttachments } from '../../../headless/utils/videoAttachmentTypes'
 import SentAppNotes from './SentAppNotes'
 import MessageFiles from './MessageFiles'
+import { useChatAttachments } from './attachments/ChatAttachmentsContext'
 import SentRecordings from './SentRecordings'
-import {
-  filesBesideRecordings,
-  marksBesideRecordings,
-  recordingRefsOf,
-} from '../../../headless/utils/chatRecordingView'
+import { filesBesideRecordings, recordingRefsOf } from '../../../headless/utils/chatRecordingView'
 import { IconToolbox } from '../../icons'
 import type {
   AlwaysAllowScope,
@@ -383,6 +380,8 @@ function MessageRow({
   decidedAsk,
 }: MessageRowProps) {
   const { theme } = useNativeTheme()
+  const chatAttachments = useChatAttachments()
+  const openNote = chatAttachments?.onOpenNote
   const role = msg.role
   const deleteBinding: MessageDeleteBinding | undefined =
     onDeleteLastMessage && deleteControl
@@ -559,7 +558,6 @@ function MessageRow({
   const usageSource = messageUsageSourceLabel(msg.usage, msg.model)
   const recordings = recordingRefsOf(msg.recordings)
   const otherFiles = filesBesideRecordings(msg.files, recordings)
-  const otherMarks = marksBesideRecordings(msg.videoMarks, recordings)
 
   return (
     <View
@@ -868,19 +866,17 @@ function MessageRow({
         {isUser && recordings.length ? (
           <SentRecordings
             recordings={recordings}
-            {...(msg.videoMarks?.length ? { videoMarks: msg.videoMarks } : {})}
             {...(videoAttachments ? { videoAttachments } : {})}
           />
         ) : null}
 
-        {(isUser || isAssistant) && (otherFiles.length || otherMarks.length) ? (
+        {(isUser || isAssistant) && otherFiles.length ? (
           <MessageFiles
             paths={otherFiles}
             align={isUser ? 'end' : 'start'}
             {...(attachmentImages ? { images: attachmentImages } : {})}
             {...(videoAttachments ? { videoAttachments } : {})}
             {...(isAssistant && fileSaving ? { saving: fileSaving } : {})}
-            {...(otherMarks.length ? { videoMarks: otherMarks } : {})}
           />
         ) : null}
 
@@ -888,6 +884,8 @@ function MessageRow({
           <SentAppNotes
             notes={msg.appNotes}
             align={isUser ? 'end' : 'start'}
+            {...(openNote ? { onOpenNote: (noteId: string) => openNote(msg, noteId) } : {})}
+            {...(chatAttachments?.openNoteId ? { openNoteId: chatAttachments.openNoteId } : {})}
             {...(attachmentImages ? { pictureSourceOf: attachmentImages.sourceOf } : {})}
           />
         ) : null}

@@ -165,7 +165,7 @@ export function toChatAppNote(note: RemoteBrowserNote, projectId: string): AppNo
   })
 }
 
-function pageOf(note: RemoteBrowserNote): AppNoteSource {
+function pageOf(note: RemoteBrowserNote): Extract<AppNoteSource, { kind: 'app' | 'website' }> {
   return { kind: 'website', url: note.url, ...(note.title ? { title: note.title } : {}) }
 }
 

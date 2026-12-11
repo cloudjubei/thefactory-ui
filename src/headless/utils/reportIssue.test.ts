@@ -474,7 +474,7 @@ describe('recordingRefWithProject', () => {
 })
 
 describe('reportIssueSeed', () => {
-  it('hands the message, the notes, the recording and its marks over, all about the project', () => {
+  it('hands the message, the notes, the recording and its marked moments as notes over, all about the project', () => {
     const seed = reportIssueSeed({
       text: '  Fails after sign-off ',
       notes: [overseerNote('a')],
@@ -488,10 +488,20 @@ describe('reportIssueSeed', () => {
     expect(seed.text).toBe('Fails after sign-off')
     expect(seed.notes?.[0]?.projectId).toBe('ui')
     expect(seed.recordings?.[0]?.source).toMatchObject({ projectId: 'ui' })
-    expect(seed.videoMarks).toEqual([
-      { video: '.chat/assistant-1/recording.webm', timeSec: 18, note: 'Pressed Run sign-off' },
-      { video: '.chat/assistant-1/recording.webm', timeSec: 41, note: '' },
+    const clip = '.chat/assistant-1/recording.webm'
+    expect(seed.notes).toHaveLength(3)
+    expect(seed.notes?.slice(1)).toEqual([
+      {
+        id: expect.stringMatching(/^app-note-/),
+        projectId: 'ui',
+        comment: 'Pressed Run sign-off',
+        targets: [{ kind: 'moment', timeSec: 18 }],
+        source: { kind: 'attachment', file: clip, media: 'video', title: 'recording.webm' },
+        kind: 'mark',
+      },
+      expect.objectContaining({ comment: '', targets: [{ kind: 'moment', timeSec: 41 }] }),
     ])
+    expect(new Set(seed.notes?.map((note) => note.id)).size).toBe(3)
   })
 
   it('hands notes alone over without a recording or marks', () => {
@@ -513,7 +523,6 @@ describe('reportIssueSeed', () => {
       marks: [{ atMs: 1_000, note: '' }],
       projectId: '',
     })
-    expect(seed.videoMarks).toBeUndefined()
     expect(seed.notes).toBeUndefined()
     expect(seed.recordings).toHaveLength(1)
   })

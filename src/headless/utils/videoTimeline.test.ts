@@ -14,6 +14,7 @@ import type {
   ChatVideoTimelineStill,
   VideoTimelineRow,
 } from './videoTimelineTypes'
+import type { AppNote } from './appNotesTypes'
 
 const still = (timeSec: number, text: string[], extra: Partial<ChatVideoTimelineStill> = {}) =>
   ({
@@ -419,21 +420,47 @@ describe('videoTimelineView with marks', () => {
 describe('videoTimelineMarksOf', () => {
   const A = 'attachments/a.mov'
   const B = 'attachments/b.mov'
+  const on = (file: string, timeSecs: number[], comment: string, id = 'n'): AppNote => ({
+    id,
+    projectId: '',
+    comment,
+    targets: timeSecs.map((timeSec) => ({ kind: 'moment' as const, timeSec })),
+    source: { kind: 'attachment', file, media: 'video' },
+  })
 
-  it('keeps one video’s marks, sent and waiting', () => {
+  it('keeps the moments notes point at on one video, sent and waiting', () => {
     expect(
       videoTimelineMarksOf(
         A,
+        [on(A, [4, 9], 'x'), on(B, [5], '')],
         [
-          { video: A, timeSec: 4, note: 'x' },
-          { video: B, timeSec: 5 },
-        ],
-        [
-          { video: B, timeSec: 6, note: '' },
-          { video: A, timeSec: 7, note: 'y' },
+          on(B, [6], ''),
+          on(A, [7], 'y'),
+          {
+            id: 'page',
+            projectId: 'p',
+            comment: 'z',
+            targets: [
+              { kind: 'area', rect: { x: 0, y: 0, width: 1, height: 1, space: 'app-viewport' } },
+            ],
+          },
         ],
       ),
-    ).toEqual({ sent: [{ timeSec: 4, note: 'x' }], composer: [{ timeSec: 7, note: 'y' }] })
+    ).toEqual({
+      sent: [
+        { timeSec: 4, note: 'x' },
+        { timeSec: 9, note: 'x' },
+      ],
+      composer: [{ timeSec: 7, note: 'y' }],
+    })
+  })
+
+  it('keeps only the person’s notes: the agent’s are not the person’s sent marks', () => {
+    const agent: AppNote = { ...on(A, [13], 'Spinner hangs', 'a'), author: 'agent' }
+    expect(videoTimelineMarksOf(A, [agent, on(A, [13], 'mine')], [agent])).toEqual({
+      sent: [{ timeSec: 13, note: 'mine' }],
+      composer: [],
+    })
   })
 
   it('is none of either when nothing is given', () => {

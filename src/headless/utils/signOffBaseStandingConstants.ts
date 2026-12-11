@@ -20,3 +20,8 @@ export const SIGN_OFF_BASE_STANDING_COPY = {
   bringInFailed: 'The base could not be brought in.',
   files: 'Conflicting files',
 } as const
+
+export const SIGN_OFF_PUSHED_COPY = {
+  bringingIn: 'Bringing them in…',
+  bringInFailed: 'The pushed commits could not be brought in.',
+} as const

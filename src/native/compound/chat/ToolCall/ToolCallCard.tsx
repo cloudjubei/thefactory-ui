@@ -53,6 +53,8 @@ import { nativePalette, nativeRadii, nativeSpace } from '../../../../tokens/nati
 import { useNativeTheme } from '../../../hooks/useNativeTheme'
 import { StatusChip, StatusIcon, statusVisual } from './StatusIcon'
 import ToolArgInline from './ToolArgInline'
+import { appNoteToolRow } from '../../../../headless/utils/appNoteToolRows'
+import { useChatAttachments } from '../attachments/ChatAttachmentsContext'
 import ToolOriginBadge from './ToolOriginBadge'
 import ToolRowMilestoneLine from './ToolRowMilestoneLine'
 import ChatMadeItems from '../ChatMadeItems'
@@ -168,6 +170,11 @@ function ToolCallCardInner({
     () => findToolsRowView(toolCall, result, resultType),
     [toolCall, result, resultType],
   )
+  const pageNow = useChatAttachments()?.pageNow ?? ''
+  const noteRow = useMemo(
+    () => appNoteToolRow(toolCall.name, toolCall.arguments, result, pageNow),
+    [toolCall.name, toolCall.arguments, result, pageNow],
+  )
   const job = useBackgroundJobRow({ name: toolCall.name, args: toolCall.arguments, result })
   const inBackground = resultType === BACKGROUND_TOOL_RESULT_TYPE
   const jobIcon = inBackground && job.view ? backgroundJobIconOf(job.view) : undefined
@@ -194,11 +201,12 @@ function ToolCallCardInner({
   // full args expand under the chevron. Falls back to a JSON one-liner when no
   // single field stands in for the call.
   const argDisplay = useMemo(() => {
+    if (noteRow) return noteRow.arg ? { kind: 'command' as const, text: noteRow.arg } : null
     if (!hasArgs) return null
     return (
       toolArgDisplay(toolCall) ?? { kind: 'text' as const, text: jsonString(toolCall.arguments) }
     )
-  }, [hasArgs, toolCall])
+  }, [hasArgs, toolCall, noteRow])
   const timeLabel = formatDurationLabel(durationMs)
   const milestone = toolRowMilestone(
     toolCall.name,
@@ -302,7 +310,7 @@ function ToolCallCardInner({
           style={{ flexShrink: 1, fontSize: 13, fontWeight: '600', color: theme.text.primary }}
           numberOfLines={1}
         >
-          {lookup?.label ?? toolCall.name}
+          {noteRow?.label ?? lookup?.label ?? toolCall.name}
         </Text>
         <ToolOriginBadge origin={toolCall.origin} />
         <View style={{ flex: 1 }} />

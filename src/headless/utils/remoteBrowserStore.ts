@@ -583,7 +583,8 @@ export class RemoteBrowserStore {
       return
     }
     const current = this.state.agentActivity
-    if (current?.sessionId !== activity.sessionId || current.action !== activity.action) return
+    if (!current || current.sessionId !== activity.sessionId || current.action !== activity.action)
+      return
     this.stopAgentClear()
     this.agentClear = setTimeout(() => {
       this.agentClear = null

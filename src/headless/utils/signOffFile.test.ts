@@ -17,6 +17,32 @@ describe('signOffFileUrl', () => {
   })
 })
 
+describe('signOffFileUrl with proof', () => {
+  it('names what the file proves, its label and its test run, each escaped', () => {
+    expect(
+      signOffFileUrl({ kind: 'run', runId: 'r1' }, 'run.log', {
+        featureId: 'f 1',
+        needsYouItemId: 'ny-0a1b2c3d',
+        label: 'Passing run & more',
+        testRun: { command: 'npm test -- a', commit: 'abcdef1', result: 'passed' },
+      }),
+    ).toBe(
+      '/api/v1/process-runs/r1/sign-off/files?name=run.log&featureId=f%201&needsYouItemId=ny-0a1b2c3d&label=Passing%20run%20%26%20more&testCommand=npm%20test%20--%20a&testCommit=abcdef1&testResult=passed',
+    )
+  })
+
+  it('leaves out what was not given, after a group’s leg', () => {
+    expect(
+      signOffFileUrl({ kind: 'group', groupRunId: 'g1', legId: 'web' }, 'a.png', {
+        needsYouItemId: 'ny-0a1b2c3d',
+        testRun: { command: 'npm test', result: 'failed' },
+      }),
+    ).toBe(
+      '/api/v1/process-group-runs/g1/sign-off/files?name=a.png&legId=web&needsYouItemId=ny-0a1b2c3d&testCommand=npm%20test&testResult=failed',
+    )
+  })
+})
+
 describe('groupSignOffFilePlaces', () => {
   it('offers one plain button for a group of one repo', () => {
     expect(groupSignOffFilePlaces('g1', [{ legId: 'web', name: 'Web', runId: 'r1' }])).toEqual([
@@ -38,6 +64,7 @@ describe('groupSignOffFilePlaces', () => {
       SIGN_OFF_FILE_TEXT.addTo('Web'),
       SIGN_OFF_FILE_TEXT.addTo('iOS'),
     ])
+    expect(places.map((p) => p.repo)).toEqual(['Web', 'iOS'])
     expect(places.map((p) => p.target)).toEqual([
       { kind: 'group', groupRunId: 'g1', legId: 'web' },
       { kind: 'group', groupRunId: 'g1', legId: 'ios' },

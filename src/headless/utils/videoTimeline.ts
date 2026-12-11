@@ -4,14 +4,10 @@ import {
   VIDEO_SOUND_CUE_WORDS,
   VIDEO_SOUND_UNTIL,
 } from 'thefactory-tools/constants'
-import type {
-  VideoMarkedMoment,
-  VideoTimelineAction,
-  VideoTimelineSound,
-} from 'thefactory-tools/types'
+import type { VideoTimelineAction, VideoTimelineSound } from 'thefactory-tools/types'
 import { formatVideoTime } from 'thefactory-tools/utils'
 import { videoStageLine } from './videoAttachment'
-import type { ChatVideoMarkDraft } from './videoMarksTypes'
+import type { AppNote } from './appNotesTypes'
 import {
   VIDEO_TIMELINE_PLACE,
   VIDEO_TIMELINE_PLAYHEAD_SLACK_SEC,
@@ -140,17 +136,27 @@ function withMarks(rows: VideoTimelineRow[], marks: VideoTimelineMarks): VideoTi
   return rows.map((row, index) => ({ ...row, marks: under[index] ?? [] }))
 }
 
-/** One video's marks out of a chat's sent ones and the composer's, for its timeline. */
+/** The moments the person's notes point at on one video, each with its note. */
+function momentsOn(video: string, notes: readonly AppNote[] | undefined): VideoTimelineMarkInput[] {
+  return (notes ?? []).flatMap((note) =>
+    note.author !== 'agent' && note.source?.kind === 'attachment' && note.source.file === video
+      ? note.targets.flatMap((target) =>
+          target.kind === 'moment' ? [{ timeSec: target.timeSec, note: note.comment }] : [],
+        )
+      : [],
+  )
+}
+
+/**
+ * One video's noted moments out of a chat's sent notes and the composer's, for its timeline: the
+ * person's own only (an agent's note is never shown as the person's sent mark).
+ */
 export function videoTimelineMarksOf(
   video: string,
-  sent: readonly VideoMarkedMoment[] | undefined,
-  composer: readonly ChatVideoMarkDraft[] | undefined,
+  sent: readonly AppNote[] | undefined,
+  composer: readonly AppNote[] | undefined,
 ): VideoTimelineMarks {
-  const of = (marks: readonly { video: string; timeSec: number; note?: string }[] | undefined) =>
-    (marks ?? [])
-      .filter((one) => one.video === video)
-      .map(({ timeSec, note }) => ({ timeSec, ...(note !== undefined ? { note } : {}) }))
-  return { sent: of(sent), composer: of(composer) }
+  return { sent: momentsOn(video, sent), composer: momentsOn(video, composer) }
 }
 
 /** Every close-up of a timeline, in the order its rows show them, for the viewer to step through. */

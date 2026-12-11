@@ -41,6 +41,8 @@ export function agentActivityCaption(
         : REMOTE_BROWSER_AGENT_TEXT.pickingSomething
     case 'marking':
       return REMOTE_BROWSER_AGENT_TEXT.marking
+    case 'capturing':
+      return REMOTE_BROWSER_AGENT_TEXT.capturing
     case 'scrolling':
       if (label && REMOTE_BROWSER_SCROLL_DIRECTIONS.includes(label))
         return REMOTE_BROWSER_AGENT_TEXT.scrolling(label)

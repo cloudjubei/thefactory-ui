@@ -1,6 +1,8 @@
+import { NEEDS_YOU_PROVEN_SUMMARY } from 'thefactory-tools/constants'
 import {
   formatReference,
   isAgentDeferredNeedsYou,
+  isNeedsYouCoveredByEvidence,
   isProcessNeedsYouItemOpen,
   processNeedsYouItems,
   processNeedsYouOpenCount,
@@ -10,6 +12,7 @@ import type { ProcessNeedsYouItem, ProcessNeedsYouResolution } from 'thefactory-
 import {
   NEEDS_YOU_AGENT_DEFERRED_OUTCOME,
   NEEDS_YOU_ALL_DECIDED,
+  NEEDS_YOU_COVERED_OUTCOME,
   NEEDS_YOU_FINE_LABEL,
   NEEDS_YOU_FINE_OUTCOME,
   NEEDS_YOU_FINE_SUMMARY,
@@ -46,6 +49,10 @@ export function runNeedsYouOutcome(resolution: ProcessNeedsYouResolution): strin
     return `Changed “${change.title}” and sent it back for a fix pass`
   }
   if (change?.kind === 'story-created') return `New story “${change.title}” created`
+  if (isNeedsYouCoveredByEvidence(resolution)) {
+    const words = resolution.summary === NEEDS_YOU_PROVEN_SUMMARY ? undefined : resolution.summary
+    return NEEDS_YOU_COVERED_OUTCOME(words)
+  }
   if (isAgentDeferredNeedsYou(resolution)) {
     return NEEDS_YOU_AGENT_DEFERRED_OUTCOME(resolution.summary)
   }
@@ -82,7 +89,17 @@ function cardOf(item: ProcessNeedsYouItem): NeedsYouCard {
     open: isProcessNeedsYouItemOpen(item),
     outcome: item.resolution ? runNeedsYouOutcome(item.resolution) : undefined,
     resolve: runNeedsYouResolveAction(item),
+    ...(item.resolution?.evidenceIds?.length ? { evidenceIds: item.resolution.evidenceIds } : {}),
   }
+}
+
+/** An open card whose proof is being filed, shown covered at once in the words it will record. Pure. */
+export function runNeedsYouProvingCard(
+  card: NeedsYouCard,
+  summary: string | undefined,
+): NeedsYouCard {
+  if (summary === undefined || !card.open) return card
+  return { ...card, open: false, outcome: NEEDS_YOU_COVERED_OUTCOME(summary) }
 }
 
 /**
