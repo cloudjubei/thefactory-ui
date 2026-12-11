@@ -8,6 +8,7 @@ import {
 } from 'thefactory-ui/headless'
 import ManagerTab from '../../src/native/compound/process/ManagerTab'
 import SegmentedControl from '../../src/native/primitives/SegmentedControl'
+import { useNativeTheme } from '../../src/native/hooks/useNativeTheme'
 import { MANAGER_TAB_NOW, managerTabCase, managerTabRun } from '../scenes/managerTabFixtures'
 import type { ManagerTabCase } from '../scenes/managerTabFixtures'
 import type { NativeView } from './views'
@@ -17,8 +18,12 @@ const noop = () => {}
 function Tabbed({ which }: { which: ManagerTabCase }) {
   const [tab, setTab] = useState<RunPageTab>('manager')
   const run = managerTabRun(which)
+  const { theme } = useNativeTheme()
   return (
-    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 24 }}>
+    <ScrollView
+      style={{ flex: 1, backgroundColor: theme.surface.base }}
+      contentContainerStyle={{ paddingBottom: 24 }}
+    >
       <View style={{ width: 390, maxWidth: '100%' }}>
         <View style={{ marginHorizontal: 12, marginTop: 12 }}>
           <SegmentedControl

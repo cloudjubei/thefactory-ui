@@ -62,7 +62,9 @@ export default function ManagerTab({ view, budget, headline, chat, onOpenChat }:
             <div key={row.key} className="flex flex-col gap-1">
               <div className="flex items-baseline justify-between text-[12px]">
                 <span className="text-(--text-secondary)">{row.label}</span>
-                <span className={row.spent ? 'text-(--status-on_hold-fg)' : 'text-(--text-muted)'}>
+                <span
+                  className={row.spent ? 'text-(--status-on_hold-soft-fg)' : 'text-(--text-muted)'}
+                >
                   {row.used} / {row.limit}
                 </span>
               </div>
@@ -72,13 +74,13 @@ export default function ManagerTab({ view, budget, headline, chat, onOpenChat }:
                 aria-valuemin={0}
                 aria-valuemax={1}
                 aria-valuenow={row.fraction}
-                className="h-1.5 overflow-hidden rounded-full bg-(--surface-sunken)"
+                className="h-1.5 overflow-hidden rounded-full bg-(--surface-muted)"
               >
                 <div
                   className="h-full rounded-full"
                   style={{
                     width: `${Math.round(row.fraction * 100)}%`,
-                    background: row.spent ? 'var(--status-on_hold-fg)' : 'var(--status-done-fg)',
+                    background: row.spent ? 'var(--status-on_hold-bg)' : 'var(--status-done-bg)',
                   }}
                 />
               </div>
