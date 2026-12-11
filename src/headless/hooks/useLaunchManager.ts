@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { DEFAULT_PROCESS_MANAGER_SETTINGS } from 'thefactory-tools/constants'
 import type {
   ProcessManagerAutonomy,
+  ProcessManagerLimitKey,
   ProcessManagerSettings,
   ProcessManagerSettingsInput,
   WorkQueueScope,
@@ -18,7 +19,6 @@ import { LAUNCH_MANAGER_OVERSEER_SCOPE } from '../utils/launchManagerConstants'
 import type {
   LaunchManagerMetadata,
   LaunchManagerView,
-  ProcessManagerLimitKey,
 } from '../utils/launchManagerTypes'
 import type { LaunchModelChipSlot } from '../utils/launchAgentPickTypes'
 import { useLaunchAgentPick } from './useLaunchAgentPick'

@@ -1,6 +1,10 @@
-import type { ProcessManagerAutonomy, WorkQueueScope } from 'thefactory-tools/types'
+import type {
+  ProcessManagerAutonomy,
+  ProcessManagerLimitKey,
+  WorkQueueScope,
+} from 'thefactory-tools/types'
 
-import type { LaunchManagerPick, ProcessManagerLimitKey } from './launchManagerTypes'
+import type { LaunchManagerPick } from './launchManagerTypes'
 import { NO_LAUNCH_AGENT_PICK } from './launchAgentPickConstants'
 
 /** Nothing picked for the manager: it starts from the agent's ask, the scope's defaults and the run's model. */

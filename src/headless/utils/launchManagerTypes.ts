@@ -1,6 +1,6 @@
 import type {
   ProcessManagerAutonomy,
-  ProcessManagerLimits,
+  ProcessManagerLimitKey,
   ProcessManagerSettings,
   ProcessManagerSettingsInput,
   ProcessRunModel,
@@ -8,8 +8,6 @@ import type {
 
 import type { LaunchAgentPick } from './launchAgentPickTypes'
 import type { LaunchLimitFieldView } from './processLaunchCapsTypes'
-
-export type ProcessManagerLimitKey = keyof ProcessManagerLimits
 
 /** What the person typed in each of the manager's limits, empty included. */
 export type LaunchManagerLimitsTyped = Partial<Record<ProcessManagerLimitKey, string>>
