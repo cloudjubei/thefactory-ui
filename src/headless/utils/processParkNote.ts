@@ -11,6 +11,8 @@ import { canonicalProofKinds } from 'thefactory-tools/utils'
 import {
   ACCEPT_DROPPED_NOTE_COPY,
   ANSWER_FILES_CHOICES,
+  DECLINE_NOTE_COPY,
+  DEFER_NOTE_COPY,
   ANSWER_FILES_MAX,
   PARK_NOTE_CHOICES,
   PARK_NOTE_COUNTER_FROM,
@@ -65,7 +67,8 @@ export function parkAnswerOpensNote(
 /**
  * The composer's words for a park choice that takes a note: sending work to the developer — from a
  * proving step that could not check when the stop's `offer` needs the note, else from the checks —
- * accepting a dropped change, trying again, else a request for changes.
+ * accepting a dropped change, trying again, declining a permission, deferring a blocked feature,
+ * else a request for changes.
  */
 export function parkNoteCopy(
   choice: ProcessParkAction,
@@ -79,6 +82,8 @@ export function parkNoteCopy(
   }
   if (choice === 'accept-dropped-change') return ACCEPT_DROPPED_NOTE_COPY
   if (choice === 'retry') return RETRY_NOTE_COPY
+  if (choice === 'decline') return DECLINE_NOTE_COPY
+  if (choice === 'defer') return DEFER_NOTE_COPY
   return PARK_NOTE_COPY
 }
 

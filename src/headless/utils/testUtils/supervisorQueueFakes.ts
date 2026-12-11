@@ -98,6 +98,7 @@ export function fakeSupervisor(spy: () => Spy, enabled = true): UseSupervisor {
     setFallbackModel: spy(),
     toggle: spy(),
     refresh: spy(),
+    undo: spy(),
   }
 }
 
@@ -122,5 +123,6 @@ export function fakeOverseerSupervisor(
     setFallbackModel: spy(),
     toggle: spy(),
     refresh: spy(),
+    undo: spy(),
   }
 }

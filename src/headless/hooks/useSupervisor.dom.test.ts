@@ -4,12 +4,19 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ProcessRunModel, WorkQueueScope } from 'thefactory-tools/types'
 import type { SupervisorRecord } from '../utils/supervisorPanelTypes'
 
-const api = vi.hoisted(() => ({ read: vi.fn(), set: vi.fn(), stops: vi.fn(), fallback: vi.fn() }))
+const api = vi.hoisted(() => ({
+  read: vi.fn(),
+  set: vi.fn(),
+  stops: vi.fn(),
+  fallback: vi.fn(),
+  undo: vi.fn(),
+}))
 vi.mock('../api/supervisorApi', () => ({
   readSupervisor: api.read,
   switchSupervisor: api.set,
   readScopeStops: api.stops,
   setSupervisorFallback: api.fallback,
+  undoSupervisorAction: api.undo,
 }))
 
 import { clearSupervisorQueueCaches } from './supervisorQueueCache'
@@ -165,6 +172,75 @@ function remounted(scope: WorkQueueScope = SCOPE) {
   const hook = renderHook(() => useSupervisor(scope))
   return { ...hook, read }
 }
+
+const ANSWERED: SupervisorRecord = {
+  ...ON,
+  actions: [
+    {
+      id: 'fa-1',
+      at: 1_000,
+      kind: 'full-auto',
+      what: 'Declined',
+      runId: 'run-1',
+      fullAuto: {
+        stopKind: 'permission',
+        decision: 'act',
+        answer: { choice: 'decline', note: 'Nothing to prove.' },
+        why: 'Every test would skip.',
+        evidence: [],
+        checks: [],
+        targetKey: 'run-1:permission:decline',
+      },
+    },
+  ],
+}
+
+describe('useSupervisor — undoing a full-auto answer', () => {
+  it('shows it undone at once, sends it, and keeps the record the server answers', async () => {
+    const answer = deferred<SupervisorRecord>()
+    api.undo.mockReturnValue(answer.promise)
+    const { result } = await mounted(ANSWERED)
+    expect(result.current.view?.fullAuto[0]?.undo).toBe('available')
+    act(() => result.current.undo('fa-1'))
+    expect(result.current.view?.fullAuto[0]?.undo).toBe('undone')
+    expect(api.undo).toHaveBeenCalledWith(SCOPE, 'fa-1')
+    const undone = { ...ANSWERED, actions: [{ ...ANSWERED.actions[0]!, undoneAt: 2_000 }] }
+    await act(async () => answer.resolve(undone))
+    expect(result.current.view?.fullAuto[0]).toMatchObject({ undo: 'undone', undoneAt: 2_000 })
+  })
+
+  it('takes a refused undo back and says why', async () => {
+    api.undo.mockRejectedValue(new Error('Only an answer full auto gave can be undone.'))
+    const { result, onError } = await mounted(ANSWERED)
+    await act(async () => result.current.undo('fa-1'))
+    expect(result.current.view?.fullAuto[0]?.undo).toBe('available')
+    expect(onError).toHaveBeenCalledWith('Only an answer full auto gave can be undone.')
+  })
+
+  it('sends nothing for an answer already undone, one not full auto’s, or one it does not know', async () => {
+    const { result } = await mounted({
+      ...ANSWERED,
+      actions: [
+        { ...ANSWERED.actions[0]!, undoneAt: 2_000 },
+        { id: 'plain', at: 3_000, kind: 'answered', what: 'Retried' },
+      ],
+    })
+    act(() => result.current.undo('fa-1'))
+    act(() => result.current.undo('plain'))
+    act(() => result.current.undo('missing'))
+    expect(api.undo).not.toHaveBeenCalled()
+  })
+
+  it('sends one undo for two clicks', async () => {
+    api.undo.mockReturnValue(new Promise(() => {}))
+    const { result } = await mounted(ANSWERED)
+    act(() => {
+      result.current.undo('fa-1')
+      result.current.undo('fa-1')
+    })
+    expect(api.undo).toHaveBeenCalledTimes(1)
+  })
+})
 
 describe('useSupervisor — kept across views', () => {
   it('shows the scope’s last read at once on a remount, without loading, while it reads again', async () => {

@@ -6,6 +6,7 @@ import type { UseWorkQueue } from '../../../headless/hooks/useWorkQueue'
 import type { LaunchModelChipSlot } from '../../../headless/utils/launchAgentPickTypes'
 import { supervisorDrawerTabs, supervisorSlotMeter } from '../../../headless/utils/supervisorDrawer'
 import { SUPERVISOR_DRAWER_COPY } from '../../../headless/utils/supervisorDrawerConstants'
+import { FULL_AUTO_COPY } from '../../../headless/utils/fullAutoCardConstants'
 import type { SupervisorDrawerTab } from '../../../headless/utils/supervisorDrawerTypes'
 import { supervisorFallbackSlot } from '../../../headless/utils/supervisorPanel'
 import { SUPERVISOR_PANEL_COPY } from '../../../headless/utils/supervisorPanelConstants'
@@ -19,11 +20,13 @@ import type { WorkQueueRowView } from '../../../headless/utils/workQueueTypes'
 import { IconChat, IconChevron, IconShieldCheck } from '../../icons'
 import { Switch } from '../../primitives/Switch'
 import { ManagerOutcomeCardView, type ManagerCardLinks } from '../chat/ManagerCards'
+import FullAutoCard from './FullAutoCard'
 import SupervisorAskCard from './SupervisorAskCard'
 import SupervisorQueueList from './SupervisorQueueList'
 
 export type SupervisorDrawerProps = {
-  supervisor: Pick<UseSupervisor, 'view' | 'error' | 'setEnabled' | 'setFallbackModel'>
+  supervisor: Pick<UseSupervisor, 'view' | 'error' | 'setEnabled' | 'setFallbackModel'> &
+    Partial<Pick<UseSupervisor, 'undo'>>
   queue: Pick<
     UseWorkQueue,
     'view' | 'candidates' | 'error' | 'moveUp' | 'moveDown' | 'remove' | 'add'
@@ -117,7 +120,8 @@ function Meter({ working, cap }: { working: number; cap: number }) {
  * A scope's supervisor, docked beside the page: its switch and what it means
  * now, the run slots in use, the Overseer's fallback model, and three tabs —
  * what it asks the person with its answers ready, the queue in the order it
- * starts, and what it did on the manager's Handled cards. A row's queue chip
+ * starts, and what it did: full auto's answers with their checks and Undo
+ * first, then the manager's Handled cards. A row's queue chip
  * opens it on Queue with that row outlined. Native peer:
  * `native/compound/supervisor/SupervisorDrawer`.
  */
@@ -279,8 +283,26 @@ export default function SupervisorDrawer({
             {...(highlightKey ? { highlightKey } : {})}
           />
         ) : null}
+        {tab === 'actions' && view && view.fullAuto.length > 0 ? (
+          <section aria-label={FULL_AUTO_COPY.section} className="flex flex-col gap-2">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-(--text-muted)">
+              {FULL_AUTO_COPY.section}
+            </span>
+            {view.fullAuto.map((card) => (
+              <FullAutoCard
+                key={card.id}
+                card={card}
+                at={formatDateTime(new Date(card.at))}
+                {...(supervisor.undo ? { onUndo: supervisor.undo } : {})}
+                {...(onOpenRun && card.scope
+                  ? { onOpenRun: (runId: string) => onOpenRun(runId, card.scope!) }
+                  : {})}
+              />
+            ))}
+          </section>
+        ) : null}
         {tab === 'actions' && view ? (
-          view.actions.length === 0 ? (
+          view.actions.length === 0 && view.fullAuto.length === 0 ? (
             <span className="px-0.5 py-1.5 text-[13px] text-(--text-secondary)">
               {SUPERVISOR_DRAWER_COPY.noActions}
             </span>

@@ -6,6 +6,7 @@ import type {
 } from 'thefactory-tools/types'
 
 import type { GetProjectSupervisorResponse, ListStopsResponse } from '../api/generated'
+import type { FullAutoCardView } from './fullAutoCardTypes'
 import type { LaunchAgentPick } from './launchAgentPickTypes'
 import type { ManagerInterventionStanding } from './managerCardsTypes'
 
@@ -68,6 +69,8 @@ export interface SupervisorAskView {
   toolAsks: number
   /** What the supervisor's agent found when it looked. */
   finding?: SupervisorFindingView
+  /** The trigger full auto handed this stop over on, by its label. */
+  trigger?: string
 }
 
 /** The Overseer's fallback model, as its chip picks it. */
@@ -83,6 +86,8 @@ export interface SupervisorPanelPicks {
   enabled?: boolean
   /** A fallback model picked; `null` cleared it. */
   fallback?: ProcessRunModel | null
+  /** Full-auto answers the person undid, by action id, while the undo is on its way. */
+  undoing?: readonly string[]
 }
 
 /** The supervisor panel of one scope. */
@@ -96,7 +101,9 @@ export interface SupervisorPanelView {
   fallbackUses?: string
   /** The Overseer's only: the fallback model and its picker. */
   fallback?: SupervisorFallbackView
-  /** Newest first. */
+  /** Newest first, full auto's answers aside. */
   actions: SupervisorActionView[]
   asks: SupervisorAskView[]
+  /** What full auto answered and handed over, newest first. */
+  fullAuto: FullAutoCardView[]
 }

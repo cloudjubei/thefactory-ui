@@ -22,6 +22,7 @@ import {
   useProcessRunAlreadyLanded,
   useProcessRunStopCause,
   useRunSupervisorFinding,
+  useRunFullAuto,
   type ProcessAlreadyMergedAction,
   parkNoteCopy,
   liveCheckWatchView,
@@ -557,6 +558,7 @@ function ProcessPipelineAt({
   const causeRoot = stack.length > 0 ? drilledRoot : run
   const causeHolder = (nested.run ? nested : own).answering?.stopped ?? nested.run ?? run
   const supervisorFinding = useRunSupervisorFinding(nested.run ?? run)
+  const fullAuto = useRunFullAuto(run)
   const stopCause = useProcessRunStopCause(
     causeRoot,
     causeHolder,
@@ -859,6 +861,7 @@ function ProcessPipelineAt({
             <ManagerTab
               view={managerView}
               budget={processManagerBudgetView(run)}
+              {...(fullAuto ? { fullAuto } : {})}
               {...(stopRun.park ? { headline: stopRun.park.message } : {})}
               {...(renderChat && runChatContext
                 ? { chat: renderChat(runChatContext, () => setTab('run')) }
