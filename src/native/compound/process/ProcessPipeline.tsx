@@ -419,7 +419,6 @@ function ProcessPipelineAt({
     resume,
     setTurnLimit,
     attachGroupStory,
-    setManager,
     setSupervisor,
     setModel,
     retryIntegration,
@@ -863,7 +862,7 @@ function ProcessPipelineAt({
                   },
                 }
               : {})}
-            {...(managerView ? { manager: { view: managerView, onSwitch: setManager } } : {})}
+            {...(managerView ? { manager: { view: managerView } } : {})}
             supervisor={{
               on: runSupervisorOn(run),
               onSwitch: (enabled) => void setSupervisor(enabled),
@@ -1443,8 +1442,8 @@ function RunHead({
   onSetTurnLimit?: (limit: ProcessTurnLimit) => Promise<boolean>
   /** The run's model chip, and the host's chooser chip while it can change; read-only without it. */
   model?: { view: RunModelChipView; chip?: ReactNode }
-  /** The run's agent manager: what it is, and the switch while the run is live. */
-  manager?: { view: ProcessRunManagerView; onSwitch: (enabled: boolean) => Promise<boolean> }
+  /** The run's agent manager: its model, how far it goes and its limits. */
+  manager?: { view: ProcessRunManagerView }
   /** The run's Supervisor switch: on or off, and the switch while the run is live. */
   supervisor?: { on: boolean; onSwitch: (enabled: boolean) => void }
   /** The whole run tree's chat: open it, and whether it has news. */
@@ -1570,10 +1569,7 @@ function RunHead({
           }}
         >
           {manager && depth === 0 ? (
-            <RunManagerChip
-              view={manager.view}
-              {...(stoppable ? { onSwitch: manager.onSwitch } : {})}
-            />
+            <RunManagerChip view={manager.view} />
           ) : null}
           {supervisor && depth === 0 ? (
             <RunSupervisorSwitch

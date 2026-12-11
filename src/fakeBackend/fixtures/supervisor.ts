@@ -63,7 +63,7 @@ const stopOf = (runId: string, stop: FakeStopPark): FakeStop => {
     signature: `fake-${runId}`,
     managerHandling: false,
     asks: [],
-    manager: { on: true, handling: false, escalated: true },
+    manager: { handling: false, escalated: true },
     ...stop,
   }
 }
