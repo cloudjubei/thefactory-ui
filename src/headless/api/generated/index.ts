@@ -5117,6 +5117,7 @@ export type {
   ProcessManagerInterventionCard,
   ProcessManagerInterventionOutcome,
   ProcessManagerLastEscalation,
+  ProcessManagerLastFinding,
   ProcessManagerLimitKey,
   ProcessManagerLimits,
   ProcessManagerMoreTries,

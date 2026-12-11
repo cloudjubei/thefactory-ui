@@ -21910,6 +21910,11 @@ export type ProcessManagerTurnCost = {
   }
 }
 
+export type ProcessManagerLastFinding = {
+  at: number
+  text: string
+}
+
 export type ProcessRunManager = {
   interventions?: Array<ProcessManagerIntervention>
   staleTurns?: Array<ProcessManagerStaleTurnRecord>
@@ -22066,6 +22071,10 @@ export type ProcessRunManager = {
   }
   reversedKeys?: Array<string>
   questions?: number
+  lastFinding?: {
+    at: number
+    text: string
+  }
 }
 
 export type ProcessManagerBudgetInput = {
@@ -22226,6 +22235,10 @@ export type ProcessManagerBudgetInput = {
     }
     reversedKeys?: Array<string>
     questions?: number
+    lastFinding?: {
+      at: number
+      text: string
+    }
   }
   contextFill?: number
 }
@@ -24090,6 +24103,10 @@ export type ProcessRun = {
     }
     reversedKeys?: Array<string>
     questions?: number
+    lastFinding?: {
+      at: number
+      text: string
+    }
   }
   supervisorOff?: {
     at: number
@@ -25362,6 +25379,10 @@ export type ProcessManagerReleasedHoldInput = {
       }
       reversedKeys?: Array<string>
       questions?: number
+      lastFinding?: {
+        at: number
+        text: string
+      }
     }
   }
   holder?: {
@@ -25712,6 +25733,10 @@ export type ProcessManagerHoldRun = {
     }
     reversedKeys?: Array<string>
     questions?: number
+    lastFinding?: {
+      at: number
+      text: string
+    }
   }
 } & {
   park?: {
@@ -26168,6 +26193,10 @@ export type ProcessManagerRun = {
     }
     reversedKeys?: Array<string>
     questions?: number
+    lastFinding?: {
+      at: number
+      text: string
+    }
   }
 }
 
@@ -26563,6 +26592,10 @@ export type ProcessManagerCardStandingRun = {
     }
     reversedKeys?: Array<string>
     questions?: number
+    lastFinding?: {
+      at: number
+      text: string
+    }
   }
   needsYouResolutions?: {
     [key: string]: ProcessNeedsYouResolution
@@ -26729,6 +26762,10 @@ export type ProcessManagerBriefInput = {
       }
       reversedKeys?: Array<string>
       questions?: number
+      lastFinding?: {
+        at: number
+        text: string
+      }
     }
   } & {
     storyId?: string
@@ -47627,6 +47664,10 @@ export type ProcessRunChatState = {
       }
       reversedKeys?: Array<string>
       questions?: number
+      lastFinding?: {
+        at: number
+        text: string
+      }
     }
     supervisorOff?: {
       at: number
@@ -49122,6 +49163,10 @@ export type ProcessRunSummary = {
     }
     reversedKeys?: Array<string>
     questions?: number
+    lastFinding?: {
+      at: number
+      text: string
+    }
   }
 }
 
