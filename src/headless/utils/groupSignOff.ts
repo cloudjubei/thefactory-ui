@@ -21,6 +21,7 @@ import {
 } from './groupSignOffConstants'
 import { ticketPostView } from './ticketPost'
 import { ticketUpdateCardFile } from './ticketUpdateFile'
+import { ticketUpdateInReviewPlanView } from './ticketUpdateInReviewPlan'
 import { TICKET_UPDATE_COPY } from './ticketUpdateConstants'
 import {
   SIGN_OFF_OUTPUT_TEST_DETAIL_LABELS,
@@ -472,6 +473,9 @@ export function groupReviewHandoffView(
         : 'send'
       : undefined
   const detail = state?.handoffUnconfirmed ? repeatedRefusal : deliveryDetail
+  const inReviewPlan = tracking
+    ? undefined
+    : ticketUpdateInReviewPlanView(handoff.inReviewPlan, !!handoff.posted)
   return {
     delivery,
     problems,
@@ -480,6 +484,7 @@ export function groupReviewHandoffView(
     ...(destination ? { destination } : {}),
     ...attachments,
     ...(detail ? { detail } : {}),
+    ...(inReviewPlan ? { inReviewPlan } : {}),
     ...(retryWithRisk && action === 'send' ? { retryWithRisk: true } : {}),
     ...(action ? { action, ownPost: true } : {}),
     ...ownPostShown,

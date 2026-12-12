@@ -5,6 +5,7 @@ import { TICKET_UPDATE_COPY } from './ticketUpdateConstants'
 import type {
   TicketUpdateData,
   TicketUpdateInReviewMove,
+  TicketUpdateInReviewPlan,
   TicketUpdateState,
 } from './ticketUpdateTypes'
 
@@ -406,5 +407,55 @@ describe('the ticket’s move to in review on the ticket update', () => {
     ]) {
       expect(line).not.toMatch(/\bland/i)
     }
+  })
+})
+
+describe('what posting does to the ticket, before the update is posted', () => {
+  const warning =
+    'Posting won’t move ABC-1 to in review: the group names no in-review status. Set one on its Tickets tab.'
+  const withPlan = (inReviewPlan: TicketUpdateInReviewPlan) =>
+    state({ data: data({ inReviewPlan }) })
+
+  it('says where posting moves the ticket', () => {
+    expect(
+      ticketUpdateCard(withPlan({ ticketKey: 'ABC-1', status: 'In Review' }))?.inReviewPlan,
+    ).toEqual({
+      line: TICKET_UPDATE_COPY.postingMoves('ABC-1', 'In Review'),
+      failed: false,
+      canRetry: false,
+      retrying: false,
+      button: '',
+    })
+  })
+
+  it('warns why posting will not move the ticket', () => {
+    expect(
+      ticketUpdateCard(withPlan({ ticketKey: 'ABC-1', status: 'In Review', warning }))
+        ?.inReviewPlan,
+    ).toMatchObject({ line: warning, failed: true, canRetry: false })
+  })
+
+  it('says the same on a person’s own post before it goes', () => {
+    const own = state({
+      data: data({
+        offered: false,
+        edit: { text: 'Mine', draft: false },
+        inReviewPlan: { ticketKey: 'ABC-1', warning },
+      }),
+    })
+    expect(ticketUpdateDraftCard(own)?.inReviewPlan).toMatchObject({ line: warning, failed: true })
+  })
+
+  it('says nothing for work with no ticket, or once posted', () => {
+    expect(ticketUpdateCard(state())).not.toHaveProperty('inReviewPlan')
+    const posted = state({
+      data: data({ posted: POSTED, inReviewPlan: { ticketKey: 'ABC-1', warning } }),
+    })
+    expect(ticketUpdateCard(posted)).not.toHaveProperty('inReviewPlan')
+    expect(ticketUpdateDraftCard(posted)).not.toHaveProperty('inReviewPlan')
+  })
+
+  it('never says land in its words', () => {
+    expect(TICKET_UPDATE_COPY.postingMoves('ABC-1', 'In Review')).not.toMatch(/\bland/i)
   })
 })

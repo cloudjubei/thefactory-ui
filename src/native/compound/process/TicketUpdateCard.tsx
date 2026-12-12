@@ -174,6 +174,7 @@ export default function TicketUpdateCard({
           </Button>
         </View>
       )}
+      {view.inReviewPlan ? <TicketInReviewLine view={view.inReviewPlan} /> : null}
       {view.inReview ? <TicketInReviewLine view={view.inReview} onRetry={onRetryMove} /> : null}
       {view.error ? <Alert>{view.error}</Alert> : null}
       <ConfirmDialog
@@ -347,6 +348,7 @@ export function TicketUpdateDraftCard({
           </View>
         </>
       )}
+      {view.inReviewPlan ? <TicketInReviewLine view={view.inReviewPlan} /> : null}
       {view.inReview ? <TicketInReviewLine view={view.inReview} onRetry={onRetryMove} /> : null}
       {view.error ? <Alert>{view.error}</Alert> : null}
       <ConfirmDialog

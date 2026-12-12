@@ -148,6 +148,7 @@ export default function TicketUpdateCard({
           </Button>
         </div>
       )}
+      {view.inReviewPlan ? <TicketInReviewLine view={view.inReviewPlan} /> : null}
       {view.inReview ? <TicketInReviewLine view={view.inReview} onRetry={onRetryMove} /> : null}
       {view.error ? <Alert variant="error">{view.error}</Alert> : null}
       {confirming && view.canPost ? (
@@ -303,6 +304,7 @@ export function TicketUpdateDraftCard({
           </div>
         </>
       )}
+      {view.inReviewPlan ? <TicketInReviewLine view={view.inReviewPlan} /> : null}
       {view.inReview ? <TicketInReviewLine view={view.inReview} onRetry={onRetryMove} /> : null}
       {view.error ? <Alert variant="error">{view.error}</Alert> : null}
       {confirming && view.canPost ? (

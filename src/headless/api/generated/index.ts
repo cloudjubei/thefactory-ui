@@ -5540,6 +5540,7 @@ export type {
   ProjectAppDataPut,
   ProjectAppDataRef,
   ProjectAppDeclaration,
+  ProjectAppNavLink,
   ProjectAppPickHighlightedMessage,
   ProjectAppPickMoveMessage,
   ProjectAppPickRect,
