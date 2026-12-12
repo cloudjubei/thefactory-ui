@@ -1639,11 +1639,6 @@ function managerDefaultsOf(scope: WorkQueueScope): GetOverseerManagerDefaultsRes
   return { scope, defaults: {}, effective: FAKE_MANAGER_DEFAULTS }
 }
 
-/**
- * Each scope's supervisor, switched and read, the Overseer's fallback model,
- * the stops it hands over by scope, and the resume an answer goes through,
- * all held by `supervisors`.
- */
 function supervisorRoutes(supervisors: FakeSupervisors): FakeRoute[] {
   const change = ({ body }: FakeRouteRequest) => (body ?? {}) as SetOverseerSupervisorData['body']
   return [
