@@ -2083,6 +2083,7 @@ export * from './utils/processLaunchCapsConstants'
 export type {
   LaunchCapFieldsInput,
   LaunchCapFieldView,
+  LaunchLimitFieldView,
   LaunchCapKey,
   LaunchCaps,
   LaunchCapsTyped,
@@ -4174,7 +4175,38 @@ export {
   PROCESS_STEP_SPEND_CHIP,
   PROCESS_STEP_SPEND_TITLE,
 } from './utils/processStepSpendViewConstants'
-export { projectManagerSettingsOf, processRunManagerView } from './utils/processManagerView'
+export {
+  processManagerLimitsSummary,
+  processManagerSummary,
+  processRunManagerView,
+} from './utils/processManagerView'
+export {
+  launchManagerAsked,
+  launchManagerMetadata,
+  launchManagerModelOf,
+  launchManagerModelSlotOf,
+  launchManagerView,
+} from './utils/launchManager'
+export * from './utils/launchManagerConstants'
+export type {
+  LaunchManagerLimitFieldView,
+  LaunchManagerLimitsTyped,
+  LaunchManagerMetadata,
+  LaunchManagerMetadataInput,
+  LaunchManagerPick,
+  LaunchManagerView,
+  LaunchManagerViewInput,
+} from './utils/launchManagerTypes'
+export type { ProcessManagerLimitKey } from 'thefactory-tools/types'
+export { processManagerBudgetView } from './utils/processManagerBudgetView'
+export * from './utils/processManagerBudgetViewConstants'
+export type {
+  ProcessManagerBudgetRow,
+  ProcessManagerBudgetView,
+  RunPageTab,
+} from './utils/processManagerBudgetViewTypes'
+export { useLaunchManager, type UseLaunchManager } from './hooks/useLaunchManager'
+export { readEffectiveManagerDefaults } from './api/managerDefaultsApi'
 export type { ProcessManagerAutonomy, ProcessRunStopHolder } from 'thefactory-tools/types'
 export { processRunStopHolder, processRunStopHolderOf } from 'thefactory-tools/utils'
 export type {
@@ -4183,10 +4215,6 @@ export type {
   ProcessRunManagerView,
 } from './utils/processManagerViewTypes'
 export {
-  PROCESS_MANAGER_AUTONOMY_LABEL,
-  PROCESS_MANAGER_AUTONOMY_OPTIONS,
-  PROCESS_MANAGER_PROJECT_DETAIL,
-  PROCESS_MANAGER_PROJECT_LABEL,
   PROCESS_MANAGER_FOUND_LABEL,
   PROCESS_MANAGER_OPEN_CHAT_LABEL,
   PROCESS_MANAGER_PRE_READ_TITLE,
@@ -4638,6 +4666,8 @@ export {
 export { requestChangesProofPreset, uiChangeScopeOf } from 'thefactory-tools/utils'
 export {
   ACCEPT_DROPPED_NOTE_COPY,
+  DECLINE_NOTE_COPY,
+  DEFER_NOTE_COPY,
   ANSWER_FILES_CHOICES,
   ANSWER_FILES_COPY,
   ANSWER_FILES_MAX,
@@ -7400,6 +7430,9 @@ export { useWorkQueue, type UseWorkQueue, type UseWorkQueueOptions } from './hoo
 export * from './utils/supervisorPanel'
 export * from './utils/supervisorPanelConstants'
 export type * from './utils/supervisorPanelTypes'
+export * from './utils/fullAutoCard'
+export * from './utils/fullAutoCardConstants'
+export type * from './utils/fullAutoCardTypes'
 export * from './utils/supervisorDrawer'
 export * from './utils/supervisorDrawerConstants'
 export type * from './utils/supervisorDrawerTypes'
@@ -7408,10 +7441,13 @@ export {
   readSupervisor,
   setSupervisorFallback,
   switchSupervisor,
+  undoSupervisorAction,
 } from './api/supervisorApi'
 export { useSupervisor, type UseSupervisor, type UseSupervisorOptions } from './hooks/useSupervisor'
 export { useSupervisorDrawer } from './hooks/useSupervisorDrawer'
 export { useRunSupervisorFinding } from './hooks/useRunSupervisorFinding'
+export { useRunFullAuto, type UseRunFullAuto } from './hooks/useRunFullAuto'
+export { useRunChatFullAuto, type UseRunChatFullAuto } from './hooks/useRunChatFullAuto'
 export * from './utils/launchPlanning'
 export * from './utils/launchPlanningConstants'
 export type * from './utils/launchPlanningTypes'

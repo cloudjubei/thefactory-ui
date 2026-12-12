@@ -1,5 +1,7 @@
 /** Why the real backend refuses a queue, supervisor or stops request, word for word. */
 export const FAKE_WORK_QUEUE_REFUSED = {
+  noSupervisorAction: (id: string): string => `No supervisor action ${id} in this scope.`,
+  notUndoable: 'Only an answer full auto gave, and not undone yet, can be undone.',
   projectNotFound: (projectId: string): string => `Project ${projectId} not found.`,
   groupNotFound: (groupId: string): string => `Group ${groupId} not found.`,
   notProjectStory: (projectId: string, named: string): string =>

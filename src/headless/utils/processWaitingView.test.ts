@@ -207,6 +207,7 @@ describe('processWaitingView', () => {
     expect(view.choices.map((c) => [c.choice, c.label])).toEqual([
       ['allow', 'Allow api.mckinsey.covision.com and continue'],
       ['allow-site', 'Always allow api.mckinsey.covision.com and continue'],
+      ['decline', 'Decline'],
       ['resolved', 'Issue resolved — Continue'],
       ['more-info', 'Provide more info'],
       ['delegate', 'Delegate to another agent'],

@@ -35,6 +35,7 @@ export class FakeSupervisors {
   private readonly _switches = new Map<string, Switches>()
   private _fallback: SupervisorModel | undefined = FAKE_SUPERVISOR_FALLBACK
   private _stops: ListStopsResponse['stops'] = [...FAKE_SUPERVISOR_STOPS]
+  private readonly _undone = new Map<string, number>()
 
   read(scope: WorkQueueScope, refuse: FakeWorkRefuse): SupervisorRecord {
     const missing = fakeScopeMissing(scope)
@@ -45,7 +46,10 @@ export class FakeSupervisors {
       enabled,
       agent,
       ...(agentModel ? { agentModel } : {}),
-      actions: [...FAKE_SUPERVISOR_ACTIONS],
+      actions: FAKE_SUPERVISOR_ACTIONS.map((action) => {
+        const undoneAt = this._undone.get(action.id)
+        return undoneAt === undefined ? action : { ...action, undoneAt }
+      }),
       ...(scope.kind === 'overseer' && this._fallback ? { fallbackModel: this._fallback } : {}),
     }
   }
@@ -70,6 +74,21 @@ export class FakeSupervisors {
       ...(change.agent !== undefined ? { agent: change.agent } : {}),
       ...(agentModel ? { agentModel } : {}),
     })
+    return this.read(scope, refuse)
+  }
+
+  /** Undo a full-auto answer in a project or a group: once, and only full auto's. */
+  undo(scope: WorkQueueScope, actionId: string, refuse: FakeWorkRefuse): SupervisorRecord {
+    const missing = fakeScopeMissing(scope)
+    if (missing) return refuse(404, missing)
+    const action = FAKE_SUPERVISOR_ACTIONS.find((a) => a.id === actionId)
+    if (scope.kind === 'overseer' || !action) {
+      return refuse(404, FAKE_WORK_QUEUE_REFUSED.noSupervisorAction(actionId))
+    }
+    if (action.kind !== 'full-auto' || this._undone.has(actionId)) {
+      return refuse(400, FAKE_WORK_QUEUE_REFUSED.notUndoable)
+    }
+    this._undone.set(actionId, Date.now())
     return this.read(scope, refuse)
   }
 

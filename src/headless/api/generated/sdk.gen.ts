@@ -688,6 +688,9 @@ import type {
   GetGitTextRecoveryData,
   GetGitTextRecoveryErrors,
   GetGitTextRecoveryResponses,
+  GetGroupManagerDefaultsData,
+  GetGroupManagerDefaultsErrors,
+  GetGroupManagerDefaultsResponses,
   GetGroupQueueData,
   GetGroupQueueErrors,
   GetGroupQueueResponses,
@@ -745,6 +748,9 @@ import type {
   GetOverseerGitStatusData,
   GetOverseerGitStatusErrors,
   GetOverseerGitStatusResponses,
+  GetOverseerManagerDefaultsData,
+  GetOverseerManagerDefaultsErrors,
+  GetOverseerManagerDefaultsResponses,
   GetOverseerQueueData,
   GetOverseerQueueErrors,
   GetOverseerQueueResponses,
@@ -859,6 +865,9 @@ import type {
   GetProjectKnowledgeOverviewData,
   GetProjectKnowledgeOverviewErrors,
   GetProjectKnowledgeOverviewResponses,
+  GetProjectManagerDefaultsData,
+  GetProjectManagerDefaultsErrors,
+  GetProjectManagerDefaultsResponses,
   GetProjectQueueData,
   GetProjectQueueErrors,
   GetProjectQueueResponses,
@@ -1827,6 +1836,9 @@ import type {
   SetColleagueReviewSourceSettingsData,
   SetColleagueReviewSourceSettingsErrors,
   SetColleagueReviewSourceSettingsResponses,
+  SetGroupManagerDefaultsData,
+  SetGroupManagerDefaultsErrors,
+  SetGroupManagerDefaultsResponses,
   SetGroupMcpServerClientData,
   SetGroupMcpServerClientErrors,
   SetGroupMcpServerClientResponses,
@@ -1839,6 +1851,9 @@ import type {
   SetGroupTicketTabsData,
   SetGroupTicketTabsErrors,
   SetGroupTicketTabsResponses,
+  SetOverseerManagerDefaultsData,
+  SetOverseerManagerDefaultsErrors,
+  SetOverseerManagerDefaultsResponses,
   SetOverseerRemoteData,
   SetOverseerRemoteResponses,
   SetOverseerSupervisorData,
@@ -1859,9 +1874,6 @@ import type {
   SetProcessRunCleanupOffData,
   SetProcessRunCleanupOffErrors,
   SetProcessRunCleanupOffResponses,
-  SetProcessRunManagerData,
-  SetProcessRunManagerErrors,
-  SetProcessRunManagerResponses,
   SetProcessRunModelData,
   SetProcessRunModelErrors,
   SetProcessRunModelResponses,
@@ -1883,6 +1895,9 @@ import type {
   SetProjectDeviceAutomationData,
   SetProjectDeviceAutomationErrors,
   SetProjectDeviceAutomationResponses,
+  SetProjectManagerDefaultsData,
+  SetProjectManagerDefaultsErrors,
+  SetProjectManagerDefaultsResponses,
   SetProjectMcpServerClientData,
   SetProjectMcpServerClientErrors,
   SetProjectMcpServerClientResponses,
@@ -2037,6 +2052,12 @@ import type {
   TrustSiteData,
   TrustSiteErrors,
   TrustSiteResponses,
+  UndoGroupSupervisorActionData,
+  UndoGroupSupervisorActionErrors,
+  UndoGroupSupervisorActionResponses,
+  UndoProjectSupervisorActionData,
+  UndoProjectSupervisorActionErrors,
+  UndoProjectSupervisorActionResponses,
   UnsubscribeProjectDataSourceData,
   UnsubscribeProjectDataSourceErrors,
   UnsubscribeProjectDataSourceResponses,
@@ -4016,24 +4037,6 @@ export const finishProcessRunStepByHand = <ThrowOnError extends boolean = false>
     },
   })
 
-export const setProcessRunManager = <ThrowOnError extends boolean = false>(
-  options: Options<SetProcessRunManagerData, ThrowOnError>,
-) =>
-  (options.client ?? client).put<
-    SetProcessRunManagerResponses,
-    SetProcessRunManagerErrors,
-    ThrowOnError
-  >({
-    responseType: 'json',
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/process-runs/{runId}/manager',
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      ...options.headers,
-    },
-  })
-
 export const setProcessRunSupervisor = <ThrowOnError extends boolean = false>(
   options: Options<SetProcessRunSupervisorData, ThrowOnError>,
 ) =>
@@ -5600,6 +5603,20 @@ export const listStops = <ThrowOnError extends boolean = false>(
     ...options,
   })
 
+export const undoProjectSupervisorAction = <ThrowOnError extends boolean = false>(
+  options: Options<UndoProjectSupervisorActionData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    UndoProjectSupervisorActionResponses,
+    UndoProjectSupervisorActionErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects/{projectId}/supervisor/actions/{actionId}/undo',
+    ...options,
+  })
+
 export const getProjectSupervisor = <ThrowOnError extends boolean = false>(
   options: Options<GetProjectSupervisorData, ThrowOnError>,
 ) =>
@@ -5630,6 +5647,20 @@ export const setProjectSupervisor = <ThrowOnError extends boolean = false>(
       'Content-Type': 'application/json',
       ...options.headers,
     },
+  })
+
+export const undoGroupSupervisorAction = <ThrowOnError extends boolean = false>(
+  options: Options<UndoGroupSupervisorActionData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    UndoGroupSupervisorActionResponses,
+    UndoGroupSupervisorActionErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/groups/{groupId}/supervisor/actions/{actionId}/undo',
+    ...options,
   })
 
 export const getGroupSupervisor = <ThrowOnError extends boolean = false>(
@@ -5689,6 +5720,102 @@ export const setOverseerSupervisor = <ThrowOnError extends boolean = false>(
     responseType: 'json',
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/supervisor',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+export const getProjectManagerDefaults = <ThrowOnError extends boolean = false>(
+  options: Options<GetProjectManagerDefaultsData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<
+    GetProjectManagerDefaultsResponses,
+    GetProjectManagerDefaultsErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects/{projectId}/manager-defaults',
+    ...options,
+  })
+
+export const setProjectManagerDefaults = <ThrowOnError extends boolean = false>(
+  options: Options<SetProjectManagerDefaultsData, ThrowOnError>,
+) =>
+  (options.client ?? client).put<
+    SetProjectManagerDefaultsResponses,
+    SetProjectManagerDefaultsErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects/{projectId}/manager-defaults',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+export const getGroupManagerDefaults = <ThrowOnError extends boolean = false>(
+  options: Options<GetGroupManagerDefaultsData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<
+    GetGroupManagerDefaultsResponses,
+    GetGroupManagerDefaultsErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/groups/{groupId}/manager-defaults',
+    ...options,
+  })
+
+export const setGroupManagerDefaults = <ThrowOnError extends boolean = false>(
+  options: Options<SetGroupManagerDefaultsData, ThrowOnError>,
+) =>
+  (options.client ?? client).put<
+    SetGroupManagerDefaultsResponses,
+    SetGroupManagerDefaultsErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/groups/{groupId}/manager-defaults',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+export const getOverseerManagerDefaults = <ThrowOnError extends boolean = false>(
+  options?: Options<GetOverseerManagerDefaultsData, ThrowOnError>,
+) =>
+  (options?.client ?? client).get<
+    GetOverseerManagerDefaultsResponses,
+    GetOverseerManagerDefaultsErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/manager-defaults',
+    ...options,
+  })
+
+export const setOverseerManagerDefaults = <ThrowOnError extends boolean = false>(
+  options: Options<SetOverseerManagerDefaultsData, ThrowOnError>,
+) =>
+  (options.client ?? client).put<
+    SetOverseerManagerDefaultsResponses,
+    SetOverseerManagerDefaultsErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/manager-defaults',
     ...options,
     headers: {
       'Content-Type': 'application/json',

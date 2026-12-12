@@ -1,4 +1,7 @@
-import { PROCESS_INTEGRATION_MODES } from 'thefactory-tools/constants'
+import {
+  PROCESS_FULL_AUTO_TRIGGER_LABELS,
+  PROCESS_INTEGRATION_MODES,
+} from 'thefactory-tools/constants'
 import type {
   ProcessIntegrationMode,
   ProcessManagerInterventionCard,
@@ -6,6 +9,7 @@ import type {
   SupervisorFinding,
 } from 'thefactory-tools/types'
 
+import { fullAutoCards } from './fullAutoCard'
 import { pickLaunchApi, pickLaunchCli, pickLaunchEffort, pickLaunchModel } from './launchAgentPick'
 import { NO_LAUNCH_AGENT_PICK } from './launchAgentPickConstants'
 import type { LaunchAgentPick, LaunchModelChipSlot } from './launchAgentPickTypes'
@@ -86,9 +90,30 @@ function answerView(answer: ScopeStopAnswer, recommended: boolean): SupervisorAn
   }
 }
 
-function askView(stop: ScopeStop): SupervisorAskView | undefined {
+/** The trigger full auto handed a stop over on, by its label: the latest hand-over at that very park. */
+function escalationTrigger(
+  actions: readonly SupervisorAction[],
+  stop: Pick<ScopeStop, 'runId' | 'parkedAt'>,
+): string | undefined {
+  const trigger = actions
+    .filter(
+      (a) =>
+        a.kind === 'asked' &&
+        a.runId === stop.runId &&
+        a.parkedAt === stop.parkedAt &&
+        a.fullAuto?.decision === 'escalate',
+    )
+    .sort((a, b) => b.at - a.at)[0]?.fullAuto?.trigger
+  return trigger ? PROCESS_FULL_AUTO_TRIGGER_LABELS[trigger] : undefined
+}
+
+function askView(
+  stop: ScopeStop,
+  actions: readonly SupervisorAction[],
+): SupervisorAskView | undefined {
   const asked = stop.forPerson
   if (!asked || stop.managerHandling) return undefined
+  const trigger = escalationTrigger(actions, stop)
   const recommended = answerView(asked.recommended, true)
   const others = asked.options
     .filter((o) => o.choice !== asked.recommended.choice || o.label !== asked.recommended.label)
@@ -106,6 +131,7 @@ function askView(stop: ScopeStop): SupervisorAskView | undefined {
     answers: [recommended, ...others],
     toolAsks: stop.asks.length,
     ...(asked.finding ? { finding: supervisorFindingView(asked.finding) } : {}),
+    ...(trigger ? { trigger } : {}),
   }
 }
 
@@ -162,8 +188,10 @@ function fallbackOf(
 /**
  * The supervisor panel of a scope: its switch and the Overseer's fallback
  * model — the person's pick while it is on its way, else the record's — what
- * it did, newest first, as the per-run manager's "Handled" cards, and each
- * stop it hands over with its answers ready, the recommended one first. Pure.
+ * it did, newest first, as the per-run manager's "Handled" cards, each stop
+ * it hands over with its answers ready, the recommended one first and the
+ * trigger named when full auto handed it over, and full auto's own cards,
+ * an undo on its way read as done. Pure.
  */
 export function supervisorPanelView(
   record: SupervisorRecord | undefined,
@@ -188,10 +216,11 @@ export function supervisorPanelView(
       ? { fallback: { ...(model ? { model } : {}), pick: supervisorFallbackPick(model) } }
       : {}),
     actions: (record?.actions ?? [])
-      .filter((a) => a.kind !== 'asked')
+      .filter((a) => a.kind !== 'asked' && a.kind !== 'full-auto')
       .sort((a, b) => b.at - a.at)
       .map(actionView),
-    asks: stops.flatMap((stop) => askView(stop) ?? []),
+    asks: stops.flatMap((stop) => askView(stop, record?.actions ?? []) ?? []),
+    fullAuto: fullAutoCards(record?.actions, picks.undoing),
   }
 }
 

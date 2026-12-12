@@ -20,6 +20,8 @@ import {
 import { LIVE_CHECK_SEND_NOTE_COPY } from './liveCheckWatchConstants'
 import {
   ACCEPT_DROPPED_NOTE_COPY,
+  DECLINE_NOTE_COPY,
+  DEFER_NOTE_COPY,
   PARK_NOTE_COPY,
   PARK_NOTE_COUNTER_FROM,
   REQUEST_PROOF_CHOICES,
@@ -42,12 +44,16 @@ const EVERY_CHOICE: ProcessParkAction[] = [
   'send-to-developer',
   'accept-dropped-change',
   'delegate',
+  'decline',
+  'defer',
 ]
 const NOTED: ProcessParkAction[] = [
   'request-changes',
   'more-info',
   'send-to-developer',
   'accept-dropped-change',
+  'decline',
+  'defer',
 ]
 
 describe('choiceTakesNote', () => {
@@ -98,6 +104,14 @@ describe('parkNoteCopy', () => {
     expect(parkNoteCopy('request-changes')).toBe(PARK_NOTE_COPY)
   })
 
+  it('asks why when a permission is declined or a blocked feature is deferred, sending under the choice’s own name', () => {
+    expect(parkNoteCopy('decline')).toBe(DECLINE_NOTE_COPY)
+    expect(parkNoteCopy('defer', { noteRequired: true })).toBe(DEFER_NOTE_COPY)
+    expect(DECLINE_NOTE_COPY.submitLabel).toBe('Decline')
+    expect(DEFER_NOTE_COPY.submitLabel).toBe('Defer')
+    expect(DECLINE_NOTE_COPY.prompt).not.toBe(DEFER_NOTE_COPY.prompt)
+  })
+
   it('asks why dropping a change was right when it is accepted', () => {
     expect(parkNoteCopy('accept-dropped-change')).toBe(ACCEPT_DROPPED_NOTE_COPY)
     expect(ACCEPT_DROPPED_NOTE_COPY).toEqual({
@@ -108,10 +122,12 @@ describe('parkNoteCopy', () => {
 })
 
 describe('parkNoteRequired', () => {
-  it('will not send "more info", an answer, or an accepted dropped change blank — the words are the answer', () => {
+  it('will not send "more info", an answer, an accepted dropped change, a decline or a defer blank — the words are the answer', () => {
     expect(EVERY_CHOICE.filter((c) => parkNoteRequired(c))).toEqual([
       'more-info',
       'accept-dropped-change',
+      'decline',
+      'defer',
     ])
   })
 
@@ -139,6 +155,13 @@ describe('waitingNoteCopy', () => {
         submitLabel: 'Send and continue',
       })
     }
+  })
+
+  it('asks why under the choice’s own name when a permission is declined or a blocked feature deferred', () => {
+    expect(waitingNoteCopy('permission', 'decline')).toBe(DECLINE_NOTE_COPY)
+    expect(waitingNoteCopy('blocker', 'defer')).toBe(DEFER_NOTE_COPY)
+    expect(waitingNoteCopy('blocker', 'more-info')).toEqual(waitingNoteCopy('blocker'))
+    expect(waitingNoteCopy('question', 'retry')).toEqual(waitingNoteCopy('question'))
   })
 })
 

@@ -1,38 +1,18 @@
-import { useState } from 'react'
 import type { ProcessRunManagerView } from '../../../headless'
 
 export type RunManagerChipProps = {
   view: ProcessRunManagerView
-  /** Switch the manager on or off; absent once the run has ended, when it only shows it. */
-  onSwitch?: (enabled: boolean) => Promise<boolean>
 }
 
-/** Whether the run's agent manager is on, in its head — and, while it runs, the switch. */
-export function RunManagerChip({ view, onSwitch }: RunManagerChipProps) {
-  const [saving, setSaving] = useState(false)
+/** The run's manager in its head, read-only: "Manager · model", how far it goes and its limits on hover. */
+export function RunManagerChip({ view }: RunManagerChipProps) {
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={view.enabled}
-      disabled={!onSwitch || saving}
-      onClick={() => {
-        if (!onSwitch) return
-        setSaving(true)
-        void onSwitch(!view.enabled).finally(() => setSaving(false))
-      }}
-      aria-label={view.switchLabel}
-      title={view.switchDetail}
-      className="inline-flex h-7 items-center gap-1.5 rounded-md border border-(--border-subtle) px-2 text-[11px] text-(--text-secondary) enabled:hover:bg-(--surface-hover)"
+    <span
+      title={view.detail}
+      className="inline-flex h-7 items-center gap-1.5 rounded-md border border-(--border-subtle) px-2 text-[11px] text-(--text-secondary)"
     >
-      <span
-        aria-hidden
-        className="size-2 rounded-full"
-        style={{
-          background: view.enabled ? 'var(--status-done-fg)' : 'var(--status-empty-fg)',
-        }}
-      />
-      {view.switchLabel}
-    </button>
+      <span aria-hidden className="size-2 rounded-full bg-(--status-done-fg)" />
+      {view.label}
+    </span>
   )
 }

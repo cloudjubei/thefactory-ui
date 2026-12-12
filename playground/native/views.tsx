@@ -173,6 +173,9 @@ import { CHECK_RUN_VIEWS } from './checkRunViews'
 import { QUEUED_WORK_VIEWS } from './queuedWorkViews'
 import { SUPERVISOR_QUEUE_VIEWS } from './supervisorQueueViews'
 import { RUN_SUPERVISOR_SWITCH_VIEWS } from './runSupervisorSwitchViews'
+import { LAUNCH_MANAGER_VIEWS } from './launchManagerViews'
+import { MANAGER_TAB_VIEWS } from './managerTabViews'
+import { FULL_AUTO_VIEWS } from './fullAutoViews'
 import { RUN_THROUGH_ISSUE_REVIEW_VIEWS } from './runThroughIssueReviewViews'
 import { EVIDENCE_LINK_VIEWS } from './evidenceLinksViews'
 import { AGENT_PAUSE_VIEWS } from './agentPauseViews'
@@ -899,6 +902,9 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...QUEUED_WORK_VIEWS,
   ...SUPERVISOR_QUEUE_VIEWS,
   ...RUN_SUPERVISOR_SWITCH_VIEWS,
+  ...LAUNCH_MANAGER_VIEWS,
+  ...MANAGER_TAB_VIEWS,
+  ...FULL_AUTO_VIEWS,
   ...RUN_THROUGH_ISSUE_REVIEW_VIEWS,
   ...EVIDENCE_LINK_VIEWS,
   ...AGENT_PAUSE_VIEWS,

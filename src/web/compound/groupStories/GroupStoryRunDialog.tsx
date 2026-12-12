@@ -4,6 +4,7 @@ import {
   launchPlanningChoice,
   launchPlanningMetadata,
   launchSupervisorChoice,
+  useLaunchManager,
   launchSupervisorMetadata,
   extractErrorMessage,
   featureProcessMetadata,
@@ -51,6 +52,7 @@ import FeatureProcessChooser from '../chat/FeatureProcessChooser'
 import LaunchFakeDataChoice from '../chat/LaunchFakeDataChoice'
 import LaunchPlanFirstToggle from '../chat/LaunchPlanFirstToggle'
 import LaunchSupervisorHint from '../chat/LaunchSupervisorHint'
+import LaunchManagerChip from '../chat/LaunchManagerChip'
 import { RunSupervisorSwitch } from '../process/RunSupervisorSwitch'
 import GroupLegLiveChecks from '../chat/GroupLegLiveChecks'
 import GroupLegLiveTests from '../chat/GroupLegLiveTests'
@@ -66,6 +68,8 @@ export type GroupStoryRunDialogProps = {
   onClose: () => void
   /** The group story's title. */
   title: string
+  /** The group it runs in, whose manager defaults the run starts from. */
+  groupId?: string
   /** What running it would start, on the branches picked so far. */
   preview: GroupStoryRunPreview | undefined
   previewLoading?: boolean
@@ -99,6 +103,7 @@ export default function GroupStoryRunDialog({
   isOpen,
   onClose,
   title,
+  groupId,
   preview,
   previewLoading = false,
   previewError,
@@ -129,6 +134,10 @@ export default function GroupStoryRunDialog({
   const planning = launchPlanningChoice(true, planningPick) ?? true
   const [supervisorPick, setSupervisorPick] = useState<boolean | undefined>(undefined)
   const supervisor = launchSupervisorChoice(supervisorPick, undefined)
+  const manager = useLaunchManager({
+    ...(groupId ? { scope: { kind: 'group' as const, groupId } } : {}),
+    runSlot: slot,
+  })
 
   const wasOpen = useRef(false)
   useEffect(() => {
@@ -160,7 +169,8 @@ export default function GroupStoryRunDialog({
     !previewLoading &&
     preview !== undefined &&
     problems.length === 0 &&
-    launchCapsValid(capFields)
+    launchCapsValid(capFields) &&
+    manager.view.valid
   const legsByStep = processGroupLaunchLegsByWave(preview)
   const fakeData = groupLaunchFakeDataChoices(preview?.legs ?? [], fakeDataPicks)
   const ticket = ticketMoveField(preview?.ticketMove)
@@ -184,6 +194,7 @@ export default function GroupStoryRunDialog({
       ...groupLaunchLiveTestsMetadata(preview?.legs ?? [], liveTestsOff),
       ...launchPlanningMetadata(planning),
       ...launchSupervisorMetadata(supervisor),
+      ...manager.metadata,
       ...(ticketMove ? { ticketMove } : {}),
     })
       .then(setStarted)
@@ -363,6 +374,14 @@ export default function GroupStoryRunDialog({
             note={LAUNCH_CAPS_COPY.eachPart}
             busy={busy}
             onChange={(key, text) => setCapsTyped((prev) => ({ ...prev, [key]: text }))}
+          />
+          <LaunchManagerChip
+            view={manager.view}
+            modelSlot={manager.modelSlot}
+            {...(renderModelChip ? { renderModelChip } : {})}
+            busy={busy}
+            onLimit={manager.onLimit}
+            onAutonomy={manager.onAutonomy}
           />
           <TurnLimitField
             {...turnStart}
