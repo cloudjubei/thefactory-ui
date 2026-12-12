@@ -13,11 +13,11 @@ import type {
   ProcessManagerEscalationView,
   ProcessRunManagerView,
   RunNeedsYouActions,
-  SupervisorFindingView,
+  StopFindingView,
   UseProcessCleanup,
 } from 'thefactory-ui/headless'
 import { PROCESS_MANAGER_STATUS_LOOKING } from 'thefactory-tools/constants'
-import { supervisorFindingView } from 'thefactory-ui/headless'
+import { stopFindingOfManager } from 'thefactory-ui/headless'
 // Not on the package's public surface: the pipeline draws its stop, its steps and its details
 // itself. The showcase reaches into the source for them, as the playground renders the library
 // from source.
@@ -319,18 +319,36 @@ const BLOCKED_MANAGER = escalation({
   ],
 })
 
-/** What the supervisor's agent found on #37.1's out-of-turns stop: Implement is already on main. */
-const ALREADY_BUILT_FINDING = supervisorFindingView({
+/** What the run's manager found on #37.1's out-of-turns stop: Implement is already on main. */
+const ALREADY_BUILT_FINDING = stopFindingOfManager({
   kind: 'already-built',
-  summary: 'The storage interface is on main since 9c1e2a4: src/storage/LargeFileStore.ts.',
-  why: 'main 9c1e2a4 adds LargeFileStore with the local-disk backend and its tests (src/storage/LargeFileStore.test.ts, 14 passing); docs/STORAGE.md documents it. The developer spent its turns rewriting the same interface on the work branch. Bringing main in and closing the feature as done leaves nothing to build.',
+  evidence: [
+    { kind: 'commit', ref: '9c1e2a4', label: 'main @ 9c1e2a4' },
+    { kind: 'file', ref: 'src/storage/LargeFileStore.ts' },
+    { kind: 'file', ref: 'docs/STORAGE.md' },
+  ],
+  dropSuggestion: 'Drop #37.1: the storage interface is on main since 9c1e2a4, with its tests.',
+  at: 1,
 })
 
-/** What the supervisor's agent found on the same stop when the work is not there yet. */
-const RECOMMEND_FINDING = supervisorFindingView({
-  kind: 'recommend',
-  summary: 'Implement was close: raise the limit and carry on from its handover note.',
-  why: 'The last 30 turns each passed one more test (41 → 71 of 80). Nothing on main covers it.',
+/** What the run's manager asks on the same stop when the work is not there yet. */
+const ASK_FINDING = stopFindingOfManager({
+  kind: 'ask',
+  question: 'Implement was close. Raise the limit and carry on from its handover note?',
+  readyAnswer: 'Raise to 80 turns and carry on',
+  options: ['Raise to 80 turns and carry on', 'Take it over by hand'],
+  recommendation:
+    'The last 30 turns each passed one more test (41 → 71 of 80). Nothing on main covers it.',
+  evidence: [{ kind: 'step', ref: 'implement', label: 'Implement, attempt 3' }],
+  at: 1,
+})
+
+/** What the run's manager did on a stop it settled itself. */
+const ACT_FINDING = stopFindingOfManager({
+  kind: 'act',
+  did: 'Brought main in and retried Checks',
+  why: 'main moved 3 commits since the checks ran; the failing test was fixed there in 7a55550.',
+  at: 1,
 })
 
 const frame = (node: ReactNode) => (
@@ -344,7 +362,7 @@ const card = (
   where: { feature?: string; step: string },
   manager?: ProcessManagerEscalationView,
   answering?: ProcessAnswerInFlight,
-  finding?: SupervisorFindingView,
+  finding?: StopFindingView,
 ) =>
   frame(
     <RunNeedsYouCard
@@ -603,10 +621,10 @@ export const RUN_NEEDS_YOU_SCENES: Scene[] = [
         render: () => card(OUT_OF_TURNS, { feature: '#37.1', step: 'Implement' }),
       },
       {
-        id: 'supervisor-already-built',
-        title: 'The supervisor found it already built',
+        id: 'manager-already-built',
+        title: 'The manager found it already built',
         description:
-          'What the supervisor found on the stop leads the card, as on its drawer and its ask in the chat: “Already built” in orange with the line, the full text behind Why. The manager’s answers stay under it.',
+          'What the run’s manager found on the stop leads the card, as on the supervisor’s drawer and an ask in the chat: “Already built” in orange with what to drop and the commit and files it points at. The manager’s answers stay under it.',
         render: () =>
           card(
             OUT_OF_TURNS,
@@ -617,17 +635,30 @@ export const RUN_NEEDS_YOU_SCENES: Scene[] = [
           ),
       },
       {
-        id: 'supervisor-found',
-        title: 'The supervisor found an answer',
+        id: 'manager-asks',
+        title: 'The manager asks, with an answer ready',
         description:
-          '“Agent found” with the line it recorded, what it checked behind Why, above the answers.',
+          '“Asks” in purple with its question, its ready answer and the other one, the step it points at, and why behind Why, above the answers.',
         render: () =>
           card(
             OUT_OF_TURNS,
             { feature: '#37.1', step: 'Implement' },
             OUT_OF_TURNS_MANAGER,
             undefined,
-            RECOMMEND_FINDING,
+            ASK_FINDING,
+          ),
+      },
+      {
+        id: 'manager-did',
+        title: 'The manager acted',
+        description: '“Did” in green with what it did, why behind Why.',
+        render: () =>
+          card(
+            OUT_OF_TURNS,
+            { feature: '#37.1', step: 'Implement' },
+            OUT_OF_TURNS_MANAGER,
+            undefined,
+            ACT_FINDING,
           ),
       },
       {

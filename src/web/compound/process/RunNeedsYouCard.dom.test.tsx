@@ -6,10 +6,13 @@ import RunNeedsYouCard from './RunNeedsYouCard'
 afterEach(cleanup)
 
 const FINDING = {
-  alreadyBuilt: true,
-  label: 'Already built',
-  summary: 'On main since 9c1e2a4.',
-  why: 'main 9c1e2a4 adds LargeFileStore.',
+  kind: 'already-built' as const,
+  source: 'plan' as const,
+  lead: 'Already built',
+  line: 'On main since 9c1e2a4.',
+  detail: 'main 9c1e2a4 adds LargeFileStore.',
+  options: [],
+  evidence: [],
 }
 
 describe('RunNeedsYouCard', () => {

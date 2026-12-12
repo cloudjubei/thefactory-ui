@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Pressable, ScrollView, Text, View } from 'react-native'
 import type { WorkScope } from 'thefactory-tools/types'
 
+import type { UseScopeManagerDefaults } from '../../../headless/hooks/useScopeManagerDefaults'
 import type { UseSupervisor } from '../../../headless/hooks/useSupervisor'
 import type { UseWorkQueue } from '../../../headless/hooks/useWorkQueue'
 import type { LaunchModelChipSlot } from '../../../headless/utils/launchAgentPickTypes'
@@ -9,20 +10,20 @@ import { supervisorDrawerTabs, supervisorSlotMeter } from '../../../headless/uti
 import { SUPERVISOR_DRAWER_COPY } from '../../../headless/utils/supervisorDrawerConstants'
 import { FULL_AUTO_COPY } from '../../../headless/utils/fullAutoCardConstants'
 import type { SupervisorDrawerTab } from '../../../headless/utils/supervisorDrawerTypes'
-import { supervisorFallbackSlot } from '../../../headless/utils/supervisorPanel'
+import { SCOPE_MANAGER_DEFAULTS_COPY } from '../../../headless/utils/scopeManagerDefaultsConstants'
 import { SUPERVISOR_PANEL_COPY } from '../../../headless/utils/supervisorPanelConstants'
 import type {
   SupervisorAnswerView,
   SupervisorAskView,
-  SupervisorPanelView,
 } from '../../../headless/utils/supervisorPanelTypes'
 import { formatDateTime } from '../../../headless/utils/time'
 import type { WorkQueueRowView } from '../../../headless/utils/workQueueTypes'
 import { palette } from '../../../tokens/colors'
 import { nativeAlpha } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
-import { IconChat, IconChevronDown, IconShieldCheck } from '../../icons'
+import { IconChevronDown, IconShieldCheck } from '../../icons'
 import { Switch } from '../../primitives/Switch'
+import LaunchManagerChip from '../chat/LaunchManagerChip'
 import { ManagerOutcomeCardView, type ManagerCardLinks } from '../chat/ManagerCards'
 import FullAutoCard from './FullAutoCard'
 import SupervisorAskCard from './SupervisorAskCard'
@@ -30,7 +31,7 @@ import SupervisorQueueList from './SupervisorQueueList'
 import { SUPERVISOR_SHEET_SCROLL_MARGIN } from './supervisorSheetConstants'
 
 export type SupervisorDrawerProps = {
-  supervisor: Pick<UseSupervisor, 'view' | 'error' | 'setEnabled' | 'setFallbackModel'> &
+  supervisor: Pick<UseSupervisor, 'view' | 'error' | 'setEnabled'> &
     Partial<Pick<UseSupervisor, 'undo'>>
   queue: Pick<
     UseWorkQueue,
@@ -44,60 +45,63 @@ export type SupervisorDrawerProps = {
   /** The queue entry to outline, as a row's queue chip opens it. */
   highlightKey?: string
   onOpenRun?: (runId: string, scope: WorkScope) => void
-  onOpenChat?: () => void
   onAnswer?: (ask: SupervisorAskView, answer: SupervisorAnswerView) => void
   onOpenWork?: (row: WorkQueueRowView) => void
   links?: ManagerCardLinks
-  /** The host's launch model chip, for the Overseer's fallback model; without it the fallback only shows. */
-  renderFallbackChip?: (slot: LaunchModelChipSlot) => ReactNode
+  /** The scope's manager defaults, edited with the launch card's manager chip; without them the section is left out. */
+  managerDefaults?: UseScopeManagerDefaults
+  /** The host's launch model chip, for the defaults' model and fallback; without it they only show. */
+  renderModelChip?: (slot: LaunchModelChipSlot) => ReactNode
 }
 
-function Fallback({
-  view,
-  supervisor,
-  renderChip,
+function ManagerDefaults({
+  defaults,
+  renderModelChip,
 }: {
-  view: SupervisorPanelView
-  supervisor: SupervisorDrawerProps['supervisor']
-  renderChip: SupervisorDrawerProps['renderFallbackChip'] | undefined
+  defaults: UseScopeManagerDefaults
+  renderModelChip: SupervisorDrawerProps['renderModelChip'] | undefined
 }) {
-  const { theme } = useNativeTheme()
-  const fallback = view.fallback
-  if (!fallback) return null
+  const { theme, status } = useNativeTheme()
   return (
-    <View style={{ gap: 4 }}>
-      {renderChip ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-          <Text style={{ fontSize: 12.5, color: theme.text.secondary }}>
-            {SUPERVISOR_PANEL_COPY.fallbackLabel}
-          </Text>
-          {renderChip(supervisorFallbackSlot(fallback, supervisor.setFallbackModel))}
-          {fallback.model ? (
-            <Pressable
-              accessibilityLabel={SUPERVISOR_PANEL_COPY.clearFallbackLabel}
-              accessibilityRole="button"
-              hitSlop={8}
-              onPress={() => supervisor.setFallbackModel(null)}
-              style={{
-                borderWidth: 1,
-                borderColor: theme.border.default,
-                borderRadius: 6,
-                paddingHorizontal: 8,
-                paddingVertical: 2,
-              }}
-            >
-              <Text style={{ fontSize: 12, color: theme.text.primary }}>
-                {SUPERVISOR_PANEL_COPY.clearFallback}
-              </Text>
-            </Pressable>
-          ) : null}
-        </View>
-      ) : null}
-      {view.fallbackLine ? (
-        <Text style={{ fontSize: 12, color: theme.text.muted }}>{view.fallbackLine}</Text>
-      ) : null}
-      {view.fallbackUses ? (
-        <Text style={{ fontSize: 12, color: theme.text.muted }}>{view.fallbackUses}</Text>
+    <View
+      accessibilityLabel={SCOPE_MANAGER_DEFAULTS_COPY.heading}
+      style={{
+        gap: 6,
+        borderWidth: 1,
+        borderColor: theme.border.subtle,
+        borderRadius: 8,
+        paddingHorizontal: 10,
+        paddingVertical: 8,
+      }}
+    >
+      <Text
+        style={{
+          fontSize: 10,
+          fontWeight: '600',
+          letterSpacing: 0.6,
+          textTransform: 'uppercase',
+          color: theme.text.muted,
+        }}
+      >
+        {SCOPE_MANAGER_DEFAULTS_COPY.heading}
+      </Text>
+      <LaunchManagerChip
+        view={defaults.view}
+        modelSlot={defaults.modelSlot}
+        {...(renderModelChip ? { renderModelChip } : {})}
+        onLimit={defaults.onLimit}
+        onAutonomy={defaults.onAutonomy}
+        fallback={{
+          slot: defaults.fallbackSlot,
+          line: defaults.fallbackLine,
+          ...(defaults.hasFallback ? { onClear: defaults.clearFallback } : {}),
+        }}
+      />
+      <Text style={{ fontSize: 11.5, color: theme.text.muted }}>
+        {SCOPE_MANAGER_DEFAULTS_COPY.hint}
+      </Text>
+      {defaults.error ? (
+        <Text style={{ fontSize: 12, color: status.stuck.fg }}>{defaults.error}</Text>
       ) : null}
     </View>
   )
@@ -112,11 +116,11 @@ export default function SupervisorDrawer({
   initialTab = 'asks',
   highlightKey,
   onOpenRun,
-  onOpenChat,
   onAnswer,
   onOpenWork,
   links = {},
-  renderFallbackChip,
+  managerDefaults,
+  renderModelChip,
 }: SupervisorDrawerProps) {
   const { theme, status } = useNativeTheme()
   const [tab, setTab] = useState<SupervisorDrawerTab>(initialTab)
@@ -198,16 +202,6 @@ export default function SupervisorDrawer({
             onCheckedChange={(next) => supervisor.setEnabled(next)}
             accessibilityLabel={SUPERVISOR_PANEL_COPY.switchLabel}
           />
-          {onOpenChat ? (
-            <Pressable
-              accessibilityLabel={SUPERVISOR_DRAWER_COPY.openChat}
-              accessibilityRole="button"
-              onPress={onOpenChat}
-              style={headerButton}
-            >
-              <IconChat size={16} />
-            </Pressable>
-          ) : null}
         </View>
         {view ? (
           <Text style={{ fontSize: 12.5, color: theme.text.secondary }}>{view.switchDetail}</Text>
@@ -239,8 +233,8 @@ export default function SupervisorDrawer({
             ) : null}
           </View>
         ) : null}
-        {view ? (
-          <Fallback view={view} supervisor={supervisor} renderChip={renderFallbackChip} />
+        {managerDefaults ? (
+          <ManagerDefaults defaults={managerDefaults} renderModelChip={renderModelChip} />
         ) : null}
         {supervisor.error ? (
           <Text style={{ fontSize: 12, color: status.stuck.fg }}>{supervisor.error}</Text>

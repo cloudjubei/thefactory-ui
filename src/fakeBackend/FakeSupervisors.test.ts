@@ -4,7 +4,6 @@ import { FakeSupervisors } from './FakeSupervisors'
 import { FAKE_GROUP_ID, FAKE_PROJECT_ID } from './fixtures/projects'
 import {
   FAKE_SUPERVISOR_ACTIONS,
-  FAKE_SUPERVISOR_FALLBACK,
   FAKE_SUPERVISOR_FULL_AUTO_ID,
   FAKE_SUPERVISOR_STOPS,
 } from './fixtures/supervisor'
@@ -19,20 +18,17 @@ const refuse = (status: number, message: string): never => {
 }
 
 describe('FakeSupervisors', () => {
-  it('reads each scope’s supervisor on, with four things it did, and no fallback off the Overseer', () => {
-    const record = new FakeSupervisors().read(PROJECT, refuse)
-    expect(record).toEqual({
-      scope: PROJECT,
-      enabled: true,
-      agent: true,
-      actions: FAKE_SUPERVISOR_ACTIONS,
-    })
-    expect(record.actions.map((a) => a.kind)).toEqual([
-      'answered',
-      'started',
-      'agent-asked',
-      'full-auto',
-    ])
+  it('reads each scope’s supervisor on, with four things it did and nothing else', () => {
+    for (const scope of [PROJECT, GROUP, OVERSEER]) {
+      const record = new FakeSupervisors().read(scope, refuse)
+      expect(record).toEqual({ scope, enabled: true, actions: FAKE_SUPERVISOR_ACTIONS })
+      expect(record.actions.map((a) => a.kind)).toEqual([
+        'answered',
+        'started',
+        'woke-manager',
+        'full-auto',
+      ])
+    }
   })
 
   it('undoes a full-auto answer once, in a project or a group, and refuses anything else', () => {
@@ -49,37 +45,25 @@ describe('FakeSupervisors', () => {
     expect(() => supervisors.undo(OVERSEER, id, refuse)).toThrow(/^404 /)
   })
 
-  it('reads the Overseer’s with its fallback model', () => {
-    expect(new FakeSupervisors().read(OVERSEER, refuse).fallbackModel).toEqual(
-      FAKE_SUPERVISOR_FALLBACK,
-    )
-  })
-
-  it('switches a scope off and its agent model, kept across reads, without the other scopes', () => {
+  it('switches a scope off, kept across reads, without the other scopes', () => {
     const supervisors = new FakeSupervisors()
-    expect(
-      supervisors.set(GROUP, { enabled: false, agent: false, agentModel: MODEL }, refuse),
-    ).toMatchObject({
-      enabled: false,
-      agent: false,
-      agentModel: MODEL,
-    })
-    expect(supervisors.read(GROUP, refuse)).toMatchObject({ enabled: false, agentModel: MODEL })
-    expect(supervisors.set(GROUP, { enabled: true }, refuse)).toMatchObject({
-      enabled: true,
-      agent: false,
-      agentModel: MODEL,
-    })
-    expect(supervisors.set(GROUP, { agentModel: null }, refuse).agentModel).toBeUndefined()
+    expect(supervisors.set(GROUP, { enabled: false }, refuse).enabled).toBe(false)
+    expect(supervisors.read(GROUP, refuse).enabled).toBe(false)
     expect(supervisors.read(PROJECT, refuse).enabled).toBe(true)
+    expect(supervisors.set(GROUP, { enabled: true }, refuse).enabled).toBe(true)
   })
 
-  it('sets and clears the Overseer’s fallback model, and ignores one sent elsewhere', () => {
+  it.each([
+    ['agent', false],
+    ['agentModel', MODEL],
+    ['fallbackModel', null],
+  ])('refuses a switch that still sends %s, as the host does, changing nothing', (field, value) => {
     const supervisors = new FakeSupervisors()
-    expect(supervisors.set(OVERSEER, { fallbackModel: MODEL }, refuse).fallbackModel).toEqual(MODEL)
-    expect(supervisors.set(OVERSEER, { fallbackModel: null }, refuse).fallbackModel).toBeUndefined()
-    expect(supervisors.set(PROJECT, { fallbackModel: MODEL }, refuse).fallbackModel).toBeUndefined()
-    expect(supervisors.read(OVERSEER, refuse).fallbackModel).toBeUndefined()
+    for (const scope of [PROJECT, GROUP, OVERSEER]) {
+      const change = { enabled: false, [field]: value } as { enabled: boolean }
+      expect(() => supervisors.set(scope, change, refuse)).toThrow(/^400 .*no longer taken/)
+      expect(supervisors.read(scope, refuse).enabled).toBe(true)
+    }
   })
 
   it('lists both stops on the group and the Overseer, each with an answer recommended, and none on a project without one', () => {

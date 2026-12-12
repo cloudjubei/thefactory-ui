@@ -1,5 +1,8 @@
 import { useMemo, useState } from 'react'
+import { DEFAULT_PROCESS_MANAGER_SETTINGS } from 'thefactory-tools/constants'
 import type {
+  ProcessManagerAutonomy,
+  ProcessManagerFinding,
   ProcessProposal,
   ProcessRunModel,
   WorkQueueCandidate,
@@ -14,6 +17,9 @@ import {
   workQueueEntryKey,
 } from 'thefactory-tools/utils'
 import {
+  launchManagerModelOf,
+  launchManagerView,
+  scopeManagerFallbackLabel,
   storyLaunchGrant,
   storyReadinessView,
   supervisorPanelView,
@@ -26,6 +32,9 @@ import {
   type ScopeStop,
   type StoryReadinessView,
   type SupervisorRecord,
+  type LaunchAgentPick,
+  type LaunchManagerLimitsTyped,
+  type UseScopeManagerDefaults,
   type UseSupervisor,
   type SupervisorDrawerTab,
   type UseWorkQueue,
@@ -245,7 +254,6 @@ export const IMAGES_QUESTION = 'Prove it at head, or close the story as done?'
 
 /** What the plan at the images story's gate shows already built, read off it with no agent. */
 export const IMAGES_FINDING = {
-  kind: 'already-built' as const,
   summary: 'Shipped on dev in 4f2a1c0: src/cliAgentRunner/cliImages.ts sends images to each CLI.',
   why: [
     'The planner flagged it already built:',
@@ -263,17 +271,21 @@ export const IMAGES_FINDING = {
     answers: ['Prove at head', 'Close as done'],
     picked: 'Prove at head',
   },
-  from: 'plan' as const,
   at: AT - MINUTE,
 }
 
-/** What the supervisor's agent found on a sign-off, from its own call. */
-export const SIGN_OFF_FINDING = {
-  kind: 'recommend' as const,
-  summary: 'The proof file is a test seam: send it back to move it into the test.',
-  why: 'src/proof/fakeTimeline.ts is imported only by the verifier’s proof script; the shipped screens never read it. Moving it under test/ keeps the proof and ships nothing fake.',
-  choice: 'request-changes' as const,
-  from: 'call' as const,
+/** What the run's manager found on a sign-off, as its turn recorded it. */
+export const SIGN_OFF_FINDING: ProcessManagerFinding = {
+  kind: 'ask',
+  question: 'The proof file is a test seam. Send it back to move it into the test?',
+  readyAnswer: 'Send it back',
+  options: ['Send it back', 'Approve as it is'],
+  recommendation:
+    'src/proof/fakeTimeline.ts is imported only by the verifier’s proof script; the shipped screens never read it. Moving it under test/ keeps the proof and ships nothing fake.',
+  evidence: [
+    { kind: 'file', ref: 'src/proof/fakeTimeline.ts' },
+    { kind: 'step', ref: 'verify', label: 'Verify, attempt 1' },
+  ],
   at: AT - MINUTE,
 }
 
@@ -296,6 +308,19 @@ const STOPS: ScopeStop[] = [
     stepName: 'Checks',
     detail: 'main fails its own checks.',
     title: TITLES['story:thefactory-tools/queue-panel']!,
+    managerAsked: true,
+    managerFinding: {
+      kind: 'ask',
+      question: 'main fails its own checks before this run’s change. Fix main first, or carry on?',
+      readyAnswer: 'Fix main first',
+      options: ['Fix main first', 'Carry on'],
+      recommendation: 'The same two tests fail on main at 3ebadba8: carrying on hides the break.',
+      evidence: [
+        { kind: 'commit', ref: '3ebadba8', label: 'main @ 3ebadba8' },
+        { kind: 'step', ref: 'checks', label: 'Checks, attempt 2' },
+      ],
+      at: AT - 5 * MINUTE,
+    },
     forPerson: {
       question: 'main fails its own checks before this run’s change. Fix main first, or carry on?',
       recommended: {
@@ -366,7 +391,7 @@ const STOPS: ScopeStop[] = [
 ] as ScopeStop[]
 
 /** How a supervisor's ask in its chat is shown. */
-export type SupervisorChatAskCase = 'plan-already-built' | 'agent-found'
+export type SupervisorChatAskCase = 'plan-already-built' | 'manager-ask'
 
 export const SUPERVISOR_CHAT_ASK_CASES: readonly {
   id: SupervisorChatAskCase
@@ -379,9 +404,9 @@ export const SUPERVISOR_CHAT_ASK_CASES: readonly {
     note: 'The supervisor’s ask at a plan gate whose planner flagged the work already built: “Already built” in orange leads the card with its line, the planner’s flags and question behind Why; the gate card under it approves, which goes with the planner’s answer picked on the plan.',
   },
   {
-    id: 'agent-found',
-    label: 'Sign-off, agent found',
-    note: 'The supervisor’s ask at a sign-off after its agent looked: “Agent found” leads with the line it recorded, what it checked behind Why; the card under it is the run’s own request for changes.',
+    id: 'manager-ask',
+    label: 'Sign-off, the manager asks',
+    note: 'An ask at a sign-off the run’s manager looked at: “Asks” leads with its question, its ready answer and the other one under it, the file and the step it points at, why behind Why; the card under it is the run’s own request for changes.',
   },
 ]
 
@@ -412,7 +437,13 @@ export function supervisorChatAskGrant(which: SupervisorChatAskCase) {
     label: 'decideRunGate',
     toolName: 'decideRunGate',
     args,
-    detail: { tool: 'decideRunGate', args, detail: hostDetail, why: finding.why, finding },
+    detail: {
+      tool: 'decideRunGate',
+      args,
+      detail: hostDetail,
+      ...('why' in finding ? { why: finding.why } : {}),
+      finding,
+    },
   }
 }
 
@@ -422,7 +453,7 @@ export const supervisorChatAskCase = (value: unknown): SupervisorChatAskCase =>
     : 'plan-already-built'
 
 /** Where the supervisor panel is shown. */
-export type SupervisorCase = 'on' | 'off' | 'quiet' | 'overseer-none' | 'overseer-set'
+export type SupervisorCase = 'on' | 'off' | 'quiet' | 'overseer'
 
 export const SUPERVISOR_CASES: readonly { id: SupervisorCase; label: string; note: string }[] = [
   {
@@ -441,48 +472,77 @@ export const SUPERVISOR_CASES: readonly { id: SupervisorCase; label: string; not
     note: 'Switched on with nothing done and nothing waiting.',
   },
   {
-    id: 'overseer-none',
-    label: 'Overseer, no fallback model',
-    note: 'The Overseer’s panel with no fallback model: the line says a credit stop waits for the person, and the launch model chip picks one (a CLI and its model, or the API). There is nothing to clear.',
-  },
-  {
-    id: 'overseer-set',
-    label: 'Overseer, fallback model set',
-    note: 'The Overseer’s panel with Codex · gpt-5 set: the line names it, the chip shows it, and Clear removes it. Each pick applies at once on the board.',
+    id: 'overseer',
+    label: 'Overseer',
+    note: 'The Overseer’s panel: the same switch and nothing else of its own — it has no model to pick; the fallback model lives in the manager defaults.',
   },
 ]
 
 export const supervisorCase = (value: string | null | undefined): SupervisorCase =>
   SUPERVISOR_CASES.find((c) => c.id === value)?.id ?? 'on'
 
-const BOARD_FALLBACK: ProcessRunModel = { runner: 'cli', cli: 'codex', model: 'gpt-5' }
-
-/** The supervisor panel's hook on the board: the case's record, the switch and the Overseer's fallback model changing in the page. */
+/** The supervisor panel's hook on the board: the case's record and the switch changing in the page. */
 export function useBoardSupervisor(which: SupervisorCase): UseSupervisor {
   const [enabled, setEnabled] = useState(which !== 'off')
-  const overseer = which === 'overseer-none' || which === 'overseer-set'
-  const [fallbackModel, setFallbackModel] = useState<ProcessRunModel | null>(
-    which === 'overseer-set' ? BOARD_FALLBACK : null,
-  )
+  const overseer = which === 'overseer'
   const quiet = which === 'quiet' || overseer
-  const shownFallback = overseer
-    ? fallbackModel
-    : { runner: 'cli' as const, cli: 'claude', model: 'claude-sonnet-4-5' }
   const record: SupervisorRecord = {
     scope: overseer ? { kind: 'overseer' } : { kind: 'project', projectId: PROJECT },
     enabled,
-    agent: true,
     actions: quiet ? [] : ACTIONS,
-    ...(shownFallback ? { fallbackModel: shownFallback } : {}),
   }
   return {
     view: supervisorPanelView(record, quiet ? [] : STOPS),
     loading: false,
     setEnabled,
-    setFallbackModel,
     toggle: () => setEnabled((on) => !on),
     refresh: () => {},
     undo: () => {},
+  }
+}
+
+const BOARD_DEFAULT_FALLBACK: ProcessRunModel = { runner: 'cli', cli: 'codex', model: 'gpt-5' }
+
+/**
+ * A scope's manager defaults on the board, as `useScopeManagerDefaults` keeps
+ * them, every pick applying in the page: the model and the fallback through
+ * the launch model chip, how far it goes and each limit.
+ */
+export function useBoardManagerDefaults(): UseScopeManagerDefaults {
+  const [model, setModel] = useState<LaunchAgentPick>({ api: false })
+  const [fallback, setFallback] = useState<ProcessRunModel | undefined>(BOARD_DEFAULT_FALLBACK)
+  const [limits, setLimits] = useState<LaunchManagerLimitsTyped>({})
+  const [autonomy, setAutonomy] = useState<ProcessManagerAutonomy>()
+  const slotOf = (
+    pick: LaunchAgentPick,
+    set: (next: LaunchAgentPick) => void,
+  ): LaunchModelChipSlot => ({
+    api: pick.api,
+    cli: pick.cli,
+    model: pick.model,
+    effort: pick.effort,
+    onPick: (id) => set({ ...pick, model: id }),
+    onPickCli: (cli, _credentialId, id) => set({ api: false, cli, ...(id ? { model: id } : {}) }),
+    onPickApi: () => set({ api: true }),
+    onPickEffort: (effort) => set({ ...pick, ...(effort ? { effort } : {}) }),
+  })
+  const fallbackPick: LaunchAgentPick = {
+    api: fallback?.runner === 'api',
+    ...(fallback?.cli ? { cli: fallback.cli } : {}),
+    ...(fallback?.model ? { model: fallback.model } : {}),
+  }
+  return {
+    view: launchManagerView({
+      defaults: DEFAULT_PROCESS_MANAGER_SETTINGS,
+      pick: { model, limits, ...(autonomy ? { autonomy } : {}) },
+    }),
+    modelSlot: slotOf(model, setModel),
+    fallbackSlot: slotOf(fallbackPick, (next) => setFallback(launchManagerModelOf(next))),
+    fallbackLine: scopeManagerFallbackLabel(fallback),
+    hasFallback: fallback !== undefined,
+    onLimit: (key, text) => setLimits((was) => ({ ...was, [key]: text })),
+    onAutonomy: setAutonomy,
+    clearFallback: () => setFallback(undefined),
   }
 }
 
@@ -764,8 +824,8 @@ export type SupervisorDrawerCase =
   | 'no-asks'
   | 'empty-queue'
   | 'off'
-  | 'overseer-none'
-  | 'overseer-set'
+  | 'manager-defaults'
+  | 'overseer'
   | 'highlighted'
 
 export const SUPERVISOR_DRAWER_CASES: readonly {
@@ -796,14 +856,14 @@ export const SUPERVISOR_DRAWER_CASES: readonly {
   },
   { id: 'off', label: 'Off', note: 'Switched off: every stop waits for the person.' },
   {
-    id: 'overseer-none',
-    label: 'Overseer, no fallback',
-    note: 'The Overseer’s drawer: the fallback model row with nothing picked, and its line.',
+    id: 'manager-defaults',
+    label: 'Manager defaults',
+    note: 'The scope’s manager defaults under the slot meter, folded to “Manager · Run’s model” with how far it goes and its limits; a press unfolds the model and the fallback on the launch model chip — Codex · gpt-5 set, with Clear — every pick applying at once. No supervisor model, no Open its chat.',
   },
   {
-    id: 'overseer-set',
-    label: 'Overseer, fallback set',
-    note: 'The Overseer’s drawer with Codex · gpt-5 set: the chip shows it, Clear removes it.',
+    id: 'overseer',
+    label: 'Overseer',
+    note: 'The Overseer’s drawer: its manager defaults are the ones every scope falls back to.',
   },
   {
     id: 'highlighted',
@@ -822,8 +882,8 @@ const DRAWER_SUPERVISOR: Readonly<Record<SupervisorDrawerCase, SupervisorCase>> 
   'no-asks': 'quiet',
   'empty-queue': 'on',
   off: 'off',
-  'overseer-none': 'overseer-none',
-  'overseer-set': 'overseer-set',
+  'manager-defaults': 'on',
+  overseer: 'overseer',
   highlighted: 'on',
 }
 
@@ -834,8 +894,8 @@ const DRAWER_TAB: Readonly<Record<SupervisorDrawerCase, SupervisorDrawerTab>> = 
   'no-asks': 'asks',
   'empty-queue': 'queue',
   off: 'asks',
-  'overseer-none': 'asks',
-  'overseer-set': 'asks',
+  'manager-defaults': 'asks',
+  overseer: 'asks',
   highlighted: 'queue',
 }
 
@@ -857,10 +917,12 @@ export function useBoardDrawer(which: SupervisorDrawerCase) {
     which === 'empty-queue' ? 'empty' : 'mixed',
     which === 'highlighted' ? { added: LONG_QUEUE_EXTRA } : {},
   )
-  const overseer = supervisorCaseOf === 'overseer-none' || supervisorCaseOf === 'overseer-set'
+  const overseer = supervisorCaseOf === 'overseer'
+  const managerDefaults = useBoardManagerDefaults()
   return {
     supervisor,
     queue,
+    managerDefaults,
     initialTab: DRAWER_TAB[which],
     scopeName: overseer ? 'Whole Overseer' : 'TheFactory tools',
     ...(which === 'highlighted' ? { highlightKey: 'story:thefactory-tools/later-shortcuts' } : {}),

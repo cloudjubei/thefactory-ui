@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import type { WorkScope } from 'thefactory-tools/types'
 
+import type { UseScopeManagerDefaults } from '../../../headless/hooks/useScopeManagerDefaults'
 import type { UseSupervisor } from '../../../headless/hooks/useSupervisor'
 import type { UseWorkQueue } from '../../../headless/hooks/useWorkQueue'
 import type { LaunchModelChipSlot } from '../../../headless/utils/launchAgentPickTypes'
@@ -8,24 +9,24 @@ import { supervisorDrawerTabs, supervisorSlotMeter } from '../../../headless/uti
 import { SUPERVISOR_DRAWER_COPY } from '../../../headless/utils/supervisorDrawerConstants'
 import { FULL_AUTO_COPY } from '../../../headless/utils/fullAutoCardConstants'
 import type { SupervisorDrawerTab } from '../../../headless/utils/supervisorDrawerTypes'
-import { supervisorFallbackSlot } from '../../../headless/utils/supervisorPanel'
+import { SCOPE_MANAGER_DEFAULTS_COPY } from '../../../headless/utils/scopeManagerDefaultsConstants'
 import { SUPERVISOR_PANEL_COPY } from '../../../headless/utils/supervisorPanelConstants'
 import type {
   SupervisorAnswerView,
   SupervisorAskView,
-  SupervisorPanelView,
 } from '../../../headless/utils/supervisorPanelTypes'
 import { formatDateTime } from '../../../headless/utils/time'
 import type { WorkQueueRowView } from '../../../headless/utils/workQueueTypes'
-import { IconChat, IconChevron, IconShieldCheck } from '../../icons'
+import { IconChevron, IconShieldCheck } from '../../icons'
 import { Switch } from '../../primitives/Switch'
+import LaunchManagerChip from '../chat/LaunchManagerChip'
 import { ManagerOutcomeCardView, type ManagerCardLinks } from '../chat/ManagerCards'
 import FullAutoCard from './FullAutoCard'
 import SupervisorAskCard from './SupervisorAskCard'
 import SupervisorQueueList from './SupervisorQueueList'
 
 export type SupervisorDrawerProps = {
-  supervisor: Pick<UseSupervisor, 'view' | 'error' | 'setEnabled' | 'setFallbackModel'> &
+  supervisor: Pick<UseSupervisor, 'view' | 'error' | 'setEnabled'> &
     Partial<Pick<UseSupervisor, 'undo'>>
   queue: Pick<
     UseWorkQueue,
@@ -40,58 +41,52 @@ export type SupervisorDrawerProps = {
   highlightKey?: string
   /** Open a run's page. */
   onOpenRun?: (runId: string, scope: WorkScope) => void
-  /** Open the supervisor's chat. */
-  onOpenChat?: () => void
   /** Answer an ask with one of its ready answers; without it the answers only show. */
   onAnswer?: (ask: SupervisorAskView, answer: SupervisorAnswerView) => void
   /** Open a queued entry's story or group story. */
   onOpenWork?: (row: WorkQueueRowView) => void
   links?: ManagerCardLinks
-  /** The host's launch model chip, for the Overseer's fallback model; without it the fallback only shows. */
-  renderFallbackChip?: (slot: LaunchModelChipSlot) => ReactNode
+  /** The scope's manager defaults, edited with the launch card's manager chip; without them the section is left out. */
+  managerDefaults?: UseScopeManagerDefaults
+  /** The host's launch model chip, for the defaults' model and fallback; without it they only show. */
+  renderModelChip?: (slot: LaunchModelChipSlot) => ReactNode
 }
 
 const HEADER_BUTTON =
   'inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-(--border-default) bg-(--surface-raised) text-(--text-secondary) hover:bg-(--surface-hover)'
 
-function Fallback({
-  view,
-  supervisor,
-  renderChip,
+function ManagerDefaults({
+  defaults,
+  renderModelChip,
 }: {
-  view: SupervisorPanelView
-  supervisor: SupervisorDrawerProps['supervisor']
-  renderChip: SupervisorDrawerProps['renderFallbackChip'] | undefined
+  defaults: UseScopeManagerDefaults
+  renderModelChip: SupervisorDrawerProps['renderModelChip'] | undefined
 }) {
-  const fallback = view.fallback
-  if (!fallback) return null
   return (
-    <div className="flex flex-col gap-1">
-      {renderChip ? (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[12.5px] text-(--text-secondary)">
-            {SUPERVISOR_PANEL_COPY.fallbackLabel}
-          </span>
-          {renderChip(supervisorFallbackSlot(fallback, supervisor.setFallbackModel))}
-          {fallback.model ? (
-            <button
-              type="button"
-              aria-label={SUPERVISOR_PANEL_COPY.clearFallbackLabel}
-              onClick={() => supervisor.setFallbackModel(null)}
-              className="inline-flex h-6 items-center rounded-md border border-(--border-default) bg-(--surface-raised) px-2 text-[12px] text-(--text-primary) hover:bg-(--surface-hover)"
-            >
-              {SUPERVISOR_PANEL_COPY.clearFallback}
-            </button>
-          ) : null}
-        </div>
+    <section
+      aria-label={SCOPE_MANAGER_DEFAULTS_COPY.heading}
+      className="flex flex-col gap-1.5 rounded-lg border border-(--border-subtle) bg-(--surface-base) px-2.5 py-2"
+    >
+      <span className="text-[10px] font-semibold uppercase tracking-wider text-(--text-muted)">
+        {SCOPE_MANAGER_DEFAULTS_COPY.heading}
+      </span>
+      <LaunchManagerChip
+        view={defaults.view}
+        modelSlot={defaults.modelSlot}
+        {...(renderModelChip ? { renderModelChip } : {})}
+        onLimit={defaults.onLimit}
+        onAutonomy={defaults.onAutonomy}
+        fallback={{
+          slot: defaults.fallbackSlot,
+          line: defaults.fallbackLine,
+          ...(defaults.hasFallback ? { onClear: defaults.clearFallback } : {}),
+        }}
+      />
+      <span className="text-[11.5px] text-(--text-muted)">{SCOPE_MANAGER_DEFAULTS_COPY.hint}</span>
+      {defaults.error ? (
+        <span className="text-[12px] text-(--status-stuck-fg)">{defaults.error}</span>
       ) : null}
-      {view.fallbackLine ? (
-        <span className="text-[12px] text-(--text-muted)">{view.fallbackLine}</span>
-      ) : null}
-      {view.fallbackUses ? (
-        <span className="text-[12px] text-(--text-muted)">{view.fallbackUses}</span>
-      ) : null}
-    </div>
+    </section>
   )
 }
 
@@ -118,7 +113,7 @@ function Meter({ working, cap }: { working: number; cap: number }) {
 
 /**
  * A scope's supervisor, docked beside the page: its switch and what it means
- * now, the run slots in use, the Overseer's fallback model, and three tabs —
+ * now, the run slots in use, the scope's manager defaults, and three tabs —
  * what it asks the person with its answers ready, the queue in the order it
  * starts, and what it did: full auto's answers with their checks and Undo
  * first, then the manager's Handled cards. A row's queue chip
@@ -133,11 +128,11 @@ export default function SupervisorDrawer({
   initialTab = 'asks',
   highlightKey,
   onOpenRun,
-  onOpenChat,
   onAnswer,
   onOpenWork,
   links = {},
-  renderFallbackChip,
+  managerDefaults,
+  renderModelChip,
 }: SupervisorDrawerProps) {
   const [tab, setTab] = useState<SupervisorDrawerTab>(initialTab)
   useEffect(() => setTab(initialTab), [initialTab, highlightKey])
@@ -182,17 +177,6 @@ export default function SupervisorDrawer({
             onCheckedChange={(next) => supervisor.setEnabled(next)}
             ariaLabel={SUPERVISOR_PANEL_COPY.switchLabel}
           />
-          {onOpenChat ? (
-            <button
-              type="button"
-              onClick={onOpenChat}
-              aria-label={SUPERVISOR_DRAWER_COPY.openChat}
-              title={SUPERVISOR_DRAWER_COPY.openChat}
-              className={HEADER_BUTTON}
-            >
-              <IconChat className="size-4" />
-            </button>
-          ) : null}
         </div>
         {view ? (
           <span className="text-[12.5px] text-(--text-secondary)">{view.switchDetail}</span>
@@ -206,8 +190,8 @@ export default function SupervisorDrawer({
             ) : null}
           </div>
         ) : null}
-        {view ? (
-          <Fallback view={view} supervisor={supervisor} renderChip={renderFallbackChip} />
+        {managerDefaults ? (
+          <ManagerDefaults defaults={managerDefaults} renderModelChip={renderModelChip} />
         ) : null}
         {supervisor.error ? (
           <div className="text-[12px] text-(--status-stuck-fg)">{supervisor.error}</div>

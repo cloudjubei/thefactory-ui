@@ -4198,6 +4198,7 @@ export type {
   LaunchManagerMetadata,
   LaunchManagerMetadataInput,
   LaunchManagerPick,
+  LaunchManagerFallbackRow,
   LaunchManagerView,
   LaunchManagerViewInput,
 } from './utils/launchManagerTypes'
@@ -7443,21 +7444,27 @@ export type * from './utils/supervisorDrawerTypes'
 export {
   readScopeStops,
   readSupervisor,
-  setSupervisorFallback,
   switchSupervisor,
   undoSupervisorAction,
 } from './api/supervisorApi'
 export { useSupervisor, type UseSupervisor, type UseSupervisorOptions } from './hooks/useSupervisor'
 export { useSupervisorDrawer } from './hooks/useSupervisorDrawer'
-export { useRunSupervisorFinding } from './hooks/useRunSupervisorFinding'
+export {
+  useScopeManagerDefaults,
+  type UseScopeManagerDefaults,
+} from './hooks/useScopeManagerDefaults'
+export { readScopeManagerDefaults, saveScopeManagerDefaults } from './api/managerDefaultsApi'
+export * from './utils/scopeManagerDefaults'
+export * from './utils/scopeManagerDefaultsConstants'
+export type * from './utils/scopeManagerDefaultsTypes'
+export * from './utils/stopFinding'
+export * from './utils/stopFindingConstants'
+export type * from './utils/stopFindingTypes'
 export { useRunFullAuto, type UseRunFullAuto } from './hooks/useRunFullAuto'
 export { useRunChatFullAuto, type UseRunChatFullAuto } from './hooks/useRunChatFullAuto'
 export * from './utils/launchPlanning'
 export * from './utils/launchPlanningConstants'
 export type * from './utils/launchPlanningTypes'
-export * from './utils/runSupervisor'
-export * from './utils/runSupervisorConstants'
-export type * from './utils/runSupervisorTypes'
 export * from './utils/storyReadinessView'
 export * from './utils/storyReadinessViewConstants'
 export type * from './utils/storyReadinessViewTypes'

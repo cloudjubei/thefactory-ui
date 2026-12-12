@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { LaunchModelChipSlot } from '../../../headless/utils/launchAgentPickTypes'
 import {
   fakeOverseerSupervisor,
+  fakeScopeManagerDefaults,
   fakeSupervisor,
   fakeWorkQueue,
   FAKE_QUEUE_B,
@@ -65,21 +66,14 @@ describe('SupervisorDrawer', () => {
     )
   })
 
-  it('switches it off and on, closes, and opens its chat', () => {
+  it('switches it off and on, and closes; it has no chat of its own to open', () => {
     const supervisor = fakeSupervisor(() => vi.fn(), true)
     const onClose = vi.fn()
-    const onOpenChat = vi.fn()
-    render(<SupervisorDrawer {...props({ supervisor, onClose, onOpenChat })} />)
+    render(<SupervisorDrawer {...props({ supervisor, onClose })} />)
     fireEvent.click(screen.getByRole('switch', { name: 'Supervisor' }))
     expect(supervisor.setEnabled).toHaveBeenCalledWith(false)
     fireEvent.click(screen.getByRole('button', { name: 'Close' }))
     expect(onClose).toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('button', { name: 'Open its chat' }))
-    expect(onOpenChat).toHaveBeenCalled()
-  })
-
-  it('offers no chat button without a chat', () => {
-    render(<SupervisorDrawer {...props()} />)
     expect(screen.queryByRole('button', { name: 'Open its chat' })).toBeNull()
   })
 
@@ -184,62 +178,24 @@ describe('SupervisorDrawer', () => {
     expect(within(panel()).getByText('Nothing yet.')).toBeTruthy()
   })
 
-  it('offers no fallback model outside the Overseer', () => {
-    const chip = vi.fn(() => <span>chip</span>)
-    render(<SupervisorDrawer {...props({ renderFallbackChip: chip })} />)
-    expect(chip).not.toHaveBeenCalled()
-    expect(screen.queryByText('Fallback model')).toBeNull()
-  })
-
-  it('on the Overseer with none set, offers the chip without Clear and says a credit stop waits', () => {
+  it('shows the scope’s manager defaults on the manager chip, with its fallback cleared from there', () => {
     const chip = vi.fn((_slot: LaunchModelChipSlot) => <span>chip</span>)
-    render(
-      <SupervisorDrawer
-        {...props({
-          supervisor: fakeOverseerSupervisor(() => vi.fn()),
-          scopeName: 'Whole Overseer',
-          renderFallbackChip: chip,
-        })}
-      />,
+    const managerDefaults = fakeScopeManagerDefaults(() => vi.fn())
+    render(<SupervisorDrawer {...props({ managerDefaults, renderModelChip: chip })} />)
+    const section = screen.getByRole('region', { name: 'Manager defaults' })
+    expect(within(section).getByText(managerDefaults.view.label)).toBeTruthy()
+    fireEvent.click(within(section).getByText(managerDefaults.view.label))
+    expect(chip.mock.calls.map(([slot]) => slot)).toEqual(
+      expect.arrayContaining([managerDefaults.modelSlot, managerDefaults.fallbackSlot]),
     )
-    expect(screen.getByText('Fallback model')).toBeTruthy()
-    expect(screen.getByText('No fallback model: a credit stop waits for you.')).toBeTruthy()
-    expect(
-      screen.queryByText(
-        'Also runs the supervisor’s own turns where no model is set, and a run’s manager when that run’s provider is down.',
-      ),
-    ).toBeNull()
-    expect(chip.mock.lastCall?.[0]).toMatchObject({ api: false, cli: undefined })
-    expect(screen.queryByRole('button', { name: 'Clear fallback model' })).toBeNull()
+    expect(within(section).getByText(managerDefaults.fallbackLine)).toBeTruthy()
+    fireEvent.click(within(section).getByRole('button', { name: 'Clear' }))
+    expect(managerDefaults.clearFallback).toHaveBeenCalled()
   })
 
-  it('on the Overseer with one set, hands the chip the model and clears it', () => {
-    const supervisor = fakeOverseerSupervisor(() => vi.fn(), {
-      runner: 'cli',
-      cli: 'codex',
-      model: 'gpt-5',
-    })
-    const chip = vi.fn((_slot: LaunchModelChipSlot) => <span>chip</span>)
-    render(<SupervisorDrawer {...props({ supervisor, renderFallbackChip: chip })} />)
-    expect(screen.getByText('On a credit stop it moves the run to gpt-5')).toBeTruthy()
-    expect(
-      screen.getByText(
-        'Also runs the supervisor’s own turns where no model is set, and a run’s manager when that run’s provider is down.',
-      ),
-    ).toBeTruthy()
-    chip.mock.lastCall![0].onPick('gpt-5-mini')
-    expect(supervisor.setFallbackModel).toHaveBeenCalledWith({
-      runner: 'cli',
-      cli: 'codex',
-      model: 'gpt-5-mini',
-    })
-    fireEvent.click(screen.getByRole('button', { name: 'Clear fallback model' }))
-    expect(supervisor.setFallbackModel).toHaveBeenLastCalledWith(null)
-  })
-
-  it('on the Overseer without a chip from the host, only names the fallback', () => {
+  it('leaves the manager defaults out without them, and never shows a supervisor model', () => {
     render(<SupervisorDrawer {...props({ supervisor: fakeOverseerSupervisor(() => vi.fn()) })} />)
-    expect(screen.getByText('No fallback model: a credit stop waits for you.')).toBeTruthy()
-    expect(screen.queryByText('Fallback model')).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Manager defaults' })).toBeNull()
+    expect(screen.queryByText(/Fallback model/)).toBeNull()
   })
 })
