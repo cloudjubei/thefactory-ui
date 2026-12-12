@@ -2,8 +2,14 @@ import { processNeedsYouItemId } from 'thefactory-tools/utils'
 import type { ProcessNeedsYouResolution } from 'thefactory-tools/types'
 import {
   emptyHostProofDraft,
+  groupHostProofTarget,
+  groupProofPicks,
+  HOST_PROOF_TEXT,
+  type GroupProofSettleState,
+  type GroupProofTargets,
   type HostProofDraft,
   type HostProofFeature,
+  type HostProofPicking,
   type RunNeedsYouActions,
   type RunNeedsYouProofActions,
   type SignOffFilePlace,
@@ -142,4 +148,115 @@ export const HOST_PROOF_FILED: UseSignOffFiles = {
       },
     },
   ],
+}
+
+/** What a group's two repos can be proven against: each one's features, and the report items still open. */
+export const HOST_PROOF_GROUP_TARGETS: GroupProofTargets = {
+  legs: [
+    {
+      legId: 'leg-web',
+      projectId: 'web',
+      features: HOST_PROOF_FEATURES,
+      needsYou: [{ id: HOST_PROOF_ITEM_ID, text: HOST_PROOF_ITEMS[0]! }],
+    },
+    {
+      legId: 'leg-api',
+      projectId: 'api',
+      features: [
+        { id: 'f-route', title: 'Group proof upload names a leg’s feature or item' },
+        { id: 'f-targets', title: 'List what a group’s proof can prove' },
+      ],
+      needsYou: [
+        {
+          id: processNeedsYouItemId(HOST_PROOF_ITEMS[2]!),
+          text: HOST_PROOF_ITEMS[2]!,
+        },
+      ],
+    },
+  ],
+}
+
+const GROUP_REPOS = [
+  { legId: 'leg-web', name: 'Web' },
+  { legId: 'leg-api', name: 'API' },
+]
+
+/** A group's proof picker, loaded: features by repo, then the open items. */
+export const HOST_PROOF_GROUP_PICKING: HostProofPicking = {
+  groups: groupProofPicks(HOST_PROOF_GROUP_TARGETS, GROUP_REPOS),
+  loading: false,
+  targetOf: (pick) => groupHostProofTarget('g1', pick),
+  settle: async () => true,
+}
+
+/** The same picker while what it offers is on its way. */
+export const HOST_PROOF_GROUP_PICKING_LOADING: HostProofPicking = {
+  ...HOST_PROOF_GROUP_PICKING,
+  groups: [],
+  loading: true,
+}
+
+/** A test run typed in at a group's sign-off, against one of API's features. */
+export const HOST_PROOF_GROUP_FEATURE_DRAFT: HostProofDraft = {
+  ...HOST_PROOF_TEST_RUN_DRAFT,
+  testCommand: 'npx vitest run src/routes/runProof.integration.test.ts',
+  testLog: '  ✓ files proof of a feature on the leg whose run carries it\n  44 passed (20s)',
+  label: 'Route files on the right leg',
+  pick: 'f:leg-api:f-route',
+}
+
+/** Two screenshots chosen at a group's sign-off, against Web's open "Needs you" item. */
+export const HOST_PROOF_GROUP_ITEM_DRAFT: HostProofDraft = {
+  ...HOST_PROOF_FILES_DRAFT,
+  pick: `ny:leg-web:${HOST_PROOF_ITEM_ID}`,
+}
+
+/** The group's form open with nothing picked yet. */
+export const HOST_PROOF_GROUP_EMPTY_DRAFT: HostProofDraft = {
+  ...HOST_PROOF_FILES_DRAFT,
+  label: '',
+}
+
+/** The test run filed at a group's sign-off, on API's run. */
+export const HOST_PROOF_GROUP_FILED: UseSignOffFiles = {
+  ...HOST_PROOF_SIGN_OFF_FILES,
+  added: [
+    {
+      evidenceId: 'ev-group-run',
+      projectId: 'api',
+      name: 'Route files on the right leg',
+      kind: 'log',
+      mediaType: 'text/plain',
+      downloadPath: '/x',
+      featureId: 'f-route',
+      ranOn: 'host',
+      testRun: {
+        command: 'npx vitest run src/routes/runProof.integration.test.ts',
+        commit: 'e9b1b62',
+        result: 'passed',
+      },
+    },
+  ],
+}
+
+/** The group's route refused the proof: no leg carries what it named. */
+export const HOST_PROOF_GROUP_REFUSED: UseSignOffFiles = {
+  ...HOST_PROOF_SIGN_OFF_FILES,
+  error:
+    'No leg of this group carries f-route: file proof against one of its features or "Needs you" items.',
+}
+
+const GROUP_ITEM_KEY = `ny:leg-web:${HOST_PROOF_ITEM_ID}`
+const GROUP_ITEM_LABEL = HOST_PROOF_TEXT.itemIn('Web', HOST_PROOF_ITEMS[0]!)
+
+/** Web's item filed and being settled: gone from the picker at once. */
+export const HOST_PROOF_GROUP_SETTLING: GroupProofSettleState = {
+  hidden: [GROUP_ITEM_KEY],
+  line: HOST_PROOF_TEXT.settling(GROUP_ITEM_LABEL),
+}
+
+/** Web's item not settled: back in the picker, with why. */
+export const HOST_PROOF_GROUP_SETTLE_REFUSED: GroupProofSettleState = {
+  hidden: [],
+  error: HOST_PROOF_TEXT.notSettled,
 }

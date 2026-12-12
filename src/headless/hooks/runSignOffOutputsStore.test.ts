@@ -59,4 +59,35 @@ describe('RunSignOffOutputsStore', () => {
       testDetail: 'detailed',
     })
   })
+
+  it('takes a file left out of the open edit at once, flags what still speaks of it, and undoes both', async () => {
+    const key = signOffSectionKey('PR Text', 'be')
+    api.readRunSignOffOutputs.mockResolvedValue(view)
+    api.readSignOffOutput.mockResolvedValue({
+      evidenceId: 'a',
+      projectId: 'be',
+      label: 'PR Text',
+      text: 'Filed',
+      editable: true,
+    })
+    const s = new RunSignOffOutputsStore('r1')
+    await s.refresh()
+    s.startEdit(key)
+    s.changeDraft(key, 'See `&be/evidence/e1` here')
+
+    const undo = s.leaveOutFile({ evidenceId: 'e1', names: ['Shot'] })
+
+    expect(s.getState().drafts[key]?.text).toBe('See here')
+    expect(s.getState().attachmentFlags).toEqual({ [key]: [{ name: 'Shot', lines: ['See here'] }] })
+    undo()
+    expect(s.getState().drafts[key]?.text).toBe('See `&be/evidence/e1` here')
+    expect(s.getState().attachmentFlags).toEqual({})
+  })
+
+  it('changes nothing for a file left out before anything was read', () => {
+    const s = new RunSignOffOutputsStore('r1')
+    const before = s.getState()
+    s.leaveOutFile({ evidenceId: 'e1', names: ['Shot'] })()
+    expect(s.getState()).toBe(before)
+  })
 })

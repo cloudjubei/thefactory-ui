@@ -2,13 +2,19 @@ import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react'
 import { useAuth } from '../api/AuthContext'
 import { useProjects } from '../contexts/ProjectsContext'
 import { signOffOutputChips } from '../utils/groupSignOff'
-import type { SignOffOutputActions, SignOffOutputChipView } from '../utils/groupSignOffTypes'
+import type {
+  SignOffOutputActions,
+  SignOffOutputChipView,
+  SignOffOutputsLeaveOut,
+} from '../utils/groupSignOffTypes'
 import { RunSignOffOutputsStore } from './runSignOffOutputsStore'
 
 export type UseRunSignOffOutputs = {
   /** Each output's chip, with what opens behind it; none until read. */
   outputs: SignOffOutputChipView[]
   outputActions: SignOffOutputActions
+  /** Take a file left out of the sign-off out of the open edits at once; what it gives back undoes it. */
+  leaveOutFile: SignOffOutputsLeaveOut
 }
 
 const NO_OUTPUTS: SignOffOutputChipView[] = []
@@ -47,6 +53,7 @@ export function useRunSignOffOutputs(
         keepEdit: store.keepEdit,
         rewrite: store.rewrite,
       },
+      leaveOutFile: store.leaveOutFile,
     }),
     [runId, state, store, nameOf],
   )

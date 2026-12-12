@@ -14,8 +14,6 @@ import PdfViewer from '../files/PdfViewer'
 
 export type SignOffAttachmentProps = {
   file: TicketUpdateCardFile
-  /** Takes it out of the post: Remove in its callout. Left out, it is only shown. */
-  onRemove?: () => void
   /** In the tile's corner, as Attach in the picker of what was filed. */
   corner?: ReactNode
   /** Attached, but nothing in the message's words speaks of it: flagged under its name. */
@@ -24,14 +22,13 @@ export type SignOffAttachmentProps = {
 
 /**
  * One file a sign-off post goes out with, as the standard attachment tile with pointing left out:
- * a PDF shows its first page on it; hovered, its callout shows it larger with Full screen (and
- * Remove where the host takes files out); a press opens it full screen: a picture in the image
- * viewer, a recording or a sound playing, a PDF in the PDF viewer, words as they are. Native
- * peer: `native/compound/process/SignOffAttachment`.
+ * a PDF shows its first page on it; hovered, its callout shows it larger with Full screen; a
+ * press opens it full screen: a picture in the image viewer, a recording or a sound playing, a
+ * PDF in the PDF viewer, words as they are. Leaving it out of the sign-off is the sign-off's
+ * attachment list's Remove. Native peer: `native/compound/process/SignOffAttachment`.
  */
 export default function SignOffAttachment({
   file,
-  onRemove,
   corner,
   uncited = false,
 }: SignOffAttachmentProps) {
@@ -48,7 +45,7 @@ export default function SignOffAttachment({
   const videoUrl = media.kind === 'video' ? media.source.url : undefined
   const shownUrl = videoUrl ?? content.url
   const getPreviewUrl = useCallback(async () => shownUrl ?? null, [shownUrl])
-  const tile = attachmentTileOf(file.name, { pointing: false, removable: !!onRemove })
+  const tile = attachmentTileOf(file.name, { pointing: false, removable: false })
 
   return (
     <>
@@ -68,7 +65,6 @@ export default function SignOffAttachment({
         onFullScreen={() => {
           if (kind !== 'file') setOpen(true)
         }}
-        {...(onRemove ? { onRemove } : {})}
         {...(corner ? { corner } : {})}
         {...(uncited ? { warning: copy.uncited } : {})}
       />

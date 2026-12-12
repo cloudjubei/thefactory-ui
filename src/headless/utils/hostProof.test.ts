@@ -3,13 +3,26 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   emptyHostProofDraft,
   fileHostProof,
+  groupHostProofTarget,
+  endGroupProofSettle,
+  groupProofPicks,
   hostProofLine,
+  hostProofSettles,
+  picksWithout,
+  startGroupProofSettle,
+  hostProofPickOf,
   hostProofProblem,
   hostProofSummary,
   hostProofUploads,
 } from './hostProof'
 import { HOST_PROOF_LOG_NAME, HOST_PROOF_TEXT } from './hostProofConstants'
-import type { HostProofDraft } from './hostProofTypes'
+import type {
+  GroupProofSettleState,
+  GroupProofTargets,
+  HostProofDraft,
+  HostProofPick,
+  HostProofPickGroup,
+} from './hostProofTypes'
 
 const shot = (name: string) => ({ name, size: 1, blob: new Blob(['x']) })
 const draft = (over: Partial<HostProofDraft> = {}): HostProofDraft => ({
@@ -26,6 +39,7 @@ describe('emptyHostProofDraft', () => {
       files: [],
       label: '',
       featureId: '',
+      pick: '',
       testCommand: '',
       testCommit: '',
       testResult: 'passed',
@@ -35,6 +49,14 @@ describe('emptyHostProofDraft', () => {
 })
 
 describe('hostProofProblem', () => {
+  it('asks what it proves first when the picker needs a choice', () => {
+    const ready = draft({ files: [shot('a.png')] })
+    expect(hostProofProblem(ready, true)).toBe(HOST_PROOF_TEXT.needsPick)
+    expect(hostProofProblem({ ...ready, pick: 'f:leg-web:f-1' }, true)).toBeUndefined()
+    expect(hostProofProblem(ready, false)).toBeUndefined()
+    expect(hostProofProblem(draft(), true)).toBe(HOST_PROOF_TEXT.needsPick)
+  })
+
   it('asks for a file before files can be filed', () => {
     expect(hostProofProblem(draft())).toBe(HOST_PROOF_TEXT.needsFile)
     expect(hostProofProblem(draft({ files: [shot('a.png')] }))).toBeUndefined()
@@ -182,5 +204,245 @@ describe('fileHostProof', () => {
     const add = vi.fn().mockResolvedValue({ evidenceId: 'ev-1' })
     const uploads = hostProofUploads(draft({ files: [shot('a')] }), {})
     expect(await fileHostProof(uploads, add)).toEqual({ ok: true, evidenceIds: ['ev-1'] })
+  })
+})
+
+const targets = (legs: GroupProofTargets['legs']): GroupProofTargets => ({ legs })
+const REPOS = [
+  { legId: 'leg-web', name: 'Web' },
+  { legId: 'leg-api', name: 'API' },
+]
+
+describe('groupProofPicks', () => {
+  it('offers each leg’s features under its repo, then the open items under Needs you', () => {
+    expect(
+      groupProofPicks(
+        targets([
+          {
+            legId: 'leg-web',
+            projectId: 'web',
+            features: [{ id: 'f-1', title: 'Picker' }],
+            needsYou: [{ id: 'ny-0000000a', text: 'Check the picker.' }],
+          },
+          {
+            legId: 'leg-api',
+            projectId: 'api',
+            features: [{ id: 'f-2', title: 'Route' }],
+            needsYou: [{ id: 'ny-0000000b', text: 'Check the route.' }],
+          },
+        ]),
+        REPOS,
+      ),
+    ).toEqual([
+      {
+        key: 'leg-web',
+        label: 'Web',
+        picks: [
+          { key: 'f:leg-web:f-1', label: 'Picker', proof: { featureId: 'f-1' }, onLeg: 'leg-web' },
+        ],
+      },
+      {
+        key: 'leg-api',
+        label: 'API',
+        picks: [
+          { key: 'f:leg-api:f-2', label: 'Route', proof: { featureId: 'f-2' }, onLeg: 'leg-api' },
+        ],
+      },
+      {
+        key: 'needs-you',
+        label: HOST_PROOF_TEXT.needsYouGroup,
+        picks: [
+          {
+            key: 'ny:leg-web:ny-0000000a',
+            label: HOST_PROOF_TEXT.itemIn('Web', 'Check the picker.'),
+            proof: { needsYouItemId: 'ny-0000000a' },
+            onLeg: 'leg-web',
+          },
+          {
+            key: 'ny:leg-api:ny-0000000b',
+            label: HOST_PROOF_TEXT.itemIn('API', 'Check the route.'),
+            proof: { needsYouItemId: 'ny-0000000b' },
+            onLeg: 'leg-api',
+          },
+        ],
+      },
+    ])
+  })
+
+  it('names items by their words alone with one repo, and skips repos with nothing to prove', () => {
+    expect(
+      groupProofPicks(
+        targets([
+          {
+            legId: 'leg-web',
+            projectId: 'web',
+            features: [],
+            needsYou: [{ id: 'ny-0000000a', text: 'Check.' }],
+          },
+        ]),
+        REPOS,
+      ),
+    ).toEqual([
+      {
+        key: 'needs-you',
+        label: HOST_PROOF_TEXT.needsYouGroup,
+        picks: [
+          {
+            key: 'ny:leg-web:ny-0000000a',
+            label: 'Check.',
+            proof: { needsYouItemId: 'ny-0000000a' },
+            onLeg: 'leg-web',
+          },
+        ],
+      },
+    ])
+  })
+
+  it('names the leg on an id another leg also has, and falls back to the project for a repo not listed', () => {
+    const picks = groupProofPicks(
+      targets([
+        {
+          legId: 'leg-web',
+          projectId: 'web',
+          features: [],
+          needsYou: [{ id: 'ny-0000000a', text: 'Same.' }],
+        },
+        {
+          legId: 'leg-x',
+          projectId: 'x-project',
+          features: [{ id: 'f-9', title: 'Nine' }],
+          needsYou: [{ id: 'ny-0000000a', text: 'Same.' }],
+        },
+      ]),
+      REPOS,
+    )
+    expect(picks[0]).toEqual({
+      key: 'leg-x',
+      label: 'x-project',
+      picks: [{ key: 'f:leg-x:f-9', label: 'Nine', proof: { featureId: 'f-9' }, onLeg: 'leg-x' }],
+    })
+    expect(picks[1]?.picks).toEqual([
+      expect.objectContaining({ legId: 'leg-web', label: HOST_PROOF_TEXT.itemIn('Web', 'Same.') }),
+      expect.objectContaining({
+        legId: 'leg-x',
+        label: HOST_PROOF_TEXT.itemIn('x-project', 'Same.'),
+      }),
+    ])
+  })
+
+  it('offers nothing for no legs', () => {
+    expect(groupProofPicks(targets([]), REPOS)).toEqual([])
+  })
+})
+
+describe('hostProofPickOf', () => {
+  const groups: HostProofPickGroup[] = [
+    {
+      key: 'a',
+      label: 'A',
+      picks: [{ key: 'f:a:1', label: 'One', proof: { featureId: '1' }, onLeg: 'a' }],
+    },
+    {
+      key: 'b',
+      label: 'B',
+      picks: [{ key: 'ny:b:2', label: 'Two', proof: { needsYouItemId: '2' }, onLeg: 'b' }],
+    },
+  ]
+  it('finds the pick in any group, and nothing for none or an unknown key', () => {
+    expect(hostProofPickOf(groups, 'ny:b:2')?.label).toBe('Two')
+    expect(hostProofPickOf(groups, '')).toBeUndefined()
+    expect(hostProofPickOf(groups, 'f:z:9')).toBeUndefined()
+  })
+})
+
+describe('groupHostProofTarget', () => {
+  it('leaves the leg to the route unless the pick names one', () => {
+    expect(
+      groupHostProofTarget('g1', {
+        key: 'f:a:1',
+        label: 'One',
+        proof: { featureId: '1' },
+        onLeg: 'a',
+      }),
+    ).toEqual({ kind: 'group', groupRunId: 'g1' })
+    expect(
+      groupHostProofTarget('g1', {
+        key: 'ny:a:2',
+        label: 'Two',
+        proof: { needsYouItemId: '2' },
+        onLeg: 'a',
+        legId: 'a',
+      }),
+    ).toEqual({ kind: 'group', groupRunId: 'g1', legId: 'a' })
+  })
+})
+
+describe('hostProofUploads for a pick', () => {
+  it('files what the pick proves over the form’s own feature', () => {
+    const [upload] = hostProofUploads(draft({ files: [shot('a.png')], featureId: 'f-old' }), {
+      featureId: 'f-1',
+    })
+    expect(upload?.proof).toEqual({ featureId: 'f-1' })
+  })
+})
+
+const ITEM_PICK: HostProofPick = {
+  key: 'ny:web:ny-0000000a',
+  label: 'Check the picker.',
+  proof: { needsYouItemId: 'ny-0000000a' },
+  onLeg: 'web',
+}
+const FEATURE_PICK: HostProofPick = {
+  key: 'f:web:f-1',
+  label: 'Picker',
+  proof: { featureId: 'f-1' },
+  onLeg: 'web',
+}
+
+describe('hostProofSettles', () => {
+  it('settles only a Needs you item', () => {
+    expect(hostProofSettles(ITEM_PICK)).toBe(true)
+    expect(hostProofSettles(FEATURE_PICK)).toBe(false)
+    expect(hostProofSettles(undefined)).toBe(false)
+  })
+})
+
+describe('picksWithout', () => {
+  const groups: HostProofPickGroup[] = [
+    { key: 'web', label: 'Web', picks: [FEATURE_PICK] },
+    { key: 'needs-you', label: 'Needs you', picks: [ITEM_PICK] },
+  ]
+  it('leaves out the picks named, and a heading left empty', () => {
+    expect(picksWithout(groups, [ITEM_PICK.key])).toEqual([groups[0]])
+  })
+  it('keeps every pick when none is named', () => {
+    expect(picksWithout(groups, [])).toBe(groups)
+  })
+})
+
+describe('group proof settling', () => {
+  const none: GroupProofSettleState = { hidden: [] }
+
+  it('hides the item at once and says it is being settled, clearing an old error', () => {
+    expect(startGroupProofSettle({ hidden: ['x'], error: 'old' }, ITEM_PICK)).toEqual({
+      hidden: ['x', ITEM_PICK.key],
+      line: HOST_PROOF_TEXT.settling(ITEM_PICK.label),
+    })
+  })
+
+  it('keeps it hidden once settled, saying so', () => {
+    const started = startGroupProofSettle(none, ITEM_PICK)
+    expect(endGroupProofSettle(started, ITEM_PICK, undefined)).toEqual({
+      hidden: [ITEM_PICK.key],
+      line: HOST_PROOF_TEXT.settled(ITEM_PICK.label),
+    })
+  })
+
+  it('puts it back with why when refused', () => {
+    const started = startGroupProofSettle({ hidden: ['x'] }, ITEM_PICK)
+    expect(endGroupProofSettle(started, ITEM_PICK, HOST_PROOF_TEXT.notSettled)).toEqual({
+      hidden: ['x'],
+      error: HOST_PROOF_TEXT.notSettled,
+    })
   })
 })

@@ -1,9 +1,3 @@
-/** A line a removed citation leaves with no words: only a bullet, a dash or punctuation. */
-export const SIGN_OFF_ATTACHMENT_BARE_LINE = /^[\s•*\-–—:;,.]*$/
-
-/** Space left before punctuation once a citation is gone. */
-export const SIGN_OFF_ATTACHMENT_SPACE_BEFORE_PUNCTUATION = /\s+([,.;:])/g
-
 /** What the attachments on a sign-off's Slack preview say. */
 export const SIGN_OFF_ATTACHMENTS_TEXT = {
   edit: 'Edit',

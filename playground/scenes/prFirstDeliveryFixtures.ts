@@ -340,19 +340,46 @@ const RUN_ATTACHMENTS = {
       mediaType: 'image/png',
       downloadPath: '/projects/web/review-evidence/shot-2/content?download=true',
     },
+    {
+      evidenceId: 'walk-1',
+      projectId: 'web',
+      kind: 'recording' as const,
+      name: 'Settings walkthrough',
+      mediaType: 'video/mp4',
+      downloadPath: '/projects/web/review-evidence/walk-1/content?download=true',
+    },
+    {
+      evidenceId: 'notes-1',
+      projectId: 'web',
+      kind: 'file' as const,
+      name: 'Release notes.pdf',
+      mediaType: 'application/pdf',
+      downloadPath: '/projects/web/review-evidence/notes-1/content?download=true',
+    },
+    {
+      evidenceId: 'loom-1',
+      projectId: 'web',
+      kind: 'link' as const,
+      name: 'Loom walkthrough',
+      url: 'https://www.loom.com/share/settings',
+    },
   ],
   canRemove: true,
 }
-const runAttachments = (removing: string[] = []) =>
+const runAttachments = (
+  removing: string[] = [],
+  fetches: Record<string, { busy: boolean; error?: string }> = {},
+) =>
   runSignOffAttachmentsView(
-    { data: RUN_ATTACHMENTS, readError: null, actionError: null, removing, fetches: {} },
+    { data: RUN_ATTACHMENTS, readError: null, actionError: null, removing, fetches },
     (id) => (id === 'web' ? 'Web' : id),
   )
 
-/** A run's sign-off attachments: each with Remove, and one being removed. */
+/** A run's sign-off attachments of every kind: each with Download (a link with Open) and Remove, one being removed, one downloading. */
 export const RUN_SIGN_OFF_ATTACHMENT_STATES = {
   'run-attachments': runAttachments(),
   'run-attachment-removing': runAttachments(['shot-1']),
+  'run-attachment-downloading': runAttachments([], { 'walk-1': { busy: true } }),
 }
 
 /** A run's base standing at its sign-off: conflicting, being brought in, brought in, and with commits pushed since publish. */

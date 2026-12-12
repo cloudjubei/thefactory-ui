@@ -24,7 +24,8 @@ function Board({ id }: { id: ReviewHandoffCase }) {
             screen={demo.screen}
             outputs={demo.outputs}
             outputActions={demo.outputActions}
-            {...(demo.flags ? { handoffFlags: demo.flags } : {})}
+            {...(demo.removeAttachment ? { onRemoveAttachment: demo.removeAttachment } : {})}
+            {...(demo.removeConfirming ? { removeConfirming: demo.removeConfirming } : {})}
             handoffAdd={{ upload: HANDOFF_UPLOAD, ...(demo.addOpen ? { open: true } : {}) }}
             onDecide={refused}
             onDeliverHandoff={demo.deliver}

@@ -163,18 +163,15 @@ describe('web SignOffAttachment', () => {
     expect(shown('data.bin')).toBeNull()
   })
 
-  it('Remove is in its callout where the host takes files out; Attach rides in the corner', () => {
-    const remove = vi.fn()
+  it('Attach rides in the corner; no Remove: leaving it out is the attachment list’s', () => {
     render(
       <SignOffAttachment
         file={file('spec.pdf', 'pdf')}
-        onRemove={remove}
         corner={<button>Attach spec.pdf</button>}
       />,
     )
-    fireEvent.click(screen.getByText('Remove spec.pdf'))
-    expect(remove).toHaveBeenCalledTimes(1)
     expect(screen.getByText('Attach spec.pdf')).toBeTruthy()
+    expect(screen.queryByText('Remove spec.pdf')).toBeNull()
   })
 
   it('one the message’s words do not cite is flagged under its name', () => {

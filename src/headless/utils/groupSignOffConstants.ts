@@ -328,12 +328,12 @@ export const SIGN_OFF_OUTPUT_TEXT = {
   rewriteTimedOut: 'The rewrite took too long, so nothing changed. Try again.',
 } as const
 
-/** Removing an attachment from a group's sign-off: asked first, its record kept. */
+/** Removing an attachment from a sign-off — its citations too: asked first, its record kept. */
 export const GROUP_SIGN_OFF_ATTACHMENT_REMOVE_TEXT = {
   remove: 'Remove',
   label: (name: string) => `Remove ${name}`,
   confirm: (name: string) =>
-    `Remove ${name}? The pull requests and the Slack post leave it out. It stays filed.`,
+    `Remove ${name}? The pull requests and the Slack post leave it out, and the messages stop citing it. It stays filed.`,
   keep: 'Keep',
   failed: 'The attachment could not be removed.',
 } as const

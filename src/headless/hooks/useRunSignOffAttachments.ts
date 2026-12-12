@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
 
 import { useAuth } from '../api/AuthContext'
-import type { GroupSignOffAttachment } from '../utils/groupSignOffTypes'
+import type { GroupSignOffAttachment, SignOffOutputsLeaveOut } from '../utils/groupSignOffTypes'
 import { runSignOffAttachmentsView } from '../utils/runSignOffAttachments'
 import type { RunSignOffAttachmentsView } from '../utils/runSignOffAttachmentsTypes'
 import { RunSignOffAttachmentsStore } from './runSignOffAttachmentsStore'
@@ -28,6 +28,7 @@ export function useRunSignOffAttachments(
   runId: string | undefined,
   nameOf: (projectId: string) => string,
   revision?: string | number,
+  outputs?: SignOffOutputsLeaveOut,
 ): UseRunSignOffAttachments {
   const { token } = useAuth()
   const store = useMemo(() => (runId ? new RunSignOffAttachmentsStore(runId) : undefined), [runId])
@@ -46,9 +47,9 @@ export function useRunSignOffAttachments(
       ...(state ? runSignOffAttachmentsView(state, nameOf) : { rows: [], canRemove: false }),
       readError: state?.readError ?? null,
       actionError: state?.actionError ?? null,
-      remove: store?.remove ?? NO_REMOVE,
+      remove: store ? (evidenceId: string) => store.remove(evidenceId, outputs) : NO_REMOVE,
       readAttachment: store?.readAttachment ?? NO_READ,
     }),
-    [state, store, nameOf],
+    [state, store, nameOf, outputs],
   )
 }

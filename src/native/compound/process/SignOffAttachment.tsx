@@ -15,8 +15,6 @@ import ImageViewer from '../files/ImageViewer'
 
 export type SignOffAttachmentProps = {
   file: TicketUpdateCardFile
-  /** Takes it out of the post: Remove in its callout. Left out, it is only shown. */
-  onRemove?: () => void
   /** In the tile's corner, as Attach in the picker of what was filed. */
   actions?: ReactNode
   /** Attached, but nothing in the message's words speaks of it: flagged under its name. */
@@ -26,13 +24,12 @@ export type SignOffAttachmentProps = {
 /**
  * One file a sign-off post goes out with, as the standard attachment tile with pointing left out:
  * a PDF shows its first page on it (its signed address with `page=1`); holding it plays a recording
- * or a sound in its callout (a press pausing it) and offers Full screen (and Remove where the host
- * takes files out); a tap opens it at once: a picture in the image viewer, a recording in the host's player, words as they are, and a
+ * or a sound in its callout (a press pausing it) and offers Full screen — leaving it out of the
+ * sign-off is the sign-off's attachment list's Remove; a tap opens it at once: a picture in the image viewer, a recording in the host's player, words as they are, and a
  * PDF or a sound in the device's own viewer.
  */
 export default function SignOffAttachment({
   file,
-  onRemove,
   actions,
   uncited = false,
 }: SignOffAttachmentProps) {
@@ -50,7 +47,7 @@ export default function SignOffAttachment({
   const imageUrl = media.kind === 'image' ? media.url : undefined
   const videoUrl = media.kind === 'video' ? media.source.url : undefined
   const pageUrl = kind === 'pdf' && content.url ? attachmentPageUri(content.url, 1) : undefined
-  const tile = attachmentTileOf(file.name, { pointing: false, removable: !!onRemove })
+  const tile = attachmentTileOf(file.name, { pointing: false, removable: false })
   const playUrl = kind === 'video' ? videoUrl : kind === 'audio' ? content.url : undefined
   const getPlayUri = useCallback(async () => playUrl ?? null, [playUrl])
 
@@ -70,7 +67,6 @@ export default function SignOffAttachment({
         {...(pageUrl ? { pageSource: { uri: pageUrl } } : {})}
         {...(playUrl ? { getPlayUri } : {})}
         onOpen={press}
-        {...(onRemove ? { onRemove } : {})}
         {...(actions ? { actions } : {})}
         {...(uncited ? { warning: copy.uncited } : {})}
       />

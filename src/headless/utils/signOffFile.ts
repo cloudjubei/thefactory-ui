@@ -27,7 +27,7 @@ export function signOffFileUrl(
   const base =
     target.kind === 'run'
       ? `/api/v1/process-runs/${encodeURIComponent(target.runId)}/sign-off/files?${named}`
-      : `/api/v1/process-group-runs/${encodeURIComponent(target.groupRunId)}/sign-off/files?${named}&legId=${encodeURIComponent(target.legId)}`
+      : `/api/v1/process-group-runs/${encodeURIComponent(target.groupRunId)}/sign-off/files?${named}${target.legId ? `&legId=${encodeURIComponent(target.legId)}` : ''}`
   return `${base}${proofQuery(proof)}`
 }
 

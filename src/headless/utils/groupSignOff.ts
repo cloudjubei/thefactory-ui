@@ -1,5 +1,10 @@
 import { groupSignOffWaitLine } from './processRunWait'
-import type { ProcessParkChoice, SignOffOutputTestDetail } from 'thefactory-tools/types'
+import type {
+  ProcessParkChoice,
+  SignOffOutputCitedFile,
+  SignOffOutputTestDetail,
+} from 'thefactory-tools/types'
+import { signOffOutputWithoutFile } from 'thefactory-tools/utils'
 
 import {
   GROUP_HANDOFF_MERGE_TEXT,
@@ -44,6 +49,7 @@ import type {
   SignOffOutputDraftView,
   SignOffOutputSectionView,
   SignOffOutputsData,
+  SignOffOutputsState,
   SignOffOutputsHeld,
   SignOffOutputTestsView,
   SignOffTextSegment,
@@ -391,6 +397,7 @@ export function groupReviewHandoffView(
     | 'recordingBusy'
     | 'saving'
     | 'rewriting'
+    | 'removingAttachments'
   >,
 ): GroupReviewHandoffView | undefined {
   const handoff = data.reviewHandoff
@@ -399,7 +406,9 @@ export function groupReviewHandoffView(
   const recorded = handoff.delivery === 'posted' || handoff.delivery === 'manual-confirmed'
   if (!tracking && !recorded && (!handoff.offered || !data.canDecide)) return undefined
   const { channel, text, deliveryDetail, problems } = handoff
-  const attached = handoff.attachments ?? []
+  const attached = (handoff.attachments ?? []).filter(
+    (file) => !state?.removingAttachments?.includes(file.evidenceId),
+  )
   const attachments =
     attached.length > 0
       ? {
@@ -751,6 +760,7 @@ function sectionView(
   const error = state.documentErrors[key]
   const draft = state.drafts[key]
   const text = filed?.text
+  const flags = state.attachmentFlags?.[key]
   return {
     key,
     projectId,
@@ -766,6 +776,7 @@ function sectionView(
     ...(filed && !draft && data.canEditOutputs && filed.editable
       ? { tests: testsView(state, key, section.testDetail ?? testDetail) }
       : {}),
+    ...(flags?.length ? { flags } : {}),
   }
 }
 
@@ -827,6 +838,65 @@ export function signOffOutputChips(
       panel: { label, perRepo, sections, missingPullRequests },
     }
   })
+}
+
+/**
+ * What the outputs hold once a file is left out of the sign-off: each open
+ * edit without it, and each line that keeps words after losing it — in the
+ * open edit, else the document as filed — flagged under its section after
+ * those flagged before. A section that does not speak of it stays as it was. Pure.
+ */
+export function signOffOutputsWithFileLeftOut(
+  data: SignOffOutputsData,
+  held: Pick<SignOffOutputsState, 'documents' | 'drafts' | 'attachmentFlags'>,
+  file: SignOffOutputCitedFile,
+): Pick<SignOffOutputsState, 'drafts' | 'attachmentFlags'> {
+  const drafts = { ...held.drafts }
+  const attachmentFlags = { ...held.attachmentFlags }
+  for (const { key, section } of outputSections(data)) {
+    const draft = drafts[key]
+    const text = draft?.text ?? (section.evidenceId && held.documents[section.evidenceId]?.text)
+    if (!text) continue
+    const left = signOffOutputWithoutFile(text, file)
+    if (draft && left.text !== draft.text) drafts[key] = { ...draft, text: left.text }
+    if (left.flagged.length > 0) {
+      attachmentFlags[key] = [
+        ...(attachmentFlags[key] ?? []),
+        { name: file.names[0] ?? file.evidenceId, lines: left.flagged },
+      ]
+    }
+  }
+  return { drafts, attachmentFlags }
+}
+
+/**
+ * The outputs as they were before a file was left out, for a removal the host
+ * refused: each edit it changed back as it was, unless the person changed it
+ * since, and only the flags it added gone. Pure.
+ */
+export function signOffOutputsLeftOutUndone(
+  now: Pick<SignOffOutputsState, 'drafts' | 'attachmentFlags'>,
+  left: Pick<SignOffOutputsState, 'drafts' | 'attachmentFlags'>,
+  before: Pick<SignOffOutputsState, 'drafts' | 'attachmentFlags'>,
+): Pick<SignOffOutputsState, 'drafts' | 'attachmentFlags'> {
+  const drafts = { ...now.drafts }
+  for (const [key, draft] of Object.entries(before.drafts)) {
+    if (drafts[key] === left.drafts[key] && left.drafts[key] !== draft) {
+      drafts[key] = draft
+    }
+  }
+  const added = new Set(
+    Object.entries(left.attachmentFlags ?? {}).flatMap(([key, flags]) =>
+      flags.filter((flag) => !before.attachmentFlags?.[key]?.includes(flag)),
+    ),
+  )
+  const attachmentFlags = Object.fromEntries(
+    Object.entries(now.attachmentFlags ?? {}).flatMap(([key, flags]) => {
+      const kept = flags.filter((flag) => !added.has(flag))
+      return kept.length > 0 ? [[key, kept]] : []
+    }),
+  )
+  return { drafts, attachmentFlags }
 }
 
 /**

@@ -12,6 +12,8 @@ import {
   signOffOutputProblem,
   signOffOutputSegments,
   signOffOutputUnfilled,
+  signOffOutputsLeftOutUndone,
+  signOffOutputsWithFileLeftOut,
   signOffSectionKey,
   settleSignOffDrafts,
 } from './groupSignOff'
@@ -601,6 +603,34 @@ describe('groupSignOffScreen', () => {
       expect(Boolean(screen.reviewHandoff?.ownPost)).toBe(ownPost)
     },
   )
+
+  it('takes a file being left out of the sign-off off the preview’s files at once', () => {
+    const file = (evidenceId: string) => ({
+      name: `${evidenceId}.png`,
+      projectId: 'be',
+      evidenceId,
+      downloadPath: `/projects/be/evidence/${evidenceId}/content`,
+    })
+    const handoff = data({
+      reviewHandoff: {
+        offered: true,
+        delivery: 'ready',
+        problems: [],
+        text: 'Review this',
+        attachments: [file('e1'), file('e2')],
+      },
+    })
+    const files = (held: GroupSignOffState) =>
+      groupSignOffScreen(handoff, held, nameOf).reviewHandoff?.attachments?.files.map(
+        (f) => f.evidenceId,
+      )
+    expect(files(state())).toEqual(['e1', 'e2'])
+    expect(files(state({ removingAttachments: ['e1'] }))).toEqual(['e2'])
+    expect(
+      groupSignOffScreen(handoff, state({ removingAttachments: ['e1', 'e2'] }), nameOf)
+        .reviewHandoff?.attachments,
+    ).toBeUndefined()
+  })
 
   it('withholds “I posted it myself” while a handoff request is pending', () => {
     const screen = groupSignOffScreen(
@@ -1975,6 +2005,142 @@ describe('signOffOutputChips', () => {
       'closed',
     )
     expect(view({ text: 'mine', baseEvidenceId: 'a', error: 'Nope.' })?.error).toBe('Nope.')
+  })
+})
+
+describe('signOffOutputsWithFileLeftOut', () => {
+  const E = '00000000-0000-4000-8000-0000000000e1'
+  const pr = signOffSectionKey('PR Text', 'be')
+  const slack = signOffSectionKey('Slack', 'be')
+  const outputs = data({
+    outputs: [
+      { label: 'PR Text', perRepo: true, sections: [{ projectId: 'be', evidenceId: 'a' }] },
+      { label: 'Slack', perRepo: false, sections: [{ projectId: 'be', evidenceId: 'b' }] },
+      { label: 'Notes', perRepo: false, sections: [{ projectId: 'be' }] },
+    ],
+  })
+  const file = { evidenceId: E, names: ['After', 'after.png'] }
+
+  it('flags each line that keeps words, in the document as filed, after those flagged before', () => {
+    const before = { name: 'Old', lines: ['old line'] }
+    expect(
+      signOffOutputsWithFileLeftOut(
+        outputs,
+        {
+          documents: {
+            a: doc('a', `Done\n• \`&be/evidence/${E}\``),
+            b: doc('b', 'See `After.png`, then go.'),
+          },
+          drafts: {},
+          attachmentFlags: { [slack]: [before] },
+        },
+        file,
+      ),
+    ).toEqual({
+      drafts: {},
+      attachmentFlags: { [slack]: [before, { name: 'After', lines: ['See, then go.'] }] },
+    })
+  })
+
+  it('takes it out of an open edit, read from the edit rather than the document', () => {
+    const left = signOffOutputsWithFileLeftOut(
+      outputs,
+      {
+        documents: { a: doc('a', 'Filed, citing nothing'), b: doc('b', 'Slack') },
+        drafts: { [pr]: { text: `Mine \`&be/evidence/${E}\` here`, baseEvidenceId: 'a' } },
+      },
+      file,
+    )
+    expect(left).toEqual({
+      drafts: { [pr]: { text: 'Mine here', baseEvidenceId: 'a' } },
+      attachmentFlags: { [pr]: [{ name: 'After', lines: ['Mine here'] }] },
+    })
+  })
+
+  it('leaves edits and flags as they were for outputs that do not speak of it', () => {
+    const drafts = { [pr]: { text: 'Mine', baseEvidenceId: 'a' } }
+    const left = signOffOutputsWithFileLeftOut(
+      outputs,
+      { documents: { b: doc('b', '`&be/evidence/other`') }, drafts },
+      file,
+    )
+    expect(left).toEqual({ drafts, attachmentFlags: {} })
+    expect(left.drafts[pr]).toBe(drafts[pr])
+  })
+
+  it('names the flag by its id when it has no name', () => {
+    expect(
+      signOffOutputsWithFileLeftOut(
+        outputs,
+        { documents: { a: doc('a', `Look \`&be/evidence/${E}\` here`) }, drafts: {} },
+        { evidenceId: E, names: [] },
+      ).attachmentFlags,
+    ).toEqual({ [pr]: [{ name: E, lines: ['Look here'] }] })
+  })
+})
+
+describe('signOffOutputsLeftOutUndone', () => {
+  const pr = signOffSectionKey('PR Text', 'be')
+  const slack = signOffSectionKey('Slack', 'be')
+  const old = { name: 'Old', lines: ['old'] }
+  const mine = { name: 'After', lines: ['See'] }
+  const other = { name: 'Walk', lines: ['Walk'] }
+  const draft = { text: 'Mine `&be/evidence/e1`', baseEvidenceId: 'a' }
+  const dropped = { text: 'Mine', baseEvidenceId: 'a' }
+  const before = { drafts: { [pr]: draft }, attachmentFlags: { [slack]: [old] } }
+  const left = { drafts: { [pr]: dropped }, attachmentFlags: { [slack]: [old, mine] } }
+
+  it('puts back the edit it changed and takes away only the flags it added', () => {
+    const now = { drafts: { [pr]: dropped }, attachmentFlags: { [slack]: [old, mine, other] } }
+    expect(signOffOutputsLeftOutUndone(now, left, before)).toEqual({
+      drafts: { [pr]: draft },
+      attachmentFlags: { [slack]: [old, other] },
+    })
+  })
+
+  it('keeps an edit the person changed since, and one closed since stays closed', () => {
+    const changed = { text: 'Mine, reworded', baseEvidenceId: 'a' }
+    expect(signOffOutputsLeftOutUndone({ drafts: { [pr]: changed } }, left, before).drafts).toEqual(
+      { [pr]: changed },
+    )
+    expect(signOffOutputsLeftOutUndone({ drafts: {} }, left, before).drafts).toEqual({})
+  })
+
+  it('drops a section whose flags all go', () => {
+    const now = { drafts: {}, attachmentFlags: { [pr]: [mine] } }
+    expect(
+      signOffOutputsLeftOutUndone(
+        now,
+        { drafts: {}, attachmentFlags: { [pr]: [mine] } },
+        {
+          drafts: {},
+        },
+      ).attachmentFlags,
+    ).toEqual({})
+  })
+
+  it('leaves an edit it did not change as it is now', () => {
+    const untouched = { drafts: { [pr]: draft } }
+    const now = { drafts: { [pr]: dropped } }
+    expect(signOffOutputsLeftOutUndone(now, untouched, untouched).drafts).toEqual({ [pr]: dropped })
+  })
+})
+
+describe('signOffOutputChips flags', () => {
+  it('shows a section’s flags while it has some, and none otherwise', () => {
+    const key = signOffSectionKey('Slack', 'be')
+    const outputs = data({
+      outputs: [
+        { label: 'Slack', perRepo: false, sections: [{ projectId: 'be', evidenceId: 'b' }] },
+      ],
+    })
+    const flags = [{ name: 'After', lines: ['See, then go.'] }]
+    const held = state({ documents: { b: doc('b', 'See, then go.') } })
+    const section = (h: GroupSignOffState) =>
+      signOffOutputChips(outputs, h, nameOf)[0]!.panel.sections[0]!
+    expect(section({ ...held, attachmentFlags: { [key]: flags } }).flags).toEqual(flags)
+    expect(section({ ...held, attachmentFlags: { [key]: [] } })).not.toHaveProperty('flags')
+    expect(section(held)).not.toHaveProperty('flags')
   })
 })
 

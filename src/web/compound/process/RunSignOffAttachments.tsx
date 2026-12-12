@@ -5,6 +5,7 @@ import {
   useProjects,
   useRunSignOffAttachments,
   type GroupSignOffAttachmentRow,
+  type SignOffOutputsLeaveOut,
 } from '../../../headless'
 import Alert from '../../primitives/Alert'
 import SignOffAttachmentList from './signoff/SignOffAttachmentList'
@@ -29,6 +30,8 @@ export interface RunSignOffAttachmentsProps {
   runId: string
   /** The run's park, so a new stop reads the list again. */
   parkedAt: number | undefined
+  /** The run's outputs: a file removed leaves their open edits at once, and comes back if refused. */
+  outputs?: SignOffOutputsLeaveOut
 }
 
 /**
@@ -37,13 +40,17 @@ export interface RunSignOffAttachmentsProps {
  * takes it out at once. Nothing when it attaches nothing. Native peer:
  * `native/compound/process/RunSignOffAttachments`.
  */
-export default function RunSignOffAttachments({ runId, parkedAt }: RunSignOffAttachmentsProps) {
+export default function RunSignOffAttachments({
+  runId,
+  parkedAt,
+  outputs,
+}: RunSignOffAttachmentsProps) {
   const { allProjects } = useProjects()
   const nameOf = useCallback(
     (projectId: string) => allProjects.find((p) => p.id === projectId)?.title || projectId,
     [allProjects],
   )
-  const list = useRunSignOffAttachments(runId, nameOf, parkedAt)
+  const list = useRunSignOffAttachments(runId, nameOf, parkedAt, outputs)
   const download = useCallback(
     (row: GroupSignOffAttachmentRow) => {
       void list.readAttachment(row.attachment).then((bytes) => {

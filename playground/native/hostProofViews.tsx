@@ -3,9 +3,12 @@ import { ScrollView, View } from 'react-native'
 import {
   FilesProvider,
   RunNeedsYouProvider,
+  type GroupProofSettleState,
   type HostProofDraft,
+  type HostProofPicking,
   type NeedsYouProofState,
   type RunNeedsYouActions,
+  type UseSignOffFiles,
 } from 'thefactory-ui/headless'
 
 import NeedsYouSection from '../../src/native/compound/process/signoff/NeedsYouSection'
@@ -18,7 +21,16 @@ import {
   HOST_PROOF_FEATURES,
   HOST_PROOF_FILED,
   HOST_PROOF_FILES_DRAFT,
+  HOST_PROOF_GROUP_EMPTY_DRAFT,
+  HOST_PROOF_GROUP_FEATURE_DRAFT,
+  HOST_PROOF_GROUP_FILED,
+  HOST_PROOF_GROUP_ITEM_DRAFT,
+  HOST_PROOF_GROUP_PICKING,
+  HOST_PROOF_GROUP_PICKING_LOADING,
   HOST_PROOF_GROUP_PLACES,
+  HOST_PROOF_GROUP_REFUSED,
+  HOST_PROOF_GROUP_SETTLE_REFUSED,
+  HOST_PROOF_GROUP_SETTLING,
   HOST_PROOF_ITEMS,
   HOST_PROOF_ITEM_ID,
   HOST_PROOF_RUN_PLACES,
@@ -44,6 +56,24 @@ function Phone({ children }: { children: ReactNode }) {
     </OnFixtures>
   )
 }
+
+const group = (
+  picking: HostProofPicking,
+  files: UseSignOffFiles = HOST_PROOF_SIGN_OFF_FILES,
+  draft?: HostProofDraft,
+  settleState?: GroupProofSettleState,
+) => (
+  <Phone>
+    <SignOffFileAdd
+      places={HOST_PROOF_GROUP_PLACES}
+      files={files}
+      pickFiles={pickFiles}
+      proof={{ picking }}
+      {...(draft ? { proofOpenFor: 'pick', proofDraft: draft } : {})}
+      {...(settleState ? { settleState } : {})}
+    />
+  </Phone>
+)
 
 const ACTIONS: RunNeedsYouActions = {
   ...HOST_PROOF_ACTIONS,
@@ -141,16 +171,53 @@ export const HOST_PROOF_VIEWS: NativeView[] = [
   },
   {
     id: 'host-proof-group-sign-off',
-    title: 'At a group’s sign-off: proof per repo',
-    render: () => (
-      <Phone>
-        <SignOffFileAdd
-          places={HOST_PROOF_GROUP_PLACES}
-          files={HOST_PROOF_SIGN_OFF_FILES}
-          pickFiles={pickFiles}
-          proof={{ features: [] }}
-        />
-      </Phone>
-    ),
+    title: 'At a group’s sign-off: one Add proof',
+    render: () => group(HOST_PROOF_GROUP_PICKING),
+  },
+  {
+    id: 'host-proof-group-pick-loading',
+    title: 'Group Add proof: what it can prove still loading',
+    render: () => group(HOST_PROOF_GROUP_PICKING_LOADING, undefined, HOST_PROOF_GROUP_EMPTY_DRAFT),
+  },
+  {
+    id: 'host-proof-group-pick-none',
+    title: 'Group Add proof: nothing picked yet',
+    render: () => group(HOST_PROOF_GROUP_PICKING, undefined, HOST_PROOF_GROUP_EMPTY_DRAFT),
+  },
+  {
+    id: 'host-proof-group-pick-feature',
+    title: 'Group Add proof: a test run against a repo’s feature',
+    render: () => group(HOST_PROOF_GROUP_PICKING, undefined, HOST_PROOF_GROUP_FEATURE_DRAFT),
+  },
+  {
+    id: 'host-proof-group-pick-item',
+    title: 'Group Add proof: a Needs you item picked, File and settle offered',
+    render: () => group(HOST_PROOF_GROUP_PICKING, undefined, HOST_PROOF_GROUP_ITEM_DRAFT),
+  },
+  {
+    id: 'host-proof-group-pick-settling',
+    title: 'Group Add proof: a Needs you item filed and settling',
+    render: () => group(HOST_PROOF_GROUP_PICKING, undefined, undefined, HOST_PROOF_GROUP_SETTLING),
+  },
+  {
+    id: 'host-proof-group-pick-settle-refused',
+    title: 'Group Add proof: item not settled, back in the picker',
+    render: () =>
+      group(
+        HOST_PROOF_GROUP_PICKING,
+        undefined,
+        HOST_PROOF_GROUP_ITEM_DRAFT,
+        HOST_PROOF_GROUP_SETTLE_REFUSED,
+      ),
+  },
+  {
+    id: 'host-proof-group-pick-filed',
+    title: 'Group Add proof: filed on the repo that carries it',
+    render: () => group(HOST_PROOF_GROUP_PICKING, HOST_PROOF_GROUP_FILED),
+  },
+  {
+    id: 'host-proof-group-pick-refused',
+    title: 'Group Add proof: refused for what no repo carries',
+    render: () => group(HOST_PROOF_GROUP_PICKING, HOST_PROOF_GROUP_REFUSED),
   },
 ]

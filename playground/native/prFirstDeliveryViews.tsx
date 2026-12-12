@@ -162,6 +162,7 @@ export const PR_FIRST_DELIVERY_VIEWS: NativeView[] = [
           <Phone>
             <SignOffAttachmentList
               rows={attached.rows}
+              onDownload={noop}
               onRemove={async () => false}
               {...(id === 'run-attachment-remove-confirm' ? { confirming: 'shot-1' } : {})}
             />

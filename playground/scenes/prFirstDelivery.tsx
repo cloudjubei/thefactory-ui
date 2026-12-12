@@ -325,9 +325,9 @@ const publicationStates: SceneState[] = [
   },
   {
     id: 'run-attachments',
-    title: 'At the sign-off, what it attaches, each with Remove',
+    title: 'At the sign-off, what it attaches, each with Download and Remove',
     description:
-      'Under the base standing: what the run’s pull request and Slack post attach, each downloadable and with Remove while the run goes on — asked first, gone at once, the record kept.',
+      'Under the base standing: what the run’s pull request and Slack post attach — a screenshot, a recording, a PDF, a link — each downloadable (a link opens) and with its one Remove while the run goes on: asked first, gone at once, its citations dropped from the outputs, the record kept. The phone shows the same.',
     render: () =>
       page(
         <SignOffAttachmentList
@@ -349,6 +349,20 @@ const publicationStates: SceneState[] = [
           onDownload={noop}
           onRemove={async () => false}
           confirming="shot-1"
+        />,
+      ),
+  },
+  {
+    id: 'run-attachment-downloading',
+    title: 'At the sign-off, an attachment downloading',
+    description:
+      'Download pressed on the recording: its button works until the file is saved — on the phone, where the person can reach it.',
+    render: () =>
+      page(
+        <SignOffAttachmentList
+          rows={RUN_SIGN_OFF_ATTACHMENT_STATES['run-attachment-downloading'].rows}
+          onDownload={noop}
+          onRemove={async () => false}
         />,
       ),
   },

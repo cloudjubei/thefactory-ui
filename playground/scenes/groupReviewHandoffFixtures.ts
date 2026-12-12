@@ -10,7 +10,6 @@ import {
   signOffSectionKey,
   splitSignOffMessage,
   withAttachmentCited,
-  withoutAttachment,
   type GroupSignOffAttachment,
   type GroupSignOffData,
   type GroupSignOffRepo,
@@ -19,6 +18,7 @@ import {
   type SignOffOutputDraft,
   type UseSignOffFiles,
 } from 'thefactory-ui/headless'
+import { signOffOutputWithoutFile } from 'thefactory-tools/utils'
 
 import { EVIDENCE_IDS, EVIDENCE_PROJECT } from './evidenceLinksFixtures'
 
@@ -81,6 +81,8 @@ export const REVIEW_HANDOFF_CASES = [
   'completed',
   'attachments',
   'attachments-removed',
+  'attachments-removing',
+  'attachments-remove-confirm',
   'attachments-flagged',
   'attachments-flagged-editing',
   'attachments-editing',
@@ -324,7 +326,12 @@ export function useReviewHandoffDemo(initial: ReviewHandoffCase) {
     screen: groupSignOffScreen(data, state, nameOf),
     outputs: signOffOutputChips(data, state, nameOf),
     outputActions: slack.actions,
-    ...(withSlack && slack.flags ? { flags: slack.flags } : {}),
+    ...(withSlack
+      ? {
+          removeAttachment: slack.removeAttachment,
+          ...(slack.confirming ? { removeConfirming: slack.confirming } : {}),
+        }
+      : {}),
     ...(initial === 'attachments-add' ? { addOpen: true } : {}),
     complete: async () => {
       if (id !== 'merge-myself' || merging) return false
@@ -357,6 +364,8 @@ const WALK_FILE = HANDOFF_ATTACHMENTS[1]!
 const ATTACHMENT_CASES = [
   'attachments',
   'attachments-removed',
+  'attachments-removing',
+  'attachments-remove-confirm',
   'attachments-flagged',
   'attachments-flagged-editing',
   'attachments-editing',
@@ -385,15 +394,25 @@ The plan page before and after, with its renewal date ${SHOT_CITED}
 • ${WALK_CITED}
 • ${cite(EVIDENCE_IDS.pdf)} ${cite(EVIDENCE_IDS.audio)} ${cite(EVIDENCE_IDS.notes)}`
 
+/** A file as an output names it: by its id, and by its name in backticks. */
+const named = (file: { evidenceId: string; name: string }) => ({
+  evidenceId: file.evidenceId,
+  names: [file.name],
+})
+
+/** The text with one file taken out, and each line that keeps words after losing it. */
+const without = (text: string, file: { evidenceId: string; name: string }) =>
+  signOffOutputWithoutFile(text, named(file))
+
 /** The words as they go out: each citation dropped, a line left with none dropped too. */
 const postedText = (text: string) =>
-  HANDOFF_ATTACHMENTS.reduce((left, file) => withoutAttachment(left, file).text, text)
+  HANDOFF_ATTACHMENTS.reduce((left, file) => without(left, file).text, text)
 
 /** What the post attaches: each file its words cite. */
 const attachedTo = (text: string) =>
   HANDOFF_ATTACHMENTS.filter((file) => text.includes(`/evidence/${file.evidenceId}`))
 
-const FLAGGED = withoutAttachment(SLACK_TEXT, SHOT_FILE)
+const FLAGGED = without(SLACK_TEXT, SHOT_FILE)
 
 /** The person's own Proof words, the two items they kept left in the block: neither cited in the words. */
 const UNCITED_TEXT = joinSignOffMessage(
@@ -403,7 +422,7 @@ const UNCITED_TEXT = joinSignOffMessage(
 
 /** Only the screenshot attached: the rest is filed, for Add to offer. */
 const ADD_TEXT = HANDOFF_ATTACHMENTS.slice(1).reduce(
-  (left, file) => withoutAttachment(left, file).text,
+  (left, file) => without(left, file).text,
   SLACK_TEXT,
 )
 
@@ -428,21 +447,42 @@ const FILED: GroupSignOffAttachment[] = HANDOFF_ATTACHMENTS.map((file) => ({
       : 'file',
 }))
 
-/** Where each attachments case starts: the message filed, and the edit already open on it. */
+/**
+ * Where each attachments case starts: the message filed, the edit already open
+ * on it, the files left out of the sign-off and the lines still speaking of
+ * them, the file whose removal the host has not answered yet, and the one
+ * whose Remove is being confirmed.
+ */
 function attachmentStart(id: ReviewHandoffCase): {
   text: string
   draft?: SignOffOutputDraft
   flags?: SignOffAttachmentFlag[]
+  leftOut?: string[]
+  removing?: string[]
+  confirming?: string
 } {
-  if (id === 'attachments-removed') return { text: withoutAttachment(SLACK_TEXT, WALK_FILE).text }
+  if (id === 'attachments-removed') {
+    return { text: without(SLACK_TEXT, WALK_FILE).text, leftOut: [WALK_FILE.evidenceId] }
+  }
+  if (id === 'attachments-removing') {
+    return { text: SLACK_TEXT, removing: [WALK_FILE.evidenceId] }
+  }
+  if (id === 'attachments-remove-confirm') {
+    return { text: SLACK_TEXT, confirming: SHOT_FILE.evidenceId }
+  }
   if (id === 'attachments-flagged') {
-    return { text: FLAGGED.text, flags: [{ name: SHOT_FILE.name, lines: FLAGGED.flagged }] }
+    return {
+      text: FLAGGED.text,
+      flags: [{ name: SHOT_FILE.name, lines: FLAGGED.flagged }],
+      leftOut: [SHOT_FILE.evidenceId],
+    }
   }
   if (id === 'attachments-flagged-editing') {
     return {
       text: FLAGGED.text,
       draft: { text: FLAGGED.text, baseEvidenceId: 'slack-1' },
       flags: [{ name: SHOT_FILE.name, lines: FLAGGED.flagged }],
+      leftOut: [SHOT_FILE.evidenceId],
     }
   }
   if (id === 'attachments-editing') {
@@ -458,11 +498,17 @@ function attachmentStart(id: ReviewHandoffCase): {
 
 /**
  * Playground only. The shared Slack Message of an attachments case, edited in
- * the page: removing an attachment or saving an edit files a new version, and
- * the hand-off's words and attachments follow it, as the server's would.
+ * the page: saving an edit or attaching files a new version, and Remove on an
+ * attachment — confirmed — leaves it out of the sign-off: gone at once from the
+ * list and the preview, its citations dropped from the message and the open
+ * edit, each line still speaking of it flagged until the message is saved. The
+ * hand-off's words and attachments follow, as the server's would.
  */
 function useSlackMessageDemo(id: ReviewHandoffCase) {
   const start = attachmentStart(id)
+  const [leftOut, setLeftOut] = useState<readonly string[]>(start.leftOut ?? [])
+  const [removing, setRemoving] = useState<readonly string[]>(start.removing ?? [])
+  const [flags, setFlags] = useState<readonly SignOffAttachmentFlag[]>(start.flags ?? [])
   const [doc, setDocState] = useState({ evidenceId: 'slack-1', text: start.text })
   const filed = useRef(doc)
   const setDoc = (next: (now: typeof doc) => typeof doc) => {
@@ -492,13 +538,42 @@ function useSlackMessageDemo(id: ReviewHandoffCase) {
       await new Promise<void>((resolve) => setTimeout(resolve, 500))
       setDoc((now) => ({ evidenceId: `${now.evidenceId}+`, text: edit.text }))
       setDraft(() => undefined)
+      setFlags([])
       setSaving(false)
       return true
     },
     keepEdit: async () => false,
     rewrite: async () => false,
   }
-  return { doc, draft, saving, actions, ...(start.flags ? { flags: start.flags } : {}) }
+  const removeAttachment = async (evidenceId: string) => {
+    const file = HANDOFF_ATTACHMENTS.find((f) => f.evidenceId === evidenceId)
+    if (!file || removing.includes(evidenceId) || leftOut.includes(evidenceId)) return false
+    const open = latest.current
+    const left = without(open?.text ?? filed.current.text, file)
+    if (open) setDraft((now) => (now ? { ...now, text: without(now.text, file).text } : now))
+    if (left.flagged.length > 0)
+      setFlags((now) => [...now, { name: file.name, lines: left.flagged }])
+    setRemoving((now) => [...now, evidenceId])
+    await new Promise<void>((resolve) => setTimeout(resolve, 700))
+    setDoc((now) => {
+      const dropped = without(now.text, file).text
+      return dropped === now.text ? now : { evidenceId: `${now.evidenceId}+`, text: dropped }
+    })
+    setLeftOut((now) => [...now, evidenceId])
+    setRemoving((now) => now.filter((id) => id !== evidenceId))
+    return true
+  }
+  return {
+    doc,
+    draft,
+    saving,
+    actions,
+    flags,
+    leftOut,
+    removing,
+    removeAttachment,
+    ...(start.confirming ? { confirming: start.confirming } : {}),
+  }
 }
 
 /** An attachments case's sign-off: the shared Slack Message as its output, its hand-off following it. */
@@ -512,7 +587,7 @@ function withSlackMessage(
   return {
     data: {
       ...data,
-      attachments: FILED,
+      attachments: FILED.filter((file) => !slack.leftOut.includes(file.evidenceId)),
       canEditOutputs: true,
       outputs: [
         {
@@ -545,6 +620,8 @@ function withSlackMessage(
       },
       drafts: slack.draft ? { [SLACK_KEY]: slack.draft } : {},
       saving: slack.saving ? [SLACK_KEY] : [],
+      attachmentFlags: slack.flags.length > 0 ? { [SLACK_KEY]: slack.flags } : {},
+      removingAttachments: slack.removing,
     },
   }
 }

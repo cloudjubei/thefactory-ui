@@ -20936,10 +20936,207 @@ export type ProcessChecksScopeAsk = 'full'
 
 export type ProcessBaseCatchUpPoint = 'verify' | 'publish'
 
+export type ProcessNeedsYouResolutionKind = 'resolved' | 'changed' | 'deferred'
+
+export type ProcessNeedsYouChange = {
+  kind: 'feature-added' | 'feature-changed' | 'story-created'
+  storyId?: string
+  featureId?: string
+  title: string
+}
+
+export type ProcessDecidedBy = 'person' | 'agent' | 'manager' | 'process'
+
+export type ProcessNeedsYouResolution = {
+  itemId: string
+  text: string
+  kind: ProcessNeedsYouResolutionKind
+  summary?: string
+  change?: {
+    kind: 'feature-added' | 'feature-changed' | 'story-created'
+    storyId?: string
+    featureId?: string
+    title: string
+  }
+  decidedBy?: 'person' | 'agent' | 'manager' | 'process'
+  agent?: string
+  instruction?: string
+  evidenceIds?: Array<string>
+  at: number
+}
+
+export type ProcessHostDecision = {
+  because: string
+  recheck?: 'built-on'
+  calm?: true
+}
+
+export type ProcessFeatureSplitRequest = {
+  movePoints: Array<string | number>
+  followUpTitle: string
+}
+
+export type ProcessGateActionAnswer = {
+  id: string
+  text?: string
+}
+
+export type ProcessResumeOptions = {
+  definitionChoice?: 'frozen' | 'current'
+  requestedProof?: Array<ProofKind>
+  needsYouResolution?: {
+    itemId: string
+    text: string
+    kind: ProcessNeedsYouResolutionKind
+    summary?: string
+    change?: {
+      kind: 'feature-added' | 'feature-changed' | 'story-created'
+      storyId?: string
+      featureId?: string
+      title: string
+    }
+    decidedBy?: 'person' | 'agent' | 'manager' | 'process'
+    agent?: string
+    instruction?: string
+    evidenceIds?: Array<string>
+    at: number
+  }
+  landing?: {
+    identity?: {
+      name: string
+      email: string
+      credentialId: string
+    }
+    message?: string
+    checkMerge?: boolean
+    credentialId?: string
+    pullRequest?: {
+      title: string
+      body: string
+    }
+  }
+  decision?:
+    | {
+        decidedBy: 'person'
+        decidedVia: ProcessPersonDecisionVia
+      }
+    | {
+        decidedBy: 'agent'
+        decidedVia: 'tool'
+        toolName: string
+        chatContextId: string
+      }
+    | {
+        decidedBy: 'manager'
+        decidedVia: 'manager'
+        toolName: string
+        chatContextId: string
+      }
+    | DelegatedDecision
+    | {
+        decidedBy: 'process'
+        decidedVia: 'process'
+      }
+  byHost?: {
+    because: string
+    recheck?: 'built-on'
+    calm?: true
+  }
+  retryMode?: 'continue' | 'fresh'
+  turnLimit?: {
+    limitTurns: boolean
+    maxTurns: number
+  }
+  attemptStepSpendUsdCap?: number
+  proofPlan?: {
+    kinds: Array<ProofKind>
+    notes?: string
+    liveCheck?: {
+      mode: LiveCheckMode
+      beforeAndAfter?: boolean
+    }
+  }
+  featureSplit?: {
+    movePoints: Array<string | number>
+    followUpTitle: string
+  }
+  saveProofPlan?: boolean
+  files?: Array<string>
+  gateAction?: {
+    id: string
+    text?: string
+  }
+  recovery?: string
+  parkedAt?: number
+  resolveBaseConflict?: true
+  bringInPushed?: true
+}
+
+export type ProcessPublishApproval = {
+  decision?:
+    | {
+        decidedBy: 'person'
+        decidedVia: ProcessPersonDecisionVia
+      }
+    | {
+        decidedBy: 'agent'
+        decidedVia: 'tool'
+        toolName: string
+        chatContextId: string
+      }
+    | {
+        decidedBy: 'manager'
+        decidedVia: 'manager'
+        toolName: string
+        chatContextId: string
+      }
+    | DelegatedDecision
+    | {
+        decidedBy: 'process'
+        decidedVia: 'process'
+      }
+  byHost?: {
+    because: string
+    recheck?: 'built-on'
+    calm?: true
+  }
+  bringInPushed?: true
+}
+
 export type ProcessBaseCatchUp = {
   before: ProcessBaseCatchUpPoint
   stepId: string
   baseSha: string
+  approval?: {
+    decision?:
+      | {
+          decidedBy: 'person'
+          decidedVia: ProcessPersonDecisionVia
+        }
+      | {
+          decidedBy: 'agent'
+          decidedVia: 'tool'
+          toolName: string
+          chatContextId: string
+        }
+      | {
+          decidedBy: 'manager'
+          decidedVia: 'manager'
+          toolName: string
+          chatContextId: string
+        }
+      | DelegatedDecision
+      | {
+          decidedBy: 'process'
+          decidedVia: 'process'
+        }
+    byHost?: {
+      because: string
+      recheck?: 'built-on'
+      calm?: true
+    }
+    bringInPushed?: true
+  }
 }
 
 export type ProcessProofPlanChange = {
@@ -20971,20 +21168,7 @@ export type ProcessFeatureSplit = {
   }
 }
 
-export type ProcessDecidedBy = 'person' | 'agent' | 'manager' | 'process'
-
-export type ProcessHostDecision = {
-  because: string
-  recheck?: 'built-on'
-  calm?: true
-}
-
 export type ProcessDecidedVia = ProcessPersonDecisionVia | 'tool' | 'manager' | 'api' | 'process'
-
-export type ProcessGateActionAnswer = {
-  id: string
-  text?: string
-}
 
 export type ProcessEntryOverride = {
   definitionChoice?: 'frozen' | 'current'
@@ -21633,6 +21817,36 @@ export type ProcessLedgerEntry = {
     before: ProcessBaseCatchUpPoint
     stepId: string
     baseSha: string
+    approval?: {
+      decision?:
+        | {
+            decidedBy: 'person'
+            decidedVia: ProcessPersonDecisionVia
+          }
+        | {
+            decidedBy: 'agent'
+            decidedVia: 'tool'
+            toolName: string
+            chatContextId: string
+          }
+        | {
+            decidedBy: 'manager'
+            decidedVia: 'manager'
+            toolName: string
+            chatContextId: string
+          }
+        | DelegatedDecision
+        | {
+            decidedBy: 'process'
+            decidedVia: 'process'
+          }
+      byHost?: {
+        because: string
+        recheck?: 'built-on'
+        calm?: true
+      }
+      bringInPushed?: true
+    }
   }
   override?: {
     definitionChoice?: 'frozen' | 'current'
@@ -22367,6 +22581,36 @@ export type ProcessPendingEntry = {
     before: ProcessBaseCatchUpPoint
     stepId: string
     baseSha: string
+    approval?: {
+      decision?:
+        | {
+            decidedBy: 'person'
+            decidedVia: ProcessPersonDecisionVia
+          }
+        | {
+            decidedBy: 'agent'
+            decidedVia: 'tool'
+            toolName: string
+            chatContextId: string
+          }
+        | {
+            decidedBy: 'manager'
+            decidedVia: 'manager'
+            toolName: string
+            chatContextId: string
+          }
+        | DelegatedDecision
+        | {
+            decidedBy: 'process'
+            decidedVia: 'process'
+          }
+      byHost?: {
+        because: string
+        recheck?: 'built-on'
+        calm?: true
+      }
+      bringInPushed?: true
+    }
   }
   readinessOnly?: true
   answersEntryId?: string
@@ -22393,6 +22637,36 @@ export type ProcessTransition =
         before: ProcessBaseCatchUpPoint
         stepId: string
         baseSha: string
+        approval?: {
+          decision?:
+            | {
+                decidedBy: 'person'
+                decidedVia: ProcessPersonDecisionVia
+              }
+            | {
+                decidedBy: 'agent'
+                decidedVia: 'tool'
+                toolName: string
+                chatContextId: string
+              }
+            | {
+                decidedBy: 'manager'
+                decidedVia: 'manager'
+                toolName: string
+                chatContextId: string
+              }
+            | DelegatedDecision
+            | {
+                decidedBy: 'process'
+                decidedVia: 'process'
+              }
+          byHost?: {
+            because: string
+            recheck?: 'built-on'
+            calm?: true
+          }
+          bringInPushed?: true
+        }
       }
       readinessOnly?: true
       answersEntryId?: string
@@ -22418,6 +22692,36 @@ export type ProcessTransition =
           before: ProcessBaseCatchUpPoint
           stepId: string
           baseSha: string
+          approval?: {
+            decision?:
+              | {
+                  decidedBy: 'person'
+                  decidedVia: ProcessPersonDecisionVia
+                }
+              | {
+                  decidedBy: 'agent'
+                  decidedVia: 'tool'
+                  toolName: string
+                  chatContextId: string
+                }
+              | {
+                  decidedBy: 'manager'
+                  decidedVia: 'manager'
+                  toolName: string
+                  chatContextId: string
+                }
+              | DelegatedDecision
+              | {
+                  decidedBy: 'process'
+                  decidedVia: 'process'
+                }
+            byHost?: {
+              because: string
+              recheck?: 'built-on'
+              calm?: true
+            }
+            bringInPushed?: true
+          }
         }
         readinessOnly?: true
         answersEntryId?: string
@@ -22460,6 +22764,36 @@ export type ProcessPark = {
       before: ProcessBaseCatchUpPoint
       stepId: string
       baseSha: string
+      approval?: {
+        decision?:
+          | {
+              decidedBy: 'person'
+              decidedVia: ProcessPersonDecisionVia
+            }
+          | {
+              decidedBy: 'agent'
+              decidedVia: 'tool'
+              toolName: string
+              chatContextId: string
+            }
+          | {
+              decidedBy: 'manager'
+              decidedVia: 'manager'
+              toolName: string
+              chatContextId: string
+            }
+          | DelegatedDecision
+          | {
+              decidedBy: 'process'
+              decidedVia: 'process'
+            }
+        byHost?: {
+          because: string
+          recheck?: 'built-on'
+          calm?: true
+        }
+        bringInPushed?: true
+      }
     }
     readinessOnly?: true
     answersEntryId?: string
@@ -22597,129 +22931,6 @@ export type ProcessPark = {
     branch: string
     paths: Array<string>
   }
-}
-
-export type ProcessNeedsYouResolutionKind = 'resolved' | 'changed' | 'deferred'
-
-export type ProcessNeedsYouChange = {
-  kind: 'feature-added' | 'feature-changed' | 'story-created'
-  storyId?: string
-  featureId?: string
-  title: string
-}
-
-export type ProcessNeedsYouResolution = {
-  itemId: string
-  text: string
-  kind: ProcessNeedsYouResolutionKind
-  summary?: string
-  change?: {
-    kind: 'feature-added' | 'feature-changed' | 'story-created'
-    storyId?: string
-    featureId?: string
-    title: string
-  }
-  decidedBy?: 'person' | 'agent' | 'manager' | 'process'
-  agent?: string
-  instruction?: string
-  evidenceIds?: Array<string>
-  at: number
-}
-
-export type ProcessFeatureSplitRequest = {
-  movePoints: Array<string | number>
-  followUpTitle: string
-}
-
-export type ProcessResumeOptions = {
-  definitionChoice?: 'frozen' | 'current'
-  requestedProof?: Array<ProofKind>
-  needsYouResolution?: {
-    itemId: string
-    text: string
-    kind: ProcessNeedsYouResolutionKind
-    summary?: string
-    change?: {
-      kind: 'feature-added' | 'feature-changed' | 'story-created'
-      storyId?: string
-      featureId?: string
-      title: string
-    }
-    decidedBy?: 'person' | 'agent' | 'manager' | 'process'
-    agent?: string
-    instruction?: string
-    evidenceIds?: Array<string>
-    at: number
-  }
-  landing?: {
-    identity?: {
-      name: string
-      email: string
-      credentialId: string
-    }
-    message?: string
-    checkMerge?: boolean
-    credentialId?: string
-    pullRequest?: {
-      title: string
-      body: string
-    }
-  }
-  decision?:
-    | {
-        decidedBy: 'person'
-        decidedVia: ProcessPersonDecisionVia
-      }
-    | {
-        decidedBy: 'agent'
-        decidedVia: 'tool'
-        toolName: string
-        chatContextId: string
-      }
-    | {
-        decidedBy: 'manager'
-        decidedVia: 'manager'
-        toolName: string
-        chatContextId: string
-      }
-    | DelegatedDecision
-    | {
-        decidedBy: 'process'
-        decidedVia: 'process'
-      }
-  byHost?: {
-    because: string
-    recheck?: 'built-on'
-    calm?: true
-  }
-  retryMode?: 'continue' | 'fresh'
-  turnLimit?: {
-    limitTurns: boolean
-    maxTurns: number
-  }
-  attemptStepSpendUsdCap?: number
-  proofPlan?: {
-    kinds: Array<ProofKind>
-    notes?: string
-    liveCheck?: {
-      mode: LiveCheckMode
-      beforeAndAfter?: boolean
-    }
-  }
-  featureSplit?: {
-    movePoints: Array<string | number>
-    followUpTitle: string
-  }
-  saveProofPlan?: boolean
-  files?: Array<string>
-  gateAction?: {
-    id: string
-    text?: string
-  }
-  recovery?: string
-  parkedAt?: number
-  resolveBaseConflict?: true
-  bringInPushed?: true
 }
 
 export type ProcessRunRevival = {
@@ -23769,6 +23980,36 @@ export type ProcessRun = {
         before: ProcessBaseCatchUpPoint
         stepId: string
         baseSha: string
+        approval?: {
+          decision?:
+            | {
+                decidedBy: 'person'
+                decidedVia: ProcessPersonDecisionVia
+              }
+            | {
+                decidedBy: 'agent'
+                decidedVia: 'tool'
+                toolName: string
+                chatContextId: string
+              }
+            | {
+                decidedBy: 'manager'
+                decidedVia: 'manager'
+                toolName: string
+                chatContextId: string
+              }
+            | DelegatedDecision
+            | {
+                decidedBy: 'process'
+                decidedVia: 'process'
+              }
+          byHost?: {
+            because: string
+            recheck?: 'built-on'
+            calm?: true
+          }
+          bringInPushed?: true
+        }
       }
       readinessOnly?: true
       answersEntryId?: string
@@ -24059,6 +24300,36 @@ export type ProcessRun = {
           before: ProcessBaseCatchUpPoint
           stepId: string
           baseSha: string
+          approval?: {
+            decision?:
+              | {
+                  decidedBy: 'person'
+                  decidedVia: ProcessPersonDecisionVia
+                }
+              | {
+                  decidedBy: 'agent'
+                  decidedVia: 'tool'
+                  toolName: string
+                  chatContextId: string
+                }
+              | {
+                  decidedBy: 'manager'
+                  decidedVia: 'manager'
+                  toolName: string
+                  chatContextId: string
+                }
+              | DelegatedDecision
+              | {
+                  decidedBy: 'process'
+                  decidedVia: 'process'
+                }
+            byHost?: {
+              because: string
+              recheck?: 'built-on'
+              calm?: true
+            }
+            bringInPushed?: true
+          }
         }
         readinessOnly?: true
         answersEntryId?: string
@@ -24084,6 +24355,36 @@ export type ProcessRun = {
             before: ProcessBaseCatchUpPoint
             stepId: string
             baseSha: string
+            approval?: {
+              decision?:
+                | {
+                    decidedBy: 'person'
+                    decidedVia: ProcessPersonDecisionVia
+                  }
+                | {
+                    decidedBy: 'agent'
+                    decidedVia: 'tool'
+                    toolName: string
+                    chatContextId: string
+                  }
+                | {
+                    decidedBy: 'manager'
+                    decidedVia: 'manager'
+                    toolName: string
+                    chatContextId: string
+                  }
+                | DelegatedDecision
+                | {
+                    decidedBy: 'process'
+                    decidedVia: 'process'
+                  }
+              byHost?: {
+                because: string
+                recheck?: 'built-on'
+                calm?: true
+              }
+              bringInPushed?: true
+            }
           }
           readinessOnly?: true
           answersEntryId?: string
@@ -24294,6 +24595,36 @@ export type ProcessStopCauseRun = {
         before: ProcessBaseCatchUpPoint
         stepId: string
         baseSha: string
+        approval?: {
+          decision?:
+            | {
+                decidedBy: 'person'
+                decidedVia: ProcessPersonDecisionVia
+              }
+            | {
+                decidedBy: 'agent'
+                decidedVia: 'tool'
+                toolName: string
+                chatContextId: string
+              }
+            | {
+                decidedBy: 'manager'
+                decidedVia: 'manager'
+                toolName: string
+                chatContextId: string
+              }
+            | DelegatedDecision
+            | {
+                decidedBy: 'process'
+                decidedVia: 'process'
+              }
+          byHost?: {
+            because: string
+            recheck?: 'built-on'
+            calm?: true
+          }
+          bringInPushed?: true
+        }
       }
       readinessOnly?: true
       answersEntryId?: string
@@ -25676,6 +26007,36 @@ export type ProcessManagerReleasedHoldInput = {
           before: ProcessBaseCatchUpPoint
           stepId: string
           baseSha: string
+          approval?: {
+            decision?:
+              | {
+                  decidedBy: 'person'
+                  decidedVia: ProcessPersonDecisionVia
+                }
+              | {
+                  decidedBy: 'agent'
+                  decidedVia: 'tool'
+                  toolName: string
+                  chatContextId: string
+                }
+              | {
+                  decidedBy: 'manager'
+                  decidedVia: 'manager'
+                  toolName: string
+                  chatContextId: string
+                }
+              | DelegatedDecision
+              | {
+                  decidedBy: 'process'
+                  decidedVia: 'process'
+                }
+            byHost?: {
+              because: string
+              recheck?: 'built-on'
+              calm?: true
+            }
+            bringInPushed?: true
+          }
         }
         readinessOnly?: true
         answersEntryId?: string
@@ -26030,6 +26391,36 @@ export type ProcessManagerHoldRun = {
         before: ProcessBaseCatchUpPoint
         stepId: string
         baseSha: string
+        approval?: {
+          decision?:
+            | {
+                decidedBy: 'person'
+                decidedVia: ProcessPersonDecisionVia
+              }
+            | {
+                decidedBy: 'agent'
+                decidedVia: 'tool'
+                toolName: string
+                chatContextId: string
+              }
+            | {
+                decidedBy: 'manager'
+                decidedVia: 'manager'
+                toolName: string
+                chatContextId: string
+              }
+            | DelegatedDecision
+            | {
+                decidedBy: 'process'
+                decidedVia: 'process'
+              }
+          byHost?: {
+            because: string
+            recheck?: 'built-on'
+            calm?: true
+          }
+          bringInPushed?: true
+        }
       }
       readinessOnly?: true
       answersEntryId?: string
@@ -26580,6 +26971,36 @@ export type ProcessManagerCardStandingRun = {
         before: ProcessBaseCatchUpPoint
         stepId: string
         baseSha: string
+        approval?: {
+          decision?:
+            | {
+                decidedBy: 'person'
+                decidedVia: ProcessPersonDecisionVia
+              }
+            | {
+                decidedBy: 'agent'
+                decidedVia: 'tool'
+                toolName: string
+                chatContextId: string
+              }
+            | {
+                decidedBy: 'manager'
+                decidedVia: 'manager'
+                toolName: string
+                chatContextId: string
+              }
+            | DelegatedDecision
+            | {
+                decidedBy: 'process'
+                decidedVia: 'process'
+              }
+          byHost?: {
+            because: string
+            recheck?: 'built-on'
+            calm?: true
+          }
+          bringInPushed?: true
+        }
       }
       readinessOnly?: true
       answersEntryId?: string
@@ -39184,6 +39605,16 @@ export type SignOffOutputDeliveryCheck = {
   signOffRecording: boolean
 }
 
+export type SignOffOutputCitedFile = {
+  evidenceId: string
+  names: Array<string>
+}
+
+export type SignOffOutputWithoutFile = {
+  text: string
+  flagged: Array<string>
+}
+
 export type TicketRecordingExtraInput = {
   url: string
   label?: string
@@ -41848,6 +42279,17 @@ export type UiStackStartPlan = {
     }
 )
 
+export type UiStackOwnStartPlan = {
+  role: string
+  ran: string
+  step: UiServeStep
+  package?: string
+  env: {
+    [key: string]: string
+  }
+  timeoutMs: number
+}
+
 export type UiStackRefTarget = {
   role: string
   project: string
@@ -43885,6 +44327,36 @@ export type NamedLandingRun = {
         before: ProcessBaseCatchUpPoint
         stepId: string
         baseSha: string
+        approval?: {
+          decision?:
+            | {
+                decidedBy: 'person'
+                decidedVia: ProcessPersonDecisionVia
+              }
+            | {
+                decidedBy: 'agent'
+                decidedVia: 'tool'
+                toolName: string
+                chatContextId: string
+              }
+            | {
+                decidedBy: 'manager'
+                decidedVia: 'manager'
+                toolName: string
+                chatContextId: string
+              }
+            | DelegatedDecision
+            | {
+                decidedBy: 'process'
+                decidedVia: 'process'
+              }
+          byHost?: {
+            because: string
+            recheck?: 'built-on'
+            calm?: true
+          }
+          bringInPushed?: true
+        }
       }
       readinessOnly?: true
       answersEntryId?: string
@@ -44178,6 +44650,36 @@ export type CloseRun = {
         before: ProcessBaseCatchUpPoint
         stepId: string
         baseSha: string
+        approval?: {
+          decision?:
+            | {
+                decidedBy: 'person'
+                decidedVia: ProcessPersonDecisionVia
+              }
+            | {
+                decidedBy: 'agent'
+                decidedVia: 'tool'
+                toolName: string
+                chatContextId: string
+              }
+            | {
+                decidedBy: 'manager'
+                decidedVia: 'manager'
+                toolName: string
+                chatContextId: string
+              }
+            | DelegatedDecision
+            | {
+                decidedBy: 'process'
+                decidedVia: 'process'
+              }
+          byHost?: {
+            because: string
+            recheck?: 'built-on'
+            calm?: true
+          }
+          bringInPushed?: true
+        }
       }
       readinessOnly?: true
       answersEntryId?: string
@@ -44407,6 +44909,36 @@ export type FeatureSplitRun = {
         before: ProcessBaseCatchUpPoint
         stepId: string
         baseSha: string
+        approval?: {
+          decision?:
+            | {
+                decidedBy: 'person'
+                decidedVia: ProcessPersonDecisionVia
+              }
+            | {
+                decidedBy: 'agent'
+                decidedVia: 'tool'
+                toolName: string
+                chatContextId: string
+              }
+            | {
+                decidedBy: 'manager'
+                decidedVia: 'manager'
+                toolName: string
+                chatContextId: string
+              }
+            | DelegatedDecision
+            | {
+                decidedBy: 'process'
+                decidedVia: 'process'
+              }
+          byHost?: {
+            because: string
+            recheck?: 'built-on'
+            calm?: true
+          }
+          bringInPushed?: true
+        }
       }
       readinessOnly?: true
       answersEntryId?: string
@@ -44826,10 +45358,17 @@ export type ProcessHandFinishInput = {
   commit: string
   toStepId: string
   note?: string
-  decision: {
-    decidedBy: 'person'
-    decidedVia: ProcessPersonDecisionVia
-  }
+  decision:
+    | {
+        decidedBy: 'person'
+        decidedVia: ProcessPersonDecisionVia
+      }
+    | {
+        decidedBy: 'agent'
+        decidedVia: 'tool'
+        toolName: string
+        chatContextId: string
+      }
   parkedAt?: number
 }
 
@@ -45097,6 +45636,36 @@ export type ProofChangeRun = {
         before: ProcessBaseCatchUpPoint
         stepId: string
         baseSha: string
+        approval?: {
+          decision?:
+            | {
+                decidedBy: 'person'
+                decidedVia: ProcessPersonDecisionVia
+              }
+            | {
+                decidedBy: 'agent'
+                decidedVia: 'tool'
+                toolName: string
+                chatContextId: string
+              }
+            | {
+                decidedBy: 'manager'
+                decidedVia: 'manager'
+                toolName: string
+                chatContextId: string
+              }
+            | DelegatedDecision
+            | {
+                decidedBy: 'process'
+                decidedVia: 'process'
+              }
+          byHost?: {
+            because: string
+            recheck?: 'built-on'
+            calm?: true
+          }
+          bringInPushed?: true
+        }
       }
       readinessOnly?: true
       answersEntryId?: string
@@ -45317,6 +45886,36 @@ export type RecheckRun = {
         before: ProcessBaseCatchUpPoint
         stepId: string
         baseSha: string
+        approval?: {
+          decision?:
+            | {
+                decidedBy: 'person'
+                decidedVia: ProcessPersonDecisionVia
+              }
+            | {
+                decidedBy: 'agent'
+                decidedVia: 'tool'
+                toolName: string
+                chatContextId: string
+              }
+            | {
+                decidedBy: 'manager'
+                decidedVia: 'manager'
+                toolName: string
+                chatContextId: string
+              }
+            | DelegatedDecision
+            | {
+                decidedBy: 'process'
+                decidedVia: 'process'
+              }
+          byHost?: {
+            because: string
+            recheck?: 'built-on'
+            calm?: true
+          }
+          bringInPushed?: true
+        }
       }
       readinessOnly?: true
       answersEntryId?: string
@@ -45512,6 +46111,36 @@ export type FollowUpsRun = {
         before: ProcessBaseCatchUpPoint
         stepId: string
         baseSha: string
+        approval?: {
+          decision?:
+            | {
+                decidedBy: 'person'
+                decidedVia: ProcessPersonDecisionVia
+              }
+            | {
+                decidedBy: 'agent'
+                decidedVia: 'tool'
+                toolName: string
+                chatContextId: string
+              }
+            | {
+                decidedBy: 'manager'
+                decidedVia: 'manager'
+                toolName: string
+                chatContextId: string
+              }
+            | DelegatedDecision
+            | {
+                decidedBy: 'process'
+                decidedVia: 'process'
+              }
+          byHost?: {
+            because: string
+            recheck?: 'built-on'
+            calm?: true
+          }
+          bringInPushed?: true
+        }
       }
       readinessOnly?: true
       answersEntryId?: string
@@ -45699,6 +46328,36 @@ export type ReviewGapRun = {
         before: ProcessBaseCatchUpPoint
         stepId: string
         baseSha: string
+        approval?: {
+          decision?:
+            | {
+                decidedBy: 'person'
+                decidedVia: ProcessPersonDecisionVia
+              }
+            | {
+                decidedBy: 'agent'
+                decidedVia: 'tool'
+                toolName: string
+                chatContextId: string
+              }
+            | {
+                decidedBy: 'manager'
+                decidedVia: 'manager'
+                toolName: string
+                chatContextId: string
+              }
+            | DelegatedDecision
+            | {
+                decidedBy: 'process'
+                decidedVia: 'process'
+              }
+          byHost?: {
+            because: string
+            recheck?: 'built-on'
+            calm?: true
+          }
+          bringInPushed?: true
+        }
       }
       readinessOnly?: true
       answersEntryId?: string
@@ -45884,6 +46543,36 @@ export type ReviewLoopRun = {
         before: ProcessBaseCatchUpPoint
         stepId: string
         baseSha: string
+        approval?: {
+          decision?:
+            | {
+                decidedBy: 'person'
+                decidedVia: ProcessPersonDecisionVia
+              }
+            | {
+                decidedBy: 'agent'
+                decidedVia: 'tool'
+                toolName: string
+                chatContextId: string
+              }
+            | {
+                decidedBy: 'manager'
+                decidedVia: 'manager'
+                toolName: string
+                chatContextId: string
+              }
+            | DelegatedDecision
+            | {
+                decidedBy: 'process'
+                decidedVia: 'process'
+              }
+          byHost?: {
+            because: string
+            recheck?: 'built-on'
+            calm?: true
+          }
+          bringInPushed?: true
+        }
       }
       readinessOnly?: true
       answersEntryId?: string
@@ -46230,6 +46919,36 @@ export type SendToDeveloperRun = {
         before: ProcessBaseCatchUpPoint
         stepId: string
         baseSha: string
+        approval?: {
+          decision?:
+            | {
+                decidedBy: 'person'
+                decidedVia: ProcessPersonDecisionVia
+              }
+            | {
+                decidedBy: 'agent'
+                decidedVia: 'tool'
+                toolName: string
+                chatContextId: string
+              }
+            | {
+                decidedBy: 'manager'
+                decidedVia: 'manager'
+                toolName: string
+                chatContextId: string
+              }
+            | DelegatedDecision
+            | {
+                decidedBy: 'process'
+                decidedVia: 'process'
+              }
+          byHost?: {
+            because: string
+            recheck?: 'built-on'
+            calm?: true
+          }
+          bringInPushed?: true
+        }
       }
       readinessOnly?: true
       answersEntryId?: string
@@ -46492,6 +47211,36 @@ export type HeldRun = {
         before: ProcessBaseCatchUpPoint
         stepId: string
         baseSha: string
+        approval?: {
+          decision?:
+            | {
+                decidedBy: 'person'
+                decidedVia: ProcessPersonDecisionVia
+              }
+            | {
+                decidedBy: 'agent'
+                decidedVia: 'tool'
+                toolName: string
+                chatContextId: string
+              }
+            | {
+                decidedBy: 'manager'
+                decidedVia: 'manager'
+                toolName: string
+                chatContextId: string
+              }
+            | DelegatedDecision
+            | {
+                decidedBy: 'process'
+                decidedVia: 'process'
+              }
+          byHost?: {
+            because: string
+            recheck?: 'built-on'
+            calm?: true
+          }
+          bringInPushed?: true
+        }
       }
       readinessOnly?: true
       answersEntryId?: string
@@ -47782,6 +48531,36 @@ export type ProcessRunChatState = {
           before: ProcessBaseCatchUpPoint
           stepId: string
           baseSha: string
+          approval?: {
+            decision?:
+              | {
+                  decidedBy: 'person'
+                  decidedVia: ProcessPersonDecisionVia
+                }
+              | {
+                  decidedBy: 'agent'
+                  decidedVia: 'tool'
+                  toolName: string
+                  chatContextId: string
+                }
+              | {
+                  decidedBy: 'manager'
+                  decidedVia: 'manager'
+                  toolName: string
+                  chatContextId: string
+                }
+              | DelegatedDecision
+              | {
+                  decidedBy: 'process'
+                  decidedVia: 'process'
+                }
+            byHost?: {
+              because: string
+              recheck?: 'built-on'
+              calm?: true
+            }
+            bringInPushed?: true
+          }
         }
         readinessOnly?: true
         answersEntryId?: string
@@ -48072,6 +48851,36 @@ export type ProcessRunChatState = {
             before: ProcessBaseCatchUpPoint
             stepId: string
             baseSha: string
+            approval?: {
+              decision?:
+                | {
+                    decidedBy: 'person'
+                    decidedVia: ProcessPersonDecisionVia
+                  }
+                | {
+                    decidedBy: 'agent'
+                    decidedVia: 'tool'
+                    toolName: string
+                    chatContextId: string
+                  }
+                | {
+                    decidedBy: 'manager'
+                    decidedVia: 'manager'
+                    toolName: string
+                    chatContextId: string
+                  }
+                | DelegatedDecision
+                | {
+                    decidedBy: 'process'
+                    decidedVia: 'process'
+                  }
+              byHost?: {
+                because: string
+                recheck?: 'built-on'
+                calm?: true
+              }
+              bringInPushed?: true
+            }
           }
           readinessOnly?: true
           answersEntryId?: string
@@ -48097,6 +48906,36 @@ export type ProcessRunChatState = {
               before: ProcessBaseCatchUpPoint
               stepId: string
               baseSha: string
+              approval?: {
+                decision?:
+                  | {
+                      decidedBy: 'person'
+                      decidedVia: ProcessPersonDecisionVia
+                    }
+                  | {
+                      decidedBy: 'agent'
+                      decidedVia: 'tool'
+                      toolName: string
+                      chatContextId: string
+                    }
+                  | {
+                      decidedBy: 'manager'
+                      decidedVia: 'manager'
+                      toolName: string
+                      chatContextId: string
+                    }
+                  | DelegatedDecision
+                  | {
+                      decidedBy: 'process'
+                      decidedVia: 'process'
+                    }
+                byHost?: {
+                  because: string
+                  recheck?: 'built-on'
+                  calm?: true
+                }
+                bringInPushed?: true
+              }
             }
             readinessOnly?: true
             answersEntryId?: string
@@ -49340,6 +50179,36 @@ export type ProcessRunSummary = {
         before: ProcessBaseCatchUpPoint
         stepId: string
         baseSha: string
+        approval?: {
+          decision?:
+            | {
+                decidedBy: 'person'
+                decidedVia: ProcessPersonDecisionVia
+              }
+            | {
+                decidedBy: 'agent'
+                decidedVia: 'tool'
+                toolName: string
+                chatContextId: string
+              }
+            | {
+                decidedBy: 'manager'
+                decidedVia: 'manager'
+                toolName: string
+                chatContextId: string
+              }
+            | DelegatedDecision
+            | {
+                decidedBy: 'process'
+                decidedVia: 'process'
+              }
+          byHost?: {
+            because: string
+            recheck?: 'built-on'
+            calm?: true
+          }
+          bringInPushed?: true
+        }
       }
       readinessOnly?: true
       answersEntryId?: string
@@ -49624,6 +50493,36 @@ export type ProcessRunSummary = {
           before: ProcessBaseCatchUpPoint
           stepId: string
           baseSha: string
+          approval?: {
+            decision?:
+              | {
+                  decidedBy: 'person'
+                  decidedVia: ProcessPersonDecisionVia
+                }
+              | {
+                  decidedBy: 'agent'
+                  decidedVia: 'tool'
+                  toolName: string
+                  chatContextId: string
+                }
+              | {
+                  decidedBy: 'manager'
+                  decidedVia: 'manager'
+                  toolName: string
+                  chatContextId: string
+                }
+              | DelegatedDecision
+              | {
+                  decidedBy: 'process'
+                  decidedVia: 'process'
+                }
+            byHost?: {
+              because: string
+              recheck?: 'built-on'
+              calm?: true
+            }
+            bringInPushed?: true
+          }
         }
         readinessOnly?: true
         answersEntryId?: string
@@ -49649,6 +50548,36 @@ export type ProcessRunSummary = {
             before: ProcessBaseCatchUpPoint
             stepId: string
             baseSha: string
+            approval?: {
+              decision?:
+                | {
+                    decidedBy: 'person'
+                    decidedVia: ProcessPersonDecisionVia
+                  }
+                | {
+                    decidedBy: 'agent'
+                    decidedVia: 'tool'
+                    toolName: string
+                    chatContextId: string
+                  }
+                | {
+                    decidedBy: 'manager'
+                    decidedVia: 'manager'
+                    toolName: string
+                    chatContextId: string
+                  }
+                | DelegatedDecision
+                | {
+                    decidedBy: 'process'
+                    decidedVia: 'process'
+                  }
+              byHost?: {
+                because: string
+                recheck?: 'built-on'
+                calm?: true
+              }
+              bringInPushed?: true
+            }
           }
           readinessOnly?: true
           answersEntryId?: string
@@ -50553,6 +51482,36 @@ export type ProcessStepState = {
       before: ProcessBaseCatchUpPoint
       stepId: string
       baseSha: string
+      approval?: {
+        decision?:
+          | {
+              decidedBy: 'person'
+              decidedVia: ProcessPersonDecisionVia
+            }
+          | {
+              decidedBy: 'agent'
+              decidedVia: 'tool'
+              toolName: string
+              chatContextId: string
+            }
+          | {
+              decidedBy: 'manager'
+              decidedVia: 'manager'
+              toolName: string
+              chatContextId: string
+            }
+          | DelegatedDecision
+          | {
+              decidedBy: 'process'
+              decidedVia: 'process'
+            }
+        byHost?: {
+          because: string
+          recheck?: 'built-on'
+          calm?: true
+        }
+        bringInPushed?: true
+      }
     }
     override?: {
       definitionChoice?: 'frozen' | 'current'
@@ -51494,6 +52453,36 @@ export type ParkChoicesRun = {
         before: ProcessBaseCatchUpPoint
         stepId: string
         baseSha: string
+        approval?: {
+          decision?:
+            | {
+                decidedBy: 'person'
+                decidedVia: ProcessPersonDecisionVia
+              }
+            | {
+                decidedBy: 'agent'
+                decidedVia: 'tool'
+                toolName: string
+                chatContextId: string
+              }
+            | {
+                decidedBy: 'manager'
+                decidedVia: 'manager'
+                toolName: string
+                chatContextId: string
+              }
+            | DelegatedDecision
+            | {
+                decidedBy: 'process'
+                decidedVia: 'process'
+              }
+          byHost?: {
+            because: string
+            recheck?: 'built-on'
+            calm?: true
+          }
+          bringInPushed?: true
+        }
       }
       readinessOnly?: true
       answersEntryId?: string
@@ -59747,6 +60736,10 @@ export type ResolveProcessRunNeedsYouItemData = {
      * The decision in the person’s words.
      */
     summary?: string
+    /**
+     * The filed proof it cites — host proof the person filed against it, or any evidence the run’s sign-off shows. Resolved with it, the item is covered by that proof. Evidence the sign-off does not show is refused.
+     */
+    evidenceIds?: Array<string>
   }
   path: {
     runId: string
@@ -74938,9 +75931,9 @@ export type AddGroupSignOffFileData = {
      */
     name: string
     /**
-     * The leg whose run the file is added to.
+     * The leg whose run the file is added to. Absent, the file goes to the leg whose run carries its `featureId`, or whose report lists its `needsYouItemId`; one of those is then needed.
      */
-    legId: string
+    legId?: string
     /**
      * The feature it proves: one the run carries.
      */
@@ -75037,6 +76030,63 @@ export type AddGroupSignOffFileResponses = {
 
 export type AddGroupSignOffFileResponse =
   AddGroupSignOffFileResponses[keyof AddGroupSignOffFileResponses]
+
+export type ListGroupSignOffProofTargetsData = {
+  body?: never
+  path: {
+    groupRunId: string
+  }
+  query?: never
+  url: '/api/v1/process-group-runs/{groupRunId}/sign-off/proof-targets'
+}
+
+export type ListGroupSignOffProofTargetsErrors = {
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type ListGroupSignOffProofTargetsError =
+  ListGroupSignOffProofTargetsErrors[keyof ListGroupSignOffProofTargetsErrors]
+
+export type ListGroupSignOffProofTargetsResponses = {
+  /**
+   * What proof at a group’s one sign-off can be filed against, leg by leg.
+   */
+  200: {
+    /**
+     * Each leg whose run still takes proof.
+     */
+    legs: Array<{
+      legId: string
+      projectId: string
+      /**
+       * The features its run carries, titled as its story has them.
+       */
+      features: Array<{
+        id: string
+        title: string
+      }>
+      /**
+       * The “Needs you” items its run’s report lists that nobody has settled.
+       */
+      needsYou: Array<{
+        id: string
+        text: string
+      }>
+    }>
+  }
+}
+
+export type ListGroupSignOffProofTargetsResponse =
+  ListGroupSignOffProofTargetsResponses[keyof ListGroupSignOffProofTargetsResponses]
 
 export type GetProcessRunSignOffOutputsData = {
   body?: never
