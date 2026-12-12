@@ -66,6 +66,9 @@ export function projectsValue(all: GetProjectResponse[] = ALL_PROJECTS): Project
     activeProject: ACME_WEB,
     setActiveProjectId: () => undefined,
     refresh: async () => undefined,
+    projectRenames: [],
+    isRenamesLoaded: true,
+    subscribeProjectRenamed: () => () => undefined,
   }
 }
 

@@ -13,6 +13,7 @@ import {
 import {
   moveProjectRenameStorage,
   projectRenameKeyMoves,
+  projectRenameRecordKey,
   readProjectRenamed,
   renameProjectInChatKey,
   renameProjectInChatsSeen,
@@ -353,5 +354,24 @@ describe('moveProjectRenameStorage', () => {
       throw new Error('quota')
     }
     expect(() => moveProjectRenameStorage(storage, rename)).not.toThrow()
+  })
+})
+
+describe('projectRenameRecordKey', () => {
+  const record = { fromId: 'a', toId: 'b', renamedAt: '2026-12-12T10:00:00.000Z' }
+
+  it('is the same for the same rename', () => {
+    expect(projectRenameRecordKey({ ...record })).toBe(projectRenameRecordKey(record))
+  })
+
+  it('tells apart renames that differ in any field', () => {
+    const keys = new Set([
+      projectRenameRecordKey(record),
+      projectRenameRecordKey({ ...record, fromId: 'c' }),
+      projectRenameRecordKey({ ...record, toId: 'c' }),
+      projectRenameRecordKey({ ...record, renamedAt: '2026-12-12T11:00:00.000Z' }),
+      projectRenameRecordKey({ fromId: 'a', toId: 'b2', renamedAt: record.renamedAt }),
+    ])
+    expect(keys.size).toBe(5)
   })
 })

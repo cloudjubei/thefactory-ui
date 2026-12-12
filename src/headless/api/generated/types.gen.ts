@@ -28715,6 +28715,12 @@ export type ProjectRenameStart = {
   moves: Array<ProjectIdKeyedMove>
 }
 
+export type ProjectRenameRecord = {
+  fromId: string
+  toId: string
+  renamedAt: string
+}
+
 export type ProjectServeBuildLimitSource = 'project' | 'serveStack' | 'mainGroup' | 'default'
 
 export type ProjectServeBuildLimit = {
@@ -56181,13 +56187,41 @@ export type RenameProjectGithubRepoResponses = {
 export type RenameProjectGithubRepoResponse =
   RenameProjectGithubRepoResponses[keyof RenameProjectGithubRepoResponses]
 
-export type RenameProjectData = {
-  body: {
-    newId: string
-    title?: string
-    newPath?: string
-    dryRun?: boolean
+export type ListProjectRenamesData = {
+  body?: never
+  path?: never
+  query?: never
+  url: '/api/v1/project-renames'
+}
+
+export type ListProjectRenamesResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    renames: Array<{
+      fromId: string
+      toId: string
+      renamedAt: string
+    }>
   }
+}
+
+export type ListProjectRenamesResponse =
+  ListProjectRenamesResponses[keyof ListProjectRenamesResponses]
+
+export type RenameProjectData = {
+  body:
+    | {
+        undo: true
+        dryRun?: boolean
+      }
+    | {
+        newId: string
+        title?: string
+        newPath?: string
+        dryRun?: boolean
+      }
   path: {
     id: string
   }
@@ -56244,58 +56278,91 @@ export type RenameProjectResponses = {
   /**
    * Default Response
    */
-  200: {
-    fromId: string
-    toId: string
-    title: {
-      before: string
-      after: string
-    }
-    path: {
-      before?: string
-      after?: string
-    }
-    resumesFrom?:
-      | 'folder'
-      | 'project'
-      | 'database'
-      | 'knowledge'
-      | 'connections'
-      | 'runtime'
-      | 'searchIndex'
-      | 'owners'
-      | 'broadcast'
-    moves: number
-    rewrites: number
-    counts: {
-      [key: string]: number
-    }
-    unparseable: number
-    database?: {
-      entities: number
-      documents: number
-      documentChunks: number
-      contentKeysRewritten: number
-    }
-    knowledge?: {
-      files: number
-      replacements: number
-    }
-    refusals: Array<string>
-    warnings: Array<string>
-    dryRun: boolean
-    done: Array<string>
-    skipped: Array<string>
-    followUps: {
-      sourceMentions: Array<{
-        repo: string
-        files: Array<string>
-        more: number
-      }>
-      userFiles: Array<string>
-    }
-    project?: ProjectRegistryEntry & ProjectConfig
-  }
+  200:
+    | {
+        fromId: string
+        toId: string
+        title: {
+          before: string
+          after: string
+        }
+        path: {
+          before?: string
+          after?: string
+        }
+        resumesFrom?:
+          | 'folder'
+          | 'project'
+          | 'database'
+          | 'knowledge'
+          | 'connections'
+          | 'runtime'
+          | 'searchIndex'
+          | 'owners'
+          | 'broadcast'
+        moves: number
+        rewrites: number
+        counts: {
+          [key: string]: number
+        }
+        unparseable: number
+        database?: {
+          entities: number
+          documents: number
+          documentChunks: number
+          contentKeysRewritten: number
+        }
+        knowledge?: {
+          files: number
+          replacements: number
+        }
+        refusals: Array<string>
+        warnings: Array<string>
+        dryRun: boolean
+        done: Array<string>
+        skipped: Array<string>
+        followUps: {
+          sourceMentions: Array<{
+            repo: string
+            files: Array<string>
+            more: number
+          }>
+          userFiles: Array<string>
+        }
+        project?: ProjectRegistryEntry & ProjectConfig
+      }
+    | {
+        undo: true
+        fromId: string
+        toId: string
+        reverses: Array<
+          | 'folder'
+          | 'project'
+          | 'database'
+          | 'knowledge'
+          | 'connections'
+          | 'runtime'
+          | 'searchIndex'
+          | 'owners'
+          | 'broadcast'
+        >
+        refusals: Array<string>
+        warnings: Array<string>
+        dryRun: boolean
+        done: Array<string>
+        skipped: Array<string>
+        database?: {
+          entities: number
+          documents: number
+          documentChunks: number
+          contentKeysRewritten: number
+        }
+        knowledge?: {
+          files: number
+          replacements: number
+        }
+        project?: ProjectRegistryEntry & ProjectConfig
+      }
 }
 
 export type RenameProjectResponse = RenameProjectResponses[keyof RenameProjectResponses]

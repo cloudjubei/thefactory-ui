@@ -1211,6 +1211,8 @@ import type {
   ListProjectNotesData,
   ListProjectNotesErrors,
   ListProjectNotesResponses,
+  ListProjectRenamesData,
+  ListProjectRenamesResponses,
   ListProjectsData,
   ListProjectsGroupsData,
   ListProjectsGroupsResponses,
@@ -2510,6 +2512,16 @@ export const renameProjectGithubRepo = <ThrowOnError extends boolean = false>(
       'Content-Type': 'application/json',
       ...options.headers,
     },
+  })
+
+export const listProjectRenames = <ThrowOnError extends boolean = false>(
+  options?: Options<ListProjectRenamesData, ThrowOnError>,
+) =>
+  (options?.client ?? client).get<ListProjectRenamesResponses, unknown, ThrowOnError>({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/project-renames',
+    ...options,
   })
 
 export const renameProject = <ThrowOnError extends boolean = false>(

@@ -1,4 +1,5 @@
 import { getChatsProjectsFolder } from 'thefactory-tools/utils'
+import type { ProjectRenameRecord } from 'thefactory-tools/types'
 import type { SyncKVStorage } from '../hooks/useStorageBackedState'
 import type { ChatsSeenMap } from './chatRowStatus'
 import type { ProjectRename, StorageKeyMove } from './projectRenameKeysTypes'
@@ -16,6 +17,11 @@ export function readProjectRenamed(data: unknown): ProjectRename | undefined {
   if (typeof projectId !== 'string' || typeof previousProjectId !== 'string') return undefined
   if (!projectId || !previousProjectId || projectId === previousProjectId) return undefined
   return { fromId: previousProjectId, toId: projectId }
+}
+
+/** One finished rename told apart from every other, a rename back and forth included. */
+export function projectRenameRecordKey(record: ProjectRenameRecord): string {
+  return JSON.stringify([record.fromId, record.toId, record.renamedAt])
 }
 
 /** The list with the renamed project under its new id, so the selection holds until the list is fetched again. */

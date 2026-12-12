@@ -63,4 +63,7 @@ export const RECORDING_PROJECTS: ProjectsContextValue = {
   activeProject: REPORT_PROJECTS[0] as GetProjectResponse,
   setActiveProjectId: () => undefined,
   refresh: async () => undefined,
+  projectRenames: [],
+  isRenamesLoaded: true,
+  subscribeProjectRenamed: () => () => undefined,
 }

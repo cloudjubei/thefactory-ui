@@ -65,7 +65,7 @@ a second cancellation path or calls `abortActivity` for an approval:
 | Consumer | Mount | Adoption |
 | --- | --- | --- |
 | thefactory-overseer-web | `src/ui/screens/ChatView.tsx`, `GroupChatView.tsx`, `AssistantView.tsx` → `ChatBody` (`thefactory-ui/web`, `file:../thefactory-ui`) | the shared web card, wide and narrow |
-| overseer-local | `src/renderer/src/ui/components/chat/ChatBodyForContext.tsx` → `ChatBody` (`thefactory-ui/web`, `file:../thefactory-ui`) | the shared web card |
+| thefactory-overseer-desktop | `src/renderer/src/ui/components/chat/ChatBodyForContext.tsx` → `ChatBody` (`thefactory-ui/web`, `file:../thefactory-ui`) | the shared web card |
 | thefactory-overseer-mobile | `src/ui/screens/chat/ChatSessionScreen.tsx` → `ChatBody` (`thefactory-ui/native`, `file:../thefactory-ui`) | the shared native card |
 
 Embedded app viewers (thefactory-knowledge, thefactory-modeltrainer,

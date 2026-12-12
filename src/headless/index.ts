@@ -3511,6 +3511,10 @@ export {
 export * from './utils/projectRenameKeysUtils'
 export * from './utils/projectRenameKeysTypes'
 export * from './utils/projectStorageKeysConstants'
+export * from './utils/projectRenameRouteUtils'
+export * from './utils/projectRenameRouteTypes'
+export * from './utils/projectRenameRouteConstants'
+export { useRenamedProjectRoute } from './hooks/useRenamedProjectRoute'
 
 // Catalog of project templates the user can fork from. Bundles the
 // `createFromTemplate` mutation alongside the catalog read — matches the
