@@ -131,18 +131,47 @@ describe('showcase registry', () => {
     }
   })
 
-  it('leads a run’s “Needs you” with what the supervisor found, its full text behind Why', () => {
+  it('leads a run’s “Needs you” with what the run’s manager found: built, asks or did', () => {
     const scene = SCENES.find((s) => s.id === 'run-needs-you')
     const markup = (state: string) =>
       renderToStaticMarkup(<>{scene?.states.find((s) => s.id === state)?.render()}</>)
-    const built = markup('supervisor-already-built')
-    expect(built).toMatch(
-      /Already built[\s\S]*The storage interface is on main since 9c1e2a4[\s\S]*Why/,
+    expect(markup('manager-already-built')).toMatch(
+      /Already built[\s\S]*Drop #37\.1[\s\S]*main @ 9c1e2a4[\s\S]*docs\/STORAGE\.md/,
     )
-    expect(built).not.toContain('docs/STORAGE.md documents it')
-    expect(markup('supervisor-found')).toMatch(/Agent found[\s\S]*Implement was close/)
-    for (const state of ['supervisor-already-built', 'supervisor-found'])
-      expect(markup(state)).not.toMatch(/\bland(ed|ing|s)?\b/i)
+    expect(markup('manager-asks')).toMatch(
+      /Asks[\s\S]*Implement was close[\s\S]*Raise to 80 turns and carry on[\s\S]*Why/,
+    )
+    expect(markup('manager-did')).toMatch(/Did[\s\S]*Brought main in and retried Checks/)
+    for (const state of ['manager-already-built', 'manager-asks', 'manager-did'])
+      expect(markup(state)).not.toMatch(/\bland(ed|ing|s)?\b|Agent found/i)
+  })
+
+  it('shows every kind of stop finding, one manager chip on a run’s head, and the manager defaults', () => {
+    const states = (id: string) => SCENES.find((s) => s.id === id)?.states ?? []
+    const markup = (id: string, state: string) =>
+      renderToStaticMarkup(
+        <>
+          {states(id)
+            .find((s) => s.id === state)
+            ?.render()}
+        </>,
+      )
+    expect(states('stop-finding-card').map((s) => s.id)).toEqual([
+      'act',
+      'ask',
+      'already-built',
+      'plan',
+      'all',
+    ])
+    expect(markup('stop-finding-card', 'act')).toContain('data-finding="act"')
+    expect(markup('stop-finding-card', 'ask')).toMatch(/Asks[\s\S]*Retry on Sonnet 5\.5[\s\S]*Or/)
+    expect(markup('stop-finding-card', 'already-built')).toMatch(
+      /Already built[\s\S]*dev @ 3ebadba8/,
+    )
+    const head = markup('run-head-manager-chip', 'parked')
+    expect(head).toContain('Manager · ')
+    expect(head).not.toMatch(/Supervisor (on|off)/)
+    expect(markup('scope-manager-defaults', 'open')).toMatch(/Fallback[\s\S]*Clear/)
   })
 
   it('shows a “Needs you” placement question open, being added, added and refused', () => {
@@ -223,8 +252,8 @@ describe('showcase registry', () => {
       'no-asks',
       'empty-queue',
       'off',
-      'overseer-none',
-      'overseer-set',
+      'manager-defaults',
+      'overseer',
       'highlighted',
     ])
     const asks = markup('supervisor-drawer', 'asks')
@@ -235,19 +264,21 @@ describe('showcase registry', () => {
       'Open run',
       '9 of 10 working',
       'Already built',
+      'Asks',
+      'main @ 3ebadba8',
       'Shipped on dev in 4f2a1c0: src/cliAgentRunner/cliImages.ts sends images to each CLI.',
       'The planner asks: “Prove it at head, or close the story as done?” — Prove at head · Close as done.',
     ])
       expect(asks).toContain(part)
     expect(states('supervisor-ask-in-chat').map((s) => s.id)).toEqual([
       'plan-already-built',
-      'agent-found',
+      'manager-ask',
     ])
     const chatAsk = markup('supervisor-ask-in-chat', 'plan-already-built')
     for (const part of ['Already built', 'Shipped on dev in 4f2a1c0', 'Why', 'Plan gate'])
       expect(chatAsk).toContain(part)
     expect(chatAsk).not.toContain('The planner flagged it already built:')
-    expect(markup('supervisor-ask-in-chat', 'agent-found')).toContain('Agent found')
+    expect(markup('supervisor-ask-in-chat', 'manager-ask')).toMatch(/Asks[\s\S]*Send it back/)
     const queue = markup('supervisor-drawer', 'queue')
     for (const label of [
       'Starts in this order',
@@ -262,10 +293,10 @@ describe('showcase registry', () => {
     expect(markup('supervisor-drawer', 'no-asks')).toContain('Nothing waits for you.')
     expect(markup('supervisor-drawer', 'empty-queue')).toMatch(/Nothing queued/)
     expect(markup('supervisor-drawer', 'off')).toContain('Off:')
-    expect(markup('supervisor-drawer', 'overseer-none')).toContain(
-      'No fallback model: a credit stop waits for you.',
-    )
-    expect(markup('supervisor-drawer', 'overseer-set')).toContain('Clear fallback model')
+    expect(markup('supervisor-drawer', 'manager-defaults')).toContain('Manager defaults')
+    for (const state of ['asks', 'manager-defaults', 'overseer']) {
+      expect(markup('supervisor-drawer', state)).not.toMatch(/Open its chat|Fallback model/)
+    }
     expect(markup('supervisor-drawer', 'highlighted')).toContain('data-highlighted="true"')
     expect(states('queue-chip').map((s) => s.id)).toEqual(['tones', 'rows', 'after-adding'])
     for (const tone of ['review', 'queued', 'on_hold', 'running', 'done', 'empty'])
