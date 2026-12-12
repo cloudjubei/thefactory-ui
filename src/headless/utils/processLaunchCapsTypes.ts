@@ -15,6 +15,23 @@ export type LaunchCapKey = keyof LaunchCaps
 /** What the person typed in each field, empty included. */
 export type LaunchCapsTyped = Partial<Record<LaunchCapKey, string>>
 
+/** One limit's field on a launch card: what it holds, what it starts from, and why it cannot be sent. */
+export type LaunchLimitFieldView = {
+  label: string
+  unit: string
+  hint: string
+  /** What the field holds, in its unit. */
+  text: string
+  /** Shown while it is empty: what it falls back to. */
+  placeholder?: string
+  /** It holds the project's default, untouched. */
+  fromProject?: boolean
+  /** It holds the launched process's own default, untouched. */
+  fromProcess?: true
+  /** Why this cannot be a limit. */
+  error?: string
+}
+
 /** One field of a launch's limits. */
 export type LaunchCapFieldView = {
   key: LaunchCapKey

@@ -51,6 +51,7 @@ function RunDialogConnected({
       isOpen={target !== undefined}
       onClose={onClose}
       title={target?.title ?? ''}
+      {...(target?.groupId ? { groupId: target.groupId } : {})}
       preview={preview.preview}
       previewLoading={preview.loading}
       {...(preview.error ? { previewError: preview.error } : {})}

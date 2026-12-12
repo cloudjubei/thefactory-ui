@@ -27,6 +27,8 @@ export const PARK_ANSWER_NOTE_LABELS: Partial<Record<ProcessParkAction, string>>
   'allow-site': 'Answer for the agent',
   'send-to-developer': 'Note for the developer',
   'accept-dropped-change': 'Why it was right',
+  decline: 'Why it is declined',
+  defer: 'Why it waits',
 }
 
 /** The caption of words whose choice names no one in particular. */

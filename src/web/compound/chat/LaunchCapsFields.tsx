@@ -1,6 +1,11 @@
 import { useState } from 'react'
 
-import { LAUNCH_CAPS_COPY, type LaunchCapFieldView, type LaunchCapKey } from '../../../headless'
+import {
+  LAUNCH_CAPS_COPY,
+  type LaunchCapFieldView,
+  type LaunchCapKey,
+  type LaunchLimitFieldView,
+} from '../../../headless'
 import { IconChevron } from '../../icons'
 import Field from '../../primitives/Field'
 import { Input } from '../../primitives/Input'
@@ -23,7 +28,7 @@ export function LaunchCapField({
   busy,
   onChange,
 }: {
-  field: LaunchCapFieldView
+  field: LaunchLimitFieldView
   busy: boolean
   onChange: (text: string) => void
 }) {

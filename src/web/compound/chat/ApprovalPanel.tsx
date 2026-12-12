@@ -73,7 +73,9 @@ import {
   launchPlanningChoice,
   launchPlanningDefault,
   launchPlanningMetadata,
+  launchManagerAsked,
   launchSupervisorAsked,
+  useLaunchManager,
   launchSupervisorChoice,
   launchSupervisorMetadata,
   launchPlanningOffered,
@@ -115,6 +117,7 @@ import LaunchFakeDataChoice from './LaunchFakeDataChoice'
 import LaunchPlanFirstToggle from './LaunchPlanFirstToggle'
 import { RunSupervisorSwitch } from '../process/RunSupervisorSwitch'
 import LaunchSupervisorHint from './LaunchSupervisorHint'
+import LaunchManagerChip from './LaunchManagerChip'
 import LaunchFeatureList from './LaunchFeatureList'
 import LaunchWaitFields from './LaunchWaitFields'
 import ProjectNoteChip from '../chips/ProjectNoteChip'
@@ -469,6 +472,12 @@ function ToolApprovalPanel({
   const supervisorAsked = launchSupervisorAsked(runProposalArgs(grant))
   const supervisor = launchSupervisorChoice(supervisorPick, supervisorAsked)
   const supervisorMeta = launchSupervisorMetadata(supervisor, supervisorAsked)
+  const runChipSlot = launchModelChipSlotOf(chipSlot, summary)
+  const manager = useLaunchManager({
+    ...(projectId ? { scope: { kind: 'project' as const, projectId } } : {}),
+    asked: launchManagerAsked(runProposalArgs(grant)),
+    runSlot: runChipSlot,
+  })
   const worstCase = launchWorstCaseLine({
     attempts:
       capsMeta.maxIterations ?? Math.max(0, ...featureRows.map((r) => r.maxIterations ?? 0)),
@@ -569,6 +578,7 @@ function ToolApprovalPanel({
                   ...(decision === 'once' && fakeDataMeta ? fakeDataMeta : {}),
                   ...(decision === 'once' ? planningMeta : {}),
                   ...(decision === 'once' ? supervisorMeta : {}),
+                  ...(decision === 'once' ? manager.metadata : {}),
                   ...(decision === 'once' ? launchWaitsForMetadata(waitDrafts) : {}),
                 }
               : undefined,
@@ -594,7 +604,11 @@ function ToolApprovalPanel({
         error={error}
         ready={
           check.ready &&
-          (inChat || (launchCapsValid(capFields) && waitProblem === undefined && !waitChecking))
+          (inChat ||
+            (launchCapsValid(capFields) &&
+              manager.view.valid &&
+              waitProblem === undefined &&
+              !waitChecking))
         }
         {...(check.problem !== undefined ? { problem: check.problem } : {})}
         onApprove={() => decide('once')}
@@ -708,7 +722,7 @@ function ToolApprovalPanel({
                   />
                 ))}
             {renderModelChip ? (
-              renderModelChip(launchModelChipSlotOf(chipSlot, summary))
+              renderModelChip(runChipSlot)
             ) : (
               <Tooltip
                 placement="top"
@@ -754,6 +768,16 @@ function ToolApprovalPanel({
               {...(worstCase ? { worstCase } : {})}
               busy={busy}
               onChange={(key, text) => setCapsTyped((prev) => ({ ...prev, [key]: text }))}
+            />
+          )}
+          {inChat ? null : (
+            <LaunchManagerChip
+              view={manager.view}
+              modelSlot={manager.modelSlot}
+              {...(renderModelChip ? { renderModelChip } : {})}
+              busy={busy}
+              onLimit={manager.onLimit}
+              onAutonomy={manager.onAutonomy}
             />
           )}
           {inChat ? null : (

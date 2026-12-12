@@ -22,8 +22,14 @@ import type {
   GetOverseerQueueResponse,
   GetOverseerSupervisorData,
   GetOverseerSupervisorResponse,
+  GetGroupManagerDefaultsData,
+  GetGroupManagerDefaultsResponse,
+  GetOverseerManagerDefaultsData,
+  GetOverseerManagerDefaultsResponse,
   GetProcessRunSlotsData,
   GetProcessRunSlotsResponse,
+  GetProjectManagerDefaultsData,
+  GetProjectManagerDefaultsResponse,
   GetProjectQueueData,
   GetProjectQueueResponse,
   GetProjectSupervisorData,
@@ -50,6 +56,10 @@ import type {
   SetOverseerSupervisorResponse,
   SetProjectSupervisorData,
   SetProjectSupervisorResponse,
+  UndoGroupSupervisorActionData,
+  UndoGroupSupervisorActionResponse,
+  UndoProjectSupervisorActionData,
+  UndoProjectSupervisorActionResponse,
   AnswerRunThroughIssueResponse,
   AddChatMessagesData,
   AddChatMessagesResponse,
@@ -364,6 +374,7 @@ import {
 import { FAKE_CONTEXT_READOUT } from './fixtures/chatContext'
 import { PLAY_INDEX } from './fixtures/design'
 import { FAKE_FEATURE_REQUESTS } from './fixtures/featureRequests'
+import { FAKE_MANAGER_DEFAULTS } from './fixtures/managerDefaults'
 import { BRANCHES, DONE_GIT, fakeGitBundle, LOG } from './fixtures/git'
 import { codeOnlyOverview } from './fixtures/knowledge'
 import { FAKE_DATA_SUBSCRIPTIONS, FAKE_SOURCE_RECORDS, TASK_SOURCE } from './fixtures/liveData'
@@ -1608,7 +1619,24 @@ function workQueueRoutes(queues: FakeWorkQueues): FakeRoute[] {
       '/api/v1/process-runs/slots',
       () => FAKE_RUN_SLOTS,
     ),
+    read<GetProjectManagerDefaultsData, GetProjectManagerDefaultsResponse>(
+      '/api/v1/projects/{projectId}/manager-defaults',
+      (request) => managerDefaultsOf(projectScope(request)),
+    ),
+    read<GetGroupManagerDefaultsData, GetGroupManagerDefaultsResponse>(
+      '/api/v1/groups/{groupId}/manager-defaults',
+      (request) => managerDefaultsOf(groupScope(request)),
+    ),
+    read<GetOverseerManagerDefaultsData, GetOverseerManagerDefaultsResponse>(
+      '/api/v1/manager-defaults',
+      () => managerDefaultsOf(overseerScope()),
+    ),
   ]
+}
+
+/** A scope's manager defaults as the fake holds them: none of its own, the built-in ones in effect. */
+function managerDefaultsOf(scope: WorkQueueScope): GetOverseerManagerDefaultsResponse {
+  return { scope, defaults: {}, effective: FAKE_MANAGER_DEFAULTS }
 }
 
 /**
@@ -1640,6 +1668,16 @@ function supervisorRoutes(supervisors: FakeSupervisors): FakeRoute[] {
         const { fallbackModel: _ignored, ...switches } = change(request)
         return supervisors.set(groupScope(request), switches, request.refuse)
       },
+    ),
+    write<UndoProjectSupervisorActionData, UndoProjectSupervisorActionResponse>(
+      '/api/v1/projects/{projectId}/supervisor/actions/{actionId}/undo',
+      (request) =>
+        supervisors.undo(projectScope(request), request.params.actionId ?? '', request.refuse),
+    ),
+    write<UndoGroupSupervisorActionData, UndoGroupSupervisorActionResponse>(
+      '/api/v1/groups/{groupId}/supervisor/actions/{actionId}/undo',
+      (request) =>
+        supervisors.undo(groupScope(request), request.params.actionId ?? '', request.refuse),
     ),
     read<GetOverseerSupervisorData, GetOverseerSupervisorResponse>(
       '/api/v1/supervisor',

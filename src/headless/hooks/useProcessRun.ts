@@ -28,7 +28,6 @@ import {
   retryProcessRunIntegration,
   reviveProcessRun,
   sendProcessRunBackForChanges,
-  setProcessRunManager,
   setProcessRunSupervisor,
   setProcessRunModel,
   setProcessRunTurnLimit,
@@ -174,11 +173,6 @@ export type UseProcessRun = {
    * `false` when it was refused; the reason is in `actionError`.
    */
   attachGroupStory: (groupStoryId: string) => Promise<boolean>
-  /**
-   * Switch the run's agent manager on or off. Resolves `false` when it was
-   * refused; the reason is in `actionError`.
-   */
-  setManager: (enabled: boolean) => Promise<boolean>
   /**
    * Switch the scope's supervisor on or off for the run — shown at once, put
    * back if the host refuses it. Resolves `false` when it was refused; the
@@ -687,26 +681,6 @@ export function useProcessRun(runId: string | undefined): UseProcessRun {
     [runId, client, setRun],
   )
 
-  const setManager = useCallback(
-    async (enabled: boolean) => {
-      if (!runId) return false
-      setActionError(null)
-      try {
-        const { data } = await setProcessRunManager({
-          path: { runId },
-          body: { enabled },
-          throwOnError: true,
-        })
-        setRun(data as ProcessRun)
-        return true
-      } catch (err) {
-        setActionError(extractErrorMessage(err, 'The run’s manager could not be switched.'))
-        return false
-      }
-    },
-    [runId, setRun],
-  )
-
   const setSupervisor = useCallback(
     async (enabled: boolean) => {
       if (!runId || !heldRun) return false
@@ -941,7 +915,6 @@ export function useProcessRun(runId: string | undefined): UseProcessRun {
       answerWaitingRequest,
       setTurnLimit,
       attachGroupStory,
-      setManager,
       setSupervisor,
       setModel,
       retryIntegration,
@@ -978,7 +951,6 @@ export function useProcessRun(runId: string | undefined): UseProcessRun {
       answerWaitingRequest,
       setTurnLimit,
       attachGroupStory,
-      setManager,
       setSupervisor,
       setModel,
       retryIntegration,

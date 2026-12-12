@@ -1496,6 +1496,11 @@ export {
 } from './compound/supervisor/SupervisorDrawer'
 export { default as QueueChip, type QueueChipProps } from './compound/supervisor/QueueChip'
 export {
+  default as FullAutoCard,
+  FullAutoChecks,
+  type FullAutoCardProps,
+} from './compound/supervisor/FullAutoCard'
+export {
   default as SupervisorSheet,
   type SupervisorSheetProps,
 } from './compound/supervisor/SupervisorSheet'
@@ -1511,6 +1516,12 @@ export {
   default as LaunchSupervisorHint,
   type LaunchSupervisorHintProps,
 } from './compound/chat/LaunchSupervisorHint'
+export { RunManagerChip, type RunManagerChipProps } from './compound/process/RunManagerChip'
+export {
+  default as LaunchManagerChip,
+  type LaunchManagerChipProps,
+} from './compound/chat/LaunchManagerChip'
+export { default as ManagerTab, type ManagerTabProps } from './compound/process/ManagerTab'
 export {
   default as StoryReadinessBadge,
   type StoryReadinessBadgeProps,

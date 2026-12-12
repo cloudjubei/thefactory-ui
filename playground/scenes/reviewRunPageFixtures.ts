@@ -1,4 +1,5 @@
 import {
+  DEFAULT_PROCESS_MANAGER_SETTINGS,
   COLLEAGUE_REVIEW_PROCESS_DEFINITION,
   PROCESS_MANAGER_INPUT_KEY,
 } from 'thefactory-tools/constants'
@@ -62,7 +63,7 @@ const run = (over: Partial<ProcessRun>): ProcessRun =>
     groupId: REVIEW_GROUP,
     alsoProjectIds: ['coach-be'],
     title: `Review of ${REVIEW_TICKET}, round 2`,
-    input: { runner: 'api', [PROCESS_MANAGER_INPUT_KEY]: { enabled: false } },
+    input: { runner: 'api', [PROCESS_MANAGER_INPUT_KEY]: DEFAULT_PROCESS_MANAGER_SETTINGS },
     ticketReview: { groupId: REVIEW_GROUP, ticketKey: REVIEW_TICKET, round: 2 },
     status: 'running',
     loopCounts: {},
@@ -83,7 +84,11 @@ const parked = (
     cursor: { stepId: park.stepId ?? '', iteration: 1 },
     ledger,
     park,
-    input: { runner: 'api', [PROCESS_MANAGER_INPUT_KEY]: { enabled: false }, ...input },
+    input: {
+      runner: 'api',
+      [PROCESS_MANAGER_INPUT_KEY]: DEFAULT_PROCESS_MANAGER_SETTINGS,
+      ...input,
+    },
   } as Partial<ProcessRun>)
 
 const REVIEWED = entry('review', 0, {

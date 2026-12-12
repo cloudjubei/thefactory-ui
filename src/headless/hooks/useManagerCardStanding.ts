@@ -8,7 +8,7 @@ import {
 import type { ManagerCardStanding } from '../utils/managerCardsTypes'
 import { useProcessRun } from './useProcessRun'
 
-type OutcomeOrEscalationCard = Exclude<ProcessManagerChatCard, { kind: 'brief' }>
+type OutcomeOrEscalationCard = Exclude<ProcessManagerChatCard, { kind: 'brief' | 'full-auto' }>
 
 function holderIdOf(card: OutcomeOrEscalationCard): string {
   if (card.kind === 'escalation') return card.escalation.runId
