@@ -28,6 +28,12 @@ const leg = (legId: string, projectId: string, status: string, park?: object) =>
   title: `${projectId} story`,
   runId: `run-${legId}`,
   status,
+  standing:
+    status === 'succeeded'
+      ? 'approved'
+      : ['failed', 'cancelled'].includes(status)
+        ? 'rejected'
+        : 'waiting',
   ...(park ? { park } : {}),
   plan: plan(`${projectId}-story`),
 })
@@ -118,15 +124,34 @@ describe('groupPlanDismissal', () => {
 })
 
 describe('groupPlanDecisions', () => {
-  it('offers the three answers only once the whole group waits at its gate', () => {
+  it('offers the group-wide answers once the whole group waits at its gate; Reject is each story’s', () => {
     expect(groupPlanDecisions('ready', undefined).map((d) => d.choice)).toEqual([
       'approve',
       'request-changes',
-      'reject',
     ])
     expect(groupPlanDecisions('planning', undefined)).toEqual([])
     expect(groupPlanDecisions('apply-failed', undefined)).toEqual([])
-    expect(groupPlanDecisions('ready', 'reject').every((d) => d.disabled)).toBe(true)
+    expect(groupPlanDecisions('rejected', undefined)).toEqual([])
+    expect(groupPlanDecisions('ready', 'approve').every((d) => d.disabled)).toBe(true)
+  })
+
+  it('offers them on hold only while a story still waits at its gate', () => {
+    expect(groupPlanDecisions('held', undefined, true).map((d) => d.choice)).toEqual([
+      'approve',
+      'request-changes',
+    ])
+    expect(groupPlanDecisions('held', undefined, false)).toEqual([])
+  })
+})
+
+describe('groupPlanPhase on hold', () => {
+  it('is held while a story’s plan is rejected and the group waits, until its group run ends', () => {
+    const held = {
+      ...view([leg('a', 'web', 'cancelled'), leg('b', 'api', 'parked', AT_GATE)]),
+      held: true as const,
+    }
+    expect(groupPlanPhase(held)).toBe('held')
+    expect(groupPlanPhase({ ...held, ended: true })).toBe('rejected')
   })
 })
 
@@ -142,6 +167,25 @@ describe('groupPlanLegRows', () => {
     ])
     expect(rows[0]?.view?.summary).toBe('1 new')
     expect(groupPlanLegRows(view([leg('c', 'cli', 'running')]), {})[0]?.projectName).toBe('cli')
+  })
+
+  it('says where each story stands once decided, and what the person can do to it', () => {
+    const held = {
+      ...view([
+        leg('a', 'web', 'cancelled'),
+        leg('b', 'api', 'succeeded'),
+        leg('c', 'cli', 'parked', AT_GATE),
+      ]),
+      held: true as const,
+    }
+    const rows = groupPlanLegRows(held, {}, { action: 'replan', legId: 'a' })
+    expect(rows.map((r) => [r.standing, r.standingLabel, r.actions.map((a) => a.action)])).toEqual([
+      ['rejected', 'Rejected', ['replan', 'remove']],
+      ['approved', 'Approved', []],
+      ['waiting', undefined, ['reject']],
+    ])
+    expect(rows[0]?.actions[0]).toMatchObject({ pending: true, disabled: true })
+    expect(rows[2]?.actions[0]).toMatchObject({ pending: false, disabled: true })
   })
 
   it('reads each feature the plan drafts, field by field, only when the route sent them', () => {

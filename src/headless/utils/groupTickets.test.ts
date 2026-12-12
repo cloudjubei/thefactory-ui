@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import type { ProcessRun } from 'thefactory-tools/types'
 import {
   groupRunStartedWords,
-  groupStoryTicketChip,
-  groupStoryTicketRef,
+  groupStoryTicketChips,
+  groupStoryTicketRefs,
   groupTicketStatuses,
   groupTicketSectionRows as rowsOf,
   groupTicketsView,
@@ -12,8 +12,9 @@ import {
   ticketReviewStage,
   ticketChipView,
   ticketLink,
-  ticketMoveDecisionOf,
+  ticketMoveDecisionsOf,
   ticketMoveField,
+  ticketMoveFields,
 } from './groupTickets'
 import { groupTicketsOnlyMine, withGroupTicketsOnlyMine } from './groupTickets'
 import type { GroupTicketTab } from './groupTicketTabTypes'
@@ -66,6 +67,8 @@ const state = (over: Partial<GroupTicketsState> = {}): GroupTicketsState => ({
   search: { ...NOT_READ, query: '' },
   starting: undefined,
   startError: null,
+  picked: [],
+  references: '',
   reviewing: {},
   offers: {},
   offerError: null,
@@ -158,7 +161,7 @@ describe('a ticket’s chip', () => {
   })
 })
 
-describe('a group story’s ticket', () => {
+describe('a group story’s tickets', () => {
   const jira = { provider: 'jira', externalId: 'ENG-7', title: 'Fix', url: 'https://j.example/7' }
 
   const azure = {
@@ -167,39 +170,54 @@ describe('a group story’s ticket', () => {
     title: 'Fix',
     url: 'https://dev.azure.com/acme/Web/_workitems/edit/4241',
   }
+  const ios = {
+    provider: 'azure-devops',
+    externalId: 'acme/4242',
+    url: 'https://dev.azure.com/acme/Web/_workitems/edit/4242',
+  }
 
-  it('is its Jira or Azure DevOps link, whatever else it is linked to', () => {
+  it('are its Jira and Azure DevOps links, in the order linked, whatever else it is linked to', () => {
     const github = { provider: 'github', externalId: '45' }
-    expect(groupStoryTicketRef({ externalIds: [github, jira] })).toBe(jira)
-    expect(groupStoryTicketRef({ externalIds: [github, azure] })).toBe(azure)
-    expect(groupStoryTicketRef({ externalIds: [github] })).toBeUndefined()
-    expect(groupStoryTicketRef({ externalIds: [] })).toBeUndefined()
-    expect(groupStoryTicketRef({})).toBeUndefined()
+    expect(groupStoryTicketRefs({ externalIds: [github, jira] })).toEqual([jira])
+    expect(groupStoryTicketRefs({ externalIds: [azure, github, ios] })).toEqual([azure, ios])
+    expect(groupStoryTicketRefs({ externalIds: [github] })).toEqual([])
+    expect(groupStoryTicketRefs({ externalIds: [] })).toEqual([])
+    expect(groupStoryTicketRefs({})).toEqual([])
   })
 
-  it('takes its status from the sprint list', () => {
+  it('take their status from the sprint list', () => {
     expect(
-      groupStoryTicketChip({ externalIds: [jira] }, { 'ENG-7': 'In Review', 'ENG-8': 'To Do' }),
-    ).toMatchObject({ key: 'ENG-7', status: 'In Review', label: 'ENG-7 · In Review' })
+      groupStoryTicketChips({ externalIds: [jira] }, { 'ENG-7': 'In Review', 'ENG-8': 'To Do' }),
+    ).toMatchObject([{ key: 'ENG-7', status: 'In Review', label: 'ENG-7 · In Review' }])
   })
 
-  it('shows the key alone for a ticket outside the sprint list', () => {
-    expect(groupStoryTicketChip({ externalIds: [jira] }, {})).toMatchObject({ label: 'ENG-7' })
+  it('show the key alone for a ticket outside the sprint list', () => {
+    expect(groupStoryTicketChips({ externalIds: [jira] }, {})).toMatchObject([{ label: 'ENG-7' }])
   })
 
-  it('has no chip with no ticket', () => {
-    expect(groupStoryTicketChip({}, { 'ENG-7': 'To Do' })).toBeUndefined()
+  it('are no chip with no ticket', () => {
+    expect(groupStoryTicketChips({}, { 'ENG-7': 'To Do' })).toEqual([])
   })
 
-  it('reads an Azure DevOps work item by its number, its status by that number', () => {
-    expect(groupStoryTicketChip({ externalIds: [azure] }, { '4241': 'Active' })).toEqual({
-      key: '4241',
-      provider: 'azure-devops',
-      status: 'Active',
-      url: azure.url,
-      label: '4241 · Active',
-      hint: 'Fix — Open in Azure DevOps',
-    })
+  it('give every ticket taken together its own chip, each with its own status', () => {
+    expect(
+      groupStoryTicketChips({ externalIds: [azure, ios] }, { '4241': 'Active' }).map(
+        (chip) => chip.label,
+      ),
+    ).toEqual(['4241 · Active', '4242'])
+  })
+
+  it('read an Azure DevOps work item by its number, its status by that number', () => {
+    expect(groupStoryTicketChips({ externalIds: [azure] }, { '4241': 'Active' })).toEqual([
+      {
+        key: '4241',
+        provider: 'azure-devops',
+        status: 'Active',
+        url: azure.url,
+        label: '4241 · Active',
+        hint: 'Fix — Open in Azure DevOps',
+      },
+    ])
   })
 })
 
@@ -477,6 +495,57 @@ describe('a ticket’s row', () => {
     expect(view.starting).toBe(true)
   })
 
+  it('marks every ticket taken together while they start', () => {
+    const view = shown(
+      state({
+        byTab: { pending: read([ticket('A-1'), ticket('A-2'), ticket('A-3')]) },
+        starting: { key: 'A-1', action: 'plan', alsoKeys: ['A-3'] },
+      }),
+    )
+    expect(rowsOf(view.others).map((r) => r.starting)).toEqual(['plan', undefined, 'plan'])
+  })
+
+  it('lets only a ticket that can be taken be picked, saying which are', () => {
+    const view = shown(
+      state({
+        byTab: {
+          pending: read([
+            ticket('A-1', { canTake: true }),
+            ticket('A-2', { canTake: true }),
+            ticket('A-3'),
+          ]),
+        },
+        picked: ['A-2'],
+      }),
+    )
+    expect(rowsOf(view.others).map((r) => r.picked)).toEqual([false, true, undefined])
+  })
+
+  it('offers taking the picked tickets together, and nothing while none is picked', () => {
+    const tickets = [ticket('A-1', { canTake: true }), ticket('A-2', { canTake: true })]
+    expect(shown(state({ byTab: { pending: read(tickets) } }))).not.toHaveProperty('together')
+    const view = shown(
+      state({ byTab: { pending: read(tickets) }, picked: ['A-1', 'A-2'], references: 'a-' }),
+    )
+    expect(view.together).toMatchObject({
+      keys: ['A-1', 'A-2'],
+      canTake: true,
+      references: { text: 'a-', suggestions: [] },
+    })
+  })
+
+  it('suggests reference tickets from every list read, the search too', () => {
+    const view = shown(
+      state({
+        byTab: { pending: read([ticket('A-1', { canTake: true })]) },
+        search: { ...read([ticket('S-9', { summary: 'Widget spec' })]), query: 'widget' },
+        picked: ['A-1', 'A-2'],
+        references: 'spec',
+      }),
+    )
+    expect(view.together?.references.suggestions).toEqual(['S-9'])
+  })
+
   it('says why a chat did not open', () => {
     expect(shown(state({ startError: 'No agent' })).startError).toBe('No agent')
   })
@@ -565,30 +634,66 @@ describe('the move on a launch card', () => {
     expect(ticketMoveField(move)).toBeUndefined()
   })
 
-  it('sends the move only while it is ticked', () => {
-    const field = ticketMoveField(offered)
-    expect(ticketMoveDecisionOf(field, true)).toEqual({ ticketKey: 'ENG-7', transitionId: '31' })
-    expect(ticketMoveDecisionOf(field, false)).toBeUndefined()
-  })
-
-  it('sends nothing when there is no move to send', () => {
-    expect(ticketMoveDecisionOf(undefined, true)).toBeUndefined()
-    expect(
-      ticketMoveDecisionOf(ticketMoveField({ ticketKey: 'A-1', unavailable: 'No.' }), true),
-    ).toBeUndefined()
+  it('keeps the ticket each field is for', () => {
+    expect(ticketMoveField(offered)?.ticketKey).toBe('ENG-7')
+    expect(ticketMoveField({ ticketKey: 'A-1', unavailable: 'No.' })?.ticketKey).toBe('A-1')
   })
 })
 
-describe('what a started run says of its ticket', () => {
+describe('the moves on a launch card', () => {
+  const offer = (ticketKey: string, transitionId: string) => ({
+    ticketKey,
+    change: `${ticketKey} → In Progress`,
+    transitionId,
+  })
+
+  it('draws a field for every ticket with a move or a reason, in order', () => {
+    const fields = ticketMoveFields([
+      offer('4638', '31'),
+      { ticketKey: '4640' },
+      { ticketKey: '4639', unavailable: 'Read-only.' },
+    ])
+    expect(fields.map((field) => [field.ticketKey, field.kind])).toEqual([
+      ['4638', 'offer'],
+      ['4639', 'unavailable'],
+    ])
+  })
+
+  it('is no field for a story with no ticket', () => {
+    expect(ticketMoveFields(undefined)).toEqual([])
+    expect(ticketMoveFields([])).toEqual([])
+  })
+
+  it('sends every offered move still ticked, ticked unless untouched', () => {
+    const fields = ticketMoveFields([
+      offer('4638', '31'),
+      offer('4639', '41'),
+      { ticketKey: '4640', unavailable: 'No.' },
+    ])
+    expect(ticketMoveDecisionsOf(fields, {})).toEqual([
+      { ticketKey: '4638', transitionId: '31' },
+      { ticketKey: '4639', transitionId: '41' },
+    ])
+    expect(ticketMoveDecisionsOf(fields, { '4638': true })).toEqual([
+      { ticketKey: '4639', transitionId: '41' },
+    ])
+    expect(ticketMoveDecisionsOf(fields, { '4638': true, '4639': true })).toEqual([])
+  })
+})
+
+describe('what a started run says of its tickets', () => {
   it('leaves a run with no ticket as it is', () => {
     expect(groupRunStartedWords({ message: 'Started.' })).toEqual({ message: 'Started.' })
+    expect(groupRunStartedWords({ message: 'Started.', ticketMoves: [] })).toEqual({
+      message: 'Started.',
+    })
   })
 
   it('leaves a moved ticket in the sentence', () => {
     expect(
       groupRunStartedWords({
         message: 'Started. ENG-7 moved to In Progress.',
-        ticketMove: { ticketKey: 'ENG-7', moved: true, message: 'ENG-7 moved to In Progress.' },
+        ticketMoves: [{ ticketKey: 'ENG-7', moved: true, message: 'ENG-7 moved to In Progress.' }],
       }),
     ).toEqual({ message: 'Started. ENG-7 moved to In Progress.' })
   })
@@ -597,22 +702,39 @@ describe('what a started run says of its ticket', () => {
     expect(
       groupRunStartedWords({
         message: 'Started. ENG-7 was not moved: gone. The run carries on.',
-        ticketMove: {
-          ticketKey: 'ENG-7',
-          moved: false,
-          message: 'ENG-7 was not moved: gone. The run carries on.',
-        },
+        ticketMoves: [
+          {
+            ticketKey: 'ENG-7',
+            moved: false,
+            message: 'ENG-7 was not moved: gone. The run carries on.',
+          },
+        ],
       }),
-    ).toEqual({ message: 'Started.', notMoved: 'ENG-7 was not moved: gone. The run carries on.' })
+    ).toEqual({
+      message: 'Started.',
+      notMoved: ['ENG-7 was not moved: gone. The run carries on.'],
+    })
   })
 
-  it('still shows a failed move the sentence does not end on', () => {
+  it('lifts out every failed move, keeping the moved ones in the sentence', () => {
+    expect(
+      groupRunStartedWords({
+        message: 'Started. 4638 was not moved: no. 4639 moved to Active.',
+        ticketMoves: [
+          { ticketKey: '4638', moved: false, message: '4638 was not moved: no.' },
+          { ticketKey: '4639', moved: true, message: '4639 moved to Active.' },
+        ],
+      }),
+    ).toEqual({ message: 'Started. 4639 moved to Active.', notMoved: ['4638 was not moved: no.'] })
+  })
+
+  it('still shows a failed move the sentence does not say', () => {
     expect(
       groupRunStartedWords({
         message: 'Started.',
-        ticketMove: { ticketKey: 'ENG-7', moved: false, message: 'Not moved.' },
+        ticketMoves: [{ ticketKey: 'ENG-7', moved: false, message: 'Not moved.' }],
       }),
-    ).toEqual({ message: 'Started.', notMoved: 'Not moved.' })
+    ).toEqual({ message: 'Started.', notMoved: ['Not moved.'] })
   })
 })
 
@@ -659,6 +781,12 @@ describe('chatContextTickets', () => {
       ticketChipView({ key: '4241', provider: 'azure-devops', url: azure.url }),
     ])
     expect(chips[0]?.hint).toBe('4241 — Open in Azure DevOps')
+  })
+
+  it('reads every ticket of a group story taking several, each once', () => {
+    const memberships = [{ title: 'Widget', externalIds: [ref('ENG-2'), ref('ENG-3')] }]
+    const keys = chatContextTickets({ metadata: { ticket: ref('ENG-2') }, memberships })
+    expect(keys.map((t) => t.key)).toEqual(['ENG-2', 'ENG-3'])
   })
 
   it('leaves out a group story with no ticket', () => {

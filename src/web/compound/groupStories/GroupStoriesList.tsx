@@ -12,7 +12,7 @@ import {
   groupStoryProgress,
   groupStoryRunBlockedReason,
   groupStoryStepColumns,
-  groupStoryTicketChip,
+  groupStoryTicketChips,
   isLiveGroupStoryRun,
   STATUS_LABELS,
   STORY_STATUS_ORDER,
@@ -324,10 +324,12 @@ function GroupStoryParts({
   const { columns, looping } = groupStoryStepColumns(story)
   const toolsIds = useToolsProjectIds()
   const isTools = (projectId: string) => toolsIds.has(projectId)
-  const ticket = groupStoryTicketChip(story, ticketStatuses)
+  const tickets = groupStoryTicketChips(story, ticketStatuses)
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      {ticket ? <TicketChip view={ticket} /> : null}
+      {tickets.map((ticket) => (
+        <TicketChip key={ticket.key} view={ticket} />
+      ))}
       {columns.map((column, i) => (
         <Fragment key={column.step}>
           {i > 0 ? (

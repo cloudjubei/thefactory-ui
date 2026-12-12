@@ -52,8 +52,8 @@ export type GroupStoryPageProps = {
   onOpenPartStory: (projectId: string, storyId: string) => void
   /** What is open the first time this group story is shown; later visits find it as it was left. */
   initialFolds?: Partial<GroupStoryFolds>
-  /** The ticket it works, opening it in its ticket system. */
-  ticket?: TicketChipView
+  /** Every ticket it works, in the order linked, each opening in its ticket system. */
+  tickets?: readonly TicketChipView[]
   /** Open its chat; no Chat button when unset. */
   onOpenChat?: () => void
 }
@@ -77,7 +77,7 @@ export default function GroupStoryPage({
   onDelete,
   onOpenPartStory,
   initialFolds,
-  ticket,
+  tickets = [],
   onOpenChat,
 }: GroupStoryPageProps) {
   const { theme, status } = useNativeTheme()
@@ -147,9 +147,11 @@ export default function GroupStoryPage({
         >
           {story.title}
         </Text>
-        {ticket ? (
-          <View style={{ flexDirection: 'row' }}>
-            <TicketChip view={ticket} />
+        {tickets.length > 0 ? (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: nativeSpace[1] }}>
+            {tickets.map((ticket) => (
+              <TicketChip key={ticket.key} view={ticket} />
+            ))}
           </View>
         ) : null}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: nativeSpace[2] }}>

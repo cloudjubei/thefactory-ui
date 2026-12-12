@@ -31,6 +31,8 @@ export const TICKET_STORY_PROPOSAL_TEXT = {
   noFeatures: 'No features',
   moreFeatures: (n: number) => `${n} more`,
   doneWhen: 'Done when',
+  references: 'Reads',
+  referencesHint: 'Read for the plan only. Never linked or moved.',
 } as const
 
 /** Features a part shows before the rest fold behind "N more". */
@@ -39,10 +41,10 @@ export const TICKET_STORY_FEATURES_SHOWN = 3
 export const TICKET_STORY_PROPOSAL_ASK = {
   ask: 'The agent proposes a group story for a ticket',
   tag: 'Tickets',
-  headline: (ticketKey: string | undefined, title: string) =>
-    ticketKey ? `${ticketKey}: ${title}` : title,
+  headline: (tickets: string | undefined, title: string) =>
+    tickets ? `${tickets}: ${title}` : title,
   consequence:
-    'Approving makes the group story, each part with its features, and links it to the ticket: ready to run.',
+    'Approving makes the group story, each part with its features, and links it to its tickets: ready to run.',
   verb: 'Create',
 } as const
 

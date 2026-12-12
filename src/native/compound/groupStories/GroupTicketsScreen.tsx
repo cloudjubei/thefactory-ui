@@ -79,6 +79,11 @@ export function GroupTicketsScreen({
     setOnlyMine,
     discuss,
     plan,
+    togglePick,
+    clearPicks,
+    setReferences,
+    pickReference,
+    planTogether,
     loadMore,
     refresh,
     reviewBox,
@@ -107,6 +112,13 @@ export function GroupTicketsScreen({
           onOpen={onOpenTicket}
           onDiscuss={(key) => open(discuss(key))}
           onPlan={(key) => open(plan(key))}
+          together={{
+            onTogglePick: togglePick,
+            onTakeTogether: () => open(planTogether()),
+            onClearPicks: clearPicks,
+            onReferencesChange: setReferences,
+            onPickReference: pickReference,
+          }}
           onReview={openReview}
           onDismissOffer={dismissOffer}
           onOpenStory={onOpenStory}

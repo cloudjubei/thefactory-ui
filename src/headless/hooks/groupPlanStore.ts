@@ -1,26 +1,45 @@
 import type { ProcessDecisionClient } from 'thefactory-tools/types'
 
 import { extractErrorMessage } from '../api/errorMessage'
-import { readGroupPlan, readGroupPlanRun, sendGroupPlanDecision } from '../api/groupPlanApi'
+import {
+  readGroupPlan,
+  readGroupPlanRun,
+  removeGroupPlanLeg,
+  replanGroupPlanLeg,
+  runApprovedGroupPlanLegs,
+  sendGroupPlanDecision,
+} from '../api/groupPlanApi'
 import { saveStoryPlanAnswer } from '../api/storyPlanApi'
 import { withGroupPlanAnswer } from '../utils/groupPlanGate'
+import {
+  withGroupPlanApprovedRun,
+  withGroupPlanLegRejected,
+  withGroupPlanLegRemoved,
+  withGroupPlanLegReplanned,
+} from '../utils/groupPlanHold'
 import { groupPlanPublishingChoices, groupPlanPublishingWith } from '../utils/groupPlanOrder'
 import type { GroupPlanPublishingField } from '../utils/groupPlanOrderTypes'
 import { GROUP_PLAN_COPY } from '../utils/groupPlanGateConstants'
 import { STORY_PLAN_GATE_COPY } from '../utils/storyPlanGateConstants'
-import type { GroupPlanState } from '../utils/groupPlanGateTypes'
+import type {
+  GroupPlanActing,
+  GroupPlanAction,
+  GroupPlanState,
+  GroupPlanView,
+} from '../utils/groupPlanGateTypes'
 
 const EMPTY: GroupPlanState = { view: undefined, loaded: false, error: null }
 
 /**
- * A group run's plan at its one gate. A decision shows at once and is taken
- * back when refused; the same one pressed again while it goes is the same
- * press, and another sends nothing. A story's answer shows at once too.
+ * A group run's plan at its one gate. A decision, or an action on one story
+ * or on the group on hold, shows at once and is taken back when refused, with
+ * why; the same one pressed again while it goes is the same press, and
+ * another sends nothing. A story's answer shows at once too.
  */
 export class GroupPlanStore {
   private _state: GroupPlanState = EMPTY
   private _reading: Promise<void> | undefined
-  private _deciding: { choice: string; sending: Promise<boolean> } | undefined
+  private _sending: { key: string; sending: Promise<boolean> } | undefined
   private readonly _listeners = new Set<() => void>()
   private readonly _groupRunId: string
   private readonly _client: () => ProcessDecisionClient
@@ -58,38 +77,100 @@ export class GroupPlanStore {
     return this._reading
   }
 
-  decide = (choice: 'approve' | 'request-changes' | 'reject', note?: string): Promise<boolean> => {
-    if (this._deciding) {
-      return this._deciding.choice === choice ? this._deciding.sending : Promise.resolve(false)
+  private _once(key: string, start: () => Promise<boolean>): Promise<boolean> {
+    if (this._sending) {
+      return this._sending.key === key ? this._sending.sending : Promise.resolve(false)
     }
-    this._set({ deciding: choice, error: null })
-    const publishing =
-      choice === 'approve'
-        ? groupPlanPublishingChoices(this._state.view?.newProjects, this._state.chosen ?? {})
-        : []
-    const sending = sendGroupPlanDecision(
-      this._groupRunId,
-      choice,
-      note,
-      this._client(),
-      publishing,
-    )
-      .then(
-        (view) => {
-          this._set({ view })
-          return true
-        },
-        () => {
-          this._set({ error: GROUP_PLAN_COPY.decideFailed })
-          return false
-        },
-      )
-      .finally(() => {
-        this._deciding = undefined
-        this._set({ deciding: undefined })
-      })
-    this._deciding = { choice, sending }
+    const sending = start().finally(() => {
+      this._sending = undefined
+    })
+    this._sending = { key, sending }
     return sending
+  }
+
+  /** The group-wide answer for every story still at its gate. */
+  decide = (choice: 'approve' | 'request-changes', note?: string): Promise<boolean> =>
+    this._once(choice, () => {
+      this._set({ deciding: choice, error: null })
+      const publishing =
+        choice === 'approve'
+          ? groupPlanPublishingChoices(this._state.view?.newProjects, this._state.chosen ?? {})
+          : []
+      return sendGroupPlanDecision(this._groupRunId, choice, note, this._client(), publishing)
+        .then(
+          (view) => {
+            this._set({ view })
+            return true
+          },
+          () => {
+            this._set({ error: GROUP_PLAN_COPY.decideFailed })
+            return false
+          },
+        )
+        .finally(() => this._set({ deciding: undefined }))
+    })
+
+  private _act(
+    acting: GroupPlanActing,
+    show: (view: GroupPlanView) => GroupPlanView,
+    send: () => Promise<GroupPlanView>,
+  ): Promise<boolean> {
+    return this._once(`${acting.action}:${acting.legId ?? ''}`, async () => {
+      const before = this._state.view
+      if (!before) return false
+      this._set({ view: show(before), acting, error: null })
+      try {
+        this._set({ view: await send(), acting: undefined })
+        return true
+      } catch (err) {
+        this._set({
+          view: before,
+          acting: undefined,
+          error: extractErrorMessage(err, GROUP_PLAN_COPY.actionFailed),
+        })
+        return false
+      }
+    })
+  }
+
+  /** Reject one story's plan: the group goes on hold, the other stories keep their gates. */
+  reject = (legId: string, note?: string): Promise<boolean> =>
+    this._act(
+      { action: 'reject', legId },
+      (view) => withGroupPlanLegRejected(view, legId),
+      () => sendGroupPlanDecision(this._groupRunId, 'reject', note, this._client(), [], legId),
+    )
+
+  /** Plan a rejected story again. */
+  replan = (legId: string): Promise<boolean> =>
+    this._act(
+      { action: 'replan', legId },
+      (view) => withGroupPlanLegReplanned(view, legId),
+      () => replanGroupPlanLeg(this._groupRunId, legId),
+    )
+
+  /** Take a story out of the group, with every story that needs it. */
+  remove = (legId: string): Promise<boolean> =>
+    this._act(
+      { action: 'remove', legId },
+      (view) => withGroupPlanLegRemoved(view, legId, Date.now(), this._client()),
+      () => removeGroupPlanLeg(this._groupRunId, legId, this._client()),
+    )
+
+  /** Start the group on hold now with only its approved stories. */
+  runApproved = (): Promise<boolean> =>
+    this._act(
+      { action: 'run-approved' },
+      (view) => withGroupPlanApprovedRun(view, Date.now(), this._client()),
+      () => runApprovedGroupPlanLegs(this._groupRunId, this._client()),
+    )
+
+  /** One action from the gate: on a story, named, or Run approved legs on the group. */
+  act = (action: GroupPlanAction, legId?: string): Promise<boolean> => {
+    if (action === 'run-approved') return this.runApproved()
+    if (!legId) return Promise.resolve(false)
+    if (action === 'reject') return this.reject(legId)
+    return action === 'replan' ? this.replan(legId) : this.remove(legId)
   }
 
   /** Change one publishing choice of a new project the gate shows, at once; it goes with the approval. */

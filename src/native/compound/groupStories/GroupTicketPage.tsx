@@ -582,6 +582,9 @@ function WorkPart({
                 {story.title}
               </Text>,
             )}
+            {story.ticketsLine ? (
+              <Text style={{ fontSize: 12, color: theme.text.muted }}>{story.ticketsLine}</Text>
+            ) : null}
             {story.parts.map((part) =>
               press(
                 () => onOpenPartStory(part.projectId, part.storyId),

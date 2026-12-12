@@ -9,6 +9,7 @@ import {
   REVIEW_OFFER_DEFAULT_LAYOUT,
   REVIEW_OFFER_TEXT,
   REVIEW_START_TEXT,
+  TAKE_TOGETHER_TEXT,
   TICKET_RUN_DEFAULT_LAYOUT,
   groupTicketSectionRows,
   type GroupTicketListName,
@@ -35,6 +36,7 @@ import Spinner from '../../primitives/Spinner'
 import ReviewTabBar from '../chat/signoff/ReviewTabBar'
 import TicketChip from '../chips/TicketChip'
 import { GroupStoryStoryChip } from './GroupStoryBits'
+import TakeTogetherBar, { type TakeTogetherActions } from './TakeTogetherBar'
 import { TicketRunChip, TicketRunLine, TicketRunWords } from './TicketRunState'
 
 export type TicketActions = {
@@ -56,6 +58,8 @@ export type TicketActions = {
   onOpenRun?: (open: TicketRunOpen, ticketKey: string) => void
   /** How the run working a ticket shows on its row. */
   runLayout?: TicketRunLayout
+  /** Pick a ticket that can be taken to take together, or unpick it. Without it, no row can be picked. */
+  onTogglePick?: (ticketKey: string) => void
 }
 
 export type GroupTicketsListProps = TicketActions & {
@@ -78,6 +82,8 @@ export type GroupTicketsListProps = TicketActions & {
   shownFirst?: GroupTicketsShown
   /** Show only the person's own tickets (Mine) or everyone's (All); without it, All / Mine is not offered. */
   onOnlyMineChange?: (mine: boolean) => void
+  /** Taking tickets together: rows that can be taken are picked, then taken as one. Without it, only one at a time. */
+  together?: TakeTogetherActions
 }
 
 type Listed = Extract<GroupTicketsView, { kind: 'tickets' }>
@@ -105,9 +111,11 @@ export default function GroupTicketsList({
   tabsLayout = GROUP_TICKET_TABS_DEFAULT_LAYOUT,
   shownFirst = 'mine',
   onOnlyMineChange,
-  ...actions
+  together,
+  ...rest
 }: GroupTicketsListProps) {
   const [shown, setShown] = useState(shownFirst)
+  const actions: TicketActions = together ? { ...rest, onTogglePick: together.onTogglePick } : rest
 
   if (view.kind === 'loading') {
     return <p className={`${NOTE_CLASS} p-4`}>{GROUP_TICKETS_TEXT.loading}</p>
@@ -233,6 +241,15 @@ export default function GroupTicketsList({
         ) : null}
       </div>
       {view.startError ? <Alert variant="error">{view.startError}</Alert> : null}
+      {view.together && together ? (
+        <TakeTogetherBar
+          view={view.together}
+          onTakeTogether={together.onTakeTogether}
+          onClearPicks={together.onClearPicks}
+          onReferencesChange={together.onReferencesChange}
+          onPickReference={together.onPickReference}
+        />
+      ) : null}
       {view.offerError ? <Alert variant="error">{view.offerError}</Alert> : null}
       {view.search ? (
         <TicketSection
@@ -580,6 +597,33 @@ export function RowButtons({
   )
 }
 
+/** The tick box on a row that can be taken, to take it together with others. Nothing on any other row. */
+export function PickBox({
+  row,
+  onTogglePick,
+  disabled,
+}: {
+  row: GroupTicketRow
+  onTogglePick?: ((ticketKey: string) => void) | undefined
+  disabled: boolean
+}) {
+  if (!onTogglePick || row.picked === undefined) return null
+  return (
+    <input
+      type="checkbox"
+      checked={row.picked}
+      disabled={disabled}
+      aria-label={
+        row.picked ? TAKE_TOGETHER_TEXT.unpick(row.key) : TAKE_TOGETHER_TEXT.pick(row.key)
+      }
+      title={row.picked ? TAKE_TOGETHER_TEXT.unpick(row.key) : TAKE_TOGETHER_TEXT.pick(row.key)}
+      onClick={(e) => e.stopPropagation()}
+      onChange={() => onTogglePick(row.key)}
+      className="size-4 shrink-0 cursor-pointer accent-(--accent-primary)"
+    />
+  )
+}
+
 /** Replies to the person's update and comments on their pull requests, as a chip on their row. */
 export function RepliesChip({ row }: { row: GroupTicketRow }) {
   const { replies } = row
@@ -781,6 +825,7 @@ function NextTicket({
     >
       <div className="flex min-w-0 flex-1 basis-[260px] flex-col gap-1">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <PickBox row={row} onTogglePick={actions.onTogglePick} disabled={starting} />
           <span className={LABEL_CLASS}>{GROUP_TICKETS_TEXT.next}</span>
           <TicketChip view={row.chip} />
           {row.priority ? <span className="chip">{row.priority}</span> : null}
@@ -818,8 +863,11 @@ function TicketRow({
     <li className={divided ? 'border-t border-(--border-subtle)' : undefined}>
       <div
         {...rowPress(row, actions.onOpen)}
-        className="flex cursor-pointer flex-wrap items-center gap-x-2.5 gap-y-1 px-3 py-1.5 hover:bg-(--surface-hover) focus-visible:outline-2 focus-visible:outline-(--focus-ring)"
+        className={`flex cursor-pointer flex-wrap items-center gap-x-2.5 gap-y-1 px-3 py-1.5 hover:bg-(--surface-hover) focus-visible:outline-2 focus-visible:outline-(--focus-ring) ${
+          row.picked ? 'bg-(--accent-primary)/8' : ''
+        }`}
       >
+        <PickBox row={row} onTogglePick={actions.onTogglePick} disabled={starting} />
         <TicketChip view={row.chip} />
         {row.priority ? <span className="chips-sub__label">{row.priority}</span> : null}
         <span className="line-clamp-2 min-w-0 flex-1 basis-full text-[12.5px] text-(--text-primary) @2xl:basis-[200px]">

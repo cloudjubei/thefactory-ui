@@ -30,8 +30,8 @@ import {
   processGroupLegWaitsFor,
   processLaunchTurnLimitView,
   processTurnLimitOfView,
-  ticketMoveDecisionOf,
-  ticketMoveField,
+  ticketMoveDecisionsOf,
+  ticketMoveFields,
   TICKET_MOVE_DEFAULT_LAYOUT,
   useLaunchAgentPick,
   type FakeDataInProduct,
@@ -59,7 +59,7 @@ import LaunchManagerChip from '../chat/LaunchManagerChip'
 import { RunSupervisorSwitch } from '../process/RunSupervisorSwitch'
 import GroupLegLiveChecks from '../chat/GroupLegLiveChecks'
 import GroupLegLiveTests from '../chat/GroupLegLiveTests'
-import TicketMoveField from '../chat/TicketMoveField'
+import TicketMoveFields from '../chat/TicketMoveFields'
 import LaunchCapsFields from '../chat/LaunchCapsFields'
 import { TurnLimitField } from '../TurnLimitField'
 
@@ -121,7 +121,7 @@ export default function GroupStoryRunDialog({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [started, setStarted] = useState<GroupStoryRunStarted | undefined>(startedShown)
-  const [moveTicket, setMoveTicket] = useState(true)
+  const [unticked, setUnticked] = useState<Record<string, boolean>>({})
   const [fakeDataPicks, setFakeDataPicks] = useState<Record<string, FakeDataInProduct>>({})
   const [liveCheckPicks, setLiveCheckPicks] = useState<GroupLaunchLiveCheckPicks>({})
   const [liveTestsOff, setLiveTestsOff] = useState<GroupLaunchLiveTestsOff>({})
@@ -138,7 +138,7 @@ export default function GroupStoryRunDialog({
     if (isOpen && !wasOpen.current) {
       setError(null)
       setStarted(startedShown)
-      setMoveTicket(true)
+      setUnticked({})
       setFakeDataPicks({})
       setLiveCheckPicks({})
       setLiveTestsOff({})
@@ -167,12 +167,19 @@ export default function GroupStoryRunDialog({
     manager.view.valid
   const legsByStep = processGroupLaunchLegsByWave(preview)
   const fakeData = groupLaunchFakeDataChoices(preview?.legs ?? [], fakeDataPicks)
-  const ticket = ticketMoveField(preview?.ticketMove)
-  const ticketMove = ticketMoveDecisionOf(ticket, moveTicket)
+  const tickets = ticketMoveFields(preview?.ticketMoves)
+  const ticketMoves = ticketMoveDecisionsOf(tickets, unticked)
+  const toggleTicket = (ticketKey: string, ticked: boolean) =>
+    setUnticked((prev) => ({ ...prev, [ticketKey]: !ticked }))
   const startedWords = started ? groupRunStartedWords(started) : undefined
-  const ticketField = ticket ? (
-    <TicketMoveField field={ticket} ticked={moveTicket} onToggle={setMoveTicket} disabled={busy} />
-  ) : null
+  const ticketField = (
+    <TicketMoveFields
+      fields={tickets}
+      unticked={unticked}
+      onToggle={toggleTicket}
+      disabled={busy}
+    />
+  )
   const start = () => {
     setBusy(true)
     setError(null)
@@ -188,7 +195,7 @@ export default function GroupStoryRunDialog({
       ...launchPlanningMetadata(planning),
       ...launchSupervisorMetadata(supervisor),
       ...manager.metadata,
-      ...(ticketMove ? { ticketMove } : {}),
+      ...(ticketMoves.length > 0 ? { ticketMoves } : {}),
     })
       .then(setStarted)
       .catch((err: unknown) => setError(extractErrorMessage(err, 'The run did not start.')))
@@ -223,7 +230,11 @@ export default function GroupStoryRunDialog({
       {startedWords ? (
         <View style={{ gap: nativeSpace[2] }}>
           <Text style={{ fontSize: 13, color: theme.text.secondary }}>{startedWords.message}</Text>
-          {startedWords.notMoved ? <Alert variant="info">{startedWords.notMoved}</Alert> : null}
+          {startedWords.notMoved?.map((line) => (
+            <Alert key={line} variant="info">
+              {line}
+            </Alert>
+          ))}
           <Text style={{ fontSize: 13, color: theme.text.secondary }}>
             Follow it on the group’s Processes page and in Needs you.
           </Text>

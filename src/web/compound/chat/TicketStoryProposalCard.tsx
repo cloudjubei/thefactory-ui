@@ -19,6 +19,7 @@ import {
 import type {
   TicketStoryFeatureView,
   TicketStoryPartView,
+  TicketStoryTicketView,
   TicketStoryProposalLayout,
   TicketStoryProposalView,
 } from '../../../headless/utils/ticketStoryProposalTypes'
@@ -192,6 +193,22 @@ function PartBlock({
   )
 }
 
+/** A ticket the proposal names: a link chip on the chat's ticket site, else its key. */
+function ProposalTicketChip({
+  ticket,
+  site,
+}: {
+  ticket: TicketStoryTicketView
+  site: Parameters<typeof ticketLinkOf>[1]
+}) {
+  const link = ticket.url ? ticketLinkOf(ticket.url, site) : undefined
+  return link ? (
+    <TicketLinkChip link={link} />
+  ) : (
+    <TicketChip view={ticketChipView({ key: ticket.key, url: ticket.url })} />
+  )
+}
+
 function PartRow({
   part,
   renderStory,
@@ -203,6 +220,7 @@ function PartRow({
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
       <ProjectChip label={part.projectTitle} nonActionable />
+      {part.ticketKey ? <span className="chip">{part.ticketKey}</span> : null}
       {story.kind === 'new' ? (
         <>
           <span className="shrink-0 rounded-full border border-(--border-subtle) px-1.5 py-px text-[10.5px] text-(--text-secondary)">
@@ -243,7 +261,6 @@ export default function TicketStoryProposalCard({
 }: TicketStoryProposalCardProps) {
   const [expanded, setExpanded] = useState(defaultExpanded)
   const site = useTicketLinks()?.site
-  const link = view.ticketUrl ? ticketLinkOf(view.ticketUrl, site) : undefined
   const folded = view.description
     ? collapsedMessage(
         view.description,
@@ -267,11 +284,9 @@ export default function TicketStoryProposalCard({
   return (
     <div className="flex min-w-0 flex-col gap-2.5 text-[12.5px]">
       <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-        {link ? (
-          <TicketLinkChip link={link} />
-        ) : view.ticketKey ? (
-          <TicketChip view={ticketChipView({ key: view.ticketKey, url: view.ticketUrl })} />
-        ) : null}
+        {view.tickets.map((ticket) => (
+          <ProposalTicketChip key={ticket.key} ticket={ticket} site={site} />
+        ))}
         <span className="flex-1" />
         <span className={`shrink-0 text-[11.5px] font-medium ${NOTE_TONE[view.outcome]}`}>
           {view.note}
@@ -280,6 +295,19 @@ export default function TicketStoryProposalCard({
       <span className="break-words text-[14px] leading-snug font-semibold text-(--text-primary)">
         {view.title}
       </span>
+      {view.references.length > 0 ? (
+        <div
+          className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1"
+          title={TICKET_STORY_PROPOSAL_TEXT.referencesHint}
+        >
+          <span className="text-[11.5px] text-(--text-muted)">
+            {TICKET_STORY_PROPOSAL_TEXT.references}
+          </span>
+          {view.references.map((ticket) => (
+            <ProposalTicketChip key={ticket.key} ticket={ticket} site={site} />
+          ))}
+        </div>
+      ) : null}
       {view.error ? (
         <span className="break-words text-(--status-stuck-soft-fg)">{view.error}</span>
       ) : null}

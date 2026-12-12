@@ -3,6 +3,8 @@
 // the ask the host raised, never from the agent's own description of it.
 
 import { SUPERVISOR_FINDING_KINDS } from 'thefactory-tools/constants'
+import { wordList } from './costDetails'
+import { ticketStoryProposalTicketKeys } from './ticketStoryProposal'
 import type {
   ProcessGroupBuildMode,
   SupervisorFindingKind,
@@ -622,7 +624,7 @@ function askCardView(grant: GrantLike): ToolAskCardView {
       ask: TICKET_STORY_PROPOSAL_ASK.ask,
       tag: TICKET_STORY_PROPOSAL_ASK.tag,
       headline: TICKET_STORY_PROPOSAL_ASK.headline(
-        text(args.ticketKey),
+        wordList(ticketStoryProposalTicketKeys(args)) || undefined,
         text(args.title) ?? TICKET_STORY_PROPOSAL_TEXT.untitled,
       ),
       consequence: TICKET_STORY_PROPOSAL_ASK.consequence,

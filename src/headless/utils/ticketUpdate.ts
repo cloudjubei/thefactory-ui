@@ -7,6 +7,7 @@ import type {
   TicketUpdateCardView,
   TicketUpdateChannel,
   TicketUpdateDraftView,
+  TicketUpdateInReviewMove,
   TicketUpdateInReviewView,
   TicketUpdateTemplate,
   TicketUpdatePhase,
@@ -24,15 +25,16 @@ function placeOf(channel: TicketUpdateChannel | undefined): string | undefined {
 }
 
 /**
- * The line a posted update shows about its ticket's move to in review: where
+ * The line a posted update shows about one ticket's move to in review: where
  * it moved, or why not with "Try again", or — once pressed — on its way at
- * once, then what came of it. Nothing when no move was tried. Pure.
+ * once, then what came of it. Only a refused move is tried again. Pure.
  */
-function inReviewView(state: TicketUpdateState): TicketUpdateInReviewView | undefined {
-  const inReview = state.data?.posted?.inReview
-  if (!inReview) return undefined
+function inReviewView(
+  inReview: TicketUpdateInReviewMove,
+  state: TicketUpdateState,
+): TicketUpdateInReviewView {
   const { ticketKey, move } = inReview
-  const retrying = !!state.retryingMove
+  const retrying = !!state.retryingMove && inReview.canRetry
   const line = retrying
     ? TICKET_UPDATE_COPY.moving(ticketKey, move.status)
     : (move.error ??
@@ -43,13 +45,13 @@ function inReviewView(state: TicketUpdateState): TicketUpdateInReviewView | unde
     canRetry: !retrying && inReview.canRetry,
     retrying,
     button: retrying ? TICKET_UPDATE_COPY.retryingMove : TICKET_UPDATE_COPY.retryMove,
-    ...(state.moveError ? { error: state.moveError } : {}),
+    ...(state.moveError && inReview.canRetry && !retrying ? { error: state.moveError } : {}),
   }
 }
 
-function withInReview(state: TicketUpdateState): { inReview?: TicketUpdateInReviewView } {
-  const inReview = inReviewView(state)
-  return inReview ? { inReview } : {}
+function withInReview(state: TicketUpdateState): { inReviewMoves?: TicketUpdateInReviewView[] } {
+  const moves = state.data?.posted?.inReviewMoves ?? []
+  return moves.length > 0 ? { inReviewMoves: moves.map((move) => inReviewView(move, state)) } : {}
 }
 
 function withInReviewPlan(state: TicketUpdateState): { inReviewPlan?: TicketUpdateInReviewView } {

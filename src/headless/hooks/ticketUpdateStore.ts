@@ -81,13 +81,15 @@ export class TicketUpdateStore {
   }
 
   /**
-   * Try again the ticket's move to in review the ticket tracker refused: on
+   * Try again the tickets' moves to in review the ticket tracker refused: on
    * its way at once, rolled back with why on a refusal; a second press while
    * it goes is the same press. Resolves `false` when refused or when no
    * refused move is offered again.
    */
   retryMove = (): Promise<boolean> => {
-    if (!this._state.data?.posted?.inReview?.canRetry) return Promise.resolve(false)
+    if (!this._state.data?.posted?.inReviewMoves?.some((move) => move.canRetry)) {
+      return Promise.resolve(false)
+    }
     this._retryingMove ??= this._retryMove().finally(() => {
       this._retryingMove = undefined
     })

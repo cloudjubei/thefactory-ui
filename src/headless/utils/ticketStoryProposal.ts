@@ -17,6 +17,7 @@ import type {
   TicketStoryProposalInput,
   TicketStoryProposalOutcome,
   TicketStoryProposalView,
+  TicketStoryTicketView,
 } from './ticketStoryProposalTypes'
 import { toolRowReason } from './toolPreview'
 
@@ -105,7 +106,21 @@ function outcomeOf(resultType: string | undefined, refused: boolean): TicketStor
 
 type RawPart = { projectId: string; story: TicketStoryPartStory; needs?: unknown }
 
-type PartPlan = Pick<TicketStoryPartView, 'features' | 'wait'>
+type PartPlan = Pick<TicketStoryPartView, 'features' | 'wait' | 'ticketKey'>
+
+const textList = (value: unknown): string[] =>
+  Array.isArray(value) ? value.flatMap((entry) => text(entry) ?? []) : []
+
+/**
+ * The tickets a `proposeTicketGroupStory` call takes, in order: its
+ * `ticketKeys`, else the lone `ticketKey` an agent may send. Pure.
+ */
+export function ticketStoryProposalTicketKeys(args: Record<string, unknown>): string[] {
+  const keys = textList(args.ticketKeys)
+  if (keys.length > 0) return keys
+  const lone = text(args.ticketKey)
+  return lone ? [lone] : []
+}
 
 function plannedFeatures(raw: unknown): TicketStoryFeatureView[] {
   const list = Array.isArray(raw) ? raw : []
@@ -133,7 +148,12 @@ function partPlans(raw: unknown): Map<string, PartPlan> {
     if (!projectId || plans.has(projectId)) continue
     const read = processWaitsForOf(part.waitsFor)
     const wait = 'waitsFor' in read ? processPlannedWaitView(read.waitsFor) : undefined
-    plans.set(projectId, { features: plannedFeatures(part.features), ...(wait ? { wait } : {}) })
+    const ticketKey = text(part.ticketKey)
+    plans.set(projectId, {
+      features: plannedFeatures(part.features),
+      ...(wait ? { wait } : {}),
+      ...(ticketKey ? { ticketKey } : {}),
+    })
   }
   return plans
 }
@@ -217,10 +237,10 @@ export function ticketStoryProposalView(input: TicketStoryProposalInput): Ticket
   const projectOfKey = (key: string) => keyed.find((k) => k.key === key)?.projectId ?? key
   const nameOf = (projectId: string) =>
     text(input.projects?.find((p) => p.id === projectId)?.title) ?? projectId
-  const ticketKey = text(args.ticketKey)
-  const ticketUrl = ticketKey
-    ? ticketUrlOnSite(input.site?.baseUrl, ticketKey, input.site?.provider)
-    : undefined
+  const ticketOf = (key: string): TicketStoryTicketView => {
+    const url = ticketUrlOnSite(input.site?.baseUrl, key, input.site?.provider)
+    return { key, ...(url ? { url } : {}) }
+  }
   const title =
     (created ? text(answer.title) : undefined) ??
     text(args.title) ??
@@ -236,8 +256,8 @@ export function ticketStoryProposalView(input: TicketStoryProposalInput): Ticket
     ? (refusal ?? toolRowReason(outcome === 'declined' ? 'not_allowed' : 'errored', input.result))
     : undefined
   return {
-    ...(ticketKey ? { ticketKey } : {}),
-    ...(ticketUrl ? { ticketUrl } : {}),
+    tickets: ticketStoryProposalTicketKeys(args).map(ticketOf),
+    references: textList(args.contextTicketKeys).map(ticketOf),
     title,
     ...(description ? { description } : {}),
     parts: raw.map(({ projectId, story }, at) => ({

@@ -33,6 +33,7 @@ import {
   MOVE_RESULT,
   NOT_A_TICKET_MESSAGE,
   STORY_PROPOSAL_ARGS,
+  STORY_PROPOSAL_TOGETHER_ARGS,
   STORY_PROPOSAL_CREATED,
   STORY_PROPOSAL_FEATURES_ARGS,
   STORY_PROPOSAL_LONG_ARGS,
@@ -228,6 +229,7 @@ const PROPOSALS: Record<
   { args: Record<string, unknown>; result?: unknown; resultType: string }
 > = {
   ask: { args: STORY_PROPOSAL_ARGS, resultType: 'require_confirmation' },
+  'two-tickets': { args: STORY_PROPOSAL_TOGETHER_ARGS, resultType: 'require_confirmation' },
   approved: { args: STORY_PROPOSAL_ARGS, result: STORY_PROPOSAL_CREATED, resultType: 'success' },
   refused: {
     args: STORY_PROPOSAL_ARGS,
@@ -283,7 +285,7 @@ function StoryProposal({
  * `azure-failed`); `&layout=line` for the arrow
  * line) and a ticket link (`?state=message`, `not-a-ticket`, `no-jira`, `sheet`,
  * `sheet-failed`, `loading`, `loaded`, `long` or `failed`; `&layout=compact`), and
- * a ticket's proposed group story (`?state=ask`, `approved`, `refused`, `long`,
+ * a ticket's proposed group story (`?state=ask`, `two-tickets`, `approved`, `refused`, `long`,
  * `many`, `features`, `waits`, `long-features`, `ready` or `refused-no-features`;
  * `&layout=steps`; `&open=1` to list every feature whole and opened).
  * Fixed sample data: no Jira or Azure DevOps is read.

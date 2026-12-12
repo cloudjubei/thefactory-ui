@@ -1387,6 +1387,10 @@ export {
   type TicketMoveFieldProps,
 } from './compound/chat/TicketMoveField'
 export {
+  default as TicketMoveFields,
+  type TicketMoveFieldsProps,
+} from './compound/chat/TicketMoveFields'
+export {
   default as LoomWalkthroughPanel,
   type LoomWalkthroughPanelProps,
 } from './compound/process/signoff/LoomWalkthroughPanel'
@@ -1707,6 +1711,14 @@ export {
   type GroupPlanGatePanelProps,
 } from './compound/process/GroupPlanGatePanel'
 export { default as GroupPlanGate, type GroupPlanGateProps } from './compound/process/GroupPlanGate'
+export {
+  default as GroupPlanActions,
+  type GroupPlanActionsProps,
+} from './compound/process/GroupPlanActions'
+export {
+  default as GroupPlanRemovedLegs,
+  type GroupPlanRemovedLegsProps,
+} from './compound/process/GroupPlanRemovedLegs'
 export { loadPdfjsDocument, renderPdfjsPage, type PdfjsDocument } from './utils/pdfjsDocument'
 export {
   default as AttachmentViewer,
@@ -1743,3 +1755,8 @@ export {
 } from './compound/chat/attachments/ChatFileViewingContext'
 export { pdfjsPagesLoader } from './compound/files/pdfjsPagesLoader'
 export { default as AttachedHtmlSettings } from './compound/settings/AttachedHtmlSettings'
+export {
+  default as TakeTogetherBar,
+  type TakeTogetherActions,
+  type TakeTogetherBarProps,
+} from './compound/groupStories/TakeTogetherBar'

@@ -63,6 +63,8 @@ export interface GroupTicketUpdate {
 export interface GroupTicketGroupStory {
   id: string
   title: string
+  /** Every ticket it takes, this one among them, in the order linked. */
+  ticketKeys: string[]
   parts: { projectId: string; storyId: string; title?: string; status?: string }[]
 }
 
@@ -189,7 +191,8 @@ export interface GroupTicketPageView {
     runs: GroupTicketRunView[]
   }
   pullRequests: GroupTicketPullRequestView[]
-  story?: GroupTicketGroupStory
+  /** Its group story; `ticketsLine` names every ticket it takes, when it takes more than this one. */
+  story?: GroupTicketGroupStory & { ticketsLine?: string }
   chats: GroupTicketChatView[]
   /** The newest reply waiting to start the review's next round. */
   reply?: ReviewReplyView

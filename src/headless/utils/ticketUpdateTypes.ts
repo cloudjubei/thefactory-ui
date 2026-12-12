@@ -16,11 +16,11 @@ export interface TicketUpdatePosted {
   ts: string
   permalink: string
   postedAt: string
-  /** What came of moving its ticket to the group's in-review status; absent when none was tried. */
-  inReview?: TicketUpdateInReviewMove
+  /** What came of moving each of its tickets to the group's in-review status, in the order linked; absent when none was tried. */
+  inReviewMoves?: TicketUpdateInReviewMove[]
 }
 
-/** Moving a posted update's ticket to the group's in-review status. */
+/** Moving one of a posted update's tickets to the group's in-review status. */
 export interface TicketUpdateInReviewMove {
   ticketKey: string
   /** When the move was last tried. */
@@ -40,16 +40,17 @@ export interface TicketUpdateInReviewMove {
   canRetry: boolean
 }
 
-/** What posting an update will do to its ticket, as the backend says before it is posted. */
+/** What posting an update will do to its tickets, as the backend says before it is posted. */
 export interface TicketUpdateInReviewPlan {
-  ticketKey: string
-  /** The group's in-review status: what posting moves the ticket to, unless `warning` says why not. */
+  /** Every ticket the work takes, each of which posting moves. */
+  ticketKeys: string[]
+  /** The group's in-review status: what posting moves the tickets to, unless `warning` says why not. */
   status?: string
   /** Why posting will not move the ticket, and how to have it moved, in a sentence. */
   warning?: string
 }
 
-/** The line under a posted update about its ticket's move to in review, with its "Try again". */
+/** A line under a posted update about one ticket's move to in review, with its "Try again". */
 export interface TicketUpdateInReviewView {
   /** Where the ticket moved, why it did not, or that it is moving now. */
   line: string
@@ -137,9 +138,9 @@ export interface TicketUpdateState {
   error: string | null
   /** The person's own words, once they typed any. */
   draft?: string
-  /** The ticket's move to in review is being tried again. */
+  /** The tickets' refused moves to in review are being tried again. */
   retryingMove?: boolean
-  /** Why the last "Try again" of that move failed. */
+  /** Why the last "Try again" of those moves failed. */
   moveError?: string | null
 }
 
@@ -159,8 +160,8 @@ export interface TicketUpdateDraftView {
   button: string
   postedLine?: string
   postedLink?: ProcessDeliveryLink
-  /** The ticket's move to in review once posted, when one was tried. */
-  inReview?: TicketUpdateInReviewView
+  /** Each ticket's move to in review once posted, in the order linked, when any was tried. */
+  inReviewMoves?: TicketUpdateInReviewView[]
   /** Before posting, for work with a ticket: where posting moves it, or why it will not. */
   inReviewPlan?: TicketUpdateInReviewView
   error?: string
@@ -191,8 +192,8 @@ export interface TicketUpdateCardView {
   button: string
   postedLine?: string
   postedLink?: ProcessDeliveryLink
-  /** The ticket's move to in review once posted, when one was tried. */
-  inReview?: TicketUpdateInReviewView
+  /** Each ticket's move to in review once posted, in the order linked, when any was tried. */
+  inReviewMoves?: TicketUpdateInReviewView[]
   /** Before posting, for work with a ticket: where posting moves it, or why it will not. */
   inReviewPlan?: TicketUpdateInReviewView
   error?: string

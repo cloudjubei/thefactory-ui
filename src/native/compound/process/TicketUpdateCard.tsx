@@ -175,7 +175,9 @@ export default function TicketUpdateCard({
         </View>
       )}
       {view.inReviewPlan ? <TicketInReviewLine view={view.inReviewPlan} /> : null}
-      {view.inReview ? <TicketInReviewLine view={view.inReview} onRetry={onRetryMove} /> : null}
+      {view.inReviewMoves?.map((move, i) => (
+        <TicketInReviewLine key={i} view={move} onRetry={onRetryMove} />
+      ))}
       {view.error ? <Alert>{view.error}</Alert> : null}
       <ConfirmDialog
         isOpen={confirming && view.canPost}
@@ -349,7 +351,9 @@ export function TicketUpdateDraftCard({
         </>
       )}
       {view.inReviewPlan ? <TicketInReviewLine view={view.inReviewPlan} /> : null}
-      {view.inReview ? <TicketInReviewLine view={view.inReview} onRetry={onRetryMove} /> : null}
+      {view.inReviewMoves?.map((move, i) => (
+        <TicketInReviewLine key={i} view={move} onRetry={onRetryMove} />
+      ))}
       {view.error ? <Alert>{view.error}</Alert> : null}
       <ConfirmDialog
         isOpen={confirming && view.canPost}

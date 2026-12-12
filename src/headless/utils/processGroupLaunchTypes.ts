@@ -54,8 +54,8 @@ export interface ProcessGroupLaunchPreview {
   legs: ProcessGroupLaunchLeg[]
   waves: string[][]
   problems: string[]
-  /** What launching would do to the group story's ticket. */
-  ticketMove?: TicketLaunchMove
+  /** What launching would do to each ticket the group story takes, in the order linked. */
+  ticketMoves?: TicketLaunchMove[]
   /** How its legs build on each other; absent, each merges before the next starts. */
   buildMode?: ProcessGroupBuildMode
 }

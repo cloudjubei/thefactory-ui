@@ -138,6 +138,7 @@ export const FAKE_NEW_PROJECT_PLAN: GetProcessGroupPlanResponse = {
       title: 'Use the video package',
       runId: 'run-plan-tools',
       status: 'parked',
+      standing: 'waiting',
       park: AT_GATE,
       plan: planned('leg-tools', [['f-use', 'Use thefactory-video ^0.1.0']]),
     },
@@ -148,6 +149,7 @@ export const FAKE_NEW_PROJECT_PLAN: GetProcessGroupPlanResponse = {
       title: 'Player from the video package',
       runId: 'run-plan-ui',
       status: 'parked',
+      standing: 'waiting',
       park: AT_GATE,
       plan: planned('leg-ui', [['f-player', 'Player reads from thefactory-video']]),
     },
@@ -192,6 +194,7 @@ export const FAKE_LEG_PLANNED_PLAN: GetProcessGroupPlanResponse = {
       title: 'Video in its own package',
       runId: 'run-plan-tools',
       status: 'parked',
+      standing: 'waiting',
       park: AT_GATE,
       plan: planned('leg-tools', [
         ['f-move', 'Move the video core into thefactory-video'],
@@ -205,6 +208,7 @@ export const FAKE_LEG_PLANNED_PLAN: GetProcessGroupPlanResponse = {
       title: 'Backend reads the package',
       runId: 'run-plan-backend',
       status: 'parked',
+      standing: 'waiting',
       park: AT_GATE,
       plan: planned('leg-backend', [
         ['f-read', 'Backend video imports come from thefactory-video'],

@@ -89,12 +89,13 @@ export interface GroupSignOffAttachment {
 
 /**
  * Complete at the sign-off: every pull request merged by its host, the repos
- * in conflict with their base resolved first, then the ticket moved. Offered
+ * in conflict with their base resolved first, then its tickets moved. Offered
  * only while every repo still to merge has its pull request open.
  */
 export interface GroupSignOffComplete {
   pullRequests: number
-  ticketKey?: string
+  /** Every ticket the group story takes, each of which it moves, in the order linked. */
+  ticketKeys?: string[]
   /** The status the group names for merged tickets. */
   moveTo?: string
   /** A Complete was asked and is being carried out. */

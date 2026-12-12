@@ -26,6 +26,12 @@ import type {
 } from '../utils/colleagueReviewStartTypes'
 import { GROUP_TICKETS_SEARCH_WAIT_MS, GROUP_TICKETS_TEXT } from '../utils/groupTicketConstants'
 import { GROUP_TICKET_TAB_ROW_TEXT } from '../utils/groupTicketTabConstants'
+import {
+  takeTogetherPlan,
+  withPickedTicket,
+  withReferencePicked,
+} from '../utils/ticketTakeTogether'
+import { TAKE_TOGETHER_TEXT } from '../utils/ticketTakeTogetherConstants'
 import { groupTicketShownTab } from '../utils/groupTicketTabs'
 import type { LaunchAgentPickMetadata } from '../utils/launchAgentPickTypes'
 import type { GroupTicketTabs } from '../utils/groupTicketTabTypes'
@@ -52,6 +58,8 @@ const EMPTY: GroupTicketsState = {
   search: { ...NOT_READ, query: '' },
   starting: undefined,
   startError: null,
+  picked: [],
+  references: '',
   reviewing: {},
   offers: {},
   offerError: null,
@@ -474,18 +482,25 @@ export class GroupTicketsStore {
   ): Promise<TicketPlanStarted | undefined> {
     if (this._state.starting) return undefined
     this._set({ starting: { key, action }, startError: null })
+    return this._opened(START[action](this._groupId, key), START_FAILED[action])
+  }
+
+  /** The chat opening: its ticket marked open once it answers; why it did not, with the lists read again, when refused. */
+  private async _opened(
+    opening: Promise<TicketPlanStarted>,
+    failed: string,
+    settled: Partial<GroupTicketsState> = {},
+  ): Promise<TicketPlanStarted | undefined> {
     try {
-      const started = await START[action](this._groupId, key)
+      const started = await opening
       this._set({
         ...this._eachSection((section) => withTicket(section, started.ticket)),
         starting: undefined,
+        ...settled,
       })
       return started
     } catch (err) {
-      this._set({
-        starting: undefined,
-        startError: extractErrorMessage(err, START_FAILED[action]),
-      })
+      this._set({ starting: undefined, startError: extractErrorMessage(err, failed) })
       await this.refresh()
       return undefined
     }
@@ -604,4 +619,46 @@ export class GroupTicketsStore {
   /** Open a ticket's planning chat; answers it, or `undefined` with why in `startError`. */
   plan = (ticketKey: string): Promise<TicketPlanStarted | undefined> =>
     this._start(ticketKey, 'plan')
+
+  /** Pick a ticket to take together, or unpick it: at once. */
+  togglePick = (ticketKey: string): void => {
+    this._set({ picked: withPickedTicket(this._state.picked, ticketKey) })
+  }
+
+  /** Unpick every ticket, the reference tickets typed with them. */
+  clearPicks = (): void => {
+    this._set({ picked: [], references: '' })
+  }
+
+  /** What is typed in the reference tickets field. */
+  setReferences = (text: string): void => {
+    this._set({ references: text })
+  }
+
+  /** Put a suggested reference ticket in place of the word being typed. */
+  pickReference = (ticketKey: string): void => {
+    this._set({ references: withReferencePicked(this._state.references, ticketKey) })
+  }
+
+  /**
+   * Take the picked tickets together: one plan, in the first one's chat, the
+   * rest taken with it and the reference tickets read for it. Every picked
+   * row shows it starting at once; once it opens the picks clear, and when
+   * refused they stay, with why. Answers the chat, or `undefined` when
+   * refused, with fewer than two picked, or while another chat opens.
+   */
+  planTogether = (): Promise<TicketPlanStarted | undefined> => {
+    const plan = takeTogetherPlan(this._state.picked, this._state.references)
+    if (!plan || this._state.starting) return Promise.resolve(undefined)
+    const { ticketKey, body } = plan
+    this._set({
+      starting: { key: ticketKey, action: 'plan', alsoKeys: body.alsoTicketKeys },
+      startError: null,
+    })
+    return this._opened(
+      startGroupTicketPlan(this._groupId, ticketKey, body),
+      TAKE_TOGETHER_TEXT.failed,
+      { picked: [], references: '' },
+    )
+  }
 }

@@ -3,10 +3,13 @@ import { Pressable, Text, View } from 'react-native'
 import {
   GROUP_PLAN_COPY,
   GROUP_PLAN_PHASE_LINES,
+  type GroupPlanAction,
+  type GroupPlanActionView,
   type GroupPlanLegRow,
   type GroupPlanOrderView,
   type GroupPlanPublishingField,
   type GroupPlanPhase,
+  type GroupPlanRemovedRow,
   type PlanGateOpenField,
   type StoryPlanDecision,
   type StoryPlanLayout,
@@ -14,7 +17,9 @@ import {
 import { nativeRadii } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
 import { IconClose } from '../../icons'
+import GroupPlanActions from './GroupPlanActions'
 import GroupPlanOrder from './GroupPlanOrder'
+import GroupPlanRemovedLegs from './GroupPlanRemovedLegs'
 import PlanGateDecisions from './PlanGateDecisions'
 import PlanGatePanel from './PlanGatePanel'
 
@@ -32,6 +37,14 @@ export type GroupPlanGatePanelProps = {
   decisions: StoryPlanDecision[]
   onDecide: (choice: StoryPlanDecision['choice'], note?: string) => void
   onAnswer?: (legId: string, questionId: string, answer: string) => void
+  /** Sends an action: on a story, named, or Run approved legs on the group; no action buttons when unset. */
+  onAction?: (action: GroupPlanAction, legId?: string) => void
+  /** Run approved legs, while the group is on hold with a story to start. */
+  runApproved?: GroupPlanActionView
+  /** The stories that left the group, with why. */
+  removed?: GroupPlanRemovedRow[]
+  /** The action whose question shows open at first — on its story, or on the group — as a press would open it. */
+  initialConfirm?: { action: GroupPlanAction; legId?: string }
   onOpenRun?: (row: GroupPlanLegRow) => void
   onOpenGroupRun?: () => void
   /** Closes the plan for good, once its group run ended without it; no close when unset. */
@@ -53,6 +66,10 @@ export default function GroupPlanGatePanel({
   decisions,
   onDecide,
   onAnswer,
+  onAction,
+  runApproved,
+  removed,
+  initialConfirm,
   onOpenRun,
   onOpenGroupRun,
   onDismiss,
@@ -131,6 +148,33 @@ export default function GroupPlanGatePanel({
             <Text style={{ flex: 1, fontSize: 12.5, fontWeight: '500', color: theme.text.primary }}>
               {row.title}
             </Text>
+            {row.standingLabel ? (
+              <Text
+                testID={`group-plan-standing-${row.standing}`}
+                style={{
+                  fontSize: 11,
+                  fontWeight: '500',
+                  borderRadius: nativeRadii.round,
+                  borderWidth: 1,
+                  paddingHorizontal: 8,
+                  paddingVertical: 1,
+                  overflow: 'hidden',
+                  ...(row.standing === 'approved'
+                    ? {
+                        color: status.done.softFg,
+                        backgroundColor: status.done.softBg,
+                        borderColor: status.done.softBorder,
+                      }
+                    : {
+                        color: status.stuck.softFg,
+                        backgroundColor: status.stuck.softBg,
+                        borderColor: status.stuck.softBorder,
+                      }),
+                }}
+              >
+                {row.standingLabel}
+              </Text>
+            ) : null}
             {onOpenRun ? (
               <Pressable accessibilityRole="button" onPress={() => onOpenRun(row)}>
                 <Text
@@ -159,8 +203,27 @@ export default function GroupPlanGatePanel({
               {...(initialOpen ? { initialOpen } : {})}
             />
           ) : null}
+          {onAction && row.actions.length > 0 ? (
+            <GroupPlanActions
+              actions={row.actions}
+              onAction={(action) => onAction(action, row.legId)}
+              {...(initialConfirm?.legId === row.legId
+                ? { initialConfirm: initialConfirm.action }
+                : {})}
+            />
+          ) : null}
         </View>
       ))}
+      {removed ? <GroupPlanRemovedLegs rows={removed} /> : null}
+      {onAction && runApproved ? (
+        <GroupPlanActions
+          actions={[runApproved]}
+          onAction={(action) => onAction(action)}
+          {...(initialConfirm && !initialConfirm.legId
+            ? { initialConfirm: initialConfirm.action }
+            : {})}
+        />
+      ) : null}
       <PlanGateDecisions decisions={decisions} onDecide={onDecide} />
       {error ? <Text style={{ fontSize: 12, color: status.stuck.softFg }}>{error}</Text> : null}
     </View>

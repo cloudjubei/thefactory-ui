@@ -36,6 +36,7 @@ import { NO_TICKET_RUNS } from './ticketRunStateConstants'
 import type { TicketRunIndex } from './ticketRunStateTypes'
 import type { ReviewMergeJob } from './colleagueReviewMergeTypes'
 import { timeAgo } from './time'
+import { wordList } from './costDetails'
 
 /** The runs a page reads the ticket's run from, kept live, and the merges of its review run. */
 export interface GroupTicketPageRuns {
@@ -254,7 +255,17 @@ export function groupTicketPageView(
       ...(pr.state ? { state: GROUP_TICKET_PR_STATE_VIEW[pr.state] } : {}),
       ...(pr.checks ? { checks: GROUP_TICKET_PR_CHECKS_VIEW[pr.checks] } : {}),
     })),
-    ...(story ? { story: { ...story, parts: story.parts.map((part) => ({ ...part })) } } : {}),
+    ...(story
+      ? {
+          story: {
+            ...story,
+            parts: story.parts.map((part) => ({ ...part })),
+            ...(story.ticketKeys.length > 1
+              ? { ticketsLine: TEXT.takes(wordList(story.ticketKeys)) }
+              : {}),
+          },
+        }
+      : {}),
     chats: [...chats]
       .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
       .map((chat) => ({

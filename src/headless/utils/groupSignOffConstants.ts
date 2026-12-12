@@ -211,12 +211,12 @@ export const GROUP_SIGN_OFF_COMPLETE_TEXT = {
   label: 'Complete',
   does: (
     pullRequests: number,
-    ticketKey?: string,
+    tickets?: string,
     moveTo?: string,
     bringsIn?: { baseRef: string; repos: string },
   ) => {
     const merges = plural(pullRequests, 'pull request')
-    const move = ticketKey && moveTo ? `, then moves ${ticketKey} to ${moveTo}` : ''
+    const move = tickets && moveTo ? `, then moves ${tickets} to ${moveTo}` : ''
     return bringsIn
       ? `Brings ${bringsIn.baseRef} into ${bringsIn.repos} first, then merges ${merges}${move}`
       : `Merges ${merges}${move}`
@@ -225,9 +225,9 @@ export const GROUP_SIGN_OFF_COMPLETE_TEXT = {
   badge: 'Completing',
   starting: 'Completing…',
   resolving: (repos: string) => `Resolving conflicts in ${repos}, then merging…`,
-  merging: (pullRequests: number, ticketKey?: string, moveTo?: string) =>
-    ticketKey && moveTo
-      ? `Merging ${plural(pullRequests, 'pull request')}, then moving ${ticketKey} to ${moveTo}…`
+  merging: (pullRequests: number, tickets?: string, moveTo?: string) =>
+    tickets && moveTo
+      ? `Merging ${plural(pullRequests, 'pull request')}, then moving ${tickets} to ${moveTo}…`
       : `Merging ${plural(pullRequests, 'pull request')}…`,
   failed: 'Complete did not go through.',
   hold: 'Hold',
@@ -243,14 +243,14 @@ export const GROUP_SIGN_OFF_COMPLETE_TEXT = {
 /** Merging a run that awaits review without the reviewers: Complete, offered on the review's card. */
 export const GROUP_HANDOFF_MERGE_TEXT = {
   label: 'Merge it myself',
-  does: (bases: string, pullRequests: number, ticketKey?: string, moveTo?: string) => {
+  does: (bases: string, pullRequests: number, tickets?: string, moveTo?: string) => {
     const merges =
       pullRequests === 1
         ? 'the pull request'
         : pullRequests === 2
           ? 'both pull requests'
           : `all ${pullRequests} pull requests`
-    const move = ticketKey && moveTo ? `, then moves ${ticketKey} to ${moveTo}` : ''
+    const move = tickets && moveTo ? `, then moves ${tickets} to ${moveTo}` : ''
     return `Brings in ${bases}, resolves conflicts, merges ${merges}${move}`
   },
   confirmTitle: 'Merge it yourself?',

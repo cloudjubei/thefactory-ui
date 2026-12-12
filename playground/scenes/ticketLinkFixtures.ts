@@ -169,7 +169,7 @@ export const NOT_A_TICKET_MESSAGE = `None of these is a ticket here: [ZPH-780](h
 /** What an agent passes `proposeTicketGroupStory`. The project ids read as names: no project list is loaded. */
 export const STORY_PROPOSAL_ARGS = {
   groupId: 'g-acme',
-  ticketKey: 'ZPH-780',
+  ticketKeys: ['ZPH-780'],
   title: 'Renew the session before a long upload',
   description:
     'Renew the session **before** an upload starts, so a long upload never outlives it.\n\n- The backend gives uploads a renewal call.\n- Admin shows when a session was last renewed.',
@@ -178,6 +178,20 @@ export const STORY_PROPOSAL_ARGS = {
     { projectId: 'Admin', newStoryTitle: 'Show the last session renewal' },
   ],
   needs: { Admin: ['Backend'] },
+}
+
+/** Two tickets taken together, a part each, with a spec ticket read for the plan only. */
+export const STORY_PROPOSAL_TOGETHER_ARGS = {
+  groupId: 'g-acme',
+  ticketKeys: ['ZPH-790', 'ZPH-791'],
+  contextTicketKeys: ['ZPH-776'],
+  title: 'V1 : Actions Widget',
+  description:
+    'The actions widget on both phones, built from the spec attached to ZPH-776.\n\n- Android carries ZPH-790.\n- iOS carries ZPH-791.',
+  parts: [
+    { projectId: 'Android', newStoryTitle: 'Actions widget on Android', ticketKey: 'ZPH-790' },
+    { projectId: 'iOS', newStoryTitle: 'Actions widget on iOS', ticketKey: 'ZPH-791' },
+  ],
 }
 
 export const STORY_PROPOSAL_CREATED = {

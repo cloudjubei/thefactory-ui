@@ -80,13 +80,19 @@ const MOVE_REFUSED: TicketUpdateInReviewMove = {
   canRetry: true,
 }
 
-/** A post with what came of moving its ticket to in review. */
-const postedWith = (inReview: TicketUpdateInReviewMove) => ({
+const SECOND_MOVED: TicketUpdateInReviewMove = {
+  ...MOVED_IN_REVIEW,
+  ticketKey: 'ABC-124',
+  move: { ...MOVED_IN_REVIEW.move, detail: 'Moved ABC-124 to In Review' },
+}
+
+/** A post with what came of moving each of its tickets to in review. */
+const postedWith = (...inReviewMoves: TicketUpdateInReviewMove[]) => ({
   channel: 'C0SHOP',
   ts: '1763640000.000400',
   permalink: 'https://example.slack.com/archives/C0SHOP/p1763640000000400',
   postedAt: '2026-11-20T12:00:00.000Z',
-  inReview,
+  inReviewMoves,
 })
 
 export const TICKET_UPDATE_STATES = {
@@ -169,17 +175,26 @@ export const TICKET_UPDATE_STATES = {
   }),
   'ticket-moves': held({
     ...READY,
-    inReviewPlan: { ticketKey: 'ABC-123', status: 'In Review' },
+    inReviewPlan: { ticketKeys: ['ABC-123'], status: 'In Review' },
   }),
   'ticket-not-moved': held({
     ...READY,
     inReviewPlan: {
-      ticketKey: 'ABC-123',
+      ticketKeys: ['ABC-123'],
       warning:
         'Posting won’t move ABC-123 to in review: the group names no in-review status. Set one on its Tickets tab.',
     },
   }),
+  'tickets-move': held({
+    ...READY,
+    inReviewPlan: { ticketKeys: ['ABC-123', 'ABC-124'], status: 'In Review' },
+  }),
   'moved-in-review': held({ ...READY, posted: postedWith(MOVED_IN_REVIEW) }),
+  'moves-per-ticket': held({ ...READY, posted: postedWith(SECOND_MOVED, MOVE_REFUSED) }),
+  'moves-per-ticket-retrying': held(
+    { ...READY, posted: postedWith(SECOND_MOVED, MOVE_REFUSED) },
+    { retryingMove: true },
+  ),
   'move-refused': held({ ...READY, posted: postedWith(MOVE_REFUSED) }),
   'move-retrying': held({ ...READY, posted: postedWith(MOVE_REFUSED) }, { retryingMove: true }),
   'move-retry-refused': held(
@@ -270,6 +285,21 @@ export const TICKET_UPDATE_STATE_TEXT: Record<
     title: 'Trying the move again',
     description:
       'Shown at once on Try again: the line says it is moving, and a second press does nothing.',
+  },
+  'tickets-move': {
+    title: 'Posting moves two tickets',
+    description:
+      'Work that takes two tickets together: the line before posting names both, as posting moves each to in review.',
+  },
+  'moves-per-ticket': {
+    title: 'A move per ticket',
+    description:
+      'Posted for two tickets: one row per ticket in the order linked. ABC-124 moved; ABC-123 was refused, with Try again on its own row.',
+  },
+  'moves-per-ticket-retrying': {
+    title: 'Retrying the refused one',
+    description:
+      'Try again pressed: the refused ticket shows its move on its way at once; the one that moved stays as it is.',
   },
   'move-retry-refused': {
     title: 'The retry was refused',
