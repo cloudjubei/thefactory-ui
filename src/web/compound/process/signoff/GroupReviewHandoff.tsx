@@ -22,6 +22,7 @@ import { ConfirmDialog } from '../../../primitives/Modal'
 import SignOffAttachedFiles from '../SignOffAttachedFiles'
 import SignOffAttachmentFlags from '../SignOffAttachmentFlags'
 import SignOffMessageEditor from '../SignOffMessageEditor'
+import TicketInReviewLine from '../TicketInReviewLine'
 
 /**
  * The Slack review handoff: the post word for word, its files — a file left
@@ -173,6 +174,7 @@ export default function GroupReviewHandoff({
           ) : null}
         </details>
       ) : null}
+      {view.inReviewPlan ? <TicketInReviewLine view={view.inReviewPlan} /> : null}
       {view.retryWithRisk && !pending ? <Alert variant="info">{copy.retryRisk}</Alert> : null}
       {view.action === 'resume-tracking' || pending === 'resume-tracking' ? (
         <Button

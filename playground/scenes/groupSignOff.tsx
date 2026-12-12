@@ -1278,11 +1278,15 @@ export const GROUP_SIGN_OFF_SCENES: Scene[] = [
         ...(id === 'attachments-remove-confirm' ? { overlay: true } : {}),
         description:
           HANDOFF_ATTACHMENT_NOTES[id] ??
-          (id === 'merge-myself'
-            ? 'Playground server snapshot of a run awaiting review that Complete is offered on. Merge it myself asks first, then shows the Complete under way. Nothing is merged.'
-            : id.startsWith('posted-myself') || id === 'recording-own'
-              ? 'Playground server snapshot of “I posted it myself”: with a message link the post is kept as the person’s (ticket moves, replies watched); without one, the note says neither happens. No Slack messages are sent.'
-              : 'Playground server snapshot. Send simulates a refusal, Retry and I posted it myself start review tracking. No Slack messages are sent.'),
+          (id === 'ticket-moves'
+            ? 'Playground server snapshot. Above Send, one quiet line says where sending moves the ticket. No Slack messages are sent.'
+            : id === 'ticket-not-moved'
+              ? 'Playground server snapshot. Above Send, a warning line says sending won’t move the ticket, why, and where to set it. Send stays available. No Slack messages are sent.'
+              : id === 'merge-myself'
+                ? 'Playground server snapshot of a run awaiting review that Complete is offered on. Merge it myself asks first, then shows the Complete under way. Nothing is merged.'
+                : id.startsWith('posted-myself') || id === 'recording-own'
+                  ? 'Playground server snapshot of “I posted it myself”: with a message link the post is kept as the person’s (ticket moves, replies watched); without one, the note says neither happens. No Slack messages are sent.'
+                  : 'Playground server snapshot. Send simulates a refusal, Retry and I posted it myself start review tracking. No Slack messages are sent.'),
         render: () => page(<ReviewHandoffBoard key={id} id={id} />),
       })),
       {

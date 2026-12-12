@@ -632,6 +632,38 @@ describe('groupSignOffScreen', () => {
     ).toBeUndefined()
   })
 
+  it('says before sending what sending does to the ticket, and nothing once it was posted', () => {
+    const warning =
+      'Posting won’t move ABC-1 to in review: the group names no in-review status. Set one on its Tickets tab.'
+    const shown = (delivery: 'ready' | 'blocked' | 'posted', inReviewPlan?: object) =>
+      groupSignOffScreen(
+        data({
+          reviewHandoff: {
+            offered: true,
+            delivery,
+            problems: delivery === 'blocked' ? ['Check Slack.'] : [],
+            text: 'Review this',
+            ...(inReviewPlan ? { inReviewPlan } : {}),
+          } as never,
+        }),
+        state(),
+        nameOf,
+      ).reviewHandoff
+    expect(shown('ready', { ticketKey: 'ABC-1', warning })?.inReviewPlan).toMatchObject({
+      line: warning,
+      failed: true,
+    })
+    expect(shown('blocked', { ticketKey: 'ABC-1', status: 'In Review' })?.inReviewPlan).toEqual({
+      line: TICKET_UPDATE_COPY.postingMoves('ABC-1', 'In Review'),
+      failed: false,
+      canRetry: false,
+      retrying: false,
+      button: '',
+    })
+    expect(shown('ready')).not.toHaveProperty('inReviewPlan')
+    expect(shown('posted', { ticketKey: 'ABC-1', warning })).not.toHaveProperty('inReviewPlan')
+  })
+
   it('withholds “I posted it myself” while a handoff request is pending', () => {
     const screen = groupSignOffScreen(
       data({

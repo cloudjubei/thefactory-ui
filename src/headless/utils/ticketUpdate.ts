@@ -1,5 +1,6 @@
 import { signOffOutputSegments } from './groupSignOff'
 import { ticketUpdateCardFile } from './ticketUpdateFile'
+import { ticketUpdateInReviewPlanView } from './ticketUpdateInReviewPlan'
 import { TICKET_UPDATE_COPY } from './ticketUpdateConstants'
 import { resolveResourceNav } from './resourceNav'
 import type {
@@ -49,6 +50,11 @@ function inReviewView(state: TicketUpdateState): TicketUpdateInReviewView | unde
 function withInReview(state: TicketUpdateState): { inReview?: TicketUpdateInReviewView } {
   const inReview = inReviewView(state)
   return inReview ? { inReview } : {}
+}
+
+function withInReviewPlan(state: TicketUpdateState): { inReviewPlan?: TicketUpdateInReviewView } {
+  const inReviewPlan = ticketUpdateInReviewPlanView(state.data?.inReviewPlan, !!state.data?.posted)
+  return inReviewPlan ? { inReviewPlan } : {}
 }
 
 /**
@@ -107,6 +113,7 @@ export function ticketUpdateCard(state: TicketUpdateState): TicketUpdateCardView
       ? { postedLink: { label: TICKET_UPDATE_COPY.openPost, url: posted.permalink } }
       : {}),
     ...withInReview(state),
+    ...withInReviewPlan(state),
     ...(state.error ? { error: state.error } : {}),
     confirm: {
       title: TICKET_UPDATE_COPY.confirmTitle(named),
@@ -177,6 +184,7 @@ export function ticketUpdateDraftCard(state: TicketUpdateState): TicketUpdateDra
       ? { postedLink: { label: TICKET_UPDATE_COPY.openPost, url: posted.permalink } }
       : {}),
     ...withInReview(state),
+    ...withInReviewPlan(state),
     ...(state.error ? { error: state.error } : {}),
     confirm: {
       title: TICKET_UPDATE_COPY.confirmTitle(named),

@@ -89,6 +89,8 @@ export const REVIEW_HANDOFF_CASES = [
   'attachments-uncited',
   'attachments-add',
   'attachments-added',
+  'ticket-moves',
+  'ticket-not-moved',
 ] as const
 export type ReviewHandoffCase = (typeof REVIEW_HANDOFF_CASES)[number]
 
@@ -209,6 +211,18 @@ export function reviewHandoffFixture(id: ReviewHandoffCase): GroupSignOffData {
                     permalink: OWN_POST_LINK,
                     postedAt: '2026-12-11T10:00:00.000Z',
                     byHand: true,
+                  },
+                }
+              : {}),
+            ...(id === 'ticket-moves'
+              ? { inReviewPlan: { ticketKey: 'ENG-214', status: 'In Review' } }
+              : {}),
+            ...(id === 'ticket-not-moved'
+              ? {
+                  inReviewPlan: {
+                    ticketKey: 'ENG-214',
+                    warning:
+                      'Posting won’t move ENG-214 to in review: the group names no in-review status. Set one on its Tickets tab.',
                   },
                 }
               : {}),

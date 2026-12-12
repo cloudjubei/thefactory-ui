@@ -33,6 +33,7 @@ export const TICKET_UPDATE_COPY = {
   moved: (detail: string) => `${detail}.`,
   movedTo: (ticketKey: string, status: string) => `${ticketKey} is in ${status}`,
   moving: (ticketKey: string, status: string) => `Moving ${ticketKey} to ${status}…`,
+  postingMoves: (ticketKey: string, status: string) => `Posting moves ${ticketKey} to ${status}.`,
   retryMove: 'Try again',
   retryingMove: 'Trying again…',
   moveFailed: 'The ticket could not be moved.',

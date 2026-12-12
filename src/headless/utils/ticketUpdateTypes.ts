@@ -40,6 +40,15 @@ export interface TicketUpdateInReviewMove {
   canRetry: boolean
 }
 
+/** What posting an update will do to its ticket, as the backend says before it is posted. */
+export interface TicketUpdateInReviewPlan {
+  ticketKey: string
+  /** The group's in-review status: what posting moves the ticket to, unless `warning` says why not. */
+  status?: string
+  /** Why posting will not move the ticket, and how to have it moved, in a sentence. */
+  warning?: string
+}
+
 /** The line under a posted update about its ticket's move to in review, with its "Try again". */
 export interface TicketUpdateInReviewView {
   /** Where the ticket moved, why it did not, or that it is moving now. */
@@ -99,6 +108,8 @@ export interface TicketUpdateData {
   posted?: TicketUpdatePosted
   /** A person may post their own words now: where they start from. */
   edit?: TicketUpdateEdit
+  /** Not posted yet, for work with a ticket: what posting will do to it. */
+  inReviewPlan?: TicketUpdateInReviewPlan
 }
 
 /** The note a ticket update is written from: a group's note, or a project's. */
@@ -150,6 +161,8 @@ export interface TicketUpdateDraftView {
   postedLink?: ProcessDeliveryLink
   /** The ticket's move to in review once posted, when one was tried. */
   inReview?: TicketUpdateInReviewView
+  /** Before posting, for work with a ticket: where posting moves it, or why it will not. */
+  inReviewPlan?: TicketUpdateInReviewView
   error?: string
   confirm: { title: string; body: string; confirm: string; cancel: string }
 }
@@ -180,6 +193,8 @@ export interface TicketUpdateCardView {
   postedLink?: ProcessDeliveryLink
   /** The ticket's move to in review once posted, when one was tried. */
   inReview?: TicketUpdateInReviewView
+  /** Before posting, for work with a ticket: where posting moves it, or why it will not. */
+  inReviewPlan?: TicketUpdateInReviewView
   error?: string
   confirm: { title: string; body: string; confirm: string; cancel: string }
 }

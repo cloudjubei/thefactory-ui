@@ -692,7 +692,7 @@ export type FeatureMovedTo = {
 
 export type Feature = {
   id: string
-  status: 'pending' | 'in_progress' | 'reviewable' | 'done' | 'blocked' | 'deferred' | 'moved'
+  status: Status
   title: string
   description: string
   context: Array<string>
@@ -6242,7 +6242,7 @@ export type ChatContextArguments = {
   }
   feature?: {
     id: string
-    status: 'pending' | 'in_progress' | 'reviewable' | 'done' | 'blocked' | 'deferred' | 'moved'
+    status: Status
     title: string
     description: string
     context: Array<string>
@@ -6571,7 +6571,7 @@ export type ChatContextArgumentsFeature = {
   }
   feature: {
     id: string
-    status: 'pending' | 'in_progress' | 'reviewable' | 'done' | 'blocked' | 'deferred' | 'moved'
+    status: Status
     title: string
     description: string
     context: Array<string>
@@ -6707,7 +6707,7 @@ export type ChatContextArgumentsAgentRunFeature = {
   }
   feature: {
     id: string
-    status: 'pending' | 'in_progress' | 'reviewable' | 'done' | 'blocked' | 'deferred' | 'moved'
+    status: Status
     title: string
     description: string
     context: Array<string>
@@ -15163,7 +15163,7 @@ export type FeatureRequestWaitSide = {
   features: Array<{
     id: string
     title: string
-    status: 'pending' | 'in_progress' | 'reviewable' | 'done' | 'blocked' | 'deferred' | 'moved'
+    status: Status
     blockers?: Array<string>
     questions?: Array<FeatureQuestion>
   }>
@@ -15258,7 +15258,7 @@ export type FeatureRequestPatch = {
 export type FeatureRequestOutcomeInput = {
   features?: Array<{
     title: string
-    status: 'pending' | 'in_progress' | 'reviewable' | 'done' | 'blocked' | 'deferred' | 'moved'
+    status: Status
     questions?: Array<FeatureQuestion>
   }>
   review?: {
@@ -17308,7 +17308,7 @@ export type GroupStoryPartStory = {
     blockers?: Array<string>
   } & {
     features: Array<{
-      status: 'pending' | 'in_progress' | 'reviewable' | 'done' | 'blocked' | 'deferred' | 'moved'
+      status: Status
       blockers?: Array<string>
     }>
   }
@@ -29166,6 +29166,13 @@ export type ProjectAppSettingsLayers = {
     | unknown
 }
 
+export type ProjectAppNavLink = {
+  view: string
+  params?: {
+    [key: string]: string
+  }
+}
+
 export type FailingTestsSource = {
   testSuites?: Array<VerificationTestSuite>
   testSuitesOmitted?: number
@@ -34195,6 +34202,9 @@ export type CreateProductRecordResult = {
 }
 
 export type ProductRecordPatch = {
+  identity?: {
+    [key: string]: unknown
+  }
   summary?: string
   description?: string
   composition?: {
@@ -34215,6 +34225,9 @@ export type UpdateProductRecordParams = {
   spec: ProductTypeSpec
   key: string
   patch?: {
+    identity?: {
+      [key: string]: unknown
+    }
     summary?: string
     description?: string
     composition?: {
@@ -40829,7 +40842,7 @@ export type AwaitedWorkObservation = {
     status: Status
     features: Array<{
       id: string
-      status: 'pending' | 'in_progress' | 'reviewable' | 'done' | 'blocked' | 'deferred' | 'moved'
+      status: Status
       followUp?: 'code-review'
     }>
   }
@@ -41181,7 +41194,7 @@ export type AgentStory = Story & {
 export type FeatureSummary = {
   id: string
   title: string
-  status: 'pending' | 'in_progress' | 'reviewable' | 'done' | 'blocked' | 'deferred' | 'moved'
+  status: Status
 }
 
 export type StorySummary = {
@@ -41429,7 +41442,7 @@ export type StoryBlockerWait = {
 export type WorkableFeature = {
   id: string
   title: string
-  status: 'pending' | 'in_progress' | 'reviewable' | 'done' | 'blocked' | 'deferred' | 'moved'
+  status: Status
   blockers?: Array<string>
   kind?: 'design' | 'code'
 }
@@ -63362,6 +63375,17 @@ export type GetProcessRunTicketUpdateResponses = {
         projectId?: string
       }
     }
+    inReviewPlan?: {
+      ticketKey: string
+      /**
+       * The group’s in-review status: what posting moves the ticket to, unless `warning` says why not.
+       */
+      status?: string
+      /**
+       * Why posting will not move the ticket, and how to have it moved, in a sentence.
+       */
+      warning?: string
+    }
   }
 }
 
@@ -63540,6 +63564,17 @@ export type PostProcessRunTicketUpdateResponses = {
         projectId?: string
       }
     }
+    inReviewPlan?: {
+      ticketKey: string
+      /**
+       * The group’s in-review status: what posting moves the ticket to, unless `warning` says why not.
+       */
+      status?: string
+      /**
+       * Why posting will not move the ticket, and how to have it moved, in a sentence.
+       */
+      warning?: string
+    }
   }
 }
 
@@ -63702,6 +63737,17 @@ export type RetryProcessRunTicketUpdateInReviewMoveResponses = {
          */
         projectId?: string
       }
+    }
+    inReviewPlan?: {
+      ticketKey: string
+      /**
+       * The group’s in-review status: what posting moves the ticket to, unless `warning` says why not.
+       */
+      status?: string
+      /**
+       * Why posting will not move the ticket, and how to have it moved, in a sentence.
+       */
+      warning?: string
     }
   }
 }
@@ -65561,6 +65607,17 @@ export type GetProcessGroupSignOffResponses = {
           projectId?: string
         }
       }
+      inReviewPlan?: {
+        ticketKey: string
+        /**
+         * The group’s in-review status: what posting moves the ticket to, unless `warning` says why not.
+         */
+        status?: string
+        /**
+         * Why posting will not move the ticket, and how to have it moved, in a sentence.
+         */
+        warning?: string
+      }
       delivery:
         | 'ready'
         | 'manual-only'
@@ -66130,6 +66187,17 @@ export type SignOffProcessGroupRunResponses = {
           projectId?: string
         }
       }
+      inReviewPlan?: {
+        ticketKey: string
+        /**
+         * The group’s in-review status: what posting moves the ticket to, unless `warning` says why not.
+         */
+        status?: string
+        /**
+         * Why posting will not move the ticket, and how to have it moved, in a sentence.
+         */
+        warning?: string
+      }
       delivery:
         | 'ready'
         | 'manual-only'
@@ -66693,6 +66761,17 @@ export type DeliverProcessGroupReviewHandoffResponses = {
            */
           projectId?: string
         }
+      }
+      inReviewPlan?: {
+        ticketKey: string
+        /**
+         * The group’s in-review status: what posting moves the ticket to, unless `warning` says why not.
+         */
+        status?: string
+        /**
+         * Why posting will not move the ticket, and how to have it moved, in a sentence.
+         */
+        warning?: string
       }
       delivery:
         | 'ready'
@@ -68247,6 +68326,17 @@ export type RetryProcessGroupPullRequestsResponses = {
           projectId?: string
         }
       }
+      inReviewPlan?: {
+        ticketKey: string
+        /**
+         * The group’s in-review status: what posting moves the ticket to, unless `warning` says why not.
+         */
+        status?: string
+        /**
+         * Why posting will not move the ticket, and how to have it moved, in a sentence.
+         */
+        warning?: string
+      }
       delivery:
         | 'ready'
         | 'manual-only'
@@ -68813,6 +68903,17 @@ export type BringInProcessGroupPushedCommitsResponses = {
           projectId?: string
         }
       }
+      inReviewPlan?: {
+        ticketKey: string
+        /**
+         * The group’s in-review status: what posting moves the ticket to, unless `warning` says why not.
+         */
+        status?: string
+        /**
+         * Why posting will not move the ticket, and how to have it moved, in a sentence.
+         */
+        warning?: string
+      }
       delivery:
         | 'ready'
         | 'manual-only'
@@ -69371,6 +69472,17 @@ export type RemoveProcessGroupSignOffAttachmentResponses = {
           projectId?: string
         }
       }
+      inReviewPlan?: {
+        ticketKey: string
+        /**
+         * The group’s in-review status: what posting moves the ticket to, unless `warning` says why not.
+         */
+        status?: string
+        /**
+         * Why posting will not move the ticket, and how to have it moved, in a sentence.
+         */
+        warning?: string
+      }
       delivery:
         | 'ready'
         | 'manual-only'
@@ -69910,6 +70022,17 @@ export type GetProcessGroupRunTicketUpdateResponses = {
         projectId?: string
       }
     }
+    inReviewPlan?: {
+      ticketKey: string
+      /**
+       * The group’s in-review status: what posting moves the ticket to, unless `warning` says why not.
+       */
+      status?: string
+      /**
+       * Why posting will not move the ticket, and how to have it moved, in a sentence.
+       */
+      warning?: string
+    }
   }
 }
 
@@ -70088,6 +70211,17 @@ export type PostProcessGroupRunTicketUpdateResponses = {
         projectId?: string
       }
     }
+    inReviewPlan?: {
+      ticketKey: string
+      /**
+       * The group’s in-review status: what posting moves the ticket to, unless `warning` says why not.
+       */
+      status?: string
+      /**
+       * Why posting will not move the ticket, and how to have it moved, in a sentence.
+       */
+      warning?: string
+    }
   }
 }
 
@@ -70250,6 +70384,17 @@ export type RetryProcessGroupRunTicketUpdateInReviewMoveResponses = {
          */
         projectId?: string
       }
+    }
+    inReviewPlan?: {
+      ticketKey: string
+      /**
+       * The group’s in-review status: what posting moves the ticket to, unless `warning` says why not.
+       */
+      status?: string
+      /**
+       * Why posting will not move the ticket, and how to have it moved, in a sentence.
+       */
+      warning?: string
     }
   }
 }
@@ -70967,6 +71112,17 @@ export type AttachProcessGroupLegPullRequestResponses = {
           projectId?: string
         }
       }
+      inReviewPlan?: {
+        ticketKey: string
+        /**
+         * The group’s in-review status: what posting moves the ticket to, unless `warning` says why not.
+         */
+        status?: string
+        /**
+         * Why posting will not move the ticket, and how to have it moved, in a sentence.
+         */
+        warning?: string
+      }
       delivery:
         | 'ready'
         | 'manual-only'
@@ -71533,6 +71689,17 @@ export type ResolveProcessGroupLegBaseResponses = {
            */
           projectId?: string
         }
+      }
+      inReviewPlan?: {
+        ticketKey: string
+        /**
+         * The group’s in-review status: what posting moves the ticket to, unless `warning` says why not.
+         */
+        status?: string
+        /**
+         * Why posting will not move the ticket, and how to have it moved, in a sentence.
+         */
+        warning?: string
       }
       delivery:
         | 'ready'
@@ -72395,6 +72562,17 @@ export type AskForProcessGroupRunTicketFeedbackChangesResponses = {
            */
           projectId?: string
         }
+      }
+      inReviewPlan?: {
+        ticketKey: string
+        /**
+         * The group’s in-review status: what posting moves the ticket to, unless `warning` says why not.
+         */
+        status?: string
+        /**
+         * Why posting will not move the ticket, and how to have it moved, in a sentence.
+         */
+        warning?: string
       }
       delivery:
         | 'ready'

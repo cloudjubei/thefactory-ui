@@ -167,6 +167,18 @@ export const TICKET_UPDATE_STATES = {
   refused: held(READY, {
     error: 'Slack did not post the update (Slack chat.postMessage: not_in_channel).',
   }),
+  'ticket-moves': held({
+    ...READY,
+    inReviewPlan: { ticketKey: 'ABC-123', status: 'In Review' },
+  }),
+  'ticket-not-moved': held({
+    ...READY,
+    inReviewPlan: {
+      ticketKey: 'ABC-123',
+      warning:
+        'Posting won’t move ABC-123 to in review: the group names no in-review status. Set one on its Tickets tab.',
+    },
+  }),
   'moved-in-review': held({ ...READY, posted: postedWith(MOVED_IN_REVIEW) }),
   'move-refused': held({ ...READY, posted: postedWith(MOVE_REFUSED) }),
   'move-retrying': held({ ...READY, posted: postedWith(MOVE_REFUSED) }, { retryingMove: true }),
@@ -237,7 +249,17 @@ export const TICKET_UPDATE_STATE_TEXT: Record<
   'moved-in-review': {
     title: 'Posted, the ticket moved to In Review',
     description:
-      'The group names an in-review status in its Slack settings, so posting moved the ticket there; one quiet line under where it went. A group that names none moves nothing and the card says nothing.',
+      'The group names an in-review status in its Slack settings, so posting moved the ticket there; one quiet line under where it went. A group that names none moves nothing, and the card warns of that before posting.',
+  },
+  'ticket-moves': {
+    title: 'Ready to post, the ticket moves with it',
+    description:
+      'Before posting, one quiet line under Post says where posting moves the ticket: the group’s in-review status.',
+  },
+  'ticket-not-moved': {
+    title: 'Ready to post, the ticket won’t move',
+    description:
+      'The group names no in-review status, so posting would move nothing: a line in the status colour says so and where to set it, before anything is sent. Post stays available.',
   },
   'move-refused': {
     title: 'Posted, the ticket did not move',

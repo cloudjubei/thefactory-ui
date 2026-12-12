@@ -1,4 +1,4 @@
-import type { TicketUpdateCardFile } from './ticketUpdateTypes'
+import type { TicketUpdateCardFile, TicketUpdateInReviewView } from './ticketUpdateTypes'
 import type { GetProcessGroupSignOffResponse, TicketRecording } from '../api/generated/types.gen'
 import type { TicketPost, TicketPostView } from './ticketPostTypes'
 import type {
@@ -131,6 +131,8 @@ export type GroupReviewHandoffView = {
   ownPostRecorded?: 'linked' | 'unlinked'
   /** The files it goes out with, each to open from its chip. */
   attachments?: { label: string; files: readonly TicketUpdateCardFile[] }
+  /** Before it is sent, for work with a ticket: where sending moves it, or why it will not. */
+  inReviewPlan?: TicketUpdateInReviewView
 }
 
 /** What `GET /process-group-runs/:id/sign-off` answers. */
