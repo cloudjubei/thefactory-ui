@@ -238,7 +238,7 @@
     "roles": {
       "thefactory-ui": "ui",
       "thefactory-overseer-web": "app",
-      "overseer-local": "app",
+      "thefactory-overseer-desktop": "app",
       "thefactory-overseer-mobile": "app"
     }
   }

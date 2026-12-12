@@ -133,6 +133,9 @@ export function showcaseProjectsValue(): ProjectsContextValue {
     activeProject: FAKE_PROJECTS[0],
     setActiveProjectId: () => undefined,
     refresh: async () => undefined,
+    projectRenames: [],
+    isRenamesLoaded: true,
+    subscribeProjectRenamed: () => () => undefined,
   }
 }
 

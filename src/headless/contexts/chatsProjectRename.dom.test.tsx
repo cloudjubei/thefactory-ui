@@ -20,6 +20,9 @@ const llm = vi.hoisted(() => {
 })
 
 const wsHandlers = vi.hoisted(() => new Map<string, (data: unknown) => void>())
+const renameListeners = vi.hoisted(
+  () => new Set<(rename: { fromId: string; toId: string }) => void>(),
+)
 
 const api = vi.hoisted(() => ({
   abortChatCompletion: vi.fn(),
@@ -101,6 +104,13 @@ vi.mock('./ProjectsContext', async (importOriginal) => {
       ({ projectId: 'p1', project: { id: 'p1', title: 'P' } }) as ReturnType<
         typeof actual.useActiveProject
       >,
+    useProjectsOptional: () =>
+      ({
+        subscribeProjectRenamed: (listener: (rename: { fromId: string; toId: string }) => void) => {
+          renameListeners.add(listener)
+          return () => renameListeners.delete(listener)
+        },
+      }) as unknown as ReturnType<typeof actual.useProjectsOptional>,
   }
 })
 
@@ -120,14 +130,17 @@ function memoryStorage(): SyncKVStorage & { values: Map<string, string> } {
   }
 }
 
-function emit(event: string, data: unknown) {
-  act(() => wsHandlers.get(event)?.(data))
+function renamed(rename: { fromId: string; toId: string }) {
+  act(() => {
+    for (const listener of renameListeners) listener(rename)
+  })
 }
 
 describe('ChatsProvider on a project rename', () => {
   beforeEach(() => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     wsHandlers.clear()
+    renameListeners.clear()
     for (const fn of Object.values(api)) fn.mockReset()
     api.listChatSummaries.mockResolvedValue({ data: [] })
     api.getChatsSettings.mockResolvedValue({ data: {} })
@@ -148,11 +161,19 @@ describe('ChatsProvider on a project rename', () => {
     return hook
   }
 
+  it('stops moving drafts once unmounted', async () => {
+    const storage = memoryStorage()
+    const hook = await mount(storage)
+    expect(renameListeners.size).toBe(1)
+    hook.unmount()
+    expect(renameListeners.size).toBe(0)
+  })
+
   it('moves a draft still being typed to the new chat key and never writes it back', async () => {
     const storage = memoryStorage()
     const hook = await mount(storage)
     act(() => hook.result.current.setDraft(OLD, 'half a message'))
-    emit('projects:updated', { action: 'renamed', projectId: 'p9', previousProjectId: 'p1' })
+    renamed({ fromId: 'p1', toId: 'p9' })
     await act(async () => {
       vi.advanceTimersByTime(1000)
     })
@@ -163,11 +184,11 @@ describe('ChatsProvider on a project rename', () => {
     expect(storage.values.has(chatDraftStorageKey(OLD_KEY))).toBe(false)
   })
 
-  it('leaves drafts alone on any other project change', async () => {
+  it('leaves drafts alone on a rename of another project', async () => {
     const storage = memoryStorage()
     const hook = await mount(storage)
     act(() => hook.result.current.setDraft(OLD, 'kept'))
-    emit('projects:updated', { action: 'updated', projectId: 'p1' })
+    renamed({ fromId: 'p2', toId: 'p9' })
     await act(async () => {
       vi.advanceTimersByTime(1000)
     })
