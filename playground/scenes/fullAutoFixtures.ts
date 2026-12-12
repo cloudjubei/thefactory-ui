@@ -292,7 +292,6 @@ export function fullAutoRecord(which: FullAutoCase | 'all'): SupervisorRecord {
   return {
     scope: { kind: 'project', projectId: PROJECT },
     enabled: false,
-    agent: false,
     actions,
   }
 }
@@ -360,7 +359,6 @@ export function useFullAutoSupervisor(): UseSupervisor {
     view: supervisorPanelView(fullAutoRecord('all'), fullAutoStops('all'), { undoing: undone }),
     loading: false,
     setEnabled: () => {},
-    setFallbackModel: () => {},
     toggle: () => {},
     refresh: () => {},
     undo: (id: string) => setUndone((now) => [...now, id]),

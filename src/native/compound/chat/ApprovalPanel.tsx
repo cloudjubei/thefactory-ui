@@ -76,10 +76,7 @@ import {
   launchPlanningDefault,
   launchPlanningMetadata,
   launchManagerAsked,
-  launchSupervisorAsked,
   useLaunchManager,
-  launchSupervisorChoice,
-  launchSupervisorMetadata,
   launchPlanningOffered,
   launchWorstCaseLine,
   processStatisticsLine,
@@ -119,8 +116,6 @@ import AlreadyDoneNote from './AlreadyDoneNote'
 import LaunchCapsFields from './LaunchCapsFields'
 import LaunchFakeDataChoice from './LaunchFakeDataChoice'
 import LaunchPlanFirstToggle from './LaunchPlanFirstToggle'
-import { RunSupervisorSwitch } from '../process/RunSupervisorSwitch'
-import LaunchSupervisorHint from './LaunchSupervisorHint'
 import LaunchManagerChip from './LaunchManagerChip'
 import LaunchFeatureList from './LaunchFeatureList'
 import LaunchWaitFields from './LaunchWaitFields'
@@ -318,7 +313,6 @@ function ToolApprovalPanel({
   const [mode, setMode] = useState<WorkLaunchMode>(summary.mode ?? 'process')
   const inChat = mode === 'chat'
   const [planningPick, setPlanningPick] = useState<boolean | undefined>(undefined)
-  const [supervisorPick, setSupervisorPick] = useState<boolean | undefined>(undefined)
   // The story process — the agent's, until a suggestion the person used changes it.
   const [processPick, setProcessPick] = useState<string | undefined>(summary.processId)
   const story = isLaunch && summary.storyId ? getStory(summary.storyId) : undefined
@@ -453,9 +447,6 @@ function ToolApprovalPanel({
         planningDefault,
       )
   const planningMeta = launchPlanningMetadata(planning, planningAsked, planningDefault)
-  const supervisorAsked = launchSupervisorAsked(runProposalArgs(grant))
-  const supervisor = launchSupervisorChoice(supervisorPick, supervisorAsked)
-  const supervisorMeta = launchSupervisorMetadata(supervisor, supervisorAsked)
   const runChipSlot = launchModelChipSlotOf(chipSlot, summary)
   const manager = useLaunchManager({
     ...(projectId ? { scope: { kind: 'project' as const, projectId } } : {}),
@@ -574,7 +565,6 @@ function ToolApprovalPanel({
                   ...(decision === 'once' && pickMeta ? pickMeta : {}),
                   ...(decision === 'once' && fakeDataMeta ? fakeDataMeta : {}),
                   ...(decision === 'once' ? planningMeta : {}),
-                  ...(decision === 'once' ? supervisorMeta : {}),
                   ...(decision === 'once' ? manager.metadata : {}),
                   ...(decision === 'once' ? launchWaitsForMetadata(waitDrafts) : {}),
                 }
@@ -790,11 +780,7 @@ function ToolApprovalPanel({
                 </View>
               </Tooltip>
             )}
-            {inChat ? null : (
-              <RunSupervisorSwitch on={supervisor} disabled={busy} onSwitch={setSupervisorPick} />
-            )}
           </View>
-          {inChat ? null : <LaunchSupervisorHint on={supervisor} />}
           {inChat ? null : (
             <TurnLimitField
               {...turnLimitStart}

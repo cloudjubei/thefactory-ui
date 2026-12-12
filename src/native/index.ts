@@ -1496,6 +1496,10 @@ export {
 } from './compound/supervisor/SupervisorDrawer'
 export { default as QueueChip, type QueueChipProps } from './compound/supervisor/QueueChip'
 export {
+  default as StopFindingCard,
+  type StopFindingCardProps,
+} from './compound/supervisor/StopFindingCard'
+export {
   default as FullAutoCard,
   FullAutoChecks,
   type FullAutoCardProps,
@@ -1508,14 +1512,6 @@ export {
   default as LaunchPlanFirstToggle,
   type LaunchPlanFirstToggleProps,
 } from './compound/chat/LaunchPlanFirstToggle'
-export {
-  RunSupervisorSwitch,
-  type RunSupervisorSwitchProps,
-} from './compound/process/RunSupervisorSwitch'
-export {
-  default as LaunchSupervisorHint,
-  type LaunchSupervisorHintProps,
-} from './compound/chat/LaunchSupervisorHint'
 export { RunManagerChip, type RunManagerChipProps } from './compound/process/RunManagerChip'
 export {
   default as LaunchManagerChip,

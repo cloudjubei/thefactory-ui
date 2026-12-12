@@ -6,7 +6,7 @@ import type {
   ProcessRunModel,
 } from 'thefactory-tools/types'
 
-import type { LaunchAgentPick } from './launchAgentPickTypes'
+import type { LaunchAgentPick, LaunchModelChipSlot } from './launchAgentPickTypes'
 import type { LaunchLimitFieldView } from './processLaunchCapsTypes'
 
 /** What the person typed in each of the manager's limits, empty included. */
@@ -54,3 +54,10 @@ export type LaunchManagerMetadataInput = {
 }
 
 export type LaunchManagerMetadata = { manager?: ProcessManagerSettingsInput }
+
+/** The fallback model row the manager chip shows where its defaults are kept: the slot, its line, and clearing it. */
+export type LaunchManagerFallbackRow = {
+  slot: LaunchModelChipSlot
+  line: string
+  onClear?: () => void
+}

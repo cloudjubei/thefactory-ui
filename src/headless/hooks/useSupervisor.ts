@@ -1,12 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { ProcessRunModel, WorkQueueScope } from 'thefactory-tools/types'
-import { sameProcessRunModel } from 'thefactory-tools/utils'
+import type { WorkQueueScope } from 'thefactory-tools/types'
 
 import { extractErrorMessage } from '../api/errorMessage'
 import {
   readScopeStops,
   readSupervisor,
-  setSupervisorFallback,
   switchSupervisor,
   undoSupervisorAction,
 } from '../api/supervisorApi'
@@ -18,7 +16,7 @@ import type { HeldShown, SupervisorShown } from '../utils/supervisorQueueCacheTy
 import { supervisorCache, supervisorQueueCacheKey } from './supervisorQueueCache'
 
 export type UseSupervisorOptions = {
-  /** Told why a switch or a fallback model was refused, after it was taken back. */
+  /** Told why a switch was refused, after it was taken back. */
   onError?: (message: string) => void
 }
 
@@ -29,8 +27,6 @@ export type UseSupervisor = {
   error?: string
   /** Switch the scope shown on or off at once; the same value again sends nothing, nor does a switch drawn for a scope no longer shown. */
   setEnabled: (enabled: boolean) => void
-  /** The Overseer's only: set the model a credit stop moves a run to at once, `null` clearing it; the same model again sends nothing. */
-  setFallbackModel: (model: ProcessRunModel | null) => void
   toggle: () => void
   refresh: () => void
   /** Undo an answer full auto gave: shown undone at once, taken back when refused; one already undone, or not full auto's, sends nothing. */
@@ -39,9 +35,8 @@ export type UseSupervisor = {
 
 /**
  * The supervisor of a project, a group or the whole Overseer: its switch, what
- * it did, and the stops it hands over with their answers ready; the
- * Overseer's also its fallback model. The switch and the fallback show at
- * once and are taken back when refused; each goes to the scope of the render
+ * it did, and the stops it hands over with their answers ready. The switch
+ * shows at once and is taken back when refused; each goes to the scope of the render
  * it was drawn in, and only while that scope is still the one shown. A read on
  * its way when a change is sent or answered is dropped and read again after,
  * and reads asked for while one is on its way make one more read. What each
@@ -73,7 +68,6 @@ export function useSupervisor(
   const read = useRef(0)
   const reading = useRef<{ key: string; again: boolean } | null>(null)
   const switching = useRef(0)
-  const falling = useRef(0)
 
   const update = useCallback(
     (key: string, next: (before: SupervisorShown | undefined) => SupervisorShown | undefined) => {
@@ -164,35 +158,6 @@ export function useSupervisor(
     [scope, scopeKey, update, fence],
   )
 
-  const setFallbackModel = useCallback(
-    (model: ProcessRunModel | null) => {
-      if (!scopeKey || scopeKey !== scopeKeyRef.current) return
-      const latest = supervisorCache.get(scopeKey)
-      const current = latest && supervisorPanelView(latest.record, [], latest.picks).fallback
-      if (!current || sameProcessRunModel(current.model, model ?? undefined)) return
-      const at = ++falling.current
-      fence()
-      update(scopeKey, (s) => s && { ...s, picks: { ...s.picks, fallback: model } })
-      setSupervisorFallback(model)
-        .then((answer) => {
-          if (at !== falling.current) return
-          fence()
-          update(
-            scopeKey,
-            (s) => s && { ...s, record: answer, picks: { ...s.picks, fallback: undefined } },
-          )
-        })
-        .catch((err: unknown) => {
-          if (at === falling.current) {
-            fence()
-            update(scopeKey, (s) => s && { ...s, picks: { ...s.picks, fallback: undefined } })
-          }
-          onErrorRef.current?.(extractErrorMessage(err, SUPERVISOR_PANEL_COPY.fallbackFailed))
-        })
-    },
-    [scopeKey, update, fence],
-  )
-
   const undo = useCallback(
     (actionId: string) => {
       if (!scope || !scopeKey || scopeKey !== scopeKeyRef.current) return
@@ -235,7 +200,6 @@ export function useSupervisor(
     loading,
     ...(error ? { error } : {}),
     setEnabled,
-    setFallbackModel,
     toggle,
     refresh,
     undo,

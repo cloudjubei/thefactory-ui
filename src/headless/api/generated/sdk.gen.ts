@@ -1867,9 +1867,6 @@ import type {
   SetProcessGroupRecordingLinkData,
   SetProcessGroupRecordingLinkErrors,
   SetProcessGroupRecordingLinkResponses,
-  SetProcessGroupRunSupervisorData,
-  SetProcessGroupRunSupervisorErrors,
-  SetProcessGroupRunSupervisorResponses,
   SetProcessRunCleanupItemData,
   SetProcessRunCleanupItemErrors,
   SetProcessRunCleanupItemResponses,
@@ -1882,9 +1879,6 @@ import type {
   SetProcessRunSlotCapData,
   SetProcessRunSlotCapErrors,
   SetProcessRunSlotCapResponses,
-  SetProcessRunSupervisorData,
-  SetProcessRunSupervisorErrors,
-  SetProcessRunSupervisorResponses,
   SetProcessRunTurnLimitData,
   SetProcessRunTurnLimitErrors,
   SetProcessRunTurnLimitResponses,
@@ -4049,24 +4043,6 @@ export const finishProcessRunStepByHand = <ThrowOnError extends boolean = false>
     },
   })
 
-export const setProcessRunSupervisor = <ThrowOnError extends boolean = false>(
-  options: Options<SetProcessRunSupervisorData, ThrowOnError>,
-) =>
-  (options.client ?? client).put<
-    SetProcessRunSupervisorResponses,
-    SetProcessRunSupervisorErrors,
-    ThrowOnError
-  >({
-    responseType: 'json',
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/process-runs/{runId}/supervisor',
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      ...options.headers,
-    },
-  })
-
 export const dismissProcessRunPlanApproved = <ThrowOnError extends boolean = false>(
   options: Options<DismissProcessRunPlanApprovedData, ThrowOnError>,
 ) =>
@@ -4604,24 +4580,6 @@ export const dismissProcessGroupRunPlan = <ThrowOnError extends boolean = false>
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/process-group-runs/{groupRunId}/plan/dismiss',
     ...options,
-  })
-
-export const setProcessGroupRunSupervisor = <ThrowOnError extends boolean = false>(
-  options: Options<SetProcessGroupRunSupervisorData, ThrowOnError>,
-) =>
-  (options.client ?? client).put<
-    SetProcessGroupRunSupervisorResponses,
-    SetProcessGroupRunSupervisorErrors,
-    ThrowOnError
-  >({
-    responseType: 'json',
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/process-group-runs/{groupRunId}/supervisor',
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      ...options.headers,
-    },
   })
 
 export const previewProcessGroupRun = <ThrowOnError extends boolean = false>(

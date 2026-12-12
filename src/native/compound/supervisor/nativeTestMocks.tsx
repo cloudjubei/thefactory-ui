@@ -64,7 +64,7 @@ type Viewed = {
   accessibilityRole?: string
 }
 
-/** The react-native parts the supervisor drawer, its button, the queue chip and the story plan review use, as DOM, for their tests. */
+/** The react-native parts the supervisor drawer — its manager defaults included — its button, the queue chip and the story plan review use, as DOM, for their tests. */
 export const reactNativeMock = {
   View: MockView,
   ScrollView: MockScrollView,
@@ -107,6 +107,24 @@ export const reactNativeMock = {
     >
       {children}
     </button>
+  ),
+  TextInput: ({
+    value,
+    placeholder,
+    accessibilityLabel,
+    onChangeText,
+  }: {
+    value?: string
+    placeholder?: string
+    accessibilityLabel?: string
+    onChangeText?: (text: string) => void
+  }) => (
+    <input
+      value={value ?? ''}
+      placeholder={placeholder}
+      aria-label={accessibilityLabel}
+      onChange={(event) => onChangeText?.(event.target.value)}
+    />
   ),
   Switch: ({
     value,

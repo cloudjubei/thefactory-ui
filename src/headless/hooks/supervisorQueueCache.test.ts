@@ -15,7 +15,7 @@ const QUEUE: WorkQueueShown = {
   queue: { scope: PROJECT, entries: [], states: {}, titles: {}, wheres: {}, candidates: [] },
 }
 const SUPERVISOR: SupervisorShown = {
-  record: { scope: GROUP, enabled: true, agent: true, actions: [] },
+  record: { scope: GROUP, enabled: true, actions: [] },
   stops: [],
   picks: {},
 }

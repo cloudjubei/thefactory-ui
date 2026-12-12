@@ -40,13 +40,12 @@ export const FAKE_SUPERVISOR_ACTIONS: readonly FakeAction[] = [
     result: 'The run started with planning.',
   },
   {
-    id: 'fake-act-asked',
+    id: 'fake-act-woke-manager',
     at: FAKE_AT_MS - 8 * MINUTE,
-    kind: 'agent-asked',
-    what: 'Looked into the sign-off of “Android story”',
-    runId: 'run-mobile-sign-off',
-    projectId: 'thefactory-overseer-mobile',
-    result: 'Send it back, with that answer ready.',
+    kind: 'woke-manager',
+    what: 'Woke the manager of “Sign-in redirect”: this stop needs judgement.',
+    runId: 'run-web-parked',
+    projectId: 'thefactory-overseer-web',
   },
   {
     id: FAKE_SUPERVISOR_FULL_AUTO_ID,
@@ -81,7 +80,14 @@ export const FAKE_SUPERVISOR_ACTIONS: readonly FakeAction[] = [
 
 type FakeStopPark = Pick<
   FakeStop,
-  'parkedAt' | 'reason' | 'stepId' | 'stepName' | 'detail' | 'forPerson'
+  | 'parkedAt'
+  | 'reason'
+  | 'stepId'
+  | 'stepName'
+  | 'detail'
+  | 'forPerson'
+  | 'managerAsked'
+  | 'managerFinding'
 >
 
 const stopOf = (runId: string, stop: FakeStopPark): FakeStop => {
@@ -108,6 +114,19 @@ export const FAKE_SUPERVISOR_STOPS: readonly FakeStop[] = [
     stepId: 'checks',
     stepName: 'Checks',
     detail: 'main fails its own checks.',
+    managerAsked: true,
+    managerFinding: {
+      kind: 'ask',
+      question: 'main fails its own checks before this run’s change. Fix main first, or carry on?',
+      readyAnswer: 'Fix main first',
+      options: ['Fix main first', 'Carry on'],
+      recommendation: 'The same two tests fail on main at 3ebadba8; carrying on hides the break.',
+      evidence: [
+        { kind: 'commit', ref: '3ebadba8', label: 'main @ 3ebadba8' },
+        { kind: 'step', ref: 'checks', label: 'Checks, attempt 2' },
+      ],
+      at: FAKE_AT_MS - 5 * MINUTE,
+    },
     forPerson: {
       question: 'main fails its own checks before this run’s change. Fix main first, or carry on?',
       recommended: {
@@ -145,11 +164,3 @@ export const FAKE_SUPERVISOR_STOPS: readonly FakeStop[] = [
     },
   }),
 ]
-
-/** The model the Overseer moves a run that ran out of credits to, as a fresh fake server holds it. */
-export const FAKE_SUPERVISOR_FALLBACK: NonNullable<GetProjectSupervisorResponse['fallbackModel']> =
-  {
-    runner: 'cli',
-    cli: 'claude-code',
-    model: 'claude-sonnet-5-5',
-  }

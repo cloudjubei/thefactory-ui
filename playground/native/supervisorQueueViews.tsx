@@ -4,7 +4,7 @@ import {
   FilesProvider,
   runProposalAskView,
   runProposalView,
-  supervisorFindingView,
+  stopFindingOfPlan,
   toolAskWithFinding,
   useProjects,
 } from 'thefactory-ui/headless'
@@ -89,10 +89,9 @@ function Drawer({ which }: { which: SupervisorDrawerCase }) {
       queue={queue}
       {...rest}
       onOpenRun={noop}
-      onOpenChat={noop}
       onAnswer={noop}
       onOpenWork={noop}
-      renderFallbackChip={(slot) => <ModelChip {...boardLaunchChipProps(slot)} />}
+      renderModelChip={(slot) => <ModelChip {...boardLaunchChipProps(slot)} />}
     />
   )
 }
@@ -202,7 +201,7 @@ function NeedsYou() {
       <RunNeedsYouCard
         tone="review"
         where={<Text style={{ fontSize: 12, color: theme.text.secondary }}>Plan gate</Text>}
-        finding={supervisorFindingView(IMAGES_FINDING)}
+        finding={stopFindingOfPlan(IMAGES_FINDING)}
       >
         <Text style={{ fontSize: 15, color: theme.text.primary }}>The plan waits for you.</Text>
       </RunNeedsYouCard>

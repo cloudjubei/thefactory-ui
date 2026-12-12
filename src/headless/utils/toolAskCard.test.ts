@@ -390,7 +390,7 @@ describe('toolAskCardView — chats, files and deletes', () => {
   })
 
   it('leads a supervisor’s ask with what was found, its full text behind Why, never repeated as the headline', () => {
-    const finding = { kind: 'already-built', summary: 'On dev in 4f2a.', from: 'call', at: 1 }
+    const finding = { summary: 'On dev in 4f2a.', at: 1 }
     const view = toolAskCardView({
       label: 'setRunModel',
       toolName: 'setRunModel',
@@ -404,10 +404,13 @@ describe('toolAskCardView — chats, files and deletes', () => {
       },
     })
     expect(view.finding).toEqual({
-      alreadyBuilt: true,
-      label: 'Already built',
-      summary: 'On dev in 4f2a.',
-      why: 'Commit 4f2a sends images to each CLI.',
+      kind: 'already-built',
+      source: 'plan',
+      lead: 'Already built',
+      line: 'On dev in 4f2a.',
+      detail: 'Commit 4f2a sends images to each CLI.',
+      options: [],
+      evidence: [],
     })
     expect(view.headline).toBe('Use setRunModel')
     expect(view.why).toBeUndefined()
@@ -425,13 +428,21 @@ describe('toolAskCardView — chats, files and deletes', () => {
       detail: {
         detail: 'Delete “Dark mode”.',
         why: 'The planner’s question points here.',
-        finding: { kind: 'recommend', summary: 'A duplicate of s2.', from: 'text', at: 1 },
+        finding: {
+          kind: 'ask',
+          question: 'A duplicate of s2. Delete it?',
+          readyAnswer: 'Delete it',
+          options: ['Delete it', 'Keep both'],
+          recommendation: 'Same features, same plan.',
+          evidence: [{ kind: 'story', ref: 's2' }],
+          at: 1,
+        },
       },
     })
     expect(view).toMatchObject({
       headline: 'Delete “Dark mode”.',
       why: 'Duplicate.',
-      finding: { alreadyBuilt: false, summary: 'A duplicate of s2.' },
+      finding: { kind: 'ask', source: 'manager', line: 'A duplicate of s2. Delete it?' },
     })
   })
 
@@ -811,16 +822,19 @@ describe('toolAskWithFinding', () => {
         tool: 'decideRunGate',
         detail: { gateName: 'Plan approval', effect: 'Reject at Plan approval.' },
         why: 'The planner flagged it already built.',
-        finding: { kind: 'already-built', summary: 'On dev in 4f2a.', from: 'plan', at: 1 },
+        finding: { summary: 'On dev in 4f2a.', at: 1 },
       },
     }
     expect(toolAskWithFinding(card, grant)).toEqual({
       ...card,
       finding: {
-        alreadyBuilt: true,
-        label: 'Already built',
-        summary: 'On dev in 4f2a.',
-        why: 'The planner flagged it already built.',
+        kind: 'already-built',
+        source: 'plan',
+        lead: 'Already built',
+        line: 'On dev in 4f2a.',
+        detail: 'The planner flagged it already built.',
+        options: [],
+        evidence: [],
       },
     })
     expect(toolAskWithFinding(card, { label: 'x', detail: {} })).toBe(card)
