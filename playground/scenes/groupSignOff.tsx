@@ -471,7 +471,6 @@ type Board = {
   onDeliverHandoff?: ComponentProps<typeof GroupSignOff>['onDeliverHandoff']
   demo?: ReactNode
   outputActions?: SignOffOutputActions
-  handoffFlags?: ComponentProps<typeof GroupSignOff>['handoffFlags']
   handoffAdd?: ComponentProps<typeof GroupSignOff>['handoffAdd']
   onComplete?: () => Promise<boolean>
   onRemoveAttachment?: (evidenceId: string) => Promise<boolean>
@@ -494,7 +493,6 @@ function signOffBoard({
   onDeliverHandoff,
   demo,
   outputActions = actions,
-  handoffFlags,
   handoffAdd,
   onComplete = refused,
   onRemoveAttachment,
@@ -505,7 +503,6 @@ function signOffBoard({
       screen={groupSignOffScreen(view, held, nameOf)}
       outputs={chipsOf(view, held)}
       outputActions={outputActions}
-      {...(handoffFlags ? { handoffFlags } : {})}
       {...(handoffAdd ? { handoffAdd } : {})}
       onDecide={refused}
       onDeliverHandoff={onDeliverHandoff}
@@ -534,6 +531,22 @@ function signOffBoard({
   )
 }
 
+/** What the attachments cases of the review handoff show: one Remove per file, on the attachment list. */
+const HANDOFF_ATTACHMENT_NOTES: Partial<Record<ReviewHandoffCase, string>> = {
+  attachments:
+    'The preview’s files are tiles with Full screen only; each file’s one Remove is on the attachment list below. Remove asks first, then leaves the file out of the sign-off and drops its citations from the message, at once; its record stays filed.',
+  'attachments-remove-confirm':
+    'Remove on the attachment list asks first, naming the file: the pull requests and the Slack post leave it out and the messages stop citing it. Keep changes nothing.',
+  'attachments-removing':
+    'Confirmed: the walkthrough is gone at once from the list and from the preview’s files, before the host answers.',
+  'attachments-removed':
+    'The walkthrough was removed: out of the list and the preview’s files, and its line dropped from the message.',
+  'attachments-flagged':
+    'The screenshot was removed, but its sentence keeps words: that line is flagged under the files with Edit message, until the message is saved.',
+  'attachments-flagged-editing':
+    'Edit open on a message whose removed file’s line keeps words: the flag sits on top of the editor.',
+}
+
 function ReviewHandoffBoard({ id }: { id: ReviewHandoffCase }) {
   const demo = useReviewHandoffDemo(id)
   return (
@@ -544,7 +557,8 @@ function ReviewHandoffBoard({ id }: { id: ReviewHandoffCase }) {
         onDeliverHandoff: demo.deliver,
         onComplete: demo.complete,
         outputActions: demo.outputActions,
-        ...(demo.flags ? { handoffFlags: demo.flags } : {}),
+        ...(demo.removeAttachment ? { onRemoveAttachment: demo.removeAttachment } : {}),
+        ...(demo.removeConfirming ? { removeConfirming: demo.removeConfirming } : {}),
         handoffAdd: { upload: HANDOFF_UPLOAD, ...(demo.addOpen ? { open: true } : {}) },
       })}
     </OnFixtures>
@@ -1261,12 +1275,14 @@ export const GROUP_SIGN_OFF_SCENES: Scene[] = [
       ...REVIEW_HANDOFF_CASES.map((id) => ({
         id: `handoff-${id}`,
         title: `Review handoff · ${id}`,
+        ...(id === 'attachments-remove-confirm' ? { overlay: true } : {}),
         description:
-          id === 'merge-myself'
+          HANDOFF_ATTACHMENT_NOTES[id] ??
+          (id === 'merge-myself'
             ? 'Playground server snapshot of a run awaiting review that Complete is offered on. Merge it myself asks first, then shows the Complete under way. Nothing is merged.'
             : id.startsWith('posted-myself') || id === 'recording-own'
               ? 'Playground server snapshot of “I posted it myself”: with a message link the post is kept as the person’s (ticket moves, replies watched); without one, the note says neither happens. No Slack messages are sent.'
-              : 'Playground server snapshot. Send simulates a refusal, Retry and I posted it myself start review tracking. No Slack messages are sent.',
+              : 'Playground server snapshot. Send simulates a refusal, Retry and I posted it myself start review tracking. No Slack messages are sent.'),
         render: () => page(<ReviewHandoffBoard key={id} id={id} />),
       })),
       {
@@ -1713,7 +1729,7 @@ export const GROUP_SIGN_OFF_SCENES: Scene[] = [
         id: 'attachment-remove-deciding',
         title: 'Attachments before the decision, each with Remove',
         description:
-          'Before approving, what the pull requests and the Slack post will attach is listed below the ticket update, each with Remove: asked first, gone at once, the record kept.',
+          'Before approving, what the pull requests and the Slack post will attach is listed below the ticket update, each with its one Remove: asked first, gone at once from the list and the post’s files, its citations dropped, the record kept.',
         render: () =>
           page(signOffBoard({ view: ATTACHMENTS_DECIDING, onRemoveAttachment: refused })),
       },
@@ -1734,7 +1750,7 @@ export const GROUP_SIGN_OFF_SCENES: Scene[] = [
         id: 'attachment-remove-handoff',
         title: 'Attachments during the Slack review handoff, each with Remove',
         description:
-          'While the Slack update is previewed, the sign-off’s attachments sit below it with Remove: leaving one out drops it from the preview’s files and the pull requests, its record kept.',
+          'While the Slack update is previewed, the sign-off’s attachments sit below it, each with the file’s one Remove: leaving one out drops it from the preview’s files, the pull requests and the message’s citations, its record kept.',
         render: () =>
           page(
             signOffBoard({
@@ -1747,7 +1763,7 @@ export const GROUP_SIGN_OFF_SCENES: Scene[] = [
         id: 'attachment-remove',
         title: 'Attachments, each with Remove',
         description:
-          'While the group is going, each attachment has Remove. It asks first; the record stays filed, and the pull requests and the Slack post leave it out.',
+          'While the group is going, each attachment has its one Remove. It asks first; the record stays filed, the pull requests and the Slack post leave it out, and the messages stop citing it.',
         render: () => page(signOffBoard({ view: ATTACHMENTS_OPEN, onRemoveAttachment: refused })),
       },
       {

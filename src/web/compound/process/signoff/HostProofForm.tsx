@@ -7,6 +7,7 @@ import {
   type HostProofDraft,
   type HostProofFeature,
   type HostProofMode,
+  type HostProofPickGroup,
 } from '../../../../headless'
 import { IconAttach } from '../../../icons'
 import Alert from '../../../primitives/Alert'
@@ -20,6 +21,16 @@ import { Textarea } from '../../../primitives/Textarea'
 export type HostProofFormProps = {
   /** Features the proof may prove, offered in a picker; none, no picker. */
   features?: readonly HostProofFeature[]
+  /**
+   * In place of `features`: what it may prove under headings, one of which
+   * must be picked; `loading` while they are on their way.
+   */
+  picks?: { groups: readonly HostProofPickGroup[]; loading: boolean }
+  /** When `offered` for what is picked, a "File and settle" that files it and settles what it proves. */
+  settle?: {
+    offered: (draft: HostProofDraft) => boolean
+    onSubmit: (draft: HostProofDraft) => void
+  }
   /** The button that files it, saying what it does. */
   submitLabel: string
   onSubmit: (draft: HostProofDraft) => void
@@ -39,10 +50,13 @@ const MODES: { value: HostProofMode; label: string }[] = [
  * Proof from the person's own machine, filed against what it proves: files
  * (screenshots, a recording) or a test run's command, commit, result and
  * output, with what it shows in their words and, where features are offered,
- * the feature it proves. Native peer: `native/…/signoff/HostProofForm`.
+ * the feature it proves — or, with `picks`, the feature or "Needs you" item
+ * it proves, picked under its repo. Native peer: `native/…/signoff/HostProofForm`.
  */
 export default function HostProofForm({
   features,
+  picks,
+  settle,
   submitLabel,
   onSubmit,
   onCancel,
@@ -53,11 +67,12 @@ export default function HostProofForm({
   const [tried, setTried] = useState(false)
   const input = useRef<HTMLInputElement>(null)
   const set = (patch: Partial<HostProofDraft>) => setDraft((prev) => ({ ...prev, ...patch }))
-  const problem = hostProofProblem(draft)
+  const problem = hostProofProblem(draft, picks !== undefined)
 
-  const submit = () => {
+  const settles = settle?.offered(draft) ?? false
+  const submit = (then: (draft: HostProofDraft) => void) => {
     setTried(true)
-    if (!problem) onSubmit(draft)
+    if (!problem) then(draft)
   }
 
   return (
@@ -154,7 +169,29 @@ export default function HostProofForm({
         <Field label={copy.label} hint={copy.labelHint}>
           <Input size="sm" value={draft.label} onChange={(e) => set({ label: e.target.value })} />
         </Field>
-        {features && features.length > 0 ? (
+        {picks ? (
+          <Field label={copy.feature}>
+            <NativeSelect
+              size="sm"
+              value={draft.pick}
+              disabled={picks.loading}
+              onChange={(e) => set({ pick: e.target.value })}
+            >
+              <option value="" disabled>
+                {picks.loading ? copy.loadingPicks : copy.choosePick}
+              </option>
+              {picks.groups.map((group) => (
+                <optgroup key={group.key} label={group.label}>
+                  {group.picks.map((pick) => (
+                    <option key={pick.key} value={pick.key}>
+                      {pick.label}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </NativeSelect>
+          </Field>
+        ) : features && features.length > 0 ? (
           <Field label={copy.feature}>
             <NativeSelect
               size="sm"
@@ -174,7 +211,16 @@ export default function HostProofForm({
       {tried && problem ? <Alert variant="error">{problem}</Alert> : null}
       {error ? <Alert variant="error">{error}</Alert> : null}
       <div className="flex flex-wrap gap-2">
-        <Button size="sm" variant="primary" onClick={submit}>
+        {settle && settles ? (
+          <Button size="sm" variant="primary" onClick={() => submit(settle.onSubmit)}>
+            {copy.submitAndSettle}
+          </Button>
+        ) : null}
+        <Button
+          size="sm"
+          variant={settles ? 'secondary' : 'primary'}
+          onClick={() => submit(onSubmit)}
+        >
           {submitLabel}
         </Button>
         <Button size="sm" variant="secondary" onClick={onCancel}>

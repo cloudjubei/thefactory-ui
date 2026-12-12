@@ -35,8 +35,10 @@ export type TicketUpdateCardProps = {
   onRetryMove?: () => unknown
   /** Start on the confirm — for a fixed showcase state. */
   initialConfirming?: boolean
-  /** The shared output's document and its edit: with it, the post can be edited and its attachments removed. */
+  /** The shared output's document and its edit: with it, the post can be edited. */
   edit?: SignOffAttachmentEditTarget
+  /** The files being left out of the sign-off: gone from the post's files at once. */
+  removing?: ReadonlySet<string>
 }
 
 function OutLink({ link }: { link: ProcessDeliveryLink }) {
@@ -72,6 +74,7 @@ export default function TicketUpdateCard({
   onRetryMove,
   initialConfirming = false,
   edit,
+  removing,
 }: TicketUpdateCardProps) {
   const { theme, status } = useNativeTheme()
   const [confirming, setConfirming] = useState(initialConfirming)
@@ -86,10 +89,9 @@ export default function TicketUpdateCard({
         : undefined,
     [message.text, view.attachments],
   )
-  const removal = {
-    removing: message.removing,
+  const files = {
+    ...(removing ? { removing } : {}),
     ...(uncited ? { uncited } : {}),
-    ...(changeable ? { onRemove: message.remove } : {}),
   }
   return (
     <View
@@ -128,9 +130,7 @@ export default function TicketUpdateCard({
           </Button>
         </View>
       ) : null}
-      {view.attachments ? (
-        <SignOffAttachedFiles attachments={view.attachments} {...removal} />
-      ) : null}
+      {view.attachments ? <SignOffAttachedFiles attachments={view.attachments} {...files} /> : null}
       {!draft ? (
         <SignOffAttachmentFlags
           flags={message.flags}
@@ -214,6 +214,7 @@ export function GroupTicketUpdatePanel({
   posted,
   outputs,
   outputActions,
+  removing,
 }: {
   groupRunId: string
   revision?: string | number
@@ -221,6 +222,8 @@ export function GroupTicketUpdatePanel({
   /** The sign-off's outputs and their edit: the shared one is what the post's edit changes. */
   outputs?: readonly SignOffOutputChipView[]
   outputActions?: SignOffOutputActions
+  /** The files being left out of the sign-off: gone from the post's files at once. */
+  removing?: ReadonlySet<string>
 }) {
   const { card, post, retryMove } = useTicketUpdate({ kind: 'group', groupRunId }, revision)
   if (!card) return null
@@ -231,6 +234,7 @@ export function GroupTicketUpdatePanel({
       onPost={post}
       onRetryMove={retryMove}
       {...(section && outputActions ? { edit: { section, actions: outputActions } } : {})}
+      {...(removing ? { removing } : {})}
     />
   )
   return card.phase === 'posted' && posted ? (

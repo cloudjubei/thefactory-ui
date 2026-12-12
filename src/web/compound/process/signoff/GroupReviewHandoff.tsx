@@ -9,7 +9,6 @@ import {
   type GroupReviewHandoffAction,
   type GroupReviewHandoffView,
   type SignOffAttachmentEditTarget,
-  type SignOffAttachmentFlag,
   type SignOffFiledItem,
   type SignOffFilePlace,
   type UseSignOffFiles,
@@ -24,13 +23,18 @@ import SignOffAttachedFiles from '../SignOffAttachedFiles'
 import SignOffAttachmentFlags from '../SignOffAttachmentFlags'
 import SignOffMessageEditor from '../SignOffMessageEditor'
 
+/**
+ * The Slack review handoff: the post word for word, its files — a file left
+ * out of the sign-off is already gone from the view — Edit and Add, where it
+ * goes, and Send or the confirm of a post made by hand. Native peer:
+ * `native/compound/process/signoff/GroupReviewHandoff`.
+ */
 export default function GroupReviewHandoff({
   view,
   busy,
   acting,
   onDeliver,
   edit,
-  initialFlags,
   filed,
   upload,
   addOpen,
@@ -39,10 +43,8 @@ export default function GroupReviewHandoff({
   busy: boolean
   acting: string | undefined
   onDeliver: ((action: GroupReviewHandoffAction, link?: string) => Promise<boolean>) | undefined
-  /** The shared output's document and its edit: with it, the preview can be edited and its attachments removed. */
+  /** The shared output's document and its edit: with it, the preview can be edited and filed items attached. */
   edit?: SignOffAttachmentEditTarget
-  /** Opens the edit flagged on these lines, for a showcase scene. */
-  initialFlags?: readonly SignOffAttachmentFlag[]
   /** What was filed for this work: what Add offers that is not attached. */
   filed?: readonly SignOffFiledItem[]
   /** Where a file from the person's disk is filed, and the filing: Add offers it too. */
@@ -62,26 +64,24 @@ export default function GroupReviewHandoff({
   const feedback =
     copied && !view.previewRefreshing && copied.text === view.text ? copied.message : undefined
   const heading = reviewUpdate ? copy.tracking : copy.heading
-  const message = useSignOffAttachmentEdit(edit, initialFlags)
+  const message = useSignOffAttachmentEdit(edit)
   const changeable = message.canEdit && !reviewUpdate && !pending
   const draft = message.editing ? message.draft : undefined
   const attached = view.attachments?.files
   const shown = useMemo(
-    () => withAttaching(attached ?? [], message.attaching, message.removing),
-    [attached, message.attaching, message.removing],
+    () => withAttaching(attached ?? [], message.attaching),
+    [attached, message.attaching],
   )
   const uncited = useMemo(
     () => (message.text !== undefined ? uncitedAttachments(message.text, shown) : undefined),
     [message.text, shown],
   )
   const addable = useMemo(() => addableAttachments(filed ?? [], shown), [filed, shown])
-  const removal = {
-    removing: message.removing,
+  const files = {
     attaching: message.attaching,
     ...(uncited ? { uncited } : {}),
     ...(changeable
       ? {
-          onRemove: message.remove,
           add: {
             filed: addable,
             onAttach: message.attach,
@@ -142,7 +142,7 @@ export default function GroupReviewHandoff({
       {draft && changeable ? (
         <div className="flex min-w-0 flex-col gap-2">
           <SignOffMessageEditor label={copy.preview} draft={draft} message={message} />
-          <SignOffAttachedFiles attachments={attachments} {...removal} />
+          <SignOffAttachedFiles attachments={attachments} {...files} />
         </div>
       ) : view.text !== undefined ? (
         <details open={!reviewUpdate && !pending}>
@@ -161,7 +161,7 @@ export default function GroupReviewHandoff({
             </Button>
           ) : null}
           <div className="mt-2">
-            <SignOffAttachedFiles attachments={attachments} {...removal} />
+            <SignOffAttachedFiles attachments={attachments} {...files} />
           </div>
           {message.flags.length > 0 ? (
             <div className="mt-2">

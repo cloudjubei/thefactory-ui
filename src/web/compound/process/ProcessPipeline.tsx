@@ -1079,7 +1079,11 @@ function ProcessPipelineAt({
                   <>
                     <SignoffPublication run={run} />
                     <RunSignoffBase runId={run.id} parkedAt={run.park?.parkedAt} />
-                    <RunSignOffAttachments runId={run.id} parkedAt={run.park?.parkedAt} />
+                    <RunSignOffAttachments
+                      runId={run.id}
+                      parkedAt={run.park?.parkedAt}
+                      outputs={signOffOutputs.leaveOutFile}
+                    />
                     <IntegrationResult
                       run={run}
                       embedded
@@ -1114,7 +1118,11 @@ function ProcessPipelineAt({
                     <>
                       <SignoffPublication run={run} />
                       <RunSignoffBase runId={run.id} parkedAt={run.park?.parkedAt} />
-                      <RunSignOffAttachments runId={run.id} parkedAt={run.park?.parkedAt} />
+                      <RunSignOffAttachments
+                        runId={run.id}
+                        parkedAt={run.park?.parkedAt}
+                        outputs={signOffOutputs.leaveOutFile}
+                      />
                       <IntegrationResult
                         run={run}
                         embedded

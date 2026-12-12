@@ -1,9 +1,12 @@
 import type { ReviewEvidenceRanOn, ReviewEvidenceTestRun } from 'thefactory-tools/types'
 
-/** Where a person adds a file at a sign-off: a run's own, or a group's on one leg's run. */
+/**
+ * Where a person adds a file at a sign-off: a run's own, or a group's on one
+ * leg's run — with no leg, the one whose run carries what the file proves.
+ */
 export type SignOffFileTarget =
   | { kind: 'run'; runId: string }
-  | { kind: 'group'; groupRunId: string; legId: string }
+  | { kind: 'group'; groupRunId: string; legId?: string }
 
 /** A file a person added at a sign-off, as the backend answers it. */
 export interface SignOffFile {

@@ -17,6 +17,14 @@ describe('signOffFileUrl', () => {
   })
 })
 
+describe('signOffFileUrl to a group with no leg named', () => {
+  it('leaves the leg to the route, which finds it by what the file proves', () => {
+    expect(
+      signOffFileUrl({ kind: 'group', groupRunId: 'g1' }, 'a.png', { featureId: 'f-api' }),
+    ).toBe('/api/v1/process-group-runs/g1/sign-off/files?name=a.png&featureId=f-api')
+  })
+})
+
 describe('signOffFileUrl with proof', () => {
   it('names what the file proves, its label and its test run, each escaped', () => {
     expect(

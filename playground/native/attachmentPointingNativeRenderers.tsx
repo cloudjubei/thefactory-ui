@@ -870,7 +870,7 @@ function TileScene({
           <Tiles
             paths={TILE_PATHS}
             pointing={place !== 'signoff'}
-            removable={place !== 'sent'}
+            removable={place === 'composer'}
             calloutOn={ATTACHMENT_SCENE_PATHS.video}
           />
         </PhoneFrame>
@@ -879,13 +879,13 @@ function TileScene({
   return (
     <Phones>
       <PhoneFrame label="Tap: full screen">
-        <Tiles paths={TILE_PATHS} pointing={place !== 'signoff'} removable={place !== 'sent'} />
+        <Tiles paths={TILE_PATHS} pointing={place !== 'signoff'} removable={place === 'composer'} />
       </PhoneFrame>
       <PhoneFrame label="Hold: the callout">
         <Tiles
           paths={TILE_PATHS}
           pointing={place !== 'signoff'}
-          removable={place !== 'sent'}
+          removable={place === 'composer'}
           calloutOn={ATTACHMENT_SCENE_PATHS.pdf}
         />
       </PhoneFrame>
@@ -896,7 +896,6 @@ function TileScene({
               <SignOffAttachedFiles
                 attachments={ATTACHMENT_SCENE_SIGN_OFF.attached}
                 uncited={ATTACHMENT_SCENE_SIGN_OFF.uncited}
-                onRemove={() => {}}
                 add={{
                   filed: ATTACHMENT_SCENE_SIGN_OFF.filed,
                   onAttach: () => {},

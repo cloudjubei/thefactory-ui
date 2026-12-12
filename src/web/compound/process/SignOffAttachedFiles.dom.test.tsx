@@ -1,23 +1,12 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { TicketUpdateCardFile } from '../../../headless/utils/ticketUpdateTypes'
 import SignOffAttachedFiles from './SignOffAttachedFiles'
 
 vi.mock('./SignOffAttachmentAdd', () => ({ default: () => <i>add</i> }))
 vi.mock('./SignOffAttachment', () => ({
-  default: ({
-    file,
-    onRemove,
-    uncited,
-  }: {
-    file: TicketUpdateCardFile
-    onRemove?: () => void
-    uncited?: boolean
-  }) => (
-    <figure aria-label={file.name}>
-      {onRemove ? <button onClick={onRemove}>{`remove ${file.name}`}</button> : null}
-      {uncited ? <span>{`uncited ${file.name}`}</span> : null}
-    </figure>
+  default: ({ file, uncited }: { file: TicketUpdateCardFile; uncited?: boolean }) => (
+    <figure aria-label={file.name}>{uncited ? <span>{`uncited ${file.name}`}</span> : null}</figure>
   ),
 }))
 
@@ -33,12 +22,10 @@ const file = (name: string): TicketUpdateCardFile => ({
 })
 
 describe('web SignOffAttachedFiles', () => {
-  it('each file is one sign-off attachment, the uncited flagged, Remove handed to each', () => {
-    const remove = vi.fn()
+  it('each file is one sign-off attachment, the uncited flagged, none with Remove', () => {
     render(
       <SignOffAttachedFiles
         attachments={{ label: 'Attached', files: [file('a.png'), file('b.png')] }}
-        onRemove={remove}
         uncited={new Set(['ev-b.png'])}
         add={{ filed: [], onAttach: vi.fn() }}
       />,
@@ -47,8 +34,7 @@ describe('web SignOffAttachedFiles', () => {
     expect(screen.getByText('uncited b.png')).toBeTruthy()
     expect(screen.queryByText('uncited a.png')).toBeNull()
     expect(screen.getByText('add')).toBeTruthy()
-    fireEvent.click(screen.getByText('remove a.png'))
-    expect(remove).toHaveBeenCalledWith(file('a.png'))
+    expect(screen.queryByText(/^remove /)).toBeNull()
   })
 
   it('shows one being attached at once and drops one being taken out', () => {

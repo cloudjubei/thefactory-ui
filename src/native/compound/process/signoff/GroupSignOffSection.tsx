@@ -8,6 +8,7 @@ import {
   signOffAttachmentFileName,
   processRunChatContext,
   TEST_SESSION_COPY,
+  useGroupProofPicks,
   useGroupSignOff,
   useSignOffFiles,
   type SignOffFileTarget,
@@ -20,6 +21,7 @@ import {
   type ProcessGroupRun,
 } from '../../../../headless'
 import type { ChatAttachmentFile } from '../../../../headless/api'
+import { FILE_PREVIEW_FALLBACK_MEDIA_TYPE } from '../../../../headless/utils/filePreviewConstants'
 import { useNativeTheme } from '../../../hooks/useNativeTheme'
 import Alert from '../../../primitives/Alert'
 import type { SaveFileHandler } from '../../chat/signoff'
@@ -31,11 +33,6 @@ import SignOffFileAdd from './SignOffFileAdd'
 import GroupSignOff from './GroupSignOff'
 import GroupSignOffDemo from './GroupSignOffDemo'
 import TestWithMeCard from './TestWithMeCard'
-
-const ANY_FILE = 'application/octet-stream'
-
-/** A group's sign-off takes proof against no feature of its own: its repos' runs carry them. */
-const NO_PROOF_FEATURES = { features: [] }
 
 export type GroupSignOffSectionProps = {
   /** The host's model chip, for the agent "Test with me" starts its helper on. */
@@ -94,6 +91,13 @@ export default function GroupSignOffSection({
         : [],
     [screen, group.id],
   )
+  const proofRepos = useMemo(() => screen?.repos ?? [], [screen?.repos])
+  const proofPicking = useGroupProofPicks(
+    group.id,
+    proofRepos,
+    `${group.updatedAt}:${signOffFiles.added.length}`,
+  )
+  const groupProof = useMemo(() => ({ picking: proofPicking }), [proofPicking])
   const demoRepos = useMemo(
     () =>
       (screen?.repos ?? []).flatMap((repo) =>
@@ -105,7 +109,9 @@ export default function GroupSignOffSection({
   const download = useCallback(
     (row: GroupSignOffAttachmentRow) => {
       void readAttachment(row.attachment).then((bytes) => {
-        const dataUri = bytes && evidenceDataUri(bytes, row.attachment.mediaType ?? ANY_FILE)
+        const dataUri =
+          bytes &&
+          evidenceDataUri(bytes, row.attachment.mediaType ?? FILE_PREVIEW_FALLBACK_MEDIA_TYPE)
         if (dataUri) {
           void onSaveFile?.({ name: signOffAttachmentFileName(row.attachment), dataUri })
         }
@@ -189,7 +195,7 @@ export default function GroupSignOffSection({
               <SignOffFileAdd
                 places={filePlaces}
                 files={{ ...signOffFiles, add: addFile }}
-                proof={NO_PROOF_FEATURES}
+                proof={groupProof}
                 {...(pickFiles ? { pickFiles } : {})}
               />
             ) : null}
@@ -198,6 +204,7 @@ export default function GroupSignOffSection({
                 groupRunId={group.id}
                 outputs={signOff.outputs}
                 outputActions={signOff.outputActions}
+                removing={signOff.removingAttachments}
                 revision={`${group.updatedAt}:${signOffFiles.added.length}:${signOff.outputs
                   .flatMap((output) => output.panel.sections.map((section) => section.text ?? ''))
                   .join('\u0000')}`}

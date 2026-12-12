@@ -402,10 +402,15 @@ export const ATTACHMENT_POINTING_SCENES: Scene[] = [
         scene: 'tile',
         place: 'composer',
       }),
-      state('signoff', 'In sign-off', 'Pointing off: Full screen and Remove.', {
-        scene: 'tile',
-        place: 'signoff',
-      }),
+      state(
+        'signoff',
+        'In sign-off',
+        'Pointing off: Full screen only; Remove is on the sign-off’s attachment list.',
+        {
+          scene: 'tile',
+          place: 'signoff',
+        },
+      ),
       state(
         'playing',
         'Playing in the callout',

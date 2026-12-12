@@ -7,7 +7,8 @@ import { ReferenceRenderingProvider } from 'thefactory-ui/web'
 import NeedsYouCards from '../../src/web/compound/process/signoff/NeedsYouCards'
 import SignOffFileAdd from '../../src/web/compound/process/signoff/SignOffFileAdd'
 import type { NeedsYouProofState } from '../../src/headless/utils/runNeedsYouViewTypes'
-import type { HostProofDraft } from '../../src/headless/utils/hostProofTypes'
+import type { HostProofDraft, HostProofPicking } from '../../src/headless/utils/hostProofTypes'
+import type { GroupProofSettleState, UseSignOffFiles } from 'thefactory-ui/headless'
 import type { Scene } from '../showcase/types'
 import { EVIDENCE_PROJECT, EVIDENCE_ROUTES } from './evidenceLinksFixtures'
 import {
@@ -16,7 +17,16 @@ import {
   HOST_PROOF_FEATURES,
   HOST_PROOF_FILED,
   HOST_PROOF_FILES_DRAFT,
+  HOST_PROOF_GROUP_EMPTY_DRAFT,
+  HOST_PROOF_GROUP_FEATURE_DRAFT,
+  HOST_PROOF_GROUP_FILED,
+  HOST_PROOF_GROUP_ITEM_DRAFT,
+  HOST_PROOF_GROUP_PICKING,
+  HOST_PROOF_GROUP_PICKING_LOADING,
   HOST_PROOF_GROUP_PLACES,
+  HOST_PROOF_GROUP_REFUSED,
+  HOST_PROOF_GROUP_SETTLE_REFUSED,
+  HOST_PROOF_GROUP_SETTLING,
   HOST_PROOF_ITEMS,
   HOST_PROOF_ITEM_ID,
   HOST_PROOF_RUN_PLACES,
@@ -52,6 +62,22 @@ const cards = (
     />,
   )
 
+const group = (
+  picking: HostProofPicking,
+  files: UseSignOffFiles = HOST_PROOF_SIGN_OFF_FILES,
+  draft?: HostProofDraft,
+  settleState?: GroupProofSettleState,
+) =>
+  frame(
+    <SignOffFileAdd
+      places={HOST_PROOF_GROUP_PLACES}
+      files={files}
+      proof={{ picking }}
+      {...(draft ? { proofOpenFor: 'pick', proofDraft: draft } : {})}
+      {...(settleState ? { settleState } : {})}
+    />,
+  )
+
 export const HOST_PROOF_SCENES: Scene[] = [
   {
     id: 'host-proof',
@@ -59,7 +85,7 @@ export const HOST_PROOF_SCENES: Scene[] = [
     component: 'NeedsYouCards · HostProofForm · SignOffFileAdd',
     group: 'Process',
     description:
-      'A person proves a “Needs you” item with what they ran on their own machine: “Add proof” on its card takes screenshots or a test run’s command, commit, result and output, with what it shows in their words, filed as theirs, ran on the host, against that item — and settles the item covered by it at once. A covered item shows its proof as chips. At a sign-off, “Add proof” files the same against one of the run’s features; a group’s sign-off offers it per repo.',
+      'A person proves a “Needs you” item with what they ran on their own machine: “Add proof” on its card takes screenshots or a test run’s command, commit, result and output, with what it shows in their words, filed as theirs, ran on the host, against that item — and settles the item covered by it at once. A covered item shows its proof as chips. At a sign-off, “Add proof” files the same against one of the run’s features. A group’s sign-off has one “Add proof”: its picker lists every repo’s features under the repo’s name, then the open “Needs you” items, and one must be picked; the group files it on the repo that carries it. A picked “Needs you” item also offers “File and settle”, settling it on its repo at once and putting it back if refused.',
     states: [
       {
         id: 'needs-you-open',
@@ -127,15 +153,56 @@ export const HOST_PROOF_SCENES: Scene[] = [
       },
       {
         id: 'group-sign-off',
-        title: 'At a group’s sign-off: proof per repo',
+        title: 'At a group’s sign-off: one Add proof',
+        render: () => group(HOST_PROOF_GROUP_PICKING),
+      },
+      {
+        id: 'group-pick-loading',
+        title: 'Group Add proof: what it can prove still loading',
         render: () =>
-          frame(
-            <SignOffFileAdd
-              places={HOST_PROOF_GROUP_PLACES}
-              files={HOST_PROOF_SIGN_OFF_FILES}
-              proof={{ features: [] }}
-            />,
+          group(HOST_PROOF_GROUP_PICKING_LOADING, undefined, HOST_PROOF_GROUP_EMPTY_DRAFT),
+      },
+      {
+        id: 'group-pick-none',
+        title: 'Group Add proof: nothing picked yet',
+        render: () => group(HOST_PROOF_GROUP_PICKING, undefined, HOST_PROOF_GROUP_EMPTY_DRAFT),
+      },
+      {
+        id: 'group-pick-feature',
+        title: 'Group Add proof: a test run against a repo’s feature',
+        render: () => group(HOST_PROOF_GROUP_PICKING, undefined, HOST_PROOF_GROUP_FEATURE_DRAFT),
+      },
+      {
+        id: 'group-pick-item',
+        title: 'Group Add proof: a Needs you item picked, File and settle offered',
+        render: () => group(HOST_PROOF_GROUP_PICKING, undefined, HOST_PROOF_GROUP_ITEM_DRAFT),
+      },
+      {
+        id: 'group-pick-settling',
+        title: 'Group Add proof: a Needs you item filed and settling',
+        render: () =>
+          group(HOST_PROOF_GROUP_PICKING, undefined, undefined, HOST_PROOF_GROUP_SETTLING),
+      },
+      {
+        id: 'group-pick-settle-refused',
+        title: 'Group Add proof: item not settled, back in the picker',
+        render: () =>
+          group(
+            HOST_PROOF_GROUP_PICKING,
+            undefined,
+            HOST_PROOF_GROUP_ITEM_DRAFT,
+            HOST_PROOF_GROUP_SETTLE_REFUSED,
           ),
+      },
+      {
+        id: 'group-pick-filed',
+        title: 'Group Add proof: filed on the repo that carries it',
+        render: () => group(HOST_PROOF_GROUP_PICKING, HOST_PROOF_GROUP_FILED),
+      },
+      {
+        id: 'group-pick-refused',
+        title: 'Group Add proof: refused for what no repo carries',
+        render: () => group(HOST_PROOF_GROUP_PICKING, HOST_PROOF_GROUP_REFUSED),
       },
     ],
   },

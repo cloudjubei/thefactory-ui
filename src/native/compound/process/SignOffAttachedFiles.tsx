@@ -7,9 +7,7 @@ import SignOffAttachmentAdd, { type SignOffAttachmentAddProps } from './SignOffA
 
 export type SignOffAttachedFilesProps = {
   attachments: { label: string; files: readonly TicketUpdateCardFile[] }
-  /** Takes one out of the post; without it the files are only shown. */
-  onRemove?: (file: TicketUpdateCardFile) => void
-  /** The files being taken out, gone at once. */
+  /** The files being left out of the sign-off, gone at once. */
   removing?: ReadonlySet<string>
   /** The files being attached, shown at once. */
   attaching?: readonly TicketUpdateCardFile[]
@@ -22,13 +20,13 @@ export type SignOffAttachedFilesProps = {
 /**
  * Native peer of web's `SignOffAttachedFiles`: the files a Slack post goes out
  * with, each as the standard attachment tile with pointing left out, which opens
- * full screen when tapped and offers Remove in its callout when it can be taken
- * out; one attached shows at once, one the words do not speak of is flagged in
- * red. With `add`, Add follows.
+ * full screen when tapped; a file being left out of the sign-off is gone at
+ * once — its one Remove is on the sign-off's attachment list — one attached
+ * shows at once, one the words do not speak of is flagged in red. With `add`,
+ * Add follows.
  */
 export default function SignOffAttachedFiles({
   attachments,
-  onRemove,
   removing,
   attaching,
   uncited,
@@ -50,7 +48,6 @@ export default function SignOffAttachedFiles({
                 key={file.key}
                 file={file}
                 uncited={uncited?.has(file.evidenceId) === true}
-                {...(onRemove ? { onRemove: () => onRemove(file) } : {})}
               />
             ))}
           </View>

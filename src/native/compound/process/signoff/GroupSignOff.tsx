@@ -32,7 +32,6 @@ import {
   type SignOffOutputChipView,
   type SignOffOutputLayout,
   handoffOutputSection,
-  type SignOffAttachmentFlag,
 } from '../../../../headless'
 import { nativeRadii, nativeSpace } from '../../../../tokens/native'
 import { useNativeTheme } from '../../../hooks/useNativeTheme'
@@ -65,8 +64,6 @@ export type GroupSignOffProps = {
   screen: GroupSignOffScreen
   outputs: readonly SignOffOutputChipView[]
   outputActions: SignOffOutputActions
-  /** Opens the hand-off's edit flagged on these lines, for a showcase scene. */
-  handoffFlags?: readonly SignOffAttachmentFlag[]
   /** Where a file from the device is filed for the hand-off's Add, and Add open, for a showcase scene. */
   handoffAdd?: GroupHandoffAdd
   acting?: string | undefined
@@ -317,7 +314,6 @@ function Decision({
   repoRows,
   outputs,
   outputActions,
-  handoffFlags,
   handoffAdd,
 }: Pick<
   GroupSignOffProps,
@@ -330,7 +326,6 @@ function Decision({
   | 'onCopy'
   | 'outputs'
   | 'outputActions'
-  | 'handoffFlags'
   | 'handoffAdd'
 > & {
   repoRows: ReactNode
@@ -363,7 +358,6 @@ function Decision({
           onDeliver={onDeliverHandoff}
           onCopy={onCopy}
           {...(message ? { edit: { section: message, actions: outputActions } } : {})}
-          {...(handoffFlags ? { initialFlags: handoffFlags } : {})}
           filed={screen.attachments.map((row) => row.attachment)}
           {...(handoffAdd?.upload ? { upload: handoffAdd.upload } : {})}
           {...(handoffAdd?.open ? { addOpen: true } : {})}
@@ -783,7 +777,6 @@ export default function GroupSignOff(props: GroupSignOffProps) {
       onDeliverHandoff={props.onDeliverHandoff}
       outputs={outputs}
       outputActions={outputActions}
-      {...(props.handoffFlags ? { handoffFlags: props.handoffFlags } : {})}
       {...(props.handoffAdd ? { handoffAdd: props.handoffAdd } : {})}
       {...(onCopy ? { onCopy } : {})}
       {...(onComplete ? { onComplete } : {})}

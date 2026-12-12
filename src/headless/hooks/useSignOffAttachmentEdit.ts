@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { SignOffOutputDraftView } from '../utils/groupSignOffTypes'
-import { withoutAttachment } from '../utils/signOffAttachments'
 import {
   attachmentCitation,
   splitSignOffMessage,
@@ -12,14 +11,14 @@ import type {
   SignOffAttachmentEditTarget,
   SignOffAttachmentFlag,
 } from '../utils/signOffAttachmentsTypes'
-import { SignOffRemovalQueue } from '../utils/signOffRemovalQueue'
+import { SignOffAttachQueue } from '../utils/signOffAttachQueue'
 
 export type UseSignOffAttachmentEdit = {
   /** The message can be edited here: its document is read and editable. */
   canEdit: boolean
-  /** The editor shows: an edit is open, and is not a removal being saved. */
+  /** The editor shows: an edit is open, and is not an attachment being saved. */
   editing: boolean
-  /** A removal or an edit is being saved. */
+  /** An attachment or an edit is being saved. */
   busy: boolean
   draft?: SignOffOutputDraftView
   /** The open draft's words, as the editor shows them: the block of attached items kept apart. */
@@ -29,13 +28,11 @@ export type UseSignOffAttachmentEdit = {
   /** Files attached here and not yet in the preview: shown at once. */
   attaching: readonly TicketUpdateCardFile[]
   /**
-   * Removed attachments whose lines still speak of them: flagged under the
-   * files, and on top of the editor once it is open, for the person to reword.
+   * Files left out of the sign-off whose lines still speak of them: flagged
+   * under the files, and on top of the editor once it is open, for the person
+   * to reword, until the message is saved.
    */
   flags: readonly SignOffAttachmentFlag[]
-  /** The attachments taken out, gone from the list at once and back only if their save fails. */
-  removing: ReadonlySet<string>
-  remove: (file: { evidenceId: string; name: string }) => void
   /** Attach one more filed item: shown at once, saved at once, or added to the open draft. */
   attach: (file: TicketUpdateCardFile) => void
   startEdit: () => void
@@ -44,24 +41,21 @@ export type UseSignOffAttachmentEdit = {
   cancel: () => void
 }
 
+const NO_FLAGS: readonly SignOffAttachmentFlag[] = []
+
 /**
- * Remove an attachment from a Slack preview, attach another, or edit its
- * words, through the edit of the shared output's document. The message keeps
- * its words apart from the block of items it attaches, so editing the words
- * never takes an attachment out: only Remove does. A removal or an attachment
- * shows at once and is saved at once, one after another in the order asked; a
- * removal whose line keeps words flags that line, and Edit opens the message
- * on it. With an edit already open, both change the open draft instead.
- * `initialFlags` shows flags at the start, as a showcase state shows them.
+ * Attach a filed item to a Slack preview, or edit its words, through the edit
+ * of the shared output's document. The message keeps its words apart from the
+ * block of items it attaches, so editing the words never takes an attachment
+ * out: leaving a file out of the sign-off does, and its lines that keep words
+ * are flagged on the section, for Edit to open the message on. An attachment
+ * shows at once and is saved at once, one after another in the order asked;
+ * with an edit already open, it changes the open draft instead.
  */
 export function useSignOffAttachmentEdit(
   target: SignOffAttachmentEditTarget | undefined,
-  initialFlags: readonly SignOffAttachmentFlag[] = [],
 ): UseSignOffAttachmentEdit {
-  const [flags, setFlags] = useState<readonly SignOffAttachmentFlag[]>(initialFlags)
   const [saving, setSaving] = useState(0)
-  const [removing, setRemoving] = useState<ReadonlySet<string>>(new Set())
-  const [inDraft, setInDraft] = useState<readonly string[]>([])
   const [attaching, setAttaching] = useState<readonly TicketUpdateCardFile[]>([])
   const section = target?.section
   const actions = target?.actions
@@ -77,7 +71,7 @@ export function useSignOffAttachmentEdit(
 
   const queue = useMemo(
     () =>
-      new SignOffRemovalQueue(
+      new SignOffAttachQueue(
         async (text) => {
           const { actions: now, key: at } = latest.current
           if (!now || !at) return false
@@ -90,39 +84,10 @@ export function useSignOffAttachmentEdit(
     [],
   )
 
-  const unhide = useCallback((evidenceId: string) => {
-    setRemoving((now) => new Set([...now].filter((id) => id !== evidenceId)))
-  }, [])
-
-  const remove = useCallback(
-    (file: { evidenceId: string; name: string }) => {
-      if (!actions || !key || written === undefined) return
-      setRemoving((now) => new Set([...now, file.evidenceId]))
-      setAttaching((now) => now.filter((f) => f.evidenceId !== file.evidenceId))
-      if (draft !== undefined && !draft.saving) {
-        const { text, flagged } = withoutAttachment(draft.text, file)
-        actions.changeDraft(key, text)
-        setInDraft((now) => [...now, file.evidenceId])
-        if (flagged.length > 0) setFlags((now) => [...now, { name: file.name, lines: flagged }])
-        return
-      }
-      setSaving((n) => n + 1)
-      void queue
-        .remove(file)
-        .then(({ saved, flagged }) => {
-          if (!saved) return unhide(file.evidenceId)
-          if (flagged.length > 0) setFlags((now) => [...now, { name: file.name, lines: flagged }])
-        })
-        .finally(() => setSaving((n) => n - 1))
-    },
-    [actions, key, written, draft, queue, unhide],
-  )
-
   const attach = useCallback(
     (file: TicketUpdateCardFile) => {
       if (!actions || !key || written === undefined) return
       const citation = attachmentCitation(file)
-      setRemoving((now) => new Set([...now].filter((id) => id !== file.evidenceId)))
       setAttaching((now) =>
         now.some((f) => f.evidenceId === file.evidenceId) ? now : [...now, file],
       )
@@ -133,7 +98,7 @@ export function useSignOffAttachmentEdit(
       setSaving((n) => n + 1)
       void queue
         .attach(citation)
-        .then(({ saved }) => {
+        .then((saved) => {
           if (!saved) setAttaching((now) => now.filter((f) => f.evidenceId !== file.evidenceId))
         })
         .finally(() => setSaving((n) => n - 1))
@@ -153,19 +118,14 @@ export function useSignOffAttachmentEdit(
   )
 
   const save = useCallback(async () => {
-    if (!actions || !key) return
-    if (!(await actions.saveDraft(key))) return
-    setFlags([])
-    setInDraft([])
+    if (actions && key) await actions.saveDraft(key)
   }, [actions, key])
 
   const cancel = useCallback(() => {
     if (actions && key) actions.cancelEdit(key)
-    setRemoving((now) => new Set([...now].filter((id) => !inDraft.includes(id))))
-    setInDraft([])
     const kept = new Set(splitSignOffMessage(written ?? '').citations.map((c) => c.evidenceId))
     setAttaching((now) => now.filter((f) => kept.has(f.evidenceId)))
-  }, [actions, key, inDraft, written])
+  }, [actions, key, written])
 
   return {
     canEdit,
@@ -175,9 +135,7 @@ export function useSignOffAttachmentEdit(
     words: draft ? splitSignOffMessage(draft.text).words : '',
     ...((draft?.text ?? written) !== undefined ? { text: draft?.text ?? written } : {}),
     attaching,
-    flags,
-    removing,
-    remove,
+    flags: section?.flags ?? NO_FLAGS,
     attach,
     startEdit,
     change,

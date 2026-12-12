@@ -687,7 +687,6 @@ function EdgeScene({ edge }: { edge: 'empty' | 'long-name' | 'many' | 'same-seco
               path={ATTACHMENT_SCENE_LONG_PATH}
               viewing={sceneViewing(true)}
               getPreviewUrl={async () => ATTACHMENT_SCENE_MEDIA.pdf.url}
-              onRemove={() => {}}
               calloutOpen
             />
           </PdfPagesProvider>
@@ -711,7 +710,7 @@ function TileScene({
       kinds={['image', 'video', 'pdf', 'md', 'html']}
       open={playing ? 'video' : 'pdf'}
       pointing={place !== 'signoff'}
-      removable={place !== 'sent'}
+      removable={place === 'composer'}
     />
   )
   if (place !== 'signoff') return row
@@ -725,7 +724,6 @@ function TileScene({
             <SignOffAttachedFiles
               attachments={signOff.attached}
               uncited={signOff.uncited}
-              onRemove={() => {}}
               add={{ filed: signOff.filed, onAttach: () => {}, defaultOpen: true }}
             />
           </div>

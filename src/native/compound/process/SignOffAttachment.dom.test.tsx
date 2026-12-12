@@ -165,18 +165,15 @@ describe('native SignOffAttachment', () => {
     expect(pdf.queryByLabelText('spec.pdf', { selector: 'section' })).toBeNull()
   })
 
-  it('Remove is in its callout where the host takes files out; Attach rides in the corner', () => {
-    const remove = vi.fn()
+  it('Attach rides in the corner; no Remove: leaving it out is the attachment list’s', () => {
     const view = render(
       <SignOffAttachment
         file={file('spec.pdf', 'pdf')}
-        onRemove={remove}
         actions={<button>Attach spec.pdf</button>}
       />,
     )
-    fireEvent.click(view.getByText('Remove spec.pdf'))
-    expect(remove).toHaveBeenCalledTimes(1)
     expect(view.getByText('Attach spec.pdf')).toBeTruthy()
+    expect(view.queryByText('Remove spec.pdf')).toBeNull()
   })
 
   it('one the message’s words do not cite is flagged under its name', () => {

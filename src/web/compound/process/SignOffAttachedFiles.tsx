@@ -4,9 +4,7 @@ import SignOffAttachmentAdd, { type SignOffAttachmentAddProps } from './SignOffA
 
 export type SignOffAttachedFilesProps = {
   attachments: { label: string; files: readonly TicketUpdateCardFile[] }
-  /** Takes one out of the post; without it the files are only shown. */
-  onRemove?: (file: TicketUpdateCardFile) => void
-  /** The files being taken out, gone at once. */
+  /** The files being left out of the sign-off, gone at once. */
   removing?: ReadonlySet<string>
   /** The files being attached, shown at once. */
   attaching?: readonly TicketUpdateCardFile[]
@@ -18,14 +16,14 @@ export type SignOffAttachedFilesProps = {
 
 /**
  * The files a Slack post goes out with, each as the standard attachment tile
- * with pointing left out, whose hover callout shows it larger with Full screen
- * and, with `onRemove`, Remove; a file taken out is gone at once, one attached shows at once, and
- * one the words do not speak of is flagged in red. With `add`, Add follows. Native peer:
- * `native/compound/process/SignOffAttachedFiles`.
+ * with pointing left out, whose hover callout shows it larger with Full screen;
+ * a file being left out of the sign-off is gone at once — its one Remove is on
+ * the sign-off's attachment list — one attached shows at once, and one the
+ * words do not speak of is flagged in red. With `add`, Add follows. Native
+ * peer: `native/compound/process/SignOffAttachedFiles`.
  */
 export default function SignOffAttachedFiles({
   attachments,
-  onRemove,
   removing,
   attaching,
   uncited,
@@ -44,7 +42,6 @@ export default function SignOffAttachedFiles({
                 key={file.key}
                 file={file}
                 uncited={uncited?.has(file.evidenceId) === true}
-                {...(onRemove ? { onRemove: () => onRemove(file) } : {})}
               />
             ))}
           </div>

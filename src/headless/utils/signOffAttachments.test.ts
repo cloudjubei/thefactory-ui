@@ -8,48 +8,12 @@ import {
   shownAttachments,
   withAttaching,
   signOffAttachmentMedia,
-  withoutAttachment,
 } from './signOffAttachments'
 
 const SHOT = '00000000-0000-4000-8000-000000000001'
 const WALK = '00000000-0000-4000-8000-000000000002'
 const shot = { evidenceId: SHOT, name: 'Your week — AFTER.png' }
 const walk = { evidenceId: WALK, name: 'Walkthrough.webm' }
-
-describe('withoutAttachment', () => {
-  it('drops a citation on a line of its own, flagging nothing', () => {
-    const text = `*Proof:*\n• \`&web/evidence/${SHOT}\`\nDone`
-    expect(withoutAttachment(text, shot)).toEqual({ text: '*Proof:*\nDone', flagged: [] })
-  })
-
-  it('drops every citation of it, with or without its project and at a moment', () => {
-    const text = `See \`&evidence/${WALK}\` and \`&web/evidence/${WALK}@12.5\`, twice.\n• \`&web/evidence/${WALK}\``
-    expect(withoutAttachment(text, walk)).toEqual({
-      text: 'See and, twice.',
-      flagged: ['See and, twice.'],
-    })
-  })
-
-  it('flags a line whose words still speak of it, keeping the others', () => {
-    const text = `Before and after \`&web/evidence/${SHOT}\` \`&web/evidence/${WALK}\`, on a phone.`
-    expect(withoutAttachment(text, shot)).toEqual({
-      text: `Before and after \`&web/evidence/${WALK}\`, on a phone.`,
-      flagged: [`Before and after \`&web/evidence/${WALK}\`, on a phone.`],
-    })
-  })
-
-  it('drops its file name in backticks, whatever the case', () => {
-    expect(withoutAttachment('Attached `your week — after.PNG`', shot)).toEqual({
-      text: 'Attached',
-      flagged: ['Attached'],
-    })
-  })
-
-  it('leaves text that does not cite it as it is', () => {
-    const text = `Attached \`after.png\` and \`&web/evidence/${WALK}\``
-    expect(withoutAttachment(text, shot)).toEqual({ text, flagged: [] })
-  })
-})
 
 describe('signOffAttachmentMedia', () => {
   const ready = (media?: { kind: 'image' | 'video'; url: string }): EvidenceReferenceState =>
@@ -156,5 +120,11 @@ describe('withAttaching', () => {
     const c = { evidenceId: 'c' }
     expect(withAttaching([a, b], [b, c], new Set(['a']))).toEqual([b, c])
     expect(withAttaching([], [c], new Set())).toEqual([c])
+  })
+
+  it('leaves nothing out when nothing is being left out', () => {
+    const a = { evidenceId: 'a' }
+    const c = { evidenceId: 'c' }
+    expect(withAttaching([a], [a, c])).toEqual([a, c])
   })
 })

@@ -1,7 +1,13 @@
-import type { SignOffOutputTestDetail } from 'thefactory-tools/types'
+import type { SignOffOutputCitedFile, SignOffOutputTestDetail } from 'thefactory-tools/types'
 import { errorStatus, extractErrorMessage, isTimedOut } from '../api/errorMessage'
 import { readSignOffOutput, rewriteSignOffOutput, saveSignOffOutput } from '../api/signOffOutputApi'
-import { settleSignOffDrafts, signOffOutputProblem, signOffSectionKey } from '../utils/groupSignOff'
+import {
+  settleSignOffDrafts,
+  signOffOutputProblem,
+  signOffOutputsLeftOutUndone,
+  signOffOutputsWithFileLeftOut,
+  signOffSectionKey,
+} from '../utils/groupSignOff'
 import { GROUP_SIGN_OFF_TEXT, SIGN_OFF_OUTPUT_TEXT } from '../utils/groupSignOffConstants'
 import type {
   SignOffOutputDocument,
@@ -209,6 +215,21 @@ export abstract class SignOffOutputsStore<
     this._setDraft(key, { ...kept, text })
   }
 
+  /**
+   * Take a file left out of the sign-off out of every open edit, and flag each
+   * line that keeps words after losing it, at once. What it gives back puts the
+   * edits it changed and the flags it added back, for a removal the host
+   * refused; with nothing read yet, nothing changes.
+   */
+  leaveOutFile = (file: SignOffOutputCitedFile): (() => void) => {
+    const { data } = this._state
+    if (!data) return () => undefined
+    const before = { drafts: this._state.drafts, attachmentFlags: this._state.attachmentFlags }
+    const left = signOffOutputsWithFileLeftOut(data, this._state, file)
+    this._put(left)
+    return () => this._put(signOffOutputsLeftOutUndone(this._state, left, before))
+  }
+
   cancelEdit = (key: string): void => {
     this._put({ drafts: without(this._state.drafts, key) })
   }
@@ -222,7 +243,10 @@ export abstract class SignOffOutputsStore<
     try {
       const filed = await saveSignOffOutput(this._target, draft.baseEvidenceId, draft.text)
       this._filed(key, filed)
-      this._put({ drafts: without(this._state.drafts, key) })
+      this._put({
+        drafts: without(this._state.drafts, key),
+        attachmentFlags: without(this._state.attachmentFlags ?? {}, key),
+      })
       await this._afterOutputWrite()
       return true
     } catch (err) {

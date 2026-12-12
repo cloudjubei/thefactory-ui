@@ -15,6 +15,13 @@ export const HOST_PROOF_TEXT = {
   labelHint: 'Optional',
   feature: 'Proves',
   noFeature: 'Nothing in particular',
+  choosePick: 'Choose one',
+  loadingPicks: 'Loading…',
+  needsPick: 'Choose what it proves.',
+  needsYouGroup: 'Needs you',
+  settling: (label: string) => `Settling “${label}”…`,
+  settled: (label: string) => `Settled “${label}”.`,
+  itemIn: (repo: string, text: string) => `${repo} · ${text}`,
   command: 'Command',
   commandHint: 'npx playwright test e2e/flows/…',
   commit: 'Commit',
@@ -40,3 +47,9 @@ export const HOST_PROOF_TEXT = {
   onHost: 'on the host',
   coveredBy: 'Proof',
 }
+
+/** The heading key the open "Needs you" items go under in a group's proof picker. */
+export const HOST_PROOF_NEEDS_YOU_GROUP_KEY = 'needs-you'
+
+/** The key a picking sign-off's one "Add proof" opens under, as a showcase state names it. */
+export const HOST_PROOF_PICK_KEY = 'pick'

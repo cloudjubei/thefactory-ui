@@ -4239,7 +4239,6 @@ export {
   shownAttachments,
   signOffAttachmentMedia,
   withAttaching,
-  withoutAttachment,
 } from './utils/signOffAttachments'
 export {
   addableAttachments,
@@ -4255,15 +4254,13 @@ export type {
   SignOffFiledItem,
   SignOffMessageParts,
 } from './utils/signOffMessageTypes'
-export { SignOffRemovalQueue } from './utils/signOffRemovalQueue'
+export { SignOffAttachQueue } from './utils/signOffAttachQueue'
 export { ticketUpdateCardFile, ticketUpdateFileKind } from './utils/ticketUpdateFile'
 export { SIGN_OFF_ATTACHMENTS_TEXT } from './utils/signOffAttachmentsConstants'
 export type {
   SignOffAttachmentEditTarget,
   SignOffAttachmentFlag,
   SignOffAttachmentMedia,
-  SignOffAttachmentRemoval,
-  SignOffAttachmentRemoved,
 } from './utils/signOffAttachmentsTypes'
 export { useSignOffAttachmentEdit } from './hooks/useSignOffAttachmentEdit'
 export type { UseSignOffAttachmentEdit } from './hooks/useSignOffAttachmentEdit'
@@ -4302,18 +4299,35 @@ export { useSignOffFiles, type UseSignOffFiles } from './hooks/useSignOffFiles'
 export {
   emptyHostProofDraft,
   fileHostProof,
+  endGroupProofSettle,
+  groupHostProofTarget,
+  groupProofPicks,
   hostProofLine,
+  hostProofPickOf,
+  hostProofSettles,
+  picksWithout,
+  startGroupProofSettle,
   hostProofProblem,
   hostProofSummary,
   hostProofUploads,
 } from './utils/hostProof'
-export { HOST_PROOF_LOG_NAME, HOST_PROOF_TEXT } from './utils/hostProofConstants'
+export {
+  HOST_PROOF_LOG_NAME,
+  HOST_PROOF_NEEDS_YOU_GROUP_KEY,
+  HOST_PROOF_PICK_KEY,
+  HOST_PROOF_TEXT,
+} from './utils/hostProofConstants'
 export type {
+  GroupProofSettleState,
+  GroupProofTargets,
   HostProofAdd,
   HostProofDraft,
   HostProofFeature,
   HostProofFiled,
   HostProofMode,
+  HostProofPick,
+  HostProofPickGroup,
+  HostProofPicking,
   HostProofSettle,
   HostProofUpload,
 } from './utils/hostProofTypes'
@@ -5655,6 +5669,7 @@ export type {
   SignOffOutputSectionView,
   SignOffOutputsData,
   SignOffOutputsHeld,
+  SignOffOutputsLeaveOut,
   SignOffOutputsState,
   SignOffTextSegment,
 } from './utils/groupSignOffTypes'
@@ -6114,6 +6129,7 @@ export type {
   NeedsYouReferenceView,
 } from './utils/needsYouReferenceTypes'
 export { useRunNeedsYouItems } from './hooks/useRunNeedsYouItems'
+export { useGroupProofPicks } from './hooks/useGroupProofPicks'
 export { RUN_NEEDS_YOU_ITEMS_LOAD_FAILED } from './utils/runNeedsYouItemsConstants'
 export type {
   RunNeedsYouItem,

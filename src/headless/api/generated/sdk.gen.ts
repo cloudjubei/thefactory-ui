@@ -1136,6 +1136,9 @@ import type {
   ListGroupReviewEvidenceTextsData,
   ListGroupReviewEvidenceTextsErrors,
   ListGroupReviewEvidenceTextsResponses,
+  ListGroupSignOffProofTargetsData,
+  ListGroupSignOffProofTargetsErrors,
+  ListGroupSignOffProofTargetsResponses,
   ListGroupStoriesData,
   ListGroupStoriesErrors,
   ListGroupStoriesResponses,
@@ -6228,7 +6231,7 @@ export const addRunSignOffFile = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * Add a file of a person’s own to a group’s one sign-off, on the leg they chose: filed under that leg’s run as theirs, ran on the host, with what it proves as for a run’s. The file is the raw body.
+ * Add a file of a person’s own to a group’s one sign-off, on the leg they chose — or, with no `legId`, on the leg whose run carries its `featureId` or whose report lists its `needsYouItemId`: filed under that leg’s run as theirs, ran on the host, with what it proves as for a run’s. An id no leg has, or more than one has, is refused. The file is the raw body.
  */
 export const addGroupSignOffFile = <ThrowOnError extends boolean = false>(
   options: Options<AddGroupSignOffFileData, ThrowOnError>,
@@ -6247,6 +6250,23 @@ export const addGroupSignOffFile = <ThrowOnError extends boolean = false>(
       'Content-Type': 'application/octet-stream',
       ...options.headers,
     },
+  })
+
+/**
+ * What proof at a group’s one sign-off can be filed against: each leg still signing off, with the features its run carries and the “Needs you” items still open. Each id is what `addGroupSignOffFile` takes as `featureId` or `needsYouItemId`.
+ */
+export const listGroupSignOffProofTargets = <ThrowOnError extends boolean = false>(
+  options: Options<ListGroupSignOffProofTargetsData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<
+    ListGroupSignOffProofTargetsResponses,
+    ListGroupSignOffProofTargetsErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-group-runs/{groupRunId}/sign-off/proof-targets',
+    ...options,
   })
 
 export const getProcessRunSignOffOutputs = <ThrowOnError extends boolean = false>(

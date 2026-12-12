@@ -391,20 +391,30 @@ export class GroupSignOffStore extends SignOffOutputsStore<GroupSignOffData, Gro
   }
 
   /**
-   * Leave one attachment out of the sign-off: off the list at once, the
-   * sign-off shown as the host answers; back with why when refused. Sent once
-   * however often it is pressed, and only for one the sign-off lists.
+   * Leave one attachment out of the sign-off — the host drops its citations
+   * from the outputs too: off the list and the preview at once, out of every
+   * open edit, and each line that still speaks of it flagged; the sign-off
+   * shown as the host answers. Refused, it comes back with why, its flags gone
+   * and the edits it changed as they were. Sent once however often it is
+   * pressed, and only for one the sign-off lists.
    */
   removeAttachment = async (evidenceId: string): Promise<boolean> => {
+    const { data } = this._state
     const removing = this._state.removingAttachments ?? []
-    const listed = this._state.data?.attachments.some((a) => a.evidenceId === evidenceId)
-    if (!listed || removing.includes(evidenceId)) return false
+    const attachment = data?.attachments.find((a) => a.evidenceId === evidenceId)
+    if (!data || !attachment || removing.includes(evidenceId)) return false
+    const posted = (data.reviewHandoff?.attachments ?? []).filter(
+      (f) => f.evidenceId === evidenceId,
+    )
+    const names = [...new Set([attachment.name, ...posted.map((file) => file.name)])]
+    const undo = this.leaveOutFile({ evidenceId, names })
     this._set({ removingAttachments: [...removing, evidenceId], actionError: null })
     this._version += 1
     try {
       this._take(await removeGroupSignOffAttachment(this._groupRunId, evidenceId))
       return true
     } catch (err) {
+      undo()
       this._set({
         actionError: extractErrorMessage(err, GROUP_SIGN_OFF_ATTACHMENT_REMOVE_TEXT.failed),
       })

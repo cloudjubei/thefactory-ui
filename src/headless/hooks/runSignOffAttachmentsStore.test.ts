@@ -67,6 +67,27 @@ describe('RunSignOffAttachmentsStore', () => {
     expect(store.getState()).toMatchObject({ removing: [], data: { attachments: [shot('e2')] } })
   })
 
+  it('takes it out of the run’s open edits at once, by its name, and keeps that once the host agrees', async () => {
+    const store = await opened()
+    const undo = vi.fn()
+    const outputs = vi.fn(() => undo)
+    api.removeRunSignOffAttachment.mockResolvedValueOnce(undefined)
+    expect(await store.remove('e1', outputs)).toBe(true)
+    expect(outputs).toHaveBeenCalledWith({ evidenceId: 'e1', names: ['Screen e1'] })
+    expect(undo).not.toHaveBeenCalled()
+  })
+
+  it('puts the run’s open edits back when refused, and leaves them alone for one not listed', async () => {
+    const store = await opened()
+    const undo = vi.fn()
+    const outputs = vi.fn(() => undo)
+    api.removeRunSignOffAttachment.mockRejectedValueOnce(new Error('This sign-off is over.'))
+    expect(await store.remove('e1', outputs)).toBe(false)
+    expect(undo).toHaveBeenCalledTimes(1)
+    expect(await store.remove('ghost', outputs)).toBe(false)
+    expect(outputs).toHaveBeenCalledTimes(1)
+  })
+
   it('puts it back and says why when refused', async () => {
     const store = await opened()
     api.removeRunSignOffAttachment.mockRejectedValueOnce(new Error('This sign-off is over.'))

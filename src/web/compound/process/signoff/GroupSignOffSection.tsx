@@ -6,6 +6,7 @@ import {
   signOffAttachmentFileName,
   processRunChatContext,
   TEST_SESSION_COPY,
+  useGroupProofPicks,
   useGroupSignOff,
   useSignOffFiles,
   type SignOffFileTarget,
@@ -26,9 +27,6 @@ import SignOffFileAdd from './SignOffFileAdd'
 import GroupSignOff from './GroupSignOff'
 import GroupSignOffDemo from './GroupSignOffDemo'
 import TestWithMeCard from './TestWithMeCard'
-
-/** A group's sign-off takes proof against no feature of its own: its repos' runs carry them. */
-const NO_PROOF_FEATURES = { features: [] }
 
 export type GroupSignOffSectionProps = {
   /** The host's model chip, for the agent "Test with me" starts its helper on. */
@@ -90,6 +88,13 @@ export default function GroupSignOffSection({
         : [],
     [screen, group.id],
   )
+  const proofRepos = useMemo(() => screen?.repos ?? [], [screen?.repos])
+  const proofPicking = useGroupProofPicks(
+    group.id,
+    proofRepos,
+    `${group.updatedAt}:${signOffFiles.added.length}`,
+  )
+  const groupProof = useMemo(() => ({ picking: proofPicking }), [proofPicking])
 
   const demoRepos = useMemo(
     () =>
@@ -171,7 +176,7 @@ export default function GroupSignOffSection({
               <SignOffFileAdd
                 places={filePlaces}
                 files={{ ...signOffFiles, add: addFile }}
-                proof={NO_PROOF_FEATURES}
+                proof={groupProof}
               />
             ) : null}
             {!screen.reviewHandoff ? (
@@ -179,6 +184,7 @@ export default function GroupSignOffSection({
                 groupRunId={group.id}
                 outputs={signOff.outputs}
                 outputActions={signOff.outputActions}
+                removing={signOff.removingAttachments}
                 revision={`${group.updatedAt}:${signOffFiles.added.length}:${signOff.outputs
                   .flatMap((output) => output.panel.sections.map((section) => section.text ?? ''))
                   .join('\u0000')}`}

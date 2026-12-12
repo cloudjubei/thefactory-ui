@@ -595,7 +595,16 @@ describe('removing an attachment from the sign-off', () => {
     downloadPath: '/projects/be/evidence/e1/file?download=true',
   }
   const other = { ...shot, evidenceId: 'e2', name: 'Screen of web' }
-  const withShots = (attachments = [shot, other]) => view('a', { attachments })
+  const withShots = (attachments = [shot, other]) =>
+    view('a', {
+      attachments,
+      reviewHandoff: {
+        offered: true,
+        delivery: 'ready',
+        problems: [],
+        attachments: attachments.map((a) => ({ ...a, name: `${a.name}.png` })),
+      },
+    })
   const shown = (s: GroupSignOffStore) =>
     groupSignOffScreen(s.getState().data!, s.getState(), (id) => id).attachments.map(
       (row) => row.key,
@@ -626,6 +635,54 @@ describe('removing an attachment from the sign-off', () => {
     expect(await s.removeAttachment('e1')).toBe(false)
     expect(shown(s)).toEqual(['e1', 'e2'])
     expect(s.getState().actionError).toBe('This sign-off is over.')
+  })
+
+  it('takes it out of an open edit and flags each line that still speaks of it', async () => {
+    api.readSignOffOutput.mockImplementation(async (_g: string, id: string) =>
+      doc(id, 'Before `&be/evidence/e1` and after.\n• `&be/evidence/e1`'),
+    )
+    const s = await openedWithShots()
+    s.startEdit(KEY)
+    s.changeDraft(KEY, 'Mine: `Screen of be.png`, done')
+    const answer = deferred<GroupSignOffData>()
+    api.removeGroupSignOffAttachment.mockReturnValueOnce(answer.promise)
+    const removing = s.removeAttachment('e1')
+    expect(s.getState().drafts[KEY]?.text).toBe('Mine:, done')
+    expect(s.getState().attachmentFlags).toEqual({
+      [KEY]: [{ name: 'Screen of be', lines: ['Mine:, done'] }],
+    })
+    answer.resolve(withShots([other]))
+    expect(await removing).toBe(true)
+    expect(s.getState().attachmentFlags?.[KEY]).toHaveLength(1)
+  })
+
+  it('flags the filed document’s lines when no edit is open, until the section is saved', async () => {
+    api.readSignOffOutput.mockImplementation(async (_g: string, id: string) =>
+      doc(id, 'Before `&be/evidence/e1` and after.'),
+    )
+    const s = await openedWithShots()
+    api.removeGroupSignOffAttachment.mockResolvedValueOnce(withShots([other]))
+    await s.removeAttachment('e1')
+    expect(s.getState().drafts).toEqual({})
+    expect(s.getState().attachmentFlags).toEqual({
+      [KEY]: [{ name: 'Screen of be', lines: ['Before and after.'] }],
+    })
+    s.startEdit(KEY)
+    s.changeDraft(KEY, 'Reworded')
+    api.saveSignOffOutput.mockResolvedValueOnce(doc('b', 'Reworded'))
+    expect(await s.saveDraft(KEY)).toBe(true)
+    expect(s.getState().attachmentFlags).toEqual({})
+  })
+
+  it('puts the edit back and drops its flags when refused', async () => {
+    api.readSignOffOutput.mockImplementation(async (_g: string, id: string) => doc(id, 'Filed'))
+    const s = await openedWithShots()
+    s.startEdit(KEY)
+    s.changeDraft(KEY, 'Mine `&be/evidence/e1` here')
+    api.removeGroupSignOffAttachment.mockRejectedValueOnce(refused(400, 'This sign-off is over.'))
+    expect(await s.removeAttachment('e1')).toBe(false)
+    expect(s.getState().drafts[KEY]?.text).toBe('Mine `&be/evidence/e1` here')
+    expect(s.getState().attachmentFlags).toEqual({})
   })
 
   it('sends it once however often it is pressed, and nothing for one not listed', async () => {

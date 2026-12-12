@@ -7,6 +7,7 @@ import type {
   ProcessGroupGoingLive,
   ProcessGroupLegStatus,
   ProcessParkChoice,
+  SignOffOutputCitedFile,
   SignOffOutputTestDetail,
   ProcessRunStatus,
   ProofKind,
@@ -18,6 +19,7 @@ import type { TicketChipView } from './groupTicketTypes'
 import type { ProcessStatusTone } from './processView'
 import type { GroupSignOffRepoWait } from './processRunWaitTypes'
 import type { SignOffBaseStandingRow, SignOffBaseStandingSource } from './signOffBaseStandingTypes'
+import type { SignOffAttachmentFlag } from './signOffAttachmentsTypes'
 
 /** Where a repo stands with its pull request, as the group sign-off route says it. */
 export type GroupSignOffPullRequestState =
@@ -224,7 +226,16 @@ export interface SignOffOutputsState<D extends SignOffOutputsData = SignOffOutpu
   rewriting: readonly string[]
   /** Why a section's last rewrite failed, by section key. */
   rewriteErrors: Readonly<Record<string, string>>
+  /** Files left out whose lines in a section still speak of them, by section key: flagged until it is saved. */
+  attachmentFlags?: Readonly<Record<string, readonly SignOffAttachmentFlag[]>>
 }
+
+/**
+ * Take a file left out of a sign-off out of its outputs' open edits and flag
+ * each line still speaking of it, at once; what it gives back puts them as they
+ * were, for a removal the host refused.
+ */
+export type SignOffOutputsLeaveOut = (file: SignOffOutputCitedFile) => () => void
 
 /** What a sign-off holds of its outputs that their chips are drawn from. */
 export type SignOffOutputsHeld = Omit<SignOffOutputsState, 'data' | 'readError'>
@@ -448,6 +459,8 @@ export interface SignOffOutputSectionView {
   error?: string
   /** The switch that writes it again at another test detail; absent while it cannot be. */
   tests?: SignOffOutputTestsView
+  /** Files left out whose lines still speak of them, for the person to reword. */
+  flags?: readonly SignOffAttachmentFlag[]
 }
 
 /** The Tests switch on a section. */

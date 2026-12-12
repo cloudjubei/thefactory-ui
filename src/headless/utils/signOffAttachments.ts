@@ -1,41 +1,8 @@
 import { evidenceMediaUrl } from './evidenceReference'
 import type { EvidenceReferenceState } from './evidenceReferenceTypes'
 import type { SignOffOutputChipView, SignOffOutputSectionView } from './groupSignOffTypes'
-import {
-  SIGN_OFF_ATTACHMENT_PREVIEW_MAX_CHARS,
-  SIGN_OFF_ATTACHMENT_BARE_LINE,
-  SIGN_OFF_ATTACHMENT_SPACE_BEFORE_PUNCTUATION,
-} from './signOffAttachmentsConstants'
-import type { SignOffAttachmentMedia, SignOffAttachmentRemoval } from './signOffAttachmentsTypes'
-
-const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-
-/**
- * The message with one attached file taken out: every citation of its filed
- * item (`&<projectId>/evidence/<id>`, at a moment too) and its file name in
- * backticks dropped, a line left with no words dropped too. Each line that
- * keeps words after losing it is flagged: those words may still speak of it. Pure.
- */
-export function withoutAttachment(
-  text: string,
-  file: { evidenceId: string; name: string },
-): SignOffAttachmentRemoval {
-  const cited = new RegExp(
-    `[ \\t]*\`&(?:[^\`\\s/]+/)?evidence/${escaped(file.evidenceId)}(?:@[\\d.]+)?\``,
-    'g',
-  )
-  const named = new RegExp(`[ \\t]*\`${escaped(file.name)}\``, 'gi')
-  const flagged: string[] = []
-  const lines = text.split('\n').flatMap((line) => {
-    const kept = line.replace(cited, '').replace(named, '')
-    if (kept === line) return [line]
-    if (SIGN_OFF_ATTACHMENT_BARE_LINE.test(kept)) return []
-    const tidy = kept.replace(SIGN_OFF_ATTACHMENT_SPACE_BEFORE_PUNCTUATION, '$1').trimEnd()
-    flagged.push(tidy)
-    return [tidy]
-  })
-  return { text: lines.join('\n'), flagged }
-}
+import { SIGN_OFF_ATTACHMENT_PREVIEW_MAX_CHARS } from './signOffAttachmentsConstants'
+import type { SignOffAttachmentMedia } from './signOffAttachmentsTypes'
 
 /** What an attached file shows as, from its filed item as read: a picture, a recording, or a file. Pure. */
 export function signOffAttachmentMedia(
@@ -74,11 +41,11 @@ export function shownAttachments<T extends { evidenceId: string }>(
   return files.filter((file) => !removing.has(file.evidenceId))
 }
 
-/** The files shown: those attached and those being attached, each once, none being removed. Pure. */
+/** The files shown: those attached and those being attached, each once, none being left out. Pure. */
 export function withAttaching<T extends { evidenceId: string }>(
   files: readonly T[],
   attaching: readonly T[],
-  removing: ReadonlySet<string>,
+  removing: ReadonlySet<string> = new Set(),
 ): T[] {
   const shown = shownAttachments(files, removing)
   const known = new Set(shown.map((f) => f.evidenceId))
