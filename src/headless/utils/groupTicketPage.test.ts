@@ -286,6 +286,7 @@ describe('groupTicketPageView', () => {
         story: {
           id: 'g1',
           title: 'Codes',
+          ticketKeys: ['ZNR-1'],
           parts: [
             { projectId: 'coach-be', storyId: 's1', title: 'Codes API', status: 'in_progress' },
           ],
@@ -311,6 +312,7 @@ describe('groupTicketPageView', () => {
     expect(page.story).toEqual({
       id: 'g1',
       title: 'Codes',
+      ticketKeys: ['ZNR-1'],
       parts: [{ projectId: 'coach-be', storyId: 's1', title: 'Codes API', status: 'in_progress' }],
     })
     expect(page.chats.map((c) => [c.title, c.when])).toEqual([
@@ -638,6 +640,18 @@ describe('groupTicketPageView: the run working the ticket', () => {
     expect(page.review?.runs[0]?.status).toEqual({ label: 'Running', tone: 'running' })
   })
 
+  it('names every ticket a story taking several takes', () => {
+    const page = groupTicketPageView(
+      '4639',
+      overview({
+        story: { id: 'g1', title: 'Widget', ticketKeys: ['4638', '4639'], parts: [] },
+      }),
+      TABS,
+      NOW,
+    )
+    expect(page.story?.ticketsLine).toBe('Takes 4638 and 4639')
+  })
+
   it('finds a part story’s run by the group story’s parts', () => {
     const own = live('running', {
       id: 'own',
@@ -648,7 +662,12 @@ describe('groupTicketPageView: the run working the ticket', () => {
     const page = groupTicketPageView(
       'ZNR-1',
       overview({
-        story: { id: 'gs1', title: 'Code sign-in', parts: [{ projectId: 'be', storyId: 's1' }] },
+        story: {
+          id: 'gs1',
+          title: 'Code sign-in',
+          ticketKeys: ['ZNR-1'],
+          parts: [{ projectId: 'be', storyId: 's1' }],
+        },
       }),
       TABS,
       NOW,

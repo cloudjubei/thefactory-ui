@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import {
   GROUP_TICKETS_DEFAULT_LAYOUT,
+  withPickedTicket,
+  withReferencePicked,
   GROUP_TICKETS_LAYOUT_LABELS,
   GROUP_TICKETS_LAYOUTS,
   groupTicketsView,
@@ -61,6 +63,116 @@ function Tab({ state, layout, shownFirst, review }: Options) {
 }
 
 const tab = (options: Options = {}) => <Tab {...options} />
+
+/**
+ * The tab with tickets picked to take together, as the store keeps them: a
+ * press picks or unpicks at once, and Take together shows the take on its way.
+ */
+function TogetherTab({ state = {} }: { state?: TicketsStateOver }) {
+  const [held, setHeld] = useState(() => ticketsState(state))
+  return (
+    <GroupTicketsList
+      view={groupTicketsView(held)}
+      query=""
+      onQueryChange={noop}
+      onDiscuss={noop}
+      onPlan={noop}
+      onOpen={noop}
+      onPickTab={noop}
+      onOpenStory={noop}
+      onOpenSettings={noop}
+      onRetry={noop}
+      onLoadMore={noop}
+      together={{
+        onTogglePick: (key) =>
+          setHeld((was) => ({ ...was, picked: withPickedTicket(was.picked, key) })),
+        onTakeTogether: () =>
+          setHeld((was) => {
+            const [key, ...alsoKeys] = was.picked
+            return key
+              ? { ...was, startError: null, starting: { key, action: 'plan', alsoKeys } }
+              : was
+          }),
+        onClearPicks: () => setHeld((was) => ({ ...was, picked: [], references: '' })),
+        onReferencesChange: (references) => setHeld((was) => ({ ...was, references })),
+        onPickReference: (key) =>
+          setHeld((was) => ({ ...was, references: withReferencePicked(was.references, key) })),
+      }}
+    />
+  )
+}
+
+const TWO_PICKED: TicketsStateOver = { picked: ['OSC-418', 'OSC-430'] }
+
+const togetherStates: SceneState[] = [
+  {
+    id: 'take-together-pickable',
+    title: 'Rows to pick',
+    description:
+      'Every ticket that can be taken has a tick box at its start; a started one has none. Take ticket on its own row is unchanged.',
+    render: () => <TogetherTab />,
+  },
+  {
+    id: 'take-together-one',
+    title: 'One picked',
+    description: 'The bar comes up at once, asking for one more before Take together.',
+    render: () => <TogetherTab state={{ picked: ['OSC-418'] }} />,
+  },
+  {
+    id: 'take-together-picked',
+    title: 'Two picked',
+    description:
+      'Two tickets picked, in the order picked: Take together opens one plan in the first one’s chat, the other taken with it. Reference tickets are typed or picked, read for the plan only.',
+    render: () => <TogetherTab state={TWO_PICKED} />,
+  },
+  {
+    id: 'take-together-references',
+    title: 'Picking a reference ticket',
+    description:
+      'Typing in Reference tickets offers the tickets read here that match, by key or words; a press puts its key in place of the word.',
+    render: () => <TogetherTab state={{ ...TWO_PICKED, references: 'OSC-287, goal' }} />,
+  },
+  {
+    id: 'take-together-starting',
+    title: 'Taking them together',
+    description:
+      'Pressed: every picked row and the bar show it starting at once; nothing else can start until it opens.',
+    render: () => (
+      <TogetherTab
+        state={{
+          ...TWO_PICKED,
+          references: 'OSC-287',
+          starting: { key: 'OSC-418', action: 'plan', alsoKeys: ['OSC-430'] },
+        }}
+      />
+    ),
+  },
+  {
+    id: 'take-together-refused',
+    title: 'Refused',
+    description:
+      'The backend refused: why, on top, and the picks and references kept, so one can be unpicked and the rest taken again.',
+    render: () => (
+      <TogetherTab
+        state={{
+          ...TWO_PICKED,
+          references: 'OSC-287',
+          startError: 'OSC-430 is already linked to a group story.',
+        }}
+      />
+    ),
+  },
+  {
+    id: 'take-together-phone',
+    title: 'Two picked, on a phone',
+    description: 'The small-screen width: the mobile app’s native screen follows this.',
+    render: () => (
+      <div className="w-[390px] max-w-full">
+        <TogetherTab state={TWO_PICKED} />
+      </div>
+    ),
+  },
+]
 const phone = (options: Options = {}) => <div className="w-[390px] max-w-full">{tab(options)}</div>
 
 const AZURE_STATE: TicketsStateOver = {
@@ -134,6 +246,7 @@ export const GROUP_TICKETS_SCENES: Scene[] = [
         render: () => <ChooseLayout />,
       },
       ...layoutStates,
+      ...togetherStates,
       {
         id: 'segmented-others',
         title: 'One list at a time, on Others',

@@ -142,6 +142,7 @@ import { REVIEW_RUN_ROUNDS_VIEWS } from './reviewRunRoundsViews'
 import { REVIEW_RUN_PAGE_VIEWS } from './reviewRunPageViews'
 import { RUN_WAITS_FOR_VIEWS } from './runWaitsForViews'
 import { TICKET_TAB_VIEWS } from './ticketTabsViews'
+import { TAKE_TOGETHER_VIEWS } from './takeTogetherViews'
 import { REVIEW_CHAT_SLOT_VIEWS } from './reviewChatSlotViews'
 import { REVIEW_GAP_VIEWS } from './reviewGapViews'
 import { TICKET_VIEWS } from './ticketViews'
@@ -163,6 +164,7 @@ import { GROUP_STORY_VIEWS } from './groupStoryViews'
 import { OWNER_TOOLS_VIEWS } from './ownerToolsViews'
 import { NEW_PACKAGE_VIEWS } from './newPackageViews'
 import { PLAN_APPROVED_VIEWS } from './planApprovedViews'
+import { GROUP_PLAN_HOLD_VIEWS } from './groupPlanHoldViews'
 import { STORY_PLAN_REVIEW_VIEWS } from './storyPlanReviewViews'
 import { CHAT_MESSAGING_VIEWS } from './chatMessagingViews'
 import { VIDEO_TIMELINE_VIEWS } from './videoTimelineViews'
@@ -886,6 +888,7 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...REVIEW_RUN_PAGE_VIEWS,
   ...RUN_WAITS_FOR_VIEWS,
   ...TICKET_TAB_VIEWS,
+  ...TAKE_TOGETHER_VIEWS,
   ...TICKET_RUN_VIEWS,
   ...REVIEW_CHAT_SLOT_VIEWS,
   ...REVIEW_GAP_VIEWS,
@@ -894,6 +897,7 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...GROUP_STORY_VIEWS,
   ...OWNER_TOOLS_VIEWS,
   ...PLAN_APPROVED_VIEWS,
+  ...GROUP_PLAN_HOLD_VIEWS,
   ...NEW_PACKAGE_VIEWS,
   ...STORY_PLAN_REVIEW_VIEWS,
   ...RUN_THROUGH_VIEWS,

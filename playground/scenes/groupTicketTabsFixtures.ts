@@ -400,6 +400,8 @@ export function oscTickets(
     search: { ...NOT_READ, query: '' },
     starting: undefined,
     startError: null,
+    picked: [],
+    references: '',
     reviewing: {},
     offers: {},
     offerError: null,
@@ -510,6 +512,7 @@ export const OVERVIEW_FULL: GroupTicketOverview = {
   story: {
     id: 'gs-currency',
     title: 'Currency on the plan page',
+    ticketKeys: ['OSC-409'],
     parts: [
       { projectId: 'coach-be', storyId: 's-be', title: 'Currency from billing', status: 'Done' },
       {
@@ -644,6 +647,12 @@ export const OVERVIEW_REPLY_RUN = withReply(pageReplyOffer(), OVERVIEW_FULL.revi
 
 /** No reply yet, but the pull requests moved since the last round. */
 export const OVERVIEW_PUSHED: GroupTicketOverview = { ...OVERVIEW_FULL, review: INLINE_REVIEW }
+
+/** A ticket taken together with another: its group story names both, and its plan chat and pull requests show. */
+export const OVERVIEW_TAKEN_TOGETHER: GroupTicketOverview = {
+  ...OVERVIEW_FULL,
+  story: { ...OVERVIEW_FULL.story!, ticketKeys: ['OSC-409', 'OSC-410'] },
+}
 
 const mergeJob = (over: Partial<ReviewMergeJob>): ReviewMergeJob => ({
   jobId: 'merge-2',

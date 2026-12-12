@@ -18,6 +18,7 @@ import type {
 import type { TicketStatusTone } from './ticketCardTypes'
 import type { TicketProvider } from './ticketProviderTypes'
 import type { TicketRunState } from './ticketRunStateTypes'
+import type { TakeTogetherView } from './ticketTakeTogetherTypes'
 
 /** A ticket of a group's ticket system. Its text comes from there: it is shown as plain text. */
 export interface GroupTicket {
@@ -99,6 +100,10 @@ export interface GroupTicketList {
 
 /** The agent a ticket's chat runs on; empty uses the one the person runs on. */
 export interface TicketPlanBody {
+  /** Other tickets taken with it as one group story, in its chat. */
+  alsoTicketKeys?: string[]
+  /** Tickets read for the plan only: never linked, never moved. */
+  contextTicketKeys?: string[]
   runner?: 'api' | 'cli'
   cliTool?: string
   cliModel?: string
@@ -155,10 +160,14 @@ export interface GroupTicketsState {
   /** The tabs list and count only the person's own tickets: Mine rather than All. */
   onlyMine: boolean
   search: GroupTicketSearch
-  /** The ticket whose chat is being opened. */
-  starting: { key: string; action: GroupTicketAction } | undefined
+  /** The ticket whose chat is being opened, with the tickets taken together with it. */
+  starting: { key: string; action: GroupTicketAction; alsoKeys?: string[] } | undefined
   /** Why the last chat did not open. */
   startError: string | null
+  /** The tickets picked to take together, in the order picked: the first opens the plan. */
+  picked: string[]
+  /** What is typed in the reference tickets field, while tickets are picked. */
+  references: string
   /** The tickets whose review round is starting, each on its own. */
   reviewing: Readonly<Record<string, ReviewStartPhase>>
   /** The waiting updates read whole, by id: what the paste box fills from. */
@@ -208,6 +217,8 @@ export interface GroupTicketRow {
   replies?: GroupTicketRepliesView
   /** What is opening its chat right now. */
   starting?: GroupTicketAction
+  /** Only on a ticket that can be taken: whether it is picked to take together. */
+  picked?: boolean
   /** What pressing the row does. */
   hint: string
   /** On a ticket under review: the reply waiting on it and what was pushed since the last round. */
@@ -287,6 +298,8 @@ export type GroupTicketsView =
       startError?: string
       /** A chat is opening: nothing else can open one. */
       starting: boolean
+      /** While tickets are picked: taking them together. */
+      together?: TakeTogetherView
       /** How many updates from Slack wait for the person, across the group. */
       offerCount: number
       /** Why the person's last dismiss did not go through. */
@@ -314,7 +327,7 @@ export interface TicketLaunchMove {
   unavailable?: string
 }
 
-/** The person's approval of the one move the launch offered. */
+/** The person's approval of one move the launch offered. */
 export interface TicketMoveDecision {
   ticketKey: string
   transitionId: string
@@ -333,12 +346,13 @@ export interface TicketMoveOutcome {
 export type TicketMoveFieldView =
   | {
       kind: 'offer'
+      ticketKey: string
       chip: TicketChipView
       title?: string
       change: string
       decision: TicketMoveDecision
     }
-  | { kind: 'unavailable'; chip: TicketChipView; title?: string; text: string }
+  | { kind: 'unavailable'; ticketKey: string; chip: TicketChipView; title?: string; text: string }
 
 /** Where a launch card puts the ticket: first on the card, or with the agent's settings. */
 export type TicketMoveLayout = 'top' | 'settings'
@@ -346,8 +360,8 @@ export type TicketMoveLayout = 'top' | 'settings'
 /** A group run that started, as the Run dialog says it. */
 export interface GroupRunStartedWords {
   message: string
-  /** Why the ticket did not move. */
-  notMoved?: string
+  /** Why each ticket that did not move did not, one line each. */
+  notMoved?: string[]
 }
 
 /** The ticket a group story is linked to, as the view gives it. */

@@ -8,6 +8,11 @@ import { GroupPlanStore } from './groupPlanStore'
 
 export type UseGroupPlan = GroupPlanState & {
   decide: GroupPlanStore['decide']
+  reject: GroupPlanStore['reject']
+  replan: GroupPlanStore['replan']
+  remove: GroupPlanStore['remove']
+  runApproved: GroupPlanStore['runApproved']
+  act: GroupPlanStore['act']
   answer: GroupPlanStore['answer']
   choose: GroupPlanStore['choose']
 }
@@ -54,6 +59,11 @@ export function useGroupPlan(
     () => ({
       ...(state ?? EMPTY),
       decide: store?.decide ?? NO_DECIDE,
+      reject: store?.reject ?? NO_DECIDE,
+      replan: store?.replan ?? NO_DECIDE,
+      remove: store?.remove ?? NO_DECIDE,
+      runApproved: store?.runApproved ?? NO_DECIDE,
+      act: store?.act ?? NO_DECIDE,
       answer: store?.answer ?? NO_ANSWER,
       choose: store?.choose ?? NO_CHOOSE,
     }),

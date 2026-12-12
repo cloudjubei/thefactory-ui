@@ -595,6 +595,9 @@ function WorkPart({
             >
               {page.story.title}
             </button>
+            {page.story.ticketsLine ? (
+              <span className="text-[11.5px] text-(--text-muted)">{page.story.ticketsLine}</span>
+            ) : null}
             <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
               {page.story.parts.map((part) => (
                 <li key={`${part.projectId}/${part.storyId}`} className="flex flex-wrap gap-2">

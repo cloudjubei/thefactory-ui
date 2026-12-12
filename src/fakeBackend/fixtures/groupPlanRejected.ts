@@ -62,6 +62,7 @@ export const FAKE_REJECTED_PLAN: GetProcessGroupPlanResponse = {
       title: leg.title,
       runId,
       status: 'cancelled',
+      standing: 'rejected' as const,
     }
   }),
   ended: true,

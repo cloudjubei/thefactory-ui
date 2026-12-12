@@ -195,9 +195,13 @@ export function attachmentRow(
   }
 }
 
-/** What Complete does: the base brought into the repos that conflict with it first, then the merges and the ticket's move. */
+/** Every ticket Complete moves, in words, e.g. `4638 and 4639`; none when it moves none. */
+const ticketWords = (ticketKeys: readonly string[] | undefined): string | undefined =>
+  ticketKeys && ticketKeys.length > 0 ? listWords(ticketKeys) : undefined
+
+/** What Complete does: the base brought into the repos that conflict with it first, then the merges and the tickets' moves. */
 function completeDoes(
-  { pullRequests, ticketKey, moveTo }: GroupSignOffComplete,
+  { pullRequests, ticketKeys, moveTo }: GroupSignOffComplete,
   repos: readonly GroupSignOffRepo[],
   nameOf: NameOf,
 ): string {
@@ -210,7 +214,7 @@ function completeDoes(
           repos: listWords(conflicting.map((r) => nameOf(r.projectId))),
         }
       : undefined
-  return GROUP_SIGN_OFF_COMPLETE_TEXT.does(pullRequests, ticketKey, moveTo, bringsIn)
+  return GROUP_SIGN_OFF_COMPLETE_TEXT.does(pullRequests, ticketWords(ticketKeys), moveTo, bringsIn)
 }
 
 function decisionChoices(
@@ -284,7 +288,7 @@ function mergeMyselfOf(
   const detail = GROUP_HANDOFF_MERGE_TEXT.does(
     bases.length > 0 ? listWords(bases) : GROUP_SIGN_OFF_COMPLETE_TEXT.theBase,
     complete.pullRequests,
-    complete.ticketKey,
+    ticketWords(complete.ticketKeys),
     complete.moveTo,
   )
   const blocked = completeBlockedLine(data, complete, nameOf)
@@ -327,7 +331,7 @@ function completingLine(data: GroupSignOffData, state: GroupSignOffState, nameOf
     return nameOf(repo?.projectId ?? legId)
   })
   if (resolving.length > 0) return text.resolving(listWords(resolving))
-  return text.merging(complete.pullRequests, complete.ticketKey, complete.moveTo)
+  return text.merging(complete.pullRequests, ticketWords(complete.ticketKeys), complete.moveTo)
 }
 
 const listWords = (words: readonly string[]): string =>

@@ -112,6 +112,7 @@ export const GROUP_TICKET_PAGE_TEXT = {
   work: 'Work',
   story: 'Story',
   noStory: 'No story yet.',
+  takes: (tickets: string) => `Takes ${tickets}`,
   chats: 'Chats',
   noChats: 'No chat yet.',
   files: 'Files',

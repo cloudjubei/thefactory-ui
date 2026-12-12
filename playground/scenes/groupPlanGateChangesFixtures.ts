@@ -104,6 +104,7 @@ const beLeg = {
   title: 'ZNR-861 — Switch the tier models',
   runId: 'run-plan-znr-861-be',
   status: 'parked',
+  standing: 'waiting' as const,
   park: AT_GATE,
 }
 
@@ -162,6 +163,7 @@ export const ZNR_861_TWO_LEGS = group([
     title: 'ZNR-861 — Show the tier lineups',
     runId: 'run-plan-znr-861-admin',
     status: 'parked',
+    standing: 'waiting',
     park: AT_GATE,
     plan: plan(
       'story-znr-861-admin',

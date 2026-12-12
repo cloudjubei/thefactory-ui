@@ -38,8 +38,8 @@ export type GroupStoryWriteBody = NonNullable<CreateGroupStoryData['body']>
 
 /** What running a group story sends: the agent, a cap per part, each part's branch. */
 export type GroupStoryRunBody = NonNullable<RunGroupStoryData['body']> & {
-  /** The move the person approved; left out to launch without moving the ticket. */
-  ticketMove?: TicketMoveDecision
+  /** The moves the person approved; left out to launch without moving any ticket. */
+  ticketMoves?: TicketMoveDecision[]
   /** The live checks switched on, by project id then feature id. */
   liveChecks?: GroupLaunchLiveCheckMetadata['liveChecks']
   /** The features whose live tests run, by project id; a project all switched off is empty. */
@@ -50,13 +50,13 @@ export type GroupStoryRunBody = NonNullable<RunGroupStoryData['body']> & {
 export interface GroupStoryRunStartedAnswer {
   groupRunId: string
   message: string
-  /** What came of the ticket's move. */
-  ticketMove?: TicketMoveOutcome
+  /** What came of each ticket's move. */
+  ticketMoves?: TicketMoveOutcome[]
 }
 
 /** What running a group story would start. */
 export type GroupStoryRunPreview = PreviewGroupStoryRunResponses[200] & {
-  ticketMove?: TicketLaunchMove
+  ticketMoves?: TicketLaunchMove[]
   buildMode?: ProcessGroupBuildMode
 }
 

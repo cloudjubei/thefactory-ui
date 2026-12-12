@@ -56,7 +56,8 @@ function DraftCard({ id }: { id: TicketUpdateDraftStateId }) {
 /**
  * Post the ticket update on a phone, at `?view=ticket-update&state=` one of the
  * web scene's: ready, blocked, no-channel, not-written, thread, attached, not-filed, posting, posted,
- * posted-with-files, refused, moved-in-review, move-refused, move-retrying or move-retry-refused.
+ * posted-with-files, refused, ticket-moves, ticket-not-moved, tickets-move, moved-in-review,
+ * moves-per-ticket, moves-per-ticket-retrying, move-refused, move-retrying or move-retry-refused.
  */
 export const TICKET_UPDATE_VIEWS: NativeView[] = [
   {

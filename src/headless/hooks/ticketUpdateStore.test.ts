@@ -188,19 +188,21 @@ describe('TicketUpdateStore — the ticket’s move to in review', () => {
     move: { moved: false, status: 'In Review', error: 'ABC-1 was not moved to In Review: no' },
     canRetry: true,
   }
+  const movedMove = {
+    ticketKey: 'ABC-0',
+    at: '2026-12-04T10:00:01.000Z',
+    move: { moved: true, status: 'In Review', detail: 'Moved ABC-0 to In Review' },
+    canRetry: false,
+  }
   const REFUSED: TicketUpdateData = {
     ...POSTED,
-    posted: { ...POSTED.posted!, inReview: refusedMove },
+    posted: { ...POSTED.posted!, inReviewMoves: [movedMove, refusedMove] },
   }
   const MOVED: TicketUpdateData = {
     ...POSTED,
     posted: {
       ...POSTED.posted!,
-      inReview: {
-        ...refusedMove,
-        move: { moved: true, status: 'In Review', detail: 'Moved ABC-1 to In Review' },
-        canRetry: false,
-      },
+      inReviewMoves: [movedMove, { ...movedMove, ticketKey: 'ABC-1' }],
     },
   }
 

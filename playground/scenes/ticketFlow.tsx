@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import {
   GROUP_STORY_LIST_FILTER_DEFAULT,
-  groupStoryTicketChip,
+  groupStoryTicketChips,
   groupTicketStatuses,
   LOOM_WALKTHROUGH_LAYOUT_LABELS,
   LOOM_WALKTHROUGH_LAYOUTS,
@@ -14,6 +14,7 @@ import {
   TICKET_MOVE_LAYOUTS,
   ticketChipView,
   ticketMoveField,
+  ticketMoveFields,
   type GroupStoryListFilter,
   type GroupStoryPartView,
   type GroupStoryRunPreview,
@@ -36,6 +37,7 @@ import {
   SegmentedControl,
   TicketChip,
   TicketMoveField,
+  TicketMoveFields,
 } from 'thefactory-ui/web'
 import type { Scene, SceneState } from '../showcase/types'
 import ToolAskCard from '../../src/web/compound/chat/ToolAskCard'
@@ -126,13 +128,28 @@ function groupStory(
   }
 }
 
+const AZURE = 'https://dev.azure.com/acme/Widgets/_workitems/edit'
+const azureRef = (id: string, title: string) => ({
+  provider: 'azure-devops',
+  externalId: `acme/${id}`,
+  url: `${AZURE}/${id}`,
+  title,
+})
+const TWO_TICKET_STORY = groupStory('gs-widget', 'V1 : Actions Widget', undefined, {
+  externalIds: [
+    azureRef('4638', 'V1 : Actions Widget (Android)'),
+    azureRef('4639', 'V1 : Actions Widget (iOS)'),
+  ],
+})
+
 const STORIES = [
+  TWO_TICKET_STORY,
   groupStory('gs-renewal', 'Renewal date on the plan page', 'OSC-412', { status: 'in_progress' }),
   groupStory('gs-weekly', 'Weekly review email fixes', 'OSC-425'),
   groupStory('gs-old', 'Older ticket, off this sprint', 'OSC-301', { status: 'reviewable' }),
   groupStory('gs-plain', 'A group story with no ticket', undefined),
 ]
-const STATUSES = groupTicketStatuses(SPRINT)
+const STATUSES = { ...groupTicketStatuses(SPRINT), '4638': 'New', '4639': 'New' }
 
 function ListState({ start }: { start?: Partial<GroupStoryListFilter> }) {
   const [filter, setFilter] = useState<GroupStoryListFilter>({
@@ -192,13 +209,13 @@ function chipSamples(layout: TicketChipLayout) {
   )
 }
 
-const PAGE_STORY = STORIES[0]!
+const PAGE_STORY = STORIES[1]!
 
-function storyPage(statuses: Record<string, string> = STATUSES) {
-  const chip = groupStoryTicketChip(PAGE_STORY, statuses)
+function storyPage(statuses: Record<string, string> = STATUSES, story = PAGE_STORY) {
+  const tickets = groupStoryTicketChips(story, statuses)
   return (
     <GroupStoryPage
-      story={PAGE_STORY}
+      story={story}
       onRun={noop}
       onOpenRun={noop}
       onOpenLegRun={noop}
@@ -206,7 +223,7 @@ function storyPage(statuses: Record<string, string> = STATUSES) {
       onDelete={asyncNoop}
       onOpenPartStory={noop}
       onBack={noop}
-      {...(chip ? { ticket: chip } : {})}
+      {...(tickets.length > 0 ? { tickets } : {})}
     />
   )
 }
@@ -246,6 +263,24 @@ const CLASSIC_TOKEN: TicketLaunchMove = {
     'Write-back is disabled for a classic Jira API token: it routes by site URL. Use a scoped API token or OAuth; nothing was written',
 }
 
+const ANDROID_MOVE: TicketLaunchMove = {
+  ticketKey: '4638',
+  ticketTitle: 'V1 : Actions Widget (Android)',
+  ticketUrl: `${AZURE}/4638`,
+  ticketStatus: 'New',
+  change: '4638 → Active',
+  transitionId: 'Active',
+  toStatus: 'Active',
+}
+const IOS_MOVE: TicketLaunchMove = {
+  ...ANDROID_MOVE,
+  ticketKey: '4639',
+  ticketTitle: 'V1 : Actions Widget (iOS)',
+  ticketUrl: `${AZURE}/4639`,
+  change: '4639 → Active',
+}
+const TWO_MOVES = [ANDROID_MOVE, IOS_MOVE]
+
 const BRANCHES = { branches: ['dev', 'main'], preselected: 'dev' }
 
 function leg(
@@ -266,7 +301,7 @@ function leg(
   }
 }
 
-const previewOf = (ticketMove?: TicketLaunchMove): GroupStoryRunPreview => ({
+const previewOf = (ticketMoves: TicketLaunchMove[] = []): GroupStoryRunPreview => ({
   groupId: 'osc',
   groupTitle: 'OSC',
   legs: [
@@ -276,15 +311,15 @@ const previewOf = (ticketMove?: TicketLaunchMove): GroupStoryRunPreview => ({
   waves: [['story-compass-be'], ['story-compass-web']],
   problems: [],
   buildMode: 'on-branch',
-  ...(ticketMove ? { ticketMove } : {}),
+  ...(ticketMoves.length > 0 ? { ticketMoves } : {}),
 })
 
 function RunDialogState({
-  move,
+  moves,
   layout,
   started,
 }: {
-  move?: TicketLaunchMove
+  moves?: TicketLaunchMove[]
   layout?: TicketMoveLayout
   started?: GroupStoryRunStartedAnswer
 }) {
@@ -293,7 +328,7 @@ function RunDialogState({
       isOpen
       onClose={noop}
       title="Check-in reminders on a paused plan"
-      preview={previewOf(move)}
+      preview={previewOf(moves)}
       basePicks={{}}
       onPickBase={noop}
       onPickFeatureProcess={noop}
@@ -320,7 +355,7 @@ function ChooseMoveLayout() {
           }))}
         />
       </div>
-      <RunDialogState move={MOVE} layout={layout} />
+      <RunDialogState moves={[MOVE]} layout={layout} />
     </>
   )
 }
@@ -331,9 +366,20 @@ function MoveField({ move, start = true }: { move: TicketLaunchMove; start?: boo
   return field ? <TicketMoveField field={field} ticked={ticked} onToggle={setTicked} /> : null
 }
 
+function MoveFields({ moves }: { moves: TicketLaunchMove[] }) {
+  const [unticked, setUnticked] = useState<Record<string, boolean>>({ '4639': true })
+  return (
+    <TicketMoveFields
+      fields={ticketMoveFields(moves)}
+      unticked={unticked}
+      onToggle={(key, ticked) => setUnticked((was) => ({ ...was, [key]: !ticked }))}
+    />
+  )
+}
+
 const LAUNCH_ARGS = { reason: 'The story is planned and its parts are ready.' }
 
-function ChatLaunchCard({ move }: { move: TicketLaunchMove }) {
+function ChatLaunchCard({ move, moves }: { move?: TicketLaunchMove; moves?: TicketLaunchMove[] }) {
   const view = groupWorkAskView(
     {
       title: 'Check-in reminders on a paused plan',
@@ -356,7 +402,7 @@ function ChatLaunchCard({ move }: { move: TicketLaunchMove }) {
         onDeny={noop}
         onLater={noop}
       >
-        <MoveField move={move} />
+        {moves ? <MoveFields moves={moves} /> : move ? <MoveField move={move} /> : null}
       </ToolAskCard>
     </div>
   )
@@ -662,6 +708,18 @@ export const TICKET_SCENES: Scene[] = [
         title: 'On the page, on a phone',
         render: () => phone(storyPage()),
       },
+      {
+        id: 'two-tickets-page',
+        title: 'Two tickets taken together, on the page',
+        description:
+          'A group story taking Android 4638 and iOS 4639 shows a chip for each, in the order linked, each with its own status.',
+        render: () => storyPage(STATUSES, TWO_TICKET_STORY),
+      },
+      {
+        id: 'two-tickets-page-phone',
+        title: 'Two tickets, on a phone',
+        render: () => phone(storyPage(STATUSES, TWO_TICKET_STORY)),
+      },
     ],
   },
   {
@@ -687,12 +745,27 @@ export const TICKET_SCENES: Scene[] = [
           layout === 'top'
             ? 'The default that ships. Read before the parts, as it is the one thing the launch changes outside the code.'
             : 'With the agent and the limits: tidier, but the only outside write sits below the fold on a long launch.',
-        render: () => <RunDialogState move={MOVE} layout={layout} />,
+        render: () => <RunDialogState moves={[MOVE]} layout={layout} />,
       })),
       {
         id: 'chat-card',
         title: 'On the chat’s launch card',
         render: () => <ChatLaunchCard move={MOVE} />,
+      },
+      {
+        id: 'two-tickets',
+        title: 'Two tickets taken together',
+        overlay: true,
+        description:
+          'A group story taking 4638 and 4639: one field per ticket, each ticked on its own, in the order linked.',
+        render: () => <RunDialogState moves={TWO_MOVES} />,
+      },
+      {
+        id: 'chat-card-two-tickets',
+        title: 'On the chat’s launch card, two tickets',
+        description:
+          'Each ticket its own tick box: here 4639 is left unticked, so only 4638 moves.',
+        render: () => <ChatLaunchCard moves={TWO_MOVES} />,
       },
       {
         id: 'chat-card-read-only',
@@ -707,16 +780,18 @@ export const TICKET_SCENES: Scene[] = [
         description: 'Said in the sentence that says the run started.',
         render: () => (
           <RunDialogState
-            move={MOVE}
+            moves={[MOVE]}
             started={{
               groupRunId: 'run-2',
               message: `${STARTED} OSC-418 moved to In Progress.`,
-              ticketMove: {
-                ticketKey: 'OSC-418',
-                moved: true,
-                toStatus: 'In Progress',
-                message: 'OSC-418 moved to In Progress.',
-              },
+              ticketMoves: [
+                {
+                  ticketKey: 'OSC-418',
+                  moved: true,
+                  toStatus: 'In Progress',
+                  message: 'OSC-418 moved to In Progress.',
+                },
+              ],
             }}
           />
         ),
@@ -731,11 +806,40 @@ export const TICKET_SCENES: Scene[] = [
             'OSC-418 was not moved: that move is no longer open to it. The run carries on.'
           return (
             <RunDialogState
-              move={MOVE}
+              moves={[MOVE]}
               started={{
                 groupRunId: 'run-2',
                 message: `${STARTED} ${message}`,
-                ticketMove: { ticketKey: 'OSC-418', moved: false, message },
+                ticketMoves: [{ ticketKey: 'OSC-418', moved: false, message }],
+              }}
+            />
+          )
+        },
+      },
+      {
+        id: 'started-one-not-moved',
+        title: 'Started, one of two tickets not moved',
+        overlay: true,
+        description:
+          'The moved ticket stays in the sentence; the one that failed stands on its own line.',
+        render: () => {
+          const failed =
+            '4639 was not moved: that move is no longer open to it. The run carries on.'
+          return (
+            <RunDialogState
+              moves={TWO_MOVES}
+              started={{
+                groupRunId: 'run-2',
+                message: `${STARTED} 4638 moved to Active. ${failed}`,
+                ticketMoves: [
+                  {
+                    ticketKey: '4638',
+                    moved: true,
+                    toStatus: 'Active',
+                    message: '4638 moved to Active.',
+                  },
+                  { ticketKey: '4639', moved: false, message: failed },
+                ],
               }}
             />
           )

@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 
 import {
+  groupPlanAnyAtGate,
   groupPlanApprovedOf,
   groupPlanDecisions,
   groupPlanDismissal,
@@ -9,11 +10,14 @@ import {
   groupPlanOrderView,
   groupPlanRunAsPlanned,
   groupPlanPhase,
+  groupPlanRemovedRows,
+  groupPlanRunApproved,
   useGroupPlan,
   usePlanDismissed,
   useProjectsOptional,
 } from '../../../headless'
 import GroupPlanGatePanel from './GroupPlanGatePanel'
+import GroupPlanRemovedLegs from './GroupPlanRemovedLegs'
 import PlanApproved from './PlanApproved'
 
 export type GroupPlanGateProps = {
@@ -28,8 +32,10 @@ export type GroupPlanGateProps = {
 
 /**
  * A group run planned first, at its one plan gate: every story, in every
- * project, read and decided through the group's plan route, a decision shown
- * at once and taken back when refused. Once approved and released, a compact
+ * project, read and decided through the group's plan route — each story
+ * rejected on its own, the group then on hold until it is replanned, removed
+ * or the approved legs run — every decision and action shown at once and
+ * taken back when refused. Once approved and released, a compact
  * approved line while the group's implementation runs, until dismissed; once
  * its group run ended without the plan, the plan until dismissed.
  */
@@ -47,14 +53,23 @@ export default function GroupPlanGate({
   )
   const { dismissed, dismiss } = usePlanDismissed(groupPlanDismissal(groupRunId))
   if (!plan.view || dismissed || plan.view.planDismissedAt !== undefined) return null
+  const removed = groupPlanRemovedRows(plan.view, names)
   if (plan.view.approved) {
     const approved = groupPlanApprovedOf(plan.view)
     if (!approved) return null
-    return (
+    const line = (
       <PlanApproved view={approved} {...(onOpenGroupRun ? { onOpenRun: onOpenGroupRun } : {})} />
+    )
+    if (removed.length === 0) return line
+    return (
+      <div className="flex min-w-0 flex-col gap-3">
+        {line}
+        <GroupPlanRemovedLegs rows={removed} />
+      </div>
     )
   }
   const phase = groupPlanPhase(plan.view)
+  const runApproved = groupPlanRunApproved(plan.view, plan.acting)
   const order = plan.run
     ? groupPlanOrderView(
         groupPlanRunAsPlanned(plan.run, plan.view, plan.chosen),
@@ -65,11 +80,20 @@ export default function GroupPlanGate({
   return (
     <GroupPlanGatePanel
       phase={phase}
-      rows={groupPlanLegRows(plan.view, names)}
+      rows={groupPlanLegRows(plan.view, names, plan.acting)}
       {...(order ? { order } : {})}
       onChoose={plan.choose}
-      decisions={groupPlanDecisions(phase, plan.deciding)}
-      onDecide={(choice, note) => void plan.decide(choice, note)}
+      decisions={groupPlanDecisions(
+        phase,
+        plan.deciding ?? plan.acting?.action,
+        groupPlanAnyAtGate(plan.view),
+      )}
+      onDecide={(choice, note) => {
+        if (choice !== 'reject') void plan.decide(choice, note)
+      }}
+      onAction={(action, legId) => void plan.act(action, legId)}
+      {...(runApproved ? { runApproved } : {})}
+      removed={removed}
       onAnswer={(legId, q, a) => void plan.answer(legId, q, a)}
       {...(onOpenRun ? { onOpenRun: (row) => onOpenRun(row.runId, row.projectId) } : {})}
       {...(onOpenGroupRun ? { onOpenGroupRun } : {})}

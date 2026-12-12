@@ -4,6 +4,9 @@ const api = vi.hoisted(() => ({
   readGroupPlan: vi.fn(),
   readGroupPlanRun: vi.fn(),
   sendGroupPlanDecision: vi.fn(),
+  replanGroupPlanLeg: vi.fn(),
+  removeGroupPlanLeg: vi.fn(),
+  runApprovedGroupPlanLegs: vi.fn(),
 }))
 vi.mock('../api/groupPlanApi', () => api)
 const storyApi = vi.hoisted(() => ({ saveStoryPlanAnswer: vi.fn(), readStoryPlan: vi.fn() }))
@@ -95,7 +98,7 @@ describe('GroupPlanStore', () => {
     api.sendGroupPlanDecision.mockReturnValue(sent.promise)
     const first = store.decide('approve')
     const again = store.decide('approve')
-    const other = store.decide('reject')
+    const other = store.reject('a')
     expect(store.getState().deciding).toBe('approve')
     sent.resolve(VIEW)
     expect(await first).toBe(true)
@@ -165,5 +168,163 @@ describe('GroupPlanStore', () => {
     storyApi.saveStoryPlanAnswer.mockResolvedValueOnce({})
     expect(await store.answer('a', 'q1', 'Yes')).toBe(true)
     expect(storyApi.saveStoryPlanAnswer).toHaveBeenLastCalledWith('web', 'web-story', 'q1', 'Yes')
+  })
+
+  const gate = { reason: 'gate', stepId: 'plan-gate', message: 'Decide' }
+  const HELD = {
+    groupRunId: 'g1',
+    groupId: 'factory',
+    title: 'Dark mode',
+    held: true as const,
+    approvedToRun: ['b'],
+    legs: [
+      {
+        legId: 'a',
+        projectId: 'web',
+        storyId: 'web-story',
+        title: 'Web',
+        runId: 'ra',
+        status: 'cancelled',
+        standing: 'rejected',
+        removesWith: [{ legId: 'c', because: 'a' }],
+      },
+      {
+        legId: 'b',
+        projectId: 'api',
+        storyId: 'api-story',
+        title: 'API',
+        runId: 'rb',
+        status: 'succeeded',
+        standing: 'approved',
+      },
+      {
+        legId: 'c',
+        projectId: 'cli',
+        storyId: 'cli-story',
+        title: 'CLI',
+        runId: 'rc',
+        status: 'parked',
+        standing: 'waiting',
+        park: gate,
+      },
+    ],
+  }
+
+  it('rejects one story at once, naming it, and sends it once however often it is pressed', async () => {
+    api.readGroupPlan.mockResolvedValue({
+      ...HELD,
+      held: undefined,
+      legs: HELD.legs.map((l) => ({ ...l, status: 'parked', standing: 'waiting', park: gate })),
+    })
+    const store = new GroupPlanStore('g1', () => 'desktop')
+    await store.refresh()
+    const sent = deferred<unknown>()
+    api.sendGroupPlanDecision.mockReturnValue(sent.promise)
+    const first = store.reject('a')
+    const again = store.reject('a')
+    expect(await store.replan('a')).toBe(false)
+    expect(store.getState().view).toMatchObject({ held: true })
+    expect(store.getState().view?.legs[0]).toMatchObject({ standing: 'rejected' })
+    expect(store.getState().acting).toEqual({ action: 'reject', legId: 'a' })
+    sent.resolve(HELD)
+    expect(await first).toBe(true)
+    expect(await again).toBe(true)
+    expect(api.sendGroupPlanDecision).toHaveBeenCalledTimes(1)
+    expect(api.sendGroupPlanDecision).toHaveBeenCalledWith(
+      'g1',
+      'reject',
+      undefined,
+      'desktop',
+      [],
+      'a',
+    )
+    expect(store.getState()).toMatchObject({ view: HELD, acting: undefined })
+  })
+
+  it('replans a rejected story at once and shows the plan the host answers', async () => {
+    api.readGroupPlan.mockResolvedValue(HELD)
+    const store = new GroupPlanStore('g1', () => 'web')
+    await store.refresh()
+    const answered = { ...HELD, held: undefined }
+    api.replanGroupPlanLeg.mockResolvedValue(answered)
+    const going = store.replan('a')
+    expect(store.getState().view?.legs[0]).toMatchObject({ standing: 'waiting' })
+    expect(store.getState().view?.held).toBeUndefined()
+    expect(await going).toBe(true)
+    expect(api.replanGroupPlanLeg).toHaveBeenCalledWith('g1', 'a')
+    expect(store.getState().view).toBe(answered)
+  })
+
+  it('removes a story with the ones that need it at once, and puts them back with why when refused', async () => {
+    api.readGroupPlan.mockResolvedValue(HELD)
+    const store = new GroupPlanStore('g1', () => 'mobile')
+    await store.refresh()
+    const sent = deferred<unknown>()
+    api.removeGroupPlanLeg.mockReturnValue(sent.promise)
+    const going = store.remove('a')
+    expect(store.getState().view?.legs.map((l) => l.legId)).toEqual(['b'])
+    expect(store.getState().view?.removedLegs?.map((r) => [r.legId, r.reason])).toEqual([
+      ['a', 'removed'],
+      ['c', 'dependency-removed'],
+    ])
+    sent.reject({
+      isAxiosError: true,
+      response: { status: 400, data: { error: 'This group run has ended.' } },
+    })
+    expect(await going).toBe(false)
+    expect(api.removeGroupPlanLeg).toHaveBeenCalledWith('g1', 'a', 'mobile')
+    expect(store.getState()).toMatchObject({
+      view: HELD,
+      acting: undefined,
+      error: 'This group run has ended.',
+    })
+  })
+
+  it('runs the approved stories at once, the others leaving, and says why it was refused', async () => {
+    api.readGroupPlan.mockResolvedValue(HELD)
+    const store = new GroupPlanStore('g1', () => 'web')
+    await store.refresh()
+    api.runApprovedGroupPlanLegs.mockRejectedValueOnce(new Error('nope'))
+    const going = store.runApproved()
+    expect(store.getState().view?.legs.map((l) => l.legId)).toEqual(['b'])
+    expect(store.getState().view?.held).toBeUndefined()
+    expect(await going).toBe(false)
+    expect(store.getState()).toMatchObject({ view: HELD, error: 'nope' })
+    api.runApprovedGroupPlanLegs.mockResolvedValueOnce(HELD)
+    expect(await store.runApproved()).toBe(true)
+    expect(api.runApprovedGroupPlanLegs).toHaveBeenLastCalledWith('g1', 'web')
+    expect(store.getState().error).toBeNull()
+  })
+
+  it('does nothing before the plan is read', async () => {
+    const store = new GroupPlanStore('g1', () => 'web')
+    expect(await store.remove('a')).toBe(false)
+    expect(api.removeGroupPlanLeg).not.toHaveBeenCalled()
+  })
+
+  it('sends each action from the gate its own way, and a story action needs its story', async () => {
+    api.readGroupPlan.mockResolvedValue(HELD)
+    api.replanGroupPlanLeg.mockResolvedValue(HELD)
+    api.removeGroupPlanLeg.mockResolvedValue(HELD)
+    api.runApprovedGroupPlanLegs.mockResolvedValue(HELD)
+    api.sendGroupPlanDecision.mockResolvedValue(HELD)
+    const store = new GroupPlanStore('g1', () => 'web')
+    await store.refresh()
+    expect(await store.act('replan')).toBe(false)
+    expect(await store.act('replan', 'a')).toBe(true)
+    expect(await store.act('remove', 'a')).toBe(true)
+    expect(await store.act('reject', 'c')).toBe(true)
+    expect(await store.act('run-approved')).toBe(true)
+    expect(api.replanGroupPlanLeg).toHaveBeenCalledWith('g1', 'a')
+    expect(api.removeGroupPlanLeg).toHaveBeenCalledWith('g1', 'a', 'web')
+    expect(api.sendGroupPlanDecision).toHaveBeenCalledWith(
+      'g1',
+      'reject',
+      undefined,
+      'web',
+      [],
+      'c',
+    )
+    expect(api.runApprovedGroupPlanLegs).toHaveBeenCalledWith('g1', 'web')
   })
 })

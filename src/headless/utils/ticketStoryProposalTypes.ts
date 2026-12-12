@@ -39,6 +39,14 @@ export interface TicketStoryPartView {
   features: TicketStoryFeatureView[]
   /** The other work its run waits for before its proof, as a run's wait card shows it. */
   wait?: ProcessRunWaitView
+  /** The ticket this part carries, when the group story takes several: its repo's branch and pull request name it. */
+  ticketKey?: string
+}
+
+/** A ticket a proposal names, linked on the chat's ticket site when its key is one. */
+export interface TicketStoryTicketView {
+  key: string
+  url?: string
 }
 
 /** How many of a part's features show, and how many fold behind "N more". */
@@ -49,7 +57,7 @@ export interface TicketStoryFeaturesFold {
 
 /** What a proposal's view is read from. */
 export interface TicketStoryProposalInput {
-  /** The call's arguments: `ticketKey`, `title`, `description`, `parts` (each with its `features` and `waitsFor`), `needs`. */
+  /** The call's arguments: `ticketKeys`, `contextTicketKeys`, `title`, `description`, `parts` (each with its `features`, `waitsFor` and `ticketKey`), `needs`. */
   args?: unknown
   result?: unknown
   resultType?: string
@@ -65,8 +73,10 @@ export interface TicketStoryProposalInput {
  * run in said plainly, and how it ended. Once made, the way to the group story.
  */
 export interface TicketStoryProposalView {
-  ticketKey?: string
-  ticketUrl?: string
+  /** Every ticket it takes, linked and moved, in order. */
+  tickets: TicketStoryTicketView[]
+  /** The tickets read for the plan only: never linked, never moved. */
+  references: TicketStoryTicketView[]
   title: string
   /** Markdown, as the agent wrote it. */
   description?: string

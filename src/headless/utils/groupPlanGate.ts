@@ -1,16 +1,22 @@
-import { PROCESS_PLAN_GATE_STEP_ID } from 'thefactory-tools/constants'
-
 import { planGateFeatureViews } from './planGateChanges'
 import { storyPlanDecisions, storyPlanGateView } from './storyPlanGate'
 import type { PlanDismissal } from './planDismissalTypes'
 import type { StoryPlanDecision } from './storyPlanGateTypes'
-import type { GroupPlanLegRow, GroupPlanPhase, GroupPlanView } from './groupPlanGateTypes'
+import { GROUP_PLAN_STANDING_LABELS } from './groupPlanGateConstants'
+import { groupPlanLegActions, groupPlanLegAtGate } from './groupPlanHold'
+import type {
+  GroupPlanActing,
+  GroupPlanLegRow,
+  GroupPlanPhase,
+  GroupPlanView,
+} from './groupPlanGateTypes'
 
 const ENDED_WITHOUT = ['failed', 'cancelled', 'missing']
 
 /**
- * Where a group's plan stands: rejected once any story's planning ended
- * without its plan, stopped once its group run ended while the plan was
+ * Where a group's plan stands: held while a story's plan is rejected and the
+ * group waits on the person, rejected once any story's planning ended
+ * without its plan and its group run ended, stopped once its group run ended while the plan was
  * decided, apply-failed where a story's plan could not be applied,
  * approved once every plan is applied, ready once every story waits at its
  * plan gate, revising while a planner works a requested change in, planning
@@ -18,43 +24,60 @@ const ENDED_WITHOUT = ['failed', 'cancelled', 'missing']
  */
 export function groupPlanPhase(view: GroupPlanView): GroupPlanPhase {
   const { legs } = view
+  if (view.held && !view.ended) return 'held'
   if (legs.some((l) => ENDED_WITHOUT.includes(l.status))) return 'rejected'
   if (view.ended) return 'stopped'
-  if (legs.some((l) => l.park && l.park.stepId !== PROCESS_PLAN_GATE_STEP_ID)) return 'apply-failed'
+  if (legs.some((l) => l.park && !groupPlanLegAtGate(l))) return 'apply-failed'
   if (legs.length > 0 && legs.every((l) => l.status === 'succeeded')) return 'approved'
-  if (legs.length > 0 && legs.every((l) => l.park?.stepId === PROCESS_PLAN_GATE_STEP_ID)) {
-    return 'ready'
-  }
+  if (legs.length > 0 && legs.every(groupPlanLegAtGate)) return 'ready'
   return legs.some((l) => (l.plan?.changeRequests.length ?? 0) > 0) ? 'revising' : 'planning'
 }
 
-/** The group gate's three answers, once the whole group waits there — held while one goes. Pure. */
+/**
+ * The group gate's answers for every story still at its gate: Approve & start
+ * and Request changes, once the whole group waits there or while it is on
+ * hold with a story still at its gate — held while one goes. Reject is each
+ * story's own. Pure.
+ */
 export function groupPlanDecisions(
   phase: GroupPlanPhase,
   deciding: string | undefined,
+  anyAtGate = true,
 ): StoryPlanDecision[] {
-  return phase === 'apply-failed' ? [] : storyPlanDecisions(phase, deciding)
+  if (phase === 'held' && !anyAtGate) return []
+  return phase === 'ready' || phase === 'held'
+    ? storyPlanDecisions('ready', deciding).filter((d) => d.choice !== 'reject')
+    : []
 }
 
 /**
  * Every story of the group's plan, in every project, with its project's name,
- * its plan and each feature the plan adds or changes, field by field. Pure.
+ * where its plan stands and what the person can do to it, its plan and each
+ * feature the plan adds or changes, field by field. Pure.
  */
 export function groupPlanLegRows(
   view: GroupPlanView,
   projectNames: Readonly<Record<string, string>>,
+  acting?: GroupPlanActing,
 ): GroupPlanLegRow[] {
-  return view.legs.map((l) => ({
-    legId: l.legId,
-    projectId: l.projectId,
-    projectName: projectNames[l.projectId] ?? l.projectId,
-    storyId: l.storyId,
-    title: l.title,
-    runId: l.runId,
-    ...(l.plan ? { view: storyPlanGateView({ view: l.plan }) } : {}),
-    ...(l.plan && l.featureChanges ? { changes: planGateFeatureViews(l.featureChanges) } : {}),
-    ...(l.park && l.park.stepId !== PROCESS_PLAN_GATE_STEP_ID ? { stopped: l.park.message } : {}),
-  }))
+  const phase = groupPlanPhase(view)
+  return view.legs.map((l) => {
+    const standingLabel = GROUP_PLAN_STANDING_LABELS[l.standing]
+    return {
+      legId: l.legId,
+      projectId: l.projectId,
+      projectName: projectNames[l.projectId] ?? l.projectId,
+      storyId: l.storyId,
+      title: l.title,
+      runId: l.runId,
+      standing: l.standing,
+      ...(standingLabel ? { standingLabel } : {}),
+      actions: groupPlanLegActions(view, l, phase, acting),
+      ...(l.plan ? { view: storyPlanGateView({ view: l.plan }) } : {}),
+      ...(l.plan && l.featureChanges ? { changes: planGateFeatureViews(l.featureChanges) } : {}),
+      ...(l.park && !groupPlanLegAtGate(l) ? { stopped: l.park.message } : {}),
+    }
+  })
 }
 
 /** The group's plan with one story's answer shown at once. Pure. */

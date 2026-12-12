@@ -20,6 +20,7 @@ import {
 import type {
   TicketStoryFeatureView,
   TicketStoryPartView,
+  TicketStoryTicketView,
   TicketStoryProposalLayout,
   TicketStoryProposalView,
 } from '../../../headless/utils/ticketStoryProposalTypes'
@@ -207,6 +208,24 @@ function PartBlock({
   )
 }
 
+/** A ticket the proposal names: a link chip on the chat's ticket site, else its key. */
+function ProposalTicketChip({
+  ticket,
+  site,
+}: {
+  ticket: TicketStoryTicketView
+  site: Parameters<typeof ticketLinkOf>[1]
+}) {
+  const link = ticket.url ? ticketLinkOf(ticket.url, site) : undefined
+  return link ? (
+    <Text>
+      <TicketLinkChip link={link} />
+    </Text>
+  ) : (
+    <TicketChip view={ticketChipView({ key: ticket.key, url: ticket.url })} />
+  )
+}
+
 function PartRow({
   part,
   renderStory,
@@ -223,6 +242,7 @@ function PartRow({
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
       <ProjectChip label={part.projectTitle} nonActionable />
+      {part.ticketKey ? <GroupStoryChip label={part.ticketKey} /> : null}
       {story.kind === 'new' ? (
         <View
           style={{
@@ -270,7 +290,6 @@ export default function TicketStoryProposalCard({
   const { theme, status } = useNativeTheme()
   const [expanded, setExpanded] = useState(defaultExpanded)
   const site = useTicketLinks()?.site
-  const link = view.ticketUrl ? ticketLinkOf(view.ticketUrl, site) : undefined
   const folded = view.description
     ? collapsedMessage(
         view.description,
@@ -300,19 +319,28 @@ export default function TicketStoryProposalCard({
   return (
     <View style={{ gap: 10 }}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-        {link ? (
-          <Text>
-            <TicketLinkChip link={link} />
-          </Text>
-        ) : view.ticketKey ? (
-          <TicketChip view={ticketChipView({ key: view.ticketKey, url: view.ticketUrl })} />
-        ) : null}
+        {view.tickets.map((ticket) => (
+          <ProposalTicketChip key={ticket.key} ticket={ticket} site={site} />
+        ))}
         <View style={{ flex: 1 }} />
         <Text style={{ fontSize: 12, fontWeight: '500', color: noteColor }}>{view.note}</Text>
       </View>
       <Text style={{ fontSize: 15, fontWeight: '600', color: theme.text.primary }}>
         {view.title}
       </Text>
+      {view.references.length > 0 ? (
+        <View
+          accessibilityHint={TICKET_STORY_PROPOSAL_TEXT.referencesHint}
+          style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}
+        >
+          <Text style={{ fontSize: 12, color: theme.text.muted }}>
+            {TICKET_STORY_PROPOSAL_TEXT.references}
+          </Text>
+          {view.references.map((ticket) => (
+            <ProposalTicketChip key={ticket.key} ticket={ticket} site={site} />
+          ))}
+        </View>
+      ) : null}
       {view.error ? (
         <Text selectable style={{ fontSize: 13, color: status.stuck.softFg }}>
           {view.error}

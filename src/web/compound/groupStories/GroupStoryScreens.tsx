@@ -2,8 +2,8 @@ import { useMemo, useState, type ReactNode } from 'react'
 
 import {
   groupStoryFormFor,
-  groupStoryTicketChip,
-  groupStoryTicketRef,
+  groupStoryTicketChips,
+  groupStoryTicketRefs,
   useGroupProjectStories,
   useGroupStories,
   useGroupStory,
@@ -226,8 +226,10 @@ export function GroupStoryScreen({
   const [running, setRunning] = useState(false)
   const storiesByProject = useMemberStories(members, editing)
   const initialForm = useMemo(() => groupStoryFormFor(members, story), [members, story])
-  const statuses = useGroupTicketStatuses(story && groupStoryTicketRef(story) ? groupId : undefined)
-  const ticket = story ? groupStoryTicketChip(story, statuses) : undefined
+  const statuses = useGroupTicketStatuses(
+    story && groupStoryTicketRefs(story).length > 0 ? groupId : undefined,
+  )
+  const tickets = story ? groupStoryTicketChips(story, statuses) : []
 
   if (loadError || !isLoaded || !story) {
     return (
@@ -262,7 +264,7 @@ export function GroupStoryScreen({
         }}
         onOpenPartStory={onOpenPartStory}
         {...(onBack ? { onBack } : {})}
-        {...(ticket ? { ticket } : {})}
+        {...(tickets.length > 0 ? { tickets } : {})}
         {...(onOpenChat ? { onOpenChat } : {})}
       />
       <GroupStoryFormDialog

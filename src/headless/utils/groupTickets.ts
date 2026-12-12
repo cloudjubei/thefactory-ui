@@ -45,6 +45,8 @@ import { ticketProviderOfUrl } from './ticketLinks'
 import { openTicketLabel, ticketProviderOf, ticketRefKey } from './ticketProvider'
 import { DEFAULT_TICKET_PROVIDER } from './ticketProviderConstants'
 import { ticketStatusTone } from './ticketStatus'
+import { takeTogetherView } from './ticketTakeTogether'
+import type { TakeTogetherView } from './ticketTakeTogetherTypes'
 import { timeAgo } from './time'
 
 const NO_SECTION: GroupTicketSection = { list: undefined, readError: null, loadingMore: false }
@@ -101,11 +103,11 @@ export function ticketRefChipView(
   })
 }
 
-/** The ticket a group story is linked to: a Jira issue or an Azure DevOps work item. */
-export function groupStoryTicketRef(story: {
+/** Every ticket a group story takes, in the order linked: its Jira issues and Azure DevOps work items. Pure. */
+export function groupStoryTicketRefs(story: {
   externalIds?: readonly ExternalRef[]
-}): ExternalRef | undefined {
-  return story.externalIds?.find((ref) => ticketProviderOf(ref.provider) !== undefined)
+}): ExternalRef[] {
+  return (story.externalIds ?? []).filter((ref) => ticketProviderOf(ref.provider) !== undefined)
 }
 
 /** The ticket a ticket's chat keeps on itself, when it holds one. */
@@ -116,7 +118,7 @@ function chatTicketRef(metadata: Record<string, unknown> | undefined): ExternalR
 
 /**
  * The tickets a chat is about, for its context dropdown: the one it keeps first,
- * then those of the group stories its story is a part of, each once.
+ * then every one of the group stories its story is a part of, each once.
  */
 export function chatContextTickets({
   metadata,
@@ -130,10 +132,11 @@ export function chatContextTickets({
     ...(own
       ? [ticketRefChipView({ provider: own.provider, externalId: own.externalId, url: own.url })]
       : []),
-    ...memberships.flatMap(({ title, externalIds }) => {
-      const ref = groupStoryTicketRef({ ...(externalIds ? { externalIds } : {}) })
-      return ref ? [ticketRefChipView(ref, { title })] : []
-    }),
+    ...memberships.flatMap(({ title, externalIds }) =>
+      groupStoryTicketRefs({ ...(externalIds ? { externalIds } : {}) }).map((ref) =>
+        ticketRefChipView(ref, { title }),
+      ),
+    ),
   ]
   return views.filter((view, at) => views.findIndex((t) => t.key === view.key) === at)
 }
@@ -147,13 +150,14 @@ export function groupTicketStatuses(
   )
 }
 
-/** A group story's chip. A ticket off the sprint list has no status to show, so it says its key. */
-export function groupStoryTicketChip(
+/** A group story's chips, one per ticket it takes. A ticket off the sprint list has no status to show, so it says its key. Pure. */
+export function groupStoryTicketChips(
   story: { externalIds?: readonly ExternalRef[] },
   statuses: Readonly<Record<string, string>>,
-): TicketChipView | undefined {
-  const ref = groupStoryTicketRef(story)
-  return ref ? ticketRefChipView(ref, { status: statuses[ticketRefKey(ref)] }) : undefined
+): TicketChipView[] {
+  return groupStoryTicketRefs(story).map((ref) =>
+    ticketRefChipView(ref, { status: statuses[ticketRefKey(ref)] }),
+  )
 }
 
 /** The reply waiting to start a ticket's next round: a next-round update still new. */
@@ -239,7 +243,7 @@ interface RowRuns {
 function ticketRow(
   ticket: GroupTicket,
   tab: GroupTicketTab | undefined,
-  state: Pick<GroupTicketsState, 'starting' | 'reviewing'>,
+  state: Pick<GroupTicketsState, 'starting' | 'reviewing' | 'picked'>,
   now: number,
   commits: ReviewCommitsView | undefined,
   runs: RowRuns,
@@ -271,7 +275,10 @@ function ticketRow(
     ...(ticket.replies && actions.includes('replies')
       ? { replies: groupTicketRepliesView(ticket.replies, now) }
       : {}),
-    ...(starting?.key === key ? { starting: starting.action } : {}),
+    ...(starting && (starting.key === key || starting.alsoKeys?.includes(key))
+      ? { starting: starting.action }
+      : {}),
+    ...(actions.includes('take') ? { picked: state.picked.includes(key) } : {}),
     hint: GROUP_TICKET_TAB_ROW_TEXT.openTicket(key),
     ...(news ? { reviewNews: news } : {}),
     ...(stage ? { reviewStage: stage } : {}),
@@ -438,9 +445,18 @@ export function groupTicketsView(
     ...(section.readError ? { readError: section.readError } : {}),
     ...(startError ? { startError } : {}),
     starting: state.starting !== undefined,
+    ...withTogether(state, [...(list?.tickets ?? []), ...(search.list?.tickets ?? [])]),
     offerCount: (list ?? search.list)?.reviewOfferCount ?? 0,
     ...(offerError ? { offerError } : {}),
   }
+}
+
+function withTogether(
+  state: GroupTicketsState,
+  tickets: readonly GroupTicket[],
+): { together?: TakeTogetherView } {
+  const together = takeTogetherView({ ...state, tickets })
+  return together ? { together } : {}
 }
 
 /**
@@ -465,6 +481,7 @@ export function ticketMoveField(
   const { ticketKey, ticketTitle, ticketUrl, ticketStatus, change, transitionId, unavailable } =
     move
   const named = {
+    ticketKey,
     chip: ticketChipView({
       key: ticketKey,
       status: ticketStatus,
@@ -478,29 +495,44 @@ export function ticketMoveField(
   return { kind: 'offer', ...named, change, decision: { ticketKey, transitionId } }
 }
 
-/** The move a launch sends: the one the card offered, only while it is ticked. */
-export function ticketMoveDecisionOf(
-  field: TicketMoveFieldView | undefined,
-  ticked: boolean,
-): TicketMoveDecision | undefined {
-  return field?.kind === 'offer' && ticked ? field.decision : undefined
+/** What a launch card draws of every ticket the group story takes, in the order linked: each one with a move or a reason. Pure. */
+export function ticketMoveFields(
+  moves: readonly TicketLaunchMove[] | undefined,
+): TicketMoveFieldView[] {
+  return (moves ?? []).flatMap((move) => {
+    const field = ticketMoveField(move)
+    return field ? [field] : []
+  })
+}
+
+/** The moves a launch sends: every one the card offered that the person left ticked. Pure. */
+export function ticketMoveDecisionsOf(
+  fields: readonly TicketMoveFieldView[],
+  unticked: Readonly<Record<string, boolean>>,
+): TicketMoveDecision[] {
+  return fields.flatMap((field) =>
+    field.kind === 'offer' && !unticked[field.ticketKey] ? [field.decision] : [],
+  )
 }
 
 /**
- * What a started run says. The backend ends its sentence with what became of the
- * ticket; a move that failed is lifted out to stand on its own, and said once.
+ * What a started run says. The backend ends its sentence with what became of
+ * each ticket; every move that failed is lifted out to stand on its own, and
+ * said once. Pure.
  */
 export function groupRunStartedWords(started: {
   message: string
-  ticketMove?: TicketMoveOutcome
+  ticketMoves?: readonly TicketMoveOutcome[]
 }): GroupRunStartedWords {
-  const { message, ticketMove } = started
-  if (!ticketMove || ticketMove.moved) return { message }
+  const failed = (started.ticketMoves ?? []).filter((move) => !move.moved)
+  if (failed.length === 0) return { message: started.message }
+  const message = failed.reduce((said, move) => {
+    const at = said.lastIndexOf(move.message)
+    return at < 0 ? said : `${said.slice(0, at)}${said.slice(at + move.message.length)}`
+  }, started.message)
   return {
-    message: message.endsWith(ticketMove.message)
-      ? message.slice(0, -ticketMove.message.length).trimEnd()
-      : message,
-    notMoved: ticketMove.message,
+    message: message.replace(/\s{2,}/g, ' ').trim(),
+    notMoved: failed.map((move) => move.message),
   }
 }
 

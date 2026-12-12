@@ -1,16 +1,23 @@
+import type { CSSProperties } from 'react'
+
 import {
   GROUP_PLAN_COPY,
   GROUP_PLAN_PHASE_LINES,
+  type GroupPlanAction,
+  type GroupPlanActionView,
   type GroupPlanLegRow,
   type GroupPlanOrderView,
   type GroupPlanPublishingField,
   type GroupPlanPhase,
+  type GroupPlanRemovedRow,
   type PlanGateOpenField,
   type StoryPlanDecision,
   type StoryPlanLayout,
 } from '../../../headless'
 import { IconClose } from '../../icons'
+import GroupPlanActions from './GroupPlanActions'
 import GroupPlanOrder from './GroupPlanOrder'
+import GroupPlanRemovedLegs from './GroupPlanRemovedLegs'
 import PlanGateDecisions from './PlanGateDecisions'
 import PlanGatePanel from './PlanGatePanel'
 
@@ -28,6 +35,14 @@ export type GroupPlanGatePanelProps = {
   decisions: StoryPlanDecision[]
   onDecide: (choice: StoryPlanDecision['choice'], note?: string) => void
   onAnswer?: (legId: string, questionId: string, answer: string) => void
+  /** Sends an action: on a story, named, or Run approved legs on the group; no action buttons when unset. */
+  onAction?: (action: GroupPlanAction, legId?: string) => void
+  /** Run approved legs, while the group is on hold with a story to start. */
+  runApproved?: GroupPlanActionView
+  /** The stories that left the group, with why. */
+  removed?: GroupPlanRemovedRow[]
+  /** The action whose question shows open at first — on its story, or on the group — as a press would open it. */
+  initialConfirm?: { action: GroupPlanAction; legId?: string }
   /** Opens a story's own planning run. */
   onOpenRun?: (row: GroupPlanLegRow) => void
   /** Opens the group run; no link when unset — the page already is the group run. */
@@ -45,8 +60,11 @@ export type GroupPlanGatePanelProps = {
  * plan would leave it — each with the same panel a single story's gate shows,
  * every feature it adds or changes read field by field — under the order the
  * projects run in and the projects the plan creates, and one set of answers
- * for the whole group. Each story opens its own
- * planning run — where a plan that could not be applied is answered — and,
+ * for the whole group. Each story says once its plan is approved or rejected
+ * and carries its own Reject; a rejected one puts the group on hold, with
+ * Replan and Remove on it and Run approved legs on the gate, each asked first
+ * where it takes stories out. Stories that left are listed with why. Each
+ * story opens its own planning run — where a plan that could not be applied is answered — and,
  * off the group run, the gate opens the group run too. Once its group run
  * ended without the plan going ahead, an x closes it for good.
  * Native peer: `native/compound/process/GroupPlanGatePanel`.
@@ -61,6 +79,10 @@ export default function GroupPlanGatePanel({
   decisions,
   onDecide,
   onAnswer,
+  onAction,
+  runApproved,
+  removed,
+  initialConfirm,
   onOpenRun,
   onOpenGroupRun,
   onDismiss,
@@ -115,6 +137,15 @@ export default function GroupPlanGatePanel({
               {row.projectName}
             </span>
             <span className="text-[12.5px] font-medium text-(--text-primary)">{row.title}</span>
+            {row.standingLabel ? (
+              <span
+                className="rounded-full px-2 py-px text-[11px] font-medium"
+                style={STANDING_STYLES[row.standing]}
+                data-standing={row.standing}
+              >
+                {row.standingLabel}
+              </span>
+            ) : null}
             {onOpenRun ? (
               <button
                 type="button"
@@ -137,10 +168,43 @@ export default function GroupPlanGatePanel({
               {...(initialOpen ? { initialOpen } : {})}
             />
           ) : null}
+          {onAction && row.actions.length > 0 ? (
+            <GroupPlanActions
+              actions={row.actions}
+              onAction={(action) => onAction(action, row.legId)}
+              {...(initialConfirm?.legId === row.legId
+                ? { initialConfirm: initialConfirm.action }
+                : {})}
+            />
+          ) : null}
         </div>
       ))}
+      {removed ? <GroupPlanRemovedLegs rows={removed} /> : null}
+      {onAction && runApproved ? (
+        <GroupPlanActions
+          actions={[runApproved]}
+          onAction={(action) => onAction(action)}
+          {...(initialConfirm && !initialConfirm.legId
+            ? { initialConfirm: initialConfirm.action }
+            : {})}
+        />
+      ) : null}
       <PlanGateDecisions decisions={decisions} onDecide={onDecide} />
       {error ? <span className="text-[12px] text-(--status-stuck-soft-fg)">{error}</span> : null}
     </div>
   )
+}
+
+const STANDING_STYLES: Record<GroupPlanLegRow['standing'], CSSProperties> = {
+  approved: {
+    background: 'var(--status-done-soft-bg)',
+    border: '1px solid var(--status-done-soft-border)',
+    color: 'var(--status-done-soft-fg)',
+  },
+  rejected: {
+    background: 'var(--status-stuck-soft-bg)',
+    border: '1px solid var(--status-stuck-soft-border)',
+    color: 'var(--status-stuck-soft-fg)',
+  },
+  waiting: {},
 }

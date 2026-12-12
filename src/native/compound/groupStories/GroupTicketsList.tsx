@@ -8,6 +8,7 @@ import {
   GROUP_TICKETS_TEXT,
   REVIEW_OFFER_TEXT,
   REVIEW_START_TEXT,
+  TAKE_TOGETHER_TEXT,
   TICKET_RUN_DEFAULT_LAYOUT,
   groupTicketSectionRows,
   type GroupTicketListName,
@@ -33,6 +34,7 @@ import Spinner from '../../primitives/Spinner'
 import ReviewTabBar from '../chat/signoff/ReviewTabBar'
 import TicketChip from '../chips/TicketChip'
 import { GroupStoryChip, GroupStoryStoryChip } from './GroupStoryBits'
+import TakeTogetherBar, { type TakeTogetherActions } from './TakeTogetherBar'
 import { TicketRunChip, TicketRunLine, TicketRunWords } from './TicketRunState'
 
 export type TicketActions = {
@@ -51,6 +53,8 @@ export type TicketActions = {
   onOpenRun?: (open: TicketRunOpen) => void
   /** How the run working a ticket shows on its row. */
   runLayout?: TicketRunLayout
+  /** Pick a ticket that can be taken to take together, or unpick it. Without it, no row can be picked. */
+  onTogglePick?: (ticketKey: string) => void
 }
 
 export type GroupTicketsListProps = TicketActions & {
@@ -68,6 +72,8 @@ export type GroupTicketsListProps = TicketActions & {
   shownFirst?: GroupTicketsShown
   /** Show only the person's own tickets (Mine) or everyone's (All); without it, All / Mine is not offered. */
   onOnlyMineChange?: (mine: boolean) => void
+  /** Taking tickets together: rows that can be taken are picked, then taken as one. Without it, only one at a time. */
+  together?: TakeTogetherActions
 }
 
 type Listed = Extract<GroupTicketsView, { kind: 'tickets' }>
@@ -95,9 +101,11 @@ export default function GroupTicketsList({
   tabsLayout: _bar,
   shownFirst = 'mine',
   onOnlyMineChange,
-  ...actions
+  together,
+  ...rest
 }: GroupTicketsListProps) {
   const { theme } = useNativeTheme()
+  const actions: TicketActions = together ? { ...rest, onTogglePick: together.onTogglePick } : rest
   const [shown, setShown] = useState(shownFirst)
   const note = { fontSize: 13, color: theme.text.secondary }
 
@@ -199,6 +207,15 @@ export default function GroupTicketsList({
         ) : null}
       </View>
       {view.startError ? <Alert variant="error">{view.startError}</Alert> : null}
+      {view.together && together ? (
+        <TakeTogetherBar
+          view={view.together}
+          onTakeTogether={together.onTakeTogether}
+          onClearPicks={together.onClearPicks}
+          onReferencesChange={together.onReferencesChange}
+          onPickReference={together.onPickReference}
+        />
+      ) : null}
       {view.offerError ? <Alert variant="error">{view.offerError}</Alert> : null}
       {view.search ? (
         <TicketSection
@@ -681,6 +698,47 @@ function RowRun({
   return runLayout === 'dot' ? <TicketRunWords run={run} onOpen={onOpenRun} /> : null
 }
 
+/** The tick box on a row that can be taken, to take it together with others. Nothing on any other row. */
+function PickBox({
+  row,
+  onTogglePick,
+  disabled,
+}: {
+  row: GroupTicketRow
+  onTogglePick?: ((ticketKey: string) => void) | undefined
+  disabled: boolean
+}) {
+  const { theme } = useNativeTheme()
+  if (!onTogglePick || row.picked === undefined) return null
+  const picked = row.picked
+  return (
+    <Pressable
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked: picked, disabled }}
+      accessibilityLabel={
+        picked ? TAKE_TOGETHER_TEXT.unpick(row.key) : TAKE_TOGETHER_TEXT.pick(row.key)
+      }
+      disabled={disabled}
+      hitSlop={10}
+      onPress={() => onTogglePick(row.key)}
+      style={{
+        width: 22,
+        height: 22,
+        borderRadius: 4,
+        borderWidth: 1.5,
+        borderColor: picked ? theme.accent.primary : theme.border.strong,
+        backgroundColor: picked ? theme.accent.primary : 'transparent',
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      {picked ? (
+        <Text style={{ fontSize: 13, color: theme.text.inverted, fontWeight: '700' }}>✓</Text>
+      ) : null}
+    </Pressable>
+  )
+}
+
 function NextTicket({
   row,
   starting,
@@ -722,6 +780,7 @@ function NextTicket({
         >
           {GROUP_TICKETS_TEXT.next}
         </Text>
+        <PickBox row={row} onTogglePick={actions.onTogglePick} disabled={starting} />
         <TicketChip view={row.chip} />
         {row.priority ? <GroupStoryChip label={row.priority} /> : null}
         {row.chatOpen ? <GroupStoryChip label={GROUP_TICKETS_TEXT.chatOpen} /> : null}
@@ -765,7 +824,11 @@ function TicketRow({
         paddingHorizontal: nativeSpace[3],
         paddingVertical: nativeSpace[2],
         ...(divided ? { borderTopWidth: 1, borderTopColor: theme.border.subtle } : {}),
-        backgroundColor: pressed ? theme.surface.hover : 'transparent',
+        backgroundColor: pressed
+          ? theme.surface.hover
+          : row.picked
+            ? theme.accent.softBg
+            : 'transparent',
       })}
     >
       <View
@@ -776,6 +839,7 @@ function TicketRow({
           gap: nativeSpace[2],
         }}
       >
+        <PickBox row={row} onTogglePick={actions.onTogglePick} disabled={starting} />
         <TicketChip view={row.chip} />
         {row.priority ? (
           <Text style={{ fontSize: 12, color: theme.text.muted }}>{row.priority}</Text>

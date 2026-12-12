@@ -649,11 +649,11 @@ describe('groupSignOffScreen', () => {
         state(),
         nameOf,
       ).reviewHandoff
-    expect(shown('ready', { ticketKey: 'ABC-1', warning })?.inReviewPlan).toMatchObject({
+    expect(shown('ready', { ticketKeys: ['ABC-1'], warning })?.inReviewPlan).toMatchObject({
       line: warning,
       failed: true,
     })
-    expect(shown('blocked', { ticketKey: 'ABC-1', status: 'In Review' })?.inReviewPlan).toEqual({
+    expect(shown('blocked', { ticketKeys: ['ABC-1'], status: 'In Review' })?.inReviewPlan).toEqual({
       line: TICKET_UPDATE_COPY.postingMoves('ABC-1', 'In Review'),
       failed: false,
       canRetry: false,
@@ -661,7 +661,7 @@ describe('groupSignOffScreen', () => {
       button: '',
     })
     expect(shown('ready')).not.toHaveProperty('inReviewPlan')
-    expect(shown('posted', { ticketKey: 'ABC-1', warning })).not.toHaveProperty('inReviewPlan')
+    expect(shown('posted', { ticketKeys: ['ABC-1'], warning })).not.toHaveProperty('inReviewPlan')
   })
 
   it('withholds “I posted it myself” while a handoff request is pending', () => {
@@ -979,7 +979,7 @@ describe('groupSignOffScreen', () => {
       data({
         canDecide: false,
         repos: [repo('be', { baseRef: 'dev' }), repo('web', { baseRef: 'dev' }), repo('docs')],
-        complete: { pullRequests: 2, ticketKey: 'ZNR-859', moveTo: 'In QA' },
+        complete: { pullRequests: 2, ticketKeys: ['ZNR-859'], moveTo: 'In QA' },
         reviewHandoff: {
           offered: true,
           delivery: 'posted',
@@ -1030,7 +1030,7 @@ describe('groupSignOffScreen', () => {
             { ...noBase(repo('be')), baseStanding: { baseRef: 'trunk' } as never },
             noBase(repo('web')),
           ],
-          complete: { pullRequests: 3, ticketKey: 'ENG-9' },
+          complete: { pullRequests: 3, ticketKeys: ['ENG-9'] },
         }),
         state(),
         nameOf,
@@ -1446,7 +1446,7 @@ describe('groupSignOffScreen — Complete', () => {
 
   it('leads with Complete, saying what it merges and where the ticket moves', () => {
     const screen = groupSignOffScreen(
-      ready({ pullRequests: 2, ticketKey: 'ZNR-821', moveTo: 'In QA' }),
+      ready({ pullRequests: 2, ticketKeys: ['ZNR-821'], moveTo: 'In QA' }),
       state(),
       nameOf,
     )
@@ -1474,7 +1474,7 @@ describe('groupSignOffScreen — Complete', () => {
 
   it('says only the merges when the group names no status to move to', () => {
     const screen = groupSignOffScreen(
-      ready({ pullRequests: 1, ticketKey: 'ZNR-821' }),
+      ready({ pullRequests: 1, ticketKeys: ['ZNR-821'] }),
       state(),
       nameOf,
     )
@@ -1526,12 +1526,41 @@ describe('groupSignOffScreen — Complete', () => {
         canDecide: false,
         status: 'running',
         repos: [opened('be'), opened('web')],
-        complete: { pullRequests: 2, ticketKey: 'ZNR-821', moveTo: 'In QA', completing: true },
+        complete: { pullRequests: 2, ticketKeys: ['ZNR-821'], moveTo: 'In QA', completing: true },
       }),
       state(),
       nameOf,
     )
     expect(screen.line).toBe('Merging 2 pull requests, then moving ZNR-821 to In QA…')
+  })
+
+  it('names every ticket the work takes, before and while completing', () => {
+    const tickets = { pullRequests: 2, ticketKeys: ['4638', '4639'], moveTo: 'Ready For QA' }
+    expect(groupSignOffScreen(ready(tickets), state(), nameOf).plan).toBe(
+      'Merges 2 pull requests, then moves 4638 and 4639 to Ready For QA',
+    )
+    const completing = groupSignOffScreen(
+      data({
+        canDecide: false,
+        status: 'running',
+        repos: [opened('be'), opened('web')],
+        complete: { ...tickets, completing: true },
+      }),
+      state(),
+      nameOf,
+    )
+    expect(completing.line).toBe(
+      'Merging 2 pull requests, then moving 4638 and 4639 to Ready For QA…',
+    )
+  })
+
+  it('says only the merges when the work takes no ticket', () => {
+    const screen = groupSignOffScreen(
+      ready({ pullRequests: 2, ticketKeys: [], moveTo: 'In QA' }),
+      state(),
+      nameOf,
+    )
+    expect(screen.plan).toBe('Merges 2 pull requests')
   })
 
   describe('work not published', () => {
@@ -1612,7 +1641,7 @@ describe('groupSignOffScreen — Complete', () => {
       const screen = groupSignOffScreen(
         data({
           repos: [conflicting('be'), opened('web')],
-          complete: { pullRequests: 2, ticketKey: 'ZNR-821', moveTo: 'In QA' },
+          complete: { pullRequests: 2, ticketKeys: ['ZNR-821'], moveTo: 'In QA' },
         }),
         state(),
         nameOf,

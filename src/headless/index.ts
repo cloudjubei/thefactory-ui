@@ -3341,7 +3341,14 @@ export { useStoryPlan, type UseStoryPlan } from './hooks/useStoryPlan'
 export { StoryPlanStore } from './hooks/storyPlanStore'
 export { useGroupPlan, type UseGroupPlan } from './hooks/useGroupPlan'
 export { GroupPlanStore } from './hooks/groupPlanStore'
-export { readGroupPlan, readGroupPlanRun, sendGroupPlanDecision } from './api/groupPlanApi'
+export {
+  readGroupPlan,
+  readGroupPlanRun,
+  removeGroupPlanLeg,
+  replanGroupPlanLeg,
+  runApprovedGroupPlanLegs,
+  sendGroupPlanDecision,
+} from './api/groupPlanApi'
 export { sendPlanDismissal } from './api/planDismissalApi'
 export {
   groupPlanDecisions,
@@ -3352,6 +3359,17 @@ export {
   groupPlanPhase,
   withGroupPlanAnswer,
 } from './utils/groupPlanGate'
+export {
+  groupPlanAnyAtGate,
+  groupPlanLegActions,
+  groupPlanLegAtGate,
+  groupPlanRemovedRows,
+  groupPlanRunApproved,
+  withGroupPlanApprovedRun,
+  withGroupPlanLegRejected,
+  withGroupPlanLegRemoved,
+  withGroupPlanLegReplanned,
+} from './utils/groupPlanHold'
 export * from './utils/groupPlanGateConstants'
 export {
   groupPlanOrderView,
@@ -3969,6 +3987,7 @@ export {
   partsOrderLine,
   partsOrderSteps,
   ticketStoryProposalView,
+  ticketStoryProposalTicketKeys,
 } from './utils/ticketStoryProposal'
 export {
   TICKET_STORY_DESCRIPTION_FOLD_CHARS,
@@ -3991,6 +4010,7 @@ export type {
   TicketStoryProposalLayout,
   TicketStoryProposalOutcome,
   TicketStoryProposalView,
+  TicketStoryTicketView,
 } from './utils/ticketStoryProposalTypes'
 export { TicketPreviewStore, ticketPreviewStoreFor } from './hooks/ticketPreviewStore'
 export { JiraMoveAskStore } from './hooks/jiraMoveAskStore'
@@ -5004,9 +5024,9 @@ export type {
 } from './utils/groupTicketPageTypes'
 export {
   groupRunStartedWords,
-  groupStoryTicketChip,
+  groupStoryTicketChips,
   chatContextTickets,
-  groupStoryTicketRef,
+  groupStoryTicketRefs,
   groupTicketSectionRows,
   groupTicketStatuses,
   groupTicketsView,
@@ -5015,8 +5035,9 @@ export {
   ticketChipView,
   ticketRefChipView,
   ticketLink,
-  ticketMoveDecisionOf,
+  ticketMoveDecisionsOf,
   ticketMoveField,
+  ticketMoveFields,
 } from './utils/groupTickets'
 export {
   GROUP_TICKETS_DEFAULT_LAYOUT,
@@ -7589,3 +7610,17 @@ export {
   readChatDocumentTextOf,
   type ChatAttachmentMedia,
 } from './api/attachmentMediaApi'
+export {
+  referenceSuggestions,
+  takeTogetherPlan,
+  takeTogetherView,
+  ticketKeysOfText,
+  withPickedTicket,
+  withReferencePicked,
+} from './utils/ticketTakeTogether'
+export { TAKE_TOGETHER_SUGGESTIONS, TAKE_TOGETHER_TEXT } from './utils/ticketTakeTogetherConstants'
+export type {
+  TakeTogetherPlan,
+  TakeTogetherReferencesView,
+  TakeTogetherView,
+} from './utils/ticketTakeTogetherTypes'

@@ -3,8 +3,8 @@ import { ScrollView, Text, View } from 'react-native'
 
 import {
   groupStoryFormFor,
-  groupStoryTicketChip,
-  groupStoryTicketRef,
+  groupStoryTicketChips,
+  groupStoryTicketRefs,
   useGroupProjectStories,
   useGroupStories,
   useGroupStory,
@@ -227,8 +227,10 @@ export function GroupStoryScreen({
   const [running, setRunning] = useState(false)
   const storiesByProject = useMemberStories(members, editing)
   const initialForm = useMemo(() => groupStoryFormFor(members, story), [members, story])
-  const statuses = useGroupTicketStatuses(story && groupStoryTicketRef(story) ? groupId : undefined)
-  const ticket = story ? groupStoryTicketChip(story, statuses) : undefined
+  const statuses = useGroupTicketStatuses(
+    story && groupStoryTicketRefs(story).length > 0 ? groupId : undefined,
+  )
+  const tickets = story ? groupStoryTicketChips(story, statuses) : []
 
   if (loadError) return <Alert variant="error">{loadError.message}</Alert>
   if (!isLoaded) {
@@ -253,7 +255,7 @@ export function GroupStoryScreen({
           onDeleted()
         }}
         onOpenPartStory={onOpenPartStory}
-        {...(ticket ? { ticket } : {})}
+        {...(tickets.length > 0 ? { tickets } : {})}
         {...(onOpenChat ? { onOpenChat } : {})}
       />
       <GroupStoryFormDialog

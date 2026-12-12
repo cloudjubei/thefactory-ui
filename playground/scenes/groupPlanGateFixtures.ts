@@ -49,11 +49,23 @@ const apiLeg = {
   runId: API_PLAN.runId,
 }
 
-const group = (legs: GroupPlanView['legs']): GroupPlanView => ({
+type Leg = GroupPlanView['legs'][number]
+
+/** Each story's standing, read from its planning run's status as the host reads it. */
+const standingOf = (status: string): Leg['standing'] =>
+  status === 'succeeded'
+    ? 'approved'
+    : status === 'cancelled' || status === 'failed'
+      ? 'rejected'
+      : 'waiting'
+
+const group = (
+  legs: Array<Omit<Leg, 'standing'> & Partial<Pick<Leg, 'standing'>>>,
+): GroupPlanView => ({
   groupRunId: 'group-run-dark-mode',
   groupId: 'factory',
   title: 'Dark mode',
-  legs,
+  legs: legs.map((l) => ({ ...l, standing: l.standing ?? standingOf(l.status) })),
 })
 
 export const GROUP_PROJECT_NAMES = { 'overseer-web': 'Overseer web', backend: 'Backend' }

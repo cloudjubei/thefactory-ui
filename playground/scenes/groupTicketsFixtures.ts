@@ -203,6 +203,8 @@ export const ticketsState = (over: TicketsStateOver = {}): GroupTicketsState => 
     search: { ...NOT_READ, query: '' },
     starting: undefined,
     startError: null,
+    picked: [],
+    references: '',
     reviewing: {},
     offers: {},
     offerError: null,

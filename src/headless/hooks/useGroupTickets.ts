@@ -50,6 +50,16 @@ export type UseGroupTickets = {
   discuss: (ticketKey: string) => Promise<TicketPlanStarted | undefined>
   /** Open a ticket's planning chat; answers it, or `undefined` with why in the view. */
   plan: (ticketKey: string) => Promise<TicketPlanStarted | undefined>
+  /** Pick a ticket that can be taken to take together, or unpick it: at once. */
+  togglePick: (ticketKey: string) => void
+  /** Unpick every ticket, with the reference tickets typed. */
+  clearPicks: () => void
+  /** What is typed in the reference tickets field. */
+  setReferences: (text: string) => void
+  /** Put a suggested reference ticket in place of the word being typed. */
+  pickReference: (ticketKey: string) => void
+  /** Take the picked tickets together as one plan; answers its chat, or `undefined` with why in the view. */
+  planTogether: () => Promise<TicketPlanStarted | undefined>
   loadMore: (name: GroupTicketListName) => Promise<void>
   refresh: () => Promise<void>
   /** Show a tab: its tickets at once when read before, read again either way. */
@@ -193,6 +203,11 @@ export function useGroupTickets(groupId: string): UseGroupTickets {
       setQuery,
       discuss: store.discuss,
       plan: store.plan,
+      togglePick: store.togglePick,
+      clearPicks: store.clearPicks,
+      setReferences: store.setReferences,
+      pickReference: store.pickReference,
+      planTogether: store.planTogether,
       loadMore: store.loadMore,
       refresh: store.refresh,
       pickTab: (tabId: string) => void store.pickTab(tabId),

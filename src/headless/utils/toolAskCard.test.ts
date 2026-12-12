@@ -1473,7 +1473,7 @@ describe('toolAskCardView — moving an Azure DevOps work item', () => {
 
 describe('toolAskCardView — a ticket’s group story', () => {
   const args = {
-    ticketKey: 'ZNR-780',
+    ticketKeys: ['ZNR-780'],
     title: 'Renew sessions before uploads',
     parts: [{ projectId: 'be' }],
   }
@@ -1492,10 +1492,19 @@ describe('toolAskCardView — a ticket’s group story', () => {
       tag: 'Tickets',
       headline: 'ZNR-780: Renew sessions before uploads',
       consequence:
-        'Approving makes the group story, each part with its features, and links it to the ticket: ready to run.',
+        'Approving makes the group story, each part with its features, and links it to its tickets: ready to run.',
       verb: 'Create',
       body: { kind: 'ticket-story', proposal: args },
     })
+  })
+
+  it('names every ticket taken together in its headline', () => {
+    const view = toolAskCardView({
+      label: 'proposeTicketGroupStory',
+      toolName: 'proposeTicketGroupStory',
+      args: { ...args, ticketKeys: ['4638', '4639'], title: 'V1 : Actions Widget' },
+    })
+    expect(view.headline).toBe('4638 and 4639: V1 : Actions Widget')
   })
 
   it('reads a CLI’s prefixed call from the payload, and still asks with nothing named', () => {

@@ -694,7 +694,8 @@ const ATTACHMENTS: GroupSignOffData['attachments'] = [
   },
 ]
 
-const COMPLETE_OFFER = { pullRequests: 2, ticketKey: 'ENG-214', moveTo: 'In QA' }
+const COMPLETE_OFFER = { pullRequests: 2, ticketKeys: ['ENG-214'], moveTo: 'In QA' }
+const TWO_TICKETS = { pullRequests: 2, ticketKeys: ['4638', '4639'], moveTo: 'Ready For QA' }
 const COMPLETE_READY = data({
   repos: [
     { ...BE_OPENED, status: 'at-sign-off' },
@@ -1612,6 +1613,21 @@ export const GROUP_SIGN_OFF_SCENES: Scene[] = [
         description:
           'Every repo’s pull request is open, so the decision leads with Complete: it resolves any conflicts, merges every pull request through GitHub, then moves the ticket to the group’s merged status. Request changes and Reject stay.',
         render: () => page(signOffBoard({ view: COMPLETE_READY })),
+      },
+      {
+        id: 'complete-two-tickets',
+        title: 'Complete, two tickets taken together',
+        description:
+          'The group story takes two tickets, one per repo: Complete names both, “then moves 4638 and 4639 to Ready For QA”.',
+        render: () =>
+          page(signOffBoard({ view: data({ ...COMPLETE_READY, complete: TWO_TICKETS }) })),
+      },
+      {
+        id: 'completing-two-tickets',
+        title: 'Completing: merging, two tickets',
+        description:
+          'While merging, the line names both tickets it moves once every pull request is merged.',
+        render: () => page(signOffBoard({ view: completing(TWO_TICKETS) })),
       },
       {
         id: 'completing-resolving',

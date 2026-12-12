@@ -56,8 +56,8 @@ export type GroupStoryPageProps = {
   onBack?: () => void
   /** What is open the first time this group story is shown; later visits find it as it was left. */
   initialFolds?: Partial<GroupStoryFolds>
-  /** The ticket it works, opening it in its ticket system. */
-  ticket?: TicketChipView
+  /** Every ticket it works, in the order linked, each opening in its ticket system. */
+  tickets?: readonly TicketChipView[]
   /** Open its chat; no Chat button when unset (a wide screen docks the chat beside the page). */
   onOpenChat?: () => void
 }
@@ -79,7 +79,7 @@ export default function GroupStoryPage({
   onOpenPartStory,
   onBack,
   initialFolds,
-  ticket,
+  tickets = [],
   onOpenChat,
 }: GroupStoryPageProps) {
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -118,7 +118,9 @@ export default function GroupStoryPage({
         <h1 className="min-w-0 truncate text-[14px] font-semibold text-(--text-primary) @max-3xl:order-first @max-3xl:line-clamp-2 @max-3xl:basis-full @max-3xl:whitespace-normal @max-3xl:text-[15px]">
           {story.title}
         </h1>
-        {ticket ? <TicketChip view={ticket} /> : null}
+        {tickets.map((ticket) => (
+          <TicketChip key={ticket.key} view={ticket} />
+        ))}
         <span className="text-[11.5px] text-(--text-muted) @max-3xl:hidden">{partsText}</span>
         <span className="grow" />
         {story.latestRun ? <GroupStoryRunStatus run={story.latestRun} onOpen={onOpenRun} /> : null}

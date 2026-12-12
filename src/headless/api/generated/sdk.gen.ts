@@ -1098,6 +1098,8 @@ import type {
   ListDeploymentsData,
   ListDeploymentsErrors,
   ListDeploymentsResponses,
+  ListDiscardedStoryPlansData,
+  ListDiscardedStoryPlansResponses,
   ListDocumentsData,
   ListDocumentsErrors,
   ListDocumentsResponses,
@@ -1472,6 +1474,9 @@ import type {
   ReadOverseerGithubSignInData,
   ReadOverseerGithubSignInErrors,
   ReadOverseerGithubSignInResponses,
+  ReadPlanningRunWritesData,
+  ReadPlanningRunWritesErrors,
+  ReadPlanningRunWritesResponses,
   ReadProjectLiveDataData,
   ReadProjectLiveDataErrors,
   ReadProjectLiveDataResponses,
@@ -1534,6 +1539,9 @@ import type {
   RemoveGroupMcpServerResponses,
   RemoveOverseerRemoteData,
   RemoveOverseerRemoteResponses,
+  RemoveProcessGroupPlanLegData,
+  RemoveProcessGroupPlanLegErrors,
+  RemoveProcessGroupPlanLegResponses,
   RemoveProcessGroupRecordingExtraData,
   RemoveProcessGroupRecordingExtraErrors,
   RemoveProcessGroupRecordingExtraResponses,
@@ -1583,6 +1591,9 @@ import type {
   ReorderProjectsGroupsResponses,
   ReorderStoriesData,
   ReorderStoriesResponses,
+  ReplanProcessGroupPlanLegData,
+  ReplanProcessGroupPlanLegErrors,
+  ReplanProcessGroupPlanLegResponses,
   RequestCliRunReviewData,
   RequestCliRunReviewErrors,
   RequestCliRunReviewResponses,
@@ -1624,6 +1635,9 @@ import type {
   RestoreDesignVersionsData,
   RestoreDesignVersionsErrors,
   RestoreDesignVersionsResponses,
+  RestoreDiscardedStoryPlanData,
+  RestoreDiscardedStoryPlanErrors,
+  RestoreDiscardedStoryPlanResponses,
   ResumeActivityData,
   ResumeActivityErrors,
   ResumeActivityResponses,
@@ -1708,6 +1722,9 @@ import type {
   RunAllTestsData,
   RunAllTestsErrors,
   RunAllTestsResponses,
+  RunApprovedProcessGroupPlanLegsData,
+  RunApprovedProcessGroupPlanLegsErrors,
+  RunApprovedProcessGroupPlanLegsResponses,
   RunCliCapabilityCheckData,
   RunCliCapabilityCheckErrors,
   RunCliCapabilityCheckResponses,
@@ -3196,6 +3213,36 @@ export const getStoryPlan = <ThrowOnError extends boolean = false>(
   })
 
 /**
+ * The story’s discarded plans, newest first: each whole draft a planning run made, when it was discarded and why.
+ */
+export const listDiscardedStoryPlans = <ThrowOnError extends boolean = false>(
+  options: Options<ListDiscardedStoryPlansData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<ListDiscardedStoryPlansResponses, unknown, ThrowOnError>({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects/{projectId}/stories/{storyId}/plan/discarded',
+    ...options,
+  })
+
+/**
+ * Apply a discarded plan onto its story in one write, as approving it would have. Refused while the story is being planned.
+ */
+export const restoreDiscardedStoryPlan = <ThrowOnError extends boolean = false>(
+  options: Options<RestoreDiscardedStoryPlanData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    RestoreDiscardedStoryPlanResponses,
+    RestoreDiscardedStoryPlanErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects/{projectId}/stories/{storyId}/plan/discarded/{runId}/restore',
+    ...options,
+  })
+
+/**
  * Answer one of the plan’s questions, with one of its ready answers or the person’s own. The answer is applied with the plan when it is approved.
  */
 export const answerStoryPlanQuestion = <ThrowOnError extends boolean = false>(
@@ -3545,6 +3592,23 @@ export const getProcessRun = <ThrowOnError extends boolean = false>(
     responseType: 'json',
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/process-runs/{runId}',
+    ...options,
+  })
+
+/**
+ * The story writes a planning run’s agent made, in any project: each successful story write call in its transcript, its arguments verbatim, in the order made.
+ */
+export const readPlanningRunWrites = <ThrowOnError extends boolean = false>(
+  options: Options<ReadPlanningRunWritesData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<
+    ReadPlanningRunWritesResponses,
+    ReadPlanningRunWritesErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-runs/{runId}/planning-writes',
     ...options,
   })
 
@@ -4685,6 +4749,56 @@ export const decideProcessGroupPlan = <ThrowOnError extends boolean = false>(
     responseType: 'json',
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/process-group-runs/{groupRunId}/plan',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+export const replanProcessGroupPlanLeg = <ThrowOnError extends boolean = false>(
+  options: Options<ReplanProcessGroupPlanLegData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    ReplanProcessGroupPlanLegResponses,
+    ReplanProcessGroupPlanLegErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-group-runs/{groupRunId}/plan/legs/{legId}/replan',
+    ...options,
+  })
+
+export const removeProcessGroupPlanLeg = <ThrowOnError extends boolean = false>(
+  options: Options<RemoveProcessGroupPlanLegData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    RemoveProcessGroupPlanLegResponses,
+    RemoveProcessGroupPlanLegErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-group-runs/{groupRunId}/plan/legs/{legId}/remove',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+export const runApprovedProcessGroupPlanLegs = <ThrowOnError extends boolean = false>(
+  options: Options<RunApprovedProcessGroupPlanLegsData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    RunApprovedProcessGroupPlanLegsResponses,
+    RunApprovedProcessGroupPlanLegsErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-group-runs/{groupRunId}/plan/run-approved',
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -12301,7 +12415,7 @@ export const listGroupTickets = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * Open the ticket’s planning chat: its agent reads the ticket in full, comments and attachments included, and proposes the group story for the person to approve. A ticket planned before goes back to its chat.
+ * Open the ticket’s planning chat: its agent reads the ticket in full, comments and attachments included, and proposes the group story for the person to approve. A ticket planned before goes back to its chat. `alsoTicketKeys` takes other tickets together with it as one group story, in this ticket’s chat; `contextTicketKeys` are read for reference only, attachments included, and never linked or moved. 400 when a key is named both ways; 409 when one is already linked to a group story or cannot be taken; 502 naming a key that cannot be read.
  */
 export const planGroupTicket = <ThrowOnError extends boolean = false>(
   options: Options<PlanGroupTicketData, ThrowOnError>,

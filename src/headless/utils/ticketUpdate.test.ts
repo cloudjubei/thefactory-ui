@@ -340,61 +340,93 @@ describe('the ticket’s move to in review on the ticket update', () => {
     move: { moved: false, status: 'In Review', error: 'ABC-1 was not moved to In Review: no' },
     canRetry: true,
   }
-  const postedWith = (inReview?: TicketUpdateInReviewMove) =>
-    data({ posted: { ...POSTED, ...(inReview ? { inReview } : {}) } })
+  const postedWith = (...inReviewMoves: TicketUpdateInReviewMove[]) =>
+    data({ posted: { ...POSTED, ...(inReviewMoves.length > 0 ? { inReviewMoves } : {}) } })
+  const moves = (over: Partial<TicketUpdateState>, ...each: TicketUpdateInReviewMove[]) =>
+    ticketUpdateCard(state({ data: postedWith(...each), ...over }))?.inReviewMoves
 
   it('says nothing when no move was tried', () => {
-    expect(ticketUpdateCard(state({ data: postedWith() }))).not.toHaveProperty('inReview')
+    expect(ticketUpdateCard(state({ data: postedWith() }))).not.toHaveProperty('inReviewMoves')
   })
 
   it('says where the ticket moved', () => {
-    expect(ticketUpdateCard(state({ data: postedWith(kept) }))?.inReview).toEqual({
-      line: TICKET_UPDATE_COPY.moved('Moved ABC-1 to In Review'),
-      failed: false,
-      canRetry: false,
-      retrying: false,
-      button: TICKET_UPDATE_COPY.retryMove,
-    })
+    expect(moves({}, kept)).toEqual([
+      {
+        line: TICKET_UPDATE_COPY.moved('Moved ABC-1 to In Review'),
+        failed: false,
+        canRetry: false,
+        retrying: false,
+        button: TICKET_UPDATE_COPY.retryMove,
+      },
+    ])
   })
 
   it('says a ticket that needed no move is there, by its status when the tracker says nothing more', () => {
     const there = { ...kept, move: { moved: false, status: 'In Review' } }
-    expect(ticketUpdateCard(state({ data: postedWith(there) }))?.inReview?.line).toBe(
+    expect(moves({}, there)?.[0]?.line).toBe(
       TICKET_UPDATE_COPY.moved(TICKET_UPDATE_COPY.movedTo('ABC-1', 'In Review')),
     )
   })
 
   it('says why the ticket did not move and offers it again', () => {
-    expect(ticketUpdateCard(state({ data: postedWith(refused) }))?.inReview).toEqual({
-      line: 'ABC-1 was not moved to In Review: no',
-      failed: true,
-      canRetry: true,
-      retrying: false,
-      button: TICKET_UPDATE_COPY.retryMove,
-    })
+    expect(moves({}, refused)).toEqual([
+      {
+        line: 'ABC-1 was not moved to In Review: no',
+        failed: true,
+        canRetry: true,
+        retrying: false,
+        button: TICKET_UPDATE_COPY.retryMove,
+      },
+    ])
   })
 
   it('shows the retry on its way at once, and why it failed', () => {
-    expect(
-      ticketUpdateCard(state({ data: postedWith(refused), retryingMove: true }))?.inReview,
-    ).toEqual({
-      line: TICKET_UPDATE_COPY.moving('ABC-1', 'In Review'),
-      failed: false,
-      canRetry: false,
-      retrying: true,
-      button: TICKET_UPDATE_COPY.retryingMove,
+    expect(moves({ retryingMove: true }, refused)).toEqual([
+      {
+        line: TICKET_UPDATE_COPY.moving('ABC-1', 'In Review'),
+        failed: false,
+        canRetry: false,
+        retrying: true,
+        button: TICKET_UPDATE_COPY.retryingMove,
+      },
+    ])
+    expect(moves({ moveError: 'No status.' }, refused)?.[0]).toMatchObject({
+      failed: true,
+      canRetry: true,
+      error: 'No status.',
     })
-    expect(
-      ticketUpdateCard(state({ data: postedWith(refused), moveError: 'No status.' }))?.inReview,
-    ).toMatchObject({ failed: true, canRetry: true, error: 'No status.' })
+  })
+
+  it('gives every ticket its own row, in order, retrying only the ones refused', () => {
+    const second = {
+      ...refused,
+      ticketKey: 'ABC-2',
+      move: { moved: false, status: 'In Review', error: 'ABC-2 was not moved to In Review: no' },
+    }
+    expect(moves({}, kept, second)?.map((row) => [row.line, row.canRetry])).toEqual([
+      [TICKET_UPDATE_COPY.moved('Moved ABC-1 to In Review'), false],
+      ['ABC-2 was not moved to In Review: no', true],
+    ])
+    const retrying = moves({ retryingMove: true, moveError: 'No.' }, kept, second)
+    expect(retrying?.map((row) => [row.line, row.retrying, row.error])).toEqual([
+      [TICKET_UPDATE_COPY.moved('Moved ABC-1 to In Review'), false, undefined],
+      [TICKET_UPDATE_COPY.moving('ABC-2', 'In Review'), true, undefined],
+    ])
+    expect(moves({ moveError: 'No.' }, kept, second)?.map((row) => row.error)).toEqual([
+      undefined,
+      'No.',
+    ])
   })
 
   it('shows the same on a person’s own post', () => {
     const own = state({ data: { ...postedWith(refused), offered: false } })
-    expect(ticketUpdateDraftCard(own)?.inReview).toMatchObject({ failed: true, canRetry: true })
+    expect(ticketUpdateDraftCard(own)?.inReviewMoves?.[0]).toMatchObject({
+      failed: true,
+      canRetry: true,
+    })
     expect(
       ticketUpdateDraftCard(state({ data: { ...postedWith(), offered: false } })),
-    ).not.toHaveProperty('inReview')
+    ).not.toHaveProperty('inReviewMoves')
   })
 
   it('never says land in any of its words', () => {
@@ -418,7 +450,7 @@ describe('what posting does to the ticket, before the update is posted', () => {
 
   it('says where posting moves the ticket', () => {
     expect(
-      ticketUpdateCard(withPlan({ ticketKey: 'ABC-1', status: 'In Review' }))?.inReviewPlan,
+      ticketUpdateCard(withPlan({ ticketKeys: ['ABC-1'], status: 'In Review' }))?.inReviewPlan,
     ).toEqual({
       line: TICKET_UPDATE_COPY.postingMoves('ABC-1', 'In Review'),
       failed: false,
@@ -428,9 +460,16 @@ describe('what posting does to the ticket, before the update is posted', () => {
     })
   })
 
+  it('names every ticket posting moves', () => {
+    expect(
+      ticketUpdateCard(withPlan({ ticketKeys: ['4638', '4639'], status: 'Ready For QA' }))
+        ?.inReviewPlan?.line,
+    ).toBe('Posting moves 4638 and 4639 to Ready For QA.')
+  })
+
   it('warns why posting will not move the ticket', () => {
     expect(
-      ticketUpdateCard(withPlan({ ticketKey: 'ABC-1', status: 'In Review', warning }))
+      ticketUpdateCard(withPlan({ ticketKeys: ['ABC-1'], status: 'In Review', warning }))
         ?.inReviewPlan,
     ).toMatchObject({ line: warning, failed: true, canRetry: false })
   })
@@ -440,7 +479,7 @@ describe('what posting does to the ticket, before the update is posted', () => {
       data: data({
         offered: false,
         edit: { text: 'Mine', draft: false },
-        inReviewPlan: { ticketKey: 'ABC-1', warning },
+        inReviewPlan: { ticketKeys: ['ABC-1'], warning },
       }),
     })
     expect(ticketUpdateDraftCard(own)?.inReviewPlan).toMatchObject({ line: warning, failed: true })
@@ -449,7 +488,7 @@ describe('what posting does to the ticket, before the update is posted', () => {
   it('says nothing for work with no ticket, or once posted', () => {
     expect(ticketUpdateCard(state())).not.toHaveProperty('inReviewPlan')
     const posted = state({
-      data: data({ posted: POSTED, inReviewPlan: { ticketKey: 'ABC-1', warning } }),
+      data: data({ posted: POSTED, inReviewPlan: { ticketKeys: ['ABC-1'], warning } }),
     })
     expect(ticketUpdateCard(posted)).not.toHaveProperty('inReviewPlan')
     expect(ticketUpdateDraftCard(posted)).not.toHaveProperty('inReviewPlan')

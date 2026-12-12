@@ -191,7 +191,8 @@ const ATTACHMENTS: GroupSignOffData['attachments'] = [
   },
 ]
 
-const COMPLETE = { pullRequests: 2, ticketKey: 'ENG-214', moveTo: 'In QA' }
+const COMPLETE = { pullRequests: 2, ticketKeys: ['ENG-214'], moveTo: 'In QA' }
+const TWO_TICKETS = { pullRequests: 2, ticketKeys: ['4638', '4639'], moveTo: 'Ready For QA' }
 
 /** Two repos pushed to since publish, at a Complete. */
 const pushedTwo = (): GroupSignOffData =>
@@ -508,6 +509,16 @@ function ExtrasPhone({ reportOnly }: { reportOnly: boolean }) {
 }
 
 function Board({ stateId }: { stateId: string }) {
+  if (stateId === 'complete-two-tickets') {
+    return (
+      <Frame
+        view={base({
+          repos: [opened('acme-be', 'Backend'), opened('acme-web', 'Web')],
+          complete: TWO_TICKETS,
+        })}
+      />
+    )
+  }
   if (stateId === 'base-conflict') return <Frame view={baseStanding(CONFLICTS)} />
   if (stateId === 'base-bringing-in') {
     return (

@@ -19,7 +19,7 @@ const PROJECTS = [
 ]
 const ARGS = {
   groupId: 'g1',
-  ticketKey: 'ZNR-780',
+  ticketKeys: ['ZNR-780'],
   title: 'Renew sessions before uploads',
   description: 'Renew the session first.',
   parts: [
@@ -140,8 +140,8 @@ describe('ticketStoryProposalView', () => {
         site: { baseUrl: 'https://acme.atlassian.net', projectKeys: [] },
       }),
     ).toEqual({
-      ticketKey: 'ZNR-780',
-      ticketUrl: 'https://acme.atlassian.net/browse/ZNR-780',
+      tickets: [{ key: 'ZNR-780', url: 'https://acme.atlassian.net/browse/ZNR-780' }],
+      references: [],
       title: 'Renew sessions before uploads',
       description: 'Renew the session first.',
       parts: [
@@ -191,7 +191,39 @@ describe('ticketStoryProposalView', () => {
     const view = ticketStoryProposalView({ args: ARGS })
     expect(view.parts.map((p) => p.projectTitle)).toEqual(['adm', 'be'])
     expect(view.order).toBe('be first, then adm')
-    expect(view.ticketUrl).toBeUndefined()
+    expect(view.tickets).toEqual([{ key: 'ZNR-780' }])
+  })
+
+  it('shows every ticket taken together, the reference tickets apart, and the ticket each part carries', () => {
+    const view = ticketStoryProposalView({
+      args: {
+        ...ARGS,
+        ticketKeys: ['4638', '4639'],
+        contextTicketKeys: ['4624'],
+        parts: [
+          { projectId: 'adm', newStoryTitle: 'Android widget', ticketKey: '4638' },
+          { projectId: 'be', storyId: 's-12', ticketKey: '4639' },
+        ],
+      },
+      site: {
+        baseUrl: 'https://dev.azure.com/acme/Web',
+        projectKeys: [],
+        provider: 'azure-devops',
+      },
+    })
+    expect(view.tickets.map((t) => t.key)).toEqual(['4638', '4639'])
+    expect(view.tickets[1]?.url).toBe('https://dev.azure.com/acme/Web/_workitems/edit/4639')
+    expect(view.references).toEqual([
+      { key: '4624', url: 'https://dev.azure.com/acme/Web/_workitems/edit/4624' },
+    ])
+    expect(view.parts.map((p) => p.ticketKey)).toEqual(['4638', '4639'])
+  })
+
+  it('reads a lone ticket key as the agent may have sent it', () => {
+    const { ticketKeys: _keys, ...lone } = ARGS
+    expect(ticketStoryProposalView({ args: { ...lone, ticketKey: 'ZNR-780' } }).tickets).toEqual([
+      { key: 'ZNR-780' },
+    ])
   })
 
   it('shows a created group story with the way to it, and the part stories by the titles made', () => {
@@ -276,8 +308,8 @@ describe('ticketStoryProposalView', () => {
   it.each([
     ['no arguments', undefined],
     ['arguments that are text', 'ZNR-780'],
-    ['parts that are no list', { ticketKey: 'ZNR-780', title: 'T', parts: 'be' }],
-    ['parts with no project', { ticketKey: 'ZNR-780', title: 'T', parts: [{}, 'x', null] }],
+    ['parts that are no list', { ticketKeys: ['ZNR-780'], title: 'T', parts: 'be' }],
+    ['parts with no project', { ticketKeys: ['ZNR-780'], title: 'T', parts: [{}, 'x', null] }],
   ])('draws what it can from %s', (_name, args) => {
     const view = ticketStoryProposalView({ args })
     expect(view.parts).toEqual([])
@@ -288,29 +320,30 @@ describe('ticketStoryProposalView', () => {
   it('says the title and ticket are missing when the agent gave none', () => {
     const view = ticketStoryProposalView({ args: {} })
     expect(view.title).toBe(TICKET_STORY_PROPOSAL_TEXT.untitled)
-    expect(view.ticketKey).toBeUndefined()
+    expect(view.tickets).toEqual([])
     expect(view.description).toBeUndefined()
   })
 
   it('links an Azure DevOps work item on the chat’s Azure DevOps site', () => {
     const view = ticketStoryProposalView({
-      args: { ...ARGS, ticketKey: '4241' },
+      args: { ...ARGS, ticketKeys: ['4241'] },
       site: {
         baseUrl: 'https://dev.azure.com/acme/Web',
         projectKeys: [],
         provider: 'azure-devops',
       },
     })
-    expect(view.ticketUrl).toBe('https://dev.azure.com/acme/Web/_workitems/edit/4241')
+    expect(view.tickets).toEqual([
+      { key: '4241', url: 'https://dev.azure.com/acme/Web/_workitems/edit/4241' },
+    ])
   })
 
   it('links nothing for a ticket key that is no key', () => {
     const view = ticketStoryProposalView({
-      args: { ...ARGS, ticketKey: '../admin' },
+      args: { ...ARGS, ticketKeys: ['../admin'] },
       site: { baseUrl: 'https://acme.atlassian.net', projectKeys: [] },
     })
-    expect(view.ticketKey).toBe('../admin')
-    expect(view.ticketUrl).toBeUndefined()
+    expect(view.tickets).toEqual([{ key: '../admin' }])
   })
 })
 

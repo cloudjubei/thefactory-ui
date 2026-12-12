@@ -67,6 +67,7 @@ import {
   OVERVIEW_REPLY_RUN,
   PENDING_TICKETS,
   pageState,
+  OVERVIEW_TAKEN_TOGETHER,
   REVIEWING_COMMITS,
   REVIEWING_TICKETS,
   TABS_NOW,
@@ -684,6 +685,13 @@ export const GROUP_TICKET_TAB_SCENES: Scene[] = [
         id: 'page-full-phone',
         title: 'Everything read, on a phone',
         render: () => page({ state: FULL(), merge: MERGEABLE(), width: 'phone' }),
+      },
+      {
+        id: 'page-taken-together',
+        title: 'Taken together with another ticket',
+        description:
+          'Its group story takes OSC-409 and OSC-410: the story names both, and either ticket’s page shows the plan chat and the story’s pull requests.',
+        render: () => page({ state: pageState(OVERVIEW_TAKEN_TOGETHER), merge: MERGEABLE() }),
       },
       {
         id: 'page-links-only',

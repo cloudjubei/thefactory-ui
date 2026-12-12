@@ -145,6 +145,7 @@ import { LIVE_CHECK_SCENES } from '../scenes/liveCheck'
 import { DECISION_NOTE_SCENES } from '../scenes/decisionNotes'
 import { LIVE_BACKEND_SCENES } from '../scenes/liveBackend'
 import { GROUP_PLAN_GATE_SCENES } from '../scenes/groupPlanGate'
+import { GROUP_PLAN_HOLD_SCENES } from '../scenes/groupPlanHold'
 import { GROUP_PLAN_ENDED_PAGE_SCENES } from '../scenes/groupPlanEndedPage'
 import { NEW_PACKAGE_DESIGN_SCENES } from '../scenes/newPackageDesigns'
 import { NEW_PACKAGE_SCENES } from '../scenes/newPackage'
@@ -295,6 +296,7 @@ export const SCENES: readonly Scene[] = [
   ...PLAN_GATE_SCENES,
   ...STORY_PLAN_REVIEW_SCENES,
   ...GROUP_PLAN_GATE_SCENES,
+  ...GROUP_PLAN_HOLD_SCENES,
   ...GROUP_PLAN_ENDED_PAGE_SCENES,
   ...NEW_PACKAGE_DESIGN_SCENES,
   ...NEW_PACKAGE_SCENES,

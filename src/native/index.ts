@@ -391,6 +391,10 @@ export {
   type TicketMoveFieldProps,
 } from './compound/chat/TicketMoveField'
 export {
+  default as TicketMoveFields,
+  type TicketMoveFieldsProps,
+} from './compound/chat/TicketMoveFields'
+export {
   default as LoomWalkthroughPanel,
   type LoomWalkthroughPanelProps,
 } from './compound/process/signoff/LoomWalkthroughPanel'
@@ -1617,3 +1621,16 @@ export {
   type GroupPlanGatePanelProps,
 } from './compound/process/GroupPlanGatePanel'
 export { default as GroupPlanGate, type GroupPlanGateProps } from './compound/process/GroupPlanGate'
+export {
+  default as GroupPlanActions,
+  type GroupPlanActionsProps,
+} from './compound/process/GroupPlanActions'
+export {
+  default as GroupPlanRemovedLegs,
+  type GroupPlanRemovedLegsProps,
+} from './compound/process/GroupPlanRemovedLegs'
+export {
+  default as TakeTogetherBar,
+  type TakeTogetherActions,
+  type TakeTogetherBarProps,
+} from './compound/groupStories/TakeTogetherBar'

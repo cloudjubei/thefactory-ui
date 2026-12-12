@@ -25,6 +25,7 @@ import {
   STORY_PROPOSAL_NO_FEATURES_REFUSAL,
   STORY_PROPOSAL_READY,
   STORY_PROPOSAL_REFUSAL,
+  STORY_PROPOSAL_TOGETHER_ARGS,
   STORY_PROPOSAL_WAIT_ARGS,
   TICKET_SITE_URL,
   fakeTicketLinks,
@@ -228,12 +229,24 @@ export const TICKET_STORY_PROPOSAL_SCENES: Scene[] = [
           page(
             <Card
               args={{
-                ticketKey: 'ZNR-781',
+                ticketKeys: ['ZNR-781'],
                 title: 'Add a sign-out button',
                 parts: [{ projectId: 'Web' }],
               }}
             />,
           ),
+      },
+      {
+        id: 'two-tickets',
+        title: 'Two tickets taken together',
+        description:
+          'The headline and the chips name both tickets; each part carries its own ticket; the spec ticket shows apart under Reads, read for the plan only, never linked or moved.',
+        render: () => page(<Ask args={STORY_PROPOSAL_TOGETHER_ARGS} />),
+      },
+      {
+        id: 'two-tickets-phone',
+        title: 'Two tickets, on a phone',
+        render: () => phone(<Card args={STORY_PROPOSAL_TOGETHER_ARGS} />),
       },
       {
         id: 'ask-phone',

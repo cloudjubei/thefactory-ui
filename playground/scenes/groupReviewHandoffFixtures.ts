@@ -169,7 +169,7 @@ export function reviewHandoffFixture(id: ReviewHandoffCase): GroupSignOffData {
     attachments: [],
     leftForYou: { needsYou: 0, followUps: 0, changes: 0, clean: true },
     ...(mergeMyself
-      ? { complete: { pullRequests: 2, ticketKey: 'ENG-214', moveTo: 'In QA' } }
+      ? { complete: { pullRequests: 2, ticketKeys: ['ENG-214'], moveTo: 'In QA' } }
       : {}),
     ...(id === 'mixed' || id === 'no-pr'
       ? {}
@@ -215,12 +215,12 @@ export function reviewHandoffFixture(id: ReviewHandoffCase): GroupSignOffData {
                 }
               : {}),
             ...(id === 'ticket-moves'
-              ? { inReviewPlan: { ticketKey: 'ENG-214', status: 'In Review' } }
+              ? { inReviewPlan: { ticketKeys: ['ENG-214'], status: 'In Review' } }
               : {}),
             ...(id === 'ticket-not-moved'
               ? {
                   inReviewPlan: {
-                    ticketKey: 'ENG-214',
+                    ticketKeys: ['ENG-214'],
                     warning:
                       'Posting won’t move ENG-214 to in review: the group names no in-review status. Set one on its Tickets tab.',
                   },

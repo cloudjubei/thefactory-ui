@@ -11411,6 +11411,13 @@ export type AzureWorkItemPullRequestLink = {
   artifactUrl: string
 }
 
+export type AzureWorkItemLinkRelation = 'successor' | 'predecessor' | 'duplicate' | 'duplicate of'
+
+export type AzureWorkItemLink = {
+  id: number
+  relation: AzureWorkItemLinkRelation
+}
+
 export type AzureWorkItemDetail = {
   id: number
   title: string
@@ -11436,6 +11443,7 @@ export type AzureWorkItemDetail = {
   parentId?: number
   childIds: Array<number>
   relatedIds: Array<number>
+  links: Array<AzureWorkItemLink>
 }
 
 export type AzureWorkItemComment = {
@@ -25076,6 +25084,18 @@ export type ProcessFullAutoProposed = {
 
 export type ProcessGroupBuildMode = 'merge-first' | 'on-branch'
 
+export type ProcessGroupPlanHoldLeg = {
+  legId: string
+  runId: string
+  previousRunIds?: Array<string>
+}
+
+export type ProcessGroupPlanRejection = {
+  legId: string
+  runId: string
+  at: number
+}
+
 export type ProcessGroupPlanMode = 'plan' | 'check'
 
 export type ProcessGroupPlanCheck = {
@@ -25089,29 +25109,13 @@ export type ProcessGroupPlanCheck = {
 }
 
 export type ProcessGroupPlanHold = {
-  legs: Array<{
-    legId: string
-    runId: string
-  }>
+  legs: Array<ProcessGroupPlanHoldLeg>
+  rejections?: Array<ProcessGroupPlanRejection>
   mode?: 'plan' | 'check'
   approved?: {
     stories: Array<PlanChangeStory>
   }
   checks?: Array<ProcessGroupPlanCheck>
-}
-
-export type ProcessGroupNewProject = {
-  visibility: 'private' | 'public'
-  license: 'Apache-2.0' | 'FSL-1.1-ALv2' | 'UNLICENSED'
-  npmAccess: 'public' | 'restricted' | 'none'
-  projectId: string
-  title: string
-  path: string
-  scaffoldFrom: string
-  remote: 'github' | 'none'
-  groupId: string
-  createdAt?: number
-  error?: string
 }
 
 export type ProcessGroupLegStatus =
@@ -25325,6 +25329,52 @@ export type ProcessGroupLeg = {
     from: string
     to: string
   }
+}
+
+export type ProcessGroupLegRemovalReason = 'removed' | 'not-approved' | 'dependency-removed'
+
+export type ProcessGroupRemovedLeg = {
+  leg: ProcessGroupLeg
+  planningRunId?: string
+  reason: ProcessGroupLegRemovalReason
+  because?: string
+  at: number
+  decision?:
+    | {
+        decidedBy: 'person'
+        decidedVia: ProcessPersonDecisionVia
+      }
+    | {
+        decidedBy: 'agent'
+        decidedVia: 'tool'
+        toolName: string
+        chatContextId: string
+      }
+    | {
+        decidedBy: 'manager'
+        decidedVia: 'manager'
+        toolName: string
+        chatContextId: string
+      }
+    | DelegatedDecision
+    | {
+        decidedBy: 'process'
+        decidedVia: 'process'
+      }
+}
+
+export type ProcessGroupNewProject = {
+  visibility: 'private' | 'public'
+  license: 'Apache-2.0' | 'FSL-1.1-ALv2' | 'UNLICENSED'
+  npmAccess: 'public' | 'restricted' | 'none'
+  projectId: string
+  title: string
+  path: string
+  scaffoldFrom: string
+  remote: 'github' | 'none'
+  groupId: string
+  createdAt?: number
+  error?: string
 }
 
 export type ProcessGroupLegApproval = {
@@ -25742,10 +25792,8 @@ export type ProcessGroupRun = {
   buildMode?: 'merge-first' | 'on-branch'
   status: ProcessRunStatus
   planHold?: {
-    legs: Array<{
-      legId: string
-      runId: string
-    }>
+    legs: Array<ProcessGroupPlanHoldLeg>
+    rejections?: Array<ProcessGroupPlanRejection>
     mode?: 'plan' | 'check'
     approved?: {
       stories: Array<PlanChangeStory>
@@ -25753,16 +25801,15 @@ export type ProcessGroupRun = {
     checks?: Array<ProcessGroupPlanCheck>
   }
   plannedBy?: {
-    legs: Array<{
-      legId: string
-      runId: string
-    }>
+    legs: Array<ProcessGroupPlanHoldLeg>
+    rejections?: Array<ProcessGroupPlanRejection>
     mode?: 'plan' | 'check'
     approved?: {
       stories: Array<PlanChangeStory>
     }
     checks?: Array<ProcessGroupPlanCheck>
   }
+  removedLegs?: Array<ProcessGroupRemovedLeg>
   newProjects?: Array<ProcessGroupNewProject>
   replan?: {
     error?: string
@@ -41584,6 +41631,35 @@ export type StoryPlanDraft = {
   updatedAt: string
 }
 
+export type StoryPlanDiscardReason =
+  | 'rejected'
+  | 'run-ended'
+  | 'started-without'
+  | 'launch-failed'
+  | 'replaced'
+
+export type StoryPlanDiscardedDraft = {
+  draft: StoryPlanDraft
+  discardedAt: string
+  reason: StoryPlanDiscardReason
+}
+
+export type StoryPlanWriteToolName =
+  | 'updateStory'
+  | 'addFeature'
+  | 'updateFeature'
+  | 'dropPlanFeature'
+  | 'addStoryNote'
+  | 'updateStoryNote'
+  | 'flagPlanBuilt'
+
+export type StoryPlanWriteCall = {
+  toolCallId: string
+  name: StoryPlanWriteToolName
+  arguments: unknown
+  at: string
+}
+
 export type StoryPlanFeatureMark = 'new' | 'changed' | 'dropped' | 'unchanged'
 
 export type StoryPlanSpecChange = {
@@ -46183,10 +46259,8 @@ export type FollowUpMark = {
 
 export type StartProcessGroupRunInput = {
   planHold?: {
-    legs: Array<{
-      legId: string
-      runId: string
-    }>
+    legs: Array<ProcessGroupPlanHoldLeg>
+    rejections?: Array<ProcessGroupPlanRejection>
     mode?: 'plan' | 'check'
     approved?: {
       stories: Array<PlanChangeStory>
@@ -46377,6 +46451,26 @@ export type ProcessGroupPackagePublishHold = {
   packageName: string
   version?: string
   reason: string
+}
+
+export type ProcessGroupPlanOutcome = 'waiting' | 'approved' | 'held' | 'ended'
+
+export type ProcessGroupPlanStanding = {
+  outcome: ProcessGroupPlanOutcome
+  approved: Array<string>
+  rejected: Array<string>
+  waiting: Array<string>
+}
+
+export type ProcessGroupDependentRemoval = {
+  legId: string
+  because: string
+}
+
+export type ProcessGroupLegRemoval = {
+  legId: string
+  reason: ProcessGroupLegRemovalReason
+  because?: string
 }
 
 export type ProcessGroupReplannedLeg = unknown
@@ -58824,6 +58918,73 @@ export type GetStoryPlanResponses = {
 
 export type GetStoryPlanResponse = GetStoryPlanResponses[keyof GetStoryPlanResponses]
 
+export type ListDiscardedStoryPlansData = {
+  body?: never
+  path: {
+    projectId: string
+    storyId: string
+  }
+  query?: never
+  url: '/api/v1/projects/{projectId}/stories/{storyId}/plan/discarded'
+}
+
+export type ListDiscardedStoryPlansResponses = {
+  /**
+   * Default Response
+   */
+  200: Array<StoryPlanDiscardedDraft>
+}
+
+export type ListDiscardedStoryPlansResponse =
+  ListDiscardedStoryPlansResponses[keyof ListDiscardedStoryPlansResponses]
+
+export type RestoreDiscardedStoryPlanData = {
+  body?: never
+  path: {
+    projectId: string
+    storyId: string
+    runId: string
+  }
+  query?: never
+  url: '/api/v1/projects/{projectId}/stories/{storyId}/plan/discarded/{runId}/restore'
+}
+
+export type RestoreDiscardedStoryPlanErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type RestoreDiscardedStoryPlanError =
+  RestoreDiscardedStoryPlanErrors[keyof RestoreDiscardedStoryPlanErrors]
+
+export type RestoreDiscardedStoryPlanResponses = {
+  /**
+   * Default Response
+   */
+  200: Story
+}
+
+export type RestoreDiscardedStoryPlanResponse =
+  RestoreDiscardedStoryPlanResponses[keyof RestoreDiscardedStoryPlanResponses]
+
 export type AnswerStoryPlanQuestionData = {
   body: {
     /**
@@ -60290,6 +60451,61 @@ export type GetProcessRunResponses = {
 }
 
 export type GetProcessRunResponse = GetProcessRunResponses[keyof GetProcessRunResponses]
+
+export type ReadPlanningRunWritesData = {
+  body?: never
+  path: {
+    runId: string
+  }
+  query?: never
+  url: '/api/v1/process-runs/{runId}/planning-writes'
+}
+
+export type ReadPlanningRunWritesErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type ReadPlanningRunWritesError =
+  ReadPlanningRunWritesErrors[keyof ReadPlanningRunWritesErrors]
+
+export type ReadPlanningRunWritesResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    runId: string
+    projectId?: string
+    storyId?: string
+    writes: Array<{
+      toolCallId: string
+      name: StoryPlanWriteToolName
+      arguments: JsonValue
+      at: string
+    }>
+  }
+}
+
+export type ReadPlanningRunWritesResponse =
+  ReadPlanningRunWritesResponses[keyof ReadPlanningRunWritesResponses]
 
 export type GetProcessRunEvidenceData = {
   body?: never
@@ -63319,7 +63535,10 @@ export type GetProcessRunTicketUpdateResponses = {
        * The person posted it in Slack themselves and gave its link: nothing was sent.
        */
       byHand?: true
-      inReview?: {
+      /**
+       * What came of moving each of its tickets to the group’s in-review status, in the order linked; absent when the group names none.
+       */
+      inReviewMoves?: Array<{
         ticketKey: string
         /**
          * When the move was last tried.
@@ -63348,7 +63567,7 @@ export type GetProcessRunTicketUpdateResponses = {
          * The ticket tracker refused the move: trying it again is offered.
          */
         canRetry: boolean
-      }
+      }>
     }
     edit?: {
       /**
@@ -63376,7 +63595,10 @@ export type GetProcessRunTicketUpdateResponses = {
       }
     }
     inReviewPlan?: {
-      ticketKey: string
+      /**
+       * Every ticket the work takes, each of which posting moves.
+       */
+      ticketKeys: Array<string>
       /**
        * The group’s in-review status: what posting moves the ticket to, unless `warning` says why not.
        */
@@ -63508,7 +63730,10 @@ export type PostProcessRunTicketUpdateResponses = {
        * The person posted it in Slack themselves and gave its link: nothing was sent.
        */
       byHand?: true
-      inReview?: {
+      /**
+       * What came of moving each of its tickets to the group’s in-review status, in the order linked; absent when the group names none.
+       */
+      inReviewMoves?: Array<{
         ticketKey: string
         /**
          * When the move was last tried.
@@ -63537,7 +63762,7 @@ export type PostProcessRunTicketUpdateResponses = {
          * The ticket tracker refused the move: trying it again is offered.
          */
         canRetry: boolean
-      }
+      }>
     }
     edit?: {
       /**
@@ -63565,7 +63790,10 @@ export type PostProcessRunTicketUpdateResponses = {
       }
     }
     inReviewPlan?: {
-      ticketKey: string
+      /**
+       * Every ticket the work takes, each of which posting moves.
+       */
+      ticketKeys: Array<string>
       /**
        * The group’s in-review status: what posting moves the ticket to, unless `warning` says why not.
        */
@@ -63682,7 +63910,10 @@ export type RetryProcessRunTicketUpdateInReviewMoveResponses = {
        * The person posted it in Slack themselves and gave its link: nothing was sent.
        */
       byHand?: true
-      inReview?: {
+      /**
+       * What came of moving each of its tickets to the group’s in-review status, in the order linked; absent when the group names none.
+       */
+      inReviewMoves?: Array<{
         ticketKey: string
         /**
          * When the move was last tried.
@@ -63711,7 +63942,7 @@ export type RetryProcessRunTicketUpdateInReviewMoveResponses = {
          * The ticket tracker refused the move: trying it again is offered.
          */
         canRetry: boolean
-      }
+      }>
     }
     edit?: {
       /**
@@ -63739,7 +63970,10 @@ export type RetryProcessRunTicketUpdateInReviewMoveResponses = {
       }
     }
     inReviewPlan?: {
-      ticketKey: string
+      /**
+       * Every ticket the work takes, each of which posting moves.
+       */
+      ticketKeys: Array<string>
       /**
        * The group’s in-review status: what posting moves the ticket to, unless `warning` says why not.
        */
@@ -63784,9 +64018,9 @@ export type GetProcessRunTicketMoveResponses = {
   /**
    * Default Response
    */
-  200: {
+  200: Array<{
     /**
-     * The ticket it moved, once tried.
+     * The ticket it moved.
      */
     ticketKey?: string
     /**
@@ -63816,7 +64050,7 @@ export type GetProcessRunTicketMoveResponses = {
      * Jira refused the move: trying it again is offered.
      */
     canRetry: boolean
-  }
+  }>
 }
 
 export type GetProcessRunTicketMoveResponse =
@@ -63861,9 +64095,9 @@ export type RetryProcessRunTicketMoveResponses = {
   /**
    * Default Response
    */
-  200: {
+  200: Array<{
     /**
-     * The ticket it moved, once tried.
+     * The ticket it moved.
      */
     ticketKey?: string
     /**
@@ -63893,7 +64127,7 @@ export type RetryProcessRunTicketMoveResponses = {
      * Jira refused the move: trying it again is offered.
      */
     canRetry: boolean
-  }
+  }>
 }
 
 export type RetryProcessRunTicketMoveResponse =
@@ -65162,7 +65396,10 @@ export type PreviewProcessGroupRunResponses = {
      */
     newProjects?: Array<ProcessGroupNewProjectPlan>
     problems: Array<string>
-    ticketMove?: {
+    /**
+     * What launching would do to each ticket the group story takes, in the order linked.
+     */
+    ticketMoves?: Array<{
       ticketKey: string
       ticketTitle?: string
       ticketUrl?: string
@@ -65180,7 +65417,7 @@ export type PreviewProcessGroupRunResponses = {
        * Why no move is offered.
        */
       unavailable?: string
-    }
+    }>
   }
 }
 
@@ -65293,6 +65530,8 @@ export type GetProcessGroupPlanResponses = {
       title: string
       runId: string
       status: string
+      standing: 'approved' | 'rejected' | 'waiting'
+      removesWith?: Array<ProcessGroupDependentRemoval>
       park?: {
         reason: string
         stepId?: string
@@ -65327,6 +65566,20 @@ export type GetProcessGroupPlanResponses = {
       decidedVia?: string
     }
     ended?: true
+    held?: true
+    removedLegs?: Array<{
+      legId: string
+      projectId: string
+      storyId: string
+      title: string
+      planningRunId?: string
+      reason: ProcessGroupLegRemovalReason
+      because?: string
+      at: number
+      decidedBy?: 'person' | 'agent' | 'manager' | 'process'
+      decidedVia?: ProcessPersonDecisionVia | 'tool' | 'manager' | 'api' | 'process'
+    }>
+    approvedToRun?: Array<string>
     planDismissedAt?: number
     newProjects?: Array<GroupStoryNewProject>
     order?: Array<{
@@ -65344,6 +65597,7 @@ export type DecideProcessGroupPlanData = {
   body: {
     choice: 'approve' | 'request-changes' | 'reject'
     note?: string
+    legId?: string
     decidedVia?: string
     newProjects?: Array<ProcessGroupNewProjectPublishing>
   }
@@ -65395,6 +65649,8 @@ export type DecideProcessGroupPlanResponses = {
       title: string
       runId: string
       status: string
+      standing: 'approved' | 'rejected' | 'waiting'
+      removesWith?: Array<ProcessGroupDependentRemoval>
       park?: {
         reason: string
         stepId?: string
@@ -65429,6 +65685,20 @@ export type DecideProcessGroupPlanResponses = {
       decidedVia?: string
     }
     ended?: true
+    held?: true
+    removedLegs?: Array<{
+      legId: string
+      projectId: string
+      storyId: string
+      title: string
+      planningRunId?: string
+      reason: ProcessGroupLegRemovalReason
+      because?: string
+      at: number
+      decidedBy?: 'person' | 'agent' | 'manager' | 'process'
+      decidedVia?: ProcessPersonDecisionVia | 'tool' | 'manager' | 'api' | 'process'
+    }>
+    approvedToRun?: Array<string>
     planDismissedAt?: number
     newProjects?: Array<GroupStoryNewProject>
     order?: Array<{
@@ -65441,6 +65711,351 @@ export type DecideProcessGroupPlanResponses = {
 
 export type DecideProcessGroupPlanResponse =
   DecideProcessGroupPlanResponses[keyof DecideProcessGroupPlanResponses]
+
+export type ReplanProcessGroupPlanLegData = {
+  body?: never
+  path: {
+    groupRunId: string
+    legId: string
+  }
+  query?: never
+  url: '/api/v1/process-group-runs/{groupRunId}/plan/legs/{legId}/replan'
+}
+
+export type ReplanProcessGroupPlanLegErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type ReplanProcessGroupPlanLegError =
+  ReplanProcessGroupPlanLegErrors[keyof ReplanProcessGroupPlanLegErrors]
+
+export type ReplanProcessGroupPlanLegResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    groupRunId: string
+    groupId: string
+    title: string
+    legs: Array<{
+      legId: string
+      projectId: string
+      storyId: string
+      title: string
+      runId: string
+      status: string
+      standing: 'approved' | 'rejected' | 'waiting'
+      removesWith?: Array<ProcessGroupDependentRemoval>
+      park?: {
+        reason: string
+        stepId?: string
+        message: string
+      }
+      plan?: {
+        storyId: string
+        runId: string
+        spec: Array<StoryPlanSpecChange>
+        features: Array<StoryPlanFeatureView>
+        questions: Array<StoryPlanQuestion>
+        changeRequests: Array<StoryPlanChangeRequest>
+        notReady: Array<StoryReadinessProblem>
+        warnings?: Array<StoryPlanWarning>
+        built?: Array<StoryPlanBuilt>
+      }
+      featureChanges?: Array<{
+        featureId: string
+        title: string
+        mark: 'new' | 'changed'
+        fields: Array<{
+          field: StoryPlanFeatureField
+          before?: unknown
+          after: unknown
+        }>
+      }>
+      implementationRunId?: string
+    }>
+    approved?: {
+      at?: number
+      decidedBy?: string
+      decidedVia?: string
+    }
+    ended?: true
+    held?: true
+    removedLegs?: Array<{
+      legId: string
+      projectId: string
+      storyId: string
+      title: string
+      planningRunId?: string
+      reason: ProcessGroupLegRemovalReason
+      because?: string
+      at: number
+      decidedBy?: 'person' | 'agent' | 'manager' | 'process'
+      decidedVia?: ProcessPersonDecisionVia | 'tool' | 'manager' | 'api' | 'process'
+    }>
+    approvedToRun?: Array<string>
+    planDismissedAt?: number
+    newProjects?: Array<GroupStoryNewProject>
+    order?: Array<{
+      id: string
+      projectId: string
+      dependsOn: Array<string>
+    }>
+  }
+}
+
+export type ReplanProcessGroupPlanLegResponse =
+  ReplanProcessGroupPlanLegResponses[keyof ReplanProcessGroupPlanLegResponses]
+
+export type RemoveProcessGroupPlanLegData = {
+  body: {
+    decidedVia?: string
+  }
+  path: {
+    groupRunId: string
+    legId: string
+  }
+  query?: never
+  url: '/api/v1/process-group-runs/{groupRunId}/plan/legs/{legId}/remove'
+}
+
+export type RemoveProcessGroupPlanLegErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type RemoveProcessGroupPlanLegError =
+  RemoveProcessGroupPlanLegErrors[keyof RemoveProcessGroupPlanLegErrors]
+
+export type RemoveProcessGroupPlanLegResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    groupRunId: string
+    groupId: string
+    title: string
+    legs: Array<{
+      legId: string
+      projectId: string
+      storyId: string
+      title: string
+      runId: string
+      status: string
+      standing: 'approved' | 'rejected' | 'waiting'
+      removesWith?: Array<ProcessGroupDependentRemoval>
+      park?: {
+        reason: string
+        stepId?: string
+        message: string
+      }
+      plan?: {
+        storyId: string
+        runId: string
+        spec: Array<StoryPlanSpecChange>
+        features: Array<StoryPlanFeatureView>
+        questions: Array<StoryPlanQuestion>
+        changeRequests: Array<StoryPlanChangeRequest>
+        notReady: Array<StoryReadinessProblem>
+        warnings?: Array<StoryPlanWarning>
+        built?: Array<StoryPlanBuilt>
+      }
+      featureChanges?: Array<{
+        featureId: string
+        title: string
+        mark: 'new' | 'changed'
+        fields: Array<{
+          field: StoryPlanFeatureField
+          before?: unknown
+          after: unknown
+        }>
+      }>
+      implementationRunId?: string
+    }>
+    approved?: {
+      at?: number
+      decidedBy?: string
+      decidedVia?: string
+    }
+    ended?: true
+    held?: true
+    removedLegs?: Array<{
+      legId: string
+      projectId: string
+      storyId: string
+      title: string
+      planningRunId?: string
+      reason: ProcessGroupLegRemovalReason
+      because?: string
+      at: number
+      decidedBy?: 'person' | 'agent' | 'manager' | 'process'
+      decidedVia?: ProcessPersonDecisionVia | 'tool' | 'manager' | 'api' | 'process'
+    }>
+    approvedToRun?: Array<string>
+    planDismissedAt?: number
+    newProjects?: Array<GroupStoryNewProject>
+    order?: Array<{
+      id: string
+      projectId: string
+      dependsOn: Array<string>
+    }>
+  }
+}
+
+export type RemoveProcessGroupPlanLegResponse =
+  RemoveProcessGroupPlanLegResponses[keyof RemoveProcessGroupPlanLegResponses]
+
+export type RunApprovedProcessGroupPlanLegsData = {
+  body: {
+    decidedVia?: string
+  }
+  path: {
+    groupRunId: string
+  }
+  query?: never
+  url: '/api/v1/process-group-runs/{groupRunId}/plan/run-approved'
+}
+
+export type RunApprovedProcessGroupPlanLegsErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type RunApprovedProcessGroupPlanLegsError =
+  RunApprovedProcessGroupPlanLegsErrors[keyof RunApprovedProcessGroupPlanLegsErrors]
+
+export type RunApprovedProcessGroupPlanLegsResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    groupRunId: string
+    groupId: string
+    title: string
+    legs: Array<{
+      legId: string
+      projectId: string
+      storyId: string
+      title: string
+      runId: string
+      status: string
+      standing: 'approved' | 'rejected' | 'waiting'
+      removesWith?: Array<ProcessGroupDependentRemoval>
+      park?: {
+        reason: string
+        stepId?: string
+        message: string
+      }
+      plan?: {
+        storyId: string
+        runId: string
+        spec: Array<StoryPlanSpecChange>
+        features: Array<StoryPlanFeatureView>
+        questions: Array<StoryPlanQuestion>
+        changeRequests: Array<StoryPlanChangeRequest>
+        notReady: Array<StoryReadinessProblem>
+        warnings?: Array<StoryPlanWarning>
+        built?: Array<StoryPlanBuilt>
+      }
+      featureChanges?: Array<{
+        featureId: string
+        title: string
+        mark: 'new' | 'changed'
+        fields: Array<{
+          field: StoryPlanFeatureField
+          before?: unknown
+          after: unknown
+        }>
+      }>
+      implementationRunId?: string
+    }>
+    approved?: {
+      at?: number
+      decidedBy?: string
+      decidedVia?: string
+    }
+    ended?: true
+    held?: true
+    removedLegs?: Array<{
+      legId: string
+      projectId: string
+      storyId: string
+      title: string
+      planningRunId?: string
+      reason: ProcessGroupLegRemovalReason
+      because?: string
+      at: number
+      decidedBy?: 'person' | 'agent' | 'manager' | 'process'
+      decidedVia?: ProcessPersonDecisionVia | 'tool' | 'manager' | 'api' | 'process'
+    }>
+    approvedToRun?: Array<string>
+    planDismissedAt?: number
+    newProjects?: Array<GroupStoryNewProject>
+    order?: Array<{
+      id: string
+      projectId: string
+      dependsOn: Array<string>
+    }>
+  }
+}
+
+export type RunApprovedProcessGroupPlanLegsResponse =
+  RunApprovedProcessGroupPlanLegsResponses[keyof RunApprovedProcessGroupPlanLegsResponses]
 
 export type GetProcessGroupSignOffData = {
   body?: never
@@ -65551,7 +66166,10 @@ export type GetProcessGroupSignOffResponses = {
          * The person posted it in Slack themselves and gave its link: nothing was sent.
          */
         byHand?: true
-        inReview?: {
+        /**
+         * What came of moving each of its tickets to the group’s in-review status, in the order linked; absent when the group names none.
+         */
+        inReviewMoves?: Array<{
           ticketKey: string
           /**
            * When the move was last tried.
@@ -65580,7 +66198,7 @@ export type GetProcessGroupSignOffResponses = {
            * The ticket tracker refused the move: trying it again is offered.
            */
           canRetry: boolean
-        }
+        }>
       }
       edit?: {
         /**
@@ -65608,7 +66226,10 @@ export type GetProcessGroupSignOffResponses = {
         }
       }
       inReviewPlan?: {
-        ticketKey: string
+        /**
+         * Every ticket the work takes, each of which posting moves.
+         */
+        ticketKeys: Array<string>
         /**
          * The group’s in-review status: what posting moves the ticket to, unless `warning` says why not.
          */
@@ -65931,11 +66552,11 @@ export type GetProcessGroupSignOffResponses = {
        */
       pullRequests: number
       /**
-       * The group story’s ticket it moves.
+       * Every ticket the group story takes, each of which it moves, in the order linked.
        */
-      ticketKey?: string
+      ticketKeys?: Array<string>
       /**
-       * The status the ticket moves to: the group's merged-ticket status, else its binding's sign-off move.
+       * The status the tickets move to: the group's merged-ticket status, else its binding's sign-off move.
        */
       moveTo?: string
       /**
@@ -66131,7 +66752,10 @@ export type SignOffProcessGroupRunResponses = {
          * The person posted it in Slack themselves and gave its link: nothing was sent.
          */
         byHand?: true
-        inReview?: {
+        /**
+         * What came of moving each of its tickets to the group’s in-review status, in the order linked; absent when the group names none.
+         */
+        inReviewMoves?: Array<{
           ticketKey: string
           /**
            * When the move was last tried.
@@ -66160,7 +66784,7 @@ export type SignOffProcessGroupRunResponses = {
            * The ticket tracker refused the move: trying it again is offered.
            */
           canRetry: boolean
-        }
+        }>
       }
       edit?: {
         /**
@@ -66188,7 +66812,10 @@ export type SignOffProcessGroupRunResponses = {
         }
       }
       inReviewPlan?: {
-        ticketKey: string
+        /**
+         * Every ticket the work takes, each of which posting moves.
+         */
+        ticketKeys: Array<string>
         /**
          * The group’s in-review status: what posting moves the ticket to, unless `warning` says why not.
          */
@@ -66511,11 +67138,11 @@ export type SignOffProcessGroupRunResponses = {
        */
       pullRequests: number
       /**
-       * The group story’s ticket it moves.
+       * Every ticket the group story takes, each of which it moves, in the order linked.
        */
-      ticketKey?: string
+      ticketKeys?: Array<string>
       /**
-       * The status the ticket moves to: the group's merged-ticket status, else its binding's sign-off move.
+       * The status the tickets move to: the group's merged-ticket status, else its binding's sign-off move.
        */
       moveTo?: string
       /**
@@ -66706,7 +67333,10 @@ export type DeliverProcessGroupReviewHandoffResponses = {
          * The person posted it in Slack themselves and gave its link: nothing was sent.
          */
         byHand?: true
-        inReview?: {
+        /**
+         * What came of moving each of its tickets to the group’s in-review status, in the order linked; absent when the group names none.
+         */
+        inReviewMoves?: Array<{
           ticketKey: string
           /**
            * When the move was last tried.
@@ -66735,7 +67365,7 @@ export type DeliverProcessGroupReviewHandoffResponses = {
            * The ticket tracker refused the move: trying it again is offered.
            */
           canRetry: boolean
-        }
+        }>
       }
       edit?: {
         /**
@@ -66763,7 +67393,10 @@ export type DeliverProcessGroupReviewHandoffResponses = {
         }
       }
       inReviewPlan?: {
-        ticketKey: string
+        /**
+         * Every ticket the work takes, each of which posting moves.
+         */
+        ticketKeys: Array<string>
         /**
          * The group’s in-review status: what posting moves the ticket to, unless `warning` says why not.
          */
@@ -67086,11 +67719,11 @@ export type DeliverProcessGroupReviewHandoffResponses = {
        */
       pullRequests: number
       /**
-       * The group story’s ticket it moves.
+       * Every ticket the group story takes, each of which it moves, in the order linked.
        */
-      ticketKey?: string
+      ticketKeys?: Array<string>
       /**
-       * The status the ticket moves to: the group's merged-ticket status, else its binding's sign-off move.
+       * The status the tickets move to: the group's merged-ticket status, else its binding's sign-off move.
        */
       moveTo?: string
       /**
@@ -68270,7 +68903,10 @@ export type RetryProcessGroupPullRequestsResponses = {
          * The person posted it in Slack themselves and gave its link: nothing was sent.
          */
         byHand?: true
-        inReview?: {
+        /**
+         * What came of moving each of its tickets to the group’s in-review status, in the order linked; absent when the group names none.
+         */
+        inReviewMoves?: Array<{
           ticketKey: string
           /**
            * When the move was last tried.
@@ -68299,7 +68935,7 @@ export type RetryProcessGroupPullRequestsResponses = {
            * The ticket tracker refused the move: trying it again is offered.
            */
           canRetry: boolean
-        }
+        }>
       }
       edit?: {
         /**
@@ -68327,7 +68963,10 @@ export type RetryProcessGroupPullRequestsResponses = {
         }
       }
       inReviewPlan?: {
-        ticketKey: string
+        /**
+         * Every ticket the work takes, each of which posting moves.
+         */
+        ticketKeys: Array<string>
         /**
          * The group’s in-review status: what posting moves the ticket to, unless `warning` says why not.
          */
@@ -68650,11 +69289,11 @@ export type RetryProcessGroupPullRequestsResponses = {
        */
       pullRequests: number
       /**
-       * The group story’s ticket it moves.
+       * Every ticket the group story takes, each of which it moves, in the order linked.
        */
-      ticketKey?: string
+      ticketKeys?: Array<string>
       /**
-       * The status the ticket moves to: the group's merged-ticket status, else its binding's sign-off move.
+       * The status the tickets move to: the group's merged-ticket status, else its binding's sign-off move.
        */
       moveTo?: string
       /**
@@ -68847,7 +69486,10 @@ export type BringInProcessGroupPushedCommitsResponses = {
          * The person posted it in Slack themselves and gave its link: nothing was sent.
          */
         byHand?: true
-        inReview?: {
+        /**
+         * What came of moving each of its tickets to the group’s in-review status, in the order linked; absent when the group names none.
+         */
+        inReviewMoves?: Array<{
           ticketKey: string
           /**
            * When the move was last tried.
@@ -68876,7 +69518,7 @@ export type BringInProcessGroupPushedCommitsResponses = {
            * The ticket tracker refused the move: trying it again is offered.
            */
           canRetry: boolean
-        }
+        }>
       }
       edit?: {
         /**
@@ -68904,7 +69546,10 @@ export type BringInProcessGroupPushedCommitsResponses = {
         }
       }
       inReviewPlan?: {
-        ticketKey: string
+        /**
+         * Every ticket the work takes, each of which posting moves.
+         */
+        ticketKeys: Array<string>
         /**
          * The group’s in-review status: what posting moves the ticket to, unless `warning` says why not.
          */
@@ -69227,11 +69872,11 @@ export type BringInProcessGroupPushedCommitsResponses = {
        */
       pullRequests: number
       /**
-       * The group story’s ticket it moves.
+       * Every ticket the group story takes, each of which it moves, in the order linked.
        */
-      ticketKey?: string
+      ticketKeys?: Array<string>
       /**
-       * The status the ticket moves to: the group's merged-ticket status, else its binding's sign-off move.
+       * The status the tickets move to: the group's merged-ticket status, else its binding's sign-off move.
        */
       moveTo?: string
       /**
@@ -69416,7 +70061,10 @@ export type RemoveProcessGroupSignOffAttachmentResponses = {
          * The person posted it in Slack themselves and gave its link: nothing was sent.
          */
         byHand?: true
-        inReview?: {
+        /**
+         * What came of moving each of its tickets to the group’s in-review status, in the order linked; absent when the group names none.
+         */
+        inReviewMoves?: Array<{
           ticketKey: string
           /**
            * When the move was last tried.
@@ -69445,7 +70093,7 @@ export type RemoveProcessGroupSignOffAttachmentResponses = {
            * The ticket tracker refused the move: trying it again is offered.
            */
           canRetry: boolean
-        }
+        }>
       }
       edit?: {
         /**
@@ -69473,7 +70121,10 @@ export type RemoveProcessGroupSignOffAttachmentResponses = {
         }
       }
       inReviewPlan?: {
-        ticketKey: string
+        /**
+         * Every ticket the work takes, each of which posting moves.
+         */
+        ticketKeys: Array<string>
         /**
          * The group’s in-review status: what posting moves the ticket to, unless `warning` says why not.
          */
@@ -69796,11 +70447,11 @@ export type RemoveProcessGroupSignOffAttachmentResponses = {
        */
       pullRequests: number
       /**
-       * The group story’s ticket it moves.
+       * Every ticket the group story takes, each of which it moves, in the order linked.
        */
-      ticketKey?: string
+      ticketKeys?: Array<string>
       /**
-       * The status the ticket moves to: the group's merged-ticket status, else its binding's sign-off move.
+       * The status the tickets move to: the group's merged-ticket status, else its binding's sign-off move.
        */
       moveTo?: string
       /**
@@ -69966,7 +70617,10 @@ export type GetProcessGroupRunTicketUpdateResponses = {
        * The person posted it in Slack themselves and gave its link: nothing was sent.
        */
       byHand?: true
-      inReview?: {
+      /**
+       * What came of moving each of its tickets to the group’s in-review status, in the order linked; absent when the group names none.
+       */
+      inReviewMoves?: Array<{
         ticketKey: string
         /**
          * When the move was last tried.
@@ -69995,7 +70649,7 @@ export type GetProcessGroupRunTicketUpdateResponses = {
          * The ticket tracker refused the move: trying it again is offered.
          */
         canRetry: boolean
-      }
+      }>
     }
     edit?: {
       /**
@@ -70023,7 +70677,10 @@ export type GetProcessGroupRunTicketUpdateResponses = {
       }
     }
     inReviewPlan?: {
-      ticketKey: string
+      /**
+       * Every ticket the work takes, each of which posting moves.
+       */
+      ticketKeys: Array<string>
       /**
        * The group’s in-review status: what posting moves the ticket to, unless `warning` says why not.
        */
@@ -70155,7 +70812,10 @@ export type PostProcessGroupRunTicketUpdateResponses = {
        * The person posted it in Slack themselves and gave its link: nothing was sent.
        */
       byHand?: true
-      inReview?: {
+      /**
+       * What came of moving each of its tickets to the group’s in-review status, in the order linked; absent when the group names none.
+       */
+      inReviewMoves?: Array<{
         ticketKey: string
         /**
          * When the move was last tried.
@@ -70184,7 +70844,7 @@ export type PostProcessGroupRunTicketUpdateResponses = {
          * The ticket tracker refused the move: trying it again is offered.
          */
         canRetry: boolean
-      }
+      }>
     }
     edit?: {
       /**
@@ -70212,7 +70872,10 @@ export type PostProcessGroupRunTicketUpdateResponses = {
       }
     }
     inReviewPlan?: {
-      ticketKey: string
+      /**
+       * Every ticket the work takes, each of which posting moves.
+       */
+      ticketKeys: Array<string>
       /**
        * The group’s in-review status: what posting moves the ticket to, unless `warning` says why not.
        */
@@ -70329,7 +70992,10 @@ export type RetryProcessGroupRunTicketUpdateInReviewMoveResponses = {
        * The person posted it in Slack themselves and gave its link: nothing was sent.
        */
       byHand?: true
-      inReview?: {
+      /**
+       * What came of moving each of its tickets to the group’s in-review status, in the order linked; absent when the group names none.
+       */
+      inReviewMoves?: Array<{
         ticketKey: string
         /**
          * When the move was last tried.
@@ -70358,7 +71024,7 @@ export type RetryProcessGroupRunTicketUpdateInReviewMoveResponses = {
          * The ticket tracker refused the move: trying it again is offered.
          */
         canRetry: boolean
-      }
+      }>
     }
     edit?: {
       /**
@@ -70386,7 +71052,10 @@ export type RetryProcessGroupRunTicketUpdateInReviewMoveResponses = {
       }
     }
     inReviewPlan?: {
-      ticketKey: string
+      /**
+       * Every ticket the work takes, each of which posting moves.
+       */
+      ticketKeys: Array<string>
       /**
        * The group’s in-review status: what posting moves the ticket to, unless `warning` says why not.
        */
@@ -70431,9 +71100,9 @@ export type GetProcessGroupRunTicketMoveResponses = {
   /**
    * Default Response
    */
-  200: {
+  200: Array<{
     /**
-     * The ticket it moved, once tried.
+     * The ticket it moved.
      */
     ticketKey?: string
     /**
@@ -70463,7 +71132,7 @@ export type GetProcessGroupRunTicketMoveResponses = {
      * Jira refused the move: trying it again is offered.
      */
     canRetry: boolean
-  }
+  }>
 }
 
 export type GetProcessGroupRunTicketMoveResponse =
@@ -70508,9 +71177,9 @@ export type RetryProcessGroupRunTicketMoveResponses = {
   /**
    * Default Response
    */
-  200: {
+  200: Array<{
     /**
-     * The ticket it moved, once tried.
+     * The ticket it moved.
      */
     ticketKey?: string
     /**
@@ -70540,7 +71209,7 @@ export type RetryProcessGroupRunTicketMoveResponses = {
      * Jira refused the move: trying it again is offered.
      */
     canRetry: boolean
-  }
+  }>
 }
 
 export type RetryProcessGroupRunTicketMoveResponse =
@@ -71056,7 +71725,10 @@ export type AttachProcessGroupLegPullRequestResponses = {
          * The person posted it in Slack themselves and gave its link: nothing was sent.
          */
         byHand?: true
-        inReview?: {
+        /**
+         * What came of moving each of its tickets to the group’s in-review status, in the order linked; absent when the group names none.
+         */
+        inReviewMoves?: Array<{
           ticketKey: string
           /**
            * When the move was last tried.
@@ -71085,7 +71757,7 @@ export type AttachProcessGroupLegPullRequestResponses = {
            * The ticket tracker refused the move: trying it again is offered.
            */
           canRetry: boolean
-        }
+        }>
       }
       edit?: {
         /**
@@ -71113,7 +71785,10 @@ export type AttachProcessGroupLegPullRequestResponses = {
         }
       }
       inReviewPlan?: {
-        ticketKey: string
+        /**
+         * Every ticket the work takes, each of which posting moves.
+         */
+        ticketKeys: Array<string>
         /**
          * The group’s in-review status: what posting moves the ticket to, unless `warning` says why not.
          */
@@ -71436,11 +72111,11 @@ export type AttachProcessGroupLegPullRequestResponses = {
        */
       pullRequests: number
       /**
-       * The group story’s ticket it moves.
+       * Every ticket the group story takes, each of which it moves, in the order linked.
        */
-      ticketKey?: string
+      ticketKeys?: Array<string>
       /**
-       * The status the ticket moves to: the group's merged-ticket status, else its binding's sign-off move.
+       * The status the tickets move to: the group's merged-ticket status, else its binding's sign-off move.
        */
       moveTo?: string
       /**
@@ -71634,7 +72309,10 @@ export type ResolveProcessGroupLegBaseResponses = {
          * The person posted it in Slack themselves and gave its link: nothing was sent.
          */
         byHand?: true
-        inReview?: {
+        /**
+         * What came of moving each of its tickets to the group’s in-review status, in the order linked; absent when the group names none.
+         */
+        inReviewMoves?: Array<{
           ticketKey: string
           /**
            * When the move was last tried.
@@ -71663,7 +72341,7 @@ export type ResolveProcessGroupLegBaseResponses = {
            * The ticket tracker refused the move: trying it again is offered.
            */
           canRetry: boolean
-        }
+        }>
       }
       edit?: {
         /**
@@ -71691,7 +72369,10 @@ export type ResolveProcessGroupLegBaseResponses = {
         }
       }
       inReviewPlan?: {
-        ticketKey: string
+        /**
+         * Every ticket the work takes, each of which posting moves.
+         */
+        ticketKeys: Array<string>
         /**
          * The group’s in-review status: what posting moves the ticket to, unless `warning` says why not.
          */
@@ -72014,11 +72695,11 @@ export type ResolveProcessGroupLegBaseResponses = {
        */
       pullRequests: number
       /**
-       * The group story’s ticket it moves.
+       * Every ticket the group story takes, each of which it moves, in the order linked.
        */
-      ticketKey?: string
+      ticketKeys?: Array<string>
       /**
-       * The status the ticket moves to: the group's merged-ticket status, else its binding's sign-off move.
+       * The status the tickets move to: the group's merged-ticket status, else its binding's sign-off move.
        */
       moveTo?: string
       /**
@@ -72507,7 +73188,10 @@ export type AskForProcessGroupRunTicketFeedbackChangesResponses = {
          * The person posted it in Slack themselves and gave its link: nothing was sent.
          */
         byHand?: true
-        inReview?: {
+        /**
+         * What came of moving each of its tickets to the group’s in-review status, in the order linked; absent when the group names none.
+         */
+        inReviewMoves?: Array<{
           ticketKey: string
           /**
            * When the move was last tried.
@@ -72536,7 +73220,7 @@ export type AskForProcessGroupRunTicketFeedbackChangesResponses = {
            * The ticket tracker refused the move: trying it again is offered.
            */
           canRetry: boolean
-        }
+        }>
       }
       edit?: {
         /**
@@ -72564,7 +73248,10 @@ export type AskForProcessGroupRunTicketFeedbackChangesResponses = {
         }
       }
       inReviewPlan?: {
-        ticketKey: string
+        /**
+         * Every ticket the work takes, each of which posting moves.
+         */
+        ticketKeys: Array<string>
         /**
          * The group’s in-review status: what posting moves the ticket to, unless `warning` says why not.
          */
@@ -72887,11 +73574,11 @@ export type AskForProcessGroupRunTicketFeedbackChangesResponses = {
        */
       pullRequests: number
       /**
-       * The group story’s ticket it moves.
+       * Every ticket the group story takes, each of which it moves, in the order linked.
        */
-      ticketKey?: string
+      ticketKeys?: Array<string>
       /**
-       * The status the ticket moves to: the group's merged-ticket status, else its binding's sign-off move.
+       * The status the tickets move to: the group's merged-ticket status, else its binding's sign-off move.
        */
       moveTo?: string
       /**
@@ -99524,7 +100211,10 @@ export type PreviewGroupStoryRunResponses = {
      */
     newProjects?: Array<ProcessGroupNewProjectPlan>
     problems: Array<string>
-    ticketMove?: {
+    /**
+     * What launching would do to each ticket the group story takes, in the order linked.
+     */
+    ticketMoves?: Array<{
       ticketKey: string
       ticketTitle?: string
       ticketUrl?: string
@@ -99542,7 +100232,7 @@ export type PreviewGroupStoryRunResponses = {
        * Why no move is offered.
        */
       unavailable?: string
-    }
+    }>
   }
 }
 
@@ -99625,12 +100315,12 @@ export type RunGroupStoryData = {
       [key: string]: string
     }
     /**
-     * The person’s approval of the move the preview offered; absent to leave it.
+     * The person’s approval of each move the preview offered; a ticket left out is left alone.
      */
-    ticketMove?: {
+    ticketMoves?: Array<{
       ticketKey: string
       transitionId: string
-    }
+    }>
     /**
      * How every part works each feature, as picked on the card; each story process’s own when absent. One not offered stops the start.
      */
@@ -99706,7 +100396,7 @@ export type RunGroupStoryResponses = {
   200: {
     groupRunId: string
     message: string
-    ticketMove?: {
+    ticketMoves?: Array<{
       ticketKey: string
       moved: boolean
       toStatus?: string
@@ -99714,7 +100404,7 @@ export type RunGroupStoryResponses = {
        * What to show the person. It never stops the run.
        */
       message: string
-    }
+    }>
   }
 }
 
@@ -100007,6 +100697,14 @@ export type PlanGroupTicketData = {
     cliModel?: string
     cliCredentialId?: string
     effort?: string
+    /**
+     * Other tickets taken together with this one as one group story; the chat is this ticket’s.
+     */
+    alsoTicketKeys?: Array<string>
+    /**
+     * Tickets the plan reads for reference only (a spec, a parent): never linked to the group story, never moved.
+     */
+    contextTicketKeys?: Array<string>
   }
   path: {
     groupId: string
@@ -100017,6 +100715,16 @@ export type PlanGroupTicketData = {
 }
 
 export type PlanGroupTicketErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
   /**
    * Default Response
    */
@@ -100190,6 +100898,16 @@ export type DiscussGroupTicketData = {
 }
 
 export type DiscussGroupTicketErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
   /**
    * Default Response
    */
@@ -100742,6 +101460,10 @@ export type GetGroupTicketOverviewResponses = {
     story?: {
       id: string
       title: string
+      /**
+       * Every ticket the group story takes, in the order linked.
+       */
+      ticketKeys: Array<string>
       parts: Array<{
         projectId: string
         storyId: string
@@ -100830,6 +101552,14 @@ export type StartColleagueReviewData = {
     cliModel?: string
     cliCredentialId?: string
     effort?: string
+    /**
+     * Other tickets taken together with this one as one group story; the chat is this ticket’s.
+     */
+    alsoTicketKeys?: Array<string>
+    /**
+     * Tickets the plan reads for reference only (a spec, a parent): never linked to the group story, never moved.
+     */
+    contextTicketKeys?: Array<string>
   }
   path: {
     groupId: string

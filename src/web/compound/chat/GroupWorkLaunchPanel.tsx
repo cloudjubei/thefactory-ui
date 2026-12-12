@@ -37,8 +37,8 @@ import {
   launchWorstCaseLine,
   processTurnLimitOfView,
   startGroupWorkGrantSummary,
-  ticketMoveDecisionOf,
-  ticketMoveField,
+  ticketMoveDecisionsOf,
+  ticketMoveFields,
   useProcessGroupLaunchPreview,
   type FakeDataInProduct,
   type PendingToolGrant,
@@ -69,7 +69,7 @@ import LaunchManagerChip from './LaunchManagerChip'
 import { RunSupervisorSwitch } from '../process/RunSupervisorSwitch'
 import GroupLegLiveChecks from './GroupLegLiveChecks'
 import GroupLegLiveTests from './GroupLegLiveTests'
-import TicketMoveField from './TicketMoveField'
+import TicketMoveFields from './TicketMoveFields'
 import ToolAskCard from './ToolAskCard'
 import LaunchWaitFields from './LaunchWaitFields'
 
@@ -115,7 +115,7 @@ export default function GroupWorkLaunchPanel({
     featureProcessId: featureProcessPick,
   })
   const [note, setNote] = useState('')
-  const [moveTicket, setMoveTicket] = useState(true)
+  const [unticked, setUnticked] = useState<Record<string, boolean>>({})
   const [noteOpen, setNoteOpen] = useState(false)
   const [agentNoteOpen, setAgentNoteOpen] = useState(false)
   // The agent this WORK runs on — the API or a CLI, a model — seeded from the
@@ -181,8 +181,10 @@ export default function GroupWorkLaunchPanel({
   const canStart =
     isLoaded && preview !== undefined && problems.length === 0 && waitProblems.length === 0
   const view = groupWorkAskView(summary, runProposalArgs(grant), preview?.buildMode)
-  const ticket = ticketMoveField(preview?.ticketMove)
-  const ticketMove = ticketMoveDecisionOf(ticket, moveTicket)
+  const tickets = ticketMoveFields(preview?.ticketMoves)
+  const ticketMoves = ticketMoveDecisionsOf(tickets, unticked)
+  const toggleTicket = (ticketKey: string, ticked: boolean) =>
+    setUnticked((prev) => ({ ...prev, [ticketKey]: !ticked }))
 
   const decide = (decision: 'once' | 'deny') => {
     setBusy(true)
@@ -205,7 +207,7 @@ export default function GroupWorkLaunchPanel({
               ...manager.metadata,
               ...groupLaunchLiveCheckMetadata(preview?.legs ?? [], liveCheckPicks),
               ...groupLaunchLiveTestsMetadata(preview?.legs ?? [], liveTestsOff),
-              ...(ticketMove ? { ticketMove } : {}),
+              ...(ticketMoves.length > 0 ? { ticketMoves } : {}),
               ...launchLegWaitsForMetadata(waitPicks),
             }
           : undefined,
@@ -230,14 +232,12 @@ export default function GroupWorkLaunchPanel({
         onDeny={() => decide('deny')}
         onLater={onDecideLater}
       >
-        {ticket ? (
-          <TicketMoveField
-            field={ticket}
-            ticked={moveTicket}
-            onToggle={setMoveTicket}
-            disabled={busy}
-          />
-        ) : null}
+        <TicketMoveFields
+          fields={tickets}
+          unticked={unticked}
+          onToggle={toggleTicket}
+          disabled={busy}
+        />
         <div className="flex flex-col gap-2 rounded-md border border-(--border-subtle) bg-(--surface-base) px-2.5 py-2">
           {!isLoaded ? (
             <span className="text-[12px] text-(--text-secondary)">Reading the projects…</span>
