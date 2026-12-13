@@ -402,6 +402,8 @@ export function oscTickets(
     startError: null,
     picked: [],
     references: '',
+    referencesRead: {},
+    referencesRemoved: [],
     reviewing: {},
     offers: {},
     offerError: null,
@@ -537,6 +539,7 @@ export const OVERVIEW_FULL: GroupTicketOverview = {
       updatedAt: AGO(60 * 30),
     },
   ],
+  suggestedReferenceKeys: ['OSC-380'],
 }
 
 /** The same ticket with GitHub and the chats failing: the rest still shows. */

@@ -22,7 +22,10 @@ const sourceApi = vi.hoisted(() => ({
 
 vi.mock('../api/colleagueReviewSourceApi', () => sourceApi)
 
-const tabsApi = vi.hoisted(() => ({ readGroupTicketTabs: vi.fn() }))
+const tabsApi = vi.hoisted(() => ({
+  readGroupTicketTabs: vi.fn(),
+  readGroupTicketOverview: vi.fn(),
+}))
 
 vi.mock('../api/groupTicketTabsApi', () => tabsApi)
 
@@ -45,6 +48,7 @@ const ticket = (key: string, over: Partial<GroupTicket> = {}): GroupTicket => ({
   canTake: true,
   chatOpen: false,
   reviewOpen: false,
+  suggestedReferenceKeys: [],
   ...over,
 })
 
@@ -89,6 +93,9 @@ const answers = (by: Partial<Record<'mine' | 'sprint' | 'search', GroupTicketLis
     },
   )
 
+/** A ticket page's answer, as far as the references go. */
+const named = (suggestedReferenceKeys: string[]) => ({ suggestedReferenceKeys })
+
 const keys = (l: GroupTicketList | undefined) => l?.tickets.map((t) => t.key)
 
 beforeEach(() => {
@@ -100,6 +107,8 @@ beforeEach(() => {
   sourceApi.dismissReviewOffer.mockReset()
   tabsApi.readGroupTicketTabs.mockReset()
   tabsApi.readGroupTicketTabs.mockResolvedValue({ tabs: [SPRINT_TAB], custom: true })
+  tabsApi.readGroupTicketOverview.mockReset()
+  tabsApi.readGroupTicketOverview.mockResolvedValue(named([]))
 })
 
 describe('GroupTicketsStore', () => {
@@ -585,8 +594,146 @@ describe('GroupTicketsStore', () => {
       store.togglePick('4638')
       expect(store.getState().picked).toEqual(['4639'])
       store.setReferences('4624')
+      store.removeSuggestedReference('4600')
       store.clearPicks()
-      expect(store.getState()).toMatchObject({ picked: [], references: '' })
+      expect(store.getState()).toMatchObject({
+        picked: [],
+        references: '',
+        referencesRemoved: [],
+      })
+    })
+
+    it('reads a picked ticket’s page once for the references it names, shown as they arrive', async () => {
+      const reading = deferred<ReturnType<typeof named>>()
+      tabsApi.readGroupTicketOverview.mockReturnValueOnce(reading.promise)
+      const store = new GroupTicketsStore('osc')
+      store.togglePick('4638')
+      expect(tabsApi.readGroupTicketOverview).toHaveBeenCalledWith('osc', '4638')
+      expect(store.getState().referencesRead).toEqual({})
+      reading.resolve(named(['4600', '4601']))
+      await reading.promise
+      await Promise.resolve()
+      expect(store.getState().referencesRead).toEqual({ '4638': ['4600', '4601'] })
+      store.togglePick('4638')
+      store.togglePick('4638')
+      expect(tabsApi.readGroupTicketOverview).toHaveBeenCalledTimes(1)
+    })
+
+    it('reads a page that failed again on the next pick, keeping the row’s meanwhile', async () => {
+      tabsApi.readGroupTicketOverview.mockRejectedValueOnce(new Error('Jira is down'))
+      const store = new GroupTicketsStore('osc')
+      store.togglePick('4638')
+      await vi.waitFor(() => expect(tabsApi.readGroupTicketOverview).toHaveBeenCalledTimes(1))
+      await Promise.resolve()
+      expect(store.getState().referencesRead).toEqual({})
+      store.togglePick('4638')
+      store.togglePick('4638')
+      expect(tabsApi.readGroupTicketOverview).toHaveBeenCalledTimes(2)
+    })
+
+    it('keeps a removed suggestion removed while tickets are picked, and forgets it once none is', () => {
+      const store = new GroupTicketsStore('osc')
+      store.togglePick('4638')
+      store.removeSuggestedReference('4600')
+      store.removeSuggestedReference('4600')
+      store.togglePick('4639')
+      expect(store.getState().referencesRemoved).toEqual(['4600'])
+      store.togglePick('4638')
+      store.togglePick('4639')
+      expect(store.getState().referencesRemoved).toEqual([])
+    })
+
+    it('takes one picked on its own, with its suggested references and those typed', async () => {
+      answers({ sprint: list({ tickets: [ticket('4638', { suggestedReferenceKeys: ['4600'] })] }) })
+      tabsApi.readGroupTicketOverview.mockResolvedValue(named(['4600', '4601', '4602']))
+      const store = new GroupTicketsStore('osc')
+      await store.refresh()
+      store.togglePick('4638')
+      await vi.waitFor(() => expect(store.getState().referencesRead['4638']).toBeDefined())
+      store.removeSuggestedReference('4602')
+      store.setReferences('4624')
+      const opening = deferred<TicketPlanStarted>()
+      api.startGroupTicketPlan.mockReturnValue(opening.promise)
+      const going = store.planPicked()
+      expect(store.getState().starting).toEqual({ key: '4638', action: 'plan' })
+      expect(api.startGroupTicketPlan).toHaveBeenCalledWith('osc', '4638', {
+        contextTicketKeys: ['4600', '4601', '4624'],
+      })
+      opening.resolve(started('4638'))
+      await going
+      expect(store.getState()).toMatchObject({
+        picked: [],
+        references: '',
+        referencesRemoved: [],
+      })
+    })
+
+    it('never waits for a page still being read: the row’s suggestions go', async () => {
+      answers({ sprint: list({ tickets: [ticket('4638', { suggestedReferenceKeys: ['4600'] })] }) })
+      tabsApi.readGroupTicketOverview.mockReturnValue(new Promise(() => undefined))
+      api.startGroupTicketPlan.mockResolvedValue(started('4638'))
+      const store = new GroupTicketsStore('osc')
+      await store.refresh()
+      store.togglePick('4638')
+      await store.planPicked()
+      expect(api.startGroupTicketPlan).toHaveBeenCalledWith('osc', '4638', {
+        contextTicketKeys: ['4600'],
+      })
+    })
+
+    it('says the plan did not start when one taken on its own is refused', async () => {
+      api.startGroupTicketPlan.mockRejectedValue({})
+      answers({})
+      const store = new GroupTicketsStore('osc')
+      store.togglePick('4638')
+      await store.planPicked()
+      expect(store.getState()).toMatchObject({
+        startError: 'The plan did not start.',
+        picked: ['4638'],
+      })
+    })
+
+    it('merges the suggestions of every picked ticket when taken together', async () => {
+      tabsApi.readGroupTicketOverview.mockImplementation(async (_g: string, key: string) =>
+        named(key === '4638' ? ['4600', '4639'] : ['4600', '4601']),
+      )
+      api.startGroupTicketPlan.mockResolvedValue(started('4638'))
+      const store = new GroupTicketsStore('osc')
+      store.togglePick('4638')
+      store.togglePick('4639')
+      await vi.waitFor(() => expect(Object.keys(store.getState().referencesRead)).toHaveLength(2))
+      await store.planPicked()
+      expect(api.startGroupTicketPlan).toHaveBeenCalledWith('osc', '4638', {
+        alsoTicketKeys: ['4639'],
+        contextTicketKeys: ['4600', '4601'],
+      })
+    })
+
+    it('takes a picked ticket from its row with its references, leaving the other picks', async () => {
+      tabsApi.readGroupTicketOverview.mockImplementation(async (_g: string, key: string) =>
+        named(key === '4638' ? ['4600'] : ['4601']),
+      )
+      api.startGroupTicketPlan.mockResolvedValue(started('4638'))
+      const store = new GroupTicketsStore('osc')
+      store.togglePick('4638')
+      store.togglePick('4639')
+      store.setReferences('4624')
+      await vi.waitFor(() => expect(Object.keys(store.getState().referencesRead)).toHaveLength(2))
+      await store.plan('4638')
+      expect(api.startGroupTicketPlan).toHaveBeenCalledWith('osc', '4638', {
+        contextTicketKeys: ['4600', '4624'],
+      })
+      expect(store.getState()).toMatchObject({ picked: ['4639'], references: '4624' })
+    })
+
+    it('takes a ticket not picked from its row as before, with no references', async () => {
+      api.startGroupTicketPlan.mockResolvedValue(started('4640'))
+      const store = new GroupTicketsStore('osc')
+      store.togglePick('4638')
+      store.setReferences('4624')
+      await store.plan('4640')
+      expect(api.startGroupTicketPlan).toHaveBeenCalledWith('osc', '4640')
+      expect(store.getState().picked).toEqual(['4638'])
     })
 
     it('puts a suggested reference ticket in place of the word typed', () => {
@@ -603,7 +750,7 @@ describe('GroupTicketsStore', () => {
       store.togglePick('4638')
       store.togglePick('4639')
       store.setReferences('4624')
-      const going = store.planTogether()
+      const going = store.planPicked()
       expect(store.getState().starting).toEqual({
         key: '4638',
         action: 'plan',
@@ -625,7 +772,7 @@ describe('GroupTicketsStore', () => {
       store.togglePick('4638')
       store.togglePick('4639')
       store.setReferences('4624')
-      expect(await store.planTogether()).toBeUndefined()
+      expect(await store.planPicked()).toBeUndefined()
       expect(store.getState()).toMatchObject({
         starting: undefined,
         startError: '4639 is linked already.',
@@ -641,19 +788,19 @@ describe('GroupTicketsStore', () => {
       const store = new GroupTicketsStore('osc')
       store.togglePick('4638')
       store.togglePick('4639')
-      await store.planTogether()
+      await store.planPicked()
       expect(store.getState().startError).toBe('The tickets could not be taken.')
     })
 
-    it('sends nothing with fewer than two picked, or while a chat is opening', async () => {
+    it('sends nothing with none picked, or while a chat is opening', async () => {
       const store = new GroupTicketsStore('osc')
+      expect(await store.planPicked()).toBeUndefined()
       store.togglePick('4638')
-      expect(await store.planTogether()).toBeUndefined()
       const opening = deferred<TicketPlanStarted>()
       api.startGroupTicketDiscussion.mockReturnValue(opening.promise)
       const discussing = store.discuss('A-1')
       store.togglePick('4639')
-      expect(await store.planTogether()).toBeUndefined()
+      expect(await store.planPicked()).toBeUndefined()
       opening.resolve(started('A-1'))
       await discussing
       expect(api.startGroupTicketPlan).not.toHaveBeenCalled()

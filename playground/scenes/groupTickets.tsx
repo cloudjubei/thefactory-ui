@@ -1,8 +1,6 @@
 import { useState } from 'react'
 import {
   GROUP_TICKETS_DEFAULT_LAYOUT,
-  withPickedTicket,
-  withReferencePicked,
   GROUP_TICKETS_LAYOUT_LABELS,
   GROUP_TICKETS_LAYOUTS,
   groupTicketsView,
@@ -23,7 +21,9 @@ import {
   NOT_READ,
   OTHERS,
   OTHERS_REVIEWED,
+  pickedActions,
   read,
+  REFERENCES_READ,
   STARTED,
   ticketsState,
   type TicketsStateOver,
@@ -65,8 +65,9 @@ function Tab({ state, layout, shownFirst, review }: Options) {
 const tab = (options: Options = {}) => <Tab {...options} />
 
 /**
- * The tab with tickets picked to take together, as the store keeps them: a
- * press picks or unpicks at once, and Take together shows the take on its way.
+ * The tab with tickets picked to take, as the store keeps them: a press picks
+ * or unpicks at once, with the references its page names, and Take or Take
+ * together shows the take on its way.
  */
 function TogetherTab({ state = {} }: { state?: TicketsStateOver }) {
   const [held, setHeld] = useState(() => ticketsState(state))
@@ -83,26 +84,17 @@ function TogetherTab({ state = {} }: { state?: TicketsStateOver }) {
       onOpenSettings={noop}
       onRetry={noop}
       onLoadMore={noop}
-      together={{
-        onTogglePick: (key) =>
-          setHeld((was) => ({ ...was, picked: withPickedTicket(was.picked, key) })),
-        onTakeTogether: () =>
-          setHeld((was) => {
-            const [key, ...alsoKeys] = was.picked
-            return key
-              ? { ...was, startError: null, starting: { key, action: 'plan', alsoKeys } }
-              : was
-          }),
-        onClearPicks: () => setHeld((was) => ({ ...was, picked: [], references: '' })),
-        onReferencesChange: (references) => setHeld((was) => ({ ...was, references })),
-        onPickReference: (key) =>
-          setHeld((was) => ({ ...was, references: withReferencePicked(was.references, key) })),
-      }}
+      together={pickedActions(setHeld)}
     />
   )
 }
 
 const TWO_PICKED: TicketsStateOver = { picked: ['OSC-418', 'OSC-430'] }
+const ONE_READ: TicketsStateOver = {
+  picked: ['OSC-418'],
+  referencesRead: { 'OSC-418': REFERENCES_READ['OSC-418']! },
+}
+const TWO_READ: TicketsStateOver = { ...TWO_PICKED, referencesRead: REFERENCES_READ }
 
 const togetherStates: SceneState[] = [
   {
@@ -114,9 +106,42 @@ const togetherStates: SceneState[] = [
   },
   {
     id: 'take-together-one',
-    title: 'One picked',
-    description: 'The bar comes up at once, asking for one more before Take together.',
+    title: 'One picked, page not read yet',
+    description:
+      'The bar comes up at once with Take for the one ticket. Its row names only its parent, OSC-400, as a suggested reference until its page is read.',
     render: () => <TogetherTab state={{ picked: ['OSC-418'] }} />,
+  },
+  {
+    id: 'take-one-suggested',
+    title: 'One picked, suggested references',
+    description:
+      'Its page read: the tickets it links to and names sit as chips under Reference tickets, sent with Take unless removed with ×. Typing adds more.',
+    render: () => <TogetherTab state={ONE_READ} />,
+  },
+  {
+    id: 'take-one-removed',
+    title: 'A suggestion removed',
+    description:
+      'OSC-287 removed: it is not sent, and stays out while tickets are picked. Clearing the picks forgets it.',
+    render: () => <TogetherTab state={{ ...ONE_READ, referencesRemoved: ['OSC-287'] }} />,
+  },
+  {
+    id: 'take-one-starting',
+    title: 'Taking one',
+    description:
+      'Take pressed: the row and the bar show it starting at once, with the references kept. The row’s own Take does the same for a picked ticket.',
+    render: () => (
+      <TogetherTab
+        state={{ ...ONE_READ, references: 'OSC-436', starting: { key: 'OSC-418', action: 'plan' } }}
+      />
+    ),
+  },
+  {
+    id: 'take-together-suggested',
+    title: 'Two picked, suggestions merged',
+    description:
+      'Each picked ticket’s suggestions, merged in the order picked, each once: OSC-400 shows once for both.',
+    render: () => <TogetherTab state={TWO_READ} />,
   },
   {
     id: 'take-together-picked',

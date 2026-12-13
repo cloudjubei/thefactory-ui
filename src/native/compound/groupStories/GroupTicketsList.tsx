@@ -210,10 +210,11 @@ export default function GroupTicketsList({
       {view.together && together ? (
         <TakeTogetherBar
           view={view.together}
-          onTakeTogether={together.onTakeTogether}
+          onTakePicked={together.onTakePicked}
           onClearPicks={together.onClearPicks}
           onReferencesChange={together.onReferencesChange}
           onPickReference={together.onPickReference}
+          onRemoveSuggested={together.onRemoveSuggested}
         />
       ) : null}
       {view.offerError ? <Alert variant="error">{view.offerError}</Alert> : null}

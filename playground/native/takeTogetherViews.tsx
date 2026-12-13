@@ -5,8 +5,6 @@ import {
   groupStoryTicketChips,
   groupTicketsView,
   ticketMoveFields,
-  withPickedTicket,
-  withReferencePicked,
   type GroupTicketsState,
   type TicketLaunchMove,
 } from 'thefactory-ui/headless'
@@ -15,7 +13,12 @@ import GroupTicketsList from '../../src/native/compound/groupStories/GroupTicket
 import TicketMoveFields from '../../src/native/compound/chat/TicketMoveFields'
 import Alert from '../../src/native/primitives/Alert'
 import { TWO_IN_UI } from '../scenes/groupStoryFixtures'
-import { ticketsState, type TicketsStateOver } from '../scenes/groupTicketsFixtures'
+import {
+  pickedActions,
+  REFERENCES_READ,
+  ticketsState,
+  type TicketsStateOver,
+} from '../scenes/groupTicketsFixtures'
 import type { NativeView } from './views'
 
 const noop = () => {}
@@ -26,10 +29,22 @@ function Phone({ children }: { children: ReactNode }) {
 }
 
 const TWO_PICKED: TicketsStateOver = { picked: ['OSC-418', 'OSC-430'] }
+const ONE_READ: TicketsStateOver = {
+  picked: ['OSC-418'],
+  referencesRead: { 'OSC-418': REFERENCES_READ['OSC-418']! },
+}
 
 const TOGETHER: Record<string, TicketsStateOver> = {
   pickable: {},
   one: { picked: ['OSC-418'] },
+  'one-suggested': ONE_READ,
+  'one-removed': { ...ONE_READ, referencesRemoved: ['OSC-287'] },
+  'one-starting': {
+    ...ONE_READ,
+    references: 'OSC-436',
+    starting: { key: 'OSC-418', action: 'plan' },
+  },
+  'together-suggested': { ...TWO_PICKED, referencesRead: REFERENCES_READ },
   picked: TWO_PICKED,
   references: { ...TWO_PICKED, references: 'OSC-287, goal' },
   starting: {
@@ -44,7 +59,7 @@ const TOGETHER: Record<string, TicketsStateOver> = {
   },
 }
 
-/** The Tickets tab with tickets picked to take together, kept as the store keeps them. */
+/** The Tickets tab with tickets picked to take, alone or together, kept as the store keeps them. */
 function TogetherTab({ start }: { start: TicketsStateOver }) {
   const [held, setHeld] = useState<GroupTicketsState>(() => ticketsState(start))
   return (
@@ -61,21 +76,7 @@ function TogetherTab({ start }: { start: TicketsStateOver }) {
         onOpenSettings={noop}
         onRetry={noop}
         onLoadMore={noop}
-        together={{
-          onTogglePick: (key) =>
-            setHeld((was) => ({ ...was, picked: withPickedTicket(was.picked, key) })),
-          onTakeTogether: () =>
-            setHeld((was) => {
-              const [key, ...alsoKeys] = was.picked
-              return key
-                ? { ...was, startError: null, starting: { key, action: 'plan', alsoKeys } }
-                : was
-            }),
-          onClearPicks: () => setHeld((was) => ({ ...was, picked: [], references: '' })),
-          onReferencesChange: (references) => setHeld((was) => ({ ...was, references })),
-          onPickReference: (key) =>
-            setHeld((was) => ({ ...was, references: withReferencePicked(was.references, key) })),
-        }}
+        together={pickedActions(setHeld)}
       />
     </ScrollView>
   )
@@ -145,8 +146,9 @@ const TWO_TICKET_STORY = {
 }
 
 /**
- * Taking tickets together on a phone. `?view=take-together&state=` pickable,
- * one, picked, references, starting or refused; `?view=ticket-launch-moves&state=`
+ * Taking picked tickets on a phone. `?view=take-together&state=` pickable,
+ * one, one-suggested, one-removed, one-starting, picked, together-suggested,
+ * references, starting or refused; `?view=ticket-launch-moves&state=`
  * two-tickets or started-one-not-moved; `?view=group-story-two-tickets`.
  */
 export const TAKE_TOGETHER_VIEWS: NativeView[] = [

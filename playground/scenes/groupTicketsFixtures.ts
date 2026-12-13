@@ -1,9 +1,11 @@
-import type {
-  GroupTicket,
-  GroupTicketList,
-  GroupTicketSection,
-  GroupTicketsState,
-  GroupTicketTab,
+import {
+  withPickedTicket,
+  withReferencePicked,
+  type GroupTicket,
+  type GroupTicketList,
+  type GroupTicketSection,
+  type GroupTicketsState,
+  type GroupTicketTab,
 } from 'thefactory-ui/headless'
 
 const JIRA = 'https://acme.atlassian.net/browse'
@@ -22,6 +24,7 @@ export const ticket = (
   canTake: true,
   chatOpen: false,
   reviewOpen: false,
+  suggestedReferenceKeys: [],
   ...over,
 })
 
@@ -34,6 +37,7 @@ const started = (status: string, over: Partial<GroupTicket> = {}): Partial<Group
 
 export const NEXT = ticket('OSC-418', 'Check-in reminders skip people on a paused plan', {
   priority: 'Highest',
+  suggestedReferenceKeys: ['OSC-400'],
 })
 export const WORKED = ticket(
   'OSC-412',
@@ -52,7 +56,10 @@ const DISCUSSED = ticket('OSC-421', 'Coach notes lose their line breaks after an
   priority: 'Medium',
   chatOpen: true,
 })
-const FREE = ticket('OSC-430', 'Add an empty state to the goals list', { priority: 'Low' })
+const FREE = ticket('OSC-430', 'Add an empty state to the goals list', {
+  priority: 'Low',
+  suggestedReferenceKeys: ['OSC-400'],
+})
 
 export const MINE: GroupTicket[] = [WORKED, STARTED, NEXT, DISCUSSED, FREE]
 
@@ -205,6 +212,8 @@ export const ticketsState = (over: TicketsStateOver = {}): GroupTicketsState => 
     startError: null,
     picked: [],
     references: '',
+    referencesRead: {},
+    referencesRemoved: [],
     reviewing: {},
     offers: {},
     offerError: null,
@@ -216,3 +225,44 @@ export const ticketsState = (over: TicketsStateOver = {}): GroupTicketsState => 
 export const OTHERS_REVIEWED: GroupTicket[] = OTHERS.map((t) =>
   t.key === 'OSC-402' ? { ...t, reviewOpen: true } : t,
 )
+
+/** The reference tickets each picked ticket's page names, once read: OSC-400 is the epic both sit under. */
+export const REFERENCES_READ: Record<string, string[]> = {
+  'OSC-418': ['OSC-400', 'OSC-287'],
+  'OSC-430': ['OSC-400', 'OSC-433'],
+}
+
+/**
+ * The take bar's actions on a held state, as the store answers them, at once:
+ * a pick reads the ticket's page's references, Take marks the take starting.
+ */
+export function pickedActions(
+  set: (change: (was: GroupTicketsState) => GroupTicketsState) => void,
+) {
+  const unpicked = { picked: [], references: '', referencesRemoved: [] }
+  return {
+    onTogglePick: (key: string) =>
+      set((was) => {
+        const picked = withPickedTicket(was.picked, key)
+        const read = REFERENCES_READ[key]
+        return {
+          ...was,
+          ...(picked.length > 0 ? { picked } : unpicked),
+          ...(read ? { referencesRead: { ...was.referencesRead, [key]: read } } : {}),
+        }
+      }),
+    onTakePicked: () =>
+      set((was) => {
+        const [key, ...alsoKeys] = was.picked
+        if (!key) return was
+        const starting = { key, action: 'plan' as const, ...(alsoKeys.length ? { alsoKeys } : {}) }
+        return { ...was, startError: null, starting }
+      }),
+    onClearPicks: () => set((was) => ({ ...was, ...unpicked })),
+    onReferencesChange: (references: string) => set((was) => ({ ...was, references })),
+    onPickReference: (key: string) =>
+      set((was) => ({ ...was, references: withReferencePicked(was.references, key) })),
+    onRemoveSuggested: (key: string) =>
+      set((was) => ({ ...was, referencesRemoved: [...was.referencesRemoved, key] })),
+  }
+}

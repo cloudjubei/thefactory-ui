@@ -7618,8 +7618,9 @@ export {
   type ChatAttachmentMedia,
 } from './api/attachmentMediaApi'
 export {
+  pickedTakePlan,
   referenceSuggestions,
-  takeTogetherPlan,
+  suggestedReferences,
   takeTogetherView,
   ticketKeysOfText,
   withPickedTicket,
@@ -7627,7 +7628,8 @@ export {
 } from './utils/ticketTakeTogether'
 export { TAKE_TOGETHER_SUGGESTIONS, TAKE_TOGETHER_TEXT } from './utils/ticketTakeTogetherConstants'
 export type {
-  TakeTogetherPlan,
+  PickedTakePlan,
   TakeTogetherReferencesView,
+  TakeTogetherTicket,
   TakeTogetherView,
 } from './utils/ticketTakeTogetherTypes'

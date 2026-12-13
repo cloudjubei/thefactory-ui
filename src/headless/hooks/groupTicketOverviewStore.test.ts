@@ -21,6 +21,7 @@ const overview = (key: string, summary = `Summary of ${key}`): GroupTicketOvervi
   updates: [],
   pullRequests: [],
   chats: [],
+  suggestedReferenceKeys: [],
 })
 
 const deferred = <T>() => {

@@ -49,6 +49,8 @@ export interface GroupTicket {
   sprint?: GroupTicketSprint
   /** Replies to the person's own update and comments on their pull requests, on their rows of a tab that shows them. */
   replies?: GroupTicketReplies
+  /** Tickets worth reading beside it, offered as references when it is taken: on a list row only its parent, on a chat's answer all of them. */
+  suggestedReferenceKeys: string[]
 }
 
 /** A ticket review's latest recorded round, as its row sums it up. */
@@ -168,6 +170,10 @@ export interface GroupTicketsState {
   picked: string[]
   /** What is typed in the reference tickets field, while tickets are picked. */
   references: string
+  /** The reference tickets each picked ticket's page names, by key, once read. */
+  referencesRead: Readonly<Record<string, string[]>>
+  /** The suggested reference tickets the person removed, while tickets are picked. */
+  referencesRemoved: string[]
   /** The tickets whose review round is starting, each on its own. */
   reviewing: Readonly<Record<string, ReviewStartPhase>>
   /** The waiting updates read whole, by id: what the paste box fills from. */

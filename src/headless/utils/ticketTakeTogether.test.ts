@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  pickedTakePlan,
   referenceSuggestions,
-  takeTogetherPlan,
+  suggestedReferences,
   takeTogetherView,
   ticketKeysOfText,
   withPickedTicket,
@@ -28,24 +29,68 @@ describe('withPickedTicket', () => {
   })
 })
 
-describe('takeTogetherPlan', () => {
+describe('pickedTakePlan', () => {
   it('names the first picked in the path and the rest as taken with it', () => {
-    expect(takeTogetherPlan(['4638', '4639', '4640'], '')).toEqual({
+    expect(pickedTakePlan(['4638', '4639', '4640'], '')).toEqual({
       ticketKey: '4638',
       body: { alsoTicketKeys: ['4639', '4640'] },
     })
   })
 
   it('sends the reference tickets typed, leaving out any that is taken', () => {
-    expect(takeTogetherPlan(['4638', '4639'], '4624, 4639')).toEqual({
+    expect(pickedTakePlan(['4638', '4639'], '4624, 4639')).toEqual({
       ticketKey: '4638',
       body: { alsoTicketKeys: ['4639'], contextTicketKeys: ['4624'] },
     })
   })
 
-  it('is nothing with fewer than two picked', () => {
-    expect(takeTogetherPlan([], '4624')).toBeUndefined()
-    expect(takeTogetherPlan(['4638'], '4624')).toBeUndefined()
+  it('takes one picked on its own, with its references', () => {
+    expect(pickedTakePlan(['4638'], '4624')).toEqual({
+      ticketKey: '4638',
+      body: { contextTicketKeys: ['4624'] },
+    })
+    expect(pickedTakePlan(['4638'], '')).toEqual({ ticketKey: '4638', body: {} })
+  })
+
+  it('sends the suggested references first, then those typed, each once', () => {
+    expect(pickedTakePlan(['4638'], '4624, 4600', ['4600', '4601'])).toEqual({
+      ticketKey: '4638',
+      body: { contextTicketKeys: ['4600', '4601', '4624'] },
+    })
+  })
+
+  it('is nothing with none picked', () => {
+    expect(pickedTakePlan([], '4624', ['4600'])).toBeUndefined()
+  })
+})
+
+describe('suggestedReferences', () => {
+  const tickets = [
+    { key: '4638', suggestedReferenceKeys: ['4600'] },
+    { key: '4639', suggestedReferenceKeys: ['4600', '4638', '4601'] },
+    { key: '4640' },
+  ]
+  const of = (over: Partial<Parameters<typeof suggestedReferences>[0]> = {}) =>
+    suggestedReferences({ picked: [], removed: [], read: {}, tickets, ...over })
+
+  it('offers each picked row’s suggestions until its own are read', () => {
+    expect(of({ picked: ['4638'] })).toEqual(['4600'])
+  })
+
+  it('offers the ticket’s own read in place of its row’s', () => {
+    expect(of({ picked: ['4638'], read: { '4638': ['4610', '4600'] } })).toEqual(['4610', '4600'])
+  })
+
+  it('merges them across the picked, in the order picked, each once, leaving out the picked', () => {
+    expect(of({ picked: ['4638', '4639'] })).toEqual(['4600', '4601'])
+  })
+
+  it('leaves out the ones removed', () => {
+    expect(of({ picked: ['4638', '4639'], removed: ['4600'] })).toEqual(['4601'])
+  })
+
+  it('offers nothing for a ticket neither read nor on a row', () => {
+    expect(of({ picked: ['4640', '9999'] })).toEqual([])
   })
 })
 
@@ -86,23 +131,50 @@ describe('withReferencePicked', () => {
 describe('takeTogetherView', () => {
   const tickets = [
     { key: '4624', summary: 'Spec' },
-    { key: '4638', summary: 'Android' },
+    { key: '4638', summary: 'Android', suggestedReferenceKeys: ['4600'] },
   ]
   const view = (over: Partial<Parameters<typeof takeTogetherView>[0]> = {}) =>
-    takeTogetherView({ picked: [], references: '', starting: undefined, tickets, ...over })
+    takeTogetherView({
+      picked: [],
+      references: '',
+      starting: undefined,
+      referencesRead: {},
+      referencesRemoved: [],
+      tickets,
+      ...over,
+    })
 
   it('is nothing while no ticket is picked', () => {
     expect(view()).toBeUndefined()
   })
 
-  it('asks for one more while one is picked', () => {
+  it('offers Take while one is picked, with its suggested references', () => {
     expect(view({ picked: ['4638'] })).toMatchObject({
       keys: ['4638'],
       line: TAKE_TOGETHER_TEXT.picked(1),
       hint: TAKE_TOGETHER_TEXT.pickOneMore,
-      canTake: false,
+      canTake: true,
       taking: false,
-      button: TAKE_TOGETHER_TEXT.take,
+      button: TAKE_TOGETHER_TEXT.takeOne,
+      references: { suggested: ['4600'] },
+    })
+  })
+
+  it('shows a suggestion removed no more, and never offers a suggested one as typed', () => {
+    expect(view({ picked: ['4638'], referencesRemoved: ['4600'] })?.references.suggested).toEqual(
+      [],
+    )
+    const read = { '4638': ['4624'] }
+    expect(view({ picked: ['4638'], referencesRead: read, references: '46' })).toMatchObject({
+      references: { suggested: ['4624'], suggestions: [] },
+    })
+  })
+
+  it('shows one taken on its own on its way at once', () => {
+    expect(view({ picked: ['4638'], starting: { key: '4638', action: 'plan' } })).toMatchObject({
+      canTake: false,
+      taking: true,
+      button: TAKE_TOGETHER_TEXT.taking,
     })
   })
 
@@ -112,6 +184,7 @@ describe('takeTogetherView', () => {
       keys: ['4638', '4639'],
       line: TAKE_TOGETHER_TEXT.picked(2),
       canTake: true,
+      button: TAKE_TOGETHER_TEXT.take,
       references: {
         text: '46',
         keys: ['46'],
@@ -140,8 +213,9 @@ describe('takeTogetherView', () => {
   })
 
   it('never says land in its words', () => {
-    const { picked, pick, unpick, ...lines } = TAKE_TOGETHER_TEXT
-    for (const line of [...Object.values(lines), picked(2), pick('4638'), unpick('4638')]) {
+    const { picked, pick, unpick, removeReference, ...lines } = TAKE_TOGETHER_TEXT
+    const made = [picked(2), pick('4638'), unpick('4638'), removeReference('4624')]
+    for (const line of [...Object.values(lines), ...made]) {
       expect(line).not.toMatch(/\bland/i)
     }
   })
