@@ -40,6 +40,7 @@ const overview = (over: Partial<GroupTicketOverview> = {}): GroupTicketOverview 
   updates: [],
   pullRequests: [],
   chats: [],
+  suggestedReferenceKeys: [],
   ...over,
 })
 

@@ -6,7 +6,7 @@ import {
   startGroupTicketDiscussion,
   startGroupTicketPlan,
 } from '../api/groupTicketsApi'
-import { readGroupTicketTabs } from '../api/groupTicketTabsApi'
+import { readGroupTicketOverview, readGroupTicketTabs } from '../api/groupTicketTabsApi'
 import {
   reviewChatContext,
   reviewStartBody,
@@ -27,7 +27,8 @@ import type {
 import { GROUP_TICKETS_SEARCH_WAIT_MS, GROUP_TICKETS_TEXT } from '../utils/groupTicketConstants'
 import { GROUP_TICKET_TAB_ROW_TEXT } from '../utils/groupTicketTabConstants'
 import {
-  takeTogetherPlan,
+  pickedTakePlan,
+  suggestedReferences,
   withPickedTicket,
   withReferencePicked,
 } from '../utils/ticketTakeTogether'
@@ -60,6 +61,8 @@ const EMPTY: GroupTicketsState = {
   startError: null,
   picked: [],
   references: '',
+  referencesRead: {},
+  referencesRemoved: [],
   reviewing: {},
   offers: {},
   offerError: null,
@@ -167,6 +170,8 @@ export class GroupTicketsStore {
   private readonly _closedReviews = new Set<string>()
   /** The tabs' lists and counts of the side not on screen, kept for switching back. */
   private _otherSide: SideHeld | undefined
+  /** The tickets whose page was read, or is being read, for the references it names. */
+  private readonly _referencesAsked = new Set<string>()
 
   constructor(groupId: string) {
     this._groupId = groupId
@@ -616,18 +621,38 @@ export class GroupTicketsStore {
   discuss = (ticketKey: string): Promise<TicketPlanStarted | undefined> =>
     this._start(ticketKey, 'discuss')
 
-  /** Open a ticket's planning chat; answers it, or `undefined` with why in `startError`. */
-  plan = (ticketKey: string): Promise<TicketPlanStarted | undefined> =>
-    this._start(ticketKey, 'plan')
-
-  /** Pick a ticket to take together, or unpick it: at once. */
-  togglePick = (ticketKey: string): void => {
-    this._set({ picked: withPickedTicket(this._state.picked, ticketKey) })
+  /**
+   * Open a ticket's planning chat; answers it, or `undefined` with why in
+   * `startError`. A picked ticket goes with its reference tickets, and is
+   * unpicked once it opens, the other picks staying.
+   */
+  plan = (ticketKey: string): Promise<TicketPlanStarted | undefined> => {
+    if (!this._state.picked.includes(ticketKey)) return this._start(ticketKey, 'plan')
+    return this._takePicked([ticketKey])
   }
 
-  /** Unpick every ticket, the reference tickets typed with them. */
+  /** Pick a ticket to take, or unpick it: at once. A ticket picked has its page read for the references it names, once. */
+  togglePick = (ticketKey: string): void => {
+    const picked = withPickedTicket(this._state.picked, ticketKey)
+    this._set(picked.length > 0 ? { picked } : { picked, referencesRemoved: [] })
+    if (picked.includes(ticketKey)) this._readReferences(ticketKey)
+  }
+
+  private _readReferences(ticketKey: string): void {
+    if (this._referencesAsked.has(ticketKey)) return
+    this._referencesAsked.add(ticketKey)
+    readGroupTicketOverview(this._groupId, ticketKey)
+      .then(({ suggestedReferenceKeys }) =>
+        this._set({
+          referencesRead: { ...this._state.referencesRead, [ticketKey]: suggestedReferenceKeys },
+        }),
+      )
+      .catch(() => this._referencesAsked.delete(ticketKey))
+  }
+
+  /** Unpick every ticket, the reference tickets typed and removed with them. */
   clearPicks = (): void => {
-    this._set({ picked: [], references: '' })
+    this._set({ picked: [], references: '', referencesRemoved: [] })
   }
 
   /** What is typed in the reference tickets field. */
@@ -640,25 +665,48 @@ export class GroupTicketsStore {
     this._set({ references: withReferencePicked(this._state.references, ticketKey) })
   }
 
+  /** Remove a suggested reference ticket: it stays out while tickets are picked. */
+  removeSuggestedReference = (ticketKey: string): void => {
+    const { referencesRemoved } = this._state
+    if (referencesRemoved.includes(ticketKey)) return
+    this._set({ referencesRemoved: [...referencesRemoved, ticketKey] })
+  }
+
   /**
-   * Take the picked tickets together: one plan, in the first one's chat, the
-   * rest taken with it and the reference tickets read for it. Every picked
-   * row shows it starting at once; once it opens the picks clear, and when
-   * refused they stay, with why. Answers the chat, or `undefined` when
-   * refused, with fewer than two picked, or while another chat opens.
+   * Take the picked tickets: one plan, in the first one's chat, any others
+   * taken with it, and the reference tickets — suggested and typed — read for
+   * it. Every picked row shows it starting at once; once it opens the picks
+   * clear, and when refused they stay, with why. Answers the chat, or
+   * `undefined` when refused, with none picked, or while another chat opens.
    */
-  planTogether = (): Promise<TicketPlanStarted | undefined> => {
-    const plan = takeTogetherPlan(this._state.picked, this._state.references)
-    if (!plan || this._state.starting) return Promise.resolve(undefined)
+  planPicked = (): Promise<TicketPlanStarted | undefined> => this._takePicked(this._state.picked)
+
+  /** Take some of the picked tickets: the first opens the plan, never waiting for a page still being read. */
+  private _takePicked(taken: readonly string[]): Promise<TicketPlanStarted | undefined> {
+    const { picked, references, referencesRead, referencesRemoved, starting } = this._state
+    const suggested = suggestedReferences({
+      picked: taken,
+      removed: referencesRemoved,
+      read: referencesRead,
+      tickets: this._sections().flatMap((section) => section.list?.tickets ?? []),
+    })
+    const plan = pickedTakePlan(taken, references, suggested)
+    if (!plan || starting) return Promise.resolve(undefined)
     const { ticketKey, body } = plan
+    const { alsoTicketKeys } = body
     this._set({
-      starting: { key: ticketKey, action: 'plan', alsoKeys: body.alsoTicketKeys },
+      starting: {
+        key: ticketKey,
+        action: 'plan',
+        ...(alsoTicketKeys ? { alsoKeys: alsoTicketKeys } : {}),
+      },
       startError: null,
     })
+    const left = picked.filter((key) => !taken.includes(key))
     return this._opened(
       startGroupTicketPlan(this._groupId, ticketKey, body),
-      TAKE_TOGETHER_TEXT.failed,
-      { picked: [], references: '' },
+      alsoTicketKeys ? TAKE_TOGETHER_TEXT.failed : GROUP_TICKETS_TEXT.planFailed,
+      left.length > 0 ? { picked: left } : { picked: [], references: '', referencesRemoved: [] },
     )
   }
 }

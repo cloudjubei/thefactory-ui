@@ -11551,6 +11551,13 @@ export type AzureWorkItemTransition = {
 export type AzureDownloadedAttachment = {
   path: string
   size: number
+  text?: string
+  truncated?: true
+}
+
+export type AttachmentText = {
+  text: string
+  truncated?: true
 }
 
 export type ExternalItem = {
@@ -12093,6 +12100,8 @@ export type JiraCreatedIssue = {
 export type JiraDownloadedAttachment = {
   path: string
   size: number
+  text?: string
+  truncated?: true
 }
 
 export type JiraFieldsInput = {
@@ -31132,6 +31141,12 @@ export type ProjectSettingAddition = {
 export type ProjectSettingsChange = {
   added: Array<ProjectSettingAddition>
   configRoutes: Array<string>
+}
+
+export type TicketMentionOptions = {
+  provider: string
+  ownKey?: string
+  projectKeys?: Array<string>
 }
 
 export type GroupTicketTabTicket = {
@@ -100103,6 +100118,10 @@ export type ListGroupTicketsResponses = {
          */
         latest?: string
       }
+      /**
+       * Tickets worth reading beside it, to offer as references when it is taken: its parent and the tickets it links to, then those its description and comments name; never itself or a ticket taken with it. A list row knows only the parent; a row from a plan or discussion, and the ticket page, know them all. At most 8.
+       */
+      suggestedReferenceKeys: Array<string>
     }>
     /**
      * How many updates the group’s watched thread brought wait for the person, across all its tickets.
@@ -100300,6 +100319,10 @@ export type PlanGroupTicketResponses = {
          */
         latest?: string
       }
+      /**
+       * Tickets worth reading beside it, to offer as references when it is taken: its parent and the tickets it links to, then those its description and comments name; never itself or a ticket taken with it. A list row knows only the parent; a row from a plan or discussion, and the ticket page, know them all. At most 8.
+       */
+      suggestedReferenceKeys: Array<string>
     }
     /**
      * The ticket’s planning chat.
@@ -100483,6 +100506,10 @@ export type DiscussGroupTicketResponses = {
          */
         latest?: string
       }
+      /**
+       * Tickets worth reading beside it, to offer as references when it is taken: its parent and the tickets it links to, then those its description and comments name; never itself or a ticket taken with it. A list row knows only the parent; a row from a plan or discussion, and the ticket page, know them all. At most 8.
+       */
+      suggestedReferenceKeys: Array<string>
     }
     /**
      * The ticket’s planning chat.
@@ -100918,6 +100945,10 @@ export type GetGroupTicketOverviewResponses = {
       title?: string
       updatedAt: string
     }>
+    /**
+     * Tickets worth reading beside it, to offer as references when it is taken: its parent and the tickets it links to, then those its description and comments name; never itself or a ticket taken with it. A list row knows only the parent; a row from a plan or discussion, and the ticket page, know them all. At most 8.
+     */
+    suggestedReferenceKeys: Array<string>
     /**
      * The parts that could not be read; each is left out or empty.
      */

@@ -1,5 +1,9 @@
 import { TAKE_TOGETHER_SUGGESTIONS, TAKE_TOGETHER_TEXT } from './ticketTakeTogetherConstants'
-import type { TakeTogetherPlan, TakeTogetherView } from './ticketTakeTogetherTypes'
+import type {
+  PickedTakePlan,
+  TakeTogetherTicket,
+  TakeTogetherView,
+} from './ticketTakeTogetherTypes'
 import type { GroupTicketsState } from './groupTicketTypes'
 
 const SEPARATORS = /[\s,;]+/
@@ -19,21 +23,44 @@ export function withPickedTicket(picked: readonly string[], key: string): string
 }
 
 /**
- * What taking the picked tickets together sends: the first in the path, the
- * rest taken with it, and the reference tickets typed, less any taken.
- * Nothing with fewer than two picked. Pure.
+ * What taking the picked tickets sends: the first in the path, any others
+ * taken with it, and the reference tickets — the suggested ones, then those
+ * typed — each once, less any taken. Nothing with none picked. Pure.
  */
-export function takeTogetherPlan(
+export function pickedTakePlan(
   picked: readonly string[],
   references: string,
-): TakeTogetherPlan | undefined {
+  suggested: readonly string[] = [],
+): PickedTakePlan | undefined {
   const [ticketKey, ...alsoTicketKeys] = picked
-  if (!ticketKey || alsoTicketKeys.length === 0) return undefined
-  const contextTicketKeys = ticketKeysOfText(references).filter((key) => !picked.includes(key))
+  if (!ticketKey) return undefined
+  const contextTicketKeys = [...new Set([...suggested, ...ticketKeysOfText(references)])].filter(
+    (key) => !picked.includes(key),
+  )
   return {
     ticketKey,
-    body: { alsoTicketKeys, ...(contextTicketKeys.length > 0 ? { contextTicketKeys } : {}) },
+    body: {
+      ...(alsoTicketKeys.length > 0 ? { alsoTicketKeys } : {}),
+      ...(contextTicketKeys.length > 0 ? { contextTicketKeys } : {}),
+    },
   }
+}
+
+/**
+ * The reference tickets suggested for the picked tickets: each one's as its
+ * page named them once read, its row's until then, merged in the order
+ * picked, each once, leaving out the picked and the ones removed. Pure.
+ */
+export function suggestedReferences(state: {
+  picked: readonly string[]
+  removed: readonly string[]
+  read: Readonly<Record<string, readonly string[]>>
+  tickets: readonly Pick<TakeTogetherTicket, 'key' | 'suggestedReferenceKeys'>[]
+}): string[] {
+  const { picked, removed, read, tickets } = state
+  const ofRow = (key: string) => tickets.find((t) => t.key === key)?.suggestedReferenceKeys
+  const named = picked.flatMap((key) => read[key] ?? ofRow(key) ?? [])
+  return [...new Set(named)].filter((key) => !picked.includes(key) && !removed.includes(key))
 }
 
 const typingWord = (text: string): string => text.split(SEPARATORS).pop()?.trim() ?? ''
@@ -68,32 +95,47 @@ export function withReferencePicked(text: string, key: string): string {
 }
 
 /**
- * The bar over the Tickets tab while tickets are picked: how many, Take
- * together once two are, on its way at once once pressed, and the reference
- * tickets field with the tickets read here to pick from. Nothing while none
- * is picked. Pure.
+ * The bar over the Tickets tab while tickets are picked: how many, Take for
+ * one and Take together for more, on its way at once once pressed, and the
+ * reference tickets field with the suggested ones to remove and the tickets
+ * read here to pick from. Nothing while none is picked. Pure.
  */
 export function takeTogetherView(
-  state: Pick<GroupTicketsState, 'picked' | 'references' | 'starting'> & {
-    tickets: readonly { key: string; summary: string }[]
+  state: Pick<
+    GroupTicketsState,
+    'picked' | 'references' | 'starting' | 'referencesRead' | 'referencesRemoved'
+  > & {
+    tickets: readonly TakeTogetherTicket[]
   },
 ): TakeTogetherView | undefined {
   const { picked, references, starting, tickets } = state
   if (picked.length === 0) return undefined
-  const taking = starting?.action === 'plan' && (starting.alsoKeys?.length ?? 0) > 0
-  const enough = picked.length > 1
+  const taking = starting?.action === 'plan' && picked.includes(starting.key)
+  const together = picked.length > 1
+  const suggested = suggestedReferences({
+    picked,
+    removed: state.referencesRemoved,
+    read: state.referencesRead,
+    tickets,
+  })
   return {
+    label: TAKE_TOGETHER_TEXT.bar,
     keys: [...picked],
     line: TAKE_TOGETHER_TEXT.picked(picked.length),
-    ...(enough ? {} : { hint: TAKE_TOGETHER_TEXT.pickOneMore }),
-    canTake: enough && starting === undefined,
+    ...(together ? {} : { hint: TAKE_TOGETHER_TEXT.pickOneMore }),
+    canTake: starting === undefined,
     taking,
-    button: taking ? TAKE_TOGETHER_TEXT.taking : TAKE_TOGETHER_TEXT.take,
+    button: taking
+      ? TAKE_TOGETHER_TEXT.taking
+      : together
+        ? TAKE_TOGETHER_TEXT.take
+        : TAKE_TOGETHER_TEXT.takeOne,
     clear: TAKE_TOGETHER_TEXT.clear,
     references: {
       text: references,
       keys: ticketKeysOfText(references),
-      suggestions: referenceSuggestions(tickets, references, picked),
+      suggestions: referenceSuggestions(tickets, references, [...picked, ...suggested]),
+      suggested,
       label: TAKE_TOGETHER_TEXT.references,
       placeholder: TAKE_TOGETHER_TEXT.referencesHint,
       note: TAKE_TOGETHER_TEXT.referencesNote,

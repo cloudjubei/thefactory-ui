@@ -33,6 +33,7 @@ const ticket = (key: string, over: Partial<GroupTicket> = {}): GroupTicket => ({
   canTake: false,
   chatOpen: false,
   reviewOpen: false,
+  suggestedReferenceKeys: [],
   ...over,
 })
 
@@ -69,6 +70,8 @@ const state = (over: Partial<GroupTicketsState> = {}): GroupTicketsState => ({
   startError: null,
   picked: [],
   references: '',
+  referencesRead: {},
+  referencesRemoved: [],
   reviewing: {},
   offers: {},
   offerError: null,

@@ -110,6 +110,8 @@ export interface GroupTicketOverview {
   pullRequests: GroupTicketPullRequest[]
   story?: GroupTicketGroupStory
   chats: { context: ChatContext; chatContextId: string; title: string; updatedAt: string }[]
+  /** Tickets worth reading beside it, offered as references when it is taken; never one its story takes. */
+  suggestedReferenceKeys: string[]
   problems?: GroupTicketOverviewPart[]
 }
 

@@ -48,9 +48,9 @@ export type UseGroupTickets = {
   setQuery: (query: string) => void
   /** Open a ticket's chat to talk it over; answers it, or `undefined` with why in the view. */
   discuss: (ticketKey: string) => Promise<TicketPlanStarted | undefined>
-  /** Open a ticket's planning chat; answers it, or `undefined` with why in the view. */
+  /** Open a ticket's planning chat, a picked one with its reference tickets; answers it, or `undefined` with why in the view. */
   plan: (ticketKey: string) => Promise<TicketPlanStarted | undefined>
-  /** Pick a ticket that can be taken to take together, or unpick it: at once. */
+  /** Pick a ticket that can be taken, or unpick it: at once. */
   togglePick: (ticketKey: string) => void
   /** Unpick every ticket, with the reference tickets typed. */
   clearPicks: () => void
@@ -58,8 +58,10 @@ export type UseGroupTickets = {
   setReferences: (text: string) => void
   /** Put a suggested reference ticket in place of the word being typed. */
   pickReference: (ticketKey: string) => void
-  /** Take the picked tickets together as one plan; answers its chat, or `undefined` with why in the view. */
-  planTogether: () => Promise<TicketPlanStarted | undefined>
+  /** Remove a suggested reference ticket while tickets are picked. */
+  removeSuggestedReference: (ticketKey: string) => void
+  /** Take the picked tickets as one plan, alone or together; answers its chat, or `undefined` with why in the view. */
+  planPicked: () => Promise<TicketPlanStarted | undefined>
   loadMore: (name: GroupTicketListName) => Promise<void>
   refresh: () => Promise<void>
   /** Show a tab: its tickets at once when read before, read again either way. */
@@ -207,7 +209,8 @@ export function useGroupTickets(groupId: string): UseGroupTickets {
       clearPicks: store.clearPicks,
       setReferences: store.setReferences,
       pickReference: store.pickReference,
-      planTogether: store.planTogether,
+      removeSuggestedReference: store.removeSuggestedReference,
+      planPicked: store.planPicked,
       loadMore: store.loadMore,
       refresh: store.refresh,
       pickTab: (tabId: string) => void store.pickTab(tabId),

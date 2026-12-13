@@ -60,6 +60,7 @@ const ticket = (key: string, summary: string, over: Partial<GroupTicket> = {}): 
   canTake: false,
   chatOpen: false,
   reviewOpen: false,
+  suggestedReferenceKeys: [],
   ...over,
 })
 
