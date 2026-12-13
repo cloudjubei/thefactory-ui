@@ -6,74 +6,46 @@ import type {
   ProcessRunView,
   SetOverseerSupervisorData,
 } from '../headless/api/generated/types.gen'
-import { FAKE_WORK_QUEUE_REFUSED } from './fakeWorkQueueConstants'
+import { FAKE_SUPERVISOR_REMOVED_FIELDS, FAKE_WORK_QUEUE_REFUSED } from './fakeWorkQueueConstants'
 import type { FakeWorkRefuse } from './fakeWorkQueueTypes'
 import { fakeScopeKey, fakeScopeMissing, fakeScopeProjectIds } from './fakeWorkQueueUtils'
 import { FAKE_PROCESS_RUNS } from './fixtures/processRuns'
-import {
-  FAKE_SUPERVISOR_ACTIONS,
-  FAKE_SUPERVISOR_FALLBACK,
-  FAKE_SUPERVISOR_STOPS,
-} from './fixtures/supervisor'
+import { FAKE_SUPERVISOR_ACTIONS, FAKE_SUPERVISOR_STOPS } from './fixtures/supervisor'
 
 type SupervisorRecord = GetProjectSupervisorResponse
-type SupervisorModel = NonNullable<SupervisorRecord['fallbackModel']>
 type SupervisorChange = SetOverseerSupervisorData['body']
-type Switches = { enabled: boolean; agent: boolean; agentModel?: SupervisorModel }
-
-const isModel = (value: unknown): value is SupervisorModel =>
-  typeof value === 'object' && value !== null && 'runner' in value
 
 /**
- * Each scope's supervisor — its switch, its agent turns, what it did — the
- * Overseer's fallback model, and the stops handed to the person, which an
- * answer through the run's resume takes away. Every supervisor starts on, the
- * Overseer's with a fallback model. One per route table, so each fake server
- * starts from the seed.
+ * Each scope's supervisor — its switch and what it did — and the stops
+ * handed to the person, which an answer through the run's resume takes away.
+ * Every supervisor starts on, running by rules alone: a switch that still
+ * sends a field it no longer takes is refused. One per route table, so each
+ * fake server starts from the seed.
  */
 export class FakeSupervisors {
-  private readonly _switches = new Map<string, Switches>()
-  private _fallback: SupervisorModel | undefined = FAKE_SUPERVISOR_FALLBACK
+  private readonly _enabled = new Map<string, boolean>()
   private _stops: ListStopsResponse['stops'] = [...FAKE_SUPERVISOR_STOPS]
   private readonly _undone = new Map<string, number>()
 
   read(scope: WorkQueueScope, refuse: FakeWorkRefuse): SupervisorRecord {
     const missing = fakeScopeMissing(scope)
     if (missing) return refuse(404, missing)
-    const { enabled, agent, agentModel } = this._switchesOf(scope)
     return {
       scope,
-      enabled,
-      agent,
-      ...(agentModel ? { agentModel } : {}),
+      enabled: this._enabled.get(fakeScopeKey(scope)) ?? true,
       actions: FAKE_SUPERVISOR_ACTIONS.map((action) => {
         const undoneAt = this._undone.get(action.id)
         return undoneAt === undefined ? action : { ...action, undoneAt }
       }),
-      ...(scope.kind === 'overseer' && this._fallback ? { fallbackModel: this._fallback } : {}),
     }
   }
 
   set(scope: WorkQueueScope, change: SupervisorChange, refuse: FakeWorkRefuse): SupervisorRecord {
     const missing = fakeScopeMissing(scope)
     if (missing) return refuse(404, missing)
-    if (scope.kind === 'overseer' && change.fallbackModel !== undefined) {
-      this._fallback = isModel(change.fallbackModel) ? change.fallbackModel : undefined
-    }
-    const current = this._switchesOf(scope)
-    const { agentModel: _old, ...kept } = current
-    const agentModel =
-      change.agentModel === undefined
-        ? current.agentModel
-        : isModel(change.agentModel)
-          ? change.agentModel
-          : undefined
-    this._switches.set(fakeScopeKey(scope), {
-      ...kept,
-      ...(change.enabled !== undefined ? { enabled: change.enabled } : {}),
-      ...(change.agent !== undefined ? { agent: change.agent } : {}),
-      ...(agentModel ? { agentModel } : {}),
-    })
+    const removed = FAKE_SUPERVISOR_REMOVED_FIELDS.find((field) => field in (change ?? {}))
+    if (removed) return refuse(400, FAKE_WORK_QUEUE_REFUSED.removedSupervisorField(removed))
+    if (change?.enabled !== undefined) this._enabled.set(fakeScopeKey(scope), change.enabled)
     return this.read(scope, refuse)
   }
 
@@ -114,9 +86,5 @@ export class FakeSupervisors {
     if (!run) return refuse(404, FAKE_WORK_QUEUE_REFUSED.noRun(runId))
     this._stops = this._stops.filter((stop) => stop.runId !== runId)
     return run as ProcessRunView
-  }
-
-  private _switchesOf(scope: WorkQueueScope): Switches {
-    return this._switches.get(fakeScopeKey(scope)) ?? { enabled: true, agent: true }
   }
 }

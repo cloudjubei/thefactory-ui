@@ -1639,11 +1639,6 @@ function managerDefaultsOf(scope: WorkQueueScope): GetOverseerManagerDefaultsRes
   return { scope, defaults: {}, effective: FAKE_MANAGER_DEFAULTS }
 }
 
-/**
- * Each scope's supervisor, switched and read, the Overseer's fallback model,
- * the stops it hands over by scope, and the resume an answer goes through,
- * all held by `supervisors`.
- */
 function supervisorRoutes(supervisors: FakeSupervisors): FakeRoute[] {
   const change = ({ body }: FakeRouteRequest) => (body ?? {}) as SetOverseerSupervisorData['body']
   return [
@@ -1653,10 +1648,7 @@ function supervisorRoutes(supervisors: FakeSupervisors): FakeRoute[] {
     ),
     put<SetProjectSupervisorData, SetProjectSupervisorResponse>(
       '/api/v1/projects/{projectId}/supervisor',
-      (request) => {
-        const { fallbackModel: _ignored, ...switches } = change(request)
-        return supervisors.set(projectScope(request), switches, request.refuse)
-      },
+      (request) => supervisors.set(projectScope(request), change(request), request.refuse),
     ),
     read<GetGroupSupervisorData, GetGroupSupervisorResponse>(
       '/api/v1/groups/{groupId}/supervisor',
@@ -1664,10 +1656,7 @@ function supervisorRoutes(supervisors: FakeSupervisors): FakeRoute[] {
     ),
     put<SetGroupSupervisorData, SetGroupSupervisorResponse>(
       '/api/v1/groups/{groupId}/supervisor',
-      (request) => {
-        const { fallbackModel: _ignored, ...switches } = change(request)
-        return supervisors.set(groupScope(request), switches, request.refuse)
-      },
+      (request) => supervisors.set(groupScope(request), change(request), request.refuse),
     ),
     write<UndoProjectSupervisorActionData, UndoProjectSupervisorActionResponse>(
       '/api/v1/projects/{projectId}/supervisor/actions/{actionId}/undo',

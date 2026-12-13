@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react'
 import {
   LAUNCH_MANAGER_COPY,
   PROCESS_MANAGER_AUTONOMY_OPTIONS,
+  type LaunchManagerFallbackRow,
   type LaunchManagerView,
   type LaunchModelChipSlot,
   type ProcessManagerAutonomy,
@@ -23,6 +24,8 @@ export type LaunchManagerChipProps = {
   defaultOpen?: boolean
   onLimit: (key: ProcessManagerLimitKey, text: string) => void
   onAutonomy: (autonomy: ProcessManagerAutonomy) => void
+  /** The fallback model a credit stop moves a run to, where defaults are kept; launch cards show none. */
+  fallback?: LaunchManagerFallbackRow
 }
 
 /**
@@ -39,6 +42,7 @@ export default function LaunchManagerChip({
   defaultOpen = false,
   onLimit,
   onAutonomy,
+  fallback,
 }: LaunchManagerChipProps) {
   const [open, setOpen] = useState(defaultOpen)
   const shown = open || !view.valid
@@ -63,6 +67,24 @@ export default function LaunchManagerChip({
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-[11.5px] text-(--text-muted)">{LAUNCH_MANAGER_COPY.model}</span>
               {renderModelChip(modelSlot)}
+            </div>
+          ) : null}
+          {fallback ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[11.5px] text-(--text-muted)">
+                {LAUNCH_MANAGER_COPY.fallback}
+              </span>
+              {renderModelChip ? renderModelChip(fallback.slot) : null}
+              <span className="text-[11.5px] text-(--text-muted)">{fallback.line}</span>
+              {fallback.onClear ? (
+                <button
+                  type="button"
+                  onClick={fallback.onClear}
+                  className="text-[11.5px] text-(--accent-primary) hover:underline"
+                >
+                  {LAUNCH_MANAGER_COPY.clearFallback}
+                </button>
+              ) : null}
             </div>
           ) : null}
           <div className="flex flex-col gap-1">

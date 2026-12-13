@@ -95,7 +95,7 @@ import {
   type StorySignoff,
   type UseReviewEvidence,
   useRunNeedsYou,
-  type SupervisorFindingView,
+  type StopFindingView,
 } from '../../../headless'
 import type { ProcessRunFeatureSplit } from 'thefactory-tools/types'
 import type { ProjectChecksListing } from '../../../headless/api'
@@ -198,7 +198,7 @@ export type StorySignoffReviewProps = {
   /** Open the run's chat to ask the manager about the decision. */
   onAskManager?: () => void
   /** What was found on the sign-off — already built, or the answer recommended — leading its "Needs you". */
-  finding?: SupervisorFindingView
+  finding?: StopFindingView
   /** What bringing the work in came to — shown inside the decision. */
   integration?: ReactNode
   /** The run's steps, folded under their line — right below the decision. */

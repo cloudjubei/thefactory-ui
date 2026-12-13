@@ -1,4 +1,11 @@
-import type { ProcessRunModel, WorkQueueEntry } from 'thefactory-tools/types'
+import { DEFAULT_PROCESS_MANAGER_SETTINGS } from 'thefactory-tools/constants'
+import type { WorkQueueEntry } from 'thefactory-tools/types'
+
+import type { UseScopeManagerDefaults } from '../../hooks/useScopeManagerDefaults'
+import { NO_LAUNCH_AGENT_PICK } from '../launchAgentPickConstants'
+import type { LaunchModelChipSlot } from '../launchAgentPickTypes'
+import { launchManagerView } from '../launchManager'
+import { scopeManagerFallbackLabel } from '../scopeManagerDefaults'
 
 import type { UseSupervisor } from '../../hooks/useSupervisor'
 import type { UseWorkQueue } from '../../hooks/useWorkQueue'
@@ -50,7 +57,6 @@ export function fakeWorkQueue(spy: () => Spy, empty = false): UseWorkQueue {
 export const FAKE_SUPERVISOR_RECORD: SupervisorRecord = {
   scope: { kind: 'project', projectId: 'tools' },
   enabled: true,
-  agent: true,
   actions: [
     {
       id: 'act-1',
@@ -95,34 +101,47 @@ export function fakeSupervisor(spy: () => Spy, enabled = true): UseSupervisor {
     view: supervisorPanelView({ ...FAKE_SUPERVISOR_RECORD, enabled }, [FAKE_SUPERVISOR_STOP]),
     loading: false,
     setEnabled: spy(),
-    setFallbackModel: spy(),
     toggle: spy(),
     refresh: spy(),
     undo: spy(),
   }
 }
 
-/** The Overseer's supervisor panel hook answer: on, nothing done, with the fallback model given. */
-export function fakeOverseerSupervisor(
-  spy: () => Spy,
-  fallbackModel?: ProcessRunModel,
-): UseSupervisor {
+/** The Overseer's supervisor panel hook answer: on, nothing done. */
+export function fakeOverseerSupervisor(spy: () => Spy): UseSupervisor {
   return {
-    view: supervisorPanelView(
-      {
-        scope: { kind: 'overseer' },
-        enabled: true,
-        agent: true,
-        actions: [],
-        ...(fallbackModel ? { fallbackModel } : {}),
-      },
-      [],
-    ),
+    view: supervisorPanelView({ scope: { kind: 'overseer' }, enabled: true, actions: [] }, []),
     loading: false,
     setEnabled: spy(),
-    setFallbackModel: spy(),
     toggle: spy(),
     refresh: spy(),
     undo: spy(),
+  }
+}
+
+/** A scope's manager defaults hook answer: act within limits on the run's model, a fallback set. */
+export function fakeScopeManagerDefaults(spy: () => Spy): UseScopeManagerDefaults {
+  const slot = (model: string | undefined): LaunchModelChipSlot => ({
+    api: false,
+    cli: 'codex',
+    model,
+    effort: undefined,
+    onPick: spy(),
+    onPickCli: spy(),
+    onPickApi: spy(),
+    onPickEffort: spy(),
+  })
+  return {
+    view: launchManagerView({
+      defaults: DEFAULT_PROCESS_MANAGER_SETTINGS,
+      pick: { model: NO_LAUNCH_AGENT_PICK, limits: {} },
+    }),
+    modelSlot: slot(undefined),
+    fallbackSlot: slot('gpt-5'),
+    fallbackLine: scopeManagerFallbackLabel({ runner: 'cli', cli: 'codex', model: 'gpt-5' }),
+    hasFallback: true,
+    onLimit: spy(),
+    onAutonomy: spy(),
+    clearFallback: spy(),
   }
 }

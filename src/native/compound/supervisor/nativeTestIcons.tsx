@@ -4,7 +4,7 @@ const none = () => null
 export const nativeIconsMock = {
   IconArrowDown: none,
   IconArrowUp: none,
-  IconChat: none,
+  IconChevron: none,
   IconChevronDown: none,
   IconChevronRight: none,
   IconClose: none,

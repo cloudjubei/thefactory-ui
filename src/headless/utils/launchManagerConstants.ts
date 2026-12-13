@@ -43,6 +43,8 @@ export const PROCESS_MANAGER_AUTONOMY_OPTIONS: ReadonlyArray<{
 export const LAUNCH_MANAGER_COPY = {
   heading: 'Manager',
   model: 'Model',
+  fallback: 'Fallback',
+  clearFallback: 'Clear',
   limits: 'Limits',
   autonomy: 'How far it goes',
   runModel: 'Run’s model',

@@ -33,7 +33,6 @@ const read = (entries: WorkQueueEntry[], states: WorkQueueRead['states'] = {}): 
 const record = (enabled: boolean): SupervisorRecord => ({
   scope: { kind: 'project', projectId: 'p' },
   enabled,
-  agent: true,
   actions: [],
 })
 

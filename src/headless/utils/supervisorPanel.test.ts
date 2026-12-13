@@ -1,18 +1,11 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { managerOutcomeView } from './managerCards'
-import {
-  supervisorFallbackModel,
-  supervisorFallbackPick,
-  supervisorFallbackSlot,
-  supervisorPanelView,
-  supervisorRunFinding,
-} from './supervisorPanel'
+import { supervisorPanelView } from './supervisorPanel'
 import type { ScopeStop, SupervisorRecord } from './supervisorPanelTypes'
 
 const RECORD: SupervisorRecord = {
   scope: { kind: 'project', projectId: 'tools' },
   enabled: true,
-  agent: true,
   actions: [
     {
       id: 'a1',
@@ -34,7 +27,6 @@ const RECORD: SupervisorRecord = {
       result: 'No slot',
     },
   ],
-  fallbackModel: { runner: 'cli', cli: 'claude', model: 'claude-sonnet-4-5' },
 }
 
 const STOP: ScopeStop = {
@@ -63,14 +55,19 @@ const STOP: ScopeStop = {
 } as ScopeStop
 
 describe('supervisorPanelView', () => {
-  it('reads the switch on, with what it means and the fallback model', () => {
+  it('reads the switch on, with what it means, and nothing of a model', () => {
     const view = supervisorPanelView(RECORD, [])
     expect(view.enabled).toBe(true)
     expect(view.switchLabel).toBe('Supervisor')
     expect(view.switchDetail).toMatch(/^On:/)
-    expect(view.fallbackLine).toBe('On a credit stop it moves the run to Sonnet 4.5')
-    expect(view.fallbackUses).toBeUndefined()
-    expect(view.fallback).toBeUndefined()
+    expect(Object.keys(view).sort()).toEqual([
+      'actions',
+      'asks',
+      'enabled',
+      'fullAuto',
+      'switchDetail',
+      'switchLabel',
+    ])
   })
 
   it('reads the switch off, and the person’s pick over the record while it is on its way', () => {
@@ -117,34 +114,28 @@ describe('supervisorPanelView', () => {
     ])
   })
 
-  it('shows what the supervisor’s agent found, already-built work flagged, why only when it says more', () => {
-    const found = (finding: Record<string, unknown>) =>
-      supervisorPanelView(RECORD, [
-        { ...STOP, forPerson: { ...STOP.forPerson!, finding } } as ScopeStop,
-      ]).asks[0]?.finding
+  it('shows what the run’s manager found on the stop first, else what its plan shows already built', () => {
+    const managerFinding = {
+      kind: 'ask' as const,
+      question: 'Fix main first?',
+      readyAnswer: 'Fix main first',
+      options: ['Fix main first', 'Carry on'],
+      recommendation: 'The break is on main.',
+      evidence: [{ kind: 'commit' as const, ref: '3ebadba8' }],
+      at: 1,
+    }
+    const plan = { summary: 'Shipped on dev in 4f2a.', why: 'Commit 4f2a sends images.', at: 1 }
+    const withPlan = { ...STOP, forPerson: { ...STOP.forPerson!, finding: plan } } as ScopeStop
     expect(
-      found({
-        kind: 'already-built',
-        summary: 'Shipped on dev in 4f2a.',
-        why: 'Commit 4f2a sends images to each CLI.',
-        from: 'call',
-        at: 1,
-      }),
-    ).toEqual({
-      alreadyBuilt: true,
-      label: 'Already built',
-      summary: 'Shipped on dev in 4f2a.',
-      why: 'Commit 4f2a sends images to each CLI.',
+      supervisorPanelView(RECORD, [{ ...withPlan, managerAsked: true, managerFinding }]).asks[0]
+        ?.finding,
+    ).toMatchObject({ kind: 'ask', source: 'manager', readyAnswer: 'Fix main first' })
+    expect(supervisorPanelView(RECORD, [withPlan]).asks[0]?.finding).toMatchObject({
+      kind: 'already-built',
+      source: 'plan',
+      line: 'Shipped on dev in 4f2a.',
+      detail: 'Commit 4f2a sends images.',
     })
-    expect(
-      found({
-        kind: 'recommend',
-        summary: 'Approving stands.',
-        why: 'Approving stands.',
-        from: 'text',
-        at: 1,
-      }),
-    ).toEqual({ alreadyBuilt: false, label: 'Agent found', summary: 'Approving stands.' })
     expect(supervisorPanelView(RECORD, [STOP]).asks[0]?.finding).toBeUndefined()
   })
 
@@ -234,138 +225,5 @@ describe('supervisorPanelView', () => {
   it('names the stop’s reason when it has no step', () => {
     const view = supervisorPanelView(RECORD, [{ ...STOP, stepName: undefined, stepId: undefined }])
     expect(view.asks[0]?.where).toBe('step-failed')
-  })
-})
-
-const OVERSEER: SupervisorRecord = {
-  scope: { kind: 'overseer' },
-  enabled: true,
-  agent: true,
-  actions: [],
-}
-
-describe('supervisorPanelView — the Overseer’s fallback model', () => {
-  it('offers the picker on the Overseer only, saying a credit stop waits when none is set', () => {
-    const view = supervisorPanelView(OVERSEER, [])
-    expect(view.fallback).toEqual({ pick: { api: false } })
-    expect(view.fallbackLine).toBe('No fallback model: a credit stop waits for you.')
-    expect(view.fallbackUses).toBeUndefined()
-    expect(supervisorPanelView({ ...RECORD, fallbackModel: undefined }, []).fallbackLine).toBe(
-      undefined,
-    )
-  })
-
-  it('reads the fallback set as the chip’s pick, and names it', () => {
-    const model = { runner: 'cli' as const, cli: 'codex', model: 'gpt-5', effort: 'high' }
-    const view = supervisorPanelView({ ...OVERSEER, fallbackModel: model }, [])
-    expect(view.fallback).toEqual({
-      model,
-      pick: { api: false, cli: 'codex', model: 'gpt-5', effort: 'high' },
-    })
-    expect(view.fallbackLine).toBe('On a credit stop it moves the run to gpt-5')
-    expect(view.fallbackUses).toBe(
-      'Also runs the supervisor’s own turns where no model is set, and a run’s manager when that run’s provider is down.',
-    )
-  })
-
-  it('shows the person’s pick over the record while it is on its way, a clear included', () => {
-    const set = { ...OVERSEER, fallbackModel: { runner: 'api' as const } }
-    expect(supervisorPanelView(set, [], { fallback: null }).fallback).toEqual({
-      pick: { api: false },
-    })
-    const picked = supervisorPanelView(OVERSEER, [], {
-      fallback: { runner: 'cli', cli: 'claude-code' },
-    })
-    expect(picked.fallback?.model).toEqual({ runner: 'cli', cli: 'claude-code' })
-    expect(picked.fallbackLine).toBe('On a credit stop it moves the run to Claude Code')
-    expect(supervisorPanelView(set, []).fallbackLine).toBe(
-      'On a credit stop it moves the run to API',
-    )
-  })
-})
-
-describe('supervisorFallbackPick / supervisorFallbackModel', () => {
-  it('reads a model as the chip’s pick and back', () => {
-    const cli = { runner: 'cli' as const, cli: 'claude-code', model: 'opus', effort: 'max' }
-    expect(supervisorFallbackModel(supervisorFallbackPick(cli))).toEqual(cli)
-    expect(supervisorFallbackPick({ runner: 'api', effort: 'low' })).toEqual({
-      api: true,
-      effort: 'low',
-    })
-    expect(supervisorFallbackModel({ api: true })).toEqual({ runner: 'api' })
-    expect(supervisorFallbackPick(undefined)).toEqual({ api: false })
-  })
-
-  it('expresses no login, and nothing for a model without its CLI', () => {
-    expect(supervisorFallbackModel({ api: false, cli: 'codex', credentialId: 'login-1' })).toEqual({
-      runner: 'cli',
-      cli: 'codex',
-    })
-    expect(supervisorFallbackModel({ api: false, model: 'opus' })).toBeUndefined()
-    expect(supervisorFallbackModel({ api: false })).toBeUndefined()
-  })
-})
-
-describe('supervisorFallbackSlot', () => {
-  const CODEX = { runner: 'cli' as const, cli: 'codex', model: 'gpt-5' }
-
-  it('hands the chip the model set', () => {
-    const slot = supervisorFallbackSlot(
-      { model: CODEX, pick: supervisorFallbackPick(CODEX) },
-      () => {},
-    )
-    expect(slot).toMatchObject({ api: false, cli: 'codex', model: 'gpt-5', effort: undefined })
-  })
-
-  it('sets what each pick expresses', () => {
-    const set = vi.fn()
-    const slot = supervisorFallbackSlot({ model: CODEX, pick: supervisorFallbackPick(CODEX) }, set)
-    slot.onPick('gpt-5-mini')
-    slot.onPickCli('claude-code', 'login-1', 'opus')
-    slot.onPickApi()
-    slot.onPickEffort('high')
-    expect(set.mock.calls).toEqual([
-      [{ runner: 'cli', cli: 'codex', model: 'gpt-5-mini' }],
-      [{ runner: 'cli', cli: 'claude-code', model: 'opus' }],
-      [{ runner: 'api' }],
-      [{ runner: 'cli', cli: 'codex', model: 'gpt-5', effort: 'high' }],
-    ])
-  })
-
-  it('sets nothing for a pick it cannot express: a model with no CLI set', () => {
-    const set = vi.fn()
-    const slot = supervisorFallbackSlot({ pick: supervisorFallbackPick(undefined) }, set)
-    slot.onPick('opus')
-    slot.onPickEffort('high')
-    expect(set).not.toHaveBeenCalled()
-  })
-})
-
-describe('supervisorRunFinding', () => {
-  const finding = {
-    kind: 'already-built' as const,
-    summary: 'On dev in 4f2a.',
-    why: 'Commit 4f2a.',
-    from: 'plan' as const,
-    at: 1,
-  }
-  const view = supervisorPanelView(RECORD, [
-    { ...STOP, forPerson: { ...STOP.forPerson!, finding } } as ScopeStop,
-  ])
-
-  it('is what was found on the run’s own stop, at the park it waits at', () => {
-    expect(supervisorRunFinding(view, { id: 'r2', park: { parkedAt: 5_000 } })).toEqual({
-      alreadyBuilt: true,
-      label: 'Already built',
-      summary: 'On dev in 4f2a.',
-      why: 'Commit 4f2a.',
-    })
-  })
-
-  it('is nothing for another run, a park it left, or no view', () => {
-    expect(supervisorRunFinding(view, { id: 'r1', park: { parkedAt: 5_000 } })).toBeUndefined()
-    expect(supervisorRunFinding(view, { id: 'r2', park: { parkedAt: 6_000 } })).toBeUndefined()
-    expect(supervisorRunFinding(view, { id: 'r2' })).toBeUndefined()
-    expect(supervisorRunFinding(undefined, { id: 'r2', park: { parkedAt: 5_000 } })).toBeUndefined()
   })
 })

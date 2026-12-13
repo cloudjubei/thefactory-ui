@@ -17,9 +17,6 @@ import {
   launchFakeDataOffered,
   launchProcessPickers,
   launchManagerAsked,
-  launchSupervisorAsked,
-  launchSupervisorChoice,
-  launchSupervisorMetadata,
   launchWorstCaseLine,
   pressProcessLaunch,
   processGrantTurnLimitView,
@@ -58,13 +55,11 @@ import { runProposalArgs } from '../../../headless/utils/runProposalView'
 import { LAUNCH_NOTE_MAX_CHARS } from '../../../headless/utils/approvalGrant'
 import { Textarea } from '../../primitives/Textarea'
 import { TurnLimitField } from '../TurnLimitField'
-import { RunSupervisorSwitch } from '../process/RunSupervisorSwitch'
 import BaseBranchChooser from './BaseBranchChooser'
 import LaunchCapsFields from './LaunchCapsFields'
 import LaunchFakeDataChoice from './LaunchFakeDataChoice'
 import LaunchGroupStoryChooser from './LaunchGroupStoryChooser'
 import LaunchManagerChip from './LaunchManagerChip'
-import LaunchSupervisorHint from './LaunchSupervisorHint'
 import ProcessLaunchFields from './ProcessLaunchFields'
 import ToolAskCard from './ToolAskCard'
 
@@ -141,9 +136,6 @@ export default function ProcessRunLaunchPanel({
   const capsMeta = launchCapsMetadata(capFields)
   const [fakeDataPick, setFakeDataPick] = useState<FakeDataInProduct | undefined>(undefined)
   const fakeData = launchFakeDataChoice(launchFakeDataOffered(form?.proposal), fakeDataPick)
-  const [supervisorPick, setSupervisorPick] = useState<boolean | undefined>(undefined)
-  const supervisorAsked = launchSupervisorAsked(runProposalArgs(grant))
-  const supervisor = launchSupervisorChoice(supervisorPick, supervisorAsked)
   const runChipSlot = launchModelChipSlotOf(chipSlot, summary)
   const manager = useLaunchManager({
     ...(scope ? { scope } : {}),
@@ -178,7 +170,6 @@ export default function ProcessRunLaunchPanel({
               ...capsMeta,
               ...baseBranchMetadata(baseBranch),
               ...launchFakeDataMetadata(fakeData),
-              ...launchSupervisorMetadata(supervisor, supervisorAsked),
               ...manager.metadata,
               ...(groupStoryPick ? { groupStoryId: groupStoryPick } : {}),
             }
@@ -258,9 +249,7 @@ export default function ProcessRunLaunchPanel({
               onChoose={setBasePick}
             />
             {renderModelChip ? renderModelChip(runChipSlot) : null}
-            <RunSupervisorSwitch on={supervisor} disabled={busy} onSwitch={setSupervisorPick} />
           </div>
-          <LaunchSupervisorHint on={supervisor} />
           <TurnLimitField
             {...turnLimitStart}
             limited={turnLimit.limited}

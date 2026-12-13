@@ -4,6 +4,7 @@ import { Pressable, Text, View } from 'react-native'
 import {
   LAUNCH_MANAGER_COPY,
   PROCESS_MANAGER_AUTONOMY_OPTIONS,
+  type LaunchManagerFallbackRow,
   type LaunchManagerView,
   type LaunchModelChipSlot,
   type ProcessManagerAutonomy,
@@ -26,6 +27,8 @@ export type LaunchManagerChipProps = {
   defaultOpen?: boolean
   onLimit: (key: ProcessManagerLimitKey, text: string) => void
   onAutonomy: (autonomy: ProcessManagerAutonomy) => void
+  /** The fallback model a credit stop moves a run to, where defaults are kept; launch cards show none. */
+  fallback?: LaunchManagerFallbackRow
 }
 
 /** Native peer of the web `LaunchManagerChip`: the run's manager on a launch card, folded to one line. */
@@ -37,6 +40,7 @@ export default function LaunchManagerChip({
   defaultOpen = false,
   onLimit,
   onAutonomy,
+  fallback,
 }: LaunchManagerChipProps) {
   const { theme } = useNativeTheme()
   const [open, setOpen] = useState(defaultOpen)
@@ -68,6 +72,29 @@ export default function LaunchManagerChip({
                 {LAUNCH_MANAGER_COPY.model}
               </Text>
               {renderModelChip(modelSlot)}
+            </View>
+          ) : null}
+          {fallback ? (
+            <View
+              style={{
+                flexDirection: 'row',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                gap: nativeSpace[2],
+              }}
+            >
+              <Text style={{ fontSize: 11.5, color: theme.text.muted }}>
+                {LAUNCH_MANAGER_COPY.fallback}
+              </Text>
+              {renderModelChip ? renderModelChip(fallback.slot) : null}
+              <Text style={{ fontSize: 11.5, color: theme.text.muted }}>{fallback.line}</Text>
+              {fallback.onClear ? (
+                <Pressable accessibilityRole="button" hitSlop={8} onPress={fallback.onClear}>
+                  <Text style={{ fontSize: 11.5, color: theme.accent.primary }}>
+                    {LAUNCH_MANAGER_COPY.clearFallback}
+                  </Text>
+                </Pressable>
+              ) : null}
             </View>
           ) : null}
           <SegmentedControl

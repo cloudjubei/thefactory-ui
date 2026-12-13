@@ -2,15 +2,9 @@
 // the thing itself, the agent's reason and the verb on its button — read from
 // the ask the host raised, never from the agent's own description of it.
 
-import { SUPERVISOR_FINDING_KINDS } from 'thefactory-tools/constants'
 import { wordList } from './costDetails'
 import { ticketStoryProposalTicketKeys } from './ticketStoryProposal'
-import type {
-  ProcessGroupBuildMode,
-  SupervisorFindingKind,
-  WorkLaunchMode,
-} from 'thefactory-tools/types'
-import { supervisorFindingLine } from 'thefactory-tools/utils'
+import type { ProcessGroupBuildMode, WorkLaunchMode } from 'thefactory-tools/types'
 import { grantDetailView } from './approvalGrant'
 import { designDraftCases } from './chatMadeLinks'
 import { getToolHeaderPath } from './toolPreview'
@@ -28,8 +22,7 @@ import {
 } from './processGroupLaunchConstants'
 import type { StartGroupWorkGrantSummary } from './processGroupLaunchTypes'
 import type { RunProposalView } from './runProposalViewTypes'
-import { supervisorFindingView } from './supervisorPanel'
-import type { SupervisorFindingView } from './supervisorPanelTypes'
+import { stopFindingOfPayload } from './stopFinding'
 import { ticketProviderName } from './ticketProvider'
 import {
   ticketMoveArgsOf,
@@ -386,36 +379,24 @@ function deleteTargets(tool: string, args: Record<string, unknown>): string[] {
   return one ? [one] : []
 }
 
-/** What was found on the stop a supervisor's ask is about, as its payload carries it; nothing on any other ask. Pure. */
-function toolAskFinding(payload: Record<string, unknown>): SupervisorFindingView | undefined {
-  const finding = record(payload.finding)
-  const kind = finding.kind as SupervisorFindingKind
-  const summary = text(finding.summary)
-  if (!SUPERVISOR_FINDING_KINDS.includes(kind) || !summary) return undefined
-  const why = text(finding.why) ?? text(payload.why)
-  return supervisorFindingView({ kind, summary, ...(why ? { why } : {}) })
-}
-
 /**
  * An ask's payload without what was found, which leads the card on its own:
  * its full text gone, and the host's sentence too when it only repeats the
  * finding's line. Pure.
  */
 function withoutFinding(payload: Record<string, unknown>): Record<string, unknown> {
-  const { finding, why: _why, ...rest } = payload
-  const found = record(finding)
-  const line = supervisorFindingLine({
-    kind: found.kind as SupervisorFindingKind,
-    summary: text(found.summary) ?? '',
-  })
-  if (rest.detail !== line) return rest
+  const { finding: _finding, why: _why, ...rest } = payload
+  const found = stopFindingOfPayload(payload)
+  if (!found || (rest.detail !== found.line && rest.detail !== `${found.lead} — ${found.line}`)) {
+    return rest
+  }
   const { detail: _detail, ...bare } = rest
   return bare
 }
 
 /** Any card for an ask, led by what was found on the stop a supervisor's ask is about. Pure. */
 export function toolAskWithFinding(view: ToolAskCardView, grant: GrantLike): ToolAskCardView {
-  const finding = toolAskFinding(record(grant.detail))
+  const finding = stopFindingOfPayload(record(grant.detail))
   return finding ? { ...view, finding } : view
 }
 
@@ -436,7 +417,7 @@ function askCardView(grant: GrantLike): ToolAskCardView {
   const tool = cleanCliToolName(rawTool ?? '')
   const args = grant.args !== undefined ? record(grant.args) : record(payload.args)
   const { headline: sentence, detail } = grantDetailView(
-    toolAskFinding(payload) ? withoutFinding(payload) : grant.detail,
+    stopFindingOfPayload(payload) ? withoutFinding(payload) : grant.detail,
   )
   const why = text(args.reason)
   const base = { tone: 'ask' as const, ...(why ? { why } : {}) }

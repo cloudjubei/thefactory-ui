@@ -1862,6 +1862,9 @@ export type ProcessManagerMove =
       kind: 'pre-read'
     }
   | {
+      kind: 'finding'
+    }
+  | {
       kind: 'prepare'
     }
   | {
@@ -1891,6 +1894,7 @@ export type ProcessManagerIntervention = {
     | 'request-from-project'
     | 'escalate'
     | 'pre-read'
+    | 'finding'
     | 'prepare'
     | 'never'
   what: string
@@ -1968,6 +1972,51 @@ export type ProcessManagerMoreTries = {
   why: string
 }
 
+export type ProcessManagerActFinding = {
+  kind: 'act'
+  did: string
+  why: string
+  at: number
+}
+
+export type ProcessManagerEvidenceKind =
+  | 'commit'
+  | 'file'
+  | 'step'
+  | 'run'
+  | 'story'
+  | 'feature'
+  | 'log'
+  | 'url'
+
+export type ProcessManagerEvidenceLink = {
+  kind: ProcessManagerEvidenceKind
+  ref: string
+  label?: string
+}
+
+export type ProcessManagerAskFinding = {
+  kind: 'ask'
+  question: string
+  readyAnswer: string
+  options: Array<string>
+  recommendation: string
+  evidence: Array<ProcessManagerEvidenceLink>
+  at: number
+}
+
+export type ProcessManagerAlreadyBuiltFinding = {
+  kind: 'already-built'
+  evidence: Array<ProcessManagerEvidenceLink>
+  dropSuggestion: string
+  at: number
+}
+
+export type ProcessManagerFinding =
+  | ProcessManagerActFinding
+  | ProcessManagerAskFinding
+  | ProcessManagerAlreadyBuiltFinding
+
 export type ProcessManagerEscalation = {
   runId: string
   parkedAt: number
@@ -2008,6 +2057,7 @@ export type ProcessManagerEscalation = {
     leftOpen?: Array<string>
     running?: Array<string>
   }
+  finding?: ProcessManagerActFinding | ProcessManagerAskFinding | ProcessManagerAlreadyBuiltFinding
 }
 
 export type ProcessManagerEscalationCard = {
@@ -23745,6 +23795,12 @@ export type ProcessManagerReleasedHold = {
   releasedAt: number
 }
 
+export type ProcessManagerFindingRecord = {
+  runId: string
+  parkedAt: number
+  finding: ProcessManagerActFinding | ProcessManagerAskFinding | ProcessManagerAlreadyBuiltFinding
+}
+
 export type ProcessManagerLastEscalation = {
   signature: string
   at: number
@@ -23925,7 +23981,12 @@ export type ProcessRunManager = {
       leftOpen?: Array<string>
       running?: Array<string>
     }
+    finding?:
+      | ProcessManagerActFinding
+      | ProcessManagerAskFinding
+      | ProcessManagerAlreadyBuiltFinding
   }
+  findings?: Array<ProcessManagerFindingRecord>
   lastEscalated?: {
     signature: string
     at: number
@@ -23960,10 +24021,6 @@ export type ProcessRunManager = {
     why: 'note-only' | 'guard-limit'
     at: number
   }
-}
-
-export type ProcessRunSupervisorOff = {
-  at: number
 }
 
 export type FakeDataInProduct = 'ship' | 'keep-out'
@@ -24889,7 +24946,12 @@ export type ProcessRun = {
         leftOpen?: Array<string>
         running?: Array<string>
       }
+      finding?:
+        | ProcessManagerActFinding
+        | ProcessManagerAskFinding
+        | ProcessManagerAlreadyBuiltFinding
     }
+    findings?: Array<ProcessManagerFindingRecord>
     lastEscalated?: {
       signature: string
       at: number
@@ -24924,9 +24986,6 @@ export type ProcessRun = {
       why: 'note-only' | 'guard-limit'
       at: number
     }
-  }
-  supervisorOff?: {
-    at: number
   }
   fakeDataInProduct?: 'ship' | 'keep-out'
 }
@@ -25815,9 +25874,6 @@ export type ProcessGroupRun = {
     error?: string
   }
   planDismissedAt?: number
-  supervisorOff?: {
-    at: number
-  }
   legs: Array<ProcessGroupLeg>
   signOffs?: Array<ProcessGroupSignOffRecord>
   contractRefreshes?: Array<ProcessGroupContractRefreshRecord>
@@ -26269,7 +26325,12 @@ export type ProcessManagerBudgetInput = {
         leftOpen?: Array<string>
         running?: Array<string>
       }
+      finding?:
+        | ProcessManagerActFinding
+        | ProcessManagerAskFinding
+        | ProcessManagerAlreadyBuiltFinding
     }
+    findings?: Array<ProcessManagerFindingRecord>
     lastEscalated?: {
       signature: string
       at: number
@@ -26871,7 +26932,12 @@ export type ProcessManagerReleasedHoldInput = {
           leftOpen?: Array<string>
           running?: Array<string>
         }
+        finding?:
+          | ProcessManagerActFinding
+          | ProcessManagerAskFinding
+          | ProcessManagerAlreadyBuiltFinding
       }
+      findings?: Array<ProcessManagerFindingRecord>
       lastEscalated?: {
         signature: string
         at: number
@@ -27269,7 +27335,12 @@ export type ProcessManagerHoldRun = {
         leftOpen?: Array<string>
         running?: Array<string>
       }
+      finding?:
+        | ProcessManagerActFinding
+        | ProcessManagerAskFinding
+        | ProcessManagerAlreadyBuiltFinding
     }
+    findings?: Array<ProcessManagerFindingRecord>
     lastEscalated?: {
       signature: string
       at: number
@@ -27527,6 +27598,8 @@ export type ProcessManagerWorkspaceRaise =
       askedBytes?: number
     }
 
+export type ProcessManagerFindingKind = 'act' | 'ask' | 'already-built'
+
 export type ProcessManagerSharedCause = {
   detail: string
   runs: number
@@ -27773,7 +27846,12 @@ export type ProcessManagerRun = {
         leftOpen?: Array<string>
         running?: Array<string>
       }
+      finding?:
+        | ProcessManagerActFinding
+        | ProcessManagerAskFinding
+        | ProcessManagerAlreadyBuiltFinding
     }
+    findings?: Array<ProcessManagerFindingRecord>
     lastEscalated?: {
       signature: string
       at: number
@@ -28237,7 +28315,12 @@ export type ProcessManagerCardStandingRun = {
         leftOpen?: Array<string>
         running?: Array<string>
       }
+      finding?:
+        | ProcessManagerActFinding
+        | ProcessManagerAskFinding
+        | ProcessManagerAlreadyBuiltFinding
     }
+    findings?: Array<ProcessManagerFindingRecord>
     lastEscalated?: {
       signature: string
       at: number
@@ -28413,7 +28496,12 @@ export type ProcessManagerBriefInput = {
           leftOpen?: Array<string>
           running?: Array<string>
         }
+        finding?:
+          | ProcessManagerActFinding
+          | ProcessManagerAskFinding
+          | ProcessManagerAlreadyBuiltFinding
       }
+      findings?: Array<ProcessManagerFindingRecord>
       lastEscalated?: {
         signature: string
         at: number
@@ -31663,14 +31751,12 @@ export type WorkQueueEntry =
       projectId: string
       storyId: string
       planning?: boolean
-      supervisor?: boolean
     }
   | {
       kind: 'groupStory'
       groupId: string
       groupStoryId: string
       planning?: boolean
-      supervisor?: boolean
     }
 
 export type WorkQueueScope =
@@ -41849,10 +41935,6 @@ export type SupervisorAnswer = {
   integration?: 'merge' | 'squash' | 'pull-request'
 }
 
-export type SupervisorFindingKind = 'already-built' | 'recommend'
-
-export type SupervisorFindingSource = 'call' | 'text' | 'plan'
-
 export type SupervisorFindingQuestion = {
   id: string
   question: string
@@ -41861,7 +41943,6 @@ export type SupervisorFindingQuestion = {
 }
 
 export type SupervisorFinding = {
-  kind: SupervisorFindingKind
   summary: string
   why?: string
   choice?: ProcessResumeChoice | 'delegate' | 'recover'
@@ -41872,7 +41953,6 @@ export type SupervisorFinding = {
     answers: Array<string>
     picked: string
   }
-  from: SupervisorFindingSource
   at: number
 }
 
@@ -41887,7 +41967,6 @@ export type SupervisorForPerson = {
   recommended: SupervisorAnswer
   options: Array<SupervisorAnswer>
   finding?: {
-    kind: SupervisorFindingKind
     summary: string
     why?: string
     choice?: ProcessResumeChoice | 'delegate' | 'recover'
@@ -41898,7 +41977,6 @@ export type SupervisorForPerson = {
       answers: Array<string>
       picked: string
     }
-    from: SupervisorFindingSource
     at: number
   }
 }
@@ -41912,7 +41990,11 @@ export type SupervisorStop = {
   detail: string
   signature: string
   managerHandling: boolean
-  supervisorOff?: true
+  managerAsked?: true
+  managerFinding?:
+    | ProcessManagerActFinding
+    | ProcessManagerAskFinding
+    | ProcessManagerAlreadyBuiltFinding
   signOff?: true
   personOnly?: true
   waitsUntil?: number
@@ -41936,7 +42018,6 @@ export type SupervisorStop = {
     recommended: SupervisorAnswer
     options: Array<SupervisorAnswer>
     finding?: {
-      kind: SupervisorFindingKind
       summary: string
       why?: string
       choice?: ProcessResumeChoice | 'delegate' | 'recover'
@@ -41947,7 +42028,6 @@ export type SupervisorStop = {
         answers: Array<string>
         picked: string
       }
-      from: SupervisorFindingSource
       at: number
     }
   }
@@ -42007,16 +42087,6 @@ export type SupervisorSignOffChange = {
 export type SupervisorAnswered = {
   signature: string
   choice: ProcessParkAction
-}
-
-export type SupervisorTreeRef = {
-  kind: 'run' | 'group'
-  id: string
-}
-
-export type SupervisorTreeBelow = {
-  runIds: Array<string>
-  groupRunIds: Array<string>
 }
 
 export type SupervisorFullAutoFacts = {
@@ -42096,12 +42166,6 @@ export type SupervisorSweepInput = {
   }
   plans?: {
     [key: string]: SupervisorPlanAtGate
-  }
-  fallbackModel?: {
-    runner: 'cli' | 'api'
-    cli?: string
-    model?: string
-    effort?: string
   }
   answered?: Array<SupervisorAnswered>
   sandbox?: {
@@ -46279,7 +46343,6 @@ export type StartProcessGroupRunInput = {
     [key: string]: unknown
   }
   buildMode?: 'merge-first' | 'on-branch'
-  supervisor?: boolean
   legs: Array<{
     id: string
     projectId: string
@@ -50179,7 +50242,12 @@ export type ProcessRunChatState = {
           leftOpen?: Array<string>
           running?: Array<string>
         }
+        finding?:
+          | ProcessManagerActFinding
+          | ProcessManagerAskFinding
+          | ProcessManagerAlreadyBuiltFinding
       }
+      findings?: Array<ProcessManagerFindingRecord>
       lastEscalated?: {
         signature: string
         at: number
@@ -50214,9 +50282,6 @@ export type ProcessRunChatState = {
         why: 'note-only' | 'guard-limit'
         at: number
       }
-    }
-    supervisorOff?: {
-      at: number
     }
     fakeDataInProduct?: 'ship' | 'keep-out'
   }
@@ -51709,9 +51774,6 @@ export type ProcessRunSummary = {
     }
     off?: boolean
   }
-  supervisorOff?: {
-    at: number
-  }
   fakeDataInProduct?: 'ship' | 'keep-out'
 } & {
   manager?: {
@@ -51843,7 +51905,12 @@ export type ProcessRunSummary = {
         leftOpen?: Array<string>
         running?: Array<string>
       }
+      finding?:
+        | ProcessManagerActFinding
+        | ProcessManagerAskFinding
+        | ProcessManagerAlreadyBuiltFinding
     }
+    findings?: Array<ProcessManagerFindingRecord>
     lastEscalated?: {
       signature: string
       at: number
@@ -52434,7 +52501,6 @@ export type StartProcessRunInput = {
     limitTurns: boolean
     maxTurns: number
   }
-  supervisor?: boolean
   droppedChangesAccepted?: Array<ProcessDroppedChangeAcceptance>
   waitsFor?: Array<ProcessWaitFor>
   decidedGate?: {
@@ -59613,6 +59679,10 @@ export type ListProcessStopsResponses = {
           label: string
           why: string
         }
+        finding?:
+          | ProcessManagerActFinding
+          | ProcessManagerAskFinding
+          | ProcessManagerAlreadyBuiltFinding
         cause?: {
           kind: ProcessStopCauseKind
           projectId: string
@@ -59647,6 +59717,10 @@ export type ListProcessStopsResponses = {
         label: string
         why: string
       }
+      finding?:
+        | ProcessManagerActFinding
+        | ProcessManagerAskFinding
+        | ProcessManagerAlreadyBuiltFinding
       cause?: {
         kind: ProcessStopCauseKind
         projectId: string
@@ -60107,10 +60181,6 @@ export type StartProcessRunData = {
     questionCap?: number
     checkTimeoutMs?: number
     fakeDataInProduct?: 'ship' | 'keep-out'
-    /**
-     * false starts the run with the supervisor switched off for it: its stops go to you. On when absent.
-     */
-    supervisor?: boolean
     manager?: {
       model?: {
         runner: 'cli' | 'api'
@@ -62992,46 +63062,6 @@ export type FinishProcessRunStepByHandResponses = {
 export type FinishProcessRunStepByHandResponse =
   FinishProcessRunStepByHandResponses[keyof FinishProcessRunStepByHandResponses]
 
-export type SetProcessRunSupervisorData = {
-  body: {
-    /**
-     * true lets the supervisor handle the run; false leaves it to you.
-     */
-    enabled: boolean
-  }
-  path: {
-    runId: string
-  }
-  query?: never
-  url: '/api/v1/process-runs/{runId}/supervisor'
-}
-
-export type SetProcessRunSupervisorErrors = {
-  /**
-   * Default Response
-   */
-  404: {
-    error: string
-    code?: string
-    requestId?: string
-    reason?: 're-authorize'
-    credentialId?: string
-  }
-}
-
-export type SetProcessRunSupervisorError =
-  SetProcessRunSupervisorErrors[keyof SetProcessRunSupervisorErrors]
-
-export type SetProcessRunSupervisorResponses = {
-  /**
-   * Default Response
-   */
-  200: ProcessRunView
-}
-
-export type SetProcessRunSupervisorResponse =
-  SetProcessRunSupervisorResponses[keyof SetProcessRunSupervisorResponses]
-
 export type DismissProcessRunPlanApprovedData = {
   body?: never
   path: {
@@ -65174,46 +65204,6 @@ export type DismissProcessGroupRunPlanResponses = {
 
 export type DismissProcessGroupRunPlanResponse =
   DismissProcessGroupRunPlanResponses[keyof DismissProcessGroupRunPlanResponses]
-
-export type SetProcessGroupRunSupervisorData = {
-  body: {
-    /**
-     * true lets the supervisor handle the group run; false leaves it to you.
-     */
-    enabled: boolean
-  }
-  path: {
-    groupRunId: string
-  }
-  query?: never
-  url: '/api/v1/process-group-runs/{groupRunId}/supervisor'
-}
-
-export type SetProcessGroupRunSupervisorErrors = {
-  /**
-   * Default Response
-   */
-  404: {
-    error: string
-    code?: string
-    requestId?: string
-    reason?: 're-authorize'
-    credentialId?: string
-  }
-}
-
-export type SetProcessGroupRunSupervisorError =
-  SetProcessGroupRunSupervisorErrors[keyof SetProcessGroupRunSupervisorErrors]
-
-export type SetProcessGroupRunSupervisorResponses = {
-  /**
-   * Default Response
-   */
-  200: ProcessGroupRun
-}
-
-export type SetProcessGroupRunSupervisorResponse =
-  SetProcessGroupRunSupervisorResponses[keyof SetProcessGroupRunSupervisorResponses]
 
 export type PreviewProcessGroupRunData = {
   body: {
@@ -75184,7 +75174,11 @@ export type ListStopsResponses = {
       detail: string
       signature: string
       managerHandling: boolean
-      supervisorOff?: true
+      managerAsked?: true
+      managerFinding?:
+        | ProcessManagerActFinding
+        | ProcessManagerAskFinding
+        | ProcessManagerAlreadyBuiltFinding
       signOff?: true
       personOnly?: true
       waitsUntil?: number
@@ -75208,7 +75202,6 @@ export type ListStopsResponses = {
         recommended: SupervisorAnswer
         options: Array<SupervisorAnswer>
         finding?: {
-          kind: SupervisorFindingKind
           summary: string
           why?: string
           choice?: ProcessResumeChoice | 'delegate' | 'recover'
@@ -75219,7 +75212,6 @@ export type ListStopsResponses = {
             answers: Array<string>
             picked: string
           }
-          from: SupervisorFindingSource
           at: number
         }
       }
@@ -75333,52 +75325,6 @@ export type UndoProjectSupervisorActionResponses = {
   200: {
     scope: WorkQueueScope
     enabled: boolean
-    agent: boolean
-    agentModel?: {
-      runner: 'cli' | 'api'
-      cli?: string
-      model?: string
-      effort?: string
-    }
-    turn?: {
-      runId: string
-      rootRunId: string
-      projectId?: string
-      parkedAt: number
-      signature: string
-      chatContextId: string
-      startedAt: number
-      finding?: {
-        kind: SupervisorFindingKind
-        summary: string
-        why?: string
-        choice?: ProcessResumeChoice | 'delegate' | 'recover'
-        note?: string
-        question?: {
-          id: string
-          question: string
-          answers: Array<string>
-          picked: string
-        }
-        from: SupervisorFindingSource
-        at: number
-      }
-      stopFinding?: {
-        kind: SupervisorFindingKind
-        summary: string
-        why?: string
-        choice?: ProcessResumeChoice | 'delegate' | 'recover'
-        note?: string
-        question?: {
-          id: string
-          question: string
-          answers: Array<string>
-          picked: string
-        }
-        from: SupervisorFindingSource
-        at: number
-      }
-    }
     actions: Array<{
       id: string
       at: number
@@ -75389,11 +75335,7 @@ export type UndoProjectSupervisorActionResponses = {
         | 'closed-ask'
         | 'started'
         | 'refused'
-        | 'agent-started'
-        | 'agent-acted'
-        | 'agent-asked'
-        | 'agent-undecided'
-        | 'agent-failed'
+        | 'woke-manager'
         | 'full-auto'
       what: string
       runId?: string
@@ -75413,33 +75355,15 @@ export type UndoProjectSupervisorActionResponses = {
             projectId: string
             storyId: string
             planning?: boolean
-            supervisor?: boolean
           }
         | {
             kind: 'groupStory'
             groupId: string
             groupStoryId: string
             planning?: boolean
-            supervisor?: boolean
           }
       reason?: string
       storyVersion?: string
-      agentEpoch?: string
-      finding?: {
-        kind: SupervisorFindingKind
-        summary: string
-        why?: string
-        choice?: ProcessResumeChoice | 'delegate' | 'recover'
-        note?: string
-        question?: {
-          id: string
-          question: string
-          answers: Array<string>
-          picked: string
-        }
-        from: SupervisorFindingSource
-        at: number
-      }
       result?: string
       fullAuto?: {
         stopKind: ProcessFullAutoStopKind
@@ -75476,12 +75400,6 @@ export type UndoProjectSupervisorActionResponses = {
         steps?: Array<string>
       }
     }>
-    fallbackModel?: {
-      runner: 'cli' | 'api'
-      cli?: string
-      model?: string
-      effort?: string
-    }
   }
 }
 
@@ -75498,6 +75416,16 @@ export type GetProjectSupervisorData = {
 }
 
 export type GetProjectSupervisorErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
   /**
    * Default Response
    */
@@ -75529,52 +75457,6 @@ export type GetProjectSupervisorResponses = {
   200: {
     scope: WorkQueueScope
     enabled: boolean
-    agent: boolean
-    agentModel?: {
-      runner: 'cli' | 'api'
-      cli?: string
-      model?: string
-      effort?: string
-    }
-    turn?: {
-      runId: string
-      rootRunId: string
-      projectId?: string
-      parkedAt: number
-      signature: string
-      chatContextId: string
-      startedAt: number
-      finding?: {
-        kind: SupervisorFindingKind
-        summary: string
-        why?: string
-        choice?: ProcessResumeChoice | 'delegate' | 'recover'
-        note?: string
-        question?: {
-          id: string
-          question: string
-          answers: Array<string>
-          picked: string
-        }
-        from: SupervisorFindingSource
-        at: number
-      }
-      stopFinding?: {
-        kind: SupervisorFindingKind
-        summary: string
-        why?: string
-        choice?: ProcessResumeChoice | 'delegate' | 'recover'
-        note?: string
-        question?: {
-          id: string
-          question: string
-          answers: Array<string>
-          picked: string
-        }
-        from: SupervisorFindingSource
-        at: number
-      }
-    }
     actions: Array<{
       id: string
       at: number
@@ -75585,11 +75467,7 @@ export type GetProjectSupervisorResponses = {
         | 'closed-ask'
         | 'started'
         | 'refused'
-        | 'agent-started'
-        | 'agent-acted'
-        | 'agent-asked'
-        | 'agent-undecided'
-        | 'agent-failed'
+        | 'woke-manager'
         | 'full-auto'
       what: string
       runId?: string
@@ -75609,33 +75487,15 @@ export type GetProjectSupervisorResponses = {
             projectId: string
             storyId: string
             planning?: boolean
-            supervisor?: boolean
           }
         | {
             kind: 'groupStory'
             groupId: string
             groupStoryId: string
             planning?: boolean
-            supervisor?: boolean
           }
       reason?: string
       storyVersion?: string
-      agentEpoch?: string
-      finding?: {
-        kind: SupervisorFindingKind
-        summary: string
-        why?: string
-        choice?: ProcessResumeChoice | 'delegate' | 'recover'
-        note?: string
-        question?: {
-          id: string
-          question: string
-          answers: Array<string>
-          picked: string
-        }
-        from: SupervisorFindingSource
-        at: number
-      }
       result?: string
       fullAuto?: {
         stopKind: ProcessFullAutoStopKind
@@ -75672,12 +75532,6 @@ export type GetProjectSupervisorResponses = {
         steps?: Array<string>
       }
     }>
-    fallbackModel?: {
-      runner: 'cli' | 'api'
-      cli?: string
-      model?: string
-      effort?: string
-    }
   }
 }
 
@@ -75690,14 +75544,6 @@ export type SetProjectSupervisorData = {
      * true switches the scope’s supervisor on; it is off by default.
      */
     enabled?: boolean
-    /**
-     * false stops the supervisor starting an agent turn on a stop its rules cannot answer; on with the supervisor by default.
-     */
-    agent?: boolean
-    /**
-     * The model the supervisor’s agent turns run on; null goes back to the Overseer’s fallback model, else the agent you run agents on.
-     */
-    agentModel?: ProcessRunModel | unknown
   }
   path: {
     projectId: string
@@ -75707,6 +75553,16 @@ export type SetProjectSupervisorData = {
 }
 
 export type SetProjectSupervisorErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
   /**
    * Default Response
    */
@@ -75738,52 +75594,6 @@ export type SetProjectSupervisorResponses = {
   200: {
     scope: WorkQueueScope
     enabled: boolean
-    agent: boolean
-    agentModel?: {
-      runner: 'cli' | 'api'
-      cli?: string
-      model?: string
-      effort?: string
-    }
-    turn?: {
-      runId: string
-      rootRunId: string
-      projectId?: string
-      parkedAt: number
-      signature: string
-      chatContextId: string
-      startedAt: number
-      finding?: {
-        kind: SupervisorFindingKind
-        summary: string
-        why?: string
-        choice?: ProcessResumeChoice | 'delegate' | 'recover'
-        note?: string
-        question?: {
-          id: string
-          question: string
-          answers: Array<string>
-          picked: string
-        }
-        from: SupervisorFindingSource
-        at: number
-      }
-      stopFinding?: {
-        kind: SupervisorFindingKind
-        summary: string
-        why?: string
-        choice?: ProcessResumeChoice | 'delegate' | 'recover'
-        note?: string
-        question?: {
-          id: string
-          question: string
-          answers: Array<string>
-          picked: string
-        }
-        from: SupervisorFindingSource
-        at: number
-      }
-    }
     actions: Array<{
       id: string
       at: number
@@ -75794,11 +75604,7 @@ export type SetProjectSupervisorResponses = {
         | 'closed-ask'
         | 'started'
         | 'refused'
-        | 'agent-started'
-        | 'agent-acted'
-        | 'agent-asked'
-        | 'agent-undecided'
-        | 'agent-failed'
+        | 'woke-manager'
         | 'full-auto'
       what: string
       runId?: string
@@ -75818,33 +75624,15 @@ export type SetProjectSupervisorResponses = {
             projectId: string
             storyId: string
             planning?: boolean
-            supervisor?: boolean
           }
         | {
             kind: 'groupStory'
             groupId: string
             groupStoryId: string
             planning?: boolean
-            supervisor?: boolean
           }
       reason?: string
       storyVersion?: string
-      agentEpoch?: string
-      finding?: {
-        kind: SupervisorFindingKind
-        summary: string
-        why?: string
-        choice?: ProcessResumeChoice | 'delegate' | 'recover'
-        note?: string
-        question?: {
-          id: string
-          question: string
-          answers: Array<string>
-          picked: string
-        }
-        from: SupervisorFindingSource
-        at: number
-      }
       result?: string
       fullAuto?: {
         stopKind: ProcessFullAutoStopKind
@@ -75881,12 +75669,6 @@ export type SetProjectSupervisorResponses = {
         steps?: Array<string>
       }
     }>
-    fallbackModel?: {
-      runner: 'cli' | 'api'
-      cli?: string
-      model?: string
-      effort?: string
-    }
   }
 }
 
@@ -75946,52 +75728,6 @@ export type UndoGroupSupervisorActionResponses = {
   200: {
     scope: WorkQueueScope
     enabled: boolean
-    agent: boolean
-    agentModel?: {
-      runner: 'cli' | 'api'
-      cli?: string
-      model?: string
-      effort?: string
-    }
-    turn?: {
-      runId: string
-      rootRunId: string
-      projectId?: string
-      parkedAt: number
-      signature: string
-      chatContextId: string
-      startedAt: number
-      finding?: {
-        kind: SupervisorFindingKind
-        summary: string
-        why?: string
-        choice?: ProcessResumeChoice | 'delegate' | 'recover'
-        note?: string
-        question?: {
-          id: string
-          question: string
-          answers: Array<string>
-          picked: string
-        }
-        from: SupervisorFindingSource
-        at: number
-      }
-      stopFinding?: {
-        kind: SupervisorFindingKind
-        summary: string
-        why?: string
-        choice?: ProcessResumeChoice | 'delegate' | 'recover'
-        note?: string
-        question?: {
-          id: string
-          question: string
-          answers: Array<string>
-          picked: string
-        }
-        from: SupervisorFindingSource
-        at: number
-      }
-    }
     actions: Array<{
       id: string
       at: number
@@ -76002,11 +75738,7 @@ export type UndoGroupSupervisorActionResponses = {
         | 'closed-ask'
         | 'started'
         | 'refused'
-        | 'agent-started'
-        | 'agent-acted'
-        | 'agent-asked'
-        | 'agent-undecided'
-        | 'agent-failed'
+        | 'woke-manager'
         | 'full-auto'
       what: string
       runId?: string
@@ -76026,33 +75758,15 @@ export type UndoGroupSupervisorActionResponses = {
             projectId: string
             storyId: string
             planning?: boolean
-            supervisor?: boolean
           }
         | {
             kind: 'groupStory'
             groupId: string
             groupStoryId: string
             planning?: boolean
-            supervisor?: boolean
           }
       reason?: string
       storyVersion?: string
-      agentEpoch?: string
-      finding?: {
-        kind: SupervisorFindingKind
-        summary: string
-        why?: string
-        choice?: ProcessResumeChoice | 'delegate' | 'recover'
-        note?: string
-        question?: {
-          id: string
-          question: string
-          answers: Array<string>
-          picked: string
-        }
-        from: SupervisorFindingSource
-        at: number
-      }
       result?: string
       fullAuto?: {
         stopKind: ProcessFullAutoStopKind
@@ -76089,12 +75803,6 @@ export type UndoGroupSupervisorActionResponses = {
         steps?: Array<string>
       }
     }>
-    fallbackModel?: {
-      runner: 'cli' | 'api'
-      cli?: string
-      model?: string
-      effort?: string
-    }
   }
 }
 
@@ -76111,6 +75819,16 @@ export type GetGroupSupervisorData = {
 }
 
 export type GetGroupSupervisorErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
   /**
    * Default Response
    */
@@ -76142,52 +75860,6 @@ export type GetGroupSupervisorResponses = {
   200: {
     scope: WorkQueueScope
     enabled: boolean
-    agent: boolean
-    agentModel?: {
-      runner: 'cli' | 'api'
-      cli?: string
-      model?: string
-      effort?: string
-    }
-    turn?: {
-      runId: string
-      rootRunId: string
-      projectId?: string
-      parkedAt: number
-      signature: string
-      chatContextId: string
-      startedAt: number
-      finding?: {
-        kind: SupervisorFindingKind
-        summary: string
-        why?: string
-        choice?: ProcessResumeChoice | 'delegate' | 'recover'
-        note?: string
-        question?: {
-          id: string
-          question: string
-          answers: Array<string>
-          picked: string
-        }
-        from: SupervisorFindingSource
-        at: number
-      }
-      stopFinding?: {
-        kind: SupervisorFindingKind
-        summary: string
-        why?: string
-        choice?: ProcessResumeChoice | 'delegate' | 'recover'
-        note?: string
-        question?: {
-          id: string
-          question: string
-          answers: Array<string>
-          picked: string
-        }
-        from: SupervisorFindingSource
-        at: number
-      }
-    }
     actions: Array<{
       id: string
       at: number
@@ -76198,11 +75870,7 @@ export type GetGroupSupervisorResponses = {
         | 'closed-ask'
         | 'started'
         | 'refused'
-        | 'agent-started'
-        | 'agent-acted'
-        | 'agent-asked'
-        | 'agent-undecided'
-        | 'agent-failed'
+        | 'woke-manager'
         | 'full-auto'
       what: string
       runId?: string
@@ -76222,33 +75890,15 @@ export type GetGroupSupervisorResponses = {
             projectId: string
             storyId: string
             planning?: boolean
-            supervisor?: boolean
           }
         | {
             kind: 'groupStory'
             groupId: string
             groupStoryId: string
             planning?: boolean
-            supervisor?: boolean
           }
       reason?: string
       storyVersion?: string
-      agentEpoch?: string
-      finding?: {
-        kind: SupervisorFindingKind
-        summary: string
-        why?: string
-        choice?: ProcessResumeChoice | 'delegate' | 'recover'
-        note?: string
-        question?: {
-          id: string
-          question: string
-          answers: Array<string>
-          picked: string
-        }
-        from: SupervisorFindingSource
-        at: number
-      }
       result?: string
       fullAuto?: {
         stopKind: ProcessFullAutoStopKind
@@ -76285,12 +75935,6 @@ export type GetGroupSupervisorResponses = {
         steps?: Array<string>
       }
     }>
-    fallbackModel?: {
-      runner: 'cli' | 'api'
-      cli?: string
-      model?: string
-      effort?: string
-    }
   }
 }
 
@@ -76303,14 +75947,6 @@ export type SetGroupSupervisorData = {
      * true switches the scope’s supervisor on; it is off by default.
      */
     enabled?: boolean
-    /**
-     * false stops the supervisor starting an agent turn on a stop its rules cannot answer; on with the supervisor by default.
-     */
-    agent?: boolean
-    /**
-     * The model the supervisor’s agent turns run on; null goes back to the Overseer’s fallback model, else the agent you run agents on.
-     */
-    agentModel?: ProcessRunModel | unknown
   }
   path: {
     groupId: string
@@ -76320,6 +75956,16 @@ export type SetGroupSupervisorData = {
 }
 
 export type SetGroupSupervisorErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
   /**
    * Default Response
    */
@@ -76351,52 +75997,6 @@ export type SetGroupSupervisorResponses = {
   200: {
     scope: WorkQueueScope
     enabled: boolean
-    agent: boolean
-    agentModel?: {
-      runner: 'cli' | 'api'
-      cli?: string
-      model?: string
-      effort?: string
-    }
-    turn?: {
-      runId: string
-      rootRunId: string
-      projectId?: string
-      parkedAt: number
-      signature: string
-      chatContextId: string
-      startedAt: number
-      finding?: {
-        kind: SupervisorFindingKind
-        summary: string
-        why?: string
-        choice?: ProcessResumeChoice | 'delegate' | 'recover'
-        note?: string
-        question?: {
-          id: string
-          question: string
-          answers: Array<string>
-          picked: string
-        }
-        from: SupervisorFindingSource
-        at: number
-      }
-      stopFinding?: {
-        kind: SupervisorFindingKind
-        summary: string
-        why?: string
-        choice?: ProcessResumeChoice | 'delegate' | 'recover'
-        note?: string
-        question?: {
-          id: string
-          question: string
-          answers: Array<string>
-          picked: string
-        }
-        from: SupervisorFindingSource
-        at: number
-      }
-    }
     actions: Array<{
       id: string
       at: number
@@ -76407,11 +76007,7 @@ export type SetGroupSupervisorResponses = {
         | 'closed-ask'
         | 'started'
         | 'refused'
-        | 'agent-started'
-        | 'agent-acted'
-        | 'agent-asked'
-        | 'agent-undecided'
-        | 'agent-failed'
+        | 'woke-manager'
         | 'full-auto'
       what: string
       runId?: string
@@ -76431,33 +76027,15 @@ export type SetGroupSupervisorResponses = {
             projectId: string
             storyId: string
             planning?: boolean
-            supervisor?: boolean
           }
         | {
             kind: 'groupStory'
             groupId: string
             groupStoryId: string
             planning?: boolean
-            supervisor?: boolean
           }
       reason?: string
       storyVersion?: string
-      agentEpoch?: string
-      finding?: {
-        kind: SupervisorFindingKind
-        summary: string
-        why?: string
-        choice?: ProcessResumeChoice | 'delegate' | 'recover'
-        note?: string
-        question?: {
-          id: string
-          question: string
-          answers: Array<string>
-          picked: string
-        }
-        from: SupervisorFindingSource
-        at: number
-      }
       result?: string
       fullAuto?: {
         stopKind: ProcessFullAutoStopKind
@@ -76494,12 +76072,6 @@ export type SetGroupSupervisorResponses = {
         steps?: Array<string>
       }
     }>
-    fallbackModel?: {
-      runner: 'cli' | 'api'
-      cli?: string
-      model?: string
-      effort?: string
-    }
   }
 }
 
@@ -76514,6 +76086,16 @@ export type GetOverseerSupervisorData = {
 }
 
 export type GetOverseerSupervisorErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
   /**
    * Default Response
    */
@@ -76546,52 +76128,6 @@ export type GetOverseerSupervisorResponses = {
   200: {
     scope: WorkQueueScope
     enabled: boolean
-    agent: boolean
-    agentModel?: {
-      runner: 'cli' | 'api'
-      cli?: string
-      model?: string
-      effort?: string
-    }
-    turn?: {
-      runId: string
-      rootRunId: string
-      projectId?: string
-      parkedAt: number
-      signature: string
-      chatContextId: string
-      startedAt: number
-      finding?: {
-        kind: SupervisorFindingKind
-        summary: string
-        why?: string
-        choice?: ProcessResumeChoice | 'delegate' | 'recover'
-        note?: string
-        question?: {
-          id: string
-          question: string
-          answers: Array<string>
-          picked: string
-        }
-        from: SupervisorFindingSource
-        at: number
-      }
-      stopFinding?: {
-        kind: SupervisorFindingKind
-        summary: string
-        why?: string
-        choice?: ProcessResumeChoice | 'delegate' | 'recover'
-        note?: string
-        question?: {
-          id: string
-          question: string
-          answers: Array<string>
-          picked: string
-        }
-        from: SupervisorFindingSource
-        at: number
-      }
-    }
     actions: Array<{
       id: string
       at: number
@@ -76602,11 +76138,7 @@ export type GetOverseerSupervisorResponses = {
         | 'closed-ask'
         | 'started'
         | 'refused'
-        | 'agent-started'
-        | 'agent-acted'
-        | 'agent-asked'
-        | 'agent-undecided'
-        | 'agent-failed'
+        | 'woke-manager'
         | 'full-auto'
       what: string
       runId?: string
@@ -76626,33 +76158,15 @@ export type GetOverseerSupervisorResponses = {
             projectId: string
             storyId: string
             planning?: boolean
-            supervisor?: boolean
           }
         | {
             kind: 'groupStory'
             groupId: string
             groupStoryId: string
             planning?: boolean
-            supervisor?: boolean
           }
       reason?: string
       storyVersion?: string
-      agentEpoch?: string
-      finding?: {
-        kind: SupervisorFindingKind
-        summary: string
-        why?: string
-        choice?: ProcessResumeChoice | 'delegate' | 'recover'
-        note?: string
-        question?: {
-          id: string
-          question: string
-          answers: Array<string>
-          picked: string
-        }
-        from: SupervisorFindingSource
-        at: number
-      }
       result?: string
       fullAuto?: {
         stopKind: ProcessFullAutoStopKind
@@ -76689,12 +76203,6 @@ export type GetOverseerSupervisorResponses = {
         steps?: Array<string>
       }
     }>
-    fallbackModel?: {
-      runner: 'cli' | 'api'
-      cli?: string
-      model?: string
-      effort?: string
-    }
   }
 }
 
@@ -76707,18 +76215,6 @@ export type SetOverseerSupervisorData = {
      * true switches the scope’s supervisor on; it is off by default.
      */
     enabled?: boolean
-    /**
-     * false stops the supervisor starting an agent turn on a stop its rules cannot answer; on with the supervisor by default.
-     */
-    agent?: boolean
-    /**
-     * The model the supervisor’s agent turns run on; null goes back to the Overseer’s fallback model, else the agent you run agents on.
-     */
-    agentModel?: ProcessRunModel | unknown
-    /**
-     * The model, CLI or API, a run that ran out of credits switches to; null clears it.
-     */
-    fallbackModel?: ProcessRunModel | unknown
   }
   path?: never
   query?: never
@@ -76726,6 +76222,16 @@ export type SetOverseerSupervisorData = {
 }
 
 export type SetOverseerSupervisorErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
   /**
    * Default Response
    */
@@ -76758,52 +76264,6 @@ export type SetOverseerSupervisorResponses = {
   200: {
     scope: WorkQueueScope
     enabled: boolean
-    agent: boolean
-    agentModel?: {
-      runner: 'cli' | 'api'
-      cli?: string
-      model?: string
-      effort?: string
-    }
-    turn?: {
-      runId: string
-      rootRunId: string
-      projectId?: string
-      parkedAt: number
-      signature: string
-      chatContextId: string
-      startedAt: number
-      finding?: {
-        kind: SupervisorFindingKind
-        summary: string
-        why?: string
-        choice?: ProcessResumeChoice | 'delegate' | 'recover'
-        note?: string
-        question?: {
-          id: string
-          question: string
-          answers: Array<string>
-          picked: string
-        }
-        from: SupervisorFindingSource
-        at: number
-      }
-      stopFinding?: {
-        kind: SupervisorFindingKind
-        summary: string
-        why?: string
-        choice?: ProcessResumeChoice | 'delegate' | 'recover'
-        note?: string
-        question?: {
-          id: string
-          question: string
-          answers: Array<string>
-          picked: string
-        }
-        from: SupervisorFindingSource
-        at: number
-      }
-    }
     actions: Array<{
       id: string
       at: number
@@ -76814,11 +76274,7 @@ export type SetOverseerSupervisorResponses = {
         | 'closed-ask'
         | 'started'
         | 'refused'
-        | 'agent-started'
-        | 'agent-acted'
-        | 'agent-asked'
-        | 'agent-undecided'
-        | 'agent-failed'
+        | 'woke-manager'
         | 'full-auto'
       what: string
       runId?: string
@@ -76838,33 +76294,15 @@ export type SetOverseerSupervisorResponses = {
             projectId: string
             storyId: string
             planning?: boolean
-            supervisor?: boolean
           }
         | {
             kind: 'groupStory'
             groupId: string
             groupStoryId: string
             planning?: boolean
-            supervisor?: boolean
           }
       reason?: string
       storyVersion?: string
-      agentEpoch?: string
-      finding?: {
-        kind: SupervisorFindingKind
-        summary: string
-        why?: string
-        choice?: ProcessResumeChoice | 'delegate' | 'recover'
-        note?: string
-        question?: {
-          id: string
-          question: string
-          answers: Array<string>
-          picked: string
-        }
-        from: SupervisorFindingSource
-        at: number
-      }
       result?: string
       fullAuto?: {
         stopKind: ProcessFullAutoStopKind
@@ -76901,12 +76339,6 @@ export type SetOverseerSupervisorResponses = {
         steps?: Array<string>
       }
     }>
-    fallbackModel?: {
-      runner: 'cli' | 'api'
-      cli?: string
-      model?: string
-      effort?: string
-    }
   }
 }
 
@@ -100279,10 +99711,6 @@ export type RunGroupStoryData = {
      * false starts every part at its features, without planning its story first.
      */
     planning?: boolean
-    /**
-     * false starts the group run and every part with the supervisor switched off for them; on when absent.
-     */
-    supervisor?: boolean
     manager?: {
       model?: {
         runner: 'cli' | 'api'
@@ -100355,6 +99783,16 @@ export type RunGroupStoryData = {
 }
 
 export type RunGroupStoryErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
   /**
    * Default Response
    */

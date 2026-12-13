@@ -8,7 +8,7 @@ import type {
 } from '../../../headless/utils/supervisorPanelTypes'
 import { FULL_AUTO_COPY } from '../../../headless/utils/fullAutoCardConstants'
 import { IconChevronRight, IconWarningTriangle } from '../../icons'
-import SupervisorFindingLine from './SupervisorFindingLine'
+import StopFindingCard from './StopFindingCard'
 
 export type SupervisorAskCardProps = {
   ask: SupervisorAskView
@@ -53,7 +53,7 @@ export default function SupervisorAskCard({ ask, onOpenRun, onAnswer }: Supervis
         </span>
       </div>
       <div className="text-[13px] text-(--text-primary)">{ask.question}</div>
-      {ask.finding ? <SupervisorFindingLine finding={ask.finding} /> : null}
+      {ask.finding ? <StopFindingCard finding={ask.finding} /> : null}
       <div className="flex flex-col gap-1.5">
         {ask.answers.map((answer) => {
           const body = (
