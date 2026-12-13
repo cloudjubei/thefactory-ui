@@ -24,10 +24,13 @@ describe('ToolAskCard', () => {
         view={{
           ...VIEW,
           finding: {
-            alreadyBuilt: true,
-            label: 'Already built',
-            summary: 'Shipped on dev in 4f2a1c0.',
-            why: 'The planner flagged it already built.',
+            kind: 'already-built' as const,
+            source: 'plan' as const,
+            lead: 'Already built',
+            line: 'Shipped on dev in 4f2a1c0.',
+            detail: 'The planner flagged it already built.',
+            options: [],
+            evidence: [],
           },
         }}
         busy={false}

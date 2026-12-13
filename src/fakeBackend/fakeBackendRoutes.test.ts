@@ -1189,18 +1189,16 @@ describe('fakeBackendRoutes: work queues and supervisors', () => {
     })
   })
 
-  it('reads and switches each scope’s supervisor, and the Overseer’s fallback model', () => {
+  it('reads and switches each scope’s supervisor, refusing the fields it no longer takes', () => {
     const answer = table()
     for (const path of [`${project}/supervisor`, `${group}/supervisor`, '/api/v1/supervisor']) {
-      expect(answer('GET', path).body).toMatchObject({ enabled: true, agent: true })
+      expect(answer('GET', path).body).toMatchObject({ enabled: true })
+      expect(answer('GET', path).body).not.toHaveProperty('agent')
       expect(answer('PUT', path, { enabled: false }).body).toMatchObject({ enabled: false })
       expect(answer('GET', path).body).toMatchObject({ enabled: false })
+      expect(answer('PUT', path, { fallbackModel: null }).status).toBe(400)
+      expect(answer('PUT', path, { agent: true }).status).toBe(400)
     }
-    expect(answer('GET', `${project}/supervisor`).body).not.toHaveProperty('fallbackModel')
-    expect(answer('GET', '/api/v1/supervisor').body).toHaveProperty('fallbackModel')
-    expect(answer('PUT', '/api/v1/supervisor', { fallbackModel: null }).body).not.toHaveProperty(
-      'fallbackModel',
-    )
     expect(answer('GET', '/api/v1/groups/nope/supervisor')).toEqual({
       status: 404,
       body: { error: 'Group nope not found.' },

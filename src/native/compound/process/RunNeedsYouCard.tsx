@@ -6,13 +6,13 @@ import {
   PROCESS_MANAGER_FOUND_LABEL,
   PROCESS_MANAGER_TRIED_LABEL,
   type ProcessManagerEscalationView,
-  type SupervisorFindingView,
+  type StopFindingView,
 } from '../../../headless'
 import { nativeRadii, nativeSpace } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
 import { IconChat } from '../../icons'
 import { Button } from '../../primitives/Button'
-import SupervisorFindingLine from '../supervisor/SupervisorFindingLine'
+import StopFindingCard from '../supervisor/StopFindingCard'
 
 export type RunNeedsYouCardProps = {
   /** The step it stopped at, as chips — a feature's reference, then the step. */
@@ -24,7 +24,7 @@ export type RunNeedsYouCardProps = {
   /** Open the run's chat to ask the manager about it. */
   onAskManager?: () => void
   /** What was found on the stop — already built, or the answer recommended — first, its full text behind Why. */
-  finding?: SupervisorFindingView
+  finding?: StopFindingView
   children: ReactNode
   /** Laid over the card's own style — the sign-off places it flush in its column. */
   style?: StyleProp<ViewStyle>
@@ -78,7 +78,7 @@ export default function RunNeedsYouCard({
           </Button>
         ) : null}
       </View>
-      {finding ? <SupervisorFindingLine finding={finding} /> : null}
+      {finding ? <StopFindingCard finding={finding} /> : null}
       {children}
     </View>
   )

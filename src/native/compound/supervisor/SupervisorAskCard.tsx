@@ -10,7 +10,7 @@ import type {
 import { useNativeTheme } from '../../hooks/useNativeTheme'
 import { FULL_AUTO_COPY } from '../../../headless/utils/fullAutoCardConstants'
 import { IconChevronRight, IconWarningTriangle } from '../../icons'
-import SupervisorFindingLine from './SupervisorFindingLine'
+import StopFindingCard from './StopFindingCard'
 
 export type SupervisorAskCardProps = {
   ask: SupervisorAskView
@@ -71,7 +71,7 @@ export default function SupervisorAskCard({ ask, onOpenRun, onAnswer }: Supervis
         </Text>
       </View>
       <Text style={{ fontSize: 13, color: theme.text.primary }}>{ask.question}</Text>
-      {ask.finding ? <SupervisorFindingLine finding={ask.finding} /> : null}
+      {ask.finding ? <StopFindingCard finding={ask.finding} /> : null}
       <View style={{ gap: 6 }}>
         {ask.answers.map((answer) => {
           const body = (

@@ -29,7 +29,7 @@ import {
   type ProofKind,
   type ProofKindUnavailable,
   type RunThroughReportView,
-  type SupervisorFindingView,
+  type StopFindingView,
 } from '../../../headless'
 import { VerdictBadge } from '../chat/signoff'
 import IntegrationChooser from './IntegrationChooser'
@@ -58,7 +58,7 @@ export type RunReportReviewProps = {
   manager?: ProcessManagerEscalationView
   onAskManager?: () => void
   /** What was found on the sign-off — already built, or the answer recommended — leading its "Needs you". */
-  finding?: SupervisorFindingView
+  finding?: StopFindingView
   proofUnavailable?: readonly ProofKindUnavailable[]
   /** What bringing the work in came to, shown inside the decision. */
   integration?: ReactNode

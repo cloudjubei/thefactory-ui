@@ -57,10 +57,13 @@ describe('SupervisorAskCard (native)', () => {
         ask={{
           ...base,
           finding: {
-            alreadyBuilt: true,
-            label: 'Already built',
-            summary: 'Shipped on dev in 4f2a.',
-            why: 'Commit 4f2a sends images to each CLI.',
+            kind: 'already-built' as const,
+            source: 'plan' as const,
+            lead: 'Already built',
+            line: 'Shipped on dev in 4f2a.',
+            detail: 'Commit 4f2a sends images to each CLI.',
+            options: [],
+            evidence: [],
           },
         }}
       />,
@@ -80,11 +83,18 @@ describe('SupervisorAskCard (native)', () => {
       <SupervisorAskCard
         ask={{
           ...base,
-          finding: { alreadyBuilt: false, label: 'Agent found', summary: 'Approving stands.' },
+          finding: {
+            kind: 'act' as const,
+            source: 'manager' as const,
+            lead: 'Did',
+            line: 'Approving stands.',
+            options: [],
+            evidence: [],
+          },
         }}
       />,
     )
-    expect(screen.getByText('Agent found')).toBeTruthy()
+    expect(screen.getByText('Did')).toBeTruthy()
     expect(screen.getByText('Approving stands.')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Why' })).toBeNull()
   })

@@ -4,9 +4,7 @@ import { ScrollView, Text, View } from 'react-native'
 import {
   launchPlanningChoice,
   launchPlanningMetadata,
-  launchSupervisorChoice,
   useLaunchManager,
-  launchSupervisorMetadata,
   extractErrorMessage,
   groupLaunchFakeDataChoices,
   groupLaunchFakeDataMetadata,
@@ -54,9 +52,7 @@ import BaseBranchChooser from '../chat/BaseBranchChooser'
 import FeatureProcessChooser from '../chat/FeatureProcessChooser'
 import LaunchFakeDataChoice from '../chat/LaunchFakeDataChoice'
 import LaunchPlanFirstToggle from '../chat/LaunchPlanFirstToggle'
-import LaunchSupervisorHint from '../chat/LaunchSupervisorHint'
 import LaunchManagerChip from '../chat/LaunchManagerChip'
-import { RunSupervisorSwitch } from '../process/RunSupervisorSwitch'
 import GroupLegLiveChecks from '../chat/GroupLegLiveChecks'
 import GroupLegLiveTests from '../chat/GroupLegLiveTests'
 import TicketMoveFields from '../chat/TicketMoveFields'
@@ -127,8 +123,6 @@ export default function GroupStoryRunDialog({
   const [liveTestsOff, setLiveTestsOff] = useState<GroupLaunchLiveTestsOff>({})
   const [planningPick, setPlanningPick] = useState<boolean | undefined>(undefined)
   const planning = launchPlanningChoice(true, planningPick) ?? true
-  const [supervisorPick, setSupervisorPick] = useState<boolean | undefined>(undefined)
-  const supervisor = launchSupervisorChoice(supervisorPick, undefined)
   const manager = useLaunchManager({
     ...(groupId ? { scope: { kind: 'group' as const, groupId } } : {}),
     runSlot: slot,
@@ -143,7 +137,6 @@ export default function GroupStoryRunDialog({
       setLiveCheckPicks({})
       setLiveTestsOff({})
       setPlanningPick(undefined)
-      setSupervisorPick(undefined)
     }
     wasOpen.current = isOpen
   }, [isOpen, startedShown])
@@ -193,7 +186,6 @@ export default function GroupStoryRunDialog({
       ...groupLaunchLiveCheckMetadata(preview?.legs ?? [], liveCheckPicks),
       ...groupLaunchLiveTestsMetadata(preview?.legs ?? [], liveTestsOff),
       ...launchPlanningMetadata(planning),
-      ...launchSupervisorMetadata(supervisor),
       ...manager.metadata,
       ...(ticketMoves.length > 0 ? { ticketMoves } : {}),
     })
@@ -377,9 +369,7 @@ export default function GroupStoryRunDialog({
               onChoose={onPickFeatureProcess}
             />
             {renderModelChip ? renderModelChip(slot) : null}
-            <RunSupervisorSwitch on={supervisor} disabled={busy} onSwitch={setSupervisorPick} />
           </View>
-          <LaunchSupervisorHint on={supervisor} />
           <LaunchPlanFirstToggle value={planning} busy={busy} onChange={setPlanningPick} />
           <LaunchCapsFields
             fields={capFields}

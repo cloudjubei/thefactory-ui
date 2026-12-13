@@ -18,6 +18,7 @@ vi.mock('../chat/ManagerCards', () => ({
 import type { LaunchModelChipSlot } from '../../../headless/utils/launchAgentPickTypes'
 import {
   fakeOverseerSupervisor,
+  fakeScopeManagerDefaults,
   fakeSupervisor,
   fakeWorkQueue,
   FAKE_QUEUE_B,
@@ -80,21 +81,19 @@ describe('SupervisorDrawer (native)', () => {
     expect(screen.queryByText(/^On:/)).toBeNull()
   })
 
-  it('switches, closes and opens its chat; says why it could not be read', () => {
+  it('switches and closes, with no chat of its own; says why it could not be read', () => {
     const supervisor = fakeSupervisor(() => vi.fn(), true)
     const onClose = vi.fn()
-    const onOpenChat = vi.fn()
     render(
       <SupervisorDrawer
-        {...props({ supervisor: { ...supervisor, error: 'Not read.' }, onClose, onOpenChat })}
+        {...props({ supervisor: { ...supervisor, error: 'Not read.' }, onClose })}
       />,
     )
     fireEvent.click(screen.getByRole('switch', { name: 'Supervisor' }))
     expect(supervisor.setEnabled).toHaveBeenCalledWith(false)
     fireEvent.click(screen.getByRole('button', { name: 'Close' }))
     expect(onClose).toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('button', { name: 'Open its chat' }))
-    expect(onOpenChat).toHaveBeenCalled()
+    expect(screen.queryByRole('button', { name: 'Open its chat' })).toBeNull()
     expect(screen.getByText('Not read.')).toBeTruthy()
   })
 
@@ -148,39 +147,23 @@ describe('SupervisorDrawer (native)', () => {
     expect(screen.getByText('Nothing yet.')).toBeTruthy()
   })
 
-  it('on the Overseer, offers the fallback chip, clears a set model, and names it', () => {
+  it('shows the scope’s manager defaults on the manager chip, with its fallback cleared from there', () => {
     const chip = vi.fn((_slot: LaunchModelChipSlot) => <span>chip</span>)
-    const supervisor = fakeOverseerSupervisor(() => vi.fn(), {
-      runner: 'cli',
-      cli: 'codex',
-      model: 'gpt-5',
-    })
-    const { rerender } = render(
-      <SupervisorDrawer {...props({ supervisor, renderFallbackChip: chip })} />,
+    const managerDefaults = fakeScopeManagerDefaults(() => vi.fn())
+    render(<SupervisorDrawer {...props({ managerDefaults, renderModelChip: chip })} />)
+    expect(screen.getByText('Manager defaults')).toBeTruthy()
+    fireEvent.click(screen.getByText(managerDefaults.view.label))
+    expect(chip.mock.calls.map(([slot]) => slot)).toEqual(
+      expect.arrayContaining([managerDefaults.modelSlot, managerDefaults.fallbackSlot]),
     )
-    expect(screen.getByText('Fallback model')).toBeTruthy()
-    expect(screen.getByText('On a credit stop it moves the run to gpt-5')).toBeTruthy()
-    expect(
-      screen.getByText(
-        'Also runs the supervisor’s own turns where no model is set, and a run’s manager when that run’s provider is down.',
-      ),
-    ).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Clear fallback model' }))
-    expect(supervisor.setFallbackModel).toHaveBeenCalledWith(null)
-    rerender(<SupervisorDrawer {...props({ supervisor: fakeOverseerSupervisor(() => vi.fn()) })} />)
-    expect(screen.queryByText('Fallback model')).toBeNull()
-    expect(screen.getByText('No fallback model: a credit stop waits for you.')).toBeTruthy()
-    expect(
-      screen.queryByText(
-        'Also runs the supervisor’s own turns where no model is set, and a run’s manager when that run’s provider is down.',
-      ),
-    ).toBeNull()
+    expect(screen.getByText(managerDefaults.fallbackLine)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
+    expect(managerDefaults.clearFallback).toHaveBeenCalled()
   })
 
-  it('offers no fallback outside the Overseer', () => {
-    const chip = vi.fn(() => <span>chip</span>)
-    render(<SupervisorDrawer {...props({ renderFallbackChip: chip })} />)
-    expect(chip).not.toHaveBeenCalled()
+  it('leaves the manager defaults out without them', () => {
+    render(<SupervisorDrawer {...props({ supervisor: fakeOverseerSupervisor(() => vi.fn()) })} />)
+    expect(screen.queryByText('Manager defaults')).toBeNull()
   })
 
   it('opens on Queue scrolled to the outlined row, margin above it', () => {

@@ -94,10 +94,9 @@ function Drawer({ which }: { which: SupervisorDrawerCase }) {
         {...rest}
         onClose={noop}
         onOpenRun={noop}
-        onOpenChat={noop}
         onAnswer={noop}
         onOpenWork={noop}
-        renderFallbackChip={(slot) => <ModelChip {...boardLaunchChipProps(slot)} />}
+        renderModelChip={(slot) => <ModelChip {...boardLaunchChipProps(slot)} />}
       />
     </Docked>
   )
@@ -322,10 +321,10 @@ export const SUPERVISOR_QUEUE_SCENES: Scene[] = [
     id: 'supervisor-drawer',
     title: 'Supervisor drawer',
     component:
-      'SupervisorDrawer · useSupervisor · useWorkQueue · ManagerOutcomeCardView · ModelChip (launch)',
+      'SupervisorDrawer · useSupervisor · useWorkQueue · useScopeManagerDefaults · LaunchManagerChip · ManagerOutcomeCardView · ModelChip (launch)',
     group: 'Process',
     description:
-      'A scope’s supervisor, docked on the right like the project chat (a bottom sheet on the phone). The header: close, the shield tile, “Supervisor” over the scope’s name, the switch, Open its chat, one line of what the switch means now, and “n of 10 working” over a ten-slot meter — a run parked waiting on you, other work or a slot holds none. On the Overseer only, the fallback model row on the launch model chip, with Clear, and its line. Three tabs: Asks (purple count) with each ask’s ready answers, what the supervisor’s agent found when it looked (“Already built” in orange, else “Agent found”, the full text behind Why) and Open run; Queue (count) with “Starts in this order, when a slot is free and nothing blocks it.”, Add, and move up, down and remove; What it did on the manager’s Handled cards. A row’s Queue chip opens it on Queue with that row outlined. It belongs to the scope it was opened for: moving to another project, group or the Overseer closes it, and it stays closed on coming back.',
+      'A scope’s supervisor, docked on the right like the project chat (a bottom sheet on the phone). The header: close, the shield tile, “Supervisor” over the scope’s name, the switch, one line of what the switch means now, and “n of 10 working” over a ten-slot meter — a run parked waiting on you, other work or a slot holds none. Under it, the scope’s manager defaults on the launch card’s manager chip: its model and the fallback model on the launch model chip, how far it goes and its limits. The supervisor has no model and no chat of its own. Three tabs: Asks (purple count) with each ask’s ready answers, what was found on the stop — the run’s manager’s finding (Did, Asks or Already built, with its evidence) or what the plan shows already built — and Open run; Queue (count) with “Starts in this order, when a slot is free and nothing blocks it.”, Add, and move up, down and remove; What it did on the manager’s Handled cards. A row’s Queue chip opens it on Queue with that row outlined. It belongs to the scope it was opened for: moving to another project, group or the Overseer closes it, and it stays closed on coming back.',
     states: SUPERVISOR_DRAWER_CASES.map((item) => ({
       id: item.id,
       title: item.label,
@@ -348,10 +347,10 @@ export const SUPERVISOR_QUEUE_SCENES: Scene[] = [
   {
     id: 'supervisor-ask-in-chat',
     title: 'Supervisor ask in its chat',
-    component: 'ToolAskCard · runProposalAskView · toolAskWithFinding · SupervisorFindingLine',
+    component: 'ToolAskCard · runProposalAskView · toolAskWithFinding · StopFindingCard',
     group: 'Process',
     description:
-      'The supervisor’s ask waits in its scope’s chat on the run’s own card. What was found on the stop leads it on every tool — “Already built” in orange when the work is there, else “Agent found” — in one line, its full text closed behind Why; the run’s gate card, what approving does and the buttons stay as they are under it.',
+      'The supervisor’s ask waits in its scope’s chat on the run’s own card. What was found on the stop leads it on every tool — the run’s manager’s finding (Did, Asks with its ready answer, or Already built with its evidence), else what the plan shows already built — its full text closed behind Why; the run’s gate card, what approving does and the buttons stay as they are under it.',
     states: SUPERVISOR_CHAT_ASK_CASES.map((item) => ({
       id: item.id,
       title: item.label,

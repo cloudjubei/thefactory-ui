@@ -12,9 +12,6 @@ import {
   launchPlanningChoice,
   launchPlanningMetadata,
   launchManagerAsked,
-  launchSupervisorAsked,
-  launchSupervisorChoice,
-  launchSupervisorMetadata,
   groupBaseBranchMetadata,
   groupLaunchFakeDataChoices,
   groupLaunchFakeDataMetadata,
@@ -66,9 +63,7 @@ import BaseBranchChooser from './BaseBranchChooser'
 import FeatureProcessChooser from './FeatureProcessChooser'
 import LaunchFakeDataChoice from './LaunchFakeDataChoice'
 import LaunchPlanFirstToggle from './LaunchPlanFirstToggle'
-import LaunchSupervisorHint from './LaunchSupervisorHint'
 import LaunchManagerChip from './LaunchManagerChip'
-import { RunSupervisorSwitch } from '../process/RunSupervisorSwitch'
 import GroupLegLiveChecks from './GroupLegLiveChecks'
 import GroupLegLiveTests from './GroupLegLiveTests'
 import TicketMoveFields from './TicketMoveFields'
@@ -140,9 +135,6 @@ export default function GroupWorkLaunchPanel({
   const [planningPick, setPlanningPick] = useState<boolean | undefined>(undefined)
   const planningAsked = launchPlanningAsked(runProposalArgs(grant))
   const planning = launchPlanningChoice(true, planningPick, planningAsked) ?? true
-  const [supervisorPick, setSupervisorPick] = useState<boolean | undefined>(undefined)
-  const supervisorAsked = launchSupervisorAsked(runProposalArgs(grant))
-  const supervisor = launchSupervisorChoice(supervisorPick, supervisorAsked)
   const [liveCheckPicks, setLiveCheckPicks] = useState<GroupLaunchLiveCheckPicks>({})
   const [liveTestsOff, setLiveTestsOff] = useState<GroupLaunchLiveTestsOff>({})
   const manager = useLaunchManager({
@@ -203,7 +195,6 @@ export default function GroupWorkLaunchPanel({
               ...featureProcessMetadata(featureProcessPick),
               ...groupLaunchFakeDataMetadata(preview?.legs ?? [], fakeDataPicks),
               ...launchPlanningMetadata(planning, planningAsked),
-              ...launchSupervisorMetadata(supervisor, supervisorAsked),
               ...manager.metadata,
               ...groupLaunchLiveCheckMetadata(preview?.legs ?? [], liveCheckPicks),
               ...groupLaunchLiveTestsMetadata(preview?.legs ?? [], liveTestsOff),
@@ -428,7 +419,6 @@ export default function GroupWorkLaunchPanel({
             onChoose={setFeatureProcessPick}
           />
           {renderModelChip ? renderModelChip(chipSlot) : null}
-          <RunSupervisorSwitch on={supervisor} disabled={busy} onSwitch={setSupervisorPick} />
           <TurnLimitField
             {...turnLimitStart}
             limited={turnLimit.limited}
@@ -463,7 +453,6 @@ export default function GroupWorkLaunchPanel({
             accessibilityLabel="A note for every project's agent"
           />
         </View>
-        <LaunchSupervisorHint on={supervisor} />
       </ToolAskCard>
     </View>
   )

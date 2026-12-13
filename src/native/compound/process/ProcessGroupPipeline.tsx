@@ -33,7 +33,6 @@ import {
   useProcessGroupRebuildPlans,
   useGroupRunAddLeg,
   useProcessGroupRun,
-  runSupervisorOn,
   useProcessGroupRunChat,
   useProcessDelivery,
   useProcessRun,
@@ -73,7 +72,6 @@ import PublicationChip from './PublicationChip'
 import PublishCard from './PublishCard'
 import RunPublishNow from './RunPublishNow'
 import ProcessGroupRunChatButton from './ProcessGroupRunChatButton'
-import { RunSupervisorSwitch } from './RunSupervisorSwitch'
 import GroupSignOffSection from './signoff/GroupSignOffSection'
 import { GroupTicketUpdateDraftPanel } from './TicketUpdateCard'
 import RunWaitCard from './RunWaitCard'
@@ -147,7 +145,6 @@ export default function ProcessGroupPipeline({
     markLanded,
     planRebuild,
     setLegBase,
-    setSupervisor,
     reopen,
     revive,
     listBranches,
@@ -245,10 +242,6 @@ export default function ProcessGroupPipeline({
               ),
             }
           : {})}
-        supervisor={{
-          on: runSupervisorOn(group),
-          ...(ended ? {} : { onSwitch: (enabled: boolean) => void setSupervisor(enabled) }),
-        }}
         {...(ended ? { onDelete: openDelete } : { onStop: () => setConfirmStop(true) })}
       />
 
@@ -708,8 +701,6 @@ export type ProcessGroupRunHeaderProps = {
   onRevive?: () => void
   /** Add a project, while the group run takes one. */
   addLeg?: ReactNode
-  /** The group run's Supervisor switch; switchable only while it runs. */
-  supervisor?: { on: boolean; onSwitch?: (enabled: boolean) => void }
   /** The run chat's button. */
   chat?: ReactNode
   /** Stop, while it runs. */
@@ -729,7 +720,6 @@ export function ProcessGroupRunHeader({
   onResume,
   onRevive,
   addLeg,
-  supervisor,
   chat,
   onStop,
   onDelete,
@@ -765,12 +755,6 @@ export function ProcessGroupRunHeader({
         />
       ) : null}
       {spend ? <CostChip label={spend} cost={group.totals} title="Every project, summed" /> : null}
-      {supervisor ? (
-        <RunSupervisorSwitch
-          on={supervisor.on}
-          {...(supervisor.onSwitch ? { onSwitch: supervisor.onSwitch } : {})}
-        />
-      ) : null}
       {chat}
       {addLeg}
       {onResume ? (

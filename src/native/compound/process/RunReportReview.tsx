@@ -31,7 +31,7 @@ import {
   type ProofKind,
   type ProofKindUnavailable,
   type RunThroughReportView,
-  type SupervisorFindingView,
+  type StopFindingView,
 } from '../../../headless'
 import { nativeRadii, nativeSpace } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
@@ -60,7 +60,7 @@ export type RunReportReviewProps = {
   manager?: ProcessManagerEscalationView
   onAskManager?: () => void
   /** What was found on the sign-off — already built, or the answer recommended — leading its "Needs you". */
-  finding?: SupervisorFindingView
+  finding?: StopFindingView
   proofUnavailable?: readonly ProofKindUnavailable[]
   integration?: ReactNode
   steps?: ReactNode

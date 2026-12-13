@@ -22,7 +22,7 @@ import {
   processStepStuckView,
   useProcessRunAlreadyLanded,
   useProcessRunStopCause,
-  useRunSupervisorFinding,
+  runStopFinding,
   useRunFullAuto,
   type ProcessAlreadyMergedAction,
   parkNoteCopy,
@@ -68,7 +68,6 @@ import {
   processRunManagerLine,
   processBaseMovedView,
   processRunManagerView,
-  runSupervisorOn,
   processRunPersonEnding,
   processRunStopHolderOf,
   processRunRevivable,
@@ -231,7 +230,6 @@ import RunPublishNow from './RunPublishNow'
 import RunStepSpendChip from './RunStepSpendChip'
 import RunModelControl from './RunModelControl'
 import { RunManagerChip } from './RunManagerChip'
-import { RunSupervisorSwitch } from './RunSupervisorSwitch'
 import RunDiagnosticsView from './RunDiagnosticsView'
 import RunChatButton, { type RunChatButtonProps } from './RunChatButton'
 import WaitingDelegated from './WaitingDelegated'
@@ -403,7 +401,6 @@ function ProcessPipelineAt({
     resume,
     setTurnLimit,
     attachGroupStory,
-    setSupervisor,
     setModel,
     retryIntegration,
     resolveIntegrationConflict,
@@ -562,7 +559,7 @@ function ProcessPipelineAt({
   const runTitle = useRunTitle(run)
   const causeRoot = stack.length > 0 ? drilledRoot : run
   const causeHolder = (nested.run ? nested : own).answering?.stopped ?? nested.run ?? run
-  const supervisorFinding = useRunSupervisorFinding(nested.run ?? run)
+  const stopFinding = run ? runStopFinding(run, nested.run ?? run) : undefined
   const fullAuto = useRunFullAuto(run)
   const stopCause = useProcessRunStopCause(
     causeRoot,
@@ -847,10 +844,6 @@ function ProcessPipelineAt({
                 }
               : {})}
             {...(managerView ? { manager: { view: managerView } } : {})}
-            supervisor={{
-              on: runSupervisorOn(run),
-              onSwitch: (enabled) => void setSupervisor(enabled),
-            }}
             reportText={signoff ? reportText : undefined}
             {...(chatButton ? { chat: chatButton } : {})}
             {...(run.groupRunId && onOpenGroupRun
@@ -947,7 +940,7 @@ function ProcessPipelineAt({
                     </>
                   }
                   tone={stopTone}
-                  {...(supervisorFinding ? { finding: supervisorFinding } : {})}
+                  {...(stopFinding ? { finding: stopFinding } : {})}
                   {...(answering
                     ? { label: PARK_ANSWERS_COPY.answerSent }
                     : isOutsideWaitPending(stopRun.park)
@@ -1107,7 +1100,7 @@ function ProcessPipelineAt({
                 <div className="mx-auto w-full max-w-[1120px] px-3 pb-4 pt-3 sm:px-6">
                   <RunReportReview
                     run={run}
-                    {...(supervisorFinding ? { finding: supervisorFinding } : {})}
+                    {...(stopFinding ? { finding: stopFinding } : {})}
                     now={now}
                     choices={processRunParkChoices(run)}
                     {...(stopManager ? { manager: stopManager } : {})}
@@ -1151,7 +1144,7 @@ function ProcessPipelineAt({
                       projectId={evidenceHomeOf(run)}
                       storyId={run.storyId}
                       storyRunId={run.id}
-                      {...(supervisorFinding ? { finding: supervisorFinding } : {})}
+                      {...(stopFinding ? { finding: stopFinding } : {})}
                       {...(run.featureSplits ? { featureSplits: run.featureSplits } : {})}
                       choices={processRunParkChoices(run)}
                       {...(stopManager ? { manager: stopManager } : {})}
@@ -1381,7 +1374,6 @@ export function RunHead({
   onSetTurnLimit,
   model,
   manager,
-  supervisor,
   reportText,
   chat,
 }: {
@@ -1406,8 +1398,6 @@ export function RunHead({
   model?: { view: RunModelChipView; chip?: ReactNode }
   /** The run's agent manager: its model, how far it goes and its limits. */
   manager?: { view: ProcessRunManagerView }
-  /** The run's Supervisor switch: on or off, and the switch while the run is live. */
-  supervisor?: { on: boolean; onSwitch: (enabled: boolean) => void }
   reportText?: string
   /** The whole run tree's chat: open it, and whether it has news. */
   chat?: RunChatButtonProps
@@ -1514,12 +1504,6 @@ export function RunHead({
         trailing={
           <>
             {manager && depth === 0 ? <RunManagerChip view={manager.view} /> : null}
-            {supervisor && depth === 0 ? (
-              <RunSupervisorSwitch
-                on={supervisor.on}
-                {...(stoppable ? { onSwitch: supervisor.onSwitch } : {})}
-              />
-            ) : null}
             <RunModelControl view={modelView} {...(model?.chip ? { chip: model.chip } : {})} />
             <RunTurnLimitChip
               run={run}

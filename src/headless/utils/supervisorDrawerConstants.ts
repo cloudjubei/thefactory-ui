@@ -5,7 +5,6 @@ export const SUPERVISOR_DRAWER_CLOSED: Readonly<SupervisorDrawerState> = { open:
 export const SUPERVISOR_DRAWER_COPY = {
   title: 'Supervisor',
   close: 'Close',
-  openChat: 'Open its chat',
   off: 'Off',
   slots: (working: number, cap: number): string => `${working}/${cap}`,
   buttonLabel: (on: boolean, asks: number): string =>

@@ -1,16 +1,15 @@
 import type {
   ProcessIntegrationMode,
   ProcessManagerInterventionCard,
-  ProcessRunModel,
   WorkScope,
 } from 'thefactory-tools/types'
 
 import type { GetProjectSupervisorResponse, ListStopsResponse } from '../api/generated'
 import type { FullAutoCardView } from './fullAutoCardTypes'
-import type { LaunchAgentPick } from './launchAgentPickTypes'
 import type { ManagerInterventionStanding } from './managerCardsTypes'
+import type { StopFindingView } from './stopFindingTypes'
 
-/** A scope's supervisor as its route answers: the switch, what it did, and its fallback model. */
+/** A scope's supervisor as its route answers: the switch and what it did. */
 export type SupervisorRecord = GetProjectSupervisorResponse
 
 /** One thing the supervisor did, as its record keeps it. */
@@ -38,16 +37,6 @@ export interface SupervisorAnswerView {
   recommended: boolean
 }
 
-/** What the supervisor's agent found on a stop, as its ask card shows it: the line, and the full text to open. */
-export interface SupervisorFindingView {
-  /** The work the stop is about is already built: flagged first. */
-  alreadyBuilt: boolean
-  label: string
-  summary: string
-  /** The full text, when it says more than the line. */
-  why?: string
-}
-
 /** A stop the supervisor hands to the person, with its answers ready. */
 export interface SupervisorAskView {
   key: string
@@ -67,25 +56,15 @@ export interface SupervisorAskView {
   answers: SupervisorAnswerView[]
   /** Tool calls in the run waiting on an approval. */
   toolAsks: number
-  /** What the supervisor's agent found when it looked. */
-  finding?: SupervisorFindingView
+  /** What was found on the stop: the run's manager's finding, else what its plan shows already built. */
+  finding?: StopFindingView
   /** The trigger full auto handed this stop over on, by its label. */
   trigger?: string
-}
-
-/** The Overseer's fallback model, as its chip picks it. */
-export interface SupervisorFallbackView {
-  /** The model set; absent when none is. */
-  model?: ProcessRunModel
-  /** What the chip shows: the model set as a launch pick; nothing picked when none is. */
-  pick: LaunchAgentPick
 }
 
 /** What the person picked while it is on its way, over the record's. */
 export interface SupervisorPanelPicks {
   enabled?: boolean
-  /** A fallback model picked; `null` cleared it. */
-  fallback?: ProcessRunModel | null
   /** Full-auto answers the person undid, by action id, while the undo is on its way. */
   undoing?: readonly string[]
 }
@@ -95,12 +74,6 @@ export interface SupervisorPanelView {
   enabled: boolean
   switchLabel: string
   switchDetail: string
-  /** The model it moves a run to on a credit or rate stop, when one is set. */
-  fallbackLine?: string
-  /** With a fallback set on the Overseer: what else runs on it. */
-  fallbackUses?: string
-  /** The Overseer's only: the fallback model and its picker. */
-  fallback?: SupervisorFallbackView
   /** Newest first, full auto's answers aside. */
   actions: SupervisorActionView[]
   asks: SupervisorAskView[]

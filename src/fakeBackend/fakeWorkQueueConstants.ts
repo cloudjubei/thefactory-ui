@@ -2,6 +2,8 @@
 export const FAKE_WORK_QUEUE_REFUSED = {
   noSupervisorAction: (id: string): string => `No supervisor action ${id} in this scope.`,
   notUndoable: 'Only an answer full auto gave, and not undone yet, can be undone.',
+  removedSupervisorField: (field: string): string =>
+    `\`${field}\` is no longer taken: the supervisor runs by rules alone, and a run's manager has its own model and fallback.`,
   projectNotFound: (projectId: string): string => `Project ${projectId} not found.`,
   groupNotFound: (groupId: string): string => `Group ${groupId} not found.`,
   notProjectStory: (projectId: string, named: string): string =>
@@ -20,3 +22,10 @@ export const FAKE_WORK_QUEUE_REFUSED = {
   noRun: (runId: string): string => `No fake run '${runId}'.`,
   duplicate: (key: string): string => `${key} is already in the queue.`,
 } as const
+
+/** The fields a supervisor's switch no longer takes, refused as the host refuses them. */
+export const FAKE_SUPERVISOR_REMOVED_FIELDS: readonly string[] = [
+  'agent',
+  'agentModel',
+  'fallbackModel',
+]
