@@ -21,6 +21,7 @@ import {
   PARK_NOTE_TOO_LONG,
   REQUEST_PROOF_CHOICES,
   RETRY_NOTE_COPY,
+  RETRY_OPTIONAL_NOTE_COPY,
   SEND_TO_DEVELOPER_NOTE_COPY,
   SEND_TO_DEVELOPER_UNCHECKED_NOTE_COPY,
   WAITING_NOTE_COPY,
@@ -53,26 +54,27 @@ export function choiceTakesNote(choice: ProcessParkAction): boolean {
 
 /**
  * Whether sending an answer opens the note composer first: a choice that takes
- * a note, sent without one — unless it is a ready answer, whose brief is
- * written already, so it goes at once. Pure.
+ * a note, or one its stop offers with an optional note, sent without one —
+ * unless it is a ready answer, whose brief is written already, so it goes at
+ * once. Pure.
  */
 export function parkAnswerOpensNote(
-  offer: Pick<ProcessParkChoice, 'choice' | 'partialProof' | 'preExistingBreak'>,
+  offer: Pick<ProcessParkChoice, 'choice' | 'partialProof' | 'preExistingBreak' | 'noteOptional'>,
   note: string | undefined,
 ): boolean {
   if (note || offer.partialProof || offer.preExistingBreak) return false
-  return choiceTakesNote(offer.choice)
+  return offer.noteOptional === true || choiceTakesNote(offer.choice)
 }
 
 /**
  * The composer's words for a park choice that takes a note: sending work to the developer — from a
  * proving step that could not check when the stop's `offer` needs the note, else from the checks —
- * accepting a dropped change, trying again, declining a permission, deferring a blocked feature,
- * else a request for changes.
+ * accepting a dropped change, trying again — the note optional when the stop's `offer` says so —
+ * declining a permission, deferring a blocked feature, else a request for changes.
  */
 export function parkNoteCopy(
   choice: ProcessParkAction,
-  offer?: Pick<ProcessParkChoice, 'noteRequired'>,
+  offer?: Pick<ProcessParkChoice, 'noteRequired' | 'noteOptional'>,
   /** The stop is a "Watch it live": the note says what the person saw. */
   watched?: boolean,
 ): ParkNoteCopy {
@@ -81,7 +83,7 @@ export function parkNoteCopy(
     return offer?.noteRequired ? SEND_TO_DEVELOPER_UNCHECKED_NOTE_COPY : SEND_TO_DEVELOPER_NOTE_COPY
   }
   if (choice === 'accept-dropped-change') return ACCEPT_DROPPED_NOTE_COPY
-  if (choice === 'retry') return RETRY_NOTE_COPY
+  if (choice === 'retry') return offer?.noteOptional ? RETRY_OPTIONAL_NOTE_COPY : RETRY_NOTE_COPY
   if (choice === 'decline') return DECLINE_NOTE_COPY
   if (choice === 'defer') return DEFER_NOTE_COPY
   return PARK_NOTE_COPY

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { PROCESS_NOTE_MAX_CHARS } from 'thefactory-tools/constants'
-import type { ProcessParkAction } from 'thefactory-tools/types'
+import type { ProcessParkAction, ProcessParkChoice } from 'thefactory-tools/types'
 
 import {
   choiceTakesNote,
@@ -27,6 +27,7 @@ import {
   REQUEST_PROOF_CHOICES,
   TRY_IT_PROOF_KIND,
   RETRY_NOTE_COPY,
+  RETRY_OPTIONAL_NOTE_COPY,
   SEND_TO_DEVELOPER_NOTE_COPY,
   SEND_TO_DEVELOPER_UNCHECKED_NOTE_COPY,
 } from './processParkNoteConstants'
@@ -95,6 +96,15 @@ describe('parkNoteCopy', () => {
     expect(parkNoteCopy('retry', { noteRequired: true })).toBe(RETRY_NOTE_COPY)
   })
 
+  it('says the note is optional when trying again after a stop the step judged', () => {
+    expect(parkNoteCopy('retry', { noteOptional: true })).toBe(RETRY_OPTIONAL_NOTE_COPY)
+    expect(RETRY_OPTIONAL_NOTE_COPY).toEqual({
+      prompt:
+        'What should the agent do differently this time? Optional — why the step stopped goes to it either way.',
+      submitLabel: 'Try again',
+    })
+  })
+
   it('asks what to do differently when a step is tried again with a note', () => {
     expect(parkNoteCopy('retry')).toBe(RETRY_NOTE_COPY)
     expect(RETRY_NOTE_COPY.submitLabel).toBe('Try again')
@@ -137,6 +147,16 @@ describe('parkNoteRequired', () => {
 
   it('sends the checks’ send-back without a note, as the stop offers it', () => {
     expect(parkNoteRequired('send-to-developer', {})).toBe(false)
+  })
+
+  it('sends a retry whose note the stop makes optional without one', () => {
+    const offer: ProcessParkChoice = {
+      choice: 'retry',
+      label: 'Try again',
+      detail: 'Run this step again.',
+      noteOptional: true,
+    }
+    expect(parkNoteRequired('retry', offer)).toBe(false)
   })
 })
 
@@ -346,6 +366,15 @@ describe('parkAnswerOpensNote', () => {
     expect(parkAnswerOpensNote({ choice: 'continue' }, undefined)).toBe(false)
   })
 
+  it('opens the composer for a retry whose stop takes an optional note, sent without one', () => {
+    expect(parkAnswerOpensNote({ choice: 'retry', noteOptional: true }, undefined)).toBe(true)
+  })
+
+  it('sends a retry at once with a note, or when its stop takes none', () => {
+    expect(parkAnswerOpensNote({ choice: 'retry', noteOptional: true }, 'Name it.')).toBe(false)
+    expect(parkAnswerOpensNote({ choice: 'retry' }, undefined)).toBe(false)
+  })
+
   it('sends a ready answer at once: its brief is written', () => {
     expect(parkAnswerOpensNote({ choice: 'more-info', preExistingBreak: brk }, undefined)).toBe(
       false,
@@ -354,6 +383,12 @@ describe('parkAnswerOpensNote', () => {
       parkAnswerOpensNote({ choice: 'send-to-developer', preExistingBreak: brk }, undefined),
     ).toBe(false)
     expect(parkAnswerOpensNote({ choice: 'retry', partialProof: partial }, undefined)).toBe(false)
+    expect(
+      parkAnswerOpensNote(
+        { choice: 'retry', noteOptional: true, partialProof: partial },
+        undefined,
+      ),
+    ).toBe(false)
   })
 })
 
