@@ -20079,151 +20079,120 @@ export type ProcessCleanupRegistration = {
   item: ProcessCleanupItem
 }
 
-export type ProcessStepKind =
-  | 'agent'
-  | 'check'
-  | 'capture'
-  | 'judge'
-  | 'report'
-  | 'gate'
-  | 'process'
-  | 'cleanup'
-  | 'script'
-  | 'action'
-
-export type ProcessScope = 'global' | 'group' | 'project'
-
-export type ProcessGateKind = 'design' | 'live-check' | 'publish' | 'actions' | 'plan'
-
-export type ProjectChecksSelectionMode = 'default' | 'default-plus' | 'select' | 'only'
-
-export type ProjectChecksSelection = {
-  mode: ProjectChecksSelectionMode
-  checkIds?: Array<string>
+export type ProcessManagerBriefingLoad = {
+  runsWorking: number
+  runCap: number
+  runsWaiting: number
+  heavyBusy?: number
+  heavySlots?: number
+  heavyWaiting?: number
+  load1?: number
+  cores?: number
 }
 
-export type ProcessInputExpansion = {
-  input: string
+export type ProcessManagerBriefingCheckHolder = {
+  title: string
+  reason?: string
+  runId?: string
+  since: number
+  waitingForMachine?: boolean
 }
 
-export type ProcessStepExpansion = 'features' | ProcessInputExpansion
+export type ProcessManagerBriefingCheckLine = {
+  holder?: {
+    title: string
+    reason?: string
+    runId?: string
+    since: number
+    waitingForMachine?: boolean
+  }
+  waiting: number
+}
 
-export type ProcessInputCondition = {
-  input: string
-  is: string
+export type ProcessManagerBriefingLogin = {
+  cli: string
+  name: string
+  authenticated?: boolean
+}
+
+export type SupervisorSandbox = {
+  docker: boolean
+  images: {
+    [key: string]: boolean
+  }
+}
+
+export type ProcessManagerBriefingEnvironment = {
+  load?: {
+    runsWorking: number
+    runCap: number
+    runsWaiting: number
+    heavyBusy?: number
+    heavySlots?: number
+    heavyWaiting?: number
+    load1?: number
+    cores?: number
+  }
+  checkLine?: {
+    holder?: {
+      title: string
+      reason?: string
+      runId?: string
+      since: number
+      waitingForMachine?: boolean
+    }
+    waiting: number
+  }
+  sandbox?: {
+    docker: boolean
+    images: {
+      [key: string]: boolean
+    }
+  }
+  logins?: Array<ProcessManagerBriefingLogin>
+}
+
+export type ProcessManagerBriefingBaseLogCommit = {
+  hash: string
+  subject: string
+  authorDate: number
+}
+
+export type ProcessRunMembership = {
+  groupId?: string
+  alsoProjectIds?: Array<string>
 }
 
 export type ToolsScope = 'project' | 'group'
-
-export type ToolsFileRef = {
-  tools: ToolsScope
-  path: string
-}
-
-export type ProcessScriptStepConfig = {
-  note?: string
-  tools?: {
-    tools: ToolsScope
-    path: string
-  }
-  inputs?: {
-    [key: string]: string
-  }
-  takeOverAgentType?: string
-  memory?: string
-}
-
-export type ProcessGateAction = {
-  id: string
-  label: string
-  detail: string
-  primary?: true
-  editsText?: true
-}
-
-export type ProcessStepAfterAction = {
-  gate: string
-  actions: Array<string>
-}
-
-export type ProcessStep = {
-  id: string
-  name: string
-  kind: ProcessStepKind
-  route?: {
-    subject: string
-    phase: 'before' | 'after'
-    steps: Array<MobileCaptureRouteStep>
-  }
-  saveRoute?: boolean
-  description?: string
-  enabled?: boolean
-  agentType?: string
-  restrictNoteReads?: boolean
-  slot?: 'implementer' | 'verifier'
-  gateKind?: 'design' | 'live-check' | 'publish' | 'actions' | 'plan'
-  liveCheck?: {
-    mode: LiveCheckMode
-    beforeAndAfter?: boolean
-  }
-  waitsForWork?: true
-  checks?: {
-    mode: ProjectChecksSelectionMode
-    checkIds?: Array<string>
-  }
-  processId?: string
-  processFromInput?: string
-  expand?:
-    | 'features'
-    | {
-        input: string
-      }
-  onlyWhenSentBack?: boolean
-  produces?: Array<string>
-  mayChangeNothing?: boolean
-  checksStoryReadiness?: true
-  cleanupPathsOnly?: boolean
-  serveVariant?: boolean
-  runsWhen?: {
-    input: string
-    is: string
-  }
-  script?: {
-    note?: string
-    tools?: {
-      tools: ToolsScope
-      path: string
-    }
-    inputs?: {
-      [key: string]: string
-    }
-    takeOverAgentType?: string
-    memory?: string
-  }
-  documents?: Array<string>
-  documentSection?: Array<string>
-  inChat?: true
-  gateActions?: Array<ProcessGateAction>
-  actionOf?: string
-  afterAction?: {
-    gate: string
-    actions: Array<string>
-  }
-  onlyWhenAsked?: true
-}
-
-export type ProcessSubject = {
-  kind: 'feature'
-  id: string
-  title: string
-  work?: 'design'
-}
 
 export type ToolsPin = {
   scope: ToolsScope
   owner: ToolsOwner
   toolsProjectId: string
   commit: string
+}
+
+export type WorkScopeProject = {
+  kind: 'project'
+  projectId: string
+}
+
+export type WorkScopeGroup = {
+  kind: 'group'
+  groupId: string
+}
+
+export type WorkScope = WorkScopeProject | WorkScopeGroup
+
+export type ProcessTicketReviewSubject = {
+  groupId: string
+  ticketKey: string
+  round: number
+}
+
+export type ToolsFileRef = {
+  tools: ToolsScope
+  path: string
 }
 
 export type ToolsFileResolution = {
@@ -20277,129 +20246,57 @@ export type ProcessVariantSubject = {
   }
 }
 
-export type ProcessPlanStep = {
-  id: string
-  name: string
-  kind:
-    | 'agent'
-    | 'check'
-    | 'capture'
-    | 'judge'
-    | 'report'
-    | 'gate'
-    | 'process'
-    | 'cleanup'
-    | 'script'
-    | 'action'
-  route?: {
-    subject: string
-    phase: 'before' | 'after'
-    steps: Array<MobileCaptureRouteStep>
-  }
-  saveRoute?: boolean
-  description?: string
-  enabled?: boolean
-  agentType?: string
-  restrictNoteReads?: boolean
-  slot?: 'implementer' | 'verifier'
-  gateKind?: 'design' | 'live-check' | 'publish' | 'actions' | 'plan'
-  liveCheck?: {
-    mode: LiveCheckMode
-    beforeAndAfter?: boolean
-  }
-  waitsForWork?: true
-  checks?: {
-    mode: ProjectChecksSelectionMode
-    checkIds?: Array<string>
-  }
-  processId?: string
-  processFromInput?: string
-  expand?:
-    | 'features'
-    | {
-        input: string
-      }
-  onlyWhenSentBack?: boolean
-  produces?: Array<string>
-  mayChangeNothing?: boolean
-  checksStoryReadiness?: true
-  cleanupPathsOnly?: boolean
-  serveVariant?: boolean
-  runsWhen?: {
-    input: string
-    is: string
-  }
-  script?: {
-    note?: string
-    tools?: {
-      tools: ToolsScope
-      path: string
-    }
-    inputs?: {
-      [key: string]: string
-    }
-    takeOverAgentType?: string
-    memory?: string
-  }
-  documents?: Array<string>
-  documentSection?: Array<string>
-  inChat?: true
-  gateActions?: Array<ProcessGateAction>
-  actionOf?: string
-  afterAction?: {
-    gate: string
-    actions: Array<string>
-  }
-  onlyWhenAsked?: true
-  sourceStepId?: string
-  boundProcessId?: string
-  processBoundAtLaunch?: boolean
-  agentDefinition?: {
-    version?: number
-    id: string
-    label: string
-    description?: string
-    scope: AgentTypeScope
-    baseRole: AgentRunType
-    brief?: string
-    briefMode?: 'append' | 'replace'
-    proves?: false
-    tools?: Array<string>
-    restrictNoteReads?: boolean
-    contextDocs: Array<string>
-  }
-  subject?: ProcessSubject | ProcessVariantSubject
-  fanOut?: string
-  agentRole?:
-    | 'developer'
-    | 'developer-verifier'
-    | 'verifier'
-    | 'capture'
-    | 'tester'
-    | 'judge'
-    | 'remedy'
-    | 'report'
-    | 'analyst'
-    | 'designer'
-    | 'fixer'
-    | 'planner'
-  agentProves?: false
+export type UiServedPatch = {
+  summary: string
+  files: Array<string>
 }
 
-export type ProcessStepOutcome =
-  | 'passed'
-  | 'failed'
-  | 'unchecked'
-  | 'waiting'
-  | 'skipped'
-  | 'errored'
+export type UiServedStackPart = {
+  role: string
+  project: string
+  appId: string
+  url: string
+  ref: string
+  sha: string
+  patch?: {
+    summary: string
+    files: Array<string>
+  }
+  warnings?: Array<string>
+  reusedBuild?: true
+  checkoutDir?: string
+}
 
-export type ProcessLoop = {
-  id: string
-  from: string
-  to: string
-  when: Array<ProcessStepOutcome>
-  maxIterations: number
+export type UiStackStartResult = {
+  ok: boolean
+  ran: string
+  output: string
+}
+
+export type UiServedStack = {
+  url: string
+  parts: Array<UiServedStackPart>
+  start?: {
+    ok: boolean
+    ran: string
+    output: string
+  }
+}
+
+export type ProcessWorkBranchStack = {
+  runId: string
+  branch: string
+}
+
+export type ProcessWorkBranch = {
+  name: string
+  baseSha: string
+  baseRef: string
+  stackedOn?: {
+    runId: string
+    branch: string
+  }
+  shadow?: boolean
 }
 
 export type ProcessIntegrationIdentity = {
@@ -20609,6 +20506,392 @@ export type ProcessRunIntegration = {
   }
   calmRetried?: true
   at: number
+}
+
+export type ProcessRunPullRequest = {
+  url: string
+  number: number
+  provider: string
+}
+
+export type ProcessRunPublicationStatus = 'open' | 'merged' | 'closed'
+
+export type ProcessRunPublication = {
+  remoteBranch: string
+  localBranch: string
+  sha: string
+  onto: string
+  adopted?: true
+  broughtInSha?: string
+  workSha?: string
+  pullRequest?: {
+    url: string
+    number: number
+    provider: string
+  }
+  status: ProcessRunPublicationStatus
+  at: number
+}
+
+export type ProcessGroupLegBranch = {
+  legId: string
+  projectId: string
+  runId: string
+  branch: string
+  baseRef: string
+  tip?: string
+  change?: string
+  heldAt: number
+}
+
+export type ProcessGroupContractTarget = {
+  ref: string
+  sha: string
+}
+
+export type ProcessGroupContractMissing = {
+  count: number
+  commits: Array<{
+    sha: string
+    subject: string
+  }>
+}
+
+export type ProcessGroupContractRefresh = {
+  key: string
+  provider: ProcessGroupLegBranch & {
+    tip: string
+  }
+  target: ProcessGroupContractTarget
+  missing: ProcessGroupContractMissing
+}
+
+export type ProcessGroupContractRefreshRecord = {
+  refresh: ProcessGroupContractRefresh
+  by: 'person' | 'policy'
+  at: number
+  acknowledgedAt?: number
+  error?: string
+}
+
+export type ProcessRunContractRefresh = {
+  authorization: ProcessGroupContractRefreshRecord
+  checkStepId: string
+  mergedSha?: string
+  generatedSha?: string
+  checkedSha?: string
+}
+
+export type ProcessRunAlreadyMet = {
+  baseRef: string
+  sha: string
+  summary: string
+  at: number
+}
+
+export type ProcessRunClosedKind = 'resolved' | 'not-needed'
+
+export type ProcessRunEndedAs = {
+  status: 'failed' | 'cancelled'
+  endedAt?: number
+  error?: string
+}
+
+export type ProcessRunClosedAs = {
+  kind: ProcessRunClosedKind
+  summary: string
+  note?: string
+  at: number
+  endedAs?: {
+    status: 'failed' | 'cancelled'
+    endedAt?: number
+    error?: string
+  }
+} & (
+  | {
+      decidedBy?: 'person'
+      decidedVia?: ProcessDecisionClient | 'chat' | 'feature-question' | 'design' | 'settings'
+    }
+  | {
+      decidedBy?: 'agent'
+      decidedVia?: 'tool'
+      toolName?: string
+      chatContextId?: string
+    }
+  | {
+      decidedBy?: 'manager'
+      decidedVia?: 'manager'
+      toolName?: string
+      chatContextId?: string
+    }
+  | {
+      decidedBy?: 'agent'
+      decidedVia?: 'api'
+      agent?: string
+      instruction?: string
+    }
+  | {
+      decidedBy?: 'process'
+      decidedVia?: 'process'
+    }
+)
+
+export type ProcessScope = 'global' | 'group' | 'project'
+
+export type ProcessStepKind =
+  | 'agent'
+  | 'check'
+  | 'capture'
+  | 'judge'
+  | 'report'
+  | 'gate'
+  | 'process'
+  | 'cleanup'
+  | 'script'
+  | 'action'
+
+export type ProcessGateKind = 'design' | 'live-check' | 'publish' | 'actions' | 'plan'
+
+export type ProjectChecksSelectionMode = 'default' | 'default-plus' | 'select' | 'only'
+
+export type ProjectChecksSelection = {
+  mode: ProjectChecksSelectionMode
+  checkIds?: Array<string>
+}
+
+export type ProcessInputExpansion = {
+  input: string
+}
+
+export type ProcessStepExpansion = 'features' | ProcessInputExpansion
+
+export type ProcessInputCondition = {
+  input: string
+  is: string
+}
+
+export type ProcessScriptStepConfig = {
+  note?: string
+  tools?: {
+    tools: ToolsScope
+    path: string
+  }
+  inputs?: {
+    [key: string]: string
+  }
+  takeOverAgentType?: string
+  memory?: string
+}
+
+export type ProcessGateAction = {
+  id: string
+  label: string
+  detail: string
+  primary?: true
+  editsText?: true
+}
+
+export type ProcessStepAfterAction = {
+  gate: string
+  actions: Array<string>
+}
+
+export type ProcessStep = {
+  id: string
+  name: string
+  kind: ProcessStepKind
+  route?: {
+    subject: string
+    phase: 'before' | 'after'
+    steps: Array<MobileCaptureRouteStep>
+  }
+  saveRoute?: boolean
+  description?: string
+  enabled?: boolean
+  agentType?: string
+  restrictNoteReads?: boolean
+  slot?: 'implementer' | 'verifier'
+  gateKind?: 'design' | 'live-check' | 'publish' | 'actions' | 'plan'
+  liveCheck?: {
+    mode: LiveCheckMode
+    beforeAndAfter?: boolean
+  }
+  waitsForWork?: true
+  checks?: {
+    mode: ProjectChecksSelectionMode
+    checkIds?: Array<string>
+  }
+  processId?: string
+  processFromInput?: string
+  expand?:
+    | 'features'
+    | {
+        input: string
+      }
+  onlyWhenSentBack?: boolean
+  produces?: Array<string>
+  mayChangeNothing?: boolean
+  checksStoryReadiness?: true
+  cleanupPathsOnly?: boolean
+  serveVariant?: boolean
+  runsWhen?: {
+    input: string
+    is: string
+  }
+  script?: {
+    note?: string
+    tools?: {
+      tools: ToolsScope
+      path: string
+    }
+    inputs?: {
+      [key: string]: string
+    }
+    takeOverAgentType?: string
+    memory?: string
+  }
+  documents?: Array<string>
+  documentSection?: Array<string>
+  inChat?: true
+  gateActions?: Array<ProcessGateAction>
+  actionOf?: string
+  afterAction?: {
+    gate: string
+    actions: Array<string>
+  }
+  onlyWhenAsked?: true
+}
+
+export type ProcessSubject = {
+  kind: 'feature'
+  id: string
+  title: string
+  work?: 'design'
+}
+
+export type ProcessPlanStep = {
+  id: string
+  name: string
+  kind:
+    | 'agent'
+    | 'check'
+    | 'capture'
+    | 'judge'
+    | 'report'
+    | 'gate'
+    | 'process'
+    | 'cleanup'
+    | 'script'
+    | 'action'
+  route?: {
+    subject: string
+    phase: 'before' | 'after'
+    steps: Array<MobileCaptureRouteStep>
+  }
+  saveRoute?: boolean
+  description?: string
+  enabled?: boolean
+  agentType?: string
+  restrictNoteReads?: boolean
+  slot?: 'implementer' | 'verifier'
+  gateKind?: 'design' | 'live-check' | 'publish' | 'actions' | 'plan'
+  liveCheck?: {
+    mode: LiveCheckMode
+    beforeAndAfter?: boolean
+  }
+  waitsForWork?: true
+  checks?: {
+    mode: ProjectChecksSelectionMode
+    checkIds?: Array<string>
+  }
+  processId?: string
+  processFromInput?: string
+  expand?:
+    | 'features'
+    | {
+        input: string
+      }
+  onlyWhenSentBack?: boolean
+  produces?: Array<string>
+  mayChangeNothing?: boolean
+  checksStoryReadiness?: true
+  cleanupPathsOnly?: boolean
+  serveVariant?: boolean
+  runsWhen?: {
+    input: string
+    is: string
+  }
+  script?: {
+    note?: string
+    tools?: {
+      tools: ToolsScope
+      path: string
+    }
+    inputs?: {
+      [key: string]: string
+    }
+    takeOverAgentType?: string
+    memory?: string
+  }
+  documents?: Array<string>
+  documentSection?: Array<string>
+  inChat?: true
+  gateActions?: Array<ProcessGateAction>
+  actionOf?: string
+  afterAction?: {
+    gate: string
+    actions: Array<string>
+  }
+  onlyWhenAsked?: true
+  sourceStepId?: string
+  boundProcessId?: string
+  processBoundAtLaunch?: boolean
+  agentDefinition?: {
+    version?: number
+    id: string
+    label: string
+    description?: string
+    scope: AgentTypeScope
+    baseRole: AgentRunType
+    brief?: string
+    briefMode?: 'append' | 'replace'
+    proves?: false
+    tools?: Array<string>
+    restrictNoteReads?: boolean
+    contextDocs: Array<string>
+  }
+  subject?: ProcessSubject | ProcessVariantSubject
+  fanOut?: string
+  agentRole?:
+    | 'developer'
+    | 'developer-verifier'
+    | 'verifier'
+    | 'capture'
+    | 'tester'
+    | 'judge'
+    | 'remedy'
+    | 'report'
+    | 'analyst'
+    | 'designer'
+    | 'fixer'
+    | 'planner'
+  agentProves?: false
+}
+
+export type ProcessStepOutcome =
+  | 'passed'
+  | 'failed'
+  | 'unchecked'
+  | 'waiting'
+  | 'skipped'
+  | 'errored'
+
+export type ProcessLoop = {
+  id: string
+  from: string
+  to: string
+  when: Array<ProcessStepOutcome>
+  maxIterations: number
 }
 
 export type ProcessRunReopening = {
@@ -20939,219 +21222,17 @@ export type ProcessPlan = {
   inputs?: Array<ProcessInput>
 }
 
-export type ProcessAttemptDefinitions = {
-  processId: string
-  processVersion: number
-  processScope: ProcessScope
-  step: ProcessPlanStep
-}
+export type ProcessRunStatus =
+  | 'pending'
+  | 'running'
+  | 'parked'
+  | 'succeeded'
+  | 'failed'
+  | 'cancelled'
 
-export type ProcessNodeRunRef = {
-  runId: string
-  agentRunId?: string
-  chatContextId?: string
-  runner?: 'api' | 'cli'
-  liveRunId?: string
-}
-
-export type ProcessWaitingKind = 'permission' | 'question' | 'blocker'
-
-export type ProcessWaitingRequest = {
-  actionId: string
-  actionKind: string
-  toolName?: string
-  host?: string
-  packageName?: string
-  ecosystem?: string
-  url?: string
-  args?: {
-    [key: string]: unknown
-  }
-}
-
-export type ProcessWaitingItemAnswer = {
-  choice: ProcessResumeChoice | 'decline'
-  note?: string
-  at: number
-} & (
-  | {
-      decidedBy?: 'person'
-      decidedVia?: ProcessDecisionClient | 'chat' | 'feature-question' | 'design' | 'settings'
-    }
-  | {
-      decidedBy?: 'agent'
-      decidedVia?: 'tool'
-      toolName?: string
-      chatContextId?: string
-    }
-  | {
-      decidedBy?: 'manager'
-      decidedVia?: 'manager'
-      toolName?: string
-      chatContextId?: string
-    }
-  | {
-      decidedBy?: 'agent'
-      decidedVia?: 'api'
-      agent?: string
-      instruction?: string
-    }
-  | {
-      decidedBy?: 'process'
-      decidedVia?: 'process'
-    }
-)
-
-export type ProcessWaitingItem = {
-  title: string
-  detail: string
-  request: ProcessWaitingRequest
-  answer?: {
-    choice: ProcessResumeChoice | 'decline'
-    note?: string
-    at: number
-  } & (
-    | {
-        decidedBy?: 'person'
-        decidedVia?: ProcessDecisionClient | 'chat' | 'feature-question' | 'design' | 'settings'
-      }
-    | {
-        decidedBy?: 'agent'
-        decidedVia?: 'tool'
-        toolName?: string
-        chatContextId?: string
-      }
-    | {
-        decidedBy?: 'manager'
-        decidedVia?: 'manager'
-        toolName?: string
-        chatContextId?: string
-      }
-    | {
-        decidedBy?: 'agent'
-        decidedVia?: 'api'
-        agent?: string
-        instruction?: string
-      }
-    | {
-        decidedBy?: 'process'
-        decidedVia?: 'process'
-      }
-  )
-}
-
-export type ProcessWaitingAskOption = {
-  label: string
-  kind?: 'defer' | 'release' | 'point-at' | 'other'
-}
-
-export type ProcessWaitingDelegation = {
-  chatContextId: string
-  topicId: string
-  at: number
-}
-
-export type ProcessAgentPauseCause = 'asleep' | 'cli-stopped' | 'host-lost'
-
-export type ProcessPreExistingBreakSource = 'checks' | 'developer' | 'known-flake'
-
-export type ProcessPreExistingBreak = {
-  source: ProcessPreExistingBreakSource
-  checks: Array<string>
-  files: Array<string>
-  baseRef: string
-  baseSha?: string
-  headline: string
-  tests?: Array<string>
-  failedAgainAlone?: Array<string>
-}
-
-export type ProcessOutsideArrival = {
-  title: string
-  detail: string
-  carryOnLabel: string
-  at: number
-}
-
-export type ProcessOutsideWait = {
-  awaits: string
-  arrived?: {
-    title: string
-    detail: string
-    carryOnLabel: string
-    at: number
-  }
-}
-
-export type ProcessWaitingAsk = {
-  kind: ProcessWaitingKind
-  agent: string
-  title: string
-  detail: string
-  request?: {
-    actionId: string
-    actionKind: string
-    toolName?: string
-    host?: string
-    packageName?: string
-    ecosystem?: string
-    url?: string
-    args?: {
-      [key: string]: unknown
-    }
-  }
-  items?: Array<ProcessWaitingItem>
-  featureQuestionId?: string
-  options?: Array<ProcessWaitingAskOption>
-  runRef?: {
-    runId: string
-    agentRunId?: string
-    chatContextId?: string
-    runner?: 'api' | 'cli'
-    liveRunId?: string
-  }
-  delegatedTo?: {
-    chatContextId: string
-    topicId: string
-    at: number
-  }
-  agentFailed?: true
-  failureKind?:
-    | 'auth-expired'
-    | 'rate-limited'
-    | 'quota-exceeded'
-    | 'account-disabled'
-    | 'model-unavailable'
-    | 'provider-error'
-    | 'network-unreachable'
-    | 'sandbox-killed'
-    | 'tool-protocol'
-    | 'native-tool-used'
-    | 'launch-failed'
-    | 'sandbox-unavailable'
-    | 'sandbox-image-missing'
-    | 'idle-timeout'
-    | 'unknown'
-  agentPause?: 'asleep' | 'cli-stopped' | 'host-lost'
-  preExistingBreak?: {
-    source: ProcessPreExistingBreakSource
-    checks: Array<string>
-    files: Array<string>
-    baseRef: string
-    baseSha?: string
-    headline: string
-    tests?: Array<string>
-    failedAgainAlone?: Array<string>
-  }
-  outside?: {
-    awaits: string
-    arrived?: {
-      title: string
-      detail: string
-      carryOnLabel: string
-      at: number
-    }
-  }
+export type ProcessRunCursor = {
+  stepId: string
+  iteration: number
 }
 
 export type ProcessChecksScopeAsk = 'full'
@@ -21365,6 +21446,394 @@ export type ProcessBaseCatchUp = {
   }
 }
 
+export type ProcessPendingEntry = {
+  cursor: ProcessRunCursor
+  viaLoopId?: string
+  continuesEntryId?: string
+  retryMode?: 'continue' | 'fresh'
+  resumesEntryId?: string
+  rechecksEntryId?: string
+  checksScope?: 'full'
+  gateChecksFor?: string
+  baseCatchUpFor?: {
+    before: ProcessBaseCatchUpPoint
+    stepId: string
+    baseSha: string
+    approval?: {
+      decision?:
+        | {
+            decidedBy: 'person'
+            decidedVia: ProcessPersonDecisionVia
+          }
+        | {
+            decidedBy: 'agent'
+            decidedVia: 'tool'
+            toolName: string
+            chatContextId: string
+          }
+        | {
+            decidedBy: 'manager'
+            decidedVia: 'manager'
+            toolName: string
+            chatContextId: string
+          }
+        | DelegatedDecision
+        | {
+            decidedBy: 'process'
+            decidedVia: 'process'
+          }
+      byHost?: {
+        because: string
+        recheck?: 'built-on'
+        calm?: true
+        fullAuto?: true
+      }
+      bringInPushed?: true
+    }
+  }
+  readinessOnly?: true
+  answersEntryId?: string
+}
+
+export type ProcessCheckoutWork = {
+  worktreePath: string
+  branch: string
+  paths: Array<string>
+}
+
+export type ProcessTransition =
+  | {
+      kind: 'enter'
+      cursor: ProcessRunCursor
+      viaLoopId?: string
+      continuesEntryId?: string
+      retryMode?: 'continue' | 'fresh'
+      resumesEntryId?: string
+      rechecksEntryId?: string
+      checksScope?: 'full'
+      gateChecksFor?: string
+      baseCatchUpFor?: {
+        before: ProcessBaseCatchUpPoint
+        stepId: string
+        baseSha: string
+        approval?: {
+          decision?:
+            | {
+                decidedBy: 'person'
+                decidedVia: ProcessPersonDecisionVia
+              }
+            | {
+                decidedBy: 'agent'
+                decidedVia: 'tool'
+                toolName: string
+                chatContextId: string
+              }
+            | {
+                decidedBy: 'manager'
+                decidedVia: 'manager'
+                toolName: string
+                chatContextId: string
+              }
+            | DelegatedDecision
+            | {
+                decidedBy: 'process'
+                decidedVia: 'process'
+              }
+          byHost?: {
+            because: string
+            recheck?: 'built-on'
+            calm?: true
+            fullAuto?: true
+          }
+          bringInPushed?: true
+        }
+      }
+      readinessOnly?: true
+      answersEntryId?: string
+    }
+  | {
+      kind: 'finished'
+    }
+  | {
+      kind: 'parked'
+      reason: ProcessParkReason
+      stepId?: string
+      loopId?: string
+      pending?: {
+        cursor: ProcessRunCursor
+        viaLoopId?: string
+        continuesEntryId?: string
+        retryMode?: 'continue' | 'fresh'
+        resumesEntryId?: string
+        rechecksEntryId?: string
+        checksScope?: 'full'
+        gateChecksFor?: string
+        baseCatchUpFor?: {
+          before: ProcessBaseCatchUpPoint
+          stepId: string
+          baseSha: string
+          approval?: {
+            decision?:
+              | {
+                  decidedBy: 'person'
+                  decidedVia: ProcessPersonDecisionVia
+                }
+              | {
+                  decidedBy: 'agent'
+                  decidedVia: 'tool'
+                  toolName: string
+                  chatContextId: string
+                }
+              | {
+                  decidedBy: 'manager'
+                  decidedVia: 'manager'
+                  toolName: string
+                  chatContextId: string
+                }
+              | DelegatedDecision
+              | {
+                  decidedBy: 'process'
+                  decidedVia: 'process'
+                }
+            byHost?: {
+              because: string
+              recheck?: 'built-on'
+              calm?: true
+              fullAuto?: true
+            }
+            bringInPushed?: true
+          }
+        }
+        readinessOnly?: true
+        answersEntryId?: string
+      }
+      message?: string
+      waitingOn?: Array<string>
+      waitsOnCheckout?: {
+        worktreePath: string
+        branch: string
+        paths: Array<string>
+      }
+    }
+  | {
+      kind: 'cancelled'
+    }
+
+export type ProcessWaitingKind = 'permission' | 'question' | 'blocker'
+
+export type ProcessWaitingRequest = {
+  actionId: string
+  actionKind: string
+  toolName?: string
+  host?: string
+  packageName?: string
+  ecosystem?: string
+  url?: string
+  args?: {
+    [key: string]: unknown
+  }
+}
+
+export type ProcessWaitingItemAnswer = {
+  choice: ProcessResumeChoice | 'decline'
+  note?: string
+  at: number
+} & (
+  | {
+      decidedBy?: 'person'
+      decidedVia?: ProcessDecisionClient | 'chat' | 'feature-question' | 'design' | 'settings'
+    }
+  | {
+      decidedBy?: 'agent'
+      decidedVia?: 'tool'
+      toolName?: string
+      chatContextId?: string
+    }
+  | {
+      decidedBy?: 'manager'
+      decidedVia?: 'manager'
+      toolName?: string
+      chatContextId?: string
+    }
+  | {
+      decidedBy?: 'agent'
+      decidedVia?: 'api'
+      agent?: string
+      instruction?: string
+    }
+  | {
+      decidedBy?: 'process'
+      decidedVia?: 'process'
+    }
+)
+
+export type ProcessWaitingItem = {
+  title: string
+  detail: string
+  request: ProcessWaitingRequest
+  answer?: {
+    choice: ProcessResumeChoice | 'decline'
+    note?: string
+    at: number
+  } & (
+    | {
+        decidedBy?: 'person'
+        decidedVia?: ProcessDecisionClient | 'chat' | 'feature-question' | 'design' | 'settings'
+      }
+    | {
+        decidedBy?: 'agent'
+        decidedVia?: 'tool'
+        toolName?: string
+        chatContextId?: string
+      }
+    | {
+        decidedBy?: 'manager'
+        decidedVia?: 'manager'
+        toolName?: string
+        chatContextId?: string
+      }
+    | {
+        decidedBy?: 'agent'
+        decidedVia?: 'api'
+        agent?: string
+        instruction?: string
+      }
+    | {
+        decidedBy?: 'process'
+        decidedVia?: 'process'
+      }
+  )
+}
+
+export type ProcessWaitingAskOption = {
+  label: string
+  kind?: 'defer' | 'release' | 'point-at' | 'other'
+}
+
+export type ProcessNodeRunRef = {
+  runId: string
+  agentRunId?: string
+  chatContextId?: string
+  runner?: 'api' | 'cli'
+  liveRunId?: string
+}
+
+export type ProcessWaitingDelegation = {
+  chatContextId: string
+  topicId: string
+  at: number
+}
+
+export type ProcessAgentPauseCause = 'asleep' | 'cli-stopped' | 'host-lost'
+
+export type ProcessPreExistingBreakSource = 'checks' | 'developer' | 'known-flake'
+
+export type ProcessPreExistingBreak = {
+  source: ProcessPreExistingBreakSource
+  checks: Array<string>
+  files: Array<string>
+  baseRef: string
+  baseSha?: string
+  headline: string
+  tests?: Array<string>
+  failedAgainAlone?: Array<string>
+}
+
+export type ProcessOutsideArrival = {
+  title: string
+  detail: string
+  carryOnLabel: string
+  at: number
+}
+
+export type ProcessOutsideWait = {
+  awaits: string
+  arrived?: {
+    title: string
+    detail: string
+    carryOnLabel: string
+    at: number
+  }
+}
+
+export type ProcessWaitingAsk = {
+  kind: ProcessWaitingKind
+  agent: string
+  title: string
+  detail: string
+  request?: {
+    actionId: string
+    actionKind: string
+    toolName?: string
+    host?: string
+    packageName?: string
+    ecosystem?: string
+    url?: string
+    args?: {
+      [key: string]: unknown
+    }
+  }
+  items?: Array<ProcessWaitingItem>
+  featureQuestionId?: string
+  options?: Array<ProcessWaitingAskOption>
+  runRef?: {
+    runId: string
+    agentRunId?: string
+    chatContextId?: string
+    runner?: 'api' | 'cli'
+    liveRunId?: string
+  }
+  delegatedTo?: {
+    chatContextId: string
+    topicId: string
+    at: number
+  }
+  agentFailed?: true
+  failureKind?:
+    | 'auth-expired'
+    | 'rate-limited'
+    | 'quota-exceeded'
+    | 'account-disabled'
+    | 'model-unavailable'
+    | 'provider-error'
+    | 'network-unreachable'
+    | 'sandbox-killed'
+    | 'tool-protocol'
+    | 'native-tool-used'
+    | 'launch-failed'
+    | 'sandbox-unavailable'
+    | 'sandbox-image-missing'
+    | 'idle-timeout'
+    | 'unknown'
+  agentPause?: 'asleep' | 'cli-stopped' | 'host-lost'
+  preExistingBreak?: {
+    source: ProcessPreExistingBreakSource
+    checks: Array<string>
+    files: Array<string>
+    baseRef: string
+    baseSha?: string
+    headline: string
+    tests?: Array<string>
+    failedAgainAlone?: Array<string>
+  }
+  outside?: {
+    awaits: string
+    arrived?: {
+      title: string
+      detail: string
+      carryOnLabel: string
+      at: number
+    }
+  }
+}
+
+export type ProcessAttemptDefinitions = {
+  processId: string
+  processVersion: number
+  processScope: ProcessScope
+  step: ProcessPlanStep
+}
+
 export type ProcessProofPlanChange = {
   featureId?: string
   stepId?: string
@@ -21482,6 +21951,280 @@ export type ProcessEntryOverride = {
     text?: string
   }
 }
+
+export type ProcessAnswerFailed = {
+  choice: ProcessResumeChoice
+  error: string
+  message: string
+  at: number
+}
+
+export type ProcessPark = {
+  reason: ProcessParkReason
+  stepId?: string
+  loopId?: string
+  message: string
+  parkedAt: number
+  pending?: {
+    cursor: ProcessRunCursor
+    viaLoopId?: string
+    continuesEntryId?: string
+    retryMode?: 'continue' | 'fresh'
+    resumesEntryId?: string
+    rechecksEntryId?: string
+    checksScope?: 'full'
+    gateChecksFor?: string
+    baseCatchUpFor?: {
+      before: ProcessBaseCatchUpPoint
+      stepId: string
+      baseSha: string
+      approval?: {
+        decision?:
+          | {
+              decidedBy: 'person'
+              decidedVia: ProcessPersonDecisionVia
+            }
+          | {
+              decidedBy: 'agent'
+              decidedVia: 'tool'
+              toolName: string
+              chatContextId: string
+            }
+          | {
+              decidedBy: 'manager'
+              decidedVia: 'manager'
+              toolName: string
+              chatContextId: string
+            }
+          | DelegatedDecision
+          | {
+              decidedBy: 'process'
+              decidedVia: 'process'
+            }
+        byHost?: {
+          because: string
+          recheck?: 'built-on'
+          calm?: true
+          fullAuto?: true
+        }
+        bringInPushed?: true
+      }
+    }
+    readinessOnly?: true
+    answersEntryId?: string
+  }
+  ask?: {
+    kind: ProcessWaitingKind
+    agent: string
+    title: string
+    detail: string
+    request?: {
+      actionId: string
+      actionKind: string
+      toolName?: string
+      host?: string
+      packageName?: string
+      ecosystem?: string
+      url?: string
+      args?: {
+        [key: string]: unknown
+      }
+    }
+    items?: Array<ProcessWaitingItem>
+    featureQuestionId?: string
+    options?: Array<ProcessWaitingAskOption>
+    runRef?: {
+      runId: string
+      agentRunId?: string
+      chatContextId?: string
+      runner?: 'api' | 'cli'
+      liveRunId?: string
+    }
+    delegatedTo?: {
+      chatContextId: string
+      topicId: string
+      at: number
+    }
+    agentFailed?: true
+    failureKind?:
+      | 'auth-expired'
+      | 'rate-limited'
+      | 'quota-exceeded'
+      | 'account-disabled'
+      | 'model-unavailable'
+      | 'provider-error'
+      | 'network-unreachable'
+      | 'sandbox-killed'
+      | 'tool-protocol'
+      | 'native-tool-used'
+      | 'launch-failed'
+      | 'sandbox-unavailable'
+      | 'sandbox-image-missing'
+      | 'idle-timeout'
+      | 'unknown'
+    agentPause?: 'asleep' | 'cli-stopped' | 'host-lost'
+    preExistingBreak?: {
+      source: ProcessPreExistingBreakSource
+      checks: Array<string>
+      files: Array<string>
+      baseRef: string
+      baseSha?: string
+      headline: string
+      tests?: Array<string>
+      failedAgainAlone?: Array<string>
+    }
+    outside?: {
+      awaits: string
+      arrived?: {
+        title: string
+        detail: string
+        carryOnLabel: string
+        at: number
+      }
+    }
+  }
+  questionGrantId?: string
+  stepInFlight?: boolean
+  childRunId?: string
+  childStepKind?:
+    | 'agent'
+    | 'check'
+    | 'capture'
+    | 'judge'
+    | 'report'
+    | 'gate'
+    | 'process'
+    | 'cleanup'
+    | 'script'
+    | 'action'
+  baseConflict?: {
+    baseRef: string
+    baseSha: string
+    commits: number
+    paths: Array<string>
+    workSha?: string
+    keptOneSide?: Array<ProcessKeptOneSide>
+    lostExports?: Array<CodeIntelExportedSymbol>
+    notRebuilt?: {
+      paths: Array<string>
+      reason: string
+    }
+  }
+  waitingOn?: Array<string>
+  circling?: {
+    summary: string
+    signals: Array<ProcessCirclingSignal>
+    ranOut: boolean
+    turnsUsed?: number
+    maxTurns?: number
+    changed?: boolean
+    repeatedActions?: Array<ProcessCirclingRepeat>
+    flipFlopFiles?: Array<string>
+    sameFailures?: Array<string>
+    streak: number
+    afterRaise?: true
+    afterRetry?: true
+    afterManager?: true
+    tip?: string
+    at: number
+  }
+  waitsOnQuestions?: Array<string>
+  handover?: {
+    said?: Array<string>
+    wrote?: Array<string>
+    tools?: Array<ProcessHandoverToolResult>
+    leftOpen?: Array<string>
+    running?: Array<string>
+  }
+  answerFailed?: {
+    choice: ProcessResumeChoice
+    error: string
+    message: string
+    at: number
+  }
+  waitsOnCheckout?: {
+    worktreePath: string
+    branch: string
+    paths: Array<string>
+  }
+}
+
+export type ProcessRunRevival = {
+  stoppedAt: number
+  at: number
+}
+
+export type ProcessRunModel = {
+  runner: 'cli' | 'api'
+  cli?: string
+  model?: string
+  effort?: string
+}
+
+export type ProcessRunModelOverride = {
+  runner: 'cli' | 'api'
+  cli?: string
+  model?: string
+  effort?: string
+  authCredentialId?: string
+  apiKeyCredentialId?: string
+  at: number
+}
+
+export type ProcessRunModelTiming = 'now' | 'next-step'
+
+export type ProcessRunModelChange = {
+  from?: {
+    runner: 'cli' | 'api'
+    cli?: string
+    model?: string
+    effort?: string
+  }
+  to: ProcessRunModel
+  at: number
+  appliesFrom: ProcessRunModelTiming
+  decision: ProcessDecisionAttribution
+}
+
+export type ProcessFeatureClosureStatus = 'pending' | 'blocked' | 'deferred' | 'done'
+
+export type ProcessFeatureClosure = {
+  featureId: string
+  status: ProcessFeatureClosureStatus
+  reason?: string
+}
+
+export type ProcessRunClosure = {
+  features: Array<ProcessFeatureClosure>
+  at: number
+} & (
+  | {
+      decidedBy?: 'person'
+      decidedVia?: ProcessDecisionClient | 'chat' | 'feature-question' | 'design' | 'settings'
+    }
+  | {
+      decidedBy?: 'agent'
+      decidedVia?: 'tool'
+      toolName?: string
+      chatContextId?: string
+    }
+  | {
+      decidedBy?: 'manager'
+      decidedVia?: 'manager'
+      toolName?: string
+      chatContextId?: string
+    }
+  | {
+      decidedBy?: 'agent'
+      decidedVia?: 'api'
+      agent?: string
+      instruction?: string
+    }
+  | {
+      decidedBy?: 'process'
+      decidedVia?: 'process'
+    }
+)
 
 export type ProcessByHand = {
   commit: string
@@ -21804,13 +22547,6 @@ export type ProcessEntryTime = {
   systemMs: number
   otherMs: number
   tools: Array<ProcessToolTime>
-}
-
-export type ProcessRunModel = {
-  runner: 'cli' | 'api'
-  cli?: string
-  model?: string
-  effort?: string
 }
 
 export type ProcessAgentStop = 'turn-limit' | 'spend-limit' | 'interrupted' | 'stuck'
@@ -22474,852 +23210,6 @@ export type ProcessLedgerEntry = {
     checks: Array<ProcessCheckTime>
   }
 }
-
-export type ChecksHolder = {
-  plan?: {
-    steps: Array<{
-      id: string
-      kind: ProcessStepKind
-    }>
-  }
-  ledger?: Array<ProcessLedgerEntry>
-}
-
-export type ProcessFullAutoDiffStatus = 'added' | 'modified' | 'deleted' | 'renamed'
-
-export type ProcessFullAutoDiff = {
-  files: Array<{
-    path: string
-    status: ProcessFullAutoDiffStatus
-  }>
-}
-
-export type ProcessFullAutoTypeShape = {
-  fields?: {
-    [key: string]: {
-      optional: boolean
-    }
-  }
-  members?: Array<string>
-}
-
-export type ProcessFullAutoTypeChange = {
-  path: string
-  name: string
-  before?: {
-    fields?: {
-      [key: string]: {
-        optional: boolean
-      }
-    }
-    members?: Array<string>
-  }
-  after?: {
-    fields?: {
-      [key: string]: {
-        optional: boolean
-      }
-    }
-    members?: Array<string>
-  }
-  unparsed?: true
-}
-
-export type ProcessFullAutoPackage = {
-  name: string
-  licence?: string
-}
-
-export type ProcessFullAutoQuestion = {
-  id: string
-  question: string
-  answers: Array<string>
-  decision?: string
-}
-
-export type ProcessFullAutoPlanFeature = {
-  id: string
-  title: string
-  acceptanceBefore?: Array<string>
-  acceptanceAfter: Array<string>
-  text: string
-  drop?: boolean
-  proofKinds?: Array<string>
-  otherProjectPaths?: Array<string>
-}
-
-export type ProcessFullAutoPlan = {
-  features: Array<ProcessFullAutoPlanFeature>
-  questions: Array<ProcessFullAutoQuestion>
-  notReady: Array<string>
-  openChangeRequests: number
-  alreadyBuilt?: boolean
-  caveats?: Array<string>
-}
-
-export type ProcessFullAutoSignOff = {
-  checksAndReviewPassed: boolean
-  needsYouSettled: boolean
-  scaffoldClean: boolean
-  mergeClean?: boolean
-  baseMovedSinceChecks?: number
-}
-
-export type ProcessFullAutoModes = {
-  offered: Array<ProcessIntegrationMode>
-  lastChosen?: 'merge' | 'squash' | 'pull-request'
-}
-
-export type ProcessFullAutoPermission = {
-  toolName: string
-  releasesSecrets: boolean
-  gatingEnv: Array<string>
-  envSet: Array<string>
-  deviceMissing?: boolean
-  agentWrittenCode: boolean
-  preApproved?: boolean
-}
-
-export type ProcessFullAutoCost = {
-  spendUsd?: number
-  estimateUsd?: number
-  capUsd?: number
-}
-
-export type ProcessFullAutoHistory = {
-  sameAnswerGiven?: number
-  turnLimitStops?: number
-  sendBacks?: number
-}
-
-export type ProcessFullAutoFacts = {
-  diff?: {
-    files: Array<{
-      path: string
-      status: ProcessFullAutoDiffStatus
-    }>
-  }
-  exports?: {
-    base: Array<string>
-    tip: Array<string>
-  }
-  typeChanges?: Array<ProcessFullAutoTypeChange>
-  packages?: {
-    added: Array<ProcessFullAutoPackage>
-    declared: Array<string>
-  }
-  plan?: {
-    features: Array<ProcessFullAutoPlanFeature>
-    questions: Array<ProcessFullAutoQuestion>
-    notReady: Array<string>
-    openChangeRequests: number
-    alreadyBuilt?: boolean
-    caveats?: Array<string>
-  }
-  signOff?: {
-    checksAndReviewPassed: boolean
-    needsYouSettled: boolean
-    scaffoldClean: boolean
-    mergeClean?: boolean
-    baseMovedSinceChecks?: number
-  }
-  modes?: {
-    offered: Array<ProcessIntegrationMode>
-    lastChosen?: 'merge' | 'squash' | 'pull-request'
-  }
-  baseChanges?: Array<string>
-  permission?: {
-    toolName: string
-    releasesSecrets: boolean
-    gatingEnv: Array<string>
-    envSet: Array<string>
-    deviceMissing?: boolean
-    agentWrittenCode: boolean
-    preApproved?: boolean
-  }
-  featureText?: string
-  reviewFlagsSecurity?: boolean
-  cost?: {
-    spendUsd?: number
-    estimateUsd?: number
-    capUsd?: number
-  }
-  history?: {
-    sameAnswerGiven?: number
-    turnLimitStops?: number
-    sendBacks?: number
-  }
-}
-
-export type ProcessFullAutoRowClass = 'change' | 'base' | 'environment' | 'untouched' | 'unknown'
-
-export type ProcessFullAutoCheckRow = {
-  label: string
-  class: ProcessFullAutoRowClass
-  files: Array<string>
-}
-
-export type ProcessFullAutoAskOption = {
-  label: string
-  kind: 'defer' | 'release' | 'point-at' | 'other'
-}
-
-export type ProcessRunMembership = {
-  groupId?: string
-  alsoProjectIds?: Array<string>
-}
-
-export type WorkScopeProject = {
-  kind: 'project'
-  projectId: string
-}
-
-export type WorkScopeGroup = {
-  kind: 'group'
-  groupId: string
-}
-
-export type WorkScope = WorkScopeProject | WorkScopeGroup
-
-export type ProcessTicketReviewSubject = {
-  groupId: string
-  ticketKey: string
-  round: number
-}
-
-export type UiServedPatch = {
-  summary: string
-  files: Array<string>
-}
-
-export type UiServedStackPart = {
-  role: string
-  project: string
-  appId: string
-  url: string
-  ref: string
-  sha: string
-  patch?: {
-    summary: string
-    files: Array<string>
-  }
-  warnings?: Array<string>
-  reusedBuild?: true
-  checkoutDir?: string
-}
-
-export type UiStackStartResult = {
-  ok: boolean
-  ran: string
-  output: string
-}
-
-export type UiServedStack = {
-  url: string
-  parts: Array<UiServedStackPart>
-  start?: {
-    ok: boolean
-    ran: string
-    output: string
-  }
-}
-
-export type ProcessWorkBranchStack = {
-  runId: string
-  branch: string
-}
-
-export type ProcessWorkBranch = {
-  name: string
-  baseSha: string
-  baseRef: string
-  stackedOn?: {
-    runId: string
-    branch: string
-  }
-  shadow?: boolean
-}
-
-export type ProcessRunPullRequest = {
-  url: string
-  number: number
-  provider: string
-}
-
-export type ProcessRunPublicationStatus = 'open' | 'merged' | 'closed'
-
-export type ProcessRunPublication = {
-  remoteBranch: string
-  localBranch: string
-  sha: string
-  onto: string
-  adopted?: true
-  broughtInSha?: string
-  workSha?: string
-  pullRequest?: {
-    url: string
-    number: number
-    provider: string
-  }
-  status: ProcessRunPublicationStatus
-  at: number
-}
-
-export type ProcessGroupLegBranch = {
-  legId: string
-  projectId: string
-  runId: string
-  branch: string
-  baseRef: string
-  tip?: string
-  change?: string
-  heldAt: number
-}
-
-export type ProcessGroupContractTarget = {
-  ref: string
-  sha: string
-}
-
-export type ProcessGroupContractMissing = {
-  count: number
-  commits: Array<{
-    sha: string
-    subject: string
-  }>
-}
-
-export type ProcessGroupContractRefresh = {
-  key: string
-  provider: ProcessGroupLegBranch & {
-    tip: string
-  }
-  target: ProcessGroupContractTarget
-  missing: ProcessGroupContractMissing
-}
-
-export type ProcessGroupContractRefreshRecord = {
-  refresh: ProcessGroupContractRefresh
-  by: 'person' | 'policy'
-  at: number
-  acknowledgedAt?: number
-  error?: string
-}
-
-export type ProcessRunContractRefresh = {
-  authorization: ProcessGroupContractRefreshRecord
-  checkStepId: string
-  mergedSha?: string
-  generatedSha?: string
-  checkedSha?: string
-}
-
-export type ProcessRunAlreadyMet = {
-  baseRef: string
-  sha: string
-  summary: string
-  at: number
-}
-
-export type ProcessRunClosedKind = 'resolved' | 'not-needed'
-
-export type ProcessRunEndedAs = {
-  status: 'failed' | 'cancelled'
-  endedAt?: number
-  error?: string
-}
-
-export type ProcessRunClosedAs = {
-  kind: ProcessRunClosedKind
-  summary: string
-  note?: string
-  at: number
-  endedAs?: {
-    status: 'failed' | 'cancelled'
-    endedAt?: number
-    error?: string
-  }
-} & (
-  | {
-      decidedBy?: 'person'
-      decidedVia?: ProcessDecisionClient | 'chat' | 'feature-question' | 'design' | 'settings'
-    }
-  | {
-      decidedBy?: 'agent'
-      decidedVia?: 'tool'
-      toolName?: string
-      chatContextId?: string
-    }
-  | {
-      decidedBy?: 'manager'
-      decidedVia?: 'manager'
-      toolName?: string
-      chatContextId?: string
-    }
-  | {
-      decidedBy?: 'agent'
-      decidedVia?: 'api'
-      agent?: string
-      instruction?: string
-    }
-  | {
-      decidedBy?: 'process'
-      decidedVia?: 'process'
-    }
-)
-
-export type ProcessRunStatus =
-  | 'pending'
-  | 'running'
-  | 'parked'
-  | 'succeeded'
-  | 'failed'
-  | 'cancelled'
-
-export type ProcessRunCursor = {
-  stepId: string
-  iteration: number
-}
-
-export type ProcessPendingEntry = {
-  cursor: ProcessRunCursor
-  viaLoopId?: string
-  continuesEntryId?: string
-  retryMode?: 'continue' | 'fresh'
-  resumesEntryId?: string
-  rechecksEntryId?: string
-  checksScope?: 'full'
-  gateChecksFor?: string
-  baseCatchUpFor?: {
-    before: ProcessBaseCatchUpPoint
-    stepId: string
-    baseSha: string
-    approval?: {
-      decision?:
-        | {
-            decidedBy: 'person'
-            decidedVia: ProcessPersonDecisionVia
-          }
-        | {
-            decidedBy: 'agent'
-            decidedVia: 'tool'
-            toolName: string
-            chatContextId: string
-          }
-        | {
-            decidedBy: 'manager'
-            decidedVia: 'manager'
-            toolName: string
-            chatContextId: string
-          }
-        | DelegatedDecision
-        | {
-            decidedBy: 'process'
-            decidedVia: 'process'
-          }
-      byHost?: {
-        because: string
-        recheck?: 'built-on'
-        calm?: true
-        fullAuto?: true
-      }
-      bringInPushed?: true
-    }
-  }
-  readinessOnly?: true
-  answersEntryId?: string
-}
-
-export type ProcessCheckoutWork = {
-  worktreePath: string
-  branch: string
-  paths: Array<string>
-}
-
-export type ProcessTransition =
-  | {
-      kind: 'enter'
-      cursor: ProcessRunCursor
-      viaLoopId?: string
-      continuesEntryId?: string
-      retryMode?: 'continue' | 'fresh'
-      resumesEntryId?: string
-      rechecksEntryId?: string
-      checksScope?: 'full'
-      gateChecksFor?: string
-      baseCatchUpFor?: {
-        before: ProcessBaseCatchUpPoint
-        stepId: string
-        baseSha: string
-        approval?: {
-          decision?:
-            | {
-                decidedBy: 'person'
-                decidedVia: ProcessPersonDecisionVia
-              }
-            | {
-                decidedBy: 'agent'
-                decidedVia: 'tool'
-                toolName: string
-                chatContextId: string
-              }
-            | {
-                decidedBy: 'manager'
-                decidedVia: 'manager'
-                toolName: string
-                chatContextId: string
-              }
-            | DelegatedDecision
-            | {
-                decidedBy: 'process'
-                decidedVia: 'process'
-              }
-          byHost?: {
-            because: string
-            recheck?: 'built-on'
-            calm?: true
-            fullAuto?: true
-          }
-          bringInPushed?: true
-        }
-      }
-      readinessOnly?: true
-      answersEntryId?: string
-    }
-  | {
-      kind: 'finished'
-    }
-  | {
-      kind: 'parked'
-      reason: ProcessParkReason
-      stepId?: string
-      loopId?: string
-      pending?: {
-        cursor: ProcessRunCursor
-        viaLoopId?: string
-        continuesEntryId?: string
-        retryMode?: 'continue' | 'fresh'
-        resumesEntryId?: string
-        rechecksEntryId?: string
-        checksScope?: 'full'
-        gateChecksFor?: string
-        baseCatchUpFor?: {
-          before: ProcessBaseCatchUpPoint
-          stepId: string
-          baseSha: string
-          approval?: {
-            decision?:
-              | {
-                  decidedBy: 'person'
-                  decidedVia: ProcessPersonDecisionVia
-                }
-              | {
-                  decidedBy: 'agent'
-                  decidedVia: 'tool'
-                  toolName: string
-                  chatContextId: string
-                }
-              | {
-                  decidedBy: 'manager'
-                  decidedVia: 'manager'
-                  toolName: string
-                  chatContextId: string
-                }
-              | DelegatedDecision
-              | {
-                  decidedBy: 'process'
-                  decidedVia: 'process'
-                }
-            byHost?: {
-              because: string
-              recheck?: 'built-on'
-              calm?: true
-              fullAuto?: true
-            }
-            bringInPushed?: true
-          }
-        }
-        readinessOnly?: true
-        answersEntryId?: string
-      }
-      message?: string
-      waitingOn?: Array<string>
-      waitsOnCheckout?: {
-        worktreePath: string
-        branch: string
-        paths: Array<string>
-      }
-    }
-  | {
-      kind: 'cancelled'
-    }
-
-export type ProcessAnswerFailed = {
-  choice: ProcessResumeChoice
-  error: string
-  message: string
-  at: number
-}
-
-export type ProcessPark = {
-  reason: ProcessParkReason
-  stepId?: string
-  loopId?: string
-  message: string
-  parkedAt: number
-  pending?: {
-    cursor: ProcessRunCursor
-    viaLoopId?: string
-    continuesEntryId?: string
-    retryMode?: 'continue' | 'fresh'
-    resumesEntryId?: string
-    rechecksEntryId?: string
-    checksScope?: 'full'
-    gateChecksFor?: string
-    baseCatchUpFor?: {
-      before: ProcessBaseCatchUpPoint
-      stepId: string
-      baseSha: string
-      approval?: {
-        decision?:
-          | {
-              decidedBy: 'person'
-              decidedVia: ProcessPersonDecisionVia
-            }
-          | {
-              decidedBy: 'agent'
-              decidedVia: 'tool'
-              toolName: string
-              chatContextId: string
-            }
-          | {
-              decidedBy: 'manager'
-              decidedVia: 'manager'
-              toolName: string
-              chatContextId: string
-            }
-          | DelegatedDecision
-          | {
-              decidedBy: 'process'
-              decidedVia: 'process'
-            }
-        byHost?: {
-          because: string
-          recheck?: 'built-on'
-          calm?: true
-          fullAuto?: true
-        }
-        bringInPushed?: true
-      }
-    }
-    readinessOnly?: true
-    answersEntryId?: string
-  }
-  ask?: {
-    kind: ProcessWaitingKind
-    agent: string
-    title: string
-    detail: string
-    request?: {
-      actionId: string
-      actionKind: string
-      toolName?: string
-      host?: string
-      packageName?: string
-      ecosystem?: string
-      url?: string
-      args?: {
-        [key: string]: unknown
-      }
-    }
-    items?: Array<ProcessWaitingItem>
-    featureQuestionId?: string
-    options?: Array<ProcessWaitingAskOption>
-    runRef?: {
-      runId: string
-      agentRunId?: string
-      chatContextId?: string
-      runner?: 'api' | 'cli'
-      liveRunId?: string
-    }
-    delegatedTo?: {
-      chatContextId: string
-      topicId: string
-      at: number
-    }
-    agentFailed?: true
-    failureKind?:
-      | 'auth-expired'
-      | 'rate-limited'
-      | 'quota-exceeded'
-      | 'account-disabled'
-      | 'model-unavailable'
-      | 'provider-error'
-      | 'network-unreachable'
-      | 'sandbox-killed'
-      | 'tool-protocol'
-      | 'native-tool-used'
-      | 'launch-failed'
-      | 'sandbox-unavailable'
-      | 'sandbox-image-missing'
-      | 'idle-timeout'
-      | 'unknown'
-    agentPause?: 'asleep' | 'cli-stopped' | 'host-lost'
-    preExistingBreak?: {
-      source: ProcessPreExistingBreakSource
-      checks: Array<string>
-      files: Array<string>
-      baseRef: string
-      baseSha?: string
-      headline: string
-      tests?: Array<string>
-      failedAgainAlone?: Array<string>
-    }
-    outside?: {
-      awaits: string
-      arrived?: {
-        title: string
-        detail: string
-        carryOnLabel: string
-        at: number
-      }
-    }
-  }
-  questionGrantId?: string
-  stepInFlight?: boolean
-  childRunId?: string
-  childStepKind?:
-    | 'agent'
-    | 'check'
-    | 'capture'
-    | 'judge'
-    | 'report'
-    | 'gate'
-    | 'process'
-    | 'cleanup'
-    | 'script'
-    | 'action'
-  baseConflict?: {
-    baseRef: string
-    baseSha: string
-    commits: number
-    paths: Array<string>
-    workSha?: string
-    keptOneSide?: Array<ProcessKeptOneSide>
-    lostExports?: Array<CodeIntelExportedSymbol>
-    notRebuilt?: {
-      paths: Array<string>
-      reason: string
-    }
-  }
-  waitingOn?: Array<string>
-  circling?: {
-    summary: string
-    signals: Array<ProcessCirclingSignal>
-    ranOut: boolean
-    turnsUsed?: number
-    maxTurns?: number
-    changed?: boolean
-    repeatedActions?: Array<ProcessCirclingRepeat>
-    flipFlopFiles?: Array<string>
-    sameFailures?: Array<string>
-    streak: number
-    afterRaise?: true
-    afterRetry?: true
-    afterManager?: true
-    tip?: string
-    at: number
-  }
-  waitsOnQuestions?: Array<string>
-  handover?: {
-    said?: Array<string>
-    wrote?: Array<string>
-    tools?: Array<ProcessHandoverToolResult>
-    leftOpen?: Array<string>
-    running?: Array<string>
-  }
-  answerFailed?: {
-    choice: ProcessResumeChoice
-    error: string
-    message: string
-    at: number
-  }
-  waitsOnCheckout?: {
-    worktreePath: string
-    branch: string
-    paths: Array<string>
-  }
-}
-
-export type ProcessRunRevival = {
-  stoppedAt: number
-  at: number
-}
-
-export type ProcessRunModelOverride = {
-  runner: 'cli' | 'api'
-  cli?: string
-  model?: string
-  effort?: string
-  authCredentialId?: string
-  apiKeyCredentialId?: string
-  at: number
-}
-
-export type ProcessRunModelTiming = 'now' | 'next-step'
-
-export type ProcessRunModelChange = {
-  from?: {
-    runner: 'cli' | 'api'
-    cli?: string
-    model?: string
-    effort?: string
-  }
-  to: ProcessRunModel
-  at: number
-  appliesFrom: ProcessRunModelTiming
-  decision: ProcessDecisionAttribution
-}
-
-export type ProcessFeatureClosureStatus = 'pending' | 'blocked' | 'deferred' | 'done'
-
-export type ProcessFeatureClosure = {
-  featureId: string
-  status: ProcessFeatureClosureStatus
-  reason?: string
-}
-
-export type ProcessRunClosure = {
-  features: Array<ProcessFeatureClosure>
-  at: number
-} & (
-  | {
-      decidedBy?: 'person'
-      decidedVia?: ProcessDecisionClient | 'chat' | 'feature-question' | 'design' | 'settings'
-    }
-  | {
-      decidedBy?: 'agent'
-      decidedVia?: 'tool'
-      toolName?: string
-      chatContextId?: string
-    }
-  | {
-      decidedBy?: 'manager'
-      decidedVia?: 'manager'
-      toolName?: string
-      chatContextId?: string
-    }
-  | {
-      decidedBy?: 'agent'
-      decidedVia?: 'api'
-      agent?: string
-      instruction?: string
-    }
-  | {
-      decidedBy?: 'process'
-      decidedVia?: 'process'
-    }
-)
 
 export type ProcessTimeBreakdown = {
   thinkingMs: number
@@ -24999,6 +24889,904 @@ export type ProcessRun = {
   fakeDataInProduct?: 'ship' | 'keep-out'
 }
 
+export type ProcessManagerCauseProject = {
+  id: string
+  root?: string
+  packages?: Array<string>
+}
+
+export type ProcessStopCauseRun = {
+  park?: {
+    reason: ProcessParkReason
+    stepId?: string
+    loopId?: string
+    message: string
+    parkedAt: number
+    pending?: {
+      cursor: ProcessRunCursor
+      viaLoopId?: string
+      continuesEntryId?: string
+      retryMode?: 'continue' | 'fresh'
+      resumesEntryId?: string
+      rechecksEntryId?: string
+      checksScope?: 'full'
+      gateChecksFor?: string
+      baseCatchUpFor?: {
+        before: ProcessBaseCatchUpPoint
+        stepId: string
+        baseSha: string
+        approval?: {
+          decision?:
+            | {
+                decidedBy: 'person'
+                decidedVia: ProcessPersonDecisionVia
+              }
+            | {
+                decidedBy: 'agent'
+                decidedVia: 'tool'
+                toolName: string
+                chatContextId: string
+              }
+            | {
+                decidedBy: 'manager'
+                decidedVia: 'manager'
+                toolName: string
+                chatContextId: string
+              }
+            | DelegatedDecision
+            | {
+                decidedBy: 'process'
+                decidedVia: 'process'
+              }
+          byHost?: {
+            because: string
+            recheck?: 'built-on'
+            calm?: true
+            fullAuto?: true
+          }
+          bringInPushed?: true
+        }
+      }
+      readinessOnly?: true
+      answersEntryId?: string
+    }
+    ask?: {
+      kind: ProcessWaitingKind
+      agent: string
+      title: string
+      detail: string
+      request?: {
+        actionId: string
+        actionKind: string
+        toolName?: string
+        host?: string
+        packageName?: string
+        ecosystem?: string
+        url?: string
+        args?: {
+          [key: string]: unknown
+        }
+      }
+      items?: Array<ProcessWaitingItem>
+      featureQuestionId?: string
+      options?: Array<ProcessWaitingAskOption>
+      runRef?: {
+        runId: string
+        agentRunId?: string
+        chatContextId?: string
+        runner?: 'api' | 'cli'
+        liveRunId?: string
+      }
+      delegatedTo?: {
+        chatContextId: string
+        topicId: string
+        at: number
+      }
+      agentFailed?: true
+      failureKind?:
+        | 'auth-expired'
+        | 'rate-limited'
+        | 'quota-exceeded'
+        | 'account-disabled'
+        | 'model-unavailable'
+        | 'provider-error'
+        | 'network-unreachable'
+        | 'sandbox-killed'
+        | 'tool-protocol'
+        | 'native-tool-used'
+        | 'launch-failed'
+        | 'sandbox-unavailable'
+        | 'sandbox-image-missing'
+        | 'idle-timeout'
+        | 'unknown'
+      agentPause?: 'asleep' | 'cli-stopped' | 'host-lost'
+      preExistingBreak?: {
+        source: ProcessPreExistingBreakSource
+        checks: Array<string>
+        files: Array<string>
+        baseRef: string
+        baseSha?: string
+        headline: string
+        tests?: Array<string>
+        failedAgainAlone?: Array<string>
+      }
+      outside?: {
+        awaits: string
+        arrived?: {
+          title: string
+          detail: string
+          carryOnLabel: string
+          at: number
+        }
+      }
+    }
+    questionGrantId?: string
+    stepInFlight?: boolean
+    childRunId?: string
+    childStepKind?:
+      | 'agent'
+      | 'check'
+      | 'capture'
+      | 'judge'
+      | 'report'
+      | 'gate'
+      | 'process'
+      | 'cleanup'
+      | 'script'
+      | 'action'
+    baseConflict?: {
+      baseRef: string
+      baseSha: string
+      commits: number
+      paths: Array<string>
+      workSha?: string
+      keptOneSide?: Array<ProcessKeptOneSide>
+      lostExports?: Array<CodeIntelExportedSymbol>
+      notRebuilt?: {
+        paths: Array<string>
+        reason: string
+      }
+    }
+    waitingOn?: Array<string>
+    circling?: {
+      summary: string
+      signals: Array<ProcessCirclingSignal>
+      ranOut: boolean
+      turnsUsed?: number
+      maxTurns?: number
+      changed?: boolean
+      repeatedActions?: Array<ProcessCirclingRepeat>
+      flipFlopFiles?: Array<string>
+      sameFailures?: Array<string>
+      streak: number
+      afterRaise?: true
+      afterRetry?: true
+      afterManager?: true
+      tip?: string
+      at: number
+    }
+    waitsOnQuestions?: Array<string>
+    handover?: {
+      said?: Array<string>
+      wrote?: Array<string>
+      tools?: Array<ProcessHandoverToolResult>
+      leftOpen?: Array<string>
+      running?: Array<string>
+    }
+    answerFailed?: {
+      choice: ProcessResumeChoice
+      error: string
+      message: string
+      at: number
+    }
+    waitsOnCheckout?: {
+      worktreePath: string
+      branch: string
+      paths: Array<string>
+    }
+  }
+  ledger: Array<ProcessLedgerEntry>
+} & {
+  projectId?: string
+  workBranch?: {
+    name: string
+    baseSha: string
+    baseRef: string
+    stackedOn?: {
+      runId: string
+      branch: string
+    }
+    shadow?: boolean
+  }
+  integration?: {
+    mode?: 'merge' | 'squash' | 'pull-request'
+    status: 'integrating' | 'integrated' | 'already-landed' | 'failed'
+    landing?: {
+      identity?: {
+        name: string
+        email: string
+        credentialId: string
+      }
+      message?: string
+      checkMerge?: boolean
+      credentialId?: string
+      pullRequest?: {
+        title: string
+        body: string
+      }
+    }
+    sha?: string
+    pushedSha?: string
+    onto?: string
+    landedBy?: {
+      commit: string
+      subject?: string
+      settledBy?:
+        | {
+            decidedBy: 'person'
+            decidedVia: ProcessPersonDecisionVia
+          }
+        | {
+            decidedBy: 'agent'
+            decidedVia: 'tool'
+            toolName: string
+            chatContextId: string
+          }
+        | {
+            decidedBy: 'manager'
+            decidedVia: 'manager'
+            toolName: string
+            chatContextId: string
+          }
+        | DelegatedDecision
+        | {
+            decidedBy: 'process'
+            decidedVia: 'process'
+          }
+      byRunId?: string
+      pullRequestUrl?: string
+      named?: true
+    }
+    committedNothing?: true
+    pullRequestUrl?: string
+    compareUrl?: string
+    branch?: string
+    error?: string
+    conflict?: {
+      baseRef: string
+      baseSha: string
+      commits: number
+      paths: Array<string>
+      workSha?: string
+      keptOneSide?: Array<ProcessKeptOneSide>
+      lostExports?: Array<CodeIntelExportedSymbol>
+      notRebuilt?: {
+        paths: Array<string>
+        reason: string
+      }
+    }
+    moved?: true
+    broughtInSha?: string
+    checks?: {
+      status: MergeChecksStatus
+      summary: string
+      sha?: string
+      checks: Array<VerificationCheckResult>
+    }
+    regenerated?: Array<string>
+    generated?: Array<string>
+    broughtInRunIds?: Array<string>
+    keptWork?: Array<string>
+    checkoutMove?: {
+      kind: GitBranchMoveFailureKind
+      branch: string
+      worktreePath?: string
+      paths: Array<string>
+      blocking?: Array<GitBranchMoveBlockingPath>
+    }
+    calmRetried?: true
+    at: number
+  }
+}
+
+export type ProcessStopCauseContext = {
+  projects?: Array<ProcessManagerCauseProject>
+  legRuns?: {
+    [key: string]: ProcessStopCauseRun
+  }
+}
+
+export type ProcessManagerBriefingSources = {
+  holder: {
+    park?: {
+      reason: ProcessParkReason
+      stepId?: string
+      loopId?: string
+      message: string
+      parkedAt: number
+      pending?: {
+        cursor: ProcessRunCursor
+        viaLoopId?: string
+        continuesEntryId?: string
+        retryMode?: 'continue' | 'fresh'
+        resumesEntryId?: string
+        rechecksEntryId?: string
+        checksScope?: 'full'
+        gateChecksFor?: string
+        baseCatchUpFor?: {
+          before: ProcessBaseCatchUpPoint
+          stepId: string
+          baseSha: string
+          approval?: {
+            decision?:
+              | {
+                  decidedBy: 'person'
+                  decidedVia: ProcessPersonDecisionVia
+                }
+              | {
+                  decidedBy: 'agent'
+                  decidedVia: 'tool'
+                  toolName: string
+                  chatContextId: string
+                }
+              | {
+                  decidedBy: 'manager'
+                  decidedVia: 'manager'
+                  toolName: string
+                  chatContextId: string
+                }
+              | DelegatedDecision
+              | {
+                  decidedBy: 'process'
+                  decidedVia: 'process'
+                }
+            byHost?: {
+              because: string
+              recheck?: 'built-on'
+              calm?: true
+              fullAuto?: true
+            }
+            bringInPushed?: true
+          }
+        }
+        readinessOnly?: true
+        answersEntryId?: string
+      }
+      ask?: {
+        kind: ProcessWaitingKind
+        agent: string
+        title: string
+        detail: string
+        request?: {
+          actionId: string
+          actionKind: string
+          toolName?: string
+          host?: string
+          packageName?: string
+          ecosystem?: string
+          url?: string
+          args?: {
+            [key: string]: unknown
+          }
+        }
+        items?: Array<ProcessWaitingItem>
+        featureQuestionId?: string
+        options?: Array<ProcessWaitingAskOption>
+        runRef?: {
+          runId: string
+          agentRunId?: string
+          chatContextId?: string
+          runner?: 'api' | 'cli'
+          liveRunId?: string
+        }
+        delegatedTo?: {
+          chatContextId: string
+          topicId: string
+          at: number
+        }
+        agentFailed?: true
+        failureKind?:
+          | 'auth-expired'
+          | 'rate-limited'
+          | 'quota-exceeded'
+          | 'account-disabled'
+          | 'model-unavailable'
+          | 'provider-error'
+          | 'network-unreachable'
+          | 'sandbox-killed'
+          | 'tool-protocol'
+          | 'native-tool-used'
+          | 'launch-failed'
+          | 'sandbox-unavailable'
+          | 'sandbox-image-missing'
+          | 'idle-timeout'
+          | 'unknown'
+        agentPause?: 'asleep' | 'cli-stopped' | 'host-lost'
+        preExistingBreak?: {
+          source: ProcessPreExistingBreakSource
+          checks: Array<string>
+          files: Array<string>
+          baseRef: string
+          baseSha?: string
+          headline: string
+          tests?: Array<string>
+          failedAgainAlone?: Array<string>
+        }
+        outside?: {
+          awaits: string
+          arrived?: {
+            title: string
+            detail: string
+            carryOnLabel: string
+            at: number
+          }
+        }
+      }
+      questionGrantId?: string
+      stepInFlight?: boolean
+      childRunId?: string
+      childStepKind?:
+        | 'agent'
+        | 'check'
+        | 'capture'
+        | 'judge'
+        | 'report'
+        | 'gate'
+        | 'process'
+        | 'cleanup'
+        | 'script'
+        | 'action'
+      baseConflict?: {
+        baseRef: string
+        baseSha: string
+        commits: number
+        paths: Array<string>
+        workSha?: string
+        keptOneSide?: Array<ProcessKeptOneSide>
+        lostExports?: Array<CodeIntelExportedSymbol>
+        notRebuilt?: {
+          paths: Array<string>
+          reason: string
+        }
+      }
+      waitingOn?: Array<string>
+      circling?: {
+        summary: string
+        signals: Array<ProcessCirclingSignal>
+        ranOut: boolean
+        turnsUsed?: number
+        maxTurns?: number
+        changed?: boolean
+        repeatedActions?: Array<ProcessCirclingRepeat>
+        flipFlopFiles?: Array<string>
+        sameFailures?: Array<string>
+        streak: number
+        afterRaise?: true
+        afterRetry?: true
+        afterManager?: true
+        tip?: string
+        at: number
+      }
+      waitsOnQuestions?: Array<string>
+      handover?: {
+        said?: Array<string>
+        wrote?: Array<string>
+        tools?: Array<ProcessHandoverToolResult>
+        leftOpen?: Array<string>
+        running?: Array<string>
+      }
+      answerFailed?: {
+        choice: ProcessResumeChoice
+        error: string
+        message: string
+        at: number
+      }
+      waitsOnCheckout?: {
+        worktreePath: string
+        branch: string
+        paths: Array<string>
+      }
+    }
+    ledger: Array<ProcessLedgerEntry>
+    plan: {
+      definitionId: string
+      definitionScope: ProcessScope
+      definitionVersion: number
+      name: string
+      steps: Array<ProcessPlanStep>
+      loops: Array<ProcessLoop>
+      frozenAt: number
+      amendments?: Array<ProcessPlanAmendment>
+      signOff?: 'automatic'
+      unreadWhenDone?: true
+      repoEffects?: 'none'
+      features?: Array<ProcessSubject>
+      inputs?: Array<ProcessInput>
+    }
+    title: string
+    startedAt: number
+    projectId?: string
+    integration?: {
+      mode?: 'merge' | 'squash' | 'pull-request'
+      status: 'integrating' | 'integrated' | 'already-landed' | 'failed'
+      landing?: {
+        identity?: {
+          name: string
+          email: string
+          credentialId: string
+        }
+        message?: string
+        checkMerge?: boolean
+        credentialId?: string
+        pullRequest?: {
+          title: string
+          body: string
+        }
+      }
+      sha?: string
+      pushedSha?: string
+      onto?: string
+      landedBy?: {
+        commit: string
+        subject?: string
+        settledBy?:
+          | {
+              decidedBy: 'person'
+              decidedVia: ProcessPersonDecisionVia
+            }
+          | {
+              decidedBy: 'agent'
+              decidedVia: 'tool'
+              toolName: string
+              chatContextId: string
+            }
+          | {
+              decidedBy: 'manager'
+              decidedVia: 'manager'
+              toolName: string
+              chatContextId: string
+            }
+          | DelegatedDecision
+          | {
+              decidedBy: 'process'
+              decidedVia: 'process'
+            }
+        byRunId?: string
+        pullRequestUrl?: string
+        named?: true
+      }
+      committedNothing?: true
+      pullRequestUrl?: string
+      compareUrl?: string
+      branch?: string
+      error?: string
+      conflict?: {
+        baseRef: string
+        baseSha: string
+        commits: number
+        paths: Array<string>
+        workSha?: string
+        keptOneSide?: Array<ProcessKeptOneSide>
+        lostExports?: Array<CodeIntelExportedSymbol>
+        notRebuilt?: {
+          paths: Array<string>
+          reason: string
+        }
+      }
+      moved?: true
+      broughtInSha?: string
+      checks?: {
+        status: MergeChecksStatus
+        summary: string
+        sha?: string
+        checks: Array<VerificationCheckResult>
+      }
+      regenerated?: Array<string>
+      generated?: Array<string>
+      broughtInRunIds?: Array<string>
+      keptWork?: Array<string>
+      checkoutMove?: {
+        kind: GitBranchMoveFailureKind
+        branch: string
+        worktreePath?: string
+        paths: Array<string>
+        blocking?: Array<GitBranchMoveBlockingPath>
+      }
+      calmRetried?: true
+      at: number
+    }
+  } & {
+    spentUsd?: number
+    workBranch?: {
+      name: string
+      baseSha: string
+      baseRef: string
+      stackedOn?: {
+        runId: string
+        branch: string
+      }
+      shadow?: boolean
+    }
+  }
+  workBranch?: {
+    baseRef: string
+    baseSha: string
+  }
+  environment: ProcessManagerBriefingEnvironment
+  baseLog?: Array<ProcessManagerBriefingBaseLogCommit>
+  causeContext?: {
+    projects?: Array<ProcessManagerCauseProject>
+    legRuns?: {
+      [key: string]: ProcessStopCauseRun
+    }
+  }
+  memoryIndex?: string
+  now: number
+}
+
+export type ProcessManagerBriefingBaseCommit = {
+  sha: string
+  subject: string
+  at: number
+}
+
+export type ProcessManagerBriefingBaseChanges = {
+  baseRef: string
+  since: string
+  commits: Array<ProcessManagerBriefingBaseCommit>
+  complete: boolean
+}
+
+export type ProcessManagerBriefingExcerpt = {
+  check: string
+  lines: Array<string>
+}
+
+export type ProcessManagerBriefingStep = {
+  name: string
+  outcome?: string
+  attempts: number
+}
+
+export type ProcessManagerBriefingSummary = {
+  title: string
+  runningMs: number
+  steps: Array<ProcessManagerBriefingStep>
+  spentUsd?: number
+}
+
+export type ProcessStopCauseKind =
+  | 'base-check-failure'
+  | 'environment'
+  | 'overload-timeout'
+  | 'missing-sandbox-image'
+  | 'missing-login'
+  | 'restart-cut-off'
+  | 'dirty-checkout'
+  | 'integration-check'
+  | 'missing-tool'
+  | 'ask-dependency'
+
+export type ProcessStopCause = {
+  kind: ProcessStopCauseKind
+  projectId: string
+  key: string
+  detail: string
+  parts: Array<string>
+  baseRef?: string
+}
+
+export type ProcessManagerBriefing = {
+  likelyCause?: {
+    kind: ProcessStopCauseKind
+    projectId: string
+    key: string
+    detail: string
+    parts: Array<string>
+    baseRef?: string
+  }
+  environment: ProcessManagerBriefingEnvironment
+  baseChanges?: {
+    baseRef: string
+    since: string
+    commits: Array<ProcessManagerBriefingBaseCommit>
+    complete: boolean
+  }
+  excerpts: Array<ProcessManagerBriefingExcerpt>
+  summary: ProcessManagerBriefingSummary
+  memoryIndex?: string
+  now: number
+}
+
+export type ChecksHolder = {
+  plan?: {
+    steps: Array<{
+      id: string
+      kind: ProcessStepKind
+    }>
+  }
+  ledger?: Array<ProcessLedgerEntry>
+}
+
+export type ProcessFullAutoDiffStatus = 'added' | 'modified' | 'deleted' | 'renamed'
+
+export type ProcessFullAutoDiff = {
+  files: Array<{
+    path: string
+    status: ProcessFullAutoDiffStatus
+  }>
+}
+
+export type ProcessFullAutoTypeShape = {
+  fields?: {
+    [key: string]: {
+      optional: boolean
+    }
+  }
+  members?: Array<string>
+}
+
+export type ProcessFullAutoTypeChange = {
+  path: string
+  name: string
+  before?: {
+    fields?: {
+      [key: string]: {
+        optional: boolean
+      }
+    }
+    members?: Array<string>
+  }
+  after?: {
+    fields?: {
+      [key: string]: {
+        optional: boolean
+      }
+    }
+    members?: Array<string>
+  }
+  unparsed?: true
+}
+
+export type ProcessFullAutoPackage = {
+  name: string
+  licence?: string
+}
+
+export type ProcessFullAutoQuestion = {
+  id: string
+  question: string
+  answers: Array<string>
+  decision?: string
+}
+
+export type ProcessFullAutoPlanFeature = {
+  id: string
+  title: string
+  acceptanceBefore?: Array<string>
+  acceptanceAfter: Array<string>
+  text: string
+  drop?: boolean
+  proofKinds?: Array<string>
+  otherProjectPaths?: Array<string>
+}
+
+export type ProcessFullAutoPlan = {
+  features: Array<ProcessFullAutoPlanFeature>
+  questions: Array<ProcessFullAutoQuestion>
+  notReady: Array<string>
+  openChangeRequests: number
+  alreadyBuilt?: boolean
+  caveats?: Array<string>
+}
+
+export type ProcessFullAutoSignOff = {
+  checksAndReviewPassed: boolean
+  needsYouSettled: boolean
+  scaffoldClean: boolean
+  mergeClean?: boolean
+  baseMovedSinceChecks?: number
+}
+
+export type ProcessFullAutoModes = {
+  offered: Array<ProcessIntegrationMode>
+  lastChosen?: 'merge' | 'squash' | 'pull-request'
+}
+
+export type ProcessFullAutoPermission = {
+  toolName: string
+  releasesSecrets: boolean
+  gatingEnv: Array<string>
+  envSet: Array<string>
+  deviceMissing?: boolean
+  agentWrittenCode: boolean
+  preApproved?: boolean
+}
+
+export type ProcessFullAutoCost = {
+  spendUsd?: number
+  estimateUsd?: number
+  capUsd?: number
+}
+
+export type ProcessFullAutoHistory = {
+  sameAnswerGiven?: number
+  turnLimitStops?: number
+  sendBacks?: number
+}
+
+export type ProcessFullAutoFacts = {
+  diff?: {
+    files: Array<{
+      path: string
+      status: ProcessFullAutoDiffStatus
+    }>
+  }
+  exports?: {
+    base: Array<string>
+    tip: Array<string>
+  }
+  typeChanges?: Array<ProcessFullAutoTypeChange>
+  packages?: {
+    added: Array<ProcessFullAutoPackage>
+    declared: Array<string>
+  }
+  plan?: {
+    features: Array<ProcessFullAutoPlanFeature>
+    questions: Array<ProcessFullAutoQuestion>
+    notReady: Array<string>
+    openChangeRequests: number
+    alreadyBuilt?: boolean
+    caveats?: Array<string>
+  }
+  signOff?: {
+    checksAndReviewPassed: boolean
+    needsYouSettled: boolean
+    scaffoldClean: boolean
+    mergeClean?: boolean
+    baseMovedSinceChecks?: number
+  }
+  modes?: {
+    offered: Array<ProcessIntegrationMode>
+    lastChosen?: 'merge' | 'squash' | 'pull-request'
+  }
+  baseChanges?: Array<string>
+  permission?: {
+    toolName: string
+    releasesSecrets: boolean
+    gatingEnv: Array<string>
+    envSet: Array<string>
+    deviceMissing?: boolean
+    agentWrittenCode: boolean
+    preApproved?: boolean
+  }
+  featureText?: string
+  reviewFlagsSecurity?: boolean
+  cost?: {
+    spendUsd?: number
+    estimateUsd?: number
+    capUsd?: number
+  }
+  history?: {
+    sameAnswerGiven?: number
+    turnLimitStops?: number
+    sendBacks?: number
+  }
+}
+
+export type ProcessFullAutoRowClass = 'change' | 'base' | 'environment' | 'untouched' | 'unknown'
+
+export type ProcessFullAutoCheckRow = {
+  label: string
+  class: ProcessFullAutoRowClass
+  files: Array<string>
+}
+
+export type ProcessFullAutoAskOption = {
+  label: string
+  kind: 'defer' | 'release' | 'point-at' | 'other'
+}
+
 export type ProcessRetryOffer = {
   canContinue: boolean
   defaultMode: ProcessRetryMode
@@ -25318,6 +26106,28 @@ export type ProcessGroupLeg = {
   followsOpenRun?: true
   previousRunIds?: Array<string>
   status: ProcessGroupLegStatus
+  stoppedFrom?:
+    | 'planning'
+    | 'blocked'
+    | 'starting'
+    | 'start-failed'
+    | 'running'
+    | 'needs-you'
+    | 'waiting'
+    | 'manager-on-it'
+    | 'at-publish'
+    | 'at-sign-off'
+    | 'integrating'
+    | 'integrated'
+    | 'rebuilding'
+    | 'rebuild-failed'
+    | 'package-publishing'
+    | 'package-publish-failed'
+    | 'integration-failed'
+    | 'failed'
+    | 'cancelled'
+    | 'rejected'
+    | 'skipped'
   rebuiltAt?: number
   rebuildError?: string
   rebuildNote?: string
@@ -26388,12 +27198,6 @@ export type ProcessManagerSignature = {
   tip?: string
 }
 
-export type ProcessManagerCauseProject = {
-  id: string
-  root?: string
-  packages?: Array<string>
-}
-
 export type ProcessManagerCauseFacts = {
   failed: Array<string>
   allAtBase: boolean
@@ -26416,317 +27220,6 @@ export type ProcessManagerCauseStop = {
   projectId: string
   stepName: string
   message: string
-}
-
-export type ProcessStopCauseKind =
-  | 'base-check-failure'
-  | 'environment'
-  | 'dirty-checkout'
-  | 'integration-check'
-  | 'missing-tool'
-  | 'ask-dependency'
-
-export type ProcessStopCause = {
-  kind: ProcessStopCauseKind
-  projectId: string
-  key: string
-  detail: string
-  parts: Array<string>
-  baseRef?: string
-}
-
-export type ProcessStopCauseRun = {
-  park?: {
-    reason: ProcessParkReason
-    stepId?: string
-    loopId?: string
-    message: string
-    parkedAt: number
-    pending?: {
-      cursor: ProcessRunCursor
-      viaLoopId?: string
-      continuesEntryId?: string
-      retryMode?: 'continue' | 'fresh'
-      resumesEntryId?: string
-      rechecksEntryId?: string
-      checksScope?: 'full'
-      gateChecksFor?: string
-      baseCatchUpFor?: {
-        before: ProcessBaseCatchUpPoint
-        stepId: string
-        baseSha: string
-        approval?: {
-          decision?:
-            | {
-                decidedBy: 'person'
-                decidedVia: ProcessPersonDecisionVia
-              }
-            | {
-                decidedBy: 'agent'
-                decidedVia: 'tool'
-                toolName: string
-                chatContextId: string
-              }
-            | {
-                decidedBy: 'manager'
-                decidedVia: 'manager'
-                toolName: string
-                chatContextId: string
-              }
-            | DelegatedDecision
-            | {
-                decidedBy: 'process'
-                decidedVia: 'process'
-              }
-          byHost?: {
-            because: string
-            recheck?: 'built-on'
-            calm?: true
-            fullAuto?: true
-          }
-          bringInPushed?: true
-        }
-      }
-      readinessOnly?: true
-      answersEntryId?: string
-    }
-    ask?: {
-      kind: ProcessWaitingKind
-      agent: string
-      title: string
-      detail: string
-      request?: {
-        actionId: string
-        actionKind: string
-        toolName?: string
-        host?: string
-        packageName?: string
-        ecosystem?: string
-        url?: string
-        args?: {
-          [key: string]: unknown
-        }
-      }
-      items?: Array<ProcessWaitingItem>
-      featureQuestionId?: string
-      options?: Array<ProcessWaitingAskOption>
-      runRef?: {
-        runId: string
-        agentRunId?: string
-        chatContextId?: string
-        runner?: 'api' | 'cli'
-        liveRunId?: string
-      }
-      delegatedTo?: {
-        chatContextId: string
-        topicId: string
-        at: number
-      }
-      agentFailed?: true
-      failureKind?:
-        | 'auth-expired'
-        | 'rate-limited'
-        | 'quota-exceeded'
-        | 'account-disabled'
-        | 'model-unavailable'
-        | 'provider-error'
-        | 'network-unreachable'
-        | 'sandbox-killed'
-        | 'tool-protocol'
-        | 'native-tool-used'
-        | 'launch-failed'
-        | 'sandbox-unavailable'
-        | 'sandbox-image-missing'
-        | 'idle-timeout'
-        | 'unknown'
-      agentPause?: 'asleep' | 'cli-stopped' | 'host-lost'
-      preExistingBreak?: {
-        source: ProcessPreExistingBreakSource
-        checks: Array<string>
-        files: Array<string>
-        baseRef: string
-        baseSha?: string
-        headline: string
-        tests?: Array<string>
-        failedAgainAlone?: Array<string>
-      }
-      outside?: {
-        awaits: string
-        arrived?: {
-          title: string
-          detail: string
-          carryOnLabel: string
-          at: number
-        }
-      }
-    }
-    questionGrantId?: string
-    stepInFlight?: boolean
-    childRunId?: string
-    childStepKind?:
-      | 'agent'
-      | 'check'
-      | 'capture'
-      | 'judge'
-      | 'report'
-      | 'gate'
-      | 'process'
-      | 'cleanup'
-      | 'script'
-      | 'action'
-    baseConflict?: {
-      baseRef: string
-      baseSha: string
-      commits: number
-      paths: Array<string>
-      workSha?: string
-      keptOneSide?: Array<ProcessKeptOneSide>
-      lostExports?: Array<CodeIntelExportedSymbol>
-      notRebuilt?: {
-        paths: Array<string>
-        reason: string
-      }
-    }
-    waitingOn?: Array<string>
-    circling?: {
-      summary: string
-      signals: Array<ProcessCirclingSignal>
-      ranOut: boolean
-      turnsUsed?: number
-      maxTurns?: number
-      changed?: boolean
-      repeatedActions?: Array<ProcessCirclingRepeat>
-      flipFlopFiles?: Array<string>
-      sameFailures?: Array<string>
-      streak: number
-      afterRaise?: true
-      afterRetry?: true
-      afterManager?: true
-      tip?: string
-      at: number
-    }
-    waitsOnQuestions?: Array<string>
-    handover?: {
-      said?: Array<string>
-      wrote?: Array<string>
-      tools?: Array<ProcessHandoverToolResult>
-      leftOpen?: Array<string>
-      running?: Array<string>
-    }
-    answerFailed?: {
-      choice: ProcessResumeChoice
-      error: string
-      message: string
-      at: number
-    }
-    waitsOnCheckout?: {
-      worktreePath: string
-      branch: string
-      paths: Array<string>
-    }
-  }
-  ledger: Array<ProcessLedgerEntry>
-} & {
-  projectId?: string
-  workBranch?: {
-    name: string
-    baseSha: string
-    baseRef: string
-    stackedOn?: {
-      runId: string
-      branch: string
-    }
-    shadow?: boolean
-  }
-  integration?: {
-    mode?: 'merge' | 'squash' | 'pull-request'
-    status: 'integrating' | 'integrated' | 'already-landed' | 'failed'
-    landing?: {
-      identity?: {
-        name: string
-        email: string
-        credentialId: string
-      }
-      message?: string
-      checkMerge?: boolean
-      credentialId?: string
-      pullRequest?: {
-        title: string
-        body: string
-      }
-    }
-    sha?: string
-    pushedSha?: string
-    onto?: string
-    landedBy?: {
-      commit: string
-      subject?: string
-      settledBy?:
-        | {
-            decidedBy: 'person'
-            decidedVia: ProcessPersonDecisionVia
-          }
-        | {
-            decidedBy: 'agent'
-            decidedVia: 'tool'
-            toolName: string
-            chatContextId: string
-          }
-        | {
-            decidedBy: 'manager'
-            decidedVia: 'manager'
-            toolName: string
-            chatContextId: string
-          }
-        | DelegatedDecision
-        | {
-            decidedBy: 'process'
-            decidedVia: 'process'
-          }
-      byRunId?: string
-      pullRequestUrl?: string
-      named?: true
-    }
-    committedNothing?: true
-    pullRequestUrl?: string
-    compareUrl?: string
-    branch?: string
-    error?: string
-    conflict?: {
-      baseRef: string
-      baseSha: string
-      commits: number
-      paths: Array<string>
-      workSha?: string
-      keptOneSide?: Array<ProcessKeptOneSide>
-      lostExports?: Array<CodeIntelExportedSymbol>
-      notRebuilt?: {
-        paths: Array<string>
-        reason: string
-      }
-    }
-    moved?: true
-    broughtInSha?: string
-    checks?: {
-      status: MergeChecksStatus
-      summary: string
-      sha?: string
-      checks: Array<VerificationCheckResult>
-    }
-    regenerated?: Array<string>
-    generated?: Array<string>
-    broughtInRunIds?: Array<string>
-    keptWork?: Array<string>
-    checkoutMove?: {
-      kind: GitBranchMoveFailureKind
-      branch: string
-      worktreePath?: string
-      paths: Array<string>
-      blocking?: Array<GitBranchMoveBlockingPath>
-    }
-    calmRetried?: true
-    at: number
-  }
 }
 
 export type ProcessStopCauseGroupRun = {
@@ -26771,13 +27264,6 @@ export type ProcessStopCauseGroupRun = {
     }
   }
   legs: Array<ProcessGroupLeg>
-}
-
-export type ProcessStopCauseContext = {
-  projects?: Array<ProcessManagerCauseProject>
-  legRuns?: {
-    [key: string]: ProcessStopCauseRun
-  }
 }
 
 export type ProcessManagerHoldAsk = {
@@ -28583,6 +29069,27 @@ export type ProcessManagerBriefInput = {
   baseFailureAnswer?: {
     choice: ProcessParkAction
     note: string
+  }
+  briefing?: {
+    likelyCause?: {
+      kind: ProcessStopCauseKind
+      projectId: string
+      key: string
+      detail: string
+      parts: Array<string>
+      baseRef?: string
+    }
+    environment: ProcessManagerBriefingEnvironment
+    baseChanges?: {
+      baseRef: string
+      since: string
+      commits: Array<ProcessManagerBriefingBaseCommit>
+      complete: boolean
+    }
+    excerpts: Array<ProcessManagerBriefingExcerpt>
+    summary: ProcessManagerBriefingSummary
+    memoryIndex?: string
+    now: number
   }
 }
 
@@ -41883,6 +42390,7 @@ export type ProcessProofScaffoldMarker =
   | 'proof-file-load'
   | 'fake-backend-check'
   | 'transport-shim'
+  | 'injected-fixture'
 
 export type SupervisorScaffoldMarker =
   | ProcessProofScaffoldMarker
@@ -42074,13 +42582,6 @@ export type SupervisorStop = {
       label?: string
       note?: string
     }
-  }
-}
-
-export type SupervisorSandbox = {
-  docker: boolean
-  images: {
-    [key: string]: boolean
   }
 }
 
@@ -52472,6 +52973,7 @@ export type StartProcessRunInput = {
   input?: {
     [key: string]: unknown
   }
+  fakeDataInProduct?: 'ship' | 'keep-out'
   standaloneTask?: {
     prompt: string
     contextFiles?: Array<string>
