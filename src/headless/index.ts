@@ -4228,6 +4228,7 @@ export {
 export {
   processManagerLimitsSummary,
   processManagerSummary,
+  processManagerWaitRows,
   processRunManagerView,
 } from './utils/processManagerView'
 export {
@@ -4280,6 +4281,7 @@ export { processRunStopHolder, processRunStopHolderOf } from 'thefactory-tools/u
 export type {
   ProcessManagerEscalationView,
   ProcessManagerPreReadView,
+  ProcessManagerWaitRowView,
   ProcessRunManagerView,
 } from './utils/processManagerViewTypes'
 export {
@@ -4288,6 +4290,7 @@ export {
   PROCESS_MANAGER_PRE_READ_TITLE,
   PROCESS_MANAGER_RECOMMENDS_LABEL,
   PROCESS_MANAGER_TRIED_LABEL,
+  PROCESS_MANAGER_WAITS_COPY,
   PROCESS_PARKED_TICK_MS,
 } from './utils/processManagerViewConstants'
 export {

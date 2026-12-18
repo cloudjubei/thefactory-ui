@@ -1676,6 +1676,31 @@ export type ProcessResumeChoice =
   | 'defer'
   | 'decline'
 
+export type ProcessManagerCondition =
+  | {
+      kind: 'machine-load'
+      below: number
+    }
+  | {
+      kind: 'sandbox-ready'
+      cli?: string
+    }
+  | {
+      kind: 'check-line-free'
+      projectId: string
+    }
+  | {
+      kind: 'branch-merged'
+      projectId: string
+      branch: string
+      into: string
+      sha: string
+    }
+  | {
+      kind: 'after'
+      at: number
+    }
+
 export type ProcessManagerDependency =
   | {
       kind: 'run'
@@ -1696,6 +1721,7 @@ export type ProcessManagerDependency =
       runId: string
       detail: string
     }
+  | ProcessManagerCondition
 
 export type ProcessManagerOpenBaseFix =
   | {
@@ -1947,7 +1973,6 @@ export type ProcessManagerEscalationReason =
   | 'guard-limit'
   | 'out-of-turns'
   | 'judgement'
-  | 'hold-timeout'
   | 'no-decision'
   | 'not-started'
   | 'circling'
@@ -2033,7 +2058,6 @@ export type ProcessManagerEscalation = {
     | 'guard-limit'
     | 'out-of-turns'
     | 'judgement'
-    | 'hold-timeout'
     | 'no-decision'
     | 'not-started'
     | 'circling'
@@ -23693,6 +23717,14 @@ export type ProcessManagerStandDown = {
 
 export type ProcessManagerHoldResume = 'retry' | 'update-base' | 'resolved'
 
+export type ProcessManagerConditionState = 'met' | 'waiting' | 'unknown'
+
+export type ProcessManagerHoldCheck = {
+  state: 'waiting' | 'unknown'
+  seen?: string
+  at: number
+}
+
 export type ProcessManagerHold = {
   runId: string
   parkedAt: number
@@ -23716,10 +23748,16 @@ export type ProcessManagerHold = {
         runId: string
         detail: string
       }
+    | ProcessManagerCondition
   resume: 'retry' | 'update-base' | 'resolved'
   why: string
   at: number
   byPerson?: boolean
+  checked?: {
+    state: 'waiting' | 'unknown'
+    seen?: string
+    at: number
+  }
 }
 
 export type ProcessManagerCauseOffer = {
@@ -23760,6 +23798,7 @@ export type ProcessManagerReleasedHold = {
         runId: string
         detail: string
       }
+    | ProcessManagerCondition
   resume: 'retry' | 'update-base' | 'resolved'
   stuck: 'with-person' | 'waits-on-holder'
   releasedAt: number
@@ -23881,10 +23920,16 @@ export type ProcessRunManager = {
           runId: string
           detail: string
         }
+      | ProcessManagerCondition
     resume: 'retry' | 'update-base' | 'resolved'
     why: string
     at: number
     byPerson?: boolean
+    checked?: {
+      state: 'waiting' | 'unknown'
+      seen?: string
+      at: number
+    }
   }
   causeOffer?: {
     runId: string
@@ -23921,6 +23966,7 @@ export type ProcessRunManager = {
           runId: string
           detail: string
         }
+      | ProcessManagerCondition
     resume: 'retry' | 'update-base' | 'resolved'
     stuck: 'with-person' | 'waits-on-holder'
     releasedAt: number
@@ -23940,7 +23986,6 @@ export type ProcessRunManager = {
       | 'guard-limit'
       | 'out-of-turns'
       | 'judgement'
-      | 'hold-timeout'
       | 'no-decision'
       | 'not-started'
       | 'circling'
@@ -24847,10 +24892,16 @@ export type ProcessRun = {
             runId: string
             detail: string
           }
+        | ProcessManagerCondition
       resume: 'retry' | 'update-base' | 'resolved'
       why: string
       at: number
       byPerson?: boolean
+      checked?: {
+        state: 'waiting' | 'unknown'
+        seen?: string
+        at: number
+      }
     }
     causeOffer?: {
       runId: string
@@ -24887,6 +24938,7 @@ export type ProcessRun = {
             runId: string
             detail: string
           }
+        | ProcessManagerCondition
       resume: 'retry' | 'update-base' | 'resolved'
       stuck: 'with-person' | 'waits-on-holder'
       releasedAt: number
@@ -24906,7 +24958,6 @@ export type ProcessRun = {
         | 'guard-limit'
         | 'out-of-turns'
         | 'judgement'
-        | 'hold-timeout'
         | 'no-decision'
         | 'not-started'
         | 'circling'
@@ -25693,6 +25744,64 @@ export type ChecksHolder = {
     }>
   }
   ledger?: Array<ProcessLedgerEntry>
+}
+
+export type ProcessManagerConditionKind =
+  | 'machine-load'
+  | 'sandbox-ready'
+  | 'check-line-free'
+  | 'branch-merged'
+  | 'after'
+
+export type ProcessManagerConditionRead = 'load' | 'checkLine' | 'sandbox' | 'logins'
+
+export type ProcessManagerConditionFacts = {
+  environment: ProcessManagerBriefingEnvironment
+  branchMerged?: boolean
+  now: number
+}
+
+export type ProcessManagerConditionCheck = {
+  state: ProcessManagerConditionState
+  seen?: string
+}
+
+export type ProcessManagerWait = {
+  runId: string
+  parkedAt: number
+  label: string
+  until: string
+  why: string
+  since: number
+  byPerson?: boolean
+  condition?:
+    | {
+        kind: 'machine-load'
+        below: number
+      }
+    | {
+        kind: 'sandbox-ready'
+        cli?: string
+      }
+    | {
+        kind: 'check-line-free'
+        projectId: string
+      }
+    | {
+        kind: 'branch-merged'
+        projectId: string
+        branch: string
+        into: string
+        sha: string
+      }
+    | {
+        kind: 'after'
+        at: number
+      }
+  state: 'waiting' | 'unknown'
+  seen?: string
+  checkedAt?: number
+  resume: ProcessManagerHoldResume
 }
 
 export type ProcessFullAutoDiffStatus = 'added' | 'modified' | 'deleted' | 'renamed'
@@ -27170,10 +27279,16 @@ export type ProcessManagerBudgetInput = {
             runId: string
             detail: string
           }
+        | ProcessManagerCondition
       resume: 'retry' | 'update-base' | 'resolved'
       why: string
       at: number
       byPerson?: boolean
+      checked?: {
+        state: 'waiting' | 'unknown'
+        seen?: string
+        at: number
+      }
     }
     causeOffer?: {
       runId: string
@@ -27210,6 +27325,7 @@ export type ProcessManagerBudgetInput = {
             runId: string
             detail: string
           }
+        | ProcessManagerCondition
       resume: 'retry' | 'update-base' | 'resolved'
       stuck: 'with-person' | 'waits-on-holder'
       releasedAt: number
@@ -27229,7 +27345,6 @@ export type ProcessManagerBudgetInput = {
         | 'guard-limit'
         | 'out-of-turns'
         | 'judgement'
-        | 'hold-timeout'
         | 'no-decision'
         | 'not-started'
         | 'circling'
@@ -27400,6 +27515,7 @@ export type ProcessManagerHoldAsk = {
         runId: string
         detail: string
       }
+    | ProcessManagerCondition
   resume: 'retry' | 'update-base' | 'resolved'
 }
 
@@ -27454,10 +27570,16 @@ export type ProcessManagerReleasedHoldInput = {
               runId: string
               detail: string
             }
+          | ProcessManagerCondition
         resume: 'retry' | 'update-base' | 'resolved'
         why: string
         at: number
         byPerson?: boolean
+        checked?: {
+          state: 'waiting' | 'unknown'
+          seen?: string
+          at: number
+        }
       }
       causeOffer?: {
         runId: string
@@ -27494,6 +27616,7 @@ export type ProcessManagerReleasedHoldInput = {
               runId: string
               detail: string
             }
+          | ProcessManagerCondition
         resume: 'retry' | 'update-base' | 'resolved'
         stuck: 'with-person' | 'waits-on-holder'
         releasedAt: number
@@ -27513,7 +27636,6 @@ export type ProcessManagerReleasedHoldInput = {
           | 'guard-limit'
           | 'out-of-turns'
           | 'judgement'
-          | 'hold-timeout'
           | 'no-decision'
           | 'not-started'
           | 'circling'
@@ -27858,10 +27980,16 @@ export type ProcessManagerHoldRun = {
             runId: string
             detail: string
           }
+        | ProcessManagerCondition
       resume: 'retry' | 'update-base' | 'resolved'
       why: string
       at: number
       byPerson?: boolean
+      checked?: {
+        state: 'waiting' | 'unknown'
+        seen?: string
+        at: number
+      }
     }
     causeOffer?: {
       runId: string
@@ -27898,6 +28026,7 @@ export type ProcessManagerHoldRun = {
             runId: string
             detail: string
           }
+        | ProcessManagerCondition
       resume: 'retry' | 'update-base' | 'resolved'
       stuck: 'with-person' | 'waits-on-holder'
       releasedAt: number
@@ -27917,7 +28046,6 @@ export type ProcessManagerHoldRun = {
         | 'guard-limit'
         | 'out-of-turns'
         | 'judgement'
-        | 'hold-timeout'
         | 'no-decision'
         | 'not-started'
         | 'circling'
@@ -28370,10 +28498,16 @@ export type ProcessManagerRun = {
             runId: string
             detail: string
           }
+        | ProcessManagerCondition
       resume: 'retry' | 'update-base' | 'resolved'
       why: string
       at: number
       byPerson?: boolean
+      checked?: {
+        state: 'waiting' | 'unknown'
+        seen?: string
+        at: number
+      }
     }
     causeOffer?: {
       runId: string
@@ -28410,6 +28544,7 @@ export type ProcessManagerRun = {
             runId: string
             detail: string
           }
+        | ProcessManagerCondition
       resume: 'retry' | 'update-base' | 'resolved'
       stuck: 'with-person' | 'waits-on-holder'
       releasedAt: number
@@ -28429,7 +28564,6 @@ export type ProcessManagerRun = {
         | 'guard-limit'
         | 'out-of-turns'
         | 'judgement'
-        | 'hold-timeout'
         | 'no-decision'
         | 'not-started'
         | 'circling'
@@ -28840,10 +28974,16 @@ export type ProcessManagerCardStandingRun = {
             runId: string
             detail: string
           }
+        | ProcessManagerCondition
       resume: 'retry' | 'update-base' | 'resolved'
       why: string
       at: number
       byPerson?: boolean
+      checked?: {
+        state: 'waiting' | 'unknown'
+        seen?: string
+        at: number
+      }
     }
     causeOffer?: {
       runId: string
@@ -28880,6 +29020,7 @@ export type ProcessManagerCardStandingRun = {
             runId: string
             detail: string
           }
+        | ProcessManagerCondition
       resume: 'retry' | 'update-base' | 'resolved'
       stuck: 'with-person' | 'waits-on-holder'
       releasedAt: number
@@ -28899,7 +29040,6 @@ export type ProcessManagerCardStandingRun = {
         | 'guard-limit'
         | 'out-of-turns'
         | 'judgement'
-        | 'hold-timeout'
         | 'no-decision'
         | 'not-started'
         | 'circling'
@@ -29022,10 +29162,16 @@ export type ProcessManagerBriefInput = {
               runId: string
               detail: string
             }
+          | ProcessManagerCondition
         resume: 'retry' | 'update-base' | 'resolved'
         why: string
         at: number
         byPerson?: boolean
+        checked?: {
+          state: 'waiting' | 'unknown'
+          seen?: string
+          at: number
+        }
       }
       causeOffer?: {
         runId: string
@@ -29062,6 +29208,7 @@ export type ProcessManagerBriefInput = {
               runId: string
               detail: string
             }
+          | ProcessManagerCondition
         resume: 'retry' | 'update-base' | 'resolved'
         stuck: 'with-person' | 'waits-on-holder'
         releasedAt: number
@@ -29081,7 +29228,6 @@ export type ProcessManagerBriefInput = {
           | 'guard-limit'
           | 'out-of-turns'
           | 'judgement'
-          | 'hold-timeout'
           | 'no-decision'
           | 'not-started'
           | 'circling'
@@ -42680,8 +42826,30 @@ export type SupervisorStop = {
     | ProcessManagerAlreadyBuiltFinding
   signOff?: true
   personOnly?: true
-  waitsUntil?: number
-  waitsOnSandbox?: true
+  waitsOn?:
+    | {
+        kind: 'machine-load'
+        below: number
+      }
+    | {
+        kind: 'sandbox-ready'
+        cli?: string
+      }
+    | {
+        kind: 'check-line-free'
+        projectId: string
+      }
+    | {
+        kind: 'branch-merged'
+        projectId: string
+        branch: string
+        into: string
+        sha: string
+      }
+    | {
+        kind: 'after'
+        at: number
+      }
   routine?: {
     choice: ProcessParkAction
     note: string
@@ -50844,10 +51012,16 @@ export type ProcessRunChatState = {
               runId: string
               detail: string
             }
+          | ProcessManagerCondition
         resume: 'retry' | 'update-base' | 'resolved'
         why: string
         at: number
         byPerson?: boolean
+        checked?: {
+          state: 'waiting' | 'unknown'
+          seen?: string
+          at: number
+        }
       }
       causeOffer?: {
         runId: string
@@ -50884,6 +51058,7 @@ export type ProcessRunChatState = {
               runId: string
               detail: string
             }
+          | ProcessManagerCondition
         resume: 'retry' | 'update-base' | 'resolved'
         stuck: 'with-person' | 'waits-on-holder'
         releasedAt: number
@@ -50903,7 +51078,6 @@ export type ProcessRunChatState = {
           | 'guard-limit'
           | 'out-of-turns'
           | 'judgement'
-          | 'hold-timeout'
           | 'no-decision'
           | 'not-started'
           | 'circling'
@@ -52508,10 +52682,16 @@ export type ProcessRunSummary = {
             runId: string
             detail: string
           }
+        | ProcessManagerCondition
       resume: 'retry' | 'update-base' | 'resolved'
       why: string
       at: number
       byPerson?: boolean
+      checked?: {
+        state: 'waiting' | 'unknown'
+        seen?: string
+        at: number
+      }
     }
     causeOffer?: {
       runId: string
@@ -52548,6 +52728,7 @@ export type ProcessRunSummary = {
             runId: string
             detail: string
           }
+        | ProcessManagerCondition
       resume: 'retry' | 'update-base' | 'resolved'
       stuck: 'with-person' | 'waits-on-holder'
       releasedAt: number
@@ -52567,7 +52748,6 @@ export type ProcessRunSummary = {
         | 'guard-limit'
         | 'out-of-turns'
         | 'judgement'
-        | 'hold-timeout'
         | 'no-decision'
         | 'not-started'
         | 'circling'
@@ -56042,6 +56222,10 @@ export type ProcessRunView = ProcessRun & {
     exhausted?: 'turns' | 'spendUsd' | 'wallClockMs' | 'questions'
     compact: boolean
   }
+  /**
+   * On a top-level run: the waits its manager keeps — what each waits for, why, since when, and a condition’s newest reading (`unknown` while it cannot be read). None ever expires.
+   */
+  managerWaits?: Array<ProcessManagerWait>
 }
 
 export type ProcessAgentPauseView = {
@@ -60466,6 +60650,14 @@ export type ListProcessStopsResponses = {
           at: number
           label: string
           why: string
+          /**
+           * On a run’s hold: still waiting, or a condition that cannot be read now. A wait never expires.
+           */
+          state?: 'waiting' | 'unknown'
+          /**
+           * A condition’s newest reading.
+           */
+          seen?: string
         }
         finding?:
           | ProcessManagerActFinding
@@ -60504,6 +60696,14 @@ export type ListProcessStopsResponses = {
         at: number
         label: string
         why: string
+        /**
+         * On a run’s hold: still waiting, or a condition that cannot be read now. A wait never expires.
+         */
+        state?: 'waiting' | 'unknown'
+        /**
+         * A condition’s newest reading.
+         */
+        seen?: string
       }
       finding?:
         | ProcessManagerActFinding
@@ -76045,8 +76245,30 @@ export type ListStopsResponses = {
         | ProcessManagerAlreadyBuiltFinding
       signOff?: true
       personOnly?: true
-      waitsUntil?: number
-      waitsOnSandbox?: true
+      waitsOn?:
+        | {
+            kind: 'machine-load'
+            below: number
+          }
+        | {
+            kind: 'sandbox-ready'
+            cli?: string
+          }
+        | {
+            kind: 'check-line-free'
+            projectId: string
+          }
+        | {
+            kind: 'branch-merged'
+            projectId: string
+            branch: string
+            into: string
+            sha: string
+          }
+        | {
+            kind: 'after'
+            at: number
+          }
       routine?: {
         choice: ProcessParkAction
         note: string
@@ -100806,6 +101028,14 @@ export type ListGroupStoriesResponses = {
           at: number
           label: string
           why: string
+          /**
+           * On a run’s hold: still waiting, or a condition that cannot be read now. A wait never expires.
+           */
+          state?: 'waiting' | 'unknown'
+          /**
+           * A condition’s newest reading.
+           */
+          seen?: string
         }
       }
       waitingOn?: string
@@ -101021,6 +101251,14 @@ export type CreateGroupStoryResponses = {
           at: number
           label: string
           why: string
+          /**
+           * On a run’s hold: still waiting, or a condition that cannot be read now. A wait never expires.
+           */
+          state?: 'waiting' | 'unknown'
+          /**
+           * A condition’s newest reading.
+           */
+          seen?: string
         }
       }
       waitingOn?: string
@@ -101219,6 +101457,14 @@ export type GetGroupStoryResponses = {
           at: number
           label: string
           why: string
+          /**
+           * On a run’s hold: still waiting, or a condition that cannot be read now. A wait never expires.
+           */
+          state?: 'waiting' | 'unknown'
+          /**
+           * A condition’s newest reading.
+           */
+          seen?: string
         }
       }
       waitingOn?: string
@@ -101435,6 +101681,14 @@ export type UpdateGroupStoryResponses = {
           at: number
           label: string
           why: string
+          /**
+           * On a run’s hold: still waiting, or a condition that cannot be read now. A wait never expires.
+           */
+          state?: 'waiting' | 'unknown'
+          /**
+           * A condition’s newest reading.
+           */
+          seen?: string
         }
       }
       waitingOn?: string

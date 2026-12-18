@@ -47,6 +47,7 @@ import { CHAT_CHANGES_DOCK_SCENES } from '../scenes/chatChangesDock'
 import { CHECK_RUN_SCENES } from '../scenes/checkRun'
 import { SUPERVISOR_QUEUE_SCENES } from '../scenes/supervisorQueue'
 import { MANAGER_FINDING_SCENES } from '../scenes/managerFindings'
+import { MANAGER_WAIT_SCENES } from '../scenes/managerWaits'
 import { LAUNCH_MANAGER_SCENES } from '../scenes/launchManager'
 import { FULL_AUTO_SCENES } from '../scenes/fullAuto'
 import { MANAGER_CHIP_SCENES } from '../scenes/managerChip'
@@ -267,6 +268,7 @@ export const SCENES: readonly Scene[] = [
   ...CHECK_RUN_SCENES,
   ...SUPERVISOR_QUEUE_SCENES,
   ...MANAGER_FINDING_SCENES,
+  ...MANAGER_WAIT_SCENES,
   ...LAUNCH_MANAGER_SCENES,
   ...FULL_AUTO_SCENES,
   ...MANAGER_CHIP_SCENES,
