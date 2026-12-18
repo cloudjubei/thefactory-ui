@@ -13,6 +13,8 @@ export const APP_NOTE_TOOL_LABELS: Readonly<Record<AppNoteToolName, string>> = {
   appNoteUpdate: 'Change a note',
   appNoteRemove: 'Remove a note',
   appNoteShow: 'Show a note',
+  appNoteRecordStart: 'Record the page',
+  appNoteRecordStop: 'Stop recording',
 }
 
 /** The call's argument names a file is given under, at the top or in `options`. */

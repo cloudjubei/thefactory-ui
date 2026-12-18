@@ -16,6 +16,7 @@ export const NOTES_PANEL_TEXT = {
   agentMessage: (time: string) => `Agent’s message, ${time}`,
   yours: (count: number) => `Yours · ${count}`,
   agent: (count: number) => `Agent · ${count}`,
+  earlier: (count: number) => `Earlier · ${count}`,
   pin: 'Pin the notes',
   unpin: 'Unpin the notes',
   hide: 'Hide the notes',

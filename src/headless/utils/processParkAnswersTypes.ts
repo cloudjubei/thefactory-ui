@@ -23,7 +23,14 @@ export interface ParkAnswerView {
   confirm?: { text: string; label: string }
   /** The stop's own offer behind it — a retry's offer, a proof change's plan. */
   offer: ProcessParkChoice
+  /** Shown but not sendable for now; never the one in front. */
+  held?: true
+  /** Why it is held and when it comes back, in a line. */
+  heldReason?: string
 }
+
+/** The answers held for now, by their choice: why each is held. */
+export type ParkAnswerHolds = Partial<Record<ProcessParkAction, string>>
 
 /**
  * A stop's answers as the "Needs you" card lays them out: the one in front,

@@ -1,4 +1,10 @@
-import type { SignoffCarriedView } from '../../../../headless'
+import {
+  signoffCanTry,
+  signoffCarriedPlaced,
+  useProcessTryBuild,
+  type ChangeScreensNeed,
+  type SignoffCarriedView,
+} from '../../../../headless'
 
 /**
  * Beside the build to try at a sign-off: "Try these" — the points no proving
@@ -56,4 +62,26 @@ export default function SignoffCarriedCard({ view }: { view: SignoffCarriedView 
       ) : null}
     </section>
   )
+}
+
+/**
+ * A run's own sign-off's carried card: "Try these" while a build is offered
+ * or the change must be shown on screen; with nothing to try, its points as
+ * not proven.
+ */
+export function RunSignoffCarriedCard({
+  runId,
+  carried,
+  screens,
+}: {
+  runId: string
+  carried: SignoffCarriedView | undefined
+  screens: ChangeScreensNeed | undefined
+}) {
+  const tryBuild = useProcessTryBuild(runId)
+  const placed = signoffCarriedPlaced(carried, {
+    tryable: signoffCanTry({ tryBuildOffered: tryBuild.display !== undefined, screens }),
+    sections: [],
+  })
+  return placed.carried ? <SignoffCarriedCard view={placed.carried} /> : null
 }

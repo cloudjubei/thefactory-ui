@@ -71,7 +71,7 @@ export default function SupervisorAskCard({ ask, onOpenRun, onAnswer }: Supervis
         </Text>
       </View>
       <Text style={{ fontSize: 13, color: theme.text.primary }}>{ask.question}</Text>
-      {ask.finding ? <StopFindingCard finding={ask.finding} /> : null}
+      {ask.finding ? <StopFindingCard finding={ask.finding} withAnswers={false} /> : null}
       <View style={{ gap: 6 }}>
         {ask.answers.map((answer) => {
           const body = (

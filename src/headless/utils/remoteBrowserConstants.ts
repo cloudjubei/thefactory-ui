@@ -1,4 +1,8 @@
-import type { RemoteBrowserMode, RemoteBrowserState } from './remoteBrowserTypes'
+import type {
+  RemoteBrowserMode,
+  RemoteBrowserRecording,
+  RemoteBrowserState,
+} from './remoteBrowserTypes'
 
 export const REMOTE_BROWSER_EVENT = {
   frame: 'remoteBrowser:frame',
@@ -6,7 +10,32 @@ export const REMOTE_BROWSER_EVENT = {
   refused: 'remoteBrowser:watch-refused',
   changed: 'remoteBrowser:sessions-changed',
   agentActivity: 'remoteBrowser:agent-activity',
+  recording: 'remoteBrowser:recording',
+  localRefused: 'remoteBrowser:refused',
 } as const
+
+/** The code a refusal of a local address no one allowed carries. */
+export const REMOTE_BROWSER_LOCAL_ADDRESS_CODE = 'localAddress'
+
+/** The longest a recording runs unless the backend says otherwise: 10 minutes. */
+export const REMOTE_BROWSER_RECORDING_MAX_SEC = 600
+
+/** The timer chip turns amber and counts down this long before the cap. */
+export const REMOTE_BROWSER_RECORDING_WARN_LEFT_MS = 60_000
+
+/** How often the timer chip's clock moves. */
+export const REMOTE_BROWSER_RECORDING_TICK_MS = 250
+
+/** A recording that ran within this of its cap stopped by itself at it. */
+export const REMOTE_BROWSER_RECORDING_CAP_SLACK_SEC = 1
+
+export const REMOTE_BROWSER_RECORDING_IDLE: RemoteBrowserRecording = {
+  phase: 'idle',
+  sessionId: null,
+  startedAtMs: null,
+  maxSec: REMOTE_BROWSER_RECORDING_MAX_SEC,
+  capped: false,
+}
 
 export const REMOTE_BROWSER_MESSAGE = {
   watch: 'remoteBrowser:watch',
@@ -99,6 +128,14 @@ export const REMOTE_BROWSER_TEXT = {
   dismiss: 'Dismiss',
   typeOnPage: 'Type on the page',
   messages: (count: number) => `${count} message${count === 1 ? '' : 's'}`,
+  record: 'Record',
+  recordLabel: 'Record this page',
+  recordStartFailed: 'Recording didn’t start.',
+  recordStopFailed: 'Recording didn’t stop.',
+  capped: (cap: string) => `Stopped at ${cap}, the longest a recording runs.`,
+  localAddress: (host: string) => `${host} is a local address. Once allowed, it opens freely.`,
+  allowLocalAddress: 'Allow this local address',
+  allowFailed: 'That address wasn’t allowed.',
 } as const
 
 /** What the band of the agent's page says, and what the agent is doing on it. */
@@ -146,4 +183,6 @@ export const REMOTE_BROWSER_EMPTY_STATE: RemoteBrowserState = {
   historyAt: -1,
   error: null,
   agentActivity: null,
+  recording: REMOTE_BROWSER_RECORDING_IDLE,
+  localAddress: null,
 }

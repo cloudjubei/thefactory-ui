@@ -35,6 +35,7 @@ afterEach(cleanup)
 
 const PAGE: RemoteBrowserSession = {
   sessionId: 'agent',
+  scope: 'p1',
   url: 'https://acme.dev/pricing',
   title: 'Pricing',
   holder: { kind: 'agent', runId: 'r1' },

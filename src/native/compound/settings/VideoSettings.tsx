@@ -188,6 +188,7 @@ export function VideoSettingsPanel({
         </View>
       ))}
       {view?.ready ? <Text style={small}>{VIDEO_SETUP_TEXT.offline}</Text> : null}
+      <Text style={small}>{VIDEO_SETUP_TEXT.ffmpegLicence}</Text>
     </View>
   )
 }

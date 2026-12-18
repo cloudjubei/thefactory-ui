@@ -13,6 +13,9 @@ import NativeBoard from '../../../../native/compound/process/signoff/GroupSignOf
 import WebHandoff from './GroupReviewHandoff'
 import WebBoard, { type GroupSignOffProps } from './GroupSignOff'
 
+vi.mock('../../../../native/compound/process/SignOffAttachedFiles', () => ({ default: () => null }))
+vi.mock('../../../../native/compound/process/SignOffAttachmentAdd', () => ({ default: () => null }))
+vi.mock('../../../../native/compound/process/SignOffAttachment', () => ({ default: () => null }))
 vi.mock('react-native', () => ({
   View: ({
     children,
@@ -212,7 +215,7 @@ describe.each([
     expect(screen.getByText('Updated preview')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: copy.confirm }))
     fireEvent.click(screen.getByRole('button', { name: copy.confirmLabel }))
-    expect(onDeliver).toHaveBeenCalledExactlyOnceWith('confirm-manual')
+    expect(onDeliver).toHaveBeenCalledExactlyOnceWith('confirm-manual', '')
   })
 
   it('only copies the fresh Slack text after a failed preview read and reconnect', async () => {
@@ -403,6 +406,6 @@ describe.each([
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: copy.confirmLabel }))
     })
-    expect(onDeliver).toHaveBeenCalledExactlyOnceWith('confirm-manual')
+    expect(onDeliver).toHaveBeenCalledExactlyOnceWith('confirm-manual', '')
   })
 })

@@ -15,10 +15,12 @@ import {
   choiceTakesNote,
   codeReviewView,
   evidenceChipForTab,
+  evidenceChipToggle,
   evidenceLoadState,
   isEvidenceChipSelected,
   isResumeParkChoice,
   judgeAcceptance,
+  openEvidenceChip,
   overlayPairsFor,
   processAlreadyOnBaseSignOff,
   processNothingToMergeSignOff,
@@ -33,10 +35,20 @@ import {
   reviewTabOrder,
   reviewTabs,
   signoffAttentionItems,
+  signoffCanTry,
+  signoffCarriedPlaced,
+  signoffDetailsView,
+  ticketPostView,
+  useProcessTryBuild,
+  useTicketPost,
+  TICKET_POST_TEXT,
+  type ProcessNamedLandingAction,
+  type SignoffDetailsSection,
   signoffDecisionItems,
   signoffEvidenceChips,
   signoffFeatureRow,
-  signoffFeaturesDelivered,
+  signoffFixSentByLine,
+  signoffStoryRowOrder,
   signoffLoadingLabel,
   signoffFixSectionProps,
   signoffProofRecordings,
@@ -55,6 +67,7 @@ import {
   EMPTY_SIGNOFF_SECTION,
   SIGNOFF_APPROVE_LABEL,
   SIGNOFF_LOAD_FAILED,
+  SIGNOFF_EVIDENCE_PICK_HINT,
   SIGNOFF_SECTION_TITLES,
   uiChangeScopeOf,
   useProjects,
@@ -76,7 +89,8 @@ import {
   type EvidenceLoadState,
   type ProcessIntegrationDecision,
   type ProcessIntegrationMode,
-  type ProcessDroppedChangeAcceptedRow,
+  type ProcessDroppedChangeGroup,
+  type ParkAnswerHolds,
   type ParkAnswerView,
   type ProcessManagerEscalationView,
   type ProcessParkChoice,
@@ -95,10 +109,14 @@ import {
   type StorySignoff,
   type UseReviewEvidence,
   useRunNeedsYou,
+  signoffAskedDelivered,
+  signoffFeatureScope,
+  runOpenDecision,
   type StopFindingView,
 } from '../../../headless'
 import type { ProcessRunFeatureSplit } from 'thefactory-tools/types'
 import type { ProjectChecksListing } from '../../../headless/api'
+import { dependencyChipFor } from '../../../headless/utils/storyDependency'
 import { Button } from '../../primitives/Button'
 import { IconChevronRight, IconGroup } from '../../icons'
 import CheckChip from '../chips/CheckChip'
@@ -131,13 +149,14 @@ import RunThroughIssueReviewEntry from './RunThroughIssueReviewEntry'
 import RunThroughIssueReviewPanel from './RunThroughIssueReviewPanel'
 import ProofPlanMarks from './ProofPlanMarks'
 import ScreensDecisionNote from './ScreensDecisionNote'
-import OutsideScopeNote from './signoff/OutsideScopeNote'
+import SignoffDetails, { DroppedChangeGroups, OutsideScopeFiles } from './signoff/SignoffDetails'
 import CodeReviewPanel from './signoff/CodeReviewPanel'
 import LoomWalkthroughPanel from './signoff/LoomWalkthroughPanel'
 import SignoffDecisionList from './signoff/SignoffDecisionList'
 import SignoffReportPanel from './signoff/SignoffReportPanel'
 import StorySpecCard from './signoff/StorySpecCard'
-import { RunTicketPostNote } from './signoff/TicketPostNote'
+import TicketPostNote from './signoff/TicketPostNote'
+import NamedLandingForm from './NamedLandingForm'
 import { RunTicketUpdatePanel } from './TicketUpdateCard'
 import SignOffFileAdd from './signoff/SignOffFileAdd'
 import { PROCESS_TONE_BADGE, REVIEW_TONE_BADGE } from './signoff/tones'
@@ -191,14 +210,18 @@ export type StorySignoffReviewProps = {
   changeUiPaths?: readonly string[]
   /** Whether the story's change must be shown on screen, what decided it and why. */
   changeScreensDecision?: ChangeScreensDecision
-  /** Each change the run accepted as dropped on purpose (`processDroppedChangeRows`), listed with what needs a look. */
-  droppedAccepted?: readonly ProcessDroppedChangeAcceptedRow[]
+  /** Each merge the run accepted dropping changes (`processDroppedChangeGroups`), shown in Details. */
+  droppedAccepted?: readonly ProcessDroppedChangeGroup[]
+  /** "Merged another way?" where the sign-off offers it: a quiet line under the answers. */
+  namedLanding?: ProcessNamedLandingAction
   /** The manager's card when it handed the sign-off over: its word on it and the answers it prepared. */
   manager?: ProcessManagerEscalationView
   /** Open the run's chat to ask the manager about the decision. */
   onAskManager?: () => void
   /** What was found on the sign-off — already built, or the answer recommended — leading its "Needs you". */
   finding?: StopFindingView
+  /** Answers held for now, with why — Approve while the branch conflicts with its base. */
+  answerHolds?: ParkAnswerHolds
   /** What bringing the work in came to — shown inside the decision. */
   integration?: ReactNode
   /** The run's steps, folded under their line — right below the decision. */
@@ -329,9 +352,11 @@ function StorySignoffPanel({
   changeUiPaths,
   changeScreensDecision,
   droppedAccepted = [],
+  namedLanding,
   manager,
   onAskManager,
   finding,
+  answerHolds,
   integration,
   steps,
   details,
@@ -356,6 +381,8 @@ function StorySignoffPanel({
   const { resolveDependency } = useStories()
   const { allProjects: projects } = useProjects()
   const signOffFiles = useSignOffFiles()
+  const tryBuild = useProcessTryBuild(storyRunId)
+  const ticketRead = useTicketPost(onChoose ? storyRunId : undefined)
   const { reload: reloadEvidence } = evidence
   const addFile = useCallback(
     async (
@@ -403,6 +430,7 @@ function StorySignoffPanel({
   const storyRef = storyRefIn(projectId, storyId)
   const story = storyOfResolution(resolveDependency(storyRef))
   const features = story?.features ?? []
+  const { asked, followUps } = signoffFeatureScope(features)
   const proofPreset = requestChangesProofPreset({
     features,
     scope: uiChangeScopeOf(projects.find((p) => p.id === projectId)?.metadata),
@@ -438,9 +466,7 @@ function StorySignoffPanel({
   }, [finalReport?.text, onReportText])
 
   const runBacked = new Set(signoff.features.map((f) => f.featureId))
-  const evidenceOnly = [...features]
-    .reverse()
-    .filter((f) => !runBacked.has(f.id) && sections.has(f.id))
+  const evidenceOnly = features.filter((f) => !runBacked.has(f.id) && sections.has(f.id))
   const featureOf = (id: string) => features.find((f) => f.id === id)
 
   const pairGroups = useMemo(() => {
@@ -466,7 +492,7 @@ function StorySignoffPanel({
   }
   const criteriaOf = (featureId: string) =>
     ownReviewOf(featureId)?.criteriaMet ??
-    (features.length === 1 ? storyReviewView?.criteriaMet : undefined)
+    (asked.length === 1 ? storyReviewView?.criteriaMet : undefined)
   const judgementOf = (
     featureId: string,
     acceptance: string | undefined,
@@ -476,8 +502,15 @@ function StorySignoffPanel({
     return review && lines.length > 0 ? judgeAcceptance(lines, review.criteria) : undefined
   }
 
-  const rows: { view: SignoffFeatureRowView; detail: () => ReactNode }[] = [
-    ...signoff.fixes.map((f) => ({
+  type StoryCardRow = {
+    view: SignoffFeatureRowView
+    subLine?: string
+    detail: () => ReactNode
+  }
+  const fixRow = (f: (typeof signoff.fixes)[number]): StoryCardRow => {
+    const subLine = signoffFixSentByLine(f)
+    return {
+      ...(subLine ? { subLine } : {}),
       view: signoffFeatureRow({
         key: f.sectionId,
         dependency: undefined,
@@ -507,90 +540,115 @@ function StorySignoffPanel({
           {...(onSetUp ? { onSetUp } : {})}
         />
       ),
-    })),
-    ...signoff.features.map((f) => ({
-      view: signoffFeatureRow({
-        key: f.featureId,
-        dependency: storyRefIn(projectId, storyId, f.featureId),
-        label: f.title,
-        title: f.title,
-        proofPlan: f.proofPlan,
-        acceptance: featureOf(f.featureId)?.acceptance,
-        judgement: judgementOf(f.featureId, featureOf(f.featureId)?.acceptance),
-        criteriaMet: criteriaOf(f.featureId),
-        status: f.statusLine,
-        facts: f.facts,
-      }),
-      detail: () => (
-        <FeatureReviewSection
-          projectId={projectId}
-          kind="embedded"
-          title={f.title}
-          facts={f.facts}
-          agents={f.agents}
-          rows={f.rows}
-          verification={f.verification}
-          statusLine={f.statusLine}
-          {...(f.developerChecks ? { developerChecks: f.developerChecks } : {})}
-          {...signoffSectionProps(
-            sectionOf(f.featureId),
-            verifyBySection.get(f.featureId),
-            f.codeReview,
-          )}
-          onOpenPair={setOpenPairKey}
-          onRequestImage={evidence.requestImage}
-          {...(onSetUp ? { onSetUp } : {})}
-        />
-      ),
-    })),
-    ...evidenceOnly.map((f) => ({
-      view: signoffFeatureRow({
-        key: f.id,
-        dependency: storyRefIn(projectId, storyId, f.id),
-        label: f.title,
-        title: f.title,
-        proofPlan: undefined,
-        acceptance: f.acceptance,
-        judgement: undefined,
-        criteriaMet: undefined,
-        status: { tone: 'review' as const, label: 'Not verified' },
-        facts: { costLabel: undefined, durationLabel: undefined },
-      }),
-      detail: () => (
-        <FeatureReviewSection
-          projectId={projectId}
-          kind="embedded"
-          title={f.title}
-          facts={{ costLabel: undefined, durationLabel: undefined }}
-          agents={[]}
-          rows={[]}
-          verification={undefined}
-          statusLine={{ tone: 'review', label: 'Not verified' }}
-          {...signoffSectionProps(sectionOf(f.id), undefined)}
-          onOpenPair={setOpenPairKey}
-          onRequestImage={evidence.requestImage}
-          {...(onSetUp ? { onSetUp } : {})}
-        />
-      ),
-    })),
-  ]
+    }
+  }
+  const featureRow = (f: (typeof signoff.features)[number]): StoryCardRow => ({
+    view: signoffFeatureRow({
+      key: f.featureId,
+      dependency: storyRefIn(projectId, storyId, f.featureId),
+      label: f.title,
+      title: f.title,
+      proofPlan: f.proofPlan,
+      acceptance: featureOf(f.featureId)?.acceptance,
+      judgement: judgementOf(f.featureId, featureOf(f.featureId)?.acceptance),
+      criteriaMet: criteriaOf(f.featureId),
+      status: f.statusLine,
+      facts: f.facts,
+    }),
+    detail: () => (
+      <FeatureReviewSection
+        projectId={projectId}
+        kind="embedded"
+        title={f.title}
+        facts={f.facts}
+        agents={f.agents}
+        rows={f.rows}
+        verification={f.verification}
+        statusLine={f.statusLine}
+        {...(f.developerChecks ? { developerChecks: f.developerChecks } : {})}
+        {...signoffSectionProps(
+          sectionOf(f.featureId),
+          verifyBySection.get(f.featureId),
+          f.codeReview,
+        )}
+        onOpenPair={setOpenPairKey}
+        onRequestImage={evidence.requestImage}
+        {...(onSetUp ? { onSetUp } : {})}
+      />
+    ),
+  })
+  const evidenceOnlyRow = (f: (typeof features)[number]): StoryCardRow => ({
+    view: signoffFeatureRow({
+      key: f.id,
+      dependency: storyRefIn(projectId, storyId, f.id),
+      label: f.title,
+      title: f.title,
+      proofPlan: undefined,
+      acceptance: f.acceptance,
+      judgement: undefined,
+      criteriaMet: undefined,
+      status: { tone: 'review' as const, label: 'Not verified' },
+      facts: { costLabel: undefined, durationLabel: undefined },
+    }),
+    detail: () => (
+      <FeatureReviewSection
+        projectId={projectId}
+        kind="embedded"
+        title={f.title}
+        facts={{ costLabel: undefined, durationLabel: undefined }}
+        agents={[]}
+        rows={[]}
+        verification={undefined}
+        statusLine={{ tone: 'review', label: 'Not verified' }}
+        {...signoffSectionProps(sectionOf(f.id), undefined)}
+        onOpenPair={setOpenPairKey}
+        onRequestImage={evidence.requestImage}
+        {...(onSetUp ? { onSetUp } : {})}
+      />
+    ),
+  })
+  const featureRows = features.flatMap((f) => {
+    const ran = signoff.features.find((s) => s.featureId === f.id)
+    if (ran) return [{ startedAt: ran.startedAt, row: featureRow(ran) }]
+    return evidenceOnly.includes(f) ? [{ startedAt: undefined, row: evidenceOnlyRow(f) }] : []
+  })
+  const rows = signoffStoryRowOrder(
+    featureRows,
+    signoff.fixes.map((f) => ({ startedAt: f.startedAt, row: fixRow(f) })),
+  ).map((r) => (r.kind === 'feature' ? r.feature.row : r.fix.row))
   const proofPlanOf = (key: string) =>
     signoff.features.find((f) => f.featureId === key)?.proofPlan ??
     signoff.fixes.find((f) => f.sectionId === key)?.proofPlan
 
-  const attention = signoffAttentionItems(
-    [
-      ...signoff.fixes.map((f) => ({ id: f.sectionId, dependency: undefined, label: f.label })),
-      ...signoff.features.map((f) => ({
-        id: f.featureId,
-        dependency: storyRefIn(projectId, storyId, f.featureId),
-        label: f.title,
-      })),
-    ].flatMap((s) => {
-      const v = verifyBySection.get(s.id)
-      return v ? [{ ...s, mode: v.mode, standing: v.standing, acceptedBy: v.acceptedBy }] : []
+  const verifiedSections = [
+    ...signoff.fixes.map((f) => ({ id: f.sectionId, dependency: undefined, label: f.label })),
+    ...signoff.features.map((f) => ({
+      id: f.featureId,
+      dependency: storyRefIn(projectId, storyId, f.featureId),
+      label: f.title,
+    })),
+  ].flatMap((s) => {
+    const v = verifyBySection.get(s.id)
+    return v ? [{ ...s, mode: v.mode, standing: v.standing, acceptedBy: v.acceptedBy }] : []
+  })
+  const attention = signoffAttentionItems(verifiedSections)
+  const detailsSections: SignoffDetailsSection[] = verifiedSections.map((s) => ({
+    name: s.dependency
+      ? `#${dependencyChipFor(resolveDependency(s.dependency), s.dependency, projects).display}`
+      : s.label,
+    mode: s.mode,
+    standing: s.standing,
+  }))
+  const carriedPlaced = signoffCarriedPlaced(signoff.carried, {
+    tryable: signoffCanTry({
+      tryBuildOffered: tryBuild.display !== undefined,
+      screens: changeScreensDecision?.need,
     }),
-  )
+    sections: [
+      ...signoff.features.map((f) => ({ key: f.featureId, featureId: f.featureId, runIds: [] })),
+      ...signoff.fixes.map((f) => ({ key: f.sectionId, runIds: [f.processRunId, ...f.runIds] })),
+    ],
+  })
 
   const toggleRow = (key: string) =>
     setOpenRows((prev) => {
@@ -607,7 +665,7 @@ function StorySignoffPanel({
     )
   }
 
-  const newestFix = signoff.fixes[0]
+  const newestFix = signoff.fixes.at(-1)
   const newestFixVerify = newestFix ? verifyBySection.get(newestFix.sectionId) : undefined
   const request = newestFix
     ? signoffRequestOutcome(
@@ -633,9 +691,9 @@ function StorySignoffPanel({
             : undefined,
         }
       : undefined,
-    attention,
-    droppedAccepted,
+    attention: [],
   })
+  const attentionItems = signoffDecisionItems({ request: undefined, fix: undefined, attention })
 
   const overall = signoff.overall
   const { tests: testChecks, build: buildChecks } = reviewCheckGroups(overall?.verification)
@@ -672,9 +730,10 @@ function StorySignoffPanel({
   const tabOrder = reviewTabOrder(overallSection.leadTab ?? 'report')
   const chips = signoffEvidenceChips(overallRows, tabs, tabOrder)
   const extraChip = extraChips.find((c) => c.key === chipKey)
-  const current = extraChip
-    ? undefined
-    : (chips.find((c) => c.key === chipKey) ?? chips.find((c) => c.target.kind === 'tab'))
+  const current = extraChip ? undefined : openEvidenceChip(chips, chipKey)
+  const evidenceOpen =
+    extraChip !== undefined || current !== undefined || chips.length + extraChips.length === 0
+  const toggleChip = (key: string) => setChipKey((now) => evidenceChipToggle(key, now, chips))
   const missingRow =
     current?.target.kind === 'missing'
       ? overall?.rows.find((r) => r.id === current.row.id)
@@ -701,12 +760,9 @@ function StorySignoffPanel({
     )
   }
 
-  const criteriaCount = features.reduce(
-    (n, f) => n + acceptanceCriteriaLines(f.acceptance).length,
-    0,
-  )
+  const criteriaCount = asked.reduce((n, f) => n + acceptanceCriteriaLines(f.acceptance).length, 0)
   const acceptance = sumAcceptanceJudgements(
-    features.map(
+    asked.map(
       (f) =>
         judgementOf(f.id, f.acceptance) ?? {
           asked: acceptanceCriteriaLines(f.acceptance).length,
@@ -733,18 +789,20 @@ function StorySignoffPanel({
     ...(runThrough ? { runThrough: runThrough.proof } : {}),
     tabs: tabs.map((t) => t.id),
   })
+  const openDecision = storyRun ? runOpenDecision(storyRun, finding) : undefined
   const reportView = signoffReportView({
     report: finalReport,
-    featureCount: features.length || signoff.features.length,
+    featureCount: asked.length || signoff.features.length,
     criteriaCount,
     criteriaMet: storyReviewView?.criteriaMet,
     acceptance,
     proof,
-    featuresDelivered: signoffFeaturesDelivered(signoff.digest),
+    featuresDelivered: signoffAskedDelivered(signoff.features, followUps),
     took: { duration: signoff.facts.durationLabel, cost: signoff.facts.costLabel },
     ...(signoff.work ? { work: signoff.work } : {}),
     ...(signoff.accessRecords ? { accessRecords: signoff.accessRecords } : {}),
     projectNames: accessRecordProjectNames(projects),
+    ...(openDecision ? { openDecision } : {}),
     tabs: tabs.map((t) => t.id),
     ...(runChanges.changes ? { changes: runChanges.changes } : {}),
   })
@@ -783,7 +841,16 @@ function StorySignoffPanel({
     )
   const canDecide = offered.length > 0 && onChoose !== undefined
   const headline = signoff.headline?.title ?? signoff.verdict.title
-  const answers = processParkAnswersView(offered, manager, selected)
+  const answers = processParkAnswersView(offered, manager, selected, answerHolds)
+  const ticketView = canDecide ? ticketPostView(ticketRead.post) : undefined
+  const ticketFailed = canDecide && !ticketView && ticketRead.failed
+  const detailsView = signoffDetailsView({
+    outsideScope: signoff.outsideScope ?? [],
+    sections: detailsSections,
+    dropped: droppedAccepted,
+    filesAndProof: canDecide,
+    ticket: ticketView?.line ?? (ticketFailed ? TICKET_POST_TEXT.failed : undefined),
+  })
   const send = (answer: ParkAnswerView, note: string | undefined) => {
     if (answer.choice === 'approve' && workBranch) {
       if (acceptReport) return decide('approve', note, acceptReport.decision)
@@ -807,7 +874,7 @@ function StorySignoffPanel({
       >
         <div
           role="tablist"
-          className="flex flex-wrap items-center gap-2 border-b border-(--border-subtle) px-5 py-3.5"
+          className={`flex flex-wrap items-center gap-2 px-5 ${evidenceOpen ? 'border-b border-(--border-subtle) py-3.5' : 'pb-2 pt-3.5'}`}
         >
           {chips.map((chip) => (
             <CheckChip
@@ -815,7 +882,7 @@ function StorySignoffPanel({
               row={chip.row}
               role="tab"
               selected={!extraChip && isEvidenceChipSelected(chip, chipKey, chips)}
-              onClick={() => setChipKey(chip.key)}
+              onClick={() => toggleChip(chip.key)}
             />
           ))}
           {extraChips.map((chip) => (
@@ -824,11 +891,16 @@ function StorySignoffPanel({
               row={chip.row}
               role="tab"
               selected={chip === extraChip}
-              onClick={() => setChipKey(chip.key)}
+              onClick={() => toggleChip(chip.key)}
             />
           ))}
         </div>
-        <div className="flex flex-col px-5 pb-5 pt-2">
+        {evidenceOpen ? null : (
+          <div className="px-5 pb-3.5 text-[12.5px] text-(--text-muted)">
+            {SIGNOFF_EVIDENCE_PICK_HINT}
+          </div>
+        )}
+        <div className={evidenceOpen ? 'flex flex-col px-5 pb-5 pt-2' : 'hidden'}>
           {extraChip ? (
             extraChip.content
           ) : current?.target.kind === 'missing' ? (
@@ -983,7 +1055,6 @@ function StorySignoffPanel({
               {signoff.headline.detail}
             </div>
           ) : null}
-          {signoff.outsideScope ? <OutsideScopeNote line={signoff.outsideScope} /> : null}
           {runThrough ? issueEntry : null}
           <SignoffDecisionList
             items={decisionItems}
@@ -992,26 +1063,6 @@ function StorySignoffPanel({
             onShowSection={showSection}
             onRequestImage={evidence.requestImage}
           />
-          {canDecide ? <RunTicketPostNote runId={storyRunId} /> : null}
-          {canDecide ? (
-            <SignOffFileAdd
-              places={[
-                {
-                  key: storyRunId,
-                  label: SIGN_OFF_FILE_TEXT.add,
-                  target: { kind: 'run', runId: storyRunId },
-                },
-              ]}
-              files={{ ...signOffFiles, add: addFile }}
-              proof={{ features: features.map(({ id, title }) => ({ id, title })) }}
-            />
-          ) : null}
-          {canDecide ? (
-            <RunTicketUpdatePanel
-              runId={storyRunId}
-              revision={`${evidence.refs.map((ref) => ref.id).join(',')}:${signOffFiles.added.length}`}
-            />
-          ) : null}
         </div>
 
         {integration}
@@ -1038,6 +1089,9 @@ function StorySignoffPanel({
             onSelect={setSelected}
             onSend={send}
             onOwnAnswer={() => setStep('note')}
+            {...(namedLanding
+              ? { beforeAlso: <NamedLandingForm action={namedLanding} entry="line" /> }
+              : {})}
           />
         ) : null}
 
@@ -1110,6 +1164,54 @@ function StorySignoffPanel({
             {error}
           </div>
         ) : null}
+
+        {canDecide ? (
+          <RunTicketUpdatePanel
+            runId={storyRunId}
+            revision={`${evidence.refs.map((ref) => ref.id).join(',')}:${signOffFiles.added.length}`}
+          />
+        ) : null}
+
+        {detailsView ? (
+          <SignoffDetails
+            view={detailsView}
+            bodies={{
+              scope: <OutsideScopeFiles files={signoff.outsideScope ?? []} />,
+              accepted: (
+                <div className="flex flex-col gap-3">
+                  <SignoffDecisionList
+                    items={attentionItems}
+                    onOpenPair={setOpenPairKey}
+                    {...(onOpenStep ? { onOpenStep } : {})}
+                    onShowSection={showSection}
+                    onRequestImage={evidence.requestImage}
+                  />
+                  <DroppedChangeGroups groups={droppedAccepted} projectId={projectId} />
+                </div>
+              ),
+              files: (
+                <SignOffFileAdd
+                  places={[
+                    {
+                      key: storyRunId,
+                      label: SIGN_OFF_FILE_TEXT.add,
+                      target: { kind: 'run', runId: storyRunId },
+                    },
+                  ]}
+                  files={{ ...signOffFiles, add: addFile }}
+                  proof={{ features: features.map(({ id, title }) => ({ id, title })) }}
+                />
+              ),
+              ticket: ticketView ? (
+                <TicketPostNote view={ticketView} />
+              ) : (
+                <div role="note" className="text-[12.5px] text-(--text-muted)">
+                  {TICKET_POST_TEXT.failed}
+                </div>
+              ),
+            }}
+          />
+        ) : null}
       </RunNeedsYouCard>
 
       {steps}
@@ -1125,14 +1227,15 @@ function StorySignoffPanel({
             storyRef={storyRef}
             title={story?.title ?? 'Story'}
             description={story?.description}
-            features={features}
+            features={asked}
+            followUps={followUps}
             featureSplits={featureSplits}
             onOpenStory={() => navigate(`/projects/${projectId}/stories/${storyId}`)}
           />
         </div>
 
         <div className="flex flex-col px-5 pb-2 pt-1">
-          {rows.map(({ view, detail }) => {
+          {rows.map(({ view, subLine, detail }) => {
             const open = openRows.has(view.key)
             const proofPlan = proofPlanOf(view.key)
             return (
@@ -1160,6 +1263,9 @@ function StorySignoffPanel({
                         {view.title}
                       </button>
                     </div>
+                    {subLine ? (
+                      <span className="text-[12px] text-(--text-secondary)">{subLine}</span>
+                    ) : null}
                     {request?.sectionId === view.key && request.pairs.length > 0 ? (
                       <div className="flex flex-wrap items-center gap-1.5 text-[12px]">
                         {request.pairs.map((pair) => (
@@ -1196,6 +1302,11 @@ function StorySignoffPanel({
                         ) : null}
                       </div>
                     ) : null}
+                    {(carriedPlaced.notProven[view.key] ?? []).map((line) => (
+                      <span key={line} className="text-[12.5px] text-(--status-review-soft-fg)">
+                        {line}
+                      </span>
+                    ))}
                   </div>
                   <div className="flex items-center gap-2">
                     <span
@@ -1249,7 +1360,7 @@ function StorySignoffPanel({
 
       {screensNote ? <ScreensDecisionNote note={screensNote} /> : null}
 
-      {signoff.carried ? <SignoffCarriedCard view={signoff.carried} /> : null}
+      {carriedPlaced.carried ? <SignoffCarriedCard view={carriedPlaced.carried} /> : null}
 
       {details}
 

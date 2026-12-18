@@ -1,12 +1,7 @@
 import { useState } from 'react'
 import { Pressable, ScrollView, Text, View } from 'react-native'
 
-import {
-  TICKET_POST_TEXT,
-  ticketPostView,
-  useTicketPost,
-  type TicketPostView,
-} from '../../../../headless'
+import { TICKET_POST_TEXT, type TicketPostView } from '../../../../headless'
 import { useNativeTheme } from '../../../hooks/useNativeTheme'
 
 export type TicketPostNoteProps = {
@@ -65,15 +60,4 @@ export default function TicketPostNote({ view, startOpen = false }: TicketPostNo
       ) : null}
     </View>
   )
-}
-
-/** The note for one run's sign-off, read while its decision is open. */
-export function RunTicketPostNote({ runId }: { runId: string }) {
-  const { theme } = useNativeTheme()
-  const { post, failed } = useTicketPost(runId)
-  const view = ticketPostView(post)
-  if (view) return <TicketPostNote view={view} />
-  return failed ? (
-    <Text style={{ fontSize: 13, color: theme.text.muted }}>{TICKET_POST_TEXT.failed}</Text>
-  ) : null
 }

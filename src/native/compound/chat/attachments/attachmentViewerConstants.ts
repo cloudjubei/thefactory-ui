@@ -51,3 +51,6 @@ export const ATTACHMENT_FIND_MATCH = {
 
 /** How far each level of the PDF's outline steps in. */
 export const ATTACHMENT_OUTLINE_INDENT = 12
+
+/** The strip of pages visited under a recording's scrubber, with its gap. */
+export const ATTACHMENT_PAGE_STRIP_HEIGHT = 28

@@ -7,7 +7,9 @@ import {
   websitePointingSource,
 } from './appNotes'
 import type { AppNote, AttachmentPlace } from './appNotesTypes'
+import { attachmentEarlierNotes } from './attachmentEarlierNotes'
 import { attachmentFileOf, attachmentPlaceOf } from './attachmentPointing'
+import type { AttachmentEarlierNotes } from './attachmentPointingTypes'
 import { ATTACHMENT_POINTING_TEXT } from './attachmentPointingConstants'
 import type {
   ChatAgentPage,
@@ -134,7 +136,7 @@ export function chatFilePointable(open: ChatFileRequest | ChatFileOpen): boolean
 
 /**
  * The page the agent has open beside the chat, as notes name it, for its tool rows' `pageNow`: an
- * attached file by its name while its session is on the file (`landing-v2.html`), else the website
+ * attached file by its name while its session is on the file (`welcome-v2.html`), else the website
  * by its address (`acme.dev/pricing`); empty with none. Pure.
  */
 export function agentPageNow(page: ChatAgentPage | null | undefined): string {
@@ -191,7 +193,19 @@ export function pointAtChatFile(
     fullScreen: current.fullScreen,
     key: seq,
     ...placed(place),
+    earlier: true,
   }
+}
+
+/**
+ * The notes already sent on the file open, while pointing at it again from a sent note: shown
+ * faded under Earlier, their marks dimmed. Nothing otherwise. Pure.
+ */
+export function chatFileEarlierNotes(
+  open: ChatFileOpen,
+  messages: readonly ChatMessageLike[],
+): AttachmentEarlierNotes | undefined {
+  return open.earlier ? attachmentEarlierNotes(messages, open.attachment.file) : undefined
 }
 
 /** The sent note `noteId` as opened: the file (or picture) or the page its opening shows. Pure. */

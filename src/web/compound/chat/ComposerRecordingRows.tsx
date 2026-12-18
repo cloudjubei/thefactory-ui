@@ -8,6 +8,7 @@ import {
 } from '../../../headless'
 import {
   recordingDraftLine,
+  recordingLengthOf,
   recordingAppNotesOf,
   recordingTickRows,
   recordingTitle,
@@ -47,9 +48,10 @@ function RecordingRow({
   onRemove,
   initialExpanded,
   posterUrl,
-  length,
+  length: clipLength,
   noteCount,
 }: RowProps) {
+  const length = clipLength ?? recordingLengthOf(recording)
   const [expanded, setExpanded] = useState(initialExpanded)
   const toggleLabel = expanded ? CHAT_RECORDING_TEXT.collapse : CHAT_RECORDING_TEXT.expand
   const facts = [length, noteCount ? CHAT_RECORDING_TEXT.notes(noteCount) : '']

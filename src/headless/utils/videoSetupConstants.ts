@@ -44,6 +44,8 @@ export const VIDEO_SETUP_TEXT = {
   modelsLine: (receivedMb: number, totalMb: number, percent: number) =>
     `${receivedMb} of ${totalMb} MB · ${percent}% · keeps going if you leave`,
   comesWithFfmpeg: 'Comes with ffmpeg.',
+  ffmpegLicence:
+    'ffmpeg is LGPL or GPL, depending on how it was built. Overseer runs it as a separate program and does not include it.',
   noDrawText: 'This ffmpeg cannot draw text.',
   whisperOld: 'This whisper.cpp is too old to detect speech.',
   update: 'Update',

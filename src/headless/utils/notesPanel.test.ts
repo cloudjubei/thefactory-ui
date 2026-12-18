@@ -3,6 +3,7 @@ import type { AppNoteRow } from './appNotesTypes'
 import {
   attachmentEdgeSwipeClaims,
   attachmentEdgeSwipeOpens,
+  attachmentNotesPanelNotes,
   nextNotesPanel,
   notesSwipeHides,
   notesPanelView,
@@ -80,6 +81,61 @@ describe('notesPanelView', () => {
     expect(view.hideLabel).toBe('Hide the notes')
   })
 
+  it('lists the notes already sent faded under Earlier, read only, outside the count', () => {
+    const view = notesPanelView(NOTES_PANEL_START, {
+      ...INPUT,
+      agent: [],
+      earlier: [row('e1', 1), row('e2', 2, true)],
+    })
+    expect(
+      view.sections.map((section) => [
+        section.id,
+        section.title,
+        section.editable,
+        !!section.faded,
+      ]),
+    ).toEqual([
+      ['yours', 'Yours · 1', true, false],
+      ['earlier', 'Earlier · 2', false, true],
+    ])
+    expect(view.count).toBe(1)
+    const onlyEarlier = notesPanelView(NOTES_PANEL_START, {
+      mine: [],
+      agent: [],
+      elsewhere: 0,
+      phone: false,
+      earlier: [row('e1', 1)],
+    })
+    expect(onlyEarlier.empty).toBeNull()
+  })
+
+  it('lays the pages a recording visited between the rows of each section', () => {
+    const moment = (id: string, timeSec: number) => ({
+      id,
+      projectId: '',
+      comment: '',
+      targets: [{ kind: 'moment' as const, timeSec }],
+    })
+    const view = notesPanelView(NOTES_PANEL_START, {
+      ...INPUT,
+      agent: [],
+      mine: [row('m1', 1)],
+      pages: {
+        visited: [
+          { timeSec: 0, url: 'https://acme.com/', title: 'Home' },
+          { timeSec: 31, url: 'https://acme.com/pricing', title: 'Pricing' },
+        ],
+        notes: [moment('m1', 41)],
+      },
+    })
+    expect(
+      view.sections[0]?.entries?.map((entry) =>
+        entry.kind === 'page' ? entry.name : entry.row.id,
+      ),
+    ).toEqual(['Home', 'Pricing', 'm1'])
+    expect(notesPanelView(NOTES_PANEL_START, INPUT).sections[0]?.entries).toBeUndefined()
+  })
+
   it('says when a file has no notes, and nothing of other files when there are none', () => {
     const view = notesPanelView(NOTES_PANEL_START, {
       mine: [],
@@ -138,6 +194,54 @@ describe('notesPanelView', () => {
     )
     expect(view.shown).toBe('revealed')
     expect(view.pin.shown).toBe(false)
+  })
+})
+
+describe('attachmentNotesPanelNotes', () => {
+  const VIDEO = '.factory/attachments/c/browser-recording.webm'
+  const file = {
+    file: VIDEO,
+    media: 'video' as const,
+    title: 'Recording',
+    viewer: 'video' as const,
+    preview: 'video' as const,
+  }
+  const moment = {
+    id: 'm1',
+    projectId: '',
+    comment: '',
+    targets: [{ kind: 'moment' as const, timeSec: 4 }],
+  }
+  const fileNotes = {
+    mine: [row('m1', 1)],
+    agent: [],
+    drawn: [moment],
+    elsewhere: 2,
+    earlier: { rows: [row('e1', 1)], drawn: [] },
+  }
+
+  it('lists the file’s notes, those already sent, and the pages a recording visited', () => {
+    const visited = [{ timeSec: 0, url: 'https://acme.com/' }]
+    expect(attachmentNotesPanelNotes(fileNotes, { ...file, pagesVisited: visited })).toEqual({
+      mine: fileNotes.mine,
+      agent: [],
+      elsewhere: 2,
+      earlier: fileNotes.earlier.rows,
+      pages: { visited, notes: [moment] },
+    })
+    expect(attachmentNotesPanelNotes({ ...fileNotes, earlier: undefined }, file)).toEqual({
+      mine: fileNotes.mine,
+      agent: [],
+      elsewhere: 2,
+    })
+  })
+
+  it('keeps a sent message’s own panel notes, with the pages visited', () => {
+    const visited = [{ timeSec: 0, url: 'https://acme.com/' }]
+    const message = { mine: [row('s1', 1)], agent: [], elsewhere: 0 }
+    expect(
+      attachmentNotesPanelNotes(fileNotes, { ...file, pagesVisited: visited }, message),
+    ).toEqual({ ...message, pages: { visited, notes: [moment] } })
   })
 })
 

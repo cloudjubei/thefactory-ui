@@ -32,7 +32,6 @@ describe('sentNoteOpening', () => {
     expect(sentNoteOpening(MESSAGE, 'p', '10:42')).toEqual({
       open: {
         kind: 'attachment',
-        projectId: '',
         file: PDF,
         media: 'document',
         title: 'pricing-spec.pdf',

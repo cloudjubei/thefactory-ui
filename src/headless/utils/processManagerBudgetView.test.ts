@@ -46,8 +46,16 @@ describe('processManagerBudgetView', () => {
       { key: 'wallClockMs', label: 'Time', used: '0m', limit: '2h', fraction: 0, spent: false },
       { key: 'questions', label: 'Questions', used: '0', limit: '5', fraction: 0, spent: false },
     ])
-    expect(view.spent).toBeUndefined()
+    expect(view.exhausted).toBeUndefined()
+    expect(view.handedOver).toBeUndefined()
     expect(view.cost).toBe('$0')
+    expect(view.limits).toEqual({
+      turns: 20,
+      spendUsd: 10,
+      wallClockMs: 2 * 3_600_000,
+      questions: 5,
+    })
+    expect(view.used).toEqual({ turns: 0, spendUsd: 0, wallClockMs: 0, questions: 0 })
   })
 
   it('reads what its turns used against the limits its launch froze', () => {
@@ -66,14 +74,46 @@ describe('processManagerBudgetView', () => {
     expect(view.cost).toBe('$0.5')
   })
 
-  it('says which limit it spent, and caps the bar at full', () => {
+  it('puts the used-up limit first, caps its bar at full and says why it handed over', () => {
     const view = processManagerBudgetView(
-      run(
-        { manager: { limits: { spendUsd: 1 } } },
-        { turnCosts: [turn({ cost: { costUsd: 1.5 } })] },
-      ),
+      run({ manager: { limits: { questions: 5 } } }, { turnCosts: [turn()], questions: 5 }),
     )
-    expect(view.rows[1]).toMatchObject({ used: '$1.5', limit: '$1', fraction: 1, spent: true })
-    expect(view.spent).toBe('Spend used up: every stop now comes to you.')
+    expect(view.rows.map((r) => r.key)).toEqual(['questions', 'turns', 'spendUsd', 'wallClockMs'])
+    expect(view.rows[0]).toMatchObject({ used: '5', limit: '5', fraction: 1, spent: true })
+    expect(view.exhausted).toBe('questions')
+    expect(view.handedOver).toBe('Handed to you: its 5 questions are used up.')
+  })
+
+  it('says each kind of limit it used up in its own words', () => {
+    const spent = (limits: Record<string, number>, manager: ProcessRunManager) =>
+      processManagerBudgetView(run({ manager: { limits } }, manager)).handedOver
+    expect(spent({ questions: 1 }, { questions: 1 })).toBe(
+      'Handed to you: its 1 question is used up.',
+    )
+    expect(spent({ turns: 2 }, { turnCosts: [turn(), turn()] })).toBe(
+      'Handed to you: its 2 turns are used up.',
+    )
+    expect(spent({ spendUsd: 1 }, { turnCosts: [turn({ cost: { costUsd: 1.5 } })] })).toBe(
+      'Handed to you: its $1 budget is used up.',
+    )
+    expect(spent({ wallClockMs: 10 * 60_000 }, { turnCosts: [turn()] })).toBe(
+      'Handed to you: its 10m of time is used up.',
+    )
+  })
+
+  it('shows limits raised on the page over the ones the run still holds, never lower', () => {
+    const view = processManagerBudgetView(
+      run({ manager: { limits: { questions: 5, turns: 20 } } }, { questions: 5 }),
+      { questions: 10, turns: 15 },
+    )
+    expect(view.limits).toMatchObject({ questions: 10, turns: 20 })
+    expect(view.exhausted).toBeUndefined()
+    expect(view.handedOver).toBeUndefined()
+    expect(view.rows.find((r) => r.key === 'questions')).toMatchObject({
+      used: '5',
+      limit: '10',
+      fraction: 0.5,
+      spent: false,
+    })
   })
 })

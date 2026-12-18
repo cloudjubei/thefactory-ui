@@ -21,9 +21,12 @@ function heldLines(tickets: readonly TicketPostTicket[]): string[] {
   return [...byReason].map(([why, held]) => TICKET_POST_TEXT.held(ticketNames(held), why))
 }
 
-/** What a sign-off shows of what approving would post. Nothing at all when no ticket is involved. */
+/**
+ * What a sign-off shows of what approving would post. Nothing at all when no
+ * ticket is involved or the project has no ticket connection to post through.
+ */
 export function ticketPostView(post: TicketPost | undefined): TicketPostView | undefined {
-  if (!post) return undefined
+  if (!post?.connectionBound) return undefined
   const posting = post.tickets.filter((ticket) => ticket.posts)
   const [line, ...notes] = [
     ...(posting.length ? [TICKET_POST_TEXT.posts(ticketNames(posting), post.transition)] : []),

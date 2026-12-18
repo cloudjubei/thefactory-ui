@@ -228,7 +228,12 @@ export function useStorySignoff(
     ? storyOfResolution(resolveDependency(storyRefIn(projectId, storyId)))
     : undefined
   const features = useMemo(
-    () => (story?.features ?? []).map((f) => ({ id: f.id, title: f.title })),
+    () =>
+      (story?.features ?? []).map((f) => ({
+        id: f.id,
+        title: f.title,
+        ...(f.followUp ? { followUp: f.followUp } : {}),
+      })),
     [story],
   )
   const storyIncomplete = useMemo(

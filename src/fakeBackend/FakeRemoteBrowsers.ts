@@ -1,11 +1,16 @@
 import { randomUUID } from 'node:crypto'
 import type {
+  AllowRemoteBrowserHostResponse,
+  ChatContext,
   CloseRemoteBrowserSessionResponse,
   OpenRemoteBrowserSessionData,
   RemoteBrowserActionResult,
   RemoteBrowserNoteResult,
+  RemoteBrowserRecordingStopped,
   RemoteBrowserSession,
+  StartRemoteBrowserRecordingResponse,
 } from '../headless/api/generated/types.gen'
+import type { FakeChatAttachments } from './FakeChatAttachments'
 import type { FakeBackendSocket } from './FakeBackendSocket'
 import type { FakeSocketMessage } from './fakeBackendSocketTypes'
 import {
@@ -13,12 +18,16 @@ import {
   FAKE_BROWSER_AGENT_STEP_MS,
   FAKE_BROWSER_EVENT,
   FAKE_BROWSER_PAGE_URL,
+  FAKE_BROWSER_RECORDING_BYTES,
+  FAKE_BROWSER_RECORDING_FILE_NAME,
+  FAKE_BROWSER_RECORDING_MAX_SEC,
   FAKE_BROWSER_REFUSED,
   FAKE_BROWSER_SHARED_URL,
   FAKE_BROWSER_TITLE,
   FAKE_BROWSER_VIEWPORT,
 } from './fakeRemoteBrowserConstants'
 import { fakeAgentSteps, fakeBrowserElementAt, fakeBrowserFrame } from './fakeRemoteBrowserPage'
+import { fakeLocalHostOf } from './fakeRemoteBrowserUtils'
 import type {
   FakeRemoteBrowserBox,
   FakeRemoteBrowserSession,
@@ -40,11 +49,15 @@ function chatOf(raw: string | null): { key: string; type: unknown } | undefined 
   return { key: JSON.stringify(entries), type: (context as { type?: unknown }).type }
 }
 
-function described({
-  viewport: _viewport,
-  ...session
-}: FakeRemoteBrowserSession): RemoteBrowserSession {
-  return session
+function parsedChat(raw: string | null): ChatContext | undefined {
+  return chatOf(raw) ? (JSON.parse(raw ?? '') as ChatContext) : undefined
+}
+
+function described(
+  { viewport: _viewport, ...session }: FakeRemoteBrowserSession,
+  projectId: string,
+): RemoteBrowserSession {
+  return { ...session, scope: projectId }
 }
 
 /**
@@ -58,11 +71,82 @@ export class FakeRemoteBrowsers {
   private readonly _watched = new Map<string, string>()
   private readonly _chatKeys = new Map<string, string>()
   private readonly _working = new Map<string, ReturnType<typeof setInterval>>()
+  private readonly _recording = new Map<string, number>()
+  private readonly _allowed = new Map<string, Set<string>>()
   private readonly _socket: FakeBackendSocket | undefined
+  private readonly _attachments: FakeChatAttachments | undefined
 
-  constructor(socket?: FakeBackendSocket) {
+  constructor(socket?: FakeBackendSocket, attachments?: FakeChatAttachments) {
     this._socket = socket
+    this._attachments = attachments
     socket?.onMessage((message) => this._onMessage(message))
+  }
+
+  /** The local host an address would open that no one beside this chat allowed; `undefined` to open it. */
+  refusedHost(context: string | null, url: string): string | undefined {
+    const host = fakeLocalHostOf(url)
+    const key = chatOf(context)?.key
+    return host && key && !this._allowed.get(key)?.has(host) ? host : undefined
+  }
+
+  /** Allow a local host for this chat's pages: every host it allows. `undefined` when the context names no chat. */
+  allowHost(context: string | null, host: string): AllowRemoteBrowserHostResponse | undefined {
+    const key = chatOf(context)?.key
+    if (!key) return undefined
+    const hosts = this._allowed.get(key) ?? new Set<string>()
+    hosts.add(fakeLocalHostOf(`http://${host}/`) ?? host)
+    this._allowed.set(key, hosts)
+    return { hosts: [...hosts] }
+  }
+
+  /** Start recording a page beside the chat; `null` while it records already, `undefined` for a page not beside it. */
+  startRecording(
+    projectId: string,
+    context: string | null,
+    sessionId: string,
+  ): StartRemoteBrowserRecordingResponse | null | undefined {
+    if (!this._find(context, sessionId)) return undefined
+    if (this._recording.has(sessionId)) return null
+    const startedAtMs = Date.now()
+    this._recording.set(sessionId, startedAtMs)
+    const started = {
+      sessionId,
+      startedAt: new Date(startedAtMs).toISOString(),
+      maxSec: FAKE_BROWSER_RECORDING_MAX_SEC,
+    }
+    this._tellRecording(projectId, sessionId, { state: 'recording', ...started })
+    return started
+  }
+
+  /** Stop recording a page and keep its clip among the chat's files; `undefined` when it does not record. */
+  stopRecording(
+    projectId: string,
+    context: string | null,
+    sessionId: string,
+  ): RemoteBrowserRecordingStopped | undefined {
+    const session = this._find(context, sessionId)
+    const startedAtMs = this._recording.get(sessionId)
+    const chat = parsedChat(context)
+    if (!session || startedAtMs === undefined || !chat || !this._attachments) return undefined
+    this._recording.delete(sessionId)
+    const durationSec = Math.max(1, Math.round((Date.now() - startedAtMs) / 1000))
+    const pages = [{ timeSec: 0, url: session.url, title: session.title }]
+    const kept = this._attachments.keepBrowserRecording(
+      chat,
+      { name: FAKE_BROWSER_RECORDING_FILE_NAME, size: FAKE_BROWSER_RECORDING_BYTES, durationSec },
+      { kind: 'browser', sessionId, url: session.url, title: session.title },
+      pages,
+    )
+    const stopped = {
+      sessionId,
+      file: kept.file,
+      recording: kept.bundle,
+      ref: kept.ref,
+      durationSec,
+      pages,
+    }
+    this._tellRecording(projectId, sessionId, { state: 'stopped', stopped })
+    return stopped
   }
 
   /** Whether a `context` query names a chat. */
@@ -71,9 +155,9 @@ export class FakeRemoteBrowsers {
   }
 
   /** `undefined` when the context names no chat. */
-  list(_projectId: string, context: string | null): RemoteBrowserSession[] | undefined {
+  list(projectId: string, context: string | null): RemoteBrowserSession[] | undefined {
     const sessions = this._sessionsOf(context)
-    return sessions?.map(described)
+    return sessions?.map((session) => described(session, projectId))
   }
 
   open(
@@ -100,7 +184,7 @@ export class FakeRemoteBrowsers {
     mine.url = /^https?:\/\//.test(body.url) ? body.url : FAKE_BROWSER_PAGE_URL
     if (body.viewport) mine.viewport = { ...body.viewport }
     this._sendIfWatched(projectId, mine)
-    return described(mine)
+    return described(mine, projectId)
   }
 
   close(
@@ -202,6 +286,16 @@ export class FakeRemoteBrowsers {
     return sessions
   }
 
+  private _tellRecording(projectId: string, sessionId: string, data: object): void {
+    this._socket?.emit(FAKE_BROWSER_EVENT.recording, {
+      scope: projectId,
+      projectId,
+      chatKey: this._chatKeys.get(sessionId) ?? '',
+      sessionId,
+      ...data,
+    })
+  }
+
   private _find(context: string | null, sessionId: string): FakeRemoteBrowserSession | undefined {
     return this._sessionsOf(context)?.find((session) => session.sessionId === sessionId)
   }
@@ -230,6 +324,7 @@ export class FakeRemoteBrowsers {
     const steps = fakeAgentSteps(session.viewport)
     const say = (index: number, phase: 'start' | 'end') =>
       this._socket?.emit(FAKE_BROWSER_EVENT.agentActivity, {
+        scope: projectId,
         projectId,
         chatKey: this._chatKeys.get(session.sessionId) ?? '',
         activity: { ...steps[index], sessionId: session.sessionId, phase },

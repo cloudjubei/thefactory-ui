@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest'
 
-import { signOffBaseStandingRow } from './signOffBaseStanding'
-import { SIGN_OFF_BASE_STANDING_COPY, SIGN_OFF_PUSHED_COPY } from './signOffBaseStandingConstants'
+import {
+  signOffApproveHolds,
+  signOffBaseRowBesideAnswers,
+  signOffBaseStandingRow,
+} from './signOffBaseStanding'
+import {
+  SIGN_OFF_APPROVE_HELD,
+  SIGN_OFF_BASE_STANDING_COPY,
+  SIGN_OFF_PUSHED_COPY,
+} from './signOffBaseStandingConstants'
 import type { SignOffBaseStandingSource } from './signOffBaseStandingTypes'
 
 const conflicting: SignOffBaseStandingSource = {
@@ -208,5 +216,95 @@ describe('signOffBaseStandingRow', () => {
     it('shows no proof base when the host names none', () => {
       expect(signOffBaseStandingRow(clean, 'main', false)?.proof).toBeUndefined()
     })
+  })
+})
+
+describe('signOffApproveHolds', () => {
+  it('holds Approve while a repo conflicts with its base, named from the standing', () => {
+    expect(signOffApproveHolds([{ source: conflicting, repoBaseRef: 'main' }])).toEqual({
+      approve: SIGN_OFF_APPROVE_HELD('develop'),
+    })
+    expect(SIGN_OFF_APPROVE_HELD('dev')).toBe(
+      'Approve is held: it would stop on the conflict with dev. It comes back once dev is brought in.',
+    )
+  })
+
+  it('names the repo base when the standing names none', () => {
+    const source = { baseStandingView: conflicting.baseStandingView! }
+    expect(signOffApproveHolds([{ source, repoBaseRef: 'main' }]).approve).toBe(
+      SIGN_OFF_APPROVE_HELD('main'),
+    )
+  })
+
+  it('says "the base" when the conflicting repos differ in it', () => {
+    const other: SignOffBaseStandingSource = {
+      ...conflicting,
+      baseStanding: { ...conflicting.baseStanding!, baseRef: 'main' },
+    }
+    expect(
+      signOffApproveHolds([
+        { source: conflicting, repoBaseRef: 'main' },
+        { source: other, repoBaseRef: 'main' },
+        { source: clean, repoBaseRef: 'main' },
+      ]).approve,
+    ).toBe(SIGN_OFF_APPROVE_HELD(SIGN_OFF_BASE_STANDING_COPY.theBase))
+  })
+
+  it.each([
+    ['every repo reads clean', [{ source: clean, repoBaseRef: 'main' }]],
+    ['the host says nothing of the base', [{ source: {}, repoBaseRef: 'main' }]],
+    ['there are no repos', []],
+  ])('holds nothing when %s', (_case, repos) => {
+    expect(signOffApproveHolds(repos)).toEqual({})
+  })
+})
+
+describe('signOffBaseRowBesideAnswers', () => {
+  const row = signOffBaseStandingRow(conflicting, 'main', false)!
+  const bringIn = { choice: 'update-base' as const }
+  const approve = { choice: 'approve' as const }
+
+  it('drops its own bring-in and the approve warning when an answer brings the base in', () => {
+    const beside = signOffBaseRowBesideAnswers(row, [approve, bringIn], {})
+    expect(beside.bringIn).toBeUndefined()
+    expect(beside.approveWarning).toBeUndefined()
+    expect(beside).toMatchObject({
+      badge: row.badge,
+      text: row.text,
+      files: row.files,
+    })
+  })
+
+  it('keeps the facts: what it was proven on, and that the proof is older than the base', () => {
+    const proven = signOffBaseStandingRow(
+      {
+        ...conflicting,
+        baseStandingView: {
+          ...conflicting.baseStandingView!,
+          proof: { sha: '9d9733f', text: 'Proven on 9d9733f', stale: 'Proof older than dev' },
+        },
+      },
+      'main',
+      false,
+    )!
+    expect(signOffBaseRowBesideAnswers(proven, [bringIn], {}).proof).toEqual({
+      text: 'Proven on 9d9733f',
+      stale: 'Proof older than dev',
+    })
+  })
+
+  it('keeps its bring-in when no answer brings the base in, and drops only the warning while Approve is held', () => {
+    const beside = signOffBaseRowBesideAnswers(row, [approve], { approve: 'held' })
+    expect(beside.bringIn).toEqual(row.bringIn)
+    expect(beside.approveWarning).toBeUndefined()
+  })
+
+  it('stays as it is when no answer brings the base in and nothing is held', () => {
+    expect(signOffBaseRowBesideAnswers(row, [approve], {})).toEqual(row)
+  })
+
+  it('keeps a bring-in already on its way', () => {
+    const working = signOffBaseStandingRow(conflicting, 'main', true)!
+    expect(signOffBaseRowBesideAnswers(working, [bringIn], {}).bringIn?.busy).toBe(true)
   })
 })

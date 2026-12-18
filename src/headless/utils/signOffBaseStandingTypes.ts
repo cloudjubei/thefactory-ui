@@ -15,6 +15,12 @@ export interface SignOffBaseStandingSource {
   baseStandingView?: SignOffBaseStandingFacts
 }
 
+/** A repo's standing at a sign-off with the base its repo names. */
+export interface SignOffRepoBaseStanding {
+  source: SignOffBaseStandingSource
+  repoBaseRef: string | undefined
+}
+
 /** Bringing the base in on the branch under review, so its pull request merges cleanly. */
 export interface SignOffBringInBase {
   label: string

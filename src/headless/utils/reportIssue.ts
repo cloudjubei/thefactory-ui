@@ -136,10 +136,17 @@ export function reportClock(ms: number): string {
   return `${minutes}:${seconds.toString().padStart(2, '0')}`
 }
 
-/** The pill's reading: the time run, the longest clip or what is left of it near the end. Pure. */
-export function recordingPillOf(elapsedMs: number, maxMs: number): RecordingPillView {
+/**
+ * The pill's reading: the time run, the longest clip or what is left of it once `warnLeftMs` or
+ * less is left. Pure.
+ */
+export function recordingPillOf(
+  elapsedMs: number,
+  maxMs: number,
+  warnLeftMs: number = REPORT_ISSUE_WARN_LEFT_MS,
+): RecordingPillView {
   const left = Math.max(0, maxMs - elapsedMs)
-  const warn = left <= REPORT_ISSUE_WARN_LEFT_MS
+  const warn = left <= warnLeftMs
   return {
     elapsed: reportClock(elapsedMs),
     cap: warn
@@ -204,7 +211,8 @@ function streamDetail(
       )
     }
     case 'errors':
-      return count(recording.streams.errors?.length ?? 0)
+    case 'pages':
+      return count(recording.streams[stream]?.length ?? 0)
     case 'dom':
       return REPORT_ISSUE_TEXT.events(count(recording.streams.dom?.length ?? 0))
     case 'diagnostics':

@@ -3,6 +3,7 @@ import { Pressable, Text, View } from 'react-native'
 
 import {
   PARK_ANSWERS_COPY,
+  parkAnswersHeldReasons,
   parkDetailForNote,
   parkNoteLimit,
   type ParkAnswerView,
@@ -25,6 +26,8 @@ export type ParkAnswersProps = {
   onOwnAnswer?: () => void
   /** What the answer in front needs beside its button — how a retry starts. */
   leadExtra?: ReactNode
+  /** A quiet line under the other answers, above "Also:" — "Already merged this another way?". */
+  beforeAlso?: ReactNode
   busy?: boolean
   /** The answer being carried out, by its key: its control shows it, as `parkPendingAnswerKey` finds it. */
   pendingKey?: string
@@ -38,7 +41,8 @@ export type ParkAnswersProps = {
  * edited first; a way on that tries the step again can go with a note the
  * person adds. The other answers are one tap away under "Or:"; carrying on
  * unchecked and the endings are quiet links under "Also:", and an ending asks
- * before it goes.
+ * before it goes. A held answer shows disabled, its reason under "Or:", and is
+ * never sent.
  */
 export default function ParkAnswers({
   view,
@@ -46,6 +50,7 @@ export default function ParkAnswers({
   onSend,
   onOwnAnswer,
   leadExtra,
+  beforeAlso,
   busy = false,
   pendingKey,
 }: ParkAnswersProps) {
@@ -62,8 +67,12 @@ export default function ParkAnswers({
   }, [lead?.key, lead?.note])
   if (!lead) return null
 
-  const send = (answer: ParkAnswerView, note: string | undefined) =>
-    answer.confirm ? setConfirming(answer) : onSend(answer, note)
+  const send = (answer: ParkAnswerView, note: string | undefined) => {
+    if (answer.held) return
+    if (answer.confirm) setConfirming(answer)
+    else onSend(answer, note)
+  }
+  const heldReasons = parkAnswersHeldReasons(view)
   const leadNote = editing || adding ? draft.trim() || undefined : lead.note
   const leadLimit = parkNoteLimit(leadNote ?? '')
   const tooLong = (answer: ParkAnswerView) => parkNoteLimit(answer.note ?? '').over
@@ -166,9 +175,9 @@ export default function ParkAnswers({
               key={answer.key}
               size="sm"
               variant="secondary"
-              disabled={busy}
+              disabled={busy || answer.held}
               loading={pendingKey === answer.key}
-              accessibilityHint={answer.does}
+              accessibilityHint={answer.heldReason ?? answer.does}
               onPress={() => onSelect(answer.key)}
             >
               {answer.label}
@@ -176,6 +185,12 @@ export default function ParkAnswers({
           ))}
         </PickUpFrontOthers>
       ) : null}
+      {heldReasons.map((reason) => (
+        <Text key={reason} style={{ fontSize: 12, color: status.review.softFg }}>
+          {reason}
+        </Text>
+      ))}
+      {beforeAlso}
 
       {confirming ? (
         <View
@@ -230,9 +245,9 @@ export default function ParkAnswers({
             <QuietLink
               key={answer.key}
               label={pendingKey === answer.key ? `${answer.label}…` : answer.label}
-              hint={answer.does}
+              hint={answer.heldReason ?? answer.does}
               color={answer.confirm ? status.stuck.softFg : theme.accent.primary}
-              disabled={busy || tooLong(answer)}
+              disabled={busy || tooLong(answer) || answer.held === true}
               onPress={() => send(answer, answer.note)}
             />
           ))}

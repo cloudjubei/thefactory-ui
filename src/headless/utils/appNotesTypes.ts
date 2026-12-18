@@ -104,7 +104,7 @@ export type AppPointingProject = { id: string; title: string; hasApp: boolean }
 export type AppPointingChoices = {
   /** Projects with an app; absent in a project's chat, which points at its own. */
   app?: readonly AppPointingProject[]
-  /** Projects a website opens under; absent in a project's chat. */
+  /** Projects a website opens under; absent in a project's chat, and where there are none (the chat's own). */
   website?: readonly AppPointingProject[]
   /** Under Point at the app: `Acme app`, `A project’s app`. */
   appName: string
@@ -181,6 +181,16 @@ export type AppPointing = {
   agentWorking?: boolean
   /** While the agent drives and works: what it is doing now, from `agentPageCaption`. */
   agentCaption?: string | null
+  /** While a website is shown: Record, and why its last recording stopped by itself. */
+  recording?: AppPointingRecording
+}
+
+/** What the bar offers for recording the page shown, from `remoteBrowserBarRecording`. */
+export type AppPointingRecording = {
+  /** Record: a page is shown and none records. */
+  onRecord?: () => void
+  /** Why the last recording stopped by itself: `Stopped at 10:00, the longest a recording runs.` */
+  notice?: string
 }
 
 /** What an app or website view draws and does while pointing. The tools stay outside the view. */
@@ -213,6 +223,8 @@ export type AppPageMark = {
   agent: boolean
   kind: 'element' | 'area'
   box: { x: number; y: number; width: number; height: number }
+  /** A note already sent, shown while pointing again: drawn faint. */
+  dimmed?: true
 }
 
 /** A pick or mark waiting for its note in the popover. */
@@ -266,7 +278,7 @@ export type AppNoteShowPage =
   | { kind: 'app' | 'website'; projectId: string }
   | ({
       kind: 'attachment'
-      projectId: string
+      projectId?: string
       file: string
       media: AppNoteAttachmentSource['media']
       title: string

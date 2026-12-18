@@ -316,6 +316,7 @@ export const CANNOT_PRODUCE_MANAGER: ProcessManagerEscalationView = {
   tried: [],
   recommendation:
     'Carry on without the share-sheet screens: the prover itself says they cannot be produced. Try again or send it to the developer only if a capture can be made another way.',
+  line: 'Carry on without the share-sheet screens: the prover itself says they cannot be produced. Try again or send it to the developer only if a capture can be made another way.',
   recommendedChoice: 'continue',
   runId: CANNOT_PRODUCE_RUN.id,
   answers: [

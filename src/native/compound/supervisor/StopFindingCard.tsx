@@ -7,10 +7,12 @@ import { useNativeTheme } from '../../hooks/useNativeTheme'
 
 export type StopFindingCardProps = {
   finding: StopFindingView
+  /** Show the ready answer and the others; off where the answers sit right below. */
+  withAnswers?: boolean
 }
 
-/** Native peer of the web `StopFindingCard`: what it is, its line, the ready answer, the evidence, and Why a press away. */
-export default function StopFindingCard({ finding }: StopFindingCardProps) {
+/** Native peer of the web `StopFindingCard`: what it is, its line, the ready answer (unless `withAnswers` is false), the evidence, and Why a press away. */
+export default function StopFindingCard({ finding, withAnswers = true }: StopFindingCardProps) {
   const { theme, status } = useNativeTheme()
   const [open, setOpen] = useState(false)
   const tone = status[STOP_FINDING_TONE[finding.kind] as keyof typeof status]
@@ -43,7 +45,7 @@ export default function StopFindingCard({ finding }: StopFindingCardProps) {
           </Pressable>
         ) : null}
       </View>
-      {finding.readyAnswer ? (
+      {withAnswers && finding.readyAnswer ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
           <Text style={{ fontSize: 12, color: theme.text.muted }}>{STOP_FINDING_COPY.ready}</Text>
           <Text

@@ -1,3 +1,4 @@
+import { attachmentDrawnNotes } from '../../../../headless/utils/attachmentViewerMarks'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ATTACHED_HTML_SANDBOX } from 'thefactory-tools/constants'
 import { useAppElementPicker } from '../../../../headless/hooks/useAppElementPicker'
@@ -65,7 +66,8 @@ export default function AttachedHtmlBody({ pointing, url, host, where }: Attache
     [],
   )
   useEffect(() => () => requests.cancel(), [requests])
-  const drawn = pointing.notes.drawn
+  const fileNotes = pointing.notes
+  const drawn = useMemo(() => attachmentDrawnNotes(fileNotes), [fileNotes])
   const places = useAppPagePlaces({
     requests,
     notes: drawn,

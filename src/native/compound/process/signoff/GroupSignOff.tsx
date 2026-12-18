@@ -21,6 +21,7 @@ import {
   groupSignOffAnswers,
   groupSignOffRepoRowsPlace,
   requestProofChoices,
+  signoffDetailsView,
   type GroupSignOffAttachmentRow,
   type GroupSignOffDecision,
   type GroupSignOffLayout,
@@ -53,6 +54,7 @@ import SignOffAttachmentList from './SignOffAttachmentList'
 import SignOffBaseNote from './SignOffBaseNote'
 import SignOffOutputPanel from './SignOffOutputPanel'
 import TicketPostNote from './TicketPostNote'
+import SignoffDetails from './SignoffDetails'
 
 /** What the hand-off's Add can file from the device, and whether it starts open. */
 export type GroupHandoffAdd = {
@@ -336,7 +338,14 @@ function Decision({
   const [legId, setLegId] = useState(screen.sendBack[0]?.legId)
   const busy = acting !== undefined || screen.unsaved.length > 0
   const message = handoffOutputSection(outputs, screen.reviewHandoff?.label)
-  const answers = groupSignOffAnswers(screen.choices, selected)
+  const details = signoffDetailsView({
+    outsideScope: [],
+    sections: [],
+    dropped: [],
+    filesAndProof: false,
+    ticket: screen.ticketPost?.line,
+  })
+  const answers = groupSignOffAnswers(screen.choices, selected, screen.answerHolds)
   const send = (answer: ParkAnswerView) => {
     if (answer.choice === 'request-changes') return setNoting(true)
     if (answer.choice === 'approve' && screen.completes && onComplete) return void onComplete()
@@ -363,7 +372,6 @@ function Decision({
           {...(handoffAdd?.open ? { addOpen: true } : {})}
         />
       ) : null}
-      {screen.ticketPost ? <TicketPostNote view={screen.ticketPost} /> : null}
       {repoRows}
       {screen.plan ? (
         <Text style={{ fontSize: 13.5, fontWeight: '500', color: theme.text.primary }}>
@@ -425,6 +433,12 @@ function Decision({
         />
       ) : null}
       {actionError ? <Alert variant="error">{actionError}</Alert> : null}
+      {details && screen.ticketPost ? (
+        <SignoffDetails
+          view={details}
+          bodies={{ ticket: <TicketPostNote view={screen.ticketPost} /> }}
+        />
+      ) : null}
     </RunNeedsYouCard>
   )
 }

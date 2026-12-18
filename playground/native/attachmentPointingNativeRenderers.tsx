@@ -19,7 +19,12 @@ import type {
   AttachmentPlace,
 } from '../../src/headless/utils/appNotesTypes'
 import { attachmentFileOf } from '../../src/headless/utils/attachmentPointing'
-import type { AttachmentFile } from '../../src/headless/utils/attachmentPointingTypes'
+import type {
+  AttachmentEarlierNotes,
+  AttachmentFile,
+} from '../../src/headless/utils/attachmentPointingTypes'
+import { attachmentEarlierNotes } from '../../src/headless/utils/attachmentEarlierNotes'
+import { attachmentNotesPanelNotes } from '../../src/headless/utils/notesPanel'
 import { attachmentTileOf } from '../../src/headless/utils/attachmentTile'
 import type {
   AttachedHtmlFrameHost,
@@ -52,6 +57,12 @@ import type {
   AttachmentPointingAway,
   NativeChatAttachments,
 } from '../../src/native/compound/chat/attachments/attachmentViewerTypes'
+import {
+  ATTACHMENT_SCENE_POINT_AGAIN_NEW,
+  ATTACHMENT_SCENE_POINT_AGAIN_SENT,
+  ATTACHMENT_SCENE_RECORDING_FILE,
+  ATTACHMENT_SCENE_RECORDING_NOTES,
+} from '../scenes/attachmentPart4Fixtures'
 import {
   attachmentScenePageOf,
   attachmentScenePictureOf,
@@ -252,7 +263,7 @@ function activitySocket(activity: RemoteBrowserAgentActivity): AppNoteSocket {
       const timer = setTimeout(
         () =>
           handler({
-            projectId: '',
+            scope: 'group:thefactory',
             chatKey: getChatContextKey(ATTACHMENT_SCENE_CONTEXT),
             activity,
           } as T),
@@ -313,6 +324,8 @@ type SceneViewerProps = {
   media?: ChatAttachmentMedia
   /** Chat · notes in the dock; by default it stays on the file. */
   onShowChat?: () => void
+  /** Pointing again from a sent note: the notes already sent on the file. */
+  earlier?: AttachmentEarlierNotes
 }
 
 /** One file in the real viewer, on the fixtures, as a phone shows it: full screen. */
@@ -334,6 +347,7 @@ function SceneViewer({
   file,
   media,
   onShowChat = noop,
+  earlier,
 }: SceneViewerProps) {
   const images = useImages()
   const pictures = useContext(ScenePictures)
@@ -363,23 +377,11 @@ function SceneViewer({
     socket: socket ?? NO_SOCKET,
     ...(initialPlace ? { initialPlace } : {}),
     ...(frame ? { frame } : {}),
+    ...(earlier ? { earlier } : {}),
   })
   const input = useMemo(
-    () =>
-      panelNotes
-        ? {
-            ...panelNotes,
-            mine: panelNotes.mine,
-            agent: panelNotes.agent,
-            phone: true,
-          }
-        : {
-            mine: state.notes.mine,
-            agent: state.notes.agent,
-            elsewhere: state.notes.elsewhere,
-            phone: true,
-          },
-    [panelNotes, state.notes, drawn],
+    () => ({ ...attachmentNotesPanelNotes(state.notes, attachment, panelNotes), phone: true }),
+    [panelNotes, state.notes, attachment],
   )
   const panel = useNotesPanel(input, panelStart ?? { ...NOTES_PANEL_START, shown })
   const pageSourceOf = useScenePages(attachment.viewer === 'pages')
@@ -404,19 +406,20 @@ function SceneViewer({
       {...(initialSidebarShown !== undefined ? { initialSidebarShown } : {})}
       {...(pagesStart ? { pagesStart } : {})}
       {...(attachment.viewer === 'pages' ? { pdfWords: SCENE_PDF_WORDS } : {})}
+      onOpenHere={noop}
     />
   )
 }
 
-/** Where the landing page's buttons sit, as the notes on them were made (app-viewport points). */
-const LANDING_BUTTON_BOXES = [
+/** Where the welcome page's buttons sit, as the notes on them were made (app-viewport points). */
+const WELCOME_BUTTON_BOXES = [
   { x: 32, y: 140, width: 140, height: 32 },
   { x: 180, y: 140, width: 120, height: 32 },
 ]
 
 /** The attached page as the app's web view would show it, or a page a link led to. */
-function landingPage({ heading, line, buttons }: AttachmentSceneHtmlPage) {
-  return function LandingPage() {
+function welcomePage({ heading, line, buttons }: AttachmentSceneHtmlPage) {
+  return function WelcomePage() {
     return (
       <View style={{ flex: 1, backgroundColor: '#ffffff' }}>
         <Text style={{ position: 'absolute', left: 32, top: 40, fontSize: 26, fontWeight: '700' }}>
@@ -424,7 +427,7 @@ function landingPage({ heading, line, buttons }: AttachmentSceneHtmlPage) {
         </Text>
         <Text style={{ position: 'absolute', left: 32, top: 92, color: '#4b5563' }}>{line}</Text>
         {buttons.map((label, index) => {
-          const box = LANDING_BUTTON_BOXES[index]!
+          const box = WELCOME_BUTTON_BOXES[index]!
           return (
             <View
               key={label}
@@ -452,7 +455,7 @@ function landingPage({ heading, line, buttons }: AttachmentSceneHtmlPage) {
 
 function HtmlPage({ state, children }: { state: AttachmentSceneHtmlState; children: ReactNode }) {
   const Page = useMemo(
-    () => landingPage(ATTACHMENT_SCENE_HTML_PAGES[ATTACHMENT_SCENE_HTML_PAGE_OF[state]]),
+    () => welcomePage(ATTACHMENT_SCENE_HTML_PAGES[ATTACHMENT_SCENE_HTML_PAGE_OF[state]]),
     [state],
   )
   return <WebViewFixture.Provider value={() => <Page />}>{children}</WebViewFixture.Provider>
@@ -1102,11 +1105,70 @@ function WithPictures({ children }: { children: ReactNode }) {
   )
 }
 
+/** A recording of the in-app browser: the pages it visited under the scrubber and between the notes. */
+function RecordingPagesScene() {
+  return (
+    <Chat>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 24 }}>
+        <PhoneFrame label="Pages visited under the scrubber">
+          <SceneViewer
+            kind="video"
+            pointing
+            file={ATTACHMENT_SCENE_RECORDING_FILE}
+            composer={ATTACHMENT_SCENE_RECORDING_NOTES}
+            agentReplies={[]}
+            shown="hidden"
+            initialPlace={{ timeSec: 12 }}
+          />
+        </PhoneFrame>
+        <PhoneFrame label="Page lines in the notes">
+          <SceneViewer
+            kind="video"
+            pointing
+            file={ATTACHMENT_SCENE_RECORDING_FILE}
+            composer={ATTACHMENT_SCENE_RECORDING_NOTES}
+            agentReplies={[]}
+            shown="revealed"
+            initialPlace={{ timeSec: 12 }}
+          />
+        </PhoneFrame>
+      </View>
+    </Chat>
+  )
+}
+
+/** Pointing again from a sent note: the earlier notes faded under Earlier, their marks dimmed. */
+function PointAgainScene() {
+  const earlier = useMemo(
+    () =>
+      attachmentEarlierNotes([ATTACHMENT_SCENE_POINT_AGAIN_SENT], ATTACHMENT_SCENE_FILES.html.file),
+    [],
+  )
+  return (
+    <Chat>
+      <HtmlPage state="on-file">
+        <PhoneFrame label="Pointing again: Earlier faded, new notes from 1">
+          <SceneViewer
+            kind="html"
+            pointing
+            composer={ATTACHMENT_SCENE_POINT_AGAIN_NEW}
+            agentReplies={[]}
+            earlier={earlier}
+            shown="revealed"
+          />
+        </PhoneFrame>
+      </HtmlPage>
+    </Chat>
+  )
+}
+
 /** The phone's states of pointing at attachments: the shared ones, and the phone's own. */
 export type NativeAttachmentSceneState =
   | AttachmentSceneState
   | { scene: 'away' }
   | { scene: 'pdf-tools' }
+  | { scene: 'recording-pages' }
+  | { scene: 'point-again' }
 
 /** Draws one state of pointing at attachments on native, with the real components on the fixtures. */
 export function renderAttachmentPointingNative(fixture: NativeAttachmentSceneState): ReactNode {
@@ -1117,6 +1179,10 @@ function sceneOf(fixture: NativeAttachmentSceneState): ReactNode {
   switch (fixture.scene) {
     case 'away':
       return <AwayScene />
+    case 'recording-pages':
+      return <RecordingPagesScene />
+    case 'point-again':
+      return <PointAgainScene />
     case 'open':
       return (
         <Chat>

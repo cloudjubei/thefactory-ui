@@ -201,3 +201,11 @@ export function canGoBack(state: RemoteBrowserState): boolean {
 export function canGoForward(state: RemoteBrowserState): boolean {
   return state.historyAt < state.history.length - 1
 }
+
+/** The name the pointing bar gives the page: the local address waiting to be allowed, else `name`. Pure. */
+export function remoteBrowserBarName(
+  state: Pick<RemoteBrowserState, 'localAddress'>,
+  name: string,
+): string {
+  return state.localAddress?.host ?? name
+}

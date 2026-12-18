@@ -725,6 +725,7 @@ export type Feature = {
   rejection?: string
   questions?: Array<FeatureQuestion>
   externalIds?: Array<ExternalRef>
+  backLinks?: Array<ExternalRef>
   notes?: Array<StoryNote>
   landed?: {
     sha: string
@@ -2366,6 +2367,27 @@ export type ChatAppElementDetails = {
   }
 }
 
+export type ChatAppNoteMomentPage = {
+  url: string
+  title?: string
+}
+
+export type ChatAppNoteMomentTarget = {
+  kind: 'moment'
+  timeSec: number
+  rect?: {
+    x: number
+    y: number
+    width: number
+    height: number
+    space: ChatAppNoteRectSpace
+  }
+  page?: {
+    url: string
+    title?: string
+  }
+}
+
 export type ChatAppNoteLinesTarget = {
   kind: 'lines'
   startLine: number
@@ -2406,17 +2428,7 @@ export type ChatAppNoteTarget =
       page?: number
       wholePage?: true
     }
-  | {
-      kind: 'moment'
-      timeSec: number
-      rect?: {
-        x: number
-        y: number
-        width: number
-        height: number
-        space: ChatAppNoteRectSpace
-      }
-    }
+  | ChatAppNoteMomentTarget
   | ChatAppNoteLinesTarget
 
 export type ChatAppNotePageSource = {
@@ -2451,7 +2463,8 @@ export type ChatAppNoteKind = 'pick' | 'mark' | 'capture'
 
 export type ChatAppNote = {
   id: string
-  projectId: string
+  projectId?: string
+  groupId?: string
   view?: string
   params?: {
     [key: string]: string
@@ -2464,7 +2477,14 @@ export type ChatAppNote = {
   kind?: 'pick' | 'mark' | 'capture'
 }
 
-export type RecordingStreamName = 'video' | 'console' | 'network' | 'errors' | 'dom' | 'diagnostics'
+export type RecordingStreamName =
+  | 'video'
+  | 'console'
+  | 'network'
+  | 'errors'
+  | 'dom'
+  | 'diagnostics'
+  | 'pages'
 
 export type RecordingSource =
   | {
@@ -2489,6 +2509,12 @@ export type RecordingSource =
       sessionId: string
       projectId?: string
       url?: string
+    }
+  | {
+      kind: 'browser'
+      sessionId: string
+      url: string
+      title?: string
     }
 
 export type ChatRecordingRef = {
@@ -2520,6 +2546,13 @@ export type ChatRecordingRef = {
         projectId?: string
         url?: string
       }
+    | {
+        kind: 'browser'
+        sessionId: string
+        url: string
+        title?: string
+      }
+  durationSec?: number
 }
 
 export type ChatBackgroundJobResult = {
@@ -3236,6 +3269,12 @@ export type AppNotePage = {
   snapshotError?: string
 }
 
+export type ChatRecordingPageChange = {
+  timeSec: number
+  url: string
+  title?: string
+}
+
 export type AppNoteAttachmentView = {
   file: string
   media: ChatAppNoteMedia
@@ -3248,6 +3287,7 @@ export type AppNoteAttachmentView = {
     height: number
   }>
   lineCount?: number
+  pagesVisited?: Array<ChatRecordingPageChange>
 }
 
 export type AppNoteOpened = AppNotePage | AppNoteAttachmentView
@@ -3263,12 +3303,14 @@ export type AppNoteListed = {
   label: string
   where: string
   file?: string
+  item?: string
   comment: string
   selector?: string
   screenshotFile?: string
 }
 
 export type AppNoteListing = {
+  items?: Array<string>
   notes: Array<AppNoteListed>
 }
 
@@ -3323,6 +3365,20 @@ export type AppNoteChange = {
 
 export type AppNoteAttachment = AppNoteAttachmentView & {
   path: string
+}
+
+export type AppNoteRecordingStarted = {
+  sessionId: string
+  startedAt: string
+  maxSec: number
+}
+
+export type AppNoteRecordingStopped = {
+  sessionId: string
+  file: string
+  recording: string
+  durationSec: number
+  pages: Array<ChatRecordingPageChange>
 }
 
 export type AppNoteBox = {
@@ -3702,6 +3758,8 @@ export type ToolName =
   | 'appNoteUpdate'
   | 'appNoteRemove'
   | 'appNoteShow'
+  | 'appNoteRecordStart'
+  | 'appNoteRecordStop'
   | 'getHostCapabilities'
   | 'getVerificationOptions'
   | 'getChatsDir'
@@ -5050,7 +5108,8 @@ export type ChatAppNoteDocumentForm = 'lines' | 'pages'
 
 export type ChatAppNotePageInput = {
   id: string
-  projectId: string
+  projectId?: string
+  groupId?: string
   comment: string
   target: ChatAppNoteTarget
   page: ChatAppNotePageSource | ChatAppNoteOverseerSource
@@ -5061,13 +5120,23 @@ export type ChatAppNotePageInput = {
 
 export type ChatAppNoteAttachmentInput = {
   id: string
-  projectId: string
+  projectId?: string
+  groupId?: string
   comment: string
   target: ChatAppNoteTarget | Array<ChatAppNoteTarget>
   source: ChatAppNoteAttachmentSource
   screenshotFile?: string
   author?: 'person' | 'agent'
   kind?: 'pick' | 'mark' | 'capture'
+}
+
+export type ChatAppNoteOnItem = {
+  note: ChatAppNote
+  messageId: string
+  messageIndex: number
+  number: number
+  startedAt: string
+  author: ChatAppNoteAuthor
 }
 
 export type ChatAudienceMessage = {
@@ -6325,6 +6394,7 @@ export type ChatContextArguments = {
     rejection?: string
     questions?: Array<FeatureQuestion>
     externalIds?: Array<ExternalRef>
+    backLinks?: Array<ExternalRef>
     notes?: Array<StoryNote>
     landed?: {
       sha: string
@@ -6654,6 +6724,7 @@ export type ChatContextArgumentsFeature = {
     rejection?: string
     questions?: Array<FeatureQuestion>
     externalIds?: Array<ExternalRef>
+    backLinks?: Array<ExternalRef>
     notes?: Array<StoryNote>
     landed?: {
       sha: string
@@ -6790,6 +6861,7 @@ export type ChatContextArgumentsAgentRunFeature = {
     rejection?: string
     questions?: Array<FeatureQuestion>
     externalIds?: Array<ExternalRef>
+    backLinks?: Array<ExternalRef>
     notes?: Array<StoryNote>
     landed?: {
       sha: string
@@ -21292,7 +21364,6 @@ export type ProcessResumeOptions = {
   }
   recovery?: string
   parkedAt?: number
-  resolveBaseConflict?: true
   bringInPushed?: true
 }
 
@@ -23859,6 +23930,20 @@ export type ProcessManagerHandBack = {
   at: number
 }
 
+export type ProcessManagerLimits = {
+  turns: number
+  spendUsd: number
+  wallClockMs: number
+  questions: number
+}
+
+export type ProcessManagerLimitsRaise = {
+  from: ProcessManagerLimits
+  to: ProcessManagerLimits
+  at: number
+  decision: ProcessDecisionAttribution
+}
+
 export type ProcessRunManager = {
   interventions?: Array<ProcessManagerIntervention>
   staleTurns?: Array<ProcessManagerStaleTurnRecord>
@@ -24030,6 +24115,7 @@ export type ProcessRunManager = {
     why: 'note-only' | 'guard-limit'
     at: number
   }
+  limitsRaises?: Array<ProcessManagerLimitsRaise>
 }
 
 export type FakeDataInProduct = 'ship' | 'keep-out'
@@ -24995,6 +25081,7 @@ export type ProcessRun = {
       why: 'note-only' | 'guard-limit'
       at: number
     }
+    limitsRaises?: Array<ProcessManagerLimitsRaise>
   }
   fakeDataInProduct?: 'ship' | 'keep-out'
 }
@@ -25318,6 +25405,28 @@ export type ProcessGroupLeg = {
   followsOpenRun?: true
   previousRunIds?: Array<string>
   status: ProcessGroupLegStatus
+  stoppedFrom?:
+    | 'planning'
+    | 'blocked'
+    | 'starting'
+    | 'start-failed'
+    | 'running'
+    | 'needs-you'
+    | 'waiting'
+    | 'manager-on-it'
+    | 'at-publish'
+    | 'at-sign-off'
+    | 'integrating'
+    | 'integrated'
+    | 'rebuilding'
+    | 'rebuild-failed'
+    | 'package-publishing'
+    | 'package-publish-failed'
+    | 'integration-failed'
+    | 'failed'
+    | 'cancelled'
+    | 'rejected'
+    | 'skipped'
   rebuiltAt?: number
   rebuildError?: string
   rebuildNote?: string
@@ -26146,13 +26255,6 @@ export type ProcessFullAutoGroupDecision =
 
 export type ProcessManagerAutonomy = 'recommend' | 'act' | 'fullAuto'
 
-export type ProcessManagerLimits = {
-  turns: number
-  spendUsd: number
-  wallClockMs: number
-  questions: number
-}
-
 export type ProcessManagerSettings = {
   model?: {
     runner: 'cli' | 'api'
@@ -26199,6 +26301,36 @@ export type ProcessManagerBudget = {
   used: ProcessManagerLimits
   exhausted?: 'turns' | 'spendUsd' | 'wallClockMs' | 'questions'
   compact: boolean
+}
+
+export type ProcessManagerLimitsRaiseChange = {
+  at: number
+  decision: ProcessDecisionAttribution
+}
+
+export type ProcessManagerLimitsRaiseResult =
+  | {
+      ok: true
+      settings: ProcessManagerSettings
+      manager: ProcessRunManager
+      budget: ProcessManagerBudget
+      retake?: {
+        runId: string
+        parkedAt: number
+      }
+    }
+  | {
+      ok: false
+      error: string
+    }
+
+export type ProcessManagerLimitsRaisedRun = {
+  run: ProcessRun
+  budget: ProcessManagerBudget
+  retake?: {
+    runId: string
+    parkedAt: number
+  }
 }
 
 export type ProcessManagerBudgetInput = {
@@ -26374,6 +26506,7 @@ export type ProcessManagerBudgetInput = {
       why: 'note-only' | 'guard-limit'
       at: number
     }
+    limitsRaises?: Array<ProcessManagerLimitsRaise>
   }
   contextFill?: number
 }
@@ -26981,6 +27114,7 @@ export type ProcessManagerReleasedHoldInput = {
         why: 'note-only' | 'guard-limit'
         at: number
       }
+      limitsRaises?: Array<ProcessManagerLimitsRaise>
     }
   }
   holder?: {
@@ -27384,6 +27518,7 @@ export type ProcessManagerHoldRun = {
       why: 'note-only' | 'guard-limit'
       at: number
     }
+    limitsRaises?: Array<ProcessManagerLimitsRaise>
   }
 } & {
   park?: {
@@ -27895,6 +28030,7 @@ export type ProcessManagerRun = {
       why: 'note-only' | 'guard-limit'
       at: number
     }
+    limitsRaises?: Array<ProcessManagerLimitsRaise>
   }
 }
 
@@ -28364,6 +28500,7 @@ export type ProcessManagerCardStandingRun = {
       why: 'note-only' | 'guard-limit'
       at: number
     }
+    limitsRaises?: Array<ProcessManagerLimitsRaise>
   }
   needsYouResolutions?: {
     [key: string]: ProcessNeedsYouResolution
@@ -28545,6 +28682,7 @@ export type ProcessManagerBriefInput = {
         why: 'note-only' | 'guard-limit'
         at: number
       }
+      limitsRaises?: Array<ProcessManagerLimitsRaise>
     }
   } & {
     storyId?: string
@@ -34711,10 +34849,16 @@ export type RecordingFetchTimings = {
   signInMaxMs: number
 }
 
-export type RecordingLineStreamName = 'console' | 'network' | 'errors' | 'dom' | 'diagnostics'
+export type RecordingLineStreamName =
+  | 'console'
+  | 'network'
+  | 'errors'
+  | 'dom'
+  | 'diagnostics'
+  | 'pages'
 
 export type RecordingClient = {
-  app: 'web' | 'desktop' | 'agent'
+  app: 'web' | 'desktop' | 'mobile' | 'agent'
   version?: string
 }
 
@@ -34758,6 +34902,11 @@ export type RecordingManifest = {
       truncated: boolean
     }
     diagnostics?: {
+      file: string
+      count: number
+      truncated: boolean
+    }
+    pages?: {
       file: string
       count: number
       truncated: boolean
@@ -34819,12 +34968,19 @@ export type RecordingDiagnosticsEntry = {
   ws?: string
 }
 
+export type RecordingPagesEntry = {
+  t: number
+  url: string
+  title?: string
+}
+
 export type RecordingStreamEntries = {
   console: RecordingConsoleEntry
   network: RecordingNetworkEntry
   errors: RecordingErrorEntry
   dom: RecordingDomEntry
   diagnostics: RecordingDiagnosticsEntry
+  pages: RecordingPagesEntry
 }
 
 export type RecordingEntry =
@@ -34833,6 +34989,7 @@ export type RecordingEntry =
   | RecordingErrorEntry
   | RecordingDomEntry
   | RecordingDiagnosticsEntry
+  | RecordingPagesEntry
 
 export type RecordingBundleInput = {
   manifest: unknown
@@ -34895,6 +35052,7 @@ export type RecordingExcerpts = {
   errors?: Array<string>
   dom?: Array<string>
   diagnostics?: Array<string>
+  pages?: Array<string>
 }
 
 export type RecordingExcerptsByBundle = {
@@ -34910,6 +35068,7 @@ export type RecordingPromptEntry = {
     errors?: Array<string>
     dom?: Array<string>
     diagnostics?: Array<string>
+    pages?: Array<string>
   }
 }
 
@@ -34940,6 +35099,12 @@ export type RecordingLocation = {
         sessionId: string
         projectId?: string
         url?: string
+      }
+    | {
+        kind: 'browser'
+        sessionId: string
+        url: string
+        title?: string
       }
 }
 
@@ -36132,6 +36297,8 @@ export type CaptureToolSet = {
     | 'appNoteUpdate'
     | 'appNoteRemove'
     | 'appNoteShow'
+    | 'appNoteRecordStart'
+    | 'appNoteRecordStop'
     | 'getHostCapabilities'
     | 'getVerificationOptions'
     | 'getChatsDir'
@@ -36748,6 +36915,8 @@ export type CaptureToolSet = {
     | 'appNoteUpdate'
     | 'appNoteRemove'
     | 'appNoteShow'
+    | 'appNoteRecordStart'
+    | 'appNoteRecordStop'
     | 'getHostCapabilities'
     | 'getVerificationOptions'
     | 'getChatsDir'
@@ -37371,6 +37540,8 @@ export type CaptureToolSet = {
     | 'appNoteUpdate'
     | 'appNoteRemove'
     | 'appNoteShow'
+    | 'appNoteRecordStart'
+    | 'appNoteRecordStop'
     | 'getHostCapabilities'
     | 'getVerificationOptions'
     | 'getChatsDir'
@@ -37987,6 +38158,8 @@ export type CaptureToolSet = {
     | 'appNoteUpdate'
     | 'appNoteRemove'
     | 'appNoteShow'
+    | 'appNoteRecordStart'
+    | 'appNoteRecordStop'
     | 'getHostCapabilities'
     | 'getVerificationOptions'
     | 'getChatsDir'
@@ -38604,6 +38777,8 @@ export type CaptureToolSet = {
     | 'appNoteUpdate'
     | 'appNoteRemove'
     | 'appNoteShow'
+    | 'appNoteRecordStart'
+    | 'appNoteRecordStop'
     | 'getHostCapabilities'
     | 'getVerificationOptions'
     | 'getChatsDir'
@@ -39220,6 +39395,8 @@ export type CaptureToolSet = {
     | 'appNoteUpdate'
     | 'appNoteRemove'
     | 'appNoteShow'
+    | 'appNoteRecordStart'
+    | 'appNoteRecordStop'
     | 'getHostCapabilities'
     | 'getVerificationOptions'
     | 'getChatsDir'
@@ -41226,6 +41403,11 @@ export type ExternalRefsOwner = {
   featureId?: string
 }
 
+export type BackLinksOwner = {
+  storyId: string
+  featureId: string
+}
+
 export type FeatureTransitionEvent =
   | 'implement-started'
   | 'verified'
@@ -41883,6 +42065,7 @@ export type ProcessProofScaffoldMarker =
   | 'proof-file-load'
   | 'fake-backend-check'
   | 'transport-shim'
+  | 'injected-fixture'
 
 export type SupervisorScaffoldMarker =
   | ProcessProofScaffoldMarker
@@ -43852,6 +44035,7 @@ export type UiRecordingManifestInput = {
     errors?: boolean
     dom?: boolean
     diagnostics?: boolean
+    pages?: boolean
   }
   holder?:
     | {
@@ -44080,17 +44264,7 @@ export type UiNoteTargetResult = {
         page?: number
         wholePage?: true
       }
-    | {
-        kind: 'moment'
-        timeSec: number
-        rect?: {
-          x: number
-          y: number
-          width: number
-          height: number
-          space: ChatAppNoteRectSpace
-        }
-      }
+    | ChatAppNoteMomentTarget
     | ChatAppNoteLinesTarget
   screenshotPath?: string
 }
@@ -44101,6 +44275,25 @@ export type UiPlaygroundAddress = {
     [key: string]: string
   }
   theme?: string
+}
+
+export type UiRecordingEncoderExit = {
+  code: number
+  stderr: string
+}
+
+export type UiRecordingFrameSize = {
+  width: number
+  height: number
+}
+
+export type UiBrowserRecordingStop = 'asked' | 'time' | 'size' | 'closed'
+
+export type UiBrowserRecordingResult = {
+  file: string
+  durationMs: number
+  pages: Array<ChatRecordingPageChange>
+  stoppedBy: UiBrowserRecordingStop
 }
 
 export type VideoProbe = {
@@ -46082,9 +46275,14 @@ export type ProcessDroppedChangeWho = {
 
 export type ProcessDroppedChangeAcceptedRow = {
   key: string
-  path: string
   mergeSha: string
   note: string
+  decidedBy?: 'person' | 'agent' | 'process'
+  files: Array<{
+    path: string
+    kept: 'work' | 'base'
+  }>
+  summary: string
   text: string
 }
 
@@ -48272,12 +48470,7 @@ export type ProcessBaseStandingView = {
   }
 }
 
-export type ProcessSignOffBaseResolveAnswer = {
-  choice: 'update-base' | 'resolve-base-conflict'
-  options: {
-    resolveBaseConflict?: true
-  }
-}
+export type ProcessSignOffBaseResolveChoice = 'update-base' | 'resolve-base-conflict'
 
 export type ProcessGroupLegBaseResolveInput = {
   note?: string
@@ -50297,6 +50490,7 @@ export type ProcessRunChatState = {
         why: 'note-only' | 'guard-limit'
         at: number
       }
+      limitsRaises?: Array<ProcessManagerLimitsRaise>
     }
     fakeDataInProduct?: 'ship' | 'keep-out'
   }
@@ -51952,6 +52146,7 @@ export type ProcessRunSummary = {
       why: 'note-only' | 'guard-limit'
       at: number
     }
+    limitsRaises?: Array<ProcessManagerLimitsRaise>
   }
 }
 
@@ -52472,6 +52667,7 @@ export type StartProcessRunInput = {
   input?: {
     [key: string]: unknown
   }
+  fakeDataInProduct?: 'ship' | 'keep-out'
   standaloneTask?: {
     prompt: string
     contextFiles?: Array<string>
@@ -54693,6 +54889,10 @@ export type RecommendProgressData = {
 }
 
 export type RemoteBrowserSession = {
+  /**
+   * Where the browser is held, the key a socket watches it by (`projectId` of `remoteBrowser:watch`): a project’s id, `group:<id>` or `overseer:chat` for a chat’s own browsers, `files:<scope>` for an attached HTML file’s page.
+   */
+  scope: string
   sessionId: string
   url: string
   title: string
@@ -54758,17 +54958,7 @@ export type RemoteBrowserNoteResult = {
         page?: number
         wholePage?: true
       }
-    | {
-        kind: 'moment'
-        timeSec: number
-        rect?: {
-          x: number
-          y: number
-          width: number
-          height: number
-          space: ChatAppNoteRectSpace
-        }
-      }
+    | ChatAppNoteMomentTarget
     | ChatAppNoteLinesTarget
   /**
    * The crop, kept among the chat’s attachments.
@@ -54780,6 +54970,10 @@ export type RemoteBrowserWatchMessage = {
   type: 'remoteBrowser:watch'
   projectId: string
   sessionId: string
+  /**
+   * The watching chat’s context, as JSON: needed to watch a group’s page (`group:<id>`, `files:group:<id>`), which only a chat of that group may.
+   */
+  context?: string
 }
 
 export type RemoteBrowserUnwatchMessage = {
@@ -54806,15 +55000,112 @@ export type RemoteBrowserWatchRefusedData = {
 }
 
 export type RemoteBrowserSessionsChangedData = {
-  projectId: string
+  /**
+   * The scope key of the session: a project’s id, `group:<id>`, `overseer:chat`, or `files:<scope>` for an attached HTML file’s page.
+   */
+  scope: string
+  /**
+   * The project, when the scope is one’s; absent for a group’s or the Overseer chat’s.
+   */
+  projectId?: string
   /**
    * The chat’s key, as `getChatContextKey` reads it.
    */
   chatKey: string
 }
 
+export type RemoteBrowserRecordingData = {
+  /**
+   * The scope key of the session: a project’s id, `group:<id>`, `overseer:chat`, or `files:<scope>` for an attached HTML file’s page.
+   */
+  scope: string
+  /**
+   * The project, when the scope is one’s; absent for a group’s or the Overseer chat’s.
+   */
+  projectId?: string
+  chatKey: string
+  sessionId: string
+  state: 'recording' | 'warning' | 'stopped' | 'failed'
+  startedAt?: string
+  maxSec?: number
+  stopped?: {
+    sessionId: string
+    file: string
+    /**
+     * The bundle beside the video (`….recording`).
+     */
+    recording: string
+    ref: ChatRecordingRef
+    durationSec: number
+    /**
+     * Pages visited, each at its second.
+     */
+    pages: Array<{
+      timeSec: number
+      url: string
+      title?: string
+    }>
+  }
+  error?: string
+}
+
+export type RemoteBrowserRecordingStopped = {
+  sessionId: string
+  file: string
+  /**
+   * The bundle beside the video (`….recording`).
+   */
+  recording: string
+  ref: ChatRecordingRef
+  durationSec: number
+  /**
+   * Pages visited, each at its second.
+   */
+  pages: Array<{
+    timeSec: number
+    url: string
+    title?: string
+  }>
+}
+
+export type RemoteBrowserRefusal = {
+  error: string
+  /**
+   * `localAddress` for a local address no one allowed: offer "Allow this local address", which sends `host` to the allowed-hosts route.
+   */
+  code?: string
+  host?: string
+}
+
+export type RemoteBrowserRefusedData = {
+  /**
+   * The scope key of the session: a project’s id, `group:<id>`, `overseer:chat`, or `files:<scope>` for an attached HTML file’s page.
+   */
+  scope: string
+  /**
+   * The project, when the scope is one’s; absent for a group’s or the Overseer chat’s.
+   */
+  projectId?: string
+  chatKey: string
+  sessionId: string
+  /**
+   * What the page asked for: an address, or `host:port` for a tunnel (https, a socket).
+   */
+  url: string
+  code: string
+  host: string
+  error: string
+}
+
 export type RemoteBrowserAgentActivityData = {
-  projectId: string
+  /**
+   * The scope key of the session: a project’s id, `group:<id>`, `overseer:chat`, or `files:<scope>` for an attached HTML file’s page.
+   */
+  scope: string
+  /**
+   * The project, when the scope is one’s; absent for a group’s or the Overseer chat’s.
+   */
+  projectId?: string
   /**
    * The chat’s key, as `getChatContextKey` reads it.
    */
@@ -54829,9 +55120,13 @@ export type ChatAppNoteChangedData = {
    */
   chatKey: string
   /**
-   * The project of the page `sessionId` names, else the note’s own: a group or Overseer chat’s pages may be under any of its projects.
+   * The scope key of the page `sessionId` names: a project’s id, `group:<id>`, `overseer:chat` or `files:<scope>`.
    */
-  projectId: string
+  scope?: string
+  /**
+   * The project of the page `sessionId` names, else the note’s own; absent when neither is a project’s: a group or Overseer chat’s pages may be under any of its projects, or its own.
+   */
+  projectId?: string
   action: 'added' | 'updated' | 'removed' | 'shown'
   note: ChatAppNote
   /**
@@ -60692,6 +60987,10 @@ export type GetProcessRunTicketPostResponses = {
    * Default Response
    */
   200: {
+    /**
+     * A ticket connection is bound to the project, or the group, so its tickets can be written at all.
+     */
+    connectionBound: boolean
     tickets: Array<{
       provider: string
       externalId: string
@@ -66313,6 +66612,10 @@ export type GetProcessGroupSignOffResponses = {
     canEditOutputs: boolean
     tickets: Array<ExternalRef>
     ticketPost: {
+      /**
+       * A ticket connection is bound to the project, or the group, so its tickets can be written at all.
+       */
+      connectionBound: boolean
       tickets: Array<{
         provider: string
         externalId: string
@@ -66392,6 +66695,10 @@ export type GetProcessGroupSignOffResponses = {
         adopted?: true
       }
       ticketPost?: {
+        /**
+         * A ticket connection is bound to the project, or the group, so its tickets can be written at all.
+         */
+        connectionBound: boolean
         tickets: Array<{
           provider: string
           externalId: string
@@ -66899,6 +67206,10 @@ export type SignOffProcessGroupRunResponses = {
     canEditOutputs: boolean
     tickets: Array<ExternalRef>
     ticketPost: {
+      /**
+       * A ticket connection is bound to the project, or the group, so its tickets can be written at all.
+       */
+      connectionBound: boolean
       tickets: Array<{
         provider: string
         externalId: string
@@ -66978,6 +67289,10 @@ export type SignOffProcessGroupRunResponses = {
         adopted?: true
       }
       ticketPost?: {
+        /**
+         * A ticket connection is bound to the project, or the group, so its tickets can be written at all.
+         */
+        connectionBound: boolean
         tickets: Array<{
           provider: string
           externalId: string
@@ -67480,6 +67795,10 @@ export type DeliverProcessGroupReviewHandoffResponses = {
     canEditOutputs: boolean
     tickets: Array<ExternalRef>
     ticketPost: {
+      /**
+       * A ticket connection is bound to the project, or the group, so its tickets can be written at all.
+       */
+      connectionBound: boolean
       tickets: Array<{
         provider: string
         externalId: string
@@ -67559,6 +67878,10 @@ export type DeliverProcessGroupReviewHandoffResponses = {
         adopted?: true
       }
       ticketPost?: {
+        /**
+         * A ticket connection is bound to the project, or the group, so its tickets can be written at all.
+         */
+        connectionBound: boolean
         tickets: Array<{
           provider: string
           externalId: string
@@ -69050,6 +69373,10 @@ export type RetryProcessGroupPullRequestsResponses = {
     canEditOutputs: boolean
     tickets: Array<ExternalRef>
     ticketPost: {
+      /**
+       * A ticket connection is bound to the project, or the group, so its tickets can be written at all.
+       */
+      connectionBound: boolean
       tickets: Array<{
         provider: string
         externalId: string
@@ -69129,6 +69456,10 @@ export type RetryProcessGroupPullRequestsResponses = {
         adopted?: true
       }
       ticketPost?: {
+        /**
+         * A ticket connection is bound to the project, or the group, so its tickets can be written at all.
+         */
+        connectionBound: boolean
         tickets: Array<{
           provider: string
           externalId: string
@@ -69633,6 +69964,10 @@ export type BringInProcessGroupPushedCommitsResponses = {
     canEditOutputs: boolean
     tickets: Array<ExternalRef>
     ticketPost: {
+      /**
+       * A ticket connection is bound to the project, or the group, so its tickets can be written at all.
+       */
+      connectionBound: boolean
       tickets: Array<{
         provider: string
         externalId: string
@@ -69712,6 +70047,10 @@ export type BringInProcessGroupPushedCommitsResponses = {
         adopted?: true
       }
       ticketPost?: {
+        /**
+         * A ticket connection is bound to the project, or the group, so its tickets can be written at all.
+         */
+        connectionBound: boolean
         tickets: Array<{
           provider: string
           externalId: string
@@ -70208,6 +70547,10 @@ export type RemoveProcessGroupSignOffAttachmentResponses = {
     canEditOutputs: boolean
     tickets: Array<ExternalRef>
     ticketPost: {
+      /**
+       * A ticket connection is bound to the project, or the group, so its tickets can be written at all.
+       */
+      connectionBound: boolean
       tickets: Array<{
         provider: string
         externalId: string
@@ -70287,6 +70630,10 @@ export type RemoveProcessGroupSignOffAttachmentResponses = {
         adopted?: true
       }
       ticketPost?: {
+        /**
+         * A ticket connection is bound to the project, or the group, so its tickets can be written at all.
+         */
+        connectionBound: boolean
         tickets: Array<{
           provider: string
           externalId: string
@@ -71872,6 +72219,10 @@ export type AttachProcessGroupLegPullRequestResponses = {
     canEditOutputs: boolean
     tickets: Array<ExternalRef>
     ticketPost: {
+      /**
+       * A ticket connection is bound to the project, or the group, so its tickets can be written at all.
+       */
+      connectionBound: boolean
       tickets: Array<{
         provider: string
         externalId: string
@@ -71951,6 +72302,10 @@ export type AttachProcessGroupLegPullRequestResponses = {
         adopted?: true
       }
       ticketPost?: {
+        /**
+         * A ticket connection is bound to the project, or the group, so its tickets can be written at all.
+         */
+        connectionBound: boolean
         tickets: Array<{
           provider: string
           externalId: string
@@ -72456,6 +72811,10 @@ export type ResolveProcessGroupLegBaseResponses = {
     canEditOutputs: boolean
     tickets: Array<ExternalRef>
     ticketPost: {
+      /**
+       * A ticket connection is bound to the project, or the group, so its tickets can be written at all.
+       */
+      connectionBound: boolean
       tickets: Array<{
         provider: string
         externalId: string
@@ -72535,6 +72894,10 @@ export type ResolveProcessGroupLegBaseResponses = {
         adopted?: true
       }
       ticketPost?: {
+        /**
+         * A ticket connection is bound to the project, or the group, so its tickets can be written at all.
+         */
+        connectionBound: boolean
         tickets: Array<{
           provider: string
           externalId: string
@@ -73335,6 +73698,10 @@ export type AskForProcessGroupRunTicketFeedbackChangesResponses = {
     canEditOutputs: boolean
     tickets: Array<ExternalRef>
     ticketPost: {
+      /**
+       * A ticket connection is bound to the project, or the group, so its tickets can be written at all.
+       */
+      connectionBound: boolean
       tickets: Array<{
         provider: string
         externalId: string
@@ -73414,6 +73781,10 @@ export type AskForProcessGroupRunTicketFeedbackChangesResponses = {
         adopted?: true
       }
       ticketPost?: {
+        /**
+         * A ticket connection is bound to the project, or the group, so its tickets can be written at all.
+         */
+        connectionBound: boolean
         tickets: Array<{
           provider: string
           externalId: string
@@ -76709,6 +77080,186 @@ export type SetOverseerManagerDefaultsResponses = {
 
 export type SetOverseerManagerDefaultsResponse =
   SetOverseerManagerDefaultsResponses[keyof SetOverseerManagerDefaultsResponses]
+
+export type RaiseProcessRunManagerLimitsData = {
+  body: {
+    /**
+     * The limits to raise, each at least the limit the run has now and what its manager already used of it. The others stay as they are.
+     */
+    limits: {
+      turns?: number
+      spendUsd?: number
+      wallClockMs?: number
+      questions?: number
+    }
+    /**
+     * Also keep them as the manager defaults new runs start from: the project’s, or the group’s for a group run and its legs.
+     */
+    alsoForNewRuns?: boolean
+    /**
+     * The app the person raised them on — recorded with the raise.
+     */
+    decidedVia: 'web' | 'desktop' | 'mobile'
+  }
+  path: {
+    runId: string
+  }
+  query?: never
+  url: '/api/v1/process-runs/{runId}/manager/limits'
+}
+
+export type RaiseProcessRunManagerLimitsErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type RaiseProcessRunManagerLimitsError =
+  RaiseProcessRunManagerLimitsErrors[keyof RaiseProcessRunManagerLimitsErrors]
+
+export type RaiseProcessRunManagerLimitsResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    runId: string
+    budget: ProcessManagerBudget
+    /**
+     * Its manager took back the stop it had handed to the person for its budget, and starts on it.
+     */
+    retaken: boolean
+    savedFor?:
+      | {
+          kind: 'project'
+          projectId: string
+        }
+      | {
+          kind: 'group'
+          groupId: string
+        }
+      | {
+          kind: 'overseer'
+        }
+  }
+}
+
+export type RaiseProcessRunManagerLimitsResponse =
+  RaiseProcessRunManagerLimitsResponses[keyof RaiseProcessRunManagerLimitsResponses]
+
+export type RaiseProcessGroupRunManagerLimitsData = {
+  body: {
+    /**
+     * The limits to raise, each at least the limit the run has now and what its manager already used of it. The others stay as they are.
+     */
+    limits: {
+      turns?: number
+      spendUsd?: number
+      wallClockMs?: number
+      questions?: number
+    }
+    /**
+     * Also keep them as the manager defaults new runs start from: the project’s, or the group’s for a group run and its legs.
+     */
+    alsoForNewRuns?: boolean
+    /**
+     * The app the person raised them on — recorded with the raise.
+     */
+    decidedVia: 'web' | 'desktop' | 'mobile'
+  }
+  path: {
+    groupRunId: string
+  }
+  query?: never
+  url: '/api/v1/process-group-runs/{groupRunId}/manager/limits'
+}
+
+export type RaiseProcessGroupRunManagerLimitsErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type RaiseProcessGroupRunManagerLimitsError =
+  RaiseProcessGroupRunManagerLimitsErrors[keyof RaiseProcessGroupRunManagerLimitsErrors]
+
+export type RaiseProcessGroupRunManagerLimitsResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    groupRunId: string
+    limits: ProcessManagerLimits
+    legs: Array<{
+      runId: string
+      budget: ProcessManagerBudget
+      /**
+       * Its manager took back the stop it had handed to the person for its budget, and starts on it.
+       */
+      retaken: boolean
+      savedFor?:
+        | {
+            kind: 'project'
+            projectId: string
+          }
+        | {
+            kind: 'group'
+            groupId: string
+          }
+        | {
+            kind: 'overseer'
+          }
+    }>
+    savedFor?:
+      | {
+          kind: 'project'
+          projectId: string
+        }
+      | {
+          kind: 'group'
+          groupId: string
+        }
+      | {
+          kind: 'overseer'
+        }
+  }
+}
+
+export type RaiseProcessGroupRunManagerLimitsResponse =
+  RaiseProcessGroupRunManagerLimitsResponses[keyof RaiseProcessGroupRunManagerLimitsResponses]
 
 export type GetProcessRunCleanupData = {
   body?: never
@@ -84995,6 +85546,10 @@ export type CreateChatMediaUrlResponses = {
      * A document shown as lines (markdown, text, code): how many it has, as a note on lines counts them. `url` serves its text. Absent when it cannot be read as text.
      */
     lineCount?: number
+    /**
+     * A recording of the in-app browser: the pages it visited, each at its second, redacted as its stop gave them. Absent for any other video.
+     */
+    pagesVisited?: Array<ChatRecordingPageChange>
   }
 }
 
@@ -86046,7 +86601,11 @@ export type ListRemoteBrowserSessionsErrors = {
   /**
    * Default Response
    */
-  400: {
+  400: RemoteBrowserRefusal
+  /**
+   * Default Response
+   */
+  404: {
     error: string
     code?: string
     requestId?: string
@@ -86056,7 +86615,7 @@ export type ListRemoteBrowserSessionsErrors = {
   /**
    * Default Response
    */
-  404: {
+  409: {
     error: string
     code?: string
     requestId?: string
@@ -86105,7 +86664,11 @@ export type OpenRemoteBrowserSessionErrors = {
   /**
    * Default Response
    */
-  400: {
+  400: RemoteBrowserRefusal
+  /**
+   * Default Response
+   */
+  404: {
     error: string
     code?: string
     requestId?: string
@@ -86115,7 +86678,7 @@ export type OpenRemoteBrowserSessionErrors = {
   /**
    * Default Response
    */
-  404: {
+  409: {
     error: string
     code?: string
     requestId?: string
@@ -86147,6 +86710,71 @@ export type OpenRemoteBrowserSessionResponses = {
 export type OpenRemoteBrowserSessionResponse =
   OpenRemoteBrowserSessionResponses[keyof OpenRemoteBrowserSessionResponses]
 
+export type AllowRemoteBrowserHostData = {
+  body: {
+    /**
+     * The host and port to allow, or an address on it.
+     */
+    host: string
+    /**
+     * The page that was refused (`remoteBrowser:refused`): the host is allowed in that page’s scope. Absent for an address refused as it was opened.
+     */
+    sessionId?: string
+  }
+  path: {
+    projectId: string
+  }
+  query: {
+    /**
+     * The chat’s context, as JSON.
+     */
+    context: string
+  }
+  url: '/api/v1/projects/{projectId}/remote-browser/allowed-hosts'
+}
+
+export type AllowRemoteBrowserHostErrors = {
+  /**
+   * Default Response
+   */
+  400: RemoteBrowserRefusal
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type AllowRemoteBrowserHostError =
+  AllowRemoteBrowserHostErrors[keyof AllowRemoteBrowserHostErrors]
+
+export type AllowRemoteBrowserHostResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    hosts: Array<string>
+  }
+}
+
+export type AllowRemoteBrowserHostResponse =
+  AllowRemoteBrowserHostResponses[keyof AllowRemoteBrowserHostResponses]
+
 export type CloseRemoteBrowserSessionData = {
   body?: never
   path: {
@@ -86166,13 +86794,7 @@ export type CloseRemoteBrowserSessionErrors = {
   /**
    * Default Response
    */
-  400: {
-    error: string
-    code?: string
-    requestId?: string
-    reason?: 're-authorize'
-    credentialId?: string
-  }
+  400: RemoteBrowserRefusal
   /**
    * Default Response
    */
@@ -86259,7 +86881,11 @@ export type SendRemoteBrowserInputErrors = {
   /**
    * Default Response
    */
-  400: {
+  400: RemoteBrowserRefusal
+  /**
+   * Default Response
+   */
+  404: {
     error: string
     code?: string
     requestId?: string
@@ -86269,7 +86895,7 @@ export type SendRemoteBrowserInputErrors = {
   /**
    * Default Response
    */
-  404: {
+  409: {
     error: string
     code?: string
     requestId?: string
@@ -86313,7 +86939,11 @@ export type ResizeRemoteBrowserErrors = {
   /**
    * Default Response
    */
-  400: {
+  400: RemoteBrowserRefusal
+  /**
+   * Default Response
+   */
+  404: {
     error: string
     code?: string
     requestId?: string
@@ -86323,7 +86953,7 @@ export type ResizeRemoteBrowserErrors = {
   /**
    * Default Response
    */
-  404: {
+  409: {
     error: string
     code?: string
     requestId?: string
@@ -86366,7 +86996,11 @@ export type PickRemoteBrowserElementErrors = {
   /**
    * Default Response
    */
-  400: {
+  400: RemoteBrowserRefusal
+  /**
+   * Default Response
+   */
+  404: {
     error: string
     code?: string
     requestId?: string
@@ -86376,7 +87010,7 @@ export type PickRemoteBrowserElementErrors = {
   /**
    * Default Response
    */
-  404: {
+  409: {
     error: string
     code?: string
     requestId?: string
@@ -86422,7 +87056,11 @@ export type MarkRemoteBrowserAreaErrors = {
   /**
    * Default Response
    */
-  400: {
+  400: RemoteBrowserRefusal
+  /**
+   * Default Response
+   */
+  404: {
     error: string
     code?: string
     requestId?: string
@@ -86432,7 +87070,7 @@ export type MarkRemoteBrowserAreaErrors = {
   /**
    * Default Response
    */
-  404: {
+  409: {
     error: string
     code?: string
     requestId?: string
@@ -86453,6 +87091,858 @@ export type MarkRemoteBrowserAreaResponses = {
 
 export type MarkRemoteBrowserAreaResponse =
   MarkRemoteBrowserAreaResponses[keyof MarkRemoteBrowserAreaResponses]
+
+export type StartRemoteBrowserRecordingData = {
+  body: {
+    /**
+     * The app the person records from; the agent records as `agent`.
+     */
+    client?: 'web' | 'desktop' | 'mobile'
+  }
+  path: {
+    projectId: string
+    sessionId: string
+  }
+  query: {
+    /**
+     * The chat’s context, as JSON.
+     */
+    context: string
+  }
+  url: '/api/v1/projects/{projectId}/remote-browser/sessions/{sessionId}/recording/start'
+}
+
+export type StartRemoteBrowserRecordingErrors = {
+  /**
+   * Default Response
+   */
+  400: RemoteBrowserRefusal
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  502: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type StartRemoteBrowserRecordingError =
+  StartRemoteBrowserRecordingErrors[keyof StartRemoteBrowserRecordingErrors]
+
+export type StartRemoteBrowserRecordingResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    sessionId: string
+    startedAt: string
+    /**
+     * It stops by itself after this many seconds.
+     */
+    maxSec: number
+  }
+}
+
+export type StartRemoteBrowserRecordingResponse =
+  StartRemoteBrowserRecordingResponses[keyof StartRemoteBrowserRecordingResponses]
+
+export type StopRemoteBrowserRecordingData = {
+  body?: never
+  path: {
+    projectId: string
+    sessionId: string
+  }
+  query: {
+    /**
+     * The chat’s context, as JSON.
+     */
+    context: string
+  }
+  url: '/api/v1/projects/{projectId}/remote-browser/sessions/{sessionId}/recording/stop'
+}
+
+export type StopRemoteBrowserRecordingErrors = {
+  /**
+   * Default Response
+   */
+  400: RemoteBrowserRefusal
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  502: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type StopRemoteBrowserRecordingError =
+  StopRemoteBrowserRecordingErrors[keyof StopRemoteBrowserRecordingErrors]
+
+export type StopRemoteBrowserRecordingResponses = {
+  /**
+   * Default Response
+   */
+  200: RemoteBrowserRecordingStopped
+}
+
+export type StopRemoteBrowserRecordingResponse =
+  StopRemoteBrowserRecordingResponses[keyof StopRemoteBrowserRecordingResponses]
+
+export type ListChatRemoteBrowserSessionsData = {
+  body?: never
+  path?: never
+  query: {
+    /**
+     * The chat’s context, as JSON.
+     */
+    context: string
+  }
+  url: '/api/v1/remote-browser/sessions'
+}
+
+export type ListChatRemoteBrowserSessionsErrors = {
+  /**
+   * Default Response
+   */
+  400: RemoteBrowserRefusal
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type ListChatRemoteBrowserSessionsError =
+  ListChatRemoteBrowserSessionsErrors[keyof ListChatRemoteBrowserSessionsErrors]
+
+export type ListChatRemoteBrowserSessionsResponses = {
+  /**
+   * Default Response
+   */
+  200: Array<RemoteBrowserSession>
+}
+
+export type ListChatRemoteBrowserSessionsResponse =
+  ListChatRemoteBrowserSessionsResponses[keyof ListChatRemoteBrowserSessionsResponses]
+
+export type OpenChatRemoteBrowserSessionData = {
+  body: {
+    /**
+     * Any http or https address; one with no scheme opens as https.
+     */
+    url: string
+    viewport?: {
+      width: number
+      height: number
+    }
+  }
+  path?: never
+  query: {
+    /**
+     * The chat’s context, as JSON.
+     */
+    context: string
+  }
+  url: '/api/v1/remote-browser/sessions'
+}
+
+export type OpenChatRemoteBrowserSessionErrors = {
+  /**
+   * Default Response
+   */
+  400: RemoteBrowserRefusal
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  502: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type OpenChatRemoteBrowserSessionError =
+  OpenChatRemoteBrowserSessionErrors[keyof OpenChatRemoteBrowserSessionErrors]
+
+export type OpenChatRemoteBrowserSessionResponses = {
+  /**
+   * Default Response
+   */
+  200: RemoteBrowserSession
+}
+
+export type OpenChatRemoteBrowserSessionResponse =
+  OpenChatRemoteBrowserSessionResponses[keyof OpenChatRemoteBrowserSessionResponses]
+
+export type AllowChatRemoteBrowserHostData = {
+  body: {
+    /**
+     * The host and port to allow, or an address on it.
+     */
+    host: string
+    /**
+     * The page that was refused (`remoteBrowser:refused`): the host is allowed in that page’s scope. Absent for an address refused as it was opened.
+     */
+    sessionId?: string
+  }
+  path?: never
+  query: {
+    /**
+     * The chat’s context, as JSON.
+     */
+    context: string
+  }
+  url: '/api/v1/remote-browser/allowed-hosts'
+}
+
+export type AllowChatRemoteBrowserHostErrors = {
+  /**
+   * Default Response
+   */
+  400: RemoteBrowserRefusal
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type AllowChatRemoteBrowserHostError =
+  AllowChatRemoteBrowserHostErrors[keyof AllowChatRemoteBrowserHostErrors]
+
+export type AllowChatRemoteBrowserHostResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    hosts: Array<string>
+  }
+}
+
+export type AllowChatRemoteBrowserHostResponse =
+  AllowChatRemoteBrowserHostResponses[keyof AllowChatRemoteBrowserHostResponses]
+
+export type CloseChatRemoteBrowserSessionData = {
+  body?: never
+  path: {
+    sessionId: string
+  }
+  query: {
+    /**
+     * The chat’s context, as JSON.
+     */
+    context: string
+  }
+  url: '/api/v1/remote-browser/sessions/{sessionId}'
+}
+
+export type CloseChatRemoteBrowserSessionErrors = {
+  /**
+   * Default Response
+   */
+  400: RemoteBrowserRefusal
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type CloseChatRemoteBrowserSessionError =
+  CloseChatRemoteBrowserSessionErrors[keyof CloseChatRemoteBrowserSessionErrors]
+
+export type CloseChatRemoteBrowserSessionResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    closed: true
+  }
+}
+
+export type CloseChatRemoteBrowserSessionResponse =
+  CloseChatRemoteBrowserSessionResponses[keyof CloseChatRemoteBrowserSessionResponses]
+
+export type SendChatRemoteBrowserInputData = {
+  body:
+    | {
+        kind: 'click'
+        x: number
+        y: number
+        button?: 'left' | 'right' | 'middle'
+        clickCount?: number
+      }
+    | {
+        kind: 'move'
+        x: number
+        y: number
+      }
+    | {
+        kind: 'wheel'
+        x: number
+        y: number
+        dx: number
+        dy: number
+      }
+    | {
+        kind: 'key'
+        /**
+         * A key or chord: `Enter`, `Control+A`.
+         */
+        key: string
+      }
+    | {
+        kind: 'text'
+        text: string
+      }
+  path: {
+    sessionId: string
+  }
+  query: {
+    /**
+     * The chat’s context, as JSON.
+     */
+    context: string
+  }
+  url: '/api/v1/remote-browser/sessions/{sessionId}/input'
+}
+
+export type SendChatRemoteBrowserInputErrors = {
+  /**
+   * Default Response
+   */
+  400: RemoteBrowserRefusal
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type SendChatRemoteBrowserInputError =
+  SendChatRemoteBrowserInputErrors[keyof SendChatRemoteBrowserInputErrors]
+
+export type SendChatRemoteBrowserInputResponses = {
+  /**
+   * Default Response
+   */
+  200: RemoteBrowserActionResult
+}
+
+export type SendChatRemoteBrowserInputResponse =
+  SendChatRemoteBrowserInputResponses[keyof SendChatRemoteBrowserInputResponses]
+
+export type ResizeChatRemoteBrowserData = {
+  body: {
+    width: number
+    height: number
+  }
+  path: {
+    sessionId: string
+  }
+  query: {
+    /**
+     * The chat’s context, as JSON.
+     */
+    context: string
+  }
+  url: '/api/v1/remote-browser/sessions/{sessionId}/resize'
+}
+
+export type ResizeChatRemoteBrowserErrors = {
+  /**
+   * Default Response
+   */
+  400: RemoteBrowserRefusal
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type ResizeChatRemoteBrowserError =
+  ResizeChatRemoteBrowserErrors[keyof ResizeChatRemoteBrowserErrors]
+
+export type ResizeChatRemoteBrowserResponses = {
+  /**
+   * Default Response
+   */
+  200: RemoteBrowserActionResult
+}
+
+export type ResizeChatRemoteBrowserResponse =
+  ResizeChatRemoteBrowserResponses[keyof ResizeChatRemoteBrowserResponses]
+
+export type PickChatRemoteBrowserElementData = {
+  body: {
+    x: number
+    y: number
+  }
+  path: {
+    sessionId: string
+  }
+  query: {
+    /**
+     * The chat’s context, as JSON.
+     */
+    context: string
+  }
+  url: '/api/v1/remote-browser/sessions/{sessionId}/pick'
+}
+
+export type PickChatRemoteBrowserElementErrors = {
+  /**
+   * Default Response
+   */
+  400: RemoteBrowserRefusal
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type PickChatRemoteBrowserElementError =
+  PickChatRemoteBrowserElementErrors[keyof PickChatRemoteBrowserElementErrors]
+
+export type PickChatRemoteBrowserElementResponses = {
+  /**
+   * Default Response
+   */
+  200: RemoteBrowserNoteResult
+}
+
+export type PickChatRemoteBrowserElementResponse =
+  PickChatRemoteBrowserElementResponses[keyof PickChatRemoteBrowserElementResponses]
+
+export type MarkChatRemoteBrowserAreaData = {
+  body: {
+    x: number
+    y: number
+    width: number
+    height: number
+  }
+  path: {
+    sessionId: string
+  }
+  query: {
+    /**
+     * The chat’s context, as JSON.
+     */
+    context: string
+  }
+  url: '/api/v1/remote-browser/sessions/{sessionId}/mark'
+}
+
+export type MarkChatRemoteBrowserAreaErrors = {
+  /**
+   * Default Response
+   */
+  400: RemoteBrowserRefusal
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type MarkChatRemoteBrowserAreaError =
+  MarkChatRemoteBrowserAreaErrors[keyof MarkChatRemoteBrowserAreaErrors]
+
+export type MarkChatRemoteBrowserAreaResponses = {
+  /**
+   * Default Response
+   */
+  200: RemoteBrowserNoteResult
+}
+
+export type MarkChatRemoteBrowserAreaResponse =
+  MarkChatRemoteBrowserAreaResponses[keyof MarkChatRemoteBrowserAreaResponses]
+
+export type StartChatRemoteBrowserRecordingData = {
+  body: {
+    /**
+     * The app the person records from; the agent records as `agent`.
+     */
+    client?: 'web' | 'desktop' | 'mobile'
+  }
+  path: {
+    sessionId: string
+  }
+  query: {
+    /**
+     * The chat’s context, as JSON.
+     */
+    context: string
+  }
+  url: '/api/v1/remote-browser/sessions/{sessionId}/recording/start'
+}
+
+export type StartChatRemoteBrowserRecordingErrors = {
+  /**
+   * Default Response
+   */
+  400: RemoteBrowserRefusal
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  502: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type StartChatRemoteBrowserRecordingError =
+  StartChatRemoteBrowserRecordingErrors[keyof StartChatRemoteBrowserRecordingErrors]
+
+export type StartChatRemoteBrowserRecordingResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    sessionId: string
+    startedAt: string
+    /**
+     * It stops by itself after this many seconds.
+     */
+    maxSec: number
+  }
+}
+
+export type StartChatRemoteBrowserRecordingResponse =
+  StartChatRemoteBrowserRecordingResponses[keyof StartChatRemoteBrowserRecordingResponses]
+
+export type StopChatRemoteBrowserRecordingData = {
+  body?: never
+  path: {
+    sessionId: string
+  }
+  query: {
+    /**
+     * The chat’s context, as JSON.
+     */
+    context: string
+  }
+  url: '/api/v1/remote-browser/sessions/{sessionId}/recording/stop'
+}
+
+export type StopChatRemoteBrowserRecordingErrors = {
+  /**
+   * Default Response
+   */
+  400: RemoteBrowserRefusal
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  502: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type StopChatRemoteBrowserRecordingError =
+  StopChatRemoteBrowserRecordingErrors[keyof StopChatRemoteBrowserRecordingErrors]
+
+export type StopChatRemoteBrowserRecordingResponses = {
+  /**
+   * Default Response
+   */
+  200: RemoteBrowserRecordingStopped
+}
+
+export type StopChatRemoteBrowserRecordingResponse =
+  StopChatRemoteBrowserRecordingResponses[keyof StopChatRemoteBrowserRecordingResponses]
+
+export type OpenRemoteBrowserFileData = {
+  body: {
+    /**
+     * An HTML file attached in the chat, as the chat names it.
+     */
+    file: string
+    viewport?: {
+      width: number
+      height: number
+    }
+  }
+  path?: never
+  query: {
+    /**
+     * The chat’s context, as JSON.
+     */
+    context: string
+  }
+  url: '/api/v1/remote-browser/files'
+}
+
+export type OpenRemoteBrowserFileErrors = {
+  /**
+   * Default Response
+   */
+  400: RemoteBrowserRefusal
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  502: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type OpenRemoteBrowserFileError =
+  OpenRemoteBrowserFileErrors[keyof OpenRemoteBrowserFileErrors]
+
+export type OpenRemoteBrowserFileResponses = {
+  /**
+   * Default Response
+   */
+  200: RemoteBrowserSession
+}
+
+export type OpenRemoteBrowserFileResponse =
+  OpenRemoteBrowserFileResponses[keyof OpenRemoteBrowserFileResponses]
 
 export type GetGitStatusData = {
   body?: never

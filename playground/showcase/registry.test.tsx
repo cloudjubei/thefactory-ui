@@ -138,12 +138,31 @@ describe('showcase registry', () => {
     expect(markup('manager-already-built')).toMatch(
       /Already built[\s\S]*Drop #37\.1[\s\S]*main @ 9c1e2a4[\s\S]*docs\/STORAGE\.md/,
     )
-    expect(markup('manager-asks')).toMatch(
-      /Asks[\s\S]*Implement was close[\s\S]*Raise to 80 turns and carry on[\s\S]*Why/,
-    )
+    expect(markup('manager-asks')).toMatch(/Asks[\s\S]*Implement was close[\s\S]*Why/)
+    expect(markup('manager-asks')).not.toMatch(/Raise to 80 turns and carry on/)
     expect(markup('manager-did')).toMatch(/Did[\s\S]*Brought main in and retried Checks/)
     for (const state of ['manager-already-built', 'manager-asks', 'manager-did'])
       expect(markup(state)).not.toMatch(/\bland(ed|ing|s)?\b|Agent found/i)
+  })
+
+  it('offers each sign-off action once: bring dev in leads, Approve held with why, no box button', () => {
+    const scene = SCENES.find((s) => s.id === 'sign-off-actions')
+    const markup = (state: string) =>
+      renderToStaticMarkup(<>{scene?.states.find((s) => s.id === state)?.render()}</>)
+    const held = markup('conflicts-manager')
+    expect(held).toMatch(/Asks[\s\S]*Waiting for your decision at Sign-off\.[\s\S]*Why/)
+    expect(held).not.toMatch(/Ready/)
+    expect(held).toMatch(/Conflicts with dev[\s\S]*Proven on 9d9733f[\s\S]*Proof older than dev/)
+    expect(held).not.toMatch(/>Bring in dev</)
+    expect(held).not.toMatch(/Approving will stop on the conflicts/)
+    expect(held).toMatch(/Manager’s pick[\s\S]*Bring in dev and re-check/)
+    expect(held).toMatch(/<button[^>]*disabled=""[^>]*>(<[^>]+>)*Approve</)
+    expect(held).toMatch(
+      /Approve is held: it would stop on the conflict with dev\. It comes back once dev is brought in\./,
+    )
+    expect(held).toMatch(/Also:[\s\S]*Reject[\s\S]*Write my own answer/)
+    expect(markup('conflicts-no-bring-in')).toMatch(/>Bring in dev</)
+    expect(markup('dev-brought-in')).not.toMatch(/Approve is held/)
   })
 
   it('shows every kind of stop finding, one manager chip on a run’s head, and the manager defaults', () => {

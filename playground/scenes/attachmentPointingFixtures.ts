@@ -72,7 +72,7 @@ export const ATTACHMENT_SCENE_HTML_PAGES: Record<
 > = {
   file: {
     heading: 'Ship faster',
-    line: 'Landing v2',
+    line: 'Welcome v2',
     buttons: ['Start free trial', 'Talk to sales'],
   },
   left: { heading: 'Sign up', line: 'acme.dev/signup', buttons: ['Create account'] },
@@ -166,7 +166,7 @@ export const ATTACHMENT_SCENE_PATHS: Record<AttachmentSceneKind | 'csv', string>
   pdf: `${DIR}/0a1b2d-pricing-spec.pdf`,
   md: `${DIR}/0a1b2e-pricing-notes.md`,
   code: `${DIR}/0a1b2f-annual.ts`,
-  html: `${DIR}/0a1b30-landing-v2.html`,
+  html: `${DIR}/0a1b30-welcome-v2.html`,
   video: `${DIR}/0a1b31-signup-run.mp4`,
   csv: `${DIR}/0a1b32-seats.csv`,
 }
@@ -737,8 +737,8 @@ export const ATTACHMENT_SCENE_OPEN_PAGE = {
     result: {
       sessionId: 's3',
       holder: 'agent',
-      url: 'https://overseer.local/chat-attachments/media#appnote-file=landing-v2.html',
-      title: 'Landing v2',
+      url: 'https://overseer.local/chat-attachments/media#appnote-file=welcome-v2.html',
+      title: 'Welcome v2',
       kind: 'attachment',
       file: ATTACHMENT_SCENE_PATHS.html,
       runScripts: true,
@@ -752,7 +752,7 @@ export const ATTACHMENT_SCENE_LEFT_URL = 'https://acme.dev/signup'
 
 /** The signed address the HTML file's frame is loaded from. */
 export const ATTACHMENT_SCENE_SERVED_URL =
-  'http://localhost:7001/api/v1/chat-attachments/media?file=landing-v2.html&sig=fixed'
+  'http://localhost:7001/api/v1/chat-attachments/media?file=welcome-v2.html&sig=fixed'
 
 /**
  * The HTML frame in each state: on the file, after it followed a link to acme.dev/signup, or after
@@ -879,7 +879,7 @@ export function attachmentSceneAgentSocket(activity: RemoteBrowserAgentActivity)
       const timer = setTimeout(
         () =>
           handler({
-            projectId: '',
+            scope: 'group:thefactory',
             chatKey: getChatContextKey(ATTACHMENT_SCENE_CONTEXT),
             activity,
           } as T),

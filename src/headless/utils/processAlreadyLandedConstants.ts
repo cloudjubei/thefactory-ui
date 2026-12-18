@@ -25,6 +25,8 @@ export const PROCESS_ACCEPT_REPORT_COPY = {
 /** Finishing a run as merged by a pull request link or a commit the person names. */
 export const PROCESS_NAMED_LANDING_COPY = {
   open: 'Merged another way?',
+  lineLead: 'Already merged this another way?',
+  lineAction: 'Point to the commit',
   field: 'Pull request link or commit',
   hint: 'The merged pull request, or the commit on the base that has the work.',
   finish: 'Finish as merged',

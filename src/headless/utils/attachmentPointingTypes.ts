@@ -2,6 +2,7 @@ import type {
   ChatAppNoteMedia,
   ChatAppNoteRectSpace,
   ChatAppNoteTarget,
+  ChatRecordingPageChange,
   FilePreviewKind,
 } from 'thefactory-tools/types'
 import type { AppNote, AppNoteRow, AppPointingMode, AttachmentPlace } from './appNotesTypes'
@@ -37,6 +38,8 @@ export type AttachmentFile = {
   viewer: AttachmentViewerKind
   /** What the Files preview takes it for: `markdown`, `text`, `pdf`… (its icon and where line). */
   preview: FilePreviewKind
+  /** A recording of the in-app browser: the pages it visited, each at its second. */
+  pagesVisited?: ChatRecordingPageChange[]
 }
 
 /** Turns a box drawn over the shown media into a note target at the current place, and back. */
@@ -83,6 +86,14 @@ export type AttachmentNoteDraft = {
   title: string
 }
 
+/** The notes the chat already sent on a file, shown faded and read only while pointing at it again. */
+export type AttachmentEarlierNotes = {
+  /** Numbered as their messages number them, each saying whose message and when. */
+  rows: AppNoteRow[]
+  /** Drawn dimmed on the file. */
+  drawn: AppNote[]
+}
+
 /** A file's notes, split for the viewer and its notes panel. */
 export type AttachmentFileNotes = {
   /** The composer's notes on this file, numbered as the composer's rows are. */
@@ -93,6 +104,8 @@ export type AttachmentFileNotes = {
   drawn: AppNote[]
   /** How many of the composer's notes are on other files. */
   elsewhere: number
+  /** While pointing again from a sent note: the notes already sent on the file. */
+  earlier?: AttachmentEarlierNotes
 }
 
 /**
@@ -164,15 +177,20 @@ export type AttachmentLeftFile = {
   caption: string
   /** The phone's shorter caption: `Left the file · acme.com/pricing`. */
   phoneCaption: string
-  /** The bar's where line: `Website · left landing-v2.html`. */
+  /** The bar's where line: `Website · left welcome-v2.html`. */
   where: string
   /** The button that loads the file again. */
   back: string
+  /**
+   * Beside it: the page's address opened in the in-app browser, where Pick works; none when the
+   * page gave no address.
+   */
+  openHere: { label: string; url: string } | null
 }
 
 /** What pointing at a file points at now: the file, or the page an HTML file went to. */
 export type AttachmentPointingPlace = {
-  /** `Pointing at landing-v2.html`, or `Pointing at acme.com/pricing` once it left. */
+  /** `Pointing at welcome-v2.html`, or `Pointing at acme.com/pricing` once it left. */
   title: string
   /** Set once an HTML file's page left the file: notes made then are on that website. */
   left: AttachmentLeftFile | null

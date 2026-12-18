@@ -139,6 +139,31 @@ describe('native AttachmentNotesPanel', () => {
     expect(change).toHaveBeenLastCalledWith([])
   })
 
+  it('puts whose message and when an earlier note is from on a line of its own', () => {
+    const notes = attachmentFileNotes(MINE, [AGENT], FILE.file)
+    const earlier = {
+      ...notes.mine[0]!,
+      id: 'e',
+      label: '“Start free trial”',
+      where: 'Pick · your message 14:02',
+    }
+    const panel = notesPanelView(
+      { ...NOTES_PANEL_START, shown: 'revealed' },
+      { mine: notes.mine, agent: notes.agent, elsewhere: 0, phone: true, earlier: [earlier] },
+    )
+    const view = render(
+      <AttachmentNotesPanel
+        view={panel}
+        onReveal={vi.fn()}
+        onHide={vi.fn()}
+        onSelect={vi.fn()}
+        onShowNote={vi.fn()}
+      />,
+    )
+    const line = view.getByTestId('app-note-where-line')
+    expect(line.textContent).toBe('Pick · your message 14:02')
+  })
+
   it('says so when the file has no notes yet', () => {
     const view = render(
       <AttachmentNotesPanel

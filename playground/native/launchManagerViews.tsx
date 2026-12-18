@@ -1,6 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { ScrollView, Text, View } from 'react-native'
-import { FilesProvider, processRunManagerView, useProjects } from 'thefactory-ui/headless'
+import {
+  FilesProvider,
+  processManagerBudgetView,
+  processRunManagerView,
+  useProjects,
+} from 'thefactory-ui/headless'
 import ApprovalPanel from '../../src/native/compound/chat/ApprovalPanel'
 import LaunchManagerChip from '../../src/native/compound/chat/LaunchManagerChip'
 import { ModelChip } from '../../src/native/compound/ModelChip'
@@ -112,7 +117,7 @@ function RunHead({ which }: { which: LaunchManagerCase }) {
         <Text style={{ flex: 1, fontSize: 13, fontWeight: '600', color: theme.text.primary }}>
           {run.title}
         </Text>
-        <RunManagerChip view={view} />
+        <RunManagerChip view={view} budget={processManagerBudgetView(run)} />
       </View>
       <Text style={{ fontSize: 11, color: theme.text.muted }}>{view.detail}</Text>
     </View>

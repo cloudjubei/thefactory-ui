@@ -23,7 +23,7 @@ export type RunNeedsYouCardProps = {
   tone: 'on_hold' | 'review'
   /** Open the run's chat to ask the manager about it. */
   onAskManager?: () => void
-  /** What was found on the stop — already built, or the answer recommended — first, its full text behind Why. */
+  /** What was found on the stop first, its full text behind Why; the answers stay with the card's own, below. */
   finding?: StopFindingView
   children: ReactNode
   className?: string
@@ -63,14 +63,15 @@ export default function RunNeedsYouCard({
           </Button>
         ) : null}
       </div>
-      {finding ? <StopFindingCard finding={finding} /> : null}
+      {finding ? <StopFindingCard finding={finding} withAnswers={false} /> : null}
       {children}
     </section>
   )
 }
 
 /**
- * The manager's word on a stop in one line — what it recommends — with "Why"
+ * The manager's word on a stop in one line — what it recommends, or which limit
+ * it used up when it handed the stop over for its budget — with "Why"
  * opening what it found and what it tried. At a spent limit it leads with
  * whether more tries would help, and the evidence.
  */
@@ -98,9 +99,7 @@ export function ManagerLine({ view }: { view: ProcessManagerEscalationView }) {
         <span className="text-[10.5px] font-semibold uppercase tracking-wider text-(--text-muted)">
           {PARK_ANSWERS_COPY.manager}
         </span>
-        <span className="min-w-0 flex-[1_1_320px] text-(--text-primary)">
-          {view.recommendation}
-        </span>
+        <span className="min-w-0 flex-[1_1_320px] text-(--text-primary)">{view.line}</span>
         <button
           type="button"
           aria-expanded={open}

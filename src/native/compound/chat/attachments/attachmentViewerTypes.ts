@@ -22,6 +22,8 @@ export type AttachmentDrawnNote = {
   note: AppNote
   badge: string
   agent: boolean
+  /** A note already sent, while pointing again: drawn faint. */
+  dimmed?: true
 }
 
 /** What an attached HTML file's view gets from the viewer: the file's address, pointing, and where to report its frame. */

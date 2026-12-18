@@ -7,6 +7,7 @@ import { useNativeTheme } from '../../src/native/hooks/useNativeTheme'
 import {
   HEAD_RUN,
   STOP_FINDING_CASES,
+  headManagerBudget,
   headManagerView,
   stopFindingCase,
   stopFindingOf,
@@ -41,7 +42,7 @@ function Head() {
       <Text style={{ flex: 1, fontSize: 14, fontWeight: '600', color: theme.text.primary }}>
         {HEAD_RUN.title}
       </Text>
-      <RunManagerChip view={headManagerView()} />
+      <RunManagerChip view={headManagerView()} budget={headManagerBudget()} />
     </View>
   )
 }

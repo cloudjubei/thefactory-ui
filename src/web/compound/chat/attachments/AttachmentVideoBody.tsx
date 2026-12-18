@@ -11,7 +11,9 @@ import type { AttachmentWhereInput } from '../../../../headless/utils/attachment
 import { fitFrame } from '../../../../headless/utils/remoteBrowser'
 import { IconPause, IconPlay } from '../../../icons'
 import { useElementSize } from '../signoff/useElementSize'
+import { recordingPageStrip } from '../../../../headless/utils/recordingPages'
 import AttachmentMarkLayer from './AttachmentMarkLayer'
+import RecordingPageStrip from './RecordingPageStrip'
 
 export type AttachmentVideoBodyProps = {
   pointing: AttachmentPointing
@@ -25,7 +27,8 @@ const SEEK_SLACK_SEC = 0.15
 /**
  * An attached video with its own control bar: play or pause, the time, and a scrubber carrying a
  * numbered flag for each note's moment (the agent's in its colour); a flag goes to its moment and
- * shows its note. Mark and Capture pause it and draw over the paused frame.
+ * shows its note. Mark and Capture pause it and draw over the paused frame. A recording of the
+ * in-app browser has the pages it visited as a strip under the scrubber.
  */
 export default function AttachmentVideoBody({
   pointing,
@@ -46,6 +49,7 @@ export default function AttachmentVideoBody({
       ? fitFrame({ width: room.w, height: room.h }, natural)
       : { x: 0, y: 0, width: 0, height: 0 }
   const flags = attachmentVideoFlags(pointing.notes, duration, pointing.shownNoteId)
+  const pages = recordingPageStrip(pointing.attachment.pagesVisited ?? [], duration, time)
 
   useEffect(() => {
     onWhere({ video: { timeSec: time, paused } })
@@ -111,7 +115,11 @@ export default function AttachmentVideoBody({
           </div>
         ) : null}
       </div>
-      <div className="flex shrink-0 items-center gap-3 px-4 pb-3 pt-5 text-[12px] text-white">
+      <div
+        className={`flex shrink-0 items-center gap-3 px-4 pt-5 text-[12px] text-white ${
+          pages.length ? 'pb-9' : 'pb-3'
+        }`}
+      >
         <button
           type="button"
           aria-label={paused ? ATTACHMENT_POINTING_TEXT.play : ATTACHMENT_POINTING_TEXT.pause}
@@ -166,6 +174,14 @@ export default function AttachmentVideoBody({
               </button>
             )
           })}
+          {pages.length ? (
+            <div className="absolute inset-x-0 top-[calc(100%+8px)]">
+              <RecordingPageStrip
+                blocks={pages}
+                onSeek={(timeSec) => setPlace({ ...place, timeSec: momentTimeOf(timeSec) })}
+              />
+            </div>
+          ) : null}
         </div>
       </div>
     </div>

@@ -25,3 +25,7 @@ export const SIGN_OFF_PUSHED_COPY = {
   bringingIn: 'Bringing them in…',
   bringInFailed: 'The pushed commits could not be brought in.',
 } as const
+
+/** Why Approve is held while the branch conflicts with its base, and when it comes back. */
+export const SIGN_OFF_APPROVE_HELD = (baseRef: string) =>
+  `Approve is held: it would stop on the conflict with ${baseRef}. It comes back once ${baseRef} is brought in.`

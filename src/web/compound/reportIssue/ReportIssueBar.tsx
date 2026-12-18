@@ -7,6 +7,7 @@ import { reportIssueOpenLabel } from '../../../headless/utils/reportIssue'
 import type { AppPointing } from '../../../headless/utils/appNotesTypes'
 import { Button } from '../../primitives/Button'
 import AppPointingBar from '../chat/AppPointingBar'
+import RecordButton from './RecordButton'
 
 export type ReportIssueBarProps = {
   /** Pick / Mark / Capture over Overseer itself, from `useAppPointing`. */
@@ -28,10 +29,6 @@ export type ReportIssueBarProps = {
   /** The screen is being asked for, or the chat opened. */
   busy?: boolean
 }
-
-const RECORD_DOT = (
-  <span aria-hidden className="block size-2 shrink-0 rounded-full bg-(--color-red-600)" />
-)
 
 /**
  * Report mode's bar, docked over Overseer and pushing it down: the pointing bar people already
@@ -76,16 +73,12 @@ export default function ReportIssueBar({
         closeLabel={REPORT_ISSUE_TEXT.closeLabel}
         actions={
           <span className="inline-flex shrink-0">
-            <button
-              type="button"
+            <RecordButton
+              label={REPORT_ISSUE_TEXT.record}
               title={REPORT_ISSUE_TEXT.recordLabel}
               disabled={busy}
               onClick={onRecord}
-              className="inline-flex h-[30px] items-center gap-1.5 rounded-lg border border-(--color-red-600) bg-(--surface-raised) px-2.5 text-[13px] font-semibold text-(--color-red-700) hover:bg-(--color-red-50) focus:outline-none focus:ring-2 focus:ring-(--focus-ring) disabled:opacity-50"
-            >
-              {RECORD_DOT}
-              {REPORT_ISSUE_TEXT.record}
-            </button>
+            />
           </span>
         }
         notice={notice}

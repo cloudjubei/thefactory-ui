@@ -5,25 +5,19 @@ import {
   AuthProvider,
   FilesProvider,
   ProjectsProvider,
-  RUN_PAGE_TABS,
-  processManagerBudgetView,
-  processRunManagerView,
   type SupervisorDrawerTab,
   type SyncKVStorage,
 } from 'thefactory-ui/headless'
-import ManagerTab from '../../src/native/compound/process/ManagerTab'
+import RunFullAutoAnswers from '../../src/native/compound/process/RunFullAutoAnswers'
 import FullAutoCard from '../../src/native/compound/supervisor/FullAutoCard'
 import { WaitingCard } from '../../src/native/compound/process/ProcessPipeline'
 import SupervisorDrawer from '../../src/native/compound/supervisor/SupervisorDrawer'
-import SegmentedControl from '../../src/native/primitives/SegmentedControl'
 import { useNativeTheme } from '../../src/native/hooks/useNativeTheme'
 import {
-  FULL_AUTO_NOW,
   askCase,
   askNoteFor,
   askWaitingView,
   fullAutoCase,
-  fullAutoRun,
   runChatFullAutoCase,
   useFullAutoRun,
   useFullAutoSupervisor,
@@ -40,8 +34,7 @@ const handedOn = async () => true
 const MEMORY: SyncKVStorage = { get: () => null, set: noop, keys: () => [] }
 const NO_TOKEN = { read: () => null, write: noop }
 
-function ManagerTabCase({ which }: { which: FullAutoCase }) {
-  const run = fullAutoRun()
+function RunPageCase({ which }: { which: FullAutoCase }) {
   const fullAuto = useFullAutoRun(which)
   const { theme } = useNativeTheme()
   return (
@@ -50,20 +43,7 @@ function ManagerTabCase({ which }: { which: FullAutoCase }) {
       contentContainerStyle={{ paddingBottom: 24 }}
     >
       <View style={{ width: 390, maxWidth: '100%' }}>
-        <View style={{ marginHorizontal: 12, marginTop: 12 }}>
-          <SegmentedControl
-            options={RUN_PAGE_TABS.map(({ value, label }) => ({ value, label }))}
-            value="manager"
-            onChange={noop}
-            testID="run-page-tabs"
-          />
-        </View>
-        <ManagerTab
-          view={processRunManagerView(run, FULL_AUTO_NOW)}
-          budget={processManagerBudgetView(run)}
-          fullAuto={fullAuto}
-          onOpenChat={noop}
-        />
+        <RunFullAutoAnswers fullAuto={fullAuto} />
       </View>
     </ScrollView>
   )
@@ -132,15 +112,15 @@ function Ask({ which }: { which: AskCase }) {
   )
 }
 
-/** Full auto on a phone, on fake data: the Manager tab's cards, the run chat's, the drawer's, and Decline and Defer on asks. */
+/** Full auto on a phone, on fake data: the run page's cards, the run chat's, the drawer's, and Decline and Defer on asks. */
 export const FULL_AUTO_VIEWS: readonly NativeView[] = [
   {
-    id: 'full-auto-manager-tab',
+    id: 'full-auto-run-page',
     title:
-      'Full-auto answers on the Manager tab (?full=plan-gate|sign-off|declined|deferred|escalated|undone, ?theme=dark)',
+      'Full-auto answers on the run page (?full=plan-gate|sign-off|declined|deferred|escalated|undone, ?theme=dark)',
     render: (address) => {
       const which = fullAutoCase(address.get('full'))
-      return <ManagerTabCase key={which} which={which} />
+      return <RunPageCase key={which} which={which} />
     },
   },
   {

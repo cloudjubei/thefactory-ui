@@ -45,6 +45,7 @@ import VideoAttachmentCard from './VideoAttachmentCard'
 import AppNoteRows from './AppNoteRows'
 import ComposerEvidenceProject from './ComposerEvidenceProject'
 import ComposerRecordingRows from './ComposerRecordingRows'
+import RemoteBrowserRecordingNotice from '../remoteBrowser/RemoteBrowserRecordingNotice'
 import type { EvidenceProjectOption } from '../../../headless/utils/chatRecordingViewTypes'
 import AppPointingBar from './AppPointingBar'
 import ComposerAddMenu from './ComposerAddMenu'
@@ -67,6 +68,8 @@ export type ChatInputProps = AppNoteComposerProps & {
   evidenceProjects?: readonly EvidenceProjectOption[]
   /** Opens the folds of the recordings waiting, for a showcase scene. */
   recordingsExpanded?: boolean
+  /** Why a recording stopped by itself, shown above the recordings waiting where no pointing bar shows it (a phone). */
+  recordingNotice?: string
 
   /** Restore caret/selection when switching chats. */
   selectionStart?: number
@@ -159,6 +162,7 @@ export default function ChatInput({
   onChangeRecordings,
   evidenceProjects,
   recordingsExpanded = false,
+  recordingNotice,
   selectionStart,
   selectionEnd,
   onSelectionChange,
@@ -709,6 +713,11 @@ export default function ChatInput({
               flashBlocked ? 'border-red-500 ring-2 ring-red-500/60' : '',
             ].join(' ')}
           >
+            {recordingNotice ? (
+              <div className="px-3 pt-2">
+                <RemoteBrowserRecordingNotice text={recordingNotice} />
+              </div>
+            ) : null}
             <ComposerRecordingRows
               recordings={recordings}
               {...(onChangeRecordings ? { onChangeRecordings } : {})}

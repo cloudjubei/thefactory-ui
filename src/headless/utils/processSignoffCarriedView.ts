@@ -3,7 +3,10 @@ import { processLeftOutTargets, processRunPointsToTry } from 'thefactory-tools/u
 import { preExistingBreakBase } from './processPreExistingBreakView'
 import { SIGNOFF_CARRIED_COPY } from './processSignoffCarriedViewConstants'
 import type {
+  SignoffCanTryInput,
+  SignoffCarriedPlaced,
   SignoffCarriedRun,
+  SignoffCarriedSection,
   SignoffCarriedView,
   SignoffLeftOutRow,
   SignoffPointsGroup,
@@ -26,6 +29,8 @@ export function signoffCarriedView(
   const tree = eachOnce(runs)
   const groups: SignoffPointsGroup[] = tree.flatMap(processRunPointsToTry).map((item) => ({
     key: `${item.runId}:${item.entryId}`,
+    runId: item.runId,
+    ...(item.featureId ? { featureId: item.featureId } : {}),
     ...(item.shown.length > 0 ? { shown: SIGNOFF_CARRIED_COPY.shown(item.shown) } : {}),
     points: item.points,
   }))
@@ -47,4 +52,56 @@ export function signoffCarriedView(
       : {}),
     ...(rows.length > 0 ? { leftOut: { title: SIGNOFF_CARRIED_COPY.leftOutTitle, rows } } : {}),
   }
+}
+
+/**
+ * Whether a sign-off has something to try its carried points on: a build of
+ * the run is offered, or the change must be shown on screen. Pure.
+ */
+export function signoffCanTry(input: SignoffCanTryInput): boolean {
+  return input.tryBuildOffered || input.screens === 'required'
+}
+
+/**
+ * Where the carried points show. With something to try, the card stays as it
+ * is. With nothing, each point moves onto the section it came from, by its
+ * run's feature, else its run, as "Not proven: …"; the points no section owns
+ * stay in the card as not proven, with nothing to try, beside the targets left
+ * out. No card once nothing is left in it. Pure.
+ */
+export function signoffCarriedPlaced(
+  carried: SignoffCarriedView | undefined,
+  input: { tryable: boolean; sections: readonly SignoffCarriedSection[] },
+): SignoffCarriedPlaced {
+  if (!carried) return { notProven: {} }
+  if (input.tryable || !carried.tryThese) return { carried, notProven: {} }
+  const notProven: Record<string, string[]> = {}
+  const unplaced: SignoffPointsGroup[] = []
+  for (const group of carried.tryThese.groups) {
+    const section =
+      (group.featureId !== undefined
+        ? input.sections.find((s) => s.featureId === group.featureId)
+        : undefined) ?? input.sections.find((s) => s.runIds.includes(group.runId))
+    if (!section) {
+      unplaced.push(group)
+      continue
+    }
+    notProven[section.key] = [
+      ...(notProven[section.key] ?? []),
+      ...group.points.map(SIGNOFF_CARRIED_COPY.notProven),
+    ]
+  }
+  const left: SignoffCarriedView = {
+    ...(unplaced.length > 0
+      ? {
+          tryThese: {
+            title: SIGNOFF_CARRIED_COPY.notProvenTitle,
+            note: SIGNOFF_CARRIED_COPY.notProvenNote,
+            groups: unplaced,
+          },
+        }
+      : {}),
+    ...(carried.leftOut ? { leftOut: carried.leftOut } : {}),
+  }
+  return left.tryThese || left.leftOut ? { carried: left, notProven } : { notProven }
 }

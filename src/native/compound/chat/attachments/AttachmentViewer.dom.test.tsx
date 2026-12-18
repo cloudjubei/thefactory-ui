@@ -218,12 +218,13 @@ describe('native AttachmentViewer', () => {
     const reload = vi.fn()
     const view = render(
       <AttachmentViewer
-        pointing={fakeAttachmentPointing('.factory/attachments/7f/0a-landing-v2.html', {
+        pointing={fakeAttachmentPointing('.factory/attachments/7f/0a-welcome-v2.html', {
           left: {
             address: 'acme.dev/signup',
             caption: 'Left the file · now acme.dev/signup',
             phoneCaption: 'Left the file · acme.dev/signup',
-            where: 'Website · left landing-v2.html',
+            where: 'Website · left welcome-v2.html',
+            openHere: null,
             back: 'Back to the file',
           },
           title: 'Pointing at acme.dev/signup',
@@ -237,7 +238,7 @@ describe('native AttachmentViewer', () => {
       />,
     )
     expect(view.getByText('Left the file · acme.dev/signup')).toBeTruthy()
-    expect(view.getByText('Website · left landing-v2.html')).toBeTruthy()
+    expect(view.getByText('Website · left welcome-v2.html')).toBeTruthy()
     expect(view.getByText('Pointing at acme.dev/signup')).toBeTruthy()
     fireEvent.click(view.getByText('Back to the file'))
     expect(reload).toHaveBeenCalledTimes(1)

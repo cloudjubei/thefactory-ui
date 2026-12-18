@@ -10,14 +10,12 @@ import {
   ProjectsProvider,
   parkNoteCopy,
   parkNoteRequired,
-  processDroppedChangeRows,
-  signoffDecisionItems,
+  processDroppedChangeGroups,
   type SyncKVStorage,
 } from 'thefactory-ui/headless'
-import DroppedChangesNote from '../../src/web/compound/process/DroppedChangesNote'
 import ParkNoteComposer from '../../src/web/compound/process/ParkNoteComposer'
 import { ParkBlock } from '../../src/web/compound/process/ProcessPipeline'
-import SignoffDecisionList from '../../src/web/compound/process/signoff/SignoffDecisionList'
+import { DroppedChangeGroups } from '../../src/web/compound/process/signoff/SignoffDetails'
 import type { Scene } from '../showcase/types'
 
 const noop = () => {}
@@ -158,10 +156,10 @@ export const DROPPED_CHANGE_SCENES: Scene[] = [
     id: 'dropped-change',
     title: 'Accept a dropped change',
     component:
-      'ParkBlock (ProcessPipeline) · ParkNoteComposer · DroppedChangesNote · SignoffDecisionList',
+      'ParkBlock (ProcessPipeline) · ParkNoteComposer · DroppedChangeGroups (SignoffDetails)',
     group: 'Process',
     description:
-      'An earlier merge of dev into the work branch kept only dev’s side of a test (run 614dc6cf). The checks stop on it, and the person can say dropping the work’s side was right: they must say why, it goes on the run’s record beside the pipeline, the checks run again, and the sign-off lists it with what needs a look.',
+      'An earlier merge of dev into the work branch kept only dev’s side of a test (run 614dc6cf). The checks stop on it, and the person can say dropping the work’s side was right: they must say why, it goes on the run’s record, the checks run again, and the sign-off’s Details list it once under Accepted by you.',
     states: [
       {
         id: 'stop-offers-accept',
@@ -197,29 +195,16 @@ export const DROPPED_CHANGE_SCENES: Scene[] = [
           ),
       },
       {
-        id: 'run-record',
-        title: 'On the run’s record',
-        description:
-          'Beside the pipeline, “Dropped on purpose” lists each accepted file with its merge’s commit chip, who accepted dropping which side, and why.',
-        render: () => frame(<DroppedChangesNote run={ACCEPTED} />),
-      },
-      {
         id: 'signoff-item',
-        title: 'In the sign-off’s attention list',
+        title: 'In the sign-off’s Details',
         description:
-          'The decision card names each accepted dropped change with what needs a look, in the same words as the run’s record, with nothing to open.',
+          'Under Accepted by you, the merge once: its commit chip, what it dropped, the reason once, and its files behind Show files with the side each kept. Nothing at the top of the run.',
         render: () =>
           frame(
-            <SignoffDecisionList
-              items={signoffDecisionItems({
-                request: undefined,
-                fix: undefined,
-                attention: [],
-                droppedAccepted: processDroppedChangeRows(ACCEPTED),
-              })}
-              onOpenPair={noop}
-              onShowSection={noop}
-              onRequestImage={noop}
+            <DroppedChangeGroups
+              groups={processDroppedChangeGroups(ACCEPTED)}
+              projectId="thefactory-backend"
+              filesOpen
             />,
           ),
       },

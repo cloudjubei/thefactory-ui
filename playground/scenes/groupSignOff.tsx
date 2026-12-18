@@ -282,6 +282,7 @@ const POST_COMMENT = `Signed off: Return the renewal date.
 const POSTING_BE: GroupSignOffRepo = {
   ...BE,
   ticketPost: {
+    connectionBound: true,
     tickets: [{ provider: 'jira', externalId: 'ENG-214', posts: true }],
     comment: POST_COMMENT,
     transition: 'Done',
@@ -290,6 +291,7 @@ const POSTING_BE: GroupSignOffRepo = {
 const POSTING_WEB: GroupSignOffRepo = {
   ...WEB,
   ticketPost: {
+    connectionBound: true,
     tickets: [{ provider: 'jira', externalId: 'ENG-215', posts: true }],
     comment: POST_COMMENT,
   },
@@ -297,6 +299,7 @@ const POSTING_WEB: GroupSignOffRepo = {
 const HELD_BE: GroupSignOffRepo = {
   ...BE,
   ticketPost: {
+    connectionBound: true,
     tickets: [
       {
         provider: 'jira',
@@ -1515,6 +1518,7 @@ export const GROUP_SIGN_OFF_SCENES: Scene[] = [
               view: data({
                 repos: [BE, WEB, SDK],
                 ticketPost: {
+                  connectionBound: true,
                   tickets: [{ provider: 'jira', externalId: 'ENG-200', posts: true }],
                   comment: POST_COMMENT,
                   transition: 'Done',
@@ -1533,6 +1537,7 @@ export const GROUP_SIGN_OFF_SCENES: Scene[] = [
               view: data({
                 repos: [BE, WEB, SDK],
                 ticketPost: {
+                  connectionBound: true,
                   tickets: [
                     {
                       provider: 'jira',
@@ -1685,7 +1690,7 @@ export const GROUP_SIGN_OFF_SCENES: Scene[] = [
         id: 'base-conflict-approve',
         title: 'A repo conflicts with its base, before any pull request',
         description:
-          'Without Complete, the row also warns that approving would stop on the conflicts, beside Bring in main.',
+          'Without Complete, Approve is held: shown disabled under Or with why, and Request changes goes in front. The row keeps Bring in main, and the held reason stands in for its approve warning.',
         render: () => page(signOffBoard({ view: BASE_CONFLICT_APPROVE })),
       },
       {

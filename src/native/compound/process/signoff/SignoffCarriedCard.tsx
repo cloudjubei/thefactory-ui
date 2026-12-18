@@ -1,6 +1,12 @@
 import { Text, View } from 'react-native'
 
-import type { SignoffCarriedView } from '../../../../headless'
+import {
+  signoffCanTry,
+  signoffCarriedPlaced,
+  useProcessTryBuild,
+  type ChangeScreensNeed,
+  type SignoffCarriedView,
+} from '../../../../headless'
 import { nativeFontFamilies, nativeRadii, nativeSpace } from '../../../../tokens/native'
 import { useNativeTheme } from '../../../hooks/useNativeTheme'
 
@@ -84,4 +90,22 @@ export default function SignoffCarriedCard({ view }: { view: SignoffCarriedView 
       ) : null}
     </View>
   )
+}
+
+/** Native peer of web's `RunSignoffCarriedCard`: a run's own sign-off's carried card. */
+export function RunSignoffCarriedCard({
+  runId,
+  carried,
+  screens,
+}: {
+  runId: string
+  carried: SignoffCarriedView | undefined
+  screens: ChangeScreensNeed | undefined
+}) {
+  const tryBuild = useProcessTryBuild(runId)
+  const placed = signoffCarriedPlaced(carried, {
+    tryable: signoffCanTry({ tryBuildOffered: tryBuild.display !== undefined, screens }),
+    sections: [],
+  })
+  return placed.carried ? <SignoffCarriedCard view={placed.carried} /> : null
 }

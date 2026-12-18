@@ -1,9 +1,65 @@
 import { describe, expect, it } from 'vitest'
 
-import { signoffSpecCriteria } from './signoffSpec'
+import {
+  signoffAskedDelivered,
+  signoffFeatureScope,
+  signoffFollowUpFile,
+  signoffFollowUpsView,
+  signoffSpecCriteria,
+} from './signoffSpec'
 import { SIGNOFF_SPEC_MOVED } from './signoffSpecConstants'
 
+describe('signoffFeatureScope', () => {
+  const asked = { id: '1', title: 'Progress', acceptance: '- Held-out leads' }
+  const alsoAsked = { id: '2', title: 'In flight', acceptance: undefined }
+  const followUp = {
+    id: '3',
+    title: 'Pins the next bump',
+    acceptance: '- Bump-proof',
+    followUp: 'code-review' as const,
+  }
+
+  it('tells what was asked from the follow-ups a review filed, each in the story’s order', () => {
+    expect(signoffFeatureScope([asked, followUp, alsoAsked])).toEqual({
+      asked: [asked, alsoAsked],
+      followUps: [followUp],
+    })
+  })
+
+  it('has every feature asked when none is a follow-up', () => {
+    expect(signoffFeatureScope([asked, alsoAsked])).toEqual({
+      asked: [asked, alsoAsked],
+      followUps: [],
+    })
+  })
+})
+
+describe('signoffAskedDelivered', () => {
+  const ran = (featureId: string, key: 'proven' | 'partly' | 'failed' | 'not-run') => ({
+    featureId,
+    verdict: { key },
+  })
+
+  it('counts the asked features that ran and did not fail, never a follow-up', () => {
+    expect(
+      signoffAskedDelivered(
+        [ran('1', 'proven'), ran('2', 'failed'), ran('3', 'proven'), ran('4', 'not-run')],
+        [{ id: '3' }],
+      ),
+    ).toEqual({ done: 1, total: 3 })
+  })
+})
+
 describe('signoffSpecCriteria', () => {
+  it('leaves out the follow-ups a review filed: only what was asked', () => {
+    expect(
+      signoffSpecCriteria('14', [
+        { id: '1', title: 'Progress', acceptance: '- Held-out leads' },
+        { id: '2', title: 'Bump', acceptance: '- Bump-proof', followUp: 'code-review' },
+      ]).map((g) => g.key),
+    ).toEqual(['1'])
+  })
+
   it('groups each feature’s criteria under its chip, in the story’s order', () => {
     expect(
       signoffSpecCriteria('14', [
@@ -101,6 +157,95 @@ describe('signoffSpecCriteria — points moved into a follow-up', () => {
         title: 'Fonts',
         criteria: [],
         moved: [SIGNOFF_SPEC_MOVED('Font edges', split.moved)],
+      },
+    ])
+  })
+})
+
+describe('signoffFollowUpFile', () => {
+  it('reads the file a review’s follow-up is filed for from its title', () => {
+    expect(signoffFollowUpFile('Code review follow-ups: src/index.test.ts')).toBe(
+      'src/index.test.ts',
+    )
+    expect(signoffFollowUpFile('Code quality follow-ups declined: docs/FILE_ORGANISATION.md')).toBe(
+      'docs/FILE_ORGANISATION.md',
+    )
+  })
+
+  it('has no file for a follow-up about findings naming none, or a title of another shape', () => {
+    expect(signoffFollowUpFile('Code review follow-ups')).toBeUndefined()
+    expect(signoffFollowUpFile('Code review follow-ups declined')).toBeUndefined()
+    expect(signoffFollowUpFile('Pins the next bump')).toBeUndefined()
+  })
+})
+
+describe('signoffFollowUpsView', () => {
+  const followUp = (
+    id: string,
+    status: 'pending' | 'deferred' | 'done' | 'in_progress',
+    over: { title?: string; description?: string; findings?: { title: string }[] } = {},
+  ) => ({
+    id,
+    title: over.title ?? `Code review follow-ups: src/${id}.ts`,
+    status,
+    description: over.description ?? 'Accepted with these findings still open:',
+    ...(over.findings ? { findings: over.findings } : {}),
+  })
+
+  it('is nothing when no follow-up was filed', () => {
+    expect(signoffFollowUpsView('168', [])).toBeUndefined()
+  })
+
+  it('counts the follow-ups filed and those not done, by status in the app’s own words', () => {
+    const view = signoffFollowUpsView('168', [
+      followUp('3', 'deferred'),
+      followUp('4', 'deferred'),
+      followUp('5', 'done'),
+      followUp('6', 'deferred'),
+    ])
+    expect(view?.summary).toBe('4 review follow-ups filed · 3 deferred')
+  })
+
+  it('names each open status in the order the app lists statuses', () => {
+    const view = signoffFollowUpsView('168', [
+      followUp('3', 'deferred'),
+      followUp('4', 'in_progress'),
+      followUp('5', 'pending'),
+    ])
+    expect(view?.summary).toBe('3 review follow-ups filed · 1 pending · 1 working · 1 deferred')
+  })
+
+  it('says a single follow-up in the singular, with nothing more when it is done', () => {
+    expect(signoffFollowUpsView('168', [followUp('3', 'done')])?.summary).toBe(
+      '1 review follow-up filed',
+    )
+  })
+
+  it('lists each with its chip, its file, its first finding and its status badge', () => {
+    const view = signoffFollowUpsView('p/168', [
+      followUp('3', 'deferred', {
+        title: 'Code review follow-ups: scripts/video-text-engines.mjs',
+        findings: [{ title: 'Existing raw benchmark spawns' }, { title: 'Second' }],
+      }),
+      followUp('5', 'done', {
+        title: 'Code quality follow-ups declined',
+        description: '\n- Finding declined\nmore',
+      }),
+    ])
+    expect(view?.rows).toEqual([
+      {
+        key: '3',
+        dependency: 'p/168.3',
+        file: 'scripts/video-text-engines.mjs',
+        finding: 'Existing raw benchmark spawns',
+        status: { label: 'Deferred', tone: 'on_hold' },
+      },
+      {
+        key: '5',
+        dependency: 'p/168.5',
+        file: undefined,
+        finding: 'Finding declined',
+        status: { label: 'Done', tone: 'done' },
       },
     ])
   })

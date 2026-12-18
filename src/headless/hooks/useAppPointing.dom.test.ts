@@ -9,6 +9,7 @@ import {
 } from '../utils/appNotesConstants'
 import type { AppNote, AppNoteSocket } from '../utils/appNotesTypes'
 import { appPixels, fakeAdapter, flush } from '../utils/testUtils/screenshotAnnotationFakes'
+import { REMOTE_BROWSER_RECORDING_IDLE } from '../utils/remoteBrowserConstants'
 
 afterEach(() => {
   vi.useRealTimers()
@@ -75,6 +76,53 @@ describe('useAppPointing', () => {
     expect(bar.options).toEqual(APP_POINTING_DEFAULT_OPTIONS)
     bar.onClose()
     expect(onClose).toHaveBeenCalledOnce()
+  })
+
+  it('gives the bar Record and why a recording stopped while it points at a website, from its browser', () => {
+    const startRecording = vi.fn(() => Promise.resolve())
+    const idle = { ...REMOTE_BROWSER_RECORDING_IDLE }
+    const browser = {
+      state: { shownId: 's1', recording: idle, localAddress: null },
+      store: { startRecording },
+    }
+    const { hook, options } = setup({
+      source: { kind: 'website', url: 'https://acme.dev/' },
+      name: 'Website',
+      browser,
+    })
+    hook.result.current.bar.recording?.onRecord?.()
+    expect(startRecording).toHaveBeenCalledOnce()
+    hook.rerender({
+      ...options,
+      browser: {
+        ...browser,
+        state: { shownId: 's1', recording: { ...idle, capped: true }, localAddress: null },
+      },
+    })
+    expect(hook.result.current.bar.recording?.notice).toBe(
+      'Stopped at 10:00, the longest a recording runs.',
+    )
+    hook.rerender({ ...options, source: { kind: 'app', url: '/', title: 'Home' }, browser })
+    expect(hook.result.current.bar.recording).toBeUndefined()
+  })
+
+  it('names the local address waiting to be allowed on a website’s bar, offering no Record', () => {
+    const asked = { host: '192.168.1.20:8080', url: 'http://192.168.1.20:8080/' }
+    const browser = {
+      state: {
+        shownId: 's1',
+        recording: { ...REMOTE_BROWSER_RECORDING_IDLE },
+        localAddress: asked,
+      },
+      store: { startRecording: vi.fn(() => Promise.resolve()) },
+    }
+    const { hook } = setup({
+      source: { kind: 'website', url: 'https://acme.dev/' },
+      name: 'Pricing - Acme',
+      browser,
+    })
+    expect(hook.result.current.bar.name).toBe('192.168.1.20:8080')
+    expect(hook.result.current.bar.recording?.onRecord).toBeUndefined()
   })
 
   it('changes mode and options for the bar and the page alike', () => {

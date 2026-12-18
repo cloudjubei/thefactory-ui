@@ -5,16 +5,19 @@ import type { StopFindingView } from '../../../headless/utils/stopFindingTypes'
 
 export type StopFindingCardProps = {
   finding: StopFindingView
+  /** Show the ready answer and the others; off where the answers sit right below. */
+  withAnswers?: boolean
 }
 
 /**
  * What was found on a stop: led by what it is — Did, Asks or Already built —
  * its line, the ready answer and the others for an ask, the evidence it points
  * at, and Why opening the rest. The same on the supervisor's ask, a run's
- * "Needs you" and an ask in the chat. Native peer:
+ * "Needs you" and an ask in the chat; where the answers sit right below it,
+ * as on a run's "Needs you", it leaves them out (`withAnswers` false). Native peer:
  * `native/compound/supervisor/StopFindingCard`.
  */
-export default function StopFindingCard({ finding }: StopFindingCardProps) {
+export default function StopFindingCard({ finding, withAnswers = true }: StopFindingCardProps) {
   const [open, setOpen] = useState(false)
   const tone = STOP_FINDING_TONE[finding.kind]
   return (
@@ -42,7 +45,7 @@ export default function StopFindingCard({ finding }: StopFindingCardProps) {
           </button>
         ) : null}
       </div>
-      {finding.readyAnswer ? (
+      {withAnswers && finding.readyAnswer ? (
         <div className="flex flex-wrap items-center gap-1.5 text-[12px]">
           <span className="text-(--text-muted)">{STOP_FINDING_COPY.ready}</span>
           <span className="rounded-md border border-(--border-default) bg-(--surface-raised) px-1.5 py-0.5 font-medium text-(--text-primary)">

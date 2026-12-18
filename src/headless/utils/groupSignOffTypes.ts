@@ -17,6 +17,7 @@ import type {
 import type { CheckMethodRow } from './checkMethodTypes'
 import type { TicketChipView } from './groupTicketTypes'
 import type { ProcessStatusTone } from './processView'
+import type { ParkAnswerHolds } from './processParkAnswersTypes'
 import type { GroupSignOffRepoWait } from './processRunWaitTypes'
 import type { SignOffBaseStandingRow, SignOffBaseStandingSource } from './signOffBaseStandingTypes'
 import type { SignOffAttachmentFlag } from './signOffAttachmentsTypes'
@@ -406,6 +407,8 @@ export interface GroupSignOffScreen {
   goingLive?: string
   /** The decision's answers; empty but at `deciding`. */
   choices: ProcessParkChoice[]
+  /** Answers held for now, with why: Approve while a repo conflicts with its base and Complete is not offered. */
+  answerHolds?: ParkAnswerHolds
   /** The lead answer is Complete: sending it completes the work instead of approving it. */
   completes?: true
   reviewHandoff?: GroupReviewHandoffView

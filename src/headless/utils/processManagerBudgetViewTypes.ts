@@ -1,4 +1,8 @@
-import type { ProcessManagerLimitKey } from 'thefactory-tools/types'
+import type {
+  ProcessManagerBudgetUsed,
+  ProcessManagerLimitKey,
+  ProcessManagerLimits,
+} from 'thefactory-tools/types'
 
 /** One of the manager's limits on the run page: what it used of it, in its unit. */
 export type ProcessManagerBudgetRow = {
@@ -11,14 +15,18 @@ export type ProcessManagerBudgetRow = {
   spent: boolean
 }
 
-/** The manager's budget on a run, as its Manager tab shows it. */
+/** The manager's budget on a run, as the Manager chip's callout shows it. */
 export type ProcessManagerBudgetView = {
+  /** One row per limit, the used-up ones first. */
   rows: ProcessManagerBudgetRow[]
-  /** Which limit it spent and what that means, once it spent one. */
-  spent?: string
+  /** The limits it works to now, raises included. */
+  limits: ProcessManagerLimits
+  /** What it used of each. */
+  used: ProcessManagerBudgetUsed
+  /** The first limit it used up. */
+  exhausted?: ProcessManagerLimitKey
+  /** Why it handed its stops over, once it used a limit up. */
+  handedOver?: string
   /** What its turns cost so far. */
   cost: string
 }
-
-/** The run page's tabs: the run itself, and its manager. */
-export type RunPageTab = 'run' | 'manager'

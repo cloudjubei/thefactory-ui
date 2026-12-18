@@ -137,6 +137,73 @@ describe('fakeBackendRoutes', () => {
     expect(answer('POST', base, { url: 'https://example.com' }, { context: 'x' }).status).toBe(400)
   })
 
+  it('records a browser beside a chat, keeping its clip with the pages visited, and asks before a local address', () => {
+    const socket = new FakeBackendSocket()
+    const sent = vi.fn()
+    socket.onSend(sent)
+    const routes = fakeBackendRoutes(socket)
+    const chat = { type: 'PROJECT_TOPIC', projectId: 'acme', topicId: 't1' }
+    const context = JSON.stringify(chat)
+    const answer = (method: string, pathname: string, body?: unknown) =>
+      answerFakeRequest(
+        {
+          method,
+          pathname,
+          query: new URLSearchParams({ context }),
+          authorization: `Bearer ${TOKEN}`,
+          body,
+        },
+        { routes, token: TOKEN },
+      )
+    const base = '/api/v1/projects/acme/remote-browser'
+    const local = answer('POST', `${base}/sessions`, { url: 'http://192.168.1.20:8080/' })
+    expect(local).toMatchObject({
+      status: 400,
+      body: { code: 'localAddress', host: '192.168.1.20:8080' },
+    })
+    expect(answer('POST', `${base}/allowed-hosts`, { host: '192.168.1.20:8080' }).body).toEqual({
+      hosts: ['192.168.1.20:8080'],
+    })
+    const opened = answer('POST', `${base}/sessions`, { url: 'http://192.168.1.20:8080/' })
+    expect(opened.status).toBe(200)
+    const id = (opened.body as { sessionId: string }).sessionId
+    const started = answer('POST', `${base}/sessions/${id}/recording/start`, { client: 'web' })
+    expect(started.body).toMatchObject({ sessionId: id, maxSec: 600 })
+    expect(answer('POST', `${base}/sessions/${id}/recording/start`, {}).status).toBe(409)
+    expect(sent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: 'remoteBrowser:recording',
+        data: expect.objectContaining({ sessionId: id, state: 'recording' }),
+      }),
+    )
+    const stopped = answer('POST', `${base}/sessions/${id}/recording/stop`)
+    const value = stopped.body as {
+      file: string
+      ref: { source: { kind: string; title?: string }; streams: string[] }
+      pages: unknown[]
+    }
+    expect(stopped.status).toBe(200)
+    expect(value.ref).toMatchObject({
+      clip: value.file,
+      streams: ['video', 'pages'],
+      ticked: ['video', 'pages'],
+      source: { kind: 'browser', sessionId: id },
+    })
+    expect(answer('POST', `${base}/sessions/${id}/recording/stop`).status).toBe(404)
+    const media = answerFakeRequest(
+      {
+        method: 'POST',
+        pathname: '/api/v1/chat-attachments/media-url',
+        query: new URLSearchParams(),
+        authorization: `Bearer ${TOKEN}`,
+        body: { context: chat, path: value.file },
+      },
+      { routes, token: TOKEN },
+    )
+    expect(media.status).toBe(200)
+    expect((media.body as { pagesVisited: unknown[] }).pagesVisited).toEqual(value.pages)
+  })
+
   it('walks a deployment through its routes, refusing as the backend does', () => {
     const answer = (method: string, pathname: string, body?: unknown) =>
       answerFakeRequest(

@@ -1,6 +1,8 @@
 import { useState, type ReactNode } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import {
+  ApiProvider,
+  AuthProvider,
   SIGN_OFF_FILE_TEXT,
   groupSignOffFilePlaces,
   ticketUpdateCard,
@@ -19,6 +21,19 @@ import {
   type TicketUpdateStateId,
 } from './ticketUpdateFixtures'
 
+const noop = () => {}
+
+/** Cards that look up their files' evidence need an API, which here is offline. */
+function Offline({ children }: { children: ReactNode }) {
+  return (
+    <AuthProvider storage={{ read: () => null, write: noop }}>
+      <ApiProvider apiBaseUrl={null} wsBaseUrl={null} client="web">
+        {children}
+      </ApiProvider>
+    </AuthProvider>
+  )
+}
+
 const page = (node: ReactNode) => <div className="w-[720px] max-w-full p-4">{node}</div>
 const phone = (node: ReactNode) => <div className="w-[390px] max-w-full p-4">{node}</div>
 
@@ -34,12 +49,14 @@ export function TicketUpdateDemo({
   const view = ticketUpdateCard(held)
   if (!view) return null
   return (
-    <TicketUpdateCard
-      view={view}
-      initialConfirming={confirming}
-      onPost={() => setHeld((was) => ({ ...was, posting: true, error: null }))}
-      onRetryMove={() => setHeld((was) => ({ ...was, retryingMove: true, moveError: null }))}
-    />
+    <Offline>
+      <TicketUpdateCard
+        view={view}
+        initialConfirming={confirming}
+        onPost={() => setHeld((was) => ({ ...was, posting: true, error: null }))}
+        onRetryMove={() => setHeld((was) => ({ ...was, retryingMove: true, moveError: null }))}
+      />
+    </Offline>
   )
 }
 

@@ -1,14 +1,21 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { AcceptanceOutsideLine, ProcessRunFeatureSplit } from 'thefactory-tools/types'
+import type {
+  AcceptanceOutsideLine,
+  FeatureFinding,
+  ProcessRunFeatureSplit,
+  Status,
+} from 'thefactory-tools/types'
 
 import {
   SIGNOFF_SPEC_CRITERIA_CAPTION,
   SIGNOFF_SPEC_CRITERIA_CHIP,
   SIGNOFF_SPEC_DESCRIPTION_LINES,
   SIGNOFF_SPEC_DESCRIPTION_TOGGLE,
+  signoffFollowUpsView,
   signoffSpecCriteria,
 } from '../../../../headless'
 import { IconChevronDown, IconChecklist } from '../../../icons'
+import ToneBadge from '../../chips/ToneBadge'
 import Markdown from '../../Markdown'
 import AcceptanceCriteriaList from '../../stories/AcceptanceCriteriaList'
 import DependencyBullet from '../../stories/DependencyBullet'
@@ -24,6 +31,14 @@ export type StorySpecCardProps = {
     acceptance?: string
     acceptanceOutside?: readonly AcceptanceOutsideLine[]
   }[]
+  /** The follow-ups a review filed onto the story: one line under the criteria, opening to the list. */
+  followUps?: readonly {
+    id: string
+    title: string
+    status: Status
+    description?: string
+    findings?: readonly Pick<FeatureFinding, 'title'>[]
+  }[]
   /** What the run moved out of its features into follow-ups, said under each feature. */
   featureSplits?: readonly ProcessRunFeatureSplit[]
   /** Open the story itself. */
@@ -37,18 +52,25 @@ const LINE_HEIGHT_EM = 1.5
  * checklist chip that opens every feature's acceptance criteria under its own
  * chip — each one another project owns marked under it — and the
  * description as markdown — clamped at three lines with a fade
- * and a small chevron under it only when it is longer than that.
+ * and a small chevron under it only when it is longer than that. Under it, one
+ * line counts the follow-ups a review filed and opens to their list.
  */
 export default function StorySpecCard({
   storyRef,
   title,
   description,
   features,
+  followUps,
   featureSplits,
   onOpenStory,
 }: StorySpecCardProps) {
   const [expanded, setExpanded] = useState(false)
   const [criteriaOpen, setCriteriaOpen] = useState(false)
+  const [followUpsOpen, setFollowUpsOpen] = useState(false)
+  const followUpsView = useMemo(
+    () => signoffFollowUpsView(storyRef, followUps ?? []),
+    [storyRef, followUps],
+  )
   const [overflows, setOverflows] = useState(false)
   const bodyRef = useRef<HTMLDivElement>(null)
   const groups = useMemo(
@@ -170,6 +192,47 @@ export default function StorySpecCard({
               ))}
             </div>
           ))}
+        </div>
+      ) : null}
+
+      {followUpsView ? (
+        <div className="flex flex-col gap-1.5">
+          <button
+            type="button"
+            aria-expanded={followUpsOpen}
+            onClick={() => setFollowUpsOpen((v) => !v)}
+            className="inline-flex items-center gap-1 self-start text-[12.5px] font-medium text-(--accent-primary) hover:underline"
+          >
+            {followUpsView.summary}
+            <IconChevronDown
+              className={`size-3.5 transition-transform ${followUpsOpen ? 'rotate-180' : ''}`}
+            />
+          </button>
+          {followUpsOpen ? (
+            <div className="flex flex-col">
+              {followUpsView.rows.map((row) => (
+                <div
+                  key={row.key}
+                  className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2.5 gap-y-1 border-t border-(--border-subtle) py-1.5 text-[12.5px] first:border-t-0"
+                >
+                  <DependencyBullet dependency={row.dependency} interactive />
+                  <span className="flex min-w-0 flex-col">
+                    {row.file ? (
+                      <span className="font-mono text-[12px] break-all text-(--text-primary)">
+                        {row.file}
+                      </span>
+                    ) : null}
+                    {row.finding ? (
+                      <span className="text-(--text-secondary)">{row.finding}</span>
+                    ) : null}
+                  </span>
+                  <span className="col-start-2">
+                    <ToneBadge tone={row.status.tone}>{row.status.label}</ToneBadge>
+                  </span>
+                </div>
+              ))}
+            </div>
+          ) : null}
         </div>
       ) : null}
     </div>

@@ -9,6 +9,8 @@ export type SignoffSectionProps = {
   defaultOpen?: boolean
   /** The title in the attention tone — something here waits on the reader. */
   attention?: boolean
+  /** The body under the header's left edge, not under its summary — for sections holding sections. */
+  flush?: boolean
   children: ReactNode
 }
 
@@ -22,6 +24,7 @@ export default function SignoffSection({
   summary,
   defaultOpen = false,
   attention = false,
+  flush = false,
   children,
 }: SignoffSectionProps) {
   return (
@@ -37,7 +40,7 @@ export default function SignoffSection({
         </span>
         <IconChevronDown className="size-3.5 shrink-0 text-(--text-muted) transition-transform group-open:rotate-180" />
       </summary>
-      <div className="pb-3.5 sm:pl-42.5">{children}</div>
+      <div className={flush ? 'pb-1' : 'pb-3.5 sm:pl-42.5'}>{children}</div>
     </details>
   )
 }

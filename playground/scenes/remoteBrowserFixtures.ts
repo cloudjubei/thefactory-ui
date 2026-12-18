@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react'
 import {
+  REMOTE_BROWSER_TEXT,
   useRemoteBrowser,
   type RemoteBrowserApi,
   type RemoteBrowserBox,
@@ -27,6 +28,7 @@ export const SHARED_URL = 'https://acme.dev/pricing?plan=team'
 
 export const PERSON_BROWSER: RemoteBrowserSession = {
   sessionId: 'browser-person',
+  scope: BROWSER_PROJECT,
   url: PRICING_URL,
   title: 'Pricing - Acme',
   holder: { kind: 'person' },
@@ -35,6 +37,7 @@ export const PERSON_BROWSER: RemoteBrowserSession = {
 
 export const AGENT_BROWSER: RemoteBrowserSession = {
   sessionId: 'browser-agent',
+  scope: BROWSER_PROJECT,
   url: SHARED_URL,
   title: 'Pricing - Acme',
   holder: { kind: 'agent', runId: 'run-1' },
@@ -43,6 +46,7 @@ export const AGENT_BROWSER: RemoteBrowserSession = {
 
 export const BILLING_BROWSER: RemoteBrowserSession = {
   sessionId: 'browser-billing-agent',
+  scope: BILLING_PROJECT,
   url: 'https://billing.acme.dev/plans',
   title: 'Plans - Acme Billing',
   holder: { kind: 'agent', runId: 'run-2' },
@@ -334,6 +338,13 @@ export class FakeRemoteBrowser {
       target: { kind: 'area', rect: { ...box, space: 'app-viewport' } },
       screenshotFile: 'remote-browser-note.png',
     }),
+    allowHost: async (_projectId, _context, { host }) => [host],
+    startRecording: async () => {
+      throw new Error(REMOTE_BROWSER_TEXT.recordStartFailed)
+    },
+    stopRecording: async () => {
+      throw new Error(REMOTE_BROWSER_TEXT.recordStopFailed)
+    },
   }
 
   /** The browser closes on its own, as when its run ends. */
@@ -346,6 +357,7 @@ export class FakeRemoteBrowser {
   /** The chat's agent says what it is doing on one of its pages. */
   announce(activity: AppNoteActivity, context: ChatContext = BROWSER_CONTEXT): void {
     this.emit('remoteBrowser:agent-activity', {
+      scope: BROWSER_PROJECT,
       projectId: BROWSER_PROJECT,
       chatKey: getChatContextKey(context),
       activity,

@@ -1,6 +1,12 @@
-import type { AppNoteActivity } from 'thefactory-tools/types'
+import type {
+  AppNoteActivity,
+  ChatRecordingPageChange,
+  ChatRecordingRef,
+  RecordingClient,
+} from 'thefactory-tools/types'
 import type { AppNote } from './appNotesTypes'
 import type {
+  AllowRemoteBrowserHostData,
   ChatAppNoteTarget,
   ChatContext,
   RemoteBrowserActionResult,
@@ -23,8 +29,7 @@ export type {
 export type RemoteBrowserAgentActivity = AppNoteActivity
 
 /** `remoteBrowser:agent-activity`: what the agent of a chat does on one of its pages. */
-export type RemoteBrowserAgentActivityEvent = {
-  projectId: string
+export type RemoteBrowserAgentActivityEvent = RemoteBrowserScopeFields & {
   chatKey: string
   activity: RemoteBrowserAgentActivity
 }
@@ -103,7 +108,84 @@ export type RemoteBrowserState = {
    * done.
    */
   agentActivity: RemoteBrowserAgentActivity | null
+  /** The recording of the shown page: Record, or the timer chip while it records. */
+  recording: RemoteBrowserRecording
+  /** A local address waiting for "Allow this local address". */
+  localAddress: RemoteBrowserLocalAddress | null
 }
+
+/** Whether a page beside the chat is recorded now. */
+export type RemoteBrowserRecordingPhase = 'idle' | 'recording'
+
+/** A recording of a page beside the chat, as the timer chip and Record show it. */
+export type RemoteBrowserRecording = {
+  phase: RemoteBrowserRecordingPhase
+  sessionId: string | null
+  /** When the clip began, by this device's clock. */
+  startedAtMs: number | null
+  /** The longest it records before it stops by itself. */
+  maxSec: number
+  /** The last recording stopped by itself at `maxSec`. */
+  capped: boolean
+}
+
+/** A recording started, as the backend answers. */
+export type RemoteBrowserRecordingStarted = {
+  sessionId: string
+  startedAt: string
+  maxSec: number
+}
+
+/** A recording stopped: the video kept among the chat's files, its bundle, the ref a message carries, and the pages visited. */
+export type RemoteBrowserRecordingStopped = {
+  sessionId: string
+  file: string
+  recording: string
+  ref: ChatRecordingRef
+  durationSec: number
+  pages: ChatRecordingPageChange[]
+}
+
+/** `remoteBrowser:recording`: a recording beside a chat started, nears its end, stopped, or failed. */
+export type RemoteBrowserRecordingEvent = RemoteBrowserScopeFields & {
+  chatKey: string
+  sessionId: string
+  state: 'recording' | 'warning' | 'stopped' | 'failed'
+  startedAt?: string
+  maxSec?: number
+  stopped?: RemoteBrowserRecordingStopped
+  error?: string
+}
+
+/** A local address no one allowed yet: its host, the address that was asked for, and the page refused it, if one was. */
+export type RemoteBrowserLocalAddress = { host: string; url: string; sessionId?: string }
+
+/** What "Allow this local address" sends: the host, and the page that was refused it, if one was. */
+export type RemoteBrowserAllowHostBody = AllowRemoteBrowserHostData['body']
+
+/** How an event names where a browser is held: its scope key, and its project when the scope is one's. */
+export type RemoteBrowserScopeFields = {
+  /** A project's id, `group:<id>`, `overseer:chat`, or `files:<scope>` for an attached HTML file's page. */
+  scope: string
+  /** The project, when the scope is one's; absent for a group's or the Overseer chat's. */
+  projectId?: string
+}
+
+/** `remoteBrowser:sessions-changed`: a browser beside a chat opened or closed. */
+export type RemoteBrowserSessionsChangedEvent = RemoteBrowserScopeFields & { chatKey: string }
+
+/** `remoteBrowser:refused`: a page beside a chat was stopped on its way to a local address. */
+export type RemoteBrowserLocalRefusedEvent = RemoteBrowserScopeFields & {
+  chatKey: string
+  sessionId: string
+  url: string
+  code: string
+  host: string
+  error: string
+}
+
+/** Which app records: the agent records as itself. */
+export type RemoteBrowserRecordingClient = Exclude<RecordingClient['app'], 'agent'>
 
 /** The routes the browser beside a chat is driven through. */
 export interface RemoteBrowserApi {
@@ -138,6 +220,23 @@ export interface RemoteBrowserApi {
     sessionId: string,
     box: RemoteBrowserBox,
   ) => Promise<RemoteBrowserNoteResult>
+  /** Allows a local host from now on, in the scope of the page refused when `sessionId` names one; answers every host allowed. */
+  allowHost: (
+    projectId: string,
+    context: ChatContext,
+    body: RemoteBrowserAllowHostBody,
+  ) => Promise<string[]>
+  startRecording: (
+    projectId: string,
+    context: ChatContext,
+    sessionId: string,
+    body: { client?: RemoteBrowserRecordingClient },
+  ) => Promise<RemoteBrowserRecordingStarted>
+  stopRecording: (
+    projectId: string,
+    context: ChatContext,
+    sessionId: string,
+  ) => Promise<RemoteBrowserRecordingStopped>
 }
 
 /** The part of the app's socket the browser uses: `WsClient` fits it. */
@@ -161,6 +260,10 @@ export type RemoteBrowserStoreOptions = {
    * the browser's own list.
    */
   onAddNotes?: (notes: AppNote[]) => void
+  /** Takes each recording as it stops and is kept, for the chat's composer. */
+  onRecorded?: (stopped: RemoteBrowserRecordingStopped) => void
+  /** The app that records; `web` when left out. */
+  client?: RemoteBrowserRecordingClient
 }
 
 /** The page view's badge of who drives the page shown, from `driverBadge`. */

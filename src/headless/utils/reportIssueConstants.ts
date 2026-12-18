@@ -37,6 +37,7 @@ export const REPORT_ISSUE_CHROME_ATTRIBUTE = 'data-report-issue'
 /** The order the review lists the streams in, with the names people read. */
 export const REPORT_ISSUE_STREAMS: readonly { stream: RecordingStreamName; name: string }[] = [
   { stream: 'video', name: 'Video' },
+  { stream: 'pages', name: 'Pages' },
   { stream: 'console', name: 'Console' },
   { stream: 'network', name: 'Network' },
   { stream: 'errors', name: 'Errors' },

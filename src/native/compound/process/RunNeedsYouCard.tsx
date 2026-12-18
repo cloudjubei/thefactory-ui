@@ -23,7 +23,7 @@ export type RunNeedsYouCardProps = {
   tone: 'on_hold' | 'review'
   /** Open the run's chat to ask the manager about it. */
   onAskManager?: () => void
-  /** What was found on the stop — already built, or the answer recommended — first, its full text behind Why. */
+  /** What was found on the stop first, its full text behind Why; the answers stay with the card's own, below. */
   finding?: StopFindingView
   children: ReactNode
   /** Laid over the card's own style — the sign-off places it flush in its column. */
@@ -78,14 +78,15 @@ export default function RunNeedsYouCard({
           </Button>
         ) : null}
       </View>
-      {finding ? <StopFindingCard finding={finding} /> : null}
+      {finding ? <StopFindingCard finding={finding} withAnswers={false} /> : null}
       {children}
     </View>
   )
 }
 
 /**
- * The manager's word on a stop in one line — what it recommends — with "Why"
+ * The manager's word on a stop in one line — what it recommends, or which limit
+ * it used up when it handed the stop over for its budget — with "Why"
  * opening what it found and what it tried.
  */
 export function ManagerLine({ view }: { view: ProcessManagerEscalationView }) {
@@ -151,7 +152,7 @@ export function ManagerLine({ view }: { view: ProcessManagerEscalationView }) {
             color: theme.text.primary,
           }}
         >
-          {view.recommendation}
+          {view.line}
         </Text>
         <Pressable
           accessibilityRole="button"

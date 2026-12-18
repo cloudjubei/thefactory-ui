@@ -6,6 +6,7 @@ import type { Scene } from '../showcase/types'
 import {
   HEAD_RUN,
   STOP_FINDING_CASES,
+  headManagerBudget,
   headManagerView,
   stopFindingCase,
   stopFindingOf,
@@ -37,7 +38,7 @@ function Head() {
       <span className="mr-auto text-[13px] font-semibold text-(--text-primary)">
         {HEAD_RUN.title}
       </span>
-      <RunManagerChip view={headManagerView()} />
+      <RunManagerChip view={headManagerView()} budget={headManagerBudget()} />
     </div>
   )
 }

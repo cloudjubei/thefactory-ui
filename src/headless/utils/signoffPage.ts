@@ -36,10 +36,12 @@ import type {
   SignoffMergeHold,
   SignoffProofChip,
   SignoffRequestOutcome,
+  SignoffStoryRow,
 } from './signoffPageTypes'
 import type { EvidenceTile, ScreenPair } from './reviewEvidenceViewTypes'
 import { runThroughReport } from './runThroughReport'
 import type { RunThroughReportView } from './runThroughReportTypes'
+import { FIX_SENT_BY_TITLE } from './storySignoffConstants'
 import type { FixSignoff, SignoffSection } from './storySignoffTypes'
 import { tryItView } from './tryItView'
 import type { TryItView } from './tryItViewTypes'
@@ -235,14 +237,24 @@ function tabRank(chip: SignoffEvidenceChip, tabOrder: readonly ReviewTabId[]): n
   return chip.target.kind === 'tab' ? tabOrder.indexOf(chip.target.tab) : tabOrder.length
 }
 
-/** Whether a chip is the one showing — chips sharing a tab are selected together. */
+/** The chip whose panel is open: the one the person picked, none until they pick one. Pure. */
+export function openEvidenceChip(
+  chips: readonly SignoffEvidenceChip[],
+  selected: string | undefined,
+): SignoffEvidenceChip | undefined {
+  return chips.find((c) => c.key === selected)
+}
+
+/**
+ * Whether a chip is the one showing — none until the person picks one; chips
+ * sharing a tab are selected together. Pure.
+ */
 export function isEvidenceChipSelected(
   chip: SignoffEvidenceChip,
   selected: string | undefined,
   chips: readonly SignoffEvidenceChip[],
 ): boolean {
-  const current =
-    chips.find((c) => c.key === selected) ?? chips.find((c) => c.target.kind === 'tab')
+  const current = openEvidenceChip(chips, selected)
   if (!current) return false
   if (current.key === chip.key) return true
   return (
@@ -250,6 +262,56 @@ export function isEvidenceChipSelected(
     chip.target.kind === 'tab' &&
     current.target.tab === chip.target.tab
   )
+}
+
+/**
+ * What is picked after a chip is clicked: the selected chip — or one sharing
+ * its tab — closes again, any other opens. A key outside `chips` toggles by
+ * itself alone. Pure.
+ */
+export function evidenceChipToggle(
+  clicked: string,
+  selected: string | undefined,
+  chips: readonly SignoffEvidenceChip[],
+): string | undefined {
+  const chip = chips.find((c) => c.key === clicked)
+  const open = chip ? isEvidenceChipSelected(chip, selected, chips) : clicked === selected
+  return open ? undefined : clicked
+}
+
+/**
+ * The line under a fix pass's row — what sent it back — when its title names
+ * what it fixed; a title without findings already says it. Pure.
+ */
+export function signoffFixSentByLine(
+  fix: Pick<FixSignoff, 'findings' | 'sentBy'>,
+): string | undefined {
+  return fix.findings.length > 0 && fix.sentBy ? FIX_SENT_BY_TITLE[fix.sentBy] : undefined
+}
+
+/**
+ * The story card's rows in the order they ran: each feature by when its run
+ * started and each fix pass by when the story run started it, interleaved; a
+ * feature tied with a fix pass goes first. Features with no run follow, in the
+ * order given — the story's. Pure.
+ */
+export function signoffStoryRowOrder<
+  F extends { startedAt: number | undefined },
+  X extends { startedAt: number },
+>(features: readonly F[], fixes: readonly X[]): SignoffStoryRow<F, X>[] {
+  const timed: { at: number; row: SignoffStoryRow<F, X> }[] = [
+    ...features.flatMap((feature) =>
+      feature.startedAt === undefined
+        ? []
+        : [{ at: feature.startedAt, row: { kind: 'feature' as const, feature } }],
+    ),
+    ...fixes.map((fix) => ({ at: fix.startedAt, row: { kind: 'fix' as const, fix } })),
+  ]
+  const unrun = features.filter((f) => f.startedAt === undefined)
+  return [
+    ...timed.sort((a, b) => a.at - b.at).map((t) => t.row),
+    ...unrun.map((feature) => ({ kind: 'feature' as const, feature })),
+  ]
 }
 
 /** The chip that opens a tab — what "How it was proven" links switch to. */

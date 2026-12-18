@@ -7,6 +7,7 @@ import { ATTACHMENT_POINTING_TEXT } from '../../../../headless/utils/attachmentP
 import { FILE_PREVIEW_COPY } from '../../../../headless/utils/filePreviewConstants'
 import type { AttachmentWhereInput } from '../../../../headless/utils/attachmentPointingTypes'
 import { NOTES_PANEL_START } from '../../../../headless/utils/notesPanelConstants'
+import { attachmentNotesPanelNotes } from '../../../../headless/utils/notesPanel'
 import { agentActivityCaption } from '../../../../headless/utils/remoteBrowserAgent'
 import type { NotesPanelNotes, NotesPanelState } from '../../../../headless/utils/notesPanelTypes'
 import { IconClose, IconMaximize, IconMinimize, IconPointer, IconSidebar } from '../../../icons'
@@ -14,6 +15,7 @@ import Alert from '../../../primitives/Alert'
 import { Button } from '../../../primitives/Button'
 import { FileTypeIcon } from '../../files/FileTypeIcon'
 import AttachedHtmlBody from './AttachedHtmlBody'
+import AttachmentLeftActions from './AttachmentLeftActions'
 import AttachmentImageBody from './AttachmentImageBody'
 import AttachmentLinesBody from './AttachmentLinesBody'
 import AttachmentNotesPanel from './AttachmentNotesPanel'
@@ -55,6 +57,11 @@ export type AttachmentViewerProps = {
   /** An HTML file's frame host (`useAttachedHtmlFrameHost`), whose `frame` the pointing follows. */
   htmlHost: AttachedHtmlFrameHost
   /**
+   * Open here in the in-app browser, once an HTML file's page left the file: on a phone it sits
+   * with Back to the file under the header.
+   */
+  onOpenHere?: (url: string) => void
+  /**
    * Loads a PDF for the page viewer; defaults to the app's (`PdfPagesProvider`), else to the
    * backend's page pictures.
    */
@@ -94,6 +101,7 @@ export default function AttachmentViewer({
   panelNotes,
   onWhere,
   htmlHost,
+  onOpenHere,
   loadPages,
   text,
   pagesStart,
@@ -119,15 +127,8 @@ export default function AttachmentViewer({
   )
   const fileNotes = pointing.notes
   const input = useMemo(
-    () => ({
-      ...(panelNotes ?? {
-        mine: fileNotes.mine,
-        agent: fileNotes.agent,
-        elsewhere: fileNotes.elsewhere,
-      }),
-      phone,
-    }),
-    [panelNotes, fileNotes, phone],
+    () => ({ ...attachmentNotesPanelNotes(fileNotes, attachment, panelNotes), phone }),
+    [panelNotes, fileNotes, attachment, phone],
   )
   const panel = useNotesPanel(input, panelStart ?? NOTES_PANEL_START)
   useNotesPanelShownNote(panel, pointing.flashNoteId)
@@ -279,6 +280,15 @@ export default function AttachmentViewer({
           <IconClose className="size-4" />
         </Button>
       </header>
+      {left && phone ? (
+        <div className="flex shrink-0 justify-end border-b border-(--border-subtle) bg-(--surface-raised) px-3 py-2">
+          <AttachmentLeftActions
+            left={left}
+            onBackToFile={htmlHost.reload}
+            {...(onOpenHere ? { onOpenHere } : {})}
+          />
+        </div>
+      ) : null}
       {full && pointingOn && bar ? bar : null}
       {activity ? (
         <div

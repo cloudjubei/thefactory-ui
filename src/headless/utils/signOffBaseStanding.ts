@@ -1,4 +1,8 @@
+import type { ProcessParkChoice } from 'thefactory-tools/types'
+
+import type { ParkAnswerHolds } from './processParkAnswersTypes'
 import {
+  SIGN_OFF_APPROVE_HELD,
   SIGN_OFF_BASE_STANDING_COPY,
   SIGN_OFF_BASE_STANDING_TONES,
   SIGN_OFF_PUSHED_COPY,
@@ -9,6 +13,7 @@ import type {
   SignOffBaseStandingSource,
   SignOffProofBaseRow,
   SignOffPushedRow,
+  SignOffRepoBaseStanding,
 } from './signOffBaseStandingTypes'
 
 function pushedRow(
@@ -81,5 +86,40 @@ export function signOffBaseStandingRow(
       : {}),
     ...pushedRow(view, bringingInPushed),
     ...proofRow(view),
+  }
+}
+
+/**
+ * Approve held while a repo conflicts with its base, with why and when it
+ * comes back, the base named from the standing, else the repo's, and "the
+ * base" when the conflicting repos differ in it. None held otherwise. Pure.
+ */
+export function signOffApproveHolds(repos: readonly SignOffRepoBaseStanding[]): ParkAnswerHolds {
+  const conflicting = repos.filter((r) => r.source.baseStandingView?.state === 'conflicts')
+  if (conflicting.length === 0) return {}
+  const bases = [
+    ...new Set(conflicting.map((r) => r.source.baseStanding?.baseRef || r.repoBaseRef || '')),
+  ]
+  const baseRef = bases.length === 1 && bases[0] ? bases[0] : SIGN_OFF_BASE_STANDING_COPY.theBase
+  return { approve: SIGN_OFF_APPROVE_HELD(baseRef) }
+}
+
+/**
+ * A base standing row beside the sign-off's answers: while an answer brings
+ * the base in, the row keeps the facts and leaves the bring-in (unless on its
+ * way) and the approve warning to the answers; while Approve is held, its
+ * reason stands in for the warning. Pure.
+ */
+export function signOffBaseRowBesideAnswers(
+  row: SignOffBaseStandingRow,
+  choices: readonly Pick<ProcessParkChoice, 'choice'>[],
+  holds: ParkAnswerHolds,
+): SignOffBaseStandingRow {
+  const answered = choices.some((c) => c.choice === 'update-base')
+  const { approveWarning, bringIn, ...facts } = row
+  return {
+    ...facts,
+    ...(approveWarning && !answered && !holds.approve ? { approveWarning } : {}),
+    ...(bringIn && (!answered || bringIn.busy) ? { bringIn } : {}),
   }
 }

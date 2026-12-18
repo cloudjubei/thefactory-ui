@@ -127,17 +127,20 @@ describe('native ComposerAddMenu', () => {
     expect(view.queryByText('Which project?')).toBeNull()
   })
 
-  it('offers no app when none of the projects has one, nor pages without projects', () => {
+  it('offers no app when none of the projects has one, and a website without asking where there are none', () => {
     const none = render(
       <ComposerAddMenu projects={[PROJECTS[1]!]} onPointAtApp={vi.fn()} onOpenWebsite={vi.fn()} />,
     )
     fireEvent.click(none.getByLabelText('Add'))
     expect(none.queryByText(/Point at the app/)).toBeNull()
     none.unmount()
+    const website = vi.fn()
     const empty = render(
-      <ComposerAddMenu projects={[]} onPointAtApp={vi.fn()} onOpenWebsite={vi.fn()} />,
+      <ComposerAddMenu projects={[]} onPointAtApp={vi.fn()} onOpenWebsite={website} />,
     )
     fireEvent.click(empty.getByLabelText('Add'))
-    expect(empty.getAllByRole('menuitem')).toHaveLength(1)
+    expect(empty.getAllByRole('menuitem')).toHaveLength(2)
+    fireEvent.click(empty.getByRole('menuitem', { name: /Open a website/ }))
+    expect(website).toHaveBeenCalledExactlyOnceWith()
   })
 })

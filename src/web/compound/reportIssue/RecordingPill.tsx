@@ -9,7 +9,8 @@ export type RecordingPillProps = {
   view: RecordingPillView
   /** `Marked 0:41 · add a note when you review`, for a moment after a mark. */
   toast?: string | null
-  onMark: () => void
+  /** Mark this moment, while reporting an issue; left out where a moment is marked later. */
+  onMark?: () => void
   onStop: () => void
   /** Drawn where it sits in a scene instead of over the window. */
   inline?: boolean
@@ -17,7 +18,8 @@ export type RecordingPillProps = {
 
 /**
  * While the clip runs: a dark pill at the top centre with a red dot, the time run "of 5:00" over a
- * thin progress line (amber and counting down near the cap), Mark this moment and a white Stop.
+ * thin progress line (amber and counting down near the cap), Mark this moment where it is offered,
+ * and a white Stop.
  * A mark says so under it for a moment.
  */
 export default function RecordingPill({
@@ -54,14 +56,16 @@ export default function RecordingPill({
             />
           </span>
         </span>
-        <button
-          type="button"
-          onClick={onMark}
-          className="inline-flex h-8 items-center gap-1.5 rounded-full bg-white/10 px-3 text-[13px] font-semibold text-white hover:bg-white/20 focus:outline-none focus:ring-2 focus:ring-(--focus-ring)"
-        >
-          <IconFlag className="size-3.5" />
-          {REPORT_ISSUE_TEXT.markMoment}
-        </button>
+        {onMark ? (
+          <button
+            type="button"
+            onClick={onMark}
+            className="inline-flex h-8 items-center gap-1.5 rounded-full bg-white/10 px-3 text-[13px] font-semibold text-white hover:bg-white/20 focus:outline-none focus:ring-2 focus:ring-(--focus-ring)"
+          >
+            <IconFlag className="size-3.5" />
+            {REPORT_ISSUE_TEXT.markMoment}
+          </button>
+        ) : null}
         <button
           type="button"
           aria-label={REPORT_ISSUE_TEXT.stopLabel}

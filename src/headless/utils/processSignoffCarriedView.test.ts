@@ -5,8 +5,14 @@ import type {
   ProcessRun,
 } from 'thefactory-tools/types'
 
-import { signoffCarriedView } from './processSignoffCarriedView'
+import {
+  signoffCanTry,
+  signoffCarriedPlaced,
+  signoffCarriedView,
+} from './processSignoffCarriedView'
 import { SIGNOFF_CARRIED_COPY } from './processSignoffCarriedViewConstants'
+
+import type { SignoffCarriedView } from './processSignoffCarriedViewTypes'
 
 type CarriedRun = Pick<ProcessRun, 'id' | 'featureId' | 'ledger' | 'plan'>
 
@@ -83,6 +89,8 @@ describe('signoffCarriedView', () => {
         groups: [
           {
             key: 'r1:v1',
+            runId: 'r1',
+            featureId: 'f1',
             shown: SIGNOFF_CARRIED_COPY.shown(['Dashboard tile']),
             points: ['Push when the room fills', 'Badge count'],
           },
@@ -150,6 +158,7 @@ describe('signoffCarriedView', () => {
     const proof = { ...entry.proof!, pairs: [] }
     expect(signoffCarriedView([run('r1', [{ ...entry, proof }])])?.tryThese?.groups[0]).toEqual({
       key: 'r1:v1',
+      runId: 'r1',
       points: ['Push when the room fills', 'Badge count'],
     })
   })
@@ -167,5 +176,79 @@ describe('signoffCarriedView', () => {
         run('r1', [{ ...checksLeftOut, override: { choice: 'send-to-developer', at: 1 } }]),
       ]),
     ).toBeUndefined()
+  })
+})
+
+describe('signoffCanTry', () => {
+  it('can try when a build is offered, or the change must be shown on screen', () => {
+    expect(signoffCanTry({ tryBuildOffered: true, screens: undefined })).toBe(true)
+    expect(signoffCanTry({ tryBuildOffered: false, screens: 'required' })).toBe(true)
+  })
+
+  it('cannot try with no build offered and no screens required', () => {
+    expect(signoffCanTry({ tryBuildOffered: false, screens: 'not-required' })).toBe(false)
+    expect(signoffCanTry({ tryBuildOffered: false, screens: 'unknown' })).toBe(false)
+    expect(signoffCanTry({ tryBuildOffered: false, screens: undefined })).toBe(false)
+  })
+})
+
+describe('signoffCarriedPlaced', () => {
+  const carried: SignoffCarriedView = {
+    tryThese: {
+      title: SIGNOFF_CARRIED_COPY.tryTitle,
+      note: SIGNOFF_CARRIED_COPY.tryNote,
+      groups: [
+        { key: 'fr:v1', runId: 'fr', featureId: 'f1', points: ['Live backend', 'Badge'] },
+        { key: 'fix:v2', runId: 'fix', points: ['Retry'] },
+        { key: 'story:v3', runId: 'story', points: ['Whole flow'] },
+      ],
+    },
+    leftOut: {
+      title: SIGNOFF_CARRIED_COPY.leftOutTitle,
+      rows: [{ key: 'story:c1', target: 'a.ts', detail: 'd' }],
+    },
+  }
+  const sections = [
+    { key: 'f1', featureId: 'f1', runIds: [] },
+    { key: 'fix:fix', runIds: ['fix'] },
+  ]
+
+  it('keeps the card as it is when something can be tried', () => {
+    expect(signoffCarriedPlaced(carried, { tryable: true, sections })).toEqual({
+      carried,
+      notProven: {},
+    })
+  })
+
+  it('moves each point onto its section when nothing can be tried, by its feature, else its run', () => {
+    const placed = signoffCarriedPlaced(carried, { tryable: false, sections })
+    expect(placed.notProven).toEqual({
+      f1: ['Not proven: Live backend', 'Not proven: Badge'],
+      'fix:fix': ['Not proven: Retry'],
+    })
+  })
+
+  it('keeps the points no section owns in the card, as not proven with nothing to try, and the targets left out', () => {
+    expect(signoffCarriedPlaced(carried, { tryable: false, sections }).carried).toEqual({
+      tryThese: {
+        title: SIGNOFF_CARRIED_COPY.notProvenTitle,
+        note: SIGNOFF_CARRIED_COPY.notProvenNote,
+        groups: [{ key: 'story:v3', runId: 'story', points: ['Whole flow'] }],
+      },
+      leftOut: carried.leftOut,
+    })
+  })
+
+  it('shows no card once every point sits on its section and nothing was left out', () => {
+    const only: SignoffCarriedView = {
+      tryThese: { ...carried.tryThese!, groups: [carried.tryThese!.groups[0]!] },
+    }
+    expect(signoffCarriedPlaced(only, { tryable: false, sections })).toEqual({
+      notProven: { f1: ['Not proven: Live backend', 'Not proven: Badge'] },
+    })
+  })
+
+  it('is nothing when nothing was carried', () => {
+    expect(signoffCarriedPlaced(undefined, { tryable: false, sections })).toEqual({ notProven: {} })
   })
 })

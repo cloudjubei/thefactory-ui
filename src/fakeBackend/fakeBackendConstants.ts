@@ -45,6 +45,13 @@ export const FAKE_CHAT_ATTACHMENT_REFUSED = {
     `${clip} has a recording already: a clip keeps the one recording first sent with it.`,
 } as const
 
+/** Where the fake says a chat's file is served: nothing serves it, so a viewer shows no picture. */
+export const FAKE_CHAT_MEDIA_URL = (path: string): string =>
+  `/fake-media/${encodeURIComponent(path)}`
+
+/** How long a fake media address is said to work. */
+export const FAKE_CHAT_MEDIA_URL_TTL_MS = 60 * 60 * 1000
+
 /** The `code` a refused recording answers with, as the real backend's. */
 export const FAKE_CHAT_RECORDING_REFUSED_CODE = 'RECORDING_REFUSED'
 

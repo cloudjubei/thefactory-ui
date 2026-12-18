@@ -13,6 +13,7 @@ import {
   groupSignOffAnswers,
   groupSignOffRepoRowsPlace,
   requestProofChoices,
+  signoffDetailsView,
   type GroupSignOffAttachmentRow,
   type GroupSignOffDecision,
   type GroupSignOffLayout,
@@ -45,6 +46,7 @@ import SignOffAttachmentList from './SignOffAttachmentList'
 import SignOffBaseNote from './SignOffBaseNote'
 import SignOffOutputPanel from './SignOffOutputPanel'
 import TicketPostNote, { type TicketPostNoteProps } from './TicketPostNote'
+import SignoffDetails from './SignoffDetails'
 
 /** What the hand-off's Add can file from the person's disk, and whether it starts open. */
 export type GroupHandoffAdd = {
@@ -321,8 +323,15 @@ function Decision({
   const [noting, setNoting] = useState(requesting === true)
   const [legId, setLegId] = useState(screen.sendBack[0]?.legId)
   const busy = acting !== undefined || screen.unsaved.length > 0
-  const answers = groupSignOffAnswers(screen.choices, selected)
+  const answers = groupSignOffAnswers(screen.choices, selected, screen.answerHolds)
   const message = handoffOutputSection(outputs, screen.reviewHandoff?.label)
+  const details = signoffDetailsView({
+    outsideScope: [],
+    sections: [],
+    dropped: [],
+    filesAndProof: false,
+    ticket: screen.ticketPost?.line,
+  })
   const send = (answer: ParkAnswerView) => {
     if (answer.choice === 'request-changes') return setNoting(true)
     if (answer.choice === 'approve' && screen.completes && onComplete) return void onComplete()
@@ -348,7 +357,6 @@ function Decision({
           {...(handoffAdd?.open ? { addOpen: true } : {})}
         />
       ) : null}
-      {screen.ticketPost ? <TicketPostNote view={screen.ticketPost} {...ticketPost} /> : null}
       {repoRows}
       {screen.plan ? (
         <span className="text-[13px] font-medium text-(--text-primary)">{screen.plan}</span>
@@ -400,6 +408,13 @@ function Decision({
         />
       ) : null}
       {actionError ? <Alert variant="error">{actionError}</Alert> : null}
+      {details && screen.ticketPost ? (
+        <SignoffDetails
+          view={details}
+          bodies={{ ticket: <TicketPostNote view={screen.ticketPost} {...ticketPost} /> }}
+          {...(ticketPost?.startOpen ? { startOpen: ['ticket'] as const } : {})}
+        />
+      ) : null}
     </RunNeedsYouCard>
   )
 }

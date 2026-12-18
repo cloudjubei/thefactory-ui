@@ -36,6 +36,7 @@ import type { ReviewTabId } from './checkMethodTypes'
 import { accessRecordSection } from './accessRecordView'
 import { processChangesSection } from './processRunChanges'
 import { clipLine, plainMarkdownLine } from './textLine'
+import { openDecisionSummary } from './runNeedsYouView'
 import { signoffCostView, signoffTimeView } from './signoffWork'
 
 type ReportSource = { text?: string; ref: { reportSections?: ReportSections; approach?: string } }
@@ -322,9 +323,26 @@ function decisionsSummary(decisions: readonly string[]): string {
   return clipLine(`${decisions.length}, e.g. ${first}`, REPORT_SUMMARY_MAX)
 }
 
-function needsYouSummary(needsYou: readonly string[]): string {
-  if (needsYou.length === 0) return REPORT_NOTHING_NEEDS_YOU
-  return `${plural(needsYou.length, 'decision', 'decisions')} before you approve`
+function needsYouSummary(needsYou: readonly string[], decision: string | undefined): string {
+  if (needsYou.length > 0) {
+    return `${plural(needsYou.length, 'decision', 'decisions')} before you approve`
+  }
+  return decision ? openDecisionSummary(decision) : REPORT_NOTHING_NEEDS_YOU
+}
+
+function needsYouSection(
+  needsYou: string[],
+  decision: string | undefined,
+): SignoffReportView['needsYou'] {
+  const waits = needsYou.length > 0 || decision !== undefined
+  return {
+    title: REPORT_SECTION_TITLES.needsYou,
+    summary: needsYouSummary(needsYou, decision),
+    body: needsYou,
+    open: waits,
+    attention: waits,
+    ...(decision ? { decision } : {}),
+  }
 }
 
 function accessSection(
@@ -360,20 +378,22 @@ function howProvenSection(rows: readonly ReportProofRow[]) {
  * Needs you, then the access trail when the run recorded one. A report that
  * cannot be read as sections is kept as its markdown.
  * `proof` — the run's own final state, from {@link signoffProofRows} — replaces
- * the report's account of how it was proven when given.
+ * the report's account of how it was proven when given. `context.openDecision`
+ * — what the parked run waits on the person for — is named in Needs you.
  */
 export function reportBodyView(
   report: ReportSource | undefined,
   tabs: readonly ReviewTabId[],
   proof?: readonly ReportProofRow[],
-  access?: {
+  context?: {
     records?: readonly AccessRecord[]
     projectNames?: Readonly<Record<string, string>>
+    openDecision?: string
   },
 ): Omit<SignoffReportView, 'tiles'> {
   const sections = report ? reportSectionsOf(report) : undefined
   const markdown = report?.text
-  const recorded = accessSection(access?.records, access?.projectNames)
+  const recorded = accessSection(context?.records, context?.projectNames)
   if (!sections) {
     return {
       outcome: undefined,
@@ -405,13 +425,7 @@ export function reportBodyView(
       open: false,
       attention: false,
     },
-    needsYou: {
-      title: REPORT_SECTION_TITLES.needsYou,
-      summary: needsYouSummary(sections.needsYou),
-      body: sections.needsYou,
-      open: sections.needsYou.length > 0,
-      attention: sections.needsYou.length > 0,
-    },
+    needsYou: needsYouSection(sections.needsYou, context?.openDecision),
     access: recorded,
     fallbackMarkdown: undefined,
     markdown,
@@ -426,6 +440,7 @@ export function signoffReportView(input: SignoffReportInput): SignoffReportView 
     ...reportBodyView(input.report, input.tabs, input.proof, {
       ...(input.accessRecords ? { records: input.accessRecords } : {}),
       ...(input.projectNames ? { projectNames: input.projectNames } : {}),
+      ...(input.openDecision ? { openDecision: input.openDecision } : {}),
     }),
   }
 }

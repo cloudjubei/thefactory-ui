@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import {
   appNoteSourceAddress,
@@ -6,13 +6,18 @@ import {
   appPointingModes,
 } from '../../../headless/utils/appNotes'
 import { APP_POINTING_OPTIONS, APP_POINTING_TEXT } from '../../../headless/utils/appNotesConstants'
-import { REMOTE_BROWSER_AGENT_TEXT } from '../../../headless/utils/remoteBrowserConstants'
+import {
+  REMOTE_BROWSER_AGENT_TEXT,
+  REMOTE_BROWSER_TEXT,
+} from '../../../headless/utils/remoteBrowserConstants'
 import type { AppPointing, AppPointingMode } from '../../../headless/utils/appNotesTypes'
 import { nativeSpace } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
 import { IconEyeOff, IconSettings } from '../../icons'
 import SegmentedControl from '../../primitives/SegmentedControl'
 import { Switch } from '../../primitives/Switch'
+import RecordButton from '../remoteBrowser/RecordButton'
+import RemoteBrowserRecordingNotice from '../remoteBrowser/RemoteBrowserRecordingNotice'
 import PointingDock, { PointingCloseButton, PointingLiveDot } from './pointing/PointingDock'
 
 export interface AppPointingBarProps {
@@ -21,6 +26,10 @@ export interface AppPointingBarProps {
   compact?: boolean
   noteCount?: number
   onShowChat?: () => void
+  /** Beside Close; the in-app browser's Record comes from `pointing.recording`. */
+  actions?: ReactNode
+  /** Instead of the mode's hint (under the title on a phone); why a page's recording stopped comes from `pointing.recording`. */
+  notice?: ReactNode
 }
 
 /**
@@ -35,9 +44,25 @@ export default function AppPointingBar({
   compact = false,
   noteCount = 0,
   onShowChat,
+  actions: givenActions,
+  notice: givenNotice,
 }: AppPointingBarProps) {
   const agentDrives = !!pointing.agentDrives
   const working = agentDrives && !!pointing.agentWorking
+  const recording = pointing.recording
+  const actions =
+    givenActions ??
+    (recording?.onRecord ? (
+      <RecordButton
+        label={REMOTE_BROWSER_TEXT.record}
+        title={REMOTE_BROWSER_TEXT.recordLabel}
+        compact={compact}
+        onPress={recording.onRecord}
+      />
+    ) : null)
+  const notice =
+    givenNotice ??
+    (recording?.notice ? <RemoteBrowserRecordingNotice text={recording.notice} /> : null)
   const { theme, status } = useNativeTheme()
   const [optionsOpen, setOptionsOpen] = useState(false)
   const title = !agentDrives
@@ -118,10 +143,16 @@ export default function AppPointingBar({
               </Text>
               {caption}
               {working ? keepsWorking : null}
+              {notice}
             </View>
           </>
         }
-        end={agentDrives ? hide : close}
+        end={
+          <>
+            {actions}
+            {agentDrives ? hide : close}
+          </>
+        }
         modes={modes}
         mode={pointing.mode}
         onModeChange={pointing.onModeChange}
@@ -161,6 +192,7 @@ export default function AppPointingBar({
         >
           <IconSettings size={16} color={theme.text.secondary} />
         </Pressable>
+        {actions}
         {agentDrives ? hide : close}
       </View>
       {caption ? <View style={{ paddingLeft: 16 }}>{caption}</View> : null}
@@ -174,6 +206,8 @@ export default function AppPointingBar({
         />
         {working ? (
           <View style={{ flex: 1, minWidth: 0 }}>{keepsWorking}</View>
+        ) : notice ? (
+          <View style={{ flex: 1, minWidth: 0 }}>{notice}</View>
         ) : (
           <Text numberOfLines={1} style={{ flex: 1, fontSize: 12, color: theme.text.secondary }}>
             {hint}

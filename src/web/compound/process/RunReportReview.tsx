@@ -17,10 +17,12 @@ import {
   useProcessIntegrationOptions,
   useProcessRunEvidence,
   SIGNOFF_LOAD_FAILED,
+  type ParkAnswerHolds,
   type ParkAnswerView,
   type ProcessIntegrationDecision,
   type ProcessIntegrationMode,
   type ProcessManagerEscalationView,
+  type ProcessNamedLandingAction,
   type ProcessParkChoice,
   type ProcessResumeChoice,
   type ProcessRun,
@@ -33,6 +35,7 @@ import {
 } from '../../../headless'
 import { VerdictBadge } from '../chat/signoff'
 import IntegrationChooser from './IntegrationChooser'
+import NamedLandingForm from './NamedLandingForm'
 import AnswerPendingLine from './AnswerPendingLine'
 import ParkAnswers from './ParkAnswers'
 import ParkNoteComposer from './ParkNoteComposer'
@@ -59,6 +62,8 @@ export type RunReportReviewProps = {
   onAskManager?: () => void
   /** What was found on the sign-off — already built, or the answer recommended — leading its "Needs you". */
   finding?: StopFindingView
+  /** Answers held for now, with why — Approve while the branch conflicts with its base. */
+  answerHolds?: ParkAnswerHolds
   proofUnavailable?: readonly ProofKindUnavailable[]
   /** What bringing the work in came to, shown inside the decision. */
   integration?: ReactNode
@@ -70,6 +75,8 @@ export type RunReportReviewProps = {
   onOpenSteps?: () => void
   /** The final report's text once loaded, for the header's download. */
   onReportText?: (text: string | undefined) => void
+  /** "Merged another way?" where the sign-off offers it: a quiet line under the answers. */
+  namedLanding?: ProcessNamedLandingAction
 }
 
 type DecisionStep = 'idle' | 'note' | 'integration'
@@ -119,8 +126,10 @@ export function RunReportDecision({
   manager,
   onAskManager,
   finding,
+  answerHolds,
   proofUnavailable,
   integration,
+  namedLanding,
   view,
   runThrough,
 }: RunReportReviewProps & {
@@ -176,7 +185,7 @@ export function RunReportDecision({
   // Until it is known whether anything merges, Approve would ask the wrong question.
   const read = !reads || options !== undefined || optionsError !== null
   const canDecide = offered.length > 0 && onChoose !== undefined && read
-  const answers = processParkAnswersView(offered, manager, selected)
+  const answers = processParkAnswersView(offered, manager, selected, answerHolds)
   const send = (answer: ParkAnswerView, note: string | undefined) => {
     if (answer.choice === 'approve' && workBranch) {
       if (accept) return decide('approve', note, accept.decision)
@@ -225,6 +234,9 @@ export function RunReportDecision({
           onSelect={setSelected}
           onSend={send}
           onOwnAnswer={() => setStep('note')}
+          {...(namedLanding
+            ? { beforeAlso: <NamedLandingForm action={namedLanding} entry="line" /> }
+            : {})}
         />
       ) : null}
       {canDecide && !sending && step === 'note' ? (

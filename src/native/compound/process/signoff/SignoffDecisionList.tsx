@@ -50,39 +50,58 @@ export default function SignoffDecisionList({
       }}
     >
       {items.map((item) => (
-        <View
-          key={item.key}
-          style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}
-        >
-          {item.tone === 'done' ? (
-            <IconCheck size={16} color={status.done.softFg} />
-          ) : (
-            <IconError size={16} color={status[item.tone].softFg} />
-          )}
-          {item.dependency ? (
-            <DependencyRef dependency={item.dependency} projectId={projectId} />
-          ) : item.label ? (
-            <IdChip kind="story">{item.label}</IdChip>
-          ) : null}
-          <Text style={{ flexShrink: 1, fontSize: 13, color: theme.text.primary }}>
-            {item.text}
-          </Text>
-          {item.pairs.map((pair) => (
-            <PairChip
-              key={pair.key}
-              pair={pair}
-              onOpen={() => onOpenPair(pair.key)}
-              onRequestImage={onRequestImage}
-            />
-          ))}
-          {item.actions.map((action) => (
-            <ActionChip
-              key={`${action.kind}-${action.sectionId}`}
-              action={action}
-              onShowSection={onShowSection}
-              {...(onOpenStep ? { onOpenStep } : {})}
-            />
-          ))}
+        <View key={item.key} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 6 }}>
+          <View style={{ height: 28, justifyContent: 'center' }}>
+            {item.tone === 'done' ? (
+              <IconCheck size={16} color={status.done.softFg} />
+            ) : (
+              <IconError size={16} color={status[item.tone].softFg} />
+            )}
+          </View>
+          <View
+            style={{
+              flex: 1,
+              minWidth: 0,
+              minHeight: 28,
+              flexDirection: 'row',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              gap: 6,
+            }}
+          >
+            {item.dependency ? (
+              <DependencyRef dependency={item.dependency} projectId={projectId} />
+            ) : item.label ? (
+              <IdChip kind="story">{item.label}</IdChip>
+            ) : null}
+            <Text
+              style={{
+                flexGrow: 1,
+                flexShrink: 1,
+                flexBasis: 160,
+                fontSize: 13,
+                color: theme.text.primary,
+              }}
+            >
+              {item.text}
+            </Text>
+            {item.pairs.map((pair) => (
+              <PairChip
+                key={pair.key}
+                pair={pair}
+                onOpen={() => onOpenPair(pair.key)}
+                onRequestImage={onRequestImage}
+              />
+            ))}
+            {item.actions.map((action) => (
+              <ActionChip
+                key={`${action.kind}-${action.sectionId}`}
+                action={action}
+                onShowSection={onShowSection}
+                {...(onOpenStep ? { onOpenStep } : {})}
+              />
+            ))}
+          </View>
         </View>
       ))}
     </View>

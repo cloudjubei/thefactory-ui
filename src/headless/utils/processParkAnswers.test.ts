@@ -4,6 +4,7 @@ import type { ProcessParkChoice } from 'thefactory-tools/types'
 import { PARK_ANSWER_NOTE_LABEL } from './processParkAnswersConstants'
 import {
   parkAnswerIsMinor,
+  parkAnswersHeldReasons,
   parkOwnAnswerChoice,
   processParkAnswersView,
 } from './processParkAnswers'
@@ -284,6 +285,92 @@ describe('processParkAnswersView', () => {
       minor: [],
       fromManager: false,
     })
+  })
+})
+
+describe('processParkAnswersView — a held answer', () => {
+  const reason = 'Approve is held: it would stop on the conflict with dev.'
+  const signOff: ProcessParkChoice[] = [
+    choice('approve', { primary: true }),
+    choice('update-base', { label: 'Bring in dev and re-check' }),
+    choice('request-changes'),
+    choice('reject'),
+  ]
+
+  it('marks the held answer with its reason and leaves the others as they are', () => {
+    const view = processParkAnswersView(signOff, undefined, undefined, { approve: reason })
+    const approve = [view.lead, ...view.others].find((a) => a?.choice === 'approve')
+    expect(approve).toMatchObject({ held: true, heldReason: reason })
+    expect(view.others.find((a) => a.choice === 'request-changes')?.held).toBeUndefined()
+  })
+
+  it('never leads with a held primary: the next answer goes in front', () => {
+    const view = processParkAnswersView(signOff, undefined, undefined, { approve: reason })
+    expect(view.lead?.choice).toBe('update-base')
+    expect(view.others.map((a) => a.choice)).toEqual(['approve', 'request-changes'])
+  })
+
+  it('never leads with a held manager pick', () => {
+    const view = processParkAnswersView(
+      signOff,
+      {
+        answers: [
+          { choice: 'approve', label: 'Approve it' },
+          { choice: 'update-base', label: 'Bring in dev and re-check' },
+        ],
+        recommendedChoice: 'approve',
+      },
+      undefined,
+      { approve: reason },
+    )
+    expect(view.lead?.choice).toBe('update-base')
+    expect(view.lead?.held).toBeUndefined()
+    expect(view.others[0]).toMatchObject({ choice: 'approve', held: true })
+  })
+
+  it('never puts a held answer the person picked in front', () => {
+    const view = processParkAnswersView(signOff, undefined, 'approve', { approve: reason })
+    expect(view.lead?.choice).toBe('update-base')
+  })
+
+  it('leaves nothing in front when every answer is held', () => {
+    const view = processParkAnswersView(
+      [choice('approve', { primary: true })],
+      undefined,
+      undefined,
+      {
+        approve: reason,
+      },
+    )
+    expect(view.lead).toBeUndefined()
+    expect(view.others).toEqual([expect.objectContaining({ choice: 'approve', held: true })])
+  })
+
+  it('holds nothing without holds', () => {
+    const view = processParkAnswersView(signOff)
+    expect(view.lead?.choice).toBe('approve')
+    expect([view.lead, ...view.others, ...view.minor].some((a) => a?.held)).toBe(false)
+  })
+})
+
+describe('parkAnswersHeldReasons', () => {
+  it('says each held answer’s reason once, in order', () => {
+    const view = processParkAnswersView(
+      [
+        choice('update-base', { primary: true }),
+        choice('approve'),
+        choice('continue'),
+        choice('reject'),
+      ],
+      undefined,
+      undefined,
+      { approve: 'held A', continue: 'held A', reject: 'held B' },
+    )
+    expect(parkAnswersHeldReasons(view)).toEqual(['held A', 'held B'])
+  })
+
+  it('says none when nothing is held', () => {
+    expect(parkAnswersHeldReasons(processParkAnswersView([choice('approve')]))).toEqual([])
   })
 })
 

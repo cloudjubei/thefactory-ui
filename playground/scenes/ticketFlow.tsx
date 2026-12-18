@@ -7,6 +7,7 @@ import {
   LOOM_WALKTHROUGH_LAYOUTS,
   loomWalkthroughView,
   reviewTabs,
+  SIGNOFF_EVIDENCE_PICK_HINT,
   signoffEvidenceChips,
   TICKET_CHIP_LAYOUT_LABELS,
   TICKET_CHIP_LAYOUTS,
@@ -566,14 +567,14 @@ function SignoffChips({
     <section className="overflow-hidden rounded-xl border border-(--border-subtle) bg-(--surface-raised)">
       <div
         role="tablist"
-        className="flex flex-wrap items-center gap-2 border-b border-(--border-subtle) px-5 py-3.5"
+        className={`flex flex-wrap items-center gap-2 px-5 ${active ? 'border-b border-(--border-subtle) py-3.5' : 'pb-2 pt-3.5'}`}
       >
         {chips.map((chip) => (
           <CheckChip
             key={chip.key}
             row={chip.row}
             role="tab"
-            selected={active ? chip.key === 'tab-loom' : chip.key === 'report'}
+            selected={active === true && chip.key === 'tab-loom'}
             onClick={noop}
           />
         ))}
@@ -582,7 +583,11 @@ function SignoffChips({
         <div className="px-5 pb-5">
           {loomPanel(left === 0 ? { state: { items: recordedItems() } } : {})}
         </div>
-      ) : null}
+      ) : (
+        <div className="px-5 pb-3.5 text-[12.5px] text-(--text-muted)">
+          {SIGNOFF_EVIDENCE_PICK_HINT}
+        </div>
+      )}
     </section>
   )
 }

@@ -1,4 +1,4 @@
-import type { AccessRecord, ProcessRun } from 'thefactory-tools/types'
+import type { AccessRecord, Feature, ProcessRun } from 'thefactory-tools/types'
 
 import type {
   CliRun,
@@ -32,7 +32,8 @@ import type {
 import type { TryItView } from './tryItViewTypes'
 
 /** A story's feature, reduced to what the sign-off needs from it. */
-export type StoryFeatureRef = { id: string; title: string }
+/** A story's feature as the sign-off reads it; `followUp` marks one a review filed, left out of what was asked. */
+export type StoryFeatureRef = { id: string; title: string; followUp?: Feature['followUp'] }
 
 /**
  * The run fields the story sign-off reads.
@@ -142,6 +143,10 @@ export type FixPass = {
   sentBy: FixSentBy | undefined
   /** What the person wrote when they requested changes at sign-off. */
   note: string | undefined
+  /** When the story run started it. */
+  startedAt: number
+  /** The findings it was sent to fix, by title — empty when nothing named them. */
+  findings: string[]
 }
 
 /** What sends a story's work back to its fix: its code review, or a person at sign-off. */
@@ -158,6 +163,8 @@ export type SignoffAgent = {
 export type FeatureSignoff = SectionSignoff & {
   featureId: string
   title: string
+  /** When its run in scope started — absent when no process run ran it. */
+  startedAt?: number
   /** Its run's proof plan, kind by kind, met or not — absent for a run launched without one. */
   proofPlan?: ProofPlanMarkRow[]
 }
@@ -180,6 +187,10 @@ export type FixSignoff = SectionSignoff & {
   sentBy: FixSentBy | undefined
   /** What the person wrote when they sent it back from sign-off. */
   note: string | undefined
+  /** The findings it was sent to fix, by title — empty when nothing named them. */
+  findings: string[]
+  /** When the story run started it. */
+  startedAt: number
   /** The runs its ledger launched — whose filings are its own. */
   runIds: string[]
   /** The proof its request required, each kind marked — absent when it required none. */
@@ -333,16 +344,16 @@ export type SignoffHeadline = Pick<SignoffVerdict, 'title'> & { detail: string |
 
 /** The whole story's sign-off: an aggregate verdict, a digest, and the features. */
 export type StorySignoff = {
-  /** Features that produced a run, NEWEST FIRST. */
+  /** Features that produced a run, in the story's order, follow-ups included. */
   features: FeatureSignoff[]
-  /** The story's fix passes, NEWEST FIRST — shown above the features. */
+  /** The story's fix passes, oldest first. */
   fixes: FixSignoff[]
   /**
    * The story-wide section, shown first — always there for a story run, and
    * without one whenever any story-wide check ran or a story-wide filing was made.
    */
   overall: OverallSignoff | undefined
-  /** The story headline — the worst feature verdict wins. */
+  /** The story headline — the worst asked feature's verdict wins; follow-ups a review filed are left out. */
   verdict: SignoffVerdict
   /**
    * The verdict's title and detail, only when the outcome is not a clean
@@ -366,8 +377,8 @@ export type StorySignoff = {
    * carries totals.
    */
   work: SignoffWork | undefined
-  /** "Outside the feature’s scope: …" — changed files a code review was told lie outside the features' scope. */
-  outsideScope?: string
+  /** The changed files a code review was told lie outside the features' scope, sorted. Absent when none do. */
+  outsideScope?: string[]
   /**
    * Cross-project access and automatic actions on this story run and the runs
    * it launched, oldest first. Absent when none were recorded.

@@ -4,6 +4,7 @@ import { processNeedsYouItemId } from 'thefactory-tools/utils'
 import type { ProcessNeedsYouResolution } from 'thefactory-tools/types'
 
 import {
+  runOpenDecision,
   runNeedsYouDiscussDraft,
   runNeedsYouProvingCard,
   runNeedsYouTriageBrief,
@@ -32,7 +33,63 @@ function settled(
   return { [itemId]: { itemId, text, kind: 'resolved', at: 1, ...over } }
 }
 
+const SIGN_OFF = 'Waiting for your decision at Sign-off.'
+const parkedRun = {
+  status: 'parked' as const,
+  park: { reason: 'gate' as const, stepId: 'sign-off', message: SIGN_OFF, parkedAt: 1 },
+}
+
+describe('runOpenDecision', () => {
+  it('is the question a parked run waits on', () => {
+    expect(runOpenDecision(parkedRun)).toBe(SIGN_OFF)
+  })
+
+  it('is what the manager found on the stop, when it found something', () => {
+    expect(runOpenDecision(parkedRun, { line: 'Approve the video package split?' })).toBe(
+      'Approve the video package split?',
+    )
+  })
+
+  it('is nothing while the run is not parked', () => {
+    expect(runOpenDecision({ status: 'running', park: undefined })).toBeUndefined()
+    expect(runOpenDecision({ ...parkedRun, status: 'succeeded' })).toBeUndefined()
+  })
+})
+
 describe('runNeedsYouView', () => {
+  it('names the open decision, never nothing, when the run waits on the person', () => {
+    expect(runNeedsYouView([], undefined, OWN, SIGN_OFF)).toMatchObject({
+      cards: [],
+      decision: SIGN_OFF,
+      summary: SIGN_OFF,
+      attention: true,
+    })
+  })
+
+  it('names the open decision once every item is settled', () => {
+    expect(runNeedsYouView([CACHING], settled(CACHING), OWN, SIGN_OFF)).toMatchObject({
+      openCount: 0,
+      summary: SIGN_OFF,
+      attention: true,
+    })
+  })
+
+  it('counts the open items first, the open decision kept beside them', () => {
+    expect(runNeedsYouView([CACHING], undefined, OWN, SIGN_OFF)).toMatchObject({
+      summary: '1 decision left',
+      decision: SIGN_OFF,
+      attention: true,
+    })
+  })
+
+  it('has no decision when the run waits on nobody', () => {
+    expect(runNeedsYouView([], undefined, OWN)).toMatchObject({
+      decision: undefined,
+      summary: NEEDS_YOU_NOTHING,
+      attention: false,
+    })
+  })
+
   it('gives each item a card with its id, in the report’s order, open', () => {
     const view = runNeedsYouView([VERIFY, CACHING], undefined, OWN)
     expect(view.cards.map((c) => [c.id, c.open])).toEqual([

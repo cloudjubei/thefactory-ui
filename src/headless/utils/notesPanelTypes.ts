@@ -1,4 +1,6 @@
-import type { AppNoteRow } from './appNotesTypes'
+import type { ChatRecordingPageChange } from 'thefactory-tools/types'
+import type { AppNote, AppNoteRow } from './appNotesTypes'
+import type { NotesPageEntry } from './recordingPagesTypes'
 
 /** Where the one notes panel is: behind its edge tab, slid over the file, or pinned beside it. */
 export type NotesPanelShown = 'hidden' | 'revealed' | 'pinned'
@@ -38,12 +40,16 @@ export type NotesPanelEvent =
 
 /** One section of the panel: the person's notes (editable), a sent message's (read only), or the agent's. */
 export type NotesPanelSection = {
-  id: 'yours' | 'sent' | 'agent'
+  id: 'yours' | 'sent' | 'agent' | 'earlier'
   /** `Yours · 2`, `Agent · 1`. */
   title: string
   rows: AppNoteRow[]
   editable: boolean
   agent: boolean
+  /** The notes already sent on the file: faded, each saying whose message and when. */
+  faded?: true
+  /** On a recording with pages visited: the rows with a line where each page began. */
+  entries?: NotesPageEntry[]
 }
 
 /** What a viewer draws for its notes panel. */
@@ -78,6 +84,10 @@ export type NotesPanelNotes = {
   elsewhere: number
   /** In an agent message's panel: how many of the person's own notes are on this file. */
   yoursOnFile?: number
+  /** While pointing again from a sent note: the notes already sent on the file, under Earlier. */
+  earlier?: AppNoteRow[]
+  /** A recording of the in-app browser: the pages it visited, and the notes the rows are of. */
+  pages?: { visited: readonly ChatRecordingPageChange[]; notes: readonly AppNote[] }
 }
 
 /** What a panel lists, on a phone or not. */

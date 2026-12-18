@@ -43,8 +43,8 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
-const URL = 'https://files.test/media?file=landing-v2.html&sig=1'
-const FILE = '.factory/attachments/7f/0a-landing-v2.html'
+const URL = 'https://files.test/media?file=welcome-v2.html&sig=1'
+const FILE = '.factory/attachments/7f/0a-welcome-v2.html'
 
 describe('native AttachedHtmlView', () => {
   it('reports where the web view really is after every navigation', () => {

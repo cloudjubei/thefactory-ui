@@ -5,6 +5,7 @@ import {
   chatAppNoteOfAttachment,
   chatAppNoteOfPage,
 } from 'thefactory-tools/utils'
+import type { ChatAppNoteTarget } from 'thefactory-tools/types'
 import { validateChatAppNote } from 'thefactory-tools/validations'
 import {
   APP_NOTE_ID_PREFIX,
@@ -34,6 +35,7 @@ import type {
   AppPointingMode,
 } from './appNotesTypes'
 import type { ChatMessageLike } from './chatTypes'
+import { recordingPageName } from './recordingPages'
 import { keptAttachmentPath } from './screenshotAnnotation'
 import type { ScreenshotAnnotationPhase } from './screenshotAnnotationTypes'
 
@@ -321,12 +323,11 @@ export function appPointingModes(canCapture: boolean): typeof APP_POINTING_MODES
  */
 export function appNoteShowPage(note: AppNote): AppNoteShowPage | null {
   if (note.source?.kind === 'overseer') return null
-  if (note.source?.kind === 'website' && !note.projectId) return null
   if (note.source?.kind === 'attachment') {
     const first = note.targets[0]
     return {
       kind: 'attachment',
-      projectId: note.projectId,
+      ...(note.projectId ? { projectId: note.projectId } : {}),
       file: note.source.file,
       media: note.source.media,
       title: appNoteSourceLabel(note.source),
@@ -335,6 +336,7 @@ export function appNoteShowPage(note: AppNote): AppNoteShowPage | null {
       ...(first?.kind === 'lines' ? { line: first.startLine } : {}),
     }
   }
+  if (!note.projectId) return null
   return { kind: note.source?.kind === 'website' ? 'website' : 'app', projectId: note.projectId }
 }
 
@@ -391,8 +393,16 @@ export function appNoteRows(notes: readonly AppNote[]): AppNoteRow[] {
 export function appNoteRowsUnderHead(notes: readonly AppNote[]): AppNoteRow[] {
   return appNoteRows(notes).map((row, index) => ({
     ...row,
-    where: appNoteKindLabel(notes[index]!),
+    where: kindWithPage(notes[index]!),
   }))
+}
+
+function kindWithPage(note: AppNote): string {
+  const first: ChatAppNoteTarget | undefined = note.targets[0]
+  const kind = appNoteKindLabel(note)
+  return first?.kind === 'moment' && first.page
+    ? APP_NOTE_TEXT.where(kind, recordingPageName(first.page))
+    : kind
 }
 
 /** Every note on one line, for a collapsed list. */
@@ -521,7 +531,7 @@ export function mergeAppNotes(
 /**
  * What the composer's + menu offers to point at. A project's chat points at its own app, named as
  * the host names it; a group or Overseer chat chooses among its projects, those with an app for
- * Point at the app and any for a website.
+ * Point at the app and any for a website; with none, a website opens among the chat's own pages.
  */
 export function appPointingChoices(
   projects: readonly AppPointingProject[] | undefined,
@@ -535,7 +545,7 @@ export function appPointingChoices(
   const only = app.length === 1 ? app[0] : undefined
   return {
     app,
-    website: projects,
+    ...(projects.length ? { website: projects } : {}),
     appName: only ? APP_POINTING_TEXT.appOf(only.title) : APP_POINTING_TEXT.aProjectsApp,
   }
 }

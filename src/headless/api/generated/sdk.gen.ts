@@ -72,6 +72,12 @@ import type {
   AddToProjectQueueData,
   AddToProjectQueueErrors,
   AddToProjectQueueResponses,
+  AllowChatRemoteBrowserHostData,
+  AllowChatRemoteBrowserHostErrors,
+  AllowChatRemoteBrowserHostResponses,
+  AllowRemoteBrowserHostData,
+  AllowRemoteBrowserHostErrors,
+  AllowRemoteBrowserHostResponses,
   AnswerFeatureQuestionData,
   AnswerFeatureQuestionErrors,
   AnswerFeatureQuestionResponses,
@@ -208,6 +214,9 @@ import type {
   CloneOverseerData,
   CloneOverseerErrors,
   CloneOverseerResponses,
+  CloseChatRemoteBrowserSessionData,
+  CloseChatRemoteBrowserSessionErrors,
+  CloseChatRemoteBrowserSessionResponses,
   CloseColleagueReviewData,
   CloseColleagueReviewErrors,
   CloseColleagueReviewResponses,
@@ -1045,6 +1054,9 @@ import type {
   ListBackgroundJobsData,
   ListBackgroundJobsErrors,
   ListBackgroundJobsResponses,
+  ListChatRemoteBrowserSessionsData,
+  ListChatRemoteBrowserSessionsErrors,
+  ListChatRemoteBrowserSessionsResponses,
   ListChatsData,
   ListChatsResponses,
   ListChatSummariesData,
@@ -1290,6 +1302,9 @@ import type {
   LiveCliAgentProbeData,
   LiveCliAgentProbeErrors,
   LiveCliAgentProbeResponses,
+  MarkChatRemoteBrowserAreaData,
+  MarkChatRemoteBrowserAreaErrors,
+  MarkChatRemoteBrowserAreaResponses,
   MarkColleagueReviewWaitingGivenData,
   MarkColleagueReviewWaitingGivenErrors,
   MarkColleagueReviewWaitingGivenResponses,
@@ -1331,6 +1346,9 @@ import type {
   MoveProjectMcpServerToConnectionsData,
   MoveProjectMcpServerToConnectionsErrors,
   MoveProjectMcpServerToConnectionsResponses,
+  OpenChatRemoteBrowserSessionData,
+  OpenChatRemoteBrowserSessionErrors,
+  OpenChatRemoteBrowserSessionResponses,
   OpenCredentialCaptureData,
   OpenCredentialCaptureErrors,
   OpenCredentialCaptureResponses,
@@ -1340,6 +1358,9 @@ import type {
   OpenProcessRunChatData,
   OpenProcessRunChatErrors,
   OpenProcessRunChatResponses,
+  OpenRemoteBrowserFileData,
+  OpenRemoteBrowserFileErrors,
+  OpenRemoteBrowserFileResponses,
   OpenRemoteBrowserSessionData,
   OpenRemoteBrowserSessionErrors,
   OpenRemoteBrowserSessionResponses,
@@ -1352,6 +1373,9 @@ import type {
   PasteTicketData,
   PasteTicketErrors,
   PasteTicketResponses,
+  PickChatRemoteBrowserElementData,
+  PickChatRemoteBrowserElementErrors,
+  PickChatRemoteBrowserElementResponses,
   PickRemoteBrowserElementData,
   PickRemoteBrowserElementErrors,
   PickRemoteBrowserElementResponses,
@@ -1441,6 +1465,12 @@ import type {
   PutUserSettingData,
   PutUserSettingErrors,
   PutUserSettingResponses,
+  RaiseProcessGroupRunManagerLimitsData,
+  RaiseProcessGroupRunManagerLimitsErrors,
+  RaiseProcessGroupRunManagerLimitsResponses,
+  RaiseProcessRunManagerLimitsData,
+  RaiseProcessRunManagerLimitsErrors,
+  RaiseProcessRunManagerLimitsResponses,
   RateChatData,
   RateChatErrors,
   RateChatResponses,
@@ -1599,6 +1629,9 @@ import type {
   RequestCliRunReviewResponses,
   ResetOverseerData,
   ResetOverseerResponses,
+  ResizeChatRemoteBrowserData,
+  ResizeChatRemoteBrowserErrors,
+  ResizeChatRemoteBrowserResponses,
   ResizeDbDockerDiskData,
   ResizeDbDockerDiskErrors,
   ResizeDbDockerDiskResponses,
@@ -1793,6 +1826,9 @@ import type {
   SendChatCompletionWithToolsData,
   SendChatCompletionWithToolsErrors,
   SendChatCompletionWithToolsResponses,
+  SendChatRemoteBrowserInputData,
+  SendChatRemoteBrowserInputErrors,
+  SendChatRemoteBrowserInputResponses,
   SendChatWithCliData,
   SendChatWithCliErrors,
   SendChatWithCliResponses,
@@ -1938,6 +1974,9 @@ import type {
   SkipDeploymentStepData,
   SkipDeploymentStepErrors,
   SkipDeploymentStepResponses,
+  StartChatRemoteBrowserRecordingData,
+  StartChatRemoteBrowserRecordingErrors,
+  StartChatRemoteBrowserRecordingResponses,
   StartCliAuthLoginData,
   StartCliAuthLoginErrors,
   StartCliAuthLoginResponses,
@@ -2000,6 +2039,9 @@ import type {
   StartRecordingSiteSignInData,
   StartRecordingSiteSignInErrors,
   StartRecordingSiteSignInResponses,
+  StartRemoteBrowserRecordingData,
+  StartRemoteBrowserRecordingErrors,
+  StartRemoteBrowserRecordingResponses,
   StartStoryReadinessChatData,
   StartStoryReadinessChatErrors,
   StartStoryReadinessChatResponses,
@@ -2015,6 +2057,9 @@ import type {
   StopActivityData,
   StopActivityErrors,
   StopActivityResponses,
+  StopChatRemoteBrowserRecordingData,
+  StopChatRemoteBrowserRecordingErrors,
+  StopChatRemoteBrowserRecordingResponses,
   StopDeploymentData,
   StopDeploymentErrors,
   StopDeploymentResponses,
@@ -2030,6 +2075,9 @@ import type {
   StopProcessRunWaitingData,
   StopProcessRunWaitingErrors,
   StopProcessRunWaitingResponses,
+  StopRemoteBrowserRecordingData,
+  StopRemoteBrowserRecordingErrors,
+  StopRemoteBrowserRecordingResponses,
   StopVideoSetupJobData,
   StopVideoSetupJobResponses,
   SubmitCredentialCaptureData,
@@ -5907,6 +5955,42 @@ export const setOverseerManagerDefaults = <ThrowOnError extends boolean = false>
     },
   })
 
+export const raiseProcessRunManagerLimits = <ThrowOnError extends boolean = false>(
+  options: Options<RaiseProcessRunManagerLimitsData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    RaiseProcessRunManagerLimitsResponses,
+    RaiseProcessRunManagerLimitsErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-runs/{runId}/manager/limits',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+export const raiseProcessGroupRunManagerLimits = <ThrowOnError extends boolean = false>(
+  options: Options<RaiseProcessGroupRunManagerLimitsData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    RaiseProcessGroupRunManagerLimitsResponses,
+    RaiseProcessGroupRunManagerLimitsErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-group-runs/{groupRunId}/manager/limits',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
 export const getProcessRunCleanup = <ThrowOnError extends boolean = false>(
   options: Options<GetProcessRunCleanupData, ThrowOnError>,
 ) =>
@@ -8537,7 +8621,7 @@ export const readChatAttachment = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * A short-lived signed URL for one of a chat’s videos, or a video its story names, and, beside it, for a still or close-up of it; or for one of its images, documents (a PDF with its pages in points; markdown, text or code with its line count) or HTML files. They need no bearer, so a `<video>`, `<img>` or frame can use them; the path is relative to the server.
+ * A short-lived signed URL for one of a chat’s videos, or a video its story names, and, beside it, for a still or close-up of it and, for a recording of the in-app browser, the pages it visited; or for one of its images, documents (a PDF with its pages in points; markdown, text or code with its line count) or HTML files. They need no bearer, so a `<video>`, `<img>` or frame can use them; the path is relative to the server.
  */
 export const createChatMediaUrl = <ThrowOnError extends boolean = false>(
   options: Options<CreateChatMediaUrlData, ThrowOnError>,
@@ -8901,7 +8985,7 @@ export const submitLiveAppCapture = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * Every browser open beside a chat: the person’s own, and those the chat’s agent opened. Changes come as `remoteBrowser:sessions-changed` on the socket.
+ * Every browser open beside a chat, in the project’s browsers: the person’s own, and those the chat’s agent opened. Changes come as `remoteBrowser:sessions-changed` on the socket.
  */
 export const listRemoteBrowserSessions = <ThrowOnError extends boolean = false>(
   options: Options<ListRemoteBrowserSessionsData, ThrowOnError>,
@@ -8918,7 +9002,7 @@ export const listRemoteBrowserSessions = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * Open the person’s browser beside a chat on any http or https page; their browser already open beside it moves to the page instead. To see it, send `remoteBrowser:watch` on the socket.
+ * Open the person’s browser beside a chat, in the project’s browsers, on any public http or https page, the scope’s served apps, or a local host a person allowed; their browser already open beside it moves to the page instead. Any other local address is refused (400, `code: 'localAddress'`, with its `host`), and every later request of the page — each redirect hop, subresource, form post and socket — goes through its guard, which refuses the same and tells the chat on `remoteBrowser:refused`. To see it, send `remoteBrowser:watch` on the socket with its `scope`.
  */
 export const openRemoteBrowserSession = <ThrowOnError extends boolean = false>(
   options: Options<OpenRemoteBrowserSessionData, ThrowOnError>,
@@ -8939,7 +9023,28 @@ export const openRemoteBrowserSession = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * Close the person’s own browser beside a chat. The agent’s browser is refused (409): stop watching it instead.
+ * Allow a local host — this computer, its local network or a link-local address — to open in the project’s browsers, from now on: "Allow this local address". With `sessionId`, the page that was refused (`remoteBrowser:refused`), it is allowed in that page’s scope; an unknown page is refused (404). Answers every host allowed there.
+ */
+export const allowRemoteBrowserHost = <ThrowOnError extends boolean = false>(
+  options: Options<AllowRemoteBrowserHostData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    AllowRemoteBrowserHostResponses,
+    AllowRemoteBrowserHostErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects/{projectId}/remote-browser/allowed-hosts',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+/**
+ * Close a browser beside a chat; a recording of it stops and is kept. A run’s browser is refused (409): stop watching it instead.
  */
 export const closeRemoteBrowserSession = <ThrowOnError extends boolean = false>(
   options: Options<CloseRemoteBrowserSessionData, ThrowOnError>,
@@ -8998,7 +9103,7 @@ export const resizeRemoteBrowser = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * The element at a viewport point, as an app note’s element target, its crop kept among the chat’s attachments. It goes to the agent on the person’s next message, as an App pick does.
+ * The element at a viewport point — inside the embedded page (iframe) there when the point falls on one, as the agent picks — as an app note’s element target, its crop kept among the chat’s attachments. It goes to the agent on the person’s next message, as an App pick does.
  */
 export const pickRemoteBrowserElement = <ThrowOnError extends boolean = false>(
   options: Options<PickRemoteBrowserElementData, ThrowOnError>,
@@ -9032,6 +9137,263 @@ export const markRemoteBrowserArea = <ThrowOnError extends boolean = false>(
     responseType: 'json',
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/projects/{projectId}/remote-browser/sessions/{sessionId}/mark',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+/**
+ * Record a browser beside the chat as a video, with the pages it visits. It stops by itself after 10 minutes or about 200 MB, or when the browser closes; `remoteBrowser:recording` tells the chat it records, 1 min before the end, and when it stopped or failed (a recording that stopped by itself waits for the chat's next stop, which hands it over). A recording that cannot start is refused (502).
+ */
+export const startRemoteBrowserRecording = <ThrowOnError extends boolean = false>(
+  options: Options<StartRemoteBrowserRecordingData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    StartRemoteBrowserRecordingResponses,
+    StartRemoteBrowserRecordingErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects/{projectId}/remote-browser/sessions/{sessionId}/recording/start',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+/**
+ * Stop recording a browser beside the chat: the video is kept among the chat’s files, remuxed so it seeks, its bundle holding the pages visited (`pages`, each at its second, redacted). Add it to a message as a recording; moments marked on it take the page shown then. With none under way, the chat’s recording that stopped by itself since is handed over, once.
+ */
+export const stopRemoteBrowserRecording = <ThrowOnError extends boolean = false>(
+  options: Options<StopRemoteBrowserRecordingData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    StopRemoteBrowserRecordingResponses,
+    StopRemoteBrowserRecordingErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects/{projectId}/remote-browser/sessions/{sessionId}/recording/stop',
+    ...options,
+  })
+
+/**
+ * Every browser open beside a chat, in the chat’s own browsers: its project’s, else its group’s or the Overseer chat’s (pages of attached HTML files included): the person’s own, and those the chat’s agent opened. Changes come as `remoteBrowser:sessions-changed` on the socket.
+ */
+export const listChatRemoteBrowserSessions = <ThrowOnError extends boolean = false>(
+  options: Options<ListChatRemoteBrowserSessionsData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<
+    ListChatRemoteBrowserSessionsResponses,
+    ListChatRemoteBrowserSessionsErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/remote-browser/sessions',
+    ...options,
+  })
+
+/**
+ * Open the person’s browser beside a chat, in the chat’s own browsers: its project’s, else its group’s or the Overseer chat’s (pages of attached HTML files included), on any public http or https page, the scope’s served apps, or a local host a person allowed; their browser already open beside it moves to the page instead. Any other local address is refused (400, `code: 'localAddress'`, with its `host`), and every later request of the page — each redirect hop, subresource, form post and socket — goes through its guard, which refuses the same and tells the chat on `remoteBrowser:refused`. To see it, send `remoteBrowser:watch` on the socket with its `scope`.
+ */
+export const openChatRemoteBrowserSession = <ThrowOnError extends boolean = false>(
+  options: Options<OpenChatRemoteBrowserSessionData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    OpenChatRemoteBrowserSessionResponses,
+    OpenChatRemoteBrowserSessionErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/remote-browser/sessions',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+/**
+ * Allow a local host — this computer, its local network or a link-local address — to open in the chat’s own browsers: its project’s, else its group’s or the Overseer chat’s (pages of attached HTML files included), from now on: "Allow this local address". With `sessionId`, the page that was refused (`remoteBrowser:refused`), it is allowed in that page’s scope; an unknown page is refused (404). Answers every host allowed there.
+ */
+export const allowChatRemoteBrowserHost = <ThrowOnError extends boolean = false>(
+  options: Options<AllowChatRemoteBrowserHostData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    AllowChatRemoteBrowserHostResponses,
+    AllowChatRemoteBrowserHostErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/remote-browser/allowed-hosts',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+/**
+ * Close a browser beside a chat; a recording of it stops and is kept. A run’s browser is refused (409): stop watching it instead.
+ */
+export const closeChatRemoteBrowserSession = <ThrowOnError extends boolean = false>(
+  options: Options<CloseChatRemoteBrowserSessionData, ThrowOnError>,
+) =>
+  (options.client ?? client).delete<
+    CloseChatRemoteBrowserSessionResponses,
+    CloseChatRemoteBrowserSessionErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/remote-browser/sessions/{sessionId}',
+    ...options,
+  })
+
+/**
+ * Click, move, turn the wheel at a viewport point, press a key, or insert text, in a browser beside the chat.
+ */
+export const sendChatRemoteBrowserInput = <ThrowOnError extends boolean = false>(
+  options: Options<SendChatRemoteBrowserInputData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    SendChatRemoteBrowserInputResponses,
+    SendChatRemoteBrowserInputErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/remote-browser/sessions/{sessionId}/input',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+/**
+ * Resize a browser’s viewport, as the person’s view of it changes size.
+ */
+export const resizeChatRemoteBrowser = <ThrowOnError extends boolean = false>(
+  options: Options<ResizeChatRemoteBrowserData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    ResizeChatRemoteBrowserResponses,
+    ResizeChatRemoteBrowserErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/remote-browser/sessions/{sessionId}/resize',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+/**
+ * The element at a viewport point — inside the embedded page (iframe) there when the point falls on one, as the agent picks — as an app note’s element target, its crop kept among the chat’s attachments. It goes to the agent on the person’s next message, as an App pick does.
+ */
+export const pickChatRemoteBrowserElement = <ThrowOnError extends boolean = false>(
+  options: Options<PickChatRemoteBrowserElementData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    PickChatRemoteBrowserElementResponses,
+    PickChatRemoteBrowserElementErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/remote-browser/sessions/{sessionId}/pick',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+/**
+ * A marked area of the viewport, as an app note’s area target, its crop kept among the chat’s attachments.
+ */
+export const markChatRemoteBrowserArea = <ThrowOnError extends boolean = false>(
+  options: Options<MarkChatRemoteBrowserAreaData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    MarkChatRemoteBrowserAreaResponses,
+    MarkChatRemoteBrowserAreaErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/remote-browser/sessions/{sessionId}/mark',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+/**
+ * Record a browser beside the chat as a video, with the pages it visits. It stops by itself after 10 minutes or about 200 MB, or when the browser closes; `remoteBrowser:recording` tells the chat it records, 1 min before the end, and when it stopped or failed (a recording that stopped by itself waits for the chat's next stop, which hands it over). A recording that cannot start is refused (502).
+ */
+export const startChatRemoteBrowserRecording = <ThrowOnError extends boolean = false>(
+  options: Options<StartChatRemoteBrowserRecordingData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    StartChatRemoteBrowserRecordingResponses,
+    StartChatRemoteBrowserRecordingErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/remote-browser/sessions/{sessionId}/recording/start',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+/**
+ * Stop recording a browser beside the chat: the video is kept among the chat’s files, remuxed so it seeks, its bundle holding the pages visited (`pages`, each at its second, redacted). Add it to a message as a recording; moments marked on it take the page shown then. With none under way, the chat’s recording that stopped by itself since is handed over, once.
+ */
+export const stopChatRemoteBrowserRecording = <ThrowOnError extends boolean = false>(
+  options: Options<StopChatRemoteBrowserRecordingData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    StopChatRemoteBrowserRecordingResponses,
+    StopChatRemoteBrowserRecordingErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/remote-browser/sessions/{sessionId}/recording/stop',
+    ...options,
+  })
+
+/**
+ * Open an HTML file attached in the chat as the person’s browser, in the chat’s attachment store — where the chat’s agent points at it — to point at or record a walk through it. It may follow links; a local address is checked as any other.
+ */
+export const openRemoteBrowserFile = <ThrowOnError extends boolean = false>(
+  options: Options<OpenRemoteBrowserFileData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    OpenRemoteBrowserFileResponses,
+    OpenRemoteBrowserFileErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/remote-browser/files',
     ...options,
     headers: {
       'Content-Type': 'application/json',

@@ -1,11 +1,12 @@
 import type { ChatRecordingRef, RecordingSource, RecordingStreamName } from 'thefactory-tools/types'
+import { appNoteSourceLabel } from 'thefactory-tools/utils'
 import { appNoteWhere } from './appNotes'
 import type { AppNote } from './appNotesTypes'
 import type { ChatMessageRecordingLike } from './chatTypes'
 import { CHAT_RECORDING_TEXT } from './chatRecordingViewConstants'
 import type { EvidenceProjectOption, RecordingTickRow } from './chatRecordingViewTypes'
 import { REPORT_ISSUE_STREAMS } from './reportIssueConstants'
-import { recordingRefWithProject, withOverseerProject } from './reportIssue'
+import { recordingRefWithProject, reportClock, withOverseerProject } from './reportIssue'
 
 const nameOf = (stream: RecordingStreamName): string =>
   REPORT_ISSUE_STREAMS.find((entry) => entry.stream === stream)?.name ?? stream
@@ -48,10 +49,18 @@ export function recordingTitle(source: RecordingSource | undefined, projectTitle
     case 'agent-session':
       parts.push(CHAT_RECORDING_TEXT.agentSession)
       break
+    case 'browser':
+      parts.push(source.title?.trim() || appNoteSourceLabel({ kind: 'website', url: source.url }))
+      break
     default:
       break
   }
   return parts.filter(Boolean).join(CHAT_RECORDING_TEXT.separator)
+}
+
+/** A recording's clip length as a clock, `10:00`; `undefined` when the recording did not say. Pure. */
+export function recordingLengthOf(ref: ChatRecordingRef): string | undefined {
+  return ref.durationSec === undefined ? undefined : reportClock(ref.durationSec * 1000)
 }
 
 /**

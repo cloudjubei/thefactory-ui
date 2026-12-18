@@ -8,6 +8,8 @@ import type {
 export interface ProcessManagerEscalationView {
   /** Why it needs the person, in words. */
   reason: string
+  /** Its word on the stop in one line: which limit it used up when it handed over for its budget, else what it recommends. */
+  line: string
   /** How long it has waited on the person, e.g. "Handed to you 3 hours ago". */
   handedOn: string
   /** What happened: the park's line, then the failing lines. */
@@ -35,6 +37,8 @@ export interface ProcessManagerPreReadView {
 export interface ProcessRunManagerView {
   /** The head chip: "Manager · Opus 5.5". */
   label: string
+  /** The chip's callout title: "Manager · Opus 5.5 · Act". */
+  title: string
   /** How far it goes and its limits, in one line. */
   detail: string
   /** What it is doing on the park the run waits at. */

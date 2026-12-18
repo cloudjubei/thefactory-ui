@@ -19,7 +19,7 @@ import { FILE_PREVIEW_COPY } from '../../../../headless/utils/filePreviewConstan
 import { agentActivityCaption } from '../../../../headless/utils/remoteBrowserAgent'
 import { nativeSpace } from '../../../../tokens/native'
 import { useNativeTheme } from '../../../hooks/useNativeTheme'
-import { IconClose, IconPointer, IconSidebar } from '../../../icons'
+import { IconClose, IconExternalLink, IconPointer, IconSidebar } from '../../../icons'
 import Alert from '../../../primitives/Alert'
 import { Button } from '../../../primitives/Button'
 import Spinner from '../../../primitives/Spinner'
@@ -79,6 +79,11 @@ export interface AttachmentViewerProps {
   pagesStart?: AttachmentPagesStart
   /** A PDF's words and outline as the backend read them (`useChatPdfWords`): with them, Find and Outline. */
   pdfWords?: AttachmentPdfWords
+  /**
+   * Open here in the in-app browser, beside Back to the file once an HTML file's page left the
+   * file: that address in the browser beside the chat, where Pick works.
+   */
+  onOpenHere?: (url: string) => void
 }
 
 /**
@@ -108,6 +113,7 @@ export default function AttachmentViewer({
   initialSidebarShown = true,
   pagesStart,
   pdfWords,
+  onOpenHere,
 }: AttachmentViewerProps) {
   const { theme, status } = useNativeTheme()
   const { downloadFile, shareFile } = useDesignHost()
@@ -150,19 +156,26 @@ export default function AttachmentViewer({
     for (const section of panel.view.sections) for (const row of section.rows) byId.set(row.id, row)
     return byId
   }, [pointing.notes.mine, pointing.notes.agent, panel.view.sections])
-  const shownNotes = drawn ?? pointing.notes.drawn
+  const earlier = pointing.notes.earlier
+  const earlierIds = useMemo(() => new Set(earlier?.rows.map((row) => row.id)), [earlier])
+  const shownNotes = useMemo(
+    () => [...(drawn ?? pointing.notes.drawn), ...(drawn ? [] : (earlier?.drawn ?? []))],
+    [drawn, pointing.notes.drawn, earlier],
+  )
   const fileNotes = useMemo(() => {
-    const all = [...rows.values()]
+    const all = [...rows.values()].filter((row) => !earlierIds.has(row.id))
     return {
       mine: all.filter((row) => !row.agent),
       agent: all.filter((row) => row.agent),
-      drawn: [...shownNotes],
+      drawn: shownNotes.filter((note) => !earlierIds.has(note.id)),
       elsewhere: 0,
     }
-  }, [rows, shownNotes])
+  }, [rows, shownNotes, earlierIds])
   const marks: AttachmentDrawnNote[] = shownNotes.flatMap((note) => {
     const row = rows.get(note.id)
-    return row ? [{ note, badge: String(row.number), agent: row.agent }] : []
+    if (!row) return []
+    const dimmed = earlierIds.has(note.id)
+    return [{ note, badge: String(row.number), agent: row.agent, ...(dimmed ? { dimmed } : {}) }]
   })
 
   const sidebar =
@@ -366,9 +379,21 @@ export default function AttachmentViewer({
             backgroundColor: theme.surface.raised,
           }}
         >
-          <Button size="sm" variant="secondary" onPress={html.reload}>
-            {pointing.left.back}
-          </Button>
+          <View style={{ alignItems: 'flex-end', gap: nativeSpace[2] }}>
+            <Button size="sm" variant="secondary" onPress={html.reload}>
+              {pointing.left.back}
+            </Button>
+            {pointing.left.openHere && onOpenHere ? (
+              <Button
+                size="sm"
+                variant="secondary"
+                onPress={() => onOpenHere(pointing.left!.openHere!.url)}
+              >
+                <IconExternalLink size={14} color={theme.text.primary} />
+                {pointing.left.openHere.label}
+              </Button>
+            ) : null}
+          </View>
         </View>
       ) : null}
       {activity ? (

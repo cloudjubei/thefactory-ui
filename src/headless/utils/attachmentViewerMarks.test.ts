@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import type { AppNote } from './appNotesTypes'
 import { attachmentFileNotes, attachmentPointingAdapter } from './attachmentPointing'
-import { attachmentActivityTarget, attachmentMarksOf } from './attachmentViewerMarks'
+import {
+  attachmentActivityTarget,
+  attachmentDrawnNotes,
+  attachmentMarksOf,
+} from './attachmentViewerMarks'
 
 const FILE = 'a/0a1b2d-spec.pdf'
 const source = { kind: 'attachment' as const, file: FILE, media: 'document' as const }
@@ -44,6 +48,35 @@ describe('attachmentMarksOf', () => {
         box: { x: 20, y: 40, width: 60, height: 80 },
       },
     ])
+  })
+
+  it('draws the notes already sent dimmed, after the new ones, with their messages’ numbers', () => {
+    const notes = {
+      ...attachmentFileNotes([note('a', 1)], [], FILE),
+      earlier: {
+        rows: [
+          {
+            id: 'earlier:m0:a',
+            number: 2,
+            label: '',
+            where: '',
+            comment: '',
+            agent: false,
+            pictureText: '',
+            pictureKind: 'page' as const,
+            pictureFit: 'whole' as const,
+            showable: true,
+          },
+        ],
+        drawn: [{ ...note('a', 1), id: 'earlier:m0:a' }],
+      },
+    }
+    const marks = attachmentMarksOf(notes, attachmentPointingAdapter('pages'), { page: 1 }, SHOWN)
+    expect(marks.map((mark) => [mark.id, mark.badge, !!mark.dimmed])).toEqual([
+      ['a', '1', false],
+      ['earlier:m0:a', '2', true],
+    ])
+    expect(attachmentDrawnNotes(notes).map((one) => one.id)).toEqual(['a', 'earlier:m0:a'])
   })
 
   it('outlines a picked element as an element', () => {
