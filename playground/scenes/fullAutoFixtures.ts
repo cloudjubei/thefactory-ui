@@ -340,7 +340,7 @@ export function fullAutoRun(over: Partial<ProcessRun> = {}): ProcessRun {
   } as ProcessRun
 }
 
-/** What the run hook gives the Manager tab in the case's state, Undo changing it in the page. */
+/** What the run hook gives the run page in the case's state, Undo changing it in the page. */
 export function useFullAutoRun(which: FullAutoCase): UseRunFullAuto {
   const [undone, setUndone] = useState<readonly string[]>([])
   return useMemo(() => {
@@ -452,7 +452,7 @@ export const RUN_CHAT_FULL_AUTO_CASES: readonly {
   {
     id: 'told',
     label: 'In the run’s chat',
-    note: 'Full auto approved the plan: the run’s own chat shows the same card as the Manager tab, with its checks and Undo.',
+    note: 'Full auto approved the plan: the run’s own chat shows the same card as the run page, with its checks and Undo.',
   },
   {
     id: 'reparked',

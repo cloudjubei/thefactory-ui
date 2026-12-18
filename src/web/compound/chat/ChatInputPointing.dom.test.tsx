@@ -54,6 +54,27 @@ describe('ChatInput pointing', () => {
     expect(point).toHaveBeenCalledOnce()
   })
 
+  it('says why a recording stopped above the recordings waiting, where no bar shows it', () => {
+    const recording = {
+      clip: null,
+      bundle: '.factory/attachments/c/recording-1.recording',
+      streams: ['pages' as const],
+      ticked: [],
+    }
+    const view = render(
+      <ChatInput
+        value=""
+        onChange={() => {}}
+        onSend={() => {}}
+        recordings={[recording]}
+        recordingNotice="Stopped at 10:00, the longest a recording runs."
+      />,
+    )
+    const notice = view.getByText('Stopped at 10:00, the longest a recording runs.')
+    const rows = view.getByRole('list', { name: 'Recordings on this message' })
+    expect(notice.compareDocumentPosition(rows) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
   it('keeps the paperclip where it cannot', () => {
     const view = render(<ChatInput value="" onChange={() => {}} onSend={() => {}} />)
     expect(view.getByLabelText('Attach files')).toBeTruthy()
@@ -104,6 +125,22 @@ describe('ChatInput pointing', () => {
     fireEvent.click(view.getByRole('menuitem', { name: /Point at the app/ }))
     fireEvent.click(view.getByRole('menuitem', { name: 'Web app' }))
     expect(point).toHaveBeenCalledExactlyOnceWith('web')
+  })
+
+  it('offers Record on the composer’s bar while a website is open beside the chat, and why it stopped', () => {
+    const onRecord = vi.fn()
+    const website: AppPointing = {
+      ...POINTING,
+      source: { kind: 'website', url: 'https://acme.dev/' },
+      name: 'Website',
+      recording: { onRecord, notice: 'Stopped at 10:00, the longest a recording runs.' },
+    }
+    const view = render(
+      <ChatInput value="" onChange={() => {}} onSend={() => {}} pointing={website} />,
+    )
+    fireEvent.click(view.getByTitle('Record this page'))
+    expect(onRecord).toHaveBeenCalledOnce()
+    expect(view.getByText('Stopped at 10:00, the longest a recording runs.')).toBeTruthy()
   })
 
   it('shows the agent’s page as a band above the pointing bar, or alone without one', () => {

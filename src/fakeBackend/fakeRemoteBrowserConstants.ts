@@ -44,7 +44,24 @@ export const FAKE_BROWSER_EVENT = {
   watch: 'remoteBrowser:watch',
   unwatch: 'remoteBrowser:unwatch',
   agentActivity: 'remoteBrowser:agent-activity',
+  recording: 'remoteBrowser:recording',
 } as const
+
+/** The longest a fake recording runs, as the backend's cap says: ten minutes. */
+export const FAKE_BROWSER_RECORDING_MAX_SEC = 600
+
+/** The name a recording's clip is kept under among the chat's files, as the backend's. */
+export const FAKE_BROWSER_RECORDING_FILE_NAME = 'browser-recording.webm'
+
+/** The size a fake recording's clip reads as. */
+export const FAKE_BROWSER_RECORDING_BYTES = 2_100_000
+
+/** The `code` a refused local address answers with, as the backend's. */
+export const FAKE_BROWSER_LOCAL_ADDRESS_CODE = 'localAddress'
+
+/** Hosts on this computer or its network: loopback addresses, private ranges and `.local` names. */
+export const FAKE_BROWSER_LOCAL_HOST_PATTERN =
+  /^(127\.\d+\.\d+\.\d+|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|\[::1\]|[^.]+\.local)$/
 
 /** The agent of a shared page goes on to its next step this often while the page is watched. */
 export const FAKE_BROWSER_AGENT_STEP_MS = 1600
@@ -54,4 +71,8 @@ export const FAKE_BROWSER_REFUSED = {
   noContext: 'A chat context is required.',
   noSession: (sessionId: string) => `No browser ${sessionId} beside this chat.`,
   nothingThere: 'Nothing there.',
+  recording: 'This page is already being recorded.',
+  notRecording: 'This page is not being recorded.',
+  localAddress: (host: string) =>
+    `${host} is on this computer or its local network. Allow this local address to open it.`,
 } as const

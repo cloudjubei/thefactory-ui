@@ -1,8 +1,8 @@
 import type { AttachmentPointing } from '../../../../headless/hooks/useAttachmentPointing'
 import { APP_POINTING_DEFAULT_OPTIONS } from '../../../../headless/utils/appNotesConstants'
 import { attachmentNoteSource } from '../../../../headless/utils/attachmentPointing'
-import { Button } from '../../../primitives/Button'
 import AppPointingBar from '../AppPointingBar'
+import AttachmentLeftActions from './AttachmentLeftActions'
 
 export type AttachmentPointingBarProps = {
   pointing: AttachmentPointing
@@ -12,6 +12,8 @@ export type AttachmentPointingBarProps = {
   onClose: () => void
   /** Back to the file, once an HTML file's page left it: loads the file again. */
   onBackToFile?: () => void
+  /** Open here in the in-app browser, beside Back to the file: the page's address beside the chat. */
+  onOpenHere?: (url: string) => void
   /** A phone: under the file, the modes as a dock. */
   compact?: boolean
   /** The composer's notes, on the phone's Chat button. */
@@ -26,13 +28,15 @@ export type AttachmentPointingBarProps = {
  * The pointing bar while a chat points at one of its files: what it points at (the file, or the
  * page an HTML file went to) truncated with its whole name on hover, where in the file, the modes
  * that kind of file offers with their hints, and Close; no Options, which a file has none of. Once an HTML file's page left the file the
- * where line says so and Back to the file follows the modes.
+ * where line says so and Back to the file and Open here in the in-app browser follow the modes; on
+ * a phone they sit under the viewer's header instead, and Pick is not offered until it is back.
  */
 export default function AttachmentPointingBar({
   pointing,
   where,
   onClose,
   onBackToFile,
+  onOpenHere,
   compact = false,
   noteCount = 0,
   onShowChat,
@@ -59,12 +63,14 @@ export default function AttachmentPointingBar({
       {...(onShowChat ? { onShowChat } : {})}
       placement={placement}
       optionsShown={false}
-      {...(left && onBackToFile
+      {...(left && !compact
         ? {
             trailing: (
-              <Button variant="secondary" size="sm" className="shrink-0" onClick={onBackToFile}>
-                {left.back}
-              </Button>
+              <AttachmentLeftActions
+                left={left}
+                {...(onBackToFile ? { onBackToFile } : {})}
+                {...(onOpenHere ? { onOpenHere } : {})}
+              />
             ),
           }
         : {})}

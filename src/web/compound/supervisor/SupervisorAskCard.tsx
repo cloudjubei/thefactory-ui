@@ -53,7 +53,7 @@ export default function SupervisorAskCard({ ask, onOpenRun, onAnswer }: Supervis
         </span>
       </div>
       <div className="text-[13px] text-(--text-primary)">{ask.question}</div>
-      {ask.finding ? <StopFindingCard finding={ask.finding} /> : null}
+      {ask.finding ? <StopFindingCard finding={ask.finding} withAnswers={false} /> : null}
       <div className="flex flex-col gap-1.5">
         {ask.answers.map((answer) => {
           const body = (

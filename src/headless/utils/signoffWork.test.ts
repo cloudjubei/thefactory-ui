@@ -224,6 +224,62 @@ describe('signoffWorkOf', () => {
     expect(signoffWorkOf(scope())!.waitingMs).toBe(602 * MIN)
   })
 
+  it('counts a nested run’s waiting once, in the run it is nested under', () => {
+    const nested = {
+      ...run(
+        'nested',
+        [step('implement', 'Implement', 'agent', 'developer'), step('approve', 'Approve', 'gate')],
+        { implement: stepTotals(5 * MIN) },
+        [entry('implement', true), entry('approve', false)],
+        120 * MIN,
+      ),
+      parentRunId: 'story',
+    }
+    const parked = run(
+      'story',
+      [step('features:a', 'Feature A', 'process'), step('sign-off', 'Sign-off', 'gate')],
+      { 'features:a': stepTotals(5 * MIN) },
+      [entry('features:a', false), entry('sign-off', false)],
+      720 * MIN,
+    )
+    const work = signoffWorkOf({
+      storyRun: parked,
+      featureRuns: new Map([
+        ['a', nested],
+        ['b', featureB],
+      ]),
+      fixPasses: [],
+    })!
+    expect(work.waitingMs).toBe(720 * MIN)
+  })
+
+  it('leaves out the time a run waited a turn behind the host’s checks: that is no wait for a person', () => {
+    const queued = run(
+      'story',
+      [step('sign-off', 'Sign-off', 'gate')],
+      { 'sign-off': stepTotals(0) },
+      [entry('sign-off', false)],
+      300 * MIN,
+    )
+    queued.totals!.time.queuedMs = 80 * MIN
+    const work = signoffWorkOf({ storyRun: queued, featureRuns: new Map(), fixPasses: [] })!
+    expect(work.waitingMs).toBe(220 * MIN)
+  })
+
+  it('counts a nested run’s waiting when the run it is nested under has no totals', () => {
+    const nested = {
+      ...run('nested', [step('implement', 'Implement', 'agent')], {}, [], 120 * MIN),
+      parentRunId: 'story',
+    }
+    const bare = run('story', [step('sign-off', 'Sign-off', 'gate')], undefined, [])
+    const work = signoffWorkOf({
+      storyRun: bare,
+      featureRuns: new Map([['a', nested]]),
+      fixPasses: [],
+    })!
+    expect(work.waitingMs).toBe(120 * MIN)
+  })
+
   it('reads the fix passes’ runs too', () => {
     const fix = run(
       'fix1',
@@ -234,7 +290,17 @@ describe('signoffWorkOf', () => {
     )
     const work = signoffWorkOf(
       scope({
-        fixPasses: [{ run: fix, pass: 1, stepName: 'Fix', sentBy: undefined, note: undefined }],
+        fixPasses: [
+          {
+            run: fix,
+            pass: 1,
+            stepName: 'Fix',
+            sentBy: undefined,
+            note: undefined,
+            startedAt: 0,
+            findings: [],
+          },
+        ],
       }),
     )!
     expect(work.steps[0]).toMatchObject({ label: 'Implement', workMs: 44 * MIN })

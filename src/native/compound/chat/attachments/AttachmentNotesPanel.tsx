@@ -1,5 +1,5 @@
 import { useMemo, useRef } from 'react'
-import { PanResponder, Pressable, ScrollView, Text, TextInput, View } from 'react-native'
+import { PanResponder, Pressable, ScrollView, Text, View } from 'react-native'
 import { APP_NOTE_TEXT } from '../../../../headless/utils/appNotesConstants'
 import type { AppNote, AppNoteRow } from '../../../../headless/utils/appNotesTypes'
 import { NOTES_EDGE_SWIPE, NOTES_PANEL_TEXT } from '../../../../headless/utils/notesPanelConstants'
@@ -9,6 +9,7 @@ import { useNativeTheme } from '../../../hooks/useNativeTheme'
 import { IconChevronLeft, IconClose, IconEye, IconPin } from '../../../icons'
 import AppNoteNumber from '../AppNoteNumber'
 import AppNotePicture from '../AppNotePicture'
+import NoteCommentInput from '../NoteCommentInput'
 import type { NativeAttachmentImages } from '../chatNativeTypes'
 import { NOTES_PANEL_PHONE_WIDTH_SHARE, NOTES_TAB_WIDTH } from './attachmentViewerConstants'
 
@@ -61,7 +62,7 @@ export default function AttachmentNotesPanel({
   const pinned = view.shown === 'pinned'
   const open = view.shown !== 'hidden'
 
-  const row = (item: AppNoteRow, editable: boolean, agent: boolean) => {
+  const row = (item: AppNoteRow, editable: boolean, agent: boolean, faded = false) => {
     const selected = view.selectedNoteId === item.id
     const iconButton = {
       width: 32,
@@ -93,6 +94,7 @@ export default function AttachmentNotesPanel({
               : theme.accent.primary
             : theme.border.subtle,
           backgroundColor: theme.surface.raised,
+          opacity: faded ? 0.6 : 1,
         }}
       >
         <View
@@ -108,49 +110,50 @@ export default function AttachmentNotesPanel({
             : {})}
         />
         <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
-            <Text
-              numberOfLines={1}
-              style={{
-                flexShrink: 0,
-                maxWidth: '70%',
-                fontSize: 14,
-                fontWeight: '600',
-                color: theme.text.primary,
-              }}
-            >
-              {item.label}
-            </Text>
-            <Text
-              numberOfLines={1}
-              style={{ flexShrink: 1, fontSize: 11, color: theme.text.muted }}
-            >
-              {item.where}
-            </Text>
-          </View>
+          {faded ? (
+            <>
+              <Text
+                numberOfLines={1}
+                style={{ fontSize: 14, fontWeight: '600', color: theme.text.primary }}
+              >
+                {item.label}
+              </Text>
+              <View testID="app-note-where-line">
+                <Text style={{ fontSize: 11, color: theme.text.muted }}>{item.where}</Text>
+              </View>
+            </>
+          ) : (
+            <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
+              <Text
+                numberOfLines={1}
+                style={{
+                  flexShrink: 0,
+                  maxWidth: '70%',
+                  fontSize: 14,
+                  fontWeight: '600',
+                  color: theme.text.primary,
+                }}
+              >
+                {item.label}
+              </Text>
+              <Text
+                numberOfLines={1}
+                style={{ flexShrink: 1, fontSize: 11, color: theme.text.muted }}
+              >
+                {item.where}
+              </Text>
+            </View>
+          )}
           {canEdit ? (
-            <TextInput
-              accessibilityLabel={APP_NOTE_TEXT.noteFor(item.number)}
-              placeholder={APP_NOTE_TEXT.notePlaceholder}
-              placeholderTextColor={theme.text.muted}
-              multiline
+            <NoteCommentInput
+              label={APP_NOTE_TEXT.noteFor(item.number)}
               value={item.comment}
+              minHeight={36}
               onChangeText={(comment) =>
                 onChangeNotes(
                   notes.map((note) => (note.id === item.id ? { ...note, comment } : note)),
                 )
               }
-              style={{
-                minHeight: 36,
-                fontSize: 14,
-                color: theme.text.primary,
-                borderWidth: 1,
-                borderColor: theme.border.subtle,
-                borderRadius: 6,
-                paddingHorizontal: 8,
-                paddingVertical: 6,
-                backgroundColor: theme.surface.base,
-              }}
             />
           ) : item.comment ? (
             <Text style={{ fontSize: 14, color: theme.text.primary }}>{item.comment}</Text>
@@ -293,7 +296,51 @@ export default function AttachmentNotesPanel({
                 {section.title}
               </Text>
             </View>
-            {section.rows.map((item) => row(item, section.editable, section.agent))}
+            {(
+              section.entries ?? section.rows.map((item) => ({ kind: 'note' as const, row: item }))
+            ).map((entry) =>
+              entry.kind === 'page' ? (
+                <View
+                  key={entry.key}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingTop: 4 }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 11,
+                      fontWeight: '600',
+                      color: theme.text.secondary,
+                      fontVariant: ['tabular-nums'],
+                    }}
+                  >
+                    {entry.time}
+                  </Text>
+                  <Text
+                    numberOfLines={1}
+                    style={{ flexShrink: 1, fontSize: 11, color: theme.text.primary }}
+                  >
+                    {entry.name}
+                  </Text>
+                  {entry.address !== entry.name ? (
+                    <Text
+                      numberOfLines={1}
+                      style={{ flexShrink: 1, fontSize: 11, color: theme.text.muted }}
+                    >
+                      {`· ${entry.address}`}
+                    </Text>
+                  ) : null}
+                  <View
+                    style={{
+                      flex: 1,
+                      minWidth: 16,
+                      height: 1,
+                      backgroundColor: theme.border.subtle,
+                    }}
+                  />
+                </View>
+              ) : (
+                row(entry.row, section.editable, section.agent, !!section.faded)
+              ),
+            )}
           </View>
         ))}
         {view.empty ? (

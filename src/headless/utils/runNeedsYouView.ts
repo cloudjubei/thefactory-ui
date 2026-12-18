@@ -7,7 +7,11 @@ import {
   processNeedsYouItems,
   processNeedsYouOpenCount,
 } from 'thefactory-tools/utils'
-import type { ProcessNeedsYouItem, ProcessNeedsYouResolution } from 'thefactory-tools/types'
+import type {
+  ProcessNeedsYouItem,
+  ProcessNeedsYouResolution,
+  ProcessRun,
+} from 'thefactory-tools/types'
 
 import {
   NEEDS_YOU_AGENT_DEFERRED_OUTCOME,
@@ -24,6 +28,9 @@ import {
   NEEDS_YOU_TRIAGE_BRIEF,
 } from './runNeedsYouViewConstants'
 import type { NeedsYouCard, NeedsYouCardsView, NeedsYouResolveAction } from './runNeedsYouViewTypes'
+import { REPORT_SUMMARY_MAX } from './signoffReportConstants'
+import type { StopFindingView } from './stopFindingTypes'
+import { clipLine, plainMarkdownLine } from './textLine'
 
 /** An item's leading phrase as its title, when one comes first and short enough; else the whole item. Pure. */
 export function runNeedsYouItemParts(text: string): { title: string; body: string | undefined } {
@@ -103,26 +110,54 @@ export function runNeedsYouProvingCard(
 }
 
 /**
+ * The decision a parked run waits on the person for — what its manager found
+ * on the stop, else the park's own question. Undefined while it is not parked. Pure.
+ */
+export function runOpenDecision(
+  run: Pick<ProcessRun, 'status' | 'park'>,
+  finding?: Pick<StopFindingView, 'line'>,
+): string | undefined {
+  if (run.status !== 'parked' || !run.park) return undefined
+  return finding?.line || run.park.message || undefined
+}
+
+/** The open decision as a section's one-line summary. Pure. */
+export function openDecisionSummary(decision: string): string {
+  return clipLine(plainMarkdownLine(decision), REPORT_SUMMARY_MAX)
+}
+
+/**
  * The final report's "Needs you" list as cards — each addressable by its id,
  * open until a person settles it, one the agent only deferred too — with the line the section's header says:
  * how many decisions are left. An item about another project's work than
  * `projectId`, the one the run works in, is no card: that project's story
  * proves it. A run that spans its group (`projectId` absent) keeps them all.
+ * While the run waits on the person (`decision`, from {@link runOpenDecision})
+ * that decision stands beside the cards and is the line once none is open.
  */
 export function runNeedsYouView(
   needsYou: readonly string[],
   resolutions: Readonly<Record<string, ProcessNeedsYouResolution>> | undefined,
   projectId: string | undefined,
+  decision?: string,
 ): NeedsYouCardsView {
   const items = processNeedsYouItems(needsYou, resolutions, projectId)
   const openCount = processNeedsYouOpenCount(items)
   const summary =
-    items.length === 0
-      ? NEEDS_YOU_NOTHING
-      : openCount === 0
-        ? NEEDS_YOU_ALL_DECIDED
-        : `${openCount} ${openCount === 1 ? 'decision' : 'decisions'} left`
-  return { cards: items.map(cardOf), openCount, summary, attention: openCount > 0 }
+    openCount > 0
+      ? `${openCount} ${openCount === 1 ? 'decision' : 'decisions'} left`
+      : decision
+        ? openDecisionSummary(decision)
+        : items.length === 0
+          ? NEEDS_YOU_NOTHING
+          : NEEDS_YOU_ALL_DECIDED
+  return {
+    cards: items.map(cardOf),
+    openCount,
+    decision,
+    summary,
+    attention: openCount > 0 || decision !== undefined,
+  }
 }
 
 /** The run chat's draft for discussing an item: the item quoted, then a line to write on. */

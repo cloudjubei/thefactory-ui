@@ -79,6 +79,8 @@ function Row({
       onMouseEnter={() => onLinkNote?.(row.id)}
       onMouseLeave={() => onLinkNote?.(null)}
       className={`grid grid-cols-[auto_auto_minmax(0,1fr)_auto] items-start gap-x-2.5 gap-y-1 rounded-[10px] border bg-(--surface-raised) p-2 [grid-template-areas:'num_pic_head_act'_'num_pic_note_act'] ${
+        section.faded ? 'opacity-60' : ''
+      } ${
         selected || linked
           ? 'border-(--accent-primary) ring-1 ring-(--accent-primary)'
           : 'border-(--border-subtle)'
@@ -213,15 +215,31 @@ function Panel(props: AttachmentNotesPanelProps & { over: boolean }) {
                 <span>{section.title}</span>
               </div>
               <ul className="m-0 flex list-none flex-col gap-1.5 px-2.5 py-0">
-                {section.rows.map((row) => (
-                  <Row
-                    key={row.id}
-                    row={row}
-                    section={section}
-                    props={props}
-                    url={row.screenshotFile ? urls[row.screenshotFile] : undefined}
-                  />
-                ))}
+                {(
+                  section.entries ?? section.rows.map((row) => ({ kind: 'note' as const, row }))
+                ).map((entry) =>
+                  entry.kind === 'page' ? (
+                    <li
+                      key={entry.key}
+                      className="flex items-center gap-1.5 px-0.5 pt-1 text-[11px] text-(--text-secondary)"
+                    >
+                      <span className="font-semibold tabular-nums">{entry.time}</span>
+                      <span className="truncate text-(--text-primary)">{entry.name}</span>
+                      {entry.address !== entry.name ? (
+                        <span className="truncate text-(--text-muted)">· {entry.address}</span>
+                      ) : null}
+                      <span aria-hidden className="h-px min-w-4 flex-1 bg-(--border-subtle)" />
+                    </li>
+                  ) : (
+                    <Row
+                      key={entry.row.id}
+                      row={entry.row}
+                      section={section}
+                      props={props}
+                      url={entry.row.screenshotFile ? urls[entry.row.screenshotFile] : undefined}
+                    />
+                  ),
+                )}
               </ul>
             </section>
           ) : null,

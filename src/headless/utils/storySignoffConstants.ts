@@ -94,6 +94,10 @@ export const FIX_REQUEST_UNMET_LABEL = 'Your request is not met'
 export const FIX_REQUEST_UNMET_TITLE = (label: string): string =>
   `${label}: your request is not met`
 
+/** A fix pass's title when it was sent findings to fix: what it fixed, by title. */
+export const FIX_FIXED_TITLE = (findings: readonly string[]): string =>
+  `Fixed: ${findings.join('; ')}`
+
 /** A fix pass's title when its story run's ledger does not say what sent it. */
 export const FIX_SENT_BY_UNKNOWN = 'Sent back to be fixed'
 

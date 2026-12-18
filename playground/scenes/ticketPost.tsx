@@ -33,7 +33,7 @@ const OFF = 'Connector write-back is off, so nothing is posted'
 const CLASSIC =
   'Write-back is disabled for a classic Jira API token: it routes by site URL. Use a scoped API token or OAuth; nothing was written'
 
-const POSTS: TicketPost = { tickets: [ticket('ENG-214')], comment: COMMENT }
+const POSTS: TicketPost = { connectionBound: true, tickets: [ticket('ENG-214')], comment: COMMENT }
 const MOVES: TicketPost = { ...POSTS, transition: 'Done' }
 
 function Note({
@@ -147,13 +147,15 @@ export const TICKET_POST_SCENES: Scene[] = [
         id: 'write-back-off',
         title: 'Write-back off',
         description: 'No comment to read, and the reason in the line.',
-        render: () => page(<Note post={{ tickets: [held('ENG-214', OFF)] }} />),
+        render: () =>
+          page(<Note post={{ connectionBound: true, tickets: [held('ENG-214', OFF)] }} />),
       },
       {
         id: 'classic-token',
         title: 'A classic token',
         description: 'The write policy’s own words, as a launch card gives them.',
-        render: () => page(<Note post={{ tickets: [held('ENG-214', CLASSIC)] }} />),
+        render: () =>
+          page(<Note post={{ connectionBound: true, tickets: [held('ENG-214', CLASSIC)] }} />),
       },
       {
         id: 'story-tickets-wait',
@@ -163,6 +165,7 @@ export const TICKET_POST_SCENES: Scene[] = [
           page(
             <Note
               post={{
+                connectionBound: true,
                 tickets: [],
                 waiting:
                   "The story's own tickets were left alone: they are written when the story is done.",

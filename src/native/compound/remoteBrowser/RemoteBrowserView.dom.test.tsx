@@ -69,6 +69,7 @@ const STATE: RemoteBrowserState = {
   sessions: [
     {
       sessionId: 's',
+      scope: 'p1',
       url: 'https://acme.dev/',
       title: 'Acme',
       holder: { kind: 'person' },

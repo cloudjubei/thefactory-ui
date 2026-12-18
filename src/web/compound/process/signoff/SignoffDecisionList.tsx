@@ -44,36 +44,41 @@ export default function SignoffDecisionList({
   return (
     <ul className="m-0 mt-1 flex list-none flex-col gap-1.5 border-t border-(--border-subtle) p-0 pt-2.5">
       {items.map((item) => (
-        <li key={item.key} className="flex flex-wrap items-center gap-2 text-[13px]">
-          <span className={`inline-flex shrink-0 ${TONE_TEXT[item.tone]}`} aria-hidden>
+        <li key={item.key} className="flex items-start gap-2 text-[13px]">
+          <span
+            className={`inline-flex h-7 shrink-0 items-center ${TONE_TEXT[item.tone]}`}
+            aria-hidden
+          >
             {item.tone === 'done' ? (
               <IconCheck className="size-4" />
             ) : (
               <IconError className="size-4" />
             )}
           </span>
-          {item.dependency ? (
-            <DependencyBullet dependency={item.dependency} interactive />
-          ) : item.label ? (
-            <IdChip kind="story">{item.label}</IdChip>
-          ) : null}
-          <span className="min-w-0 text-(--text-primary)">{item.text}</span>
-          {item.pairs.map((pair) => (
-            <PairChip
-              key={pair.key}
-              pair={pair}
-              onOpen={() => onOpenPair(pair.key)}
-              onRequestImage={onRequestImage}
-            />
-          ))}
-          {item.actions.map((action) => (
-            <ActionChip
-              key={`${action.kind}-${action.sectionId}`}
-              action={action}
-              onShowSection={onShowSection}
-              {...(onOpenStep ? { onOpenStep } : {})}
-            />
-          ))}
+          <div className="flex min-h-7 min-w-0 flex-1 flex-wrap items-center gap-2">
+            {item.dependency ? (
+              <DependencyBullet dependency={item.dependency} interactive />
+            ) : item.label ? (
+              <IdChip kind="story">{item.label}</IdChip>
+            ) : null}
+            <span className="min-w-0 flex-[1_1_12rem] text-(--text-primary)">{item.text}</span>
+            {item.pairs.map((pair) => (
+              <PairChip
+                key={pair.key}
+                pair={pair}
+                onOpen={() => onOpenPair(pair.key)}
+                onRequestImage={onRequestImage}
+              />
+            ))}
+            {item.actions.map((action) => (
+              <ActionChip
+                key={`${action.kind}-${action.sectionId}`}
+                action={action}
+                onShowSection={onShowSection}
+                {...(onOpenStep ? { onOpenStep } : {})}
+              />
+            ))}
+          </div>
         </li>
       ))}
     </ul>

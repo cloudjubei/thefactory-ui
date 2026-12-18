@@ -6,10 +6,13 @@ import type { CheckMethodRow, ReviewTab } from './checkMethodTypes'
 import {
   acceptanceCriteriaLines,
   evidenceChipForTab,
+  evidenceChipToggle,
   isEvidenceChipSelected,
+  openEvidenceChip,
   signoffAttentionItems,
   signoffEvidenceChips,
   signoffFeatureRow,
+  signoffFixSentByLine,
   signoffFeaturesDelivered,
   signoffGroupHold,
   signoffMergeHold,
@@ -19,6 +22,7 @@ import {
   signoffRecordingsProofLine,
   signoffRowsWithRecordings,
   signoffRunThrough,
+  signoffStoryRowOrder,
   signoffTryIt,
 } from './signoffPage'
 import type { ScreenPair } from './reviewEvidenceViewTypes'
@@ -404,8 +408,8 @@ describe('isEvidenceChipSelected', () => {
     ['build'],
   )
 
-  it('selects the first tab when nothing was picked', () => {
-    expect(isEvidenceChipSelected(chips[0], undefined, chips)).toBe(true)
+  it('selects nothing until the person picks a chip', () => {
+    expect(chips.some((c) => isEvidenceChipSelected(c, undefined, chips))).toBe(false)
   })
 
   it('selects chips sharing a tab together', () => {
@@ -419,6 +423,112 @@ describe('isEvidenceChipSelected', () => {
 
   it('selects nothing when there are no chips', () => {
     expect(isEvidenceChipSelected(chips[0], undefined, [])).toBe(false)
+  })
+})
+
+describe('openEvidenceChip', () => {
+  const chips = signoffEvidenceChips(
+    [row({ id: 'build' }), row({ id: 'lint', state: 'unconfigured' })],
+    [tab('build')],
+    ['build'],
+  )
+
+  it('opens nothing until a chip is picked', () => {
+    expect(openEvidenceChip(chips, undefined)).toBeUndefined()
+  })
+
+  it('opens the picked chip', () => {
+    expect(openEvidenceChip(chips, 'lint')?.key).toBe('lint')
+    expect(openEvidenceChip(chips, 'build')?.key).toBe('build')
+  })
+
+  it('opens nothing for a key no chip has', () => {
+    expect(openEvidenceChip(chips, 'gone')).toBeUndefined()
+  })
+})
+
+describe('evidenceChipToggle', () => {
+  const chips = signoffEvidenceChips(
+    [row({ id: 'build' }), row({ id: 'uitests' }), row({ id: 'lint', state: 'unconfigured' })],
+    [tab('build')],
+    ['build'],
+  )
+
+  it('opens a chip that is closed', () => {
+    expect(evidenceChipToggle('lint', undefined, chips)).toBe('lint')
+    expect(evidenceChipToggle('lint', 'build', chips)).toBe('lint')
+  })
+
+  it('closes the chip that is open', () => {
+    expect(evidenceChipToggle('lint', 'lint', chips)).toBeUndefined()
+  })
+
+  it('closes a tab from any chip that shares it', () => {
+    expect(evidenceChipToggle(chips[1].key, chips[0].key, chips)).toBeUndefined()
+  })
+
+  it('toggles a chip outside the evidence chips by its key alone', () => {
+    expect(evidenceChipToggle('extra', undefined, chips)).toBe('extra')
+    expect(evidenceChipToggle('extra', 'extra', chips)).toBeUndefined()
+  })
+})
+
+describe('signoffFixSentByLine', () => {
+  it('says what sent a fix pass back under a title that names what it fixed', () => {
+    expect(signoffFixSentByLine({ findings: ['Pins the bump'], sentBy: 'code-review' })).toBe(
+      'Sent back by the code review',
+    )
+  })
+
+  it('says nothing when the title already says what sent it back, or nothing says', () => {
+    expect(signoffFixSentByLine({ findings: [], sentBy: 'code-review' })).toBeUndefined()
+    expect(signoffFixSentByLine({ findings: ['Pins the bump'], sentBy: undefined })).toBeUndefined()
+  })
+})
+
+describe('signoffStoryRowOrder', () => {
+  const feature = (id: string, startedAt?: number) => ({ id, startedAt })
+  const fix = (id: string, startedAt: number) => ({ id, startedAt })
+  const ids = (
+    rows: ReturnType<
+      typeof signoffStoryRowOrder<
+        { id: string; startedAt: number | undefined },
+        { id: string; startedAt: number }
+      >
+    >,
+  ) => rows.map((r) => `${r.kind}:${r.kind === 'feature' ? r.feature.id : r.fix.id}`)
+
+  it('interleaves features and fix passes by when each started', () => {
+    expect(
+      ids(
+        signoffStoryRowOrder(
+          [feature('f1', 100), feature('f2', 300)],
+          [fix('x1', 200), fix('x2', 400)],
+        ),
+      ),
+    ).toEqual(['feature:f1', 'fix:x1', 'feature:f2', 'fix:x2'])
+  })
+
+  it('reads a feature’s place from its run, not the story’s order', () => {
+    expect(ids(signoffStoryRowOrder([feature('f1', 300), feature('f2', 100)], []))).toEqual([
+      'feature:f2',
+      'feature:f1',
+    ])
+  })
+
+  it('puts features with no run after the runs, in the story’s order', () => {
+    expect(
+      ids(
+        signoffStoryRowOrder([feature('f1'), feature('f2', 100), feature('f3')], [fix('x1', 200)]),
+      ),
+    ).toEqual(['feature:f2', 'fix:x1', 'feature:f1', 'feature:f3'])
+  })
+
+  it('keeps a feature ahead of a fix pass that started at the same time', () => {
+    expect(ids(signoffStoryRowOrder([feature('f1', 100)], [fix('x1', 100)]))).toEqual([
+      'feature:f1',
+      'fix:x1',
+    ])
   })
 })
 

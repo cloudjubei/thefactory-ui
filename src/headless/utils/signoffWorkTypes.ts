@@ -32,7 +32,7 @@ export type SignoffWorkRole = {
 export type SignoffWork = {
   steps: SignoffWorkStep[]
   workMs: number
-  /** Every park those runs sat in — waiting for a person, never work. */
+  /** Every park those runs sat in, each once — waiting for a person, never work. */
   waitingMs: number
   roles: SignoffWorkRole[]
   cost: CostSource | undefined

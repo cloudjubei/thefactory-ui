@@ -1,5 +1,5 @@
 import type { ChatAppNoteTarget } from 'thefactory-tools/types'
-import type { AppPageMark, AttachmentPlace } from './appNotesTypes'
+import type { AppNote, AppPageMark, AttachmentPlace } from './appNotesTypes'
 import type {
   AttachmentFileNotes,
   AttachmentPointingAdapter,
@@ -11,7 +11,7 @@ import type { RemoteBrowserAgentActivity } from './remoteBrowserTypes'
 /**
  * The notes a viewer draws over the media at the place it shows (a page, a moment, the image):
  * each with the badge its row reads (the composer's number, or the agent's among its own reply's),
- * as boxes in the viewer's own pixels. None until the media has a size. Pure.
+ * as boxes in the viewer's own pixels; the notes already sent come after, dimmed. None until the media has a size. Pure.
  */
 export function attachmentMarksOf(
   notes: AttachmentFileNotes,
@@ -21,8 +21,10 @@ export function attachmentMarksOf(
 ): AppPageMark[] {
   if (!adapter || shown.drawnWidth <= 0 || shown.drawnHeight <= 0) return []
   const rows = new Map([...notes.mine, ...notes.agent].map((row) => [row.id, row]))
-  return notes.drawn.flatMap((note) => {
-    const row = rows.get(note.id)
+  const earlierRows = new Map((notes.earlier?.rows ?? []).map((row) => [row.id, row]))
+  return attachmentDrawnNotes(notes).flatMap((note) => {
+    const earlier = earlierRows.get(note.id)
+    const row = rows.get(note.id) ?? earlier
     if (!row) return []
     return note.targets.flatMap((target) => {
       const box = adapter.boxOf(target, place, shown)
@@ -34,11 +36,17 @@ export function attachmentMarksOf(
               agent: row.agent,
               kind: target.kind === 'element' ? ('element' as const) : ('area' as const),
               box,
+              ...(earlier ? { dimmed: true as const } : {}),
             },
           ]
         : []
     })
   })
+}
+
+/** Every note a viewer draws on the file: the new ones, then those already sent (dimmed). Pure. */
+export function attachmentDrawnNotes(notes: AttachmentFileNotes): AppNote[] {
+  return [...notes.drawn, ...(notes.earlier?.drawn ?? [])]
 }
 
 /**

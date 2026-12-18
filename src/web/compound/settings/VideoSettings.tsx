@@ -161,6 +161,7 @@ export function VideoSettingsPanel({
       {view?.ready ? (
         <p className="m-0 text-xs text-(--text-secondary)">{VIDEO_SETUP_TEXT.offline}</p>
       ) : null}
+      <p className="m-0 text-xs text-(--text-muted)">{VIDEO_SETUP_TEXT.ffmpegLicence}</p>
     </div>
   )
 }

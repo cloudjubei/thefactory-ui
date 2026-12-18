@@ -10,9 +10,11 @@ import { ATTACHED_HTML_SETTING_LABELS } from 'thefactory-tools/constants'
 import { attachmentFileOf, attachmentPlaceOf } from '../../src/headless/utils/attachmentPointing'
 import type {
   AttachmentFile,
+  AttachmentEarlierNotes,
   AttachmentFileNotes,
 } from '../../src/headless/utils/attachmentPointingTypes'
 import type { AttachedHtmlFrameState } from '../../src/headless/utils/attachedHtmlFrameTypes'
+import { attachmentEarlierNotes } from '../../src/headless/utils/attachmentEarlierNotes'
 import { NOTES_PANEL_START } from '../../src/headless/utils/notesPanelConstants'
 import { sentNoteFileNotes } from '../../src/headless/utils/sentNoteOpening'
 import type {
@@ -79,6 +81,12 @@ import {
   type AttachmentSceneState,
 } from './attachmentPointingFixtures'
 import { AttachmentSceneApi } from './attachmentSceneApi'
+import {
+  ATTACHMENT_SCENE_POINT_AGAIN_NEW,
+  ATTACHMENT_SCENE_POINT_AGAIN_SENT,
+  ATTACHMENT_SCENE_RECORDING_FILE,
+  ATTACHMENT_SCENE_RECORDING_NOTES,
+} from './attachmentPart4Fixtures'
 import { OnFixtures } from './onFixtures'
 import {
   ATTACHMENT_SCENE_SIGN_OFF_ROUTES,
@@ -167,6 +175,8 @@ type ViewerSceneProps = {
   sidebar?: boolean
   pagesStart?: PdfPageViewerStart
   frame?: AttachedHtmlFrameState
+  /** Pointing again from a sent note: the notes already sent on the file. */
+  earlier?: AttachmentEarlierNotes
   socket?: AppNoteSocket
   loadPages?: PdfPagesLoader
   /** The chat beside the viewer; none draws the viewer alone. */
@@ -190,6 +200,7 @@ function ViewerScene({
   sidebar = true,
   pagesStart,
   frame,
+  earlier,
   socket,
   loadPages = LOAD_PAGES,
   chat,
@@ -212,6 +223,7 @@ function ViewerScene({
     ...(frame ? { frame } : {}),
     ...(socket ? { socket } : {}),
     ...(messageNotes ? { messageNotes } : {}),
+    ...(earlier ? { earlier } : {}),
   })
   const bar = (
     <AttachmentPointingBar
@@ -219,6 +231,7 @@ function ViewerScene({
       where={where}
       onClose={() => setOn(false)}
       onBackToFile={() => {}}
+      onOpenHere={() => {}}
       placement={full ? 'top' : 'bottom'}
     />
   )
@@ -239,6 +252,7 @@ function ViewerScene({
       {...(panelNotes ? { panelNotes } : {})}
       onWhere={setWhere}
       htmlHost={NO_FRAME_HOST}
+      onOpenHere={() => {}}
       loadPages={loadPages}
       initialSidebar={sidebar}
       {...(text !== undefined ? { text } : {})}
@@ -871,4 +885,57 @@ function PhonePointScene({ kind }: { kind: 'image' | 'video' | 'pdf' | 'html' })
 /** Point at it on a phone in the web client: the bar a dock under the file, Chat · notes on it. */
 export function renderAttachmentPhonePointWeb(kind: 'image' | 'video' | 'pdf' | 'html'): ReactNode {
   return <PhonePointScene kind={kind} />
+}
+
+/** A recording of the in-app browser: the page strip under the scrubber, page lines in the notes, `Mark · Pricing` rows. */
+export function renderAttachmentRecordingPagesWeb(): ReactNode {
+  return (
+    <ViewerScene
+      kind="video"
+      attachment={ATTACHMENT_SCENE_RECORDING_FILE}
+      notes={ATTACHMENT_SCENE_RECORDING_NOTES}
+      pointing
+      shown="pinned"
+      initialPlace={{ timeSec: 12 }}
+      chat={<div />}
+    />
+  )
+}
+
+function PointAgainScene() {
+  const earlier = useMemo(
+    () =>
+      attachmentEarlierNotes([ATTACHMENT_SCENE_POINT_AGAIN_SENT], ATTACHMENT_SCENE_FILES.html.file),
+    [],
+  )
+  return (
+    <ViewerScene
+      kind="html"
+      notes={ATTACHMENT_SCENE_POINT_AGAIN_NEW}
+      pointing
+      shown="pinned"
+      earlier={earlier}
+      chat={
+        <div className="flex flex-col items-end gap-2">
+          <div className="rounded-2xl bg-(--accent-primary) px-3 py-1.5 text-[13px] text-(--text-on-accent)">
+            {ATTACHMENT_SCENE_POINT_AGAIN_SENT.content}
+          </div>
+          <SentAppNotes
+            notes={ATTACHMENT_SCENE_POINT_AGAIN_SENT.appNotes ?? []}
+            getPictureUrl={attachmentScenePictureUrl}
+            align="end"
+            onOpenNote={() => {}}
+            {...(ATTACHMENT_SCENE_POINT_AGAIN_SENT.appNotes?.[0]
+              ? { openNoteId: ATTACHMENT_SCENE_POINT_AGAIN_SENT.appNotes[0].id }
+              : {})}
+          />
+        </div>
+      }
+    />
+  )
+}
+
+/** Pointing again from a sent note: the new note numbered from 1, the earlier ones faded under Earlier, their marks dimmed. */
+export function renderAttachmentPointAgainWeb(): ReactNode {
+  return <PointAgainScene />
 }

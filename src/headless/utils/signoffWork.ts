@@ -112,7 +112,9 @@ function scopedRuns(scope: SignoffWorkScope): StorySignoffProcessRun[] {
  * feature's latest run, each fix pass, and the story run's own steps (its
  * nested runs count in their own totals, its gates are waiting): every step's
  * work by name with where it went, a checks step's all checks; every park as
- * waiting; and the spend by the agent role whose steps ran it, with how many
+ * waiting, once — a nested run's waiting is already in the run it is nested
+ * under, which parks while it parks, and a wait for a turn behind the host's
+ * checks is no wait for a person; and the spend by the agent role whose steps ran it, with how many
  * agent runs each started. Undefined when no run carries totals. Pure.
  */
 export function signoffWorkOf(scope: SignoffWorkScope | undefined): SignoffWork | undefined {
@@ -125,9 +127,12 @@ export function signoffWorkOf(scope: SignoffWorkScope | undefined): SignoffWork 
   let waitingMs = 0
   let agentRuns = 0
   const allModels: RunModel[] = []
+  const counted = new Set(runs.map((r) => r.id))
   for (const run of runs) {
     const totals = run.totals!
-    waitingMs += totals.time?.waitingMs ?? 0
+    if (!run.parentRunId || !counted.has(run.parentRunId)) {
+      waitingMs += Math.max(0, (totals.time?.waitingMs ?? 0) - (totals.time?.queuedMs ?? 0))
+    }
     for (const step of run.plan.steps) {
       if (SIGNOFF_UNCOUNTED_STEP_KINDS.includes(step.kind)) continue
       const stepTotals = totals.steps[step.id]

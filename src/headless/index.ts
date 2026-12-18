@@ -1522,6 +1522,7 @@ export {
 export { CAPTURE_SAME_CODE_LABEL, VIDEO_PAIRS_COPY } from './utils/verifyProofConstants'
 export {
   EMPTY_SIGNOFF_SECTION,
+  FIX_FIXED_TITLE,
   SIGNOFF_LOAD_FAILED,
   SIGNOFF_LOADING,
 } from './utils/storySignoffConstants'
@@ -1600,15 +1601,29 @@ export type {
   SignoffWorkScope,
   SignoffWorkStep,
 } from './utils/signoffWorkTypes'
-export { signoffSpecCriteria } from './utils/signoffSpec'
 export {
+  signoffAskedDelivered,
+  signoffFeatureScope,
+  signoffFollowUpFile,
+  signoffFollowUpsView,
+  signoffSpecCriteria,
+} from './utils/signoffSpec'
+export {
+  SIGNOFF_FOLLOW_UP_TITLE,
+  SIGNOFF_FOLLOW_UPS_LINE,
+  SIGNOFF_FOLLOW_UPS_SETTLED,
   SIGNOFF_SPEC_CRITERIA_CAPTION,
   SIGNOFF_SPEC_MOVED,
   SIGNOFF_SPEC_CRITERIA_CHIP,
   SIGNOFF_SPEC_DESCRIPTION_LINES,
   SIGNOFF_SPEC_DESCRIPTION_TOGGLE,
 } from './utils/signoffSpecConstants'
-export type { SignoffSpecCriteriaGroup } from './utils/signoffSpecTypes'
+export type {
+  SignoffFeatureScope,
+  SignoffFollowUpRow,
+  SignoffFollowUpsView,
+  SignoffSpecCriteriaGroup,
+} from './utils/signoffSpecTypes'
 export { acceptanceOutsideByCriterion, acceptanceOutsideRows } from './utils/acceptanceOutsideView'
 export { useAcceptanceOutsideRows } from './hooks/useAcceptanceOutsideRows'
 export {
@@ -1653,6 +1668,7 @@ export {
   signoffReportView,
 } from './utils/signoffReport'
 export type {
+  NeedsYouSectionView,
   ReportPreviewTile,
   ReportProofRow,
   ReportSectionView,
@@ -1679,7 +1695,9 @@ export type {
 export {
   acceptanceCriteriaLines,
   evidenceChipForTab,
+  evidenceChipToggle,
   isEvidenceChipSelected,
+  openEvidenceChip,
   signoffAttentionItems,
   signoffEvidenceChips,
   signoffProofRecordings,
@@ -1689,15 +1707,18 @@ export {
   signoffRowsWithRecordings,
   signoffFeatureRow,
   signoffFeaturesDelivered,
+  signoffFixSentByLine,
   signoffGroupHold,
   signoffMergeHold,
   signoffProofChips,
   signoffRequestOutcome,
+  signoffStoryRowOrder,
 } from './utils/signoffPage'
 export {
   SIGNOFF_APPROVE_LABEL,
   SIGNOFF_CANCEL_LABEL,
   SIGNOFF_DECISION_LABEL,
+  SIGNOFF_EVIDENCE_PICK_HINT,
   SIGNOFF_GROUP_CHIP_LABEL,
   SIGNOFF_GROUP_CHIP_TITLE,
   SIGNOFF_REJECT_CONFIRM,
@@ -1714,6 +1735,7 @@ export type {
   SignoffMergeHoldLeg,
   SignoffProofChip,
   SignoffRequestOutcome,
+  SignoffStoryRow,
 } from './utils/signoffPageTypes'
 export {
   processStageChips,
@@ -2499,6 +2521,7 @@ export {
   filesBesideRecordings,
   recordingClips,
   recordingDraftLine,
+  recordingLengthOf,
   recordingAppNotesOf,
   recordingRefsOf,
   recordingSentLine,
@@ -3454,6 +3477,8 @@ export {
   processPublishEditsChanged,
   processPublishView,
   processPublishBringInBase,
+  processSignOffAnswerHolds,
+  processSignOffBaseBesideAnswers,
   processSignOffBaseRows,
   processRunPublishesNow,
 } from './utils/processDelivery'
@@ -3704,6 +3729,7 @@ export type {
   AppPageMark,
   AppPagePointing,
   AppPointing,
+  AppPointingRecording,
   AppPointingCaptureHost,
   AppPointingMode,
   AppPointingOptions,
@@ -4223,13 +4249,30 @@ export type {
   LaunchManagerViewInput,
 } from './utils/launchManagerTypes'
 export type { ProcessManagerLimitKey } from 'thefactory-tools/types'
-export { processManagerBudgetView } from './utils/processManagerBudgetView'
+export {
+  processManagerBudgetView,
+  processManagerHandedOverLine,
+  processManagerLimitAmount,
+} from './utils/processManagerBudgetView'
 export * from './utils/processManagerBudgetViewConstants'
 export type {
   ProcessManagerBudgetRow,
   ProcessManagerBudgetView,
-  RunPageTab,
 } from './utils/processManagerBudgetViewTypes'
+export {
+  processManagerRaiseDraft,
+  processManagerRaiseRows,
+  processManagerRaisedLimits,
+  processManagerSavesIn,
+  stepProcessManagerLimit,
+} from './utils/processManagerRaise'
+export * from './utils/processManagerRaiseConstants'
+export type {
+  ProcessManagerLimitsState,
+  ProcessManagerRaise,
+  ProcessManagerRaiseRow,
+} from './utils/processManagerRaiseTypes'
+export { useRunManagerLimits, type UseRunManagerLimits } from './hooks/useRunManagerLimits'
 export { useLaunchManager, type UseLaunchManager } from './hooks/useLaunchManager'
 export { readEffectiveManagerDefaults } from './api/managerDefaultsApi'
 export type { ProcessManagerAutonomy, ProcessRunStopHolder } from 'thefactory-tools/types'
@@ -4739,6 +4782,7 @@ export type {
 } from './utils/processParkNoteTypes'
 export {
   parkAnswerIsMinor,
+  parkAnswersHeldReasons,
   parkAnswerRetryPickStart,
   parkAnswerTakesOptionalNote,
   parkOwnAnswerChoice,
@@ -4754,10 +4798,17 @@ export {
 } from './utils/processPreExistingBreakView'
 export { PRE_EXISTING_BREAK_COPY } from './utils/processPreExistingBreakViewConstants'
 export type { PreExistingBreakView } from './utils/processPreExistingBreakViewTypes'
-export { signoffCarriedView } from './utils/processSignoffCarriedView'
+export {
+  signoffCanTry,
+  signoffCarriedPlaced,
+  signoffCarriedView,
+} from './utils/processSignoffCarriedView'
 export { SIGNOFF_CARRIED_COPY } from './utils/processSignoffCarriedViewConstants'
 export type {
+  SignoffCanTryInput,
+  SignoffCarriedPlaced,
   SignoffCarriedRun,
+  SignoffCarriedSection,
   SignoffCarriedView,
   SignoffLeftOutRow,
   SignoffPointsGroup,
@@ -4768,7 +4819,11 @@ export {
   PARK_MINOR_CHOICES,
   PARK_ANSWER_CONFIRM,
 } from './utils/processParkAnswersConstants'
-export type { ParkAnswerView, ParkAnswersView } from './utils/processParkAnswersTypes'
+export type {
+  ParkAnswerHolds,
+  ParkAnswerView,
+  ParkAnswersView,
+} from './utils/processParkAnswersTypes'
 export {
   optimisticAnsweredRun,
   optimisticMirrorRun,
@@ -5741,8 +5796,13 @@ export type {
   RunSignOffAttachmentsState,
   RunSignOffAttachmentsView,
 } from './utils/runSignOffAttachmentsTypes'
-export { signOffBaseStandingRow } from './utils/signOffBaseStanding'
 export {
+  signOffApproveHolds,
+  signOffBaseRowBesideAnswers,
+  signOffBaseStandingRow,
+} from './utils/signOffBaseStanding'
+export {
+  SIGN_OFF_APPROVE_HELD,
   SIGN_OFF_BASE_STANDING_COPY,
   SIGN_OFF_BASE_STANDING_TONES,
   SIGN_OFF_PUSHED_COPY,
@@ -5755,6 +5815,7 @@ export type {
   SignOffBringInBase,
   SignOffProofBaseRow,
   SignOffPushedRow,
+  SignOffRepoBaseStanding,
 } from './utils/signOffBaseStandingTypes'
 export { useRunWalkthrough, type UseRunWalkthrough } from './hooks/useRunWalkthrough'
 export { loomLinkProblem, loomWalkthroughView } from './utils/runWalkthrough'
@@ -6110,7 +6171,7 @@ export type {
 } from './utils/processOpenWorkTypes'
 export { launchOverlapView } from './utils/launchOverlap'
 export type { LaunchOverlapView } from './utils/launchOverlapTypes'
-export { signoffOutsideScopeLine } from './utils/signoffOutsideScope'
+export { signoffOutsideScopeFiles } from './utils/signoffOutsideScope'
 export {
   attemptUiImpactNote,
   reviewUiImpactNote,
@@ -6126,7 +6187,7 @@ export {
   UI_IMPACT_SHOWS_LABEL,
 } from './utils/uiImpactViewConstants'
 export type { ScreensDecisionNote, UiImpactNote, UiImpactTone } from './utils/uiImpactViewTypes'
-export type { ChangeScreensDecision } from 'thefactory-tools/types'
+export type { ChangeScreensDecision, ChangeScreensNeed } from 'thefactory-tools/types'
 // The process engine's pure readers, re-exported so apps reach them through
 // `thefactory-ui` rather than importing `thefactory-tools` directly. They must
 // agree with the driver's own derivation — `processStepStates` projects a run
@@ -6176,6 +6237,7 @@ export {
   runNeedsYouProvingCard,
   runNeedsYouResolveAction,
   runNeedsYouView,
+  runOpenDecision,
 } from './utils/runNeedsYouView'
 export { needsYouReferenceView } from './utils/needsYouReference'
 export { NEEDS_YOU_LINK_PARAM, NEEDS_YOU_REFERENCE_COPY } from './utils/needsYouReferenceConstants'
@@ -6807,11 +6869,24 @@ export {
   processWorkBranchChangeRows,
 } from './utils/processWorkBranchChangesView'
 export type { ProcessWorkBranchChangeRow } from './utils/processWorkBranchChangesView'
-export { processDroppedChangeRows } from './utils/processDroppedChange'
+export { processDroppedChangeGroups } from './utils/processDroppedChange'
 export {
-  PROCESS_DROPPED_CHANGE_LABEL,
+  PROCESS_DROPPED_CHANGE_KEPT,
   PROCESS_DROPPED_CHANGE_WHO,
 } from './utils/processDroppedChangeConstants'
+export type {
+  ProcessDroppedChangeFile,
+  ProcessDroppedChangeGroup,
+} from './utils/processDroppedChangeTypes'
+export { signoffDetailsView } from './utils/signoffDetails'
+export { SIGNOFF_DETAILS_COPY } from './utils/signoffDetailsConstants'
+export type {
+  SignoffDetailsInput,
+  SignoffDetailsRow,
+  SignoffDetailsRowKey,
+  SignoffDetailsSection,
+  SignoffDetailsView,
+} from './utils/signoffDetailsTypes'
 export type {
   CommitReceiptFile,
   CommitReceiptView,
@@ -7399,6 +7474,7 @@ export {
   pickRing,
   shortSelector,
   shownSession,
+  remoteBrowserBarName,
   stagedAppNote,
   toChatAppNote,
   toPagePoint,
@@ -7428,7 +7504,31 @@ export {
   REMOTE_BROWSER_PICK_RING_PX,
   REMOTE_BROWSER_RESIZE_AFTER_MS,
   REMOTE_BROWSER_TEXT,
+  REMOTE_BROWSER_LOCAL_ADDRESS_CODE,
+  REMOTE_BROWSER_RECORDING_IDLE,
+  REMOTE_BROWSER_RECORDING_MAX_SEC,
+  REMOTE_BROWSER_RECORDING_WARN_LEFT_MS,
+  REMOTE_BROWSER_RECORDING_TICK_MS,
+  REMOTE_BROWSER_RECORDING_CAP_SLACK_SEC,
 } from './utils/remoteBrowserConstants'
+export {
+  remoteBrowserBarRecording,
+  remoteBrowserLocalRefusalOf,
+  remoteBrowserRecordingCapped,
+  remoteBrowserRecordingNotice,
+  remoteBrowserRecordingPill,
+} from './utils/remoteBrowserRecording'
+export { useRemoteBrowserRecordingPill } from './hooks/useRemoteBrowserRecordingPill'
+export {
+  momentWithPage,
+  notesPageEntries,
+  recordingPageName,
+  recordingPageStrip,
+} from './utils/recordingPages'
+export { RECORDING_PAGES_TEXT } from './utils/recordingPagesConstants'
+export type * from './utils/recordingPagesTypes'
+export { attachmentEarlierNotes } from './utils/attachmentEarlierNotes'
+export { attachmentDrawnNotes } from './utils/attachmentViewerMarks'
 export type * from './utils/remoteBrowserTypes'
 export { normalizeAddress, shortAddress } from './utils/webAddress'
 export { remoteBrowserMarks } from './utils/remoteBrowserMarks'
@@ -7516,6 +7616,7 @@ export {
   appPointingModesOf,
   attachmentFileNotes,
   attachmentFileOf,
+  attachmentWithPagesVisited,
   attachmentLinesTarget,
   attachmentNoteSource,
   attachmentNoteTicks,
@@ -7544,7 +7645,7 @@ export type * from './utils/attachmentPointingTypes'
 export { attachmentTileOf } from './utils/attachmentTile'
 export { appNoteGroups } from './utils/appNoteGroups'
 export type * from './utils/appNoteGroupsTypes'
-export { nextNotesPanel, notesPanelView } from './utils/notesPanel'
+export { attachmentNotesPanelNotes, nextNotesPanel, notesPanelView } from './utils/notesPanel'
 export { NOTES_PANEL_START, NOTES_PANEL_TEXT } from './utils/notesPanelConstants'
 export type * from './utils/notesPanelTypes'
 export { useNotesPanel, useNotesPanelShownNote, type UseNotesPanel } from './hooks/useNotesPanel'
@@ -7552,6 +7653,7 @@ export { sentNoteFileNotes, sentNoteOpening } from './utils/sentNoteOpening'
 export type * from './utils/sentNoteOpeningTypes'
 export {
   agentPageNow,
+  chatFileEarlierNotes,
   chatFilePointable,
   composerNoteChatOpening,
   messageClock,

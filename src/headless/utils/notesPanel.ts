@@ -1,7 +1,11 @@
 import { NOTES_EDGE_SWIPE, NOTES_PANEL_TEXT } from './notesPanelConstants'
+import { notesPageEntries } from './recordingPages'
+import type { AttachmentFile, AttachmentFileNotes } from './attachmentPointingTypes'
+import { attachmentDrawnNotes } from './attachmentViewerMarks'
 import type {
   NotesPanelEvent,
   NotesPanelInput,
+  NotesPanelNotes,
   NotesPanelSection,
   NotesPanelState,
   NotesPanelView,
@@ -59,7 +63,25 @@ function sectionsOf(state: NotesPanelState, input: NotesPanelInput): NotesPanelS
       : focus.author === 'agent'
         ? [agent]
         : [yours('sent')]
-  return all.filter((section) => section.rows.length > 0)
+  const earlier: NotesPanelSection[] =
+    focus.kind === 'file' && input.earlier?.length
+      ? [
+          {
+            id: 'earlier',
+            title: NOTES_PANEL_TEXT.earlier(input.earlier.length),
+            rows: input.earlier,
+            editable: false,
+            agent: false,
+            faded: true,
+          },
+        ]
+      : []
+  const pages = input.pages
+  return [...all.filter((section) => section.rows.length > 0), ...earlier].map((section) =>
+    pages?.visited.length
+      ? { ...section, entries: notesPageEntries(section.rows, pages.notes, pages.visited) }
+      : section,
+  )
 }
 
 function moreOf(state: NotesPanelState, input: NotesPanelInput): string | null {
@@ -80,7 +102,9 @@ function moreOf(state: NotesPanelState, input: NotesPanelInput): string | null {
  */
 export function notesPanelView(state: NotesPanelState, input: NotesPanelInput): NotesPanelView {
   const sections = sectionsOf(state, input)
-  const count = sections.reduce((sum, section) => sum + section.rows.length, 0)
+  const count = sections
+    .filter((section) => !section.faded)
+    .reduce((sum, section) => sum + section.rows.length, 0)
   const shown = input.phone && state.shown === 'pinned' ? 'revealed' : state.shown
   const focus = state.focus
   return {
@@ -106,7 +130,7 @@ export function notesPanelView(state: NotesPanelState, input: NotesPanelInput): 
     hideLabel: NOTES_PANEL_TEXT.hide,
     sections,
     selectedNoteId: state.selectedNoteId,
-    empty: count === 0 ? NOTES_PANEL_TEXT.empty : null,
+    empty: sections.length === 0 ? NOTES_PANEL_TEXT.empty : null,
     more: moreOf(state, input),
   }
 }
@@ -139,4 +163,28 @@ export function attachmentEdgeSwipeOpens(startX: number, dx: number, width: numb
 /** A swipe right across the slid-over notes, far enough and more across than down, hides them. Pure. */
 export function notesSwipeHides(dx: number, dy: number): boolean {
   return dx >= NOTES_EDGE_SWIPE.distancePx && Math.abs(dx) > Math.abs(dy)
+}
+
+/**
+ * What a viewer's notes panel lists: a sent message's own notes when one opened it, else the
+ * file's (the composer's, the agent's, and those already sent while pointing again); on a
+ * recording of the in-app browser, the pages it visited between them. Pure.
+ */
+export function attachmentNotesPanelNotes(
+  fileNotes: AttachmentFileNotes,
+  attachment: AttachmentFile,
+  message?: NotesPanelNotes,
+): NotesPanelNotes {
+  const visited = attachment.pagesVisited
+  const pages = visited?.length
+    ? { pages: { visited, notes: attachmentDrawnNotes(fileNotes) } }
+    : {}
+  if (message) return { ...message, ...pages }
+  return {
+    mine: fileNotes.mine,
+    agent: fileNotes.agent,
+    elsewhere: fileNotes.elsewhere,
+    ...(fileNotes.earlier ? { earlier: fileNotes.earlier.rows } : {}),
+    ...pages,
+  }
 }

@@ -21,6 +21,7 @@ vi.mock('react-native', () => ({
   Text: ({ children }: { children: ReactNode }) => <span>{children}</span>,
 }))
 vi.mock('nativewind', () => ({ useColorScheme: () => ({ colorScheme: 'light' }) }))
+vi.mock('../../Markdown', () => ({ default: ({ text }: { text: string }) => text }))
 vi.mock('../../../primitives/BottomSheet', () => ({
   default: ({ isOpen, children }: { isOpen: boolean; children: ReactNode }) =>
     isOpen ? <div role="dialog">{children}</div> : null,

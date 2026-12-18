@@ -88,3 +88,6 @@ export type SignoffRequestOutcome = {
   /** The before/after pairs its verify counted — each opens the pair viewer. */
   pairs: ScreenPair[]
 }
+
+/** One row of the story card: a feature or one of the story's fix passes. */
+export type SignoffStoryRow<F, X> = { kind: 'feature'; feature: F } | { kind: 'fix'; fix: X }

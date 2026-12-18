@@ -55,6 +55,28 @@ function pointing(overrides: Partial<AppPointing> = {}): AppPointing {
 }
 
 describe('native AppPointingBar', () => {
+  it('offers Record and says why a recording stopped from the page it points at, wide and on a phone', () => {
+    const onRecord = vi.fn()
+    const website = { kind: 'website' as const, url: 'https://acme.dev/' }
+    const recording = pointing({ source: website, name: 'Website', recording: { onRecord } })
+    const wide = render(<AppPointingBar pointing={recording} />)
+    fireEvent.click(wide.getByLabelText('Record this page'))
+    expect(onRecord).toHaveBeenCalledOnce()
+    wide.unmount()
+    const phone = render(<AppPointingBar pointing={recording} compact onShowChat={vi.fn()} />)
+    fireEvent.click(phone.getByLabelText('Record this page'))
+    expect(onRecord).toHaveBeenCalledTimes(2)
+    phone.unmount()
+    const capped = pointing({
+      source: website,
+      name: 'Website',
+      recording: { notice: 'Stopped at 10:00, the longest a recording runs.' },
+    })
+    const stopped = render(<AppPointingBar pointing={capped} />)
+    expect(stopped.getByText('Stopped at 10:00, the longest a recording runs.')).toBeTruthy()
+    expect(stopped.queryByLabelText('Record this page')).toBeNull()
+  })
+
   it('on a phone: dock modes, the chat with its notes, and the red Close', () => {
     const bar = pointing()
     const chat = vi.fn()

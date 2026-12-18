@@ -23,10 +23,12 @@ import {
   attachmentPointingFirstMode,
   attachmentPointingModes,
   attachmentPointingPlace,
+  attachmentWithPagesVisited,
 } from '../utils/attachmentPointing'
 import { attachedHtmlNoteSource } from '../utils/attachedHtmlFrame'
 import type { AttachedHtmlFrameState } from '../utils/attachedHtmlFrameTypes'
 import type {
+  AttachmentEarlierNotes,
   AttachmentFile,
   AttachmentFileNotes,
   AttachmentLeftFile,
@@ -42,6 +44,7 @@ import type {
   RemoteBrowserAgentActivity,
   RemoteBrowserAgentActivityEvent,
 } from '../utils/remoteBrowserTypes'
+import { momentWithPage } from '../utils/recordingPages'
 import { useLiveAgentAppNoteChanges } from './useLiveAgentAppNotes'
 
 /** A file's signed address as the viewer loads it. */
@@ -83,6 +86,11 @@ export type UseAttachmentPointingOptions = {
    * never touched by them.
    */
   messageNotes?: AttachmentFileNotes
+  /**
+   * Pointing again from a sent note (`chatFileEarlierNotes`): the notes already sent on the file,
+   * listed faded under Earlier and drawn dimmed, never mixed with the new ones.
+   */
+  earlier?: AttachmentEarlierNotes
 }
 
 /** What a viewer of one attached file draws and does, pointing or not. */
@@ -151,7 +159,7 @@ function kindOfMode(mode: AppPointingMode, target: ChatAppNoteTarget): ChatAppNo
  * uses, on the file (or where an HTML file went).
  */
 export function useAttachmentPointing(options: UseAttachmentPointingOptions): AttachmentPointing {
-  const { attachment, context, socket } = options
+  const { context, socket } = options
   const app = useOptionalApi()
   const usedSocket = socket ?? app?.ws
   const chatKey = getChatContextKey(context)
@@ -160,8 +168,15 @@ export function useAttachmentPointing(options: UseAttachmentPointingOptions): At
   const [media, setMedia] = useState<AttachmentMediaState>(
     options.fixedMedia ? { status: 'ready', media: options.fixedMedia } : { status: 'loading' },
   )
+  const answered = media.status === 'ready' ? media.media.pagesVisited : undefined
+  const attachment = useMemo(
+    () => attachmentWithPagesVisited(options.attachment, answered),
+    [options.attachment, answered],
+  )
+  const attachmentRef = useRef(attachment)
+  attachmentRef.current = attachment
   const [place, setPlace] = useState<AttachmentPlace>(options.initialPlace ?? {})
-  const [mode, setModeState] = useState<AppPointingMode>(
+  const [chosenMode, setModeState] = useState<AppPointingMode>(
     options.pointing ? attachmentPointingFirstMode(attachment) : 'browse',
   )
   const [draft, setDraft] = useState<AttachmentNoteDraft | null>(null)
@@ -236,15 +251,23 @@ export function useAttachmentPointing(options: UseAttachmentPointingOptions): At
   const pointingPlace = attachmentPointingPlace(attachment, sourceOf(options))
   const leftFile = !!pointingPlace.left
   const messageNotes = options.messageNotes
+  const earlier = options.earlier
   const notes = useMemo(() => {
     const onFile = messageNotes ?? attachmentFileNotes(options.notes, agentReplies, attachment.file)
-    return leftFile ? { ...onFile, drawn: [] } : onFile
-  }, [messageNotes, options.notes, agentReplies, attachment.file, leftFile])
+    const withEarlier = earlier ? { ...onFile, earlier } : onFile
+    return leftFile
+      ? {
+          ...withEarlier,
+          drawn: [],
+          ...(earlier ? { earlier: { ...earlier, drawn: [] } } : {}),
+        }
+      : withEarlier
+  }, [messageNotes, options.notes, agentReplies, attachment.file, leftFile, earlier])
 
   const showNote = (id: string) => {
-    const shown = latest.current.messageNotes?.drawn ?? [
-      ...latest.current.notes,
-      ...agentReplies.flat(),
+    const shown = [
+      ...(latest.current.messageNotes?.drawn ?? [...latest.current.notes, ...agentReplies.flat()]),
+      ...(latest.current.earlier?.drawn ?? []),
     ]
     const note = shown.find((one) => one.id === id)
     if (!note || note.source?.kind !== 'attachment' || note.source.file !== attachment.file) return
@@ -281,7 +304,13 @@ export function useAttachmentPointing(options: UseAttachmentPointingOptions): At
     })
   }, [usedSocket, chatKey, attachment.file])
 
-  const modes = useMemo(() => attachmentPointingModes(attachment), [attachment])
+  const modes = useMemo(
+    () => attachmentPointingModes(attachment, !leftFile),
+    [attachment, leftFile],
+  )
+  const mode = modes.some((entry) => entry.value === chosenMode)
+    ? chosenMode
+    : (modes.find((entry) => entry.value !== 'browse')?.value ?? 'browse')
   const setMode = (next: AppPointingMode) => {
     if (!modes.some((entry) => entry.value === next)) return
     setDraft(null)
@@ -301,7 +330,7 @@ export function useAttachmentPointing(options: UseAttachmentPointingOptions): At
     current.onChangeNotes(
       withAppNote(current.notes, {
         projectId: current.projectId,
-        target: draft.target,
+        target: momentWithPage(draft.target, attachmentRef.current.pagesVisited),
         comment,
         source: sourceOf(current),
         kind: draftKind.current,

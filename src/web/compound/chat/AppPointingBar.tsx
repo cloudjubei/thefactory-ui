@@ -1,5 +1,8 @@
 import { useState, type ReactNode } from 'react'
-import { REMOTE_BROWSER_AGENT_TEXT } from '../../../headless/utils/remoteBrowserConstants'
+import {
+  REMOTE_BROWSER_AGENT_TEXT,
+  REMOTE_BROWSER_TEXT,
+} from '../../../headless/utils/remoteBrowserConstants'
 import {
   appNoteSourceAddress,
   appPointingHint,
@@ -21,6 +24,8 @@ import {
 } from '../../icons'
 import SegmentedControl from '../../primitives/SegmentedControl'
 import { Switch } from '../../primitives/Switch'
+import RecordButton from '../reportIssue/RecordButton'
+import RemoteBrowserRecordingNotice from '../remoteBrowser/RemoteBrowserRecordingNotice'
 
 export type AppPointingBarProps = {
   pointing: AppPointing
@@ -36,11 +41,11 @@ export type AppPointingBarProps = {
   where?: string
   /** The modes offered, of those the page allows; all of them when left out. */
   modes?: readonly AppPointingMode[]
-  /** Beside the modes: Record, while reporting an issue. */
+  /** Beside the modes (beside Close on a phone): Record, while reporting an issue; the in-app browser's comes from `pointing.recording`. */
   actions?: ReactNode
   /** At the end of the modes' row: Open in Assistant, while reporting an issue. */
   trailing?: ReactNode
-  /** Instead of the mode's hint: a fix-it the person needs first. */
+  /** Instead of the mode's hint (under the title on a phone): a fix-it; why a page's recording stopped comes from `pointing.recording`. */
   notice?: ReactNode
   /** The mode's hint for what is pointed at (a file's), instead of a page's. */
   hint?: string
@@ -180,9 +185,9 @@ export default function AppPointingBar({
   heading,
   where,
   modes: offered,
-  actions,
+  actions: givenActions,
   trailing,
-  notice,
+  notice: givenNotice,
   hint: givenHint,
   placement = 'bottom',
   closeLabel,
@@ -191,6 +196,21 @@ export default function AppPointingBar({
   const agentDrives = !!pointing.agentDrives
   const working = agentDrives && !!pointing.agentWorking
   const [optionsOpen, setOptionsOpen] = useState(false)
+  const recording = pointing.recording
+  const actions =
+    givenActions ??
+    (recording?.onRecord ? (
+      <RecordButton
+        label={REMOTE_BROWSER_TEXT.record}
+        title={REMOTE_BROWSER_TEXT.recordLabel}
+        onClick={recording.onRecord}
+      />
+    ) : null)
+  const recordingNotice =
+    !givenNotice && recording?.notice ? (
+      <RemoteBrowserRecordingNotice text={recording.notice} />
+    ) : null
+  const notice = givenNotice ?? recordingNotice
   const title = heading
     ? heading
     : !agentDrives
@@ -226,12 +246,16 @@ export default function AppPointingBar({
               </>
             ) : null}
           </span>
+          {actions}
           {agentDrives ? (
             <HideButton onHide={pointing.onClose} working={working} large />
           ) : (
             <CloseButton onClose={pointing.onClose} large />
           )}
         </div>
+        {notice ? (
+          <div className="flex min-w-0 items-center gap-2 text-[12px]">{notice}</div>
+        ) : null}
         <div className="flex items-center gap-1.5">
           {modes.map((mode) => {
             const on = pointing.mode === mode.value
@@ -325,13 +349,16 @@ export default function AppPointingBar({
         {actions}
         {working ? (
           <KeepsWorking className="min-w-0 flex-1 truncate" />
-        ) : notice ? (
-          <span className="flex min-w-0 flex-1 items-center gap-2">{notice}</span>
+        ) : givenNotice ? (
+          <span className="flex min-w-0 flex-1 items-center gap-2">{givenNotice}</span>
         ) : (
           <span className={`${HINT_LINE} text-(--text-secondary)`}>{hint}</span>
         )}
         {trailing ? <span className="ml-auto flex shrink-0">{trailing}</span> : null}
       </div>
+      {recordingNotice ? (
+        <div className="flex min-w-0 items-center gap-2 text-[12px]">{recordingNotice}</div>
+      ) : null}
       {optionsShown && optionsOpen ? (
         <div className="flex flex-col border-t border-(--accent-soft-border) pt-1">
           {APP_POINTING_OPTIONS.map((option) => (

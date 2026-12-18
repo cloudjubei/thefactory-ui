@@ -5,27 +5,21 @@ import {
   AppSettingsProvider,
   AuthProvider,
   FilesProvider,
-  PROCESS_MANAGER_TAB_COPY,
   ProjectsProvider,
-  RUN_PAGE_TABS,
-  processManagerBudgetView,
-  processRunManagerView,
   type SupervisorDrawerTab,
   type SyncKVStorage,
 } from 'thefactory-ui/headless'
-import { FullAutoCard, ManagerTab, SegmentedControl, SupervisorDrawer } from 'thefactory-ui/web'
+import { FullAutoCard, RunFullAutoAnswers, SupervisorDrawer } from 'thefactory-ui/web'
 import { WaitingCard } from '../../src/web/compound/process/ProcessPipeline'
 import type { Scene } from '../showcase/types'
 import {
   ASK_CASES,
   FULL_AUTO_CASES,
-  FULL_AUTO_NOW,
   RUN_CHAT_FULL_AUTO_CASES,
   askCase,
   askNoteFor,
   askWaitingView,
   fullAutoCase,
-  fullAutoRun,
   runChatFullAutoCase,
   useFullAutoRun,
   useFullAutoSupervisor,
@@ -41,28 +35,12 @@ const handedOn = async () => true
 const MEMORY: SyncKVStorage = { get: () => null, set: noop, keys: () => [] }
 const NO_TOKEN = { read: () => null, write: noop }
 
-/** The Manager tab of a run launched on full auto, with what full auto did in the case. */
-function ManagerTabCase({ which }: { which: FullAutoCase }) {
-  const run = fullAutoRun()
+/** What full auto did on a run launched on full auto, on the run's page, in the case. */
+function RunPageCase({ which }: { which: FullAutoCase }) {
   const fullAuto = useFullAutoRun(which)
   return (
-    <div className="flex w-full max-w-[720px] flex-col rounded-lg border border-(--border-subtle) bg-(--surface-base) py-1">
-      <div className="mx-3 mt-2">
-        <SegmentedControl
-          size="sm"
-          ariaLabel={PROCESS_MANAGER_TAB_COPY.tabs}
-          options={RUN_PAGE_TABS.map(({ value, label }) => ({ value, label }))}
-          value="manager"
-          onChange={noop}
-          className="w-fit"
-        />
-      </div>
-      <ManagerTab
-        view={processRunManagerView(run, FULL_AUTO_NOW)}
-        budget={processManagerBudgetView(run)}
-        fullAuto={fullAuto}
-        onOpenChat={noop}
-      />
+    <div className="flex w-full max-w-[720px] flex-col rounded-lg border border-(--border-subtle) bg-(--surface-base) pb-3">
+      <RunFullAutoAnswers fullAuto={fullAuto} />
     </div>
   )
 }
@@ -133,26 +111,26 @@ function Ask({ which }: { which: AskCase }): ReactNode {
  * Full auto, on fake data.
  *
  * Web, no login:
- * - /?scene=full-auto-manager-tab&state=plan-gate|sign-off|declined|deferred|escalated|undone
+ * - /?scene=full-auto-run-page&state=plan-gate|sign-off|declined|deferred|escalated|undone
  * - /?scene=full-auto-drawer&state=answers|asks
  * - /?scene=full-auto-run-chat&state=told|reparked|ran|merged
  * - /?scene=defer-decline-asks&state=decline|decline-note|defer|defer-note
  *
- * Native: ?view=full-auto-manager-tab&full=…, ?view=full-auto-drawer&tab=…, ?view=full-auto-run-chat&chat=…, ?view=defer-decline-asks&ask=…
+ * Native: ?view=full-auto-run-page&full=…, ?view=full-auto-drawer&tab=…, ?view=full-auto-run-chat&chat=…, ?view=defer-decline-asks&ask=…
  */
 export const FULL_AUTO_SCENES: Scene[] = [
   {
-    id: 'full-auto-manager-tab',
-    title: 'Run: full-auto answers on the Manager tab',
-    component: 'ManagerTab · FullAutoCard',
+    id: 'full-auto-run-page',
+    title: 'Run: full-auto answers on the run page',
+    component: 'RunFullAutoAnswers · FullAutoCard',
     group: 'Process',
     description:
-      'A run launched with its manager on Full auto lists, under the limits, what full auto did on its stops: one card per answer, saying what it chose (past tense, with how the work came in), why, its six trigger checks as one row of tags T1–T6 (a fired one named, a judged one dashed), what it read behind “Read”, what it filed, and Undo. A stop it handed over names the trigger that fired instead and has no Undo. Undo shows at once: the card is struck through and says it won’t give that answer here again; what already ran stays.',
+      'A run launched with its manager on Full auto lists on its page, under its stop, what full auto did on its stops: one card per answer, saying what it chose (past tense, with how the work came in), why, its six trigger checks as one row of tags T1–T6 (a fired one named, a judged one dashed), what it read behind “Read”, what it filed, and Undo. A stop it handed over names the trigger that fired instead and has no Undo. Undo shows at once: the card is struck through and says it won’t give that answer here again; what already ran stays.',
     states: FULL_AUTO_CASES.map((item) => ({
       id: item.id,
       title: item.label,
       description: item.note,
-      render: () => <ManagerTabCase key={item.id} which={item.id} />,
+      render: () => <RunPageCase key={item.id} which={item.id} />,
     })),
     controls: [
       {
@@ -164,7 +142,7 @@ export const FULL_AUTO_SCENES: Scene[] = [
       },
     ],
     presets: [{ id: 'escalated', name: 'Handed over on T2', values: { full: 'escalated' } }],
-    play: (values) => <ManagerTabCase key={values.full} which={fullAutoCase(values.full)} />,
+    play: (values) => <RunPageCase key={values.full} which={fullAutoCase(values.full)} />,
   },
   {
     id: 'full-auto-drawer',
@@ -195,7 +173,7 @@ export const FULL_AUTO_SCENES: Scene[] = [
     component: 'ManagerCards · FullAutoCard',
     group: 'Process',
     description:
-      'Each answer full auto gives is also a card in the run’s own chat, the same card as on the Manager tab, kept live: Undo here or anywhere shows at once. Once undone it says what the undo reached: the stop waits for you again when nothing ran past it; otherwise the steps that already ran, or the merge, stay and are named.',
+      'Each answer full auto gives is also a card in the run’s own chat, the same card as on the run page, kept live: Undo here or anywhere shows at once. Once undone it says what the undo reached: the stop waits for you again when nothing ran past it; otherwise the steps that already ran, or the merge, stay and are named.',
     states: RUN_CHAT_FULL_AUTO_CASES.map((item) => ({
       id: item.id,
       title: item.label,

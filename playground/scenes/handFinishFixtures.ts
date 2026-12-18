@@ -129,6 +129,7 @@ export const RAISE_MANAGER: ProcessManagerEscalationView = {
     'The storage interface and the local backend are committed with passing tests; it ran out partway through the Design integration.',
   tried: [],
   recommendation: 'Give it 250 turns and have it carry on from its handover.',
+  line: 'Give it 250 turns and have it carry on from its handover.',
   recommendedChoice: 'retry',
   moreTries: { verdict: 'helps', why: 'It finished two of three parts in its first 100 turns.' },
   answers: [

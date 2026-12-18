@@ -32,6 +32,7 @@ import {
   SIGN_OFF_OUTPUT_TEXT,
 } from './groupSignOffConstants'
 import { isHeldForGroupSignOff } from './groupSignOffHold'
+import { SIGN_OFF_APPROVE_HELD } from './signOffBaseStandingConstants'
 import type {
   GroupSignOffData,
   GroupSignOffRepo,
@@ -363,6 +364,7 @@ describe('groupSignOffScreen', () => {
 
   describe('what approving would post', () => {
     const post = {
+      connectionBound: true,
       tickets: [{ provider: 'jira', externalId: 'ENG-7', posts: true }],
       comment: 'Signed off.',
       transition: 'Done',
@@ -384,6 +386,7 @@ describe('groupSignOffScreen', () => {
 
     it('says the reason when nothing would post', () => {
       const off = {
+        connectionBound: true,
         tickets: [
           {
             provider: 'jira',
@@ -414,7 +417,11 @@ describe('groupSignOffScreen', () => {
     })
 
     it('leaves the group’s out with no tickets to post to, and once it is decided', () => {
-      const none = groupSignOffScreen(data({ ticketPost: { tickets: [] } }), state(), nameOf)
+      const none = groupSignOffScreen(
+        data({ ticketPost: { connectionBound: true, tickets: [] } }),
+        state(),
+        nameOf,
+      )
       expect(none).not.toHaveProperty('ticketPost')
       const decided = groupSignOffScreen(
         data({ canDecide: false, ticketPost: post }),
@@ -426,7 +433,7 @@ describe('groupSignOffScreen', () => {
 
     it('leaves it out for a repo with no tickets', () => {
       const screen = groupSignOffScreen(
-        data({ repos: [repo('be', { ticketPost: { tickets: [] } })] }),
+        data({ repos: [repo('be', { ticketPost: { connectionBound: true, tickets: [] } })] }),
         state(),
         nameOf,
       )
@@ -859,6 +866,23 @@ describe('groupSignOffScreen', () => {
   )
 
   it.each(['ready', 'manual-only'] as const)(
+    'keeps the %s preview faded with no action after a lost rewrite and a failed read',
+    (delivery) => {
+      const screen = groupSignOffScreen(
+        data({ reviewHandoff: { offered: true, delivery, problems: [], text: 'Preview' } }),
+        state({ readError: 'Offline', rewriteErrors: { k: 'Rewrite response lost' } }),
+        nameOf,
+      )
+      expect(screen.reviewHandoff).toMatchObject({
+        delivery,
+        text: 'Preview',
+        previewRefreshing: true,
+      })
+      expect(screen.reviewHandoff?.action).toBeUndefined()
+    },
+  )
+
+  it.each(['ready', 'manual-only'] as const)(
     'withholds the %s preview the actions use while the read has failed',
     (delivery) => {
       const screen = groupSignOffScreen(
@@ -868,6 +892,7 @@ describe('groupSignOffScreen', () => {
       )
       expect(screen.reviewHandoff).toMatchObject({ delivery, previewRefreshing: true })
       expect(screen.reviewHandoff?.action).toBeUndefined()
+      expect(screen.reviewHandoff?.text).toBeUndefined()
     },
   )
 
@@ -1686,11 +1711,33 @@ describe('groupSignOffScreen — Complete', () => {
       expect(screen.repos[1]?.base).toBeUndefined()
     })
 
-    it('warns beside Approve on the row without Complete', () => {
+    it('holds Approve without Complete, its reason standing in for the row’s warning', () => {
       const screen = groupSignOffScreen(data({ repos: [conflicting('be')] }), state(), nameOf)
-      expect(screen.repos[0]?.base?.approveWarning).toBe(
-        'Approving will stop on the conflicts with main. Resolve them first.',
+      expect(screen.answerHolds).toEqual({ approve: SIGN_OFF_APPROVE_HELD('main') })
+      expect(screen.repos[0]?.base?.approveWarning).toBeUndefined()
+      expect(screen.repos[0]?.base?.bringIn).toMatchObject({ label: 'Bring in main' })
+    })
+
+    it('holds nothing when Complete brings the base in', () => {
+      const screen = groupSignOffScreen(
+        data({ repos: [conflicting('be'), opened('web')], complete: { pullRequests: 2 } }),
+        state(),
+        nameOf,
       )
+      expect(screen.answerHolds).toBeUndefined()
+    })
+
+    it('leads with the next answer while Approve is held', () => {
+      const screen = groupSignOffScreen(data({ repos: [conflicting('be')] }), state(), nameOf)
+      const view = groupSignOffAnswers(screen.choices, undefined, screen.answerHolds)
+      expect(view.lead?.choice).toBe('request-changes')
+      expect(view.others).toEqual([
+        expect.objectContaining({
+          choice: 'approve',
+          held: true,
+          heldReason: SIGN_OFF_APPROVE_HELD('main'),
+        }),
+      ])
     })
 
     it('shows the bring-in working at once on the repo asked of, not the others', () => {

@@ -1,6 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { MemoryRouter } from 'react-router-dom'
-import { FilesProvider, processRunManagerView, useProjects } from 'thefactory-ui/headless'
+import {
+  FilesProvider,
+  processManagerBudgetView,
+  processRunManagerView,
+  useProjects,
+} from 'thefactory-ui/headless'
 import { LaunchManagerChip, ModelChip, RunManagerChip } from 'thefactory-ui/web'
 import ApprovalPanel from '../../src/web/compound/chat/ApprovalPanel'
 import { FAKE_PROJECT_ID } from '../../src/fakeBackend/fixtures/projects'
@@ -83,7 +88,7 @@ function RunHead({ which }: { which: LaunchManagerCase }) {
     <div className="flex w-full max-w-[560px] flex-col gap-1 rounded-md border border-(--border-subtle) bg-(--surface-base) px-3 py-2">
       <div className="flex items-center gap-2">
         <span className="mr-auto text-[13px] font-semibold text-(--text-primary)">{run.title}</span>
-        <RunManagerChip view={view} />
+        <RunManagerChip view={view} budget={processManagerBudgetView(run)} />
       </div>
       <span className="text-[11px] text-(--text-muted)">{view.detail}</span>
     </div>

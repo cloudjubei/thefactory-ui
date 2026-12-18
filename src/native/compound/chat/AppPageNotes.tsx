@@ -32,7 +32,12 @@ export default function AppPageNotes({
         const linked = linkedNoteId === mark.id
         const flashing = flashNoteId === mark.id
         if (!numbers && !linked && !flashing) return null
-        const color = mark.agent ? status.running.bg : theme.accent.primary
+        const color = mark.dimmed
+          ? theme.text.muted
+          : mark.agent
+            ? status.running.bg
+            : theme.accent.primary
+        const faint = mark.dimmed && !linked && !flashing
         const box =
           mark.kind === 'element'
             ? {
@@ -43,7 +48,12 @@ export default function AppPageNotes({
               }
             : { left: mark.box.x, top: mark.box.y, width: mark.box.width, height: mark.box.height }
         return (
-          <View key={mark.id} testID={`note-mark-${mark.id}`} pointerEvents="box-none">
+          <View
+            key={mark.id}
+            testID={`note-mark-${mark.id}`}
+            pointerEvents="box-none"
+            style={faint ? { opacity: 0.6 } : undefined}
+          >
             <View
               pointerEvents="none"
               style={{

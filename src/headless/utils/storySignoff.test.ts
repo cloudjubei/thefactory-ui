@@ -506,7 +506,7 @@ describe('buildStorySignoff', () => {
       cliRuns: [run({ id: 'ra', processRunId: 'pr1' }), run({ id: 'rb', processRunId: 'pr2' })],
       evidence: [],
     })
-    expect(signoff.features.map((f) => f.featureId)).toEqual(['f2', 'f1'])
+    expect(signoff.features.map((f) => f.featureId)).toEqual(['f1', 'f2'])
     expect(signoff.features.find((f) => f.featureId === 'f1')?.runId).toBe('ra')
     expect(signoff.features.find((f) => f.featureId === 'f2')?.runId).toBe('rb')
   })
@@ -523,7 +523,7 @@ describe('buildStorySignoff', () => {
     expect(signoff.features[0].runId).toBe('ra')
   })
 
-  it('orders features newest-first and drops features that produced no run', () => {
+  it('orders features as the story lists them and drops features that produced no run', () => {
     const signoff = buildStorySignoff({
       features: [
         { id: 'f1', title: 'One' },
@@ -534,8 +534,7 @@ describe('buildStorySignoff', () => {
       cliRuns: [run({ id: 'ra', processRunId: 'pr1' }), run({ id: 'rc', processRunId: 'pr3' })],
       evidence: [],
     })
-    // f2 never ran → no section; f3 (later) before f1.
-    expect(signoff.features.map((f) => f.featureId)).toEqual(['f3', 'f1'])
+    expect(signoff.features.map((f) => f.featureId)).toEqual(['f1', 'f3'])
     expect(signoff.digest.total).toBe(2)
   })
 
@@ -1359,9 +1358,9 @@ describe('buildStorySignoff — cost details', () => {
     expect(signoff.facts.costLabel).toBe('$6.00')
     expect(view?.summary[0]).toEqual({ label: 'Charged', value: '$6.00' })
     expect(view?.rows.map((r) => [r.model, r.charged])).toEqual([
-      ['gpt-5.5', '$1.00'],
       ['claude-sonnet-5', '$5.00'],
       ['claude-haiku-9', 'Unknown'],
+      ['gpt-5.5', '$1.00'],
     ])
   })
 
@@ -1472,6 +1471,44 @@ describe('buildStorySignoff — the head', () => {
       title: STORY_UNFINISHED_TITLE,
       detail: '1 of 2 features are unfinished',
     })
+  })
+
+  it('leaves the follow-ups a review filed out of the verdict and its tally', () => {
+    const signoff = buildStorySignoff({
+      features: [...features, { id: 'f3', title: 'Three', followUp: 'code-review' }],
+      processRuns: [gatedRun('pr-f1', 'f1', 'passed'), gatedRun('pr-f3', 'f3', 'failed')],
+      cliRuns: [
+        run({ id: 'pr-f1-dev', processRunId: 'pr-f1' }),
+        run({ id: 'pr-f3-dev', processRunId: 'pr-f3' }),
+      ],
+      evidence: [],
+    })
+    expect(signoff.features.map((f) => f.featureId)).toEqual(['f1', 'f3'])
+    expect(signoff.verdict.key).toBe('proven')
+    expect(signoff.digest.total).toBe(1)
+    expect(signoff.digest.failed).toBe(0)
+    expect(signoff.digest.tally).toEqual({ label: '1/1', title: '1 of 1 feature proven' })
+  })
+
+  it('carries when each feature’s run started', () => {
+    const started = (r: StorySignoffProcessRun, startedAt: number) =>
+      ({ ...r, startedAt }) as StorySignoffProcessRun
+    const signoff = buildStorySignoff({
+      features,
+      processRuns: [
+        started(gatedRun('pr-f1', 'f1', 'passed'), 300),
+        started(gatedRun('pr-f2', 'f2', 'passed'), 100),
+      ],
+      cliRuns: [
+        run({ id: 'pr-f1-dev', processRunId: 'pr-f1' }),
+        run({ id: 'pr-f2-dev', processRunId: 'pr-f2' }),
+      ],
+      evidence: [],
+    })
+    expect(signoff.features.map((f) => [f.featureId, f.startedAt])).toEqual([
+      ['f1', 300],
+      ['f2', 100],
+    ])
   })
 
   it('has no tally before any feature ran', () => {
@@ -4112,12 +4149,11 @@ describe('buildStorySignoff — the story’s fix passes', () => {
     })
   }
 
-  it('gives each fix pass its own entry, newest first, saying what sent it back', () => {
+  it('gives each fix pass its own entry, oldest first, saying what sent it back', () => {
     const s = signoffOf()
     expect(
       s.fixes.map((f) => [f.label, f.title, f.sentBy, f.note, f.processRunId, f.sectionId]),
     ).toEqual([
-      ['Fix · pass 2', 'Requested by you at sign-off', 'sign-off', NOTE, 'fix-2', 'fix:fix-2'],
       [
         'Fix · pass 1',
         'Sent back by the code review',
@@ -4126,7 +4162,41 @@ describe('buildStorySignoff — the story’s fix passes', () => {
         'fix-1',
         'fix:fix-1',
       ],
+      ['Fix · pass 2', 'Requested by you at sign-off', 'sign-off', NOTE, 'fix-2', 'fix:fix-2'],
     ])
+  })
+
+  it('gives each fix pass the time it started', () => {
+    expect(signoffOf().fixes.map((f) => f.startedAt)).toEqual([T + 10 * MIN, T + 30 * MIN])
+  })
+
+  it('names what a passing review sent back to be fixed, as the pass’s title', () => {
+    const ledger: Entry[] = [
+      entry('e-f1', 'features:f1', 0, { childRunId: 'f1-run' }),
+      entry('e-cr1', 'code-review', 8, {
+        runRef: { runId: 'cr-1' },
+        outcome: 'passed',
+        sendsBack: true,
+        review: {
+          verdict: 'approved',
+          followUps: ['Pins the next bump', 'Live tier only', 'Old spawns'],
+          followUpsToFix: ['Pins the next bump', 'Live tier only'],
+        },
+      }),
+      entry('e-fix1', 'fix', 10, { childRunId: 'fix-1', viaLoopId: 'auto-fix' }),
+    ]
+    const s = signoffOf({ ledger, fixes: [fixRun(1, 11)] })
+    expect(s.fixes.map((f) => [f.title, f.sentBy, f.findings])).toEqual([
+      [
+        'Fixed: Pins the next bump; Live tier only',
+        'code-review',
+        ['Pins the next bump', 'Live tier only'],
+      ],
+    ])
+  })
+
+  it('has no findings for a pass nothing named findings for', () => {
+    expect(signoffOf().fixes.map((f) => f.findings)).toEqual([[], []])
   })
 
   it('says only that the work was sent back when the ledger does not say who sent it', () => {
@@ -4175,7 +4245,7 @@ describe('buildStorySignoff — the story’s fix passes', () => {
     }
     const s = signoffOf({ evidence, rootPlan: withoutWalkthrough })
     expect(s.overall?.rows.find((r) => r.id === 'walkthrough')?.state).not.toBe('passed')
-    expect(s.fixes[0].rows.find((r) => r.id === 'walkthrough')?.state).toBe('passed')
+    expect(s.fixes.at(-1)!.rows.find((r) => r.id === 'walkthrough')?.state).toBe('passed')
   })
 
   it('leaves a filing made for a feature to that feature, whichever run filed it', () => {
@@ -4189,7 +4259,7 @@ describe('buildStorySignoff — the story’s fix passes', () => {
       }),
     ]
     const s = signoffOf({ evidence })
-    expect(s.fixes[0].rows.find((r) => r.id === 'report')?.state).not.toBe('passed')
+    expect(s.fixes.at(-1)!.rows.find((r) => r.id === 'report')?.state).not.toBe('passed')
     const sections = signoffSections(s, evidence.map(toEvidenceTile))
     expect(sections.get('f1')?.reports.map((t) => t.ref.id)).toEqual(['f1-report'])
     expect(sections.has('fix:fix-2')).toBe(false)
@@ -4201,7 +4271,7 @@ describe('buildStorySignoff — the story’s fix passes', () => {
   })
 
   it('checks a fix pass like a feature: its verify attempt, its code review, its agents', () => {
-    const [newest] = signoffOf().fixes
+    const newest = signoffOf().fixes.at(-1)!
     expect(newest.verify?.entry.id).toBe('fv2')
     expect(newest.verify?.review?.reviewedRunId).toBe('fixer-2')
     expect(newest.codeReview?.verdict).toEqual({ verdict: 'approved' })
@@ -4216,7 +4286,7 @@ describe('buildStorySignoff — the story’s fix passes', () => {
   })
 
   it('reads a fix pass’s code review from its ledger, the latest attempt winning', () => {
-    const [newest] = signoffOf({
+    const newest = signoffOf({
       fixes: [
         fixRun(1, 11),
         fixRun(2, 31, {
@@ -4226,7 +4296,7 @@ describe('buildStorySignoff — the story’s fix passes', () => {
           },
         }),
       ],
-    }).fixes
+    }).fixes.at(-1)!
     expect(newest.rows.find((r) => r.id === 'diff')).toMatchObject({
       state: 'failed',
       detail: 'Still grey.',
@@ -4303,7 +4373,7 @@ describe('buildStorySignoff — the story’s fix passes', () => {
     expect(sections.get('')?.reports.map((t) => t.ref.id)).toEqual(['final'])
     expect(sections.get('fix:fix-2')?.pairs).toHaveLength(1)
     expect(sections.get('')?.pairs ?? []).toHaveLength(0)
-    expect(s.fixes[0].rows.find((r) => r.id === 'report')?.state).toBe('passed')
+    expect(s.fixes.at(-1)!.rows.find((r) => r.id === 'report')?.state).toBe('passed')
   })
 
   it('counts each fix pass’s time and cost apart from the story’s own steps', () => {
@@ -4318,7 +4388,7 @@ describe('buildStorySignoff — the story’s fix passes', () => {
         steps: { fix: { workMs: 5 * MIN }, walkthrough: { workMs: MIN } },
       },
     })
-    expect(s.fixes.map((f) => f.facts.durationLabel)).toEqual(['3m 00s', '2m 00s'])
+    expect(s.fixes.map((f) => f.facts.durationLabel)).toEqual(['2m 00s', '3m 00s'])
     expect(s.overall?.facts.durationLabel).toBe('1m 00s')
     expect(s.facts.durationLabel).toBe('6m 00s')
   })
@@ -4359,7 +4429,7 @@ describe('buildStorySignoff — the story’s fix passes', () => {
         detail: unmet,
       })
       expect(s.headline).toEqual({ title: 'Fix · pass 2: your request is not met', detail: unmet })
-      expect(s.fixes[0].unmetRequest).toBe(unmet)
+      expect(s.fixes.at(-1)!.unmetRequest).toBe(unmet)
     })
 
     it('marks the proof a fix pass’s request required', () => {
@@ -4377,8 +4447,8 @@ describe('buildStorySignoff — the story’s fix passes', () => {
           }),
         ],
       })
-      expect(s.fixes[0].proofPlan?.map((r) => r.kind)).toEqual(['ui-before-after'])
-      expect(s.fixes[1].proofPlan).toBeUndefined()
+      expect(s.fixes[1].proofPlan?.map((r) => r.kind)).toEqual(['ui-before-after'])
+      expect(s.fixes[0].proofPlan).toBeUndefined()
     })
 
     it('leaves an earlier pass the newest one superseded out of it', () => {
@@ -4392,7 +4462,7 @@ describe('buildStorySignoff — the story’s fix passes', () => {
   describe('a fix pass section’s props', () => {
     it('says the note you sent it back with', () => {
       const s = signoffOf()
-      const [newest, first] = s.fixes
+      const [first, newest] = s.fixes
       const props = (f: (typeof s.fixes)[number]) =>
         signoffFixSectionProps(EMPTY_SIGNOFF_SECTION, undefined, f).notes.map((n) => [
           n.label,
@@ -4407,9 +4477,9 @@ describe('buildStorySignoff — the story’s fix passes', () => {
 
     it('says why your request is not met, after your note', () => {
       const unmet = 'Your request “x” is not met: Before/after screens: none.'
-      const [newest] = signoffOf({
+      const newest = signoffOf({
         fixes: [fixRun(1, 11), fixRun(2, 31, { report: { unmetRequest: unmet } })],
-      }).fixes
+      }).fixes.at(-1)!
       expect(
         signoffFixSectionProps(EMPTY_SIGNOFF_SECTION, undefined, newest)
           .notes.slice(0, 2)
@@ -4421,7 +4491,7 @@ describe('buildStorySignoff — the story’s fix passes', () => {
     })
 
     it('says a fix, not a feature, filed nothing', () => {
-      const [newest] = signoffOf().fixes
+      const newest = signoffOf().fixes.at(-1)!
       expect(signoffFixSectionProps(EMPTY_SIGNOFF_SECTION, undefined, newest).emptyLabel).toBe(
         'No screens, walkthroughs or reports were filed for this fix.',
       )
@@ -4431,7 +4501,7 @@ describe('buildStorySignoff — the story’s fix passes', () => {
   it('opens each feature’s and each fix pass’s verify attempt under its own section id', () => {
     const s = signoffOf()
     const views = signoffVerifyViews(s, [], 'loaded')
-    expect([...views.keys()]).toEqual(['fix:fix-2', 'fix:fix-1', 'f1'])
+    expect([...views.keys()]).toEqual(['fix:fix-1', 'fix:fix-2', 'f1'])
     expect(views.get('fix:fix-2')?.accepted.entry.id).toBe('fv2')
   })
 })
@@ -5066,9 +5136,7 @@ describe('buildStorySignoff — files outside the features’ scope (run 424a467
       cliRuns: [run({ id: 'ra' })],
       evidence: [],
     })
-    expect(signoff.outsideScope).toBe(
-      'Outside the feature’s scope: src/agentRunner/agentRunnerOrchestrator.ts',
-    )
+    expect(signoff.outsideScope).toEqual(['src/agentRunner/agentRunnerOrchestrator.ts'])
   })
 
   it('says nothing when every file was in scope', () => {

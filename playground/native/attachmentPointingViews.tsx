@@ -155,4 +155,14 @@ export const ATTACHMENT_POINTING_VIEWS: readonly NativeView[] = [
         : { scene: 'tile', place: shown }
     },
   ),
+  view(
+    'attachment-recording-pages',
+    'Part 4: a recording of the in-app browser, the pages visited under the scrubber, page lines in the notes, “Mark · Pricing” rows',
+    () => ({ scene: 'recording-pages' }),
+  ),
+  view(
+    'attachment-point-again',
+    'Part 4: pointing again from a sent note, earlier notes faded under Earlier, their marks dimmed, new notes from 1',
+    () => ({ scene: 'point-again' }),
+  ),
 ]

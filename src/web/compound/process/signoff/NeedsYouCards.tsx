@@ -61,7 +61,11 @@ export default function NeedsYouCards({
     return () => clearTimeout(timer)
   }, [focus])
   if (view.cards.length === 0) {
-    return <span className="text-[13px] text-(--text-secondary)">Nothing is left for you.</span>
+    return view.decision ? (
+      <OpenDecisionLine decision={view.decision} />
+    ) : (
+      <span className="text-[13px] text-(--text-secondary)">Nothing is left for you.</span>
+    )
   }
   const onTriage = view.openCount > 0 ? actions.onTriage : undefined
   const cards = view.cards.map((card) =>
@@ -73,6 +77,7 @@ export default function NeedsYouCards({
   const store = actions.evidenceStore
   return (
     <div className="flex flex-col gap-2">
+      {view.decision ? <OpenDecisionLine decision={view.decision} /> : null}
       {onTriage ? (
         <button
           type="button"
@@ -173,6 +178,15 @@ export default function NeedsYouCards({
           </li>
         ))}
       </ul>
+    </div>
+  )
+}
+
+/** The decision the parked run waits on the person for, leading the "Needs you" section. */
+export function OpenDecisionLine({ decision }: { decision: string }) {
+  return (
+    <div className="text-[13px] font-medium text-(--text-primary)">
+      <Markdown text={decision} inline />
     </div>
   )
 }

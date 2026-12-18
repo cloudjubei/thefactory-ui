@@ -3,6 +3,7 @@ import {
   PROCESS_MANAGER_STATUS_LOOKING,
 } from 'thefactory-tools/constants'
 import {
+  processManagerBudget,
   processManagerDependencyLabel,
   processManagerEscalationLabel,
   processManagerWaitingText,
@@ -18,10 +19,8 @@ import type {
 
 import { LAUNCH_MANAGER_COPY, PROCESS_MANAGER_AUTONOMY_OPTIONS } from './launchManagerConstants'
 import { durationLabel } from './processLaunchCaps'
-import {
-  PROCESS_MANAGER_ESCALATED_STATUS,
-  PROCESS_MANAGER_HANDED_ON,
-} from './processManagerViewConstants'
+import { processManagerHandedOverLine } from './processManagerBudgetView'
+import { PROCESS_MANAGER_HANDED_ON } from './processManagerViewConstants'
 import type { ProcessRunManagerView } from './processManagerViewTypes'
 import { runModelShortLabel } from './runModelChange'
 import { timeAgo } from './time'
@@ -43,9 +42,13 @@ export function processManagerSummary(
   autonomy: ProcessManagerAutonomy,
   limits: ProcessManagerLimits,
 ): string {
-  const label =
+  return `${autonomyLabel(autonomy)} · ${processManagerLimitsSummary(limits)}`
+}
+
+function autonomyLabel(autonomy: ProcessManagerAutonomy): string {
+  return (
     PROCESS_MANAGER_AUTONOMY_OPTIONS.find((option) => option.value === autonomy)?.label ?? autonomy
-  return `${label} · ${processManagerLimitsSummary(limits)}`
+  )
 }
 
 /**
@@ -64,10 +67,19 @@ export function processRunManagerView(run: ProcessRun, now: number): ProcessRunM
   const waited = escalation ? timeAgo(now, escalation.at) : ''
   const preRead =
     run.status === 'parked' && run.park?.reason === 'gate' ? manager?.preRead : undefined
+  const spent =
+    escalation?.why === 'budget'
+      ? processManagerBudget({
+          limits: settings.limits,
+          ...(manager ? { manager } : {}),
+        }).exhausted
+      : undefined
+  const label = LAUNCH_MANAGER_COPY.chip(
+    model ? runModelShortLabel(model) : LAUNCH_MANAGER_COPY.runModel,
+  )
   return {
-    label: LAUNCH_MANAGER_COPY.chip(
-      model ? runModelShortLabel(model) : LAUNCH_MANAGER_COPY.runModel,
-    ),
+    label,
+    title: `${label} · ${autonomyLabel(settings.autonomy)}`,
     detail: processManagerSummary(settings.autonomy, settings.limits),
     ...(state === 'looking'
       ? { status: { state, text: PROCESS_MANAGER_STATUS_LOOKING } }
@@ -80,21 +92,14 @@ export function processRunManagerView(run: ProcessRun, now: number): ProcessRunM
                 text: PROCESS_MANAGER_STATUS_HOLDING(processManagerDependencyLabel(hold.dependsOn)),
               },
             }
-          : escalation
-            ? {
-                status: {
-                  state: 'escalated' as const,
-                  text: PROCESS_MANAGER_ESCALATED_STATUS(
-                    processManagerEscalationLabel(escalation),
-                    waited,
-                  ),
-                },
-              }
-            : {}),
+          : {}),
     ...(escalation
       ? {
           escalation: {
             reason: processManagerEscalationLabel(escalation),
+            line: spent
+              ? processManagerHandedOverLine(spent, settings.limits)
+              : escalation.recommendation,
             handedOn: PROCESS_MANAGER_HANDED_ON(waited),
             what: escalation.what.split('\n').filter((line) => line.trim() !== ''),
             found: escalation.found,

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { ProcessDroppedChangeAcceptance } from 'thefactory-tools/types'
 
-import { processDroppedChangeRows } from './processDroppedChange'
+import { processDroppedChangeGroups } from './processDroppedChange'
 import {
-  PROCESS_DROPPED_CHANGE_LABEL,
+  PROCESS_DROPPED_CHANGE_KEPT,
   PROCESS_DROPPED_CHANGE_WHO,
 } from './processDroppedChangeConstants'
 
@@ -24,77 +24,98 @@ const accepted = (
   ...over,
 })
 
-describe('processDroppedChangeRows', () => {
+describe('processDroppedChangeGroups', () => {
   it('lists nothing for a run that accepted no dropped change', () => {
-    expect(processDroppedChangeRows({})).toEqual([])
-    expect(processDroppedChangeRows({ workBranch, droppedChangesAccepted: [] })).toEqual([])
+    expect(processDroppedChangeGroups({})).toEqual([])
+    expect(processDroppedChangeGroups({ workBranch, droppedChangesAccepted: [] })).toEqual([])
   })
 
-  it('says the person accepted dropping the work’s change, in which file, at which merge, and why', () => {
-    expect(processDroppedChangeRows({ workBranch, droppedChangesAccepted: [accepted()] })).toEqual([
+  it('gives one group per merge: its commit, what it dropped, the reason once, and each file with the side kept', () => {
+    expect(
+      processDroppedChangeGroups({
+        workBranch,
+        droppedChangesAccepted: [
+          accepted({
+            files: [
+              { path: 'src/a.ts', kept: 'base' },
+              { path: 'src/b.ts', kept: 'work' },
+            ],
+          }),
+        ],
+      }),
+    ).toEqual([
       {
-        key: `${MERGE}:src/routes/completions.integration.test.ts`,
-        path: 'src/routes/completions.integration.test.ts',
+        key: `${MERGE}:1000`,
         mergeSha: MERGE,
-        note: 'dev removed the approval details this test covered, so its test goes too',
-        text: 'You accepted dropping the work’s change in src/routes/completions.integration.test.ts at merge cf9386d: dev removed the approval details this test covered, so its test goes too',
+        summary: 'Merge cf9386d: 2 files dropped on purpose (1 of the work’s, 1 of dev’s)',
+        reason: 'dev removed the approval details this test covered, so its test goes too',
+        files: [
+          { path: 'src/a.ts', kept: 'kept dev' },
+          { path: 'src/b.ts', kept: 'kept the work' },
+        ],
       },
     ])
   })
 
-  it('names the base branch’s change when the merge kept the work, one row per file, oldest first', () => {
-    const rows = processDroppedChangeRows({
+  it('keeps every merge apart, oldest first', () => {
+    const groups = processDroppedChangeGroups({
       workBranch,
       droppedChangesAccepted: [
-        accepted({
-          files: [
-            { path: 'src/a.ts', kept: 'work' },
-            { path: 'src/b.ts', kept: 'base' },
-          ],
-          note: 'first',
-        }),
+        accepted({ note: 'first' }),
         accepted({ mergeSha: OTHER, files: [{ path: 'src/c.ts', kept: 'work' }], note: 'second' }),
       ],
     })
-    expect(rows.map((r) => r.text)).toEqual([
-      'You accepted dropping dev’s change in src/a.ts at merge cf9386d: first',
-      'You accepted dropping the work’s change in src/b.ts at merge cf9386d: first',
-      'You accepted dropping dev’s change in src/c.ts at merge 0a1b2c3: second',
+    expect(groups.map((g) => [g.summary, g.reason])).toEqual([
+      ['Merge cf9386d: 1 file dropped on purpose (the work’s)', 'first'],
+      ['Merge 0a1b2c3: 1 file dropped on purpose (dev’s)', 'second'],
     ])
   })
 
-  it('names a chat agent the person approved when an agent accepted it', () => {
-    const [row] = processDroppedChangeRows({
+  it('carries the run’s project, for its commit chip', () => {
+    const [group] = processDroppedChangeGroups({
+      projectId: 'tools',
+      workBranch,
+      droppedChangesAccepted: [accepted()],
+    })
+    expect(group?.projectId).toBe('tools')
+  })
+
+  it('says a chat agent accepted it, on the person’s approval, when one did', () => {
+    const [group] = processDroppedChangeGroups({
       workBranch,
       droppedChangesAccepted: [accepted({ decidedBy: 'agent', decidedVia: 'tool' })],
     })
-    expect(row?.text.startsWith('A chat agent, approved by you, accepted dropping')).toBe(true)
+    expect(group?.reason).toBe(
+      'A chat agent, approved by you, accepted it: dev removed the approval details this test covered, so its test goes too',
+    )
   })
 
-  it('reads an acceptance that says no one as the person’s, and a run with no work branch by "the base"', () => {
+  it('names the base "the base" when the run has no work branch', () => {
     const {
       decidedBy: _by,
       decidedVia: _via,
       ...unattributed
     } = accepted({
-      files: [{ path: 'src/a.ts', kept: 'work' }],
+      files: [{ path: 'src/a.ts', kept: 'base' }],
     })
-    const [row] = processDroppedChangeRows({ droppedChangesAccepted: [unattributed] })
-    expect(row?.text).toBe(
-      'You accepted dropping the base’s change in src/a.ts at merge cf9386d: dev removed the approval details this test covered, so its test goes too',
+    const [group] = processDroppedChangeGroups({ droppedChangesAccepted: [unattributed] })
+    expect(group?.files).toEqual([{ path: 'src/a.ts', kept: 'kept the base' }])
+    expect(group?.reason).toBe(
+      'dev removed the approval details this test covered, so its test goes too',
     )
   })
 })
 
 describe('processDroppedChange constants', () => {
-  it('keeps the record’s label short', () => {
-    expect(PROCESS_DROPPED_CHANGE_LABEL).toBe('Dropped on purpose')
-  })
-
   it('speaks to the person', () => {
     expect(PROCESS_DROPPED_CHANGE_WHO).toEqual({
       person: 'You',
       agent: 'A chat agent, approved by you,',
     })
+  })
+
+  it('names the side a file kept', () => {
+    expect(PROCESS_DROPPED_CHANGE_KEPT('work', 'dev')).toBe('kept the work')
+    expect(PROCESS_DROPPED_CHANGE_KEPT('base', 'dev')).toBe('kept dev')
   })
 })

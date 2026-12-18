@@ -38,6 +38,8 @@ export type NeedsYouCardsView = {
   cards: NeedsYouCard[]
   /** How many are not settled yet. */
   openCount: number
+  /** The decision the run waits on the person for, while it is parked. */
+  decision: string | undefined
   summary: string
   /** Something still waits on the reader. */
   attention: boolean

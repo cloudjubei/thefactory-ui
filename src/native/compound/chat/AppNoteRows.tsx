@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Pressable, Text, TextInput, View } from 'react-native'
+import { Pressable, Text, View } from 'react-native'
 import { appNoteGroups } from '../../../headless/utils/appNoteGroups'
 import { appNoteRows, appNotesSummary } from '../../../headless/utils/appNotes'
 import { APP_NOTE_ROW_NARROW_PX, APP_NOTE_TEXT } from '../../../headless/utils/appNotesConstants'
@@ -10,6 +10,7 @@ import { IconChevronDown, IconClose, IconEye } from '../../icons'
 import AppNoteGroupHead from './AppNoteGroupHead'
 import AppNoteNumber from './AppNoteNumber'
 import AppNotePicture from './AppNotePicture'
+import NoteCommentInput from './NoteCommentInput'
 import type { NativeAttachmentImages } from './chatNativeTypes'
 
 export interface AppNoteRowsProps {
@@ -87,27 +88,14 @@ export default function AppNoteRows({
       </>
     )
     const note = (
-      <TextInput
-        accessibilityLabel={APP_NOTE_TEXT.noteFor(row.number)}
-        placeholder={APP_NOTE_TEXT.notePlaceholder}
-        placeholderTextColor={theme.text.muted}
-        multiline
+      <NoteCommentInput
+        label={APP_NOTE_TEXT.noteFor(row.number)}
         value={row.comment}
+        minHeight={40}
         editable={!!onChangeNotes}
         onChangeText={(comment) =>
           onChangeNotes?.(notes.map((item) => (item.id === row.id ? { ...item, comment } : item)))
         }
-        style={{
-          minHeight: 40,
-          fontSize: 14,
-          color: theme.text.primary,
-          borderWidth: 1,
-          borderColor: theme.border.subtle,
-          borderRadius: 6,
-          paddingHorizontal: 8,
-          paddingVertical: 6,
-          backgroundColor: theme.surface.base,
-        }}
       />
     )
     const actions = (

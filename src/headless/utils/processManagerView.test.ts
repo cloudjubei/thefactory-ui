@@ -36,6 +36,7 @@ describe('processRunManagerView', () => {
   it('names the run’s own model and the default limits when the launch froze nothing', () => {
     expect(processRunManagerView(run({ input: {} }), 200)).toEqual({
       label: 'Manager · API',
+      title: 'Manager · API · Act',
       detail: 'Act · 20 turns · $10 · 2h · 5 questions',
     })
   })
@@ -56,6 +57,7 @@ describe('processRunManagerView', () => {
     })
     expect(processRunManagerView(frozen, 200)).toEqual({
       label: 'Manager · Opus 4.1',
+      title: 'Manager · Opus 4.1 · Recommend',
       detail: 'Recommend · 4 turns · $2.5 · 1h 30m · 1 question',
     })
   })
@@ -126,12 +128,10 @@ describe('processRunManagerView', () => {
       ),
       200,
     )
-    expect(view.status).toEqual({
-      state: 'escalated',
-      text: 'It is a choice about scope or the product · just now',
-    })
+    expect(view.status).toBeUndefined()
     expect(view.escalation).toEqual({
       reason: 'It is a choice about scope or the product',
+      line: 'File it there.',
       handedOn: 'Handed to you just now',
       what: ['Implement failed.', 'unit: a › b'],
       found: 'The work belongs to the tools project.',
@@ -142,6 +142,58 @@ describe('processRunManagerView', () => {
       answers: [{ choice: 'continue', why: 'The rest belongs elsewhere.' }],
       moreTries: { verdict: 'pointless', why: 'Each round finds a new regression.' },
     })
+  })
+
+  it('says which limit it used up when it handed the stop over for its budget', () => {
+    const view = processRunManagerView(
+      run(
+        { input: { manager: { limits: { questions: 5 } } } },
+        {
+          questions: 5,
+          escalation: {
+            runId: 'run-1',
+            parkedAt: 1,
+            at: 1,
+            signature: 's',
+            why: 'budget',
+            what: 'Implement failed.',
+            found: 'f',
+            tried: [],
+            recommendation:
+              'Answer this stop yourself, or raise the manager’s limits for runs like it.',
+          },
+        },
+      ),
+      200,
+    )
+    expect(view.escalation?.line).toBe('Handed to you: its 5 questions are used up.')
+    expect(view.escalation?.recommendation).toBe(
+      'Answer this stop yourself, or raise the manager’s limits for runs like it.',
+    )
+  })
+
+  it('keeps its recommendation once a raise left no limit used up', () => {
+    const view = processRunManagerView(
+      run(
+        { input: { manager: { limits: { questions: 10 } } } },
+        {
+          questions: 5,
+          escalation: {
+            runId: 'run-1',
+            parkedAt: 1,
+            at: 1,
+            signature: 's',
+            why: 'budget',
+            what: 'w',
+            found: 'f',
+            tried: [],
+            recommendation: 'r',
+          },
+        },
+      ),
+      200,
+    )
+    expect(view.escalation?.line).toBe('r')
   })
 
   it('hands over no answers when the manager wrote none', () => {
@@ -229,7 +281,6 @@ describe('processRunManagerView — how long a stop waited on you', () => {
     const later = 1_000 + 3 * 60 * 60 * 1000 + 5 * 60 * 1000
     const view = processRunManagerView(escalated, later)
     expect(view.escalation?.handedOn).toBe('Handed to you 3 hours ago')
-    expect(view.status?.text).toBe('It is a choice about scope or the product · 3 hours ago')
     expect(processRunManagerView(escalated, 1_000 + 60_000).escalation?.handedOn).toBe(
       'Handed to you 1 minute ago',
     )

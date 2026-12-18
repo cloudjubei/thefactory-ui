@@ -107,12 +107,15 @@ import { WAITING_RETRY_NOTE_VIEWS } from './waitingRetryNoteViews'
 import { HOST_CHECK_CONSENT_VIEWS } from './hostCheckConsentViews'
 import { SUPERSEDED_FILINGS_VIEWS } from './supersededFilingsViews'
 import { PROOF_SCOPE_VIEWS } from './proofScopeViews'
+import { SIGNOFF_READING_VIEWS } from './signoffReadingViews'
 import { AGENT_DEFERRED_NEEDS_YOU_VIEWS } from './agentDeferredNeedsYouViews'
 import { HOST_PROOF_VIEWS } from './hostProofViews'
 import { SPEND_LIMIT_VIEWS } from './spendLimitViews'
 import { MERGE_RECOVERY_VIEWS } from './mergeRecoveriesViews'
 import { MERGE_BASE_STOP_VIEWS } from './mergeBaseStopViews'
 import { SIGN_OFF_PROOF_BASE_VIEWS } from './signOffProofBaseViews'
+import { SIGN_OFF_ACTIONS_VIEWS } from './signOffActionsViews'
+import { SIGN_OFF_DETAILS_VIEWS } from './signOffDetailsViews'
 import { FILE_PANE_INCOMING_VIEW } from './filePaneIncomingView'
 import { SHOWN_FILE_VIEWS } from './shownFileViews'
 import { USAGE_SOURCE_VIEWS } from './usageSourceViews'
@@ -158,6 +161,7 @@ import { POINTING_VIEWS } from './pointingViews'
 import { GROUP_SEARCH_VIEWS } from './groupSearchViews'
 import { SCREENSHOT_ANNOTATION_VIEWS } from './screenshotAnnotationViews'
 import { REMOTE_BROWSER_VIEWS } from './remoteBrowserViews'
+import { BROWSER_RECORDING_VIEWS } from './browserRecordingViews'
 import { ALREADY_HANDLED_VIEWS } from './alreadyHandledViews'
 import { GROUP_RUN_ADD_LEG_VIEWS } from './groupRunAddLegViews'
 import { GROUP_STORY_VIEWS } from './groupStoryViews'
@@ -176,8 +180,8 @@ import { QUEUED_WORK_VIEWS } from './queuedWorkViews'
 import { SUPERVISOR_QUEUE_VIEWS } from './supervisorQueueViews'
 import { MANAGER_FINDING_VIEWS } from './managerFindingsViews'
 import { LAUNCH_MANAGER_VIEWS } from './launchManagerViews'
-import { MANAGER_TAB_VIEWS } from './managerTabViews'
 import { FULL_AUTO_VIEWS } from './fullAutoViews'
+import { MANAGER_CHIP_VIEWS } from './managerChipViews'
 import { RUN_THROUGH_ISSUE_REVIEW_VIEWS } from './runThroughIssueReviewViews'
 import { EVIDENCE_LINK_VIEWS } from './evidenceLinksViews'
 import { AGENT_PAUSE_VIEWS } from './agentPauseViews'
@@ -357,11 +361,13 @@ function TicketTransition({
 }
 
 const POST_VIEW = ticketPostView({
+  connectionBound: true,
   tickets: [{ provider: 'jira', externalId: 'ENG-214', posts: true }],
   comment: 'Signed off: Renewal date on the plan page.\n\n- Show it on the plan page',
   transition: 'Done',
 })
 const HELD_VIEW = ticketPostView({
+  connectionBound: true,
   tickets: [
     {
       provider: 'jira',
@@ -820,6 +826,8 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...MERGE_RECOVERY_VIEWS,
   ...MERGE_BASE_STOP_VIEWS,
   ...SIGN_OFF_PROOF_BASE_VIEWS,
+  ...SIGN_OFF_ACTIONS_VIEWS,
+  ...SIGN_OFF_DETAILS_VIEWS,
   ...PROJECT_SERVE_SETTINGS_VIEWS,
   ...BUILD_LIMIT_AFTER_SAVE_VIEWS,
   ...PROJECT_CHECK_SETTINGS_VIEWS,
@@ -830,6 +838,7 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...RUN_SIGN_OFF_OUTPUT_VIEWS,
   ...SUPERSEDED_FILINGS_VIEWS,
   ...PROOF_SCOPE_VIEWS,
+  ...SIGNOFF_READING_VIEWS,
   ...AGENT_DEFERRED_NEEDS_YOU_VIEWS,
   ...HOST_PROOF_VIEWS,
   ...PLAN_WINDOW_VIEWS,
@@ -907,8 +916,8 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...SUPERVISOR_QUEUE_VIEWS,
   ...MANAGER_FINDING_VIEWS,
   ...LAUNCH_MANAGER_VIEWS,
-  ...MANAGER_TAB_VIEWS,
   ...FULL_AUTO_VIEWS,
+  ...MANAGER_CHIP_VIEWS,
   ...RUN_THROUGH_ISSUE_REVIEW_VIEWS,
   ...EVIDENCE_LINK_VIEWS,
   ...AGENT_PAUSE_VIEWS,
@@ -918,6 +927,7 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...GROUP_SEARCH_VIEWS,
   ...SCREENSHOT_ANNOTATION_VIEWS,
   ...REMOTE_BROWSER_VIEWS,
+  ...BROWSER_RECORDING_VIEWS,
   ...CHAT_MESSAGING_VIEWS,
   ...VIDEO_TIMELINE_VIEWS,
   ...CHAT_RECORDING_VIEWS,

@@ -1,5 +1,6 @@
 import type { ProcessManagerFinding, ProcessRun } from 'thefactory-tools/types'
 import {
+  processManagerBudgetView,
   processRunManagerView,
   stopFindingOfManager,
   stopFindingOfPlan,
@@ -110,3 +111,6 @@ export const HEAD_RUN: ProcessRun = {
 
 /** The head chip's view of {@link HEAD_RUN}. */
 export const headManagerView = () => processRunManagerView(HEAD_RUN, 1)
+
+/** The head chip's limits on {@link HEAD_RUN}. */
+export const headManagerBudget = () => processManagerBudgetView(HEAD_RUN)

@@ -46,7 +46,7 @@ const place = (box: ViewBox) => ({
 
 /**
  * The notes drawn over a picture, a page or a paused frame, numbered as their rows are (the agent's
- * in its colour), and, in Mark or Capture, the surface a drag draws a box on. A press with no drag
+ * in its colour, those already sent faint), and, in Mark or Capture, the surface a drag draws a box on. A press with no drag
  * takes the whole page or moment where the mode allows it.
  */
 export default function AttachmentMarks({
@@ -62,11 +62,20 @@ export default function AttachmentMarks({
 }: AttachmentMarksProps) {
   const { theme } = useNativeTheme()
   const [drag, setDrag] = useState<{ from: Point; to: Point } | null>(null)
-  const marks: AppPageMark[] = drawn.flatMap(({ note, badge, agent }) =>
+  const marks: AppPageMark[] = drawn.flatMap(({ note, badge, agent, dimmed }) =>
     note.targets.flatMap((target) => {
       const box = boxOf(target)
       return box
-        ? [{ id: note.id, badge, agent, kind: target.kind === 'element' ? 'element' : 'area', box }]
+        ? [
+            {
+              id: note.id,
+              badge,
+              agent,
+              kind: target.kind === 'element' ? ('element' as const) : ('area' as const),
+              box,
+              ...(dimmed ? { dimmed } : {}),
+            },
+          ]
         : []
     }),
   )

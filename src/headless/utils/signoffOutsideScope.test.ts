@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ProcessLedgerEntry, ProcessRun } from 'thefactory-tools/types'
 
-import { signoffOutsideScopeLine } from './signoffOutsideScope'
+import { signoffOutsideScopeFiles } from './signoffOutsideScope'
 
 const plan = {
   steps: [
@@ -20,10 +20,10 @@ const review = (outsideScope?: string[], status: 'done' | 'running' = 'done'): P
     ...(outsideScope ? { outsideScope } : {}),
   }) as ProcessLedgerEntry
 
-describe('signoffOutsideScopeLine', () => {
-  it('joins each run’s newest review’s files outside the scope', () => {
+describe('signoffOutsideScopeFiles', () => {
+  it('lists each run’s newest review’s files outside the scope once, sorted', () => {
     expect(
-      signoffOutsideScopeLine([
+      signoffOutsideScopeFiles([
         { plan, ledger: [review(['src/agentRunner/agentRunnerOrchestrator.ts'])] },
         {
           plan,
@@ -32,15 +32,11 @@ describe('signoffOutsideScopeLine', () => {
           ],
         },
       ]),
-    ).toBe(
-      'Outside the feature’s scope: docs/FILE_ORGANISATION.md, src/agentRunner/agentRunnerOrchestrator.ts',
-    )
+    ).toEqual(['docs/FILE_ORGANISATION.md', 'src/agentRunner/agentRunnerOrchestrator.ts'])
   })
 
   it('takes a later review with every file in scope as clearing its run’s', () => {
-    expect(
-      signoffOutsideScopeLine([{ plan, ledger: [review(['a.ts']), review()] }]),
-    ).toBeUndefined()
+    expect(signoffOutsideScopeFiles([{ plan, ledger: [review(['a.ts']), review()] }])).toEqual([])
   })
 
   it('reads past a review still running and steps that are not reviews', () => {
@@ -49,10 +45,10 @@ describe('signoffOutsideScopeLine', () => {
       review(undefined, 'running'),
       { ...review(['b.ts']), stepId: 'implement' },
     ]
-    expect(signoffOutsideScopeLine([{ plan, ledger }])).toBe('Outside the feature’s scope: a.ts')
+    expect(signoffOutsideScopeFiles([{ plan, ledger }])).toEqual(['a.ts'])
   })
 
   it('says nothing for runs with no review', () => {
-    expect(signoffOutsideScopeLine([{ plan, ledger: [] }])).toBeUndefined()
+    expect(signoffOutsideScopeFiles([{ plan, ledger: [] }])).toEqual([])
   })
 })

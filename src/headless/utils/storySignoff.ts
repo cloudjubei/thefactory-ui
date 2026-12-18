@@ -51,7 +51,8 @@ import { processAcceptedByList, processAcceptedByWord } from './processAcceptedU
 import { processTimeDetailsView } from './processTimeDetails'
 import { formatProcessDuration, PROCESS_OUTCOME_VIEW, type VerifyReviewStatus } from './processView'
 import { runModelOf } from './runModel'
-import { signoffOutsideScopeLine } from './signoffOutsideScope'
+import { signoffOutsideScopeFiles } from './signoffOutsideScope'
+import { signoffFeatureScope } from './signoffSpec'
 import { signoffWorkOf } from './signoffWork'
 import {
   codeReviewVerdict,
@@ -77,6 +78,7 @@ import {
   FIX_SECTION_PREFIX,
   FIX_REQUEST_UNMET_LABEL,
   FIX_REQUEST_UNMET_TITLE,
+  FIX_FIXED_TITLE,
   FIX_SENT_BY_TITLE,
   FIX_SENT_BY_UNKNOWN,
   FIXER_ROLE,
@@ -241,8 +243,10 @@ function signoffScope(
 
 /**
  * The story run's fix passes: each nested run a non-feature `process` step of it
- * launched, in the order its ledger ran them, with what sent the work back —
- * read, as the backend reads it, from the ledger entry right before the fix's.
+ * launched, in the order its ledger ran them, with when it started and what
+ * sent the work back — read, as the backend reads it, from the ledger entry
+ * right before the fix's: a review that failed, or passed and still sent its
+ * findings back (`sendsBack`), naming those findings.
  */
 function fixPassesOf(
   storyRun: StorySignoffProcessRun | undefined,
@@ -259,14 +263,22 @@ function fixPassesOf(
     const before = storyRun.ledger[i - 1]
     const kind = steps.find((s) => s.id === before?.stepId)?.kind
     const request: Pick<FixPass, 'sentBy' | 'note'> =
-      kind === 'judge' && before?.outcome === 'failed'
+      kind === 'judge' && (before?.outcome === 'failed' || before?.sendsBack)
         ? { sentBy: 'code-review', note: undefined }
         : kind === 'report' && before?.outcome === 'failed'
           ? { sentBy: 'report', note: undefined }
           : kind === 'gate' && before?.override?.choice === 'request-changes'
             ? { sentBy: 'sign-off', note: before.override.note?.trim() || undefined }
             : { sentBy: undefined, note: undefined }
-    passes.push({ run, pass: passes.length + 1, stepName: step.name, ...request })
+    const findings = kind === 'judge' ? [...(before?.review?.followUpsToFix ?? [])] : []
+    passes.push({
+      run,
+      pass: passes.length + 1,
+      stepName: step.name,
+      startedAt: entry.startedAt,
+      findings,
+      ...request,
+    })
   })
   return passes
 }
@@ -1023,7 +1035,7 @@ export function aggregateStoryVerdict(
       failed.map((f) => f.title).join(' · '),
     )
   }
-  const newestFix = fixes.at(0)
+  const newestFix = fixes.at(-1)
   if (newestFix?.verdict.key === 'failed') {
     return makeVerdict('failed', `${newestFix.label} failed`, newestFix.verdict.detail)
   }
@@ -1266,13 +1278,10 @@ export function buildStorySignoff(input: BuildStorySignoffInput): StorySignoff {
 
   const pipeline = pipelineTotals(scope)
 
-  // Newest feature first (highest id / latest declared), per the settled design.
-  const ordered = [...features].reverse()
-
   const featureSignoffs: FeatureSignoff[] = []
   const chosenRuns: StorySignoffRun[] = []
   const featureAgents: SignoffAgent[][] = []
-  for (const feature of ordered) {
+  for (const feature of features) {
     const runs = runsByFeature.get(feature.id) ?? []
     // A feature that has produced no run has nothing to sign off yet — its
     // unfinished state is carried by `storyIncomplete`, not an empty section.
@@ -1288,6 +1297,7 @@ export function buildStorySignoff(input: BuildStorySignoffInput): StorySignoff {
     featureSignoffs.push({
       featureId: feature.id,
       title: feature.title,
+      ...(featureRun ? { startedAt: featureRun.startedAt } : {}),
       ...(proofPlan ? { proofPlan } : {}),
       ...sectionSignoffFor(
         run,
@@ -1313,7 +1323,7 @@ export function buildStorySignoff(input: BuildStorySignoffInput): StorySignoff {
 
   const fixSignoffs: FixSignoff[] = []
   const fixRunIds = new Set<string>()
-  for (const fix of [...fixPasses].reverse()) {
+  for (const fix of fixPasses) {
     const runs = runsByFix.get(fix.run.id) ?? []
     const run = pickImplementingRun(runs, reviewRuns)
     const verification = withProcessChecks(run?.verification, latestProcessChecks(fix.run))
@@ -1329,9 +1339,16 @@ export function buildStorySignoff(input: BuildStorySignoffInput): StorySignoff {
       sectionId: `${FIX_SECTION_PREFIX}${fix.run.id}`,
       pass: fix.pass,
       label: `${fix.stepName} · pass ${fix.pass}`,
-      title: fix.sentBy ? FIX_SENT_BY_TITLE[fix.sentBy] : FIX_SENT_BY_UNKNOWN,
+      title:
+        fix.findings.length > 0
+          ? FIX_FIXED_TITLE(fix.findings)
+          : fix.sentBy
+            ? FIX_SENT_BY_TITLE[fix.sentBy]
+            : FIX_SENT_BY_UNKNOWN,
       sentBy: fix.sentBy,
       note: fix.note,
+      findings: fix.findings,
+      startedAt: fix.startedAt,
       runIds,
       ...(fixPlan ? { proofPlan: fixPlan } : {}),
       ...(unmetRequest ? { unmetRequest } : {}),
@@ -1370,14 +1387,16 @@ export function buildStorySignoff(input: BuildStorySignoffInput): StorySignoff {
     input.now,
   )
 
-  const verdict = aggregateStoryVerdict(featureSignoffs, storyIncomplete, overall, fixSignoffs)
+  const followUpIds = new Set(signoffFeatureScope(features).followUps.map((f) => f.id))
+  const askedSignoffs = featureSignoffs.filter((f) => !followUpIds.has(f.featureId))
+  const verdict = aggregateStoryVerdict(askedSignoffs, storyIncomplete, overall, fixSignoffs)
   return {
     features: featureSignoffs,
     fixes: fixSignoffs,
     overall,
     verdict,
     headline: headlineOf(verdict),
-    digest: digestOf(featureSignoffs),
+    digest: digestOf(askedSignoffs),
     // The head total spans what the sections show: each feature's latest run,
     // each fix pass and the story run's own steps when it ran under a process,
     // else the runs it chose to show AND its own story-scoped runs.
@@ -1417,9 +1436,9 @@ function recordedAccess(
   return accessRecords.length > 0 ? { accessRecords } : {}
 }
 
-function outsideScopeOf(runs: readonly StorySignoffProcessRun[]): { outsideScope?: string } {
-  const line = signoffOutsideScopeLine(runs)
-  return line ? { outsideScope: line } : {}
+function outsideScopeOf(runs: readonly StorySignoffProcessRun[]): { outsideScope?: string[] } {
+  const files = signoffOutsideScopeFiles(runs)
+  return files.length > 0 ? { outsideScope: files } : {}
 }
 
 function isStepReport(t: EvidenceTile): boolean {

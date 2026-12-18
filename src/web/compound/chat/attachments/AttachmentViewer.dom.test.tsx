@@ -17,9 +17,9 @@ const DIR = '.factory/attachments/d'
 const CODE = attachmentFileOf(`${DIR}/0a1b2f-annual.ts`)!
 const MD = attachmentFileOf(`${DIR}/0a1b2e-pricing-notes.md`)!
 const PDF = attachmentFileOf(`${DIR}/0a1b2d-pricing-spec.pdf`)!
-const HTML = attachmentFileOf(`${DIR}/0a1b30-landing-v2.html`)!
+const HTML = attachmentFileOf(`${DIR}/0a1b30-welcome-v2.html`)!
 const VIDEO = attachmentFileOf(`${DIR}/0a1b31-signup-run.mp4`)!
-const SERVED = 'http://h/media?file=landing'
+const SERVED = 'http://h/media?file=welcome'
 const MEDIA = { url: SERVED, expiresAt: '2999-01-01T00:00:00.000Z' }
 const CODE_TEXT = ['const a = 1', 'const b = 2', 'const c = 3'].join('\n')
 const MD_TEXT = ['# Pricing', '', 'Annual plans.', '', '## Plans', '', '- Team'].join('\n')

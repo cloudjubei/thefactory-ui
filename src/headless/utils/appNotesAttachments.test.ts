@@ -86,7 +86,6 @@ describe('notes on attached files', () => {
   it('opens a note on a file at its place', () => {
     expect(appNoteShowPage(on('p', PDF, pageArea))).toEqual({
       kind: 'attachment',
-      projectId: '',
       file: PDF.file,
       media: 'document',
       title: 'pricing-spec.pdf',
@@ -94,7 +93,6 @@ describe('notes on attached files', () => {
     })
     expect(appNoteShowPage(on('v', VIDEO, moment))).toEqual({
       kind: 'attachment',
-      projectId: '',
       file: VIDEO.file,
       media: 'video',
       title: 'signup-run.mp4',

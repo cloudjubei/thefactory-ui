@@ -20,6 +20,7 @@ const OTHER_CONTEXT = { type: 'PROJECT', projectId: 'p2' } as ChatContext
 
 const PERSON: RemoteBrowserSession = {
   sessionId: 'mine',
+  scope: 'p1',
   url: 'https://acme.dev/pricing',
   title: 'Pricing',
   holder: { kind: 'person' },
@@ -27,6 +28,7 @@ const PERSON: RemoteBrowserSession = {
 }
 const AGENT: RemoteBrowserSession = {
   sessionId: 'agent',
+  scope: 'p1',
   url: 'https://acme.dev/pricing?plan=team',
   title: 'Pricing',
   holder: { kind: 'agent', runId: 'r1' },
@@ -118,6 +120,13 @@ function fakeApi(sessions: RemoteBrowserSession[] = []): RemoteBrowserApi & {
     mark: vi.fn(async (_p, _c, _s, box) =>
       ok({ target: { kind: 'area', rect: { ...box, space: 'app-viewport' } } }),
     ),
+    allowHost: vi.fn(async (_p, _c, body: { host: string }) => [body.host]),
+    startRecording: vi.fn(async () => {
+      throw new Error('not recorded here')
+    }),
+    stopRecording: vi.fn(async () => {
+      throw new Error('not recorded here')
+    }),
   }
 }
 
@@ -189,7 +198,11 @@ describe('RemoteBrowserStore: showing the chat’s browsers', () => {
   it('reads the list again when this chat’s browsers change, and shows a browser the agent shares', async () => {
     const { store, ws, api } = await live([PERSON])
     api.list.mockResolvedValueOnce([PERSON, AGENT])
-    ws.emit(REMOTE_BROWSER_EVENT.changed, { projectId: 'p1', chatKey: getChatContextKey(CONTEXT) })
+    ws.emit(REMOTE_BROWSER_EVENT.changed, {
+      scope: 'p1',
+      projectId: 'p1',
+      chatKey: getChatContextKey(CONTEXT),
+    })
     await flush()
     expect(store.getState()).toMatchObject({ shownId: 'agent', status: 'opening', frame: null })
     expect(ws.sent.at(-2)).toEqual({
@@ -208,7 +221,11 @@ describe('RemoteBrowserStore: showing the chat’s browsers', () => {
     const { store, ws, api } = await live([PERSON, AGENT])
     store.show('mine')
     api.list.mockResolvedValueOnce([PERSON, AGENT])
-    ws.emit(REMOTE_BROWSER_EVENT.changed, { projectId: 'p1', chatKey: getChatContextKey(CONTEXT) })
+    ws.emit(REMOTE_BROWSER_EVENT.changed, {
+      scope: 'p1',
+      projectId: 'p1',
+      chatKey: getChatContextKey(CONTEXT),
+    })
     await flush()
     expect(store.getState().shownId).toBe('mine')
   })
@@ -216,10 +233,12 @@ describe('RemoteBrowserStore: showing the chat’s browsers', () => {
   it('ignores another chat’s change', async () => {
     const { ws, api } = await started([PERSON])
     ws.emit(REMOTE_BROWSER_EVENT.changed, {
+      scope: 'p1',
       projectId: 'p1',
       chatKey: getChatContextKey(OTHER_CONTEXT),
     })
     ws.emit(REMOTE_BROWSER_EVENT.changed, {
+      scope: 'p2',
       projectId: 'p2',
       chatKey: getChatContextKey(OTHER_CONTEXT),
     })
@@ -852,6 +871,7 @@ describe('RemoteBrowserStore: other projects', () => {
 const GROUP = { type: 'GROUP', groupId: 'g1' } as ChatContext
 const ELSEWHERE: RemoteBrowserSession = {
   sessionId: 'agent-p2',
+  scope: 'p2',
   url: 'https://beta.dev/billing',
   title: 'Billing',
   holder: { kind: 'agent', runId: 'r2' },
@@ -874,11 +894,62 @@ async function inGroup(onAddNotes?: () => void) {
   store.start()
   await flush()
   const followP2 = async () => {
-    ws.emit(REMOTE_BROWSER_EVENT.changed, { projectId: 'p2', chatKey: getChatContextKey(GROUP) })
+    ws.emit(REMOTE_BROWSER_EVENT.changed, {
+      scope: 'p2',
+      projectId: 'p2',
+      chatKey: getChatContextKey(GROUP),
+    })
     await flush()
   }
   return { api, ws, store, followP2 }
 }
+
+describe('RemoteBrowserStore: a group or Overseer chat with no project chosen', () => {
+  const OWN: RemoteBrowserSession = { ...PERSON, sessionId: 'own', scope: 'group:g1' }
+
+  async function ownScope(sessions: RemoteBrowserSession[] = [OWN]) {
+    const api = fakeApi(sessions)
+    api.open.mockImplementation(async (_p, _c, body: { url: string }) => ({
+      ...OWN,
+      url: body.url,
+    }))
+    api.startRecording.mockResolvedValue({ sessionId: 'own', startedAt: 'now', maxSec: 600 })
+    const ws = fakeSocket()
+    const store = new RemoteBrowserStore({
+      projectId: '',
+      context: GROUP,
+      api,
+      socket: ws.socket,
+      client: 'mobile',
+    })
+    store.start()
+    await flush()
+    return { api, ws, store }
+  }
+
+  it('reads, opens and records the chat’s own browsers, under no project', async () => {
+    const { api, store } = await ownScope([])
+    expect(api.list).toHaveBeenCalledExactlyOnceWith('', GROUP)
+    await store.open('https://acme.dev/')
+    expect(api.open).toHaveBeenCalledWith('', GROUP, { url: 'https://acme.dev/' })
+    await store.startRecording()
+    expect(api.startRecording).toHaveBeenCalledWith('', GROUP, 'own', { client: 'mobile' })
+  })
+
+  it('watches its own page by the scope it is held in, and goes live on its frames', async () => {
+    const { ws, store } = await ownScope()
+    expect(ws.sent).toEqual([
+      {
+        type: 'remoteBrowser:watch',
+        projectId: 'group:g1',
+        sessionId: 'own',
+        context: JSON.stringify(GROUP),
+      },
+    ])
+    ws.emit(REMOTE_BROWSER_EVENT.frame, { projectId: 'group:g1', sessionId: 'own', frame: FRAME })
+    expect(store.getState()).toMatchObject({ status: 'live', frame: FRAME })
+  })
+})
 
 describe('RemoteBrowserStore: every page of a group or Overseer chat', () => {
   it('follows a page the agent opens under another of the chat’s projects', async () => {
@@ -893,7 +964,12 @@ describe('RemoteBrowserStore: every page of a group or Overseer chat', () => {
     })
     expect(ws.sent.slice(-2)).toEqual([
       { type: 'remoteBrowser:unwatch', projectId: 'p1', sessionId: 'mine' },
-      { type: 'remoteBrowser:watch', projectId: 'p2', sessionId: 'agent-p2' },
+      {
+        type: 'remoteBrowser:watch',
+        projectId: 'p2',
+        sessionId: 'agent-p2',
+        context: JSON.stringify(GROUP),
+      },
     ])
   })
 
@@ -979,7 +1055,34 @@ describe('RemoteBrowserStore: every page of a group or Overseer chat', () => {
       type: 'remoteBrowser:watch',
       projectId: 'p2',
       sessionId: 'agent-p2',
+      context: JSON.stringify(GROUP),
     })
+  })
+
+  it('reads every followed project when the group’s own pages change, following no project for it', async () => {
+    const { api, ws, followP2 } = await inGroup()
+    await followP2()
+    api.list.mockClear()
+    ws.emit(REMOTE_BROWSER_EVENT.changed, { scope: 'group:g1', chatKey: getChatContextKey(GROUP) })
+    await flush()
+    expect(api.list.mock.calls).toEqual([
+      ['p1', GROUP],
+      ['p2', GROUP],
+    ])
+  })
+
+  it('shows what the agent does on a group’s own page without following it as a project', async () => {
+    const { api, ws, store } = await inGroup()
+    const reading = { sessionId: 'group-page', action: 'reading', phase: 'start' }
+    ws.emit(REMOTE_BROWSER_EVENT.agentActivity, {
+      scope: 'group:g1',
+      chatKey: getChatContextKey(GROUP),
+      activity: reading,
+    })
+    expect(store.getState().agentActivity).toEqual(reading)
+    api.list.mockClear()
+    await store.refresh()
+    expect(api.list.mock.calls).toEqual([['p1', GROUP]])
   })
 
   it('keeps the other projects’ pages when one project’s list does not come', async () => {
@@ -1037,6 +1140,7 @@ describe('RemoteBrowserStore: what the agent does on its pages', () => {
     rect: { x: 10, y: 20, width: 80, height: 30 },
   }
   const event = (activity: object, chatKey = getChatContextKey(CONTEXT)) => ({
+    scope: 'p1',
     projectId: 'p1',
     chatKey,
     activity,
@@ -1064,7 +1168,7 @@ describe('RemoteBrowserStore: what the agent does on its pages', () => {
   it('takes a page the chat’s agent is opening before it is listed, following its project', async () => {
     const { store, ws, api } = await started([PERSON])
     const opening = { sessionId: 'new', action: 'opening', phase: 'start', label: 'acme.dev' }
-    ws.emit(REMOTE_BROWSER_EVENT.agentActivity, { ...event(opening), projectId: 'p2' })
+    ws.emit(REMOTE_BROWSER_EVENT.agentActivity, { ...event(opening), scope: 'p2', projectId: 'p2' })
     expect(store.getState().agentActivity).toEqual(opening)
     api.list.mockClear()
     await store.refresh()

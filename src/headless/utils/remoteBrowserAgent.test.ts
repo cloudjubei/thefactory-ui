@@ -24,6 +24,7 @@ const session = (
   createdAt: number,
 ): RemoteBrowserSession => ({
   sessionId,
+  scope: 'p1',
   url: `https://acme.dev/${sessionId}`,
   title: sessionId,
   holder: kind === 'agent' ? { kind, runId: 'r1' } : { kind },

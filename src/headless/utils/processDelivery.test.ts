@@ -20,9 +20,11 @@ import {
   processPublishBringInBase,
   processPublishView,
   processRunPublishesNow,
+  processSignOffAnswerHolds,
+  processSignOffBaseBesideAnswers,
   processSignOffBaseRows,
 } from './processDelivery'
-import { SIGN_OFF_BASE_STANDING_COPY } from './signOffBaseStandingConstants'
+import { SIGN_OFF_APPROVE_HELD, SIGN_OFF_BASE_STANDING_COPY } from './signOffBaseStandingConstants'
 import { GROUP_SIGN_OFF_COMPLETE_TEXT } from './groupSignOffConstants'
 import {
   PROCESS_MERGE_PHASE_VIEW,
@@ -628,6 +630,46 @@ describe('processSignOffBaseRows', () => {
 
   it('lists nothing before the delivery is read', () => {
     expect(processSignOffBaseRows(undefined, [])).toEqual([])
+  })
+
+  it('leaves the bring-in and the approve warning to an answer that brings the base in', () => {
+    const rows = processSignOffBaseRows(data(conflicting), [])
+    const [row] = processSignOffBaseBesideAnswers(rows, [{ choice: 'update-base' }], {})
+    expect(row).toMatchObject({ runId: conflicting.runId, projectId: 'web', name: 'Web' })
+    expect(row?.base.bringIn).toBeUndefined()
+    expect(row?.base.approveWarning).toBeUndefined()
+    expect(row?.base.files).toEqual(['src/a.ts'])
+  })
+
+  it('keeps the bring-in when no answer brings the base in', () => {
+    const rows = processSignOffBaseRows(data(conflicting), [])
+    expect(processSignOffBaseBesideAnswers(rows, [], {})).toEqual(rows)
+  })
+})
+
+describe('processSignOffAnswerHolds', () => {
+  it('holds Approve while a repo conflicts, naming the base from its standing', () => {
+    const conflicting = repo({
+      baseBranch: 'main',
+      baseStanding: { state: 'conflicts', baseRef: 'dev', files: ['src/a.ts'], readAt: 1 },
+      baseStandingView: { state: 'conflicts', badge: 'Conflicts with dev', text: 't' },
+    })
+    expect(processSignOffAnswerHolds(data(conflicting))).toEqual({
+      approve: SIGN_OFF_APPROVE_HELD('dev'),
+    })
+  })
+
+  it('names the repo base when the standing names none', () => {
+    const conflicting = repo({
+      baseBranch: 'main',
+      baseStandingView: { state: 'conflicts', badge: 'Conflicts with main', text: 't' },
+    })
+    expect(processSignOffAnswerHolds(data(conflicting)).approve).toBe(SIGN_OFF_APPROVE_HELD('main'))
+  })
+
+  it('holds nothing before the delivery is read or while every repo merges cleanly', () => {
+    expect(processSignOffAnswerHolds(undefined)).toEqual({})
+    expect(processSignOffAnswerHolds(data(repo()))).toEqual({})
   })
 })
 

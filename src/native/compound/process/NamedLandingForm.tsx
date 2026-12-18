@@ -1,11 +1,9 @@
 import { useState } from 'react'
-import { View } from 'react-native'
-import type { ProcessRun } from 'thefactory-tools/types'
+import { Text, View } from 'react-native'
 import {
   PROCESS_NAMED_LANDING_COPY,
   processNamedLandingConfirm,
   processNamedLandingInput,
-  useProcessRunNamedLanding,
   type ProcessNamedLandingAction,
 } from '../../../headless'
 import { nativeRadii, nativeSpace } from '../../../tokens/native'
@@ -22,6 +20,8 @@ export type NamedLandingFormProps = {
   initialText?: string
   /** Start on the confirm — for a fixed showcase state. */
   initialConfirming?: boolean
+  /** How it is offered: a ghost button, or a quiet line among a sign-off's answers that stays above the form. */
+  entry?: 'button' | 'line'
 }
 
 /**
@@ -33,6 +33,7 @@ export default function NamedLandingForm({
   action,
   initialText,
   initialConfirming = false,
+  entry = 'button',
 }: NamedLandingFormProps) {
   const { theme } = useNativeTheme()
   const [open, setOpen] = useState(initialText !== undefined)
@@ -40,16 +41,32 @@ export default function NamedLandingForm({
   const [confirming, setConfirming] = useState(initialConfirming)
   const named = processNamedLandingInput(text)
   const ready = named !== undefined && !('error' in named)
+  const line =
+    entry === 'line' ? (
+      <Text style={{ fontSize: 12, color: theme.text.muted }}>
+        {PROCESS_NAMED_LANDING_COPY.lineLead}{' '}
+        <Text
+          accessibilityRole="button"
+          accessibilityState={{ expanded: open }}
+          onPress={() => setOpen(true)}
+          style={{ fontWeight: '500', color: theme.accent.primary }}
+        >
+          {PROCESS_NAMED_LANDING_COPY.lineAction}
+        </Text>
+      </Text>
+    ) : null
   if (!open) {
     return (
-      <View style={{ flexDirection: 'row' }}>
-        <Button size="sm" variant="ghost" onPress={() => setOpen(true)}>
-          {PROCESS_NAMED_LANDING_COPY.open}
-        </Button>
-      </View>
+      line ?? (
+        <View style={{ flexDirection: 'row' }}>
+          <Button size="sm" variant="ghost" onPress={() => setOpen(true)}>
+            {PROCESS_NAMED_LANDING_COPY.open}
+          </Button>
+        </View>
+      )
     )
   }
-  return (
+  const form = (
     <View
       style={{
         gap: nativeSpace[2],
@@ -102,12 +119,18 @@ export default function NamedLandingForm({
       />
     </View>
   )
+  return line ? (
+    <View style={{ gap: nativeSpace[2] }}>
+      {line}
+      {form}
+    </View>
+  ) : (
+    form
+  )
 }
 
-/** "Merged another way?" on a run's page, wherever the run takes it; nothing elsewhere. */
-export function RunNamedLandingPanel({ run }: { run: ProcessRun }) {
-  const action = useProcessRunNamedLanding(run)
-  if (!action) return null
+/** "Merged another way?" on a run's page, away from its sign-off: above its diagnostics. */
+export function RunNamedLandingPanel({ action }: { action: ProcessNamedLandingAction }) {
   return (
     <View style={{ paddingHorizontal: nativeSpace[3], paddingBottom: nativeSpace[3] }}>
       <NamedLandingForm action={action} />

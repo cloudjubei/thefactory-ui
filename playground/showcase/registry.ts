@@ -20,6 +20,7 @@ import { REPORT_ISSUE_SCENES } from '../scenes/reportIssue'
 import { CHAT_RECORDING_SCENES } from '../scenes/chatRecordings'
 import { SCREENSHOT_ANNOTATION_SCENES } from '../scenes/screenshotAnnotation'
 import { REMOTE_BROWSER_SCENES } from '../scenes/remoteBrowser'
+import { BROWSER_RECORDING_SCENES } from '../scenes/browserRecording'
 import { APP_UNREAD_SCENES } from '../scenes/appUnread'
 import { CHAT_SCENES } from '../scenes/chat'
 import { CHAT_HIDDEN_TAIL_SCENES } from '../scenes/chatHiddenTail'
@@ -34,6 +35,8 @@ import { INTEGRATION_STOP_SCENES } from '../scenes/integrationStop'
 import { MERGE_RECOVERY_SCENES } from '../scenes/mergeRecoveries'
 import { MERGE_BASE_STOP_SCENES } from '../scenes/mergeBaseStop'
 import { SIGN_OFF_PROOF_BASE_SCENES } from '../scenes/signOffProofBase'
+import { SIGN_OFF_ACTIONS_SCENES } from '../scenes/signOffActions'
+import { SIGN_OFF_DETAILS_SCENES } from '../scenes/signOffDetails'
 import { CAPABILITY_SETTINGS_SCENES } from '../scenes/capabilitySettings'
 import { CLI_CAPABILITY_CARD_SCENES } from '../scenes/cliCapabilityCard'
 import { CHAT_CHANGES_SCENES } from '../scenes/chatChanges'
@@ -45,8 +48,8 @@ import { CHECK_RUN_SCENES } from '../scenes/checkRun'
 import { SUPERVISOR_QUEUE_SCENES } from '../scenes/supervisorQueue'
 import { MANAGER_FINDING_SCENES } from '../scenes/managerFindings'
 import { LAUNCH_MANAGER_SCENES } from '../scenes/launchManager'
-import { MANAGER_TAB_SCENES } from '../scenes/managerTab'
 import { FULL_AUTO_SCENES } from '../scenes/fullAuto'
+import { MANAGER_CHIP_SCENES } from '../scenes/managerChip'
 import { CHECKS_UNFINISHED_SCENES } from '../scenes/checksUnfinished'
 import { SIGNOFF_ANSWER_IN_VIEW_SCENES } from '../scenes/signoffAnswerInView'
 import { COMMIT_CHECKS_SCENES } from '../scenes/commitChecks'
@@ -208,6 +211,7 @@ import { PROJECT_SERVE_SETTINGS_SCENES } from '../scenes/projectServeSettings'
 import { BUILD_LIMIT_AFTER_SAVE_SCENES } from '../scenes/buildLimitAfterSave'
 import { PROJECT_CHECK_SETTINGS_SCENES } from '../scenes/projectCheckSettings'
 import { SIGNOFF_CHIP_SCENES } from '../scenes/signoffChips'
+import { SIGNOFF_READING_SCENES } from '../scenes/signoffReading'
 import { WAITING_RETRY_NOTE_SCENES } from '../scenes/waitingRetryNote'
 import { VIDEO_SETTINGS_SCENES } from '../scenes/videoSettings'
 import { WORK_LAUNCH_SCENES } from '../scenes/workLaunch'
@@ -264,8 +268,8 @@ export const SCENES: readonly Scene[] = [
   ...SUPERVISOR_QUEUE_SCENES,
   ...MANAGER_FINDING_SCENES,
   ...LAUNCH_MANAGER_SCENES,
-  ...MANAGER_TAB_SCENES,
   ...FULL_AUTO_SCENES,
+  ...MANAGER_CHIP_SCENES,
   ...COMMIT_RECEIPT_SCENES,
   ...CHAT_PAUSED_RUN_SCENES,
   ...FEATURE_REQUEST_CARD_SCENES,
@@ -327,12 +331,15 @@ export const SCENES: readonly Scene[] = [
   ...INTEGRATION_STOP_SCENES,
   ...MERGE_BASE_STOP_SCENES,
   ...SIGN_OFF_PROOF_BASE_SCENES,
+  ...SIGN_OFF_ACTIONS_SCENES,
+  ...SIGN_OFF_DETAILS_SCENES,
   ...SPEND_LIMIT_SCENES,
   ...RETRY_DEFINITIONS_SCENES,
   ...WAITING_RETRY_NOTE_SCENES,
   ...SUPERSEDED_FILINGS_SCENES,
   ...PROOF_SCOPE_SCENES,
   ...SIGNOFF_CHIP_SCENES,
+  ...SIGNOFF_READING_SCENES,
   ...REGENERATED_MERGE_SCENES,
   ...RUN_ACCESS_SCENES,
   ...RUN_THROUGH_SCENES,
@@ -421,6 +428,7 @@ export const SCENES: readonly Scene[] = [
   ...ATTACHMENT_POINTING_SCENES,
   ...SCREENSHOT_ANNOTATION_SCENES,
   ...REMOTE_BROWSER_SCENES,
+  ...BROWSER_RECORDING_SCENES,
   ...DOCUMENT_REPORT_SCENES,
   ...GIT_GRAPH_UNCOMMITTED_SCENES,
   ...GIT_STASH_SCENES,

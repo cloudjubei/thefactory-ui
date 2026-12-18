@@ -490,6 +490,33 @@ describe('signoffReportView', () => {
     expect(view.decisions!.summary).toBe('None')
   })
 
+  it('names the open decision instead of nothing while the run waits on the person', () => {
+    const view = signoffReportView(
+      input({
+        report: { ref: { reportSections: { ...sections, needsYou: [] } } },
+        openDecision: 'Waiting for your decision at Sign-off.',
+      }),
+    )
+    expect(view.needsYou).toMatchObject({
+      summary: 'Waiting for your decision at Sign-off.',
+      decision: 'Waiting for your decision at Sign-off.',
+      body: [],
+      open: true,
+      attention: true,
+    })
+  })
+
+  it('keeps the report’s count of decisions, the open decision beside it', () => {
+    const view = signoffReportView(
+      input({ openDecision: 'Waiting for your decision at Sign-off.' }),
+    )
+    expect(view.needsYou).toMatchObject({
+      summary: '1 decision before you approve',
+      decision: 'Waiting for your decision at Sign-off.',
+      attention: true,
+    })
+  })
+
   it('says a single decision itself', () => {
     const view = signoffReportView(
       input({ report: { ref: { reportSections: { ...sections, decisions: ['Only one.'] } } } }),

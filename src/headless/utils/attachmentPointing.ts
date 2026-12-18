@@ -1,5 +1,9 @@
 import { CHAT_APP_NOTE_QUOTE_MAX } from 'thefactory-tools/constants'
-import type { ChatAppNoteRect, ChatAppNoteTarget } from 'thefactory-tools/types'
+import type {
+  ChatAppNoteRect,
+  ChatAppNoteTarget,
+  ChatRecordingPageChange,
+} from 'thefactory-tools/types'
 import {
   appNoteLinesQuote,
   appNoteSourceLabel,
@@ -66,6 +70,19 @@ export function attachmentFileOf(file: string, title?: string): AttachmentFile |
   }
 }
 
+/**
+ * A file with the pages its recording visited, as the backend answered them for a sent recording;
+ * pages it already has (a recording made here) are kept. Pure.
+ */
+export function attachmentWithPagesVisited(
+  attachment: AttachmentFile,
+  pagesVisited: readonly ChatRecordingPageChange[] | undefined,
+): AttachmentFile {
+  return pagesVisited?.length && !attachment.pagesVisited
+    ? { ...attachment, pagesVisited: [...pagesVisited] }
+    : attachment
+}
+
 /** A file as a note's source. */
 export function attachmentNoteSource(attachment: AttachmentFile): AppNoteAttachmentSource {
   return {
@@ -80,11 +97,21 @@ function modesKey(attachment: AttachmentFile): AttachmentViewerKind | 'markdown'
   return attachment.preview === 'markdown' ? 'markdown' : attachment.viewer
 }
 
-/** The modes the pointing bar offers on a file, each with its label and its hint for that file. */
-export function attachmentPointingModes(attachment: AttachmentFile): AttachmentPointingModeEntry[] {
+/**
+ * The modes the pointing bar offers on a file, each with its label and its hint for that file.
+ * Once an HTML file's page left the file (`onFile` false) Pick is not offered: the page there has
+ * nothing to answer it.
+ */
+export function attachmentPointingModes(
+  attachment: AttachmentFile,
+  onFile = true,
+): AttachmentPointingModeEntry[] {
   const key = modesKey(attachment)
   const hints = ATTACHMENT_POINTING_HINTS[key]
-  return ATTACHMENT_POINTING_MODES_OF[key].map((value) => ({
+  const offered = onFile
+    ? ATTACHMENT_POINTING_MODES_OF[key]
+    : ATTACHMENT_POINTING_MODES_OF[key].filter((mode) => mode !== 'pick')
+  return offered.map((value) => ({
     value,
     label: APP_POINTING_MODES.find((mode) => mode.value === value)?.label ?? value,
     hint: hints[value] ?? '',
@@ -157,6 +184,8 @@ export function attachmentPointingPlace(
       phoneCaption: address ? text.leftTheFileAt(address) : text.leftTheFile,
       where: text.whereLeft(attachment.title),
       back: text.backToTheFile,
+      openHere:
+        source.kind === 'website' && source.url ? { label: text.openHere, url: source.url } : null,
     },
   }
 }

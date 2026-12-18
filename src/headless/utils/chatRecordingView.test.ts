@@ -18,6 +18,7 @@ import {
   sentRecordingTitle,
   filesBesideRecordings,
   recordingRefsOf,
+  recordingLengthOf,
 } from './chatRecordingView'
 import { CHAT_RECORDING_TEXT } from './chatRecordingViewConstants'
 
@@ -52,6 +53,23 @@ describe('recordingTitle', () => {
     )
   })
 
+  it('names a recording of the in-app browser by the page it began on', () => {
+    expect(
+      recordingTitle({ kind: 'browser', sessionId: 's', url: 'https://acme.com/pricing/' }),
+    ).toBe('Recording · acme.com/pricing')
+  })
+
+  it('names a recording of the in-app browser by its first page’s title when it had one', () => {
+    expect(
+      recordingTitle({
+        kind: 'browser',
+        sessionId: 's',
+        url: 'https://acme.com/pricing/',
+        title: ' Acme pricing ',
+      }),
+    ).toBe('Recording · Acme pricing')
+  })
+
   it('falls back to the path of an untitled screen', () => {
     expect(recordingTitle({ kind: 'overseer', path: '/stories', title: ' ' })).toBe(
       'Recording · Overseer · /stories',
@@ -79,6 +97,15 @@ describe('recordingTitle', () => {
 })
 
 describe('recordingDraftLine', () => {
+  it('names the pages visited of a recording of the in-app browser', () => {
+    expect(
+      recordingDraftLine(ref({ streams: ['video', 'pages'], ticked: ['video', 'pages'] })),
+    ).toBe('Video and pages in the message')
+    expect(recordingDraftLine(ref({ streams: ['video', 'pages'], ticked: ['video'] }))).toBe(
+      'Video in the message · pages kept in the recording',
+    )
+  })
+
   it('says the video goes in the message and the rest stays in the recording', () => {
     expect(recordingDraftLine(ref())).toBe(
       'Video in the message · console, network, errors, page changes, diagnostics kept in the recording',
@@ -343,5 +370,13 @@ describe('recordingRefsOf', () => {
       ref({ bundle: 'b.recording', clip: null }),
     ])
     expect(recordingRefsOf(undefined)).toEqual([])
+  })
+})
+
+describe('recordingLengthOf', () => {
+  it('reads the clip’s length as a clock, and nothing when the recording did not say', () => {
+    expect(recordingLengthOf(ref({ durationSec: 600 }))).toBe('10:00')
+    expect(recordingLengthOf(ref({ durationSec: 4.5 }))).toBe('0:04')
+    expect(recordingLengthOf(ref())).toBeUndefined()
   })
 })

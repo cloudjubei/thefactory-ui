@@ -205,7 +205,7 @@ describe('useAttachmentPointing', () => {
     })
     const onFile = nextAttachedHtmlFrame(attachedHtmlFrameStart(SERVED), location(SERVED))
     const left = nextAttachedHtmlFrame(onFile, location('https://acme.dev/'))
-    const HTML = '.factory/attachments/c/landing-v2.html'
+    const HTML = '.factory/attachments/c/welcome-v2.html'
     const onIt: AppNote = {
       id: 'on-it',
       projectId: '',
@@ -218,7 +218,7 @@ describe('useAttachmentPointing', () => {
       frame: onFile,
       notes: [onIt],
     })
-    expect(result.current.title).toBe('Pointing at landing-v2.html')
+    expect(result.current.title).toBe('Pointing at welcome-v2.html')
     expect(result.current.left).toBeNull()
     expect(result.current.notes.drawn.map((note) => note.id)).toEqual(['on-it'])
     rerender({ ...options, frame: left })
@@ -227,18 +227,95 @@ describe('useAttachmentPointing', () => {
     expect(result.current.title).toBe('Pointing at acme.dev')
     expect(result.current.left).toMatchObject({
       caption: 'Left the file · now acme.dev',
-      where: 'Website · left landing-v2.html',
+      where: 'Website · left welcome-v2.html',
     })
-    act(() => result.current.startDraft({ kind: 'element', selector: '#a', outerHtml: '<a/>' }))
-    expect(result.current.draft?.title).toBe('Pick 2')
+    expect(result.current.modes.map((mode) => mode.value)).toEqual(['browse', 'mark', 'capture'])
+    expect(result.current.mode).toBe('mark')
+    expect(result.current.left?.openHere).toEqual({
+      label: 'Open here in the in-app browser',
+      url: 'https://acme.dev/',
+    })
+    act(() => result.current.setMode('pick'))
+    expect(result.current.mode).toBe('mark')
+    act(() =>
+      result.current.startDraft({
+        kind: 'area',
+        rect: { x: 0, y: 0, width: 5, height: 5, space: 'app-viewport' },
+      }),
+    )
+    expect(result.current.draft?.title).toBe('Mark 2')
     act(() => result.current.addNote('Try it free'))
     expect((onChangeNotes.mock.calls[0]![0] as AppNote[])[1]).toMatchObject({
       source: { kind: 'website', url: 'https://acme.dev/' },
-      kind: 'pick',
+      kind: 'mark',
     })
     rerender({ ...options, frame: onFile })
     expect(result.current.left).toBeNull()
+    expect(result.current.mode).toBe('pick')
+    expect(result.current.modes.map((mode) => mode.value)).toContain('pick')
     expect(result.current.notes.drawn.map((note) => note.id)).toEqual(['on-it'])
+  })
+
+  it('lists the notes already sent on the file apart, while pointing at it again', () => {
+    const earlier = {
+      rows: [],
+      drawn: [{ ...AGENT, id: 'earlier:m0:agent-1' }],
+    }
+    const { result } = setup({ earlier })
+    expect(result.current.notes.earlier).toBe(earlier)
+    expect(result.current.notes.drawn.map((note) => note.id)).toEqual([])
+  })
+
+  it('puts the page a recording showed on a moment marked on it', () => {
+    const VIDEO = '.factory/attachments/c/browser-recording.webm'
+    const attachment = {
+      ...attachmentFileOf(VIDEO)!,
+      pagesVisited: [
+        { timeSec: 0, url: 'https://acme.com/', title: 'Home' },
+        { timeSec: 31, url: 'https://acme.com/pricing', title: 'Pricing' },
+      ],
+    }
+    const { result, onChangeNotes } = setup({
+      attachment,
+      fixedMedia: { url: '/v', expiresAt: '2999-01-01T00:00:00.000Z' },
+    })
+    act(() => result.current.startDraft({ kind: 'moment', timeSec: 41 }))
+    act(() => result.current.addNote('Price differs'))
+    expect((onChangeNotes.mock.calls[0]![0] as AppNote[])[0]?.targets).toEqual([
+      { kind: 'moment', timeSec: 41, page: { url: 'https://acme.com/pricing', title: 'Pricing' } },
+    ])
+  })
+
+  it('takes a sent recording’s pages from the backend’s answer, for its strip and its moments', () => {
+    const VIDEO = '.factory/attachments/c/browser-recording.webm'
+    const pagesVisited = [
+      { timeSec: 0, url: 'https://acme.com/', title: 'Home' },
+      { timeSec: 31, url: 'https://acme.com/pricing', title: 'Pricing' },
+    ]
+    const { result, onChangeNotes } = setup({
+      attachment: attachmentFileOf(VIDEO)!,
+      fixedMedia: { url: '/v', expiresAt: '2999-01-01T00:00:00.000Z', pagesVisited },
+    })
+    expect(result.current.attachment.pagesVisited).toEqual(pagesVisited)
+    act(() => result.current.startDraft({ kind: 'moment', timeSec: 41 }))
+    act(() => result.current.addNote('Price differs'))
+    expect((onChangeNotes.mock.calls[0]![0] as AppNote[])[0]?.targets).toEqual([
+      { kind: 'moment', timeSec: 41, page: { url: 'https://acme.com/pricing', title: 'Pricing' } },
+    ])
+  })
+
+  it('keeps the pages a recording made here already gave its file', () => {
+    const VIDEO = '.factory/attachments/c/browser-recording.webm'
+    const known = [{ timeSec: 0, url: 'https://acme.com/', title: 'Home' }]
+    const { result } = setup({
+      attachment: { ...attachmentFileOf(VIDEO)!, pagesVisited: known },
+      fixedMedia: {
+        url: '/v',
+        expiresAt: '2999-01-01T00:00:00.000Z',
+        pagesVisited: [{ timeSec: 0, url: 'https://other.com/' }],
+      },
+    })
+    expect(result.current.attachment.pagesVisited).toEqual(known)
   })
 
   it('lists the file’s notes, the agent’s live, and goes to a note it shows, flashing it', () => {

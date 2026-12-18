@@ -14,7 +14,7 @@ import {
   PARK_OWN_ANSWER_CHOICES,
   PARK_RAISE_KEY,
 } from './processParkAnswersConstants'
-import type { ParkAnswerView, ParkAnswersView } from './processParkAnswersTypes'
+import type { ParkAnswerHolds, ParkAnswerView, ParkAnswersView } from './processParkAnswersTypes'
 import { processRetryPickStart } from './processTurnLimitView'
 import type { ProcessRetryPick } from './processTurnLimitViewTypes'
 
@@ -27,7 +27,9 @@ import type { ProcessRetryPick } from './processTurnLimitViewTypes'
  * and with no manager answers the card offers the plain choices. The one in
  * front is the one the person picked (`selectedKey`), else the manager's pick
  * (the first answer on its `recommendedChoice`), else the stop's primary choice,
- * else the first. The endings are links unless picked. Pure.
+ * else the first. The endings are links unless picked. An answer `holds`
+ * names is held, with its reason, and never goes in front: the next one does.
+ * Pure.
  */
 export function processParkAnswersView(
   choices: readonly ProcessParkChoice[],
@@ -36,6 +38,7 @@ export function processParkAnswersView(
     recommendedChoice?: string
   },
   selectedKey?: string,
+  holds: ParkAnswerHolds = {},
 ): ParkAnswersView {
   const written = processManagerOfferedAnswers(manager?.answers, choices)
   const pickIndex = written.findIndex((a) => a.choice === manager?.recommendedChoice)
@@ -54,12 +57,13 @@ export function processParkAnswersView(
     ...unanswered.filter((c) => c.choice !== 'continue'),
     ...unanswered.filter((c) => c.choice === 'continue'),
   ].map((c) => answerView(c, choiceKey(c), fromManager.length === 0 && c.primary === true))
-  const all = [...fromManager, ...plain]
+  const all = [...fromManager, ...plain].map((a) => heldOf(a, holds))
+  const open = all.filter((a) => !a.held)
   const lead =
-    all.find((a) => a.key === selectedKey) ??
-    all.find((a) => a.pick) ??
-    all.find((a) => !parkAnswerIsMinor(a.offer)) ??
-    all[0]
+    open.find((a) => a.key === selectedKey) ??
+    open.find((a) => a.pick) ??
+    open.find((a) => !parkAnswerIsMinor(a.offer)) ??
+    open[0]
   const rest = all.filter((a) => a !== lead)
   return {
     lead,
@@ -67,6 +71,17 @@ export function processParkAnswersView(
     minor: rest.filter((a) => parkAnswerIsMinor(a.offer)),
     fromManager: fromManager.length > 0,
   }
+}
+
+/** Each reason a held answer of the card is held for, once, in the card's order. Pure. */
+export function parkAnswersHeldReasons(view: ParkAnswersView): string[] {
+  const answers = [view.lead, ...view.others, ...view.minor]
+  return [...new Set(answers.flatMap((a) => (a?.heldReason ? [a.heldReason] : [])))]
+}
+
+function heldOf(answer: ParkAnswerView, holds: ParkAnswerHolds): ParkAnswerView {
+  const heldReason = holds[answer.choice]
+  return heldReason ? { ...answer, held: true, heldReason } : answer
 }
 
 /** Whether an answer is a quiet link rather than a button: the endings. Pure. */

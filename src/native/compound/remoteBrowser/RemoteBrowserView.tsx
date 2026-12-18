@@ -26,6 +26,7 @@ import {
   type RemoteBrowserSize,
   type RemoteBrowserState,
   type RemoteBrowserStore,
+  useRemoteBrowserRecordingPill,
 } from '../../../headless'
 import { nativeSpace } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
@@ -40,6 +41,8 @@ import AppPageNotes from '../chat/AppPageNotes'
 import NoteForAgentSheet from '../chat/NoteForAgentSheet'
 import ToneBadge from '../chips/ToneBadge'
 import AgentOnPage from './AgentOnPage'
+import RecordingPill from './RecordingPill'
+import RemoteBrowserLocalAddressBar from './RemoteBrowserLocalAddressBar'
 
 export type RemoteBrowserViewProps = {
   state: RemoteBrowserState
@@ -109,6 +112,8 @@ export default function RemoteBrowserView({
   const badge = driverBadge(agentDrives, agentDriving)
   const drives = live && !agentDrives
   const lost = state.status === 'reconnecting' || state.status === 'ended'
+  const pill = useRemoteBrowserRecordingPill(state.recording)
+  const asked = state.localAddress
   const stuck = lost || agentDrives
 
   const pointOf = (event: GestureResponderEvent): RemoteBrowserPoint => ({
@@ -349,6 +354,13 @@ export default function RemoteBrowserView({
           />
         ) : null}
       </View>
+      {asked ? (
+        <RemoteBrowserLocalAddressBar
+          asked={asked}
+          onAllow={() => void store.allowLocalAddress()}
+          onCancel={() => store.cancelLocalAddress()}
+        />
+      ) : null}
       <View
         accessibilityLabel={state.title || REMOTE_BROWSER_TEXT.page}
         style={{ flex: 1, minHeight: 0, overflow: 'hidden', backgroundColor: theme.surface.muted }}
@@ -365,7 +377,7 @@ export default function RemoteBrowserView({
         onResponderRelease={onRelease}
         onResponderTerminate={() => setTouch(null)}
       >
-        {state.frame ? (
+        {asked ? null : state.frame ? (
           <View
             pointerEvents="none"
             style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
@@ -477,6 +489,14 @@ export default function RemoteBrowserView({
                 REMOTE_BROWSER_TEXT.openAgain,
               )
             : null}
+        {pill ? (
+          <View
+            pointerEvents="box-none"
+            style={{ position: 'absolute', top: 12, left: 0, right: 0, alignItems: 'center' }}
+          >
+            <RecordingPill view={pill} onStop={() => void store.stopRecording()} />
+          </View>
+        ) : null}
         {state.error ? (
           <View style={{ position: 'absolute', top: 8, left: 8, right: 8 }}>
             <Alert onDismiss={() => store.dismissError()}>{state.error}</Alert>

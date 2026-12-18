@@ -14,8 +14,11 @@ import { IconPause, IconPlay } from '../../../icons'
 import { useMediaHost } from '../signoff/MediaHostContext'
 import type { InlineVideoHandle } from '../signoff/signoffTypes'
 import AttachmentPointedMedia from './AttachmentPointedMedia'
+import { recordingPageStrip } from '../../../../headless/utils/recordingPages'
+import RecordingPageStrip from './RecordingPageStrip'
 import {
   ATTACHMENT_FLAG_ROOM,
+  ATTACHMENT_PAGE_STRIP_HEIGHT,
   ATTACHMENT_SCRUBBER_HEIGHT,
   ATTACHMENT_VIEWER_GUTTER,
 } from './attachmentViewerConstants'
@@ -45,7 +48,8 @@ const SEEK_SLACK_SEC = 0.25
  * agent's in its colour; notes at one second share a flag with their count) that seek to the
  * moment and show its notes in turn. In Mark the video pauses at a
  * touch, a drag marks an area of the paused frame and a press the whole moment; in Capture a drag
- * crops the frame.
+ * crops the frame. A recording of the in-app browser has the pages it visited as a strip under
+ * the scrubber.
  */
 export default function AttachmentVideoBody({
   pointing,
@@ -63,7 +67,7 @@ export default function AttachmentVideoBody({
   const [time, setTime] = useState(pointing.place.timeSec ?? 0)
   const [duration, setDuration] = useState(durationSec ?? 0)
   const [paused, setPaused] = useState(true)
-  const [track, setTrack] = useState(0)
+  const [track, setTrack] = useState({ x: 0, width: 0 })
   const timeRef = useRef(time)
   timeRef.current = time
   const startAt = useRef(pointing.place.timeSec)
@@ -99,11 +103,13 @@ export default function AttachmentVideoBody({
     [renderInlineVideo, uri],
   )
 
+  const pages = recordingPageStrip(pointing.attachment.pagesVisited ?? [], duration, time)
+  const stripRoom = pages.length ? ATTACHMENT_PAGE_STRIP_HEIGHT : 0
   const natural = frame ?? { width: 16, height: 9 }
   const size = attachmentContainSize(
     {
       width: room.width - ATTACHMENT_VIEWER_GUTTER * 2,
-      height: room.height - ATTACHMENT_VIEWER_GUTTER * 2 - ATTACHMENT_SCRUBBER_HEIGHT,
+      height: room.height - ATTACHMENT_VIEWER_GUTTER * 2 - ATTACHMENT_SCRUBBER_HEIGHT - stripRoom,
     },
     frame ?? { width: room.width, height: (room.width * 9) / 16 },
   )
@@ -178,13 +184,16 @@ export default function AttachmentVideoBody({
         </Text>
         <View
           style={{ flex: 1, height: ATTACHMENT_SCRUBBER_HEIGHT, justifyContent: 'center' }}
-          onLayout={(event) => setTrack(event.nativeEvent.layout.width)}
+          onLayout={(event) =>
+            setTrack({ x: event.nativeEvent.layout.x, width: event.nativeEvent.layout.width })
+          }
         >
           <Pressable
             accessibilityRole="adjustable"
             accessibilityLabel={momentClock(time)}
             onPress={(event) => {
-              if (track > 0 && duration > 0) seek((event.nativeEvent.locationX / track) * duration)
+              if (track.width > 0 && duration > 0)
+                seek((event.nativeEvent.locationX / track.width) * duration)
             }}
             style={{ height: 24, justifyContent: 'center' }}
           >
@@ -205,7 +214,7 @@ export default function AttachmentVideoBody({
               pointerEvents="box-none"
               style={{
                 position: 'absolute',
-                left: flag.at * track - ATTACHMENT_FLAG_ROOM / 2,
+                left: flag.at * track.width - ATTACHMENT_FLAG_ROOM / 2,
                 top: 0,
                 width: ATTACHMENT_FLAG_ROOM,
                 alignItems: 'center',
@@ -242,6 +251,18 @@ export default function AttachmentVideoBody({
           ))}
         </View>
       </View>
+      {pages.length ? (
+        <View
+          style={{
+            height: ATTACHMENT_PAGE_STRIP_HEIGHT,
+            paddingLeft: track.x,
+            paddingRight: Math.max(0, room.width - track.x - track.width),
+            backgroundColor: 'rgba(0,0,0,0.85)',
+          }}
+        >
+          <RecordingPageStrip blocks={pages} onSeek={seek} />
+        </View>
+      ) : null}
     </View>
   )
 }

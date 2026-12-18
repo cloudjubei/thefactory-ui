@@ -30,7 +30,11 @@ export default function AppPageNotes({
         const linked = linkedNoteId === mark.id
         const flashing = flashNoteId === mark.id
         if (!numbers && !linked && !flashing) return null
-        const color = mark.agent ? 'var(--status-running-bg)' : 'var(--accent-primary)'
+        const color = mark.dimmed
+          ? 'var(--text-muted)'
+          : mark.agent
+            ? 'var(--status-running-bg)'
+            : 'var(--accent-primary)'
         const box =
           mark.kind === 'element'
             ? {
@@ -41,7 +45,12 @@ export default function AppPageNotes({
               }
             : { left: mark.box.x, top: mark.box.y, width: mark.box.width, height: mark.box.height }
         return (
-          <div key={mark.id} data-note-mark={mark.id} data-linked={linked || flashing}>
+          <div
+            key={mark.id}
+            data-note-mark={mark.id}
+            data-linked={linked || flashing}
+            className={mark.dimmed && !linked && !flashing ? 'opacity-60' : undefined}
+          >
             <div
               className={`absolute rounded-md ${mark.kind === 'area' ? 'border-dashed' : 'border-solid'} ${
                 flashing ? 'animate-pulse' : ''

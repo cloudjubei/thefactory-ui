@@ -20,6 +20,10 @@ import type {
   AppPointingMode,
   AppPointingOptions,
 } from '../utils/appNotesTypes'
+import { remoteBrowserBarName } from '../utils/remoteBrowser'
+import { remoteBrowserBarRecording } from '../utils/remoteBrowserRecording'
+import type { RemoteBrowserState } from '../utils/remoteBrowserTypes'
+import type { RemoteBrowserStore } from '../utils/remoteBrowserStore'
 import { useAppPageCapture } from './useAppPageCapture'
 import { useLiveAgentAppNotes } from './useLiveAgentAppNotes'
 
@@ -60,6 +64,15 @@ export type UseAppPointingOptions = {
   onClose: () => void
   /** How the host takes a picture of the page shown; absent, the bar has no Capture. */
   capture?: AppPointingCaptureHost
+  /**
+   * The chat's in-app browser (`useRemoteBrowser`): while a website is pointed at, the bar offers
+   * Record and says why a recording stopped by itself, wherever it is drawn, and names a local
+   * address waiting to be allowed.
+   */
+  browser?: {
+    state: Pick<RemoteBrowserState, 'shownId' | 'recording' | 'localAddress'>
+    store: Pick<RemoteBrowserStore, 'startRecording'>
+  }
 }
 
 export type UseAppPointingResult = {
@@ -153,7 +166,7 @@ export function useAppPointing(options: UseAppPointingOptions): UseAppPointingRe
     }, APP_NOTE_FLASH_MS)
   }
 
-  const { notes, agentNotes, source, name, context, socket } = options
+  const { notes, agentNotes, source, name, context, socket, browser } = options
   const liveAgentNotes = useLiveAgentAppNotes({
     context,
     agentNotes: agentNotes ?? NO_APP_NOTES,
@@ -173,7 +186,7 @@ export function useAppPointing(options: UseAppPointingOptions): UseAppPointingRe
   return {
     bar: {
       source,
-      name,
+      name: browser && source.kind === 'website' ? remoteBrowserBarName(browser.state, name) : name,
       mode,
       onModeChange: changeMode,
       options: pointingOptions,
@@ -183,6 +196,14 @@ export function useAppPointing(options: UseAppPointingOptions): UseAppPointingRe
         latest.current.onClose()
       },
       ...(pageCapture.capture ? { capture: pageCapture.capture } : {}),
+      ...(browser && source.kind === 'website'
+        ? {
+            recording: remoteBrowserBarRecording(
+              browser.state,
+              () => void browser.store.startRecording(),
+            ),
+          }
+        : {}),
     },
     page: {
       mode,

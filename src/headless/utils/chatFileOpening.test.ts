@@ -10,6 +10,7 @@ import {
   nextChatFile,
   openedSentNoteId,
   openedSentNoteOf,
+  chatFileEarlierNotes,
   pointAtChatFile,
   sentNoteChatOpening,
 } from './chatFileOpening'
@@ -288,10 +289,10 @@ describe('agentPageNow', () => {
   it('names an attached file the agent has open by its name, not the address it is served from', () => {
     const url = appNoteUrlWithFile(
       'http://localhost:7001/api/v1/chat-attachments/media?sig=x',
-      `${DIR}/1a2b3c-landing-v2.html`,
+      `${DIR}/1a2b3c-welcome-v2.html`,
       { runScripts: true },
     )
-    expect(agentPageNow({ url, title: 'Landing' })).toBe('landing-v2.html')
+    expect(agentPageNow({ url, title: 'Welcome' })).toBe('welcome-v2.html')
   })
 
   it('is empty when the agent has no page open', () => {
@@ -364,18 +365,31 @@ describe('pointAtChatFile', () => {
       fullScreen: true,
       key: 5,
       place: { page: 4 },
+      earlier: true,
     })
     expect(pointAtChatFile(fromMessage, {}, 6)).toEqual({
       attachment: message.attachment,
       pointing: true,
       fullScreen: true,
       key: 6,
+      earlier: true,
     })
   })
 
   it('leaves a note’s kept picture as it is: there is nothing to point at', () => {
     const picture = nextChatFile(null, fileOf(sentNoteChatOpening(sent([overseerNote]), 'o')), 2)
     expect(pointAtChatFile(picture, {}, 3)).toBe(picture)
+  })
+})
+
+describe('chatFileEarlierNotes', () => {
+  it('lists the file’s earlier notes only while pointing again from a sent note', () => {
+    const messages = [sent([pdfNote('p1'), pdfNote('p2', 4)])]
+    const message = fileOf(sentNoteChatOpening(messages[0]!, 'p1'))
+    const again = pointAtChatFile(nextChatFile(null, message, 2), {}, 3)
+    expect(chatFileEarlierNotes(again, messages)?.rows.map((row) => row.number)).toEqual([1, 2])
+    const plain = { attachment: message.attachment, pointing: true, fullScreen: false, key: 1 }
+    expect(chatFileEarlierNotes(plain, messages)).toBeUndefined()
   })
 })
 

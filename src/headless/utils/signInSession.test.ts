@@ -110,6 +110,7 @@ describe('signInBrowserSessionOf', () => {
   it('is the session’s page as the remote browser lists a browser of the person’s', () => {
     expect(signInBrowserSessionOf(PAGE)).toEqual({
       sessionId: 's1',
+      scope: SIGN_IN_STREAM_SCOPE,
       url: '',
       title: 'Sign in to Loom',
       holder: { kind: 'person' },
@@ -151,7 +152,7 @@ describe('signInBrowserApi', () => {
     expect(api.close).toHaveBeenCalledWith('s1')
   })
 
-  it('opens no other page, and takes no picks or marks', async () => {
+  it('opens no other page, allows no host, records nothing, and takes no picks or marks', async () => {
     const browser = signInBrowserApi(PAGE, fakeApi())
     await expect(
       browser.open(SIGN_IN_STREAM_SCOPE, SIGN_IN_BROWSER_CONTEXT, { url: 'https://x.example' }),
@@ -166,6 +167,15 @@ describe('signInBrowserApi', () => {
         width: 9,
         height: 9,
       }),
+    ).rejects.toThrow(TEXT.onlyThisPage)
+    await expect(
+      browser.allowHost(SIGN_IN_STREAM_SCOPE, SIGN_IN_BROWSER_CONTEXT, { host: 'localhost:3000' }),
+    ).rejects.toThrow(TEXT.onlyThisPage)
+    await expect(
+      browser.startRecording(SIGN_IN_STREAM_SCOPE, SIGN_IN_BROWSER_CONTEXT, 's1', {}),
+    ).rejects.toThrow(TEXT.onlyThisPage)
+    await expect(
+      browser.stopRecording(SIGN_IN_STREAM_SCOPE, SIGN_IN_BROWSER_CONTEXT, 's1'),
     ).rejects.toThrow(TEXT.onlyThisPage)
   })
 })

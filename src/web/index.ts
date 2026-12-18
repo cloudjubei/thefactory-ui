@@ -1611,7 +1611,14 @@ export {
   default as LaunchManagerChip,
   type LaunchManagerChipProps,
 } from './compound/chat/LaunchManagerChip'
-export { default as ManagerTab, type ManagerTabProps } from './compound/process/ManagerTab'
+export {
+  default as RunManagerLimits,
+  type RunManagerLimitsProps,
+} from './compound/process/RunManagerLimits'
+export {
+  default as RunFullAutoAnswers,
+  type RunFullAutoAnswersProps,
+} from './compound/process/RunFullAutoAnswers'
 export {
   default as StoryReadinessBadge,
   type StoryReadinessBadgeProps,

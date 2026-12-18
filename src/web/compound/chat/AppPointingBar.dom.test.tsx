@@ -21,6 +21,41 @@ function pointing(overrides: Partial<AppPointing> = {}): AppPointing {
 }
 
 describe('AppPointingBar', () => {
+  it('offers Record and says why a recording stopped from the page it points at, wide and on a phone', () => {
+    const onRecord = vi.fn()
+    const website = { kind: 'website' as const, url: 'https://acme.dev/' }
+    const recording = pointing({ source: website, name: 'Website', recording: { onRecord } })
+    const wide = render(<AppPointingBar pointing={recording} />)
+    fireEvent.click(wide.getByTitle('Record this page'))
+    expect(onRecord).toHaveBeenCalledOnce()
+    wide.unmount()
+    const phone = render(<AppPointingBar pointing={recording} compact onShowChat={vi.fn()} />)
+    fireEvent.click(phone.getByTitle('Record this page'))
+    expect(onRecord).toHaveBeenCalledTimes(2)
+    phone.unmount()
+    const capped = pointing({
+      source: website,
+      name: 'Website',
+      recording: { notice: 'Stopped at 10:00, the longest a recording runs.' },
+    })
+    const stopped = render(<AppPointingBar pointing={capped} />)
+    expect(stopped.getByText('Stopped at 10:00, the longest a recording runs.')).toBeTruthy()
+    expect(stopped.queryByTitle('Record this page')).toBeNull()
+  })
+
+  it('puts why a recording stopped on a row of its own under the modes, keeping Record and the hint', () => {
+    const capped = pointing({
+      source: { kind: 'website', url: 'https://acme.dev/' },
+      name: 'Website',
+      recording: { onRecord: vi.fn(), notice: 'Stopped at 10:00, the longest a recording runs.' },
+    })
+    const view = render(<AppPointingBar pointing={capped} />)
+    const row = view.getByText('Stopped at 10:00, the longest a recording runs.').closest('div')!
+    expect(row.contains(view.getByTitle('Record this page'))).toBe(false)
+    expect(row.contains(view.getByRole('radiogroup'))).toBe(false)
+    expect(view.getByText('Pick: click anything to add a note')).toBeTruthy()
+  })
+
   it('says what is pointed at, where, and what a press does', () => {
     const bar = pointing()
     const view = render(<AppPointingBar pointing={bar} />)
@@ -246,11 +281,11 @@ describe('AppPointingBar', () => {
       <AppPointingBar
         pointing={pointing({ mode: 'pick' })}
         heading="Pointing at acme.dev/signup"
-        where="Website · left landing-v2.html"
+        where="Website · left welcome-v2.html"
         hint="Pick: click anything to add a note"
       />,
     )
-    for (const text of ['Website · left landing-v2.html', 'Pick: click anything to add a note']) {
+    for (const text of ['Website · left welcome-v2.html', 'Pick: click anything to add a note']) {
       const line = view.getByText(text)
       expect(line.className).not.toContain('truncate')
       expect(line.className).toContain('[overflow-wrap:anywhere]')

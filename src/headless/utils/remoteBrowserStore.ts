@@ -16,8 +16,10 @@ import {
   REMOTE_BROWSER_EMPTY_STATE,
   REMOTE_BROWSER_EVENT,
   REMOTE_BROWSER_MESSAGE,
+  REMOTE_BROWSER_RECORDING_IDLE,
   REMOTE_BROWSER_TEXT,
 } from './remoteBrowserConstants'
+import { remoteBrowserLocalRefusalOf, remoteBrowserRecordingCapped } from './remoteBrowserRecording'
 import type {
   RemoteBrowserAgentActivityEvent,
   RemoteBrowserBox,
@@ -26,7 +28,11 @@ import type {
   RemoteBrowserMode,
   RemoteBrowserNote,
   RemoteBrowserNoteResult,
+  RemoteBrowserLocalRefusedEvent,
   RemoteBrowserPoint,
+  RemoteBrowserRecordingEvent,
+  RemoteBrowserSessionsChangedEvent,
+  RemoteBrowserRecordingStopped,
   RemoteBrowserSession,
   RemoteBrowserSize,
   RemoteBrowserState,
@@ -65,6 +71,7 @@ export class RemoteBrowserStore {
   private readonly sessionProjects = new Map<string, string>()
   private readonly noteProjects = new Map<string, string>()
   private agentClear: ReturnType<typeof setTimeout> | null = null
+  private readonly recordedFiles = new Set<string>()
 
   private readonly options: RemoteBrowserStoreOptions
 
@@ -93,13 +100,19 @@ export class RemoteBrowserStore {
       socket.on<SessionEvent & { error: string }>(REMOTE_BROWSER_EVENT.refused, (data) =>
         this.onRefused(data),
       ),
-      socket.on<{ projectId: string; chatKey: string }>(REMOTE_BROWSER_EVENT.changed, (data) => {
+      socket.on<RemoteBrowserSessionsChangedEvent>(REMOTE_BROWSER_EVENT.changed, (data) => {
         if (data.chatKey !== getChatContextKey(this.options.context)) return
-        this.follow(data.projectId)
+        if (data.projectId) this.follow(data.projectId)
         void this.refresh(data.projectId)
       }),
       socket.on<RemoteBrowserAgentActivityEvent>(REMOTE_BROWSER_EVENT.agentActivity, (data) =>
         this.onAgentActivity(data),
+      ),
+      socket.on<RemoteBrowserRecordingEvent>(REMOTE_BROWSER_EVENT.recording, (data) =>
+        this.onRecording(data),
+      ),
+      socket.on<RemoteBrowserLocalRefusedEvent>(REMOTE_BROWSER_EVENT.localRefused, (data) =>
+        this.onLocalRefused(data),
       ),
       socket.onReconnect(() => {
         this.watching = null
@@ -325,6 +338,90 @@ export class RemoteBrowserStore {
     this.set({ error: null })
   }
 
+  /** Records the page shown: the timer chip shows at once, and Record comes back if it is refused. */
+  async startRecording(): Promise<void> {
+    const sessionId = this.state.shownId
+    const before = this.state.recording
+    if (!sessionId || before.phase !== 'idle') return
+    this.set({
+      recording: {
+        phase: 'recording',
+        sessionId,
+        startedAtMs: Date.now(),
+        maxSec: before.maxSec,
+        capped: false,
+      },
+    })
+    const { context, client } = this.options
+    try {
+      const started = await this.options.api.startRecording(
+        this.projectOf(sessionId),
+        context,
+        sessionId,
+        {
+          client: client ?? 'web',
+        },
+      )
+      const now = this.state.recording
+      if (now.phase === 'recording' && now.sessionId === sessionId)
+        this.set({ recording: { ...now, maxSec: started.maxSec } })
+    } catch (err) {
+      this.set({
+        recording: before,
+        error: extractErrorMessage(err, REMOTE_BROWSER_TEXT.recordStartFailed),
+      })
+    }
+  }
+
+  /** Stops recording at once; the kept video goes to `onRecorded` once the backend has it. */
+  async stopRecording(): Promise<void> {
+    const recording = this.state.recording
+    const sessionId = recording.sessionId
+    if (recording.phase !== 'recording' || !sessionId) return
+    this.set({ recording: { ...REMOTE_BROWSER_RECORDING_IDLE, maxSec: recording.maxSec } })
+    try {
+      this.recorded(
+        await this.options.api.stopRecording(
+          this.projectOf(sessionId),
+          this.options.context,
+          sessionId,
+        ),
+      )
+    } catch (err) {
+      this.set({
+        recording,
+        error: extractErrorMessage(err, REMOTE_BROWSER_TEXT.recordStopFailed),
+      })
+    }
+  }
+
+  /** "Allow this local address": the bar goes at once and the address opens once it is allowed. */
+  async allowLocalAddress(): Promise<void> {
+    const asked = this.state.localAddress
+    if (!asked) return
+    this.set({ localAddress: null, address: asked.url, status: 'opening', error: null })
+    try {
+      await this.options.api.allowHost(
+        asked.sessionId ? this.projectOf(asked.sessionId) : this.options.projectId,
+        this.options.context,
+        { host: asked.host, ...(asked.sessionId ? { sessionId: asked.sessionId } : {}) },
+      )
+    } catch (err) {
+      this.set({
+        localAddress: asked,
+        error: extractErrorMessage(err, REMOTE_BROWSER_TEXT.allowFailed),
+      })
+      return
+    }
+    await this.go(asked.url, 'push')
+  }
+
+  /** Cancel on the local-address bar: the page shown stays. */
+  cancelLocalAddress(): void {
+    if (!this.state.localAddress) return
+    this.set({ localAddress: null, address: shownSession(this.state)?.url ?? '' })
+  }
+
   private async closeSession(session: RemoteBrowserSession): Promise<void> {
     if (this.closing === session.sessionId) return
     const before = this.state
@@ -368,6 +465,14 @@ export class RemoteBrowserStore {
     return this.sessionProjects.get(sessionId) ?? this.options.projectId
   }
 
+  /** The scope a page is held in, which its socket messages name: as it was listed or opened, else its project. */
+  private scopeOf(sessionId: string): string {
+    return (
+      this.state.sessions.find((session) => session.sessionId === sessionId)?.scope ??
+      this.projectOf(sessionId)
+    )
+  }
+
   private noteProject(noteId: string): string {
     return this.noteProjects.get(noteId) ?? this.options.projectId
   }
@@ -394,7 +499,7 @@ export class RemoteBrowserStore {
     const shownId = this.state.shownId
     const wanted: AppNotePage | null =
       this.started && this.visible && this.connected && shownId
-        ? { projectId: this.projectOf(shownId), sessionId: shownId }
+        ? { projectId: this.scopeOf(shownId), sessionId: shownId }
         : null
     if (
       wanted?.sessionId === this.watching?.sessionId &&
@@ -403,7 +508,15 @@ export class RemoteBrowserStore {
       return
     if (this.watching) socket.send({ type: REMOTE_BROWSER_MESSAGE.unwatch, ...this.watching })
     this.watching =
-      wanted && socket.send({ type: REMOTE_BROWSER_MESSAGE.watch, ...wanted }) ? wanted : null
+      wanted &&
+      socket.send({ type: REMOTE_BROWSER_MESSAGE.watch, ...wanted, ...this.watchContext() })
+        ? wanted
+        : null
+  }
+
+  private watchContext(): { context?: string } {
+    const { context } = this.options
+    return context.type === 'GROUP' ? { context: JSON.stringify(context) } : {}
   }
 
   private async go(
@@ -419,7 +532,7 @@ export class RemoteBrowserStore {
     if (this.opening === url) return
     const before = this.state
     this.opening = url
-    this.set({ address: url, status: 'opening', error: null, draft: null })
+    this.set({ address: url, status: 'opening', error: null, draft: null, localAddress: null })
     try {
       const session = await this.options.api.open(this.options.projectId, this.options.context, {
         url,
@@ -448,12 +561,17 @@ export class RemoteBrowserStore {
       this.sync()
     } catch (err) {
       if (this.opening !== url) return
-      this.set({
-        address: before.address,
-        title: before.title,
-        status: before.status,
-        error: extractErrorMessage(err, REMOTE_BROWSER_TEXT.openFailed),
-      })
+      const local = remoteBrowserLocalRefusalOf(err)
+      this.set(
+        local
+          ? { status: before.status, localAddress: { host: local.host, url } }
+          : {
+              address: before.address,
+              title: before.title,
+              status: before.status,
+              error: extractErrorMessage(err, REMOTE_BROWSER_TEXT.openFailed),
+            },
+      )
     } finally {
       if (this.opening === url) this.opening = null
     }
@@ -551,7 +669,7 @@ export class RemoteBrowserStore {
   }
 
   private fromItsProject(data: SessionEvent): boolean {
-    return data.projectId === this.projectOf(data.sessionId)
+    return data.projectId === this.scopeOf(data.sessionId)
   }
 
   private onFrame(data: SessionEvent & { frame: RemoteBrowserFrame }): void {
@@ -576,7 +694,7 @@ export class RemoteBrowserStore {
       chatKey === getChatContextKey(this.options.context) ||
       this.state.sessions.some((session) => session.sessionId === activity.sessionId)
     if (!ours) return
-    this.follow(projectId)
+    if (projectId) this.follow(projectId)
     if (activity.phase === 'start') {
       this.stopAgentClear()
       this.set({ agentActivity: activity })
@@ -601,5 +719,60 @@ export class RemoteBrowserStore {
     if (!this.fromItsProject(data) || data.sessionId !== this.state.shownId) return
     this.watching = null
     this.set({ status: 'ended', error: data.error, draft: null })
+  }
+
+  private recorded(stopped: RemoteBrowserRecordingStopped): void {
+    if (this.recordedFiles.has(stopped.file)) return
+    this.recordedFiles.add(stopped.file)
+    this.options.onRecorded?.(stopped)
+  }
+
+  private ourChat(chatKey: string): boolean {
+    return chatKey === getChatContextKey(this.options.context)
+  }
+
+  private onRecording(data: RemoteBrowserRecordingEvent): void {
+    if (!this.ourChat(data.chatKey)) return
+    const now = this.state.recording
+    if (data.state === 'recording') {
+      if (now.phase === 'recording' && now.sessionId === data.sessionId) return
+      const startedAtMs = data.startedAt ? Date.parse(data.startedAt) : Date.now()
+      this.set({
+        recording: {
+          phase: 'recording',
+          sessionId: data.sessionId,
+          startedAtMs: Number.isNaN(startedAtMs) ? Date.now() : startedAtMs,
+          maxSec: data.maxSec ?? now.maxSec,
+          capped: false,
+        },
+      })
+      return
+    }
+    if (data.state === 'warning') return
+    const ours = now.phase === 'recording' && now.sessionId === data.sessionId
+    if (data.state === 'failed') {
+      if (ours)
+        this.set({
+          recording: { ...REMOTE_BROWSER_RECORDING_IDLE, maxSec: now.maxSec },
+          error: data.error ?? REMOTE_BROWSER_TEXT.recordStopFailed,
+        })
+      return
+    }
+    const stopped = data.stopped
+    if (!stopped) return
+    if (ours || now.phase === 'idle')
+      this.set({
+        recording: {
+          ...REMOTE_BROWSER_RECORDING_IDLE,
+          maxSec: now.maxSec,
+          capped: remoteBrowserRecordingCapped(stopped.durationSec, now.maxSec),
+        },
+      })
+    this.recorded(stopped)
+  }
+
+  private onLocalRefused(data: RemoteBrowserLocalRefusedEvent): void {
+    if (!this.ourChat(data.chatKey)) return
+    this.set({ localAddress: { host: data.host, url: data.url, sessionId: data.sessionId } })
   }
 }

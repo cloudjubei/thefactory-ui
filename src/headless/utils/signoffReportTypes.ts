@@ -52,13 +52,16 @@ export type ReportSectionView<T> = {
   attention: boolean
 }
 
+/** The report's "Needs you": its items, and the decision the run waits on the person for while parked. */
+export type NeedsYouSectionView = ReportSectionView<string[]> & { decision?: string }
+
 /** The report as an overview: four tiles over Outcome, How it was proven, Decisions made, Needs you, and the access trail when the run recorded one. */
 export type SignoffReportView = {
   tiles: ReportTile[]
   outcome: ReportSectionView<{ headline: string; detail: string | undefined }> | undefined
   howProven: ReportSectionView<ReportProofRow[]> | undefined
   decisions: ReportSectionView<string[]> | undefined
-  needsYou: ReportSectionView<string[]> | undefined
+  needsYou: NeedsYouSectionView | undefined
   /** What the run's work changes, file by file. Absent until they are read. */
   changes?: ReportSectionView<ProcessChangesBody>
   /** Cross-project access and automatic actions recorded on the run. Absent when none were. */
@@ -95,6 +98,8 @@ export type SignoffReportInput = {
   projectNames?: Readonly<Record<string, string>>
   /** The run's changes, once read — "What changed" is left out until then. */
   changes?: ProcessRunChanges
+  /** The decision the run waits on the person for, while parked — "Needs you" names it. */
+  openDecision?: string
 }
 
 /** What a step's preview says of the report: four small tiles. */

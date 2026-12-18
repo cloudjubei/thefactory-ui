@@ -15,7 +15,7 @@ import {
   type HostProofDraft,
   type NeedsYouCardsView,
   type NeedsYouProofState,
-  type ReportSectionView,
+  type NeedsYouSectionView,
   type RunNeedsYouActions,
 } from '../../../../headless'
 import { useNativeTheme } from '../../../hooks/useNativeTheme'
@@ -29,7 +29,7 @@ import NeedsYouOffers from './NeedsYouOffers'
 import SignoffSection from './SignoffSection'
 
 export type NeedsYouSectionProps = {
-  section: ReportSectionView<string[]>
+  section: NeedsYouSectionView
   /** Where proof starts — a form open, a card being filed — as a showcase state shows it. */
   proofState?: Partial<NeedsYouProofState>
   /** What an open proof form starts with, as a showcase state shows it. */
@@ -40,14 +40,20 @@ export type NeedsYouSectionProps = {
  * Native peer of web's `NeedsYouSection`: at a run's sign-off the report's
  * "Needs you" items are cards to discuss or settle — or all handed to the
  * manager at once — with how many decisions are left; anywhere else, the
- * report's plain list.
+ * report's plain list. While the run waits on the person, the decision it
+ * waits for leads.
  */
 export default function NeedsYouSection({ section, proofState, proofDraft }: NeedsYouSectionProps) {
   const { theme } = useNativeTheme()
   const actions = useRunNeedsYou()
   const body = { fontSize: 13, color: theme.text.secondary } as const
   if (actions) {
-    const view = runNeedsYouView(section.body, actions.resolutions, actions.projectId)
+    const view = runNeedsYouView(
+      section.body,
+      actions.resolutions,
+      actions.projectId,
+      section.decision,
+    )
     return (
       <SignoffSection
         title={section.title}
@@ -71,6 +77,7 @@ export default function NeedsYouSection({ section, proofState, proofDraft }: Nee
       defaultOpen={section.open}
       attention={section.attention}
     >
+      {section.decision ? <OpenDecisionLine decision={section.decision} /> : null}
       {section.body.length > 0 ? (
         <View style={{ gap: 6 }}>
           {section.body.map((d) => (
@@ -82,7 +89,7 @@ export default function NeedsYouSection({ section, proofState, proofDraft }: Nee
             </View>
           ))}
         </View>
-      ) : (
+      ) : section.decision ? null : (
         <Text style={body}>Nothing is left for you.</Text>
       )}
     </SignoffSection>
@@ -112,7 +119,9 @@ function NeedsYouCards({
     return () => clearTimeout(timer)
   }, [focus])
   if (view.cards.length === 0) {
-    return (
+    return view.decision ? (
+      <OpenDecisionLine decision={view.decision} />
+    ) : (
       <Text style={{ fontSize: 13, color: theme.text.secondary }}>Nothing is left for you.</Text>
     )
   }
@@ -126,6 +135,7 @@ function NeedsYouCards({
   const store = actions.evidenceStore
   return (
     <View style={{ gap: 8 }}>
+      {view.decision ? <OpenDecisionLine decision={view.decision} /> : null}
       {onTriage ? (
         <Pressable
           accessibilityRole="button"
@@ -278,5 +288,17 @@ function NeedsYouCards({
         </View>
       ))}
     </View>
+  )
+}
+
+/** The decision the parked run waits on the person for, leading the "Needs you" section. */
+function OpenDecisionLine({ decision }: { decision: string }) {
+  const { theme } = useNativeTheme()
+  return (
+    <Markdown
+      text={decision}
+      inline
+      textStyle={{ fontSize: 13, fontWeight: '500', color: theme.text.primary }}
+    />
   )
 }

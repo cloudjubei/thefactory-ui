@@ -8,6 +8,8 @@ import { RemoteBrowserStore } from '../utils/remoteBrowserStore'
 import type {
   RemoteBrowserAgentActivity,
   RemoteBrowserApi,
+  RemoteBrowserRecordingClient,
+  RemoteBrowserRecordingStopped,
   RemoteBrowserSocket,
   RemoteBrowserState,
 } from '../utils/remoteBrowserTypes'
@@ -27,6 +29,10 @@ export type UseRemoteBrowserOptions = {
   visible: boolean
   /** Takes each note as it is added, for the chat's composer; without it notes stay staged. */
   onAddNotes?: (notes: AppNote[]) => void
+  /** Takes each recording of a page as it stops and is kept: the composer adds it as a recording row. */
+  onRecorded?: (stopped: RemoteBrowserRecordingStopped) => void
+  /** The app that records; `web` when left out. */
+  client?: RemoteBrowserRecordingClient
   /** Defaults to the backend's routes. */
   api?: RemoteBrowserApi
   /** Defaults to the app's socket. */
@@ -55,6 +61,8 @@ export function useRemoteBrowser({
   context,
   visible,
   onAddNotes,
+  onRecorded,
+  client,
   api,
   socket,
   connected,
@@ -62,6 +70,8 @@ export function useRemoteBrowser({
   const app = useOptionalApi()
   const takeRef = useRef(onAddNotes)
   takeRef.current = onAddNotes
+  const recordedRef = useRef(onRecorded)
+  recordedRef.current = onRecorded
   const usedSocket = socket ?? app?.ws ?? SILENT_SOCKET
   const usedApi = api ?? REMOTE_BROWSER_ROUTES
   const takesNotes = !!onAddNotes
@@ -74,8 +84,10 @@ export function useRemoteBrowser({
         api: usedApi,
         socket: usedSocket,
         onAddNotes: takesNotes ? (notes) => takeRef.current?.(notes) : undefined,
+        onRecorded: (stopped) => recordedRef.current?.(stopped),
+        ...(client ? { client } : {}),
       }),
-    [projectId, chatKey, usedApi, usedSocket, takesNotes],
+    [projectId, chatKey, usedApi, usedSocket, takesNotes, client],
   )
 
   useEffect(() => {

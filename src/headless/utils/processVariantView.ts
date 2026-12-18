@@ -31,6 +31,7 @@ import {
 } from './processView'
 import { reportAuthor } from './reviewEvidenceView'
 import type { EvidenceTile } from './reviewEvidenceViewTypes'
+import { runOpenDecision } from './runNeedsYouView'
 import { reportBodyView } from './signoffReport'
 import { REPORT_PROOF_MARK, REPORT_TILE_LABELS } from './signoffReportConstants'
 import type { ReportProofRow, ReportTile } from './signoffReportTypes'
@@ -375,7 +376,10 @@ export function processVariantReport(
     (sum, one) => ({ count: sum.count + (one.proof ? 1 : 0), total: sum.total + 1 }),
     { count: 0, total: 0 },
   )
-  const body = reportTile ? reportBodyView(reportTile, [], proofRows) : undefined
+  const openDecision = runOpenDecision(run)
+  const body = reportTile
+    ? reportBodyView(reportTile, [], proofRows, openDecision ? { openDecision } : undefined)
+    : undefined
   const left = lanes.lanes.length - lanes.ended
   const tiles = tilesOf(run, lanes, proof, left === 0, now)
   const summary = PROCESS_VARIANT_COPY.provenSummary(proof.count, proof.total)

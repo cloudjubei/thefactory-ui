@@ -5,7 +5,11 @@ import type {
   RemoteBrowserInput,
   RemoteBrowserSession,
 } from './remoteBrowserTypes'
-import { SIGN_IN_PAGE_LINK, SIGN_IN_SESSION_TEXT } from './signInSessionConstants'
+import {
+  SIGN_IN_PAGE_LINK,
+  SIGN_IN_SESSION_TEXT,
+  SIGN_IN_STREAM_SCOPE,
+} from './signInSessionConstants'
 import type {
   SignInFallbackView,
   SignInPage,
@@ -82,6 +86,7 @@ export function signInSessionChangeOf(data: unknown): SignInSessionState | undef
 export function signInBrowserSessionOf(session: SignInSessionState): RemoteBrowserSession {
   return {
     sessionId: session.id,
+    scope: SIGN_IN_STREAM_SCOPE,
     url: '',
     title: session.title,
     holder: { kind: 'person' },
@@ -150,6 +155,9 @@ export function signInBrowserApi(
     resize: (_scope, _context, sessionId, viewport) => api.resize(sessionId, viewport),
     pick: refuse,
     mark: refuse,
+    allowHost: refuse,
+    startRecording: refuse,
+    stopRecording: refuse,
   }
 }
 

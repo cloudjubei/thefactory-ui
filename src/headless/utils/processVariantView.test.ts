@@ -445,6 +445,40 @@ describe('processVariantReport', () => {
     expect(view.report?.outcome?.summary).toBe('Version B passed every check')
   })
 
+  it('names the open decision in the report’s Needs you while the run waits at sign-off', () => {
+    const filed = {
+      ...groups[0]!,
+      tiles: [
+        {
+          ref: {
+            ...report,
+            reportSections: {
+              outcome: { headline: 'Version B passed every check' },
+              howProven: [],
+              decisions: [],
+              needsYou: [],
+            },
+          },
+          caption: 'Final report',
+        },
+      ],
+    } as ProcessRunEvidenceGroupView
+    const parked = run({
+      status: 'parked',
+      park: {
+        reason: 'gate',
+        stepId: 'sign-off',
+        message: 'Waiting for your decision at Sign-off.',
+        parkedAt: 1,
+      },
+    })
+    const view = processVariantReport(parked, [filed, ...groups.slice(1)], 0)
+    expect(view.report?.needsYou).toMatchObject({
+      summary: 'Waiting for your decision at Sign-off.',
+      attention: true,
+    })
+  })
+
   it('leads with the run’s name when no report is filed', () => {
     expect(processVariantReport(run(), [], 0).headline).toBe('Compare versions')
   })

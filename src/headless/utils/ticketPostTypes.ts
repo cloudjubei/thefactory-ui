@@ -10,6 +10,8 @@ export type TicketPostTicket = {
 
 /** What approving a sign-off would post, as the backend says it. */
 export type TicketPost = {
+  /** Whether the project, or its group, has a ticket connection to post through. */
+  connectionBound: boolean
   tickets: TicketPostTicket[]
   /** The comment, word for word. Absent when no ticket gets one. */
   comment?: string

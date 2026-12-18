@@ -164,7 +164,7 @@ describe('the group sign-off calls', () => {
       canEditOutputs: true,
       recordingRequired: true,
       tickets: [],
-      ticketPost: { tickets: [] },
+      ticketPost: { connectionBound: true, tickets: [] },
       repos: [],
       outputs: [],
       goingLive: { steps: [], words: '' },

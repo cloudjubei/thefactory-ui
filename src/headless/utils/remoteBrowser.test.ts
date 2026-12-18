@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  remoteBrowserBarName,
   boxBetween,
   canGoBack,
   canGoForward,
@@ -29,6 +30,7 @@ import type {
 
 const PERSON: RemoteBrowserSession = {
   sessionId: 'mine',
+  scope: 'p1',
   url: 'https://acme.dev/pricing',
   title: 'Pricing',
   holder: { kind: 'person' },
@@ -36,6 +38,7 @@ const PERSON: RemoteBrowserSession = {
 }
 const AGENT: RemoteBrowserSession = {
   sessionId: 'agent',
+  scope: 'p1',
   url: 'https://acme.dev/pricing?plan=team',
   title: 'Pricing',
   holder: { kind: 'agent', runId: 'r1' },
@@ -355,5 +358,15 @@ describe('canGoBack and canGoForward', () => {
     expect(canGoForward(state({ history, historyAt: 0 }))).toBe(true)
     expect(canGoBack(state({}))).toBe(false)
     expect(canGoForward(state({}))).toBe(false)
+  })
+})
+
+describe('remoteBrowserBarName', () => {
+  it('names the local address waiting to be allowed, else the name given', () => {
+    const asked = { host: '192.168.1.20:8080', url: 'http://192.168.1.20:8080/' }
+    expect(remoteBrowserBarName({ localAddress: asked }, 'Pricing - Acme')).toBe(
+      '192.168.1.20:8080',
+    )
+    expect(remoteBrowserBarName({ localAddress: null }, 'Pricing - Acme')).toBe('Pricing - Acme')
   })
 })

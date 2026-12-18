@@ -5,7 +5,7 @@ import PointingDock, { PointingCloseButton, PointingLiveDot } from '../pointing/
 
 export interface AttachmentPointingDockProps {
   pointing: AttachmentPointing
-  /** `PDF · page 2 of 4`, or `Website · left landing-v2.html` once an HTML file's page left it. */
+  /** `PDF · page 2 of 4`, or `Website · left welcome-v2.html` once an HTML file's page left it. */
   where: string
   onClose: () => void
   noteCount?: number

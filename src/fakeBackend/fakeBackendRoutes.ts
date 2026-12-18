@@ -299,6 +299,12 @@ import type {
   ListRemoteBrowserSessionsData,
   ListRemoteBrowserSessionsResponse,
   OpenRemoteBrowserSessionData,
+  AllowRemoteBrowserHostData,
+  AllowRemoteBrowserHostResponse,
+  StartRemoteBrowserRecordingData,
+  StartRemoteBrowserRecordingResponse,
+  StopRemoteBrowserRecordingData,
+  StopRemoteBrowserRecordingResponse,
   OpenRemoteBrowserSessionResponse,
   CloseRemoteBrowserSessionData,
   CloseRemoteBrowserSessionResponse,
@@ -311,6 +317,8 @@ import type {
   MarkRemoteBrowserAreaData,
   MarkRemoteBrowserAreaResponse,
   GetChatAttachmentDigestData,
+  CreateChatMediaUrlData,
+  CreateChatMediaUrlResponse,
   GetChatAttachmentDigestResponse,
   GetChatVideoTimelineData,
   GetChatVideoTimelineResponse,
@@ -430,7 +438,7 @@ import { FakeSupervisors } from './FakeSupervisors'
 import { FakeWorkQueues } from './FakeWorkQueues'
 import { FAKE_WORK_QUEUE_REFUSED } from './fakeWorkQueueConstants'
 import { FAKE_RUN_SLOTS } from './fixtures/workQueue'
-import { FAKE_BROWSER_REFUSED } from './fakeRemoteBrowserConstants'
+import { FAKE_BROWSER_LOCAL_ADDRESS_CODE, FAKE_BROWSER_REFUSED } from './fakeRemoteBrowserConstants'
 
 const FAKE_JIRA_CLOUD_ID = '11111111-2222-4333-8444-555555555555'
 
@@ -1400,15 +1408,45 @@ function remoteBrowserRoutes(browsers: FakeRemoteBrowsers): FakeRoute[] {
     ),
     write<OpenRemoteBrowserSessionData, OpenRemoteBrowserSessionResponse>(
       '/api/v1/projects/{projectId}/remote-browser/sessions',
-      (request) =>
-        found(
-          browsers.open(
-            request.params.projectId ?? '',
-            chat(request),
-            request.body as OpenRemoteBrowserSessionData['body'],
-          ),
-          request,
-        ),
+      (request) => {
+        const body = request.body as OpenRemoteBrowserSessionData['body']
+        const host = browsers.refusedHost(chat(request), body.url)
+        if (host)
+          request.refuse(400, FAKE_BROWSER_REFUSED.localAddress(host), {
+            code: FAKE_BROWSER_LOCAL_ADDRESS_CODE,
+            host,
+          })
+        return found(browsers.open(request.params.projectId ?? '', chat(request), body), request)
+      },
+    ),
+    write<AllowRemoteBrowserHostData, AllowRemoteBrowserHostResponse>(
+      '/api/v1/projects/{projectId}/remote-browser/allowed-hosts',
+      (request) => {
+        const { host } = request.body as AllowRemoteBrowserHostData['body']
+        return (
+          browsers.allowHost(chat(request), host) ?? request.invalid(FAKE_BROWSER_REFUSED.noContext)
+        )
+      },
+    ),
+    write<StartRemoteBrowserRecordingData, StartRemoteBrowserRecordingResponse>(
+      '/api/v1/projects/{projectId}/remote-browser/sessions/{sessionId}/recording/start',
+      (request) => {
+        const { projectId, context, sessionId } = session(request)
+        const started = browsers.startRecording(projectId, context, sessionId)
+        return started === null
+          ? request.refuse(409, FAKE_BROWSER_REFUSED.recording)
+          : found(started, request)
+      },
+    ),
+    write<StopRemoteBrowserRecordingData, StopRemoteBrowserRecordingResponse>(
+      '/api/v1/projects/{projectId}/remote-browser/sessions/{sessionId}/recording/stop',
+      (request) => {
+        const { projectId, context, sessionId } = session(request)
+        return (
+          browsers.stopRecording(projectId, context, sessionId) ??
+          request.refuse(404, FAKE_BROWSER_REFUSED.notRecording)
+        )
+      },
     ),
     remove<CloseRemoteBrowserSessionData, CloseRemoteBrowserSessionResponse>(
       '/api/v1/projects/{projectId}/remote-browser/sessions/{sessionId}',
@@ -1533,6 +1571,13 @@ function chatAttachmentRoutes(attachments: FakeChatAttachments): FakeRoute[] {
         (status, message) =>
           request.refuse(status, message, { code: FAKE_CHAT_RECORDING_REFUSED_CODE }),
       ),
+    ),
+    write<CreateChatMediaUrlData, CreateChatMediaUrlResponse>(
+      '/api/v1/chat-attachments/media-url',
+      (request) => {
+        const { context, path } = request.body as CreateChatMediaUrlData['body']
+        return attachments.mediaUrl(context, path, request.refuse)
+      },
     ),
     read<GetChatAttachmentDigestData, GetChatAttachmentDigestResponse>(
       '/api/v1/chat-attachments/digest',
@@ -1705,6 +1750,7 @@ function supervisorRoutes(supervisors: FakeSupervisors): FakeRoute[] {
  */
 export function fakeBackendRoutes(socket = new FakeBackendSocket()): readonly FakeRoute[] {
   const signIns = new FakeProviderSignIns()
+  const attachments = new FakeChatAttachments()
   return [
     ...READS,
     ...runThroughReviewRoutes(new FakeRunThroughReview()),
@@ -1717,9 +1763,9 @@ export function fakeBackendRoutes(socket = new FakeBackendSocket()): readonly Fa
       }),
     ),
     ...groupRunRoutes(new FakeGroupRuns()),
-    ...remoteBrowserRoutes(new FakeRemoteBrowsers(socket)),
+    ...remoteBrowserRoutes(new FakeRemoteBrowsers(socket, attachments)),
     ...workQueueRoutes(new FakeWorkQueues()),
     ...supervisorRoutes(new FakeSupervisors()),
-    ...chatAttachmentRoutes(new FakeChatAttachments()),
+    ...chatAttachmentRoutes(attachments),
   ]
 }

@@ -193,6 +193,7 @@ const escalation = (
   tried: [],
   runId: 'fe951c01',
   ...over,
+  line: over.line ?? over.recommendation,
 })
 
 const CHECKS_FAILED_MANAGER = escalation({

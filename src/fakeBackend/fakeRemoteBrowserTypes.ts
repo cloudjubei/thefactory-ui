@@ -30,8 +30,8 @@ export interface FakeRemoteBrowserElement {
   box: FakeRemoteBrowserBox
 }
 
-/** One browser beside a chat, as the fake keeps it. */
-export interface FakeRemoteBrowserSession extends RemoteBrowserSession {
+/** One browser beside a chat, as the fake keeps it: its scope is the project it is listed under. */
+export interface FakeRemoteBrowserSession extends Omit<RemoteBrowserSession, 'scope'> {
   viewport: FakeRemoteBrowserViewport
 }
 

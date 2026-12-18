@@ -30,6 +30,8 @@ export type ChatFileRequest = {
   message?: ChatFileMessage
   /** The note to go to and flash once the file is ready. */
   focusNoteId?: string
+  /** Pointing again from a sent note: the notes already sent on the file show faded under Earlier. */
+  earlier?: true
 }
 
 /** A note to go to and flash once the file is ready, asked again with a new `seq`. */

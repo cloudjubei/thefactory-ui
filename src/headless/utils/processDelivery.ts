@@ -8,7 +8,12 @@ import type {
 import { PROCESS_PUBLISH_STEP_ID } from 'thefactory-tools/constants'
 import { isProcessPublicationOpen, processPublishBranchName } from 'thefactory-tools/utils'
 import { GROUP_SIGN_OFF_COMPLETE_TEXT } from './groupSignOffConstants'
-import { signOffBaseStandingRow } from './signOffBaseStanding'
+import type { ParkAnswerHolds } from './processParkAnswersTypes'
+import {
+  signOffApproveHolds,
+  signOffBaseRowBesideAnswers,
+  signOffBaseStandingRow,
+} from './signOffBaseStanding'
 import { SIGN_OFF_BASE_STANDING_COPY } from './signOffBaseStandingConstants'
 import type { SignOffBringInBase } from './signOffBaseStandingTypes'
 import {
@@ -353,6 +358,28 @@ export function processSignOffBaseRows(
     )
     return base ? [{ runId: repo.runId, projectId: repo.projectId, name: repo.name, base }] : []
   })
+}
+
+/**
+ * The sign-off's base rows beside its answers: an answer that brings the base
+ * in takes over the rows' own bring-in and approve warning. Pure.
+ */
+export function processSignOffBaseBesideAnswers(
+  rows: readonly ProcessSignOffBaseRow[],
+  choices: readonly Pick<ProcessParkChoice, 'choice'>[],
+  holds: ParkAnswerHolds,
+): ProcessSignOffBaseRow[] {
+  return rows.map((row) => ({
+    ...row,
+    base: signOffBaseRowBesideAnswers(row.base, choices, holds),
+  }))
+}
+
+/** The run sign-off's answers held while a repo conflicts with its base. Pure. */
+export function processSignOffAnswerHolds(data: ProcessDeliveryData | undefined): ParkAnswerHolds {
+  return signOffApproveHolds(
+    (data?.repos ?? []).map((repo) => ({ source: repo, repoBaseRef: repo.baseBranch })),
+  )
 }
 
 /**

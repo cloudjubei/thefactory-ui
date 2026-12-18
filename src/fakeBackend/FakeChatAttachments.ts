@@ -1,6 +1,8 @@
 import type { ChatRecordingRef } from 'thefactory-tools/types'
 import type {
   ChatContext,
+  ChatRecordingPageChange,
+  CreateChatMediaUrlResponse,
   GetChatAttachmentDigestResponse,
   GetChatVideoTimelineResponse,
   UploadAnyChatAttachmentResponse,
@@ -10,6 +12,8 @@ import {
   FAKE_CHAT_ATTACHMENT_DIR_PREFIX,
   FAKE_CHAT_ATTACHMENT_REFUSED,
   FAKE_CHAT_ATTACHMENTS_DIR,
+  FAKE_CHAT_MEDIA_URL,
+  FAKE_CHAT_MEDIA_URL_TTL_MS,
   FAKE_CHAT_RECORDING_NAME_PREFIX,
   FAKE_RECORDING_BUNDLE_SUFFIX,
 } from './fakeBackendConstants'
@@ -23,7 +27,7 @@ import {
 
 type Refuse = FakeRouteRequest['refuse']
 
-type KeptFile = { chatKey: string; size: number }
+type KeptFile = { chatKey: string; size: number; pagesVisited?: ChatRecordingPageChange[] }
 
 /**
  * The files and recordings the fake's chats keep: an upload is kept under its
@@ -79,6 +83,46 @@ export class FakeChatAttachments {
       source,
     } as ChatRecordingRef
     return { bundle, ref }
+  }
+
+  /**
+   * Keep a recording of a browser beside the chat: its clip among the chat's files with the pages
+   * it visited, and its bundle beside it holding the video and the pages, both in the message.
+   */
+  keepBrowserRecording(
+    context: ChatContext,
+    clip: { name: string; size: number; durationSec: number },
+    source: Extract<NonNullable<ChatRecordingRef['source']>, { kind: 'browser' }>,
+    pages: ChatRecordingPageChange[],
+  ): { file: string; bundle: string; ref: ChatRecordingRef } {
+    const chatKey = fakeChatKeyOf(context)
+    const file = `${this._dirOf(chatKey)}/${this._next()}-${clip.name}`
+    this._files.set(file, { chatKey, size: clip.size, pagesVisited: pages })
+    this._recorded.add(file)
+    const bundle = `${file}${FAKE_RECORDING_BUNDLE_SUFFIX}`
+    return {
+      file,
+      bundle,
+      ref: {
+        clip: file,
+        bundle,
+        streams: ['video', 'pages'],
+        ticked: ['video', 'pages'],
+        source,
+        durationSec: clip.durationSec,
+      },
+    }
+  }
+
+  /** A kept file's address, its size and, for a recording of a browser, the pages it visited. */
+  mediaUrl(context: ChatContext, path: string, refuse: Refuse): CreateChatMediaUrlResponse {
+    const file = this._keptIn(context, path, refuse)
+    return {
+      url: FAKE_CHAT_MEDIA_URL(path),
+      expiresAt: new Date(Date.now() + FAKE_CHAT_MEDIA_URL_TTL_MS).toISOString(),
+      size: file.size,
+      ...(file.pagesVisited ? { pagesVisited: file.pagesVisited } : {}),
+    }
   }
 
   /** How a kept video stands: digested, with its size. */

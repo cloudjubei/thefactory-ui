@@ -5,7 +5,12 @@ import type {
   AttachmentSceneState,
 } from './attachmentPointingFixtures'
 import { renderAttachmentPointingState } from './attachmentPointingRenderers'
-import { renderAttachmentPdfWeb, renderAttachmentPhonePointWeb } from './attachmentPointingWeb'
+import {
+  renderAttachmentPdfWeb,
+  renderAttachmentPhonePointWeb,
+  renderAttachmentPointAgainWeb,
+  renderAttachmentRecordingPagesWeb,
+} from './attachmentPointingWeb'
 
 const KINDS: readonly [AttachmentSceneKind, string][] = [
   ['image', 'Image'],
@@ -289,7 +294,7 @@ export const ATTACHMENT_POINTING_SCENES: Scene[] = [
       state(
         'open-page',
         'Open the page',
-        'The agent’s Open the page rows: running, it names the page open beside the chat (its place); once done, the page it opened, read from the result: a website by its address (acme.dev/signup), an attached HTML file by its name (landing-v2.html).',
+        'The agent’s Open the page rows: running, it names the page open beside the chat (its place); once done, the page it opened, read from the result: a website by its address (acme.dev/signup), an attached HTML file by its name (welcome-v2.html).',
         { scene: 'agent-thread', row: 'open-page' },
       ),
     ],
@@ -329,13 +334,13 @@ export const ATTACHMENT_POINTING_SCENES: Scene[] = [
       state(
         'left',
         'Left the file',
-        'A link was followed: the header reads “Left the file · now acme.dev/signup”, the bar points at that address (where: Website · left landing-v2.html), notes made there are website notes on it, and Back to the file loads the file again.',
+        'A link was followed: the header reads “Left the file · now acme.dev/signup”, the bar points at that address (where: Website · left welcome-v2.html), notes made there are website notes on it, and Back to the file loads the file again. Part 4 (Q5, option 1): Pick is not offered there (Mark and Capture are), “Open here in the in-app browser” sits under Back to the file and opens that address beside the chat with Pick; Pick comes back once the frame is on the file.',
         { scene: 'html', state: 'left', device: 'desk' },
       ),
       state(
         'left-unknown',
         'Left for a page with no address',
-        'The file went to a page that says nothing of where it is: the header reads “Left the file”, the bar “Pointing at another page”, notes made there are website notes with no address, and Back to the file loads the file again.',
+        'The file went to a page that says nothing of where it is: the header reads “Left the file”, the bar “Pointing at another page”, notes made there are website notes with no address, and Back to the file loads the file again. With no address there is no Open here.',
         { scene: 'html', state: 'left-unknown', device: 'desk' },
       ),
       state(
@@ -417,6 +422,31 @@ export const ATTACHMENT_POINTING_SCENES: Scene[] = [
         'The video plays in its callout over its poster, muted at first so browsers let it start; the corner button sounds it and mutes it again without pausing. A press anywhere else pauses it and plays it again. Scrubbing and volume stay in Full screen; Point at it, Full screen and Remove stay their own buttons.',
         { scene: 'tile', place: 'composer', playing: true },
       ),
+    ],
+  },
+  {
+    id: 'attachment-part4',
+    title: 'Pages visited and pointing again',
+    component: 'AttachmentVideoBody · RecordingPageStrip · AttachmentNotesPanel · AppPageNotes',
+    group: 'Chat',
+    wide: true,
+    description:
+      'Part 4 (story 07df64fc), on fake data. A recording of the in-app browser shows the pages it visited; a file opened from a sent note can be pointed at again, the notes already sent shown faded beside the new ones.',
+    states: [
+      {
+        id: 'recording-pages',
+        title: 'Pages visited',
+        description:
+          'Decision Q2 B+C: a strip under the scrubber, one block a page visited as long as the visit, the page showing now bold; a block goes to where the visit began. The notes list has a line where each page began, and a moment note says its page: “Mark · Pricing”. No notes are made for page changes.',
+        render: renderAttachmentRecordingPagesWeb,
+      },
+      {
+        id: 'point-again',
+        title: 'Pointing again from a sent note',
+        description:
+          'Decision Q7 A: Point at it on a file opened from a sent note. The new note is numbered from 1 under Yours and goes to the composer, sent as a new message. The notes already sent on the file sit faded and read only under Earlier, each saying whose message and when (“Pick · your message 14:02”), and their marks are dimmed on the file. Nothing is added to the old message.',
+        render: renderAttachmentPointAgainWeb,
+      },
     ],
   },
 ]

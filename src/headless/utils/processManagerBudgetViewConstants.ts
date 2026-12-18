@@ -1,8 +1,6 @@
 import type { ProcessManagerLimitKey } from 'thefactory-tools/types'
 
-import type { RunPageTab } from './processManagerBudgetViewTypes'
-
-/** Each limit's name on the Manager tab. */
+/** Each limit's name beside its bar. */
 export const PROCESS_MANAGER_BUDGET_LABELS: Record<ProcessManagerLimitKey, string> = {
   turns: 'Turns',
   spendUsd: 'Spend',
@@ -10,18 +8,16 @@ export const PROCESS_MANAGER_BUDGET_LABELS: Record<ProcessManagerLimitKey, strin
   questions: 'Questions',
 }
 
-/** The run page's tabs, in order. */
-export const RUN_PAGE_TABS: ReadonlyArray<{ value: RunPageTab; label: string }> = [
-  { value: 'run', label: 'Run' },
-  { value: 'manager', label: 'Manager' },
-]
+const countedUp = (limit: string, one: string): string =>
+  limit === '1' ? `its 1 ${one} is used up` : `its ${limit} ${one}s are used up`
 
-export const PROCESS_MANAGER_TAB_COPY = {
-  tabs: 'Run page',
-  limits: 'Limits used',
-  cost: 'Cost so far',
-  conversation: 'Conversation',
-  openChat: 'Open its chat',
-  noChat: 'Its conversation is in the run’s chat.',
-  spent: (label: string) => `${label} used up: every stop now comes to you.`,
-} as const
+/** Why the manager handed its stops over, by the limit it used up, e.g. "Handed to you: its 5 questions are used up." */
+export const PROCESS_MANAGER_HANDED_OVER: Record<
+  ProcessManagerLimitKey,
+  (limit: string) => string
+> = {
+  questions: (limit) => `Handed to you: ${countedUp(limit, 'question')}.`,
+  turns: (limit) => `Handed to you: ${countedUp(limit, 'turn')}.`,
+  spendUsd: (limit) => `Handed to you: its ${limit} budget is used up.`,
+  wallClockMs: (limit) => `Handed to you: its ${limit} of time is used up.`,
+}

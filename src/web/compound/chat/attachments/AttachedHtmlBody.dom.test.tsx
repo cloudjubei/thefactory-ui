@@ -6,8 +6,8 @@ import { attachmentFileOf } from '../../../../headless/utils/attachmentPointing'
 import AttachedHtmlBody from './AttachedHtmlBody'
 import type { AttachedHtmlFrameHost } from '../../../../headless/utils/attachedHtmlFrameTypes'
 
-const HTML = attachmentFileOf('.factory/attachments/d/0a1b30-landing-v2.html')!
-const SERVED = 'http://h/media?file=landing'
+const HTML = attachmentFileOf('.factory/attachments/d/0a1b30-welcome-v2.html')!
+const SERVED = 'http://h/media?file=welcome'
 const MEDIA = { url: SERVED, expiresAt: '2999-01-01T00:00:00.000Z' }
 
 const picked = (id: string, selector: string, x: number, agent = false): AppNote => ({
@@ -88,7 +88,7 @@ describe('AttachedHtmlBody', () => {
     expect(frame.getAttribute('src')).toBe(SERVED)
     expect(frame.getAttribute('sandbox')).toBe('allow-scripts')
     expect(frame.getAttribute('referrerpolicy')).toBe('no-referrer')
-    expect(frame.getAttribute('title')).toBe('landing-v2.html')
+    expect(frame.getAttribute('title')).toBe('welcome-v2.html')
   })
 
   it('tells the host of each load of the frame', () => {
@@ -123,7 +123,7 @@ describe('AttachedHtmlBody', () => {
             id: locate.id,
             ok: true,
             result: {
-              title: 'Landing v2',
+              title: 'Welcome v2',
               path: '/',
               rects: [
                 { x: 40, y: 154, width: 96, height: 21 },

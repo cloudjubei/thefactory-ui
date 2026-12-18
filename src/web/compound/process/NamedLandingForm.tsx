@@ -1,10 +1,8 @@
 import { useState } from 'react'
-import type { ProcessRun } from 'thefactory-tools/types'
 import {
   PROCESS_NAMED_LANDING_COPY,
   processNamedLandingConfirm,
   processNamedLandingInput,
-  useProcessRunNamedLanding,
   type ProcessNamedLandingAction,
 } from '../../../headless'
 import Alert from '../../primitives/Alert'
@@ -19,6 +17,8 @@ export type NamedLandingFormProps = {
   initialText?: string
   /** Start on the confirm — for a fixed showcase state. */
   initialConfirming?: boolean
+  /** How it is offered: a ghost button, or a quiet line among a sign-off's answers that stays above the form. */
+  entry?: 'button' | 'line'
 }
 
 /**
@@ -30,22 +30,39 @@ export default function NamedLandingForm({
   action,
   initialText,
   initialConfirming = false,
+  entry = 'button',
 }: NamedLandingFormProps) {
   const [open, setOpen] = useState(initialText !== undefined)
   const [text, setText] = useState(initialText ?? '')
   const [confirming, setConfirming] = useState(initialConfirming)
   const named = processNamedLandingInput(text)
   const ready = named !== undefined && !('error' in named)
+  const line =
+    entry === 'line' ? (
+      <div className="text-[12px] text-(--text-muted)">
+        {PROCESS_NAMED_LANDING_COPY.lineLead}{' '}
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen(true)}
+          className="font-medium text-(--accent-primary) hover:underline"
+        >
+          {PROCESS_NAMED_LANDING_COPY.lineAction}
+        </button>
+      </div>
+    ) : null
   if (!open) {
     return (
-      <div>
-        <Button size="sm" variant="ghost" onClick={() => setOpen(true)}>
-          {PROCESS_NAMED_LANDING_COPY.open}
-        </Button>
-      </div>
+      line ?? (
+        <div>
+          <Button size="sm" variant="ghost" onClick={() => setOpen(true)}>
+            {PROCESS_NAMED_LANDING_COPY.open}
+          </Button>
+        </div>
+      )
     )
   }
-  return (
+  const form = (
     <form
       className="flex min-w-0 max-w-xl flex-col gap-2 rounded-md border border-(--border-subtle) bg-(--surface-raised) p-2.5"
       onSubmit={(e) => {
@@ -97,12 +114,18 @@ export default function NamedLandingForm({
       ) : null}
     </form>
   )
+  return line ? (
+    <div className="flex flex-col gap-2">
+      {line}
+      {form}
+    </div>
+  ) : (
+    form
+  )
 }
 
-/** "Merged another way?" on a run's page, wherever the run takes it; nothing elsewhere. */
-export function RunNamedLandingPanel({ run }: { run: ProcessRun }) {
-  const action = useProcessRunNamedLanding(run)
-  if (!action) return null
+/** "Merged another way?" on a run's page, away from its sign-off: above its diagnostics. */
+export function RunNamedLandingPanel({ action }: { action: ProcessNamedLandingAction }) {
   return (
     <div className="mx-auto w-full max-w-[1120px] px-3 pb-3 sm:px-6">
       <NamedLandingForm action={action} />

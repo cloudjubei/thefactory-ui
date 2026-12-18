@@ -31,6 +31,7 @@ import {
   type RemoteBrowserSize,
   type RemoteBrowserState,
   type RemoteBrowserStore,
+  useRemoteBrowserRecordingPill,
 } from '../../../headless'
 import Alert from '../../primitives/Alert'
 import { Button } from '../../primitives/Button'
@@ -38,7 +39,9 @@ import Skeleton from '../../primitives/Skeleton'
 import Spinner from '../../primitives/Spinner'
 import AppPageNotes from '../chat/AppPageNotes'
 import NoteForAgentPopover from '../chat/NoteForAgentPopover'
+import RecordingPill from '../reportIssue/RecordingPill'
 import AgentOnPage from './AgentOnPage'
+import RemoteBrowserLocalAddressBar from './RemoteBrowserLocalAddressBar'
 import RemoteBrowserToolbar from './RemoteBrowserToolbar'
 
 export type RemoteBrowserViewProps = {
@@ -300,6 +303,8 @@ export default function RemoteBrowserView({
   const draftBox = draft ? shownBox(draft) : null
   const dragBox = drag ? boxBetween(drag.from, drag.to) : null
   const lost = state.status === 'reconnecting' || state.status === 'ended'
+  const pill = useRemoteBrowserRecordingPill(state.recording)
+  const asked = state.localAddress
 
   return (
     <div className={`flex min-h-0 min-w-0 flex-1 flex-col bg-(--surface-base) ${className ?? ''}`}>
@@ -310,6 +315,14 @@ export default function RemoteBrowserView({
           compact={compact}
           viewport={size.width && size.height ? size : undefined}
           agentDriving={agentDriving}
+        />
+      ) : null}
+      {asked ? (
+        <RemoteBrowserLocalAddressBar
+          asked={asked}
+          compact={compact}
+          onAllow={() => void store.allowLocalAddress()}
+          onCancel={() => store.cancelLocalAddress()}
         />
       ) : null}
       <div
@@ -335,7 +348,7 @@ export default function RemoteBrowserView({
           void store.send({ kind: 'text', text })
         }}
       >
-        {state.frame ? (
+        {asked ? null : state.frame ? (
           <img
             alt=""
             draggable={false}
@@ -440,6 +453,11 @@ export default function RemoteBrowserView({
             action={REMOTE_BROWSER_TEXT.openAgain}
             onAction={() => void store.retry()}
           />
+        ) : null}
+        {pill ? (
+          <div className="absolute left-1/2 top-3 z-10 -translate-x-1/2">
+            <RecordingPill inline view={pill} onStop={() => void store.stopRecording()} />
+          </div>
         ) : null}
         {state.error ? (
           <div className="absolute inset-x-2 top-2">

@@ -3,8 +3,6 @@ import { useState } from 'react'
 import {
   TICKET_POST_DEFAULT_LAYOUT,
   TICKET_POST_TEXT,
-  ticketPostView,
-  useTicketPost,
   type TicketPostLayout,
   type TicketPostView,
 } from '../../../../headless'
@@ -67,16 +65,4 @@ export default function TicketPostNote({
       {comment !== undefined && (open || !folded) ? <Comment text={comment} /> : null}
     </div>
   )
-}
-
-/** The note for one run's sign-off, read while its decision is open. */
-export function RunTicketPostNote({ runId }: { runId: string }) {
-  const { post, failed } = useTicketPost(runId)
-  const view = ticketPostView(post)
-  if (view) return <TicketPostNote view={view} />
-  return failed ? (
-    <div role="note" className="max-w-[72ch] text-[12.5px] text-(--text-muted)">
-      {TICKET_POST_TEXT.failed}
-    </div>
-  ) : null
 }

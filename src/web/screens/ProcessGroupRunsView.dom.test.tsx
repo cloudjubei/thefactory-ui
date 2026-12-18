@@ -14,6 +14,7 @@ vi.mock('../../headless', async (importOriginal) => ({
   useOwnerTools: () => ({ toolsProject: { id: 'tools' }, label: 'Group tools' }),
   useProcessRuns: () => ({ current: [], history: [] }),
   useProcessStopClock: () => 0,
+  useProcessRunChatNews: () => new Map(),
   useAppSettings: () => ({ settings: { notifications: { badgeColors: { processes: 'red' } } } }),
   processRunAttentionSections: () => [{ id: 'working' }],
 }))

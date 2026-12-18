@@ -58,9 +58,9 @@ import type {
 import { ticketLink, ticketRefChipView } from './groupTickets'
 import { groupSignOffRecording } from './groupRecording'
 import { processParkAnswersView } from './processParkAnswers'
-import type { ParkAnswersView } from './processParkAnswersTypes'
+import type { ParkAnswerHolds, ParkAnswersView } from './processParkAnswersTypes'
 import { fileNameSlug } from './reviewEvidenceView'
-import { signOffBaseStandingRow } from './signOffBaseStanding'
+import { signOffApproveHolds, signOffBaseStandingRow } from './signOffBaseStanding'
 
 type NameOf = (projectId: string) => string
 
@@ -402,6 +402,7 @@ export function groupReviewHandoffView(
     | 'recordingBusy'
     | 'saving'
     | 'rewriting'
+    | 'rewriteErrors'
     | 'removingAttachments'
   >,
 ): GroupReviewHandoffView | undefined {
@@ -440,6 +441,8 @@ export function groupReviewHandoffView(
       : undefined
   const writing = Boolean(state?.recordingBusy || state?.saving.length || state?.rewriting.length)
   const previewRefreshing = writing || Boolean(state?.readError)
+  const previewUnread =
+    Boolean(state?.readError) && Object.keys(state?.rewriteErrors ?? {}).length === 0
   const ownPostRecorded: GroupReviewHandoffView['ownPostRecorded'] = handoff.posted?.byHand
     ? 'linked'
     : handoff.delivery === 'manual-confirmed'
@@ -484,7 +487,7 @@ export function groupReviewHandoffView(
     delivery,
     problems,
     ...(handoff.label ? { label: handoff.label } : {}),
-    ...(text !== undefined ? { text } : {}),
+    ...(text !== undefined && (tracking || !previewUnread) ? { text } : {}),
     ...(destination ? { destination } : {}),
     ...attachments,
     ...(detail ? { detail } : {}),
@@ -588,8 +591,16 @@ export function groupSignOffScreen(
   const handoff = groupReviewHandoffView(data, state)
   const review = data.reviewHandoff?.review
   const offersComplete = deciding && !handoff && !!data.complete
+  const answerHolds =
+    deciding && !handoff && !data.complete
+      ? signOffApproveHolds(data.repos.map((r) => ({ source: r, repoBaseRef: r.baseRef })))
+      : {}
+  const held = answerHolds.approve !== undefined
   const repos = data.repos.map((repo) =>
-    handoffRepoRow(repoRow(repo, nameOf, deciding, !handoff, state, offersComplete), review),
+    handoffRepoRow(
+      repoRow(repo, nameOf, deciding, !handoff, state, offersComplete || held),
+      review,
+    ),
   )
   const head = phase === 'review-handoff' ? reviewHead(review) : headOf(phase, data.repos, nameOf)
   if (handoff?.pending === 'send') {
@@ -637,6 +648,7 @@ export function groupSignOffScreen(
       deciding && handoff?.delivery !== 'uncertain'
         ? decisionChoices(toOpen, opened, completes, Boolean(handoff || completeBlocked))
         : [],
+    ...(held ? { answerHolds } : {}),
     ...(complete ? { completes: true as const } : {}),
     ...(completeBlocked ? { completeBlocked } : {}),
     sendBack: repos.filter(
@@ -677,12 +689,13 @@ function leftForYouOf(data: GroupSignOffData, nameOf: NameOf): GroupSignOffScree
   }
 }
 
-/** The decision's answers: the run sign-off's, with Reject asking about every repo. Pure. */
+/** The decision's answers: the run sign-off's, with Reject asking about every repo, and Approve held as the screen holds it. Pure. */
 export function groupSignOffAnswers(
   choices: readonly ProcessParkChoice[],
   selectedKey?: string,
+  holds?: ParkAnswerHolds,
 ): ParkAnswersView {
-  const view = processParkAnswersView(choices, undefined, selectedKey)
+  const view = processParkAnswersView(choices, undefined, selectedKey, holds)
   const { rejectConfirm, rejectConfirmLabel } = GROUP_SIGN_OFF_CHOICE_TEXT
   const confirmed = <T extends { choice: string }>(answer: T) =>
     answer.choice === 'reject'

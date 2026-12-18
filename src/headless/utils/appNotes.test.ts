@@ -185,6 +185,31 @@ describe('appNoteRowsUnderHead', () => {
     ])
     expect(full.map((row) => row.where)).toEqual(['Capture · error.png', 'Pick · Billing'])
   })
+
+  it('names the page a recording showed at a moment after how it was made', () => {
+    const moment = (id: string, page?: { url: string; title?: string }): AppNote => ({
+      id,
+      projectId: '',
+      comment: '',
+      kind: 'mark',
+      targets: [{ kind: 'moment', timeSec: 41, ...(page ? { page } : {}) }],
+      source: {
+        kind: 'attachment',
+        file: '.factory/attachments/c/browser-recording.webm',
+        media: 'video',
+      },
+    })
+    const rows = appNoteRowsUnderHead([
+      moment('a', { url: 'https://acme.com/pricing', title: 'Pricing' }),
+      moment('b', { url: 'https://acme.com/checkout' }),
+      moment('c'),
+    ])
+    expect(rows.map((row) => row.where)).toEqual([
+      'Mark · Pricing',
+      'Mark · acme.com/checkout',
+      'Mark',
+    ])
+  })
 })
 
 describe('appNotePage and appNoteWhere', () => {
@@ -355,6 +380,22 @@ describe('appNoteShowPage', () => {
     expect(
       appNoteShowPage(note({ kind: 'overseer', path: '/stories', title: 'Stories' }, '')),
     ).toBe(null)
+  })
+  it('opens the file of a note kept under a group with no project, and no page for any other', () => {
+    const { projectId: _project, ...file } = note({
+      kind: 'attachment',
+      file: 'a.png',
+      media: 'image',
+    })
+    const { projectId: _site, ...site } = note({ kind: 'website', url: 'https://acme.dev' })
+    const { projectId: _app, ...app } = note({ kind: 'app' })
+    expect(appNoteShowPage({ ...file, groupId: 'g1' })).toMatchObject({
+      kind: 'attachment',
+      file: 'a.png',
+    })
+    expect(appNoteShowPage({ ...file, groupId: 'g1' })).not.toHaveProperty('projectId')
+    expect(appNoteShowPage({ ...site, groupId: 'g1' })).toBe(null)
+    expect(appNoteShowPage({ ...app, groupId: 'g1' })).toBe(null)
   })
   it('marks an Overseer note row as not showable', () => {
     const [row] = appNoteRows([note({ kind: 'overseer', path: '/stories', title: 'Stories' })])
@@ -758,9 +799,11 @@ describe('appPointingChoices', () => {
     })
     const both = [...PROJECTS, { id: 'web', title: 'Overseer Web', hasApp: true }]
     expect(appPointingChoices(both, undefined).appName).toBe('A project’s app')
+  })
+
+  it('opens a website among the chat’s own pages when it has no project to choose', () => {
     expect(appPointingChoices([], undefined)).toEqual({
       app: [],
-      website: [],
       appName: 'A project’s app',
     })
   })

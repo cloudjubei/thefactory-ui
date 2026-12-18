@@ -28,6 +28,26 @@ const REF: ChatRecordingRef = {
 }
 
 describe('native ComposerRecordingRows', () => {
+  it('shows a recording of the in-app browser by its first page, with its length and pages', () => {
+    const browser: ChatRecordingRef = {
+      clip: null,
+      bundle: '.factory/attachments/c/recording-2.recording',
+      streams: ['video', 'pages'],
+      ticked: ['video', 'pages'],
+      source: {
+        kind: 'browser',
+        sessionId: 'ui-1',
+        url: 'https://acme.dev/',
+        title: 'Acme pricing',
+      },
+      durationSec: 600,
+    }
+    const view = render(<ComposerRecordingRows recordings={[browser]} />)
+    expect(view.getByText('Recording · Acme pricing')).toBeTruthy()
+    expect(view.getAllByText('10:00').length).toBeGreaterThan(0)
+    expect(view.getByText('Video and pages in the message')).toBeTruthy()
+  })
+
   it('shows what was recorded and what goes in the message, folded', () => {
     const view = render(<ComposerRecordingRows recordings={[REF]} />)
     expect(view.getByText('Recording · Overseer · Home')).toBeTruthy()

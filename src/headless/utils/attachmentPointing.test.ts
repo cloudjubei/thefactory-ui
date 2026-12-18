@@ -148,10 +148,10 @@ describe('attachmentWhere', () => {
 })
 
 describe('attachmentPointingPlace', () => {
-  const html = fileOf('0a1b30-landing-v2.html')
+  const html = fileOf('0a1b30-welcome-v2.html')
   it('points at the file while a note is on it', () => {
     expect(attachmentPointingPlace(html, attachmentNoteSource(html))).toEqual({
-      title: 'Pointing at landing-v2.html',
+      title: 'Pointing at welcome-v2.html',
       left: null,
     })
   })
@@ -165,8 +165,9 @@ describe('attachmentPointingPlace', () => {
         address: 'acme.com/pricing',
         caption: 'Left the file · now acme.com/pricing',
         phoneCaption: 'Left the file · acme.com/pricing',
-        where: 'Website · left landing-v2.html',
+        where: 'Website · left welcome-v2.html',
         back: 'Back to the file',
+        openHere: { label: 'Open here in the in-app browser', url: 'https://acme.com/pricing' },
       },
     })
   })
@@ -178,10 +179,21 @@ describe('attachmentPointingPlace', () => {
         address: '',
         caption: 'Left the file',
         phoneCaption: 'Left the file',
-        where: 'Website · left landing-v2.html',
+        where: 'Website · left welcome-v2.html',
         back: 'Back to the file',
+        openHere: null,
       },
     })
+  })
+})
+
+describe('attachmentPointingModes off the file', () => {
+  it('never offers Pick once an HTML file’s page left the file, and offers it again back on it', () => {
+    const html = fileOf('0a1b30-welcome-v2.html')
+    const values = (onFile: boolean) =>
+      attachmentPointingModes(html, onFile).map((mode) => mode.value)
+    expect(values(false)).toEqual(['browse', 'mark', 'capture'])
+    expect(values(true)).toEqual(['browse', 'pick', 'mark', 'capture'])
   })
 })
 

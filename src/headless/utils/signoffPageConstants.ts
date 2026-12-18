@@ -82,3 +82,6 @@ export const SIGNOFF_REQUEST_MET = (request: string) => `Your request ${request}
 export const SIGNOFF_REQUEST_NOT_MET = (request: string, why: string) =>
   `Your request ${request} is not met: ${why}`
 export const SIGNOFF_REQUEST_PAIRS = (n: number) => `${n} before/after pair${n === 1 ? '' : 's'}`
+
+/** What the evidence card says under its chips while none is open. */
+export const SIGNOFF_EVIDENCE_PICK_HINT = 'Pick one to open it'

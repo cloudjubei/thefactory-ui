@@ -13,3 +13,11 @@ export {
   type RemoteBrowserButtonProps,
 } from './RemoteBrowserButton'
 export { default as AgentPageBand, type AgentPageBandProps } from './AgentPageBand'
+export {
+  default as RemoteBrowserLocalAddressBar,
+  type RemoteBrowserLocalAddressBarProps,
+} from './RemoteBrowserLocalAddressBar'
+export {
+  default as RemoteBrowserRecordingNotice,
+  type RemoteBrowserRecordingNoticeProps,
+} from './RemoteBrowserRecordingNotice'
