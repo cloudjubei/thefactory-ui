@@ -179,6 +179,7 @@ import { CHECK_RUN_VIEWS } from './checkRunViews'
 import { QUEUED_WORK_VIEWS } from './queuedWorkViews'
 import { SUPERVISOR_QUEUE_VIEWS } from './supervisorQueueViews'
 import { MANAGER_FINDING_VIEWS } from './managerFindingsViews'
+import { MANAGER_WAIT_VIEWS } from './managerWaitsViews'
 import { LAUNCH_MANAGER_VIEWS } from './launchManagerViews'
 import { FULL_AUTO_VIEWS } from './fullAutoViews'
 import { MANAGER_CHIP_VIEWS } from './managerChipViews'
@@ -915,6 +916,7 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...QUEUED_WORK_VIEWS,
   ...SUPERVISOR_QUEUE_VIEWS,
   ...MANAGER_FINDING_VIEWS,
+  ...MANAGER_WAIT_VIEWS,
   ...LAUNCH_MANAGER_VIEWS,
   ...FULL_AUTO_VIEWS,
   ...MANAGER_CHIP_VIEWS,

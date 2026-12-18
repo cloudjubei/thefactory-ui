@@ -4,8 +4,9 @@ import {
 } from 'thefactory-tools/constants'
 import {
   processManagerBudget,
-  processManagerDependencyLabel,
+  processManagerDependencyUntil,
   processManagerEscalationLabel,
+  processManagerWaits,
   processManagerWaitingText,
   processRunManagerParkState,
   processRunManagerSettings,
@@ -20,8 +21,11 @@ import type {
 import { LAUNCH_MANAGER_COPY, PROCESS_MANAGER_AUTONOMY_OPTIONS } from './launchManagerConstants'
 import { durationLabel } from './processLaunchCaps'
 import { processManagerHandedOverLine } from './processManagerBudgetView'
-import { PROCESS_MANAGER_HANDED_ON } from './processManagerViewConstants'
-import type { ProcessRunManagerView } from './processManagerViewTypes'
+import {
+  PROCESS_MANAGER_HANDED_ON,
+  PROCESS_MANAGER_WAITS_COPY,
+} from './processManagerViewConstants'
+import type { ProcessManagerWaitRowView, ProcessRunManagerView } from './processManagerViewTypes'
 import { runModelShortLabel } from './runModelChange'
 import { timeAgo } from './time'
 
@@ -49,6 +53,32 @@ function autonomyLabel(autonomy: ProcessManagerAutonomy): string {
   return (
     PROCESS_MANAGER_AUTONOMY_OPTIONS.find((option) => option.value === autonomy)?.label ?? autonomy
   )
+}
+
+/**
+ * The waits the manager keeps on a run (`processManagerWaits`), as its waits
+ * section lists them: what each waits for, its newest reading — or that it
+ * cannot be read now, which keeps it waiting —, how long it has waited, why,
+ * and how the run goes on once it ends. Pure.
+ */
+export function processManagerWaitRows(
+  run: Pick<ProcessRun, 'status' | 'manager'>,
+  now: number,
+): ProcessManagerWaitRowView[] {
+  return processManagerWaits(run).map((wait) => {
+    const unread = wait.state === 'unknown'
+    const reading = unread ? PROCESS_MANAGER_WAITS_COPY.unread(wait.seen) : wait.seen
+    return {
+      key: `${wait.runId}:${wait.parkedAt}`,
+      label: wait.label,
+      ...(reading ? { reading } : {}),
+      unread,
+      since: PROCESS_MANAGER_WAITS_COPY.since(durationLabel(Math.max(0, now - wait.since))),
+      why: wait.why,
+      then: PROCESS_MANAGER_WAITS_COPY.then[wait.resume],
+      ...(wait.byPerson ? { chosen: PROCESS_MANAGER_WAITS_COPY.chosen } : {}),
+    }
+  })
 }
 
 /**
@@ -89,7 +119,7 @@ export function processRunManagerView(run: ProcessRun, now: number): ProcessRunM
           ? {
               status: {
                 state: 'holding' as const,
-                text: PROCESS_MANAGER_STATUS_HOLDING(processManagerDependencyLabel(hold.dependsOn)),
+                text: PROCESS_MANAGER_STATUS_HOLDING(processManagerDependencyUntil(hold.dependsOn)),
               },
             }
           : {}),
@@ -115,5 +145,6 @@ export function processRunManagerView(run: ProcessRun, now: number): ProcessRunM
         }
       : {}),
     ...(preRead ? { preRead: { summary: preRead.summary, items: preRead.items } } : {}),
+    ...(hold ? { waits: processManagerWaitRows(run, now) } : {}),
   }
 }
