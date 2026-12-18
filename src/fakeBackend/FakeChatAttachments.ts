@@ -18,6 +18,7 @@ import {
   FAKE_RECORDING_BUNDLE_SUFFIX,
 } from './fakeBackendConstants'
 import type { FakeRouteRequest } from './fakeBackendTypes'
+import type { FakeKeptChatFile } from './fakeChatAttachmentTypes'
 import {
   fakeChatKeyOf,
   fakeKeptName,
@@ -27,8 +28,6 @@ import {
 
 type Refuse = FakeRouteRequest['refuse']
 
-type KeptFile = { chatKey: string; size: number; pagesVisited?: ChatRecordingPageChange[] }
-
 /**
  * The files and recordings the fake's chats keep: an upload is kept under its
  * chat's own folder, a recording beside the clip that chat kept, and each kept
@@ -37,7 +36,7 @@ type KeptFile = { chatKey: string; size: number; pagesVisited?: ChatRecordingPag
  */
 export class FakeChatAttachments {
   private readonly _dirs = new Map<string, string>()
-  private readonly _files = new Map<string, KeptFile>()
+  private readonly _files = new Map<string, FakeKeptChatFile>()
   private readonly _recorded = new Set<string>()
   private _count = 0
 
@@ -137,7 +136,7 @@ export class FakeChatAttachments {
     return { state: 'done', onEveryScreen: [], entries: [] }
   }
 
-  private _keptIn(context: ChatContext, path: string, refuse: Refuse): KeptFile {
+  private _keptIn(context: ChatContext, path: string, refuse: Refuse): FakeKeptChatFile {
     const file = this._files.get(path)
     return file && file.chatKey === fakeChatKeyOf(context)
       ? file

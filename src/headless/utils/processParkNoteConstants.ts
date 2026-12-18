@@ -52,6 +52,13 @@ export const RETRY_NOTE_COPY: ParkNoteCopy = {
   submitLabel: 'Try again',
 }
 
+/** The composer's words when a person tries again a step that stopped its attempt: the note is optional, as why it stopped goes to the step anyway. */
+export const RETRY_OPTIONAL_NOTE_COPY: ParkNoteCopy = {
+  prompt:
+    'What should the agent do differently this time? Optional — why the step stopped goes to it either way.',
+  submitLabel: 'Try again',
+}
+
 /** The composer's words for a way on that sends a drafted message: the person edits it, then sends it. */
 export const PARK_RECOVERY_DRAFT_COPY: ParkNoteCopy = {
   prompt: 'The message, as it will be sent',

@@ -21,13 +21,13 @@ import {
   PRICING_URL,
 } from './remoteBrowserFixtures'
 import { sceneCaptureHost } from './pointingFixtures'
+import { FAKE_BROWSER_RECORDING_MAX_SEC } from '../../src/fakeBackend/fakeRemoteBrowserConstants'
 
 /** A state of recording the in-app browser, or of asking before a local address opens. */
 export type RecordingStep = 'idle' | 'recording' | 'warning' | 'capped' | 'stopped' | 'local'
 
 export const LOCAL_HOST = '192.168.1.20:8080'
 export const LOCAL_URL = `http://${LOCAL_HOST}/`
-const MAX_SEC = 600
 const ELAPSED_SEC: Partial<Record<RecordingStep, number>> = { recording: 134, warning: 552 }
 
 const CLIP = '.factory/attachments/chat/browser-recording.webm'
@@ -91,7 +91,7 @@ function useRecordingBrowser(device: 'desktop' | 'phone') {
       startRecording: async (_projectId, _context, sessionId) => ({
         sessionId,
         startedAt: new Date().toISOString(),
-        maxSec: MAX_SEC,
+        maxSec: FAKE_BROWSER_RECORDING_MAX_SEC,
       }),
       stopRecording: async () => BROWSER_RECORDING_STOPPED,
     }
@@ -137,7 +137,7 @@ export function useBrowserRecordingScene(
         ...base,
         state: 'recording',
         startedAt: new Date(Date.now() - elapsed * 1000).toISOString(),
-        maxSec: MAX_SEC,
+        maxSec: FAKE_BROWSER_RECORDING_MAX_SEC,
       })
     if (step === 'capped')
       emit(REMOTE_BROWSER_EVENT.recording, {
@@ -145,8 +145,8 @@ export function useBrowserRecordingScene(
         state: 'stopped',
         stopped: {
           ...BROWSER_RECORDING_STOPPED,
-          ref: { ...BROWSER_RECORDING_STOPPED.ref, durationSec: MAX_SEC },
-          durationSec: MAX_SEC,
+          ref: { ...BROWSER_RECORDING_STOPPED.ref, durationSec: FAKE_BROWSER_RECORDING_MAX_SEC },
+          durationSec: FAKE_BROWSER_RECORDING_MAX_SEC,
         },
       })
     if (step === 'stopped') void store.startRecording().then(() => store.stopRecording())

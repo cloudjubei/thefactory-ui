@@ -122,6 +122,7 @@ import { USAGE_SOURCE_VIEWS } from './usageSourceViews'
 import { PLAN_WINDOW_VIEWS } from './planWindowViews'
 import { SEND_TO_DEVELOPER_VIEWS } from './sendToDeveloperViews'
 import { RETRY_NOTE_DETAIL_VIEWS } from './retryNoteDetailViews'
+import { RETRY_OPTIONAL_NOTE_VIEWS } from './retryOptionalNoteViews'
 import { READY_ANSWER_VIEWS } from './readyAnswerViews'
 import { HAND_FINISH_VIEWS } from './handFinishViews'
 import { NOTE_CAP_VIEWS } from './noteCapViews'
@@ -873,6 +874,7 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...CHAT_MADE_LINKS_VIEWS,
   ...SEND_TO_DEVELOPER_VIEWS,
   ...RETRY_NOTE_DETAIL_VIEWS,
+  ...RETRY_OPTIONAL_NOTE_VIEWS,
   ...READY_ANSWER_VIEWS,
   ...HAND_FINISH_VIEWS,
   ...NOTE_CAP_VIEWS,

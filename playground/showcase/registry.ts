@@ -66,6 +66,7 @@ import { DOCUMENT_REPORT_SCENES } from '../scenes/documentReport'
 import { DROPPED_CHANGE_SCENES } from '../scenes/droppedChange'
 import { SEND_TO_DEVELOPER_UNCHECKED_SCENES } from '../scenes/sendToDeveloperUnchecked'
 import { RETRY_NOTE_DETAIL_SCENES } from '../scenes/retryNoteDetail'
+import { RETRY_OPTIONAL_NOTE_SCENES } from '../scenes/retryOptionalNote'
 import { READY_ANSWER_SCENES } from '../scenes/readyAnswers'
 import { HAND_FINISH_SCENES } from '../scenes/handFinish'
 import { NOTE_CAP_SCENES } from '../scenes/noteCap'
@@ -318,6 +319,7 @@ export const SCENES: readonly Scene[] = [
   ...DROPPED_CHANGE_SCENES,
   ...SEND_TO_DEVELOPER_UNCHECKED_SCENES,
   ...RETRY_NOTE_DETAIL_SCENES,
+  ...RETRY_OPTIONAL_NOTE_SCENES,
   ...READY_ANSWER_SCENES,
   ...HAND_FINISH_SCENES,
   ...NOTE_CAP_SCENES,
