@@ -1,5 +1,5 @@
 import {
-  processManagerDependencyLabel,
+  processManagerDependencyUntil,
   processRunManagerParkState,
   processRunStopHolder,
 } from 'thefactory-tools/utils'
@@ -24,7 +24,7 @@ export function processRunManagerLine(run: ProcessRun, now: number): string | un
   if (processRunStopHolder(run, now) !== 'manager') return undefined
   const hold = run.manager?.hold
   if (hold && processRunManagerParkState(run, now) === 'holding') {
-    return PROCESS_RUN_MANAGER_LINE.holding(processManagerDependencyLabel(hold.dependsOn))
+    return PROCESS_RUN_MANAGER_LINE.holding(processManagerDependencyUntil(hold.dependsOn))
   }
   return PROCESS_RUN_MANAGER_LINE.looking(stopWhat(run))
 }

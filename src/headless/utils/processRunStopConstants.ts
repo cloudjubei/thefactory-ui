@@ -1,7 +1,7 @@
 /** What a run whose stop the manager has says in place of what it needs from the person. */
 export const PROCESS_RUN_MANAGER_LINE = {
   looking: (what: string) => `Manager: looking at “${what}”`,
-  holding: (dependency: string) => `Manager: holding until ${dependency} is brought in`,
+  holding: (until: string) => `Manager: holding until ${until}`,
 } as const
 
 /** How often surfaces read who has a run's stop again — a manager claim or turn going stale shows without waiting for news. */

@@ -33,6 +33,24 @@ export interface ProcessManagerPreReadView {
   items: Array<{ itemId: string; finding: string; recommendation: string }>
 }
 
+/** A wait the manager keeps on the run, as its waits section shows it. */
+export interface ProcessManagerWaitRowView {
+  key: string
+  /** What it waits for, in a few words. */
+  label: string
+  /** Its newest reading, or that it cannot be read now. */
+  reading?: string
+  /** Its condition cannot be read now: it keeps waiting all the same. */
+  unread: boolean
+  /** How long it has waited, e.g. "Waiting 3h". */
+  since: string
+  why: string
+  /** How the run goes on once it ends, e.g. "Then: retry the step". */
+  then: string
+  /** Set when the person chose this wait. */
+  chosen?: string
+}
+
 /** Everything a run's page shows of its agent manager. */
 export interface ProcessRunManagerView {
   /** The head chip: "Manager · Opus 5.5". */
@@ -45,4 +63,6 @@ export interface ProcessRunManagerView {
   status?: { state: ProcessManagerParkStatus; text: string }
   escalation?: ProcessManagerEscalationView
   preRead?: ProcessManagerPreReadView
+  /** The waits it keeps on the run, while it holds the stop. */
+  waits?: ProcessManagerWaitRowView[]
 }
