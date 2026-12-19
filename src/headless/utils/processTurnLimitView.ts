@@ -11,7 +11,6 @@ import {
   processTurnLimitProblem,
 } from 'thefactory-tools/utils'
 import type {
-  ProcessManagerMoreTries,
   ProcessParkChoice,
   ProcessRetryMode,
   ProcessRetryOffer,
@@ -86,13 +85,11 @@ export function processRetryChoiceOf(
 
 /**
  * What a retry starts from before the person changes anything: the step's
- * default, the offered limit, and this run's definitions when a newer one is
- * offered — or the limit as it was, when the manager says more tries won't help.
+ * default, the offered limit — none to send when the raise offers no limit,
+ * so the run's own applies — and this run's definitions when a newer one is
+ * offered.
  */
-export function processRetryPickStart(
-  choice: ProcessParkChoice,
-  moreTries?: ProcessManagerMoreTries,
-): ProcessRetryPick {
+export function processRetryPickStart(choice: ProcessParkChoice): ProcessRetryPick {
   const limit = choice.turnLimit
   const spend = choice.spendCap
   const definitions = processRetryDefinitionChoiceStart(choice)
@@ -100,14 +97,7 @@ export function processRetryPickStart(
     ...(choice.retry ? { retryMode: choice.retry.defaultMode } : {}),
     ...(definitions ? { definitions } : {}),
     ...(spend ? { spendText: processRetrySpendStart(spend), spendUsd: spend.suggestedUsd } : {}),
-    ...(limit
-      ? {
-          turnLimit:
-            moreTries?.verdict === 'pointless'
-              ? limit.current
-              : { limitTurns: true, maxTurns: limit.suggested },
-        }
-      : {}),
+    ...(limit?.suggested.limitTurns ? { turnLimit: limit.suggested } : {}),
   }
 }
 
@@ -126,18 +116,25 @@ export function processRetryModeShown(
 
 /**
  * What answering with `offer` sends of a retry pick: a turn limit only for the
- * retry that raises it — the one picked, else the offered one — and never for
- * trying again on the same limit, whatever was picked before.
+ * retry that raises it — the one picked, else the suggested one — and never
+ * for a retry that raises none, whatever was picked before.
  */
 export function processRetryAnswerPick(
   offer: ProcessParkChoice,
   pick: ProcessRetryPick,
-  moreTries?: ProcessManagerMoreTries,
 ): ProcessRetryPick {
   const { turnLimit, ...rest } = pick
   if (!offer.turnLimit) return rest
-  const raised = turnLimit ?? processRetryPickStart(offer, moreTries).turnLimit
+  const raised = turnLimit ?? processRetryPickStart(offer).turnLimit
   return raised ? { ...rest, turnLimit: raised } : rest
+}
+
+/** The limit a raise's turn control shows: the one picked, else the one the raise offers, no limit included. */
+export function processRetryTurnLimitShown(
+  offer: ProcessParkChoice,
+  pick: Pick<ProcessRetryPick, 'turnLimit'>,
+): ProcessTurnLimit | undefined {
+  return offer.turnLimit ? (pick.turnLimit ?? offer.turnLimit.suggested) : undefined
 }
 
 /** The turn-limit control a park's raise starts from: the offered limit, on the run's transport. */

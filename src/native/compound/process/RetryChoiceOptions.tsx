@@ -58,10 +58,9 @@ export function RetryChoiceOptions({
   onPick,
 }: RetryChoiceOptionsProps) {
   const { theme } = useNativeTheme()
-  const limit = pick.turnLimit
   const versions = definitions ? processRetryDefinitionsView(definitions) : undefined
   const chosen = pick.definitions ?? 'frozen'
-  if (!versions && !retry && !(turnLimitView && limit) && !(spendView && onSpendChange)) return null
+  if (!versions && !retry && !turnLimitView && !(spendView && onSpendChange)) return null
   return (
     <View
       style={{
@@ -148,11 +147,11 @@ export function RetryChoiceOptions({
           </Text>
         </View>
       ) : null}
-      {turnLimitView && limit ? (
+      {turnLimitView ? (
         <TurnLimitField
           {...turnLimitView}
-          limited={limit.limitTurns}
-          maxTurns={limit.maxTurns}
+          limited={pick.turnLimit?.limitTurns ?? turnLimitView.limited}
+          maxTurns={pick.turnLimit?.maxTurns ?? turnLimitView.maxTurns}
           onChange={(next) => onPick({ ...pick, turnLimit: processTurnLimitOfView(next) })}
         />
       ) : null}

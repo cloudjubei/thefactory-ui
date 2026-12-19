@@ -24,33 +24,48 @@ const turnLimit: ProcessParkChoice[] = [
 ]
 
 describe('processParkAnswersView', () => {
-  it('tells a turn-limit raise apart from trying again on the same limit', () => {
+  it('offers a turn-limit stop’s raise as its one retry, in front', () => {
     const raise = {
       current: { limitTurns: true, maxTurns: 50 },
-      suggested: 100,
+      suggested: { limitTurns: true, maxTurns: 100 },
     }
     const view = processParkAnswersView([
-      choice('retry', { label: 'Try again from where it stopped', primary: true }),
-      choice('retry', { label: 'Raise the limit and try again', turnLimit: raise }),
+      choice('retry', { label: 'Raise the limit and try again', primary: true, turnLimit: raise }),
+      choice('continue'),
       choice('abandon'),
     ])
-    expect(view.lead).toMatchObject({ key: 'retry', label: 'Try again from where it stopped' })
-    expect(view.others.map((a) => [a.key, a.label])).toEqual([
-      ['retry:raise', 'Raise the limit and try again'],
-    ])
+    expect(view.lead).toMatchObject({ key: 'retry', label: 'Raise the limit and try again' })
+    expect(view.lead?.offer.turnLimit).toEqual(raise)
+    expect([...view.others, ...view.minor].map((a) => a.choice)).toEqual(['continue', 'abandon'])
   })
 
-  it('puts a manager’s retry on trying again, not on the raise', () => {
-    const raise = { current: { limitTurns: true, maxTurns: 50 }, suggested: 100 }
+  it('puts a manager’s retry written for the same-limit retry on the raise, at the suggested limit', () => {
+    const raise = {
+      current: { limitTurns: true, maxTurns: 50 },
+      suggested: { limitTurns: true, maxTurns: 100 },
+    }
     const view = processParkAnswersView(
       [
-        choice('retry', { label: 'Try again from where it stopped', primary: true }),
-        choice('retry', { label: 'Raise the limit and try again', turnLimit: raise }),
+        choice('retry', {
+          label: 'Raise the limit and try again',
+          primary: true,
+          turnLimit: raise,
+        }),
+        choice('abandon'),
       ],
-      { answers: [{ choice: 'retry', label: 'Go again', why: 'w' }], recommendedChoice: 'retry' },
+      {
+        answers: [{ choice: 'retry', label: 'Try again from where it stopped', why: 'w' }],
+        recommendedChoice: 'retry',
+      },
     )
-    expect(view.lead?.offer.turnLimit).toBeUndefined()
-    expect(view.others.map((a) => a.key)).toEqual(['retry:raise'])
+    expect(view.lead).toMatchObject({
+      key: 'retry:0',
+      label: 'Raise the limit and try again',
+      turnLimit: { limitTurns: true, maxTurns: 100 },
+      pick: true,
+    })
+    expect(view.lead?.offer.turnLimit).toEqual(raise)
+    expect(view.others).toEqual([])
   })
 
   it('offers the plain choices when the manager wrote none, the stop’s primary in front', () => {
@@ -271,7 +286,10 @@ describe('processParkAnswersView', () => {
   it('asks before an ending and carries the stop’s own offer', () => {
     const offer = choice('retry', {
       primary: true,
-      turnLimit: { current: { limitTurns: true, maxTurns: 100 }, suggested: 200 },
+      turnLimit: {
+        current: { limitTurns: true, maxTurns: 100 },
+        suggested: { limitTurns: true, maxTurns: 200 },
+      },
     })
     const view = processParkAnswersView([offer, choice('abandon')])
     expect(view.lead?.offer).toBe(offer)

@@ -55,6 +55,7 @@ import {
   processRetryAnswerPick,
   processRetryChoiceOf,
   processRetryPickStart,
+  processRetryTurnLimitShown,
   processRetrySpendPick,
   processRetrySpendReady,
   processRetrySpendView,
@@ -2008,13 +2009,7 @@ export function ParkBlock({
   const watch = liveCheckWatchView(run, choices)
   const branchStopRows = managerLine ? [] : reviewBranchStopRows(run)
   const tone = managerLine ? PROCESS_LIVE_TONE : park.reason === 'gate' ? 'review' : 'on_hold'
-  const offered = choices
-    .filter(isResumeParkChoice)
-    .map((c) =>
-      c.choice === 'retry' && c.turnLimit && manager?.moreTries?.verdict === 'pointless'
-        ? { ...c, detail: PARK_ANSWERS_COPY.retryAsIs }
-        : c,
-    )
+  const offered = choices.filter(isResumeParkChoice)
   const answers = processParkAnswersView(offered, manager, selected)
   const pendingLine = answering ? processAnswerPendingLine(answering, run) : undefined
   const pendingKey = parkPendingAnswerKey(answers, answering)
@@ -2025,10 +2020,7 @@ export function ParkBlock({
   const noteOffer = offered.find((c) => c.choice === noteFor)
   const definitions = retryChoice ? processRetryDefinitionsOf(retryChoice) : undefined
   const pick =
-    retryPick ??
-    (retryChoice
-      ? parkAnswerRetryPickStart(retryChoice, answers.lead, manager?.moreTries)
-      : undefined)
+    retryPick ?? (retryChoice ? parkAnswerRetryPickStart(retryChoice, answers.lead) : undefined)
   const send = (answer: ParkAnswerView, note: string | undefined) => {
     if (answer.choice === 'change-proof') return setChangingProof(true)
     if (answer.choice === 'split-follow-up') return setSplitting(true)
@@ -2039,8 +2031,7 @@ export function ParkBlock({
     if (answer.choice === 'retry' && retryChoice) {
       const sent = processRetryAnswerPick(
         answer.offer,
-        retryPick ?? parkAnswerRetryPickStart(retryChoice, answer, manager?.moreTries),
-        manager?.moreTries,
+        retryPick ?? parkAnswerRetryPickStart(retryChoice, answer),
       )
       if (!processRetrySpendReady(answer.offer, sent)) return
       return onChoose('retry', note, undefined, undefined, sent)
@@ -2120,7 +2111,7 @@ export function ParkBlock({
                   note,
                   undefined,
                   undefined,
-                  noteOffer ? processRetryAnswerPick(noteOffer, pick, manager?.moreTries) : pick,
+                  noteOffer ? processRetryAnswerPick(noteOffer, pick) : pick,
                 )
               : onChoose(noteFor, note, undefined, requestedProof)
           }
@@ -2178,10 +2169,8 @@ export function ParkBlock({
                           ? {
                               turnLimitView: processRetryTurnLimitView(
                                 run,
-                                pick.turnLimit ??
-                                  processRetryPickStart(answers.lead.offer, manager?.moreTries)
-                                    .turnLimit ??
-                                  answers.lead.offer.turnLimit.current,
+                                processRetryTurnLimitShown(answers.lead.offer, pick) ??
+                                  answers.lead.offer.turnLimit.suggested,
                               ),
                             }
                           : {})}

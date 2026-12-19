@@ -4165,6 +4165,7 @@ export {
   processRetryChoiceOf,
   processRetryModeShown,
   processRetryPickStart,
+  processRetryTurnLimitShown,
   processRetryTurnLimitView,
   processRunTurnLimitView,
   processTurnLimitOfView,

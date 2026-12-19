@@ -137,6 +137,12 @@ const OUT_OF_TURNS = featureRun({
   },
 })
 
+/** The same stop after the person lifted the run's turn limit while it waited. */
+const OUT_OF_TURNS_LIFTED: ProcessRun = {
+  ...OUT_OF_TURNS,
+  turnLimit: { limitTurns: false, maxTurns: 100 },
+}
+
 /** The story fix of run #60: it resolved five conflicts but has no tool to conclude the merge. */
 const FIXER_BLOCKED = {
   kind: 'blocker' as const,
@@ -251,7 +257,7 @@ const STUCK_MANAGER = escalation({
     'Both attempts spent their turns rewriting FileStorage.put between a streaming and a buffered writer; each version fails the other’s test (the crash-recovery fixture, then the large-file one). The handover notes say the same thing twice.',
   tried: ['Added a handover note and tried Implement again — it went round the same way'],
   recommendation:
-    'Don’t raise the limit: decide the writer first. Keep the streaming writer and make the large-file test stream too.',
+    'Decide the writer first: keep the streaming writer and make the large-file test stream too. More turns alone go round the same way.',
   recommendedChoice: 'retry',
   moreTries: {
     verdict: 'pointless',
@@ -260,7 +266,6 @@ const STUCK_MANAGER = escalation({
   answers: [
     {
       choice: 'retry',
-      label: 'Try again with the writer decided',
       note: 'Keep the streaming writer in FileStorage.put — don’t switch to a buffered one again. Change the large-file test to stream its input, keep the crash-recovery fixture as it is, and finish from your handover.',
       why: 'It removes the choice it keeps going round on.',
     },
@@ -571,10 +576,17 @@ export const RUN_NEEDS_YOU_SCENES: Scene[] = [
           card(OUT_OF_TURNS, { feature: '#37.1', step: 'Implement' }, OUT_OF_TURNS_MANAGER),
       },
       {
+        id: 'feature-out-of-turns-run-limit-lifted',
+        title: 'Out of turns, after the run’s limit was lifted',
+        description:
+          'The person lifted the run’s turn limit while Implement waited. The raise never offers less than the run’s own limit, so it offers no limit: its turn control starts switched off, and unless the person switches it on the retry sends no limit and takes the run’s.',
+        render: () => card(OUT_OF_TURNS_LIFTED, { feature: '#37.1', step: 'Implement' }),
+      },
+      {
         id: 'feature-out-of-turns-stuck',
         title: 'Out of turns, and more turns won’t help',
         description:
-          'The manager says more tries won’t help, with the evidence, and its pick changes the approach instead of raising the limit.',
+          'The manager says more tries won’t help, with the evidence, and its pick changes the approach with a note. The stop’s one retry is the raise, so the pick is “Raise the limit and try again”, its turns starting on the suggested 200; there is no try again on the same limit.',
         render: () => card(OUT_OF_TURNS, { feature: '#37.1', step: 'Implement' }, STUCK_MANAGER),
       },
       {
