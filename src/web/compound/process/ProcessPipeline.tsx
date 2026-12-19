@@ -1013,6 +1013,7 @@ function ProcessPipelineAt({
             ) : managerStatus ? (
               <RunManagerBar
                 status={managerStatus}
+                {...(managerView?.waits ? { waits: managerView.waits } : {})}
                 {...(stopRun.park ? { headline: stopRun.park.message } : {})}
                 {...(canChat ? { onOpenChat: () => void openRunChat() } : {})}
               />

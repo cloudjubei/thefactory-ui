@@ -3,11 +3,13 @@ import { Text, View } from 'react-native'
 import {
   PARK_ANSWERS_COPY,
   PROCESS_MANAGER_OPEN_CHAT_LABEL,
+  type ProcessManagerWaitRowView,
   type ProcessRunManagerView,
 } from '../../../headless'
 import { nativeRadii, nativeSpace } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
 import { Button } from '../../primitives/Button'
+import RunManagerWaits from './RunManagerWaits'
 
 export type RunManagerBarProps = {
   status: NonNullable<ProcessRunManagerView['status']>
@@ -15,20 +17,23 @@ export type RunManagerBarProps = {
   headline?: string
   /** Open the run's chat, where the manager works — offered while it waits on a card there. */
   onOpenChat?: () => void
+  /** What it holds the stop on, shown while it holds it. */
+  waits?: readonly ProcessManagerWaitRowView[]
 }
 
 /**
  * Native peer of
  * [web's `RunManagerBar`](../../../web/compound/process/RunManagerBar.tsx).
  * The slim line at the top of a run while its manager has the stop: looking
- * into it, holding it until something is done, or waiting on a card it raised.
- * Nothing is asked of the person until the manager hands the stop over with
- * its answers.
+ * into it, holding it until something is done — with what it waits on
+ * (`RunManagerWaits`) — or waiting on a card it raised. Nothing is asked of
+ * the person until the manager hands the stop over with its answers.
  */
 export default function RunManagerBar({
   status: managerStatus,
   headline,
   onOpenChat,
+  waits,
 }: RunManagerBarProps) {
   const { theme, status } = useNativeTheme()
   const waiting = managerStatus.state === 'waiting'
@@ -65,6 +70,11 @@ export default function RunManagerBar({
           <Text style={{ fontSize: 12, color: theme.text.muted }}>
             {PARK_ANSWERS_COPY.answersComing}
           </Text>
+        ) : null}
+        {managerStatus.state === 'holding' && waits && waits.length > 0 ? (
+          <View style={{ marginTop: 6 }}>
+            <RunManagerWaits waits={waits} />
+          </View>
         ) : null}
       </View>
       {waiting && onOpenChat ? (
