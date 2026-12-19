@@ -380,7 +380,7 @@ export type LlmConfig = {
   contextWindowTokens?: number
 }
 
-export type CliTool = 'claude-code' | 'cursor-agent' | 'codex'
+export type CliTool = 'claude-code' | 'cursor-agent' | 'codex' | 'antigravity'
 
 export type ModelSelection =
   | {
@@ -7214,6 +7214,62 @@ export type PackageScripts = {
   [key: string]: string
 }
 
+export type ChatChangesCarried = {
+  runIds: Array<string>
+  repoPath: string
+}
+
+export type FilesEmittedFile = {
+  path: string
+  status: 'added' | 'modified' | 'deleted'
+  hashBefore?: string
+  hashAfter?: string
+  contentAfter?: string
+  contentAfterBase64?: string
+  gitBlobId?: string
+  omittedReason?: 'oversized' | 'unreadable'
+  discardsUncommittedEdits?: boolean
+}
+
+export type FilesEmittedArtifact = {
+  id: string
+  kind: 'files-emitted'
+  at: number
+  appliedAt?: number
+  supersededBy?: {
+    runId: string
+    at: number
+  }
+  discardedAt?: number
+  heldBehindReview?: string
+  carried?: {
+    runIds: Array<string>
+    repoPath: string
+  }
+  payload: {
+    files: Array<FilesEmittedFile>
+    mergedCommits?: Array<string>
+  }
+}
+
+export type DiscardedChatChanges = {
+  runId: string
+  artifact: FilesEmittedArtifact
+  baseSha?: string
+  startsAt?: Array<FilesEmittedFile>
+}
+
+export type LineHunk = {
+  start: number
+  end: number
+  lines: Array<string>
+}
+
+export type LinesTakenBack = {
+  text: string
+  overlapped: boolean
+}
+
 export type CliSandboxBoundaryToolName =
   | 'requestNetworkUnlock'
   | 'requestInstallPackage'
@@ -7524,35 +7580,6 @@ export type CliAgentSubscriptionWindowEntry = {
 
 export type FilesEmittedFileStatus = 'added' | 'modified' | 'deleted'
 
-export type FilesEmittedFile = {
-  path: string
-  status: 'added' | 'modified' | 'deleted'
-  hashBefore?: string
-  hashAfter?: string
-  contentAfter?: string
-  contentAfterBase64?: string
-  gitBlobId?: string
-  omittedReason?: 'oversized' | 'unreadable'
-  discardsUncommittedEdits?: boolean
-}
-
-export type FilesEmittedArtifact = {
-  id: string
-  kind: 'files-emitted'
-  at: number
-  appliedAt?: number
-  supersededBy?: {
-    runId: string
-    at: number
-  }
-  discardedAt?: number
-  heldBehindReview?: string
-  payload: {
-    files: Array<FilesEmittedFile>
-    mergedCommits?: Array<string>
-  }
-}
-
 export type PolicyChange = {
   at: number
   summary: string
@@ -7694,6 +7721,7 @@ export type CliRunReview = {
     paths: Array<string>
     fileCount: number
   }
+  discardedOnBranch?: Array<string>
 }
 
 export type CliRunLandFailureReason =
@@ -7857,6 +7885,7 @@ export type CliRun = {
       paths: Array<string>
       fileCount: number
     }
+    discardedOnBranch?: Array<string>
   }
   landFailure?: {
     reason: CliRunLandFailureReason
@@ -8166,6 +8195,7 @@ export type CliRunSummary = {
       paths: Array<string>
       fileCount: number
     }
+    discardedOnBranch?: Array<string>
   }
   landFailure?: {
     reason: CliRunLandFailureReason
@@ -8236,8 +8266,17 @@ export type CliRunArtifactCommit = {
   error?: string
 }
 
+export type RejectCliRunReviewInput = {
+  runId: string
+  repoPath: string
+  reason: string
+  by?: 'user' | 'reviewer-agent'
+  decision?: 'rejected' | 'changes-requested'
+}
+
 export type ChatWorkspaceSeed = {
   seeded: boolean
+  fromRunIds?: Array<string>
   heldBehindReview?: string
 }
 
@@ -8294,6 +8333,7 @@ export type ChatOpenChangesRebuild =
           paths: Array<string>
           fileCount: number
         }
+        discardedOnBranch?: Array<string>
       }
       alreadyInCheckout?: boolean
       replacedRunIds: Array<string>
@@ -8498,6 +8538,7 @@ export type FinalizeIsolatedChatTurnInput = {
   }
   readOnly?: boolean
   heldBehindReview?: string
+  seededFrom?: Array<string>
 }
 
 export type ClaudeCodeInitMetadata = {
@@ -8999,6 +9040,7 @@ export type CliRunApproveResult = {
         paths: Array<string>
         fileCount: number
       }
+      discardedOnBranch?: Array<string>
     }
     landFailure?: {
       reason: CliRunLandFailureReason
@@ -9254,7 +9296,7 @@ export type ResidentProfileInput = {
   bridgeMcpName: string
   bridgeCommand: string
   bridgeArgs: Array<string>
-  cli: 'claude-code' | 'cursor-agent' | 'codex'
+  cli: 'claude-code' | 'cursor-agent' | 'codex' | 'antigravity'
   cwd: string
   allowedToolNames: Array<string>
   modelId?: string
@@ -26089,6 +26131,7 @@ export type ProcessParkChoice = {
   }
   personOnly?: true
   noteRequired?: true
+  noteOptional?: true
   action?: {
     id: string
     label: string
@@ -41654,7 +41697,7 @@ export type CliRunIndexEntry = {
         scope: string
         group: string
       }
-  cli?: 'claude-code' | 'cursor-agent' | 'codex'
+  cli?: 'claude-code' | 'cursor-agent' | 'codex' | 'antigravity'
   authCredentialId?: string
   hasSubscription?: true
   rel: string
@@ -97828,7 +97871,7 @@ export type ListCliImageVersionsResponse =
 
 export type CheckCliImageUpdatesData = {
   body: {
-    cli?: 'claude-code' | 'cursor-agent' | 'codex'
+    cli?: 'claude-code' | 'cursor-agent' | 'codex' | 'antigravity'
   }
   path?: never
   query?: never
@@ -98977,6 +99020,10 @@ export type DiscardChatOpenChangesData = {
     projectId: string
     chatContextId: string
     reason?: string
+    /**
+     * The run whose open changes the card shows: the discard takes those, and is refused once they no longer wait.
+     */
+    runId?: string
   }
   path?: never
   query?: never

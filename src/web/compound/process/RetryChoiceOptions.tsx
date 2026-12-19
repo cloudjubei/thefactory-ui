@@ -54,10 +54,9 @@ export function RetryChoiceOptions({
   pick,
   onPick,
 }: RetryChoiceOptionsProps) {
-  const limit = pick.turnLimit
   const versions = definitions ? processRetryDefinitionsView(definitions) : undefined
   const chosen = pick.definitions ?? 'frozen'
-  if (!versions && !retry && !(turnLimitView && limit) && !(spendView && onSpendChange)) return null
+  if (!versions && !retry && !turnLimitView && !(spendView && onSpendChange)) return null
   return (
     <div className="flex flex-col gap-3 rounded-md border border-(--border-subtle) bg-(--surface-raised) p-2">
       {versions ? (
@@ -133,11 +132,11 @@ export function RetryChoiceOptions({
           </span>
         </div>
       ) : null}
-      {turnLimitView && limit ? (
+      {turnLimitView ? (
         <TurnLimitField
           {...turnLimitView}
-          limited={limit.limitTurns}
-          maxTurns={limit.maxTurns}
+          limited={pick.turnLimit?.limitTurns ?? turnLimitView.limited}
+          maxTurns={pick.turnLimit?.maxTurns ?? turnLimitView.maxTurns}
           onChange={(next) => onPick({ ...pick, turnLimit: processTurnLimitOfView(next) })}
         />
       ) : null}

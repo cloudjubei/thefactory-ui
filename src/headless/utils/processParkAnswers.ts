@@ -1,10 +1,6 @@
 import { PROCESS_TURN_LIMIT_RAISE_DETAIL } from 'thefactory-tools/constants'
 import { processManagerOfferedAnswers } from 'thefactory-tools/utils'
-import type {
-  ProcessManagerAnswer,
-  ProcessManagerMoreTries,
-  ProcessParkChoice,
-} from 'thefactory-tools/types'
+import type { ProcessManagerAnswer, ProcessParkChoice } from 'thefactory-tools/types'
 
 import {
   PARK_ANSWER_CONFIRM,
@@ -12,7 +8,6 @@ import {
   PARK_ANSWER_NOTE_LABELS,
   PARK_MINOR_CHOICES,
   PARK_OWN_ANSWER_CHOICES,
-  PARK_RAISE_KEY,
 } from './processParkAnswersConstants'
 import type { ParkAnswerHolds, ParkAnswerView, ParkAnswersView } from './processParkAnswersTypes'
 import { processRetryPickStart } from './processTurnLimitView'
@@ -104,23 +99,13 @@ export function parkOwnAnswerChoice(
   return PARK_OWN_ANSWER_CHOICES.find((c) => choices.some((offer) => offer.choice === c))
 }
 
-/**
- * The offered choice an answer is on: its choice, for a way on which one by its
- * id, and a retry that raises the turn limit told apart from trying again on
- * the same limit.
- */
-function offerKey(choice: string, recovery: string | undefined, raises = false): string {
-  if (recovery) return `${choice}:${recovery}`
-  return raises ? `${choice}:${PARK_RAISE_KEY}` : choice
+/** The offered choice an answer is on: its choice, and for a way on which one by its id. */
+function offerKey(choice: string, recovery: string | undefined): string {
+  return recovery ? `${choice}:${recovery}` : choice
 }
 
-/** The offered choice a manager's answer is on: a retry carrying a turn limit is the raise. */
 function writtenKey(answer: ProcessManagerAnswer): string {
-  return offerKey(
-    answer.choice,
-    answer.recovery,
-    answer.choice === 'retry' && answer.turnLimit !== undefined,
-  )
+  return offerKey(answer.choice, answer.recovery)
 }
 
 function acceptOf(choices: readonly ProcessParkChoice[]): ProcessParkChoice | undefined {
@@ -128,7 +113,7 @@ function acceptOf(choices: readonly ProcessParkChoice[]): ProcessParkChoice | un
 }
 
 function choiceKey(offer: ProcessParkChoice): string {
-  return offerKey(offer.choice, offer.recovery?.id, offer.choice === 'retry' && !!offer.turnLimit)
+  return offerKey(offer.choice, offer.recovery?.id)
 }
 
 function raisedTo(
@@ -137,8 +122,8 @@ function raisedTo(
 ): string | undefined {
   const to = written?.turnLimit
   const from = offer.turnLimit?.current
-  if (!to?.limitTurns || !from) return undefined
-  return PROCESS_TURN_LIMIT_RAISE_DETAIL(from.maxTurns, to.maxTurns)
+  if (!to || !from) return undefined
+  return PROCESS_TURN_LIMIT_RAISE_DETAIL(from.maxTurns, to)
 }
 
 function answerView(
@@ -189,8 +174,7 @@ export function parkAnswerTakesOptionalNote(
 export function parkAnswerRetryPickStart(
   retryChoice: ProcessParkChoice,
   answer: Pick<ParkAnswerView, 'turnLimit'> | undefined,
-  moreTries?: ProcessManagerMoreTries,
 ): ProcessRetryPick {
-  const start = processRetryPickStart(retryChoice, moreTries)
+  const start = processRetryPickStart(retryChoice)
   return answer?.turnLimit ? { ...start, turnLimit: answer.turnLimit } : start
 }

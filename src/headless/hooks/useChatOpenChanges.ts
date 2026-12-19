@@ -28,7 +28,10 @@ function namesProject(data: unknown, projectId: string): boolean {
  * A chat's open changes, as its change card shows them: read when the card
  * mounts and again whenever a run's review, the project's git or its files
  * change anywhere — so a decision made on another client, on the card or by
- * the chat's agent shows at once. Reads nothing without a target.
+ * the chat's agent shows at once. Its discard names the run the card shows, so
+ * it takes what the person saw — never a turn's review that took their place
+ * meanwhile — and is refused once those changes no longer wait. Reads nothing
+ * without a target.
  */
 export function useChatOpenChanges(target: ChatOpenChangesTarget | undefined): UseChatOpenChanges {
   const { ws } = useApi()
@@ -83,20 +86,25 @@ export function useChatOpenChanges(target: ChatOpenChangesTarget | undefined): U
     }
   }, [ws, projectId, chatContextId, refresh])
 
+  const shownRunId = openChanges?.runId
+
   const discard = useCallback(async () => {
     if (!projectId || !chatContextId) return
     setBusy('discarding')
     setConflicts(undefined)
     setError(undefined)
     try {
-      await discardChatOpenChanges({ body: { projectId, chatContextId }, throwOnError: true })
+      await discardChatOpenChanges({
+        body: { projectId, chatContextId, ...(shownRunId ? { runId: shownRunId } : {}) },
+        throwOnError: true,
+      })
     } catch (err) {
       if (alive.current) setError(extractErrorMessage(err, OPEN_CHANGES_NOTICE_ERROR))
     } finally {
       if (alive.current) setBusy(undefined)
       void refresh()
     }
-  }, [projectId, chatContextId, refresh])
+  }, [projectId, chatContextId, shownRunId, refresh])
 
   const rebuild = useCallback(async () => {
     if (!projectId || !chatContextId) return

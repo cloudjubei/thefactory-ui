@@ -224,7 +224,7 @@ export const HAND_FINISH_SCENES: Scene[] = [
         id: 'picked',
         title: 'The manager’s pick',
         description:
-          '“Raise the limit to 250 and carry on” leads, with its note, and the turn control under it starts on 250.',
+          '“Raise the limit and try again” leads, with its note, and the turn control under it starts on the manager’s 250.',
         render: () => <RaiseSent press={false} />,
       },
       {

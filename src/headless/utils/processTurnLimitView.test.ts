@@ -12,6 +12,7 @@ import {
   processRetryChoiceOf,
   processRetryModeShown,
   processRetryPickStart,
+  processRetryTurnLimitShown,
   processRetryTurnLimitView,
   processRunTurnLimitView,
   processTurnLimitOfView,
@@ -22,7 +23,18 @@ const retry: ProcessParkChoice = {
   label: 'Raise the limit and try again',
   detail: 'd',
   retry: { canContinue: true, defaultMode: 'continue', reason: 'r' },
-  turnLimit: { current: { limitTurns: true, maxTurns: 50 }, suggested: 100 },
+  turnLimit: {
+    current: { limitTurns: true, maxTurns: 50 },
+    suggested: { limitTurns: true, maxTurns: 100 },
+  },
+}
+
+const lifted: ProcessParkChoice = {
+  ...retry,
+  turnLimit: {
+    current: { limitTurns: true, maxTurns: 50 },
+    suggested: { limitTurns: false, maxTurns: 50 },
+  },
 }
 
 describe('processLaunchTurnLimitView', () => {
@@ -101,13 +113,8 @@ describe('processRetryPickStart', () => {
     })
   })
 
-  it('keeps the limit as it was when the manager says more tries won’t help', () => {
-    const verdict = { verdict: 'pointless' as const, why: 'It goes round.' }
-    expect(processRetryPickStart(retry, verdict).turnLimit).toEqual(retry.turnLimit?.current)
-    expect(processRetryPickStart(retry, { ...verdict, verdict: 'helps' }).turnLimit).toEqual({
-      limitTurns: true,
-      maxTurns: 100,
-    })
+  it('picks no limit to send when the raise offers none: the run’s own applies', () => {
+    expect(processRetryPickStart(lifted)).toEqual({ retryMode: 'continue' })
   })
 
   it('starts a spend raise from the offered amount', () => {
@@ -153,6 +160,21 @@ describe('processRetryPickStart', () => {
   })
 })
 
+describe('processRetryTurnLimitShown', () => {
+  it('shows the limit picked, else the one the raise offers — no limit included', () => {
+    expect(processRetryTurnLimitShown(retry, {})).toEqual({ limitTurns: true, maxTurns: 100 })
+    expect(processRetryTurnLimitShown(lifted, {})).toEqual({ limitTurns: false, maxTurns: 50 })
+    const picked = { limitTurns: true, maxTurns: 70 }
+    expect(processRetryTurnLimitShown(lifted, { turnLimit: picked })).toBe(picked)
+  })
+
+  it('shows nothing for a retry that raises no limit', () => {
+    expect(
+      processRetryTurnLimitShown({ choice: 'retry', label: 'Try again', detail: 'd' }, {}),
+    ).toBeUndefined()
+  })
+})
+
 describe('processRetryTurnLimitView', () => {
   it('starts the raise from the offered limit, on the run’s transport', () => {
     expect(
@@ -188,7 +210,7 @@ describe('processGrantTurnLimitView', () => {
 describe('processRetryAnswerPick', () => {
   const again: ProcessParkChoice = {
     choice: 'retry',
-    label: 'Try again from where it stopped',
+    label: 'Try again',
     detail: 'd',
     retry: { canContinue: true, defaultMode: 'fresh', reason: 'r' },
   }
@@ -200,6 +222,11 @@ describe('processRetryAnswerPick', () => {
 
   it('sends the picked turn limit for the raise', () => {
     expect(processRetryAnswerPick(retry, picked)).toEqual(picked)
+  })
+
+  it('sends no limit for a raise that offers none, until the person picks one', () => {
+    expect(processRetryAnswerPick(lifted, { retryMode: 'fresh' })).toEqual({ retryMode: 'fresh' })
+    expect(processRetryAnswerPick(lifted, picked)).toEqual(picked)
   })
 
   it('sends the offered limit for the raise when none was picked', () => {
