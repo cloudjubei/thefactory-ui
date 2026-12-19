@@ -168,6 +168,7 @@ import { AGENT_PAUSE_SCENES } from '../scenes/agentPause'
 import { TEST_WITH_ME_SCENES } from '../scenes/testWithMe'
 import { TRY_ON_PHONE_SCENES } from '../scenes/tryOnPhone'
 import { RUN_NEEDS_YOU_SCENES } from '../scenes/runNeedsYou'
+import { MANAGER_PICK_SCENES } from '../scenes/managerPick'
 import { HOST_PROOF_SCENES } from '../scenes/hostProof'
 import { RUNNING_TONE_SCENES } from '../scenes/runningTone'
 import { RUN_TIME_DETAILS_SCENES } from '../scenes/runTimeDetails'
@@ -354,6 +355,7 @@ export const SCENES: readonly Scene[] = [
   ...TRY_ON_PHONE_SCENES,
   ...TEST_WITH_ME_SCENES,
   ...RUN_NEEDS_YOU_SCENES,
+  ...MANAGER_PICK_SCENES,
   ...HOST_PROOF_SCENES,
   ...RUN_WAITS_FOR_SCENES,
   ...NEEDS_YOU_REFERENCE_SCENES,

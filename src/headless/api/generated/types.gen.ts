@@ -23915,6 +23915,80 @@ export type ProcessManagerLimitsRaise = {
   decision: ProcessDecisionAttribution
 }
 
+export type ProcessManagerAskOnce = {
+  runId: string
+  parkedAt: number
+  at: number
+  decision:
+    | {
+        decidedBy: 'person'
+        decidedVia: ProcessPersonDecisionVia
+      }
+    | {
+        decidedBy: 'agent'
+        decidedVia: 'tool'
+        toolName: string
+        chatContextId: string
+      }
+    | {
+        decidedBy: 'manager'
+        decidedVia: 'manager'
+        toolName: string
+        chatContextId: string
+      }
+    | DelegatedDecision
+    | {
+        decidedBy: 'process'
+        decidedVia: 'process'
+      }
+  handedOver: {
+    runId: string
+    parkedAt: number
+    at: number
+    signature: string
+    why:
+      | 'credentials'
+      | 'permission'
+      | 'spend'
+      | 'scope'
+      | 'destructive'
+      | 'repeated-failure'
+      | 'guard-limit'
+      | 'out-of-turns'
+      | 'judgement'
+      | 'hold-timeout'
+      | 'no-decision'
+      | 'not-started'
+      | 'circling'
+      | 'cross-project'
+      | 'budget'
+    what: string
+    found: string
+    tried: Array<string>
+    recommendation: string
+    recommendedChoice?: ProcessResumeChoice | 'delegate' | 'recover'
+    answers?: Array<ProcessManagerAnswer>
+    hostAnswers?: true
+    moreTries?: {
+      verdict: 'helps' | 'pointless'
+      why: string
+    }
+    startError?: string
+    handover?: {
+      said?: Array<string>
+      wrote?: Array<string>
+      tools?: Array<ProcessHandoverToolResult>
+      leftOpen?: Array<string>
+      running?: Array<string>
+    }
+    finding?:
+      | ProcessManagerActFinding
+      | ProcessManagerAskFinding
+      | ProcessManagerAlreadyBuiltFinding
+  }
+  turnAt?: number
+}
+
 export type ProcessRunManager = {
   interventions?: Array<ProcessManagerIntervention>
   staleTurns?: Array<ProcessManagerStaleTurnRecord>
@@ -24093,6 +24167,79 @@ export type ProcessRunManager = {
     at: number
   }
   limitsRaises?: Array<ProcessManagerLimitsRaise>
+  askOnce?: {
+    runId: string
+    parkedAt: number
+    at: number
+    decision:
+      | {
+          decidedBy: 'person'
+          decidedVia: ProcessPersonDecisionVia
+        }
+      | {
+          decidedBy: 'agent'
+          decidedVia: 'tool'
+          toolName: string
+          chatContextId: string
+        }
+      | {
+          decidedBy: 'manager'
+          decidedVia: 'manager'
+          toolName: string
+          chatContextId: string
+        }
+      | DelegatedDecision
+      | {
+          decidedBy: 'process'
+          decidedVia: 'process'
+        }
+    handedOver: {
+      runId: string
+      parkedAt: number
+      at: number
+      signature: string
+      why:
+        | 'credentials'
+        | 'permission'
+        | 'spend'
+        | 'scope'
+        | 'destructive'
+        | 'repeated-failure'
+        | 'guard-limit'
+        | 'out-of-turns'
+        | 'judgement'
+        | 'hold-timeout'
+        | 'no-decision'
+        | 'not-started'
+        | 'circling'
+        | 'cross-project'
+        | 'budget'
+      what: string
+      found: string
+      tried: Array<string>
+      recommendation: string
+      recommendedChoice?: ProcessResumeChoice | 'delegate' | 'recover'
+      answers?: Array<ProcessManagerAnswer>
+      hostAnswers?: true
+      moreTries?: {
+        verdict: 'helps' | 'pointless'
+        why: string
+      }
+      startError?: string
+      handover?: {
+        said?: Array<string>
+        wrote?: Array<string>
+        tools?: Array<ProcessHandoverToolResult>
+        leftOpen?: Array<string>
+        running?: Array<string>
+      }
+      finding?:
+        | ProcessManagerActFinding
+        | ProcessManagerAskFinding
+        | ProcessManagerAlreadyBuiltFinding
+    }
+    turnAt?: number
+  }
 }
 
 export type FakeDataInProduct = 'ship' | 'keep-out'
@@ -25065,6 +25212,79 @@ export type ProcessRun = {
       at: number
     }
     limitsRaises?: Array<ProcessManagerLimitsRaise>
+    askOnce?: {
+      runId: string
+      parkedAt: number
+      at: number
+      decision:
+        | {
+            decidedBy: 'person'
+            decidedVia: ProcessPersonDecisionVia
+          }
+        | {
+            decidedBy: 'agent'
+            decidedVia: 'tool'
+            toolName: string
+            chatContextId: string
+          }
+        | {
+            decidedBy: 'manager'
+            decidedVia: 'manager'
+            toolName: string
+            chatContextId: string
+          }
+        | DelegatedDecision
+        | {
+            decidedBy: 'process'
+            decidedVia: 'process'
+          }
+      handedOver: {
+        runId: string
+        parkedAt: number
+        at: number
+        signature: string
+        why:
+          | 'credentials'
+          | 'permission'
+          | 'spend'
+          | 'scope'
+          | 'destructive'
+          | 'repeated-failure'
+          | 'guard-limit'
+          | 'out-of-turns'
+          | 'judgement'
+          | 'hold-timeout'
+          | 'no-decision'
+          | 'not-started'
+          | 'circling'
+          | 'cross-project'
+          | 'budget'
+        what: string
+        found: string
+        tried: Array<string>
+        recommendation: string
+        recommendedChoice?: ProcessResumeChoice | 'delegate' | 'recover'
+        answers?: Array<ProcessManagerAnswer>
+        hostAnswers?: true
+        moreTries?: {
+          verdict: 'helps' | 'pointless'
+          why: string
+        }
+        startError?: string
+        handover?: {
+          said?: Array<string>
+          wrote?: Array<string>
+          tools?: Array<ProcessHandoverToolResult>
+          leftOpen?: Array<string>
+          running?: Array<string>
+        }
+        finding?:
+          | ProcessManagerActFinding
+          | ProcessManagerAskFinding
+          | ProcessManagerAlreadyBuiltFinding
+      }
+      turnAt?: number
+    }
   }
   fakeDataInProduct?: 'ship' | 'keep-out'
 }
@@ -26033,7 +26253,7 @@ export type ProcessRetryOffer = {
 
 export type ProcessTurnLimitOffer = {
   current: ProcessTurnLimit
-  suggested: number
+  suggested: ProcessTurnLimit
 }
 
 export type ProcessSpendCapOffer = {
@@ -26085,7 +26305,7 @@ export type ProcessParkChoice = {
   }
   turnLimit?: {
     current: ProcessTurnLimit
-    suggested: number
+    suggested: ProcessTurnLimit
   }
   spendCap?: {
     cap: 'step' | 'run'
@@ -27264,6 +27484,24 @@ export type ProcessManagerLimitsRaiseResult =
       error: string
     }
 
+export type ProcessManagerAskOnceState = 'offered' | 'asking' | 'answered'
+
+export type ProcessManagerAskOnceResult =
+  | {
+      ok: true
+      manager: ProcessRunManager
+      retake: ProcessManagerParkToken
+    }
+  | {
+      ok: false
+      error: string
+    }
+
+export type ProcessManagerAskedOnceRun = {
+  run: ProcessRun
+  retake: ProcessManagerParkToken
+}
+
 export type ProcessManagerLimitsRaisedRun = {
   run: ProcessRun
   budget: ProcessManagerBudget
@@ -27453,6 +27691,79 @@ export type ProcessManagerBudgetInput = {
       at: number
     }
     limitsRaises?: Array<ProcessManagerLimitsRaise>
+    askOnce?: {
+      runId: string
+      parkedAt: number
+      at: number
+      decision:
+        | {
+            decidedBy: 'person'
+            decidedVia: ProcessPersonDecisionVia
+          }
+        | {
+            decidedBy: 'agent'
+            decidedVia: 'tool'
+            toolName: string
+            chatContextId: string
+          }
+        | {
+            decidedBy: 'manager'
+            decidedVia: 'manager'
+            toolName: string
+            chatContextId: string
+          }
+        | DelegatedDecision
+        | {
+            decidedBy: 'process'
+            decidedVia: 'process'
+          }
+      handedOver: {
+        runId: string
+        parkedAt: number
+        at: number
+        signature: string
+        why:
+          | 'credentials'
+          | 'permission'
+          | 'spend'
+          | 'scope'
+          | 'destructive'
+          | 'repeated-failure'
+          | 'guard-limit'
+          | 'out-of-turns'
+          | 'judgement'
+          | 'hold-timeout'
+          | 'no-decision'
+          | 'not-started'
+          | 'circling'
+          | 'cross-project'
+          | 'budget'
+        what: string
+        found: string
+        tried: Array<string>
+        recommendation: string
+        recommendedChoice?: ProcessResumeChoice | 'delegate' | 'recover'
+        answers?: Array<ProcessManagerAnswer>
+        hostAnswers?: true
+        moreTries?: {
+          verdict: 'helps' | 'pointless'
+          why: string
+        }
+        startError?: string
+        handover?: {
+          said?: Array<string>
+          wrote?: Array<string>
+          tools?: Array<ProcessHandoverToolResult>
+          leftOpen?: Array<string>
+          running?: Array<string>
+        }
+        finding?:
+          | ProcessManagerActFinding
+          | ProcessManagerAskFinding
+          | ProcessManagerAlreadyBuiltFinding
+      }
+      turnAt?: number
+    }
   }
   contextFill?: number
 }
@@ -27744,6 +28055,79 @@ export type ProcessManagerReleasedHoldInput = {
         at: number
       }
       limitsRaises?: Array<ProcessManagerLimitsRaise>
+      askOnce?: {
+        runId: string
+        parkedAt: number
+        at: number
+        decision:
+          | {
+              decidedBy: 'person'
+              decidedVia: ProcessPersonDecisionVia
+            }
+          | {
+              decidedBy: 'agent'
+              decidedVia: 'tool'
+              toolName: string
+              chatContextId: string
+            }
+          | {
+              decidedBy: 'manager'
+              decidedVia: 'manager'
+              toolName: string
+              chatContextId: string
+            }
+          | DelegatedDecision
+          | {
+              decidedBy: 'process'
+              decidedVia: 'process'
+            }
+        handedOver: {
+          runId: string
+          parkedAt: number
+          at: number
+          signature: string
+          why:
+            | 'credentials'
+            | 'permission'
+            | 'spend'
+            | 'scope'
+            | 'destructive'
+            | 'repeated-failure'
+            | 'guard-limit'
+            | 'out-of-turns'
+            | 'judgement'
+            | 'hold-timeout'
+            | 'no-decision'
+            | 'not-started'
+            | 'circling'
+            | 'cross-project'
+            | 'budget'
+          what: string
+          found: string
+          tried: Array<string>
+          recommendation: string
+          recommendedChoice?: ProcessResumeChoice | 'delegate' | 'recover'
+          answers?: Array<ProcessManagerAnswer>
+          hostAnswers?: true
+          moreTries?: {
+            verdict: 'helps' | 'pointless'
+            why: string
+          }
+          startError?: string
+          handover?: {
+            said?: Array<string>
+            wrote?: Array<string>
+            tools?: Array<ProcessHandoverToolResult>
+            leftOpen?: Array<string>
+            running?: Array<string>
+          }
+          finding?:
+            | ProcessManagerActFinding
+            | ProcessManagerAskFinding
+            | ProcessManagerAlreadyBuiltFinding
+        }
+        turnAt?: number
+      }
     }
   }
   holder?: {
@@ -28154,6 +28538,79 @@ export type ProcessManagerHoldRun = {
       at: number
     }
     limitsRaises?: Array<ProcessManagerLimitsRaise>
+    askOnce?: {
+      runId: string
+      parkedAt: number
+      at: number
+      decision:
+        | {
+            decidedBy: 'person'
+            decidedVia: ProcessPersonDecisionVia
+          }
+        | {
+            decidedBy: 'agent'
+            decidedVia: 'tool'
+            toolName: string
+            chatContextId: string
+          }
+        | {
+            decidedBy: 'manager'
+            decidedVia: 'manager'
+            toolName: string
+            chatContextId: string
+          }
+        | DelegatedDecision
+        | {
+            decidedBy: 'process'
+            decidedVia: 'process'
+          }
+      handedOver: {
+        runId: string
+        parkedAt: number
+        at: number
+        signature: string
+        why:
+          | 'credentials'
+          | 'permission'
+          | 'spend'
+          | 'scope'
+          | 'destructive'
+          | 'repeated-failure'
+          | 'guard-limit'
+          | 'out-of-turns'
+          | 'judgement'
+          | 'hold-timeout'
+          | 'no-decision'
+          | 'not-started'
+          | 'circling'
+          | 'cross-project'
+          | 'budget'
+        what: string
+        found: string
+        tried: Array<string>
+        recommendation: string
+        recommendedChoice?: ProcessResumeChoice | 'delegate' | 'recover'
+        answers?: Array<ProcessManagerAnswer>
+        hostAnswers?: true
+        moreTries?: {
+          verdict: 'helps' | 'pointless'
+          why: string
+        }
+        startError?: string
+        handover?: {
+          said?: Array<string>
+          wrote?: Array<string>
+          tools?: Array<ProcessHandoverToolResult>
+          leftOpen?: Array<string>
+          running?: Array<string>
+        }
+        finding?:
+          | ProcessManagerActFinding
+          | ProcessManagerAskFinding
+          | ProcessManagerAlreadyBuiltFinding
+      }
+      turnAt?: number
+    }
   }
 } & {
   park?: {
@@ -28376,6 +28833,25 @@ export type ProcessManagerWorkspaceRaise =
       }
       askedBytes?: number
     }
+
+export type ProcessManagerPickBy = 'manager' | 'host'
+
+export type ProcessManagerPickedAnswer = {
+  choice: ProcessParkAction
+  recovery?: string
+}
+
+export type ProcessManagerPickText = {
+  text: string
+}
+
+export type ProcessManagerStopPick = {
+  manager?: ProcessManagerPickedAnswer | ProcessManagerPickText
+  suggested?: {
+    choice: ProcessParkAction
+    recovery?: string
+  }
+}
 
 export type ProcessManagerFindingKind = 'act' | 'ask' | 'already-built'
 
@@ -28672,6 +29148,79 @@ export type ProcessManagerRun = {
       at: number
     }
     limitsRaises?: Array<ProcessManagerLimitsRaise>
+    askOnce?: {
+      runId: string
+      parkedAt: number
+      at: number
+      decision:
+        | {
+            decidedBy: 'person'
+            decidedVia: ProcessPersonDecisionVia
+          }
+        | {
+            decidedBy: 'agent'
+            decidedVia: 'tool'
+            toolName: string
+            chatContextId: string
+          }
+        | {
+            decidedBy: 'manager'
+            decidedVia: 'manager'
+            toolName: string
+            chatContextId: string
+          }
+        | DelegatedDecision
+        | {
+            decidedBy: 'process'
+            decidedVia: 'process'
+          }
+      handedOver: {
+        runId: string
+        parkedAt: number
+        at: number
+        signature: string
+        why:
+          | 'credentials'
+          | 'permission'
+          | 'spend'
+          | 'scope'
+          | 'destructive'
+          | 'repeated-failure'
+          | 'guard-limit'
+          | 'out-of-turns'
+          | 'judgement'
+          | 'hold-timeout'
+          | 'no-decision'
+          | 'not-started'
+          | 'circling'
+          | 'cross-project'
+          | 'budget'
+        what: string
+        found: string
+        tried: Array<string>
+        recommendation: string
+        recommendedChoice?: ProcessResumeChoice | 'delegate' | 'recover'
+        answers?: Array<ProcessManagerAnswer>
+        hostAnswers?: true
+        moreTries?: {
+          verdict: 'helps' | 'pointless'
+          why: string
+        }
+        startError?: string
+        handover?: {
+          said?: Array<string>
+          wrote?: Array<string>
+          tools?: Array<ProcessHandoverToolResult>
+          leftOpen?: Array<string>
+          running?: Array<string>
+        }
+        finding?:
+          | ProcessManagerActFinding
+          | ProcessManagerAskFinding
+          | ProcessManagerAlreadyBuiltFinding
+      }
+      turnAt?: number
+    }
   }
 }
 
@@ -29148,6 +29697,79 @@ export type ProcessManagerCardStandingRun = {
       at: number
     }
     limitsRaises?: Array<ProcessManagerLimitsRaise>
+    askOnce?: {
+      runId: string
+      parkedAt: number
+      at: number
+      decision:
+        | {
+            decidedBy: 'person'
+            decidedVia: ProcessPersonDecisionVia
+          }
+        | {
+            decidedBy: 'agent'
+            decidedVia: 'tool'
+            toolName: string
+            chatContextId: string
+          }
+        | {
+            decidedBy: 'manager'
+            decidedVia: 'manager'
+            toolName: string
+            chatContextId: string
+          }
+        | DelegatedDecision
+        | {
+            decidedBy: 'process'
+            decidedVia: 'process'
+          }
+      handedOver: {
+        runId: string
+        parkedAt: number
+        at: number
+        signature: string
+        why:
+          | 'credentials'
+          | 'permission'
+          | 'spend'
+          | 'scope'
+          | 'destructive'
+          | 'repeated-failure'
+          | 'guard-limit'
+          | 'out-of-turns'
+          | 'judgement'
+          | 'hold-timeout'
+          | 'no-decision'
+          | 'not-started'
+          | 'circling'
+          | 'cross-project'
+          | 'budget'
+        what: string
+        found: string
+        tried: Array<string>
+        recommendation: string
+        recommendedChoice?: ProcessResumeChoice | 'delegate' | 'recover'
+        answers?: Array<ProcessManagerAnswer>
+        hostAnswers?: true
+        moreTries?: {
+          verdict: 'helps' | 'pointless'
+          why: string
+        }
+        startError?: string
+        handover?: {
+          said?: Array<string>
+          wrote?: Array<string>
+          tools?: Array<ProcessHandoverToolResult>
+          leftOpen?: Array<string>
+          running?: Array<string>
+        }
+        finding?:
+          | ProcessManagerActFinding
+          | ProcessManagerAskFinding
+          | ProcessManagerAlreadyBuiltFinding
+      }
+      turnAt?: number
+    }
   }
   needsYouResolutions?: {
     [key: string]: ProcessNeedsYouResolution
@@ -29336,6 +29958,79 @@ export type ProcessManagerBriefInput = {
         at: number
       }
       limitsRaises?: Array<ProcessManagerLimitsRaise>
+      askOnce?: {
+        runId: string
+        parkedAt: number
+        at: number
+        decision:
+          | {
+              decidedBy: 'person'
+              decidedVia: ProcessPersonDecisionVia
+            }
+          | {
+              decidedBy: 'agent'
+              decidedVia: 'tool'
+              toolName: string
+              chatContextId: string
+            }
+          | {
+              decidedBy: 'manager'
+              decidedVia: 'manager'
+              toolName: string
+              chatContextId: string
+            }
+          | DelegatedDecision
+          | {
+              decidedBy: 'process'
+              decidedVia: 'process'
+            }
+        handedOver: {
+          runId: string
+          parkedAt: number
+          at: number
+          signature: string
+          why:
+            | 'credentials'
+            | 'permission'
+            | 'spend'
+            | 'scope'
+            | 'destructive'
+            | 'repeated-failure'
+            | 'guard-limit'
+            | 'out-of-turns'
+            | 'judgement'
+            | 'hold-timeout'
+            | 'no-decision'
+            | 'not-started'
+            | 'circling'
+            | 'cross-project'
+            | 'budget'
+          what: string
+          found: string
+          tried: Array<string>
+          recommendation: string
+          recommendedChoice?: ProcessResumeChoice | 'delegate' | 'recover'
+          answers?: Array<ProcessManagerAnswer>
+          hostAnswers?: true
+          moreTries?: {
+            verdict: 'helps' | 'pointless'
+            why: string
+          }
+          startError?: string
+          handover?: {
+            said?: Array<string>
+            wrote?: Array<string>
+            tools?: Array<ProcessHandoverToolResult>
+            leftOpen?: Array<string>
+            running?: Array<string>
+          }
+          finding?:
+            | ProcessManagerActFinding
+            | ProcessManagerAskFinding
+            | ProcessManagerAlreadyBuiltFinding
+        }
+        turnAt?: number
+      }
     }
   } & {
     storyId?: string
@@ -42837,6 +43532,8 @@ export type SupervisorPlanAtGate = {
 export type SupervisorForPerson = {
   question: string
   recommended: SupervisorAnswer
+  recommendedBy: ProcessManagerPickBy
+  managerPick?: string
   options: Array<SupervisorAnswer>
   finding?: {
     summary: string
@@ -42910,6 +43607,8 @@ export type SupervisorStop = {
   forPerson?: {
     question: string
     recommended: SupervisorAnswer
+    recommendedBy: ProcessManagerPickBy
+    managerPick?: string
     options: Array<SupervisorAnswer>
     finding?: {
       summary: string
@@ -51186,6 +51885,79 @@ export type ProcessRunChatState = {
         at: number
       }
       limitsRaises?: Array<ProcessManagerLimitsRaise>
+      askOnce?: {
+        runId: string
+        parkedAt: number
+        at: number
+        decision:
+          | {
+              decidedBy: 'person'
+              decidedVia: ProcessPersonDecisionVia
+            }
+          | {
+              decidedBy: 'agent'
+              decidedVia: 'tool'
+              toolName: string
+              chatContextId: string
+            }
+          | {
+              decidedBy: 'manager'
+              decidedVia: 'manager'
+              toolName: string
+              chatContextId: string
+            }
+          | DelegatedDecision
+          | {
+              decidedBy: 'process'
+              decidedVia: 'process'
+            }
+        handedOver: {
+          runId: string
+          parkedAt: number
+          at: number
+          signature: string
+          why:
+            | 'credentials'
+            | 'permission'
+            | 'spend'
+            | 'scope'
+            | 'destructive'
+            | 'repeated-failure'
+            | 'guard-limit'
+            | 'out-of-turns'
+            | 'judgement'
+            | 'hold-timeout'
+            | 'no-decision'
+            | 'not-started'
+            | 'circling'
+            | 'cross-project'
+            | 'budget'
+          what: string
+          found: string
+          tried: Array<string>
+          recommendation: string
+          recommendedChoice?: ProcessResumeChoice | 'delegate' | 'recover'
+          answers?: Array<ProcessManagerAnswer>
+          hostAnswers?: true
+          moreTries?: {
+            verdict: 'helps' | 'pointless'
+            why: string
+          }
+          startError?: string
+          handover?: {
+            said?: Array<string>
+            wrote?: Array<string>
+            tools?: Array<ProcessHandoverToolResult>
+            leftOpen?: Array<string>
+            running?: Array<string>
+          }
+          finding?:
+            | ProcessManagerActFinding
+            | ProcessManagerAskFinding
+            | ProcessManagerAlreadyBuiltFinding
+        }
+        turnAt?: number
+      }
     }
     fakeDataInProduct?: 'ship' | 'keep-out'
   }
@@ -52848,6 +53620,79 @@ export type ProcessRunSummary = {
       at: number
     }
     limitsRaises?: Array<ProcessManagerLimitsRaise>
+    askOnce?: {
+      runId: string
+      parkedAt: number
+      at: number
+      decision:
+        | {
+            decidedBy: 'person'
+            decidedVia: ProcessPersonDecisionVia
+          }
+        | {
+            decidedBy: 'agent'
+            decidedVia: 'tool'
+            toolName: string
+            chatContextId: string
+          }
+        | {
+            decidedBy: 'manager'
+            decidedVia: 'manager'
+            toolName: string
+            chatContextId: string
+          }
+        | DelegatedDecision
+        | {
+            decidedBy: 'process'
+            decidedVia: 'process'
+          }
+      handedOver: {
+        runId: string
+        parkedAt: number
+        at: number
+        signature: string
+        why:
+          | 'credentials'
+          | 'permission'
+          | 'spend'
+          | 'scope'
+          | 'destructive'
+          | 'repeated-failure'
+          | 'guard-limit'
+          | 'out-of-turns'
+          | 'judgement'
+          | 'hold-timeout'
+          | 'no-decision'
+          | 'not-started'
+          | 'circling'
+          | 'cross-project'
+          | 'budget'
+        what: string
+        found: string
+        tried: Array<string>
+        recommendation: string
+        recommendedChoice?: ProcessResumeChoice | 'delegate' | 'recover'
+        answers?: Array<ProcessManagerAnswer>
+        hostAnswers?: true
+        moreTries?: {
+          verdict: 'helps' | 'pointless'
+          why: string
+        }
+        startError?: string
+        handover?: {
+          said?: Array<string>
+          wrote?: Array<string>
+          tools?: Array<ProcessHandoverToolResult>
+          leftOpen?: Array<string>
+          running?: Array<string>
+        }
+        finding?:
+          | ProcessManagerActFinding
+          | ProcessManagerAskFinding
+          | ProcessManagerAlreadyBuiltFinding
+      }
+      turnAt?: number
+    }
   }
 }
 
@@ -76329,6 +77174,8 @@ export type ListStopsResponses = {
       forPerson?: {
         question: string
         recommended: SupervisorAnswer
+        recommendedBy: ProcessManagerPickBy
+        managerPick?: string
         options: Array<SupervisorAnswer>
         finding?: {
           summary: string
@@ -77905,6 +78752,66 @@ export type RaiseProcessRunManagerLimitsResponses = {
 
 export type RaiseProcessRunManagerLimitsResponse =
   RaiseProcessRunManagerLimitsResponses[keyof RaiseProcessRunManagerLimitsResponses]
+
+export type AskProcessRunManagerOnceData = {
+  body: {
+    /**
+     * The stop the person asked about, as the manager’s hand-over on the run names it: another stop is refused.
+     */
+    parkedAt: number
+    /**
+     * The app the person asked on — recorded with the ask.
+     */
+    decidedVia: 'web' | 'desktop' | 'mobile'
+  }
+  path: {
+    runId: string
+  }
+  query?: never
+  url: '/api/v1/process-runs/{runId}/manager/ask-once'
+}
+
+export type AskProcessRunManagerOnceErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type AskProcessRunManagerOnceError =
+  AskProcessRunManagerOnceErrors[keyof AskProcessRunManagerOnceErrors]
+
+export type AskProcessRunManagerOnceResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    runId: string
+    stop: {
+      runId: string
+      parkedAt: number
+    }
+  }
+}
+
+export type AskProcessRunManagerOnceResponse =
+  AskProcessRunManagerOnceResponses[keyof AskProcessRunManagerOnceResponses]
 
 export type RaiseProcessGroupRunManagerLimitsData = {
   body: {

@@ -7,7 +7,9 @@ import type {
   SupervisorAskView,
 } from '../../../headless/utils/supervisorPanelTypes'
 import { FULL_AUTO_COPY } from '../../../headless/utils/fullAutoCardConstants'
+import { PARK_ANSWERS_COPY } from '../../../headless/utils/processParkAnswersConstants'
 import { IconChevronRight, IconWarningTriangle } from '../../icons'
+import { PickLine, PickTag } from '../process/PickUpFront'
 import StopFindingCard from './StopFindingCard'
 
 export type SupervisorAskCardProps = {
@@ -21,7 +23,9 @@ export type SupervisorAskCardProps = {
 /**
  * A stop the supervisor hands to the person: the run, where it stopped, the
  * question, what its agent found — flagged when the work is already built,
- * the full text a press away — its answers ready, then Open run. One full
+ * the full text a press away — its answers ready, the recommended one tagged
+ * “Manager’s pick” when the run's manager picked it, else “Suggested” (a pick
+ * in the manager's own words is one line above them) — then Open run. One full
  * auto handed over names the trigger that fired beside the title.
  */
 export default function SupervisorAskCard({ ask, onOpenRun, onAnswer }: SupervisorAskCardProps) {
@@ -54,22 +58,18 @@ export default function SupervisorAskCard({ ask, onOpenRun, onAnswer }: Supervis
       </div>
       <div className="text-[13px] text-(--text-primary)">{ask.question}</div>
       {ask.finding ? <StopFindingCard finding={ask.finding} withAnswers={false} /> : null}
+      {ask.managerPick ? (
+        <PickLine label={PARK_ANSWERS_COPY.pickLine} text={ask.managerPick} />
+      ) : null}
       <div className="flex flex-col gap-1.5">
         {ask.answers.map((answer) => {
           const body = (
             <>
               <span className="font-medium">{answer.label}</span>
-              {answer.recommended ? (
-                <span
-                  className="rounded-full border px-1.5 text-[10.5px] font-semibold"
-                  style={{
-                    background: 'var(--status-done-soft-bg)',
-                    color: 'var(--status-done-soft-fg)',
-                    borderColor: 'var(--status-done-soft-border)',
-                  }}
-                >
-                  {SUPERVISOR_PANEL_COPY.recommended}
-                </span>
+              {answer.recommended && answer.pickBy === 'manager' ? (
+                <PickTag>{PARK_ANSWERS_COPY.pick}</PickTag>
+              ) : answer.recommended ? (
+                <PickTag suggested>{PARK_ANSWERS_COPY.suggested}</PickTag>
               ) : null}
               {answer.note ? (
                 <span className="text-(--text-secondary)">— {answer.note}</span>

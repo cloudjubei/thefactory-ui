@@ -130,6 +130,7 @@ import { LEG_WAITING_ON_YOU_VIEWS } from './legWaitingOnYouViews'
 import { PLANNING_RUN_BUILD_VIEWS } from './planningRunBuildViews'
 import { ACCEPT_REQUEST_STOP_VIEWS } from './acceptRequestStopViews'
 import { STOP_CAUSE_VIEWS } from './stopCauseViews'
+import { MANAGER_PICK_VIEWS } from './managerPickViews'
 import { BACKGROUND_JOB_VIEWS } from './backgroundJobViews'
 import { COLLEAGUE_REVIEW_VIEWS } from './colleagueReviewViews'
 import { SLACK_REVIEW_VIEWS } from './slackReviewViews'
@@ -883,6 +884,7 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...PLANNING_RUN_BUILD_VIEWS,
   ...ACCEPT_REQUEST_STOP_VIEWS,
   ...STOP_CAUSE_VIEWS,
+  ...MANAGER_PICK_VIEWS,
   ...BACKGROUND_JOB_VIEWS,
   ...COLLEAGUE_REVIEW_VIEWS,
   ...SLACK_REVIEW_VIEWS,

@@ -93,7 +93,7 @@ function ManagerStop({ withContinue }: { withContinue: boolean }) {
     ? CANNOT_PRODUCE_MANAGER
     : {
         answers: CANNOT_PRODUCE_MANAGER.answers.filter((a) => a.choice !== 'continue'),
-        recommendedChoice: 'retry',
+        recommendedChoice: 'retry' as const,
       }
   const answers = processParkAnswersView(choices, manager, selected)
   return (

@@ -5,6 +5,8 @@ import {
   PARK_ANSWERS_COPY,
   PROCESS_MANAGER_FOUND_LABEL,
   PROCESS_MANAGER_TRIED_LABEL,
+  useRunManagerAskOnce,
+  type ProcessManagerAskOnceLine,
   type ProcessManagerEscalationView,
   type StopFindingView,
 } from '../../../headless'
@@ -84,14 +86,44 @@ export default function RunNeedsYouCard({
   )
 }
 
+/** Asking the manager once, on its line: the link, then that it is asking, then that it answered. */
+function AskOnce({ line }: { line: ProcessManagerAskOnceLine }) {
+  const { theme } = useNativeTheme()
+  if (line.state === 'asking') {
+    return (
+      <Text style={{ fontSize: 12.5, fontStyle: 'italic', color: theme.text.muted }}>
+        {PARK_ANSWERS_COPY.askingOnce}
+      </Text>
+    )
+  }
+  if (line.state === 'answered') {
+    return (
+      <Text style={{ fontSize: 12.5, color: theme.text.secondary }}>
+        {PARK_ANSWERS_COPY.answeredOnce}
+      </Text>
+    )
+  }
+  if (line.state !== 'offered' || !line.ask) return null
+  return (
+    <Pressable accessibilityRole="button" onPress={line.ask} hitSlop={6}>
+      <Text style={{ fontSize: 12.5, fontWeight: '500', color: theme.accent.primary }}>
+        {PARK_ANSWERS_COPY.askOnce}
+      </Text>
+    </Pressable>
+  )
+}
+
 /**
  * The manager's word on a stop in one line — what it recommends, or which limit
  * it used up when it handed the stop over for its budget — with "Why"
- * opening what it found and what it tried.
+ * opening what it found and what it tried. On a stop it handed over for its
+ * budget, "Ask it once" runs one turn of it on the stop, its limits
+ * unchanged: the line says it is asking from the tap, then that it answered.
  */
 export function ManagerLine({ view }: { view: ProcessManagerEscalationView }) {
   const { theme, status } = useNativeTheme()
   const [open, setOpen] = useState(false)
+  const askOnce = useRunManagerAskOnce(view.runId, view.parkedAt, view.askOnce)
   const moreTries = view.moreTries
   const triesTone = moreTries?.verdict === 'helps' ? status.done : status.stuck
   return (
@@ -154,6 +186,7 @@ export function ManagerLine({ view }: { view: ProcessManagerEscalationView }) {
         >
           {view.line}
         </Text>
+        <AskOnce line={askOnce} />
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ expanded: open }}
@@ -166,6 +199,11 @@ export function ManagerLine({ view }: { view: ProcessManagerEscalationView }) {
         </Pressable>
         <Text style={{ fontSize: 12, color: theme.text.muted }}>{view.handedOn}</Text>
       </View>
+      {askOnce.error ? (
+        <Text accessibilityRole="alert" style={{ fontSize: 12, color: status.stuck.softFg }}>
+          {askOnce.error}
+        </Text>
+      ) : null}
       {open ? (
         <View
           style={{

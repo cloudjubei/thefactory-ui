@@ -4,6 +4,8 @@ import {
   PARK_ANSWERS_COPY,
   PROCESS_MANAGER_FOUND_LABEL,
   PROCESS_MANAGER_TRIED_LABEL,
+  useRunManagerAskOnce,
+  type ProcessManagerAskOnceLine,
   type ProcessManagerEscalationView,
   type StopFindingView,
 } from '../../../headless'
@@ -69,14 +71,45 @@ export default function RunNeedsYouCard({
   )
 }
 
+/** Asking the manager once, on its line: the link, then that it is asking, then that it answered. */
+function AskOnce({ line }: { line: ProcessManagerAskOnceLine }) {
+  if (line.state === 'asking') {
+    return (
+      <span className="text-[12.5px] italic text-(--text-muted)">
+        {PARK_ANSWERS_COPY.askingOnce}
+      </span>
+    )
+  }
+  if (line.state === 'answered') {
+    return (
+      <span className="text-[12.5px] text-(--text-secondary)">
+        {PARK_ANSWERS_COPY.answeredOnce}
+      </span>
+    )
+  }
+  if (line.state !== 'offered' || !line.ask) return null
+  return (
+    <button
+      type="button"
+      onClick={line.ask}
+      className="text-[12.5px] font-medium text-(--accent-primary) hover:underline"
+    >
+      {PARK_ANSWERS_COPY.askOnce}
+    </button>
+  )
+}
+
 /**
  * The manager's word on a stop in one line — what it recommends, or which limit
  * it used up when it handed the stop over for its budget — with "Why"
  * opening what it found and what it tried. At a spent limit it leads with
- * whether more tries would help, and the evidence.
+ * whether more tries would help, and the evidence. On a stop it handed over
+ * for its budget, "Ask it once" runs one turn of it on the stop, its limits
+ * unchanged: the line says it is asking from the click, then that it answered.
  */
 export function ManagerLine({ view }: { view: ProcessManagerEscalationView }) {
   const [open, setOpen] = useState(false)
+  const askOnce = useRunManagerAskOnce(view.runId, view.parkedAt, view.askOnce)
   const moreTries = view.moreTries
   const triesTone = moreTries?.verdict === 'helps' ? 'done' : 'stuck'
   return (
@@ -100,6 +133,7 @@ export function ManagerLine({ view }: { view: ProcessManagerEscalationView }) {
           {PARK_ANSWERS_COPY.manager}
         </span>
         <span className="min-w-0 flex-[1_1_320px] text-(--text-primary)">{view.line}</span>
+        <AskOnce line={askOnce} />
         <button
           type="button"
           aria-expanded={open}
@@ -110,6 +144,11 @@ export function ManagerLine({ view }: { view: ProcessManagerEscalationView }) {
         </button>
         <span className="text-[12px] text-(--text-muted)">{view.handedOn}</span>
       </div>
+      {askOnce.error ? (
+        <span role="alert" className="text-[12px] text-(--status-stuck-soft-fg)">
+          {askOnce.error}
+        </span>
+      ) : null}
       {open ? (
         <div className="flex max-w-[90ch] flex-col gap-1.5 rounded-lg border border-(--border-subtle) bg-(--surface-base) px-3 py-2.5 text-[12.5px] leading-relaxed text-(--text-secondary)">
           <span>

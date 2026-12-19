@@ -278,7 +278,7 @@ describe('showcase registry', () => {
     const asks = markup('supervisor-drawer', 'asks')
     for (const part of [
       'aria-checked="true"',
-      'Recommended',
+      'Suggested',
       'Fix main first',
       'Open run',
       '9 of 10 working',

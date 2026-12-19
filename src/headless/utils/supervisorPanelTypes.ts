@@ -1,6 +1,7 @@
 import type {
   ProcessIntegrationMode,
   ProcessManagerInterventionCard,
+  ProcessManagerPickBy,
   WorkScope,
 } from 'thefactory-tools/types'
 
@@ -35,6 +36,8 @@ export interface SupervisorAnswerView {
   note?: string
   integration?: ProcessIntegrationMode
   recommended: boolean
+  /** On the recommended answer: who recommends it — the run's manager (“Manager’s pick”), or Overseer itself (“Suggested”). */
+  pickBy?: ProcessManagerPickBy
 }
 
 /** A stop the supervisor hands to the person, with its answers ready. */
@@ -54,6 +57,8 @@ export interface SupervisorAskView {
   question: string
   /** Best first: the recommended answer, then the others. */
   answers: SupervisorAnswerView[]
+  /** The manager's pick in its own words, when none of the answers carries it. */
+  managerPick?: string
   /** Tool calls in the run waiting on an approval. */
   toolAsks: number
   /** What was found on the stop: the run's manager's finding, else what its plan shows already built. */

@@ -308,6 +308,7 @@ export const CANNOT_PRODUCE_RUN: ProcessRun = feature({
 
 /** The manager's card at that stop: carrying on leads, trying again and the developer below it. */
 export const CANNOT_PRODUCE_MANAGER: ProcessManagerEscalationView = {
+  parkedAt: 4,
   reason: 'It is a choice about scope or the product',
   handedOn: 'Handed to you 25 minutes ago',
   what: [],

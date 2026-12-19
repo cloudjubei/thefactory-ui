@@ -328,6 +328,7 @@ const STOPS: ScopeStop[] = [
         label: 'Fix main first',
         note: 'A base-fix run, then this run re-checks',
       },
+      recommendedBy: 'host',
       options: [
         {
           choice: 'retry',
@@ -356,6 +357,7 @@ const STOPS: ScopeStop[] = [
         label: 'Request changes',
         note: 'Drop the proof file',
       },
+      recommendedBy: 'host',
       options: [
         { choice: 'approve', label: 'Approve as one commit', integration: 'squash' },
         { choice: 'approve', label: 'Approve and merge', integration: 'merge' },
@@ -379,6 +381,7 @@ const STOPS: ScopeStop[] = [
     forPerson: {
       question: `The planner asks: “${IMAGES_QUESTION}” — Prove at head · Close as done. Answer it on the plan; approving goes with “Prove at head”.`,
       recommended: { choice: 'approve', label: 'Approve & start' },
+      recommendedBy: 'host',
       options: [
         { choice: 'approve', label: 'Approve & start' },
         { choice: 'request-changes', label: 'Request changes' },
