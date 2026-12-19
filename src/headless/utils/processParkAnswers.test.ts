@@ -71,7 +71,7 @@ describe('processParkAnswersView', () => {
   it('offers the plain choices when the manager wrote none, the stop’s primary in front', () => {
     const view = processParkAnswersView(turnLimit)
     expect(view.fromManager).toBe(false)
-    expect(view.lead).toMatchObject({ key: 'retry', pick: true, does: 'retry detail' })
+    expect(view.lead).toMatchObject({ key: 'retry', pick: false, does: 'retry detail' })
     expect(view.lead?.note).toBeUndefined()
     expect(view.others.map((a) => a.key)).toEqual(['update-base', 'continue'])
     expect(view.minor.map((a) => a.key)).toEqual(['abandon'])

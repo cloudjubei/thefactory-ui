@@ -4270,11 +4270,14 @@ export {
 } from './utils/processManagerRaise'
 export * from './utils/processManagerRaiseConstants'
 export type {
+  ProcessManagerAskOnceLine,
+  ProcessManagerAskOnceLocal,
   ProcessManagerLimitsState,
   ProcessManagerRaise,
   ProcessManagerRaiseRow,
 } from './utils/processManagerRaiseTypes'
 export { useRunManagerLimits, type UseRunManagerLimits } from './hooks/useRunManagerLimits'
+export { useRunManagerAskOnce } from './hooks/useRunManagerAskOnce'
 export { useLaunchManager, type UseLaunchManager } from './hooks/useLaunchManager'
 export { readEffectiveManagerDefaults } from './api/managerDefaultsApi'
 export type { ProcessManagerAutonomy, ProcessRunStopHolder } from 'thefactory-tools/types'

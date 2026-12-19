@@ -71,22 +71,61 @@ export function PickUpFrontOthers({ children }: { children: ReactNode }) {
   )
 }
 
-/** The tag on the answer recommended. */
-export function PickTag({ children }: { children: ReactNode }) {
+/**
+ * The tag on the answer recommended: blue for the manager's pick, a dashed
+ * grey outline for Overseer's own suggestion (`suggested`).
+ */
+export function PickTag({
+  children,
+  suggested = false,
+}: {
+  children: ReactNode
+  suggested?: boolean
+}) {
   const { theme } = useNativeTheme()
   return (
     <View
       style={{
         borderRadius: 999,
         borderWidth: 1,
-        borderColor: theme.accent.softBorder,
-        backgroundColor: theme.accent.softBg,
+        borderStyle: suggested ? 'dashed' : 'solid',
+        borderColor: suggested ? theme.border.default : theme.accent.softBorder,
+        backgroundColor: suggested ? 'transparent' : theme.accent.softBg,
         paddingHorizontal: 8,
         paddingVertical: 1,
       }}
     >
-      <Text style={{ fontSize: 10.5, fontWeight: '600', color: theme.accent.softFg }}>
+      <Text
+        style={{
+          fontSize: 10.5,
+          fontWeight: '600',
+          color: suggested ? theme.text.muted : theme.accent.softFg,
+        }}
+      >
         {children}
+      </Text>
+    </View>
+  )
+}
+
+/** The manager's pick in its own words, when no answer carries it: one line above the answers. */
+export function PickLine({ label, text }: { label: string; text: string }) {
+  const { theme } = useNativeTheme()
+  return (
+    <View
+      style={{
+        borderLeftWidth: 3,
+        borderLeftColor: theme.accent.softBorder,
+        backgroundColor: theme.accent.softBg,
+        borderTopRightRadius: 6,
+        borderBottomRightRadius: 6,
+        paddingHorizontal: 9,
+        paddingVertical: 4,
+      }}
+    >
+      <Text style={{ fontSize: 12.5, color: theme.text.secondary }}>
+        {`${label} `}
+        <Text style={{ fontWeight: '600', color: theme.text.primary }}>{text}</Text>
       </Text>
     </View>
   )

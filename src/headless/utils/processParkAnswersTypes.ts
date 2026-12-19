@@ -17,8 +17,10 @@ export interface ParkAnswerView {
   optionalNote?: string
   /** A manager's raise of the turn limit: the limit it sends. */
   turnLimit?: ProcessTurnLimit
-  /** The manager's pick. */
+  /** The manager's pick — tagged wherever it sits, held included. */
   pick: boolean
+  /** Overseer's own top-ranked answer when the manager picked none of the answers: a suggestion, tagged apart. */
+  suggested?: true
   /** An ending answer asks first: what the question says, and its button. */
   confirm?: { text: string; label: string }
   /** The stop's own offer behind it — a retry's offer, a proof change's plan. */
@@ -42,4 +44,6 @@ export interface ParkAnswersView {
   others: ParkAnswerView[]
   minor: ParkAnswerView[]
   fromManager: boolean
+  /** The manager's pick in its own words, when no answer carries it: one line above the answers. */
+  managerPick?: string
 }

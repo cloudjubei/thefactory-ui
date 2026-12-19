@@ -45,6 +45,7 @@ const STOP: ScopeStop = {
   forPerson: {
     question: 'main fails its own checks. Fix main first, or carry on?',
     recommended: { choice: 'retry', label: 'Fix main first', note: 'A base fix run' },
+    recommendedBy: 'host',
     options: [
       { choice: 'retry', label: 'Fix main first', note: 'A base fix run' },
       { choice: 'continue', label: 'Carry on' },
@@ -109,7 +110,13 @@ describe('supervisorPanelView', () => {
       toolAsks: 1,
     })
     expect(view.asks[0]?.answers).toEqual([
-      { choice: 'retry', label: 'Fix main first', note: 'A base fix run', recommended: true },
+      {
+        choice: 'retry',
+        label: 'Fix main first',
+        note: 'A base fix run',
+        recommended: true,
+        pickBy: 'host',
+      },
       { choice: 'continue', label: 'Carry on', recommended: false },
     ])
   })

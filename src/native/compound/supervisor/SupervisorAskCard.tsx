@@ -9,7 +9,9 @@ import type {
 } from '../../../headless/utils/supervisorPanelTypes'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
 import { FULL_AUTO_COPY } from '../../../headless/utils/fullAutoCardConstants'
+import { PARK_ANSWERS_COPY } from '../../../headless/utils/processParkAnswersConstants'
 import { IconChevronRight, IconWarningTriangle } from '../../icons'
+import { PickLine, PickTag } from '../process/PickUpFront'
 import StopFindingCard from './StopFindingCard'
 
 export type SupervisorAskCardProps = {
@@ -18,7 +20,7 @@ export type SupervisorAskCardProps = {
   onAnswer?: (ask: SupervisorAskView, answer: SupervisorAnswerView) => void
 }
 
-/** Native peer of the web `SupervisorAskCard`: what its agent found under the question, the full text a press away, and the trigger full auto handed it over on. */
+/** Native peer of the web `SupervisorAskCard`: what its agent found under the question, the full text a press away, the recommended answer tagged “Manager’s pick” or “Suggested” (a pick in the manager's own words one line above them), and the trigger full auto handed it over on. */
 export default function SupervisorAskCard({ ask, onOpenRun, onAnswer }: SupervisorAskCardProps) {
   const { theme, status } = useNativeTheme()
   return (
@@ -72,6 +74,9 @@ export default function SupervisorAskCard({ ask, onOpenRun, onAnswer }: Supervis
       </View>
       <Text style={{ fontSize: 13, color: theme.text.primary }}>{ask.question}</Text>
       {ask.finding ? <StopFindingCard finding={ask.finding} withAnswers={false} /> : null}
+      {ask.managerPick ? (
+        <PickLine label={PARK_ANSWERS_COPY.pickLine} text={ask.managerPick} />
+      ) : null}
       <View style={{ gap: 6 }}>
         {ask.answers.map((answer) => {
           const body = (
@@ -79,20 +84,10 @@ export default function SupervisorAskCard({ ask, onOpenRun, onAnswer }: Supervis
               <Text style={{ fontSize: 13, fontWeight: '500', color: theme.text.primary }}>
                 {answer.label}
               </Text>
-              {answer.recommended ? (
-                <View
-                  style={{
-                    borderWidth: 1,
-                    borderRadius: 999,
-                    paddingHorizontal: 6,
-                    backgroundColor: status.done.softBg,
-                    borderColor: status.done.softBorder,
-                  }}
-                >
-                  <Text style={{ fontSize: 10.5, fontWeight: '600', color: status.done.softFg }}>
-                    {SUPERVISOR_PANEL_COPY.recommended}
-                  </Text>
-                </View>
+              {answer.recommended && answer.pickBy === 'manager' ? (
+                <PickTag>{PARK_ANSWERS_COPY.pick}</PickTag>
+              ) : answer.recommended ? (
+                <PickTag suggested>{PARK_ANSWERS_COPY.suggested}</PickTag>
               ) : null}
               {answer.note ? (
                 <Text style={{ fontSize: 13, color: theme.text.secondary }}>— {answer.note}</Text>

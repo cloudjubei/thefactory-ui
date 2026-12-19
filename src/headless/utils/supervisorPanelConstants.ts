@@ -6,7 +6,6 @@ export const SUPERVISOR_PANEL_COPY = {
   switchLabel: 'Supervisor',
   on: 'On: answers routine stops, wakes a run’s manager for the rest, starts queued work.',
   off: 'Off: every stop waits for you.',
-  recommended: 'Recommended',
   toolAsks: (count: number): string =>
     count === 1 ? '1 tool call waits for approval' : `${count} tool calls wait for approval`,
   switchFailed: 'The supervisor did not switch.',

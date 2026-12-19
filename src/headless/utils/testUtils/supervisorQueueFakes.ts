@@ -86,6 +86,7 @@ export const FAKE_SUPERVISOR_STOP = {
   forPerson: {
     question: 'main fails its own checks. Fix main first, or carry on?',
     recommended: { choice: 'retry', label: 'Fix main first' },
+    recommendedBy: 'host',
     options: [
       { choice: 'retry', label: 'Fix main first' },
       { choice: 'continue', label: 'Carry on' },

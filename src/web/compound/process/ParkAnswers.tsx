@@ -10,7 +10,13 @@ import {
 } from '../../../headless'
 import { Button } from '../../primitives/Button'
 import { Textarea } from '../../primitives/Textarea'
-import { PickTag, PickUpFrontHeading, PickUpFrontLead, PickUpFrontOthers } from './PickUpFront'
+import {
+  PickLine,
+  PickTag,
+  PickUpFrontHeading,
+  PickUpFrontLead,
+  PickUpFrontOthers,
+} from './PickUpFront'
 import NoteLimit from './NoteLimit'
 
 export type ParkAnswersProps = {
@@ -30,9 +36,18 @@ export type ParkAnswersProps = {
   pendingKey?: string
 }
 
+/** The tag an answer carries: the manager's pick, or Overseer's own suggestion. */
+function AnswerTag({ answer }: { answer: ParkAnswerView }) {
+  if (answer.pick) return <PickTag>{PARK_ANSWERS_COPY.pick}</PickTag>
+  if (answer.suggested) return <PickTag suggested>{PARK_ANSWERS_COPY.suggested}</PickTag>
+  return null
+}
+
 /**
  * A stop's answers, the one in front shown whole: its name (and "Manager's
- * pick"), what it does, why, and the words it sends — sent as they are, or
+ * pick", or "Suggested" for Overseer's own top answer — on the answers under
+ * "Or:" too, a held one included; a pick in the manager's own words is one
+ * line above them), what it does, why, and the words it sends — sent as they are, or
  * edited first; a way on that tries the step again can go with a note the
  * person adds. The other answers are one click away under "Or:"; carrying on
  * unchecked and the endings are quiet links under "Also:", and an ending asks
@@ -73,15 +88,13 @@ export default function ParkAnswers({
 
   return (
     <div className="flex flex-col gap-2.5">
+      {view.managerPick ? (
+        <PickLine label={PARK_ANSWERS_COPY.pickLine} text={view.managerPick} />
+      ) : null}
       <PickUpFrontHeading>
         {view.fromManager ? PARK_ANSWERS_COPY.heading : PARK_ANSWERS_COPY.headingPlain}
       </PickUpFrontHeading>
-      <PickUpFrontLead
-        label={lead.label}
-        tag={
-          lead.pick && view.fromManager ? <PickTag>{PARK_ANSWERS_COPY.pick}</PickTag> : undefined
-        }
-      >
+      <PickUpFrontLead label={lead.label} tag={<AnswerTag answer={lead} />}>
         <span className="text-[12.5px] leading-snug text-(--text-secondary)">
           {parkDetailForNote(lead.does, lead.offer, leadNote)}
         </span>
@@ -156,8 +169,10 @@ export default function ParkAnswers({
               loading={pendingKey === answer.key}
               title={answer.heldReason ?? answer.does}
               onClick={() => onSelect(answer.key)}
+              className="gap-1.5"
             >
               {answer.label}
+              <AnswerTag answer={answer} />
             </Button>
           ))}
         </PickUpFrontOthers>

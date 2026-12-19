@@ -83,6 +83,7 @@ export const SIGN_OFF_ACTIONS_CLEAN_CHOICES: readonly ProcessParkChoice[] = [
 
 /** The manager handed the sign-off over once its questions were used up, with bringing dev in as its pick. */
 export const SIGN_OFF_ACTIONS_MANAGER: ProcessManagerEscalationView = {
+  parkedAt: 1,
   reason: 'The manager used its budget for this run',
   line: 'Handed to you: its 5 questions are used up.',
   handedOn: 'Handed to you 48 minutes ago',

@@ -1,6 +1,11 @@
 import { PROCESS_TURN_LIMIT_RAISE_DETAIL } from 'thefactory-tools/constants'
-import { processManagerOfferedAnswers } from 'thefactory-tools/utils'
-import type { ProcessManagerAnswer, ProcessParkChoice } from 'thefactory-tools/types'
+import { processManagerOfferedAnswers, processManagerStopPick } from 'thefactory-tools/utils'
+import type {
+  ProcessManagerAnswer,
+  ProcessManagerPickedAnswer,
+  ProcessParkAction,
+  ProcessParkChoice,
+} from 'thefactory-tools/types'
 
 import {
   PARK_ANSWER_CONFIRM,
@@ -19,27 +24,44 @@ import type { ProcessRetryPick } from './processTurnLimitViewTypes'
  * the manager did not answer with — a way on told apart by its id — follows as
  * plain, carrying on unchecked last of them, so no choice is ever lost — and
  * the plain accept stays beside a manager's accept in its own words,
- * and with no manager answers the card offers the plain choices. The one in
- * front is the one the person picked (`selectedKey`), else the manager's pick
- * (the first answer on its `recommendedChoice`), else the stop's primary choice,
- * else the first. The endings are links unless picked. An answer `holds`
- * names is held, with its reason, and never goes in front: the next one does.
- * Pure.
+ * and with no manager answers the card offers the plain choices. The tags
+ * are read off the stop's pick ({@link processManagerStopPick}): the
+ * manager's pick on its answer wherever it sits, held included, or in its own
+ * words (`managerPick`) when no answer carries it; Overseer's own first answer
+ * as a suggestion when the manager picked none. The one in front is the one
+ * the person picked (`selectedKey`), else the manager's pick, else the
+ * suggestion, else the stop's primary choice, else the first. The endings are
+ * links unless picked. An answer `holds` names is held, with its reason, and
+ * never goes in front: the next one does. Pure.
  */
 export function processParkAnswersView(
   choices: readonly ProcessParkChoice[],
   manager?: {
     answers?: readonly ProcessManagerAnswer[]
-    recommendedChoice?: string
+    recommendedChoice?: ProcessParkAction
+    recommendation?: string
+    hostAnswers?: true
   },
   selectedKey?: string,
   holds: ParkAnswerHolds = {},
 ): ParkAnswersView {
   const written = processManagerOfferedAnswers(manager?.answers, choices)
-  const pickIndex = written.findIndex((a) => a.choice === manager?.recommendedChoice)
+  const stopPick = manager
+    ? processManagerStopPick(
+        {
+          ...manager,
+          answers: [...(manager.answers ?? [])],
+          recommendation: manager.recommendation ?? '',
+        },
+        choices,
+      )
+    : {}
+  const managerPick = stopPick.manager
+  const pickKey = managerPick && 'choice' in managerPick ? pickedKey(managerPick) : undefined
+  const suggestedKey = stopPick.suggested ? pickedKey(stopPick.suggested) : undefined
   const fromManager: ParkAnswerView[] = written.flatMap((answer, i) => {
     const offer = choices.find((c) => choiceKey(c) === writtenKey(answer))
-    return offer ? [answerView(offer, `${answer.choice}:${i}`, i === pickIndex, answer)] : []
+    return offer ? [answerView(offer, `${answer.choice}:${i}`, false, answer)] : []
   })
   const answered = new Set(written.map(writtenKey))
   const reworded = written.some(
@@ -51,12 +73,19 @@ export function processParkAnswersView(
   const plain = [
     ...unanswered.filter((c) => c.choice !== 'continue'),
     ...unanswered.filter((c) => c.choice === 'continue'),
-  ].map((c) => answerView(c, choiceKey(c), fromManager.length === 0 && c.primary === true))
-  const all = [...fromManager, ...plain].map((a) => heldOf(a, holds))
+  ].map((c) => answerView(c, choiceKey(c), false))
+  const listed = [...fromManager, ...plain]
+  const pickAt = pickKey ? listed.findIndex((a) => answerKey(a) === pickKey) : -1
+  const suggestedAt = suggestedKey ? listed.findIndex((a) => answerKey(a) === suggestedKey) : -1
+  const all = listed
+    .map((a, i) => (i === pickAt ? { ...a, pick: true } : i === suggestedAt ? suggestedOf(a) : a))
+    .map((a) => heldOf(a, holds))
   const open = all.filter((a) => !a.held)
   const lead =
     open.find((a) => a.key === selectedKey) ??
     open.find((a) => a.pick) ??
+    open.find((a) => a.suggested) ??
+    open.find((a) => fromManager.length === 0 && a.offer.primary === true) ??
     open.find((a) => !parkAnswerIsMinor(a.offer)) ??
     open[0]
   const rest = all.filter((a) => a !== lead)
@@ -65,7 +94,22 @@ export function processParkAnswersView(
     others: rest.filter((a) => !parkAnswerIsMinor(a.offer)),
     minor: rest.filter((a) => parkAnswerIsMinor(a.offer)),
     fromManager: fromManager.length > 0,
+    ...(managerPick && 'text' in managerPick && managerPick.text
+      ? { managerPick: managerPick.text }
+      : {}),
   }
+}
+
+function suggestedOf(answer: ParkAnswerView): ParkAnswerView {
+  return { ...answer, suggested: true }
+}
+
+function pickedKey(picked: ProcessManagerPickedAnswer): string {
+  return offerKey(picked.choice, picked.recovery)
+}
+
+function answerKey(answer: ParkAnswerView): string {
+  return choiceKey(answer.offer)
 }
 
 /** Each reason a held answer of the card is held for, once, in the card's order. Pure. */

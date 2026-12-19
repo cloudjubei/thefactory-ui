@@ -3,9 +3,11 @@ import {
   PROCESS_MANAGER_STATUS_LOOKING,
 } from 'thefactory-tools/constants'
 import {
+  processManagerAskOnceState,
   processManagerBudget,
   processManagerDependencyUntil,
   processManagerEscalationLabel,
+  processManagerStopCard,
   processManagerWaits,
   processManagerWaitingText,
   processRunManagerParkState,
@@ -84,15 +86,18 @@ export function processManagerWaitRows(
 /**
  * What a run's page shows of its agent manager, read off the run's top-level
  * record: the model, autonomy and limits its launch froze, what it is doing on the park the run waits at — looking,
- * waiting on a card it raised, holding until something lands, or handed to you
- * with its card and the answers it prepared — and its pre-read of a sign-off.
+ * waiting on a card it raised, holding until something comes in, or handed to you
+ * with its card and the answers it prepared — the card it handed over while it
+ * looks once more, as asked, and where that ask stands — and its pre-read of a
+ * sign-off.
  */
 export function processRunManagerView(run: ProcessRun, now: number): ProcessRunManagerView {
   const settings = processRunManagerSettings(run)
   const model = settings.model ?? processRunModel(run)
   const manager = run.manager
   const state = processRunManagerParkState(run, now)
-  const escalation = state === 'escalated' ? manager?.escalation : undefined
+  const escalation = state === 'escalated' ? processManagerStopCard(manager) : undefined
+  const askOnce = escalation ? processManagerAskOnceState(manager) : undefined
   const hold = state === 'holding' ? manager?.hold : undefined
   const waited = escalation ? timeAgo(now, escalation.at) : ''
   const preRead =
@@ -136,11 +141,14 @@ export function processRunManagerView(run: ProcessRun, now: number): ProcessRunM
             tried: escalation.tried,
             recommendation: escalation.recommendation,
             runId: escalation.runId,
+            parkedAt: escalation.parkedAt,
             answers: escalation.answers ?? [],
             ...(escalation.moreTries ? { moreTries: escalation.moreTries } : {}),
             ...(escalation.recommendedChoice
               ? { recommendedChoice: escalation.recommendedChoice }
               : {}),
+            ...(escalation.hostAnswers ? { hostAnswers: true as const } : {}),
+            ...(askOnce ? { askOnce } : {}),
           },
         }
       : {}),

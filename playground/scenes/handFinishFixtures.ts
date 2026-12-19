@@ -122,6 +122,7 @@ export const RAISE_RUN: ProcessRunWithPause = {
 /** The manager's card on it: its pick raises the limit to 250 turns. */
 export const RAISE_MANAGER: ProcessManagerEscalationView = {
   runId: 'run-raise',
+  parkedAt: STOPPED_AT,
   reason: 'Its tries ran out',
   handedOn: 'Handed to you 2 hours ago',
   what: [],

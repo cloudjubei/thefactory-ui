@@ -139,6 +139,7 @@ describe('processRunManagerView', () => {
       recommendation: 'File it there.',
       recommendedChoice: 'continue',
       runId: 'run-1',
+      parkedAt: 1,
       answers: [{ choice: 'continue', why: 'The rest belongs elsewhere.' }],
       moreTries: { verdict: 'pointless', why: 'Each round finds a new regression.' },
     })

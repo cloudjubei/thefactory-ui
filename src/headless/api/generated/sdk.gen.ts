@@ -117,6 +117,9 @@ import type {
   AskForProcessGroupRunTicketFeedbackChangesData,
   AskForProcessGroupRunTicketFeedbackChangesErrors,
   AskForProcessGroupRunTicketFeedbackChangesResponses,
+  AskProcessRunManagerOnceData,
+  AskProcessRunManagerOnceErrors,
+  AskProcessRunManagerOnceResponses,
   AskScriptHostData,
   AskScriptHostErrors,
   AskScriptHostResponses,
@@ -5966,6 +5969,24 @@ export const raiseProcessRunManagerLimits = <ThrowOnError extends boolean = fals
     responseType: 'json',
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/process-runs/{runId}/manager/limits',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+export const askProcessRunManagerOnce = <ThrowOnError extends boolean = false>(
+  options: Options<AskProcessRunManagerOnceData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    AskProcessRunManagerOnceResponses,
+    AskProcessRunManagerOnceErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-runs/{runId}/manager/ask-once',
     ...options,
     headers: {
       'Content-Type': 'application/json',

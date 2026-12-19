@@ -1,14 +1,16 @@
 import type {
   ProcessManagerAnswer,
+  ProcessManagerAskOnceState,
   ProcessManagerMoreTries,
   ProcessManagerParkStatus,
+  ProcessParkAction,
 } from 'thefactory-tools/types'
 
 /** The manager's card for a park it handed to the person. */
 export interface ProcessManagerEscalationView {
   /** Why it needs the person, in words. */
   reason: string
-  /** Its word on the stop in one line: which limit it used up when it handed over for its budget, else what it recommends. */
+  /** Its word on the stop in one line: which limit it used up when it handed over for its budget, else what it recommends — once asked once, what it answered. */
   line: string
   /** How long it has waited on the person, e.g. "Handed to you 3 hours ago". */
   handedOn: string
@@ -18,9 +20,15 @@ export interface ProcessManagerEscalationView {
   tried: string[]
   recommendation: string
   /** The park's answer it recommends, when it named one. */
-  recommendedChoice?: string
+  recommendedChoice?: ProcessParkAction
+  /** Its answers are the stop's own, ranked by Overseer because it prepared none: the first is a suggestion, not its pick. */
+  hostAnswers?: true
+  /** Asking it once about this stop: offered when it handed the stop over for its budget, asking, or answered. */
+  askOnce?: ProcessManagerAskOnceState
   /** The run whose stop it handed over — a feature's own run for a feature's stop. */
   runId: string
+  /** The stop it handed over, by its `park.parkedAt`: asking it once names it, so a newer stop is never asked about. */
+  parkedAt: number
   /** The answers it prepared, best first — filtered against the stop's choices where shown. */
   answers: ProcessManagerAnswer[]
   /** At a spent limit: whether more of the same would finish the work, with its evidence. */

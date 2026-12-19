@@ -13,7 +13,7 @@ describe('SupervisorAskCard', () => {
     expect(screen.getByText('Queue panel')).toBeTruthy()
     expect(screen.getByText('tools · Implement')).toBeTruthy()
     expect(screen.getByText('main fails its own checks. Fix main first, or carry on?')).toBeTruthy()
-    expect(screen.getByText('Recommended')).toBeTruthy()
+    expect(screen.getByText('Suggested')).toBeTruthy()
     expect(screen.queryByRole('button')).toBeNull()
   })
 

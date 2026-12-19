@@ -90,7 +90,7 @@ function askView(
   const asked = stop.forPerson
   if (!asked || stop.managerHandling) return undefined
   const trigger = escalationTrigger(actions, stop)
-  const recommended = answerView(asked.recommended, true)
+  const recommended = { ...answerView(asked.recommended, true), pickBy: asked.recommendedBy }
   const others = asked.options
     .filter((o) => o.choice !== asked.recommended.choice || o.label !== asked.recommended.label)
     .map((o) => answerView(o, false))
@@ -105,6 +105,7 @@ function askView(
     where: stop.stepName ?? stop.reason,
     question: asked.question,
     answers: [recommended, ...others],
+    ...(asked.managerPick ? { managerPick: asked.managerPick } : {}),
     toolAsks: stop.asks.length,
     ...(stop.managerFinding
       ? { finding: stopFindingOfManager(stop.managerFinding) }

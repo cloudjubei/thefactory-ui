@@ -134,6 +134,7 @@ export const FAKE_SUPERVISOR_STOPS: readonly FakeStop[] = [
         label: 'Fix main first',
         note: 'A base-fix run, then this run re-checks',
       },
+      recommendedBy: 'host',
       options: [
         {
           choice: 'retry',
@@ -157,6 +158,7 @@ export const FAKE_SUPERVISOR_STOPS: readonly FakeStop[] = [
         label: 'Send it back',
         note: 'Drop the proof file',
       },
+      recommendedBy: 'host',
       options: [
         { choice: 'request-changes', label: 'Send it back', note: 'Drop the proof file' },
         { choice: 'approve', label: 'Approve as it is' },

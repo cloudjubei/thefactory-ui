@@ -198,6 +198,7 @@ const escalation = (
   found: '',
   tried: [],
   runId: 'fe951c01',
+  parkedAt: 5,
   ...over,
   line: over.line ?? over.recommendation,
 })

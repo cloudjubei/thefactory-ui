@@ -1,4 +1,8 @@
-import type { ProcessManagerLimitKey, ProcessManagerLimits } from 'thefactory-tools/types'
+import type {
+  ProcessManagerAskOnceState,
+  ProcessManagerLimitKey,
+  ProcessManagerLimits,
+} from 'thefactory-tools/types'
 
 /** A run's manager limits raised on its page: shown at once, put back with why when refused. */
 export type ProcessManagerLimitsState = {
@@ -27,4 +31,19 @@ export type ProcessManagerRaiseRow = {
   hint: string
   /** Whether it can step down: never below the limit now, or what was used of it. */
   canLower: boolean
+}
+
+/** Asking a run's manager once from its stop: under way from the click, put back with why when refused. */
+export type ProcessManagerAskOnceLocal = {
+  asking: boolean
+  /** Why the last ask was refused. */
+  error: string | null
+}
+
+/** Asking the manager once on a stop's manager line: where it stands as shown, the link, and why the last ask failed. */
+export type ProcessManagerAskOnceLine = {
+  state: ProcessManagerAskOnceState | undefined
+  /** Ask it once; absent outside an app talking to a backend. */
+  ask?: () => void
+  error: string | null
 }
