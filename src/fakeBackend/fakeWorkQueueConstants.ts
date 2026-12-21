@@ -29,3 +29,24 @@ export const FAKE_SUPERVISOR_REMOVED_FIELDS: readonly string[] = [
   'agentModel',
   'fallbackModel',
 ]
+
+/** Why the real backend refuses a scope memory edit, word for word. */
+export const FAKE_SCOPE_MEMORY_REFUSED = {
+  conflict:
+    'The scope memory changed since it was read: make the edit again on the memory as it is now.',
+  notEdit: 'The edit is { version, entries }.',
+  noVersion: '`version` is the version the edit was made against.',
+  noEntries: '`entries` is the list of entries to keep.',
+  notEntry: (i: number): string => `entries[${i}] is not an entry.`,
+  kind: (i: number): string => `entries[${i}].kind is one of: decision, fault, watch.`,
+  noText: (i: number): string => `entries[${i}].text is required.`,
+  tooLong: (i: number, max: number): string =>
+    `entries[${i}].text is longer than ${max} characters.`,
+  tooMany: (max: number): string => `A scope keeps at most ${max} entries.`,
+} as const
+
+/** The most entries and the longest text a scope memory takes, as the backend bounds them. */
+export const FAKE_SCOPE_MEMORY_BOUNDS = { entries: 40, text: 240 } as const
+
+/** The kinds a scope memory entry is. */
+export const FAKE_SCOPE_MEMORY_KINDS: readonly string[] = ['decision', 'fault', 'watch']

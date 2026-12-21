@@ -33,1070 +33,6 @@ export type EntityFilter = unknown
 
 export type ScriptAnswerShape = unknown
 
-export type CliRunUsage = {
-  tokensIn: number
-  tokensOut: number
-  cacheReadTokens?: number
-  cacheCreationTokens?: number
-  cacheCreation1hTokens?: number
-  outputTokensNotReported?: true
-}
-
-export type CliStagedFile = {
-  hostPath: string
-  workspacePath: string
-  within?: string
-}
-
-export type CompletionUsage = {
-  promptTokens: number
-  completionTokens: number
-  inputTokens?: number
-  totalTokens?: number
-  cachedReadInputTokens?: number
-  cacheWriteInputTokens?: number
-  cacheWrite1hInputTokens?: number
-  cost?: number
-}
-
-export type CompletionMessageRole = 'system' | 'user' | 'assistant' | 'tool'
-
-export type CompletionAppNoteSource = {
-  kind: string
-  media?: string
-}
-
-export type CompletionAppNote = {
-  source?: {
-    kind: string
-    media?: string
-  }
-}
-
-export type CompletionMessage = {
-  role: CompletionMessageRole
-  content: string
-  startedAt: string
-  completedAt: string
-  durationMs: number
-  id?: string
-  files?: Array<string>
-  appNotes?: Array<CompletionAppNote>
-}
-
-export type CompletionAssistantMessage = {
-  role: 'assistant'
-  content: string
-  usage: CompletionUsage
-  startedAt?: string
-  completedAt?: string
-  durationMs?: number
-}
-
-export type CompletionToolResult = {
-  name: string
-  result?: unknown
-}
-
-export type CompletionToolResults = {
-  results: Array<CompletionToolResult>
-}
-
-export type CompletionResponseWithTools = {
-  assistantMessage: CompletionAssistantMessage
-  toolCalls?: Array<unknown>
-  toolResults?: {
-    results: Array<CompletionToolResult>
-  }
-  raw?: unknown
-  mode?: 'api' | 'cli'
-}
-
-export type ViewedImage = {
-  viewedImage: {
-    path: string
-    mediaType: string
-    base64?: string
-  }
-}
-
-export type ModelPrice = {
-  provider: string
-  model: string
-  inputPerMTokensUSD: number
-  outputPerMTokensUSD: number
-  cacheReadInputPerMTokensUSD?: number
-  cacheWriteInputPerMTokensUSD?: number
-  cacheWrite1hInputPerMTokensUSD?: number
-  maxInputTokens?: number
-  source?: string
-  currency?: 'USD'
-}
-
-export type ModelUsage = {
-  promptTokens: number
-  completionTokens: number
-  cachedReadInputTokens?: number
-  cacheWriteInputTokens?: number
-  cacheWrite1hInputTokens?: number
-}
-
-export type LoggerConfig = {
-  maxFieldLength: number
-  redactSecrets: boolean
-}
-
-export type StreamingStdio = 'pipe' | 'ignore'
-
-export type CreateTestTempDirOptions = {
-  prefix?: string
-  testName?: string
-  projectRoot?: string
-}
-
-export type VideoProbe = {
-  durationSec: number
-  width: number
-  height: number
-  videoCodec: string
-  hasAudio: boolean
-}
-
-export type FrameSize = {
-  width: number
-  height: number
-}
-
-export type VideoSourceStamp = {
-  sizeBytes: number
-  modifiedMs: number
-}
-
-export type VideoFramePlace =
-  | 'top left'
-  | 'top'
-  | 'top right'
-  | 'left'
-  | 'middle'
-  | 'right'
-  | 'bottom left'
-  | 'bottom'
-  | 'bottom right'
-
-export type VideoFrameBox = {
-  x: number
-  y: number
-  width: number
-  height: number
-}
-
-export type VideoCloseUp = {
-  file: string
-  place: VideoFramePlace
-  box: VideoFrameBox
-  text?: Array<string>
-}
-
-export type VideoStill = {
-  timeSec: number
-  file: string
-  text?: Array<string>
-  closeUps?: Array<VideoCloseUp>
-}
-
-export type VideoSheet = {
-  file: string
-  timesSec: Array<number>
-}
-
-export type VideoTranscriptState = 'done' | 'no-audio' | 'no-speech' | 'not-set-up' | 'failed'
-
-export type VideoTranscriptWord = {
-  startSec: number
-  text: string
-}
-
-export type VideoTranscriptSegment = {
-  startSec: number
-  endSec: number
-  text: string
-  words?: Array<VideoTranscriptWord>
-}
-
-export type VideoTranscript = {
-  state: VideoTranscriptState
-  segments: Array<VideoTranscriptSegment>
-  language?: string
-  file?: string
-}
-
-export type VideoScreenTextState = 'done' | 'not-set-up' | 'failed'
-
-export type VideoScreenText = {
-  state: VideoScreenTextState
-  onEveryScreen: Array<string>
-}
-
-export type VideoSoundState = 'done' | 'no-audio' | 'failed'
-
-export type VideoSoundCueKind = 'silence' | 'sudden' | 'music'
-
-export type VideoSoundCue = {
-  kind: VideoSoundCueKind
-  startSec: number
-  endSec: number
-}
-
-export type VideoSound = {
-  state: VideoSoundState
-  cues: Array<VideoSoundCue>
-  total: number
-}
-
-export type VideoActionKind =
-  | 'tap'
-  | 'long-press'
-  | 'swipe'
-  | 'scroll'
-  | 'type'
-  | 'key'
-  | 'back'
-  | 'open'
-  | 'click'
-  | 'hover'
-  | 'select'
-  | 'fill'
-  | 'drag'
-  | 'wheel'
-
-export type VideoAction = {
-  atSec: number
-  fromSec?: number
-  kind: VideoActionKind
-  ref?: string
-  target?: string
-  x?: number
-  y?: number
-  toX?: number
-  toY?: number
-  text?: string
-  secret?: true
-  ok: boolean
-  error?: string
-}
-
-export type VideoDigestActions = {
-  source: VideoSourceStamp
-  readable: boolean
-  recorder?: string
-  startErrorSec?: number
-  items: Array<VideoAction>
-  outside: number
-  rawCommands?: number
-}
-
-export type VideoTokenEstimate = {
-  overviewTokens: number
-  closerLookTokens: number
-}
-
-export type VideoDigestManifest = {
-  source: VideoSourceStamp
-  probe: VideoProbe
-  stills: Array<VideoStill>
-  sheets: Array<VideoSheet>
-  transcript: VideoTranscript
-  screenText?: {
-    state: VideoScreenTextState
-    onEveryScreen: Array<string>
-  }
-  sound?: {
-    state: VideoSoundState
-    cues: Array<VideoSoundCue>
-    total: number
-  }
-  actions?: {
-    source: VideoSourceStamp
-    readable: boolean
-    recorder?: string
-    startErrorSec?: number
-    items: Array<VideoAction>
-    outside: number
-    rawCommands?: number
-  }
-  tokens: VideoTokenEstimate
-  createdAt: string
-}
-
-export type Comparable = {
-  stills: Array<VideoStill>
-  transcript: VideoTranscript
-  screenText?: {
-    state: VideoScreenTextState
-    onEveryScreen: Array<string>
-  }
-  actions?: {
-    source: VideoSourceStamp
-    readable: boolean
-    recorder?: string
-    startErrorSec?: number
-    items: Array<VideoAction>
-    outside: number
-    rawCommands?: number
-  }
-}
-
-export type Names = {
-  before: string
-  after: string
-}
-
-export type VideoTimelineStill = {
-  kind: 'still'
-  timeSec: number
-  file: string
-  text: Array<string>
-  closeUps: Array<VideoCloseUp>
-}
-
-export type VideoTimelineSpeech = {
-  kind: 'speech'
-  timeSec: number
-  endSec: number
-  text: string
-}
-
-export type VideoTimelineAction = {
-  kind: 'action'
-  timeSec: number
-  action: VideoActionKind
-  target?: string
-  ok: boolean
-}
-
-export type VideoTimelineSound = {
-  kind: 'sound'
-  timeSec: number
-  endSec: number
-  sound: VideoSoundCueKind
-}
-
-export type VideoTimelineEntry =
-  | VideoTimelineStill
-  | VideoTimelineSpeech
-  | VideoTimelineAction
-  | VideoTimelineSound
-
-export type VideoTimelineEntryKind = 'still' | 'speech' | 'action' | 'sound'
-
-export type VideoTimelineState = 'not-started' | 'in-progress' | 'failed' | 'done'
-
-export type VideoDigestStage =
-  | 'probing'
-  | 'picking-frames'
-  | 'making-sheets'
-  | 'transcribing'
-  | 'ready'
-  | 'failed'
-
-export type VideoTimeline = {
-  state: VideoTimelineState
-  stage?: 'probing' | 'picking-frames' | 'making-sheets' | 'transcribing' | 'ready' | 'failed'
-  percent?: number
-  reason?: string
-  durationSec?: number
-  width?: number
-  height?: number
-  language?: string
-  onEveryScreen: Array<string>
-  entries: Array<VideoTimelineEntry>
-}
-
-export type VideoMomentCandidate = {
-  timeSec: number
-  thumb: unknown
-}
-
-export type VideoCloseUpCandidate = VideoMomentCandidate & {
-  closeUpThumb: unknown
-}
-
-export type VideoThumbDims = {
-  width: number
-  height: number
-}
-
-export type VideoThumbCompare = {
-  changedPixels: number
-  pixelChange: number
-}
-
-export type VideoCloseUpPlan = {
-  file: string
-  place: VideoFramePlace
-  box: VideoFrameBox
-}
-
-export type VideoCloseUpCut = {
-  path: string
-  box: VideoFrameBox
-}
-
-export type VideoThumbArea = {
-  x0: number
-  y0: number
-  x1: number
-  y1: number
-  pixels: number
-}
-
-export type VideoCloseUpRule = {
-  maxShare: number
-  perStill: number
-  mostAreas: number
-  joinShare: number
-  padShare: number
-  minPixelShare: number
-  revertSec: number
-  sameShare: number
-}
-
-export type VideoCloseUpsKept = {
-  stills: Array<VideoStill>
-  removed: Array<string>
-  moved: Array<{
-    from: string
-    to: string
-  }>
-}
-
-export type VideoTextLine = {
-  text: string
-  confidence: number
-  x: number
-  y: number
-  w: number
-  h: number
-}
-
-export type VideoTextPage = {
-  file: string
-  lines?: Array<VideoTextLine>
-  error?: string
-}
-
-export type VideoTextReading =
-  | {
-      state: 'done'
-      pages: Array<Array<VideoTextLine>>
-    }
-  | {
-      state: 'not-set-up' | 'failed'
-    }
-  | {
-      state: 'stopped'
-    }
-
-export type VideoTextReaderResult =
-  | {
-      ok: true
-      path: string
-    }
-  | {
-      ok: false
-      state: 'not-set-up' | 'failed' | 'stopped'
-    }
-
-export type VideoScreenTextSplit = {
-  onEveryScreen: Array<string>
-  stills: Array<Array<string>>
-}
-
-export type VideoRecordingStart = {
-  atMs: number
-  errorMs: number
-  seen: boolean
-}
-
-export type VideoActionLog = {
-  version: 1
-  recorder: string
-  startedAt?: string
-  startErrorSec: number
-  startSeen?: boolean
-  actions: Array<VideoAction>
-  rawCommands?: number
-}
-
-export type VideoSoundWindow = {
-  timeSec: number
-  levelDb: number
-  flatness: number
-}
-
-export type VideoSoundReading =
-  | {
-      state: 'done'
-      windows: Array<VideoSoundWindow>
-    }
-  | {
-      state: 'no-audio' | 'failed'
-    }
-  | {
-      state: 'stopped'
-    }
-
-export type VideoSoundRule = {
-  silentDb: number
-  silenceMinSec: number
-  riseDb: number
-  suddenMinDb: number
-  beforeSec: number
-  floorDb: number
-  suddenMaxSec: number
-  quietSec: number
-  musicBlockSec: number
-  steadyDb: number
-  tonalFlatness: number
-  musicMinSec: number
-  musicGapSec: number
-  speechPadSec: number
-}
-
-export type VideoDigestStatus = {
-  stage: VideoDigestStage
-  percent?: number
-  reason?: string
-  tokens?: {
-    overviewTokens: number
-    closerLookTokens: number
-  }
-  durationSec?: number
-  updatedAt: string
-}
-
-export type VideoDigestResult =
-  | {
-      ok: true
-      digestDir: string
-      manifest: VideoDigestManifest
-    }
-  | {
-      ok: false
-      digestDir: string
-      reason: string
-    }
-
-export type VideoSheetLayout = {
-  tileWidth: number
-  tileHeight: number
-  columns: number
-  rows: number
-}
-
-export type VideoLookRequest = {
-  at?: string | number
-  from?: string | number
-  to?: string | number
-  count?: number
-  size?: number
-}
-
-export type VideoLookPlan =
-  | {
-      kind: 'digest'
-    }
-  | {
-      kind: 'still'
-      timeSec: number
-      longEdge: number
-    }
-  | {
-      kind: 'range'
-      timesSec: Array<number>
-    }
-  | {
-      kind: 'refused'
-      reason: string
-    }
-
-export type ViewedVideo = ViewedImage & {
-  times?: Array<string>
-  digest?: string
-  sheets?: Array<string>
-  note?: string
-}
-
-export type VideoCompareChannel = 'screen' | 'actions' | 'said'
-
-export type VideoCompareMoment = {
-  timeSec: number
-  file: string
-  lines: Array<string>
-  keys: Array<string>
-  words: Array<string>
-  actions: Array<string>
-  said: Array<string>
-  status: Array<string>
-}
-
-export type VideoMomentPair = {
-  before: number
-  after: number
-}
-
-export type VideoMomentDifference =
-  | {
-      kind: 'changed'
-      fromPair: number
-      toPair: number
-      onlyBefore: Array<string>
-      onlyAfter: Array<string>
-      picture?: true
-    }
-  | {
-      kind: 'only-before' | 'only-after'
-      stills: Array<number>
-      afterPair?: number
-      text: Array<string>
-    }
-
-export type VideoComparisonOutcome = 'same' | 'differs' | 'nothing-in-common' | 'nothing-to-compare'
-
-export type VideoComparison = {
-  outcome: VideoComparisonOutcome
-  pairs: Array<VideoMomentPair>
-  same: Array<boolean>
-  differences: Array<VideoMomentDifference>
-  channels: Array<VideoCompareChannel>
-  uncompared: Array<string>
-}
-
-export type VideoAt = {
-  root: string
-  rel: string
-  digestHome?: string
-}
-
-export type VideoCompareRequest = {
-  pair?: unknown
-}
-
-export type VideoCompareRow = {
-  before?: number
-  after?: number
-}
-
-export type VideoComparedPair = {
-  before: string
-  after: string
-  same: boolean
-}
-
-export type VideoComparedDifference = {
-  kind: 'changed' | 'only-before' | 'only-after'
-  before: string
-  beforeUntil?: string
-  after: string
-  afterUntil?: string
-  onlyBefore?: Array<string>
-  onlyAfter?: Array<string>
-  picture?: true
-  pair?: number
-}
-
-export type ComparedVideos = ViewedImage & {
-  outcome: VideoComparisonOutcome
-  pairs: Array<VideoComparedPair>
-  differences: Array<VideoComparedDifference>
-  note: string
-}
-
-export type VideoModelFile = {
-  file: string
-  url: string
-  sha256: string
-  bytes: number
-}
-
-export type VideoToolId = 'ffmpeg' | 'ffprobe' | 'whisper' | 'models'
-
-export type VideoToolCheck = {
-  id: VideoToolId
-  present: boolean
-  fix?: string
-}
-
-export type VideoToolsReadiness = {
-  canDigest: boolean
-  canTranscribe: boolean
-  checks: Array<VideoToolCheck>
-}
-
-export type VideoModelDownloadProgress = {
-  receivedBytes: number
-  totalBytes: number
-}
-
-export type VideoInstallableTool = 'ffmpeg' | 'whisper'
-
-export type VideoProbeStream = {
-  codec_type?: string
-  codec_name?: string
-  width?: number
-  height?: number
-  duration?: string
-  disposition?: {
-    attached_pic?: number
-  }
-  side_data_list?: Array<{
-    rotation?: number
-  }>
-  tags?: {
-    rotate?: string
-  }
-}
-
-export type VideoHeardWord = {
-  startSec: number
-  endSec: number
-  text: string
-}
-
-export type VideoUseSource = 'chat-attachment' | 'run-recording' | 'evidence' | 'project-file'
-
-export type VideoUseRoute = 'mcp' | 'api'
-
-export type VideoDigestStageName =
-  | 'probe'
-  | 'analysis'
-  | 'stills'
-  | 'sheets'
-  | 'text'
-  | 'closeUps'
-  | 'transcript'
-  | 'sound'
-
-export type VideoDigestStageTimes = {
-  probe?: number
-  analysis?: number
-  stills?: number
-  sheets?: number
-  text?: number
-  closeUps?: number
-  transcript?: number
-  sound?: number
-}
-
-export type VideoDigestFailureCode =
-  | 'not-found'
-  | 'no-ffmpeg'
-  | 'unreadable'
-  | 'no-frames'
-  | 'timed-out'
-  | 'stopped'
-  | 'no-sheet'
-  | 'other'
-
-export type VideoDigestCounts = {
-  stills: number
-  sheets: number
-  closeUps: number
-  transcriptSegments: number
-  actions: number
-  soundCues: number
-}
-
-export type VideoDigestOutcomes = {
-  noAudio: boolean
-  noSpeech: boolean
-  failed?:
-    | 'not-found'
-    | 'no-ffmpeg'
-    | 'unreadable'
-    | 'no-frames'
-    | 'timed-out'
-    | 'stopped'
-    | 'no-sheet'
-    | 'other'
-}
-
-export type VideoDigestBuiltDraft = {
-  kind: 'digest-built'
-  videoHash?: string
-  source?: 'chat-attachment' | 'run-recording' | 'evidence' | 'project-file'
-  durationSec?: number
-  width?: number
-  height?: number
-  fileBytes?: number
-  totalMs: number
-  stagesMs: VideoDigestStageTimes
-  counts?: {
-    stills: number
-    sheets: number
-    closeUps: number
-    transcriptSegments: number
-    actions: number
-    soundCues: number
-  }
-  outcomes: VideoDigestOutcomes
-  readTokens?: number
-  closerLookTokens?: number
-}
-
-export type VideoDigestReusedDraft = {
-  kind: 'digest-reused'
-  videoHash: string
-  source?: 'chat-attachment' | 'run-recording' | 'evidence' | 'project-file'
-  durationSec?: number
-}
-
-export type VideoReadTool = 'viewVideo' | 'readFile' | 'viewImage' | 'readPaths'
-
-export type VideoReadTake = 'overview' | 'at' | 'range' | 'digest-file'
-
-export type VideoDigestFileKind =
-  | 'digest'
-  | 'transcript'
-  | 'manifest'
-  | 'sheet'
-  | 'still'
-  | 'close-up'
-  | 'closer'
-  | 'other'
-
-export type VideoReadImageKind = 'sheet' | 'still' | 'close-up' | 'range'
-
-export type VideoReadImage = {
-  kind: VideoReadImageKind
-  tokens: number
-}
-
-export type VideoReadAsked = 'at' | 'from' | 'to' | 'count' | 'size'
-
-export type VideoReadDraft = {
-  kind: 'read'
-  observed: 'call'
-  tool: VideoReadTool
-  take: VideoReadTake
-  videoHash?: string
-  durationSec?: number
-  asked: Array<VideoReadAsked>
-  count?: number
-  size?: number
-  digestFile?:
-    | 'digest'
-    | 'transcript'
-    | 'manifest'
-    | 'sheet'
-    | 'still'
-    | 'close-up'
-    | 'closer'
-    | 'other'
-  images: Array<VideoReadImage>
-  textTokens: number
-}
-
-export type VideoStagedFiles = {
-  digest: number
-  transcript: number
-  sheets: number
-  stills: number
-  closeUps: number
-  other: number
-}
-
-export type VideoStagedDraft = {
-  kind: 'staged'
-  observed: 'staged-only'
-  videoHash: string
-  durationSec?: number
-  files: VideoStagedFiles
-  overviewTokens: number
-  stillTokens: number
-}
-
-export type VideoUseTokens = {
-  uncachedInput: number
-  cacheRead: number
-  cacheWrite: number
-  output: number
-}
-
-export type VideoRunUsageDraft = {
-  kind: 'run-usage'
-  observed: 'staged-only'
-  usage: VideoUseTokens
-}
-
-export type VideoTurnCarry = 'attached-video' | 'digest-image'
-
-export type VideoTurnUsageDraft = {
-  kind: 'turn-usage'
-  observed: 'turn'
-  turn: number
-  carries: VideoTurnCarry
-  imageTokens: number
-  firstSend: boolean
-  usage: VideoUseTokens
-}
-
-export type VideoUseDraft =
-  | VideoDigestBuiltDraft
-  | VideoDigestReusedDraft
-  | VideoReadDraft
-  | VideoStagedDraft
-  | VideoRunUsageDraft
-  | VideoTurnUsageDraft
-
-export type VideoUseKind =
-  | 'digest-built'
-  | 'digest-reused'
-  | 'read'
-  | 'staged'
-  | 'run-usage'
-  | 'turn-usage'
-
-export type VideoUseStamp = {
-  at: number
-  route?: 'mcp' | 'api'
-  agent?: string
-  provider?: string
-  model?: string
-  projectId?: string
-  runId?: string
-  chatContextId?: string
-}
-
-export type VideoUse = VideoUseDraft & VideoUseStamp
-
-export type VideoUseQuery = {
-  sinceDays?: number
-  kind?: 'digest-built' | 'digest-reused' | 'read' | 'staged' | 'run-usage' | 'turn-usage'
-  videoHash?: string
-  agent?: string
-  limit?: number
-}
-
-export type VideoUseCount = {
-  key: string
-  count: number
-}
-
-export type VideoUseSpread = {
-  median: number
-  p95: number
-  max: number
-}
-
-export type VideoRead = {
-  videoHash: string
-  agent: string
-  model?: string
-  durationSec?: number
-  calls: number
-  tokens: number
-  costUsd?: number
-  at: number
-}
-
-export type VideoUseVideoStats = {
-  videoHash: string
-  durationSec?: number
-  reads: number
-  calls: number
-  tokens: number
-  costUsd?: number
-  maxReadCostUsd?: number
-  builds: number
-  reuses: number
-  staged: number
-  lastAt: number
-}
-
-export type VideoUseDurationStats = {
-  bucket: string
-  reads: number
-  tokens: VideoUseSpread
-  costUsd?: {
-    median: number
-    p95: number
-    max: number
-  }
-  unpriced: number
-}
-
-export type VideoUseAgentStats = {
-  key: string
-  reads: number
-  calls: number
-  tokens: number
-  costUsd?: number
-  unpriced: number
-  overThreshold: number
-}
-
-export type VideoUseOpened = {
-  stills: number
-  closeUps: number
-  sheets: number
-  ranges: number
-}
-
-export type VideoUseBuildStats = {
-  built: number
-  reused: number
-  failed: number
-  msPerVideoMinute?: {
-    median: number
-    p95: number
-    max: number
-  }
-  stagesMsPerVideoMinute: Array<{
-    stage: VideoDigestStageName
-    median: number
-  }>
-  failures: Array<VideoUseCount>
-}
-
-export type VideoUseTurnStats = {
-  turns: number
-  usage: VideoUseTokens
-  costUsd?: number
-  unpriced: number
-  uncachedImageResends: number
-}
-
-export type VideoUseStagedStats = {
-  videos: number
-  runs: number
-  overviewTokens: number
-  stillTokens: number
-  runUsage: VideoUseTokens
-  runCostUsd?: number
-  note: string
-}
-
-export type VideoUseStats = {
-  since: number
-  until: number
-  total: number
-  byKind: Array<VideoUseCount>
-  thresholdUsd: number
-  thresholdMaxMinutes: number
-  reads: number
-  overThreshold: number
-  unpriced: number
-  priceNote?: string
-  videos: Array<VideoUseVideoStats>
-  durations: Array<VideoUseDurationStats>
-  agents: Array<VideoUseAgentStats>
-  opened: VideoUseOpened
-  apiTurns: VideoUseTurnStats
-  builds: VideoUseBuildStats
-  staged: VideoUseStagedStats
-}
-
 export type PendingActionStatus = 'pending' | 'approved' | 'denied' | 'expired'
 
 export type ToolAskPayload = {
@@ -2649,6 +1585,1402 @@ export type ApiChatTurnMark = {
 
 export type CompactChatNowOutcome = 'compacted' | 'nothing-needed' | 'busy' | 'cancelled' | 'failed'
 
+export type CompletionMessageRole = 'system' | 'user' | 'assistant' | 'tool'
+
+export type ProcessManagerTriggerKind = 'triage' | 'permission' | 'diagnose' | 'pre-read'
+
+export type ProcessParkReason =
+  | 'gate'
+  | 'step-failed'
+  | 'step-waiting'
+  | 'budget-spent'
+  | 'time-spent'
+  | 'questions-spent'
+  | 'step-unchecked'
+  | 'step-errored'
+  | 'turn-limit'
+  | 'spend-limit'
+  | 'loop-exhausted'
+  | 'no-steps'
+  | 'unknown-step'
+  | 'waiting-on-blockers'
+  | 'waiting-on-work'
+  | 'integration-failed'
+  | 'waiting-on-checkout'
+
+export type ProcessCirclingSignal = 'no-change' | 'flip-flop' | 'repeated' | 'again'
+
+export type ProcessCirclingRepeat = {
+  action: string
+  count: number
+}
+
+export type ProcessCircling = {
+  summary: string
+  signals: Array<ProcessCirclingSignal>
+  ranOut: boolean
+  turnsUsed?: number
+  maxTurns?: number
+  changed?: boolean
+  repeatedActions?: Array<ProcessCirclingRepeat>
+  flipFlopFiles?: Array<string>
+  sameFailures?: Array<string>
+  streak: number
+  afterRaise?: true
+  afterRetry?: true
+  afterManager?: true
+  tip?: string
+  at: number
+}
+
+export type ProcessHandoverToolResult = {
+  tool: string
+  calls: number
+  result?: string
+}
+
+export type ProcessStepHandover = {
+  said?: Array<string>
+  wrote?: Array<string>
+  tools?: Array<ProcessHandoverToolResult>
+  leftOpen?: Array<string>
+  running?: Array<string>
+}
+
+export type ProcessManagerChecksFacts = {
+  entryId: string
+  checkedSha?: string
+  baseSha?: string
+  newFailures: Array<string>
+  newFailureSuites: number
+  atBase: Array<string>
+  notCompared: Array<string>
+  relatedOnly?: true
+}
+
+export type ProcessManagerBriefAnswer = {
+  choice: string
+  label: string
+  detail: string
+  recovery?: string
+  personOnly?: true
+  suggestedTurns?: number
+}
+
+export type ProcessResumeChoice =
+  | 'continue'
+  | 'retry'
+  | 'abandon'
+  | 'approve'
+  | 'request-changes'
+  | 'reject'
+  | 'allow'
+  | 'allow-site'
+  | 'resolved'
+  | 'more-info'
+  | 'update-base'
+  | 'resolve-base-conflict'
+  | 'change-proof'
+  | 'send-to-developer'
+  | 'send-to-code-review'
+  | 'recheck'
+  | 'close-unmerged'
+  | 'accept-dropped-change'
+  | 'accept-with-follow-ups'
+  | 'split-follow-up'
+  | 'recapture'
+  | 'retry-when-clean'
+  | 'defer'
+  | 'decline'
+
+export type ProcessManagerCondition =
+  | {
+      kind: 'machine-load'
+      below: number
+    }
+  | {
+      kind: 'sandbox-ready'
+      cli?: string
+    }
+  | {
+      kind: 'check-line-free'
+      projectId: string
+    }
+  | {
+      kind: 'branch-merged'
+      projectId: string
+      branch: string
+      into: string
+      sha: string
+    }
+  | {
+      kind: 'after'
+      at: number
+    }
+
+export type ProcessManagerDependency =
+  | {
+      kind: 'run'
+      runId: string
+    }
+  | {
+      kind: 'feature-request'
+      requestId: string
+      projectId?: string
+    }
+  | {
+      kind: 'base-fix'
+      sha: string
+    }
+  | {
+      kind: 'stop-cause'
+      key: string
+      runId: string
+      detail: string
+    }
+  | ProcessManagerCondition
+
+export type ProcessManagerOpenBaseFix =
+  | {
+      kind: 'run'
+      runId: string
+    }
+  | {
+      kind: 'base-fix'
+      sha: string
+    }
+
+export type ProcessManagerDiagnosisAnswer =
+  | {
+      move: 'answer-park'
+      choice: 'resolved' | 'update-base'
+    }
+  | {
+      move: 'hold'
+      dependsOn: ProcessManagerOpenBaseFix
+    }
+
+export type ProcessManagerCauseKind = 'file' | 'base' | 'api'
+
+export type ProcessManagerCauseElsewhere = {
+  projectId: string
+  kind: ProcessManagerCauseKind
+  missing: string
+  evidence: string
+  path?: string
+}
+
+export type ProcessManagerBriefCard = {
+  kind: 'brief'
+  mode: 'triage' | 'diagnose' | 'pre-read'
+  runId: string
+  parkedAt: number
+  stepName: string
+  reason: ProcessParkReason
+  message: string
+  circling?: {
+    summary: string
+    signals: Array<ProcessCirclingSignal>
+    ranOut: boolean
+    turnsUsed?: number
+    maxTurns?: number
+    changed?: boolean
+    repeatedActions?: Array<ProcessCirclingRepeat>
+    flipFlopFiles?: Array<string>
+    sameFailures?: Array<string>
+    streak: number
+    afterRaise?: true
+    afterRetry?: true
+    afterManager?: true
+    tip?: string
+    at: number
+  }
+  stuck?: {
+    kind: StuckSignalKind
+    toolName: string
+    count: number
+    action: string
+    error?: string
+    reason: string
+    key: string
+  }
+  handover?: {
+    said?: Array<string>
+    wrote?: Array<string>
+    tools?: Array<ProcessHandoverToolResult>
+    leftOpen?: Array<string>
+    running?: Array<string>
+  }
+  failed: Array<string>
+  checks?: {
+    entryId: string
+    checkedSha?: string
+    baseSha?: string
+    newFailures: Array<string>
+    newFailureSuites: number
+    atBase: Array<string>
+    notCompared: Array<string>
+    relatedOnly?: true
+  }
+  answers: Array<ProcessManagerBriefAnswer>
+  diagnosisAnswer?:
+    | {
+        move: 'answer-park'
+        choice: 'resolved' | 'update-base'
+      }
+    | {
+        move: 'hold'
+        dependsOn: ProcessManagerOpenBaseFix
+      }
+  causeElsewhere?: {
+    projectId: string
+    kind: ProcessManagerCauseKind
+    missing: string
+    evidence: string
+    path?: string
+  }
+  tried: Array<string>
+  triesUsed: number
+  triesMax: number
+}
+
+export type ProcessRunModel = {
+  runner: 'cli' | 'api'
+  cli?: string
+  model?: string
+  effort?: string
+}
+
+export type ProcessRetryMode = 'continue' | 'fresh'
+
+export type ProcessTurnLimit = {
+  limitTurns: boolean
+  maxTurns: number
+}
+
+export type ProcessManagerRefusalKind =
+  | 'stop-run'
+  | 'drop-feature'
+  | 'process-change'
+  | 'model-not-allowed'
+  | 'persons-call'
+  | 'rule'
+
+export type ProcessManagerNeverKind =
+  | 'stop-run'
+  | 'drop-feature'
+  | 'process-change'
+  | 'persons-call'
+
+export type ProcessManagerMove =
+  | {
+      kind: 'read'
+    }
+  | {
+      kind: 'remember'
+    }
+  | {
+      kind: 'switch-model'
+      to: ProcessRunModel
+      login?: string
+    }
+  | {
+      kind: 'answer-park'
+      choice: string
+      note?: string
+      retryMode?: 'continue' | 'fresh'
+      turnLimit?: {
+        limitTurns: boolean
+        maxTurns: number
+      }
+      recovery?: string
+    }
+  | {
+      kind: 'stage-rerun'
+      stepId: string
+    }
+  | {
+      kind: 'withdraw-change'
+      changeId: string
+    }
+  | {
+      kind: 'resolve-needs-you'
+      resolution: 'resolved' | 'deferred'
+      storyId?: string
+    }
+  | {
+      kind: 'commit'
+      branch?: string
+    }
+  | {
+      kind: 'note'
+      storyId: string
+      featureId?: string
+    }
+  | {
+      kind: 'hold'
+    }
+  | {
+      kind: 'fix-inline'
+      projectId: string
+    }
+  | {
+      kind: 'request-from-project'
+      projectId: string
+    }
+  | {
+      kind: 'escalate'
+    }
+  | {
+      kind: 'pre-read'
+    }
+  | {
+      kind: 'finding'
+    }
+  | {
+      kind: 'prepare'
+    }
+  | {
+      kind: 'never'
+      refusal: ProcessManagerNeverKind
+    }
+
+export type ProcessManagerInterventionOutcome = 'pending' | 'settled' | 'failed' | 'reversed'
+
+export type ProcessManagerIntervention = {
+  id: string
+  at: number
+  runId: string
+  parkedAt: number
+  signature: string
+  stepId?: string
+  tool: string
+  move:
+    | 'read'
+    | 'remember'
+    | 'switch-model'
+    | 'answer-park'
+    | 'stage-rerun'
+    | 'withdraw-change'
+    | 'resolve-needs-you'
+    | 'commit'
+    | 'note'
+    | 'hold'
+    | 'fix-inline'
+    | 'request-from-project'
+    | 'escalate'
+    | 'pre-read'
+    | 'finding'
+    | 'prepare'
+    | 'never'
+  what: string
+  why: string
+  result?: string
+  outcome: ProcessManagerInterventionOutcome
+  actionKey: string
+  targetKey: string
+  changeId?: string
+}
+
+export type ProcessManagerInterventionCard = {
+  kind: 'intervention'
+  intervention: ProcessManagerIntervention
+  stepName?: string
+}
+
+export type ProcessManagerParkToken = {
+  runId: string
+  parkedAt: number
+}
+
+export type ProcessManagerNeedsYouFinding = {
+  itemId: string
+  finding: string
+  recommendation: string
+}
+
+export type ProcessManagerPreRead = {
+  runId: string
+  parkedAt: number
+  at: number
+  summary: string
+  items: Array<ProcessManagerNeedsYouFinding>
+}
+
+export type ProcessManagerPreReadCard = {
+  kind: 'pre-read'
+  preRead: ProcessManagerPreRead
+}
+
+export type ProcessManagerEscalationReason =
+  | 'credentials'
+  | 'permission'
+  | 'spend'
+  | 'scope'
+  | 'destructive'
+  | 'repeated-failure'
+  | 'guard-limit'
+  | 'out-of-turns'
+  | 'judgement'
+  | 'no-decision'
+  | 'not-started'
+  | 'circling'
+  | 'cross-project'
+  | 'budget'
+
+export type ProcessParkAction = ProcessResumeChoice | 'delegate' | 'recover'
+
+export type ProcessManagerAnswer = {
+  choice: ProcessParkAction
+  label?: string
+  note?: string
+  why?: string
+  recovery?: string
+  turnLimit?: {
+    limitTurns: boolean
+    maxTurns: number
+  }
+}
+
+export type ProcessManagerMoreTries = {
+  verdict: 'helps' | 'pointless'
+  why: string
+}
+
+export type ProcessManagerActFinding = {
+  kind: 'act'
+  did: string
+  why: string
+  at: number
+}
+
+export type ProcessManagerEvidenceKind =
+  | 'commit'
+  | 'file'
+  | 'step'
+  | 'run'
+  | 'story'
+  | 'feature'
+  | 'log'
+  | 'url'
+
+export type ProcessManagerEvidenceLink = {
+  kind: ProcessManagerEvidenceKind
+  ref: string
+  label?: string
+}
+
+export type ProcessManagerAskFinding = {
+  kind: 'ask'
+  question: string
+  readyAnswer: string
+  options: Array<string>
+  recommendation: string
+  evidence: Array<ProcessManagerEvidenceLink>
+  at: number
+}
+
+export type ProcessManagerAlreadyBuiltFinding = {
+  kind: 'already-built'
+  evidence: Array<ProcessManagerEvidenceLink>
+  dropSuggestion: string
+  at: number
+}
+
+export type ProcessManagerFinding =
+  | ProcessManagerActFinding
+  | ProcessManagerAskFinding
+  | ProcessManagerAlreadyBuiltFinding
+
+export type ProcessManagerEscalation = {
+  runId: string
+  parkedAt: number
+  at: number
+  signature: string
+  why:
+    | 'credentials'
+    | 'permission'
+    | 'spend'
+    | 'scope'
+    | 'destructive'
+    | 'repeated-failure'
+    | 'guard-limit'
+    | 'out-of-turns'
+    | 'judgement'
+    | 'no-decision'
+    | 'not-started'
+    | 'circling'
+    | 'cross-project'
+    | 'budget'
+  what: string
+  found: string
+  tried: Array<string>
+  recommendation: string
+  recommendedChoice?: ProcessResumeChoice | 'delegate' | 'recover'
+  answers?: Array<ProcessManagerAnswer>
+  hostAnswers?: true
+  moreTries?: {
+    verdict: 'helps' | 'pointless'
+    why: string
+  }
+  startError?: string
+  handover?: {
+    said?: Array<string>
+    wrote?: Array<string>
+    tools?: Array<ProcessHandoverToolResult>
+    leftOpen?: Array<string>
+    running?: Array<string>
+  }
+  finding?: ProcessManagerActFinding | ProcessManagerAskFinding | ProcessManagerAlreadyBuiltFinding
+}
+
+export type ProcessManagerEscalationCard = {
+  kind: 'escalation'
+  escalation: ProcessManagerEscalation
+}
+
+export type ProcessFullAutoStopKind =
+  | 'plan-gate'
+  | 'sign-off'
+  | 'checks'
+  | 'unchanged-fix'
+  | 'agent-lost'
+  | 'blocker'
+  | 'permission'
+  | 'turn-limit'
+  | 'other'
+
+export type ProcessIntegrationMode = 'merge' | 'squash' | 'pull-request'
+
+export type ProcessFullAutoFiling = {
+  projectId?: string
+  title: string
+  why: string
+  kind: 'tooling' | 'base-failure' | 'cross-project'
+}
+
+export type ProcessFullAutoHandFinish = {
+  toStepId: string
+  commit: string
+}
+
+export type ProcessFullAutoAnswer = {
+  choice: ProcessParkAction
+  label?: string
+  note?: string
+  integration?: 'merge' | 'squash' | 'pull-request'
+  retryMode?: 'continue' | 'fresh'
+  questionAnswers?: {
+    [key: string]: string
+  }
+  file?: Array<ProcessFullAutoFiling>
+  handFinish?: {
+    toStepId: string
+    commit: string
+  }
+}
+
+export type ProcessFullAutoTrigger =
+  | 'security'
+  | 'contract'
+  | 'expectation'
+  | 'destructive'
+  | 'dependency'
+  | 'cost'
+
+export type ProcessFullAutoTriggerCheck = {
+  trigger: ProcessFullAutoTrigger
+  fired: boolean
+  rule: string
+  evidence: Array<string>
+  judged?: true
+}
+
+export type ProcessFullAutoDecision =
+  | {
+      kind: 'act'
+      stopKind: ProcessFullAutoStopKind
+      answer: ProcessFullAutoAnswer
+      why: string
+      checks: Array<ProcessFullAutoTriggerCheck>
+      evidence: Array<string>
+    }
+  | {
+      kind: 'escalate'
+      stopKind: ProcessFullAutoStopKind
+      trigger: ProcessFullAutoTrigger
+      why: string
+      checks: Array<ProcessFullAutoTriggerCheck>
+      recommended?: {
+        choice: ProcessParkAction
+        label?: string
+        note?: string
+        integration?: 'merge' | 'squash' | 'pull-request'
+        retryMode?: 'continue' | 'fresh'
+        questionAnswers?: {
+          [key: string]: string
+        }
+        file?: Array<ProcessFullAutoFiling>
+        handFinish?: {
+          toStepId: string
+          commit: string
+        }
+      }
+    }
+  | {
+      kind: 'judgement'
+      stopKind: ProcessFullAutoStopKind
+      why: string
+      checks: Array<ProcessFullAutoTriggerCheck>
+    }
+
+export type ProcessGroupResumeChoice =
+  | 'bring-in-pushed'
+  | 'retry-leg'
+  | 'skip-leg'
+  | 'retry-rebuild'
+  | 'skip-rebuild'
+  | 'retry-package-publish'
+  | 'skip-package-publish'
+  | 'retry-integration'
+  | 'retry-sign-off'
+  | 'refresh-contract'
+  | 'recheck-contract'
+  | 'retry-new-project'
+  | 'retry-plan-merge'
+  | 'abandon'
+
+export type ProcessFullAutoGroupAnswer = {
+  choice: ProcessGroupResumeChoice
+  label?: string
+  note?: string
+}
+
+export type ProcessFullAutoRecord = {
+  stopKind: ProcessFullAutoStopKind
+  decision: 'act' | 'escalate' | 'judgement'
+  answer?: {
+    choice: ProcessParkAction
+    label?: string
+    note?: string
+    integration?: 'merge' | 'squash' | 'pull-request'
+    retryMode?: 'continue' | 'fresh'
+    questionAnswers?: {
+      [key: string]: string
+    }
+    file?: Array<ProcessFullAutoFiling>
+    handFinish?: {
+      toStepId: string
+      commit: string
+    }
+  }
+  trigger?: 'security' | 'contract' | 'expectation' | 'destructive' | 'dependency' | 'cost'
+  why: string
+  evidence: Array<string>
+  checks: Array<ProcessFullAutoTriggerCheck>
+  targetKey: string
+  groupAnswer?: {
+    choice: ProcessGroupResumeChoice
+    label?: string
+    note?: string
+  }
+}
+
+export type ProcessManagerFullAutoCard = {
+  kind: 'full-auto'
+  actionId: string
+  runId: string
+  parkedAt: number
+  at: number
+  record: ProcessFullAutoRecord
+}
+
+export type ProcessManagerChatCard =
+  | ProcessManagerBriefCard
+  | ProcessManagerInterventionCard
+  | ProcessManagerPreReadCard
+  | ProcessManagerEscalationCard
+  | ProcessManagerFullAutoCard
+
+export type ChatOpenChangesCard = {
+  kind: 'unfit' | 'waiting'
+  runId: string
+  projectId: string
+  chatContextId: string
+  since: number
+  fileCount: number
+  changedCount?: number
+}
+
+export type ChatOpenQuestionsCard = {
+  projectId: string
+  storyId: string
+  featureIds?: Array<string>
+}
+
+export type CompletionStopCause = 'overseer' | 'provider' | 'agent' | 'turns' | 'limit'
+
+export type CompletionStopNotice = {
+  cause: CompletionStopCause
+  featureTitle?: string
+  reason: string
+  raw?: string
+  turnLimit?: number
+  repeats?: number
+}
+
+export type CompletionMessageBase = {
+  role: CompletionMessageRole
+  id?: string
+  content: string
+  startedAt: string
+  completedAt: string
+  durationMs: number
+  answersHandoffFrom?: string
+  managerCard?:
+    | ProcessManagerBriefCard
+    | ProcessManagerInterventionCard
+    | ProcessManagerPreReadCard
+    | ProcessManagerEscalationCard
+    | ProcessManagerFullAutoCard
+  openChangesCard?: {
+    kind: 'unfit' | 'waiting'
+    runId: string
+    projectId: string
+    chatContextId: string
+    since: number
+    fileCount: number
+    changedCount?: number
+  }
+  openQuestionsCard?: {
+    projectId: string
+    storyId: string
+    featureIds?: Array<string>
+  }
+  needsYouAt?: string
+  needsYouClosedAt?: string
+  stopNotice?: {
+    cause: CompletionStopCause
+    featureTitle?: string
+    reason: string
+    raw?: string
+    turnLimit?: number
+    repeats?: number
+  }
+}
+
+export type CompletionSystemMessage = {
+  role: CompletionMessageRole & 'system'
+  id?: string
+  content: string
+  startedAt: string
+  completedAt: string
+  durationMs: number
+  answersHandoffFrom?: string
+  managerCard?:
+    | ProcessManagerBriefCard
+    | ProcessManagerInterventionCard
+    | ProcessManagerPreReadCard
+    | ProcessManagerEscalationCard
+    | ProcessManagerFullAutoCard
+  openChangesCard?: {
+    kind: 'unfit' | 'waiting'
+    runId: string
+    projectId: string
+    chatContextId: string
+    since: number
+    fileCount: number
+    changedCount?: number
+  }
+  openQuestionsCard?: {
+    projectId: string
+    storyId: string
+    featureIds?: Array<string>
+  }
+  needsYouAt?: string
+  needsYouClosedAt?: string
+  stopNotice?: {
+    cause: CompletionStopCause
+    featureTitle?: string
+    reason: string
+    raw?: string
+    turnLimit?: number
+    repeats?: number
+  }
+  error?: string
+}
+
+export type CompletionImage = {
+  base64?: string
+  mediaType?: string
+  url?: string
+}
+
+export type ChatAppNoteRectSpace = 'app-viewport' | 'media-px' | 'page-pt'
+
+export type ChatAppNoteRect = {
+  x: number
+  y: number
+  width: number
+  height: number
+  space: ChatAppNoteRectSpace
+}
+
+export type ChatAppElementDetails = {
+  tag?: string
+  id?: string
+  classes?: Array<string>
+  text?: string
+  styles?: {
+    [key: string]: string
+  }
+  component?: {
+    name: string
+    stack?: Array<string>
+  }
+}
+
+export type ChatAppNoteMomentPage = {
+  url: string
+  title?: string
+}
+
+export type ChatAppNoteMomentTarget = {
+  kind: 'moment'
+  timeSec: number
+  rect?: {
+    x: number
+    y: number
+    width: number
+    height: number
+    space: ChatAppNoteRectSpace
+  }
+  page?: {
+    url: string
+    title?: string
+  }
+}
+
+export type ChatAppNoteLinesTarget = {
+  kind: 'lines'
+  startLine: number
+  endLine: number
+  quote?: string
+  selection?: string
+}
+
+export type ChatAppNoteTarget =
+  | {
+      kind: 'element'
+      selector: string
+      outerHtml: string
+      rect?: {
+        x: number
+        y: number
+        width: number
+        height: number
+        space: ChatAppNoteRectSpace
+      }
+      details?: {
+        tag?: string
+        id?: string
+        classes?: Array<string>
+        text?: string
+        styles?: {
+          [key: string]: string
+        }
+        component?: {
+          name: string
+          stack?: Array<string>
+        }
+      }
+    }
+  | {
+      kind: 'area'
+      rect: ChatAppNoteRect
+      page?: number
+      wholePage?: true
+    }
+  | ChatAppNoteMomentTarget
+  | ChatAppNoteLinesTarget
+
+export type ChatAppNotePageSource = {
+  kind: 'app' | 'website'
+  url?: string
+  title?: string
+}
+
+export type ChatAppNoteOverseerSource = {
+  kind: 'overseer'
+  path: string
+  title: string
+}
+
+export type ChatAppNoteMedia = 'image' | 'video' | 'document' | 'html'
+
+export type ChatAppNoteAttachmentSource = {
+  kind: 'attachment'
+  file: string
+  media: ChatAppNoteMedia
+  title?: string
+}
+
+export type ChatAppNoteSource =
+  | ChatAppNotePageSource
+  | ChatAppNoteOverseerSource
+  | ChatAppNoteAttachmentSource
+
+export type ChatAppNoteAuthor = 'person' | 'agent'
+
+export type ChatAppNoteKind = 'pick' | 'mark' | 'capture'
+
+export type ChatAppNote = {
+  id: string
+  projectId?: string
+  groupId?: string
+  view?: string
+  params?: {
+    [key: string]: string
+  }
+  comment: string
+  targets: Array<ChatAppNoteTarget>
+  screenshotFile?: string
+  source?: ChatAppNotePageSource | ChatAppNoteOverseerSource | ChatAppNoteAttachmentSource
+  author?: 'person' | 'agent'
+  kind?: 'pick' | 'mark' | 'capture'
+}
+
+export type RecordingStreamName =
+  | 'video'
+  | 'console'
+  | 'network'
+  | 'errors'
+  | 'dom'
+  | 'diagnostics'
+  | 'pages'
+
+export type RecordingSource =
+  | {
+      kind: 'overseer'
+      path: string
+      title: string
+      projectId?: string
+    }
+  | {
+      kind: 'app'
+      projectId: string
+      url: string
+      title?: string
+    }
+  | {
+      kind: 'website'
+      url: string
+      title?: string
+    }
+  | {
+      kind: 'agent-session'
+      sessionId: string
+      projectId?: string
+      url?: string
+    }
+  | {
+      kind: 'browser'
+      sessionId: string
+      url: string
+      title?: string
+    }
+
+export type ChatRecordingRef = {
+  clip: string | unknown
+  bundle: string
+  streams: Array<RecordingStreamName>
+  ticked: Array<RecordingStreamName>
+  source?:
+    | {
+        kind: 'overseer'
+        path: string
+        title: string
+        projectId?: string
+      }
+    | {
+        kind: 'app'
+        projectId: string
+        url: string
+        title?: string
+      }
+    | {
+        kind: 'website'
+        url: string
+        title?: string
+      }
+    | {
+        kind: 'agent-session'
+        sessionId: string
+        projectId?: string
+        url?: string
+      }
+    | {
+        kind: 'browser'
+        sessionId: string
+        url: string
+        title?: string
+      }
+  durationSec?: number
+}
+
+export type ChatBackgroundJobResult = {
+  jobId: string
+  toolName: string
+  toolCallId?: string
+  status: 'succeeded' | 'failed'
+  tookMs: number
+}
+
+export type CompletionUserMessage = {
+  role: CompletionMessageRole & 'user'
+  id?: string
+  content: string
+  startedAt: string
+  completedAt: string
+  durationMs: number
+  answersHandoffFrom?: string
+  managerCard?:
+    | ProcessManagerBriefCard
+    | ProcessManagerInterventionCard
+    | ProcessManagerPreReadCard
+    | ProcessManagerEscalationCard
+    | ProcessManagerFullAutoCard
+  openChangesCard?: {
+    kind: 'unfit' | 'waiting'
+    runId: string
+    projectId: string
+    chatContextId: string
+    since: number
+    fileCount: number
+    changedCount?: number
+  }
+  openQuestionsCard?: {
+    projectId: string
+    storyId: string
+    featureIds?: Array<string>
+  }
+  needsYouAt?: string
+  needsYouClosedAt?: string
+  stopNotice?: {
+    cause: CompletionStopCause
+    featureTitle?: string
+    reason: string
+    raw?: string
+    turnLimit?: number
+    repeats?: number
+  }
+  files?: Array<string>
+  images?: Array<CompletionImage>
+  appNotes?: Array<ChatAppNote>
+  recordings?: Array<ChatRecordingRef>
+  handoffFrom?: string
+  startsContext?: true
+  backgroundResults?: Array<ChatBackgroundJobResult>
+  restartedAfter?: {
+    cause: CompletionStopCause
+    featureTitle?: string
+    reason: string
+    raw?: string
+    turnLimit?: number
+    repeats?: number
+  }
+  requestOnly?: boolean
+  closingContextKept?: string
+}
+
+export type CompletionPromptPrefixParts = {
+  sharedTools: string
+  specificTools: string
+  system: string
+  systemTail?: string
+  sharedToolsTokens: number
+  prefixTokens: number
+}
+
+export type CompletionPromptPrefixWarmth = {
+  part: 'prefix' | 'shared-tools'
+  sinceMs: number
+}
+
+export type CompletionPromptPrefix = CompletionPromptPrefixParts & {
+  warm?: {
+    part: 'prefix' | 'shared-tools'
+    sinceMs: number
+  }
+}
+
+export type CompletionRequestShape = {
+  items: number
+  images: number
+  firstChangedItem?: number
+  fixedChanged?: true
+  prefix?: CompletionPromptPrefixParts & {
+    warm?: {
+      part: 'prefix' | 'shared-tools'
+      sinceMs: number
+    }
+  }
+}
+
+export type UsageTokenField = 'input' | 'output' | 'cacheRead' | 'cacheWrite'
+
+export type UsageTokenFieldStatus = 'reported' | 'derived' | 'unavailable'
+
+export type UsageTokenFields = {
+  input: UsageTokenFieldStatus
+  output: UsageTokenFieldStatus
+  cacheRead: UsageTokenFieldStatus
+  cacheWrite: UsageTokenFieldStatus
+}
+
+export type PriceSource = 'provider-reported' | 'price-table' | 'unknown'
+
+export type UsageCompletenessReason =
+  | 'cursor-acp-no-usage'
+  | 'usage-not-reported'
+  | 'interrupted'
+  | 'fallback-model'
+  | 'stream-without-final'
+  | 'estimated-usage'
+  | 'turn-usage-only'
+  | 'counter-decreased'
+  | 'first-request-not-counted'
+  | 'output-not-reported'
+  | 'cache-not-reported'
+
+export type ModelSpend = {
+  provider: string
+  model: string
+  label?: string
+  billing: BillingBasis
+  inputTokens: number
+  outputTokens: number
+  cacheReadTokens: number
+  cacheWriteTokens: number
+  costUsd?: number
+  listCostUsd?: number
+  outputTokensNotReported?: true
+  tokensNotReported?: true
+  tokenFields?: {
+    input?: 'reported' | 'derived' | 'unavailable'
+    output?: 'reported' | 'derived' | 'unavailable'
+    cacheRead?: 'reported' | 'derived' | 'unavailable'
+    cacheWrite?: 'reported' | 'derived' | 'unavailable'
+  }
+  priceSource?: 'provider-reported' | 'price-table' | 'unknown'
+  incompleteReasons?: Array<UsageCompletenessReason>
+}
+
+export type LlmCostSourceKind = 'api' | 'cli'
+
+export type CompletionUsage = {
+  promptTokens: number
+  completionTokens: number
+  inputTokens?: number
+  totalTokens?: number
+  cachedReadInputTokens?: number
+  cacheWriteInputTokens?: number
+  cacheWrite1hInputTokens?: number
+  requestShape?: {
+    items: number
+    images: number
+    firstChangedItem?: number
+    fixedChanged?: true
+    prefix?: CompletionPromptPrefixParts & {
+      warm?: {
+        part: 'prefix' | 'shared-tools'
+        sinceMs: number
+      }
+    }
+  }
+  reasoningTokens?: number
+  cost?: number
+  costInput?: number
+  costOutput?: number
+  billing?: 'subscription' | 'metered' | 'free'
+  listCostUsd?: number
+  byModel?: Array<ModelSpend>
+  tokenFields?: {
+    input?: 'reported' | 'derived' | 'unavailable'
+    output?: 'reported' | 'derived' | 'unavailable'
+    cacheRead?: 'reported' | 'derived' | 'unavailable'
+    cacheWrite?: 'reported' | 'derived' | 'unavailable'
+  }
+  incompleteReasons?: Array<UsageCompletenessReason>
+  source?: 'api' | 'cli'
+  cliTool?: string
+}
+
+export type CompletionAssistantMessage = {
+  role: CompletionMessageRole & 'assistant'
+  id?: string
+  content: string
+  startedAt: string
+  completedAt: string
+  durationMs: number
+  answersHandoffFrom?: string
+  managerCard?:
+    | ProcessManagerBriefCard
+    | ProcessManagerInterventionCard
+    | ProcessManagerPreReadCard
+    | ProcessManagerEscalationCard
+    | ProcessManagerFullAutoCard
+  openChangesCard?: {
+    kind: 'unfit' | 'waiting'
+    runId: string
+    projectId: string
+    chatContextId: string
+    since: number
+    fileCount: number
+    changedCount?: number
+  }
+  openQuestionsCard?: {
+    projectId: string
+    storyId: string
+    featureIds?: Array<string>
+  }
+  needsYouAt?: string
+  needsYouClosedAt?: string
+  stopNotice?: {
+    cause: CompletionStopCause
+    featureTitle?: string
+    reason: string
+    raw?: string
+    turnLimit?: number
+    repeats?: number
+  }
+  usage: {
+    promptTokens: number
+    completionTokens: number
+    inputTokens?: number
+    totalTokens?: number
+    cachedReadInputTokens?: number
+    cacheWriteInputTokens?: number
+    cacheWrite1hInputTokens?: number
+    requestShape?: {
+      items: number
+      images: number
+      firstChangedItem?: number
+      fixedChanged?: true
+      prefix?: CompletionPromptPrefixParts & {
+        warm?: {
+          part: 'prefix' | 'shared-tools'
+          sinceMs: number
+        }
+      }
+    }
+    reasoningTokens?: number
+    cost?: number
+    costInput?: number
+    costOutput?: number
+    billing?: 'subscription' | 'metered' | 'free'
+    listCostUsd?: number
+    byModel?: Array<ModelSpend>
+    tokenFields?: {
+      input?: 'reported' | 'derived' | 'unavailable'
+      output?: 'reported' | 'derived' | 'unavailable'
+      cacheRead?: 'reported' | 'derived' | 'unavailable'
+      cacheWrite?: 'reported' | 'derived' | 'unavailable'
+    }
+    incompleteReasons?: Array<UsageCompletenessReason>
+    source?: 'api' | 'cli'
+    cliTool?: string
+  }
+  model: {
+    model: string
+    provider: LlmProvider
+  }
+  suggestedActions?: Array<string>
+  thinking?: string
+  files?: Array<string>
+  appNotes?: Array<ChatAppNote>
+  toolsAttached?: number
+  closingContextSent?: string
+  turnToolNames?: Array<string>
+  cliRunId?: string
+  featureRequestId?: string
+  processRunId?: string
+  processRunParkedAt?: number
+  processGroupRunId?: string
+}
+
+export type CompletionToolMessage = {
+  role: CompletionMessageRole & 'tool'
+  id?: string
+  content: string
+  startedAt: string
+  completedAt: string
+  durationMs: number
+  answersHandoffFrom?: string
+  managerCard?:
+    | ProcessManagerBriefCard
+    | ProcessManagerInterventionCard
+    | ProcessManagerPreReadCard
+    | ProcessManagerEscalationCard
+    | ProcessManagerFullAutoCard
+  openChangesCard?: {
+    kind: 'unfit' | 'waiting'
+    runId: string
+    projectId: string
+    chatContextId: string
+    since: number
+    fileCount: number
+    changedCount?: number
+  }
+  openQuestionsCard?: {
+    projectId: string
+    storyId: string
+    featureIds?: Array<string>
+  }
+  needsYouAt?: string
+  needsYouClosedAt?: string
+  stopNotice?: {
+    cause: CompletionStopCause
+    featureTitle?: string
+    reason: string
+    raw?: string
+    turnLimit?: number
+    repeats?: number
+  }
+  model: {
+    model: string
+    provider: LlmProvider
+  }
+  toolCall: {
+    toolCallId: string
+    name: string
+    arguments?: unknown
+    providerState?: {
+      gemini?: {
+        thoughtSignature?: string
+      }
+    }
+  }
+  toolResult: {
+    result: unknown
+    type: ToolResultType
+    durationMs: number
+    note?: string
+    actionId?: string
+  }
+  providerState?: {
+    gemini?: {
+      thoughtSignature?: string
+    }
+  }
+}
+
+export type CompletionMessage =
+  | CompletionSystemMessage
+  | CompletionUserMessage
+  | CompletionAssistantMessage
+  | CompletionToolMessage
+
 export type ClaudeCompactBoundary = {
   observed: true
   trigger?: string
@@ -2928,8 +3260,6 @@ export type AppNoteLookAt = {
   endLine?: number
 }
 
-export type ChatAppNoteMedia = 'image' | 'video' | 'document' | 'html'
-
 export type AppNoteLinesText = {
   startLine: number
   endLine: number
@@ -3000,12 +3330,6 @@ export type UiSessionHolder =
       runId?: string
     }
 
-export type ChatAppNotePageSource = {
-  kind: 'app' | 'website'
-  url?: string
-  title?: string
-}
-
 export type AppNotePage = {
   sessionId: string
   holder: 'person' | 'agent'
@@ -3041,8 +3365,6 @@ export type AppNoteAttachmentView = {
 
 export type AppNoteOpened = AppNotePage | AppNoteAttachmentView
 
-export type ChatAppNoteAuthor = 'person' | 'agent'
-
 export type ChatAppNoteKindLabel = 'Pick' | 'Mark' | 'Capture'
 
 export type AppNoteListed = {
@@ -3063,130 +3385,6 @@ export type AppNoteListed = {
 export type AppNoteListing = {
   items?: Array<string>
   notes: Array<AppNoteListed>
-}
-
-export type ChatAppNoteRectSpace = 'app-viewport' | 'media-px' | 'page-pt'
-
-export type ChatAppNoteRect = {
-  x: number
-  y: number
-  width: number
-  height: number
-  space: ChatAppNoteRectSpace
-}
-
-export type ChatAppElementDetails = {
-  tag?: string
-  id?: string
-  classes?: Array<string>
-  text?: string
-  styles?: {
-    [key: string]: string
-  }
-  component?: {
-    name: string
-    stack?: Array<string>
-  }
-}
-
-export type ChatAppNoteMomentPage = {
-  url: string
-  title?: string
-}
-
-export type ChatAppNoteMomentTarget = {
-  kind: 'moment'
-  timeSec: number
-  rect?: {
-    x: number
-    y: number
-    width: number
-    height: number
-    space: ChatAppNoteRectSpace
-  }
-  page?: {
-    url: string
-    title?: string
-  }
-}
-
-export type ChatAppNoteLinesTarget = {
-  kind: 'lines'
-  startLine: number
-  endLine: number
-  quote?: string
-  selection?: string
-}
-
-export type ChatAppNoteTarget =
-  | {
-      kind: 'element'
-      selector: string
-      outerHtml: string
-      rect?: {
-        x: number
-        y: number
-        width: number
-        height: number
-        space: ChatAppNoteRectSpace
-      }
-      details?: {
-        tag?: string
-        id?: string
-        classes?: Array<string>
-        text?: string
-        styles?: {
-          [key: string]: string
-        }
-        component?: {
-          name: string
-          stack?: Array<string>
-        }
-      }
-    }
-  | {
-      kind: 'area'
-      rect: ChatAppNoteRect
-      page?: number
-      wholePage?: true
-    }
-  | ChatAppNoteMomentTarget
-  | ChatAppNoteLinesTarget
-
-export type ChatAppNoteOverseerSource = {
-  kind: 'overseer'
-  path: string
-  title: string
-}
-
-export type ChatAppNoteAttachmentSource = {
-  kind: 'attachment'
-  file: string
-  media: ChatAppNoteMedia
-  title?: string
-}
-
-export type ChatAppNoteSource =
-  | ChatAppNotePageSource
-  | ChatAppNoteOverseerSource
-  | ChatAppNoteAttachmentSource
-
-export type ChatAppNoteKind = 'pick' | 'mark' | 'capture'
-
-export type ChatAppNote = {
-  id: string
-  projectId?: string
-  groupId?: string
-  view?: string
-  params?: {
-    [key: string]: string
-  }
-  comment: string
-  targets: Array<ChatAppNoteTarget>
-  screenshotFile?: string
-  source?: ChatAppNotePageSource | ChatAppNoteOverseerSource | ChatAppNoteAttachmentSource
-  author?: 'person' | 'agent'
-  kind?: 'pick' | 'mark' | 'capture'
 }
 
 export type AppNoteMade = {
@@ -4781,7 +4979,34 @@ export type Chat = {
       cachedReadInputTokens?: number
       cacheWriteInputTokens?: number
       cacheWrite1hInputTokens?: number
+      requestShape?: {
+        items: number
+        images: number
+        firstChangedItem?: number
+        fixedChanged?: true
+        prefix?: CompletionPromptPrefixParts & {
+          warm?: {
+            part: 'prefix' | 'shared-tools'
+            sinceMs: number
+          }
+        }
+      }
+      reasoningTokens?: number
       cost?: number
+      costInput?: number
+      costOutput?: number
+      billing?: 'subscription' | 'metered' | 'free'
+      listCostUsd?: number
+      byModel?: Array<ModelSpend>
+      tokenFields?: {
+        input?: 'reported' | 'derived' | 'unavailable'
+        output?: 'reported' | 'derived' | 'unavailable'
+        cacheRead?: 'reported' | 'derived' | 'unavailable'
+        cacheWrite?: 'reported' | 'derived' | 'unavailable'
+      }
+      incompleteReasons?: Array<UsageCompletenessReason>
+      source?: 'api' | 'cli'
+      cliTool?: string
     }
     model?: {
       model: string
@@ -4968,22 +5193,6 @@ export type ChatSummary = {
   interruptedToolCalls: number
 }
 
-export type ChatOpenChangesCard = {
-  kind: 'unfit' | 'waiting'
-  runId: string
-  projectId: string
-  chatContextId: string
-  since: number
-  fileCount: number
-  changedCount?: number
-}
-
-export type ChatOpenQuestionsCard = {
-  projectId: string
-  storyId: string
-  featureIds?: Array<string>
-}
-
 export type FilePreviewForm = 'lines' | 'pages' | 'picture' | 'video' | 'webPage' | 'none'
 
 export type ChatAppNoteDocumentForm = 'lines' | 'pages'
@@ -5020,717 +5229,6 @@ export type ChatAppNoteOnItem = {
   startedAt: string
   author: ChatAppNoteAuthor
 }
-
-export type ProcessManagerTriggerKind = 'triage' | 'permission' | 'diagnose' | 'pre-read'
-
-export type ProcessParkReason =
-  | 'gate'
-  | 'step-failed'
-  | 'step-waiting'
-  | 'budget-spent'
-  | 'time-spent'
-  | 'questions-spent'
-  | 'step-unchecked'
-  | 'step-errored'
-  | 'turn-limit'
-  | 'spend-limit'
-  | 'loop-exhausted'
-  | 'no-steps'
-  | 'unknown-step'
-  | 'waiting-on-blockers'
-  | 'waiting-on-work'
-  | 'integration-failed'
-  | 'waiting-on-checkout'
-
-export type ProcessCirclingSignal = 'no-change' | 'flip-flop' | 'repeated' | 'again'
-
-export type ProcessCirclingRepeat = {
-  action: string
-  count: number
-}
-
-export type ProcessCircling = {
-  summary: string
-  signals: Array<ProcessCirclingSignal>
-  ranOut: boolean
-  turnsUsed?: number
-  maxTurns?: number
-  changed?: boolean
-  repeatedActions?: Array<ProcessCirclingRepeat>
-  flipFlopFiles?: Array<string>
-  sameFailures?: Array<string>
-  streak: number
-  afterRaise?: true
-  afterRetry?: true
-  afterManager?: true
-  tip?: string
-  at: number
-}
-
-export type ProcessHandoverToolResult = {
-  tool: string
-  calls: number
-  result?: string
-}
-
-export type ProcessStepHandover = {
-  said?: Array<string>
-  wrote?: Array<string>
-  tools?: Array<ProcessHandoverToolResult>
-  leftOpen?: Array<string>
-  running?: Array<string>
-}
-
-export type ProcessManagerChecksFacts = {
-  entryId: string
-  checkedSha?: string
-  baseSha?: string
-  newFailures: Array<string>
-  newFailureSuites: number
-  atBase: Array<string>
-  notCompared: Array<string>
-  relatedOnly?: true
-}
-
-export type ProcessManagerBriefAnswer = {
-  choice: string
-  label: string
-  detail: string
-  recovery?: string
-  personOnly?: true
-  suggestedTurns?: number
-}
-
-export type ProcessResumeChoice =
-  | 'continue'
-  | 'retry'
-  | 'abandon'
-  | 'approve'
-  | 'request-changes'
-  | 'reject'
-  | 'allow'
-  | 'allow-site'
-  | 'resolved'
-  | 'more-info'
-  | 'update-base'
-  | 'resolve-base-conflict'
-  | 'change-proof'
-  | 'send-to-developer'
-  | 'send-to-code-review'
-  | 'recheck'
-  | 'close-unmerged'
-  | 'accept-dropped-change'
-  | 'accept-with-follow-ups'
-  | 'split-follow-up'
-  | 'recapture'
-  | 'retry-when-clean'
-  | 'defer'
-  | 'decline'
-
-export type ProcessManagerCondition =
-  | {
-      kind: 'machine-load'
-      below: number
-    }
-  | {
-      kind: 'sandbox-ready'
-      cli?: string
-    }
-  | {
-      kind: 'check-line-free'
-      projectId: string
-    }
-  | {
-      kind: 'branch-merged'
-      projectId: string
-      branch: string
-      into: string
-      sha: string
-    }
-  | {
-      kind: 'after'
-      at: number
-    }
-
-export type ProcessManagerDependency =
-  | {
-      kind: 'run'
-      runId: string
-    }
-  | {
-      kind: 'feature-request'
-      requestId: string
-      projectId?: string
-    }
-  | {
-      kind: 'base-fix'
-      sha: string
-    }
-  | {
-      kind: 'stop-cause'
-      key: string
-      runId: string
-      detail: string
-    }
-  | ProcessManagerCondition
-
-export type ProcessManagerOpenBaseFix =
-  | {
-      kind: 'run'
-      runId: string
-    }
-  | {
-      kind: 'base-fix'
-      sha: string
-    }
-
-export type ProcessManagerDiagnosisAnswer =
-  | {
-      move: 'answer-park'
-      choice: 'resolved' | 'update-base'
-    }
-  | {
-      move: 'hold'
-      dependsOn: ProcessManagerOpenBaseFix
-    }
-
-export type ProcessManagerCauseKind = 'file' | 'base' | 'api'
-
-export type ProcessManagerCauseElsewhere = {
-  projectId: string
-  kind: ProcessManagerCauseKind
-  missing: string
-  evidence: string
-  path?: string
-}
-
-export type ProcessManagerBriefCard = {
-  kind: 'brief'
-  mode: 'triage' | 'diagnose' | 'pre-read'
-  runId: string
-  parkedAt: number
-  stepName: string
-  reason: ProcessParkReason
-  message: string
-  circling?: {
-    summary: string
-    signals: Array<ProcessCirclingSignal>
-    ranOut: boolean
-    turnsUsed?: number
-    maxTurns?: number
-    changed?: boolean
-    repeatedActions?: Array<ProcessCirclingRepeat>
-    flipFlopFiles?: Array<string>
-    sameFailures?: Array<string>
-    streak: number
-    afterRaise?: true
-    afterRetry?: true
-    afterManager?: true
-    tip?: string
-    at: number
-  }
-  stuck?: {
-    kind: StuckSignalKind
-    toolName: string
-    count: number
-    action: string
-    error?: string
-    reason: string
-    key: string
-  }
-  handover?: {
-    said?: Array<string>
-    wrote?: Array<string>
-    tools?: Array<ProcessHandoverToolResult>
-    leftOpen?: Array<string>
-    running?: Array<string>
-  }
-  failed: Array<string>
-  checks?: {
-    entryId: string
-    checkedSha?: string
-    baseSha?: string
-    newFailures: Array<string>
-    newFailureSuites: number
-    atBase: Array<string>
-    notCompared: Array<string>
-    relatedOnly?: true
-  }
-  answers: Array<ProcessManagerBriefAnswer>
-  diagnosisAnswer?:
-    | {
-        move: 'answer-park'
-        choice: 'resolved' | 'update-base'
-      }
-    | {
-        move: 'hold'
-        dependsOn: ProcessManagerOpenBaseFix
-      }
-  causeElsewhere?: {
-    projectId: string
-    kind: ProcessManagerCauseKind
-    missing: string
-    evidence: string
-    path?: string
-  }
-  tried: Array<string>
-  triesUsed: number
-  triesMax: number
-}
-
-export type ProcessRunModel = {
-  runner: 'cli' | 'api'
-  cli?: string
-  model?: string
-  effort?: string
-}
-
-export type ProcessRetryMode = 'continue' | 'fresh'
-
-export type ProcessTurnLimit = {
-  limitTurns: boolean
-  maxTurns: number
-}
-
-export type ProcessManagerRefusalKind =
-  | 'stop-run'
-  | 'drop-feature'
-  | 'process-change'
-  | 'model-not-allowed'
-  | 'persons-call'
-  | 'rule'
-
-export type ProcessManagerNeverKind =
-  | 'stop-run'
-  | 'drop-feature'
-  | 'process-change'
-  | 'persons-call'
-
-export type ProcessManagerMove =
-  | {
-      kind: 'read'
-    }
-  | {
-      kind: 'switch-model'
-      to: ProcessRunModel
-      login?: string
-    }
-  | {
-      kind: 'answer-park'
-      choice: string
-      note?: string
-      retryMode?: 'continue' | 'fresh'
-      turnLimit?: {
-        limitTurns: boolean
-        maxTurns: number
-      }
-      recovery?: string
-    }
-  | {
-      kind: 'stage-rerun'
-      stepId: string
-    }
-  | {
-      kind: 'withdraw-change'
-      changeId: string
-    }
-  | {
-      kind: 'resolve-needs-you'
-      resolution: 'resolved' | 'deferred'
-      storyId?: string
-    }
-  | {
-      kind: 'commit'
-      branch?: string
-    }
-  | {
-      kind: 'note'
-      storyId: string
-      featureId?: string
-    }
-  | {
-      kind: 'hold'
-    }
-  | {
-      kind: 'fix-inline'
-      projectId: string
-    }
-  | {
-      kind: 'request-from-project'
-      projectId: string
-    }
-  | {
-      kind: 'escalate'
-    }
-  | {
-      kind: 'pre-read'
-    }
-  | {
-      kind: 'finding'
-    }
-  | {
-      kind: 'prepare'
-    }
-  | {
-      kind: 'never'
-      refusal: ProcessManagerNeverKind
-    }
-
-export type ProcessManagerInterventionOutcome = 'pending' | 'settled' | 'failed' | 'reversed'
-
-export type ProcessManagerIntervention = {
-  id: string
-  at: number
-  runId: string
-  parkedAt: number
-  signature: string
-  stepId?: string
-  tool: string
-  move:
-    | 'read'
-    | 'switch-model'
-    | 'answer-park'
-    | 'stage-rerun'
-    | 'withdraw-change'
-    | 'resolve-needs-you'
-    | 'commit'
-    | 'note'
-    | 'hold'
-    | 'fix-inline'
-    | 'request-from-project'
-    | 'escalate'
-    | 'pre-read'
-    | 'finding'
-    | 'prepare'
-    | 'never'
-  what: string
-  why: string
-  result?: string
-  outcome: ProcessManagerInterventionOutcome
-  actionKey: string
-  targetKey: string
-  changeId?: string
-}
-
-export type ProcessManagerInterventionCard = {
-  kind: 'intervention'
-  intervention: ProcessManagerIntervention
-  stepName?: string
-}
-
-export type ProcessManagerParkToken = {
-  runId: string
-  parkedAt: number
-}
-
-export type ProcessManagerNeedsYouFinding = {
-  itemId: string
-  finding: string
-  recommendation: string
-}
-
-export type ProcessManagerPreRead = {
-  runId: string
-  parkedAt: number
-  at: number
-  summary: string
-  items: Array<ProcessManagerNeedsYouFinding>
-}
-
-export type ProcessManagerPreReadCard = {
-  kind: 'pre-read'
-  preRead: ProcessManagerPreRead
-}
-
-export type ProcessManagerEscalationReason =
-  | 'credentials'
-  | 'permission'
-  | 'spend'
-  | 'scope'
-  | 'destructive'
-  | 'repeated-failure'
-  | 'guard-limit'
-  | 'out-of-turns'
-  | 'judgement'
-  | 'no-decision'
-  | 'not-started'
-  | 'circling'
-  | 'cross-project'
-  | 'budget'
-
-export type ProcessParkAction = ProcessResumeChoice | 'delegate' | 'recover'
-
-export type ProcessManagerAnswer = {
-  choice: ProcessParkAction
-  label?: string
-  note?: string
-  why?: string
-  recovery?: string
-  turnLimit?: {
-    limitTurns: boolean
-    maxTurns: number
-  }
-}
-
-export type ProcessManagerMoreTries = {
-  verdict: 'helps' | 'pointless'
-  why: string
-}
-
-export type ProcessManagerActFinding = {
-  kind: 'act'
-  did: string
-  why: string
-  at: number
-}
-
-export type ProcessManagerEvidenceKind =
-  | 'commit'
-  | 'file'
-  | 'step'
-  | 'run'
-  | 'story'
-  | 'feature'
-  | 'log'
-  | 'url'
-
-export type ProcessManagerEvidenceLink = {
-  kind: ProcessManagerEvidenceKind
-  ref: string
-  label?: string
-}
-
-export type ProcessManagerAskFinding = {
-  kind: 'ask'
-  question: string
-  readyAnswer: string
-  options: Array<string>
-  recommendation: string
-  evidence: Array<ProcessManagerEvidenceLink>
-  at: number
-}
-
-export type ProcessManagerAlreadyBuiltFinding = {
-  kind: 'already-built'
-  evidence: Array<ProcessManagerEvidenceLink>
-  dropSuggestion: string
-  at: number
-}
-
-export type ProcessManagerFinding =
-  | ProcessManagerActFinding
-  | ProcessManagerAskFinding
-  | ProcessManagerAlreadyBuiltFinding
-
-export type ProcessManagerEscalation = {
-  runId: string
-  parkedAt: number
-  at: number
-  signature: string
-  why:
-    | 'credentials'
-    | 'permission'
-    | 'spend'
-    | 'scope'
-    | 'destructive'
-    | 'repeated-failure'
-    | 'guard-limit'
-    | 'out-of-turns'
-    | 'judgement'
-    | 'no-decision'
-    | 'not-started'
-    | 'circling'
-    | 'cross-project'
-    | 'budget'
-  what: string
-  found: string
-  tried: Array<string>
-  recommendation: string
-  recommendedChoice?: ProcessResumeChoice | 'delegate' | 'recover'
-  answers?: Array<ProcessManagerAnswer>
-  hostAnswers?: true
-  moreTries?: {
-    verdict: 'helps' | 'pointless'
-    why: string
-  }
-  startError?: string
-  handover?: {
-    said?: Array<string>
-    wrote?: Array<string>
-    tools?: Array<ProcessHandoverToolResult>
-    leftOpen?: Array<string>
-    running?: Array<string>
-  }
-  finding?: ProcessManagerActFinding | ProcessManagerAskFinding | ProcessManagerAlreadyBuiltFinding
-}
-
-export type ProcessManagerEscalationCard = {
-  kind: 'escalation'
-  escalation: ProcessManagerEscalation
-}
-
-export type ProcessFullAutoStopKind =
-  | 'plan-gate'
-  | 'sign-off'
-  | 'checks'
-  | 'unchanged-fix'
-  | 'agent-lost'
-  | 'blocker'
-  | 'permission'
-  | 'turn-limit'
-  | 'other'
-
-export type ProcessIntegrationMode = 'merge' | 'squash' | 'pull-request'
-
-export type ProcessFullAutoFiling = {
-  projectId?: string
-  title: string
-  why: string
-  kind: 'tooling' | 'base-failure' | 'cross-project'
-}
-
-export type ProcessFullAutoHandFinish = {
-  toStepId: string
-  commit: string
-}
-
-export type ProcessFullAutoAnswer = {
-  choice: ProcessParkAction
-  label?: string
-  note?: string
-  integration?: 'merge' | 'squash' | 'pull-request'
-  retryMode?: 'continue' | 'fresh'
-  questionAnswers?: {
-    [key: string]: string
-  }
-  file?: Array<ProcessFullAutoFiling>
-  handFinish?: {
-    toStepId: string
-    commit: string
-  }
-}
-
-export type ProcessFullAutoTrigger =
-  | 'security'
-  | 'contract'
-  | 'expectation'
-  | 'destructive'
-  | 'dependency'
-  | 'cost'
-
-export type ProcessFullAutoTriggerCheck = {
-  trigger: ProcessFullAutoTrigger
-  fired: boolean
-  rule: string
-  evidence: Array<string>
-  judged?: true
-}
-
-export type ProcessFullAutoDecision =
-  | {
-      kind: 'act'
-      stopKind: ProcessFullAutoStopKind
-      answer: ProcessFullAutoAnswer
-      why: string
-      checks: Array<ProcessFullAutoTriggerCheck>
-      evidence: Array<string>
-    }
-  | {
-      kind: 'escalate'
-      stopKind: ProcessFullAutoStopKind
-      trigger: ProcessFullAutoTrigger
-      why: string
-      checks: Array<ProcessFullAutoTriggerCheck>
-      recommended?: {
-        choice: ProcessParkAction
-        label?: string
-        note?: string
-        integration?: 'merge' | 'squash' | 'pull-request'
-        retryMode?: 'continue' | 'fresh'
-        questionAnswers?: {
-          [key: string]: string
-        }
-        file?: Array<ProcessFullAutoFiling>
-        handFinish?: {
-          toStepId: string
-          commit: string
-        }
-      }
-    }
-  | {
-      kind: 'judgement'
-      stopKind: ProcessFullAutoStopKind
-      why: string
-      checks: Array<ProcessFullAutoTriggerCheck>
-    }
-
-export type ProcessGroupResumeChoice =
-  | 'bring-in-pushed'
-  | 'retry-leg'
-  | 'skip-leg'
-  | 'retry-rebuild'
-  | 'skip-rebuild'
-  | 'retry-package-publish'
-  | 'skip-package-publish'
-  | 'retry-integration'
-  | 'retry-sign-off'
-  | 'refresh-contract'
-  | 'recheck-contract'
-  | 'retry-new-project'
-  | 'retry-plan-merge'
-  | 'abandon'
-
-export type ProcessFullAutoGroupAnswer = {
-  choice: ProcessGroupResumeChoice
-  label?: string
-  note?: string
-}
-
-export type ProcessFullAutoRecord = {
-  stopKind: ProcessFullAutoStopKind
-  decision: 'act' | 'escalate' | 'judgement'
-  answer?: {
-    choice: ProcessParkAction
-    label?: string
-    note?: string
-    integration?: 'merge' | 'squash' | 'pull-request'
-    retryMode?: 'continue' | 'fresh'
-    questionAnswers?: {
-      [key: string]: string
-    }
-    file?: Array<ProcessFullAutoFiling>
-    handFinish?: {
-      toStepId: string
-      commit: string
-    }
-  }
-  trigger?: 'security' | 'contract' | 'expectation' | 'destructive' | 'dependency' | 'cost'
-  why: string
-  evidence: Array<string>
-  checks: Array<ProcessFullAutoTriggerCheck>
-  targetKey: string
-  groupAnswer?: {
-    choice: ProcessGroupResumeChoice
-    label?: string
-    note?: string
-  }
-}
-
-export type ProcessManagerFullAutoCard = {
-  kind: 'full-auto'
-  actionId: string
-  runId: string
-  parkedAt: number
-  at: number
-  record: ProcessFullAutoRecord
-}
-
-export type ProcessManagerChatCard =
-  | ProcessManagerBriefCard
-  | ProcessManagerInterventionCard
-  | ProcessManagerPreReadCard
-  | ProcessManagerEscalationCard
-  | ProcessManagerFullAutoCard
 
 export type ChatAudienceMessage = {
   role?: string
@@ -5777,7 +5275,34 @@ export type ChatCreateInput = {
       cachedReadInputTokens?: number
       cacheWriteInputTokens?: number
       cacheWrite1hInputTokens?: number
+      requestShape?: {
+        items: number
+        images: number
+        firstChangedItem?: number
+        fixedChanged?: true
+        prefix?: CompletionPromptPrefixParts & {
+          warm?: {
+            part: 'prefix' | 'shared-tools'
+            sinceMs: number
+          }
+        }
+      }
+      reasoningTokens?: number
       cost?: number
+      costInput?: number
+      costOutput?: number
+      billing?: 'subscription' | 'metered' | 'free'
+      listCostUsd?: number
+      byModel?: Array<ModelSpend>
+      tokenFields?: {
+        input?: 'reported' | 'derived' | 'unavailable'
+        output?: 'reported' | 'derived' | 'unavailable'
+        cacheRead?: 'reported' | 'derived' | 'unavailable'
+        cacheWrite?: 'reported' | 'derived' | 'unavailable'
+      }
+      incompleteReasons?: Array<UsageCompletenessReason>
+      source?: 'api' | 'cli'
+      cliTool?: string
     }
     model?: {
       model: string
@@ -5890,7 +5415,34 @@ export type ChatEditInput = {
       cachedReadInputTokens?: number
       cacheWriteInputTokens?: number
       cacheWrite1hInputTokens?: number
+      requestShape?: {
+        items: number
+        images: number
+        firstChangedItem?: number
+        fixedChanged?: true
+        prefix?: CompletionPromptPrefixParts & {
+          warm?: {
+            part: 'prefix' | 'shared-tools'
+            sinceMs: number
+          }
+        }
+      }
+      reasoningTokens?: number
       cost?: number
+      costInput?: number
+      costOutput?: number
+      billing?: 'subscription' | 'metered' | 'free'
+      listCostUsd?: number
+      byModel?: Array<ModelSpend>
+      tokenFields?: {
+        input?: 'reported' | 'derived' | 'unavailable'
+        output?: 'reported' | 'derived' | 'unavailable'
+        cacheRead?: 'reported' | 'derived' | 'unavailable'
+        cacheWrite?: 'reported' | 'derived' | 'unavailable'
+      }
+      incompleteReasons?: Array<UsageCompletenessReason>
+      source?: 'api' | 'cli'
+      cliTool?: string
     }
     model?: {
       model: string
@@ -7989,56 +7541,15 @@ export type CliRunAssistantMessage = {
   afterTool: boolean
 }
 
-export type UsageTokenField = 'input' | 'output' | 'cacheRead' | 'cacheWrite'
-
-export type UsageTokenFieldStatus = 'reported' | 'derived' | 'unavailable'
-
-export type UsageTokenFields = {
-  input: UsageTokenFieldStatus
-  output: UsageTokenFieldStatus
-  cacheRead: UsageTokenFieldStatus
-  cacheWrite: UsageTokenFieldStatus
-}
-
-export type PriceSource = 'provider-reported' | 'price-table' | 'unknown'
-
-export type UsageCompletenessReason =
-  | 'cursor-acp-no-usage'
-  | 'usage-not-reported'
-  | 'interrupted'
-  | 'fallback-model'
-  | 'stream-without-final'
-  | 'estimated-usage'
-  | 'turn-usage-only'
-  | 'counter-decreased'
-  | 'first-request-not-counted'
-  | 'output-not-reported'
-  | 'cache-not-reported'
-
-export type ModelSpend = {
-  provider: string
-  model: string
-  label?: string
-  billing: BillingBasis
-  inputTokens: number
-  outputTokens: number
-  cacheReadTokens: number
-  cacheWriteTokens: number
-  costUsd?: number
-  listCostUsd?: number
+export type CliRunUsage = {
+  tokensIn: number
+  tokensOut: number
+  cacheReadTokens?: number
+  cacheCreationTokens?: number
+  cacheCreation1hTokens?: number
   outputTokensNotReported?: true
-  tokensNotReported?: true
-  tokenFields?: {
-    input?: 'reported' | 'derived' | 'unavailable'
-    output?: 'reported' | 'derived' | 'unavailable'
-    cacheRead?: 'reported' | 'derived' | 'unavailable'
-    cacheWrite?: 'reported' | 'derived' | 'unavailable'
-  }
-  priceSource?: 'provider-reported' | 'price-table' | 'unknown'
   incompleteReasons?: Array<UsageCompletenessReason>
 }
-
-export type LlmCostSourceKind = 'api' | 'cli'
 
 export type UsageEventOrigin = {
   source: LlmCostSourceKind
@@ -8216,6 +7727,7 @@ export type CliRunSpend = {
     cacheCreationTokens?: number
     cacheCreation1hTokens?: number
     outputTokensNotReported?: true
+    incompleteReasons?: Array<UsageCompletenessReason>
   }
   modelUsage?: Array<ModelSpend>
   ledgerEvents?: Array<CliLedgerEvent>
@@ -8236,6 +7748,7 @@ export type CliRunRetryHistoryEntry = {
       cacheCreationTokens?: number
       cacheCreation1hTokens?: number
       outputTokensNotReported?: true
+      incompleteReasons?: Array<UsageCompletenessReason>
     }
     modelUsage?: Array<ModelSpend>
     ledgerEvents?: Array<CliLedgerEvent>
@@ -8432,6 +7945,7 @@ export type CliRun = {
     cacheCreationTokens?: number
     cacheCreation1hTokens?: number
     outputTokensNotReported?: true
+    incompleteReasons?: Array<UsageCompletenessReason>
   }
   costUSD?: number
   modelUsage?: Array<ModelSpend>
@@ -8763,6 +8277,7 @@ export type CliRunSummary = {
     cacheCreationTokens?: number
     cacheCreation1hTokens?: number
     outputTokensNotReported?: true
+    incompleteReasons?: Array<UsageCompletenessReason>
   }
   costUSD?: number
   modelUsage?: Array<ModelSpend>
@@ -9039,6 +8554,7 @@ export type CliRunResult = {
     cacheCreationTokens?: number
     cacheCreation1hTokens?: number
     outputTokensNotReported?: true
+    incompleteReasons?: Array<UsageCompletenessReason>
   }
   costUSD?: number
   modelUsage?: Array<ModelSpend>
@@ -9211,6 +8727,7 @@ export type CodexTokenCount = {
     cacheCreationTokens?: number
     cacheCreation1hTokens?: number
     outputTokensNotReported?: true
+    incompleteReasons?: Array<UsageCompletenessReason>
   }
 }
 
@@ -9627,6 +9144,7 @@ export type CliRunApproveResult = {
       cacheCreationTokens?: number
       cacheCreation1hTokens?: number
       outputTokensNotReported?: true
+      incompleteReasons?: Array<UsageCompletenessReason>
     }
     costUSD?: number
     modelUsage?: Array<ModelSpend>
@@ -9875,14 +9393,6 @@ export type ResidentSessionFreshness = {
   lastRebuildReason?: 'chat-revision-changed' | 'last-seen-message-gone'
 }
 
-export type ChatBackgroundJobResult = {
-  jobId: string
-  toolName: string
-  toolCallId?: string
-  status: 'succeeded' | 'failed'
-  tookMs: number
-}
-
 export type ResidentBackgroundResults = {
   chatContextId: string | unknown
   projectId: string
@@ -9996,6 +9506,12 @@ export type AcpHostToolCall = {
   args: {
     [key: string]: unknown
   }
+}
+
+export type CliStagedFile = {
+  hostPath: string
+  workspacePath: string
+  within?: string
 }
 
 export type CliTurnImage = {
@@ -11389,98 +10905,56 @@ export type CompletionRequestFingerprint = {
   items: Array<string>
 }
 
-export type CompletionPromptPrefixParts = {
-  sharedTools: string
-  specificTools: string
-  system: string
-  systemTail?: string
-  sharedToolsTokens: number
-  prefixTokens: number
-}
-
-export type CompletionPromptPrefixWarmth = {
-  part: 'prefix' | 'shared-tools'
-  sinceMs: number
-}
-
-export type CompletionPromptPrefix = CompletionPromptPrefixParts & {
-  warm?: {
-    part: 'prefix' | 'shared-tools'
-    sinceMs: number
-  }
-}
-
-export type CompletionRequestShape = {
-  items: number
-  images: number
-  firstChangedItem?: number
-  fixedChanged?: true
-  prefix?: CompletionPromptPrefixParts & {
-    warm?: {
-      part: 'prefix' | 'shared-tools'
-      sinceMs: number
-    }
-  }
-}
-
 export type CompletionPromptPrefixLives = {
   prefixMs: number
   sharedToolsMs: number
 }
 
 export type CompletionUsageSource = {
-  [key: string]: unknown
+  source?: 'api' | 'cli'
+  cliTool?: string
 }
 
-export type CompletionStopCause = 'overseer' | 'provider' | 'agent' | 'turns' | 'limit'
-
-export type CompletionStopNotice = {
-  cause: CompletionStopCause
-  featureTitle?: string
-  reason: string
-  raw?: string
-  turnLimit?: number
-  repeats?: number
+export type CompletionResponse = {
+  assistantMessage: CompletionAssistantMessage
+  toolCalls: Array<ToolCall>
+  raw?: unknown
 }
 
-export type CompletionMessageBase = {
-  role: CompletionMessageRole
-  id?: string
-  content: string
+export type CompletionToolResults = {
+  resultType: AgentToolsResultType
+  results: Array<ToolCallWithResult>
+  durationMs: number
   startedAt: string
   completedAt: string
-  durationMs: number
-  answersHandoffFrom?: string
-  managerCard?:
-    | ProcessManagerBriefCard
-    | ProcessManagerInterventionCard
-    | ProcessManagerPreReadCard
-    | ProcessManagerEscalationCard
-    | ProcessManagerFullAutoCard
-  openChangesCard?: {
-    kind: 'unfit' | 'waiting'
-    runId: string
-    projectId: string
-    chatContextId: string
-    since: number
-    fileCount: number
-    changedCount?: number
+}
+
+export type RunnerMode = 'api' | 'cli'
+
+export type CompletionResponseWithTools = CompletionResponse & {
+  toolResults: CompletionToolResults
+  agentResponse?: {
+    message?: string
+    toolCalls?: Array<ToolCall>
+    suggestedActions?: Array<string>
+    thinking?: string
+    dynamicContextPatch?: {
+      task?: string
+      plan?: string
+      pending?: Array<string>
+      done?: Array<string>
+      contextFiles?: Array<ChatDynamicContextContextFile>
+      constraints?: Array<string>
+      assumptions?: Array<string>
+      risks?: Array<string>
+      openQuestions?: Array<string>
+      repoMap?: Array<ChatDynamicContextRepoMapEntry>
+      lastUpdated?: string
+    }
+    requiresTools?: boolean
   }
-  openQuestionsCard?: {
-    projectId: string
-    storyId: string
-    featureIds?: Array<string>
-  }
-  needsYouAt?: string
-  needsYouClosedAt?: string
-  stopNotice?: {
-    cause: CompletionStopCause
-    featureTitle?: string
-    reason: string
-    raw?: string
-    turnLimit?: number
-    repeats?: number
-  }
+  systemPrompt?: string
+  mode?: 'api' | 'cli'
 }
 
 export type CompletionToolFailure = {
@@ -11533,262 +11007,6 @@ export type CompletionStopDetail = {
   turnLimit?: number
   featureTitle?: string
 }
-
-export type CompletionSystemMessage = {
-  role: CompletionMessageRole & 'system'
-  id?: string
-  content: string
-  startedAt: string
-  completedAt: string
-  durationMs: number
-  answersHandoffFrom?: string
-  managerCard?:
-    | ProcessManagerBriefCard
-    | ProcessManagerInterventionCard
-    | ProcessManagerPreReadCard
-    | ProcessManagerEscalationCard
-    | ProcessManagerFullAutoCard
-  openChangesCard?: {
-    kind: 'unfit' | 'waiting'
-    runId: string
-    projectId: string
-    chatContextId: string
-    since: number
-    fileCount: number
-    changedCount?: number
-  }
-  openQuestionsCard?: {
-    projectId: string
-    storyId: string
-    featureIds?: Array<string>
-  }
-  needsYouAt?: string
-  needsYouClosedAt?: string
-  stopNotice?: {
-    cause: CompletionStopCause
-    featureTitle?: string
-    reason: string
-    raw?: string
-    turnLimit?: number
-    repeats?: number
-  }
-  error?: string
-}
-
-export type CompletionImage = {
-  base64?: string
-  mediaType?: string
-  url?: string
-}
-
-export type RecordingStreamName =
-  | 'video'
-  | 'console'
-  | 'network'
-  | 'errors'
-  | 'dom'
-  | 'diagnostics'
-  | 'pages'
-
-export type RecordingSource =
-  | {
-      kind: 'overseer'
-      path: string
-      title: string
-      projectId?: string
-    }
-  | {
-      kind: 'app'
-      projectId: string
-      url: string
-      title?: string
-    }
-  | {
-      kind: 'website'
-      url: string
-      title?: string
-    }
-  | {
-      kind: 'agent-session'
-      sessionId: string
-      projectId?: string
-      url?: string
-    }
-  | {
-      kind: 'browser'
-      sessionId: string
-      url: string
-      title?: string
-    }
-
-export type ChatRecordingRef = {
-  clip: string | unknown
-  bundle: string
-  streams: Array<RecordingStreamName>
-  ticked: Array<RecordingStreamName>
-  source?:
-    | {
-        kind: 'overseer'
-        path: string
-        title: string
-        projectId?: string
-      }
-    | {
-        kind: 'app'
-        projectId: string
-        url: string
-        title?: string
-      }
-    | {
-        kind: 'website'
-        url: string
-        title?: string
-      }
-    | {
-        kind: 'agent-session'
-        sessionId: string
-        projectId?: string
-        url?: string
-      }
-    | {
-        kind: 'browser'
-        sessionId: string
-        url: string
-        title?: string
-      }
-  durationSec?: number
-}
-
-export type CompletionUserMessage = {
-  role: CompletionMessageRole & 'user'
-  id?: string
-  content: string
-  startedAt: string
-  completedAt: string
-  durationMs: number
-  answersHandoffFrom?: string
-  managerCard?:
-    | ProcessManagerBriefCard
-    | ProcessManagerInterventionCard
-    | ProcessManagerPreReadCard
-    | ProcessManagerEscalationCard
-    | ProcessManagerFullAutoCard
-  openChangesCard?: {
-    kind: 'unfit' | 'waiting'
-    runId: string
-    projectId: string
-    chatContextId: string
-    since: number
-    fileCount: number
-    changedCount?: number
-  }
-  openQuestionsCard?: {
-    projectId: string
-    storyId: string
-    featureIds?: Array<string>
-  }
-  needsYouAt?: string
-  needsYouClosedAt?: string
-  stopNotice?: {
-    cause: CompletionStopCause
-    featureTitle?: string
-    reason: string
-    raw?: string
-    turnLimit?: number
-    repeats?: number
-  }
-  files?: Array<string>
-  images?: Array<CompletionImage>
-  appNotes?: Array<ChatAppNote>
-  recordings?: Array<ChatRecordingRef>
-  handoffFrom?: string
-  startsContext?: true
-  backgroundResults?: Array<ChatBackgroundJobResult>
-  restartedAfter?: {
-    cause: CompletionStopCause
-    featureTitle?: string
-    reason: string
-    raw?: string
-    turnLimit?: number
-    repeats?: number
-  }
-  requestOnly?: boolean
-  closingContextKept?: string
-}
-
-export type CompletionToolMessage = {
-  role: CompletionMessageRole & 'tool'
-  id?: string
-  content: string
-  startedAt: string
-  completedAt: string
-  durationMs: number
-  answersHandoffFrom?: string
-  managerCard?:
-    | ProcessManagerBriefCard
-    | ProcessManagerInterventionCard
-    | ProcessManagerPreReadCard
-    | ProcessManagerEscalationCard
-    | ProcessManagerFullAutoCard
-  openChangesCard?: {
-    kind: 'unfit' | 'waiting'
-    runId: string
-    projectId: string
-    chatContextId: string
-    since: number
-    fileCount: number
-    changedCount?: number
-  }
-  openQuestionsCard?: {
-    projectId: string
-    storyId: string
-    featureIds?: Array<string>
-  }
-  needsYouAt?: string
-  needsYouClosedAt?: string
-  stopNotice?: {
-    cause: CompletionStopCause
-    featureTitle?: string
-    reason: string
-    raw?: string
-    turnLimit?: number
-    repeats?: number
-  }
-  model: {
-    model: string
-    provider: LlmProvider
-  }
-  toolCall: {
-    toolCallId: string
-    name: string
-    arguments?: unknown
-    providerState?: {
-      gemini?: {
-        thoughtSignature?: string
-      }
-    }
-  }
-  toolResult: {
-    result: unknown
-    type: ToolResultType
-    durationMs: number
-    note?: string
-    actionId?: string
-  }
-  providerState?: {
-    gemini?: {
-      thoughtSignature?: string
-    }
-  }
-}
-
-export type CompletionResponse = {
-  assistantMessage: CompletionAssistantMessage
-  toolCalls: Array<ToolCall>
-  raw?: unknown
-}
-
-export type RunnerMode = 'api' | 'cli'
 
 export type ToolCallFailureStep = 'succeeded' | 'failed' | 'neither'
 
@@ -13964,7 +13182,34 @@ export type ResearchTraceEvent = {
     cachedReadInputTokens?: number
     cacheWriteInputTokens?: number
     cacheWrite1hInputTokens?: number
+    requestShape?: {
+      items: number
+      images: number
+      firstChangedItem?: number
+      fixedChanged?: true
+      prefix?: CompletionPromptPrefixParts & {
+        warm?: {
+          part: 'prefix' | 'shared-tools'
+          sinceMs: number
+        }
+      }
+    }
+    reasoningTokens?: number
     cost?: number
+    costInput?: number
+    costOutput?: number
+    billing?: 'subscription' | 'metered' | 'free'
+    listCostUsd?: number
+    byModel?: Array<ModelSpend>
+    tokenFields?: {
+      input?: 'reported' | 'derived' | 'unavailable'
+      output?: 'reported' | 'derived' | 'unavailable'
+      cacheRead?: 'reported' | 'derived' | 'unavailable'
+      cacheWrite?: 'reported' | 'derived' | 'unavailable'
+    }
+    incompleteReasons?: Array<UsageCompletenessReason>
+    source?: 'api' | 'cli'
+    cliTool?: string
   }
   query?: string
   results?: Array<{
@@ -16534,6 +15779,14 @@ export type ImageMediaTypeSignature = {
   }>
 }
 
+export type ViewedImage = {
+  viewedImage: {
+    path: string
+    mediaType: string
+    base64?: string
+  }
+}
+
 export type WriteExactReplaceQuery = {
   path: string
   search: string
@@ -18721,7 +17974,86 @@ export type InferenceResult = {
     cachedReadInputTokens?: number
     cacheWriteInputTokens?: number
     cacheWrite1hInputTokens?: number
+    requestShape?: {
+      items: number
+      images: number
+      firstChangedItem?: number
+      fixedChanged?: true
+      prefix?: {
+        sharedTools: string
+        specificTools: string
+        system: string
+        systemTail?: string
+        sharedToolsTokens: number
+        prefixTokens: number
+      } & {
+        warm?: {
+          part: 'prefix' | 'shared-tools'
+          sinceMs: number
+        }
+      }
+    }
+    reasoningTokens?: number
     cost?: number
+    costInput?: number
+    costOutput?: number
+    billing?: 'subscription' | 'metered' | 'free'
+    listCostUsd?: number
+    byModel?: Array<{
+      provider: string
+      model: string
+      label?: string
+      billing: 'subscription' | 'metered' | 'free'
+      inputTokens: number
+      outputTokens: number
+      cacheReadTokens: number
+      cacheWriteTokens: number
+      costUsd?: number
+      listCostUsd?: number
+      outputTokensNotReported?: true
+      tokensNotReported?: true
+      tokenFields?: {
+        input?: 'reported' | 'derived' | 'unavailable'
+        output?: 'reported' | 'derived' | 'unavailable'
+        cacheRead?: 'reported' | 'derived' | 'unavailable'
+        cacheWrite?: 'reported' | 'derived' | 'unavailable'
+      }
+      priceSource?: 'provider-reported' | 'price-table' | 'unknown'
+      incompleteReasons?: Array<
+        | 'cursor-acp-no-usage'
+        | 'usage-not-reported'
+        | 'interrupted'
+        | 'fallback-model'
+        | 'stream-without-final'
+        | 'estimated-usage'
+        | 'turn-usage-only'
+        | 'counter-decreased'
+        | 'first-request-not-counted'
+        | 'output-not-reported'
+        | 'cache-not-reported'
+      >
+    }>
+    tokenFields?: {
+      input?: 'reported' | 'derived' | 'unavailable'
+      output?: 'reported' | 'derived' | 'unavailable'
+      cacheRead?: 'reported' | 'derived' | 'unavailable'
+      cacheWrite?: 'reported' | 'derived' | 'unavailable'
+    }
+    incompleteReasons?: Array<
+      | 'cursor-acp-no-usage'
+      | 'usage-not-reported'
+      | 'interrupted'
+      | 'fallback-model'
+      | 'stream-without-final'
+      | 'estimated-usage'
+      | 'turn-usage-only'
+      | 'counter-decreased'
+      | 'first-request-not-counted'
+      | 'output-not-reported'
+      | 'cache-not-reported'
+    >
+    source?: 'api' | 'cli'
+    cliTool?: string
   }
 }
 
@@ -19072,6 +18404,27 @@ export type ProjectDataSourceDeclaration = {
 export type ProjectDataSourceDeclarations = {
   declarations: Array<ProjectDataSourceDeclaration>
   problems: Array<string>
+}
+
+export type ModelPrice = {
+  provider: string
+  model: string
+  inputPerMTokensUSD: number
+  outputPerMTokensUSD: number
+  cacheReadInputPerMTokensUSD?: number
+  cacheWriteInputPerMTokensUSD?: number
+  cacheWrite1hInputPerMTokensUSD?: number
+  maxInputTokens?: number
+  source?: string
+  currency?: 'USD'
+}
+
+export type ModelUsage = {
+  promptTokens: number
+  completionTokens: number
+  cachedReadInputTokens?: number
+  cacheWriteInputTokens?: number
+  cacheWrite1hInputTokens?: number
 }
 
 export type CostModelRef = {
@@ -19656,6 +19009,11 @@ export type UsageScopeView = {
   byProject: Array<UsageViewRow>
   byModel: Array<UsageViewRow>
   overTime: Array<UsageViewRow>
+}
+
+export type LoggerConfig = {
+  maxFieldLength: number
+  redactSecrets: boolean
 }
 
 export type McpOwnClientInput = {
@@ -20996,6 +20354,38 @@ export type MobileRecordingActionContext = {
   secrets: Array<string>
 }
 
+export type VideoActionKind =
+  | 'tap'
+  | 'long-press'
+  | 'swipe'
+  | 'scroll'
+  | 'type'
+  | 'key'
+  | 'back'
+  | 'open'
+  | 'click'
+  | 'hover'
+  | 'select'
+  | 'fill'
+  | 'drag'
+  | 'wheel'
+
+export type VideoAction = {
+  atSec: number
+  fromSec?: number
+  kind: VideoActionKind
+  ref?: string
+  target?: string
+  x?: number
+  y?: number
+  toX?: number
+  toY?: number
+  text?: string
+  secret?: true
+  ok: boolean
+  error?: string
+}
+
 export type MobileRecordedWhat = {
   kind: VideoActionKind
   target?: string
@@ -21227,6 +20617,8 @@ export type RunCommandTelemetry = {
   firstTransientErrorCode: string | unknown
   firstTransientErrorMessage: string | unknown
 }
+
+export type StreamingStdio = 'pipe' | 'ignore'
 
 export type SessionLaneTelemetry = {
   liveChildren: number
@@ -36159,7 +35551,34 @@ export type RecommendTraceEvent = {
     cachedReadInputTokens?: number
     cacheWriteInputTokens?: number
     cacheWrite1hInputTokens?: number
+    requestShape?: {
+      items: number
+      images: number
+      firstChangedItem?: number
+      fixedChanged?: true
+      prefix?: CompletionPromptPrefixParts & {
+        warm?: {
+          part: 'prefix' | 'shared-tools'
+          sinceMs: number
+        }
+      }
+    }
+    reasoningTokens?: number
     cost?: number
+    costInput?: number
+    costOutput?: number
+    billing?: 'subscription' | 'metered' | 'free'
+    listCostUsd?: number
+    byModel?: Array<ModelSpend>
+    tokenFields?: {
+      input?: 'reported' | 'derived' | 'unavailable'
+      output?: 'reported' | 'derived' | 'unavailable'
+      cacheRead?: 'reported' | 'derived' | 'unavailable'
+      cacheWrite?: 'reported' | 'derived' | 'unavailable'
+    }
+    incompleteReasons?: Array<UsageCompletenessReason>
+    source?: 'api' | 'cli'
+    cliTool?: string
   }
   unit?: string
   item?: string
@@ -44663,6 +44082,92 @@ export type StuckAskTarget = {
   credentialId?: string
 }
 
+export type ScopeMemoryKind = 'decision' | 'fault' | 'watch'
+
+export type ScopeMemoryAuthor = 'person' | 'manager' | 'supervisor'
+
+export type ScopeMemoryEntry = {
+  key: string
+  kind: ScopeMemoryKind
+  text: string
+  by: ScopeMemoryAuthor
+  at: number
+  lastAt?: number
+  seen?: number
+  refs?: Array<string>
+}
+
+export type ScopeMemory = {
+  version: number
+  updatedAt?: number
+  entries: Array<ScopeMemoryEntry>
+}
+
+export type ScopeMemoryLesson = {
+  kind: ScopeMemoryKind
+  text: string
+  by: ScopeMemoryAuthor
+  key?: string
+  refs?: Array<string>
+}
+
+export type ScopeMemoryAppendOutcome =
+  | {
+      key: string
+      outcome: 'added'
+    }
+  | {
+      key: string
+      outcome: 'merged'
+      seen: number
+    }
+  | {
+      key: string
+      outcome: 'repeated'
+    }
+  | {
+      key: string
+      outcome: 'refused'
+      reason: string
+    }
+
+export type ScopeMemoryAppendResult = {
+  memory: ScopeMemory
+  outcomes: Array<ScopeMemoryAppendOutcome>
+  evicted: Array<string>
+}
+
+export type ScopeMemoryEditEntry = {
+  kind: ScopeMemoryKind
+  text: string
+  key?: string
+  refs?: Array<string>
+}
+
+export type ScopeMemoryEdit = {
+  version: number
+  entries: Array<ScopeMemoryEditEntry>
+}
+
+export type ScopeMemoryReplaceResult =
+  | {
+      kind: 'saved'
+      memory: ScopeMemory
+    }
+  | {
+      kind: 'conflict'
+      memory: ScopeMemory
+    }
+  | {
+      kind: 'invalid'
+      error: string
+    }
+
+export type ScopeMemorySection = {
+  label: string
+  memory: ScopeMemory
+}
+
 export type SupervisorDiffCommit = {
   subject: string
   diff: string
@@ -45185,6 +44690,12 @@ export type TemplatePublishCatalogFields = {
 export type TemplateToolsOptions = {
   configRoot: string
   seedTemplates?: Array<CatalogTemplate>
+}
+
+export type CreateTestTempDirOptions = {
+  prefix?: string
+  testName?: string
+  projectRoot?: string
 }
 
 export type RecordedGitInvocation = {
@@ -56384,6 +55895,934 @@ export type TokenizerEncodeResult = {
   tokenizedContent: string
 }
 
+export type CompletionAppNoteSource = {
+  kind: string
+  media?: string
+}
+
+export type CompletionAppNote = {
+  source?: {
+    kind: string
+    media?: string
+  }
+}
+
+export type CompletionToolResult = {
+  name: string
+  result?: unknown
+}
+
+export type VideoProbe = {
+  durationSec: number
+  width: number
+  height: number
+  videoCodec: string
+  hasAudio: boolean
+}
+
+export type FrameSize = {
+  width: number
+  height: number
+}
+
+export type VideoSourceStamp = {
+  sizeBytes: number
+  modifiedMs: number
+}
+
+export type VideoFramePlace =
+  | 'top left'
+  | 'top'
+  | 'top right'
+  | 'left'
+  | 'middle'
+  | 'right'
+  | 'bottom left'
+  | 'bottom'
+  | 'bottom right'
+
+export type VideoFrameBox = {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+export type VideoCloseUp = {
+  file: string
+  place: VideoFramePlace
+  box: VideoFrameBox
+  text?: Array<string>
+}
+
+export type VideoStill = {
+  timeSec: number
+  file: string
+  text?: Array<string>
+  closeUps?: Array<VideoCloseUp>
+}
+
+export type VideoSheet = {
+  file: string
+  timesSec: Array<number>
+}
+
+export type VideoTranscriptState = 'done' | 'no-audio' | 'no-speech' | 'not-set-up' | 'failed'
+
+export type VideoTranscriptWord = {
+  startSec: number
+  text: string
+}
+
+export type VideoTranscriptSegment = {
+  startSec: number
+  endSec: number
+  text: string
+  words?: Array<VideoTranscriptWord>
+}
+
+export type VideoTranscript = {
+  state: VideoTranscriptState
+  segments: Array<VideoTranscriptSegment>
+  language?: string
+  file?: string
+}
+
+export type VideoScreenTextState = 'done' | 'not-set-up' | 'failed'
+
+export type VideoScreenText = {
+  state: VideoScreenTextState
+  onEveryScreen: Array<string>
+}
+
+export type VideoSoundState = 'done' | 'no-audio' | 'failed'
+
+export type VideoSoundCueKind = 'silence' | 'sudden' | 'music'
+
+export type VideoSoundCue = {
+  kind: VideoSoundCueKind
+  startSec: number
+  endSec: number
+}
+
+export type VideoSound = {
+  state: VideoSoundState
+  cues: Array<VideoSoundCue>
+  total: number
+}
+
+export type VideoDigestActions = {
+  source: VideoSourceStamp
+  readable: boolean
+  recorder?: string
+  startErrorSec?: number
+  items: Array<VideoAction>
+  outside: number
+  rawCommands?: number
+}
+
+export type VideoTokenEstimate = {
+  overviewTokens: number
+  closerLookTokens: number
+}
+
+export type VideoDigestManifest = {
+  source: VideoSourceStamp
+  probe: VideoProbe
+  stills: Array<VideoStill>
+  sheets: Array<VideoSheet>
+  transcript: VideoTranscript
+  screenText?: {
+    state: VideoScreenTextState
+    onEveryScreen: Array<string>
+  }
+  sound?: {
+    state: VideoSoundState
+    cues: Array<VideoSoundCue>
+    total: number
+  }
+  actions?: {
+    source: VideoSourceStamp
+    readable: boolean
+    recorder?: string
+    startErrorSec?: number
+    items: Array<VideoAction>
+    outside: number
+    rawCommands?: number
+  }
+  tokens: VideoTokenEstimate
+  createdAt: string
+}
+
+export type Comparable = {
+  stills: Array<VideoStill>
+  transcript: VideoTranscript
+  screenText?: {
+    state: VideoScreenTextState
+    onEveryScreen: Array<string>
+  }
+  actions?: {
+    source: VideoSourceStamp
+    readable: boolean
+    recorder?: string
+    startErrorSec?: number
+    items: Array<VideoAction>
+    outside: number
+    rawCommands?: number
+  }
+}
+
+export type Names = {
+  before: string
+  after: string
+}
+
+export type VideoTimelineStill = {
+  kind: 'still'
+  timeSec: number
+  file: string
+  text: Array<string>
+  closeUps: Array<VideoCloseUp>
+}
+
+export type VideoTimelineSpeech = {
+  kind: 'speech'
+  timeSec: number
+  endSec: number
+  text: string
+}
+
+export type VideoTimelineAction = {
+  kind: 'action'
+  timeSec: number
+  action: VideoActionKind
+  target?: string
+  ok: boolean
+}
+
+export type VideoTimelineSound = {
+  kind: 'sound'
+  timeSec: number
+  endSec: number
+  sound: VideoSoundCueKind
+}
+
+export type VideoTimelineEntry =
+  | VideoTimelineStill
+  | VideoTimelineSpeech
+  | VideoTimelineAction
+  | VideoTimelineSound
+
+export type VideoTimelineEntryKind = 'still' | 'speech' | 'action' | 'sound'
+
+export type VideoTimelineState = 'not-started' | 'in-progress' | 'failed' | 'done'
+
+export type VideoDigestStage =
+  | 'probing'
+  | 'picking-frames'
+  | 'making-sheets'
+  | 'transcribing'
+  | 'ready'
+  | 'failed'
+
+export type VideoTimeline = {
+  state: VideoTimelineState
+  stage?: 'probing' | 'picking-frames' | 'making-sheets' | 'transcribing' | 'ready' | 'failed'
+  percent?: number
+  reason?: string
+  durationSec?: number
+  width?: number
+  height?: number
+  language?: string
+  onEveryScreen: Array<string>
+  entries: Array<VideoTimelineEntry>
+}
+
+export type VideoMomentCandidate = {
+  timeSec: number
+  thumb: unknown
+}
+
+export type VideoCloseUpCandidate = VideoMomentCandidate & {
+  closeUpThumb: unknown
+}
+
+export type VideoThumbDims = {
+  width: number
+  height: number
+}
+
+export type VideoThumbCompare = {
+  changedPixels: number
+  pixelChange: number
+}
+
+export type VideoCloseUpPlan = {
+  file: string
+  place: VideoFramePlace
+  box: VideoFrameBox
+}
+
+export type VideoCloseUpCut = {
+  path: string
+  box: VideoFrameBox
+}
+
+export type VideoThumbArea = {
+  x0: number
+  y0: number
+  x1: number
+  y1: number
+  pixels: number
+}
+
+export type VideoCloseUpRule = {
+  maxShare: number
+  perStill: number
+  mostAreas: number
+  joinShare: number
+  padShare: number
+  minPixelShare: number
+  revertSec: number
+  sameShare: number
+}
+
+export type VideoCloseUpsKept = {
+  stills: Array<VideoStill>
+  removed: Array<string>
+  moved: Array<{
+    from: string
+    to: string
+  }>
+}
+
+export type VideoTextLine = {
+  text: string
+  confidence: number
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+export type VideoTextPage = {
+  file: string
+  lines?: Array<VideoTextLine>
+  error?: string
+}
+
+export type VideoTextReading =
+  | {
+      state: 'done'
+      pages: Array<Array<VideoTextLine>>
+    }
+  | {
+      state: 'not-set-up' | 'failed'
+    }
+  | {
+      state: 'stopped'
+    }
+
+export type VideoTextReaderResult =
+  | {
+      ok: true
+      path: string
+    }
+  | {
+      ok: false
+      state: 'not-set-up' | 'failed' | 'stopped'
+    }
+
+export type VideoScreenTextSplit = {
+  onEveryScreen: Array<string>
+  stills: Array<Array<string>>
+}
+
+export type VideoRecordingStart = {
+  atMs: number
+  errorMs: number
+  seen: boolean
+}
+
+export type VideoActionLog = {
+  version: 1
+  recorder: string
+  startedAt?: string
+  startErrorSec: number
+  startSeen?: boolean
+  actions: Array<VideoAction>
+  rawCommands?: number
+}
+
+export type VideoSoundWindow = {
+  timeSec: number
+  levelDb: number
+  flatness: number
+}
+
+export type VideoSoundReading =
+  | {
+      state: 'done'
+      windows: Array<VideoSoundWindow>
+    }
+  | {
+      state: 'no-audio' | 'failed'
+    }
+  | {
+      state: 'stopped'
+    }
+
+export type VideoSoundRule = {
+  silentDb: number
+  silenceMinSec: number
+  riseDb: number
+  suddenMinDb: number
+  beforeSec: number
+  floorDb: number
+  suddenMaxSec: number
+  quietSec: number
+  musicBlockSec: number
+  steadyDb: number
+  tonalFlatness: number
+  musicMinSec: number
+  musicGapSec: number
+  speechPadSec: number
+}
+
+export type VideoDigestStatus = {
+  stage: VideoDigestStage
+  percent?: number
+  reason?: string
+  tokens?: {
+    overviewTokens: number
+    closerLookTokens: number
+  }
+  durationSec?: number
+  updatedAt: string
+}
+
+export type VideoDigestResult =
+  | {
+      ok: true
+      digestDir: string
+      manifest: VideoDigestManifest
+    }
+  | {
+      ok: false
+      digestDir: string
+      reason: string
+    }
+
+export type VideoSheetLayout = {
+  tileWidth: number
+  tileHeight: number
+  columns: number
+  rows: number
+}
+
+export type VideoLookRequest = {
+  at?: string | number
+  from?: string | number
+  to?: string | number
+  count?: number
+  size?: number
+}
+
+export type VideoLookPlan =
+  | {
+      kind: 'digest'
+    }
+  | {
+      kind: 'still'
+      timeSec: number
+      longEdge: number
+    }
+  | {
+      kind: 'range'
+      timesSec: Array<number>
+    }
+  | {
+      kind: 'refused'
+      reason: string
+    }
+
+export type ViewedVideo = ViewedImage & {
+  times?: Array<string>
+  digest?: string
+  sheets?: Array<string>
+  note?: string
+}
+
+export type VideoCompareChannel = 'screen' | 'actions' | 'said'
+
+export type VideoCompareMoment = {
+  timeSec: number
+  file: string
+  lines: Array<string>
+  keys: Array<string>
+  words: Array<string>
+  actions: Array<string>
+  said: Array<string>
+  status: Array<string>
+}
+
+export type VideoMomentPair = {
+  before: number
+  after: number
+}
+
+export type VideoMomentDifference =
+  | {
+      kind: 'changed'
+      fromPair: number
+      toPair: number
+      onlyBefore: Array<string>
+      onlyAfter: Array<string>
+      picture?: true
+    }
+  | {
+      kind: 'only-before' | 'only-after'
+      stills: Array<number>
+      afterPair?: number
+      text: Array<string>
+    }
+
+export type VideoComparisonOutcome = 'same' | 'differs' | 'nothing-in-common' | 'nothing-to-compare'
+
+export type VideoComparison = {
+  outcome: VideoComparisonOutcome
+  pairs: Array<VideoMomentPair>
+  same: Array<boolean>
+  differences: Array<VideoMomentDifference>
+  channels: Array<VideoCompareChannel>
+  uncompared: Array<string>
+}
+
+export type VideoAt = {
+  root: string
+  rel: string
+  digestHome?: string
+}
+
+export type VideoCompareRequest = {
+  pair?: unknown
+}
+
+export type VideoCompareRow = {
+  before?: number
+  after?: number
+}
+
+export type VideoComparedPair = {
+  before: string
+  after: string
+  same: boolean
+}
+
+export type VideoComparedDifference = {
+  kind: 'changed' | 'only-before' | 'only-after'
+  before: string
+  beforeUntil?: string
+  after: string
+  afterUntil?: string
+  onlyBefore?: Array<string>
+  onlyAfter?: Array<string>
+  picture?: true
+  pair?: number
+}
+
+export type ComparedVideos = ViewedImage & {
+  outcome: VideoComparisonOutcome
+  pairs: Array<VideoComparedPair>
+  differences: Array<VideoComparedDifference>
+  note: string
+}
+
+export type VideoModelFile = {
+  file: string
+  url: string
+  sha256: string
+  bytes: number
+}
+
+export type VideoToolId = 'ffmpeg' | 'ffprobe' | 'whisper' | 'models'
+
+export type VideoToolCheck = {
+  id: VideoToolId
+  present: boolean
+  fix?: string
+}
+
+export type VideoToolsReadiness = {
+  canDigest: boolean
+  canTranscribe: boolean
+  checks: Array<VideoToolCheck>
+}
+
+export type VideoModelDownloadProgress = {
+  receivedBytes: number
+  totalBytes: number
+}
+
+export type VideoInstallableTool = 'ffmpeg' | 'whisper'
+
+export type VideoProbeStream = {
+  codec_type?: string
+  codec_name?: string
+  width?: number
+  height?: number
+  duration?: string
+  disposition?: {
+    attached_pic?: number
+  }
+  side_data_list?: Array<{
+    rotation?: number
+  }>
+  tags?: {
+    rotate?: string
+  }
+}
+
+export type VideoHeardWord = {
+  startSec: number
+  endSec: number
+  text: string
+}
+
+export type VideoUseSource = 'chat-attachment' | 'run-recording' | 'evidence' | 'project-file'
+
+export type VideoUseRoute = 'mcp' | 'api'
+
+export type VideoDigestStageName =
+  | 'probe'
+  | 'analysis'
+  | 'stills'
+  | 'sheets'
+  | 'text'
+  | 'closeUps'
+  | 'transcript'
+  | 'sound'
+
+export type VideoDigestStageTimes = {
+  probe?: number
+  analysis?: number
+  stills?: number
+  sheets?: number
+  text?: number
+  closeUps?: number
+  transcript?: number
+  sound?: number
+}
+
+export type VideoDigestFailureCode =
+  | 'not-found'
+  | 'no-ffmpeg'
+  | 'unreadable'
+  | 'no-frames'
+  | 'timed-out'
+  | 'stopped'
+  | 'no-sheet'
+  | 'other'
+
+export type VideoDigestCounts = {
+  stills: number
+  sheets: number
+  closeUps: number
+  transcriptSegments: number
+  actions: number
+  soundCues: number
+}
+
+export type VideoDigestOutcomes = {
+  noAudio: boolean
+  noSpeech: boolean
+  failed?:
+    | 'not-found'
+    | 'no-ffmpeg'
+    | 'unreadable'
+    | 'no-frames'
+    | 'timed-out'
+    | 'stopped'
+    | 'no-sheet'
+    | 'other'
+}
+
+export type VideoDigestBuiltDraft = {
+  kind: 'digest-built'
+  videoHash?: string
+  source?: 'chat-attachment' | 'run-recording' | 'evidence' | 'project-file'
+  durationSec?: number
+  width?: number
+  height?: number
+  fileBytes?: number
+  totalMs: number
+  stagesMs: VideoDigestStageTimes
+  counts?: {
+    stills: number
+    sheets: number
+    closeUps: number
+    transcriptSegments: number
+    actions: number
+    soundCues: number
+  }
+  outcomes: VideoDigestOutcomes
+  readTokens?: number
+  closerLookTokens?: number
+}
+
+export type VideoDigestReusedDraft = {
+  kind: 'digest-reused'
+  videoHash: string
+  source?: 'chat-attachment' | 'run-recording' | 'evidence' | 'project-file'
+  durationSec?: number
+}
+
+export type VideoReadTool = 'viewVideo' | 'readFile' | 'viewImage' | 'readPaths'
+
+export type VideoReadTake = 'overview' | 'at' | 'range' | 'digest-file'
+
+export type VideoDigestFileKind =
+  | 'digest'
+  | 'transcript'
+  | 'manifest'
+  | 'sheet'
+  | 'still'
+  | 'close-up'
+  | 'closer'
+  | 'other'
+
+export type VideoReadImageKind = 'sheet' | 'still' | 'close-up' | 'range'
+
+export type VideoReadImage = {
+  kind: VideoReadImageKind
+  tokens: number
+}
+
+export type VideoReadAsked = 'at' | 'from' | 'to' | 'count' | 'size'
+
+export type VideoReadDraft = {
+  kind: 'read'
+  observed: 'call'
+  tool: VideoReadTool
+  take: VideoReadTake
+  videoHash?: string
+  durationSec?: number
+  asked: Array<VideoReadAsked>
+  count?: number
+  size?: number
+  digestFile?:
+    | 'digest'
+    | 'transcript'
+    | 'manifest'
+    | 'sheet'
+    | 'still'
+    | 'close-up'
+    | 'closer'
+    | 'other'
+  images: Array<VideoReadImage>
+  textTokens: number
+}
+
+export type VideoStagedFiles = {
+  digest: number
+  transcript: number
+  sheets: number
+  stills: number
+  closeUps: number
+  other: number
+}
+
+export type VideoStagedDraft = {
+  kind: 'staged'
+  observed: 'staged-only'
+  videoHash: string
+  durationSec?: number
+  files: VideoStagedFiles
+  overviewTokens: number
+  stillTokens: number
+}
+
+export type VideoUseTokens = {
+  uncachedInput: number
+  cacheRead: number
+  cacheWrite: number
+  output: number
+}
+
+export type VideoRunUsageDraft = {
+  kind: 'run-usage'
+  observed: 'staged-only'
+  usage: VideoUseTokens
+}
+
+export type VideoTurnCarry = 'attached-video' | 'digest-image'
+
+export type VideoTurnUsageDraft = {
+  kind: 'turn-usage'
+  observed: 'turn'
+  turn: number
+  carries: VideoTurnCarry
+  imageTokens: number
+  firstSend: boolean
+  usage: VideoUseTokens
+}
+
+export type VideoUseDraft =
+  | VideoDigestBuiltDraft
+  | VideoDigestReusedDraft
+  | VideoReadDraft
+  | VideoStagedDraft
+  | VideoRunUsageDraft
+  | VideoTurnUsageDraft
+
+export type VideoUseKind =
+  | 'digest-built'
+  | 'digest-reused'
+  | 'read'
+  | 'staged'
+  | 'run-usage'
+  | 'turn-usage'
+
+export type VideoUseStamp = {
+  at: number
+  route?: 'mcp' | 'api'
+  agent?: string
+  provider?: string
+  model?: string
+  projectId?: string
+  runId?: string
+  chatContextId?: string
+}
+
+export type VideoUse = VideoUseDraft & VideoUseStamp
+
+export type VideoUseQuery = {
+  sinceDays?: number
+  kind?: 'digest-built' | 'digest-reused' | 'read' | 'staged' | 'run-usage' | 'turn-usage'
+  videoHash?: string
+  agent?: string
+  limit?: number
+}
+
+export type VideoUseCount = {
+  key: string
+  count: number
+}
+
+export type VideoUseSpread = {
+  median: number
+  p95: number
+  max: number
+}
+
+export type VideoRead = {
+  videoHash: string
+  agent: string
+  model?: string
+  durationSec?: number
+  calls: number
+  tokens: number
+  costUsd?: number
+  at: number
+}
+
+export type VideoUseVideoStats = {
+  videoHash: string
+  durationSec?: number
+  reads: number
+  calls: number
+  tokens: number
+  costUsd?: number
+  maxReadCostUsd?: number
+  builds: number
+  reuses: number
+  staged: number
+  lastAt: number
+}
+
+export type VideoUseDurationStats = {
+  bucket: string
+  reads: number
+  tokens: VideoUseSpread
+  costUsd?: {
+    median: number
+    p95: number
+    max: number
+  }
+  unpriced: number
+}
+
+export type VideoUseAgentStats = {
+  key: string
+  reads: number
+  calls: number
+  tokens: number
+  costUsd?: number
+  unpriced: number
+  overThreshold: number
+}
+
+export type VideoUseOpened = {
+  stills: number
+  closeUps: number
+  sheets: number
+  ranges: number
+}
+
+export type VideoUseBuildStats = {
+  built: number
+  reused: number
+  failed: number
+  msPerVideoMinute?: {
+    median: number
+    p95: number
+    max: number
+  }
+  stagesMsPerVideoMinute: Array<{
+    stage: VideoDigestStageName
+    median: number
+  }>
+  failures: Array<VideoUseCount>
+}
+
+export type VideoUseTurnStats = {
+  turns: number
+  usage: VideoUseTokens
+  costUsd?: number
+  unpriced: number
+  uncachedImageResends: number
+}
+
+export type VideoUseStagedStats = {
+  videos: number
+  runs: number
+  overviewTokens: number
+  stillTokens: number
+  runUsage: VideoUseTokens
+  runCostUsd?: number
+  note: string
+}
+
+export type VideoUseStats = {
+  since: number
+  until: number
+  total: number
+  byKind: Array<VideoUseCount>
+  thresholdUsd: number
+  thresholdMaxMinutes: number
+  reads: number
+  overThreshold: number
+  unpriced: number
+  priceNote?: string
+  videos: Array<VideoUseVideoStats>
+  durations: Array<VideoUseDurationStats>
+  agents: Array<VideoUseAgentStats>
+  opened: VideoUseOpened
+  apiTurns: VideoUseTurnStats
+  builds: VideoUseBuildStats
+  staged: VideoUseStagedStats
+}
+
 export type ChatContextBody = {
   context: ChatContext
 }
@@ -56446,7 +56885,34 @@ export type AddMessagesInput = {
       cachedReadInputTokens?: number
       cacheWriteInputTokens?: number
       cacheWrite1hInputTokens?: number
+      requestShape?: {
+        items: number
+        images: number
+        firstChangedItem?: number
+        fixedChanged?: true
+        prefix?: CompletionPromptPrefixParts & {
+          warm?: {
+            part: 'prefix' | 'shared-tools'
+            sinceMs: number
+          }
+        }
+      }
+      reasoningTokens?: number
       cost?: number
+      costInput?: number
+      costOutput?: number
+      billing?: 'subscription' | 'metered' | 'free'
+      listCostUsd?: number
+      byModel?: Array<ModelSpend>
+      tokenFields?: {
+        input?: 'reported' | 'derived' | 'unavailable'
+        output?: 'reported' | 'derived' | 'unavailable'
+        cacheRead?: 'reported' | 'derived' | 'unavailable'
+        cacheWrite?: 'reported' | 'derived' | 'unavailable'
+      }
+      incompleteReasons?: Array<UsageCompletenessReason>
+      source?: 'api' | 'cli'
+      cliTool?: string
     }
     model?: {
       model: string
@@ -78970,6 +79436,351 @@ export type SetOverseerManagerDefaultsResponses = {
 export type SetOverseerManagerDefaultsResponse =
   SetOverseerManagerDefaultsResponses[keyof SetOverseerManagerDefaultsResponses]
 
+export type GetProjectScopeMemoryData = {
+  body?: never
+  path: {
+    projectId: string
+  }
+  query?: never
+  url: '/api/v1/projects/{projectId}/scope-memory'
+}
+
+export type GetProjectScopeMemoryErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type GetProjectScopeMemoryError =
+  GetProjectScopeMemoryErrors[keyof GetProjectScopeMemoryErrors]
+
+export type GetProjectScopeMemoryResponses = {
+  /**
+   * Default Response
+   */
+  200: ScopeMemory
+}
+
+export type GetProjectScopeMemoryResponse =
+  GetProjectScopeMemoryResponses[keyof GetProjectScopeMemoryResponses]
+
+export type SetProjectScopeMemoryData = {
+  body: ScopeMemoryEdit
+  path: {
+    projectId: string
+  }
+  query?: never
+  url: '/api/v1/projects/{projectId}/scope-memory'
+}
+
+export type SetProjectScopeMemoryErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    memory: ScopeMemory
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type SetProjectScopeMemoryError =
+  SetProjectScopeMemoryErrors[keyof SetProjectScopeMemoryErrors]
+
+export type SetProjectScopeMemoryResponses = {
+  /**
+   * Default Response
+   */
+  200: ScopeMemory
+}
+
+export type SetProjectScopeMemoryResponse =
+  SetProjectScopeMemoryResponses[keyof SetProjectScopeMemoryResponses]
+
+export type GetGroupScopeMemoryData = {
+  body?: never
+  path: {
+    groupId: string
+  }
+  query?: never
+  url: '/api/v1/groups/{groupId}/scope-memory'
+}
+
+export type GetGroupScopeMemoryErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type GetGroupScopeMemoryError = GetGroupScopeMemoryErrors[keyof GetGroupScopeMemoryErrors]
+
+export type GetGroupScopeMemoryResponses = {
+  /**
+   * Default Response
+   */
+  200: ScopeMemory
+}
+
+export type GetGroupScopeMemoryResponse =
+  GetGroupScopeMemoryResponses[keyof GetGroupScopeMemoryResponses]
+
+export type SetGroupScopeMemoryData = {
+  body: ScopeMemoryEdit
+  path: {
+    groupId: string
+  }
+  query?: never
+  url: '/api/v1/groups/{groupId}/scope-memory'
+}
+
+export type SetGroupScopeMemoryErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    memory: ScopeMemory
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type SetGroupScopeMemoryError = SetGroupScopeMemoryErrors[keyof SetGroupScopeMemoryErrors]
+
+export type SetGroupScopeMemoryResponses = {
+  /**
+   * Default Response
+   */
+  200: ScopeMemory
+}
+
+export type SetGroupScopeMemoryResponse =
+  SetGroupScopeMemoryResponses[keyof SetGroupScopeMemoryResponses]
+
+export type GetOverseerScopeMemoryData = {
+  body?: never
+  path?: never
+  query?: never
+  url: '/api/v1/scope-memory'
+}
+
+export type GetOverseerScopeMemoryErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type GetOverseerScopeMemoryError =
+  GetOverseerScopeMemoryErrors[keyof GetOverseerScopeMemoryErrors]
+
+export type GetOverseerScopeMemoryResponses = {
+  /**
+   * Default Response
+   */
+  200: ScopeMemory
+}
+
+export type GetOverseerScopeMemoryResponse =
+  GetOverseerScopeMemoryResponses[keyof GetOverseerScopeMemoryResponses]
+
+export type SetOverseerScopeMemoryData = {
+  body: ScopeMemoryEdit
+  path?: never
+  query?: never
+  url: '/api/v1/scope-memory'
+}
+
+export type SetOverseerScopeMemoryErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    memory: ScopeMemory
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type SetOverseerScopeMemoryError =
+  SetOverseerScopeMemoryErrors[keyof SetOverseerScopeMemoryErrors]
+
+export type SetOverseerScopeMemoryResponses = {
+  /**
+   * Default Response
+   */
+  200: ScopeMemory
+}
+
+export type SetOverseerScopeMemoryResponse =
+  SetOverseerScopeMemoryResponses[keyof SetOverseerScopeMemoryResponses]
+
 export type RaiseProcessRunManagerLimitsData = {
   body: {
     /**
@@ -93093,7 +93904,34 @@ export type SendCompletionWithToolsResponses = {
             cachedReadInputTokens?: number
             cacheWriteInputTokens?: number
             cacheWrite1hInputTokens?: number
+            requestShape?: {
+              items: number
+              images: number
+              firstChangedItem?: number
+              fixedChanged?: true
+              prefix?: CompletionPromptPrefixParts & {
+                warm?: {
+                  part: 'prefix' | 'shared-tools'
+                  sinceMs: number
+                }
+              }
+            }
+            reasoningTokens?: number
             cost?: number
+            costInput?: number
+            costOutput?: number
+            billing?: 'subscription' | 'metered' | 'free'
+            listCostUsd?: number
+            byModel?: Array<ModelSpend>
+            tokenFields?: {
+              input?: 'reported' | 'derived' | 'unavailable'
+              output?: 'reported' | 'derived' | 'unavailable'
+              cacheRead?: 'reported' | 'derived' | 'unavailable'
+              cacheWrite?: 'reported' | 'derived' | 'unavailable'
+            }
+            incompleteReasons?: Array<UsageCompletenessReason>
+            source?: 'api' | 'cli'
+            cliTool?: string
           }
           model?: {
             model: string
@@ -93232,7 +94070,34 @@ export type SendChatCompletionWithToolsData = {
         cachedReadInputTokens?: number
         cacheWriteInputTokens?: number
         cacheWrite1hInputTokens?: number
+        requestShape?: {
+          items: number
+          images: number
+          firstChangedItem?: number
+          fixedChanged?: true
+          prefix?: CompletionPromptPrefixParts & {
+            warm?: {
+              part: 'prefix' | 'shared-tools'
+              sinceMs: number
+            }
+          }
+        }
+        reasoningTokens?: number
         cost?: number
+        costInput?: number
+        costOutput?: number
+        billing?: 'subscription' | 'metered' | 'free'
+        listCostUsd?: number
+        byModel?: Array<ModelSpend>
+        tokenFields?: {
+          input?: 'reported' | 'derived' | 'unavailable'
+          output?: 'reported' | 'derived' | 'unavailable'
+          cacheRead?: 'reported' | 'derived' | 'unavailable'
+          cacheWrite?: 'reported' | 'derived' | 'unavailable'
+        }
+        incompleteReasons?: Array<UsageCompletenessReason>
+        source?: 'api' | 'cli'
+        cliTool?: string
       }
       model?: {
         model: string
@@ -93371,7 +94236,34 @@ export type SendChatCompletionWithToolsResponses = {
             cachedReadInputTokens?: number
             cacheWriteInputTokens?: number
             cacheWrite1hInputTokens?: number
+            requestShape?: {
+              items: number
+              images: number
+              firstChangedItem?: number
+              fixedChanged?: true
+              prefix?: CompletionPromptPrefixParts & {
+                warm?: {
+                  part: 'prefix' | 'shared-tools'
+                  sinceMs: number
+                }
+              }
+            }
+            reasoningTokens?: number
             cost?: number
+            costInput?: number
+            costOutput?: number
+            billing?: 'subscription' | 'metered' | 'free'
+            listCostUsd?: number
+            byModel?: Array<ModelSpend>
+            tokenFields?: {
+              input?: 'reported' | 'derived' | 'unavailable'
+              output?: 'reported' | 'derived' | 'unavailable'
+              cacheRead?: 'reported' | 'derived' | 'unavailable'
+              cacheWrite?: 'reported' | 'derived' | 'unavailable'
+            }
+            incompleteReasons?: Array<UsageCompletenessReason>
+            source?: 'api' | 'cli'
+            cliTool?: string
           }
           model?: {
             model: string
@@ -93512,7 +94404,34 @@ export type SendChatWithCliData = {
         cachedReadInputTokens?: number
         cacheWriteInputTokens?: number
         cacheWrite1hInputTokens?: number
+        requestShape?: {
+          items: number
+          images: number
+          firstChangedItem?: number
+          fixedChanged?: true
+          prefix?: CompletionPromptPrefixParts & {
+            warm?: {
+              part: 'prefix' | 'shared-tools'
+              sinceMs: number
+            }
+          }
+        }
+        reasoningTokens?: number
         cost?: number
+        costInput?: number
+        costOutput?: number
+        billing?: 'subscription' | 'metered' | 'free'
+        listCostUsd?: number
+        byModel?: Array<ModelSpend>
+        tokenFields?: {
+          input?: 'reported' | 'derived' | 'unavailable'
+          output?: 'reported' | 'derived' | 'unavailable'
+          cacheRead?: 'reported' | 'derived' | 'unavailable'
+          cacheWrite?: 'reported' | 'derived' | 'unavailable'
+        }
+        incompleteReasons?: Array<UsageCompletenessReason>
+        source?: 'api' | 'cli'
+        cliTool?: string
       }
       model?: {
         model: string
@@ -93850,7 +94769,34 @@ export type ResumeCompletionResponses = {
             cachedReadInputTokens?: number
             cacheWriteInputTokens?: number
             cacheWrite1hInputTokens?: number
+            requestShape?: {
+              items: number
+              images: number
+              firstChangedItem?: number
+              fixedChanged?: true
+              prefix?: CompletionPromptPrefixParts & {
+                warm?: {
+                  part: 'prefix' | 'shared-tools'
+                  sinceMs: number
+                }
+              }
+            }
+            reasoningTokens?: number
             cost?: number
+            costInput?: number
+            costOutput?: number
+            billing?: 'subscription' | 'metered' | 'free'
+            listCostUsd?: number
+            byModel?: Array<ModelSpend>
+            tokenFields?: {
+              input?: 'reported' | 'derived' | 'unavailable'
+              output?: 'reported' | 'derived' | 'unavailable'
+              cacheRead?: 'reported' | 'derived' | 'unavailable'
+              cacheWrite?: 'reported' | 'derived' | 'unavailable'
+            }
+            incompleteReasons?: Array<UsageCompletenessReason>
+            source?: 'api' | 'cli'
+            cliTool?: string
           }
           model?: {
             model: string

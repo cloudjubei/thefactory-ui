@@ -26,7 +26,8 @@ const TOKEN = 'fake-playground'
 const BASE_URL = 'http://fake-backend.invalid'
 
 /**
- * What one read in the page is answered with. Throw to answer 404. A write is
+ * What one read in the page is answered with. Throw to answer 404, or a
+ * `FixtureRefusal` to answer with its status and body. A write is
  * answered only where a state names it, as `POST /api/v1/…`, and is passed its
  * body: nothing here remembers it.
  */
@@ -62,6 +63,18 @@ const FIXTURE_ROUTES: FixtureRoutes = {
   }),
   '/api/v1/settings/{key}': ({ key }) => ({ key, value: null }),
   '/api/v1/chats/summaries': () => [],
+}
+
+/** Thrown by a fixture route to refuse as the backend does: the status and the body it answers with. */
+export class FixtureRefusal extends Error {
+  readonly status: number
+  readonly data: unknown
+
+  constructor(status: number, data: unknown) {
+    super(`${status}`)
+    this.status = status
+    this.data = data
+  }
 }
 
 function paramsOf(pattern: string, pathname: string): Record<string, string> | undefined {
@@ -118,7 +131,11 @@ const answerInPage =
       const data = await answerOf(routes, url, query, method, bodyOf(config.data))
       return { ...response, data }
     } catch (err) {
-      throw new AxiosError(String(err), undefined, config, undefined, { ...response, status: 404 })
+      const refused =
+        err instanceof FixtureRefusal
+          ? { ...response, status: err.status, data: err.data }
+          : { ...response, status: 404 }
+      throw new AxiosError(String(err), undefined, config, undefined, refused)
     }
   }
 
@@ -227,19 +244,25 @@ export function Picked({
   )
 }
 
-/** One thing a person does: types into a labelled field, or presses a button by its words. */
+/** One thing a person does: types into a labelled field or text area, or presses a button by its words. */
 export type SceneStep = { fill: string; value: string } | { press: string }
 
 const STEP_GAP_MS = 60
 
-function fill(input: HTMLInputElement, value: string) {
-  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, value)
+function fill(input: HTMLInputElement | HTMLTextAreaElement, value: string) {
+  const prototype =
+    input instanceof HTMLTextAreaElement
+      ? HTMLTextAreaElement.prototype
+      : HTMLInputElement.prototype
+  Object.getOwnPropertyDescriptor(prototype, 'value')?.set?.call(input, value)
   input.dispatchEvent(new Event('input', { bubbles: true }))
 }
 
 function doStep(element: HTMLElement, step: SceneStep): boolean {
   if ('fill' in step) {
-    const input = element.querySelector<HTMLInputElement>(`input[aria-label="${step.fill}"]`)
+    const input = element.querySelector<HTMLInputElement | HTMLTextAreaElement>(
+      `input[aria-label="${step.fill}"], textarea[aria-label="${step.fill}"]`,
+    )
     if (input) fill(input, step.value)
     return input !== null
   }

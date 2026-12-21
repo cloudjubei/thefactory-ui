@@ -705,6 +705,9 @@ import type {
   GetGroupQueueResponses,
   GetGroupReviewEvidenceContentData,
   GetGroupReviewEvidenceContentResponses,
+  GetGroupScopeMemoryData,
+  GetGroupScopeMemoryErrors,
+  GetGroupScopeMemoryResponses,
   GetGroupStoryData,
   GetGroupStoryErrors,
   GetGroupStoryResponses,
@@ -764,6 +767,9 @@ import type {
   GetOverseerQueueErrors,
   GetOverseerQueueResponses,
   GetOverseerResponses,
+  GetOverseerScopeMemoryData,
+  GetOverseerScopeMemoryErrors,
+  GetOverseerScopeMemoryResponses,
   GetOverseerSupervisorData,
   GetOverseerSupervisorErrors,
   GetOverseerSupervisorResponses,
@@ -881,6 +887,9 @@ import type {
   GetProjectQueueErrors,
   GetProjectQueueResponses,
   GetProjectResponses,
+  GetProjectScopeMemoryData,
+  GetProjectScopeMemoryErrors,
+  GetProjectScopeMemoryResponses,
   GetProjectServeSettingsData,
   GetProjectServeSettingsErrors,
   GetProjectServeSettingsResponses,
@@ -1903,6 +1912,9 @@ import type {
   SetGroupMcpServerTokenData,
   SetGroupMcpServerTokenErrors,
   SetGroupMcpServerTokenResponses,
+  SetGroupScopeMemoryData,
+  SetGroupScopeMemoryErrors,
+  SetGroupScopeMemoryResponses,
   SetGroupSupervisorData,
   SetGroupSupervisorErrors,
   SetGroupSupervisorResponses,
@@ -1914,6 +1926,9 @@ import type {
   SetOverseerManagerDefaultsResponses,
   SetOverseerRemoteData,
   SetOverseerRemoteResponses,
+  SetOverseerScopeMemoryData,
+  SetOverseerScopeMemoryErrors,
+  SetOverseerScopeMemoryResponses,
   SetOverseerSupervisorData,
   SetOverseerSupervisorErrors,
   SetOverseerSupervisorResponses,
@@ -1956,6 +1971,9 @@ import type {
   SetProjectMcpServerTokenData,
   SetProjectMcpServerTokenErrors,
   SetProjectMcpServerTokenResponses,
+  SetProjectScopeMemoryData,
+  SetProjectScopeMemoryErrors,
+  SetProjectScopeMemoryResponses,
   SetProjectServeSettingsData,
   SetProjectServeSettingsErrors,
   SetProjectServeSettingsResponses,
@@ -5951,6 +5969,102 @@ export const setOverseerManagerDefaults = <ThrowOnError extends boolean = false>
     responseType: 'json',
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/manager-defaults',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+export const getProjectScopeMemory = <ThrowOnError extends boolean = false>(
+  options: Options<GetProjectScopeMemoryData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<
+    GetProjectScopeMemoryResponses,
+    GetProjectScopeMemoryErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects/{projectId}/scope-memory',
+    ...options,
+  })
+
+export const setProjectScopeMemory = <ThrowOnError extends boolean = false>(
+  options: Options<SetProjectScopeMemoryData, ThrowOnError>,
+) =>
+  (options.client ?? client).put<
+    SetProjectScopeMemoryResponses,
+    SetProjectScopeMemoryErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects/{projectId}/scope-memory',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+export const getGroupScopeMemory = <ThrowOnError extends boolean = false>(
+  options: Options<GetGroupScopeMemoryData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<
+    GetGroupScopeMemoryResponses,
+    GetGroupScopeMemoryErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/groups/{groupId}/scope-memory',
+    ...options,
+  })
+
+export const setGroupScopeMemory = <ThrowOnError extends boolean = false>(
+  options: Options<SetGroupScopeMemoryData, ThrowOnError>,
+) =>
+  (options.client ?? client).put<
+    SetGroupScopeMemoryResponses,
+    SetGroupScopeMemoryErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/groups/{groupId}/scope-memory',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+export const getOverseerScopeMemory = <ThrowOnError extends boolean = false>(
+  options?: Options<GetOverseerScopeMemoryData, ThrowOnError>,
+) =>
+  (options?.client ?? client).get<
+    GetOverseerScopeMemoryResponses,
+    GetOverseerScopeMemoryErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/scope-memory',
+    ...options,
+  })
+
+export const setOverseerScopeMemory = <ThrowOnError extends boolean = false>(
+  options: Options<SetOverseerScopeMemoryData, ThrowOnError>,
+) =>
+  (options.client ?? client).put<
+    SetOverseerScopeMemoryResponses,
+    SetOverseerScopeMemoryErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/scope-memory',
     ...options,
     headers: {
       'Content-Type': 'application/json',

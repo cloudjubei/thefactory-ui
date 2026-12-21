@@ -17,8 +17,10 @@ vi.mock('../chat/ManagerCards', () => ({
 
 import type { LaunchModelChipSlot } from '../../../headless/utils/launchAgentPickTypes'
 import {
+  FAKE_SCOPE_MEMORY,
   fakeOverseerSupervisor,
   fakeScopeManagerDefaults,
+  fakeScopeMemory,
   fakeSupervisor,
   fakeWorkQueue,
   FAKE_QUEUE_B,
@@ -213,5 +215,107 @@ describe('SupervisorDrawer (native)', () => {
       <SupervisorDrawer {...props({ initialTab: 'queue', highlightKey: 'story:tools/a' })} />,
     )
     expect(nativeScrolls).toEqual([{ y: 0, animated: true }])
+  })
+
+  it('has a Memory tab with its count only when given the scope’s memory', () => {
+    const { rerender } = render(<SupervisorDrawer {...props()} />)
+    expect(screen.queryByRole('tab', { name: 'Memory' })).toBeNull()
+    rerender(<SupervisorDrawer {...props({ memory: fakeScopeMemory(() => vi.fn()) })} />)
+    expect(within(tab('Memory')).getByTestId('count-memory').textContent).toBe('3')
+  })
+
+  it('shows the three sections on Memory, each row with who, how often and when, and opens a stop', () => {
+    const onOpenRun = vi.fn()
+    render(
+      <SupervisorDrawer
+        {...props({ memory: fakeScopeMemory(() => vi.fn()), onOpenRun, initialTab: 'memory' })}
+      />,
+    )
+    expect(screen.getByText('What runs here keep in mind. Yours always stay.')).toBeTruthy()
+    const faults = screen.getByLabelText('Known faults')
+    expect(within(faults).getByText('Supervisor · Seen 7× · 20 min ago')).toBeTruthy()
+    expect(within(screen.getByLabelText('Decisions')).getByText('You · 3 days ago')).toBeTruthy()
+    expect(
+      within(screen.getByLabelText('To watch')).getByText('Manager · Seen 2× · 9 hours ago'),
+    ).toBeTruthy()
+    fireEvent.click(within(faults).getByRole('button', { name: 'Open stop' }))
+    expect(onOpenRun).toHaveBeenCalledWith('r7', { kind: 'project', projectId: 'tools' })
+  })
+
+  it('folds, edits, removes and adds through the memory', () => {
+    const memory = fakeScopeMemory(() => vi.fn())
+    render(<SupervisorDrawer {...props({ memory, initialTab: 'memory' })} />)
+    const faults = screen.getByLabelText('Known faults')
+    const heading = within(faults).getByRole('button', { name: 'Known faults 1' })
+    expect(heading.getAttribute('aria-expanded')).toBe('true')
+    fireEvent.click(heading)
+    expect(memory.toggleSection).toHaveBeenCalledWith('fault')
+    fireEvent.click(within(faults).getByRole('button', { name: 'Edit' }))
+    expect(memory.startEdit).toHaveBeenCalledWith('sync-schemas')
+    fireEvent.click(within(faults).getByRole('button', { name: 'Remove' }))
+    expect(memory.remove).toHaveBeenCalledWith('sync-schemas')
+    fireEvent.click(within(faults).getByRole('button', { name: 'Add to Known faults' }))
+    expect(memory.startAdd).toHaveBeenCalledWith('fault')
+  })
+
+  it('edits in place with the kind, the words and the counter', () => {
+    const memory = fakeScopeMemory(() => vi.fn(), FAKE_SCOPE_MEMORY, {
+      draft: { kind: 'watch', text: 'Dark theme' },
+      folded: new Set(['decision']),
+    })
+    render(<SupervisorDrawer {...props({ memory, initialTab: 'memory' })} />)
+    expect(within(screen.getByLabelText('Decisions')).queryByText(/Group runs/)).toBeNull()
+    const watch = screen.getByLabelText('To watch')
+    expect((within(watch).getByLabelText('Entry') as HTMLInputElement).value).toBe('Dark theme')
+    expect(within(watch).getByText('10 / 240')).toBeTruthy()
+    expect(within(watch).getByRole('button', { name: 'Watch' }).getAttribute('aria-selected')).toBe(
+      'true',
+    )
+    fireEvent.click(within(watch).getByRole('button', { name: 'Decision' }))
+    expect(memory.setDraftKind).toHaveBeenCalledWith('decision')
+    fireEvent.change(within(watch).getByLabelText('Entry'), { target: { value: 'Dark theme too' } })
+    expect(memory.setDraftText).toHaveBeenCalledWith('Dark theme too')
+    fireEvent.click(within(watch).getByRole('button', { name: 'Add' }))
+    expect(memory.save).toHaveBeenCalled()
+    fireEvent.click(within(watch).getByRole('button', { name: 'Cancel' }))
+    expect(memory.cancel).toHaveBeenCalled()
+  })
+
+  it('offers Undo, says what changed meanwhile, and says when it is empty or full', () => {
+    const memory = fakeScopeMemory(() => vi.fn(), FAKE_SCOPE_MEMORY, {
+      removed: true,
+      note: 'Saved on top.',
+      fresh: new Set(['flaky-queue']),
+    })
+    const { rerender } = render(<SupervisorDrawer {...props({ memory, initialTab: 'memory' })} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(memory.undo).toHaveBeenCalled()
+    expect(screen.getByText('Saved on top.')).toBeTruthy()
+    expect(screen.getByTestId('memory-fresh-flaky-queue')).toBeTruthy()
+    rerender(
+      <SupervisorDrawer
+        {...props({
+          memory: fakeScopeMemory(() => vi.fn(), { version: 0, entries: [] }),
+          initialTab: 'memory',
+        })}
+      />,
+    )
+    expect(screen.getByText(/^Nothing kept yet\./)).toBeTruthy()
+    const full = {
+      version: 9,
+      entries: Array.from({ length: 40 }, (_, i) => ({
+        ...FAKE_SCOPE_MEMORY.entries[0]!,
+        key: `k${i}`,
+      })),
+    }
+    rerender(
+      <SupervisorDrawer
+        {...props({ memory: fakeScopeMemory(() => vi.fn(), full), initialTab: 'memory' })}
+      />,
+    )
+    expect(screen.getByText('Full: 40 of 40. Remove one to add.')).toBeTruthy()
+    expect(
+      (screen.getByRole('button', { name: 'Add to Decisions' }) as HTMLButtonElement).disabled,
+    ).toBe(true)
   })
 })
