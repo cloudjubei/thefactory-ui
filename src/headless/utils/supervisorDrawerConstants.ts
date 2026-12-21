@@ -21,6 +21,7 @@ export const SUPERVISOR_DRAWER_TAB_LABELS: Readonly<Record<SupervisorDrawerTab, 
   asks: 'Asks',
   queue: 'Queue',
   actions: 'What it did',
+  memory: 'Memory',
 }
 
 export const QUEUE_CHIP_COPY = {

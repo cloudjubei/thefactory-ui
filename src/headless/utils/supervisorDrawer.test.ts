@@ -113,6 +113,21 @@ describe('supervisorDrawerTabs', () => {
     ])
   })
 
+  it('adds Memory last with its entry count when the drawer has the scope’s memory', () => {
+    const tabs = supervisorDrawerTabs(undefined, undefined, { count: 9 })
+    expect(tabs.map((t) => [t.id, t.label, t.count])).toEqual([
+      ['asks', 'Asks', 0],
+      ['queue', 'Queue', 0],
+      ['actions', 'What it did', undefined],
+      ['memory', 'Memory', 9],
+    ])
+    expect(supervisorDrawerTabs(undefined, undefined, {}).at(-1)).toEqual({
+      id: 'memory',
+      label: 'Memory',
+      count: 0,
+    })
+  })
+
   it('counts nothing before either is read', () => {
     expect(supervisorDrawerTabs(undefined, undefined).map((t) => t.count)).toEqual([
       0,

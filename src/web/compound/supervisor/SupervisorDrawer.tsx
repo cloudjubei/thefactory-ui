@@ -3,6 +3,7 @@ import type { WorkScope } from 'thefactory-tools/types'
 
 import type { UseScopeManagerDefaults } from '../../../headless/hooks/useScopeManagerDefaults'
 import type { UseSupervisor } from '../../../headless/hooks/useSupervisor'
+import type { UseScopeMemory } from '../../../headless/utils/scopeMemoryTypes'
 import type { UseWorkQueue } from '../../../headless/hooks/useWorkQueue'
 import type { LaunchModelChipSlot } from '../../../headless/utils/launchAgentPickTypes'
 import { supervisorDrawerTabs, supervisorSlotMeter } from '../../../headless/utils/supervisorDrawer'
@@ -23,6 +24,7 @@ import LaunchManagerChip from '../chat/LaunchManagerChip'
 import { ManagerOutcomeCardView, type ManagerCardLinks } from '../chat/ManagerCards'
 import FullAutoCard from './FullAutoCard'
 import SupervisorAskCard from './SupervisorAskCard'
+import SupervisorMemoryList from './SupervisorMemoryList'
 import SupervisorQueueList from './SupervisorQueueList'
 
 export type SupervisorDrawerProps = {
@@ -50,6 +52,8 @@ export type SupervisorDrawerProps = {
   managerDefaults?: UseScopeManagerDefaults
   /** The host's launch model chip, for the defaults' model and fallback; without it they only show. */
   renderModelChip?: (slot: LaunchModelChipSlot) => ReactNode
+  /** The scope's memory, on its own Memory tab; without it the tab is left out. */
+  memory?: UseScopeMemory
 }
 
 const HEADER_BUTTON =
@@ -116,7 +120,8 @@ function Meter({ working, cap }: { working: number; cap: number }) {
  * now, the run slots in use, the scope's manager defaults, and three tabs —
  * what it asks the person with its answers ready, the queue in the order it
  * starts, and what it did: full auto's answers with their checks and Undo
- * first, then the manager's Handled cards. A row's queue chip
+ * first, then the manager's Handled cards — and, given the scope's memory, a
+ * Memory tab with what runs there keep in mind. A row's queue chip
  * opens it on Queue with that row outlined. Native peer:
  * `native/compound/supervisor/SupervisorDrawer`.
  */
@@ -133,12 +138,17 @@ export default function SupervisorDrawer({
   links = {},
   managerDefaults,
   renderModelChip,
+  memory,
 }: SupervisorDrawerProps) {
   const [tab, setTab] = useState<SupervisorDrawerTab>(initialTab)
   useEffect(() => setTab(initialTab), [initialTab, highlightKey])
   const view = supervisor.view
   const slots = queue.view?.slots
-  const tabs = supervisorDrawerTabs(view, queue.view)
+  const tabs = supervisorDrawerTabs(
+    view,
+    queue.view,
+    memory ? (memory.view ? { count: memory.view.count } : {}) : undefined,
+  )
   return (
     <aside
       aria-label={SUPERVISOR_DRAWER_COPY.title}
@@ -266,6 +276,9 @@ export default function SupervisorDrawer({
             {...(onOpenWork ? { onOpen: onOpenWork } : {})}
             {...(highlightKey ? { highlightKey } : {})}
           />
+        ) : null}
+        {tab === 'memory' && memory ? (
+          <SupervisorMemoryList memory={memory} {...(onOpenRun ? { onOpenRun } : {})} />
         ) : null}
         {tab === 'actions' && view && view.fullAuto.length > 0 ? (
           <section aria-label={FULL_AUTO_COPY.section} className="flex flex-col gap-2">
