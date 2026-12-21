@@ -1,5 +1,5 @@
 import { DEFAULT_PROCESS_MANAGER_SETTINGS } from 'thefactory-tools/constants'
-import type { WorkQueueEntry } from 'thefactory-tools/types'
+import type { ScopeMemory, WorkQueueEntry } from 'thefactory-tools/types'
 
 import type { UseScopeManagerDefaults } from '../../hooks/useScopeManagerDefaults'
 import { NO_LAUNCH_AGENT_PICK } from '../launchAgentPickConstants'
@@ -8,6 +8,8 @@ import { launchManagerView } from '../launchManager'
 import { scopeManagerFallbackLabel } from '../scopeManagerDefaults'
 
 import type { UseSupervisor } from '../../hooks/useSupervisor'
+import { scopeMemoryView } from '../scopeMemory'
+import type { ScopeMemoryViewInput, UseScopeMemory } from '../scopeMemoryTypes'
 import type { UseWorkQueue } from '../../hooks/useWorkQueue'
 import { supervisorPanelView } from '../supervisorPanel'
 import type { ScopeStop, SupervisorRecord } from '../supervisorPanelTypes'
@@ -144,5 +146,66 @@ export function fakeScopeManagerDefaults(spy: () => Spy): UseScopeManagerDefault
     onLimit: spy(),
     onAutonomy: spy(),
     clearFallback: spy(),
+  }
+}
+
+export const FAKE_MEMORY_NOW = 1_800_000_000_000
+
+/** A project's memory: a decision of the person's, a known fault from two stops and a thing to watch. */
+export const FAKE_SCOPE_MEMORY: ScopeMemory = {
+  version: 4,
+  entries: [
+    {
+      key: 'merge-main',
+      kind: 'decision',
+      text: 'Group runs merge into main, never dev.',
+      by: 'person',
+      at: FAKE_MEMORY_NOW - 3 * 86_400_000,
+    },
+    {
+      key: 'sync-schemas',
+      kind: 'fault',
+      text: 'Backend typecheck fails until schemas are synced.',
+      by: 'supervisor',
+      at: FAKE_MEMORY_NOW - 86_400_000,
+      lastAt: FAKE_MEMORY_NOW - 20 * 60_000,
+      seen: 7,
+      refs: ['run/r1/stop/100', 'run/r7/stop/200'],
+    },
+    {
+      key: 'flaky-queue',
+      kind: 'watch',
+      text: 'The queue tab end-to-end test is flaky.',
+      by: 'manager',
+      at: FAKE_MEMORY_NOW - 9 * 3_600_000,
+      seen: 2,
+    },
+  ],
+}
+
+/** A scope memory hook answer drawn from `memory` as the real hook draws it, each action a spy. */
+export function fakeScopeMemory(
+  spy: () => Spy,
+  memory: ScopeMemory = FAKE_SCOPE_MEMORY,
+  over: Partial<ScopeMemoryViewInput> = {},
+): UseScopeMemory {
+  return {
+    view: scopeMemoryView(memory, {
+      now: FAKE_MEMORY_NOW,
+      scope: { kind: 'project', projectId: 'tools' },
+      folded: new Set(),
+      fresh: new Set(),
+      removed: false,
+      ...over,
+    }),
+    toggleSection: spy(),
+    startAdd: spy(),
+    startEdit: spy(),
+    setDraftText: spy(),
+    setDraftKind: spy(),
+    cancel: spy(),
+    save: spy(),
+    remove: spy(),
+    undo: spy(),
   }
 }

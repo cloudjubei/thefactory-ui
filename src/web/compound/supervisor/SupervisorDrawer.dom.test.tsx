@@ -2,8 +2,10 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { LaunchModelChipSlot } from '../../../headless/utils/launchAgentPickTypes'
 import {
+  FAKE_SCOPE_MEMORY,
   fakeOverseerSupervisor,
   fakeScopeManagerDefaults,
+  fakeScopeMemory,
   fakeSupervisor,
   fakeWorkQueue,
   FAKE_QUEUE_B,
@@ -197,5 +199,133 @@ describe('SupervisorDrawer', () => {
     render(<SupervisorDrawer {...props({ supervisor: fakeOverseerSupervisor(() => vi.fn()) })} />)
     expect(screen.queryByRole('region', { name: 'Manager defaults' })).toBeNull()
     expect(screen.queryByText(/Fallback model/)).toBeNull()
+  })
+
+  it('has a Memory tab counting the scope’s entries only when given its memory', () => {
+    const { rerender } = render(<SupervisorDrawer {...props()} />)
+    expect(screen.queryByRole('tab', { name: /^Memory/ })).toBeNull()
+    rerender(<SupervisorDrawer {...props({ memory: fakeScopeMemory(() => vi.fn()) })} />)
+    expect(tab(/^Memory/).querySelector('[data-count="memory"]')?.textContent).toBe('3')
+  })
+
+  it('shows decisions, known faults and things to watch on Memory, each row with who, how often and when', () => {
+    const onOpenRun = vi.fn()
+    const memory = fakeScopeMemory(() => vi.fn())
+    render(<SupervisorDrawer {...props({ memory, onOpenRun, initialTab: 'memory' })} />)
+    expect(
+      within(panel()).getByText('What runs here keep in mind. Yours always stay.'),
+    ).toBeTruthy()
+    const sections = within(panel()).getAllByRole('region')
+    expect(sections.map((s) => s.getAttribute('aria-label'))).toEqual([
+      'Decisions',
+      'Known faults',
+      'To watch',
+    ])
+    expect(within(sections[0]!).getByText('You · 3 days ago')).toBeTruthy()
+    expect(within(sections[1]!).getByText('Supervisor · Seen 7× · 20 min ago')).toBeTruthy()
+    expect(within(sections[2]!).getByText('Manager · Seen 2× · 9 hours ago')).toBeTruthy()
+    expect(within(sections[0]!).queryByRole('button', { name: 'Open stop' })).toBeNull()
+    fireEvent.click(within(sections[1]!).getByRole('button', { name: 'Open stop' }))
+    expect(onOpenRun).toHaveBeenCalledWith('r7', { kind: 'project', projectId: 'tools' })
+  })
+
+  it('folds a section by its heading, edits, removes and adds through the memory', () => {
+    const memory = fakeScopeMemory(() => vi.fn())
+    render(<SupervisorDrawer {...props({ memory, initialTab: 'memory' })} />)
+    const faults = within(panel()).getByRole('region', { name: 'Known faults' })
+    const heading = within(faults).getByRole('button', { name: /^Known faults/ })
+    expect(heading.getAttribute('aria-expanded')).toBe('true')
+    fireEvent.click(heading)
+    expect(memory.toggleSection).toHaveBeenCalledWith('fault')
+    fireEvent.click(within(faults).getByRole('button', { name: 'Edit' }))
+    expect(memory.startEdit).toHaveBeenCalledWith('sync-schemas')
+    fireEvent.click(within(faults).getByRole('button', { name: 'Remove' }))
+    expect(memory.remove).toHaveBeenCalledWith('sync-schemas')
+    fireEvent.click(within(faults).getByRole('button', { name: 'Add to Known faults' }))
+    expect(memory.startAdd).toHaveBeenCalledWith('fault')
+  })
+
+  it('shows a folded section as its heading and count only', () => {
+    const memory = fakeScopeMemory(() => vi.fn(), FAKE_SCOPE_MEMORY, { folded: new Set(['fault']) })
+    render(<SupervisorDrawer {...props({ memory, initialTab: 'memory' })} />)
+    const faults = within(panel()).getByRole('region', { name: 'Known faults' })
+    expect(
+      within(faults)
+        .getByRole('button', { name: /^Known faults/ })
+        .getAttribute('aria-expanded'),
+    ).toBe('false')
+    expect(faults.querySelector('[data-count="fault"]')?.textContent).toBe('1')
+    expect(within(faults).queryByText(/Backend typecheck/)).toBeNull()
+  })
+
+  it('edits a row in place with the kind, the words and the counter, saving or cancelling', () => {
+    const memory = fakeScopeMemory(() => vi.fn(), FAKE_SCOPE_MEMORY, {
+      draft: { key: 'merge-main', kind: 'decision', text: 'Merge into main.' },
+    })
+    render(<SupervisorDrawer {...props({ memory, initialTab: 'memory' })} />)
+    const decisions = within(panel()).getByRole('region', { name: 'Decisions' })
+    const words = within(decisions).getByRole('textbox', { name: 'Entry' }) as HTMLTextAreaElement
+    expect(words.value).toBe('Merge into main.')
+    expect(words.getAttribute('placeholder')).toBe('One line, plain words')
+    expect(within(decisions).getByText('16 / 240')).toBeTruthy()
+    const kinds = within(decisions).getByRole('group', { name: 'Kind' })
+    expect(
+      within(kinds).getByRole('button', { name: 'Decision' }).getAttribute('aria-pressed'),
+    ).toBe('true')
+    fireEvent.click(within(kinds).getByRole('button', { name: 'Watch' }))
+    expect(memory.setDraftKind).toHaveBeenCalledWith('watch')
+    fireEvent.change(words, { target: { value: 'Merge into main, never dev.' } })
+    expect(memory.setDraftText).toHaveBeenCalledWith('Merge into main, never dev.')
+    fireEvent.click(within(decisions).getByRole('button', { name: 'Save' }))
+    expect(memory.save).toHaveBeenCalled()
+    fireEvent.click(within(decisions).getByRole('button', { name: 'Cancel' }))
+    expect(memory.cancel).toHaveBeenCalled()
+  })
+
+  it('offers Undo after a removal, and says what changed meanwhile', () => {
+    const memory = fakeScopeMemory(() => vi.fn(), FAKE_SCOPE_MEMORY, {
+      removed: true,
+      note: 'A manager added an entry while you were editing.',
+      fresh: new Set(['flaky-queue']),
+    })
+    render(<SupervisorDrawer {...props({ memory, initialTab: 'memory' })} />)
+    expect(within(panel()).getByText('Removed.')).toBeTruthy()
+    fireEvent.click(within(panel()).getByRole('button', { name: 'Undo' }))
+    expect(memory.undo).toHaveBeenCalled()
+    expect(within(panel()).getByRole('status').textContent).toBe(
+      'A manager added an entry while you were editing.',
+    )
+    expect(panel().querySelector('[data-fresh]')?.getAttribute('data-memory-row')).toBe(
+      'flaky-queue',
+    )
+  })
+
+  it('says when nothing is kept, and when it is full with Add off', () => {
+    const { rerender } = render(
+      <SupervisorDrawer
+        {...props({
+          memory: fakeScopeMemory(() => vi.fn(), { version: 0, entries: [] }),
+          initialTab: 'memory',
+        })}
+      />,
+    )
+    expect(within(panel()).getByText(/^Nothing kept yet\./)).toBeTruthy()
+    const full = {
+      version: 9,
+      entries: Array.from({ length: 40 }, (_, i) => ({
+        ...FAKE_SCOPE_MEMORY.entries[1]!,
+        key: `k${i}`,
+      })),
+    }
+    rerender(
+      <SupervisorDrawer
+        {...props({ memory: fakeScopeMemory(() => vi.fn(), full), initialTab: 'memory' })}
+      />,
+    )
+    expect(within(panel()).getByText('Full: 40 of 40. Remove one to add.')).toBeTruthy()
+    const add = within(panel()).getByRole('button', {
+      name: 'Add to Known faults',
+    }) as HTMLButtonElement
+    expect(add.disabled).toBe(true)
   })
 })

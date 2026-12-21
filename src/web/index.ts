@@ -1592,6 +1592,10 @@ export {
   default as SupervisorDrawer,
   type SupervisorDrawerProps,
 } from './compound/supervisor/SupervisorDrawer'
+export {
+  default as SupervisorMemoryList,
+  type SupervisorMemoryListProps,
+} from './compound/supervisor/SupervisorMemoryList'
 export { default as QueueChip, type QueueChipProps } from './compound/supervisor/QueueChip'
 export {
   default as StopFindingCard,
