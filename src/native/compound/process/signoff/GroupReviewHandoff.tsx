@@ -21,7 +21,6 @@ import { Input } from '../../../primitives/Input'
 import { ConfirmDialog } from '../../../primitives/Modal'
 import SignOffAttachedFiles from '../SignOffAttachedFiles'
 import type { SignOffAttachmentUpload } from '../SignOffAttachmentAdd'
-import SignOffAttachmentFlags from '../SignOffAttachmentFlags'
 import SignOffMessageEditor from '../SignOffMessageEditor'
 import TicketInReviewLine from '../TicketInReviewLine'
 
@@ -167,10 +166,6 @@ export default function GroupReviewHandoff({
             </View>
           ) : null}
           <SignOffAttachedFiles attachments={attachments} {...files} />
-          <SignOffAttachmentFlags
-            flags={message.flags}
-            {...(changeable ? { onEdit: message.startEdit } : {})}
-          />
         </View>
       ) : null}
       {view.inReviewPlan ? <TicketInReviewLine view={view.inReviewPlan} /> : null}

@@ -4,8 +4,6 @@ export const SIGN_OFF_ATTACHMENTS_TEXT = {
   save: 'Save',
   saving: 'Saving…',
   cancel: 'Cancel',
-  flagged: (name: string) => `Removed ${name}. The message still mentions it:`,
-  editMessage: 'Edit message',
   uncited: 'Not cited in the message',
   attached: 'Attached',
   add: 'Add',

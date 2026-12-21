@@ -145,13 +145,6 @@ export const GROUP_SIGN_OFF_TEXT = {
   retry: 'Try again',
   retryLine: 'What opened stays open. This tries the rest.',
   post: 'Post',
-  attach: 'What to attach',
-  attachNone: 'Nothing to attach.',
-  download: 'Download',
-  opening: 'Fetching…',
-  openLink: 'Open',
-  downloadFailed: 'The file could not be fetched.',
-  noSaver: 'This app cannot save files here.',
   recording: 'Recording',
   wholeTicket: 'Whole ticket',
   recordingNeeded: 'Loom link needed for Slack',
@@ -198,7 +191,7 @@ export const GROUP_SIGN_OFF_TEXT = {
 export const GROUP_SIGN_OFF_CHOICE_TEXT = {
   approve: 'Approve',
   approveDoes: (toOpen: number, opened: number) =>
-    `${toOpen === 0 ? 'Signs off every repo. No pull request opens.' : `Opens ${plural(toOpen, 'pull request')}, fills the links into the outputs and shows what to attach.`}${alreadyOpen(opened)}`,
+    `${toOpen === 0 ? 'Signs off every repo. No pull request opens.' : `Opens ${plural(toOpen, 'pull request')}, fills the links into the outputs.`}${alreadyOpen(opened)}`,
   requestChanges: 'Request changes',
   requestChangesDoes: 'Sends one repo back with a note. The repos that build on it follow.',
   reject: 'Reject',
@@ -284,13 +277,6 @@ export const GROUP_SIGN_OFF_PR_TEXT = {
       : plural(files, 'file'),
 } as const
 
-export const GROUP_SIGN_OFF_ATTACHMENT_KINDS = {
-  screenshot: 'Screenshot',
-  recording: 'Recording',
-  file: 'File',
-  link: 'Link',
-} as const
-
 /**
  * How long a rewrite of one output may take before the person is told it
  * failed and the switch goes back. A model writes it, so the usual call limit
@@ -327,16 +313,3 @@ export const SIGN_OFF_OUTPUT_TEXT = {
   rewriteFailed: 'It could not be rewritten.',
   rewriteTimedOut: 'The rewrite took too long, so nothing changed. Try again.',
 } as const
-
-/** Removing an attachment from a sign-off — its citations too: asked first, its record kept. */
-export const GROUP_SIGN_OFF_ATTACHMENT_REMOVE_TEXT = {
-  remove: 'Remove',
-  label: (name: string) => `Remove ${name}`,
-  confirm: (name: string) =>
-    `Remove ${name}? The pull requests and the Slack post leave it out, and the messages stop citing it. It stays filed.`,
-  keep: 'Keep',
-  failed: 'The attachment could not be removed.',
-} as const
-
-/** The statuses of a group run whose sign-off can no longer change. */
-export const GROUP_SIGN_OFF_ENDED_STATUSES: readonly string[] = ['succeeded', 'failed', 'cancelled']

@@ -2,10 +2,8 @@ import { useCallback, useMemo, type ReactNode } from 'react'
 import { Text, View } from 'react-native'
 
 import {
-  evidenceDataUri,
   GROUP_SIGN_OFF_TEXT,
   groupSignOffFilePlaces,
-  signOffAttachmentFileName,
   processRunChatContext,
   TEST_SESSION_COPY,
   useGroupProofPicks,
@@ -16,12 +14,10 @@ import {
   type LaunchModelChipSlot,
   type ProcessRunChatOpened,
   type RunModelChipSlot,
-  type GroupSignOffAttachmentRow,
   type GroupSignOffRepoRow,
   type ProcessGroupRun,
 } from '../../../../headless'
 import type { ChatAttachmentFile } from '../../../../headless/api'
-import { FILE_PREVIEW_FALLBACK_MEDIA_TYPE } from '../../../../headless/utils/filePreviewConstants'
 import { useNativeTheme } from '../../../hooks/useNativeTheme'
 import Alert from '../../../primitives/Alert'
 import type { SaveFileHandler } from '../../chat/signoff'
@@ -65,7 +61,7 @@ export default function GroupSignOffSection({
   const { theme } = useNativeTheme()
   const signOff = useGroupSignOff(group.id)
   const testRepo = signOff.screen?.repos.find((repo) => repo.runId)
-  const { screen, readAttachment } = signOff
+  const { screen } = signOff
   const storyOf = useMemo(() => new Map(group.legs.map((l) => [l.id, l.storyId])), [group.legs])
   const signOffFiles = useSignOffFiles()
   const { refresh } = signOff
@@ -104,20 +100,6 @@ export default function GroupSignOffSection({
         repo.runId ? [{ legId: repo.legId, name: repo.name }] : [],
       ),
     [screen?.repos],
-  )
-
-  const download = useCallback(
-    (row: GroupSignOffAttachmentRow) => {
-      void readAttachment(row.attachment).then((bytes) => {
-        const dataUri =
-          bytes &&
-          evidenceDataUri(bytes, row.attachment.mediaType ?? FILE_PREVIEW_FALLBACK_MEDIA_TYPE)
-        if (dataUri) {
-          void onSaveFile?.({ name: signOffAttachmentFileName(row.attachment), dataUri })
-        }
-      })
-    },
-    [readAttachment, onSaveFile],
   )
 
   const renderEvidence = useCallback(
@@ -182,9 +164,7 @@ export default function GroupSignOffSection({
         onResumeComplete={signOff.resumeComplete}
         onRetry={signOff.retry}
         onBringInPushed={signOff.bringInPushed}
-        onRemoveAttachment={signOff.removeAttachment}
         onResolveBase={signOff.resolveBase}
-        {...(onSaveFile ? { onDownload: download } : {})}
         {...(onCopy ? { onCopy } : {})}
         onOpenRun={onOpenLegRun}
         renderEvidence={renderEvidence}
@@ -204,7 +184,6 @@ export default function GroupSignOffSection({
                 groupRunId={group.id}
                 outputs={signOff.outputs}
                 outputActions={signOff.outputActions}
-                removing={signOff.removingAttachments}
                 revision={`${group.updatedAt}:${signOffFiles.added.length}:${signOff.outputs
                   .flatMap((output) => output.panel.sections.map((section) => section.text ?? ''))
                   .join('\u0000')}`}

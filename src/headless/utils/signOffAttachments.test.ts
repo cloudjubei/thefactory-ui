@@ -5,15 +5,9 @@ import type { SignOffOutputChipView, SignOffOutputSectionView } from './groupSig
 import {
   attachmentPreviewText,
   handoffOutputSection,
-  shownAttachments,
   withAttaching,
   signOffAttachmentMedia,
 } from './signOffAttachments'
-
-const SHOT = '00000000-0000-4000-8000-000000000001'
-const WALK = '00000000-0000-4000-8000-000000000002'
-const shot = { evidenceId: SHOT, name: 'Your week — AFTER.png' }
-const walk = { evidenceId: WALK, name: 'Walkthrough.webm' }
 
 describe('signOffAttachmentMedia', () => {
   const ready = (media?: { kind: 'image' | 'video'; url: string }): EvidenceReferenceState =>
@@ -95,13 +89,6 @@ describe('handoffOutputSection', () => {
   })
 })
 
-describe('shownAttachments', () => {
-  it('leaves out the files being removed', () => {
-    expect(shownAttachments([shot, walk], new Set([WALK]))).toEqual([shot])
-    expect(shownAttachments([shot, walk], new Set())).toEqual([shot, walk])
-  })
-})
-
 describe('attachmentPreviewText', () => {
   it('keeps words short enough to read whole as they are', () => {
     expect(attachmentPreviewText('# Notes\n\nAll good.')).toBe('# Notes\n\nAll good.')
@@ -114,17 +101,12 @@ describe('attachmentPreviewText', () => {
 })
 
 describe('withAttaching', () => {
-  it('shows the files being attached after those attached, each once, those removed left out', () => {
+  it('shows the files being attached after those attached, each once', () => {
     const a = { evidenceId: 'a' }
     const b = { evidenceId: 'b' }
     const c = { evidenceId: 'c' }
-    expect(withAttaching([a, b], [b, c], new Set(['a']))).toEqual([b, c])
-    expect(withAttaching([], [c], new Set())).toEqual([c])
-  })
-
-  it('leaves nothing out when nothing is being left out', () => {
-    const a = { evidenceId: 'a' }
-    const c = { evidenceId: 'c' }
-    expect(withAttaching([a], [a, c])).toEqual([a, c])
+    expect(withAttaching([a, b], [b, c])).toEqual([a, b, c])
+    expect(withAttaching([], [c])).toEqual([c])
+    expect(withAttaching([a], [])).toEqual([a])
   })
 })

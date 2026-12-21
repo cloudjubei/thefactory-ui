@@ -15,7 +15,6 @@ import {
 } from 'thefactory-ui/web'
 import { ProcessCleanupBody } from '../../src/web/compound/process/signoff/ProcessCleanupCard'
 import { RunSignoffBaseCard } from '../../src/web/compound/process/RunSignoffBase'
-import SignOffAttachmentList from '../../src/web/compound/process/signoff/SignOffAttachmentList'
 import type { Scene, SceneState } from '../showcase/types'
 import {
   CONTEXT_DOC_CLEANUP,
@@ -24,7 +23,6 @@ import {
   PUBLICATION_STATES,
   PUBLISH_NOW_STATES,
   PUBLISH_STATES,
-  RUN_SIGN_OFF_ATTACHMENT_STATES,
   RUN_SIGN_OFF_BASE_STATES,
   deliveryFormDraft,
   deliveryFormView,
@@ -320,62 +318,6 @@ const publicationStates: SceneState[] = [
         <RunSignoffBaseCard
           rows={RUN_SIGN_OFF_BASE_STATES['sign-off-bringing-in']}
           onBringIn={noop}
-        />,
-      ),
-  },
-  {
-    id: 'run-attachments',
-    title: 'At the sign-off, what it attaches, each with Download and Remove',
-    description:
-      'Under the base standing: what the run’s pull request and Slack post attach — a screenshot, a recording, a PDF, a link — each downloadable (a link opens) and with its one Remove while the run goes on: asked first, gone at once, its citations dropped from the outputs, the record kept. The phone shows the same.',
-    render: () =>
-      page(
-        <SignOffAttachmentList
-          rows={RUN_SIGN_OFF_ATTACHMENT_STATES['run-attachments'].rows}
-          onDownload={noop}
-          onRemove={async () => false}
-        />,
-      ),
-  },
-  {
-    id: 'run-attachment-remove-confirm',
-    title: 'At the sign-off, removing an attachment: asked first',
-    description: 'Remove opens a confirm naming the file; Keep closes it, changing nothing.',
-    overlay: true,
-    render: () =>
-      page(
-        <SignOffAttachmentList
-          rows={RUN_SIGN_OFF_ATTACHMENT_STATES['run-attachments'].rows}
-          onDownload={noop}
-          onRemove={async () => false}
-          confirming="shot-1"
-        />,
-      ),
-  },
-  {
-    id: 'run-attachment-downloading',
-    title: 'At the sign-off, an attachment downloading',
-    description:
-      'Download pressed on the recording: its button works until the file is saved — on the phone, where the person can reach it.',
-    render: () =>
-      page(
-        <SignOffAttachmentList
-          rows={RUN_SIGN_OFF_ATTACHMENT_STATES['run-attachment-downloading'].rows}
-          onDownload={noop}
-          onRemove={async () => false}
-        />,
-      ),
-  },
-  {
-    id: 'run-attachment-removing',
-    title: 'At the sign-off, an attachment removed',
-    description: 'Gone from the list at once on the confirm, before the host answers.',
-    render: () =>
-      page(
-        <SignOffAttachmentList
-          rows={RUN_SIGN_OFF_ATTACHMENT_STATES['run-attachment-removing'].rows}
-          onDownload={noop}
-          onRemove={async () => false}
         />,
       ),
   },

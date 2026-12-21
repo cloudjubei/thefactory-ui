@@ -37,15 +37,14 @@ describe('web SignOffAttachedFiles', () => {
     expect(screen.queryByText(/^remove /)).toBeNull()
   })
 
-  it('shows one being attached at once and drops one being taken out', () => {
+  it('shows one being attached at once after those attached', () => {
     render(
       <SignOffAttachedFiles
         attachments={{ label: 'Attached', files: [file('a.png')] }}
         attaching={[file('c.png')]}
-        removing={new Set(['ev-a.png'])}
       />,
     )
-    expect(screen.queryByLabelText('a.png')).toBeNull()
+    expect(screen.getByLabelText('a.png')).toBeTruthy()
     expect(screen.getByLabelText('c.png')).toBeTruthy()
     expect(screen.queryByText(/^remove /)).toBeNull()
   })

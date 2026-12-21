@@ -20,7 +20,6 @@ import Field from '../../../primitives/Field'
 import { Input } from '../../../primitives/Input'
 import { ConfirmDialog } from '../../../primitives/Modal'
 import SignOffAttachedFiles from '../SignOffAttachedFiles'
-import SignOffAttachmentFlags from '../SignOffAttachmentFlags'
 import SignOffMessageEditor from '../SignOffMessageEditor'
 import TicketInReviewLine from '../TicketInReviewLine'
 
@@ -164,14 +163,6 @@ export default function GroupReviewHandoff({
           <div className="mt-2">
             <SignOffAttachedFiles attachments={attachments} {...files} />
           </div>
-          {message.flags.length > 0 ? (
-            <div className="mt-2">
-              <SignOffAttachmentFlags
-                flags={message.flags}
-                {...(changeable ? { onEdit: message.startEdit } : {})}
-              />
-            </div>
-          ) : null}
         </details>
       ) : null}
       {view.inReviewPlan ? <TicketInReviewLine view={view.inReviewPlan} /> : null}

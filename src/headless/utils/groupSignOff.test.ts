@@ -7,13 +7,10 @@ import {
   groupSignOffPhase,
   groupSignOffRepoRowsPlace,
   groupSignOffScreen,
-  signOffAttachmentFileName,
   signOffOutputChips,
   signOffOutputProblem,
   signOffOutputSegments,
   signOffOutputUnfilled,
-  signOffOutputsLeftOutUndone,
-  signOffOutputsWithFileLeftOut,
   signOffSectionKey,
   settleSignOffDrafts,
 } from './groupSignOff'
@@ -85,7 +82,6 @@ const state = (over: Partial<GroupSignOffState> = {}): GroupSignOffState => ({
   documentErrors: {},
   drafts: {},
   saving: [],
-  fetches: {},
   testDetails: {},
   rewriting: [],
   rewriteErrors: {},
@@ -662,34 +658,6 @@ describe('groupSignOffScreen', () => {
     },
   )
 
-  it('takes a file being left out of the sign-off off the preview’s files at once', () => {
-    const file = (evidenceId: string) => ({
-      name: `${evidenceId}.png`,
-      projectId: 'be',
-      evidenceId,
-      downloadPath: `/projects/be/evidence/${evidenceId}/content`,
-    })
-    const handoff = data({
-      reviewHandoff: {
-        offered: true,
-        delivery: 'ready',
-        problems: [],
-        text: 'Review this',
-        attachments: [file('e1'), file('e2')],
-      },
-    })
-    const files = (held: GroupSignOffState) =>
-      groupSignOffScreen(handoff, held, nameOf).reviewHandoff?.attachments?.files.map(
-        (f) => f.evidenceId,
-      )
-    expect(files(state())).toEqual(['e1', 'e2'])
-    expect(files(state({ removingAttachments: ['e1'] }))).toEqual(['e2'])
-    expect(
-      groupSignOffScreen(handoff, state({ removingAttachments: ['e1', 'e2'] }), nameOf)
-        .reviewHandoff?.attachments,
-    ).toBeUndefined()
-  })
-
   it('says before sending what sending does to the ticket, and nothing once it was posted', () => {
     const warning =
       'Posting won’t move ABC-1 to in review: the group names no in-review status. Set one on its Tickets tab.'
@@ -1237,33 +1205,6 @@ describe('groupSignOffScreen', () => {
     expect(oneRow.repos.map((row) => row.base?.pushed?.bringIn.busy)).toEqual([false, true])
   })
 
-  describe('removing an attachment', () => {
-    const shot = (evidenceId: string) => ({
-      evidenceId,
-      projectId: 'be',
-      name: `Screen ${evidenceId}`,
-      kind: 'screenshot' as const,
-      downloadPath: `/projects/be/evidence/${evidenceId}/file?download=true`,
-    })
-    const withShots = (over: Partial<GroupSignOffData> = {}) =>
-      data({ attachments: [shot('e1'), shot('e2')], ...over })
-
-    it('offers it while the group is going, and takes one being removed off at once', () => {
-      const screen = groupSignOffScreen(withShots(), state({ removingAttachments: ['e1'] }), nameOf)
-      expect(screen.canRemoveAttachments).toBe(true)
-      expect(screen.attachments.map((row) => row.key)).toEqual(['e2'])
-    })
-
-    it.each(['succeeded', 'failed', 'cancelled'] as const)(
-      'offers nothing once the group %s',
-      (status) => {
-        expect(
-          groupSignOffScreen(withShots({ status }), state(), nameOf).canRemoveAttachments,
-        ).toBe(false)
-      },
-    )
-  })
-
   it('counts a by-hand repo among the pull requests still to open', () => {
     const screen = groupSignOffScreen(
       data({
@@ -1340,44 +1281,26 @@ describe('groupSignOffScreen', () => {
     expect(groupSignOffScreen(data(), state(), nameOf).goingLive).toBeUndefined()
   })
 
-  it('lists what to attach: a file to fetch and a link to open', () => {
-    const screen = groupSignOffScreen(
-      data({
-        attachments: [
-          {
-            evidenceId: 'e1',
-            projectId: 'be',
-            kind: 'screenshot',
-            name: 'Plan page',
-            mediaType: 'image/png',
-            downloadPath: '/projects/be/review-evidence/e1/content?download=true',
-          },
-          {
-            evidenceId: 'e2',
-            projectId: 'web',
-            kind: 'link',
-            name: 'Walkthrough',
-            url: 'https://www.loom.com/share/1',
-          },
-          { evidenceId: 'e3', projectId: 'web', kind: 'link', name: 'Bad', url: 'file:///etc' },
-        ],
-      }),
-      state({ fetches: { e1: { busy: true }, e3: { busy: false, error: 'nope' } } }),
-      nameOf,
-    )
-    expect(screen.attachments[0]).toMatchObject({
-      name: 'Plan page',
-      projectName: 'Backend',
-      kindLabel: 'Screenshot',
-      busy: true,
-    })
-    expect(screen.attachments[0]!.link).toBeUndefined()
-    expect(screen.attachments[1]!.link).toEqual({
-      label: 'Open',
-      url: 'https://www.loom.com/share/1',
-    })
-    expect(screen.attachments[2]!.link).toBeUndefined()
-    expect(screen.attachments[2]!.error).toBe('nope')
+  it('offers what was filed to the review handoff’s Add', () => {
+    const filed = [
+      {
+        evidenceId: 'e1',
+        projectId: 'be',
+        kind: 'screenshot' as const,
+        name: 'Plan page',
+        mediaType: 'image/png',
+        downloadPath: '/projects/be/review-evidence/e1/content?download=true',
+      },
+      {
+        evidenceId: 'e2',
+        projectId: 'web',
+        kind: 'link' as const,
+        name: 'Walkthrough',
+        url: 'https://www.loom.com/share/1',
+      },
+    ]
+    expect(groupSignOffScreen(data({ attachments: filed }), state(), nameOf).filed).toEqual(filed)
+    expect(groupSignOffScreen(data({ attachments: [] }), state(), nameOf).filed).toEqual([])
   })
 
   it('maps the ticket recording, and asks for a Loom link while deciding', () => {
@@ -1924,23 +1847,6 @@ describe('signOffOutputProblem', () => {
   })
 })
 
-describe('signOffAttachmentFileName', () => {
-  it('keeps a name that has its extension', () => {
-    expect(signOffAttachmentFileName({ name: 'plan.png', mediaType: 'image/png' })).toBe('plan.png')
-  })
-
-  it('makes a label a file name, with the extension of its type', () => {
-    expect(signOffAttachmentFileName({ name: 'Plan page, after', mediaType: 'image/png' })).toBe(
-      'plan-page-after.png',
-    )
-    expect(signOffAttachmentFileName({ name: 'Run', mediaType: 'image/svg+xml' })).toBe('run.svg')
-  })
-
-  it('still names a file with no type and nothing to slug', () => {
-    expect(signOffAttachmentFileName({ name: '…' })).toBe('attachment')
-  })
-})
-
 describe('signOffOutputChips', () => {
   const outputs = [
     {
@@ -2164,142 +2070,6 @@ describe('signOffOutputChips', () => {
       'closed',
     )
     expect(view({ text: 'mine', baseEvidenceId: 'a', error: 'Nope.' })?.error).toBe('Nope.')
-  })
-})
-
-describe('signOffOutputsWithFileLeftOut', () => {
-  const E = '00000000-0000-4000-8000-0000000000e1'
-  const pr = signOffSectionKey('PR Text', 'be')
-  const slack = signOffSectionKey('Slack', 'be')
-  const outputs = data({
-    outputs: [
-      { label: 'PR Text', perRepo: true, sections: [{ projectId: 'be', evidenceId: 'a' }] },
-      { label: 'Slack', perRepo: false, sections: [{ projectId: 'be', evidenceId: 'b' }] },
-      { label: 'Notes', perRepo: false, sections: [{ projectId: 'be' }] },
-    ],
-  })
-  const file = { evidenceId: E, names: ['After', 'after.png'] }
-
-  it('flags each line that keeps words, in the document as filed, after those flagged before', () => {
-    const before = { name: 'Old', lines: ['old line'] }
-    expect(
-      signOffOutputsWithFileLeftOut(
-        outputs,
-        {
-          documents: {
-            a: doc('a', `Done\n• \`&be/evidence/${E}\``),
-            b: doc('b', 'See `After.png`, then go.'),
-          },
-          drafts: {},
-          attachmentFlags: { [slack]: [before] },
-        },
-        file,
-      ),
-    ).toEqual({
-      drafts: {},
-      attachmentFlags: { [slack]: [before, { name: 'After', lines: ['See, then go.'] }] },
-    })
-  })
-
-  it('takes it out of an open edit, read from the edit rather than the document', () => {
-    const left = signOffOutputsWithFileLeftOut(
-      outputs,
-      {
-        documents: { a: doc('a', 'Filed, citing nothing'), b: doc('b', 'Slack') },
-        drafts: { [pr]: { text: `Mine \`&be/evidence/${E}\` here`, baseEvidenceId: 'a' } },
-      },
-      file,
-    )
-    expect(left).toEqual({
-      drafts: { [pr]: { text: 'Mine here', baseEvidenceId: 'a' } },
-      attachmentFlags: { [pr]: [{ name: 'After', lines: ['Mine here'] }] },
-    })
-  })
-
-  it('leaves edits and flags as they were for outputs that do not speak of it', () => {
-    const drafts = { [pr]: { text: 'Mine', baseEvidenceId: 'a' } }
-    const left = signOffOutputsWithFileLeftOut(
-      outputs,
-      { documents: { b: doc('b', '`&be/evidence/other`') }, drafts },
-      file,
-    )
-    expect(left).toEqual({ drafts, attachmentFlags: {} })
-    expect(left.drafts[pr]).toBe(drafts[pr])
-  })
-
-  it('names the flag by its id when it has no name', () => {
-    expect(
-      signOffOutputsWithFileLeftOut(
-        outputs,
-        { documents: { a: doc('a', `Look \`&be/evidence/${E}\` here`) }, drafts: {} },
-        { evidenceId: E, names: [] },
-      ).attachmentFlags,
-    ).toEqual({ [pr]: [{ name: E, lines: ['Look here'] }] })
-  })
-})
-
-describe('signOffOutputsLeftOutUndone', () => {
-  const pr = signOffSectionKey('PR Text', 'be')
-  const slack = signOffSectionKey('Slack', 'be')
-  const old = { name: 'Old', lines: ['old'] }
-  const mine = { name: 'After', lines: ['See'] }
-  const other = { name: 'Walk', lines: ['Walk'] }
-  const draft = { text: 'Mine `&be/evidence/e1`', baseEvidenceId: 'a' }
-  const dropped = { text: 'Mine', baseEvidenceId: 'a' }
-  const before = { drafts: { [pr]: draft }, attachmentFlags: { [slack]: [old] } }
-  const left = { drafts: { [pr]: dropped }, attachmentFlags: { [slack]: [old, mine] } }
-
-  it('puts back the edit it changed and takes away only the flags it added', () => {
-    const now = { drafts: { [pr]: dropped }, attachmentFlags: { [slack]: [old, mine, other] } }
-    expect(signOffOutputsLeftOutUndone(now, left, before)).toEqual({
-      drafts: { [pr]: draft },
-      attachmentFlags: { [slack]: [old, other] },
-    })
-  })
-
-  it('keeps an edit the person changed since, and one closed since stays closed', () => {
-    const changed = { text: 'Mine, reworded', baseEvidenceId: 'a' }
-    expect(signOffOutputsLeftOutUndone({ drafts: { [pr]: changed } }, left, before).drafts).toEqual(
-      { [pr]: changed },
-    )
-    expect(signOffOutputsLeftOutUndone({ drafts: {} }, left, before).drafts).toEqual({})
-  })
-
-  it('drops a section whose flags all go', () => {
-    const now = { drafts: {}, attachmentFlags: { [pr]: [mine] } }
-    expect(
-      signOffOutputsLeftOutUndone(
-        now,
-        { drafts: {}, attachmentFlags: { [pr]: [mine] } },
-        {
-          drafts: {},
-        },
-      ).attachmentFlags,
-    ).toEqual({})
-  })
-
-  it('leaves an edit it did not change as it is now', () => {
-    const untouched = { drafts: { [pr]: draft } }
-    const now = { drafts: { [pr]: dropped } }
-    expect(signOffOutputsLeftOutUndone(now, untouched, untouched).drafts).toEqual({ [pr]: dropped })
-  })
-})
-
-describe('signOffOutputChips flags', () => {
-  it('shows a section’s flags while it has some, and none otherwise', () => {
-    const key = signOffSectionKey('Slack', 'be')
-    const outputs = data({
-      outputs: [
-        { label: 'Slack', perRepo: false, sections: [{ projectId: 'be', evidenceId: 'b' }] },
-      ],
-    })
-    const flags = [{ name: 'After', lines: ['See, then go.'] }]
-    const held = state({ documents: { b: doc('b', 'See, then go.') } })
-    const section = (h: GroupSignOffState) =>
-      signOffOutputChips(outputs, h, nameOf)[0]!.panel.sections[0]!
-    expect(section({ ...held, attachmentFlags: { [key]: flags } }).flags).toEqual(flags)
-    expect(section({ ...held, attachmentFlags: { [key]: [] } })).not.toHaveProperty('flags')
-    expect(section(held)).not.toHaveProperty('flags')
   })
 })
 

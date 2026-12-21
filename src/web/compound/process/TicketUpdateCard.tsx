@@ -21,7 +21,6 @@ import { Textarea } from '../../primitives/Textarea'
 import ToneBadge from '../chips/ToneBadge'
 import { SignOffOutputText } from './signoff/SignOffOutputPanel'
 import SignOffAttachedFiles from './SignOffAttachedFiles'
-import SignOffAttachmentFlags from './SignOffAttachmentFlags'
 import SignOffMessageEditor from './SignOffMessageEditor'
 import TicketInReviewLine from './TicketInReviewLine'
 
@@ -35,8 +34,6 @@ export type TicketUpdateCardProps = {
   initialConfirming?: boolean
   /** The shared output's document and its edit: with it, the post can be edited. */
   edit?: SignOffAttachmentEditTarget
-  /** The files being left out of the sign-off: gone from the post's files at once. */
-  removing?: ReadonlySet<string>
 }
 
 function OutLink({ link }: { link: ProcessDeliveryLink }) {
@@ -64,7 +61,6 @@ export default function TicketUpdateCard({
   onRetryMove,
   initialConfirming = false,
   edit,
-  removing,
 }: TicketUpdateCardProps) {
   const [confirming, setConfirming] = useState(initialConfirming)
   const posted = view.phase === 'posted'
@@ -79,7 +75,6 @@ export default function TicketUpdateCard({
     [message.text, view.attachments],
   )
   const files = {
-    ...(removing ? { removing } : {}),
     ...(uncited ? { uncited } : {}),
   }
   return (
@@ -109,12 +104,6 @@ export default function TicketUpdateCard({
         </div>
       ) : null}
       {view.attachments ? <SignOffAttachedFiles attachments={view.attachments} {...files} /> : null}
-      {!draft && message.flags.length > 0 ? (
-        <SignOffAttachmentFlags
-          flags={message.flags}
-          {...(changeable ? { onEdit: message.startEdit } : {})}
-        />
-      ) : null}
       {view.attachHint ? (
         <span className="text-[12px] text-(--text-muted) wrap-break-word">{view.attachHint}</span>
       ) : null}
@@ -193,7 +182,6 @@ export function GroupTicketUpdatePanel({
   posted,
   outputs,
   outputActions,
-  removing,
 }: {
   groupRunId: string
   revision?: string | number
@@ -201,8 +189,6 @@ export function GroupTicketUpdatePanel({
   /** The sign-off's outputs and their edit: the shared one is what the post's edit changes. */
   outputs?: readonly SignOffOutputChipView[]
   outputActions?: SignOffOutputActions
-  /** The files being left out of the sign-off: gone from the post's files at once. */
-  removing?: ReadonlySet<string>
 }) {
   const { card, post, retryMove } = useTicketUpdate({ kind: 'group', groupRunId }, revision)
   if (!card) return null
@@ -213,7 +199,6 @@ export function GroupTicketUpdatePanel({
       onPost={post}
       onRetryMove={retryMove}
       {...(section && outputActions ? { edit: { section, actions: outputActions } } : {})}
-      {...(removing ? { removing } : {})}
     />
   )
   return card.phase === 'posted' && posted ? (

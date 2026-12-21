@@ -6,11 +6,9 @@ import type {
   GroupSignOffDecisionBody,
 } from '../utils/groupSignOffTypes'
 import type { ChatAttachmentFile } from './chatAttachmentUploadTypes'
-import { client } from './generated/client.gen'
 import {
   addProcessGroupRecordingExtra,
   bringInProcessGroupPushedCommits,
-  removeProcessGroupSignOffAttachment,
   completeProcessGroupRun,
   deliverProcessGroupReviewHandoff,
   editProcessGroupRecordingExtra,
@@ -139,18 +137,6 @@ export async function bringInGroupSignOffPushed(
   return signOffData(data)
 }
 
-/** Leave one attachment out of the group's sign-off, its record kept: the sign-off as it reads then. */
-export async function removeGroupSignOffAttachment(
-  groupRunId: string,
-  evidenceId: string,
-): Promise<GroupSignOffData> {
-  const { data } = await removeProcessGroupSignOffAttachment({
-    path: { groupRunId, evidenceId },
-    throwOnError: true,
-  })
-  return signOffData(data)
-}
-
 /** Bring one leg's base in on its branch under review: an agent resolves the conflicts and the same pull request is updated. */
 export async function resolveGroupSignOffLegBase(
   groupRunId: string,
@@ -246,14 +232,4 @@ export async function uploadGroupRecordingFile(
       noUriSender: GROUP_SIGN_OFF_TEXT.recordingUploadNoSender,
     },
   )
-}
-
-/** An attachment's bytes, through the bearer-authenticated client: a plain link would be refused. */
-export async function readSignOffAttachment(downloadPath: string): Promise<ArrayBuffer> {
-  const { data } = await client.instance.get<ArrayBuffer>(`/api/v1${downloadPath}`, {
-    baseURL: client.getConfig().baseURL ?? '',
-    responseType: 'arraybuffer',
-    timeout: 0,
-  })
-  return data
 }

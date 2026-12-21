@@ -107,7 +107,6 @@ describe.each([
       },
       onDecide: async () => false,
       onRetry: async () => false,
-      onDownload: noop,
       onOpenRun: noop,
       renderEvidence: () => null,
       layout: 'decision-first',
@@ -124,7 +123,7 @@ describe.each([
       sendBack: [],
       canRetry: false,
       canBringInPushed: false,
-      attachments: [],
+      filed: [],
       recording: {
         script: [],
         extras: [],

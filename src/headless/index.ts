@@ -4357,7 +4357,6 @@ export { ticketUpdateCard, ticketUpdateDraftCard } from './utils/ticketUpdate'
 export {
   attachmentPreviewText,
   handoffOutputSection,
-  shownAttachments,
   signOffAttachmentMedia,
   withAttaching,
 } from './utils/signOffAttachments'
@@ -4380,7 +4379,6 @@ export { ticketUpdateCardFile, ticketUpdateFileKind } from './utils/ticketUpdate
 export { SIGN_OFF_ATTACHMENTS_TEXT } from './utils/signOffAttachmentsConstants'
 export type {
   SignOffAttachmentEditTarget,
-  SignOffAttachmentFlag,
   SignOffAttachmentMedia,
 } from './utils/signOffAttachmentsTypes'
 export { useSignOffAttachmentEdit } from './hooks/useSignOffAttachmentEdit'
@@ -5740,7 +5738,6 @@ export {
   groupSignOffPhase,
   groupSignOffRepoRowsPlace,
   groupSignOffScreen,
-  signOffAttachmentFileName,
   signOffOutputChips,
   signOffOutputSegments,
   signOffSectionKey,
@@ -5756,7 +5753,6 @@ export { isHeldForGroupSignOff } from './utils/groupSignOffHold'
 export {
   GROUP_HANDOFF_MERGE_TEXT,
   GROUP_REVIEW_HANDOFF_TEXT,
-  GROUP_SIGN_OFF_ATTACHMENT_REMOVE_TEXT,
   GROUP_SIGN_OFF_COMPLETE_TEXT,
   GROUP_SIGN_OFF_DEFAULT_LAYOUT,
   GROUP_SIGN_OFF_LAYOUT_LABELS,
@@ -5774,7 +5770,6 @@ export type {
   GroupReviewHandoffAction,
   GroupReviewHandoffView,
   GroupSignOffAttachment,
-  GroupSignOffAttachmentRow,
   GroupSignOffComplete,
   GroupSignOffData,
   GroupSignOffDecision,
@@ -5806,22 +5801,9 @@ export type {
   SignOffOutputSectionView,
   SignOffOutputsData,
   SignOffOutputsHeld,
-  SignOffOutputsLeaveOut,
   SignOffOutputsState,
   SignOffTextSegment,
 } from './utils/groupSignOffTypes'
-export {
-  useRunSignOffAttachments,
-  type UseRunSignOffAttachments,
-} from './hooks/useRunSignOffAttachments'
-export { RunSignOffAttachmentsStore } from './hooks/runSignOffAttachmentsStore'
-export { runSignOffAttachmentsView } from './utils/runSignOffAttachments'
-export { RUN_SIGN_OFF_ATTACHMENTS_TEXT } from './utils/runSignOffAttachmentsConstants'
-export type {
-  RunSignOffAttachmentsData,
-  RunSignOffAttachmentsState,
-  RunSignOffAttachmentsView,
-} from './utils/runSignOffAttachmentsTypes'
 export {
   signOffApproveHolds,
   signOffBaseRowBesideAnswers,

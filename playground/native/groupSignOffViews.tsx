@@ -16,7 +16,6 @@ import type { ChatAttachmentFile } from '../../src/headless/api'
 import GroupSignOff from '../../src/native/compound/process/signoff/GroupSignOff'
 import type { GroupRecordingControls } from '../../src/native/compound/process/signoff/GroupRecordingPanel'
 import { useNativeTheme } from '../../src/native/hooks/useNativeTheme'
-import { reviewHandoffFixture } from '../scenes/groupReviewHandoffFixtures'
 import type { NativeView } from './views'
 
 /**
@@ -172,25 +171,6 @@ const PUSHED: Pick<GroupSignOffRepo, 'baseStanding' | 'baseStandingView'> = {
   },
 }
 
-const ATTACHMENTS: GroupSignOffData['attachments'] = [
-  {
-    evidenceId: 'shot-1',
-    projectId: 'acme-web',
-    kind: 'screenshot',
-    name: 'Plan page, with the renewal date',
-    mediaType: 'image/png',
-    downloadPath: '/projects/acme-web/review-evidence/shot-1/content?download=true',
-  },
-  {
-    evidenceId: 'shot-2',
-    projectId: 'acme-web',
-    kind: 'screenshot',
-    name: 'Plan page, before',
-    mediaType: 'image/png',
-    downloadPath: '/projects/acme-web/review-evidence/shot-2/content?download=true',
-  },
-]
-
 const COMPLETE = { pullRequests: 2, ticketKeys: ['ENG-214'], moveTo: 'In QA' }
 const TWO_TICKETS = { pullRequests: 2, ticketKeys: ['4638', '4639'], moveTo: 'Ready For QA' }
 
@@ -202,29 +182,6 @@ const pushedTwo = (): GroupSignOffData =>
       { ...opened('acme-web', 'Web'), ...PUSHED },
     ],
     complete: COMPLETE,
-  })
-
-/** At the decision, with what the pull requests and the Slack post will attach. */
-const decidingAttached = (): GroupSignOffData =>
-  base({
-    repos: [opened('acme-be', 'Backend'), opened('acme-web', 'Web')],
-    complete: COMPLETE,
-    attachments: ATTACHMENTS,
-  })
-
-/** The Slack review handoff's preview, with the sign-off's own attachments below it. */
-const handoffWithAttachments = (): GroupSignOffData => {
-  const fixture = reviewHandoffFixture('ready')
-  const { attachments: _files, ...preview } = fixture.reviewHandoff!
-  return { ...fixture, reviewHandoff: preview, attachments: ATTACHMENTS }
-}
-/** Approved and still going, with what to attach: each attachment has Remove. */
-const attached = (): GroupSignOffData =>
-  base({
-    canDecide: false,
-    canEditOutputs: false,
-    repos: [opened('acme-be', 'Backend'), opened('acme-web', 'Web')],
-    attachments: ATTACHMENTS,
   })
 
 /** A repo in conflict with its base, before and after Bring in main, at a Complete. */
@@ -243,7 +200,6 @@ const held = (over: Partial<GroupSignOffState> = {}): GroupSignOffState => ({
   documentErrors: {},
   drafts: {},
   saving: [],
-  fetches: {},
   testDetails: {},
   rewriting: [],
   rewriteErrors: {},
@@ -288,15 +244,11 @@ function Frame({
   state = held(),
   controls,
   draft,
-  removes = false,
-  removeConfirming,
 }: {
   view: GroupSignOffData
   state?: GroupSignOffState
   controls?: GroupRecordingControls
   draft?: string
-  removes?: boolean
-  removeConfirming?: string
 }) {
   const { theme } = useNativeTheme()
   return (
@@ -311,8 +263,6 @@ function Frame({
           onBringInPushed={async () => false}
           onResolveBase={async () => false}
           onOpenRun={() => undefined}
-          {...(removes ? { onRemoveAttachment: async () => false } : {})}
-          {...(removeConfirming ? { removeConfirming } : {})}
           renderEvidence={(repoRow) => (
             <Text style={{ fontSize: 13, color: theme.text.secondary }}>{repoRow.storyTitle}</Text>
           )}
@@ -540,22 +490,6 @@ function Board({ stateId }: { stateId: string }) {
         state={held({ acting: 'bring-in-pushed', bringingInLeg: 'acme-web' })}
       />
     )
-  }
-  if (stateId === 'attachment-remove-deciding') return <Frame view={decidingAttached()} removes />
-  if (stateId === 'attachment-removing-deciding') {
-    return (
-      <Frame view={decidingAttached()} removes state={held({ removingAttachments: ['shot-1'] })} />
-    )
-  }
-  if (stateId === 'attachment-remove-handoff') {
-    return <Frame view={handoffWithAttachments()} removes />
-  }
-  if (stateId === 'attachment-remove') return <Frame view={attached()} removes />
-  if (stateId === 'attachment-remove-confirm') {
-    return <Frame view={attached()} removes removeConfirming="shot-1" />
-  }
-  if (stateId === 'attachment-removing') {
-    return <Frame view={attached()} removes state={held({ removingAttachments: ['shot-1'] })} />
   }
   if (stateId === 'recording-draft') return <DraftThenSave />
   if (stateId === 'recording-report') return <ReportEdit />
