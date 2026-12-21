@@ -4,6 +4,7 @@ import type { WorkScope } from 'thefactory-tools/types'
 
 import type { UseScopeManagerDefaults } from '../../../headless/hooks/useScopeManagerDefaults'
 import type { UseSupervisor } from '../../../headless/hooks/useSupervisor'
+import type { UseScopeMemory } from '../../../headless/utils/scopeMemoryTypes'
 import type { UseWorkQueue } from '../../../headless/hooks/useWorkQueue'
 import type { LaunchModelChipSlot } from '../../../headless/utils/launchAgentPickTypes'
 import { supervisorDrawerTabs, supervisorSlotMeter } from '../../../headless/utils/supervisorDrawer'
@@ -27,6 +28,7 @@ import LaunchManagerChip from '../chat/LaunchManagerChip'
 import { ManagerOutcomeCardView, type ManagerCardLinks } from '../chat/ManagerCards'
 import FullAutoCard from './FullAutoCard'
 import SupervisorAskCard from './SupervisorAskCard'
+import SupervisorMemoryList from './SupervisorMemoryList'
 import SupervisorQueueList from './SupervisorQueueList'
 import { SUPERVISOR_SHEET_SCROLL_MARGIN } from './supervisorSheetConstants'
 
@@ -52,6 +54,8 @@ export type SupervisorDrawerProps = {
   managerDefaults?: UseScopeManagerDefaults
   /** The host's launch model chip, for the defaults' model and fallback; without it they only show. */
   renderModelChip?: (slot: LaunchModelChipSlot) => ReactNode
+  /** The scope's memory, on its own Memory tab; without it the tab is left out. */
+  memory?: UseScopeMemory
 }
 
 function ManagerDefaults({
@@ -121,6 +125,7 @@ export default function SupervisorDrawer({
   links = {},
   managerDefaults,
   renderModelChip,
+  memory,
 }: SupervisorDrawerProps) {
   const { theme, status } = useNativeTheme()
   const [tab, setTab] = useState<SupervisorDrawerTab>(initialTab)
@@ -138,7 +143,11 @@ export default function SupervisorDrawer({
   }, [])
   const view = supervisor.view
   const slots = queue.view?.slots
-  const tabs = supervisorDrawerTabs(view, queue.view)
+  const tabs = supervisorDrawerTabs(
+    view,
+    queue.view,
+    memory ? (memory.view ? { count: memory.view.count } : {}) : undefined,
+  )
   const teal = palette.teal[500]
   const headerButton = {
     width: 32,
@@ -339,6 +348,9 @@ export default function SupervisorDrawer({
                 : {})}
             />
           </View>
+        ) : null}
+        {tab === 'memory' && memory ? (
+          <SupervisorMemoryList memory={memory} {...(onOpenRun ? { onOpenRun } : {})} />
         ) : null}
         {tab === 'actions' && view && view.fullAuto.length > 0 ? (
           <View accessibilityLabel={FULL_AUTO_COPY.section} style={{ gap: 8 }}>

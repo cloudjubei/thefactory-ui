@@ -47,15 +47,28 @@ export function supervisorSlotMeter({ working, cap }: { working: number; cap: nu
   return Array.from({ length: cap }, (_, i) => i < working)
 }
 
-/** The drawer's tabs: Asks and Queue with their counts, then What it did. Pure. */
+/**
+ * The drawer's tabs: Asks and Queue with their counts, then What it did, and
+ * Memory with its entry count when the drawer has the scope's memory. Pure.
+ */
 export function supervisorDrawerTabs(
   supervisor: SupervisorPanelView | undefined,
   queue: WorkQueueView | undefined,
+  memory?: { count?: number },
 ): SupervisorDrawerTabView[] {
   return [
     { id: 'asks', label: SUPERVISOR_DRAWER_TAB_LABELS.asks, count: supervisor?.asks.length ?? 0 },
     { id: 'queue', label: SUPERVISOR_DRAWER_TAB_LABELS.queue, count: queue?.rows.length ?? 0 },
     { id: 'actions', label: SUPERVISOR_DRAWER_TAB_LABELS.actions },
+    ...(memory
+      ? [
+          {
+            id: 'memory' as const,
+            label: SUPERVISOR_DRAWER_TAB_LABELS.memory,
+            count: memory.count ?? 0,
+          },
+        ]
+      : []),
   ]
 }
 

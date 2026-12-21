@@ -1,7 +1,7 @@
 import type { WorkQueueTone } from './workQueueTypes'
 
-/** The drawer's tabs: what it asks the person, the queue, and what it did. */
-export type SupervisorDrawerTab = 'asks' | 'queue' | 'actions'
+/** The drawer's tabs: what it asks the person, the queue, what it did, and what runs in the scope keep in mind. */
+export type SupervisorDrawerTab = 'asks' | 'queue' | 'actions' | 'memory'
 
 /** Whether a scope's supervisor drawer is open, on which tab, with which queue entry outlined. */
 export interface SupervisorDrawerState {

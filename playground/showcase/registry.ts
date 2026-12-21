@@ -46,6 +46,7 @@ import { COMMITTED_NOTHING_SCENES } from '../scenes/committedNothing'
 import { CHAT_CHANGES_DOCK_SCENES } from '../scenes/chatChangesDock'
 import { CHECK_RUN_SCENES } from '../scenes/checkRun'
 import { SUPERVISOR_QUEUE_SCENES } from '../scenes/supervisorQueue'
+import { SCOPE_MEMORY_SCENES } from '../scenes/scopeMemory'
 import { MANAGER_FINDING_SCENES } from '../scenes/managerFindings'
 import { MANAGER_WAIT_SCENES } from '../scenes/managerWaits'
 import { LAUNCH_MANAGER_SCENES } from '../scenes/launchManager'
@@ -270,6 +271,7 @@ export const SCENES: readonly Scene[] = [
   ...SIGNOFF_ANSWER_IN_VIEW_SCENES,
   ...CHECK_RUN_SCENES,
   ...SUPERVISOR_QUEUE_SCENES,
+  ...SCOPE_MEMORY_SCENES,
   ...MANAGER_FINDING_SCENES,
   ...MANAGER_WAIT_SCENES,
   ...LAUNCH_MANAGER_SCENES,

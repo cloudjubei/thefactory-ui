@@ -181,6 +181,7 @@ import { TRY_IT_VIEWS } from './tryItViews'
 import { CHECK_RUN_VIEWS } from './checkRunViews'
 import { QUEUED_WORK_VIEWS } from './queuedWorkViews'
 import { SUPERVISOR_QUEUE_VIEWS } from './supervisorQueueViews'
+import { SCOPE_MEMORY_VIEWS } from './scopeMemoryViews'
 import { MANAGER_FINDING_VIEWS } from './managerFindingsViews'
 import { MANAGER_WAIT_VIEWS } from './managerWaitsViews'
 import { LAUNCH_MANAGER_VIEWS } from './launchManagerViews'
@@ -921,6 +922,7 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...CHECK_RUN_VIEWS,
   ...QUEUED_WORK_VIEWS,
   ...SUPERVISOR_QUEUE_VIEWS,
+  ...SCOPE_MEMORY_VIEWS,
   ...MANAGER_FINDING_VIEWS,
   ...MANAGER_WAIT_VIEWS,
   ...LAUNCH_MANAGER_VIEWS,
