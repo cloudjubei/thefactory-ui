@@ -54,6 +54,18 @@ import type {
   SetGroupSupervisorResponse,
   SetOverseerSupervisorData,
   SetOverseerSupervisorResponse,
+  GetProjectScopeMemoryData,
+  GetProjectScopeMemoryResponse,
+  SetProjectScopeMemoryData,
+  SetProjectScopeMemoryResponse,
+  GetGroupScopeMemoryData,
+  GetGroupScopeMemoryResponse,
+  SetGroupScopeMemoryData,
+  SetGroupScopeMemoryResponse,
+  GetOverseerScopeMemoryData,
+  GetOverseerScopeMemoryResponse,
+  SetOverseerScopeMemoryData,
+  SetOverseerScopeMemoryResponse,
   SetProjectSupervisorData,
   SetProjectSupervisorResponse,
   UndoGroupSupervisorActionData,
@@ -383,6 +395,7 @@ import { FAKE_CONTEXT_READOUT } from './fixtures/chatContext'
 import { PLAY_INDEX } from './fixtures/design'
 import { FAKE_FEATURE_REQUESTS } from './fixtures/featureRequests'
 import { FAKE_MANAGER_DEFAULTS } from './fixtures/managerDefaults'
+import { FakeScopeMemories } from './FakeScopeMemories'
 import { BRANCHES, DONE_GIT, fakeGitBundle, LOG } from './fixtures/git'
 import { codeOnlyOverview } from './fixtures/knowledge'
 import { FAKE_DATA_SUBSCRIPTIONS, FAKE_SOURCE_RECORDS, TASK_SOURCE } from './fixtures/liveData'
@@ -1740,12 +1753,41 @@ function supervisorRoutes(supervisors: FakeSupervisors): FakeRoute[] {
   ]
 }
 
+function scopeMemoryRoutes(memories: FakeScopeMemories): FakeRoute[] {
+  return [
+    read<GetProjectScopeMemoryData, GetProjectScopeMemoryResponse>(
+      '/api/v1/projects/{projectId}/scope-memory',
+      (request) => memories.read(projectScope(request), request.refuse),
+    ),
+    put<SetProjectScopeMemoryData, SetProjectScopeMemoryResponse>(
+      '/api/v1/projects/{projectId}/scope-memory',
+      (request) => memories.save(projectScope(request), request.body, request.refuse),
+    ),
+    read<GetGroupScopeMemoryData, GetGroupScopeMemoryResponse>(
+      '/api/v1/groups/{groupId}/scope-memory',
+      (request) => memories.read(groupScope(request), request.refuse),
+    ),
+    put<SetGroupScopeMemoryData, SetGroupScopeMemoryResponse>(
+      '/api/v1/groups/{groupId}/scope-memory',
+      (request) => memories.save(groupScope(request), request.body, request.refuse),
+    ),
+    read<GetOverseerScopeMemoryData, GetOverseerScopeMemoryResponse>(
+      '/api/v1/scope-memory',
+      (request) => memories.read(overseerScope(), request.refuse),
+    ),
+    put<SetOverseerScopeMemoryData, SetOverseerScopeMemoryResponse>(
+      '/api/v1/scope-memory',
+      (request) => memories.save(overseerScope(), request.body, request.refuse),
+    ),
+  ]
+}
+
 /**
  * The route table one fake server answers from: every read, the tickets it
  * has shown, which start new for each table, the run-through's issues, which
  * start unanswered for each table, the deployments and the group runs, which start as seeded,
  * the browsers beside the chats, whose frames go out through `socket`, and the
- * work queues and supervisors, which start as seeded, and the chats' files and
+ * work queues, supervisors and scope memories, which start as seeded, and the chats' files and
  * recordings, which start with none.
  */
 export function fakeBackendRoutes(socket = new FakeBackendSocket()): readonly FakeRoute[] {
@@ -1766,6 +1808,7 @@ export function fakeBackendRoutes(socket = new FakeBackendSocket()): readonly Fa
     ...remoteBrowserRoutes(new FakeRemoteBrowsers(socket, attachments)),
     ...workQueueRoutes(new FakeWorkQueues()),
     ...supervisorRoutes(new FakeSupervisors()),
+    ...scopeMemoryRoutes(new FakeScopeMemories()),
     ...chatAttachmentRoutes(attachments),
   ]
 }
