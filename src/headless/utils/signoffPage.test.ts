@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import type { ProcessGroupLeg } from 'thefactory-tools/types'
+import type {
+  ProcessGroupLeg,
+  ProcessGroupRun,
+  ProcessPlan,
+  ProcessRun,
+} from 'thefactory-tools/types'
 
 import type { CheckMethodRow, ReviewTab } from './checkMethodTypes'
 import {
@@ -16,6 +21,7 @@ import {
   signoffFeaturesDelivered,
   signoffGroupHold,
   signoffMergeHold,
+  signoffRunHold,
   signoffProofChips,
   signoffRequestOutcome,
   signoffProofRecordings,
@@ -792,5 +798,60 @@ describe('signoffGroupHold', () => {
       waitingOn: [],
       openLabel: 'Open the group sign-off',
     })
+  })
+})
+
+describe('signoffRunHold', () => {
+  const plan = {
+    steps: [{ id: 'sign', name: 'Sign off', kind: 'gate', signOff: true }],
+  } as unknown as ProcessPlan
+  const legRun = (groupLegId: string | undefined, buildMode: string): ProcessRun =>
+    ({
+      status: 'parked',
+      park: { reason: 'gate', stepId: 'sign' },
+      plan,
+      input: { groupBuildMode: buildMode },
+      ...(groupLegId ? { groupLegId } : {}),
+    }) as unknown as ProcessRun
+  const leg = (
+    id: string,
+    projectId: string,
+    status: ProcessGroupLeg['status'],
+    dependsOn: string[] = [],
+  ): ProcessGroupLeg => ({ id, projectId, storyId: `s-${id}`, title: projectId, dependsOn, status })
+  const nameOf = (id: string) => `Project ${id}`
+  const onBranch = (legs: ProcessGroupLeg[]) =>
+    ({ buildMode: 'on-branch', legs }) as unknown as ProcessGroupRun
+
+  it('offers Approve on an independent on-branch leg, read by its leg id', () => {
+    const group = onBranch([
+      leg('leg-ios', 'covision-ios', 'at-sign-off'),
+      leg('leg-android', 'covision-android', 'running'),
+    ])
+    expect(signoffRunHold(legRun('leg-ios', 'on-branch'), group, nameOf)).toBeUndefined()
+  })
+
+  it('holds an on-branch leg another leg builds on for the group sign-off', () => {
+    const group = onBranch([
+      leg('leg-api', 'api', 'at-sign-off'),
+      leg('leg-app', 'app', 'running', ['leg-api']),
+    ])
+    expect(signoffRunHold(legRun('leg-api', 'on-branch'), group, nameOf)).toEqual(
+      signoffGroupHold(),
+    )
+  })
+
+  it('names the leg a merge-first leg waits on, read by its leg id', () => {
+    const group = {
+      legs: [leg('leg-api', 'api', 'running'), leg('leg-app', 'app', 'at-sign-off', ['leg-api'])],
+    }
+    expect(signoffRunHold(legRun('leg-app', 'merge-first'), group, nameOf)?.waitingOn).toEqual([
+      expect.objectContaining({ key: 'leg-api', name: 'Project api' }),
+    ])
+  })
+
+  it('offers Approve on a run with no group at hand or no leg', () => {
+    expect(signoffRunHold(legRun(undefined, 'merge-first'), undefined, nameOf)).toBeUndefined()
+    expect(signoffRunHold(legRun(undefined, 'merge-first'), { legs: [] }, nameOf)).toBeUndefined()
   })
 })

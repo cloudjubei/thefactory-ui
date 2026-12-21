@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { TICKET_UPDATE_COPY } from './ticketUpdateConstants'
-import type { ProcessPlan, ProcessRun } from 'thefactory-tools/types'
+import type { ProcessGroupLeg, ProcessPlan, ProcessRun } from 'thefactory-tools/types'
 
 import {
   groupSignOffAnswers,
@@ -120,6 +120,57 @@ describe('isHeldForGroupSignOff', () => {
         status: 'running',
       }),
     ).toBe(false)
+  })
+})
+
+describe('isHeldForGroupSignOff with its group at hand', () => {
+  const plan = {
+    steps: [{ id: 'sign', name: 'Sign off', kind: 'gate', signOff: true }],
+  } as unknown as ProcessPlan
+  const heldLeg = (groupLegId: string): ProcessRun =>
+    ({
+      status: 'parked',
+      park: { reason: 'gate', stepId: 'sign' },
+      plan,
+      input: { groupBuildMode: 'on-branch' },
+      groupLegId,
+    }) as unknown as ProcessRun
+  const leg = (id: string, over: Partial<ProcessGroupLeg> = {}): ProcessGroupLeg => ({
+    id,
+    projectId: id,
+    storyId: `${id}-story`,
+    title: id,
+    dependsOn: [],
+    status: 'at-sign-off',
+    ...over,
+  })
+
+  it('frees covision-ios, run 5bfc1a3f, to sign off on its own while covision-android works', () => {
+    const group = { legs: [leg('covision-ios'), leg('covision-android', { status: 'running' })] }
+    expect(isHeldForGroupSignOff(heldLeg('covision-ios'), group)).toBe(false)
+  })
+
+  it('keeps a leg others build on, a stacked leg and one on unmerged work held', () => {
+    const group = {
+      legs: [
+        leg('be'),
+        leg('web', { dependsOn: ['be'] }),
+        leg('base'),
+        leg('tip', { stackAfter: 'base' }),
+      ],
+    }
+    for (const id of ['be', 'web', 'base', 'tip']) {
+      expect(isHeldForGroupSignOff(heldLeg(id), group)).toBe(true)
+    }
+  })
+
+  it('frees a leg whose needs are merged', () => {
+    const group = { legs: [leg('be', { status: 'integrated' }), leg('web', { dependsOn: ['be'] })] }
+    expect(isHeldForGroupSignOff(heldLeg('web'), group)).toBe(false)
+  })
+
+  it('reads a leg as held while its group is not at hand', () => {
+    expect(isHeldForGroupSignOff(heldLeg('covision-ios'))).toBe(true)
   })
 })
 

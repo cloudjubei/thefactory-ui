@@ -1,72 +1,73 @@
-import {
-  DAILY_USAGE_RANGE_OPTIONS,
-  DAILY_USAGE_TEXT,
-} from '../../../headless/utils/dailyUsageConstants'
+import { useState } from 'react'
+import type { UsageRange } from 'thefactory-tools/types'
+
+import { USAGE_RANGE_OPTIONS, USAGE_TEXT } from '../../../headless/utils/usagePageConstants'
+import { usageRangeLabel } from '../../../headless/utils/usagePage'
 import type {
-  DailyUsageDay,
-  DailyUsageModelRow,
-  DailyUsageStatus,
-  DailyUsageView,
-} from '../../../headless/utils/dailyUsageTypes'
-import { Button } from '../../primitives/Button'
+  UsageBreakdownBy,
+  UsagePageView,
+  UsageScopeChoice,
+  UsageSwitchOption,
+  UsageTableView,
+} from '../../../headless/utils/usagePageTypes'
 import SegmentedControl from '../../primitives/SegmentedControl'
+import Spinner from '../../primitives/Spinner'
+import { CHIP_PILL_NEUTRAL } from '../chips/pillStyles'
 
 export interface UsageSettingsViewProps {
-  view: DailyUsageView
-  days: number
-  onDaysChange: (days: number) => void
-  /** `true` until the first read lands. */
-  loading: boolean
+  /** The page worded from the last view read; `undefined` before the first lands. */
+  page: UsagePageView | undefined
+  scopeOptions: UsageSwitchOption<UsageScopeChoice>[]
+  scope: UsageScopeChoice
+  onScopeChange: (scope: UsageScopeChoice) => void
+  range: UsageRange
+  onRangeChange: (range: UsageRange) => void
+  byOptions: UsageSwitchOption<UsageBreakdownBy>[]
+  onByChange: (by: UsageBreakdownBy) => void
+  /** A read is running: the last figures stay, dimmed, with the spinner. */
+  computing: boolean
   error?: string
-  onRebuild: () => void
-  rebuilding: boolean
+  /** Opens Settings › CLIs; the link is left out without it. */
+  onOpenClis?: () => void
+  /** The reasons start open. */
+  defaultUnpricedOpen?: boolean
 }
 
-const MODEL_COLUMNS: ReadonlyArray<{
-  cell: Exclude<keyof DailyUsageModelRow, 'key' | 'source'>
-  label: string
-}> = [
-  { cell: 'name', label: DAILY_USAGE_TEXT.columns.model },
-  { cell: 'calls', label: DAILY_USAGE_TEXT.columns.calls },
-  { cell: 'charged', label: DAILY_USAGE_TEXT.columns.charged },
-  { cell: 'listValue', label: DAILY_USAGE_TEXT.columns.listValue },
-  { cell: 'input', label: DAILY_USAGE_TEXT.columns.input },
-  { cell: 'output', label: DAILY_USAGE_TEXT.columns.output },
-  { cell: 'cacheRead', label: DAILY_USAGE_TEXT.columns.cacheRead },
-  { cell: 'cacheWrite', label: DAILY_USAGE_TEXT.columns.cacheWrite },
-  { cell: 'cacheShare', label: DAILY_USAGE_TEXT.columns.cacheShare },
-]
+const PLAN_DOT = {
+  'set-by-you': 'bg-(--status-done-soft-fg)',
+  'from-provider': 'bg-(--accent-primary)',
+} as const
 
-const STATUS_TONE: Record<DailyUsageStatus, string> = {
-  complete: '',
-  partial: 'text-(--status-working-soft-fg)',
-  unknown: 'text-(--status-stuck-soft-fg)',
-}
-
-function ModelTable({ rows }: { rows: DailyUsageModelRow[] }) {
+function UsageTable({ table }: { table: UsageTableView }) {
+  const head = 'px-2 py-1.5 text-left font-medium whitespace-nowrap'
+  const cell = 'px-2 py-1.5 border-t border-(--border-subtle) whitespace-nowrap'
   return (
-    <div className="scroll-x-hint rounded-md border border-(--border-subtle)">
-      <table className="min-w-full text-sm tabular-nums">
+    <div className="scroll-x-hint rounded-[10px] border border-(--border-subtle) bg-(--surface-raised)">
+      <table className="w-full border-collapse text-[13px] tabular-nums">
         <thead className="text-(--text-secondary)">
           <tr>
-            {MODEL_COLUMNS.map((c) => (
-              <th key={c.cell} className="px-2 py-1.5 text-left font-medium whitespace-nowrap">
-                {c.label}
-              </th>
-            ))}
+            <th className={head}>{table.firstColumn}</th>
+            <th className={head}>{USAGE_TEXT.columns.billed}</th>
+            <th className={head}>{USAGE_TEXT.columns.included}</th>
+            <th className={head}>{USAGE_TEXT.columns.calls}</th>
+            <th className={`${head} w-[110px]`}>{USAGE_TEXT.columns.share}</th>
           </tr>
         </thead>
         <tbody>
-          {rows.map((row) => (
-            <tr key={row.key} className="border-t border-(--border-subtle)">
-              {MODEL_COLUMNS.map((c) => (
-                <td key={c.cell} className="px-2 py-1.5 align-top whitespace-nowrap">
-                  {row[c.cell]}
-                  {c.cell === 'name' ? (
-                    <span className="ml-1.5 text-[11px] text-(--text-secondary)">{row.source}</span>
-                  ) : null}
-                </td>
-              ))}
+          {table.rows.map((row) => (
+            <tr key={row.key}>
+              <td className={`${cell} whitespace-normal text-(--text-primary)`}>{row.name}</td>
+              <td className={`${cell} text-(--text-primary)`}>{row.billed}</td>
+              <td className={`${cell} text-(--text-secondary)`}>{row.included}</td>
+              <td className={`${cell} text-(--text-secondary)`}>{row.calls}</td>
+              <td className={cell}>
+                <div className="h-1.5 rounded-sm bg-(--border-subtle)">
+                  <div
+                    className="h-1.5 rounded-sm bg-(--accent-primary)"
+                    style={{ width: `${row.share}%` }}
+                  />
+                </div>
+              </td>
             </tr>
           ))}
         </tbody>
@@ -75,123 +76,146 @@ function ModelTable({ rows }: { rows: DailyUsageModelRow[] }) {
   )
 }
 
-function ToolBreakdown({ day }: { day: DailyUsageDay }) {
-  if (day.tools.length === 0 && day.unattributed.length === 0) return null
-  return (
-    <details className="text-sm">
-      <summary className="cursor-pointer text-(--text-secondary)">{DAILY_USAGE_TEXT.tools}</summary>
-      <div className="mt-2 flex flex-col gap-2">
-        <p className="text-[12px] text-(--text-secondary)">{DAILY_USAGE_TEXT.toolsNote}</p>
-        <ul className="flex flex-col gap-1">
-          {day.tools.map((tool) => (
-            <li key={tool.key} className="flex flex-wrap items-baseline gap-x-3 tabular-nums">
-              <span className="font-medium text-(--text-primary)">{tool.name}</span>
-              <span>{tool.charged}</span>
-              <span className="text-(--text-secondary)">{tool.calls}</span>
-              {tool.averaged ? (
-                <span className="text-[12px] text-(--text-secondary)">{tool.averaged}</span>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-        {day.unattributed.length > 0 ? (
-          <div className="flex flex-col gap-1">
-            <div className="text-[12px] text-(--text-secondary)">
-              {DAILY_USAGE_TEXT.unattributed}
-            </div>
-            <ul className="flex flex-col gap-1">
-              {day.unattributed.map((row) => (
-                <li key={row.key} className="flex flex-wrap items-baseline gap-x-3 tabular-nums">
-                  <span className="text-(--text-primary)">{row.name}</span>
-                  <span>{row.charged}</span>
-                  <span className="text-(--text-secondary)">{row.calls}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
-      </div>
-    </details>
-  )
-}
-
-function UsageDay({ day }: { day: DailyUsageDay }) {
-  return (
-    <li className="flex flex-col gap-2 rounded-md border border-(--border-subtle) px-3 py-2">
-      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm tabular-nums">
-        <span className="font-medium text-(--text-primary)">{day.label}</span>
-        <span className="text-(--text-primary)">{day.charged}</span>
-        <span className="text-(--text-secondary)">{day.listValue}</span>
-        <span className="text-(--text-secondary)">{day.calls}</span>
-        {day.completeness ? (
-          <span className={STATUS_TONE[day.status]}>{day.completeness}</span>
-        ) : null}
-      </div>
-      {day.anomalies.map((anomaly) => (
-        <div
-          key={anomaly.key}
-          className="rounded-md border border-(--status-working-soft-border) bg-(--status-working-soft-bg) px-2 py-1 text-sm text-(--status-working-soft-fg)"
-        >
-          <span className="font-medium">{anomaly.title}</span> · {anomaly.detail}
-        </div>
-      ))}
-      {day.models.length > 0 ? <ModelTable rows={day.models} /> : null}
-      <ToolBreakdown day={day} />
-    </li>
-  )
-}
-
 /**
- * Settings › Usage, laid out from the headless daily usage view: each UTC
- * day's charge and list-price estimate, its calls short of counts, its cache
- * anomalies, a table per provider and model, and the spend per tool.
+ * Settings › Usage, laid out from the headless page view: the scope and range
+ * switches, five figure tiles, the plan chips, why some calls have no price,
+ * and one table split the way the person picks.
  */
 export default function UsageSettingsView({
-  view,
-  days,
-  onDaysChange,
-  loading,
+  page,
+  scopeOptions,
+  scope,
+  onScopeChange,
+  range,
+  onRangeChange,
+  byOptions,
+  onByChange,
+  computing,
   error,
-  onRebuild,
-  rebuilding,
+  onOpenClis,
+  defaultUnpricedOpen = false,
 }: UsageSettingsViewProps) {
+  const [unpricedOpen, setUnpricedOpen] = useState(defaultUnpricedOpen)
   return (
-    <section className="flex flex-col gap-3">
+    <section className="flex flex-col gap-3.5">
       <header className="flex flex-col gap-1">
-        <h2 className="text-xl font-semibold">{DAILY_USAGE_TEXT.title}</h2>
-        <p className="max-w-2xl text-sm text-(--text-secondary)">{DAILY_USAGE_TEXT.intro}</p>
+        <h2 className="m-0 text-xl font-semibold">{USAGE_TEXT.title}</h2>
+        <p className="m-0 max-w-[760px] text-[13px] text-(--text-secondary)">{USAGE_TEXT.intro}</p>
       </header>
-      <div className="flex flex-wrap items-center gap-3">
+
+      <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2.5">
         <SegmentedControl
           size="sm"
-          ariaLabel={DAILY_USAGE_TEXT.title}
-          options={DAILY_USAGE_RANGE_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
-          value={String(days)}
-          onChange={(value) => onDaysChange(Number(value))}
+          ariaLabel={USAGE_TEXT.scopeLabel}
+          options={scopeOptions}
+          value={scope}
+          onChange={(value) => onScopeChange(value as UsageScopeChoice)}
         />
-        {view.days.length > 0 ? (
-          <span className={`text-sm tabular-nums ${STATUS_TONE[view.total.status]}`}>
-            {DAILY_USAGE_TEXT.total}: <span className="font-semibold">{view.total.charged}</span>
-            {' · '}
-            {view.total.listValue} · {view.total.calls}
+        <SegmentedControl
+          size="sm"
+          ariaLabel={USAGE_TEXT.rangeLabel}
+          options={[...USAGE_RANGE_OPTIONS]}
+          value={range}
+          onChange={(value) => onRangeChange(value as UsageRange)}
+        />
+        {computing ? (
+          <span className="inline-flex items-center gap-2 text-[13px] text-(--text-secondary)">
+            <Spinner size={14} />
+            {USAGE_TEXT.workingOut(usageRangeLabel(range))}
           </span>
         ) : null}
-        <Button variant="secondary" size="sm" loading={rebuilding} onClick={onRebuild}>
-          {DAILY_USAGE_TEXT.rebuild}
-        </Button>
       </div>
-      {error ? <p className="text-sm text-(--status-stuck-soft-fg)">{error}</p> : null}
-      {loading && view.days.length === 0 ? (
-        <p className="text-sm text-(--text-muted)">{DAILY_USAGE_TEXT.reading}</p>
-      ) : view.days.length === 0 ? (
-        <p className="text-sm text-(--text-muted)">{DAILY_USAGE_TEXT.empty}</p>
-      ) : (
-        <ul className="flex flex-col gap-3">
-          {view.days.map((day) => (
-            <UsageDay key={day.day} day={day} />
-          ))}
-        </ul>
-      )}
+
+      {error ? <p className="m-0 text-sm text-(--status-stuck-soft-fg)">{error}</p> : null}
+
+      {page ? (
+        <div
+          className={`flex flex-col gap-3.5 transition-opacity ${computing ? 'opacity-45' : ''}`}
+          aria-busy={computing}
+        >
+          <div className="grid grid-cols-5 gap-2.5 max-[900px]:grid-cols-3 max-[560px]:grid-cols-2">
+            {page.tiles.map((tile) => (
+              <div
+                key={tile.key}
+                className="flex flex-col gap-[3px] rounded-[10px] border border-(--border-subtle) bg-(--surface-raised) px-3 py-2.5"
+              >
+                <span className="text-xs text-(--text-secondary)">{tile.label}</span>
+                <span className="text-xl font-semibold tabular-nums text-(--text-primary)">
+                  {tile.value}
+                </span>
+                <span className="text-[11px] text-(--text-secondary)">{tile.sub}</span>
+              </div>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 text-xs text-(--text-secondary)">
+            <span>{USAGE_TEXT.plans}</span>
+            {page.plans.length === 0 ? (
+              <span className={CHIP_PILL_NEUTRAL}>{USAGE_TEXT.noPlans}</span>
+            ) : (
+              page.plans.map((plan) => (
+                <span key={plan.key} className={CHIP_PILL_NEUTRAL}>
+                  <span className={`size-1.5 rounded-full ${PLAN_DOT[plan.tone]}`} aria-hidden />
+                  {plan.text}
+                </span>
+              ))
+            )}
+            {onOpenClis ? (
+              <button
+                type="button"
+                className="border-0 bg-transparent p-0 text-xs text-(--accent-primary) hover:underline"
+                onClick={onOpenClis}
+              >
+                {USAGE_TEXT.changePlans}
+              </button>
+            ) : null}
+            <span className="ml-auto">
+              {USAGE_TEXT.notPriced}{' '}
+              {page.unpriced.calls > 0 ? (
+                <button
+                  type="button"
+                  className="border-0 bg-transparent p-0 text-xs text-(--status-stuck-soft-fg) underline"
+                  aria-expanded={unpricedOpen}
+                  onClick={() => setUnpricedOpen((open) => !open)}
+                >
+                  {page.unpriced.count}
+                </button>
+              ) : (
+                page.unpriced.count
+              )}
+            </span>
+          </div>
+
+          {unpricedOpen && page.unpriced.calls > 0 ? (
+            <div className="flex flex-col gap-1 rounded-[10px] border border-(--status-working-soft-border) bg-(--status-working-soft-bg) px-3 py-2.5 text-xs text-(--status-working-soft-fg)">
+              <strong>{USAGE_TEXT.unpricedTitle}</strong>
+              {page.unpriced.reasons.map((line) => (
+                <span key={line}>• {line}</span>
+              ))}
+            </div>
+          ) : null}
+
+          <div className="flex flex-col gap-2">
+            <div className="flex flex-wrap items-center gap-2.5 text-[13px] text-(--text-secondary)">
+              <span>{USAGE_TEXT.breakDownBy}</span>
+              <SegmentedControl
+                size="sm"
+                ariaLabel={USAGE_TEXT.breakDownBy}
+                options={byOptions}
+                value={page.table.by}
+                onChange={(value) => onByChange(value as UsageBreakdownBy)}
+              />
+            </div>
+            {page.empty ? (
+              <p className="m-0 text-sm text-(--text-muted)">{USAGE_TEXT.empty}</p>
+            ) : (
+              <UsageTable table={page.table} />
+            )}
+          </div>
+        </div>
+      ) : !error && !computing ? (
+        <p className="m-0 text-sm text-(--text-muted)">{USAGE_TEXT.reading}</p>
+      ) : null}
     </section>
   )
 }

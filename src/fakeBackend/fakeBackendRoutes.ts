@@ -90,8 +90,8 @@ import type {
   GetCostsByChatResponse,
   GetCliAgentRunData,
   GetCliAgentRunResponse,
-  GetDailyUsageData,
-  GetDailyUsageResponse,
+  GetUsageViewData,
+  GetUsageViewResponse,
   GetDbHealthData,
   GetDbDockerDiskData,
   GetDbDockerDiskResponse,
@@ -438,6 +438,7 @@ import { FakeSupervisors } from './FakeSupervisors'
 import { FakeWorkQueues } from './FakeWorkQueues'
 import { FAKE_WORK_QUEUE_REFUSED } from './fakeWorkQueueConstants'
 import { FAKE_RUN_SLOTS } from './fixtures/workQueue'
+import { fakeUsageView } from './fixtures/usage'
 import { FAKE_BROWSER_LOCAL_ADDRESS_CODE, FAKE_BROWSER_REFUSED } from './fakeRemoteBrowserConstants'
 
 const FAKE_JIRA_CLOUD_ID = '11111111-2222-4333-8444-555555555555'
@@ -698,11 +699,9 @@ const READS: readonly FakeRoute[] = [
   read<GetUserSettingData, GetUserSettingResponse>('/api/v1/settings/{key}', () => ({
     value: null,
   })),
-  read<GetDailyUsageData, GetDailyUsageResponse>('/api/v1/usage/daily', ({ query }) => ({
-    fromDay: query.get('fromDay') ?? FAKE_AT,
-    toDay: query.get('toDay') ?? FAKE_AT,
-    summaries: [],
-  })),
+  read<GetUsageViewData, GetUsageViewResponse>('/api/v1/usage', ({ query }) =>
+    fakeUsageView(query.get('scope'), query.get('range')),
+  ),
   read<GetStorageUsageData, GetStorageUsageResponse>(
     '/api/v1/storage-usage',
     () => FAKE_STORAGE_USAGE,

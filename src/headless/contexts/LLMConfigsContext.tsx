@@ -19,6 +19,8 @@ import {
 import { useApi } from '../api'
 import { useAuth } from '../api/AuthContext'
 import { AGENT_RUNNER_EVENT, LLM_CONFIGS_EVENT } from '../utils/credentialStoreEventConstants'
+import { useUsageChangeBroadcasts } from '../hooks/useUsageChangeBroadcasts'
+import { USAGE_LLM_CONFIG_BROADCASTS } from '../utils/usagePageConstants'
 import { agentRunCliPickBody, agentRunnerSelectionUpdate } from '../utils/agentRunnerSelection'
 import { activeLlmConfig } from '../utils/modelChip'
 import { asEffortLevel } from '../utils/modelEffort'
@@ -417,6 +419,7 @@ export function LLMConfigsProvider({ storage, children }: LLMConfigsProviderProp
   // Whoever wrote it — another window, an agent's credential form or admin
   // tool — the list refetches, instead of staying the snapshot taken at login.
   useEffect(() => ws.on(LLM_CONFIGS_EVENT, () => void refresh()), [ws, refresh])
+  useUsageChangeBroadcasts(USAGE_LLM_CONFIG_BROADCASTS)
   // Another device, or an agent's tool, changed the agent-run choice.
   useEffect(
     () => ws.on(AGENT_RUNNER_EVENT, () => void hydrateAgentRunner()),

@@ -1,18 +1,12 @@
-import { useDailyUsage } from '../../../headless/hooks/useDailyUsage'
+import { useUsageSettings } from '../../../headless/hooks/useUsageSettings'
 import UsageSettingsView from './UsageSettingsView'
 
-/** Settings › Usage on mobile: the daily usage summaries, read live from the backend. */
-export default function UsageSettings() {
-  const { view, days, setDays, loading, error, rebuild, rebuilding } = useDailyUsage()
-  return (
-    <UsageSettingsView
-      view={view}
-      days={days}
-      onDaysChange={setDays}
-      loading={loading}
-      error={error}
-      onRebuild={() => void rebuild()}
-      rebuilding={rebuilding}
-    />
-  )
+export interface UsageSettingsProps {
+  /** Opens Settings › CLIs, where plans are set; the link is left out without it. */
+  onOpenClis?: () => void
+}
+
+/** Settings › Usage: every LLM call over a scope and range, read live from the backend. */
+export default function UsageSettings({ onOpenClis }: UsageSettingsProps) {
+  return <UsageSettingsView {...useUsageSettings()} onOpenClis={onOpenClis} />
 }

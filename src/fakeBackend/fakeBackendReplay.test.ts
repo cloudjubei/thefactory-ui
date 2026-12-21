@@ -130,10 +130,7 @@ const SCREENS: Record<string, Call[]> = {
   ],
   settings: [
     ['saved rules', () => sdk.listActionRules(on)],
-    [
-      'daily usage',
-      () => sdk.getDailyUsage({ query: { fromDay: '2026-10-01', toDay: '2026-10-25' }, ...on }),
-    ],
+    ['usage', () => sdk.getUsageView({ query: { scope: 'all', range: '30d' }, ...on })],
     ['storage', () => sdk.getStorageUsage(on)],
     ['database', () => sdk.getDbHealth(on)],
     ['docker disk', () => sdk.getDbDockerDisk(on)],

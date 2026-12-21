@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import type { CliPlan } from 'thefactory-tools/types'
 import {
   checkCliAuthStatus,
   createCliAuthCache,
@@ -33,6 +34,10 @@ import {
 } from '../api/generated'
 import type { ListCliImageVersionsResponse } from '../api/generated'
 import { useApi, useAuth } from '../api'
+import { announceUsageChange } from '../hooks/usageChangesStore'
+import { useUsageChangeBroadcasts } from '../hooks/useUsageChangeBroadcasts'
+import { CLI_AUTH_STATUS_EVENT } from '../utils/credentialStoreEventConstants'
+import { USAGE_CLI_BROADCASTS } from '../utils/usagePageConstants'
 import { useOnWsReopen } from '../hooks/useOnWsReopen'
 
 export type CliImageVersion = ListCliImageVersionsResponse['images'][number]
@@ -95,6 +100,11 @@ export type CliConfigsContextValue = {
     patch: Partial<CliAuthCacheCreateInput>,
   ) => Promise<RedactedCliAuthCacheEntry>
   deleteCache: (id: string) => Promise<void>
+  /**
+   * Declare the plan a sign-in runs on, or clear it with `undefined`. Shown at
+   * once; the old plan comes back, and the call throws, if the save is refused.
+   */
+  setCachePlan: (id: string, plan: CliPlan | undefined) => Promise<void>
   setActiveCli: (cli: string, credentialId: string) => Promise<void>
   setCliEnabled: (cli: string, enabled: boolean) => Promise<void>
   /** Set (or clear, with `undefined`) the default model for `cli`. */
@@ -147,6 +157,14 @@ export type CliConfigsContextValue = {
 
 const CliConfigsContext = createContext<CliConfigsContextValue | null>(null)
 
+function withCliPlan(
+  entry: RedactedCliAuthCacheEntry,
+  plan: CliPlan | undefined,
+): RedactedCliAuthCacheEntry {
+  const { plan: _old, ...rest } = entry
+  return plan ? { ...rest, plan } : rest
+}
+
 export type CliConfigsProviderProps = {
   children: ReactNode
 }
@@ -155,6 +173,19 @@ export function CliConfigsProvider({ children }: CliConfigsProviderProps) {
   const { token } = useAuth()
   const { ws } = useApi()
   const [caches, setCaches] = useState<RedactedCliAuthCacheEntry[]>([])
+  const cachesRef = useRef(caches)
+  cachesRef.current = caches
+  // Per sign-in: the plan saves still on their way, the newest save that
+  // succeeded, and the plan the backend holds as last read or saved. Always
+  // optimistic: a settled save with nothing newer on its way shows the newest
+  // save still on its way if newer than the newest saved, else what the backend
+  // holds. An older success never overwrites a newer one; when the last save on
+  // its way settles, the list is read once to show what the backend holds.
+  const pendingPlanSavesRef = useRef(new Map<string, Map<number, CliPlan | undefined>>())
+  const planSaveSeqRef = useRef(0)
+  const newestSavedPlanRef = useRef(new Map<string, number>())
+  const serverPlanRef = useRef(new Map<string, CliPlan | undefined>())
+
   const [activeState, setActiveState] = useState<CliConfigsActiveState>({})
   const [subscriptionWindows, setSubscriptionWindows] = useState<CliAgentSubscriptionWindowEntry[]>(
     [],
@@ -195,7 +226,14 @@ export function CliConfigsProvider({ children }: CliConfigsProviderProps) {
         getActiveCliState({ throwOnError: true }),
       ])
       if (seq !== refreshSeqRef.current) return
-      setCaches(cacheList)
+      for (const entry of cacheList) serverPlanRef.current.set(entry.id, entry.plan)
+      setCaches((shown) =>
+        cacheList.map((entry) =>
+          pendingPlanSavesRef.current.get(entry.id)?.size
+            ? withCliPlan(entry, shown.find((s) => s.id === entry.id)?.plan)
+            : entry,
+        ),
+      )
       setActiveState(state)
       setLoadError(null)
     } catch (err) {
@@ -217,7 +255,8 @@ export function CliConfigsProvider({ children }: CliConfigsProviderProps) {
   // A CLI credential's auth health changed server-side (a run/inference just failed auth → stale, or a
   // re-login cleared it). Refresh the caches so the model chip's re-auth badge appears/clears at once —
   // this is what makes a broken CLI login visible immediately, without a page reload.
-  useEffect(() => ws.on('cli:auth-status-changed', () => void refresh()), [ws, refresh])
+  useEffect(() => ws.on(CLI_AUTH_STATUS_EVENT, () => void refresh()), [ws, refresh])
+  useUsageChangeBroadcasts(USAGE_CLI_BROADCASTS)
 
   const createCache = useCallback(
     async (input: CliAuthCacheCreateInput) => {
@@ -237,6 +276,49 @@ export function CliConfigsProvider({ children }: CliConfigsProviderProps) {
       return data
     },
     [refresh, invalidateLiveModelsCache],
+  )
+
+  const setCachePlan = useCallback(
+    async (id: string, plan: CliPlan | undefined) => {
+      const showPlan = (next: CliPlan | undefined) =>
+        setCaches((list) =>
+          list.map((entry) => (entry.id === id ? withCliPlan(entry, next) : entry)),
+        )
+      const seq = ++planSaveSeqRef.current
+      const pending = pendingPlanSavesRef.current.get(id) ?? new Map<number, CliPlan | undefined>()
+      pendingPlanSavesRef.current.set(id, pending)
+      if (!serverPlanRef.current.has(id)) {
+        serverPlanRef.current.set(id, cachesRef.current.find((entry) => entry.id === id)?.plan)
+      }
+      pending.set(seq, plan)
+      showPlan(plan)
+      const settle = () => {
+        pending.delete(seq)
+        const newestPending = Math.max(0, ...pending.keys())
+        if (newestPending < seq) {
+          const newestSaved = newestSavedPlanRef.current.get(id) ?? 0
+          showPlan(
+            newestPending > newestSaved
+              ? pending.get(newestPending)
+              : serverPlanRef.current.get(id),
+          )
+        }
+        if (pending.size === 0) void refresh()
+      }
+      try {
+        await updateCliAuthCache({ path: { id }, body: { plan: plan ?? null }, throwOnError: true })
+      } catch (err) {
+        settle()
+        throw err
+      }
+      if (seq > (newestSavedPlanRef.current.get(id) ?? 0)) {
+        newestSavedPlanRef.current.set(id, seq)
+        serverPlanRef.current.set(id, plan)
+      }
+      settle()
+      announceUsageChange()
+    },
+    [refresh],
   )
 
   const deleteCache = useCallback(
@@ -523,6 +605,7 @@ export function CliConfigsProvider({ children }: CliConfigsProviderProps) {
       createCache,
       updateCache,
       deleteCache,
+      setCachePlan,
       setActiveCli,
       setCliEnabled,
       setCliDefaultModel,
@@ -555,6 +638,7 @@ export function CliConfigsProvider({ children }: CliConfigsProviderProps) {
       createCache,
       updateCache,
       deleteCache,
+      setCachePlan,
       setActiveCli,
       setCliEnabled,
       setCliDefaultModel,

@@ -199,6 +199,7 @@ import { TICKET_NEW_ITEMS_SCENES } from '../scenes/ticketNewItems'
 import { AWS_SIGN_IN_SCENES } from '../scenes/awsSignIn'
 import { UI_IMPACT_SCENES } from '../scenes/uiImpact'
 import { USAGE_SCENES } from '../scenes/usage'
+import { CLI_PLAN_SCENES } from '../scenes/cliPlans'
 import { VARIANT_RUN_SCENES } from '../scenes/variantRun'
 import { REPO_UNCHANGED_SIGN_OFF_SCENES } from '../scenes/repoUnchangedSignOff'
 import { GROUP_PROCESS_LAUNCH_SCENES } from '../scenes/groupProcessLaunch'
@@ -442,6 +443,7 @@ export const SCENES: readonly Scene[] = [
   ...COMMIT_CHECKS_SCENES,
   ...GIT_PUSH_AFTER_SCENES,
   ...USAGE_SCENES,
+  ...CLI_PLAN_SCENES,
   ...CAPABILITY_SETTINGS_SCENES,
   ...SIGN_OFF_RECORDING_SETTING_SCENES,
   ...CLI_CAPABILITY_CARD_SCENES,

@@ -1,6 +1,7 @@
 import type {
   ProcessRunStopHolder,
   ProcessDefinition,
+  ProcessGroupRun,
   ProcessLedgerEntry,
   ProcessNodeRunRef,
   ProcessPlan,
@@ -752,19 +753,24 @@ export function processLoopSenders(
  * on it" in the running tone, a run stopped on the sign-off GATE is "Sign off"
  * (review), one stopped on a question or a failure is "Needs you" (on-hold),
  * as is one whose step's agent paused (`processAgentPauseOf`). A nested run passes `stopHolder` as its top-level run reads it
- * (`processRunStopHolderOf`). Every other status reads straight from
+ * (`processRunStopHolderOf`). A leg held for its group's one sign-off reads
+ * so, unless its `group`, when at hand, signs it off on its own run
+ * (`isHeldForGroupSignOff`). Every other status reads straight from
  * {@link PROCESS_RUN_STATUS_VIEW}.
  */
 export function processRunBadge(
   run: ProcessRun | ProcessRunWithPause,
   now: number,
   stopHolder: ProcessRunStopHolder | undefined = processRunStopHolder(run, now),
+  group?: Pick<ProcessGroupRun, 'legs'>,
 ): { label: string; tone: ProcessStatusTone } {
   const integration = processIntegrationBadge(run)
   if (integration) return integration
   if (processAgentPauseOf(run)) return { label: PROCESS_RUN_WORDS.needsYou, tone: 'on_hold' }
   if (run.status === 'parked') {
-    if (isHeldForGroupSignOff(run)) return { label: GROUP_SIGN_OFF_TEXT.heldBadge, tone: 'queued' }
+    if (isHeldForGroupSignOff(run, group)) {
+      return { label: GROUP_SIGN_OFF_TEXT.heldBadge, tone: 'queued' }
+    }
     if (isProcessParkWaitingElsewhere(run.park)) {
       return { label: PROCESS_RUN_WORDS.waiting, tone: 'queued' }
     }

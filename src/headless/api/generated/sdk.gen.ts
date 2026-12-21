@@ -621,9 +621,6 @@ import type {
   GetCredentialCaptureData,
   GetCredentialCaptureErrors,
   GetCredentialCaptureResponses,
-  GetDailyUsageData,
-  GetDailyUsageErrors,
-  GetDailyUsageResponses,
   GetDataSourceData,
   GetDataSourceErrors,
   GetDataSourceResponses,
@@ -932,6 +929,9 @@ import type {
   GetToolMissStatsData,
   GetToolMissStatsErrors,
   GetToolMissStatsResponses,
+  GetUsageViewData,
+  GetUsageViewErrors,
+  GetUsageViewResponses,
   GetUserSettingData,
   GetUserSettingErrors,
   GetUserSettingResponses,
@@ -1531,9 +1531,9 @@ import type {
   RebuildProcessGroupRunDemoData,
   RebuildProcessGroupRunDemoErrors,
   RebuildProcessGroupRunDemoResponses,
-  RecomputeDailyUsageData,
-  RecomputeDailyUsageErrors,
-  RecomputeDailyUsageResponses,
+  RecomputeUsageData,
+  RecomputeUsageErrors,
+  RecomputeUsageResponses,
   RefreshDataSourceData,
   RefreshDataSourceErrors,
   RefreshDataSourceResponses,
@@ -10509,27 +10509,23 @@ export const getVideoUseStats = <ThrowOnError extends boolean = false>(
     ...options,
   })
 
-export const getDailyUsage = <ThrowOnError extends boolean = false>(
-  options: Options<GetDailyUsageData, ThrowOnError>,
+export const getUsageView = <ThrowOnError extends boolean = false>(
+  options: Options<GetUsageViewData, ThrowOnError>,
 ) =>
-  (options.client ?? client).get<GetDailyUsageResponses, GetDailyUsageErrors, ThrowOnError>({
+  (options.client ?? client).get<GetUsageViewResponses, GetUsageViewErrors, ThrowOnError>({
     responseType: 'json',
     security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/usage/daily',
+    url: '/api/v1/usage',
     ...options,
   })
 
-export const recomputeDailyUsage = <ThrowOnError extends boolean = false>(
-  options: Options<RecomputeDailyUsageData, ThrowOnError>,
+export const recomputeUsage = <ThrowOnError extends boolean = false>(
+  options: Options<RecomputeUsageData, ThrowOnError>,
 ) =>
-  (options.client ?? client).post<
-    RecomputeDailyUsageResponses,
-    RecomputeDailyUsageErrors,
-    ThrowOnError
-  >({
+  (options.client ?? client).post<RecomputeUsageResponses, RecomputeUsageErrors, ThrowOnError>({
     responseType: 'json',
     security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/usage/daily/recompute',
+    url: '/api/v1/usage/recompute',
     ...options,
     headers: {
       'Content-Type': 'application/json',

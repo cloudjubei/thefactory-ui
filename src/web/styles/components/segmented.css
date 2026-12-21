@@ -56,6 +56,15 @@
     inset;
 }
 
+.segmented__option:disabled,
+.segmented__option:disabled:hover {
+  background: transparent;
+  color: var(--text-secondary);
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+}
+
 .segmented__option.is-active {
   background: var(--accent-primary);
   color: var(--text-inverted);

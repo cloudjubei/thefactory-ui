@@ -912,6 +912,32 @@ describe('a leg held for its group’s one sign-off', () => {
     expect(processRunWaitingCount([own], NOW)).toBe(1)
   })
 
+  it('badges an independent leg Sign off once its group is at hand', () => {
+    const group = {
+      legs: [
+        {
+          id: 'ios',
+          projectId: 'ios',
+          storyId: 's',
+          title: 'iOS',
+          dependsOn: [],
+          status: 'at-sign-off' as const,
+        },
+        {
+          id: 'android',
+          projectId: 'android',
+          storyId: 't',
+          title: 'Android',
+          dependsOn: [],
+          status: 'running' as const,
+        },
+      ],
+    }
+    const ios = held({ groupLegId: 'ios' })
+    expect(processRunBadge(ios, NOW, undefined, group).label).toBe('Sign off')
+    expect(processRunBadge(ios, NOW).label).toBe('Group sign-off')
+  })
+
   it('counts an on-branch leg stopped anywhere else', () => {
     const stopped = parked(
       { reason: 'step-failed', stepId: 'verify' },

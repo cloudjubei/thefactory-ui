@@ -2,7 +2,7 @@ import { PROCESS_RUN_TERMINAL_STATUSES } from 'thefactory-tools/constants'
 import { evidenceHomeOf } from '../../../headless/utils/evidenceHome'
 import { Fragment, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { processRunEntryOf } from '../../../headless/utils/processRunEntry'
-import type { ProcessStepRecovery } from 'thefactory-tools/types'
+import type { ProcessGroupRun, ProcessStepRecovery } from 'thefactory-tools/types'
 import {
   accessRecordProjectNames,
   runThroughIssueReviewEntry,
@@ -92,7 +92,7 @@ import {
   STEPS_STRIP_LABELS,
   processWaitingDelegatedView,
   processWaitingView,
-  signoffMergeHold,
+  signoffRunHold,
   SIGNOFF_GROUP_CHIP_LABEL,
   SIGNOFF_GROUP_CHIP_TITLE,
   PROCESS_LIVE_TONE,
@@ -149,7 +149,6 @@ import {
   type RunNeedsYouFocus,
   type RunModelChipSlot,
   type RunModelChipView,
-  isHeldForGroupSignOff,
   isProcessGroupOnBranch,
   isProcessReportAccepted,
   isProcessRunAtSignOff,
@@ -163,7 +162,6 @@ import {
   processVariantRunView,
   useProcessRunEvidence,
   type ProcessVariantRunView,
-  signoffGroupHold,
   useGroupSignOff,
   useRunSignOffOutputs,
   useProcessDelivery,
@@ -663,16 +661,9 @@ function ProcessPipelineAt({
   const managerLine =
     stopHolder === 'manager' && stopRoot ? processRunManagerLine(stopRoot, stopNow) : undefined
   const signoff = isStorySignoff(run) && !isReflectedPark(run.park!)
-  const mergeHold =
-    signoff && isHeldForGroupSignOff(run)
-      ? signoffGroupHold()
-      : signoff && group
-        ? signoffMergeHold(
-            group,
-            evidenceHomeOf(run),
-            (id) => projects.find((p) => p.id === id)?.title ?? id,
-          )
-        : undefined
+  const mergeHold = signoff
+    ? signoffRunHold(run, group, (id) => projects.find((p) => p.id === id)?.title ?? id)
+    : undefined
   const choose = (
     choice: ProcessResumeChoice,
     note?: string,
@@ -839,6 +830,7 @@ function ProcessPipelineAt({
       >
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
           <RunHead
+            {...(group ? { group } : {})}
             now={now}
             run={run}
             {...(runTitle ? { title: runTitle } : {})}
@@ -1387,6 +1379,7 @@ export function RunHead({
   onCancel,
   onDelete,
   onOpenGroup,
+  group,
   onSetTurnLimit,
   model,
   manager,
@@ -1408,6 +1401,8 @@ export function RunHead({
   onCancel: () => void
   onDelete?: () => void
   onOpenGroup?: () => void
+  /** The group run the run is a leg of, when at hand: an independent leg signs off on its own run. */
+  group?: Pick<ProcessGroupRun, 'legs'>
   /** Hold the run's step agents to a turn limit from their next step on. */
   onSetTurnLimit?: (limit: ProcessTurnLimit) => Promise<boolean>
   /** The run's model chip, and the host's chooser chip while it can change; read-only without it. */
@@ -1422,7 +1417,7 @@ export function RunHead({
   /** The whole run tree's chat: open it, and whether it has news. */
   chat?: RunChatButtonProps
 }) {
-  const badge = processRunBadge(run, now, stopHolder)
+  const badge = processRunBadge(run, now, stopHolder, group)
   const spend = processRunSpend(run)
   const workMs = processRunWorkMs(run, now)
   const publication = processPublicationView(run.publication)
