@@ -10,6 +10,8 @@ export interface SegmentedOption {
   icon?: ReactNode
   /** Drawn after the label — a count the option carries. */
   badge?: ReactNode
+  /** Shown but not choosable. */
+  disabled?: boolean
 }
 
 export type SegmentedSize = 'sm' | 'md'
@@ -69,7 +71,8 @@ export default function SegmentedControl({
           <Pressable
             key={opt.value}
             accessibilityRole="radio"
-            accessibilityState={{ selected: active, checked: active }}
+            accessibilityState={{ selected: active, checked: active, disabled: !!opt.disabled }}
+            disabled={opt.disabled}
             accessibilityLabel={opt.label}
             testID={testID ? `${testID}-${opt.value}` : undefined}
             onPress={() => onChange(opt.value)}
@@ -82,7 +85,7 @@ export default function SegmentedControl({
               gap: nativeSpace[3],
               borderRadius: nativeRadii.round,
               backgroundColor: active ? theme.accent.primary : 'transparent',
-              opacity: pressed && !active ? 0.7 : 1,
+              opacity: opt.disabled ? 0.45 : pressed && !active ? 0.7 : 1,
             })}
           >
             {opt.icon}

@@ -3,12 +3,13 @@ import {
   processGroupLegMergeGate,
   processGroupLegWaitReason,
 } from 'thefactory-tools/utils'
-import type { ProcessGroupRun } from 'thefactory-tools/types'
+import type { ProcessGroupRun, ProcessRun } from 'thefactory-tools/types'
 
 import { acceptanceCriteriaLine } from './acceptanceJudgement'
 import type { AcceptanceJudgement } from './acceptanceJudgementTypes'
 import { CHECK_STATE_LABELS, CHECK_STATE_TONES, REVIEW_TAB_LABELS } from './checkMethodConstants'
 import { GROUP_SIGN_OFF_TEXT } from './groupSignOffConstants'
+import { isHeldForGroupSignOff } from './groupSignOffHold'
 import { checkRowLayout, isAbsentCheck } from './checkMethods'
 import type { CheckMethodRow, ReviewTab, ReviewTabId } from './checkMethodTypes'
 import type { ProofPlanMarkRow } from './proofPlanViewTypes'
@@ -412,6 +413,20 @@ export function signoffGroupHold(): SignoffMergeHold {
     waitingOn: [],
     openLabel: GROUP_SIGN_OFF_TEXT.openGroup,
   }
+}
+
+/**
+ * What keeps a leg's own sign-off from approving it: held for its group's one
+ * decision, or waiting on a leg it builds on — read by its leg id, never its
+ * project's. `undefined` offers Approve, as for a run in no group. Pure.
+ */
+export function signoffRunHold(
+  run: Pick<ProcessRun, 'input' | 'status' | 'park' | 'plan' | 'groupLegId'>,
+  group: Pick<ProcessGroupRun, 'legs'> | undefined,
+  nameOf: (projectId: string) => string,
+): SignoffMergeHold | undefined {
+  if (isHeldForGroupSignOff(run, group)) return signoffGroupHold()
+  return group && run.groupLegId ? signoffMergeHold(group, run.groupLegId, nameOf) : undefined
 }
 
 function requestWords(fix: Pick<FixSignoff, 'note' | 'proofPlan'>): string | undefined {

@@ -119,6 +119,7 @@ import { SIGN_OFF_DETAILS_VIEWS } from './signOffDetailsViews'
 import { FILE_PANE_INCOMING_VIEW } from './filePaneIncomingView'
 import { SHOWN_FILE_VIEWS } from './shownFileViews'
 import { USAGE_SOURCE_VIEWS } from './usageSourceViews'
+import { USAGE_PAGE_VIEWS } from './usagePageViews'
 import { PLAN_WINDOW_VIEWS } from './planWindowViews'
 import { SEND_TO_DEVELOPER_VIEWS } from './sendToDeveloperViews'
 import { RETRY_NOTE_DETAIL_VIEWS } from './retryNoteDetailViews'
@@ -871,6 +872,7 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...FILE_TREE_VIEWS,
   ...SHOWN_FILE_VIEWS,
   ...USAGE_SOURCE_VIEWS,
+  ...USAGE_PAGE_VIEWS,
   FILE_PANE_INCOMING_VIEW,
   ...TICKET_VIEWS,
   ...CHAT_MADE_LINKS_VIEWS,

@@ -1111,7 +1111,15 @@ export {
 } from './compound/chips/GroupStoryLinkChip'
 export { default as ChatMadeItems, type ChatMadeItemsProps } from './compound/chat/ChatMadeItems'
 export { default as StorageUsageSettings } from './compound/settings/StorageUsageSettings'
-export { default as UsageSettings } from './compound/settings/UsageSettings'
+export {
+  default as UsageSettings,
+  type UsageSettingsProps,
+} from './compound/settings/UsageSettings'
+export {
+  CliPlanPanel,
+  CliPlanSummary,
+  type CliPlanPanelProps,
+} from './compound/settings/CliPlanPanel'
 export {
   default as UsageSettingsView,
   type UsageSettingsViewProps,

@@ -25,6 +25,11 @@ import {
   newlyBuildingImageIds,
 } from '../../../headless/utils/cliImageView'
 import { useCliSignIn } from '../../../headless/hooks/useCliSignIn'
+import { useUsageView } from '../../../headless/hooks/useUsageView'
+import { cliPlanUsedThisMonth } from '../../../headless/utils/cliPlan'
+import { CLI_PLAN_TEXT } from '../../../headless/utils/cliPlanConstants'
+import { USAGE_DEFAULT_RANGE } from '../../../headless/utils/usagePageConstants'
+import { CliPlanPanel, CliPlanSummary } from './CliPlanPanel'
 import { CLI_SIGN_IN_TEXT } from '../../../headless/utils/cliSignInConstants'
 import { cliModelEffortRows, effortLevelLabel } from '../../../headless/utils/modelEffort'
 import {
@@ -93,6 +98,7 @@ export function CliConfigForm({ planWindowNow }: { planWindowNow?: number } = {}
     setCliEffort,
     setCliModelEffort,
     deleteCache,
+    setCachePlan,
     probeModels,
     probeModelsLive,
     cachedLiveModels,
@@ -121,6 +127,17 @@ export function CliConfigForm({ planWindowNow }: { planWindowNow?: number } = {}
   const [checking, setChecking] = useState<Record<string, boolean>>({})
   // Signing a stored login in again, in place: the credential last pressed for, for its row's notice.
   const reauth = useCliSignIn()
+  const usage = useUsageView('all', USAGE_DEFAULT_RANGE)
+  const [planError, setPlanError] = useState<Record<string, string>>({})
+  const savePlan = (credentialId: string, plan: Parameters<typeof setCachePlan>[1]) => {
+    setPlanError(({ [credentialId]: _cleared, ...rest }) => rest)
+    setCachePlan(credentialId, plan).catch((err: unknown) =>
+      setPlanError((prev) => ({
+        ...prev,
+        [credentialId]: extractErrorMessage(err, CLI_PLAN_TEXT.saveFailed),
+      })),
+    )
+  }
   const [reauthPressed, setReauthPressed] = useState<string | null>(null)
 
   const runCheckAuth = async (credentialId: string) => {
@@ -503,6 +520,11 @@ export function CliConfigForm({ planWindowNow }: { planWindowNow?: number } = {}
                 const capView =
                   capState.kind === 'result' ? cliCapabilityCardView(capState.card) : undefined
                 const status = cache.authStatus
+                const planInput = {
+                  cli,
+                  plan: cache.plan,
+                  usedThisMonthMicroUSD: cliPlanUsedThisMonth(usage.view?.plans, cache.id),
+                }
                 const isReauthing = reauth.pending?.credentialId === cache.id
                 const reauthError = reauthPressed === cache.id ? reauth.error : undefined
                 return (
@@ -534,6 +556,7 @@ export function CliConfigForm({ planWindowNow }: { planWindowNow?: number } = {}
                             Needs re-auth
                           </span>
                         ))}
+                      <CliPlanSummary {...planInput} />
                       <div className="ml-auto flex items-center gap-2">
                         <Button
                           type="button"
@@ -608,6 +631,12 @@ export function CliConfigForm({ planWindowNow }: { planWindowNow?: number } = {}
                         </Button>
                       </div>
                     </div>
+
+                    <CliPlanPanel
+                      {...planInput}
+                      onChange={(plan) => savePlan(cache.id, plan)}
+                      error={planError[cache.id]}
+                    />
 
                     {modelsState.kind === 'ok' && (
                       <p className="text-xs text-(--text-secondary)">

@@ -7,6 +7,8 @@ export type SegmentedOption = {
   icon?: ReactNode
   /** Drawn after the label — a count the option carries. */
   badge?: ReactNode
+  /** Shown but not choosable: arrow keys pass over it. */
+  disabled?: boolean
 }
 
 export type SegmentedSize = 'sm' | 'md'
@@ -47,30 +49,37 @@ export default function SegmentedControl({
     el?.focus()
   }
 
+  const enabledFrom = (start: number, step: number): number => {
+    const count = options.length
+    for (let n = 1; n <= count; n++) {
+      const i = (((start + step * n) % count) + count) % count
+      if (!options[i]?.disabled) return i
+    }
+    return start
+  }
+
+  const move = (next: number) => {
+    onChange(options[next].value)
+    focusIndex(next)
+  }
+
   const onKeyDown = (e: KeyboardEvent<HTMLButtonElement>, index: number) => {
     const count = options.length
-    let next = index
     if (e.key === 'ArrowRight') {
       e.preventDefault()
-      next = (index + 1) % count
-      onChange(options[next].value)
-      focusIndex(next)
+      move(enabledFrom(index, 1))
     } else if (e.key === 'ArrowLeft') {
       e.preventDefault()
-      next = (index - 1 + count) % count
-      onChange(options[next].value)
-      focusIndex(next)
+      move(enabledFrom(index, -1))
     } else if (e.key === 'Home') {
       e.preventDefault()
-      onChange(options[0].value)
-      focusIndex(0)
+      move(enabledFrom(count - 1, 1))
     } else if (e.key === 'End') {
       e.preventDefault()
-      onChange(options[count - 1].value)
-      focusIndex(count - 1)
+      move(enabledFrom(0, -1))
     } else if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault()
-      onChange(options[index].value)
+      if (!options[index].disabled) onChange(options[index].value)
     }
   }
 
@@ -90,6 +99,7 @@ export default function SegmentedControl({
             role="radio"
             aria-checked={active}
             tabIndex={active ? 0 : -1}
+            disabled={opt.disabled}
             className={cn('segmented__option', active && 'is-active')}
             onClick={() => onChange(opt.value)}
             onKeyDown={(e) => onKeyDown(e, i)}

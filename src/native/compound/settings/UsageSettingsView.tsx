@@ -1,51 +1,51 @@
-import { useState } from 'react'
-import { Pressable, Text, View } from 'react-native'
+import { useState, type ReactNode } from 'react'
+import { Pressable, ScrollView, Text, View } from 'react-native'
+import type { UsageRange } from 'thefactory-tools/types'
 
-import {
-  DAILY_USAGE_RANGE_OPTIONS,
-  DAILY_USAGE_TEXT,
-} from '../../../headless/utils/dailyUsageConstants'
+import { USAGE_RANGE_OPTIONS, USAGE_TEXT } from '../../../headless/utils/usagePageConstants'
+import { usageRangeLabel } from '../../../headless/utils/usagePage'
 import type {
-  DailyUsageDay,
-  DailyUsageModelRow,
-  DailyUsageStatus,
-  DailyUsageView,
-} from '../../../headless/utils/dailyUsageTypes'
+  UsageBreakdownBy,
+  UsagePageView,
+  UsageScopeChoice,
+  UsageSwitchOption,
+  UsageTableView,
+} from '../../../headless/utils/usagePageTypes'
 import { nativeRadii, nativeSpace } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
-import { Button } from '../../primitives/Button'
 import SegmentedControl from '../../primitives/SegmentedControl'
+import Spinner from '../../primitives/Spinner'
+import { chipPillStyle, chipPillTextStyle } from '../chips/pillStyles'
 
 export interface UsageSettingsViewProps {
-  view: DailyUsageView
-  days: number
-  onDaysChange: (days: number) => void
-  /** `true` until the first read lands. */
-  loading: boolean
+  /** The page worded from the last view read; `undefined` before the first lands. */
+  page: UsagePageView | undefined
+  scopeOptions: UsageSwitchOption<UsageScopeChoice>[]
+  scope: UsageScopeChoice
+  onScopeChange: (scope: UsageScopeChoice) => void
+  range: UsageRange
+  onRangeChange: (range: UsageRange) => void
+  byOptions: UsageSwitchOption<UsageBreakdownBy>[]
+  onByChange: (by: UsageBreakdownBy) => void
+  /** A read is running: the last figures stay, dimmed, with the spinner. */
+  computing: boolean
   error?: string
-  onRebuild: () => void
-  rebuilding: boolean
+  /** Opens Settings › CLIs; the link is left out without it. */
+  onOpenClis?: () => void
+  /** The reasons start open. */
+  defaultUnpricedOpen?: boolean
 }
 
-const TOKEN_CELLS = [
-  ['input', DAILY_USAGE_TEXT.columns.input],
-  ['output', DAILY_USAGE_TEXT.columns.output],
-  ['cacheRead', DAILY_USAGE_TEXT.columns.cacheRead],
-  ['cacheWrite', DAILY_USAGE_TEXT.columns.cacheWrite],
-  ['cacheShare', DAILY_USAGE_TEXT.columns.cacheShare],
-] as const satisfies ReadonlyArray<readonly [keyof DailyUsageModelRow, string]>
-
-function useStatusColor(): (status: DailyUsageStatus) => string {
-  const { theme, status } = useNativeTheme()
-  return (s) =>
-    s === 'unknown'
-      ? status.stuck.softFg
-      : s === 'partial'
-        ? status.working.softFg
-        : theme.text.secondary
+/** A switch too wide for a phone scrolls sideways rather than wrapping its options. */
+function SwitchRow({ children }: { children: ReactNode }) {
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+      {children}
+    </ScrollView>
+  )
 }
 
-function ModelRow({ row }: { row: DailyUsageModelRow }) {
+function UsageRows({ table }: { table: UsageTableView }) {
   const { theme } = useNativeTheme()
   const small = {
     fontSize: 12,
@@ -55,175 +55,243 @@ function ModelRow({ row }: { row: DailyUsageModelRow }) {
   return (
     <View
       style={{
-        borderTopWidth: 1,
-        borderTopColor: theme.border.subtle,
-        paddingVertical: nativeSpace[3],
-        gap: nativeSpace[1],
-      }}
-    >
-      <Text style={{ fontSize: 13, color: theme.text.primary }}>
-        {row.name} <Text style={small}>{row.source}</Text>
-      </Text>
-      <Text style={small}>
-        {row.charged} · {row.listValue} · {row.calls}
-      </Text>
-      <Text style={small}>
-        {TOKEN_CELLS.map(([cell, label]) => `${label} ${row[cell]}`).join(' · ')}
-      </Text>
-    </View>
-  )
-}
-
-function ToolBreakdown({ day }: { day: DailyUsageDay }) {
-  const { theme } = useNativeTheme()
-  const [open, setOpen] = useState(false)
-  if (day.tools.length === 0 && day.unattributed.length === 0) return null
-  const line = { fontSize: 12, color: theme.text.primary, fontVariant: ['tabular-nums' as const] }
-  const note = { fontSize: 12, color: theme.text.secondary }
-  return (
-    <View style={{ gap: nativeSpace[2] }}>
-      <Pressable onPress={() => setOpen((o) => !o)} accessibilityRole="button">
-        <Text style={{ fontSize: 13, color: theme.text.secondary }}>
-          {open ? '▾' : '▸'} {DAILY_USAGE_TEXT.tools}
-        </Text>
-      </Pressable>
-      {open ? (
-        <View style={{ gap: nativeSpace[2] }}>
-          <Text style={note}>{DAILY_USAGE_TEXT.toolsNote}</Text>
-          {day.tools.map((tool) => (
-            <Text key={tool.key} style={line}>
-              {tool.name} · {tool.charged} · {tool.calls}
-              {tool.averaged ? <Text style={note}> · {tool.averaged}</Text> : null}
-            </Text>
-          ))}
-          {day.unattributed.length > 0 ? (
-            <Text style={note}>{DAILY_USAGE_TEXT.unattributed}</Text>
-          ) : null}
-          {day.unattributed.map((row) => (
-            <Text key={row.key} style={line}>
-              {row.name} · {row.charged} · {row.calls}
-            </Text>
-          ))}
-        </View>
-      ) : null}
-    </View>
-  )
-}
-
-function UsageDay({ day }: { day: DailyUsageDay }) {
-  const { theme, status } = useNativeTheme()
-  const statusColor = useStatusColor()
-  return (
-    <View
-      style={{
         borderWidth: 1,
         borderColor: theme.border.subtle,
-        borderRadius: nativeRadii[2],
-        padding: nativeSpace[4],
-        gap: nativeSpace[3],
+        borderRadius: nativeRadii[3],
+        backgroundColor: theme.surface.raised,
       }}
     >
-      <View style={{ gap: nativeSpace[1] }}>
-        <Text style={{ fontSize: 14, fontWeight: '600', color: theme.text.primary }}>
-          {day.label}
-        </Text>
-        <Text style={{ fontSize: 13, color: theme.text.primary, fontVariant: ['tabular-nums'] }}>
-          {day.charged}{' '}
-          <Text style={{ color: theme.text.secondary }}>
-            · {day.listValue} · {day.calls}
-          </Text>
-        </Text>
-        {day.completeness ? (
-          <Text style={{ fontSize: 12, color: statusColor(day.status) }}>{day.completeness}</Text>
-        ) : null}
-      </View>
-      {day.anomalies.map((anomaly) => (
+      <Text
+        style={{ ...small, paddingHorizontal: nativeSpace[4], paddingVertical: nativeSpace[3] }}
+      >
+        {table.firstColumn} · {USAGE_TEXT.columns.billed} · {USAGE_TEXT.columns.included} ·{' '}
+        {USAGE_TEXT.columns.calls}
+      </Text>
+      {table.rows.map((row) => (
         <View
-          key={anomaly.key}
+          key={row.key}
           style={{
-            borderWidth: 1,
-            borderColor: status.working.softBorder,
-            backgroundColor: status.working.softBg,
-            borderRadius: nativeRadii[2],
-            padding: nativeSpace[3],
+            borderTopWidth: 1,
+            borderTopColor: theme.border.subtle,
+            paddingHorizontal: nativeSpace[4],
+            paddingVertical: nativeSpace[3],
+            gap: nativeSpace[2],
           }}
         >
-          <Text style={{ fontSize: 13, color: status.working.softFg }}>
-            <Text style={{ fontWeight: '600' }}>{anomaly.title}</Text> · {anomaly.detail}
+          <Text style={{ fontSize: 13, color: theme.text.primary }}>{row.name}</Text>
+          <Text style={small}>
+            <Text style={{ color: theme.text.primary }}>{row.billed}</Text> · {row.included} ·{' '}
+            {row.calls}
           </Text>
+          <View style={{ height: 6, borderRadius: 3, backgroundColor: theme.border.subtle }}>
+            <View
+              style={{
+                height: 6,
+                borderRadius: 3,
+                width: `${row.share}%`,
+                backgroundColor: theme.accent.primary,
+              }}
+            />
+          </View>
         </View>
       ))}
-      {day.models.length > 0 ? (
-        <View>
-          <Text style={{ fontSize: 12, color: theme.text.secondary }}>
-            {DAILY_USAGE_TEXT.models}
-          </Text>
-          {day.models.map((row) => (
-            <ModelRow key={row.key} row={row} />
-          ))}
-        </View>
-      ) : null}
-      <ToolBreakdown day={day} />
     </View>
   )
 }
 
 /**
  * Native peer of the web `UsageSettingsView`, laid out for touch from the
- * same headless view: each UTC day's charge and list-price estimate, its
- * calls short of counts, its cache anomalies, each provider and model, and
- * the spend per tool.
+ * same headless page view: the switches scroll sideways, the tiles wrap two
+ * to a row, and the table reads one row per block.
  */
 export default function UsageSettingsView({
-  view,
-  days,
-  onDaysChange,
-  loading,
+  page,
+  scopeOptions,
+  scope,
+  onScopeChange,
+  range,
+  onRangeChange,
+  byOptions,
+  onByChange,
+  computing,
   error,
-  onRebuild,
-  rebuilding,
+  onOpenClis,
+  defaultUnpricedOpen = false,
 }: UsageSettingsViewProps) {
   const { theme, status } = useNativeTheme()
-  const statusColor = useStatusColor()
-  const muted = { fontSize: 13, color: theme.text.muted }
+  const [unpricedOpen, setUnpricedOpen] = useState(defaultUnpricedOpen)
+  const secondary = { fontSize: 12, color: theme.text.secondary }
+  const dot = {
+    'set-by-you': status.done.softFg,
+    'from-provider': theme.accent.primary,
+  } as const
   return (
-    <View style={{ gap: nativeSpace[4] }}>
+    <View style={{ gap: nativeSpace[5] }}>
       <Text style={{ fontSize: 13, color: theme.text.secondary, lineHeight: 18 }}>
-        {DAILY_USAGE_TEXT.intro}
+        {USAGE_TEXT.intro}
       </Text>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: nativeSpace[3] }}>
+      <SwitchRow>
         <SegmentedControl
           size="sm"
-          ariaLabel={DAILY_USAGE_TEXT.title}
-          options={DAILY_USAGE_RANGE_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
-          value={String(days)}
-          onChange={(value) => onDaysChange(Number(value))}
+          ariaLabel={USAGE_TEXT.scopeLabel}
+          options={scopeOptions}
+          value={scope}
+          onChange={(value) => onScopeChange(value as UsageScopeChoice)}
         />
-        <Button variant="secondary" size="sm" loading={rebuilding} onPress={onRebuild}>
-          {DAILY_USAGE_TEXT.rebuild}
-        </Button>
-      </View>
-      {view.days.length > 0 ? (
-        <Text
-          style={{
-            fontSize: 13,
-            color: statusColor(view.total.status),
-            fontVariant: ['tabular-nums'],
-          }}
-        >
-          {DAILY_USAGE_TEXT.total}:{' '}
-          <Text style={{ fontWeight: '600', color: theme.text.primary }}>{view.total.charged}</Text>{' '}
-          · {view.total.listValue} · {view.total.calls}
-        </Text>
+      </SwitchRow>
+      <SwitchRow>
+        <SegmentedControl
+          size="sm"
+          ariaLabel={USAGE_TEXT.rangeLabel}
+          options={[...USAGE_RANGE_OPTIONS]}
+          value={range}
+          onChange={(value) => onRangeChange(value as UsageRange)}
+        />
+      </SwitchRow>
+      {computing ? (
+        <Spinner size={14} label={USAGE_TEXT.workingOut(usageRangeLabel(range))} />
       ) : null}
       {error ? <Text style={{ fontSize: 13, color: status.stuck.softFg }}>{error}</Text> : null}
-      {loading && view.days.length === 0 ? (
-        <Text style={muted}>{DAILY_USAGE_TEXT.reading}</Text>
-      ) : view.days.length === 0 ? (
-        <Text style={muted}>{DAILY_USAGE_TEXT.empty}</Text>
-      ) : (
-        view.days.map((day) => <UsageDay key={day.day} day={day} />)
-      )}
+
+      {page ? (
+        <View style={{ gap: nativeSpace[5], opacity: computing ? 0.45 : 1 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: nativeSpace[3] }}>
+            {page.tiles.map((tile) => (
+              <View
+                key={tile.key}
+                style={{
+                  flexGrow: 1,
+                  flexBasis: '45%',
+                  borderWidth: 1,
+                  borderColor: theme.border.subtle,
+                  borderRadius: nativeRadii[3],
+                  backgroundColor: theme.surface.raised,
+                  paddingHorizontal: nativeSpace[5],
+                  paddingVertical: nativeSpace[4],
+                  gap: 3,
+                }}
+              >
+                <Text style={secondary}>{tile.label}</Text>
+                <Text
+                  style={{
+                    fontSize: 20,
+                    fontWeight: '600',
+                    color: theme.text.primary,
+                    fontVariant: ['tabular-nums'],
+                  }}
+                >
+                  {tile.value}
+                </Text>
+                <Text style={{ fontSize: 11, color: theme.text.secondary }}>{tile.sub}</Text>
+              </View>
+            ))}
+          </View>
+
+          <View
+            style={{
+              flexDirection: 'row',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              gap: nativeSpace[3],
+            }}
+          >
+            <Text style={secondary}>{USAGE_TEXT.plans}</Text>
+            {page.plans.length === 0 ? (
+              <View style={chipPillStyle(theme)}>
+                <Text style={chipPillTextStyle(theme)}>{USAGE_TEXT.noPlans}</Text>
+              </View>
+            ) : (
+              page.plans.map((plan) => (
+                <View key={plan.key} style={chipPillStyle(theme)}>
+                  <View
+                    style={{
+                      width: 6,
+                      height: 6,
+                      borderRadius: 3,
+                      backgroundColor: dot[plan.tone],
+                    }}
+                  />
+                  <Text style={chipPillTextStyle(theme)}>{plan.text}</Text>
+                </View>
+              ))
+            )}
+            {onOpenClis ? (
+              <Pressable accessibilityRole="link" onPress={onOpenClis}>
+                <Text style={{ fontSize: 12, color: theme.accent.primary }}>
+                  {USAGE_TEXT.changePlans}
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
+
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: nativeSpace[2] }}>
+            <Text style={secondary}>{USAGE_TEXT.notPriced}</Text>
+            {page.unpriced.calls > 0 ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ expanded: unpricedOpen }}
+                onPress={() => setUnpricedOpen((open) => !open)}
+              >
+                <Text
+                  style={{
+                    fontSize: 12,
+                    color: status.stuck.softFg,
+                    textDecorationLine: 'underline',
+                  }}
+                >
+                  {page.unpriced.count}
+                </Text>
+              </Pressable>
+            ) : (
+              <Text style={secondary}>{page.unpriced.count}</Text>
+            )}
+          </View>
+
+          {unpricedOpen && page.unpriced.calls > 0 ? (
+            <View
+              style={{
+                borderWidth: 1,
+                borderColor: status.working.softBorder,
+                backgroundColor: status.working.softBg,
+                borderRadius: nativeRadii[3],
+                padding: nativeSpace[4],
+                gap: nativeSpace[2],
+              }}
+            >
+              <Text style={{ fontSize: 12, fontWeight: '600', color: status.working.softFg }}>
+                {USAGE_TEXT.unpricedTitle}
+              </Text>
+              {page.unpriced.reasons.map((line) => (
+                <Text key={line} style={{ fontSize: 12, color: status.working.softFg }}>
+                  • {line}
+                </Text>
+              ))}
+            </View>
+          ) : null}
+
+          <View style={{ gap: nativeSpace[3] }}>
+            <Text style={{ fontSize: 13, color: theme.text.secondary }}>
+              {USAGE_TEXT.breakDownBy}
+            </Text>
+            <SwitchRow>
+              <SegmentedControl
+                size="sm"
+                ariaLabel={USAGE_TEXT.breakDownBy}
+                options={byOptions}
+                value={page.table.by}
+                onChange={(value) => onByChange(value as UsageBreakdownBy)}
+              />
+            </SwitchRow>
+            {page.empty ? (
+              <Text style={{ fontSize: 13, color: theme.text.muted }}>{USAGE_TEXT.empty}</Text>
+            ) : (
+              <UsageRows table={page.table} />
+            )}
+          </View>
+        </View>
+      ) : !error && !computing ? (
+        <Text style={{ fontSize: 13, color: theme.text.muted }}>{USAGE_TEXT.reading}</Text>
+      ) : null}
     </View>
   )
 }

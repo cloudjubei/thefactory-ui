@@ -16,7 +16,7 @@ import {
   View,
 } from 'react-native'
 
-import type { ProcessStepRecovery } from 'thefactory-tools/types'
+import type { ProcessGroupRun, ProcessStepRecovery } from 'thefactory-tools/types'
 import {
   accessRecordProjectNames,
   accessRecordSection,
@@ -115,7 +115,7 @@ import {
   STEPS_STRIP_LABELS,
   processWaitingDelegatedView,
   processWaitingView,
-  signoffMergeHold,
+  signoffRunHold,
   SIGNOFF_GROUP_CHIP_LABEL,
   SIGNOFF_GROUP_CHIP_TITLE,
   useAppSettings,
@@ -163,7 +163,6 @@ import {
   type ProcessWaitingItemChoice,
   type ProcessWaitingRequestView,
   type ProcessWaitingView,
-  isHeldForGroupSignOff,
   isProcessGroupOnBranch,
   isProcessReportAccepted,
   isProcessRunAtSignOff,
@@ -178,7 +177,6 @@ import {
   useProcessRunEvidence,
   type ProcessVariantLane,
   type ProcessVariantRunView,
-  signoffGroupHold,
   useGroupSignOff,
   useRunSignOffOutputs,
   useProcessDelivery,
@@ -707,16 +705,9 @@ function ProcessPipelineAt({
   const managerLine =
     stopHolder === 'manager' && stopRoot ? processRunManagerLine(stopRoot, stopNow) : undefined
   const signoff = isStorySignoff(run)
-  const mergeHold =
-    signoff && isHeldForGroupSignOff(run)
-      ? signoffGroupHold()
-      : signoff && group
-        ? signoffMergeHold(
-            group,
-            evidenceHomeOf(run),
-            (id) => projects.find((p) => p.id === id)?.title ?? id,
-          )
-        : undefined
+  const mergeHold = signoff
+    ? signoffRunHold(run, group, (id) => projects.find((p) => p.id === id)?.title ?? id)
+    : undefined
   const choose = (
     choice: ProcessResumeChoice,
     note?: string,
@@ -882,6 +873,7 @@ function ProcessPipelineAt({
           contentContainerStyle={{ paddingBottom: nativeSpace[5] }}
         >
           <RunHead
+            {...(group ? { group } : {})}
             run={run}
             {...(runTitle ? { title: runTitle } : {})}
             stopHolder={stopHolder}
@@ -1498,6 +1490,7 @@ function RunHead({
   onCancel,
   onDelete,
   onOpenGroup,
+  group,
   onDownloadReport,
   onSetTurnLimit,
   model,
@@ -1519,6 +1512,8 @@ function RunHead({
   onCancel: () => void
   onDelete?: () => void
   onOpenGroup?: () => void
+  /** The group run the run is a leg of, when at hand: an independent leg signs off on its own run. */
+  group?: Pick<ProcessGroupRun, 'legs'>
   onDownloadReport?: () => void
   /** Hold the run's step agents to a turn limit from their next step on. */
   onSetTurnLimit?: (limit: ProcessTurnLimit) => Promise<boolean>
@@ -1535,7 +1530,7 @@ function RunHead({
 }) {
   const { theme, status } = useNativeTheme()
   const [menuOpen, setMenuOpen] = useState(false)
-  const badge = processRunBadge(run, now, stopHolder)
+  const badge = processRunBadge(run, now, stopHolder, group)
   const spend = processRunSpend(run)
   const workMs = processRunWorkMs(run, now)
   const publication = processPublicationView(run.publication)

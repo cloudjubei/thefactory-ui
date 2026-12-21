@@ -12,3 +12,6 @@ export const WEB_SEARCH_KEYS_EVENT = 'webSearchKeys:updated'
 
 /** WS topic announcing that the agent-run choice — the runner or its API config — changed, on any device or by an agent. */
 export const AGENT_RUNNER_EVENT = 'agentRunner:updated'
+
+/** WS topic saying a CLI sign-in was saved or its auth health changed. */
+export const CLI_AUTH_STATUS_EVENT = 'cli:auth-status-changed'

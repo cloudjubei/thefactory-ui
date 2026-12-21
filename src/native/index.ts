@@ -1233,7 +1233,6 @@ export {
   default as NotesSettings,
   type NotesSettingsProps,
 } from './compound/settings/NotesSettings'
-export { default as UsageSettings } from './compound/settings/UsageSettings'
 export {
   default as VideoSettings,
   VideoSettingsPanel,
@@ -1257,6 +1256,15 @@ export {
   type MachineCheckLimitsPanelProps,
 } from './compound/settings/MachineCheckLimitsPanel'
 export { default as MachineCheckLimitsSettingsPanel } from './compound/settings/MachineCheckLimitsSettingsPanel'
+export {
+  default as UsageSettings,
+  type UsageSettingsProps,
+} from './compound/settings/UsageSettings'
+export {
+  CliPlanPanel,
+  CliPlanSummary,
+  type CliPlanPanelProps,
+} from './compound/settings/CliPlanPanel'
 export {
   default as UsageSettingsView,
   type UsageSettingsViewProps,

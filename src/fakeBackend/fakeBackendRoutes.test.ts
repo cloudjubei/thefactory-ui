@@ -828,9 +828,14 @@ describe('fakeBackendRoutes', () => {
     expect(body).toMatchObject({ chatKey: 'PROJECT-x', totalCostUSD: 0 })
   })
 
-  it('answers the range of usage asked for', () => {
-    const { body } = get('/api/v1/usage/daily', 'fromDay=2026-10-01&toDay=2026-10-02')
-    expect(body).toMatchObject({ fromDay: '2026-10-01', toDay: '2026-10-02', summaries: [] })
+  it('answers the scope and range of usage asked for', () => {
+    const { body } = get('/api/v1/usage', 'scope=project:thefactory-tools&range=1y')
+    expect(body).toMatchObject({
+      scope: { kind: 'project', projectId: 'thefactory-tools' },
+      range: '1y',
+      bucket: 'month',
+      totals: { calls: 0 },
+    })
   })
 
   it('refuses a chat read with no context', () => {

@@ -7,14 +7,32 @@ import {
   listCliAuthCaches,
   listCliCapabilityScorecards,
   listCliImageVersions,
+  updateCliAuthCache,
 } from '../api/generated'
 import type { CliAgentSubscriptionWindowEntry } from '../api/generated'
+import { onUsageChange } from '../hooks/usageChangesStore'
 import { CliConfigsProvider, useCliConfigs } from './CliConfigsContext'
 
 const auth = vi.hoisted(() => ({ token: 'test' as string | null }))
+const socket = vi.hoisted(() => {
+  const handlers = new Map<string, Set<() => void>>()
+  return {
+    handlers,
+    emit: (event: string) => handlers.get(event)?.forEach((h) => h()),
+  }
+})
 
 vi.mock('../api', () => {
-  const ws = { on: () => () => {} }
+  const ws = {
+    on: (event: string, handler: () => void) => {
+      const set = socket.handlers.get(event) ?? new Set()
+      socket.handlers.set(event, set)
+      set.add(handler)
+      return () => {
+        set.delete(handler)
+      }
+    },
+  }
   return {
     useApi: () => ({ ws, wsState: 'open' }),
     useAuth: () => ({ token: auth.token }),
@@ -24,6 +42,7 @@ vi.mock('../api', () => {
 vi.mock('../api/generated', () => ({
   listCliAuthCaches: vi.fn(),
   deleteCliAuthCache: vi.fn(async () => ({})),
+  updateCliAuthCache: vi.fn(),
   getActiveCliState: vi.fn(async () => ({ data: { activeCli: 'codex' } })),
   listCliAgentSubscriptionWindows: vi.fn(),
   listCliCapabilityScorecards: vi.fn(async () => ({ data: [] })),
@@ -34,6 +53,7 @@ const windows = vi.mocked(listCliAgentSubscriptionWindows)
 const imageVersions = vi.mocked(listCliImageVersions)
 const scorecards = vi.mocked(listCliCapabilityScorecards)
 const caches = vi.mocked(listCliAuthCaches)
+const update = vi.mocked(updateCliAuthCache)
 const credential = {
   id: 'codex-login',
   cli: 'codex',
@@ -177,5 +197,238 @@ describe('reads that need a signed-in backend', () => {
 
     await waitFor(() => expect(result.current.cliImageVersions).toEqual([image]))
     expect(result.current.capabilityScorecards).toEqual([scorecard])
+  })
+})
+
+describe("setting a sign-in's plan", () => {
+  type Plan = { presetId: string; billing: 'subscription'; feeMonthlyUSD: number; paidBy: 'me' }
+  const plan = (presetId: string, feeMonthlyUSD: number): Plan => ({
+    presetId,
+    billing: 'subscription',
+    feeMonthlyUSD,
+    paidBy: 'me',
+  })
+  const ultra = plan('ultra', 200)
+  const max = plan('max', 100)
+  const pro = plan('pro', 20)
+  /** What the backend holds: the list answers it; a test sets it as the backend applies a save. */
+  const server: { plan: Plan | undefined } = { plan: undefined }
+  const held = () => (server.plan ? { ...credential, plan: server.plan } : credential)
+  type Saved = AxiosResponse<typeof credential>
+
+  beforeEach(() => {
+    vi.resetAllMocks()
+    server.plan = undefined
+    caches.mockImplementation(async () => response([held()]) as never)
+    windows.mockResolvedValue(response([]))
+  })
+
+  async function signedIn(start: Plan | null = pro) {
+    server.plan = start ?? undefined
+    const hook = renderHook(useCliConfigs, { wrapper: CliConfigsProvider })
+    await waitFor(() => expect(hook.result.current.isLoaded).toBe(true))
+    return hook
+  }
+
+  /** Two saves on their way: `max` asked first, `ultra` second. */
+  async function twoSaves() {
+    const first = deferred<Saved>()
+    const second = deferred<Saved>()
+    update.mockReturnValueOnce(first.promise as never).mockReturnValueOnce(second.promise as never)
+    const hook = await signedIn()
+    let a!: Promise<void>
+    let b!: Promise<void>
+    act(() => {
+      a = hook.result.current.setCachePlan(credential.id, max)
+    })
+    act(() => {
+      b = hook.result.current.setCachePlan(credential.id, ultra)
+    })
+    const settle = async (save: 'a' | 'b', applied: Plan | 'refused') => {
+      const [pending, promise] = save === 'a' ? [first, a] : [second, b]
+      await act(async () => {
+        if (applied === 'refused') {
+          pending.reject(new Error('refused'))
+          await expect(promise).rejects.toThrow('refused')
+        } else {
+          server.plan = applied
+          pending.resolve(response(held()))
+          await promise
+        }
+      })
+    }
+    return { result: hook.result, settle }
+  }
+
+  const shown = (result: { current: ReturnType<typeof useCliConfigs> }) =>
+    result.current.caches[0]?.plan
+
+  it('shows the plan at once and saves it on the sign-in', async () => {
+    const saved = deferred<Saved>()
+    update.mockReturnValueOnce(saved.promise as never)
+    const { result } = await signedIn(null)
+    let done!: Promise<void>
+    act(() => {
+      done = result.current.setCachePlan(credential.id, ultra)
+    })
+    expect(shown(result)).toEqual(ultra)
+    expect(update).toHaveBeenCalledWith({
+      path: { id: credential.id },
+      body: { plan: ultra },
+      throwOnError: true,
+    })
+    await act(async () => {
+      server.plan = ultra
+      saved.resolve(response(held()))
+      await done
+    })
+    expect(shown(result)).toEqual(ultra)
+  })
+
+  it('clears a plan with null', async () => {
+    update.mockImplementationOnce(async () => {
+      server.plan = undefined
+      return response(held()) as never
+    })
+    const { result } = await signedIn(ultra)
+    await act(() => result.current.setCachePlan(credential.id, undefined))
+    expect(update).toHaveBeenCalledWith(expect.objectContaining({ body: { plan: null } }))
+    expect(shown(result)).toBeUndefined()
+  })
+
+  it('puts the old plan back when the save is refused', async () => {
+    update.mockRejectedValueOnce(new Error('preset unknown'))
+    const { result } = await signedIn(null)
+    await act(async () => {
+      await expect(result.current.setCachePlan(credential.id, ultra)).rejects.toThrow(
+        'preset unknown',
+      )
+    })
+    expect(shown(result)).toBeUndefined()
+  })
+
+  it('reads the list once when the last save on its way settles, and not before', async () => {
+    const { result, settle } = await twoSaves()
+    const reads = caches.mock.calls.length
+    await settle('a', max)
+    expect(caches.mock.calls.length).toBe(reads)
+    await settle('b', ultra)
+    await waitFor(() => expect(caches.mock.calls.length).toBe(reads + 1))
+    expect(shown(result)).toEqual(ultra)
+  })
+
+  it('never lets an older save that succeeds last overwrite a newer one, and shows what the backend holds', async () => {
+    const { result, settle } = await twoSaves()
+    await settle('b', ultra)
+    expect(shown(result)).toEqual(ultra)
+    await settle('a', ultra)
+    expect(shown(result)).toEqual(ultra)
+    await waitFor(() => expect(caches).toHaveBeenCalledTimes(2))
+    expect(shown(result)).toEqual(ultra)
+  })
+
+  it('shows what the backend holds once both succeed out of order and it applied the older last', async () => {
+    const { result, settle } = await twoSaves()
+    await settle('b', ultra)
+    await settle('a', max)
+    await waitFor(() => expect(shown(result)).toEqual(max))
+  })
+
+  it('keeps the newer plan when an older save fails after it was saved', async () => {
+    const { result, settle } = await twoSaves()
+    await settle('b', ultra)
+    await settle('a', 'refused')
+    await waitFor(() => expect(caches).toHaveBeenCalledTimes(2))
+    expect(shown(result)).toEqual(ultra)
+  })
+
+  it('goes back to the last saved plan when the newest save fails after an older one was saved', async () => {
+    const { result, settle } = await twoSaves()
+    await settle('a', max)
+    await settle('b', 'refused')
+    expect(shown(result)).toEqual(max)
+    await waitFor(() => expect(caches).toHaveBeenCalledTimes(2))
+    expect(shown(result)).toEqual(max)
+  })
+
+  it('goes back to the plan read when both saves fail, whichever fails first', async () => {
+    const { result, settle } = await twoSaves()
+    await settle('a', 'refused')
+    expect(shown(result)).toEqual(ultra)
+    await settle('b', 'refused')
+    expect(shown(result)).toEqual(pro)
+  })
+
+  it('shows an older save that succeeds after a newer one failed', async () => {
+    const { result, settle } = await twoSaves()
+    await settle('b', 'refused')
+    expect(shown(result)).toEqual(max)
+    await settle('a', max)
+    expect(shown(result)).toEqual(max)
+    await waitFor(() => expect(caches).toHaveBeenCalledTimes(2))
+    expect(shown(result)).toEqual(max)
+  })
+
+  it('tells Usage to read again once a plan is saved, and not when it is refused', async () => {
+    const changed = vi.fn()
+    const off = onUsageChange(changed)
+    update
+      .mockImplementationOnce(async () => {
+        server.plan = max
+        return response(held()) as never
+      })
+      .mockRejectedValueOnce(new Error('no'))
+    const { result } = await signedIn()
+    await act(() => result.current.setCachePlan(credential.id, max))
+    expect(changed).toHaveBeenCalledTimes(1)
+    await act(async () => {
+      await expect(result.current.setCachePlan(credential.id, ultra)).rejects.toThrow('no')
+    })
+    expect(changed).toHaveBeenCalledTimes(1)
+    off()
+  })
+
+  it('keeps the plan being saved through a list read, and rolls back to the plan that read gave', async () => {
+    const saving = deferred<Saved>()
+    update.mockReturnValueOnce(saving.promise as never)
+    const { result } = await signedIn()
+    let a!: Promise<void>
+    act(() => {
+      a = result.current.setCachePlan(credential.id, ultra)
+    })
+    server.plan = max
+    await act(() => result.current.refresh())
+    expect(shown(result)).toEqual(ultra)
+    await act(async () => {
+      saving.reject(new Error('refused'))
+      await expect(a).rejects.toThrow('refused')
+    })
+    expect(shown(result)).toEqual(max)
+  })
+
+  it('rolls back to the plan read when a broadcast refreshes the list mid-save', async () => {
+    const saving = deferred<Saved>()
+    update.mockReturnValueOnce(saving.promise as never)
+    const { result } = await signedIn()
+    let a!: Promise<void>
+    act(() => {
+      a = result.current.setCachePlan(credential.id, ultra)
+    })
+    act(() => socket.emit('cli:auth-status-changed'))
+    await waitFor(() => expect(caches).toHaveBeenCalledTimes(2))
+    await act(async () => {
+      saving.reject(new Error('refused'))
+      await expect(a).rejects.toThrow('refused')
+    })
+    expect(shown(result)).toEqual(pro)
+  })
+
+  it('tells Usage to read again on a sign-in broadcast from elsewhere', async () => {
+    const changed = vi.fn()
+    const off = onUsageChange(changed)
+    await signedIn()
+    act(() => socket.emit('cli:auth-status-changed'))
+    expect(changed).toHaveBeenCalledTimes(1)
+    off()
   })
 })
