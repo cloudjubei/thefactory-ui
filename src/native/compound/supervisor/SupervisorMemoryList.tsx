@@ -15,6 +15,7 @@ import type {
 } from '../../../headless/utils/scopeMemoryTypes'
 import { useNativeTheme, type NativeThemeValue } from '../../hooks/useNativeTheme'
 import { IconChevronRight, IconClose, IconEdit } from '../../icons'
+import { Button } from '../../primitives/Button'
 
 export type SupervisorMemoryListProps = {
   memory: UseScopeMemory
@@ -96,33 +97,12 @@ function Editor({ draft, memory }: { draft: ScopeMemoryDraftView; memory: UseSco
         }}
       />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={draft.saveLabel}
-          onPress={memory.save}
-          style={{
-            borderRadius: 6,
-            borderWidth: 2,
-            borderColor: theme.accent.primary,
-            backgroundColor: theme.surface.raised,
-            paddingHorizontal: 12,
-            paddingVertical: 5,
-          }}
-        >
-          <Text style={{ fontSize: 13, fontWeight: '500', color: theme.text.primary }}>
-            {draft.saveLabel}
-          </Text>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={SCOPE_MEMORY_COPY.cancel}
-          onPress={memory.cancel}
-          style={{ paddingHorizontal: 10, paddingVertical: 6 }}
-        >
-          <Text style={{ fontSize: 13, fontWeight: '500', color: theme.text.secondary }}>
-            {SCOPE_MEMORY_COPY.cancel}
-          </Text>
-        </Pressable>
+        <Button size="sm" variant="primary" onPress={memory.save}>
+          {draft.saveLabel}
+        </Button>
+        <Button size="sm" variant="ghost" onPress={memory.cancel}>
+          {SCOPE_MEMORY_COPY.cancel}
+        </Button>
         <Text style={{ marginLeft: 'auto', fontSize: 11, color: theme.text.muted }}>
           {draft.counter}
         </Text>
