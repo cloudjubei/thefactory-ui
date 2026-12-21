@@ -86,10 +86,10 @@ function Editor({ draft, memory }: { draft: ScopeMemoryDraftView; memory: UseSco
         className="w-full resize-none rounded-md border border-(--border-default) bg-(--surface-base) px-2 py-1.5 text-[13px] leading-[1.45] text-(--text-primary) placeholder:text-(--text-muted) focus:border-(--accent-primary) focus:outline-none"
       />
       <div className="flex items-center gap-1.5">
-        <button type="button" className="btn btn-primary btn-sm" onClick={memory.save}>
+        <button type="button" className="btn-primary btn-sm" onClick={memory.save}>
           {draft.saveLabel}
         </button>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={memory.cancel}>
+        <button type="button" className="btn-ghost btn-sm" onClick={memory.cancel}>
           {SCOPE_MEMORY_COPY.cancel}
         </button>
         <span className="ml-auto text-[11px] text-(--text-muted)">{draft.counter}</span>

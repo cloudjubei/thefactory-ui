@@ -13,6 +13,24 @@ import {
 import type { Scene } from './types'
 
 describe('showcase registry', () => {
+  it('shows the supervisor drawer’s Memory tab in every state the design decided', () => {
+    const scene = SCENES.find((s) => s.id === 'supervisor-memory')
+    expect(scene?.states.map((s) => s.id)).toEqual([
+      'normal',
+      'folded',
+      'empty',
+      'near-cap',
+      'full',
+      'changed-meanwhile',
+      'editing',
+      'dark',
+      'phone',
+    ])
+    const markup = renderToStaticMarkup(<>{scene?.states[0]?.render()}</>)
+    expect(markup).toMatch(/role="tab" aria-selected="true"[^>]*><span>Memory<\/span>/)
+    expect(markup).toMatch(/What runs here keep in mind\. Yours always stay\./)
+  })
+
   it('shows the Deployment page in every state design B decided, on a project and a group', () => {
     const scene = (id: string) => SCENES.find((s) => s.id === id)
     const markup = (id: string, state: string) =>
