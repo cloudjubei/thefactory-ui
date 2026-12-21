@@ -123,7 +123,7 @@ const deciding: GroupSignOffScreen = {
   sendBack: [],
   canRetry: false,
   canBringInPushed: false,
-  attachments: [],
+  filed: [],
   unsaved: [],
   leftForYou: { clean: true, line: 'Nothing is left for you.' },
 }
@@ -149,7 +149,6 @@ const props: Omit<GroupSignOffProps, 'screen' | 'layout'> = {
   },
   onDecide: async () => false,
   onRetry: async () => false,
-  onDownload: noop,
   onOpenRun: noop,
   renderEvidence: () => null,
 }

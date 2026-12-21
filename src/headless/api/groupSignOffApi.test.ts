@@ -24,7 +24,6 @@ import {
   deliverGroupReviewHandoff,
   editGroupRecordingExtra,
   readGroupSignOff,
-  readSignOffAttachment,
   removeGroupRecordingExtra,
   resolveGroupSignOffLegBase,
   retryGroupSignOff,
@@ -189,7 +188,6 @@ describe('the group sign-off calls', () => {
         data,
         acting: undefined,
         actionError: null,
-        fetches: {},
         recordingBusy: undefined,
         recordingError: null,
       },
@@ -209,18 +207,6 @@ describe('the group sign-off calls', () => {
       }),
     )
     if (!body) expect(client.post.mock.calls[0]?.[0]).not.toHaveProperty('body')
-  })
-
-  it('fetch an attachment’s bytes from its path under the API', async () => {
-    const bytes = new ArrayBuffer(2)
-    client.instance.get.mockResolvedValue({ data: bytes })
-    expect(
-      await readSignOffAttachment('/projects/be/review-evidence/e/content?download=true'),
-    ).toBe(bytes)
-    expect(client.instance.get).toHaveBeenCalledWith(
-      '/api/v1/projects/be/review-evidence/e/content?download=true',
-      { baseURL: 'http://backend', responseType: 'arraybuffer', timeout: 0 },
-    )
   })
 
   it('saves the primary link on the ticket recording route, and does not decide', async () => {

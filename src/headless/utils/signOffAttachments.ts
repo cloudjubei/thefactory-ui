@@ -33,26 +33,13 @@ export function handoffOutputSection(
   return section?.editable ? section : undefined
 }
 
-/** The attached files still shown: those being removed are gone at once. Pure. */
-export function shownAttachments<T extends { evidenceId: string }>(
-  files: readonly T[],
-  removing: ReadonlySet<string>,
-): T[] {
-  return files.filter((file) => !removing.has(file.evidenceId))
-}
-
-/** The files shown: those attached and those being attached, each once, none being left out. Pure. */
+/** The files shown: those attached and those being attached, each once. Pure. */
 export function withAttaching<T extends { evidenceId: string }>(
   files: readonly T[],
   attaching: readonly T[],
-  removing: ReadonlySet<string> = new Set(),
 ): T[] {
-  const shown = shownAttachments(files, removing)
-  const known = new Set(shown.map((f) => f.evidenceId))
-  return [
-    ...shown,
-    ...attaching.filter((f) => !known.has(f.evidenceId) && !removing.has(f.evidenceId)),
-  ]
+  const known = new Set(files.map((f) => f.evidenceId))
+  return [...files, ...attaching.filter((f) => !known.has(f.evidenceId))]
 }
 
 /** A file's words as its preview shows them: whole, or cut at `max` with a line saying more follows. Pure. */

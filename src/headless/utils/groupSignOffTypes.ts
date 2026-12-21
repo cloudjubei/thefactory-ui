@@ -7,7 +7,6 @@ import type {
   ProcessGroupGoingLive,
   ProcessGroupLegStatus,
   ProcessParkChoice,
-  SignOffOutputCitedFile,
   SignOffOutputTestDetail,
   ProcessRunStatus,
   ProofKind,
@@ -20,7 +19,6 @@ import type { ProcessStatusTone } from './processView'
 import type { ParkAnswerHolds } from './processParkAnswersTypes'
 import type { GroupSignOffRepoWait } from './processRunWaitTypes'
 import type { SignOffBaseStandingRow, SignOffBaseStandingSource } from './signOffBaseStandingTypes'
-import type { SignOffAttachmentFlag } from './signOffAttachmentsTypes'
 
 /** Where a repo stands with its pull request, as the group sign-off route says it. */
 export type GroupSignOffPullRequestState =
@@ -202,12 +200,6 @@ export interface SignOffOutputDraft {
   error?: string
 }
 
-/** Fetching one attachment's file. */
-export interface SignOffAttachmentFetch {
-  busy: boolean
-  error?: string
-}
-
 /** What a sign-off says of its outputs: a group run's, or what `GET /process-runs/:id/sign-off/outputs` answers for a single run's own. */
 export type SignOffOutputsData = Pick<GroupSignOffData, 'outputs' | 'canEditOutputs'>
 
@@ -230,16 +222,7 @@ export interface SignOffOutputsState<D extends SignOffOutputsData = SignOffOutpu
   rewriting: readonly string[]
   /** Why a section's last rewrite failed, by section key. */
   rewriteErrors: Readonly<Record<string, string>>
-  /** Files left out whose lines in a section still speak of them, by section key: flagged until it is saved. */
-  attachmentFlags?: Readonly<Record<string, readonly SignOffAttachmentFlag[]>>
 }
-
-/**
- * Take a file left out of a sign-off out of its outputs' open edits and flag
- * each line still speaking of it, at once; what it gives back puts them as they
- * were, for a removal the host refused.
- */
-export type SignOffOutputsLeaveOut = (file: SignOffOutputCitedFile) => () => void
 
 /** What a sign-off holds of its outputs that their chips are drawn from. */
 export type SignOffOutputsHeld = Omit<SignOffOutputsState, 'data' | 'readError'>
@@ -264,12 +247,8 @@ export interface GroupSignOffState extends SignOffOutputsState<GroupSignOffData>
   handoffUnconfirmed?: true
   /** A 400 repeated the previously recorded refusal; it may still be that old record. */
   handoffRepeatedRefusal?: string
-  /** Attachments being fetched, or that failed to, by evidence id. */
-  fetches: Readonly<Record<string, SignOffAttachmentFetch>>
   /** With `acting` on `bring-in-pushed`: the one repo's leg asked, every pushed one when unset. */
   bringingInLeg?: string
-  /** Attachments being removed: off the list from the press until the host answers. */
-  removingAttachments?: readonly string[]
   /** A recording link, extra, or upload being sent. It does not take the decision's busy. */
   recordingBusy: 'link' | 'file' | 'extra' | undefined
   /** Why the last recording save failed. The typed link stays. */
@@ -334,18 +313,6 @@ export interface GroupSignOffRepoRow {
   unpublishedLine?: string
   /** Where its branch stands against its base, and bringing the base in while it conflicts. */
   base?: SignOffBaseStandingRow
-}
-
-/** One thing to attach. */
-export interface GroupSignOffAttachmentRow {
-  key: string
-  name: string
-  projectName: string
-  kindLabel: string
-  link?: GroupSignOffLink
-  attachment: GroupSignOffAttachment
-  busy: boolean
-  error?: string
 }
 
 /** One repo's steps in the ticket's merged walkthrough script. */
@@ -422,9 +389,8 @@ export interface GroupSignOffScreen {
   sendBack: GroupSignOffRepoRow[]
   canRetry: boolean
   canBringInPushed: boolean
-  attachments: GroupSignOffAttachmentRow[]
-  /** An attachment can be removed: the group has not ended. */
-  canRemoveAttachments?: boolean
+  /** What was filed for this work and is not being left out: what the review handoff's Add offers. */
+  filed: GroupSignOffAttachment[]
   /** The ticket's recording, above the shared Slack draft and every repo; absent when the group does not record its work. */
   recording?: GroupSignOffRecordingView
   /** The outputs with an edit not saved: a decision waits for them. */
@@ -465,8 +431,6 @@ export interface SignOffOutputSectionView {
   error?: string
   /** The switch that writes it again at another test detail; absent while it cannot be. */
   tests?: SignOffOutputTestsView
-  /** Files left out whose lines still speak of them, for the person to reword. */
-  flags?: readonly SignOffAttachmentFlag[]
 }
 
 /** The Tests switch on a section. */

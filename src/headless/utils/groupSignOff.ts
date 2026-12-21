@@ -1,18 +1,11 @@
 import { groupSignOffWaitLine } from './processRunWait'
-import type {
-  ProcessParkChoice,
-  SignOffOutputCitedFile,
-  SignOffOutputTestDetail,
-} from 'thefactory-tools/types'
-import { signOffOutputWithoutFile } from 'thefactory-tools/utils'
+import type { ProcessParkChoice, SignOffOutputTestDetail } from 'thefactory-tools/types'
 
 import {
   GROUP_HANDOFF_MERGE_TEXT,
   GROUP_REVIEW_HANDOFF_TEXT as handoffText,
-  GROUP_SIGN_OFF_ATTACHMENT_KINDS,
   GROUP_SIGN_OFF_CHOICE_TEXT,
   GROUP_SIGN_OFF_COMPLETE_TEXT,
-  GROUP_SIGN_OFF_ENDED_STATUSES,
   GROUP_SIGN_OFF_PR_BADGE,
   GROUP_SIGN_OFF_PR_TEXT,
   GROUP_SIGN_OFF_TEXT,
@@ -30,8 +23,6 @@ import {
 import type {
   GroupReviewHandoff,
   GroupReviewHandoffView,
-  GroupSignOffAttachment,
-  GroupSignOffAttachmentRow,
   GroupSignOffComplete,
   GroupSignOffCompleteHold,
   GroupSignOffData,
@@ -50,7 +41,6 @@ import type {
   SignOffOutputDraftView,
   SignOffOutputSectionView,
   SignOffOutputsData,
-  SignOffOutputsState,
   SignOffOutputsHeld,
   SignOffOutputTestsView,
   SignOffTextSegment,
@@ -59,7 +49,6 @@ import { ticketLink, ticketRefChipView } from './groupTickets'
 import { groupSignOffRecording } from './groupRecording'
 import { processParkAnswersView } from './processParkAnswers'
 import type { ParkAnswerHolds, ParkAnswersView } from './processParkAnswersTypes'
-import { fileNameSlug } from './reviewEvidenceView'
 import { signOffApproveHolds, signOffBaseStandingRow } from './signOffBaseStanding'
 
 type NameOf = (projectId: string) => string
@@ -73,7 +62,6 @@ const SUBMITTED_STATES: readonly GroupSignOffPullRequestState[] = [
 ]
 const ASKED_OF_A_PERSON: readonly GroupSignOffPullRequestState[] = ['opened', 'by-hand', 'failed']
 const PLACEHOLDER = /\{\{[^{}\n]*\}\}/g
-const EXTENSION = /\.[a-z0-9]{1,5}$/i
 const SECTION_KEY_GAP = '\u0000'
 
 /** The key an edit and its errors are kept under: stable while the document's version changes. */
@@ -172,26 +160,6 @@ function repoRow(
     ...(deciding && repo.leftForYou.changes > 0 ? { changesWaiting: true as const } : {}),
     ...(repo.unpublished ? { unpublishedLine: GROUP_SIGN_OFF_COMPLETE_TEXT.unpublishedRepo } : {}),
     ...(base ? { base } : {}),
-  }
-}
-
-/** One attachment as a sign-off's list shows it, with its download working or failed. Pure. */
-export function attachmentRow(
-  attachment: GroupSignOffAttachment,
-  state: Pick<GroupSignOffState, 'fetches'>,
-  nameOf: NameOf,
-): GroupSignOffAttachmentRow {
-  const fetch = state.fetches[attachment.evidenceId]
-  const url = ticketLink(attachment.url)
-  return {
-    key: attachment.evidenceId,
-    name: attachment.name,
-    projectName: nameOf(attachment.projectId),
-    kindLabel: GROUP_SIGN_OFF_ATTACHMENT_KINDS[attachment.kind],
-    ...(url ? { link: { label: GROUP_SIGN_OFF_TEXT.openLink, url } } : {}),
-    attachment,
-    busy: fetch?.busy === true,
-    ...(fetch?.error ? { error: fetch.error } : {}),
   }
 }
 
@@ -403,7 +371,6 @@ export function groupReviewHandoffView(
     | 'saving'
     | 'rewriting'
     | 'rewriteErrors'
-    | 'removingAttachments'
   >,
 ): GroupReviewHandoffView | undefined {
   const handoff = data.reviewHandoff
@@ -412,9 +379,7 @@ export function groupReviewHandoffView(
   const recorded = handoff.delivery === 'posted' || handoff.delivery === 'manual-confirmed'
   if (!tracking && !recorded && (!handoff.offered || !data.canDecide)) return undefined
   const { channel, text, deliveryDetail, problems } = handoff
-  const attached = (handoff.attachments ?? []).filter(
-    (file) => !state?.removingAttachments?.includes(file.evidenceId),
-  )
+  const attached = handoff.attachments ?? []
   const attachments =
     attached.length > 0
       ? {
@@ -656,10 +621,7 @@ export function groupSignOffScreen(
     ),
     canRetry: !handoff && data.canRetry,
     canBringInPushed: !handoff && data.canBringInPushed === true,
-    attachments: data.attachments
-      .filter((a) => !state.removingAttachments?.includes(a.evidenceId))
-      .map((a) => attachmentRow(a, state, nameOf)),
-    canRemoveAttachments: !GROUP_SIGN_OFF_ENDED_STATUSES.includes(data.status),
+    filed: data.attachments,
     ...(recording ? { recording } : {}),
     unsaved: [...new Set(unsaved)],
     leftForYou: leftForYouOf(data, nameOf),
@@ -736,17 +698,6 @@ export function signOffOutputProblem(text: string): string | undefined {
   return undefined
 }
 
-/** What an attachment is saved as: its own name, or its label as a file name with its type's extension. Pure. */
-export function signOffAttachmentFileName(
-  attachment: Pick<GroupSignOffAttachment, 'name' | 'mediaType'>,
-): string {
-  const { name, mediaType } = attachment
-  if (EXTENSION.test(name)) return name
-  const stem = fileNameSlug(name, 'attachment')
-  const extension = mediaType?.split('/')[1]?.split('+')[0]
-  return extension ? `${stem}.${extension}` : stem
-}
-
 function draftView(draft: SignOffOutputDraft, saving: boolean): SignOffOutputDraftView {
   const { text, notice, error } = draft
   const problem = signOffOutputProblem(text)
@@ -782,7 +733,6 @@ function sectionView(
   const error = state.documentErrors[key]
   const draft = state.drafts[key]
   const text = filed?.text
-  const flags = state.attachmentFlags?.[key]
   return {
     key,
     projectId,
@@ -798,7 +748,6 @@ function sectionView(
     ...(filed && !draft && data.canEditOutputs && filed.editable
       ? { tests: testsView(state, key, section.testDetail ?? testDetail) }
       : {}),
-    ...(flags?.length ? { flags } : {}),
   }
 }
 
@@ -860,65 +809,6 @@ export function signOffOutputChips(
       panel: { label, perRepo, sections, missingPullRequests },
     }
   })
-}
-
-/**
- * What the outputs hold once a file is left out of the sign-off: each open
- * edit without it, and each line that keeps words after losing it — in the
- * open edit, else the document as filed — flagged under its section after
- * those flagged before. A section that does not speak of it stays as it was. Pure.
- */
-export function signOffOutputsWithFileLeftOut(
-  data: SignOffOutputsData,
-  held: Pick<SignOffOutputsState, 'documents' | 'drafts' | 'attachmentFlags'>,
-  file: SignOffOutputCitedFile,
-): Pick<SignOffOutputsState, 'drafts' | 'attachmentFlags'> {
-  const drafts = { ...held.drafts }
-  const attachmentFlags = { ...held.attachmentFlags }
-  for (const { key, section } of outputSections(data)) {
-    const draft = drafts[key]
-    const text = draft?.text ?? (section.evidenceId && held.documents[section.evidenceId]?.text)
-    if (!text) continue
-    const left = signOffOutputWithoutFile(text, file)
-    if (draft && left.text !== draft.text) drafts[key] = { ...draft, text: left.text }
-    if (left.flagged.length > 0) {
-      attachmentFlags[key] = [
-        ...(attachmentFlags[key] ?? []),
-        { name: file.names[0] ?? file.evidenceId, lines: left.flagged },
-      ]
-    }
-  }
-  return { drafts, attachmentFlags }
-}
-
-/**
- * The outputs as they were before a file was left out, for a removal the host
- * refused: each edit it changed back as it was, unless the person changed it
- * since, and only the flags it added gone. Pure.
- */
-export function signOffOutputsLeftOutUndone(
-  now: Pick<SignOffOutputsState, 'drafts' | 'attachmentFlags'>,
-  left: Pick<SignOffOutputsState, 'drafts' | 'attachmentFlags'>,
-  before: Pick<SignOffOutputsState, 'drafts' | 'attachmentFlags'>,
-): Pick<SignOffOutputsState, 'drafts' | 'attachmentFlags'> {
-  const drafts = { ...now.drafts }
-  for (const [key, draft] of Object.entries(before.drafts)) {
-    if (drafts[key] === left.drafts[key] && left.drafts[key] !== draft) {
-      drafts[key] = draft
-    }
-  }
-  const added = new Set(
-    Object.entries(left.attachmentFlags ?? {}).flatMap(([key, flags]) =>
-      flags.filter((flag) => !before.attachmentFlags?.[key]?.includes(flag)),
-    ),
-  )
-  const attachmentFlags = Object.fromEntries(
-    Object.entries(now.attachmentFlags ?? {}).flatMap(([key, flags]) => {
-      const kept = flags.filter((flag) => !added.has(flag))
-      return kept.length > 0 ? [[key, kept]] : []
-    }),
-  )
-  return { drafts, attachmentFlags }
 }
 
 /**

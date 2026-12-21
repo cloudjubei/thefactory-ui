@@ -14,7 +14,6 @@ import {
   groupSignOffRepoRowsPlace,
   requestProofChoices,
   signoffDetailsView,
-  type GroupSignOffAttachmentRow,
   type GroupSignOffDecision,
   type GroupSignOffLayout,
   type GroupSignOffRepoRow,
@@ -42,7 +41,6 @@ import type { StorySignoffExtraChip } from '../StorySignoffReview'
 import GroupRecordingPanel, { type GroupRecordingControls } from './GroupRecordingPanel'
 import GroupMergeMyself from './GroupMergeMyself'
 import GroupReviewHandoff from './GroupReviewHandoff'
-import SignOffAttachmentList from './SignOffAttachmentList'
 import SignOffBaseNote from './SignOffBaseNote'
 import SignOffOutputPanel from './SignOffOutputPanel'
 import TicketPostNote, { type TicketPostNoteProps } from './TicketPostNote'
@@ -77,11 +75,6 @@ export type GroupSignOffProps = {
   onBringInPushed?: (legId?: string) => Promise<boolean>
   /** Bring one repo's base in, by leg id; no button without it. */
   onResolveBase?: (legId: string) => Promise<boolean>
-  onDownload: (row: GroupSignOffAttachmentRow) => void
-  /** Leave one attachment out of the sign-off, by evidence id, once confirmed; no Remove without it. */
-  onRemoveAttachment?: (evidenceId: string) => Promise<boolean>
-  /** Open the remove confirm on this attachment — for a fixed showcase state. */
-  removeConfirming?: string
   /** Open a repo's own run. */
   onOpenRun: (runId: string, projectId: string) => void
   /** A repo's proof, with the output chips set beside its own. */
@@ -352,7 +345,7 @@ function Decision({
           acting={acting}
           onDeliver={onDeliverHandoff}
           {...(message ? { edit: { section: message, actions: outputActions } } : {})}
-          filed={screen.attachments.map((row) => row.attachment)}
+          filed={screen.filed}
           {...(handoffAdd?.upload ? { upload: handoffAdd.upload } : {})}
           {...(handoffAdd?.open ? { addOpen: true } : {})}
         />
@@ -449,9 +442,6 @@ function Submitted({
   onRetry,
   onBringInPushed,
   onResolveBase,
-  onDownload,
-  onRemoveAttachment,
-  removeConfirming,
   onOpenRun,
   recording,
   demo,
@@ -504,18 +494,6 @@ function Submitted({
       <SignOffOutputPanel view={output.panel} actions={outputActions} flush />
     </Card>
   ))
-  const attach = (
-    <Card title={GROUP_SIGN_OFF_TEXT.attach}>
-      <SignOffAttachmentList
-        rows={screen.attachments}
-        onDownload={onDownload}
-        {...(onRemoveAttachment && screen.canRemoveAttachments
-          ? { onRemove: onRemoveAttachment }
-          : {})}
-        {...(removeConfirming ? { confirming: removeConfirming } : {})}
-      />
-    </Card>
-  )
   const head = (
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-2">
@@ -540,10 +518,7 @@ function Submitted({
         {recordingArea}
         {ticketUpdate}
         <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
-          <div className="flex min-w-0 flex-col gap-4">
-            {pullRequests}
-            {attach}
-          </div>
+          <div className="flex min-w-0 flex-col gap-4">{pullRequests}</div>
           <div className="flex min-w-0 flex-col gap-4">{post}</div>
         </div>
       </div>
@@ -556,7 +531,6 @@ function Submitted({
       {ticketUpdate}
       {submittedLayout === 'post-first' ? post : pullRequests}
       {submittedLayout === 'post-first' ? pullRequests : post}
-      {attach}
     </div>
   )
 }
@@ -880,18 +854,6 @@ export default function GroupSignOff(props: GroupSignOffProps) {
       ) : null}
       {screen.phase === 'review-handoff' ? props.demo : null}
       {ticketUpdate}
-      {screen.attachments.length > 0 ? (
-        <Card title={GROUP_SIGN_OFF_TEXT.attach}>
-          <SignOffAttachmentList
-            rows={screen.attachments}
-            onDownload={props.onDownload}
-            {...(props.onRemoveAttachment && screen.canRemoveAttachments
-              ? { onRemove: props.onRemoveAttachment }
-              : {})}
-            {...(props.removeConfirming ? { confirming: props.removeConfirming } : {})}
-          />
-        </Card>
-      ) : null}
       <EvidenceHeading>{evidence}</EvidenceHeading>
     </div>
   )

@@ -7,10 +7,7 @@ import {
   withSignOffWords,
 } from '../utils/signOffMessage'
 import type { TicketUpdateCardFile } from '../utils/ticketUpdateTypes'
-import type {
-  SignOffAttachmentEditTarget,
-  SignOffAttachmentFlag,
-} from '../utils/signOffAttachmentsTypes'
+import type { SignOffAttachmentEditTarget } from '../utils/signOffAttachmentsTypes'
 import { SignOffAttachQueue } from '../utils/signOffAttachQueue'
 
 export type UseSignOffAttachmentEdit = {
@@ -27,12 +24,6 @@ export type UseSignOffAttachmentEdit = {
   text?: string
   /** Files attached here and not yet in the preview: shown at once. */
   attaching: readonly TicketUpdateCardFile[]
-  /**
-   * Files left out of the sign-off whose lines still speak of them: flagged
-   * under the files, and on top of the editor once it is open, for the person
-   * to reword, until the message is saved.
-   */
-  flags: readonly SignOffAttachmentFlag[]
   /** Attach one more filed item: shown at once, saved at once, or added to the open draft. */
   attach: (file: TicketUpdateCardFile) => void
   startEdit: () => void
@@ -41,15 +32,11 @@ export type UseSignOffAttachmentEdit = {
   cancel: () => void
 }
 
-const NO_FLAGS: readonly SignOffAttachmentFlag[] = []
-
 /**
  * Attach a filed item to a Slack preview, or edit its words, through the edit
  * of the shared output's document. The message keeps its words apart from the
  * block of items it attaches, so editing the words never takes an attachment
- * out: leaving a file out of the sign-off does, and its lines that keep words
- * are flagged on the section, for Edit to open the message on. An attachment
- * shows at once and is saved at once, one after another in the order asked;
+ * out. An attachment shows at once and is saved at once, one after another in the order asked;
  * with an edit already open, it changes the open draft instead.
  */
 export function useSignOffAttachmentEdit(
@@ -135,7 +122,6 @@ export function useSignOffAttachmentEdit(
     words: draft ? splitSignOffMessage(draft.text).words : '',
     ...((draft?.text ?? written) !== undefined ? { text: draft?.text ?? written } : {}),
     attaching,
-    flags: section?.flags ?? NO_FLAGS,
     attach,
     startEdit,
     change,

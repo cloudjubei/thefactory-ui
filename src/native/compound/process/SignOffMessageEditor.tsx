@@ -8,12 +8,11 @@ import { useNativeTheme } from '../../hooks/useNativeTheme'
 import Alert from '../../primitives/Alert'
 import { Button } from '../../primitives/Button'
 import { Textarea } from '../../primitives/Textarea'
-import SignOffAttachmentFlags from './SignOffAttachmentFlags'
 
 export type SignOffMessageEditorProps = {
   label: string
   draft: SignOffOutputDraftView
-  message: Pick<UseSignOffAttachmentEdit, 'words' | 'flags' | 'change' | 'save' | 'cancel'>
+  message: Pick<UseSignOffAttachmentEdit, 'words' | 'change' | 'save' | 'cancel'>
 }
 
 /** Native peer of web's `SignOffMessageEditor`: a Slack preview's message edited in place. */
@@ -22,7 +21,6 @@ export default function SignOffMessageEditor({ label, draft, message }: SignOffM
   return (
     <View style={{ gap: 8 }}>
       <Text style={{ fontSize: 14, fontWeight: '600', color: theme.text.primary }}>{label}</Text>
-      <SignOffAttachmentFlags flags={message.flags} />
       <Textarea
         accessibilityLabel={label}
         rows={12}

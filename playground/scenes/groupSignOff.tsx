@@ -46,7 +46,6 @@ import type { StorySignoffExtraChip } from '../../src/web/compound/process/Story
 import type { Scene, SceneState } from '../showcase/types'
 import {
   REVIEW_HANDOFF_CASES,
-  reviewHandoffFixture,
   useReviewHandoffDemo,
   type ReviewHandoffCase,
   HANDOFF_UPLOAD,
@@ -349,7 +348,6 @@ const state = (over: Partial<GroupSignOffState> = {}): GroupSignOffState => ({
   documentErrors: {},
   drafts: {},
   saving: [],
-  fetches: {},
   testDetails: {},
   rewriting: [],
   rewriteErrors: {},
@@ -476,8 +474,6 @@ type Board = {
   outputActions?: SignOffOutputActions
   handoffAdd?: ComponentProps<typeof GroupSignOff>['handoffAdd']
   onComplete?: () => Promise<boolean>
-  onRemoveAttachment?: (evidenceId: string) => Promise<boolean>
-  removeConfirming?: string
 }
 
 function signOffBoard({
@@ -498,8 +494,6 @@ function signOffBoard({
   outputActions = actions,
   handoffAdd,
   onComplete = refused,
-  onRemoveAttachment,
-  removeConfirming,
 }: Board) {
   return (
     <GroupSignOff
@@ -515,9 +509,6 @@ function signOffBoard({
       onRetry={refused}
       onBringInPushed={refused}
       onResolveBase={refused}
-      onDownload={noop}
-      {...(onRemoveAttachment ? { onRemoveAttachment } : {})}
-      {...(removeConfirming ? { removeConfirming } : {})}
       onOpenRun={noop}
       renderEvidence={evidenceOpening(opens)}
       {...(layout ? { layout } : {})}
@@ -534,20 +525,10 @@ function signOffBoard({
   )
 }
 
-/** What the attachments cases of the review handoff show: one Remove per file, on the attachment list. */
+/** What the attachments cases of the review handoff show. */
 const HANDOFF_ATTACHMENT_NOTES: Partial<Record<ReviewHandoffCase, string>> = {
   attachments:
-    'The preview’s files are tiles with Full screen only; each file’s one Remove is on the attachment list below. Remove asks first, then leaves the file out of the sign-off and drops its citations from the message, at once; its record stays filed.',
-  'attachments-remove-confirm':
-    'Remove on the attachment list asks first, naming the file: the pull requests and the Slack post leave it out and the messages stop citing it. Keep changes nothing.',
-  'attachments-removing':
-    'Confirmed: the walkthrough is gone at once from the list and from the preview’s files, before the host answers.',
-  'attachments-removed':
-    'The walkthrough was removed: out of the list and the preview’s files, and its line dropped from the message.',
-  'attachments-flagged':
-    'The screenshot was removed, but its sentence keeps words: that line is flagged under the files with Edit message, until the message is saved.',
-  'attachments-flagged-editing':
-    'Edit open on a message whose removed file’s line keeps words: the flag sits on top of the editor.',
+    'The preview’s files are tiles with Full screen only. The sign-off lists no attachments of its own: the files go out with the Slack post.',
 }
 
 function ReviewHandoffBoard({ id }: { id: ReviewHandoffCase }) {
@@ -560,8 +541,6 @@ function ReviewHandoffBoard({ id }: { id: ReviewHandoffCase }) {
         onDeliverHandoff: demo.deliver,
         onComplete: demo.complete,
         outputActions: demo.outputActions,
-        ...(demo.removeAttachment ? { onRemoveAttachment: demo.removeAttachment } : {}),
-        ...(demo.removeConfirming ? { removeConfirming: demo.removeConfirming } : {}),
         handoffAdd: { upload: HANDOFF_UPLOAD, ...(demo.addOpen ? { open: true } : {}) },
       })}
     </OnFixtures>
@@ -799,14 +778,6 @@ const PUSHED_SINCE_PUBLISH = data({
   canBringInPushed: true,
   repos: [BE_PUSHED, COMPLETE_READY.repos[1]!],
 })
-const ATTACHMENTS_OPEN = submitted({ status: 'parked' })
-/** The Slack review handoff's preview, with the sign-off's own attachments below it. */
-const handoffWithAttachments = (): GroupSignOffData => {
-  const fixture = reviewHandoffFixture('ready')
-  const { attachments: _files, ...preview } = fixture.reviewHandoff!
-  return { ...fixture, reviewHandoff: preview, attachments: ATTACHMENTS }
-}
-const ATTACHMENTS_DECIDING = data({ ...COMPLETE_READY, attachments: ATTACHMENTS })
 const WEB_PUSHED: GroupSignOffRepo = {
   ...BE_PUSHED,
   ...COMPLETE_READY.repos[1]!,
@@ -1279,7 +1250,6 @@ export const GROUP_SIGN_OFF_SCENES: Scene[] = [
       ...REVIEW_HANDOFF_CASES.map((id) => ({
         id: `handoff-${id}`,
         title: `Review handoff · ${id}`,
-        ...(id === 'attachments-remove-confirm' ? { overlay: true } : {}),
         description:
           HANDOFF_ATTACHMENT_NOTES[id] ??
           (id === 'ticket-moves'
@@ -1751,74 +1721,6 @@ export const GROUP_SIGN_OFF_SCENES: Scene[] = [
           ),
       },
       {
-        id: 'attachment-remove-deciding',
-        title: 'Attachments before the decision, each with Remove',
-        description:
-          'Before approving, what the pull requests and the Slack post will attach is listed below the ticket update, each with its one Remove: asked first, gone at once from the list and the post’s files, its citations dropped, the record kept.',
-        render: () =>
-          page(signOffBoard({ view: ATTACHMENTS_DECIDING, onRemoveAttachment: refused })),
-      },
-      {
-        id: 'attachment-removing-deciding',
-        title: 'An attachment removed before the decision',
-        description: 'Gone from the list at once on the confirm, before the host answers.',
-        render: () =>
-          page(
-            signOffBoard({
-              view: ATTACHMENTS_DECIDING,
-              held: state({ removingAttachments: ['shot-1'] }),
-              onRemoveAttachment: refused,
-            }),
-          ),
-      },
-      {
-        id: 'attachment-remove-handoff',
-        title: 'Attachments during the Slack review handoff, each with Remove',
-        description:
-          'While the Slack update is previewed, the sign-off’s attachments sit below it, each with the file’s one Remove: leaving one out drops it from the preview’s files, the pull requests and the message’s citations, its record kept.',
-        render: () =>
-          page(
-            signOffBoard({
-              view: handoffWithAttachments(),
-              onRemoveAttachment: refused,
-            }),
-          ),
-      },
-      {
-        id: 'attachment-remove',
-        title: 'Attachments, each with Remove',
-        description:
-          'While the group is going, each attachment has its one Remove. It asks first; the record stays filed, the pull requests and the Slack post leave it out, and the messages stop citing it.',
-        render: () => page(signOffBoard({ view: ATTACHMENTS_OPEN, onRemoveAttachment: refused })),
-      },
-      {
-        id: 'attachment-remove-confirm',
-        title: 'Remove an attachment: asked first',
-        overlay: true,
-        description: 'Remove opens a confirm naming the file; Keep closes it, changing nothing.',
-        render: () =>
-          page(
-            signOffBoard({
-              view: ATTACHMENTS_OPEN,
-              onRemoveAttachment: refused,
-              removeConfirming: 'shot-1',
-            }),
-          ),
-      },
-      {
-        id: 'attachment-removing',
-        title: 'An attachment removed',
-        description: 'Gone from the list at once on the confirm, before the host answers.',
-        render: () =>
-          page(
-            signOffBoard({
-              view: ATTACHMENTS_OPEN,
-              held: state({ removingAttachments: ['shot-1'] }),
-              onRemoveAttachment: refused,
-            }),
-          ),
-      },
-      {
         id: 'base-conflict-pr-failed',
         title: 'A pull request that failed on a conflict',
         description:
@@ -2080,28 +1982,6 @@ export const GROUP_SIGN_OFF_SCENES: Scene[] = [
               demo: <GroupSignOffDemoShowcase id="ready" />,
             }),
           ),
-      },
-      {
-        id: 'download-failed',
-        title: 'A file that could not be fetched',
-        render: () =>
-          page(
-            signOffBoard({
-              view: submitted(),
-              held: state({
-                ...FILLED,
-                fetches: {
-                  'video-1': { busy: false, error: 'Not found on the backend.' },
-                  'shot-1': { busy: true },
-                },
-              }),
-            }),
-          ),
-      },
-      {
-        id: 'nothing-to-attach',
-        title: 'Nothing to attach',
-        render: () => page(signOffBoard({ view: submitted({ attachments: [] }), held: FILLED })),
       },
     ],
     controls: [

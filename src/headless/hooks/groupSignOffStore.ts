@@ -10,11 +10,9 @@ import {
   holdGroupSignOffComplete,
   resumeGroupSignOffComplete,
   readGroupSignOff,
-  readSignOffAttachment,
   removeGroupRecordingExtra,
   retryGroupSignOff,
   bringInGroupSignOffPushed,
-  removeGroupSignOffAttachment,
   saveGroupRecordingLink,
   uploadGroupRecordingFile,
   resolveGroupSignOffLegBase,
@@ -28,19 +26,17 @@ import {
   GROUP_SIGN_OFF_COMPLETE_TEXT,
   GROUP_SIGN_OFF_READ_RETRY_EVERY_MS,
   GROUP_SIGN_OFF_READ_RETRY_MS,
-  GROUP_SIGN_OFF_ATTACHMENT_REMOVE_TEXT,
   GROUP_SIGN_OFF_TEXT,
 } from '../utils/groupSignOffConstants'
 import type {
   GroupReviewHandoffAction,
-  GroupSignOffAttachment,
   GroupSignOffData,
   GroupSignOffDecision,
   GroupSignOffState,
 } from '../utils/groupSignOffTypes'
 import { loomLinkProblem } from '../utils/runWalkthrough'
 import { SIGN_OFF_BASE_STANDING_COPY } from '../utils/signOffBaseStandingConstants'
-import { SIGN_OFF_OUTPUTS_EMPTY, SignOffOutputsStore, without } from './signOffOutputsStore'
+import { SIGN_OFF_OUTPUTS_EMPTY, SignOffOutputsStore } from './signOffOutputsStore'
 
 /** A label is one line. Empty is allowed: the route stores no label. */
 function extraLabelProblem(label: string | undefined): string | undefined {
@@ -53,7 +49,6 @@ const EMPTY: GroupSignOffState = {
   data: undefined,
   acting: undefined,
   actionError: null,
-  fetches: {},
   recordingBusy: undefined,
   recordingError: null,
 }
@@ -391,44 +386,6 @@ export class GroupSignOffStore extends SignOffOutputsStore<GroupSignOffData, Gro
   }
 
   /**
-   * Leave one attachment out of the sign-off — the host drops its citations
-   * from the outputs too: off the list and the preview at once, out of every
-   * open edit, and each line that still speaks of it flagged; the sign-off
-   * shown as the host answers. Refused, it comes back with why, its flags gone
-   * and the edits it changed as they were. Sent once however often it is
-   * pressed, and only for one the sign-off lists.
-   */
-  removeAttachment = async (evidenceId: string): Promise<boolean> => {
-    const { data } = this._state
-    const removing = this._state.removingAttachments ?? []
-    const attachment = data?.attachments.find((a) => a.evidenceId === evidenceId)
-    if (!data || !attachment || removing.includes(evidenceId)) return false
-    const posted = (data.reviewHandoff?.attachments ?? []).filter(
-      (f) => f.evidenceId === evidenceId,
-    )
-    const names = [...new Set([attachment.name, ...posted.map((file) => file.name)])]
-    const undo = this.leaveOutFile({ evidenceId, names })
-    this._set({ removingAttachments: [...removing, evidenceId], actionError: null })
-    this._version += 1
-    try {
-      this._take(await removeGroupSignOffAttachment(this._groupRunId, evidenceId))
-      return true
-    } catch (err) {
-      undo()
-      this._set({
-        actionError: extractErrorMessage(err, GROUP_SIGN_OFF_ATTACHMENT_REMOVE_TEXT.failed),
-      })
-      return false
-    } finally {
-      this._set({
-        removingAttachments: (this._state.removingAttachments ?? []).filter(
-          (id) => id !== evidenceId,
-        ),
-      })
-    }
-  }
-
-  /**
    * Bring in what was pushed: one repo's, by leg id, or every pushed one —
    * shown working at once on that repo, or all of them — as the person's
    * decision on this app.
@@ -599,22 +556,6 @@ export class GroupSignOffStore extends SignOffOutputsStore<GroupSignOffData, Gro
       return false
     } finally {
       this._set({ recordingBusy: undefined })
-    }
-  }
-
-  /** An attachment's bytes, for a client to save. */
-  readAttachment = async (attachment: GroupSignOffAttachment): Promise<ArrayBuffer | undefined> => {
-    const { evidenceId, downloadPath } = attachment
-    if (!downloadPath) return undefined
-    this._set({ fetches: { ...this._state.fetches, [evidenceId]: { busy: true } } })
-    try {
-      const bytes = await readSignOffAttachment(downloadPath)
-      this._set({ fetches: without(this._state.fetches, evidenceId) })
-      return bytes
-    } catch (err) {
-      const error = extractErrorMessage(err, GROUP_SIGN_OFF_TEXT.downloadFailed)
-      this._set({ fetches: { ...this._state.fetches, [evidenceId]: { busy: false, error } } })
-      return undefined
     }
   }
 }

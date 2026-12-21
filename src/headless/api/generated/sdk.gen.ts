@@ -835,9 +835,6 @@ import type {
   GetProcessRunOutputErrors,
   GetProcessRunOutputResponses,
   GetProcessRunResponses,
-  GetProcessRunSignOffAttachmentsData,
-  GetProcessRunSignOffAttachmentsErrors,
-  GetProcessRunSignOffAttachmentsResponses,
   GetProcessRunSignOffOutputsData,
   GetProcessRunSignOffOutputsErrors,
   GetProcessRunSignOffOutputsResponses,
@@ -1587,12 +1584,6 @@ import type {
   RemoveProcessGroupRecordingExtraData,
   RemoveProcessGroupRecordingExtraErrors,
   RemoveProcessGroupRecordingExtraResponses,
-  RemoveProcessGroupSignOffAttachmentData,
-  RemoveProcessGroupSignOffAttachmentErrors,
-  RemoveProcessGroupSignOffAttachmentResponses,
-  RemoveProcessRunSignOffAttachmentData,
-  RemoveProcessRunSignOffAttachmentErrors,
-  RemoveProcessRunSignOffAttachmentResponses,
   RemoveProjectMcpServerData,
   RemoveProjectMcpServerErrors,
   RemoveProjectMcpServerResponses,
@@ -4070,34 +4061,6 @@ export const bringInProcessRunPushedCommits = <ThrowOnError extends boolean = fa
     },
   })
 
-export const getProcessRunSignOffAttachments = <ThrowOnError extends boolean = false>(
-  options: Options<GetProcessRunSignOffAttachmentsData, ThrowOnError>,
-) =>
-  (options.client ?? client).get<
-    GetProcessRunSignOffAttachmentsResponses,
-    GetProcessRunSignOffAttachmentsErrors,
-    ThrowOnError
-  >({
-    responseType: 'json',
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/process-runs/{runId}/sign-off/attachments',
-    ...options,
-  })
-
-export const removeProcessRunSignOffAttachment = <ThrowOnError extends boolean = false>(
-  options: Options<RemoveProcessRunSignOffAttachmentData, ThrowOnError>,
-) =>
-  (options.client ?? client).delete<
-    RemoveProcessRunSignOffAttachmentResponses,
-    RemoveProcessRunSignOffAttachmentErrors,
-    ThrowOnError
-  >({
-    responseType: 'json',
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/process-runs/{runId}/sign-off/attachments/{evidenceId}',
-    ...options,
-  })
-
 export const attachProcessRunPullRequest = <ThrowOnError extends boolean = false>(
   options: Options<AttachProcessRunPullRequestData, ThrowOnError>,
 ) =>
@@ -5099,20 +5062,6 @@ export const bringInProcessGroupPushedCommits = <ThrowOnError extends boolean = 
     responseType: 'json',
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/process-group-runs/{groupRunId}/sign-off/bring-in-pushed',
-    ...options,
-  })
-
-export const removeProcessGroupSignOffAttachment = <ThrowOnError extends boolean = false>(
-  options: Options<RemoveProcessGroupSignOffAttachmentData, ThrowOnError>,
-) =>
-  (options.client ?? client).delete<
-    RemoveProcessGroupSignOffAttachmentResponses,
-    RemoveProcessGroupSignOffAttachmentErrors,
-    ThrowOnError
-  >({
-    responseType: 'json',
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/process-group-runs/{groupRunId}/sign-off/attachments/{evidenceId}',
     ...options,
   })
 

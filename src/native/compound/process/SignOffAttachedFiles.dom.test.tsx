@@ -46,15 +46,14 @@ describe('native SignOffAttachedFiles', () => {
     expect(view.queryByText(/^remove /)).toBeNull()
   })
 
-  it('shows one being attached at once and drops one being taken out', () => {
+  it('shows one being attached at once after those attached', () => {
     const view = render(
       <SignOffAttachedFiles
         attachments={{ label: 'Attached', files: [file('a.png')] }}
         attaching={[file('c.png')]}
-        removing={new Set(['ev-a.png'])}
       />,
     )
-    expect(view.queryByLabelText('a.png')).toBeNull()
+    expect(view.getByLabelText('a.png')).toBeTruthy()
     expect(view.getByLabelText('c.png')).toBeTruthy()
     expect(view.queryByText(/^remove /)).toBeNull()
   })

@@ -7,13 +7,11 @@ import { groupSignOffScreen, signOffOutputChips } from '../utils/groupSignOff'
 import { GROUP_SIGN_OFF_EVENT } from '../utils/groupSignOffConstants'
 import type {
   GroupReviewHandoffAction,
-  GroupSignOffAttachment,
   GroupSignOffDecision,
   GroupSignOffScreen,
   GroupSignOffState,
   SignOffOutputActions,
   SignOffOutputChipView,
-  SignOffOutputsLeaveOut,
 } from '../utils/groupSignOffTypes'
 import { GroupSignOffStore } from './groupSignOffStore'
 
@@ -39,13 +37,6 @@ export type UseGroupSignOff = {
   bringInPushed: (legId?: string) => Promise<boolean>
   /** Bring one repo's base in, by leg id: its row shows it working at once. */
   resolveBase: (legId: string) => Promise<boolean>
-  readAttachment: (attachment: GroupSignOffAttachment) => Promise<ArrayBuffer | undefined>
-  /** Leave one attachment out of the sign-off, by evidence id — its citations dropped too: off the list and the preview at once, its record kept. */
-  removeAttachment: (evidenceId: string) => Promise<boolean>
-  /** The attachments being left out, by evidence id: gone from every list of files at once. */
-  removingAttachments: ReadonlySet<string>
-  /** Take a file left out of the sign-off out of the open edits at once; what it gives back undoes it. */
-  leaveOutFile: SignOffOutputsLeaveOut
   /** Save the ticket's primary Loom link. It does not post or decide. */
   saveRecordingLink: (url: string) => Promise<boolean>
   /** Add an optional Loom link. It does not post or decide. */
@@ -134,10 +125,6 @@ export function useGroupSignOff(groupRunId: string | undefined): UseGroupSignOff
       retry: store.retry,
       bringInPushed: store.bringInPushed,
       resolveBase: store.resolveBase,
-      readAttachment: store.readAttachment,
-      removeAttachment: store.removeAttachment,
-      removingAttachments: new Set(state.removingAttachments ?? []),
-      leaveOutFile: store.leaveOutFile,
       saveRecordingLink: store.saveRecordingLink,
       addRecordingExtra: store.addRecordingExtra,
       editRecordingExtra: store.editRecordingExtra,

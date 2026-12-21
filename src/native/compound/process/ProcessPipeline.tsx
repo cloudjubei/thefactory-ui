@@ -292,7 +292,6 @@ import PublicationChip from './PublicationChip'
 import RunMergeProgress from './RunMergeProgress'
 import RunPublishCard from './RunPublishCard'
 import RunSignoffBase from './RunSignoffBase'
-import RunSignOffAttachments from './RunSignOffAttachments'
 import AgentPausePanel, { AgentPauseMarker } from './AgentPauseStep'
 import {
   useAgentPauseDecision,
@@ -1184,12 +1183,6 @@ function ProcessPipelineAt({
                         choices={processRunParkChoices(run)}
                         holds={signOffHolds}
                       />
-                      <RunSignOffAttachments
-                        runId={run.id}
-                        parkedAt={run.park?.parkedAt}
-                        outputs={signOffOutputs.leaveOutFile}
-                        {...(onSaveFile ? { onSaveFile } : {})}
-                      />
                       <IntegrationResult
                         run={run}
                         embedded
@@ -1231,12 +1224,6 @@ function ProcessPipelineAt({
                           delivery={signOffDelivery}
                           choices={processRunParkChoices(run)}
                           holds={signOffHolds}
-                        />
-                        <RunSignOffAttachments
-                          runId={run.id}
-                          parkedAt={run.park?.parkedAt}
-                          outputs={signOffOutputs.leaveOutFile}
-                          {...(onSaveFile ? { onSaveFile } : {})}
                         />
                         <IntegrationResult
                           run={run}

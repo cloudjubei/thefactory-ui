@@ -22,7 +22,6 @@ import {
   groupSignOffRepoRowsPlace,
   requestProofChoices,
   signoffDetailsView,
-  type GroupSignOffAttachmentRow,
   type GroupSignOffDecision,
   type GroupSignOffLayout,
   type GroupSignOffRepoRow,
@@ -50,7 +49,6 @@ import GroupRecordingPanel, { type GroupRecordingControls } from './GroupRecordi
 import type { SignOffAttachmentUpload } from '../SignOffAttachmentAdd'
 import GroupMergeMyself from './GroupMergeMyself'
 import GroupReviewHandoff from './GroupReviewHandoff'
-import SignOffAttachmentList from './SignOffAttachmentList'
 import SignOffBaseNote from './SignOffBaseNote'
 import SignOffOutputPanel from './SignOffOutputPanel'
 import TicketPostNote from './TicketPostNote'
@@ -85,12 +83,6 @@ export type GroupSignOffProps = {
   onBringInPushed?: (legId?: string) => Promise<boolean>
   /** Bring one repo's base in, by leg id; no button without it. */
   onResolveBase?: (legId: string) => Promise<boolean>
-  /** Save an attachment; downloads stay hidden without it. */
-  onDownload?: (row: GroupSignOffAttachmentRow) => void
-  /** Leave one attachment out of the sign-off, by evidence id, once confirmed; no Remove without it. */
-  onRemoveAttachment?: (evidenceId: string) => Promise<boolean>
-  /** Open the remove confirm on this attachment — for a fixed showcase state. */
-  removeConfirming?: string
   /** The app's clipboard; without it the text stays selectable. */
   onCopy?: (text: string) => unknown
   /** Open a repo's own run. */
@@ -367,7 +359,7 @@ function Decision({
           onDeliver={onDeliverHandoff}
           onCopy={onCopy}
           {...(message ? { edit: { section: message, actions: outputActions } } : {})}
-          filed={screen.attachments.map((row) => row.attachment)}
+          filed={screen.filed}
           {...(handoffAdd?.upload ? { upload: handoffAdd.upload } : {})}
           {...(handoffAdd?.open ? { addOpen: true } : {})}
         />
@@ -452,9 +444,6 @@ function Submitted({
   onRetry,
   onBringInPushed,
   onResolveBase,
-  onDownload,
-  onRemoveAttachment,
-  removeConfirming,
   onCopy,
   onOpenRun,
   recording,
@@ -533,16 +522,6 @@ function Submitted({
       {ticketUpdate}
       {postFirst ? post : pullRequests}
       {postFirst ? pullRequests : post}
-      <Card title={GROUP_SIGN_OFF_TEXT.attach}>
-        <SignOffAttachmentList
-          rows={screen.attachments}
-          onDownload={onDownload}
-          {...(onRemoveAttachment && screen.canRemoveAttachments
-            ? { onRemove: onRemoveAttachment }
-            : {})}
-          {...(removeConfirming ? { confirming: removeConfirming } : {})}
-        />
-      </Card>
     </View>
   )
 }
@@ -851,18 +830,6 @@ export default function GroupSignOff(props: GroupSignOffProps) {
       ) : null}
       {screen.phase === 'review-handoff' ? props.demo : null}
       {ticketUpdate}
-      {screen.attachments.length > 0 ? (
-        <Card title={GROUP_SIGN_OFF_TEXT.attach}>
-          <SignOffAttachmentList
-            rows={screen.attachments}
-            onDownload={props.onDownload}
-            {...(props.onRemoveAttachment && screen.canRemoveAttachments
-              ? { onRemove: props.onRemoveAttachment }
-              : {})}
-            {...(props.removeConfirming ? { confirming: props.removeConfirming } : {})}
-          />
-        </Card>
-      ) : null}
       {evidence}
     </View>
   )

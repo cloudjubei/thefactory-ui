@@ -16,7 +16,6 @@ const api = vi.hoisted(() => ({
   readSignOffOutput: vi.fn(),
   saveSignOffOutput: vi.fn(),
   rewriteSignOffOutput: vi.fn(),
-  readSignOffAttachment: vi.fn(),
   completeGroupSignOff: vi.fn(),
   holdGroupSignOffComplete: vi.fn(),
   resumeGroupSignOffComplete: vi.fn(),
@@ -25,7 +24,6 @@ const api = vi.hoisted(() => ({
   addGroupRecordingExtra: vi.fn(),
   editGroupRecordingExtra: vi.fn(),
   removeGroupRecordingExtra: vi.fn(),
-  removeGroupSignOffAttachment: vi.fn(),
 }))
 
 vi.mock('../api/groupSignOffApi', () => api)
@@ -583,118 +581,6 @@ describe('bringing in one repo’s pushed commits', () => {
       decidedVia: 'web',
     })
     expect(s.getState().bringingInLeg).toBeUndefined()
-  })
-})
-
-describe('removing an attachment from the sign-off', () => {
-  const shot = {
-    evidenceId: 'e1',
-    projectId: 'be',
-    name: 'Screen of be',
-    kind: 'screenshot' as const,
-    downloadPath: '/projects/be/evidence/e1/file?download=true',
-  }
-  const other = { ...shot, evidenceId: 'e2', name: 'Screen of web' }
-  const withShots = (attachments = [shot, other]) =>
-    view('a', {
-      attachments,
-      reviewHandoff: {
-        offered: true,
-        delivery: 'ready',
-        problems: [],
-        attachments: attachments.map((a) => ({ ...a, name: `${a.name}.png` })),
-      },
-    })
-  const shown = (s: GroupSignOffStore) =>
-    groupSignOffScreen(s.getState().data!, s.getState(), (id) => id).attachments.map(
-      (row) => row.key,
-    )
-  const openedWithShots = async () => {
-    api.readGroupSignOff.mockResolvedValueOnce(withShots())
-    const s = store()
-    await s.refresh()
-    return s
-  }
-
-  it('takes it off the list at once, then shows the sign-off as the host answers', async () => {
-    const s = await openedWithShots()
-    const answer = deferred<GroupSignOffData>()
-    api.removeGroupSignOffAttachment.mockReturnValueOnce(answer.promise)
-    const removing = s.removeAttachment('e1')
-    expect(shown(s)).toEqual(['e2'])
-    answer.resolve(withShots([other]))
-    expect(await removing).toBe(true)
-    expect(api.removeGroupSignOffAttachment).toHaveBeenCalledWith('g1', 'e1')
-    expect(s.getState().removingAttachments).toEqual([])
-    expect(shown(s)).toEqual(['e2'])
-  })
-
-  it('puts it back and says why when refused', async () => {
-    const s = await openedWithShots()
-    api.removeGroupSignOffAttachment.mockRejectedValueOnce(refused(400, 'This sign-off is over.'))
-    expect(await s.removeAttachment('e1')).toBe(false)
-    expect(shown(s)).toEqual(['e1', 'e2'])
-    expect(s.getState().actionError).toBe('This sign-off is over.')
-  })
-
-  it('takes it out of an open edit and flags each line that still speaks of it', async () => {
-    api.readSignOffOutput.mockImplementation(async (_g: string, id: string) =>
-      doc(id, 'Before `&be/evidence/e1` and after.\n• `&be/evidence/e1`'),
-    )
-    const s = await openedWithShots()
-    s.startEdit(KEY)
-    s.changeDraft(KEY, 'Mine: `Screen of be.png`, done')
-    const answer = deferred<GroupSignOffData>()
-    api.removeGroupSignOffAttachment.mockReturnValueOnce(answer.promise)
-    const removing = s.removeAttachment('e1')
-    expect(s.getState().drafts[KEY]?.text).toBe('Mine:, done')
-    expect(s.getState().attachmentFlags).toEqual({
-      [KEY]: [{ name: 'Screen of be', lines: ['Mine:, done'] }],
-    })
-    answer.resolve(withShots([other]))
-    expect(await removing).toBe(true)
-    expect(s.getState().attachmentFlags?.[KEY]).toHaveLength(1)
-  })
-
-  it('flags the filed document’s lines when no edit is open, until the section is saved', async () => {
-    api.readSignOffOutput.mockImplementation(async (_g: string, id: string) =>
-      doc(id, 'Before `&be/evidence/e1` and after.'),
-    )
-    const s = await openedWithShots()
-    api.removeGroupSignOffAttachment.mockResolvedValueOnce(withShots([other]))
-    await s.removeAttachment('e1')
-    expect(s.getState().drafts).toEqual({})
-    expect(s.getState().attachmentFlags).toEqual({
-      [KEY]: [{ name: 'Screen of be', lines: ['Before and after.'] }],
-    })
-    s.startEdit(KEY)
-    s.changeDraft(KEY, 'Reworded')
-    api.saveSignOffOutput.mockResolvedValueOnce(doc('b', 'Reworded'))
-    expect(await s.saveDraft(KEY)).toBe(true)
-    expect(s.getState().attachmentFlags).toEqual({})
-  })
-
-  it('puts the edit back and drops its flags when refused', async () => {
-    api.readSignOffOutput.mockImplementation(async (_g: string, id: string) => doc(id, 'Filed'))
-    const s = await openedWithShots()
-    s.startEdit(KEY)
-    s.changeDraft(KEY, 'Mine `&be/evidence/e1` here')
-    api.removeGroupSignOffAttachment.mockRejectedValueOnce(refused(400, 'This sign-off is over.'))
-    expect(await s.removeAttachment('e1')).toBe(false)
-    expect(s.getState().drafts[KEY]?.text).toBe('Mine `&be/evidence/e1` here')
-    expect(s.getState().attachmentFlags).toEqual({})
-  })
-
-  it('sends it once however often it is pressed, and nothing for one not listed', async () => {
-    const s = await openedWithShots()
-    const answer = deferred<GroupSignOffData>()
-    api.removeGroupSignOffAttachment.mockReturnValueOnce(answer.promise)
-    const removing = s.removeAttachment('e1')
-    expect(await s.removeAttachment('e1')).toBe(false)
-    expect(await s.removeAttachment('ghost')).toBe(false)
-    answer.resolve(withShots([other]))
-    await removing
-    expect(api.removeGroupSignOffAttachment).toHaveBeenCalledTimes(1)
   })
 })
 
@@ -1546,40 +1432,6 @@ describe('holding and resuming a Complete', () => {
     expect(await going.resumeComplete()).toBe(false)
     expect(api.holdGroupSignOffComplete).not.toHaveBeenCalled()
     expect(api.resumeGroupSignOffComplete).not.toHaveBeenCalled()
-  })
-})
-
-describe('an attachment', () => {
-  const attachment = {
-    evidenceId: 'e',
-    projectId: 'be',
-    kind: 'file' as const,
-    name: 'log.txt',
-    downloadPath: '/projects/be/review-evidence/e/content?download=true',
-  }
-
-  it('is fetched by its path, busy until it comes', async () => {
-    const s = store()
-    const fetching = deferred<ArrayBuffer>()
-    api.readSignOffAttachment.mockReturnValueOnce(fetching.promise)
-    const read = s.readAttachment(attachment)
-    expect(s.getState().fetches.e).toEqual({ busy: true })
-    const bytes = new ArrayBuffer(1)
-    fetching.resolve(bytes)
-    expect(await read).toBe(bytes)
-    expect(s.getState().fetches).toEqual({})
-  })
-
-  it('says when it could not be fetched', async () => {
-    const s = store()
-    api.readSignOffAttachment.mockRejectedValueOnce(refused(404, 'Gone.'))
-    expect(await s.readAttachment(attachment)).toBeUndefined()
-    expect(s.getState().fetches.e).toEqual({ busy: false, error: 'Gone.' })
-  })
-
-  it('has nothing to fetch for a link', async () => {
-    expect(await store().readAttachment({ ...attachment, downloadPath: undefined })).toBeUndefined()
-    expect(api.readSignOffAttachment).not.toHaveBeenCalled()
   })
 })
 

@@ -6,24 +6,21 @@ import {
 import Alert from '../../primitives/Alert'
 import { Button } from '../../primitives/Button'
 import { Textarea } from '../../primitives/Textarea'
-import SignOffAttachmentFlags from './SignOffAttachmentFlags'
 
 export type SignOffMessageEditorProps = {
   label: string
   draft: SignOffOutputDraftView
-  message: Pick<UseSignOffAttachmentEdit, 'words' | 'flags' | 'change' | 'save' | 'cancel'>
+  message: Pick<UseSignOffAttachmentEdit, 'words' | 'change' | 'save' | 'cancel'>
 }
 
 /**
- * A Slack preview's message being edited in place: the lines a removed
- * attachment left still speaking of it on top, then its words — the items it
+ * A Slack preview's message being edited in place: its words — the items it
  * attaches kept apart, so editing never takes one out — Save and Cancel. Native peer: `native/compound/process/SignOffMessageEditor`.
  */
 export default function SignOffMessageEditor({ label, draft, message }: SignOffMessageEditorProps) {
   return (
     <div className="flex min-w-0 flex-col gap-2">
       <span className="text-sm font-medium">{label}</span>
-      <SignOffAttachmentFlags flags={message.flags} />
       <Textarea
         aria-label={label}
         rows={12}

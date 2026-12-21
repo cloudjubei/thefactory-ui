@@ -8,12 +8,6 @@ export type SignOffAttachmentMedia =
   | { kind: 'video'; source: VideoSource }
   | { kind: 'file' }
 
-/** A file left out of the sign-off whose lines still speak of it: flagged, for the person to reword. */
-export type SignOffAttachmentFlag = {
-  name: string
-  lines: string[]
-}
-
 /** The document a Slack preview posts, and what edits it: attaching a filed item is an edit of it. */
 export type SignOffAttachmentEditTarget = {
   section: SignOffOutputSectionView
