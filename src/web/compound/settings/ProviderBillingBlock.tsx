@@ -77,6 +77,7 @@ function ProviderRow({
               </Button>
             ) : null}
           </div>
+          <span className="-mt-1 text-xs text-(--text-muted)">{row.hint}</span>
           <span
             className={`text-xs ${row.noteTone === 'stuck' ? 'text-(--status-stuck-soft-fg)' : 'text-(--text-secondary)'}`}
           >

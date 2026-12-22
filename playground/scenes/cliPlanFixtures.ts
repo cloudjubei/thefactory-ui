@@ -2,7 +2,7 @@ import type { CliPlan, UsageViewPlan } from 'thefactory-tools/types'
 
 import type { ProviderBillingRow } from '../../src/headless/utils/providerBillingTypes'
 import type { FixtureRoutes } from './onFixtures'
-import { usageFixtureView } from './usagePageFixtures'
+import { USAGE_MONTH, usageFixtureView } from './usagePageFixtures'
 
 const M = 1_000_000
 
@@ -105,7 +105,7 @@ const CURSOR_TEAMS: CliPlanSignIn = {
   cliName: 'Cursor',
   name: 'Work account',
   plan: { presetId: 'teams', billing: 'subscription', includedMonthlyUSD: 200, paidBy: 'company' },
-  usedThisMonthMicroUSD: 143 * M,
+  usedThisMonthMicroUSD: USAGE_MONTH.cursorIncludedUsedUSD * M,
 }
 
 const ANTIGRAVITY_PRO: CliPlanSignIn = {
@@ -137,56 +137,56 @@ export const CLI_PLAN_STATES: readonly CliPlanState[] = [
     id: 'since-offer',
     title: 'Earlier runs with no plan',
     description:
-      'A plan picked on 21 Dec, with 1,775 earlier runs on the sign-in back to its first use: one click counts them from 24 Sep, or the since date is set by hand.',
+      'Ultra picked on 21 Dec, its first plan, renewing on the 27th, with 1,775 earlier runs on the sign-in back to its first use: one click counts them from 24 Sep, or the since date is set by hand.',
     signIns: [CLAUDE_SINCE_OFFER],
   },
   {
     id: 'since-covered',
     title: 'Earlier runs counted',
     description:
-      'After Count them from 24 Sep: since still reads 21 Dec, the plan’s own start that renewals follow, and the line under the fields says runs from 24 Sep count under this plan.',
+      'After Count them from 24 Sep: since still reads 21 Dec, the plan’s own start; the line under the fields says runs from 24 Sep, before the plan began, count under it too, and the note says the 27 Nov charge covers 21 Dec.',
     signIns: [CLAUDE_COVERED],
   },
   {
     id: 'since-offer-changed',
     title: 'Earlier runs before an earlier plan',
     description:
-      'On Ultra since 10 Dec after Max from 1 Oct: the offer counts the 300 runs before the earliest plan, 1 Oct, and its button moves only Max’s start back to the first use; since keeps editing Ultra.',
+      'On Ultra since 10 Dec after Max from 1 Oct: the offer counts the 300 runs before 1 Oct, when the first plan began, and its button moves only Max’s start back to the first use on 1 Sep; since keeps editing Ultra.',
     signIns: [CLAUDE_AFTER_CHANGE],
   },
   {
     id: 'since-set',
     title: 'On the plan since its first use',
     description:
-      'Since set to 24 Sep, renewing on the 27th: the offer is gone, and the note says what each renewal charges.',
+      'Since set by hand to 24 Sep, the first use, renewing on the 27th: the offer is gone, and the note says what each renewal charges and that the 27 Aug charge covers 24 Sep.',
     signIns: [CLAUDE_SINCE_SET],
   },
   {
     id: 'ending',
     title: 'Cancelled',
     description:
-      'Cancelled: the plan runs to the end of the month paid for, 27 Dec, then no plan. Resumes on is left empty.',
+      'On Ultra since 24 Sep, cancelled: the last renewal was 27 Nov, so the plan runs to 27 Dec, then no plan. Resumes on is left empty.',
     signIns: [CLAUDE_ENDING],
   },
   {
     id: 'paused',
     title: 'Paused',
     description:
-      'Paused from 27 Dec to 27 Jan: no renewal in the gap, renewing again from the day it resumes.',
+      'On Ultra since 24 Sep, paused from 27 Dec to 27 Jan: no renewal on 27 Dec, renewing again from 27 Jan.',
     signIns: [CLAUDE_PAUSED],
   },
   {
     id: 'preset-chosen',
     title: 'A preset chosen',
     description:
-      'Claude Code on Ultra: the fee filled in from the preset, this month’s use at list price.',
+      'Claude Code on Ultra since 1 Oct: the fee filled in from the preset, renewing on the 1st, and this month’s use at list price.',
     signIns: [CLAUDE_ULTRA],
   },
   {
     id: 'company-included',
     title: 'A company plan with included spend',
     description:
-      'Cursor Teams asks for the included spend a month and who pays; its use reads against it.',
+      'Cursor Teams since 1 Oct asks for the included spend a month and who pays; its use reads against it, and it renews on the 1st with no fee of yours.',
     signIns: [CURSOR_TEAMS],
   },
   {
@@ -205,18 +205,51 @@ export const CLI_PLAN_STATES: readonly CliPlanState[] = [
   {
     id: 'provider-nothing-to-pull',
     title: 'Nothing to pull',
-    description: 'A free plan, an API key billed per token, and a sign-in with no plan set yet.',
+    description:
+      'A free plan, with no renewal day and no pause or end since nothing is charged; an API key billed per token; and a sign-in with no plan set yet.',
     signIns: [CODEX_FREE, CODEX_API_KEY, CLAUDE_UNSET],
   },
   {
     id: 'three-outcomes',
     title: 'Pulled, not offered, nothing to pull',
-    description: 'The three sign-ins of the accepted design side by side.',
+    description:
+      'The three sign-ins of the accepted design side by side: Ultra not offered, Codex Free with nothing to pull, Cursor Teams pulled.',
     signIns: [CLAUDE_ULTRA, CODEX_FREE, { ...CURSOR_TEAMS, pulled: true }],
   },
 ]
 
 const STAMP = `${CLI_PLAN_TODAY}T09:00:00.000Z`
+
+const model = (cli: string, id: string, label: string, isDefault = false) => ({
+  id,
+  label,
+  cli,
+  ...(isDefault ? { isDefault } : {}),
+})
+
+/** What each CLI lists when its models are read. */
+const CLI_PLAN_MODELS: Readonly<Record<string, ReturnType<typeof model>[]>> = {
+  'claude-code': [
+    model('claude-code', 'claude-opus-5-5', 'Claude Opus 5.5', true),
+    model('claude-code', 'claude-sonnet-5-5', 'Claude Sonnet 5.5'),
+    model('claude-code', 'claude-haiku-5-5', 'Claude Haiku 5.5'),
+  ],
+  codex: [
+    model('codex', 'gpt-5-codex', 'GPT-5 Codex', true),
+    model('codex', 'gpt-5.3-codex', 'GPT-5.3 Codex'),
+    model('codex', 'gpt-5-mini', 'GPT-5 mini'),
+  ],
+  'cursor-agent': [
+    model('cursor-agent', 'auto', 'Auto', true),
+    model('cursor-agent', 'composer-2.5', 'Composer 2.5'),
+    model('cursor-agent', 'claude-sonnet-5-5', 'Claude Sonnet 5.5'),
+    model('cursor-agent', 'gpt-5-codex', 'GPT-5 Codex'),
+  ],
+  antigravity: [
+    model('antigravity', 'gemini-3-pro', 'Gemini 3 Pro', true),
+    model('antigravity', 'gemini-3-flash', 'Gemini 3 Flash'),
+  ],
+}
 
 function viewPlan(signIn: CliPlanSignIn): UsageViewPlan[] {
   if (!signIn.plan) return []
@@ -252,7 +285,7 @@ function billingRow(signIn: CliPlanSignIn): ProviderBillingRow[] {
       covers: { signIns: [signIn.id], apiKeys: [] },
       state: 'saved',
       pulledAt: '2026-12-21T08:50:00.000Z',
-      countedThisMonthMicroUSD: 1_302 * M,
+      countedThisMonthMicroUSD: USAGE_MONTH.cursorIncludedUsedUSD * M,
       includedUsedThisMonthMicroUSD: signIn.usedThisMonthMicroUSD ?? 0,
       includedMonthlyUSD: 200,
     },
@@ -287,7 +320,10 @@ export function cliPlanRoutes(state: CliPlanState): FixtureRoutes {
       ),
     '/api/v1/cli-runs/subscription-windows': () => [],
     '/api/v1/cli-configs/active': () => ({}),
-    '/api/v1/cli-runs/probe/models': () => ({ models: [], efforts: [] }),
+    '/api/v1/cli-runs/probe/models': (_, query) => ({
+      models: CLI_PLAN_MODELS[query.get('cli') ?? ''] ?? [],
+      efforts: [],
+    }),
     '/api/v1/cli-runs/probe/capability': () => [],
     '/api/v1/cli-images': () => ({ images: [], docker: 'missing' }),
   }

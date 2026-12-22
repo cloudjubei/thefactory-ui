@@ -10,6 +10,7 @@ import {
   ProjectsProvider,
   StoriesProvider,
   useApi,
+  useOptionalProjectsGroups,
   type SyncKVStorage,
 } from 'thefactory-ui/headless'
 import { client } from '../../src/headless/api/generated/client.gen'
@@ -272,6 +273,17 @@ export function OnFixtures({
 }
 
 type ListenedSocket = { onMessage: (message: { data: string }) => void }
+
+/** Makes a group the active one, as a person picking it would, once the groups are read. */
+export function ActiveGroup({ id, children }: { id: string; children: ReactNode }) {
+  const groups = useOptionalProjectsGroups()
+  const known = !!groups?.getGroupById(id)
+  const setActive = groups?.setActiveGroupId
+  useEffect(() => {
+    if (known) setActive?.(id)
+  }, [known, setActive, id])
+  return children
+}
 
 /**
  * Tells the socket's listeners what the backend would have sent, through the

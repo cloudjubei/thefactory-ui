@@ -591,7 +591,7 @@ export function CliConfigForm({
                           </span>
                         ))}
                       <CliPlanSummary {...planInput} />
-                      <div className="ml-auto flex items-center gap-2">
+                      <div className="ml-auto flex flex-wrap items-center gap-2 whitespace-nowrap">
                         <Button
                           type="button"
                           size="sm"

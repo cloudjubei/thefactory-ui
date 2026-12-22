@@ -1,7 +1,12 @@
 import type { CliPlan } from 'thefactory-tools/types'
 
 import { FixtureRefusal, type FixtureRoutes } from './onFixtures'
-import { USAGE_PULLED_VIEW, usageFixtureView } from './usagePageFixtures'
+import {
+  USAGE_MONTH,
+  USAGE_PULLED_VIEW,
+  USAGE_SCOPE_ROUTES,
+  usageFixtureView,
+} from './usagePageFixtures'
 
 import type {
   ProviderBillingKeyState,
@@ -38,8 +43,13 @@ function accounts(state: ProviderBillingKeyState, pulled: boolean): ProviderBill
       state,
       ...at,
       ...stopped,
-      countedThisMonthMicroUSD: 1_302 * M,
-      ...(pulled ? { includedUsedThisMonthMicroUSD: 143 * M, includedMonthlyUSD: 200 } : {}),
+      countedThisMonthMicroUSD: USAGE_MONTH.cursorIncludedUsedUSD * M,
+      ...(pulled
+        ? {
+            includedUsedThisMonthMicroUSD: USAGE_MONTH.cursorIncludedUsedUSD * M,
+            includedMonthlyUSD: 200,
+          }
+        : {}),
     },
     {
       id: keyed('anthropic'),
@@ -48,8 +58,8 @@ function accounts(state: ProviderBillingKeyState, pulled: boolean): ProviderBill
       state,
       ...at,
       ...stopped,
-      countedThisMonthMicroUSD: 3_980 * M,
-      ...(pulled ? { billedThisMonthMicroUSD: 4_210 * M } : {}),
+      countedThisMonthMicroUSD: USAGE_MONTH.anthropicCountedUSD * M,
+      ...(pulled ? { billedThisMonthMicroUSD: USAGE_MONTH.anthropicBilledUSD * M } : {}),
     },
     {
       id: keyed('openai'),
@@ -58,8 +68,8 @@ function accounts(state: ProviderBillingKeyState, pulled: boolean): ProviderBill
       state,
       ...at,
       ...stopped,
-      countedThisMonthMicroUSD: 1_120 * M,
-      ...(pulled ? { billedThisMonthMicroUSD: 1_120 * M } : {}),
+      countedThisMonthMicroUSD: USAGE_MONTH.openaiCountedUSD * M,
+      ...(pulled ? { billedThisMonthMicroUSD: USAGE_MONTH.openaiCountedUSD * M } : {}),
     },
   ]
 }
@@ -101,7 +111,7 @@ export const PROVIDER_BILLING_STATES: readonly ProviderBillingState[] = [
     id: 'pulled',
     title: 'Pulled',
     description:
-      'What each provider billed beside Overseer’s own count, with Pull now and Remove key; the table gets a row for what Anthropic billed past Overseer’s calls.',
+      'What each provider billed this month beside Overseer’s own count, with Pull now and Remove key. Anthropic billed $50 past Overseer’s calls: the table gets a row for it, and it counts in Billed per token and Spent.',
     rows: accounts('saved', true),
     outside: true,
   },
@@ -125,6 +135,7 @@ export const PROVIDER_BILLING_REFUSAL =
 /** The reads and writes Usage makes in a state, answered as the backend answers them. */
 export function providerBillingRoutes(state: ProviderBillingState): FixtureRoutes {
   return {
+    ...USAGE_SCOPE_ROUTES,
     '/api/v1/usage': () => ({
       ...(state.outside ? USAGE_PULLED_VIEW : usageFixtureView('all', '30d')),
       providerBilling: state.rows,

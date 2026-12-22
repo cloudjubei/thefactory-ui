@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from 'react'
-import { Pressable, ScrollView, Text, View } from 'react-native'
+import { useCallback, useRef, useState } from 'react'
+import { Pressable, Text, View, type ViewStyle } from 'react-native'
 import type { UsageRange } from 'thefactory-tools/types'
 
 import { USAGE_RANGE_OPTIONS, USAGE_TEXT } from '../../../headless/utils/usagePageConstants'
@@ -41,16 +41,12 @@ export interface UsageSettingsViewProps {
     UseProviderBilling,
     'rows' | 'pulling' | 'errors' | 'save' | 'pull' | 'remove'
   >
+  /** Told once where the Provider billing block starts, from the top of this view, so a screen can scroll to it. */
+  onProviderBillingLayout?: (y: number) => void
 }
 
-/** A switch too wide for a phone scrolls sideways rather than wrapping its options. */
-function SwitchRow({ children }: { children: ReactNode }) {
-  return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-      {children}
-    </ScrollView>
-  )
-}
+/** Half a small switch's height: a pill on one line, a rounded box once its options wrap. */
+const WRAPPING_SWITCH: ViewStyle = { flexWrap: 'wrap', maxWidth: '100%', borderRadius: 17 }
 
 function UsageRows({ table }: { table: UsageTableView }) {
   const { theme } = useNativeTheme()
@@ -72,7 +68,7 @@ function UsageRows({ table }: { table: UsageTableView }) {
         style={{ ...small, paddingHorizontal: nativeSpace[4], paddingVertical: nativeSpace[3] }}
       >
         {table.firstColumn} · {USAGE_TEXT.columns.billed} · {USAGE_TEXT.columns.included} ·{' '}
-        {USAGE_TEXT.columns.calls}
+        {USAGE_TEXT.columns.calls} · {table.shareColumn}
       </Text>
       {table.rows.map((row) => (
         <View
@@ -114,7 +110,7 @@ function UsageRows({ table }: { table: UsageTableView }) {
 
 /**
  * Native peer of the web `UsageSettingsView`, laid out for touch from the
- * same headless page view: the switches scroll sideways, the tiles wrap two
+ * same headless page view: the switches wrap their options, the tiles wrap two
  * to a row, and the table reads one row per block.
  */
 export default function UsageSettingsView({
@@ -131,8 +127,18 @@ export default function UsageSettingsView({
   onOpenClis,
   defaultUnpricedOpen = false,
   providerBilling,
+  onProviderBillingLayout,
 }: UsageSettingsViewProps) {
   const { theme, status } = useNativeTheme()
+  const pageY = useRef<number | undefined>(undefined)
+  const billingY = useRef<number | undefined>(undefined)
+  const billingReported = useRef(false)
+  const reportBilling = useCallback(() => {
+    if (billingReported.current || pageY.current === undefined || billingY.current === undefined)
+      return
+    billingReported.current = true
+    onProviderBillingLayout?.(pageY.current + billingY.current)
+  }, [onProviderBillingLayout])
   const [unpricedOpen, setUnpricedOpen] = useState(defaultUnpricedOpen)
   const secondary = { fontSize: 12, color: theme.text.secondary }
   const dot = {
@@ -144,31 +150,35 @@ export default function UsageSettingsView({
       <Text style={{ fontSize: 13, color: theme.text.secondary, lineHeight: 18 }}>
         {USAGE_TEXT.intro}
       </Text>
-      <SwitchRow>
-        <SegmentedControl
-          size="sm"
-          ariaLabel={USAGE_TEXT.scopeLabel}
-          options={scopeOptions}
-          value={scope}
-          onChange={(value) => onScopeChange(value as UsageScopeChoice)}
-        />
-      </SwitchRow>
-      <SwitchRow>
-        <SegmentedControl
-          size="sm"
-          ariaLabel={USAGE_TEXT.rangeLabel}
-          options={[...USAGE_RANGE_OPTIONS]}
-          value={range}
-          onChange={(value) => onRangeChange(value as UsageRange)}
-        />
-      </SwitchRow>
+      <SegmentedControl
+        size="sm"
+        style={WRAPPING_SWITCH}
+        ariaLabel={USAGE_TEXT.scopeLabel}
+        options={scopeOptions}
+        value={scope}
+        onChange={(value) => onScopeChange(value as UsageScopeChoice)}
+      />
+      <SegmentedControl
+        size="sm"
+        style={WRAPPING_SWITCH}
+        ariaLabel={USAGE_TEXT.rangeLabel}
+        options={[...USAGE_RANGE_OPTIONS]}
+        value={range}
+        onChange={(value) => onRangeChange(value as UsageRange)}
+      />
       {computing ? (
         <Spinner size={14} label={USAGE_TEXT.workingOut(usageRangeLabel(range))} />
       ) : null}
       {error ? <Text style={{ fontSize: 13, color: status.stuck.softFg }}>{error}</Text> : null}
 
       {page ? (
-        <View style={{ gap: nativeSpace[5], opacity: computing ? 0.45 : 1 }}>
+        <View
+          style={{ gap: nativeSpace[5], opacity: computing ? 0.45 : 1 }}
+          onLayout={(e) => {
+            pageY.current = e.nativeEvent.layout.y
+            reportBilling()
+          }}
+        >
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: nativeSpace[3] }}>
             {page.tiles.map((tile) => (
               <View
@@ -216,7 +226,7 @@ export default function UsageSettingsView({
               </View>
             ) : (
               page.plans.map((plan) => (
-                <View key={plan.key} style={chipPillStyle(theme)}>
+                <View key={plan.key} style={[chipPillStyle(theme), { maxWidth: '100%' }]}>
                   <View
                     style={{
                       width: 6,
@@ -225,7 +235,7 @@ export default function UsageSettingsView({
                       backgroundColor: dot[plan.tone],
                     }}
                   />
-                  <Text style={chipPillTextStyle(theme)}>{plan.text}</Text>
+                  <Text style={[chipPillTextStyle(theme), { flexShrink: 1 }]}>{plan.text}</Text>
                 </View>
               ))
             )}
@@ -299,22 +309,30 @@ export default function UsageSettingsView({
             <Text style={{ fontSize: 13, color: theme.text.secondary }}>
               {USAGE_TEXT.breakDownBy}
             </Text>
-            <SwitchRow>
-              <SegmentedControl
-                size="sm"
-                ariaLabel={USAGE_TEXT.breakDownBy}
-                options={byOptions}
-                value={page.table.by}
-                onChange={(value) => onByChange(value as UsageBreakdownBy)}
-              />
-            </SwitchRow>
+            <SegmentedControl
+              size="sm"
+              style={WRAPPING_SWITCH}
+              ariaLabel={USAGE_TEXT.breakDownBy}
+              options={byOptions}
+              value={page.table.by}
+              onChange={(value) => onByChange(value as UsageBreakdownBy)}
+            />
             {page.empty ? (
               <Text style={{ fontSize: 13, color: theme.text.muted }}>{USAGE_TEXT.empty}</Text>
             ) : (
               <UsageRows table={page.table} />
             )}
           </View>
-          {providerBilling ? <ProviderBillingBlock billing={providerBilling} /> : null}
+          {providerBilling ? (
+            <View
+              onLayout={(e) => {
+                billingY.current = e.nativeEvent.layout.y
+                reportBilling()
+              }}
+            >
+              <ProviderBillingBlock billing={providerBilling} />
+            </View>
+          ) : null}
         </View>
       ) : !error && !computing ? (
         <Text style={{ fontSize: 13, color: theme.text.muted }}>{USAGE_TEXT.reading}</Text>

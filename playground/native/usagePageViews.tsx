@@ -28,7 +28,7 @@ import { useUsageSettings } from '../../src/headless/hooks/useUsageSettings'
 import { CliConfigsProvider } from '../../src/headless/contexts/CliConfigsContext'
 import CliConfigForm from '../../src/native/compound/settings/CliConfigForm'
 import { CLI_PLAN_STATES, CLI_PLAN_TODAY, cliPlanRoutes } from '../scenes/cliPlanFixtures'
-import { OnFixtures } from '../scenes/onFixtures'
+import { ActiveGroup, OnFixtures } from '../scenes/onFixtures'
 import {
   USAGE_EMPTY_VIEW,
   USAGE_PAGE_STATES,
@@ -103,7 +103,9 @@ function ProviderBillingPage({ state }: { state: ProviderBillingState }) {
   return (
     <Phone>
       <OnFixtures routes={providerBillingRoutes(state)}>
-        <ConnectedUsage state={state} />
+        <ActiveGroup id={USAGE_TARGETS.group!.id}>
+          <ConnectedUsage state={state} />
+        </ActiveGroup>
         <View
           style={{
             borderWidth: 1,

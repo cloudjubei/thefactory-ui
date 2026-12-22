@@ -56,7 +56,7 @@ export interface UsageTableRowView {
   billed: string
   included: string
   calls: string
-  /** 0–100: the row's part of the table, for its bar. */
+  /** 0–100, for its bar: the row's part of the table, or over time its part of the busiest bucket. */
   share: number
   /** What a provider billed past Overseer's own calls: drawn muted. */
   outside?: boolean
@@ -66,6 +66,8 @@ export interface UsageTableRowView {
 export interface UsageTableView {
   by: UsageBreakdownBy
   firstColumn: string
+  /** The bar column's title: `Share` of the whole, or `vs busiest` over time. */
+  shareColumn: string
   rows: UsageTableRowView[]
 }
 

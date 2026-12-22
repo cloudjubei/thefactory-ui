@@ -5,7 +5,8 @@ import { CliPlanPanel, CliPlanSummary } from '../../src/web/compound/settings/Cl
 import { ApiKeyProviderBillingLine } from '../../src/web/compound/settings/ProviderBillingLine'
 import UsageSettingsView from '../../src/web/compound/settings/UsageSettingsView'
 import type { Scene } from '../showcase/types'
-import { OnFixtures } from './onFixtures'
+import { ActiveGroup, OnFixtures } from './onFixtures'
+import { USAGE_TARGETS } from './usagePageFixtures'
 import {
   CURSOR_PLAN,
   PROVIDER_BILLING_NOW,
@@ -45,7 +46,9 @@ function ProviderBillingPage({ state }: { state: ProviderBillingState }) {
     <div className="flex w-full max-w-[1060px] flex-col gap-4">
       <div className="rounded-xl border border-(--border-subtle) bg-(--surface-raised) px-6 py-5">
         <OnFixtures routes={providerBillingRoutes(state)}>
-          <ConnectedUsage state={state} />
+          <ActiveGroup id={USAGE_TARGETS.group!.id}>
+            <ConnectedUsage state={state} />
+          </ActiveGroup>
           <div className="mt-4 flex flex-col gap-2 rounded-[10px] border border-(--border-subtle) px-3.5 py-3">
             <span className="text-sm text-(--text-primary)">Claude Opus · anthropic · API key</span>
             <ApiKeyProviderBillingLine

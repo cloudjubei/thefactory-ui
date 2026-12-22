@@ -37,7 +37,10 @@ export interface ProviderBillingRowView {
   /** Show the key field and its save button. */
   askKey: boolean
   keyLabel: string
+  /** How the key starts, `sk-ant-admin…`. */
   placeholder: string
+  /** Where the key is made, the line under the field. */
+  hint: string
   saveLabel: string
   saving: boolean
   note: string

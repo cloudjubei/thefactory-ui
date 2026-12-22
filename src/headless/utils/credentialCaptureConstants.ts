@@ -6,6 +6,10 @@ import {
   MCP_SERVER_URL_PLACEHOLDER,
 } from './mcpServersConstants'
 import { JIRA_TOKEN_COPY, JIRA_TOKEN_TYPES } from './providerConnectionFormConstants'
+import {
+  PROVIDER_BILLING_KEY_HINTS,
+  PROVIDER_BILLING_KEY_PLACEHOLDERS,
+} from './providerBillingConstants'
 import type {
   CredentialCaptureFieldSpec,
   CredentialCaptureKind,
@@ -45,7 +49,14 @@ const BILLING_KEY_FIELDS: readonly CredentialCaptureFieldSpec[] = [
       { value: 'openai', label: 'OpenAI' },
     ],
   },
-  { name: 'key', label: 'Billing (admin) key', placeholder: 'Admin key', type: 'secret' },
+  {
+    name: 'key',
+    label: 'Billing (admin) key',
+    placeholder: 'Admin key',
+    type: 'secret',
+    placeholderBy: { field: 'provider', byValue: PROVIDER_BILLING_KEY_PLACEHOLDERS },
+    hintBy: { field: 'provider', byValue: PROVIDER_BILLING_KEY_HINTS },
+  },
 ]
 
 const LLM_PROVIDERS = [

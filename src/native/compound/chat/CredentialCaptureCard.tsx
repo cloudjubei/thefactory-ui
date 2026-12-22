@@ -49,6 +49,7 @@ import {
 import type {
   CredentialCapture,
   CredentialCaptureFieldName,
+  CredentialCaptureFieldSpec,
   CredentialCaptureFields,
   CredentialCaptureFormValues,
 } from '../../../headless/utils/credentialCaptureTypes'
@@ -125,9 +126,9 @@ export default function CredentialCaptureCard({
     (cloudId) => setValues((prev) => ({ ...prev, cloudId })),
   )
   const cloudIdStatus = fixedCloudIdStatus ?? lookedUp
-  const hintFor = (name: CredentialCaptureFieldName) =>
+  const hintFor = ({ name, hint }: CredentialCaptureFieldSpec) =>
     errorFor(name) ??
-    (name === 'cloudId' ? jiraCloudIdHint(cloudIdStatus, values.cloudId ?? '') : undefined)
+    (name === 'cloudId' ? jiraCloudIdHint(cloudIdStatus, values.cloudId ?? '') : hint)
   const markTouched = (name: CredentialCaptureFieldName) =>
     setTouched((prev) => (prev.includes(name) ? prev : [...prev, name]))
 
@@ -178,7 +179,7 @@ export default function CredentialCaptureCard({
           </Text>
 
           {captureFields(capture, values).map((field) => (
-            <Field key={field.name} label={field.label} hint={hintFor(field.name)}>
+            <Field key={field.name} label={field.label} hint={hintFor(field)}>
               {field.type === 'select' ? (
                 <Select value={values[field.name]} onValueChange={(v) => set(field.name, v)}>
                   <SelectTrigger disabled={locked || signingIn}>

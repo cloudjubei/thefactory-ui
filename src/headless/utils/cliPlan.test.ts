@@ -296,7 +296,7 @@ describe('cliPlanView since and the offer', () => {
     })
     expect(view.since).toBe('10 Dec')
     expect(view.offer).toEqual({
-      text: '300 runs on this sign-in before 1 Oct have no plan, back to its first use on 1 Sep.',
+      text: '300 runs on this sign-in before 1 Oct, when its first plan began, have no plan, back to its first use on 1 Sep.',
       button: 'Count them from 1 Sep',
       coverFrom: '2026-09-01',
     })
@@ -309,9 +309,12 @@ describe('cliPlanView since and the offer', () => {
       uncovered: { calls: 40, firstDay: '2026-09-01', beforeDay: '2026-10-01' },
     })
     expect(view.offer?.coverFrom).toBe('2026-09-01')
+    expect(view.offer?.text).toBe(
+      '40 runs on this sign-in before 1 Oct, when its first plan began, have no plan, back to its first use on 1 Sep.',
+    )
   })
 
-  it('keeps showing since once earlier runs are covered, and says from when they count', () => {
+  it('keeps showing since once earlier runs are covered, and says from when they count, once', () => {
     const view = cliPlanView({
       cli: 'claude-code',
       plan: { ...ultra, since: '2026-12-21', coveredFrom: '2026-10-01' },
@@ -319,13 +322,24 @@ describe('cliPlanView since and the offer', () => {
       today,
     })
     expect(view.since).toBe('21 Dec')
-    expect(view.covered).toBe('Runs from 1 Oct count under this plan.')
-    expect(view.note).toBe(
-      'Charged $200 on the 21st for the month ahead. Runs from 1 Oct count as included.',
-    )
+    expect(view.covered).toBe('Runs from 1 Oct, before this plan began, count under it too.')
+    expect(view.note).toBe('Charged $200 on the 21st for the month ahead.')
     expect(
       cliPlanView({ cli: 'claude-code', plan: ultra, since: '2026-12-21', today }).covered,
     ).toBe('')
+  })
+
+  it('says nothing of covered runs when they start on or after since', () => {
+    const view = cliPlanView({
+      cli: 'claude-code',
+      plan: { ...ultra, since: '2026-12-01', coveredFrom: '2026-12-01' },
+      since: '2026-12-01',
+      today,
+    })
+    expect(view.covered).toBe('')
+    expect(view.note).toBe(
+      'Charged $200 on the 1st for the month ahead. Runs from 1 Dec count as included.',
+    )
   })
 
   it('says one run', () => {
@@ -423,7 +437,7 @@ describe('cliPlanView renewal, end and pause', () => {
       'Charged $200 on the 24th for the month ahead. Runs from 24 Sep count as included.',
     )
     expect(cliPlanView({ ...base, plan: { ...ultra, renewDay: 27 } }).note).toBe(
-      'Charged $200 on the 27th for the month ahead (27 Aug paid the month 24 Sep falls in). Runs from 24 Sep count as included.',
+      'Charged $200 on the 27th for the month ahead; the 27 Aug charge covers 24 Sep. Runs from 24 Sep count as included.',
     )
   })
 
@@ -469,7 +483,7 @@ describe('cliPlanView renewal, end and pause', () => {
   it('holds a renewal day past a short month’s end, and names 1st, 2nd, 3rd, 21st', () => {
     const view = cliPlanView({ ...base, since: '2026-12-10', plan: { ...ultra, renewDay: 31 } })
     expect(view.note).toBe(
-      'Charged $200 on the 31st for the month ahead (30 Nov paid the month 10 Dec falls in). Runs from 10 Dec count as included.',
+      'Charged $200 on the 31st for the month ahead; the 30 Nov charge covers 10 Dec. Runs from 10 Dec count as included.',
     )
     for (const [day, nth] of [
       [1, '1st'],
@@ -482,14 +496,36 @@ describe('cliPlanView renewal, end and pause', () => {
     ] as const) {
       expect(
         cliPlanView({ ...base, since: '2026-12-01', plan: { ...ultra, renewDay: day } }).note,
-      ).toContain(`on the ${nth} `)
+      ).toMatch(new RegExp(`on the ${nth}[ ;]`))
     }
   })
 
-  it('says a plan with no fee renews, and offers no renewal for one billed per token', () => {
-    expect(cliPlanView({ ...base, plan: free }).note).toBe(
-      'Renews on the 24th. Runs from 24 Sep count as included.',
-    )
-    expect(cliPlanView({ ...base, plan: apiKey })).toMatchObject({ note: '', canEnd: false })
+  it('says a company plan with no fee renews, and offers no renewal for one billed per token', () => {
+    expect(cliPlanView({ ...base, plan: teams })).toMatchObject({
+      renews: true,
+      canEnd: true,
+      note: 'Renews on the 24th. Runs from 24 Sep count as included.',
+    })
+    expect(cliPlanView({ ...base, plan: apiKey })).toMatchObject({
+      note: '',
+      renews: false,
+      canEnd: false,
+    })
+  })
+
+  it('offers no renewal, pause or end on a free plan, and only says from when runs count', () => {
+    expect(cliPlanView({ ...base, plan: free })).toMatchObject({
+      renews: false,
+      canEnd: false,
+      note: 'Runs from 24 Sep count as included.',
+    })
+    expect(cliPlanView({ ...base, plan: { ...free, coveredFrom: '2026-09-01' } })).toMatchObject({
+      covered: 'Runs from 1 Sep, before this plan began, count under it too.',
+      note: '',
+    })
+  })
+
+  it('offers renewal, pause and end on a paid plan', () => {
+    expect(cliPlanView({ ...base, plan: ultra })).toMatchObject({ renews: true, canEnd: true })
   })
 })

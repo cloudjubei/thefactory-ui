@@ -149,13 +149,22 @@ export function filledCaptureFields(capture: CredentialCapture): CredentialCaptu
 /**
  * The fields shown right now, in render order: a project-only field only on a
  * capture opened in a project, a dependent field only while what it depends on
- * holds a matching value.
+ * holds a matching value. A placeholder or hint that follows another field is
+ * read from what that field holds.
  */
 export function captureFields(
   capture: CredentialCapture,
   values: CredentialCaptureFormValues,
 ): readonly CredentialCaptureFieldSpec[] {
-  return kindFields(capture).filter((field) => isFieldShown(capture, field, values))
+  return kindFields(capture)
+    .filter((field) => isFieldShown(capture, field, values))
+    .map((field) => {
+      const placeholder = field.placeholderBy?.byValue[values[field.placeholderBy.field] ?? '']
+      const hint = field.hintBy?.byValue[values[field.hintBy.field] ?? '']
+      return placeholder || hint
+        ? { ...field, ...(placeholder ? { placeholder } : {}), ...(hint ? { hint } : {}) }
+        : field
+    })
 }
 
 /** A field hangs on another only while that one is shown: a hidden choice keeps its old value. */

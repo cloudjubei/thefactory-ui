@@ -19,10 +19,18 @@ export const PROVIDER_BILLING_KEY_LABELS: Record<ProviderBillingProvider, string
   openai: 'Admin key',
 }
 
+/** How each provider's admin key starts: the key field's placeholder. */
 export const PROVIDER_BILLING_KEY_PLACEHOLDERS: Record<ProviderBillingProvider, string> = {
-  cursor: 'key_…  from cursor.com › Team settings › Admin API',
-  anthropic: 'sk-ant-admin…  from console.anthropic.com › Admin keys',
-  openai: 'sk-admin-…  from platform.openai.com › Admin keys',
+  cursor: 'key_…',
+  anthropic: 'sk-ant-admin…',
+  openai: 'sk-admin-…',
+}
+
+/** Where each provider's admin key is made: the line under the key field. */
+export const PROVIDER_BILLING_KEY_HINTS: Record<ProviderBillingProvider, string> = {
+  cursor: 'From cursor.com › Team settings › Admin API',
+  anthropic: 'From console.anthropic.com › Admin keys',
+  openai: 'From platform.openai.com › Admin keys',
 }
 
 export const PROVIDER_BILLING_STATE_CHIPS: Record<ProviderBillingRowState, string> = {
