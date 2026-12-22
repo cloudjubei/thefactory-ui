@@ -1,8 +1,11 @@
 import type {
+  StoryPlanBuiltBy,
   StoryPlanFeatureMark,
   StoryPlanReading,
   StoryPlanStoryField,
 } from 'thefactory-tools/types'
+
+import type { StopFindingEvidenceView } from './stopFindingTypes'
 
 /** One story field the plan changes, in words. */
 export type StoryPlanSpecRow = {
@@ -43,11 +46,18 @@ export type StoryPlanQuestionRow = {
 /** A feature in the before/after layout. */
 export type StoryPlanSideRow = { id: string; title: string; mark: StoryPlanFeatureMark }
 
-/** Work the planner found already built: the feature, or the story as a whole, and where it is. */
+/**
+ * Work found already built: the feature, or the story as a whole, and where it
+ * is; who found it, its evidence as chips, and whether approving drops it — a
+ * feature not kept; never the story as a whole.
+ */
 export type StoryPlanBuiltRow = {
   featureId?: string
   about: string
   evidence: string
+  by: StoryPlanBuiltBy
+  chips: StopFindingEvidenceView[]
+  drop: boolean
 }
 
 /** The plan gate: the story as it would be after the plan. */

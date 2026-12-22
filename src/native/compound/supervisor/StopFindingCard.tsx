@@ -4,6 +4,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native'
 import { STOP_FINDING_COPY, STOP_FINDING_TONE } from '../../../headless/utils/stopFindingConstants'
 import type { StopFindingView } from '../../../headless/utils/stopFindingTypes'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
+import EvidenceChips from './EvidenceChips'
 
 export type StopFindingCardProps = {
   finding: StopFindingView
@@ -11,7 +12,7 @@ export type StopFindingCardProps = {
   withAnswers?: boolean
 }
 
-/** Native peer of the web `StopFindingCard`: what it is, its line, the ready answer (unless `withAnswers` is false), the evidence, and Why a press away. */
+/** Native peer of the web `StopFindingCard`: what it is, its line, the ready answer (unless `withAnswers` is false), the evidence as chips that open on what they point at, and Why a press away. */
 export default function StopFindingCard({ finding, withAnswers = true }: StopFindingCardProps) {
   const { theme, status } = useNativeTheme()
   const [open, setOpen] = useState(false)
@@ -74,30 +75,7 @@ export default function StopFindingCard({ finding, withAnswers = true }: StopFin
           ))}
         </View>
       ) : null}
-      {finding.evidence.length > 0 ? (
-        <View
-          accessibilityLabel={STOP_FINDING_COPY.evidence}
-          style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}
-        >
-          {finding.evidence.map((link) => (
-            <Text
-              key={`${link.kind}:${link.ref}`}
-              style={{
-                fontSize: 11.5,
-                fontFamily: 'Menlo',
-                color: theme.text.secondary,
-                borderWidth: 1,
-                borderColor: theme.border.subtle,
-                borderRadius: 4,
-                paddingHorizontal: 6,
-                paddingVertical: 1,
-              }}
-            >
-              {link.label}
-            </Text>
-          ))}
-        </View>
-      ) : null}
+      <EvidenceChips evidence={finding.evidence} />
       {open && finding.detail ? (
         <ScrollView style={{ maxHeight: 240 }} nestedScrollEnabled>
           <Text style={{ fontSize: 12, color: theme.text.secondary }}>{finding.detail}</Text>

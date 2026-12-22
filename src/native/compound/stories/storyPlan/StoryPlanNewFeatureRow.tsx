@@ -10,7 +10,7 @@ import { useNativeTheme } from '../../../hooks/useNativeTheme'
 import ToneBadge from '../../chips/ToneBadge'
 import StoryPlanFeatureMark from './StoryPlanFeatureMark'
 import StoryPlanFeatureReview from './StoryPlanFeatureReview'
-import { storyPlanFlashStyle } from './storyPlanRow'
+import { storyPlanFlashStyle, storyPlanTitleStyle } from './storyPlanRow'
 
 export type StoryPlanNewFeatureRowProps = {
   review: StoryPlanReview
@@ -70,7 +70,13 @@ export default function StoryPlanNewFeatureRow({
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
             <Text
               numberOfLines={1}
-              style={{ flexShrink: 1, fontSize: 14, fontWeight: '500', color: theme.text.primary }}
+              style={{
+                flexShrink: 1,
+                fontSize: 14,
+                fontWeight: '500',
+                color: theme.text.primary,
+                ...storyPlanTitleStyle(review, feature.id, theme),
+              }}
             >
               {feature.title}
             </Text>

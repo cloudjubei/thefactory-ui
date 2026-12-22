@@ -73,6 +73,11 @@ export const STORY_PLAN_GATE_COPY = {
   after: 'After',
   loading: 'Reading the plan…',
   answerFailed: 'The answer did not save. Try again.',
+  keepFailed: 'Your pick did not save. Try again.',
+  dropIt: 'Drop it',
+  keepIt: 'Keep it',
+  dropped: 'Dropped',
+  dropOrKeep: 'Drop or keep',
   readFailed: 'The plan could not be read.',
 } as const
 

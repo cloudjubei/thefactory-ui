@@ -241,10 +241,32 @@ describe('storyPlanReviewView — work already built', () => {
       tone: 'on_hold',
       target: 'feature:f1',
     })
-    expect(view.built).toEqual([
-      { featureId: 'f1', about: 'Images', evidence: 'On dev in 4f2a.' },
-      { about: 'The story', evidence: 'All of it.' },
+    expect(view.built.map((b) => [b.featureId, b.about, b.evidence])).toEqual([
+      ['f1', 'Images', 'On dev in 4f2a.'],
+      [undefined, 'The story', 'All of it.'],
     ])
+  })
+
+  it('marks a feature found built — dropped while it is set to drop, not once kept — and says where the check looked', () => {
+    const view = storyPlanReviewView(
+      reading({
+        features: [
+          { id: 'f1', title: 'Images', mark: 'unchanged', changed: [] },
+          { id: 'f2', title: 'Video', mark: 'unchanged', changed: [] },
+          { id: 'f3', title: 'Audio', mark: 'unchanged', changed: [] },
+        ],
+        built: [
+          { featureId: 'f1', evidence: 'On dev.', at: T, by: 'manager' },
+          { featureId: 'f2', evidence: 'On dev.', at: T, by: 'manager', keep: true },
+        ],
+        builtChecked: { ref: 'dev', sha: '9c1e2a4b5d', at: 1 },
+      }),
+    )
+    expect(view.features.f1).toMatchObject({ built: { dropping: true } })
+    expect(view.features.f2).toMatchObject({ built: { dropping: false } })
+    expect(view.features.f3).toBeUndefined()
+    expect(view.builtChecked).toBe('Checked against dev @ 9c1e2a4 by commit words and code search')
+    expect(storyPlanReviewView(reading()).builtChecked).toBeUndefined()
   })
 
   it('jumps to the overview when only the story is flagged, and counts nothing without flags', () => {

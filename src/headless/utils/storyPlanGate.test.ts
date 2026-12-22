@@ -9,6 +9,7 @@ import {
   storyPlanGateView,
   storyPlanPhaseReads,
   storyPlanRunPhase,
+  withPlanBuiltKeep,
   withPlanQuestionAnswer,
 } from './storyPlanGate'
 import { STORY_PLAN_GATE_COPY } from './storyPlanGateConstants'
@@ -191,14 +192,81 @@ describe('storyPlanGateView — work already built', () => {
       }),
     )
     expect(view.built).toEqual([
-      { featureId: 'f1', about: 'Theme tokens', evidence: 'On dev in 4f2a.' },
-      { about: STORY_PLAN_GATE_COPY.wholeStory, evidence: 'All of it ships on dev.' },
+      {
+        featureId: 'f1',
+        about: 'Theme tokens',
+        evidence: 'On dev in 4f2a.',
+        by: 'planner',
+        chips: [],
+        drop: true,
+      },
+      {
+        about: STORY_PLAN_GATE_COPY.wholeStory,
+        evidence: 'All of it ships on dev.',
+        by: 'planner',
+        chips: [],
+        drop: false,
+      },
     ])
+  })
+
+  it('carries who found it, its evidence as chips that open what they point at, and the person’s keep', () => {
+    const link = {
+      kind: 'commit' as const,
+      ref: 'c1',
+      label: 'dev @ c1',
+      lines: ['Pricing', '2026-12-03'],
+    }
+    const view = storyPlanGateView(
+      reading({
+        built: [
+          { featureId: 'f1', evidence: 'On dev since c1.', at: T, by: 'manager', links: [link] },
+          {
+            featureId: 'f2',
+            evidence: 'x',
+            at: T,
+            keep: true,
+            links: [{ kind: 'file', ref: 'a.ts:3' }],
+          },
+        ],
+      }),
+    )
+    expect(view.built[0]).toMatchObject({
+      by: 'manager',
+      drop: true,
+      chips: [
+        {
+          kind: 'commit',
+          ref: 'c1',
+          label: 'dev @ c1',
+          head: 'dev @ c1',
+          lines: ['Pricing', '2026-12-03'],
+        },
+      ],
+    })
+    expect(view.built[1]).toMatchObject({
+      drop: false,
+      chips: [{ kind: 'file', ref: 'a.ts:3', label: 'a.ts:3', head: 'a.ts:3', lines: [] }],
+    })
   })
 
   it('lists nothing when the planner flagged nothing, or its host keeps no flags', () => {
     expect(storyPlanGateView(reading()).built).toEqual([])
     expect(storyPlanGateView(reading({ built: undefined })).built).toEqual([])
+  })
+})
+
+describe('withPlanBuiltKeep', () => {
+  it('shows the person’s keep, and dropping again, on the plan at once', () => {
+    const built = [{ featureId: 'f1', evidence: 'On dev.', at: T }]
+    const base = reading({ built })
+    const r = { ...base, draft: { ...base.draft, built } }
+    const kept = withPlanBuiltKeep(r, 'f1', true)
+    expect(kept.view.built).toEqual([{ featureId: 'f1', evidence: 'On dev.', at: T, keep: true }])
+    expect(kept.draft.built).toEqual(kept.view.built)
+    const dropped = withPlanBuiltKeep(kept, 'f1', false)
+    expect(dropped.view.built).toEqual([{ featureId: 'f1', evidence: 'On dev.', at: T }])
+    expect(withPlanBuiltKeep(r, 'nope', true).view.built).toEqual(r.view.built)
   })
 })
 

@@ -8,6 +8,8 @@ import {
   TEST_SESSION_COPY,
   useGroupProofPicks,
   useGroupSignOff,
+  useRunSignOffEvidence,
+  useSignOffEvidenceHolds,
   useSignOffFiles,
   type SignOffFileTarget,
   type UseSignOffFiles,
@@ -21,6 +23,7 @@ import type { ChatAttachmentFile } from '../../../../headless/api'
 import { useNativeTheme } from '../../../hooks/useNativeTheme'
 import Alert from '../../../primitives/Alert'
 import type { SaveFileHandler } from '../../chat/signoff'
+import RunSignoffEvidence from '../RunSignoffEvidence'
 import StorySignoffReview, { type StorySignoffExtraChip } from '../StorySignoffReview'
 import { GroupTicketFeedbackPanel } from '../TicketFeedbackCard'
 import { GroupTicketUpdatePanel } from '../TicketUpdateCard'
@@ -47,6 +50,20 @@ export type GroupSignOffSectionProps = {
   pickFiles?: () => Promise<ChatAttachmentFile[]>
 }
 
+/** One leg's Evidence section, above its proof, when its project requires one. */
+function LegEvidence({
+  runId,
+  projectId,
+  revision,
+}: {
+  runId: string
+  projectId: string
+  revision: string | number
+}) {
+  const evidence = useRunSignOffEvidence(runId, revision)
+  return <RunSignoffEvidence evidence={evidence} projectId={projectId} />
+}
+
 /** Native peer of web's `GroupSignOffSection`: the group's one sign-off, live, in its group run's page. */
 export default function GroupSignOffSection({
   group,
@@ -61,7 +78,21 @@ export default function GroupSignOffSection({
   const { theme } = useNativeTheme()
   const signOff = useGroupSignOff(group.id)
   const testRepo = signOff.screen?.repos.find((repo) => repo.runId)
-  const { screen } = signOff
+  const legRunIds = useMemo(
+    () => (signOff.screen?.repos ?? []).flatMap((repo) => (repo.runId ? [repo.runId] : [])),
+    [signOff.screen?.repos],
+  )
+  const evidenceHolds = useSignOffEvidenceHolds(legRunIds, group.updatedAt)
+  const screen = useMemo(
+    () =>
+      signOff.screen && evidenceHolds.approve
+        ? {
+            ...signOff.screen,
+            answerHolds: { ...evidenceHolds, ...signOff.screen.answerHolds },
+          }
+        : signOff.screen,
+    [signOff.screen, evidenceHolds],
+  )
   const storyOf = useMemo(() => new Map(group.legs.map((l) => [l.id, l.storyId])), [group.legs])
   const signOffFiles = useSignOffFiles()
   const { refresh } = signOff
@@ -111,20 +142,22 @@ export default function GroupSignOffSection({
         )
       }
       return (
-        <StorySignoffReview
-          key={repo.legId}
-          projectId={repo.projectId}
-          storyId={storyId}
-          storyRunId={repo.runId}
-          evidenceCardOnly
-          extraChips={chips}
-          {...(onSaveFile ? { onSaveFile } : {})}
-          {...(pickLoomVideo ? { pickLoomVideo } : {})}
-          {...(pickFiles ? { pickFiles } : {})}
-        />
+        <View key={repo.legId} style={{ gap: 12 }}>
+          <LegEvidence runId={repo.runId} projectId={repo.projectId} revision={group.updatedAt} />
+          <StorySignoffReview
+            projectId={repo.projectId}
+            storyId={storyId}
+            storyRunId={repo.runId}
+            evidenceCardOnly
+            extraChips={chips}
+            {...(onSaveFile ? { onSaveFile } : {})}
+            {...(pickLoomVideo ? { pickLoomVideo } : {})}
+            {...(pickFiles ? { pickFiles } : {})}
+          />
+        </View>
       )
     },
-    [storyOf, theme, onSaveFile, pickLoomVideo, pickFiles],
+    [storyOf, theme, onSaveFile, pickLoomVideo, pickFiles, group.updatedAt],
   )
 
   if (!screen) {

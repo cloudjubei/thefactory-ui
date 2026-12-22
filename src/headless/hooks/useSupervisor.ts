@@ -92,10 +92,13 @@ export function useSupervisor(
       reading.current = token
       const at = ++read.current
       if (busy) setLoading(true)
-      void Promise.all([readSupervisor(current), readScopeStops(current).catch(() => [])])
-        .then(([record, stops]) => {
+      void Promise.all([
+        readSupervisor(current),
+        readScopeStops(current).catch(() => ({ stops: [], causes: [] })),
+      ])
+        .then(([record, { stops, causes }]) => {
           if (at !== read.current) return
-          update(key, (before) => ({ record, stops, picks: before?.picks ?? {} }))
+          update(key, (before) => ({ record, stops, causes, picks: before?.picks ?? {} }))
           setError(undefined)
         })
         .catch((err: unknown) => {
@@ -125,7 +128,10 @@ export function useSupervisor(
   }, [scopeKey, reread])
 
   const view = useMemo(
-    () => (shown ? supervisorPanelView(shown.record, shown.stops, shown.picks) : undefined),
+    () =>
+      shown
+        ? supervisorPanelView(shown.record, shown.stops, shown.picks, shown.causes ?? [])
+        : undefined,
     [shown],
   )
 

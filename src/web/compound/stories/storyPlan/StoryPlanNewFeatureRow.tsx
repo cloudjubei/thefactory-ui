@@ -7,7 +7,7 @@ import {
 import ToneBadge from '../../chips/ToneBadge'
 import StoryPlanFeatureMark from './StoryPlanFeatureMark'
 import StoryPlanFeatureReview from './StoryPlanFeatureReview'
-import { storyPlanTargetProps } from './storyPlanRow'
+import { storyPlanTargetProps, storyPlanTitleStyle } from './storyPlanRow'
 
 export type StoryPlanNewFeatureRowProps = {
   review: StoryPlanReview
@@ -32,7 +32,9 @@ export default function StoryPlanNewFeatureRow({ review, feature }: StoryPlanNew
         <ToneBadge tone="review">{STORY_PLAN_REVIEW_COPY.newStatus}</ToneBadge>
       </div>
       <div className="col col-title">
-        <span className="title-text">{feature.title}</span>
+        <span className="title-text" style={storyPlanTitleStyle(review, feature.id)}>
+          {feature.title}
+        </span>
         <StoryPlanFeatureMark review={review} featureId={feature.id} />
       </div>
       {feature.description ? (

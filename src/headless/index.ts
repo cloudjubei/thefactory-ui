@@ -2617,6 +2617,40 @@ export {
   type UseProjectCheckHostConsent,
 } from './hooks/useProjectCheckHostConsent'
 export {
+  isMachineToolUpdateGoing,
+  machineToolFlowView,
+  machineToolRowView,
+  machineToolsLead,
+  pendingMachineToolUpdate,
+  withMachineToolUpdate,
+} from './utils/machineToolsSettings'
+export {
+  MACHINE_TOOL_FLOW,
+  MACHINE_TOOL_STATE_LABEL,
+  MACHINE_TOOL_STATE_TONE,
+  MACHINE_TOOL_UPDATE_CHIP,
+  MACHINE_TOOLS_SETTINGS,
+} from './utils/machineToolsSettingsConstants'
+export type {
+  MachineToolChip,
+  MachineToolFlowCheck,
+  MachineToolFlowStep,
+  MachineToolFlowView,
+  MachineToolRowView,
+  MachineToolsSettingsOwner,
+} from './utils/machineToolsSettingsTypes'
+export {
+  openMachineToolStoreAgain,
+  readMachineTools,
+  startMachineToolUpdate,
+} from './api/machineToolsApi'
+export { useMachineTools, type UseMachineTools } from './hooks/useMachineTools'
+export {
+  useMachineToolUpdateDialog,
+  type UseMachineToolUpdateDialog,
+} from './hooks/useMachineToolUpdateDialog'
+export type { MachineToolRow, MachineToolsListing, MachineToolUpdate } from 'thefactory-tools/types'
+export {
   attachmentUploadError,
   chatDropAction,
   chatDropOverlay,
@@ -3414,6 +3448,43 @@ export type {
   DeliverySettingsInput,
   DeliverySettingsView,
 } from './utils/deliverySettingsTypes'
+export {
+  useSignOffEvidenceSettings,
+  type UseSignOffEvidenceSettings,
+} from './hooks/useSignOffEvidenceSettings'
+export { useRunSignOffEvidence, type UseRunSignOffEvidence } from './hooks/useRunSignOffEvidence'
+export { useSignOffEvidenceHolds } from './hooks/useSignOffEvidenceHolds'
+export {
+  readRunSignOffEvidence,
+  revealRunSignOffEvidence,
+  saveGroupSignOffEvidence,
+} from './api/signOffEvidenceApi'
+export {
+  readSignOffEvidenceSettings,
+  signOffEvidenceSettingsView,
+  withSignOffEvidenceChange,
+  withSignOffEvidenceSettings,
+} from './utils/signOffEvidenceSettings'
+export { SIGN_OFF_EVIDENCE_SETTINGS_COPY } from './utils/signOffEvidenceSettingsConstants'
+export type {
+  SignOffEvidenceMainGroup,
+  SignOffEvidenceModeOption,
+  SignOffEvidenceOwner,
+  SignOffEvidenceSettingsInput,
+  SignOffEvidenceSettingsView,
+} from './utils/signOffEvidenceSettingsTypes'
+export { signOffEvidenceHolds, signOffEvidenceSectionView } from './utils/signOffEvidenceSection'
+export {
+  SIGN_OFF_EVIDENCE_KIND_LABELS,
+  SIGN_OFF_EVIDENCE_MISSING_THUMB,
+  SIGN_OFF_EVIDENCE_RECORDING_THUMB,
+  SIGN_OFF_EVIDENCE_SECTION_COPY,
+} from './utils/signOffEvidenceSectionConstants'
+export type {
+  SignOffEvidenceRowAction,
+  SignOffEvidenceRowView,
+  SignOffEvidenceSectionView,
+} from './utils/signOffEvidenceSectionTypes'
 export { useProcessDelivery, type UseProcessDelivery } from './hooks/useProcessDelivery'
 export { ProcessDeliveryStore } from './hooks/processDeliveryStore'
 export { useProcessPublishNow, type UseProcessPublishNow } from './hooks/useProcessPublishNow'
@@ -3482,6 +3553,7 @@ export {
   storyPlanGateView,
   storyPlanPhaseReads,
   storyPlanRunPhase,
+  withPlanBuiltKeep,
   withPlanQuestionAnswer,
 } from './utils/storyPlanGate'
 export * from './utils/storyPlanGateConstants'
@@ -7602,6 +7674,11 @@ export {
 } from './api/workQueueApi'
 export { useWorkQueue, type UseWorkQueue, type UseWorkQueueOptions } from './hooks/useWorkQueue'
 export * from './utils/supervisorPanel'
+export * from './hooks/useDeferredAnswer'
+export * from './hooks/useRunCauseGroup'
+export * from './utils/supervisorCauseAsk'
+export * from './utils/supervisorCauseAskConstants'
+export type * from './utils/supervisorCauseAskTypes'
 export * from './utils/supervisorPanelConstants'
 export type * from './utils/supervisorPanelTypes'
 export * from './utils/fullAutoCard'

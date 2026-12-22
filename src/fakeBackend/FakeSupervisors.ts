@@ -67,7 +67,7 @@ export class FakeSupervisors {
   stops(scope: WorkQueueScope, refuse: FakeWorkRefuse): ListStopsResponse {
     const missing = fakeScopeMissing(scope)
     if (missing) return refuse(404, missing)
-    if (scope.kind === 'overseer') return { scope, stops: [...this._stops] }
+    if (scope.kind === 'overseer') return { scope, stops: [...this._stops], causes: [] }
     const projectIds = fakeScopeProjectIds(scope)
     return {
       scope,
@@ -78,6 +78,7 @@ export class FakeSupervisors {
             stop.scope.kind === 'group' &&
             stop.scope.groupId === scope.groupId),
       ),
+      causes: [],
     }
   }
 

@@ -2,6 +2,7 @@ import { useState } from 'react'
 
 import { STOP_FINDING_COPY, STOP_FINDING_TONE } from '../../../headless/utils/stopFindingConstants'
 import type { StopFindingView } from '../../../headless/utils/stopFindingTypes'
+import EvidenceChips from './EvidenceChips'
 
 export type StopFindingCardProps = {
   finding: StopFindingView
@@ -12,7 +13,7 @@ export type StopFindingCardProps = {
 /**
  * What was found on a stop: led by what it is — Did, Asks or Already built —
  * its line, the ready answer and the others for an ask, the evidence it points
- * at, and Why opening the rest. The same on the supervisor's ask, a run's
+ * at as chips that open on what they point at, and Why opening the rest. The same on the supervisor's ask, a run's
  * "Needs you" and an ask in the chat; where the answers sit right below it,
  * as on a run's "Needs you", it leaves them out (`withAnswers` false). Native peer:
  * `native/compound/supervisor/StopFindingCard`.
@@ -63,22 +64,7 @@ export default function StopFindingCard({ finding, withAnswers = true }: StopFin
           ) : null}
         </div>
       ) : null}
-      {finding.evidence.length > 0 ? (
-        <div
-          aria-label={STOP_FINDING_COPY.evidence}
-          className="flex flex-wrap items-center gap-1 text-[11.5px]"
-        >
-          {finding.evidence.map((link) => (
-            <span
-              key={`${link.kind}:${link.ref}`}
-              title={link.ref}
-              className="rounded border border-(--border-subtle) bg-(--surface-base) px-1.5 py-[1px] font-mono text-(--text-secondary)"
-            >
-              {link.label}
-            </span>
-          ))}
-        </div>
-      ) : null}
+      <EvidenceChips evidence={finding.evidence} />
       {open && finding.detail ? (
         <div className="max-h-60 overflow-y-auto whitespace-pre-wrap text-[12px] text-(--text-secondary)">
           {finding.detail}

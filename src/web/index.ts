@@ -963,6 +963,18 @@ export {
   type CapabilitySettingsPanelProps,
 } from './compound/settings/CapabilitySettingsPanel'
 export {
+  default as MachineToolsSettings,
+  type MachineToolsSettingsProps,
+} from './compound/settings/MachineToolsSettings'
+export {
+  MachineToolsSettingsPanel,
+  type MachineToolsSettingsPanelProps,
+} from './compound/settings/MachineToolsSettingsPanel'
+export {
+  MachineToolUpdateFlow,
+  type MachineToolUpdateFlowProps,
+} from './compound/settings/MachineToolUpdateFlow'
+export {
   default as SignOffOutputSettings,
   type SignOffOutputSettingsProps,
 } from './compound/settings/SignOffOutputSettings'
@@ -974,6 +986,22 @@ export {
   default as SignOffRecordingSetting,
   type SignOffRecordingSettingProps,
 } from './compound/settings/SignOffRecordingSetting'
+export {
+  default as SignOffEvidenceSettings,
+  type SignOffEvidenceSettingsProps,
+} from './compound/settings/SignOffEvidenceSettings'
+export {
+  default as SignOffEvidenceSettingsPanel,
+  type SignOffEvidenceSettingsPanelProps,
+} from './compound/settings/SignOffEvidenceSettingsPanel'
+export {
+  default as SignOffEvidenceSection,
+  type SignOffEvidenceSectionProps,
+} from './compound/process/signoff/SignOffEvidenceSection'
+export {
+  default as RunSignoffEvidence,
+  type RunSignoffEvidenceProps,
+} from './compound/process/RunSignoffEvidence'
 export {
   default as DeliverySettings,
   type DeliverySettingsProps,
@@ -1615,6 +1643,14 @@ export {
   default as StopFindingCard,
   type StopFindingCardProps,
 } from './compound/supervisor/StopFindingCard'
+export {
+  default as SupervisorCauseCard,
+  type SupervisorCauseCardProps,
+} from './compound/supervisor/SupervisorCauseCard'
+export {
+  default as EvidenceChips,
+  type EvidenceChipsProps,
+} from './compound/supervisor/EvidenceChips'
 export {
   default as FullAutoCard,
   FullAutoChecks,

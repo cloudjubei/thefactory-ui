@@ -574,6 +574,13 @@ export type LiveCheckOptions = {
   beforeAndAfter?: boolean
 }
 
+export type ProofEvidenceKind = 'recording' | 'screenshot' | 'file'
+
+export type ProofEvidenceItem = {
+  title: string
+  kind: ProofEvidenceKind
+}
+
 export type ProofPlan = {
   kinds: Array<ProofKind>
   notes?: string
@@ -581,6 +588,7 @@ export type ProofPlan = {
     mode: LiveCheckMode
     beforeAndAfter?: boolean
   }
+  evidence?: Array<ProofEvidenceItem>
 }
 
 export type FeatureQuestionKind = 'question' | 'blocker'
@@ -747,6 +755,10 @@ export type Feature = {
       mode: 'required' | 'ask-me'
       beforeAndAfter?: boolean
     }
+    evidence?: Array<{
+      title: string
+      kind: 'recording' | 'screenshot' | 'file'
+    }>
   }
   blockers?: Array<string>
   rejection?: string
@@ -798,6 +810,10 @@ export type Story = {
       mode: 'required' | 'ask-me'
       beforeAndAfter?: boolean
     }
+    evidence?: Array<{
+      title: string
+      kind: 'recording' | 'screenshot' | 'file'
+    }>
   }
   plan?: string
   externalIds?: Array<ExternalRef>
@@ -895,6 +911,10 @@ export type AgentRunParams = {
         mode: 'required' | 'ask-me'
         beforeAndAfter?: boolean
       }
+      evidence?: Array<{
+        title: string
+        kind: 'recording' | 'screenshot' | 'file'
+      }>
     }
     plan?: string
     externalIds?: Array<ExternalRef>
@@ -903,6 +923,7 @@ export type AgentRunParams = {
     updatedAt: string
     completedAt?: string
   }
+  evidencePlan?: boolean
   agentType: AgentTypeId
   chatContext: AgentRunChatContext
   standaloneTask?: {
@@ -1569,6 +1590,7 @@ export type AgentRunCaptureAccess = {
       mode: LiveCheckMode
       beforeAndAfter?: boolean
     }
+    evidence?: Array<ProofEvidenceItem>
   }
 }
 
@@ -1617,6 +1639,7 @@ export type ProcessParkReason =
   | 'waiting-on-work'
   | 'integration-failed'
   | 'waiting-on-checkout'
+  | 'already-built'
 
 export type ProcessCirclingSignal = 'no-change' | 'flip-flop' | 'repeated' | 'again'
 
@@ -2078,6 +2101,7 @@ export type ProcessManagerEvidenceLink = {
   kind: ProcessManagerEvidenceKind
   ref: string
   label?: string
+  lines?: Array<string>
 }
 
 export type ProcessManagerAskFinding = {
@@ -2090,10 +2114,22 @@ export type ProcessManagerAskFinding = {
   at: number
 }
 
+export type ProcessManagerBuiltChecked = {
+  ref: string
+  sha: string
+  at: number
+}
+
 export type ProcessManagerAlreadyBuiltFinding = {
   kind: 'already-built'
   evidence: Array<ProcessManagerEvidenceLink>
   dropSuggestion: string
+  featureId?: string
+  checked?: {
+    ref: string
+    sha: string
+    at: number
+  }
   at: number
 }
 
@@ -4127,6 +4163,8 @@ export type ToolName =
   | 'gitDiff'
   | 'gitApplyPatch'
   | 'gitLog'
+  | 'gitGrep'
+  | 'gitShow'
   | 'getBranchDiffSummary'
   | 'resolveChangesToStories'
   | 'buildBranchReport'
@@ -5847,6 +5885,15 @@ export type DeliverySettings = {
   prTitleTemplate?: string
 }
 
+export type SignOffEvidenceMode = 'off' | 'required'
+
+export type SignOffEvidenceSettings = {
+  mode?: 'off' | 'required'
+  folder?: string
+  planMustList?: boolean
+  missingBlocksApprove?: boolean
+}
+
 export type ProjectStartCheckSetting = {
   command?: string
   readyPattern?: string
@@ -5909,6 +5956,12 @@ export type ProjectsGroup = {
     prFirst?: boolean
     mergeMethod?: 'squash' | 'merge' | 'rebase'
     prTitleTemplate?: string
+  }
+  signOffEvidence?: {
+    mode?: 'off' | 'required'
+    folder?: string
+    planMustList?: boolean
+    missingBlocksApprove?: boolean
   }
   checkAllowedHosts?: Array<string>
   startCheck?: {
@@ -6218,6 +6271,12 @@ export type ProjectRegistryMetadata = {
     mergeMethod?: 'squash' | 'merge' | 'rebase'
     prTitleTemplate?: string
   }
+  signOffEvidence?: {
+    mode?: 'off' | 'required'
+    folder?: string
+    planMustList?: boolean
+    missingBlocksApprove?: boolean
+  }
   hasApp?: boolean
   appDir?: string
   isUiApp?: boolean
@@ -6300,6 +6359,12 @@ export type ProjectRegistryEntry = {
       prFirst?: boolean
       mergeMethod?: 'squash' | 'merge' | 'rebase'
       prTitleTemplate?: string
+    }
+    signOffEvidence?: {
+      mode?: 'off' | 'required'
+      folder?: string
+      planMustList?: boolean
+      missingBlocksApprove?: boolean
     }
     hasApp?: boolean
     appDir?: string
@@ -6422,6 +6487,12 @@ export type ChatContextArguments = {
       mergeMethod?: 'squash' | 'merge' | 'rebase'
       prTitleTemplate?: string
     }
+    signOffEvidence?: {
+      mode?: 'off' | 'required'
+      folder?: string
+      planMustList?: boolean
+      missingBlocksApprove?: boolean
+    }
     checkAllowedHosts?: Array<string>
     startCheck?: {
       command?: string
@@ -6475,6 +6546,10 @@ export type ChatContextArguments = {
         mode: 'required' | 'ask-me'
         beforeAndAfter?: boolean
       }
+      evidence?: Array<{
+        title: string
+        kind: 'recording' | 'screenshot' | 'file'
+      }>
     }
     plan?: string
     externalIds?: Array<ExternalRef>
@@ -6513,6 +6588,10 @@ export type ChatContextArguments = {
         mode: 'required' | 'ask-me'
         beforeAndAfter?: boolean
       }
+      evidence?: Array<{
+        title: string
+        kind: 'recording' | 'screenshot' | 'file'
+      }>
     }
     blockers?: Array<string>
     rejection?: string
@@ -6590,6 +6669,12 @@ export type ChatContextArgumentsGroup = {
       mergeMethod?: 'squash' | 'merge' | 'rebase'
       prTitleTemplate?: string
     }
+    signOffEvidence?: {
+      mode?: 'off' | 'required'
+      folder?: string
+      planMustList?: boolean
+      missingBlocksApprove?: boolean
+    }
     checkAllowedHosts?: Array<string>
     startCheck?: {
       command?: string
@@ -6641,6 +6726,12 @@ export type ChatContextArgumentsGroupTopic = {
       mergeMethod?: 'squash' | 'merge' | 'rebase'
       prTitleTemplate?: string
     }
+    signOffEvidence?: {
+      mode?: 'off' | 'required'
+      folder?: string
+      planMustList?: boolean
+      missingBlocksApprove?: boolean
+    }
     checkAllowedHosts?: Array<string>
     startCheck?: {
       command?: string
@@ -6691,6 +6782,12 @@ export type ChatContextArgumentsGroupStory = {
       prFirst?: boolean
       mergeMethod?: 'squash' | 'merge' | 'rebase'
       prTitleTemplate?: string
+    }
+    signOffEvidence?: {
+      mode?: 'off' | 'required'
+      folder?: string
+      planMustList?: boolean
+      missingBlocksApprove?: boolean
     }
     checkAllowedHosts?: Array<string>
     startCheck?: {
@@ -6764,6 +6861,10 @@ export type ChatContextArgumentsStory = {
         mode: 'required' | 'ask-me'
         beforeAndAfter?: boolean
       }
+      evidence?: Array<{
+        title: string
+        kind: 'recording' | 'screenshot' | 'file'
+      }>
     }
     plan?: string
     externalIds?: Array<ExternalRef>
@@ -6805,6 +6906,10 @@ export type ChatContextArgumentsFeature = {
         mode: 'required' | 'ask-me'
         beforeAndAfter?: boolean
       }
+      evidence?: Array<{
+        title: string
+        kind: 'recording' | 'screenshot' | 'file'
+      }>
     }
     plan?: string
     externalIds?: Array<ExternalRef>
@@ -6843,6 +6948,10 @@ export type ChatContextArgumentsFeature = {
         mode: 'required' | 'ask-me'
         beforeAndAfter?: boolean
       }
+      evidence?: Array<{
+        title: string
+        kind: 'recording' | 'screenshot' | 'file'
+      }>
     }
     blockers?: Array<string>
     rejection?: string
@@ -6900,6 +7009,10 @@ export type ChatContextArgumentsAgentRun = {
         mode: 'required' | 'ask-me'
         beforeAndAfter?: boolean
       }
+      evidence?: Array<{
+        title: string
+        kind: 'recording' | 'screenshot' | 'file'
+      }>
     }
     plan?: string
     externalIds?: Array<ExternalRef>
@@ -6942,6 +7055,10 @@ export type ChatContextArgumentsAgentRunFeature = {
         mode: 'required' | 'ask-me'
         beforeAndAfter?: boolean
       }
+      evidence?: Array<{
+        title: string
+        kind: 'recording' | 'screenshot' | 'file'
+      }>
     }
     plan?: string
     externalIds?: Array<ExternalRef>
@@ -6980,6 +7097,10 @@ export type ChatContextArgumentsAgentRunFeature = {
         mode: 'required' | 'ask-me'
         beforeAndAfter?: boolean
       }
+      evidence?: Array<{
+        title: string
+        kind: 'recording' | 'screenshot' | 'file'
+      }>
     }
     blockers?: Array<string>
     rejection?: string
@@ -13406,6 +13527,17 @@ export type DeploymentNeededProject = {
   url: string
 }
 
+export type DeploymentVersionFormat = 'gradle' | 'xcconfig'
+
+export type DeploymentVersionTarget = {
+  label: string
+  file: string
+  versionFile?: string
+  versionKey: string
+  buildKey: string
+  format: DeploymentVersionFormat
+}
+
 export type DeploymentStep = {
   id: string
   kind: DeploymentStepKind
@@ -13426,29 +13558,6 @@ export type DeploymentStep = {
   needsRunning?: Array<DeploymentNeededProject>
   outputs?: Array<string>
   targets?: Array<DeploymentVersionTarget>
-}
-
-export type DeploymentOutputFile = {
-  path: string
-  absolutePath: string
-  sizeBytes: number
-  modifiedAt: number
-}
-
-export type DeploymentOutputFileNow = {
-  sizeBytes: number
-  modifiedAt: number
-}
-
-export type DeploymentVersionFormat = 'gradle' | 'xcconfig'
-
-export type DeploymentVersionTarget = {
-  label: string
-  file: string
-  versionFile?: string
-  versionKey: string
-  buildKey: string
-  format: DeploymentVersionFormat
 }
 
 export type DeploymentVersionPart = 'version' | 'build'
@@ -13487,11 +13596,16 @@ export type DeploymentPendingVersion = {
   askedAt: number
 }
 
-export type DeploymentVersionDecisionInput = {
-  runId: string
-  stepId: string
-  decidedVia: string
-  versions?: Array<DeploymentVersionPick>
+export type DeploymentOutputFile = {
+  path: string
+  absolutePath: string
+  sizeBytes: number
+  modifiedAt: number
+}
+
+export type DeploymentOutputFileNow = {
+  sizeBytes: number
+  modifiedAt: number
 }
 
 export type DeploymentStartingProject = {
@@ -14062,6 +14176,13 @@ export type DeploymentStepDecisionInput = {
   runId: string
   stepId: string
   decidedVia: string
+}
+
+export type DeploymentVersionDecisionInput = {
+  runId: string
+  stepId: string
+  decidedVia: string
+  versions?: Array<DeploymentVersionPick>
 }
 
 export type ConfirmDeploymentStepInput = {
@@ -17285,6 +17406,7 @@ export type GitLogOptions = {
   maxCount?: number
   skip?: number
   path?: string
+  grep?: Array<string>
 }
 
 export type GitLogRef = {
@@ -17309,6 +17431,66 @@ export type GitLogResult = {
   commits: Array<GitLogCommit>
 }
 
+export type GitGrepOptions = {
+  pattern: string
+  ref?: string
+  paths?: Array<string>
+  ignoreCase?: boolean
+  fixedStrings?: boolean
+  maxMatches?: number
+}
+
+export type GitGrepMatch = {
+  path: string
+  line: number
+  text: string
+}
+
+export type GitGrepResult = {
+  ref: string
+  matches: Array<GitGrepMatch>
+  truncated: boolean
+}
+
+export type GitShowOptions = {
+  ref: string
+  path?: string
+  includePatch?: boolean
+  maxPatchChars?: number
+}
+
+export type GitNumstatEntry = {
+  path: string
+  oldPath?: string
+  additions: number
+  deletions: number
+  binary: boolean
+}
+
+export type GitShowCommit = {
+  kind: 'commit'
+  hash: string
+  parents: Array<string>
+  authorName: string
+  authorEmail: string
+  authorDate: number
+  subject: string
+  body: string
+  files: Array<GitNumstatEntry>
+  patch?: string
+  patchTruncated?: boolean
+}
+
+export type GitShowFileAtRef = {
+  kind: 'file'
+  ref: string
+  path: string
+  text: string
+  truncated: boolean
+}
+
+export type GitShowResult = GitShowCommit | GitShowFileAtRef
+
 export type CloneFailureKind = 'target-exists' | 'auth' | 'timeout' | 'aborted' | 'failed'
 
 export type CloneRepositoryOptions = {
@@ -17332,14 +17514,6 @@ export type GitNameStatusEntry = {
   path: string
   oldPath?: string
   status: GitFileStatus
-}
-
-export type GitNumstatEntry = {
-  path: string
-  oldPath?: string
-  additions: number
-  deletions: number
-  binary: boolean
 }
 
 export type GitCredentialCommand = {
@@ -17884,6 +18058,7 @@ export type StoryReadinessProblemKind =
   | 'placement'
   | 'question'
   | 'blocker'
+  | 'evidence'
 
 export type StoryReadinessProblem = {
   featureId?: string
@@ -17903,6 +18078,7 @@ export type GroupStoryReadinessProblem = {
     | 'placement'
     | 'question'
     | 'blocker'
+    | 'evidence'
   questionId?: string
   message: string
   projectId?: string
@@ -19211,6 +19387,231 @@ export type LoggerConfig = {
   maxFieldLength: number
   redactSecrets: boolean
 }
+
+export type MachineToolId = 'xcode' | 'iosSimulatorRuntime' | 'androidSdkPlatform' | 'jdk'
+
+export type MachineToolState =
+  | 'up-to-date'
+  | 'out-of-date'
+  | 'required-by-store'
+  | 'comes-with'
+  | 'not-installed'
+
+export type MachineToolProbeKind =
+  | 'xcode-version'
+  | 'simulator-runtimes'
+  | 'android-platforms'
+  | 'java-version'
+
+export type MachineToolProgramPath = string
+
+export type MachineToolUpdateSpec =
+  | {
+      kind: 'app-store'
+      storeUrl: string
+      storeName: string
+    }
+  | {
+      kind: 'command'
+      programPaths: Array<MachineToolProgramPath>
+      args: Array<string>
+    }
+  | {
+      kind: 'manual'
+      hint: string
+    }
+
+export type MachineToolUpdateKind = 'app-store' | 'command'
+
+export type MachineToolSpec = {
+  id: MachineToolId
+  name: string
+  whyChecks: string
+  whyDeploy: string
+  capabilities: Array<string>
+  commandPatterns: Array<unknown>
+  filePatterns: Array<unknown>
+  onlyWith?: 'xcode' | 'iosSimulatorRuntime' | 'androidSdkPlatform' | 'jdk'
+  probe: MachineToolProbeKind
+  update: MachineToolUpdateSpec
+  comesWith?: 'xcode' | 'iosSimulatorRuntime' | 'androidSdkPlatform' | 'jdk'
+  installHint: string
+}
+
+export type MachineToolStoreNotice = {
+  toolId: MachineToolId
+  store: string
+  code?: string
+  builtWith?: string
+  sdk: string
+  needed: string
+  from?: string
+  text: string
+}
+
+export type MachineToolsCheckInput = {
+  command: string
+  requires?: Array<string>
+}
+
+export type MachineToolsProjectInput = {
+  projectId: string
+  checks: Array<MachineToolsCheckInput>
+  deployCommands: Array<string>
+  files: Array<string>
+  androidCompileSdk?: string
+  notices: Array<MachineToolStoreNotice>
+}
+
+export type MachineToolsProjectFacts = {
+  files: Array<string>
+  androidCompileSdk?: string
+}
+
+export type MachineToolNeed = {
+  toolId: MachineToolId
+  projectIds: Array<string>
+  why: string
+  needed?: string
+  notice?: {
+    toolId: MachineToolId
+    store: string
+    code?: string
+    builtWith?: string
+    sdk: string
+    needed: string
+    from?: string
+    text: string
+  }
+}
+
+export type MachineToolProbe = {
+  toolId: MachineToolId
+  installed: boolean
+  version?: string
+  versions?: Array<string>
+  detail?: string
+}
+
+export type MachineToolLocations = {
+  javaHome?: string
+  androidSdk?: string
+}
+
+export type MachineToolRow = {
+  toolId: MachineToolId
+  name: string
+  why: string
+  usedBy: Array<string>
+  have?: string
+  needed?: string
+  state: MachineToolState
+  requiredBy?: string
+  requiredFrom?: string
+  noticeCode?: string
+  comesWith?: string
+  updateKind?: 'app-store' | 'command'
+  command?: string
+  hint?: string
+}
+
+export type MachineToolsOwner =
+  | {
+      kind: 'project'
+      projectId: string
+    }
+  | {
+      kind: 'group'
+      groupId: string
+    }
+
+export type MachineToolUpdateStatus =
+  | 'waiting-for-you'
+  | 'updating'
+  | 'checking'
+  | 'done'
+  | 'failed'
+
+export type MachineToolUpdateCheck = {
+  projectId: string
+  check: string
+  label: string
+  status: 'passed' | 'failed' | 'error' | 'skipped' | 'not-detected' | 'refused' | 'running'
+  summary: string
+}
+
+export type MachineToolUpdateAskedBy = 'person' | 'agent'
+
+export type MachineToolUpdate = {
+  id: string
+  toolId: MachineToolId
+  name: string
+  owner: MachineToolsOwner
+  projectIds: Array<string>
+  kind: MachineToolUpdateKind
+  from?: string
+  to?: string
+  storeUrl?: string
+  storeName?: string
+  command?: string
+  status: MachineToolUpdateStatus
+  percent?: number
+  lastLine?: string
+  found?: string
+  error?: string
+  checks?: Array<MachineToolUpdateCheck>
+  askedBy: MachineToolUpdateAskedBy
+  startedAt: number
+  updatedAt: number
+  endedAt?: number
+}
+
+export type MachineToolUpdatePlan =
+  | {
+      kind: 'app-store'
+      storeUrl: string
+      storeName: string
+      to?: string
+    }
+  | {
+      kind: 'command'
+      program: string
+      args: Array<string>
+      command: string
+      to?: string
+    }
+
+export type MachineToolsListing = {
+  owner: MachineToolsOwner
+  rows: Array<MachineToolRow>
+  updates: Array<MachineToolUpdate>
+  probedAt: number
+}
+
+export type MachineToolInstallResult = {
+  code: number
+  output: string
+}
+
+export type MachineToolUpdateStart = {
+  row: MachineToolRow
+  owner: MachineToolsOwner
+  plan: MachineToolUpdatePlan
+  askedBy: MachineToolUpdateAskedBy
+}
+
+export type MachineToolUpdateRefusal = {
+  ok: false
+  status: 404 | 409
+  error: string
+}
+
+export type MachineToolUpdateOutcome =
+  | {
+      ok: true
+      update: MachineToolUpdate
+    }
+  | MachineToolUpdateRefusal
 
 export type McpOwnClientInput = {
   clientId: string
@@ -20953,6 +21354,55 @@ export type ModelSwitch = {
   login?: string
 }
 
+export type ProcessAlreadyBuiltSubject = {
+  id: string
+  title: string
+  description?: string
+  acceptance?: string
+}
+
+export type ProcessAlreadyBuiltTerms = {
+  ids: Array<string>
+  words: Array<string>
+  symbols: Array<string>
+}
+
+export type ProcessAlreadyBuiltCommit = {
+  hash: string
+  subject: string
+  authorDate: number
+}
+
+export type ProcessAlreadyBuiltMatch = {
+  symbol: string
+  path: string
+  line: number
+  text: string
+}
+
+export type ProcessAlreadyBuiltBase = {
+  ref: string
+  sha: string
+}
+
+export type ProcessAlreadyBuiltInput = {
+  subject: ProcessAlreadyBuiltSubject
+  base: ProcessAlreadyBuiltBase
+  idCommits: Array<ProcessAlreadyBuiltCommit>
+  wordCommits: Array<ProcessAlreadyBuiltCommit>
+  matches: Array<ProcessAlreadyBuiltMatch>
+  plannerSays?: Array<string>
+}
+
+export type ProcessAlreadyBuiltReason = 'id' | 'words-and-code' | 'planner'
+
+export type ProcessAlreadyBuiltVerdict = {
+  featureId: string
+  reason: ProcessAlreadyBuiltReason
+  line: string
+  links: Array<ProcessManagerEvidenceLink>
+}
+
 export type ProcessManagerBriefingLoad = {
   runsWorking: number
   runCap: number
@@ -22234,6 +22684,7 @@ export type ProcessResumeOptions = {
       mode: LiveCheckMode
       beforeAndAfter?: boolean
     }
+    evidence?: Array<ProofEvidenceItem>
   }
   featureSplit?: {
     movePoints: Array<string | number>
@@ -22486,6 +22937,18 @@ export type ProcessTransition =
         worktreePath: string
         branch: string
         paths: Array<string>
+      }
+      alreadyBuilt?: {
+        kind: 'already-built'
+        evidence: Array<ProcessManagerEvidenceLink>
+        dropSuggestion: string
+        featureId?: string
+        checked?: {
+          ref: string
+          sha: string
+          at: number
+        }
+        at: number
       }
     }
   | {
@@ -22955,6 +23418,18 @@ export type ProcessPark = {
         at: number
       }
     }
+  }
+  alreadyBuilt?: {
+    kind: 'already-built'
+    evidence: Array<ProcessManagerEvidenceLink>
+    dropSuggestion: string
+    featureId?: string
+    checked?: {
+      ref: string
+      sha: string
+      at: number
+    }
+    at: number
   }
   questionGrantId?: string
   stepInFlight?: boolean
@@ -24983,6 +25458,7 @@ export type ProcessRun = {
   featureId?: string
   withdrawnFeatureIds?: Array<string>
   deferredFeatureIds?: Array<string>
+  alreadyBuiltKept?: Array<string>
   chatContextId?: string
   ticketReview?: {
     groupId: string
@@ -25423,6 +25899,18 @@ export type ProcessRun = {
         }
       }
     }
+    alreadyBuilt?: {
+      kind: 'already-built'
+      evidence: Array<ProcessManagerEvidenceLink>
+      dropSuggestion: string
+      featureId?: string
+      checked?: {
+        ref: string
+        sha: string
+        at: number
+      }
+      at: number
+    }
     questionGrantId?: string
     stepInFlight?: boolean
     childRunId?: string
@@ -25746,6 +26234,18 @@ export type ProcessRun = {
           worktreePath: string
           branch: string
           paths: Array<string>
+        }
+        alreadyBuilt?: {
+          kind: 'already-built'
+          evidence: Array<ProcessManagerEvidenceLink>
+          dropSuggestion: string
+          featureId?: string
+          checked?: {
+            ref: string
+            sha: string
+            at: number
+          }
+          at: number
         }
       }
     | {
@@ -26146,6 +26646,18 @@ export type ProcessStopCauseRun = {
         }
       }
     }
+    alreadyBuilt?: {
+      kind: 'already-built'
+      evidence: Array<ProcessManagerEvidenceLink>
+      dropSuggestion: string
+      featureId?: string
+      checked?: {
+        ref: string
+        sha: string
+        at: number
+      }
+      at: number
+    }
     questionGrantId?: string
     stepInFlight?: boolean
     childRunId?: string
@@ -26447,6 +26959,18 @@ export type ProcessManagerBriefingSources = {
             at: number
           }
         }
+      }
+      alreadyBuilt?: {
+        kind: 'already-built'
+        evidence: Array<ProcessManagerEvidenceLink>
+        dropSuggestion: string
+        featureId?: string
+        checked?: {
+          ref: string
+          sha: string
+          at: number
+        }
+        at: number
       }
       questionGrantId?: string
       stepInFlight?: boolean
@@ -26790,6 +27314,83 @@ export type ProcessManagerWait = {
   seen?: string
   checkedAt?: number
   resume: ProcessManagerHoldResume
+}
+
+export type ProcessManagerEvidenceWindow = {
+  since?: number
+  until?: number
+}
+
+export type ProcessManagerCliRunFacts = {
+  cliRunId: string
+  status: CliRunStatus
+  cli?: string
+  model?: string
+  effort?: string
+  abortReason?: string
+  exitCode?: number
+  retryAttempts?: number
+  createdAt: number
+  updatedAt: number
+  durationMs?: number
+  spends: Array<ModelSpend>
+}
+
+export type ProcessManagerCheckFailure = {
+  suite: string
+  test: string
+  message?: string
+}
+
+export type ProcessManagerCheckEvidence = {
+  id: string
+  label: string
+  kind: VerificationCheckKind
+  status: VerificationCheckStatus
+  summary: string
+  command?: string
+  output?: Array<string>
+  failures?: Array<ProcessManagerCheckFailure>
+  failuresOmitted?: number
+}
+
+export type ProcessManagerChecksEvidence = {
+  failing: Array<ProcessManagerCheckEvidence>
+  passedOrSkipped?: Array<{
+    label: string
+    status: VerificationCheckStatus
+  }>
+}
+
+export type ProcessManagerDiagnosticsQuery = {
+  since?: number
+  until?: number
+  minLevel?: 'info' | 'warn' | 'error'
+  limit?: number
+}
+
+export type ProcessManagerDiagnosticsEvidence = {
+  events: Array<RunDiagnosticsEvent>
+  matched: number
+  recorderTruncated: boolean
+}
+
+export type ProcessManagerLimitKey = 'turns' | 'spendUsd' | 'wallClockMs' | 'questions'
+
+export type ProcessManagerBudget = {
+  limits: ProcessManagerLimits
+  used: ProcessManagerLimits
+  exhausted?: 'turns' | 'spendUsd' | 'wallClockMs' | 'questions'
+  compact: boolean
+}
+
+export type ProcessManagerBudgetEvidence = {
+  limits: ProcessManagerLimits
+  used: ProcessManagerLimits
+  left: ProcessManagerLimits
+  exhausted?: 'turns' | 'spendUsd' | 'wallClockMs' | 'questions'
+  compactsBeforeNextTurn: boolean
+  thisTurnSpendUsd?: number
 }
 
 export type ProcessFullAutoDiffStatus = 'added' | 'modified' | 'deleted' | 'renamed'
@@ -28180,15 +28781,6 @@ export type ProcessManagerSettingsInput = {
   autonomy?: 'recommend' | 'act' | 'fullAuto'
 }
 
-export type ProcessManagerLimitKey = 'turns' | 'spendUsd' | 'wallClockMs' | 'questions'
-
-export type ProcessManagerBudget = {
-  limits: ProcessManagerLimits
-  used: ProcessManagerLimits
-  exhausted?: 'turns' | 'spendUsd' | 'wallClockMs' | 'questions'
-  compact: boolean
-}
-
 export type ProcessManagerLimitsRaiseChange = {
   at: number
   decision: ProcessDecisionAttribution
@@ -28982,6 +29574,18 @@ export type ProcessManagerReleasedHoldInput = {
           }
         }
       }
+      alreadyBuilt?: {
+        kind: 'already-built'
+        evidence: Array<ProcessManagerEvidenceLink>
+        dropSuggestion: string
+        featureId?: string
+        checked?: {
+          ref: string
+          sha: string
+          at: number
+        }
+        at: number
+      }
       questionGrantId?: string
       stepInFlight?: boolean
       childRunId?: string
@@ -29459,6 +30063,18 @@ export type ProcessManagerHoldRun = {
           at: number
         }
       }
+    }
+    alreadyBuilt?: {
+      kind: 'already-built'
+      evidence: Array<ProcessManagerEvidenceLink>
+      dropSuggestion: string
+      featureId?: string
+      checked?: {
+        ref: string
+        sha: string
+        at: number
+      }
+      at: number
     }
     questionGrantId?: string
     stepInFlight?: boolean
@@ -30177,6 +30793,18 @@ export type ProcessManagerCardStandingRun = {
           at: number
         }
       }
+    }
+    alreadyBuilt?: {
+      kind: 'already-built'
+      evidence: Array<ProcessManagerEvidenceLink>
+      dropSuggestion: string
+      featureId?: string
+      checked?: {
+        ref: string
+        sha: string
+        at: number
+      }
+      at: number
     }
     questionGrantId?: string
     stepInFlight?: boolean
@@ -31164,6 +31792,12 @@ export type ProjectSpecCreateInput = {
       mergeMethod?: 'squash' | 'merge' | 'rebase'
       prTitleTemplate?: string
     }
+    signOffEvidence?: {
+      mode?: 'off' | 'required'
+      folder?: string
+      planMustList?: boolean
+      missingBlocksApprove?: boolean
+    }
     hasApp?: boolean
     appDir?: string
     isUiApp?: boolean
@@ -31288,6 +31922,12 @@ export type ProjectSpecEditInput = {
       prFirst?: boolean
       mergeMethod?: 'squash' | 'merge' | 'rebase'
       prTitleTemplate?: string
+    }
+    signOffEvidence?: {
+      mode?: 'off' | 'required'
+      folder?: string
+      planMustList?: boolean
+      missingBlocksApprove?: boolean
     }
     hasApp?: boolean
     appDir?: string
@@ -33533,6 +34173,7 @@ export type ProjectsGroupEditInput = {
   capabilities?: CapabilitySettings | unknown
   serveStack?: UiStackSetting | unknown
   delivery?: DeliverySettings | unknown
+  signOffEvidence?: SignOffEvidenceSettings | unknown
   checkAllowedHosts?: unknown | Array<string>
 }
 
@@ -33577,6 +34218,7 @@ export type FakeDataSetupFeature = {
       mode: LiveCheckMode
       beforeAndAfter?: boolean
     }
+    evidence?: Array<ProofEvidenceItem>
   }
   uiSignal?: 'files' | 'words'
   paths?: Array<string>
@@ -33632,6 +34274,10 @@ export type FeatureCreateInput = {
       mode: 'required' | 'ask-me'
       beforeAndAfter?: boolean
     }
+    evidence?: Array<{
+      title: string
+      kind: 'recording' | 'screenshot' | 'file'
+    }>
   }
   blockers?: Array<string>
   rejection?: string
@@ -33975,6 +34621,7 @@ export type ChangeScreensInput = {
       mode: LiveCheckMode
       beforeAndAfter?: boolean
     }
+    evidence?: Array<ProofEvidenceItem>
   }
   uiPaths?: Array<string>
   features?: Array<UiChangeFeature>
@@ -34032,6 +34679,7 @@ export type JudgingProofPlanInput = {
       mode: LiveCheckMode
       beforeAndAfter?: boolean
     }
+    evidence?: Array<ProofEvidenceItem>
   }
   screensRequired: boolean
   shape: ProofPlanStepShape
@@ -37932,6 +38580,7 @@ export type ReviewEvidenceRef = {
   kind: 'screenshot' | 'recording' | 'report' | 'log' | 'file' | 'trace' | 'try-it'
   path: string
   label?: string
+  evidenceItem?: string
   phase?: 'before' | 'after'
   subject?: string
   observedBefore?: {
@@ -38291,6 +38940,7 @@ export type CitedReviewEvidence = {
   kind: 'screenshot' | 'recording' | 'report' | 'log' | 'file' | 'trace' | 'try-it'
   path: string
   label?: string
+  evidenceItem?: string
   phase?: 'before' | 'after'
   subject?: string
   observedBefore?: {
@@ -38806,6 +39456,8 @@ export type CaptureToolSet = {
     | 'gitDiff'
     | 'gitApplyPatch'
     | 'gitLog'
+    | 'gitGrep'
+    | 'gitShow'
     | 'getBranchDiffSummary'
     | 'resolveChangesToStories'
     | 'buildBranchReport'
@@ -39429,6 +40081,8 @@ export type CaptureToolSet = {
     | 'gitDiff'
     | 'gitApplyPatch'
     | 'gitLog'
+    | 'gitGrep'
+    | 'gitShow'
     | 'getBranchDiffSummary'
     | 'resolveChangesToStories'
     | 'buildBranchReport'
@@ -40059,6 +40713,8 @@ export type CaptureToolSet = {
     | 'gitDiff'
     | 'gitApplyPatch'
     | 'gitLog'
+    | 'gitGrep'
+    | 'gitShow'
     | 'getBranchDiffSummary'
     | 'resolveChangesToStories'
     | 'buildBranchReport'
@@ -40682,6 +41338,8 @@ export type CaptureToolSet = {
     | 'gitDiff'
     | 'gitApplyPatch'
     | 'gitLog'
+    | 'gitGrep'
+    | 'gitShow'
     | 'getBranchDiffSummary'
     | 'resolveChangesToStories'
     | 'buildBranchReport'
@@ -41306,6 +41964,8 @@ export type CaptureToolSet = {
     | 'gitDiff'
     | 'gitApplyPatch'
     | 'gitLog'
+    | 'gitGrep'
+    | 'gitShow'
     | 'getBranchDiffSummary'
     | 'resolveChangesToStories'
     | 'buildBranchReport'
@@ -41929,6 +42589,8 @@ export type CaptureToolSet = {
     | 'gitDiff'
     | 'gitApplyPatch'
     | 'gitLog'
+    | 'gitGrep'
+    | 'gitShow'
     | 'getBranchDiffSummary'
     | 'resolveChangesToStories'
     | 'buildBranchReport'
@@ -42244,6 +42906,7 @@ export type RecordReviewEvidenceFiling = {
   text?: string
   kind: 'screenshot' | 'recording' | 'report' | 'log' | 'file' | 'trace' | 'try-it'
   label?: string
+  evidenceItem?: string
   phase?: 'before' | 'after'
   subject?: string
   observedBefore?: {
@@ -42851,6 +43514,7 @@ export type ScriptEvidence = {
   text?: string
   kind: 'screenshot' | 'recording' | 'report' | 'log' | 'file' | 'trace' | 'try-it'
   label?: string
+  evidenceItem?: string
   phase?: 'before' | 'after'
   subject?: string
   observedBefore?: {
@@ -42965,6 +43629,52 @@ export type SignInTimings = {
   maxMs: number
 }
 
+export type ResolvedSignOffEvidenceSettings = {
+  mode: SignOffEvidenceMode
+  folder: string
+  planMustList: boolean
+  missingBlocksApprove: boolean
+}
+
+export type SignOffEvidenceFolderInput = {
+  group: string
+  ticket?: string
+  story: string
+}
+
+export type SignOffEvidenceItemState = 'filed' | 'missing'
+
+export type SignOffEvidenceRow = {
+  title: string
+  kind: ProofEvidenceKind
+  state: SignOffEvidenceItemState
+  evidenceId?: string
+  evidenceKind?: 'screenshot' | 'recording' | 'report' | 'log' | 'file' | 'trace' | 'try-it'
+  mediaType?: string
+  bytes?: number
+  capturedOn?: string
+  fileName?: string
+}
+
+export type SignOffEvidenceListing = {
+  required: boolean
+  missingBlocksApprove: boolean
+  folder: string
+  rows: Array<SignOffEvidenceRow>
+  filed: number
+  total: number
+}
+
+export type SignOffEvidenceSource = {
+  row: SignOffEvidenceRow
+  absolutePath: string
+}
+
+export type SignOffEvidenceFiling = {
+  folder: string
+  copied: Array<string>
+}
+
 export type LoomWalkthroughResultInput = {
   itemId: string
   url?: string
@@ -43003,6 +43713,10 @@ export type ScriptFeature = {
       mode: 'required' | 'ask-me'
       beforeAndAfter?: boolean
     }
+    evidence?: Array<{
+      title: string
+      kind: 'recording' | 'screenshot' | 'file'
+    }>
   }
 }
 
@@ -43578,6 +44292,10 @@ export type LiveRunFeatureUpdateContext = {
         mode: 'required' | 'ask-me'
         beforeAndAfter?: boolean
       }
+      evidence?: Array<{
+        title: string
+        kind: 'recording' | 'screenshot' | 'file'
+      }>
     }
     blockers?: Array<string>
   }
@@ -43611,6 +44329,10 @@ export type FeatureEditInput = {
       mode: 'required' | 'ask-me'
       beforeAndAfter?: boolean
     }
+    evidence?: Array<{
+      title: string
+      kind: 'recording' | 'screenshot' | 'file'
+    }>
   }
   blockers?: Array<string>
   rejection?: string
@@ -43931,8 +44653,16 @@ export type StoryCreateInput = {
       mode: 'required' | 'ask-me'
       beforeAndAfter?: boolean
     }
+    evidence?: Array<{
+      title: string
+      kind: 'recording' | 'screenshot' | 'file'
+    }>
   }
   plan?: string
+}
+
+export type StoryReadinessOptions = {
+  evidence?: boolean
 }
 
 export type StoryReadiness = {
@@ -43963,6 +44693,10 @@ export type StoryEditInput = {
       mode: 'required' | 'ask-me'
       beforeAndAfter?: boolean
     }
+    evidence?: Array<{
+      title: string
+      kind: 'recording' | 'screenshot' | 'file'
+    }>
   }
   plan?: string
   externalIds?: Array<ExternalRef>
@@ -44000,6 +44734,10 @@ export type StoryUpdate = {
         mode: 'required' | 'ask-me'
         beforeAndAfter?: boolean
       }
+      evidence?: Array<{
+        title: string
+        kind: 'recording' | 'screenshot' | 'file'
+      }>
     }
     plan?: string
     externalIds?: Array<ExternalRef>
@@ -44088,6 +44826,10 @@ export type StoryPlanStoryFields = {
       mode: 'required' | 'ask-me'
       beforeAndAfter?: boolean
     }
+    evidence?: Array<{
+      title: string
+      kind: 'recording' | 'screenshot' | 'file'
+    }>
   }
   blockers?: Array<string>
 }
@@ -44117,6 +44859,10 @@ export type StoryPlanFeatureFields = {
       mode: 'required' | 'ask-me'
       beforeAndAfter?: boolean
     }
+    evidence?: Array<{
+      title: string
+      kind: 'recording' | 'screenshot' | 'file'
+    }>
   }
   blockers?: Array<string>
 }
@@ -44160,6 +44906,10 @@ export type StoryPlanDraftFeature = {
         mode: 'required' | 'ask-me'
         beforeAndAfter?: boolean
       }
+      evidence?: Array<{
+        title: string
+        kind: 'recording' | 'screenshot' | 'file'
+      }>
     }
     blockers?: Array<string>
   }
@@ -44182,10 +44932,15 @@ export type StoryPlanAsk = {
   featureId?: string
 }
 
+export type StoryPlanBuiltBy = 'planner' | 'manager'
+
 export type StoryPlanBuilt = {
   featureId?: string
   evidence: string
   at: string
+  by?: 'planner' | 'manager'
+  links?: Array<ProcessManagerEvidenceLink>
+  keep?: true
 }
 
 export type StoryPlanChangeRequest = {
@@ -44201,6 +44956,11 @@ export type StoryPlanDraft = {
   questions: Array<StoryPlanQuestion>
   changeRequests: Array<StoryPlanChangeRequest>
   built?: Array<StoryPlanBuilt>
+  builtChecked?: {
+    ref: string
+    sha: string
+    at: number
+  }
   createdAt: string
   updatedAt: string
 }
@@ -44280,6 +45040,11 @@ export type StoryPlanView = {
   notReady: Array<StoryReadinessProblem>
   warnings?: Array<StoryPlanWarning>
   built?: Array<StoryPlanBuilt>
+  builtChecked?: {
+    ref: string
+    sha: string
+    at: number
+  }
 }
 
 export type StoryPlanStart = 'plan' | 'implement'
@@ -44344,6 +45109,38 @@ export type StuckAskTarget = {
   runId: string
   chatContextId: string
   credentialId?: string
+}
+
+export type SupervisorCauseMember = {
+  runId: string
+  rootRunId: string
+  parkedAt: number
+  cause: ProcessStopCause
+  heldOn?: string
+  state?: 'looking' | 'waiting' | 'holding' | 'escalated'
+  lookedFrom?: number
+  escalatedAt?: number
+}
+
+export type SupervisorCauseInvestigation = {
+  state: 'looking' | 'found'
+  startedAt: number
+  endedAt?: number
+}
+
+export type SupervisorCauseGroup = {
+  key: string
+  kind: ProcessStopCauseKind
+  detail: string
+  projectId: string
+  leadRunId: string
+  leadRootRunId: string
+  runIds: Array<string>
+  investigation?: {
+    state: 'looking' | 'found'
+    startedAt: number
+    endedAt?: number
+  }
 }
 
 export type ScopeMemoryKind = 'decision' | 'fault' | 'watch'
@@ -46924,6 +47721,10 @@ export type ChatWorkBriefInput = {
         mode: 'required' | 'ask-me'
         beforeAndAfter?: boolean
       }
+      evidence?: Array<{
+        title: string
+        kind: 'recording' | 'screenshot' | 'file'
+      }>
     }
     files?: Array<string>
   }>
@@ -47305,6 +48106,18 @@ export type NamedLandingRun = {
         }
       }
     }
+    alreadyBuilt?: {
+      kind: 'already-built'
+      evidence: Array<ProcessManagerEvidenceLink>
+      dropSuggestion: string
+      featureId?: string
+      checked?: {
+        ref: string
+        sha: string
+        at: number
+      }
+      at: number
+    }
     questionGrantId?: string
     stepInFlight?: boolean
     childRunId?: string
@@ -47630,6 +48443,18 @@ export type CloseRun = {
         }
       }
     }
+    alreadyBuilt?: {
+      kind: 'already-built'
+      evidence: Array<ProcessManagerEvidenceLink>
+      dropSuggestion: string
+      featureId?: string
+      checked?: {
+        ref: string
+        sha: string
+        at: number
+      }
+      at: number
+    }
     questionGrantId?: string
     stepInFlight?: boolean
     childRunId?: string
@@ -47895,6 +48720,18 @@ export type FeatureSplitRun = {
           at: number
         }
       }
+    }
+    alreadyBuilt?: {
+      kind: 'already-built'
+      evidence: Array<ProcessManagerEvidenceLink>
+      dropSuggestion: string
+      featureId?: string
+      checked?: {
+        ref: string
+        sha: string
+        at: number
+      }
+      at: number
     }
     questionGrantId?: string
     stepInFlight?: boolean
@@ -48527,6 +49364,18 @@ export type ProofChangeRun = {
         }
       }
     }
+    alreadyBuilt?: {
+      kind: 'already-built'
+      evidence: Array<ProcessManagerEvidenceLink>
+      dropSuggestion: string
+      featureId?: string
+      checked?: {
+        ref: string
+        sha: string
+        at: number
+      }
+      at: number
+    }
     questionGrantId?: string
     stepInFlight?: boolean
     childRunId?: string
@@ -48779,6 +49628,18 @@ export type RecheckRun = {
         }
       }
     }
+    alreadyBuilt?: {
+      kind: 'already-built'
+      evidence: Array<ProcessManagerEvidenceLink>
+      dropSuggestion: string
+      featureId?: string
+      checked?: {
+        ref: string
+        sha: string
+        at: number
+      }
+      at: number
+    }
     questionGrantId?: string
     stepInFlight?: boolean
     childRunId?: string
@@ -49006,6 +49867,18 @@ export type FollowUpsRun = {
         }
       }
     }
+    alreadyBuilt?: {
+      kind: 'already-built'
+      evidence: Array<ProcessManagerEvidenceLink>
+      dropSuggestion: string
+      featureId?: string
+      checked?: {
+        ref: string
+        sha: string
+        at: number
+      }
+      at: number
+    }
     questionGrantId?: string
     stepInFlight?: boolean
     childRunId?: string
@@ -49225,6 +50098,18 @@ export type ReviewGapRun = {
         }
       }
     }
+    alreadyBuilt?: {
+      kind: 'already-built'
+      evidence: Array<ProcessManagerEvidenceLink>
+      dropSuggestion: string
+      featureId?: string
+      checked?: {
+        ref: string
+        sha: string
+        at: number
+      }
+      at: number
+    }
     questionGrantId?: string
     stepInFlight?: boolean
     childRunId?: string
@@ -49441,6 +50326,18 @@ export type ReviewLoopRun = {
           at: number
         }
       }
+    }
+    alreadyBuilt?: {
+      kind: 'already-built'
+      evidence: Array<ProcessManagerEvidenceLink>
+      dropSuggestion: string
+      featureId?: string
+      checked?: {
+        ref: string
+        sha: string
+        at: number
+      }
+      at: number
     }
     questionGrantId?: string
     stepInFlight?: boolean
@@ -49820,6 +50717,18 @@ export type SendToDeveloperRun = {
         }
       }
     }
+    alreadyBuilt?: {
+      kind: 'already-built'
+      evidence: Array<ProcessManagerEvidenceLink>
+      dropSuggestion: string
+      featureId?: string
+      checked?: {
+        ref: string
+        sha: string
+        at: number
+      }
+      at: number
+    }
     questionGrantId?: string
     stepInFlight?: boolean
     childRunId?: string
@@ -50108,6 +51017,18 @@ export type HeldRun = {
           at: number
         }
       }
+    }
+    alreadyBuilt?: {
+      kind: 'already-built'
+      evidence: Array<ProcessManagerEvidenceLink>
+      dropSuggestion: string
+      featureId?: string
+      checked?: {
+        ref: string
+        sha: string
+        at: number
+      }
+      at: number
     }
     questionGrantId?: string
     stepInFlight?: boolean
@@ -51026,6 +51947,7 @@ export type ProcessRunChatState = {
     featureId?: string
     withdrawnFeatureIds?: Array<string>
     deferredFeatureIds?: Array<string>
+    alreadyBuiltKept?: Array<string>
     chatContextId?: string
     ticketReview?: {
       groupId: string
@@ -51466,6 +52388,18 @@ export type ProcessRunChatState = {
           }
         }
       }
+      alreadyBuilt?: {
+        kind: 'already-built'
+        evidence: Array<ProcessManagerEvidenceLink>
+        dropSuggestion: string
+        featureId?: string
+        checked?: {
+          ref: string
+          sha: string
+          at: number
+        }
+        at: number
+      }
       questionGrantId?: string
       stepInFlight?: boolean
       childRunId?: string
@@ -51789,6 +52723,18 @@ export type ProcessRunChatState = {
             worktreePath: string
             branch: string
             paths: Array<string>
+          }
+          alreadyBuilt?: {
+            kind: 'already-built'
+            evidence: Array<ProcessManagerEvidenceLink>
+            dropSuggestion: string
+            featureId?: string
+            checked?: {
+              ref: string
+              sha: string
+              at: number
+            }
+            at: number
           }
         }
       | {
@@ -52783,6 +53729,7 @@ export type ProcessRunSummary = {
   featureId?: string
   withdrawnFeatureIds?: Array<string>
   deferredFeatureIds?: Array<string>
+  alreadyBuiltKept?: Array<string>
   chatContextId?: string
   ticketReview?: {
     groupId: string
@@ -53217,6 +54164,18 @@ export type ProcessRunSummary = {
         }
       }
     }
+    alreadyBuilt?: {
+      kind: 'already-built'
+      evidence: Array<ProcessManagerEvidenceLink>
+      dropSuggestion: string
+      featureId?: string
+      checked?: {
+        ref: string
+        sha: string
+        at: number
+      }
+      at: number
+    }
     questionGrantId?: string
     stepInFlight?: boolean
     childRunId?: string
@@ -53534,6 +54493,18 @@ export type ProcessRunSummary = {
           worktreePath: string
           branch: string
           paths: Array<string>
+        }
+        alreadyBuilt?: {
+          kind: 'already-built'
+          evidence: Array<ProcessManagerEvidenceLink>
+          dropSuggestion: string
+          featureId?: string
+          checked?: {
+            ref: string
+            sha: string
+            at: number
+          }
+          at: number
         }
       }
     | {
@@ -54978,6 +55949,7 @@ export type ProcessFeatureSplitWrite = {
       mode: LiveCheckMode
       beforeAndAfter?: boolean
     }
+    evidence?: Array<ProofEvidenceItem>
   }
   followUp: {
     title: string
@@ -55002,6 +55974,7 @@ export type ProcessFeatureSplitAnswer = {
       mode: LiveCheckMode
       beforeAndAfter?: boolean
     }
+    evidence?: Array<ProofEvidenceItem>
   }
 }
 
@@ -55586,6 +56559,18 @@ export type ParkChoicesRun = {
           at: number
         }
       }
+    }
+    alreadyBuilt?: {
+      kind: 'already-built'
+      evidence: Array<ProcessManagerEvidenceLink>
+      dropSuggestion: string
+      featureId?: string
+      checked?: {
+        ref: string
+        sha: string
+        at: number
+      }
+      at: number
     }
     questionGrantId?: string
     stepInFlight?: boolean
@@ -57837,6 +58822,7 @@ export type FiledReviewEvidence = {
   kind: 'screenshot' | 'recording' | 'report' | 'log' | 'file' | 'trace' | 'try-it'
   path: string
   label?: string
+  evidenceItem?: string
   phase?: 'before' | 'after'
   subject?: string
   observedBefore?: {
@@ -59658,6 +60644,12 @@ export type ListProjectsGroupsResponses = {
       mergeMethod?: 'squash' | 'merge' | 'rebase'
       prTitleTemplate?: string
     }
+    signOffEvidence?: {
+      mode?: 'off' | 'required'
+      folder?: string
+      planMustList?: boolean
+      missingBlocksApprove?: boolean
+    }
     checkAllowedHosts?: Array<string>
     createdAt: string
     updatedAt: string
@@ -59725,6 +60717,12 @@ export type CreateProjectsGroupResponses = {
       prFirst?: boolean
       mergeMethod?: 'squash' | 'merge' | 'rebase'
       prTitleTemplate?: string
+    }
+    signOffEvidence?: {
+      mode?: 'off' | 'required'
+      folder?: string
+      planMustList?: boolean
+      missingBlocksApprove?: boolean
     }
     checkAllowedHosts?: Array<string>
     createdAt: string
@@ -59931,6 +60929,12 @@ export type DeleteProjectsGroupResponses = {
       mergeMethod?: 'squash' | 'merge' | 'rebase'
       prTitleTemplate?: string
     }
+    signOffEvidence?: {
+      mode?: 'off' | 'required'
+      folder?: string
+      planMustList?: boolean
+      missingBlocksApprove?: boolean
+    }
     checkAllowedHosts?: Array<string>
     createdAt: string
     updatedAt: string
@@ -60000,6 +61004,12 @@ export type GetProjectsGroupResponses = {
       prFirst?: boolean
       mergeMethod?: 'squash' | 'merge' | 'rebase'
       prTitleTemplate?: string
+    }
+    signOffEvidence?: {
+      mode?: 'off' | 'required'
+      folder?: string
+      planMustList?: boolean
+      missingBlocksApprove?: boolean
     }
     checkAllowedHosts?: Array<string>
     createdAt: string
@@ -60080,6 +61090,12 @@ export type UpdateProjectsGroupResponses = {
       mergeMethod?: 'squash' | 'merge' | 'rebase'
       prTitleTemplate?: string
     }
+    signOffEvidence?: {
+      mode?: 'off' | 'required'
+      folder?: string
+      planMustList?: boolean
+      missingBlocksApprove?: boolean
+    }
     checkAllowedHosts?: Array<string>
     createdAt: string
     updatedAt: string
@@ -60151,6 +61167,12 @@ export type ReorderProjectInGroupResponses = {
       mergeMethod?: 'squash' | 'merge' | 'rebase'
       prTitleTemplate?: string
     }
+    signOffEvidence?: {
+      mode?: 'off' | 'required'
+      folder?: string
+      planMustList?: boolean
+      missingBlocksApprove?: boolean
+    }
     checkAllowedHosts?: Array<string>
     createdAt: string
     updatedAt: string
@@ -60219,6 +61241,12 @@ export type ReorderProjectsGroupsResponses = {
       prFirst?: boolean
       mergeMethod?: 'squash' | 'merge' | 'rebase'
       prTitleTemplate?: string
+    }
+    signOffEvidence?: {
+      mode?: 'off' | 'required'
+      folder?: string
+      planMustList?: boolean
+      missingBlocksApprove?: boolean
     }
     checkAllowedHosts?: Array<string>
     createdAt: string
@@ -61680,6 +62708,10 @@ export type CreateStoryData = {
         mode: 'required' | 'ask-me'
         beforeAndAfter?: boolean
       }
+      evidence?: Array<{
+        title: string
+        kind: 'recording' | 'screenshot' | 'file'
+      }>
     }
     plan?: string
     /**
@@ -61995,6 +63027,57 @@ export type AnswerStoryPlanQuestionResponses = {
 
 export type AnswerStoryPlanQuestionResponse =
   AnswerStoryPlanQuestionResponses[keyof AnswerStoryPlanQuestionResponses]
+
+export type KeepStoryPlanBuiltData = {
+  body: {
+    /**
+     * True: build it as planned. False: drop it, with its evidence, on approval.
+     */
+    keep: boolean
+  }
+  path: {
+    projectId: string
+    storyId: string
+    featureId: string
+  }
+  query?: never
+  url: '/api/v1/projects/{projectId}/stories/{storyId}/plan/built/{featureId}'
+}
+
+export type KeepStoryPlanBuiltErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type KeepStoryPlanBuiltError = KeepStoryPlanBuiltErrors[keyof KeepStoryPlanBuiltErrors]
+
+export type KeepStoryPlanBuiltResponses = {
+  /**
+   * Default Response
+   */
+  200: StoryPlanReading
+}
+
+export type KeepStoryPlanBuiltResponse =
+  KeepStoryPlanBuiltResponses[keyof KeepStoryPlanBuiltResponses]
 
 export type ReorderStoriesData = {
   body: ReorderPayload
@@ -63722,6 +64805,7 @@ export type ResumeProcessRunData = {
         mode: LiveCheckMode
         beforeAndAfter?: boolean
       }
+      evidence?: Array<ProofEvidenceItem>
     }
     /**
      * With change-proof: also write the plan onto the feature, so later runs start from it.
@@ -65591,107 +66675,6 @@ export type BringInProcessRunPushedCommitsResponses = {
 
 export type BringInProcessRunPushedCommitsResponse =
   BringInProcessRunPushedCommitsResponses[keyof BringInProcessRunPushedCommitsResponses]
-
-export type GetProcessRunSignOffAttachmentsData = {
-  body?: never
-  path: {
-    runId: string
-  }
-  query?: never
-  url: '/api/v1/process-runs/{runId}/sign-off/attachments'
-}
-
-export type GetProcessRunSignOffAttachmentsErrors = {
-  /**
-   * Default Response
-   */
-  404: {
-    error: string
-    code?: string
-    requestId?: string
-    reason?: 're-authorize'
-    credentialId?: string
-  }
-}
-
-export type GetProcessRunSignOffAttachmentsError =
-  GetProcessRunSignOffAttachmentsErrors[keyof GetProcessRunSignOffAttachmentsErrors]
-
-export type GetProcessRunSignOffAttachmentsResponses = {
-  /**
-   * What a run’s sign-off attaches to its pull request and Slack post.
-   */
-  200: {
-    attachments: Array<{
-      evidenceId: string
-      projectId: string
-      kind: 'screenshot' | 'recording' | 'file' | 'link'
-      name: string
-      mediaType?: string
-      /**
-       * Where its file downloads from; absent for a link.
-       */
-      downloadPath?: string
-      /**
-       * A walkthrough a person gave as a link.
-       */
-      url?: string
-    }>
-    /**
-     * The run has not ended: an attachment can be left out of its sign-off.
-     */
-    canRemove: boolean
-  }
-}
-
-export type GetProcessRunSignOffAttachmentsResponse =
-  GetProcessRunSignOffAttachmentsResponses[keyof GetProcessRunSignOffAttachmentsResponses]
-
-export type RemoveProcessRunSignOffAttachmentData = {
-  body?: never
-  path: {
-    runId: string
-    evidenceId: string
-  }
-  query?: never
-  url: '/api/v1/process-runs/{runId}/sign-off/attachments/{evidenceId}'
-}
-
-export type RemoveProcessRunSignOffAttachmentErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string
-    code?: string
-    requestId?: string
-    reason?: 're-authorize'
-    credentialId?: string
-  }
-  /**
-   * Default Response
-   */
-  404: {
-    error: string
-    code?: string
-    requestId?: string
-    reason?: 're-authorize'
-    credentialId?: string
-  }
-}
-
-export type RemoveProcessRunSignOffAttachmentError =
-  RemoveProcessRunSignOffAttachmentErrors[keyof RemoveProcessRunSignOffAttachmentErrors]
-
-export type RemoveProcessRunSignOffAttachmentResponses = {
-  /**
-   * Default Response
-   */
-  200: ProcessRun
-}
-
-export type RemoveProcessRunSignOffAttachmentResponse =
-  RemoveProcessRunSignOffAttachmentResponses[keyof RemoveProcessRunSignOffAttachmentResponses]
 
 export type AttachProcessRunPullRequestData = {
   body: {
@@ -68450,6 +69433,11 @@ export type GetProcessGroupPlanResponses = {
         notReady: Array<StoryReadinessProblem>
         warnings?: Array<StoryPlanWarning>
         built?: Array<StoryPlanBuilt>
+        builtChecked?: {
+          ref: string
+          sha: string
+          at: number
+        }
       }
       featureChanges?: Array<{
         featureId: string
@@ -68569,6 +69557,11 @@ export type DecideProcessGroupPlanResponses = {
         notReady: Array<StoryReadinessProblem>
         warnings?: Array<StoryPlanWarning>
         built?: Array<StoryPlanBuilt>
+        builtChecked?: {
+          ref: string
+          sha: string
+          at: number
+        }
       }
       featureChanges?: Array<{
         featureId: string
@@ -68683,6 +69676,11 @@ export type ReplanProcessGroupPlanLegResponses = {
         notReady: Array<StoryReadinessProblem>
         warnings?: Array<StoryPlanWarning>
         built?: Array<StoryPlanBuilt>
+        builtChecked?: {
+          ref: string
+          sha: string
+          at: number
+        }
       }
       featureChanges?: Array<{
         featureId: string
@@ -68799,6 +69797,11 @@ export type RemoveProcessGroupPlanLegResponses = {
         notReady: Array<StoryReadinessProblem>
         warnings?: Array<StoryPlanWarning>
         built?: Array<StoryPlanBuilt>
+        builtChecked?: {
+          ref: string
+          sha: string
+          at: number
+        }
       }
       featureChanges?: Array<{
         featureId: string
@@ -68914,6 +69917,11 @@ export type RunApprovedProcessGroupPlanLegsResponses = {
         notReady: Array<StoryReadinessProblem>
         warnings?: Array<StoryPlanWarning>
         built?: Array<StoryPlanBuilt>
+        builtChecked?: {
+          ref: string
+          sha: string
+          at: number
+        }
       }
       featureChanges?: Array<{
         featureId: string
@@ -72893,589 +73901,6 @@ export type BringInProcessGroupPushedCommitsResponses = {
 
 export type BringInProcessGroupPushedCommitsResponse =
   BringInProcessGroupPushedCommitsResponses[keyof BringInProcessGroupPushedCommitsResponses]
-
-export type RemoveProcessGroupSignOffAttachmentData = {
-  body?: never
-  path: {
-    groupRunId: string
-    evidenceId: string
-  }
-  query?: never
-  url: '/api/v1/process-group-runs/{groupRunId}/sign-off/attachments/{evidenceId}'
-}
-
-export type RemoveProcessGroupSignOffAttachmentErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string
-    code?: string
-    requestId?: string
-    reason?: 're-authorize'
-    credentialId?: string
-  }
-  /**
-   * Default Response
-   */
-  404: {
-    error: string
-    code?: string
-    requestId?: string
-    reason?: 're-authorize'
-    credentialId?: string
-  }
-}
-
-export type RemoveProcessGroupSignOffAttachmentError =
-  RemoveProcessGroupSignOffAttachmentErrors[keyof RemoveProcessGroupSignOffAttachmentErrors]
-
-export type RemoveProcessGroupSignOffAttachmentResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    groupRunId: string
-    title: string
-    status: ProcessRunStatus
-    /**
-     * The group waits for its one decision.
-     */
-    canDecide: boolean
-    reviewHandoff?: {
-      /**
-       * The sign-off shows it: offered now, or posted already.
-       */
-      offered: boolean
-      /**
-       * The shared output’s label.
-       */
-      label?: string
-      /**
-       * The post, word for word, as it goes out.
-       */
-      text?: string
-      channel?: {
-        kind: 'channel' | 'thread'
-        /**
-         * The channel’s name, once Slack named it.
-         */
-        name?: string
-        /**
-         * The channel’s link, or the watched thread’s.
-         */
-        permalink: string
-      }
-      /**
-       * Why it cannot be posted now; empty when it can, or once it was.
-       */
-      problems: Array<string>
-      /**
-       * The files that go with the post — each file its text names in backticks or cites by its reference, attached to the one message — before it is posted and after.
-       */
-      attachments?: Array<{
-        /**
-         * The name its text cites and it is attached under.
-         */
-        name: string
-        mediaType?: string
-        /**
-         * The store it is filed in.
-         */
-        projectId: string
-        /**
-         * The filed item it is.
-         */
-        evidenceId: string
-        /**
-         * Where its bytes are downloaded, relative to /api/v1.
-         */
-        downloadPath: string
-      }>
-      posted?: {
-        /**
-         * The conversation id it was posted in.
-         */
-        channel: string
-        ts: string
-        permalink: string
-        postedAt: string
-        /**
-         * The person posted it in Slack themselves and gave its link: nothing was sent.
-         */
-        byHand?: true
-        /**
-         * What came of moving each of its tickets to the group’s in-review status, in the order linked; absent when the group names none.
-         */
-        inReviewMoves?: Array<{
-          ticketKey: string
-          /**
-           * When the move was last tried.
-           */
-          at: string
-          move: {
-            moved: boolean
-            /**
-             * The status it was to move to.
-             */
-            status: string
-            /**
-             * The status it left, when it moved.
-             */
-            from?: string
-            /**
-             * One line: moved, or there already.
-             */
-            detail?: string
-            /**
-             * Why it was not moved.
-             */
-            error?: string
-          }
-          /**
-           * The ticket tracker refused the move: trying it again is offered.
-           */
-          canRetry: boolean
-        }>
-      }
-      edit?: {
-        /**
-         * The written output, else its template filled with what is known so far.
-         */
-        text: string
-        /**
-         * It is the template filled in, not the written output.
-         */
-        draft: boolean
-        template?: {
-          /**
-           * The note’s name.
-           */
-          label: string
-          noteId: string
-          /**
-           * The group whose note it is.
-           */
-          groupId?: string
-          /**
-           * The project whose note it is.
-           */
-          projectId?: string
-        }
-      }
-      inReviewPlan?: {
-        /**
-         * Every ticket the work takes, each of which posting moves.
-         */
-        ticketKeys: Array<string>
-        /**
-         * The group’s in-review status: what posting moves the ticket to, unless `warning` says why not.
-         */
-        status?: string
-        /**
-         * Why posting will not move the ticket, and how to have it moved, in a sentence.
-         */
-        warning?: string
-      }
-      delivery:
-        | 'ready'
-        | 'manual-only'
-        | 'failed'
-        | 'uncertain'
-        | 'posted'
-        | 'manual-confirmed'
-        | 'blocked'
-      deliveryDetail?: string
-      review?: {
-        id: string
-        by: 'person'
-        at: number
-        note?: string
-        decision?:
-          | {
-              decidedBy: 'person'
-              decidedVia: ProcessPersonDecisionVia
-            }
-          | {
-              decidedBy: 'agent'
-              decidedVia: 'tool'
-              toolName: string
-              chatContextId: string
-            }
-          | {
-              decidedBy: 'manager'
-              decidedVia: 'manager'
-              toolName: string
-              chatContextId: string
-            }
-          | DelegatedDecision
-          | {
-              decidedBy: 'process'
-              decidedVia: 'process'
-            }
-        legs: {
-          [key: string]: ProcessGroupHandoffLeg
-        }
-        held: {
-          [key: string]: number
-        }
-        delivery?: {
-          outcome: 'delivered' | 'failed' | 'skipped'
-          channel?: string
-          detail?: string
-          at: number
-        }
-        observations: {
-          [key: string]: ProcessGroupHandoffObservation
-        }
-        status: 'awaiting-review' | 'complete'
-        completedAt?: number
-      }
-    }
-    /**
-     * A pull request failed and can be tried again.
-     */
-    canRetry: boolean
-    /**
-     * A pull request failed because someone else pushed to its branch: `bringInProcessGroupPushedCommits` brings their commits in, then tries it again.
-     */
-    canBringInPushed: boolean
-    /**
-     * Outputs can still be changed.
-     */
-    canEditOutputs: boolean
-    tickets: Array<ExternalRef>
-    ticketPost: {
-      /**
-       * A ticket connection is bound to the project, or the group, so its tickets can be written at all.
-       */
-      connectionBound: boolean
-      tickets: Array<{
-        provider: string
-        externalId: string
-        title?: string
-        url?: string
-        /**
-         * Approving writes here: its comment, its move, or both.
-         */
-        posts: boolean
-        /**
-         * What stops the post, or its comment while the ticket still moves.
-         */
-        why?: string
-      }>
-      /**
-       * The comment, word for word. Absent when no ticket gets one.
-       */
-      comment?: string
-      /**
-       * The move made on each ticket that moves. Absent when no ticket moves.
-       */
-      transition?: string
-      /**
-       * Why the story's own tickets are left out, when they are.
-       */
-      waiting?: string
-    }
-    repos: Array<{
-      legId: string
-      projectId: string
-      title: string
-      status: ProcessGroupLegStatus
-      runId?: string
-      branch?: string
-      baseRef?: string
-      /**
-       * The proof its sign-off shows: outputs and walkthrough filings left out.
-       */
-      evidence: Array<FiledReviewEvidence>
-      pullRequest: {
-        /**
-         * Where it stands: `to-open` before approving, `opened` or `failed` after.
-         */
-        state:
-          | 'waiting'
-          | 'unread'
-          | 'to-open'
-          | 'left-out'
-          | 'opening'
-          | 'opened'
-          | 'failed'
-          | 'by-hand'
-          | 'merged'
-        /**
-         * Its title, split out of its PR Text.
-         */
-        title?: string
-        /**
-         * Why this repo gets none.
-         */
-        leftOut?: string
-        files?: Array<string>
-        generated?: Array<string>
-        url?: string
-        /**
-         * Where to open it by hand, on a host with no API.
-         */
-        compareUrl?: string
-        error?: string
-        /**
-         * Its push was refused because someone else pushed to its published branch: `bringInProcessGroupPushedCommits` brings their commits in.
-         */
-        moved?: true
-        /**
-         * A person opened it and attached it at the sign-off: approving merges it as it stands, never squashed or force-pushed.
-         */
-        adopted?: true
-      }
-      ticketPost?: {
-        /**
-         * A ticket connection is bound to the project, or the group, so its tickets can be written at all.
-         */
-        connectionBound: boolean
-        tickets: Array<{
-          provider: string
-          externalId: string
-          title?: string
-          url?: string
-          /**
-           * Approving writes here: its comment, its move, or both.
-           */
-          posts: boolean
-          /**
-           * What stops the post, or its comment while the ticket still moves.
-           */
-          why?: string
-        }>
-        /**
-         * The comment, word for word. Absent when no ticket gets one.
-         */
-        comment?: string
-        /**
-         * The move made on each ticket that moves. Absent when no ticket moves.
-         */
-        transition?: string
-        /**
-         * Why the story's own tickets are left out, when they are.
-         */
-        waiting?: string
-      }
-      /**
-       * What a leg’s run still leaves for the person at the sign-off.
-       */
-      leftForYou: {
-        /**
-         * Its final report’s "Needs you" items nobody has settled.
-         */
-        needsYou: number
-        /**
-         * Its story’s code-review follow-ups still pending.
-         */
-        followUps: number
-        /**
-         * Changes approved on its run that have not started: approving waits until they start or are withdrawn.
-         */
-        changes: number
-      }
-      /**
-       * Its run waits for other work before its proof.
-       */
-      wait?: {
-        /**
-         * Every entry it waits for, by label.
-         */
-        waitsFor: Array<string>
-        /**
-         * Those not on the base yet.
-         */
-        waitingOn: Array<string>
-        /**
-         * When it stopped at its wait step, while it waits there.
-         */
-        since?: number
-        /**
-         * How the wait was settled, once it was.
-         */
-        settled?: 'on-base' | 'continued' | 'dropped'
-      }
-      /**
-       * Its work branch holds commits its open pull request does not: publish again before Complete.
-       */
-      unpublished?: true
-      /**
-       * While it waits at its own sign-off: where its branch under review stands against its base, read off the request and kept briefly (`unknown` while first read).
-       */
-      baseStanding?: {
-        state: 'clean' | 'behind' | 'conflicts' | 'unknown'
-        baseRef: string
-        baseSha?: string
-        headSha?: string
-        behindBy?: number
-        files?: Array<string>
-        pushed?: {
-          commits: number
-          sha: string
-        }
-        readAt: number
-      }
-      /**
-       * What the sign-off shows of `baseStanding`: a badge, a sentence, a warning beside Approve, and the resolve step when it calls for one.
-       */
-      baseStandingView?: {
-        state: 'clean' | 'behind' | 'conflicts' | 'unknown'
-        badge: string
-        text: string
-        approveWarning?: string
-        resolve?: {
-          label: string
-          detail: string
-        }
-        pushed?: {
-          text: string
-          bringIn: {
-            label: string
-            detail: string
-          }
-        }
-        proof?: {
-          sha: string
-          text: string
-          stale?: string
-        }
-      }
-      /**
-       * Offered while it waits at its own sign-off with no open pull request: attaching one a person opened, which approving then merges as it stands.
-       */
-      attachPullRequest?: {
-        label: string
-        detail: string
-      }
-      /**
-       * While it waits at its own sign-off: why its open pull request was not brought up to the base it brought in. Reading the sign-off tries it again once a minute has passed.
-       */
-      republishFailed?: string
-    }>
-    outputs: Array<SignOffOutputView>
-    goingLive: ProcessGroupGoingLive
-    /**
-     * Whether a person records the group's work at sign-off: the group's own signOffRecording capability. False: show no recording area and ask for no Loom link.
-     */
-    recordingRequired: boolean
-    recording: TicketRecording
-    attachments: Array<{
-      evidenceId: string
-      projectId: string
-      kind: 'screenshot' | 'recording' | 'file' | 'link'
-      name: string
-      mediaType?: string
-      /**
-       * Where its file downloads from; absent for a link.
-       */
-      downloadPath?: string
-      /**
-       * A walkthrough a person gave as a link.
-       */
-      url?: string
-    }>
-    /**
-     * What every leg still leaves for the person, added up.
-     */
-    leftForYou: {
-      needsYou: number
-      followUps: number
-      changes: number
-      /**
-       * Nothing is left on any leg.
-       */
-      clean: boolean
-    }
-    /**
-     * Complete: every pull request merged by its host, conflicting legs resolved first, then the ticket moved. Offered only while every leg still to merge has its pull request open.
-     */
-    complete?: {
-      /**
-       * How many pull requests it merges.
-       */
-      pullRequests: number
-      /**
-       * Every ticket the group story takes, each of which it moves, in the order linked.
-       */
-      ticketKeys?: Array<string>
-      /**
-       * The status the tickets move to: the group's merged-ticket status, else its binding's sign-off move.
-       */
-      moveTo?: string
-      /**
-       * A Complete was asked and the group run is carrying it out.
-       */
-      completing?: true
-      /**
-       * While completing: the legs being resolved before the merge, by leg id.
-       */
-      resolving?: Array<string>
-      /**
-       * A person held the final steps: nothing is approved or merged until `resumeProcessGroupRunComplete`.
-       */
-      held?: true
-      /**
-       * The legs whose branch holds work their pull request does not, by leg id: Complete is refused until each is published again.
-       */
-      unpublished?: Array<string>
-    }
-    /**
-     * It was cancelled and `reviveProcessGroupRun` takes it back up.
-     */
-    canRevive: boolean
-    demo?: {
-      groupRunId: string
-      /**
-       * The one branch name, the same in every repo.
-       */
-      branch: string
-      note: string
-      by: 'person' | 'agent'
-      startedAt: number
-      state: 'building' | 'ready' | 'stale' | 'failed' | 'stopped'
-      legs: Array<{
-        legId: string
-        projectId: string
-        /**
-         * `stale`: ready, but its pull request moved past what it was built on. `stopped`: stopped by a person or a restart.
-         */
-        status: 'waiting' | 'building' | 'ready' | 'failed' | 'stopped' | 'stale'
-        /**
-         * Its pull request’s head, else its work branch’s tip.
-         */
-        builtOn?: string
-        /**
-         * The published work it was built from; once that moves it is stale.
-         */
-        workSha?: string
-        tip?: string
-        /**
-         * What the demo adds, in its agent’s words.
-         */
-        adds?: string
-        /**
-         * How to use it while recording.
-         */
-        howTo?: string
-        /**
-         * The checks that passed.
-         */
-        checks?: Array<string>
-        error?: string
-        /**
-         * The repos a waiting one waits for.
-         */
-        waitsFor?: Array<string>
-      }>
-    }
-  }
-}
-
-export type RemoveProcessGroupSignOffAttachmentResponse =
-  RemoveProcessGroupSignOffAttachmentResponses[keyof RemoveProcessGroupSignOffAttachmentResponses]
 
 export type GetProcessGroupRunTicketUpdateData = {
   body?: never
@@ -78275,6 +78700,38 @@ export type ListStopsResponses = {
          */
         escalated: boolean
       }
+      /**
+       * The cause it shares with other stops, asked as one.
+       */
+      causeKey?: string
+    }>
+    causes: Array<{
+      key: string
+      kind: ProcessStopCauseKind
+      detail: string
+      projectId: string
+      leadRunId: string
+      leadRootRunId: string
+      runIds: Array<string>
+      investigation?: {
+        state: 'looking' | 'found'
+        startedAt: number
+        endedAt?: number
+      }
+      fault?: {
+        key: string
+        text: string
+        seen: number
+      }
+      /**
+       * What the lead’s manager spent looking into it.
+       */
+      spentUsd: number
+      /**
+       * The spend limit of the lead’s manager.
+       */
+      budgetUsd?: number
+      answers: Array<SupervisorAnswer>
     }>
   }
 }
@@ -82256,6 +82713,101 @@ export type RewriteProcessRunOutputResponses = {
 
 export type RewriteProcessRunOutputResponse =
   RewriteProcessRunOutputResponses[keyof RewriteProcessRunOutputResponses]
+
+export type GetProcessRunSignOffEvidenceData = {
+  body?: never
+  path: {
+    runId: string
+  }
+  query?: never
+  url: '/api/v1/process-runs/{runId}/sign-off/evidence'
+}
+
+export type GetProcessRunSignOffEvidenceErrors = {
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type GetProcessRunSignOffEvidenceError =
+  GetProcessRunSignOffEvidenceErrors[keyof GetProcessRunSignOffEvidenceErrors]
+
+export type GetProcessRunSignOffEvidenceResponses = {
+  /**
+   * Default Response
+   */
+  200: SignOffEvidenceListing
+}
+
+export type GetProcessRunSignOffEvidenceResponse =
+  GetProcessRunSignOffEvidenceResponses[keyof GetProcessRunSignOffEvidenceResponses]
+
+export type RevealProcessRunSignOffEvidenceData = {
+  body?: never
+  path: {
+    runId: string
+  }
+  query?: never
+  url: '/api/v1/process-runs/{runId}/sign-off/evidence/reveal'
+}
+
+export type RevealProcessRunSignOffEvidenceErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type RevealProcessRunSignOffEvidenceError =
+  RevealProcessRunSignOffEvidenceErrors[keyof RevealProcessRunSignOffEvidenceErrors]
+
+export type RevealProcessRunSignOffEvidenceResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    /**
+     * The folder, `~` expanded, its filed evidence copied in.
+     */
+    folder: string
+  }
+}
+
+export type RevealProcessRunSignOffEvidenceResponse =
+  RevealProcessRunSignOffEvidenceResponses[keyof RevealProcessRunSignOffEvidenceResponses]
 
 export type GetProjectDesignData = {
   body?: never
@@ -96736,6 +97288,529 @@ export type GetProjectCheckHostConsentResponses = {
 
 export type GetProjectCheckHostConsentResponse =
   GetProjectCheckHostConsentResponses[keyof GetProjectCheckHostConsentResponses]
+
+export type ListProjectMachineToolsData = {
+  body?: never
+  path: {
+    projectId: string
+  }
+  query?: never
+  url: '/api/v1/projects/{projectId}/machine-tools'
+}
+
+export type ListProjectMachineToolsErrors = {
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type ListProjectMachineToolsError =
+  ListProjectMachineToolsErrors[keyof ListProjectMachineToolsErrors]
+
+export type ListProjectMachineToolsResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    owner:
+      | {
+          kind: 'project'
+          projectId: string
+        }
+      | {
+          kind: 'group'
+          groupId: string
+        }
+    rows: Array<{
+      toolId: 'xcode' | 'iosSimulatorRuntime' | 'androidSdkPlatform' | 'jdk'
+      name: string
+      why: string
+      usedBy: Array<string>
+      have?: string
+      needed?: string
+      state: 'up-to-date' | 'out-of-date' | 'required-by-store' | 'comes-with' | 'not-installed'
+      requiredBy?: string
+      requiredFrom?: string
+      noticeCode?: string
+      comesWith?: string
+      updateKind?: 'app-store' | 'command'
+      command?: string
+      hint?: string
+    }>
+    updates: Array<{
+      id: string
+      toolId: 'xcode' | 'iosSimulatorRuntime' | 'androidSdkPlatform' | 'jdk'
+      name: string
+      owner:
+        | {
+            kind: 'project'
+            projectId: string
+          }
+        | {
+            kind: 'group'
+            groupId: string
+          }
+      projectIds: Array<string>
+      kind: 'app-store' | 'command'
+      from?: string
+      to?: string
+      storeUrl?: string
+      storeName?: string
+      command?: string
+      status: 'waiting-for-you' | 'updating' | 'checking' | 'done' | 'failed'
+      percent?: number
+      lastLine?: string
+      found?: string
+      error?: string
+      checks?: Array<{
+        projectId: string
+        check: string
+        label: string
+        status: 'passed' | 'failed' | 'error' | 'skipped' | 'not-detected' | 'refused' | 'running'
+        summary: string
+      }>
+      askedBy: 'person' | 'agent'
+      startedAt: number
+      updatedAt: number
+      endedAt?: number
+    }>
+    probedAt: number
+  }
+}
+
+export type ListProjectMachineToolsResponse =
+  ListProjectMachineToolsResponses[keyof ListProjectMachineToolsResponses]
+
+export type ListGroupMachineToolsData = {
+  body?: never
+  path: {
+    groupId: string
+  }
+  query?: never
+  url: '/api/v1/groups/{groupId}/machine-tools'
+}
+
+export type ListGroupMachineToolsErrors = {
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type ListGroupMachineToolsError =
+  ListGroupMachineToolsErrors[keyof ListGroupMachineToolsErrors]
+
+export type ListGroupMachineToolsResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    owner:
+      | {
+          kind: 'project'
+          projectId: string
+        }
+      | {
+          kind: 'group'
+          groupId: string
+        }
+    rows: Array<{
+      toolId: 'xcode' | 'iosSimulatorRuntime' | 'androidSdkPlatform' | 'jdk'
+      name: string
+      why: string
+      usedBy: Array<string>
+      have?: string
+      needed?: string
+      state: 'up-to-date' | 'out-of-date' | 'required-by-store' | 'comes-with' | 'not-installed'
+      requiredBy?: string
+      requiredFrom?: string
+      noticeCode?: string
+      comesWith?: string
+      updateKind?: 'app-store' | 'command'
+      command?: string
+      hint?: string
+    }>
+    updates: Array<{
+      id: string
+      toolId: 'xcode' | 'iosSimulatorRuntime' | 'androidSdkPlatform' | 'jdk'
+      name: string
+      owner:
+        | {
+            kind: 'project'
+            projectId: string
+          }
+        | {
+            kind: 'group'
+            groupId: string
+          }
+      projectIds: Array<string>
+      kind: 'app-store' | 'command'
+      from?: string
+      to?: string
+      storeUrl?: string
+      storeName?: string
+      command?: string
+      status: 'waiting-for-you' | 'updating' | 'checking' | 'done' | 'failed'
+      percent?: number
+      lastLine?: string
+      found?: string
+      error?: string
+      checks?: Array<{
+        projectId: string
+        check: string
+        label: string
+        status: 'passed' | 'failed' | 'error' | 'skipped' | 'not-detected' | 'refused' | 'running'
+        summary: string
+      }>
+      askedBy: 'person' | 'agent'
+      startedAt: number
+      updatedAt: number
+      endedAt?: number
+    }>
+    probedAt: number
+  }
+}
+
+export type ListGroupMachineToolsResponse =
+  ListGroupMachineToolsResponses[keyof ListGroupMachineToolsResponses]
+
+export type UpdateProjectMachineToolData = {
+  body?: never
+  path: {
+    projectId: string
+    toolId: string
+  }
+  query?: never
+  url: '/api/v1/projects/{projectId}/machine-tools/{toolId}/update'
+}
+
+export type UpdateProjectMachineToolErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type UpdateProjectMachineToolError =
+  UpdateProjectMachineToolErrors[keyof UpdateProjectMachineToolErrors]
+
+export type UpdateProjectMachineToolResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    id: string
+    toolId: 'xcode' | 'iosSimulatorRuntime' | 'androidSdkPlatform' | 'jdk'
+    name: string
+    owner:
+      | {
+          kind: 'project'
+          projectId: string
+        }
+      | {
+          kind: 'group'
+          groupId: string
+        }
+    projectIds: Array<string>
+    kind: 'app-store' | 'command'
+    from?: string
+    to?: string
+    storeUrl?: string
+    storeName?: string
+    command?: string
+    status: 'waiting-for-you' | 'updating' | 'checking' | 'done' | 'failed'
+    percent?: number
+    lastLine?: string
+    found?: string
+    error?: string
+    checks?: Array<{
+      projectId: string
+      check: string
+      label: string
+      status: 'passed' | 'failed' | 'error' | 'skipped' | 'not-detected' | 'refused' | 'running'
+      summary: string
+    }>
+    askedBy: 'person' | 'agent'
+    startedAt: number
+    updatedAt: number
+    endedAt?: number
+  }
+}
+
+export type UpdateProjectMachineToolResponse =
+  UpdateProjectMachineToolResponses[keyof UpdateProjectMachineToolResponses]
+
+export type UpdateGroupMachineToolData = {
+  body?: never
+  path: {
+    groupId: string
+    toolId: string
+  }
+  query?: never
+  url: '/api/v1/groups/{groupId}/machine-tools/{toolId}/update'
+}
+
+export type UpdateGroupMachineToolErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type UpdateGroupMachineToolError =
+  UpdateGroupMachineToolErrors[keyof UpdateGroupMachineToolErrors]
+
+export type UpdateGroupMachineToolResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    id: string
+    toolId: 'xcode' | 'iosSimulatorRuntime' | 'androidSdkPlatform' | 'jdk'
+    name: string
+    owner:
+      | {
+          kind: 'project'
+          projectId: string
+        }
+      | {
+          kind: 'group'
+          groupId: string
+        }
+    projectIds: Array<string>
+    kind: 'app-store' | 'command'
+    from?: string
+    to?: string
+    storeUrl?: string
+    storeName?: string
+    command?: string
+    status: 'waiting-for-you' | 'updating' | 'checking' | 'done' | 'failed'
+    percent?: number
+    lastLine?: string
+    found?: string
+    error?: string
+    checks?: Array<{
+      projectId: string
+      check: string
+      label: string
+      status: 'passed' | 'failed' | 'error' | 'skipped' | 'not-detected' | 'refused' | 'running'
+      summary: string
+    }>
+    askedBy: 'person' | 'agent'
+    startedAt: number
+    updatedAt: number
+    endedAt?: number
+  }
+}
+
+export type UpdateGroupMachineToolResponse =
+  UpdateGroupMachineToolResponses[keyof UpdateGroupMachineToolResponses]
+
+export type OpenMachineToolStoreAgainData = {
+  body?: never
+  path: {
+    updateId: string
+  }
+  query?: never
+  url: '/api/v1/machine-tool-updates/{updateId}/open-store'
+}
+
+export type OpenMachineToolStoreAgainErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type OpenMachineToolStoreAgainError =
+  OpenMachineToolStoreAgainErrors[keyof OpenMachineToolStoreAgainErrors]
+
+export type OpenMachineToolStoreAgainResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    id: string
+    toolId: 'xcode' | 'iosSimulatorRuntime' | 'androidSdkPlatform' | 'jdk'
+    name: string
+    owner:
+      | {
+          kind: 'project'
+          projectId: string
+        }
+      | {
+          kind: 'group'
+          groupId: string
+        }
+    projectIds: Array<string>
+    kind: 'app-store' | 'command'
+    from?: string
+    to?: string
+    storeUrl?: string
+    storeName?: string
+    command?: string
+    status: 'waiting-for-you' | 'updating' | 'checking' | 'done' | 'failed'
+    percent?: number
+    lastLine?: string
+    found?: string
+    error?: string
+    checks?: Array<{
+      projectId: string
+      check: string
+      label: string
+      status: 'passed' | 'failed' | 'error' | 'skipped' | 'not-detected' | 'refused' | 'running'
+      summary: string
+    }>
+    askedBy: 'person' | 'agent'
+    startedAt: number
+    updatedAt: number
+    endedAt?: number
+  }
+}
+
+export type OpenMachineToolStoreAgainResponse =
+  OpenMachineToolStoreAgainResponses[keyof OpenMachineToolStoreAgainResponses]
 
 export type GetProjectCheckTurnData = {
   body?: never

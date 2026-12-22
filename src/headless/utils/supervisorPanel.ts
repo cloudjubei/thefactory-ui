@@ -6,6 +6,8 @@ import type { ProcessIntegrationMode, ProcessManagerInterventionCard } from 'the
 
 import { fullAutoCards } from './fullAutoCard'
 import { stopFindingOfManager, stopFindingOfPlan } from './stopFinding'
+import { supervisorCauseAsks } from './supervisorCauseAsk'
+import type { ScopeCauseAsk } from './supervisorCauseAskTypes'
 import {
   SUPERVISOR_ACTION_DID,
   SUPERVISOR_ACTION_WHY,
@@ -120,15 +122,20 @@ function askView(
  * The supervisor panel of a scope: its switch — the person's pick while it is
  * on its way, else the record's — what it did, newest first, as the per-run manager's "Handled" cards, each stop
  * it hands over with its answers ready, the recommended one first and the
- * trigger named when full auto handed it over, and full auto's own cards,
- * an undo on its way read as done. Pure.
+ * trigger named when full auto handed it over — the stops of runs sharing a
+ * cause asked as one card per cause instead — and full auto's own cards, an
+ * undo on its way read as done. Pure.
  */
 export function supervisorPanelView(
   record: SupervisorRecord | undefined,
   stops: readonly ScopeStop[],
   picks: SupervisorPanelPicks = {},
+  causes: readonly ScopeCauseAsk[] = [],
 ): SupervisorPanelView {
   const enabled = picks.enabled ?? record?.enabled ?? false
+  const each = stops.flatMap((stop) => askView(stop, record?.actions ?? []) ?? [])
+  const causeAsks = supervisorCauseAsks(causes, stops, each)
+  const grouped = new Set(causeAsks.flatMap((c) => c.runs.map((r) => r.runId)))
   return {
     enabled,
     switchLabel: SUPERVISOR_PANEL_COPY.switchLabel,
@@ -137,7 +144,8 @@ export function supervisorPanelView(
       .filter((a) => a.kind !== 'asked' && a.kind !== 'full-auto')
       .sort((a, b) => b.at - a.at)
       .map(actionView),
-    asks: stops.flatMap((stop) => askView(stop, record?.actions ?? []) ?? []),
+    asks: each.filter((ask) => !grouped.has(ask.runId)),
+    causeAsks,
     fullAuto: fullAutoCards(record?.actions, picks.undoing),
   }
 }

@@ -7,6 +7,7 @@ import type {
 
 import {
   runStopFinding,
+  stopEvidenceView,
   stopFindingOfManager,
   stopFindingOfPayload,
   stopFindingOfPlan,
@@ -60,7 +61,15 @@ describe('stopFindingOfManager', () => {
       detail: ASK.recommendation,
       readyAnswer: 'Retry on Sonnet',
       options: ['Wait for credits'],
-      evidence: [{ kind: 'step', ref: 'checks', label: 'Checks, attempt 2' }],
+      evidence: [
+        {
+          kind: 'step',
+          ref: 'checks',
+          label: 'Checks, attempt 2',
+          head: 'Checks, attempt 2',
+          lines: ['checks'],
+        },
+      ],
     })
   })
 
@@ -70,10 +79,35 @@ describe('stopFindingOfManager', () => {
       lead: STOP_FINDING_COPY.lead['already-built'],
       line: BUILT.dropSuggestion,
       evidence: [
-        { kind: 'commit', ref: '3ebadba8', label: '3ebadba8' },
-        { kind: 'file', ref: 'src/queue/queueTypes.ts', label: 'src/queue/queueTypes.ts' },
+        { kind: 'commit', ref: '3ebadba8', label: '3ebadba8', head: '3ebadba8', lines: [] },
+        {
+          kind: 'file',
+          ref: 'src/queue/queueTypes.ts',
+          label: 'src/queue/queueTypes.ts',
+          head: 'src/queue/queueTypes.ts',
+          lines: [],
+        },
       ],
     })
+  })
+
+  it('opens a piece of evidence on what it points at: its words when the finding read them, else where it is', () => {
+    const [chip] = stopFindingOfManager({
+      ...BUILT,
+      evidence: [
+        { kind: 'commit', ref: 'c1', label: 'dev @ c1', lines: ['Pricing', '2026-12-03'] },
+      ],
+    }).evidence
+    expect(chip).toEqual({
+      kind: 'commit',
+      ref: 'c1',
+      label: 'dev @ c1',
+      head: 'dev @ c1',
+      lines: ['Pricing', '2026-12-03'],
+    })
+    expect(stopEvidenceView({ kind: 'file', ref: 'a.ts:3', label: 'a.ts' }).lines).toEqual([
+      'a.ts:3',
+    ])
   })
 })
 

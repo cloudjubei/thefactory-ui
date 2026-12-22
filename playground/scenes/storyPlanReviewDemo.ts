@@ -10,13 +10,18 @@ import {
   storyPlanReviewShows,
   storyPlanReviewStage,
   storyPlanReviewView,
+  withPlanBuiltKeep,
   withPlanQuestionAnswer,
   type StoryPlanDecision,
   type StoryPlanReview,
   type StoryPlanReviewFlash,
   type StoryPlanReviewStage,
 } from 'thefactory-ui/headless'
-import { planReviewReading, type PlanReviewAnswers } from './storyPlanReviewFixtures'
+import {
+  planReviewReading,
+  type PlanReviewAnswers,
+  type PlanReviewBuilt,
+} from './storyPlanReviewFixtures'
 
 /** Where a state starts: the story's size, its answers, and what the person has open or decided. */
 export type PlanReviewStart = {
@@ -28,7 +33,7 @@ export type PlanReviewStart = {
   noteOpen?: boolean
   ownOpen?: string[]
   stage?: Exclude<StoryPlanReviewStage, 'waiting'>
-  built?: boolean
+  built?: PlanReviewBuilt
 }
 
 const toggled = (set: ReadonlySet<string>, id: string, on: boolean) => {
@@ -41,7 +46,7 @@ const toggled = (set: ReadonlySet<string>, id: string, on: boolean) => {
 /** The story page's plan review over fixed sample data, every press working as the app's does. */
 export function useDemoStoryPlanReview(start: PlanReviewStart): StoryPlanReview {
   const [reading, setReading] = useState(() =>
-    planReviewReading(!!start.big, start.answers, !!start.built),
+    planReviewReading(!!start.big, start.answers, start.built ?? false),
   )
   const [only, setOnly] = useState(start.only ?? true)
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set(start.open))
@@ -100,6 +105,7 @@ export function useDemoStoryPlanReview(start: PlanReviewStart): StoryPlanReview 
     },
     answer: (questionId, answer) =>
       setReading((r) => withPlanQuestionAnswer(r, questionId, answer)),
+    keepBuilt: (featureId, keep) => setReading((r) => withPlanBuiltKeep(r, featureId, keep)),
     shows: (id, passes) => storyPlanReviewShows(view, id, only, passes),
     ...(view && only && view.hidden > 0
       ? { hiddenLine: STORY_PLAN_REVIEW_HIDDEN_LINE(view.hidden) }

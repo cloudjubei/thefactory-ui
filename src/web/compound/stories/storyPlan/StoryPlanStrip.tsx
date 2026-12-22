@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 
 import {
+  STORY_PLAN_GATE_COPY,
   STORY_PLAN_REJECT_CONFIRM,
   STORY_PLAN_REVIEW_COPY,
   STORY_PLAN_REVIEW_TARGET_ATTR,
@@ -9,8 +10,10 @@ import {
   type StoryPlanReviewButton,
 } from '../../../../headless'
 import { Button } from '../../../primitives/Button'
+import SegmentedControl from '../../../primitives/SegmentedControl'
 import { Switch } from '../../../primitives/Switch'
 import ParkNoteComposer from '../../process/ParkNoteComposer'
+import EvidenceChips from '../../supervisor/EvidenceChips'
 import { storyPlanToneColor } from './storyPlanRow'
 
 export type StoryPlanStripProps = {
@@ -76,9 +79,12 @@ function Decisions({ review }: { review: StoryPlanReview }) {
  * the planning run, and the gate's three answers, Request changes taking a
  * note for the planner; then what the plan does, as coloured counts that each
  * jump to their first item — already built first — and the switch showing
- * only what it changes; then each feature, or the story, the planner found
- * already built, with where. A decision shows at once as one quiet line, held
- * while it goes.
+ * only what it changes; then each feature, or the story, found already built
+ * — by the planner or the manager's check of the base — with where, its
+ * evidence as chips that open on what they point at, and a Drop it / Keep it
+ * switch, Drop it preselected, saved at once; then where the check looked.
+ * Approving drops each feature set to drop, with its evidence. A decision
+ * shows at once as one quiet line, held while it goes.
  * Native peer: `native/compound/stories/storyPlan/StoryPlanStrip`.
  */
 export default function StoryPlanStrip({ review, onOpenRun }: StoryPlanStripProps) {
@@ -185,13 +191,34 @@ export default function StoryPlanStrip({ review, onOpenRun }: StoryPlanStripProp
         </div>
       ) : null}
       {review.waiting && view && view.built.length > 0 ? (
-        <div className="flex flex-col gap-0.5">
+        <div className="flex flex-col gap-1.5">
           {view.built.map((row, i) => (
-            <span key={i} className="text-[12.5px] text-(--text-primary)">
-              <span className="font-semibold">{row.about}</span>{' '}
-              <span className="text-(--text-secondary)">— {row.evidence}</span>
-            </span>
+            <div key={row.featureId ?? `story-${i}`} className="flex flex-col gap-1">
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                <span className="text-[12.5px] text-(--text-primary)">
+                  <span className="font-semibold">{row.about}</span>{' '}
+                  <span className="text-(--text-secondary)">— {row.evidence}</span>
+                </span>
+                {row.featureId ? (
+                  <SegmentedControl
+                    size="sm"
+                    className="ml-auto"
+                    ariaLabel={`${STORY_PLAN_GATE_COPY.dropOrKeep}: ${row.about}`}
+                    value={row.drop ? 'drop' : 'keep'}
+                    onChange={(v) => review.keepBuilt(row.featureId!, v === 'keep')}
+                    options={[
+                      { value: 'drop', label: STORY_PLAN_GATE_COPY.dropIt },
+                      { value: 'keep', label: STORY_PLAN_GATE_COPY.keepIt },
+                    ]}
+                  />
+                ) : null}
+              </div>
+              <EvidenceChips evidence={row.chips} />
+            </div>
           ))}
+          {view.builtChecked ? (
+            <span className="text-[11.5px] text-(--text-muted)">{view.builtChecked}</span>
+          ) : null}
         </div>
       ) : null}
       {review.error ? (

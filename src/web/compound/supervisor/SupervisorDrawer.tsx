@@ -24,6 +24,7 @@ import LaunchManagerChip from '../chat/LaunchManagerChip'
 import { ManagerOutcomeCardView, type ManagerCardLinks } from '../chat/ManagerCards'
 import FullAutoCard from './FullAutoCard'
 import SupervisorAskCard from './SupervisorAskCard'
+import SupervisorCauseCard from './SupervisorCauseCard'
 import SupervisorMemoryList from './SupervisorMemoryList'
 import SupervisorQueueList from './SupervisorQueueList'
 
@@ -255,19 +256,29 @@ export default function SupervisorDrawer({
         className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto bg-(--surface-base) p-3"
       >
         {tab === 'asks' && view ? (
-          view.asks.length === 0 ? (
+          view.asks.length === 0 && view.causeAsks.length === 0 ? (
             <span className="px-0.5 py-1.5 text-[13px] text-(--text-secondary)">
               {SUPERVISOR_DRAWER_COPY.noAsks}
             </span>
           ) : (
-            view.asks.map((ask) => (
-              <SupervisorAskCard
-                key={ask.key}
-                ask={ask}
-                {...(onOpenRun ? { onOpenRun } : {})}
-                {...(onAnswer ? { onAnswer } : {})}
-              />
-            ))
+            <>
+              {view.causeAsks.map((cause) => (
+                <SupervisorCauseCard
+                  key={cause.key}
+                  cause={cause}
+                  {...(onOpenRun ? { onOpenRun } : {})}
+                  {...(onAnswer ? { onAnswer } : {})}
+                />
+              ))}
+              {view.asks.map((ask) => (
+                <SupervisorAskCard
+                  key={ask.key}
+                  ask={ask}
+                  {...(onOpenRun ? { onOpenRun } : {})}
+                  {...(onAnswer ? { onAnswer } : {})}
+                />
+              ))}
+            </>
           )
         ) : null}
         {tab === 'queue' ? (

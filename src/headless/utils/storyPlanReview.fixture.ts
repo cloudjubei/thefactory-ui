@@ -107,6 +107,7 @@ export function storyPlanReviewOf(
     flash: undefined,
     jump: noop,
     answer: noop,
+    keepBuilt: noop,
     shows: (featureId, passes) => storyPlanReviewShows(view, featureId, only, passes),
     ...(only && view.hidden > 0 ? { hiddenLine: STORY_PLAN_REVIEW_HIDDEN_LINE(view.hidden) } : {}),
     error: null,

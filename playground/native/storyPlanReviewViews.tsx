@@ -95,7 +95,7 @@ function Row({
 }
 
 /** The mobile story screen as the app lays it out, its plan reviewed in place, over fixed sample data. */
-function StoryScreen({ start }: { start: PlanReviewStart }) {
+export function StoryScreen({ start }: { start: PlanReviewStart }) {
   const { theme } = useNativeTheme()
   const review = useDemoStoryPlanReview(start)
   const features = planReviewFeatures(!!start.big)
