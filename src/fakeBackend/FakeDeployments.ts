@@ -28,6 +28,8 @@ import {
   fakeAttempt,
   fakeEndedRun,
   fakeRecipe,
+  FAKE_BUILD_NOW,
+  FAKE_VERSION_NOW,
 } from './fixtures/deployments'
 import { FAKE_GROUP_ID, MEMBERS } from './fixtures/projects'
 import {
@@ -76,6 +78,24 @@ const NEEDS: Record<DeploymentStep['kind'], Array<keyof DeploymentStep>> = {
   merge: ['from', 'branch'],
   'publish-npm': [],
   'bump-dependents': ['branch'],
+  'bump-version': ['branch'],
+}
+
+function fakeVersionAbove(version: string, current: string): boolean {
+  const a = version.split('.').map(Number)
+  const b = current.split('.').map(Number)
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const diff = (a[i] ?? 0) - (b[i] ?? 0)
+    if (diff !== 0) return diff > 0
+  }
+  return false
+}
+
+function fakeNextPatch(version: string): string {
+  const parts = version.split('.').map(Number)
+  while (parts.length < 3) parts.push(0)
+  parts[parts.length - 1]! += 1
+  return parts.join('.')
 }
 
 const waits = (step: DeploymentStep) => step.kind === 'wait-ci' || step.kind === 'wait-deploy'
@@ -116,7 +136,11 @@ export function fakeRecipeProblems(steps: readonly DeploymentStep[]): string[] {
           problems.push(`${at}: "${need.url}" is not an http or https url.`)
       }
     }
-    if ((step.kind === 'push' || step.kind === 'merge') && step.branch) placed.add(step.branch)
+    if (
+      (step.kind === 'push' || step.kind === 'merge' || step.kind === 'bump-version') &&
+      step.branch
+    )
+      placed.add(step.branch)
     if (waits(step) && step.branch && !placed.has(step.branch)) {
       problems.push(
         `${at}: waits on ${step.branch}, but no push or merge before it puts anything there.`,
@@ -270,6 +294,16 @@ export class FakeDeployments {
     const run = this._runs.get(runId)
     if (run) this._deployed(run)
     return run
+  }
+
+  /** Show a built file in Finder: the fake answers only for a file the step recorded. */
+  revealOutput(runId: string, stepId: string, path: string): { revealed: true } | undefined {
+    const run = this._runs.get(runId)
+    const recorded = run?.steps[stepId]?.attempts.some((a) =>
+      a.outputs?.some((file) => file.path === path),
+    )
+    if (!recorded) return undefined
+    return { revealed: true }
   }
 
   log(runId: string, stepId: string, attempt: number | undefined) {
@@ -467,6 +501,57 @@ export class FakeDeployments {
     return run
   }
 
+  /** Answer the version ask: bump to the versions picked, or with none build the current ones again. */
+  answerVersion(
+    runId: string,
+    body: { stepId: string; versions?: Array<{ label: string; version: string }> },
+    refuse: Refuse,
+  ): DeploymentRun {
+    const run = this._active(runId, refuse)
+    const pending = run.pendingVersion
+    if (run.status !== 'awaiting-confirmation' || pending?.stepId !== body.stepId) {
+      return refuse(409, 'That step is not asking which version this build is.')
+    }
+    const picks = body.versions
+    if (picks) {
+      const problems = pending.targets.flatMap((t) => {
+        const version = picks.find((p) => p.label === t.label)?.version
+        if (!version) return [`${t.label} needs a version.`]
+        if (!/^\d+(\.\d+)*$/.test(version))
+          return [`${t.label}: A version is numbers with dots, such as 5.16.14.`]
+        return fakeVersionAbove(version, t.version)
+          ? []
+          : [`${t.label}: The version must be greater than ${t.version}.`]
+      })
+      if (problems.length > 0) refuse(400, problems.join(' '))
+    }
+    run.decisions.push({
+      action: picks ? 'bump' : 'keep-version',
+      stepId: body.stepId,
+      decidedBy: 'person',
+      decidedVia: 'web',
+      ...(picks ? { versions: picks } : {}),
+      at: this._at(run),
+    })
+    delete run.pendingVersion
+    const step = run.recipe.steps[run.cursor]!
+    this._pass(run, step)
+    run.steps[step.id]!.attempts.at(-1)!.versions = pending.targets.map((t) => {
+      const to = picks?.find((p) => p.label === t.label)?.version
+      return {
+        label: t.label,
+        from: t.version,
+        to: to ?? t.version,
+        buildFrom: t.build,
+        buildTo: to ? t.nextBuild : t.build,
+      }
+    })
+    run.cursor += 1
+    run.status = 'running'
+    this._walk(run)
+    return run
+  }
+
   retry(runId: string, body: { stepId: string }, refuse: Refuse): DeploymentRun {
     const run = this._failedAt(runId, body.stepId, refuse)
     delete run.pendingSkip
@@ -540,6 +625,7 @@ export class FakeDeployments {
     })
     delete run.pendingConfirmation
     delete run.pendingSkip
+    delete run.pendingVersion
     delete run.signIn
     const state = step ? run.steps[step.id] : undefined
     if (state && (state.status === 'running' || state.status === 'waiting')) {
@@ -778,6 +864,23 @@ export class FakeDeployments {
           branch: step.branch!,
           sha: FAKE_DEPLOY_SHA,
           commits: FAKE_PENDING_COMMITS,
+        }
+        return
+      }
+      if (step.kind === 'bump-version' && state.attempts.length === 0) {
+        state.status = 'waiting'
+        run.status = 'awaiting-confirmation'
+        run.pendingVersion = {
+          stepId: step.id,
+          branch: step.branch!,
+          targets: (step.targets ?? []).map((t) => ({
+            label: t.label,
+            version: FAKE_VERSION_NOW,
+            build: FAKE_BUILD_NOW,
+            next: fakeNextPatch(FAKE_VERSION_NOW),
+            nextBuild: FAKE_BUILD_NOW + 1,
+          })),
+          askedAt: this._at(run),
         }
         return
       }

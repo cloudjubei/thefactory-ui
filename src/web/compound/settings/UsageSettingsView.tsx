@@ -3,6 +3,7 @@ import type { UsageRange } from 'thefactory-tools/types'
 
 import { USAGE_RANGE_OPTIONS, USAGE_TEXT } from '../../../headless/utils/usagePageConstants'
 import { usageRangeLabel } from '../../../headless/utils/usagePage'
+import type { UseProviderBilling } from '../../../headless/hooks/useProviderBilling'
 import type {
   UsageBreakdownBy,
   UsagePageView,
@@ -13,6 +14,7 @@ import type {
 import SegmentedControl from '../../primitives/SegmentedControl'
 import Spinner from '../../primitives/Spinner'
 import { CHIP_PILL_NEUTRAL } from '../chips/pillStyles'
+import { ProviderBillingBlock } from './ProviderBillingBlock'
 
 export interface UsageSettingsViewProps {
   /** The page worded from the last view read; `undefined` before the first lands. */
@@ -31,6 +33,11 @@ export interface UsageSettingsViewProps {
   onOpenClis?: () => void
   /** The reasons start open. */
   defaultUnpricedOpen?: boolean
+  /** The Provider billing block under the table; left out without it. */
+  providerBilling?: Pick<
+    UseProviderBilling,
+    'rows' | 'pulling' | 'errors' | 'save' | 'pull' | 'remove'
+  >
 }
 
 const PLAN_DOT = {
@@ -56,8 +63,16 @@ function UsageTable({ table }: { table: UsageTableView }) {
         <tbody>
           {table.rows.map((row) => (
             <tr key={row.key}>
-              <td className={`${cell} whitespace-normal text-(--text-primary)`}>{row.name}</td>
-              <td className={`${cell} text-(--text-primary)`}>{row.billed}</td>
+              <td
+                className={`${cell} whitespace-normal ${row.outside ? 'text-(--text-secondary)' : 'text-(--text-primary)'}`}
+              >
+                {row.name}
+              </td>
+              <td
+                className={`${cell} ${row.outside ? 'text-(--text-secondary)' : 'text-(--text-primary)'}`}
+              >
+                {row.billed}
+              </td>
               <td className={`${cell} text-(--text-secondary)`}>{row.included}</td>
               <td className={`${cell} text-(--text-secondary)`}>{row.calls}</td>
               <td className={cell}>
@@ -94,6 +109,7 @@ export default function UsageSettingsView({
   error,
   onOpenClis,
   defaultUnpricedOpen = false,
+  providerBilling,
 }: UsageSettingsViewProps) {
   const [unpricedOpen, setUnpricedOpen] = useState(defaultUnpricedOpen)
   return (
@@ -190,7 +206,21 @@ export default function UsageSettingsView({
             <div className="flex flex-col gap-1 rounded-[10px] border border-(--status-working-soft-border) bg-(--status-working-soft-bg) px-3 py-2.5 text-xs text-(--status-working-soft-fg)">
               <strong>{USAGE_TEXT.unpricedTitle}</strong>
               {page.unpriced.reasons.map((line) => (
-                <span key={line}>• {line}</span>
+                <span key={line.reason}>
+                  • {line.text}
+                  {line.reason === 'no-plan-set' && onOpenClis ? (
+                    <>
+                      {' · '}
+                      <button
+                        type="button"
+                        className="border-0 bg-transparent p-0 text-xs text-(--accent-primary) hover:underline"
+                        onClick={onOpenClis}
+                      >
+                        {USAGE_TEXT.setPlans}
+                      </button>
+                    </>
+                  ) : null}
+                </span>
               ))}
             </div>
           ) : null}
@@ -212,6 +242,7 @@ export default function UsageSettingsView({
               <UsageTable table={page.table} />
             )}
           </div>
+          {providerBilling ? <ProviderBillingBlock billing={providerBilling} /> : null}
         </div>
       ) : !error && !computing ? (
         <p className="m-0 text-sm text-(--text-muted)">{USAGE_TEXT.reading}</p>

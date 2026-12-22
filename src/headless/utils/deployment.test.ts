@@ -34,6 +34,10 @@ import {
   deploymentStages,
   deploymentStepBody,
   deploymentStepEditorViews,
+  deploymentOutputFiles,
+  deploymentVersionAskView,
+  deploymentVersionAnswer,
+  deploymentRevealKey,
   deploymentStepLines,
   deploymentStepRows,
   deploymentStepState,
@@ -282,6 +286,157 @@ describe('deploymentStepRows', () => {
     expect(deploymentStepRows(run.recipe.steps, { run, now: T0 }).some((r) => r.current)).toBe(
       false,
     )
+  })
+})
+
+describe('the files a build step built', () => {
+  const APK = {
+    path: 'app/build/outputs/apk/covisionTest/release/app-covisionTest-release.apk',
+    absolutePath:
+      '/rt/deployments/covision-android/repo/app/build/outputs/apk/covisionTest/release/app-covisionTest-release.apk',
+    sizeBytes: 146_800_640,
+    modifiedAt: T0,
+  }
+  const IPA = { ...APK, path: 'build/Covision.ipa', sizeBytes: 52_000_000 }
+
+  it('names each file, its size in words, and keeps its path to show it by', () => {
+    expect(deploymentOutputFiles({ startedAt: T0, logBytes: 0, outputs: [APK, IPA] })).toEqual([
+      { path: APK.path, name: 'app-covisionTest-release.apk', size: '140 MB' },
+      { path: 'build/Covision.ipa', name: 'Covision.ipa', size: '49.6 MB' },
+    ])
+    expect(deploymentOutputFiles({ startedAt: T0, logBytes: 0 })).toEqual([])
+    expect(deploymentOutputFiles(undefined)).toEqual([])
+  })
+
+  it('shows them under a done step only, from its last attempt', () => {
+    const run = runAt(3, 'running')
+    run.steps.release!.attempts[0]!.outputs = [APK]
+    const rows = deploymentStepRows(run.recipe.steps, { run, now: T0 + MIN })
+    expect(rows[2]!.outputs.map((f) => f.name)).toEqual(['app-covisionTest-release.apk'])
+    expect(rows[1]!.outputs).toEqual([])
+    const failed = runAt(2, 'failed', { status: 'failed' })
+    failed.steps.release!.attempts[0]!.outputs = [APK]
+    expect(deploymentStepRows(failed.recipe.steps, { run: failed, now: T0 })[2]!.outputs).toEqual(
+      [],
+    )
+    expect(deploymentStepRows(OSC_STEPS, { now: T0 })[2]!.outputs).toEqual([])
+  })
+
+  it('keys a file’s Finder state by its run, step and path', () => {
+    expect(deploymentRevealKey('run-1', 'test-apk', 'out/a.apk')).toBe('run-1:test-apk:out/a.apk')
+  })
+})
+
+describe('the version ask', () => {
+  const BUMP_STEPS = [
+    { id: 'checkout', kind: 'checkout' as const, branch: 'dev' },
+    {
+      id: 'bump',
+      kind: 'bump-version' as const,
+      branch: 'dev',
+      optional: true as const,
+      targets: [
+        {
+          label: 'App',
+          file: 'app/build.gradle',
+          versionKey: 'versionName',
+          buildKey: 'versionCode',
+          format: 'gradle' as const,
+        },
+      ],
+    },
+    { id: 'build', kind: 'command' as const, command: './gradlew assembleRelease' },
+  ]
+  const asking = (
+    targets = [{ label: 'App', version: '5.16.13', build: 115, next: '5.16.14', nextBuild: 116 }],
+  ) =>
+    runAt(
+      1,
+      'waiting',
+      {
+        status: 'awaiting-confirmation',
+        pendingVersion: { stepId: 'bump', branch: 'dev', targets, askedAt: T0 },
+      },
+      { version: 1, steps: BUMP_STEPS, updatedAt: T0 },
+    )
+
+  it('asks which version this build is, the next patch offered and the build going up by one', () => {
+    const run = asking()
+    expect(deploymentVersionAskView(run)).toEqual({
+      stepId: 'bump',
+      question: 'Which version is this build?',
+      targets: [{ label: 'App', current: '5.16.13', proposed: '5.16.14', build: '115 → 116' }],
+      stop: 'Stop the deployment',
+    })
+    const view = deploymentRunView(run, T0)
+    expect(view.versionAsk?.stepId).toBe('bump')
+    expect(deploymentStepBody(view, view.steps[1]!)).toBe('version')
+    expect(view.steps[1]).toMatchObject({ state: 'needs', tags: ['Optional', 'You confirm'] })
+    expect(deploymentVersionAskView(runAt(1, 'running'))).toBeUndefined()
+  })
+
+  it('names its buttons by the versions typed, and holds the bump while one is not valid', () => {
+    const view = deploymentVersionAskView(asking())!
+    expect(deploymentVersionAnswer(view, { App: '5.16.14' })).toEqual({
+      bump: 'Bump to 5.16.14 and build',
+      keep: 'Build 5.16.13 again',
+      problems: {},
+      versions: [{ label: 'App', version: '5.16.14' }],
+    })
+    expect(deploymentVersionAnswer(view, {})).toMatchObject({
+      bump: 'Bump to 5.16.14 and build',
+      versions: [{ label: 'App', version: '5.16.14' }],
+    })
+    expect(deploymentVersionAnswer(view, { App: '5.16.13' })).toEqual({
+      bump: 'Bump to 5.16.13 and build',
+      keep: 'Build 5.16.13 again',
+      problems: { App: 'The version must be greater than 5.16.13.' },
+    })
+    expect(deploymentVersionAnswer(view, { App: '5.16' })).toMatchObject({
+      problems: { App: 'The version must be greater than 5.16.13.' },
+    })
+    expect(deploymentVersionAnswer(view, { App: 'next' })).toMatchObject({
+      problems: { App: 'A version is numbers with dots, such as 5.16.14.' },
+    })
+  })
+
+  it('words its buttons for several targets at once', () => {
+    const view = deploymentVersionAskView(
+      asking([
+        { label: 'Events', version: '3.0.8', build: 125, next: '3.0.9', nextBuild: 126 },
+        { label: 'Onsite', version: '5.16.6', build: 101, next: '5.16.7', nextBuild: 102 },
+      ]),
+    )!
+    expect(deploymentVersionAnswer(view, {})).toMatchObject({
+      bump: 'Bump to 3.0.9 and 5.16.7 and build',
+      keep: 'Build 3.0.8 and 5.16.6 again',
+    })
+  })
+
+  it('answers at once: a bump goes on with the step, building the current version passes it', () => {
+    const run = asking()
+    const bumped = applyDeploymentAction(
+      run,
+      { kind: 'answer-version', runId: run.id, stepId: 'bump', bump: true },
+      T0,
+    )
+    expect(bumped.status).toBe('running')
+    expect(bumped.pendingVersion).toBeUndefined()
+    expect(bumped.steps.bump!.status).toBe('running')
+    const kept = applyDeploymentAction(
+      run,
+      { kind: 'answer-version', runId: run.id, stepId: 'bump', bump: false },
+      T0,
+    )
+    expect(kept.steps.bump!.status).toBe('passed')
+    expect(kept.cursor).toBe(2)
+    expect(
+      applyDeploymentAction(
+        run,
+        { kind: 'answer-version', runId: run.id, stepId: 'build', bump: true },
+        T0,
+      ),
+    ).toBe(run)
   })
 })
 
@@ -1210,6 +1365,26 @@ describe('deploymentStepLines', () => {
     startedAt: T0,
     logBytes: 0,
     ...over,
+  })
+
+  it('shows what a bump did to the version and build, one line per target', () => {
+    const app = { label: 'App', from: '5.16.13', to: '5.16.14', buildFrom: 115, buildTo: 116 }
+    expect(deploymentStepLines(at({ versions: [app] }))).toEqual([
+      { kind: 'version', text: '5.16.13 → 5.16.14 (code 116)', quiet: false },
+    ])
+    expect(
+      deploymentStepLines(
+        at({
+          versions: [
+            { ...app, label: 'Events' },
+            { label: 'Onsite', from: '5.16.6', to: '5.16.6', buildFrom: 101, buildTo: 101 },
+          ],
+        }),
+      ),
+    ).toEqual([
+      { kind: 'version', text: 'Events: 5.16.13 → 5.16.14 (code 116)', quiet: false },
+      { kind: 'version', text: 'Onsite: 5.16.6 built again (code 101)', quiet: true },
+    ])
   })
 
   it('shows nothing for a step that watches nothing', () => {

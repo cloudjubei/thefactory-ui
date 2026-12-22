@@ -3,6 +3,7 @@ import type { UsageScopeView, UsageViewPlan, UsageViewRow } from 'thefactory-too
 
 import {
   usageBreakdownOptions,
+  usageDay,
   usageEffectiveBreakdown,
   usageEffectiveScope,
   usageMoney,
@@ -102,6 +103,7 @@ describe('usageMoney', () => {
 
 describe('usageRangeLabel', () => {
   it('names each range', () => {
+    expect(usageRangeLabel('1d')).toBe('1 day')
     expect(usageRangeLabel('7d')).toBe('7 days')
     expect(usageRangeLabel('all')).toBe('All time')
   })
@@ -207,6 +209,12 @@ describe('usagePageView tiles', () => {
     )
   })
 
+  it('says no plan renewed in the last 24 hours when 1 day charged none', () => {
+    const totals = { ...view().totals, planFeesMicroUSD: 0 }
+    const tile = usagePageView(view({ range: '1d', bucket: 'hour', totals }), 'kind', {}).tiles[2]
+    expect(tile).toMatchObject({ value: '$0', sub: 'no renewal in the last 24 hours' })
+  })
+
   it('names overage past what plans include under the included tile', () => {
     const totals = { ...view().totals, overageListValueMicroUSD: 37 * M }
     expect(usagePageView(view({ totals }), 'kind', {}).tiles[3]?.sub).toBe(
@@ -265,6 +273,22 @@ describe('usagePageView plans', () => {
     ])
   })
 
+  it('says when a cancelled plan ends, and until when a paused one is paused', () => {
+    const plans = [
+      plan({ activeTo: '2026-12-27', endsOn: '2026-12-27', renewDay: 27 }),
+      plan({
+        credentialId: 'c2',
+        activeTo: '2026-12-27',
+        endsOn: '2026-12-27',
+        resumesOn: '2027-01-27',
+      }),
+    ]
+    expect(usagePageView(view({ plans }), 'kind', {}).plans.map((c) => c.text)).toEqual([
+      'Claude Code · Ultra (was Max 20x) · $200 on the 27th · set by you · ends 27 Dec',
+      'Claude Code · Ultra (was Max 20x) · $200 a month · set by you · paused until 27 Jan',
+    ])
+  })
+
   it('names an LLM config plan by its label, and a plan set by hand by its billing', () => {
     const p = plan({
       cli: undefined,
@@ -300,9 +324,9 @@ describe('usagePageView unpriced', () => {
       calls: 14,
       count: '14 calls',
       reasons: [
-        '9 × on a sign-in with no plan set',
-        '4 × sign-in unreadable, plan not known',
-        '1 × model missing from the price table',
+        { reason: 'no-plan-set', text: '9 × on a sign-in with no plan set' },
+        { reason: 'sign-in-unreadable', text: '4 × sign-in unreadable, plan not known' },
+        { reason: 'no-price', text: '1 × model missing from the price table' },
       ],
     })
   })
@@ -404,8 +428,32 @@ describe('usagePageView table', () => {
       firstColumn: 'Day',
       rows: [{ name: '1 day ago' }, { name: 'Today' }],
     })
+    const hours = view({
+      range: '1d',
+      bucket: 'hour',
+      overTime: [
+        row('2026-12-21T12:00:00.000Z', 1, 0, 1),
+        row('2026-12-21T13:00:00.000Z', 1, 0, 1),
+        row('2026-12-21T14:00:00.000Z', 1, 0, 1),
+      ],
+    })
+    expect(usagePageView(hours, 'time', {}).table).toMatchObject({
+      firstColumn: 'Hour',
+      rows: [{ name: '2 hours ago' }, { name: '1 hour ago' }, { name: 'This hour' }],
+    })
     const months = view({ bucket: 'month', overTime: [row('2026-12-01', 1, 0, 1)] })
     expect(usagePageView(months, 'time', {}).table.rows[0]?.name).toBe('This month')
+  })
+
+  it('adds what a provider billed past Overseer’s own calls as its own row, with no calls', () => {
+    const byKind = [row('chat', 96, 0, 9_800), row('not-through-overseer:anthropic', 230, 0, 0)]
+    expect(usagePageView(view({ byKind }), 'kind', {}).table.rows.at(-1)).toMatchObject({
+      name: 'Not made through Overseer (from Anthropic)',
+      billed: '$230',
+      included: '—',
+      calls: '—',
+      outside: true,
+    })
   })
 
   it('reads the kind split when the project split is asked for in a project scope', () => {
@@ -418,5 +466,13 @@ describe('usagePageView table', () => {
     const v = view({ totals, byKind: [], overTime: [row('2026-12-14', 0, 0, 0)] })
     expect(usagePageView(v, 'kind', {})).toMatchObject({ empty: true, table: { rows: [] } })
     expect(usagePageView(v, 'time', {}).table.rows).toEqual([])
+  })
+})
+
+describe('usageDay', () => {
+  it('names a day by its date and short month, with the year when it is not today’s', () => {
+    expect(usageDay('2026-09-04')).toBe('4 Sep')
+    expect(usageDay('2026-09-04', '2026-12-21')).toBe('4 Sep')
+    expect(usageDay('2025-09-04', '2026-12-21')).toBe('4 Sep 2025')
   })
 })

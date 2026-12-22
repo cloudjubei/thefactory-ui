@@ -138,6 +138,24 @@ describe('captureHelp — keys', () => {
   })
 })
 
+describe('captureHelp — a provider billing key', () => {
+  it.each([
+    ['cursor', 'cursor.com › Team settings › Admin API'],
+    ['anthropic', 'console.anthropic.com › Admin keys'],
+    ['openai', 'platform.openai.com › Admin keys'],
+  ])('says where a %s admin key comes from, as Provider billing does', (provider, where) => {
+    const billing = capture({ provider: 'billing-key', preset: provider })
+    expect(helpFor(billing)?.steps.join(' ')).toContain(where)
+  })
+
+  it('follows the provider the user picks', () => {
+    const billing = capture({ provider: 'billing-key', preset: 'cursor' })
+    expect(helpFor(billing, { provider: 'openai' })?.steps.join(' ')).toContain(
+      'platform.openai.com',
+    )
+  })
+})
+
 describe('captureHelp — every link and step', () => {
   const all = [
     helpFor(capture({ preset: 'jira' })),
@@ -149,6 +167,9 @@ describe('captureHelp — every link and step', () => {
     helpFor(capture({ provider: 'llm-key', preset: 'openai' })),
     helpFor(capture({ provider: 'llm-key', preset: 'xai' })),
     helpFor(capture({ provider: 'llm-key', preset: 'deepseek' })),
+    helpFor(capture({ provider: 'billing-key', preset: 'cursor' })),
+    helpFor(capture({ provider: 'billing-key', preset: 'anthropic' })),
+    helpFor(capture({ provider: 'billing-key', preset: 'openai' })),
   ]
 
   it('opens over https only', () => {

@@ -104,6 +104,16 @@ import type {
   GetCliAgentRunResponse,
   GetUsageViewData,
   GetUsageViewResponse,
+  AddProviderBillingKeyData,
+  AddProviderBillingKeyResponse,
+  ListProviderBillingKeysData,
+  ListProviderBillingKeysResponse,
+  PullProviderBillingKeyData,
+  PullProviderBillingKeyResponse,
+  RemoveProviderBillingKeyData,
+  RemoveProviderBillingKeyResponse,
+  ListUncoveredSignInsData,
+  ListUncoveredSignInsResponse,
   GetDbHealthData,
   GetDbDockerDiskData,
   GetDbDockerDiskResponse,
@@ -185,6 +195,8 @@ import type {
   ListCliAgentRunSummariesData,
   ListCliAgentRunSummariesResponse,
   ListCliAuthCachesData,
+  UpdateCliAuthCacheData,
+  UpdateCliAuthCacheResponse,
   ListCliAuthCachesResponse,
   ListCliCapabilityScorecardsData,
   ListCliCapabilityScorecardsResponse,
@@ -445,6 +457,7 @@ import { FakeDeployments } from './FakeDeployments'
 import { FakeGroupRuns } from './FakeGroupRuns'
 import { FakeTicketInbox } from './FakeTicketInbox'
 import { FakeProviderSignIns } from './FakeProviderSignIns'
+import { FakeProviderBillingKeys } from './FakeProviderBillingKeys'
 import { FakeBackendSocket } from './FakeBackendSocket'
 import { FakeRemoteBrowsers } from './FakeRemoteBrowsers'
 import { FakeSupervisors } from './FakeSupervisors'
@@ -543,10 +556,6 @@ const READS: readonly FakeRoute[] = [
     activeRunnerKind: 'api',
     activeLlmConfigId: API_CONFIG.id,
   })),
-  read<ListCliAuthCachesData, ListCliAuthCachesResponse>(
-    '/api/v1/cli-auth-caches',
-    () => FAKE_CLI_AUTH_CACHES,
-  ),
   read<GetActiveCliStateData, GetActiveCliStateResponse>(
     '/api/v1/cli-configs/active',
     () => FAKE_CLI_STATE,
@@ -712,8 +721,9 @@ const READS: readonly FakeRoute[] = [
   read<GetUserSettingData, GetUserSettingResponse>('/api/v1/settings/{key}', () => ({
     value: null,
   })),
-  read<GetUsageViewData, GetUsageViewResponse>('/api/v1/usage', ({ query }) =>
-    fakeUsageView(query.get('scope'), query.get('range')),
+  read<ListUncoveredSignInsData, ListUncoveredSignInsResponse>(
+    '/api/v1/usage/uncovered-sign-ins',
+    () => [],
   ),
   read<GetStorageUsageData, GetStorageUsageResponse>(
     '/api/v1/storage-usage',
@@ -1355,6 +1365,26 @@ function deploymentRoutes(fake: FakeDeployments): FakeRoute[] {
     },
     {
       method: 'POST',
+      path: '/api/v1/deployments/{runId}/steps/{stepId}/outputs/reveal',
+      answer: ({ params, body, missing }) =>
+        fake.revealOutput(
+          params.runId ?? '',
+          params.stepId ?? '',
+          (body as { path?: string }).path ?? '',
+        ) ?? missing('That file is not one this step built.'),
+    },
+    {
+      method: 'POST',
+      path: '/api/v1/deployments/{runId}/version',
+      answer: ({ params, body, refuse }) =>
+        fake.answerVersion(
+          params.runId ?? '',
+          body as { stepId: string; versions?: Array<{ label: string; version: string }> },
+          refuse,
+        ),
+    },
+    {
+      method: 'POST',
       path: '/api/v1/deployments/{runId}/confirm',
       answer: ({ params, body, refuse }) => fake.confirm(params.runId ?? '', step(body), refuse),
     },
@@ -1781,13 +1811,72 @@ function scopeMemoryRoutes(memories: FakeScopeMemories): FakeRoute[] {
   ]
 }
 
+function providerBillingRoutes(keys: FakeProviderBillingKeys): FakeRoute[] {
+  return [
+    read<GetUsageViewData, GetUsageViewResponse>('/api/v1/usage', ({ query }) =>
+      fakeUsageView(query.get('scope'), query.get('range'), keys.rows()),
+    ),
+    read<ListProviderBillingKeysData, ListProviderBillingKeysResponse>(
+      '/api/v1/usage/provider-billing-keys',
+      () => keys.list(),
+    ),
+    write<AddProviderBillingKeyData, AddProviderBillingKeyResponse>(
+      '/api/v1/usage/provider-billing-keys',
+      ({ body, refuse }) => keys.add(body as AddProviderBillingKeyData['body'], refuse),
+    ),
+    write<PullProviderBillingKeyData, PullProviderBillingKeyResponse>(
+      '/api/v1/usage/provider-billing-keys/{id}/pull',
+      ({ params, missing }) => keys.pull(params.id ?? '', missing),
+    ),
+    remove<RemoveProviderBillingKeyData, RemoveProviderBillingKeyResponse>(
+      '/api/v1/usage/provider-billing-keys/{id}',
+      ({ params, missing }) => keys.remove(params.id ?? '', missing),
+    ),
+  ]
+}
+
+type FakeCliSignIn = ListCliAuthCachesResponse[number]
+
+/**
+ * The fake's CLI sign-ins, with the plans saved on them: a plan edit sets or
+ * clears the plan, and a cover (`coverFrom`) writes `coveredFrom` on the plan,
+ * as the backend does when the period it reaches back is the current one.
+ */
+function cliSignInRoutes(): FakeRoute[] {
+  const signIns = new Map<string, FakeCliSignIn>(FAKE_CLI_AUTH_CACHES.map((c) => [c.id, c]))
+  return [
+    read<ListCliAuthCachesData, ListCliAuthCachesResponse>('/api/v1/cli-auth-caches', () => [
+      ...signIns.values(),
+    ]),
+    patch<UpdateCliAuthCacheData, UpdateCliAuthCacheResponse>(
+      '/api/v1/cli-auth-caches/{id}',
+      ({ params, body, missing }) => {
+        const signIn = signIns.get(params.id ?? '')
+        if (!signIn) return missing(`No fake CLI sign-in '${params.id}'.`)
+        const { plan, coverFrom } = body as UpdateCliAuthCacheData['body']
+        const { plan: held, ...rest } = signIn
+        const next: FakeCliSignIn =
+          plan === null
+            ? rest
+            : plan !== undefined
+              ? { ...rest, plan: plan as FakeCliSignIn['plan'] }
+              : held && coverFrom
+                ? { ...rest, plan: { ...held, coveredFrom: coverFrom } }
+                : signIn
+        signIns.set(signIn.id, next)
+        return next
+      },
+    ),
+  ]
+}
+
 /**
  * The route table one fake server answers from: every read, the tickets it
  * has shown, which start new for each table, the run-through's issues, which
  * start unanswered for each table, the deployments and the group runs, which start as seeded,
  * the browsers beside the chats, whose frames go out through `socket`, and the
  * work queues, supervisors and scope memories, which start as seeded, and the chats' files and
- * recordings, which start with none.
+ * recordings and the provider billing keys, which start with none.
  */
 export function fakeBackendRoutes(socket = new FakeBackendSocket()): readonly FakeRoute[] {
   const signIns = new FakeProviderSignIns()
@@ -1809,5 +1898,7 @@ export function fakeBackendRoutes(socket = new FakeBackendSocket()): readonly Fa
     ...supervisorRoutes(new FakeSupervisors()),
     ...scopeMemoryRoutes(new FakeScopeMemories()),
     ...chatAttachmentRoutes(attachments),
+    ...providerBillingRoutes(new FakeProviderBillingKeys(socket)),
+    ...cliSignInRoutes(),
   ]
 }

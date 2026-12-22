@@ -6,6 +6,7 @@ import type {
   DeploymentSignInNeed,
   DeploymentStep,
   DeploymentStepKind,
+  DeploymentVersionPick,
   ProcessDecisionClient,
 } from 'thefactory-tools/types'
 import type { ProcessStatusTone } from './processView'
@@ -183,12 +184,23 @@ export interface DeploymentStageView {
  * Slack message. Linked when there is somewhere to see it.
  */
 export interface DeploymentStepLineView {
-  kind: 'deploy' | 'slack'
+  kind: 'deploy' | 'slack' | 'version'
   text: string
   url?: string
   /** Still looking, or nothing to show: drawn quieter. */
   quiet: boolean
 }
+
+/** A file a build step built, as its line shows it: its name, size, and path to show it by. */
+export interface DeploymentOutputFileView {
+  /** Its path in the clone, as recorded: what showing it in Finder names. */
+  path: string
+  name: string
+  size: string
+}
+
+/** A built file pressed to show in Finder: shown at once, or why the host could not. */
+export type DeploymentRevealState = { shown: true } | { error: string }
 
 export interface DeploymentStepRowView {
   id: string
@@ -212,6 +224,8 @@ export interface DeploymentStepRowView {
   attempt: number
   /** What its last attempt saw of the deploy and the Slack message. */
   lines: DeploymentStepLineView[]
+  /** The files it built, once done. */
+  outputs: DeploymentOutputFileView[]
   /** The agent fixing it right now. */
   fixing?: DeploymentFixingView
   /** A project Overseer is starting for it right now. */
@@ -339,6 +353,33 @@ export interface DeploymentFailureView {
   hint: string
 }
 
+/** One target of a version ask: its version now, the one offered, and its build going up. */
+export interface DeploymentVersionAskTargetView {
+  label: string
+  current: string
+  proposed: string
+  /** The build number as it goes: "115 → 116". */
+  build: string
+}
+
+/** A bump-version step asking which version this build is. */
+export interface DeploymentVersionAskView {
+  stepId: string
+  question: string
+  targets: DeploymentVersionAskTargetView[]
+  stop: string
+}
+
+/** The answer the versions typed make: the buttons' words, why a version cannot go, and what a bump sends. */
+export interface DeploymentVersionAnswerView {
+  bump: string
+  keep: string
+  /** Why each target's version typed cannot be bumped to, by its label. */
+  problems: Readonly<Record<string, string>>
+  /** What a bump sends; absent while a version cannot go. */
+  versions?: DeploymentVersionPick[]
+}
+
 export interface DeploymentRunView {
   id: string
   projectId: string
@@ -359,6 +400,7 @@ export interface DeploymentRunView {
   canStop: boolean
   steps: DeploymentStepRowView[]
   confirm?: DeploymentConfirmView
+  versionAsk?: DeploymentVersionAskView
   failure?: DeploymentFailureView
   /** Why a stopped run ended, where it stopped. */
   stoppedAt?: string
@@ -444,6 +486,7 @@ export type DeploymentAction =
   | { kind: 'ask-carry-on'; runId: string; stepId: string }
   | { kind: 'carry-on'; runId: string; stepId: string }
   | { kind: 'stop'; runId: string }
+  | { kind: 'answer-version'; runId: string; stepId: string; bump: boolean }
 
 export interface DeploymentState {
   /** Each project's recipe; null when it has none, absent until read. */
@@ -461,6 +504,8 @@ export interface DeploymentState {
   pending: readonly DeploymentAction[]
   /** Output read so far, by `runId:stepId:attempt`. */
   logs: Readonly<Record<string, DeploymentLogState>>
+  /** Built files pressed to show in Finder, by `runId:stepId:path`. */
+  reveals: Readonly<Record<string, DeploymentRevealState>>
   /** The run whose Stop asks to be confirmed. */
   stopAsked?: string
   /** Runs seen going on here: they stay current once they end. */
@@ -479,6 +524,7 @@ export interface DeploymentState {
 /** What opens under a step of a run. */
 export type DeploymentStepBodyKind =
   | 'confirm'
+  | 'version'
   | 'failure'
   | 'carry-on-ask'
   | 'stopped'

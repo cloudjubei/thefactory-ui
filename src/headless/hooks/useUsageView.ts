@@ -1,17 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { UsageRange, UsageScopeView } from 'thefactory-tools/types'
+import type { UsageRange } from 'thefactory-tools/types'
 
 import { useApi } from '../api/ApiContext'
 import { useAuth } from '../api/AuthContext'
 import { extractErrorMessage } from '../api/errorMessage'
 import { getUsageView } from '../api/generated'
+import type { UsageView } from '../utils/providerBillingTypes'
 import { USAGE_LOAD_FAILED, USAGE_UPDATED_EVENT } from '../utils/usagePageConstants'
 import { onUsageChange } from './usageChangesStore'
 import { useOnWsReopen } from './useOnWsReopen'
 
 export type UseUsageView = {
   /** The last view read; kept while a newer one is worked out. `undefined` until the first lands. */
-  view: UsageScopeView | undefined
+  view: UsageView | undefined
   /** A read is running. */
   computing: boolean
   /** Why the last read failed, for the person to see. */
@@ -20,9 +21,9 @@ export type UseUsageView = {
 }
 
 /** One scope's usage over a range, as the backend works it out. `scope` is `all`, `project:<id>` or `group:<id>`. */
-export async function loadUsageView(scope: string, range: UsageRange): Promise<UsageScopeView> {
+export async function loadUsageView(scope: string, range: UsageRange): Promise<UsageView> {
   const res = await getUsageView({ query: { scope, range }, throwOnError: true })
-  return res.data as UsageScopeView
+  return res.data as UsageView
 }
 
 /**
@@ -33,7 +34,7 @@ export async function loadUsageView(scope: string, range: UsageRange): Promise<U
 export function useUsageView(scope: string, range: UsageRange): UseUsageView {
   const { ws } = useApi()
   const { token } = useAuth()
-  const [view, setView] = useState<UsageScopeView>()
+  const [view, setView] = useState<UsageView>()
   const [computing, setComputing] = useState(!!token)
   const [error, setError] = useState<string>()
   const latestRead = useRef(0)

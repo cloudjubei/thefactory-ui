@@ -4,6 +4,7 @@ import type { UsageRange } from 'thefactory-tools/types'
 
 import { USAGE_RANGE_OPTIONS, USAGE_TEXT } from '../../../headless/utils/usagePageConstants'
 import { usageRangeLabel } from '../../../headless/utils/usagePage'
+import type { UseProviderBilling } from '../../../headless/hooks/useProviderBilling'
 import type {
   UsageBreakdownBy,
   UsagePageView,
@@ -16,6 +17,7 @@ import { useNativeTheme } from '../../hooks/useNativeTheme'
 import SegmentedControl from '../../primitives/SegmentedControl'
 import Spinner from '../../primitives/Spinner'
 import { chipPillStyle, chipPillTextStyle } from '../chips/pillStyles'
+import { ProviderBillingBlock } from './ProviderBillingBlock'
 
 export interface UsageSettingsViewProps {
   /** The page worded from the last view read; `undefined` before the first lands. */
@@ -34,6 +36,11 @@ export interface UsageSettingsViewProps {
   onOpenClis?: () => void
   /** The reasons start open. */
   defaultUnpricedOpen?: boolean
+  /** The Provider billing block under the table; left out without it. */
+  providerBilling?: Pick<
+    UseProviderBilling,
+    'rows' | 'pulling' | 'errors' | 'save' | 'pull' | 'remove'
+  >
 }
 
 /** A switch too wide for a phone scrolls sideways rather than wrapping its options. */
@@ -78,10 +85,16 @@ function UsageRows({ table }: { table: UsageTableView }) {
             gap: nativeSpace[2],
           }}
         >
-          <Text style={{ fontSize: 13, color: theme.text.primary }}>{row.name}</Text>
+          <Text
+            style={{ fontSize: 13, color: row.outside ? theme.text.secondary : theme.text.primary }}
+          >
+            {row.name}
+          </Text>
           <Text style={small}>
-            <Text style={{ color: theme.text.primary }}>{row.billed}</Text> · {row.included} ·{' '}
-            {row.calls}
+            <Text style={{ color: row.outside ? theme.text.secondary : theme.text.primary }}>
+              {row.billed}
+            </Text>{' '}
+            · {row.included} · {row.calls}
           </Text>
           <View style={{ height: 6, borderRadius: 3, backgroundColor: theme.border.subtle }}>
             <View
@@ -117,6 +130,7 @@ export default function UsageSettingsView({
   error,
   onOpenClis,
   defaultUnpricedOpen = false,
+  providerBilling,
 }: UsageSettingsViewProps) {
   const { theme, status } = useNativeTheme()
   const [unpricedOpen, setUnpricedOpen] = useState(defaultUnpricedOpen)
@@ -262,8 +276,20 @@ export default function UsageSettingsView({
                 {USAGE_TEXT.unpricedTitle}
               </Text>
               {page.unpriced.reasons.map((line) => (
-                <Text key={line} style={{ fontSize: 12, color: status.working.softFg }}>
-                  • {line}
+                <Text key={line.reason} style={{ fontSize: 12, color: status.working.softFg }}>
+                  • {line.text}
+                  {line.reason === 'no-plan-set' && onOpenClis ? (
+                    <>
+                      {' · '}
+                      <Text
+                        accessibilityRole="link"
+                        onPress={onOpenClis}
+                        style={{ color: theme.accent.primary }}
+                      >
+                        {USAGE_TEXT.setPlans}
+                      </Text>
+                    </>
+                  ) : null}
                 </Text>
               ))}
             </View>
@@ -288,6 +314,7 @@ export default function UsageSettingsView({
               <UsageRows table={page.table} />
             )}
           </View>
+          {providerBilling ? <ProviderBillingBlock billing={providerBilling} /> : null}
         </View>
       ) : !error && !computing ? (
         <Text style={{ fontSize: 13, color: theme.text.muted }}>{USAGE_TEXT.reading}</Text>

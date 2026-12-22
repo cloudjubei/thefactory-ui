@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import type { DeploymentOutputEvent, DeploymentStep } from 'thefactory-tools/types'
+import type {
+  DeploymentOutputEvent,
+  DeploymentStep,
+  DeploymentVersionPick,
+} from 'thefactory-tools/types'
 import { isDeploymentRunActive } from 'thefactory-tools/utils'
 import { useApi } from '../api/ApiContext'
 import { useAuth } from '../api/AuthContext'
@@ -10,6 +14,7 @@ import {
   deploymentAgentFields,
   deploymentLogKey,
   deploymentRestartSkips,
+  deploymentRevealKey,
   deploymentRunView,
   deploymentSignInMet,
   deploymentValidSkips,
@@ -40,6 +45,7 @@ import type {
   DeploymentOwner,
   DeploymentReleaseInput,
   DeploymentReleasePick,
+  DeploymentRevealState,
   DeploymentRunRecord,
   DeploymentRunView,
   DeploymentState,
@@ -76,6 +82,12 @@ const ownerKey = (owner: DeploymentOwner): string =>
 export type DeploymentRunActions = {
   confirm: (runId: string, stepId: string) => Promise<boolean>
   retry: (runId: string, stepId: string) => Promise<boolean>
+  /** Answer a version ask: bump to `versions`, or with none build the current ones again. */
+  answerVersion: (
+    runId: string,
+    stepId: string,
+    versions?: DeploymentVersionPick[],
+  ) => Promise<boolean>
   askCarryOn: (runId: string, stepId: string) => Promise<boolean>
   carryOn: (runId: string, stepId: string) => Promise<boolean>
   requestStop: (runId: string) => void
@@ -84,6 +96,10 @@ export type DeploymentRunActions = {
   /** A step opened: its output is read, then streamed. */
   openStep: (runId: string, stepId: string, attempt: number) => void
   logOf: (runId: string, stepId: string, attempt: number) => string | undefined
+  /** Show a file a step built in Finder on the host Mac. */
+  revealOutput: (runId: string, stepId: string, path: string) => Promise<boolean>
+  /** Whether a built file was shown in Finder, or why it could not be. */
+  revealOf: (runId: string, stepId: string, path: string) => DeploymentRevealState | undefined
   /** A decision on its way on this run. */
   acting: (runId: string) => boolean
   dismissError: () => void
@@ -184,6 +200,7 @@ function useDeploymentStore(
     () => ({
       confirm: store.confirm,
       retry: store.retry,
+      answerVersion: store.answerVersion,
       askCarryOn: store.askCarryOn,
       carryOn: store.carryOn,
       requestStop: store.requestStop,
@@ -196,6 +213,9 @@ function useDeploymentStore(
       },
       logOf: (runId, stepId, attempt) =>
         store.getState().logs[deploymentLogKey(runId, stepId, attempt)]?.text,
+      revealOutput: store.revealOutput,
+      revealOf: (runId, stepId, path) =>
+        store.getState().reveals[deploymentRevealKey(runId, stepId, path)],
       acting: (runId) => store.getState().pending.some((a) => a.runId === runId),
       dismissError: store.dismissError,
       dismissSignInAsk: store.dismissSignInAsk,

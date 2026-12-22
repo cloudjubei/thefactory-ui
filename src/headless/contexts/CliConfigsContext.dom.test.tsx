@@ -285,6 +285,80 @@ describe("setting a sign-in's plan", () => {
     expect(shown(result)).toEqual(ultra)
   })
 
+  it('covers earlier runs with a top-level coverFrom: since stays, coveredFrom shows at once on the current plan', async () => {
+    const saved = deferred<Saved>()
+    update.mockReturnValueOnce(saved.promise as never)
+    const current = { ...ultra, since: '2026-12-21' } as Plan
+    const { result } = await signedIn(current)
+    let done!: Promise<void>
+    act(() => {
+      done = result.current.coverCachePlanFrom(credential.id, '2026-10-01', true)
+    })
+    expect(shown(result)).toEqual({ ...current, coveredFrom: '2026-10-01' })
+    expect(update).toHaveBeenCalledWith({
+      path: { id: credential.id },
+      body: { coverFrom: '2026-10-01' },
+      throwOnError: true,
+    })
+    await act(async () => {
+      server.plan = { ...current, coveredFrom: '2026-10-01' } as Plan
+      saved.resolve(response(held()))
+      await done
+    })
+    expect(shown(result)).toEqual({ ...current, coveredFrom: '2026-10-01' })
+  })
+
+  it('leaves a later plan as it is while covering, and as it was when refused', async () => {
+    update.mockRejectedValueOnce(new Error('no'))
+    const current = { ...ultra, since: '2026-12-10' } as Plan
+    const { result } = await signedIn(current)
+    await act(async () => {
+      await expect(
+        result.current.coverCachePlanFrom(credential.id, '2026-09-01', false),
+      ).rejects.toThrow('no')
+    })
+    expect(shown(result)).toEqual(current)
+  })
+
+  it('takes coveredFrom back off when a cover of the current plan is refused', async () => {
+    update.mockRejectedValueOnce(new Error('no'))
+    const current = { ...ultra, since: '2026-12-21' } as Plan
+    const { result } = await signedIn(current)
+    await act(async () => {
+      await expect(
+        result.current.coverCachePlanFrom(credential.id, '2026-10-01', true),
+      ).rejects.toThrow('no')
+    })
+    expect(shown(result)).toEqual(current)
+  })
+
+  it('never takes a plan change on its way for the backend’s when a cover succeeds before it is refused', async () => {
+    const change = deferred<Saved>()
+    const covered = deferred<Saved>()
+    update
+      .mockReturnValueOnce(change.promise as never)
+      .mockReturnValueOnce(covered.promise as never)
+    const { result } = await signedIn(pro)
+    let a!: Promise<void>
+    let b!: Promise<void>
+    act(() => {
+      a = result.current.setCachePlan(credential.id, ultra)
+    })
+    act(() => {
+      b = result.current.coverCachePlanFrom(credential.id, '2026-09-01', false)
+    })
+    await act(async () => {
+      covered.resolve(response(held()))
+      await b
+    })
+    caches.mockImplementation(() => new Promise(() => {}) as never)
+    await act(async () => {
+      change.reject(new Error('refused'))
+      await expect(a).rejects.toThrow('refused')
+    })
+    expect(shown(result)).toEqual(pro)
+  })
+
   it('clears a plan with null', async () => {
     update.mockImplementationOnce(async () => {
       server.plan = undefined

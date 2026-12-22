@@ -26,7 +26,9 @@ import {
 } from '../../../headless/utils/cliImageView'
 import { useCliSignIn } from '../../../headless/hooks/useCliSignIn'
 import { useUsageView } from '../../../headless/hooks/useUsageView'
-import { cliPlanUsedThisMonth } from '../../../headless/utils/cliPlan'
+import { cliPlanSinceOf, cliPlanUsedThisMonth } from '../../../headless/utils/cliPlan'
+import { useUncoveredSignIns } from '../../../headless/hooks/useUncoveredSignIns'
+import { providerBillingLine } from '../../../headless/utils/providerBilling'
 import { CLI_PLAN_TEXT } from '../../../headless/utils/cliPlanConstants'
 import { USAGE_DEFAULT_RANGE } from '../../../headless/utils/usagePageConstants'
 import { CliPlanPanel, CliPlanSummary } from './CliPlanPanel'
@@ -80,7 +82,17 @@ type LiveModelsProbeState =
  * sandbox round-trip, and delete credentials. Adding a credential is a separate
  * modal flow ({@link CliAddCredentialForm}). Consumes `useCliConfigs()`.
  */
-export function CliConfigForm({ planWindowNow }: { planWindowNow?: number } = {}) {
+export function CliConfigForm({
+  planWindowNow,
+  today: fixedToday,
+  onOpenProviderBilling,
+}: {
+  planWindowNow?: number
+  /** `YYYY-MM-DD`, UTC: the day plan days are read and worded against; the clock's when left out. */
+  today?: string
+  /** Opens Usage at its Provider billing block, from a sign-in's "Usage from" line. */
+  onOpenProviderBilling?: () => void
+} = {}) {
   const {
     isLoaded,
     loadError,
@@ -112,6 +124,7 @@ export function CliConfigForm({ planWindowNow }: { planWindowNow?: number } = {}
     checkCliImages,
     startCliImageBuild,
     checkAuth,
+    coverCachePlanFrom,
   } = useCliConfigs()
 
   const [modelsProbe, setModelsProbe] = useState<Record<string, ModelsProbeState>>({})
@@ -128,7 +141,21 @@ export function CliConfigForm({ planWindowNow }: { planWindowNow?: number } = {}
   // Signing a stored login in again, in place: the credential last pressed for, for its row's notice.
   const reauth = useCliSignIn()
   const usage = useUsageView('all', USAGE_DEFAULT_RANGE)
+  const { bySignIn: uncovered, cover } = useUncoveredSignIns()
+  const today = fixedToday ?? new Date().toISOString().slice(0, 10)
+  const billingRows = usage.view?.providerBilling
   const [planError, setPlanError] = useState<Record<string, string>>({})
+  const coverFrom = (credentialId: string, day: string, since: string | undefined) => {
+    setPlanError(({ [credentialId]: _cleared, ...rest }) => rest)
+    const current = since !== undefined && uncovered[credentialId]?.beforeDay === since
+    cover(credentialId, () => coverCachePlanFrom(credentialId, day, current)).catch(
+      (err: unknown) =>
+        setPlanError((prev) => ({
+          ...prev,
+          [credentialId]: extractErrorMessage(err, CLI_PLAN_TEXT.saveFailed),
+        })),
+    )
+  }
   const savePlan = (credentialId: string, plan: Parameters<typeof setCachePlan>[1]) => {
     setPlanError(({ [credentialId]: _cleared, ...rest }) => rest)
     setCachePlan(credentialId, plan).catch((err: unknown) =>
@@ -520,10 +547,17 @@ export function CliConfigForm({ planWindowNow }: { planWindowNow?: number } = {}
                 const capView =
                   capState.kind === 'result' ? cliCapabilityCardView(capState.card) : undefined
                 const status = cache.authStatus
+                const billingLine = providerBillingLine(billingRows, cache.id, {}, today)
+                const signInUncovered = uncovered[cache.id]
+                const since = cliPlanSinceOf(cache.plan, usage.view?.plans, cache.id)
                 const planInput = {
                   cli,
                   plan: cache.plan,
-                  usedThisMonthMicroUSD: cliPlanUsedThisMonth(usage.view?.plans, cache.id),
+                  usedThisMonthMicroUSD: cliPlanUsedThisMonth(usage.view?.plans, cache.id, today),
+                  pulled: billingLine?.state === 'pulled',
+                  today,
+                  ...(since ? { since } : {}),
+                  ...(signInUncovered ? { uncovered: signInUncovered } : {}),
                 }
                 const isReauthing = reauth.pending?.credentialId === cache.id
                 const reauthError = reauthPressed === cache.id ? reauth.error : undefined
@@ -636,6 +670,9 @@ export function CliConfigForm({ planWindowNow }: { planWindowNow?: number } = {}
                       {...planInput}
                       onChange={(plan) => savePlan(cache.id, plan)}
                       error={planError[cache.id]}
+                      billingLine={billingLine}
+                      onOpenProviderBilling={onOpenProviderBilling}
+                      onCoverFrom={(day) => coverFrom(cache.id, day, since)}
                     />
 
                     {modelsState.kind === 'ok' && (

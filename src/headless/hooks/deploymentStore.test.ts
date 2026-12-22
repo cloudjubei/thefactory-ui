@@ -5,6 +5,7 @@ import { OSC_RECIPE, OSC_STEPS, T0, runAt } from '../utils/testUtils/deploymentF
 const api = vi.hoisted(() => ({
   checkDeploymentSignIn: vi.fn(),
   checkGroupDeploymentSignIn: vi.fn(),
+  answerDeploymentVersion: vi.fn(),
   confirmDeploymentStep: vi.fn(),
   getDeploymentPackage: vi.fn(),
   getDeploymentRecipe: vi.fn(),
@@ -12,6 +13,7 @@ const api = vi.hoisted(() => ({
   listDeployments: vi.fn(),
   listGroupDeployments: vi.fn(),
   retryDeploymentStep: vi.fn(),
+  revealDeploymentOutput: vi.fn(),
   saveDeploymentRecipe: vi.fn(),
   skipDeploymentStep: vi.fn(),
   startDeployment: vi.fn(),
@@ -245,6 +247,91 @@ describe('reading a log', () => {
     api.getDeploymentStepLog.mockResolvedValueOnce({ attempt: 1, from: 0, size: 1, text: 'x' })
     await store.readLog('r', 's', 1)
     expect(store.getState().logs['r:s:1']?.text).toBe('x')
+  })
+})
+
+describe('answering a version ask', () => {
+  const asking = (): DeploymentRun =>
+    runAt(1, 'waiting', {
+      status: 'awaiting-confirmation',
+      pendingVersion: {
+        stepId: 'slack-tests',
+        branch: 'dev',
+        targets: [
+          { label: 'App', version: '5.16.13', build: 115, next: '5.16.14', nextBuild: 116 },
+        ],
+        askedAt: T0,
+      },
+    })
+
+  it('sends the versions picked, the run going on at once', async () => {
+    const store = await storeWith([asking()])
+    const sent = deferred<DeploymentRun>()
+    api.answerDeploymentVersion.mockReturnValueOnce(sent.promise)
+    const going = store.answerVersion('run-1', 'slack-tests', [
+      { label: 'App', version: '5.16.14' },
+    ])
+    expect(store.shownRuns()[0]!.status).toBe('running')
+    expect(api.answerDeploymentVersion).toHaveBeenCalledWith('run-1', {
+      stepId: 'slack-tests',
+      versions: [{ label: 'App', version: '5.16.14' }],
+      decidedVia: 'web',
+    })
+    sent.resolve(runAt(2, 'running'))
+    expect(await going).toBe(true)
+  })
+
+  it('builds the current version again with no versions, and asks nothing of a step not asking', async () => {
+    const store = await storeWith([asking()])
+    api.answerDeploymentVersion.mockResolvedValueOnce(runAt(2, 'running'))
+    expect(await store.answerVersion('run-1', 'slack-tests')).toBe(true)
+    expect(api.answerDeploymentVersion).toHaveBeenCalledWith('run-1', {
+      stepId: 'slack-tests',
+      decidedVia: 'web',
+    })
+    expect(await store.answerVersion('run-1', 'release')).toBe(false)
+    expect(api.answerDeploymentVersion).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('showing a built file in Finder', () => {
+  it('shows it as shown at once, and keeps it so once the host showed it', async () => {
+    const store = await storeWith([])
+    const sent = deferred<{ revealed: true }>()
+    api.revealDeploymentOutput.mockReturnValueOnce(sent.promise)
+    const going = store.revealOutput('run-1', 'test-apk', 'out/a.apk')
+    expect(store.getState().reveals['run-1:test-apk:out/a.apk']).toEqual({ shown: true })
+    expect(api.revealDeploymentOutput).toHaveBeenCalledWith('run-1', 'test-apk', 'out/a.apk')
+    sent.resolve({ revealed: true })
+    expect(await going).toBe(true)
+    expect(store.getState().reveals['run-1:test-apk:out/a.apk']).toEqual({ shown: true })
+  })
+
+  it('puts the refusal on that file’s line, and clears it on the next press', async () => {
+    const store = await storeWith([])
+    api.revealDeploymentOutput.mockRejectedValueOnce(
+      refusal(409, 'Rebuilt since — open the newest deployment’s build.'),
+    )
+    expect(await store.revealOutput('run-1', 'test-apk', 'out/a.apk')).toBe(false)
+    expect(store.getState().reveals['run-1:test-apk:out/a.apk']).toEqual({
+      error: 'Rebuilt since — open the newest deployment’s build.',
+    })
+    expect(store.getState().error).toBeNull()
+    const again = deferred<{ revealed: true }>()
+    api.revealDeploymentOutput.mockReturnValueOnce(again.promise)
+    const going = store.revealOutput('run-1', 'test-apk', 'out/a.apk')
+    expect(store.getState().reveals['run-1:test-apk:out/a.apk']).toEqual({ shown: true })
+    again.resolve({ revealed: true })
+    await going
+  })
+
+  it('says it could not show it when the failure names nothing', async () => {
+    const store = await storeWith([])
+    api.revealDeploymentOutput.mockRejectedValueOnce({})
+    await store.revealOutput('run-1', 'event-apk', 'out/b.apk')
+    expect(store.getState().reveals['run-1:event-apk:out/b.apk']).toEqual({
+      error: 'Could not show it in Finder.',
+    })
   })
 })
 

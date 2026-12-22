@@ -9,6 +9,32 @@ export interface CliPlanPresetOption {
   label: string
 }
 
+/** A day field of the plan panel. */
+export type CliPlanField = 'since' | 'renewDay' | 'endsOn' | 'resumesOn'
+
+/** What a typed plan day is judged against: today, and since when the plan holds none. */
+export interface CliPlanFieldContext {
+  today: string
+  since?: string
+}
+
+/** A sign-in's runs no plan covers, as Usage counts them. */
+export interface CliPlanUncovered {
+  calls: number
+  /** `YYYY-MM-DD`: the sign-in's first use. */
+  firstDay: string
+  /** `YYYY-MM-DD`: the start of its earliest plan period; absent when it never had a plan. */
+  beforeDay?: string
+}
+
+/** The offer to count a sign-in's runs from before its earliest plan: from the sign-in's first use. */
+export interface CliPlanSinceOffer {
+  text: string
+  button: string
+  /** `YYYY-MM-DD`: the day the button moves the earliest plan period's start back to. */
+  coverFrom: string
+}
+
 /** What a sign-in's plan row shows, every line worded: web and native only lay it out. */
 export interface CliPlanView {
   /** The plan chip beside the sign-in's name. */
@@ -25,6 +51,21 @@ export interface CliPlanView {
   /** The included spend field's text, `$200`, or empty. */
   included: string
   paidBy: CliPlanPaidBy
+  /** The since field's text, `24 Sep`; empty with no plan. */
+  since: string
+  /** Under the since field: from when earlier runs count under this plan, once covered; empty otherwise. */
+  covered: string
+  offer?: CliPlanSinceOffer
+  /** The renewal day field's text: the set day, else since's day; empty with no plan. */
+  renewDay: string
+  endsOn: string
+  resumesOn: string
+  /** The plan has an end: Ends on and Resumes on show, Pause or end… does not. */
+  ending: boolean
+  /** The plan renews, so it can be paused or ended: not one billed per token. */
+  canEnd: boolean
+  /** The line under the fields: what the renewals charge, or when it ends or resumes. */
+  note: string
   provider: {
     name: string
     state: CliPlanProviderUsageState
@@ -41,4 +82,10 @@ export interface CliPlanViewInput {
   usedThisMonthMicroUSD?: number
   /** The provider's usage was read for it. */
   pulled?: boolean
+  /** `YYYY-MM-DD`: the day the plan began, when known. */
+  since?: string
+  /** `YYYY-MM-DD`, UTC: defaults to the clock's. */
+  today?: string
+  /** The sign-in's runs no plan covers, its first use, and when its earliest plan began. */
+  uncovered?: CliPlanUncovered
 }

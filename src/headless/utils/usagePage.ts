@@ -20,6 +20,9 @@ import {
   USAGE_VIEW_NO_PROJECT_KEY,
 } from 'thefactory-tools/constants'
 
+import { cliPlanOrdinal } from './cliPlanDates'
+import { PROVIDER_BILLING_NAMES } from './providerBillingConstants'
+import type { ProviderBillingProvider } from './providerBillingTypes'
 import {
   USAGE_BUCKET_AGO,
   USAGE_BUCKET_COLUMN,
@@ -28,6 +31,7 @@ import {
   USAGE_ESTIMATE_MARK,
   USAGE_KIND_LABELS,
   USAGE_NONE,
+  USAGE_OUTSIDE_KEY_PREFIX,
   USAGE_RANGE_OPTIONS,
   USAGE_TEXT,
   USAGE_UNPRICED_LABELS,
@@ -49,11 +53,20 @@ import type {
 const MICRO_USD_PER_USD = 1_000_000
 const CENTS_BELOW_USD = 1
 const COUNT = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 })
-const PLAN_DAY = new Intl.DateTimeFormat('en-GB', {
-  day: 'numeric',
-  month: 'short',
-  timeZone: 'UTC',
-})
+const MONTH_NAMES = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+]
 const WHOLE_USD = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 })
 
 const BILLING_LABELS: Record<BillingBasis, string> = {
@@ -151,6 +164,15 @@ function presetLabel(plan: Pick<UsageViewPlan, 'cli' | 'presetId' | 'billing'>):
 
 const planName = (plan: UsageViewPlan): string => (plan.cli ? cliLabel(plan.cli) : plan.label)
 
+/** A `YYYY-MM-DD` day as the page names it: `24 Sep`, with its year when `today` is given and falls in another. */
+export function usageDay(day: string, today?: string): string {
+  const [year, month, date] = day.split('-')
+  const name = `${Number(date)} ${MONTH_NAMES[Number(month) - 1]}`
+  return today !== undefined && today.slice(0, 4) !== year ? `${name} ${year}` : name
+}
+
+const planDay = (day: string): string => usageDay(day)
+
 function planChip(plan: UsageViewPlan): UsagePlanChip {
   const parts = [planName(plan), presetLabel(plan)]
   if (plan.includedMonthlyUSD !== undefined) {
@@ -162,13 +184,18 @@ function planChip(plan: UsageViewPlan): UsagePlanChip {
     )
   } else if (plan.feeMonthlyUSD !== undefined) {
     parts.push(
-      plan.feeMonthlyUSD > 0 ? USAGE_TEXT.aMonth(usdMoney(plan.feeMonthlyUSD)) : usdMoney(0),
+      plan.feeMonthlyUSD > 0
+        ? plan.renewDay
+          ? USAGE_TEXT.onThe(usdMoney(plan.feeMonthlyUSD), cliPlanOrdinal(plan.renewDay))
+          : USAGE_TEXT.aMonth(usdMoney(plan.feeMonthlyUSD))
+        : usdMoney(0),
     )
   }
   const provider = plan.cli ? (USAGE_CLI_PROVIDERS[plan.cli] ?? cliLabel(plan.cli)) : plan.label
   parts.push(plan.source === 'set-by-you' ? USAGE_TEXT.setByYou : USAGE_TEXT.fromProvider(provider))
-  if (plan.activeTo)
-    parts.push(USAGE_TEXT.until(PLAN_DAY.format(new Date(`${plan.activeTo}T00:00:00Z`))))
+  if (plan.resumesOn) parts.push(USAGE_TEXT.pausedUntil(planDay(plan.resumesOn)))
+  else if (plan.endsOn) parts.push(USAGE_TEXT.ends(planDay(plan.endsOn)))
+  else if (plan.activeTo) parts.push(USAGE_TEXT.until(planDay(plan.activeTo)))
   return {
     key: `${plan.credentialId}:${plan.activeFrom}`,
     text: parts.join(' · '),
@@ -179,6 +206,7 @@ function planChip(plan: UsageViewPlan): UsagePlanChip {
 function plansSub(view: UsageScopeView): string {
   const { tiles } = USAGE_TEXT
   if (view.totals.planFeesApportioned) return tiles.plansShared
+  if (view.range === '1d' && view.totals.planFeesMicroUSD === 0) return tiles.noRenewalToday
   const paid = view.plans.filter((p) => p.paidBy === 'me' && (p.feeMonthlyUSD ?? 0) > 0)
   if (paid.length === 0) return tiles.plansNone
   if (paid.length > 1) return tiles.plansMany(paid.length)
@@ -236,7 +264,10 @@ function unpricedOf(view: UsageScopeView): UsageUnpricedView {
   const reasons = (Object.entries(byReason) as [UsageUnpricedReason, number][])
     .filter(([, n]) => n > 0)
     .sort((a, b) => b[1] - a[1])
-    .map(([reason, n]) => `${COUNT.format(n)} × ${USAGE_UNPRICED_LABELS[reason]}`)
+    .map(([reason, n]) => ({
+      reason,
+      text: `${COUNT.format(n)} × ${USAGE_UNPRICED_LABELS[reason]}`,
+    }))
   return { calls, count: calls > 0 ? callCount(calls) : USAGE_TEXT.noneUnpriced, reasons }
 }
 
@@ -251,6 +282,18 @@ function modelName(key: string): string {
   const name = model.join(':')
   if (source === 'cli' && cli) return `${cliLabel(cli)} · ${name}`
   return `${USAGE_TEXT.api} · ${name}`
+}
+
+const isOutside = (row: UsageViewRow): boolean => row.key.startsWith(USAGE_OUTSIDE_KEY_PREFIX)
+
+function kindName(key: string): string {
+  if (key.startsWith(USAGE_OUTSIDE_KEY_PREFIX)) {
+    const provider = key.slice(USAGE_OUTSIDE_KEY_PREFIX.length)
+    return USAGE_TEXT.notThroughOverseer(
+      PROVIDER_BILLING_NAMES[provider as ProviderBillingProvider] ?? provider,
+    )
+  }
+  return USAGE_KIND_LABELS[key as LLMCallKind] ?? key
 }
 
 const weight = (row: UsageViewRow): number =>
@@ -271,8 +314,9 @@ function tableRows(
       billed: usageMoney(row.billedPerTokenMicroUSD),
       included:
         row.includedListValueMicroUSD > 0 ? estimate(row.includedListValueMicroUSD) : USAGE_NONE,
-      calls: COUNT.format(row.calls),
+      calls: isOutside(row) ? USAGE_NONE : COUNT.format(row.calls),
       share: part > 0 ? Math.max(1, Math.round(part)) : 0,
+      ...(isOutside(row) ? { outside: true } : {}),
     }
   })
 }
@@ -284,16 +328,14 @@ function tableOf(
   empty: boolean,
 ): UsageTableView {
   const by = usageEffectiveBreakdown(asked, view.scope.kind)
-  const called = (rows: readonly UsageViewRow[]) => (empty ? [] : rows.filter((r) => r.calls > 0))
+  const called = (rows: readonly UsageViewRow[]) =>
+    empty ? [] : rows.filter((r) => r.calls > 0 || (isOutside(r) && weight(r) > 0))
   switch (by) {
     case 'kind':
       return {
         by,
         firstColumn: USAGE_TEXT.by.kind,
-        rows: tableRows(
-          called(view.byKind),
-          (r) => USAGE_KIND_LABELS[r.key as LLMCallKind] ?? r.key,
-        ),
+        rows: tableRows(called(view.byKind), (r) => kindName(r.key)),
       }
     case 'project':
       return {

@@ -54,6 +54,12 @@ describe('showcase registry', () => {
       'stopped',
       'deploy-waiting',
       'deploy-passed',
+      'build-files',
+      'build-files-rebuilt',
+      'version-start',
+      'version-ask',
+      'version-bumped',
+      'version-push-refused',
       'deploy-failed',
       'start-asks-aws',
       'ending-soon',
@@ -92,6 +98,22 @@ describe('showcase registry', () => {
     expect(markup('deployment-project', 'carry-on-asked')).toMatch(/Carry on anyway\?/)
     expect(markup('deployment-project', 'done')).toMatch(/Done/)
     expect(markup('deployment-project', 'stopped')).toMatch(/Stopped at/)
+    expect(markup('deployment-project', 'build-files')).toMatch(
+      /app-test-release\.apk[\s\S]*140 MB[\s\S]*Show in Finder[\s\S]*app-event-release\.apk/,
+    )
+    expect(markup('deployment-project', 'version-start')).toMatch(/Bump version/)
+    expect(markup('deployment-project', 'version-ask')).toMatch(
+      /Which version is this build\?[\s\S]*5\.16\.14[\s\S]*115 → 116[\s\S]*Bump to 5\.16\.14 and build[\s\S]*Build 5\.16\.13 again[\s\S]*Stop the deployment/,
+    )
+    expect(markup('deployment-project', 'version-bumped')).toMatch(
+      /5\.16\.13 → 5\.16\.14 \(code 116\)/,
+    )
+    expect(markup('deployment-project', 'version-push-refused')).toMatch(
+      /Someone pushed to develop since this deployment fetched it[\s\S]*Retry/,
+    )
+    expect(markup('deployment-project', 'build-files-rebuilt')).toMatch(
+      /Rebuilt since — open the newest deployment’s build\./,
+    )
     expect(markup('deployment-group', 'two-projects')).toMatch(/Needs you · 1/)
     expect(markup('deployment-group', 'not-started')).toMatch(/It has no deployment recipe yet\./)
     expect(markup('deployment-project', 'start-asks-aws')).toMatch(/Sign in to AWS to start/)

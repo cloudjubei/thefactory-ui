@@ -201,6 +201,8 @@ import { AWS_SIGN_IN_SCENES } from '../scenes/awsSignIn'
 import { UI_IMPACT_SCENES } from '../scenes/uiImpact'
 import { USAGE_SCENES } from '../scenes/usage'
 import { CLI_PLAN_SCENES } from '../scenes/cliPlans'
+import { PROVIDER_BILLING_SCENES } from '../scenes/providerBilling'
+import { BILLING_KEY_CAPTURE_SCENES } from '../scenes/billingKeyCapture'
 import { VARIANT_RUN_SCENES } from '../scenes/variantRun'
 import { REPO_UNCHANGED_SIGN_OFF_SCENES } from '../scenes/repoUnchangedSignOff'
 import { GROUP_PROCESS_LAUNCH_SCENES } from '../scenes/groupProcessLaunch'
@@ -446,6 +448,8 @@ export const SCENES: readonly Scene[] = [
   ...GIT_PUSH_AFTER_SCENES,
   ...USAGE_SCENES,
   ...CLI_PLAN_SCENES,
+  ...PROVIDER_BILLING_SCENES,
+  ...BILLING_KEY_CAPTURE_SCENES,
   ...CAPABILITY_SETTINGS_SCENES,
   ...SIGN_OFF_RECORDING_SETTING_SCENES,
   ...CLI_CAPABILITY_CARD_SCENES,

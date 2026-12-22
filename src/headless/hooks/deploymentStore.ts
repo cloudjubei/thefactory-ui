@@ -2,6 +2,7 @@ import type {
   DeploymentOutputEvent,
   DeploymentSignInNeed,
   DeploymentStep,
+  DeploymentVersionPick,
   ProcessDecisionClient,
 } from 'thefactory-tools/types'
 import {
@@ -11,6 +12,7 @@ import {
 } from 'thefactory-tools/utils'
 import { errorBodyField, errorStatus, extractErrorMessage } from '../api/errorMessage'
 import {
+  answerDeploymentVersion,
   checkDeploymentSignIn,
   checkGroupDeploymentSignIn,
   confirmDeploymentStep,
@@ -20,6 +22,7 @@ import {
   listDeployments,
   listGroupDeployments,
   retryDeploymentStep,
+  revealDeploymentOutput,
   saveDeploymentRecipe,
   skipDeploymentStep,
   startDeployment,
@@ -31,6 +34,7 @@ import {
   applyDeploymentAction,
   deploymentLogKey,
   deploymentRefusalSignIn,
+  deploymentRevealKey,
   sortDeploymentRuns,
   splitDeploymentProblems,
   startingDeploymentRun,
@@ -40,6 +44,7 @@ import {
   DEPLOYMENT_DECISION_FAILED,
   DEPLOYMENT_LOG_FAILED,
   DEPLOYMENT_READ_FAILED,
+  DEPLOYMENT_REVEAL_FAILED,
   DEPLOYMENT_SAVE_FAILED,
   DEPLOYMENT_START_FAILED,
 } from '../utils/deploymentConstants'
@@ -64,6 +69,7 @@ const EMPTY: DeploymentState = {
   notStarted: [],
   pending: [],
   logs: {},
+  reveals: {},
   watched: [],
   loaded: false,
   error: null,
@@ -192,6 +198,27 @@ export class DeploymentStore {
       return
     }
     if (next !== log) this._set({ logs: { ...this._state.logs, [key]: next } })
+  }
+
+  /**
+   * Show a file a step built in Finder: shown at once, and the host's refusal
+   * put on that file's line when it cannot.
+   */
+  revealOutput = async (runId: string, stepId: string, path: string): Promise<boolean> => {
+    const key = deploymentRevealKey(runId, stepId, path)
+    this._set({ reveals: { ...this._state.reveals, [key]: { shown: true } } })
+    try {
+      await revealDeploymentOutput(runId, stepId, path)
+      return true
+    } catch (err) {
+      this._set({
+        reveals: {
+          ...this._state.reveals,
+          [key]: { error: extractErrorMessage(err, DEPLOYMENT_REVEAL_FAILED) },
+        },
+      })
+      return false
+    }
   }
 
   /** Read a step attempt's whole output, once at a time. */
@@ -443,6 +470,22 @@ export class DeploymentStore {
     if (!pending || pending.stepId !== stepId) return Promise.resolve(false)
     return this._decide({ kind: 'confirm', runId, stepId }, () =>
       confirmDeploymentStep(runId, { stepId, sha: pending.sha, decidedVia: this._client() }),
+    )
+  }
+
+  /** Answer a version ask: bump to `versions`, or with none build the current ones again. */
+  answerVersion = (
+    runId: string,
+    stepId: string,
+    versions?: DeploymentVersionPick[],
+  ): Promise<boolean> => {
+    if (this._state.runs[runId]?.pendingVersion?.stepId !== stepId) return Promise.resolve(false)
+    return this._decide({ kind: 'answer-version', runId, stepId, bump: !!versions }, () =>
+      answerDeploymentVersion(runId, {
+        stepId,
+        ...(versions ? { versions } : {}),
+        decidedVia: this._client(),
+      }),
     )
   }
 

@@ -57,6 +57,9 @@ import type {
   AddProjectMcpServerData,
   AddProjectMcpServerErrors,
   AddProjectMcpServerResponses,
+  AddProviderBillingKeyData,
+  AddProviderBillingKeyErrors,
+  AddProviderBillingKeyResponses,
   AddRunSignOffFileData,
   AddRunSignOffFileErrors,
   AddRunSignOffFileResponses,
@@ -78,6 +81,9 @@ import type {
   AllowRemoteBrowserHostData,
   AllowRemoteBrowserHostErrors,
   AllowRemoteBrowserHostResponses,
+  AnswerDeploymentVersionData,
+  AnswerDeploymentVersionErrors,
+  AnswerDeploymentVersionResponses,
   AnswerFeatureQuestionData,
   AnswerFeatureQuestionErrors,
   AnswerFeatureQuestionResponses,
@@ -835,6 +841,9 @@ import type {
   GetProcessRunOutputErrors,
   GetProcessRunOutputResponses,
   GetProcessRunResponses,
+  GetProcessRunSignOffAttachmentsData,
+  GetProcessRunSignOffAttachmentsErrors,
+  GetProcessRunSignOffAttachmentsResponses,
   GetProcessRunSignOffOutputsData,
   GetProcessRunSignOffOutputsErrors,
   GetProcessRunSignOffOutputsResponses,
@@ -1243,6 +1252,9 @@ import type {
   ListProjectToolFilesData,
   ListProjectToolFilesErrors,
   ListProjectToolFilesResponses,
+  ListProviderBillingKeysData,
+  ListProviderBillingKeysErrors,
+  ListProviderBillingKeysResponses,
   ListProviderConnectionsData,
   ListProviderConnectionsErrors,
   ListProviderConnectionsResponses,
@@ -1296,6 +1308,9 @@ import type {
   ListToolsData,
   ListToolsErrors,
   ListToolsResponses,
+  ListUncoveredSignInsData,
+  ListUncoveredSignInsErrors,
+  ListUncoveredSignInsResponses,
   ListUnifiedGitBranchesData,
   ListUnifiedGitBranchesErrors,
   ListUnifiedGitBranchesResponses,
@@ -1459,6 +1474,9 @@ import type {
   PublishTemplateData,
   PublishTemplateErrors,
   PublishTemplateResponses,
+  PullProviderBillingKeyData,
+  PullProviderBillingKeyErrors,
+  PullProviderBillingKeyResponses,
   PushOverseerData,
   PushOverseerErrors,
   PushOverseerResponses,
@@ -1584,9 +1602,18 @@ import type {
   RemoveProcessGroupRecordingExtraData,
   RemoveProcessGroupRecordingExtraErrors,
   RemoveProcessGroupRecordingExtraResponses,
+  RemoveProcessGroupSignOffAttachmentData,
+  RemoveProcessGroupSignOffAttachmentErrors,
+  RemoveProcessGroupSignOffAttachmentResponses,
+  RemoveProcessRunSignOffAttachmentData,
+  RemoveProcessRunSignOffAttachmentErrors,
+  RemoveProcessRunSignOffAttachmentResponses,
   RemoveProjectMcpServerData,
   RemoveProjectMcpServerErrors,
   RemoveProjectMcpServerResponses,
+  RemoveProviderBillingKeyData,
+  RemoveProviderBillingKeyErrors,
+  RemoveProviderBillingKeyResponses,
   RemoveRunnerData,
   RemoveRunnerResponses,
   RemoveStoryNoteData,
@@ -1719,6 +1746,9 @@ import type {
   RevealDatabaseCredentialsData,
   RevealDatabaseCredentialsErrors,
   RevealDatabaseCredentialsResponses,
+  RevealDeploymentOutputData,
+  RevealDeploymentOutputErrors,
+  RevealDeploymentOutputResponses,
   RevealGitCredentialTokenData,
   RevealGitCredentialTokenErrors,
   RevealGitCredentialTokenResponses,
@@ -4061,6 +4091,34 @@ export const bringInProcessRunPushedCommits = <ThrowOnError extends boolean = fa
     },
   })
 
+export const getProcessRunSignOffAttachments = <ThrowOnError extends boolean = false>(
+  options: Options<GetProcessRunSignOffAttachmentsData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<
+    GetProcessRunSignOffAttachmentsResponses,
+    GetProcessRunSignOffAttachmentsErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-runs/{runId}/sign-off/attachments',
+    ...options,
+  })
+
+export const removeProcessRunSignOffAttachment = <ThrowOnError extends boolean = false>(
+  options: Options<RemoveProcessRunSignOffAttachmentData, ThrowOnError>,
+) =>
+  (options.client ?? client).delete<
+    RemoveProcessRunSignOffAttachmentResponses,
+    RemoveProcessRunSignOffAttachmentErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-runs/{runId}/sign-off/attachments/{evidenceId}',
+    ...options,
+  })
+
 export const attachProcessRunPullRequest = <ThrowOnError extends boolean = false>(
   options: Options<AttachProcessRunPullRequestData, ThrowOnError>,
 ) =>
@@ -5062,6 +5120,20 @@ export const bringInProcessGroupPushedCommits = <ThrowOnError extends boolean = 
     responseType: 'json',
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/process-group-runs/{groupRunId}/sign-off/bring-in-pushed',
+    ...options,
+  })
+
+export const removeProcessGroupSignOffAttachment = <ThrowOnError extends boolean = false>(
+  options: Options<RemoveProcessGroupSignOffAttachmentData, ThrowOnError>,
+) =>
+  (options.client ?? client).delete<
+    RemoveProcessGroupSignOffAttachmentResponses,
+    RemoveProcessGroupSignOffAttachmentErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-group-runs/{groupRunId}/sign-off/attachments/{evidenceId}',
     ...options,
   })
 
@@ -10582,6 +10654,23 @@ export const getUsageView = <ThrowOnError extends boolean = false>(
     ...options,
   })
 
+/**
+ * Each CLI sign-in with runs no plan covers before its first plan — all of them with no plan — and the day it was first used.
+ */
+export const listUncoveredSignIns = <ThrowOnError extends boolean = false>(
+  options?: Options<ListUncoveredSignInsData, ThrowOnError>,
+) =>
+  (options?.client ?? client).get<
+    ListUncoveredSignInsResponses,
+    ListUncoveredSignInsErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/usage/uncovered-sign-ins',
+    ...options,
+  })
+
 export const recomputeUsage = <ThrowOnError extends boolean = false>(
   options: Options<RecomputeUsageData, ThrowOnError>,
 ) =>
@@ -10594,6 +10683,77 @@ export const recomputeUsage = <ThrowOnError extends boolean = false>(
       'Content-Type': 'application/json',
       ...options.headers,
     },
+  })
+
+/**
+ * Every provider account’s billing key, never the key itself.
+ */
+export const listProviderBillingKeys = <ThrowOnError extends boolean = false>(
+  options?: Options<ListProviderBillingKeysData, ThrowOnError>,
+) =>
+  (options?.client ?? client).get<
+    ListProviderBillingKeysResponses,
+    ListProviderBillingKeysErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/usage/provider-billing-keys',
+    ...options,
+  })
+
+/**
+ * Save a provider account’s billing (admin) key: checked with the provider first and saved only if accepted (422 when refused, 409 when the same key is already saved), then pulled at once (404 when it was removed before that pull finished).
+ */
+export const addProviderBillingKey = <ThrowOnError extends boolean = false>(
+  options: Options<AddProviderBillingKeyData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    AddProviderBillingKeyResponses,
+    AddProviderBillingKeyErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/usage/provider-billing-keys',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+/**
+ * Pull the account’s billing from its provider now.
+ */
+export const pullProviderBillingKey = <ThrowOnError extends boolean = false>(
+  options: Options<PullProviderBillingKeyData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    PullProviderBillingKeyResponses,
+    PullProviderBillingKeyErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/usage/provider-billing-keys/{id}/pull',
+    ...options,
+  })
+
+/**
+ * Remove a provider account’s billing key and the figures it pulled.
+ */
+export const removeProviderBillingKey = <ThrowOnError extends boolean = false>(
+  options: Options<RemoveProviderBillingKeyData, ThrowOnError>,
+) =>
+  (options.client ?? client).delete<
+    RemoveProviderBillingKeyResponses,
+    RemoveProviderBillingKeyErrors,
+    ThrowOnError
+  >({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/usage/provider-billing-keys/{id}',
+    ...options,
   })
 
 /**
@@ -12472,6 +12632,48 @@ export const getDeploymentStepLog = <ThrowOnError extends boolean = false>(
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/deployments/{runId}/steps/{stepId}/log',
     ...options,
+  })
+
+/**
+ * Show a file the step built in Finder on the Mac Overseer runs on, selected. Only a file the step’s attempt recorded in `outputs` (404 for any other path), and only while it is still that build: 409 “Rebuilt since — open the newest deployment’s build.” once it changed, 409 “This build is gone.” once it is gone. 400 when Overseer does not run on a Mac.
+ */
+export const revealDeploymentOutput = <ThrowOnError extends boolean = false>(
+  options: Options<RevealDeploymentOutputData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    RevealDeploymentOutputResponses,
+    RevealDeploymentOutputErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/deployments/{runId}/steps/{stepId}/outputs/reveal',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+/**
+ * Answer the version a bump-version step asks for (`pendingVersion`): with `versions`, one per target and each numbers with dots greater than its current version (else 400), each target’s version and build lines are rewritten in the deployment clone — the build its current one + 1 — committed as “Bump” and pushed to the step’s branch, fast-forward only: a branch someone moved since fails the step, retried from its checkout. Without `versions` the current version is built again and the run carries on. A step not asking → 409.
+ */
+export const answerDeploymentVersion = <ThrowOnError extends boolean = false>(
+  options: Options<AnswerDeploymentVersionData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    AnswerDeploymentVersionResponses,
+    AnswerDeploymentVersionErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/deployments/{runId}/version',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
   })
 
 /**

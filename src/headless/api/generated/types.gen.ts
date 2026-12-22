@@ -372,6 +372,11 @@ export type CliPlan = {
   feeMonthlyUSD?: number
   includedMonthlyUSD?: number
   paidBy: CliPlanPaidBy
+  since?: string
+  renewDay?: number
+  endsOn?: string
+  resumesOn?: string
+  coveredFrom?: string
 }
 
 export type LlmConfig = {
@@ -393,6 +398,11 @@ export type LlmConfig = {
     feeMonthlyUSD?: number
     includedMonthlyUSD?: number
     paidBy: CliPlanPaidBy
+    since?: string
+    renewDay?: number
+    endsOn?: string
+    resumesOn?: string
+    coveredFrom?: string
   }
   contextWindowTokens?: number
 }
@@ -4170,6 +4180,7 @@ export type ToolName =
   | 'priceSpend'
   | 'getCost'
   | 'getCostSince'
+  | 'getLedgerEntriesSince'
   | 'recomputeDailySummaries'
   | 'sweepPendingFolds'
   | 'getDailySummaries'
@@ -4929,6 +4940,11 @@ export type ChatApiTurn = {
       feeMonthlyUSD?: number
       includedMonthlyUSD?: number
       paidBy: CliPlanPaidBy
+      since?: string
+      renewDay?: number
+      endsOn?: string
+      resumesOn?: string
+      coveredFrom?: string
     }
     contextWindowTokens?: number
   }
@@ -5170,6 +5186,11 @@ export type ChatSummary = {
         feeMonthlyUSD?: number
         includedMonthlyUSD?: number
         paidBy: CliPlanPaidBy
+        since?: string
+        renewDay?: number
+        endsOn?: string
+        resumesOn?: string
+        coveredFrom?: string
       }
       contextWindowTokens?: number
     }
@@ -5611,6 +5632,11 @@ export type ChatUpdate = {
           feeMonthlyUSD?: number
           includedMonthlyUSD?: number
           paidBy: CliPlanPaidBy
+          since?: string
+          renewDay?: number
+          endsOn?: string
+          resumesOn?: string
+          coveredFrom?: string
         }
         contextWindowTokens?: number
       }
@@ -7908,6 +7934,11 @@ export type CliRun = {
     feeMonthlyUSD?: number
     includedMonthlyUSD?: number
     paidBy: CliPlanPaidBy
+    since?: string
+    renewDay?: number
+    endsOn?: string
+    resumesOn?: string
+    coveredFrom?: string
   }
   accounting?: {
     kind?:
@@ -8246,6 +8277,11 @@ export type CliRunSummary = {
     feeMonthlyUSD?: number
     includedMonthlyUSD?: number
     paidBy: CliPlanPaidBy
+    since?: string
+    renewDay?: number
+    endsOn?: string
+    resumesOn?: string
+    coveredFrom?: string
   }
   accounting?: {
     kind?:
@@ -9107,6 +9143,11 @@ export type CliRunApproveResult = {
       feeMonthlyUSD?: number
       includedMonthlyUSD?: number
       paidBy: CliPlanPaidBy
+      since?: string
+      renewDay?: number
+      endsOn?: string
+      resumesOn?: string
+      coveredFrom?: string
     }
     accounting?: {
       kind?:
@@ -12709,6 +12750,11 @@ export type LlmConfigEntry = {
     feeMonthlyUSD?: number
     includedMonthlyUSD?: number
     paidBy: CliPlanPaidBy
+    since?: string
+    renewDay?: number
+    endsOn?: string
+    resumesOn?: string
+    coveredFrom?: string
   }
   createdAt: string
   updatedAt: string
@@ -12731,6 +12777,11 @@ export type LlmConfigCreateInput = {
     feeMonthlyUSD?: number
     includedMonthlyUSD?: number
     paidBy: CliPlanPaidBy
+    since?: string
+    renewDay?: number
+    endsOn?: string
+    resumesOn?: string
+    coveredFrom?: string
   }
 }
 
@@ -12789,6 +12840,11 @@ export type CliAuthCacheEntry = {
     feeMonthlyUSD?: number
     includedMonthlyUSD?: number
     paidBy: CliPlanPaidBy
+    since?: string
+    renewDay?: number
+    endsOn?: string
+    resumesOn?: string
+    coveredFrom?: string
   }
   createdAt: string
   updatedAt: string
@@ -12813,6 +12869,11 @@ export type CliAuthCacheCreateInput = {
     feeMonthlyUSD?: number
     includedMonthlyUSD?: number
     paidBy: CliPlanPaidBy
+    since?: string
+    renewDay?: number
+    endsOn?: string
+    resumesOn?: string
+    coveredFrom?: string
   }
 }
 
@@ -12883,6 +12944,11 @@ export type RedactedLlmConfigEntry = {
     feeMonthlyUSD?: number
     includedMonthlyUSD?: number
     paidBy: CliPlanPaidBy
+    since?: string
+    renewDay?: number
+    endsOn?: string
+    resumesOn?: string
+    coveredFrom?: string
   }
   createdAt: string
   updatedAt: string
@@ -12955,6 +13021,11 @@ export type RedactedCliAuthCacheEntry = {
     feeMonthlyUSD?: number
     includedMonthlyUSD?: number
     paidBy: CliPlanPaidBy
+    since?: string
+    renewDay?: number
+    endsOn?: string
+    resumesOn?: string
+    coveredFrom?: string
   }
   createdAt: string
   updatedAt: string
@@ -13326,6 +13397,7 @@ export type DeploymentStepKind =
   | 'merge'
   | 'publish-npm'
   | 'bump-dependents'
+  | 'bump-version'
 
 export type DeploymentDeployService = 'amplify'
 
@@ -13352,6 +13424,74 @@ export type DeploymentStep = {
   region?: string
   slackChannel?: string
   needsRunning?: Array<DeploymentNeededProject>
+  outputs?: Array<string>
+  targets?: Array<DeploymentVersionTarget>
+}
+
+export type DeploymentOutputFile = {
+  path: string
+  absolutePath: string
+  sizeBytes: number
+  modifiedAt: number
+}
+
+export type DeploymentOutputFileNow = {
+  sizeBytes: number
+  modifiedAt: number
+}
+
+export type DeploymentVersionFormat = 'gradle' | 'xcconfig'
+
+export type DeploymentVersionTarget = {
+  label: string
+  file: string
+  versionFile?: string
+  versionKey: string
+  buildKey: string
+  format: DeploymentVersionFormat
+}
+
+export type DeploymentVersionPart = 'version' | 'build'
+
+export type DeploymentVersionValue = {
+  label: string
+  version: string
+  build: number
+}
+
+export type DeploymentVersionChange = {
+  label: string
+  from: string
+  to: string
+  buildFrom: number
+  buildTo: number
+}
+
+export type DeploymentVersionPick = {
+  label: string
+  version: string
+}
+
+export type DeploymentVersionAskTarget = {
+  label: string
+  version: string
+  build: number
+  next: string
+  nextBuild: number
+}
+
+export type DeploymentPendingVersion = {
+  stepId: string
+  branch: string
+  targets: Array<DeploymentVersionAskTarget>
+  askedAt: number
+}
+
+export type DeploymentVersionDecisionInput = {
+  runId: string
+  stepId: string
+  decidedVia: string
+  versions?: Array<DeploymentVersionPick>
 }
 
 export type DeploymentStartingProject = {
@@ -13557,6 +13697,8 @@ export type DeploymentStepAttempt = {
     }
   }
   bumps?: Array<DeploymentDependentBump>
+  outputs?: Array<DeploymentOutputFile>
+  versions?: Array<DeploymentVersionChange>
 }
 
 export type DeploymentStepState = {
@@ -13598,6 +13740,8 @@ export type DeploymentDecisionAction =
   | 'skip-requested'
   | 'skip'
   | 'stop'
+  | 'bump'
+  | 'keep-version'
 
 export type DeploymentDecision = {
   stepId?: string
@@ -13605,6 +13749,7 @@ export type DeploymentDecision = {
   decidedBy: 'person'
   decidedVia: string
   sha?: string
+  versions?: Array<DeploymentVersionPick>
   at: number
 }
 
@@ -13676,6 +13821,12 @@ export type DeploymentRun = {
     stepId: string
     error: string
     next?: string
+    askedAt: number
+  }
+  pendingVersion?: {
+    stepId: string
+    branch: string
+    targets: Array<DeploymentVersionAskTarget>
     askedAt: number
   }
   decisions: Array<DeploymentDecision>
@@ -18892,6 +19043,25 @@ export type LlmDailyUsageSummaryStateContent = {
     ruleVersion: number
     thresholds: CacheAnomalyThresholds
   }
+  firstDay?: string
+}
+
+export type UsagePlanPeriod = {
+  credentialId: string
+  cli?: string
+  plan: CliPlan
+  activeFrom: string
+  activeTo?: string
+}
+
+export type UsageSignIn = {
+  credentialId: string
+  cli: string
+}
+
+export type UsagePlanCoverage = {
+  periods: Array<UsagePlanPeriod>
+  signIns: Array<UsageSignIn>
 }
 
 export type DailyUsageRecomputeOptions = {
@@ -18940,17 +19110,32 @@ export type UsageScope =
       projectIds: Array<string>
     }
 
-export type UsageRange = '7d' | '30d' | '3m' | '1y' | 'all'
+export type UsageRange = '1d' | '7d' | '30d' | '3m' | '1y' | 'all'
 
-export type UsageBucket = 'day' | 'week' | 'month'
+export type UsageDayRange = '7d' | '30d' | '3m' | '1y' | 'all'
+
+export type UsageBucket = 'hour' | 'day' | 'week' | 'month'
+
+export type UsageDayBucket = 'day' | 'week' | 'month'
 
 export type UsageViewPlanInput = {
   credentialId: string
   cli?: string
-  label: string
-  plan: CliPlan
+  plan: {
+    presetId?: string
+    billing: BillingBasis
+    feeMonthlyUSD?: number
+    includedMonthlyUSD?: number
+    paidBy: CliPlanPaidBy
+    since?: string
+    renewDay?: number
+    endsOn?: string
+    resumesOn?: string
+    coveredFrom?: string
+  }
   activeFrom: string
   activeTo?: string
+  label: string
   source: 'set-by-you' | 'from-provider'
 }
 
@@ -18965,6 +19150,9 @@ export type UsageViewPlan = {
   paidBy: CliPlanPaidBy
   activeFrom: string
   activeTo?: string
+  renewDay?: number
+  endsOn?: string
+  resumesOn?: string
   includedUsedThisMonthMicroUSD: number
   source: 'set-by-you' | 'from-provider'
 }
@@ -19009,6 +19197,14 @@ export type UsageScopeView = {
   byProject: Array<UsageViewRow>
   byModel: Array<UsageViewRow>
   overTime: Array<UsageViewRow>
+}
+
+export type UncoveredSignInUsage = {
+  credentialId: string
+  cli?: string
+  calls: number
+  firstDay: string
+  beforeDay?: string
 }
 
 export type LoggerConfig = {
@@ -33868,6 +34064,63 @@ export type LaunchProofPlanInput = {
   unavailable: Array<ProofKindUnavailable>
 }
 
+export type BillingKeyProvider = 'cursor' | 'anthropic' | 'openai'
+
+export type ProviderBillingFailureReason =
+  | 'refused'
+  | 'rate-limited'
+  | 'unreachable'
+  | 'unexpected-response'
+
+export type ProviderBillingFailure = {
+  ok: false
+  reason: ProviderBillingFailureReason
+  status?: number
+}
+
+export type ProviderKeyAccepted = {
+  ok: true
+  label?: string
+}
+
+export type ProviderKeyCheck = ProviderKeyAccepted | ProviderBillingFailure
+
+export type ProviderSpendDay = {
+  day: string
+  spentMicroUSD: number
+}
+
+export type ProviderBillingCycle = {
+  startDay: string
+  includedUsedMicroUSD: number
+  overageMicroUSD: number
+}
+
+export type ProviderSpendPullOptions = {
+  fromDay: string
+  toDay: string
+  memberEmail?: string
+}
+
+export type ProviderSpendPulled = {
+  ok: true
+  days: Array<ProviderSpendDay>
+  cycle?: {
+    startDay: string
+    includedUsedMicroUSD: number
+    overageMicroUSD: number
+  }
+}
+
+export type ProviderSpendPull = ProviderSpendPulled | ProviderBillingFailure
+
+export type ProviderJsonResult =
+  | {
+      ok: true
+      body: unknown
+    }
+  | ProviderBillingFailure
+
 export type WorkQueueEntry =
   | {
       kind: 'story'
@@ -38606,6 +38859,7 @@ export type CaptureToolSet = {
     | 'priceSpend'
     | 'getCost'
     | 'getCostSince'
+    | 'getLedgerEntriesSince'
     | 'recomputeDailySummaries'
     | 'sweepPendingFolds'
     | 'getDailySummaries'
@@ -39228,6 +39482,7 @@ export type CaptureToolSet = {
     | 'priceSpend'
     | 'getCost'
     | 'getCostSince'
+    | 'getLedgerEntriesSince'
     | 'recomputeDailySummaries'
     | 'sweepPendingFolds'
     | 'getDailySummaries'
@@ -39857,6 +40112,7 @@ export type CaptureToolSet = {
     | 'priceSpend'
     | 'getCost'
     | 'getCostSince'
+    | 'getLedgerEntriesSince'
     | 'recomputeDailySummaries'
     | 'sweepPendingFolds'
     | 'getDailySummaries'
@@ -40479,6 +40735,7 @@ export type CaptureToolSet = {
     | 'priceSpend'
     | 'getCost'
     | 'getCostSince'
+    | 'getLedgerEntriesSince'
     | 'recomputeDailySummaries'
     | 'sweepPendingFolds'
     | 'getDailySummaries'
@@ -41102,6 +41359,7 @@ export type CaptureToolSet = {
     | 'priceSpend'
     | 'getCost'
     | 'getCostSince'
+    | 'getLedgerEntriesSince'
     | 'recomputeDailySummaries'
     | 'sweepPendingFolds'
     | 'getDailySummaries'
@@ -41724,6 +41982,7 @@ export type CaptureToolSet = {
     | 'priceSpend'
     | 'getCost'
     | 'getCostSince'
+    | 'getLedgerEntriesSince'
     | 'recomputeDailySummaries'
     | 'sweepPendingFolds'
     | 'getDailySummaries'
@@ -42983,6 +43242,11 @@ export type StoredChatHeader = {
         feeMonthlyUSD?: number
         includedMonthlyUSD?: number
         paidBy: CliPlanPaidBy
+        since?: string
+        renewDay?: number
+        endsOn?: string
+        resumesOn?: string
+        coveredFrom?: string
       }
       contextWindowTokens?: number
     }
@@ -57162,6 +57426,10 @@ export type LlmConfigEditInput = {
    * The plan the credential runs on; `null` clears it (no plan declared).
    */
   plan?: CliPlan | unknown
+  /**
+   * A UTC day (YYYY-MM-DD, up to today): count the runs from it under the credential’s earliest plan, reaching only that period’s start back.
+   */
+  coverFrom?: string
 }
 
 export type GitCredentialEditInput = {
@@ -65324,6 +65592,107 @@ export type BringInProcessRunPushedCommitsResponses = {
 export type BringInProcessRunPushedCommitsResponse =
   BringInProcessRunPushedCommitsResponses[keyof BringInProcessRunPushedCommitsResponses]
 
+export type GetProcessRunSignOffAttachmentsData = {
+  body?: never
+  path: {
+    runId: string
+  }
+  query?: never
+  url: '/api/v1/process-runs/{runId}/sign-off/attachments'
+}
+
+export type GetProcessRunSignOffAttachmentsErrors = {
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type GetProcessRunSignOffAttachmentsError =
+  GetProcessRunSignOffAttachmentsErrors[keyof GetProcessRunSignOffAttachmentsErrors]
+
+export type GetProcessRunSignOffAttachmentsResponses = {
+  /**
+   * What a run’s sign-off attaches to its pull request and Slack post.
+   */
+  200: {
+    attachments: Array<{
+      evidenceId: string
+      projectId: string
+      kind: 'screenshot' | 'recording' | 'file' | 'link'
+      name: string
+      mediaType?: string
+      /**
+       * Where its file downloads from; absent for a link.
+       */
+      downloadPath?: string
+      /**
+       * A walkthrough a person gave as a link.
+       */
+      url?: string
+    }>
+    /**
+     * The run has not ended: an attachment can be left out of its sign-off.
+     */
+    canRemove: boolean
+  }
+}
+
+export type GetProcessRunSignOffAttachmentsResponse =
+  GetProcessRunSignOffAttachmentsResponses[keyof GetProcessRunSignOffAttachmentsResponses]
+
+export type RemoveProcessRunSignOffAttachmentData = {
+  body?: never
+  path: {
+    runId: string
+    evidenceId: string
+  }
+  query?: never
+  url: '/api/v1/process-runs/{runId}/sign-off/attachments/{evidenceId}'
+}
+
+export type RemoveProcessRunSignOffAttachmentErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type RemoveProcessRunSignOffAttachmentError =
+  RemoveProcessRunSignOffAttachmentErrors[keyof RemoveProcessRunSignOffAttachmentErrors]
+
+export type RemoveProcessRunSignOffAttachmentResponses = {
+  /**
+   * Default Response
+   */
+  200: ProcessRun
+}
+
+export type RemoveProcessRunSignOffAttachmentResponse =
+  RemoveProcessRunSignOffAttachmentResponses[keyof RemoveProcessRunSignOffAttachmentResponses]
+
 export type AttachProcessRunPullRequestData = {
   body: {
     /**
@@ -72524,6 +72893,589 @@ export type BringInProcessGroupPushedCommitsResponses = {
 
 export type BringInProcessGroupPushedCommitsResponse =
   BringInProcessGroupPushedCommitsResponses[keyof BringInProcessGroupPushedCommitsResponses]
+
+export type RemoveProcessGroupSignOffAttachmentData = {
+  body?: never
+  path: {
+    groupRunId: string
+    evidenceId: string
+  }
+  query?: never
+  url: '/api/v1/process-group-runs/{groupRunId}/sign-off/attachments/{evidenceId}'
+}
+
+export type RemoveProcessGroupSignOffAttachmentErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type RemoveProcessGroupSignOffAttachmentError =
+  RemoveProcessGroupSignOffAttachmentErrors[keyof RemoveProcessGroupSignOffAttachmentErrors]
+
+export type RemoveProcessGroupSignOffAttachmentResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    groupRunId: string
+    title: string
+    status: ProcessRunStatus
+    /**
+     * The group waits for its one decision.
+     */
+    canDecide: boolean
+    reviewHandoff?: {
+      /**
+       * The sign-off shows it: offered now, or posted already.
+       */
+      offered: boolean
+      /**
+       * The shared output’s label.
+       */
+      label?: string
+      /**
+       * The post, word for word, as it goes out.
+       */
+      text?: string
+      channel?: {
+        kind: 'channel' | 'thread'
+        /**
+         * The channel’s name, once Slack named it.
+         */
+        name?: string
+        /**
+         * The channel’s link, or the watched thread’s.
+         */
+        permalink: string
+      }
+      /**
+       * Why it cannot be posted now; empty when it can, or once it was.
+       */
+      problems: Array<string>
+      /**
+       * The files that go with the post — each file its text names in backticks or cites by its reference, attached to the one message — before it is posted and after.
+       */
+      attachments?: Array<{
+        /**
+         * The name its text cites and it is attached under.
+         */
+        name: string
+        mediaType?: string
+        /**
+         * The store it is filed in.
+         */
+        projectId: string
+        /**
+         * The filed item it is.
+         */
+        evidenceId: string
+        /**
+         * Where its bytes are downloaded, relative to /api/v1.
+         */
+        downloadPath: string
+      }>
+      posted?: {
+        /**
+         * The conversation id it was posted in.
+         */
+        channel: string
+        ts: string
+        permalink: string
+        postedAt: string
+        /**
+         * The person posted it in Slack themselves and gave its link: nothing was sent.
+         */
+        byHand?: true
+        /**
+         * What came of moving each of its tickets to the group’s in-review status, in the order linked; absent when the group names none.
+         */
+        inReviewMoves?: Array<{
+          ticketKey: string
+          /**
+           * When the move was last tried.
+           */
+          at: string
+          move: {
+            moved: boolean
+            /**
+             * The status it was to move to.
+             */
+            status: string
+            /**
+             * The status it left, when it moved.
+             */
+            from?: string
+            /**
+             * One line: moved, or there already.
+             */
+            detail?: string
+            /**
+             * Why it was not moved.
+             */
+            error?: string
+          }
+          /**
+           * The ticket tracker refused the move: trying it again is offered.
+           */
+          canRetry: boolean
+        }>
+      }
+      edit?: {
+        /**
+         * The written output, else its template filled with what is known so far.
+         */
+        text: string
+        /**
+         * It is the template filled in, not the written output.
+         */
+        draft: boolean
+        template?: {
+          /**
+           * The note’s name.
+           */
+          label: string
+          noteId: string
+          /**
+           * The group whose note it is.
+           */
+          groupId?: string
+          /**
+           * The project whose note it is.
+           */
+          projectId?: string
+        }
+      }
+      inReviewPlan?: {
+        /**
+         * Every ticket the work takes, each of which posting moves.
+         */
+        ticketKeys: Array<string>
+        /**
+         * The group’s in-review status: what posting moves the ticket to, unless `warning` says why not.
+         */
+        status?: string
+        /**
+         * Why posting will not move the ticket, and how to have it moved, in a sentence.
+         */
+        warning?: string
+      }
+      delivery:
+        | 'ready'
+        | 'manual-only'
+        | 'failed'
+        | 'uncertain'
+        | 'posted'
+        | 'manual-confirmed'
+        | 'blocked'
+      deliveryDetail?: string
+      review?: {
+        id: string
+        by: 'person'
+        at: number
+        note?: string
+        decision?:
+          | {
+              decidedBy: 'person'
+              decidedVia: ProcessPersonDecisionVia
+            }
+          | {
+              decidedBy: 'agent'
+              decidedVia: 'tool'
+              toolName: string
+              chatContextId: string
+            }
+          | {
+              decidedBy: 'manager'
+              decidedVia: 'manager'
+              toolName: string
+              chatContextId: string
+            }
+          | DelegatedDecision
+          | {
+              decidedBy: 'process'
+              decidedVia: 'process'
+            }
+        legs: {
+          [key: string]: ProcessGroupHandoffLeg
+        }
+        held: {
+          [key: string]: number
+        }
+        delivery?: {
+          outcome: 'delivered' | 'failed' | 'skipped'
+          channel?: string
+          detail?: string
+          at: number
+        }
+        observations: {
+          [key: string]: ProcessGroupHandoffObservation
+        }
+        status: 'awaiting-review' | 'complete'
+        completedAt?: number
+      }
+    }
+    /**
+     * A pull request failed and can be tried again.
+     */
+    canRetry: boolean
+    /**
+     * A pull request failed because someone else pushed to its branch: `bringInProcessGroupPushedCommits` brings their commits in, then tries it again.
+     */
+    canBringInPushed: boolean
+    /**
+     * Outputs can still be changed.
+     */
+    canEditOutputs: boolean
+    tickets: Array<ExternalRef>
+    ticketPost: {
+      /**
+       * A ticket connection is bound to the project, or the group, so its tickets can be written at all.
+       */
+      connectionBound: boolean
+      tickets: Array<{
+        provider: string
+        externalId: string
+        title?: string
+        url?: string
+        /**
+         * Approving writes here: its comment, its move, or both.
+         */
+        posts: boolean
+        /**
+         * What stops the post, or its comment while the ticket still moves.
+         */
+        why?: string
+      }>
+      /**
+       * The comment, word for word. Absent when no ticket gets one.
+       */
+      comment?: string
+      /**
+       * The move made on each ticket that moves. Absent when no ticket moves.
+       */
+      transition?: string
+      /**
+       * Why the story's own tickets are left out, when they are.
+       */
+      waiting?: string
+    }
+    repos: Array<{
+      legId: string
+      projectId: string
+      title: string
+      status: ProcessGroupLegStatus
+      runId?: string
+      branch?: string
+      baseRef?: string
+      /**
+       * The proof its sign-off shows: outputs and walkthrough filings left out.
+       */
+      evidence: Array<FiledReviewEvidence>
+      pullRequest: {
+        /**
+         * Where it stands: `to-open` before approving, `opened` or `failed` after.
+         */
+        state:
+          | 'waiting'
+          | 'unread'
+          | 'to-open'
+          | 'left-out'
+          | 'opening'
+          | 'opened'
+          | 'failed'
+          | 'by-hand'
+          | 'merged'
+        /**
+         * Its title, split out of its PR Text.
+         */
+        title?: string
+        /**
+         * Why this repo gets none.
+         */
+        leftOut?: string
+        files?: Array<string>
+        generated?: Array<string>
+        url?: string
+        /**
+         * Where to open it by hand, on a host with no API.
+         */
+        compareUrl?: string
+        error?: string
+        /**
+         * Its push was refused because someone else pushed to its published branch: `bringInProcessGroupPushedCommits` brings their commits in.
+         */
+        moved?: true
+        /**
+         * A person opened it and attached it at the sign-off: approving merges it as it stands, never squashed or force-pushed.
+         */
+        adopted?: true
+      }
+      ticketPost?: {
+        /**
+         * A ticket connection is bound to the project, or the group, so its tickets can be written at all.
+         */
+        connectionBound: boolean
+        tickets: Array<{
+          provider: string
+          externalId: string
+          title?: string
+          url?: string
+          /**
+           * Approving writes here: its comment, its move, or both.
+           */
+          posts: boolean
+          /**
+           * What stops the post, or its comment while the ticket still moves.
+           */
+          why?: string
+        }>
+        /**
+         * The comment, word for word. Absent when no ticket gets one.
+         */
+        comment?: string
+        /**
+         * The move made on each ticket that moves. Absent when no ticket moves.
+         */
+        transition?: string
+        /**
+         * Why the story's own tickets are left out, when they are.
+         */
+        waiting?: string
+      }
+      /**
+       * What a leg’s run still leaves for the person at the sign-off.
+       */
+      leftForYou: {
+        /**
+         * Its final report’s "Needs you" items nobody has settled.
+         */
+        needsYou: number
+        /**
+         * Its story’s code-review follow-ups still pending.
+         */
+        followUps: number
+        /**
+         * Changes approved on its run that have not started: approving waits until they start or are withdrawn.
+         */
+        changes: number
+      }
+      /**
+       * Its run waits for other work before its proof.
+       */
+      wait?: {
+        /**
+         * Every entry it waits for, by label.
+         */
+        waitsFor: Array<string>
+        /**
+         * Those not on the base yet.
+         */
+        waitingOn: Array<string>
+        /**
+         * When it stopped at its wait step, while it waits there.
+         */
+        since?: number
+        /**
+         * How the wait was settled, once it was.
+         */
+        settled?: 'on-base' | 'continued' | 'dropped'
+      }
+      /**
+       * Its work branch holds commits its open pull request does not: publish again before Complete.
+       */
+      unpublished?: true
+      /**
+       * While it waits at its own sign-off: where its branch under review stands against its base, read off the request and kept briefly (`unknown` while first read).
+       */
+      baseStanding?: {
+        state: 'clean' | 'behind' | 'conflicts' | 'unknown'
+        baseRef: string
+        baseSha?: string
+        headSha?: string
+        behindBy?: number
+        files?: Array<string>
+        pushed?: {
+          commits: number
+          sha: string
+        }
+        readAt: number
+      }
+      /**
+       * What the sign-off shows of `baseStanding`: a badge, a sentence, a warning beside Approve, and the resolve step when it calls for one.
+       */
+      baseStandingView?: {
+        state: 'clean' | 'behind' | 'conflicts' | 'unknown'
+        badge: string
+        text: string
+        approveWarning?: string
+        resolve?: {
+          label: string
+          detail: string
+        }
+        pushed?: {
+          text: string
+          bringIn: {
+            label: string
+            detail: string
+          }
+        }
+        proof?: {
+          sha: string
+          text: string
+          stale?: string
+        }
+      }
+      /**
+       * Offered while it waits at its own sign-off with no open pull request: attaching one a person opened, which approving then merges as it stands.
+       */
+      attachPullRequest?: {
+        label: string
+        detail: string
+      }
+      /**
+       * While it waits at its own sign-off: why its open pull request was not brought up to the base it brought in. Reading the sign-off tries it again once a minute has passed.
+       */
+      republishFailed?: string
+    }>
+    outputs: Array<SignOffOutputView>
+    goingLive: ProcessGroupGoingLive
+    /**
+     * Whether a person records the group's work at sign-off: the group's own signOffRecording capability. False: show no recording area and ask for no Loom link.
+     */
+    recordingRequired: boolean
+    recording: TicketRecording
+    attachments: Array<{
+      evidenceId: string
+      projectId: string
+      kind: 'screenshot' | 'recording' | 'file' | 'link'
+      name: string
+      mediaType?: string
+      /**
+       * Where its file downloads from; absent for a link.
+       */
+      downloadPath?: string
+      /**
+       * A walkthrough a person gave as a link.
+       */
+      url?: string
+    }>
+    /**
+     * What every leg still leaves for the person, added up.
+     */
+    leftForYou: {
+      needsYou: number
+      followUps: number
+      changes: number
+      /**
+       * Nothing is left on any leg.
+       */
+      clean: boolean
+    }
+    /**
+     * Complete: every pull request merged by its host, conflicting legs resolved first, then the ticket moved. Offered only while every leg still to merge has its pull request open.
+     */
+    complete?: {
+      /**
+       * How many pull requests it merges.
+       */
+      pullRequests: number
+      /**
+       * Every ticket the group story takes, each of which it moves, in the order linked.
+       */
+      ticketKeys?: Array<string>
+      /**
+       * The status the tickets move to: the group's merged-ticket status, else its binding's sign-off move.
+       */
+      moveTo?: string
+      /**
+       * A Complete was asked and the group run is carrying it out.
+       */
+      completing?: true
+      /**
+       * While completing: the legs being resolved before the merge, by leg id.
+       */
+      resolving?: Array<string>
+      /**
+       * A person held the final steps: nothing is approved or merged until `resumeProcessGroupRunComplete`.
+       */
+      held?: true
+      /**
+       * The legs whose branch holds work their pull request does not, by leg id: Complete is refused until each is published again.
+       */
+      unpublished?: Array<string>
+    }
+    /**
+     * It was cancelled and `reviveProcessGroupRun` takes it back up.
+     */
+    canRevive: boolean
+    demo?: {
+      groupRunId: string
+      /**
+       * The one branch name, the same in every repo.
+       */
+      branch: string
+      note: string
+      by: 'person' | 'agent'
+      startedAt: number
+      state: 'building' | 'ready' | 'stale' | 'failed' | 'stopped'
+      legs: Array<{
+        legId: string
+        projectId: string
+        /**
+         * `stale`: ready, but its pull request moved past what it was built on. `stopped`: stopped by a person or a restart.
+         */
+        status: 'waiting' | 'building' | 'ready' | 'failed' | 'stopped' | 'stale'
+        /**
+         * Its pull request’s head, else its work branch’s tip.
+         */
+        builtOn?: string
+        /**
+         * The published work it was built from; once that moves it is stale.
+         */
+        workSha?: string
+        tip?: string
+        /**
+         * What the demo adds, in its agent’s words.
+         */
+        adds?: string
+        /**
+         * How to use it while recording.
+         */
+        howTo?: string
+        /**
+         * The checks that passed.
+         */
+        checks?: Array<string>
+        error?: string
+        /**
+         * The repos a waiting one waits for.
+         */
+        waitsFor?: Array<string>
+      }>
+    }
+  }
+}
+
+export type RemoveProcessGroupSignOffAttachmentResponse =
+  RemoveProcessGroupSignOffAttachmentResponses[keyof RemoveProcessGroupSignOffAttachmentResponses]
 
 export type GetProcessGroupRunTicketUpdateData = {
   body?: never
@@ -84559,6 +85511,10 @@ export type UpdateCliAuthCacheData = {
      * The plan the credential runs on; `null` clears it (no plan declared).
      */
     plan?: CliPlan | unknown
+    /**
+     * A UTC day (YYYY-MM-DD, up to today): count the runs from it under the credential’s earliest plan, reaching only that period’s start back.
+     */
+    coverFrom?: string
   }
   path: {
     id: string
@@ -85491,6 +86447,7 @@ export type ListCredentialCapturesResponses = {
       | 'cli-login'
       | 'project-note'
       | 'mcp-server'
+      | 'billing-key'
     preset?: string
     projectId?: string
     groupId?: string
@@ -85525,6 +86482,7 @@ export type OpenCredentialCaptureData = {
       | 'cli-login'
       | 'project-note'
       | 'mcp-server'
+      | 'billing-key'
     preset?: string
     projectId?: string
     chatContextKey?: string
@@ -85565,6 +86523,7 @@ export type OpenCredentialCaptureResponses = {
       | 'cli-login'
       | 'project-note'
       | 'mcp-server'
+      | 'billing-key'
     preset?: string
     projectId?: string
     groupId?: string
@@ -85637,6 +86596,7 @@ export type GetCredentialCaptureResponses = {
       | 'cli-login'
       | 'project-note'
       | 'mcp-server'
+      | 'billing-key'
     preset?: string
     projectId?: string
     groupId?: string
@@ -85696,6 +86656,11 @@ export type SubmitCredentialCaptureData = {
         apiUrlOverride?: string
       }
     | {
+        kind: 'billing-key'
+        provider: BillingKeyProvider
+        key: string
+      }
+    | {
         kind: 'project-note'
         label: string
         value: string
@@ -85753,6 +86718,16 @@ export type SubmitCredentialCaptureErrors = {
   /**
    * Default Response
    */
+  422: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
   500: {
     error: string
     code?: string
@@ -85780,6 +86755,7 @@ export type SubmitCredentialCaptureResponses = {
       | 'cli-login'
       | 'project-note'
       | 'mcp-server'
+      | 'billing-key'
     preset?: string
     projectId?: string
     groupId?: string
@@ -85863,6 +86839,7 @@ export type CancelCredentialCaptureResponses = {
       | 'cli-login'
       | 'project-note'
       | 'mcp-server'
+      | 'billing-key'
     preset?: string
     projectId?: string
     groupId?: string
@@ -93130,6 +94107,11 @@ export type SendCompletionWithToolsData = {
           feeMonthlyUSD?: number
           includedMonthlyUSD?: number
           paidBy: CliPlanPaidBy
+          since?: string
+          renewDay?: number
+          endsOn?: string
+          resumesOn?: string
+          coveredFrom?: string
         }
         contextWindowTokens?: number
         apiKey?: string
@@ -93366,6 +94348,11 @@ export type SendChatCompletionWithToolsData = {
         feeMonthlyUSD?: number
         includedMonthlyUSD?: number
         paidBy: CliPlanPaidBy
+        since?: string
+        renewDay?: number
+        endsOn?: string
+        resumesOn?: string
+        coveredFrom?: string
       }
       contextWindowTokens?: number
       apiKey?: string
@@ -93881,6 +94868,11 @@ export type SendChatWithCliData = {
         feeMonthlyUSD?: number
         includedMonthlyUSD?: number
         paidBy: CliPlanPaidBy
+        since?: string
+        renewDay?: number
+        endsOn?: string
+        resumesOn?: string
+        coveredFrom?: string
       }
       contextWindowTokens?: number
       apiKey?: string
@@ -93948,6 +94940,11 @@ export type RestartChatWithCliData = {
         feeMonthlyUSD?: number
         includedMonthlyUSD?: number
         paidBy: CliPlanPaidBy
+        since?: string
+        renewDay?: number
+        endsOn?: string
+        resumesOn?: string
+        coveredFrom?: string
       }
       contextWindowTokens?: number
       apiKey?: string
@@ -94970,10 +95967,118 @@ export type GetUsageViewResponses = {
   /**
    * Default Response
    */
-  200: UsageScopeView
+  200: {
+    scope:
+      | {
+          kind: 'all'
+        }
+      | {
+          kind: 'project'
+          projectId: string
+        }
+      | {
+          kind: 'group'
+          groupId: string
+          projectIds: Array<string>
+        }
+    range: '1d' | '7d' | '30d' | '3m' | '1y' | 'all'
+    fromDay: string
+    toDay: string
+    bucket: 'hour' | 'day' | 'week' | 'month'
+    totals: {
+      spentMicroUSD: number
+      billedPerTokenMicroUSD: number
+      planFeesMicroUSD: number
+      planFeesApportioned: boolean
+      includedListValueMicroUSD: number
+      overageListValueMicroUSD: number
+      calls: number
+      unpriced: {
+        calls: number
+        byReason: {
+          'no-plan-set': number
+          'no-price': number
+          'tokens-incomplete': number
+          'sign-in-unreadable': number
+        }
+      }
+    }
+    plans: Array<UsageViewPlan>
+    byKind: Array<UsageViewRow>
+    byProject: Array<UsageViewRow>
+    byModel: Array<UsageViewRow>
+    overTime: Array<UsageViewRow>
+    providerBilling: Array<{
+      /**
+       * The key’s id; `none:<provider>` when there is none.
+       */
+      id: string
+      provider: BillingKeyProvider
+      label?: string
+      covers: {
+        signIns: Array<string>
+        apiKeys: Array<string>
+      }
+      state: 'none' | 'saved' | 'stopped-working'
+      /**
+       * A UTC day, YYYY-MM-DD.
+       */
+      stoppedOn?: string
+      /**
+       * An ISO time.
+       */
+      pulledAt?: string
+      countedThisMonthMicroUSD: number
+      billedThisMonthMicroUSD?: number
+      includedUsedThisMonthMicroUSD?: number
+      includedMonthlyUSD?: number
+    }>
+  }
 }
 
 export type GetUsageViewResponse = GetUsageViewResponses[keyof GetUsageViewResponses]
+
+export type ListUncoveredSignInsData = {
+  body?: never
+  path?: never
+  query?: never
+  url: '/api/v1/usage/uncovered-sign-ins'
+}
+
+export type ListUncoveredSignInsErrors = {
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type ListUncoveredSignInsError = ListUncoveredSignInsErrors[keyof ListUncoveredSignInsErrors]
+
+export type ListUncoveredSignInsResponses = {
+  /**
+   * Default Response
+   */
+  200: Array<{
+    credentialId: string
+    cli?: string
+    calls: number
+    firstDay: string
+    beforeDay?: string
+    /**
+     * The sign-in’s name.
+     */
+    label: string
+  }>
+}
+
+export type ListUncoveredSignInsResponse =
+  ListUncoveredSignInsResponses[keyof ListUncoveredSignInsResponses]
 
 export type RecomputeUsageData = {
   body: {
@@ -95024,6 +96129,286 @@ export type RecomputeUsageResponses = {
 }
 
 export type RecomputeUsageResponse = RecomputeUsageResponses[keyof RecomputeUsageResponses]
+
+export type ListProviderBillingKeysData = {
+  body?: never
+  path?: never
+  query?: never
+  url: '/api/v1/usage/provider-billing-keys'
+}
+
+export type ListProviderBillingKeysErrors = {
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type ListProviderBillingKeysError =
+  ListProviderBillingKeysErrors[keyof ListProviderBillingKeysErrors]
+
+export type ListProviderBillingKeysResponses = {
+  /**
+   * Default Response
+   */
+  200: Array<{
+    id: string
+    provider: BillingKeyProvider
+    /**
+     * The account’s name, when the provider offers one.
+     */
+    label?: string
+    state: 'saved' | 'stopped-working'
+    /**
+     * A UTC day, YYYY-MM-DD.
+     */
+    stoppedOn?: string
+    /**
+     * An ISO time.
+     */
+    pulledAt?: string
+    lastFailure?: 'refused' | 'rate-limited' | 'unreachable' | 'unexpected-response'
+    cycle?: {
+      startDay: string
+      includedUsedMicroUSD: number
+      overageMicroUSD: number
+    }
+    /**
+     * An ISO time.
+     */
+    savedAt: string
+  }>
+}
+
+export type ListProviderBillingKeysResponse =
+  ListProviderBillingKeysResponses[keyof ListProviderBillingKeysResponses]
+
+export type AddProviderBillingKeyData = {
+  body: {
+    provider: BillingKeyProvider
+    /**
+     * The account’s billing (admin) key. Never returned.
+     */
+    key: string
+  }
+  path?: never
+  query?: never
+  url: '/api/v1/usage/provider-billing-keys'
+}
+
+export type AddProviderBillingKeyErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  422: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type AddProviderBillingKeyError =
+  AddProviderBillingKeyErrors[keyof AddProviderBillingKeyErrors]
+
+export type AddProviderBillingKeyResponses = {
+  /**
+   * Default Response
+   */
+  201: {
+    id: string
+    provider: BillingKeyProvider
+    /**
+     * The account’s name, when the provider offers one.
+     */
+    label?: string
+    state: 'saved' | 'stopped-working'
+    /**
+     * A UTC day, YYYY-MM-DD.
+     */
+    stoppedOn?: string
+    /**
+     * An ISO time.
+     */
+    pulledAt?: string
+    lastFailure?: 'refused' | 'rate-limited' | 'unreachable' | 'unexpected-response'
+    cycle?: {
+      startDay: string
+      includedUsedMicroUSD: number
+      overageMicroUSD: number
+    }
+    /**
+     * An ISO time.
+     */
+    savedAt: string
+  }
+}
+
+export type AddProviderBillingKeyResponse =
+  AddProviderBillingKeyResponses[keyof AddProviderBillingKeyResponses]
+
+export type PullProviderBillingKeyData = {
+  body?: never
+  path: {
+    id: string
+  }
+  query?: never
+  url: '/api/v1/usage/provider-billing-keys/{id}/pull'
+}
+
+export type PullProviderBillingKeyErrors = {
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type PullProviderBillingKeyError =
+  PullProviderBillingKeyErrors[keyof PullProviderBillingKeyErrors]
+
+export type PullProviderBillingKeyResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    id: string
+    provider: BillingKeyProvider
+    /**
+     * The account’s name, when the provider offers one.
+     */
+    label?: string
+    state: 'saved' | 'stopped-working'
+    /**
+     * A UTC day, YYYY-MM-DD.
+     */
+    stoppedOn?: string
+    /**
+     * An ISO time.
+     */
+    pulledAt?: string
+    lastFailure?: 'refused' | 'rate-limited' | 'unreachable' | 'unexpected-response'
+    cycle?: {
+      startDay: string
+      includedUsedMicroUSD: number
+      overageMicroUSD: number
+    }
+    /**
+     * An ISO time.
+     */
+    savedAt: string
+  }
+}
+
+export type PullProviderBillingKeyResponse =
+  PullProviderBillingKeyResponses[keyof PullProviderBillingKeyResponses]
+
+export type RemoveProviderBillingKeyData = {
+  body?: never
+  path: {
+    id: string
+  }
+  query?: never
+  url: '/api/v1/usage/provider-billing-keys/{id}'
+}
+
+export type RemoveProviderBillingKeyErrors = {
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type RemoveProviderBillingKeyError =
+  RemoveProviderBillingKeyErrors[keyof RemoveProviderBillingKeyErrors]
+
+export type RemoveProviderBillingKeyResponses = {
+  /**
+   * Default Response
+   */
+  204: void
+}
+
+export type RemoveProviderBillingKeyResponse =
+  RemoveProviderBillingKeyResponses[keyof RemoveProviderBillingKeyResponses]
 
 export type GetVideoSetupData = {
   body?: never
@@ -101596,6 +102981,163 @@ export type GetDeploymentStepLogResponses = {
 
 export type GetDeploymentStepLogResponse =
   GetDeploymentStepLogResponses[keyof GetDeploymentStepLogResponses]
+
+export type RevealDeploymentOutputData = {
+  body: {
+    /**
+     * The file’s path in the clone, as the step’s attempt recorded it in `outputs`.
+     */
+    path: string
+  }
+  path: {
+    runId: string
+    stepId: string
+  }
+  query?: never
+  url: '/api/v1/deployments/{runId}/steps/{stepId}/outputs/reveal'
+}
+
+export type RevealDeploymentOutputErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type RevealDeploymentOutputError =
+  RevealDeploymentOutputErrors[keyof RevealDeploymentOutputErrors]
+
+export type RevealDeploymentOutputResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    revealed: true
+  }
+}
+
+export type RevealDeploymentOutputResponse =
+  RevealDeploymentOutputResponses[keyof RevealDeploymentOutputResponses]
+
+export type AnswerDeploymentVersionData = {
+  body: {
+    stepId: string
+    /**
+     * One version per target of `pendingVersion`. Omitted: build the current versions again.
+     */
+    versions?: Array<{
+      /**
+       * The target’s label in the recipe.
+       */
+      label: string
+      /**
+       * Numbers with dots, greater than the target’s current version.
+       */
+      version: string
+    }>
+    /**
+     * Where the person decided: their client (e.g. `overseer-web`) or the chat card they approved.
+     */
+    decidedVia: string
+  }
+  path: {
+    runId: string
+  }
+  query?: never
+  url: '/api/v1/deployments/{runId}/version'
+}
+
+export type AnswerDeploymentVersionErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  500: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type AnswerDeploymentVersionError =
+  AnswerDeploymentVersionErrors[keyof AnswerDeploymentVersionErrors]
+
+export type AnswerDeploymentVersionResponses = {
+  /**
+   * Default Response
+   */
+  200: DeploymentRun
+}
+
+export type AnswerDeploymentVersionResponse =
+  AnswerDeploymentVersionResponses[keyof AnswerDeploymentVersionResponses]
 
 export type ConfirmDeploymentStepData = {
   body: {

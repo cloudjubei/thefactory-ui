@@ -70,6 +70,18 @@ const post = (pathname: string, body: unknown) =>
     { routes: FAKE_BACKEND_ROUTES, token: TOKEN },
   )
 
+const patch = (pathname: string, body: unknown) =>
+  answerFakeRequest(
+    {
+      method: 'PATCH',
+      pathname,
+      query: new URLSearchParams(),
+      authorization: `Bearer ${TOKEN}`,
+      body,
+    },
+    { routes: FAKE_BACKEND_ROUTES, token: TOKEN },
+  )
+
 describe('fakeBackendRoutes', () => {
   it('holds only operations the generated client knows, on their own method', () => {
     const operations = sdkOperations()
@@ -836,6 +848,49 @@ describe('fakeBackendRoutes', () => {
       bucket: 'month',
       totals: { calls: 0 },
     })
+  })
+
+  it('answers the last 24 hours by the hour, and no sign-in with uncovered runs', () => {
+    expect(get('/api/v1/usage', 'scope=all&range=1d').body).toMatchObject({
+      range: '1d',
+      bucket: 'hour',
+    })
+    expect(get('/api/v1/usage/uncovered-sign-ins').body).toEqual([])
+  })
+
+  it('keeps provider billing keys: refused with the provider’s words, saved, read on Usage, removed', () => {
+    expect(get('/api/v1/usage', 'scope=all&range=30d').body).toMatchObject({
+      providerBilling: [{ id: 'none:anthropic', state: 'none' }],
+    })
+    const refused = post('/api/v1/usage/provider-billing-keys', {
+      provider: 'anthropic',
+      key: 'nope',
+    })
+    expect(refused.status).toBe(422)
+    expect(refused.body).toMatchObject({
+      error: expect.stringContaining('Anthropic refused this key'),
+    })
+    expect(
+      post('/api/v1/usage/provider-billing-keys', { provider: 'anthropic', key: 'fake-admin-1' })
+        .body,
+    ).toMatchObject({ id: 'key-anthropic', state: 'saved' })
+    expect(get('/api/v1/usage', 'scope=all&range=30d').body).toMatchObject({
+      providerBilling: [{ id: 'key-anthropic', state: 'saved' }],
+    })
+    expect(post('/api/v1/usage/provider-billing-keys/key-anthropic/pull', {}).status).toBe(200)
+    expect(get('/api/v1/usage/provider-billing-keys').body).toHaveLength(1)
+  })
+
+  it('saves a CLI sign-in’s plan, and a cover writes coveredFrom on it, as the backend does', () => {
+    const plan = { presetId: 'ultra', billing: 'subscription', feeMonthlyUSD: 200, paidBy: 'me' }
+    const id = 'cli-1'
+    expect(patch(`/api/v1/cli-auth-caches/${id}`, { plan }).body).toMatchObject({ id, plan })
+    const covered = patch(`/api/v1/cli-auth-caches/${id}`, { coverFrom: '2026-09-01' })
+    expect(covered.body).toMatchObject({ id, plan: { ...plan, coveredFrom: '2026-09-01' } })
+    expect(get('/api/v1/cli-auth-caches').body).toEqual([
+      expect.objectContaining({ id, plan: { ...plan, coveredFrom: '2026-09-01' } }),
+    ])
+    expect(patch('/api/v1/cli-auth-caches/nope', { coverFrom: '2026-09-01' }).status).toBe(404)
   })
 
   it('refuses a chat read with no context', () => {

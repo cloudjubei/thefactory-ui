@@ -10,6 +10,7 @@ const client = vi.hoisted(() => ({
 vi.mock('./generated/client.gen', () => ({ client }))
 
 import {
+  answerDeploymentVersion,
   confirmDeploymentStep,
   getDeployment,
   getDeploymentGroupRun,
@@ -19,6 +20,7 @@ import {
   listDeployments,
   listGroupDeployments,
   retryDeploymentStep,
+  revealDeploymentOutput,
   saveDeploymentRecipe,
   skipDeploymentStep,
   startDeployment,
@@ -71,6 +73,39 @@ describe('the deployment reads', () => {
       ['/api/v1/deployment-group-runs/g1', undefined],
       ['/api/v1/deployments/r1/steps/ci%20dev/log', { attempt: 2, from: 10 }],
       ['/api/v1/deployments/r1/steps/s/log', {}],
+    ])
+  })
+})
+
+describe('answering a version ask', () => {
+  it('posts the versions, or none, through the generated call', async () => {
+    client.post.mockResolvedValueOnce({ data: 'run' })
+    const body = {
+      stepId: 'bump',
+      versions: [{ label: 'App', version: '5.16.14' }],
+      decidedVia: 'web' as const,
+    }
+    expect(await answerDeploymentVersion('r 1', body)).toBe('run')
+    const [options] = client.post.mock.calls[0]!
+    expect([options.url, options.path, options.body, options.throwOnError]).toEqual([
+      '/api/v1/deployments/{runId}/version',
+      { runId: 'r 1' },
+      body,
+      true,
+    ])
+  })
+})
+
+describe('showing a built file in Finder', () => {
+  it('posts the file’s path through the generated call, its run and step in the path', async () => {
+    client.post.mockResolvedValueOnce({ data: { revealed: true } })
+    expect(await revealDeploymentOutput('r 1', 'test-apk', 'out/a.apk')).toEqual({ revealed: true })
+    const [options] = client.post.mock.calls[0]!
+    expect([options.url, options.path, options.body, options.throwOnError]).toEqual([
+      '/api/v1/deployments/{runId}/steps/{stepId}/outputs/reveal',
+      { runId: 'r 1', stepId: 'test-apk' },
+      { path: 'out/a.apk' },
+      true,
     ])
   })
 })

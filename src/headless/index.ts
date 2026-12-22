@@ -2658,6 +2658,7 @@ export { loadUsageView, useUsageView, type UseUsageView } from './hooks/useUsage
 export { useUsageSettings, type UseUsageSettings } from './hooks/useUsageSettings'
 export {
   usageBreakdownOptions,
+  usageDay,
   usageEffectiveBreakdown,
   usageEffectiveScope,
   usageMoney,
@@ -2679,23 +2680,62 @@ export type {
   UsageTableRowView,
   UsageTableView,
   UsageTile,
+  UsageUnpricedReasonLine,
   UsageUnpricedView,
 } from './utils/usagePageTypes'
 export {
   cliPlanFromPreset,
   cliPlanPresetOptions,
+  cliPlanSinceOf,
   cliPlanUsedThisMonth,
   cliPlanView,
+  cliPlanWithField,
   cliPlanWithIncluded,
   cliPlanWithPaidBy,
+  cliPlanWithSince,
 } from './utils/cliPlan'
+export {
+  cliPlanDayFromText,
+  cliPlanDayText,
+  cliPlanOrdinal,
+  cliPlanRenewalBefore,
+  cliPlanRenewalOnOrAfter,
+  cliPlanRenewalOnOrBefore,
+} from './utils/cliPlanDates'
 export * from './utils/cliPlanConstants'
 export type {
+  CliPlanField,
+  CliPlanFieldContext,
   CliPlanPresetOption,
   CliPlanProviderUsageState,
+  CliPlanSinceOffer,
   CliPlanView,
   CliPlanViewInput,
 } from './utils/cliPlanTypes'
+export {
+  useCliPlanFields,
+  type CliPlanFieldState,
+  type UseCliPlanFields,
+} from './hooks/useCliPlanFields'
+export { useUncoveredSignIns, type UncoveredSignIn } from './hooks/useUncoveredSignIns'
+export { useProviderBilling, type UseProviderBilling } from './hooks/useProviderBilling'
+export { useProviderBillingLine } from './hooks/useProviderBillingLine'
+export {
+  providerBillingLine,
+  providerBillingRows,
+  type ProviderBillingLocal,
+} from './utils/providerBilling'
+export * from './utils/providerBillingConstants'
+export type {
+  ProviderBillingKeyState,
+  ProviderBillingLineView,
+  ProviderBillingLocalState,
+  ProviderBillingProvider,
+  ProviderBillingRow,
+  ProviderBillingRowState,
+  ProviderBillingRowView,
+  UsageView,
+} from './utils/providerBillingTypes'
 
 // LLM provider configs (create / update / delete + per-purpose active +
 // recents) backed by an app-provided `SyncKVStorage` for the active /

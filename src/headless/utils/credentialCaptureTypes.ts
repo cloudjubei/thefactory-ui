@@ -15,7 +15,7 @@ export type CredentialCapture = GetCredentialCaptureResponse
 
 export type CredentialCaptureStatus = CredentialCapture['status']
 
-/** What a capture collects — git credentials, a ticket connection, a web-search key, an LLM key, a CLI sign-in, a secret note or an MCP server. */
+/** What a capture collects — git credentials, a ticket connection, a web-search key, an LLM key, a CLI sign-in, a secret note, an MCP server or a provider billing key. */
 export type CredentialCaptureKind = CredentialCapture['provider']
 
 /**

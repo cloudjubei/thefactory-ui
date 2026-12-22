@@ -127,3 +127,16 @@ export const FAKE_PROCESS_STEP_KINDS = [
   'script',
   'action',
 ] as const
+
+/** The fake accepts an admin key that starts so, for any provider, and refuses every other, as the real backend refuses a key its provider rejects. */
+export const FAKE_PROVIDER_BILLING_ACCEPTED_PREFIX = 'fake-admin-'
+
+export const FAKE_PROVIDER_BILLING_REFUSED = {
+  notAnAdminKey: (provider: string) =>
+    `${provider} refused this key: it may be revoked or not an admin key. Nothing was saved.`,
+  noKey: (id: string) => `No provider billing key '${id}'.`,
+  alreadySaved: 'This key is already saved',
+} as const
+
+/** What the fake broadcasts after a key is added, pulled or removed, as the backend does. */
+export const FAKE_USAGE_UPDATED_EVENT = 'usage:summaries-updated'
