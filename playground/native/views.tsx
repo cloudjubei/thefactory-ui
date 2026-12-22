@@ -86,6 +86,7 @@ import { SIGN_OFF_EVIDENCE_VIEWS } from './signOffEvidenceViews'
 import { REPO_UNCHANGED_SIGN_OFF_VIEWS } from './repoUnchangedSignOffViews'
 import { GROUP_SIGN_OFF_DEMO_VIEWS } from './groupSignOffDemoViews'
 import { GROUP_RUN_HEADER_VIEWS } from './groupRunHeaderViews'
+import { RUN_SLOTS_VIEWS } from './runSlotsViews'
 import { TICKET_UPDATE_VIEWS } from './ticketUpdateViews'
 import { NAMED_LANDING_VIEWS } from './namedLandingViews'
 import { GROUP_ADD_REPO_VIEWS } from './groupAddRepoViews'
@@ -192,6 +193,7 @@ import { MANAGER_WAIT_VIEWS } from './managerWaitsViews'
 import { LAUNCH_MANAGER_VIEWS } from './launchManagerViews'
 import { FULL_AUTO_VIEWS } from './fullAutoViews'
 import { MANAGER_CHIP_VIEWS } from './managerChipViews'
+import { MANAGER_TAB_VIEWS } from './managerTabViews'
 import { RUN_THROUGH_ISSUE_REVIEW_VIEWS } from './runThroughIssueReviewViews'
 import { EVIDENCE_LINK_VIEWS } from './evidenceLinksViews'
 import { AGENT_PAUSE_VIEWS } from './agentPauseViews'
@@ -869,6 +871,7 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...SIGN_OFF_EVIDENCE_VIEWS,
   ...GROUP_SIGN_OFF_DEMO_VIEWS,
   ...GROUP_RUN_HEADER_VIEWS,
+  ...RUN_SLOTS_VIEWS,
   ...TICKET_FEEDBACK_VIEWS,
   ...NAMED_LANDING_VIEWS,
   ...GROUP_ADD_REPO_VIEWS,
@@ -938,6 +941,7 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...LAUNCH_MANAGER_VIEWS,
   ...FULL_AUTO_VIEWS,
   ...MANAGER_CHIP_VIEWS,
+  ...MANAGER_TAB_VIEWS,
   ...RUN_THROUGH_ISSUE_REVIEW_VIEWS,
   ...EVIDENCE_LINK_VIEWS,
   ...AGENT_PAUSE_VIEWS,

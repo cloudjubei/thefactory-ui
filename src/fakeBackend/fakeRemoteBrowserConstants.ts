@@ -1,5 +1,3 @@
-import { UI_BROWSER_RECORDING_DEFAULTS } from 'thefactory-tools/constants'
-
 import type { FakeRemoteBrowserPlan } from './fakeRemoteBrowserTypes'
 
 /** The page a person's browser opens on when the address it was given is not a web address. */
@@ -48,9 +46,6 @@ export const FAKE_BROWSER_EVENT = {
   agentActivity: 'remoteBrowser:agent-activity',
   recording: 'remoteBrowser:recording',
 } as const
-
-/** The longest a fake recording runs, as the recorder's own cap says. */
-export const FAKE_BROWSER_RECORDING_MAX_SEC = UI_BROWSER_RECORDING_DEFAULTS.maxMs / 1000
 
 /** The name a recording's clip is kept under among the chat's files, as the backend's. */
 export const FAKE_BROWSER_RECORDING_FILE_NAME = 'browser-recording.webm'

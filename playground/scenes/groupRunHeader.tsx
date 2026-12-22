@@ -8,6 +8,7 @@ import {
   GROUP_RUN_HEADER_STATES,
   type GroupRunHeaderStateId,
 } from './groupRunHeaderFixtures'
+import { OnFixtures } from './onFixtures'
 
 const noop = () => undefined
 
@@ -16,21 +17,23 @@ function Header({ id, width = 720 }: { id: GroupRunHeaderStateId; width?: number
   const [group, setGroup] = useState(GROUP_RUN_HEADER_STATES[id].group)
   const ended = ['succeeded', 'failed', 'cancelled'].includes(group.status)
   return (
-    <div
-      className="overflow-hidden rounded-lg border border-(--border-subtle)"
-      style={{ width, maxWidth: '100%' }}
-    >
-      <ProcessGroupRunHeader
-        group={group}
-        now={GROUP_RUN_HEADER_NOW}
-        {...(processGroupCanRevive(group)
-          ? { onRevive: () => setGroup(processGroupRevivedShown(group)) }
-          : {})}
-        chat={<RunChatButton onOpen={noop} unread={false} />}
-        {...(ended ? {} : { onStop: noop })}
-        menu={[]}
-      />
-    </div>
+    <OnFixtures>
+      <div
+        className="overflow-hidden rounded-lg border border-(--border-subtle)"
+        style={{ width, maxWidth: '100%' }}
+      >
+        <ProcessGroupRunHeader
+          group={group}
+          now={GROUP_RUN_HEADER_NOW}
+          {...(processGroupCanRevive(group)
+            ? { onRevive: () => setGroup(processGroupRevivedShown(group)) }
+            : {})}
+          chat={<RunChatButton onOpen={noop} unread={false} />}
+          {...(ended ? {} : { onStop: noop })}
+          menu={[]}
+        />
+      </div>
+    </OnFixtures>
   )
 }
 

@@ -3,6 +3,8 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -82,6 +84,94 @@ export interface ApiProviderProps {
 
 const NOT_YET_READY: BackendStartupStatus = { ready: false, startup: null }
 
+/**
+ * Providers nested on the one shared SDK client. The innermost one that is
+ * still mounted is the one applied.
+ *
+ * A scene renders its provider before the scene it replaces runs its cleanup,
+ * so the one leaving is no longer innermost. Dropping it immediately would
+ * also drop a parent whose cleanup StrictMode runs while a child still holds
+ * the client — that parent mounts again in the same pass and must keep its
+ * place. Mark it instead, and remove it on the next turn unless that pass
+ * mounted it again.
+ */
+type BackendClientEntry = {
+  id: string
+  options: ConfigureBackendClientOptions
+  pendingRemoval: boolean
+}
+
+const backendClients: BackendClientEntry[] = []
+let releaseBackendClient: (() => void) | null = null
+let appliedBackendClientId: string | null = null
+let flushPendingBackendClientsScheduled = false
+
+function applyBackendClient(id: string, options: ConfigureBackendClientOptions): void {
+  appliedBackendClientId = id
+  releaseBackendClient = configureBackendClient(options)
+}
+
+function releaseAppliedBackendClient(): void {
+  appliedBackendClientId = null
+  releaseBackendClient?.()
+  releaseBackendClient = null
+}
+
+/** The innermost provider that is still mounted, if any. */
+function liveBackendClient(): BackendClientEntry | undefined {
+  for (let index = backendClients.length - 1; index >= 0; index--) {
+    const entry = backendClients[index]
+    if (entry && !entry.pendingRemoval) return entry
+  }
+  return undefined
+}
+
+function activateBackendClient(id: string, options: ConfigureBackendClientOptions): void {
+  const index = backendClients.findIndex((entry) => entry.id === id)
+  if (index >= 0) backendClients[index] = { id, options, pendingRemoval: false }
+  else backendClients.push({ id, options, pendingRemoval: false })
+  if (backendClients[backendClients.length - 1]?.id === id) applyBackendClient(id, options)
+}
+
+function deactivateBackendClient(id: string): void {
+  const index = backendClients.findIndex((entry) => entry.id === id)
+  if (index < 0) return
+  if (index !== backendClients.length - 1) {
+    const entry = backendClients[index]
+    if (entry) entry.pendingRemoval = true
+    scheduleFlushPendingBackendClients()
+    return
+  }
+  backendClients.pop()
+  const live = liveBackendClient()
+  if (live) applyBackendClient(live.id, live.options)
+  else releaseAppliedBackendClient()
+  if (backendClients.some((entry) => entry.pendingRemoval)) scheduleFlushPendingBackendClients()
+}
+
+function backendClientIsActive(id: string): boolean {
+  return backendClients.some((entry) => entry.id === id && !entry.pendingRemoval)
+}
+
+function flushPendingBackendClients(): void {
+  for (let index = backendClients.length - 1; index >= 0; index--) {
+    if (backendClients[index]?.pendingRemoval) backendClients.splice(index, 1)
+  }
+  const top = backendClients[backendClients.length - 1]
+  if ((top?.id ?? null) === appliedBackendClientId) return
+  if (top) applyBackendClient(top.id, top.options)
+  else releaseAppliedBackendClient()
+}
+
+function scheduleFlushPendingBackendClients(): void {
+  if (flushPendingBackendClientsScheduled) return
+  flushPendingBackendClientsScheduled = true
+  queueMicrotask(() => {
+    flushPendingBackendClientsScheduled = false
+    flushPendingBackendClients()
+  })
+}
+
 export function ApiProvider({
   apiBaseUrl,
   wsBaseUrl,
@@ -103,19 +193,35 @@ export function ApiProvider({
   // fire HTTP calls. Effects run child-first, so a useEffect here would lose
   // the race the first time `apiBaseUrl` transitions from null → real.
   // `configureBackendClient` is idempotent (ejects prior interceptors before
-  // installing new), so calling it on every change is safe.
+  // installing new), so calling it on every change is safe. A nested provider
+  // configures the same client; unmounting it puts the outer one back.
+  const ownerId = useId()
   const configuredBaseUrlRef = useRef<string | null>(null)
-  if (apiBaseUrl && apiBaseUrl !== configuredBaseUrlRef.current) {
-    configureBackendClient({
-      baseUrl: apiBaseUrl,
-      getToken: () => authRef.current.token,
-      onUnauthorized: () => authRef.current.markUnauthorized(),
-      onAuthorized: () => authRef.current.clearUnauthorized(),
-      onStarting: (startup) => setStartupStatus({ ready: false, startup }),
-      client,
-    })
+  const optionsRef = useRef<ConfigureBackendClientOptions | null>(null)
+  const backendOptions: ConfigureBackendClientOptions | null = apiBaseUrl
+    ? {
+        baseUrl: apiBaseUrl,
+        getToken: () => authRef.current.token,
+        onUnauthorized: () => authRef.current.markUnauthorized(),
+        onAuthorized: () => authRef.current.clearUnauthorized(),
+        onStarting: (startup) => setStartupStatus({ ready: false, startup }),
+        client,
+      }
+    : null
+  optionsRef.current = backendOptions
+  if (backendOptions && apiBaseUrl !== configuredBaseUrlRef.current) {
+    activateBackendClient(ownerId, backendOptions)
     configuredBaseUrlRef.current = apiBaseUrl
   }
+
+  useLayoutEffect(() => {
+    const options = optionsRef.current
+    if (options && !backendClientIsActive(ownerId)) {
+      activateBackendClient(ownerId, options)
+      configuredBaseUrlRef.current = options.baseUrl
+    }
+    return () => deactivateBackendClient(ownerId)
+  }, [ownerId])
 
   const ws = useMemo(
     () =>

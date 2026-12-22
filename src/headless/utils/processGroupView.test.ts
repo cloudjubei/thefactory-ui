@@ -799,6 +799,17 @@ describe('processGroupParkView', () => {
   it('is nothing while the group run is not parked', () => {
     expect(processGroupParkView(group())).toBeUndefined()
   })
+
+  it('drops only the slot parenthetical from the park headline, and the chat card keeps it', () => {
+    const message =
+      'Waiting for a free run slot (7 of 10 runs working, number 2 in line) and a review'
+    const parked = group({
+      status: 'parked',
+      park: { reason: 'leg-failed', legId: 'tools', message, parkedAt: 0 },
+    })
+    expect(processGroupParkView(parked)!.message).toBe('Waiting for a free run slot and a review')
+    expect(processGroupCardView(parked).body?.text).toBe(message)
+  })
 })
 
 describe('processGroupResumeInput', () => {

@@ -1,5 +1,6 @@
 import { PROCESS_RUN_TERMINAL_STATUSES } from 'thefactory-tools/constants'
 import { evidenceHomeOf } from '../../../headless/utils/evidenceHome'
+import { stripRunSlotWaitParenthetical } from '../../../headless/utils/runSlots'
 import { runStoryRef } from '../../../headless/utils/runStoryRef'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { processRunEntryOf } from '../../../headless/utils/processRunEntry'
@@ -236,6 +237,7 @@ import RunPublishNow from './RunPublishNow'
 import RunStepSpendChip from './RunStepSpendChip'
 import RunModelControl from './RunModelControl'
 import { RunManagerChip } from './RunManagerChip'
+import { RunSlotsChip } from './RunSlotsChip'
 import RunChatButton, { type RunChatButtonProps } from './RunChatButton'
 import RunDiagnosticsView from './RunDiagnosticsView'
 import StorySignoffReview from './StorySignoffReview'
@@ -1103,7 +1105,9 @@ function ProcessPipelineAt({
                 <RunManagerBar
                   status={managerStatus}
                   {...(managerView?.waits ? { waits: managerView.waits } : {})}
-                  {...(stopRun.park ? { headline: stopRun.park.message } : {})}
+                  {...(stopRun.park
+                    ? { headline: stripRunSlotWaitParenthetical(stopRun.park.message) }
+                    : {})}
                   {...(canChat ? { onOpenChat: () => void openRunChat() } : {})}
                 />
               ) : null}
@@ -1636,6 +1640,7 @@ function RunHead({
               {title}
             </Text>
             <ToneBadge tone={badge.tone} label={badge.label} />
+            <RunSlotsChip runId={run.id} />
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
             {storyRef ? (
@@ -2308,7 +2313,12 @@ function ParkBlock({
         <LiveCheckWatchHeader view={watch} embedded={embedded} />
       ) : (
         <RichText
-          text={pendingLine ?? managerLine ?? brokenView?.headline ?? park.message}
+          text={
+            pendingLine ??
+            managerLine ??
+            brokenView?.headline ??
+            stripRunSlotWaitParenthetical(park.message)
+          }
           textColor={embedded ? theme.text.primary : variant.softFg}
           fontSize={embedded ? 16 : 13}
           fontWeight="600"

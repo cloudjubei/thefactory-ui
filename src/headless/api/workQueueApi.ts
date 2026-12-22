@@ -10,6 +10,7 @@ import {
   addToGroupQueue,
   addToOverseerQueue,
   addToProjectQueue,
+  type GetProcessRunSlotsResponse,
   getGroupQueue,
   getOverseerQueue,
   getProcessRunSlots,
@@ -84,8 +85,14 @@ export async function removeFromWorkQueue(
   return data as WorkQueue
 }
 
-/** The run cap, the runs holding a slot and those waiting for one. */
+/** The run cap, the runs holding a slot and those waiting for one. The supervisor queue's reader: it does not keep planning waits. */
 export async function readRunSlots(): Promise<WorkQueueSlots> {
   const { data } = await getProcessRunSlots({ throwOnError: true })
   return data as WorkQueueSlots
+}
+
+/** The scheduler's slots, including runs waiting to plan. Does not change the cap or the line. */
+export async function readProcessRunSlots(): Promise<GetProcessRunSlotsResponse> {
+  const { data } = await getProcessRunSlots({ throwOnError: true })
+  return data
 }

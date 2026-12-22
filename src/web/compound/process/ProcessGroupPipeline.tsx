@@ -63,6 +63,7 @@ import GroupRunAddLegDialog, { GroupRunAddLegButton } from './GroupRunAddLegDial
 import { MergeProgressRowView } from './MergeProgressList'
 import GroupPlanGate from './GroupPlanGate'
 import ProcessGroupParkReview from './ProcessGroupParkReview'
+import { useRunSlotsChrome } from './RunSlotsChip'
 import PublicationChip from './PublicationChip'
 import PublishCard from './PublishCard'
 import RunPublishNow from './RunPublishNow'
@@ -647,6 +648,7 @@ export function ProcessGroupRunHeader({
   onStop,
   menu,
 }: ProcessGroupRunHeaderProps) {
+  const slots = useRunSlotsChrome(group.id)
   const badge = processGroupBadge(group)
   const workMs = processGroupWorkMs(group.totals, now)
   const spend = costChipLabel(group.totals)
@@ -655,7 +657,12 @@ export function ProcessGroupRunHeader({
       sticky
       leading={<ChatKindTile kind="run" label={PROCESS_GROUP_RUN_KIND_LABEL} />}
       title={group.title}
-      pill={<StatusPill tone={badge.tone}>{badge.label}</StatusPill>}
+      pill={
+        <>
+          <StatusPill tone={badge.tone}>{badge.label}</StatusPill>
+          {slots.chip}
+        </>
+      }
       meta={
         <>
           <span className="min-w-0 truncate">{processGroupTotalsLine(group)}</span>
@@ -702,7 +709,9 @@ export function ProcessGroupRunHeader({
           {menu.length > 0 ? <OverflowMenu items={menu} /> : null}
         </>
       }
-    />
+    >
+      {slots.panel}
+    </HeaderBar>
   )
 }
 

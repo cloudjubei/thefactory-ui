@@ -1,5 +1,6 @@
 import { PROCESS_RUN_TERMINAL_STATUSES } from 'thefactory-tools/constants'
 import { evidenceHomeOf } from '../../../headless/utils/evidenceHome'
+import { stripRunSlotWaitParenthetical } from '../../../headless/utils/runSlots'
 import { Fragment, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { processRunEntryOf } from '../../../headless/utils/processRunEntry'
 import type { ProcessGroupRun, ProcessStepRecovery } from 'thefactory-tools/types'
@@ -195,6 +196,7 @@ import HeaderBar from '../HeaderBar'
 import ChatKindTile from '../chat/ChatKindTile'
 import { ReviewRunClose } from '../groupStories/ReviewCloseControl'
 import { HandFinishOffer } from './HandFinishOffer'
+import { useRunSlotsChrome } from './RunSlotsChip'
 import StepsStrip from './StepsStrip'
 import DurationChip from '../chips/DurationChip'
 import { downloadDataUri } from '../chat/signoff/download'
@@ -1031,7 +1033,9 @@ function ProcessPipelineAt({
               <RunManagerBar
                 status={managerStatus}
                 {...(managerView?.waits ? { waits: managerView.waits } : {})}
-                {...(stopRun.park ? { headline: stopRun.park.message } : {})}
+                {...(stopRun.park
+                  ? { headline: stripRunSlotWaitParenthetical(stopRun.park.message) }
+                  : {})}
                 {...(canChat ? { onOpenChat: () => void openRunChat() } : {})}
               />
             ) : null}
@@ -1436,6 +1440,7 @@ export function RunHead({
   /** The whole run tree's chat: open it, and whether it has news. */
   chat?: RunChatButtonProps
 }) {
+  const slots = useRunSlotsChrome(run.id)
   const badge = processRunBadge(run, now, stopHolder, group)
   const spend = processRunSpend(run)
   const workMs = processRunWorkMs(run, now)
@@ -1516,7 +1521,12 @@ export function RunHead({
           </>
         }
         title={title}
-        pill={<ToneBadge tone={badge.tone}>{badge.label}</ToneBadge>}
+        pill={
+          <>
+            <ToneBadge tone={badge.tone}>{badge.label}</ToneBadge>
+            {slots.chip}
+          </>
+        }
         meta={
           <>
             {storyRef ? <DependencyBullet dependency={storyRef} interactive /> : null}
@@ -1584,7 +1594,9 @@ export function RunHead({
             {menu.length > 0 ? <OverflowMenu items={menu} /> : null}
           </>
         }
-      />
+      >
+        {slots.panel}
+      </HeaderBar>
       <StepsStrip model={{ label: STEPS_STRIP_LABELS.steps, entries: steps }} />
     </div>
   )
@@ -2090,7 +2102,14 @@ export function ParkBlock({
           }
           style={embedded ? undefined : { color: `var(--status-${tone}-soft-fg)` }}
         >
-          <RichText text={pendingLine ?? managerLine ?? brokenView?.headline ?? park.message} />
+          <RichText
+            text={
+              pendingLine ??
+              managerLine ??
+              brokenView?.headline ??
+              stripRunSlotWaitParenthetical(park.message)
+            }
+          />
         </div>
       )}
       {branchStopRows.length > 0 ? <ReviewBranchRows rows={branchStopRows} outputOpen /> : null}

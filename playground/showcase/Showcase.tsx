@@ -5,10 +5,17 @@ import type { Scene, SceneState } from './types'
 const LINK = 'text-(--accent-primary) underline-offset-2 hover:underline'
 
 /** The page a playground URL asks for: the index, a scene's every state, or one state alone. */
-export default function Showcase({ route }: { route: SceneRoute }) {
+export default function Showcase({
+  route,
+  session,
+}: {
+  route: SceneRoute
+  /** The signed-in line on the start screen. Other pages leave it off. */
+  session?: ReactNode
+}) {
   switch (route.kind) {
     case 'index':
-      return <ShowcaseIndex />
+      return <ShowcaseIndex session={session} />
     case 'scene':
       return <ScenePage scene={route.scene} />
     case 'state':
@@ -23,11 +30,12 @@ export default function Showcase({ route }: { route: SceneRoute }) {
 }
 
 /** Every scene and every state, as links. */
-function ShowcaseIndex() {
+function ShowcaseIndex({ session }: { session?: ReactNode }) {
   return (
     <main className="mx-auto flex min-h-screen max-w-4xl flex-col gap-6 p-6">
       <header className="flex flex-col gap-1">
         <h1 className="text-2xl font-semibold">thefactory-ui showcase</h1>
+        {session}
         <p className="text-sm text-(--text-secondary)">
           Every component state at its own fixed URL, rendered from fixed sample data —{' '}
           <code className="font-mono text-[12.5px]">
