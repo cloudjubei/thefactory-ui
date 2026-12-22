@@ -5,7 +5,7 @@ import type {
   VideoTimelineSound,
   VideoTimelineSpeech,
   VideoTimelineStill,
-} from 'thefactory-tools/types'
+} from 'thefactory-video'
 
 /** A close-up of a still, with where to show it from. */
 export type ChatVideoCloseUp = VideoCloseUp & {

@@ -1,10 +1,10 @@
-import { VIDEO_TOOL_FIXES, VIDEO_WHISPER_MODELS } from 'thefactory-tools/constants'
 import type {
   VideoInstallableTool,
   VideoToolCheck,
   VideoToolId,
   VideoToolsReadiness,
-} from 'thefactory-tools/types'
+} from 'thefactory-video'
+import { VIDEO_TOOL_FIXES, VIDEO_WHISPER_MODELS } from 'thefactory-video/constants'
 import {
   VIDEO_SETUP_OUTPUT_MAX_CHARS,
   VIDEO_SETUP_ROW_LABELS,

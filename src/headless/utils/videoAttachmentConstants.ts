@@ -1,4 +1,4 @@
-import type { VideoDigestStage, VideoTranscriptState } from 'thefactory-tools/types'
+import type { VideoDigestStage, VideoTranscriptState } from 'thefactory-video'
 
 /** Between the two figures of `videoTokenNotice`. */
 export const VIDEO_NOTICE_SEPARATOR = ' · '

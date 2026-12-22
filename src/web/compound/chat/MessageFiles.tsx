@@ -1,4 +1,4 @@
-import { isVideoPath } from 'thefactory-tools/utils'
+import { isVideoPath } from 'thefactory-video/utils'
 import { isImageAttachment } from '../../../headless/utils/chatDrop'
 import type { ChatFileSaving } from '../../../headless/utils/chatFileSaveTypes'
 import type { ChatVideoAttachments } from '../../../headless/utils/videoAttachmentTypes'

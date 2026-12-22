@@ -1,4 +1,4 @@
-import type { VideoToolId } from 'thefactory-tools/types'
+import type { VideoToolId } from 'thefactory-video'
 
 /** The most of an install's output kept: enough to read back, never the whole of a long build. */
 export const VIDEO_SETUP_OUTPUT_MAX_CHARS = 64_000

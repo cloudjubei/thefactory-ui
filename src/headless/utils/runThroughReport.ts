@@ -1,5 +1,4 @@
-import { formatVideoTime } from 'thefactory-tools/utils'
-
+import { formatVideoTime } from 'thefactory-video/utils'
 import type { ReviewEvidenceRef } from '../api/generated'
 import type { EvidenceTile } from './reviewEvidenceViewTypes'
 import { RUN_THROUGH_PROOF_STATUS, RUN_THROUGH_TEXT } from './runThroughReportConstants'

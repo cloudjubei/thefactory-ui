@@ -1,4 +1,4 @@
-import type { VideoFramePlace } from 'thefactory-tools/types'
+import type { VideoFramePlace } from 'thefactory-video'
 
 /** Between a still's lines of text, as one row says them. */
 export const VIDEO_TIMELINE_TEXT_SEPARATOR = ' · '

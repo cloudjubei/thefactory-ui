@@ -1,4 +1,4 @@
-import type { VideoInstallableTool } from 'thefactory-tools/types'
+import type { VideoInstallableTool } from 'thefactory-video'
 import type { ChatVideoDigest } from '../utils/videoAttachmentTypes'
 import type { ChatVideoTimeline } from '../utils/videoTimelineTypes'
 import type {

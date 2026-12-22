@@ -1,6 +1,6 @@
-import { VIDEO_REASON_NO_FFMPEG, VIDEO_TRANSCRIPT_NOTES } from 'thefactory-tools/constants'
-import type { VideoDigestStage, VideoTokenEstimate } from 'thefactory-tools/types'
-import { formatVideoTime, videoTokenNotice } from 'thefactory-tools/utils'
+import type { VideoDigestStage, VideoTokenEstimate } from 'thefactory-video'
+import { formatVideoTime, videoTokenNotice } from 'thefactory-video/utils'
+import { VIDEO_REASON_NO_FFMPEG, VIDEO_TRANSCRIPT_NOTES } from 'thefactory-video/constants'
 import { formatBytes } from './path'
 import {
   VIDEO_ATTACHMENT_TEXT,

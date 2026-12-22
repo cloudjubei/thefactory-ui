@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { Image, Pressable, Text, View } from 'react-native'
-import { formatVideoTime } from 'thefactory-tools/utils'
+import { formatVideoTime } from 'thefactory-video/utils'
 
 import {
   EVIDENCE_REFERENCE_COPY,
