@@ -178,7 +178,7 @@ export function CliPlanPanel({
             refusal={CLI_PLAN_TEXT.sinceRefused}
           />
         ) : null}
-        {plan && view.canEnd ? (
+        {plan && view.renews ? (
           <DayField
             label={CLI_PLAN_TEXT.renewsOn}
             width="w-24"

@@ -11,6 +11,8 @@ import type {
   UsageScopeChoice,
   UsageScopeTargets,
 } from '../../src/headless/utils/usagePageTypes'
+import { FAKE_GROUPS, FAKE_PROJECTS } from '../../src/fakeBackend/fixtures/projects'
+import type { FixtureRoutes } from './onFixtures'
 
 const M = 1_000_000
 
@@ -22,15 +24,44 @@ const row = (key: string, billedUSD: number, includedUSD: number, calls: number)
   unpricedCalls: 0,
 })
 
-const scaled = (rows: readonly UsageViewRow[], f: number): UsageViewRow[] =>
-  rows
-    .map((r) => ({
-      ...r,
-      billedPerTokenMicroUSD: Math.round(r.billedPerTokenMicroUSD * f),
-      includedListValueMicroUSD: Math.round(r.includedListValueMicroUSD * f),
-      calls: Math.round(r.calls * f),
-    }))
+type Figures = { billed: number; included: number; calls: number }
+
+/** Whole parts of a total in proportion to the weights, adding up to it exactly: largest remainders get the rest. */
+function apportion(total: number, weights: readonly number[]): number[] {
+  const sum = weights.reduce((acc, w) => acc + w, 0)
+  if (sum === 0) return weights.map(() => 0)
+  const exact = weights.map((w) => (total * w) / sum)
+  const parts = exact.map(Math.floor)
+  const left = total - parts.reduce((acc, p) => acc + p, 0)
+  const order = exact.map((e, i) => ({ rest: e - parts[i]!, i })).sort((a, b) => b.rest - a.rest)
+  for (const { i } of order.slice(0, left)) parts[i]! += 1
+  return parts
+}
+
+/** Rows shaped by the weights, each column adding up to the figures exactly. */
+function fitted(weights: readonly UsageViewRow[], to: Figures): UsageViewRow[] {
+  const billed = apportion(
+    to.billed,
+    weights.map((r) => r.billedPerTokenMicroUSD),
+  )
+  const included = apportion(
+    to.included,
+    weights.map((r) => r.includedListValueMicroUSD),
+  )
+  const calls = apportion(
+    to.calls,
+    weights.map((r) => r.calls),
+  )
+  return weights
+    .map((r, i) => row(r.key, billed[i]!, included[i]!, calls[i]!))
     .filter((r) => r.calls > 0)
+}
+
+const figuresOf = (rows: readonly UsageViewRow[]): Figures => ({
+  billed: rows.reduce((acc, r) => acc + r.billedPerTokenMicroUSD, 0) / M,
+  included: rows.reduce((acc, r) => acc + r.includedListValueMicroUSD, 0) / M,
+  calls: rows.reduce((acc, r) => acc + r.calls, 0),
+})
 
 const reasons = (over: Partial<Record<UsageUnpricedReason, number>> = {}) => ({
   'no-plan-set': 0,
@@ -39,6 +70,14 @@ const reasons = (over: Partial<Record<UsageUnpricedReason, number>> = {}) => ({
   'sign-in-unreadable': 0,
   ...over,
 })
+
+/** This month's figures of each provider account, inside the 30 days' own. */
+export const USAGE_MONTH = {
+  cursorIncludedUsedUSD: 143,
+  anthropicCountedUSD: 470,
+  anthropicBilledUSD: 520,
+  openaiCountedUSD: 150,
+} as const
 
 const PLANS: UsageViewPlan[] = [
   {
@@ -74,12 +113,29 @@ const PLANS: UsageViewPlan[] = [
     includedMonthlyUSD: 200,
     paidBy: 'company',
     activeFrom: '2026-10-01',
-    includedUsedThisMonthMicroUSD: 143 * M,
-    source: 'from-provider',
+    includedUsedThisMonthMicroUSD: USAGE_MONTH.cursorIncludedUsedUSD * M,
+    source: 'set-by-you',
   },
 ]
 
-const BY_KIND = [
+/** Every call over the 30 days: each split below adds up to these. */
+const TOTAL: Figures = { billed: 852, included: 2_540, calls: 65_240 }
+const PLAN_FEES_USD = 200
+
+/** The 30 days by model: the plan sign-ins at list price, the API keys billed per token. */
+const BY_MODEL = fitted(
+  [
+    row('cli:claude-code:anthropic:claude-opus-5-5', 0, 2_050, 19_570),
+    row('cli:cursor-agent:cursor:auto', 0, 200, 7_830),
+    row('cli:codex:openai:gpt-5-codex', 0, 290, 5_870),
+    row('api::anthropic:claude-sonnet-5-5', 468, 0, 16_960),
+    row('api::anthropic:claude-haiku-5-5', 179, 0, 11_750),
+    row('api::openai:gpt-5-mini', 205, 0, 3_260),
+  ],
+  TOTAL,
+)
+
+const KIND_WEIGHTS = [
   row('chat', 96, 610, 9_800),
   row('agent-run', 412, 1_480, 18_200),
   row('process-run', 141, 520, 6_400),
@@ -90,114 +146,142 @@ const BY_KIND = [
   row('trainer', 9, 0, 640),
 ]
 
-const BY_PROJECT_ALL = [
-  row('p-tools', 213, 739, 16_300),
-  row('p-backend', 170, 581, 13_040),
-  row('p-ui', 119, 406, 9_130),
-  row('p-knowledge', 102, 348, 7_820),
-  row('p-wargames', 196, 667, 15_000),
-  row('none', 52, 174, 3_910),
-]
+/** Every project, the group's own calls and Overseer's: the group holds tools, backend, ui, knowledge and desktop. */
+const BY_PROJECT_ALL = fitted(
+  [
+    row('p-tools', 200, 690, 15_300),
+    row('p-backend', 160, 545, 12_240),
+    row('p-ui', 112, 380, 8_560),
+    row('p-knowledge', 96, 327, 7_340),
+    row('p-wargames', 140, 476, 10_750),
+    row('group', 60, 205, 4_600),
+    row('p-desktop', 34, 116, 2_610),
+    row('none', 50, 166, 3_840),
+  ],
+  TOTAL,
+)
 
-const BY_PROJECT_GROUP = [
-  row('p-tools', 264, 899, 20_220),
-  row('p-backend', 204, 696, 15_650),
-  row('p-ui', 145, 493, 11_090),
-  row('p-knowledge', 119, 406, 9_130),
-  row('group', 77, 261, 5_870),
-  row('p-desktop', 43, 145, 3_260),
-]
-
-const BY_MODEL = [
-  row('cli:claude-code:anthropic:claude-opus-5-5', 0, 1_798, 19_570),
-  row('cli:cursor-agent:cursor:auto', 0, 493, 7_830),
-  row('cli:codex:openai:gpt-5-codex', 0, 203, 5_870),
-  row('api::anthropic:claude-sonnet-5-5', 468, 0, 16_960),
-  row('api::anthropic:claude-haiku-5-5', 179, 0, 11_740),
-  row('api::openai:gpt-5-mini', 205, 0, 3_260),
-]
+const GROUP_PROJECT_IDS = ['p-tools', 'p-backend', 'p-ui', 'p-knowledge', 'p-desktop']
+const GROUP_KEYS = [...GROUP_PROJECT_IDS, 'group']
 
 const WEEKS = ['2026-11-16', '2026-11-23', '2026-11-30', '2026-12-07', '2026-12-14', '2026-12-21']
 const WEEK_WEIGHTS = [0.12, 0.19, 0.22, 0.17, 0.21, 0.09]
-const TOTAL = { billed: 852, included: 2_905, calls: 65_240 }
-
-const OVER_TIME = WEEKS.map((week, i) =>
-  row(
-    week,
-    TOTAL.billed * WEEK_WEIGHTS[i]!,
-    TOTAL.included * WEEK_WEIGHTS[i]!,
-    Math.round(TOTAL.calls * WEEK_WEIGHTS[i]!),
-  ),
+const WEEK_ROWS = WEEKS.map((week, i) =>
+  row(week, WEEK_WEIGHTS[i]!, WEEK_WEIGHTS[i]!, WEEK_WEIGHTS[i]!),
 )
 
+const HOUR_WEIGHTS = [1, 1, 0.5, 0.5, 0.5, 1, 2, 3, 5, 6, 7, 6, 4, 6, 7, 7, 6, 5, 4, 3, 3, 2, 2, 1]
+const HOUR_ROWS = HOUR_WEIGHTS.map((w, i) =>
+  row(new Date(Date.UTC(2026, 11, 20, 13 + i)).toISOString(), w, w, w),
+)
+
+/** The last 24 hours: a busy day of the 30. */
+const DAY_TOTAL: Figures = { billed: 41, included: 123, calls: 3_140 }
+const DAY_BY_PROJECT = fitted(BY_PROJECT_ALL, DAY_TOTAL)
+
 const UNPRICED = {
-  calls: 14,
-  byReason: reasons({ 'no-plan-set': 8, 'sign-in-unreadable': 4, 'no-price': 2 }),
-}
-
-const ALL_VIEW: UsageScopeView = {
-  scope: { kind: 'all' },
-  range: '30d',
-  fromDay: '2026-11-22',
-  toDay: '2026-12-21',
-  bucket: 'week',
-  totals: {
-    spentMicroUSD: (TOTAL.billed + 200) * M,
-    billedPerTokenMicroUSD: TOTAL.billed * M,
-    planFeesMicroUSD: 200 * M,
-    planFeesApportioned: false,
-    includedListValueMicroUSD: TOTAL.included * M,
-    overageListValueMicroUSD: 0,
-    calls: TOTAL.calls,
-    unpriced: UNPRICED,
+  all: {
+    calls: 14,
+    byReason: reasons({ 'no-plan-set': 8, 'sign-in-unreadable': 4, 'no-price': 2 }),
   },
-  plans: PLANS,
-  byKind: BY_KIND,
-  byProject: BY_PROJECT_ALL,
-  byModel: BY_MODEL,
-  overTime: OVER_TIME,
+  group: {
+    calls: 9,
+    byReason: reasons({ 'no-plan-set': 5, 'sign-in-unreadable': 2, 'no-price': 2 }),
+  },
+  project: { calls: 5, byReason: reasons({ 'no-plan-set': 3, 'no-price': 2 }) },
+  day: { calls: 2, byReason: reasons({ 'no-price': 2 }) },
 }
 
-function shareOf(
-  f: number,
-  scope: UsageScopeView['scope'],
-  byProject: UsageViewRow[],
-): UsageScopeView {
-  const fee = Math.round(200 * f * 0.9)
+const SCOPES: Record<UsageScopeChoice, UsageScopeView['scope']> = {
+  all: { kind: 'all' },
+  project: { kind: 'project', projectId: 'p-tools' },
+  group: { kind: 'group', groupId: 'g-factory', projectIds: GROUP_PROJECT_IDS },
+}
+
+/** A scope's projects of a split by project: none for one project, the group's own for a group. */
+function projectsOf(scope: UsageScopeChoice, byProject: readonly UsageViewRow[]): UsageViewRow[] {
+  if (scope === 'project') return []
+  if (scope === 'group') return byProject.filter((r) => GROUP_KEYS.includes(r.key))
+  return [...byProject]
+}
+
+/** A scope's figures out of a split by project. */
+function scopeFigures(scope: UsageScopeChoice, byProject: readonly UsageViewRow[]): Figures {
+  if (scope === 'project') return figuresOf(byProject.filter((r) => r.key === 'p-tools'))
+  return figuresOf(projectsOf(scope, byProject))
+}
+
+/** One scope over 30 days: every split adds up to its tiles, plan fees shared out by plan use past all projects. */
+function thirtyDays(scope: UsageScopeChoice): UsageScopeView {
+  const figures = scopeFigures(scope, BY_PROJECT_ALL)
+  const whole = scope === 'all'
+  const fees = whole
+    ? PLAN_FEES_USD
+    : Math.round((PLAN_FEES_USD * figures.included) / TOTAL.included)
   return {
-    ...ALL_VIEW,
-    scope,
+    scope: SCOPES[scope],
+    range: '30d',
+    fromDay: '2026-11-22',
+    toDay: '2026-12-21',
+    bucket: 'week',
     totals: {
-      spentMicroUSD: Math.round(TOTAL.billed * f + fee) * M,
-      billedPerTokenMicroUSD: Math.round(TOTAL.billed * f * M),
-      planFeesMicroUSD: fee * M,
-      planFeesApportioned: true,
-      includedListValueMicroUSD: Math.round(TOTAL.included * f * M),
+      spentMicroUSD: (figures.billed + fees) * M,
+      billedPerTokenMicroUSD: figures.billed * M,
+      planFeesMicroUSD: fees * M,
+      planFeesApportioned: !whole,
+      includedListValueMicroUSD: figures.included * M,
       overageListValueMicroUSD: 0,
-      calls: Math.round(TOTAL.calls * f),
-      unpriced: { calls: 5, byReason: reasons({ 'no-plan-set': 3, 'no-price': 2 }) },
+      calls: figures.calls,
+      unpriced: UNPRICED[scope],
     },
-    byKind: scaled(BY_KIND, f),
-    byProject,
-    byModel: scaled(BY_MODEL, f),
-    overTime: scaled(OVER_TIME, f),
+    plans: PLANS,
+    byKind: fitted(KIND_WEIGHTS, figures),
+    byProject: projectsOf(scope, BY_PROJECT_ALL),
+    byModel: whole ? BY_MODEL : fitted(BY_MODEL, figures),
+    overTime: fitted(WEEK_ROWS, figures),
   }
 }
 
-const PROJECT_VIEW = shareOf(0.25, { kind: 'project', projectId: 'p-tools' }, [])
+/** One scope over the last 24 hours, by hour: no renewal fell in it. */
+function oneDay(scope: UsageScopeChoice): UsageScopeView {
+  const figures = scopeFigures(scope, DAY_BY_PROJECT)
+  return {
+    ...thirtyDays(scope),
+    range: '1d',
+    fromDay: '2026-12-20',
+    toDay: '2026-12-21',
+    bucket: 'hour',
+    totals: {
+      spentMicroUSD: figures.billed * M,
+      billedPerTokenMicroUSD: figures.billed * M,
+      planFeesMicroUSD: 0,
+      planFeesApportioned: false,
+      includedListValueMicroUSD: figures.included * M,
+      overageListValueMicroUSD: 0,
+      calls: figures.calls,
+      unpriced: UNPRICED.day,
+    },
+    byKind: fitted(KIND_WEIGHTS, figures),
+    byProject: projectsOf(scope, DAY_BY_PROJECT),
+    byModel: fitted(BY_MODEL, figures),
+    overTime: fitted(HOUR_ROWS, figures),
+  }
+}
 
-const GROUP_VIEW = shareOf(
-  0.81,
-  {
-    kind: 'group',
-    groupId: 'g-factory',
-    projectIds: ['p-tools', 'p-backend', 'p-ui', 'p-knowledge', 'p-desktop'],
-  },
-  BY_PROJECT_GROUP,
-)
+const VIEWS: Record<UsageScopeChoice, UsageScopeView> = {
+  all: thirtyDays('all'),
+  project: thirtyDays('project'),
+  group: thirtyDays('group'),
+}
+
+const DAY_VIEWS: Record<UsageScopeChoice, UsageScopeView> = {
+  all: oneDay('all'),
+  project: oneDay('project'),
+  group: oneDay('group'),
+}
 
 const EMPTY_VIEW: UsageScopeView = {
-  ...ALL_VIEW,
+  ...VIEWS.all,
   range: '7d',
   fromDay: '2026-12-15',
   toDay: '2026-12-21',
@@ -233,51 +317,49 @@ export const USAGE_TARGETS: UsageScopeTargets = {
   group: { id: 'g-factory', title: 'TheFactory' },
 }
 
-const HOUR_WEIGHTS = [1, 1, 0.5, 0.5, 0.5, 1, 2, 3, 5, 6, 7, 6, 4, 6, 7, 7, 6, 5, 4, 3, 3, 2, 2, 1]
-const HOUR_TOTAL = HOUR_WEIGHTS.reduce((sum, w) => sum + w, 0)
-const DAY_TOTAL = { billed: 205, included: 96, calls: 3_140 }
-
-const HOURS = HOUR_WEIGHTS.map((w, i) => {
-  const at = new Date(Date.UTC(2026, 11, 20, 13 + i)).toISOString()
-  const f = w / HOUR_TOTAL
-  return row(at, DAY_TOTAL.billed * f, DAY_TOTAL.included * f, Math.round(DAY_TOTAL.calls * f))
-})
-
-const DAY_SHARE = DAY_TOTAL.calls / TOTAL.calls
-
-const ONE_DAY_VIEW: UsageScopeView = {
-  ...ALL_VIEW,
-  range: '1d',
-  fromDay: '2026-12-20',
-  toDay: '2026-12-21',
-  bucket: 'hour',
-  totals: {
-    spentMicroUSD: DAY_TOTAL.billed * M,
-    billedPerTokenMicroUSD: DAY_TOTAL.billed * M,
-    planFeesMicroUSD: 0,
-    planFeesApportioned: false,
-    includedListValueMicroUSD: DAY_TOTAL.included * M,
-    overageListValueMicroUSD: 0,
-    calls: DAY_TOTAL.calls,
-    unpriced: { calls: 2, byReason: reasons({ 'no-price': 2 }) },
-  },
-  byKind: scaled(BY_KIND, DAY_SHARE),
-  byProject: scaled(BY_PROJECT_ALL, DAY_SHARE),
-  byModel: scaled(BY_MODEL, DAY_SHARE),
-  overTime: HOURS,
+/**
+ * The projects and group a connected Usage reads, named as the fixed scenes
+ * name them: thefactory-tools is the project opened, TheFactory its group.
+ */
+export const USAGE_SCOPE_ROUTES: FixtureRoutes = {
+  '/api/v1/projects': () =>
+    Object.entries(USAGE_PROJECT_TITLES).map(([id, title], index) => ({
+      ...FAKE_PROJECTS[0]!,
+      id,
+      title,
+      mainGroupId: GROUP_PROJECT_IDS.includes(id) ? USAGE_TARGETS.group!.id : undefined,
+      updatedAt: new Date(Date.UTC(2026, 11, 21 - index)).toISOString(),
+    })),
+  '/api/v1/projects-groups': () => [
+    {
+      ...FAKE_GROUPS[0]!,
+      id: USAGE_TARGETS.group!.id,
+      title: USAGE_TARGETS.group!.title,
+      projects: GROUP_PROJECT_IDS,
+    },
+  ],
 }
 
 /** The view the backend would answer for a scope; the range only renames it, the figures stay — but 1 day reads its own hours. */
 export function usageFixtureView(scope: UsageScopeChoice, range: UsageRange): UsageScopeView {
-  const view = scope === 'project' ? PROJECT_VIEW : scope === 'group' ? GROUP_VIEW : ALL_VIEW
-  if (range === '1d') return { ...ONE_DAY_VIEW, scope: view.scope }
-  return { ...view, range }
+  if (range === '1d') return DAY_VIEWS[scope]
+  return { ...VIEWS[scope], range }
 }
 
-/** The figures with what Anthropic billed past Overseer's own calls, once pulled. */
+const NOT_THROUGH_OVERSEER_USD = USAGE_MONTH.anthropicBilledUSD - USAGE_MONTH.anthropicCountedUSD
+
+/** The figures with what Anthropic billed past Overseer's own calls, once pulled: its own row, and in billed and spent. */
 export const USAGE_PULLED_VIEW: UsageScopeView = {
-  ...ALL_VIEW,
-  byKind: [...BY_KIND, row('not-through-overseer:anthropic', 230, 0, 0)],
+  ...VIEWS.all,
+  totals: {
+    ...VIEWS.all.totals,
+    spentMicroUSD: VIEWS.all.totals.spentMicroUSD + NOT_THROUGH_OVERSEER_USD * M,
+    billedPerTokenMicroUSD: VIEWS.all.totals.billedPerTokenMicroUSD + NOT_THROUGH_OVERSEER_USD * M,
+  },
+  byKind: [
+    ...VIEWS.all.byKind,
+    row('not-through-overseer:anthropic', NOT_THROUGH_OVERSEER_USD, 0, 0),
+  ],
 }
 
 export const USAGE_EMPTY_VIEW = EMPTY_VIEW
@@ -318,7 +400,8 @@ export const USAGE_PAGE_STATES: readonly UsagePageState[] = [
   {
     id: 'group-scope',
     title: 'One group',
-    description: 'The active group’s projects and its own calls, split as “Project in group”.',
+    description:
+      'The active group’s projects and its own calls, split as “Project in group”: the rows add up to the tiles.',
     scope: 'group',
     range: '30d',
     by: 'project',
@@ -360,7 +443,8 @@ export const USAGE_PAGE_STATES: readonly UsagePageState[] = [
   {
     id: 'by-time',
     title: 'Broken down over time',
-    description: 'One row a week, oldest first.',
+    description:
+      'One row a week, oldest first; each bar is against the busiest week, so the quiet ones read at a glance.',
     scope: 'all',
     range: '30d',
     by: 'time',
@@ -369,7 +453,7 @@ export const USAGE_PAGE_STATES: readonly UsagePageState[] = [
     id: 'one-day',
     title: 'The last 24 hours, by hour',
     description:
-      '1 day, first in the range switch: the last 24 hours up to now, one row an hour, and only renewals dated today count as plans.',
+      '1 day, first in the range switch: the last 24 hours up to now, one row an hour with its bar against the busiest hour, and only renewals dated today count as plans.',
     scope: 'all',
     range: '1d',
     by: 'time',

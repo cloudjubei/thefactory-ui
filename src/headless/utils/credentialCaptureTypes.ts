@@ -32,6 +32,12 @@ export type CredentialCaptureFieldType = 'text' | 'email' | 'secret' | 'select'
 
 export type CredentialCaptureFieldOption = { value: string; label: string }
 
+/** Words that follow what another field holds: one per value, none for any other. */
+export type CredentialCaptureFieldWords = {
+  field: CredentialCaptureFieldName
+  byValue: Readonly<Record<string, string>>
+}
+
 /**
  * One row of a capture form. Both card peers render this list rather than
  * hard-coding inputs, so web and native cannot drift apart on which fields
@@ -58,6 +64,12 @@ export type CredentialCaptureFieldSpec = {
   fromMcpServer?: 'name' | 'url' | 'scope'
   /** Shown only on a capture with a project and a group to choose between. */
   twoOwners?: boolean
+  /** The placeholder, by what another field holds; `placeholder` for any other value. */
+  placeholderBy?: CredentialCaptureFieldWords
+  /** A short line under the field, by what another field holds. */
+  hintBy?: CredentialCaptureFieldWords
+  /** The line under the field, as {@link captureFields} reads it from `hintBy`. */
+  hint?: string
 }
 
 /**

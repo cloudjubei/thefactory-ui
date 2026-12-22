@@ -211,6 +211,7 @@ function providerState(plan: CliPlan | undefined, pulled: boolean): CliPlanProvi
 function offerOf(
   today: string,
   uncovered: CliPlanViewInput['uncovered'],
+  since: string | undefined,
 ): CliPlanSinceOffer | undefined {
   if (!uncovered?.beforeDay || uncovered.calls <= 0) return undefined
   const first = cliPlanDayText(uncovered.firstDay, today)
@@ -220,11 +221,20 @@ function offerOf(
       uncovered.calls === 1,
       cliPlanDayText(uncovered.beforeDay, today),
       first,
+      uncovered.beforeDay !== since,
     ),
     button: CLI_PLAN_TEXT.countFrom(first),
     coverFrom: uncovered.firstDay,
   }
 }
+
+/** The plan bills every month: not one billed per token, nor a free one. */
+const renewsOf = (plan: CliPlan | undefined): boolean =>
+  !!plan && plan.billing !== 'metered' && plan.feeMonthlyUSD !== 0
+
+/** From when runs before the plan's start count under it: only a day before since. */
+const coveredEarlierOf = (plan: CliPlan | undefined, since: string | undefined) =>
+  plan?.coveredFrom && since && plan.coveredFrom < since ? plan.coveredFrom : undefined
 
 function noteOf(
   plan: CliPlan | undefined,
@@ -236,6 +246,10 @@ function noteOf(
   if (!plan || !since || renewDay === undefined || plan.billing === 'metered') return ''
   if (offered) return CLI_PLAN_TEXT.sinceWasPicked
   const day = (d: string) => cliPlanDayText(d, today)
+  const included = coveredEarlierOf(plan, since)
+    ? ''
+    : CLI_PLAN_TEXT.includedFrom(day(plan.coveredFrom ?? since))
+  if (!renewsOf(plan)) return included
   if (plan.endsOn && plan.resumesOn) {
     return CLI_PLAN_TEXT.pausedNote(
       day(cliPlanRenewalOnOrAfter(plan.endsOn, renewDay)),
@@ -257,7 +271,7 @@ function noteOf(
           first !== since ? { paid: day(first), since: day(since) } : undefined,
         )
       : CLI_PLAN_TEXT.renewsNote(cliPlanOrdinal(renewDay))
-  return `${charged} ${CLI_PLAN_TEXT.includedFrom(day(plan.coveredFrom ?? since))}`
+  return included ? `${charged} ${included}` : charged
 }
 
 /** A sign-in's plan row, worded. */
@@ -270,7 +284,8 @@ export function cliPlanView({
   today = new Date().toISOString().slice(0, 10),
   uncovered,
 }: CliPlanViewInput): CliPlanView {
-  const offer = offerOf(today, uncovered)
+  const offer = offerOf(today, uncovered, since)
+  const coveredEarlier = coveredEarlierOf(plan, since)
   const renewDay = plan && since ? (plan.renewDay ?? Number(since.slice(8, 10))) : undefined
   const dayText = (day: string | undefined) => (day ? cliPlanDayText(day, today) : '')
   const preset = presetOf(cli, plan?.presetId)
@@ -285,15 +300,14 @@ export function cliPlanView({
     included: plan?.includedMonthlyUSD !== undefined ? usd(plan.includedMonthlyUSD) : '',
     paidBy: plan?.paidBy ?? 'me',
     since: plan && since ? cliPlanDayText(since, today) : '',
-    covered: plan?.coveredFrom
-      ? CLI_PLAN_TEXT.coveredFrom(cliPlanDayText(plan.coveredFrom, today))
-      : '',
+    covered: coveredEarlier ? CLI_PLAN_TEXT.coveredFrom(cliPlanDayText(coveredEarlier, today)) : '',
     ...(offer ? { offer } : {}),
     renewDay: renewDay !== undefined ? String(renewDay) : '',
     endsOn: dayText(plan?.endsOn),
     resumesOn: dayText(plan?.resumesOn),
     ending: !!plan?.endsOn,
-    canEnd: !!plan && plan.billing !== 'metered',
+    renews: renewsOf(plan),
+    canEnd: renewsOf(plan),
     note: noteOf(plan, since, renewDay, today, !!offer && uncovered?.beforeDay === since),
     provider: {
       name: USAGE_CLI_PROVIDERS[cli] ?? USAGE_CLI_LABELS[cli] ?? cli,

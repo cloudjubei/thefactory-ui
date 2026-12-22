@@ -12,6 +12,7 @@ import { USAGE_ESTIMATE_MARK } from './usagePageConstants'
 import {
   PROVIDER_BILLING_ACCOUNT_KIND,
   PROVIDER_BILLING_KEY_LABELS,
+  PROVIDER_BILLING_KEY_HINTS,
   PROVIDER_BILLING_KEY_PLACEHOLDERS,
   PROVIDER_BILLING_LINE_TEXT,
   PROVIDER_BILLING_NAMES,
@@ -120,6 +121,7 @@ export function providerBillingRows(
       askKey: state !== 'pulled',
       keyLabel: PROVIDER_BILLING_KEY_LABELS[row.provider],
       placeholder: PROVIDER_BILLING_KEY_PLACEHOLDERS[row.provider],
+      hint: PROVIDER_BILLING_KEY_HINTS[row.provider],
       saveLabel:
         state === 'checking'
           ? PROVIDER_BILLING_TEXT.checkingSave

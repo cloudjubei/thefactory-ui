@@ -357,6 +357,26 @@ describe('usagePageView table', () => {
     expect(usagePageView(free, 'kind', {}).table.rows.map((r) => r.share)).toEqual([25, 75])
   })
 
+  it('titles the bar column Share for a split of the whole', () => {
+    expect(usagePageView(view(), 'kind', {}).table.shareColumn).toBe('Share')
+    expect(usagePageView(view(), 'project', {}).table.shareColumn).toBe('Share')
+    expect(usagePageView(view(), 'model', {}).table.shareColumn).toBe('Share')
+  })
+
+  it('scales the bar over time to the busiest bucket, and titles it so', () => {
+    const table = usagePageView(view(), 'time', {}).table
+    expect(table.shareColumn).toBe('vs busiest')
+    expect(table.rows.map((r) => r.share)).toEqual([100, 100, 100, 100, 73])
+    const quiet = view({
+      overTime: [
+        row('2026-12-20', 0, 0, 0),
+        row('2026-12-21', 0, 0, 4),
+        row('2026-12-22', 0, 0, 1),
+      ],
+    })
+    expect(usagePageView(quiet, 'time', {}).table.rows.map((r) => r.share)).toEqual([0, 100, 25])
+  })
+
   it('keeps a small but real share visible', () => {
     const rows = usagePageView(
       view({ byKind: [row('chat', 1_000, 0, 1), row('trainer', 0.01, 0, 1)] }),

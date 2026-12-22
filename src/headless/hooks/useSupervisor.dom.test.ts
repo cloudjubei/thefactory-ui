@@ -355,3 +355,95 @@ describe('useSupervisor — writes go to the scope on screen', () => {
     expect(api.read).toHaveBeenCalledTimes(3)
   })
 })
+
+describe('useSupervisor — a cause’s card once its lead’s manager found it', () => {
+  const STOP_SCOPE = { kind: 'project' as const, projectId: 'thefactory-tools' }
+  const stop = (runId: string, over: Record<string, unknown> = {}) => ({
+    runId,
+    rootRunId: runId,
+    parkedAt: 10,
+    reason: 'step-failed',
+    stepId: 'checks',
+    detail: 'docker: image antigravity:latest not found',
+    signature: 's',
+    managerHandling: true,
+    scope: STOP_SCOPE,
+    title: `Run ${runId}`,
+    stepName: 'Checks',
+    asks: [],
+    manager: { handling: true, escalated: false },
+    causeKey: 'k',
+    ...over,
+  })
+  const cause = (investigation: Record<string, unknown>) => ({
+    key: 'k',
+    kind: 'missing-sandbox-image',
+    detail: 'Antigravity sandbox image missing',
+    projectId: 'thefactory-tools',
+    leadRunId: 'a',
+    leadRootRunId: 'a',
+    runIds: ['a', 'b'],
+    investigation,
+    spentUsd: 0.2,
+    budgetUsd: 1,
+    answers: [
+      { choice: 'retry', label: 'Try again' },
+      { choice: 'abandon', label: 'Stop here' },
+    ],
+  })
+  const LOOKING = {
+    stops: [stop('a'), stop('b')],
+    causes: [cause({ state: 'looking', startedAt: 1_000 })],
+  }
+  const FOUND = {
+    stops: [
+      stop('a', {
+        managerHandling: false,
+        manager: { handling: false, escalated: true },
+        forPerson: {
+          question: 'The nightly cleanup removed the image. Rebuild it, then retry?',
+          recommended: { choice: 'retry', label: 'Rebuild, then retry' },
+          recommendedBy: 'manager',
+          options: [
+            { choice: 'retry', label: 'Rebuild, then retry' },
+            { choice: 'abandon', label: 'Stop here' },
+          ],
+        },
+        managerFinding: {
+          kind: 'ask',
+          question: 'Rebuild it, then retry?',
+          readyAnswer: 'Rebuild, then retry',
+          options: ['Rebuild, then retry', 'Stop here'],
+          recommendation: 'The image is gone since the nightly cleanup.',
+          evidence: [],
+        },
+      }),
+      stop('b'),
+    ],
+    causes: [cause({ state: 'found', startedAt: 1_000, endedAt: 7_000 })],
+  }
+
+  it('asks the lead’s question with the manager’s pick for all, after the refresh its run’s update sets off', async () => {
+    api.read.mockResolvedValue(ON)
+    api.stops.mockResolvedValueOnce(LOOKING).mockResolvedValueOnce(FOUND)
+    const { result } = renderHook(() => useSupervisor(STOP_SCOPE))
+    await waitFor(() => expect(result.current.view?.causeAsks).toHaveLength(1))
+    const looking = result.current.view!.causeAsks[0]!
+    expect(looking.answers[0]?.waits).toBe(true)
+    expect(looking.question).toBe('docker: image antigravity:latest not found')
+
+    act(() => result.current.refresh())
+
+    await waitFor(() =>
+      expect(result.current.view?.causeAsks[0]?.investigation?.state).toBe('found'),
+    )
+    const found = result.current.view!.causeAsks[0]!
+    expect(found.question).toBe('The nightly cleanup removed the image. Rebuild it, then retry?')
+    expect(found.answers.some((a) => a.waits)).toBe(false)
+    expect(found.answers[0]).toMatchObject({
+      label: 'Rebuild, then retry — all 2',
+      one: { choice: 'retry', recommended: true, pickBy: 'manager' },
+    })
+    expect(found.finding).toBeDefined()
+  })
+})

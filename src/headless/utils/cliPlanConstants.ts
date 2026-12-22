@@ -25,10 +25,10 @@ export const CLI_PLAN_TEXT = {
   pullNow: 'Pull now',
   since: 'On this plan since',
   sinceRefused: 'Not a day up to today, e.g. 24 Sep',
-  offer: (calls: string, one: boolean, since: string, first: string) =>
-    `${calls} ${one ? 'run' : 'runs'} on this sign-in before ${since} ${one ? 'has' : 'have'} no plan, back to its first use on ${first}.`,
+  offer: (calls: string, one: boolean, since: string, first: string, earlierPlan: boolean) =>
+    `${calls} ${one ? 'run' : 'runs'} on this sign-in before ${since}${earlierPlan ? ', when its first plan began,' : ''} ${one ? 'has' : 'have'} no plan, back to its first use on ${first}.`,
   countFrom: (day: string) => `Count them from ${day}`,
-  coveredFrom: (day: string) => `Runs from ${day} count under this plan.`,
+  coveredFrom: (day: string) => `Runs from ${day}, before this plan began, count under it too.`,
   orPickBelow: 'or pick the date below',
   renewsOn: 'Renews on day',
   renewRefused: 'A day from 1 to 31',
@@ -42,7 +42,7 @@ export const CLI_PLAN_TEXT = {
   pausedUntil: (day: string) => `paused until ${day}`,
   sinceWasPicked: 'Since was set to the day the plan was picked.',
   chargedNote: (fee: string, nth: string, first?: { paid: string; since: string }) =>
-    `Charged ${fee} on the ${nth} for the month ahead${first ? ` (${first.paid} paid the month ${first.since} falls in)` : ''}.`,
+    `Charged ${fee} on the ${nth} for the month ahead${first ? `; the ${first.paid} charge covers ${first.since}` : ''}.`,
   renewsNote: (nth: string) => `Renews on the ${nth}.`,
   includedFrom: (day: string) => `Runs from ${day} count as included.`,
   endingNote: (last: string, ends: string) =>

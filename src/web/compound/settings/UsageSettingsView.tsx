@@ -57,7 +57,7 @@ function UsageTable({ table }: { table: UsageTableView }) {
             <th className={head}>{USAGE_TEXT.columns.billed}</th>
             <th className={head}>{USAGE_TEXT.columns.included}</th>
             <th className={head}>{USAGE_TEXT.columns.calls}</th>
-            <th className={`${head} w-[110px]`}>{USAGE_TEXT.columns.share}</th>
+            <th className={`${head} w-[110px]`}>{table.shareColumn}</th>
           </tr>
         </thead>
         <tbody>

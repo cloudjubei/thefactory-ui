@@ -62,7 +62,9 @@ export interface CliPlanView {
   resumesOn: string
   /** The plan has an end: Ends on and Resumes on show, Pause or end… does not. */
   ending: boolean
-  /** The plan renews, so it can be paused or ended: not one billed per token. */
+  /** The plan bills every month, so the renewal day shows: not one billed per token, nor a free one. */
+  renews: boolean
+  /** The plan renews, so it can be paused or ended. */
   canEnd: boolean
   /** The line under the fields: what the renewals charge, or when it ends or resumes. */
   note: string

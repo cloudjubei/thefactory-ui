@@ -101,7 +101,7 @@ function ProviderRow({
       <Text style={small}>{row.figures}</Text>
       {row.askKey ? (
         <>
-          <Field label={row.keyLabel}>
+          <Field label={row.keyLabel} hint={row.hint}>
             <SecretInput
               size="sm"
               accessibilityLabel={row.keyLabel}

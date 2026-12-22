@@ -43,7 +43,8 @@ describe('providerBillingRows', () => {
       figures: '≈ $1,302 this month, counted',
       askKey: true,
       keyLabel: 'Team admin key',
-      placeholder: 'key_…  from cursor.com › Team settings › Admin API',
+      placeholder: 'key_…',
+      hint: 'From cursor.com › Team settings › Admin API',
       saveLabel: 'Save and pull',
       saving: false,
       note: 'Only a team admin can make this key. Not one? Ask yours, or leave this empty.',
@@ -55,6 +56,8 @@ describe('providerBillingRows', () => {
       covers: 'account · 2 API keys',
       figures: '$3,980 this month, counted',
       keyLabel: 'Admin key',
+      placeholder: 'sk-ant-admin…',
+      hint: 'From console.anthropic.com › Admin keys',
     })
   })
 

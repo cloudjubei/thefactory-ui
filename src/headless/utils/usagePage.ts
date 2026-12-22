@@ -299,13 +299,21 @@ function kindName(key: string): string {
 const weight = (row: UsageViewRow): number =>
   row.billedPerTokenMicroUSD + row.includedListValueMicroUSD
 
+/**
+ * The table's rows worded, each with its bar: a part of the whole, or — over
+ * time, where every bucket is a small part — a part of the busiest row.
+ */
 function tableRows(
   rows: readonly UsageViewRow[],
   name: (row: UsageViewRow, index: number) => string,
+  scale: 'whole' | 'busiest' = 'whole',
 ): UsageTableRowView[] {
   const byMoney = rows.some((r) => weight(r) > 0)
   const measure = byMoney ? weight : (r: UsageViewRow) => r.calls
-  const total = rows.reduce((sum, r) => sum + measure(r), 0)
+  const total =
+    scale === 'busiest'
+      ? rows.reduce((most, r) => Math.max(most, measure(r)), 0)
+      : rows.reduce((sum, r) => sum + measure(r), 0)
   return rows.map((row, index) => {
     const part = total > 0 ? (100 * measure(row)) / total : 0
     return {
@@ -330,11 +338,13 @@ function tableOf(
   const by = usageEffectiveBreakdown(asked, view.scope.kind)
   const called = (rows: readonly UsageViewRow[]) =>
     empty ? [] : rows.filter((r) => r.calls > 0 || (isOutside(r) && weight(r) > 0))
+  const shareColumn = USAGE_TEXT.columns.share
   switch (by) {
     case 'kind':
       return {
         by,
         firstColumn: USAGE_TEXT.by.kind,
+        shareColumn,
         rows: tableRows(called(view.byKind), (r) => kindName(r.key)),
       }
     case 'project':
@@ -342,12 +352,14 @@ function tableOf(
         by,
         firstColumn:
           view.scope.kind === 'group' ? USAGE_TEXT.by.projectInGroup : USAGE_TEXT.by.project,
+        shareColumn,
         rows: tableRows(called(view.byProject), (r) => projectName(r.key, titles)),
       }
     case 'model':
       return {
         by,
         firstColumn: USAGE_TEXT.by.model,
+        shareColumn,
         rows: tableRows(called(view.byModel), (r) => modelName(r.key)),
       }
     case 'time': {
@@ -356,7 +368,8 @@ function tableOf(
       return {
         by,
         firstColumn: USAGE_BUCKET_COLUMN[view.bucket],
-        rows: tableRows(rows, (_, index) => ago(rows.length - 1 - index)),
+        shareColumn: USAGE_TEXT.columns.vsBusiest,
+        rows: tableRows(rows, (_, index) => ago(rows.length - 1 - index), 'busiest'),
       }
     }
   }

@@ -106,6 +106,7 @@ export const USAGE_TEXT = {
     included: 'Included in plans',
     calls: 'Calls',
     share: 'Share',
+    vsBusiest: 'vs busiest',
   },
   tiles: {
     spent: 'Spent',

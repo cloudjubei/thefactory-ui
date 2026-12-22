@@ -642,6 +642,14 @@ describe('the other capture kinds', () => {
       provider: 'anthropic',
       key: 'k',
     })
+    expect(captureFields(billing, values).find((f) => f.name === 'key')).toMatchObject({
+      placeholder: 'sk-ant-admin…',
+      hint: 'From console.anthropic.com › Admin keys',
+    })
+    expect(
+      captureFields(billing, { ...values, provider: 'cursor' }).find((f) => f.name === 'key'),
+    ).toMatchObject({ placeholder: 'key_…', hint: 'From cursor.com › Team settings › Admin API' })
+    expect(captureFields(billing, values).find((f) => f.name === 'provider')?.hint).toBeUndefined()
     expect(captureToolName(billing)).toBe('requestProviderBillingKey')
     expect(captureCardTitle(billing)).toBe('The agent needs a provider billing key')
   })
