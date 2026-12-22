@@ -1,7 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StoryPlanReading } from 'thefactory-tools/types'
 
-const api = vi.hoisted(() => ({ readStoryPlan: vi.fn(), saveStoryPlanAnswer: vi.fn() }))
+const api = vi.hoisted(() => ({
+  readStoryPlan: vi.fn(),
+  saveStoryPlanAnswer: vi.fn(),
+  saveStoryPlanBuiltKeep: vi.fn(),
+}))
 vi.mock('../api/storyPlanApi', () => api)
 
 import { STORY_PLAN_GATE_COPY } from '../utils/storyPlanGateConstants'
@@ -36,6 +40,7 @@ const answerOf = (store: StoryPlanStore) => store.getState().reading?.view.quest
 beforeEach(() => {
   api.readStoryPlan.mockReset()
   api.saveStoryPlanAnswer.mockReset()
+  api.saveStoryPlanBuiltKeep.mockReset()
   api.readStoryPlan.mockResolvedValue(READING)
 })
 
@@ -108,5 +113,43 @@ describe('StoryPlanStore', () => {
     heard.mockClear()
     await store.refresh()
     expect(heard).not.toHaveBeenCalled()
+  })
+})
+
+describe('StoryPlanStore — keeping a feature found already built', () => {
+  const BUILT = {
+    ...READING,
+    view: { ...READING.view, built: [{ featureId: 'f1', evidence: 'On dev.', at: 'T' }] },
+  } as StoryPlanReading
+  const keptOf = (store: StoryPlanStore) => store.getState().reading?.view.built?.[0]?.keep
+
+  it('shows the keep at once, then the plan the host answers with', async () => {
+    api.readStoryPlan.mockResolvedValue(BUILT)
+    const store = new StoryPlanStore('p1', 's1')
+    await store.refresh()
+    const saved = deferred<StoryPlanReading>()
+    api.saveStoryPlanBuiltKeep.mockReturnValueOnce(saved.promise)
+    const keeping = store.keepBuilt('f1', true)
+    expect(keptOf(store)).toBe(true)
+    expect(api.saveStoryPlanBuiltKeep).toHaveBeenCalledWith('p1', 's1', 'f1', true)
+    saved.resolve(BUILT)
+    expect(await keeping).toBe(true)
+    expect(keptOf(store)).toBeUndefined()
+  })
+
+  it('puts the pick back and says so when the host refuses it', async () => {
+    api.readStoryPlan.mockResolvedValue(BUILT)
+    const store = new StoryPlanStore('p1', 's1')
+    await store.refresh()
+    api.saveStoryPlanBuiltKeep.mockRejectedValueOnce(new Error('down'))
+    expect(await store.keepBuilt('f1', true)).toBe(false)
+    expect(keptOf(store)).toBeUndefined()
+    expect(store.getState().error).toBe(STORY_PLAN_GATE_COPY.keepFailed)
+  })
+
+  it('keeps nothing before the plan is read', async () => {
+    const store = new StoryPlanStore('p1', 's1')
+    expect(await store.keepBuilt('f1', true)).toBe(false)
+    expect(api.saveStoryPlanBuiltKeep).not.toHaveBeenCalled()
   })
 })

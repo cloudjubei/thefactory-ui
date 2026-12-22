@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import { storyPlanReviewOf } from '../../../../headless/utils/storyPlanReview.fixture'
+import {
+  STORY_PLAN_REVIEW_READING,
+  storyPlanReviewOf,
+} from '../../../../headless/utils/storyPlanReview.fixture'
 import {
   storyPlanReviewFeature,
   storyPlanRowProps,
@@ -41,6 +44,24 @@ describe('storyPlanRow', () => {
     })
     expect(storyPlanTitleStyle(review, 'tests')).toBeUndefined()
     expect(storyPlanTitleStyle({ view: undefined }, 'watcher')).toBeUndefined()
+  })
+
+  it('strikes through a feature found built while it is set to drop, not once kept', () => {
+    const at = '2026-12-22T00:00:00.000Z'
+    const reading = (keep: boolean) => ({
+      ...STORY_PLAN_REVIEW_READING,
+      view: {
+        ...STORY_PLAN_REVIEW_READING.view,
+        built: [
+          { featureId: 'retry', evidence: 'On dev.', at, ...(keep ? { keep: true as const } : {}) },
+        ],
+      },
+    })
+    expect(storyPlanTitleStyle(storyPlanReviewOf(reading(false)), 'retry')).toEqual({
+      textDecoration: 'line-through',
+      color: 'var(--text-muted)',
+    })
+    expect(storyPlanTitleStyle(storyPlanReviewOf(reading(true)), 'retry')).toBeUndefined()
   })
 
   it('finds a reviewed feature among the story’s and the new ones', () => {

@@ -117,6 +117,7 @@ import { CONNECTION_SCOPE_SCENES } from '../scenes/connectionScope'
 import { CONNECTION_KINDS_SCENES } from '../scenes/connectionKinds'
 import { SIGN_OFF_OUTPUT_SETTINGS_SCENES } from '../scenes/signOffOutputSettings'
 import { SIGN_OFF_RECORDING_SETTING_SCENES } from '../scenes/signOffRecordingSetting'
+import { SIGN_OFF_EVIDENCE_SCENES } from '../scenes/signOffEvidence'
 import { PR_FIRST_DELIVERY_SCENES } from '../scenes/prFirstDelivery'
 import { GROUP_LEG_PUBLISH_SCENES } from '../scenes/groupLegPublish'
 import { GROUP_PACKAGE_PUBLISH_SCENES } from '../scenes/groupPackagePublish'
@@ -158,6 +159,8 @@ import { NEW_PACKAGE_SCENES } from '../scenes/newPackage'
 import { NPM_PUBLISH_SCENES } from '../scenes/npmPublish'
 import { PLAN_GATE_SCENES } from '../scenes/planGate'
 import { STORY_PLAN_REVIEW_SCENES } from '../scenes/storyPlanReview'
+import { ALREADY_BUILT_SCENES } from '../scenes/alreadyBuilt'
+import { CAUSE_ASK_SCENES } from '../scenes/causeAsk'
 import { REGENERATED_MERGE_SCENES } from '../scenes/regeneratedMerge'
 import { NEEDS_YOU_REFERENCE_SCENES } from '../scenes/needsYouReferences'
 import { RUN_ACCESS_SCENES } from '../scenes/runAccess'
@@ -214,6 +217,7 @@ import { VIDEO_TIMELINE_SCENES } from '../scenes/videoTimeline'
 import { SHOWN_FILE_SCENES } from '../scenes/shownFiles'
 import { PROJECT_DEVICE_SETTINGS_SCENES } from '../scenes/projectDeviceSettings'
 import { HOST_CHECK_CONSENT_SCENES } from '../scenes/hostCheckConsent'
+import { MACHINE_TOOLS_SCENES } from '../scenes/machineTools'
 import { PROJECT_SERVE_SETTINGS_SCENES } from '../scenes/projectServeSettings'
 import { BUILD_LIMIT_AFTER_SAVE_SCENES } from '../scenes/buildLimitAfterSave'
 import { PROJECT_CHECK_SETTINGS_SCENES } from '../scenes/projectCheckSettings'
@@ -308,6 +312,8 @@ export const SCENES: readonly Scene[] = [
   ...LIVE_BACKEND_SCENES,
   ...PLAN_GATE_SCENES,
   ...STORY_PLAN_REVIEW_SCENES,
+  ...ALREADY_BUILT_SCENES,
+  ...CAUSE_ASK_SCENES,
   ...GROUP_PLAN_GATE_SCENES,
   ...GROUP_PLAN_HOLD_SCENES,
   ...GROUP_PLAN_ENDED_PAGE_SCENES,
@@ -318,6 +324,7 @@ export const SCENES: readonly Scene[] = [
   ...VIDEO_SETTINGS_SCENES,
   ...PROJECT_DEVICE_SETTINGS_SCENES,
   ...HOST_CHECK_CONSENT_SCENES,
+  ...MACHINE_TOOLS_SCENES,
   ...PROJECT_SERVE_SETTINGS_SCENES,
   ...BUILD_LIMIT_AFTER_SAVE_SCENES,
   ...PROJECT_CHECK_SETTINGS_SCENES,
@@ -452,6 +459,7 @@ export const SCENES: readonly Scene[] = [
   ...BILLING_KEY_CAPTURE_SCENES,
   ...CAPABILITY_SETTINGS_SCENES,
   ...SIGN_OFF_RECORDING_SETTING_SCENES,
+  ...SIGN_OFF_EVIDENCE_SCENES,
   ...CLI_CAPABILITY_CARD_SCENES,
   ...BACKEND_CONNECTION_SCENES,
   ...DOCKER_DISK_SCENES,

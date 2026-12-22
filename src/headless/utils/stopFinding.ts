@@ -9,8 +9,20 @@ import { processManagerFindingProblem, processManagerParkFinding } from 'thefact
 import { STOP_FINDING_COPY } from './stopFindingConstants'
 import type { StopFindingEvidenceView, StopFindingView } from './stopFindingTypes'
 
-function evidenceView(link: ProcessManagerEvidenceLink): StopFindingEvidenceView {
-  return { kind: link.kind, ref: link.ref, label: link.label ?? link.ref }
+/**
+ * A piece of evidence as a chip: named by its label, opening on what it points
+ * at — the lines the finding read there, else where it is when the label names
+ * it otherwise. Pure.
+ */
+export function stopEvidenceView(link: ProcessManagerEvidenceLink): StopFindingEvidenceView {
+  const label = link.label ?? link.ref
+  return {
+    kind: link.kind,
+    ref: link.ref,
+    label,
+    head: label,
+    lines: link.lines ?? (label !== link.ref ? [link.ref] : []),
+  }
 }
 
 function withDetail(view: Omit<StopFindingView, 'detail'>, detail: string | undefined) {
@@ -36,7 +48,7 @@ export function stopFindingOfManager(finding: ProcessManagerFinding): StopFindin
           line: finding.question,
           readyAnswer: finding.readyAnswer,
           options: finding.options.filter((o) => o !== finding.readyAnswer),
-          evidence: finding.evidence.map(evidenceView),
+          evidence: finding.evidence.map(stopEvidenceView),
         },
         finding.recommendation,
       )
@@ -47,7 +59,7 @@ export function stopFindingOfManager(finding: ProcessManagerFinding): StopFindin
         lead,
         line: finding.dropSuggestion,
         options: [],
-        evidence: finding.evidence.map(evidenceView),
+        evidence: finding.evidence.map(stopEvidenceView),
       }
   }
 }

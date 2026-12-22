@@ -33,7 +33,8 @@ function toggled(set: ReadonlySet<string>, id: string, on: boolean): Set<string>
 /**
  * A story's plan, reviewed on its page while its planning run waits at the
  * plan gate: the view, what the person opened, jumps that outline what they
- * land on, answers to the planner's questions shown at once, and the gate's
+ * land on, answers to the planner's questions and keeping or dropping each
+ * feature found already built shown at once, and the gate's
  * three answers — shown decided the moment one is sent and held while it goes,
  * the note for the planner kept until a decision goes through.
  * Pass no run to review nothing.
@@ -93,6 +94,7 @@ export function useStoryPlanReview(run: StoryPlanReviewRun | undefined): StoryPl
   )
 
   const answerQuestion = plan.answer
+  const keepBuilt = plan.keepBuilt
   const stageCopy = stage ? STORY_PLAN_REVIEW_STAGES[stage] : undefined
   return {
     runId: current?.id,
@@ -118,6 +120,7 @@ export function useStoryPlanReview(run: StoryPlanReviewRun | undefined): StoryPl
     flash,
     jump,
     answer: (questionId, answer) => void answerQuestion(questionId, answer),
+    keepBuilt: (featureId, keep) => void keepBuilt(featureId, keep),
     shows: (featureId, passes) => storyPlanReviewShows(view, featureId, only, passes),
     ...(view && only && view.hidden > 0
       ? { hiddenLine: STORY_PLAN_REVIEW_HIDDEN_LINE(view.hidden) }

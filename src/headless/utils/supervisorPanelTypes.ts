@@ -9,6 +9,7 @@ import type { GetProjectSupervisorResponse, ListStopsResponse } from '../api/gen
 import type { FullAutoCardView } from './fullAutoCardTypes'
 import type { ManagerInterventionStanding } from './managerCardsTypes'
 import type { StopFindingView } from './stopFindingTypes'
+import type { SupervisorCauseAskView } from './supervisorCauseAskTypes'
 
 /** A scope's supervisor as its route answers: the switch and what it did. */
 export type SupervisorRecord = GetProjectSupervisorResponse
@@ -82,6 +83,8 @@ export interface SupervisorPanelView {
   /** Newest first, full auto's answers aside. */
   actions: SupervisorActionView[]
   asks: SupervisorAskView[]
+  /** The causes two or more stops share, each asked as one card; their stops are not among `asks`. */
+  causeAsks: SupervisorCauseAskView[]
   /** What full auto answered and handed over, newest first. */
   fullAuto: FullAutoCardView[]
 }

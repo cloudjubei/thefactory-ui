@@ -16,6 +16,8 @@ export type UseStoryPlan = {
   answering: Record<string, string>
   /** Pick an answer to a plan question: shown at once, rolled back when refused. */
   answer: (questionId: string, answer: string) => Promise<boolean>
+  /** Keep a feature found already built, or drop it again: shown at once, put back when refused. */
+  keepBuilt: (featureId: string, keep: boolean) => Promise<boolean>
 }
 
 /**
@@ -48,6 +50,7 @@ export function useStoryPlan(
       error: state?.error ?? null,
       answering: state?.answering ?? NO_ANSWERS,
       answer: store?.answer ?? NO_ANSWER,
+      keepBuilt: store?.keepBuilt ?? NO_KEEP,
     }),
     [state, store],
   )
@@ -57,3 +60,4 @@ const NO_SUBSCRIBE = () => () => undefined
 const NO_STATE = (): StoryPlanState | undefined => undefined
 const NO_ANSWERS: Record<string, string> = {}
 const NO_ANSWER = async () => false
+const NO_KEEP = async () => false

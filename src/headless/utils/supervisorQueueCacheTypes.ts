@@ -1,5 +1,6 @@
 import type { WorkQueueRead } from 'thefactory-tools/types'
 
+import type { ScopeCauseAsk } from './supervisorCauseAskTypes'
 import type { ScopeStop, SupervisorPanelPicks, SupervisorRecord } from './supervisorPanelTypes'
 import type { WorkQueueSlots } from './workQueueTypes'
 
@@ -13,6 +14,8 @@ export interface WorkQueueShown {
 export interface SupervisorShown {
   record: SupervisorRecord
   stops: ScopeStop[]
+  /** The causes two or more of its stops share, each asked as one; none when not read. */
+  causes?: ScopeCauseAsk[]
   picks: SupervisorPanelPicks
 }
 

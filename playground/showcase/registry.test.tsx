@@ -13,6 +13,64 @@ import {
 import type { Scene } from './types'
 
 describe('showcase registry', () => {
+  it('shows the Tools tab and one update in every state design A and the App Store hand-off decided', () => {
+    const scene = (id: string) => SCENES.find((s) => s.id === id)
+    const markup = (id: string, state: string) =>
+      renderToStaticMarkup(
+        <>
+          {scene(id)
+            ?.states.find((s) => s.id === state)
+            ?.render()}
+        </>,
+      )
+    expect(scene('machine-tools-settings')?.states.map((s) => s.id)).toEqual([
+      'required-by-apple',
+      'up-to-date',
+      'not-installed',
+      'group',
+      'updating',
+      'checking',
+      'failed',
+      'loading',
+      'load-failed',
+      'empty',
+    ])
+    expect(scene('machine-tool-update')?.states.map((s) => s.id)).toEqual([
+      'confirm-app-store',
+      'confirm-command',
+      'waiting',
+      'updating',
+      'checking',
+      'done',
+      'done-no-checks',
+      'failed',
+    ])
+    const required = markup('machine-tools-settings', 'required-by-apple')
+    expect(required).toContain('Tools on this Mac')
+    for (const text of [
+      'Required by Apple',
+      'Comes with Xcode',
+      'Out of date',
+      'Up to date',
+      'Update Xcode',
+      '26.2 → 27',
+    ]) {
+      expect(required).toContain(text)
+    }
+    expect(markup('machine-tools-settings', 'not-installed')).toContain('Not installed')
+    expect(markup('machine-tools-settings', 'group')).toContain('Used by covision-ios')
+    expect(markup('machine-tools-settings', 'updating')).toContain('Waiting for you')
+    expect(markup('machine-tool-update', 'confirm-app-store')).toContain('Open the App Store')
+    expect(markup('machine-tool-update', 'confirm-command')).toContain('platforms;android-36')
+    expect(markup('machine-tool-update', 'waiting')).toContain('Open the App Store again')
+    expect(markup('machine-tool-update', 'done')).toContain('Unit tests')
+    for (const id of ['machine-tools-settings', 'machine-tool-update']) {
+      for (const state of scene(id)?.states ?? []) {
+        expect(markup(id, state.id)).not.toMatch(/\bland(ed|ing|s)?\b/i)
+      }
+    }
+  })
+
   it('shows the supervisor drawer’s Memory tab in every state the design decided', () => {
     const scene = SCENES.find((s) => s.id === 'supervisor-memory')
     expect(scene?.states.map((s) => s.id)).toEqual([

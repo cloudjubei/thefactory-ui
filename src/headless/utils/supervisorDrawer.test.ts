@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import type { ScopeCauseAsk } from './supervisorCauseAskTypes'
 import type { WorkQueueEntry, WorkQueueRead } from 'thefactory-tools/types'
 
 import {
@@ -111,6 +112,28 @@ describe('supervisorDrawerTabs', () => {
       { id: 'queue', label: 'Queue', count: 2 },
       { id: 'actions', label: 'What it did' },
     ])
+  })
+
+  it('counts a cause asked as one card as one ask, its runs not again', () => {
+    const cause = {
+      key: 'k',
+      kind: 'missing-login',
+      detail: 'No login',
+      projectId: 'p',
+      leadRunId: 'r1',
+      leadRootRunId: 'r1',
+      runIds: ['r1', 'r2', 'r3'],
+      spentUsd: 0,
+      answers: [{ choice: 'retry', label: 'Try again' }],
+    } as ScopeCauseAsk
+    const view = supervisorPanelView(
+      record(true),
+      [stop('r1'), stop('r2'), stop('r3'), stop('r4')],
+      {},
+      [cause],
+    )
+    expect(supervisorDrawerTabs(view, undefined)[0]).toMatchObject({ id: 'asks', count: 2 })
+    expect(supervisorButtonView(view, undefined).asks).toBe(2)
   })
 
   it('adds Memory last with its entry count when the drawer has the scope’s memory', () => {

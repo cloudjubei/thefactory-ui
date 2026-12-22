@@ -2,11 +2,13 @@ import { PROCESS_PLAN_GATE_CHOICES, PROCESS_PLAN_GATE_STEP_ID } from 'thefactory
 import type {
   ProcessRun,
   ProcessStep,
+  StoryPlanBuilt,
   StoryPlanQuestion,
   StoryPlanReading,
   StoryPlanSpecChange,
 } from 'thefactory-tools/types'
 
+import { stopEvidenceView } from './stopFinding'
 import {
   PLAN_GATE_KIND,
   STORY_PLAN_FEATURE_FIELD_LABELS,
@@ -81,20 +83,53 @@ function questionRow(
   }
 }
 
-/** What the planner found already built, each by its feature's title — or the story — with where it is. Pure. */
+/**
+ * What was found already built, each by its feature's title — or the story —
+ * with where it is, who found it, its evidence as chips, and whether approving
+ * drops it: a feature the person did not keep. Pure.
+ */
 export function storyPlanBuiltRows(
   view: Pick<StoryPlanReading['view'], 'features' | 'built'>,
 ): StoryPlanBuiltRow[] {
   const titles = new Map(view.features.map((f) => [f.id, f.title]))
-  return (view.built ?? []).map((b) =>
-    b.featureId !== undefined
+  return (view.built ?? []).map((b) => {
+    const found = {
+      evidence: b.evidence,
+      by: b.by ?? ('planner' as const),
+      chips: (b.links ?? []).map(stopEvidenceView),
+    }
+    return b.featureId !== undefined
       ? {
           featureId: b.featureId,
           about: titles.get(b.featureId) ?? b.featureId,
-          evidence: b.evidence,
+          ...found,
+          drop: !b.keep,
         }
-      : { about: STORY_PLAN_GATE_COPY.wholeStory, evidence: b.evidence },
-  )
+      : { about: STORY_PLAN_GATE_COPY.wholeStory, ...found, drop: false }
+  })
+}
+
+function keptOn(built: StoryPlanBuilt[] | undefined, featureId: string, keep: boolean) {
+  return built?.map((b) => {
+    if (b.featureId !== featureId) return b
+    const { keep: _keep, ...rest } = b
+    return keep ? { ...rest, keep: true as const } : rest
+  })
+}
+
+/** The plan with the person's keep — or drop again — on a feature found built, shown before the host answers. Pure. */
+export function withPlanBuiltKeep(
+  reading: StoryPlanReading,
+  featureId: string,
+  keep: boolean,
+): StoryPlanReading {
+  const draftBuilt = keptOn(reading.draft.built, featureId, keep)
+  const viewBuilt = keptOn(reading.view.built, featureId, keep)
+  return {
+    ...reading,
+    draft: { ...reading.draft, ...(draftBuilt ? { built: draftBuilt } : {}) },
+    view: { ...reading.view, ...(viewBuilt ? { built: viewBuilt } : {}) },
+  }
 }
 
 /**

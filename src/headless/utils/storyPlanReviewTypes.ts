@@ -55,6 +55,8 @@ export type StoryPlanReviewFeature = {
   /** Each field the plan drafts, before and after, when it changes any. */
   changes?: PlanGateFeatureView
   questions: StoryPlanReviewQuestion[]
+  /** Found already built: `dropping` while approving would drop it, not once the person keeps it. */
+  built?: { dropping: boolean }
 }
 
 /** A feature the plan adds, shown in place after the story's own. */
@@ -88,8 +90,10 @@ export type StoryPlanReviewView = {
   unchanged: number
   /** The unchanged features no question is about: hidden while only what the plan changes shows. */
   hidden: number
-  /** What the planner found already built, under the counts. */
+  /** What was found already built, under the counts. */
   built: StoryPlanBuiltRow[]
+  /** Where the manager's already-built check looked, in a line; absent until it ran. */
+  builtChecked?: string
 }
 
 /** Where the story's planning stands on its page: the plan waits for the person, or a quiet line. */
@@ -144,6 +148,8 @@ export type StoryPlanReview = {
   flash: StoryPlanReviewFlash | undefined
   jump: (target: StoryPlanReviewTarget) => void
   answer: (questionId: string, answer: string) => void
+  /** Keep a feature found already built, to build it as planned, or drop it again: shown at once. */
+  keepBuilt: (featureId: string, keep: boolean) => void
   /** Whether a story feature shows in its list, given whether it passes the list's own filters. */
   shows: (featureId: string, passes: boolean) => boolean
   /** On the Features header while unchanged features are hidden. */

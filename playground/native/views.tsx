@@ -82,6 +82,7 @@ import { TICKET_FEEDBACK_VIEWS } from './ticketFeedbackViews'
 import { GROUP_REVIEW_HANDOFF_VIEWS } from './groupReviewHandoffViews'
 import { GROUP_SIGN_OFF_VIEWS } from './groupSignOffViews'
 import { SIGN_OFF_RECORDING_SETTING_VIEWS } from './signOffRecordingSettingViews'
+import { SIGN_OFF_EVIDENCE_VIEWS } from './signOffEvidenceViews'
 import { REPO_UNCHANGED_SIGN_OFF_VIEWS } from './repoUnchangedSignOffViews'
 import { GROUP_SIGN_OFF_DEMO_VIEWS } from './groupSignOffDemoViews'
 import { GROUP_RUN_HEADER_VIEWS } from './groupRunHeaderViews'
@@ -105,6 +106,7 @@ import { SIGNOFF_CHIP_VIEWS } from './signoffChipsViews'
 import { RUN_SIGN_OFF_OUTPUT_VIEWS } from './runSignOffOutputViews'
 import { WAITING_RETRY_NOTE_VIEWS } from './waitingRetryNoteViews'
 import { HOST_CHECK_CONSENT_VIEWS } from './hostCheckConsentViews'
+import { MACHINE_TOOLS_VIEWS } from './machineToolsViews'
 import { SUPERSEDED_FILINGS_VIEWS } from './supersededFilingsViews'
 import { PROOF_SCOPE_VIEWS } from './proofScopeViews'
 import { SIGNOFF_READING_VIEWS } from './signoffReadingViews'
@@ -174,6 +176,8 @@ import { NEW_PACKAGE_VIEWS } from './newPackageViews'
 import { PLAN_APPROVED_VIEWS } from './planApprovedViews'
 import { GROUP_PLAN_HOLD_VIEWS } from './groupPlanHoldViews'
 import { STORY_PLAN_REVIEW_VIEWS } from './storyPlanReviewViews'
+import { ALREADY_BUILT_VIEWS } from './alreadyBuiltViews'
+import { CAUSE_ASK_VIEWS } from './causeAskViews'
 import { CHAT_MESSAGING_VIEWS } from './chatMessagingViews'
 import { VIDEO_TIMELINE_VIEWS } from './videoTimelineViews'
 import { CHAT_RECORDING_VIEWS } from './chatRecordingViews'
@@ -840,6 +844,7 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...RETRY_DEFINITIONS_VIEWS,
   ...WAITING_RETRY_NOTE_VIEWS,
   ...HOST_CHECK_CONSENT_VIEWS,
+  ...MACHINE_TOOLS_VIEWS,
   ...SIGNOFF_CHIP_VIEWS,
   ...RUN_SIGN_OFF_OUTPUT_VIEWS,
   ...SUPERSEDED_FILINGS_VIEWS,
@@ -861,6 +866,7 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...GROUP_SIGN_OFF_VIEWS,
   ...REPO_UNCHANGED_SIGN_OFF_VIEWS,
   ...SIGN_OFF_RECORDING_SETTING_VIEWS,
+  ...SIGN_OFF_EVIDENCE_VIEWS,
   ...GROUP_SIGN_OFF_DEMO_VIEWS,
   ...GROUP_RUN_HEADER_VIEWS,
   ...TICKET_FEEDBACK_VIEWS,
@@ -919,6 +925,8 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...GROUP_PLAN_HOLD_VIEWS,
   ...NEW_PACKAGE_VIEWS,
   ...STORY_PLAN_REVIEW_VIEWS,
+  ...ALREADY_BUILT_VIEWS,
+  ...CAUSE_ASK_VIEWS,
   ...RUN_THROUGH_VIEWS,
   ...TRY_IT_VIEWS,
   ...CHECK_RUN_VIEWS,

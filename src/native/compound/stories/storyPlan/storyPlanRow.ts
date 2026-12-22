@@ -44,7 +44,8 @@ export function storyPlanTitleStyle(
   featureId: string,
   theme: NativeSemanticTheme,
 ): StoryPlanStruckStyle | undefined {
-  return review.view?.features[featureId]?.mark === 'dropped'
+  const feature = storyPlanReviewFeature(review, featureId)
+  return feature?.mark === 'dropped' || feature?.built?.dropping
     ? { textDecorationLine: 'line-through', color: theme.text.muted }
     : undefined
 }

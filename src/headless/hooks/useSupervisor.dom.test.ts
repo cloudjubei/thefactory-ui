@@ -36,7 +36,7 @@ function deferred<T>() {
 
 async function mounted(record: SupervisorRecord = OFF, onError = vi.fn()) {
   api.read.mockResolvedValue(record)
-  api.stops.mockResolvedValue([])
+  api.stops.mockResolvedValue({ stops: [], causes: [] })
   const hook = renderHook(() => useSupervisor(record.scope, { onError }))
   await waitFor(() => expect(hook.result.current.view).toBeDefined())
   return { ...hook, onError }
@@ -235,7 +235,7 @@ describe('useSupervisor — kept across views', () => {
 
   it('shows each scope’s own last read when the scope changes, never another’s', async () => {
     api.read.mockResolvedValue(ON)
-    api.stops.mockResolvedValue([])
+    api.stops.mockResolvedValue({ stops: [], causes: [] })
     const { result, rerender } = renderHook(({ scope }) => useSupervisor(scope), {
       initialProps: SCOPE_PROPS,
     })
@@ -256,7 +256,7 @@ describe('useSupervisor — kept across views', () => {
     const answer = deferred<SupervisorRecord>()
     api.set.mockReturnValue(answer.promise)
     api.read.mockResolvedValue(OFF)
-    api.stops.mockResolvedValue([])
+    api.stops.mockResolvedValue({ stops: [], causes: [] })
     const { result, rerender } = renderHook(({ scope }) => useSupervisor(scope), {
       initialProps: SCOPE_PROPS,
     })
@@ -278,7 +278,7 @@ const OTHER: WorkQueueScope = { kind: 'project', projectId: 'other' }
 describe('useSupervisor — writes go to the scope on screen', () => {
   it('writes nothing from a switch drawn for a scope no longer shown', async () => {
     api.read.mockResolvedValue(OFF)
-    api.stops.mockResolvedValue([])
+    api.stops.mockResolvedValue({ stops: [], causes: [] })
     const { result, rerender } = renderHook(({ scope }) => useSupervisor(scope), {
       initialProps: SCOPE_PROPS,
     })
@@ -292,7 +292,7 @@ describe('useSupervisor — writes go to the scope on screen', () => {
 
   it('writes to the scope shown even when a render that never showed moved to another', async () => {
     api.read.mockResolvedValue(OFF)
-    api.stops.mockResolvedValue([])
+    api.stops.mockResolvedValue({ stops: [], causes: [] })
     api.set.mockReturnValue(deferred<SupervisorRecord>().promise)
     const onScreen: { current?: UseSupervisor } = {}
     const never = new Promise<never>(() => {})

@@ -24,6 +24,7 @@ import {
   useProcessRunNamedLanding,
   processNamedLandingAsks,
   useProcessRunStopCause,
+  useRunCauseGroup,
   runStopFinding,
   useRunFullAuto,
   type ProcessAlreadyMergedAction,
@@ -164,6 +165,7 @@ import {
   type ProcessVariantRunView,
   useGroupSignOff,
   useRunSignOffOutputs,
+  useRunSignOffEvidence,
   useProcessDelivery,
   processSignOffAnswerHolds,
   processWaitingTitleLine,
@@ -223,6 +225,7 @@ import { useRunManagerLimits } from '../../../headless/hooks/useRunManagerLimits
 import { useOptionalProjectsGroups } from '../../../headless/contexts/ProjectsGroupsContext'
 import RunStepsCard from './RunStepsCard'
 import RunNeedsYouCard, { ManagerLine, RUN_NEEDS_YOU_CARD_ID } from './RunNeedsYouCard'
+import RunCauseGroupLine from './RunCauseGroupLine'
 import RunThroughIssueReviewEntry from './RunThroughIssueReviewEntry'
 import RunClosurePanel from './RunClosurePanel'
 import { RunNamedLandingPanel } from './NamedLandingForm'
@@ -285,6 +288,7 @@ import { reviewBranchStopRows } from '../../../headless/utils/colleagueReviewBra
 import PublicationChip from './PublicationChip'
 import RunPublishCard from './RunPublishCard'
 import RunSignoffBase from './RunSignoffBase'
+import RunSignoffEvidence from './RunSignoffEvidence'
 import AgentPausePanel, { AgentPauseMarker } from './AgentPauseStep'
 import {
   useAgentPauseDecision,
@@ -459,7 +463,14 @@ function ProcessPipelineAt({
     run && isStorySignoff(run) ? { kind: 'run', runId: run.id } : undefined,
     run?.park?.parkedAt,
   )
-  const signOffHolds = processSignOffAnswerHolds(signOffDelivery.data)
+  const signOffEvidence = useRunSignOffEvidence(
+    run?.storyId && !groupSignsOff && isStorySignoff(run) ? run.id : undefined,
+    run?.updatedAt,
+  )
+  const signOffHolds = {
+    ...signOffEvidence.section?.holds,
+    ...processSignOffAnswerHolds(signOffDelivery.data),
+  }
   const integrationModes = run ? processRunIntegrationModes(run, group) : undefined
   const { allProjects: projects } = useProjects()
   const { setDraft, sendMessage } = useChats()
@@ -580,6 +591,12 @@ function ProcessPipelineAt({
     causeRoot,
     causeHolder,
     (id) => projects.find((p) => p.id === id)?.title,
+  )
+  const causeGroup = useRunCauseGroup(
+    run && causeHolder
+      ? { id: causeHolder.id, scope: run.scope, status: causeHolder.status }
+      : undefined,
+    causeHolder?.updatedAt,
   )
 
   const drillTo = useCallback((childId: string) => {
@@ -941,6 +958,13 @@ function ProcessPipelineAt({
                     : {})}
                 {...(canChat ? { onAskManager: () => void openRunChat() } : {})}
               >
+                {causeGroup.view ? (
+                  <RunCauseGroupLine
+                    view={causeGroup.view}
+                    answerScope={causeGroup.answerScope}
+                    onAnswerScope={causeGroup.setAnswerScope}
+                  />
+                ) : null}
                 {stopCause.view?.state === 'offer' ? (
                   <RunStopCauseCard
                     view={stopCause.view}
@@ -959,7 +983,7 @@ function ProcessPipelineAt({
                   {...(answering ? { answering } : {})}
                   answerFiles={nested.run ? nestedAnswerFiles : answerFiles}
                   {...(alreadyMerged && !nested.run ? { alreadyMerged } : {})}
-                  onChoose={(choice, note, integration, requestedProof, retry, files, recovery) =>
+                  onChoose={(choice, note, integration, requestedProof, retry, files, recovery) => {
                     void stopActions.resume(
                       choice,
                       note,
@@ -969,7 +993,8 @@ function ProcessPipelineAt({
                       files,
                       recovery,
                     )
-                  }
+                    if (!recovery) causeGroup.answerOthers(choice, note)
+                  }}
                   onAnswer={(choice) => stopActions.resume(choice)}
                   onAnswerGate={stopActions.answerGate}
                   onStopRun={() => setConfirmStop(true)}
@@ -1146,6 +1171,11 @@ function ProcessPipelineAt({
                     {...(canChat ? { onAskManager: () => void openRunChat() } : {})}
                     integration={
                       <>
+                        <RunSignoffEvidence
+                          evidence={signOffEvidence}
+                          projectId={evidenceHomeOf(run)}
+                          onCapture={(note) => void choose('request-changes', note)}
+                        />
                         <SignoffPublication run={run} />
                         <RunSignoffBase
                           delivery={signOffDelivery}

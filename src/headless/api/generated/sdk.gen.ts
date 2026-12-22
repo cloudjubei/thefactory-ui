@@ -841,9 +841,9 @@ import type {
   GetProcessRunOutputErrors,
   GetProcessRunOutputResponses,
   GetProcessRunResponses,
-  GetProcessRunSignOffAttachmentsData,
-  GetProcessRunSignOffAttachmentsErrors,
-  GetProcessRunSignOffAttachmentsResponses,
+  GetProcessRunSignOffEvidenceData,
+  GetProcessRunSignOffEvidenceErrors,
+  GetProcessRunSignOffEvidenceResponses,
   GetProcessRunSignOffOutputsData,
   GetProcessRunSignOffOutputsErrors,
   GetProcessRunSignOffOutputsResponses,
@@ -1060,6 +1060,9 @@ import type {
   KeepDesignProposalAsAlternativeData,
   KeepDesignProposalAsAlternativeErrors,
   KeepDesignProposalAsAlternativeResponses,
+  KeepStoryPlanBuiltData,
+  KeepStoryPlanBuiltErrors,
+  KeepStoryPlanBuiltResponses,
   LaunchTrainerSuggestionData,
   LaunchTrainerSuggestionErrors,
   LaunchTrainerSuggestionResponses,
@@ -1159,6 +1162,9 @@ import type {
   ListGroupDeploymentsData,
   ListGroupDeploymentsErrors,
   ListGroupDeploymentsResponses,
+  ListGroupMachineToolsData,
+  ListGroupMachineToolsErrors,
+  ListGroupMachineToolsResponses,
   ListGroupMcpServersData,
   ListGroupMcpServersErrors,
   ListGroupMcpServersResponses,
@@ -1234,6 +1240,9 @@ import type {
   ListProjectGroupStoriesData,
   ListProjectGroupStoriesErrors,
   ListProjectGroupStoriesResponses,
+  ListProjectMachineToolsData,
+  ListProjectMachineToolsErrors,
+  ListProjectMachineToolsResponses,
   ListProjectMcpServersData,
   ListProjectMcpServersErrors,
   ListProjectMcpServersResponses,
@@ -1376,6 +1385,9 @@ import type {
   OpenCredentialCaptureData,
   OpenCredentialCaptureErrors,
   OpenCredentialCaptureResponses,
+  OpenMachineToolStoreAgainData,
+  OpenMachineToolStoreAgainErrors,
+  OpenMachineToolStoreAgainResponses,
   OpenProcessGroupRunChatData,
   OpenProcessGroupRunChatErrors,
   OpenProcessGroupRunChatResponses,
@@ -1602,12 +1614,6 @@ import type {
   RemoveProcessGroupRecordingExtraData,
   RemoveProcessGroupRecordingExtraErrors,
   RemoveProcessGroupRecordingExtraResponses,
-  RemoveProcessGroupSignOffAttachmentData,
-  RemoveProcessGroupSignOffAttachmentErrors,
-  RemoveProcessGroupSignOffAttachmentResponses,
-  RemoveProcessRunSignOffAttachmentData,
-  RemoveProcessRunSignOffAttachmentErrors,
-  RemoveProcessRunSignOffAttachmentResponses,
   RemoveProjectMcpServerData,
   RemoveProjectMcpServerErrors,
   RemoveProjectMcpServerResponses,
@@ -1758,6 +1764,9 @@ import type {
   RevealLlmConfigKeyData,
   RevealLlmConfigKeyErrors,
   RevealLlmConfigKeyResponses,
+  RevealProcessRunSignOffEvidenceData,
+  RevealProcessRunSignOffEvidenceErrors,
+  RevealProcessRunSignOffEvidenceResponses,
   RevealProjectNoteData,
   RevealProjectNoteErrors,
   RevealProjectNoteResponses,
@@ -2197,6 +2206,9 @@ import type {
   UpdateGitCredentialData,
   UpdateGitCredentialErrors,
   UpdateGitCredentialResponses,
+  UpdateGroupMachineToolData,
+  UpdateGroupMachineToolErrors,
+  UpdateGroupMachineToolResponses,
   UpdateGroupNoteData,
   UpdateGroupNoteErrors,
   UpdateGroupNoteResponses,
@@ -2223,6 +2235,9 @@ import type {
   UpdateProjectCodeInfoResponses,
   UpdateProjectData,
   UpdateProjectErrors,
+  UpdateProjectMachineToolData,
+  UpdateProjectMachineToolErrors,
+  UpdateProjectMachineToolResponses,
   UpdateProjectNoteData,
   UpdateProjectNoteErrors,
   UpdateProjectNoteResponses,
@@ -3347,6 +3362,27 @@ export const answerStoryPlanQuestion = <ThrowOnError extends boolean = false>(
     },
   })
 
+/**
+ * The person’s pick on a feature found already built at the plan gate: keep it to build as planned, or drop it — done with its evidence once the plan is approved.
+ */
+export const keepStoryPlanBuilt = <ThrowOnError extends boolean = false>(
+  options: Options<KeepStoryPlanBuiltData, ThrowOnError>,
+) =>
+  (options.client ?? client).put<
+    KeepStoryPlanBuiltResponses,
+    KeepStoryPlanBuiltErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects/{projectId}/stories/{storyId}/plan/built/{featureId}',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
 export const reorderStories = <ThrowOnError extends boolean = false>(
   options: Options<ReorderStoriesData, ThrowOnError>,
 ) =>
@@ -4089,34 +4125,6 @@ export const bringInProcessRunPushedCommits = <ThrowOnError extends boolean = fa
       'Content-Type': 'application/json',
       ...options.headers,
     },
-  })
-
-export const getProcessRunSignOffAttachments = <ThrowOnError extends boolean = false>(
-  options: Options<GetProcessRunSignOffAttachmentsData, ThrowOnError>,
-) =>
-  (options.client ?? client).get<
-    GetProcessRunSignOffAttachmentsResponses,
-    GetProcessRunSignOffAttachmentsErrors,
-    ThrowOnError
-  >({
-    responseType: 'json',
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/process-runs/{runId}/sign-off/attachments',
-    ...options,
-  })
-
-export const removeProcessRunSignOffAttachment = <ThrowOnError extends boolean = false>(
-  options: Options<RemoveProcessRunSignOffAttachmentData, ThrowOnError>,
-) =>
-  (options.client ?? client).delete<
-    RemoveProcessRunSignOffAttachmentResponses,
-    RemoveProcessRunSignOffAttachmentErrors,
-    ThrowOnError
-  >({
-    responseType: 'json',
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/process-runs/{runId}/sign-off/attachments/{evidenceId}',
-    ...options,
   })
 
 export const attachProcessRunPullRequest = <ThrowOnError extends boolean = false>(
@@ -5120,20 +5128,6 @@ export const bringInProcessGroupPushedCommits = <ThrowOnError extends boolean = 
     responseType: 'json',
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/process-group-runs/{groupRunId}/sign-off/bring-in-pushed',
-    ...options,
-  })
-
-export const removeProcessGroupSignOffAttachment = <ThrowOnError extends boolean = false>(
-  options: Options<RemoveProcessGroupSignOffAttachmentData, ThrowOnError>,
-) =>
-  (options.client ?? client).delete<
-    RemoveProcessGroupSignOffAttachmentResponses,
-    RemoveProcessGroupSignOffAttachmentErrors,
-    ThrowOnError
-  >({
-    responseType: 'json',
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/process-group-runs/{groupRunId}/sign-off/attachments/{evidenceId}',
     ...options,
   })
 
@@ -6782,6 +6776,40 @@ export const rewriteProcessRunOutput = <ThrowOnError extends boolean = false>(
       'Content-Type': 'application/json',
       ...options.headers,
     },
+  })
+
+/**
+ * A run’s Evidence section as its sign-off shows it: each item the plan promised, Filed or Missing, how many were filed, the folder the files go to, and whether a missing one holds Approve. `required: false` with no rows while its project’s Sign-off evidence setting is Off.
+ */
+export const getProcessRunSignOffEvidence = <ThrowOnError extends boolean = false>(
+  options: Options<GetProcessRunSignOffEvidenceData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<
+    GetProcessRunSignOffEvidenceResponses,
+    GetProcessRunSignOffEvidenceErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-runs/{runId}/sign-off/evidence',
+    ...options,
+  })
+
+/**
+ * Copy a run’s filed evidence into its folder, with the hand-over listing every promised item, and show that folder in Finder on the Mac Overseer runs on. 409 while its project’s Sign-off evidence setting is Off, 400 when Overseer does not run on a Mac.
+ */
+export const revealProcessRunSignOffEvidence = <ThrowOnError extends boolean = false>(
+  options: Options<RevealProcessRunSignOffEvidenceData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    RevealProcessRunSignOffEvidenceResponses,
+    RevealProcessRunSignOffEvidenceErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/process-runs/{runId}/sign-off/evidence/reveal',
+    ...options,
   })
 
 /**
@@ -10902,6 +10930,91 @@ export const getProjectCheckHostConsent = <ThrowOnError extends boolean = false>
     responseType: 'json',
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/projects/{projectId}/check-host-consent',
+    ...options,
+  })
+
+/**
+ * The tools this project's checks and deployments need on this Mac, what it has of each, and the newest update of each.
+ */
+export const listProjectMachineTools = <ThrowOnError extends boolean = false>(
+  options: Options<ListProjectMachineToolsData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<
+    ListProjectMachineToolsResponses,
+    ListProjectMachineToolsErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects/{projectId}/machine-tools',
+    ...options,
+  })
+
+/**
+ * The tools the group's projects' checks and deployments need on this Mac, what it has of each, and the newest update of each.
+ */
+export const listGroupMachineTools = <ThrowOnError extends boolean = false>(
+  options: Options<ListGroupMachineToolsData, ThrowOnError>,
+) =>
+  (options.client ?? client).get<
+    ListGroupMachineToolsResponses,
+    ListGroupMachineToolsErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/groups/{groupId}/machine-tools',
+    ...options,
+  })
+
+/**
+ * Update one of the project's tools on this Mac, on the person's click. Answers at once with the update; an update already going for the tool is answered instead.
+ */
+export const updateProjectMachineTool = <ThrowOnError extends boolean = false>(
+  options: Options<UpdateProjectMachineToolData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    UpdateProjectMachineToolResponses,
+    UpdateProjectMachineToolErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects/{projectId}/machine-tools/{toolId}/update',
+    ...options,
+  })
+
+/**
+ * Update one of the group's tools on this Mac, on the person's click. Answers at once with the update; an update already going for the tool is answered instead.
+ */
+export const updateGroupMachineTool = <ThrowOnError extends boolean = false>(
+  options: Options<UpdateGroupMachineToolData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    UpdateGroupMachineToolResponses,
+    UpdateGroupMachineToolErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/groups/{groupId}/machine-tools/{toolId}/update',
+    ...options,
+  })
+
+/**
+ * Open the App Store page of an update waiting on the person again.
+ */
+export const openMachineToolStoreAgain = <ThrowOnError extends boolean = false>(
+  options: Options<OpenMachineToolStoreAgainData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<
+    OpenMachineToolStoreAgainResponses,
+    OpenMachineToolStoreAgainErrors,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/machine-tool-updates/{updateId}/open-store',
     ...options,
   })
 

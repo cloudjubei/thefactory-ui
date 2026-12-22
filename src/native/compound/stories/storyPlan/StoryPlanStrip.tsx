@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Pressable, Text, View } from 'react-native'
 
 import {
+  STORY_PLAN_GATE_COPY,
   STORY_PLAN_REJECT_CONFIRM,
   STORY_PLAN_REVIEW_COPY,
   parkNoteRequired,
@@ -10,8 +11,10 @@ import {
 } from '../../../../headless'
 import { useNativeTheme } from '../../../hooks/useNativeTheme'
 import { Button } from '../../../primitives/Button'
+import SegmentedControl from '../../../primitives/SegmentedControl'
 import { Switch } from '../../../primitives/Switch'
 import ParkNoteComposer from '../../process/ParkNoteComposer'
+import EvidenceChips from '../../supervisor/EvidenceChips'
 import { storyPlanToneColor } from './storyPlanRow'
 
 export type StoryPlanStripProps = {
@@ -183,15 +186,36 @@ export default function StoryPlanStrip({ review, onOpenRun }: StoryPlanStripProp
         </View>
       ) : null}
       {review.waiting && view && view.built.length > 0 ? (
-        <View style={{ gap: 2 }}>
+        <View style={{ gap: 6 }}>
           {view.built.map((row, i) => (
-            <View key={i} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
-              <Text style={{ fontSize: 12.5, fontWeight: '600', color: theme.text.primary }}>
-                {row.about}
-              </Text>
-              <Text style={{ fontSize: 12.5, color: theme.text.secondary }}>— {row.evidence}</Text>
+            <View key={row.featureId ?? `story-${i}`} style={{ gap: 4 }}>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
+                <Text style={{ fontSize: 12.5, fontWeight: '600', color: theme.text.primary }}>
+                  {row.about}
+                </Text>
+                <Text style={{ fontSize: 12.5, color: theme.text.secondary }}>
+                  — {row.evidence}
+                </Text>
+              </View>
+              <EvidenceChips evidence={row.chips} />
+              {row.featureId ? (
+                <SegmentedControl
+                  size="sm"
+                  ariaLabel={`${STORY_PLAN_GATE_COPY.dropOrKeep}: ${row.about}`}
+                  value={row.drop ? 'drop' : 'keep'}
+                  onChange={(v) => review.keepBuilt(row.featureId!, v === 'keep')}
+                  options={[
+                    { value: 'drop', label: STORY_PLAN_GATE_COPY.dropIt },
+                    { value: 'keep', label: STORY_PLAN_GATE_COPY.keepIt },
+                  ]}
+                  style={{ alignSelf: 'flex-start' }}
+                />
+              ) : null}
             </View>
           ))}
+          {view.builtChecked ? (
+            <Text style={{ fontSize: 11.5, color: theme.text.muted }}>{view.builtChecked}</Text>
+          ) : null}
         </View>
       ) : null}
       {review.error ? (

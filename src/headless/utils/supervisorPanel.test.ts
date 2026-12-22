@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { managerOutcomeView } from './managerCards'
 import { supervisorPanelView } from './supervisorPanel'
+import type { ScopeCauseAsk } from './supervisorCauseAskTypes'
 import type { ScopeStop, SupervisorRecord } from './supervisorPanelTypes'
 
 const RECORD: SupervisorRecord = {
@@ -64,6 +65,7 @@ describe('supervisorPanelView', () => {
     expect(Object.keys(view).sort()).toEqual([
       'actions',
       'asks',
+      'causeAsks',
       'enabled',
       'fullAuto',
       'switchDetail',
@@ -232,5 +234,27 @@ describe('supervisorPanelView', () => {
   it('names the stop’s reason when it has no step', () => {
     const view = supervisorPanelView(RECORD, [{ ...STOP, stepName: undefined, stepId: undefined }])
     expect(view.asks[0]?.where).toBe('step-failed')
+  })
+
+  it('asks the stops of runs sharing a cause as one card, keeping them out of the single asks', () => {
+    const held = { ...STOP, runId: 'r3', rootRunId: 'r3', managerHandling: true, causeKey: 'k' }
+    const lead = { ...STOP, causeKey: 'k' }
+    const other = { ...STOP, runId: 'r4', rootRunId: 'r4' }
+    const cause = {
+      key: 'k',
+      kind: 'missing-login',
+      detail: 'No Codex login',
+      projectId: 'tools',
+      leadRunId: 'r2',
+      leadRootRunId: 'r2',
+      runIds: ['r2', 'r3'],
+      spentUsd: 0,
+      answers: [{ choice: 'retry', label: 'Try again' }],
+    } as ScopeCauseAsk
+    const view = supervisorPanelView(RECORD, [lead, held, other], {}, [cause])
+    expect(view.causeAsks.map((c) => [c.key, c.count])).toEqual([['k', 2]])
+    expect(view.causeAsks[0]!.answers[0]!.one.label).toBe('Fix main first')
+    expect(view.asks.map((a) => a.runId)).toEqual(['r4'])
+    expect(supervisorPanelView(RECORD, [lead]).causeAsks).toEqual([])
   })
 })

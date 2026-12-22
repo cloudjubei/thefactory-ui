@@ -36,12 +36,13 @@ export function storyPlanRowProps(review: Pick<StoryPlanReview, 'flash'>, featur
   return storyPlanTargetProps(review.flash, storyPlanFeatureTarget(featureId))
 }
 
-/** A feature's title while its plan waits: struck through when the plan drops it. */
+/** A feature's title while its plan waits: struck through when the plan drops it, or drops it as already built. */
 export function storyPlanTitleStyle(
   review: Pick<StoryPlanReview, 'view'>,
   featureId: string,
 ): StoryPlanStruckStyle | undefined {
-  return review.view?.features[featureId]?.mark === 'dropped'
+  const feature = storyPlanReviewFeature(review, featureId)
+  return feature?.mark === 'dropped' || feature?.built?.dropping
     ? { textDecoration: 'line-through', color: 'var(--text-muted)' }
     : undefined
 }

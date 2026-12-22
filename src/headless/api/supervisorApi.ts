@@ -1,5 +1,6 @@
-import type { WorkQueueScope } from 'thefactory-tools/types'
+import type { ProcessResumeChoice, WorkQueueScope } from 'thefactory-tools/types'
 
+import type { ScopeStopsRead } from '../utils/supervisorCauseAskTypes'
 import { SUPERVISOR_PANEL_COPY } from '../utils/supervisorPanelConstants'
 import type { ScopeStop, SupervisorRecord } from '../utils/supervisorPanelTypes'
 import {
@@ -7,6 +8,7 @@ import {
   getOverseerSupervisor,
   getProjectSupervisor,
   listStops,
+  resumeProcessRun,
   setGroupSupervisor,
   setOverseerSupervisor,
   setProjectSupervisor,
@@ -44,8 +46,8 @@ export async function switchSupervisor(
   return data as SupervisorRecord
 }
 
-/** Every stop in a scope, why, and what the supervisor makes of it. */
-export async function readScopeStops(scope: WorkQueueScope): Promise<ScopeStop[]> {
+/** Every stop in a scope, why, and what the supervisor makes of it — and the causes its stops share, each asked as one. */
+export async function readScopeStops(scope: WorkQueueScope): Promise<ScopeStopsRead> {
   const { data } = await listStops({
     query:
       scope.kind === 'overseer'
@@ -55,7 +57,8 @@ export async function readScopeStops(scope: WorkQueueScope): Promise<ScopeStop[]
           : { scope: 'group', id: scope.groupId },
     throwOnError: true,
   })
-  return (data as { stops: ScopeStop[] }).stops
+  const read = data as Partial<ScopeStopsRead> & { stops: ScopeStop[] }
+  return { stops: read.stops, causes: read.causes ?? [] }
 }
 
 /**
@@ -79,4 +82,19 @@ export async function undoSupervisorAction(
           throwOnError: true,
         })
   return data as SupervisorRecord
+}
+
+/** Answer one run's stop with one of its choices, as the person deciding in `decidedVia`; one the run already left changes nothing. */
+export async function answerScopeStop(
+  runId: string,
+  parkedAt: number,
+  choice: ProcessResumeChoice,
+  decidedVia: 'web' | 'desktop' | 'mobile',
+  note?: string,
+): Promise<void> {
+  await resumeProcessRun({
+    path: { runId },
+    body: { choice, parkedAt, decidedVia, ...(note ? { note } : {}) },
+    throwOnError: true,
+  })
 }

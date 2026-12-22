@@ -1,3 +1,4 @@
+import { processAlreadyBuiltCheckedLine } from 'thefactory-tools/utils'
 import type {
   StoryPlanFeatureView,
   StoryPlanQuestion,
@@ -126,9 +127,13 @@ export function storyPlanReviewView(
     view.questions
       .filter((q) => q.featureId === featureId && featureId !== undefined)
       .map((q) => reviewQuestion(q, answering))
+  const built = storyPlanBuiltRows(view)
+  const builtOn = new Map(built.flatMap((b) => (b.featureId ? [[b.featureId, b]] : [])))
   const reviewed = (f: StoryPlanFeatureView): StoryPlanReviewFeature => {
     const drafted = changes.get(f.id)
+    const found = builtOn.get(f.id)
     return {
+      ...(found ? { built: { dropping: found.drop } } : {}),
       id: f.id,
       mark: f.mark,
       markLabel: STORY_PLAN_REVIEW_MARK_LABELS[f.mark],
@@ -142,7 +147,7 @@ export function storyPlanReviewView(
   const features: Record<string, StoryPlanReviewFeature> = {}
   for (const f of own) {
     const row = reviewed(f)
-    if (f.mark !== 'unchanged' || row.questions.length > 0) features[f.id] = row
+    if (f.mark !== 'unchanged' || row.questions.length > 0 || row.built) features[f.id] = row
   }
   const planned = new Map(reading.planned.features.map((f) => [f.id, f]))
   const newFeatures: StoryPlanReviewNewFeature[] = view.features
@@ -174,7 +179,6 @@ export function storyPlanReviewView(
       : []
   }
   const unchanged = view.features.filter((f) => f.mark === 'unchanged').length
-  const built = storyPlanBuiltRows(view)
   const firstBuilt = built[0]
   const counts: StoryPlanReviewCount[] = [
     ...(firstBuilt
@@ -236,6 +240,9 @@ export function storyPlanReviewView(
     unchanged,
     hidden: own.filter((f) => f.mark === 'unchanged' && !features[f.id]).length,
     built,
+    ...(view.builtChecked
+      ? { builtChecked: processAlreadyBuiltCheckedLine(view.builtChecked) }
+      : {}),
   }
 }
 

@@ -17,6 +17,11 @@ import type {
 import type { SupervisorPanelView } from './supervisorPanelTypes'
 import type { WorkQueueView } from './workQueueTypes'
 
+/** The asks waiting for the person: each stop asked alone, and each cause asked as one. */
+function asksCount(supervisor: SupervisorPanelView | undefined): number {
+  return (supervisor?.asks.length ?? 0) + (supervisor?.causeAsks?.length ?? 0)
+}
+
 /**
  * The header pill of a scope's supervisor: on or off, the slots in use while
  * on ("7/10") or "Off", and the asks waiting for the person. Pure.
@@ -26,7 +31,7 @@ export function supervisorButtonView(
   queue: WorkQueueView | undefined,
 ): SupervisorButtonView {
   const on = supervisor?.enabled ?? false
-  const asks = supervisor?.asks.length ?? 0
+  const asks = asksCount(supervisor)
   const slots = !supervisor
     ? undefined
     : !on
@@ -57,7 +62,7 @@ export function supervisorDrawerTabs(
   memory?: { count?: number },
 ): SupervisorDrawerTabView[] {
   return [
-    { id: 'asks', label: SUPERVISOR_DRAWER_TAB_LABELS.asks, count: supervisor?.asks.length ?? 0 },
+    { id: 'asks', label: SUPERVISOR_DRAWER_TAB_LABELS.asks, count: asksCount(supervisor) },
     { id: 'queue', label: SUPERVISOR_DRAWER_TAB_LABELS.queue, count: queue?.rows.length ?? 0 },
     { id: 'actions', label: SUPERVISOR_DRAWER_TAB_LABELS.actions },
     ...(memory
