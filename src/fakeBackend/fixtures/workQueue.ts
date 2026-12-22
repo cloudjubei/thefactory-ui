@@ -68,7 +68,11 @@ export const FAKE_QUEUE_STATES: Readonly<Record<string, WorkQueueEntryState>> = 
   [fakeWorkKey(BACKEND_REQUEST_STORY)]: { waitingOn: [EMPTY_STORY.title] },
 }
 
-/** The run cap across the Overseer, seven of ten runs working, none waiting. */
+/**
+ * The run cap across the Overseer, seven of ten runs working, none waiting.
+ * Settled as soon as `GET /api/v1/process-runs/slots` answers — see fixtures/SETTLED.md.
+ * The supervisor queue reads this snapshot; a process-run page's own slot states do not.
+ */
 export const FAKE_RUN_SLOTS: GetProcessRunSlotsResponse = {
   cap: 10,
   working: 7,

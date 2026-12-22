@@ -7668,11 +7668,26 @@ export type * from './utils/workQueueTypes'
 export {
   addToWorkQueue,
   moveInWorkQueue,
+  readProcessRunSlots,
   readRunSlots,
   readWorkQueue,
   removeFromWorkQueue,
 } from './api/workQueueApi'
 export { useWorkQueue, type UseWorkQueue, type UseWorkQueueOptions } from './hooks/useWorkQueue'
+export { RUN_SLOTS_COPY, RUN_SLOTS_POLL_MS } from './utils/runSlotsConstants'
+export {
+  runSlotsChipText,
+  runSlotsChipView,
+  runSlotsPanelView,
+  stripRunSlotWaitParenthetical,
+} from './utils/runSlots'
+export type {
+  RunSlotsChipText,
+  RunSlotsChipView,
+  RunSlotsPanelView,
+  RunSlotsRowView,
+} from './utils/runSlotsTypes'
+export { useRunSlots, type UseRunSlots } from './hooks/useRunSlots'
 export * from './utils/supervisorPanel'
 export * from './hooks/useDeferredAnswer'
 export * from './hooks/useRunCauseGroup'

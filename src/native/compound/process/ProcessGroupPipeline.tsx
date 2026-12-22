@@ -60,6 +60,7 @@ import { Modal } from '../../primitives/Modal'
 import CostChip from '../chips/CostChip'
 import DurationChip from '../chips/DurationChip'
 import ProcessGroupLegLandingDialog from './ProcessGroupLegLandingDialog'
+import { RunSlotsChip } from './RunSlotsChip'
 import ProcessGroupLegSettingsDialog from './ProcessGroupLegSettingsDialog'
 import GroupPackagePublishCard from './GroupPackagePublishCard'
 import GroupPackagePublishDeployment from './GroupPackagePublishDeployment'
@@ -748,6 +749,7 @@ export function ProcessGroupRunHeader({
       <Text style={{ fontSize: 11, color: theme.text.muted }}>{processGroupTotalsLine(group)}</Text>
       <View style={{ flex: 1 }} />
       <ToneBadge tone={badge.tone} label={badge.label} />
+      <RunSlotsChip runId={group.id} />
       {workMs !== undefined ? (
         <DurationChip
           label={formatProcessDuration(workMs)}

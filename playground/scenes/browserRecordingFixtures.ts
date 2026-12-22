@@ -21,7 +21,7 @@ import {
   PRICING_URL,
 } from './remoteBrowserFixtures'
 import { sceneCaptureHost } from './pointingFixtures'
-import { FAKE_BROWSER_RECORDING_MAX_SEC } from '../../src/fakeBackend/fakeRemoteBrowserConstants'
+import { FAKE_BROWSER_RECORDING_MAX_SEC } from '../../src/fakeBackend/fixtures/remoteBrowserRecordingConstants'
 
 /** A state of recording the in-app browser, or of asking before a local address opens. */
 export type RecordingStep = 'idle' | 'recording' | 'warning' | 'capped' | 'stopped' | 'local'

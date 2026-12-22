@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { AxiosError, type AxiosAdapter, type AxiosResponse } from 'axios'
 import {
   ApiProvider,
@@ -19,6 +19,7 @@ import { FAKE_PROCESSES, fakeProcessRunsMatching } from '../../src/fakeBackend/f
 import { FAKE_GROUPS, FAKE_PROJECTS } from '../../src/fakeBackend/fixtures/projects'
 import { FAKE_GROUP_CONSTELLATION } from '../../src/fakeBackend/fixtures/projectsGroups'
 import { FAKE_STORIES_BY_PROJECT } from '../../src/fakeBackend/fixtures/stories'
+import { FAKE_RUN_SLOTS } from '../../src/fakeBackend/fixtures/workQueue'
 
 const noop = () => {}
 const MEMORY: SyncKVStorage = { get: () => null, set: noop, keys: () => [] }
@@ -50,6 +51,7 @@ const FIXTURE_ROUTES: FixtureRoutes = {
     (FAKE_STORIES_BY_PROJECT[projectId ?? ''] ?? []).map((story) => story.id),
   '/api/v1/projects/{projectId}/data': () => [],
   '/api/v1/process-runs': (_, query) => fakeProcessRunsMatching(query),
+  '/api/v1/process-runs/slots': () => FAKE_RUN_SLOTS,
   '/api/v1/processes': () => FAKE_PROCESSES,
   '/api/v1/processes/capabilities': () => ({
     kinds: ['agent', 'check', 'gate'],
@@ -107,11 +109,23 @@ function answerOf(
   method: string,
   body: unknown,
 ): unknown {
+  let best:
+    | {
+        params: Record<string, string>
+        answer: FixtureRoutes[string]
+      }
+    | undefined
   for (const [pattern, answer] of [...Object.entries(routes), ...Object.entries(FIXTURE_ROUTES)]) {
     const [verb, path] = pattern.includes(' ') ? pattern.split(' ') : ['GET', pattern]
     const params = verb === method ? paramsOf(path ?? '', url.pathname) : undefined
-    if (params) return answer(params, query, body)
+    if (!params) continue
+    // A literal segment beats a parameter, as on the fake backend: `/slots` is
+    // not a run id, even when a scene answers `/process-runs/{runId}` for any id.
+    if (!best || Object.keys(params).length < Object.keys(best.params).length) {
+      best = { params, answer }
+    }
   }
+  if (best) return best.answer(best.params, query, body)
   throw new Error(`No fixture for ${method} ${url.pathname}`)
 }
 
@@ -140,6 +154,81 @@ const answerInPage =
   }
 
 /**
+ * The adapter each mounted scene replaced. The generated client is one shared
+ * instance: a scene answers it from fixtures while it is mounted, then puts the
+ * previous adapter back. The design frame changes the address without a reload,
+ * and the start screen reads the account through this same client.
+ *
+ * Axios types that field as a function, a named adapter (`xhr`, `http`,
+ * `fetch`), or a list of those. Saving only the function type rejects the
+ * value `getConfig()` actually returns.
+ *
+ * The next scene renders before the one it replaces restores, so the adapter
+ * on the client at that moment is the previous scene's. Remember which scene
+ * that was. When it leaves, scenes that took over from it restore what it
+ * would have, and a scene that is not the one showing does not write the client.
+ */
+type SavedAdapter = ReturnType<typeof client.getConfig>['adapter']
+
+type AdapterEntry = {
+  id: string
+  previous: SavedAdapter
+  /** The scene that was showing when this one installed, if one was. */
+  tookOverFrom?: string
+  installed: AxiosAdapter
+}
+
+const adapterStack: AdapterEntry[] = []
+/** The scene whose adapter is on the client, when one is showing. */
+let showingAdapterId: string | null = null
+
+function installFixtureAdapter(id: string, routes: FixtureRoutes): void {
+  const installed = answerInPage(routes)
+  const existing = adapterStack.find((entry) => entry.id === id)
+  if (existing) {
+    existing.installed = installed
+  } else {
+    const owner =
+      showingAdapterId === null
+        ? undefined
+        : adapterStack.find((entry) => entry.id === showingAdapterId)
+    adapterStack.push({
+      id,
+      previous: client.getConfig().adapter,
+      installed,
+      ...(owner ? { tookOverFrom: owner.id } : {}),
+    })
+  }
+  const top = adapterStack[adapterStack.length - 1]
+  if (top?.id !== id) return
+  showingAdapterId = id
+  client.setConfig({ adapter: installed })
+}
+
+function restoreFixtureAdapter(id: string): void {
+  const index = adapterStack.findIndex((entry) => entry.id === id)
+  if (index < 0) return
+  const entry = adapterStack[index]
+  if (!entry) return
+  const wasShowing = showingAdapterId === id
+  adapterStack.splice(index, 1)
+  for (const later of adapterStack) {
+    if (later.tookOverFrom !== id) continue
+    later.previous = entry.previous
+    later.tookOverFrom = entry.tookOverFrom
+  }
+  if (!wasShowing) return
+  const next = adapterStack[adapterStack.length - 1]
+  if (next) {
+    showingAdapterId = next.id
+    client.setConfig({ adapter: next.installed })
+    return
+  }
+  showingAdapterId = null
+  client.setConfig({ adapter: entry.previous })
+}
+
+/**
  * A connected view on the fake backend's fixtures: the real hooks and providers,
  * reading the data the clients read when they run against the fake. A state stays
  * fixed-data — the answers are in the page, and no clock or socket is involved.
@@ -155,7 +244,14 @@ export function OnFixtures({
   wsBaseUrl?: string | null
   children: ReactNode
 }) {
-  client.setConfig({ adapter: answerInPage(routes) })
+  const adapterOwner = useId()
+  const routesRef = useRef(routes)
+  routesRef.current = routes
+  installFixtureAdapter(adapterOwner, routes)
+  useLayoutEffect(() => {
+    installFixtureAdapter(adapterOwner, routesRef.current)
+    return () => restoreFixtureAdapter(adapterOwner)
+  }, [adapterOwner])
   return (
     <AuthProvider storage={{ read: () => TOKEN, write: noop }}>
       <ApiProvider apiBaseUrl={BASE_URL} wsBaseUrl={wsBaseUrl} client="web">

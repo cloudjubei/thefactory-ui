@@ -1,6 +1,7 @@
 import {
   PARK_ANSWERS_COPY,
   PROCESS_MANAGER_OPEN_CHAT_LABEL,
+  stripRunSlotWaitParenthetical,
   type ProcessManagerWaitRowView,
   type ProcessRunManagerView,
 } from '../../../headless'
@@ -9,7 +10,7 @@ import RunManagerWaits from './RunManagerWaits'
 
 export type RunManagerBarProps = {
   status: NonNullable<ProcessRunManagerView['status']>
-  /** What the run stopped on, as its stop says it. */
+  /** What the run stopped on. A slot-wait count and place are left off. */
   headline?: string
   /** Open the run's chat, where the manager works — offered while it waits on a card there. */
   onOpenChat?: () => void
@@ -26,6 +27,7 @@ export type RunManagerBarProps = {
 export default function RunManagerBar({ status, headline, onOpenChat, waits }: RunManagerBarProps) {
   const waiting = status.state === 'waiting'
   const tone = waiting ? 'on_hold' : 'working'
+  const shown = headline ? stripRunSlotWaitParenthetical(headline) : undefined
   return (
     <div
       role="status"
@@ -41,8 +43,8 @@ export default function RunManagerBar({ status, headline, onOpenChat, waits }: R
         style={{ background: `var(--status-${tone}-fg)` }}
       />
       <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-0.5">
-        {headline ? (
-          <span className="text-[13.5px] font-semibold text-(--text-primary)">{headline}</span>
+        {shown ? (
+          <span className="text-[13.5px] font-semibold text-(--text-primary)">{shown}</span>
         ) : null}
         <span className="text-[12.5px] text-(--text-secondary)">{status.text}</span>
         {status.state === 'looking' ? (

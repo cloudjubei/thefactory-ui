@@ -2,10 +2,19 @@ import { StrictMode, useEffect, useLayoutEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { DESIGN_PLAYGROUND_SHOW_MESSAGE } from 'thefactory-tools/constants'
 import { designPlaygroundUrl } from 'thefactory-tools/utils'
+import { ApiProvider, AuthProvider } from 'thefactory-ui/headless'
 import { ToastProvider } from 'thefactory-ui/web'
+import { SignedInLine } from './SignedInLine'
+import { playgroundSession, playgroundTokenStorage } from './session'
 import Showcase from './showcase/Showcase'
 import { playgroundMessage, routeOf, themeOf, type SceneRoute } from './showcase/registry'
 import './main.css'
+
+/** Set when this build is served against the fake backend; absent for the ordinary showcase. */
+const session = playgroundSession({
+  url: import.meta.env.VITE_API_BASE_URL,
+  token: import.meta.env.VITE_BEARER_TOKEN,
+})
 
 function titleOf(route: SceneRoute): string {
   switch (route.kind) {
@@ -67,7 +76,17 @@ function Root() {
     window.addEventListener('message', onMessage)
     return () => window.removeEventListener('message', onMessage)
   }, [])
-  return <Showcase route={route} />
+  const page = (
+    <Showcase route={route} session={route.kind === 'index' && session ? <SignedInLine /> : null} />
+  )
+  if (!session) return page
+  return (
+    <AuthProvider storage={playgroundTokenStorage(session.token)}>
+      <ApiProvider apiBaseUrl={session.baseUrl} wsBaseUrl={null} client="web">
+        {page}
+      </ApiProvider>
+    </AuthProvider>
+  )
 }
 
 const rootEl = document.getElementById('root')

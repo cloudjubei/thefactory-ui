@@ -81,6 +81,7 @@
     "playground:native:dev": "vite --config playground/native/vite.config.ts",
     "playground:native:build": "vite build --config playground/native/vite.config.ts",
     "playground:native:serve": "vite preview --config playground/native/vite.config.ts --host 127.0.0.1",
+    "fake:backend": "tsx src/fakeBackend/cli.ts --token-env VITE_BEARER_TOKEN",
     "test": "vitest run",
     "test:watch": "vitest",
     "format": "prettier --write .",
@@ -231,7 +232,13 @@
       "build": "playground:build",
       "serve": "playground:serve",
       "portEnv": "PORT",
-      "readyPath": "/"
+      "readyPath": "/",
+      "fakeBackend": {
+        "serve": "fake:backend",
+        "portEnv": "PORT",
+        "urlEnv": "VITE_API_BASE_URL",
+        "tokenEnv": "VITE_BEARER_TOKEN"
+      }
     },
     "designPlayground": "/",
     "designPlaygroundDir": "playground"

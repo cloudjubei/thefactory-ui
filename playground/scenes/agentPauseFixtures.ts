@@ -70,6 +70,7 @@ export function pausedRun(
   const totals = Object.values(SPENT)
   return {
     id: PAUSED_RUN_ID,
+    scope: { kind: 'project' as const, projectId: FAKE_PROJECT_ID },
     projectId: FAKE_PROJECT_ID,
     title: 'Hot-seat play',
     status: 'running',

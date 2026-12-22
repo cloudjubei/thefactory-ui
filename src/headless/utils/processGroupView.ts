@@ -8,6 +8,7 @@ import {
   PROCESS_RUN_TERMINAL_STATUSES,
 } from 'thefactory-tools/constants'
 import { processGroupLegWaitLine } from './processRunWait'
+import { stripRunSlotWaitParenthetical } from './runSlots'
 import type {
   ProcessGroupLeg,
   ProcessGroupLegCounts,
@@ -325,7 +326,7 @@ export function processGroupParkView(group: ProcessGroupRun): ProcessGroupParkVi
   const leg = park.legId ? group.legs.find((l) => l.id === park.legId) : undefined
   const retriesMerge = leg !== undefined && park.reason === 'integration-failed'
   return {
-    message: park.message,
+    message: stripRunSlotWaitParenthetical(park.message),
     ...(leg ? { leg } : {}),
     choices: processGroupParkChoices(park),
     toMerge: retriesMerge ? [{ leg, mode: leg.integrationMode ?? 'merge' }] : [],

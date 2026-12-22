@@ -52,6 +52,7 @@ import { MANAGER_WAIT_SCENES } from '../scenes/managerWaits'
 import { LAUNCH_MANAGER_SCENES } from '../scenes/launchManager'
 import { FULL_AUTO_SCENES } from '../scenes/fullAuto'
 import { MANAGER_CHIP_SCENES } from '../scenes/managerChip'
+import { MANAGER_TAB_SCENES } from '../scenes/managerTab'
 import { CHECKS_UNFINISHED_SCENES } from '../scenes/checksUnfinished'
 import { SIGNOFF_ANSWER_IN_VIEW_SCENES } from '../scenes/signoffAnswerInView'
 import { COMMIT_CHECKS_SCENES } from '../scenes/commitChecks'
@@ -103,6 +104,7 @@ import { OWNER_TOOLS_REMOTE_SCENES } from '../scenes/ownerToolsRemote'
 import { GROUP_SIGN_OFF_SCENES } from '../scenes/groupSignOff'
 import { GROUP_SIGN_OFF_DEMO_SCENES } from '../scenes/groupSignOffDemo'
 import { GROUP_RUN_HEADER_SCENES } from '../scenes/groupRunHeader'
+import { RUN_SLOTS_SCENES } from '../scenes/runSlots'
 import { GROUP_RUN_ADD_LEG_SCENES } from '../scenes/groupRunAddLeg'
 import { GROUP_STORY_SCENES } from '../scenes/groupStories'
 import { KNOWLEDGE_SCENES } from '../scenes/knowledge'
@@ -283,6 +285,7 @@ export const SCENES: readonly Scene[] = [
   ...LAUNCH_MANAGER_SCENES,
   ...FULL_AUTO_SCENES,
   ...MANAGER_CHIP_SCENES,
+  ...MANAGER_TAB_SCENES,
   ...COMMIT_RECEIPT_SCENES,
   ...CHAT_PAUSED_RUN_SCENES,
   ...FEATURE_REQUEST_CARD_SCENES,
@@ -434,6 +437,7 @@ export const SCENES: readonly Scene[] = [
   ...GROUP_SIGN_OFF_SCENES,
   ...GROUP_SIGN_OFF_DEMO_SCENES,
   ...GROUP_RUN_HEADER_SCENES,
+  ...RUN_SLOTS_SCENES,
   ...GROUP_RUN_ADD_LEG_SCENES,
   ...DESIGN_SCENES,
   ...LEAVE_GUARD_SCENES,

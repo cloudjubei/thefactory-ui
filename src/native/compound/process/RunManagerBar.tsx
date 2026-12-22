@@ -3,6 +3,7 @@ import { Text, View } from 'react-native'
 import {
   PARK_ANSWERS_COPY,
   PROCESS_MANAGER_OPEN_CHAT_LABEL,
+  stripRunSlotWaitParenthetical,
   type ProcessManagerWaitRowView,
   type ProcessRunManagerView,
 } from '../../../headless'
@@ -13,7 +14,7 @@ import RunManagerWaits from './RunManagerWaits'
 
 export type RunManagerBarProps = {
   status: NonNullable<ProcessRunManagerView['status']>
-  /** What the run stopped on, as its stop says it. */
+  /** What the run stopped on. A slot-wait count and place are left off. */
   headline?: string
   /** Open the run's chat, where the manager works — offered while it waits on a card there. */
   onOpenChat?: () => void
@@ -38,6 +39,7 @@ export default function RunManagerBar({
   const { theme, status } = useNativeTheme()
   const waiting = managerStatus.state === 'waiting'
   const variant = waiting ? status.on_hold : status.working
+  const shown = headline ? stripRunSlotWaitParenthetical(headline) : undefined
   return (
     <View
       accessibilityRole="summary"
@@ -60,9 +62,9 @@ export default function RunManagerBar({
     >
       <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: variant.fg }} />
       <View style={{ flex: 1, minWidth: 200, gap: 2 }}>
-        {headline ? (
+        {shown ? (
           <Text style={{ fontSize: 13.5, fontWeight: '600', color: theme.text.primary }}>
-            {headline}
+            {shown}
           </Text>
         ) : null}
         <Text style={{ fontSize: 12.5, color: theme.text.secondary }}>{managerStatus.text}</Text>

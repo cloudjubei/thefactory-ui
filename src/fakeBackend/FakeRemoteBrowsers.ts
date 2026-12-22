@@ -20,12 +20,12 @@ import {
   FAKE_BROWSER_PAGE_URL,
   FAKE_BROWSER_RECORDING_BYTES,
   FAKE_BROWSER_RECORDING_FILE_NAME,
-  FAKE_BROWSER_RECORDING_MAX_SEC,
   FAKE_BROWSER_REFUSED,
   FAKE_BROWSER_SHARED_URL,
   FAKE_BROWSER_TITLE,
   FAKE_BROWSER_VIEWPORT,
 } from './fakeRemoteBrowserConstants'
+import { FAKE_BROWSER_RECORDING_MAX_SEC } from './fixtures/remoteBrowserRecordingConstants'
 import { fakeAgentSteps, fakeBrowserElementAt, fakeBrowserFrame } from './fakeRemoteBrowserPage'
 import { fakeLocalHostOf } from './fakeRemoteBrowserUtils'
 import type {
