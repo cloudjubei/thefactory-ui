@@ -1,5 +1,5 @@
 import { Text, View } from 'react-native'
-import { isVideoPath } from 'thefactory-tools/utils'
+import { isVideoPath } from 'thefactory-video/utils'
 
 import {
   CHAT_UPLOAD_TEXT,

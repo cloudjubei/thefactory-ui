@@ -1,6 +1,6 @@
-import { VIDEO_TOOL_FIXES } from 'thefactory-tools/constants'
-import type { VideoToolCheck, VideoToolsReadiness } from 'thefactory-tools/types'
 import { describe, expect, it } from 'vitest'
+import type { VideoToolCheck, VideoToolsReadiness } from 'thefactory-video'
+import { VIDEO_TOOL_FIXES } from 'thefactory-video/constants'
 import {
   NO_VIDEO_SETUP_JOBS,
   applyVideoSetupProgress,

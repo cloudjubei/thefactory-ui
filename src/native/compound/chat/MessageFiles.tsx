@@ -1,5 +1,5 @@
 import { View } from 'react-native'
-import { isVideoPath } from 'thefactory-tools/utils'
+import { isVideoPath } from 'thefactory-video/utils'
 
 import { nativeSpace } from '../../../tokens/native'
 import { isImageAttachment } from '../../../headless/utils/chatDrop'

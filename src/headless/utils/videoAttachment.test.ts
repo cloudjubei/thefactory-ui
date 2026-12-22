@@ -1,5 +1,5 @@
-import { VIDEO_REASON_NO_FFMPEG, VIDEO_REASON_TIMED_OUT } from 'thefactory-tools/constants'
 import { describe, expect, it } from 'vitest'
+import { VIDEO_REASON_NO_FFMPEG, VIDEO_REASON_TIMED_OUT } from 'thefactory-video/constants'
 import { videoAttachmentView, videoCostLabel, videoStageLine } from './videoAttachment'
 import type { ChatVideoDigest } from './videoAttachmentTypes'
 

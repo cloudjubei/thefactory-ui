@@ -1,11 +1,11 @@
+import type { VideoTimelineAction, VideoTimelineSound } from 'thefactory-video'
+import { formatVideoTime } from 'thefactory-video/utils'
 import {
   VIDEO_ACTION_UNQUOTED_TARGETS,
   VIDEO_ACTION_VERBS,
   VIDEO_SOUND_CUE_WORDS,
   VIDEO_SOUND_UNTIL,
-} from 'thefactory-tools/constants'
-import type { VideoTimelineAction, VideoTimelineSound } from 'thefactory-tools/types'
-import { formatVideoTime } from 'thefactory-tools/utils'
+} from 'thefactory-video/constants'
 import { videoStageLine } from './videoAttachment'
 import type { AppNote } from './appNotesTypes'
 import {

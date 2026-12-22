@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { VideoInstallableTool, VideoToolsReadiness } from 'thefactory-tools/types'
+import type { VideoInstallableTool, VideoToolsReadiness } from 'thefactory-video'
 import { extractErrorMessage, useApi, type ChatContext } from '../api'
 import {
   downloadVideoSetupModels,

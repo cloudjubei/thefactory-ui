@@ -1,7 +1,8 @@
 import type { ChatRecordingRef } from 'thefactory-tools/types'
-import { attachmentDisplayName, isVideoPath } from 'thefactory-tools/utils'
+import { attachmentDisplayName } from 'thefactory-tools/utils'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Image, Pressable, ScrollView, Text, View } from 'react-native'
+import { isVideoPath } from 'thefactory-video/utils'
 import { IconAttach, IconMic, IconSend } from '../../icons'
 import FileMentionsTextarea, {
   type FileMentionsTextareaHandle,

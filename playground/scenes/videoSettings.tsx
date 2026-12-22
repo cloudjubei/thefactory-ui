@@ -1,8 +1,8 @@
 import { useEffect, useRef, type ReactNode } from 'react'
-import { VIDEO_TOOL_FIXES } from 'thefactory-tools/constants'
-import type { VideoToolCheck, VideoToolsReadiness } from 'thefactory-tools/types'
 import { NO_VIDEO_SETUP_JOBS, videoSetupView, type VideoSetupJobs } from 'thefactory-ui/headless'
 import { VideoSettingsPanel } from 'thefactory-ui/web'
+import type { VideoToolCheck, VideoToolsReadiness } from 'thefactory-video'
+import { VIDEO_TOOL_FIXES } from 'thefactory-video/constants'
 import type { Scene } from '../showcase/types'
 
 const noop = () => {}

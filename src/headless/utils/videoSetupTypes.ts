@@ -1,4 +1,4 @@
-import type { VideoInstallableTool, VideoToolId, VideoToolsReadiness } from 'thefactory-tools/types'
+import type { VideoInstallableTool, VideoToolId, VideoToolsReadiness } from 'thefactory-video'
 import type { ChatContext } from '../api/generated'
 import type { ProcessStatusTone } from './processView'
 

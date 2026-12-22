@@ -1,6 +1,6 @@
 import { useChatFileViewing } from './attachments/ChatFileViewingContext'
 import type { ChatRecordingRef } from 'thefactory-tools/types'
-import { attachmentDisplayName, isVideoPath } from 'thefactory-tools/utils'
+import { attachmentDisplayName } from 'thefactory-tools/utils'
 import {
   useCallback,
   useEffect,
@@ -12,6 +12,7 @@ import {
   type FormEvent,
   type KeyboardEvent,
 } from 'react'
+import { isVideoPath } from 'thefactory-video/utils'
 import FileMentionsTextarea from '../files/FileMentionsTextarea'
 import { rankMentionMatches } from '../../../headless/utils/mention'
 import type { ReferenceSuggestion } from '../files/reference'

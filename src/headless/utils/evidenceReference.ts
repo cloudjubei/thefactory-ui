@@ -1,4 +1,5 @@
-import { formatReference, formatVideoTime } from 'thefactory-tools/utils'
+import { formatReference } from 'thefactory-tools/utils'
+import { formatVideoTime } from 'thefactory-video/utils'
 
 import type { ResolvedReviewEvidence, ReviewEvidenceRef } from '../api/generated'
 import { EVIDENCE_MOMENT_LINK_PARAM } from './evidenceLinkConstants'

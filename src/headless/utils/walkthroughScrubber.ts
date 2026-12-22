@@ -1,5 +1,4 @@
-import { formatVideoTime } from 'thefactory-tools/utils'
-
+import { formatVideoTime } from 'thefactory-video/utils'
 import { WALKTHROUGH_BEAT_SLACK_SEC } from './walkthroughScrubberConstants'
 import type {
   WalkthroughBeat,

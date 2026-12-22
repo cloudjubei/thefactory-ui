@@ -1,8 +1,4 @@
-import type {
-  VideoDigestStage,
-  VideoTokenEstimate,
-  VideoTranscriptState,
-} from 'thefactory-tools/types'
+import type { VideoDigestStage, VideoTokenEstimate, VideoTranscriptState } from 'thefactory-video'
 import type { ChatContext } from '../api/generated'
 import type { AppNote } from './appNotesTypes'
 import type { VideoFrame } from './videoPlaybackTypes'
