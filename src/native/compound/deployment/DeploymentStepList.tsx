@@ -1,10 +1,17 @@
 import type { ReactNode } from 'react'
 import { Linking, Pressable, Text, View } from 'react-native'
-import { DEPLOYMENT_EARLIER, DEPLOYMENT_LATER, type DeploymentStepRowView } from '../../../headless'
+import {
+  DEPLOYMENT_EARLIER,
+  DEPLOYMENT_LATER,
+  type DeploymentOutputFileView,
+  type DeploymentRevealState,
+  type DeploymentStepRowView,
+} from '../../../headless'
 import { nativeAlpha, nativeFontFamilies, nativeRadii } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
 import DurationChip from '../chips/DurationChip'
 import ToneBadge from '../chips/ToneBadge'
+import DeploymentOutputFiles from './DeploymentOutputFiles'
 import DeploymentStepIcon from './DeploymentStepIcon'
 
 export type DeploymentStepListProps = {
@@ -15,6 +22,11 @@ export type DeploymentStepListProps = {
   renderControl?: (row: DeploymentStepRowView) => ReactNode
   renderBody?: (row: DeploymentStepRowView) => ReactNode
   onToggle?: (row: DeploymentStepRowView) => void
+  onReveal?: (row: DeploymentStepRowView, file: DeploymentOutputFileView) => void
+  revealOf?: (
+    row: DeploymentStepRowView,
+    file: DeploymentOutputFileView,
+  ) => DeploymentRevealState | undefined
 }
 
 function StepState({ row }: { row: DeploymentStepRowView }) {
@@ -35,7 +47,7 @@ function StepLines({ row }: { row: DeploymentStepRowView }) {
   if (row.lines.length === 0) return null
   return (
     <View style={{ gap: 2 }}>
-      {row.lines.map((line) => {
+      {row.lines.map((line, index) => {
         const style = {
           fontSize: 11.5,
           color: line.quiet ? theme.text.muted : theme.text.secondary,
@@ -43,7 +55,7 @@ function StepLines({ row }: { row: DeploymentStepRowView }) {
         const url = line.url
         return url ? (
           <Pressable
-            key={line.kind}
+            key={`${line.kind}-${index}`}
             accessibilityRole="link"
             onPress={() => void Linking.openURL(url)}
           >
@@ -52,7 +64,7 @@ function StepLines({ row }: { row: DeploymentStepRowView }) {
             </Text>
           </Pressable>
         ) : (
-          <Text key={line.kind} numberOfLines={1} style={style}>
+          <Text key={`${line.kind}-${index}`} numberOfLines={1} style={style}>
             {line.text}
           </Text>
         )
@@ -70,6 +82,8 @@ export default function DeploymentStepList({
   renderControl,
   renderBody,
   onToggle,
+  onReveal,
+  revealOf,
 }: DeploymentStepListProps) {
   const { theme, status } = useNativeTheme()
   const tint: Partial<Record<DeploymentStepRowView['state'], string>> = {
@@ -190,6 +204,13 @@ export default function DeploymentStepList({
                     </Text>
                   ) : null}
                   <StepLines row={row} />
+                  {onReveal ? (
+                    <DeploymentOutputFiles
+                      files={row.outputs}
+                      onReveal={(file) => onReveal(row, file)}
+                      revealOf={(file) => revealOf?.(row, file)}
+                    />
+                  ) : null}
                 </View>
                 {control ?? <StepState row={row} />}
               </Pressable>

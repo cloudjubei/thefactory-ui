@@ -33,6 +33,7 @@ import {
   USER_INPUT_TOOL_NAMES,
 } from './pendingToolGrantsConstants'
 import type { ChatContextAgentRunStory } from '../api/generated'
+import { CREDENTIAL_CAPTURE_TOOL_NAMES } from './credentialCaptureConstants'
 
 describe('pendingActionToolName', () => {
   it('reads the tool out of a gated executable tool payload', () => {
@@ -1217,6 +1218,13 @@ describe('which asks are decided on their row', () => {
     const known = new Set(BACKEND_ASKS.map(([tool]) => tool))
     for (const tool of COMPOSER_LAUNCH_TOOL_NAMES) expect(known, tool).toContain(tool)
   })
+
+  it.each(Object.values(CREDENTIAL_CAPTURE_TOOL_NAMES))(
+    'counts %s, a capture form, as the person’s answer',
+    (tool) => {
+      expect(USER_INPUT_TOOL_NAMES).toContain(tool)
+    },
+  )
 
   it.each(USER_INPUT_TOOL_NAMES)('keeps %s, an answer the person gives, off the row', (tool) => {
     expect(isActionDecidedOnRow(MCP_TOOL_CALL_ACTION_KIND, tool)).toBe(false)

@@ -4,6 +4,7 @@
 
 import {
   AZURE_DEVOPS_GIT_TOKEN_HELP,
+  BILLING_KEY_HELP,
   GITHUB_GIT_TOKEN_HELP,
   GITHUB_ISSUES_TOKEN_HELP,
   GITLAB_GIT_TOKEN_HELP,
@@ -53,6 +54,8 @@ export function captureHelp(
       return WEB_SEARCH_KEY_HELP[values.provider ?? '']
     case 'llm-key':
       return LLM_KEY_HELP[values.provider ?? ''] ?? OTHER_LLM_KEY_HELP
+    case 'billing-key':
+      return BILLING_KEY_HELP[values.provider ?? '']
     default:
       return undefined
   }

@@ -16,6 +16,7 @@ import {
 import {
   deploymentRecipeProblems,
   deploymentStepTitle,
+  deploymentVersionProblem,
   isDeploymentCarryOnStep,
   isDeploymentRunActive,
 } from 'thefactory-tools/utils'
@@ -75,6 +76,13 @@ import {
   DEPLOYMENT_STARTING_PROJECT,
   DEPLOYMENT_TAG_NEEDS_RUNNING,
   DEPLOYMENT_WAITING_SIGN_IN,
+  DEPLOYMENT_VERSION_BUILD,
+  DEPLOYMENT_VERSION_BUMP,
+  DEPLOYMENT_VERSION_KEEP,
+  DEPLOYMENT_VERSION_KEPT_LINE,
+  DEPLOYMENT_VERSION_LINE,
+  DEPLOYMENT_VERSION_QUESTION,
+  DEPLOYMENT_VERSION_STOP,
 } from './deploymentConstants'
 import type {
   DeploymentAction,
@@ -86,6 +94,7 @@ import type {
   DeploymentPastRowView,
   DeploymentRecipeView,
   DeploymentReleasePick,
+  DeploymentOutputFileView,
   DeploymentRestartView,
   DeploymentRunSignInView,
   DeploymentSignInNotification,
@@ -99,6 +108,8 @@ import type {
   DeploymentStepLineView,
   DeploymentStepRowView,
   DeploymentStepState,
+  DeploymentVersionAnswerView,
+  DeploymentVersionAskView,
 } from './deploymentTypes'
 import {
   deploymentBumpConfirmParts,
@@ -111,6 +122,7 @@ import type { LaunchAgentPick } from './launchAgentPickTypes'
 import { launchAgentPickMetadata } from './launchAgentPick'
 import { clockOf, providerSignInSpec } from './providerSignIn'
 import type { ProviderSignInConnection } from './providerSignInTypes'
+import { formatBytes } from './path'
 import { formatDurationMs, timeAgo } from './time'
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -235,6 +247,18 @@ export function deploymentStepLines(
   attempt: DeploymentStepAttempt | undefined,
 ): DeploymentStepLineView[] {
   const lines: DeploymentStepLineView[] = []
+  const versions = attempt?.versions ?? []
+  for (const change of versions) {
+    const kept = change.to === change.from
+    const text = kept
+      ? DEPLOYMENT_VERSION_KEPT_LINE(change.from, change.buildTo)
+      : DEPLOYMENT_VERSION_LINE(change.from, change.to, change.buildTo)
+    lines.push({
+      kind: 'version',
+      text: versions.length > 1 ? `${change.label}: ${text}` : text,
+      quiet: kept,
+    })
+  }
   const deploy = attempt?.deploy
   if (deploy) {
     lines.push(
@@ -271,6 +295,22 @@ export function deploymentStepLines(
     }
   }
   return lines
+}
+
+/** The files an attempt built, each with its name and size in words. Pure. */
+export function deploymentOutputFiles(
+  attempt: DeploymentStepAttempt | undefined,
+): DeploymentOutputFileView[] {
+  return (attempt?.outputs ?? []).map((file) => ({
+    path: file.path,
+    name: file.path.split('/').at(-1) ?? file.path,
+    size: formatBytes(file.sizeBytes) ?? '',
+  }))
+}
+
+/** Where a built file's Finder state is kept. Pure. */
+export function deploymentRevealKey(runId: string, stepId: string, path: string): string {
+  return `${runId}:${stepId}:${path}`
 }
 
 function attemptDuration(run: DeploymentRun, stepId: string, now: number): string | undefined {
@@ -340,6 +380,7 @@ export function deploymentStepRows(
       hasOutput: attempts.some((a) => a.logBytes > 0),
       attempt: attempts.length,
       lines: deploymentStepLines(last),
+      outputs: state === 'done' ? deploymentOutputFiles(last) : [],
       ...(fixing
         ? {
             fixing: {
@@ -632,6 +673,51 @@ export function deploymentFixerText(
 }
 
 /** Everything a run's panel shows. Pure. */
+/** The version a bump-version step asks for, while it asks. Pure. */
+export function deploymentVersionAskView(
+  run: Pick<DeploymentRun, 'pendingVersion' | 'status'>,
+): DeploymentVersionAskView | undefined {
+  const pending = run.pendingVersion
+  if (!pending || run.status !== 'awaiting-confirmation') return undefined
+  return {
+    stepId: pending.stepId,
+    question: DEPLOYMENT_VERSION_QUESTION,
+    targets: pending.targets.map((t) => ({
+      label: t.label,
+      current: t.version,
+      proposed: t.next,
+      build: DEPLOYMENT_VERSION_BUILD(t.build, t.nextBuild),
+    })),
+    stop: DEPLOYMENT_VERSION_STOP,
+  }
+}
+
+/**
+ * The answer the versions typed make, each target's offered version where
+ * none was typed: the buttons' words, and the versions a bump sends once
+ * every one is numbers with dots greater than the current one. Pure.
+ */
+export function deploymentVersionAnswer(
+  ask: DeploymentVersionAskView,
+  typed: Readonly<Record<string, string>>,
+): DeploymentVersionAnswerView {
+  const picked = ask.targets.map((t) => ({
+    label: t.label,
+    version: (typed[t.label] ?? t.proposed).trim(),
+  }))
+  const problems: Record<string, string> = {}
+  for (const [i, pick] of picked.entries()) {
+    const problem = deploymentVersionProblem(pick.version, ask.targets[i]!.current)
+    if (problem) problems[pick.label] = problem
+  }
+  return {
+    bump: DEPLOYMENT_VERSION_BUMP(picked.map((p) => p.version)),
+    keep: DEPLOYMENT_VERSION_KEEP(ask.targets.map((t) => t.current)),
+    problems,
+    ...(Object.keys(problems).length === 0 ? { versions: picked } : {}),
+  }
+}
+
 export function deploymentRunView(
   run: DeploymentRunRecord,
   now: number,
@@ -647,6 +733,7 @@ export function deploymentRunView(
   const signIn = deploymentRunSignInView(run, now)
   const at = run.recipe.steps[run.cursor]
   const confirm = deploymentConfirmView(run, titles)
+  const versionAsk = deploymentVersionAskView(run)
   const failure = deploymentFailureView(run)
   const duration = runDuration(run, now)
   const active = isDeploymentRunActive(run.status)
@@ -666,6 +753,7 @@ export function deploymentRunView(
     canStop: active || run.status === 'failed',
     steps,
     ...(confirm ? { confirm } : {}),
+    ...(versionAsk ? { versionAsk } : {}),
     ...(failure ? { failure } : {}),
     ...(run.status === 'stopped' && at
       ? { stoppedAt: DEPLOYMENT_STOPPED_AT(deploymentStepTitle(at)) }
@@ -941,9 +1029,19 @@ export function applyDeploymentAction<R extends DeploymentRun>(
         cursor: run.cursor + 1,
         steps: withStep(run, action.stepId, 'skipped'),
       } as R
+    case 'answer-version': {
+      if (run.pendingVersion?.stepId !== action.stepId) return run
+      const { pendingVersion: _asked, ...rest } = run
+      return {
+        ...rest,
+        status: 'running',
+        ...(action.bump ? {} : { cursor: run.cursor + 1 }),
+        steps: withStep(run, action.stepId, action.bump ? 'running' : 'passed'),
+      } as R
+    }
     case 'stop': {
       if (!isDeploymentRunActive(run.status) && run.status !== 'failed') return run
-      const { pendingConfirmation: _c, pendingSkip: _s, ...rest } = run
+      const { pendingConfirmation: _c, pendingSkip: _s, pendingVersion: _v, ...rest } = run
       const state = step ? run.steps[step.id] : undefined
       const stopping = state && (state.status === 'running' || state.status === 'waiting')
       return {
@@ -1169,13 +1267,14 @@ export function deploymentStepEditorViews(
 
 /** What opens under a step of a run when pressed. Pure. */
 export function deploymentStepBody(
-  run: Pick<DeploymentRunView, 'confirm' | 'failure' | 'stoppedAt'>,
+  run: Pick<DeploymentRunView, 'confirm' | 'versionAsk' | 'failure' | 'stoppedAt'>,
   row: Pick<
     DeploymentStepRowView,
     'id' | 'state' | 'attempt' | 'heldForSignIn' | 'fixing' | 'starting'
   >,
 ): DeploymentStepBodyKind {
   if (run.confirm?.stepId === row.id) return 'confirm'
+  if (run.versionAsk?.stepId === row.id) return 'version'
   if (run.failure?.stepId === row.id) return run.failure.ask ? 'carry-on-ask' : 'failure'
   if (row.heldForSignIn) return 'sign-in'
   if (row.starting) return 'starting'

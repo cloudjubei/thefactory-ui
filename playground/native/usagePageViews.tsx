@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { ScrollView, Text, View } from 'react-native'
 import type { CliPlan, UsageRange } from 'thefactory-tools/types'
 
@@ -9,13 +9,25 @@ import {
   usageScopeOptions,
 } from '../../src/headless/utils/usagePage'
 import type { UsageBreakdownBy, UsageScopeChoice } from '../../src/headless/utils/usagePageTypes'
-import { CliPlanPanel, CliPlanSummary } from '../../src/native/compound/settings/CliPlanPanel'
 import UsageSettingsView from '../../src/native/compound/settings/UsageSettingsView'
 import { useNativeTheme } from '../../src/native/hooks/useNativeTheme'
 import { nativeRadii, nativeSpace } from '../../src/tokens/native'
+import { providerBillingLine } from '../../src/headless/utils/providerBilling'
+import { CliPlanPanel, CliPlanSummary } from '../../src/native/compound/settings/CliPlanPanel'
+import { ApiKeyProviderBillingLine } from '../../src/native/compound/settings/ProviderBillingLine'
+import {
+  CURSOR_PLAN,
+  PROVIDER_BILLING_NOW,
+  PROVIDER_BILLING_SAVED_KEY,
+  PROVIDER_BILLING_STATES,
+  PROVIDER_BILLING_TODAY,
+  providerBillingRoutes,
+  type ProviderBillingState,
+} from '../scenes/providerBillingFixtures'
+import { useUsageSettings } from '../../src/headless/hooks/useUsageSettings'
 import { CliConfigsProvider } from '../../src/headless/contexts/CliConfigsContext'
 import CliConfigForm from '../../src/native/compound/settings/CliConfigForm'
-import { CLI_PLAN_STATES, cliPlanRoutes, type CliPlanSignIn } from '../scenes/cliPlanFixtures'
+import { CLI_PLAN_STATES, CLI_PLAN_TODAY, cliPlanRoutes } from '../scenes/cliPlanFixtures'
 import { OnFixtures } from '../scenes/onFixtures'
 import {
   USAGE_EMPTY_VIEW,
@@ -66,42 +78,80 @@ function UsagePage({ state }: { state: UsagePageState }) {
   )
 }
 
-function SignIn({ signIn }: { signIn: CliPlanSignIn }) {
+function ConnectedUsage({ state }: { state: ProviderBillingState }) {
+  const settings = useUsageSettings({ now: PROVIDER_BILLING_NOW })
+  const { save } = settings.providerBilling
+  const shown = settings.providerBilling.rows.length > 0
+  useEffect(() => {
+    if (state.save && shown) void save('cursor', PROVIDER_BILLING_SAVED_KEY)
+  }, [state.save, shown, save])
+  return <UsageSettingsView {...settings} onOpenClis={noop} />
+}
+
+function ProviderBillingPage({ state }: { state: ProviderBillingState }) {
   const { theme } = useNativeTheme()
-  const [plan, setPlan] = useState<CliPlan | undefined>(signIn.plan)
+  const [plan, setPlan] = useState<CliPlan | undefined>(CURSOR_PLAN)
+  const line = providerBillingLine(state.rows, 'cred-cursor', {}, PROVIDER_BILLING_TODAY)
   const input = {
-    cli: signIn.cli,
+    cli: 'cursor-agent',
     plan,
-    usedThisMonthMicroUSD: signIn.usedThisMonthMicroUSD,
-    pulled: signIn.pulled,
+    usedThisMonthMicroUSD: 143_000_000,
+    pulled: line?.state === 'pulled',
+    today: PROVIDER_BILLING_TODAY,
+    since: '2026-09-24',
   }
   return (
-    <View
-      style={{
-        borderWidth: 1,
-        borderColor: theme.border.subtle,
-        borderRadius: nativeRadii[3],
-        backgroundColor: theme.surface.raised,
-        padding: nativeSpace[5],
-        gap: nativeSpace[4],
-      }}
-    >
+    <Phone>
+      <OnFixtures routes={providerBillingRoutes(state)}>
+        <ConnectedUsage state={state} />
+        <View
+          style={{
+            borderWidth: 1,
+            borderColor: theme.border.subtle,
+            borderRadius: nativeRadii[3],
+            padding: nativeSpace[5],
+            gap: nativeSpace[3],
+          }}
+        >
+          <Text style={{ fontSize: 14, color: theme.text.primary }}>
+            Claude Opus · anthropic · API key
+          </Text>
+          <ApiKeyProviderBillingLine
+            credentialId="llm-anthropic-1"
+            onOpen={noop}
+            today={PROVIDER_BILLING_TODAY}
+          />
+        </View>
+      </OnFixtures>
       <View
         style={{
-          flexDirection: 'row',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          gap: nativeSpace[3],
+          borderWidth: 1,
+          borderColor: theme.border.subtle,
+          borderRadius: nativeRadii[3],
+          backgroundColor: theme.surface.raised,
+          padding: nativeSpace[5],
+          gap: nativeSpace[4],
         }}
       >
-        <Text style={{ fontSize: 14, fontWeight: '600', color: theme.text.primary }}>
-          {signIn.cliName}
-        </Text>
-        <Text style={{ fontSize: 14, color: theme.text.primary }}>{signIn.name}</Text>
-        <CliPlanSummary {...input} />
+        <View
+          style={{
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            gap: nativeSpace[3],
+          }}
+        >
+          <Text style={{ fontSize: 14, color: theme.text.primary }}>Cursor · Work account</Text>
+          <CliPlanSummary {...input} />
+        </View>
+        <CliPlanPanel
+          {...input}
+          onChange={setPlan}
+          billingLine={line}
+          onOpenProviderBilling={noop}
+        />
       </View>
-      <CliPlanPanel {...input} onChange={setPlan} onPull={noop} />
-    </View>
+    </Phone>
   )
 }
 
@@ -112,26 +162,22 @@ export const USAGE_PAGE_VIEWS: readonly NativeView[] = [
     title: `Usage: ${state.title}`,
     render: () => <UsagePage state={state} />,
   })),
-  ...CLI_PLAN_STATES.map((state) => {
-    const listed = state.signIns.filter((signIn) => !signIn.pulled)
-    const pulled = state.signIns.filter((signIn) => signIn.pulled)
-    return {
-      id: `cli-plans-${state.id}`,
-      title: `CLI plans: ${state.title}`,
-      render: () => (
-        <Phone>
-          {listed.length > 0 ? (
-            <OnFixtures routes={cliPlanRoutes({ ...state, signIns: listed })}>
-              <CliConfigsProvider>
-                <CliConfigForm />
-              </CliConfigsProvider>
-            </OnFixtures>
-          ) : null}
-          {pulled.map((signIn) => (
-            <SignIn key={signIn.id} signIn={signIn} />
-          ))}
-        </Phone>
-      ),
-    }
-  }),
+  ...CLI_PLAN_STATES.map((state) => ({
+    id: `cli-plans-${state.id}`,
+    title: `CLI plans: ${state.title}`,
+    render: () => (
+      <Phone>
+        <OnFixtures routes={cliPlanRoutes(state)}>
+          <CliConfigsProvider>
+            <CliConfigForm today={CLI_PLAN_TODAY} onOpenProviderBilling={noop} />
+          </CliConfigsProvider>
+        </OnFixtures>
+      </Phone>
+    ),
+  })),
+  ...PROVIDER_BILLING_STATES.map((state) => ({
+    id: `provider-billing-${state.id}`,
+    title: `Provider billing: ${state.title}`,
+    render: () => <ProviderBillingPage state={state} />,
+  })),
 ]

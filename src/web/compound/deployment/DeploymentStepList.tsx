@@ -1,7 +1,14 @@
 import type { ReactNode } from 'react'
-import { DEPLOYMENT_EARLIER, DEPLOYMENT_LATER, type DeploymentStepRowView } from '../../../headless'
+import {
+  DEPLOYMENT_EARLIER,
+  DEPLOYMENT_LATER,
+  type DeploymentOutputFileView,
+  type DeploymentRevealState,
+  type DeploymentStepRowView,
+} from '../../../headless'
 import DurationChip from '../chips/DurationChip'
 import ToneBadge from '../chips/ToneBadge'
+import DeploymentOutputFiles from './DeploymentOutputFiles'
 import DeploymentStepIcon from './DeploymentStepIcon'
 
 export type DeploymentStepListProps = {
@@ -18,6 +25,12 @@ export type DeploymentStepListProps = {
   onToggle?: (row: DeploymentStepRowView) => void
   /** Without its own frame, inside a card that has one. */
   bare?: boolean
+  /** Show a file a step built in Finder; its files are listed only with it. */
+  onReveal?: (row: DeploymentStepRowView, file: DeploymentOutputFileView) => void
+  revealOf?: (
+    row: DeploymentStepRowView,
+    file: DeploymentOutputFileView,
+  ) => DeploymentRevealState | undefined
 }
 
 const ROW_TINT: Partial<Record<DeploymentStepRowView['state'], string>> = {
@@ -43,11 +56,11 @@ function StepLines({ row }: { row: DeploymentStepRowView }) {
   if (row.lines.length === 0) return null
   return (
     <div className="mt-0.5 flex flex-col gap-0.5">
-      {row.lines.map((line) => {
+      {row.lines.map((line, index) => {
         const tone = line.quiet ? 'text-(--text-muted)' : 'text-(--text-secondary)'
         return line.url ? (
           <a
-            key={line.kind}
+            key={`${line.kind}-${index}`}
             href={line.url}
             target="_blank"
             rel="noreferrer"
@@ -57,7 +70,7 @@ function StepLines({ row }: { row: DeploymentStepRowView }) {
             {line.text} ↗
           </a>
         ) : (
-          <span key={line.kind} className={`truncate text-[11.5px] ${tone}`}>
+          <span key={`${line.kind}-${index}`} className={`truncate text-[11.5px] ${tone}`}>
             {line.text}
           </span>
         )
@@ -92,6 +105,8 @@ export default function DeploymentStepList({
   renderBody,
   onToggle,
   bare = false,
+  onReveal,
+  revealOf,
 }: DeploymentStepListProps) {
   return (
     <div
@@ -158,6 +173,13 @@ export default function DeploymentStepList({
                     </div>
                   ) : null}
                   <StepLines row={row} />
+                  {onReveal ? (
+                    <DeploymentOutputFiles
+                      files={row.outputs}
+                      onReveal={(file) => onReveal(row, file)}
+                      revealOf={(file) => revealOf?.(row, file)}
+                    />
+                  ) : null}
                 </div>
                 {control ?? <StepState row={row} />}
               </div>

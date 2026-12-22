@@ -29,7 +29,24 @@ export const CREDENTIAL_CAPTURE_TOOL_NAMES: Record<CredentialCaptureKind, string
   'cli-login': 'requestCliSignIn',
   'project-note': 'requestSecretNote',
   'mcp-server': 'requestMcpServer',
+  'billing-key': 'requestProviderBillingKey',
 }
+
+const BILLING_KEY_FIELDS: readonly CredentialCaptureFieldSpec[] = [
+  {
+    name: 'provider',
+    label: 'Provider',
+    placeholder: 'Choose a provider',
+    type: 'select',
+    fromPreset: true,
+    options: [
+      { value: 'cursor', label: 'Cursor' },
+      { value: 'anthropic', label: 'Anthropic' },
+      { value: 'openai', label: 'OpenAI' },
+    ],
+  },
+  { name: 'key', label: 'Billing (admin) key', placeholder: 'Admin key', type: 'secret' },
+]
 
 const LLM_PROVIDERS = [
   { value: 'openai', label: 'OpenAI' },
@@ -293,6 +310,7 @@ export const CREDENTIAL_CAPTURE_FIELDS: Record<
       shownWhen: { field: 'authType', in: ['oauth'] },
     },
   ],
+  'billing-key': BILLING_KEY_FIELDS,
 }
 
 /** Each kind's card heading. */
@@ -304,6 +322,7 @@ export const CAPTURE_CARD_TITLES: Record<CredentialCaptureKind, string> = {
   'cli-login': 'The agent needs a CLI agent signed in',
   'project-note': 'The agent needs a secret for this project',
   'mcp-server': 'The agent needs an MCP server connected',
+  'billing-key': 'The agent needs a provider billing key',
 }
 
 /** A server card's heading once it has moved to signing in. */

@@ -41,6 +41,85 @@ const refusal = (work: () => unknown) => {
 const SIGNED_IN = '2099-12-01T21:41:00.000Z'
 const signedIn = () => new FakeDeployments({ awsSignInEndsAt: () => SIGNED_IN })
 
+describe('a version ask', () => {
+  const BUMP_STEPS = [
+    { id: 'checkout', kind: 'checkout' as const, branch: 'dev' },
+    {
+      id: 'bump',
+      kind: 'bump-version' as const,
+      branch: 'dev',
+      targets: [
+        {
+          label: 'App',
+          file: 'app/build.gradle',
+          versionKey: 'versionName',
+          buildKey: 'versionCode',
+          format: 'gradle' as const,
+        },
+      ],
+    },
+    { id: 'build', kind: 'command' as const, command: './gradlew assembleRelease' },
+  ]
+
+  it('asks which version the build is, then bumps to the one picked and goes on', () => {
+    const fake = signedIn()
+    fake.saveRecipe('thefactory-ui', BUMP_STEPS, refuse)
+    const run = fake.start('thefactory-ui', {}, refuse)
+    expect(run.status).toBe('awaiting-confirmation')
+    expect(run.pendingVersion).toMatchObject({
+      stepId: 'bump',
+      targets: [{ label: 'App', version: '5.16.13', build: 115, next: '5.16.14', nextBuild: 116 }],
+    })
+    expect(refusal(() => fake.answerVersion(run.id, { stepId: 'build' }, refuse))).toMatchObject({
+      status: 409,
+    })
+    expect(
+      refusal(() =>
+        fake.answerVersion(
+          run.id,
+          { stepId: 'bump', versions: [{ label: 'App', version: '5.16.13' }] },
+          refuse,
+        ),
+      ),
+    ).toEqual({ status: 400, error: 'App: The version must be greater than 5.16.13.' })
+    const done = fake.answerVersion(
+      run.id,
+      { stepId: 'bump', versions: [{ label: 'App', version: '5.16.14' }] },
+      refuse,
+    )
+    expect(done.status).toBe('succeeded')
+    expect(done.steps.bump!.attempts.at(-1)!.versions).toEqual([
+      { label: 'App', from: '5.16.13', to: '5.16.14', buildFrom: 115, buildTo: 116 },
+    ])
+  })
+
+  it('builds the current version again when asked', () => {
+    const fake = signedIn()
+    fake.saveRecipe('thefactory-ui', BUMP_STEPS, refuse)
+    const run = fake.start('thefactory-ui', {}, refuse)
+    const done = fake.answerVersion(run.id, { stepId: 'bump' }, refuse)
+    expect(done.steps.bump!.attempts.at(-1)!.versions).toEqual([
+      { label: 'App', from: '5.16.13', to: '5.16.13', buildFrom: 115, buildTo: 115 },
+    ])
+  })
+})
+
+describe('showing a built file in Finder', () => {
+  it('answers shown for a file the step recorded, and nothing for any other', () => {
+    const fake = signedIn()
+    const run = fake.run('deploy-web-1')!
+    run.steps.deploy!.attempts[0]!.outputs = [
+      { path: 'dist/site.zip', absolutePath: '/rt/dist/site.zip', sizeBytes: 9, modifiedAt: 1 },
+    ]
+    expect(fake.revealOutput('deploy-web-1', 'deploy', 'dist/site.zip')).toEqual({
+      revealed: true,
+    })
+    expect(fake.revealOutput('deploy-web-1', 'deploy', '/rt/dist/site.zip')).toBeUndefined()
+    expect(fake.revealOutput('deploy-web-1', 'other', 'dist/site.zip')).toBeUndefined()
+    expect(fake.revealOutput('nope', 'deploy', 'dist/site.zip')).toBeUndefined()
+  })
+})
+
 describe('fakeRecipeProblems', () => {
   it('words what cannot run as the backend does', () => {
     expect(fakeRecipeProblems([])).toEqual(['A deployment recipe needs at least one step.'])

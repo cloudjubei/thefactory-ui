@@ -1,5 +1,6 @@
 import type { CliPlan, UsageViewPlan } from 'thefactory-tools/types'
 
+import type { ProviderBillingRow } from '../../src/headless/utils/providerBillingTypes'
 import type { FixtureRoutes } from './onFixtures'
 import { usageFixtureView } from './usagePageFixtures'
 
@@ -13,7 +14,63 @@ export type CliPlanSignIn = {
   name: string
   plan?: CliPlan
   usedThisMonthMicroUSD?: number
+  /** A Cursor team admin key reads its usage. */
   pulled?: boolean
+  /** `YYYY-MM-DD`: the day its plan period began. */
+  since?: string
+  /** Its runs no plan covers, and its first use. */
+  uncovered?: { calls: number; firstDay: string; beforeDay?: string }
+}
+
+/** The day every plan state is read against. */
+export const CLI_PLAN_TODAY = '2026-12-21'
+
+const CLAUDE_SINCE_OFFER: CliPlanSignIn = {
+  id: 'cred-claude',
+  cli: 'claude-code',
+  cliName: 'Claude Code',
+  name: 'Personal',
+  plan: {
+    presetId: 'ultra',
+    billing: 'subscription',
+    feeMonthlyUSD: 200,
+    paidBy: 'me',
+    since: '2026-12-21',
+    renewDay: 27,
+  },
+  usedThisMonthMicroUSD: 1_480 * M,
+  since: '2026-12-21',
+  uncovered: { calls: 1_775, firstDay: '2026-09-24', beforeDay: '2026-12-21' },
+}
+
+const CLAUDE_SINCE_SET: CliPlanSignIn = {
+  ...CLAUDE_SINCE_OFFER,
+  plan: { ...CLAUDE_SINCE_OFFER.plan!, since: '2026-09-24' },
+  since: '2026-09-24',
+  uncovered: undefined,
+}
+
+const CLAUDE_COVERED: CliPlanSignIn = {
+  ...CLAUDE_SINCE_OFFER,
+  plan: { ...CLAUDE_SINCE_OFFER.plan!, coveredFrom: '2026-09-24' },
+  uncovered: undefined,
+}
+
+const CLAUDE_AFTER_CHANGE: CliPlanSignIn = {
+  ...CLAUDE_SINCE_OFFER,
+  plan: { ...CLAUDE_SINCE_OFFER.plan!, since: '2026-12-10', renewDay: 10 },
+  since: '2026-12-10',
+  uncovered: { calls: 300, firstDay: '2026-09-01', beforeDay: '2026-10-01' },
+}
+
+const CLAUDE_ENDING: CliPlanSignIn = {
+  ...CLAUDE_SINCE_SET,
+  plan: { ...CLAUDE_SINCE_SET.plan!, endsOn: '2026-12-27' },
+}
+
+const CLAUDE_PAUSED: CliPlanSignIn = {
+  ...CLAUDE_SINCE_SET,
+  plan: { ...CLAUDE_SINCE_SET.plan!, endsOn: '2026-12-27', resumesOn: '2027-01-27' },
 }
 
 const CLAUDE_ULTRA: CliPlanSignIn = {
@@ -77,6 +134,48 @@ export type CliPlanState = {
 
 export const CLI_PLAN_STATES: readonly CliPlanState[] = [
   {
+    id: 'since-offer',
+    title: 'Earlier runs with no plan',
+    description:
+      'A plan picked on 21 Dec, with 1,775 earlier runs on the sign-in back to its first use: one click counts them from 24 Sep, or the since date is set by hand.',
+    signIns: [CLAUDE_SINCE_OFFER],
+  },
+  {
+    id: 'since-covered',
+    title: 'Earlier runs counted',
+    description:
+      'After Count them from 24 Sep: since still reads 21 Dec, the plan’s own start that renewals follow, and the line under the fields says runs from 24 Sep count under this plan.',
+    signIns: [CLAUDE_COVERED],
+  },
+  {
+    id: 'since-offer-changed',
+    title: 'Earlier runs before an earlier plan',
+    description:
+      'On Ultra since 10 Dec after Max from 1 Oct: the offer counts the 300 runs before the earliest plan, 1 Oct, and its button moves only Max’s start back to the first use; since keeps editing Ultra.',
+    signIns: [CLAUDE_AFTER_CHANGE],
+  },
+  {
+    id: 'since-set',
+    title: 'On the plan since its first use',
+    description:
+      'Since set to 24 Sep, renewing on the 27th: the offer is gone, and the note says what each renewal charges.',
+    signIns: [CLAUDE_SINCE_SET],
+  },
+  {
+    id: 'ending',
+    title: 'Cancelled',
+    description:
+      'Cancelled: the plan runs to the end of the month paid for, 27 Dec, then no plan. Resumes on is left empty.',
+    signIns: [CLAUDE_ENDING],
+  },
+  {
+    id: 'paused',
+    title: 'Paused',
+    description:
+      'Paused from 27 Dec to 27 Jan: no renewal in the gap, renewing again from the day it resumes.',
+    signIns: [CLAUDE_PAUSED],
+  },
+  {
     id: 'preset-chosen',
     title: 'A preset chosen',
     description:
@@ -93,7 +192,8 @@ export const CLI_PLAN_STATES: readonly CliPlanState[] = [
   {
     id: 'provider-pulled',
     title: 'Usage pulled from the provider',
-    description: 'The team’s usage was read from Cursor, with Pull now to read it again.',
+    description:
+      'The team’s usage was read from Cursor with its admin key: the line says so and links to Provider billing in Usage.',
     signIns: [{ ...CURSOR_TEAMS, pulled: true }],
   },
   {
@@ -116,7 +216,7 @@ export const CLI_PLAN_STATES: readonly CliPlanState[] = [
   },
 ]
 
-const STAMP = '2026-12-21T09:00:00.000Z'
+const STAMP = `${CLI_PLAN_TODAY}T09:00:00.000Z`
 
 function viewPlan(signIn: CliPlanSignIn): UsageViewPlan[] {
   if (!signIn.plan) return []
@@ -133,9 +233,28 @@ function viewPlan(signIn: CliPlanSignIn): UsageViewPlan[] {
         ? { includedMonthlyUSD: plan.includedMonthlyUSD }
         : {}),
       paidBy: plan.paidBy,
-      activeFrom: '2026-10-01',
+      ...(plan.renewDay !== undefined ? { renewDay: plan.renewDay } : {}),
+      ...(plan.endsOn !== undefined ? { endsOn: plan.endsOn, activeTo: plan.endsOn } : {}),
+      ...(plan.resumesOn !== undefined ? { resumesOn: plan.resumesOn } : {}),
+      activeFrom: signIn.since ?? '2026-10-01',
       includedUsedThisMonthMicroUSD: signIn.usedThisMonthMicroUSD ?? 0,
       source: 'set-by-you',
+    },
+  ]
+}
+
+function billingRow(signIn: CliPlanSignIn): ProviderBillingRow[] {
+  if (!signIn.pulled) return []
+  return [
+    {
+      id: 'key-cursor',
+      provider: 'cursor',
+      covers: { signIns: [signIn.id], apiKeys: [] },
+      state: 'saved',
+      pulledAt: '2026-12-21T08:50:00.000Z',
+      countedThisMonthMicroUSD: 1_302 * M,
+      includedUsedThisMonthMicroUSD: signIn.usedThisMonthMicroUSD ?? 0,
+      includedMonthlyUSD: 200,
     },
   ]
 }
@@ -158,7 +277,14 @@ export function cliPlanRoutes(state: CliPlanState): FixtureRoutes {
     '/api/v1/usage': () => ({
       ...usageFixtureView('all', '30d'),
       plans: state.signIns.flatMap(viewPlan),
+      providerBilling: state.signIns.flatMap(billingRow),
     }),
+    '/api/v1/usage/uncovered-sign-ins': () =>
+      state.signIns.flatMap((signIn) =>
+        signIn.uncovered
+          ? [{ credentialId: signIn.id, cli: signIn.cli, label: signIn.name, ...signIn.uncovered }]
+          : [],
+      ),
     '/api/v1/cli-runs/subscription-windows': () => [],
     '/api/v1/cli-configs/active': () => ({}),
     '/api/v1/cli-runs/probe/models': () => ({ models: [], efforts: [] }),

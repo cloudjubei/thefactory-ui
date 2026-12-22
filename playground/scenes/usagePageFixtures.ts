@@ -233,10 +233,51 @@ export const USAGE_TARGETS: UsageScopeTargets = {
   group: { id: 'g-factory', title: 'TheFactory' },
 }
 
-/** The view the backend would answer for a scope; the range only renames it, the figures stay. */
+const HOUR_WEIGHTS = [1, 1, 0.5, 0.5, 0.5, 1, 2, 3, 5, 6, 7, 6, 4, 6, 7, 7, 6, 5, 4, 3, 3, 2, 2, 1]
+const HOUR_TOTAL = HOUR_WEIGHTS.reduce((sum, w) => sum + w, 0)
+const DAY_TOTAL = { billed: 205, included: 96, calls: 3_140 }
+
+const HOURS = HOUR_WEIGHTS.map((w, i) => {
+  const at = new Date(Date.UTC(2026, 11, 20, 13 + i)).toISOString()
+  const f = w / HOUR_TOTAL
+  return row(at, DAY_TOTAL.billed * f, DAY_TOTAL.included * f, Math.round(DAY_TOTAL.calls * f))
+})
+
+const DAY_SHARE = DAY_TOTAL.calls / TOTAL.calls
+
+const ONE_DAY_VIEW: UsageScopeView = {
+  ...ALL_VIEW,
+  range: '1d',
+  fromDay: '2026-12-20',
+  toDay: '2026-12-21',
+  bucket: 'hour',
+  totals: {
+    spentMicroUSD: DAY_TOTAL.billed * M,
+    billedPerTokenMicroUSD: DAY_TOTAL.billed * M,
+    planFeesMicroUSD: 0,
+    planFeesApportioned: false,
+    includedListValueMicroUSD: DAY_TOTAL.included * M,
+    overageListValueMicroUSD: 0,
+    calls: DAY_TOTAL.calls,
+    unpriced: { calls: 2, byReason: reasons({ 'no-price': 2 }) },
+  },
+  byKind: scaled(BY_KIND, DAY_SHARE),
+  byProject: scaled(BY_PROJECT_ALL, DAY_SHARE),
+  byModel: scaled(BY_MODEL, DAY_SHARE),
+  overTime: HOURS,
+}
+
+/** The view the backend would answer for a scope; the range only renames it, the figures stay — but 1 day reads its own hours. */
 export function usageFixtureView(scope: UsageScopeChoice, range: UsageRange): UsageScopeView {
   const view = scope === 'project' ? PROJECT_VIEW : scope === 'group' ? GROUP_VIEW : ALL_VIEW
+  if (range === '1d') return { ...ONE_DAY_VIEW, scope: view.scope }
   return { ...view, range }
+}
+
+/** The figures with what Anthropic billed past Overseer's own calls, once pulled. */
+export const USAGE_PULLED_VIEW: UsageScopeView = {
+  ...ALL_VIEW,
+  byKind: [...BY_KIND, row('not-through-overseer:anthropic', 230, 0, 0)],
 }
 
 export const USAGE_EMPTY_VIEW = EMPTY_VIEW
@@ -322,6 +363,15 @@ export const USAGE_PAGE_STATES: readonly UsagePageState[] = [
     description: 'One row a week, oldest first.',
     scope: 'all',
     range: '30d',
+    by: 'time',
+  },
+  {
+    id: 'one-day',
+    title: 'The last 24 hours, by hour',
+    description:
+      '1 day, first in the range switch: the last 24 hours up to now, one row an hour, and only renewals dated today count as plans.',
+    scope: 'all',
+    range: '1d',
     by: 'time',
   },
   {

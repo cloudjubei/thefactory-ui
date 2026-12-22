@@ -1120,6 +1120,12 @@ export {
   CliPlanSummary,
   type CliPlanPanelProps,
 } from './compound/settings/CliPlanPanel'
+export { ProviderBillingBlock } from './compound/settings/ProviderBillingBlock'
+export {
+  ApiKeyProviderBillingLine,
+  ProviderBillingLine,
+  type ApiKeyProviderBillingLineProps,
+} from './compound/settings/ProviderBillingLine'
 export {
   default as UsageSettingsView,
   type UsageSettingsViewProps,

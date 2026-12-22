@@ -304,13 +304,17 @@ export function captureFormNote(capture: CredentialCapture): string {
   return capture.provider === 'mcp-server' ? MCP_CAPTURE_PRIVACY_NOTE : CAPTURE_CARD_PRIVACY_NOTE
 }
 
-/** Why a form's action failed. A server or ticket card shows the backend's words: they say what to fix, and never hold a token. */
+/** Why a form's action failed. A server, ticket or billing-key card shows the backend's words: they say what to fix, and never hold a key. */
 export function captureFailureText(
   capture: CredentialCapture,
   err: unknown,
   fallback: string,
 ): string {
-  if (capture.provider === 'mcp-server' || capture.provider === 'ticket-connection') {
+  if (
+    capture.provider === 'mcp-server' ||
+    capture.provider === 'ticket-connection' ||
+    capture.provider === 'billing-key'
+  ) {
     return extractErrorMessage(err, fallback)
   }
   return err instanceof Error ? err.message : fallback

@@ -883,22 +883,31 @@ tools' `usageCompletenessReasons`, worded by
 `tokenFieldsNotReported`, and a cell whose count a call left unavailable reads
 `+ not reported`.
 
-**Settings › Usage.** `useDailyUsage(days)` (`hooks/useDailyUsage.ts`) reads
-`GET /usage/daily` for the last 7 or 30 UTC days, again on
-`usage:summaries-updated` (the backend's hourly rebuild, or a person's or an
-agent's) and on socket reopen, and `rebuild()` asks `POST /usage/daily/recompute`.
-`dailyUsageView` (`utils/dailyUsage.ts`) words the days once for both clients:
-newest first, each day's charge (`unknown` when no call stated one — never
-`$0`; `$0.50 + unknown` when only part is known), its list value marked `≈` as
-an estimate, how many calls are partial or have no usage, one row per
-source/provider/model with its counts (`unknown` / `+ unknown` for counts not
-reported) and cache-read share, its cache anomalies (`Cache reads down · … 18% of
-input, usually 79%`) and its spend per tool (an equal share of a multi-call
-response marked `shared`) with the spend no tool was given by why.
-`UsageSettingsView` (web + native) lays it out; `UsageSettings` wires it; scene
-`usage-settings` shows a complete day, partial and unknown days, an anomaly and
-nothing summarized, and `usage-modal-provenance` the modal's Charge column and
-missing counts.
+**Settings › Usage.** `useUsageSettings` (`hooks/useUsageSettings.ts`) holds the
+scope (all projects, the active project or group), the range (`1 day` — the last
+24 hours by hour — then 7 days to all time) and the split, and reads
+`GET /usage` through `useUsageView` again on `usage:summaries-updated`, on socket
+reopen and on `announceUsageChange` (a plan or key saved on this device).
+`usagePageView` (`utils/usagePage.ts`) words the view once for both clients:
+five tiles, the plan chips (`· $200 on the 27th`, `· ends 27 Dec`,
+`· paused until 27 Jan`), why calls have no price (the "no plan set" reason
+links to Settings › CLIs) and one table — What it was carries a
+`Not made through Overseer (from <provider>)` row when a provider billed past
+Overseer's own calls. Under the table, the Provider billing block
+(`useProviderBilling`, worded by `providerBillingRows`) keeps one admin key per
+provider account: saving shows `checking` at once and `key refused` when the
+provider refuses it; a saved key reads `pulled` or `key stopped working`. Each
+CLI sign-in's "Usage from <provider>" line (`providerBillingLine`) shows that
+key's state and links to the block; the same `ProviderBillingLine` is exported
+for the clients' LLM API-key rows. A CLI sign-in's plan (`cliPlanView`,
+`utils/cliPlan.ts`, days in `utils/cliPlanDates.ts`) has "On this plan since",
+"Renews on day" and, behind "Pause or end…", "Ends on" and "Resumes on"; the
+fields are typed and checked by `useCliPlanFields` and saved optimistically
+through `setCachePlan`. A first plan picked on a sign-in with uncovered runs
+(`useUncoveredSignIns`, `GET /usage/uncovered-sign-ins`) starts on its first use;
+a sign-in whose plan starts after earlier runs shows the offer to count them from
+its first use. Scenes `usage-settings`, `cli-plans` and `provider-billing` (and
+their native views) show every state; `usage-modal-provenance` shows the usage modal's Charge column and missing counts.
 
 Every pricing panel words a price through `priceListEntryView`
 (`headless/utils/priceList.ts`): its source and all five rates, a rate the

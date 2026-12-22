@@ -126,6 +126,10 @@ export const FAKE_STEP_OUTPUT: Record<string, string> = {
 }
 
 /** The commit each promotion waits on in the fake. */
+/** The version and build every fake version ask finds in its targets' files. */
+export const FAKE_VERSION_NOW = '5.16.13'
+export const FAKE_BUILD_NOW = 115
+
 export const FAKE_DEPLOY_SHA = 'f03b7d1c2e4a5b6c7d8e9f00112233445566778'
 
 export const FAKE_PENDING_COMMITS = [

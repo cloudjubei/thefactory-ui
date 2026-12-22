@@ -1,4 +1,4 @@
-import type { UsageRange } from 'thefactory-tools/types'
+import type { UsageRange, UsageUnpricedReason } from 'thefactory-tools/types'
 
 /** Which scope the person picked on Settings › Usage. */
 export type UsageScopeChoice = 'all' | 'project' | 'group'
@@ -34,13 +34,19 @@ export interface UsagePlanChip {
   tone: 'set-by-you' | 'from-provider'
 }
 
+/** One reason some calls have no price, worded with its count. */
+export interface UsageUnpricedReasonLine {
+  reason: UsageUnpricedReason
+  text: string
+}
+
 /** Why some calls have no price, in plain words. */
 export interface UsageUnpricedView {
   calls: number
   /** `14 calls`, `1 call`, `none`. */
   count: string
   /** One line per reason with calls, most first. */
-  reasons: string[]
+  reasons: UsageUnpricedReasonLine[]
 }
 
 /** One worded row of the breakdown table. */
@@ -52,6 +58,8 @@ export interface UsageTableRowView {
   calls: string
   /** 0–100: the row's part of the table, for its bar. */
   share: number
+  /** What a provider billed past Overseer's own calls: drawn muted. */
+  outside?: boolean
 }
 
 /** The breakdown table, by one split. */

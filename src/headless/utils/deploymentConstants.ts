@@ -45,6 +45,7 @@ export const DEPLOYMENT_KIND_LABEL: Record<DeploymentStepKind, string> = {
   merge: 'Merge',
   'publish-npm': 'Publish to npm',
   'bump-dependents': 'Bump dependents',
+  'bump-version': 'Bump version',
 }
 
 export const DEPLOYMENT_TAG_AGENT = 'Agent'
@@ -66,6 +67,7 @@ export const DEPLOYMENT_KIND_FIELDS: Record<DeploymentStepKind, readonly Deploym
     merge: ['from', 'branch'],
     'publish-npm': ['folder', 'timeoutMinutes'],
     'bump-dependents': ['branch', 'timeoutMinutes'],
+    'bump-version': ['branch'],
   }
 
 export const DEPLOYMENT_KIND_TAKES_FIX: readonly DeploymentStepKind[] = ['command']
@@ -75,6 +77,7 @@ export const DEPLOYMENT_KIND_TAKES_NEEDS_RUNNING: readonly DeploymentStepKind[] 
 export const DEPLOYMENT_KIND_ALWAYS_CONFIRMS: readonly DeploymentStepKind[] = [
   'publish-npm',
   'bump-dependents',
+  'bump-version',
 ]
 
 export const DEPLOYMENT_FIELD_COPY: Record<
@@ -201,6 +204,24 @@ export const DEPLOYMENT_SAVE_FAILED = 'The recipe was not saved.'
 export const DEPLOYMENT_START_FAILED = 'The deployment did not start.'
 export const DEPLOYMENT_DECISION_FAILED = 'That did not go through.'
 export const DEPLOYMENT_LOG_FAILED = 'Could not read the output.'
+
+export const DEPLOYMENT_REVEAL_FAILED = 'Could not show it in Finder.'
+
+export const DEPLOYMENT_VERSION_QUESTION = 'Which version is this build?'
+export const DEPLOYMENT_VERSION_STOP = 'Stop the deployment'
+export const DEPLOYMENT_VERSION_BUILD = (from: number, to: number): string => `${from} → ${to}`
+export const DEPLOYMENT_VERSION_BUMP = (versions: readonly string[]): string =>
+  `Bump to ${versions.join(' and ')} and build`
+export const DEPLOYMENT_VERSION_KEEP = (versions: readonly string[]): string =>
+  `Build ${versions.join(' and ')} again`
+export const DEPLOYMENT_VERSION_LINE = (from: string, to: string, build: number): string =>
+  `${from} → ${to} (code ${build})`
+export const DEPLOYMENT_VERSION_KEPT_LINE = (version: string, build: number): string =>
+  `${version} built again (code ${build})`
+export const DEPLOYMENT_VERSION_NOTE = (current: string, build: string): string =>
+  `now ${current} · code ${build}`
+
+export const DEPLOYMENT_SHOW_IN_FINDER = 'Show in Finder'
 
 /** How a new step starts in the editor. */
 export const DEPLOYMENT_NEW_STEP_KIND: DeploymentStepKind = 'command'

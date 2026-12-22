@@ -2,6 +2,7 @@ import type {
   DeploymentRecipe,
   DeploymentSignInNeed,
   DeploymentStep,
+  DeploymentVersionPick,
   ProcessDecisionClient,
 } from 'thefactory-tools/types'
 import type {
@@ -14,7 +15,11 @@ import type {
   DeploymentStepLog,
 } from '../utils/deploymentTypes'
 import { client } from './generated/client.gen'
-import { getDeploymentPackage as getDeploymentPackageCall } from './generated/sdk.gen'
+import {
+  answerDeploymentVersion as answerDeploymentVersionCall,
+  getDeploymentPackage as getDeploymentPackageCall,
+  revealDeploymentOutput as revealDeploymentOutputCall,
+} from './generated/sdk.gen'
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' }
 
@@ -115,6 +120,29 @@ export async function getDeploymentStepLog(
     throwOnError: true,
   })
   return data as DeploymentStepLog
+}
+
+/** Show a file a step built in Finder on the host Mac: only one the step recorded, while it is that build. */
+export async function revealDeploymentOutput(
+  runId: string,
+  stepId: string,
+  path: string,
+): Promise<{ revealed: true }> {
+  const { data } = await revealDeploymentOutputCall({
+    path: { runId, stepId },
+    body: { path },
+    throwOnError: true,
+  })
+  return data
+}
+
+/** Answer a version ask: the versions to bump to, or none to build the current ones again. */
+export async function answerDeploymentVersion(
+  runId: string,
+  body: { stepId: string; versions?: DeploymentVersionPick[]; decidedVia: ProcessDecisionClient },
+): Promise<DeploymentRunRecord> {
+  const { data } = await answerDeploymentVersionCall({ path: { runId }, body, throwOnError: true })
+  return data as DeploymentRunRecord
 }
 
 /** Confirm the promotion the run waits on, naming the exact commit the person saw. */

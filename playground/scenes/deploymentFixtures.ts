@@ -4,12 +4,13 @@ import type {
   DeploymentSignInNeed,
   DeploymentStep,
 } from 'thefactory-tools/types'
-import { DEPLOYMENT_AWS_SIGN_IN_NEEDED } from 'thefactory-tools/constants'
+import { DEPLOYMENT_AWS_SIGN_IN_NEEDED, DEPLOYMENT_PUSH_MOVED } from 'thefactory-tools/constants'
 import {
   deploymentGroupPageView,
   deploymentGroupRunStacks,
   deploymentProblemsByStep,
   deploymentProjectPageView,
+  deploymentRevealKey,
   deploymentRunView,
   deploymentStepEditorViews,
   NO_LAUNCH_AGENT_PICK,
@@ -17,6 +18,7 @@ import {
   type DeploymentReleasePick,
   type DeploymentNotStarted,
   type DeploymentRestartPicks,
+  type DeploymentRevealState,
   type DeploymentSignInAsk,
   type DeploymentRunActions,
   type DeploymentStartPicks,
@@ -365,9 +367,137 @@ export const CI_CARRY_ASKED: DeploymentRun = {
 /** The editor on a deploy step: its app, region, branch and Slack channel. */
 export const DEPLOY_EDIT_STEPS: DeploymentStep[] = FAKE_AMPLIFY_RELEASE_STEPS.slice(-3)
 
-const actions = (): DeploymentRunActions => ({
+/** An Android app's build: a test and an event APK, each built by its own gradle step. */
+export const ANDROID_STEPS: DeploymentStep[] = [
+  { id: 'checkout', kind: 'checkout', branch: 'develop' },
+  {
+    id: 'test-apk',
+    kind: 'command',
+    label: 'Build test APK',
+    command: './gradlew assembleTestRelease',
+    outputs: ['app/build/outputs/apk/test/release/*.apk'],
+  },
+  {
+    id: 'event-apk',
+    kind: 'command',
+    label: 'Build event APK',
+    command: './gradlew assembleEventRelease',
+    outputs: ['app/build/outputs/apk/event/release/*.apk'],
+  },
+]
+
+export const ANDROID_RECIPE = fakeRecipe(ANDROID_STEPS)
+
+const ANDROID_CLONE = '/Users/me/.overseer/runtime/deployments/android-app/repo'
+
+const apk = (flavor: string, sizeBytes: number) => {
+  const path = `app/build/outputs/apk/${flavor}/release/app-${flavor}-release.apk`
+  return { path, absolutePath: `${ANDROID_CLONE}/${path}`, sizeBytes, modifiedAt: DEPLOY_NOW }
+}
+
+/** The Android build done: each build step lists the APK it built. */
+export const ANDROID_BUILT: DeploymentRun = (() => {
+  const run = fakeEndedRun({
+    id: 'android-built',
+    projectId: 'android-app',
+    title: 'Android app',
+    steps: ANDROID_STEPS,
+    createdAt: FAKE_DEPLOY_AT,
+  })
+  run.steps['test-apk']!.attempts[0]!.outputs = [apk('test', 146_800_640)]
+  run.steps['event-apk']!.attempts[0]!.outputs = [apk('event', 151_200_000)]
+  return run
+})()
+
+/** The event APK was rebuilt by a newer deployment since: showing it is refused on its line. */
+export const ANDROID_REBUILT_REVEALS: Record<string, DeploymentRevealState> = {
+  [deploymentRevealKey(
+    ANDROID_BUILT.id,
+    'event-apk',
+    'app/build/outputs/apk/event/release/app-event-release.apk',
+  )]: { error: 'Rebuilt since — open the newest deployment’s build.' },
+  [deploymentRevealKey(
+    ANDROID_BUILT.id,
+    'test-apk',
+    'app/build/outputs/apk/test/release/app-test-release.apk',
+  )]: { shown: true },
+}
+
+/** The Android build with a version bump first: optional, so the start form can turn it off. */
+export const ANDROID_BUMP_STEPS: DeploymentStep[] = [
+  ANDROID_STEPS[0]!,
+  {
+    id: 'bump',
+    kind: 'bump-version',
+    label: 'Bump version',
+    branch: 'develop',
+    optional: true,
+    targets: [
+      {
+        label: 'App',
+        file: 'app/build.gradle',
+        versionKey: 'versionName',
+        buildKey: 'versionCode',
+        format: 'gradle',
+      },
+    ],
+  },
+  ...ANDROID_STEPS.slice(1),
+]
+
+export const ANDROID_BUMP_RECIPE = fakeRecipe(ANDROID_BUMP_STEPS)
+
+const bumpRun = (id: string, endAt: number, ending?: 'failed') =>
+  fakeEndedRun({
+    id,
+    projectId: 'android-app',
+    title: 'Android app',
+    steps: ANDROID_BUMP_STEPS,
+    createdAt: FAKE_DEPLOY_AT,
+    endAt,
+    ...(ending ? { ending, error: DEPLOYMENT_PUSH_MOVED('develop') } : {}),
+  })
+
+/** The run stopped at the bump, asking which version this build is. */
+export const VERSION_ASKING: DeploymentRun = (() => {
+  const run = bumpRun('version-asking', 1)
+  run.status = 'awaiting-confirmation'
+  run.steps.bump = { status: 'waiting', attempts: [fakeAttempt('bump', DEPLOY_NOW - 60_000)] }
+  run.pendingVersion = {
+    stepId: 'bump',
+    branch: 'develop',
+    targets: [{ label: 'App', version: '5.16.13', build: 115, next: '5.16.14', nextBuild: 116 }],
+    askedAt: DEPLOY_NOW - 60_000,
+  }
+  return run
+})()
+
+/** The bump done: its line says what it moved to, and each build its file. */
+export const VERSION_BUMPED: DeploymentRun = (() => {
+  const run = bumpRun('version-bumped', ANDROID_BUMP_STEPS.length)
+  run.steps.bump!.attempts[0]!.versions = [
+    { label: 'App', from: '5.16.13', to: '5.16.14', buildFrom: 115, buildTo: 116 },
+  ]
+  run.steps['test-apk']!.attempts[0]!.outputs = [apk('test', 146_800_640)]
+  run.steps['event-apk']!.attempts[0]!.outputs = [apk('event', 151_200_000)]
+  return run
+})()
+
+/** Someone pushed to the branch between the checkout and the bump's push: refused, retried from the checkout. */
+export const VERSION_PUSH_REFUSED: DeploymentRun = (() => {
+  const run = bumpRun('version-push-refused', 1, 'failed')
+  run.steps.bump!.attempts[0]!.versions = [
+    { label: 'App', from: '5.16.13', to: '5.16.14', buildFrom: 115, buildTo: 116 },
+  ]
+  return run
+})()
+
+const actions = (
+  reveals: Readonly<Record<string, DeploymentRevealState>> = {},
+): DeploymentRunActions => ({
   confirm: resolved,
   retry: resolved,
+  answerVersion: resolved,
   askCarryOn: resolved,
   carryOn: resolved,
   requestStop: noop,
@@ -375,6 +505,8 @@ const actions = (): DeploymentRunActions => ({
   confirmStop: resolved,
   openStep: noop,
   logOf: (_runId, stepId) => FAKE_STEP_OUTPUT[stepId] ?? '',
+  revealOutput: resolved,
+  revealOf: (runId, stepId, path) => reveals[deploymentRevealKey(runId, stepId, path)],
   acting: () => false,
   dismissError: noop,
   toggleRestartSkip: noop,
@@ -404,11 +536,12 @@ export function projectDeployment(input: {
   error?: string
   release?: DeploymentReleasePick
   onRelease?: (patch: Partial<DeploymentReleasePick>) => void
+  reveals?: Readonly<Record<string, DeploymentRevealState>>
 }): UseProjectDeployment {
   const runs = input.runs ?? []
   const stopRun = runs.find((r) => r.id === input.stopAsked)
   return {
-    ...actions(),
+    ...actions(input.reveals),
     loaded: true,
     error: input.error ?? null,
     page: deploymentProjectPageView({

@@ -22,6 +22,7 @@ import type {
   UsageScopeTargets,
   UsageSwitchOption,
 } from '../utils/usagePageTypes'
+import { useProviderBilling, type UseProviderBilling } from './useProviderBilling'
 import { useUsageView } from './useUsageView'
 
 export type UseUsageSettings = {
@@ -35,6 +36,7 @@ export type UseUsageSettings = {
   onByChange: (by: UsageBreakdownBy) => void
   computing: boolean
   error: string | undefined
+  providerBilling: UseProviderBilling
 }
 
 /**
@@ -42,7 +44,7 @@ export type UseUsageSettings = {
  * the active project and group, the range, the split, and the page worded
  * from the backend's view of them.
  */
-export function useUsageSettings(): UseUsageSettings {
+export function useUsageSettings({ now }: { now?: number } = {}): UseUsageSettings {
   const projects = useProjectsOptional()
   const groups = useOptionalProjectsGroups()
   const [choice, setChoice] = useState<UsageScopeChoice>(USAGE_DEFAULT_SCOPE)
@@ -72,6 +74,8 @@ export function useUsageSettings(): UseUsageSettings {
     [view, by, titles],
   )
 
+  const providerBilling = useProviderBilling(view?.providerBilling, now)
+
   return {
     page,
     scopeOptions: usageScopeOptions(targets),
@@ -83,5 +87,6 @@ export function useUsageSettings(): UseUsageSettings {
     onByChange: setBy,
     computing,
     error,
+    providerBilling,
   }
 }

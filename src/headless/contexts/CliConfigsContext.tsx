@@ -21,6 +21,7 @@ import {
   setCliModelEffort as apiSetCliModelEffort,
   setCliEnabled as apiSetCliEnabled,
   updateCliAuthCache,
+  type UpdateCliAuthCacheData,
   type CheckCliAuthStatusResponse,
   type CliAuthCacheCreateInput,
   type RedactedCliAuthCacheEntry,
@@ -105,6 +106,14 @@ export type CliConfigsContextValue = {
    * once; the old plan comes back, and the call throws, if the save is refused.
    */
   setCachePlan: (id: string, plan: CliPlan | undefined) => Promise<void>
+  /**
+   * Count a sign-in's runs from `day` under its earliest plan (`coverFrom`),
+   * moving only that period's start back. When that period is the current one
+   * (`movesCurrent`), the plan shows `coveredFrom` at once — never a new
+   * `since` — and loses it again, with the call throwing, when refused. A
+   * plan save on its way is never taken for the backend's by a cover.
+   */
+  coverCachePlanFrom: (id: string, day: string, movesCurrent: boolean) => Promise<void>
   setActiveCli: (cli: string, credentialId: string) => Promise<void>
   setCliEnabled: (cli: string, enabled: boolean) => Promise<void>
   /** Set (or clear, with `undefined`) the default model for `cli`. */
@@ -163,6 +172,11 @@ function withCliPlan(
 ): RedactedCliAuthCacheEntry {
   const { plan: _old, ...rest } = entry
   return plan ? { ...rest, plan } : rest
+}
+
+function withCoveredFrom(plan: CliPlan, coveredFrom: string | undefined): CliPlan {
+  const { coveredFrom: _old, ...rest } = plan
+  return coveredFrom ? { ...rest, coveredFrom } : rest
 }
 
 export type CliConfigsProviderProps = {
@@ -278,8 +292,8 @@ export function CliConfigsProvider({ children }: CliConfigsProviderProps) {
     [refresh, invalidateLiveModelsCache],
   )
 
-  const setCachePlan = useCallback(
-    async (id: string, plan: CliPlan | undefined) => {
+  const savePlan = useCallback(
+    async (id: string, plan: CliPlan | undefined, body: UpdateCliAuthCacheData['body']) => {
       const showPlan = (next: CliPlan | undefined) =>
         setCaches((list) =>
           list.map((entry) => (entry.id === id ? withCliPlan(entry, next) : entry)),
@@ -306,7 +320,7 @@ export function CliConfigsProvider({ children }: CliConfigsProviderProps) {
         if (pending.size === 0) void refresh()
       }
       try {
-        await updateCliAuthCache({ path: { id }, body: { plan: plan ?? null }, throwOnError: true })
+        await updateCliAuthCache({ path: { id }, body, throwOnError: true })
       } catch (err) {
         settle()
         throw err
@@ -316,6 +330,37 @@ export function CliConfigsProvider({ children }: CliConfigsProviderProps) {
         serverPlanRef.current.set(id, plan)
       }
       settle()
+      announceUsageChange()
+    },
+    [refresh],
+  )
+
+  const setCachePlan = useCallback(
+    (id: string, plan: CliPlan | undefined) => savePlan(id, plan, { plan: plan ?? null }),
+    [savePlan],
+  )
+
+  const coverCachePlanFrom = useCallback(
+    async (id: string, day: string, movesCurrent: boolean) => {
+      const before = cachesRef.current.find((entry) => entry.id === id)?.plan?.coveredFrom
+      const showCovered = (from: string | undefined, only?: string) =>
+        setCaches((list) =>
+          list.map((entry) =>
+            entry.id === id && entry.plan && (only === undefined || entry.plan.coveredFrom === only)
+              ? withCliPlan(entry, withCoveredFrom(entry.plan, from))
+              : entry,
+          ),
+        )
+      if (movesCurrent) showCovered(day)
+      try {
+        await updateCliAuthCache({ path: { id }, body: { coverFrom: day }, throwOnError: true })
+      } catch (err) {
+        if (movesCurrent) showCovered(before, day)
+        throw err
+      }
+      const server = serverPlanRef.current.get(id)
+      if (movesCurrent && server) serverPlanRef.current.set(id, withCoveredFrom(server, day))
+      if (!pendingPlanSavesRef.current.get(id)?.size) void refresh()
       announceUsageChange()
     },
     [refresh],
@@ -606,6 +651,7 @@ export function CliConfigsProvider({ children }: CliConfigsProviderProps) {
       updateCache,
       deleteCache,
       setCachePlan,
+      coverCachePlanFrom,
       setActiveCli,
       setCliEnabled,
       setCliDefaultModel,
@@ -639,6 +685,7 @@ export function CliConfigsProvider({ children }: CliConfigsProviderProps) {
       updateCache,
       deleteCache,
       setCachePlan,
+      coverCachePlanFrom,
       setActiveCli,
       setCliEnabled,
       setCliDefaultModel,

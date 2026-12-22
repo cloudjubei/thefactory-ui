@@ -34,6 +34,7 @@ import DeploymentFixerOutput from './DeploymentFixerOutput'
 import DeploymentReleaseCard from './DeploymentReleaseCard'
 import DeploymentSignInAsk from './DeploymentSignInAsk'
 import DeploymentStepList from './DeploymentStepList'
+import DeploymentVersionAsk from './DeploymentVersionAsk'
 
 export type DeploymentRunPanelProps = {
   run: DeploymentRunView
@@ -210,6 +211,18 @@ export default function DeploymentRunPanel({
         </div>
       )
     }
+    if (kind === 'version' && run.versionAsk) {
+      const ask = run.versionAsk
+      return (
+        <DeploymentVersionAsk
+          ask={ask}
+          className={NEEDS}
+          acting={acting}
+          onAnswer={(versions) => void actions.answerVersion(run.id, ask.stepId, versions)}
+          {...(run.canStop ? { onStop: () => actions.requestStop(run.id) } : {})}
+        />
+      )
+    }
     if (kind === 'carry-on-ask' && failure?.ask) {
       return (
         <div className="flex flex-col gap-2">
@@ -373,6 +386,8 @@ export default function DeploymentRunPanel({
         onUnfold={() => setUnfolded(true)}
         onToggle={(row) => toggle(row.id)}
         renderBody={body}
+        onReveal={(row, file) => void actions.revealOutput(run.id, row.id, file.path)}
+        revealOf={(row, file) => actions.revealOf(run.id, row.id, file.path)}
       />
     </div>
   )

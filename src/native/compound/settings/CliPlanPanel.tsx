@@ -8,9 +8,10 @@ import {
   cliPlanWithIncluded,
   cliPlanWithPaidBy,
 } from '../../../headless/utils/cliPlan'
+import { useCliPlanFields, type CliPlanFieldState } from '../../../headless/hooks/useCliPlanFields'
 import { CLI_PLAN_PAID_BY_OPTIONS, CLI_PLAN_TEXT } from '../../../headless/utils/cliPlanConstants'
 import type { CliPlanViewInput } from '../../../headless/utils/cliPlanTypes'
-import { nativeSpace } from '../../../tokens/native'
+import { nativeRadii, nativeSpace } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
 import { Button } from '../../primitives/Button'
 import Field from '../../primitives/Field'
@@ -22,7 +23,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from '../../primitives/Select'
+import type { ProviderBillingLineView } from '../../../headless/utils/providerBillingTypes'
 import { chipPillStyle, chipPillTextStyle } from '../chips/pillStyles'
+import { ProviderBillingLine } from './ProviderBillingLine'
 
 /** The plan chip and this month's use, beside a sign-in's name. */
 export function CliPlanSummary(input: CliPlanViewInput) {
@@ -40,6 +43,36 @@ export function CliPlanSummary(input: CliPlanViewInput) {
   )
 }
 
+function DayField({
+  label,
+  field,
+  refusal,
+  placeholder,
+  keyboardType,
+}: {
+  label: string
+  field: CliPlanFieldState
+  refusal: string
+  placeholder?: string
+  keyboardType?: 'number-pad'
+}) {
+  return (
+    <Field label={label} error={field.refused ? refusal : undefined}>
+      <Input
+        size="sm"
+        accessibilityLabel={label}
+        value={field.text}
+        invalid={field.refused}
+        placeholder={placeholder}
+        keyboardType={keyboardType}
+        onChangeText={field.setText}
+        onBlur={field.commit}
+        onSubmitEditing={field.commit}
+      />
+    </Field>
+  )
+}
+
 export interface CliPlanPanelProps extends CliPlanViewInput {
   /** Saves the plan picked; `undefined` clears it. */
   onChange: (plan: CliPlan | undefined) => void
@@ -47,16 +80,36 @@ export interface CliPlanPanelProps extends CliPlanViewInput {
   onPull?: () => void
   pulling?: boolean
   error?: string
+  /** The provider account that covers the sign-in, and its admin key's state. */
+  billingLine?: ProviderBillingLineView
+  /** Opens Usage at its Provider billing block. */
+  onOpenProviderBilling?: () => void
+  /** Counts the sign-in's runs from before its earliest plan, moving that plan's start back to `day`. */
+  onCoverFrom?: (day: string) => void
 }
 
 /** Native peer of the web `CliPlanPanel`, on the same headless plan view. */
-export function CliPlanPanel({ onChange, onPull, pulling, error, ...input }: CliPlanPanelProps) {
+export function CliPlanPanel({
+  onChange,
+  onPull,
+  pulling,
+  error,
+  billingLine,
+  onOpenProviderBilling,
+  onCoverFrom,
+  ...input
+}: CliPlanPanelProps) {
   const { theme, status } = useNativeTheme()
   const view = cliPlanView(input)
-  const { cli, plan } = input
+  const { cli, plan, uncovered } = input
+  const today = input.today ?? new Date().toISOString().slice(0, 10)
   const [included, setIncluded] = useState(view.included)
   const [includedRefused, setIncludedRefused] = useState(false)
   useEffect(() => setIncluded(view.included), [view.included])
+  const fields = useCliPlanFields(view, plan, onChange, {
+    today,
+    ...(input.since ? { since: input.since } : {}),
+  })
   const commitIncluded = (current: CliPlan) => {
     const next = cliPlanWithIncluded(current, included)
     setIncludedRefused(next === null)
@@ -64,10 +117,32 @@ export function CliPlanPanel({ onChange, onPull, pulling, error, ...input }: Cli
   }
   return (
     <View style={{ gap: nativeSpace[4] }}>
+      {view.offer && onCoverFrom ? (
+        <View
+          style={{
+            borderWidth: 1,
+            borderColor: status.running.softBorder,
+            backgroundColor: status.running.softBg,
+            borderRadius: nativeRadii[2],
+            padding: nativeSpace[4],
+            gap: nativeSpace[3],
+          }}
+        >
+          <Text style={{ fontSize: 13, color: theme.text.primary }}>{view.offer.text}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: nativeSpace[3] }}>
+            <Button size="sm" onPress={() => onCoverFrom(view.offer!.coverFrom)}>
+              {view.offer.button}
+            </Button>
+            <Text style={{ fontSize: 12, color: theme.text.secondary }}>
+              {CLI_PLAN_TEXT.orPickBelow}
+            </Text>
+          </View>
+        </View>
+      ) : null}
       <Field label={CLI_PLAN_TEXT.plan}>
         <Select
           value={view.presetId}
-          onValueChange={(value) => onChange(cliPlanFromPreset(cli, value, plan))}
+          onValueChange={(value) => onChange(cliPlanFromPreset(cli, value, plan, uncovered))}
         >
           <SelectTrigger>
             <SelectValue placeholder={CLI_PLAN_TEXT.notSet} />
@@ -116,6 +191,49 @@ export function CliPlanPanel({ onChange, onPull, pulling, error, ...input }: Cli
           </Select>
         </Field>
       ) : null}
+      {plan ? (
+        <DayField
+          label={CLI_PLAN_TEXT.since}
+          field={fields.since}
+          refusal={CLI_PLAN_TEXT.sinceRefused}
+        />
+      ) : null}
+      {plan && view.canEnd ? (
+        <DayField
+          label={CLI_PLAN_TEXT.renewsOn}
+          field={fields.renewDay}
+          refusal={CLI_PLAN_TEXT.renewRefused}
+          keyboardType="number-pad"
+        />
+      ) : null}
+      {plan && view.canEnd && fields.endOpen ? (
+        <>
+          <DayField
+            label={CLI_PLAN_TEXT.endsOn}
+            field={fields.endsOn}
+            refusal={CLI_PLAN_TEXT.endsRefused}
+          />
+          <DayField
+            label={CLI_PLAN_TEXT.resumesOn}
+            field={fields.resumesOn}
+            refusal={CLI_PLAN_TEXT.resumesRefused}
+            placeholder={CLI_PLAN_TEXT.notPlanned}
+          />
+        </>
+      ) : null}
+      {plan && view.canEnd && !fields.endOpen ? (
+        <View style={{ alignSelf: 'flex-start' }}>
+          <Button size="sm" variant="outline" onPress={fields.openEnd}>
+            {CLI_PLAN_TEXT.pauseOrEnd}
+          </Button>
+        </View>
+      ) : null}
+      {view.covered ? (
+        <Text style={{ fontSize: 12, color: theme.text.secondary }}>{view.covered}</Text>
+      ) : null}
+      {view.note ? (
+        <Text style={{ fontSize: 12, color: theme.text.secondary }}>{view.note}</Text>
+      ) : null}
       {error ? <Text style={{ fontSize: 12, color: status.stuck.softFg }}>{error}</Text> : null}
       <View
         style={{
@@ -125,17 +243,23 @@ export function CliPlanPanel({ onChange, onPull, pulling, error, ...input }: Cli
           gap: nativeSpace[2],
         }}
       >
-        <Text style={{ fontSize: 12, fontWeight: '600', color: theme.text.secondary }}>
-          {CLI_PLAN_TEXT.usageFrom(view.provider.name)}
-        </Text>
-        <Text style={{ fontSize: 12, color: theme.text.secondary }}>{view.provider.text}</Text>
-        {view.provider.canPull && onPull ? (
-          <View style={{ alignSelf: 'flex-start' }}>
-            <Button size="sm" variant="outline" loading={pulling} onPress={onPull}>
-              {CLI_PLAN_TEXT.pullNow}
-            </Button>
-          </View>
-        ) : null}
+        {billingLine ? (
+          <ProviderBillingLine line={billingLine} onOpen={onOpenProviderBilling} />
+        ) : (
+          <>
+            <Text style={{ fontSize: 12, fontWeight: '600', color: theme.text.secondary }}>
+              {CLI_PLAN_TEXT.usageFrom(view.provider.name)}
+            </Text>
+            <Text style={{ fontSize: 12, color: theme.text.secondary }}>{view.provider.text}</Text>
+            {view.provider.canPull && onPull ? (
+              <View style={{ alignSelf: 'flex-start' }}>
+                <Button size="sm" variant="outline" loading={pulling} onPress={onPull}>
+                  {CLI_PLAN_TEXT.pullNow}
+                </Button>
+              </View>
+            ) : null}
+          </>
+        )}
       </View>
     </View>
   )

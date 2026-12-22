@@ -28,6 +28,13 @@ import {
   DEPLOY_EDIT_STEPS,
   DEPLOY_FAILED,
   DEPLOY_PASSED,
+  ANDROID_BUILT,
+  ANDROID_RECIPE,
+  ANDROID_REBUILT_REVEALS,
+  ANDROID_BUMP_RECIPE,
+  VERSION_ASKING,
+  VERSION_BUMPED,
+  VERSION_PUSH_REFUSED,
   DEPLOY_SIGN_IN,
   DEPLOY_WAITING,
   DONE,
@@ -148,6 +155,43 @@ const PROJECT_STATES: Record<string, () => ReactNode> = {
     <Project
       deployment={projectDeployment({ recipe: AMPLIFY_RECIPE, runs: [DEPLOY_PASSED] })}
       runId={DEPLOY_PASSED.id}
+    />
+  ),
+  'build-files': () => (
+    <Project
+      deployment={projectDeployment({ recipe: ANDROID_RECIPE, runs: [ANDROID_BUILT] })}
+      runId={ANDROID_BUILT.id}
+    />
+  ),
+  'build-files-rebuilt': () => (
+    <Project
+      deployment={projectDeployment({
+        recipe: ANDROID_RECIPE,
+        runs: [ANDROID_BUILT],
+        reveals: ANDROID_REBUILT_REVEALS,
+      })}
+      runId={ANDROID_BUILT.id}
+    />
+  ),
+  'version-start': () => (
+    <Project deployment={projectDeployment({ recipe: ANDROID_BUMP_RECIPE })} />
+  ),
+  'version-ask': () => (
+    <Project
+      deployment={projectDeployment({ recipe: ANDROID_BUMP_RECIPE, runs: [VERSION_ASKING] })}
+      runId={VERSION_ASKING.id}
+    />
+  ),
+  'version-bumped': () => (
+    <Project
+      deployment={projectDeployment({ recipe: ANDROID_BUMP_RECIPE, runs: [VERSION_BUMPED] })}
+      runId={VERSION_BUMPED.id}
+    />
+  ),
+  'version-push-refused': () => (
+    <Project
+      deployment={projectDeployment({ recipe: ANDROID_BUMP_RECIPE, runs: [VERSION_PUSH_REFUSED] })}
+      runId={VERSION_PUSH_REFUSED.id}
     />
   ),
   'deploy-failed': () => (

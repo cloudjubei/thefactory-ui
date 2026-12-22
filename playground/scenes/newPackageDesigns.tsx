@@ -573,6 +573,7 @@ const step = (
   hasOutput: false,
   attempt: state === 'queued' ? 0 : 1,
   lines: [],
+  outputs: [],
   ...over,
 })
 

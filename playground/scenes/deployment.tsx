@@ -28,6 +28,13 @@ import {
   DEPLOY_EDIT_STEPS,
   DEPLOY_FAILED,
   DEPLOY_PASSED,
+  ANDROID_BUILT,
+  ANDROID_RECIPE,
+  ANDROID_REBUILT_REVEALS,
+  ANDROID_BUMP_RECIPE,
+  VERSION_ASKING,
+  VERSION_BUMPED,
+  VERSION_PUSH_REFUSED,
   DEPLOY_SIGN_IN,
   DEPLOY_WAITING,
   DONE,
@@ -232,6 +239,80 @@ export const DEPLOYMENT_PROJECT_STATES: SceneState[] = [
       <Project
         deployment={projectDeployment({ recipe: AMPLIFY_RECIPE, runs: [DEPLOY_PASSED] })}
         runId={DEPLOY_PASSED.id}
+      />
+    ),
+  },
+  {
+    id: 'build-files',
+    title: 'Built files, shown in Finder',
+    description:
+      'Option A, a file line: under each done build step, the file it built — its name as a link and a folder button, both showing it in Finder, selected — with its size.',
+    render: () => (
+      <Project
+        deployment={projectDeployment({ recipe: ANDROID_RECIPE, runs: [ANDROID_BUILT] })}
+        runId={ANDROID_BUILT.id}
+      />
+    ),
+  },
+  {
+    id: 'build-files-rebuilt',
+    title: 'Built file rebuilt since',
+    description:
+      'The test APK was just shown in Finder (its folder button marked); the event APK was rebuilt by a newer deployment, so showing it is refused on its own line.',
+    render: () => (
+      <Project
+        deployment={projectDeployment({
+          recipe: ANDROID_RECIPE,
+          runs: [ANDROID_BUILT],
+          reveals: ANDROID_REBUILT_REVEALS,
+        })}
+        runId={ANDROID_BUILT.id}
+      />
+    ),
+  },
+  {
+    id: 'version-start',
+    title: 'Version bump on the start form',
+    description:
+      'The optional Bump version step on the start form, with its switch: turned off, the run builds the current version again.',
+    render: () => <Project deployment={projectDeployment({ recipe: ANDROID_BUMP_RECIPE })} />,
+  },
+  {
+    id: 'version-ask',
+    title: 'Which version is this build?',
+    description:
+      'Option A, ask in the run: the run stops at the bump with the next patch typed in and the build going up by one; Bump to it and build, Build the current version again, or Stop the deployment.',
+    render: () => (
+      <Project
+        deployment={projectDeployment({ recipe: ANDROID_BUMP_RECIPE, runs: [VERSION_ASKING] })}
+        runId={VERSION_ASKING.id}
+      />
+    ),
+  },
+  {
+    id: 'version-bumped',
+    title: 'Version bumped, builds done',
+    description:
+      'The bump’s done line reads 5.16.13 → 5.16.14 (code 116); each build lists the file it built.',
+    render: () => (
+      <Project
+        deployment={projectDeployment({ recipe: ANDROID_BUMP_RECIPE, runs: [VERSION_BUMPED] })}
+        runId={VERSION_BUMPED.id}
+      />
+    ),
+  },
+  {
+    id: 'version-push-refused',
+    title: 'Bump push refused: branch moved',
+    description:
+      'Someone pushed to the branch after the checkout: the bump’s push is refused, never forced; Retry runs again from the checkout and asks again.',
+    render: () => (
+      <Project
+        deployment={projectDeployment({
+          recipe: ANDROID_BUMP_RECIPE,
+          runs: [VERSION_PUSH_REFUSED],
+        })}
+        runId={VERSION_PUSH_REFUSED.id}
       />
     ),
   },

@@ -163,3 +163,34 @@ export const OTHER_LLM_KEY_HELP: CredentialHelp = {
     'Model is the provider’s model id. For a self-hosted or OpenAI-compatible server, put its base URL in API URL override.',
   ],
 }
+
+/**
+ * Where each provider's billing (admin) key comes from, in the words of Usage's
+ * Provider billing block, which asks for the same key.
+ */
+export const BILLING_KEY_HELP: Readonly<Record<string, CredentialHelp>> = {
+  cursor: {
+    title: 'How do I get a Cursor team admin key?',
+    steps: [
+      'Only a team admin can make this key. Not one? Ask yours, or dismiss this.',
+      'On cursor.com › Team settings › Admin API, create a key.',
+      'Copy it (it starts key_…) and paste it into Billing (admin) key.',
+    ],
+  },
+  anthropic: {
+    title: 'How do I get an Anthropic admin key?',
+    steps: [
+      'Only an organisation admin can make this key. Not one? Ask yours, or dismiss this.',
+      'On console.anthropic.com › Admin keys, create a key.',
+      'Copy it (it starts sk-ant-admin…) and paste it into Billing (admin) key.',
+    ],
+  },
+  openai: {
+    title: 'How do I get an OpenAI admin key?',
+    steps: [
+      'Only an organisation owner can make this key. Not one? Ask yours, or dismiss this.',
+      'On platform.openai.com › Admin keys, create a key.',
+      'Copy it (it starts sk-admin-…) and paste it into Billing (admin) key.',
+    ],
+  },
+}

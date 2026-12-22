@@ -9,6 +9,7 @@ import { CLI_AUTH_STATUS_EVENT, LLM_CONFIGS_EVENT } from './credentialStoreEvent
 import type { UsageBreakdownBy, UsageRangeOption, UsageScopeChoice } from './usagePageTypes'
 
 export const USAGE_RANGE_OPTIONS: readonly UsageRangeOption[] = [
+  { value: '1d', label: '1 day' },
   { value: '7d', label: '7 days' },
   { value: '30d', label: '30 days' },
   { value: '3m', label: '3 months' },
@@ -56,6 +57,7 @@ export const USAGE_CLI_PROVIDERS: Readonly<Record<string, string>> = {
 }
 
 export const USAGE_BUCKET_COLUMN: Record<UsageBucket, string> = {
+  hour: 'Hour',
   day: 'Day',
   week: 'Week',
   month: 'Month',
@@ -63,10 +65,14 @@ export const USAGE_BUCKET_COLUMN: Record<UsageBucket, string> = {
 
 /** An over-time row's name, by how many buckets before the last one it starts. */
 export const USAGE_BUCKET_AGO: Record<UsageBucket, (ago: number) => string> = {
+  hour: (ago) => (ago === 0 ? 'This hour' : ago === 1 ? '1 hour ago' : `${ago} hours ago`),
   day: (ago) => (ago === 0 ? 'Today' : ago === 1 ? '1 day ago' : `${ago} days ago`),
   week: (ago) => (ago === 0 ? 'This week' : ago === 1 ? '1 week ago' : `${ago} weeks ago`),
   month: (ago) => (ago === 0 ? 'This month' : ago === 1 ? '1 month ago' : `${ago} months ago`),
 }
+
+/** A What-it-was row of what a provider billed past Overseer's own calls: the prefix, then the provider. */
+export const USAGE_OUTSIDE_KEY_PREFIX = 'not-through-overseer:'
 
 export const USAGE_ESTIMATE_MARK = '≈'
 export const USAGE_NONE = '—'
@@ -84,6 +90,7 @@ export const USAGE_TEXT = {
   plans: 'Plans',
   noPlans: 'None set',
   changePlans: 'Change in Settings › CLIs',
+  setPlans: 'Set plans in Settings › CLIs',
   notPriced: 'Not priced:',
   unpricedTitle: 'Calls with no price, and why',
   breakDownBy: 'Break down by',
@@ -108,6 +115,7 @@ export const USAGE_TEXT = {
     plans: 'Plans',
     plansShared: 'share of plan fees, by use',
     plansNone: 'no plan you pay for',
+    noRenewalToday: 'no renewal in the last 24 hours',
     plansMany: (n: number) => `${n} plans you pay for`,
     included: 'Included in plans',
     includedSub: 'plan usage at API list price',
@@ -119,10 +127,14 @@ export const USAGE_TEXT = {
   noneUnpriced: 'none',
   setByYou: 'set by you',
   until: (day: string) => `until ${day}`,
+  ends: (day: string) => `ends ${day}`,
+  pausedUntil: (day: string) => `paused until ${day}`,
   fromProvider: (provider: string) => `from ${provider}`,
   aMonth: (fee: string) => `${fee} a month`,
+  onThe: (fee: string, nth: string) => `${fee} on the ${nth}`,
   includedUsed: (used: string, limit: string) => `${used} of ${limit} included used`,
   noProject: 'Overseer itself (no project)',
+  notThroughOverseer: (provider: string) => `Not made through Overseer (from ${provider})`,
   groupItself: 'Group itself (group chats, group runs)',
   api: 'API',
   empty: 'No LLM calls in this range.',

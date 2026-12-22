@@ -627,6 +627,25 @@ describe('the other capture kinds', () => {
     })
   })
 
+  it('asks for a billing key under the provider the agent named, masked, and sends it so', () => {
+    const billing = capture({ provider: 'billing-key', preset: 'anthropic' })
+    const values = emptyCaptureForm(billing)
+    expect(captureFields(billing, values).map((f) => [f.name, f.label, f.type])).toEqual([
+      ['provider', 'Provider', 'select'],
+      ['key', 'Billing (admin) key', 'secret'],
+    ])
+    expect(values.provider).toBe('anthropic')
+    expect(isCaptureSecretField(billing, 'key')).toBe(true)
+    expect(isCaptureFormValid(billing, values)).toBe(false)
+    expect(captureSubmitBody(billing, { ...values, key: 'k' })).toEqual({
+      kind: 'billing-key',
+      provider: 'anthropic',
+      key: 'k',
+    })
+    expect(captureToolName(billing)).toBe('requestProviderBillingKey')
+    expect(captureCardTitle(billing)).toBe('The agent needs a provider billing key')
+  })
+
   it('says a card replaces a stored credential’s secret when it does', () => {
     expect(captureCardTitle(capture({ provider: 'ticket-connection', replacesId: 'c-old' }))).toBe(
       CAPTURE_REPLACING_CARD_TITLE,
@@ -978,6 +997,18 @@ describe('captureFailureText', () => {
     expect(captureFailureText(capture({ provider: 'mcp-server' }), refused, 'x')).toBe(
       'A server here already has that name.',
     )
+  })
+
+  it.each([
+    [422, 'Cursor refused this key: it may be revoked or not an admin key. Nothing was saved.'],
+    [409, 'This key is already saved'],
+    [404, 'The key was removed before its first pull finished.'],
+  ])('gives a billing-key card the backend’s words on a %s', (status, error) => {
+    const answered = Object.assign(new Error(`Request failed with status code ${status}`), {
+      isAxiosError: true,
+      response: { status, data: { error } },
+    })
+    expect(captureFailureText(capture({ provider: 'billing-key' }), answered, 'x')).toBe(error)
   })
 
   it('leaves the other kinds as they were', () => {
