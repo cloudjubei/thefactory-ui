@@ -194,6 +194,7 @@ import { REVIEW_MERGE_CHECKS_SCENES } from '../scenes/reviewMergeChecks'
 import { RECORDING_SITES_SCENES } from '../scenes/recordingSites'
 import { SIGN_IN_SESSION_SCENES } from '../scenes/signInSession'
 import { CLI_SIGN_IN_SCENES } from '../scenes/cliSignIn'
+import { CLI_IMAGE_UPDATE_SCENES } from '../scenes/cliImageUpdate'
 import { REVIEW_CLOSE_SCENES } from '../scenes/reviewClose'
 import { REVIEW_RUN_ROUNDS_SCENES } from '../scenes/reviewRunRounds'
 import { REVIEW_RUN_PAGE_SCENES } from '../scenes/reviewRunPage'
@@ -424,6 +425,7 @@ export const SCENES: readonly Scene[] = [
   ...RECORDING_SITES_SCENES,
   ...SIGN_IN_SESSION_SCENES,
   ...CLI_SIGN_IN_SCENES,
+  ...CLI_IMAGE_UPDATE_SCENES,
   ...GITHUB_SIGN_IN_SCENES,
   ...REVIEW_RUN_ROUNDS_SCENES,
   ...REVIEW_CLOSE_SCENES,

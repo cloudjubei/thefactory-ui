@@ -206,6 +206,8 @@ import type {
   CheckProjectTemplateUpdatesResponse,
   ListCliImageVersionsData,
   ListCliImageVersionsResponse,
+  StartCliImageUpdateData,
+  StartCliImageUpdateResponse,
   ListConnectionAssignedItemsData,
   ListConnectionAssignedItemsResponse,
   ListConnectionNewItemsData,
@@ -366,7 +368,6 @@ import type { FakeRoute, FakeRouteMethod, FakeRouteRequest } from './fakeBackend
 import { fakeChatToolCatalog } from './fakeChatToolCatalog'
 import {
   FAKE_CLI_AUTH_CACHES,
-  FAKE_CLI_IMAGES,
   FAKE_CLI_STATE,
   FAKE_DB_HEALTH,
   FAKE_DOCKER_DISK,
@@ -459,6 +460,7 @@ import { FakeTicketInbox } from './FakeTicketInbox'
 import { FakeProviderSignIns } from './FakeProviderSignIns'
 import { FakeProviderBillingKeys } from './FakeProviderBillingKeys'
 import { FakeBackendSocket } from './FakeBackendSocket'
+import { FakeCliImages } from './FakeCliImages'
 import { FakeRemoteBrowsers } from './FakeRemoteBrowsers'
 import { FakeSupervisors } from './FakeSupervisors'
 import { FakeWorkQueues } from './FakeWorkQueues'
@@ -480,7 +482,7 @@ const route =
   (method: FakeRouteMethod) =>
   <TData extends ContractData, TResponse>(
     path: TData['url'],
-    answer: (request: FakeRouteRequest) => TResponse,
+    answer: (request: FakeRouteRequest) => TResponse | Promise<TResponse>,
   ): FakeRoute => ({ method, path, answer })
 
 const read = route('GET')
@@ -563,14 +565,6 @@ const READS: readonly FakeRoute[] = [
   read<ListCliCapabilityScorecardsData, ListCliCapabilityScorecardsResponse>(
     '/api/v1/cli-runs/probe/capability',
     () => [],
-  ),
-  read<ListCliImageVersionsData, ListCliImageVersionsResponse>(
-    '/api/v1/cli-images',
-    () => FAKE_CLI_IMAGES,
-  ),
-  readByPost<CheckCliImageUpdatesData, CheckCliImageUpdatesResponse>(
-    '/api/v1/cli-images/check',
-    () => FAKE_CLI_IMAGES,
   ),
   read<ListCliAgentModelsData, ListCliAgentModelsResponse>(
     '/api/v1/cli-runs/probe/models',
@@ -1878,11 +1872,32 @@ function cliSignInRoutes(): FakeRoute[] {
  * work queues, supervisors and scope memories, which start as seeded, and the chats' files and
  * recordings and the provider billing keys, which start with none.
  */
+function cliImageRoutes(images: FakeCliImages): FakeRoute[] {
+  return [
+    read<ListCliImageVersionsData, ListCliImageVersionsResponse>('/api/v1/cli-images', () =>
+      images.list(),
+    ),
+    readByPost<CheckCliImageUpdatesData, CheckCliImageUpdatesResponse>(
+      '/api/v1/cli-images/check',
+      () => images.list(),
+    ),
+    write<StartCliImageUpdateData, StartCliImageUpdateResponse>(
+      '/api/v1/cli-images/update',
+      ({ body, refuse }) =>
+        images.start(body as StartCliImageUpdateData['body'] | undefined, (status, message) =>
+          refuse(status, message),
+        ),
+    ),
+  ]
+}
+
 export function fakeBackendRoutes(socket = new FakeBackendSocket()): readonly FakeRoute[] {
   const signIns = new FakeProviderSignIns()
   const attachments = new FakeChatAttachments()
+  const images = new FakeCliImages(socket)
   return [
     ...READS,
+    ...cliImageRoutes(images),
     ...runThroughReviewRoutes(new FakeRunThroughReview()),
     ...ticketRoutes(new FakeTicketInbox(), signIns),
     ...providerSignInRoutes(signIns),

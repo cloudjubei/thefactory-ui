@@ -134,7 +134,7 @@ function pushRecent(prev: string[], id: string): string[] {
   return next.slice(0, RECENTS_LIMIT)
 }
 
-const CLI_TOOLS: readonly CliTool[] = ['claude-code', 'cursor-agent', 'codex']
+const CLI_TOOLS: readonly CliTool[] = ['claude-code', 'cursor-agent', 'codex', 'antigravity']
 
 function readCliModel(storage: SyncKVStorage, key: string): ActivityCliModel | null {
   try {

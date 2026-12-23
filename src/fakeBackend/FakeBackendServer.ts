@@ -13,7 +13,7 @@ import {
   FAKE_BACKEND_WS_PATH,
 } from './fakeBackendConstants'
 import type { FakeAnswer, FakeBackendServerOptions } from './fakeBackendTypes'
-import { answerFakeRequest } from './fakeBackendUtils'
+import { answerFakeRequestAsync } from './fakeBackendUtils'
 import { readClientTextFrames, textFrame } from './fakeSocketFrames'
 
 async function readBody(request: IncomingMessage): Promise<unknown> {
@@ -113,7 +113,7 @@ export class FakeBackendServer {
         },
       }
     }
-    return answerFakeRequest(
+    return answerFakeRequestAsync(
       {
         method,
         pathname: url.pathname,

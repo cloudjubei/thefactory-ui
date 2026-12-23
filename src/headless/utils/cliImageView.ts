@@ -2,6 +2,7 @@ import {
   CLI_IMAGE_BUILD_STARTING,
   CLI_IMAGE_BUILD_STEPS,
   CLI_IMAGE_LOG_VISIBLE_LINES,
+  CLI_IMAGE_PENDING_UPDATE_PREFIX,
   CLI_IMAGE_STALE_MS,
 } from './cliImageViewConstants'
 import type {
@@ -11,6 +12,7 @@ import type {
   CliImageBuildStepView,
   CliImageChip,
   CliImageRow,
+  CliImageUpdateEvent,
 } from './cliImageViewTypes'
 
 /**
@@ -164,4 +166,207 @@ export function cliImageBuildLog(output: string | undefined, logTail: string): s
   return lines.length > CLI_IMAGE_LOG_VISIBLE_LINES
     ? lines.slice(-CLI_IMAGE_LOG_VISIBLE_LINES).join('\n')
     : text
+}
+
+/** The update id a click puts on `cli` until the start request names the real one. Pure. */
+export function pendingCliImageUpdateId(cli: string): string {
+  return `${CLI_IMAGE_PENDING_UPDATE_PREFIX}${cli}`
+}
+
+/** Whether `updateId` is the placeholder a click wrote, not one the server named. Pure. */
+export function isPendingCliImageUpdateId(updateId: string): boolean {
+  return updateId.startsWith(CLI_IMAGE_PENDING_UPDATE_PREFIX)
+}
+
+/**
+ * The row as it looks the moment Update is clicked: building, first step
+ * "Starting…", timer running from `startedAt`. Pure.
+ */
+export function optimisticCliImageBuild(
+  row: CliImageRow,
+  startedAt: string,
+  version?: string,
+): CliImageRow {
+  return {
+    ...row,
+    state: 'updating',
+    update: {
+      updateId: pendingCliImageUpdateId(row.cli),
+      cli: row.cli,
+      targetVersion: version ?? row.latest ?? '',
+      status: 'building',
+      startedAt,
+      logTail: '',
+    },
+  }
+}
+
+function phaseRank(phase: CliImageBuildPhase | undefined): number {
+  if (!phase) return -1
+  return CLI_IMAGE_BUILD_STEPS.findIndex((step) => step.phase === phase)
+}
+
+function newerPhase(
+  left: CliImageBuildPhase | undefined,
+  right: CliImageBuildPhase | undefined,
+): CliImageBuildPhase | undefined {
+  return phaseRank(left) >= phaseRank(right) ? left : right
+}
+
+function longerLog(left: string, right: string): string {
+  return left.length >= right.length ? left : right
+}
+
+function finishedBuild(status: CliImageBuild['status'] | undefined): boolean {
+  return status === 'succeeded' || status === 'failed'
+}
+
+function rowAfterFailedBuild(row: CliImageRow, update: CliImageBuild): CliImageRow {
+  const state = row.installed
+    ? row.latest && row.installed !== row.latest
+      ? 'update-available'
+      : 'up-to-date'
+    : 'not-built'
+  return { ...row, state, update }
+}
+
+function rowMatchesUpdate(row: CliImageRow, updateId: string, cli: string): boolean {
+  if (row.update?.updateId === updateId) return true
+  return row.cli === cli && row.state === 'updating' && !!row.update
+}
+
+function adoptUpdateId(row: CliImageRow, updateId: string): CliImageRow {
+  if (!row.update || row.update.updateId === updateId) return row
+  if (!isPendingCliImageUpdateId(row.update.updateId)) return row
+  return { ...row, update: { ...row.update, updateId } }
+}
+
+/**
+ * Apply one `cli:image-update` event to the rows the UI already holds. `known`
+ * is false when no row is this build, so the caller reloads the list. Pure.
+ */
+export function applyCliImageUpdateEvent(
+  rows: readonly CliImageRow[],
+  event: CliImageUpdateEvent,
+  finishedAt: string,
+): { rows: CliImageRow[]; known: boolean } {
+  const index = rows.findIndex((row) => rowMatchesUpdate(row, event.updateId, event.cli))
+  if (index < 0) return { rows: [...rows], known: false }
+  const current = adoptUpdateId(rows[index]!, event.updateId)
+  let next = current
+  if (event.type === 'chunk') {
+    const logTail = `${current.update?.logTail ?? ''}${event.event.chunk}`
+    next = current.update ? { ...current, update: { ...current.update, logTail } } : current
+  } else if (event.type === 'phase' && current.update) {
+    next = {
+      ...current,
+      state: 'updating',
+      update: { ...current.update, status: 'building', phase: event.event.phase },
+    }
+  } else if (event.type === 'completed' && current.update) {
+    next = {
+      ...current,
+      state: 'up-to-date',
+      installed: event.event.installedVersion,
+      latest: event.event.installedVersion,
+      update: {
+        ...current.update,
+        status: 'succeeded',
+        installedAfter: event.event.installedVersion,
+        finishedAt,
+      },
+    }
+  } else if (event.type === 'error' && current.update) {
+    next = rowAfterFailedBuild(current, {
+      ...current.update,
+      status: 'failed',
+      error: event.event.error,
+      finishedAt,
+    })
+  }
+  return {
+    rows: rows.map((row, i) => (i === index ? next : row)),
+    known: true,
+  }
+}
+
+function mergeCliImageRow(local: CliImageRow, incoming: CliImageRow): CliImageRow {
+  const localUpdate = local.update
+  const incomingUpdate = incoming.update
+
+  if (local.state === 'updating' && localUpdate?.status === 'building') {
+    if (incoming.state !== 'updating' || incomingUpdate?.status !== 'building') {
+      if (
+        incomingUpdate &&
+        incomingUpdate.updateId === localUpdate.updateId &&
+        finishedBuild(incomingUpdate.status)
+      ) {
+        return incoming
+      }
+      return local
+    }
+    if (incomingUpdate) {
+      const updateId = isPendingCliImageUpdateId(localUpdate.updateId)
+        ? incomingUpdate.updateId
+        : localUpdate.updateId
+      if (
+        !isPendingCliImageUpdateId(localUpdate.updateId) &&
+        incomingUpdate.updateId !== localUpdate.updateId
+      ) {
+        return local
+      }
+      return {
+        ...incoming,
+        state: 'updating',
+        update: {
+          ...incomingUpdate,
+          updateId,
+          startedAt: localUpdate.startedAt,
+          phase: newerPhase(localUpdate.phase, incomingUpdate.phase),
+          logTail: longerLog(localUpdate.logTail, incomingUpdate.logTail),
+        },
+      }
+    }
+    return local
+  }
+
+  if (localUpdate && finishedBuild(localUpdate.status)) {
+    if (incomingUpdate?.updateId === localUpdate.updateId && incomingUpdate.status === 'building') {
+      return local
+    }
+    if (incoming.state === 'updating' && incomingUpdate?.updateId === localUpdate.updateId) {
+      return local
+    }
+    if (
+      incomingUpdate?.updateId === localUpdate.updateId &&
+      incomingUpdate.status === localUpdate.status
+    ) {
+      return incoming
+    }
+    if (!incomingUpdate || incomingUpdate.updateId !== localUpdate.updateId) {
+      if (incoming.state === 'updating') return local
+    }
+  }
+
+  return incoming
+}
+
+/**
+ * A list reload never removes a build the UI knows is running, and never
+ * undoes a newer phase or a finished result. Pure.
+ */
+export function mergeCliImageReload(
+  local: readonly CliImageRow[],
+  incoming: readonly CliImageRow[],
+): CliImageRow[] {
+  if (local.length === 0) return [...incoming]
+  const localByCli = new Map(local.map((row) => [row.cli, row]))
+  const merged = incoming.map((row) => {
+    const held = localByCli.get(row.cli)
+    return held ? mergeCliImageRow(held, row) : row
+  })
+  for (const row of local) {
+    if (!incoming.some((item) => item.cli === row.cli)) merged.push(row)
+  }
+  return merged
 }

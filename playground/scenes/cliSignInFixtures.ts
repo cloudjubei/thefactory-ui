@@ -1,5 +1,8 @@
 import type { SignInSessionState } from 'thefactory-tools/types'
-import type { StartCliAuthLoginData } from '../../src/headless/api/generated/types.gen'
+import type {
+  ListCliImageVersionsResponse,
+  StartCliAuthLoginData,
+} from '../../src/headless/api/generated/types.gen'
 import { fakeCliSignIn } from '../../src/fakeBackend/fixtures/account'
 import { SIGN_IN_SESSIONS_EVENT } from '../../src/headless/utils/signInSessionConstants'
 import type { FixtureRoutes } from './onFixtures'
@@ -25,15 +28,116 @@ const STORED = [
   updatedAt: '2026-11-20T09:00:00.000Z',
 }))
 
+const CHECKED = new Date().toISOString()
+const STARTED = new Date(Date.now() - 4000).toISOString()
+
+/** Every CLI the add form offers has a built image, so picking one offers sign-in. */
+export const CLI_SIGN_IN_CLAUDE_BUILT: ListCliImageVersionsResponse = {
+  docker: 'ok',
+  images: [
+    {
+      cli: 'claude-code',
+      image: 'fake/claude-code',
+      installed: '1.0.0',
+      latest: '1.0.0',
+      latestCheckedAt: CHECKED,
+      state: 'up-to-date',
+    },
+    {
+      cli: 'cursor-agent',
+      image: 'fake/cursor-agent',
+      installed: '1.0.0',
+      latest: '1.0.0',
+      latestCheckedAt: CHECKED,
+      state: 'up-to-date',
+    },
+    {
+      cli: 'codex',
+      image: 'fake/codex',
+      installed: '1.0.0',
+      latest: '1.0.0',
+      latestCheckedAt: CHECKED,
+      state: 'up-to-date',
+    },
+    {
+      cli: 'antigravity',
+      image: 'fake/antigravity',
+      installed: '1.0.0',
+      latest: '1.0.0',
+      latestCheckedAt: CHECKED,
+      state: 'up-to-date',
+    },
+  ],
+}
+
+/** Antigravity's image is present, so the add form offers sign-in. */
+export const CLI_SIGN_IN_ANTIGRAVITY_BUILT: ListCliImageVersionsResponse = {
+  docker: 'ok',
+  images: [
+    {
+      cli: 'antigravity',
+      image: 'fake/antigravity',
+      installed: '1.0.0',
+      latest: '1.0.0',
+      latestCheckedAt: CHECKED,
+      state: 'up-to-date',
+    },
+  ],
+}
+
+/** Antigravity's image is not built, so the add form asks to install it. */
+export const CLI_SIGN_IN_ANTIGRAVITY_MISSING: ListCliImageVersionsResponse = {
+  docker: 'ok',
+  images: [
+    {
+      cli: 'antigravity',
+      image: 'fake/antigravity',
+      latest: '1.0.0',
+      latestCheckedAt: CHECKED,
+      state: 'not-built',
+    },
+  ],
+}
+
+/** Antigravity's image is building, so the add form shows the install progress. */
+export const CLI_SIGN_IN_ANTIGRAVITY_INSTALLING: ListCliImageVersionsResponse = {
+  docker: 'ok',
+  images: [
+    {
+      cli: 'antigravity',
+      image: 'fake/antigravity',
+      latest: '1.0.0',
+      latestCheckedAt: CHECKED,
+      state: 'updating',
+      update: {
+        updateId: 'install-antigravity',
+        cli: 'antigravity',
+        targetVersion: '1.0.0',
+        status: 'building',
+        startedAt: STARTED,
+        logTail: '',
+      },
+    },
+  ],
+}
+
 /** The CLI settings' reads and the sign-in route, answered with made-up logins. */
-export function cliSignInRoutes(ending: CliSignInEnding): FixtureRoutes {
+export function cliSignInRoutes(
+  ending: CliSignInEnding,
+  images?: ListCliImageVersionsResponse,
+): FixtureRoutes {
+  const imageList = images ?? CLI_SIGN_IN_CLAUDE_BUILT
   return {
     '/api/v1/cli-auth-caches': () => STORED,
-    '/api/v1/cli-configs/active': () => ({ enabled: { 'claude-code': true, codex: true } }),
+    '/api/v1/cli-configs/active': () => ({
+      enabled: { 'claude-code': true, codex: true, antigravity: true },
+    }),
     '/api/v1/cli-runs/subscription-windows': () => [],
     '/api/v1/cli-runs/probe/models': () => ({ models: [], efforts: [] }),
     '/api/v1/cli-runs/probe/capability': () => [],
-    '/api/v1/cli-images': () => ({ images: [], docker: 'missing' }),
+    '/api/v1/cli-images': () => imageList,
+    'POST /api/v1/cli-images/check': () => imageList,
+    'POST /api/v1/cli-images/update': () => ({ updateId: 'install-antigravity' }),
     '/api/v1/sign-in-sessions': () => ({ sessions: [] }),
     'DELETE /api/v1/sign-in-sessions/{sessionId}': () => ({ closed: true }),
     'POST /api/v1/sign-in-sessions/{sessionId}/answer': () => ({ accepted: true }),

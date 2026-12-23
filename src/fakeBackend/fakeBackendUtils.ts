@@ -84,12 +84,47 @@ function refusal(status: number, code: string, route: string, error: string): Fa
   return { status, body: { error, code, route } }
 }
 
-/** Answers one request from the route table; a request it cannot answer says which it was. */
-export function answerFakeRequest(
+function requestOf() {
+  return {
+    missing: (message: string) => {
+      throw new FakeRecordMissing(message)
+    },
+    invalid: (message: string) => {
+      throw new FakeRequestInvalid(message)
+    },
+    refuse: (
+      status: 400 | 404 | 409 | 422 | 503,
+      message: string,
+      extra?: Record<string, unknown>,
+    ) => {
+      throw new FakeRefusal(status, message, extra)
+    },
+  }
+}
+
+function failedAnswer(err: unknown, named: string): FakeAnswer {
+  const message = err instanceof Error ? err.message : String(err)
+  if (err instanceof FakeRefusal) {
+    return { status: err.status, body: { ...err.extra, error: message } }
+  }
+  if (err instanceof FakeRequestInvalid) {
+    return refusal(400, FAKE_BACKEND_BAD_REQUEST_CODE, named, `${message} (${named})`)
+  }
+  return err instanceof FakeRecordMissing
+    ? refusal(404, FAKE_BACKEND_NO_RECORD_CODE, named, `${message} (${named})`)
+    : refusal(
+        500,
+        FAKE_BACKEND_FAILED_CODE,
+        named,
+        `The fake backend failed on ${named}: ${message}`,
+      )
+}
+
+function matchedRoute(
   request: FakeHttpRequest,
   { routes, token }: FakeAnswerContext,
-): FakeAnswer {
-  const { method, pathname, query, body } = request
+): FakeAnswer | FakeRouteMatch {
+  const { method, pathname } = request
   const named = `${method} ${pathname}`
   const match = matchFakeRoute(routes, method, pathname)
   if (!match) {
@@ -108,38 +143,52 @@ export function answerFakeRequest(
       `The fake backend takes only its own throwaway token, on ${named}.`,
     )
   }
+  return match
+}
+
+function isMatch(value: FakeAnswer | FakeRouteMatch): value is FakeRouteMatch {
+  return 'route' in value
+}
+
+/** Answers one request from the route table; a request it cannot answer says which it was. */
+export function answerFakeRequest(
+  request: FakeHttpRequest,
+  context: FakeAnswerContext,
+): FakeAnswer {
+  const named = `${request.method} ${request.pathname}`
+  const match = matchedRoute(request, context)
+  if (!isMatch(match)) return match
   try {
     const answer = match.route.answer({
       params: match.params,
-      query,
-      body,
-      missing: (message) => {
-        throw new FakeRecordMissing(message)
-      },
-      invalid: (message) => {
-        throw new FakeRequestInvalid(message)
-      },
-      refuse: (status, message, extra) => {
-        throw new FakeRefusal(status, message, extra)
-      },
+      query: request.query,
+      body: request.body,
+      ...requestOf(),
     })
     return { status: 200, body: answer }
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err)
-    if (err instanceof FakeRefusal) {
-      return { status: err.status, body: { ...err.extra, error: message } }
-    }
-    if (err instanceof FakeRequestInvalid) {
-      return refusal(400, FAKE_BACKEND_BAD_REQUEST_CODE, named, `${message} (${named})`)
-    }
-    return err instanceof FakeRecordMissing
-      ? refusal(404, FAKE_BACKEND_NO_RECORD_CODE, named, `${message} (${named})`)
-      : refusal(
-          500,
-          FAKE_BACKEND_FAILED_CODE,
-          named,
-          `The fake backend failed on ${named}: ${message}`,
-        )
+    return failedAnswer(err, named)
+  }
+}
+
+/** As {@link answerFakeRequest}, waiting when the route's answer is a promise. */
+export async function answerFakeRequestAsync(
+  request: FakeHttpRequest,
+  context: FakeAnswerContext,
+): Promise<FakeAnswer> {
+  const named = `${request.method} ${request.pathname}`
+  const match = matchedRoute(request, context)
+  if (!isMatch(match)) return match
+  try {
+    const answer = await match.route.answer({
+      params: match.params,
+      query: request.query,
+      body: request.body,
+      ...requestOf(),
+    })
+    return { status: 200, body: answer }
+  } catch (err) {
+    return failedAnswer(err, named)
   }
 }
 

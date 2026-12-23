@@ -143,6 +143,7 @@ import { REVIEW_MERGE_CHECKS_VIEWS } from './reviewMergeChecksViews'
 import { RECORDING_SITES_VIEWS } from './recordingSitesViews'
 import { SIGN_IN_SESSION_VIEWS } from './signInSessionViews'
 import { CLI_SIGN_IN_VIEWS } from './cliSignInViews'
+import { CLI_IMAGE_UPDATE_VIEWS } from './cliImageUpdateViews'
 import { BILLING_KEY_CAPTURE_VIEWS } from './billingKeyCaptureViews'
 import { AWS_SIGN_IN_VIEWS } from './awsSignInViews'
 import { CONNECTION_SCOPE_VIEWS } from './connectionScopeViews'
@@ -906,6 +907,7 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...RECORDING_SITES_VIEWS,
   ...SIGN_IN_SESSION_VIEWS,
   ...CLI_SIGN_IN_VIEWS,
+  ...CLI_IMAGE_UPDATE_VIEWS,
   ...BILLING_KEY_CAPTURE_VIEWS,
   ...AWS_SIGN_IN_VIEWS,
   ...CONNECTION_SCOPE_VIEWS,

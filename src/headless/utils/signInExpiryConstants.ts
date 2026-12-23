@@ -5,6 +5,7 @@ export const SIGN_IN_NAMES: Readonly<Record<string, string>> = {
   'claude-code': 'Claude',
   codex: 'Codex',
   'cursor-agent': 'Cursor',
+  antigravity: 'Antigravity',
 }
 
 /** A run whose agents still work, or will once the person answers. */

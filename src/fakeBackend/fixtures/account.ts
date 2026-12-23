@@ -6,7 +6,6 @@ import type {
   GetProjectStorageUsageResponse,
   GetStorageUsageResponse,
   GroupNoteSummary,
-  ListCliImageVersionsResponse,
   ListGroupStoriesResponse,
   OverseerState,
   ProjectNoteSummary,
@@ -140,22 +139,33 @@ export const FAKE_CLI_AUTH_CACHES: RedactedCliAuthCacheEntry[] = [
     ...FAKE_STAMP,
     fileNames: [],
   },
+  {
+    id: 'cli-2',
+    name: 'Fake Cursor Agent',
+    cli: 'cursor-agent',
+    ...FAKE_STAMP,
+    fileNames: [],
+  },
+  {
+    id: 'cli-3',
+    name: 'Fake Codex',
+    cli: 'codex',
+    ...FAKE_STAMP,
+    fileNames: [],
+  },
 ]
 
 export const FAKE_CLI_STATE: CliConfigsActiveState = {
   activeCli: 'claude-code',
   activeCliCredentialId: 'cli-1',
-  enabled: { 'claude-code': true, codex: false },
-  defaultModel: { 'claude-code': 'claude-sonnet-5-5' },
+  enabled: { 'claude-code': true, 'cursor-agent': true, codex: true, antigravity: true },
+  defaultModel: {
+    'claude-code': 'claude-sonnet-5-5',
+    antigravity: 'gemini-4-hydrogen-medium',
+  },
 }
 
-export const FAKE_CLI_IMAGES: ListCliImageVersionsResponse = {
-  docker: 'ok',
-  images: [
-    { cli: 'claude-code', image: 'fake/claude-code', installed: '1.0.0', state: 'up-to-date' },
-    { cli: 'codex', image: 'fake/codex', state: 'not-built' },
-  ],
-}
+export { FAKE_CLI_IMAGES } from './cliImages'
 
 export const FAKE_TESTS_RESULT: TestsResult = {
   status: 'fail',

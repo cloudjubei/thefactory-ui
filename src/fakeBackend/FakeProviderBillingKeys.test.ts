@@ -32,14 +32,16 @@ describe('FakeProviderBillingKeys', () => {
   it('starts with no key: the Anthropic account the fake API key makes reads none', () => {
     const { keys } = setup()
     expect(keys.list()).toEqual([])
-    expect(keys.rows()).toEqual([
-      expect.objectContaining({
-        id: 'none:anthropic',
-        provider: 'anthropic',
-        state: 'none',
-        covers: { signIns: [], apiKeys: ['cfg-1'] },
-      }),
-    ])
+    expect(keys.rows()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: 'none:anthropic',
+          provider: 'anthropic',
+          state: 'none',
+          covers: { signIns: [], apiKeys: ['cfg-1'] },
+        }),
+      ]),
+    )
   })
 
   it('saves and pulls a key the provider accepts, and broadcasts the change', () => {
@@ -50,7 +52,7 @@ describe('FakeProviderBillingKeys', () => {
       state: 'saved',
       pulledAt: '2026-12-21T09:00:00.000Z',
     })
-    expect(keys.rows()[0]).toMatchObject({
+    expect(keys.rows().find((row) => row.provider === 'anthropic')).toMatchObject({
       id: 'key-anthropic',
       state: 'saved',
       billedThisMonthMicroUSD: 14_000_000,

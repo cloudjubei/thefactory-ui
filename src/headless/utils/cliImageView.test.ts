@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  applyCliImageUpdateEvent,
   cliImageBuildAction,
   cliImageBuildFailure,
   cliImageBuildLog,
@@ -10,7 +11,10 @@ import {
   cliImageChip,
   cliImagesNeedCheck,
   formatBuildElapsed,
+  mergeCliImageReload,
   newlyBuildingImageIds,
+  optimisticCliImageBuild,
+  pendingCliImageUpdateId,
 } from './cliImageView'
 import { CLI_IMAGE_LOG_VISIBLE_LINES, CLI_IMAGE_STALE_MS } from './cliImageViewConstants'
 import type { CliImageBuild, CliImageRow } from './cliImageViewTypes'
@@ -228,5 +232,153 @@ describe('cliImageBuildLog', () => {
     expect(kept).toHaveLength(CLI_IMAGE_LOG_VISIBLE_LINES)
     expect(kept[0]).toBe('l3')
     expect(kept.at(-1)).toBe(`l${CLI_IMAGE_LOG_VISIBLE_LINES + 2}`)
+  })
+})
+
+describe('optimisticCliImageBuild', () => {
+  it('flips the row to building with Starting… as the first step', () => {
+    const started = optimisticCliImageBuild(
+      row({ state: 'update-available', latest: '2.0.0' }),
+      '2026-10-19T10:00:00.000Z',
+    )
+    expect(started.state).toBe('updating')
+    expect(started.update).toMatchObject({
+      updateId: pendingCliImageUpdateId('codex'),
+      status: 'building',
+      targetVersion: '2.0.0',
+      startedAt: '2026-10-19T10:00:00.000Z',
+    })
+    expect(cliImageBuildSteps(started.update?.phase)[0]?.text).toBe('Starting…')
+  })
+})
+
+describe('applyCliImageUpdateEvent', () => {
+  const building = row({
+    state: 'updating',
+    latest: '2.0.0',
+    update: build({ updateId: 'u1' }),
+  })
+
+  it('writes a phase onto the matching row', () => {
+    const { rows, known } = applyCliImageUpdateEvent(
+      [building],
+      {
+        updateId: 'u1',
+        cli: 'codex',
+        type: 'phase',
+        event: { updateId: 'u1', phase: 'verifying' },
+      },
+      '2026-10-19T10:01:00.000Z',
+    )
+    expect(known).toBe(true)
+    expect(rows[0]?.update?.phase).toBe('verifying')
+  })
+
+  it('adopts the real update id on a pending optimistic row', () => {
+    const pending = optimisticCliImageBuild(
+      row({ state: 'update-available', latest: '2.0.0' }),
+      '2026-10-19T10:00:00.000Z',
+    )
+    const { rows, known } = applyCliImageUpdateEvent(
+      [pending],
+      {
+        updateId: 'real',
+        cli: 'codex',
+        type: 'phase',
+        event: { updateId: 'real', phase: 'building' },
+      },
+      '2026-10-19T10:01:00.000Z',
+    )
+    expect(known).toBe(true)
+    expect(rows[0]?.update?.updateId).toBe('real')
+    expect(rows[0]?.update?.phase).toBe('building')
+  })
+
+  it('marks a completed build up to date and a failed one back with its error', () => {
+    const done = applyCliImageUpdateEvent(
+      [building],
+      {
+        updateId: 'u1',
+        cli: 'codex',
+        type: 'completed',
+        event: { updateId: 'u1', installedVersion: '2.0.0' },
+      },
+      '2026-10-19T10:02:00.000Z',
+    )
+    expect(done.rows[0]).toMatchObject({
+      state: 'up-to-date',
+      installed: '2.0.0',
+      update: { status: 'succeeded', installedAfter: '2.0.0' },
+    })
+    const failed = applyCliImageUpdateEvent(
+      [building],
+      {
+        updateId: 'u1',
+        cli: 'codex',
+        type: 'error',
+        event: { updateId: 'u1', error: 'docker failed' },
+      },
+      '2026-10-19T10:02:00.000Z',
+    )
+    expect(failed.rows[0]?.update).toMatchObject({ status: 'failed', error: 'docker failed' })
+    expect(failed.rows[0]?.state).toBe('update-available')
+  })
+
+  it('says the build is unknown when no row holds it', () => {
+    expect(
+      applyCliImageUpdateEvent(
+        [row()],
+        {
+          updateId: 'other',
+          cli: 'codex',
+          type: 'chunk',
+          event: { updateId: 'other', chunk: 'x' },
+        },
+        '2026-10-19T10:01:00.000Z',
+      ).known,
+    ).toBe(false)
+  })
+})
+
+describe('mergeCliImageReload', () => {
+  const localBuilding = row({
+    state: 'updating',
+    latest: '2.0.0',
+    update: build({ updateId: 'u1', phase: 'verifying', logTail: 'step 2\n' }),
+  })
+
+  it('keeps a running build when a late reload still has the old state', () => {
+    const merged = mergeCliImageReload(
+      [localBuilding],
+      [row({ state: 'update-available', latest: '2.0.0' })],
+    )
+    expect(merged[0]?.state).toBe('updating')
+    expect(merged[0]?.update?.phase).toBe('verifying')
+  })
+
+  it('does not let a reload undo a newer phase or a finished result', () => {
+    const olderPhase = mergeCliImageReload(
+      [localBuilding],
+      [
+        row({
+          state: 'updating',
+          latest: '2.0.0',
+          update: build({ updateId: 'u1', phase: 'building' }),
+        }),
+      ],
+    )
+    expect(olderPhase[0]?.update?.phase).toBe('verifying')
+
+    const finished = row({
+      state: 'up-to-date',
+      installed: '2.0.0',
+      latest: '2.0.0',
+      update: build({ updateId: 'u1', status: 'succeeded', installedAfter: '2.0.0' }),
+    })
+    const staleBuilding = mergeCliImageReload(
+      [finished],
+      [row({ state: 'updating', update: build({ updateId: 'u1', phase: 'promoting' }) })],
+    )
+    expect(staleBuilding[0]?.update?.status).toBe('succeeded')
   })
 })

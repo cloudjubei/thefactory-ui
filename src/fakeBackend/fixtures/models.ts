@@ -4,6 +4,7 @@ import { FAKE_STAMP } from './stamps'
 export const CLI_MODELS: ModelInfo[] = [
   { id: 'claude-opus-5-5', label: 'Opus 5.5', cli: 'claude-code' },
   { id: 'claude-sonnet-5-5', label: 'Sonnet 5.5', cli: 'claude-code' },
+  { id: 'gemini-4-hydrogen-medium', label: 'Gemini 4 Hydrogen', cli: 'antigravity' },
 ]
 
 export const API_CONFIG = {

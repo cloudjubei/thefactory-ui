@@ -32,6 +32,11 @@ function AgentLabel() {
   )
 }
 
+const ANTIGRAVITY_MODELS: ModelInfo[] = [
+  ...CLI_MODELS,
+  { id: 'gemini-4-hydrogen-medium', label: 'Gemini 4 Hydrogen', cli: 'antigravity' },
+]
+
 function Chip({ open = false }: { open?: boolean }) {
   return (
     <ModelChip
@@ -51,6 +56,29 @@ function Chip({ open = false }: { open?: boolean }) {
       cliModels={CLI_MODELS}
       onPickCliModel={noop}
       {...(open ? { defaultOpen: true } : {})}
+    />
+  )
+}
+
+function AntigravityChip() {
+  return (
+    <ModelChip
+      editable
+      model="gemini-4-hydrogen-medium"
+      activeConfig={API_CONFIG}
+      recents={[]}
+      configs={[]}
+      onPick={noop}
+      onOpenSettings={noop}
+      getPrice={async () => undefined}
+      useCli
+      onToggleUseCli={noop}
+      enabledClis={['claude-code', 'codex', 'antigravity']}
+      activeCli="antigravity"
+      onPickCli={noop}
+      cliModels={ANTIGRAVITY_MODELS}
+      onPickCliModel={noop}
+      defaultOpen
     />
   )
 }
@@ -104,6 +132,13 @@ export const LAUNCH_MODEL_CHIP_SCENES: Scene[] = [
         description:
           'Paired with Model chip: the chip open, offering the API or a CLI and its models for this run.',
         render: () => <LaunchCard agent={<Chip open />} />,
+      },
+      {
+        id: 'antigravity',
+        title: 'Model chip — Antigravity',
+        description:
+          'The chip open with Antigravity enabled, showing Antigravity and Gemini 4 Hydrogen.',
+        render: () => <LaunchCard agent={<AntigravityChip />} />,
       },
     ],
   },
