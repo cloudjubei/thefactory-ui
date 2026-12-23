@@ -6,10 +6,12 @@ export type ManagerChipCase =
   | 'callout-open'
   | 'raise-form'
   | 'raise-applied'
+  | 'run-ended'
   | 'group-run-header'
   | 'group-run-callout'
   | 'group-run-raise-form'
   | 'group-run-phone'
+  | 'group-run-ended'
 
 /** The cases drawn on a group run's own header instead of a run's. */
 export const MANAGER_CHIP_GROUP_CASES: readonly ManagerChipCase[] = [
@@ -17,7 +19,11 @@ export const MANAGER_CHIP_GROUP_CASES: readonly ManagerChipCase[] = [
   'group-run-callout',
   'group-run-raise-form',
   'group-run-phone',
+  'group-run-ended',
 ]
+
+/** The cases whose run or group run has ended: the callout open, read-only. */
+export const MANAGER_CHIP_ENDED_CASES: readonly ManagerChipCase[] = ['run-ended', 'group-run-ended']
 
 /** The moment every state is drawn at. */
 export const MANAGER_CHIP_NOW = 10 * 60 * 60_000
@@ -44,6 +50,11 @@ export const MANAGER_CHIP_CASES: readonly { id: ManagerChipCase; label: string; 
     note: 'Applied: the new limits show at once, the dot is back to done and the hand-over line is gone while the manager takes the stop back.',
   },
   {
+    id: 'run-ended',
+    label: 'Run ended',
+    note: 'An ended top-level run’s chip still opens its limits, read-only: no Raise limits, which the host refuses once that run has ended. A nested or variant run’s page still offers them: the host judges its top-level run.',
+  },
+  {
     id: 'group-run-header',
     label: 'Group run header',
     note: 'A group run’s own manager in the group run’s header, the same chip as a run’s: its model, the dot done while no limit is used up.',
@@ -62,6 +73,11 @@ export const MANAGER_CHIP_CASES: readonly { id: ManagerChipCase; label: string; 
     id: 'group-run-phone',
     label: 'Group run header, phone',
     note: 'The group run header at 390 px with the Manager chip in its row of chips.',
+  },
+  {
+    id: 'group-run-ended',
+    label: 'Group run ended',
+    note: 'An ended group run’s chip opens its limits read-only, as an ended run’s does: no Raise limits. Its header offers Delete in place of Stop, as the real page does (in the ⋯ menu on the web).',
   },
 ]
 
@@ -175,3 +191,22 @@ export const MANAGER_CHIP_GROUP_ALSO_FOR = PROCESS_MANAGER_LIMITS_COPY.alsoFor('
 
 /** Turns raised from 30 to 40 on the group run, as the form shows it. */
 export const MANAGER_CHIP_GROUP_RAISED: Partial<ProcessManagerLimits> = { turns: 40 }
+
+/** The same run once it has ended: its manager used 2 of its 5 questions, and its limits can no longer be raised. */
+export const MANAGER_CHIP_RUN_ENDED: ProcessRun = {
+  ...MANAGER_CHIP_RUN,
+  status: 'succeeded',
+  park: undefined,
+  manager: { ...MANAGER_CHIP_RUN.manager, questions: 2, escalation: undefined },
+  endedAt: MANAGER_CHIP_NOW - 5 * 60_000,
+  updatedAt: MANAGER_CHIP_NOW - 5 * 60_000,
+} as ProcessRun
+
+/** The group run once it has ended: every project merged. */
+export const MANAGER_CHIP_GROUP_ENDED: ProcessGroupRun = {
+  ...MANAGER_CHIP_GROUP,
+  status: 'succeeded',
+  legs: MANAGER_CHIP_GROUP.legs.map((leg) => ({ ...leg, status: 'integrated' as const })),
+  endedAt: MANAGER_CHIP_NOW - 5 * 60_000,
+  updatedAt: MANAGER_CHIP_NOW - 5 * 60_000,
+}

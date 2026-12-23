@@ -68,6 +68,18 @@ const CLAUDE_REJECTED = {
   },
 }
 
+/** The Claude capture's shape at 94% of the 7-day window, read before its reset passed. */
+const CLAUDE_EXPIRED = {
+  type: 'rate_limit_event',
+  rate_limit_info: {
+    status: 'allowed_warning',
+    utilization: 0.94,
+    resetsAt: seconds(NOW - 10 * MINUTE),
+    rateLimitType: 'seven_day',
+    overageStatus: 'rejected',
+  },
+}
+
 export type PlanWindowCase = {
   id: string
   label: string
@@ -129,6 +141,16 @@ export const PLAN_WINDOW_CASES: PlanWindowCase[] = [
     note: 'rejected on the 5-hour window: Limit reached, in the stuck colour, until it resets.',
     raw: CLAUDE_REJECTED,
     usage: claudePlanUsage(CLAUDE_REJECTED.rate_limit_info),
+    now: NOW,
+    cli: 'claude-code',
+    model: 'claude-opus-5-5',
+  },
+  {
+    id: 'expired',
+    label: 'Claude reset since',
+    note: '94% of the 7-day window was read before its reset, 10 minutes ago: the pill shows the window reset on 12 Nov, muted, and its details keep the 94%.',
+    raw: CLAUDE_EXPIRED,
+    usage: claudePlanUsage(CLAUDE_EXPIRED.rate_limit_info),
     now: NOW,
     cli: 'claude-code',
     model: 'claude-opus-5-5',

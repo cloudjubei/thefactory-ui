@@ -16,12 +16,14 @@ const STATUS_FILL: Record<PlanWindowStatus, string> = {
   ok: 'var(--accent-primary)',
   'near-limit': 'var(--status-working-bg)',
   'limit-reached': 'var(--status-stuck-bg)',
+  reset: 'var(--text-muted)',
 }
 
 const STATUS_TEXT: Record<PlanWindowStatus, string> = {
   ok: 'var(--text-primary)',
   'near-limit': 'var(--status-working-soft-fg)',
   'limit-reached': 'var(--status-stuck-soft-fg)',
+  reset: 'var(--text-muted)',
 }
 
 function Ring({ window }: { window: PlanWindowChipWindow }) {
@@ -94,7 +96,8 @@ function Details({ view }: { view: PlanWindowChipView }) {
 /**
  * How much of its CLI plan's rate-limit windows a run has used, as a chip beside the run's
  * model: one pill per window with a ring and its share (a dot and its status when the CLI gives no share) and when it resets, and a muted pill
- * when the CLI reports nothing. Hover or focus shows each window in words.
+ * when the CLI reports nothing. A window whose reset has passed shows a muted dot and the day it
+ * reset. Hover or focus shows each window in words.
  */
 export default function PlanWindowChip({ view }: PlanWindowChipProps) {
   return (

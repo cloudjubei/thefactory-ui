@@ -12,7 +12,8 @@ const CODEX_PAID_SUBSCRIPTION: CliAgentSubscriptionStatus = {
 
 /** Raw persisted snapshots: reset times are Unix seconds, statuses are CLI values.
  * Settled screens have no timers: Codex 62%/18%, Claude warning (or rejected) without
- * utilization, Cursor not reported, and a second Codex credential with no record.
+ * utilization, Claude's 7-day window read at 94% before its reset on 17 Nov, Cursor not
+ * reported, and a second Codex credential with no record.
  */
 export const PERSISTED_PLAN_CASES: {
   id: string
@@ -39,6 +40,16 @@ export const PERSISTED_PLAN_CASES: {
     label: 'Claude rejected without utilization',
     cli: 'claude-code',
     subscription: { windows: [{ windowMinutes: 300, resetsAt: 1795050000, status: 'rejected' }] },
+  },
+  {
+    id: 'expired',
+    label: 'Claude 7-day window reset since',
+    cli: 'claude-code',
+    subscription: {
+      windows: [
+        { usedPercent: 94, windowMinutes: 10080, resetsAt: 1794906000, status: 'allowed_warning' },
+      ],
+    },
   },
   {
     id: 'cursor',
@@ -91,17 +102,29 @@ export function planWindowFallbackRun({ id, settled, subscribed }: PlanWindowFal
   }
 }
 
-export function planSettingsRoutes(rejected = false): FixtureRoutes {
+/** The persisted case the Claude login shows in each settings state. */
+const SETTINGS_CLAUDE_CASES: Record<string, string> = {
+  captured: 'claude-near',
+  rejected: 'claude-reached',
+  expired: 'expired',
+}
+
+/**
+ * The settings screen's fixtures in `state`: `captured`, `rejected` or `expired`, and `captured`
+ * for any other.
+ */
+export function planSettingsRoutes(state?: string | null): FixtureRoutes {
+  const claude = SETTINGS_CLAUDE_CASES[state ?? ''] ?? SETTINGS_CLAUDE_CASES.captured
   return {
     '/api/v1/cli-runs/subscription-windows': () =>
-      PERSISTED_PLAN_CASES.filter((c) =>
-        ['codex-paid', rejected ? 'claude-reached' : 'claude-near', 'cursor'].includes(c.id),
-      ).map((c) => ({
-        cli: c.cli,
-        credentialId: c.cli,
-        runId: `capture-${c.id}`,
-        subscription: c.subscription,
-      })),
+      PERSISTED_PLAN_CASES.filter((c) => ['codex-paid', claude, 'cursor'].includes(c.id)).map(
+        (c) => ({
+          cli: c.cli,
+          credentialId: c.cli,
+          runId: `capture-${c.id}`,
+          subscription: c.subscription,
+        }),
+      ),
     '/api/v1/cli-auth-caches': () =>
       ['claude-code', 'codex', 'cursor-agent', 'codex-new'].map((id) => ({
         id,

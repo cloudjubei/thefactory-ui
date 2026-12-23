@@ -5,6 +5,7 @@ import {
   codexPlanUsage,
   planWindowChip,
   planWindowName,
+  planWindowNextReset,
   planWindowResetLabel,
   planWindowStatus,
 } from './planWindowUsage'
@@ -185,9 +186,34 @@ describe('planWindowResetLabel', () => {
     [59 * MINUTE, 'resets in 59 min'],
     [MINUTE, 'resets in 1 min'],
     [20_000, 'resets now'],
-    [-HOUR, 'resets now'],
+    [1, 'resets now'],
+    [0, 'reset 12 Jan'],
+    [-20_000, 'reset 12 Jan'],
+    [-HOUR, 'reset 12 Jan'],
+    [-200 * DAY, 'reset 26 Jun 1969'],
   ])('reads %s ms ahead as %s', (ahead, label) => {
     expect(planWindowResetLabel(now + ahead, now)).toBe(label)
+  })
+
+  it('names the day a window reset in UTC, as plan days are', () => {
+    const resetsAt = Date.parse('2026-07-16T23:30:00Z')
+    expect(planWindowResetLabel(resetsAt, resetsAt + HOUR)).toBe('reset 16 Jul')
+  })
+})
+
+describe('planWindowNextReset', () => {
+  it('finds the earliest reset still ahead', () => {
+    expect(
+      planWindowNextReset(
+        [{ resetsAt: 3 * HOUR }, { resetsAt: -HOUR }, { resetsAt: 30 * MINUTE }],
+        0,
+      ),
+    ).toBe(30 * MINUTE)
+  })
+
+  it('finds none once every window has reset, one resetting at now included', () => {
+    expect(planWindowNextReset([{ resetsAt: 0 }, { resetsAt: -HOUR }], 0)).toBeUndefined()
+    expect(planWindowNextReset([], 0)).toBeUndefined()
   })
 })
 
@@ -265,8 +291,73 @@ describe('planWindowChip', () => {
   })
 
   it('keeps a share past 100 on the meter at 100', () => {
-    const view = planWindowChip({ cli: 'codex', windows: [{ resetsAt: 0, usedPercent: 140 }] }, 0)
+    const view = planWindowChip(
+      { cli: 'codex', windows: [{ resetsAt: HOUR, usedPercent: 140 }] },
+      0,
+    )
     expect(view.windows[0]).toMatchObject({ percent: 100, value: '100%', status: 'limit-reached' })
+  })
+
+  it('shows a window whose reset has passed as reset, its details keeping the share read before', () => {
+    const usage = claudePlanUsage({
+      status: 'allowed_warning',
+      utilization: 0.94,
+      rateLimitType: 'seven_day',
+      resetsAt: Date.parse('2026-12-17T09:00:00Z') / 1000,
+    })
+    expect(planWindowChip(usage, Date.parse('2026-12-18T10:00:00Z')).windows).toEqual([
+      {
+        window: '7-day',
+        status: 'reset',
+        reset: 'reset 17 Dec',
+        detail: '7-day window: 94% used before its reset on 17 Dec',
+      },
+    ])
+  })
+
+  it('says a reset window with no share only by the day it reset', () => {
+    const resetsAt = Date.parse('2026-12-17T09:00:00Z')
+    const usage = subscriptionPlanUsage('claude-code', {
+      windows: [{ windowMinutes: 300, resetsAt: resetsAt / 1000, status: 'rejected' }],
+    })!
+    expect(planWindowChip(usage, resetsAt + HOUR).windows).toEqual([
+      {
+        window: '5-hour',
+        status: 'reset',
+        reset: 'reset 17 Dec',
+        detail: '5-hour window: reset on 17 Dec',
+      },
+    ])
+  })
+
+  it('reads a window as reset from its exact reset time, not the rounded minute', () => {
+    const usage = { cli: 'codex', windows: [{ resetsAt: HOUR, usedPercent: 50 }] }
+    expect(planWindowChip(usage, HOUR - 1).windows[0]).toMatchObject({
+      status: 'ok',
+      value: '50%',
+      reset: 'resets now',
+    })
+    expect(planWindowChip(usage, HOUR).windows[0]).toMatchObject({
+      status: 'reset',
+      reset: 'reset 1 Jan',
+    })
+  })
+
+  it('draws a reset window beside one still ahead as it was', () => {
+    const view = planWindowChip(
+      {
+        cli: 'codex',
+        windows: [
+          { resetsAt: 5 * DAY, usedPercent: 18, windowMinutes: 10_080 },
+          { resetsAt: 3 * HOUR, usedPercent: 62, windowMinutes: 300 },
+        ],
+      },
+      4 * HOUR,
+    )
+    expect(view.windows.map((w) => [w.window, w.status, w.value, w.reset])).toEqual([
+      ['5-hour', 'reset', undefined, 'reset 1 Jan'],
+      ['7-day', 'ok', '18%', 'resets in 5 d'],
+    ])
   })
 
   it('orders windows shortest first and draws each', () => {

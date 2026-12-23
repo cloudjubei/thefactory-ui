@@ -17,6 +17,8 @@ export type RunManagerChipProps = {
   budget: ProcessManagerBudgetView
   /** Raise limits from its details; read-only without it. */
   raise?: ProcessManagerRaise
+  /** Why the last raise was refused, shown in its sheet whether or not Raise limits is still offered. */
+  error?: string
 }
 
 /**
@@ -24,7 +26,7 @@ export type RunManagerChipProps = {
  * dot the stuck colour once it used a limit up. A press opens its limits in a
  * sheet, the way the cost chip opens its details; Raise limits sits there.
  */
-export function RunManagerChip({ view, budget, raise }: RunManagerChipProps) {
+export function RunManagerChip({ view, budget, raise, error }: RunManagerChipProps) {
   const { theme, status } = useNativeTheme()
   const [open, setOpen] = useState(false)
   return (
@@ -61,7 +63,12 @@ export function RunManagerChip({ view, budget, raise }: RunManagerChipProps) {
         onClose={() => setOpen(false)}
         title={PROCESS_MANAGER_LIMITS_COPY.callout}
       >
-        <RunManagerLimits view={view} budget={budget} {...(raise ? { raise } : {})} />
+        <RunManagerLimits
+          view={view}
+          budget={budget}
+          {...(raise ? { raise } : {})}
+          {...(error ? { error } : {})}
+        />
       </BottomSheet>
     </>
   )

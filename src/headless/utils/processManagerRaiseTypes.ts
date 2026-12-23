@@ -28,6 +28,12 @@ export type ProcessManagerRaise = {
   alsoFor?: string
 }
 
+/** What a Manager chip is handed of Raise limits: the form while it is offered, and the last refusal's reason either way. */
+export type ProcessManagerRaiseOffer = {
+  raise?: ProcessManagerRaise
+  error?: string
+}
+
 /** One stepper of the Raise limits form: the new value in its unit, and what it was and what was used. */
 export type ProcessManagerRaiseRow = {
   key: ProcessManagerLimitKey

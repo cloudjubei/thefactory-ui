@@ -24,11 +24,13 @@ function usePlanWindowColors() {
     ok: theme.accent.primary,
     'near-limit': status.working.bg,
     'limit-reached': status.stuck.bg,
+    reset: theme.text.muted,
   }
   const text: Record<PlanWindowStatus, string> = {
     ok: theme.text.primary,
     'near-limit': status.working.softFg,
     'limit-reached': status.stuck.softFg,
+    reset: theme.text.muted,
   }
   return { fill, text }
 }

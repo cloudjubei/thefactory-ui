@@ -137,6 +137,7 @@ const cases = [
   ['codex-paid', ['62%', '18%']],
   ['claude-near', ['Near limit']],
   ['claude-reached', ['Limit reached']],
+  ['expired', ['· reset 17 Nov']],
   ['cursor', ['Plan usage not reported']],
   ['no-window', []],
 ] as const

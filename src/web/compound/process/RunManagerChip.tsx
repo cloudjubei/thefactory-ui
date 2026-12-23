@@ -11,6 +11,8 @@ export type RunManagerChipProps = {
   budget: ProcessManagerBudgetView
   /** Raise limits from its callout; read-only without it. */
   raise?: ProcessManagerRaise
+  /** Why the last raise was refused, shown in its callout whether or not Raise limits is still offered. */
+  error?: string
 }
 
 /**
@@ -18,10 +20,17 @@ export type RunManagerChipProps = {
  * once it used a limit up. Hover or focus shows its limits, a click pins them,
  * like the cost chip; Raise limits sits in the callout.
  */
-export function RunManagerChip({ view, budget, raise }: RunManagerChipProps) {
+export function RunManagerChip({ view, budget, raise, error }: RunManagerChipProps) {
   return (
     <Tooltip
-      content={<RunManagerLimits view={view} budget={budget} {...(raise ? { raise } : {})} />}
+      content={
+        <RunManagerLimits
+          view={view}
+          budget={budget}
+          {...(raise ? { raise } : {})}
+          {...(error ? { error } : {})}
+        />
+      }
       placement="bottom"
       allowedPlacements={['bottom', 'top']}
       sideAlign="end"

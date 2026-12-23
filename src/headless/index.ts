@@ -2076,6 +2076,7 @@ export {
   codexPlanUsage,
   planWindowChip,
   planWindowName,
+  planWindowNextReset,
   planWindowResetLabel,
   planWindowStatus,
 } from './utils/planWindowUsage'
@@ -2087,9 +2088,11 @@ export type {
   CodexRateLimitWindow,
   PlanWindowChipView,
   PlanWindowChipWindow,
+  PlanWindowLimitStatus,
   PlanWindowStatus,
   PlanWindowUsage,
 } from './utils/planWindowUsageTypes'
+export { usePlanWindowClock } from './hooks/usePlanWindowClock'
 export {
   canSendStuckHint,
   processParkStuckView,
@@ -4404,7 +4407,10 @@ export type {
   ProcessManagerBudgetView,
 } from './utils/processManagerBudgetViewTypes'
 export {
+  processManagerRaiseOffer,
+  processManagerRaisable,
   processManagerRaiseDraft,
+  processRunManagerRaisable,
   processManagerRaiseRows,
   processManagerRaisedLimits,
   processManagerSavesIn,
@@ -4417,6 +4423,7 @@ export type {
   ProcessManagerLimitsState,
   ProcessManagerLimitsTarget,
   ProcessManagerRaise,
+  ProcessManagerRaiseOffer,
   ProcessManagerRaiseRow,
 } from './utils/processManagerRaiseTypes'
 export { useRunManagerLimits, type UseRunManagerLimits } from './hooks/useRunManagerLimits'

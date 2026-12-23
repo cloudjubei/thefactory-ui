@@ -65,14 +65,14 @@ function Board() {
 /**
  * The plan-window chip on a phone: `?state=board` for every case, else the real run pipeline on a
  * case (`?state=codex-free`, `codex-paid`, `claude-allowed`, `claude-near`, `claude-reached`,
- * `cursor`).
+ * `expired`, `cursor`).
  */
 export const PLAN_WINDOW_VIEWS: NativeView[] = [
   {
     id: 'cli-plan-windows',
     title: 'CLI settings plan windows',
     render: (address) => (
-      <OnFixtures routes={planSettingsRoutes(address.get('state') === 'rejected')}>
+      <OnFixtures routes={planSettingsRoutes(address.get('state'))}>
         <CliConfigsProvider>
           <View style={{ width: 390, maxWidth: '100%' }}>
             <CliConfigForm planWindowNow={PERSISTED_PLAN_NOW} />

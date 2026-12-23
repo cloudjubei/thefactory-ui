@@ -93,7 +93,7 @@ describe('scopeMemoryChanged', () => {
     })
   })
 
-  it('makes an edited entry the person’s in its place, keeping its history and refs', () => {
+  it('makes an edited entry the person’s in its place, keeping its history and refs, and counts its change as just reported, as the save does', () => {
     const next = scopeMemoryChanged(
       base,
       { kind: 'edit', key: 'a', entry: { kind: 'fault', text: 'New words' } },
@@ -105,9 +105,20 @@ describe('scopeMemoryChanged', () => {
       text: 'New words',
       by: 'person',
       at: NOW - DAY,
+      lastAt: NOW,
       seen: 3,
       refs: ['run/r/stop/1'],
     })
+  })
+
+  it('keeps the author and recency of an entry an edit leaves as it was, as the save does', () => {
+    const reported = entry({ key: 'a', kind: 'decision', text: 'Same words', lastAt: NOW - 1000 })
+    const next = scopeMemoryChanged(
+      memory([reported]),
+      { kind: 'edit', key: 'a', entry: { kind: 'decision', text: ' Same words ' } },
+      NOW,
+    )
+    expect(next.entries[0]).toEqual(reported)
   })
 
   it('keeps an edit whose entry went meanwhile, as a new entry of the person’s', () => {
