@@ -56827,6 +56827,12 @@ export type BuiltQuery = {
   params: Array<unknown>
 }
 
+export type EntitySortIndexSql = {
+  name: string
+  create: string
+  reindex: string
+}
+
 export type ProbeResult =
   | {
       ok: true

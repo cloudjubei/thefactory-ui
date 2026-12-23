@@ -7,7 +7,15 @@ import type { CredentialCapture } from '../../src/headless/utils/credentialCaptu
 import type { Scene } from '../showcase/types'
 import { Dock } from './askRows'
 import { EndsLater } from './cliSignInEndsLater'
-import { cliSignInRoutes, type CliSignInEnding } from './cliSignInFixtures'
+import {
+  CLI_SIGN_IN_ANTIGRAVITY_BUILT,
+  CLI_SIGN_IN_ANTIGRAVITY_INSTALLING,
+  CLI_SIGN_IN_ANTIGRAVITY_MISSING,
+  cliSignInRoutes,
+  type CliSignInEnding,
+} from './cliSignInFixtures'
+import type { ListCliImageVersionsResponse } from '../../src/headless/api/generated/types.gen'
+import type { CliTool } from '../../src/headless/api'
 import { SHOWCASE_SIGN_IN_OPENER } from './signInSessionFixtures'
 import { Acted, OnFixtures, type SceneStep } from './onFixtures'
 
@@ -18,15 +26,20 @@ function Connected({
   ending = 'open',
   request,
   steps = [],
+  images,
   children,
 }: {
   ending?: CliSignInEnding
   request: StartCliAuthLoginData['body']
   steps?: readonly SceneStep[]
+  images?: ListCliImageVersionsResponse
   children: ReactNode
 }) {
   return (
-    <OnFixtures key={`${ending}-${steps.length}`} routes={cliSignInRoutes(ending)}>
+    <OnFixtures
+      key={`${ending}-${steps.length}-${request.cli}-${images?.images[0]?.state ?? 'default'}`}
+      routes={cliSignInRoutes(ending, images)}
+    >
       <CliConfigsProvider>
         <EndsLater ending={steps.length ? ending : 'open'} request={request}>
           <Acted steps={steps}>{children}</Acted>
@@ -38,6 +51,7 @@ function Connected({
 }
 
 const NEW_CLAUDE = { cli: 'claude-code' as const, label: 'Claude Code' }
+const NEW_ANTIGRAVITY = { cli: 'antigravity' as const, label: 'Antigravity' }
 const AGAIN_CLAUDE = {
   cli: 'claude-code' as const,
   label: 'Claude Code (work)',
@@ -54,15 +68,26 @@ const AUTHORIZE: SceneStep[] = [{ press: 'Authorize' }]
 const SIGN_IN_AGAIN: SceneStep[] = [{ press: 'Re-authenticate' }]
 const CARD_SIGN_IN: SceneStep[] = [{ press: 'Sign in' }]
 
-function AddLogin({ ending, pressed }: { ending?: CliSignInEnding; pressed?: boolean }) {
+function AddLogin({
+  ending,
+  pressed,
+  initialCli,
+  images,
+}: {
+  ending?: CliSignInEnding
+  pressed?: boolean
+  initialCli?: CliTool
+  images?: ListCliImageVersionsResponse
+}) {
   return (
     <Connected
-      request={NEW_CLAUDE}
+      request={initialCli === 'antigravity' ? NEW_ANTIGRAVITY : NEW_CLAUDE}
       {...(ending ? { ending } : {})}
       {...(pressed ? { steps: AUTHORIZE } : {})}
+      {...(images ? { images } : {})}
     >
       <div className="w-[480px] max-w-full rounded-lg border border-(--border-subtle) p-4">
-        <CliAddCredentialForm onClose={() => {}} />
+        <CliAddCredentialForm onClose={() => {}} {...(initialCli ? { initialCli } : {})} />
       </div>
     </Connected>
   )
@@ -146,6 +171,29 @@ export const CLI_SIGN_IN_SCENES: Scene[] = [
         description:
           'The backend refused the press; the form is back as it was, with the backend’s reason (the showcase’s stand-in can only refuse as not found).',
         render: () => <AddLogin pressed ending="refused" />,
+      },
+      {
+        id: 'antigravity',
+        title: 'Add an Antigravity login',
+        description: 'Antigravity is selected, its image is present, and Authorize starts sign-in.',
+        render: () => <AddLogin initialCli="antigravity" images={CLI_SIGN_IN_ANTIGRAVITY_BUILT} />,
+      },
+      {
+        id: 'missing',
+        title: 'Add a login: Antigravity is not installed',
+        description:
+          'Antigravity is selected and its image is not built. The form asks to install it before signing in.',
+        render: () => (
+          <AddLogin initialCli="antigravity" images={CLI_SIGN_IN_ANTIGRAVITY_MISSING} />
+        ),
+      },
+      {
+        id: 'installing',
+        title: 'Add a login: installing Antigravity',
+        description: 'Install is running; the form shows the image build progress.',
+        render: () => (
+          <AddLogin initialCli="antigravity" images={CLI_SIGN_IN_ANTIGRAVITY_INSTALLING} />
+        ),
       },
       {
         id: 'again',

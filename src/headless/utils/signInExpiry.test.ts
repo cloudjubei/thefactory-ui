@@ -41,6 +41,7 @@ describe('signInName', () => {
     expect(signInName('claude-code')).toBe('Claude')
     expect(signInName('codex')).toBe('Codex')
     expect(signInName('cursor-agent')).toBe('Cursor')
+    expect(signInName('antigravity')).toBe('Antigravity')
   })
 
   it('falls back to the CLI’s own label', () => {

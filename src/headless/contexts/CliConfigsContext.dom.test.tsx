@@ -7,6 +7,8 @@ import {
   listCliAuthCaches,
   listCliCapabilityScorecards,
   listCliImageVersions,
+  checkCliImageUpdates,
+  startCliImageUpdate,
   updateCliAuthCache,
 } from '../api/generated'
 import type { CliAgentSubscriptionWindowEntry } from '../api/generated'
@@ -15,16 +17,16 @@ import { CliConfigsProvider, useCliConfigs } from './CliConfigsContext'
 
 const auth = vi.hoisted(() => ({ token: 'test' as string | null }))
 const socket = vi.hoisted(() => {
-  const handlers = new Map<string, Set<() => void>>()
+  const handlers = new Map<string, Set<(data?: unknown) => void>>()
   return {
     handlers,
-    emit: (event: string) => handlers.get(event)?.forEach((h) => h()),
+    emit: (event: string, data?: unknown) => handlers.get(event)?.forEach((h) => h(data)),
   }
 })
 
 vi.mock('../api', () => {
   const ws = {
-    on: (event: string, handler: () => void) => {
+    on: (event: string, handler: (data?: unknown) => void) => {
       const set = socket.handlers.get(event) ?? new Set()
       socket.handlers.set(event, set)
       set.add(handler)
@@ -47,10 +49,14 @@ vi.mock('../api/generated', () => ({
   listCliAgentSubscriptionWindows: vi.fn(),
   listCliCapabilityScorecards: vi.fn(async () => ({ data: [] })),
   listCliImageVersions: vi.fn(async () => ({ data: { images: [], docker: 'missing' } })),
+  startCliImageUpdate: vi.fn(),
+  checkCliImageUpdates: vi.fn(async () => ({ data: { images: [], docker: 'missing' } })),
 }))
 
 const windows = vi.mocked(listCliAgentSubscriptionWindows)
 const imageVersions = vi.mocked(listCliImageVersions)
+const startUpdate = vi.mocked(startCliImageUpdate)
+const checkImages = vi.mocked(checkCliImageUpdates)
 const scorecards = vi.mocked(listCliCapabilityScorecards)
 const caches = vi.mocked(listCliAuthCaches)
 const update = vi.mocked(updateCliAuthCache)
@@ -504,5 +510,251 @@ describe("setting a sign-in's plan", () => {
     act(() => socket.emit('cli:auth-status-changed'))
     expect(changed).toHaveBeenCalledTimes(1)
     off()
+  })
+})
+
+describe('CLI image builds', () => {
+  const stale = {
+    cli: 'codex' as const,
+    image: 'factory/codex',
+    installed: '1.0.0',
+    latest: '2.0.0',
+    latestCheckedAt: '2026-12-21T00:00:00.000Z',
+    state: 'update-available' as const,
+  }
+  const building = {
+    ...stale,
+    state: 'updating' as const,
+    update: {
+      updateId: 'u1',
+      cli: 'codex' as const,
+      targetVersion: '2.0.0',
+      status: 'building' as const,
+      startedAt: '2026-12-21T00:00:00.000Z',
+      logTail: '',
+    },
+  }
+
+  beforeEach(() => {
+    vi.resetAllMocks()
+    caches.mockResolvedValue(response([credential]))
+    windows.mockResolvedValue(response([]))
+    imageVersions.mockResolvedValue(response({ images: [stale], docker: 'ok' }) as never)
+    checkImages.mockResolvedValue(response({ images: [stale], docker: 'ok' }) as never)
+    scorecards.mockResolvedValue(response([]) as never)
+  })
+
+  async function loaded() {
+    const hook = renderHook(useCliConfigs, { wrapper: CliConfigsProvider })
+    await waitFor(() => expect(hook.result.current.cliImageVersions).toEqual([stale]))
+    return hook
+  }
+
+  it('flips the row to building before the start request returns', async () => {
+    const started = deferred<AxiosResponse<{ updateId: string }>>()
+    startUpdate.mockReturnValueOnce(started.promise as never)
+    const { result } = await loaded()
+    let done!: Promise<string>
+    act(() => {
+      done = result.current.startCliImageBuild('codex')
+    })
+    expect(result.current.cliImageVersions[0]).toMatchObject({
+      state: 'updating',
+      update: { status: 'building', targetVersion: '2.0.0' },
+    })
+    expect(result.current.cliImageVersions[0]?.update?.phase).toBeUndefined()
+    await act(async () => {
+      started.resolve(response({ updateId: 'u1' }))
+      await done
+    })
+    expect(result.current.cliImageVersions[0]?.update?.updateId).toBe('u1')
+  })
+
+  it('puts the row back when the start request fails', async () => {
+    startUpdate.mockRejectedValueOnce(new Error('no docker'))
+    const { result } = await loaded()
+    await act(async () => {
+      await expect(result.current.startCliImageBuild('codex')).rejects.toThrow('no docker')
+    })
+    expect(result.current.cliImageVersions[0]).toEqual(stale)
+  })
+
+  it('applies phase, chunk, completed and error in place without a reload per event', async () => {
+    startUpdate.mockResolvedValueOnce(response({ updateId: 'u1' }) as never)
+    const { result } = await loaded()
+    const reads = imageVersions.mock.calls.length
+    await act(async () => {
+      await result.current.startCliImageBuild('codex')
+    })
+    expect(imageVersions.mock.calls.length).toBe(reads)
+
+    act(() =>
+      socket.emit('cli:image-update', {
+        updateId: 'u1',
+        cli: 'codex',
+        type: 'phase',
+        event: { updateId: 'u1', phase: 'verifying' },
+      }),
+    )
+    expect(result.current.cliImageVersions[0]?.update?.phase).toBe('verifying')
+
+    act(() =>
+      socket.emit('cli:image-update', {
+        updateId: 'u1',
+        cli: 'codex',
+        type: 'chunk',
+        event: { updateId: 'u1', chunk: 'Step 4/12\n' },
+      }),
+    )
+    expect(result.current.cliImageBuildOutput.u1).toBe('Step 4/12\n')
+    expect(imageVersions.mock.calls.length).toBe(reads)
+
+    act(() =>
+      socket.emit('cli:image-update', {
+        updateId: 'u1',
+        cli: 'codex',
+        type: 'completed',
+        event: { updateId: 'u1', installedVersion: '2.0.0' },
+      }),
+    )
+    expect(result.current.cliImageVersions[0]).toMatchObject({
+      state: 'up-to-date',
+      installed: '2.0.0',
+      update: { status: 'succeeded' },
+    })
+    expect(imageVersions.mock.calls.length).toBe(reads)
+  })
+
+  it('shows a build error in place', async () => {
+    startUpdate.mockResolvedValueOnce(response({ updateId: 'u1' }) as never)
+    const { result } = await loaded()
+    await act(async () => {
+      await result.current.startCliImageBuild('codex')
+    })
+    act(() =>
+      socket.emit('cli:image-update', {
+        updateId: 'u1',
+        cli: 'codex',
+        type: 'error',
+        event: { updateId: 'u1', error: 'verify failed' },
+      }),
+    )
+    expect(result.current.cliImageVersions[0]?.update).toMatchObject({
+      status: 'failed',
+      error: 'verify failed',
+    })
+  })
+
+  it('does not let a late or overtaken reload remove the building view', async () => {
+    const late = deferred<AxiosResponse<{ images: (typeof stale)[]; docker: 'ok' }>>()
+    const newer = deferred<AxiosResponse<{ images: (typeof building)[]; docker: 'ok' }>>()
+    const { result } = await loaded()
+    startUpdate.mockResolvedValueOnce(response({ updateId: 'u1' }) as never)
+    await act(async () => {
+      await result.current.startCliImageBuild('codex')
+    })
+    act(() =>
+      socket.emit('cli:image-update', {
+        updateId: 'u1',
+        cli: 'codex',
+        type: 'phase',
+        event: { updateId: 'u1', phase: 'promoting' },
+      }),
+    )
+
+    imageVersions.mockReturnValueOnce(late.promise as never)
+    act(() =>
+      socket.emit('cli:image-update', {
+        updateId: 'unknown',
+        cli: 'claude-code',
+        type: 'phase',
+        event: { updateId: 'unknown', phase: 'building' },
+      }),
+    )
+    imageVersions.mockReturnValueOnce(newer.promise as never)
+    act(() =>
+      socket.emit('cli:image-update', {
+        updateId: 'unknown-2',
+        cli: 'claude-code',
+        type: 'phase',
+        event: { updateId: 'unknown-2', phase: 'verifying' },
+      }),
+    )
+    await act(async () => {
+      late.resolve(response({ images: [stale], docker: 'ok' }))
+      await late.promise
+    })
+    expect(result.current.cliImageVersions[0]?.state).toBe('updating')
+    expect(result.current.cliImageVersions[0]?.update?.phase).toBe('promoting')
+
+    await act(async () => {
+      newer.resolve(
+        response({
+          images: [{ ...building, update: { ...building.update, phase: 'building' } }],
+          docker: 'ok',
+        }),
+      )
+      await newer.promise
+    })
+    expect(result.current.cliImageVersions[0]?.state).toBe('updating')
+    expect(result.current.cliImageVersions[0]?.update?.phase).toBe('promoting')
+  })
+
+  it('keeps at most one list reload in flight while events arrive', async () => {
+    const pending = deferred<AxiosResponse<{ images: (typeof building)[]; docker: 'ok' }>>()
+    const { result } = await loaded()
+    const reads = imageVersions.mock.calls.length
+    imageVersions.mockReturnValue(pending.promise as never)
+    act(() => {
+      socket.emit('cli:image-update', {
+        updateId: 'other',
+        cli: 'claude-code',
+        type: 'phase',
+        event: { updateId: 'other', phase: 'building' },
+      })
+      socket.emit('cli:image-update', {
+        updateId: 'other',
+        cli: 'claude-code',
+        type: 'chunk',
+        event: { updateId: 'other', chunk: 'a' },
+      })
+      socket.emit('cli:image-update', {
+        updateId: 'other',
+        cli: 'claude-code',
+        type: 'phase',
+        event: { updateId: 'other', phase: 'verifying' },
+      })
+    })
+    expect(imageVersions.mock.calls.length).toBe(reads + 1)
+    await act(async () => {
+      pending.resolve(response({ images: [building], docker: 'ok' }))
+      await pending.promise
+    })
+    expect(result.current.cliImagesLoading).toBe(false)
+  })
+
+  it('does not start an image check while a list reload is in flight', async () => {
+    const pending = deferred<AxiosResponse<{ images: (typeof building)[]; docker: 'ok' }>>()
+    const { result } = await loaded()
+    const reads = imageVersions.mock.calls.length
+    const checks = checkImages.mock.calls.length
+    imageVersions.mockReturnValue(pending.promise as never)
+    act(() => {
+      socket.emit('cli:image-update', {
+        updateId: 'other',
+        cli: 'claude-code',
+        type: 'phase',
+        event: { updateId: 'other', phase: 'building' },
+      })
+    })
+    expect(imageVersions.mock.calls.length).toBe(reads + 1)
+    act(() => {
+      void result.current.checkCliImages()
+    })
+    expect(checkImages.mock.calls.length).toBe(checks)
+    await act(async () => {
+      pending.resolve(response({ images: [building], docker: 'ok' }))
+      await pending.promise
+    })
   })
 })

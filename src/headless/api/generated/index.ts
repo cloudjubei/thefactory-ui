@@ -2728,6 +2728,7 @@ export type {
   EntityPatch,
   EntitySearchMatchMode,
   EntitySort,
+  EntitySortIndexSql,
   EntityWithScore,
   EscalationReport,
   EscalationTransition,

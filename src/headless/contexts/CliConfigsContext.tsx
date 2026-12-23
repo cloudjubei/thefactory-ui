@@ -40,27 +40,17 @@ import { useUsageChangeBroadcasts } from '../hooks/useUsageChangeBroadcasts'
 import { CLI_AUTH_STATUS_EVENT } from '../utils/credentialStoreEventConstants'
 import { USAGE_CLI_BROADCASTS } from '../utils/usagePageConstants'
 import { useOnWsReopen } from '../hooks/useOnWsReopen'
+import {
+  applyCliImageUpdateEvent,
+  mergeCliImageReload,
+  optimisticCliImageBuild,
+  pendingCliImageUpdateId,
+} from '../utils/cliImageView'
+import type { CliImageUpdateEvent } from '../utils/cliImageViewTypes'
 
 export type CliImageVersion = ListCliImageVersionsResponse['images'][number]
 
-/** `cli:image-update` WS payload. Mirrors the backend's CliImageUpdateData union. */
-export type CliImageUpdatePhase = NonNullable<NonNullable<CliImageVersion['update']>['phase']>
-
-export type CliImageUpdateEvent =
-  | { updateId: string; cli: string; type: 'chunk'; event: { updateId: string; chunk: string } }
-  | {
-      updateId: string
-      cli: string
-      type: 'phase'
-      event: { updateId: string; phase: CliImageUpdatePhase }
-    }
-  | {
-      updateId: string
-      cli: string
-      type: 'completed'
-      event: { updateId: string; installedVersion: string }
-    }
-  | { updateId: string; cli: string; type: 'error'; event: { updateId: string; error: string } }
+export type { CliImageUpdateEvent }
 
 const CLI_IMAGE_UPSTREAM_TTL_MS = 6 * 60 * 60 * 1000
 import { enabledClis as deriveEnabledClis, groupCachesByCli } from '../utils/cliRunner'
@@ -508,23 +498,79 @@ export function CliConfigsProvider({ children }: CliConfigsProviderProps) {
   const [cliImagesLoading, setCliImagesLoading] = useState(true)
   const upstreamCheckedRef = useRef(false)
 
-  const refreshCliImages = useCallback(async () => {
-    const { data } = await listCliImageVersions({ throwOnError: false })
-    if (!data) return undefined
-    setCliImageVersions(data.images)
+  const cliImageVersionsRef = useRef(cliImageVersions)
+  const imagesReloadSeqRef = useRef(0)
+  const imagesReloadAppliedRef = useRef(0)
+  const imagesReloadInFlightRef = useRef<Promise<ListCliImageVersionsResponse | undefined> | null>(
+    null,
+  )
+  const imagesReloadQueuedRef = useRef(false)
+
+  const applyCliImageList = useCallback((data: ListCliImageVersionsResponse, seq: number) => {
+    if (seq < imagesReloadAppliedRef.current) return
+    imagesReloadAppliedRef.current = seq
+    setCliImageVersions((held) => {
+      const next = mergeCliImageReload(held, data.images)
+      cliImageVersionsRef.current = next
+      return next
+    })
     setCliImageDocker(data.docker)
-    return data
   }, [])
 
-  const checkCliImages = useCallback(async (cli?: CliTool) => {
-    const { data } = await checkCliImageUpdates({
-      body: cli ? { cli } : {},
-      throwOnError: false,
-    })
-    if (!data) return
-    setCliImageVersions(data.images)
-    setCliImageDocker(data.docker)
-  }, [])
+  const refreshCliImages = useCallback(async () => {
+    if (imagesReloadInFlightRef.current) {
+      imagesReloadQueuedRef.current = true
+      return imagesReloadInFlightRef.current
+    }
+    const run = (async () => {
+      const seq = ++imagesReloadSeqRef.current
+      const answered = await listCliImageVersions({ throwOnError: false })
+      const data = answered?.data
+      if (!data) return undefined
+      applyCliImageList(data, seq)
+      return data
+    })()
+    imagesReloadInFlightRef.current = run
+    try {
+      return await run
+    } finally {
+      if (imagesReloadInFlightRef.current === run) imagesReloadInFlightRef.current = null
+      if (imagesReloadQueuedRef.current) {
+        imagesReloadQueuedRef.current = false
+        void refreshCliImages()
+      }
+    }
+  }, [applyCliImageList])
+
+  const checkCliImages = useCallback(
+    async (cli?: CliTool) => {
+      while (imagesReloadInFlightRef.current) {
+        await imagesReloadInFlightRef.current
+      }
+      const run = (async () => {
+        const seq = ++imagesReloadSeqRef.current
+        const answered = await checkCliImageUpdates({
+          body: cli ? { cli } : {},
+          throwOnError: false,
+        })
+        const data = answered?.data
+        if (!data) return undefined
+        applyCliImageList(data, seq)
+        return data
+      })()
+      imagesReloadInFlightRef.current = run
+      try {
+        await run
+      } finally {
+        if (imagesReloadInFlightRef.current === run) imagesReloadInFlightRef.current = null
+        if (imagesReloadQueuedRef.current) {
+          imagesReloadQueuedRef.current = false
+          void refreshCliImages()
+        }
+      }
+    },
+    [applyCliImageList, refreshCliImages],
+  )
 
   // Signed out there is no backend to answer: a page drawn without one (the showcase) would get its
   // own HTML back as the image list.
@@ -555,79 +601,84 @@ export function CliConfigsProvider({ children }: CliConfigsProviderProps) {
 
   // While any image is building, poll — a silent build (e.g. codex's npm install emits nothing early)
   // produces no `cli:image-update` chunks, so without this the chip never leaves its pre-build state.
+  // Depend on whether a build is running, not on the row list, so a phase or chunk does not reset the timer.
+  const cliImageBuilding = cliImageVersions.some((row) => row.state === 'updating')
   useEffect(() => {
-    if (!cliImageVersions.some((row) => row.state === 'updating')) return
+    if (!cliImageBuilding) return
     const id = setInterval(() => void refreshCliImages(), 3000)
     return () => clearInterval(id)
-  }, [cliImageVersions, refreshCliImages])
+  }, [cliImageBuilding, refreshCliImages])
 
-  const startCliImageBuild = useCallback(
-    async (cli: CliTool, version?: string) => {
+  useEffect(() => {
+    cliImageVersionsRef.current = cliImageVersions
+  }, [cliImageVersions])
+
+  const startCliImageBuild = useCallback(async (cli: CliTool, version?: string) => {
+    const previous = cliImageVersionsRef.current.find((row) => row.cli === cli)
+    const startedAt = new Date().toISOString()
+    // Flip the row in the same turn as the click, before the start request is sent.
+    if (previous) {
+      const optimistic = cliImageVersionsRef.current.map((row) =>
+        row.cli === cli ? optimisticCliImageBuild(row, startedAt, version) : row,
+      )
+      cliImageVersionsRef.current = optimistic
+      setCliImageVersions(optimistic)
+    }
+    try {
       const { data } = await startCliImageUpdate({
         body: { cli, ...(version ? { version } : {}) },
         throwOnError: true,
       })
       const updateId = (data as { updateId: string }).updateId
-      // Optimistically reflect the build so the chip flips to "Building…" immediately, even before
-      // the first refresh lands; the poll above then keeps it current until the build finishes.
-      setCliImageVersions((prev) =>
-        prev.map((row) =>
-          row.cli === cli
-            ? {
-                ...row,
-                state: 'updating',
-                update: {
-                  updateId,
-                  cli,
-                  targetVersion: version ?? row.latest ?? '',
-                  status: 'building',
-                  startedAt: new Date().toISOString(),
-                  logTail: '',
-                },
-              }
+      setCliImageVersions((prev) => {
+        const next = prev.map((row) =>
+          row.cli === cli && row.update?.status === 'building'
+            ? { ...row, state: 'updating' as const, update: { ...row.update, updateId } }
             : row,
-        ),
-      )
-      await refreshCliImages()
+        )
+        cliImageVersionsRef.current = next
+        return next
+      })
+      setCliImageBuildOutput((prev) => {
+        const pendingId = previous ? pendingCliImageUpdateId(cli) : undefined
+        if (!pendingId || prev[pendingId] === undefined) return prev
+        const { [pendingId]: pendingOutput, ...rest } = prev
+        return { ...rest, [updateId]: (rest[updateId] ?? '') + pendingOutput }
+      })
       return updateId
-    },
-    [refreshCliImages],
-  )
+    } catch (err) {
+      if (previous) {
+        setCliImageVersions((prev) => {
+          const next = prev.map((row) => (row.cli === cli ? previous : row))
+          cliImageVersionsRef.current = next
+          return next
+        })
+      }
+      throw err
+    }
+  }, [])
 
-  const seenBuildIdsRef = useRef<Set<string>>(new Set())
-  const cliImageVersionsRef = useRef(cliImageVersions)
-  cliImageVersionsRef.current = cliImageVersions
   useEffect(
     () =>
       ws.on<CliImageUpdateEvent>('cli:image-update', (data) => {
+        if (!data) return
         if (data.type === 'chunk') {
           setCliImageBuildOutput((prev) => ({
             ...prev,
             [data.updateId]: (prev[data.updateId] ?? '') + data.event.chunk,
           }))
-          // First output for a build (possibly started in another tab/session): pull the state
-          // so the chip flips to "Building…" even if the local optimistic path never ran.
-          if (!seenBuildIdsRef.current.has(data.updateId)) {
-            seenBuildIdsRef.current.add(data.updateId)
-            void refreshCliImages()
-          }
+        }
+        const applied = applyCliImageUpdateEvent(
+          cliImageVersionsRef.current,
+          data,
+          new Date().toISOString(),
+        )
+        if (!applied.known) {
+          void refreshCliImages()
           return
         }
-        if (data.type === 'phase') {
-          if (!cliImageVersionsRef.current.some((row) => row.update?.updateId === data.updateId)) {
-            void refreshCliImages()
-            return
-          }
-          setCliImageVersions((prev) =>
-            prev.map((row) =>
-              row.update?.updateId === data.updateId
-                ? { ...row, update: { ...row.update, phase: data.event.phase } }
-                : row,
-            ),
-          )
-          return
-        }
-        void refreshCliImages()
+        cliImageVersionsRef.current = applied.rows
+        setCliImageVersions(applied.rows)
       }),
     [ws, refreshCliImages],
   )
@@ -696,6 +747,12 @@ export function CliConfigsProvider({ children }: CliConfigsProviderProps) {
       cachedLiveModels,
       probeLive,
       probeCapability,
+      cliImageVersions,
+      cliImageDocker,
+      checkCliImages,
+      startCliImageBuild,
+      cliImageBuildOutput,
+      cliImagesLoading,
       capabilityScorecards,
       checkAuth,
       refresh,

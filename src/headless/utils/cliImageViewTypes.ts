@@ -46,3 +46,20 @@ export interface CliImageBuildStepView extends CliImageBuildStep {
   /** The stage's label, or "Starting…" for the first stage before any stage starts. */
   text: string
 }
+
+/** `cli:image-update` WS payload. Mirrors the backend's CliImageUpdateData union. */
+export type CliImageUpdateEvent =
+  | { updateId: string; cli: string; type: 'chunk'; event: { updateId: string; chunk: string } }
+  | {
+      updateId: string
+      cli: string
+      type: 'phase'
+      event: { updateId: string; phase: CliImageBuildPhase }
+    }
+  | {
+      updateId: string
+      cli: string
+      type: 'completed'
+      event: { updateId: string; installedVersion: string }
+    }
+  | { updateId: string; cli: string; type: 'error'; event: { updateId: string; error: string } }

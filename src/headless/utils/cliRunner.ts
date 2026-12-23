@@ -77,6 +77,9 @@ export function cliAssistantTextFromEntry(entry: CliRunTranscriptEntry): string 
   if (entry.kind !== 'assistant') return ''
   const payload = entry.payload
   if (!payload || typeof payload !== 'object') return ''
+  // Antigravity: a `step_update` of `agent_response` carries the fragment on `text_delta`.
+  const agy = payload as { text_delta?: unknown }
+  if (typeof agy.text_delta === 'string') return agy.text_delta
   // Codex: an `agent_message` item carries the text on `payload.item.text`.
   const item = (payload as { item?: { type?: unknown; text?: unknown } }).item
   if (
@@ -124,6 +127,8 @@ function safeTranscriptJson(v: unknown): string {
 export function cliToolNameFromEntry(entry: CliRunTranscriptEntry): string | undefined {
   const root = asTranscriptRecord(entry.payload)
   if (!root) return undefined
+  const agyName = antigravityToolName(root)
+  if (agyName) return agyName
   if (typeof root.name === 'string') return root.name
   const item = asTranscriptRecord(root.item)
   // Codex MCP tool: the real tool name is `item.tool`, not the `mcp_tool_call` type.
@@ -307,6 +312,47 @@ function mcpEnvelopeEcho(envelope: Record<string, unknown>): Record<string, unkn
   return isMcpEcho(nested) ? (nested as Record<string, unknown>) : envelope
 }
 
+function antigravityToolName(payload: Record<string, unknown>): string | undefined {
+  if (typeof payload.tool_name === 'string' && payload.tool_name.length > 0)
+    return payload.tool_name
+  const info = asTranscriptRecord(payload.tool_info)
+  return typeof info?.name === 'string' && info.name.length > 0 ? info.name : undefined
+}
+
+function antigravityStepIndex(payload: Record<string, unknown> | undefined): string | undefined {
+  if (!payload) return undefined
+  const index = payload.step_index
+  if (typeof index === 'number' && Number.isFinite(index)) return String(index)
+  return typeof index === 'string' && index.length > 0 ? index : undefined
+}
+
+function isAntigravityPayload(payload: Record<string, unknown> | undefined): boolean {
+  if (!payload) return false
+  return (
+    payload.event === 'step_update' ||
+    payload.step_type != null ||
+    payload.tool_name != null ||
+    payload.tool_info != null ||
+    payload.text_delta != null
+  )
+}
+
+/** The runner stores each `text_delta` as `{kind, payload}` and never sets `streaming`. */
+function isAntigravityAssistantDelta(entry: CliRunTranscriptEntry): boolean {
+  if (entry.kind !== 'assistant') return false
+  const payload = asTranscriptRecord(entry.payload)
+  return typeof payload?.text_delta === 'string'
+}
+
+/** The runner classifies a tool step with status ERROR as `tool-call`, not `tool-result`. */
+function isAntigravityFailedToolCall(entry: CliRunTranscriptEntry): boolean {
+  if (entry.kind !== 'tool-call') return false
+  const payload = asTranscriptRecord(entry.payload)
+  if (!isAntigravityPayload(payload)) return false
+  const status = asString(payload?.status)?.toUpperCase() ?? asString(payload?.state)?.toUpperCase()
+  return status === 'ERROR'
+}
+
 function extractCliToolCall(entry: CliRunTranscriptEntry): ExtractedCall {
   const p = asTranscriptRecord(entry.payload)
   // MCP tool call (any CLI): the envelope names the real tool — read it wherever
@@ -404,6 +450,19 @@ function extractCliToolCall(entry: CliRunTranscriptEntry): ExtractedCall {
           input: b.input,
         }
       }
+    }
+  }
+  // Antigravity: ACTIVE `step_update` with `tool_name` / `tool_info.parameters`,
+  // paired to the DONE result by `step_index`. `call_mcp_tool` stays that name
+  // unless the payload already matched the MCP envelope above.
+  if (isAntigravityPayload(p)) {
+    const info = asTranscriptRecord(p?.tool_info)
+    const name = (p && antigravityToolName(p)) ?? 'tool'
+    return {
+      toolName: cleanCliToolName(name),
+      origin: classifyToolOrigin(name),
+      toolCallId: antigravityStepIndex(p),
+      input: info?.parameters ?? info?.args,
     }
   }
   // Generic / flat MCP envelope: { name, args, toolCallId, providerIdentifier, toolName }.
@@ -608,6 +667,22 @@ function extractCliToolResult(entry: CliRunTranscriptEntry): ExtractedResult {
       }
     }
   }
+  // Antigravity DONE/ERROR `step_update`: output is success, `tool_info.error`
+  // or state ERROR is a failure. Pair with the ACTIVE call by `step_index`.
+  if (isAntigravityPayload(p)) {
+    const info = asTranscriptRecord(p?.tool_info)
+    const status = asString(p?.status)?.toUpperCase() ?? asString(p?.state)?.toUpperCase()
+    const errored = info?.error != null || status === 'ERROR'
+    const name = p ? antigravityToolName(p) : undefined
+    return {
+      ...(name !== undefined ? { toolName: cleanCliToolName(name) } : {}),
+      origin: classifyToolOrigin(name),
+      toolCallId: antigravityStepIndex(p),
+      ...(info?.parameters !== undefined ? { input: info.parameters } : {}),
+      result: errored ? (info?.error ?? info?.output ?? null) : (info?.output ?? null),
+      resultType: errored ? 'errored' : 'success',
+    }
+  }
   // Generic / flat MCP envelope: a `{ success|error: { content } }` block (with
   // an optional top-level id) that we unwrap to the tool's structured result.
   const unwrapped = unwrapCursorResult(p?.result ?? entry.payload)
@@ -778,7 +853,8 @@ export function normalizeCliTranscript(entries: CliRunTranscriptEntry[]): CliTra
     // Two agents stream at once when a subagent runs, so nothing coalesces
     // across the agent that wrote it.
     const parent = cliParentToolCallId(entry)
-    switch (entry.kind) {
+    const kind = isAntigravityFailedToolCall(entry) ? 'tool-result' : entry.kind
+    switch (kind) {
       case 'assistant': {
         // Reasoning streams in chunks exactly like prose does, so it is coalesced
         // the same way — otherwise one thought renders as a column of a dozen
@@ -791,9 +867,11 @@ export function normalizeCliTranscript(entries: CliRunTranscriptEntry[]): CliTra
         // bubble that fills in live, not a run of tiny ones. `streaming` is the
         // producer saying which this is — guessing from adjacency alone also
         // welded two of claude-code's separate WHOLE replies into one bubble.
+        // Antigravity's runner stores each `text_delta` without that flag, so
+        // those fragments join on the payload shape instead.
         const last = steps[steps.length - 1]
         if (
-          entry.streaming === true &&
+          (entry.streaming === true || isAntigravityAssistantDelta(entry)) &&
           last &&
           last.kind === 'assistant' &&
           last.parentToolCallId === parent
@@ -1260,6 +1338,7 @@ export function cliLabel(cli?: string | null): string {
     'claude-code': 'Claude Code',
     'cursor-agent': 'Cursor',
     codex: 'Codex',
+    antigravity: 'Antigravity',
   }
   return map[cli] ?? cli
 }
@@ -1270,6 +1349,7 @@ export function cliDotColor(cli?: string | null): string {
     'claude-code': '#D97757',
     codex: '#8E8E93',
     'cursor-agent': '#000000',
+    antigravity: '#4285F4',
   }
   return (cli && map[cli]) || '#8E8E93'
 }

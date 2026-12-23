@@ -46,6 +46,7 @@ const CLI_LABELS: Record<string, string> = {
   'claude-code': 'Claude Code',
   'cursor-agent': 'Cursor Agent',
   codex: 'Codex',
+  antigravity: 'Antigravity',
 }
 
 function cliLabel(cli: string): string {

@@ -859,9 +859,12 @@ describe('fakeBackendRoutes', () => {
   })
 
   it('keeps provider billing keys: refused with the provider’s words, saved, read on Usage, removed', () => {
-    expect(get('/api/v1/usage', 'scope=all&range=30d').body).toMatchObject({
-      providerBilling: [{ id: 'none:anthropic', state: 'none' }],
-    })
+    expect(
+      (get('/api/v1/usage', 'scope=all&range=30d').body as { providerBilling: unknown[] })
+        .providerBilling,
+    ).toEqual(
+      expect.arrayContaining([expect.objectContaining({ id: 'none:anthropic', state: 'none' })]),
+    )
     const refused = post('/api/v1/usage/provider-billing-keys', {
       provider: 'anthropic',
       key: 'nope',
@@ -874,9 +877,12 @@ describe('fakeBackendRoutes', () => {
       post('/api/v1/usage/provider-billing-keys', { provider: 'anthropic', key: 'fake-admin-1' })
         .body,
     ).toMatchObject({ id: 'key-anthropic', state: 'saved' })
-    expect(get('/api/v1/usage', 'scope=all&range=30d').body).toMatchObject({
-      providerBilling: [{ id: 'key-anthropic', state: 'saved' }],
-    })
+    expect(
+      (get('/api/v1/usage', 'scope=all&range=30d').body as { providerBilling: unknown[] })
+        .providerBilling,
+    ).toEqual(
+      expect.arrayContaining([expect.objectContaining({ id: 'key-anthropic', state: 'saved' })]),
+    )
     expect(post('/api/v1/usage/provider-billing-keys/key-anthropic/pull', {}).status).toBe(200)
     expect(get('/api/v1/usage/provider-billing-keys').body).toHaveLength(1)
   })
@@ -887,9 +893,11 @@ describe('fakeBackendRoutes', () => {
     expect(patch(`/api/v1/cli-auth-caches/${id}`, { plan }).body).toMatchObject({ id, plan })
     const covered = patch(`/api/v1/cli-auth-caches/${id}`, { coverFrom: '2026-09-01' })
     expect(covered.body).toMatchObject({ id, plan: { ...plan, coveredFrom: '2026-09-01' } })
-    expect(get('/api/v1/cli-auth-caches').body).toEqual([
-      expect.objectContaining({ id, plan: { ...plan, coveredFrom: '2026-09-01' } }),
-    ])
+    expect(get('/api/v1/cli-auth-caches').body).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id, plan: { ...plan, coveredFrom: '2026-09-01' } }),
+      ]),
+    )
     expect(patch('/api/v1/cli-auth-caches/nope', { coverFrom: '2026-09-01' }).status).toBe(404)
   })
 

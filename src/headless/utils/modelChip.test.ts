@@ -92,6 +92,21 @@ describe('modelChipLabel', () => {
     )
   })
 
+  it('names Antigravity and keeps the Gemini 4 Hydrogen label', () => {
+    expect(
+      modelChipLabel({
+        useCli: true,
+        activeCli: 'antigravity',
+        model: 'gemini-4-hydrogen-medium',
+        cliModels: [{ id: 'gemini-4-hydrogen-medium', label: 'Gemini 4 Hydrogen' }],
+      }),
+    ).toEqual({
+      provider: 'Antigravity',
+      model: 'Gemini 4 Hydrogen',
+      title: 'Antigravity · Gemini 4 Hydrogen',
+    })
+  })
+
   it('invites a choice when an editable chip has nothing to show', () => {
     expect(modelChipLabel({ editable: true })).toEqual({
       provider: 'Select',
@@ -210,6 +225,23 @@ describe('chatChipCliSelection', () => {
       selectedCli: null,
       selectedCliModelId: undefined,
       credentialId: undefined,
+    })
+  })
+
+  it('picks Antigravity at the server default Hydrogen model', () => {
+    expect(
+      chatChipCliSelection({
+        ...clis,
+        overrideCli: 'antigravity',
+        defaultModel: {
+          ...clis.defaultModel,
+          antigravity: 'gemini-4-hydrogen-medium',
+        },
+      }),
+    ).toMatchObject({
+      useCli: true,
+      selectedCli: 'antigravity',
+      selectedCliModelId: 'gemini-4-hydrogen-medium',
     })
   })
 })

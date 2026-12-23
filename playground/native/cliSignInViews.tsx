@@ -9,7 +9,14 @@ import CredentialCaptureCard from '../../src/native/compound/chat/CredentialCapt
 import SignInSessionScreen from '../../src/native/compound/signIn/SignInSessionScreen'
 import { useNativeTheme } from '../../src/native/hooks/useNativeTheme'
 import { EndsLater } from '../scenes/cliSignInEndsLater'
-import { cliSignInRoutes, type CliSignInEnding } from '../scenes/cliSignInFixtures'
+import {
+  CLI_SIGN_IN_ANTIGRAVITY_BUILT,
+  CLI_SIGN_IN_ANTIGRAVITY_INSTALLING,
+  CLI_SIGN_IN_ANTIGRAVITY_MISSING,
+  cliSignInRoutes,
+  type CliSignInEnding,
+} from '../scenes/cliSignInFixtures'
+import type { ListCliImageVersionsResponse } from '../../src/headless/api/generated/types.gen'
 import { Acted, OnFixtures, type SceneStep } from '../scenes/onFixtures'
 import type { NativeView } from './views'
 
@@ -38,6 +45,21 @@ const PLACES: Record<string, Place> = {
     press: 'Authorize',
     render: () => <CliAddCredentialForm onClose={noop} />,
   },
+  antigravity: {
+    request: { cli: 'antigravity', label: 'Antigravity' },
+    press: 'Authorize',
+    render: () => <CliAddCredentialForm onClose={noop} initialCli="antigravity" />,
+  },
+  missing: {
+    request: { cli: 'antigravity', label: 'Antigravity' },
+    press: 'Install',
+    render: () => <CliAddCredentialForm onClose={noop} initialCli="antigravity" />,
+  },
+  installing: {
+    request: { cli: 'antigravity', label: 'Antigravity' },
+    press: 'Install',
+    render: () => <CliAddCredentialForm onClose={noop} initialCli="antigravity" />,
+  },
   again: {
     request: { cli: 'claude-code', label: 'Claude Code (work)', credentialId: 'claude-work' },
     press: 'Re-authenticate',
@@ -53,6 +75,12 @@ const PLACES: Record<string, Place> = {
     press: 'Sign in',
     render: () => <CredentialCaptureCard capture={CARD} onSubmit={never} onCancel={never} />,
   },
+}
+
+const PLACE_IMAGES: Record<string, ListCliImageVersionsResponse> = {
+  antigravity: CLI_SIGN_IN_ANTIGRAVITY_BUILT,
+  missing: CLI_SIGN_IN_ANTIGRAVITY_MISSING,
+  installing: CLI_SIGN_IN_ANTIGRAVITY_INSTALLING,
 }
 
 const ENDINGS: Record<string, CliSignInEnding> = {
@@ -86,7 +114,10 @@ function CliSignIn({ address }: { address: URLSearchParams }) {
   const ending = how ? (ENDINGS[how] ?? 'open') : 'open'
   const steps: SceneStep[] = how ? [{ press: place.press }] : []
   return (
-    <OnFixtures key={address.get('state') ?? 'add'} routes={cliSignInRoutes(ending)}>
+    <OnFixtures
+      key={address.get('state') ?? 'add'}
+      routes={cliSignInRoutes(ending, PLACE_IMAGES[where])}
+    >
       <CliConfigsProvider>
         <EndsLater ending={how ? ending : 'open'} request={place.request}>
           <Phone>
