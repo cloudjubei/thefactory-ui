@@ -72,6 +72,8 @@ import {
   processRunModelChipView,
   processRunManagerLine,
   processBaseMovedView,
+  processManagerRaiseOffer,
+  processRunManagerRaisable,
   processRunManagerView,
   processRunPersonEnding,
   processRunStopHolderOf,
@@ -881,7 +883,10 @@ function ProcessPipelineAt({
                   manager: {
                     view: managerView,
                     budget: processManagerBudgetView(run, managerLimits.raised),
-                    ...(managerLimits.raise ? { raise: managerLimits.raise } : {}),
+                    ...processManagerRaiseOffer(
+                      managerLimits.raise,
+                      processRunManagerRaisable(run),
+                    ),
                   },
                 }
               : {})}
@@ -1435,6 +1440,7 @@ export function RunHead({
     view: ProcessRunManagerView
     budget: ProcessManagerBudgetView
     raise?: ProcessManagerRaise
+    error?: string
   }
   reportText?: string
   /** The whole run tree's chat: open it, and whether it has news. */
@@ -1552,6 +1558,7 @@ export function RunHead({
                 view={manager.view}
                 budget={manager.budget}
                 {...(manager.raise ? { raise: manager.raise } : {})}
+                {...(manager.error ? { error: manager.error } : {})}
               />
             ) : null}
             <RunModelControl view={modelView} {...(model?.chip ? { chip: model.chip } : {})} />

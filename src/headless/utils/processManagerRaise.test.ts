@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest'
 import type { ProcessManagerLimits } from 'thefactory-tools/types'
 
 import {
+  processManagerRaiseOffer,
+  processManagerRaisable,
+  processRunManagerRaisable,
   processManagerRaiseDraft,
   processManagerSavesIn,
   processManagerRaiseRows,
@@ -124,5 +127,56 @@ describe('processManagerSavesIn', () => {
     expect(
       processManagerSavesIn({ scope: { kind: 'project', projectId: 'gone' } }, undefined, names),
     ).toBeUndefined()
+  })
+})
+
+describe('processManagerRaisable', () => {
+  it.each(['running', 'parked', 'pending'] as const)('offers a raise on a %s run', (status) => {
+    expect(processManagerRaisable({ status })).toBe(true)
+  })
+
+  it.each(['succeeded', 'failed', 'cancelled'] as const)(
+    'offers none once a run or a group run %s, as the host refuses it',
+    (status) => {
+      expect(processManagerRaisable({ status })).toBe(false)
+    },
+  )
+})
+
+describe('processRunManagerRaisable', () => {
+  it('offers a raise on a top-level run until it ends', () => {
+    expect(processRunManagerRaisable({ status: 'parked' })).toBe(true)
+    expect(processRunManagerRaisable({ status: 'succeeded' })).toBe(false)
+  })
+
+  it('offers a raise on a nested or variant run whatever its own status, as the host judges its top-level run', () => {
+    expect(processRunManagerRaisable({ status: 'succeeded', parentRunId: 'root' })).toBe(true)
+    expect(processRunManagerRaisable({ status: 'running', parentRunId: 'root' })).toBe(true)
+  })
+})
+
+describe('processManagerRaiseOffer', () => {
+  const raise = (error: string | null) => ({
+    apply: async () => true,
+    applying: false,
+    error,
+  })
+
+  it('offers Raise limits while the run takes a raise, with the last refusal beside it', () => {
+    const live = raise('Not now.')
+    expect(processManagerRaiseOffer(live, true)).toEqual({ raise: live, error: 'Not now.' })
+    const clean = raise(null)
+    expect(processManagerRaiseOffer(clean, true)).toEqual({ raise: clean })
+  })
+
+  it('keeps a refusal’s reason in view once the run has ended, with no Raise limits', () => {
+    expect(
+      processManagerRaiseOffer(
+        raise('This run has ended: its manager limits can no longer be raised.'),
+        false,
+      ),
+    ).toEqual({ error: 'This run has ended: its manager limits can no longer be raised.' })
+    expect(processManagerRaiseOffer(raise(null), false)).toEqual({})
+    expect(processManagerRaiseOffer(undefined, true)).toEqual({})
   })
 })

@@ -1,7 +1,9 @@
+import { PROCESS_RUN_TERMINAL_STATUSES } from 'thefactory-tools/constants'
 import type {
   ProcessManagerLimitKey,
   ProcessManagerLimits,
   ProcessRun,
+  ProcessRunStatus,
 } from 'thefactory-tools/types'
 
 import { processManagerLimitAmount } from './processManagerBudgetView'
@@ -10,10 +12,51 @@ import {
   PROCESS_MANAGER_LIMITS_COPY,
   PROCESS_MANAGER_LIMIT_STEPS,
 } from './processManagerRaiseConstants'
-import type { ProcessManagerRaiseRow } from './processManagerRaiseTypes'
+import type {
+  ProcessManagerRaise,
+  ProcessManagerRaiseOffer,
+  ProcessManagerRaiseRow,
+} from './processManagerRaiseTypes'
 
 function floorOf(budget: ProcessManagerBudgetView, key: ProcessManagerLimitKey): number {
   return Math.max(budget.limits[key], budget.used[key])
+}
+
+/**
+ * Whether a top-level run's or a group run's manager limits can still be raised
+ * from its Manager chip: never once it ended, which the host refuses for the
+ * run it judges. Pure.
+ */
+export function processManagerRaisable(run: { status: ProcessRunStatus }): boolean {
+  return !PROCESS_RUN_TERMINAL_STATUSES.includes(run.status)
+}
+
+/**
+ * What a Manager chip is handed of its limits store: Raise limits while the
+ * run it judges takes a raise, and the last refusal's reason whether or not it
+ * still does — a raise refused because the run ended as it was sent keeps
+ * saying why. Pure.
+ */
+export function processManagerRaiseOffer(
+  raise: ProcessManagerRaise | undefined,
+  raisable: boolean,
+): ProcessManagerRaiseOffer {
+  return {
+    ...(raise && raisable ? { raise } : {}),
+    ...(raise?.error ? { error: raise.error } : {}),
+  }
+}
+
+/**
+ * Whether a process run's Manager chip offers Raise limits: a top-level run's
+ * until it ends; a nested or variant run's always, since the host judges its
+ * top-level run, whose manager keeps the limits, and says why when it refuses.
+ * Pure.
+ */
+export function processRunManagerRaisable(
+  run: Pick<ProcessRun, 'status' | 'parentRunId'>,
+): boolean {
+  return run.parentRunId !== undefined || processManagerRaisable(run)
 }
 
 /** The Raise limits form as it opens: the limits the manager works to now. Pure. */

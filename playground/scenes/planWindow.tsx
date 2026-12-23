@@ -103,20 +103,14 @@ function heldSettingsRoutes() {
   return { routes: { ...routes, [SUBSCRIPTION_WINDOWS_ROUTE]: () => pending }, release }
 }
 
-function Settings({
-  rejected = false,
-  pending = false,
-}: {
-  rejected?: boolean
-  pending?: boolean
-}) {
+function Settings({ state, pending = false }: { state?: string; pending?: boolean }) {
   const [held] = useState(() => (pending ? heldSettingsRoutes() : undefined))
   const [released, setReleased] = useState(false)
   // Spread the optional clock across both refs: the base form does not accept it,
   // and does not render plan windows. Neither build needs a global clock override.
   const clock = { planWindowNow: PERSISTED_PLAN_NOW }
   return (
-    <OnFixtures routes={held?.routes ?? planSettingsRoutes(rejected)}>
+    <OnFixtures routes={held?.routes ?? planSettingsRoutes(state)}>
       <CliConfigsProvider>
         <div className="w-full max-w-[1000px]">
           {held ? (
@@ -186,7 +180,7 @@ export const PLAN_WINDOW_SCENES: Scene[] = [
     component: 'CliConfigForm',
     group: 'Settings',
     description:
-      'Latest captured window per CLI and login: Codex percentage, Claude five_hour warning, Cursor not reported, and a new login without a window.',
+      'Latest captured window per CLI and login: Codex percentage, Claude five_hour warning, Cursor not reported, and a new login without a window. A window whose reset has passed shows as reset, muted, and the card is drawn again the moment the next one resets.',
     states: [
       {
         id: 'captured',
@@ -196,7 +190,14 @@ export const PLAN_WINDOW_SCENES: Scene[] = [
       {
         id: 'rejected',
         title: 'Claude rejected without utilization',
-        render: () => <Settings key="rejected" rejected />,
+        render: () => <Settings key="rejected" state="rejected" />,
+      },
+      {
+        id: 'expired',
+        title: 'Claude 7-day window reset since',
+        description:
+          'The Claude login’s last reading, 94% of its 7-day window, was before its reset on 17 Nov: the pill says reset 17 Nov with a muted dot, and its details keep the 94%.',
+        render: () => <Settings key="expired" state="expired" />,
       },
       {
         id: 'pending',
@@ -242,7 +243,7 @@ export const PLAN_WINDOW_SCENES: Scene[] = [
     component: 'PlanWindowChip',
     group: 'Process',
     description:
-      'How much of its CLI plan’s rate-limit windows a run has used, beside the run’s model in its header: the window, a ring with its share (a dot and the status when the CLI sends no share), and when it resets. Every value is read from the CLI’s own payload by codexPlanUsage or claudePlanUsage; the codex free and Claude OK cases are real captures. Decided 2026-11-13: the ring, over a small bar and a words-only pill.',
+      'How much of its CLI plan’s rate-limit windows a run has used, beside the run’s model in its header: the window, a ring with its share (a dot and the status when the CLI sends no share), and when it resets. Every value is read from the CLI’s own payload by codexPlanUsage or claudePlanUsage; the codex free and Claude OK cases are real captures. Decided 2026-11-13: the ring, over a small bar and a words-only pill. Decided 2026-12-23: a window whose reset time has passed shows reset and the day, with a muted dot and no share or status colour, and its details keep what was read before the reset.',
     states: [
       {
         id: 'board',

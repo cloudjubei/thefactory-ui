@@ -56,9 +56,11 @@ export function scopeMemoryStopOf(
 
 /**
  * The memory with one of the person's changes made on it: a new entry at the
- * end, an edit in place (the person's from then on; kept as a new entry when
- * it went meanwhile), a removal, or a removed entry put back where it was.
- * Made again on a newer read when a save is refused as stale. Pure.
+ * end, an edit in place (the person's from then on and just reported when its
+ * words or kind change, left as it was when they do not, as the save does;
+ * kept as a new entry when it went meanwhile), a removal, or a removed entry
+ * put back where it was. Made again on a newer read when a save is refused as
+ * stale. Pure.
  */
 export function scopeMemoryChanged(
   memory: ScopeMemory,
@@ -95,7 +97,11 @@ export function scopeMemoryChanged(
       return {
         ...memory,
         entries: entries.map((e) =>
-          e.key === change.key ? { ...e, kind: change.entry.kind, text, by: 'person' } : e,
+          e.key !== change.key
+            ? e
+            : e.kind === change.entry.kind && e.text === text
+              ? e
+              : { ...e, kind: change.entry.kind, text, by: 'person', lastAt: now },
         ),
       }
     }

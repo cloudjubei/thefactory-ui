@@ -21,6 +21,8 @@ export type RunManagerLimitsProps = {
   budget: ProcessManagerBudgetView
   /** Raise limits from here; read-only without it. */
   raise?: ProcessManagerRaise
+  /** Why the last raise was refused, shown whether or not Raise limits is still offered. */
+  error?: string
   /** Open on the Raise limits form. */
   initialRaising?: boolean
   /** The form's values as it opens, over the limits now. */
@@ -38,6 +40,7 @@ export default function RunManagerLimits({
   view,
   budget,
   raise,
+  error,
   initialRaising = false,
   initialDraft,
 }: RunManagerLimitsProps) {
@@ -221,9 +224,9 @@ export default function RunManagerLimits({
           </Text>
         </View>
       ))}
-      {raise?.error ? (
+      {(error ?? raise?.error) ? (
         <Text accessibilityRole="alert" style={{ fontSize: 12, color: status.stuck.softFg }}>
-          {raise.error}
+          {error ?? raise?.error}
         </Text>
       ) : null}
       <View

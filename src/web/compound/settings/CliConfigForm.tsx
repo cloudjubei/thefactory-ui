@@ -13,6 +13,7 @@ import { CliCapabilityCardPanel } from './CliCapabilityCardPanel'
 import { CliImageVersionChip } from './CliImageVersionChip'
 import PlanWindowChip from '../chips/PlanWindowChip'
 import { planWindowChip, subscriptionPlanUsage } from '../../../headless/utils/planWindowUsage'
+import { usePlanWindowClock } from '../../../headless/hooks/usePlanWindowClock'
 import { useCliConfigs } from '../../../headless'
 import type { CliLiveProbeResult, RunCliCapabilityCheckResponse } from '../../../headless'
 import { cliCapabilityCardView } from '../../../headless/utils/cliCapabilityCard'
@@ -84,10 +85,11 @@ type LiveModelsProbeState =
  * modal flow ({@link CliAddCredentialForm}). Consumes `useCliConfigs()`.
  */
 export function CliConfigForm({
-  planWindowNow,
+  planWindowNow: fixedPlanWindowNow,
   today: fixedToday,
   onOpenProviderBilling,
 }: {
+  /** Epoch ms plan windows are read against; the clock's when left out, read again as each resets. */
   planWindowNow?: number
   /** `YYYY-MM-DD`, UTC: the day plan days are read and worded against; the clock's when left out. */
   today?: string
@@ -144,6 +146,12 @@ export function CliConfigForm({
   const usage = useUsageView('all', USAGE_DEFAULT_RANGE)
   const { bySignIn: uncovered, cover } = useUncoveredSignIns()
   const today = fixedToday ?? new Date().toISOString().slice(0, 10)
+  const planWindowNow = usePlanWindowClock(
+    subscriptionWindows.flatMap(
+      (row) => subscriptionPlanUsage(row.cli, row.subscription)?.windows ?? [],
+    ),
+    fixedPlanWindowNow,
+  )
   const billingRows = usage.view?.providerBilling
   const [planError, setPlanError] = useState<Record<string, string>>({})
   const coverFrom = (credentialId: string, day: string, since: string | undefined) => {
@@ -567,9 +575,7 @@ export function CliConfigForm({
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-sm text-(--text-primary)">{cache.name}</span>
                       {planUsage ? (
-                        <PlanWindowChip
-                          view={planWindowChip(planUsage, planWindowNow ?? Date.now())}
-                        />
+                        <PlanWindowChip view={planWindowChip(planUsage, planWindowNow)} />
                       ) : (
                         <span className="text-xs text-(--text-secondary)">
                           {subscriptionWindowsError ?? 'No plan window yet'}

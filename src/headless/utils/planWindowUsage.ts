@@ -1,4 +1,5 @@
 import type { CliAgentSubscriptionStatus } from '../api/generated'
+import { cliPlanDayText } from './cliPlanDates'
 import { cliLabel } from './cliRunner'
 import {
   CLAUDE_RATE_LIMIT_STATUS,
@@ -14,7 +15,7 @@ import type {
   CodexRateLimitWindow,
   PlanWindowChipView,
   PlanWindowChipWindow,
-  PlanWindowStatus,
+  PlanWindowLimitStatus,
   PlanWindowUsage,
 } from './planWindowUsageTypes'
 
@@ -101,8 +102,19 @@ export function planWindowName(windowMinutes: number | undefined): string {
   return `${Math.round(windowMinutes)}-min`
 }
 
-/** `resets in 3 d`, `resets in 4 h`, `resets in 12 min`, rounded to the nearest unit. Pure. */
+const utcDay = (ms: number): string => new Date(ms).toISOString().slice(0, 10)
+
+/** The day a window reset, worded as plan days are: `17 Dec`, with its year when far from `now`. */
+function resetDay(resetsAt: number, now: number): string {
+  return cliPlanDayText(utcDay(resetsAt), utcDay(now))
+}
+
+/**
+ * `resets in 3 d`, `resets in 4 h`, `resets in 12 min`, rounded to the nearest unit, and `resets
+ * now` under half a minute ahead; `reset 17 Dec` once `resetsAt` is not ahead of `now`. Pure.
+ */
 export function planWindowResetLabel(resetsAt: number, now: number): string {
+  if (resetsAt <= now) return PLAN_WINDOW_COPY.resetOn(resetDay(resetsAt, now))
   const minutes = Math.round((resetsAt - now) / MINUTE_MS)
   if (minutes <= 0) return PLAN_WINDOW_COPY.resetsNow
   if (minutes < HOUR_MINUTES) return PLAN_WINDOW_COPY.resetsIn(`${minutes} min`)
@@ -111,13 +123,25 @@ export function planWindowResetLabel(resetsAt: number, now: number): string {
   return PLAN_WINDOW_COPY.resetsIn(`${Math.round(minutes / DAY_MINUTES)} d`)
 }
 
-/** How a window stands: what the CLI says, else what its share reads. Pure. */
-export function planWindowStatus(limit: PlanWindowUsage): PlanWindowStatus {
+/** How a window stands against its limit: what the CLI says, else what its share reads. Pure. */
+export function planWindowStatus(limit: PlanWindowUsage): PlanWindowLimitStatus {
   if (limit.status) return limit.status
   const percent = limit.usedPercent ?? 0
   if (percent >= PLAN_WINDOW_REACHED_PERCENT) return 'limit-reached'
   if (percent >= PLAN_WINDOW_NEAR_PERCENT) return 'near-limit'
   return 'ok'
+}
+
+/** The earliest reset still ahead of `now`, when any window has one. Pure. */
+export function planWindowNextReset(
+  windows: readonly PlanWindowUsage[],
+  now: number,
+): number | undefined {
+  return windows.reduce<number | undefined>(
+    (next, { resetsAt }) =>
+      resetsAt > now && (next === undefined || resetsAt < next) ? resetsAt : next,
+    undefined,
+  )
 }
 
 function percentLabel(percent: number): string {
@@ -126,11 +150,23 @@ function percentLabel(percent: number): string {
 
 function chipWindow(limit: PlanWindowUsage, now: number): PlanWindowChipWindow {
   const name = planWindowName(limit.windowMinutes)
-  const status = planWindowStatus(limit)
   const reset = planWindowResetLabel(limit.resetsAt, now)
   const percent = finite(limit.usedPercent)
     ? Math.min(100, Math.max(0, limit.usedPercent))
     : undefined
+  if (limit.resetsAt <= now) {
+    const day = resetDay(limit.resetsAt, now)
+    return {
+      window: name,
+      status: 'reset',
+      reset,
+      detail:
+        percent !== undefined
+          ? PLAN_WINDOW_COPY.usedBeforeReset(name, percentLabel(percent), day)
+          : PLAN_WINDOW_COPY.resetDetail(name, day),
+    }
+  }
+  const status = planWindowStatus(limit)
   const value =
     percent !== undefined
       ? percentLabel(percent)

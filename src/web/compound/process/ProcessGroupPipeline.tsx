@@ -50,6 +50,8 @@ import {
   usePlanDismissed,
   processGroupRunManagerView,
   processManagerBudgetView,
+  processManagerRaiseOffer,
+  processManagerRaisable,
   useRunManagerLimits,
   type ProcessManagerBudgetView,
   type ProcessManagerRaise,
@@ -280,7 +282,7 @@ export default function ProcessGroupPipeline({
         manager={{
           view: processGroupRunManagerView(group),
           budget: processManagerBudgetView(group, managerLimits.raised),
-          ...(managerLimits.raise ? { raise: managerLimits.raise } : {}),
+          ...processManagerRaiseOffer(managerLimits.raise, processManagerRaisable(group)),
         }}
         {...(resumeView?.canResume ? { onResume: () => setConfirmResume(true) } : {})}
         {...(processGroupCanRevive(group) ? { onRevive: () => void revive() } : {})}
@@ -642,6 +644,7 @@ export type ProcessGroupRunHeaderProps = {
     view: ProcessRunManagerView
     budget: ProcessManagerBudgetView
     raise?: ProcessManagerRaise
+    error?: string
   }
   /** Resume, while the ended group run can be resumed. */
   onResume?: () => void
@@ -708,6 +711,7 @@ export function ProcessGroupRunHeader({
               view={manager.view}
               budget={manager.budget}
               {...(manager.raise ? { raise: manager.raise } : {})}
+              {...(manager.error ? { error: manager.error } : {})}
             />
           ) : null}
           {onResume ? (

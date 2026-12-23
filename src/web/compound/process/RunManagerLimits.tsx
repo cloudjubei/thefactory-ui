@@ -18,6 +18,8 @@ export type RunManagerLimitsProps = {
   budget: ProcessManagerBudgetView
   /** Raise limits from here; read-only without it. */
   raise?: ProcessManagerRaise
+  /** Why the last raise was refused, shown whether or not Raise limits is still offered. */
+  error?: string
   /** Open on the Raise limits form. */
   initialRaising?: boolean
   /** The form's values as it opens, over the limits now. */
@@ -37,6 +39,7 @@ export default function RunManagerLimits({
   view,
   budget,
   raise,
+  error,
   initialRaising = false,
   initialDraft,
 }: RunManagerLimitsProps) {
@@ -163,9 +166,9 @@ export default function RunManagerLimits({
           </div>
         ))}
       </div>
-      {raise?.error ? (
+      {(error ?? raise?.error) ? (
         <div role="alert" className="text-(--status-stuck-soft-fg)">
-          {raise.error}
+          {error ?? raise?.error}
         </div>
       ) : null}
       <div className="flex items-center gap-2 border-t border-(--border-subtle) pt-2">
