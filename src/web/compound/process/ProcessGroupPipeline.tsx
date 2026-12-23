@@ -48,7 +48,15 @@ import {
   type ProcessStatusTone,
   useProcessGroupLegWaitingOnYou,
   usePlanDismissed,
+  processGroupRunManagerView,
+  processManagerBudgetView,
+  useRunManagerLimits,
+  type ProcessManagerBudgetView,
+  type ProcessManagerRaise,
+  type ProcessRunManagerView,
 } from '../../../headless'
+import { useOptionalProjectsGroups } from '../../../headless/contexts/ProjectsGroupsContext'
+import { RunManagerChip } from './RunManagerChip'
 import Alert from '../../primitives/Alert'
 import { Button } from '../../primitives/Button'
 import { Modal } from '../../primitives/Modal'
@@ -163,6 +171,10 @@ export default function ProcessGroupPipeline({
     listBranches,
     deleteGroupRun,
   } = useProcessGroupRun(groupRunId)
+  const managerLimitsSavesIn = useOptionalProjectsGroups()?.groups.find(
+    (g) => g.id === group?.groupId,
+  )?.title
+  const managerLimits = useRunManagerLimits({ kind: 'group-run', groupRunId }, managerLimitsSavesIn)
   const addLeg = useGroupRunAddLeg(group)
   const planDismissed = usePlanDismissed(groupPlanDismissal(groupRunId)).dismissed
   const resumePlans = useProcessGroupRebuildPlans(
@@ -265,6 +277,11 @@ export default function ProcessGroupPipeline({
       <ProcessGroupRunHeader
         group={group}
         now={now}
+        manager={{
+          view: processGroupRunManagerView(group),
+          budget: processManagerBudgetView(group, managerLimits.raised),
+          ...(managerLimits.raise ? { raise: managerLimits.raise } : {}),
+        }}
         {...(resumeView?.canResume ? { onResume: () => setConfirmResume(true) } : {})}
         {...(processGroupCanRevive(group) ? { onRevive: () => void revive() } : {})}
         {...(addLeg.button
@@ -620,6 +637,12 @@ export default function ProcessGroupPipeline({
 export type ProcessGroupRunHeaderProps = {
   group: ProcessGroupRun
   now: number
+  /** The group run's own manager: its chip opens its limits, as on a run's head. */
+  manager?: {
+    view: ProcessRunManagerView
+    budget: ProcessManagerBudgetView
+    raise?: ProcessManagerRaise
+  }
   /** Resume, while the ended group run can be resumed. */
   onResume?: () => void
   /** Revive, while the stopped group run can be taken back up. */
@@ -635,12 +658,13 @@ export type ProcessGroupRunHeaderProps = {
 
 /**
  * A group run's header: its title and status over how many of its projects are done, time
- * and spend; Resume or Revive when it can be, add a project, its chat, Stop
- * while it runs and the ⋯ menu.
+ * and spend; its own manager's chip, Resume or Revive when it can be, add a
+ * project, its chat, Stop while it runs and the ⋯ menu.
  */
 export function ProcessGroupRunHeader({
   group,
   now,
+  manager,
   onResume,
   onRevive,
   addLeg,
@@ -679,6 +703,13 @@ export function ProcessGroupRunHeader({
       }
       trailing={
         <>
+          {manager ? (
+            <RunManagerChip
+              view={manager.view}
+              budget={manager.budget}
+              {...(manager.raise ? { raise: manager.raise } : {})}
+            />
+          ) : null}
           {onResume ? (
             <Button size="sm" variant="primary" onClick={onResume}>
               {PROCESS_GROUP_RESUME_LABEL}

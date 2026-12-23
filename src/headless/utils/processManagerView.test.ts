@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { PROCESS_MANAGER_STATUS_LOOKING } from 'thefactory-tools/constants'
-import type { ProcessRun, ProcessRunManager } from 'thefactory-tools/types'
+import type { ProcessGroupRun, ProcessRun, ProcessRunManager } from 'thefactory-tools/types'
 
-import { processManagerLimitsSummary, processRunManagerView } from './processManagerView'
+import {
+  processGroupRunManagerView,
+  processManagerLimitsSummary,
+  processRunManagerView,
+} from './processManagerView'
 
 function run(over: Partial<ProcessRun> = {}, manager?: ProcessRunManager): ProcessRun {
   return {
@@ -285,5 +289,36 @@ describe('processRunManagerView — how long a stop waited on you', () => {
     expect(processRunManagerView(escalated, 1_000 + 60_000).escalation?.handedOn).toBe(
       'Handed to you 1 minute ago',
     )
+  })
+})
+
+describe('processGroupRunManagerView', () => {
+  const group = (input?: Record<string, unknown>): Pick<ProcessGroupRun, 'input'> =>
+    input ? { input } : {}
+
+  it('names the model, limits and autonomy the group run’s launch froze, as a run’s chip does', () => {
+    const frozen = {
+      manager: {
+        model: { runner: 'cli', cli: 'claude-code', model: 'claude-opus-4-1' },
+        limits: { turns: 4, spendUsd: 2.5, wallClockMs: 90 * 60_000, questions: 1 },
+        autonomy: 'recommend',
+      },
+    }
+    expect(processGroupRunManagerView(group(frozen))).toEqual({
+      label: 'Manager · Opus 4.1',
+      title: 'Manager · Opus 4.1 · Recommend',
+      detail: 'Recommend · 4 turns · $2.5 · 1h 30m · 1 question',
+    })
+  })
+
+  it('falls back to the model its legs launch on, then the run’s model', () => {
+    expect(
+      processGroupRunManagerView(group({ runner: 'cli', cliRunner: { cli: 'codex' } })).label,
+    ).toBe('Manager · Codex')
+    expect(processGroupRunManagerView(group())).toEqual({
+      label: 'Manager · Run’s model',
+      title: 'Manager · Run’s model · Act',
+      detail: 'Act · 20 turns · $10 · 2h · 5 questions',
+    })
   })
 })

@@ -5,6 +5,7 @@ import { useApi } from '../api/ApiContext'
 import { PROCESS_MANAGER_LIMITS_COPY } from '../utils/processManagerRaiseConstants'
 import type {
   ProcessManagerLimitsState,
+  ProcessManagerLimitsTarget,
   ProcessManagerRaise,
 } from '../utils/processManagerRaiseTypes'
 import { ProcessManagerLimitsStore } from './processManagerLimitsStore'
@@ -12,7 +13,7 @@ import { ProcessManagerLimitsStore } from './processManagerLimitsStore'
 export type UseRunManagerLimits = {
   /** The limits raised on this page, to show over the run's own. */
   raised: Partial<ProcessManagerLimits>
-  /** Raise limits from the Manager chip; absent with no run. */
+  /** Raise limits from the Manager chip; absent with no target. */
   raise?: ProcessManagerRaise
 }
 
@@ -21,20 +22,31 @@ const NO_SUBSCRIBE = () => () => undefined
 const NO_STATE = (): ProcessManagerLimitsState | undefined => undefined
 
 /**
- * Raise a top-level run's manager limits from its page, shown at once and put
- * back with why when refused. `savesIn` names where Also-for-new-runs keeps
- * them: the run's project, or its group for a group run's leg.
+ * Raise a top-level run's or a group run's own manager limits from its page,
+ * shown at once and put back with why when refused. `savesIn` names where
+ * Also-for-new-runs keeps them: the run's project, or its group for a group
+ * run and its legs.
  */
 export function useRunManagerLimits(
-  runId: string | undefined,
+  target: ProcessManagerLimitsTarget | undefined,
   savesIn: string | undefined,
 ): UseRunManagerLimits {
   const { client } = useApi()
   const decidedVia = useRef(client)
   decidedVia.current = client
+  const targetKind = target?.kind
+  const targetId = target ? (target.kind === 'run' ? target.runId : target.groupRunId) : undefined
   const store = useMemo(
-    () => (runId ? new ProcessManagerLimitsStore(runId, () => decidedVia.current) : undefined),
-    [runId],
+    () =>
+      targetKind && targetId
+        ? new ProcessManagerLimitsStore(
+            targetKind === 'run'
+              ? { kind: 'run', runId: targetId }
+              : { kind: 'group-run', groupRunId: targetId },
+            () => decidedVia.current,
+          )
+        : undefined,
+    [targetKind, targetId],
   )
   const state = useSyncExternalStore(
     store?.subscribe ?? NO_SUBSCRIBE,

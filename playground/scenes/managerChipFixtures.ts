@@ -1,7 +1,23 @@
-import type { ProcessManagerLimits, ProcessRun } from 'thefactory-tools/types'
+import type { ProcessGroupRun, ProcessManagerLimits, ProcessRun } from 'thefactory-tools/types'
 import { PROCESS_MANAGER_LIMITS_COPY } from 'thefactory-ui/headless'
 
-export type ManagerChipCase = 'chip-closed' | 'callout-open' | 'raise-form' | 'raise-applied'
+export type ManagerChipCase =
+  | 'chip-closed'
+  | 'callout-open'
+  | 'raise-form'
+  | 'raise-applied'
+  | 'group-run-header'
+  | 'group-run-callout'
+  | 'group-run-raise-form'
+  | 'group-run-phone'
+
+/** The cases drawn on a group run's own header instead of a run's. */
+export const MANAGER_CHIP_GROUP_CASES: readonly ManagerChipCase[] = [
+  'group-run-header',
+  'group-run-callout',
+  'group-run-raise-form',
+  'group-run-phone',
+]
 
 /** The moment every state is drawn at. */
 export const MANAGER_CHIP_NOW = 10 * 60 * 60_000
@@ -26,6 +42,26 @@ export const MANAGER_CHIP_CASES: readonly { id: ManagerChipCase; label: string; 
     id: 'raise-applied',
     label: 'Raised',
     note: 'Applied: the new limits show at once, the dot is back to done and the hand-over line is gone while the manager takes the stop back.',
+  },
+  {
+    id: 'group-run-header',
+    label: 'Group run header',
+    note: 'A group run’s own manager in the group run’s header, the same chip as a run’s: its model, the dot done while no limit is used up.',
+  },
+  {
+    id: 'group-run-callout',
+    label: 'Group run callout',
+    note: 'The same callout for the group run’s own manager: its model and autonomy, a bar per limit and Raise limits.',
+  },
+  {
+    id: 'group-run-raise-form',
+    label: 'Group run Raise limits',
+    note: 'Raise limits on a group run raises its own and those of its live projects below them; the tick box keeps them for new runs in the group.',
+  },
+  {
+    id: 'group-run-phone',
+    label: 'Group run header, phone',
+    note: 'The group run header at 390 px with the Manager chip in its row of chips.',
   },
 ]
 
@@ -96,3 +132,46 @@ export const MANAGER_CHIP_ALSO_FOR = PROCESS_MANAGER_LIMITS_COPY.alsoFor('TheFac
 
 /** Questions raised from 5 to 10, as the form shows it and as Apply sends it. */
 export const MANAGER_CHIP_RAISED: Partial<ProcessManagerLimits> = { questions: 10 }
+
+/** A running group run whose own manager its launch froze on Opus 4.1, acting, with a 30-turn limit. */
+export const MANAGER_CHIP_GROUP: ProcessGroupRun = {
+  id: 'group-run-manager-chip',
+  groupId: 'thefactory',
+  title: 'Usage accounting across the Overseer',
+  status: 'running',
+  buildMode: 'on-branch',
+  input: {
+    manager: {
+      model: { runner: 'cli', cli: 'claude-code', model: 'claude-opus-4-1' },
+      limits: { turns: 30, spendUsd: 10, wallClockMs: 2 * 60 * 60_000, questions: 5 },
+      autonomy: 'act',
+    },
+  },
+  legs: [
+    {
+      id: 'thefactory-backend',
+      projectId: 'thefactory-backend',
+      storyId: 'story-backend',
+      title: 'Usage ledger',
+      dependsOn: [],
+      status: 'running',
+      runId: 'run-backend',
+    },
+    {
+      id: 'thefactory-ui',
+      projectId: 'thefactory-ui',
+      storyId: 'story-ui',
+      title: 'Usage page',
+      dependsOn: ['thefactory-backend'],
+      status: 'blocked',
+    },
+  ],
+  startedAt: MANAGER_CHIP_NOW - 2 * 60 * 60_000,
+  updatedAt: MANAGER_CHIP_NOW - 60_000,
+}
+
+/** The group new runs would take a group run's raised limits in. */
+export const MANAGER_CHIP_GROUP_ALSO_FOR = PROCESS_MANAGER_LIMITS_COPY.alsoFor('TheFactory')
+
+/** Turns raised from 30 to 40 on the group run, as the form shows it. */
+export const MANAGER_CHIP_GROUP_RAISED: Partial<ProcessManagerLimits> = { turns: 40 }

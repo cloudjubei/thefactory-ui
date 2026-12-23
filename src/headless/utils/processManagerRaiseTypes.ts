@@ -4,6 +4,11 @@ import type {
   ProcessManagerLimits,
 } from 'thefactory-tools/types'
 
+/** Whose manager limits a page raises: a run's, or a group run's own. */
+export type ProcessManagerLimitsTarget =
+  | { kind: 'run'; runId: string }
+  | { kind: 'group-run'; groupRunId: string }
+
 /** A run's manager limits raised on its page: shown at once, put back with why when refused. */
 export type ProcessManagerLimitsState = {
   /** The limits raised here, shown over the run's own until the run catches up. */

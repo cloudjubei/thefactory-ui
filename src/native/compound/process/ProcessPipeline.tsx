@@ -593,7 +593,7 @@ function ProcessPipelineAt({
   const fullAuto = useRunFullAuto(run)
   const projectsGroups = useOptionalProjectsGroups()
   const managerLimits = useRunManagerLimits(
-    run?.id,
+    run ? { kind: 'run', runId: run.id } : undefined,
     run
       ? processManagerSavesIn(run, group?.groupId, {
           project: (id) => projects.find((p) => p.id === id)?.title,
