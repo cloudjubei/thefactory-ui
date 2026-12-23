@@ -765,3 +765,11 @@ export const GROUP_START_ASK: DeploymentSignInAsk = {
 }
 
 export { CARRY_ON_ASKED, FAILED_OPTIONAL, FAILED_REQUIRED, PAST, WAITING_CONFIRM }
+
+/** A build still printing, longer than its block: the output followed to its last line. */
+export const LONG_BUILD_OUTPUT = Array.from(
+  { length: 60 },
+  (_, index) => `> Task :app:compileModule${index + 1} \u001b[32mUP-TO-DATE\u001b[39m`,
+)
+  .concat('> Task :app:assembleRelease', 'Writing release bundle…')
+  .join('\n')

@@ -50,6 +50,7 @@ import {
   REFUSED_PROBLEMS,
   REFUSED_STEPS,
   RELEASE_RECIPE,
+  LONG_BUILD_OUTPUT,
   RUNNING,
   STOPPED,
   WAITING_CONFIRM,
@@ -169,6 +170,13 @@ export const DEPLOYMENT_PROJECT_STATES: SceneState[] = [
     title: 'Running, output streaming',
     description: 'The current step open with its output as it streams in; Start off while it runs.',
     render: () => <Project deployment={live(RUNNING)} />,
+  },
+  {
+    id: 'running-follow',
+    title: 'Running, following the output',
+    description:
+      'Output longer than its block keeps its last line in view; the arrow-to-line button stops and starts that, and scrolling up stops it. Each step shows a chevron: down when open.',
+    render: () => <Project deployment={{ ...live(RUNNING), logOf: () => LONG_BUILD_OUTPUT }} />,
   },
   {
     id: 'waiting-confirm',

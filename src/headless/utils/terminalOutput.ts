@@ -1,5 +1,14 @@
-import { TERMINAL_INDEXED_COLORS, TERMINAL_SGR_COLORS } from './terminalOutputConstants'
-import type { TerminalColor, TerminalOutputView, TerminalSpan } from './terminalOutputTypes'
+import {
+  TERMINAL_FOLLOW_SLACK,
+  TERMINAL_INDEXED_COLORS,
+  TERMINAL_SGR_COLORS,
+} from './terminalOutputConstants'
+import type {
+  TerminalColor,
+  TerminalOutputView,
+  TerminalScrollPosition,
+  TerminalSpan,
+} from './terminalOutputTypes'
 
 type Style = Pick<TerminalSpan, 'color' | 'bold' | 'dim'>
 
@@ -94,4 +103,9 @@ export function terminalOutputView(text: string): TerminalOutputView {
 /** The text a terminal would show, with no escape sequence or control character in it. */
 export function terminalPlainText(text: string): string {
   return terminalOutputView(text).plain
+}
+
+/** Whether a scrolling output block shows its last line: where following the output stays on. */
+export function terminalScrolledToEnd(at: TerminalScrollPosition): boolean {
+  return at.content - at.offset - at.visible <= TERMINAL_FOLLOW_SLACK
 }

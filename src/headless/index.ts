@@ -1389,18 +1389,29 @@ export type {
   UnfinishedTestFileView,
   UnfinishedTestsView,
 } from './utils/testResultsTypes'
-export { terminalOutputView, terminalPlainText } from './utils/terminalOutput'
+export {
+  terminalOutputView,
+  terminalPlainText,
+  terminalScrolledToEnd,
+} from './utils/terminalOutput'
 export {
   TERMINAL_BACKGROUND,
   TERMINAL_BORDER,
   TERMINAL_DIM_OPACITY,
+  TERMINAL_FOLLOW_LABEL,
+  TERMINAL_FOLLOW_SLACK,
   TERMINAL_FOREGROUND,
   TERMINAL_MAX_HEIGHT,
   TERMINAL_OUTPUT_LABEL,
   TERMINAL_PALETTE,
   TERMINAL_RAW_OUTPUT_LABEL,
 } from './utils/terminalOutputConstants'
-export type { TerminalColor, TerminalOutputView, TerminalSpan } from './utils/terminalOutputTypes'
+export type {
+  TerminalColor,
+  TerminalOutputView,
+  TerminalScrollPosition,
+  TerminalSpan,
+} from './utils/terminalOutputTypes'
 export { branchCommitsRefs, commitsSinceBase, type BranchCommit } from './utils/branchCommits'
 export type { BranchCommitsReview } from './utils/branchCommitsTypes'
 export { useBranchCommits } from './hooks/useBranchCommits'

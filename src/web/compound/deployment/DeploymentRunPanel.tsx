@@ -17,6 +17,7 @@ import {
   DEPLOYMENT_STOPPED_NOTE,
   DEPLOYMENT_TAG_WORD,
   deploymentStepBody,
+  deploymentStepIsLive,
   foldDeploymentSteps,
   needsProviderSignIn,
   useDeploymentOpenSteps,
@@ -56,10 +57,10 @@ const QUIET_WORDS: Partial<Record<DeploymentStepBodyKind, string>> = {
   confirmed: DEPLOYMENT_STEP_CONFIRMED,
 }
 
-function Output({ text }: { text: string | undefined }) {
+function Output({ text, live }: { text: string | undefined; live: boolean }) {
   if (text === undefined) return null
   return text ? (
-    <TerminalOutput text={text} />
+    <TerminalOutput text={text} follow={live} />
   ) : (
     <div className="text-xs text-(--text-muted)">{DEPLOYMENT_STEP_NO_OUTPUT}</div>
   )
@@ -130,6 +131,7 @@ export default function DeploymentRunPanel({
     if (!open.has(row.id)) return null
     const log = row.attempt > 0 ? actions.logOf(run.id, row.id, row.attempt) : undefined
     const kind = deploymentStepBody(run, row)
+    const live = deploymentStepIsLive(row)
     const confirm = run.confirm
     const failure = run.failure
     if (kind === 'confirm' && confirm) {
@@ -226,7 +228,7 @@ export default function DeploymentRunPanel({
     if (kind === 'carry-on-ask' && failure?.ask) {
       return (
         <div className="flex flex-col gap-2">
-          <Output text={log} />
+          <Output text={log} live={live} />
           <div className={BAD}>
             <div className="text-[13px] font-semibold text-(--text-primary)">
               {failure.ask.question}
@@ -269,7 +271,7 @@ export default function DeploymentRunPanel({
     if (kind === 'fixing' && row.fixing) {
       return (
         <div className="flex flex-col gap-2">
-          <Output text={log} />
+          <Output text={log} live={live} />
           <DeploymentFixerOutput projectId={run.projectId} fixing={row.fixing} />
         </div>
       )
@@ -281,14 +283,14 @@ export default function DeploymentRunPanel({
             {row.starting.label}{' '}
             <span className="font-mono text-(--text-muted)">{row.starting.url}</span>
           </div>
-          <Output text={log} />
+          <Output text={log} live={live} />
         </div>
       )
     }
     if (kind === 'failure' && failure) {
       return (
         <div className="flex flex-col gap-2">
-          <Output text={log} />
+          <Output text={log} live={live} />
           <div className={failure.environment ? NEEDS : BAD}>
             <div className="text-[13px] font-semibold text-(--text-primary)">{failure.reason}</div>
             <div className="mt-1 flex flex-wrap items-center gap-2">
@@ -333,7 +335,7 @@ export default function DeploymentRunPanel({
     if (kind === 'stopped') {
       return (
         <div className="flex flex-col gap-2">
-          <Output text={log} />
+          <Output text={log} live={live} />
           <div className={QUIET}>
             <div className="text-[13px] font-semibold text-(--text-primary)">{run.stoppedAt}</div>
             <div className="text-xs text-(--text-secondary)">{DEPLOYMENT_STOPPED_NOTE}</div>
@@ -341,12 +343,12 @@ export default function DeploymentRunPanel({
         </div>
       )
     }
-    if (kind === 'output') return <Output text={log} />
+    if (kind === 'output') return <Output text={log} live={live} />
     if (kind === 'carried') {
       return (
         <div className="flex flex-col gap-2">
           <div className="text-xs text-(--text-muted)">{DEPLOYMENT_STEP_CARRIED}</div>
-          <Output text={log} />
+          <Output text={log} live={live} />
         </div>
       )
     }
@@ -385,6 +387,7 @@ export default function DeploymentRunPanel({
         later={shown.later}
         onUnfold={() => setUnfolded(true)}
         onToggle={(row) => toggle(row.id)}
+        isOpen={(row) => open.has(row.id)}
         renderBody={body}
         onReveal={(row, file) => void actions.revealOutput(run.id, row.id, file.path)}
         revealOf={(row, file) => actions.revealOf(run.id, row.id, file.path)}

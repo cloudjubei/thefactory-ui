@@ -17,7 +17,7 @@ export default function DeploymentFixerOutput({ projectId, fixing }: DeploymentF
     <div className="flex flex-col gap-1.5 rounded-[10px] border border-(--status-running-soft-border) bg-(--status-running-soft-bg) p-3">
       <div className="text-[13px] font-semibold text-(--text-primary)">{fixing.label}</div>
       {said ? (
-        <TerminalOutput text={said} />
+        <TerminalOutput text={said} follow />
       ) : (
         <div className="text-xs text-(--text-muted)">{DEPLOYMENT_FIXER_STARTING}</div>
       )}
