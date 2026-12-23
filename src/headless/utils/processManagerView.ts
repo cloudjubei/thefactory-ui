@@ -15,6 +15,7 @@ import {
   processRunModel,
 } from 'thefactory-tools/utils'
 import type {
+  ProcessGroupRun,
   ProcessManagerAutonomy,
   ProcessManagerLimits,
   ProcessRun,
@@ -83,6 +84,33 @@ export function processManagerWaitRows(
   })
 }
 
+/** The Manager chip's words for a run or a group run: its model, then how far it goes and its limits. */
+function managerHeadView(
+  run: Pick<ProcessRun, 'input' | 'modelOverride'>,
+): Pick<ProcessRunManagerView, 'label' | 'title' | 'detail'> {
+  const settings = processRunManagerSettings(run)
+  const model = settings.model ?? processRunModel(run)
+  const label = LAUNCH_MANAGER_COPY.chip(
+    model ? runModelShortLabel(model) : LAUNCH_MANAGER_COPY.runModel,
+  )
+  return {
+    label,
+    title: `${label} · ${autonomyLabel(settings.autonomy)}`,
+    detail: processManagerSummary(settings.autonomy, settings.limits),
+  }
+}
+
+/**
+ * What a group run's page shows of its own manager, the one on its own stops:
+ * the model, autonomy and limits its launch froze, in the words a run's chip
+ * uses. Pure.
+ */
+export function processGroupRunManagerView(
+  group: Pick<ProcessGroupRun, 'input'>,
+): ProcessRunManagerView {
+  return managerHeadView(group)
+}
+
 /**
  * What a run's page shows of its agent manager, read off the run's top-level
  * record: the model, autonomy and limits its launch froze, what it is doing on the park the run waits at — looking,
@@ -93,7 +121,6 @@ export function processManagerWaitRows(
  */
 export function processRunManagerView(run: ProcessRun, now: number): ProcessRunManagerView {
   const settings = processRunManagerSettings(run)
-  const model = settings.model ?? processRunModel(run)
   const manager = run.manager
   const state = processRunManagerParkState(run, now)
   const escalation = state === 'escalated' ? processManagerStopCard(manager) : undefined
@@ -109,13 +136,8 @@ export function processRunManagerView(run: ProcessRun, now: number): ProcessRunM
           ...(manager ? { manager } : {}),
         }).exhausted
       : undefined
-  const label = LAUNCH_MANAGER_COPY.chip(
-    model ? runModelShortLabel(model) : LAUNCH_MANAGER_COPY.runModel,
-  )
   return {
-    label,
-    title: `${label} · ${autonomyLabel(settings.autonomy)}`,
-    detail: processManagerSummary(settings.autonomy, settings.limits),
+    ...managerHeadView(run),
     ...(state === 'looking'
       ? { status: { state, text: PROCESS_MANAGER_STATUS_LOOKING } }
       : state === 'waiting'

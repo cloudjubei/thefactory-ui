@@ -49,7 +49,15 @@ import {
   useProjectsOptional,
   useProcessGroupLegWaitingOnYou,
   usePlanDismissed,
+  processGroupRunManagerView,
+  processManagerBudgetView,
+  useRunManagerLimits,
+  type ProcessManagerBudgetView,
+  type ProcessManagerRaise,
+  type ProcessRunManagerView,
 } from '../../../headless'
+import { useOptionalProjectsGroups } from '../../../headless/contexts/ProjectsGroupsContext'
+import { RunManagerChip } from './RunManagerChip'
 import { nativeRadii, nativeSpace } from '../../../tokens/native'
 import type { ChatAttachmentFile } from '../../../headless/api'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
@@ -151,6 +159,10 @@ export default function ProcessGroupPipeline({
     listBranches,
     deleteGroupRun,
   } = useProcessGroupRun(groupRunId)
+  const managerLimitsSavesIn = useOptionalProjectsGroups()?.groups.find(
+    (g) => g.id === group?.groupId,
+  )?.title
+  const managerLimits = useRunManagerLimits({ kind: 'group-run', groupRunId }, managerLimitsSavesIn)
   const addLeg = useGroupRunAddLeg(group)
   const planDismissed = usePlanDismissed(groupPlanDismissal(groupRunId)).dismissed
   const resumePlans = useProcessGroupRebuildPlans(
@@ -224,6 +236,11 @@ export default function ProcessGroupPipeline({
       <ProcessGroupRunHeader
         group={group}
         now={now}
+        manager={{
+          view: processGroupRunManagerView(group),
+          budget: processManagerBudgetView(group, managerLimits.raised),
+          ...(managerLimits.raise ? { raise: managerLimits.raise } : {}),
+        }}
         {...(resumeView?.canResume ? { onResume: () => setConfirmResume(true) } : {})}
         {...(processGroupCanRevive(group) ? { onRevive: () => void revive() } : {})}
         {...(addLeg.button
@@ -696,6 +713,12 @@ export type ProcessGroupLegCardProps = {
 export type ProcessGroupRunHeaderProps = {
   group: ProcessGroupRun
   now: number
+  /** The group run's own manager: its chip opens its limits, as on a run's head. */
+  manager?: {
+    view: ProcessRunManagerView
+    budget: ProcessManagerBudgetView
+    raise?: ProcessManagerRaise
+  }
   /** Resume, while the ended group run can be resumed. */
   onResume?: () => void
   /** Revive, while the stopped group run can be taken back up. */
@@ -712,12 +735,13 @@ export type ProcessGroupRunHeaderProps = {
 
 /**
  * Native peer of web's `ProcessGroupRunHeader`: a group run's title and status,
- * how many of its projects are done, time and spend; Resume or Revive when it can be, add a
+ * how many of its projects are done, time and spend, its own manager's chip; Resume or Revive when it can be, add a
  * project, its chat, and Stop while it runs or Delete once it has ended.
  */
 export function ProcessGroupRunHeader({
   group,
   now,
+  manager,
   onResume,
   onRevive,
   addLeg,
@@ -757,6 +781,13 @@ export function ProcessGroupRunHeader({
         />
       ) : null}
       {spend ? <CostChip label={spend} cost={group.totals} title="Every project, summed" /> : null}
+      {manager ? (
+        <RunManagerChip
+          view={manager.view}
+          budget={manager.budget}
+          {...(manager.raise ? { raise: manager.raise } : {})}
+        />
+      ) : null}
       {chat}
       {addLeg}
       {onResume ? (
