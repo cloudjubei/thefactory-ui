@@ -18,6 +18,7 @@ import {
   DEPLOYMENT_STOPPED_NOTE,
   DEPLOYMENT_TAG_WORD,
   deploymentStepBody,
+  deploymentStepIsLive,
   foldDeploymentSteps,
   needsProviderSignIn,
   useDeploymentOpenSteps,
@@ -84,9 +85,9 @@ export default function DeploymentRunPanel({
   const muted = (text: string) => (
     <Text style={{ fontSize: 12, color: theme.text.muted }}>{text}</Text>
   )
-  const output = (text: string | undefined) =>
+  const output = (text: string | undefined, live: boolean) =>
     text === undefined ? null : text ? (
-      <TerminalOutput text={text} />
+      <TerminalOutput text={text} follow={live} />
     ) : (
       muted(DEPLOYMENT_STEP_NO_OUTPUT)
     )
@@ -138,6 +139,7 @@ export default function DeploymentRunPanel({
     if (!open.has(row.id)) return null
     const log = row.attempt > 0 ? actions.logOf(run.id, row.id, row.attempt) : undefined
     const kind = deploymentStepBody(run, row)
+    const live = deploymentStepIsLive(row)
     const confirm = run.confirm
     const failure = run.failure
     if (kind === 'version' && run.versionAsk) {
@@ -230,7 +232,7 @@ export default function DeploymentRunPanel({
     if (kind === 'carry-on-ask' && failure?.ask) {
       return (
         <View style={{ gap: 8 }}>
-          {output(log)}
+          {output(log, live)}
           <View style={callout('stuck')}>
             {title(failure.ask.question)}
             {line(failure.ask.error)}
@@ -271,7 +273,7 @@ export default function DeploymentRunPanel({
     if (kind === 'fixing' && row.fixing) {
       return (
         <View style={{ gap: 8 }}>
-          {output(log)}
+          {output(log, live)}
           <DeploymentFixerOutput projectId={run.projectId} fixing={row.fixing} />
         </View>
       )
@@ -280,14 +282,14 @@ export default function DeploymentRunPanel({
       return (
         <View style={{ gap: 8 }}>
           {line(`${row.starting.label} ${row.starting.url}`)}
-          {output(log)}
+          {output(log, live)}
         </View>
       )
     }
     if (kind === 'failure' && failure) {
       return (
         <View style={{ gap: 8 }}>
-          {output(log)}
+          {output(log, live)}
           <View style={callout(failure.environment ? 'on_hold' : 'stuck')}>
             {title(failure.reason)}
             <View style={buttons}>
@@ -331,7 +333,7 @@ export default function DeploymentRunPanel({
     if (kind === 'stopped') {
       return (
         <View style={{ gap: 8 }}>
-          {output(log)}
+          {output(log, live)}
           <View style={callout('empty')}>
             {title(run.stoppedAt ?? '')}
             {line(DEPLOYMENT_STOPPED_NOTE)}
@@ -339,12 +341,12 @@ export default function DeploymentRunPanel({
         </View>
       )
     }
-    if (kind === 'output') return output(log)
+    if (kind === 'output') return output(log, live)
     if (kind === 'carried') {
       return (
         <View style={{ gap: 8 }}>
           {muted(DEPLOYMENT_STEP_CARRIED)}
-          {output(log)}
+          {output(log, live)}
         </View>
       )
     }
@@ -384,6 +386,7 @@ export default function DeploymentRunPanel({
         later={shown.later}
         onUnfold={() => setUnfolded(true)}
         onToggle={(row) => toggle(row.id)}
+        isOpen={(row) => open.has(row.id)}
         renderBody={body}
         onReveal={(row, file) => void actions.revealOutput(run.id, row.id, file.path)}
         revealOf={(row, file) => actions.revealOf(run.id, row.id, file.path)}

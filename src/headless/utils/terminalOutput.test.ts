@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { terminalOutputView, terminalPlainText } from './terminalOutput'
+import { terminalOutputView, terminalPlainText, terminalScrolledToEnd } from './terminalOutput'
 
 const span = (
   text: string,
@@ -90,5 +90,20 @@ describe('terminalOutputView', () => {
 describe('terminalPlainText', () => {
   it('is the text with every sequence removed', () => {
     expect(terminalPlainText('\u001b[31mexpected 1\u001b[39m to be 2')).toBe('expected 1 to be 2')
+  })
+})
+
+describe('terminalScrolledToEnd', () => {
+  it('is at the end when the last line shows, within a few pixels', () => {
+    expect(terminalScrolledToEnd({ offset: 760, visible: 240, content: 1000 })).toBe(true)
+    expect(terminalScrolledToEnd({ offset: 755, visible: 240, content: 1000 })).toBe(true)
+  })
+
+  it('is not at the end once the person has scrolled up', () => {
+    expect(terminalScrolledToEnd({ offset: 600, visible: 240, content: 1000 })).toBe(false)
+  })
+
+  it('is at the end when the output fits without scrolling', () => {
+    expect(terminalScrolledToEnd({ offset: 0, visible: 240, content: 120 })).toBe(true)
   })
 })

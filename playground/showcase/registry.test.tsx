@@ -104,6 +104,7 @@ describe('showcase registry', () => {
       'recipe-problems',
       'start',
       'running',
+      'running-follow',
       'waiting-confirm',
       'failed',
       'failed-required',

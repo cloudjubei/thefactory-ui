@@ -9,6 +9,7 @@ import {
 } from '../../../headless'
 import { nativeAlpha, nativeFontFamilies, nativeRadii } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
+import { IconChevronDown, IconChevronRight } from '../../icons'
 import DurationChip from '../chips/DurationChip'
 import ToneBadge from '../chips/ToneBadge'
 import DeploymentOutputFiles from './DeploymentOutputFiles'
@@ -22,6 +23,7 @@ export type DeploymentStepListProps = {
   renderControl?: (row: DeploymentStepRowView) => ReactNode
   renderBody?: (row: DeploymentStepRowView) => ReactNode
   onToggle?: (row: DeploymentStepRowView) => void
+  isOpen?: (row: DeploymentStepRowView) => boolean
   onReveal?: (row: DeploymentStepRowView, file: DeploymentOutputFileView) => void
   revealOf?: (
     row: DeploymentStepRowView,
@@ -82,6 +84,7 @@ export default function DeploymentStepList({
   renderControl,
   renderBody,
   onToggle,
+  isOpen,
   onReveal,
   revealOf,
 }: DeploymentStepListProps) {
@@ -117,6 +120,7 @@ export default function DeploymentStepList({
         const control = renderControl?.(row)
         const muted = row.state === 'skipped' || row.state === 'carried'
         const divider = index > 0 || earlier > 0
+        const opened = isOpen?.(row) ?? false
         return (
           <View key={row.id}>
             {row.stage && earlier === 0 ? (
@@ -152,6 +156,7 @@ export default function DeploymentStepList({
             >
               <Pressable
                 accessibilityRole={onToggle ? 'button' : undefined}
+                accessibilityState={onToggle ? { expanded: opened } : undefined}
                 disabled={!onToggle}
                 onPress={onToggle ? () => onToggle(row) : undefined}
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}
@@ -213,6 +218,13 @@ export default function DeploymentStepList({
                   ) : null}
                 </View>
                 {control ?? <StepState row={row} />}
+                {onToggle ? (
+                  opened ? (
+                    <IconChevronDown size={14} color={theme.text.muted} />
+                  ) : (
+                    <IconChevronRight size={14} color={theme.text.muted} />
+                  )
+                ) : null}
               </Pressable>
               {body ? <View style={{ marginTop: 8 }}>{body}</View> : null}
             </View>

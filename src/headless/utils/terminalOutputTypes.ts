@@ -31,3 +31,10 @@ export type TerminalOutputView = {
   lines: TerminalSpan[][]
   plain: string
 }
+
+/** Where a scrolling output block stands: its scroll offset, its visible height and its full height. */
+export interface TerminalScrollPosition {
+  offset: number
+  visible: number
+  content: number
+}

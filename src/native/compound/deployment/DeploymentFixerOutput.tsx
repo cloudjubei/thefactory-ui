@@ -32,7 +32,7 @@ export default function DeploymentFixerOutput({ projectId, fixing }: DeploymentF
         {fixing.label}
       </Text>
       {said ? (
-        <TerminalOutput text={said} />
+        <TerminalOutput text={said} follow />
       ) : (
         <Text style={{ fontSize: 12, color: theme.text.muted }}>{DEPLOYMENT_FIXER_STARTING}</Text>
       )}

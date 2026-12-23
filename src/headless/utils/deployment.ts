@@ -1285,3 +1285,8 @@ export function deploymentStepBody(
   if (row.state === 'carried') return 'carried'
   return row.attempt === 0 ? 'confirmed' : 'output'
 }
+
+/** Whether a step is still writing its output: the steps whose output is followed as it comes. */
+export function deploymentStepIsLive(row: Pick<DeploymentStepRowView, 'state'>): boolean {
+  return row.state === 'running' || row.state === 'checks'
+}

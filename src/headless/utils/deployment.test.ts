@@ -33,6 +33,7 @@ import {
   deploymentRunView,
   deploymentStages,
   deploymentStepBody,
+  deploymentStepIsLive,
   deploymentStepEditorViews,
   deploymentOutputFiles,
   deploymentVersionAskView,
@@ -1825,5 +1826,16 @@ describe('carrying on past a failed CI wait', () => {
     expect(
       applyDeploymentAction(push, { kind: 'ask-carry-on', runId: push.id, stepId: 'push-dev' }, T0),
     ).toBe(push)
+  })
+})
+
+describe('deploymentStepIsLive', () => {
+  it('is live while the step runs or checks, and not once it has ended or before it starts', () => {
+    const live = (['running', 'checks'] as const).map((state) => deploymentStepIsLive({ state }))
+    const still = (
+      ['queued', 'done', 'failed', 'needs', 'skipped', 'carried', 'stopped'] as const
+    ).map((state) => deploymentStepIsLive({ state }))
+    expect(live).toEqual([true, true])
+    expect(still.every((value) => !value)).toBe(true)
   })
 })

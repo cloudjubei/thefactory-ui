@@ -6,6 +6,7 @@ import {
   type DeploymentRevealState,
   type DeploymentStepRowView,
 } from '../../../headless'
+import { IconChevronRight } from '../../icons'
 import DurationChip from '../chips/DurationChip'
 import ToneBadge from '../chips/ToneBadge'
 import DeploymentOutputFiles from './DeploymentOutputFiles'
@@ -23,6 +24,8 @@ export type DeploymentStepListProps = {
   renderBody?: (row: DeploymentStepRowView) => ReactNode
   /** A row press: rows open on click. */
   onToggle?: (row: DeploymentStepRowView) => void
+  /** Whether a row is open: its chevron points down. */
+  isOpen?: (row: DeploymentStepRowView) => boolean
   /** Without its own frame, inside a card that has one. */
   bare?: boolean
   /** Show a file a step built in Finder; its files are listed only with it. */
@@ -104,6 +107,7 @@ export default function DeploymentStepList({
   renderControl,
   renderBody,
   onToggle,
+  isOpen,
   bare = false,
   onReveal,
   revealOf,
@@ -121,6 +125,7 @@ export default function DeploymentStepList({
         const body = renderBody?.(row)
         const control = renderControl?.(row)
         const muted = row.state === 'skipped' || row.state === 'carried'
+        const opened = isOpen?.(row) ?? false
         return (
           <div key={row.id}>
             {row.stage && earlier === 0 ? (
@@ -134,6 +139,7 @@ export default function DeploymentStepList({
               <div
                 role={onToggle ? 'button' : undefined}
                 tabIndex={onToggle ? 0 : undefined}
+                aria-expanded={onToggle ? opened : undefined}
                 onClick={onToggle ? () => onToggle(row) : undefined}
                 onKeyDown={
                   onToggle
@@ -182,6 +188,13 @@ export default function DeploymentStepList({
                   ) : null}
                 </div>
                 {control ?? <StepState row={row} />}
+                {onToggle ? (
+                  <span data-step-chevron className="inline-flex shrink-0 text-(--text-muted)">
+                    <IconChevronRight
+                      className={`size-3.5 transition-transform ${opened ? 'rotate-90' : ''}`}
+                    />
+                  </span>
+                ) : null}
               </div>
               {body ? <div className="mt-2 mb-0.5 ml-7">{body}</div> : null}
             </div>

@@ -70,3 +70,8 @@ export const TERMINAL_MAX_HEIGHT = 240
 
 export const TERMINAL_OUTPUT_LABEL = 'Output'
 export const TERMINAL_RAW_OUTPUT_LABEL = 'Raw output'
+
+export const TERMINAL_FOLLOW_LABEL = 'Follow the latest output'
+
+/** How far above the last line still counts as following it. */
+export const TERMINAL_FOLLOW_SLACK = 8
