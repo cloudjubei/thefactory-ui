@@ -32,10 +32,31 @@ export function withCliAgentCardOpen(
   return open ? { ...rest, [cli]: true } : rest
 }
 
+/** Whether a refused start no longer matters: the image is building, or up to date. */
+function startErrorOver(row: CliImageRow | undefined): boolean {
+  return row?.state === 'updating' || row?.state === 'up-to-date'
+}
+
+/**
+ * Why each CLI's last build start was refused, without those whose image is
+ * building or up to date by now, updated by another client for one. The same
+ * object when none is over. Pure.
+ */
+export function cliImageStartErrorsLeft(
+  errors: Readonly<Record<string, string>>,
+  rows: readonly CliImageRow[],
+): Readonly<Record<string, string>> {
+  const over = new Set(rows.filter(startErrorOver).map((row) => row.cli as string))
+  const entries = Object.entries(errors)
+  const left = entries.filter(([cli]) => !over.has(cli))
+  return left.length === entries.length ? errors : Object.fromEntries(left)
+}
+
 /**
  * What a collapsed card says about its image: a build running, over a start
  * that was refused, over a build that failed, over one seen here that
- * finished. A build with no record yet is left to its busy button. Pure.
+ * finished. A refusal is over once the image is building or up to date; a
+ * build with no record yet is left to its busy button. Pure.
  */
 export function cliAgentCardNotice(
   version: CliImageRow | undefined,
@@ -49,7 +70,7 @@ export function cliAgentCardNotice(
     label: CLI_AGENT_CARD_TEXT.updateFailed,
     hint,
   })
-  if (startError) return failed(startError)
+  if (startError && !startErrorOver(version)) return failed(startError)
   if (updating || !update) return undefined
   if (update.status === 'failed') return failed(cliImageBuildFailure(update))
   return update.status === 'succeeded' && watched.has(update.updateId)

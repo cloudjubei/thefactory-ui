@@ -8,7 +8,7 @@ import {
   cliPlanWithIncluded,
   cliPlanWithPaidBy,
 } from '../../../headless/utils/cliPlan'
-import { useCommitOnLeave } from '../../../headless/hooks/useCommitOnLeave'
+import { useCliPlanKeptOnLeave } from '../../../headless/hooks/useCommitOnLeave'
 import { useCliPlanFields, type CliPlanFieldState } from '../../../headless/hooks/useCliPlanFields'
 import { CLI_PLAN_PAID_BY_OPTIONS, CLI_PLAN_TEXT } from '../../../headless/utils/cliPlanConstants'
 import type { CliPlanViewInput } from '../../../headless/utils/cliPlanTypes'
@@ -115,20 +115,25 @@ export function CliPlanPanel({
   const [included, setIncluded] = useState(view.included)
   const [includedRefused, setIncludedRefused] = useState(false)
   useEffect(() => setIncluded(view.included), [view.included])
-  const fields = useCliPlanFields(view, plan, onChange, {
-    today,
-    ...(input.since ? { since: input.since } : {}),
-  })
+  const context = { today, ...(input.since ? { since: input.since } : {}) }
+  const fields = useCliPlanFields(view, plan, onChange, context)
   const commitIncluded = (current: CliPlan) => {
     const next = cliPlanWithIncluded(current, included)
     setIncludedRefused(next === null)
     if (next && next !== current) onChange(next)
   }
-  useCommitOnLeave(() => {
-    if (plan && included !== view.included) commitIncluded(plan)
-    for (const field of [fields.since, fields.renewDay, fields.endsOn, fields.resumesOn]) {
-      field.commit()
-    }
+  useCliPlanKeptOnLeave({
+    plan,
+    view,
+    texts: {
+      included,
+      since: fields.since.text,
+      renewDay: fields.renewDay.text,
+      endsOn: fields.endsOn.text,
+      resumesOn: fields.resumesOn.text,
+    },
+    context,
+    save: onChange,
   })
   return (
     <View style={{ gap: nativeSpace[4] }}>

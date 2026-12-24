@@ -1,5 +1,8 @@
+import type { CliPlan } from 'thefactory-tools/types'
+
 import type { RedactedCliAuthCacheEntry } from '../api/generated'
 import type { CliImageBuild } from './cliImageViewTypes'
+import type { CliPlanField, CliPlanFieldContext, CliPlanView } from './cliPlanTypes'
 import type { CliSignInSnapshot } from './cliSignInTypes'
 
 /** What a collapsed CLI agent card says about its image, beside the version. */
@@ -51,4 +54,16 @@ export interface CliLoginLineView {
   signingIn: boolean
   /** Why its last sign-in pressed here did not start or finish. */
   error?: string
+}
+
+/** A plan panel's typed fields, saved when the panel goes. */
+export interface CliPlanKeptOnLeave {
+  /** The plan as saved; nothing is typed without one. */
+  plan: CliPlan | undefined
+  /** What the fields showed before anything was typed. */
+  view: CliPlanView
+  /** What each field shows now. */
+  texts: Record<CliPlanField | 'included', string>
+  context: CliPlanFieldContext
+  save: (plan: CliPlan) => void
 }

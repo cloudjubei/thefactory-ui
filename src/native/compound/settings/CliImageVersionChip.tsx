@@ -20,7 +20,7 @@ export function CliImageVersionChip({ version, loading }: CliImageVersionChipPro
   const colors: Record<CliImageChipTone, { bg: string; fg: string }> = {
     muted: { bg: theme.surface.muted, fg: theme.text.secondary },
     warning: { bg: status.working.softBg, fg: status.working.softFg },
-    error: { bg: `${status.stuck.bg}1A`, fg: status.stuck.bg },
+    error: { bg: `${status.stuck.bg}1A`, fg: status.stuck.softFg },
   }
   const { bg, fg } = colors[chip.tone]
   return (

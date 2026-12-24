@@ -6,6 +6,7 @@ import {
   cliAgentCardNotice,
   cliAgentCardOpen,
   cliAgentName,
+  cliImageStartErrorsLeft,
   cliLoginLineView,
   withCliAgentCardOpen,
 } from './cliAgentCardUtils'
@@ -71,6 +72,27 @@ const ROW: CliImageRow = {
 const FAILED: CliImageRow = { ...ROW, update: { ...BUILD, status: 'failed', phase: 'verifying' } }
 const none: ReadonlySet<string> = new Set()
 
+describe('cliImageStartErrorsLeft', () => {
+  const errors = { codex: 'Docker is off.', antigravity: 'Busy.' }
+
+  it('forgets a refusal once its image is building or up to date, and no other CLI’s', () => {
+    for (const state of ['updating', 'up-to-date'] as const) {
+      expect(cliImageStartErrorsLeft(errors, [{ ...ROW, state }])).toEqual({ antigravity: 'Busy.' })
+    }
+  })
+
+  it('keeps the very same refusals while their images still wait for a build', () => {
+    const waiting: CliImageRow[] = [
+      ROW,
+      { ...ROW, cli: 'antigravity', state: 'not-built' },
+      { ...ROW, cli: 'claude-code', state: 'up-to-date' },
+    ]
+    expect(cliImageStartErrorsLeft(errors, waiting)).toBe(errors)
+    expect(cliImageStartErrorsLeft(errors, [])).toBe(errors)
+    expect(cliImageStartErrorsLeft(errors, [{ ...ROW, state: 'unknown' }])).toBe(errors)
+  })
+})
+
 describe('cliAgentCardNotice', () => {
   it('says nothing with no image row, or with no build to tell of', () => {
     expect(cliAgentCardNotice(undefined, { watched: none })).toBeUndefined()
@@ -123,6 +145,19 @@ describe('cliAgentCardNotice', () => {
     expect(cliAgentCardNotice(ROW, context)).toEqual(refused)
     expect(cliAgentCardNotice(FAILED, context)).toEqual(refused)
     expect(cliAgentCardNotice(undefined, context)).toEqual(refused)
+  })
+
+  it('drops an earlier refusal once the image was updated some other way', () => {
+    const refused = { startError: 'Docker is off.' }
+    const { update: _none, ...plain } = { ...ROW, state: 'up-to-date' as const, update: undefined }
+    const done: CliImageRow = { ...plain, update: { ...BUILD, status: 'succeeded' } }
+    const busy: CliImageRow = { ...done, state: 'updating' }
+    expect(cliAgentCardNotice(plain, { watched: none, ...refused })).toBeUndefined()
+    expect(cliAgentCardNotice(done, { watched: none, ...refused })).toBeUndefined()
+    expect(cliAgentCardNotice(done, { watched: new Set(['u-1']), ...refused })).toMatchObject({
+      kind: 'updated',
+    })
+    expect(cliAgentCardNotice(busy, { watched: none, ...refused })).toBeUndefined()
   })
 
   it('confirms only a build it saw running', () => {

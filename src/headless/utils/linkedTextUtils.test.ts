@@ -162,6 +162,12 @@ describe('linkedTextParts', () => {
     ['127.0.0.1 as one number', 'http://2130706433/'],
     ['[::1]', 'Reach http://[::1]:8080/status first'],
     ['[::1] in full', 'http://[0:0:0:0:0:0:0:1]'],
+    ['every address of the device', 'Local: http://0.0.0.0:3000/'],
+    ['every address of the device as one number', 'http://0:8080, then sign in'],
+    ['every IPv6 address of the device', 'Serving at http://[::]:8000.'],
+    ['127.0.0.1 written as IPv6', 'http://[::ffff:127.0.0.1]:80/x'],
+    ['another 127 address written as IPv6', '(http://[::FFFF:7f08:402])'],
+    ['every address of the device written as IPv6', 'http://[::ffff:0.0.0.0]/'],
     ['localhost behind a sign-in part', 'http://example.com@localhost:8080/x'],
   ])('leaves an address of the device itself in the words: %s', (_, text) => {
     expect(linkedTextParts(text)).toEqual(words(text))
@@ -176,6 +182,12 @@ describe('linkedTextParts', () => {
     ['http://128.0.0.1/x', '128.0.0.1'],
     ['http://10.127.0.0/x', '10.127.0.0'],
     ['http://[::1:1]/x', '[::1:1]'],
+    ['http://0.0.0.1/x', '0.0.0.1'],
+    ['http://10.0.0.0/x', '10.0.0.0'],
+    ['http://0.0.0.0.example/x', '0.0.0.0.example'],
+    ['http://[::ffff:8000:1]/x', '[::ffff:8000:1]'],
+    ['http://[::ffff:7f:1]/x', '[::ffff:7f:1]'],
+    ['http://[2001:db8::]/x', '[2001:db8::]'],
     ['http://[2001:db8::1]/x', '[2001:db8::1]'],
   ])('links an address that only resembles one of the device itself: %s', (url, label) => {
     expect(linkedTextParts(url)).toEqual([{ kind: 'link', url, label }])

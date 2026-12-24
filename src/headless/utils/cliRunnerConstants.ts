@@ -44,3 +44,6 @@ export const TOOL_STOPPED_LABEL = 'Stopped'
 
 /** What a row says of a call whose ask closed itself: what it acted on was already settled elsewhere. */
 export const TOOL_ALREADY_HANDLED_LABEL = 'Already handled'
+
+/** The line Claude Code adds to a tool result after each picture it carries. */
+export const CLAUDE_IMAGE_CAPTION = /^\[Image: source: [^\]\n]*\]$/

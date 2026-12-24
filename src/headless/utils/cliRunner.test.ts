@@ -3145,3 +3145,66 @@ describe('every CLI runner’s rows tie to their asks the same way', () => {
     expect(rows[0]!.toolCall).toMatchObject({ name: 'addStory', arguments: args, approvalId: 'a1' })
   })
 })
+
+describe('a Claude Code tool result that carries pictures', () => {
+  const resultWith = (content: unknown[]) =>
+    cliTranscriptToMessages([
+      entry({
+        at: 1,
+        kind: 'tool-call',
+        payload: {
+          message: {
+            content: [
+              {
+                type: 'tool_use',
+                id: 't1',
+                name: 'mcp__thefactory__proposeDesignDraft',
+                input: {},
+              },
+            ],
+          },
+        },
+      }),
+      entry({
+        at: 2,
+        kind: 'tool-result',
+        payload: { message: { content: [{ type: 'tool_result', tool_use_id: 't1', content }] } },
+      }),
+    ])[0]
+
+  it('reads the tool’s own answer when Claude Code adds a line naming each picture after it', () => {
+    const answer = [{ id: 'p1', title: 'Login — new layout', reopenedNote: 'Shown again …' }]
+    const row = resultWith([
+      { type: 'text', text: JSON.stringify(answer) },
+      { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'QUJD' } },
+      { type: 'text', text: '[Image: source: /home/sandbox/.claude/tool-results/a1.png]' },
+      { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'REVG' } },
+      { type: 'text', text: '[Image: source: /home/sandbox/.claude/tool-results/a2.png]' },
+    ])
+    expect(row!.toolResult?.result).toEqual(answer)
+  })
+
+  it('keeps every block of text but the picture lines Claude Code adds: two answers stay as text', () => {
+    const row = resultWith([
+      { type: 'text', text: '{"page":1,"items":["a"]}' },
+      { type: 'text', text: '{"page":2,"items":["b"]}' },
+    ])
+    expect(row!.toolResult?.result).toBe('{"page":1,"items":["a"]}\n{"page":2,"items":["b"]}')
+  })
+
+  it('keeps words a server adds after its answer, with the answer, as text', () => {
+    const row = resultWith([
+      { type: 'text', text: '[]' },
+      { type: 'text', text: 'No matches. Try a wider query.' },
+    ])
+    expect(row!.toolResult?.result).toBe('[]\nNo matches. Try a wider query.')
+  })
+
+  it('keeps text no block of which is an answer as it was', () => {
+    const row = resultWith([
+      { type: 'text', text: 'first line' },
+      { type: 'text', text: 'second line' },
+    ])
+    expect(row!.toolResult?.result).toBe('first line\nsecond line')
+  })
+})

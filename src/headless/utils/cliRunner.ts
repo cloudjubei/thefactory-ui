@@ -27,6 +27,7 @@ import {
   ASK_CARRIED_OUT_NOTE,
   ASK_DECLINED_REASON,
   ASK_EXPIRED_REASON,
+  CLAUDE_IMAGE_CAPTION,
   RUN_STOPPED_REASON,
   DECIDED_BY_RULE_NOTE,
   DECIDED_BY_YOU_APPROVE_ALL_NOTE,
@@ -703,7 +704,23 @@ function extractCliToolResult(entry: CliRunTranscriptEntry): ExtractedResult {
 function claudeToolResultContent(content: unknown): unknown {
   if (!Array.isArray(content)) return maybeParseJson(content)
   const text = textOfBlocks(content)
-  return text.length > 0 ? maybeParseJson(text) : content
+  return text.length > 0 ? answerOfBlocks(content, text) : content
+}
+
+/**
+ * What an MCP result's content blocks answer: their text read as JSON, else —
+ * leaving out the line Claude Code adds after each picture
+ * (`[Image: source: …]`) — the text of the other blocks read as JSON; else
+ * their text as it is.
+ */
+function answerOfBlocks(content: readonly unknown[], text: string): unknown {
+  const whole = maybeParseJson(text)
+  if (whole !== text) return whole
+  const own = content.filter((block) => !CLAUDE_IMAGE_CAPTION.test(textOfBlocks([block]).trim()))
+  if (own.length === content.length) return text
+  const ownText = textOfBlocks(own)
+  const read = maybeParseJson(ownText)
+  return read !== ownText ? read : text
 }
 
 function maybeParseJson(v: unknown): unknown {
@@ -747,7 +764,9 @@ function unwrapCursorResult(raw: unknown): { result: unknown; isError: boolean }
   const isError = !!errBlock || block.isError === true
   const content = block.content
   if (typeof content === 'string') return { result: maybeParseJson(content), isError }
-  if (Array.isArray(content)) return { result: maybeParseJson(textOfBlocks(content)), isError }
+  if (Array.isArray(content)) {
+    return { result: answerOfBlocks(content, textOfBlocks(content)), isError }
+  }
   return { result: block, isError }
 }
 

@@ -113,6 +113,7 @@ export function CliAgentCardHeader({
             flexDirection: 'row',
             flexWrap: 'wrap',
             alignItems: 'center',
+            alignContent: 'center',
             gap: nativeSpace[3],
           }}
         >
