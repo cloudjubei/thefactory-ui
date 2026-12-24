@@ -18,10 +18,10 @@ export interface CliCapabilityCardPanelProps {
  * share as `$?` with its plan beside it), when it finished, and each probe.
  */
 export function CliCapabilityCardPanel({ view }: CliCapabilityCardPanelProps) {
-  const { theme } = useNativeTheme()
+  const { theme, status } = useNativeTheme()
   const probeToneColor: Record<CliCapabilityTone, string> = {
     pass: nativeLightStatus.done.bg,
-    fail: nativeLightStatus.stuck.bg,
+    fail: status.stuck.softFg,
     none: theme.text.secondary,
   }
   return (

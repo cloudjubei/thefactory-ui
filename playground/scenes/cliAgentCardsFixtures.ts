@@ -430,7 +430,7 @@ export const CLI_AGENT_CARDS_PHONE_STATES: readonly CliAgentCardsState[] = [
     'phone-update-failed',
     'update-failed',
     'Phone width: update failed',
-    'Update failed and Update to 2.1.358 fill the second row, so Enabled takes its own.',
+    'Update failed, Update to 2.1.358 and Enabled share the second row; when they do not fit, Enabled takes its own.',
   ),
   phoneWide(
     'phone-opened',
@@ -473,6 +473,7 @@ export function cliAgentCardsFixture(state: CliAgentCardsState) {
         ],
       }
   const signIn = state.signIn ?? 'open'
+  const saved = new Map(logins.map(({ id, plan }) => [id, plan]))
   const plans = cliPlanRoutes({ ...state, signIns: logins })
   const models = plans['/api/v1/cli-runs/probe/models']!
   const routes: FixtureRoutes = {
@@ -482,16 +483,21 @@ export function cliAgentCardsFixture(state: CliAgentCardsState) {
       : {}),
     ...plans,
     '/api/v1/cli-auth-caches': () =>
-      logins.map(({ id, cli, name, plan, signedIn }) => ({
+      logins.map(({ id, cli, name, signedIn }) => ({
         id,
         cli,
         name,
         fileNames: [],
         createdAt: STAMP,
         updatedAt: STAMP,
-        ...(plan ? { plan } : {}),
+        ...(saved.get(id) ? { plan: saved.get(id) } : {}),
         ...(signedIn ? { authStatus: signedInStatus(signedIn === 'yes') } : {}),
       })),
+    'PATCH /api/v1/cli-auth-caches/{id}': ({ id }, _query, body) => {
+      const { plan } = body as { plan?: CliPlanSignIn['plan'] | null }
+      saved.set(id!, plan ?? undefined)
+      return { id, plan }
+    },
     '/api/v1/cli-configs/active': () => ({
       activeCli: 'claude-code',
       activeCliCredentialId: 'claude',

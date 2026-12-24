@@ -61,7 +61,8 @@ function Notice({
  * A CLI agent card's header, collapsed and open: the CLI, its image version,
  * the update, whether it is offered in the chip, and the chevron that opens the
  * card. A click on the name or the free space opens it too; the chevron is the
- * keyboard's way. In a narrow list the chevron stays beside the name and the
+ * keyboard's way, and stays at the right end with the button before it when the
+ * header wraps. In a narrow list the chevron stays beside the name and the
  * buttons go to the row below.
  */
 export function CliAgentCardHeader({
@@ -116,30 +117,32 @@ export function CliAgentCardHeader({
         onClick={onToggle}
         aria-hidden
       />
-      <Button
-        type="button"
-        size="sm"
-        variant={enabled ? 'success' : 'outline'}
-        className="ml-auto @max-md:order-5"
-        disabled={locked}
-        onClick={onToggleEnabled}
-        title={enabled ? text.enabledHint : text.enable}
-      >
-        {enabled ? text.enabled : text.enable}
-      </Button>
-      <Button
-        type="button"
-        size="icon"
-        variant="ghost"
-        className="@max-md:order-1"
-        onClick={onToggle}
-        aria-expanded={open}
-        aria-controls={bodyId}
-        aria-label={open ? text.collapse(cliName) : text.expand(cliName)}
-        title={open ? text.collapseHint : text.expandHint}
-      >
-        <IconChevronDown className={`size-5 transition-transform${open ? '' : ' -rotate-90'}`} />
-      </Button>
+      <div className="ml-auto flex items-center gap-2 @max-md:contents">
+        <Button
+          type="button"
+          size="sm"
+          variant={enabled ? 'success' : 'outline'}
+          className="@max-md:order-5 @max-md:ml-auto"
+          disabled={locked}
+          onClick={onToggleEnabled}
+          title={enabled ? text.enabledHint : text.enable}
+        >
+          {enabled ? text.enabled : text.enable}
+        </Button>
+        <Button
+          type="button"
+          size="icon"
+          variant="ghost"
+          className="@max-md:order-1"
+          onClick={onToggle}
+          aria-expanded={open}
+          aria-controls={bodyId}
+          aria-label={open ? text.collapse(cliName) : text.expand(cliName)}
+          title={open ? text.collapseHint : text.expandHint}
+        >
+          <IconChevronDown className={`size-5 transition-transform${open ? '' : ' -rotate-90'}`} />
+        </Button>
+      </div>
     </div>
   )
 }

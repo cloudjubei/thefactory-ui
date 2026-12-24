@@ -67,7 +67,7 @@ export function fakeRecordingSignIn(site: RecordingSiteState): SignInSessionStat
 
 const FAKE_CLI_SIGN_IN_TITLE: Record<string, string> = {
   'claude-code': 'Sign in to Claude Code',
-  'cursor-agent': 'Sign in to Cursor Agent',
+  'cursor-agent': 'Sign in to Cursor',
   codex: 'Sign in to Codex',
 }
 

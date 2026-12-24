@@ -5,7 +5,12 @@ import { DESIGN_PLAYGROUND_BUSY_ATTRIBUTE } from 'thefactory-tools/constants'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ClearTicks, Click, ClickEach, Drive } from './clickOnce'
+import { CliAgentCardsLive } from './cliAgentCardsLive'
+import { CLI_AGENT_CARDS_STATES } from './cliAgentCardsFixtures'
+import { CLI_PLAN_STATES, cliPlanSteps } from './cliPlanFixtures'
+import { CLI_PLAN_SCENES } from './cliPlans'
 import { EndsLater } from './cliSignInEndsLater'
+import { useCliConfigs } from '../../src/headless/contexts/CliConfigsContext'
 import { Acted, Heard, OnFixtures, Picked } from './onFixtures'
 import {
   busyInterval,
@@ -322,5 +327,58 @@ describe('the playground helpers that change a page after it opens', () => {
     expect(busy()).toBe(true)
     await pass(1 + PAGE_DRAWN_MS)
     expect(busy()).toBe(false)
+  })
+})
+
+describe('the CLI settings scenes that change after they open', () => {
+  function ClaudeImage() {
+    const { cliImageVersions } = useCliConfigs()
+    const row = cliImageVersions.find((image) => image.cli === 'claude-code')
+    return <p>{row ? `${row.state} ${row.update?.status}` : 'not read'}</p>
+  }
+
+  it.each(['updated', 'updated-opened'])('%s is busy until the build it shows ends', async (id) => {
+    const { steps: _none, ...state } = CLI_AGENT_CARDS_STATES.find((each) => each.id === id)!
+    render(
+      <CliAgentCardsLive state={state}>
+        <ClaudeImage />
+      </CliAgentCardsLive>,
+    )
+    expect(busy()).toBe(true)
+    const seen = new Set<string>()
+    for (
+      let waited = 0;
+      waited < 2000 && !screen.queryByText('up-to-date succeeded');
+      waited += 10
+    ) {
+      expect(busy()).toBe(true)
+      seen.add(document.querySelector('p')!.textContent!)
+      await pass(10)
+    }
+    expect([...seen]).toEqual(['not read', 'updating building'])
+    expect(screen.getByText('up-to-date succeeded')).toBeTruthy()
+    expect(busy()).toBe(true)
+    await pass(1000)
+    expect(busy()).toBe(false)
+  })
+
+  it('opens the card of each CLI with a sign-in once', () => {
+    const presses = (id: string) => cliPlanSteps(CLI_PLAN_STATES.find((each) => each.id === id)!)
+    expect(presses('since-offer')).toEqual([{ press: 'Expand Claude Code' }])
+    expect(presses('provider-nothing-to-pull')).toEqual([
+      { press: 'Expand Codex' },
+      { press: 'Expand Claude Code' },
+    ])
+  })
+
+  it('shows the plans in cards it has opened', async () => {
+    const scene = CLI_PLAN_SCENES[0]!.states.find(({ id }) => id === 'provider-nothing-to-pull')!
+    render(scene.render())
+    expect(busy()).toBe(true)
+    for (let waited = 0; waited < 3000 && busy(); waited += 100) await pass(100)
+    expect(busy()).toBe(false)
+    for (const name of ['Codex', 'Claude Code']) {
+      expect(screen.queryByRole('button', { name: `Collapse ${name}` }), name).not.toBeNull()
+    }
   })
 })

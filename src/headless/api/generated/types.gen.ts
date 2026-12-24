@@ -4265,6 +4265,7 @@ export type ToolName =
   | 'getProjectDir'
   | 'listProjects'
   | 'getProject'
+  | 'isRegisteredProjectId'
   | 'createProject'
   | 'updateProject'
   | 'setProjectActive'
@@ -13801,6 +13802,12 @@ export type DeploymentRelease = {
   alreadyPublished?: true
 }
 
+export type DeploymentPushedBranch = {
+  projectId: string
+  branch: string
+  sha: string
+}
+
 export type DeploymentStepAttempt = {
   startedAt: number
   endedAt?: number
@@ -13861,6 +13868,7 @@ export type DeploymentStepAttempt = {
   bumps?: Array<DeploymentDependentBump>
   outputs?: Array<DeploymentOutputFile>
   versions?: Array<DeploymentVersionChange>
+  pendingCheckoutSyncs?: Array<DeploymentPushedBranch>
 }
 
 export type DeploymentStepState = {
@@ -14101,6 +14109,73 @@ export type DeploymentPushResult =
       moved?: true
     }
 
+export type DeploymentCheckoutKeptReason =
+  | 'own-commits'
+  | 'local-changes'
+  | 'local-files'
+  | 'busy'
+  | 'filter'
+  | 'link'
+
+export type DeploymentCheckoutBranchUse = 'checked-out' | 'rebasing' | 'bisecting'
+
+export type DeploymentCheckoutMissing = 'missing' | 'not-a-repo'
+
+export type DeploymentCheckoutSync =
+  | {
+      kind: 'moved'
+    }
+  | {
+      kind: 'has-it'
+    }
+  | {
+      kind: 'kept'
+      reason: DeploymentCheckoutKeptReason
+    }
+  | {
+      kind: 'in-use'
+      use: DeploymentCheckoutBranchUse
+      folder: string
+      gone?: true
+    }
+  | {
+      kind: 'no-branch'
+    }
+  | {
+      kind: 'no-checkout'
+      folder: string
+      why: DeploymentCheckoutMissing
+    }
+  | {
+      kind: 'part-updated'
+      error: string
+    }
+  | {
+      kind: 'failed'
+      error: string
+    }
+  | {
+      kind: 'aborted'
+    }
+
+export type DeploymentOwedCheckoutSync = {
+  stepId: string
+  attempt: number
+  pushed: DeploymentPushedBranch
+}
+
+export type DeploymentWorktreeState = {
+  headRefs: Array<string>
+  rebasing: Array<string>
+  bisecting?: string
+  unreadable?: true
+}
+
+export type DeploymentWorktreeEntry = {
+  path: string
+  branch?: string
+}
+
 export type DeploymentSlackMessage = {
   ts: string
   text: string
@@ -14157,6 +14232,8 @@ export type DeploymentStepOutcome =
   | {
       kind: 'paused'
     }
+
+export type DeploymentRunDeletion = 'deleted' | 'not-found' | 'active'
 
 export type DeploymentVersionBump = 'patch' | 'minor' | 'major'
 
@@ -16687,7 +16764,9 @@ export type GitExecResult = {
   stdout: string
   stderr: string
   truncated?: boolean
+  stderrTruncated?: boolean
   timedOut?: boolean
+  signal?: string
 }
 
 export type GitOpResult =
@@ -16705,9 +16784,22 @@ export type GitOpRefusal = {
     stdout: string
     stderr: string
     truncated?: boolean
+    stderrTruncated?: boolean
     timedOut?: boolean
+    signal?: string
   }
   hookOutput?: string
+}
+
+export type GitTreeEntry = {
+  mode: string
+  type: 'blob' | 'tree' | 'commit'
+  oid: string
+  path: string
+}
+
+export type CreateGitToolsOptions = {
+  notesStore?: 'withheld' | 'open'
 }
 
 export type GitRunOptions = {
@@ -16715,6 +16807,10 @@ export type GitRunOptions = {
     [key: string]: string
   }
   allowConfigWrite?: boolean
+  inheritEnv?: false
+  local?: true
+  maxOutputChars?: number
+  maxOutputLineChars?: number
 }
 
 export type GitMergeInProgress = {
@@ -16732,6 +16828,12 @@ export type GitStatusPorcelain = {
     message: string
     conflictedFiles: Array<string>
   }
+}
+
+export type GitStatusEntry = {
+  xy: string
+  path: string
+  origPath?: string
 }
 
 export type GitMergeBranchOptions = {
@@ -17498,6 +17600,7 @@ export type GitGrepResult = {
   ref: string
   matches: Array<GitGrepMatch>
   truncated: boolean
+  unreadable?: number
 }
 
 export type GitShowOptions = {
@@ -17523,8 +17626,11 @@ export type GitShowCommit = {
   authorEmail: string
   authorDate: number
   subject: string
+  subjectTruncated: boolean
   body: string
+  bodyTruncated: boolean
   files: Array<GitNumstatEntry>
+  filesTruncated: boolean
   patch?: string
   patchTruncated?: boolean
 }
@@ -17535,6 +17641,7 @@ export type GitShowFileAtRef = {
   path: string
   text: string
   truncated: boolean
+  binary?: boolean
 }
 
 export type GitShowResult = GitShowCommit | GitShowFileAtRef
@@ -17562,6 +17669,7 @@ export type GitNameStatusEntry = {
   path: string
   oldPath?: string
   status: GitFileStatus
+  score?: number
 }
 
 export type GitCredentialCommand = {
@@ -39635,6 +39743,7 @@ export type CaptureToolSet = {
     | 'getProjectDir'
     | 'listProjects'
     | 'getProject'
+    | 'isRegisteredProjectId'
     | 'createProject'
     | 'updateProject'
     | 'setProjectActive'
@@ -40261,6 +40370,7 @@ export type CaptureToolSet = {
     | 'getProjectDir'
     | 'listProjects'
     | 'getProject'
+    | 'isRegisteredProjectId'
     | 'createProject'
     | 'updateProject'
     | 'setProjectActive'
@@ -40894,6 +41004,7 @@ export type CaptureToolSet = {
     | 'getProjectDir'
     | 'listProjects'
     | 'getProject'
+    | 'isRegisteredProjectId'
     | 'createProject'
     | 'updateProject'
     | 'setProjectActive'
@@ -41520,6 +41631,7 @@ export type CaptureToolSet = {
     | 'getProjectDir'
     | 'listProjects'
     | 'getProject'
+    | 'isRegisteredProjectId'
     | 'createProject'
     | 'updateProject'
     | 'setProjectActive'
@@ -42147,6 +42259,7 @@ export type CaptureToolSet = {
     | 'getProjectDir'
     | 'listProjects'
     | 'getProject'
+    | 'isRegisteredProjectId'
     | 'createProject'
     | 'updateProject'
     | 'setProjectActive'
@@ -42773,6 +42886,7 @@ export type CaptureToolSet = {
     | 'getProjectDir'
     | 'listProjects'
     | 'getProject'
+    | 'isRegisteredProjectId'
     | 'createProject'
     | 'updateProject'
     | 'setProjectActive'
@@ -47468,6 +47582,11 @@ export type UiReadSettleOptions = {
 
 export type UiDomQuietOptions = {
   quietMs: number
+  maxMs: number
+}
+
+export type UiBusyMarkOptions = {
+  attribute: string
   maxMs: number
 }
 
@@ -59753,6 +59872,16 @@ export type CreateProjectErrors = {
     reason?: 're-authorize'
     credentialId?: string
   }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
 }
 
 export type CreateProjectError = CreateProjectErrors[keyof CreateProjectErrors]
@@ -59774,6 +59903,21 @@ export type DeleteProjectData = {
   query?: never
   url: '/api/v1/projects/{id}'
 }
+
+export type DeleteProjectErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type DeleteProjectError = DeleteProjectErrors[keyof DeleteProjectErrors]
 
 export type DeleteProjectResponses = {
   /**
@@ -102108,6 +102252,7 @@ export type ReadCliPlanUsageResponses = {
     credentialId: string
     cli: string
     joined: boolean
+    reused?: true
   }
 }
 

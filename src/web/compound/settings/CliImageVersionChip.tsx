@@ -6,7 +6,7 @@ const BADGE = 'text-[11px] px-1.5 py-0.5 rounded'
 const TONE_CLASSES: Record<CliImageChipTone, string> = {
   muted: 'bg-(--surface-muted) text-(--text-secondary)',
   warning: 'bg-amber-500/10 text-amber-600',
-  error: 'bg-red-500/10 text-red-500',
+  error: 'bg-red-500/10 text-(--status-stuck-soft-fg)',
 }
 
 export type CliImageVersionChipProps = {

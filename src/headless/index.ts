@@ -7921,6 +7921,7 @@ export {
   cliAgentCardNotice,
   cliAgentCardOpen,
   cliAgentName,
+  cliImageStartErrorsLeft,
   cliLoginLineView,
   withCliAgentCardOpen,
 } from './utils/cliAgentCardUtils'
@@ -7930,7 +7931,8 @@ export type {
   CliLoginLineContext,
   CliLoginLineLogin,
   CliLoginLineView,
+  CliPlanKeptOnLeave,
 } from './utils/cliAgentCardTypes'
 export { useCliAgentCardsOpen, type UseCliAgentCardsOpen } from './hooks/useCliAgentCardsOpen'
 export { useBuildElapsed } from './hooks/useBuildElapsed'
-export { useCommitOnLeave } from './hooks/useCommitOnLeave'
+export { useCliPlanKeptOnLeave, useCommitOnLeave } from './hooks/useCommitOnLeave'

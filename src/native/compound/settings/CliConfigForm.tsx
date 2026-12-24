@@ -25,6 +25,7 @@ import { CLI_AGENT_CARD_TEXT } from '../../../headless/utils/cliAgentCardConstan
 import {
   cliAgentCardNotice,
   cliAgentName,
+  cliImageStartErrorsLeft,
   cliLoginLineView,
 } from '../../../headless/utils/cliAgentCardUtils'
 import { useCliSignIn } from '../../../headless/hooks/useCliSignIn'
@@ -156,7 +157,7 @@ export function CliConfigForm({
   const [liveModelsProbe, setLiveModelsProbe] = useState<Record<string, LiveModelsProbeState>>({})
   const [liveProbe, setLiveProbe] = useState<Record<string, LiveProbeState>>({})
   const [capability, setCapability] = useState<Record<string, CapabilityState>>({})
-  const [imageBuildError, setImageBuildError] = useState<Record<string, string>>({})
+  const [imageBuildError, setImageBuildError] = useState<Readonly<Record<string, string>>>({})
   const [imageBuildStarting, setImageBuildStarting] = useState<Record<string, boolean>>({})
   const [watchedImageBuilds, setWatchedImageBuilds] = useState<ReadonlySet<string>>(new Set())
   const [pendingDelete, setPendingDelete] = useState<RedactedCliAuthCacheEntry | null>(null)
@@ -242,6 +243,10 @@ export function CliConfigForm({
     const building = newlyBuildingImageIds(cliImageVersions, watchedImageBuilds)
     if (building.length > 0) setWatchedImageBuilds((prev) => new Set([...prev, ...building]))
   }, [cliImageVersions, watchedImageBuilds])
+
+  useEffect(() => {
+    setImageBuildError((prev) => cliImageStartErrorsLeft(prev, cliImageVersions))
+  }, [cliImageVersions, imageBuildError])
 
   const startImageBuild = (cli: CliTool) => {
     setImageBuildError((prev) => {
@@ -440,7 +445,7 @@ export function CliConfigForm({
             />
 
             {!open ? (
-              <View style={{ gap: nativeSpace[5] }}>
+              <View style={{ gap: nativeSpace[8] }}>
                 {caches.map((cache) => {
                   const { planWindows, planInput } = loginReadings(cache)
                   return (

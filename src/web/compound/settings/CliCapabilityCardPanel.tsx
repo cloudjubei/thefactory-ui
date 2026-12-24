@@ -5,7 +5,7 @@ import type {
 
 const PROBE_TONE_CLASSES: Record<CliCapabilityTone, string> = {
   pass: 'text-green-500',
-  fail: 'text-red-500',
+  fail: 'text-(--status-stuck-soft-fg)',
   none: 'text-(--text-secondary)',
 }
 

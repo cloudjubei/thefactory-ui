@@ -116,7 +116,13 @@ export default function PlanWindowChip({ view }: PlanWindowChipProps) {
     <>
       <Pressable
         onPress={() => setOpen(true)}
-        hitSlop={12}
+        hitSlop={{
+          top: nativeSpace[6],
+          bottom: nativeSpace[6],
+          left: nativeSpace[3],
+          right: nativeSpace[3],
+        }}
+        style={{ maxWidth: '100%' }}
         accessibilityRole="button"
         accessibilityLabel={PLAN_WINDOW_COPY.chipLabel(view.title)}
       >

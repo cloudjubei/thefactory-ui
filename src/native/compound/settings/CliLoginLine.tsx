@@ -73,7 +73,9 @@ export function CliLoginLine({
           flexDirection: 'row',
           flexWrap: 'wrap',
           alignItems: 'center',
-          gap: nativeSpace[3],
+          alignContent: 'center',
+          columnGap: nativeSpace[3],
+          rowGap: nativeSpace[6],
         }}
       >
         <Text style={{ fontSize: 14, color: theme.text.primary }}>{line.name}</Text>

@@ -454,6 +454,7 @@ import type {
   DeleteProjectDataData,
   DeleteProjectDataErrors,
   DeleteProjectDataResponses,
+  DeleteProjectErrors,
   DeleteProjectNoteData,
   DeleteProjectNoteErrors,
   DeleteProjectNoteResponses,
@@ -2457,7 +2458,7 @@ export const createProject = <ThrowOnError extends boolean = false>(
 export const deleteProject = <ThrowOnError extends boolean = false>(
   options: Options<DeleteProjectData, ThrowOnError>,
 ) =>
-  (options.client ?? client).delete<DeleteProjectResponses, unknown, ThrowOnError>({
+  (options.client ?? client).delete<DeleteProjectResponses, DeleteProjectErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/projects/{id}',
     ...options,
@@ -12166,7 +12167,7 @@ export const checkCliAuthStatus = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * Read a CLI login's plan usage now, as Settings' Check now does beside `POST /cli-runs/probe/auth`: answers 202 at once and never waits for the reading. One read runs per login at a time; an ask while it runs joins it (`joined`). However the read comes out, `cli:plan-usage-read` tells every client once when it settles. A reading becomes what `GET /cli-runs/subscription-windows` answers for the login, and `cli:subscription-windows-changed` tells every client whenever any run changes that answer. 404 at once for a login that is not stored.
+ * Read a CLI login's plan usage now, as Settings' Check now does beside `POST /cli-runs/probe/auth`: answers 202 at once and never waits for the reading. One read runs per login at a time; an ask while it runs joins it (`joined`). An ask less than 60 s after the login's last read settled with a reading (`read`) is answered from that reading, starting no turn (`reused`); a read that settled any other way, or began before the login was last signed in, is never reused, so asking again reads again. However the read comes out, `cli:plan-usage-read` tells every client once when it settles, and again, the same, for each ask that reuses its reading. A read has no stop: it ends on its own, within 7 min for its CLI to start and 60 s more for the reading. A reading becomes what `GET /cli-runs/subscription-windows` answers for the login, and `cli:subscription-windows-changed` tells every client when a run write changes that answer, each login at most once every 5 s. 404 at once for a login that is not stored.
  */
 export const readCliPlanUsage = <ThrowOnError extends boolean = false>(
   options: Options<ReadCliPlanUsageData, ThrowOnError>,
