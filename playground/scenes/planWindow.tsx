@@ -243,7 +243,7 @@ export const PLAN_WINDOW_SCENES: Scene[] = [
     component: 'PlanWindowChip',
     group: 'Process',
     description:
-      'How much of its CLI plan’s rate-limit windows a run has used, beside the run’s model in its header: the window, a ring with its share (a dot and the status when the CLI sends no share), and when it resets. Every value is read from the CLI’s own payload by codexPlanUsage or claudePlanUsage; the codex free and Claude OK cases are real captures. Decided 2026-11-13: the ring, over a small bar and a words-only pill. Decided 2026-12-23: a window whose reset time has passed shows reset and the day, with a muted dot and no share or status colour, and its details keep what was read before the reset.',
+      'How much of its CLI plan’s rate-limit windows a run has used, beside the run’s model in its header: the window, a ring with its share (a dot and the status when the CLI sends no share), and when it resets. Every value is read from the CLI’s own payload by codexPlanUsage or claudePlanUsage; the codex free and Claude OK cases are real captures. Decided 2026-11-13: the ring, over a small bar and a words-only pill. Decided 2026-12-23: a window whose reset time has passed shows reset and the day, with a muted dot and no share or status colour, and its details keep the share read before the reset; a window read with only a status says just when it reset.',
     states: [
       {
         id: 'board',

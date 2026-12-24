@@ -6,10 +6,11 @@ import { useCliConfigs } from '../../../headless'
 import { useCliSignIn } from '../../../headless/hooks/useCliSignIn'
 import { CLI_SIGN_IN_TEXT } from '../../../headless/utils/cliSignInConstants'
 import { cliSignInInstallView } from '../../../headless/utils/cliSignInInstall'
-import Alert from '../../primitives/Alert'
+import Alert, { useAlertTextStyle } from '../../primitives/Alert'
 import { Button } from '../../primitives/Button'
 import Field from '../../primitives/Field'
 import { Input } from '../../primitives/Input'
+import LinkedText from '../LinkedText'
 import {
   Select,
   SelectContent,
@@ -59,6 +60,7 @@ export function CliAddCredentialForm({
 }: CliAddCredentialFormProps) {
   const { theme } = useNativeTheme()
   const signIn = useCliSignIn(onClose)
+  const alertWords = useAlertTextStyle('error')
   const {
     cliImageVersions,
     cliImageDocker,
@@ -99,9 +101,21 @@ export function CliAddCredentialForm({
 
   return (
     <View style={{ gap: nativeSpace[4] }}>
-      {signIn.error ? <Alert variant="error">{signIn.error}</Alert> : null}
-      {installError ? <Alert variant="error">{installError}</Alert> : null}
-      {install?.kind === 'failed' ? <Alert variant="error">{install.message}</Alert> : null}
+      {signIn.error ? (
+        <Alert variant="error">
+          <LinkedText text={signIn.error} style={alertWords} />
+        </Alert>
+      ) : null}
+      {installError ? (
+        <Alert variant="error">
+          <LinkedText text={installError} style={alertWords} />
+        </Alert>
+      ) : null}
+      {install?.kind === 'failed' ? (
+        <Alert variant="error">
+          <LinkedText text={install.message} style={alertWords} />
+        </Alert>
+      ) : null}
       <Field label="CLI">
         <Select
           value={addCli}

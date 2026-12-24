@@ -3,7 +3,6 @@ import { CliAddCredentialForm, CliConfigForm, SignInSessionHost } from 'thefacto
 import { CliConfigsProvider } from '../../src/headless/contexts/CliConfigsContext'
 import type { StartCliAuthLoginData } from '../../src/headless/api/generated/types.gen'
 import CredentialCaptureCard from '../../src/web/compound/chat/CredentialCaptureCard'
-import type { CredentialCapture } from '../../src/headless/utils/credentialCaptureTypes'
 import type { Scene } from '../showcase/types'
 import { Dock } from './askRows'
 import { EndsLater } from './cliSignInEndsLater'
@@ -11,10 +10,16 @@ import {
   CLI_SIGN_IN_ANTIGRAVITY_BUILT,
   CLI_SIGN_IN_ANTIGRAVITY_INSTALLING,
   CLI_SIGN_IN_ANTIGRAVITY_MISSING,
+  CLI_SIGN_IN_CARD,
+  CLI_SIGN_IN_CARD_ANTIGRAVITY,
+  CLI_SIGN_IN_STORED_ANTIGRAVITY,
   cliSignInRoutes,
   type CliSignInEnding,
 } from './cliSignInFixtures'
-import type { ListCliImageVersionsResponse } from '../../src/headless/api/generated/types.gen'
+import type {
+  ListCliImageVersionsResponse,
+  RedactedCliAuthCacheEntry,
+} from '../../src/headless/api/generated/types.gen'
 import type { CliTool } from '../../src/headless/api'
 import { SHOWCASE_SIGN_IN_OPENER } from './signInSessionFixtures'
 import { Acted, OnFixtures, type SceneStep } from './onFixtures'
@@ -27,18 +32,20 @@ function Connected({
   request,
   steps = [],
   images,
+  stored,
   children,
 }: {
   ending?: CliSignInEnding
   request: StartCliAuthLoginData['body']
   steps?: readonly SceneStep[]
   images?: ListCliImageVersionsResponse
+  stored?: readonly RedactedCliAuthCacheEntry[]
   children: ReactNode
 }) {
   return (
     <OnFixtures
       key={`${ending}-${steps.length}-${request.cli}-${images?.images[0]?.state ?? 'default'}`}
-      routes={cliSignInRoutes(ending, images)}
+      routes={cliSignInRoutes(ending, images, stored)}
     >
       <CliConfigsProvider>
         <EndsLater ending={steps.length ? ending : 'open'} request={request}>
@@ -57,12 +64,18 @@ const AGAIN_CLAUDE = {
   label: 'Claude Code (work)',
   credentialId: 'claude-work',
 }
+const AGAIN_ANTIGRAVITY = {
+  cli: 'antigravity' as const,
+  label: 'Antigravity (personal)',
+  credentialId: 'antigravity-personal',
+}
 const CARD_CODEX = {
   cli: 'codex' as const,
   label: 'Codex (home)',
   credentialId: 'codex-home',
   captureId: 'cap-cli',
 }
+const CARD_ANTIGRAVITY = { ...AGAIN_ANTIGRAVITY, captureId: 'cap-cli' }
 
 const AUTHORIZE: SceneStep[] = [{ press: 'Authorize' }]
 const SIGN_IN_AGAIN: SceneStep[] = [{ press: 'Re-authenticate' }]
@@ -93,12 +106,23 @@ function AddLogin({
   )
 }
 
-function Logins({ ending, pressed }: { ending?: CliSignInEnding; pressed?: boolean }) {
+function Logins({
+  ending,
+  pressed,
+  antigravity,
+}: {
+  ending?: CliSignInEnding
+  pressed?: boolean
+  antigravity?: boolean
+}) {
   return (
     <Connected
-      request={AGAIN_CLAUDE}
+      request={antigravity ? AGAIN_ANTIGRAVITY : AGAIN_CLAUDE}
       {...(ending ? { ending } : {})}
       {...(pressed ? { steps: SIGN_IN_AGAIN } : {})}
+      {...(antigravity
+        ? { stored: CLI_SIGN_IN_STORED_ANTIGRAVITY, images: CLI_SIGN_IN_ANTIGRAVITY_BUILT }
+        : {})}
     >
       <div className="w-full max-w-[1000px]">
         <CliConfigForm />
@@ -107,25 +131,28 @@ function Logins({ ending, pressed }: { ending?: CliSignInEnding; pressed?: boole
   )
 }
 
-const CARD: CredentialCapture = {
-  id: 'cap-cli',
-  purpose: 'Run the review with your Codex login',
-  provider: 'cli-login',
-  preset: 'codex',
-  replacesId: 'codex-home',
-  status: 'requested',
-  requestedAt: '2026-11-27T09:00:00.000Z',
-}
-
-function Card({ ending, pressed }: { ending?: CliSignInEnding; pressed?: boolean }) {
+function Card({
+  ending,
+  pressed,
+  antigravity,
+}: {
+  ending?: CliSignInEnding
+  pressed?: boolean
+  antigravity?: boolean
+}) {
   return (
     <Connected
-      request={CARD_CODEX}
+      request={antigravity ? CARD_ANTIGRAVITY : CARD_CODEX}
       {...(ending ? { ending } : {})}
       {...(pressed ? { steps: CARD_SIGN_IN } : {})}
+      {...(antigravity ? { stored: CLI_SIGN_IN_STORED_ANTIGRAVITY } : {})}
     >
       <Dock>
-        <CredentialCaptureCard capture={CARD} onSubmit={never} onCancel={never} />
+        <CredentialCaptureCard
+          capture={antigravity ? CLI_SIGN_IN_CARD_ANTIGRAVITY : CLI_SIGN_IN_CARD}
+          onSubmit={never}
+          onCancel={never}
+        />
       </Dock>
     </Connected>
   )
@@ -139,7 +166,7 @@ export const CLI_SIGN_IN_SCENES: Scene[] = [
     group: 'Settings',
     wide: true,
     description:
-      'Claude Code, Cursor Agent and Codex are signed in inside the app, through the same sign-in view as every other sign-in (see "Sign in inside the app"); nothing opens the person’s own browser, and no link or code box is drawn here any more. Three places start it: Authorize in Settings → LLM → CLI agents → Add credential (a new login), Re-authenticate on a stored login (the same login signed in again, so everything using it keeps working), and Sign in on the agent’s sign-in card in a chat. The press is busy at once, and the sign-in view opens with the provider’s page and what it asks for: for Claude Code a Code field (filled by itself once the page shows the code), for Codex a one-time code to enter on the page, for Cursor Agent the page alone. A second press while the first is on its way asks for nothing; pressed again once it is open, the same sign-in shows again. While it is open the place that started it reads Signing in…. Once the login is saved the view goes by itself, the login list reads it again (the add dialog closes, the card turns Signed in). A sign-in that failed or was open too long leaves why where it was pressed; one closed by hand leaves nothing. Fixed made-up data: the states that end do so a moment after the press.',
+      'Claude Code, Cursor Agent and Codex are signed in inside the app, through the same sign-in view as every other sign-in (see "Sign in inside the app"); the sign-in itself never opens the person’s own browser, and no sign-in link or code box is drawn here any more. Three places start it: Authorize in Settings → LLM → CLI agents → Add credential (a new login), Re-authenticate on a stored login (the same login signed in again, so everything using it keeps working), and Sign in on the agent’s sign-in card in a chat. The press is busy at once, and the sign-in view opens with the provider’s page and what it asks for: for Claude Code a Code field (filled by itself once the page shows the code), for Codex a one-time code to enter on the page, for Cursor Agent the page alone. A second press while the first is on its way asks for nothing; pressed again once it is open, the same sign-in shows again. While it is open the place that started it reads Signing in…. Once the login is saved the view goes by itself, the login list reads it again (the add dialog closes, the card turns Signed in). A sign-in that failed or was open too long leaves why where it was pressed; one closed by hand leaves nothing. Decided 2026-12-24: a reason that names a page, such as Google asking for Antigravity’s account to be verified, shows that page as a link named by its site, opening in the device’s own browser, in all three places; every other failure line on a stored login (Check now’s plan line, the tests, the image update) does the same, and so does an image install that failed or did not start. A link opens the address a browser reads from the words and is named by the site that address is on; an address cut short with …, or whose site is written in look-alike letters, stays as words. Fixed made-up data: the states that end do so a moment after the press.',
     states: [
       {
         id: 'add',
@@ -159,6 +186,20 @@ export const CLI_SIGN_IN_SCENES: Scene[] = [
         title: 'Add a login: the sign-in failed',
         description: 'The view went; the login’s own reason stays above the form.',
         render: () => <AddLogin pressed ending="failed" />,
+      },
+      {
+        id: 'add-failed-page',
+        title: 'Add a login: the sign-in failed, naming a page to visit',
+        description:
+          'Antigravity’s login stopped on Google’s account check: its reason stays above the form, and the page it names is a link, named by its site, that opens in the device’s own browser.',
+        render: () => (
+          <AddLogin
+            pressed
+            ending="failed"
+            initialCli="antigravity"
+            images={CLI_SIGN_IN_ANTIGRAVITY_BUILT}
+          />
+        ),
       },
       {
         id: 'add-timed-out',
@@ -215,6 +256,13 @@ export const CLI_SIGN_IN_SCENES: Scene[] = [
         render: () => <Logins pressed ending="failed" />,
       },
       {
+        id: 'again-failed-page',
+        title: 'Signing in again failed, naming a page to visit',
+        description:
+          'Re-authenticate on a stored Antigravity login stopped on Google’s account check: why stays under its row, and the page it names is a link, named by its site, that opens in the device’s own browser.',
+        render: () => <Logins pressed ending="failed" antigravity />,
+      },
+      {
         id: 'card',
         title: 'The agent’s sign-in card',
         description: 'A chat run needs Codex signed in again.',
@@ -232,6 +280,13 @@ export const CLI_SIGN_IN_SCENES: Scene[] = [
         title: 'The card: the sign-in failed',
         description: 'The card stays open with why, so the person can try again.',
         render: () => <Card pressed ending="failed" />,
+      },
+      {
+        id: 'card-failed-page',
+        title: 'The card: the sign-in failed, naming a page to visit',
+        description:
+          'A chat run needs the stored Antigravity login signed in again, and its login stopped on Google’s account check: the card stays open with why, and the page it names is a link, named by its site, that opens in the device’s own browser.',
+        render: () => <Card pressed ending="failed" antigravity />,
       },
     ],
   },

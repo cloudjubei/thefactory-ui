@@ -16,6 +16,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '../..'
+import LinkedText from '../LinkedText'
 import { CliImageBuildProgress } from './CliImageBuildProgress'
 
 const CLI_OPTIONS: ReadonlyArray<{ value: CliTool; label: string }> = [
@@ -95,9 +96,21 @@ export function CliAddCredentialForm({
 
   return (
     <div className="flex flex-col gap-3">
-      {signIn.error && <Alert>{signIn.error}</Alert>}
-      {installError && <Alert>{installError}</Alert>}
-      {install?.kind === 'failed' && <Alert>{install.message}</Alert>}
+      {signIn.error && (
+        <Alert>
+          <LinkedText text={signIn.error} />
+        </Alert>
+      )}
+      {installError && (
+        <Alert>
+          <LinkedText text={installError} />
+        </Alert>
+      )}
+      {install?.kind === 'failed' && (
+        <Alert>
+          <LinkedText text={install.message} />
+        </Alert>
+      )}
       <Field label="CLI">
         <Select
           value={addCli}

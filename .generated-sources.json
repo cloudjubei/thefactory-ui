@@ -2,7 +2,7 @@
   "generators": {
     "API client": {
       "thefactory-backend": {
-        "commit": "9510708b5915b9f35451e4d516d77eff3d507616"
+        "commit": "255f2dc1f8cab3b792e9b8fa03e8f7d1d7591465"
       }
     }
   }

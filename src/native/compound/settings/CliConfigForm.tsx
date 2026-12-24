@@ -28,6 +28,8 @@ import { providerBillingLine } from '../../../headless/utils/providerBilling'
 import { CLI_PLAN_TEXT } from '../../../headless/utils/cliPlanConstants'
 import { USAGE_DEFAULT_RANGE } from '../../../headless/utils/usagePageConstants'
 import { CLI_SIGN_IN_TEXT } from '../../../headless/utils/cliSignInConstants'
+import { CLI_LOGIN_CHECK_TEXT } from '../../../headless/utils/cliLoginCheckConstants'
+import { cliLoginCheckBusy } from '../../../headless/utils/cliLoginCheckUtils'
 import { cliModelEffortRows, effortLevelLabel } from '../../../headless/utils/modelEffort'
 import {
   CLI_MODEL_DEFAULT_EFFORT_HINT,
@@ -35,6 +37,7 @@ import {
   EFFORT_DEFAULT_LABEL,
 } from '../../../headless/utils/modelEffortConstants'
 import Alert from '../../primitives/Alert'
+import LinkedText from '../LinkedText'
 import { Button } from '../../primitives/Button'
 import { ConfirmDialog } from '../../primitives/Modal'
 import {
@@ -143,7 +146,8 @@ export function CliConfigForm({
     cliImageBuildOutput,
     checkCliImages,
     startCliImageBuild,
-    checkAuth,
+    cliLoginChecks,
+    checkCliLogin,
     coverCachePlanFrom,
   } = useCliConfigs()
 
@@ -156,8 +160,6 @@ export function CliConfigForm({
   const [watchedImageBuilds, setWatchedImageBuilds] = useState<ReadonlySet<string>>(new Set())
   const [pendingDelete, setPendingDelete] = useState<RedactedCliAuthCacheEntry | null>(null)
   const [deleting, setDeleting] = useState(false)
-  // Per-credential "Check now" auth probe in flight.
-  const [checking, setChecking] = useState<Record<string, boolean>>({})
   // Signing a stored login in again, in place: the credential last pressed for, for its row's notice.
   const reauth = useCliSignIn()
   const usage = useUsageView('all', USAGE_DEFAULT_RANGE)
@@ -192,17 +194,6 @@ export function CliConfigForm({
     )
   }
   const [reauthPressed, setReauthPressed] = useState<string | null>(null)
-
-  const runCheckAuth = async (credentialId: string) => {
-    setChecking((prev) => ({ ...prev, [credentialId]: true }))
-    try {
-      await checkAuth(credentialId)
-    } catch {
-      // The failure is advisory; the credential badge reflects the last known state.
-    } finally {
-      setChecking((prev) => ({ ...prev, [credentialId]: false }))
-    }
-  }
 
   const startReauth = (cli: CliTool, cache: RedactedCliAuthCacheEntry) => {
     setReauthPressed(cache.id)
@@ -458,9 +449,10 @@ export function CliConfigForm({
                   borderColor: `${nativeLightStatus.stuck.bg}66`,
                 }}
               >
-                <Text style={{ fontSize: 12, color: nativeLightStatus.stuck.bg }}>
-                  {imageBuildError[cli]}
-                </Text>
+                <LinkedText
+                  text={imageBuildError[cli]}
+                  style={{ fontSize: 12, color: nativeLightStatus.stuck.bg }}
+                />
               </View>
             ) : null}
 
@@ -505,9 +497,10 @@ export function CliConfigForm({
                   {cliImageBuildFailure(imageUpdate)}
                 </Text>
                 {imageUpdate.error ? (
-                  <Text style={{ fontSize: 12, color: nativeLightStatus.stuck.bg }}>
-                    {imageUpdate.error}
-                  </Text>
+                  <LinkedText
+                    text={imageUpdate.error}
+                    style={{ fontSize: 12, color: nativeLightStatus.stuck.bg }}
+                  />
                 ) : null}
                 {imageLog ? (
                   <ScrollView
@@ -591,9 +584,10 @@ export function CliConfigForm({
                       : 'Showing the default list.'}
                 </Text>
                 {liveModelsState.kind === 'error' ? (
-                  <Text style={{ fontSize: 12, color: nativeLightStatus.stuck.bg }}>
-                    {liveModelsState.message}
-                  </Text>
+                  <LinkedText
+                    text={liveModelsState.message}
+                    style={{ fontSize: 12, color: nativeLightStatus.stuck.bg }}
+                  />
                 ) : null}
                 {effortRows.length > 0 ? (
                   <View style={{ gap: nativeSpace[2] }}>
@@ -660,6 +654,7 @@ export function CliConfigForm({
               }
               const isReauthing = reauth.pending?.credentialId === cache.id
               const reauthError = reauthPressed === cache.id ? reauth.error : undefined
+              const loginCheck = cliLoginChecks[cache.id]
               return (
                 <View
                   key={cache.id}
@@ -803,11 +798,12 @@ export function CliConfigForm({
                     <Button
                       size="sm"
                       variant="outline"
-                      loading={checking[cache.id]}
-                      onPress={() => void runCheckAuth(cache.id)}
-                      accessibilityLabel="Check whether this credential is still authenticated"
+                      loading={cliLoginCheckBusy(loginCheck)}
+                      onPress={() => checkCliLogin(cache.id)}
+                      accessibilityLabel={CLI_LOGIN_CHECK_TEXT.checkNow}
+                      accessibilityHint={CLI_LOGIN_CHECK_TEXT.checkNowHint}
                     >
-                      Check now
+                      {CLI_LOGIN_CHECK_TEXT.checkNow}
                     </Button>
                     <Button
                       size="sm"
@@ -828,6 +824,19 @@ export function CliConfigForm({
                     </Button>
                   </View>
 
+                  {loginCheck?.planNotRead ? (
+                    <LinkedText
+                      text={loginCheck.planNotRead.text}
+                      style={{
+                        fontSize: 12,
+                        color:
+                          loginCheck.planNotRead.tone === 'error'
+                            ? nativeLightStatus.stuck.bg
+                            : theme.text.secondary,
+                      }}
+                    />
+                  ) : null}
+
                   {modelsState.kind === 'ok' ? (
                     <Text style={{ fontSize: 12, color: theme.text.secondary }}>
                       {modelsState.models.length} model
@@ -841,9 +850,10 @@ export function CliConfigForm({
                     </Text>
                   ) : null}
                   {modelsState.kind === 'error' ? (
-                    <Text style={{ fontSize: 12, color: nativeLightStatus.stuck.bg }}>
-                      {modelsState.message}
-                    </Text>
+                    <LinkedText
+                      text={modelsState.message}
+                      style={{ fontSize: 12, color: nativeLightStatus.stuck.bg }}
+                    />
                   ) : null}
 
                   {liveState.kind === 'loading' ? (
@@ -890,22 +900,25 @@ export function CliConfigForm({
                         <Text style={{ fontSize: 12, color: nativeLightStatus.stuck.bg }}>
                           Failed · {liveState.result.durationMs}ms
                         </Text>
-                        <Text style={{ fontSize: 12, color: nativeLightStatus.stuck.bg }}>
-                          {liveState.result.error}
-                        </Text>
+                        <LinkedText
+                          text={liveState.result.error}
+                          style={{ fontSize: 12, color: nativeLightStatus.stuck.bg }}
+                        />
                       </View>
                     )
                   ) : null}
                   {liveState.kind === 'error' ? (
-                    <Text style={{ fontSize: 12, color: nativeLightStatus.stuck.bg }}>
-                      {liveState.message}
-                    </Text>
+                    <LinkedText
+                      text={liveState.message}
+                      style={{ fontSize: 12, color: nativeLightStatus.stuck.bg }}
+                    />
                   ) : null}
 
                   {capState.kind === 'error' ? (
-                    <Text style={{ fontSize: 12, color: nativeLightStatus.stuck.bg }}>
-                      {capState.message}
-                    </Text>
+                    <LinkedText
+                      text={capState.message}
+                      style={{ fontSize: 12, color: nativeLightStatus.stuck.bg }}
+                    />
                   ) : null}
 
                   {capView ? <CliCapabilityCardPanel view={capView} /> : null}
@@ -916,9 +929,10 @@ export function CliConfigForm({
                     </Text>
                   ) : null}
                   {reauthError ? (
-                    <Text style={{ fontSize: 12, color: nativeLightStatus.stuck.bg }}>
-                      {reauthError}
-                    </Text>
+                    <LinkedText
+                      text={reauthError}
+                      style={{ fontSize: 12, color: nativeLightStatus.stuck.bg }}
+                    />
                   ) : null}
                 </View>
               )
