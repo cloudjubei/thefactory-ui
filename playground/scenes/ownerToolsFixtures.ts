@@ -4,6 +4,7 @@ import type { GroupStoryView, ProjectsContextValue, ToolsTreeRoot } from 'thefac
 import type { GetProjectResponse } from '../../src/headless/api'
 import { STORY_RUN } from '../../src/fakeBackend/fixtures/processRuns'
 import { part, story } from './groupStoryFixtures'
+import { usePageBusy } from './pageBusy'
 
 export const OWNER_PROJECT = 'Acme web'
 export const OWNER_GROUP = 'Acme'
@@ -309,6 +310,7 @@ export function useLateSectionHeight({
   growMs = 0,
 }: LateSectionProps): number | undefined {
   const [sinceMs, setSinceMs] = useState<number | undefined>(undefined)
+  usePageBusy(sinceMs === undefined || sinceMs < growMs)
   useEffect(() => {
     let interval: ReturnType<typeof setInterval> | undefined
     const timer = setTimeout(() => {

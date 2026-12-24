@@ -29,6 +29,7 @@ import {
   type HandFinishCase,
 } from './handFinishFixtures'
 import { OnFixtures } from './onFixtures'
+import { busyInterval } from './pageBusy'
 
 const noop = () => {}
 const handedOn = async () => true
@@ -118,15 +119,14 @@ function RaiseSent({ press }: { press: boolean }) {
 /** Presses a button the page opened in a dialog, outside the page's own tree, once it is offered. */
 function PressInDialog({ label }: { label: string }) {
   useEffect(() => {
-    const timer = setInterval(() => {
+    return busyInterval(() => {
       const found = [...document.querySelectorAll('[role="dialog"] button')].find(
         (el) => el.textContent === label,
       )
-      if (!found) return
+      if (!found) return false
       ;(found as HTMLElement).click()
-      clearInterval(timer)
+      return true
     }, 150)
-    return () => clearInterval(timer)
   }, [label])
   return null
 }

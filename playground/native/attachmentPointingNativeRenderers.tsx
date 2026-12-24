@@ -115,6 +115,7 @@ import {
 import { ATTACHMENT_SCENE_PDF_TEXT } from '../scenes/attachmentPdfText'
 import { AttachmentSceneApi } from '../scenes/attachmentSceneApi'
 import { OnFixtures } from '../scenes/onFixtures'
+import { busyTimeout, busyWhile } from '../scenes/pageBusy'
 import { WebViewFixture } from './stubs/webview'
 
 type SceneKind = AttachmentSceneKind | 'csv'
@@ -239,15 +240,18 @@ function useScenePages(on: boolean) {
   useEffect(() => {
     if (!on) return
     let live = true
-    loadPdfjsDocument(ATTACHMENT_SCENE_PDF_URL, workerSrc).then(async ({ document }) => {
-      for (let page = 1; page <= document.numPages; page += 1) {
-        const canvas = window.document.createElement('canvas')
-        await renderPdfjsPage(document, page, canvas, 1.5, 0, 1)
-        if (!live) return
-        const uri = canvas.toDataURL('image/png')
-        setPages((now) => ({ ...now, [page]: uri }))
-      }
-    }, noop)
+    const draw = loadPdfjsDocument(ATTACHMENT_SCENE_PDF_URL, workerSrc).then(
+      async ({ document }) => {
+        for (let page = 1; page <= document.numPages; page += 1) {
+          const canvas = window.document.createElement('canvas')
+          await renderPdfjsPage(document, page, canvas, 1.5, 0, 1)
+          if (!live) return
+          const uri = canvas.toDataURL('image/png')
+          setPages((now) => ({ ...now, [page]: uri }))
+        }
+      },
+    )
+    busyWhile(draw).catch(noop)
     return () => {
       live = false
     }
@@ -260,7 +264,7 @@ function activitySocket(activity: RemoteBrowserAgentActivity): AppNoteSocket {
   return {
     on: <T,>(event: string, handler: (data: T) => void) => {
       if (event !== REMOTE_BROWSER_EVENT.agentActivity) return noop
-      const timer = setTimeout(
+      return busyTimeout(
         () =>
           handler({
             scope: 'group:thefactory',
@@ -269,7 +273,6 @@ function activitySocket(activity: RemoteBrowserAgentActivity): AppNoteSocket {
           } as T),
         50,
       )
-      return () => clearTimeout(timer)
     },
   }
 }

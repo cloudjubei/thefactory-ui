@@ -9,7 +9,7 @@ import {
   nativeLightTheme,
   type NativeStatusTokens,
 } from './native'
-import { lightTheme } from './semantic'
+import { darkTheme, lightTheme } from './semantic'
 
 type Rgba = [number, number, number, number]
 
@@ -150,6 +150,22 @@ describe('native status tokens', () => {
       }
     },
   )
+
+  it.each([
+    ['web light', lightTheme.status.stuck.softFg, nativeLightStatus, lightTheme],
+    ['web dark', darkTheme.status.stuck.softFg, nativeDarkStatus, darkTheme],
+    ['phone light', nativeLightStatus.stuck.softFg, nativeLightStatus, nativeLightTheme],
+    ['phone dark', nativeDarkStatus.stuck.softFg, nativeDarkStatus, nativeDarkTheme],
+  ])('keeps failure text readable on every surface it sits on (%s)', (_, text, status, theme) => {
+    const { base, raised, overlay, muted } = theme.surface
+    for (const surface of [base, raised, overlay, muted]) {
+      expect(contrast(rgba(text), rgba(surface)), surface).toBeGreaterThanOrEqual(4.5)
+    }
+    for (const surface of [base, raised, overlay]) {
+      const tint = over(status.stuck.softBg, surface)
+      expect(contrast(rgba(text), tint), `tint on ${surface}`).toBeGreaterThanOrEqual(4.5)
+    }
+  })
 
   it('never puts a color-mix where React Native cannot read it', () => {
     for (const status of [nativeLightStatus, nativeDarkStatus]) {

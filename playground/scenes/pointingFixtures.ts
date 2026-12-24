@@ -1,6 +1,6 @@
 import type { ChatContext } from 'thefactory-tools/types'
 import { getChatContextKey } from 'thefactory-tools/utils'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ChatAttachmentUploadError } from '../../src/headless/api'
 import {
   APP_NOTE_CHANGED_EVENT,
@@ -14,6 +14,7 @@ import {
   type ScreenshotCapturedPixels,
 } from 'thefactory-ui/headless'
 import { BROWSER_VIEWPORT, PRICING_URL, plansArea, startTrialPoint } from './remoteBrowserFixtures'
+import { busyTimeout, usePageBusy } from './pageBusy'
 
 export const POINTING_PROJECT = 'acme-app'
 export const POINTING_CONTEXT: ChatContext = { type: 'PROJECT', projectId: POINTING_PROJECT }
@@ -112,7 +113,7 @@ export function agentNoteSocket(notes: readonly AppNote[]): AppNoteSocket {
   return {
     on: <T>(event: string, handler: (data: T) => void) => {
       if (event !== APP_NOTE_CHANGED_EVENT || notes.length === 0) return () => {}
-      const timer = setTimeout(() => {
+      return busyTimeout(() => {
         for (const note of notes)
           handler({
             context: POINTING_CONTEXT,
@@ -121,7 +122,6 @@ export function agentNoteSocket(notes: readonly AppNote[]): AppNoteSocket {
             note,
           } as T)
       }, 0)
-      return () => clearTimeout(timer)
     },
   }
 }
@@ -139,7 +139,7 @@ export function agentShowsSocket(
   return {
     on: <T>(event: string, handler: (data: T) => void) => {
       if (event !== APP_NOTE_CHANGED_EVENT) return () => {}
-      const timer = setTimeout(
+      return busyTimeout(
         () =>
           handler({
             context,
@@ -150,7 +150,6 @@ export function agentShowsSocket(
           } as T),
         afterMs,
       )
-      return () => clearTimeout(timer)
     },
   }
 }
@@ -432,6 +431,8 @@ export function useCaptureStep(
 ) {
   const started = useRef(false)
   const acted = useRef(false)
+  const [shown, setShown] = useState(false)
+  usePageBusy(!!step && step !== 'offered' && !shown)
   useEffect(() => {
     if (!step || step === 'offered' || !ready || started.current) return
     started.current = true
@@ -440,9 +441,10 @@ export function useCaptureStep(
   useEffect(() => {
     if (!step || acted.current || capture?.phase !== 'preview' || !capture.image) return
     acted.current = true
+    setShown(true)
     if (step === 'crop') return
     if (step === 'note') {
-      setTimeout(() => {
+      busyTimeout(() => {
         const buttons = root.current?.querySelectorAll<HTMLElement>('button,[role="button"]') ?? []
         ;[...buttons].find((button) => button.textContent === 'Whole picture')?.click()
       }, 50)

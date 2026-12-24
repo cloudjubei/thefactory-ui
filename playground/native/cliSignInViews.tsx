@@ -11,6 +11,7 @@ import CliConfigForm from '../../src/native/compound/settings/CliConfigForm'
 import CredentialCaptureCard from '../../src/native/compound/chat/CredentialCaptureCard'
 import SignInSessionScreen from '../../src/native/compound/signIn/SignInSessionScreen'
 import { useNativeTheme } from '../../src/native/hooks/useNativeTheme'
+import { expandSteps } from '../scenes/cliAgentCardSteps'
 import { EndsLater } from '../scenes/cliSignInEndsLater'
 import {
   CLI_SIGN_IN_ANTIGRAVITY_BUILT,
@@ -32,6 +33,8 @@ type Place = {
   request: StartCliAuthLoginData['body']
   press: string
   render: () => ReactNode
+  /** The CLI cards opened before the press. */
+  open?: readonly string[]
   stored?: readonly RedactedCliAuthCacheEntry[]
 }
 
@@ -58,6 +61,7 @@ const PLACES: Record<string, Place> = {
   },
   again: {
     request: { cli: 'claude-code', label: 'Claude Code (work)', credentialId: 'claude-work' },
+    open: ['Claude Code', 'Codex'],
     press: 'Re-authenticate',
     render: () => <CliConfigForm />,
   },
@@ -67,6 +71,7 @@ const PLACES: Record<string, Place> = {
       label: 'Antigravity (personal)',
       credentialId: 'antigravity-personal',
     },
+    open: ['Antigravity'],
     press: 'Re-authenticate',
     render: () => <CliConfigForm />,
     stored: CLI_SIGN_IN_STORED_ANTIGRAVITY,
@@ -148,7 +153,10 @@ function CliSignIn({ address }: { address: URLSearchParams }) {
   const where = how === 'failed-page' ? (ON_ANTIGRAVITY[start] ?? start) : start
   const place = PLACES[where] ?? PLACES.add!
   const ending = how ? (ENDINGS[how] ?? 'open') : 'open'
-  const steps: SceneStep[] = how ? [{ press: place.press }] : []
+  const steps: SceneStep[] = [
+    ...expandSteps(place.open ?? []),
+    ...(how ? [{ press: place.press }] : []),
+  ]
   return (
     <OnFixtures
       key={address.get('state') ?? 'add'}

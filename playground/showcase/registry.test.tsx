@@ -352,6 +352,46 @@ describe('showcase registry', () => {
     for (const text of words) expect(text).not.toMatch(/\bland(ed|ing|s)?\b/i)
   })
 
+  it('shows the collapsed CLI agent cards in every state the chosen design names', () => {
+    const scene = SCENES.find((s) => s.id === 'cli-agent-cards')
+    const collapsed = [
+      'up-to-date',
+      'update-available',
+      'updating',
+      'updated',
+      'update-failed',
+      'start-failed',
+      'needs-reauth',
+      'reauth-starting',
+      'signing-in',
+      'sign-in-failed',
+      'near-limit',
+      'limit-reached',
+      'limit-reset',
+      'two-logins',
+      'never-checked',
+      'all-clis',
+    ]
+    expect(scene?.group).toBe('Settings')
+    expect(scene?.states.map((s) => s.id)).toEqual([
+      ...collapsed,
+      ...collapsed.map((id) => `${id}-opened`),
+      'check-now-not-read-opened',
+      'phone',
+      'phone-update-failed',
+      'phone-opened',
+    ])
+    expect(scene?.description).toMatch(
+      /Decided 2026-12-24: option B of the Collapsed CLI agent cards board/,
+    )
+    const image = SCENES.find((s) => s.id === 'cli-image-update')
+    for (const shown of [scene, image]) {
+      const words = [shown?.title, shown?.description]
+      for (const state of shown?.states ?? []) words.push(state.title, state.description)
+      for (const text of words) expect(text).not.toMatch(/\bland(ed|ing|s)?\b/i)
+    }
+  })
+
   it('goes over a run-through’s issues in every state the chosen design names', () => {
     const scene = SCENES.find((s) => s.id === 'run-through-issue-review')
     expect(scene?.states.map((s) => s.id)).toEqual(['first', 'some', 'ready', 'creating', 'closed'])

@@ -2,6 +2,7 @@ import { useEffect, type ReactNode } from 'react'
 import { useApi } from 'thefactory-ui/headless'
 import type { StartCliAuthLoginData } from '../../src/headless/api/generated/types.gen'
 import { cliSignInEndedMessage, type CliSignInEnding } from './cliSignInFixtures'
+import { busyTimeout } from './pageBusy'
 
 /** How long after the page opens the backend tells the pressed sign-in ended, in states that end. */
 const ENDS_AFTER_MS = 900
@@ -22,10 +23,9 @@ export function EndsLater({
   useEffect(() => {
     const message = cliSignInEndedMessage(ending, request)
     if (!message) return
-    const timer = window.setTimeout(() => {
+    return busyTimeout(() => {
       ;(ws as unknown as ListenedSocket).onMessage({ data: JSON.stringify(message) })
     }, ENDS_AFTER_MS)
-    return () => window.clearTimeout(timer)
   }, [ws, ending, request])
   return children
 }

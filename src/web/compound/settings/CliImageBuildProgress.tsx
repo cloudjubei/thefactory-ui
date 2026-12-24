@@ -1,10 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 
-import {
-  cliImageBuildLog,
-  cliImageBuildSteps,
-  formatBuildElapsed,
-} from '../../../headless/utils/cliImageView'
+import { useBuildElapsed } from '../../../headless/hooks/useBuildElapsed'
+import { CLI_AGENT_CARD_TEXT } from '../../../headless/utils/cliAgentCardConstants'
+import { cliImageBuildLog, cliImageBuildSteps } from '../../../headless/utils/cliImageView'
 import { CLI_IMAGE_LOG_WAITING } from '../../../headless/utils/cliImageViewConstants'
 import type { CliImageBuild } from '../../../headless/utils/cliImageViewTypes'
 import { Spinner } from '../..'
@@ -16,6 +14,8 @@ export type CliImageBuildProgressProps = {
   cliName: string
   update: CliImageBuild
   output: string | undefined
+  /** Epoch ms the running time is read against; the clock's when left out. */
+  now?: number
 }
 
 /**
@@ -23,12 +23,13 @@ export type CliImageBuildProgressProps = {
  * output as it streams. Only `building` produces output, so the step list is what shows progress
  * through the silent stages that follow.
  */
-export function CliImageBuildProgress({ cliName, update, output }: CliImageBuildProgressProps) {
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(id)
-  }, [])
+export function CliImageBuildProgress({
+  cliName,
+  update,
+  output,
+  now,
+}: CliImageBuildProgressProps) {
+  const elapsed = useBuildElapsed(update.startedAt, now)
 
   const steps = useMemo(() => cliImageBuildSteps(update.phase), [update.phase])
   const visibleLog = useMemo(
@@ -50,11 +51,9 @@ export function CliImageBuildProgress({ cliName, update, output }: CliImageBuild
     >
       <div className="flex items-center justify-between gap-2">
         <span className="font-medium text-(--text-primary)">
-          Updating {cliName} to {update.targetVersion}
+          {CLI_AGENT_CARD_TEXT.updatingTo(cliName, update.targetVersion)}
         </span>
-        <span className="tabular-nums text-(--text-secondary)">
-          {formatBuildElapsed(now - Date.parse(update.startedAt))}
-        </span>
+        <span className="tabular-nums text-(--text-secondary)">{elapsed}</span>
       </div>
 
       <ol className="m-0 p-0 list-none flex flex-col gap-1">

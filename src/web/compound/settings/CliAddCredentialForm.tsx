@@ -3,6 +3,7 @@ import { extractErrorMessage } from '../../../headless/api'
 import type { CliTool } from '../../../headless/api'
 import { useCliConfigs } from '../../../headless'
 import { useCliSignIn } from '../../../headless/hooks/useCliSignIn'
+import { cliAgentName } from '../../../headless/utils/cliAgentCardUtils'
 import { CLI_SIGN_IN_TEXT } from '../../../headless/utils/cliSignInConstants'
 import { cliSignInInstallView } from '../../../headless/utils/cliSignInInstall'
 import {
@@ -25,17 +26,6 @@ const CLI_OPTIONS: ReadonlyArray<{ value: CliTool; label: string }> = [
   { value: 'codex', label: 'Codex' },
   { value: 'antigravity', label: 'Antigravity' },
 ]
-
-const CLI_LABELS: Record<string, string> = {
-  'claude-code': 'Claude Code',
-  'cursor-agent': 'Cursor Agent',
-  codex: 'Codex',
-  antigravity: 'Antigravity',
-}
-
-function cliLabel(cli: string): string {
-  return CLI_LABELS[cli] ?? cli
-}
 
 export interface CliAddCredentialFormProps {
   /** Close the host modal. Called on a successful authorization and on Cancel. */
@@ -71,13 +61,13 @@ export function CliAddCredentialForm({
   const image = cliImageVersions.find((row) => row.cli === addCli)
   const install = cliImagesLoading
     ? undefined
-    : cliSignInInstallView({ cliName: cliLabel(addCli), row: image, docker: cliImageDocker })
+    : cliSignInInstallView({ cliName: cliAgentName(addCli), row: image, docker: cliImageDocker })
   const canSignIn = install?.kind === 'ready'
   const showInstall =
     install?.kind === 'missing' || install?.kind === 'failed' || install?.kind === 'unknown'
 
   const startAuthorize = () =>
-    signIn.start({ cli: addCli, label: addLabel.trim() || cliLabel(addCli) })
+    signIn.start({ cli: addCli, label: addLabel.trim() || cliAgentName(addCli) })
 
   const startInstall = () => {
     setInstallError(null)
@@ -136,7 +126,7 @@ export function CliAddCredentialForm({
         <Input
           value={addLabel}
           onChange={(e) => setAddLabel(e.target.value)}
-          placeholder={cliLabel(addCli)}
+          placeholder={cliAgentName(addCli)}
           disabled={signingIn}
         />
       </Field>
@@ -151,7 +141,7 @@ export function CliAddCredentialForm({
       )}
       {install?.kind === 'building' && (
         <CliImageBuildProgress
-          cliName={cliLabel(addCli)}
+          cliName={cliAgentName(addCli)}
           update={install.update}
           output={cliImageBuildOutput[install.update.updateId]}
         />

@@ -16,6 +16,7 @@ import {
   RUN_MERGE_STOPPED_ON_BASE,
 } from '../scenes/mergeBaseStopFixtures'
 import { OnFixtures } from '../scenes/onFixtures'
+import { busyInterval } from '../scenes/pageBusy'
 import {
   ANSWER_BRING_IN,
   ANSWER_PARENT_RUN_ID,
@@ -57,16 +58,15 @@ function PressEach({ labels, children }: { labels: readonly string[]; children: 
     if (!host || !joined) return undefined
     const wanted = joined.split('\n')
     let at = 0
-    const timer = window.setInterval(() => {
+    return busyInterval(() => {
       const found = [...host.querySelectorAll('[role="button"],button')].find(
         (el) => el.textContent === wanted[at],
       )
-      if (!found) return
+      if (!found) return false
       ;(found as HTMLElement).click()
       at += 1
-      if (at >= wanted.length) window.clearInterval(timer)
+      return at >= wanted.length
     }, 150)
-    return () => window.clearInterval(timer)
   }, [host, joined])
   return (
     <View ref={(node) => setHost(node as unknown as HTMLElement | null)} style={{ flex: 1 }}>

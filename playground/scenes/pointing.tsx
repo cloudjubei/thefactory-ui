@@ -64,6 +64,7 @@ import {
   type CaptureStep,
 } from './pointingFixtures'
 import { webScreenshotFile } from './screenshotAnnotationFixtures'
+import { busyTimeout, busyWhile } from './pageBusy'
 
 const WIDE = { width: 1200, height: 760 }
 const PHONE = { width: 390, height: 780 }
@@ -140,11 +141,10 @@ function framePixels(
 function usePressItem(root: { current: HTMLElement | null }, label: string | undefined) {
   useEffect(() => {
     if (!label) return
-    const timer = setTimeout(() => {
+    return busyTimeout(() => {
       const items = root.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? []
       ;[...items].find((item) => item.textContent?.startsWith(label))?.click()
     }, 50)
-    return () => clearTimeout(timer)
   }, [root, label])
 }
 
@@ -237,7 +237,7 @@ function useWebsite(
       await store.mark({ ...area, height: Math.min(area.height, viewport.height - area.y - 8) })
       store.addDraft('The cards feel cramped. More space between them.')
     }
-    void run()
+    void busyWhile(run())
   }, [play, agentDrives, agentPlays, fake, state.status, state.frame, store])
   return { state, store }
 }

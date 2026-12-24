@@ -911,6 +911,19 @@ a sign-in whose plan starts after earlier runs shows the offer to count them fro
 its first use. Scenes `usage-settings`, `cli-plans` and `provider-billing` (and
 their native views) show every state; `usage-modal-provenance` shows the usage modal's Charge column and missing counts.
 
+Settings › LLMs › CLI agents (`CliConfigForm`, web and native) shows one card per
+CLI, collapsed until it is opened: today's header with a chevron
+(`CliAgentCardHeader`), then one `CliLoginLine` per login with its sign-in, its
+plan windows and its plan. What a collapsed card says is decided in
+`utils/cliAgentCardUtils.ts` — `cliAgentCardNotice` for the image (a running
+build over a refused start, over a failed build, over one seen here that
+finished) and `cliLoginLineView` for a login. Updating, Re-authenticate and
+Enable work without opening the card, and nothing opens a card by itself.
+`useCliAgentCardsOpen` remembers the open cards per CLI in the device's app
+settings (`UserPreferences.openCliAgentCards`); an open card's body is mounted
+only while it is open. Scene `cli-agent-cards`, and its native view, show every
+state collapsed and opened.
+
 Every pricing panel words a price through `priceListEntryView`
 (`headless/utils/priceList.ts`): its source and all five rates, a rate the
 catalogue leaves out shown as the one the ledger bills it at — a cache rate at

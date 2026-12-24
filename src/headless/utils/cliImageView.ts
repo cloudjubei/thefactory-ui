@@ -1,6 +1,7 @@
 import {
   CLI_IMAGE_BUILD_STARTING,
   CLI_IMAGE_BUILD_STEPS,
+  CLI_IMAGE_BUILD_UPDATING,
   CLI_IMAGE_LOG_VISIBLE_LINES,
   CLI_IMAGE_PENDING_UPDATE_PREFIX,
   CLI_IMAGE_STALE_MS,
@@ -68,7 +69,7 @@ export function cliImageBuildAction(
   if (version.state === 'up-to-date') return undefined
   const behind = version.state === 'update-available' || version.state === 'not-built'
   const label = updating
-    ? 'Updating…'
+    ? CLI_IMAGE_BUILD_UPDATING
     : opts.starting
       ? 'Starting…'
       : version.state === 'not-built'

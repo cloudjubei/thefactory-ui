@@ -27,8 +27,13 @@ import {
 import { useUsageSettings } from '../../src/headless/hooks/useUsageSettings'
 import { CliConfigsProvider } from '../../src/headless/contexts/CliConfigsContext'
 import CliConfigForm from '../../src/native/compound/settings/CliConfigForm'
-import { CLI_PLAN_STATES, CLI_PLAN_TODAY, cliPlanRoutes } from '../scenes/cliPlanFixtures'
-import { ActiveGroup, OnFixtures } from '../scenes/onFixtures'
+import {
+  CLI_PLAN_STATES,
+  CLI_PLAN_TODAY,
+  cliPlanRoutes,
+  cliPlanSteps,
+} from '../scenes/cliPlanFixtures'
+import { Acted, ActiveGroup, OnFixtures } from '../scenes/onFixtures'
 import {
   USAGE_EMPTY_VIEW,
   USAGE_PAGE_STATES,
@@ -171,7 +176,9 @@ export const USAGE_PAGE_VIEWS: readonly NativeView[] = [
       <Phone>
         <OnFixtures routes={cliPlanRoutes(state)}>
           <CliConfigsProvider>
-            <CliConfigForm today={CLI_PLAN_TODAY} onOpenProviderBilling={noop} />
+            <Acted steps={cliPlanSteps(state)}>
+              <CliConfigForm today={CLI_PLAN_TODAY} onOpenProviderBilling={noop} />
+            </Acted>
           </CliConfigsProvider>
         </OnFixtures>
       </Phone>

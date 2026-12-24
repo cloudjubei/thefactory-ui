@@ -2,6 +2,7 @@ import {
   LINKED_TEXT_ADDRESS,
   LINKED_TEXT_CLOSERS,
   LINKED_TEXT_FOREIGN_SITE,
+  LINKED_TEXT_OWN_DEVICE_SITE,
   LINKED_TEXT_PLAIN_SITE,
   LINKED_TEXT_PUNYCODE_SITE,
   LINKED_TEXT_SHORTENED,
@@ -34,14 +35,16 @@ function pageEnd(address: string): number | undefined {
 /**
  * The link to the page at `address` as a browser reads it: opened at the
  * address the browser would open, named by the site that address is on.
- * `undefined` when no browser reads a site from it, or its site is written in,
- * or read as, anything but plain ASCII, so it cannot pass for another site.
+ * `undefined` when no browser reads a site from it, when that site is the
+ * device the link is opened on, or when it is written in, or read as, anything
+ * but plain ASCII, so it cannot pass for another site.
  */
 function pageLink(address: string): LinkedTextPart | undefined {
   if (LINKED_TEXT_FOREIGN_SITE.test(address) || !URL.canParse(address)) return undefined
   const { href, hostname } = new URL(address)
   const site = hostname.toLowerCase()
   if (!LINKED_TEXT_PLAIN_SITE.test(site) || LINKED_TEXT_PUNYCODE_SITE.test(site)) return undefined
+  if (LINKED_TEXT_OWN_DEVICE_SITE.test(site)) return undefined
   return { kind: 'link', url: href, label: site }
 }
 
@@ -50,8 +53,8 @@ function pageLink(address: string): LinkedTextPart | undefined {
  * can show each page as a link the person opens: a failed sign-in that names
  * the page to verify an account on, for one. A page is named by the site it
  * opens, and the marks that end a sentence after it stay in the words; an
- * address cut short, or whose site could pass for another, stays in the words
- * too. Pure.
+ * address cut short, one of the device itself, or one whose site could pass for
+ * another stays in the words too. Pure.
  */
 export function linkedTextParts(text: string): LinkedTextPart[] {
   const parts: LinkedTextPart[] = []

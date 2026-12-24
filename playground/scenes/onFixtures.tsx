@@ -21,6 +21,7 @@ import { FAKE_GROUPS, FAKE_PROJECTS } from '../../src/fakeBackend/fixtures/proje
 import { FAKE_GROUP_CONSTELLATION } from '../../src/fakeBackend/fixtures/projectsGroups'
 import { FAKE_STORIES_BY_PROJECT } from '../../src/fakeBackend/fixtures/stories'
 import { FAKE_RUN_SLOTS } from '../../src/fakeBackend/fixtures/workQueue'
+import { busyTimeout, holdPageBusy } from './pageBusy'
 
 const noop = () => {}
 const MEMORY: SyncKVStorage = { get: () => null, set: noop, keys: () => [] }
@@ -300,12 +301,11 @@ export function Heard({
   const { ws } = useApi()
   const [told, setTold] = useState(false)
   useEffect(() => {
-    const timer = window.setTimeout(() => {
+    return busyTimeout(() => {
       const socket = ws as unknown as ListenedSocket
       for (const event of events) socket.onMessage({ data: JSON.stringify(event) })
       setTold(true)
-    })
-    return () => window.clearTimeout(timer)
+    }, 0)
   }, [ws, events])
   return told ? children : null
 }
@@ -329,8 +329,9 @@ export function Picked({
   const root = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const element = root.current
-    if (!element) return
     const left = new Map(Object.entries(choices))
+    if (!element || left.size === 0) return
+    const hold = holdPageBusy()
     const tryPick = () => {
       for (const [label, value] of left) {
         const select = element.querySelector<HTMLSelectElement>(`select[aria-label="${label}"]`)
@@ -338,12 +339,17 @@ export function Picked({
         left.delete(label)
         pick(select, value)
       }
-      if (left.size === 0) observer.disconnect()
+      if (left.size > 0) return
+      observer.disconnect()
+      hold.done()
     }
     const observer = new MutationObserver(tryPick)
     observer.observe(element, { childList: true, subtree: true })
     tryPick()
-    return () => observer.disconnect()
+    return () => {
+      observer.disconnect()
+      hold.drop()
+    }
   }, [choices])
   return (
     <div ref={root} className="contents">
@@ -391,15 +397,19 @@ export function Acted({ steps, children }: { steps: readonly SceneStep[]; childr
   const script = useRef(steps)
   useEffect(() => {
     const element = root.current
-    if (!element) return
     const left = [...script.current]
+    if (!element || left.length === 0) return
+    const hold = holdPageBusy()
     let timer: number | undefined
     const tryStep = () => {
       timer = undefined
       const step = left[0]
-      if (!step) return observer.disconnect()
-      if (doStep(element, step)) left.shift()
-      if (left.length === 0) return observer.disconnect()
+      if (step && doStep(element, step)) left.shift()
+      if (left.length === 0) {
+        observer.disconnect()
+        hold.done()
+        return
+      }
       timer = window.setTimeout(tryStep, STEP_GAP_MS)
     }
     const observer = new MutationObserver(() => {
@@ -410,6 +420,7 @@ export function Acted({ steps, children }: { steps: readonly SceneStep[]; childr
     return () => {
       observer.disconnect()
       window.clearTimeout(timer)
+      hold.drop()
     }
   }, [])
   return (

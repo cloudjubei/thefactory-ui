@@ -47,6 +47,7 @@ import {
 } from '../../src/fakeBackend/fixtures/variantRun'
 import { processRunParkChoices } from 'thefactory-tools/utils'
 import { OnFixtures, type FixtureRoutes } from '../scenes/onFixtures'
+import { busyInterval } from '../scenes/pageBusy'
 import type { NativeView } from './views'
 
 const noop = () => {}
@@ -297,10 +298,10 @@ function DriveNative({ steps }: { steps: readonly NativeStep[] }) {
     const wanted = JSON.parse(joined) as NativeStep[]
     if (wanted.length === 0) return undefined
     let at = 0
-    const timer = setInterval(() => {
+    return busyInterval(() => {
       const step = wanted[at]
       const target = step ? nativeTarget(step) : undefined
-      if (!step || !target) return
+      if (!step || !target) return false
       if ('type' in step) {
         target.focus()
         const proto = Object.getPrototypeOf(target) as object
@@ -315,9 +316,8 @@ function DriveNative({ steps }: { steps: readonly NativeStep[] }) {
         }
       }
       at += 1
-      if (at >= wanted.length) clearInterval(timer)
+      return at >= wanted.length
     }, 400)
-    return () => clearInterval(timer)
   }, [joined])
   return null
 }
@@ -327,20 +327,19 @@ function PressHeld({ on, children }: { on: boolean; children: ReactNode }) {
   const [host, setHost] = useState<HTMLElement | null>(null)
   useEffect(() => {
     if (!host || !on) return undefined
-    const timer = setInterval(() => {
+    return busyInterval(() => {
       const found = [
         ...host.querySelectorAll('[role="button"]:not([disabled]):not([aria-disabled="true"])'),
       ].find((el) => el.textContent === PROCESS_LAUNCH_COPY.verb)
-      if (!found) return
+      if (!found) return false
       const at = { bubbles: true, cancelable: true, button: 0, pointerId: 1, isPrimary: true }
       for (const kind of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) {
         found.dispatchEvent(
           kind.startsWith('pointer') ? new PointerEvent(kind, at) : new MouseEvent(kind, at),
         )
       }
-      clearInterval(timer)
+      return true
     }, 50)
-    return () => clearInterval(timer)
   }, [host, on])
   return <div ref={setHost}>{children}</div>
 }

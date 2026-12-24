@@ -16,6 +16,7 @@ import {
 } from 'thefactory-ui/headless'
 import type { AppNoteActivity, AppNoteActivityAction, ChatContext } from 'thefactory-tools/types'
 import { getChatContextKey } from 'thefactory-tools/utils'
+import { busyTimeout, busyWhile } from './pageBusy'
 
 export const BROWSER_PROJECT = 'acme-site'
 export const BROWSER_CONTEXT: ChatContext = { type: 'PROJECT', projectId: BROWSER_PROJECT }
@@ -505,7 +506,7 @@ export function useRemoteBrowserScene({
         await store.showPage({ projectId: BILLING_PROJECT, sessionId: BILLING_BROWSER.sessionId })
       if (agent) playAgent(fake, agent, viewport)
     }
-    void run()
+    void busyWhile(run())
   }, [fake, state.status, state.frame, state.shownId, store, step, elsewhere, agent])
   return { state, store }
 }
@@ -533,5 +534,5 @@ export function playAgent(
     { ...agentStep('reading', viewport), ...(heading ? { rect: heading.box } : {}) },
     context,
   )
-  setTimeout(() => fake.announce(step, context), AGENT_BEAT_MS)
+  busyTimeout(() => fake.announce(step, context), AGENT_BEAT_MS)
 }

@@ -1,20 +1,20 @@
 import { useEffect, useState, type ReactNode } from 'react'
 
+import { busyInterval } from './pageBusy'
+
 /** Opens one view of a page by the button it offers, by its words or label, once it has drawn. */
 export function Click({ label, children }: { label: string | undefined; children: ReactNode }) {
   const [host, setHost] = useState<HTMLDivElement | null>(null)
   useEffect(() => {
     if (!host || !label) return undefined
-    const timer = setInterval(() => {
+    return busyInterval(() => {
       const found = [...host.querySelectorAll('button,[role="button"]')].find(
         (el) => el.textContent === label || el.getAttribute('aria-label') === label,
       )
-      if (found) {
-        ;(found as HTMLElement).click()
-        clearInterval(timer)
-      }
+      if (!found) return false
+      ;(found as HTMLElement).click()
+      return true
     }, 50)
-    return () => clearInterval(timer)
   }, [host, label])
   return (
     <div ref={setHost} className="h-full">
@@ -37,17 +37,16 @@ export function ClickEach({
     if (!host || !joined) return undefined
     const wanted = joined.split('\n')
     let at = 0
-    const timer = setInterval(() => {
+    return busyInterval(() => {
       const label = wanted[at]
       const found = [...host.querySelectorAll('button,[role="button"]')].find(
         (el) => el.textContent === label || el.getAttribute('aria-label') === label,
       )
-      if (!found) return
+      if (!found) return false
       ;(found as HTMLElement).click()
       at += 1
-      if (at >= wanted.length) clearInterval(timer)
+      return at >= wanted.length
     }, 150)
-    return () => clearInterval(timer)
   }, [host, joined])
   return (
     <div ref={setHost} className="h-full" style={{ height: '100%' }}>
@@ -70,20 +69,19 @@ export function ClearTicks({
     if (!host || !joined) return undefined
     const wanted = joined.split('\n')
     let at = 0
-    const timer = setInterval(() => {
+    return busyInterval(() => {
       const found = [...host.querySelectorAll('input[type="checkbox"],[role="checkbox"]')].find(
         (el) => el.getAttribute('aria-label') === wanted[at],
       )
-      if (!found) return
+      if (!found) return false
       const ticked =
         found instanceof HTMLInputElement
           ? found.checked
           : found.getAttribute('aria-checked') !== 'false'
       if (ticked) (found as HTMLElement).click()
       at += 1
-      if (at >= wanted.length) clearInterval(timer)
+      return at >= wanted.length
     }, 150)
-    return () => clearInterval(timer)
   }, [host, joined])
   return (
     <div ref={setHost} className="h-full" style={{ height: '100%' }}>
@@ -119,10 +117,10 @@ export function Drive({ steps, children }: { steps: readonly DriveStep[]; childr
     const wanted = JSON.parse(joined) as DriveStep[]
     if (wanted.length === 0) return undefined
     let at = 0
-    const timer = setInterval(() => {
+    return busyInterval(() => {
       const step = wanted[at]
       const target = step ? stepTarget(host, step) : undefined
-      if (!step || !target) return
+      if (!step || !target) return false
       if ('press' in step) target.click()
       else target.focus()
       if ('type' in step) {
@@ -131,9 +129,8 @@ export function Drive({ steps, children }: { steps: readonly DriveStep[]; childr
         target.dispatchEvent(new Event('input', { bubbles: true }))
       }
       at += 1
-      if (at >= wanted.length) clearInterval(timer)
+      return at >= wanted.length
     }, 250)
-    return () => clearInterval(timer)
   }, [host, joined])
   return <div ref={setHost}>{children}</div>
 }

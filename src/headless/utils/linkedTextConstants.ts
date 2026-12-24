@@ -24,5 +24,12 @@ export const LINKED_TEXT_FOREIGN_SITE = /^[A-Za-z]+:[/\\]*[^/\\?#]*\P{ASCII}/u
 /** A site, as a browser reads it, in plain ASCII letters, digits, dots, hyphens and underscores, or an IPv6 address. */
 export const LINKED_TEXT_PLAIN_SITE = /^[a-z0-9._-]+$|^\[[0-9a-f:.]+\]$/
 
+/**
+ * A site that is the device a link is opened on, as a browser reads it:
+ * localhost and names under it, 127.0.0.0/8 and `[::1]`. A tool that ran
+ * elsewhere, a sandbox for one, names itself by it, and it opens nothing there.
+ */
+export const LINKED_TEXT_OWN_DEVICE_SITE = /^(?:(?:.+\.)?localhost\.?|127(?:\.\d+){3}|\[::1\])$/
+
 /** A site with a label in Punycode: a name in other letters, spelt in ASCII. */
 export const LINKED_TEXT_PUNYCODE_SITE = /(?:^|\.)xn--/

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { visibleCliModelsForAuth } from 'thefactory-tools/utils'
 
 import { extractErrorMessage } from '../../../headless/api'
@@ -10,7 +10,8 @@ import type {
 } from '../../../headless/api'
 import { CliImageBuildProgress } from './CliImageBuildProgress'
 import { CliCapabilityCardPanel } from './CliCapabilityCardPanel'
-import { CliImageVersionChip } from './CliImageVersionChip'
+import { CliAgentCardHeader } from './CliAgentCardHeader'
+import { CliLoginLine } from './CliLoginLine'
 import PlanWindowChip from '../chips/PlanWindowChip'
 import { planWindowChip, subscriptionPlanUsage } from '../../../headless/utils/planWindowUsage'
 import { usePlanWindowClock } from '../../../headless/hooks/usePlanWindowClock'
@@ -25,6 +26,13 @@ import {
   cliImagesNeedCheck,
   newlyBuildingImageIds,
 } from '../../../headless/utils/cliImageView'
+import { useCliAgentCardsOpen } from '../../../headless/hooks/useCliAgentCardsOpen'
+import { CLI_AGENT_CARD_TEXT } from '../../../headless/utils/cliAgentCardConstants'
+import {
+  cliAgentCardNotice,
+  cliAgentName,
+  cliLoginLineView,
+} from '../../../headless/utils/cliAgentCardUtils'
 import { useCliSignIn } from '../../../headless/hooks/useCliSignIn'
 import { useUsageView } from '../../../headless/hooks/useUsageView'
 import { cliPlanSinceOf, cliPlanUsedThisMonth } from '../../../headless/utils/cliPlan'
@@ -44,18 +52,11 @@ import {
 } from '../../../headless/utils/modelEffortConstants'
 import { Alert, Button, ConfirmDialog, NativeSelect, Spinner } from '../..'
 import LinkedText from '../LinkedText'
-import { IconCheck, IconDelete, IconPlay, IconRobot } from '../../icons'
+import { IconCheck, IconDelete, IconPlay } from '../../icons'
 
-const CLI_LABELS: Record<string, string> = {
-  'claude-code': 'Claude Code',
-  'cursor-agent': 'Cursor Agent',
-  codex: 'Codex',
-  antigravity: 'Antigravity',
-}
-
-function cliLabel(cli: string): string {
-  return CLI_LABELS[cli] ?? cli
-}
+/** The cards' list; when it is narrow, every button and field in it is a touch target. */
+const LIST =
+  'flex flex-col gap-6 @max-md:[&_.btn]:min-h-11! @max-md:[&_.btn-icon]:w-11! @max-md:[&_select]:h-11! @max-md:[&_input]:h-11!'
 
 type ModelsProbeState =
   | { kind: 'idle' }
@@ -81,8 +82,8 @@ type LiveModelsProbeState =
   | { kind: 'error'; message: string }
 
 /**
- * Settings → CLI agents credential LIST. Shows every cached CLI credential
- * grouped by CLI, lets the user pick the default credential per CLI, toggle
+ * Settings → CLI agents credential LIST: one card per CLI, collapsed to its
+ * header and a short line per login until it is opened. An open card lets the user pick the default credential per CLI, toggle
  * whether a CLI is offered in the chip, probe a CLI for its models or a live
  * sandbox round-trip, and delete credentials. Adding a credential is a separate
  * modal flow ({@link CliAddCredentialForm}). Consumes `useCliConfigs()`.
@@ -90,12 +91,15 @@ type LiveModelsProbeState =
 export function CliConfigForm({
   planWindowNow: fixedPlanWindowNow,
   today: fixedToday,
+  buildNow,
   onOpenProviderBilling,
 }: {
   /** Epoch ms plan windows are read against; the clock's when left out, read again as each resets. */
   planWindowNow?: number
   /** `YYYY-MM-DD`, UTC: the day plan days are read and worded against; the clock's when left out. */
   today?: string
+  /** Epoch ms a running image build's time is read against; the clock's when left out. */
+  buildNow?: number
   /** Opens Usage at its Provider billing block, from a sign-in's "Usage from" line. */
   onOpenProviderBilling?: () => void
 } = {}) {
@@ -176,6 +180,8 @@ export function CliConfigForm({
       })),
     )
   }
+  const cards = useCliAgentCardsOpen()
+  const bodyIds = useId()
   const [reauthPressed, setReauthPressed] = useState<string | null>(null)
 
   const startReauth = (cli: CliTool, cache: RedactedCliAuthCacheEntry) => {
@@ -239,7 +245,7 @@ export function CliConfigForm({
       .catch((err: unknown) => {
         setImageBuildError((prev) => ({
           ...prev,
-          [cli]: extractErrorMessage(err, 'The image build could not be started.'),
+          [cli]: extractErrorMessage(err, CLI_AGENT_CARD_TEXT.startFailed),
         }))
       })
       .finally(() => setImageBuildStarting((prev) => ({ ...prev, [cli]: false })))
@@ -325,238 +331,27 @@ export function CliConfigForm({
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      {cliGroups.map(([cliKey, caches]) => {
-        const cli = cliKey as CliTool
-        const enabled = enabledClis.includes(cli)
-        const modelsState = modelsProbe[cli] ?? { kind: 'idle' }
-        const liveModelsState = liveModelsProbe[cli] ?? { kind: 'idle' }
-        const groupCredId = caches.find((c) => c.id === activeCliCredentialId)?.id ?? caches[0]?.id
-        const liveModels = groupCredId ? cachedLiveModels(cli, groupCredId) : undefined
-        // These are CLI auth-cache (subscription) logins, so hide API-key-only
-        // models (e.g. codex's `gpt-5-codex`) from the default-model picker — a
-        // subscription default that can't run would HTTP-400 every chat turn.
-        const modelOptions = visibleCliModelsForAuth(
-          liveModels ?? (modelsState.kind === 'ok' ? modelsState.models : []),
-          'subscription',
-        )
-        const canRefreshLive = !!groupCredId
-        const effortRows = cliModelEffortRows(modelOptions, modelEffort[cli])
-        const imageVersion = cliImageVersions.find((row) => row.cli === cli)
-        const isUpdating = imageVersion?.state === 'updating'
-        const isStarting = imageBuildStarting[cli] === true
-        const imageUpdate = imageVersion?.update
-        const buildAction = cliImageBuildAction(imageVersion, {
-          docker: cliImageDocker,
-          starting: isStarting,
-          cliName: cliLabel(cli),
-        })
-        return (
-          <div
-            key={cli}
-            className="flex flex-col gap-3 rounded-md border border-(--border-default) p-3"
-          >
-            <div className="flex items-center justify-between gap-2 pb-2 border-b border-(--border-subtle)">
-              <div className="flex items-center gap-2">
-                <IconRobot className="w-4 h-4 text-(--text-secondary)" />
-                <span className="text-sm font-semibold text-(--text-primary)">{cliLabel(cli)}</span>
-                <CliImageVersionChip version={imageVersion} loading={cliImagesLoading} />
-                {buildAction && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={buildAction.tone}
-                    loading={buildAction.busy}
-                    disabled={buildAction.busy}
-                    onClick={() => startImageBuild(cli)}
-                    title={buildAction.hint}
-                  >
-                    {buildAction.label}
-                  </Button>
-                )}
-              </div>
-              <Button
-                type="button"
-                size="sm"
-                variant={enabled ? 'success' : 'outline'}
-                disabled={isUpdating}
-                onClick={() => void setCliEnabled(cli, !enabled)}
-                title={enabled ? 'Enabled in chip' : 'Enable in chip'}
-              >
-                {enabled ? 'Enabled' : 'Enable in chip'}
-              </Button>
-            </div>
-
-            {imageBuildError[cli] && (
-              <div className="rounded border border-red-500/40 bg-(--surface-muted) px-2 py-2 text-xs text-red-500">
-                <LinkedText text={imageBuildError[cli]} />
-              </div>
-            )}
-
-            {isUpdating && imageUpdate?.status === 'building' && (
-              <CliImageBuildProgress
-                cliName={cliLabel(cli)}
-                update={imageUpdate}
-                output={cliImageBuildOutput[imageUpdate.updateId]}
-              />
-            )}
-
-            {imageUpdate?.status === 'succeeded' &&
-              watchedImageBuilds.has(imageUpdate.updateId) && (
-                <div className="rounded border border-green-600/40 bg-(--surface-muted) px-2 py-2 text-xs flex items-center gap-2 text-green-600">
-                  <IconCheck className="w-3.5 h-3.5" />
-                  <span className="font-medium">{cliImageBuildSuccess(imageUpdate)}</span>
-                </div>
-              )}
-
-            {imageUpdate?.status === 'failed' && (
-              <div className="rounded border border-red-500/40 bg-(--surface-muted) px-2 py-2 text-xs flex flex-col gap-2">
-                <span className="text-red-500 font-medium">
-                  {cliImageBuildFailure(imageUpdate)}
-                </span>
-                {imageUpdate.error && (
-                  <span className="text-red-500">
-                    <LinkedText text={imageUpdate.error} />
-                  </span>
-                )}
-                {(cliImageBuildOutput[imageUpdate.updateId] ?? imageUpdate.logTail) && (
-                  <pre className="m-0 max-h-32 overflow-auto whitespace-pre-wrap font-mono text-[11px] text-(--text-secondary)">
-                    {cliImageBuildOutput[imageUpdate.updateId] ?? imageUpdate.logTail}
-                  </pre>
-                )}
-              </div>
-            )}
-
-            <div
-              className={`flex flex-col gap-3${isUpdating ? ' pointer-events-none select-none opacity-50' : ''}`}
-              aria-disabled={isUpdating}
-            >
-              {modelOptions.length > 0 && (
-                <div className="flex flex-col gap-2">
-                  <div className="flex flex-wrap items-end gap-3">
-                    <label className="flex flex-col gap-1 min-w-48 flex-1">
-                      <span className="text-xs text-(--text-secondary)">Default model</span>
-                      <NativeSelect
-                        size="sm"
-                        value={defaultModel[cli] ?? ''}
-                        onChange={(e) => void setCliDefaultModel(cli, e.target.value || undefined)}
-                      >
-                        <option value="">Auto (CLI default)</option>
-                        {modelOptions.map((m) => (
-                          <option key={m.id} value={m.id}>
-                            {m.label ?? m.id}
-                            {m.isDefault ? ' — account default' : ''}
-                          </option>
-                        ))}
-                      </NativeSelect>
-                    </label>
-                    {modelsState.kind === 'ok' && modelsState.efforts.length > 0 && (
-                      <label className="flex flex-col gap-1 w-40">
-                        <span className="text-xs text-(--text-secondary)">Reasoning effort</span>
-                        <NativeSelect
-                          size="sm"
-                          value={effort[cli] ?? ''}
-                          onChange={(e) => void setCliEffort(cli, e.target.value || undefined)}
-                        >
-                          <option value="">Default</option>
-                          {modelsState.efforts.map((lvl) => (
-                            <option key={lvl} value={lvl}>
-                              {lvl}
-                            </option>
-                          ))}
-                        </NativeSelect>
-                      </label>
-                    )}
-                    {canRefreshLive && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        loading={liveModelsState.kind === 'loading'}
-                        onClick={() => void runLiveModelsProbe(cli, groupCredId)}
-                        title="Fetch the live, account-specific model list"
-                      >
-                        {liveModels ? 'Refresh models' : 'Load live models'}
-                      </Button>
-                    )}
-                  </div>
-                  <p className="text-xs text-(--text-secondary)">
-                    {liveModels
-                      ? `Live list — ${liveModels.length} model${liveModels.length === 1 ? '' : 's'} for this account.`
-                      : canRefreshLive
-                        ? 'Showing the default list. Load live models for this account.'
-                        : 'Showing the default list.'}
-                  </p>
-                  {liveModelsState.kind === 'loading' && cli !== 'codex' && (
-                    <div className="rounded bg-(--surface-muted) px-2 py-1.5 text-xs text-(--text-secondary) flex items-center gap-2">
-                      <Spinner size={14} />
-                      Booting sandbox to list models — a few seconds…
-                    </div>
-                  )}
-                  {liveModelsState.kind === 'error' && (
-                    <p className="text-xs text-red-500">
-                      <LinkedText text={liveModelsState.message} />
-                    </p>
-                  )}
-                  {effortRows.length > 0 && (
-                    <div className="flex flex-col gap-1">
-                      <span className="text-xs text-(--text-secondary)">
-                        {CLI_MODEL_DEFAULT_EFFORT_LABEL}
-                      </span>
-                      {effortRows.map((row) => (
-                        <label
-                          key={row.modelId}
-                          className="flex items-center justify-between gap-3"
-                        >
-                          <span className="truncate text-sm text-(--text-primary)">
-                            {row.label}
-                          </span>
-                          <NativeSelect
-                            size="sm"
-                            className="w-40"
-                            aria-label={`${row.label} ${CLI_MODEL_DEFAULT_EFFORT_LABEL}`}
-                            value={row.value ?? ''}
-                            onChange={(e) =>
-                              void setCliModelEffort(cli, row.modelId, e.target.value || undefined)
-                            }
-                          >
-                            <option value="">{EFFORT_DEFAULT_LABEL}</option>
-                            {row.levels.map((lvl) => (
-                              <option key={lvl} value={lvl}>
-                                {effortLevelLabel(lvl)}
-                              </option>
-                            ))}
-                          </NativeSelect>
-                        </label>
-                      ))}
-                      <p className="text-xs text-(--text-secondary)">
-                        {CLI_MODEL_DEFAULT_EFFORT_HINT}
-                      </p>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {caches.map((cache) => {
-                const planUsage = subscriptionPlanUsage(
-                  cli,
-                  subscriptionWindows.find(
-                    (row) => row.cli === cli && row.credentialId === cache.id,
-                  )?.subscription,
-                )
-                const isDefault = activeCliCredentialId === cache.id
-                const liveState = liveProbe[cache.id] ?? { kind: 'idle' }
-                const storedCard = capabilityScorecards.find((c) => c.cli === cache.cli)
-                const capState: CapabilityState =
-                  capability[cache.id] ??
-                  (storedCard ? { kind: 'result', card: storedCard } : { kind: 'idle' })
-                const capView =
-                  capState.kind === 'result' ? cliCapabilityCardView(capState.card) : undefined
-                const status = cache.authStatus
-                const billingLine = providerBillingLine(billingRows, cache.id, {}, today)
-                const signInUncovered = uncovered[cache.id]
-                const since = cliPlanSinceOf(cache.plan, usage.view?.plans, cache.id)
-                const planInput = {
+    <>
+      <div className="@container">
+        <div className={LIST}>
+          {cliGroups.map(([cliKey, caches]) => {
+            const cli = cliKey as CliTool
+            const loginReadings = (cache: RedactedCliAuthCacheEntry) => {
+              const planUsage = subscriptionPlanUsage(
+                cli,
+                subscriptionWindows.find((row) => row.cli === cli && row.credentialId === cache.id)
+                  ?.subscription,
+              )
+              const billingLine = providerBillingLine(billingRows, cache.id, {}, today)
+              const signInUncovered = uncovered[cache.id]
+              const since = cliPlanSinceOf(cache.plan, usage.view?.plans, cache.id)
+              return {
+                planWindows: planUsage
+                  ? planWindowChip(planUsage, planWindowNow)
+                  : (subscriptionWindowsError ?? CLI_AGENT_CARD_TEXT.noPlanWindow),
+                billingLine,
+                since,
+                planInput: {
                   cli,
                   plan: cache.plan,
                   usedThisMonthMicroUSD: cliPlanUsedThisMonth(usage.view?.plans, cache.id, today),
@@ -564,204 +359,473 @@ export function CliConfigForm({
                   today,
                   ...(since ? { since } : {}),
                   ...(signInUncovered ? { uncovered: signInUncovered } : {}),
-                }
-                const isReauthing = reauth.pending?.credentialId === cache.id
-                const reauthError = reauthPressed === cache.id ? reauth.error : undefined
-                const loginCheck = cliLoginChecks[cache.id]
-                return (
-                  <div key={cache.id} className="flex flex-col gap-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm text-(--text-primary)">{cache.name}</span>
-                      {planUsage ? (
-                        <PlanWindowChip view={planWindowChip(planUsage, planWindowNow)} />
-                      ) : (
-                        <span className="text-xs text-(--text-secondary)">
-                          {subscriptionWindowsError ?? 'No plan window yet'}
-                        </span>
+                },
+              }
+            }
+            const cliName = cliAgentName(cli)
+            const open = cards.isOpen(cli)
+            const bodyId = `${bodyIds}-${cli}`
+            const enabled = enabledClis.includes(cli)
+            const modelsState = modelsProbe[cli] ?? { kind: 'idle' }
+            const liveModelsState = liveModelsProbe[cli] ?? { kind: 'idle' }
+            const groupCredId =
+              caches.find((c) => c.id === activeCliCredentialId)?.id ?? caches[0]?.id
+            const liveModels = groupCredId ? cachedLiveModels(cli, groupCredId) : undefined
+            // These are CLI auth-cache (subscription) logins, so hide API-key-only
+            // models (e.g. codex's `gpt-5-codex`) from the default-model picker — a
+            // subscription default that can't run would HTTP-400 every chat turn.
+            const modelOptions = visibleCliModelsForAuth(
+              liveModels ?? (modelsState.kind === 'ok' ? modelsState.models : []),
+              'subscription',
+            )
+            const canRefreshLive = !!groupCredId
+            const effortRows = cliModelEffortRows(modelOptions, modelEffort[cli])
+            const imageVersion = cliImageVersions.find((row) => row.cli === cli)
+            const isUpdating = imageVersion?.state === 'updating'
+            const isStarting = imageBuildStarting[cli] === true
+            const imageUpdate = imageVersion?.update
+            const buildAction = cliImageBuildAction(imageVersion, {
+              docker: cliImageDocker,
+              starting: isStarting,
+              cliName,
+            })
+            return (
+              <div
+                key={cli}
+                className="flex flex-col gap-3 rounded-md border border-(--border-default) p-3"
+              >
+                <CliAgentCardHeader
+                  cliName={cliName}
+                  open={open}
+                  onToggle={() => cards.toggle(cli)}
+                  bodyId={bodyId}
+                  version={imageVersion}
+                  versionLoading={cliImagesLoading}
+                  notice={cliAgentCardNotice(imageVersion, {
+                    startError: imageBuildError[cli],
+                    watched: watchedImageBuilds,
+                  })}
+                  buildAction={buildAction}
+                  onBuild={() => startImageBuild(cli)}
+                  enabled={enabled}
+                  locked={isUpdating}
+                  onToggleEnabled={() => void setCliEnabled(cli, !enabled)}
+                  buildNow={buildNow}
+                />
+
+                {!open && (
+                  <div className="flex flex-col gap-2 @max-md:gap-3">
+                    {caches.map((cache) => {
+                      const { planWindows, planInput } = loginReadings(cache)
+                      return (
+                        <CliLoginLine
+                          key={cache.id}
+                          line={cliLoginLineView(cache, {
+                            loginCount: caches.length,
+                            activeCredentialId: activeCliCredentialId,
+                            reauth,
+                            reauthPressed,
+                          })}
+                          planWindows={planWindows}
+                          plan={planInput}
+                          locked={isUpdating}
+                          onReauthenticate={() => startReauth(cli, cache)}
+                        />
+                      )
+                    })}
+                  </div>
+                )}
+
+                <div
+                  id={bodyId}
+                  role="region"
+                  aria-label={CLI_AGENT_CARD_TEXT.details(cliName)}
+                  hidden={!open}
+                  className={open ? 'flex flex-col gap-3' : undefined}
+                >
+                  {open && (
+                    <>
+                      {imageBuildError[cli] && (
+                        <div className="rounded border border-red-500/40 bg-(--surface-muted) px-2 py-2 text-xs text-(--status-stuck-soft-fg)">
+                          <LinkedText text={imageBuildError[cli]} />
+                        </div>
                       )}
-                      <span className="text-[11px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-(--surface-muted) text-(--text-secondary)">
-                        {cliLabel(cache.cli)}
-                      </span>
-                      {status &&
-                        (status.authenticated ? (
-                          <span className="text-[11px] px-1.5 py-0.5 rounded bg-(--surface-muted) text-(--text-secondary)">
-                            Authenticated
+
+                      {isUpdating && imageUpdate?.status === 'building' && (
+                        <CliImageBuildProgress
+                          cliName={cliName}
+                          update={imageUpdate}
+                          output={cliImageBuildOutput[imageUpdate.updateId]}
+                          now={buildNow}
+                        />
+                      )}
+
+                      {imageUpdate?.status === 'succeeded' &&
+                        watchedImageBuilds.has(imageUpdate.updateId) && (
+                          <div className="rounded border border-green-600/40 bg-(--surface-muted) px-2 py-2 text-xs flex items-center gap-2 text-green-600">
+                            <IconCheck className="w-3.5 h-3.5" />
+                            <span className="font-medium">{cliImageBuildSuccess(imageUpdate)}</span>
+                          </div>
+                        )}
+
+                      {imageUpdate?.status === 'failed' && (
+                        <div className="rounded border border-red-500/40 bg-(--surface-muted) px-2 py-2 text-xs flex flex-col gap-2">
+                          <span className="text-(--status-stuck-soft-fg) font-medium">
+                            {cliImageBuildFailure(imageUpdate)}
                           </span>
-                        ) : (
-                          <span
-                            className="text-[11px] px-1.5 py-0.5 rounded bg-red-500/10 text-red-500"
-                            title={status.message ?? 'This credential needs re-authentication.'}
-                          >
-                            Needs re-auth
-                          </span>
-                        ))}
-                      <CliPlanSummary {...planInput} />
-                      <div className="ml-auto flex flex-wrap items-center gap-2 whitespace-nowrap">
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant={isDefault ? 'success' : 'outline'}
-                          onClick={() => {
-                            if (!isDefault) void setActiveCli(cli, cache.id)
-                          }}
-                          title={isDefault ? 'Default credential' : 'Set as default'}
-                        >
-                          {isDefault && <IconCheck className="w-3.5 h-3.5 mr-1" />}
-                          {isDefault ? 'Default' : 'Set default'}
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          loading={modelsState.kind === 'loading'}
-                          onClick={() => void runModelsProbe(cli)}
-                        >
-                          Test (models)
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          loading={liveState.kind === 'loading'}
-                          onClick={() => void runLiveProbe(cli, cache.id)}
-                        >
-                          <IconPlay className="w-3.5 h-3.5 mr-1" />
-                          Test (live)
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          loading={capState.kind === 'loading'}
-                          onClick={() => void runCapabilityBattery(cli, cache.id)}
-                          title={CLI_CAPABILITY_BATTERY_HINT}
-                        >
-                          Capability battery
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          loading={cliLoginCheckBusy(loginCheck)}
-                          onClick={() => checkCliLogin(cache.id)}
-                          title={CLI_LOGIN_CHECK_TEXT.checkNowHint}
-                        >
-                          {CLI_LOGIN_CHECK_TEXT.checkNow}
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant={status && !status.authenticated ? 'success' : 'outline'}
-                          loading={isReauthing && reauth.starting}
-                          onClick={() => startReauth(cli, cache)}
-                          title="Re-authenticate this credential in place (keeps the same id)"
-                        >
-                          Re-authenticate
-                        </Button>
-                        <Button
-                          type="button"
-                          size="icon"
-                          variant="danger"
-                          onClick={() => setPendingDelete(cache)}
-                          title="Delete credential"
-                          aria-label="Delete credential"
-                        >
-                          <IconDelete className="w-4 h-4" />
-                        </Button>
-                      </div>
-                    </div>
-
-                    <CliPlanPanel
-                      {...planInput}
-                      onChange={(plan) => savePlan(cache.id, plan)}
-                      error={planError[cache.id]}
-                      billingLine={billingLine}
-                      onOpenProviderBilling={onOpenProviderBilling}
-                      onCoverFrom={(day) => coverFrom(cache.id, day, since)}
-                    />
-
-                    {loginCheck?.planNotRead && (
-                      <p
-                        className={`text-xs ${loginCheck.planNotRead.tone === 'error' ? 'text-red-500' : 'text-(--text-secondary)'}`}
-                      >
-                        <LinkedText text={loginCheck.planNotRead.text} />
-                      </p>
-                    )}
-
-                    {modelsState.kind === 'ok' && (
-                      <p className="text-xs text-(--text-secondary)">
-                        {modelsState.models.length} model
-                        {modelsState.models.length === 1 ? '' : 's'}
-                        {modelsState.models.length > 0 &&
-                          `: ${modelsState.models
-                            .slice(0, 5)
-                            .map((m) => m.id)
-                            .join(', ')}${modelsState.models.length > 5 ? '…' : ''}`}
-                      </p>
-                    )}
-                    {modelsState.kind === 'error' && (
-                      <p className="text-xs text-red-500">
-                        <LinkedText text={modelsState.message} />
-                      </p>
-                    )}
-
-                    {liveState.kind === 'loading' && (
-                      <div className="rounded bg-(--surface-muted) px-2 py-1.5 text-xs text-(--text-secondary) flex items-center gap-2">
-                        <Spinner size={14} />
-                        Booting sandbox — may take 10–30s
-                      </div>
-                    )}
-                    {liveState.kind === 'result' &&
-                      (liveState.result.ok ? (
-                        <div className="rounded bg-(--surface-muted) px-2 py-1.5 text-xs text-(--text-secondary) flex flex-col gap-1">
-                          <span className="text-(--text-primary)">
-                            OK · {liveState.result.durationMs}ms
-                          </span>
-                          {liveState.result.transcriptHead && (
-                            <pre className="m-0 max-h-32 overflow-auto whitespace-pre-wrap font-mono text-[11px]">
-                              {liveState.result.transcriptHead}
+                          {imageUpdate.error && (
+                            <span className="text-(--status-stuck-soft-fg)">
+                              <LinkedText text={imageUpdate.error} />
+                            </span>
+                          )}
+                          {(cliImageBuildOutput[imageUpdate.updateId] ?? imageUpdate.logTail) && (
+                            <pre className="m-0 max-h-32 overflow-auto whitespace-pre-wrap font-mono text-[11px] text-(--text-secondary)">
+                              {cliImageBuildOutput[imageUpdate.updateId] ?? imageUpdate.logTail}
                             </pre>
                           )}
                         </div>
-                      ) : (
-                        <div className="rounded px-2 py-1.5 text-xs text-red-500 flex flex-col gap-1">
-                          <span>Failed · {liveState.result.durationMs}ms</span>
-                          <span>
-                            <LinkedText text={liveState.result.error} />
-                          </span>
-                        </div>
-                      ))}
-                    {liveState.kind === 'error' && (
-                      <p className="text-xs text-red-500">
-                        <LinkedText text={liveState.message} />
-                      </p>
-                    )}
+                      )}
 
-                    {capState.kind === 'error' && (
-                      <p className="text-xs text-red-500">
-                        <LinkedText text={capState.message} />
-                      </p>
-                    )}
+                      <div
+                        className={`flex flex-col gap-3${isUpdating ? ' pointer-events-none select-none opacity-50' : ''}`}
+                        aria-disabled={isUpdating}
+                      >
+                        {modelOptions.length > 0 && (
+                          <div className="flex flex-col gap-2">
+                            <div className="flex flex-wrap items-end gap-3">
+                              <label className="flex flex-col gap-1 min-w-48 flex-1">
+                                <span className="text-xs text-(--text-secondary)">
+                                  Default model
+                                </span>
+                                <NativeSelect
+                                  size="sm"
+                                  value={defaultModel[cli] ?? ''}
+                                  onChange={(e) =>
+                                    void setCliDefaultModel(cli, e.target.value || undefined)
+                                  }
+                                >
+                                  <option value="">Auto (CLI default)</option>
+                                  {modelOptions.map((m) => (
+                                    <option key={m.id} value={m.id}>
+                                      {m.label ?? m.id}
+                                      {m.isDefault ? ' — account default' : ''}
+                                    </option>
+                                  ))}
+                                </NativeSelect>
+                              </label>
+                              {modelsState.kind === 'ok' && modelsState.efforts.length > 0 && (
+                                <label className="flex flex-col gap-1 w-40">
+                                  <span className="text-xs text-(--text-secondary)">
+                                    Reasoning effort
+                                  </span>
+                                  <NativeSelect
+                                    size="sm"
+                                    value={effort[cli] ?? ''}
+                                    onChange={(e) =>
+                                      void setCliEffort(cli, e.target.value || undefined)
+                                    }
+                                  >
+                                    <option value="">Default</option>
+                                    {modelsState.efforts.map((lvl) => (
+                                      <option key={lvl} value={lvl}>
+                                        {lvl}
+                                      </option>
+                                    ))}
+                                  </NativeSelect>
+                                </label>
+                              )}
+                              {canRefreshLive && (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  loading={liveModelsState.kind === 'loading'}
+                                  onClick={() => void runLiveModelsProbe(cli, groupCredId)}
+                                  title="Fetch the live, account-specific model list"
+                                >
+                                  {liveModels ? 'Refresh models' : 'Load live models'}
+                                </Button>
+                              )}
+                            </div>
+                            <p className="text-xs text-(--text-secondary)">
+                              {liveModels
+                                ? `Live list — ${liveModels.length} model${liveModels.length === 1 ? '' : 's'} for this account.`
+                                : canRefreshLive
+                                  ? 'Showing the default list. Load live models for this account.'
+                                  : 'Showing the default list.'}
+                            </p>
+                            {liveModelsState.kind === 'loading' && cli !== 'codex' && (
+                              <div className="rounded bg-(--surface-muted) px-2 py-1.5 text-xs text-(--text-secondary) flex items-center gap-2">
+                                <Spinner size={14} />
+                                Booting sandbox to list models — a few seconds…
+                              </div>
+                            )}
+                            {liveModelsState.kind === 'error' && (
+                              <p className="text-xs text-(--status-stuck-soft-fg)">
+                                <LinkedText text={liveModelsState.message} />
+                              </p>
+                            )}
+                            {effortRows.length > 0 && (
+                              <div className="flex flex-col gap-1">
+                                <span className="text-xs text-(--text-secondary)">
+                                  {CLI_MODEL_DEFAULT_EFFORT_LABEL}
+                                </span>
+                                {effortRows.map((row) => (
+                                  <label
+                                    key={row.modelId}
+                                    className="flex items-center justify-between gap-3"
+                                  >
+                                    <span className="truncate text-sm text-(--text-primary)">
+                                      {row.label}
+                                    </span>
+                                    <NativeSelect
+                                      size="sm"
+                                      className="w-40"
+                                      aria-label={`${row.label} ${CLI_MODEL_DEFAULT_EFFORT_LABEL}`}
+                                      value={row.value ?? ''}
+                                      onChange={(e) =>
+                                        void setCliModelEffort(
+                                          cli,
+                                          row.modelId,
+                                          e.target.value || undefined,
+                                        )
+                                      }
+                                    >
+                                      <option value="">{EFFORT_DEFAULT_LABEL}</option>
+                                      {row.levels.map((lvl) => (
+                                        <option key={lvl} value={lvl}>
+                                          {effortLevelLabel(lvl)}
+                                        </option>
+                                      ))}
+                                    </NativeSelect>
+                                  </label>
+                                ))}
+                                <p className="text-xs text-(--text-secondary)">
+                                  {CLI_MODEL_DEFAULT_EFFORT_HINT}
+                                </p>
+                              </div>
+                            )}
+                          </div>
+                        )}
 
-                    {capView && <CliCapabilityCardPanel view={capView} />}
+                        {caches.map((cache) => {
+                          const isDefault = activeCliCredentialId === cache.id
+                          const liveState = liveProbe[cache.id] ?? { kind: 'idle' }
+                          const storedCard = capabilityScorecards.find((c) => c.cli === cache.cli)
+                          const capState: CapabilityState =
+                            capability[cache.id] ??
+                            (storedCard ? { kind: 'result', card: storedCard } : { kind: 'idle' })
+                          const capView =
+                            capState.kind === 'result'
+                              ? cliCapabilityCardView(capState.card)
+                              : undefined
+                          const status = cache.authStatus
+                          const { planWindows, billingLine, since, planInput } =
+                            loginReadings(cache)
+                          const isReauthing = reauth.pending?.credentialId === cache.id
+                          const reauthError = reauthPressed === cache.id ? reauth.error : undefined
+                          const loginCheck = cliLoginChecks[cache.id]
+                          return (
+                            <div key={cache.id} className="flex flex-col gap-2">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-sm text-(--text-primary)">{cache.name}</span>
+                                {typeof planWindows === 'string' ? (
+                                  <span className="text-xs text-(--text-secondary)">
+                                    {planWindows}
+                                  </span>
+                                ) : (
+                                  <PlanWindowChip view={planWindows} />
+                                )}
+                                <span className="text-[11px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-(--surface-muted) text-(--text-secondary)">
+                                  {cliAgentName(cache.cli)}
+                                </span>
+                                {status &&
+                                  (status.authenticated ? (
+                                    <span className="text-[11px] px-1.5 py-0.5 rounded bg-(--surface-muted) text-(--text-secondary)">
+                                      {CLI_AGENT_CARD_TEXT.authenticated}
+                                    </span>
+                                  ) : (
+                                    <span
+                                      className="text-[11px] px-1.5 py-0.5 rounded bg-red-500/10 text-(--status-stuck-soft-fg)"
+                                      title={status.message ?? CLI_AGENT_CARD_TEXT.needsReauthHint}
+                                    >
+                                      {CLI_AGENT_CARD_TEXT.needsReauth}
+                                    </span>
+                                  ))}
+                                <CliPlanSummary {...planInput} />
+                                <div className="ml-auto flex flex-wrap items-center gap-2 whitespace-nowrap">
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant={isDefault ? 'success' : 'outline'}
+                                    onClick={() => {
+                                      if (!isDefault) void setActiveCli(cli, cache.id)
+                                    }}
+                                    title={isDefault ? 'Default credential' : 'Set as default'}
+                                  >
+                                    {isDefault && <IconCheck className="w-3.5 h-3.5 mr-1" />}
+                                    {isDefault ? CLI_AGENT_CARD_TEXT.default : 'Set default'}
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    loading={modelsState.kind === 'loading'}
+                                    onClick={() => void runModelsProbe(cli)}
+                                  >
+                                    Test (models)
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    loading={liveState.kind === 'loading'}
+                                    onClick={() => void runLiveProbe(cli, cache.id)}
+                                  >
+                                    <IconPlay className="w-3.5 h-3.5 mr-1" />
+                                    Test (live)
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    loading={capState.kind === 'loading'}
+                                    onClick={() => void runCapabilityBattery(cli, cache.id)}
+                                    title={CLI_CAPABILITY_BATTERY_HINT}
+                                  >
+                                    Capability battery
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    loading={cliLoginCheckBusy(loginCheck)}
+                                    onClick={() => checkCliLogin(cache.id)}
+                                    title={CLI_LOGIN_CHECK_TEXT.checkNowHint}
+                                  >
+                                    {CLI_LOGIN_CHECK_TEXT.checkNow}
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant={
+                                      status && !status.authenticated ? 'success' : 'outline'
+                                    }
+                                    loading={isReauthing && reauth.starting}
+                                    onClick={() => startReauth(cli, cache)}
+                                    title={CLI_AGENT_CARD_TEXT.reauthenticateHint}
+                                  >
+                                    {CLI_AGENT_CARD_TEXT.reauthenticate}
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    size="icon"
+                                    variant="danger"
+                                    onClick={() => setPendingDelete(cache)}
+                                    title="Delete credential"
+                                    aria-label="Delete credential"
+                                  >
+                                    <IconDelete className="w-4 h-4" />
+                                  </Button>
+                                </div>
+                              </div>
 
-                    {isReauthing && !reauth.starting && (
-                      <p className="text-xs text-(--text-secondary)">
-                        {CLI_SIGN_IN_TEXT.signingIn}
-                      </p>
-                    )}
-                    {reauthError && (
-                      <p className="text-xs text-red-500">
-                        <LinkedText text={reauthError} />
-                      </p>
-                    )}
-                  </div>
-                )
-              })}
-            </div>
-          </div>
-        )
-      })}
+                              <CliPlanPanel
+                                {...planInput}
+                                onChange={(plan) => savePlan(cache.id, plan)}
+                                error={planError[cache.id]}
+                                billingLine={billingLine}
+                                onOpenProviderBilling={onOpenProviderBilling}
+                                onCoverFrom={(day) => coverFrom(cache.id, day, since)}
+                              />
+
+                              {loginCheck?.planNotRead && (
+                                <p
+                                  className={`text-xs ${loginCheck.planNotRead.tone === 'error' ? 'text-(--status-stuck-soft-fg)' : 'text-(--text-secondary)'}`}
+                                >
+                                  <LinkedText text={loginCheck.planNotRead.text} />
+                                </p>
+                              )}
+
+                              {modelsState.kind === 'ok' && (
+                                <p className="text-xs text-(--text-secondary)">
+                                  {modelsState.models.length} model
+                                  {modelsState.models.length === 1 ? '' : 's'}
+                                  {modelsState.models.length > 0 &&
+                                    `: ${modelsState.models
+                                      .slice(0, 5)
+                                      .map((m) => m.id)
+                                      .join(', ')}${modelsState.models.length > 5 ? '…' : ''}`}
+                                </p>
+                              )}
+                              {modelsState.kind === 'error' && (
+                                <p className="text-xs text-(--status-stuck-soft-fg)">
+                                  <LinkedText text={modelsState.message} />
+                                </p>
+                              )}
+
+                              {liveState.kind === 'loading' && (
+                                <div className="rounded bg-(--surface-muted) px-2 py-1.5 text-xs text-(--text-secondary) flex items-center gap-2">
+                                  <Spinner size={14} />
+                                  Booting sandbox — may take 10–30s
+                                </div>
+                              )}
+                              {liveState.kind === 'result' &&
+                                (liveState.result.ok ? (
+                                  <div className="rounded bg-(--surface-muted) px-2 py-1.5 text-xs text-(--text-secondary) flex flex-col gap-1">
+                                    <span className="text-(--text-primary)">
+                                      OK · {liveState.result.durationMs}ms
+                                    </span>
+                                    {liveState.result.transcriptHead && (
+                                      <pre className="m-0 max-h-32 overflow-auto whitespace-pre-wrap font-mono text-[11px]">
+                                        {liveState.result.transcriptHead}
+                                      </pre>
+                                    )}
+                                  </div>
+                                ) : (
+                                  <div className="rounded px-2 py-1.5 text-xs text-(--status-stuck-soft-fg) flex flex-col gap-1">
+                                    <span>Failed · {liveState.result.durationMs}ms</span>
+                                    <span>
+                                      <LinkedText text={liveState.result.error} />
+                                    </span>
+                                  </div>
+                                ))}
+                              {liveState.kind === 'error' && (
+                                <p className="text-xs text-(--status-stuck-soft-fg)">
+                                  <LinkedText text={liveState.message} />
+                                </p>
+                              )}
+
+                              {capState.kind === 'error' && (
+                                <p className="text-xs text-(--status-stuck-soft-fg)">
+                                  <LinkedText text={capState.message} />
+                                </p>
+                              )}
+
+                              {capView && <CliCapabilityCardPanel view={capView} />}
+
+                              {isReauthing && !reauth.starting && (
+                                <p className="text-xs text-(--text-secondary)">
+                                  {CLI_SIGN_IN_TEXT.signingIn}
+                                </p>
+                              )}
+                              {reauthError && (
+                                <p className="text-xs text-(--status-stuck-soft-fg)">
+                                  <LinkedText text={reauthError} />
+                                </p>
+                              )}
+                            </div>
+                          )
+                        })}
+                      </div>
+                    </>
+                  )}
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      </div>
 
       <ConfirmDialog
         isOpen={!!pendingDelete}
@@ -777,7 +841,7 @@ export function CliConfigForm({
         cancelLabel="Keep"
         destructive
       />
-    </div>
+    </>
   )
 }
 

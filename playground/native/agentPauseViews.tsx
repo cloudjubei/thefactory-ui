@@ -9,6 +9,7 @@ import {
   type AgentPauseCase,
 } from '../scenes/agentPauseFixtures'
 import { OnFixtures } from '../scenes/onFixtures'
+import { busyInterval, busyTimeout } from '../scenes/pageBusy'
 import type { NativeView } from './views'
 
 type ListenedSocket = { onMessage: (message: { data: string }) => void }
@@ -17,7 +18,7 @@ type ListenedSocket = { onMessage: (message: { data: string }) => void }
 function BackLater({ children }: { children: ReactNode }) {
   const { ws } = useApi()
   useEffect(() => {
-    const timer = window.setTimeout(() => {
+    return busyTimeout(() => {
       ;(ws as unknown as ListenedSocket).onMessage({
         data: JSON.stringify({
           event: 'process:run-update',
@@ -25,7 +26,6 @@ function BackLater({ children }: { children: ReactNode }) {
         }),
       })
     }, 600)
-    return () => window.clearTimeout(timer)
   }, [ws])
   return children
 }
@@ -35,16 +35,14 @@ function Press({ label, children }: { label: string | undefined; children: React
   const [host, setHost] = useState<HTMLElement | null>(null)
   useEffect(() => {
     if (!host || !label) return undefined
-    const timer = window.setInterval(() => {
+    return busyInterval(() => {
       const found = [...host.querySelectorAll('[role="button"],button')].find(
         (el) => el.textContent === label,
       )
-      if (found) {
-        ;(found as HTMLElement).click()
-        window.clearInterval(timer)
-      }
+      if (!found) return false
+      ;(found as HTMLElement).click()
+      return true
     }, 50)
-    return () => window.clearInterval(timer)
   }, [host, label])
   return (
     <View ref={(node) => setHost(node as unknown as HTMLElement | null)} style={{ flex: 1 }}>

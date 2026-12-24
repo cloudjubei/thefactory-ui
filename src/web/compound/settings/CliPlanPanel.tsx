@@ -17,12 +17,17 @@ import type { ProviderBillingLineView } from '../../../headless/utils/providerBi
 import { CHIP_PILL_NEUTRAL } from '../chips/pillStyles'
 import { ProviderBillingLine } from './ProviderBillingLine'
 
+/** A sign-in's plan and what it costs a month. */
+export function CliPlanChip(input: CliPlanViewInput) {
+  return <span className={CHIP_PILL_NEUTRAL}>{cliPlanView(input).chip}</span>
+}
+
 /** The plan chip and this month's use, beside a sign-in's name. */
 export function CliPlanSummary(input: CliPlanViewInput) {
   const view = cliPlanView(input)
   return (
     <>
-      <span className={CHIP_PILL_NEUTRAL}>{view.chip}</span>
+      <CliPlanChip {...input} />
       {view.used ? <span className="text-xs text-(--text-secondary)">{view.used}</span> : null}
     </>
   )

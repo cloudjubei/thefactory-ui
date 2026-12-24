@@ -12,6 +12,9 @@ export const CLI_IMAGE_LOG_WAITING = 'Waiting for docker output…'
 /** Shown for the first stage before the build reports a stage. */
 export const CLI_IMAGE_BUILD_STARTING = 'Starting…'
 
+/** Says an image build runs, on its button and on a collapsed CLI agent card. */
+export const CLI_IMAGE_BUILD_UPDATING = 'Updating…'
+
 /** Prefix of the update id a click puts on a row before the start request returns. */
 export const CLI_IMAGE_PENDING_UPDATE_PREFIX = 'pending:'
 

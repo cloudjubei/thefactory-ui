@@ -20,6 +20,13 @@ import {
   cliImagesNeedCheck,
   newlyBuildingImageIds,
 } from '../../../headless/utils/cliImageView'
+import { useCliAgentCardsOpen } from '../../../headless/hooks/useCliAgentCardsOpen'
+import { CLI_AGENT_CARD_TEXT } from '../../../headless/utils/cliAgentCardConstants'
+import {
+  cliAgentCardNotice,
+  cliAgentName,
+  cliLoginLineView,
+} from '../../../headless/utils/cliAgentCardUtils'
 import { useCliSignIn } from '../../../headless/hooks/useCliSignIn'
 import { useUsageView } from '../../../headless/hooks/useUsageView'
 import { cliPlanSinceOf, cliPlanUsedThisMonth } from '../../../headless/utils/cliPlan'
@@ -51,27 +58,16 @@ import Spinner from '../../primitives/Spinner'
 import { IconCheck } from '../../icons/IconCheck'
 import { IconDelete } from '../../icons/IconDelete'
 import { IconPlay } from '../../icons/IconPlay'
-import { IconRobot } from '../../icons/IconRobot'
 import { nativeLightStatus, nativeRadii, nativeSpace } from '../../../tokens/native'
 import { useNativeTheme } from '../../hooks/useNativeTheme'
 import { CliCapabilityCardPanel } from './CliCapabilityCardPanel'
 import { CliPlanPanel, CliPlanSummary } from './CliPlanPanel'
 import { CliImageBuildProgress } from './CliImageBuildProgress'
-import { CliImageVersionChip } from './CliImageVersionChip'
+import { CliAgentCardHeader } from './CliAgentCardHeader'
+import { CliLoginLine } from './CliLoginLine'
 import PlanWindowChip from '../chips/PlanWindowChip'
 import { planWindowChip, subscriptionPlanUsage } from '../../../headless/utils/planWindowUsage'
 import { usePlanWindowClock } from '../../../headless/hooks/usePlanWindowClock'
-
-const CLI_LABELS: Record<string, string> = {
-  'claude-code': 'Claude Code',
-  'cursor-agent': 'Cursor Agent',
-  codex: 'Codex',
-  antigravity: 'Antigravity',
-}
-
-function cliLabel(cli: string): string {
-  return CLI_LABELS[cli] ?? cli
-}
 
 type ModelsProbeState =
   | { kind: 'idle' }
@@ -97,8 +93,9 @@ type LiveModelsProbeState =
   | { kind: 'error'; message: string }
 
 /**
- * Native peer of web's `CliConfigForm` — the CLI credential LIST. Shows every
- * cached CLI credential grouped by CLI, picks the default per CLI, toggles chip
+ * Native peer of web's `CliConfigForm` — the CLI credential LIST: one card per
+ * CLI, collapsed to its header and a short line per login until it is opened.
+ * An open card picks the default per CLI, toggles chip
  * availability, shows and builds each CLI's sandbox image, probes models / a
  * live sandbox round-trip / the capability battery, and deletes credentials.
  * Adding is a separate modal flow ({@link CliAddCredentialForm}).
@@ -106,16 +103,20 @@ type LiveModelsProbeState =
 export function CliConfigForm({
   planWindowNow: fixedPlanWindowNow,
   today: fixedToday,
+  buildNow,
   onOpenProviderBilling,
 }: {
   /** Epoch ms plan windows are read against; the clock's when left out, read again as each resets. */
   planWindowNow?: number
   /** `YYYY-MM-DD`, UTC: the day plan days are read and worded against; the clock's when left out. */
   today?: string
+  /** Epoch ms a running image build's time is read against; the clock's when left out. */
+  buildNow?: number
   /** Opens Usage at its Provider billing block, from a sign-in's "Usage from" line. */
   onOpenProviderBilling?: () => void
 } = {}) {
-  const { theme } = useNativeTheme()
+  const { theme, status: statusTokens } = useNativeTheme()
+  const failureColor = statusTokens.stuck.softFg
   const {
     isLoaded,
     loadError,
@@ -193,6 +194,7 @@ export function CliConfigForm({
       })),
     )
   }
+  const cards = useCliAgentCardsOpen()
   const [reauthPressed, setReauthPressed] = useState<string | null>(null)
 
   const startReauth = (cli: CliTool, cache: RedactedCliAuthCacheEntry) => {
@@ -252,7 +254,7 @@ export function CliConfigForm({
       .catch((err: unknown) => {
         setImageBuildError((prev) => ({
           ...prev,
-          [cli]: extractErrorMessage(err, 'The image build could not be started.'),
+          [cli]: extractErrorMessage(err, CLI_AGENT_CARD_TEXT.startFailed),
         }))
       })
       .finally(() => setImageBuildStarting((prev) => ({ ...prev, [cli]: false })))
@@ -354,6 +356,34 @@ export function CliConfigForm({
     >
       {cliGroups.map(([cliKey, caches]) => {
         const cli = cliKey as CliTool
+        const loginReadings = (cache: RedactedCliAuthCacheEntry) => {
+          const planUsage = subscriptionPlanUsage(
+            cli,
+            subscriptionWindows.find((row) => row.cli === cli && row.credentialId === cache.id)
+              ?.subscription,
+          )
+          const billingLine = providerBillingLine(billingRows, cache.id, {}, today)
+          const signInUncovered = uncovered[cache.id]
+          const since = cliPlanSinceOf(cache.plan, usage.view?.plans, cache.id)
+          return {
+            planWindows: planUsage
+              ? planWindowChip(planUsage, planWindowNow)
+              : (subscriptionWindowsError ?? CLI_AGENT_CARD_TEXT.noPlanWindow),
+            billingLine,
+            since,
+            planInput: {
+              cli,
+              plan: cache.plan,
+              usedThisMonthMicroUSD: cliPlanUsedThisMonth(usage.view?.plans, cache.id, today),
+              pulled: billingLine?.state === 'pulled',
+              today,
+              ...(since ? { since } : {}),
+              ...(signInUncovered ? { uncovered: signInUncovered } : {}),
+            },
+          }
+        }
+        const cliName = cliAgentName(cli)
+        const open = cards.isOpen(cli)
         const enabled = enabledClis.includes(cli)
         const modelsState = modelsProbe[cli] ?? { kind: 'idle' }
         const liveModelsState = liveModelsProbe[cli] ?? { kind: 'idle' }
@@ -377,7 +407,7 @@ export function CliConfigForm({
         const buildAction = cliImageBuildAction(imageVersion, {
           docker: cliImageDocker,
           starting: imageBuildStarting[cli] === true,
-          cliName: cliLabel(cli),
+          cliName,
         })
         const lockedStyle = isUpdating ? { opacity: 0.5 } : null
         return (
@@ -391,313 +421,280 @@ export function CliConfigForm({
               padding: nativeSpace[5],
             }}
           >
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: nativeSpace[3],
-                paddingBottom: nativeSpace[3],
-                borderBottomWidth: 1,
-                borderBottomColor: theme.border.subtle,
-              }}
-            >
-              <View
-                style={{
-                  flex: 1,
-                  flexDirection: 'row',
-                  flexWrap: 'wrap',
-                  alignItems: 'center',
-                  gap: nativeSpace[3],
-                }}
-              >
-                <IconRobot size={16} color={theme.text.secondary} />
-                <Text style={{ fontSize: 14, fontWeight: '600', color: theme.text.primary }}>
-                  {cliLabel(cli)}
-                </Text>
-                <CliImageVersionChip version={imageVersion} loading={cliImagesLoading} />
-                {buildAction ? (
-                  <Button
-                    size="sm"
-                    variant={buildAction.tone}
-                    loading={buildAction.busy}
-                    disabled={buildAction.busy}
-                    onPress={() => startImageBuild(cli)}
-                    accessibilityLabel={buildAction.label}
-                    accessibilityHint={buildAction.hint}
+            <CliAgentCardHeader
+              cliName={cliName}
+              open={open}
+              onToggle={() => cards.toggle(cli)}
+              version={imageVersion}
+              versionLoading={cliImagesLoading}
+              notice={cliAgentCardNotice(imageVersion, {
+                startError: imageBuildError[cli],
+                watched: watchedImageBuilds,
+              })}
+              buildAction={buildAction}
+              onBuild={() => startImageBuild(cli)}
+              enabled={enabled}
+              locked={isUpdating}
+              onToggleEnabled={() => void setCliEnabled(cli, !enabled)}
+              buildNow={buildNow}
+            />
+
+            {!open ? (
+              <View style={{ gap: nativeSpace[5] }}>
+                {caches.map((cache) => {
+                  const { planWindows, planInput } = loginReadings(cache)
+                  return (
+                    <CliLoginLine
+                      key={cache.id}
+                      line={cliLoginLineView(cache, {
+                        loginCount: caches.length,
+                        activeCredentialId: activeCliCredentialId,
+                        reauth,
+                        reauthPressed,
+                      })}
+                      planWindows={planWindows}
+                      plan={planInput}
+                      locked={isUpdating}
+                      onReauthenticate={() => startReauth(cli, cache)}
+                    />
+                  )
+                })}
+              </View>
+            ) : (
+              <>
+                {imageBuildError[cli] ? (
+                  <View
+                    style={{
+                      ...mutedBlock,
+                      borderWidth: 1,
+                      borderColor: `${nativeLightStatus.stuck.bg}66`,
+                    }}
                   >
-                    {buildAction.label}
-                  </Button>
-                ) : null}
-              </View>
-              <Button
-                size="sm"
-                variant={enabled ? 'success' : 'outline'}
-                disabled={isUpdating}
-                onPress={() => void setCliEnabled(cli, !enabled)}
-                accessibilityLabel={enabled ? 'Enabled in chip' : 'Enable in chip'}
-              >
-                {enabled ? 'Enabled' : 'Enable in chip'}
-              </Button>
-            </View>
-
-            {imageBuildError[cli] ? (
-              <View
-                style={{
-                  ...mutedBlock,
-                  borderWidth: 1,
-                  borderColor: `${nativeLightStatus.stuck.bg}66`,
-                }}
-              >
-                <LinkedText
-                  text={imageBuildError[cli]}
-                  style={{ fontSize: 12, color: nativeLightStatus.stuck.bg }}
-                />
-              </View>
-            ) : null}
-
-            {isUpdating && imageUpdate?.status === 'building' ? (
-              <CliImageBuildProgress
-                cliName={cliLabel(cli)}
-                update={imageUpdate}
-                output={cliImageBuildOutput[imageUpdate.updateId]}
-              />
-            ) : null}
-
-            {imageUpdate?.status === 'succeeded' && watchedImageBuilds.has(imageUpdate.updateId) ? (
-              <View
-                style={{
-                  ...mutedBlock,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: nativeSpace[3],
-                  borderWidth: 1,
-                  borderColor: `${nativeLightStatus.done.bg}66`,
-                }}
-              >
-                <IconCheck size={14} color={nativeLightStatus.done.bg} />
-                <Text style={{ fontSize: 12, fontWeight: '500', color: nativeLightStatus.done.bg }}>
-                  {cliImageBuildSuccess(imageUpdate)}
-                </Text>
-              </View>
-            ) : null}
-
-            {imageUpdate?.status === 'failed' ? (
-              <View
-                style={{
-                  ...mutedBlock,
-                  gap: nativeSpace[3],
-                  borderWidth: 1,
-                  borderColor: `${nativeLightStatus.stuck.bg}66`,
-                }}
-              >
-                <Text
-                  style={{ fontSize: 12, fontWeight: '500', color: nativeLightStatus.stuck.bg }}
-                >
-                  {cliImageBuildFailure(imageUpdate)}
-                </Text>
-                {imageUpdate.error ? (
-                  <LinkedText
-                    text={imageUpdate.error}
-                    style={{ fontSize: 12, color: nativeLightStatus.stuck.bg }}
-                  />
-                ) : null}
-                {imageLog ? (
-                  <ScrollView
-                    style={{ maxHeight: 128 }}
-                    nestedScrollEnabled
-                    keyboardShouldPersistTaps="handled"
-                  >
-                    <Text
-                      style={{ fontFamily: 'Courier', fontSize: 11, color: theme.text.secondary }}
-                    >
-                      {imageLog}
-                    </Text>
-                  </ScrollView>
-                ) : null}
-              </View>
-            ) : null}
-
-            {modelOptions.length > 0 ? (
-              <View
-                style={[{ gap: nativeSpace[3] }, lockedStyle]}
-                pointerEvents={isUpdating ? 'none' : 'auto'}
-              >
-                <View style={{ gap: nativeSpace[1] }}>
-                  <Text style={{ fontSize: 12, color: theme.text.secondary }}>Default model</Text>
-                  <Select
-                    value={defaultModel[cli] ?? ''}
-                    onValueChange={(v) => void setCliDefaultModel(cli, v || undefined)}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Auto (CLI default)" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="">Auto (CLI default)</SelectItem>
-                      {modelOptions.map((m) => (
-                        <SelectItem key={m.id} value={m.id}>
-                          {`${m.label ?? m.id}${m.isDefault ? ' — account default' : ''}`}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </View>
-                {modelsState.kind === 'ok' && modelsState.efforts.length > 0 ? (
-                  <View style={{ gap: nativeSpace[1] }}>
-                    <Text style={{ fontSize: 12, color: theme.text.secondary }}>
-                      Reasoning effort
-                    </Text>
-                    <Select
-                      value={effort[cli] ?? ''}
-                      onValueChange={(v) => void setCliEffort(cli, v || undefined)}
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder="Default" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="">Default</SelectItem>
-                        {modelsState.efforts.map((lvl) => (
-                          <SelectItem key={lvl} value={lvl}>
-                            {lvl}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    <LinkedText
+                      text={imageBuildError[cli]}
+                      style={{ fontSize: 12, color: failureColor }}
+                    />
                   </View>
                 ) : null}
-                {canRefreshLive ? (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    loading={liveModelsState.kind === 'loading'}
-                    onPress={() => void runLiveModelsProbe(cli, groupCredId)}
-                    accessibilityLabel="Fetch the live, account-specific model list"
-                  >
-                    {liveModels ? 'Refresh models' : 'Load live models'}
-                  </Button>
-                ) : null}
-                <Text style={{ fontSize: 12, color: theme.text.secondary }}>
-                  {liveModels
-                    ? `Live list — ${liveModels.length} model${liveModels.length === 1 ? '' : 's'} for this account.`
-                    : canRefreshLive
-                      ? 'Showing the default list. Load live models for this account.'
-                      : 'Showing the default list.'}
-                </Text>
-                {liveModelsState.kind === 'error' ? (
-                  <LinkedText
-                    text={liveModelsState.message}
-                    style={{ fontSize: 12, color: nativeLightStatus.stuck.bg }}
+
+                {isUpdating && imageUpdate?.status === 'building' ? (
+                  <CliImageBuildProgress
+                    cliName={cliName}
+                    update={imageUpdate}
+                    output={cliImageBuildOutput[imageUpdate.updateId]}
+                    now={buildNow}
                   />
                 ) : null}
-                {effortRows.length > 0 ? (
-                  <View style={{ gap: nativeSpace[2] }}>
-                    <Text style={{ fontSize: 12, color: theme.text.secondary }}>
-                      {CLI_MODEL_DEFAULT_EFFORT_LABEL}
+
+                {imageUpdate?.status === 'succeeded' &&
+                watchedImageBuilds.has(imageUpdate.updateId) ? (
+                  <View
+                    style={{
+                      ...mutedBlock,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: nativeSpace[3],
+                      borderWidth: 1,
+                      borderColor: `${nativeLightStatus.done.bg}66`,
+                    }}
+                  >
+                    <IconCheck size={14} color={nativeLightStatus.done.bg} />
+                    <Text
+                      style={{ fontSize: 12, fontWeight: '500', color: nativeLightStatus.done.bg }}
+                    >
+                      {cliImageBuildSuccess(imageUpdate)}
                     </Text>
-                    {effortRows.map((row) => (
-                      <View key={row.modelId} style={{ gap: nativeSpace[1] }}>
-                        <Text style={{ fontSize: 13, color: theme.text.primary }}>{row.label}</Text>
+                  </View>
+                ) : null}
+
+                {imageUpdate?.status === 'failed' ? (
+                  <View
+                    style={{
+                      ...mutedBlock,
+                      gap: nativeSpace[3],
+                      borderWidth: 1,
+                      borderColor: `${nativeLightStatus.stuck.bg}66`,
+                    }}
+                  >
+                    <Text style={{ fontSize: 12, fontWeight: '500', color: failureColor }}>
+                      {cliImageBuildFailure(imageUpdate)}
+                    </Text>
+                    {imageUpdate.error ? (
+                      <LinkedText
+                        text={imageUpdate.error}
+                        style={{ fontSize: 12, color: failureColor }}
+                      />
+                    ) : null}
+                    {imageLog ? (
+                      <ScrollView
+                        style={{ maxHeight: 128 }}
+                        nestedScrollEnabled
+                        keyboardShouldPersistTaps="handled"
+                      >
+                        <Text
+                          style={{
+                            fontFamily: 'Courier',
+                            fontSize: 11,
+                            color: theme.text.secondary,
+                          }}
+                        >
+                          {imageLog}
+                        </Text>
+                      </ScrollView>
+                    ) : null}
+                  </View>
+                ) : null}
+
+                {modelOptions.length > 0 ? (
+                  <View
+                    style={[{ gap: nativeSpace[3] }, lockedStyle]}
+                    pointerEvents={isUpdating ? 'none' : 'auto'}
+                  >
+                    <View style={{ gap: nativeSpace[1] }}>
+                      <Text style={{ fontSize: 12, color: theme.text.secondary }}>
+                        Default model
+                      </Text>
+                      <Select
+                        value={defaultModel[cli] ?? ''}
+                        onValueChange={(v) => void setCliDefaultModel(cli, v || undefined)}
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="Auto (CLI default)" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="">Auto (CLI default)</SelectItem>
+                          {modelOptions.map((m) => (
+                            <SelectItem key={m.id} value={m.id}>
+                              {`${m.label ?? m.id}${m.isDefault ? ' — account default' : ''}`}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </View>
+                    {modelsState.kind === 'ok' && modelsState.efforts.length > 0 ? (
+                      <View style={{ gap: nativeSpace[1] }}>
+                        <Text style={{ fontSize: 12, color: theme.text.secondary }}>
+                          Reasoning effort
+                        </Text>
                         <Select
-                          value={row.value ?? ''}
-                          onValueChange={(v) =>
-                            void setCliModelEffort(cli, row.modelId, v || undefined)
-                          }
+                          value={effort[cli] ?? ''}
+                          onValueChange={(v) => void setCliEffort(cli, v || undefined)}
                         >
                           <SelectTrigger>
-                            <SelectValue placeholder={EFFORT_DEFAULT_LABEL} />
+                            <SelectValue placeholder="Default" />
                           </SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="">{EFFORT_DEFAULT_LABEL}</SelectItem>
-                            {row.levels.map((lvl) => (
+                            <SelectItem value="">Default</SelectItem>
+                            {modelsState.efforts.map((lvl) => (
                               <SelectItem key={lvl} value={lvl}>
-                                {effortLevelLabel(lvl)}
+                                {lvl}
                               </SelectItem>
                             ))}
                           </SelectContent>
                         </Select>
                       </View>
-                    ))}
+                    ) : null}
+                    {canRefreshLive ? (
+                      <Button
+                        size="sm"
+                        style={{ minHeight: 44 }}
+                        variant="outline"
+                        loading={liveModelsState.kind === 'loading'}
+                        onPress={() => void runLiveModelsProbe(cli, groupCredId)}
+                        accessibilityLabel="Fetch the live, account-specific model list"
+                      >
+                        {liveModels ? 'Refresh models' : 'Load live models'}
+                      </Button>
+                    ) : null}
                     <Text style={{ fontSize: 12, color: theme.text.secondary }}>
-                      {CLI_MODEL_DEFAULT_EFFORT_HINT}
+                      {liveModels
+                        ? `Live list — ${liveModels.length} model${liveModels.length === 1 ? '' : 's'} for this account.`
+                        : canRefreshLive
+                          ? 'Showing the default list. Load live models for this account.'
+                          : 'Showing the default list.'}
                     </Text>
+                    {liveModelsState.kind === 'error' ? (
+                      <LinkedText
+                        text={liveModelsState.message}
+                        style={{ fontSize: 12, color: failureColor }}
+                      />
+                    ) : null}
+                    {effortRows.length > 0 ? (
+                      <View style={{ gap: nativeSpace[2] }}>
+                        <Text style={{ fontSize: 12, color: theme.text.secondary }}>
+                          {CLI_MODEL_DEFAULT_EFFORT_LABEL}
+                        </Text>
+                        {effortRows.map((row) => (
+                          <View key={row.modelId} style={{ gap: nativeSpace[1] }}>
+                            <Text style={{ fontSize: 13, color: theme.text.primary }}>
+                              {row.label}
+                            </Text>
+                            <Select
+                              value={row.value ?? ''}
+                              onValueChange={(v) =>
+                                void setCliModelEffort(cli, row.modelId, v || undefined)
+                              }
+                            >
+                              <SelectTrigger>
+                                <SelectValue placeholder={EFFORT_DEFAULT_LABEL} />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="">{EFFORT_DEFAULT_LABEL}</SelectItem>
+                                {row.levels.map((lvl) => (
+                                  <SelectItem key={lvl} value={lvl}>
+                                    {effortLevelLabel(lvl)}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </View>
+                        ))}
+                        <Text style={{ fontSize: 12, color: theme.text.secondary }}>
+                          {CLI_MODEL_DEFAULT_EFFORT_HINT}
+                        </Text>
+                      </View>
+                    ) : null}
                   </View>
                 ) : null}
-              </View>
-            ) : null}
 
-            {caches.map((cache) => {
-              const planUsage = subscriptionPlanUsage(
-                cli,
-                subscriptionWindows.find((row) => row.cli === cli && row.credentialId === cache.id)
-                  ?.subscription,
-              )
-              const isDefault = activeCliCredentialId === cache.id
-              const liveState = liveProbe[cache.id] ?? { kind: 'idle' }
-              const storedCard = capabilityScorecards.find((c) => c.cli === cache.cli)
-              const capState: CapabilityState =
-                capability[cache.id] ??
-                (storedCard ? { kind: 'result', card: storedCard } : { kind: 'idle' })
-              const capView =
-                capState.kind === 'result' ? cliCapabilityCardView(capState.card) : undefined
-              const status = cache.authStatus
-              const billingLine = providerBillingLine(billingRows, cache.id, {}, today)
-              const signInUncovered = uncovered[cache.id]
-              const since = cliPlanSinceOf(cache.plan, usage.view?.plans, cache.id)
-              const planInput = {
-                cli,
-                plan: cache.plan,
-                usedThisMonthMicroUSD: cliPlanUsedThisMonth(usage.view?.plans, cache.id, today),
-                pulled: billingLine?.state === 'pulled',
-                today,
-                ...(since ? { since } : {}),
-                ...(signInUncovered ? { uncovered: signInUncovered } : {}),
-              }
-              const isReauthing = reauth.pending?.credentialId === cache.id
-              const reauthError = reauthPressed === cache.id ? reauth.error : undefined
-              const loginCheck = cliLoginChecks[cache.id]
-              return (
-                <View
-                  key={cache.id}
-                  style={[{ gap: nativeSpace[3] }, lockedStyle]}
-                  pointerEvents={isUpdating ? 'none' : 'auto'}
-                >
-                  <View
-                    style={{
-                      flexDirection: 'row',
-                      flexWrap: 'wrap',
-                      alignItems: 'center',
-                      gap: nativeSpace[3],
-                    }}
-                  >
-                    <Text style={{ fontSize: 14, color: theme.text.primary }}>{cache.name}</Text>
-                    {planUsage ? (
-                      <PlanWindowChip view={planWindowChip(planUsage, planWindowNow)} />
-                    ) : (
-                      <Text style={{ fontSize: 12, color: theme.text.secondary }}>
-                        {subscriptionWindowsError ?? 'No plan window yet'}
-                      </Text>
-                    )}
+                {caches.map((cache) => {
+                  const isDefault = activeCliCredentialId === cache.id
+                  const liveState = liveProbe[cache.id] ?? { kind: 'idle' }
+                  const storedCard = capabilityScorecards.find((c) => c.cli === cache.cli)
+                  const capState: CapabilityState =
+                    capability[cache.id] ??
+                    (storedCard ? { kind: 'result', card: storedCard } : { kind: 'idle' })
+                  const capView =
+                    capState.kind === 'result' ? cliCapabilityCardView(capState.card) : undefined
+                  const status = cache.authStatus
+                  const { planWindows, billingLine, since, planInput } = loginReadings(cache)
+                  const isReauthing = reauth.pending?.credentialId === cache.id
+                  const reauthError = reauthPressed === cache.id ? reauth.error : undefined
+                  const loginCheck = cliLoginChecks[cache.id]
+                  return (
                     <View
-                      style={{
-                        borderRadius: nativeRadii[1],
-                        backgroundColor: theme.surface.muted,
-                        paddingHorizontal: nativeSpace[3],
-                        paddingVertical: 2,
-                      }}
+                      key={cache.id}
+                      style={[{ gap: nativeSpace[3] }, lockedStyle]}
+                      pointerEvents={isUpdating ? 'none' : 'auto'}
                     >
-                      <Text
+                      <View
                         style={{
-                          fontSize: 11,
-                          letterSpacing: 0.5,
-                          textTransform: 'uppercase',
-                          color: theme.text.secondary,
+                          flexDirection: 'row',
+                          flexWrap: 'wrap',
+                          alignItems: 'center',
+                          gap: nativeSpace[3],
                         }}
                       >
-                        {cliLabel(cache.cli)}
-                      </Text>
-                    </View>
-                    {status ? (
-                      status.authenticated ? (
+                        <Text style={{ fontSize: 14, color: theme.text.primary }}>
+                          {cache.name}
+                        </Text>
+                        {typeof planWindows === 'string' ? (
+                          <Text style={{ fontSize: 12, color: theme.text.secondary }}>
+                            {planWindows}
+                          </Text>
+                        ) : (
+                          <PlanWindowChip view={planWindows} />
+                        )}
                         <View
                           style={{
                             borderRadius: nativeRadii[1],
@@ -706,237 +703,270 @@ export function CliConfigForm({
                             paddingVertical: 2,
                           }}
                         >
-                          <Text style={{ fontSize: 11, color: theme.text.secondary }}>
-                            Authenticated
-                          </Text>
-                        </View>
-                      ) : (
-                        <View
-                          style={{
-                            borderRadius: nativeRadii[1],
-                            backgroundColor: `${nativeLightStatus.stuck.bg}1A`,
-                            paddingHorizontal: nativeSpace[3],
-                            paddingVertical: 2,
-                          }}
-                        >
-                          <Text style={{ fontSize: 11, color: nativeLightStatus.stuck.bg }}>
-                            Needs re-auth
-                          </Text>
-                        </View>
-                      )
-                    ) : null}
-                    <CliPlanSummary {...planInput} />
-                  </View>
-
-                  <CliPlanPanel
-                    {...planInput}
-                    onChange={(plan) => savePlan(cache.id, plan)}
-                    error={planError[cache.id]}
-                    billingLine={billingLine}
-                    onOpenProviderBilling={onOpenProviderBilling}
-                    onCoverFrom={(day) => coverFrom(cache.id, day, since)}
-                  />
-
-                  <View
-                    style={{
-                      flexDirection: 'row',
-                      flexWrap: 'wrap',
-                      alignItems: 'center',
-                      gap: nativeSpace[3],
-                    }}
-                  >
-                    <Button
-                      size="sm"
-                      variant={isDefault ? 'success' : 'outline'}
-                      onPress={() => {
-                        if (!isDefault) void setActiveCli(cli, cache.id)
-                      }}
-                      accessibilityLabel={isDefault ? 'Default credential' : 'Set as default'}
-                    >
-                      {isDefault ? <IconCheck size={14} color={nativeLightStatus.done.bg} /> : null}
-                      <Text
-                        style={{
-                          fontSize: 13,
-                          fontWeight: '500',
-                          color: isDefault ? nativeLightStatus.done.bg : theme.accent.primary,
-                        }}
-                      >
-                        {isDefault ? 'Default' : 'Set default'}
-                      </Text>
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      loading={modelsState.kind === 'loading'}
-                      onPress={() => void runModelsProbe(cli)}
-                    >
-                      Test (models)
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      loading={liveState.kind === 'loading'}
-                      onPress={() => void runLiveProbe(cli, cache.id)}
-                    >
-                      <IconPlay size={14} color={theme.accent.primary} />
-                      <Text
-                        style={{ fontSize: 13, fontWeight: '500', color: theme.accent.primary }}
-                      >
-                        Test (live)
-                      </Text>
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      loading={capState.kind === 'loading'}
-                      onPress={() => void runCapabilityBattery(cli, cache.id)}
-                      accessibilityLabel="Capability battery"
-                      accessibilityHint={CLI_CAPABILITY_BATTERY_HINT}
-                    >
-                      Capability battery
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      loading={cliLoginCheckBusy(loginCheck)}
-                      onPress={() => checkCliLogin(cache.id)}
-                      accessibilityLabel={CLI_LOGIN_CHECK_TEXT.checkNow}
-                      accessibilityHint={CLI_LOGIN_CHECK_TEXT.checkNowHint}
-                    >
-                      {CLI_LOGIN_CHECK_TEXT.checkNow}
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant={status && !status.authenticated ? 'success' : 'outline'}
-                      loading={isReauthing && reauth.starting}
-                      onPress={() => startReauth(cli, cache)}
-                      accessibilityLabel="Re-authenticate this credential in place"
-                    >
-                      Re-authenticate
-                    </Button>
-                    <Button
-                      size="icon"
-                      variant="danger"
-                      onPress={() => setPendingDelete(cache)}
-                      accessibilityLabel="Delete credential"
-                    >
-                      <IconDelete size={16} color={nativeLightStatus.stuck.bg} />
-                    </Button>
-                  </View>
-
-                  {loginCheck?.planNotRead ? (
-                    <LinkedText
-                      text={loginCheck.planNotRead.text}
-                      style={{
-                        fontSize: 12,
-                        color:
-                          loginCheck.planNotRead.tone === 'error'
-                            ? nativeLightStatus.stuck.bg
-                            : theme.text.secondary,
-                      }}
-                    />
-                  ) : null}
-
-                  {modelsState.kind === 'ok' ? (
-                    <Text style={{ fontSize: 12, color: theme.text.secondary }}>
-                      {modelsState.models.length} model
-                      {modelsState.models.length === 1 ? '' : 's'}
-                      {modelsState.models.length > 0
-                        ? `: ${modelsState.models
-                            .slice(0, 5)
-                            .map((m) => m.id)
-                            .join(', ')}${modelsState.models.length > 5 ? '…' : ''}`
-                        : ''}
-                    </Text>
-                  ) : null}
-                  {modelsState.kind === 'error' ? (
-                    <LinkedText
-                      text={modelsState.message}
-                      style={{ fontSize: 12, color: nativeLightStatus.stuck.bg }}
-                    />
-                  ) : null}
-
-                  {liveState.kind === 'loading' ? (
-                    <View
-                      style={{
-                        ...mutedBlock,
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        gap: nativeSpace[3],
-                      }}
-                    >
-                      <Spinner size={14} />
-                      <Text style={{ fontSize: 12, color: theme.text.secondary }}>
-                        Booting sandbox — may take 10–30s
-                      </Text>
-                    </View>
-                  ) : null}
-                  {liveState.kind === 'result' ? (
-                    liveState.result.ok ? (
-                      <View style={{ ...mutedBlock, gap: nativeSpace[2] }}>
-                        <Text style={{ fontSize: 12, color: theme.text.primary }}>
-                          OK · {liveState.result.durationMs}ms
-                        </Text>
-                        {liveState.result.transcriptHead ? (
-                          <ScrollView
-                            style={{ maxHeight: 128 }}
-                            nestedScrollEnabled
-                            keyboardShouldPersistTaps="handled"
+                          <Text
+                            style={{
+                              fontSize: 11,
+                              letterSpacing: 0.5,
+                              textTransform: 'uppercase',
+                              color: theme.text.secondary,
+                            }}
                           >
-                            <Text
+                            {cliAgentName(cache.cli)}
+                          </Text>
+                        </View>
+                        {status ? (
+                          status.authenticated ? (
+                            <View
                               style={{
-                                fontFamily: 'Courier',
-                                fontSize: 11,
-                                color: theme.text.primary,
+                                borderRadius: nativeRadii[1],
+                                backgroundColor: theme.surface.muted,
+                                paddingHorizontal: nativeSpace[3],
+                                paddingVertical: 2,
                               }}
                             >
-                              {liveState.result.transcriptHead}
-                            </Text>
-                          </ScrollView>
+                              <Text style={{ fontSize: 11, color: theme.text.secondary }}>
+                                {CLI_AGENT_CARD_TEXT.authenticated}
+                              </Text>
+                            </View>
+                          ) : (
+                            <View
+                              style={{
+                                borderRadius: nativeRadii[1],
+                                backgroundColor: `${nativeLightStatus.stuck.bg}1A`,
+                                paddingHorizontal: nativeSpace[3],
+                                paddingVertical: 2,
+                              }}
+                            >
+                              <Text style={{ fontSize: 11, color: failureColor }}>
+                                {CLI_AGENT_CARD_TEXT.needsReauth}
+                              </Text>
+                            </View>
+                          )
                         ) : null}
+                        <CliPlanSummary {...planInput} />
                       </View>
-                    ) : (
-                      <View style={{ gap: nativeSpace[2] }}>
-                        <Text style={{ fontSize: 12, color: nativeLightStatus.stuck.bg }}>
-                          Failed · {liveState.result.durationMs}ms
-                        </Text>
+
+                      <CliPlanPanel
+                        {...planInput}
+                        onChange={(plan) => savePlan(cache.id, plan)}
+                        error={planError[cache.id]}
+                        billingLine={billingLine}
+                        onOpenProviderBilling={onOpenProviderBilling}
+                        onCoverFrom={(day) => coverFrom(cache.id, day, since)}
+                      />
+
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          flexWrap: 'wrap',
+                          alignItems: 'center',
+                          gap: nativeSpace[3],
+                        }}
+                      >
+                        <Button
+                          size="sm"
+                          style={{ minHeight: 44 }}
+                          variant={isDefault ? 'success' : 'outline'}
+                          onPress={() => {
+                            if (!isDefault) void setActiveCli(cli, cache.id)
+                          }}
+                          accessibilityLabel={isDefault ? 'Default credential' : 'Set as default'}
+                        >
+                          {isDefault ? (
+                            <IconCheck size={14} color={nativeLightStatus.done.bg} />
+                          ) : null}
+                          <Text
+                            style={{
+                              fontSize: 13,
+                              fontWeight: '500',
+                              color: isDefault ? nativeLightStatus.done.bg : theme.accent.primary,
+                            }}
+                          >
+                            {isDefault ? CLI_AGENT_CARD_TEXT.default : 'Set default'}
+                          </Text>
+                        </Button>
+                        <Button
+                          size="sm"
+                          style={{ minHeight: 44 }}
+                          variant="outline"
+                          loading={modelsState.kind === 'loading'}
+                          onPress={() => void runModelsProbe(cli)}
+                        >
+                          Test (models)
+                        </Button>
+                        <Button
+                          size="sm"
+                          style={{ minHeight: 44 }}
+                          variant="outline"
+                          loading={liveState.kind === 'loading'}
+                          onPress={() => void runLiveProbe(cli, cache.id)}
+                        >
+                          <IconPlay size={14} color={theme.accent.primary} />
+                          <Text
+                            style={{ fontSize: 13, fontWeight: '500', color: theme.accent.primary }}
+                          >
+                            Test (live)
+                          </Text>
+                        </Button>
+                        <Button
+                          size="sm"
+                          style={{ minHeight: 44 }}
+                          variant="outline"
+                          loading={capState.kind === 'loading'}
+                          onPress={() => void runCapabilityBattery(cli, cache.id)}
+                          accessibilityLabel="Capability battery"
+                          accessibilityHint={CLI_CAPABILITY_BATTERY_HINT}
+                        >
+                          Capability battery
+                        </Button>
+                        <Button
+                          size="sm"
+                          style={{ minHeight: 44 }}
+                          variant="outline"
+                          loading={cliLoginCheckBusy(loginCheck)}
+                          onPress={() => checkCliLogin(cache.id)}
+                          accessibilityLabel={CLI_LOGIN_CHECK_TEXT.checkNow}
+                          accessibilityHint={CLI_LOGIN_CHECK_TEXT.checkNowHint}
+                        >
+                          {CLI_LOGIN_CHECK_TEXT.checkNow}
+                        </Button>
+                        <Button
+                          size="sm"
+                          style={{ minHeight: 44 }}
+                          variant={status && !status.authenticated ? 'success' : 'outline'}
+                          loading={isReauthing && reauth.starting}
+                          onPress={() => startReauth(cli, cache)}
+                          accessibilityLabel={CLI_AGENT_CARD_TEXT.reauthenticate}
+                          accessibilityHint={CLI_AGENT_CARD_TEXT.reauthenticateHint}
+                        >
+                          {CLI_AGENT_CARD_TEXT.reauthenticate}
+                        </Button>
+                        <Button
+                          size="icon"
+                          style={{ width: 44, height: 44 }}
+                          variant="danger"
+                          onPress={() => setPendingDelete(cache)}
+                          accessibilityLabel="Delete credential"
+                        >
+                          <IconDelete size={16} color={nativeLightStatus.stuck.bg} />
+                        </Button>
+                      </View>
+
+                      {loginCheck?.planNotRead ? (
                         <LinkedText
-                          text={liveState.result.error}
-                          style={{ fontSize: 12, color: nativeLightStatus.stuck.bg }}
+                          text={loginCheck.planNotRead.text}
+                          style={{
+                            fontSize: 12,
+                            color:
+                              loginCheck.planNotRead.tone === 'error'
+                                ? failureColor
+                                : theme.text.secondary,
+                          }}
                         />
-                      </View>
-                    )
-                  ) : null}
-                  {liveState.kind === 'error' ? (
-                    <LinkedText
-                      text={liveState.message}
-                      style={{ fontSize: 12, color: nativeLightStatus.stuck.bg }}
-                    />
-                  ) : null}
+                      ) : null}
 
-                  {capState.kind === 'error' ? (
-                    <LinkedText
-                      text={capState.message}
-                      style={{ fontSize: 12, color: nativeLightStatus.stuck.bg }}
-                    />
-                  ) : null}
+                      {modelsState.kind === 'ok' ? (
+                        <Text style={{ fontSize: 12, color: theme.text.secondary }}>
+                          {modelsState.models.length} model
+                          {modelsState.models.length === 1 ? '' : 's'}
+                          {modelsState.models.length > 0
+                            ? `: ${modelsState.models
+                                .slice(0, 5)
+                                .map((m) => m.id)
+                                .join(', ')}${modelsState.models.length > 5 ? '…' : ''}`
+                            : ''}
+                        </Text>
+                      ) : null}
+                      {modelsState.kind === 'error' ? (
+                        <LinkedText
+                          text={modelsState.message}
+                          style={{ fontSize: 12, color: failureColor }}
+                        />
+                      ) : null}
 
-                  {capView ? <CliCapabilityCardPanel view={capView} /> : null}
+                      {liveState.kind === 'loading' ? (
+                        <View
+                          style={{
+                            ...mutedBlock,
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            gap: nativeSpace[3],
+                          }}
+                        >
+                          <Spinner size={14} />
+                          <Text style={{ fontSize: 12, color: theme.text.secondary }}>
+                            Booting sandbox — may take 10–30s
+                          </Text>
+                        </View>
+                      ) : null}
+                      {liveState.kind === 'result' ? (
+                        liveState.result.ok ? (
+                          <View style={{ ...mutedBlock, gap: nativeSpace[2] }}>
+                            <Text style={{ fontSize: 12, color: theme.text.primary }}>
+                              OK · {liveState.result.durationMs}ms
+                            </Text>
+                            {liveState.result.transcriptHead ? (
+                              <ScrollView
+                                style={{ maxHeight: 128 }}
+                                nestedScrollEnabled
+                                keyboardShouldPersistTaps="handled"
+                              >
+                                <Text
+                                  style={{
+                                    fontFamily: 'Courier',
+                                    fontSize: 11,
+                                    color: theme.text.primary,
+                                  }}
+                                >
+                                  {liveState.result.transcriptHead}
+                                </Text>
+                              </ScrollView>
+                            ) : null}
+                          </View>
+                        ) : (
+                          <View style={{ gap: nativeSpace[2] }}>
+                            <Text style={{ fontSize: 12, color: failureColor }}>
+                              Failed · {liveState.result.durationMs}ms
+                            </Text>
+                            <LinkedText
+                              text={liveState.result.error}
+                              style={{ fontSize: 12, color: failureColor }}
+                            />
+                          </View>
+                        )
+                      ) : null}
+                      {liveState.kind === 'error' ? (
+                        <LinkedText
+                          text={liveState.message}
+                          style={{ fontSize: 12, color: failureColor }}
+                        />
+                      ) : null}
 
-                  {isReauthing && !reauth.starting ? (
-                    <Text style={{ fontSize: 12, color: theme.text.secondary }}>
-                      {CLI_SIGN_IN_TEXT.signingIn}
-                    </Text>
-                  ) : null}
-                  {reauthError ? (
-                    <LinkedText
-                      text={reauthError}
-                      style={{ fontSize: 12, color: nativeLightStatus.stuck.bg }}
-                    />
-                  ) : null}
-                </View>
-              )
-            })}
+                      {capState.kind === 'error' ? (
+                        <LinkedText
+                          text={capState.message}
+                          style={{ fontSize: 12, color: failureColor }}
+                        />
+                      ) : null}
+
+                      {capView ? <CliCapabilityCardPanel view={capView} /> : null}
+
+                      {isReauthing && !reauth.starting ? (
+                        <Text style={{ fontSize: 12, color: theme.text.secondary }}>
+                          {CLI_SIGN_IN_TEXT.signingIn}
+                        </Text>
+                      ) : null}
+                      {reauthError ? (
+                        <LinkedText
+                          text={reauthError}
+                          style={{ fontSize: 12, color: failureColor }}
+                        />
+                      ) : null}
+                    </View>
+                  )
+                })}
+              </>
+            )}
           </View>
         )
       })}

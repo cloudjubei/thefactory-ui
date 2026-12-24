@@ -60,6 +60,7 @@ import { COMMIT_RECEIPT_SCENES } from '../scenes/commitReceipt'
 import { CHAT_TICKET_SCENES } from '../scenes/chatTicketContext'
 import { CONTEXT_FILL_SCENES } from '../scenes/contextFill'
 import { PLAN_WINDOW_SCENES } from '../scenes/planWindow'
+import { CLI_AGENT_CARDS_SCENES } from '../scenes/cliAgentCards'
 import { CLI_PLAN_READ_SCENES } from '../scenes/cliPlanRead'
 import { COST_CHIP_SCENES } from '../scenes/costChip'
 import { CHAT_PAUSED_RUN_SCENES } from '../scenes/chatPausedRun'
@@ -264,6 +265,7 @@ export const SCENES: readonly Scene[] = [
   ...CONTEXT_FILL_SCENES,
   ...PLAN_WINDOW_SCENES,
   ...CLI_PLAN_READ_SCENES,
+  ...CLI_AGENT_CARDS_SCENES,
   ...STUCK_SCENES,
   ...CHAT_STOP_SCENES,
   ...CHAT_HIDDEN_TAIL_SCENES,

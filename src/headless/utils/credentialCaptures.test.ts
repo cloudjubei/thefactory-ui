@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+
+import type { CliTool } from '../api/generated'
 import { JIRA_TOKEN_TYPES, PROVIDER_CONNECTION_PROBLEMS } from './providerConnectionFormConstants'
 import {
   awaitingCaptures,
@@ -691,6 +693,32 @@ describe('a CLI sign-in card', () => {
     expect(values.cli).toBe('codex')
     expect(captureFields(signIn(), values).map((f) => f.name)).toEqual(['cli', 'label'])
     expect(isCaptureFormValid(signIn(), { cli: 'codex', label: '' })).toBe(true)
+  })
+
+  it('offers every CLI for a new login, Antigravity among them', () => {
+    const everyCli: Record<CliTool, true> = {
+      'claude-code': true,
+      'cursor-agent': true,
+      codex: true,
+      antigravity: true,
+    }
+    const [cli] = captureFields(signIn(), emptyCaptureForm(signIn()))
+    expect((cli?.options ?? []).map((option) => option.value).sort()).toEqual(
+      Object.keys(everyCli).sort(),
+    )
+    expect(cli?.options).toContainEqual({ value: 'antigravity', label: 'Antigravity' })
+  })
+
+  it('opens on Antigravity when the agent named it, and starts that login', () => {
+    const named = signIn({ preset: 'antigravity' })
+    const values = emptyCaptureForm(named)
+    expect(values.cli).toBe('antigravity')
+    expect(isCaptureFormValid(named, values)).toBe(true)
+    expect(cliSignInRequest(named, values)).toEqual({
+      cli: 'antigravity',
+      label: 'Antigravity',
+      captureId: 'cap-1',
+    })
   })
 
   it('asks nothing when it signs a stored login in again — the login fixes both', () => {
