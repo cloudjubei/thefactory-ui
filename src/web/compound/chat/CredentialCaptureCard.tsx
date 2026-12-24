@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import Alert from '../../primitives/Alert'
+import LinkedText from '../LinkedText'
 import { Button } from '../../primitives/Button'
 import Field from '../../primitives/Field'
 import { Input } from '../../primitives/Input'
@@ -222,7 +223,11 @@ export default function CredentialCaptureCard({
             </span>
           ) : null}
 
-          {signIn.error ? <Alert>{signIn.error}</Alert> : null}
+          {signIn.error ? (
+            <Alert>
+              <LinkedText text={signIn.error} />
+            </Alert>
+          ) : null}
           {error ? <Alert>{error}</Alert> : null}
 
           <div className="flex justify-end gap-2">

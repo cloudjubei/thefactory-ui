@@ -34,6 +34,8 @@ import { CLI_PLAN_TEXT } from '../../../headless/utils/cliPlanConstants'
 import { USAGE_DEFAULT_RANGE } from '../../../headless/utils/usagePageConstants'
 import { CliPlanPanel, CliPlanSummary } from './CliPlanPanel'
 import { CLI_SIGN_IN_TEXT } from '../../../headless/utils/cliSignInConstants'
+import { CLI_LOGIN_CHECK_TEXT } from '../../../headless/utils/cliLoginCheckConstants'
+import { cliLoginCheckBusy } from '../../../headless/utils/cliLoginCheckUtils'
 import { cliModelEffortRows, effortLevelLabel } from '../../../headless/utils/modelEffort'
 import {
   CLI_MODEL_DEFAULT_EFFORT_HINT,
@@ -41,6 +43,7 @@ import {
   EFFORT_DEFAULT_LABEL,
 } from '../../../headless/utils/modelEffortConstants'
 import { Alert, Button, ConfirmDialog, NativeSelect, Spinner } from '../..'
+import LinkedText from '../LinkedText'
 import { IconCheck, IconDelete, IconPlay, IconRobot } from '../../icons'
 
 const CLI_LABELS: Record<string, string> = {
@@ -126,7 +129,8 @@ export function CliConfigForm({
     cliImageBuildOutput,
     checkCliImages,
     startCliImageBuild,
-    checkAuth,
+    cliLoginChecks,
+    checkCliLogin,
     coverCachePlanFrom,
   } = useCliConfigs()
 
@@ -139,8 +143,6 @@ export function CliConfigForm({
   const [watchedImageBuilds, setWatchedImageBuilds] = useState<ReadonlySet<string>>(new Set())
   const [pendingDelete, setPendingDelete] = useState<RedactedCliAuthCacheEntry | null>(null)
   const [deleting, setDeleting] = useState(false)
-  // Per-credential "Check now" auth probe in flight.
-  const [checking, setChecking] = useState<Record<string, boolean>>({})
   // Signing a stored login in again, in place: the credential last pressed for, for its row's notice.
   const reauth = useCliSignIn()
   const usage = useUsageView('all', USAGE_DEFAULT_RANGE)
@@ -175,17 +177,6 @@ export function CliConfigForm({
     )
   }
   const [reauthPressed, setReauthPressed] = useState<string | null>(null)
-
-  const runCheckAuth = async (credentialId: string) => {
-    setChecking((prev) => ({ ...prev, [credentialId]: true }))
-    try {
-      await checkAuth(credentialId)
-    } catch {
-      // The failure is advisory; the credential badge reflects the last known state.
-    } finally {
-      setChecking((prev) => ({ ...prev, [credentialId]: false }))
-    }
-  }
 
   const startReauth = (cli: CliTool, cache: RedactedCliAuthCacheEntry) => {
     setReauthPressed(cache.id)
@@ -398,7 +389,7 @@ export function CliConfigForm({
 
             {imageBuildError[cli] && (
               <div className="rounded border border-red-500/40 bg-(--surface-muted) px-2 py-2 text-xs text-red-500">
-                {imageBuildError[cli]}
+                <LinkedText text={imageBuildError[cli]} />
               </div>
             )}
 
@@ -423,7 +414,11 @@ export function CliConfigForm({
                 <span className="text-red-500 font-medium">
                   {cliImageBuildFailure(imageUpdate)}
                 </span>
-                {imageUpdate.error && <span className="text-red-500">{imageUpdate.error}</span>}
+                {imageUpdate.error && (
+                  <span className="text-red-500">
+                    <LinkedText text={imageUpdate.error} />
+                  </span>
+                )}
                 {(cliImageBuildOutput[imageUpdate.updateId] ?? imageUpdate.logTail) && (
                   <pre className="m-0 max-h-32 overflow-auto whitespace-pre-wrap font-mono text-[11px] text-(--text-secondary)">
                     {cliImageBuildOutput[imageUpdate.updateId] ?? imageUpdate.logTail}
@@ -499,7 +494,9 @@ export function CliConfigForm({
                     </div>
                   )}
                   {liveModelsState.kind === 'error' && (
-                    <p className="text-xs text-red-500">{liveModelsState.message}</p>
+                    <p className="text-xs text-red-500">
+                      <LinkedText text={liveModelsState.message} />
+                    </p>
                   )}
                   {effortRows.length > 0 && (
                     <div className="flex flex-col gap-1">
@@ -570,6 +567,7 @@ export function CliConfigForm({
                 }
                 const isReauthing = reauth.pending?.credentialId === cache.id
                 const reauthError = reauthPressed === cache.id ? reauth.error : undefined
+                const loginCheck = cliLoginChecks[cache.id]
                 return (
                   <div key={cache.id} className="flex flex-col gap-2">
                     <div className="flex flex-wrap items-center gap-2">
@@ -644,11 +642,11 @@ export function CliConfigForm({
                           type="button"
                           size="sm"
                           variant="outline"
-                          loading={checking[cache.id]}
-                          onClick={() => void runCheckAuth(cache.id)}
-                          title="Check whether this credential is still authenticated"
+                          loading={cliLoginCheckBusy(loginCheck)}
+                          onClick={() => checkCliLogin(cache.id)}
+                          title={CLI_LOGIN_CHECK_TEXT.checkNowHint}
                         >
-                          Check now
+                          {CLI_LOGIN_CHECK_TEXT.checkNow}
                         </Button>
                         <Button
                           type="button"
@@ -682,6 +680,14 @@ export function CliConfigForm({
                       onCoverFrom={(day) => coverFrom(cache.id, day, since)}
                     />
 
+                    {loginCheck?.planNotRead && (
+                      <p
+                        className={`text-xs ${loginCheck.planNotRead.tone === 'error' ? 'text-red-500' : 'text-(--text-secondary)'}`}
+                      >
+                        <LinkedText text={loginCheck.planNotRead.text} />
+                      </p>
+                    )}
+
                     {modelsState.kind === 'ok' && (
                       <p className="text-xs text-(--text-secondary)">
                         {modelsState.models.length} model
@@ -694,7 +700,9 @@ export function CliConfigForm({
                       </p>
                     )}
                     {modelsState.kind === 'error' && (
-                      <p className="text-xs text-red-500">{modelsState.message}</p>
+                      <p className="text-xs text-red-500">
+                        <LinkedText text={modelsState.message} />
+                      </p>
                     )}
 
                     {liveState.kind === 'loading' && (
@@ -718,15 +726,21 @@ export function CliConfigForm({
                       ) : (
                         <div className="rounded px-2 py-1.5 text-xs text-red-500 flex flex-col gap-1">
                           <span>Failed · {liveState.result.durationMs}ms</span>
-                          <span>{liveState.result.error}</span>
+                          <span>
+                            <LinkedText text={liveState.result.error} />
+                          </span>
                         </div>
                       ))}
                     {liveState.kind === 'error' && (
-                      <p className="text-xs text-red-500">{liveState.message}</p>
+                      <p className="text-xs text-red-500">
+                        <LinkedText text={liveState.message} />
+                      </p>
                     )}
 
                     {capState.kind === 'error' && (
-                      <p className="text-xs text-red-500">{capState.message}</p>
+                      <p className="text-xs text-red-500">
+                        <LinkedText text={capState.message} />
+                      </p>
                     )}
 
                     {capView && <CliCapabilityCardPanel view={capView} />}
@@ -736,7 +750,11 @@ export function CliConfigForm({
                         {CLI_SIGN_IN_TEXT.signingIn}
                       </p>
                     )}
-                    {reauthError && <p className="text-xs text-red-500">{reauthError}</p>}
+                    {reauthError && (
+                      <p className="text-xs text-red-500">
+                        <LinkedText text={reauthError} />
+                      </p>
+                    )}
                   </div>
                 )
               })}

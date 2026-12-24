@@ -5727,6 +5727,22 @@ export type {
   SignInSessionsApi,
   SignInSessionsSnapshot,
 } from './utils/signInSessionTypes'
+export { linkedTextParts } from './utils/linkedTextUtils'
+export type { LinkedTextPart } from './utils/linkedTextTypes'
+export { cliLoginCheckBusy, cliLoginChecksAfter, cliPlanNotRead } from './utils/cliLoginCheckUtils'
+export {
+  CLI_LOGIN_CHECK_TEXT,
+  CLI_PLAN_READ_WAIT_MS,
+  CLI_PLAN_USAGE_READ_EVENT,
+  CLI_SUBSCRIPTION_WINDOWS_CHANGED_EVENT,
+} from './utils/cliLoginCheckConstants'
+export type {
+  CliLoginCheck,
+  CliLoginCheckChange,
+  CliPlanNotRead,
+  CliPlanNotReadOutcome,
+  CliPlanUsageReadEvent,
+} from './utils/cliLoginCheckTypes'
 export { useRecordingSites, type UseRecordingSites } from './hooks/useRecordingSites'
 export { githubSignInActions } from './api/githubSignInApi'
 export { GithubSignInStore } from './hooks/githubSignInStore'

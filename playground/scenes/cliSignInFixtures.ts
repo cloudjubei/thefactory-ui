@@ -1,9 +1,12 @@
 import type { SignInSessionState } from 'thefactory-tools/types'
 import type {
+  CliTool,
   ListCliImageVersionsResponse,
+  RedactedCliAuthCacheEntry,
   StartCliAuthLoginData,
 } from '../../src/headless/api/generated/types.gen'
 import { fakeCliSignIn } from '../../src/fakeBackend/fixtures/account'
+import type { CredentialCapture } from '../../src/headless/utils/credentialCaptureTypes'
 import { SIGN_IN_SESSIONS_EVENT } from '../../src/headless/utils/signInSessionConstants'
 import type { FixtureRoutes } from './onFixtures'
 
@@ -13,20 +16,64 @@ export type CliSignInEnding = 'open' | 'finished' | 'failed' | 'timed-out' | 're
 /** What the backend said when a sign-in failed, as the CLI's own login reports it. */
 export const CLI_SIGN_IN_FAILED_REASON = 'The login exited before it saved a credential.'
 
-const STORED = [
-  { id: 'claude-work', cli: 'claude-code', name: 'Claude Code (work)' },
+/** A failed sign-in whose reason names a page to visit, shaped as Google's account check reads for Antigravity. */
+export const CLI_SIGN_IN_FAILED_PAGE_REASON =
+  'Antigravity sign-in stopped: Account verification is required for your personal Antigravity plan. Verify your account to continue. (https://accounts.google.com/v3/signin/continue?flowName=GlifWebSignIn)'
+
+/** What each CLI's login says when its sign-in fails: Antigravity's names the page Google verifies the account on. */
+const FAILED_REASONS: Partial<Record<CliTool, string>> = {
+  antigravity: CLI_SIGN_IN_FAILED_PAGE_REASON,
+}
+
+const STORED_FILES = {
+  fileNames: [],
+  createdAt: '2026-11-20T09:00:00.000Z',
+  updatedAt: '2026-11-20T09:00:00.000Z',
+}
+
+const STORED: RedactedCliAuthCacheEntry[] = [
+  { id: 'claude-work', cli: 'claude-code', name: 'Claude Code (work)', ...STORED_FILES },
   {
     id: 'codex-home',
     cli: 'codex',
     name: 'Codex (home)',
-    authStatus: { authenticated: false, checkedAt: '2026-11-27T09:00:00.000Z' },
+    authStatus: {
+      authenticated: false,
+      checkedAt: '2026-11-27T09:00:00.000Z',
+      source: 'run-failure',
+    },
+    ...STORED_FILES,
   },
-].map((login) => ({
-  ...login,
-  fileNames: [],
-  createdAt: '2026-11-20T09:00:00.000Z',
-  updatedAt: '2026-11-20T09:00:00.000Z',
-}))
+]
+
+/** One stored Antigravity login and nothing else, so its Re-authenticate is the one a state presses. */
+export const CLI_SIGN_IN_STORED_ANTIGRAVITY: RedactedCliAuthCacheEntry[] = [
+  {
+    id: 'antigravity-personal',
+    cli: 'antigravity',
+    name: 'Antigravity (personal)',
+    ...STORED_FILES,
+  },
+]
+
+/** The agent's sign-in card: a chat run needs Codex signed in again. */
+export const CLI_SIGN_IN_CARD: CredentialCapture = {
+  id: 'cap-cli',
+  purpose: 'Run the review with your Codex login',
+  provider: 'cli-login',
+  preset: 'codex',
+  replacesId: 'codex-home',
+  status: 'requested',
+  requestedAt: '2026-11-27T09:00:00.000Z',
+}
+
+/** The agent's sign-in card for the stored Antigravity login, whose failed sign-in names a page. */
+export const CLI_SIGN_IN_CARD_ANTIGRAVITY: CredentialCapture = {
+  ...CLI_SIGN_IN_CARD,
+  purpose: 'Run the review with your Antigravity login',
+  preset: 'antigravity',
+  replacesId: 'antigravity-personal',
+}
 
 const CHECKED = new Date().toISOString()
 const STARTED = new Date(Date.now() - 4000).toISOString()
@@ -125,10 +172,11 @@ export const CLI_SIGN_IN_ANTIGRAVITY_INSTALLING: ListCliImageVersionsResponse = 
 export function cliSignInRoutes(
   ending: CliSignInEnding,
   images?: ListCliImageVersionsResponse,
+  stored: readonly RedactedCliAuthCacheEntry[] = STORED,
 ): FixtureRoutes {
   const imageList = images ?? CLI_SIGN_IN_CLAUDE_BUILT
   return {
-    '/api/v1/cli-auth-caches': () => STORED,
+    '/api/v1/cli-auth-caches': () => stored,
     '/api/v1/cli-configs/active': () => ({
       enabled: { 'claude-code': true, codex: true, antigravity: true },
     }),
@@ -160,7 +208,9 @@ export function cliSignInEndedMessage(
       session: {
         ...fakeCliSignIn(request),
         status: ending,
-        ...(ending === 'failed' ? { error: CLI_SIGN_IN_FAILED_REASON } : {}),
+        ...(ending === 'failed'
+          ? { error: FAILED_REASONS[request.cli] ?? CLI_SIGN_IN_FAILED_REASON }
+          : {}),
       },
     },
   }

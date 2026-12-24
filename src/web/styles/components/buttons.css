@@ -192,8 +192,6 @@
   filter: brightness(1.05);
 }
 
-/* Sizes */
-.btn-sm,
 /*
  * A SPLIT button: two controls that read as one.
  *
@@ -213,10 +211,13 @@
   margin-inline-start: -1px;
 }
 
+/* Sizes */
+.btn-sm,
 .btn-primary.btn-sm,
 .btn-secondary.btn-sm,
 .btn-ghost.btn-sm,
 .btn-danger.btn-sm,
+.btn-success.btn-sm,
 .btn-run.btn-sm,
 .btn-handoff.btn-sm,
 .btn-link.btn-sm {

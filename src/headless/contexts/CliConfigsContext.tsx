@@ -31,13 +31,28 @@ import {
   type ModelInfo,
   listCliImageVersions,
   checkCliImageUpdates,
+  readCliPlanUsage,
   startCliImageUpdate,
 } from '../api/generated'
 import type { ListCliImageVersionsResponse } from '../api/generated'
 import { useApi, useAuth } from '../api'
+import { extractErrorMessage } from '../api/errorMessage'
 import { announceUsageChange } from '../hooks/usageChangesStore'
 import { useUsageChangeBroadcasts } from '../hooks/useUsageChangeBroadcasts'
+import {
+  CLI_LOGIN_CHECK_TEXT,
+  CLI_PLAN_READ_WAIT_MS,
+  CLI_PLAN_USAGE_READ_EVENT,
+  CLI_SUBSCRIPTION_WINDOWS_CHANGED_EVENT,
+} from '../utils/cliLoginCheckConstants'
+import type {
+  CliLoginCheck,
+  CliLoginCheckChange,
+  CliPlanUsageReadEvent,
+} from '../utils/cliLoginCheckTypes'
+import { cliLoginCheckBusy, cliLoginChecksAfter } from '../utils/cliLoginCheckUtils'
 import { CLI_AUTH_STATUS_EVENT } from '../utils/credentialStoreEventConstants'
+import { createCoalescedRefresh } from '../utils/runUpdateRefresh'
 import { USAGE_CLI_BROADCASTS } from '../utils/usagePageConstants'
 import { useOnWsReopen } from '../hooks/useOnWsReopen'
 import {
@@ -146,11 +161,23 @@ export type CliConfigsContextValue = {
   /** The last persisted capability scorecard per CLI, keyed `cli:modelId` — survives a page refresh. */
   capabilityScorecards: RunCliCapabilityCheckResponse[]
   /**
-   * Actively check whether a stored credential is authenticated (the "Check now"
-   * action / cursor sandbox probe). Records the result on the credential and
+   * Actively check whether a stored credential is authenticated (Check now's
+   * sign-in check / cursor sandbox probe). Records the result on the credential and
    * refreshes the cache list so the chip + settings reflect it. Returns the status.
    */
   checkAuth: (credentialId: string) => Promise<CheckCliAuthStatusResponse>
+  /** Where Check now stands for each CLI login, keyed by credential id. */
+  cliLoginChecks: Readonly<Record<string, CliLoginCheck>>
+  /**
+   * Check now on a CLI login: its sign-in check and a fresh read of its plan usage, together.
+   * Busy from the press until the sign-in check comes back and the backend says the plan read
+   * settled (`cli:plan-usage-read`), when the plan windows are read again; any outcome but a
+   * reading leaves its line. It stops waiting for the read once the longest one can take has
+   * passed, or when the socket comes back, and the read's word, should it come after that, still
+   * leaves its line. A press while busy does nothing, and a refused ask of an earlier press
+   * changes nothing once Check now was pressed again.
+   */
+  checkCliLogin: (credentialId: string) => void
   refresh: () => Promise<void>
 }
 
@@ -212,17 +239,21 @@ export function CliConfigsProvider({ children }: CliConfigsProviderProps) {
   // together); only the newest may land, or an older read puts a cleared
   // "Needs re-auth" back.
   const refreshSeqRef = useRef(0)
+  const windowsSeqRef = useRef(0)
+  const refreshWindows = useCallback(async () => {
+    const seq = ++windowsSeqRef.current
+    const windows = await listCliAgentSubscriptionWindows({ throwOnError: true }).catch(
+      () => undefined,
+    )
+    if (seq !== windowsSeqRef.current) return
+    setSubscriptionWindows(windows?.data ?? [])
+    setSubscriptionWindowsError(windows ? undefined : 'Could not load plan windows.')
+  }, [])
+  const rereadWindows = useMemo(() => createCoalescedRefresh(refreshWindows), [refreshWindows])
   const refresh = useCallback(async () => {
     const seq = ++refreshSeqRef.current
     // Plan windows are advisory: neither credential readiness nor mutations wait for them.
-    void (async () => {
-      const windows = await listCliAgentSubscriptionWindows({ throwOnError: true }).catch(
-        () => undefined,
-      )
-      if (seq !== refreshSeqRef.current) return
-      setSubscriptionWindows(windows?.data ?? [])
-      setSubscriptionWindowsError(windows ? undefined : 'Could not load plan windows.')
-    })()
+    void refreshWindows()
 
     try {
       const [{ data: cacheList }, { data: state }] = await Promise.all([
@@ -246,10 +277,39 @@ export function CliConfigsProvider({ children }: CliConfigsProviderProps) {
     } finally {
       if (seq === refreshSeqRef.current) setIsLoaded(true)
     }
+  }, [refreshWindows])
+
+  const [cliLoginChecks, setCliLoginChecks] = useState<Readonly<Record<string, CliLoginCheck>>>({})
+  const cliLoginChecksRef = useRef(cliLoginChecks)
+  const changeCliLoginChecks = useCallback((change: CliLoginCheckChange) => {
+    const next = cliLoginChecksAfter(cliLoginChecksRef.current, change)
+    if (next === cliLoginChecksRef.current) return
+    cliLoginChecksRef.current = next
+    setCliLoginChecks(next)
+  }, [])
+  const planReadWaitsRef = useRef(new Map<string, ReturnType<typeof setTimeout>>())
+  const planReadPressesRef = useRef(new Map<string, number>())
+  const stopPlanReadWait = useCallback((credentialId: string) => {
+    const wait = planReadWaitsRef.current.get(credentialId)
+    if (wait === undefined) return
+    clearTimeout(wait)
+    planReadWaitsRef.current.delete(credentialId)
+  }, [])
+  useEffect(() => {
+    const waits = planReadWaitsRef.current
+    return () => {
+      for (const wait of waits.values()) clearTimeout(wait)
+      waits.clear()
+    }
   }, [])
 
   // A status change broadcast while the socket was down is lost: read again on reconnect.
-  useOnWsReopen(() => void refresh())
+  useOnWsReopen(() => {
+    for (const wait of planReadWaitsRef.current.values()) clearTimeout(wait)
+    planReadWaitsRef.current.clear()
+    changeCliLoginChecks({ kind: 'reconnected' })
+    void refresh()
+  })
 
   useEffect(() => {
     if (!token) return
@@ -260,6 +320,20 @@ export function CliConfigsProvider({ children }: CliConfigsProviderProps) {
   // re-login cleared it). Refresh the caches so the model chip's re-auth badge appears/clears at once —
   // this is what makes a broken CLI login visible immediately, without a page reload.
   useEffect(() => ws.on(CLI_AUTH_STATUS_EVENT, () => void refresh()), [ws, refresh])
+  useEffect(
+    () =>
+      ws.on<CliPlanUsageReadEvent | undefined>(CLI_PLAN_USAGE_READ_EVENT, (event) => {
+        if (typeof event?.credentialId !== 'string') return
+        stopPlanReadWait(event.credentialId)
+        changeCliLoginChecks({ kind: 'plan-read', event })
+        void rereadWindows()
+      }),
+    [ws, changeCliLoginChecks, rereadWindows, stopPlanReadWait],
+  )
+  useEffect(
+    () => ws.on(CLI_SUBSCRIPTION_WINDOWS_CHANGED_EVENT, () => void rereadWindows()),
+    [ws, rereadWindows],
+  )
   useUsageChangeBroadcasts(USAGE_CLI_BROADCASTS)
 
   const createCache = useCallback(
@@ -487,6 +561,39 @@ export function CliConfigsProvider({ children }: CliConfigsProviderProps) {
       return data
     },
     [refresh],
+  )
+
+  const checkCliLogin = useCallback(
+    (credentialId: string) => {
+      if (cliLoginCheckBusy(cliLoginChecksRef.current[credentialId])) return
+      const press = (planReadPressesRef.current.get(credentialId) ?? 0) + 1
+      planReadPressesRef.current.set(credentialId, press)
+      changeCliLoginChecks({ kind: 'pressed', credentialId })
+      stopPlanReadWait(credentialId)
+      planReadWaitsRef.current.set(
+        credentialId,
+        setTimeout(() => {
+          planReadWaitsRef.current.delete(credentialId)
+          changeCliLoginChecks({ kind: 'plan-read-overdue', credentialId })
+          void rereadWindows()
+        }, CLI_PLAN_READ_WAIT_MS),
+      )
+      void checkAuth(credentialId)
+        .catch(() => undefined)
+        .finally(() => changeCliLoginChecks({ kind: 'sign-in-checked', credentialId }))
+      void readCliPlanUsage({ body: { credentialId }, throwOnError: true }).catch(
+        (err: unknown) => {
+          if (planReadPressesRef.current.get(credentialId) !== press) return
+          stopPlanReadWait(credentialId)
+          changeCliLoginChecks({
+            kind: 'plan-read-refused',
+            credentialId,
+            message: extractErrorMessage(err, CLI_LOGIN_CHECK_TEXT.planReadRefused),
+          })
+        },
+      )
+    },
+    [changeCliLoginChecks, checkAuth, rereadWindows, stopPlanReadWait],
   )
 
   const cachesByCli = useMemo(() => groupCachesByCli(caches), [caches])
@@ -721,6 +828,8 @@ export function CliConfigsProvider({ children }: CliConfigsProviderProps) {
       cliImagesLoading,
       capabilityScorecards,
       checkAuth,
+      cliLoginChecks,
+      checkCliLogin,
       refresh,
     }),
     [
@@ -755,6 +864,8 @@ export function CliConfigsProvider({ children }: CliConfigsProviderProps) {
       cliImagesLoading,
       capabilityScorecards,
       checkAuth,
+      cliLoginChecks,
+      checkCliLogin,
       refresh,
     ],
   )

@@ -12,6 +12,7 @@ import {
   useToast,
   type ToastMessage,
 } from 'thefactory-ui/web'
+import { IconChevronDown } from 'thefactory-ui/web/icons'
 import type { Scene } from '../showcase/types'
 
 const noop = () => {}
@@ -120,6 +121,53 @@ export const PRIMITIVE_SCENES: Scene[] = [
               +
             </Button>
           </Row>
+        ),
+      },
+      {
+        id: 'small',
+        title: 'Small, every variant',
+        description:
+          'Every variant at the small size, each the same height and rounded at both ends, and a small split button whose halves meet with square inner corners.',
+        render: () => (
+          <div className="flex flex-col gap-3">
+            <Row>
+              <Button size="sm">Primary</Button>
+              <Button size="sm" variant="secondary">
+                Secondary
+              </Button>
+              <Button size="sm" variant="outline">
+                Outline
+              </Button>
+              <Button size="sm" variant="ghost">
+                Ghost
+              </Button>
+              <Button size="sm" variant="danger">
+                Danger
+              </Button>
+              <Button size="sm" variant="success">
+                Success
+              </Button>
+              <Button size="sm" variant="run">
+                Run
+              </Button>
+              <Button size="sm" variant="handoff">
+                Hand off
+              </Button>
+              <Button size="sm" variant="link">
+                Link
+              </Button>
+            </Row>
+            <Row>
+              <span className="inline-flex">
+                <Button size="sm" className="btn-join-start">
+                  Approve
+                </Button>
+                <Button size="sm" className="btn-join-end" aria-label="More ways to approve">
+                  <IconChevronDown className="h-3.5 w-3.5" />
+                </Button>
+              </span>
+            </Row>
+          </div>
         ),
       },
       {

@@ -1520,6 +1520,9 @@ import type {
   ReadChatDocumentTextResponses,
   ReadCliAgentActionJiraMoveData,
   ReadCliAgentActionJiraMoveResponses,
+  ReadCliPlanUsageData,
+  ReadCliPlanUsageErrors,
+  ReadCliPlanUsageResponses,
   ReadFileData,
   ReadFileErrors,
   ReadFilePathsData,
@@ -11488,6 +11491,9 @@ export const deleteProjectData = <ThrowOnError extends boolean = false>(
     ...options,
   })
 
+/**
+ * List stored project data. The virtual knowledge-north-star-document type accepts only type and key (tool-friction or implementation-plan) in the enabled thefactory-knowledge App scope. Returns the current checkout document as {path,text}, or [] when unavailable. List controls on a supported lookup return 400; documents over 1 MiB return 413; infrastructure faults return 500.
+ */
 export const listProjectData = <ThrowOnError extends boolean = false>(
   options: Options<ListProjectDataData, ThrowOnError>,
 ) =>
@@ -12152,6 +12158,23 @@ export const checkCliAuthStatus = <ThrowOnError extends boolean = false>(
     responseType: 'json',
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/cli-runs/probe/auth',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+/**
+ * Read a CLI login's plan usage now, as Settings' Check now does beside `POST /cli-runs/probe/auth`: answers 202 at once and never waits for the reading. One read runs per login at a time; an ask while it runs joins it (`joined`). However the read comes out, `cli:plan-usage-read` tells every client once when it settles. A reading becomes what `GET /cli-runs/subscription-windows` answers for the login, and `cli:subscription-windows-changed` tells every client whenever any run changes that answer. 404 at once for a login that is not stored.
+ */
+export const readCliPlanUsage = <ThrowOnError extends boolean = false>(
+  options: Options<ReadCliPlanUsageData, ThrowOnError>,
+) =>
+  (options.client ?? client).post<ReadCliPlanUsageResponses, ReadCliPlanUsageErrors, ThrowOnError>({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/cli-runs/probe/plan-usage',
     ...options,
     headers: {
       'Content-Type': 'application/json',

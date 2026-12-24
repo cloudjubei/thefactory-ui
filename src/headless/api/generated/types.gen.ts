@@ -3932,6 +3932,7 @@ export type ToolName =
   | 'listAvailableEfforts'
   | 'listLiveModels'
   | 'checkCliAuthStatus'
+  | 'readCliPlanUsage'
   | 'startCliReauth'
   | 'abortCliAgentRun'
   | 'stageCliAgentRunFiles'
@@ -8856,11 +8857,19 @@ export type ClaudeCodeInitMetadata = {
   apiKeySource?: string
 }
 
+export type ClaudeCodeUnifiedWindow = {
+  type: string
+  utilization?: number
+  resetsAt?: number
+  status?: string
+}
+
 export type ClaudeCodeRateLimitEvent = {
   status: string
   rateLimitType?: string
   resetsAt?: number
   utilization?: number
+  unifiedWindows?: Array<ClaudeCodeUnifiedWindow>
 }
 
 export type CursorInitMetadata = {
@@ -8963,6 +8972,40 @@ export type CliReauthStartResult = {
   cli: CliTool
   signInUrl?: string
 }
+
+export type ReadCliPlanUsageParams = {
+  credentialId: string
+  signal?: unknown
+}
+
+export type CliPlanUsageOutcome = 'read' | 'no-reading' | 'not-reported' | 'failed'
+
+export type CliPlanUsageReading = {
+  cli: CliTool
+  credentialId: string
+  outcome: CliPlanUsageOutcome
+  subscription?: {
+    plan?: string
+    tokensRemainingPerWindow?: number
+    windowResetAt?: number
+    windows?: Array<CliAgentPlanWindow>
+    windowsNotReported?: true
+    [key: string]: unknown
+  }
+  runId?: string
+  detail?: string
+}
+
+export type CliPlanUsageRead =
+  | {
+      kind: 'run'
+      modelId: string
+      effort?: 'low' | 'medium' | 'high' | 'xhigh' | 'max'
+    }
+  | {
+      kind: 'not-reported'
+      reason: string
+    }
 
 export type CliAgentAuthExpiredPayload = {
   cli: CliTool
@@ -9744,6 +9787,11 @@ export type CliImageReleaseSource =
   | {
       kind: 'install-script'
       url: string
+    }
+  | {
+      kind: 'json-manifest'
+      url: string
+      versionKey: string
     }
 
 export type CliImageProblem =
@@ -18225,6 +18273,11 @@ export type SleptMsSinceInput = {
   since: number
   lastSleepAt?: number
   lastWakeAt?: number
+}
+
+export type HostSleep = {
+  from: number
+  to: number
 }
 
 export type ImageDiffResult = {
@@ -32390,6 +32443,7 @@ export type ProjectCheckQueueEntry = {
   waitedMs: number
   expectedMs?: number
   finalProof?: boolean
+  runStep?: boolean
 }
 
 export type ProjectCheckHostLimits = {
@@ -32426,6 +32480,7 @@ export type ProjectCheckWorkWaitScope = ProjectCheckQueueScope | 'load'
 
 export type ProjectCheckWorkEvent = {
   phase: 'waiting' | 'granted' | 'released'
+  jobId: string
   kind: HeavyJobKind
   label: string
   scope?: ProjectCheckQueueScope | 'load'
@@ -32436,6 +32491,7 @@ export type ProjectCheckWorkEvent = {
 
 export type ProjectCheckRunEvent = {
   phase: 'check-started' | 'check-ended'
+  jobId: string
   kind: string
   repo: string
   status?: string
@@ -34914,6 +34970,27 @@ export type ReachabilityRange = {
 export type ReachabilityReadOptions = {
   searchDirs?: Array<string>
   tracked?: Array<ReachabilityTrackedFeature>
+}
+
+export type ReachabilityDeclaration = {
+  name: string
+  exportedAs: Array<string>
+  references: Array<string>
+}
+
+export type ReachabilityCodeLine = {
+  code: string
+  top: boolean
+}
+
+export type ReachabilitySplitSource = {
+  source: ReachabilitySource
+  lines: Array<string>
+}
+
+export type ReachabilityPlaygroundDir = {
+  dir: string
+  root?: string
 }
 
 export type IdentityReliability = 'reliable' | 'provisional' | 'underspecified' | 'unreliable'
@@ -39225,6 +39302,7 @@ export type CaptureToolSet = {
     | 'listAvailableEfforts'
     | 'listLiveModels'
     | 'checkCliAuthStatus'
+    | 'readCliPlanUsage'
     | 'startCliReauth'
     | 'abortCliAgentRun'
     | 'stageCliAgentRunFiles'
@@ -39850,6 +39928,7 @@ export type CaptureToolSet = {
     | 'listAvailableEfforts'
     | 'listLiveModels'
     | 'checkCliAuthStatus'
+    | 'readCliPlanUsage'
     | 'startCliReauth'
     | 'abortCliAgentRun'
     | 'stageCliAgentRunFiles'
@@ -40482,6 +40561,7 @@ export type CaptureToolSet = {
     | 'listAvailableEfforts'
     | 'listLiveModels'
     | 'checkCliAuthStatus'
+    | 'readCliPlanUsage'
     | 'startCliReauth'
     | 'abortCliAgentRun'
     | 'stageCliAgentRunFiles'
@@ -41107,6 +41187,7 @@ export type CaptureToolSet = {
     | 'listAvailableEfforts'
     | 'listLiveModels'
     | 'checkCliAuthStatus'
+    | 'readCliPlanUsage'
     | 'startCliReauth'
     | 'abortCliAgentRun'
     | 'stageCliAgentRunFiles'
@@ -41733,6 +41814,7 @@ export type CaptureToolSet = {
     | 'listAvailableEfforts'
     | 'listLiveModels'
     | 'checkCliAuthStatus'
+    | 'readCliPlanUsage'
     | 'startCliReauth'
     | 'abortCliAgentRun'
     | 'stageCliAgentRunFiles'
@@ -42358,6 +42440,7 @@ export type CaptureToolSet = {
     | 'listAvailableEfforts'
     | 'listLiveModels'
     | 'checkCliAuthStatus'
+    | 'readCliPlanUsage'
     | 'startCliReauth'
     | 'abortCliAgentRun'
     | 'stageCliAgentRunFiles'
@@ -45222,6 +45305,16 @@ export type ScopeMemoryReplaceResult =
   | {
       kind: 'invalid'
       error: string
+    }
+
+export type ScopeMemoryReadState =
+  | {
+      kind: 'read'
+      memory: ScopeMemory
+    }
+  | {
+      kind: 'unreadable'
+      reason: string
     }
 
 export type ScopeMemorySection = {
@@ -58754,6 +58847,19 @@ export type FilesChangedData =
       queries: Array<WriteExactReplaceQuery>
       origin: FileChangeOrigin
     }
+
+export type CliPlanUsageReadData = {
+  credentialId: string
+  cli: string
+  outcome: CliPlanUsageOutcome
+  detail?: string
+  runId?: string
+}
+
+export type CliSubscriptionWindowsChangedData = {
+  cli: CliTool
+  credentialId: string
+}
 
 export type OverseerState = {
   path: string
@@ -99564,7 +99670,27 @@ export type ListProjectDataErrors = {
   /**
    * Default Response
    */
+  400: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
   404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  413: {
     error: string
     code?: string
     requestId?: string
@@ -101949,6 +102075,43 @@ export type CheckCliAuthStatusResponses = {
 
 export type CheckCliAuthStatusResponse =
   CheckCliAuthStatusResponses[keyof CheckCliAuthStatusResponses]
+
+export type ReadCliPlanUsageData = {
+  body: {
+    credentialId: string
+  }
+  path?: never
+  query?: never
+  url: '/api/v1/cli-runs/probe/plan-usage'
+}
+
+export type ReadCliPlanUsageErrors = {
+  /**
+   * Default Response
+   */
+  404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+}
+
+export type ReadCliPlanUsageError = ReadCliPlanUsageErrors[keyof ReadCliPlanUsageErrors]
+
+export type ReadCliPlanUsageResponses = {
+  /**
+   * Default Response
+   */
+  202: {
+    credentialId: string
+    cli: string
+    joined: boolean
+  }
+}
+
+export type ReadCliPlanUsageResponse = ReadCliPlanUsageResponses[keyof ReadCliPlanUsageResponses]
 
 export type GetCliAgentRunData = {
   body?: never

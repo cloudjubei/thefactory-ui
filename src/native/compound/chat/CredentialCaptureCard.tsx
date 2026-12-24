@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Text, View } from 'react-native'
 
-import Alert from '../../primitives/Alert'
+import Alert, { useAlertTextStyle } from '../../primitives/Alert'
+import LinkedText from '../LinkedText'
 import { Button } from '../../primitives/Button'
 import Field from '../../primitives/Field'
 import { Input } from '../../primitives/Input'
@@ -113,6 +114,7 @@ export default function CredentialCaptureCard({
   const signInCard = isCliSignInCapture(capture)
   const { caches } = useCliConfigs()
   const signIn = useCliSignIn()
+  const alertWords = useAlertTextStyle('error')
   const signingIn = signIn.pending !== undefined
   const storedName = caches.find((c) => c.id === capture.replacesId)?.name
   const signInRequest = cliSignInRequest(capture, values, storedName)
@@ -228,7 +230,11 @@ export default function CredentialCaptureCard({
             </Text>
           ) : null}
 
-          {signIn.error ? <Alert variant="error">{signIn.error}</Alert> : null}
+          {signIn.error ? (
+            <Alert variant="error">
+              <LinkedText text={signIn.error} style={alertWords} />
+            </Alert>
+          ) : null}
           {error ? <Alert variant="error">{error}</Alert> : null}
 
           <View

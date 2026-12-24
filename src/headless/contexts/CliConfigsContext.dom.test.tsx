@@ -2,17 +2,22 @@ import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 import { AxiosHeaders, type AxiosResponse } from 'axios'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  checkCliAuthStatus,
   deleteCliAuthCache,
   listCliAgentSubscriptionWindows,
   listCliAuthCaches,
   listCliCapabilityScorecards,
   listCliImageVersions,
   checkCliImageUpdates,
+  readCliPlanUsage,
   startCliImageUpdate,
   updateCliAuthCache,
 } from '../api/generated'
-import type { CliAgentSubscriptionWindowEntry } from '../api/generated'
+import type { CliAgentSubscriptionWindowEntry, CliPlanUsageReadData } from '../api/generated'
+import type { WsConnectionState } from '../api/WsClient'
 import { onUsageChange } from '../hooks/usageChangesStore'
+import { CLI_PLAN_READ_WAIT_MS } from '../utils/cliLoginCheckConstants'
+import { cliLoginCheckBusy } from '../utils/cliLoginCheckUtils'
 import { CliConfigsProvider, useCliConfigs } from './CliConfigsContext'
 
 const auth = vi.hoisted(() => ({ token: 'test' as string | null }))
@@ -20,6 +25,7 @@ const socket = vi.hoisted(() => {
   const handlers = new Map<string, Set<(data?: unknown) => void>>()
   return {
     handlers,
+    state: 'open' as WsConnectionState,
     emit: (event: string, data?: unknown) => handlers.get(event)?.forEach((h) => h(data)),
   }
 })
@@ -36,7 +42,7 @@ vi.mock('../api', () => {
     },
   }
   return {
-    useApi: () => ({ ws, wsState: 'open' }),
+    useApi: () => ({ ws, wsState: socket.state }),
     useAuth: () => ({ token: auth.token }),
   }
 })
@@ -51,6 +57,8 @@ vi.mock('../api/generated', () => ({
   listCliImageVersions: vi.fn(async () => ({ data: { images: [], docker: 'missing' } })),
   startCliImageUpdate: vi.fn(),
   checkCliImageUpdates: vi.fn(async () => ({ data: { images: [], docker: 'missing' } })),
+  checkCliAuthStatus: vi.fn(),
+  readCliPlanUsage: vi.fn(),
 }))
 
 const windows = vi.mocked(listCliAgentSubscriptionWindows)
@@ -60,6 +68,8 @@ const checkImages = vi.mocked(checkCliImageUpdates)
 const scorecards = vi.mocked(listCliCapabilityScorecards)
 const caches = vi.mocked(listCliAuthCaches)
 const update = vi.mocked(updateCliAuthCache)
+const signInCheck = vi.mocked(checkCliAuthStatus)
+const planRead = vi.mocked(readCliPlanUsage)
 const credential = {
   id: 'codex-login',
   cli: 'codex',
@@ -756,5 +766,306 @@ describe('CLI image builds', () => {
       pending.resolve(response({ images: [building], docker: 'ok' }))
       await pending.promise
     })
+  })
+})
+
+describe('Check now on a CLI login', () => {
+  const authStatus = {
+    authenticated: true,
+    checkedAt: '2026-12-23T10:00:00.000Z',
+    source: 'probe' as const,
+  }
+  const signedIn = { ...credential, authStatus }
+  const asked = { body: { credentialId: credential.id }, throwOnError: true }
+  const answered = { credentialId: credential.id, cli: 'codex', joined: false }
+  const settled = (
+    outcome: CliPlanUsageReadData['outcome'],
+    detail?: string,
+  ): CliPlanUsageReadData => ({
+    credentialId: credential.id,
+    cli: 'codex',
+    outcome,
+    ...(detail ? { detail } : {}),
+  })
+
+  beforeEach(() => {
+    vi.resetAllMocks()
+    caches.mockResolvedValue(response([credential]))
+    windows.mockResolvedValue(response([]))
+    signInCheck.mockResolvedValue(response(authStatus) as never)
+    planRead.mockResolvedValue(response(answered) as never)
+  })
+
+  afterEach(() => {
+    socket.state = 'open'
+    vi.useRealTimers()
+  })
+
+  async function loaded() {
+    const hook = renderHook(useCliConfigs, { wrapper: CliConfigsProvider })
+    await waitFor(() => expect(hook.result.current.isLoaded).toBe(true))
+    return hook
+  }
+
+  const checkOf = (result: { current: ReturnType<typeof useCliConfigs> }) =>
+    result.current.cliLoginChecks[credential.id]
+
+  /** Lets every answered request, and the work after it, run without moving a clock. */
+  async function flushed() {
+    for (let turn = 0; turn < 10; turn += 1) await act(async () => {})
+  }
+
+  it('starts the sign-in check and the plan read together, busy at once', async () => {
+    const { result } = await loaded()
+    act(() => result.current.checkCliLogin(credential.id))
+    expect(cliLoginCheckBusy(checkOf(result))).toBe(true)
+    expect(signInCheck).toHaveBeenCalledWith(asked)
+    expect(planRead).toHaveBeenCalledWith(asked)
+  })
+
+  it('shows the sign-in result as it comes and stays busy until the backend says the read settled', async () => {
+    const signIn = deferred<AxiosResponse<typeof authStatus>>()
+    signInCheck.mockReturnValueOnce(signIn.promise as never)
+    const { result } = await loaded()
+    act(() => result.current.checkCliLogin(credential.id))
+    caches.mockResolvedValue(response([signedIn]))
+    await act(async () => {
+      signIn.resolve(response(authStatus))
+      await signIn.promise
+    })
+    await waitFor(() => expect(result.current.caches).toEqual([signedIn]))
+    await waitFor(() => expect(checkOf(result)?.signInChecking).toBe(false))
+    expect(cliLoginCheckBusy(checkOf(result))).toBe(true)
+
+    windows.mockResolvedValue(response([snapshot]))
+    const reads = windows.mock.calls.length
+    act(() => socket.emit('cli:plan-usage-read', settled('read')))
+    expect(cliLoginCheckBusy(checkOf(result))).toBe(false)
+    expect(checkOf(result)?.planNotRead).toBeUndefined()
+    await waitFor(() => expect(result.current.subscriptionWindows).toEqual([snapshot]))
+    expect(windows.mock.calls.length).toBe(reads + 1)
+  })
+
+  it('joins its own check when pressed again while busy, and starts afresh once it is done', async () => {
+    const { result } = await loaded()
+    act(() => result.current.checkCliLogin(credential.id))
+    act(() => result.current.checkCliLogin(credential.id))
+    expect(signInCheck).toHaveBeenCalledTimes(1)
+    expect(planRead).toHaveBeenCalledTimes(1)
+
+    act(() => socket.emit('cli:plan-usage-read', settled('read')))
+    await waitFor(() => expect(cliLoginCheckBusy(checkOf(result))).toBe(false))
+    act(() => result.current.checkCliLogin(credential.id))
+    expect(signInCheck).toHaveBeenCalledTimes(2)
+    expect(planRead).toHaveBeenCalledTimes(2)
+  })
+
+  it('says why the plan usage was not read, and clears the line on the next Check now', async () => {
+    const { result } = await loaded()
+    act(() => result.current.checkCliLogin(credential.id))
+    act(() =>
+      socket.emit('cli:plan-usage-read', settled('failed', 'The CLI did not start in time.')),
+    )
+    expect(checkOf(result)?.planNotRead).toEqual({
+      text: 'Plan usage not read: The CLI did not start in time.',
+      tone: 'error',
+    })
+    await waitFor(() => expect(cliLoginCheckBusy(checkOf(result))).toBe(false))
+
+    act(() => result.current.checkCliLogin(credential.id))
+    expect(checkOf(result)?.planNotRead).toBeUndefined()
+  })
+
+  it('takes the word of a read that settles before its ask is answered', async () => {
+    planRead.mockImplementationOnce(async () => {
+      socket.emit(
+        'cli:plan-usage-read',
+        settled('not-reported', 'Codex reports plan usage only on chat turns.'),
+      )
+      return response(answered) as never
+    })
+    const { result } = await loaded()
+    await act(async () => result.current.checkCliLogin(credential.id))
+    await waitFor(() => expect(cliLoginCheckBusy(checkOf(result))).toBe(false))
+    expect(checkOf(result)?.planNotRead).toEqual({
+      text: 'Plan usage not read: Codex reports plan usage only on chat turns.',
+      tone: 'muted',
+    })
+  })
+
+  it('takes no word that names no login', async () => {
+    const { result } = await loaded()
+    act(() => result.current.checkCliLogin(credential.id))
+    await waitFor(() => expect(checkOf(result)?.signInChecking).toBe(false))
+    const reads = windows.mock.calls.length
+    act(() => {
+      socket.emit('cli:plan-usage-read')
+      socket.emit('cli:plan-usage-read', { outcome: 'failed' })
+    })
+    expect(checkOf(result)?.planReading).toBe(true)
+    expect(windows.mock.calls.length).toBe(reads)
+  })
+
+  it.each([
+    [
+      'a refusal',
+      Object.assign(new Error('Request failed with status code 404'), {
+        isAxiosError: true,
+        response: { status: 404, data: { error: "CLI login 'codex-login' not found." } },
+      }),
+      "Plan usage not read: CLI login 'codex-login' not found.",
+    ],
+    [
+      'a backend it cannot reach',
+      Object.assign(new Error('Network Error'), { isAxiosError: true, code: 'ERR_NETWORK' }),
+      'Plan usage not read: Could not reach the backend. Check that it is running and reachable.',
+    ],
+  ])('ends the plan read on %s and says so', async (_, error, text) => {
+    planRead.mockRejectedValueOnce(error)
+    const { result } = await loaded()
+    await act(async () => result.current.checkCliLogin(credential.id))
+    await waitFor(() => expect(cliLoginCheckBusy(checkOf(result))).toBe(false))
+    expect(checkOf(result)?.planNotRead).toEqual({ text, tone: 'error' })
+  })
+
+  it('takes no refusal of an earlier press once Check now was pressed again', async () => {
+    const first = deferred<AxiosResponse<typeof answered>>()
+    planRead.mockReturnValueOnce(first.promise as never)
+    const { result, rerender } = await loaded()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    act(() => result.current.checkCliLogin(credential.id))
+    await flushed()
+    socket.state = 'closed'
+    rerender()
+    socket.state = 'open'
+    rerender()
+    act(() => result.current.checkCliLogin(credential.id))
+    expect(planRead).toHaveBeenCalledTimes(2)
+
+    await act(async () => {
+      first.reject(new Error('Request failed with status code 500'))
+      await first.promise.catch(() => undefined)
+    })
+    await flushed()
+    expect(checkOf(result)).toEqual({ signInChecking: false, planReading: true })
+    act(() => vi.advanceTimersByTime(CLI_PLAN_READ_WAIT_MS))
+    expect(checkOf(result)?.planReading).toBe(false)
+  })
+
+  it('ends its sign-in check when that check fails', async () => {
+    signInCheck.mockRejectedValueOnce(
+      Object.assign(new Error('Network Error'), { isAxiosError: true, code: 'ERR_NETWORK' }),
+    )
+    const { result } = await loaded()
+    await act(async () => result.current.checkCliLogin(credential.id))
+    await waitFor(() => expect(checkOf(result)?.signInChecking).toBe(false))
+    act(() => socket.emit('cli:plan-usage-read', settled('read')))
+    expect(cliLoginCheckBusy(checkOf(result))).toBe(false)
+  })
+
+  it('stops waiting 7 min + 60 s + 30 s after the press, the longest a read can take and a margin, and reads the windows again', async () => {
+    const { result } = await loaded()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    act(() => result.current.checkCliLogin(credential.id))
+    act(() => vi.advanceTimersByTime(509_999))
+    expect(checkOf(result)?.planReading).toBe(true)
+    const reads = windows.mock.calls.length
+
+    act(() => vi.advanceTimersByTime(1))
+    expect(checkOf(result)?.planReading).toBe(false)
+    expect(checkOf(result)?.planNotRead).toBeUndefined()
+    expect(windows.mock.calls.length).toBe(reads + 1)
+    await flushed()
+    expect(cliLoginCheckBusy(checkOf(result))).toBe(false)
+  })
+
+  it('does not stop waiting later for a read that settled', async () => {
+    const { result } = await loaded()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    act(() => result.current.checkCliLogin(credential.id))
+    act(() => socket.emit('cli:plan-usage-read', settled('read')))
+    await flushed()
+    expect(checkOf(result)).toEqual({ signInChecking: false, planReading: false })
+    const reads = windows.mock.calls.length
+
+    act(() => vi.advanceTimersByTime(CLI_PLAN_READ_WAIT_MS))
+    expect(windows.mock.calls.length).toBe(reads)
+  })
+
+  it('still says why the plan usage was not read when the word comes after the wait ran out', async () => {
+    const { result } = await loaded()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    act(() => result.current.checkCliLogin(credential.id))
+    act(() => vi.advanceTimersByTime(CLI_PLAN_READ_WAIT_MS))
+    await flushed()
+    expect(cliLoginCheckBusy(checkOf(result))).toBe(false)
+    expect(checkOf(result)?.planNotRead).toBeUndefined()
+
+    act(() =>
+      socket.emit(
+        'cli:plan-usage-read',
+        settled('no-reading', 'The check ran, but the CLI reported no plan usage.'),
+      ),
+    )
+    expect(checkOf(result)?.planNotRead).toEqual({
+      text: 'Plan usage not read: The check ran, but the CLI reported no plan usage.',
+      tone: 'muted',
+    })
+  })
+
+  it('stops waiting on a reconnect, as its word may have been missed, and reads the windows again', async () => {
+    const { result, rerender } = await loaded()
+    act(() => result.current.checkCliLogin(credential.id))
+    await waitFor(() => expect(checkOf(result)?.signInChecking).toBe(false))
+    expect(checkOf(result)?.planReading).toBe(true)
+    const reads = windows.mock.calls.length
+
+    socket.state = 'closed'
+    rerender()
+    socket.state = 'open'
+    rerender()
+    expect(cliLoginCheckBusy(checkOf(result))).toBe(false)
+    await waitFor(() => expect(windows.mock.calls.length).toBe(reads + 1))
+  })
+
+  it('still says why the plan usage was not read when the word comes after a reconnect, once', async () => {
+    const { result, rerender } = await loaded()
+    act(() => result.current.checkCliLogin(credential.id))
+    await waitFor(() => expect(checkOf(result)?.signInChecking).toBe(false))
+    socket.state = 'closed'
+    rerender()
+    socket.state = 'open'
+    rerender()
+    expect(cliLoginCheckBusy(checkOf(result))).toBe(false)
+    expect(checkOf(result)?.planNotRead).toBeUndefined()
+
+    const line = { text: 'Plan usage not read: The CLI did not start in time.', tone: 'error' }
+    act(() =>
+      socket.emit('cli:plan-usage-read', settled('failed', 'The CLI did not start in time.')),
+    )
+    expect(checkOf(result)?.planNotRead).toEqual(line)
+    act(() => socket.emit('cli:plan-usage-read', settled('not-reported', 'Not this time.')))
+    expect(checkOf(result)?.planNotRead).toEqual(line)
+  })
+
+  it('reads the windows again when a run changes them, twice at most for a burst', async () => {
+    const { result } = await loaded()
+    const first = deferred<AxiosResponse<CliAgentSubscriptionWindowEntry[]>>()
+    windows.mockReturnValueOnce(first.promise).mockResolvedValue(response([snapshot]))
+    const reads = windows.mock.calls.length
+    const changed = { cli: 'codex', credentialId: credential.id }
+
+    act(() => {
+      socket.emit('cli:subscription-windows-changed', changed)
+      socket.emit('cli:subscription-windows-changed', changed)
+      socket.emit('cli:subscription-windows-changed', { ...changed, credentialId: 'other' })
+    })
+    expect(windows.mock.calls.length).toBe(reads + 1)
+    await act(async () => {
+      first.resolve(response([]))
+      await first.promise
+    })
+    await waitFor(() => expect(result.current.subscriptionWindows).toEqual([snapshot]))
+    expect(windows.mock.calls.length).toBe(reads + 2)
   })
 })

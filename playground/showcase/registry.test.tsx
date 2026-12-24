@@ -342,6 +342,16 @@ describe('showcase registry', () => {
     expect(sceneProblems(SCENES)).toEqual([])
   })
 
+  it('shows Check now reading the plan in every state the person chose', () => {
+    const scene = SCENES.find((s) => s.id === 'cli-plan-read')
+    expect(scene?.group).toBe('Settings')
+    expect(scene?.states.map((s) => s.id)).toEqual(['reading', 'failed', 'not-reported'])
+    expect(scene?.description).toMatch(/Decided 2026-12-23: /)
+    const words = [scene?.title, scene?.description]
+    for (const state of scene?.states ?? []) words.push(state.title, state.description)
+    for (const text of words) expect(text).not.toMatch(/\bland(ed|ing|s)?\b/i)
+  })
+
   it('goes over a run-through’s issues in every state the chosen design names', () => {
     const scene = SCENES.find((s) => s.id === 'run-through-issue-review')
     expect(scene?.states.map((s) => s.id)).toEqual(['first', 'some', 'ready', 'creating', 'closed'])
