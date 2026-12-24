@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { ProcessesView } from 'thefactory-ui/web'
 import { OnFixtures } from './onFixtures'
+import { holdPageBusy } from './pageBusy'
 import type { Scene } from '../showcase/types'
 
 function Library({ children }: { children: ReactNode }) {
@@ -19,16 +20,21 @@ function ToolsOpened({ children }: { children: ReactNode }) {
   useEffect(() => {
     const element = root.current
     if (!element) return
+    const hold = holdPageBusy()
     const press = () => {
       const line = element.querySelector<HTMLButtonElement>('ol button[aria-expanded="false"]')
       if (!line) return
       observer.disconnect()
       line.click()
+      hold.done()
     }
     const observer = new MutationObserver(press)
     observer.observe(element, { childList: true, subtree: true })
     press()
-    return () => observer.disconnect()
+    return () => {
+      observer.disconnect()
+      hold.drop()
+    }
   }, [])
   return (
     <div ref={root} className="contents">

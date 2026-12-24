@@ -32,6 +32,7 @@ import type { NotesPanelShown, NotesPanelState } from '../../src/headless/utils/
 import { sentNoteOpening } from '../../src/headless/utils/sentNoteOpening'
 import { chatFilePointable, sentNoteChatOpening } from '../../src/headless/utils/chatFileOpening'
 import { CHECKOUT_VIDEO_URL } from './videoTimelineFixtures'
+import { busyTimeout } from './pageBusy'
 
 /**
  * The scenes' stand-in for the bridge the backend serves an attached HTML file with: it answers the
@@ -876,7 +877,7 @@ export function attachmentSceneAgentSocket(activity: RemoteBrowserAgentActivity)
   return {
     on: <T>(event: string, handler: (data: T) => void) => {
       if (event !== REMOTE_BROWSER_EVENT.agentActivity) return () => {}
-      const timer = setTimeout(
+      return busyTimeout(
         () =>
           handler({
             scope: 'group:thefactory',
@@ -885,7 +886,6 @@ export function attachmentSceneAgentSocket(activity: RemoteBrowserAgentActivity)
           } as T),
         ATTACHMENT_SCENE_AGENT_DELAY_MS,
       )
-      return () => clearTimeout(timer)
     },
   }
 }

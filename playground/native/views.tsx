@@ -124,6 +124,7 @@ import { SHOWN_FILE_VIEWS } from './shownFileViews'
 import { USAGE_SOURCE_VIEWS } from './usageSourceViews'
 import { USAGE_PAGE_VIEWS } from './usagePageViews'
 import { PLAN_WINDOW_VIEWS } from './planWindowViews'
+import { CLI_AGENT_CARDS_VIEWS } from './cliAgentCardsViews'
 import { CLI_PLAN_READ_VIEWS } from './cliPlanReadViews'
 import { SEND_TO_DEVELOPER_VIEWS } from './sendToDeveloperViews'
 import { RETRY_NOTE_DETAIL_VIEWS } from './retryNoteDetailViews'
@@ -858,6 +859,7 @@ export const NATIVE_VIEWS: readonly NativeView[] = [
   ...HOST_PROOF_VIEWS,
   ...PLAN_WINDOW_VIEWS,
   ...CLI_PLAN_READ_VIEWS,
+  ...CLI_AGENT_CARDS_VIEWS,
   ...FAKE_DATA_VIEWS,
   ...LIVE_CHECK_VIEWS,
   ...DECISION_NOTE_VIEWS,

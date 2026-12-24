@@ -5,8 +5,8 @@ import { OnFixtures } from './onFixtures'
 
 type ListenedSocket = { onMessage: (message: { data: string }) => void }
 
-/** Forwards the live fixture's `cli:image-update` events into the page socket. */
-function HearCliImageUpdates({ socket }: { socket: CliImageUpdateSocket }) {
+/** Forwards what a fixture's backend sends into the page socket. */
+export function HearSocket({ socket }: { socket: CliImageUpdateSocket }) {
   const { ws } = useApi()
   useEffect(() => {
     return socket.onSend(({ event, data }) => {
@@ -21,7 +21,7 @@ export function CliImageUpdateLive({ children }: { children: ReactNode }) {
   const live = useMemo(() => createCliImageUpdateLive(), [])
   return (
     <OnFixtures routes={live.routes}>
-      <HearCliImageUpdates socket={live.socket} />
+      <HearSocket socket={live.socket} />
       {children}
     </OnFixtures>
   )

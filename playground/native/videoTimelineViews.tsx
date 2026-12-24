@@ -13,6 +13,7 @@ import VideoTimelineScreen from '../../src/native/compound/chat/VideoTimelineScr
 import { MediaHostProvider } from '../../src/native/compound/chat/signoff/MediaHostContext'
 import type { InlineVideo, MediaHost } from '../../src/native/compound/chat/signoff/signoffTypes'
 import { OnFixtures } from '../scenes/onFixtures'
+import { busyTimeout } from '../scenes/pageBusy'
 import {
   TIMELINE_VIDEO,
   TIMELINE_VIDEO_NAME,
@@ -102,8 +103,7 @@ function Pressed({ children }: { children: ReactNode }) {
     const press = () =>
       document.querySelector<HTMLElement>(`[aria-label="Play ${TIMELINE_VIDEO_NAME}"]`)?.click()
     press()
-    const timer = setTimeout(press, 0)
-    return () => clearTimeout(timer)
+    return busyTimeout(press, 0)
   }, [])
   return <>{children}</>
 }

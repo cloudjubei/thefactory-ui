@@ -26,6 +26,7 @@ import {
   showcaseTemplatesValue,
 } from './createFromTemplateFixtures'
 import { OnFixtures, type FixtureRoutes } from './onFixtures'
+import { usePageBusy } from './pageBusy'
 
 const FORM_ID = 'showcase-create-from-template'
 const page = (node: ReactNode) => <div className="w-[640px] max-w-full p-4">{node}</div>
@@ -156,6 +157,7 @@ function DriveCreateFromTemplate({
   const { ws } = useApi()
   const started = useRef(false)
   const [settled, setSettled] = useState(false)
+  usePageBusy(!settled)
 
   useEffect(() => {
     if (settled) return

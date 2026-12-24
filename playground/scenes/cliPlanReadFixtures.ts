@@ -65,6 +65,8 @@ const SIGNED_IN: CliAuthStatus = {
  */
 export class CliPlanReadFixture {
   readonly pressed: string
+  /** The CLI of the login pressed. */
+  readonly pressedCli: string
   readonly routes: FixtureRoutes
   private readonly _hearers = new Set<(told: CliPlanReadTold) => void>()
   private readonly _signedIn = new Set<string>()
@@ -75,6 +77,7 @@ export class CliPlanReadFixture {
     const base = planSettingsRoutes()
     const listed = base['/api/v1/cli-auth-caches']!
     this.pressed = login.credentialId
+    this.pressedCli = login.cli
     this.routes = {
       ...base,
       '/api/v1/cli-auth-caches': (params, query) =>

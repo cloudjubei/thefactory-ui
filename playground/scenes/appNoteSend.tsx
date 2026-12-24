@@ -5,6 +5,7 @@ import { appendFakeChatMessages, fakeChatOf } from '../../src/fakeBackend/fixtur
 import { FAKE_PROJECT_ID } from '../../src/fakeBackend/fixtures/projects'
 import type { Scene } from '../showcase/types'
 import { OnFixtures, type FixtureRoutes } from './onFixtures'
+import { usePageBusy } from './pageBusy'
 
 /**
  * Settled, once the send has come back: "Sent to the launching chat", then
@@ -85,6 +86,7 @@ export function useSentAppNote(): SentNote {
   const composerRef = useRef(composer)
   composerRef.current = composer
   const [sent, setSent] = useState<SentNote>({ status: 'sending' })
+  usePageBusy(sent.status === 'sending')
   useEffect(() => {
     if (!isLoaded || !activeChatConfig) return
     let cancel = false

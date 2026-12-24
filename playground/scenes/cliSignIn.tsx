@@ -5,6 +5,7 @@ import type { StartCliAuthLoginData } from '../../src/headless/api/generated/typ
 import CredentialCaptureCard from '../../src/web/compound/chat/CredentialCaptureCard'
 import type { Scene } from '../showcase/types'
 import { Dock } from './askRows'
+import { expandSteps } from './cliAgentCardSteps'
 import { EndsLater } from './cliSignInEndsLater'
 import {
   CLI_SIGN_IN_ANTIGRAVITY_BUILT,
@@ -79,6 +80,8 @@ const CARD_ANTIGRAVITY = { ...AGAIN_ANTIGRAVITY, captureId: 'cap-cli' }
 
 const AUTHORIZE: SceneStep[] = [{ press: 'Authorize' }]
 const SIGN_IN_AGAIN: SceneStep[] = [{ press: 'Re-authenticate' }]
+const OPENED = expandSteps(['Claude Code', 'Codex'])
+const OPENED_ANTIGRAVITY = expandSteps(['Antigravity'])
 const CARD_SIGN_IN: SceneStep[] = [{ press: 'Sign in' }]
 
 function AddLogin({
@@ -115,11 +118,12 @@ function Logins({
   pressed?: boolean
   antigravity?: boolean
 }) {
+  const opened = antigravity ? OPENED_ANTIGRAVITY : OPENED
   return (
     <Connected
       request={antigravity ? AGAIN_ANTIGRAVITY : AGAIN_CLAUDE}
       {...(ending ? { ending } : {})}
-      {...(pressed ? { steps: SIGN_IN_AGAIN } : {})}
+      steps={pressed ? [...opened, ...SIGN_IN_AGAIN] : opened}
       {...(antigravity
         ? { stored: CLI_SIGN_IN_STORED_ANTIGRAVITY, images: CLI_SIGN_IN_ANTIGRAVITY_BUILT }
         : {})}
@@ -166,7 +170,7 @@ export const CLI_SIGN_IN_SCENES: Scene[] = [
     group: 'Settings',
     wide: true,
     description:
-      'Claude Code, Cursor Agent and Codex are signed in inside the app, through the same sign-in view as every other sign-in (see "Sign in inside the app"); the sign-in itself never opens the person’s own browser, and no sign-in link or code box is drawn here any more. Three places start it: Authorize in Settings → LLM → CLI agents → Add credential (a new login), Re-authenticate on a stored login (the same login signed in again, so everything using it keeps working), and Sign in on the agent’s sign-in card in a chat. The press is busy at once, and the sign-in view opens with the provider’s page and what it asks for: for Claude Code a Code field (filled by itself once the page shows the code), for Codex a one-time code to enter on the page, for Cursor Agent the page alone. A second press while the first is on its way asks for nothing; pressed again once it is open, the same sign-in shows again. While it is open the place that started it reads Signing in…. Once the login is saved the view goes by itself, the login list reads it again (the add dialog closes, the card turns Signed in). A sign-in that failed or was open too long leaves why where it was pressed; one closed by hand leaves nothing. Decided 2026-12-24: a reason that names a page, such as Google asking for Antigravity’s account to be verified, shows that page as a link named by its site, opening in the device’s own browser, in all three places; every other failure line on a stored login (Check now’s plan line, the tests, the image update) does the same, and so does an image install that failed or did not start. A link opens the address a browser reads from the words and is named by the site that address is on; an address cut short with …, or whose site is written in look-alike letters, stays as words. Fixed made-up data: the states that end do so a moment after the press.',
+      'Claude Code, Cursor Agent and Codex are signed in inside the app, through the same sign-in view as every other sign-in (see "Sign in inside the app"); the sign-in itself never opens the person’s own browser, and no sign-in link or code box is drawn here any more. Three places start it: Authorize in Settings → LLM → CLI agents → Add credential (a new login), Re-authenticate on a stored login (the same login signed in again, so everything using it keeps working), and Sign in on the agent’s sign-in card in a chat. The press is busy at once, and the sign-in view opens with the provider’s page and what it asks for: for Claude Code a Code field (filled by itself once the page shows the code), for Codex a one-time code to enter on the page, for Cursor Agent the page alone. A second press while the first is on its way asks for nothing; pressed again once it is open, the same sign-in shows again. While it is open the place that started it reads Signing in…. Once the login is saved the view goes by itself, the login list reads it again (the add dialog closes, the card turns Signed in). A sign-in that failed or was open too long leaves why where it was pressed; one closed by hand leaves nothing. Decided 2026-12-24: a reason that names a page, such as Google asking for Antigravity’s account to be verified, shows that page as a link named by its site, opening in the device’s own browser, in all three places; every other failure line on a stored login (Check now’s plan line, the tests, the image update) does the same, and so does an image install that failed or did not start. A link opens the address a browser reads from the words and is named by the site that address is on; an address cut short with …, or whose site is written in look-alike letters, stays as words. The stored logins’ cards are opened here; Re-authenticate on a collapsed card is in Collapsed CLI agent cards. Fixed made-up data: the states that end do so a moment after the press.',
     states: [
       {
         id: 'add',

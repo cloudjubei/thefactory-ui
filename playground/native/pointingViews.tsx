@@ -42,6 +42,7 @@ import {
 } from '../scenes/remoteBrowserFixtures'
 import type { NativeAttachmentImages } from '../../src/native/compound/chat/chatNativeTypes'
 import { WebViewFixture } from './stubs/webview'
+import { busyInterval } from '../scenes/pageBusy'
 import type { NativeView } from './views'
 
 const LIVE = [agentNote('upgrade', 'Filled now. Does this read as the main button?', 'phone')]
@@ -197,23 +198,19 @@ const GROUP_PROJECTS: AppPointingProject[] = [
 function usePresses(labels: readonly string[]) {
   const root = useRef<View>(null)
   useEffect(() => {
+    if (labels.length === 0) return
     let step = 0
-    const timer = setInterval(() => {
+    return busyInterval(() => {
       const label = labels[step]
-      if (!label) {
-        clearInterval(timer)
-        return
-      }
       const host = root.current as unknown as HTMLElement | null
       const found = (step === 0 ? host : document)?.querySelector<HTMLElement>(
         `[aria-label="${label}"]`,
       )
-      if (found) {
-        found.click()
-        step += 1
-      }
+      if (!found) return false
+      found.click()
+      step += 1
+      return step >= labels.length
     }, 60)
-    return () => clearInterval(timer)
   }, [labels])
   return root
 }

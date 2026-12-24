@@ -151,6 +151,42 @@ describe('linkedTextParts', () => {
     expect(linkedTextParts(text)).toEqual(words(text))
   })
 
+  it.each([
+    ['localhost', 'Open http://localhost:1455/auth/callback to finish.'],
+    ['localhost in capitals', 'https://LOCALHOST/ready'],
+    ['localhost with its closing dot', '(http://localhost.:3000)'],
+    ['a name under localhost', 'See http://app.localhost:5173/, then sign in'],
+    ['127.0.0.1', 'Listening on http://127.0.0.1:8976.'],
+    ['another 127 address', 'http://127.8.4.2/status'],
+    ['a shortened 127 address', 'Nothing answers at http://127.1:3000/'],
+    ['127.0.0.1 as one number', 'http://2130706433/'],
+    ['[::1]', 'Reach http://[::1]:8080/status first'],
+    ['[::1] in full', 'http://[0:0:0:0:0:0:0:1]'],
+    ['localhost behind a sign-in part', 'http://example.com@localhost:8080/x'],
+  ])('leaves an address of the device itself in the words: %s', (_, text) => {
+    expect(linkedTextParts(text)).toEqual(words(text))
+    vi.stubGlobal('URL', CaseKeepingReader)
+    expect(linkedTextParts(text)).toEqual(words(text))
+  })
+
+  it.each([
+    ['http://localhost.example/x', 'localhost.example'],
+    ['http://mylocalhost/x', 'mylocalhost'],
+    ['http://127.0.0.1.example/x', '127.0.0.1.example'],
+    ['http://128.0.0.1/x', '128.0.0.1'],
+    ['http://10.127.0.0/x', '10.127.0.0'],
+    ['http://[::1:1]/x', '[::1:1]'],
+    ['http://[2001:db8::1]/x', '[2001:db8::1]'],
+  ])('links an address that only resembles one of the device itself: %s', (url, label) => {
+    expect(linkedTextParts(url)).toEqual([{ kind: 'link', url, label }])
+  })
+
+  it('links the page a sign-in names beside an address of the device itself', () => {
+    expect(
+      linkedTextParts('http://localhost:1455 did not answer: open https://example.com/setup'),
+    ).toEqual([{ kind: 'text', text: 'http://localhost:1455 did not answer: open ' }, SETUP])
+  })
+
   it('links an address whatever the case of its kind and site, named in small letters', () => {
     expect(linkedTextParts('HTTPS://Accounts.Google.com/v3/signin')).toEqual([
       { kind: 'link', url: 'https://accounts.google.com/v3/signin', label: 'accounts.google.com' },

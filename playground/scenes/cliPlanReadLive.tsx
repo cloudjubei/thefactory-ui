@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useApi } from 'thefactory-ui/headless'
 import { CliConfigsProvider, useCliConfigs } from '../../src/headless/contexts/CliConfigsContext'
+import { cliAgentName } from '../../src/headless/utils/cliAgentCardUtils'
+import { expandSteps } from './cliAgentCardSteps'
 import { CliPlanReadFixture, type CliPlanReadSceneState } from './cliPlanReadFixtures'
-import { OnFixtures } from './onFixtures'
+import { Acted, OnFixtures } from './onFixtures'
 
 type ListenedSocket = { onMessage: (message: { data: string }) => void }
 
@@ -31,7 +33,7 @@ function PressedCheckNow({ credentialId }: { credentialId: string }) {
   return null
 }
 
-/** The CLI settings on the fixture of `state`, with Check now pressed on its login. */
+/** The CLI settings on the fixture of `state`, with Check now pressed on its login and that login's card opened. */
 export function CliPlanReadLive({
   state,
   children,
@@ -45,7 +47,7 @@ export function CliPlanReadLive({
       <HearFixture fixture={fixture} />
       <CliConfigsProvider>
         <PressedCheckNow credentialId={fixture.pressed} />
-        {children}
+        <Acted steps={expandSteps([cliAgentName(fixture.pressedCli)])}>{children}</Acted>
       </CliConfigsProvider>
     </OnFixtures>
   )

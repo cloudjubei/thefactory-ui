@@ -8,6 +8,7 @@ import {
   cliPlanWithIncluded,
   cliPlanWithPaidBy,
 } from '../../../headless/utils/cliPlan'
+import { useCommitOnLeave } from '../../../headless/hooks/useCommitOnLeave'
 import { useCliPlanFields, type CliPlanFieldState } from '../../../headless/hooks/useCliPlanFields'
 import { CLI_PLAN_PAID_BY_OPTIONS, CLI_PLAN_TEXT } from '../../../headless/utils/cliPlanConstants'
 import type { CliPlanViewInput } from '../../../headless/utils/cliPlanTypes'
@@ -27,15 +28,23 @@ import type { ProviderBillingLineView } from '../../../headless/utils/providerBi
 import { chipPillStyle, chipPillTextStyle } from '../chips/pillStyles'
 import { ProviderBillingLine } from './ProviderBillingLine'
 
+/** A sign-in's plan and what it costs a month. */
+export function CliPlanChip(input: CliPlanViewInput) {
+  const { theme } = useNativeTheme()
+  return (
+    <View style={chipPillStyle(theme)}>
+      <Text style={chipPillTextStyle(theme)}>{cliPlanView(input).chip}</Text>
+    </View>
+  )
+}
+
 /** The plan chip and this month's use, beside a sign-in's name. */
 export function CliPlanSummary(input: CliPlanViewInput) {
   const { theme } = useNativeTheme()
   const view = cliPlanView(input)
   return (
     <>
-      <View style={chipPillStyle(theme)}>
-        <Text style={chipPillTextStyle(theme)}>{view.chip}</Text>
-      </View>
+      <CliPlanChip {...input} />
       {view.used ? (
         <Text style={{ fontSize: 12, color: theme.text.secondary }}>{view.used}</Text>
       ) : null}
@@ -115,6 +124,12 @@ export function CliPlanPanel({
     setIncludedRefused(next === null)
     if (next && next !== current) onChange(next)
   }
+  useCommitOnLeave(() => {
+    if (plan && included !== view.included) commitIncluded(plan)
+    for (const field of [fields.since, fields.renewDay, fields.endsOn, fields.resumesOn]) {
+      field.commit()
+    }
+  })
   return (
     <View style={{ gap: nativeSpace[4] }}>
       {view.offer && onCoverFrom ? (
@@ -130,7 +145,11 @@ export function CliPlanPanel({
         >
           <Text style={{ fontSize: 13, color: theme.text.primary }}>{view.offer.text}</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: nativeSpace[3] }}>
-            <Button size="sm" onPress={() => onCoverFrom(view.offer!.coverFrom)}>
+            <Button
+              size="sm"
+              style={{ minHeight: 44 }}
+              onPress={() => onCoverFrom(view.offer!.coverFrom)}
+            >
               {view.offer.button}
             </Button>
             <Text style={{ fontSize: 12, color: theme.text.secondary }}>
@@ -223,7 +242,7 @@ export function CliPlanPanel({
       ) : null}
       {plan && view.canEnd && !fields.endOpen ? (
         <View style={{ alignSelf: 'flex-start' }}>
-          <Button size="sm" variant="outline" onPress={fields.openEnd}>
+          <Button size="sm" variant="outline" style={{ minHeight: 44 }} onPress={fields.openEnd}>
             {CLI_PLAN_TEXT.pauseOrEnd}
           </Button>
         </View>
@@ -253,7 +272,13 @@ export function CliPlanPanel({
             <Text style={{ fontSize: 12, color: theme.text.secondary }}>{view.provider.text}</Text>
             {view.provider.canPull && onPull ? (
               <View style={{ alignSelf: 'flex-start' }}>
-                <Button size="sm" variant="outline" loading={pulling} onPress={onPull}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  style={{ minHeight: 44 }}
+                  loading={pulling}
+                  onPress={onPull}
+                >
                   {CLI_PLAN_TEXT.pullNow}
                 </Button>
               </View>

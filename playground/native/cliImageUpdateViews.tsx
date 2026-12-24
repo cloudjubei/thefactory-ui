@@ -6,6 +6,7 @@ import {
   cliImageUpdateRoutes,
   type CliImageUpdateSceneState,
 } from '../scenes/cliImageUpdateFixtures'
+import { expandSteps } from '../scenes/cliAgentCardSteps'
 import { CliImageUpdateLive } from '../scenes/cliImageUpdateLive'
 import { Acted, OnFixtures } from '../scenes/onFixtures'
 import type { NativeView } from './views'
@@ -18,6 +19,8 @@ const STATES: readonly CliImageUpdateSceneState[] = [
   'failed',
   'start-failed',
 ]
+
+const OPENED = expandSteps(['Claude Code', 'Cursor Agent'])
 
 function Phone({ state }: { state: CliImageUpdateSceneState }) {
   const { theme } = useNativeTheme()
@@ -33,11 +36,9 @@ function Phone({ state }: { state: CliImageUpdateSceneState }) {
   )
   const body = (
     <CliConfigsProvider>
-      {state === 'start-failed' ? (
-        <Acted steps={[{ press: 'Update to 1.1.0' }]}>{form}</Acted>
-      ) : (
-        form
-      )}
+      <Acted steps={state === 'start-failed' ? [...OPENED, { press: 'Update to 1.1.0' }] : OPENED}>
+        {form}
+      </Acted>
     </CliConfigsProvider>
   )
   if (state === 'available') {

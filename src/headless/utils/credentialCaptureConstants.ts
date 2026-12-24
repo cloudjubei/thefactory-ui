@@ -230,6 +230,7 @@ export const CREDENTIAL_CAPTURE_FIELDS: Record<
         { value: 'claude-code', label: 'Claude Code' },
         { value: 'cursor-agent', label: 'Cursor Agent' },
         { value: 'codex', label: 'Codex' },
+        { value: 'antigravity', label: 'Antigravity' },
       ],
     },
     {

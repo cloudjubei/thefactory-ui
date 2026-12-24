@@ -1,11 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef } from 'react'
 import { ScrollView, Text, View } from 'react-native'
 
-import {
-  cliImageBuildLog,
-  cliImageBuildSteps,
-  formatBuildElapsed,
-} from '../../../headless/utils/cliImageView'
+import { useBuildElapsed } from '../../../headless/hooks/useBuildElapsed'
+import { CLI_AGENT_CARD_TEXT } from '../../../headless/utils/cliAgentCardConstants'
+import { cliImageBuildLog, cliImageBuildSteps } from '../../../headless/utils/cliImageView'
 import { CLI_IMAGE_LOG_WAITING } from '../../../headless/utils/cliImageViewConstants'
 import type { CliImageBuild } from '../../../headless/utils/cliImageViewTypes'
 import Spinner from '../../primitives/Spinner'
@@ -19,6 +17,8 @@ export type CliImageBuildProgressProps = {
   cliName: string
   update: CliImageBuild
   output: string | undefined
+  /** Epoch ms the running time is read against; the clock's when left out. */
+  now?: number
 }
 
 /**
@@ -26,13 +26,14 @@ export type CliImageBuildProgressProps = {
  * current stage, running time and streamed docker output, kept scrolled to
  * the newest line unless the reader scrolls up.
  */
-export function CliImageBuildProgress({ cliName, update, output }: CliImageBuildProgressProps) {
+export function CliImageBuildProgress({
+  cliName,
+  update,
+  output,
+  now,
+}: CliImageBuildProgressProps) {
   const { theme, status } = useNativeTheme()
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(id)
-  }, [])
+  const elapsed = useBuildElapsed(update.startedAt, now)
 
   const steps = useMemo(() => cliImageBuildSteps(update.phase), [update.phase])
   const visibleLog = useMemo(
@@ -65,10 +66,10 @@ export function CliImageBuildProgress({ cliName, update, output }: CliImageBuild
         }}
       >
         <Text style={{ flex: 1, fontSize: 12, fontWeight: '500', color: theme.text.primary }}>
-          Updating {cliName} to {update.targetVersion}
+          {CLI_AGENT_CARD_TEXT.updatingTo(cliName, update.targetVersion)}
         </Text>
         <Text style={{ fontSize: 12, fontVariant: ['tabular-nums'], color: theme.text.secondary }}>
-          {formatBuildElapsed(now - Date.parse(update.startedAt))}
+          {elapsed}
         </Text>
       </View>
 

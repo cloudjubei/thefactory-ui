@@ -11,6 +11,7 @@ import {
 } from './agentPauseFixtures'
 import { Click } from './clickOnce'
 import { OnFixtures } from './onFixtures'
+import { busyTimeout } from './pageBusy'
 
 type ListenedSocket = { onMessage: (message: { data: string }) => void }
 
@@ -18,7 +19,7 @@ type ListenedSocket = { onMessage: (message: { data: string }) => void }
 function BackLater({ children }: { children: ReactNode }) {
   const { ws } = useApi()
   useEffect(() => {
-    const timer = window.setTimeout(() => {
+    return busyTimeout(() => {
       const socket = ws as unknown as ListenedSocket
       socket.onMessage({
         data: JSON.stringify({
@@ -27,7 +28,6 @@ function BackLater({ children }: { children: ReactNode }) {
         }),
       })
     }, 600)
-    return () => window.clearTimeout(timer)
   }, [ws])
   return children
 }

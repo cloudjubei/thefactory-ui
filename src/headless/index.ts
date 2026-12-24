@@ -7916,3 +7916,21 @@ export type {
   TakeTogetherTicket,
   TakeTogetherView,
 } from './utils/ticketTakeTogetherTypes'
+export { CLI_AGENT_CARD_TEXT, CLI_AGENT_NAMES } from './utils/cliAgentCardConstants'
+export {
+  cliAgentCardNotice,
+  cliAgentCardOpen,
+  cliAgentName,
+  cliLoginLineView,
+  withCliAgentCardOpen,
+} from './utils/cliAgentCardUtils'
+export type {
+  CliAgentCardNotice,
+  CliAgentCardNoticeContext,
+  CliLoginLineContext,
+  CliLoginLineLogin,
+  CliLoginLineView,
+} from './utils/cliAgentCardTypes'
+export { useCliAgentCardsOpen, type UseCliAgentCardsOpen } from './hooks/useCliAgentCardsOpen'
+export { useBuildElapsed } from './hooks/useBuildElapsed'
+export { useCommitOnLeave } from './hooks/useCommitOnLeave'

@@ -36,6 +36,7 @@ import {
 import type { Scene } from '../showcase/types'
 import { Click, Drive, type DriveStep } from './clickOnce'
 import { OnFixtures, type FixtureRoutes } from './onFixtures'
+import { busyInterval } from './pageBusy'
 
 const noop = () => {}
 
@@ -209,15 +210,14 @@ function PressHeld({ label, children }: { label: string | undefined; children: R
   const [host, setHost] = useState<HTMLDivElement | null>(null)
   useEffect(() => {
     if (!host || !label) return undefined
-    const timer = setInterval(() => {
+    return busyInterval(() => {
       const found = [...host.querySelectorAll('button[aria-disabled="true"]')].find(
         (el) => el.textContent === label,
       )
-      if (!found) return
+      if (!found) return false
       ;(found as HTMLElement).click()
-      clearInterval(timer)
+      return true
     }, 50)
-    return () => clearInterval(timer)
   }, [host, label])
   return <div ref={setHost}>{children}</div>
 }

@@ -90,6 +90,8 @@ export type UserPreferences = {
   groupStoriesListView?: GroupStoryListView
   /** The groups whose Tickets tab shows only the person's own tickets (Mine), by group id. */
   groupTicketsOnlyMine?: Record<string, boolean>
+  /** The CLI agent cards open in Settings, by CLI id; every other card is collapsed. */
+  openCliAgentCards?: Record<string, boolean>
   /**
    * Syntax-highlight theme applied to `<Code>` blocks (tool call args /
    * results, dynamic context, etc.). Independent of the overall app

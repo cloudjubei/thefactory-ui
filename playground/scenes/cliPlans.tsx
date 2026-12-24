@@ -5,9 +5,10 @@ import {
   CLI_PLAN_STATES,
   CLI_PLAN_TODAY,
   cliPlanRoutes,
+  cliPlanSteps,
   type CliPlanState,
 } from './cliPlanFixtures'
-import { OnFixtures } from './onFixtures'
+import { Acted, OnFixtures } from './onFixtures'
 
 const noop = () => {}
 
@@ -16,9 +17,11 @@ function Settings({ state }: { state: CliPlanState }) {
   return (
     <OnFixtures routes={cliPlanRoutes(state)}>
       <CliConfigsProvider>
-        <div className="w-full max-w-[1000px]">
-          <CliConfigForm today={CLI_PLAN_TODAY} onOpenProviderBilling={noop} />
-        </div>
+        <Acted steps={cliPlanSteps(state)}>
+          <div className="w-full max-w-[1000px]">
+            <CliConfigForm today={CLI_PLAN_TODAY} onOpenProviderBilling={noop} />
+          </div>
+        </Acted>
       </CliConfigsProvider>
     </OnFixtures>
   )
@@ -36,7 +39,7 @@ export const CLI_PLAN_SCENES: Scene[] = [
       id: state.id,
       title: state.title,
       description: state.description,
-      render: () => <Settings state={state} />,
+      render: () => <Settings key={state.id} state={state} />,
     })),
   },
 ]

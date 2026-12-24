@@ -26,6 +26,7 @@ import {
   attachmentScenePicturePath,
 } from './attachmentPointingFixtures'
 import type { FixtureRoutes } from './onFixtures'
+import { busyWhile } from './pageBusy'
 
 const PAGE_SCALE = 2
 const TILE_PAGE_SCALE = 1.5
@@ -229,7 +230,7 @@ export function useAttachmentScenePictures(): AttachmentScenePictures | null {
   const [pictures, setPictures] = useState<AttachmentScenePictures | null>(null)
   useEffect(() => {
     let live = true
-    loadAttachmentScenePictures().then(
+    busyWhile(loadAttachmentScenePictures()).then(
       (made) => live && setPictures(made),
       () => {},
     )

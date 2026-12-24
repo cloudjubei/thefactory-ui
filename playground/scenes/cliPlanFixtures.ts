@@ -1,7 +1,9 @@
 import type { CliPlan, UsageViewPlan } from 'thefactory-tools/types'
 
 import type { ProviderBillingRow } from '../../src/headless/utils/providerBillingTypes'
-import type { FixtureRoutes } from './onFixtures'
+import { cliAgentName } from '../../src/headless/utils/cliAgentCardUtils'
+import { expandSteps } from './cliAgentCardSteps'
+import type { FixtureRoutes, SceneStep } from './onFixtures'
 import { USAGE_MONTH, usageFixtureView } from './usagePageFixtures'
 
 const M = 1_000_000
@@ -217,6 +219,11 @@ export const CLI_PLAN_STATES: readonly CliPlanState[] = [
     signIns: [CLAUDE_ULTRA, CODEX_FREE, { ...CURSOR_TEAMS, pulled: true }],
   },
 ]
+
+/** Opens the card of every CLI a state lists: a plan's fields show in the open card. */
+export function cliPlanSteps({ signIns }: CliPlanState): SceneStep[] {
+  return expandSteps([...new Set(signIns.map((signIn) => cliAgentName(signIn.cli)))])
+}
 
 const STAMP = `${CLI_PLAN_TODAY}T09:00:00.000Z`
 
