@@ -1676,6 +1676,7 @@ export type {
   CliLedgerPlacement,
   CliLedgerReconcileSummary,
   CliLedgerWriteSummary,
+  CliLoginSignInFailure,
   CliModelAuthMode,
   CliModelTokens,
   CliNativeSessionDispatch,

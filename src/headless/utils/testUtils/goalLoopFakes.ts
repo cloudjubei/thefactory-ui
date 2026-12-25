@@ -33,18 +33,20 @@ export const goalRound = (n: number, over: Partial<GoalRoundView> = {}): GoalRou
   unstable: [],
   shownFirst: [],
   review: { approved: true, text: 'General.' },
+  broughtIn: false,
   from: 'a0',
   commit: `c${n}`,
   ...over,
 })
 
-/** Kept from 20 to 17, dropped, kept to 15 in a new batch, then void: three days of work. */
+/** Kept from 20 to 17 and signed off, dropped, kept to 15 in a new batch, then void: three days of work. */
 export const GOAL_ROUNDS: readonly GoalRoundView[] = [
   goalRound(1, {
     result: 'kept',
     after: 17,
     why: '3 fewer failing',
     repaired: ['test/a.test.ts › names a caller', 'b', 'c'],
+    broughtIn: true,
   }),
   goalRound(2, { before: 17, after: 17, from: 'c1' }),
   goalRound(3, {

@@ -81,8 +81,10 @@ describe('an action shown before the backend answered', () => {
     for (const loop of [goalLoopAtWork(), goalLoopAtSignOff()]) expect(after(loop, goOn)).toBe(loop)
   })
 
-  it('approve goes on, or reaches the target', () => {
-    expect(after(goalLoopAtSignOff(), signOff())).toMatchObject({ state: 'working', now: 15 })
+  it('approve goes on, or reaches the target, with what was signed off in the project', () => {
+    const next = after(goalLoopAtSignOff(), signOff())
+    expect(next).toMatchObject({ state: 'working', now: 15 })
+    expect(next.rounds.map((round) => round.broughtIn)).toEqual([true, false, true, false])
     expect(after(goalLoopAtSignOff({ target: 15 }), signOff()).state).toBe('reached')
   })
 
@@ -92,6 +94,7 @@ describe('an action shown before the backend answered', () => {
     expect(resultOf(next, 3)).toMatchObject({
       result: 'dropped',
       why: 'rejected by you: Wrong direction',
+      broughtIn: false,
     })
     const wordless = after(goalLoopAtSignOff(), signOff({ choice: 'reject' }))
     expect(resultOf(wordless, 3)!.why).toBe('rejected by you')

@@ -23,6 +23,14 @@ function takenOff(loop: GoalLoopView, rounds: readonly number[], why: string): G
   }
 }
 
+/** The kept rounds of these numbers in the project. */
+const broughtIn = (loop: GoalLoopView, rounds: readonly number[]): GoalLoopView => ({
+  ...loop,
+  rounds: loop.rounds.map((r) =>
+    rounds.includes(r.n) && r.result === 'kept' ? { ...r, broughtIn: true } : r,
+  ),
+})
+
 /** The steps of a round dropped where it stood: it has its verdict, and was not measured. */
 const droppedSteps = (steps: GoalRoundView['steps']): GoalRoundView['steps'] =>
   steps.map((step, at) => {
@@ -79,7 +87,7 @@ export function applyGoalLoopAction(
       if (action.choice === 'reject') {
         return goingOn(takenOff(loop, pack.rounds, signOff.rejectedWhy(action.note)))
       }
-      const next = goingOn(loop)
+      const next = goingOn(broughtIn(loop, pack.rounds))
       return pack.after <= loop.target ? { ...next, state: 'reached' } : next
     }
   }

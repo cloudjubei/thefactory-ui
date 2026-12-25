@@ -440,38 +440,20 @@ function evidenceOf(round: GoalRoundView): GoalRoundEvidence {
   }
 }
 
-const { ended: ENDED } = GOAL_LOOP_TEXT
-const [GOAL_CHANGED = ''] = ENDED.goalChanged(['\n']).split('\n')
-
 /**
- * Whether a kept round is in the project already. A loop's answer does not say
- * so of a round: a batch after it, a reached target, an empty budget, an end by
- * its own limit and a checkout that did not follow an approved change each mean
- * that its own batch was signed off. A loop that ended because its goal changed
- * brought nothing more in.
+ * Whether an approved batch may be on its way into the project: between two
+ * rounds, or held up there by the host. The answer does not tell that from a
+ * batch not yet confirmed.
  */
-function isSignedOff(loop: GoalLoopView, round: GoalRoundView): boolean {
-  const { state, line = '' } = loop
-  if (state === 'reached' || state === 'budget' || isPartlyIn(loop)) return true
-  if (state === 'ended' && line !== ENDED.specChanged && !line.startsWith(GOAL_CHANGED)) return true
-  return loop.rounds.some((other) => other.batch > round.batch)
-}
+const mayBeComingIn = ({ rounds, state, waits }: GoalLoopView): boolean =>
+  rounds.every((round) => round.result) && (state === 'working' || waits?.kind === 'host-fault')
 
-/**
- * Whether the batch at work is surely not signed off: it waits for that now, or
- * its last round is still open or ended with the loop's stop. Without either, the
- * answer does not tell a batch just approved from one not yet confirmed.
- */
-function isUnsigned({ rounds, state, waits }: GoalLoopView): boolean {
-  const last = rounds.reduce<GoalRoundView | undefined>(
-    (a, b) => (a && a.n > b.n ? a : b),
-    undefined,
-  )
-  return (
-    waits?.signOff !== undefined ||
-    (last !== undefined && !last.result) ||
-    (state === 'stopped' && last?.why === COPY.stop.roundWhy)
-  )
+/** What is said of a round that ended: whether it was taken off, or its work is in the project. */
+function noteOf(loop: GoalLoopView, round: GoalRoundView): string {
+  const { round: words } = COPY
+  if (round.result !== 'kept') return words.takenOff
+  if (round.broughtIn) return words.signedOff
+  return mayBeComingIn(loop) ? words.kept : words.keptOnly
 }
 
 /** One ended round, opened. Absent for one that is not there or still at work. Pure. */
@@ -511,14 +493,7 @@ export function goalRoundPanel(loop: GoalLoopView, n: number): GoalRoundPanel | 
     duration: goalDuration(endOf(round) - round.startedAt),
     costUsd: round.costUsd,
     cost: goalCost(round.costUsd),
-    note:
-      round.result !== 'kept'
-        ? words.takenOff
-        : isSignedOff(loop, round)
-          ? words.signedOff
-          : isUnsigned(loop)
-            ? words.keptOnly
-            : words.kept,
+    note: noteOf(loop, round),
     ...(earlier ? { earlier: earlier.n } : {}),
     ...(later ? { later: later.n } : {}),
   }

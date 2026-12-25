@@ -71,7 +71,8 @@ describe('FakeGoalLoops', () => {
     fake.signOff(ID, { ...VIA, choice: 'approve', commit }, refuse)
     expect(loop()).toMatchObject({ state: 'working', now: 12, live: { round: 16, step: 'Build' } })
     expect(loop()).not.toHaveProperty('waits')
-    expect(loop().rounds.at(-1)).toMatchObject({ n: 16, batch: 4 })
+    expect(loop().rounds.at(-1)).toMatchObject({ n: 16, batch: 4, broughtIn: false })
+    for (const round of loop().rounds) expect(round.broughtIn).toBe(round.result === 'kept')
     expect(() => fake.signOff(ID, { ...VIA, choice: 'approve', commit }, refuse)).toThrow(/^409 /)
   })
 

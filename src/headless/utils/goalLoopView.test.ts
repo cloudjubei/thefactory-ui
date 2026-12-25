@@ -211,7 +211,8 @@ describe('the banner', () => {
 
   it('says when the work is in the project and only the checkout did not follow', () => {
     const text = GOAL_LOOP_TEXT.wait.partlyBroughtIn('error: unable to unlink a.ts')
-    const loop = waiting('host-fault', text)
+    const rounds = GOAL_ROUNDS.map((round) => ({ ...round, broughtIn: round.result === 'kept' }))
+    const loop = waiting('host-fault', text, { rounds })
     expect(page(loop).banner).toEqual({
       kind: 'fault',
       tone: 'stuck',
@@ -430,40 +431,32 @@ describe('a round opened', () => {
     expect(panel.note).toBe(GOAL_LOOP_COPY.round.takenOff)
   })
 
-  it('says a kept round is in the project only once its batch was signed off', () => {
-    const note = (loop: GoalLoopView) => goalRoundPanel(loop, 3)!.note
-    const { signedOff, keptOnly, kept } = GOAL_LOOP_COPY.round
-    expect(note(goalLoopAtSignOff())).toBe(keptOnly)
-    expect(note(goalLoopAtWork())).toBe(keptOnly)
-    const stoppedRound = goalRound(5, { batch: 2, why: GOAL_LOOP_TEXT.round.stopped })
-    expect(note(goalLoop({ state: 'stopped', rounds: [...GOAL_ROUNDS, stoppedRound] }))).toBe(
-      keptOnly,
-    )
-    expect(note(goalLoop({ state: 'reached' }))).toBe(signedOff)
-    expect(note(goalLoop({ state: 'budget' }))).toBe(signedOff)
-    const { ended } = GOAL_LOOP_TEXT
-    const over = (line: string) => note(goalLoop({ state: 'ended', line }))
-    expect(over(ended.noKeep(3))).toBe(signedOff)
-    expect(over(ended.goalChanged(['test/a.test.ts']))).toBe(kept)
-    expect(over(ended.specChanged)).toBe(kept)
-    const next = goalRound(5, { batch: 3, result: undefined })
-    expect(note(goalLoop({ rounds: [...GOAL_ROUNDS, next] }))).toBe(signedOff)
+  it('says a kept round is in the project once its batch was brought in, whatever the loop does now', () => {
+    const { signedOff, keptOnly } = GOAL_LOOP_COPY.round
+    const broughtIn = GOAL_ROUNDS.map((round) => ({ ...round, broughtIn: round.n === 3 }))
+    const stopped = goalLoop({ state: 'stopped', line: GOAL_LOOP_TEXT.ended.stopped })
+    const ended = goalLoop({ state: 'ended', line: GOAL_LOOP_TEXT.ended.specChanged })
+    const { rounds: atWork } = goalLoopAtWork()
+    for (const loop of [goalLoopAtSignOff(), goalLoopAtWork(), stopped, ended]) {
+      expect(goalRoundPanel(loop, 3)!.note).toBe(keptOnly)
+      const rounds = [...broughtIn, ...(loop.live ? atWork.slice(-1) : [])]
+      expect(goalRoundPanel({ ...loop, rounds }, 3)!.note).toBe(signedOff)
+    }
   })
 
-  it('claims no missing sign-off of a kept round where the answer does not say', () => {
+  it('says so right after an approval, and claims no missing sign-off while one may be coming in', () => {
     const note = (loop: GoalLoopView) => goalRoundPanel(loop, 3)!.note
-    const { kept } = GOAL_LOOP_COPY.round
+    const { signedOff, kept, keptOnly } = GOAL_LOOP_COPY.round
     const approved = applyGoalLoopAction(
       goalLoopAtSignOff(),
       { kind: 'sign-off', loopId: 'loop-1', choice: 'approve', commit: 'whole1' },
       GOAL_NOW,
     )
     expect(approved.state).toBe('working')
-    expect(note(approved)).toBe(kept)
-    expect(note(goalLoop({ state: 'stopped' }))).toBe(kept)
+    expect(note(approved)).toBe(signedOff)
+    expect(note(goalLoop())).toBe(kept)
     expect(note(waiting('host-fault', 'x'))).toBe(kept)
-    const stoppedRound = goalRound(5, { batch: 2, why: GOAL_LOOP_TEXT.round.stopped })
-    expect(note(goalLoop({ rounds: [...GOAL_ROUNDS, stoppedRound] }))).toBe(kept)
+    expect(note(waiting('host-fault', 'x', { rounds: goalLoopAtWork().rounds }))).toBe(keptOnly)
   })
 
   it('opens neither a round at work nor one that is not there', () => {

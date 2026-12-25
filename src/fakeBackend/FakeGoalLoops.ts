@@ -16,6 +16,7 @@ import {
 } from './fixtures/goalLoopConstants'
 import {
   fakeFreshGoalLoop,
+  fakeGoalBatchBroughtIn,
   fakeGoalBatchTakenOff,
   fakeGoalLoopDiffOf,
   fakeGoalLoopScene,
@@ -190,8 +191,9 @@ export class FakeGoalLoops {
       const why = TEXT.rejected(body.note?.trim())
       return this._put(this._nextRound(fakeGoalBatchTakenOff(loop, why)))
     }
-    if (pack.after > loop.target) return this._put(this._nextRound(loop))
-    const { waits: _waits, ...rest } = loop
+    const signedOff = fakeGoalBatchBroughtIn(loop)
+    if (pack.after > loop.target) return this._put(this._nextRound(signedOff))
+    const { waits: _waits, ...rest } = signedOff
     return this._put({ ...rest, state: 'reached', line: TEXT.endedTarget })
   }
 

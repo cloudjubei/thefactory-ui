@@ -158,6 +158,16 @@ describe('the sample goal loop', () => {
     }
   })
 
+  it('has every kept round of a signed-off batch in the project, and nothing else', () => {
+    const isLastIn = ['budget', 'reached', 'ended', 'checkout-behind']
+    for (const scene of WITH_LOOP) {
+      const { rounds } = loopOf(scene)
+      const open = isLastIn.includes(scene) ? Infinity : rounds.at(-1)!.batch
+      for (const { n, batch, result, broughtIn } of rounds)
+        expect(broughtIn, `${scene}, round ${n}`).toBe(result === 'kept' && batch < open)
+    }
+  })
+
   it('says of the last kept round whether it is in the project', () => {
     const note = (scene: FakeGoalLoopSceneId) => goalRoundPanel(loopOf(scene), 15)!.note
     const { signedOff, keptOnly } = GOAL_LOOP_COPY.round

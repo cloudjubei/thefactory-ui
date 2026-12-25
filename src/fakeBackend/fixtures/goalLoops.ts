@@ -290,6 +290,17 @@ export function fakeGoalLoopStopped(loop: GoalLoopView, now: number): GoalLoopVi
   }
 }
 
+/** A loop with the kept rounds of its newest batch signed off and in the project. */
+export function fakeGoalBatchBroughtIn(loop: GoalLoopView): GoalLoopView {
+  const batch = Math.max(...loop.rounds.map((round) => round.batch))
+  return {
+    ...loop,
+    rounds: loop.rounds.map((round) =>
+      round.batch === batch && round.result === 'kept' ? { ...round, broughtIn: true } : round,
+    ),
+  }
+}
+
 /** A loop with the kept rounds of its newest batch taken off, back at the number the batch began with. */
 export function fakeGoalBatchTakenOff(loop: GoalLoopView, why: string): GoalLoopView {
   const batch = Math.max(...loop.rounds.map((round) => round.batch))
@@ -344,6 +355,7 @@ function sampleRounds(scene: FakeGoalLoopSceneId, now: number): GoalRoundView[] 
             },
           }
         : {}),
+      broughtIn: sample.result === 'kept' && batchOf(scene, n) < batchOf(scene, samples.length),
       from: keptBefore(rounds, n),
       ...(sample.reached === 'Build' ? {} : { commit: fakeGoalCommit(n) }),
     })
@@ -395,6 +407,7 @@ export function fakeGoalLoopWithRound(
         lost: [],
         unstable: [],
         shownFirst: [],
+        broughtIn: false,
         from: keptBefore(loop.rounds, n),
       },
     ],
@@ -541,16 +554,16 @@ function sceneLoop(scene: FakeGoalLoopSceneId, projectId: string, now: number): 
     }
     case 'budget':
       return {
-        ...base,
+        ...fakeGoalBatchBroughtIn(base),
         state: 'budget',
         budgetUsd: Math.ceil(spentUsd / 10) * 10,
         line: TEXT.waitBudget,
         waits: { kind: 'budget', text: TEXT.waitBudget, since },
       }
     case 'reached':
-      return { ...base, state: 'reached', line: TEXT.endedTarget }
+      return { ...fakeGoalBatchBroughtIn(base), state: 'reached', line: TEXT.endedTarget }
     case 'ended':
-      return { ...base, state: 'ended', line: TEXT.endedNoKeep(3) }
+      return { ...fakeGoalBatchBroughtIn(base), state: 'ended', line: TEXT.endedNoKeep(3) }
     case 'stopped':
       return fakeGoalLoopStopped(fakeGoalLoopWithRound(base, 3, measuring), now)
     case 'host-fault': {
@@ -575,7 +588,7 @@ function sceneLoop(scene: FakeGoalLoopSceneId, projectId: string, now: number): 
       }
     case 'checkout-behind':
       return {
-        ...base,
+        ...fakeGoalBatchBroughtIn(base),
         state: 'needs',
         line: CHECKOUT_BEHIND,
         waits: { kind: 'host-fault', text: CHECKOUT_BEHIND, since },

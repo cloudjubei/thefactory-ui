@@ -9063,6 +9063,11 @@ export type CliPlanUsageRead =
       reason: string
     }
 
+export type CliLoginSignInFailure = {
+  reason: string
+  cause: string
+}
+
 export type CliAgentAuthExpiredPayload = {
   cli: CliTool
   message: string
@@ -18472,6 +18477,7 @@ export type GoalRoundView = {
     approved: boolean
     text: string
   }
+  broughtIn: boolean
   from: string
   commit?: string
 }
@@ -32820,6 +32826,7 @@ export type ProjectIdKeyedLocationKind =
   | 'chatMessageLog'
   | 'cliRuns'
   | 'processRuns'
+  | 'goalLoops'
   | 'reviewEvidence'
   | 'runDiagnostics'
   | 'projectChecks'
@@ -67264,71 +67271,79 @@ export type ResumeProcessRunErrors = {
     credentialId?: string
   }
   /**
-   * The answer named a stop that is no longer there, so nothing was done with it: already answered another way, or stopped again since. `run` is the run as it is now; absent for a decision on a group run. The same answer sent again for the stop it settled is not refused.
+   * Default Response
    */
-  409: {
-    /**
-     * Why, in a sentence a person reads.
-     */
-    error: string
-    code: 'stop-moved-on'
-    run?: ProcessRun & {
-      agentPause?: {
-        stepId: string
+  409:
+    | {
         /**
-         * The attempt of the step whose agent paused.
+         * Why, in a sentence a person reads.
          */
-        entryId: string
-        runner: 'cli' | 'api'
-        /**
-         * `asleep`: the computer slept under it; `cli-stopped`: its CLI stopped, saying why; `host-lost`: the host lost track of it.
-         */
-        cause: 'asleep' | 'cli-stopped' | 'host-lost'
-        /**
-         * Why it paused, in a sentence a person reads.
-         */
-        reason: string
-        since: number
-        /**
-         * Whether its session can be carried on.
-         */
-        canResume: boolean
-        /**
-         * What a person can do: `resume` (`resumeProcessRunAgentPause`), `retry` (`retryProcessRunAgentPause`), `stop` (`stopProcessRunAgentPause`). The client confirms stop.
-         */
-        actions: Array<'resume' | 'retry' | 'stop'>
+        error: string
+        code: 'stop-moved-on'
+        run?: ProcessRun & {
+          agentPause?: {
+            stepId: string
+            /**
+             * The attempt of the step whose agent paused.
+             */
+            entryId: string
+            runner: 'cli' | 'api'
+            /**
+             * `asleep`: the computer slept under it; `cli-stopped`: its CLI stopped, saying why; `host-lost`: the host lost track of it.
+             */
+            cause: 'asleep' | 'cli-stopped' | 'host-lost'
+            /**
+             * Why it paused, in a sentence a person reads.
+             */
+            reason: string
+            since: number
+            /**
+             * Whether its session can be carried on.
+             */
+            canResume: boolean
+            /**
+             * What a person can do: `resume` (`resumeProcessRunAgentPause`), `retry` (`retryProcessRunAgentPause`), `stop` (`stopProcessRunAgentPause`). The client confirms stop.
+             */
+            actions: Array<'resume' | 'retry' | 'stop'>
+          }
+          /**
+           * At a stop on a step: the later steps a person who finished it themselves may move the run to (`finishProcessRunStepByHand`).
+           */
+          handFinishTargets?: Array<ProcessHandFinishTarget>
+          networkWait?: {
+            stepId: string
+            /**
+             * When the network was first found down (epoch ms).
+             */
+            since: number
+            /**
+             * When its agent is tried next (epoch ms).
+             */
+            nextTryAt: number
+            /**
+             * The line a person reads: since when, and the next try.
+             */
+            summary: string
+          }
+          managerBudget?: {
+            limits: ProcessManagerLimits
+            used: ProcessManagerLimits
+            exhausted?: 'turns' | 'spendUsd' | 'wallClockMs' | 'questions'
+            compact: boolean
+          }
+          /**
+           * On a top-level run: the waits its manager keeps — what each waits for, why, since when, and a condition’s newest reading (`unknown` while it cannot be read). None ever expires.
+           */
+          managerWaits?: Array<ProcessManagerWait>
+        }
       }
-      /**
-       * At a stop on a step: the later steps a person who finished it themselves may move the run to (`finishProcessRunStepByHand`).
-       */
-      handFinishTargets?: Array<ProcessHandFinishTarget>
-      networkWait?: {
-        stepId: string
-        /**
-         * When the network was first found down (epoch ms).
-         */
-        since: number
-        /**
-         * When its agent is tried next (epoch ms).
-         */
-        nextTryAt: number
-        /**
-         * The line a person reads: since when, and the next try.
-         */
-        summary: string
+    | {
+        error: string
+        code?: string
+        requestId?: string
+        reason?: 're-authorize'
+        credentialId?: string
       }
-      managerBudget?: {
-        limits: ProcessManagerLimits
-        used: ProcessManagerLimits
-        exhausted?: 'turns' | 'spendUsd' | 'wallClockMs' | 'questions'
-        compact: boolean
-      }
-      /**
-       * On a top-level run: the waits its manager keeps — what each waits for, why, since when, and a condition’s newest reading (`unknown` while it cannot be read). None ever expires.
-       */
-      managerWaits?: Array<ProcessManagerWait>
-    }
-  }
 }
 
 export type ResumeProcessRunError = ResumeProcessRunErrors[keyof ResumeProcessRunErrors]
@@ -70815,6 +70830,16 @@ export type CancelProcessRunErrors = {
     reason?: 're-authorize'
     credentialId?: string
   }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
 }
 
 export type CancelProcessRunError = CancelProcessRunErrors[keyof CancelProcessRunErrors]
@@ -70889,6 +70914,16 @@ export type ResumeProcessRunAgentPauseErrors = {
     reason?: 're-authorize'
     credentialId?: string
   }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
 }
 
 export type ResumeProcessRunAgentPauseError =
@@ -70943,6 +70978,16 @@ export type RetryProcessRunAgentPauseErrors = {
     reason?: 're-authorize'
     credentialId?: string
   }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
 }
 
 export type RetryProcessRunAgentPauseError =
@@ -70991,6 +71036,16 @@ export type StopProcessRunAgentPauseErrors = {
    * Default Response
    */
   404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
     error: string
     code?: string
     requestId?: string
@@ -80558,6 +80613,10 @@ export type GetGoalLoopErrors = {
     requestId?: string
     reason?: 're-authorize'
     credentialId?: string
+    /**
+     * What the schema found wrong with the request, when it did.
+     */
+    message?: string
   }
   /**
    * Default Response
@@ -80631,6 +80690,10 @@ export type ApproveGoalErrors = {
     requestId?: string
     reason?: 're-authorize'
     credentialId?: string
+    /**
+     * What the schema found wrong with the request, when it did.
+     */
+    message?: string
   }
   /**
    * Default Response
@@ -80722,6 +80785,10 @@ export type StartGoalLoopErrors = {
     requestId?: string
     reason?: 're-authorize'
     credentialId?: string
+    /**
+     * What the schema found wrong with the request, when it did.
+     */
+    message?: string
   }
   /**
    * Default Response
@@ -80790,6 +80857,10 @@ export type StopGoalLoopErrors = {
     requestId?: string
     reason?: 're-authorize'
     credentialId?: string
+    /**
+     * What the schema found wrong with the request, when it did.
+     */
+    message?: string
   }
   /**
    * Default Response
@@ -80858,6 +80929,10 @@ export type ReviveGoalLoopErrors = {
     requestId?: string
     reason?: 're-authorize'
     credentialId?: string
+    /**
+     * What the schema found wrong with the request, when it did.
+     */
+    message?: string
   }
   /**
    * Default Response
@@ -80926,6 +81001,10 @@ export type GoOnGoalLoopErrors = {
     requestId?: string
     reason?: 're-authorize'
     credentialId?: string
+    /**
+     * What the schema found wrong with the request, when it did.
+     */
+    message?: string
   }
   /**
    * Default Response
@@ -80998,6 +81077,10 @@ export type RaiseGoalLoopBudgetErrors = {
     requestId?: string
     reason?: 're-authorize'
     credentialId?: string
+    /**
+     * What the schema found wrong with the request, when it did.
+     */
+    message?: string
   }
   /**
    * Default Response
@@ -81076,6 +81159,10 @@ export type SignOffGoalLoopErrors = {
     requestId?: string
     reason?: 're-authorize'
     credentialId?: string
+    /**
+     * What the schema found wrong with the request, when it did.
+     */
+    message?: string
   }
   /**
    * Default Response
@@ -81139,6 +81226,10 @@ export type NoteGoalLoopLookedErrors = {
     requestId?: string
     reason?: 're-authorize'
     credentialId?: string
+    /**
+     * What the schema found wrong with the request, when it did.
+     */
+    message?: string
   }
   /**
    * Default Response
@@ -95580,6 +95671,16 @@ export type DeleteGitBranchErrors = {
   /**
    * Default Response
    */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
   500: {
     error: string
     code?: string
@@ -99699,6 +99800,16 @@ export type AbortChatCompletionErrors = {
    * Default Response
    */
   404: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
+  /**
+   * Default Response
+   */
+  409: {
     error: string
     code?: string
     requestId?: string
@@ -104399,6 +104510,16 @@ export type AbortCompletionErrors = {
     reason?: 're-authorize'
     credentialId?: string
   }
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
 }
 
 export type AbortCompletionError = AbortCompletionErrors[keyof AbortCompletionErrors]
@@ -105148,6 +105269,16 @@ export type AbortCliAgentRunData = {
 }
 
 export type AbortCliAgentRunErrors = {
+  /**
+   * Default Response
+   */
+  409: {
+    error: string
+    code?: string
+    requestId?: string
+    reason?: 're-authorize'
+    credentialId?: string
+  }
   /**
    * Default Response
    */

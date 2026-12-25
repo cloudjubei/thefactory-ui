@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { GOAL_LOOP_TEXT } from 'thefactory-tools/constants'
 import { client } from '../headless/api/generated/client.gen'
+import type { ReviveGoalLoopErrors } from '../headless/api/generated/types.gen'
 import { GoalLoopStore } from '../headless/hooks/goalLoopStore'
 import { GOAL_LOOP_COPY } from '../headless/utils/goalLoopViewConstants'
 import type { GoalLoopStart } from '../headless/utils/goalLoopViewTypes'
@@ -200,6 +201,19 @@ describe('the Loop tab against the routes', () => {
     refuse({ status: 400, body: { error: 'Bad Request', code: 'FST_ERR_VALIDATION' } })
     expect(await store.revive()).toBe(false)
     expect(store.getState().error).toBe(GOAL_LOOP_COPY.actionFailed)
+  })
+
+  it('says what a schema refused, now that the routes let it through', async () => {
+    const { store, refuse } = await openedOn('stopped')
+    const message = '/decidedVia: Expected union value'
+    const body: ReviveGoalLoopErrors[400] = {
+      error: 'Bad Request',
+      code: 'FST_ERR_VALIDATION',
+      message,
+    }
+    refuse({ status: 400, body })
+    expect(await store.revive()).toBe(false)
+    expect(store.getState().error).toBe(message)
   })
 
   it('says why there is no loop to show, and keeps still when only the look was not noted', async () => {
