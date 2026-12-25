@@ -140,4 +140,17 @@ describe('the Loop tab on a phone', () => {
     },
     30000,
   )
+
+  it('marks the run of a round in the list of runs, and leads back to the loop from its page', async () => {
+    const view = GOAL_LOOP_VIEWS.find((v) => v.id === 'goal-round-run')!
+    render(<>{view.render(new URLSearchParams({ state: 'list' }))}</>)
+    await settled()
+    expect(screen.getAllByText('Loop')).toHaveLength(1)
+    expect(screen.queryByRole('button', { name: 'Back to the loop' })).toBeNull()
+    cleanup()
+
+    render(<>{view.render(new URLSearchParams({ state: 'page' }))}</>)
+    await settled()
+    expect(screen.getByRole('button', { name: 'Back to the loop' })).toBeTruthy()
+  }, 30000)
 })

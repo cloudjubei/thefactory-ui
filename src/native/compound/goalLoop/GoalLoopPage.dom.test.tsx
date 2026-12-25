@@ -1,0 +1,215 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import type { GoalLoopView } from 'thefactory-tools/types'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+vi.mock('react-native', () => vi.importActual('react-native-web'))
+vi.mock('react-native-svg', async () => (await import('./goalLoopTestMocks')).svgMock)
+vi.mock('nativewind', () => ({ useColorScheme: () => ({ colorScheme: 'light' }) }))
+
+import {
+  fakeGoalLoopScene,
+  type FakeGoalLoopSceneId,
+} from '../../../fakeBackend/fixtures/goalLoops'
+import { FAKE_GOAL_LOOP_NOW } from '../../../fakeBackend/fixtures/goalLoopConstants'
+import {
+  goalLoopDashboard,
+  goalLoopStartView,
+  goalRoundPanel,
+  goalRoundRows,
+  type UseGoalLoop,
+} from '../../../headless'
+import { OverlayProvider } from '../../primitives/Overlay'
+import GoalLoopPage, { type GoalLoopPageProps } from './GoalLoopPage'
+
+afterEach(cleanup)
+
+const now = FAKE_GOAL_LOOP_NOW
+const done = () => vi.fn(async () => true)
+const loopOf = (scene: FakeGoalLoopSceneId): GoalLoopView => fakeGoalLoopScene(scene, { now }).loop!
+
+function useLoop(loop: GoalLoopView | undefined, over: Partial<UseGoalLoop> = {}): UseGoalLoop {
+  return {
+    loaded: true,
+    error: null,
+    dismissError: vi.fn(),
+    readAgain: vi.fn(),
+    dashboard: loop && goalLoopDashboard(loop, { now, look: loop.look }),
+    start: {
+      ...goalLoopStartView(fakeGoalLoopScene('none', { now }).goals, { busy: false }),
+      choose: vi.fn(),
+      budget: '',
+      setBudget: vi.fn(),
+      modelChip: {} as UseGoalLoop['start']['modelChip'],
+      canStart: false,
+      go: done(),
+    },
+    chooseNew: vi.fn(),
+    rounds: {
+      ...(loop
+        ? goalRoundRows(loop, { now, look: loop.look, only: 'all', all: false })
+        : { rows: [], meta: '' }),
+      only: 'all',
+      setOnly: vi.fn(),
+      toggleAll: vi.fn(),
+    },
+    panel: undefined,
+    openRound: vi.fn(),
+    openSignOff: vi.fn(),
+    closePanel: vi.fn(),
+    diffOf: () => ({ state: 'reading' }),
+    readDiff: vi.fn(),
+    canApprove: false,
+    tooLarge: undefined,
+    approve: done(),
+    reject: done(),
+    requestStop: vi.fn(),
+    cancelStop: vi.fn(),
+    confirmStop: done(),
+    startAgain: done(),
+    goOn: done(),
+    raiseBudget: done(),
+    ...over,
+  }
+}
+
+const show = (loop: UseGoalLoop, props: Partial<GoalLoopPageProps> = {}) =>
+  render(
+    <OverlayProvider>
+      <GoalLoopPage loop={loop} {...props} />
+    </OverlayProvider>,
+  )
+
+const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+
+describe('GoalLoopPage (native)', () => {
+  it('leads to the round at work and the project’s chat, and offers neither without the host', () => {
+    const onOpenRun = vi.fn()
+    const onAsk = vi.fn()
+    const working = loopOf('working')
+    show(useLoop(working), { onOpenRun, onAsk })
+    press('Open process')
+    press('Ask about this loop')
+    expect(onOpenRun).toHaveBeenCalledWith(working.live!.runId)
+    expect(onAsk).toHaveBeenCalledTimes(1)
+    cleanup()
+
+    show(useLoop(working))
+    expect(screen.queryByText('Open process')).toBeNull()
+    expect(screen.queryByLabelText('Ask about this loop')).toBeNull()
+  })
+
+  it('stops only after it asked', () => {
+    const working = loopOf('working')
+    const calm = useLoop(working)
+    show(calm)
+    press('Stop the loop')
+    expect(calm.requestStop).toHaveBeenCalledTimes(1)
+    expect(calm.confirmStop).not.toHaveBeenCalled()
+    expect(screen.queryByText('Keep going')).toBeNull()
+    cleanup()
+
+    const asked = useLoop(working, {
+      dashboard: goalLoopDashboard(working, { now, stopAsked: true }),
+    })
+    show(asked)
+    press('Keep going')
+    expect(asked.cancelStop).toHaveBeenCalledTimes(1)
+    expect(asked.confirmStop).not.toHaveBeenCalled()
+    press('Stop')
+    expect(asked.confirmStop).toHaveBeenCalledTimes(1)
+  })
+
+  it('starts a stopped loop again where Stop was', () => {
+    const loop = useLoop(loopOf('stopped'))
+    show(loop)
+    expect(screen.queryByLabelText('Stop the loop')).toBeNull()
+    press('Start again')
+    expect(loop.startAgain).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['host-fault', 'Go on', 'goOn', []],
+    ['not-confirmed', 'Go on', 'goOn', []],
+    ['budget', 'Add $250', 'raiseBudget', [250]],
+    ['budget', 'Add $500', 'raiseBudget', [500]],
+    ['reached', 'New loop', 'chooseNew', []],
+  ] as const)('goes on from %s with %s', (scene, button, action, sent) => {
+    const loop = useLoop(loopOf(scene))
+    show(loop)
+    press(button)
+    expect(vi.mocked(loop[action]).mock.calls).toEqual([sent])
+  })
+
+  it('puts what needs the person above the chart, and opens the sign-off', () => {
+    const loop = useLoop(loopOf('needs'))
+    show(loop)
+    const needs = screen.getByText('Sign off 3 kept changes')
+    const chart = screen.getByText('lower is better')
+    expect(needs.compareDocumentPosition(chart)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    press('Review')
+    expect(loop.openSignOff).toHaveBeenCalledTimes(1)
+  })
+
+  it('opens a round from the last look and from the list, and turns the list', () => {
+    const loop = useLoop(loopOf('needs'))
+    show(loop)
+    const rows = screen.getAllByText('Merge double links before counting')
+    expect(rows).toHaveLength(2)
+    for (const row of rows) fireEvent.click(row)
+    expect(vi.mocked(loop.openRound).mock.calls).toEqual([[14], [14]])
+    fireEvent.click(screen.getByRole('radio', { name: 'Kept' }))
+    expect(loop.rounds.setOnly).toHaveBeenCalledWith('kept')
+    press('Show all 15')
+    expect(loop.rounds.toggleAll).toHaveBeenCalledTimes(1)
+  })
+
+  it('steps from round to round in its sheet, and stops at the last one', () => {
+    const needs = loopOf('needs')
+    const loop = useLoop(needs, { panel: goalRoundPanel(needs, 15) })
+    show(loop)
+    press('Later round')
+    expect(loop.openRound).not.toHaveBeenCalled()
+    press('Earlier round')
+    expect(vi.mocked(loop.openRound).mock.calls).toEqual([[14]])
+  })
+
+  it('says in the header why an action was taken back, until it is put away', () => {
+    const loop = useLoop(loopOf('host-fault'), { error: 'This loop is not waiting to go on.' })
+    show(loop)
+    expect(screen.getByText('This loop is not waiting to go on.')).toBeTruthy()
+    press('Dismiss')
+    expect(loop.dismissError).toHaveBeenCalledTimes(1)
+  })
+
+  it('offers to read again what could not be read, and no start in its place', () => {
+    const loop = useLoop(undefined, { error: 'The backend is starting.' })
+    show({ ...loop, start: { ...loop.start, goals: [] } })
+    press('Try again')
+    expect(loop.readAgain).toHaveBeenCalledTimes(1)
+    expect(screen.queryByText('No loop yet')).toBeNull()
+  })
+
+  it('starts nothing before the loop was read', () => {
+    show(useLoop(undefined, { loaded: false }))
+    expect(screen.queryByText('No loop yet')).toBeNull()
+  })
+
+  it('starts a loop on a goal, an agent and a budget, and not without them', () => {
+    const loop = useLoop(undefined)
+    show(loop, { renderModelChip: () => 'the app’s own chooser' })
+    expect(screen.getByText('the app’s own chooser')).toBeTruthy()
+    press('Start loop')
+    expect(loop.start.go).not.toHaveBeenCalled()
+    const other = loop.start.goals.find((goal) => !goal.chosen)!
+    fireEvent.click(screen.getByText(other.name))
+    expect(loop.start.choose).toHaveBeenCalledWith(other.id)
+    fireEvent.change(screen.getByLabelText('Budget (required)'), { target: { value: '250' } })
+    expect(loop.start.setBudget).toHaveBeenCalledWith('250')
+    cleanup()
+
+    const ready = useLoop(undefined, { start: { ...loop.start, budget: '250', canStart: true } })
+    show(ready)
+    press('Start loop')
+    expect(ready.start.go).toHaveBeenCalledTimes(1)
+  })
+})
