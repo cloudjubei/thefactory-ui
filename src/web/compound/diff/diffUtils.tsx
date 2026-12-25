@@ -95,10 +95,10 @@ const LINE_CLASS = {
     range: 'text-(--text-secondary)',
     add: 'bg-[color-mix(in_srgb,var(--status-done-bg)_16%,transparent)]',
     del: 'bg-[color-mix(in_srgb,var(--status-stuck-bg)_14%,transparent)]',
-    numbers: 'w-[72px] text-(--text-muted)',
+    numbers: 'w-[72px] py-0.5 text-(--text-muted)',
     sign: {
-      add: 'font-bold text-(--status-done-soft-fg)',
-      del: 'font-bold text-(--status-stuck-soft-fg) dark:text-red-300',
+      add: 'py-0.5 font-bold text-(--status-done-soft-fg)',
+      del: 'py-0.5 font-bold text-(--status-stuck-soft-fg) dark:text-red-300',
       ctx: '',
     },
   },
