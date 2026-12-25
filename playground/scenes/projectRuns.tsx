@@ -1,4 +1,7 @@
 import { ProcessRunsView } from 'thefactory-ui/web'
+import { fakeProcessRunsMatching } from '../../src/fakeBackend/fixtures/processRuns'
+import { FAKE_PROJECT_ID } from '../../src/fakeBackend/fixtures/projects'
+import { GOAL_ROUND_RUN } from './goalRoundFixtures'
 import { OnFixtures } from './onFixtures'
 import { RUN_CHAT_PROJECT_ID, RUN_CHAT_STANDINGS, runChatRoutes } from './runChatQuietFixtures'
 import { SHARED_RUN_LISTED_PROJECT_ID } from './sharedRunFixtures'
@@ -27,6 +30,29 @@ export const PROJECT_RUNS_SCENES: Scene[] = [
             <div className="h-[420px]">
               <ProcessRunsView
                 projectId={SHARED_RUN_LISTED_PROJECT_ID}
+                onSelectRun={noop}
+                onOpenSettings={noop}
+              />
+            </div>
+          </OnFixtures>
+        ),
+      },
+      {
+        id: 'goal-round',
+        title: 'A round of a goal loop',
+        description: 'The run of the round at work carries the Loop chip beside its cost.',
+        render: () => (
+          <OnFixtures
+            routes={{
+              '/api/v1/process-runs': (_, query) => [
+                GOAL_ROUND_RUN,
+                ...fakeProcessRunsMatching(query),
+              ],
+            }}
+          >
+            <div className="h-[420px]">
+              <ProcessRunsView
+                projectId={FAKE_PROJECT_ID}
                 onSelectRun={noop}
                 onOpenSettings={noop}
               />

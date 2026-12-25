@@ -76,11 +76,14 @@ export const GOAL_LOOP_CHART_END_GAP = 14
 /** Every word of the Loop tab that is not in the loop's own record. */
 export const GOAL_LOOP_COPY = {
   mainLoop: 'Main loop',
+  chip: 'Loop',
+  back: 'Back to the loop',
   since: (day: string) => `since ${day}`,
   ask: 'Ask about this loop',
   loadFailed: 'Could not read the loop.',
   actionFailed: 'That did not go through.',
   diffFailed: 'Could not read the change.',
+  diffAgain: 'Try again',
   roundName: (n: number) => `Round ${n}`,
 
   stop: {
@@ -220,7 +223,6 @@ export const GOAL_LOOP_COPY = {
     reading: 'Reading the changes…',
     rejectedWhy: 'rejected by you',
     movedWhy: 'did not hold on the project as it is now',
-    nothingWaits: 'Nothing waits here.',
   },
 
   start: {

@@ -9,6 +9,7 @@ import type {
 } from 'thefactory-tools/types'
 import type { GitDiffSummary } from '../api/generated'
 import type { LaunchAgentPickMetadata } from './launchAgentPickTypes'
+import type { GitChangeFile } from './processRunChangesTypes'
 import type { ProcessStatusTone } from './processView'
 import type { RunModel } from './runModel'
 
@@ -76,6 +77,15 @@ export type GoalLoopDiffState =
   | { state: 'reading' }
   | { state: 'read'; diff: GitDiffSummary }
   | { state: 'failed'; error: string }
+
+/** A change that has been read, one file after another. */
+export type GoalLoopDiffView = {
+  /** “3 files”. */
+  files: string
+  added: string
+  removed: string
+  changes: GitChangeFile[]
+}
 
 /** What a client holds of one project's loop. */
 export type GoalLoopState = {

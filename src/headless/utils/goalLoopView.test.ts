@@ -8,6 +8,7 @@ import {
   goalLoopCanStop,
   goalLoopDashboard,
   goalLoopDiffKey,
+  goalLoopDiffView,
   goalLoopNavState,
   goalLoopStartView,
   goalLoopToneKey,
@@ -499,6 +500,46 @@ describe('the start card and the nav row', () => {
       expect(goalLoopNavState(goalAnswer(goalLoop({ state })))).toBeUndefined()
     expect(goalLoopNavState(goalAnswer())).toBeUndefined()
     expect(goalLoopNavState(undefined)).toBeUndefined()
+  })
+})
+
+describe('a change', () => {
+  const patchOf = (path: string) =>
+    `diff --git a/${path} b/${path}\n--- a/${path}\n+++ b/${path}\n@@ -1 +1 @@\n-a\n+b\n`
+
+  it('is read file by file out of one patch, a file’s own patch first', () => {
+    const own = patchOf('src/own.ts').replace('+b\n', '+its own\n')
+    const view = goalLoopDiffView({
+      baseRef: 'a',
+      headRef: 'b',
+      insertions: 41,
+      deletions: 6,
+      patch: ['src/a.ts', 'src/b.ts', 'src/own.ts'].map(patchOf).join(''),
+      files: [
+        { path: 'src/b.ts', status: 'M', additions: 40, deletions: 6 },
+        { path: 'src/own.ts', status: 'A', additions: 1, deletions: 0, patch: own },
+      ],
+    })
+    expect(view).toMatchObject({ files: '2 files', added: '+41', removed: '−6' })
+    expect(view.changes[0]).toMatchObject({ path: 'src/b.ts', additions: 40, deletions: 6 })
+    expect(view.changes[0]!.patch).toContain('+++ b/src/b.ts')
+    expect(view.changes[0]!.patch).not.toContain('src/a.ts')
+    expect(view.changes[1]).toMatchObject({ status: 'A', patch: own })
+  })
+
+  it('says why a file has no patch', () => {
+    const { changes, files } = goalLoopDiffView({
+      baseRef: 'a',
+      headRef: 'b',
+      insertions: 9000,
+      deletions: 0,
+      files: [
+        { path: 'big.json', status: 'M', additions: 9000, deletions: 0, patchSuppressed: 'size' },
+      ],
+    })
+    expect(files).toBe('1 file')
+    expect(changes[0]).toMatchObject({ note: 'Diff was suppressed because of file size.' })
+    expect(changes[0]!.patch).toBeUndefined()
   })
 })
 

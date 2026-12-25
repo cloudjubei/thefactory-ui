@@ -42,6 +42,8 @@ export interface ProcessRunListRow {
   live: boolean
   /** Its own chat holds a reply the person has not read: the row carries a dot. */
   fresh: boolean
+  /** It is one round of a goal loop: the row carries the Loop chip. */
+  loop: boolean
   /** Its stop waits on the person accepting a request: the line opens that request's card. */
   accept?: { opens: ChatContext }
 }

@@ -142,6 +142,7 @@ export function processRunListRow(
     asks: section === 'needs-you',
     live: section === 'running' || section === 'merging',
     fresh: (chatNews?.unread ?? 0) > 0,
+    loop: run.goalRound !== undefined,
     ...(accept && acceptProject
       ? {
           accept: {

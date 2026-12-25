@@ -191,6 +191,7 @@ import {
 import OverflowMenu, { type OverflowMenuItem } from '../OverflowMenu'
 import RichText from '../files/RichText'
 import CostChip from '../chips/CostChip'
+import LoopChip from '../chips/LoopChip'
 import ProjectChip from '../chips/ProjectChip'
 import ToneBadge from '../chips/ToneBadge'
 import HeaderBar from '../HeaderBar'
@@ -324,6 +325,8 @@ export type ProcessPipelineProps = {
   onOpenChat?: (context: ChatContext) => void
   /** Open the group run a project's run is a leg of. */
   onOpenGroupRun?: (groupRunId: string) => void
+  /** Open the project's goal loop from a run that is one of its rounds: its Loop chip goes there. */
+  onOpenLoop?: () => void
   /** Open another run's page — the run building a planning run's approved plan. */
   onOpenRun?: (runId: string, projectId: string | undefined) => void
   /**
@@ -384,6 +387,7 @@ function ProcessPipelineAt({
   renderAgentRun,
   onOpenChat,
   onOpenGroupRun,
+  onOpenLoop,
   onOpenRun,
   renderChat,
   narrow = false,
@@ -857,6 +861,7 @@ function ProcessPipelineAt({
             stopHolder={stopHolder}
             {...(projectName ? { projectName } : {})}
             projectTools={projectTools}
+            {...(onOpenLoop ? { onOpenLoop } : {})}
             depth={stack.length}
             onCrumb={popTo}
             onCancel={() => setConfirmStop(true)}
@@ -1413,6 +1418,7 @@ export function RunHead({
   manager,
   reportText,
   chat,
+  onOpenLoop,
 }: {
   run: ProcessRun
   /** The run's title as the header says it; the run's own when left out. */
@@ -1445,6 +1451,8 @@ export function RunHead({
   reportText?: string
   /** The whole run tree's chat: open it, and whether it has news. */
   chat?: RunChatButtonProps
+  /** Opens the goal loop the run is a round of. */
+  onOpenLoop?: () => void
 }) {
   const slots = useRunSlotsChrome(run.id)
   const badge = processRunBadge(run, now, stopHolder, group)
@@ -1539,6 +1547,7 @@ export function RunHead({
             {projectTools && !storyRef && projectName ? (
               <ProjectChip label={projectName} tools nonActionable className="shrink-0" />
             ) : null}
+            {run.goalRound ? <LoopChip {...(onOpenLoop ? { onOpen: onOpenLoop } : {})} /> : null}
             {publication ? <PublicationChip view={publication} /> : null}
             {where ? <span className="min-w-0 truncate">{where}</span> : null}
             {workMs !== undefined ? (

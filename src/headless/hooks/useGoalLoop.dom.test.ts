@@ -127,6 +127,17 @@ describe('useGoalLoop', () => {
     expect(result.current.panel).toBeUndefined()
   })
 
+  it('does not open the next sign-off by itself once the open one was decided elsewhere', async () => {
+    api.readGoalLoopDiff.mockResolvedValue(EMPTY_DIFF)
+    const { result } = await opened(goalAnswer(goalLoopAtSignOff()))
+    await act(async () => result.current.openSignOff())
+    act(() => socket.update?.(goalAnswer(goalLoopAtWork())))
+    expect(result.current.panel).toBeUndefined()
+    await act(async () => socket.update?.(goalAnswer(goalLoopAtSignOff())))
+    expect(result.current.dashboard?.needs?.title).toBe('Sign off 1 kept change')
+    expect(result.current.panel).toBeUndefined()
+  })
+
   it('starts a loop on the chosen goal once a budget is typed', async () => {
     const { result } = await opened(goalAnswer())
     expect(result.current.dashboard).toBeUndefined()

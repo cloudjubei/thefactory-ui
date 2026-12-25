@@ -38,6 +38,7 @@ import Spinner from '../primitives/Spinner'
 import Tooltip from '../primitives/Tooltip'
 import { IconSettings, IconWorkflow } from '../icons'
 import CostChip from '../compound/chips/CostChip'
+import LoopChip from '../compound/chips/LoopChip'
 import ProjectChip from '../compound/chips/ProjectChip'
 import NotificationBadge from '../compound/NotificationBadge'
 import { DURATION_CHIP_CLASS } from '../compound/chat/ToolCall/StatusIcon'
@@ -69,6 +70,8 @@ export type ProcessRunsViewProps = {
   renderChat?: (context: ChatContext, onClose: () => void) => ReactNode
   /** Open the group run a selected run is a leg of. Threaded to the pipeline. */
   onOpenGroupRun?: (groupRunId: string) => void
+  /** Open the project's goal loop from a run that is one of its rounds. Threaded to the pipeline. */
+  onOpenLoop?: () => void
   /** Render the host's chooser chip for a run's model. Threaded to the pipeline. */
   renderModelChip?: (slot: RunModelChipSlot) => ReactNode
   /**
@@ -104,6 +107,7 @@ export default function ProcessRunsView({
   renderChat,
   renderModelChip,
   onOpenGroupRun,
+  onOpenLoop,
   narrow = false,
   launch,
 }: ProcessRunsViewProps) {
@@ -248,6 +252,7 @@ export default function ProcessRunsView({
         {...(renderChat ? { renderChat } : {})}
         {...(renderModelChip ? { renderModelChip } : {})}
         {...(onOpenGroupRun ? { onOpenGroupRun } : {})}
+        {...(onOpenLoop ? { onOpenLoop } : {})}
         onOpenRun={(runId, runProjectId) =>
           onSelectRun(runId, { kind: 'project', projectId: runProjectId ?? projectId })
         }
@@ -462,6 +467,7 @@ function RunRow({
         {home ? (
           <ProjectChip label={home.label} tools={home.tools} nonActionable className="shrink-0" />
         ) : null}
+        {row.loop ? <LoopChip /> : null}
         {spend ? (
           <span className="pointer-events-auto relative inline-flex shrink-0">
             <CostChip label={spend.label} cost={run.totals} title={spend.title} />

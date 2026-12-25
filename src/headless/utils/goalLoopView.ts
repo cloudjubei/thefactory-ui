@@ -1,4 +1,5 @@
 import { GOAL_LOOP_TEXT } from 'thefactory-tools/constants'
+import { getFilePatch } from 'thefactory-tools/utils'
 import type {
   GoalLoopAnswer,
   GoalLoopView,
@@ -26,11 +27,13 @@ import {
   GOAL_ROUND_RESULTS,
   GOAL_TEST_ID_SEPARATOR,
 } from './goalLoopViewConstants'
+import type { GitDiffSummary } from '../api/generated'
 import type {
   GoalLoopBanner,
   GoalLoopDashboard,
   GoalLoopDiffRef,
   GoalLoopDiffState,
+  GoalLoopDiffView,
   GoalLoopLook,
   GoalLoopNavState,
   GoalLoopSinceView,
@@ -44,6 +47,7 @@ import type {
   GoalSignOffPanel,
   GoalTestLine,
 } from './goalLoopViewTypes'
+import { gitDiffChangeFile } from './processRunChanges'
 import { processRunModelChip } from './runModel'
 
 const COPY = GOAL_LOOP_COPY
@@ -440,6 +444,23 @@ export function goalRoundPanel(loop: GoalLoopView, n: number): GoalRoundPanel | 
 /** Two changes are one when both ends are. Pure. */
 export function goalLoopDiffKey({ from, commit }: GoalLoopDiffRef): string {
   return `${from}..${commit}`
+}
+
+/** A change as it is read: its size, then each file, one without a patch with why. Pure. */
+export function goalLoopDiffView(diff: GitDiffSummary): GoalLoopDiffView {
+  return {
+    files: COPY.round.files(diff.files.length),
+    added: `+${diff.insertions}`,
+    removed: `−${diff.deletions}`,
+    changes: diff.files.map((file) => {
+      const patch = file.patch || getFilePatch(diff.patch, file.path)
+      return {
+        ...gitDiffChangeFile({ ...file, ...(patch ? { patch } : {}) }),
+        additions: file.additions,
+        deletions: file.deletions,
+      }
+    }),
+  }
 }
 
 /** The sign-off that waits, opened. Absent when none does. Pure. */

@@ -180,6 +180,11 @@ export function useGoalLoop(
     return open.kind === 'round' ? goalRoundPanel(loop, open.n) : signOff
   }, [loop, choosing, open, signOff])
 
+  const gone = open !== undefined && loop !== undefined && panel === undefined
+  useEffect(() => {
+    if (gone) setOpen(undefined)
+  }, [gone])
+
   const wanted =
     panel?.kind === 'sign-off'
       ? panel.diffs

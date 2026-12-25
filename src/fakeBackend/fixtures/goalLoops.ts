@@ -565,6 +565,7 @@ export function fakeGoalRoundRun(loop: GoalLoopView): ProcessRun | undefined {
     title: TEXT.roundTitle(loop.name, live.round),
     status: at < 0 ? 'succeeded' : 'running',
     loopCounts: {},
+    ...(at < 0 ? {} : { cursor: { stepId: ROUND_STEPS[at]!.id, iteration: 1 } }),
     ledger: ROUND_STEPS.slice(0, done + 1).map((step, i) => ({
       id: `${live.runId}-${step.id}`,
       stepId: step.id,

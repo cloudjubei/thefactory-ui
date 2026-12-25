@@ -372,7 +372,7 @@ function fill(input: HTMLInputElement | HTMLTextAreaElement, value: string) {
   input.dispatchEvent(new Event('input', { bubbles: true }))
 }
 
-function doStep(element: HTMLElement, step: SceneStep): boolean {
+function doStepIn(element: HTMLElement, step: SceneStep): boolean {
   if ('fill' in step) {
     const input = element.querySelector<HTMLInputElement | HTMLTextAreaElement>(
       `input[aria-label="${step.fill}"], textarea[aria-label="${step.fill}"]`,
@@ -380,12 +380,20 @@ function doStep(element: HTMLElement, step: SceneStep): boolean {
     if (input) fill(input, step.value)
     return input !== null
   }
-  const button = [...element.querySelectorAll<HTMLElement>('button, [role="button"]')].find(
-    (candidate) =>
-      (candidate.getAttribute('aria-label') ?? candidate.textContent)?.includes(step.press),
+  const button = [
+    ...element.querySelectorAll<HTMLElement>('button:not(:disabled), [role="button"]'),
+  ].find((candidate) =>
+    (candidate.getAttribute('aria-label') ?? candidate.textContent)?.includes(step.press),
   )
   button?.click()
   return button !== undefined
+}
+
+/** In what the scene wraps, else in the dialog over the page, which is drawn outside of it. */
+function doStep(element: HTMLElement, step: SceneStep): boolean {
+  if (doStepIn(element, step)) return true
+  const dialog = [...document.querySelectorAll<HTMLElement>('[role="dialog"]')].pop()
+  return dialog !== undefined && !element.contains(dialog) && doStepIn(dialog, step)
 }
 
 /**

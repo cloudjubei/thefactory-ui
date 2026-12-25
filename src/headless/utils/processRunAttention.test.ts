@@ -610,6 +610,12 @@ describe('processRunNeedLine — history', () => {
 })
 
 describe('processRunListRow', () => {
+  it('marks a round of a goal loop, and no other run', () => {
+    const goalRound = { goalId: 'g', goalVersion: 1, goalHash: 'h', loopId: 'l', round: 4 }
+    expect(processRunListRow(run({ goalRound }), NOW).loop).toBe(true)
+    expect(processRunListRow(run(), NOW).loop).toBe(false)
+  })
+
   it('titles a row by the run’s own title, never its step chain', () => {
     expect(processRunListRow(run(), NOW).title).toBe('Let unit tests watch their files')
   })

@@ -22,9 +22,12 @@ import { RunHead } from '../../src/web/compound/process/ProcessPipeline'
 import RunChatDock from '../../src/web/compound/process/RunChatDock'
 import { CHAT_MESSAGES } from '../../src/fakeBackend/fixtures/chats'
 import { API_CONFIG, CLI_MODELS } from '../../src/fakeBackend/fixtures/models'
+import { FAKE_GOAL_LOOP_NOW } from '../../src/fakeBackend/fixtures/goalLoopConstants'
 import { FEATURE_RUN, STORY_RUN } from '../../src/fakeBackend/fixtures/processRuns'
 import { STORY } from '../../src/fakeBackend/fixtures/stories'
 import type { Scene } from '../showcase/types'
+import { GOAL_ROUND_RUN } from './goalRoundFixtures'
+import { OnFixtures } from './onFixtures'
 
 const noop = () => {}
 const NOW = 1_760_000_000_000
@@ -37,20 +40,28 @@ const SETTINGS_ITEMS = chatSettingsMenuItems({
   canDelete: false,
 })
 
-type HeadProps = { run: ProcessRun; depth: number; unread?: boolean; chat?: boolean }
+type HeadProps = {
+  run: ProcessRun
+  depth: number
+  unread?: boolean
+  chat?: boolean
+  now?: number
+  onOpenLoop?: () => void
+}
 
 /** The run header as the pipeline draws it, its chat button opening the whole run's chat. */
-function Head({ run, depth, unread = false, chat = true }: HeadProps) {
+function Head({ run, depth, unread = false, chat = true, now = NOW, onOpenLoop }: HeadProps) {
   return (
     <RunHead
       run={run}
       stopHolder={undefined}
       depth={depth}
-      now={NOW}
+      now={now}
       projectName="TheFactory Tools"
       onCrumb={noop}
       onCancel={noop}
       onDelete={noop}
+      {...(onOpenLoop ? { onOpenLoop } : {})}
       {...(chat ? { chat: { onOpen: noop, unread } } : {})}
     />
   )
@@ -69,9 +80,11 @@ function headState(id: string, title: string, description: string, props: HeadPr
     title,
     description,
     render: () => (
-      <div className="overflow-hidden rounded-lg border border-(--border-subtle)">
-        <Head {...props} />
-      </div>
+      <OnFixtures>
+        <div className="overflow-hidden rounded-lg border border-(--border-subtle)">
+          <Head {...props} />
+        </div>
+      </OnFixtures>
     ),
   }
 }
@@ -321,6 +334,12 @@ export const PROCESS_SCENES: Scene[] = [
         'Two levels down',
         'Deeper still: the breadcrumb folds the levels between, and the chat button stays.',
         { run: FEATURE_RUN, depth: 2 },
+      ),
+      headState(
+        'goal-round',
+        'A round of a goal loop',
+        'The Loop chip marks the run as one round of its project’s loop, and opens the Loop tab.',
+        { run: GOAL_ROUND_RUN, depth: 0, now: FAKE_GOAL_LOOP_NOW, onOpenLoop: noop },
       ),
     ],
     controls: [
