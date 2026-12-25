@@ -376,4 +376,22 @@ describe('the budget, going on and a start', () => {
     await store.start({ goalId: 'goal-1', spendCapUsd: 250, agent: {} })
     expect(store.getState().choosing).toBe(false)
   })
+
+  it('goes back from the start card to the loop that reached its target, sending nothing', async () => {
+    const store = await storeOf(goalAnswer(goalLoop({ state: 'reached' })))
+    store.chooseNew()
+    store.leaveNew()
+    expect(store.getState().choosing).toBe(false)
+    expect(stateOf(store)).toBe('reached')
+    expect(api.startGoalLoop).not.toHaveBeenCalled()
+  })
+
+  it('does not go back while a start is on its way', async () => {
+    const store = await storeOf(goalAnswer(goalLoop({ state: 'reached' })))
+    store.chooseNew()
+    api.startGoalLoop.mockReturnValue(new Promise(() => {}))
+    void store.start({ goalId: 'goal-1', spendCapUsd: 250, agent: {} })
+    store.leaveNew()
+    expect(store.getState().choosing).toBe(true)
+  })
 })

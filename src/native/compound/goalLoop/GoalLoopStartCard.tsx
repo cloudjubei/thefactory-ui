@@ -11,6 +11,7 @@ import { useNativeTheme } from '../../hooks/useNativeTheme'
 import { Button } from '../../primitives/Button'
 import { Input } from '../../primitives/Input'
 import GoalLoopCard from './GoalLoopCard'
+import GoalLoopLink from './GoalLoopLink'
 import GoalLoopText from './GoalLoopText'
 import GoalLoopTile from './GoalLoopTile'
 
@@ -113,10 +114,14 @@ function StartForm({ start, renderModelChip }: GoalLoopStartCardProps) {
 /**
  * Native peer of web's `GoalLoopStartCard`: what a loop is, and its start — one of
  * the approved goals, the agent, and the budget, without which it does not start.
+ * Opened by “New loop”, it leads back to the loop that reached its target.
  */
 export default function GoalLoopStartCard({ start, renderModelChip }: GoalLoopStartCardProps) {
   return (
     <View style={{ alignItems: 'center', gap: nativeSpace[5] }}>
+      {start.back ? (
+        <GoalLoopLink label={WORDS.back} onPress={start.back} disabled={start.busy} />
+      ) : null}
       <GoalLoopTile size="lg" />
       <GoalLoopText accessibilityRole="header" size={20} weight="600">
         {WORDS.none}

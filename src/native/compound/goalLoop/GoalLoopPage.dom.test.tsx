@@ -140,6 +140,18 @@ describe('GoalLoopPage (native)', () => {
     expect(vi.mocked(loop[action]).mock.calls).toEqual([sent])
   })
 
+  it('leads back from a new loop’s start, and offers no way back without a loop', () => {
+    const back = vi.fn()
+    const none = useLoop(undefined)
+    show({ ...none, start: { ...none.start, back } })
+    press('Back')
+    expect(back).toHaveBeenCalledTimes(1)
+    cleanup()
+
+    show(none)
+    expect(screen.queryByText('Back')).toBeNull()
+  })
+
   it('puts what needs the person above the chart, and opens the sign-off', () => {
     const loop = useLoop(loopOf('needs'))
     show(loop)

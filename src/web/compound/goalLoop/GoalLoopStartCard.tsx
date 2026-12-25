@@ -84,10 +84,21 @@ function StartForm({ start, renderModelChip }: GoalLoopStartCardProps) {
 /**
  * The page of a project without a loop: what a loop is, and its start — one of
  * the approved goals, the agent, and the budget, without which it does not start.
+ * Opened by “New loop”, it leads back to the loop that reached its target.
  */
 export default function GoalLoopStartCard({ start, renderModelChip }: GoalLoopStartCardProps) {
   return (
     <div className="mx-auto flex w-full max-w-[520px] flex-col items-center gap-2.5 text-center">
+      {start.back ? (
+        <button
+          type="button"
+          disabled={start.busy}
+          onClick={start.back}
+          className="self-start font-medium text-(--accent-primary) hover:underline disabled:opacity-60"
+        >
+          {WORDS.back}
+        </button>
+      ) : null}
       <GoalLoopTile size="lg" />
       <h1 className="m-0 text-[20px] font-semibold text-(--text-primary)!">{WORDS.none}</h1>
       <p className="m-0 max-w-[44ch] text-(--text-secondary)">{WORDS.about}</p>

@@ -90,6 +90,7 @@ export const GOAL_LOOP_NATIVE_STATES: Readonly<
     'not-confirmed': { answer: at('not-confirmed') },
     budget: { answer: at('budget') },
     reached: { answer: at('reached') },
+    'new-loop': { answer: at('reached'), steps: [{ press: 'New loop' }] },
     stopped: { answer: at('stopped') },
     ended: { answer: at('ended') },
     'only-kept': { answer: at('working'), steps: [{ press: 'Kept' }] },

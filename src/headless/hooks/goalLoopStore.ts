@@ -232,6 +232,11 @@ export class GoalLoopStore {
     if (this.shownLoop()?.state === 'reached') this._set({ choosing: true })
   }
 
+  /** “Back” from that start: the loop's page again, unless a start is on its way. */
+  leaveNew = (): void => {
+    if (this._state.choosing && !this._state.starting) this._set({ choosing: false })
+  }
+
   /** Stop asks first: nothing is stopped until `confirmStop`. */
   requestStop = (): void => {
     const loop = this.shownLoop()

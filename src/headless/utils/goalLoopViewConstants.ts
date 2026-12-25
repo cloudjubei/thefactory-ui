@@ -245,6 +245,7 @@ export const GOAL_LOOP_COPY = {
     budget: 'Budget (required)',
     button: 'Start loop',
     starting: 'Starting…',
+    back: 'Back',
   },
 
   nav: {

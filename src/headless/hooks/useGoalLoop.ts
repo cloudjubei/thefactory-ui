@@ -57,6 +57,8 @@ export type UseGoalLoop = {
     modelChip: LaunchModelChipSlot
     canStart: boolean
     go: () => Promise<boolean>
+    /** Back to the loop that reached its target; absent when the start stands there for want of a loop. */
+    back?: () => void
   }
   chooseNew: () => void
 
@@ -229,6 +231,7 @@ export function useGoalLoop(
         goalId && spendCapUsd !== undefined
           ? store.start({ goalId, spendCapUsd, agent: launchAgentPickMetadata(pick) })
           : Promise.resolve(false),
+      ...(loop && choosing ? { back: store.leaveNew } : {}),
     },
     chooseNew: store.chooseNew,
     rounds: { ...rows, only, setOnly, toggleAll: () => setAll((v) => !v) },

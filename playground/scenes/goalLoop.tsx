@@ -195,6 +195,12 @@ export const GOAL_LOOP_SCENES: Scene[] = [
         render: () => <Loop answer={at('reached')} />,
       },
       {
+        id: 'new-loop',
+        title: 'A new loop after a reached target',
+        description: 'New loop pressed: the start, and Back to the loop that reached its target.',
+        render: () => <Loop answer={at('reached')} steps={[{ press: 'New loop' }]} />,
+      },
+      {
         id: 'stopped',
         title: 'Stopped',
         description: 'Stopped by the person: Start again stands where Stop was.',

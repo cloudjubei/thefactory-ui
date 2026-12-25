@@ -138,6 +138,19 @@ describe('useGoalLoop', () => {
     expect(result.current.panel).toBeUndefined()
   })
 
+  it('offers a way back from a new loop’s start, and none where there is no loop', async () => {
+    const { result } = await opened(goalAnswer(goalLoop({ state: 'reached' })))
+    expect(result.current.start.back).toBeUndefined()
+    act(() => result.current.chooseNew())
+    expect(result.current.dashboard).toBeUndefined()
+    act(() => result.current.start.back?.())
+    expect(result.current.dashboard).toBeDefined()
+    cleanup()
+
+    const none = await opened(goalAnswer(undefined))
+    expect(none.result.current.start.back).toBeUndefined()
+  })
+
   it('starts a loop on the chosen goal once a budget is typed', async () => {
     const { result } = await opened(goalAnswer())
     expect(result.current.dashboard).toBeUndefined()
